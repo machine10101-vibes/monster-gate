@@ -485,7 +485,7 @@ export class World {
       partyMax: opts.partyMax,
       inviteTtl: opts.inviteTtl,
     });
-    this.pvp = opts.pvp || createPvpRuntime(this, { random: opts.combatRandom });
+    this.pvp = opts.pvp || createPvpRuntime(this, { random: opts.combatRandom, arenaRandom: opts.arenaRandom, countdownMs: opts.pvpCountdownMs });
     this.market = new WorldMarket(this, { chain: opts.cryptoChain });
     this.trade = new WorldTrade(this);
     // Items dropped from bags: one list for the whole world (server/ground.js).
@@ -780,6 +780,13 @@ export class World {
       else if (msg.type === 'pvp_attack') this.pvp.attack(session, msg.target_id);
       else if (msg.type === 'pvp_roll') this.pvp.roll(session);
       else if (msg.type === 'pvp_leave') this.pvp.leave(session);
+      else if (msg.type === 'pvp_status') this.pvp.status(session);
+      else if (msg.type === 'pvp_again') this.pvp.again(session);
+      else if (msg.type === 'pvp_challenge') this.pvp.calls.challenge(session, msg.target_id);
+      else if (msg.type === 'pvp_challenge_answer') this.pvp.calls.answer(session, msg.id, msg.accept === true);
+      else if (msg.type === 'pvp_challenge_cancel') this.pvp.calls.withdraw(session);
+      else if (msg.type === 'pvp_prefs') this.pvp.calls.prefs(session, msg);
+      else if (msg.type === 'pvp_standings') this.pvp.standings(session, msg.board).catch((err) => this.actionError(session, err));
       else if (msg.type === 'rift_enter') this.enterRift(session).catch((err) => this.actionError(session, err));
       else if (msg.type === 'rift_chest_claim') this.claimRiftChest(session).catch((err) => this.actionError(session, err));
       else if (msg.type === 'rift_leave') this.leaveRift(session);
@@ -1033,6 +1040,7 @@ export class World {
       logout_position: true,
       market_dual_prices: true,
       market_crypto: this.market.cryptoReady(),
+      pvp_duels: true,
       world_ms: this.now(),
       resources: this.resourceEdits,
       portals: this.portalEdits,
@@ -1348,6 +1356,8 @@ export class World {
       name: target.name,
       look: target.rosterVisual?.look ?? target.look ?? null,
       gear,
+      // Their standing in the Colosseum, which the standings show everyone too.
+      pvp: { rating: Number(target.pvpRating) || 1000, wins: target.pvpWins | 0, losses: target.pvpLosses | 0 },
     });
   }
 
@@ -1407,15 +1417,19 @@ export class World {
     if (session.charterActive) next.zone = 'cave';
     const result = applyMove(session, next, this.now());
     if (result.teleport) {
+      // Steps sent before their screen heard that they are in the Colosseum, or home from it.
+      if (this.now() - (session.pvpPlacedAt ?? -Infinity) < 5000) return;
       send(session.ws, errorFrame('teleport', 'That move was too far.'));
       return;
     }
-    if (session.pvpMatchId && (
-      Math.hypot(result.pose.x - 1719.5, result.pose.z - 819.5) >= 15.8
-      || Math.abs(result.pose.y - 2.2) > 3
-    )) {
-      send(session.ws, errorFrame('pvp_bounds', 'Stay inside the Colosseum.'));
-      return;
+    if (session.pvpMatchId) {
+      const held = this.pvp.step(session, result.pose);
+      if (held) {
+        send(session.ws, errorFrame(held, 'Stay inside the Colosseum.'));
+        // Put their screen back where World 1 has them, or every step after this one would be refused too.
+        this._send(session.ws, 'pvp_pose', { x: session.x, y: session.y, z: session.z });
+        return;
+      }
     }
     const prevZone = session.zone;
     const prevHp = session.hp;
@@ -3100,6 +3114,8 @@ export async function createWorldServer(options = {}) {
     env: options.env || process.env,
     now: options.now,
     combatRandom: options.combatRandom,
+    arenaRandom: options.arenaRandom,
+    pvpCountdownMs: options.pvpCountdownMs,
     spikeRandom: options.spikeRandom,
     tickMs: options.tickMs,
     verifyToken: options.verifyToken,

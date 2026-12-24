@@ -5,6 +5,9 @@ import { PRESENCE, errorMessage, cleanHunterName, socialOfflinePrompt } from './
 
 const CORNERS = ['nw', 'ne', 'sw', 'se'];
 
+/** The id World 1 knows a hunter by. The figure drawn for them, and the plate over it, carry it behind `wv:`. */
+export const worldId = (id) => String(id || '').replace(/^wv:/, '');
+
 function el(tag, className, html) {
   const n = document.createElement(tag);
   if (className) n.className = className;
@@ -446,8 +449,9 @@ export function mountSocialHud(game) {
   const off = social?.subscribe?.(onSnap);
   onSnap(social?.snapshot?.());
 
-  const openMenu = (player, ev) => {
-    if (!player?.name) return;
+  const openMenu = (who, ev) => {
+    if (!who?.name) return;
+    const player = { ...who, id: worldId(who.id) };
     const snap = social?.snapshot?.() || {};
     const offline = !social || snap.mode === 'offline';
     const caps = snap.caps || {};
@@ -457,7 +461,7 @@ export function mountSocialHud(game) {
     const isMuted = game?.worldView?.isPlayerMuted?.(player.id, player.name) || false;
     const isGuest = String(player.id || '').startsWith('g_');
     menu.hidden = false;
-    const items = hunterMenuItems(caps, { offline, isSelf, isFriend, inParty, isMuted, isGuest });
+    const items = hunterMenuItems(caps, { offline, isSelf, isFriend, inParty, isMuted, isGuest, canDuel: !!game?.mmo?.pvpDuels });
     menu.innerHTML = `
       <b>${escapeHtml(player.name)}</b>
       ${offline ? `<p class="mg-social-note">${escapeHtml(socialOfflinePrompt({
@@ -491,7 +495,7 @@ export function mountSocialHud(game) {
     if (followBtn) {
       followBtn.onclick = () => {
         hideMenu();
-        game.targeting?.follow(player.id);
+        game.targeting?.follow(`wv:${player.id}`);
       };
     }
     menu.querySelector('[data-act="friend"]').onclick = async () => {
@@ -504,6 +508,13 @@ export function mountSocialHud(game) {
       const res = await report(game, await social.inviteToParty(player.id || player.name));
       if (res?.ok && res.pending) toast(game, 'Party invitation sent', 1400);
     };
+    const duelBtn = menu.querySelector('[data-act="duel"]');
+    if (duelBtn) {
+      duelBtn.onclick = () => {
+        hideMenu();
+        game.mmo.challengePvp(player.id || player.name);
+      };
+    }
     const whisperBtn = menu.querySelector('[data-act="whisper"]');
     if (whisperBtn) {
       whisperBtn.onclick = () => {
@@ -555,14 +566,8 @@ export function mountSocialHud(game) {
   document.getElementById('world-chat')?.addEventListener('pointerdown', onChat);
   const chatObs = observeChat(onChat);
 
-  const view = game.worldView;
-  const prev = view?.onPlayerActivate;
-  if (view && typeof view.onPlayerActivate === 'function') {
-    /* already a setter */
-  }
-  if (view) {
-    view._onPlayerActivate = (player, ev) => openMenu(player, ev);
-  }
+  // Right-clicking a hunter opens the same menu (targeting.js). Kept on the session: the online view is made after this.
+  if (social) social.openHunterMenu = openMenu;
 
   return () => {
     off?.();
@@ -573,7 +578,7 @@ export function mountSocialHud(game) {
     frame.remove();
     modal.remove();
     menu.remove();
-    if (view && view._onPlayerActivate) view._onPlayerActivate = prev || null;
+    if (social) social.openHunterMenu = null;
   };
 }
 
@@ -639,13 +644,14 @@ function observeChat(onChat) {
   return () => mo.disconnect();
 }
 
-/** Nameplate actions. Whisper and block appear only when welcome.features lists them. */
-export function hunterMenuItems(caps = {}, { offline = false, isSelf = false, isFriend = false, inParty = false, isMuted = false, isGuest = false } = {}) {
+/** Nameplate actions. Whisper and block appear only when welcome.features lists them, a duel only when World 1 holds them. */
+export function hunterMenuItems(caps = {}, { offline = false, isSelf = false, isFriend = false, inParty = false, isMuted = false, isGuest = false, canDuel = false } = {}) {
   const items = [
     { act: 'friend', label: isFriend ? 'Friends' : 'Add friend', disabled: !!(offline || isSelf || isFriend) },
     { act: 'party', label: inParty ? 'In party' : 'Invite to party', disabled: !!(offline || isSelf || inParty) },
   ];
   if (!offline && !isSelf) items.unshift({ act: 'trade', label: 'Trade', disabled: !!isGuest }, { act: 'inspect', label: 'Inspect' }, { act: 'follow', label: 'Follow' });
+  if (!offline && !isSelf && !isGuest && canDuel) items.splice(3, 0, { act: 'duel', label: 'Challenge to a duel' });
   if (!offline) items.push({ act: 'mute', label: isMuted ? 'Unmute chat' : 'Mute chat', disabled: !!isSelf });
   if (!offline && caps.whisper) items.push({ act: 'whisper', label: 'Whisper', disabled: !!isSelf });
   if (!offline && caps.block && !isGuest) {

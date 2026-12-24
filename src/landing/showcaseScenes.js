@@ -55,12 +55,12 @@ export const SCENES = [
   {
     id: 'arena', rail: 'Colosseum', kicker: 'Hunter against hunter',
     title: 'Settle it in the Colosseum.',
-    text: 'Sign up alone or with your team and fight other hunters in the ring at Gilantre.',
-    points: ['1v1, 2v2 and 3v3 brackets', 'Sign up at the Colosseum board', 'Fight alone or beside your friends'],
+    text: 'Sign up alone or with your team and fight other hunters in one of five coliseums, drawn at random.',
+    points: ['1v1, 2v2 and 3v3 matches', 'Five coliseums, each its own ground', 'Win Combat Points and rise in rank'],
     chips: [['1v1', '1v1'], ['2v2', '2v2'], ['3v3', '3v3']],
     action: 'Sound the horn',
-    // Inside the ring of pillars (18 m out), so none of them crosses the view as the camera sways.
-    cam: { x: 446, z: 130, yaw: 0.2, pitch: 0.3, dist: 16.5, narrow: 1.05, lift: 1.4, sway: 0.5 }, hour: 12.5,
+    // Before the Champion's statue, from inside the wall (19.7 m out), and clear of the columns as the camera sways.
+    cam: { x: 446, z: 130, yaw: 0.2, pitch: 0.34, dist: 13, narrow: 1.05, lift: 1.4, sway: 0.4 }, hour: 12.5,
   },
   {
     id: 'beta', rail: 'Beta', kicker: 'The hunt begins',

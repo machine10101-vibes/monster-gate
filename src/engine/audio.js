@@ -239,6 +239,35 @@ export class Audio8 {
   portal() {
     this.tone(90, 0.8, 'sawtooth', 0.05, 40);
   }
+  /* The Colosseum: its horn, its drums and gong, and the stands. */
+  horn() {
+    [[147, 0], [220, 0.28], [294, 0.56]].forEach(([f, d]) => {
+      this.tone(f, 0.55, 'sawtooth', 0.07, 4, d);
+      this.tone(f * 1.5, 0.5, 'triangle', 0.05, 3, d);
+    });
+  }
+  drum(n = 1) {
+    this.tone(n === 1 ? 96 : 78, 0.32, 'sine', 0.42, -36);
+    this.noise(0.12, 0.16, 240, 0.7);
+  }
+  gong() {
+    [98, 147, 196, 311].forEach((f, i) => this.tone(f, 1.7 - i * 0.25, i % 2 ? 'triangle' : 'sine', 0.2 - i * 0.03, -5));
+    this.noise(0.4, 0.14, 2600, 0.6);
+  }
+  /** The stands roar: 0 to 1, how loud. */
+  crowd(k = 1) {
+    if (!this.throttle('crowd', 350)) return;
+    for (let i = 0; i < 7; i++) this.noise(0.48, 0.085 * k * (1 - i * 0.1), 620 + (i % 3) * 260, 0.45, i * 0.2);
+  }
+  victory() {
+    [392, 523, 659, 784, 659, 1046].forEach((f, i) => {
+      this.tone(f, 0.26, 'square', 0.075, 0, i * 0.13);
+      this.tone(f / 2, 0.3, 'triangle', 0.09, 0, i * 0.13);
+    });
+  }
+  defeat() {
+    [330, 294, 247, 196].forEach((f, i) => this.tone(f, 0.42, 'triangle', 0.13, -8, i * 0.24));
+  }
 }
 
 /**

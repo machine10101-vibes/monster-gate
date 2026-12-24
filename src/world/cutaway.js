@@ -10,6 +10,7 @@ import { toonMaterial } from '../engine/materials.js';
  *   const cut = makeCutaway(floorY);
  *   mesh.material = cut.wrap(material);            the same material, cut away
  *   group.add(cut.section(cells, colorOf));        the flat top of the cut
+ *   cut.vanish(material, 'aAt.xyz');               flames and people on the wall go whole, not cut through
  *   cut.aim(hunterPos, cameraPos, dt);             every frame
  */
 
@@ -70,16 +71,43 @@ vCut = (modelMatrix * cutWorld).xyz;`];
       made.set(material, m);
       return m;
     },
-    /** The flat stone that closes the cut, over `cells` [x, z, top]: world cells and the height the wall reaches there. */
+    /** Every material made here, for whoever takes the hall down again to leave alone. */
+    owns: (material) => [...made.values()].includes(material),
+    /**
+     * Small things standing on the wall leave whole with the stone under them. `where` is GLSL for the world point one
+     * stands at; `up` is how far above it still has to be clear of the cut. The material is changed in place.
+     */
+    vanish(material, where, up = 0) {
+      const edit = (shader) => {
+        shader.uniforms.uCutAt = at;
+        shader.uniforms.uCutTo = to;
+        shader.vertexShader = `${shader.vertexShader.replace(/void main\s*\(\s*\)\s*\{/, `${GLSL.replace(/float cutGrain.*$/m, '')}\nvoid cutWhole() {`)}
+void main() {
+  cutWhole();
+  vec3 cutP = ${where};
+  if (uCutAt.w > 0.5 && cutAlong(cutP.xz) > 0.4 && cutP.y + ${up.toFixed(2)} > uCutAt.z + cutHeight(cutP.xz)) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+}`;
+      };
+      if (material.isShaderMaterial) { edit(material); return material; }
+      const before = material.onBeforeCompile;
+      const key = material.customProgramCacheKey?.() || '';
+      material.onBeforeCompile = (shader, renderer) => { before?.call(material, shader, renderer); edit(shader); };
+      material.customProgramCacheKey = () => `${key}|vanish`;
+      return material;
+    },
+    /**
+     * The flat stone that closes the cut, over `cells` [x, z, top]: world cells and the height the wall reaches there.
+     * A cell that is not a square metre brings its own four `corners` [x, z], counter-clockwise from above.
+     */
     section(cells, colorOf) {
       const pos = [];
       const col = [];
       const idx = [];
-      for (const [x, z, top] of cells) {
+      for (const [x, z, top, corners] of cells) {
         const b = pos.length / 3;
         const c = colorOf(x, z);
-        for (const [dx, dz] of [[0, 0], [0, 1], [1, 1], [1, 0]]) {
-          pos.push(x + dx, top, z + dz);
+        for (const [px, pz] of corners || [[x, z], [x, z + 1], [x + 1, z + 1], [x + 1, z]]) {
+          pos.push(px, top, pz);
           col.push(...c);
         }
         idx.push(b, b + 1, b + 2, b, b + 2, b + 3);

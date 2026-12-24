@@ -76,10 +76,11 @@ test('Colosseum pairs solo hunters, applies server damage, and restores their re
     await waitUntil(() => pa.movedAt > 0).catch(() => { throw new Error(`move failed: ${JSON.stringify({ x: pa.x, y: pa.y, z: pa.z, movedAt: pa.movedAt, errors: aFrames.filter(m => m.type === 'error') })}`); });
     assert.equal(pa.hp, arenaHp, 'client movement cannot heal a fighter');
     assert.match(pa.zone, /^colosseum:/, 'client movement cannot leave the match zone');
-    pa.x = 1735; pa.z = 819.5; pa.movedAt = Date.now() - 2000;
-    a.send(JSON.stringify({ v: 1, type: 'move', x: 1735.6, y: 2.2, z: 819.5, yaw: 0 }));
+    pa.x = 1737.9; pa.z = 821; pa.movedAt = Date.now() - 2000;
+    a.send(JSON.stringify({ v: 1, type: 'move', x: 1738.5, y: 2.2, z: 821, yaw: 0 }));
     await waitUntil(() => aFrames.some(m => m.type === 'error' && m.code === 'pvp_bounds')).catch(() => { throw new Error(`bounds failed: ${JSON.stringify({ x: pa.x, errors: aFrames.filter(m => m.type === 'error') })}`); });
-    assert.equal(pa.x, 1735, 'fighter cannot move into the stands');
+    assert.equal(pa.x, 1737.9, 'fighter cannot move into the stands');
+    await waitUntil(() => aFrames.some(m => m.type === 'pvp_pose' && m.x === 1737.9));
     pa.x = pb.x - 2; pa.z = pb.z;
     const before = pb.hp;
     const hit = srv.world.pvp.attack(pa, pb.id);
@@ -88,12 +89,17 @@ test('Colosseum pairs solo hunters, applies server damage, and restores their re
     await waitUntil(() => aFrames.some(m => m.type === 'pvp_hit'));
     assert.ok(aFrames.some(m => m.type === 'pvp_hit'));
     srv.world.pvp.roll(pb);
-    assert.throws(() => srv.world.pvp.attack(pa, pb.id), (err) => err.code === 'pvp_evade');
+    assert.throws(() => srv.world.pvp.attack(pa, pb.id), (err) => err.code === 'pvp_cooldown');
+    srv.world.pvp.matches.get(pa.pvpMatchId).lastHit.delete(pa.id);
+    const dodged = srv.world.pvp.attack(pa, pb.id);
+    assert.equal(dodged.evaded, true);
+    assert.equal(dodged.damage, 0);
+    assert.equal(pb.hp, before - hit.damage, 'an evaded strike does nothing');
     pb.pvpInvulnUntil = 0;
     pa.weapon = 'budgebow';
     // The Shadow Bow below needs Strength 16: World 1 only lets a hunter fight with gear they meet.
     pa.strengthXp = xpForLevel(16);
-    pa.x = 1724.5; pb.x = 1714.5; pa.z = pb.z = 819.5;
+    pa.x = 1724.5; pb.x = 1714.5; pa.z = pb.z = 834.5;
     srv.world.pvp.matches.get(pa.pvpMatchId).lastHit.delete(pa.id);
     const rangedBefore = pb.hp;
     const rangedHit = srv.world.pvp.attack(pa, pb.id);
@@ -133,7 +139,13 @@ test('Colosseum pairs solo hunters, applies server damage, and restores their re
     assert.equal(pb.pvpWins, 1);
     assert.equal(pa.pvpLosses, 1);
     assert.equal(pa.pvpMatchId, null);
+    // The winner sees how the battle went and leaves when they like.
+    assert.ok(pb.pvpMatchId);
+    await waitUntil(() => bFrames.some(m => m.type === 'pvp_result' && m.reason === 'forfeit'));
+    assert.equal(bFrames.some(m => m.type === 'pvp_match_end'), false);
+    srv.world.pvp.leave(pb);
     assert.equal(pb.pvpMatchId, null);
+    assert.equal(srv.world.pvp.matches.size, 0);
     assert.equal(pa.zone, returnPose.zone);
     assert.equal(pa.x, returnPose.x);
     assert.equal(pa.z, returnPose.z);
@@ -153,7 +165,7 @@ test('Colosseum pairs solo hunters, applies server damage, and restores their re
     assert.equal(pa.pvpLog.brackets['2v2'].rating, 1000, 'other brackets are untouched');
     const endA = aFrames.find(m => m.type === 'pvp_match_end');
     assert.equal(endA.log.brackets['1v1'].losses, 1, 'the match end frame carries the record for the PvP tab');
-  }, { combatRandom: () => roll });
+  }, { combatRandom: () => roll, arenaRandom: () => 0 });
 });
 
 test('Colosseum rejects unsupported queue modes', async () => {

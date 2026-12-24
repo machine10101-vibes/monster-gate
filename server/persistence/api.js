@@ -76,6 +76,11 @@ export function createPersistence(options = {}) {
       return typeof adapter.loadStatOverrides === 'function' ? adapter.loadStatOverrides() : null;
     },
 
+    /** Hunters who have fought in the Colosseum, best first: [{ key, name, cls, pvp }]. Empty when the adapter keeps none. */
+    async pvpStandings(limit = 200) {
+      return typeof adapter.pvpStandings === 'function' ? adapter.pvpStandings(limit) : [];
+    },
+
     async loadCharacter(userId) {
       return remember(await adapter.load(userId));
     },
