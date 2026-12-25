@@ -8,8 +8,9 @@ import { VoxelModel, hash3, jitter, shade } from '../engine/voxel.js';
  * armour is painted on the old limb layout and carried across row by row.
  */
 export const REAL = {
-  headScale: 0.76,
-  headY: 20,
+  // A head a little under a seventh of the hunter's height, carried clear of the shoulders on its neck.
+  headScale: 0.7,
+  headY: 21.4,
   armX: 9.5,
   // Hip joints sit wide enough to leave a narrow gap between the legs.
   legX: 4.9,
@@ -267,7 +268,7 @@ export function realTorso(T, ty, c, seed, armored) {
   }
   // The cowl's front drape.
   if (!folk) for (let y = 13; y < 16; y++) for (let x = 13 - (y - 12); x < 13 + (y - 12); x++) T.set(x, ty(y), 13, shade(J(cowl, x, y, 13, seed, 0.08), y === 13 ? 0.85 : 1));
-  for (let y = 19; y < 23; y++)
+  for (let y = 19; y < 25; y++)
     for (let z = 6; z < 12; z++) for (let x = 10; x < 16; x++) if (inside(x, z, 2.6, 2.6)) T.set(x, ty(y), z, shade(J(c.skin, x, y, z, seed + 1, 0.05), 0.88));
 }
 

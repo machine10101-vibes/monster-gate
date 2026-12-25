@@ -86,7 +86,7 @@ export function refine(M) {
 }
 
 /** Mesh a voxel model, at double resolution with rounded edges when `hd` is set. */
-function meshPart(model, ox, oy, oz, mat, hd, post) {
+function meshPart(model, ox, oy, oz, mat, hd, post, soft = false) {
   if (!hd) {
     // GEAR_BIT only matters to the fine pass.
     for (let i = 0; i < model.data.length; i++) model.data[i] &= ~GEAR_BIT;
@@ -96,7 +96,14 @@ function meshPart(model, ox, oy, oz, mat, hd, post) {
   // Worn armour (voxels flagged by markGear) gets the fine detail pass.
   gearDetail(R, { masked: true });
   post?.(R);
-  return meshFrom(R, ox * 2, oy * 2, oz * 2, mat, S / 2);
+  // The corner shadow that picks out every step of a block is eased on a part lit as a curve.
+  const g = meshFrom(R, ox * 2, oy * 2, oz * 2, mat, S / 2, soft ? 0.45 : 1);
+  // A sculpted head is lit as the round thing it is, not as the steps it is built from.
+  if (soft) {
+    const D = density(R);
+    for (const o of g.children) if (o.material === mat) softenNormals(o.geometry, D, R, ox * 2, oy * 2, oz * 2, S / 2);
+  }
+  return g;
 }
 
 /**
@@ -333,9 +340,10 @@ export function buildHumanoid(o = {}) {
     painterFor(c.armor?.chest)?.paintChest(T, ty);
     // A worn quiver's strap crosses the chest over whatever is worn there.
     const strap = quiverLook(c.armor?.quiver)?.strap;
-    if (hd && real && c.armor?.chest) {
+    // Every hunter's body is laid out by the tailor's map (armorFit.js), dressed in a set or not: one human shape.
+    if (hd && real) {
       const N = new VoxelModel(26, 56, 18);
-      const under = underTone(T, tSnap, ty(1), ty(17), 0.5);
+      const under = c.armor?.chest ? underTone(T, tSnap, ty(1), ty(17), 0.5) : null;
       // With a gorget or high collar on, the class's own cowl is only seen in the gap round the neck, and takes the set's tone.
       let collar = 0;
       for (let i = 0; i < T.data.length; i++) if (T.data[i] !== tSnap[i] && Math.floor(i / T.sx) % T.sy >= ty(18)) collar++;
@@ -343,7 +351,7 @@ export function buildHumanoid(o = {}) {
       let girt = 0;
       for (let x = 6; x < 20; x++) for (let y = ty(1); y < ty(4); y++) if ([13, 14].some((z) => T.has(x, y, z) && T.data[T.idx(x, y, z)] !== tSnap[T.idx(x, y, z)])) girt++;
       const belted = girt > 10;
-      realTorso(N, ty, under === null ? c : { ...c, tunic: under, ownTunic: c.tunic, sash: belted ? shade(under, 1.25) : undefined, beltTone: belted ? shade(under, 0.8) : undefined, cowlTone: collar > 120 ? shade(under, 0.7) : undefined }, seed, true);
+      realTorso(N, ty, under === null ? c : { ...c, tunic: under, ownTunic: c.tunic, sash: belted ? shade(under, 1.25) : undefined, beltTone: belted ? shade(under, 0.8) : undefined, cowlTone: collar > 120 ? shade(under, 0.7) : undefined }, seed, !!c.armor?.chest);
       const R = fitTorso(T, tSnap, refine(N), OY, REAL.chestSqueeze, shade(under ?? c.tunic, 0.6));
       seats.torso = {
         now: { M: R, f: 2, row0: OY },
@@ -643,7 +651,7 @@ export function buildHumanoid(o = {}) {
       const R = fitHelm(H, hSnap, K, rowY(0), (v) => far(v, c.hair) < far(v, c.skin));
       seats.head = { now: { M: R, f: 2, row0: rowY(0) }, was: { M: H, f: 1, row0: rowY(0), k: 1 } };
       head = meshFitted(R, finishFit(R), HC, rowY(0), HC, mat);
-    } else head = meshPart(H, HC, rowY(0), HC, mat, hd, sculpt ? sculpted : c.armor?.helm ? null : face);
+    } else head = meshPart(H, HC, rowY(0), HC, mat, hd, sculpt ? sculpted : c.armor?.helm ? null : face, !!sculpt);
     if (c.armor?.helm?.startsWith('relic')) {
       const crown = buildRelicModel(c.armor.helm);
       if (crown) {
@@ -703,12 +711,12 @@ export function buildHumanoid(o = {}) {
       }
       const aSnap = A.data.slice();
       painterFor(c.armor?.arms)?.paintArm(A, set);
-      if (hd && real && c.armor?.arms) {
-        const under = underTone(A, aSnap, 8, 27, 0.2);
+      if (hd && real) {
+        const under = c.armor?.arms ? underTone(A, aSnap, 8, 27, 0.2) : null;
         // A bracer that stops short of the elbow leaves it bare; anything longer is worn over a full sleeve.
         let short = 0;
         for (let y = 10; y < 14; y++) if (A.get(6, y, 10) === aSnap[A.idx(6, y, 10)] && A.get(6, y, 9) === aSnap[A.idx(6, y, 9)]) short++;
-        const N = realArm(side, { ...c, sleeve: under ?? c.sleeve, longSleeve: short < 2 }, seed, true);
+        const N = realArm(side, c.armor?.arms ? { ...c, sleeve: under ?? c.sleeve, longSleeve: short < 2 } : c, seed, !!c.armor?.arms);
         // A gauntlet painted over the hand gets fingers of its own; a hand left bare is sculpted as a closed fist.
         const bare = fistIsBare(A, aSnap, side);
         const R = fitArm(A, aSnap, refine(N), side, ARM_MAP, bare);
@@ -798,8 +806,8 @@ export function buildHumanoid(o = {}) {
         for (let y = 18; y < 23; y++) for (let z = 3; z < 10; z++) if (z % 2 === 0 && y % 2 === 0) set(10, y, z, J(c.metal, y, z, 5, seed, 0.06));
       }
       const lSnap = L.data.slice();
-      if (c.armor?.legs || c.armor?.boots) {
-        for (const id of PAINTER_SETS) painterFor(id).paintLeg(set, legFlags(c.armor, id));
+      if (c.armor?.legs || c.armor?.boots || (hd && real)) {
+        if (c.armor?.legs || c.armor?.boots) for (const id of PAINTER_SETS) painterFor(id).paintLeg(set, legFlags(c.armor, id));
         if (hd && real) {
           const pants = c.armor?.legs ? underTone(L, lSnap, 12, 26) : null;
           const boots = c.armor?.boots ? underTone(L, lSnap, 1, 9) : null;
@@ -876,6 +884,8 @@ export function buildHumanoid(o = {}) {
   const backSlot = new THREE.Group();
   // The torso and chest armor share this local frame with the carry slot.
   const torsoBounds = new THREE.Box3().setFromObject(torso);
+  // The neck stands above the shoulders but is no part of the chest a hand has to keep clear of.
+  if (real) torsoBounds.max.y = Math.min(torsoBounds.max.y, 23 * S);
   const backZ = Math.min(-0.18, torsoBounds.min.z);
   upper.add(torso);
   backSlot.position.set(0, 0.38, backZ - 0.018);
