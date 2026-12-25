@@ -37,4 +37,7 @@
 
 ## Release
 
-- Not merged or published. Only the site needs a build: the World 1 server loads none of the changed files.
+- PR #911 squash-merged on 2026-12-25 as `ad7f5c80`, once `test-and-build`, `verify` and `verify-xp-persistence` passed.
+- Site: `Build and publish GitHub Pages` (run 51755746629) passed. `version.json` on monstergate.online read `56055b4`, the next commit on `main` (#912, another release note), which holds `ad7f5c80`. The live catalog script has the raptor's new menu fit.
+- World 1: no deploy. The server loads none of the changed files. `World 1 production verification` on `ad7f5c80` (run 51755746686) passed.
+- No database or edge function change.
