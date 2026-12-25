@@ -57,11 +57,12 @@ const AIRBORNE = /leap|jump|pounce|^air|ascend|descend|fly|dive|vault|lunge/i;
  * toes that would catch on the ground). `heels` is false for what never comes down on its heel.
  *
  * `wide` on a leg is how far out to its side it can be put, in radians, and `gallops` the paces between which a trot turns
- * into a gallop (speed squared over the length of the leg and the pull of the ground).
+ * into a gallop (speed squared over the length of the leg and the pull of the ground). `give` is how readily the body comes
+ * down for a foot that is out of reach: 1, or less for one so low that it would be on the ground.
  *
  * A pose that has one of the legs in hand itself (a stamp, a buck) says so with `held` on it, 0 to 1.
  */
-export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, stay = [0.64, 0.36], beats = BEATS[legs.length] || inSets(legs.length), roll = 1, ball = 0.7, heels = true, hang = 1, tread = null, air = AIRBORNE, busy = BUSY, gallops = [2, 4] }) {
+export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, stay = [0.64, 0.36], beats = BEATS[legs.length] || inSets(legs.length), roll = 1, ball = 0.7, heels = true, hang = 1, tread = null, air = AIRBORNE, busy = BUSY, gallops = [2, 4], give = 1 }) {
   model.root.updateMatrixWorld(true);
   const rootInv = new THREE.Matrix4().copy(model.root.matrixWorld).invert();
   const all = legs.map(({ hip, knee, foot, toes = null, bend = 1, toe, heel, sole, wide = 0.8 }) => {
@@ -91,7 +92,7 @@ export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, sta
   });
   const hipHigh = all.reduce((s, L) => s + L.hip.getWorldPosition(_v).applyMatrix4(rootInv).y, 0) / all.length;
   model.feet = all.map((L) => L.foot);
-  model.walk = { legs: all, hipHigh, lift, soft, stride, stay, beats, roll, heels, hang, tread, air, busy, gallops, phase: 0, rate: 0, run: 0, pace: 0, speed: 0, going: false, drop: 0, free: 0, laid: false };
+  model.walk = { legs: all, hipHigh, lift, soft, stride, stay, beats, roll, heels, hang, tread, air, busy, gallops, give, phase: 0, rate: 0, run: 0, pace: 0, speed: 0, going: false, drop: 0, free: 0, laid: false };
   model.settle = settleFeet;
   return model;
 }
@@ -373,7 +374,7 @@ export function settleFeet(m, dt) {
     if (half) drop = max(drop, _v.y - (L.y + (L.toes ? ankleOf(L, L.lean).y : L.sole) * k) - sqrt(len * len - half * half));
   }
   // A crouch or a lunge may bring it right down; on its way it would sooner let a foot trail.
-  drop = min(drop, (busy ? 0.45 : 0.2) * reach) * (1 - W.free);
+  drop = min(drop, (busy ? 0.45 : 0.2) * reach * W.give) * (1 - W.free);
   W.drop += (drop - W.drop) * min(1, dt * (drop > W.drop ? 30 : 14));
   root.position.y -= W.drop / k;
   root.updateMatrix();

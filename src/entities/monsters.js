@@ -1918,6 +1918,8 @@ export class Monster {
       const r = fam.animate(this, dt, { spd, t, hk, spawnS, dist, lookSm: this.lookSm, lat, bank: this.bank });
       rootY = r.rootY || 0;
       rootX += r.rootX || 0;
+      // One that lies along the ground bends its own back: tipped as a whole its tail would go into it.
+      if (r.level) rootX = rootZ = 0;
       spin = r.spin || 0;
       o.scale.setScalar(spawnS * this.baseScale);
     } else if (knight) {

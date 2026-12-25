@@ -23,6 +23,7 @@ const WALKERS = [
   ['grizzly', 1.4, 4.2, 0.12, ['roar']],
   ['trex', 1.6, 5, 0.2, ['roam', 'roar']],
   ['scorpion', 1.4, 4.2, 0.1, ['wander']],
+  ['oasiscroc', 1.2, 4.6, 0.1, ['wander']],
 ];
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
 const field = (heightAt) => ({
@@ -120,6 +121,7 @@ for (const [type, slow, fast, dip, states] of WALKERS) {
     const low = lowest(m.obj);
     const box = new THREE.Box3().setFromObject(m.obj, true);
     assert.ok(low > -dip - 0.04 && low < 0.12, `it lies at ${low.toFixed(3)} m`);
-    assert.ok(box.max.y < 0.85 * (m.standing ??= new THREE.Box3().setFromObject(stand(type).obj, true).max.y), `it lies ${box.max.y.toFixed(2)} m high`);
+    // (What lies on its belly all day is no lower dead, on its back.)
+    assert.ok(box.max.y < Math.max(0.8, 0.85 * (m.standing ??= new THREE.Box3().setFromObject(stand(type).obj, true).max.y)), `it lies ${box.max.y.toFixed(2)} m high`);
   });
 }

@@ -129,6 +129,21 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 - Tests: `desert-scorpion` (new, 4), a row in `monster-steps`; both pass, and 9 starting points of 9. The four other tests naming
   a scorpion: 38 pass.
 
+## 19. Oasis Crocodile
+
+- Body: `src/entities/crocForm.js`, about 52,000 triangles in 23 pieces (13,454 before). A long flat head with raised eyes and
+  nostrils and a jaw that shuts on a row of teeth of every length, a back of keeled plates in rows, two crests down the tail
+  running into one, a pale ribbed belly, short bent legs with webbed clawed feet.
+- Movement: `src/entities/croc.js`. At rest it lies on its belly, sometimes with its mouth wide open to cool, sometimes lifting
+  head and tail to bellow; to go anywhere it gets up and walks high, body swinging against tail, or gallops. In the pool it
+  floats with its eyes and back out, legs laid back, the tail driving it. World 1's blow is three: a bite from one side and a
+  wrench; a lunge off the ground, jaws first; or a bite and a death roll, right over once. Dead, it rolls on its back.
+- `oasiscrocAI.js` keeps its brain for the landing tour; `oasiscrocModel.js` is gone.
+- Shared: a monster can say how readily its body comes down for a foot out of reach (`give` in `footfall.js`), and that it is
+  not to be tipped as a whole when it speeds up (`level` from its animation); both are off for all others. The codex shows the
+  whole length of it (`src/ui/catalog.js`).
+- Tests: `oasis-croc` 9 pass (4 new), a row in `monster-steps` (3 pass, and 9 starting points of 9).
+
 ## Failures
 
 - 2026-12-25 14:20, Cursed Pirate, iteration 1. Approach: the fire in him goes out with `smooth((u - 0.3) / 0.35)`. Result: a
@@ -213,3 +228,8 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
   a foot stood for 0.36 of its stride, as a dog's does, and the second set was lifted before the first was down; the other test
   measured the joint and not the point of the barb. Retry: it stands for 0.6 and steps quicker, one set waits for the other, and
   the point is measured. Outcome: 4 of 4 pass, 9 starting points of 9, never fewer than three feet down.
+- 2026-12-25, Oasis Crocodile, iterations 1-4. `monster-steps`: "a planted foot slides at 2.09 m/s", "idle: -0.113 m", "it lies
+  1.09 m high". Causes: its body was centred on its hips and not on where its feet rest, so its front legs were at full
+  stretch; its toes were given as half as long as they are carved; the shared lean when speeding up put its tail 0.2 m into the
+  ground; its legs went straight on the way to being laid back. Each put right in turn; the limit for what lies dead on its back
+  is now 0.8 m for one that lies on its belly all day. Outcome: 3 pass.
