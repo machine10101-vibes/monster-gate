@@ -22,10 +22,11 @@ const NEST_WAYS = {
   named: { sweep: 'lash', gust: 'gust', slam: 'slam', attack: 'slam' },
   blows: {
     ...BLOWS,
-    // The tail wound up round her flank, low on her feet, and then all the way round with it.
+    // The tail wound up round her flank, low on her feet, and then all the way round with it, still coiled: it is
+    // ten metres long, and World 1 has the sweep strike no further than five and a half.
     lash: [
-      { y: -2.8, lean: 0.05, chY: -0.26, coil: 0.5, nY: -0.5, up: -0.05, jaw: 0.4, fold: 0.3, high: 0.62, lift: 0.12, tail: 0.08 },
-      { y: -2.4, lean: 0.08, coil: 0, reach: 0.3, jaw: 0.62, fold: 0.16, high: 0.1, lift: 0.1, tail: 0.05 },
+      { y: -2.8, lean: 0.05, chY: -0.26, coil: 0.5, nY: -0.5, up: -0.05, jaw: 0.4, fold: 0.3, high: 0.62, lift: 0.12, tail: 0.08, curl: -1.8 },
+      { y: -2.4, lean: 0.08, coil: 0, reach: 0.3, jaw: 0.62, fold: 0.16, high: 0.1, lift: 0.1, tail: 0.05, curl: -2.7 },
     ],
     // Up on her haunches with her wings drawn back; then beat after beat of them thrown out ahead of her.
     gust: [
@@ -37,7 +38,7 @@ const NEST_WAYS = {
       { y: -4.2, lean: 0.17, chX: 0.07, coil: -0.1, reach: 0.6, up: -0.2, jaw: 0.72, fold: 0.04, high: 0, lift: -0.55, tail: 0.1, fore: 0, fy: -13, fz: 4 },
     ],
   },
-  how: { ...HOW, slam: { ...HOW.slam, swing: 0.22, hold: 0.44 }, gust: { swing: 0.2, late: 0, past: 0.04, hold: 0.5, back: 0.55 } },
+  how: { ...HOW, lash: { ...HOW.lash, hold: 0.44 }, slam: { ...HOW.slam, swing: 0.22, hold: 0.44 }, gust: { swing: 0.2, late: 0, past: 0.04, hold: 0.5, back: 0.55 } },
   /** First sight of a hunter: World 1 only says that she has given chase. */
   wakes: giantBudgeCall,
   /** Her sap: slow while she rests, quick and bright when she is hurt or about to strike. */

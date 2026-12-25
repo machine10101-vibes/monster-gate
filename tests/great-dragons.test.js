@@ -296,3 +296,21 @@ test('the Giant Budge Dragon throws herself in the air with her feet flung out, 
   assert.ok(wide > 3, `${wide.toFixed(2)} m across`);
   assert.ok(flat > 0.6 && flat < 1.5, `her chest is ${flat.toFixed(2)} m up as she lies there`);
 });
+
+test("the Giant Budge Dragon's sweep is seen to reach as far as World 1 has it strike", () => {
+  const { wind, strike, r } = GIANT_BUDGE_SKILLS.sweep;
+  const v = new THREE.Vector3();
+  let far = 0;
+  nest([['sweepwind', wind, -wind], ['sweep', strike]], (m, s) => {
+    if (Math.abs(s) > 0.06) return;
+    m.model.parts.tail[0].traverse((n) => {
+      const p = n.isMesh && n.geometry.attributes.position;
+      if (!p) return;
+      for (let i = 0; i < p.count; i += 5) {
+        v.fromBufferAttribute(p, i).applyMatrix4(n.matrixWorld);
+        far = Math.max(far, Math.hypot(v.x - m.x, v.z - m.z));
+      }
+    });
+  });
+  assert.ok(Math.abs(far - r) < 0.6, `her tail reaches ${far.toFixed(2)} m as it lands, and it strikes within ${r}`);
+});
