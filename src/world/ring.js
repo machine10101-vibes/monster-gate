@@ -1594,8 +1594,13 @@ export function generateRing(oak, south) {
       desert: !!spec.desert,
       silverrun: !!spec.silverrun,
       massif: !!spec.silverrunMountain,
+      roads: spec.roads || [],
       emberAt: spec.volcanic ? emberAmount(spec) : spec.north ? northEmber(spec) : () => 0,
-      detailBiome: spec.northForest ? forestDetailBiome(spec, data) : null,
+      detailBiome: spec.northForest
+        ? forestDetailBiome(spec, data)
+        : spec.desert
+          ? (lx, lz) => (data.top[lz * W + lx] === TILE.GRASS || data.top[lz * W + lx] === TILE.FLOWER_GRASS ? 'garden' : null)
+          : null,
       chillAt: spec.northForest
         ? forestChill(spec)
         : spec.eastCoast

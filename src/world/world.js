@@ -43,6 +43,9 @@ import { CAS_DENS } from '../data/casindoraDens.js';
 import { attachInstanceLife } from './instanceLife.js';
 import { buildFishingVillage, reserveFishingPiers } from './fishingVillage.js';
 import { blendWoodEdges } from './woodEdge.js';
+import { characterGround } from './landCharacter.js';
+import { dressLands, sowMeadows } from './landDress.js';
+import { buildLandModels } from './landModels.js';
 import { dressShores } from './shoreLife.js';
 import { buildFishingCharterDen } from './fishingCharterDen.js';
 import { TIDE_FALLS, inFallsLake, overLip, buildFallsLake, buildFalls } from './tideFalls.js';
@@ -620,6 +623,8 @@ export class World {
     // Tile borders: each land's ground shades into its neighbour's, so the lands read as one country.
     const fields = layFields(this.lands);
     weatherRock(this.lands);
+    // Each land's own ground: flower drifts, dunes, wind-cut snow, embers in the ash, crops in the strips.
+    this.landGround = characterGround(this.lands);
     blendLandBorders(this.lands);
     const atlas = buildAtlas();
     this.atlas = atlas;
@@ -684,6 +689,14 @@ export class World {
     dressSouthford(this);
     dressRing(this);
     this.placeRuneGates();
+    // Walls and waymarks along the roads, crags on the bare rock, crops, dunes, drifts and embers: before the woods
+    // are filled in, so the trees grow round them.
+    this.landDress = {};
+    try {
+      this.landDress = dressLands(this);
+    } catch (e) {
+      console.warn('MG land dressing skipped', e);
+    }
     // Every tile to Oakhollow's fullness, each in its own biome. Runs last so it only fills free ground.
     enrichWorld(this);
     plantFields(this, fields);
@@ -786,6 +799,12 @@ export class World {
     } catch (e) {
       console.warn('MG shore life skipped', e);
     }
+    // The meadows' flowers go into whatever ground is still open.
+    try {
+      this.landDress.flowers = sowMeadows(this);
+    } catch (e) {
+      console.warn('MG meadows skipped', e);
+    }
     this.finalize();
     this.buildMinimap();
     // The rest of Casindora: built around the hunter once they travel there (see casindoraStream.js).
@@ -868,6 +887,7 @@ export class World {
       jungle: tagJungle(buildJungleModels()),
       desert: buildDesertModels(),
       keeps: buildKeepModels(),
+      land: buildLandModels(),
       forestBridge: M.buildForestBridge(87),
     };
     void q;
