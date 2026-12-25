@@ -20,7 +20,7 @@ function hall({ names = ['ann', 'bea'], parties = [], arena = 0, countdownMs = 0
     persist: { saveCharacter: async (id, row) => { w.saved.push({ id, ...row }); } },
   };
   for (const id of names) w.world.players.set(id, { id, ws: id, name: id[0].toUpperCase() + id.slice(1), authed: true, userId: `u-${id}`, zone: 'Oakhollow', x: 60, y: 3, z: 90, yaw: 0, hp: 50, maxHp: 50, pvpRating: points[id] });
-  w.pvp = createPvpRuntime(w.world, { random: () => w.hit, arenaRandom: () => (arena + 0.5) / ARENAS.length, countdownMs });
+  w.pvp = createPvpRuntime(w.world, { random: () => w.hit, arenaRandom: () => (arena + 0.5) / ARENAS.length, countdownMs, levelOf: () => 20 });
   w.p = (id) => w.world.players.get(id);
   w.got = (id, type) => w.frames.filter((f) => f.to === id && f.type === type);
   w.last = (id, type) => w.got(id, type).at(-1);

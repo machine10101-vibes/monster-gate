@@ -27,7 +27,7 @@ function hall({ names = ['ann', 'bea', 'cal'], parties = [], rows = [], blocked 
     },
   };
   for (const id of names) w.world.players.set(id, { id, ws: id, name: id[0].toUpperCase() + id.slice(1), authed: true, userId: `u-${id}`, zone: 'Oakhollow', x: 60, y: 3, z: 90, yaw: 0, hp: 50, maxHp: 50, pvpRating: 1000, pvpWins: 0, pvpLosses: 0 });
-  w.pvp = createPvpRuntime(w.world, { random: () => 0, arenaRandom: () => 0.1, countdownMs: 0 });
+  w.pvp = createPvpRuntime(w.world, { random: () => 0, arenaRandom: () => 0.1, countdownMs: 0, levelOf: () => 20 });
   w.p = (id) => w.world.players.get(id);
   w.got = (id, type) => w.frames.filter((f) => f.to === id && f.type === type);
   w.last = (id, type) => w.got(id, type).at(-1);

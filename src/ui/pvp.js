@@ -1,6 +1,7 @@
 import { PVP_BRACKETS, pvpView } from '../data/pvpLog.js';
 import { rankProgress } from '../data/combatPoints.js';
 import { RANK_LETTERS, rankIndex } from '../data/pvpRank.js';
+import { PVP_LEVEL, pvpTier, tierRange } from '../data/pvpTiers.js';
 import { characterTabs } from './charTabs.js';
 import { battlesHtml } from './coliseumRecord.js';
 import { paintHunterPortrait } from './hunterPortrait.js';
@@ -43,7 +44,9 @@ export function mountPvp(body, game) {
   const paint = () => {
     if (!alive) return;
     const rec = game.pvpRecord || { rating: game.pvpRating ?? 1000, wins: 0, losses: 0, log: null };
-    const key = JSON.stringify([rec, game.mmo?.party?.members?.map((m) => m.name), new Date().toISOString().slice(0, 10)]);
+    const level = game.progress?.hunterLevel || 1;
+    const levels = pvpTier(level);
+    const key = JSON.stringify([rec, level, game.mmo?.party?.members?.map((m) => m.name), new Date().toISOString().slice(0, 10)]);
     if (key === shown) return;
     shown = key;
     body.innerHTML = '';
@@ -66,7 +69,7 @@ export function mountPvp(body, game) {
     }
     const who = document.createElement('div');
     who.className = 'pvp-who';
-    who.innerHTML = `<b>${esc(name)}</b><span>${esc(game.progress?.className || 'Hunter')} · Hunter Rank <em class="pvp-letter r${tier}">${RANK_LETTERS[tier]}</em></span>`;
+    who.innerHTML = `<b>${esc(name)}</b><span>${esc(game.progress?.className || 'Hunter')} · Hunter Rank <em class="pvp-letter r${tier}">${RANK_LETTERS[tier]}</em> · ${levels ? `Levels ${tierRange(levels)}` : `Level ${level}`}</span>`;
     const table = document.createElement('table');
     table.className = 'pvp-record';
     const life = { kills: view.kills, wins: rec.wins, losses: rec.losses };
@@ -84,7 +87,7 @@ export function mountPvp(body, game) {
     const board = document.createElement('button');
     board.type = 'button';
     board.className = 'pvp-link main';
-    board.textContent = 'Sign up for a match';
+    board.textContent = levels ? 'Sign up for a match' : `Opens at level ${PVP_LEVEL}`;
     board.onclick = () => {
       if (!game.mmo?.pvpBoard || game.mmo.you?.guest !== false) { game.hud.toast('Sign in to World 1 to sign up for the Colosseum', 2400); return; }
       game.hud.closePanel();

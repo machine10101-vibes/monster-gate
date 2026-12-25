@@ -53,6 +53,8 @@ export async function startWorld(extra = {}) {
     shrineRandom: extra.shrineRandom,
     // Matches open at once in tests, unless a test is about the countdown.
     pvpCountdownMs: extra.pvpCountdownMs ?? 0,
+    // Test hunters are of an age for the Colosseum, unless a test is about that (server/tests/pvp-tiers.test.js).
+    pvpLevelOf: 'pvpLevelOf' in extra ? extra.pvpLevelOf : () => 20,
     spikeRandom: extra.spikeRandom,
     friends: extra.friends,
     friendsCap: extra.friendsCap,

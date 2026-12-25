@@ -1,4 +1,5 @@
 import { CHAMPIONS, CHAMPION_SKILLS, championById, championSkill } from '../data/champions.js';
+import { PVP_LEVEL } from '../data/pvpTiers.js';
 import { className, esc, put, text } from './coliseumBits.js';
 import { paintHunterPortrait } from './hunterPortrait.js';
 import { lookOptions } from '../systems/roster.js';
@@ -19,10 +20,11 @@ export function writePractice(want, store = globalThis.localStorage) {
 }
 
 /** What pressing the button would do now: { ok, label, note }. World 1 has the last word (server/pvp.js). */
-export function practiceState({ mode, who }, { me, party, queue, offer, match, connected, dead } = {}) {
+export function practiceState({ mode, who }, { me, party, queue, offer, match, connected, dead, level } = {}) {
   const label = mode === '1v1' ? `Fight ${championById(who)?.name || 'a champion'}` : 'Fight the champions';
   const no = (note) => ({ ok: false, label, note });
   if (!connected) return no('Connect to World 1 first.');
+  if (level < PVP_LEVEL) return no(`The Colosseum opens at level ${PVP_LEVEL}. You are level ${level}.`);
   if (match) return no('Finish the match you are in first.');
   if (offer) return no('Answer the match you were offered first.');
   if (dead) return no('Get back on your feet first.');
@@ -81,7 +83,7 @@ export function mountPractice(page, coliseum, press) {
     mark(page.querySelectorAll('[data-skill]'), (b) => b.dataset.skill === want.skill);
     mark(page.querySelectorAll('[data-who]'), (b) => solo && b.dataset.who === want.who);
     text(page.querySelector('[data-pick]'), !solo ? 'Champions are drawn for both sides.' : want.who ? 'Press them again to fight whoever is drawn.' : 'Whoever is drawn comes out, or pick one to fight.');
-    const state = practiceState(want, { me: mmo.you?.id, party: mmo.party, queue: coliseum.queue, offer: coliseum.offer, match: coliseum.match, connected: mmo.ws?.readyState === 1, dead: !!coliseum.game?.player?.dead });
+    const state = practiceState(want, { me: mmo.you?.id, party: mmo.party, queue: coliseum.queue, offer: coliseum.offer, match: coliseum.match, connected: mmo.ws?.readyState === 1, level: coliseum.level, dead: !!coliseum.game?.player?.dead });
     text(go, state.label);
     go.disabled = !state.ok;
     put(page.querySelector('[data-say]'), `${esc(state.note)}${state.note ? ' ' : ''}They fight at your level. No Combat Points are won or lost.`);

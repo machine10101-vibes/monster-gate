@@ -1,0 +1,36 @@
+# 2026-12-25: Colosseum from level 20, in tiers of ten levels
+
+- Request: "We need to make it so players need to be level 20 to join pvp also we need to make tiers for every 10 levels so 20-30 then 30-40 all the way up".
+
+## What it does
+
+- `src/data/pvpTiers.js` holds the one rule both sides read: level 20 opens the Colosseum, then eight tiers: 20–29, 30–39, 40–49, 50–59, 60–69, 70–79, 80–89 and 90–99 (99 is the highest hunter level).
+- World 1 enforces it (`server/pvp.js`, `server/pvpCalls.js`). Below 20 there is no sign-up, no practice and no duel, sent or received. The refusal says which level it has for the hunter.
+- Sign-up lists match only within a tier, for 1v1, 2v2 and 3v3. The "waiting" count, the count on the list and the calls to arms are the hunter's own tier's.
+- A tier is fixed when a hunter signs up. A level gained on the list does not move them off it.
+- The board shows the eight tiers with the hunter's own lit, and why a hunter below 20 cannot press a button. The PvP tab, the Practice page, the hunter menu, the inspect window and the landing page follow.
+- No migration. No edge function changed. No save, rating or record touched.
+
+## Choices made
+
+- "20-30 then 30-40" shares its edges. Level 30 is in 30–39, so nobody is in two tiers.
+- Practice and friendly duels need level 20 but have no tiers: champions take the hunter's own level, and a duel is by consent and for no points.
+- A party must be in one tier to sign up. Placing it by its highest member would put a level 22 among level 40s.
+- Combat Points, ranks and the standings stay one ladder across tiers.
+
+## Checks
+
+- Colosseum, client and landing tests, new `server/tests/pvp-tiers.test.js` included: 209 passed, none failed.
+- Still to finish: full `npm test`, build, persistence tests, server smoke, and a look in the browser.
+
+## Failures and retries
+
+None so far.
+
+## Reflection
+
+- Test hunters in most server tests have no levels. `levelOf` can be given to the runtime (`pvpLevelOf` to a test world), so older tests keep their exact damage numbers, and `server/tests/pvp-tiers.test.js` runs with the real levels.
+
+## Release status
+
+- On branch, not merged. The site and World 1 both need to go out for it: World 1 holds the rule.
