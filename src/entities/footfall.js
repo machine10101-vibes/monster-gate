@@ -37,6 +37,8 @@ const BEATS = {
   // left fore, right fore, left hind, right hind
   4: [[0.75, 0.25, 0, 0.5], [0.5, 0, 0, 0.5], [0.5, 0.4, 0, 0.9]],
 };
+/** Six legs, eight or more: in two sets, each leg with the one across from it but one along, and a ripple from back to front. */
+const inSets = (n) => Array(3).fill(Array.from({ length: n }, (_, i) => (((i >> 1) + i) & 1) * 0.5 + (i >> 1) * 0.04));
 /** Doing something with its body: the feet go where the animation puts them. */
 const BUSY = /wind|attack|strike|bite|claw|rake|slam|rend|cleave|swipe|slash|cast|hurl|charge|stomp|tail|sting|snap|sweep|gore|recover|peck|shoot|aim|spit|roar/i;
 const AIRBORNE = /leap|jump|pounce|^air|ascend|descend|fly|dive|vault|lunge/i;
@@ -59,7 +61,7 @@ const AIRBORNE = /leap|jump|pounce|^air|ascend|descend|fly|dive|vault|lunge/i;
  *
  * A pose that has one of the legs in hand itself (a stamp, a buck) says so with `held` on it, 0 to 1.
  */
-export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, stay = [0.64, 0.36], beats = BEATS[legs.length] || BEATS[2], roll = 1, ball = 0.7, heels = true, hang = 1, tread = null, air = AIRBORNE, busy = BUSY, gallops = [2, 4] }) {
+export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, stay = [0.64, 0.36], beats = BEATS[legs.length] || inSets(legs.length), roll = 1, ball = 0.7, heels = true, hang = 1, tread = null, air = AIRBORNE, busy = BUSY, gallops = [2, 4] }) {
   model.root.updateMatrixWorld(true);
   const rootInv = new THREE.Matrix4().copy(model.root.matrixWorld).invert();
   const all = legs.map(({ hip, knee, foot, toes = null, bend = 1, toe, heel, sole, wide = 0.8 }) => {
@@ -305,6 +307,9 @@ export function settleFeet(m, dt) {
       pick(worst, quick);
       const across = legs.length === 4 ? legs[3 - legs.indexOf(worst)] : null;
       if (across && across.off > slack) pick(across, quick * 1.15);
+      // With more than four, all of its set that are out of place.
+      const beat = W.beats[0][legs.indexOf(worst)] >= 0.5;
+      if (legs.length > 4) legs.forEach((L, i) => L !== worst && W.beats[0][i] >= 0.5 === beat && L.off > slack * 0.5 && pick(L, quick * (1 + 0.08 * (i >> 1))));
       for (const L of legs) L.gone = false;
     }
   }

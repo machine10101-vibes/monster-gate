@@ -110,7 +110,7 @@ const FLY = [-0.31, 0.09, 0.46];
 
 /** What it does with itself as it lies about: washes a paw, or gets its front end down and stretches, and yawns. */
 const WASH = { low: 0.05, neck: 0.62, head: 0.5, twist: -0.04, Rx: 0.16, Ry: 0.58, Rz: 0.5, Rt: -0.9 };
-const STRETCH = { low: 0.05, rear: -0.34, fwd: -0.12, arch: -0.24, neck: -0.62, head: -0.06, jaw: 1, tail: 1.2, Lz: 0.5, Rz: 0.54 };
+const STRETCH = { low: 0, rear: -0.27, fwd: -0.12, arch: -0.24, neck: -0.62, head: -0.06, jaw: 1, tail: 1.2, Lz: 0.5, Rz: 0.54 };
 
 /** Which blow this is, and how far into it: { way, s } or null. */
 function blowOf(m, B) {

@@ -111,6 +111,24 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
   every screen, and that the slam is down as the wound lands. Tests naming a bear: 158 pass; `monster-steps` for
   the bear at 60 starting points, and for every walker at 9: no failure.
 
+## 18. Desert Scorpion
+
+- Body: `src/entities/scorpionForm.js`, about 40,300 triangles in 36 pieces (11,104 before). A shield of a head with two eyes on a
+  mound and three at each corner, seven plates lapping down its back, eight jointed legs with hooks for feet, two arms with
+  swollen red-brown pincers half as long as the rest of it, and a tail of five toothed links with a bulb of venom that glows
+  between its ribs and a black hooked barb.
+- Movement: `src/entities/scorpion.js`. Every foot is planted: two sets of four, turn and turn about, the hips turning to face
+  wherever each foot stands. World 1's blow is three: the tail is drawn up, whips down over its head and pumps; one arm (left or
+  right, the same on every screen) shoots out, shuts and shakes; or it gets up with both pincers wide and brings them down and
+  together. Alone it feels the sand, cleans a pincer in its jaws, or rattles its tail. Dead, it is thrown on its back and its
+  legs curl in one after another.
+- `scorpionAI.js` keeps its brain for the landing tour; `desertBeasts.js` is gone.
+- Shared feet (`footfall.js`): any monster with more than four legs now walks in two sets with a ripple from back to front, and
+  shuffles a whole set at a time when it turns where it stands. Two and four legs are as they were.
+- Tiger: its forelegs no longer go 0.09 m into the ground when it stretches.
+- Tests: `desert-scorpion` (new, 4), a row in `monster-steps`; both pass, and 9 starting points of 9. The four other tests naming
+  a scorpion: 38 pass.
+
 ## Failures
 
 - 2026-12-25 14:20, Cursed Pirate, iteration 1. Approach: the fire in him goes out with `smooth((u - 0.3) / 0.35)`. Result: a
@@ -182,3 +200,11 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
   planted foot slides at 1.31 m/s". Root cause: one that turned about on the spot still counted as at rest, so it got up on its
   hind legs or began to dig in the middle of it. Retry: `carriage` calls nobody still who is turning, for every beast. Outcome:
   60 starting points of 60 for the bear, 9 of 9 for every other walker.
+- 2026-12-25 15:32, Desert Scorpion, iteration 1. Approach: arms folded in front of the face, pincers in the colours of the body.
+  Result: one brown heap at the front. Retry: arms carried wide and forward, pincers red-brown. Outcome: reads at a glance.
+- 2026-12-25 15:36, Desert Scorpion, iteration 1. Check: lowest point through each blow. Result: a folded pincer 0.38 m under the
+  floor. Root cause: a joint turned about an arm that is tipped up goes down as it folds. Retry: folded arms are carried level,
+  the wrist levelled against the body. Outcome: clear.
+- 2026-12-25 15:44, Desert Scorpion, iteration 2. Same check. Result: hind feet 0.14 m under as it gets up. Root cause: the hip
+  was turned toward the foot without the pitch of the body, and `bendLeg` held what was left over to 0.8 rad. Retry: the foot is
+  found in the body's own space, and the leg let out to 1.5. Outcome: 0.05 m at the worst.
