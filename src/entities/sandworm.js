@@ -3,7 +3,7 @@ import { WORM, sandwormForm } from './sandwormForm.js';
 import { hangForm } from './formRig.js';
 import { blowTime, strokeOf, worldBlow } from './blow.js';
 import { clamp, glance, lerp, poseAt, ramp, soon, spring } from './beastMoves.js';
-import { monsterDice, monsterEvents } from './monsterDice.js';
+import { monsterDice, monsterEvents, ownPhase } from './monsterDice.js';
 import { BURIED, DUR, rageOf } from './sandwormAI.js';
 
 /**
@@ -423,7 +423,7 @@ function begin(m) {
   const go = line();
   // It came by a winding way.
   const [sy, cy] = [sin(m.yaw || 0), cos(m.yaw || 0)];
-  const side = floor((m.phase || 0) * 977) % 2 ? 1 : -1;
+  const side = floor(ownPhase(m) * 977) % 2 ? 1 : -1;
   for (let i = 0; i < N; i++) {
     const s = LINE.s[i] - LEAD;
     const w = side * 1.5 * sin((LINE.s[i] / 14) * TAU * 0.8) * ramp(0, 5, LINE.s[i]);

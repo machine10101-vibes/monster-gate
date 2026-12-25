@@ -3,7 +3,7 @@ import { COW_FORM as F, cowForm } from './cowForm.js';
 import { hangForm } from './formRig.js';
 import { giveFeet, poseFoot } from './footfall.js';
 import { carriage, clamp, ease, falling, glance, lerp, ramp, soon, spring } from './beastMoves.js';
-import { monsterEvents } from './monsterDice.js';
+import { monsterEvents, ownPhase } from './monsterDice.js';
 
 /**
  * The farm cow: how her pieces (src/entities/cowForm.js) hang together, and how she goes. Most of the day her head is
@@ -76,7 +76,7 @@ export function dressCow(model, coat) {
 /** Her pose this frame. Returns how far her whole body is off the ground. */
 export function poseCow(m, dt, { t, hk = 0, look = 0 }) {
   const { parts: p, walk: W } = m.model;
-  const ph = m.phase || 0;
+  const ph = ownPhase(m);
   const B = (m.kine ||= { down: 0, bell: { x: 0, v: 0 }, side: { x: 0, v: 0 }, lift: { x: 0, v: 0 }, wag: { x: 0, v: 0 }, ran: 9, swat: 0, low: 0, stamp: 0 });
   const st = m.state === 'chase' ? 'flee' : m.state || 'idle';
   const C = carriage(m, dt, { t, look: st === 'flee' ? 0 : look, breaths: 1.5, every: 4.2 });

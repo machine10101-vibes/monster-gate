@@ -4,7 +4,7 @@ import { hangForm } from './formRig.js';
 import { giveFeet, poseFoot } from './footfall.js';
 import { blowTime, strokeOf, worldBlow } from './blow.js';
 import { carriage, clamp, ease, glance, lerp, poseAt, ramp, soon, spring } from './beastMoves.js';
-import { monsterDice } from './monsterDice.js';
+import { monsterDice, ownPhase } from './monsterDice.js';
 import { spray } from './impactFx.js';
 import { DUR } from './scorpionAI.js';
 
@@ -221,7 +221,7 @@ export function poseScorpion(m, dt, { t, hk = 0, look = 0 }) {
   [...p.tail, p.sting].forEach((s, i) => {
     const last = i === 5;
     const base = lerp(lerp(lerp(TAIL.hunt[i], TAIL.rest[i], B.calm), TAIL.cock[i], cock), TAIL.lash[i], lash);
-    const drift = sin(t * (calm ? 0.9 : 2.2) - i * 0.6 + (m.phase || 0)) * (1 - lash) * (calm ? 0.03 : 0.045);
+    const drift = sin(t * (calm ? 0.9 : 2.2) - i * 0.6 + ownPhase(m)) * (1 - lash) * (calm ? 0.03 : 0.045);
     const aside = (0.13 * B.calm * (1 - cock) + sin(t * 0.7 - i * 0.5) * 0.04) * (1 - lash) + sway * 0.5 + shake * (0.4 + 0.3 * i) + sin(a - i * 0.7) * 0.05 * pace;
     const to = base + drift - C.rise * 1.6 + (last ? pump : pump * 0.2) - hk * 0.12 * i;
     ease(s, to, aside, 0, soon(dt, hit ? 62 - i * 6 : 16 - i));

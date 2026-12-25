@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { hangForm } from './formRig.js';
 import { giveFeet, poseFoot } from './footfall.js';
 import { clamp, ease, falling, lerp, ramp, soon, spring } from './beastMoves.js';
+import { ownPhase } from './monsterDice.js';
 
 /**
  * A beast that runs on two legs with its tail out behind it to balance its head: the Battle Raptor (src/entities/raptor.js)
@@ -104,7 +105,7 @@ export function carryTheropod(m, dt, C, v, { hit = false, stiff = 1 } = {}) {
   const share = 4 / p.tail.length;
   p.tail.forEach((s, i) => {
     const far = i / (p.tail.length - 1);
-    const wave = sin(a - 0.6 - i * 0.75) * (0.05 + 0.05 * far) * pace * (1 - 0.35 * run) + sin(C.t * 0.8 - i * 0.7 + (m.phase || 0)) * 0.05 * (0.4 + far) * (1 - pace);
+    const wave = sin(a - 0.6 - i * 0.75) * (0.05 + 0.05 * far) * pace * (1 - 0.35 * run) + sin(C.t * 0.8 - i * 0.7 + ownPhase(m)) * 0.05 * (0.4 + far) * (1 - pace);
     ease(s, (F.curl?.[i] ?? 0) + lift * 0.3 * share + sin(2 * a - i * 0.8) * 0.02 * pace, (wag * (0.24 + 0.12 * far) + wave) * share - (i ? 0 : C.yaw0 * 1.4), 0, soon(dt, 26));
   });
 

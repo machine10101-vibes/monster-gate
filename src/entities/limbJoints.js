@@ -233,7 +233,6 @@ RIGS.quagmaw = { ankle: 0.6 };
 RIGS.bogling = { ankle: 0.6 };
 RIGS.grimthresh = { ankle: 0.76 };
 RIGS.grandiose = { ankle: 0.6 };
-RIGS.oasiscroc = { ankle: 0.6 };
 export const JOINT_TYPES = Object.keys(RIGS);
 
 /** Every group the rig names, so that a cut never goes through one of them. */

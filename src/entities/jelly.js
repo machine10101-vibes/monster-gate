@@ -4,6 +4,7 @@ import { JELLY, U, WARPS, faceAt, jellyForm, warped } from './jellyForm.js';
 import { hangForm } from './formRig.js';
 import { blowShape, clamp, lerp, ramp, soon, spring } from './beastMoves.js';
 import { hash3 } from '../engine/voxel.js';
+import { ownPhase } from './monsterDice.js';
 
 /**
  * The slimes: how their pieces (src/entities/jellyForm.js) hang together, and how they go. There is not a bone in them:
@@ -107,7 +108,7 @@ export function poseSlime(m, dt, { t, hk = 0, look = 0 }) {
   const v = Math.hypot(fore, side);
   const leaping = m.air || (m.hover || 0) > 0.02;
   const calm = /^(idle|wander)$/.test(m.state || 'idle');
-  const ph = (m.phase || 0) * TAU;
+  const ph = ownPhase(m) * TAU;
 
   /* Going along: flat on the ground, then flung on. While it is down it stays where it is. */
   const going = v > 0.25 && !leaping && !S.on;

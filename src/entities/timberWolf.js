@@ -4,7 +4,7 @@ import { hangForm } from './formRig.js';
 import { giveFeet, poseFoot } from './footfall.js';
 import { blowTime, strokeOf, worldBlow } from './blow.js';
 import { carriage, clamp, ease, falling, glance, lerp, poseAt, ramp, soon, spring } from './beastMoves.js';
-import { monsterEvents } from './monsterDice.js';
+import { monsterEvents, ownPhase } from './monsterDice.js';
 
 /**
  * The Timberfang Wolf: how its pieces (src/entities/timberWolfForm.js) hang together, and how it goes. It trots with its
@@ -252,7 +252,7 @@ export function poseTimberWolf(m, dt, { t, hk = 0, look = 0, spd = 0, dist = 0 }
   ease(p.neck, down * (1 - sing) + v('neck') - nose * 0.75 - sing * 0.55 + scent * 0.03 * sin(t * 13), sway * 0.4 - twist * 0.35 + smell + worry * 0.24 + shiver(0.6) * 0.1, C.tilt * 0.4 + v('tilt') * 0.4 + shiver(0.5) * 0.16, soon(dt, hit ? 40 : 11));
   ease(p.head, 0.16 - down * 0.8 * (1 - sing) + v('head') - nose * 0.25 + C.nod * 0.2 - sing * 0.62 - hk * 0.26, sway * 0.5 - twist * 0.35 + smell * 0.6 + worry * 0.42, C.tilt + v('roll') * -0.5 + v('tilt') + worry * 0.16 + shiver(0) * 0.42, soon(dt, hit ? 44 : 13));
   const pant = C.tired * (0.26 + 0.09 * C.breath);
-  const snarl = calm ? 0 : 0.16 + 0.05 * sin(t * 23) * ramp(-0.2, 0.7, sin(t * 0.9 + (m.phase || 0)));
+  const snarl = calm ? 0 : 0.16 + 0.05 * sin(t * 23) * ramp(-0.2, 0.7, sin(t * 0.9 + ownPhase(m)));
   const shut = hit && hit.s > 0 && hit.s < 0.36 ? 0 : 1;
   const gape = max(v('jaw') * 0.86, sing * (0.42 + 0.03 * sin(t * 26)), (0.1 + 0.02 * sin(t * 1.7)) * shut, pant * shut, snarl * shut, hk * 0.45);
   p.jaw.rotation.x += (gape - p.jaw.rotation.x) * (hit && hit.s > -0.04 ? soon(dt, 70) : quick);
@@ -274,7 +274,7 @@ export function poseTimberWolf(m, dt, { t, hk = 0, look = 0, spd = 0, dist = 0 }
   /* The tail: hung as it strolls, held out stiff behind it on the hunt, streaming as it runs, swept round it as it sits. */
   const out = max(calm ? 0 : 0.62, run * 0.7, flying ? 1 : 0, rear > 0.3 && !sit ? 0.6 : 0);
   const lift = spring(B.lift, out + v('tail') * 0.4 + sing * 0.1 * (1 - sit), 46, 9, dt);
-  const wag = spring(B.wag, sin(t * 1.1 + (m.phase || 0)) * 0.16 * (1 - run) + C.yaw0 * -3 + twist * 0.6 + sit * 0.9, 40, 7, dt);
+  const wag = spring(B.wag, sin(t * 1.1 + ownPhase(m)) * 0.16 * (1 - run) + C.yaw0 * -3 + twist * 0.6 + sit * 0.9, 40, 7, dt);
   const twitch = calm ? 0.05 : hit ? 0.24 : 0.12;
   const beatT = sin(t * (calm ? 2.1 : 7)) * twitch;
   const hang = [-1.02, -0.12, 0.3];

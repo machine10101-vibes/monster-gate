@@ -4,7 +4,7 @@ import { hangForm } from './formRig.js';
 import { giveFeet, poseFoot } from './footfall.js';
 import { blowTime, strokeOf, worldBlow } from './blow.js';
 import { carriage, clamp, ease, falling, glance, lerp, poseAt, ramp, soon, spring } from './beastMoves.js';
-import { monsterDice, monsterEvents } from './monsterDice.js';
+import { monsterDice, monsterEvents, ownPhase } from './monsterDice.js';
 import { BELLOW, SLAM_IN, growlSound, roarSound, slam } from './bearAI.js';
 
 /**
@@ -239,7 +239,7 @@ export function poseGrizzly(m, dt, { t, hk = 0, look = 0, spd = 0 }) {
   ease(p.neck, down + v('neck') - nose * 0.75 - bellow * 0.34, sway * 0.4 + swing * 0.6 - twist * 0.35 + worry * 0.26 + shiver(0.6) * 0.14, C.tilt * 0.4 + v('tilt') * 0.4 + shiver(0.5) * 0.18, soon(dt, hit ? 40 : 10));
   ease(p.head, 0.08 - down * 0.4 + v('head') - nose * 0.25 + C.nod * 0.2 - bellow * 0.3 - hk * 0.24 + sniff * 2, sway * 0.5 + swing * 0.4 - twist * 0.35 + worry * 0.44 + bellow * sin(t * 21) * 0.05, C.tilt + v('roll') * -0.5 + v('tilt') + worry * 0.2 + shiver(0) * 0.42, soon(dt, hit ? 44 : 12));
   const pant = C.tired * (0.24 + 0.09 * C.breath);
-  const snarl = calm ? 0 : 0.2 + 0.05 * sin(t * 17) * ramp(-0.2, 0.7, sin(t * 0.9 + (m.phase || 0)));
+  const snarl = calm ? 0 : 0.2 + 0.05 * sin(t * 17) * ramp(-0.2, 0.7, sin(t * 0.9 + ownPhase(m)));
   const shut = hit && hit.way === CRUSH && hit.s > 0.02 && hit.s < 0.44 ? 0 : 1;
   const gape = max(v('jaw') * 0.6, bellow * (0.62 + 0.05 * sin(t * 34)), (0.09 + 0.02 * sin(t * 1.5)) * shut, pant * shut, snarl * shut, hk * 0.42);
   p.jaw.rotation.x += (gape - p.jaw.rotation.x) * (hit && hit.s > -0.04 ? soon(dt, 60) : quick);

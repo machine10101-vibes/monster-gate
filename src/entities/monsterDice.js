@@ -59,3 +59,10 @@ export function clockPhase(m, T = worldSeconds()) {
   if (m.lookPhase == null) m.lookPhase = actorDice(m, 'phase', 0)() * 10;
   return m.lookPhase + (T % 3600) - (m.t || 0);
 }
+
+/**
+ * A number of its own, 0 to 10, that never changes: for what tells one of its kind from the next (which way it likes to
+ * look, when it next scratches). Not `m.phase`: on World 1 that is counted from how long this screen has seen the monster
+ * in its state, and only `t + phase` is the same for everyone.
+ */
+export const ownPhase = (m) => m.lookPhase ?? m.phase ?? 0;

@@ -4,7 +4,7 @@ import { hangForm } from './formRig.js';
 import { giveFeet, poseFoot } from './footfall.js';
 import { blowTime, strokeOf, worldBlow } from './blow.js';
 import { carriage, clamp, ease, falling, glance, lerp, poseAt, ramp, soon, spring } from './beastMoves.js';
-import { monsterEvents } from './monsterDice.js';
+import { monsterEvents, ownPhase } from './monsterDice.js';
 
 /**
  * The Bengal Tiger: how its pieces (src/entities/tigerForm.js) hang together, and how it goes. It pads along with its
@@ -231,9 +231,9 @@ export function poseTiger(m, dt, { t, hk = 0, look = 0, spd = 0 }) {
   /* The tail: hung in a curve as it strolls, low and stiff with the tip twitching as it hunts, streaming out as it runs. */
   const stream = max(run, flying ? 1 : 0);
   const lift = spring(B.lift, v('tail') * 0.8 + stream * 0.75 + roar * 0.7 + (rear > 0.3 ? 0.4 : 0), 46, 8, dt);
-  const wag = spring(B.wag, sin(t * 0.9 + (m.phase || 0)) * 0.3 * (1 - run) + C.yaw0 * -3 + twist * 0.7, 40, 6, dt);
+  const wag = spring(B.wag, sin(t * 0.9 + ownPhase(m)) * 0.3 * (1 - run) + C.yaw0 * -3 + twist * 0.7, 40, 6, dt);
   const twitch = calm ? 0.12 : hit ? 0.5 : 0.3;
-  const beatT = sin(t * (calm ? 2.1 : 6.4)) * twitch * (sin(t * 0.8 + (m.phase || 0) * 3) > -0.2 ? 1 : 0.2);
+  const beatT = sin(t * (calm ? 2.1 : 6.4)) * twitch * (sin(t * 0.8 + ownPhase(m) * 3) > -0.2 ? 1 : 0.2);
   const hang = [-0.92, -0.3, 0.42, 0.62];
   const stalk = [-0.72, 0.04, 0.2, 0.34];
   p.tail.forEach((s, i) => {
