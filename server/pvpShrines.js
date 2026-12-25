@@ -9,9 +9,9 @@ import { SHRINE_BURNS_MS, SHRINE_FIRST_MS, SHRINE_IDS, SHRINE_POWERS, SHRINE_REA
  * `rules`: now, random, over(match), fighters(match) (those still standing), give(match, session, power) and tell.
  */
 export function createShrines({ now, random, over, fighters, give, tell }) {
-  const say = (match, state, more = {}) => {
+  const say = (match, state, more = {}, only = null) => {
     const s = match.shrine;
-    tell(match, 'pvp_shrine', { match_id: match.id, at: s.side, power: s.power, state, in_ms: Math.max(0, Math.round(s.until - now())), ...more });
+    tell(match, 'pvp_shrine', { match_id: match.id, at: s.side, power: s.power, state, in_ms: Math.max(0, Math.round(s.until - now())), ...more }, only);
   };
   const rest = (match, ms) => {
     const s = match.shrine;
@@ -20,6 +20,10 @@ export function createShrines({ now, random, over, fighters, give, tell }) {
     s.side = 1 - s.side;
   };
   return {
+    /** For a hunter who is back in the match: the shrine that is awake, if one is. */
+    show(match, id) {
+      if (match.shrine?.state === 'wake' || match.shrine?.state === 'lit') say(match, match.shrine.state, {}, id);
+    },
     begin(match) {
       match.shrine = { side: random() < 0.5 ? 0 : 1, power: null, state: 'dark', until: match.startsAt + SHRINE_FIRST_MS };
     },

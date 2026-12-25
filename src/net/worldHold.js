@@ -22,6 +22,8 @@ export const HOLD_JOIN_MSG = 'Your hunt starts as soon as World 1 answers.';
 export const HOLD_WAKE_MSG = 'World 1 is starting up. Your hunt starts as soon as it answers.';
 export const HOLD_LOST_MSG = 'Reconnecting to World 1. Your hunt is held until you are back: nothing is gained or lost while you wait.';
 export const HOLD_DOWN_MSG = 'Your hunt is held until World 1 is back: nothing is gained or lost while you wait.';
+/** In a match the others do not wait (server/pvp.js): counted down in fives, as the card is read aloud each time it changes. */
+export const holdMatchMsg = (ms) => `Getting you back into the match. The fight goes on without you, and your place is kept for ${Math.max(5, Math.ceil(ms / 5000) * 5)} more seconds.`;
 export const HOLD_RETRY_BTN = 'Reconnect now';
 export const HOLD_LEAVE_BTN = 'Leave hunt';
 /** Auto-retry waits while World 1 is at the player cap. */
@@ -46,6 +48,7 @@ export const HOLD_MOUNT_LIMIT_MS = 10000;
  * @param message     server / client detail text for an offline or error state
  * @param everOnline  this hunt has been connected at least once
  * @param client      the hunt has its World 1 connection (false while the game is still starting it)
+ * @param seatMs      a match in the Colosseum still keeps this hunter's place for this long (0 = none)
  * @param stalled     the game has gone HOLD_MOUNT_LIMIT_MS without being able to start one
  */
 export function worldHoldState({
@@ -58,7 +61,9 @@ export function worldHoldState({
   everOnline = false,
   client = true,
   stalled = false,
+  seatMs = 0,
 } = {}) {
+  const lostMsg = seatMs > 0 ? holdMatchMsg(seatMs) : HOLD_LOST_MSG;
   if (!started || local || status === 'online') return { held: false, kind: 'none', card: false, title: '', message: '', retry: false };
   // These states already put their own window on screen; the hunt is still held behind it.
   if (authReject || code === 'auth') return { held: true, kind: 'auth', card: false, title: '', message: '', retry: false };
@@ -81,11 +86,11 @@ export function worldHoldState({
   const unstarted = !client && !detail && (!status || status === 'offline');
   if (unstarted && stalled) return { held: true, kind: 'down', card: true, title: HOLD_DOWN_TITLE, message: `${HOLD_STUCK_MSG} ${HOLD_DOWN_MSG}`, retry: true };
   if (unstarted || !status || status === 'connecting') {
-    return { held: true, kind: 'joining', card: true, title: everOnline ? HOLD_LOST_TITLE : HOLD_JOIN_TITLE, message: everOnline ? HOLD_LOST_MSG : HOLD_JOIN_MSG, retry: false };
+    return { held: true, kind: 'joining', card: true, title: everOnline ? HOLD_LOST_TITLE : HOLD_JOIN_TITLE, message: everOnline ? lostMsg : HOLD_JOIN_MSG, retry: false };
   }
   if (status === 'reconnecting') {
     return everOnline
-      ? { held: true, kind: 'reconnecting', card: true, title: HOLD_LOST_TITLE, message: HOLD_LOST_MSG, retry: true }
+      ? { held: true, kind: 'reconnecting', card: true, title: HOLD_LOST_TITLE, message: lostMsg, retry: true }
       : { held: true, kind: 'reconnecting', card: true, title: HOLD_WAKE_TITLE, message: HOLD_WAKE_MSG, retry: true };
   }
   return { held: true, kind: 'down', card: true, title: HOLD_DOWN_TITLE, message: detail ? `${detail} ${HOLD_DOWN_MSG}` : HOLD_DOWN_MSG, retry: true };
@@ -120,6 +125,7 @@ export function holdStateOf(game, { search = '', everOnline = false, stalled = f
     everOnline,
     client: hasWorldClient(game),
     stalled,
+    seatMs: game?.mmo?.coliseum?.seatLeft || 0,
   });
 }
 

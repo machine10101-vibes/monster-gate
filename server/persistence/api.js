@@ -77,8 +77,8 @@ export function createPersistence(options = {}) {
     },
 
     /** Hunters who have fought in the Colosseum, best first: [{ key, name, cls, pvp }]. Empty when the adapter keeps none. */
-    async pvpStandings(limit = 200) {
-      return typeof adapter.pvpStandings === 'function' ? adapter.pvpStandings(limit) : [];
+    async pvpStandings(limit = 200, week = '') {
+      return typeof adapter.pvpStandings === 'function' ? adapter.pvpStandings(limit, week) : [];
     },
 
     async loadCharacter(userId) {
