@@ -44,6 +44,7 @@ Warriors around level 15 and rogues at level 80 are still behind. Each class fou
 ## Checks
 
 - `npm test` in four parts on the final code: 3,559 passed, none failed. `npm run build`, `npm run test:persistence` (62), `node server/scripts/smoke.mjs` and the browser smoke (move, evade, attack, fall and return, village talk and quest) passed.
+- Again with main at `be4ac0c` merged in: 3,569 passed, none failed; build, persistence (62), server smoke and browser smoke passed.
 - Real matches on a local World 1 with two browsers, one an emulated phone (`agent-logs/pvp-coliseums/match.mjs`): 1v1, 2v2 as a party and 3v3; a champion chosen by name; Fight again alone and as a party; practice while on the 1v1 list, the offer over it, and the real match that followed. No page errors.
 - Both screens drew the same champions, armour, companion, health and shrines at the same moment, and the same results. While champions ran, the two screens were up to 10 m apart for a second or so, as each page drew about one frame a second here; they agreed once near.
 - A match won with real key presses. Points, record and battle list were the same after it as before, and health was back to what it was in the village.
