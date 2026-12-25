@@ -142,5 +142,9 @@ test('the world blends its wood edges last, after everything is built', () => {
   const src = readFileSync(new URL('../src/world/world.js', import.meta.url), 'utf8');
   const blend = src.indexOf('blendWoodEdges(this)');
   assert.ok(blend > src.indexOf('plantWoodlands(this)') && blend > src.indexOf('buildFishingVillage(this)'));
-  assert.ok(blend < src.indexOf('this.finalize();', blend) && src.indexOf('this.finalize();', blend) - blend < 400);
+  const end = src.indexOf('this.finalize();', blend);
+  assert.ok(end > blend);
+  // After it come only the small growth passes, which plant no trees and build nothing.
+  const after = [...src.slice(blend, end).matchAll(/(\w+)\(this\)/g)].map((m) => m[1]);
+  assert.deepEqual(after, ['blendWoodEdges', 'dressShores', 'sowMeadows']);
 });

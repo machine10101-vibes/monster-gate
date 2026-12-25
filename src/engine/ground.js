@@ -52,6 +52,7 @@ const level = (h) => ((Math.round(h * 4) % 256) + 256) % 256;
 /** Bare earth in snow country is frozen: grey and cold, not the warm tan of a summer road. */
 function chillPaths(plan, layer, w, d) {
   if (!layer.includes(LAYER.SNOW)) return;
+  const packed = [];
   for (let z = 0; z < d; z++) {
     for (let x = 0; x < w; x++) {
       const j = z * w + x;
@@ -69,9 +70,17 @@ function chillPaths(plan, layer, w, d) {
         }
       const k = clamp((cold / n - 0.12) / 0.34, 0, 1);
       if (!k) continue;
+      if (layer[j] === LAYER.PATH && k > 0.5) {
+        // Deep in snow country a road is trodden snow, not earth.
+        const g = plan[j * 4] * 0.35 + plan[j * 4 + 1] * 0.45 + plan[j * 4 + 2] * 0.2;
+        packed.push(j);
+        for (let c = 0; c < 3; c++) plan[j * 4 + c] = clamp(Math.round(g * [0.98, 1.02, 1.08][c]), 0, 255);
+        continue;
+      }
       for (let c = 0; c < 3; c++) plan[j * 4 + c] = clamp(Math.round(plan[j * 4 + c] * (1 - k * [0.22, 0.12, -0.12][c])), 0, 255);
     }
   }
+  for (const j of packed) layer[j] = LAYER.PACKED;
 }
 
 export function landTextures(data, width, depth, beyond = null, smooth = !!data.smooth) {
@@ -229,6 +238,8 @@ vec3 groundTop(vec3 wp, vec3 fn, vec3 shadeIn){
     ivec2 hi = ivec2(1.0 / uPlanAt.zw + 0.5) - 1;
     ivec2 ic = clamp(ivec2(floor(lp)), ivec2(0), hi);
     vec4 own = texelFetch(uPlan, ic, 0);
+    // The mesh knows a road only as a road; the plan knows where it lies under trodden snow.
+    if (isLayer(layer, ${L.PATH}) && isLayer(mod(floor(own.a * 255.0 + 0.5), 64.0), ${L.PACKED})) layer = ${L.PACKED};
     float code = floor(own.a * 255.0 + 0.5);
     if (code < 127.5) {
       tint = texture2D(uPlan, lp * uPlanAt.zw).rgb * 2.0;
@@ -281,8 +292,8 @@ vec3 groundTop(vec3 wp, vec3 fn, vec3 shadeIn){
           vec4 t2 = textureGrad(uSheets, vec3(uv, l2), gx, gy);
           // The higher surface wins near the line. Rock, cobble and road hold on a little, so a road one cell wide
           // is not swallowed where it turns.
-          float hold1 = isLayer(l1, ${L.PATH}) || isLayer(l1, ${L.COBBLE}) ? 0.09 : 0.0;
-          float hold2 = isLayer(l2, ${L.PATH}) || isLayer(l2, ${L.COBBLE}) ? 0.09 : 0.0;
+          float hold1 = isLayer(l1, ${L.PATH}) || isLayer(l1, ${L.PACKED}) || isLayer(l1, ${L.COBBLE}) ? 0.09 : 0.0;
+          float hold2 = isLayer(l2, ${L.PATH}) || isLayer(l2, ${L.PACKED}) || isLayer(l2, ${L.COBBLE}) ? 0.09 : 0.0;
           float gap = (s1 + hold1 + (tex.a - 0.5) * 0.62) - (s2 + hold2 + (t2.a - 0.5) * 0.62);
           float other = l2;
           if (gap < 0.0) { layer = l2; tex = t2; other = l1; }
