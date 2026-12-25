@@ -54,12 +54,15 @@ const AIRBORNE = /leap|jump|pounce|^air|ascend|descend|fly|dive|vault|lunge/i;
  * stay flat until they leave it; `hang` is how far they hang down as they are carried through (1 for a paw, less for long
  * toes that would catch on the ground). `heels` is false for what never comes down on its heel.
  *
+ * `wide` on a leg is how far out to its side it can be put, in radians, and `gallops` the paces between which a trot turns
+ * into a gallop (speed squared over the length of the leg and the pull of the ground).
+ *
  * A pose that has one of the legs in hand itself (a stamp, a buck) says so with `held` on it, 0 to 1.
  */
-export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, stay = [0.64, 0.36], beats = BEATS[legs.length] || BEATS[2], roll = 1, ball = 0.7, heels = true, hang = 1, tread = null, air = AIRBORNE, busy = BUSY }) {
+export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, stay = [0.64, 0.36], beats = BEATS[legs.length] || BEATS[2], roll = 1, ball = 0.7, heels = true, hang = 1, tread = null, air = AIRBORNE, busy = BUSY, gallops = [2, 4] }) {
   model.root.updateMatrixWorld(true);
   const rootInv = new THREE.Matrix4().copy(model.root.matrixWorld).invert();
-  const all = legs.map(({ hip, knee, foot, toes = null, bend = 1, toe, heel, sole }) => {
+  const all = legs.map(({ hip, knee, foot, toes = null, bend = 1, toe, heel, sole, wide = 0.8 }) => {
     const box = new THREE.Box3();
     if (sole == null || toe == null) {
       _inv.copy(foot.matrixWorld).invert();
@@ -75,7 +78,7 @@ export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, sta
     // Turned out to the side first, then forward and back, so that a foot can be put exactly where it is wanted.
     hip.rotation.order = 'ZXY';
     return {
-      hip, knee, foot, bend, chain, upper: hypot(knee.position.x, knee.position.y, knee.position.z), lower: hypot(foot.position.x, foot.position.y, foot.position.z),
+      hip, knee, foot, bend, wide, chain, upper: hypot(knee.position.x, knee.position.y, knee.position.z), lower: hypot(foot.position.x, foot.position.y, foot.position.z),
       // The bones as they were carved may lean: how far each is from straight down.
       upperLean: atan2(-knee.position.z, -knee.position.y), lowerLean: atan2(-foot.position.z, -foot.position.y),
       rest: at.clone(), sole: sole ?? -box.min.y, toe: toe ?? box.max.z * ball, heel: heel ?? -box.min.z * 0.7,
@@ -86,7 +89,7 @@ export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, sta
   });
   const hipHigh = all.reduce((s, L) => s + L.hip.getWorldPosition(_v).applyMatrix4(rootInv).y, 0) / all.length;
   model.feet = all.map((L) => L.foot);
-  model.walk = { legs: all, hipHigh, lift, soft, stride, stay, beats, roll, heels, hang, tread, air, busy, phase: 0, rate: 0, run: 0, pace: 0, speed: 0, going: false, drop: 0, free: 0, laid: false };
+  model.walk = { legs: all, hipHigh, lift, soft, stride, stay, beats, roll, heels, hang, tread, air, busy, gallops, phase: 0, rate: 0, run: 0, pace: 0, speed: 0, going: false, drop: 0, free: 0, laid: false };
   model.settle = settleFeet;
   return model;
 }
@@ -107,7 +110,7 @@ export function strideOf(m, dt) {
   const fr = (v * v) / (9.8 * high);
   W.going = !m.dead && v > 0.16 * sqrt(high) + 0.04;
   W.run += (ramp(0.45, 1.5, fr) - W.run) * min(1, dt * 6);
-  W.gallop = (W.gallop || 0) + (ramp(2, 4, fr) - (W.gallop || 0)) * min(1, dt * 5);
+  W.gallop = (W.gallop || 0) + (ramp(...W.gallops, fr) - (W.gallop || 0)) * min(1, dt * 5);
   W.pace += ((W.going ? min(1, v / (0.7 * sqrt(high))) : 0) - W.pace) * min(1, dt * 9);
   // Going round, its steps are shorter and there are more of them.
   W.rate = W.going ? (v / (2.3 * max(0.03, fr) ** 0.3 * high * W.stride)) * (1 + 0.2 * min(2.5, abs(m.yawRate || 0)) * (1 - 0.6 * W.run)) : 0;
@@ -132,9 +135,11 @@ export function liftFeet(m) {
 
 /** Bends a leg so that its ankle is at `v`, from its hip and in the space of what the hip hangs on: the two turns are left in `_hipQ` and `_kneeQ`. */
 function bendLeg(L, v) {
-  const flat = max(1e-4, hypot(v.x, v.y));
+  // Reaching up past the joint it hangs from, it goes on round the way it was going.
+  const over = v.y > abs(v.x) ? -1 : 1;
+  const flat = max(1e-4, hypot(v.x, v.y)) * over;
   const len = clamp(hypot(flat, v.z), abs(L.upper - L.lower) * 1.02 + 1e-4, (L.upper + L.lower) * 0.9995);
-  const out = clamp(atan2(v.x, -v.y), -0.8, 0.8);
+  const out = clamp(atan2(v.x * over, -v.y * over), -L.wide, L.wide);
   const line = atan2(-v.z, flat);
   const A = acos(clamp((L.upper ** 2 + len ** 2 - L.lower ** 2) / (2 * L.upper * len), -1, 1));
   const K = PI - acos(clamp((L.upper ** 2 + L.lower ** 2 - len ** 2) / (2 * L.upper * L.lower), -1, 1));

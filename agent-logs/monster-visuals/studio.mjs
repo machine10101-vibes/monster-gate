@@ -262,7 +262,7 @@ try {
       let s = 0;
       for (let i = 0; i < N; i++) {
         s = run(m, act, s, (secs * (i + 1)) / N);
-        shoot(w, h, [m.x, mid[1], m.z], reach * wide, ANG ?? ang, RISE ?? rise);
+        shoot(w, h, [m.x, mid[1], m.z], reach * wide * WIDE, ANG ?? ang, RISE ?? rise);
         g.drawImage(canvas, (i % COLS) * w, Math.floor(i / COLS) * h);
         g.fillStyle = '#fff';
         g.font = '14px sans-serif';

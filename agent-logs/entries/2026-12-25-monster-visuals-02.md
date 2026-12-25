@@ -93,6 +93,24 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 - The pack's brain (`wolfAI.js`) is unchanged. The Giant Snow Wolf keeps its old body and movement until its own turn.
 - Tests: walks in `monster-steps`; `timber-wolf` asks for four pads on the ground. Tests naming a wolf, with the steps: 269 pass.
 
+## 17. Grizzly Bear
+
+- Body: `src/entities/grizzlyForm.js`, about 92,600 triangles in 23 pieces (131,542 before). A hump of muscle over the
+  shoulders, silver at the ends of its hair there and along its back, near black down its legs, long hair swinging under its
+  belly and down the backs of its legs, five ivory claws a foot, a broad dished face with its lip up; one eye is blind, with
+  three old claw marks through it, and one ear torn.
+- Movement: `src/entities/grizzly.js`. It rolls from shoulder to shoulder with its head low, and charges at a gallop. World 1's
+  one blow is three now: it stands to its full height and drops both paws; hooks one paw round from out wide (left or right, the
+  same on every screen); or takes hold and shakes. It bellows as it sets off after someone and again when it is half dead. Alone
+  it stands up to look and smell about, digs, and shakes out its coat.
+- `bearAI.js` keeps its brain for the landing tour, its voice and the weight of its landing; `bearModel.js` is gone, and the
+  colours of the pelt and claw drops are in `materialsForest.js`.
+- Shared feet (`footfall.js`): a leg can be let out wider to the side (`wide`), a paw can go up past the shoulder, and a body can
+  be told at which pace it gallops (`gallops`). Nothing else uses them, and the rest keep the old numbers.
+- Tests: walks in `monster-steps`; `grizzly-bear` asks that all four pads are down, that the blow and the paw are the same on
+  every screen, and that the slam is down as the wound lands. Tests naming a bear: 158 pass; `monster-steps` for
+  the bear at 60 starting points, and for every walker at 9: no failure.
+
 ## Failures
 
 - 2026-12-25 14:20, Cursed Pirate, iteration 1. Approach: the fire in him goes out with `smooth((u - 0.3) / 0.35)`. Result: a
@@ -147,8 +165,20 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 - 2026-12-25 14:54, Tyrant Rex, iteration 2. Approach: foot lifted 0.72 m of the model in the stomp. Result: its toes turned over
   between two frames. Cause: `poseFoot` read the thigh's angle from Euler angles, which are given the other way about past the
   level. Retry: read for that. Outcome: smooth, in the raptor's leap as well.
-- 2026-12-25 15:12, Timberfang Wolf, iteration 1. Approach: black, white and orange-tawny coat. Result: a wild dog with a
+- 2026-12-25 15:00, Timberfang Wolf, iteration 1. Approach: black, white and orange-tawny coat. Result: a wild dog with a
   badger's face. Retry: every ramp brought toward grey, the flank's tawny band and the bars on its brow taken out, legs longer,
   brush fuller. Outcome: a grey wolf.
-- 2026-12-25 15:20, Timberfang Wolf, iteration 1. Approach: feet lifted 0.18 of the leg at a run. Result: a hind knee came up
+- 2026-12-25 15:03, Timberfang Wolf, iteration 1. Approach: feet lifted 0.18 of the leg at a run. Result: a hind knee came up
   through its back. Retry: 0.13, and shorter strides. Outcome: clear, and its slide at 4.6 m/s went from 0.20 to 0.00 m/s.
+- 2026-12-25 15:08, Grizzly Bear, iteration 1. Approach: a narrow hump, orange browns. Result: a camel's back, and the wrong
+  bear. Retry: a broad hump that runs down into the back, greyer browns, thicker legs. Outcome: a grizzly.
+- 2026-12-25 15:10, Grizzly Bear, iteration 1. Approach: paws sent up and out for the slam and the hook. Result: they stopped at
+  the chest. Root cause: `bendLeg` held every leg to 0.8 rad to the side, and took a foot above its joint for one below. Retry:
+  `wide`, and a reach that goes on round. Outcome: paws at its head in the slam, an arm straight out in the hook.
+- 2026-12-25 15:17, Grizzly Bear, iteration 2. Approach: a round milky eye and pink scars. Result: a flat white block, more clown
+  than killer. Retry: a heavier brow, narrower eyes with a lid, darker and thinner scars, a longer muzzle in creases. Outcome:
+  reads as a snarl.
+- 2026-12-25 15:22, Grizzly Bear, iteration 3. Check: `monster-steps`, one run in about nine. Exact error: "it turns on the spot: a
+  planted foot slides at 1.31 m/s". Root cause: one that turned about on the spot still counted as at rest, so it got up on its
+  hind legs or began to dig in the middle of it. Retry: `carriage` calls nobody still who is turning, for every beast. Outcome:
+  60 starting points of 60 for the bear, 9 of 9 for every other walker.
