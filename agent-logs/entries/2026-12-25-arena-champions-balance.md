@@ -59,4 +59,8 @@ Warriors around level 15 and rogues at level 80 are still behind. Each class fou
 
 ## Release status
 
-- On the branch. Not merged, not published, World 1 not redeployed. The live game shows no Practice page until World 1 itself is redeployed.
+- Approved by the owner ("Yes merge publish and deploy"). #908 squash merged to main as `3286902` on 2026-12-25 after `test-and-build` and `verify` passed.
+- Published: the Pages run (51715578864) and World 1 production verification (51715578856) passed. `monstergate.online/version.json` answers `3286902`; the live site opens without page errors and carries the champions.
+- World 1 redeployed on Render at that commit (`dep-dcmuf0btqb8s73b9unag`, live 03:49 UTC, nobody online). `/healthz` answers build `32869021ee51`; the startup log shows no errors.
+- No migration and no edge function changed.
+- Not checked on the live game: a practice match, as that needs a signed-in hunter.
