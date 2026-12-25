@@ -20,7 +20,8 @@ const field = () => ({
 const wingsOf = ({ parts }) => parts.wings.flat().map((shoulder, i) => ({ shoulder, joints: parts.wingJoints.flat(parts.wings[0] instanceof Array ? 1 : 0)[i], side: Math.sign(shoulder.position.x) }));
 const stand = (type) => {
   const m = new Monster(field(), type, 0, 0);
-  Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0 });
+  // One moment on his clock: he stretches his wings now and then as he stands.
+  Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0, phase: 0 });
   return m;
 };
 const run = (m, state, seconds, each = () => {}) => {
@@ -65,7 +66,7 @@ for (const [type, [wings, joints]] of Object.entries(DRAGONS)) {
     })));
     for (const w of seen) {
       const swing = Math.max(...w.map(([a, b]) => b - a));
-      assert.ok(swing > (type === 'volcanum' ? 0.35 : 0.5), `the joints only move ${swing.toFixed(2)}`);
+      assert.ok(swing > (type === 'volcanum' || type === 'giantbudgedragon' ? 0.35 : 0.5), `the joints only move ${swing.toFixed(2)}`);
       assert.ok(w.reduce((n, [a]) => n + a, 0) < -0.45, 'the tip hangs as the wing lifts');
     }
   });

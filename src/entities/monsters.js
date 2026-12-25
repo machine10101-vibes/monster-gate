@@ -18,7 +18,8 @@ import { GREATER_DEMON_SCALE } from './demonModel.js';
 import { NORTH_FOREST_KINDS } from '../world/northForest.js';
 import { REGIONS, landsNear, nextRegionType, inLands, REGION_MIN_FROM_PLAYER, REGION_NPC_CLEAR, REGION_CULL } from './regionMobs.js';
 import { OASIS } from '../world/desert.js';
-import { buildBudgeDragon, buildLavaBudgeDragon, buildGiantBudgeDragon, buildFowl } from './creatures.js';
+import { buildBudgeDragon, buildLavaBudgeDragon, buildFowl } from './creatures.js';
+import { buildGiantBudgeDragon } from './giantBudge.js';
 import { buildSlime, buildBoar, buildWraith } from './gateBrood.js';
 import { giantBudgeThink, giantBudgeState } from './giantBudgeAI.js';
 import { GIANT_BUDGE_STATES } from '../data/giantBudge.js';
@@ -78,6 +79,8 @@ export const ENDED_LINGER = 0.5;
 
 /** The Budge Dragon and its lava cousin share one brain and one set of animations. */
 const isBudge = (type) => type === 'budgedragon' || type === 'lavabudgedragon' || type === 'giantbudgedragon';
+/** Those on the great dragons' skeleton (src/entities/dragonBody.js), who move as src/entities/dragonMoves.js has them. */
+const GREAT_DRAGONS = new Set(['darksycledragon', 'volcanum', 'giantbudgedragon']);
 /** The Ravenous Snow Yeti King is a Snow Yeti grown huge: the same brain, body and death. */
 const isYeti = (type) => type === 'snowyeti' || type === 'yetiking';
 /** The raider-camp orcs: the scout, the warrior and the warlock share one body (src/entities/orc.js). */
@@ -2136,7 +2139,7 @@ export class Monster {
       else if (this.state === 'windup' && mage) this.model.mat.emissive.setRGB(0.09 * wk, 0.01, 0.2 * wk);
       else if (this.state === 'windup' && warlock) this.model.mat.emissive.setRGB(0.02, 0.16 * wk + Math.sin(t * 20) * 0.04 * wk, 0.02);
       o.scale.setScalar(spawnS * this.baseScale);
-    } else if (isBudge(this.type)) {
+    } else if (isBudge(this.type) && !GREAT_DRAGONS.has(this.type)) {
       const p = m.parts;
       const walk = this.puppet ? 0.6 : Math.min(1, spd / 2.4);
       this.gaitC = (this.gaitC || 0) + dt * (3 + spd * 1.7);
@@ -2198,41 +2201,6 @@ export class Monster {
         headX = 0.12;
         jawX = 0.04;
       }
-      if (this.type === 'giantbudgedragon') {
-        // The Giant's own attacks: it coils and spins its tail round (sweep), rears and beats its wings
-        // (gust), or rears up high and comes down on its forefeet (slam).
-        const sk = this.atk;
-        let spin = 0;
-        if (winding) {
-          const k = Math.min(1, this.t / 0.8);
-          if (sk === 'sweep') {
-            spin = -0.7 * k;
-            p.tail.forEach((sg) => (sg.rotation.y += (0.5 * k - sg.rotation.y) * 0.5));
-          } else {
-            lean = -(sk === 'slam' ? 0.55 : 0.35) * k;
-            headX = -0.5 * k;
-            jawX = 0.3 + 0.6 * k;
-            rootY += (sk === 'slam' ? 0.5 : 0.2) * k;
-          }
-        } else if (this.state === 'sweep') {
-          const k = Math.min(1, this.t / 0.3);
-          spin = -0.7 + k * (Math.PI * 2 + 0.7);
-          p.tail.forEach((sg, i) => (sg.rotation.y = -0.6 - i * 0.1));
-        } else if (this.state === 'gust') {
-          lean = -0.25;
-          p.wings.forEach((w, i) => {
-            const sgn = i === 0 ? -1 : 1;
-            w.rotation.z = sgn * (0.2 + Math.abs(Math.sin(this.t * 22)) * 1.1);
-            bendWing(p.wingJoints[i], sgn, { ph: this.t * 44 - Math.PI / 2, beat: 1 });
-          });
-        } else if (this.state === 'slam') {
-          const k = Math.min(1, this.t / 0.12);
-          lean = 0.35 * k;
-          headX = 0.35 * k;
-          jawX = 0.9;
-        }
-        p.bodyG.rotation.y = spin % (Math.PI * 2);
-      }
       headX += this.kick * 0.35;
       lean += this.kick * 0.2;
       p.head.rotation.x += (headX - p.head.rotation.x) * Math.min(1, dt * 16);
@@ -2246,9 +2214,10 @@ export class Monster {
         l.position.z = (4 * Math.sin(rear) + 6.5 * Math.cos(rear)) * 0.054;
       }
       o.scale.setScalar(spawnS * this.baseScale);
-    } else if (this.type === 'darksycledragon' || this.type === 'volcanum') {
+    } else if (GREAT_DRAGONS.has(this.type)) {
       spin = poseDragon(this, dt, t);
-      if (worldBlow(this)) dragonLanded(this, dist);
+      // The Giant Budge Dragon's own attacks are felt as src/entities/giantBudgeAI.js has it.
+      if (worldBlow(this) && this.type !== 'giantbudgedragon') dragonLanded(this, dist);
       o.scale.setScalar(spawnS * this.baseScale);
     } else if (this.type === 'chicken') {
       const b = m.body;
@@ -2296,7 +2265,7 @@ export class Monster {
     glowSpecial(this);
 
     if ((this.debugTank && !this.dead) || (dist < 14 && this.hp < this.maxHp)) {
-      const [sx2, sy2, vis] = g.screenOf(this.x, this.y + this.hover + (this.type === 'chicken' ? 0.9 : this.type === 'boar' ? 1.5 : this.type === 'wraith' ? 2.5 : this.type === 'budgedragon' ? 2.1 : this.type === 'giantbudgedragon' ? 6.2 : this.type === 'darksycledragon' ? 7.6 : this.type === 'volcanum' ? 8.7 : isCampFighter(this.type) ? (this.type === 'orcwarrior' ? 2.95 : this.type === 'orcwarlock' ? 2.85 : 2.55) : fam ? fam.FX[this.type].plateY : yeti ? (this.type === 'yetiking' ? 13.8 : 8.8) : knight ? 3.9 : 1.25), this.z, true);
+      const [sx2, sy2, vis] = g.screenOf(this.x, this.y + this.hover + (this.type === 'chicken' ? 0.9 : this.type === 'boar' ? 1.5 : this.type === 'wraith' ? 2.5 : this.type === 'budgedragon' ? 2.1 : this.type === 'giantbudgedragon' ? 8.6 : this.type === 'darksycledragon' ? 7.6 : this.type === 'volcanum' ? 8.7 : isCampFighter(this.type) ? (this.type === 'orcwarrior' ? 2.95 : this.type === 'orcwarlock' ? 2.85 : 2.55) : fam ? fam.FX[this.type].plateY : yeti ? (this.type === 'yetiking' ? 13.8 : 8.8) : knight ? 3.9 : 1.25), this.z, true);
       g.hud.monsterPlate(this, this.debugTank ? debugTankHpLabel(this) : '');
       g.hud.placePlate(this.id, sx2, sy2, vis, { dist });
     } else g.hud.removePlate(this.id);
@@ -2468,7 +2437,7 @@ export class Monster {
       p.head.rotation.x = 0.4 * k;
       const k2 = dissolve(0.7, 0.5, ORC_DUST[this.type]);
       o.scale.setScalar(bs * (1 - k2 * k2));
-    } else if (isBudge(this.type)) {
+    } else if (isBudge(this.type) && !GREAT_DRAGONS.has(this.type)) {
       const p = m.parts;
       const kr = ease(clamp(u / 0.3, 0, 1));
       const kt = ease(clamp((u - 0.3) / 0.45, 0, 1));
@@ -2491,8 +2460,9 @@ export class Monster {
       }
       const k2 = dissolve(1.15, 0.6, [0x6fd45a, 0xf1e6c6, 0xffffff], 3);
       o.scale.setScalar(bs * (1 - k2 * k2));
-    } else if (this.type === 'darksycledragon' || this.type === 'volcanum') {
+    } else if (GREAT_DRAGONS.has(this.type)) {
       const lava = this.type === 'volcanum';
+      const nest = this.type === 'giantbudgedragon';
       // Out of the air he drops like a stone, and has no time to cry out; on his feet, his legs go from under him.
       const aloft = this.hover > DRAGON_HOVER;
       if (aloft) {
@@ -2508,12 +2478,12 @@ export class Monster {
       m.root.position.y = 0;
       if (!fl.land && since > 0.62) {
         fl.land = true;
-        fx.shockwave(this.x, this.y, this.z, lava ? 0xff8a24 : 0xb9a6e0, lava ? 3 : 2.4);
-        fx.ring(this.x, this.y + 0.3, this.z, lava ? 0xff5a12 : 0x3a90ff, 16, 5, 0.12, 0.5);
+        fx.shockwave(this.x, this.y, this.z, lava ? 0xff8a24 : nest ? 0xc8d8a0 : 0xb9a6e0, lava ? 3 : 2.4);
+        fx.ring(this.x, this.y + 0.3, this.z, lava ? 0xff5a12 : nest ? 0x8cff6a : 0x3a90ff, 16, 5, 0.12, 0.5);
         g.shake(lava ? 0.65 : 0.5);
         g.punch(0.4);
       }
-      const k2 = dissolve(1.7, 0.8, lava ? [0xff5a12, 0xffe08a, 0x1a1210] : [0x3a90ff, 0xb25cff, 0x2b2450], 4);
+      const k2 = dissolve(1.7, 0.8, lava ? [0xff5a12, 0xffe08a, 0x1a1210] : nest ? [0x6fd45a, 0xdc7f3c, 0xf1e6c6] : [0x3a90ff, 0xb25cff, 0x2b2450], 4);
       o.scale.setScalar(bs * (1 - k2 * k2));
       fallDragon(this, dt, since, aloft);
     } else if (this.type === 'chicken') {

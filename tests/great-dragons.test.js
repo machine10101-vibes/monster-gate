@@ -4,8 +4,10 @@ import * as THREE from 'three';
 import { Monster } from '../src/entities/monsters.js';
 import { noteBlow } from '../src/entities/blow.js';
 import { mouthOf } from '../src/entities/volcanumAI.js';
+import { GIANT_BUDGE_SKILLS } from '../src/data/giantBudge.js';
+import { BOSS_SPECIALS } from '../src/data/bossSpecials.js';
 
-/** The Darksycle Dragon and Volcanum (src/entities/dragonMoves.js): their skeleton, and feet, wings and tail that respect the ground. */
+/** The Darksycle Dragon, Volcanum and the Giant Budge Dragon (src/entities/dragonMoves.js): their skeleton, and feet, wings and tail that respect the ground. */
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
 const field = (heightAt = () => 0) => ({
   scene: new THREE.Scene(), monsters: [], fx: quiet(), vfx: quiet(), audio: quiet(), hud: quiet(), time: 0,
@@ -16,7 +18,7 @@ const field = (heightAt = () => 0) => ({
 const DT = 1 / 60;
 const stand = (type, heightAt) => {
   const m = new Monster(field(heightAt), type, 0, 0);
-  Object.assign(m, { spawnT: 0, yaw: 0, vyaw: 0, prevYaw: 0, serverAuthoritative: true, serverId: 'm1' });
+  Object.assign(m, { spawnT: 0, yaw: 0, vyaw: 0, prevYaw: 0, phase: 0, serverAuthoritative: true, serverId: 'm1' });
   run(m, 0.5, () => { m.state = 'idle'; });
   return m;
 };
@@ -54,6 +56,7 @@ function lowest(o) {
 const DRAGONS = [
   // How big he is beside the Darksycle Dragon, how high his foot joint is over the ground, and as many triangles as he may have.
   ['the Darksycle Dragon', 'darksycledragon', 1, 0.17, 160000], ['Volcanum', 'volcanum', 1.35, 0.3375, 213594],
+  ['the Giant Budge Dragon', 'giantbudgedragon', 1.35, 0.3105, 216000],
 ];
 for (const [name, type, big, sole, most] of DRAGONS) {
   test(`${name}: his pieces are carved once and shared; only the skin of the wings is each dragon's own`, () => {
@@ -143,7 +146,8 @@ for (const [name, type, big, sole, most] of DRAGONS) {
 
   test(`${name}: coming out of anything but his own lash he does not spin`, () => {
     const m = stand(type);
-    const [atk, wind] = type === 'volcanum' ? ['tail', 0.5] : ['slash', 0.38];
+    // What his own lash is called, what he does as he winds it up and for how long, and as it lands.
+    const [atk, winds, wind, lands] = { volcanum: ['tail', 'windup', 0.5], darksycledragon: ['slash', 'windup', 0.38], giantbudgedragon: ['sweep', 'sweepwind', 0.85, 'sweep'] }[type];
     m.atk = atk;
     run(m, 0.3, () => { m.state = 'chase'; });
     m.state = 'recover';
@@ -153,10 +157,10 @@ for (const [name, type, big, sole, most] of DRAGONS) {
     // Offline he winds it up himself, and goes all the way round.
     let turned = 0;
     m.after = () => { turned = Math.max(turned, Math.abs(m.model.root.rotation.y)); };
-    m.state = 'windup';
+    m.state = winds;
     m.t = 0;
     run(m, wind, () => {});
-    m.state = 'recover';
+    m.state = lands || 'recover';
     m.t = 0;
     run(m, 0.4, () => {});
     assert.ok(turned > 4, `${turned}`);
@@ -191,8 +195,8 @@ for (const [name, type, big, sole, most] of DRAGONS) {
   });
 }
 
-test('Volcanum roars at his first sight of a hunter on World 1, and not again until he has lost them', () => {
-  const m = stand('volcanum');
+for (const [name, type] of [['Volcanum', 'volcanum'], ['the Giant Budge Dragon', 'giantbudgedragon']]) test(`${name} roars at the first sight of a hunter on World 1, and not again until they are lost`, () => {
+  const m = stand(type);
   run(m, 2, () => { m.state = 'idle'; });
   assert.ok(!(m.roarT > 0));
   let [cries, was, gape] = [0, 0, 0];
@@ -231,4 +235,64 @@ test('as Volcanum draws breath the fire climbs his throat, and it is poured from
   const from = mouthOf(m).clone();
   const [tip, brow] = [jaw.localToWorld(new THREE.Vector3(0, 0, 1)), at(head)];
   assert.ok(from.y > tip.y && from.distanceTo(tip) < 0.6 && from.z > brow.z + 1.5, 'out of his mouth');
+});
+
+/** The Giant Budge Dragon does as World 1 says, and `each` sees her every frame of it, seconds from the moment it lands. */
+function nest(list, each) {
+  const m = stand('giantbudgedragon');
+  let s = 0;
+  // Where her leap begins and where it is aimed.
+  m.serverSp = [0, 0, 0, 0, 7, 1];
+  for (const [state, secs, from] of list) {
+    m.applyServerAnimState(state);
+    if (from != null) s = from;
+    run(m, secs, () => {
+      m.obj.updateMatrixWorld(true);
+      each(m, (s += DT), state);
+    });
+  }
+  return m;
+}
+
+test("the Giant Budge Dragon's gust is the wind of her wings: up on her haunches, one beat after another", () => {
+  const { wind, strike } = GIANT_BUDGE_SKILLS.gust;
+  let rose = 0;
+  let turns = 0;
+  let was = 0;
+  let going = 0;
+  const m = nest([['gustwind', wind, -wind], ['gust', strike], ['recover', 1]], (m, s) => {
+    const [l, r] = m.model.parts.wings.map((w) => w.rotation.z);
+    assert.ok(Math.abs(l + r) < 1e-6, 'both wings alike');
+    if (s < 0) rose = Math.min(rose, m.model.parts.bodyG.rotation.x);
+    if (s > -0.1 && s < 0.6) {
+      if (going && Math.sign(r - was) !== going) turns++;
+      going = Math.sign(r - was);
+    }
+    was = r;
+  });
+  assert.ok(rose < -0.35, `reared ${rose.toFixed(2)}`);
+  assert.ok(turns >= 4, `${turns} times up or down`);
+  run(m, 1, () => { m.state = 'chase'; });
+  assert.ok(Math.abs(m.model.parts.bodyG.rotation.x) < 0.1, 'and down on all fours after it');
+});
+
+test('the Giant Budge Dragon throws herself in the air with her feet flung out, and lands flat on her belly', () => {
+  const sp = BOSS_SPECIALS.giantbudgedragon;
+  let top = 0;
+  let wide = 0;
+  let flat = 9;
+  nest([[`${sp.name}wind`, sp.wind, -sp.wind], [sp.name, sp.strike], ['recover', sp.rest]], (m, s) => {
+    const { paws, chest, wing } = m.model.parts;
+    const feet = paws.map((g) => m.obj.worldToLocal(at(g)));
+    if (s < 0) assert.ok(feet.every((p) => p.y * m.obj.scale.y < 0.8), 'she gathers herself with her feet on the ground');
+    if (s > 0.2 && s < 0.7) {
+      top = Math.max(top, Math.min(...feet.map((p) => p.y * m.obj.scale.y)));
+      wide = Math.max(wide, Math.abs(feet[0].x - feet[1].x) * m.obj.scale.x);
+    }
+    if (s > 0.9 && s < 1.4) flat = Math.min(flat, at(chest).y);
+    if (Math.round(s * 60) % 12 === 0) for (const w of wing) assert.ok(lowest(w.sail) > -0.35, `a wing is ${lowest(w.sail).toFixed(2)} under the floor at ${s.toFixed(2)} s`);
+  });
+  assert.ok(top > 1, `all four feet ${top.toFixed(2)} m up`);
+  assert.ok(wide > 3, `${wide.toFixed(2)} m across`);
+  assert.ok(flat > 0.6 && flat < 1.5, `her chest is ${flat.toFixed(2)} m up as she lies there`);
 });

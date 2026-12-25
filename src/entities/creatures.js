@@ -29,14 +29,9 @@ function blob(m, cx, cy, cz, rx, ry, rz, color, seed, noise = 0.3, yFlat = -99) 
 }
 
 /* -------------------------- budge dragon --------------------------- */
-/** The Green Budge Dragon. The model, shared by its lava and giant kin, is in budgeModel.js. */
+/** The Green Budge Dragon. The model, shared by its lava kin, is in budgeModel.js. */
 export function buildBudgeDragon() {
   return buildBudge('green');
-}
-
-/** The Giant Budge Dragon of the Budge Nest: the Budge Dragon's body, old and mossed over. Drawn far bigger. */
-export function buildGiantBudgeDragon() {
-  return buildBudge('giant');
 }
 
 /** The Lava Budge Dragon of the Volcano Den: the Budge Dragon's body in lava colours. */

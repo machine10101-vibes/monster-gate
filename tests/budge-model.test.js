@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { budgeKind, buildBudge } from '../src/entities/budgeModel.js';
-import { buildBudgeDragon, buildGiantBudgeDragon, buildLavaBudgeDragon } from '../src/entities/creatures.js';
+import { buildBudgeDragon, buildLavaBudgeDragon } from '../src/entities/creatures.js';
 
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const box = (geo) => {
@@ -11,24 +11,21 @@ const box = (geo) => {
 };
 
 test('each Budge Dragon kind builds once and stays inside the triangle budget', () => {
-  // The green and lava kinds come in packs of a dozen. There is only ever one Giant, 2.7 times as big in the world and cut finer.
-  for (const [kind, most] of [['green', 60000], ['lava', 60000], ['giant', 160000]]) {
+  // They come in packs of a dozen. Their mother has a body of her own (tests/great-dragons.test.js).
+  for (const [kind, most] of [['green', 60000], ['lava', 60000]]) {
     const k = budgeKind(kind);
     assert.equal(budgeKind(kind), k, 'cached');
     assert.ok(k.tris > 20000 && k.tris < most, `${kind}: ${k.tris} triangles`);
   }
-  // The old dragon carries more: a second horn pair, cheek spikes, a chin beard, barbs.
-  assert.ok(budgeKind('giant').geo.head.solid.index.count > budgeKind('green').geo.head.solid.index.count);
-  // Lava cracks and the old dragon's veins glow; the green dragon's body does not.
+  // Lava cracks glow; the green dragon's body does not.
   assert.ok(budgeKind('lava').geo.body.glow);
-  assert.ok(budgeKind('giant').geo.body.glow);
   assert.equal(budgeKind('green').geo.body.glow, null);
 });
 
 test('the skeleton the brain animates is unchanged: same parts, pivots and size in metres', () => {
   const U = 0.054;
   const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
-  for (const build of [buildBudgeDragon, buildLavaBudgeDragon, buildGiantBudgeDragon]) {
+  for (const build of [buildBudgeDragon, buildLavaBudgeDragon]) {
     const m = build();
     const p = m.parts;
     assert.deepEqual(Object.keys(p).sort(), ['body', 'bodyG', 'head', 'jaw', 'legs', 'tail', 'wingJoints', 'wings']);

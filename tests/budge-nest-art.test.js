@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import { budgeKind, buildBudge } from '../src/entities/budgeModel.js';
+import { buildGiantBudgeDragon } from '../src/entities/giantBudge.js';
 
 test('Budge Nest dragons share geometry but keep separate rig and damage state', () => {
-  for (const kind of ['green', 'giant']) {
+  for (const kind of ['green']) {
     const { geo, tris } = budgeKind(kind);
-    assert.ok(tris < (kind === 'giant' ? 160000 : 60000), kind + ' exceeds the nest mesh budget');
+    assert.ok(tris < 60000, kind + ' exceeds the nest mesh budget');
     assert.equal(geo.wing.length, 3, 'arm, forearm and hand');
     for (const piece of geo.wing) assert.ok(piece.solid);
     assert.ok(geo.wing.some((piece) => piece.glow));
@@ -32,10 +34,9 @@ test('Budge Nest dragons share geometry but keep separate rig and damage state',
 });
 
 test('the Giant has a taller crown than its guards at the same scale', () => {
-  const height = kind => {
-    const head = budgeKind(kind).geo.head.solid;
-    head.computeBoundingBox();
-    return head.boundingBox.max.y;
+  const crown = ({ root, parts }) => {
+    root.updateMatrixWorld(true);
+    return new THREE.Box3().setFromObject(parts.head, true).max.y - parts.head.getWorldPosition(new THREE.Vector3()).y;
   };
-  assert.ok(height('giant') > height('green'));
+  assert.ok(crown(buildGiantBudgeDragon()) > crown(buildBudge('green')) * 1.3);
 });
