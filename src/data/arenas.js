@@ -123,12 +123,14 @@ export function pickArena(random = Math.random) {
   return ARENAS[Math.min(ARENAS.length - 1, Math.max(0, Math.floor(random() * ARENAS.length)))];
 }
 
+/** Math.hypot, many times faster: World 1 measures these for every champion on the sand, fifteen times a second. */
+const span = (x, z) => Math.sqrt(x * x + z * z);
 /** Metres from (x, z), measured from the middle, to an obstacle's edge; below zero inside it. */
 export function obstacleDistance(o, x, z) {
   const dx = x - o.x;
   const dz = z - o.z;
   if (o.r1) {
-    const d = Math.hypot(dx, dz);
+    const d = span(dx, dz);
     const mid = (o.a0 + o.a1) / 2;
     let turn = (Math.atan2(dz, dx) - mid) % (Math.PI * 2);
     if (turn > Math.PI) turn -= Math.PI * 2;
@@ -137,24 +139,24 @@ export function obstacleDistance(o, x, z) {
     // Past the end of the piece: the distance to its straight end.
     if (over > 0) {
       const along = Math.max(o.r0, Math.min(o.r1, d * Math.cos(Math.min(over, Math.PI / 2))));
-      return Math.hypot(d * Math.cos(over) - along, d * Math.sin(Math.min(over, Math.PI / 2)));
+      return span(d * Math.cos(over) - along, d * Math.sin(Math.min(over, Math.PI / 2)));
     }
     return Math.max(o.r0 - d, d - o.r1, over * d);
   }
-  if (o.r) return Math.hypot(dx, dz) - o.r;
+  if (o.r) return span(dx, dz) - o.r;
   const c = Math.cos(o.a || 0);
   const s = Math.sin(o.a || 0);
   // Into the box's own frame (a turn about y, as three.js turns it).
   const qx = Math.abs(dx * c - dz * s) - o.hw;
   const qz = Math.abs(dx * s + dz * c) - o.hd;
-  return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0);
+  return span(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0);
 }
 
 /** True where a hunter `pad` metres across the middle cannot stand (world coordinates). */
 export function arenaBlocked(arena, x, z, pad = 0) {
   const lx = x - ARENA_CENTRE.x;
   const lz = z - ARENA_CENTRE.z;
-  if (Math.hypot(lx, lz) > ARENA_RADIUS - pad) return true;
+  if (span(lx, lz) > ARENA_RADIUS - pad) return true;
   return arena.obstacles.some((o) => obstacleDistance(o, lx, lz) < pad);
 }
 

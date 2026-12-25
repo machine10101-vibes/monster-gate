@@ -32,11 +32,11 @@ export function knowsSkill(session, a) {
  * whom it reaches when it gets there: a shot can be rolled under or left behind a column, a meteor walked out from under.
  *
  * `rules` is what the match itself does (server/pvp.js): land(match, by, target, damage, extra), mend(match, by,
- * target, amount, extra), blow(session, target, times), heft(session, times), standing(match, team), teamOf, live, over,
- * judge and tell.
+ * target, amount, extra), blow(session, target, times), standing(match, team), teamOf, live, over,
+ * judge and tell; heard(match, session, skill, targets, at), if there is one, hears of every cast as it is let through.
  */
 export function createArenaSkills(rules) {
-  const { now, land, mend, blow, heft, standing, teamOf, live, over, judge, tell } = rules;
+  const { now, land, mend, blow, standing, teamOf, live, over, judge, tell, heard } = rules;
 
   /* ------------------------------------------------ what a fighter is under ------------------------------------------------ */
 
@@ -92,8 +92,19 @@ export function createArenaSkills(rules) {
 
   /* ------------------------------------------------ blows ------------------------------------------------ */
 
-  /** What a blow comes to once everything either of them is under has had its say. */
-  const weigh = (match, by, target, damage) => {
+  /**
+   * Bites, burns and the like come in drops, often of less than one health. What is too little to count is kept and
+   * counts with the next: rounded up each time, a wolf and a little poison were worth three of themselves to the young.
+   */
+  const dropped = (match, to, kind, amount) => {
+    const kept = (sheet(match, to.id).kept ||= {});
+    const sum = (kept[kind] || 0) + amount;
+    const whole = Math.floor(sum + 1e-6);
+    kept[kind] = Math.max(0, sum - whole);
+    return whole;
+  };
+  /** What a blow comes to once everything either of them is under has had its say. `drip`: it is one drop of many, of this kind. */
+  const weigh = (match, by, target, damage, drip = '') => {
     if (!(damage > 0)) return 0;
     const iron = has(match, target.id, 'iron');
     if (iron) {
@@ -102,7 +113,8 @@ export function createArenaSkills(rules) {
       return 1;
     }
     const up = (1 + (by ? share(match, by.id, 'might') : 0)) * (1 + share(match, target.id, 'mark'));
-    return Math.max(1, Math.round(damage * up * (1 - share(match, target.id, 'guard'))));
+    const through = damage * up * (1 - share(match, target.id, 'guard'));
+    return drip ? dropped(match, target, drip, through) : Math.max(1, Math.round(through));
   };
   /**
    * After a blow: whoever took it is hidden no longer, nor is whoever swung a weapon; and what answers a blow answers
@@ -120,7 +132,7 @@ export function createArenaSkills(rules) {
       put(match, target.id, 'slow', 1.5);
     }
     const drink = has(match, target.id, 'drink');
-    if (drink && target.hp > 0) mend(match, target, target, heft(target, drink.v));
+    if (drink && target.hp > 0) mend(match, target, target, blow(target, target, drink.v));
     const thorns = has(match, target.id, 'thorns');
     if (thorns && !by.pvpDead) land(match, target.id, by, weigh(match, null, by, blow(target, by, thorns.v)), { thorns: true });
   };
@@ -141,8 +153,8 @@ export function createArenaSkills(rules) {
       let n = times;
       if (a.low && target.hp < (target.maxHp || 20) * a.low[0]) n *= a.low[1];
       if (a.back && (unseen || isBehind(target.x, target.z, target.yaw, session.x, session.z))) n *= a.back;
-      damage = Math.min(target.hp, Math.ceil((target.maxHp || 20) * BLOW_MOST), weigh(match, session, target, blow(session, target, n)));
-      land(match, session.id, target, damage, { skill: a.id });
+      damage = Math.min(target.hp, Math.ceil((target.maxHp || 20) * BLOW_MOST), weigh(match, session, target, blow(session, target, n), a.on === 'zone' ? `${a.id} ${session.id}` : ''));
+      if (damage) land(match, session.id, target, damage, { skill: a.id });
       if (a.leech && damage) mend(match, session, session, Math.max(1, Math.round(damage * a.leech)));
     }
     if (target.hp > 0 && !over(match)) {
@@ -163,7 +175,7 @@ export function createArenaSkills(rules) {
   const give = (match, by, to, a) => {
     const self = a.self || {};
     for (const [k, v] of Object.entries(self)) {
-      if (k === 'mend') mend(match, by, to, heft(by, v));
+      if (k === 'mend') mend(match, by, to, blow(by, to, v));
       else if (k === 'hide' || k === 'dance' || k === 'haste') put(match, to.id, k, v);
       else if (k === 'iron') put(match, to.id, k, v[1], { n: v[0] });
       else if (k === 'venom') put(match, to.id, k, v[2], { v: v[0], lasts: v[1] });
@@ -244,6 +256,7 @@ export function createArenaSkills(rules) {
       targets: targets.map((f) => f.id), ...(ally ? { ally: ally.id } : {}), ...(at ? { at: [at.x, at.z] } : {}),
       ...(Number.isInteger(msg.n) ? { n: msg.n & 0xffff } : {}), cd: ready.get(a.id) - t,
     });
+    heard?.(match, session, a, targets, at);
     if (a.pet) match.pets.set(session.id, { until: t + a.pet * 1000, bites: new Map(), pounceAt: -Infinity });
 
     const unseen = !!(has(match, session.id, 'hide') || has(match, session.id, 'dance'));
@@ -349,7 +362,8 @@ export function createArenaSkills(rules) {
     p.bites.set(target.id, t);
     const a = heavy ? PET_POUNCE : PET_BITE;
     if (target.pvpInvulnUntil > t) return false;
-    const damage = Math.min(target.hp, weigh(match, session, target, blow(session, target, a.hit)));
+    const damage = Math.min(target.hp, weigh(match, session, target, blow(session, target, a.hit), heavy ? '' : `pet ${session.id}`));
+    if (!damage) return true;
     land(match, session.id, target, damage, { pet: true });
     if (a.stun && target.hp > 0) stun(match, target, a.stun);
     answer(match, session, target, damage, { lasting: true });
@@ -380,7 +394,8 @@ export function createArenaSkills(rules) {
       const home = [by, ...(z.a.mend ? standing(match, teamOf(match, by.id)).filter((p) => p !== by) : [])];
       for (const p of home) {
         if (p.pvpDead || Math.hypot(p.x - z.x, p.z - z.z) > z.a.radius + BODY) continue;
-        if (z.a.mend) mend(match, by, p, heft(by, z.a.mend));
+        const mended = z.a.mend ? dropped(match, p, `mend ${by.id}`, blow(by, p, z.a.mend)) : 0;
+        if (mended) mend(match, by, p, mended);
         // Whoever stands in their own smoke is lost to sight, but for the moment after a blow.
         if (z.a.hides && t - (match.lastHit.get(p.id) || 0) > 1200) put(match, p.id, 'hide', 0.8);
       }
@@ -396,7 +411,8 @@ export function createArenaSkills(rules) {
             if (kind === 'renew') mend(match, p, p, Math.max(1, Math.round((p.maxHp || 20) * e.v)));
             else {
               const by = live(e.by);
-              if (by) land(match, e.by, p, Math.min(p.hp, weigh(match, null, p, blow(by, p, e.v))), { dot: kind });
+              const damage = by ? Math.min(p.hp, weigh(match, null, p, blow(by, p, e.v), `${kind} ${e.by}`)) : 0;
+              if (damage) land(match, e.by, p, damage, { dot: kind });
             }
           }
         }
@@ -410,6 +426,8 @@ export function createArenaSkills(rules) {
     cast, pet, tick, give, has, share, weigh, answer, hiddenFrom,
     /** A new match: nobody is under anything. */
     begin: (match) => Object.assign(match, { states: new Map(), due: [], zones: [], pets: new Map() }),
+    /** Whether a fighter has just been stunned, and cannot be again for a while. */
+    steady: (match, id) => (match.states.get(id)?.safeUntil || 0) > now(),
     /** Whether a stun holds a fighter where they are. */
     held: (match, id) => !!has(match, id, 'stun') && now() >= (sheet(match, id).heldFrom || 0),
   };

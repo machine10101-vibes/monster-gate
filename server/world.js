@@ -788,6 +788,7 @@ export class World {
       else if (msg.type === 'pvp_leave') this.pvp.leave(session);
       else if (msg.type === 'pvp_status') this.pvp.status(session);
       else if (msg.type === 'pvp_again') this.pvp.again(session);
+      else if (msg.type === 'pvp_practice') this.pvp.practice(session, msg);
       else if (msg.type === 'pvp_challenge') this.pvp.calls.challenge(session, msg.target_id);
       else if (msg.type === 'pvp_challenge_answer') this.pvp.calls.answer(session, msg.id, msg.accept === true);
       else if (msg.type === 'pvp_challenge_cancel') this.pvp.calls.withdraw(session);
@@ -1047,6 +1048,7 @@ export class World {
       market_dual_prices: true,
       market_crypto: this.market.cryptoReady(),
       pvp_duels: true,
+      pvp_practice: true,
       world_ms: this.now(),
       resources: this.resourceEdits,
       portals: this.portalEdits,
@@ -1125,6 +1127,8 @@ export class World {
       if (p.id === session.id) continue;
       if (inAoi(session, p, this.aoi)) out.push(p);
     }
+    // The Colosseum's own champions, in a practice match (server/pvpChampions.js), are seen like anybody else in it.
+    if (session.pvpMatchId) out.push(...this.pvp.company(session));
     return out;
   }
 
@@ -3008,7 +3012,11 @@ export class World {
       if (!observer.interest) observer.interest = new Map();
       const upsert = [];
       const remove = [];
-      for (const other of this.players.values()) {
+      const company = observer.pvpMatchId ? this.pvp.company(observer) : [];
+      // Champions go when their match does, without a word: whoever saw them is told here.
+      for (const id of observer.company || []) if (!company.some((c) => c.id === id) && observer.interest.delete(id)) remove.push(id);
+      observer.company = company.map((c) => c.id);
+      for (const other of company.length ? [...this.players.values(), ...company] : this.players.values()) {
         if (other.id === observer.id) continue;
         const prev = observer.interest.get(other.id);
         const visible = inAoi(observer, other, this.aoi);

@@ -1,5 +1,5 @@
 import { arenaResolve, arenaSight } from '../data/arenas.js';
-import { AHEAD, ARENA_STATES, CAST_GAP_MS, SEEN_WITHIN, arenaSkill, lasts } from '../data/arenaSkills.js';
+import { AHEAD, ARENA_FURY, ARENA_SPIRIT_PER_S, ARENA_STATES, CAST_GAP_MS, SEEN_WITHIN, arenaSkill, lasts } from '../data/arenaSkills.js';
 import { SKILLS } from '../data/skills.js';
 import { BUFFS } from '../net/hunterAct.js';
 import { canPay, castSkillVisual, clearSkillWorld, pay, poorToast } from './skillcast.js';
@@ -10,9 +10,6 @@ const NOOP = () => {};
 const clock = () => (globalThis.performance?.now ? globalThis.performance.now() : Date.now());
 /** A press this soon before the hunter can cast again is kept, and cast when they can. */
 const EARLY_MS = 380;
-/** What a match begins with, and what fighting gives back: resources are the hunter's own, and the same for every class. */
-const FURY = { start: 50, blow: 8, skill: 5, hurt: 4 };
-const SPIRIT_PER_S = 4;
 /** How near an opponent must be for a hunter to turn to them when a skill does not aim at anybody. */
 const TURN_WITHIN = 9;
 /** The hunter's flight in a leap (Player.update), and how far short of an opponent it comes down. */
@@ -58,7 +55,7 @@ export class ArenaCaster {
     // One match straight after another (fight again) keeps what was put by at the first.
     this.stash ||= { at: clock(), cds: { ...p.cds }, buffs: Object.fromEntries(SELF_TIMERS.map((k) => [k, p[k] || 0])), fury: p.fury, mana: p.mana };
     this.clear(p);
-    p.fury = FURY.start;
+    p.fury = ARENA_FURY.start;
     p.mana = p.maxMana;
     p.stamina = p.maxStamina;
     this.view = arenaView(this.game, this);
@@ -349,9 +346,9 @@ export class ArenaCaster {
   onHit(msg) {
     const p = this.game?.player;
     if (!p || !(msg.damage > 0)) return;
-    if (msg.attacker === this.me && msg.target !== this.me && !msg.dot && !msg.pet) p.fury = Math.min(100, p.fury + (msg.skill ? FURY.skill : FURY.blow));
+    if (msg.attacker === this.me && msg.target !== this.me && !msg.dot && !msg.pet) p.fury = Math.min(100, p.fury + (msg.skill ? ARENA_FURY.skill : ARENA_FURY.blow));
     if (msg.target === this.me) {
-      p.fury = Math.min(100, p.fury + FURY.hurt);
+      p.fury = Math.min(100, p.fury + ARENA_FURY.hurt);
       const at = msg.attacker !== this.me && this.coliseum.whereIs(msg.attacker);
       // A companion told to defend goes for whoever this was.
       if (at && !msg.dot) p.attackedBy = { x: at.x, z: at.z, t: 6 };
@@ -376,7 +373,7 @@ export class ArenaCaster {
       statusFx(g, figure, dt);
       if (!this.hidden(f.id)) boonFx(g, figure, { might: this.left(f.id, 'might'), guard: this.left(f.id, 'guard'), rush: this.left(f.id, 'rush'), renew: this.left(f.id, 'renew') });
     }
-    if (m.begun && !m.result && !p.dead) p.mana = Math.min(p.maxMana, p.mana + SPIRIT_PER_S * dt);
+    if (m.begun && !m.result && !p.dead) p.mana = Math.min(p.maxMana, p.mana + ARENA_SPIRIT_PER_S * dt);
     // Held for as long as World 1 says, whatever else would have moved them on.
     if (this.has(this.me, 'stun') && !p.dead && p.state !== 'stagger') p.setState?.('stagger', this.left(this.me, 'stun'));
     if (this.next && clock() >= this.next.at) {

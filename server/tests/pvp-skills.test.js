@@ -216,12 +216,16 @@ test('burns and poison go on by themselves, count for whoever left them, and can
   const first = w.p('bea').hp;
   w.wait(4200);
   const burns = w.got('pvp_hit').filter((f) => f.dot === 'burn');
-  assert.equal(burns.length, 4);
-  assert.ok(w.p('bea').hp < first && burns.every((f) => f.attacker === 'ann'));
+  assert.ok(burns.length >= 2 && burns.length <= 4, 'once a second, but for a second that came to less than one health');
+  assert.ok(w.p('bea').hp < first && burns.every((f) => f.attacker === 'ann' && f.damage > 0));
+  // The small parts of it add up to what the skill says, and are not each rounded up to a whole one.
+  const wave = arenaSkill('flamewave');
+  const due = ((100 - first) / wave.hit) * wave.burn[0];
+  assert.ok(Math.abs(burns.reduce((n, f) => n + f.damage, 0) - due) <= 1, `${burns.map((f) => f.damage)} for ${due.toFixed(1)}`);
   w.wait(5000);
   w.cast('ann', 'flamewave');
   w.p('bea').hp = 1;
-  w.wait(1100);
+  w.wait(4200);
   assert.equal(w.last('pvp_result').winner, w.p('ann').pvpTeam);
   assert.equal(w.last('pvp_result').fighters.find((f) => f.id === 'ann').kills, 1);
 });
@@ -271,7 +275,7 @@ test('mending is counted in blows, reaches a teammate, and stops when sudden dea
   w.p(w.mate).hp = 40;
   w.p('ann').hp = 40;
   w.cast('ann', 'layhands', { ally_id: w.mate });
-  assert.ok(w.p(w.mate).hp > 50 && w.p('ann').hp === 40);
+  assert.ok(w.p(w.mate).hp > 45 && w.p('ann').hp === 40);
   assert.equal(w.last('pvp_mend').target, w.mate);
   assert.equal(w.match.fighters.get('ann').healed, w.p(w.mate).hp - 40);
   w.wait(1000);
