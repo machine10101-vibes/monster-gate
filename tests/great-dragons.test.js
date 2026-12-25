@@ -16,7 +16,7 @@ const field = (heightAt = () => 0) => ({
 const DT = 1 / 60;
 const stand = (type, heightAt) => {
   const m = new Monster(field(heightAt), type, 0, 0);
-  Object.assign(m, { spawnT: 0, yaw: 0, vyaw: 0, prevYaw: 0, serverAuthoritative: true, serverId: 'm1' });
+  Object.assign(m, { spawnT: 0, yaw: 0, vyaw: 0, prevYaw: 0, phase: 0, serverAuthoritative: true, serverId: 'm1' });
   run(m, 0.5, () => { m.state = 'idle'; });
   return m;
 };
