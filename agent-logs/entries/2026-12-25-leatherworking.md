@@ -38,4 +38,4 @@
 
 ## Release
 
-- Not merged. Publishing needs the site, a World 1 deploy (`server/` and `src/data` changed) and the `admin` edge function (`_shared/statBounds.js` changed).
+- Published 2026-12-25 with PR #919, merged to `main` as `709e5c2f`. Site, World 1 and `admin` function results are in `2026-12-25-three-crafts-stalker-sets.md`, which went out in the same merge.

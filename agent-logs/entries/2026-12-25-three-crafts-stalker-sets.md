@@ -56,5 +56,10 @@
 
 ## Release
 
-- Not merged. On branch `claude/leatherworking-1798184381`, PR #919, with the Leatherworking work.
-- When published it needs: World 1 on Render redeployed (shared `src/data`), the `admin` edge function redeployed (`_shared/statBounds.js`), and this note and the Leatherworking note merged to `main`.
+- Published 2026-12-25 on the owner's "Yes merge and publish", with the Leatherworking work: PR #919, squash-merged to `main` as `709e5c2f` at 12:42 UTC.
+- Before the merge, `main` (#923, the Darksycle Dragon and Volcanum) was merged into the branch with no conflicts: 495 test files, 3,692 tests, none failed; the build, the smoke check and the 62 persistence tests passed; GitHub's pull request check passed. `main` then gained #924 (a release note and two test files), which the squash merge took in without conflict.
+- Site: the Pages run for `709e5c2f` passed (run 51786873877), and `version.json` read `709e5c2`. The published game files hold the Stalker sets, the loom's monster robes and the Leatherman.
+- World 1: `healthz` reports build `9abd797e`, which is this merge plus #925 (another session's release, merged just after). Deploy `dep-dcn6j2t9fdbs73d1433g` is live. The "World 1 production verification" run for `709e5c2f` passed (run 51786873838).
+- `admin` edge function: version 50, updated at 12:43 UTC, a minute after the merge (not by a call of this session). All ten of its files match `main` byte for byte, `statBounds.js` included, so no redeploy was made.
+- No database change.
+- Not checked after publishing: a signed-in hunter playing the live game.
