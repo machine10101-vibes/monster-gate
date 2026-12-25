@@ -128,3 +128,20 @@ test('rolling grass is drawn on the fold a hunter stands on', () => {
   assert.ok(checked > 10000, `${checked} triangles looked at`);
   assert.ok(worst < 0.03, `drawn ground is ${worst.toFixed(3)} off the height stood on`);
 });
+
+test("a river's bed hangs a skirt where it crosses a land's border, so the two beds show no crack", () => {
+  // Southford's beds are stepped and Glassroad's roll: at the border they differ by up to half a block.
+  const n = W * W;
+  const data = { H: new Float32Array(n).fill(2), zone: new Uint8Array(n), top: new Uint8Array(n), tint: new Float32Array(n * 3).fill(1) };
+  for (let z = 0; z < W; z++) for (let x = 60; x < 66; x++) data.H[z * W + x] = -0.5;
+  const ground = new THREE.MeshBasicMaterial();
+  ground.userData.ground = true;
+  const feet = new Set();
+  buildTerrainMeshes(data, ground).traverse((m) => {
+    const pos = m.geometry?.attributes?.position;
+    if (!pos) return;
+    for (let i = 0; i < pos.count; i++) if (pos.getY(i) < -1.1) feet.add(`${Math.round(pos.getX(i))},${Math.round(pos.getZ(i))}`);
+  });
+  for (const z of [0, W]) for (let x = 60; x <= 66; x++) assert.ok(feet.has(`${x},${z}`), `the bed's edge at ${x},${z} hangs nothing`);
+  assert.ok(![...feet].some((k) => k.endsWith(',70')), 'inside the land the bed is one piece');
+});

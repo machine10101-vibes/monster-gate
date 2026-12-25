@@ -419,6 +419,8 @@ export function featherGround(data, width, depth, ox = 0, oz = 0) {
 const WHITE = [1, 1, 1];
 /** How far under the surface a bed is still seen through the water. */
 const BED_SHOWS = 2.1;
+/** How far a bed's edge hangs down along a land's border. */
+const BED_SKIRT = 0.8;
 /** Ground up to this far above the water slopes down to it. */
 const BEACH = 0.5;
 /** The ground shader's face for a wall of `tile` facing along x or z, from its lip down to its foot. */
@@ -792,6 +794,13 @@ export function buildTerrainMeshes(data, material, opt = {}) {
             const y = [bedAt(x, z), bedAt(x, z + 1), bedAt(x + 1, z + 1), bedAt(x + 1, z)];
             const ps = [[x + ox, y[0], z + oz], [x + ox, y[1], z + oz + 1], [x + ox + 1, y[2], z + oz + 1], [x + ox + 1, y[3], z + oz]];
             quad(ps, [0, 1, 0], null, [WHITE, WHITE, WHITE, WHITE], [topLayer(tl), FACE.TOP]);
+            // Where a river crosses a border the two lands' beds do not lie quite alike, and the sky showed through
+            // the crack. The bed hangs a skirt under the next land's, as dry ground does.
+            for (const [edge, a, b] of [[x === 0, 0, 1], [z === depth - 1, 1, 2], [x === width - 1, 2, 3], [z === 0, 3, 0]]) {
+              if (!edge) continue;
+              const [p, q] = [ps[a], ps[b]];
+              quad([[p[0], p[1] - BED_SKIRT, p[2]], [q[0], q[1] - BED_SKIRT, q[2]], q, p], [0, 1, 0], null, [WHITE, WHITE, WHITE, WHITE], [topLayer(tl), FACE.TOP]);
+            }
             continue;
           }
           const aoAt = (sx, sz) => {
