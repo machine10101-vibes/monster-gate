@@ -91,7 +91,8 @@ export function carriage(m, dt, { t, look = 0, breaths = 2.2, every = 2.6, sprin
   C.tired += ((pace * run) - C.tired) * soon(dt, run > 0.5 ? 0.6 : 0.16);
   C.puff = (C.puff || 0) + dt * breaths * (1 + 1.5 * C.tired);
   C.breath = sin(C.puff);
-  C.still = 1 - pace;
+  // One that is turning about on the spot is not at rest either.
+  C.still = (1 - pace) * (1 - ramp(0.2, 0.8, Math.abs(m.yawRate || 0)));
   const G = glance(m, t, every);
   const k = soon(dt, 5);
   const hunting = m.state && !/idle|wander|graze|sleep/.test(m.state);

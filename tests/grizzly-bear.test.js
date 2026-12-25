@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DEFS, TYPES } from '../src/entities/forestAI.js';
 import { FAMILY_BY_TYPE } from '../src/entities/mobFamilies.js';
-import { think, animate, maulSide, DUR, REAR } from '../src/entities/bearAI.js';
-import { buildGrizzly, BEAR_CHAINS, BEAR_JAW_OPEN } from '../src/entities/bearModel.js';
-import { chainEnd } from '../src/entities/beastMove.js';
+import { think } from '../src/entities/bearAI.js';
+import { animate, blowOf, buildGrizzly, hookSide } from '../src/entities/grizzly.js';
+import { noteBlow, strokeOf } from '../src/entities/blow.js';
 import { serverAnimState } from '../src/entities/serverAnim.js';
 import { buildMaterialModel } from '../src/entities/gearModels.js';
 import { MONSTERS, DROPS, MATERIALS, MATERIAL_ORDER } from '../src/data/catalog.js';
@@ -74,36 +74,22 @@ test('bear parts exist with models and the flat merchant price', () => {
   }
 });
 
-test('the bear model is rigged with four three-joint legs, a jaw and ears, within its triangle budget', () => {
+test('the bear model is rigged: a back in three pieces, shoulders that ride over four legs, a jaw and ears', () => {
   const b = buildGrizzly();
   assert.equal(b.parts.legs.length, 4);
   assert.equal(b.parts.ears.length, 2);
-  for (const k of ['body', 'chest', 'hips', 'neck', 'head', 'jaw']) assert.ok(b.parts[k], k);
-  for (const leg of b.parts.legs) for (const k of ['up', 'mid', 'paw']) assert.ok(leg[k], k);
-  assert.deepEqual(b.parts.legs.map((l) => [l.front, l.side]), [[true, 1], [true, -1], [false, 1], [false, -1]]);
+  assert.equal(b.parts.blades.length, 2);
+  for (const k of ['body', 'loin', 'rump', 'neck', 'head', 'jaw']) assert.ok(b.parts[k], k);
+  assert.deepEqual(b.parts.strikers.map((x) => x.kind), ['claw', 'claw'], 'it strikes with both forepaws');
   assert.ok(b.tris > 40000 && b.tris < 150000, `triangles ${b.tris}`);
-  // The mouth is sculpted open; at rest the jaw is turned most of the way shut.
-  assert.ok(b.parts.jaw.rotation.x < 0 && b.parts.jaw.rotation.x > -BEAR_JAW_OPEN);
-  for (const chain of [BEAR_CHAINS.front, BEAR_CHAINS.hind]) {
-    const [y] = chainEnd(chain, [0, 0, 0]);
-    assert.ok(Math.abs(y - chain[chain.length - 1][0]) < 1e-9);
-    assert.ok(chain[chain.length - 1][0] < 1, 'pad at ground level');
-  }
+  // All four pads are on the ground.
+  b.root.updateMatrixWorld(true);
+  b.walk.legs.forEach((L, i) => {
+    const y = L.foot.getWorldPosition(L.rest.clone()).y - L.sole;
+    assert.ok(Math.abs(y) < 0.02, `foot ${i} is ${y} off the ground`);
+  });
   // Every spawn shares the one sculpt.
   assert.equal(buildGrizzly().tris, b.tris);
-});
-
-test('the paw that strikes alternates and is the same for the rear and the blow on every screen', () => {
-  const m = { serverAuthoritative: true, stateN: 40, state: 'maulwind' };
-  const first = maulSide(m);
-  assert.ok(first === 1 || first === -1);
-  // World 1 counts the blow as the next state: still the same paw.
-  assert.equal(maulSide({ ...m, stateN: 41, state: 'maul' }), first);
-  // The next maul (recover, chase, windup again: four states on) uses the other paw, and the one after the first again.
-  assert.equal(maulSide({ ...m, stateN: 44, state: 'maulwind' }), -first);
-  assert.equal(maulSide({ ...m, stateN: 45, state: 'maul' }), -first);
-  assert.equal(maulSide({ ...m, stateN: 48, state: 'maulwind' }), first);
-  assert.equal(maulSide({ pawN: 1, state: 'maulwind' }), -maulSide({ pawN: 2, state: 'maulwind' }));
 });
 
 /** A bear with a real model and stubbed game, as World 1 drives it or as this browser does. */
@@ -118,54 +104,70 @@ function bear(extra = {}) {
     started: true,
   };
   const m = {
-    game, type: 'grizzly', model: buildGrizzly(), baseScale: 1, phase: 0, stun: 0, state: 'idle', t: 0, cd: 0, x: 0, y: 3, z: 12, yaw: Math.PI,
-    def: { ...DEFS.grizzly }, home: { x: 0, z: 12 }, target: null, warn() {}, clearWarn() {}, ...extra,
+    game, type: 'grizzly', serverId: 'wild_test_grizzly_1', model: buildGrizzly(), baseScale: 1, phase: 0, stun: 0, state: 'idle', t: 0, cd: 0, x: 0, y: 3, z: 12, yaw: Math.PI,
+    hp: 260, maxHp: 260, def: { ...DEFS.grizzly }, home: { x: 0, z: 12 }, target: null, warn() {}, clearWarn() {}, ...extra,
   };
   return { m, game, calls };
 }
-const run = (m, secs, ctx = {}) => {
-  let r;
-  for (let t = 0; t < secs; t += 1 / 60) r = animate(m, 1 / 60, { t, spd: 0, hk: 0, lookSm: 0, ...ctx });
-  return r;
-};
-const hindPadDrop = (m) => {
-  const leg = m.model.parts.legs[2];
-  const pitch = -m.model.parts.body.rotation.x;
-  const [y] = chainEnd(BEAR_CHAINS.hind, [leg.up.rotation.x - pitch, leg.mid.rotation.x, leg.paw.rotation.x]);
-  return y - BEAR_CHAINS.hind[3][0];
-};
+/** World 1 says it is in `state`; then so many seconds of it go by. */
+function told(m, state, secs, seen = () => {}) {
+  m.stateN = (m.stateN || 0) + 1;
+  m.state = serverAnimState('grizzly', state);
+  m.t = 0;
+  noteBlow(m, state);
+  for (let s = 0; s < secs; s += 1 / 60) {
+    m.t += 1 / 60;
+    if (m.blow) m.blow.t += 1 / 60;
+    m.now = (m.now || 0) + 1 / 60;
+    animate(m, 1 / 60, { t: m.now, spd: 0, hk: 0, lookSm: 0, dist: 3 });
+    seen(blowOf(m)?.s);
+  }
+}
 
-test('driven by World 1 it rears on planted hind feet for the windup and comes down with the blow', () => {
-  const { m, calls } = bear({ serverAuthoritative: true, stateN: 6 });
-  run(m, 0.5);
-  assert.ok(Math.abs(m.model.parts.body.rotation.x) < 0.02, 'on all fours at rest');
-  m.state = 'chase';
-  m.stateN = 7;
-  run(m, 0.2, { spd: 4.2 });
-  assert.ok(calls.tones > 0, 'it roars as it starts after a hunter');
-  m.state = serverAnimState('grizzly', 'windup');
-  m.stateN = 8;
-  const up = run(m, DUR.maulwind);
-  const side = maulSide(m);
-  assert.ok(-m.model.parts.body.rotation.x > REAR * 0.8, `reared ${-m.model.parts.body.rotation.x}`);
-  assert.ok(up.rootY > 0.05, `its hips rise as it stands: ${up.rootY}`);
-  assert.ok(Math.abs(hindPadDrop(m) * 0.03 + up.rootY) < 0.2, 'hind feet stay on the ground');
-  const legs = m.model.parts.legs;
-  const high = legs.find((l) => l.front && l.side === side);
-  const held = legs.find((l) => l.front && l.side !== side);
-  assert.ok(high.up.rotation.x < held.up.rotation.x - 0.8, 'the striking paw is the raised one');
+test('the blow it chooses and the paw it hooks with are the same for the windup and the strike, on every screen', () => {
+  const blows = new Set();
+  const paws = new Set();
+  for (let n = 1; n < 60; n++) {
+    const [here, there] = [bear({ serverAuthoritative: true, stateN: n }).m, { type: 'grizzly', serverId: 'wild_test_grizzly_1', serverAuthoritative: true, stateN: n + 1 }];
+    noteBlow(here, 'windup');
+    const [kind, paw] = [strokeOf(here, 3), hookSide(here)];
+    here.stateN++;
+    noteBlow(here, 'attack');
+    noteBlow(there, 'attack'); // one that came into sight as the blow fell
+    for (const m of [here, there]) assert.deepEqual([strokeOf(m, 3), hookSide(m)], [kind, paw]);
+    blows.add(kind);
+    paws.add(paw);
+  }
+  assert.deepEqual([blows.size, paws.size], [3, 2], 'it uses all three blows, and both paws');
+});
+
+test('driven by World 1 it stands up for the slam and is down on both paws as the wound lands', () => {
+  const { m, calls } = bear({ serverAuthoritative: true });
+  told(m, 'idle', 0.5);
+  const level = m.model.parts.body.position.y;
+  told(m, 'chase', 0.2);
+  assert.ok(calls.tones > 0, 'it bellows as it starts after a hunter');
+  // The next blow that is the slam: a stand to its full height, both paws over its head.
+  while (strokeOf({ ...m, blow: { n: m.stateN + 1 } }, 3) !== 0) m.stateN++;
+  let tall = 0;
+  let paws = 0;
+  told(m, 'windup', 0.55, () => {
+    m.model.root.updateMatrixWorld(true);
+    tall = Math.max(tall, -m.model.parts.body.rotation.x);
+    paws = Math.max(paws, Math.min(...m.model.walk.legs.slice(0, 2).map((L) => L.foot.getWorldPosition(L.rest.clone()).y)));
+  });
+  assert.ok(tall > 1, `reared ${tall}`);
+  assert.ok(paws > 2.2, `its paws are ${paws} m up`);
   assert.equal(calls.slams, 0);
-  m.state = serverAnimState('grizzly', 'attack');
-  m.stateN = 9;
-  assert.equal(maulSide(m), side, 'the same paw comes down');
-  run(m, DUR.maul);
-  assert.ok(-m.model.parts.body.rotation.x < REAR * 0.25, 'back down on all fours');
+  told(m, 'attack', 0.12);
+  assert.ok(-m.model.parts.body.rotation.x < 0.25, 'back down on all fours');
+  assert.ok(m.model.parts.body.position.y < level, 'and lower than it stands');
   assert.equal(calls.slams, 1, 'one landing, one burst of dust');
-  m.state = 'recover';
-  m.stateN = 10;
-  const down = run(m, DUR.recover + 0.4);
-  assert.ok(Math.abs(m.model.parts.body.rotation.x) < 0.03);
-  assert.ok(Math.abs(down.rootY) < 0.12, 'standing level again');
+  told(m, 'attack', 0.2);
+  told(m, 'recover', 1);
+  assert.equal(calls.slams, 1);
+  assert.ok(Math.abs(m.model.parts.body.rotation.x) < 0.06);
+  assert.ok(Math.abs(m.model.parts.body.position.y - level) < 0.1, 'standing level again');
 });
 
 test('on its own it roars at the first sight of a hunter, charges, and mauls for its damage', () => {
