@@ -182,7 +182,10 @@ export function poseFoot(model, i, x = 0, y = 0, z = 0, tip = 0) {
   bendLeg(L, _v);
   L.hip.quaternion.copy(_hipQ);
   L.knee.quaternion.copy(_kneeQ);
-  L.foot.rotation.set(r - pitch - L.hip.rotation.x - L.knee.rotation.x, 0, -L.hip.rotation.z);
+  // Lifted past the level, a joint's angles are given the other way about.
+  const over = abs(L.hip.rotation.z) > PI / 2 ? Math.sign(L.hip.rotation.x) * PI : 0;
+  const thigh = over ? over - L.hip.rotation.x : L.hip.rotation.x;
+  L.foot.rotation.set(r - pitch - thigh - L.knee.rotation.x, 0, -L.hip.rotation.z + (over ? Math.sign(L.hip.rotation.z) * PI : 0));
   L.toes?.rotation.set(-r * (1 - ramp(0.05, 0.3, abs(tip))) + tip * 0.35, 0, 0);
 }
 
@@ -307,11 +310,14 @@ export function settleFeet(m, dt) {
     if (L.u < 1) {
       L.u = min(1, L.u + dt / L.secs);
       const left = (1 - L.u) * L.secs;
-      const [tx, tz] = home(L, going ? left + ((L.hold ?? stay) / rate) * 0.5 : left);
+      const lead = going ? left + ((L.hold ?? stay) / rate) * 0.5 : left;
+      const [tx, tz] = home(L, lead);
       const e = smooth(L.u);
       L.x = lerp(L.fx, tx, e);
       L.z = lerp(L.fz, tz, e);
-      const turn = yaw - L.fyaw - Math.round((yaw - L.fyaw) / TAU) * TAU;
+      // Set down pointing the way it will be facing when its weight is over it: no ankle twists the whole of a sharp turn.
+      const to = yaw + (going ? clamp((m.yawRate || 0) * lead, -0.55, 0.55) : 0);
+      const turn = to - L.fyaw - Math.round((to - L.fyaw) / TAU) * TAU;
       L.yaw = L.fyaw + turn * e;
       const g = groundAt(m, L.x, L.z);
       const far = min(1, 0.45 + hypot(tx - L.fx, tz - L.fz) / (0.7 * reach));

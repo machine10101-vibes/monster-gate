@@ -62,8 +62,8 @@ export function holdArm({ up, fore, hand, side }, open, grab, swing, k) {
 
 /**
  * Its whole carriage this frame, from a handful of named numbers in `v`. Its body: low (units), pitch (nose down), twist (to
- * its left), roll, fwd (metres). Its neck: neck (down) and out (0 folded back as it stands, 1 thrown out level), head (nose
- * down), yaw and tilt of its look; jaw. Its arms: open, grab. Its tail: tail (up), wag (to its left). Its feet, in metres
+ * its left), roll, fwd and shift (metres forward, and to its left). Its neck: neck (down) and out (0 folded back as it stands, 1 thrown out level), head (nose
+ * down), yaw and tilt of its look; jaw. Its arms: open, grab. Its tail: tail (up), wag (to its right). Its feet, in metres
  * from where they stand: Lx Ly Lz and Rx Ry Rz, `t` how far the toes tip down.
  */
 export function carryTheropod(m, dt, C, v, { hit = false, stiff = 1 } = {}) {
@@ -77,6 +77,8 @@ export function carryTheropod(m, dt, C, v, { hit = false, stiff = 1 } = {}) {
   const b = p.body;
   b.position.y += ((F.hips[1] - v.low) * U + C.rise - b.position.y) * soon(dt, 30 * stiff);
   b.position.z += (F.hips[2] * U + v.fwd - b.position.z) * k;
+  // A heavy one goes over each foot as its weight comes on it.
+  b.position.x += (v.shift - Math.cos(a - 0.36 * Math.PI) * (F.sway || 0) * U * pace - b.position.x) * k;
   ease(b, pitch, twist, v.roll + C.roll, k);
   // Its breast is held back against the swing of its hips.
   const sigh = C.breath * (0.012 + 0.02 * C.tired);
@@ -97,7 +99,8 @@ export function carryTheropod(m, dt, C, v, { hit = false, stiff = 1 } = {}) {
 
   /* Its tail balances it: up as its head goes down, swung out of every turn, and trailing after its hips as it goes. */
   const lift = spring(S.lift, v.tail - pitch * 0.55, 70 * stiff, 11 * stiff, dt);
-  const wag = spring(S.wag, v.wag - clamp(m.yawRate || 0, -3, 3) * 0.13 - v.twist * 0.6, 60 * stiff, 9 * stiff, dt);
+  const whip = hit ? 3 : 1;
+  const wag = spring(S.wag, v.wag - clamp(m.yawRate || 0, -3, 3) * 0.13 - v.twist * 0.6, 60 * stiff * whip, 9 * stiff * Math.sqrt(whip), dt);
   const share = 4 / p.tail.length;
   p.tail.forEach((s, i) => {
     const far = i / (p.tail.length - 1);
@@ -113,7 +116,7 @@ export function carryTheropod(m, dt, C, v, { hit = false, stiff = 1 } = {}) {
   });
 }
 /** Every number `carryTheropod` reads, at rest. */
-export const REST = { low: 0, pitch: 0, twist: 0, roll: 0, fwd: 0, arch: 0, neck: 0, out: 0, head: 0, yaw: 0, tilt: 0, jaw: 0, open: 0, grab: 0, tail: 0, wag: 0 };
+export const REST = { low: 0, pitch: 0, twist: 0, roll: 0, fwd: 0, shift: 0, arch: 0, neck: 0, out: 0, head: 0, yaw: 0, tilt: 0, jaw: 0, open: 0, grab: 0, tail: 0, wag: 0 };
 
 /**
  * Struck down: its legs go from under it, it pitches onto its breast and over on its side, kicking, its tail coming down
@@ -130,6 +133,7 @@ export function fallTheropod(m, dt, u, side, { over: secs = 0.6, lie = 4.4, out 
   const b = p.body;
   b.position.y += (lerp(F.hips[1] * (1 - 0.34 * f.buckle), out, over) * U - b.position.y) * k;
   b.position.z += (F.hips[2] * U + 2 * U * f.buckle - b.position.z) * k;
+  b.position.x -= b.position.x * k;
   ease(b, 0.3 * drop, 0, 0, k);
   p.chest.scale.set(1, 1, 1);
   ease(p.chest, 0.06 * f.limp, side * -0.05 * f.limp, 0, k);

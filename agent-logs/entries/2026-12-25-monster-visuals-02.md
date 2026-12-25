@@ -66,6 +66,20 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
   carried through; 1, as it was, for everyone else.
 - Tests: walks in `monster-steps`. No foot slides at 0.5 to 6 m/s; nothing goes under the floor in any blow or in its death.
 
+## 15. Tyrant Rex
+
+- Body: `src/entities/trexForm.js`, 87,300 triangles in 25 pieces (the old one, `trexModel.js`, was 158,074 in 22 and is gone).
+  A skull half as big again on a bull's neck, a stone shelf over each ringed amber eye, moss green going to black along a
+  studded back, ragged crimson slashes, old claw scars on its flanks, tan jaw and belly, two-fingered arms, column legs.
+- Movement: `src/entities/trex.js`, on the raptor's skeleton. Its weight goes over each foot as it comes down, and the ground jumps
+  then and not on a clock. It draws its head back, drives its jaws down and tears; rears over on one leg and stamps with the
+  other; or turns right round on one foot with its tail held out, so that the tail is on its mark as World 1 lands the blow. It
+  roars as it sees prey and again at half health, on its feet or walking. Standing it scents the air or growls low.
+- `trexAI.js` keeps the patrol, the prey, the charge and what each blow does in the landing tour.
+- `footfall.js`, for everyone: a foot is set down already pointing into a turn, so none twists past its ankle; and a leg lifted
+  past the level no longer flips its foot over.
+- Tests: walks in `monster-steps` (33 pass). Tests naming the raptor, T-Rex or tiger: 244 pass.
+
 ## Failures
 
 - 2026-12-25 14:20, Cursed Pirate, iteration 1. Approach: the fire in him goes out with `smooth((u - 0.3) / 0.35)`. Result: a
@@ -98,14 +112,25 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 - 2026-12-25 14:32, Cow, iteration 2. Approach: her hind feet stay planted as she bucks. Result: `0.341 m off a slope`. Cause: the
   buck lifts her quarters higher than her legs reach. Retry: the pose takes the hind legs in hand and throws them out behind.
   Result: `chase: -0.103 m`, a hoof driven into the ground as it left it. Retry: the hock folds first. Outcome: passes.
-- 2026-12-25 15:05, Battle Raptor, iteration 1. Approach: the shake of its head after a bite is `worry * sin(hit?.s * 46)`.
+- 2026-12-25 14:34, Battle Raptor, iteration 1. Approach: the shake of its head after a bite is `worry * sin(hit?.s * 46)`.
   Result: the studio printed `NaN,NaN,NaN m` and an empty picture. Cause: 0 times NaN with no blow running. Retry: only while it
   bites. Outcome: fixed.
-- 2026-12-25 15:10, Battle Raptor, iteration 1. Approach: carved to a live raptor's proportions. Result: slight beside the old one
+- 2026-12-25 14:36, Battle Raptor, iteration 1. Approach: carved to a live raptor's proportions. Result: slight beside the old one
   and its crest in splinters. Retry: a third wider, head half as big again, the crest's ribs set out as one fan. Outcome: holds
   its own beside the old one and an orc.
-- 2026-12-25 15:25, Battle Raptor, iteration 2. Approach: its toes hang as a tiger's do as a foot is carried through. Result:
+- 2026-12-25 14:40, Battle Raptor, iteration 2. Approach: its toes hang as a tiger's do as a foot is carried through. Result:
   `chase foot0 -0.15`. Cause: they are 0.4 m long. Retry: `hang` 0.3 and a higher step. Outcome: nothing under the floor.
-- 2026-12-25 15:30, Battle Raptor, iteration 2. Approach: legs turned to set angles as it dies. Result: `foot1 -0.61` under the
+- 2026-12-25 14:43, Battle Raptor, iteration 2. Approach: legs turned to set angles as it dies. Result: `foot1 -0.61` under the
   floor. Cause: they straightened while its hips sank. Retry: its feet stay planted until it is a fifth of the way over, then it
   tucks them. Outcome: nothing under the floor, on either side.
+- 2026-12-25 14:50, Tyrant Rex, iteration 1. Approach: the raptor's build made larger. Result: lighter than the old one and too
+  like the raptor. Retry: skull a third bigger, trunk and legs a fifth thicker, legs green, brow horns laid back. Outcome: heavier.
+- 2026-12-25 14:51, Tyrant Rex, iteration 1. Approach: jaws driven down 0.36 rad with the neck out. Result: `jaw -0.57@0.10` under
+  the floor in its bite and -0.49 in its charge. Cause: the bigger skull reaches lower. Retry: shallower. Outcome: clear.
+- 2026-12-25 14:52, Tyrant Rex, iteration 2. Approach: feet planted as every monster's are. Result: monster-steps `it turns: a
+  planted foot slides at 0.84 m/s`. Cause: at so slow a stride it turns 1.1 rad over one foot, and the ankle gives only 0.7.
+  Retry: lift that foot sooner. Result: the same, the other being in the air. Retry: every foot is set down turned toward where
+  the body will face in the middle of its stand. Outcome: 33 of 33 pass.
+- 2026-12-25 14:54, Tyrant Rex, iteration 2. Approach: foot lifted 0.72 m of the model in the stomp. Result: its toes turned over
+  between two frames. Cause: `poseFoot` read the thigh's angle from Euler angles, which are given the other way about past the
+  level. Retry: read for that. Outcome: smooth, in the raptor's leap as well.
