@@ -29,6 +29,8 @@ function told(m, state, seconds, each) {
   }
 }
 const at = (g) => g.getWorldPosition(new THREE.Vector3());
+/** The point of the barb, as it is carved. */
+const tip = (s) => new THREE.Vector3(0, 0.23, -0.58).applyMatrix4(s.matrixWorld);
 
 test('it stands on eight legs, every foot on the ground, its sting over its back', () => {
   const s = buildDesertScorpion();
@@ -39,12 +41,12 @@ test('it stands on eight legs, every foot on the ground, its sting over its back
   assert.ok(at(s.parts.sting).y > at(s.parts.body).y + 0.7);
 });
 
-test('on the move it goes on two sets of four: never fewer than three feet are down', () => {
+test('on the move it goes on two sets of four: never fewer than three feet are down, walking or running', () => {
   const m = scorpion();
   told(m, 'chase', 0.5);
   let least = 8;
-  for (let i = 0; i < 180; i++) {
-    m.z += 2 * DT;
+  for (let i = 0; i < 360; i++) {
+    m.z += (i < 180 ? 1.4 : 4.2) * DT;
     m.t += DT;
     m.animate(DT, 9);
     least = Math.min(least, m.model.walk.legs.filter((L) => L.u >= 1).length);
@@ -77,10 +79,10 @@ test('driven by World 1 the sting is drawn up for the wind and down before its h
   let low = 9;
   let far = 0;
   told(m, 'attack', 0.2, () => {
-    if (at(sting).y >= low) return;
-    low = at(sting).y;
-    far = at(sting).z - at(body).z;
+    if (tip(sting).y >= low) return;
+    low = tip(sting).y;
+    far = tip(sting).z - at(body).z;
   });
   assert.ok(high > 1.4, `drawn up to ${high.toFixed(2)} m`);
-  assert.ok(low < 0.8 && far > 0.2, `down to ${low.toFixed(2)} m, ${far.toFixed(2)} m before it`);
+  assert.ok(low < 0.6 && far > 0.4, `down to ${low.toFixed(2)} m, ${far.toFixed(2)} m before it`);
 });
