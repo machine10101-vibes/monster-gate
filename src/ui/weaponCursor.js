@@ -49,7 +49,10 @@ const HELD_TO_KIND = {
 
 const AIM_KINDS = new Set(['bow', 'crossbow', 'staff']);
 
-export function aimCursorCss(kind, dpr = 1, base = document.baseURI) {
+/** Where the site publishes public/. Not the page's own folder: the game's page is /play/. */
+const siteRoot = () => new URL((import.meta.env && import.meta.env.BASE_URL) || '/', document.baseURI);
+
+export function aimCursorCss(kind, dpr = 1, base = siteRoot()) {
   if (!AIM_KINDS.has(kind)) return null;
   const size = dpr >= 1.5 ? 64 : 32;
   const center = size / 2;
@@ -74,16 +77,51 @@ export function cursorSpecForHeld(held) {
   return { kind: 'held', id };
 }
 
+/**
+ * What is drawn in a weapon's picture, once it is turned to point up and to the left as a pointer does:
+ * the part of the picture to keep (as it stands before the turn), and the tip, which is where a click lands.
+ */
+export function pointerCut(rgba, w, h) {
+  let left = w;
+  let top = h;
+  let right = -1;
+  let bottom = -1;
+  let tip = null;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const alpha = rgba[(y * w + x) * 4 + 3];
+      if (!alpha) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+      if (alpha > 128 && (!tip || y - x < tip.y - tip.x)) tip = { x, y };
+    }
+  }
+  if (!tip) return null;
+  return { left, top, width: right - left + 1, height: bottom - top + 1, x: right - tip.x, y: tip.y - top };
+}
+
 const weaponCursorImages = new Map();
 
-/** A small image of the actual weapon model, cached by its held item ID. */
+/** A small pointer drawn from the actual weapon model, with the spot in it that clicks; cached by its held item ID. */
 export function cursorImageForHeld(held, px = 64) {
   const spec = cursorSpecForHeld(held);
   if (!spec) return null;
   const key = spec.kind + ':' + spec.id + ':' + px;
   if (weaponCursorImages.has(key)) return weaponCursorImages.get(key);
   try {
-    const image = renderThumbNow(spec, px).toDataURL('image/png');
+    const thumb = renderThumbNow(spec, px);
+    const cut = pointerCut(thumb.getContext('2d').getImageData(0, 0, px, px).data, px, px);
+    if (!cut) return null;
+    const pointer = document.createElement('canvas');
+    pointer.width = cut.width;
+    pointer.height = cut.height;
+    const ctx = pointer.getContext('2d');
+    ctx.translate(cut.width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(thumb, cut.left, cut.top, cut.width, cut.height, 0, 0, cut.width, cut.height);
+    const image = { src: pointer.toDataURL('image/png'), x: cut.x, y: cut.y };
     weaponCursorImages.set(key, image);
     return image;
   } catch {
@@ -134,8 +172,7 @@ export function cursorPublicUrl(kind, tier, dpr = 1) {
   const k = CURSOR_KINDS.includes(kind) ? kind : 'default';
   const t = tier === 'dusk' ? 'dusk' : 'base';
   const size = dpr >= 1.5 ? 64 : 32;
-  const base = typeof document !== 'undefined' ? document.baseURI : '/';
-  return new URL(`cursors/${k}-${t}-${size}.svg`, base).href;
+  return new URL(`cursors/${k}-${t}-${size}.svg`, siteRoot()).href;
 }
 
 export function cursorCss(kind, tier, dpr = 1) {
@@ -191,6 +228,11 @@ export function applyWeaponCursor(game) {
     return;
   }
   const held = equippedHeldKind(game);
+  if (!held) {
+    // Empty hands: the game's own arrow (style.css).
+    canvas.style.cursor = '';
+    return;
+  }
   const kind = cursorKindForHeld(held);
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
   const aim = aimCursorCss(kind, dpr);
@@ -201,7 +243,7 @@ export function applyWeaponCursor(game) {
   const tier = cursorTierForHeld(held);
   const image = cursorImageForHeld(held, 64);
   canvas.style.cursor = image
-    ? 'url("' + image + '") 4 4, ' + cursorCss(kind, tier, dpr)
+    ? `url("${image.src}") ${image.x} ${image.y}, ${cursorCss(kind, tier, dpr)}`
     : cursorCss(kind, tier, dpr);
 }
 
