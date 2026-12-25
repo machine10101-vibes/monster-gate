@@ -22,6 +22,11 @@
 - **Anatomy.** `TORSO`, `ARM_SHAPE` and `LEG` curves: a waist drawn in further under a fuller chest, shoulder
   blades and seat, a deltoid and a biceps over a narrower elbow, a fuller thigh and calf over a narrower knee and
   ankle.
+- **A bare trunk has its own shape** (after the owner's note, failure 12). The curves above, and `chestSqueeze`
+  (0.84), make room for a cuirass. With no cuirass the trunk is laid out by `TORSO_BARE` at `REAL.bareSqueeze` (1):
+  waist 13 voxels, chest 15, belt 16. Its tunic skirt is painted as wide as its belt (`realTorso`, half-width 8 for
+  7.2) and a thigh with no armour on it comes in a little at the top (`LEG_BARE`), so the thighs run up under the
+  skirt. The frame test's cap on the trunk (16.5 voxels, which the carry and reach bounds are built on) holds.
 - **Resolution.** The voxel size is unchanged (1.5 cm), so is the triangle count. What changed is what the same
   triangles show:
   - the unarmoured body and the sculpted head are lit with smooth normals (`softenNormals`) and softer corner
@@ -61,6 +66,7 @@ Other players are drawn by a real `Player` (`RemoteHunter`), so all of this show
 | | before | after |
 |---|---|---|
 | Heads tall (bald warrior) | about 6.5 | about 7.1 |
+| Bare trunk, voxels wide: waist / chest / belt / skirt | 12 / 14 / 16 / 14 | 13 / 15 / 16 / 16 |
 | Triangles, bare / steel / budgecloth | 105,840 / 127,068 / 165,248 | 106,704 / 127,336 / 165,656 |
 | Carried sword pitch over a stride, walk / run | 0.96 / 1.08 rad | 0.11 / 0.13 rad |
 | Head yaw over a stride, walk / run | 0.23 / 0.32 rad | 0.04 / 0.08 rad |
@@ -144,6 +150,23 @@ Build time per hunter is in the verification section.
     groups only, so the persistence, smoke and quest logs were written as `/v-pers.log`, `/v-smoke.log` and
     `/v-quest.log` at the container's root. Their results were read from there. Removing them was refused by the
     command safety check (a path at `/`), so they are still there; the container is temporary.
+
+12. **The owner, on the first pictures: "the torso proportions are too small and the legs don't seem right at the
+    hips."** Both true, and my first-pass test had pinned the fault in (`shoulders <= 15 voxels`). Root cause:
+    putting every unarmoured hunter on the fitted path put it on curves drawn for wearing armour. Measured row by
+    row (main → first pass): waist 12 → 10 voxels, chest 14 → 13, belt 16 → 14, skirt 14 → 13, over thighs that
+    span 17.8; and the head had become smaller, so the trunk read smaller still.
+    - Iteration 1: a fuller `TORSO_BARE` and thigh tops kept wide (rows 29 to 35). The trunk changed little and the
+      thigh not at all: a bare leg's mesh ends at the hip, so those rows are not drawn.
+    - Iteration 2: `bareSqueeze` 0.95, then 1. Better, but the waist stayed 11: the painted body already has a
+      waist, and the curve drew it in a second time. Curves made nearly flat: waist 13, chest 15.
+    - Iteration 3: the belt came to 17 voxels and `tests/hunter-form.test.js` "the built hunter keeps its frame"
+      failed (`warrior torso width 16.99`, then `mage torso width 16.99` from the robe). That cap is what the back
+      carry and hand clearance are built on, so it stays: the belt rows are held at 16.
+    - Iteration 4: with the cap, the pelvis cannot be as wide as the thighs (16.5 against 17.8), so the two meet
+      from both sides: the skirt is painted to the belt's width (16) and the bare thigh's outside comes in from row
+      22 to the hip (`LEG_BARE`, outer side only; the inner side has its own curve). Passed; the new test fails on
+      the first pass (`warrior trunk is 13.99 voxels wide`).
 
 ## Verification
 
