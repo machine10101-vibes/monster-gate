@@ -2316,9 +2316,11 @@ export class Player {
     headYaw = glanceYaw;
     headPitch = -lean * 0.6 + glancePitch;
     let headRoll = life.headRoll * calm;
-    lean += life.chestX * 0.8 * idle;
-    armRz += (breathing * 0.02 + life.shrug * 0.08 * calm) * idle;
-    armLz -= (breathing * 0.02 + life.shrug * 0.08 * calm) * idle;
+    // The breath is in the chest and shoulders of a hunter standing easy; a swing keeps the reach it was keyed with.
+    const easy = this.state === 'attack' ? 0 : idle;
+    lean += life.chestX * 0.8 * easy;
+    armRz += (breathing * 0.02 + life.shrug * 0.08 * calm) * easy;
+    armLz -= (breathing * 0.02 + life.shrug * 0.08 * calm) * easy;
     let bobExtra = Math.sin(t * 2.2) * 0.012 * idle;
     // What of the chest's turn is the stride's own, which the head does not follow: the eyes stay on the way ahead.
     const strideTwist = torsoYaw;
@@ -3110,7 +3112,7 @@ export class Player {
       const rest = arm.userData.rest || (arm.userData.rest = arm.position.clone());
       const up = smooth01((-x - 1.2) / 1.7);
       const out = Math.sin(clamp(-x, 0, Math.PI));
-      arm.position.set(rest.x * (1 - 0.06 * up), rest.y + 0.035 * up + (breathing * 0.006 + life.shrug * 0.02 * calm) * idle, rest.z + 0.022 * out);
+      arm.position.set(rest.x * (1 - 0.06 * up), rest.y + 0.035 * up + (breathing * 0.006 + life.shrug * 0.02 * calm) * easy, rest.z + 0.022 * out);
     };
     girdle(m.armR, m.armR.rotation.x);
     girdle(m.armL, m.armL.rotation.x);
@@ -3286,7 +3288,7 @@ export class Player {
     m.head.rotation.y = sp.step('headY', neck, dt, lerp(12, acting ? 52 : 34, this.gazeW) + 18 * steady, 0.85);
     const headLevel = locomoting ? -(m.upper.rotation.z + m.hip.rotation.z) * 0.7 * stepW : 0;
     m.head.rotation.z = sp.step('headZ', headRoll + headLevel, dt, 12, 0.85);
-    m.upper.position.y = breathing * 0.006 * idle;
+    m.upper.position.y = breathing * 0.006 * easy;
 
     const depth = (th, k) => m.thigh * Math.cos(th) + m.shin * Math.cos(th + k);
     if (this.state === 'roll' || this.state === 'dead') {
