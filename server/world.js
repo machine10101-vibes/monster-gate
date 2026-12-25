@@ -489,7 +489,7 @@ export class World {
       partyMax: opts.partyMax,
       inviteTtl: opts.inviteTtl,
     });
-    this.pvp = opts.pvp || createPvpRuntime(this, { random: opts.combatRandom, arenaRandom: opts.arenaRandom, shrineRandom: opts.shrineRandom, countdownMs: opts.pvpCountdownMs });
+    this.pvp = opts.pvp || createPvpRuntime(this, { random: opts.combatRandom, arenaRandom: opts.arenaRandom, shrineRandom: opts.shrineRandom, countdownMs: opts.pvpCountdownMs, levelOf: opts.pvpLevelOf });
     this.market = new WorldMarket(this, { chain: opts.cryptoChain });
     this.trade = new WorldTrade(this);
     // Items dropped from bags: one list for the whole world (server/ground.js).
@@ -3140,6 +3140,7 @@ export async function createWorldServer(options = {}) {
     arenaRandom: options.arenaRandom,
     shrineRandom: options.shrineRandom,
     pvpCountdownMs: options.pvpCountdownMs,
+    pvpLevelOf: options.pvpLevelOf,
     spikeRandom: options.spikeRandom,
     tickMs: options.tickMs,
     verifyToken: options.verifyToken,

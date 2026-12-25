@@ -345,3 +345,31 @@ test('a title worn from the vale goes out with the hunter, and is told again whe
   w.pvp.field.wear(ann, null);
   assert.equal(playerPatch(worn, quantizedPlayer(ann)).title, null);
 });
+
+test('the vale opens at the Colosseum\'s level, and each tier of levels musters by itself', () => {
+  const w = vale({ names: ['ann', 'bea', 'cal'], musterMs: 5_000 });
+  const level = (id, n) => { for (const s of ['strength', 'agility', 'stamina', 'attack', 'defense', 'spirit']) w.p(id)[`${s}Xp`] = xpForLevel(n, s); };
+  level('ann', 34); level('bea', 52); level('cal', 12);
+  // Too young for a battle or a drill.
+  assert.throws(() => w.pvp.field.enqueue(w.p('cal'), { mode: 'skirmish' }), /opens at level 20/);
+  assert.throws(() => w.pvp.field.drill(w.p('cal'), { mode: 'skirmish' }), /opens at level 20/);
+  assert.equal(w.p('cal').pvpQueued ?? null, null);
+  // Two hunters twenty levels apart wait at the same muster and are not sent in together.
+  w.pvp.field.enqueue(w.p('ann'), { mode: 'skirmish', side: 0 });
+  w.wait(2_000);
+  w.pvp.field.enqueue(w.p('bea'), { mode: 'skirmish', side: 1 });
+  assert.deepEqual([w.got('bf_queue', 'ann').at(-1).tier, w.got('bf_queue', 'bea').at(-1).tier], [30, 50]);
+  assert.equal(w.got('bf_queue', 'bea').at(-1).waiting, 1, 'each is told who waits in their own tier');
+  w.pvp.field.status(w.p('bea'));
+  assert.equal(w.got('bf_status', 'bea').at(-1).waiting.skirmish, 1);
+  // Ann's muster closes first, on its own clock, and soldiers fill the day; Bea still waits.
+  w.wait(3_200);
+  const first = [...w.pvp.matches.values()].filter((m) => m.field);
+  assert.equal(first.length, 1);
+  assert.ok(first[0].fighters.has('ann') && !first[0].fighters.has('bea'));
+  assert.equal(w.p('bea').pvpQueued, 'field:skirmish');
+  w.wait(2_200);
+  const both = [...w.pvp.matches.values()].filter((m) => m.field);
+  assert.equal(both.length, 2);
+  assert.ok(both.some((m) => m.fighters.has('bea') && !m.fighters.has('ann')));
+});

@@ -30,6 +30,11 @@ Ours alone: the Gate surges every three minutes and pays 60 gateglass to whoever
 ahead); gateglass comes in at 0, 2, 4, 7, 12, 40 every two seconds for 0 to 5 works; nobody is hurt in their own camp
 or may strike out of it, and the other company's camp is shut.
 
+Main moved while this was built (#910: the Colosseum opens at level 20 and matches within tiers of ten levels,
+"matches, duels and practice alike"). The vale is signed up for at the same board, so it keeps the same rule: battles
+and drills open at level 20, a party musters in one tier, and each tier musters on its own clock with soldiers filling
+the rest (`server/pvpField.js` `tierFor`, from `server/pvp.js`).
+
 ## Where it lives
 
 - `src/data/battlefield.js`: the map (ground, obstacles, ways), modes, scoring, weather, standings, pay, feats, titles,
@@ -95,6 +100,10 @@ or may strike out of it, and the other company's camp is shut.
   sight. The check now keeps both on their feet while the screens are compared.
 - Iteration 3, two-client check: one hunter did not come online within 120 s. Root cause: two software-rendered
   browsers loading at once; one hunter alone came online in 99 s with no error. Wait raised to 240 s. Passed.
+
+- Merge of main `791f9b25` (#910, level tiers): conflicts in `server/pvp.js` (two lines side by side: kept both) and
+  `src/ui/coliseum.js` (the board's tab rule: kept the vale's tab and the level gate). No markers left
+  (`git diff --name-only --diff-filter=U` empty). Every check below was run again after the merge.
 
 ## Checks
 

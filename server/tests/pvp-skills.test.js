@@ -23,7 +23,7 @@ function pit({ mode = '1v1', cls = {}, hp = 100, hall = 0.1 } = {}) {
       classId: cls[id] || 'warrior', skillsLearned: Object.fromEntries(Object.keys(SKILLS).map((k) => [k, true])),
     });
   }
-  w.pvp = createPvpRuntime(w.world, { random: () => 0, arenaRandom: () => hall, shrineRandom: () => 0, countdownMs: 0 });
+  w.pvp = createPvpRuntime(w.world, { random: () => 0, arenaRandom: () => hall, shrineRandom: () => 0, countdownMs: 0, levelOf: () => 20 });
   w.p = (id) => w.world.players.get(id);
   for (const id of names) w.pvp.enqueue(w.p(id), mode);
   const offer = w.frames.find((f) => f.type === 'pvp_match_found').proposal_id;

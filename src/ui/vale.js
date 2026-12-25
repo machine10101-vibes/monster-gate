@@ -2,6 +2,7 @@ import { ALL_FEATS, CAMPS, COMPANIES, FIELD, FIELD_CENTRE, FIELD_MODES, FIELD_TI
 import { CHAMPION_SKILLS } from '../data/champions.js';
 import { gearById } from '../data/catalog.js';
 import { VALE_GOODS, VALE_QUARTERMASTERS, goodState } from '../data/valeGoods.js';
+import { PVP_LEVEL, pvpTier, pvpTierById, tierRange } from '../data/pvpTiers.js';
 import { VALE_MAP_SPAN, paintValeMap } from '../world/battlefield.js';
 import { className, clock, el, esc, mmss, num, put, text } from './coliseumBits.js';
 import { championMark } from './coliseumIcons.js';
@@ -50,6 +51,7 @@ export function mountVale(root, coliseum, press, page) {
     <div class="vale-intro"><div><h3>Glassfall Vale</h3><p>${esc(FIELD.line)} Raise your company's colours over the vale's five works and keep them flying: every works held brings in gateglass, and the more you hold the faster it comes.</p></div><div class="vale-purse" data-purse></div></div>
     <div class="col-chips" role="group" aria-label="The vale">${[['muster', 'Muster'], ['record', 'Record and feats'], ['stores', 'Quartermasters']].map(([id, label]) => `<button type="button" data-part="${id}">${label}</button>`).join('')}</div>
     <div class="vale-part" data-show="muster">
+      <p class="vale-tier" data-vtier></p>
       <div class="vale-sides" role="group" aria-label="Which company to fight for">${COMPANIES.map((c, i) => `<button type="button" class="vale-side ${SIDE[i]}" data-side="${i}"><b>${esc(c.short)}</b><small data-standing></small><span>${esc(c.line)}</span></button>`).join('')}<button type="button" class="vale-side any" data-side=""><b>Either</b><small>Wherever a blade is wanted</small><span>The muster sends you to the company that is short.</span></button></div>
       <div class="vale-modes">${Object.values(FIELD_MODES).map((m) => `
         <article class="col-event" data-mode="${m.id}">
@@ -137,14 +139,19 @@ export function mountVale(root, coliseum, press, page) {
     const busy = !!vale.queue || !!coliseum.queue || !!coliseum.offer;
     const dead = !!coliseum.game?.player?.dead;
     const party = mmo.party?.members?.length || 0;
+    // The vale keeps the Colosseum's rule: it opens at one level, and hunters muster with others of their own ten.
+    const level = coliseum.level;
+    const young = level < PVP_LEVEL;
+    const tier = pvpTierById(vale.queue?.tier) || pvpTier(level);
+    put(q('[data-vtier]'), tier ? `You muster with hunters of <b>levels ${tierRange(tier)}</b>. A party musters in one tier, and the companies' soldiers fill the rest.` : `<b>Glassfall Vale opens at level ${PVP_LEVEL}.</b> ${level ? `You are level ${level}.` : ''}`);
     for (const m of Object.values(FIELD_MODES)) {
       const card = q(`[data-mode="${m.id}"]`);
       const waiting = vale.traffic?.waiting?.[m.id] || 0;
       const fighting = vale.traffic?.fighting?.[m.id] || 0;
       put(card.querySelector('[data-live]'), `<span${waiting ? ' class="on"' : ''}>${waiting} at the muster</span><span${fighting ? ' class="hot"' : ''}>${fighting} ${fighting === 1 ? 'battle' : 'battles'} on</span>`);
       const lead = party > 1 && mmo.party.leader !== mmo.you?.id;
-      const why = !connected ? 'Connect to World 1 to muster.' : dead ? 'Get back on your feet first.' : coliseum.queue ? 'You are on a Colosseum list.' : vale.queue ? (vale.queue.mode === m.id ? 'You are at this muster.' : 'You are at the other muster.') : party > m.size ? `Your party has ${party}. A company here takes ${m.size}.` : lead ? 'Your party leader musters the party.' : party > 1 ? 'Your party goes in together.' : 'Come alone or bring a party.';
-      const ok = connected && !dead && !busy && party <= m.size && !lead;
+      const why = !connected ? 'Connect to World 1 to muster.' : young ? `Opens at level ${PVP_LEVEL}. You are level ${level}.` : dead ? 'Get back on your feet first.' : coliseum.queue ? 'You are on a Colosseum list.' : vale.queue ? (vale.queue.mode === m.id ? 'You are at this muster.' : 'You are at the other muster.') : party > m.size ? `Your party has ${party}. A company here takes ${m.size}.` : lead ? 'Your party leader musters the party.' : party > 1 ? 'Your party goes in together.' : 'Come alone or bring a party.';
+      const ok = connected && !young && !dead && !busy && party <= m.size && !lead;
       card.querySelector('[data-join]').disabled = !ok;
       card.querySelector('[data-drill]').disabled = !ok || party > 1;
       text(card.querySelector('[data-note]'), why);
@@ -157,7 +164,7 @@ export function mountVale(root, coliseum, press, page) {
     status.classList.toggle('waiting', !!queue);
     if (queue) {
       if (put(status, '<i class="col-spin"></i><div><b data-what></b><span data-wait></span></div><button type="button" class="col-btn quiet" data-stand-down>Stand down</button>')) press(status.querySelector('[data-stand-down]'), () => vale.cancel());
-      text(status.querySelector('[data-what]'), `At the muster for a ${FIELD_MODES[queue.mode]?.name || 'battle'}${queue.side == null ? '' : ` · ${COMPANIES[queue.side].short}`}`);
+      text(status.querySelector('[data-what]'), `At the muster for a ${FIELD_MODES[queue.mode]?.name || 'battle'}${tier ? `, levels ${tierRange(tier)}` : ''}${queue.side == null ? '' : ` · ${COMPANIES[queue.side].short}`}`);
       const left = queue.startsAt - t;
       text(status.querySelector('[data-wait]'), `${queue.note ? `${queue.note} ` : ''}${queue.waiting} ${queue.waiting === 1 ? 'hunter' : 'hunters'} here · ${left > 0 ? `the horn sounds in ${mmss(left)}` : 'the companies are forming up'}`);
     } else put(status, vale.notice ? `<div><span>${esc(vale.notice)}</span></div>` : '');

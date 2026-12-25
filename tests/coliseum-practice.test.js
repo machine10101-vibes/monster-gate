@@ -41,6 +41,8 @@ test('the button says who will be fought, and why it cannot be pressed', () => {
   assert.equal(practiceState({ mode: '1v1', who: null }, at).label, 'Fight a champion');
   assert.equal(practiceState({ mode: '1v1' }, {}).ok, false, 'not without World 1');
   for (const no of [{ match: {} }, { offer: {} }, { dead: true }]) assert.equal(practiceState({ mode: '1v1' }, { ...at, ...no }).ok, false);
+  assert.match(practiceState({ mode: '1v1' }, { ...at, level: 19 }).note, /opens at level 20\. You are level 19/);
+  assert.equal(practiceState({ mode: '1v1' }, { ...at, level: 20 }).ok, true);
   assert.match(practiceState({ mode: '2v2' }, at).note, /champion fights beside you/);
   assert.match(practiceState({ mode: '3v3' }, at).note, /Two champions/);
   // A hunter who waits for a match may practice meanwhile; a party cannot, one of them is on a list.

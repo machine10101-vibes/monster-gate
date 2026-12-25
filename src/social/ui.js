@@ -463,7 +463,7 @@ export function mountSocialHud(game) {
     const isMuted = game?.worldView?.isPlayerMuted?.(player.id, player.name) || false;
     const isGuest = String(player.id || '').startsWith('g_');
     menu.hidden = false;
-    const items = hunterMenuItems(caps, { offline, isSelf, isFriend, inParty, isMuted, isGuest, canDuel: !!game?.mmo?.pvpDuels });
+    const items = hunterMenuItems(caps, { offline, isSelf, isFriend, inParty, isMuted, isGuest, canDuel: !!game?.mmo?.canDuel });
     menu.innerHTML = `
       <b>${escapeHtml(player.name)}</b>
       ${offline ? `<p class="mg-social-note">${escapeHtml(socialOfflinePrompt({

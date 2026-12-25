@@ -2,6 +2,7 @@ import { ARENAS, TEAM_NAMES, arenaById } from '../data/arenas.js';
 import { rankProgress } from '../data/combatPoints.js';
 import { normalizePvpLog } from '../data/pvpLog.js';
 import { REVEAL_LEAVES_MS } from '../systems/coliseum.js';
+import { PVP_LEVEL, PVP_TIERS, pvpTier, pvpTierById, tierRange } from '../data/pvpTiers.js';
 import { readPvpPrefs, writePvpPref } from '../systems/pvpPrefs.js';
 import { className, clock, el, esc, mmss, num, picture, put, text } from './coliseumBits.js';
 import { mountBattle } from './coliseumBattle.js';
@@ -31,8 +32,9 @@ export const EVENTS = [
  * What a hunter may do about one event now: { ok, label, note }. World 1 has the last word (server/pvp.js); this is so
  * nobody has to be turned down to find out.
  */
-export function signUpState(event, { me, party, queue, connected, dead } = {}) {
+export function signUpState(event, { me, party, queue, connected, dead, level } = {}) {
   if (!connected) return { ok: false, label: 'Sign up', note: 'Connect to World 1 to sign up.' };
+  if (level < PVP_LEVEL) return { ok: false, label: `Level ${PVP_LEVEL}`, note: `You are level ${level}.` };
   if (queue) return { ok: false, label: queue.mode === event.mode ? 'Signed up' : 'Sign up', note: queue.mode === event.mode ? 'You are on this list.' : 'You are on another list.' };
   if (dead) return { ok: false, label: 'Sign up', note: 'Get back on your feet first.' };
   const n = party?.members?.length || 0;
@@ -114,6 +116,7 @@ export function mountColiseum(coliseum) {
       <div class="col-page vale-page" data-page="vale" data-vale></div>
       <div class="col-page" data-page="standings"><div class="col-chips" role="group" aria-label="Which standings">${BOARDS.map((b) => `<button type="button" data-ladder="${b.id}">${b.label}</button>`).join('')}</div><div class="col-scroll" data-standings></div></div>
       <div class="col-page" data-page="battles"><div class="col-scroll" data-battles></div></div>
+      <div class="col-tiers" data-page="fight"><p data-tier></p><div>${PVP_TIERS.map((t) => `<i data-tier-id="${t.id}">${tierRange(t)}</i>`).join('')}</div></div>
       <div class="col-events" data-page="fight">${EVENTS.map((e) => `
         <article class="col-event" data-event="${e.mode}">
           <div class="col-pips" aria-hidden="true"><span class="t0">${'<i></i>'.repeat(e.size)}</span><b>vs</b><span class="t1">${'<i></i>'.repeat(e.size)}</span></div>
@@ -174,10 +177,11 @@ export function mountColiseum(coliseum) {
     const champions = !!mmo.pvpPractice;
     // Nor does one from before the vale have a muster.
     const field = !!mmo.you?.pvp_field;
+    const level = coliseum.level;
     if (!more || (tab === 'practice' && !champions) || (tab === 'vale' && !field)) tab = 'fight';
     q('[data-tabs]').hidden = !more;
     for (const b of board.querySelectorAll('[data-tab]')) { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', String(b.dataset.tab === tab)); b.hidden = (b.dataset.tab === 'practice' && !champions) || (b.dataset.tab === 'vale' && !field); }
-    for (const p of board.querySelectorAll('[data-page]')) p.hidden = p.dataset.page !== tab || (!more && p.hasAttribute('data-hears')) || ((!champions || !!coliseum.queue) && p.hasAttribute('data-lone'));
+    for (const p of board.querySelectorAll('[data-page]')) p.hidden = p.dataset.page !== tab || (!more && p.hasAttribute('data-hears')) || ((!champions || !!coliseum.queue || level < PVP_LEVEL) && p.hasAttribute('data-lone'));
     if (tab === 'practice') practice.paint();
     if (tab === 'vale') vale.paintPage();
     if (tab === 'standings') {
@@ -197,9 +201,13 @@ export function mountColiseum(coliseum) {
     put(q('[data-points]'), `<span class="col-rank r-${rank.letter}">${rank.letter}</span><div><b>${num(points)}</b> Combat Points<i class="col-bar"><em style="width:${(rank.into * 100).toFixed(1)}%"></em></i><small>${rank.next ? `${num(rank.left)} to rank ${rank.next}` : 'The highest rank'} · ${mmo.you?.pvp_wins | 0} won, ${mmo.you?.pvp_losses | 0} lost</small></div>`);
     const connected = mmo.ws?.readyState === 1;
     const queue = coliseum.queue;
+    // On a list, the tier they signed up in; it stays theirs there if they gain a level meanwhile.
+    const tier = pvpTierById(queue?.tier) || pvpTier(level);
+    put(q('[data-tier]'), tier ? `You fight hunters of <b>levels ${tierRange(tier)}</b>. A party signs up in one tier.` : `<b>The Colosseum opens at level ${PVP_LEVEL}.</b> ${level ? `You are level ${level}.` : ''}`);
+    for (const i of board.querySelectorAll('[data-tier-id]')) i.classList.toggle('on', Number(i.dataset.tierId) === tier?.id);
     for (const e of EVENTS) {
       const card = q(`[data-event="${e.mode}"]`);
-      const state = signUpState(e, { me: mmo.you?.id, party: mmo.party, queue, connected, dead: !!coliseum.game?.player?.dead });
+      const state = signUpState(e, { me: mmo.you?.id, party: mmo.party, queue, connected, level, dead: !!coliseum.game?.player?.dead });
       const waiting = coliseum.traffic?.waiting?.[e.mode] || 0;
       const fighting = coliseum.traffic?.fighting?.[e.mode] || 0;
       put(card.querySelector('[data-live]'), `<span${waiting ? ' class="on"' : ''}>${waiting} waiting</span><span${fighting ? ' class="hot"' : ''}>${fighting} ${fighting === 1 ? 'match' : 'matches'} on</span>`);
@@ -212,7 +220,7 @@ export function mountColiseum(coliseum) {
     const status = q('[data-status]');
     status.classList.toggle('waiting', !!queue);
     if (queue) {
-      if (put(status, `<i class="col-spin"></i><div><b>On the ${esc(queue.mode)} list</b><span data-wait></span></div><button type="button" class="col-btn" data-meanwhile>Practice while you wait</button><button type="button" class="col-btn quiet" data-cancel>Leave the list</button>`)) {
+      if (put(status, `<i class="col-spin"></i><div><b>On the ${esc(queue.mode)} list${tier ? `, levels ${tierRange(tier)}` : ''}</b><span data-wait></span></div><button type="button" class="col-btn" data-meanwhile>Practice while you wait</button><button type="button" class="col-btn quiet" data-cancel>Leave the list</button>`)) {
         press(status.querySelector('[data-cancel]'), () => mmo.sendPvp('pvp_cancel'));
         press(status.querySelector('[data-meanwhile]'), () => show('practice'));
       }

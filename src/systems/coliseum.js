@@ -72,13 +72,16 @@ export class Coliseum {
   get game() { return this.mmo.game; }
   get me() { return this.mmo.you?.id; }
 
+  /** The hunter's own level, which opens the Colosseum and sets their tier (src/data/pvpTiers.js). */
+  get level() { return this.game?.progress?.hunterLevel; }
+
   changed() { this.ui?.paint(); }
 
   /* ------------------------------------------------ signing up ------------------------------------------------ */
 
   onQueue(msg) {
     if (msg.status === 'queued') {
-      this.queue = { mode: msg.mode, size: msg.party_size || 1, since: clock() - (msg.waited_ms || 0), waiting: this.queue?.waiting || 0, needed: Number(msg.mode?.[0]) * 2 || 2, note: msg.message || '' };
+      this.queue = { mode: msg.mode, tier: msg.tier ?? null, size: msg.party_size || 1, since: clock() - (msg.waited_ms || 0), waiting: this.queue?.waiting || 0, needed: Number(msg.mode?.[0]) * 2 || 2, note: msg.message || '' };
       this.notice = '';
       this.offer = null;
     } else {

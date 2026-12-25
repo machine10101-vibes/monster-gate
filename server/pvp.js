@@ -17,6 +17,7 @@ import { levelForXp } from '../src/data/gathering.js';
 import { PVP_BRACKETS, bracketRating, normalizePvpLog, recordPvpBattle, recordPvpKill, recordPvpResult } from '../src/data/pvpLog.js';
 import { SUDDEN_DEATH_MS, arenaBlocked, arenaCrosses, arenaGround, arenaSight, arenaStart, pickArena } from '../src/data/arenas.js';
 import { matchPoints } from '../src/data/combatPoints.js';
+import { PVP_LEVEL, PVP_TIERS, pvpTier, tierRange } from '../src/data/pvpTiers.js';
 import { BACKSTAB_MULT, backstabWeapon, isBehind } from '../src/systems/rogue.js';
 import { armorReduction, hitChance, hunterLevel, mitigatedDamage, strengthMultiplier } from '../src/data/combatStats.js';
 
@@ -96,12 +97,13 @@ function arenaStrike(item, attacker, target, unseen) {
 const sizeOf = (mode) => Number(mode[0]);
 
 /**
- * The Colosseum: hunters sign up for 1v1, 2v2 or 3v3, alone or as a party, and are matched into even teams. Every match
+ * The Colosseum: from level 20 hunters sign up for 1v1, 2v2 or 3v3, alone or as a party, and are matched into even teams
+ * with others of their own ten levels (src/data/pvpTiers.js). Every match
  * is fought in one of the five coliseums (src/data/arenas.js), picked at random. The team with the last hunter standing
  * wins the Combat Points; everyone then sees how the battle went until they leave.
  */
 export function createPvpRuntime(world, opts = {}) {
-  /** Who is waiting, first come first served: each entry is a hunter, or a party that stays together. */
+  /** Who is waiting, first come first served: each entry is a hunter, or a party that stays together, in one tier of levels. */
   const queues = new Map(PVP_BRACKETS.map((mode) => [mode, []]));
   const told = new Map();
   const matches = new Map();
@@ -110,6 +112,7 @@ export function createPvpRuntime(world, opts = {}) {
   const random = opts.random || Math.random;
   const arenaRandom = opts.arenaRandom || Math.random;
   const opensIn = opts.countdownMs ?? COUNTDOWN_MS;
+  const levelOf = opts.levelOf || ((p) => hunterLevel((stat) => statLevel(p, stat)));
   /** The champions out on the sand, by id. They are fighters in a match and nothing else: never among World 1's players. */
   const champions = new Map();
   const live = (w, id) => {
@@ -139,6 +142,26 @@ export function createPvpRuntime(world, opts = {}) {
 
   /* ------------------------------------------------ signing up ------------------------------------------------ */
 
+  /** Why somebody is too young for the Colosseum, or null. */
+  const tooYoung = (p, self) => {
+    const level = levelOf(p);
+    if (level >= PVP_LEVEL) return null;
+    return self ? `The Colosseum opens at level ${PVP_LEVEL}. You are level ${level}.` : `${p.name} is level ${level}. The Colosseum opens at level ${PVP_LEVEL}.`;
+  };
+  const admit = (group, leader) => {
+    for (const p of group) {
+      const why = tooYoung(p, p === leader);
+      if (why) throw new ProtocolError('pvp_level', why);
+    }
+  };
+  /** The one tier a whole group signs up in. A party spread over two would put somebody among hunters far above them. */
+  const tierFor = (group, leader) => {
+    admit(group, leader);
+    const tier = pvpTier(levelOf(leader));
+    const other = group.find((p) => pvpTier(levelOf(p)) !== tier);
+    if (other) throw new ProtocolError('pvp_level', `Your party must be in one level tier. You are in ${tierRange(tier)}, ${other.name} in ${tierRange(pvpTier(levelOf(other)))}.`);
+    return tier.id;
+  };
   /** Who signs up when `leader` does: a party's leader brings the party, anyone else comes alone and is given a team. */
   const groupFor = (mode, leader) => {
     const size = sizeOf(mode);
@@ -160,7 +183,9 @@ export function createPvpRuntime(world, opts = {}) {
     const p = live(world, id);
     return p && p.pvpQueued === mode && !p.pvpProposalId && !busy(p);
   }) && together(group.ids);
-  const waitingIn = (mode) => queues.get(mode).reduce((n, g) => n + g.ids.length, 0);
+  /** How many wait on a list, in one tier of it or in all. */
+  const waitingIn = (mode, tier = null) => queues.get(mode).reduce((n, g) => n + (tier === null || g.tier === tier ? g.ids.length : 0), 0);
+  const spot = (mode, tier) => `${mode}:${tier}`;
   const letGo = (mode, ids, message) => {
     for (const id of ids) {
       const p = live(world, id);
@@ -172,11 +197,11 @@ export function createPvpRuntime(world, opts = {}) {
   };
   /** Everyone waiting hears how many are waiting with them, whenever that changes. */
   const tellWaiting = () => {
-    for (const [mode, queue] of queues) {
-      const waiting = waitingIn(mode);
-      if (told.get(mode) === waiting) continue;
-      told.set(mode, waiting);
-      for (const g of queue) for (const id of g.ids) {
+    for (const [mode, queue] of queues) for (const { id: tier } of PVP_TIERS) {
+      const waiting = waitingIn(mode, tier);
+      if ((told.get(spot(mode, tier)) || 0) === waiting) continue;
+      told.set(spot(mode, tier), waiting);
+      for (const g of queue) if (g.tier === tier) for (const id of g.ids) {
         const p = live(world, id);
         if (p) send(p, 'pvp_waiting', { mode, waiting, needed: sizeOf(mode) * 2 });
       }
@@ -212,13 +237,13 @@ export function createPvpRuntime(world, opts = {}) {
         for (const id of group.ids) {
           const p = live(world, id);
           p.pvpProposalId = null;
-          send(p, 'pvp_queue', { mode: proposal.mode, status: 'queued', party_size: group.ids.length, waited_ms: now() - group.at, message: 'The others were not ready. You are first in line for the next match.' });
+          send(p, 'pvp_queue', { mode: proposal.mode, tier: group.tier, status: 'queued', party_size: group.ids.length, waited_ms: now() - group.at, message: 'The others were not ready. You are first in line for the next match.' });
         }
       } else letGo(proposal.mode, group.ids.filter((id) => live(world, id)?.pvpProposalId === proposal.id), message);
     }
     if (back.length) {
       queues.get(proposal.mode).unshift(...back);
-      told.delete(proposal.mode);
+      told.delete(spot(proposal.mode, back[0].tier));
     }
     return true;
   };
@@ -282,10 +307,10 @@ export function createPvpRuntime(world, opts = {}) {
         const [gone] = queue.splice(i, 1);
         letGo(mode, gone.ids.filter((id) => !live(world, id)?.pvpProposalId), 'Your team or activity changed before a match was found.');
       }
-      for (;;) {
-        const next = nextMatch(queue, sizeOf(mode), (id) => Number(live(world, id)?.pvpRating) || DEFAULT_RATING);
+      for (const tier of new Set(queue.map((g) => g.tier))) for (;;) {
+        const next = nextMatch(queue.filter((g) => g.tier === tier), sizeOf(mode), (id) => Number(live(world, id)?.pvpRating) || DEFAULT_RATING);
         if (!next) break;
-        for (const i of [...next.picks].sort((a, b) => b - a)) queue.splice(i, 1);
+        for (const g of next.teams.flat()) queue.splice(queue.indexOf(g), 1);
         propose(mode, next.teams);
       }
     }
@@ -298,16 +323,17 @@ export function createPvpRuntime(world, opts = {}) {
     if (!fit(session)) throw new ProtocolError('pvp_state', 'Recover before you sign up.');
     const members = groupFor(mode, session);
     if (members.some((p) => p.pvpQueued)) throw new ProtocolError('pvp_team', 'A teammate is already queued or in an activity.');
-    const group = { ids: members.map((p) => p.id), at: now() };
+    const tier = tierFor(members, session);
+    const group = { ids: members.map((p) => p.id), at: now(), tier };
     queues.get(mode).push(group);
-    told.delete(mode);
+    told.delete(spot(mode, tier));
     for (const p of members) {
       p.pvpQueued = mode;
       p.pvpProposalId = null;
-      send(p, 'pvp_queue', { mode, status: 'queued', party_size: group.ids.length, waited_ms: 0 });
+      send(p, 'pvp_queue', { mode, tier, status: 'queued', party_size: group.ids.length, waited_ms: 0 });
     }
     matchQueues();
-    if (queues.get(mode).includes(group)) calls.want(mode);
+    if (queues.get(mode).includes(group)) calls.want(mode, tier);
     return true;
   }
   function cancel(session) {
@@ -326,14 +352,15 @@ export function createPvpRuntime(world, opts = {}) {
     if (removed) tellWaiting();
     return removed;
   }
-  /** How busy the Colosseum is, for the sign-up panel. */
+  /** How busy the Colosseum is, for the sign-up panel: who waits in the hunter's own tier, and every match there is. */
   function status(session) {
     const t = now();
     if (t - (session.pvpStatusAt || 0) < 400) return false;
     session.pvpStatusAt = t;
+    const tier = pvpTier(levelOf(session))?.id ?? null;
     const fighting = Object.fromEntries(PVP_BRACKETS.map((mode) => [mode, 0]));
     for (const m of matches.values()) if (!over(m) && !m.practice) fighting[m.mode]++;
-    send(session, 'pvp_status', { waiting: Object.fromEntries(PVP_BRACKETS.map((mode) => [mode, waitingIn(mode)])), fighting });
+    send(session, 'pvp_status', { waiting: Object.fromEntries(PVP_BRACKETS.map((mode) => [mode, waitingIn(mode, tier)])), fighting });
     return true;
   }
 
@@ -645,6 +672,8 @@ export function createPvpRuntime(world, opts = {}) {
     begin: (...args) => begin(...args),
     finish: (...args) => finish(...args),
     musterMs: opts.musterMs, opensMs: opts.fieldOpensMs,
+    // The vale opens at the Colosseum's level and musters within its tiers.
+    tierFor, tierOf: (p) => pvpTier(levelOf(p))?.id ?? null,
   });
   const brain = createBrain({
     now, random, skills, standing, teamOf, over, tell, itemOf: arenaWeapon,
@@ -846,6 +875,7 @@ export function createPvpRuntime(world, opts = {}) {
     if (t - (session.pvpPracticeAt ?? -PRACTICE_GAP_MS) < PRACTICE_GAP_MS) throw new ProtocolError('pvp_practice', 'Wait a moment before the next match.');
     const wants = { skill: championSkill(msg.skill).id, who: mode === '1v1' ? championById(msg.who)?.id || null : null };
     const group = groupFor(mode, session);
+    admit(group, session);
     session.pvpPracticeAt = t;
     if (group.length === 1) return spar(mode, group, wants);
     if (group.some((p) => p.pvpQueued || p.pvpProposalId || p.pvpMatchId || !fit(p))) throw new ProtocolError('pvp_team', 'Every teammate must be free, on their feet and on no list.');
@@ -907,6 +937,7 @@ export function createPvpRuntime(world, opts = {}) {
     if (party && party.leader !== session.id) throw new ProtocolError('pvp_team', 'Your party leader signs the team up.');
     const group = party ? party.members.map((m) => live(world, m.id)) : [session];
     if (group.some((p) => !p || (busy(p) && !inMatch(match, p.id)))) throw new ProtocolError('pvp_team', 'Every teammate must be online and free to fight.');
+    tierFor(group, session);
     for (const p of group) if (inMatch(match, p.id)) sendHome(match, p);
     return enqueue(session, match.mode);
   }
@@ -936,7 +967,7 @@ export function createPvpRuntime(world, opts = {}) {
 
   const calls = createPvpCalls(world, {
     live, busy, fit, now, send, begin, waitingIn, sizeOf, modes: PVP_BRACKETS,
-    levelOf: (p) => hunterLevel((stat) => statLevel(p, stat)),
+    levelOf, tooYoung, tiers: PVP_TIERS.map((t) => t.id), tierOf: (p) => pvpTier(levelOf(p))?.id ?? null,
     /** Whether a hunter is on a list with others who would lose their place with them. */
     partyQueued: (id) => [...queues.values()].some((queue) => queue.some((g) => g.ids.length > 1 && g.ids.includes(id))),
     unqueue: (p) => { if (p.pvpQueued) cancel(p); },

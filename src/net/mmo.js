@@ -22,6 +22,7 @@ import { appliedStatVersion } from '../data/statOverrides.js';
 import { Coliseum } from '../systems/coliseum.js';
 import { mountColiseum } from '../ui/coliseum.js';
 import { readPvpPrefs } from '../systems/pvpPrefs.js';
+import { PVP_LEVEL } from '../data/pvpTiers.js';
 
 export { PROTOCOL, TYPES, HELLO_CAPS, encode, parseFrame, parseWorldFlags, resolveWorldUrl };
 
@@ -267,6 +268,8 @@ export class MmoClient {
     return true;
   }
 
+  /** Whether this hunter may ask another to a duel at all. */
+  get canDuel() { return !!this.pvpDuels && !(this.coliseum.level < PVP_LEVEL); }
   /** Ask another hunter to a duel that costs nobody anything (server/pvpCalls.js). */
   challengePvp(id) { return this.sendPvp('pvp_challenge', { target_id: String(id || '').replace(/^wv:/, '') }); }
   /** What this hunter wants to hear of the Colosseum: told on joining, and when they change it in Options. */

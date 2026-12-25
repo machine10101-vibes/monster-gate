@@ -66,13 +66,21 @@ export function createField(rules) {
     return members;
   }
   const soldiersOut = () => { let n = 0; for (const c of champions.values()) if (c.soldier) n++; return n; };
-  const waiting = (id) => queues.get(id).reduce((n, g) => n + g.ids.length, 0);
+  /**
+   * The vale keeps the Colosseum's rule on who may come and with whom (server/pvp.js): nobody below its opening level,
+   * and a muster only among hunters of one tier of levels. A world without that rule has one tier for everybody.
+   */
+  const tierFor = (group, leader) => (rules.tierFor ? rules.tierFor(group, leader) : 0);
+  const tierOf = (p) => (rules.tierOf ? rules.tierOf(p) : 0);
+  /** How many wait at a muster, in one tier of it or in all. */
+  const waiting = (id, tier = null) => queues.get(id).reduce((n, g) => n + (tier === null || g.tier === tier ? g.ids.length : 0), 0);
   const tellQueue = (id) => {
     const queue = queues.get(id);
     const t = now();
     for (const g of queue) for (const pid of g.ids) {
       const p = live(pid);
-      if (p) send(p, 'bf_queue', { mode: id, status: 'queued', waiting: waiting(id), starts_in: Math.max(0, musterMs - (t - queue[0].at)), side: g.side });
+      const first = queue.find((x) => x.tier === g.tier);
+      if (p) send(p, 'bf_queue', { mode: id, tier: g.tier, status: 'queued', waiting: waiting(id, g.tier), starts_in: Math.max(0, musterMs - (t - first.at)), side: g.side });
     }
   };
 
@@ -84,7 +92,8 @@ export function createField(rules) {
     if (!rules.fit(session)) throw new ProtocolError('pvp_state', 'Recover before you sign up.');
     const members = groupFor(mode, session);
     if (members.some((p) => p.pvpQueued || p.pvpMatchId)) throw new ProtocolError('pvp_team', 'One of your party is already signed up or in an activity.');
-    const group = { ids: members.map((p) => p.id), at: now(), side: sideOf(msg.side) };
+    const tier = tierFor(members, session);
+    const group = { ids: members.map((p) => p.id), at: now(), side: sideOf(msg.side), tier };
     queues.get(mode.id).push(group);
     for (const p of members) {
       p.pvpQueued = QUEUE(mode.id);
@@ -149,16 +158,20 @@ export function createField(rules) {
       prune(id);
       if (!queue.length) continue;
       const mode = FIELD_MODES[id];
-      if (waiting(id) < mode.size * 2 && t - queue[0].at < musterMs) continue;
-      const sides = drawUp(queue, mode.size);
-      const need = mode.size * 2 - sides[0].length - sides[1].length;
-      if (soldiersOut() + need > SOLDIERS_MOST) {
-        // The companies have nobody to spare: the muster waits, and says so once.
-        for (const g of queue) { g.taken = false; if (!g.told) { g.told = true; for (const pid of g.ids) { const p = live(pid); if (p) send(p, 'bf_queue', { mode: id, status: 'queued', waiting: waiting(id), starts_in: 0, message: 'The vale is full. You go in with the next muster.' }); } } }
-        continue;
+      // Each tier of levels musters by itself, on its own clock.
+      for (const tier of new Set(queue.map((g) => g.tier))) {
+        const mine = queue.filter((g) => g.tier === tier);
+        if (waiting(id, tier) < mode.size * 2 && t - mine[0].at < musterMs) continue;
+        const sides = drawUp(mine, mode.size);
+        const need = mode.size * 2 - sides[0].length - sides[1].length;
+        if (soldiersOut() + need > SOLDIERS_MOST) {
+          // The companies have nobody to spare: the muster waits, and says so once.
+          for (const g of mine) { g.taken = false; if (!g.told) { g.told = true; for (const pid of g.ids) { const p = live(pid); if (p) send(p, 'bf_queue', { mode: id, tier, status: 'queued', waiting: waiting(id, tier), starts_in: 0, message: 'The vale is full. You go in with the next muster.' }); } } }
+          continue;
+        }
+        for (let i = queue.length - 1; i >= 0; i--) if (queue[i].taken) queue.splice(i, 1);
+        open(mode, sides.map((ids) => ids.map(live)), { weather: weatherOn(t), drill: false, difficulty: 'even' });
       }
-      for (let i = queue.length - 1; i >= 0; i--) if (queue[i].taken) queue.splice(i, 1);
-      open(mode, sides.map((ids) => ids.map(live)), { weather: weatherOn(t), drill: false, difficulty: 'even' });
       if (queue.length) tellQueue(id);
     }
   }
@@ -173,6 +186,7 @@ export function createField(rules) {
     const t = now();
     if (t - (session.pvpDrillAt ?? -DRILL_GAP_MS) < DRILL_GAP_MS) throw new ProtocolError('pvp_practice', 'Wait a moment before the next drill.');
     const group = groupFor(mode, session);
+    tierFor(group, session);
     if (group.some((p) => p.pvpQueued || p.pvpProposalId || p.pvpMatchId)) throw new ProtocolError('pvp_team', 'Every one of your party must be free and on no list.');
     if (soldiersOut() + mode.size * 2 - group.length > SOLDIERS_MOST) throw new ProtocolError('pvp_practice', 'The companies have nobody to spare just now. Try again in a minute.');
     session.pvpDrillAt = t;
@@ -659,7 +673,7 @@ export function createField(rules) {
     for (const m of rules.matches.values()) if (m.field && !over(m) && !m.field.drill) fighting[m.field.mode.id]++;
     const queued = Object.keys(FIELD_MODES).find((id) => session.pvpQueued === QUEUE(id)) || null;
     send(session, 'bf_status', {
-      waiting: Object.fromEntries(Object.keys(FIELD_MODES).map((id) => [id, waiting(id)])), fighting, weather: weatherOn(now()), queued,
+      waiting: Object.fromEntries(Object.keys(FIELD_MODES).map((id) => [id, waiting(id, tierOf(session))])), fighting, weather: weatherOn(now()), queued,
       record: normalizeFieldRecord(session.pvpField),
     });
     return true;

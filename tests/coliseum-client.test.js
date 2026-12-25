@@ -47,6 +47,8 @@ test('the board says who can sign up for what', () => {
   assert.equal(signUpState(pairs, { ...at, party: party(2, 'b') }).ok, false, 'the leader signs a party up');
   assert.equal(signUpState(solo, { ...at, queue: { mode: '3v3' } }).ok, false, 'one list at a time');
   assert.equal(signUpState(solo, { ...at, dead: true }).ok, false);
+  assert.deepEqual(signUpState(solo, { ...at, level: 19 }), { ok: false, label: 'Level 20', note: 'You are level 19.' });
+  assert.equal(signUpState(solo, { ...at, level: 20 }).ok, true);
 });
 
 test('the character screen agrees with the board about who fights', () => {

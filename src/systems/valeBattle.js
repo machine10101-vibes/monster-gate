@@ -54,7 +54,7 @@ export class ValeBattle {
   onQueue(msg) {
     if (msg.status === 'queued') {
       const was = this.queue?.mode === msg.mode ? this.queue : null;
-      this.queue = { mode: msg.mode, side: msg.side ?? was?.side ?? null, since: was?.since ?? clock(), waiting: msg.waiting | 0, startsAt: clock() + (Number(msg.starts_in) || 0), note: msg.message || '' };
+      this.queue = { mode: msg.mode, tier: msg.tier ?? was?.tier ?? null, side: msg.side ?? was?.side ?? null, since: was?.since ?? clock(), waiting: msg.waiting | 0, startsAt: clock() + (Number(msg.starts_in) || 0), note: msg.message || '' };
       this.notice = '';
     } else {
       this.queue = null;

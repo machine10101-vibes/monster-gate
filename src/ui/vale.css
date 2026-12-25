@@ -12,6 +12,8 @@
 .vale-purse div { min-width: 86px; padding: 7px 12px 8px; text-align: center; background: rgba(95, 242, 214, 0.08); border: 1px solid rgba(95, 242, 214, 0.38); border-radius: 9px; }
 .vale-purse b { display: block; font-family: var(--font-px); font-size: 14px; font-weight: 400; color: #fff; }
 .vale-purse span { display: block; margin-top: 5px; font-size: 12px; color: #9fd8cc; }
+.vale-tier { margin: 0 0 10px !important; font-size: 13.5px; color: #cfc6b4; }
+.vale-tier b { color: #fff1c4; }
 .vale-sides { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
 .vale-side { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; text-align: left; color: #ece6da; background: linear-gradient(180deg, color-mix(in srgb, var(--tc, #8a8494) 26%, rgba(17, 14, 25, 0.8)), rgba(17, 14, 25, 0.8)); border: 1px solid color-mix(in srgb, var(--tc, #8a8494) 55%, #000); border-radius: 9px; cursor: pointer; }
 .vale-side.t0 { --tc: var(--t0); }
