@@ -297,3 +297,32 @@ test('over the wire: the page hears of the Gauntlet, the run is saved, and a pag
     await srv.close();
   }
 });
+
+test('a bout may be watched, and whoever watches is taken along to the next one', () => {
+  const w = hall({ names: ['ann', 'eve'] });
+  w.p('eve').hp = 90;
+  w.pvp.gauntlet.enter(w.p());
+  const first = w.match();
+  w.t += 1000;
+  w.pvp.status(w.p('eve'));
+  const [row] = w.last('pvp_status', 'eve').live;
+  assert.deepEqual([row.id, row.kind, row.bout, row.of], [first.id, 'gauntlet', 1, GAUNTLET_BOUTS]);
+  w.pvp.watch.watch(w.p('eve'), { id: row.id });
+  assert.equal(w.last('pvp_match_start', 'eve').watching, true);
+  assert.equal(w.last('pvp_match_start', 'eve').kind, 'gauntlet');
+  w.settle(true);
+  assert.equal(w.last('pvp_result', 'eve').winner, w.last('pvp_result').winner, 'they read how it went');
+  w.wait(1200);
+  w.pvp.again(w.p());
+  const second = w.match();
+  assert.notEqual(second.id, first.id);
+  assert.equal(w.p('eve').pvpMatchId, second.id);
+  assert.deepEqual([w.last('pvp_match_end', 'eve').reason, w.last('pvp_match_end', 'eve').won], ['moved', false], 'the bout was not theirs to win');
+  assert.equal(w.last('pvp_match_start', 'eve').gauntlet.n, 2);
+  w.settle(false);
+  assert.deepEqual([w.p().pvpGauntlet.won, w.p().pvpGauntlet.tries], [1, 1], 'the run counts for whoever fought it');
+  assert.deepEqual(w.p('eve').pvpGauntlet, normalizeGauntlet(null), 'and for nobody else');
+  assert.deepEqual(w.saved.filter((s) => s.key === 'c-eve'), []);
+  w.pvp.leave(w.p('eve'));
+  assert.deepEqual([w.p('eve').x, w.p('eve').z, w.p('eve').zone, w.p('eve').hp], [60, 90, 'Oakhollow', 90]);
+});

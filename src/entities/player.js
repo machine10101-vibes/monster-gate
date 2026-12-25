@@ -1301,6 +1301,8 @@ export class Player {
     if (this.invuln > 0 && this.hurtT <= 0 && this.state !== 'roll') {
       this.obj.visible = Math.floor(this.invuln * 18) % 2 === 0 || this.invuln > 1.4;
     } else this.obj.visible = true;
+    // Whoever watches a match in the Colosseum is not on the sand (src/systems/coliseum.js).
+    if (this.game.mmo?.coliseum?.spectating) this.obj.visible = false;
     this.veil(isHidden(this));
 
     this.torchLight.intensity = this.torchOn ? 2.4 + Math.sin(this.game.time * 14) * 0.25 : 0;

@@ -801,6 +801,9 @@ export class World {
       else if (msg.type === 'pvp_challenge_answer') this.pvp.calls.answer(session, msg.id, msg.accept === true);
       else if (msg.type === 'pvp_challenge_cancel') this.pvp.calls.withdraw(session);
       else if (msg.type === 'pvp_prefs') this.pvp.calls.prefs(session, msg);
+      // Watching a match, and cheering at it (server/pvpWatch.js).
+      else if (msg.type === 'pvp_watch') this.pvp.watch.watch(session, msg);
+      else if (msg.type === 'pvp_cheer') this.pvp.watch.cheer(session, msg.team);
       // The Gauntlet: into the next bout, or a run from the start; and the titles won in the coliseums (server/pvpGauntlet.js).
       else if (msg.type === 'pvp_gauntlet') this.pvp.gauntlet.enter(session, { fresh: msg.fresh === true });
       else if (msg.type === 'pvp_title') this.pvp.gauntlet.wear(session, msg.title ? String(msg.title) : null);
@@ -1077,6 +1080,7 @@ export class World {
       pvp_duels: true,
       pvp_practice: true,
       pvp_gauntlet: true,
+      pvp_watch: true,
       pvp_seat_ms: this.pvp.seatMs,
       world_ms: this.now(),
       resources: this.resourceEdits,

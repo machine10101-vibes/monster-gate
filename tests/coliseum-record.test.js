@@ -68,16 +68,16 @@ test('a challenge is answered once, and gone when it is taken back', () => {
   assert.equal(c.challenged, null, 'nothing is left waiting when the connection goes');
 });
 
-test('what a hunter wants to hear is kept, and both are on until they say otherwise', () => {
+test('what a hunter wants to hear is kept, and all of it is on until they say otherwise', () => {
   const m = new Map();
   const store = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };
-  assert.deepEqual(readPvpPrefs(store), { calls: true, duels: true });
-  assert.deepEqual(writePvpPref('calls', false, store), { calls: false, duels: true });
-  assert.deepEqual(readPvpPrefs(store), { calls: false, duels: true });
+  assert.deepEqual(readPvpPrefs(store), { calls: true, duels: true, watched: true });
+  assert.deepEqual(writePvpPref('calls', false, store), { calls: false, duels: true, watched: true });
+  assert.deepEqual(readPvpPrefs(store), { calls: false, duels: true, watched: true });
   writePvpPref('calls', true, store);
-  assert.deepEqual(readPvpPrefs(store), { calls: true, duels: true });
+  assert.deepEqual(readPvpPrefs(store), { calls: true, duels: true, watched: true });
   const shut = { getItem() { throw new Error('no'); }, setItem() { throw new Error('no'); } };
-  assert.deepEqual(writePvpPref('duels', false, shut), { calls: true, duels: false });
+  assert.deepEqual(writePvpPref('duels', false, shut), { calls: true, duels: false, watched: true });
 });
 
 test('a duel is offered in the player menu only where World 1 holds them, and never to a guest', () => {
@@ -220,8 +220,9 @@ test('a thumb on the Colosseum\'s panels neither walks the hunter nor clicks the
   for (const part of ['#coliseum-ui', '#first-run', '#loot-window', 'button']) assert.ok(ui.includes(part), part);
 });
 
-test('a call to arms waits for the window to be closed; a challenge does not', () => {
+test('a call to arms, or word of a match, waits for the window to be closed; a challenge does not', () => {
   const notices = src('ui/coliseumNotices.js');
   assert.match(notices, /const calling = [^;]*!coliseum\.game\?\.hud\?\.panelOpen;/);
-  assert.equal(notices.match(/panelOpen/g).length, 1);
+  assert.match(notices, /const on = !!coliseum\.begun [^;]*!coliseum\.game\?\.hud\?\.panelOpen;/);
+  assert.equal(notices.match(/panelOpen/g).length, 2);
 });

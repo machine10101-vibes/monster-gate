@@ -10,7 +10,7 @@ export const FIRST_RUN_KEY = 'mg-first-run-v1';
 /** How far (world units) the hunter must walk for the move step. */
 export const MOVE_DISTANCE = 4;
 
-const keyFor = (game, id, fallback) => {
+export const keyFor = (game, id, fallback) => {
   try {
     const code = game?.input?.binds?.keysFor?.(id)?.[0];
     return code ? keyLabel(code) : fallback;

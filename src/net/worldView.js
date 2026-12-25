@@ -1397,7 +1397,9 @@ export class WorldView {
     if (!g?.hud || !row.remote?.ready) return null;
     const r = row.remote;
     let [sx, sy, vis] = g.screenOf(r.x, r.y + 2.2, r.z, true);
-    const d = Math.hypot(r.x - g.player.pos.x, r.z - g.player.pos.z);
+    // From the stands of the Colosseum names go by where the picture is, not by a hunter who is not on the sand.
+    const eye = (g.mmo?.coliseum?.spectating && g.mmo.coliseum.watching()) || g.player.pos;
+    const d = Math.hypot(r.x - eye.x, r.z - eye.z);
     const bubble = row.say && row.sayT > 0 ? `<i class="say">${escapeHtml(row.say)}</i>` : '';
     const mate = g.social?.isPartyMember?.(r.id, row.name);
     // In a match the name carries its team's colour and the health World 1 counts.
