@@ -206,3 +206,14 @@ test('pay, standing, feats and titles', () => {
   assert.equal(new Set(ALL_FEATS.map((f) => f.id)).size, ALL_FEATS.length);
   for (const t of FIELD_TITLES) for (const id of t.feats || [t.feat]) assert.ok(ALL_FEATS.some((f) => f.id === id), `${t.id} asks for a feat that does not exist`);
 });
+
+test('what is called out agrees with the works it names: the Kilns are many, the Gate is one', async () => {
+  const { eventCall } = await import('../src/systems/valeBattle.js');
+  const call = (kind, work, team) => eventCall({ kind, work, team: 0, by: 'Edda' }, team);
+  assert.deepEqual(call('taken', 'kilns', 0), { title: 'The Kilns are ours', line: 'We hold them now.' });
+  assert.deepEqual(call('taken', 'gate', 1), { title: 'The Broken Gate is lost', line: 'The Cinderguard holds it now.' });
+  assert.equal(call('claimed', 'saltpans', 0).title, 'Our colours are going up at the Saltpans');
+  assert.equal(call('claimed', 'crag', 1).title, 'Beacon Crag is under claim');
+  assert.equal(call('restored', 'kilns', 0).title, 'The Kilns hold');
+  assert.equal(call('restored', 'delve', 1).title, 'Thrown off the Delve');
+});

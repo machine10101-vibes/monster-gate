@@ -105,17 +105,35 @@ the rest (`server/pvpField.js` `tierFor`, from `server/pvp.js`).
   `src/ui/coliseum.js` (the board's tab rule: kept the vale's tab and the level gate). No markers left
   (`git diff --name-only --diff-filter=U` empty). Every check below was run again after the merge.
 
+- Iteration 4, two-client check after the merge: "Bea should read Ann's title". Root cause in the check: it read the
+  nameplate 1.5 s after the title was set, and the name is drawn again on the frame after World 1's next word of Ann,
+  which took 3.3 s on two software-rendered browsers. The check now waits for it. Passed (the rest of that run had
+  already agreed: works, tally, fighters, each other, result).
+- Seen in a picture: "The Kilns is ours". The call-outs now agree with the works they name (a test lists them).
+
 ## Checks
 
 | Check | Result |
 |---|---|
 | `npm run build` | passes |
-| Every test file (`tests/*.js`, `server/tests`, `server/persistence/tests`), in parallel groups | see the last line of this entry |
+| Every test file (`tests/*.js`, `server/tests`, `server/persistence/tests`), in parallel groups, after the merge of main | 3,663 pass, 0 fail (11 min). Run before the call-out wording fix; `tests/battlefield-data.test.js`, `tests/vale-gear.test.js`, `server/tests/pvp-field.test.js` (24) and the build were run after it |
 | `npm run test:persistence` | 62 pass |
 | `node server/scripts/smoke.mjs` | `smoke ok: two clients … move + chat in sync, /healthz ok` |
 | `node tests/quest-check.mjs` | exit 0 |
 | Soldiers-only battles (five, both modes, three skills) | every one reaches the goal; 0.24 to 0.71 ms a tick on average |
 | One hunter, a drill in clear weather and in the Long Snow (`agent-logs/glassfall-vale/drill.mjs`) | board, reveal, the vale from nine places, colours raised, works taken, results and pay; no error on the page |
-| Two hunters on a local World 1 (`agent-logs/glassfall-vale/world1.mjs`) | 0 problems: both quartermasters stand by the board; a purchase takes 40 marks and the piece is in the save; Bea reads Ann's title; each fights for the company asked for; both see Ann raising; works and tally the same on both screens three times running; fighters within 0.14 m; each sees the other where World 1 has them; the same result on both; Laurels for the winner only; the record is saved |
+| Two hunters of level 34 on a local World 1 (`agent-logs/glassfall-vale/world1.mjs`), after the merge | both muster in tier 30; 0 problems once the title check waited: both quartermasters stand by the board; a purchase takes 40 marks and the piece is in the save; Bea reads Ann's title; each fights for the company asked for; both see Ann raising; works and tally the same on both screens three times running; fighters within 0.14 m; each sees the other where World 1 has them; the same result on both; Laurels for the winner only; the record is saved |
 
 Pictures: `agent-logs/glassfall-vale/`.
+
+## Not done here
+
+- The migration `20261225120000_world_reward_vale_gear.sql` is written and not applied. Until it is, World 1 cannot
+  grant the 18 pieces (a purchase gives the marks back). At publish: apply it, rename the file to the recorded
+  version, and update the tests that name it.
+- The six arms use weapon models the game already has, under their own names; the plate and the standards are in
+  company colours.
+- A hunter's vale record is saved the way Combat Points are, and has the same exposure to a client that writes its
+  own save.
+- No ESLint config in the repo, so no lint run.
+

@@ -7,9 +7,13 @@ export function eventCall(e, team) {
   const work = workById(e.work);
   const ours = e.team === team;
   const who = COMPANIES[e.team]?.short || '';
-  if (e.kind === 'claimed') return { title: ours ? `Our colours are going up at ${work.name}` : `${work.name} is under claim`, line: ours ? `${e.by} raised them. Keep them flying.` : `${e.by} raised the ${who}'s colours. Take them down.` };
-  if (e.kind === 'restored') return { title: ours ? `${work.name} holds` : `Thrown off ${work.name}`, line: `${e.by} took the ${COMPANIES[1 - e.team].short}'s colours down.` };
-  if (e.kind === 'taken') return { title: ours ? `${work.name} is ours` : `${work.name} is lost`, line: `The ${who} hold${ours ? '' : 's'} it now.`.replace('The Cinderguard hold ', 'We hold ').replace('The Stormwake hold ', 'We hold ') };
+  // The Kilns and the Saltpans are many; the Gate, the Crag and the Delve are one.
+  const many = /s$/.test(work?.name || '');
+  const is = many ? 'are' : 'is';
+  const mid = (work?.name || '').replace(/^The /, 'the ');
+  if (e.kind === 'claimed') return { title: ours ? `Our colours are going up at ${mid}` : `${work.name} ${is} under claim`, line: ours ? `${e.by} raised them. Keep them flying.` : `${e.by} raised the ${who}'s colours. Take them down.` };
+  if (e.kind === 'restored') return { title: ours ? `${work.name} hold${many ? '' : 's'}` : `Thrown off ${mid}`, line: `${e.by} took the ${COMPANIES[1 - e.team].short}'s colours down.` };
+  if (e.kind === 'taken') return { title: ours ? `${work.name} ${is} ours` : `${work.name} ${is} lost`, line: ours ? `We hold ${many ? 'them' : 'it'} now.` : `The ${who} holds ${many ? 'them' : 'it'} now.` };
   if (e.kind === 'surge_soon') return { title: 'The Gate is stirring', line: 'It surges in twenty seconds, for whoever holds it.' };
   if (e.kind === 'surge') return e.team == null ? { title: 'The Gate surged', line: 'Nobody held it. The gateglass went back into the ground.' } : { title: ours ? 'The Gate surged for us' : `The Gate surged for the ${who}`, line: `${e.glass} gateglass at once.` };
   if (e.kind === 'near') return { title: ours ? 'Nearly there' : `The ${who} are nearly there`, line: ours ? 'Hold what we have.' : 'Take a works from them, now.' };

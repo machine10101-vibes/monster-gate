@@ -18,13 +18,17 @@ const { startWorld } = await import(`${ROOT}/server/tests/lib/helpers.js`);
 const { WORKS, FIELD_CENTRE, FIELD, CAMPS } = await import(`${ROOT}/src/data/battlefield.js`);
 const vite = await createServer({ root: ROOT, configFile: `${ROOT}/vite.config.js`, logLevel: 'error', server: { host: '127.0.0.1', port: PORT, strictPort: true, hmr: false, watch: { ignored: ['**/*'] } } });
 await vite.listen();
-const srv = await startWorld({ monsters: [], tickMs: 50, allowedOrigins: [`http://127.0.0.1:${PORT}`] });
+const { xpForLevel } = await import(`${ROOT}/src/data/gathering.js`);
+// The hunters are of an age for the vale (it opens at level 20): LEVEL sets it, on World 1 and on their own page.
+const LEVEL = Number(process.env.LEVEL || 34);
+const DSF = Number(process.env.DSF || 1);
+const srv = await startWorld({ pvpLevelOf: undefined, monsters: [], tickMs: 50, allowedOrigins: [`http://127.0.0.1:${PORT}`] });
 const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const say = (name, data = {}) => console.log(name, JSON.stringify(data));
 
 async function openHunter(token, name, view = { width: 1120, height: 630 }) {
-  const ctx = await browser.newContext({ viewport: view });
+  const ctx = await browser.newContext({ viewport: view, deviceScaleFactor: DSF });
   const page = await ctx.newPage();
   const logs = [];
   page.on('pageerror', (e) => logs.push(`PAGEERROR ${e.message}\n${(e.stack || '').split('\n').slice(0, 4).join('\n')}`));
@@ -47,6 +51,10 @@ async function openHunter(token, name, view = { width: 1120, height: 630 }) {
   await page.evaluate((token) => localStorage.setItem('monster-gate-account-session', JSON.stringify({ accessToken: token })), token);
   await page.evaluate(async () => { const g = window.__game; history.replaceState({}, '', `${location.pathname}${location.search}&mmo=1`); g.hud.closePanel?.(); await g.ensureOnlineClient(); });
   await page.waitForFunction(() => window.__game?.worldView?.status === 'online' && !window.__game.worldHold.held, null, { timeout: 240000 }).catch(async (e) => { console.log('NOT ONLINE', name, JSON.stringify(logs.slice(0, 6)), await page.evaluate(() => ({ status: window.__game?.worldView?.status, held: window.__game?.worldHold?.held, ws: window.__game?.mmo?.ws?.readyState }))); throw e; });
+  const xp = Object.fromEntries(['strength', 'agility', 'stamina', 'attack', 'defense', 'spirit'].map((k) => [k, xpForLevel(LEVEL, k)]));
+  const me = await page.evaluate((xp) => { const g = window.__game; for (const [k, n] of Object.entries(xp)) if (n > g.progress.xp(k)) g.progress.addXp(k, n - g.progress.xp(k), { raw: true }); return g.mmo.you.id; }, xp);
+  const ses = srv.world.players.get(me);
+  if (ses) for (const [k, n] of Object.entries(xp)) ses[`${k}Xp`] = n;
   await page.evaluate(() => {
     const g = window.__game;
     window.__errs = []; window.__bf = [];
@@ -136,13 +144,17 @@ try {
   await sleep(500);
   await snap(ann, 'two-record.jpg');
   await ann.page.evaluate(() => window.__game.mmo.coliseum.vale.wear('veteran'));
-  await sleep(1500);
+  // The name is drawn again on Bea's next frame after World 1 tells her.
+  const tw = Date.now();
+  await bea.page.waitForFunction(() => /Veteran of the Vale/.test([...document.querySelectorAll('.nameplate')].find((p) => p.dataset.pname === 'Annvale')?.innerHTML || ''), null, { timeout: 20000 }).catch(() => {});
+  say('title after', { ms: Date.now() - tw });
   const plate = await bea.page.evaluate(() => { const g = window.__game; const row = [...g.worldView.actors.values()].find((r) => r.name === 'Annvale'); const el = [...document.querySelectorAll('.nameplate')].find((p) => p.dataset.pname === 'Annvale'); return { title: row?.title || null, html: el?.innerHTML || null }; });
   say('title', plate);
   if (plate.title !== 'veteran' || !/Veteran of the Vale/.test(plate.html || '')) problem(`Bea should read Ann's title: ${JSON.stringify(plate)}`);
   await ann.page.evaluate(() => window.__game.mmo.hidePvpPanel());
   await snap(bea, 'two-title-on-nameplate.jpg');
 
+  if (process.env.UNTIL !== 'title') {
   /* ---- the muster and the battle ---- */
   const tq = Date.now();
   await ann.page.evaluate(() => window.__game.mmo.coliseum.vale.enqueue('skirmish', 0));
@@ -209,6 +221,7 @@ try {
   for (const h of both) await h.page.waitForFunction(() => window.__game.world.realm === 'over' && !window.__game.mmo.coliseum.match, null, { timeout: 30000 }).catch(() => problem(`${h.name} was not sent home`));
   const saved = await srv.world.persist.loadCharacter(sa.charId || sa.userId);
   say('home', { annSaved: saved?.state?.pvp?.field && { marks: saved.state.pvp.field.marks, laurels: saved.state.pvp.field.laurels, wins: saved.state.pvp.field.wins, title: saved.state.pvp.field.title }, crafted: !!saved?.state?.crafted?.cinderboots });
+  }
 } catch (e) { console.log('FAILED', e.stack); report.problems.push(String(e.message)); for (const h of both) await h.page.screenshot({ path: `${OUT}/failed-${h.name}.jpg`, type: 'jpeg', timeout: 60000 }).catch(() => {}); }
 for (const h of both) say('errs', { who: h.name, errs: await h.page.evaluate(() => window.__errs).catch(() => null), logs: h.logs.slice(0, 10) });
 say('PROBLEMS', { n: report.problems.length, list: report.problems });
