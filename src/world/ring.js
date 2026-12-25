@@ -1642,7 +1642,6 @@ export function generateRing(oak, south) {
       }
   }
   shapeCoasts(lands);
-  easeSeams(lands);
   raiseSeaRock(lands, reslope);
   sinkDrownedStair(lands, reslope);
   carveTideFalls(lands, reslope);
@@ -1784,6 +1783,7 @@ function shapeCoasts(lands) {
     }
   }
   for (const land of lands) if (land.coastCells || touched.has(land)) reslope(land.data.H, land.data.slope);
+  easeSeams(lands);
 }
 
 export function sampleLands(lands, x, z) {
