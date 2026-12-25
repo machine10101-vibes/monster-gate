@@ -77,6 +77,8 @@ import { clockPhase, monsterDice, monsterEvents } from './monsterDice.js';
 import { debugTankHpLabel } from '../debug/flags.js';
 import { ZONE, GATE, TOWN, WATER_Y, CENTER, MINE, LAKE } from '../world/terrain.js';
 import { CHICKEN_NESTS, CHICKEN_RESPAWN } from '../data/chickens.js';
+import { COW_RESPAWN, cowPosts } from '../data/cows.js';
+import { COW_SCALE } from './farmAI.js';
 import { blowHeard, monsterVoice } from '../net/hunterSound.js';
 
 /** Damage numbers further than this from the hunter are not shown. */
@@ -245,7 +247,7 @@ const AIR_STATES = new Set(['ascend', 'air', 'descend']);
 
 
 export const DEFS = {
-  chicken: { name: 'Chicken', hp: 8, radius: 0.42, speed: 3.4, dmg: 0, gold: [1, 2], aggro: 0, build: buildHen },
+  chicken: { name: 'Chicken', hp: 8, radius: 0.42, speed: 3.4, dmg: 0, gold: [1, 2], aggro: 0, passive: true, build: buildHen },
   slime: { name: 'Gate Slime', hp: 18, radius: 0.5, speed: 2.6, dmg: 2, gold: [2, 5], aggro: 9, build: () => buildSlime('green') },
   voidslime: { name: 'Void Slime', hp: 26, radius: 0.55, speed: 3.0, dmg: 3, gold: [4, 8], aggro: 11, build: () => buildSlime('purple') },
   boar: { name: 'Thorn Boar', hp: 38, radius: 0.7, speed: 2.5, dmg: 3, gold: [5, 10], aggro: 10, build: buildBoar },
@@ -393,7 +395,7 @@ export class Monster {
     this.obj.add(built.root);
     game.scene.add(this.obj);
     this.obj.position.set(x, this.y, z);
-    this.baseScale = type === 'voidslime' ? 1.15 : type === 'lavabudgedragon' ? 1.45 : type === 'giantbudgedragon' ? 2.7 : type === 'darksycledragon' ? 2 : type === 'volcanum' ? 2.7 : type === 'trex' ? 3 : type === 'sandworm' ? 2.6 : type === 'oasiscroc' ? 1.1 : type === 'timberwolf' ? WOLF_SCALE : type === 'giantsnowwolf' ? WOLF_SCALE * 2.1 : type === 'yetiking' ? 3.2 : type === 'snowyeti' ? 2 : type === 'keepwarden' ? 1.12 : THRONE_SCALE[type] ? THRONE_SCALE[type] : type === 'grandiose' ? TIDE_DEN.scale : type === 'varkarn' ? VARKARN_SCALE : type === 'tuskbeetle' ? TUSKBEETLE_SCALE : type === 'morrowgaunt' ? MORROW_SCALE : type === 'gloamhound' ? GLOAMHOUND_SCALE : type === 'bellwarden' ? BELLWARDEN_SCALE : type === 'shellscuttler' ? SHELLSCUTTLER_SCALE : type === 'velthra' ? VELTHRA_SCALE : type === 'thornling' ? THORNLING_SCALE : type === 'skyrend' ? SKYREND_SCALE : type === 'stormfledgling' ? STORMFLEDGLING_SCALE : type === 'quagmaw' ? QUAGMAW_SCALE : type === 'bogling' ? BOGLING_SCALE : type === 'grimthresh' ? GRIMTHRESH_SCALE : type === 'strawling' ? STRAWLING_SCALE : type === 'sobekar' ? SOBEKAR_SCALE : type === 'sickleraptor' ? SICKLERAPTOR_SCALE : type === 'pirateking' ? PIRATE_KING_SCALE : type === 'darkprince' ? DARK_PRINCE_SCALE : type === 'darkelfblade' ? DARK_BLADE_SCALE : type === 'darkelfhexer' ? DARK_HEXER_SCALE : type === 'shadowguard' ? SHADOWGUARD_SCALE : type === 'cyclopsbrute' ? CYCLOPS_BRUTE_SCALE : type === 'cyclopshurler' ? CYCLOPS_HURLER_SCALE : type === 'herdmaster' ? HERDMASTER_SCALE : type === 'stoneseer' ? STONESEER_SCALE : type === 'cyclopsking' ? CYCLOPS_KING_SCALE : type === 'cinderthrall' ? CINDER_THRALL_SCALE : type === 'embercaster' ? EMBER_CASTER_SCALE : type === 'furnacewarden' ? FURNACE_WARDEN_SCALE : type === 'flamecaller' ? FLAMECALLER_SCALE : type === 'magmalord' ? MAGMA_LORD_SCALE : DEN_SCALE[type] ? DEN_SCALE[type] : type === 'blackrockking' ? BLACK_ROCK_SCALE : type === 'slagmaster' ? SLAGMASTER_SCALE : type === 'darkdwarfaxe' || type === 'darkdwarfbolt' ? DARK_DWARF_SCALE : type === 'corsair' ? CORSAIR_SCALE : type === 'gunner' ? GUNNER_SCALE : type === 'firstmate' ? FIRST_MATE_SCALE : type === 'drownedpirate' ? DROWNED_SCALE : type === 'greaterdemon' ? GREATER_DEMON_SCALE : type === 'orcwarrior' ? 1.16 : type === 'orcwarlock' ? 1.04 : 1;
+    this.baseScale = type === 'voidslime' ? 1.15 : type === 'lavabudgedragon' ? 1.45 : type === 'giantbudgedragon' ? 2.7 : type === 'darksycledragon' ? 2 : type === 'volcanum' ? 2.7 : type === 'trex' ? 3 : type === 'sandworm' ? 2.6 : type === 'cow' ? COW_SCALE : type === 'oasiscroc' ? 1.1 : type === 'timberwolf' ? WOLF_SCALE : type === 'giantsnowwolf' ? WOLF_SCALE * 2.1 : type === 'yetiking' ? 3.2 : type === 'snowyeti' ? 2 : type === 'keepwarden' ? 1.12 : THRONE_SCALE[type] ? THRONE_SCALE[type] : type === 'grandiose' ? TIDE_DEN.scale : type === 'varkarn' ? VARKARN_SCALE : type === 'tuskbeetle' ? TUSKBEETLE_SCALE : type === 'morrowgaunt' ? MORROW_SCALE : type === 'gloamhound' ? GLOAMHOUND_SCALE : type === 'bellwarden' ? BELLWARDEN_SCALE : type === 'shellscuttler' ? SHELLSCUTTLER_SCALE : type === 'velthra' ? VELTHRA_SCALE : type === 'thornling' ? THORNLING_SCALE : type === 'skyrend' ? SKYREND_SCALE : type === 'stormfledgling' ? STORMFLEDGLING_SCALE : type === 'quagmaw' ? QUAGMAW_SCALE : type === 'bogling' ? BOGLING_SCALE : type === 'grimthresh' ? GRIMTHRESH_SCALE : type === 'strawling' ? STRAWLING_SCALE : type === 'sobekar' ? SOBEKAR_SCALE : type === 'sickleraptor' ? SICKLERAPTOR_SCALE : type === 'pirateking' ? PIRATE_KING_SCALE : type === 'darkprince' ? DARK_PRINCE_SCALE : type === 'darkelfblade' ? DARK_BLADE_SCALE : type === 'darkelfhexer' ? DARK_HEXER_SCALE : type === 'shadowguard' ? SHADOWGUARD_SCALE : type === 'cyclopsbrute' ? CYCLOPS_BRUTE_SCALE : type === 'cyclopshurler' ? CYCLOPS_HURLER_SCALE : type === 'herdmaster' ? HERDMASTER_SCALE : type === 'stoneseer' ? STONESEER_SCALE : type === 'cyclopsking' ? CYCLOPS_KING_SCALE : type === 'cinderthrall' ? CINDER_THRALL_SCALE : type === 'embercaster' ? EMBER_CASTER_SCALE : type === 'furnacewarden' ? FURNACE_WARDEN_SCALE : type === 'flamecaller' ? FLAMECALLER_SCALE : type === 'magmalord' ? MAGMA_LORD_SCALE : DEN_SCALE[type] ? DEN_SCALE[type] : type === 'blackrockking' ? BLACK_ROCK_SCALE : type === 'slagmaster' ? SLAGMASTER_SCALE : type === 'darkdwarfaxe' || type === 'darkdwarfbolt' ? DARK_DWARF_SCALE : type === 'corsair' ? CORSAIR_SCALE : type === 'gunner' ? GUNNER_SCALE : type === 'firstmate' ? FIRST_MATE_SCALE : type === 'drownedpirate' ? DROWNED_SCALE : type === 'greaterdemon' ? GREATER_DEMON_SCALE : type === 'orcwarrior' ? 1.16 : type === 'orcwarlock' ? 1.04 : 1;
     this.air = false;
     this.attacking = false;
     this.chargeDir = new THREE.Vector3();
@@ -643,7 +645,7 @@ export class Monster {
     // pop its damage onto the hunter's screen.
     const hp0 = g.player?.pos;
     if (!hp0 || Math.hypot(hx - hp0.x, hz - hp0.z) <= DAMAGE_TEXT_RANGE) g.hud.floatText(...g.screenOf(hx, hy + 0.9, hz), String(dmg) + (crit ? '!' : ''), crit ? 'crit' : '');
-    if ((this.state === 'idle' || this.state === 'wander' || this.state === 'peck') && this.type !== 'chicken') this.state = 'chase';
+    if ((this.state === 'idle' || this.state === 'wander' || this.state === 'peck') && !this.def.passive) this.state = 'chase';
     if (this.hp <= 0) this.die();
   }
 
@@ -2479,7 +2481,8 @@ export class Spawner {
     this.rng = new RNG(4242);
     this.max = 9;
     const penned = (game.world?.chickenNests || []).map((n) => ({ x: n.x, z: n.z, t: 0, pen: n.pen }));
-    this.nests = CHICKEN_NESTS.map(([x, z]) => ({ x, z, t: 0 })).concat(penned);
+    const herds = cowPosts().map((c) => ({ x: c.x, z: c.z, t: COW_RESPAWN, pen: c.pen, type: 'cow', id: c.id }));
+    this.nests = CHICKEN_NESTS.map(([x, z]) => ({ x, z, t: 0 })).concat(penned, herds);
   }
 
   populate(nearOnly = false) {
@@ -2634,7 +2637,7 @@ export class Spawner {
 
   update(dt) {
     if (this.game.net?.role === 'guest') return;
-    // On World 1 the world runs the hens too (src/data/chickens.js): no browser keeps a flock of its own.
+    // On World 1 the world runs the hens and cows too (src/data/chickens.js, src/data/cows.js): no browser keeps its own.
     if (worldCombatLive(this.game)) {
       this.cullLocalOnlineMobs();
       return;
@@ -2673,6 +2676,7 @@ export class Spawner {
     if (spot.nearGate) g.audio.portal();
   }
 
+  /** The hens and the cows, each at its own nest or pasture. Far ones wait until the hunter is near. */
   fillChickens(dt) {
     const g = this.game;
     const P = g.player?.pos;
@@ -2685,7 +2689,8 @@ export class Spawner {
         continue;
       }
       nest.t += dt;
-      if (nest.t < CHICKEN_RESPAWN) continue;
+      if (nest.type === 'cow' && Math.hypot(P.x - nest.x, P.z - nest.z) > 90) continue;
+      if (nest.t < (nest.type === 'cow' ? COW_RESPAWN : CHICKEN_RESPAWN)) continue;
       let x = nest.x;
       let z = nest.z;
       if (Math.hypot(P.x - x, P.z - z) < 1.5) {
@@ -2699,7 +2704,7 @@ export class Spawner {
       }
       if (!w.playable(x, z)) continue;
       nest.t = 0;
-      const hen = this.spawn('chicken', x, z, false);
+      const hen = this.spawn(nest.type || 'chicken', x, z, false);
       hen.nest = nest;
       hen.pen = nest.pen || null;
       hen.home.x = nest.x;

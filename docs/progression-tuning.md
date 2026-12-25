@@ -2,7 +2,7 @@
 
 ## Shared skill curve
 
-All fifteen skills use the shared XP threshold table in `src/data/gathering.js` (the classic curve, +15%): each level needs about 10% more XP than the one before, and 99 needs about 15 million XP.
+Every skill uses the shared XP threshold table in `src/data/gathering.js` (the classic curve, +15%): each level needs about 10% more XP than the one before, and 99 needs about 15 million XP.
 
 ## One pace for every skill (2026-12 rebalance)
 
@@ -18,6 +18,7 @@ How each skill gets there:
 - **Crafting** (Cooking, Firemaking, Smithing, Fletching): costed for a player who gathers their own materials, so a fish caught and cooked trains Cooking about as fast as it trains Fishing. Bars pay for every ore and coal they take, which is why the coal-heavy high bars and their arrows pay much more than before. Crafting with bought materials is several times faster; the audit prints by how much.
 - **Enchanting**: its formulas are scaled by `ENCHANT_XP_SCALE` in `src/data/enchanting.js`.
 - **Weaving**: costed as the whole chain. Each bolt of cloth is two fleeces shorn, two skeins spun and one bolt woven, and each step pays (`spinXp` and `weaveXp` in `src/data/weaving.js` follow the fleece's XP). The six sheep are the ladder. Furs and tailoring are extra: their pelts come from hunting, and one bolt of fur pays a little under the pace for the time its two pelts take.
+- **Leatherworking**: costed as hunting the two hides a piece of leather takes and tanning them (`HIDE_KILLS` in the audit says which beast and how long a kill). The seven hides are the ladder. Crafting armor from the leather is extra.
 - **Agility, Stamina, Spirit**: there is no resource ladder, so the awards in `src/data/skillXp.js` grow with the player's own level in the skill (`paceScale`). Spirit is costed at a bone every 10 seconds (weak monsters killed for bones), so farming weak monsters is never ahead of the pace.
 - **Combat** (Attack, Strength, Defense): kill XP is 7.2 per monster level (was 18; `killXp` in `src/data/skillXp.js`), costed at a 30-second kill of an on-level monster and trained one stat at a time. Combat XP still grows in a straight line with monster level, so its early levels run a little ahead of the pace and the target is met at 99. Real kill times from beta play are the thing to check this against.
 

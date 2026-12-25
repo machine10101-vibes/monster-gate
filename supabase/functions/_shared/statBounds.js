@@ -21,8 +21,8 @@
  *              An item not listed keeps the game's own rule (mounts and starter gear are bound, the rest tradeable).
  *   defaults   { monsters, gear, drops, gearDrops, recipes }: the guild master's own defaults, the same shape. A value
  *              here replaces the built-in number as the default; an override above wins over both.
- * reqLevel is the Strength requirement (its name predates the other four). reqSmith is the Smithing level needed
- * to see and forge a piece at the forge; it is not a requirement to wear it.
+ * reqLevel is the Strength requirement (its name predates the other four). reqSmith is the level needed in the craft that makes the piece (Smithing at the forge, Leatherworking, Weaving),
+ * to see and make a piece; it is not a requirement to wear it.
  * Only numbers inside these bounds are kept; anything else is dropped, so a bad save cannot break the game.
  */
 export const MONSTER_FIELDS = {
@@ -57,7 +57,7 @@ export const GEAR_FIELDS = {
   reqDefense: { label: 'Defense', min: 0, max: 999, int: true, req: 'defense' },
   reqAgility: { label: 'Agility', min: 0, max: 999, int: true, req: 'agility' },
   reqSpirit: { label: 'Spirit', min: 0, max: 999, int: true, req: 'spirit' },
-  reqSmith: { label: 'Smithing level', min: 1, max: 99, int: true, smith: true },
+  reqSmith: { label: 'Crafting level', min: 1, max: 99, int: true, smith: true },
 };
 
 /** The stat bonuses any piece of gear (armor, weapon, necklace, ring, cape...) can carry: field -> key in gear.bonus. */
@@ -298,7 +298,7 @@ export function cleanInstances(raw) {
 }
 
 /** Every skill a hunter levels, in the game's order (src/data/gathering.js SKILL_ORDER). */
-export const SKILL_IDS = ['strength', 'agility', 'stamina', 'attack', 'defense', 'spirit', 'mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking', 'fletching', 'weaving', 'enchanting'];
+export const SKILL_IDS = ['strength', 'agility', 'stamina', 'attack', 'defense', 'spirit', 'mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking', 'fletching', 'weaving', 'leatherworking', 'enchanting'];
 export const SKILL_MAX_LEVEL = 99;
 /** The XP one level may take (from the level below it), and the most XP a skill can ever hold. */
 export const XP_STEP = { min: 1, max: 2_000_000, int: true };

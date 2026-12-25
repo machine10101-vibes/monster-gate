@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { LEATHER_IDS } from '../src/data/leather.js';
+import { plateIdFor } from '../src/data/plates.js';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MATERIAL_ORDER, MONSTERS, WEAPON_ORDER, corePieces, dropsOf, gearById, setById, weapons, barMetalFor } from '../src/data/catalog.js';
@@ -14,7 +16,8 @@ const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const PARTS = ['coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland'];
 const SETS = ['bellwardenset', 'bellwardenleather', 'bellwardencloth'];
 const RARES = ['bellwardenclaw', 'bellwardenknell'];
-const bell = GEAR.filter((g) => g.monster === 'bellwarden');
+// The monster's own rack and three sets; its slim rogue set is cut from one of them (tests/three-crafts.test.js).
+const bell = GEAR.filter((g) => g.monster === 'bellwarden' && !g.stalker);
 const crafted = bell.filter((g) => !g.found);
 
 test('Bellwarden and the Shellscuttlers drop parts with models', () => {
@@ -31,17 +34,18 @@ test('Bellwarden and the Shellscuttlers drop parts with models', () => {
   assert.equal(MONSTERS.find((m) => m.id === 'shellscuttler').level, 180);
 });
 
-test('a full weapon rack and three armour sets are forged from those parts and the bars for their level', () => {
+test('a full weapon rack and three armour sets are forged from those parts and the bars, or the leather and plates, for their level', () => {
   const types = new Set(weapons('bellwarden').map((g) => g.wtype));
   for (const t of WEAPON_ORDER.filter((w) => w !== 'twoaxe')) assert.ok(types.has(t), `a Bellwarden ${t}`);
   assert.ok(crafted.length >= 11 + 1 + 16 + 1);
   for (const g of crafted) {
     assert.ok(g.id.startsWith('bell'), g.id);
     assert.ok(!g.found && Object.keys(g.recipe).length > 0, `${g.id} is crafted`);
-    // Its own parts, and the metal bars every forged monster piece takes for its level.
-    const bar = barMetalFor(g.reqSmith).barId;
+    // Its own parts, and the metal every monster piece takes for its level: bars at the forge, plates and leather for leather armor, cloth for cloth armor.
+    const metal = barMetalFor(g.reqSmith);
+    const bar = g.light ? plateIdFor(metal.id) : g.tailored ? Object.keys(g.recipe).find((k) => k.endsWith('_cloth')) : metal.barId;
     assert.ok(g.recipe[bar] > 0, `${g.id} takes ${bar}`);
-    for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat) || mat === bar, `${g.id} needs ${mat}`);
+    for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat) || mat === bar || (g.light && LEATHER_IDS.includes(mat)), `${g.id} needs ${mat}`);
   }
   for (const id of SETS) {
     assert.ok(setById(id), id);

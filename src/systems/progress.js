@@ -6,7 +6,10 @@ import { blankSkills, holdsSkill, normalizeSkillState, pathPoints, skillPointsEa
 import { PETS, normalizePets } from '../data/pets.js';
 import { MOUNTS, MOUNT_ORDER, mountBlock, normalizeMounts, isMountKind, mountGearId, mountOfGear, ownedMounts, settleMountGear } from '../data/mounts.js';
 import { bowXp, craftSkillOf, isFletchedBow } from '../data/bowyer.js';
-import { SPINS, WEAVER, WEAVES, isWovenGear, patternById, patternGold } from '../data/weaving.js';
+import { SPINS, WEAVER, WEAVES, isLoomwork } from '../data/weaving.js';
+import { TANNER, TANS, isLeatherwork } from '../data/leather.js';
+import { PLATES_PER_BAR, plateIdFor } from '../data/plates.js';
+import { isPatternGear, learnCost, learnSkill, learnable } from '../data/patterns.js';
 import { arrowIdFor, arrowLevel, arrowXp, headIdFor } from '../data/fletching.js';
 import { ARROW_TYPES, GOODS, HEADS_PER_BAR, LEVEL_SKILLS, MAX_LEVEL, QUIVER_MAX, SHAFTS_PER_LOG, SHAFT_FROM_LOG, SHAFT_IDS, SKILL_ORDER, SMELTS, levelForXp, xpForLevel } from '../data/gathering.js';
 import { XP_CEILING } from '../../supabase/functions/_shared/statBounds.js';
@@ -34,6 +37,8 @@ import {
 } from './stacks.js';
 
 export const ANON_KEY = 'monster-gate-hunter-v1';
+/** The word a craft's level lock starts with, `weave:12` (craftLock, textileLock). */
+const LOCK_WORD = { fletching: 'fletch', weaving: 'weave', leatherworking: 'leather', smithing: 'smith' };
 /** Each carved log awards this much XP to both Woodcutting and Fletching (src/data/skillXp.js). */
 export const CARVING_XP_PER_SKILL = CARVING_XP;
 
@@ -317,7 +322,7 @@ export class Progress {
   }
 
   gearSeen(gear) {
-    if (gear.monster === 'smith' || gear.monster === WEAVER || gear.starter || gear.vale != null) return true;
+    if (gear.monster === 'smith' || gear.monster === WEAVER || gear.monster === TANNER || gear.starter || gear.vale != null) return true;
     // A legendary sword is forged of several bosses: its recipe shows once the hunter has met them all.
     if (gear.bosses) return gear.bosses.every((id) => this.seen(id));
     return this.seen(gear.monster);
@@ -344,7 +349,7 @@ export class Progress {
 
   canCraft(gear) {
     if ((gear.reqSmith | 0) > this.level(craftSkillOf(gear))) return false;
-    if (isWovenGear(gear) && !this.knowsPattern(gear.pattern)) return false;
+    if (isPatternGear(gear) && !this.knowsPattern(gear.pattern)) return false;
     return this.recipeReady(gear) && this.wouldFitCraft(gear);
   }
 
@@ -352,9 +357,9 @@ export class Progress {
     if (!gear || gear.found) return 'found';
     if (this.crafted(gear.id)) return 'crafted';
     const need = gear.reqSmith | 0;
-    // A bow is made by fletching and clothes by weaving: their levels read 'fletch:N' and 'weave:N'.
-    if (need && this.level(craftSkillOf(gear)) < need) return `${isFletchedBow(gear) ? 'fletch' : isWovenGear(gear) ? 'weave' : 'smith'}:${need}`;
-    if (isWovenGear(gear) && !this.knowsPattern(gear.pattern)) return 'pattern';
+    // Bows, clothes and leather have crafts of their own: their levels read 'fletch:N', 'weave:N' and 'leather:N'.
+    if (need && this.level(craftSkillOf(gear)) < need) return `${LOCK_WORD[craftSkillOf(gear)] || 'smith'}:${need}`;
+    if (isPatternGear(gear) && !this.knowsPattern(gear.pattern)) return 'pattern';
     if (!this.recipeReady(gear)) return 'parts';
     if (!this.wouldFitCraft(gear)) return 'full';
     return '';
@@ -402,7 +407,7 @@ export class Progress {
     const madeXp = isFletchedBow(g) ? bowXp(g) : g.forgeXp;
     if (madeXp > 0) this.addXp(craftSkillOf(g), madeXp);
     this.save();
-    this.act(isFletchedBow(g) ? 'bow' : isWovenGear(g) ? 'tailor' : 'forge', 1, id);
+    this.act(isFletchedBow(g) ? 'bow' : isLoomwork(g) ? 'tailor' : isLeatherwork(g) ? 'leather' : 'forge', 1, id);
     if (g.slot === 'quiver') {
       if (!this.data.ammo && this.good('iron_arrow') > 0) this.data.ammo = 'iron_arrow';
       this.refillQuiver();
@@ -927,24 +932,25 @@ export class Progress {
     return this.toggleWear(piece);
   }
 
-  /* -------------------------------- weaving -------------------------------- */
+  /* ----------------------- weaving and leatherworking ----------------------- */
   knowsPattern(id) {
     return !!this.data.patternsKnown?.[id];
   }
 
-  /** Why the Weaving Trainer will not teach a pattern yet, or '' when they can. */
+  /** Why the trainer will not teach a weaving pattern or a leatherworking blueprint yet, or '' when they can. */
   learnPatternBlock(id) {
-    const p = patternById(id);
+    const p = learnable(id);
     if (!p) return 'No such pattern.';
     if (this.knowsPattern(id)) return 'Already learned.';
-    if (this.level('weaving') < p.level) return `Needs Weaving ${p.level}.`;
-    if (this.gold < patternGold(p)) return `Needs ${patternGold(p)} gold.`;
+    const skill = learnSkill(p);
+    if (this.level(skill) < p.level) return `Needs ${LEVEL_SKILLS[skill].name} ${p.level}.`;
+    if (this.gold < learnCost(p)) return `Needs ${learnCost(p)} gold.`;
     return '';
   }
 
   learnPattern(id) {
     if (this.learnPatternBlock(id)) return false;
-    const cost = patternGold(patternById(id));
+    const cost = learnCost(learnable(id));
     this.data.gold = this.gold - cost;
     this.onSpend?.('gold', 'gold', cost);
     this.data.patternsKnown = { ...this.data.patternsKnown, [id]: true };
@@ -953,7 +959,7 @@ export class Progress {
     return true;
   }
 
-  /** The bag change `n` goes of a spin or weave recipe would make: { goods, materials }. */
+  /** The bag change `n` goes of a spin, weave or tan recipe would make: { goods, materials }. */
   textileCost(rec, n) {
     const goods = {};
     const materials = {};
@@ -963,7 +969,7 @@ export class Progress {
     return { goods, materials };
   }
 
-  /** How many goes of a spin or weave recipe the bag's materials cover. */
+  /** How many goes of a spin, weave or tan recipe the bag's materials cover. */
   textileHave(rec) {
     let n = Infinity;
     for (const [id, need] of Object.entries(rec.goods)) n = Math.min(n, Math.floor(this.good(id) / need));
@@ -973,15 +979,15 @@ export class Progress {
 
   /** The most goes that can run now, by level, materials and bag room. */
   textileCan(rec) {
-    if (!rec || this.level('weaving') < rec.level) return 0;
+    if (!rec || this.level(learnSkill(rec)) < rec.level) return 0;
     for (let n = this.textileHave(rec); n >= 1; n--) if (this.wouldFit(this.textileCost(rec, n))) return n;
     return 0;
   }
 
-  /** Why a spin or weave recipe cannot run: 'unknown', 'weave:N', 'parts', 'bag' or ''. */
+  /** Why a spin, weave or tan recipe cannot run: 'unknown', 'weave:N' or 'leather:N', 'parts', 'bag' or ''. */
   textileLock(rec) {
     if (!rec) return 'unknown';
-    if (this.level('weaving') < rec.level) return `weave:${rec.level}`;
+    if (this.level(learnSkill(rec)) < rec.level) return `${LOCK_WORD[learnSkill(rec)]}:${rec.level}`;
     if (this.textileHave(rec) < 1) return 'parts';
     return this.textileCan(rec) < 1 ? 'bag' : '';
   }
@@ -991,7 +997,7 @@ export class Progress {
    * batch still has to make, this one included: a step goes ahead when the whole rest of it fits, as smelt() does.
    */
   runTextile(rec, all, batch, act) {
-    if (!rec || this.level('weaving') < rec.level) return 0;
+    if (!rec || this.level(learnSkill(rec)) < rec.level) return 0;
     const have = this.textileHave(rec);
     const fits = (k) => have >= k && this.wouldFit(this.textileCost(rec, k));
     let n;
@@ -1007,7 +1013,7 @@ export class Progress {
     // Room was checked above for the whole go: it is added straight, as smelt() does its bars.
     this.data.goods[rec.out] = this.good(rec.out) + rec.n * n;
     this.save();
-    this.addXp('weaving', rec.xp * n);
+    this.addXp(learnSkill(rec), rec.xp * n);
     this.act(act, rec.n * n, rec.id);
     return n * rec.n;
   }
@@ -1020,6 +1026,11 @@ export class Progress {
   /** Weave wool into cloth, or pelts and wool into fur. Returns how many bolts were made. */
   weaveCloth(id, all = false, batch = 0) {
     return this.runTextile(WEAVES[id], all, batch, WEAVES[id]?.kind === 'fur' ? 'cure' : 'weave');
+  }
+
+  /** Tan hides into leather. Returns how many pieces of leather were made. */
+  tanHide(id, all = false, batch = 0) {
+    return this.runTextile(TANS[id], all, batch, 'tan');
   }
 
   /* ------------------------------- enchanting ------------------------------- */
@@ -1463,6 +1474,21 @@ export class Progress {
     return n * HEADS_PER_BAR;
   }
 
+  /** Hammer a metal's bars into plates for light armor. Needs that metal's Smithing level. Returns how many were made. */
+  forgePlates(metalId, all = false) {
+    const metal = METALS.find((m) => m.id === metalId);
+    if (!metal || this.level('smithing') < metal.smith) return 0;
+    const bar = metal.barId;
+    const plate = plateIdFor(metalId);
+    const cap = all ? this.good(bar) : Math.min(1, this.good(bar));
+    const n = this.mostThatFit(cap, (k) => ({ [bar]: -k, [plate]: PLATES_PER_BAR * k }));
+    if (n < 1) return 0;
+    this.takeGood(bar, n);
+    this.bagMade(plate, n * PLATES_PER_BAR);
+    this.act('plates', n * PLATES_PER_BAR, metalId);
+    return n * PLATES_PER_BAR;
+  }
+
   /** A starting tool the hunter has earned (the Hunter's Kit quests): knife, fishrod or tinderbox. */
   hasKit(id) {
     return this.data.journal?.ownedTools?.[id] === true;
@@ -1813,7 +1839,7 @@ function normalizeXp(raw) {
 
 function normalizePatterns(raw) {
   const out = {};
-  if (raw && typeof raw === 'object') for (const id of Object.keys(raw)) if (raw[id] && patternById(id)) out[id] = true;
+  if (raw && typeof raw === 'object') for (const id of Object.keys(raw)) if (raw[id] && learnable(id)) out[id] = true;
   return out;
 }
 

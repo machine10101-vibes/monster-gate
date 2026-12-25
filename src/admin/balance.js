@@ -26,6 +26,10 @@ import { loadStats, reportEditorVersion, saveStats } from './api.js';
 import { GEAR_BONUS_FIELDS, GEAR_FIELDS, GEAR_REQ_FIELDS, MONSTER_FIELDS, RECIPE_MAX_ITEMS, RECIPE_QTY, cleanXpRate, describeStatChanges, sanitizeStatOverrides, countStatOverrides, countStatDefaults } from '../../supabase/functions/_shared/statBounds.js';
 import { describeBalance, gearGroup, levelBand } from './balanceAudit.js';
 import { esc } from './view.js';
+import { craftSkillOf } from '../data/bowyer.js';
+
+/** The craft that makes a piece, and where: its level is the one kept in `reqSmith`. */
+const CRAFTS = { smithing: ['Smithing', 'the forge'], leatherworking: ['Leatherworking', 'the leather table'], weaving: ['Weaving', 'the loom'], fletching: ['Fletching', 'the fletching bench'] };
 
 const PAGE = 60;
 const SECTIONS = [
@@ -81,11 +85,11 @@ function loadCatalog() {
         // Every piece can carry stat bonuses: armor, weapons, necklaces, rings and capes alike.
         for (const { field, key } of GEAR_BONUS_FIELDS) base[field] = Number(g.bonus?.[key]) || 0;
         for (const { field } of GEAR_REQ_FIELDS) base[field] = Number(g[field]) || 0;
-        // The Smithing level to see and forge it: only pieces the forge makes have one.
+        // The level to see and make it, in the craft that makes it (Smithing, Leatherworking, Weaving): only crafted pieces have one.
         const forged = !g.found && Object.keys(g.recipe || {}).length > 0;
         if (forged) base.reqSmith = Number(g.reqSmith) || 1;
         const group = gearGroup(g);
-        return { id: g.id, name: g.name, type: group, set: g.set || null, recipe: forged ? { ...g.recipe } : null, sub: g.type === 'weapon' ? (cat.WEAPON_LABEL[g.wtype] || g.wtype) : `${g.slot || 'armor'}`, thumb: thumbOfGear(g), base, dossier: sheet.gear[g.id] };
+        return { id: g.id, name: g.name, type: group, set: g.set || null, craft: forged ? craftSkillOf(g) : null, recipe: forged ? { ...g.recipe } : null, sub: g.type === 'weapon' ? (cat.WEAPON_LABEL[g.wtype] || g.wtype) : `${g.slot || 'armor'}`, thumb: thumbOfGear(g), base, dossier: sheet.gear[g.id] };
       });
       const names = new Map(cat.MONSTERS.map((m) => [m.id, m.name]));
       const monsterThumb = new Map(monsters.map((m) => [m.id, m.thumb]));
@@ -157,10 +161,10 @@ const GEAR_LABEL = {
   stam: 'Stamina cost per swing',
   knock: 'Knockback',
   def: 'Armor defense',
-  reqSmith: 'Smithing level',
+  reqSmith: 'Crafting level',
 };
 /** The picker's group names for each kind of bag good a recipe may use. */
-const GOOD_GROUP = { bar: 'Bars', ore: 'Ores', log: 'Logs', part: 'Fletching parts', textile: 'Wool, cloth and fur', essence: 'Essences', bones: 'Bones' };
+const GOOD_GROUP = { bar: 'Bars', ore: 'Ores', log: 'Logs', part: 'Fletching parts', textile: 'Wool, cloth and fur', leather: 'Leather', plate: 'Metal plates', essence: 'Essences', bones: 'Bones' };
 const REQ_SHORT = { reqAttack: 'Att', reqLevel: 'Str', reqDefense: 'Def', reqAgility: 'Agi', reqSpirit: 'Spi' };
 
 /** A box's label: gear stats with their unit, requirements as "<Stat> level", monsters as they are. */
@@ -329,7 +333,7 @@ export async function mountBalance(stage, session) {
     if (ui.section === 'monsters') return `Lv ${levelOf(c)}`;
     if (ui.section !== 'gear') return c.sub || '';
     const needs = reqsOf(c).map((r) => `${REQ_SHORT[r.field] || r.label} ${r.level}`).join(' ');
-    return [c.sub || '', c.base.reqSmith != null ? `Smithing ${smithOf(c)}` : '', needs ? `Needs ${needs}` : ''].filter(Boolean).join(' · ');
+    return [c.sub || '', c.base.reqSmith != null ? `${(CRAFTS[c.craft] || CRAFTS.smithing)[0]} ${smithOf(c)}` : '', needs ? `Needs ${needs}` : ''].filter(Boolean).join(' · ');
   };
 
   /** Give every other piece of a set the requirements this piece has now. Returns how many pieces changed. */
@@ -624,9 +628,9 @@ export async function mountBalance(stage, session) {
     const reqs = Object.entries(fields).filter(([, spec]) => spec.req).map(([f, spec]) => fieldHtml(ui.section, card.id, f, spec, card.base[f])).join('');
     const bonuses = Object.entries(fields).filter(([, spec]) => spec.bonus).map(([f, spec]) => fieldHtml(ui.section, card.id, f, spec, card.base[f])).join('');
     const smith = card.base.reqSmith != null
-      ? `<h4>Forging <small>Smithing level a hunter needs to see this piece at the forge and make it (1–99)</small></h4>
+      ? `<h4>Crafting <small>${(CRAFTS[card.craft] || CRAFTS.smithing)[0]} level a hunter needs to see this piece at ${(CRAFTS[card.craft] || CRAFTS.smithing)[1]} and make it (1–99)</small></h4>
       <div class="bal-fields bal-smith">${fieldHtml(ui.section, card.id, 'reqSmith', fields.reqSmith, card.base.reqSmith)}</div>`
-      : '<h4>Forging <small>not made at the forge (a drop or starter piece), so it has no Smithing level</small></h4>';
+      : '<h4>Crafting <small>not crafted (a drop or starter piece), so it has no crafting level</small></h4>';
     const peers = setPeers(card);
     const setBtn = peers.length
       ? `<button type="button" class="act quiet bal-set-reqs" data-bal="reqs-to-set" title="Every other piece of this set gets the same five requirement levels">Use these requirements for the whole ${esc(cat.setNames?.[card.set] || card.set)} set (${peers.length} other piece${peers.length === 1 ? '' : 's'})</button>`

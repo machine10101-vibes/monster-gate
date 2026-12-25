@@ -548,6 +548,80 @@ body.in-coliseum :is(#quest, #party-dock, #minimap-wrap, #target-frame, #first-r
 /* A fighter whose connection is lost, and whom somebody stands in for. */
 .col-bar-row.away { opacity: 0.6; }
 
+/* ---------- watching a match ---------- */
+.col-lead { margin: 0 0 12px !important; font-size: 14px; line-height: 1.45; color: #cfc6b4; }
+.col-lives { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.col-lives li { position: relative; display: grid; grid-template-columns: minmax(0, 210px) minmax(0, 1fr) auto; gap: 14px; align-items: center; min-height: 66px; padding: 9px 12px 9px 14px; overflow: hidden; background: #0b0911; border: 1px solid var(--col-line); border-radius: 9px; }
+.col-lives li > img { position: absolute; inset: 0; width: 46%; height: 100%; object-fit: cover; opacity: 0.55; -webkit-mask-image: linear-gradient(90deg, #000 30%, transparent); mask-image: linear-gradient(90deg, #000 30%, transparent); }
+.col-lives li > :not(img) { position: relative; z-index: 1; }
+.col-lives li.none { display: block; min-height: 0; padding: 17px; text-align: center; font-size: 14.5px; color: #cfc6b4; background: rgba(255, 255, 255, 0.035); }
+.col-lives .what { text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+.col-lives .what b { display: block; font-size: 15.5px; color: #fff; }
+.col-lives .what small { display: block; margin-top: 2px; font-size: 12.5px; color: #e6dcc8; font-variant-numeric: tabular-nums; }
+.col-lives .who { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 11px; align-items: center; }
+.col-lives .who > em { font-size: 13px; font-style: normal; color: #a59c8c; }
+.col-lives .who > div { display: grid; gap: 4px; }
+.col-lives .who span { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: baseline; }
+.col-lives .who b { overflow: hidden; font-size: 14px; color: #fff; text-overflow: ellipsis; white-space: nowrap; }
+.col-lives .who small { font-size: 12px; color: #a59c8c; }
+.col-lives .who i { grid-column: 1 / -1; height: 5px; margin-top: 2px; overflow: hidden; background: rgba(0, 0, 0, 0.65); border-radius: 3px; }
+.col-lives .who i em { display: block; height: 100%; border-radius: 3px; }
+.col-lives .t0 i em { background: linear-gradient(90deg, #8e211b, #ec5346); }
+.col-lives .t1 i em { background: linear-gradient(90deg, #1d4a9e, #4f97ff); }
+.col-lives .who .out { opacity: 0.45; }
+.col-lives .col-champ { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; }
+.col-eye { width: 20px; height: 20px; vertical-align: -5px; }
+.col-showing { position: relative; display: flex; align-items: center; gap: 18px; min-height: 104px; margin: 12px 0 8px; padding: 14px 18px; overflow: hidden; border: 1px solid rgba(237, 200, 116, 0.5); border-radius: 10px; }
+.col-showing > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 58%; }
+.col-showing::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 6, 14, 0.93) 30%, rgba(8, 6, 14, 0.5)); }
+.col-showing > :not(img) { position: relative; z-index: 1; }
+.col-showing > div { flex: 1; min-width: 0; }
+.col-showing b { display: block; font-size: 17px; color: #fff1c4; }
+.col-showing span { display: block; margin-top: 4px; font-size: 14px; line-height: 1.4; color: #e6dcc8; }
+.col-lone .col-eye { flex: none; width: 24px; height: 24px; }
+.col-eyes { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 6px; font-size: 13px; font-weight: 700; font-style: normal; color: #ffe9b8; }
+.col-eyes:empty { display: none; }
+.col-feed .cheer { color: #ffe9b8; border-color: rgba(237, 200, 116, 0.4); }
+.col-stands { position: absolute; left: 50%; bottom: calc(22px + var(--safe-b)); display: none; align-items: center; gap: 20px; padding: 10px 14px; transform: translateX(-50%); background: linear-gradient(180deg, rgba(38, 31, 50, 0.94), rgba(12, 9, 18, 0.94)); border: 1px solid rgba(237, 200, 116, 0.55); border-radius: 11px; }
+.col-stands.on { display: flex; }
+.col-stands > div { display: flex; align-items: center; gap: 8px; }
+.col-follow span { min-width: 132px; overflow: hidden; font-size: 15px; font-weight: 700; text-align: center; color: #fff; text-overflow: ellipsis; white-space: nowrap; }
+.col-follow .col-btn { min-width: 42px; padding: 8px 12px; font-size: 18px; line-height: 1; }
+.col-cheers .t0:not(:disabled) { color: #ffd9d4; border-color: #ec5346; background: linear-gradient(#6d2622, #35120f); }
+.col-cheers .t1:not(:disabled) { color: #dbe9ff; border-color: #4f97ff; background: linear-gradient(#234a83, #10233f); }
+/* Nothing to fight with up here, and nobody to look after. */
+body.col-watching :is(#stick, #touch-btns, #hotbar, #stamina, #hunter-frame, #cast-buttons) { visibility: hidden !important; }
+body.col-watching .col-clock [data-leave] { display: none; }
+body.col-watching .col-bar-row { cursor: pointer; }
+body.col-watching .col-table { margin-top: 10px; }
+.won .col-verdict h1.t0 { color: #ffb0a6; }
+.won .col-verdict h1.t1 { color: #aed0ff; }
+
+/* ---------- what the damage was made of ---------- */
+.col-story { margin: 14px 0 4px; padding: 13px 2px 2px; border-top: 1px solid var(--col-line); }
+.col-story .col-chips { margin-bottom: 10px; }
+.col-story .col-chips .t0:not(.on) { border-color: rgba(236, 83, 70, 0.6); }
+.col-story .col-chips .t1:not(.on) { border-color: rgba(79, 151, 255, 0.6); }
+.col-made { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.col-made h5 { display: flex; justify-content: space-between; margin: 0 0 6px; font-size: 14.5px; font-weight: 700; color: #f7dfa0; }
+.col-made h5 span { font-variant-numeric: tabular-nums; color: #fff; }
+.col-made section > p { font-size: 13.5px; color: #a59c8c; }
+.col-made ul { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.col-made li { display: flex; align-items: center; gap: 10px; }
+.col-made li > canvas, .col-made li > .col-ic { box-sizing: border-box; flex: none; width: 30px; height: 30px; border-radius: 5px; }
+.col-made li > canvas[hidden] { display: none; }
+.col-made li > .col-ic { padding: 4px; background: rgba(255, 255, 255, 0.07); }
+.col-made li > div { flex: 1; min-width: 0; }
+.col-made li span { display: flex; align-items: baseline; gap: 8px; }
+.col-made li b { overflow: hidden; font-size: 13.5px; font-weight: 600; color: #fff; text-overflow: ellipsis; white-space: nowrap; }
+.col-made li small { flex: none; font-size: 12px; color: #a59c8c; }
+.col-made li i { display: block; height: 6px; margin-top: 3px; overflow: hidden; background: rgba(0, 0, 0, 0.55); border-radius: 3px; }
+.col-made li em { display: block; height: 100%; background: linear-gradient(90deg, #8a7a5a, #d8c08a); border-radius: 3px; }
+.col-made li strong { flex: none; min-width: 34px; font-size: 14px; text-align: right; color: #fff; font-variant-numeric: tabular-nums; }
+.col-felled { margin-top: 11px !important; font-size: 14px; color: #cfc6b4; }
+.col-tip { margin: 6px 0 11px !important; padding: 9px 13px; font-size: 14.5px; line-height: 1.45; color: #f3ecdf; background: rgba(237, 200, 116, 0.11); border-left: 3px solid var(--col-gold); border-radius: 0 7px 7px 0; }
+.col-tip b { margin-right: 9px; color: #fff1c4; }
+
 /* ---------- smaller screens ---------- */
 @media (max-width: 1100px) {
   /* No room for both: the hunter's own health is in the bars, so their own frame makes way for them. */
@@ -605,6 +679,14 @@ body.in-coliseum :is(#quest, #party-dock, #minimap-wrap, #target-frame, #first-r
   .col-battles img { display: none; }
   .col-battles .verdict { grid-row: 1 / span 2; }
   .col-battles time { grid-column: 2 / -1; text-align: left; }
+}
+@media (max-width: 700px) {
+  .col-lives li { grid-template-columns: minmax(0, 1fr) auto; }
+  .col-lives li > img { width: 100%; height: 62px; -webkit-mask-image: linear-gradient(#000 20%, transparent); mask-image: linear-gradient(#000 20%, transparent); }
+  .col-lives .who { grid-column: 1 / -1; order: 3; }
+  .col-made { grid-template-columns: 1fr; gap: 14px; }
+  .col-showing { flex-direction: column; align-items: stretch; gap: 12px; }
+  .col-stands { flex-wrap: wrap; justify-content: center; gap: 8px 12px; box-sizing: border-box; width: calc(100vw - 20px); }
 }
 @media (max-width: 620px) {
   .col-tabs { overflow-x: auto; touch-action: pan-x; scrollbar-width: none; }

@@ -8,7 +8,7 @@ import { DROPS, GEAR, ALL_GEAR_DROPS as GEAR_DROPS, MATERIALS, MONSTERS, SETS, S
 import { GOODS } from '../data/gathering.js';
 
 /** Not a creature. Forge and class kits use these as the gear's "monster". */
-const NOT_CREATURES = new Set(['smith', 'weaver', 'warrior', 'paladin', 'ranger', 'mage', 'rogue', 'starter', 'legend']);
+const NOT_CREATURES = new Set(['smith', 'weaver', 'tanner', 'warrior', 'paladin', 'ranger', 'mage', 'rogue', 'starter', 'legend']);
 
 /** Rings, necklaces, capes, and spell books. Worn with armor, not part of a plate set. */
 export const TRINKET_SLOTS = new Set(['ring', 'neck', 'cape', 'book']);

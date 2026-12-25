@@ -20,10 +20,15 @@ const SHOT_GAP_MS = 965;
 export const EVADE_GAP_MS = 1300;
 /** How long a fallen hunter lies there before the camera goes to a teammate still fighting. */
 const FALL_MS = 2200;
+/** For somebody watching: the picture draws back as the fighters spread, from this far apart, and never more than so much. */
+const FRAME_FROM = 9;
+const FRAME_MOST = 1.55;
 /** A call to arms stays up this long. */
 const CALL_SHOWN_MS = 15_000;
 /** Falls this close together are one streak. */
 const STREAK_MS = 10_000;
+/** World 1 hears one cheer from a hunter in this long (server/pvpWatch.js). */
+const CHEER_GAP_MS = 2600;
 const STREAKS = { 2: 'Double kill', 3: 'Triple kill' };
 /** Marks the opponent a blow would go to. */
 const AIM_COLOR = 0xffc81f;
@@ -51,6 +56,9 @@ export class Coliseum {
     this.resultsHidden = false;
     /** Somebody is waiting for an opponent: { mode, waiting, needed, until }. */
     this.call = null;
+    /** The matches a hunter may watch now, as World 1 last told them (server/pvpWatch.js), and one that has just begun: { id, names, mode, kind, until }. */
+    this.live = [];
+    this.begun = null;
     /** A duel this hunter is asked to: { id, from, until, span }, and the one they have asked for: { id, name, until }. */
     this.challenged = null;
     this.challenging = null;
@@ -106,6 +114,7 @@ export class Coliseum {
   onStatus(msg) {
     this.traffic = { waiting: msg.waiting || {}, fighting: msg.fighting || {} };
     if (msg.gauntlet) this.keepGauntlet(msg.gauntlet);
+    this.live = msg.live || [];
     this.changed();
   }
 
@@ -174,6 +183,55 @@ export class Coliseum {
     return this.mmo.sendPvp('pvp_challenge_answer', { id: c.id, accept: !!accept });
   }
 
+  /* ------------------------------------------------ watching a match ------------------------------------------------ */
+
+  /** Whether this hunter only watches the match they are in: none of its fighters, seen by nobody, with nothing to do but look and cheer. */
+  get spectating() { return !!this.match?.watching; }
+
+  /** A match between hunters has begun, for those who are free to see it. */
+  onBegun(msg) {
+    if (this.match || this.offer) return;
+    this.begun = { id: msg.match_id, mode: msg.mode, kind: msg.kind, names: msg.names || [[], []], until: clock() + CALL_SHOWN_MS };
+    this.changed();
+  }
+  dropBegun() { this.begun = null; this.changed(); }
+
+  /** Go and watch: a match on the list, or with no id the champions' own bout. */
+  spectate(id = null) {
+    this.begun = null;
+    if (this.game?.voyage) { this.game.hud?.toast?.('Finish your crossing first', 1800); return false; }
+    return this.mmo.sendPvp('pvp_watch', id ? { id } : { show: true });
+  }
+
+  onWatchers(msg) {
+    if (!this.match || msg.match_id !== this.match.id) return;
+    this.match.watchers = msg.n | 0;
+    this.changed();
+  }
+
+  /** From the stands, for one of the teams. World 1 lets a hunter cheer every few seconds. */
+  cheer(team) {
+    if (!this.spectating || !this.cheerReady()) return false;
+    this.cheeredAt = clock();
+    return this.mmo.sendPvp('pvp_cheer', { team });
+  }
+  cheerReady() { return clock() - (this.cheeredAt ?? -Infinity) >= CHEER_GAP_MS; }
+  onCheer(msg) {
+    const m = this.match;
+    if (!m || msg.match_id !== m.id) return;
+    const team = msg.team === 1 ? 1 : 0;
+    // One line for all the cheering, so it never pushes a fall off the screen.
+    m.feed = m.feed.filter((r) => r.kind !== 'cheer');
+    this.note({ kind: 'cheer', who: { name: msg.name || 'A hunter', team } });
+    const g = this.game;
+    g?.audio?.crowd?.(0.7);
+    g?.world?.colosseum?.roar?.(0.75);
+    // Their colours go up over that team's gate, on every screen there.
+    const c = g?.world?.colosseum?.arena;
+    if (c && g.fx?.burst) for (const k of [-1, 0, 1]) this.later((k + 1) * 130, () => g.fx.burst(c.x + k * 7, 8.6 + (k ? 0 : 1.4), c.z + (team ? -21 : 21), [TEAM_COLORS[team], TEAM_COLORS[team], 0xffffff], 22, 4.4, 0.12, 1.1, 3, 1));
+    this.changed();
+  }
+
   onChallenge(msg) {
     if (msg.status === 'sent') this.challenging = { id: msg.id, name: msg.name || 'Hunter', until: clock() + (Number(msg.expires_in) || 30000) };
     else if (this.challenging?.id === msg.id) {
@@ -208,9 +266,10 @@ export class Coliseum {
     // Back in the match this screen was cut off from: what stands on it stays, and World 1 says how it has gone since.
     const held = !!msg.rejoin && this.match?.id === msg.match_id;
     this.lost = null;
-    // A hunter keeps their place on a list while they practise.
-    if (!msg.practice) this.queue = null;
+    // A hunter keeps their place on a list while they practise, or watch.
+    if (!msg.practice && !msg.watching) this.queue = null;
     this.offer = null;
+    this.begun = null;
     this.call = null;
     this.challenged = null;
     this.challenging = null;
@@ -226,6 +285,8 @@ export class Coliseum {
       field: msg.field ? this.vale.begin(msg) : null,
       startsAt: t + (Number(msg.starts_in) || 0) - (Number(msg.ran_for) || 0), suddenAt: msg.field ? Infinity : t + (Number(msg.sudden_in) || 240000), begun: false, sudden: false, count: 0, feed: [], fellAt: 0, result: null,
       friendly: !!msg.friendly, practice: msg.practice || null, gauntlet: msg.gauntlet || null, skills: !!msg.skills, falls: 0, streaks: new Map(), shout: null, watch: null, shrine: null,
+      // Only looking on: `team` is null, and `watch` whom the picture stays with (null for all of them).
+      watching: !!msg.watching, kind: msg.kind || null, watchers: msg.watchers | 0,
     };
     this.pending = [];
     this.struckAt = 0;
@@ -233,6 +294,7 @@ export class Coliseum {
     if (held) this.skills.states.clear();
     else this.skills.begin();
     this.game?.world?.colosseum?.shrine?.();
+    if (msg.watching) this.match.begun = this.match.startsAt <= t;
     if (msg.rejoin) {
       const m = this.match;
       // The gate opened a while ago, and nobody is told so twice.
@@ -248,17 +310,17 @@ export class Coliseum {
     this.changed();
   }
 
-  /** Held at the gate until it opens, or reading how the battle went: the hunter does not move or strike. */
+  /** Held at the gate until it opens, reading how the battle went, or only watching it: the hunter does not move or strike. */
   get blocking() {
     const m = this.match;
-    return !!m && (!!this.lost || clock() < m.startsAt || (!!m.result && !this.resultsHidden));
+    return !!m && (m.watching || !!this.lost || clock() < m.startsAt || (!!m.result && !this.resultsHidden));
   }
   get fighting() {
     const m = this.match;
-    return !!m && m.begun && !m.result;
+    return !!m && m.begun && !m.result && !m.watching;
   }
   /** From the gate to the result, for as long as the hunter stands. */
-  get inBattle() { return !!this.match && !this.match.result && !this.fighter(this.me)?.out; }
+  get inBattle() { return !!this.match && !this.match.watching && !this.match.result && !this.fighter(this.me)?.out; }
   fighter(id) { return this.match?.fighters.get(id) || null; }
 
   /** Where a fighter stands as this screen shows them: { x, y, z }, or null. */
@@ -277,7 +339,7 @@ export class Coliseum {
   foe(reach, { sight = true } = {}) {
     const mmo = this.mmo;
     const p = mmo.game?.player?.pos;
-    if (!p || !mmo.pvpMatchId) return null;
+    if (!p || !mmo.pvpMatchId || this.spectating) return null;
     const plan = this.match?.plan;
     const picked = mmo.game.targeting?.hunter?.id;
     let best = null;
@@ -305,7 +367,7 @@ export class Coliseum {
   pick(id) {
     const f = this.fighter(id);
     const ref = this.game?.remotes?.get?.(REMOTE + id);
-    if (!f || f.out || f.team === this.match.team || !ref) return false;
+    if (!f || f.out || this.spectating || f.team === this.match.team || !ref) return false;
     this.game.targeting?.select?.('hunter', ref);
     this.aimAt = 0;
     this.changed();
@@ -314,7 +376,7 @@ export class Coliseum {
   get picked() {
     const id = String(this.game?.targeting?.hunter?.id || '').replace(/^wv:/, '');
     const f = id && this.fighter(id);
-    return f && !f.out && f.team !== this.match.team && !this.skills.hidden(id) ? id : null;
+    return f && !f.out && !this.spectating && f.team !== this.match.team && !this.skills.hidden(id) ? id : null;
   }
 
   /** Whether another hunter is on this hunter's side: 0 or 1 for their team, null outside a match. */
@@ -329,6 +391,7 @@ export class Coliseum {
     if (msg.max_hp) target.maxHp = msg.max_hp;
     if (msg.defeated && !target.out) {
       target.out = true;
+      target.fellAt = clock();
       if (target.id === this.me) m.fellAt = clock();
       this.note({ kind: 'kill', by: attacker ? { name: attacker.name, team: attacker.team } : null, who: { name: target.name, team: target.team }, ranged: !!msg.ranged, how: hitName(msg) });
       this.callOut(attacker, target);
@@ -457,13 +520,13 @@ export class Coliseum {
     const run = msg.gauntlet;
     if (run && this.mmo.you) this.mmo.you.pvp_gauntlet = run.record;
     if (run && this.gauntlet) Object.assign(this.gauntlet, { record: run.record, run: run.over ? null : { won: run.won, ms: run.ms, until: clock() + RUN_KEPT_MS } });
-    m.result = { ...msg, won: msg.winner === m.team && !mine?.left, mine, at: clock(), exitAt: clock() + (Number(msg.exit_in) || 90000) };
+    m.result = { ...msg, won: m.watching ? null : msg.winner === m.team && !mine?.left, mine, at: clock(), exitAt: clock() + (Number(msg.exit_in) || 90000) };
     this.resultsHidden = false;
     this.fireworks(msg.winner);
     const g = this.game;
     this.later(500, () => {
       g?.audio?.crowd?.(1);
-      if (m.result.won) g?.audio?.victory?.();
+      if (m.result.won || m.watching) g?.audio?.victory?.();
       else g?.audio?.defeat?.();
     });
     this.changed();
@@ -491,12 +554,13 @@ export class Coliseum {
     this.challenged = null;
     this.challenging = null;
     if (!this.match) { this.changed(); return; }
-    if (back && this.mmo.pvpSeatMs && !this.match.result) {
+    // Nobody keeps a place in the stands.
+    if (back && this.mmo.pvpSeatMs && !this.match.result && !this.match.watching) {
       this.lost ||= { until: clock() + this.mmo.pvpSeatMs };
       this.changed();
       return;
     }
-    const over = !!this.match.result;
+    const over = !!this.match.result || this.match.watching;
     this.goHome();
     this.game?.hud?.toast?.(over ? 'The connection was lost.' : 'The connection was lost, and the match with it.', 3200);
   }
@@ -564,29 +628,71 @@ export class Coliseum {
     if (m.field) { if (streak) m.shout = { title: streak, line, team: attacker.team, at: clock() }; return; }
     const size = Number(m.mode?.[0]) || 1;
     const alone = up[m.team] === 1 && target.team === m.team && !this.fighter(this.me)?.out;
-    const title = alone ? `You are the last of ${TEAM_NAMES[m.team]}` : streak || (m.falls === 1 ? 'First blood' : up[1 - m.team] === 1 && target.team !== m.team && size > 1 ? 'One opponent left' : '');
-    if (title) m.shout = { title, line, team: alone ? target.team : attacker ? attacker.team : target.team, at: clock() };
+    const lone = m.watching && size > 1 && up[target.team] === 1 && up[1 - target.team] > 1;
+    const title = lone ? `${TEAM_NAMES[target.team]} is down to one` : m.watching ? streak || (m.falls === 1 ? 'First blood' : '') : alone ? `You are the last of ${TEAM_NAMES[m.team]}` : streak || (m.falls === 1 ? 'First blood' : up[1 - m.team] === 1 && target.team !== m.team && size > 1 ? 'One opponent left' : '');
+    if (title) m.shout = { title, line, team: alone || lone ? target.team : attacker ? attacker.team : target.team, at: clock() };
     if (alone) this.game?.audio?.horn?.();
   }
 
-  /** Teammates still fighting whom a fallen hunter can watch. */
+  /** Whom there is to watch: for a fallen hunter their teammates still fighting, from the stands every fighter still up. */
   mates() {
     const m = this.match;
     if (!m) return [];
+    if (m.watching) return [...m.fighters.values()].filter((f) => !f.left && (!f.out || m.result || clock() - (f.fellAt ?? -Infinity) < FALL_MS) && this.game?.remotes?.get?.(REMOTE + f.id)?.ready);
     return [...m.fighters.values()].filter((f) => f.team === m.team && !f.out && f.id !== this.me && this.game?.remotes?.get?.(REMOTE + f.id)?.ready);
   }
   /** Whom a fallen hunter's camera is with: the teammate they chose, or the first still fighting. */
   watching() {
     const m = this.match;
+    if (m?.watching) return m.eye || this.picture();
     if (!m || m.result || !m.fellAt || clock() - m.fellAt < FALL_MS) return null;
     const mates = this.mates();
     const f = mates.find((x) => x.id === m.watch) || mates[0];
     return f ? this.game.remotes.get(REMOTE + f.id) : null;
   }
-  /** Watch another teammate: a given one, or the next (1) or last (-1) along. */
+  /**
+   * What the picture should be of, from the stands: the fighter it stays with, or the middle of all of them, drawn back
+   * as far as they are apart. A fighter lost to sight is not given away by it: it goes to whoever is left to see.
+   */
+  picture() {
+    const m = this.match;
+    const seen = this.mates().filter((f) => !this.skills.hidden(f.id));
+    const one = m.watch && (seen.find((f) => f.id === m.watch) || (this.mates().some((f) => f.id === m.watch) ? null : seen.find((f) => f.team === m.fighters.get(m.watch)?.team)));
+    if (one) {
+      const r = this.game.remotes.get(REMOTE + one.id);
+      return { id: r.id, name: one.name, x: r.x, y: r.y, z: r.z, yaw: r.yaw, wide: 1 };
+    }
+    if (!seen.length) return m.eye || null;
+    const at = seen.map((f) => this.game.remotes.get(REMOTE + f.id));
+    const [x0, x1] = [Math.min(...at.map((p) => p.x)), Math.max(...at.map((p) => p.x))];
+    const [z0, z1] = [Math.min(...at.map((p) => p.z)), Math.max(...at.map((p) => p.z))];
+    return { id: null, name: '', x: (x0 + x1) / 2, y: Math.min(...at.map((p) => p.y)), z: (z0 + z1) / 2, yaw: 0, wide: Math.min(FRAME_MOST, Math.max(1, Math.hypot(x1 - x0, z1 - z0) / FRAME_FROM)) };
+  }
+  /** The eye goes over to a new picture instead of jumping there. */
+  frameEye(dt) {
+    const m = this.match;
+    const to = this.picture();
+    if (!to) return;
+    const k = m.eye ? Math.min(1, dt * 5) : 1;
+    const from = m.eye || to;
+    m.eye = { ...to };
+    for (const a of ['x', 'y', 'z', 'wide']) m.eye[a] = from[a] + (to[a] - from[a]) * k;
+  }
+  /** How much further back the camera stands than it would behind one hunter (src/main.js). */
+  get draw() { return this.match?.watching && this.match.eye ? this.match.eye.wide : 1; }
+  /** Watch another fighter: a given one, or the next (1) or last (-1) along. From the stands, all of them comes round too. */
   watch(id, step = 0) {
     const m = this.match;
     const mates = this.mates();
+    if (m?.watching) {
+      const all = [null, ...mates.filter((f) => !f.out).map((f) => f.id)];
+      const to = step ? all[(Math.max(0, all.indexOf(m.watch)) + step + all.length) % all.length] : id;
+      if (!all.includes(to)) return false;
+      // The bar pressed again, and the picture is of everybody again.
+      m.watch = !step && to === m.watch ? null : to;
+      this.changed();
+      return true;
+    }
     if (!m?.fellAt || !mates.length) return false;
     const now = Math.max(0, mates.findIndex((x) => x.id === m.watch));
     const f = step ? mates[(now + step + mates.length) % mates.length] : mates.find((x) => x.id === id);
@@ -621,6 +727,7 @@ export class Coliseum {
       for (const p of due) p.fn();
     }
     if (!m) return;
+    if (m.watching) this.frameEye(dt);
     this.skills.frame(dt);
     const left = Math.ceil((m.startsAt - t) / 1000);
     if (left > 0 && left <= 3 && m.count !== left) {
@@ -656,7 +763,7 @@ export class Coliseum {
   /** Who the next blow goes to, looked up a few times a second, with a mark at their feet: bright in reach, dim out of it. */
   frameAim(t) {
     const m = this.match;
-    const on = !!m && m.begun && !m.result && !this.fighter(this.me)?.out;
+    const on = !!m && m.begun && !m.result && !m.watching && !this.fighter(this.me)?.out;
     if (on && t - this.aimAt > 110) {
       this.aimAt = t;
       const reach = this.game.items?.[this.game.sel]?.kind === 'ranged' ? 13 : 4.5;

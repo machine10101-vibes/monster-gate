@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { LEATHER_IDS } from '../src/data/leather.js';
+import { plateIdFor } from '../src/data/plates.js';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MATERIAL_ORDER, MONSTERS, WEAPON_ORDER, corePieces, dropsOf, gearById, setById, weapons, barMetalFor } from '../src/data/catalog.js';
@@ -21,7 +23,8 @@ const RARE = ['quagmawspear', 'quagmawlantern'];
 // Quagmaw is the second of three new den bosses above Velthra; only Grimthresh ranks above her.
 const ABOVE = ['grimthresh', 'cyclopsking', 'magmalord', 'greatsphinx', 'pittyrant', ...GRAND_TYPES, ...GREAT_TYPES];
 const FACTOR = 1.08;
-const quag = GEAR.filter((g) => g.monster === 'quagmaw');
+// The monster's own rack and three sets; its slim rogue set is cut from one of them (tests/three-crafts.test.js).
+const quag = GEAR.filter((g) => g.monster === 'quagmaw' && !g.stalker);
 const forged = quag.filter((g) => !g.found);
 const glow = (m) => { let n = 0; for (let i = 0; i < m.data.length; i++) if (m.data[i] & (1 << 25)) n++; return n; };
 const crafted = (g) => !g.found && Object.keys(g.recipe || {}).length > 0;
@@ -43,17 +46,18 @@ test('Quagmaw and the Boglings drop parts with models', () => {
   assert.equal(MONSTERS.find((m) => m.id === 'bogling').level, 200);
 });
 
-test('a full weapon rack and three armour sets are forged from those parts and the bars for their level', () => {
+test('a full weapon rack and three armour sets are forged from those parts and the bars, or the leather and plates, for their level', () => {
   const types = new Set(weapons('quagmaw').map((g) => g.wtype));
   for (const t of WEAPON_ORDER.filter((w) => w !== 'twoaxe')) assert.ok(types.has(t), `a Quagmaw ${t}`);
   assert.ok(forged.length >= 11 + 1 + 16 + 1);
   for (const g of forged) {
     assert.ok(g.id.startsWith('quag'), g.id);
     assert.ok(crafted(g), `${g.id} is crafted`);
-    // Its own parts, and the metal bars every forged monster piece takes for its level.
-    const bar = barMetalFor(g.reqSmith).barId;
+    // Its own parts, and the metal every monster piece takes for its level: bars at the forge, plates and leather for leather armor, cloth for cloth armor.
+    const metal = barMetalFor(g.reqSmith);
+    const bar = g.light ? plateIdFor(metal.id) : g.tailored ? Object.keys(g.recipe).find((k) => k.endsWith('_cloth')) : metal.barId;
     assert.ok(g.recipe[bar] > 0, `${g.id} takes ${bar}`);
-    for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat) || mat === bar, `${g.id} needs ${mat}`);
+    for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat) || mat === bar || (g.light && LEATHER_IDS.includes(mat)), `${g.id} needs ${mat}`);
   }
   for (const id of SETS) {
     assert.ok(setById(id), id);
@@ -71,7 +75,7 @@ test('a full weapon rack and three armour sets are forged from those parts and t
 
 // Armour values are small, so a plain x1.08 can round to Skyrend's x1.04: armour is also at least Velthra's + 2.
 test('every Quagmaw piece is the matching Velthra piece times 1.08, rounded up (armour at least two over), and strictly stronger', () => {
-  const velth = GEAR.filter((g) => g.monster === 'velthra' && crafted(g));
+  const velth = GEAR.filter((g) => g.monster === 'velthra' && !g.stalker && crafted(g));
   const setOf = { velthraset: 'quagmawset', velthraleather: 'quagmawleather', velthracloth: 'quagmawcloth' };
   let pairs = 0;
   for (const v of velth) {

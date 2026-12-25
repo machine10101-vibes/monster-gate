@@ -1922,6 +1922,25 @@ ART.weaving = draw((p, line) => {
   p(15, 1, 'y');
 });
 
+ART.leatherworking = draw((p, line) => {
+  // A tanned hide, legs and all, with an awl laid across it.
+  line(3, 3, 12, 3, 'B');
+  for (let y = 4; y <= 12; y++) {
+    const w = [6, 5, 4, 4, 4, 4, 5, 6, 6][y - 4];
+    line(8 - w, y, 7 + w, y, 'b');
+  }
+  line(2, 13, 4, 13, 'B');
+  line(11, 13, 13, 13, 'B');
+  line(6, 4, 9, 4, 'y');
+  line(5, 12, 10, 12, 'B');
+  line(4, 6, 4, 10, 'B');
+  line(11, 6, 11, 10, 'B');
+  line(4, 14, 10, 8, 'l');
+  line(11, 7, 13, 5, 'r');
+  line(12, 7, 14, 5, 'r');
+  p(10, 8, 'y');
+});
+
 ART.fletching = draw((p, line) => {
   line(3, 13, 11, 5, 'B');
   line(4, 12, 12, 4, 'b');

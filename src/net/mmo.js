@@ -632,6 +632,9 @@ export class MmoClient {
     if (msg.type === 'pvp_gauntlet') { this.coliseum.onGauntlet(msg); return; }
     if (msg.type === 'pvp_away' || msg.type === 'pvp_back') { this.coliseum.onAway(msg); return; }
     if (msg.type === 'pvp_call') { this.mountPvpBoard(); this.coliseum.onCall(msg); return; }
+    if (msg.type === 'pvp_on') { this.mountPvpBoard(); this.coliseum.onBegun(msg); return; }
+    if (msg.type === 'pvp_watchers') { this.coliseum.onWatchers(msg); return; }
+    if (msg.type === 'pvp_cheer') { this.coliseum.onCheer(msg); return; }
     if (msg.type === 'pvp_challenged') { this.mountPvpBoard(); this.coliseum.onChallenged(msg); return; }
     if (msg.type === 'pvp_challenge') { this.mountPvpBoard(); this.coliseum.onChallenge(msg); return; }
     if (msg.type === 'pvp_again') { this.coliseum.onAgain(msg); return; }
@@ -649,8 +652,8 @@ export class MmoClient {
       return;
     }
     if (msg.type === 'pvp_match_start') {
-      // Practice does not take a hunter off the list they are waiting on.
-      if (!msg.practice) this.pvpQueueMode = null;
+      // Neither practice nor watching takes a hunter off the list they are waiting on.
+      if (!msg.practice && !msg.watching) this.pvpQueueMode = null;
       this.pvpProposalId = null;
       this.pvpMatchId = msg.match_id;
       this.pvpTeam = msg.team;
@@ -705,6 +708,7 @@ export class MmoClient {
     }
     if (msg.type === 'pvp_match_end') {
       const wasIn = !!this.pvpMatchId;
+      const unseen = !this.coliseum.match?.result;
       if (wasIn) this.game?.leavePvpArenaFromServer?.(msg);
       this.pvpMatchId = null;
       this.pvpTeam = null;
@@ -715,6 +719,7 @@ export class MmoClient {
       this.game?.syncPvpRank?.();
       // Home before the end: how it came out reaches the hunter here, since they never see the results.
       if (!wasIn && msg.practice) toast(this.game, 'You were away too long, and the champions have gone in.', 3600);
+      else if (msg.watched) { if (msg.reason === 'over' && unseen) toast(this.game, 'The hunters have gone home, and the match with them.', 3200); }
       else if (!wasIn) toast(this.game, msg.won ? 'Your team won in the Colosseum.' : 'Your team fell in the Colosseum.', 3200);
       else if (msg.reason === 'left') toast(this.game, 'You left the Colosseum. Your team is still fighting.', 3200);
       this.updatePvpBoard();
@@ -981,6 +986,7 @@ export class MmoClient {
       this.pvpDuels = msg.pvp_duels === true;
       this.pvpPractice = msg.pvp_practice === true;
       this.pvpGauntlet = msg.pvp_gauntlet === true;
+      this.pvpWatch = msg.pvp_watch === true;
       // How long World 1 keeps a fighter's place when their connection is lost, and whether it kept this hunter's.
       this.pvpSeatMs = Number(msg.pvp_seat_ms) || 0;
       const seated = this.coliseum.onWelcome(msg.pvp_seat || null, msg);

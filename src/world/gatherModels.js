@@ -7,8 +7,10 @@ import { METALS } from '../data/metals.js';
 import { SPECIAL_ORE_LIST } from '../data/specialOres.js';
 import { PRECIOUS_LIST } from '../data/preciousMetals.js';
 import { arrowIdFor, headIdFor } from '../data/fletching.js';
+import { plateIdFor } from '../data/plates.js';
 import { ESSENCE_GRADES } from '../data/enchanting.js';
 import { GRAND_FLASKS } from '../data/grandGear.js';
+import { LEATHER_MODELS } from './leatherModels.js';
 import { TEXTILE_MODELS } from './textileModels.js';
 import { bottleHeight, paintPotion, potionStyle } from './potionModels.js';
 import { arrowVoxels, featherVoxels, headVoxels, shaftVoxels } from './arrowPartModels.js';
@@ -973,6 +975,7 @@ const GOODS_MODELS = {
   bloodthorn_sap: () => potionBottle('bloodthorn_sap'),
   ...Object.fromEntries(METALS.map((m) => [m.barId, () => ingot(m)])),
   ...Object.fromEntries(PRECIOUS_LIST.map((p) => [p.bar, () => ingot(p)])),
+  ...Object.fromEntries(METALS.map((m) => [plateIdFor(m.id), () => plateStack(m)])),
   ...Object.fromEntries(METALS.flatMap((m) => [
     [headIdFor(m.id), () => headVoxels(m)],
     [arrowIdFor(m.id), () => arrowVoxels(m)],
@@ -984,6 +987,7 @@ const GOODS_MODELS = {
   arrow_shaft: () => shaftVoxels(WOOD.birch, 'birch'),
   quiver: quiverModel,
   ...TEXTILE_MODELS,
+  ...LEATHER_MODELS,
   __debug_pouch: trophyPouch,
   ...Object.fromEntries(ESSENCE_GRADES.map((e) => [e.id, () => essenceCrystal(e.hi, e.lo, e.grade)])),
 };
@@ -1077,6 +1081,50 @@ function ingot(metal) {
     }
   }
   return [M, 0.025, L + 1, 0, W + 1];
+}
+
+/**
+ * Metal plates (src/data/plates.js): three of them stood one behind another, beaten to a curve, their corners cut, a
+ * rolled rim round each and a hole in every corner to sew it on by.
+ */
+function plateStack(metal) {
+  const hi = metal.theme.plateHi;
+  const lo = metal.theme.plateLo;
+  const mid = metal.theme.plate ?? mix(hi, lo, 0.5);
+  const seed = 70 + metal.id.length * 5;
+  const W = 9;
+  const H = 21;
+  const M = new VoxelModel(32, H + 4, 28);
+  const one = (cx, z0, top, s) => {
+    for (let y = 0; y < top; y++) for (let x = -W; x <= W; x++) {
+      const du = W - Math.abs(x);
+      const dv = Math.min(y, top - 1 - y);
+      if (du + dv < 3) continue;
+      // Bowed round the body it will sit on, and leaning back a little.
+      const z = z0 + Math.round((x * x) / 22 + y * 0.18);
+      const rim = du === 0 || dv === 0 || du + dv === 3;
+      const hole = Math.abs(du - 3) + Math.abs(dv - 3) === 0;
+      const rivet = Math.abs(du - 3) <= 1 && Math.abs(dv - 3) <= 1;
+      const dent = Math.sin(x * 0.8 + s) * Math.sin(y * 0.9 + s * 2);
+      const ridge = x === 0 && dv > 4;
+      let c = mix(mid, hi, 0.3 + 0.3 * dent + (x < 0 ? 0.22 : -0.12));
+      let glow = false;
+      if (rim) c = mix(hi, 0xffffff, 0.3);
+      else if (du === 1 || dv === 1) c = mix(mid, lo, 0.45);
+      else if (hole) c = mix(lo, 0x000000, 0.7);
+      else if (rivet) c = mix(mid, lo, 0.25);
+      else if (ridge) c = mix(hi, 0xffffff, 0.2);
+      if (metal.id === 'rune' && !rim && dv > 5 && Math.abs(x) + Math.abs(y - top / 2) < 4.5 && Math.abs(x) + Math.abs(y - top / 2) > 2.4) { c = 0xd8c8ff; glow = true; }
+      if (metal.id === 'dragonite' && !rim && du > 1 && dv > 1 && dent < -0.8) { c = 0xff7a1a; glow = true; }
+      M.set(cx + x, y, 25 - z, J(c, x + 9, y, z, seed + s, 0.03), glow);
+      M.set(cx + x, y, 24 - z, J(mix(lo, mid, 0.3), x + 9, y, z, seed + s, 0.03));
+      if (rim) M.set(cx + x, y, 26 - z, J(mix(hi, 0xffffff, 0.15), x + 9, y, z, seed + s, 0.03));
+    }
+  };
+  one(20, 15, H + 2, 3);
+  one(16, 9, H, 2);
+  one(11, 3, H - 3, 1);
+  return [M, 0.045, 15.5, 0, 16];
 }
 
 function quiverModel() {
