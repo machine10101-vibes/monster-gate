@@ -23,7 +23,9 @@ import { arrowXp } from '../src/data/fletching.js';
 import { ENCHANTS, applyXp, essenceCost } from '../src/data/enchanting.js';
 import { disenchantRange, disenchantXp, DISENCHANT_MS } from '../src/data/disenchant.js';
 import { SHEEP_LIST, WOOL_PER_CLOTH, shearChance, shearSwingTime, spinXp, weaveXp } from '../src/data/weaving.js';
-import { ARROWS_PER_STEP, FLETCH_STEP_MS, SPIN_STEP_MS, WEAVE_STEP_MS } from '../src/systems/craftWork.js';
+import { HIDES_PER_LEATHER, HIDE_LIST } from '../src/data/leather.js';
+import { DROPS } from '../src/data/catalog.js';
+import { ARROWS_PER_STEP, FLETCH_STEP_MS, SPIN_STEP_MS, TAN_STEP_MS, WEAVE_STEP_MS } from '../src/systems/craftWork.js';
 import { SMITHING_UNIT_MS } from '../src/ui/smithingQueue.js';
 import { NODE_RESPAWN } from '../server/content.js';
 import { CARVING_XP, PACE_GROWTH, ROLL_STAMINA, buryXp, killXp, rollXp } from '../src/data/skillXp.js';
@@ -62,6 +64,22 @@ const SPIN_S = SPIN_STEP_MS / 1000;
 const WEAVE_S = WEAVE_STEP_MS / 1000;
 /** Sheep in a flock: a shorn one waits out its fleece while the others are worked, like rocks in a seam. */
 export const FLOCK_SHEEP = 7;
+
+const TAN_S = TAN_STEP_MS / 1000;
+/**
+ * The beast each hide is hunted from, and the seconds to find, fight and loot one. A cow stands in a herd and never
+ * fights back; a boar is quick too; a croc, a giant and a demon take longer than most, and a rex longer still.
+ */
+const HIDE_KILLS = {
+  cow: ['cow', 10], boar: ['boar', 15], wolf: ['timberwolf', KILL_S], croc: ['oasiscroc', 45], rex: ['trex', 75],
+  giant: ['cyclopsbrute', 45], hell: ['hellbrute', 45],
+};
+/** Seconds of hunting per hide: the kill over the hides it leaves, on average. */
+export function hideS(h) {
+  const [type, kill] = HIDE_KILLS[h.id];
+  const d = DROPS[type].find((x) => x.id === h.hide);
+  return kill / (d.chance * (d.qty[0] + d.qty[1]) / 2);
+}
 
 const withBank = (s) => s + BANK_TRIP_S / BAG_RUN;
 const rockOf = (ore) => Object.values(ROCKS).find((r) => r.ore === ore);
@@ -139,6 +157,9 @@ export const SKILLS = {
     const of = { ...s, xp };
     return { key: s.id, how: `${s.word} cloth`, s: WOOL_PER_CLOTH * shearS(s, L) + active, active, xp: WOOL_PER_CLOTH * (xp + spinXp(of)) + weaveXp(of), unlock: s.level };
   }),
+  // Hunt the hides a piece of leather takes and tan them. Crafting the leather into armor is extra on top.
+  leatherworking: (L, xpOf) => HIDE_LIST.filter((h) => h.level <= L).map((h) => (
+    { key: h.id, how: `${h.word} leather`, s: withBank(HIDES_PER_LEATHER * hideS(h)) + TAN_S, active: TAN_S, xp: xpOf(h.id, h.xp), unlock: h.level })),
   // Forge gear of the enchantment's level, disenchant it for essence, bind the best enchantment learned.
   enchanting: (L) => {
     const e = ENCHANTS.filter((x) => x.level <= L).sort((a, b) => b.level - a.level)[0];

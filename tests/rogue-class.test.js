@@ -129,7 +129,8 @@ test('a new Rogue is handed a dagger and a suit of dark leather', () => {
   assert.ok(painterFor('footpad'), 'the footpad set is drawn');
   const leather = SETS.filter((s) => s.tier === 'leather');
   assert.ok(leather.length > 10);
-  for (const s of leather) assert.match(s.role, /Rogue/, `${s.id} is Rogue armor`);
+  // Every leather set suits a rogue but the Strider sets, which a leatherworker cuts for rangers.
+  for (const s of leather) assert.match(s.role, s.id.endsWith('strider') ? /^Ranger$/ : /Rogue/, `${s.id} is ${s.role} armor`);
 });
 
 test('there is a dagger in every metal and from every monster line that has a one-handed hammer', () => {

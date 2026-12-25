@@ -15,7 +15,7 @@ import { sanitizeStatOverrides } from '../../supabase/functions/_shared/statBoun
 import { instanceById, instanceLevel, bestiaryTuning } from '../data/instances.js';
 import { monsterHitDamage, monsterHp } from '../data/combatStats.js';
 import { itemBound, tradeInfo } from '../data/market.js';
-import { killXp } from '../data/skillXp.js';
+import { harmlessPay, killXp } from '../data/skillXp.js';
 import { relicSource } from '../data/instanceRelicLoot.js';
 import { craftSkillLabel } from '../data/bowyer.js';
 import { activityPlace, applySpawnEdits, createMonsters, STATS } from '../../server/content.js';
@@ -80,7 +80,7 @@ const BOSS_DENS = [
 
 const ARMOR_SLOT_ORDER = ['helm', 'chest', 'arms', 'legs', 'boots', 'shield', 'book', 'quiver', 'neck', 'ring', 'cape', 'mount'];
 const GOODS_GROUPS = [
-  ['ore', 'Ores'], ['bar', 'Bars'], ['log', 'Logs'], ['fish', 'Fish'], ['arrow', 'Arrows'], ['part', 'Fletching parts'], ['textile', 'Wool, cloth and fur'],
+  ['ore', 'Ores'], ['bar', 'Bars'], ['plate', 'Metal plates'], ['log', 'Logs'], ['fish', 'Fish'], ['arrow', 'Arrows'], ['part', 'Fletching parts'], ['textile', 'Wool, cloth and fur'], ['leather', 'Leather'],
   ['potion', 'Potions'], ['essence', 'Essences'], ['bones', 'Bones'],
 ];
 const STARTER_TOOLS = new Set(['pick', 'axe', 'torch', 'stone']);
@@ -280,8 +280,8 @@ function build(doc) {
       desc: [m.desc, m.lore].filter(Boolean).join('\n\n'),
       facts: [['Level', level], ['Health', hp], ['Hit before defense', hit], ['Base damage', stats.dmg],
         ['Speed', stats.speed || 2.8], ['Respawn timer', `${Math.max(5, stats.respawn || 30)} s`],
-        ['World 1 gold', stats.passive ? '1–2' : Math.max(2, level * 5)],
-        ['World 1 kill XP', Math.round(boostedXp(stats.passive ? 3 : killXp(level)))],
+        ['World 1 gold', stats.passive ? harmlessPay(id).gold.join('–') : Math.max(2, level * 5)],
+        ['World 1 kill XP', Math.round(boostedXp(stats.passive ? harmlessPay(id).xp : killXp(level)))],
         ['Solo gold', id === 'orcscout' ? gold + ' (72%)' : gold], ['Temper', m.temper], ['Style', m.style], ['Habitat', m.habitat], ['Spawn points', total]],
       links: [
         { title: 'Drops', rows: dropsOf(id).map((x) => partRow(x.id, [pct(x.chance), qtyText(x.qty)].filter(Boolean).join(' '))) },

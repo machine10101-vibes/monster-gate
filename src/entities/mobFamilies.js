@@ -2,6 +2,7 @@ import * as beasts from './beastAI.js';
 import * as pirates from './pirateAI.js';
 import * as desert from './desertAI.js';
 import * as forest from './forestAI.js';
+import * as farm from './farmAI.js';
 import * as grandiose from './grandioseAI.js';
 import * as hollow from './hollowAI.js';
 import * as barrow from './barrowAI.js';
@@ -35,7 +36,7 @@ import { GRAND_FAMILIES } from './grand/index.js';
  *   animate(m, dt, ctx) -> { rootY, rootX }
  *   dead(m, dt, ctx)
  */
-export const FAMILIES = [beasts, pirates, desert, forest, grandiose, hollow, barrow, belfry, briar, aerie, fen, sheaf, demons, basin, cove, court, delve, fold, emberdeep, thrones, lords, hellmaw, tomb, great, ...GRAND_FAMILIES];
+export const FAMILIES = [beasts, pirates, desert, forest, farm, grandiose, hollow, barrow, belfry, briar, aerie, fen, sheaf, demons, basin, cove, court, delve, fold, emberdeep, thrones, lords, hellmaw, tomb, great, ...GRAND_FAMILIES];
 
 export const FAMILY_BY_TYPE = new Map();
 export const FAMILY_DEFS = {};

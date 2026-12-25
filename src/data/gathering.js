@@ -5,6 +5,8 @@ import { PRECIOUS_LIST, preciousBarGood, preciousOreGood, preciousRock, precious
 import { SKILL_RATES, defenseReduction, hitChance, spiritMana, staminaHp, staminaPool, strengthMultiplier } from './combatStats.js';
 import { ARROW_IDS, HEAD_IDS, arrowLevel, fletchingGoods, topArrowMetal } from './fletching.js';
 import { CLOTH_IDS, FLEECE_IDS, FUR_IDS, SHEEP, WOOL_IDS, shearChance, topCloth, weavingGoods, weavingUnlocks } from './weaving.js';
+import { PLATE_IDS, plateGoods } from './plates.js';
+import { LEATHER_IDS, leatherGoods, leatherUnlocks, topLeather } from './leather.js';
 import { ENCHANTS, ESSENCE_GRADES, enchantUnlocks, topEnchant } from './enchanting.js';
 import { GRAND_FLASKS } from './grandGear.js';
 import { BUILT_IN_XP } from '../../supabase/functions/_shared/statBounds.js';
@@ -41,7 +43,7 @@ export function levelForXp(xp, skill) {
   return lvl;
 }
 
-export const SKILL_ORDER = ['strength', 'agility', 'stamina', 'attack', 'defense', 'spirit', 'mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking', 'fletching', 'weaving', 'enchanting'];
+export const SKILL_ORDER = ['strength', 'agility', 'stamina', 'attack', 'defense', 'spirit', 'mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking', 'fletching', 'weaving', 'leatherworking', 'enchanting'];
 
 /** A share as a percent for the skill pages: 0.003 -> "0.3", 0.01 -> "1". */
 const pct = (share) => String(Math.round(share * 1000) / 10);
@@ -145,6 +147,14 @@ export const LEVEL_SKILLS = {
     blurb: 'Shear sheep for fleece, then open the Weaving menu to spin it into wool, weave the wool into cloth and tailor cloth into mage robes, hats, gloves and capes. Monster pelts cure into fur the same way. The Weaving Trainer in Oakhollow teaches each pattern, for gold.',
     effect: (lvl) => `Cloth up to ${topCloth(lvl).word} · ${Math.round(shearChance(SHEEP.meadow, lvl) * 100)}% meadow shearing chance`,
     get unlocks() { return weavingUnlocks(); },
+  },
+  leatherworking: {
+    id: 'leatherworking',
+    name: 'Leatherworking',
+    color: '#c98a4e',
+    blurb: 'Hunt cows and wilder beasts for their hides, then open the Leatherworking menu to tan the hides into leather and craft the leather into armor for rangers and rogues. The Leatherman Trainer in Oakhollow teaches each blueprint, for gold.',
+    effect: (lvl) => `Tans up to ${topLeather(lvl).word.toLowerCase()}`,
+    get unlocks() { return leatherUnlocks(); },
   },
   enchanting: {
     id: 'enchanting',
@@ -566,6 +576,8 @@ Object.assign(GOODS, {
   ...Object.fromEntries(PRECIOUS_LIST.flatMap((p) => [preciousOreGood(p), preciousBarGood(p)]).map((g) => [g.id, g])),
   ...fletchingGoods(),
   ...weavingGoods(),
+  ...leatherGoods(),
+  ...plateGoods(),
   feather: { id: 'feather', name: 'Feather', desc: 'Plucked from a chicken. One feather fletches one arrow.', price: 2, kind: 'part' },
   birch_shaft: { id: 'birch_shaft', name: 'Birch arrow shaft', desc: 'Shaved from a birch log with the carving knife. One log makes fifteen. Fletch it with a feather and an arrowhead at the Fletching menu.', price: 1, kind: 'part', wood: 'birch' },
   oak_shaft: { id: 'oak_shaft', name: 'Oak arrow shaft', desc: 'Shaved from an oak log with the carving knife. One log makes fifteen. Fletch it with a feather and an arrowhead at the Fletching menu.', price: 2, kind: 'part', wood: 'oak' },
@@ -584,10 +596,10 @@ const ORE_IDS = METALS.filter((m) => m.ore).map((m) => m.oreId);
 const BAR_IDS = METALS.map((m) => m.barId);
 export const GOODS_ORDER = [
   ...ORE_IDS, 'coal', ...PRECIOUS_LIST.map((p) => p.ore),
-  ...BAR_IDS, ...PRECIOUS_LIST.map((p) => p.bar),
+  ...BAR_IDS, ...PRECIOUS_LIST.map((p) => p.bar), ...PLATE_IDS,
   'feather', 'birch_shaft', 'oak_shaft', 'maple_shaft', ...HEAD_IDS, ...ARROW_IDS,
   ...FISH_GOODS, 'burnt_fish', 'bones', 'raptorwhistle', 'beetlewhistle', 'potion_medium', 'potion_large', 'potion_great', ...Object.keys(GRAND_FLASKS), ...TREE_LIST.map((t) => t.log), 'bloodthorn_sap',
-  ...FLEECE_IDS, ...WOOL_IDS, ...CLOTH_IDS, ...FUR_IDS,
+  ...FLEECE_IDS, ...WOOL_IDS, ...CLOTH_IDS, ...FUR_IDS, ...LEATHER_IDS,
   ...ESSENCE_GRADES.map((e) => e.id),
 ];
 

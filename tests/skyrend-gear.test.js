@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { LEATHER_IDS } from '../src/data/leather.js';
+import { plateIdFor } from '../src/data/plates.js';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MATERIAL_ORDER, MONSTERS, WEAPON_ORDER, corePieces, dropsOf, gearById, setById, weapons, barMetalFor } from '../src/data/catalog.js';
@@ -22,7 +24,8 @@ const RARE = ['skyrendglaive', 'skyrendeye'];
 const FACTOR = 1.04;
 // The round-2 monsters forged above Skyrend.
 const ABOVE = new Set(['quagmaw', 'grimthresh', 'cyclopsking', 'magmalord', 'greatsphinx', 'pittyrant', ...GRAND_TYPES, ...GREAT_TYPES]);
-const skyr = GEAR.filter((g) => g.monster === 'skyrend');
+// The monster's own rack and three sets; its slim rogue set is cut from one of them (tests/three-crafts.test.js).
+const skyr = GEAR.filter((g) => g.monster === 'skyrend' && !g.stalker);
 const forged = skyr.filter((g) => !g.found);
 const glow = (m) => { let n = 0; for (let i = 0; i < m.data.length; i++) if (m.data[i] & (1 << 25)) n++; return n; };
 
@@ -43,17 +46,18 @@ test('Skyrend and the Stormfledglings drop parts with models', () => {
   assert.equal(MONSTERS.find((m) => m.id === 'stormfledgling').level, 190);
 });
 
-test('a full weapon rack and three armour sets are forged from those parts and the bars for their level', () => {
+test('a full weapon rack and three armour sets are forged from those parts and the bars, or the leather and plates, for their level', () => {
   const types = new Set(weapons('skyrend').map((g) => g.wtype));
   for (const t of WEAPON_ORDER.filter((w) => w !== 'twoaxe')) assert.ok(types.has(t), `a Skyrend ${t}`);
   assert.ok(forged.length >= 11 + 1 + 16 + 1);
   for (const g of forged) {
     assert.ok(g.id.startsWith('skyr'), g.id);
     assert.ok(!g.found && Object.keys(g.recipe).length > 0, `${g.id} is crafted`);
-    // Its own parts, and the metal bars every forged monster piece takes for its level.
-    const bar = barMetalFor(g.reqSmith).barId;
+    // Its own parts, and the metal every monster piece takes for its level: bars at the forge, plates and leather for leather armor, cloth for cloth armor.
+    const metal = barMetalFor(g.reqSmith);
+    const bar = g.light ? plateIdFor(metal.id) : g.tailored ? Object.keys(g.recipe).find((k) => k.endsWith('_cloth')) : metal.barId;
     assert.ok(g.recipe[bar] > 0, `${g.id} takes ${bar}`);
-    for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat) || mat === bar, `${g.id} needs ${mat}`);
+    for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat) || mat === bar || (g.light && LEATHER_IDS.includes(mat)), `${g.id} needs ${mat}`);
   }
   for (const id of SETS) {
     assert.ok(setById(id), id);

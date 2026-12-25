@@ -13,7 +13,7 @@ import { esc } from './view.js';
 import { MONSTERS } from '../data/catalog.js';
 import { INSTANCES, instanceAt, scaleToInstance } from '../data/instances.js';
 import { monsterHitDamage, monsterHp } from '../data/combatStats.js';
-import { killXp } from '../data/skillXp.js';
+import { harmlessPay, killXp } from '../data/skillXp.js';
 import { STATS, createMonsters } from '../../server/content.js';
 import {
   INSTANCE_LEVEL, boostXp, cleanInstances, describeStatChanges, effectiveStatLayer, sanitizeStatOverrides,
@@ -50,7 +50,7 @@ export function previewRow(type, top, to, layer, rate = 1) {
     level: t.level,
     hp: monsterHp(s.hp * t.hpMul),
     blow: monsterHitDamage(s.dmg * t.blowMul, t.level),
-    xp: Math.round(boostXp(STATS[type].passive ? 3 : killXp(t.level), rate)),
+    xp: Math.round(boostXp(STATS[type].passive ? harmlessPay(type).xp : killXp(t.level), rate)),
     gold: STATS[type].passive ? null : Math.max(2, 5 * t.level),
   });
   const same = { level: s.level, hpMul: 1, blowMul: 1 };

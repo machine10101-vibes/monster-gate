@@ -44,7 +44,8 @@ const tier = (g) => setById(g.set)?.tier;
 
 test('each den forges plate, leather and cloth of five pieces each, and a shield', () => {
   for (const d of DENS) {
-    assert.deepEqual(SETS.filter((s) => s.monster === d.boss).map((s) => s.id).sort(), Object.values(d.sets).sort());
+    // Its slim rogue set is cut from the leather (tests/three-crafts.test.js).
+    assert.deepEqual(SETS.filter((s) => s.monster === d.boss && !s.id.endsWith('stalker')).map((s) => s.id).sort(), Object.values(d.sets).sort());
     for (const [kind, id] of Object.entries(d.sets)) {
       const set = setById(id);
       assert.equal(set.tier, kind, id);
@@ -109,14 +110,14 @@ test('each den forges six weapons, held and swung as their kind is', () => {
   }
 });
 
-test('recipes take only the den\'s own parts and smithed bars, and the boss\'s part goes into the best of it', () => {
+test('recipes take only the den\'s own parts and smithed bars (plates and leather for light armor), and the boss\'s part goes into the best of it', () => {
   for (const d of DENS) {
     assert.ok(MONSTER_SMITH[d.boss] > 0);
-    const forged = GEAR.filter((g) => g.monster === d.boss && !g.found);
+    const forged = GEAR.filter((g) => g.monster === d.boss && !g.found && !g.stalker);
     assert.equal(forged.length, 15 + 1 + 6, `${d.boss}: three sets, a shield, six weapons`);
     for (const g of forged) {
       const mats = Object.keys(g.recipe);
-      for (const mat of mats) assert.ok(d.parts.includes(mat) || /_bar$/.test(mat), `${g.id} needs ${mat}`);
+      for (const mat of mats) assert.ok(d.parts.includes(mat) || (g.light ? /_(plate|leather)$/ : g.tailored ? /_cloth$/ : /_bar$/).test(mat), `${g.id} needs ${mat}`);
       assert.ok(mats.some((mat) => d.parts.includes(mat)), `${g.id} takes a part from the den`);
       for (const n of Object.values(g.recipe)) assert.ok(Number.isInteger(n) && n > 0, g.id);
       if (g.type === 'weapon' || ['chest', 'shield'].includes(g.slot)) assert.ok(g.recipe[d.prime] > 0, `${g.id} takes ${MATERIALS[d.prime].name}`);
