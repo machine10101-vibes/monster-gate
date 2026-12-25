@@ -51,11 +51,12 @@ const AIRBORNE = /leap|jump|pounce|^air|ascend|descend|fly|dive|vault|lunge/i;
  * One that goes on its toes (a cat's hind leg, a dog's, a bird's) has `toes` as well: a joint at the end of the foot, which
  * lies `toe` before the ankle and `ball` off the ground. The long bone of the foot leans over it, `lean` more than it
  * was carved (the pose may set that on the leg as it goes: less than 0 brings the hock down to the ground), and the toes
- * stay flat until they leave it. `heels` is false for what never comes down on its heel.
+ * stay flat until they leave it; `hang` is how far they hang down as they are carried through (1 for a paw, less for long
+ * toes that would catch on the ground). `heels` is false for what never comes down on its heel.
  *
  * A pose that has one of the legs in hand itself (a stamp, a buck) says so with `held` on it, 0 to 1.
  */
-export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, stay = [0.64, 0.36], beats = BEATS[legs.length] || BEATS[2], roll = 1, ball = 0.7, heels = true, tread = null, air = AIRBORNE, busy = BUSY }) {
+export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, stay = [0.64, 0.36], beats = BEATS[legs.length] || BEATS[2], roll = 1, ball = 0.7, heels = true, hang = 1, tread = null, air = AIRBORNE, busy = BUSY }) {
   model.root.updateMatrixWorld(true);
   const rootInv = new THREE.Matrix4().copy(model.root.matrixWorld).invert();
   const all = legs.map(({ hip, knee, foot, toes = null, bend = 1, toe, heel, sole }) => {
@@ -85,7 +86,7 @@ export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, sta
   });
   const hipHigh = all.reduce((s, L) => s + L.hip.getWorldPosition(_v).applyMatrix4(rootInv).y, 0) / all.length;
   model.feet = all.map((L) => L.foot);
-  model.walk = { legs: all, hipHigh, lift, soft, stride, stay, beats, roll, heels, tread, air, busy, phase: 0, rate: 0, run: 0, pace: 0, speed: 0, going: false, drop: 0, free: 0, laid: false };
+  model.walk = { legs: all, hipHigh, lift, soft, stride, stay, beats, roll, heels, hang, tread, air, busy, phase: 0, rate: 0, run: 0, pace: 0, speed: 0, going: false, drop: 0, free: 0, laid: false };
   model.settle = settleFeet;
   return model;
 }
@@ -317,7 +318,7 @@ export function settleFeet(m, dt) {
       L.y = lerp(L.fy, g, e) + sin(L.u ** 0.8 * PI) * W.lift * reach * far * (1 + 0.5 * W.run);
       // Off the toes, and heel first coming down.
       tip = (L.u < 0.45 ? 0.95 * cos((L.u / 0.45) * PI * 0.5) : W.heels ? -0.34 * sin(((L.u - 0.45) / 0.55) * PI) : 0) * far;
-      L.curl = sin(min(1, L.u * 1.25) * PI) ** 2 * 0.8 * far;
+      L.curl = sin(min(1, L.u * 1.25) * PI) ** 2 * 0.8 * far * W.hang;
       if (L.u >= 1) {
         L.y = g;
         if (going) W.tread?.(m, L, W);
@@ -372,7 +373,7 @@ export function settleFeet(m, dt) {
     target(L);
     _v.copy(_w).applyMatrix4(_inv.invert()).sub(L.hip.position);
     bendLeg(L, _v);
-    if (legs.length === 2 && L.bend > 0) {
+    if (legs.length === 2 && L.bend > 0 && !L.toes) {
       // The shin can lean only so far over a flat foot: then the heel has to come up.
       const shin = _e.setFromQuaternion(_qx.copy(_r).invert().multiply(_hipQ).multiply(_kneeQ), 'YXZ').x + L.lowerLean;
       L.over = clamp((shin - 0.56) * 0.9 + L.over * 0.6, 0, 0.95);
@@ -387,6 +388,6 @@ export function settleFeet(m, dt) {
     const mine = _p.copy(_r).multiply(level);
     mine.premultiply(_qx.copy(h).multiply(L.knee.quaternion).invert());
     L.foot.quaternion.slerp(mine, hold);
-    if (L.toes) L.toes.quaternion.slerp(_qx.setFromEuler(_e.set(L.curl - L.roll * (L.u < 1 ? 0.4 : 1) - L.lean, 0, 0, 'YXZ')), hold);
+    if (L.toes) L.toes.quaternion.slerp(_qx.setFromEuler(_e.set(L.curl - L.roll * (L.u < 1 ? 1 - 0.6 * W.hang : 1) - L.lean, 0, 0, 'YXZ')), hold);
   }
 }
