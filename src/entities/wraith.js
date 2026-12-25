@@ -3,6 +3,7 @@ import { WRAITH, wraithForm } from './wraithForm.js';
 import { hangForm } from './formRig.js';
 import { hangRags, stirRags } from './rags.js';
 import { blowShape, clamp, ease, lerp, ramp, soon, spring } from './beastMoves.js';
+import { ownPhase } from './monsterDice.js';
 
 /**
  * The Gate Wraith: how its pieces (src/entities/wraithForm.js) hang together, and how it moves. It has no feet: it hangs
@@ -64,7 +65,7 @@ export function poseWraith(m, dt, { t, hk = 0, look = 0, winding = false }) {
   const k = soon(dt, S.on ? 20 : hk > 0.05 ? 24 : 7);
   // The swoop tips all of it forward (dragonBlow.js): its arms and its eyes stay on whoever it is after.
   const dive = max(0, m.model.root.rotation.x);
-  const ph = (m.phase || 0) * 6.28;
+  const ph = ownPhase(m) * 6.28;
   const sway = sin(t * 1.1 + ph);
 
   /* Its body: hanging, leaning after whoever it hunts; thrown back to gather, thrown forward to strike. */

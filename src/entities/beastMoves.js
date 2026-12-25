@@ -1,6 +1,7 @@
 import { hash3 } from '../engine/voxel.js';
-import { blowTime } from './blow.js';
+import { blowTime, keysAt } from './blow.js';
 import { strideOf } from './footfall.js';
+import { ownPhase } from './monsterDice.js';
 
 /**
  * How a beast carries itself, whatever it is: the rise and fall of its body in step with its own feet
@@ -48,11 +49,23 @@ export function blowShape(m, { swing = 0.16, hold = 0.12, back = 0.45, coilBy = 
 }
 const NONE = { coil: 0, hit: 0, after: 0, s: null, on: false };
 
+/**
+ * Where a run of poses is at `s` seconds from the blow landing (keysAt in src/entities/blow.js), each a handful of named
+ * numbers: what one of them leaves out is 0. `out` is filled and given back.
+ */
+export function poseAt(keys, s, wind, out = {}) {
+  for (const k in out) out[k] = 0;
+  const [a, b, k] = keysAt(keys, s, wind);
+  for (const n in a) out[n] = a[n] * (1 - k);
+  for (const n in b) out[n] = (out[n] || 0) + b[n] * k;
+  return out;
+}
+
 /** What it looks at as it stands: somewhere else every so often, all at once; the same on every screen. */
-function glance(m, t, every) {
+export function glance(m, t, every) {
   const at = t / every;
   const n = floor(at);
-  const id = floor(hash3(floor((m.phase || 0) * 977), 7, 1, 88) * 9973);
+  const id = floor(hash3(floor(ownPhase(m) * 977), 7, 1, 88) * 9973);
   const r = (k) => hash3(n, id, k, 91);
   return { yaw: (r(1) - 0.5) * 2, high: r(2) * 2 - 1, tilt: (r(3) - 0.5) * 2, what: r(4), into: at - n };
 }
@@ -79,7 +92,8 @@ export function carriage(m, dt, { t, look = 0, breaths = 2.2, every = 2.6, sprin
   C.tired += ((pace * run) - C.tired) * soon(dt, run > 0.5 ? 0.6 : 0.16);
   C.puff = (C.puff || 0) + dt * breaths * (1 + 1.5 * C.tired);
   C.breath = sin(C.puff);
-  C.still = 1 - pace;
+  // One that is turning about on the spot is not at rest either.
+  C.still = (1 - pace) * (1 - ramp(0.2, 0.8, Math.abs(m.yawRate || 0)));
   const G = glance(m, t, every);
   const k = soon(dt, 5);
   const hunting = m.state && !/idle|wander|graze|sleep/.test(m.state);
@@ -90,7 +104,7 @@ export function carriage(m, dt, { t, look = 0, breaths = 2.2, every = 2.6, sprin
   C.into = G.into;
   // An ear turns or flicks on its own account.
   for (const i of [0, 1]) {
-    const f = (t * 0.71 + i * 0.37 + hash3(i, floor((m.phase || 0) * 977), 5, 92)) % 1;
+    const f = (t * 0.71 + i * 0.37 + hash3(i, floor(ownPhase(m) * 977), 5, 92)) % 1;
     C.ears[i] = f < 0.12 ? sin((f / 0.12) * PI * 3) * (1 - f / 0.12) : 0;
   }
   Object.assign(C, { pace, run, gallop, a, W });

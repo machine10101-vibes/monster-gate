@@ -37,6 +37,8 @@ const BEATS = {
   // left fore, right fore, left hind, right hind
   4: [[0.75, 0.25, 0, 0.5], [0.5, 0, 0, 0.5], [0.5, 0.4, 0, 0.9]],
 };
+/** Six legs, eight or more: in two sets, each leg with the one across from it but one along, and a ripple from back to front. */
+const inSets = (n) => Array(3).fill(Array.from({ length: n }, (_, i) => (((i >> 1) + i) & 1) * 0.5 + (i >> 1) * 0.04));
 /** Doing something with its body: the feet go where the animation puts them. */
 const BUSY = /wind|attack|strike|bite|claw|rake|slam|rend|cleave|swipe|slash|cast|hurl|charge|stomp|tail|sting|snap|sweep|gore|recover|peck|shoot|aim|spit|roar/i;
 const AIRBORNE = /leap|jump|pounce|^air|ascend|descend|fly|dive|vault|lunge/i;
@@ -47,11 +49,23 @@ const AIRBORNE = /leap|jump|pounce|^air|ascend|descend|fly|dive|vault|lunge/i;
  * foot reaches before and behind its ankle and `sole` how far below it the ground is, in the model's own metres; left
  * out, they are measured, and `ball` is how much of the front of the foot stays down as the heel comes up. `lift` is how high a foot is picked up and `soft` how far the knees give as it stands, both by
  * the length of the leg.
+ *
+ * One that goes on its toes (a cat's hind leg, a dog's, a bird's) has `toes` as well: a joint at the end of the foot, which
+ * lies `toe` before the ankle and `ball` off the ground. The long bone of the foot leans over it, `lean` more than it
+ * was carved (the pose may set that on the leg as it goes: less than 0 brings the hock down to the ground), and the toes
+ * stay flat until they leave it; `hang` is how far they hang down as they are carried through (1 for a paw, less for long
+ * toes that would catch on the ground). `heels` is false for what never comes down on its heel.
+ *
+ * `wide` on a leg is how far out to its side it can be put, in radians, and `gallops` the paces between which a trot turns
+ * into a gallop (speed squared over the length of the leg and the pull of the ground). `give` is how readily the body comes
+ * down for a foot that is out of reach: 1, or less for one so low that it would be on the ground.
+ *
+ * A pose that has one of the legs in hand itself (a stamp, a buck) says so with `held` on it, 0 to 1.
  */
-export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, stay = [0.64, 0.36], beats = BEATS[legs.length] || BEATS[2], roll = 1, ball = 0.7, tread = null, air = AIRBORNE, busy = BUSY }) {
+export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, stay = [0.64, 0.36], beats = BEATS[legs.length] || inSets(legs.length), roll = 1, ball = 0.7, heels = true, hang = 1, tread = null, air = AIRBORNE, busy = BUSY, gallops = [2, 4], give = 1 }) {
   model.root.updateMatrixWorld(true);
   const rootInv = new THREE.Matrix4().copy(model.root.matrixWorld).invert();
-  const all = legs.map(({ hip, knee, foot, bend = 1, toe, heel, sole }) => {
+  const all = legs.map(({ hip, knee, foot, toes = null, bend = 1, toe, heel, sole, wide = 0.8 }) => {
     const box = new THREE.Box3();
     if (sole == null || toe == null) {
       _inv.copy(foot.matrixWorld).invert();
@@ -67,17 +81,18 @@ export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, sta
     // Turned out to the side first, then forward and back, so that a foot can be put exactly where it is wanted.
     hip.rotation.order = 'ZXY';
     return {
-      hip, knee, foot, bend, chain, upper: hypot(knee.position.x, knee.position.y, knee.position.z), lower: hypot(foot.position.x, foot.position.y, foot.position.z),
+      hip, knee, foot, bend, wide, chain, upper: hypot(knee.position.x, knee.position.y, knee.position.z), lower: hypot(foot.position.x, foot.position.y, foot.position.z),
       // The bones as they were carved may lean: how far each is from straight down.
       upperLean: atan2(-knee.position.z, -knee.position.y), lowerLean: atan2(-foot.position.z, -foot.position.y),
       rest: at.clone(), sole: sole ?? -box.min.y, toe: toe ?? box.max.z * ball, heel: heel ?? -box.min.z * 0.7,
-      own: [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()],
+      toes, ball: toes ? (sole ?? -box.min.y) + toes.position.y : 0, lean: 0, curl: 0,
+      own: [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()],
       x: 0, y: 0, z: 0, yaw: 0, u: 1, secs: 0.3, fx: 0, fy: 0, fz: 0, fyaw: 0, turn: null, set: false, roll: 0, carried: 0, over: 0,
     };
   });
   const hipHigh = all.reduce((s, L) => s + L.hip.getWorldPosition(_v).applyMatrix4(rootInv).y, 0) / all.length;
   model.feet = all.map((L) => L.foot);
-  model.walk = { legs: all, hipHigh, lift, soft, stride, stay, beats, roll, tread, air, busy, phase: 0, rate: 0, run: 0, pace: 0, speed: 0, going: false, drop: 0, free: 0, laid: false };
+  model.walk = { legs: all, hipHigh, lift, soft, stride, stay, beats, roll, heels, hang, tread, air, busy, gallops, give, phase: 0, rate: 0, run: 0, pace: 0, speed: 0, going: false, drop: 0, free: 0, laid: false };
   model.settle = settleFeet;
   return model;
 }
@@ -98,7 +113,7 @@ export function strideOf(m, dt) {
   const fr = (v * v) / (9.8 * high);
   W.going = !m.dead && v > 0.16 * sqrt(high) + 0.04;
   W.run += (ramp(0.45, 1.5, fr) - W.run) * min(1, dt * 6);
-  W.gallop = (W.gallop || 0) + (ramp(2, 4, fr) - (W.gallop || 0)) * min(1, dt * 5);
+  W.gallop = (W.gallop || 0) + (ramp(...W.gallops, fr) - (W.gallop || 0)) * min(1, dt * 5);
   W.pace += ((W.going ? min(1, v / (0.7 * sqrt(high))) : 0) - W.pace) * min(1, dt * 9);
   // Going round, its steps are shorter and there are more of them.
   W.rate = W.going ? (v / (2.3 * max(0.03, fr) ** 0.3 * high * W.stride)) * (1 + 0.2 * min(2.5, abs(m.yawRate || 0)) * (1 - 0.6 * W.run)) : 0;
@@ -116,21 +131,35 @@ export function liftFeet(m) {
     L.hip.quaternion.copy(L.own[0]);
     L.knee.quaternion.copy(L.own[1]);
     L.foot.quaternion.copy(L.own[2]);
+    L.toes?.quaternion.copy(L.own[3]);
   }
   W.laid = false;
 }
 
 /** Bends a leg so that its ankle is at `v`, from its hip and in the space of what the hip hangs on: the two turns are left in `_hipQ` and `_kneeQ`. */
 function bendLeg(L, v) {
-  const flat = max(1e-4, hypot(v.x, v.y));
+  // Reaching up past the joint it hangs from, it goes on round the way it was going.
+  const over = v.y > abs(v.x) ? -1 : 1;
+  const flat = max(1e-4, hypot(v.x, v.y)) * over;
   const len = clamp(hypot(flat, v.z), abs(L.upper - L.lower) * 1.02 + 1e-4, (L.upper + L.lower) * 0.9995);
-  const out = clamp(atan2(v.x, -v.y), -0.8, 0.8);
+  const out = clamp(atan2(v.x * over, -v.y * over), -L.wide, L.wide);
   const line = atan2(-v.z, flat);
   const A = acos(clamp((L.upper ** 2 + len ** 2 - L.lower ** 2) / (2 * L.upper * len), -1, 1));
   const K = PI - acos(clamp((L.upper ** 2 + L.lower ** 2 - len ** 2) / (2 * L.upper * L.lower), -1, 1));
   _hipQ.setFromEuler(_e.set(line - A * L.bend - L.upperLean, 0, out, 'ZXY'));
   _kneeQ.setFromEuler(_e.set(K * L.bend + L.upperLean - L.lowerLean, 0, 0, 'ZXY'));
 }
+/** Where the ankle of a foot tipped by `r` is from the ground under it: its height and how far forward, left in `_off`. */
+function ankleOf(L, r) {
+  const [cr, sr] = [cos(r), sin(r)];
+  const t = L.toes || r > 0 ? L.toe : -L.heel;
+  const h = L.sole - L.ball;
+  // It turns about its toe going up, and about its heel coming down.
+  _off.y = L.ball + h * cr + t * sr;
+  _off.z = t - t * cr + h * sr;
+  return _off;
+}
+const _off = { y: 0, z: 0 };
 const _hipQ = new THREE.Quaternion();
 const _kneeQ = new THREE.Quaternion();
 const _qx = new THREE.Quaternion();
@@ -138,7 +167,8 @@ const _p = new THREE.Quaternion();
 
 /**
  * For a pose: puts the ankle of the `i`th leg at (x, y, z) from where it rests, in the model's metres, its toes tipped
- * down by `tip`. A foot held well off the ground (a scratch, a kick, a stamp) is the pose's until it is put down again.
+ * down by `tip` (about the ball of them, on a leg that has toes). A foot held well off the ground (a scratch, a kick, a
+ * stamp) is the pose's until it is put down again.
  */
 export function poseFoot(model, i, x = 0, y = 0, z = 0, tip = 0) {
   const L = model.walk.legs[i];
@@ -149,11 +179,22 @@ export function poseFoot(model, i, x = 0, y = 0, z = 0, tip = 0) {
     _m.multiply(g.matrix);
     pitch += g.rotation.x;
   }
+  let r = tip;
+  if (L.toes) {
+    const at = ankleOf(L, L.lean + tip);
+    y += at.y - L.sole;
+    z += at.z;
+    r += L.lean;
+  }
   _v.set(L.rest.x + x, L.rest.y + y, L.rest.z + z).applyMatrix4(_inv.copy(_m).invert()).sub(L.hip.position);
   bendLeg(L, _v);
   L.hip.quaternion.copy(_hipQ);
   L.knee.quaternion.copy(_kneeQ);
-  L.foot.rotation.set(tip - pitch - L.hip.rotation.x - L.knee.rotation.x, 0, -L.hip.rotation.z);
+  // Lifted past the level, a joint's angles are given the other way about.
+  const over = abs(L.hip.rotation.z) > PI / 2 ? Math.sign(L.hip.rotation.x) * PI : 0;
+  const thigh = over ? over - L.hip.rotation.x : L.hip.rotation.x;
+  L.foot.rotation.set(r - pitch - thigh - L.knee.rotation.x, 0, -L.hip.rotation.z + (over ? Math.sign(L.hip.rotation.z) * PI : 0));
+  L.toes?.rotation.set(-r * (1 - ramp(0.05, 0.3, abs(tip))) + tip * 0.35, 0, 0);
 }
 
 const groundAt = (m, x, z) => {
@@ -176,7 +217,7 @@ export function settleFeet(m, dt) {
   if (W.free > 0.996) W.free = 1;
   o.updateMatrix();
   for (const L of legs) {
-    [L.hip, L.knee, L.foot].forEach((g, i) => L.own[i].copy(g.quaternion));
+    [L.hip, L.knee, L.foot, L.toes].forEach((g, i) => g && L.own[i].copy(g.quaternion));
   }
   W.laid = true;
   if (W.free === 1) {
@@ -208,12 +249,13 @@ export function settleFeet(m, dt) {
       _m.multiply(L.hip.matrix).multiply(L.knee.matrix);
       _v.copy(L.foot.position).applyMatrix4(_m).applyMatrix4(_inv.copy(root.matrix));
       // Below the ground it would stand on, or a little off it, it stands; well off it, the pose has picked it up.
-      const up = (_v.y - L.rest.y - (root.position.y || 0)) / W.hipHigh;
+      const up = (_v.y - (L.toes ? L.rest.y + ankleOf(L, L.lean).y - L.sole : L.rest.y) - (root.position.y || 0)) / W.hipHigh;
       if (busy) L.carried = ramp(0.16, 0.34, up);
       const f = busy ? 1 : 0.6;
       hx += (_v.x - root.position.x - L.rest.x) * f;
-      hz += (_v.z - root.position.z - L.rest.z) * f;
+      hz += (_v.z - root.position.z - L.rest.z - (L.toes ? ankleOf(L, L.lean).z : 0)) * f;
     }
+    if (L.held > L.carried) L.carried = L.held;
     L.hx = (hx + root.position.x) * o.scale.x;
     L.hz = (hz + root.position.z) * o.scale.z;
   }
@@ -243,6 +285,8 @@ export function settleFeet(m, dt) {
       const swing = 1 - stay;
       if (L.u < 1) return;
       if (w < swing * 0.6 && !L.gone) {
+        // One set waits for the other to be down.
+        if (legs.length > 4 && ++up > legs.length / 2 + 1) return;
         L.gone = true;
         pick(L, clamp((swing - w) / rate, 0.07, 0.7));
         L.hold = stay;
@@ -251,7 +295,8 @@ export function settleFeet(m, dt) {
       if (w >= swing) L.gone = false;
       // Left too far behind to wait for its turn; at a run it goes even if that leaves nothing on the ground.
       const late = (L.off - (0.5 * stay * W.speed) / rate) / reach;
-      if ((late > 0.09 && up < (W.run > 0.5 ? legs.length - 1 : legs.length / 2)) || (late > 0.16 && W.run > 0.25)) {
+      // With more than four legs, half of them are always enough to run on.
+      if ((late > 0.09 && up < (W.run > 0.5 && legs.length < 5 ? legs.length - 1 : legs.length / 2)) || (late > 0.16 && W.run > 0.25 && legs.length < 5)) {
         up++;
         pick(L, clamp(0.5 / rate, 0.12, 0.3));
         L.hold = stay;
@@ -266,6 +311,9 @@ export function settleFeet(m, dt) {
       pick(worst, quick);
       const across = legs.length === 4 ? legs[3 - legs.indexOf(worst)] : null;
       if (across && across.off > slack) pick(across, quick * 1.15);
+      // With more than four, all of its set that are out of place.
+      const beat = W.beats[0][legs.indexOf(worst)] >= 0.5;
+      if (legs.length > 4) legs.forEach((L, i) => L !== worst && W.beats[0][i] >= 0.5 === beat && L.off > slack * 0.5 && pick(L, quick * (1 + 0.08 * (i >> 1))));
       for (const L of legs) L.gone = false;
     }
   }
@@ -276,17 +324,21 @@ export function settleFeet(m, dt) {
     if (L.u < 1) {
       L.u = min(1, L.u + dt / L.secs);
       const left = (1 - L.u) * L.secs;
-      const [tx, tz] = home(L, going ? left + ((L.hold ?? stay) / rate) * 0.5 : left);
+      const lead = going ? left + ((L.hold ?? stay) / rate) * 0.5 : left;
+      const [tx, tz] = home(L, lead);
       const e = smooth(L.u);
       L.x = lerp(L.fx, tx, e);
       L.z = lerp(L.fz, tz, e);
-      const turn = yaw - L.fyaw - Math.round((yaw - L.fyaw) / TAU) * TAU;
+      // Set down pointing the way it will be facing when its weight is over it: no ankle twists the whole of a sharp turn.
+      const to = yaw + (going ? clamp((m.yawRate || 0) * lead, -0.55, 0.55) : 0);
+      const turn = to - L.fyaw - Math.round((to - L.fyaw) / TAU) * TAU;
       L.yaw = L.fyaw + turn * e;
       const g = groundAt(m, L.x, L.z);
       const far = min(1, 0.45 + hypot(tx - L.fx, tz - L.fz) / (0.7 * reach));
       L.y = lerp(L.fy, g, e) + sin(L.u ** 0.8 * PI) * W.lift * reach * far * (1 + 0.5 * W.run);
       // Off the toes, and heel first coming down.
-      tip = (L.u < 0.45 ? 0.95 * cos((L.u / 0.45) * PI * 0.5) : -0.34 * sin(((L.u - 0.45) / 0.55) * PI)) * far;
+      tip = (L.u < 0.45 ? 0.95 * cos((L.u / 0.45) * PI * 0.5) : W.heels ? -0.34 * sin(((L.u - 0.45) / 0.55) * PI) : 0) * far;
+      L.curl = sin(min(1, L.u * 1.25) * PI) ** 2 * 0.8 * far * W.hang;
       if (L.u >= 1) {
         L.y = g;
         if (going) W.tread?.(m, L, W);
@@ -295,18 +347,15 @@ export function settleFeet(m, dt) {
       // Behind it, the heel comes up before the foot does.
       const back = -((L.x - o.position.x) * s + (L.z - o.position.z) * c - L.hz);
       tip = max(going ? ramp(0.16, 0.6, back / reach) * 0.8 : 0, L.over);
+      L.curl = 0;
     }
     L.roll += (tip * W.roll - L.roll) * min(1, dt * 26);
   }
 
   /* How low the body has to come for every foot to be reached. */
   const target = (L) => {
-    const [cr, sr] = [cos(L.roll), sin(L.roll)];
-    const t = (L.roll > 0 ? L.toe : -L.heel) * k;
-    const h = L.sole * k;
-    // It turns about its toe going up, and about its heel coming down.
-    const [ay, az] = [h * cr + t * sr, t - t * cr + h * sr];
-    return _w.set(L.x + az * sin(L.yaw), L.y + ay, L.z + az * cos(L.yaw));
+    const at = ankleOf(L, L.roll + L.lean);
+    return _w.set(L.x + at.z * k * sin(L.yaw), L.y + at.y * k, L.z + at.z * k * cos(L.yaw));
   };
   _m.multiplyMatrices(o.matrix, root.matrix);
   let drop = W.soft * reach;
@@ -322,10 +371,10 @@ export function settleFeet(m, dt) {
     const flat = hypot(_v.x - _w.x, _v.z - _w.z);
     const need = _v.y - _w.y - sqrt(max(0, len * len - flat * flat));
     if (need > drop) drop = need;
-    if (half) drop = max(drop, _v.y - (L.y + L.sole * k) - sqrt(len * len - half * half));
+    if (half) drop = max(drop, _v.y - (L.y + (L.toes ? ankleOf(L, L.lean).y : L.sole) * k) - sqrt(len * len - half * half));
   }
   // A crouch or a lunge may bring it right down; on its way it would sooner let a foot trail.
-  drop = min(drop, (busy ? 0.45 : 0.2) * reach) * (1 - W.free);
+  drop = min(drop, (busy ? 0.45 : 0.2) * reach * W.give) * (1 - W.free);
   W.drop += (drop - W.drop) * min(1, dt * (drop > W.drop ? 30 : 14));
   root.position.y -= W.drop / k;
   root.updateMatrix();
@@ -344,7 +393,7 @@ export function settleFeet(m, dt) {
     target(L);
     _v.copy(_w).applyMatrix4(_inv.invert()).sub(L.hip.position);
     bendLeg(L, _v);
-    if (legs.length === 2 && L.bend > 0) {
+    if (legs.length === 2 && L.bend > 0 && !L.toes) {
       // The shin can lean only so far over a flat foot: then the heel has to come up.
       const shin = _e.setFromQuaternion(_qx.copy(_r).invert().multiply(_hipQ).multiply(_kneeQ), 'YXZ').x + L.lowerLean;
       L.over = clamp((shin - 0.56) * 0.9 + L.over * 0.6, 0, 0.95);
@@ -355,9 +404,10 @@ export function settleFeet(m, dt) {
     // Flat on the ground, facing as it was set down, whatever the leg above it does.
     const way = clamp(L.yaw - yaw - Math.round((L.yaw - yaw) / TAU) * TAU, -0.7, 0.7);
     _q.setFromAxisAngle(UP, yaw + way);
-    const level = _q.multiply(_qx.setFromEuler(_e.set(L.roll, 0, 0, 'YXZ')));
+    const level = _q.multiply(_qx.setFromEuler(_e.set(L.roll + L.lean, 0, 0, 'YXZ')));
     const mine = _p.copy(_r).multiply(level);
     mine.premultiply(_qx.copy(h).multiply(L.knee.quaternion).invert());
     L.foot.quaternion.slerp(mine, hold);
+    if (L.toes) L.toes.quaternion.slerp(_qx.setFromEuler(_e.set(L.curl - L.roll * (L.u < 1 ? 1 - 0.6 * W.hang : 1) - L.lean, 0, 0, 'YXZ')), hold);
   }
 }

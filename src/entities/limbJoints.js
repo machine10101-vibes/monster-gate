@@ -205,7 +205,7 @@ export function cutLimb(group, y, stops, carry = []) {
 }
 
 /* ------------------------------- the rigs ------------------------------- */
-const PIRATE_RIG = ['cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'pirateking', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkprince', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'blackrockking', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cyclopsking', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'magmalord', 'hellbrute', 'hellcaller', 'chainwarden', 'pittyrant', 'tombjackal', 'embalmer', 'sunvizier', 'brasssentinel', 'starreader', 'palefootman', 'redhandmaid', ...GREAT_TYPES.filter((t) => GREAT_BOSSES[t].form === 'man'), ...Object.keys(GREAT_MOBS).filter((t) => GREAT_MOBS[t].kind !== 'crawler')];
+const PIRATE_RIG = ['corsair', 'drownedpirate', 'gunner', 'firstmate', 'pirateking', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkprince', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'blackrockking', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cyclopsking', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'magmalord', 'hellbrute', 'hellcaller', 'chainwarden', 'pittyrant', 'tombjackal', 'embalmer', 'sunvizier', 'brasssentinel', 'starreader', 'palefootman', 'redhandmaid', ...GREAT_TYPES.filter((t) => GREAT_BOSSES[t].form === 'man'), ...Object.keys(GREAT_MOBS).filter((t) => GREAT_MOBS[t].kind !== 'crawler')];
 /** Two hands on one haft: the fists hang on the hands themselves and turn with it, so no wrist is cut. */
 const HAFTED = ['springwinder', 'castlehalberd'];
 const ORC_RIG = ['orcscout', 'orcwarrior', 'orcwarlock', 'darkelfscout', 'darkelfmage', 'darkelfrogue', 'darkdwarfcannoneer', 'darkdwarfhunter', 'darkdwarfwarrior'];
@@ -233,7 +233,6 @@ RIGS.quagmaw = { ankle: 0.6 };
 RIGS.bogling = { ankle: 0.6 };
 RIGS.grimthresh = { ankle: 0.76 };
 RIGS.grandiose = { ankle: 0.6 };
-RIGS.oasiscroc = { ankle: 0.6 };
 export const JOINT_TYPES = Object.keys(RIGS);
 
 /** Every group the rig names, so that a cut never goes through one of them. */

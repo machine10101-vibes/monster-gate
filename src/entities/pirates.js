@@ -229,6 +229,3 @@ function rig(undead, variant) {
 
   return { root, mat, parts };
 }
-
-export const buildPirate = () => buildPirateRig(false);
-export const buildCursedPirate = () => buildPirateRig(true);

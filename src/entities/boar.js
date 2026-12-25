@@ -3,7 +3,7 @@ import { BOAR, boarForm } from './boarForm.js';
 import { hangForm } from './formRig.js';
 import { giveFeet, poseFoot } from './footfall.js';
 import { blowShape, carriage, clamp, ease, falling, lerp, ramp, soon, spring } from './beastMoves.js';
-import { monsterEvents } from './monsterDice.js';
+import { monsterEvents, ownPhase } from './monsterDice.js';
 
 /**
  * The Thorn Boar: how his pieces (src/entities/boarForm.js) hang together, and how he goes. He roots and sniffs about,
@@ -101,7 +101,7 @@ export function poseBoar(m, dt, { t, hk = 0, look = 0 }) {
   const up = spring(B.crest, clamp(B.rage, 0, 1), 130, 13, dt);
   for (const c of p.crests) c.scale.set(1 + 0.16 * up, 0.66 + 0.6 * up, 1);
   const lift = spring(B.tail, -0.1 - 1.5 * max(run, B.rage * 0.7), 60, 9, dt);
-  const wag = spring(B.wag, calm ? sin(t * 5.5) * 0.4 * (sin(t * 0.7 + (m.phase || 0)) > 0 ? 1 : 0.2) : sin(a) * 0.3, 90, 10, dt);
+  const wag = spring(B.wag, calm ? sin(t * 5.5) * 0.4 * (sin(t * 0.7 + ownPhase(m)) > 0 ? 1 : 0.2) : sin(a) * 0.3, 90, 10, dt);
   p.tail.rotation.set(-lift * 0.9, 0, wag);
 
   // Dust from under him at a run.

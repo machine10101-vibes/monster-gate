@@ -2,10 +2,11 @@ import { hash3 } from '../engine/voxel.js';
 import { pelt, curvedClaw } from './materialsJungle.js';
 import { WOLF } from './wolfModel.js';
 import { smooth2 } from './beastKit.js';
-import { BEAR } from './bearModel.js';
-import { COW } from './cowModel.js';
 
 /** Catalog, bag and Exchange models for the hides and parts of the forest's beasts and the farms': wolf, bear, cow and boar. */
+
+/** The Grizzly Bear's browns, dark to sun-bleached, and its claws. */
+export const BEAR = { dark: 0x271a11, lo: 0x3c2a1b, coat: 0x574029, mid: 0x6c5134, hi: 0x866845, tip: 0xb89a6c, claw: 0xc9bb9c, clawHi: 0xe6dcc2, clawLo: 0x6f5f4a };
 
 /** A grey wolf pelt: charcoal saddle down the spine, grizzled flanks, cream belly edges. */
 function wolfPelt(mat) {
@@ -37,6 +38,7 @@ function bearPelt(mat) {
 /** A long pale claw, dark at the root where it left the paw. */
 const bearClaw = (mat) => curvedClaw(mat, { base: BEAR.clawLo, tip: BEAR.clawHi, claw: BEAR.claw, clawLo: 0xa8997c }, 1.05, 1.1, 44);
 
+const COW = { white: 0xf1ebdf, whiteLo: 0xd3cabb };
 /** A cowhide: white, with ragged black patches running off its edges. */
 function cowHide(mat) {
   return pelt(mat, (x, y) => {

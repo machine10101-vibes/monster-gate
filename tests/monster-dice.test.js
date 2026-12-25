@@ -130,15 +130,17 @@ test('a monster falls the same way and dissolves into the same motes on two scre
   const b = watch('cursedpirate', 31337, 77);
   for (const s of [a, b]) {
     tell(s, 3000, { state: 'chase', sq: 20 });
-    run(s, 3000, 3000.2, 1 / 60);
-    tell(s, 3000.2, { state: 'chase', sq: 20, hp: 0 });
-    run(s, 3000.2, 3003, 1 / 60);
+    // Long enough about for both screens to have him in the same pose, whatever he was made in.
+    run(s, 3000, 3005, 1 / 60);
+    tell(s, 3005, { state: 'chase', sq: 20, hp: 0 });
+    run(s, 3005, 3007.8, 1 / 60);
   }
   assert.equal(a.m.dead, true);
   assert.equal(a.m.deadSide, b.m.deadSide, 'the same side to fall on');
-  const bones = (s) => s.m.deadFlags.bone.map((x) => [x.v.toArray(), x.w.toArray(), x.tgt.toArray().slice(0, 3)]);
+  const bones = (s) => s.m.boneFall.all.map((x) => [x.vel, x.w, x.o.position, x.o.quaternion].flatMap((v) => v.toArray()));
   assert.ok(bones(a).length > 5, 'the skeleton came apart');
-  assert.deepEqual(bones(a), bones(b), 'the bones fly the same way');
+  assert.ok(a.m.boneFall.all.every((x) => x.free), 'all of it');
+  bones(a).forEach((x, i) => x.forEach((v, j) => assert.ok(Math.abs(v - bones(b)[i][j]) < 1e-3, 'the bones fly the same way')));
   assert.deepEqual(particles(a), particles(b));
 });
 

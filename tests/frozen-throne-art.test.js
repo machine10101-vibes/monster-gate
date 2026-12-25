@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildGiantSnowWolf, buildTimberWolf } from '../src/entities/wolfModel.js';
+import { buildGiantSnowWolf } from '../src/entities/wolfModel.js';
+import { buildTimberWolf } from '../src/entities/timberWolf.js';
 import { animate } from '../src/entities/wolfAI.js';
 import { buildYetiKing } from '../src/entities/yeti.js';
 import { animateYeti } from '../src/entities/yetiAI.js';

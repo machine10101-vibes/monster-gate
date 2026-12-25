@@ -38,9 +38,10 @@ const STROKES = {
   // The beasts: jaws, claws and the whole weight of them, each as it hunts.
   darksycledragon: DRAGON, volcanum: DRAGON, budgedragon: [TIMED, TIMED, TIMED],
   trex: [['bitewind', 'bite', 0.13], ['stompwind', 'stomp', 0.14], ['tailwind', 'tail', 0.26]],
-  timberwolf: [['snapwind', 'snap', 0.1], ['lungewind', 'lunge', 0.24]], giantsnowwolf: [['snapwind', 'snap', 0.1], ['lungewind', 'lunge', 0.24]],
-  oasiscroc: [['bitewind', 'bite', 0.12], ['lungewind', 'lunge', 0.24]], sandworm: [['slamwind', 'slam', 0.2], ['sweepwind', 'sweep', 0.16]],
-  scorpion: [['stingwind', 'sting', 0.14], ['windup', 'snap', 0.12]], tiger: [['swipewind', 'swipe1', 0.08], ['windup', 'leap', 0.32], ['swipewind', 'swipe3', 0.36]],
+  timberwolf: [['snapwind', 'snap', 0.1], ['lungewind', 'lunge', 0.24], ['snapwind', 'snap', 0.12]], giantsnowwolf: [['snapwind', 'snap', 0.1], ['lungewind', 'lunge', 0.24]],
+  grizzly: [['maulwind', 'maul', 0.13], ['maulwind', 'maul', 0.12], ['maulwind', 'maul', 0.1]],
+  oasiscroc: [['bitewind', 'bite', 0.12], ['lungewind', 'lunge', 0.2], ['bitewind', 'bite', 0.12]], sandworm: [['bitewind', 'bite', 0.12], ['slamwind', 'slam', 0.2], ['sweepwind', 'sweep', 0.16]],
+  scorpion: [['stingwind', 'sting', 0.12], ['windup', 'snap', 0.1], ['windup', 'snap', 0.12]], tiger: [['swipewind', 'swipe1', 0.08], ['windup', 'leap', 0.32], ['swipewind', 'swipe3', 0.36]],
   raptor: [['bitewind', 'bite', 0.09], ['windup', 'leap', 0.26]], bogling: [['bitewind', 'bite', 0.1], ['slamwind', 'slam', 0.18]],
   gloamhound: [['pouncewind', 'pounce', 0.28], ['bitewind', 'bite', 0.1]], sickleraptor: [['pouncewind', 'pounce', 0.2]],
   darkelfblade: [S, L, O], shadowguard: [O, S], darkdwarfaxe: [S, O], slagmaster: [O, S], cyclopsbrute: [S, O], herdmaster: [O, S], cinderthrall: [S, O], furnacewarden: [O, S], hellbrute: [S, O], chainwarden: [O, S], tombjackal: [S, L, O],

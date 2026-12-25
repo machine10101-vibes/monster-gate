@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { Vector3 } from 'three';
 import { DEFS, TYPES } from '../src/entities/forestAI.js';
 import { DEFS as BEAST_DEFS } from '../src/entities/beastAI.js';
 import { FAMILY_BY_TYPE } from '../src/entities/mobFamilies.js';
 import {
   think, ringAngle, isFlank, strikersAllowed, FLANK_ANGLE, HOWL_RANGE, WOLF_LEASH, WOLF_PACKS, WOLF_PACK_SIZE, WOLF_SCALE, ALPHA_SCALE,
 } from '../src/entities/wolfAI.js';
-import { buildTimberWolf, WOLF_CHAINS } from '../src/entities/wolfModel.js';
-import { chainEnd, angDiff } from '../src/entities/beastMove.js';
+import { buildTimberWolf } from '../src/entities/timberWolf.js';
+import { angDiff } from '../src/entities/beastMove.js';
 import { buildMaterialModel } from '../src/entities/gearModels.js';
 import { MONSTERS, DROPS, MATERIALS, MATERIAL_ORDER } from '../src/data/catalog.js';
 import { Spawner } from '../src/entities/monsters.js';
@@ -41,17 +42,17 @@ test('wolf parts exist with models and the flat merchant price', () => {
   }
 });
 
-test('the wolf model is rigged with four three-joint legs whose pads rest on the ground', () => {
+test('the wolf stands on four paws, the pads of all of them on the ground', () => {
   const w = buildTimberWolf();
   assert.equal(w.parts.legs.length, 4);
   assert.equal(w.parts.tail.length, 3);
   assert.equal(w.parts.ears.length, 2);
-  for (const leg of w.parts.legs) for (const k of ['up', 'mid', 'paw']) assert.ok(leg[k], k);
-  assert.ok(w.tris > 2000 && w.tris < 60000, `triangles ${w.tris}`);
-  for (const chain of [WOLF_CHAINS.front, WOLF_CHAINS.hind]) {
-    const [y] = chainEnd(chain, [0, 0, 0]);
-    assert.ok(Math.abs(y - chain[chain.length - 1][0]) < 1e-9);
-    assert.ok(chain[chain.length - 1][0] < 1, 'pad at ground level');
+  assert.equal(w.parts.hackles.length, 2);
+  assert.ok(w.tris > 20000 && w.tris < 70000, `triangles ${w.tris}`);
+  w.root.updateMatrixWorld(true);
+  for (const L of w.walk.legs) {
+    const sole = (L.toes || L.foot).getWorldPosition(new Vector3()).y - (L.toes ? L.ball : L.sole);
+    assert.ok(Math.abs(sole) < 0.02, `pad ${sole.toFixed(3)} m off the ground`);
   }
 });
 

@@ -131,7 +131,6 @@ function strikersOf(m) {
   if (p.sting) add(p.sting, 'tail');
   else if (Array.isArray(p.tail) && p.tail.length > 1) add(p.tail[p.tail.length - 1], 'tail');
   if (p.fluke) add(p.fluke, 'tail');
-  if (m.type === 'sandworm') add(p.head, 'claw');
   return out;
 }
 

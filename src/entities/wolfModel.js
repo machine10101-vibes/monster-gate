@@ -259,12 +259,6 @@ export const WOLF_CHAINS = {
 };
 export const WOLF_UNIT = C.S;
 
-let kind = null;
-export function buildTimberWolf() {
-  if (!kind) kind = makeKind(sculpt(), SPEC, C.S);
-  return wolfFrom(kind);
-}
-
 let iceKind = null;
 /**
  * Giant Snow Wolf: the same wolf, grown huge in the cold and coated in white. The timber wolf's coat is
