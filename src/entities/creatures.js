@@ -16,10 +16,6 @@ function meshFrom(model, size, ox, oy, oz, mat, castShadow = true) {
 }
 
 /* -------------------------- budge dragon --------------------------- */
-/** The Green Budge Dragon. The model, shared by its lava kin, is in budgeModel.js. */
-export function buildBudgeDragon() {
-  return buildBudge('green');
-}
 
 /** The Lava Budge Dragon of the Volcano Den: the Budge Dragon's body in lava colours. */
 export function buildLavaBudgeDragon() {

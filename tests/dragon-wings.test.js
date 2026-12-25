@@ -66,7 +66,7 @@ for (const [type, [wings, joints]] of Object.entries(DRAGONS)) {
     })));
     for (const w of seen) {
       const swing = Math.max(...w.map(([a, b]) => b - a));
-      assert.ok(swing > (type === 'volcanum' || type === 'giantbudgedragon' ? 0.35 : 0.5), `the joints only move ${swing.toFixed(2)}`);
+      assert.ok(swing > (['volcanum', 'giantbudgedragon', 'budgedragon'].includes(type) ? 0.35 : 0.5), `the joints only move ${swing.toFixed(2)}`);
       assert.ok(w.reduce((n, [a]) => n + a, 0) < -0.45, 'the tip hangs as the wing lifts');
     }
   });

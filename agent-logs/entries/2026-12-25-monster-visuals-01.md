@@ -68,6 +68,17 @@ Branch `claude/monster-visuals-179820205124035`, on top of the Giant Budge Drago
 - `src/entities/manForm.js` and `src/entities/man.js` are the body and the rig every other man-shaped monster on the list
   can be carved over.
 
+## 10. Budge Dragon
+- `src/entities/budgeForm.js`, `src/entities/budge.js`: a young one of the Giant Budge Dragon's brood. A head too big for
+  its neck, great amber eyes, horns with their first tine, a frill like ears, an egg tooth, a fawn's spots down its back,
+  paws it has yet to grow into, and wings like leaves just out. 67,800 triangles, the size it always was.
+- Hung on the dragons' own skeleton (`src/entities/dragonBody.js`) and moved by `src/entities/dragonMoves.js`: planted feet,
+  a quick short stride, wings that work as it runs; bites, lashes round with its tail or rears up and comes down on both
+  forefeet on World 1's blow, with a puff of dust and no crater; falls with its neck and tail laid along the ground.
+- `src/entities/dragonPaint.js`: the scales, plates, horn and leaf skin the whole brood is painted with, taken out of
+  `giantBudgeForm.js`. The mother's geometry is the same to the last bit (hash before and after: 254008e6).
+- The Lava Budge Dragon keeps the old body (`src/entities/budgeModel.js`) until its own turn.
+
 ## Shared since the wraith
 - `src/entities/fighterMoves.js`: how anything on two legs moves and fights, on the planted feet: weight over the standing
   foot, hips against shoulders, a level head, arms and weapon that come after, a second hand that takes hold of the haft, a
@@ -103,3 +114,9 @@ Branch `claude/monster-visuals-179820205124035`, on top of the Giant Budge Drago
   `orcscout idle: up 0.95, forward 0.30`. Cause: the pirate held his cutlass low, and one of the scout's new habits held his
   axe upright, against the rule that a blade is carried up and forward (it only showed when the dice picked that habit
   within 1.5 s). Both changed, and the test now watches 45 s of standing about on three sets of dice; passed.
+- 2026-12-25, Budge Dragon, iteration 1: `tests/great-dragons.test.js`: `foot 3 slid 0.034 m at 0.15 s` and `all of him is
+  down: 0.48,0.18,0.59`. Causes: the stride was the big dragons', longer than its legs can reach, so feet were dragged at a
+  run; and limits written for a dragon four metres high. It has a stride, a heel and a lift of its own now, and the limits go
+  by size; passed. Its feet hold their mark up to 3.1 m/s, its top speed on World 1; pushed to 4.5 m/s they slip.
+- 2026-12-25, Budge Dragon, iteration 2: dead, its body hung 0.16 m over the ground, and it was taken away before it had
+  finished fading. It falls further and `DEATH_DUR` is 2 s; passed.

@@ -24,15 +24,17 @@ export function dragonLanded(m, dist = 99) {
   if (!kind || !g?.vfx || m.blow.wings || blowTime(m) < 0) return;
   m.blow.wings = true;
   const k = m.baseScale || 2;
+  // A young one has not the weight to break the ground.
+  const young = k < 1.6;
   const soil = soilOf(m.type);
   const [s, c] = [Math.sin(m.yaw), Math.cos(m.yaw)];
   try {
     if (kind === 'slam') {
-      crater(g, m.x + s * 1.9 * k, m.y, m.z + c * 1.9 * k, 1.5 * k, soil);
+      if (!young) crater(g, m.x + s * 1.9 * k, m.y, m.z + c * 1.9 * k, 1.5 * k, soil);
       for (const side of [-1, 1]) gust(g, m.x, m.y, m.z, m.yaw + side * 0.9, 2.6 * k, soil, { flip: side, wide: 0.6 });
-      if (dist < 26) g.shake?.(0.4);
+      if (dist < (young ? 6 : 26)) g.shake?.(young ? 0.08 : 0.4);
     } else if (kind === 'lash') gust(g, m.x, m.y, m.z, m.yaw, 2.2 * k, soil, { wide: Math.PI, flip: -1, secs: 0.2 });
-    g.audio?.tone?.(kind === 'slam' ? 44 : 120, 0.3, kind === 'slam' ? 'square' : 'sawtooth', 0.1, kind === 'slam' ? -14 : -70);
+    g.audio?.tone?.((kind === 'slam' ? 44 : 120) * (young ? 2.2 : 1), 0.3, kind === 'slam' ? 'square' : 'sawtooth', young ? 0.06 : 0.1, kind === 'slam' ? -14 : -70);
   } catch { /* the model viewer and node tests stub fx */ }
 }
 

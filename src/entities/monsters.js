@@ -18,7 +18,8 @@ import { GREATER_DEMON_SCALE } from './demonModel.js';
 import { NORTH_FOREST_KINDS } from '../world/northForest.js';
 import { REGIONS, landsNear, nextRegionType, inLands, REGION_MIN_FROM_PLAYER, REGION_NPC_CLEAR, REGION_CULL } from './regionMobs.js';
 import { OASIS } from '../world/desert.js';
-import { buildBudgeDragon, buildLavaBudgeDragon } from './creatures.js';
+import { buildBudgeDragon } from './budge.js';
+import { buildLavaBudgeDragon } from './creatures.js';
 import { buildHen, fallHen, poseHen } from './hen.js';
 import { liftFeet } from './footfall.js';
 import { falling } from './beastMoves.js';
@@ -86,7 +87,8 @@ export const ENDED_LINGER = 0.5;
 /** The Budge Dragon and its lava cousin share one brain and one set of animations. */
 const isBudge = (type) => type === 'budgedragon' || type === 'lavabudgedragon' || type === 'giantbudgedragon';
 /** Those on the great dragons' skeleton (src/entities/dragonBody.js), who move as src/entities/dragonMoves.js has them. */
-const GREAT_DRAGONS = new Set(['darksycledragon', 'volcanum', 'giantbudgedragon']);
+/** Those hung on the dragons' own skeleton (src/entities/dragonBody.js) and moved by src/entities/dragonMoves.js. */
+const onDragonBones = (m) => !!m.model.kin;
 /** The Ravenous Snow Yeti King is a Snow Yeti grown huge: the same brain, body and death. */
 const isYeti = (type) => type === 'snowyeti' || type === 'yetiking';
 /** The raider-camp orcs: the scout, the warrior and the warlock share one body (src/entities/orc.js). */
@@ -224,7 +226,7 @@ function easeOutBack(x) {
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
 }
 
-const DEATH_DUR = { slime: 0.95, voidslime: 1, boar: 1.3, wraith: 1.55, budgedragon: 1.8, lavabudgedragon: 2.0, giantbudgedragon: 2.6, darksycledragon: 2.6, volcanum: 2.6, darkelfmage: 1.35, darkdwarfwarrior: 1.4, darkelfrogue: 1.25, darkdwarfhunter: 1.35, darkelfscout: 1.25, darkdwarfcannoneer: 1.35, orcscout: 1.95, orcwarrior: 2.1, orcwarlock: 1.95, snowyeti: 2.3, yetiking: 2.9, demonknight: 2.2, holyknight: 2.2, chicken: 1 };
+const DEATH_DUR = { slime: 0.95, voidslime: 1, boar: 1.3, wraith: 1.55, budgedragon: 2, lavabudgedragon: 2.0, giantbudgedragon: 2.6, darksycledragon: 2.6, volcanum: 2.6, darkelfmage: 1.35, darkdwarfwarrior: 1.4, darkelfrogue: 1.25, darkdwarfhunter: 1.35, darkelfscout: 1.25, darkdwarfcannoneer: 1.35, orcscout: 1.95, orcwarrior: 2.1, orcwarlock: 1.95, snowyeti: 2.3, yetiking: 2.9, demonknight: 2.2, holyknight: 2.2, chicken: 1 };
 const TELE_COL = { boar: 0xff5a3a, budgedragon: 0xff7a2a, lavabudgedragon: 0xff4a10, giantbudgedragon: 0xff6a2a, darksycledragon: 0xb25cff, volcanum: 0xff5a12, wraith: 0xc27bff, darkelfmage: 0xc584ff, darkdwarfwarrior: 0xff7934, darkelfrogue: 0xe099ff, darkdwarfhunter: 0x9cfc8a, darkelfscout: 0x50ffda, darkdwarfcannoneer: 0xff9526, orcscout: 0xc45a2a, orcwarrior: 0xd0402a, orcwarlock: 0x5ee82c, snowyeti: 0x7fd0ff, yetiking: 0x7fd0ff, demonknight: 0xff3a1a, holyknight: 0x6fb8ff };
 
 const DRAGON_HOVER = 1.0;
@@ -2091,7 +2093,7 @@ export class Monster {
       else if (this.state === 'windup' && mage) this.model.mat.emissive.setRGB(0.09 * wk, 0.01, 0.2 * wk);
       else if (this.state === 'windup' && warlock) this.model.mat.emissive.setRGB(0.02, 0.16 * wk + Math.sin(t * 20) * 0.04 * wk, 0.02);
       o.scale.setScalar(spawnS * this.baseScale);
-    } else if (isBudge(this.type) && !GREAT_DRAGONS.has(this.type)) {
+    } else if (isBudge(this.type) && !onDragonBones(this)) {
       const p = m.parts;
       const walk = this.puppet ? 0.6 : Math.min(1, spd / 2.4);
       this.gaitC = (this.gaitC || 0) + dt * (3 + spd * 1.7);
@@ -2166,7 +2168,7 @@ export class Monster {
         l.position.z = (4 * Math.sin(rear) + 6.5 * Math.cos(rear)) * 0.054;
       }
       o.scale.setScalar(spawnS * this.baseScale);
-    } else if (GREAT_DRAGONS.has(this.type)) {
+    } else if (onDragonBones(this)) {
       spin = poseDragon(this, dt, t);
       // The Giant Budge Dragon's own attacks are felt as src/entities/giantBudgeAI.js has it.
       if (worldBlow(this) && this.type !== 'giantbudgedragon') dragonLanded(this, dist);
@@ -2371,7 +2373,7 @@ export class Monster {
       p.head.rotation.x = 0.4 * k;
       const k2 = dissolve(0.7, 0.5, ORC_DUST[this.type]);
       o.scale.setScalar(bs * (1 - k2 * k2));
-    } else if (isBudge(this.type) && !GREAT_DRAGONS.has(this.type)) {
+    } else if (isBudge(this.type) && !onDragonBones(this)) {
       const p = m.parts;
       const kr = ease(clamp(u / 0.3, 0, 1));
       const kt = ease(clamp((u - 0.3) / 0.45, 0, 1));
@@ -2394,9 +2396,10 @@ export class Monster {
       }
       const k2 = dissolve(1.15, 0.6, [0x6fd45a, 0xf1e6c6, 0xffffff], 3);
       o.scale.setScalar(bs * (1 - k2 * k2));
-    } else if (GREAT_DRAGONS.has(this.type)) {
+    } else if (onDragonBones(this)) {
       const lava = this.type === 'volcanum';
-      const nest = this.type === 'giantbudgedragon';
+      const nest = isBudge(this.type);
+      const young = this.type === 'budgedragon';
       // Out of the air he drops like a stone, and has no time to cry out; on his feet, his legs go from under him.
       const aloft = this.hover > DRAGON_HOVER;
       if (aloft) {
@@ -2412,12 +2415,12 @@ export class Monster {
       m.root.position.y = 0;
       if (!fl.land && since > 0.62) {
         fl.land = true;
-        fx.shockwave(this.x, this.y, this.z, lava ? 0xff8a24 : nest ? 0xc8d8a0 : 0xb9a6e0, lava ? 3 : 2.4);
-        fx.ring(this.x, this.y + 0.3, this.z, lava ? 0xff5a12 : nest ? 0x8cff6a : 0x3a90ff, 16, 5, 0.12, 0.5);
-        g.shake(lava ? 0.65 : 0.5);
-        g.punch(0.4);
+        fx.shockwave(this.x, this.y, this.z, lava ? 0xff8a24 : nest ? 0xc8d8a0 : 0xb9a6e0, lava ? 3 : young ? 1.6 : 2.4);
+        fx.ring(this.x, this.y + 0.3, this.z, lava ? 0xff5a12 : nest ? 0x8cff6a : 0x3a90ff, young ? 9 : 16, young ? 3 : 5, 0.12, 0.5);
+        g.shake(young ? 0.25 : lava ? 0.65 : 0.5);
+        g.punch(young ? 0.2 : 0.4);
       }
-      const k2 = dissolve(1.7, 0.8, lava ? [0xff5a12, 0xffe08a, 0x1a1210] : nest ? [0x6fd45a, 0xdc7f3c, 0xf1e6c6] : [0x3a90ff, 0xb25cff, 0x2b2450], 4);
+      const k2 = dissolve(young ? 1.3 : 1.7, young ? 0.6 : 0.8, lava ? [0xff5a12, 0xffe08a, 0x1a1210] : nest ? [0x6fd45a, 0xdc7f3c, 0xf1e6c6] : [0x3a90ff, 0xb25cff, 0x2b2450], 4);
       o.scale.setScalar(bs * (1 - k2 * k2));
       fallDragon(this, dt, since, aloft);
     } else if (this.type === 'chicken') {

@@ -7,7 +7,7 @@ import { mouthOf } from '../src/entities/volcanumAI.js';
 import { GIANT_BUDGE_SKILLS } from '../src/data/giantBudge.js';
 import { BOSS_SPECIALS } from '../src/data/bossSpecials.js';
 
-/** The Darksycle Dragon, Volcanum and the Giant Budge Dragon (src/entities/dragonMoves.js): their skeleton, and feet, wings and tail that respect the ground. */
+/** The Darksycle Dragon, Volcanum, the Giant Budge Dragon and her young (src/entities/dragonMoves.js): their skeleton, and feet, wings and tail that respect the ground. */
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
 const field = (heightAt = () => 0) => ({
   scene: new THREE.Scene(), monsters: [], fx: quiet(), vfx: quiet(), audio: quiet(), hud: quiet(), time: 0,
@@ -56,7 +56,7 @@ function lowest(o) {
 const DRAGONS = [
   // How big he is beside the Darksycle Dragon, how high his foot joint is over the ground, and as many triangles as he may have.
   ['the Darksycle Dragon', 'darksycledragon', 1, 0.17, 160000], ['Volcanum', 'volcanum', 1.35, 0.3375, 213594],
-  ['the Giant Budge Dragon', 'giantbudgedragon', 1.35, 0.3105, 216000],
+  ['the Giant Budge Dragon', 'giantbudgedragon', 1.35, 0.3105, 216000], ['the Budge Dragon', 'budgedragon', 0.28, 0.08, 75000],
 ];
 for (const [name, type, big, sole, most] of DRAGONS) {
   test(`${name}: his pieces are carved once and shared; only the skin of the wings is each dragon's own`, () => {
@@ -67,7 +67,7 @@ for (const [name, type, big, sole, most] of DRAGONS) {
     });
     assert.ok(a.length < 80, `${a.length} pieces`);
     const tris = a.reduce((n, o) => n + o.geometry.index.count / 3, 0);
-    assert.ok(tris > 60000 && tris < most, `${tris} triangles`);
+    assert.ok(tris > (big < 1 ? 45000 : 60000) && tris < most, `${tris} triangles`);
     a.forEach((o, i) => assert.equal(o.geometry === b[i].geometry, !!o.userData.sharedGeo));
     assert.equal(a.filter((o) => !o.userData.sharedGeo).length, 2);
   });
@@ -79,15 +79,15 @@ for (const [name, type, big, sole, most] of DRAGONS) {
     for (let i = 0; i < 4; i++) {
       const [hip, knee, hock, paw] = [legs, knees, hocks, paws].map((l) => at(l[i]));
       const line = (y) => hip.z + ((hock.z - hip.z) * (hip.y - y)) / (hip.y - hock.y);
-      if (i < 2) assert.ok(knee.z < line(knee.y) - 0.2, 'an elbow points back');
+      if (i < 2) assert.ok(knee.z < line(knee.y) - Math.min(0.2, 0.2 * big), 'an elbow points back');
       else {
-        assert.ok(knee.z > line(knee.y) + 0.2, 'a knee points forward');
+        assert.ok(knee.z > line(knee.y) + Math.min(0.2, 0.2 * big), 'a knee points forward');
         assert.ok(hock.z < paw.z, 'the hock stands behind the foot');
       }
-      assert.ok(Math.abs(paw.y - sole) < 0.03, `foot ${i} at ${paw.y.toFixed(2)}`);
+      assert.ok(Math.abs(paw.y - sole) < 0.03 * Math.min(1, big * 2), `foot ${i} at ${paw.y.toFixed(2)}`);
       assert.equal(Math.sign(paw.x), i % 2 ? 1 : -1);
     }
-    assert.ok(at(head).y > 4 && lowest(tail[0]) > 0, 'head high, tail clear of the floor');
+    assert.ok(at(head).y > Math.min(4, 4 * big) && lowest(tail[0]) > 0, 'head high, tail clear of the floor');
   });
 
   for (const [how, speed, turn] of [['walks', 2.7, 0], ['turns as he goes', 1.8, 0.9], ['strolls', 0.9, 0], ['turns on the spot', 0, 1.6]]) {
@@ -104,19 +104,19 @@ for (const [name, type, big, sole, most] of DRAGONS) {
           const p = at(paws[i]);
           if (F.u >= 1) {
             down++;
-            if (was[i]) assert.ok(Math.hypot(p.x - was[i].x, p.z - was[i].z) < 0.06, `foot ${i} slid ${Math.hypot(p.x - was[i].x, p.z - was[i].z).toFixed(3)} m at ${s.toFixed(2)} s`);
+            if (was[i]) assert.ok(Math.hypot(p.x - was[i].x, p.z - was[i].z) < 0.06 * Math.min(1, big * 2.8), `foot ${i} slid ${Math.hypot(p.x - was[i].x, p.z - was[i].z).toFixed(3)} m at ${s.toFixed(2)} s`);
             else steps[i]++;
             was[i] = p;
           } else was[i] = null;
-          assert.ok(p.y > 0.1 && p.y < 1.2 * big);
-          assert.ok(s % 0.1 > DT || lowest(paws[i]) > -0.12, `foot ${i} is through the floor by ${lowest(paws[i]).toFixed(2)} at ${s.toFixed(2)} s`);
+          assert.ok(p.y > Math.min(0.1, sole * 0.8) && p.y < 1.2 * big);
+          assert.ok(s % 0.1 > DT || lowest(paws[i]) > -0.12 * Math.min(1, big * 1.5), `foot ${i} is through the floor by ${lowest(paws[i]).toFixed(2)} at ${s.toFixed(2)} s`);
         });
         grounded = Math.min(grounded, down);
       };
       run(m, 5, walk(m, speed, turn));
       assert.ok(steps.every((n) => n >= 3), `steps ${steps}`);
       assert.ok(grounded >= 2, `${grounded} feet hold him up`);
-      for (const w of wing) assert.ok(lowest(w.sail) > 0.3, 'his wings are clear of the floor');
+      for (const w of wing) assert.ok(lowest(w.sail) > Math.min(0.3, 0.3 * big), 'his wings are clear of the floor');
     });
   }
 
@@ -147,7 +147,9 @@ for (const [name, type, big, sole, most] of DRAGONS) {
   test(`${name}: coming out of anything but his own lash he does not spin`, () => {
     const m = stand(type);
     // What his own lash is called, what he does as he winds it up and for how long, and as it lands.
-    const [atk, winds, wind, lands] = { volcanum: ['tail', 'windup', 0.5], darksycledragon: ['slash', 'windup', 0.38], giantbudgedragon: ['sweep', 'sweepwind', 0.85, 'sweep'] }[type];
+    const [atk, winds, wind, lands] = { volcanum: ['tail', 'windup', 0.5], darksycledragon: ['slash', 'windup', 0.38], giantbudgedragon: ['sweep', 'sweepwind', 0.85, 'sweep'], budgedragon: [] }[type];
+    // The young one only spins on World 1's strokes.
+    if (!atk) return;
     m.atk = atk;
     run(m, 0.3, () => { m.state = 'chase'; });
     m.state = 'recover';
@@ -172,7 +174,7 @@ for (const [name, type, big, sole, most] of DRAGONS) {
     run(m, 1.6);
     const { chest, necks, head, tail, wing } = m.model.parts;
     for (const [name, o] of [['body', chest], ['neck', necks[0]], ['tail', tail[0]], ['wing', wing[0].sail], ['wing', wing[1].sail]]) assert.ok(lowest(o) > -0.4 * big, `${name} ${lowest(o).toFixed(2)}`);
-    assert.ok(at(head).y < 1.3 * big && at(tail[7]).y < 1.3 * big && at(chest).y < 1.3 * big, `all of him is down: ${[head, tail[7], chest].map((o) => at(o).y.toFixed(2))}`);
+    assert.ok(at(head).y < 1.3 * Math.max(big, 0.45) && at(tail[7]).y < 1.3 * big && at(chest).y < 1.3 * Math.max(big, 0.45), `all of him is down: ${[head, tail[7], chest].map((o) => at(o).y.toFixed(2))}`);
   });
 
   test(`${name}: a screen that has watched him for a while and one that has just met him show the same dragon`, () => {

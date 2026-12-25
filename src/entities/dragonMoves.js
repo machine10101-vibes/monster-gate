@@ -79,10 +79,18 @@ export const WAYS = {
   stand: STAND, blows: BLOWS, how: HOW,
   // How fast he breathes, how long his stride is, how far his weight rolls from foot to foot.
   breath: 1.45, stride: 1, sway: 1,
+  // How much of a stride each foot spends on the ground, walking and running.
+  stay: [0.68, 0.58],
+  // How high he picks his feet up.
+  lifts: 1,
+  // How far the last bone of a leg left behind him tips forward (up) or straightens out after its foot, fore and hind.
+  trail: [0.85, 0.7],
   // How far his tail goes up when he is struck: for one who stands low, whose tail would go through the floor as he is knocked back.
   wince: 0,
   // At a hunter: how low he goes, how his neck is drawn back and thrown out, how high and how open his wings are held and how they are worked.
   hunt: { y: 0.8, coil: 0.3, reach: 0.24, high: 0.9, fold: 0, beat: 0.44, rate: 2.8 },
+  // Where his feet are carried as he spins on them.
+  spun: { fy: -15.2, fz: 0.5, hy: -14.6, hz: 1.5 },
   // The beat of his wings in the air, and climbing.
   fly: 5.6, climb: 7.4,
   // How far he stretches his neck out ahead of him up there.
@@ -343,7 +351,7 @@ export function poseDragon(m, dt, t) {
       whip = wound * ((1 - smooth(clamp(u * 3, 0, 1))) * 0.14 - sin(clamp(u * 1.2, 0, 1) * PI) * 0.17 + (s > 0.16 ? sin(clamp((s - 0.16) / 0.5, 0, 1) * PI) * 0.12 : 0));
       // He goes round on his feet: they are picked up and carried with him.
       P.fore = P.hind = sin(clamp((s + 0.24) / 0.44, 0, 1) * PI) ** 0.5;
-      Object.assign(P, { fy: -15.2, fz: 0.5, hy: -14.6, hz: 1.5 });
+      Object.assign(P, W.spun);
     } else if (kind === 'slam' && s < -0.05) {
       // Pawing the air.
       P.fz += sin(s * 13) * 1.6;
@@ -484,7 +492,7 @@ export function settleDragon(m, dt) {
   const yaw = o.rotation.y;
   const [vx, vz] = [m.avx || 0, m.avz || 0];
   const going = D.speed > 0.14 && !m.dead;
-  const stay = lerp(0.68, 0.58, D.run);
+  const stay = lerp(W.stay[0], W.stay[1], D.run);
   const rate = max(D.rate, 0.3);
   // Dead, his legs have gone out from under him to either side.
   const sprawl = m.dead ? D.sprawl || 0 : 0;
@@ -559,7 +567,7 @@ export function settleDragon(m, dt) {
       const g = groundAt(m, F.x, F.z);
       swing = sin(F.u * PI);
       arc = sin(F.u ** 0.8 * PI);
-      F.y = lerp(F.fy, g, e) + arc * (going ? 0.4 + 0.16 * D.run : 0.24) * big;
+      F.y = lerp(F.fy, g, e) + arc * (going ? 0.4 + 0.16 * D.run : 0.24) * big * W.lifts;
       if (F.u >= 1) {
         F.y = g;
         if (going && !m.dead) W.tread(m, F, D.run);
@@ -572,7 +580,7 @@ export function settleDragon(m, dt) {
     let [x, y, z] = [_v.x, _v.y, _v.z];
     const behind = clamp(-z / 16, -0.6, 1);
     // The heel rises as the leg is left behind, folds as it swings through, and comes down toes first.
-    let heel = front ? 0.14 + max(0, behind) * 0.85 - swing * 0.95 * (1 - F.u * 0.75) : 0.3 + max(0, behind) * 0.7 + swing * 0.5 * (1 - F.u);
+    let heel = front ? 0.14 + max(0, behind) * W.trail[0] - swing * 0.95 * (1 - F.u * 0.75) : 0.3 + max(0, behind) * W.trail[1] + swing * 0.5 * (1 - F.u);
     // Left behind, he rolls up onto its toes, and pushes off from them.
     const roll = max(0, behind - 0.25) * 0.5;
     let flat = roll + (F.u < 1 ? arc * (1.15 - 1.75 * F.u) : 0);
