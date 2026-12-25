@@ -92,9 +92,9 @@ export function oceanDistance(gx, gz, rects) {
   return Math.max(0, Math.min(best, -ROUND * Math.log(sum)));
 }
 
-/** Rocky stretches of coast: low cliffs instead of a beach. */
-export function cliffAt(gx, gz) {
-  return fbm(gx * 0.014 - 3, gz * 0.014 + 9, 503, 2) > 0.6;
+/** Rocky stretches of coast: low cliffs instead of a beach. 0 on a sandy shore, 1 on a rocky one, eased between. */
+export function cliffness(gx, gz) {
+  return smoothstep(0.6, 0.7, fbm(gx * 0.014 - 3, gz * 0.014 + 9, 503, 2));
 }
 
 /** Beach width at a world point. */
@@ -113,11 +113,22 @@ export function coastProfile(h, D, c, gx, gz) {
     const k = Math.pow(clamp(D / Math.max(c, 1), 0, 1), 0.65);
     return { h: Math.min(h, lerp(OCEAN_FLOOR, -0.2, k)), part: 'sea' };
   }
-  if (cliffAt(gx, gz) && h > 2.4) {
-    // A low rock face straight out of the water, then the land as it was.
-    if (t < 2.5) return { h: Math.min(h, lerp(0.2, Math.min(h, 3.6), t / 2.5)), part: 'cliff' };
-    return { h, part: t < 5 ? 'cliff' : null };
-  }
+  const rock = cliffness(gx, gz) * smoothstep(1.7, 2.5, h);
+  const sand = rock < 1 ? beachProfile(h, t, gx, gz) : null;
+  if (rock <= 0) return sand;
+  // A low rock face straight out of the water, then the land as it was.
+  const face = t < 2.5 ? Math.min(h, lerp(0.2, Math.min(h, 3.6), t / 2.5)) : h;
+  const facePart = t < 5 ? 'cliff' : null;
+  if (!sand) return { h: face, part: facePart };
+  // Where a rocky stretch gives way to a sandy one the headland runs down into the beach. The one used to stop
+  // and the other start on a single line, which cut a sheer wall two blocks high inland across open grass.
+  const y = lerp(sand.h, face, rock);
+  if (rock > 0.5) return { h: y, part: facePart || (y < h - 0.01 ? 'blend' : null) };
+  return { h: y, part: sand.part === 'beach' && y > 1.8 ? 'blend' : sand.part };
+}
+
+/** A sandy shore: the beach, then the ground behind it rising to the land as it was. */
+function beachProfile(h, t, gx, gz) {
   const bw = beachWidth(gx, gz);
   if (t < bw) return { h: Math.min(h, lerp(0.5, 1.6, Math.pow(t / bw, 1.25))), part: 'beach' };
   const blendTo = bw + 18;

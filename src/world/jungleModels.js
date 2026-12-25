@@ -1271,8 +1271,10 @@ export function buildTropBush() {
 /** A mangrove: a short trunk held clear of the water on arching prop roots, wet and dark where the tide reaches, a low spreading crown, and aerial roots let down from the boughs. */
 function mangrove(seed) {
   const rng = new RNG(seed * 37 + 2);
-  const gy = 0.5;
-  const th = 2.9 + seed * 0.4 - gy;
+  // How far the roots go under the trunk's foot: as far as a beach can fall across their spread, or the tips on the
+  // low side hang in the air.
+  const gy = 1.1;
+  const th = 2.4 + seed * 0.4;
   const T = K.layer(0.2, -3, 3, -gy, th + 0.8, -3, 3);
   const F = K.layer(1 / 3, -3, 3, th - 1.4, th + 1.5, -3, 3);
   const wood = [0x6b3f26, 0x7a4a2e, 0x5a3420];
@@ -1296,19 +1298,20 @@ function mangrove(seed) {
     const hy = rng.range(1.0, 2.2);
     const p0 = [Math.cos(a) * 0.2, hy, Math.sin(a) * 0.2];
     const pts = K.curve(p0, [Math.cos(a) * d * 0.75, hy + 0.55, Math.sin(a) * d * 0.75], [Math.cos(a) * d, -gy, Math.sin(a) * d], 8);
-    K.tube(T, pts, (t) => 0.2 - t * 0.09, bark);
+    // No thinner than its voxels: a finer tip broke into loose blocks that hovered over the sand.
+    K.tube(T, pts, (t) => 0.22 - t * 0.04, bark);
     // A root off the root, as they branch on their way down.
     if (i % 2 === 0) {
       const q = K.along(pts, 0.45);
       const a2 = a + (i % 4 ? 0.7 : -0.7);
-      K.tube(T, K.curve(q, [q[0] + Math.cos(a2) * 0.5, q[1], q[2] + Math.sin(a2) * 0.5], [q[0] + Math.cos(a2) * 0.8, -gy, q[2] + Math.sin(a2) * 0.8], 5), 0.09, bark);
+      K.tube(T, K.curve(q, [q[0] + Math.cos(a2) * 0.5, q[1], q[2] + Math.sin(a2) * 0.5], [q[0] + Math.cos(a2) * 0.8, -gy, q[2] + Math.sin(a2) * 0.8], 5), 0.1, bark);
     }
   }
   // Breathing roots standing out of the mud.
   for (let i = 0; i < 9; i++) {
     const a = rng.range(0, 6.28);
     const d = rng.range(0.9, 2.6);
-    K.tube(T, [[Math.cos(a) * d, -gy, Math.sin(a) * d], [Math.cos(a) * d, rng.range(0.1, 0.45), Math.sin(a) * d]], 0.05, bark);
+    K.tube(T, [[Math.cos(a) * d, -gy, Math.sin(a) * d], [Math.cos(a) * d, rng.range(0.1, 0.45), Math.sin(a) * d]], 0.1, bark);
   }
   const pal = [LEAF_PALS.emerald, LEAF_PALS.jade, LEAF_PALS.lime][seed - 1] || LEAF_PALS.emerald;
   const limb = (x, y, z) => J(0x5a3a28, x, y, z, seed, 0.06);
@@ -1326,7 +1329,7 @@ function mangrove(seed) {
     // An aerial root dropping from the bough toward the water.
     if (i % 2 === 0) {
       const q = K.along(pts, 0.7);
-      K.tube(T, [q, [q[0] + rng.range(-0.1, 0.1), rng.range(-gy, 0.6), q[2] + rng.range(-0.1, 0.1)]], 0.05, 0x5a3a28);
+      K.tube(T, [q, [q[0] + rng.range(-0.1, 0.1), rng.range(-0.5, 0.6), q[2] + rng.range(-0.1, 0.1)]], 0.05, 0x5a3a28);
     }
   }
   masses.sort((p, q) => p.c[1] - q.c[1]);
