@@ -52,6 +52,8 @@ const AIRBORNE = /leap|jump|pounce|^air|ascend|descend|fly|dive|vault|lunge/i;
  * lies `toe` before the ankle and `ball` off the ground. The long bone of the foot leans over it, `lean` more than it
  * was carved (the pose may set that on the leg as it goes: less than 0 brings the hock down to the ground), and the toes
  * stay flat until they leave it. `heels` is false for what never comes down on its heel.
+ *
+ * A pose that has one of the legs in hand itself (a stamp, a buck) says so with `held` on it, 0 to 1.
  */
 export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, stay = [0.64, 0.36], beats = BEATS[legs.length] || BEATS[2], roll = 1, ball = 0.7, heels = true, tread = null, air = AIRBORNE, busy = BUSY }) {
   model.root.updateMatrixWorld(true);
@@ -241,6 +243,7 @@ export function settleFeet(m, dt) {
       hx += (_v.x - root.position.x - L.rest.x) * f;
       hz += (_v.z - root.position.z - L.rest.z - (L.toes ? ankleOf(L, L.lean).z : 0)) * f;
     }
+    if (L.held > L.carried) L.carried = L.held;
     L.hx = (hx + root.position.x) * o.scale.x;
     L.hz = (hz + root.position.z) * o.scale.z;
   }
