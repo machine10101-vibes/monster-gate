@@ -38,3 +38,22 @@ All on 2026-12-25 (UTC), the Giant Budge Dragon.
 - Iteration 5, `all four feet 0.31 m up` in the Belly Flop. Cause: the test gave no `serverSp`, so the leap had nowhere to go and she never left the ground. With it set as World 1 sends it, the test passes. The probe had the same gap; filled, it showed her tail 1.9 m through the floor as she sprang up. Her tail and hips now follow the leap instead of leading it.
 - Iteration 5, first pictures from her nest: the camera stood too close to show all of her. Retaken from further back.
 - Iteration 6, reach: her tail swept 9.7 m out as the sweep landed, and World 1 strikes within 5.5. A hunter outside the red ring would have seen it go through them unhurt. Cause: the new tail is much longer than the old one (which reached 4.7). She now coils it as she spins: 5.6 m as it lands. A new test holds the two together; it fails without the coil (`9.77 m`). Found while the full suite was running, which was stopped and run again from the start.
+
+## Checks
+
+- `npm test` in two halves: 1,836 and 1,849 passed, 0 failed (3,685).
+- `npm run build`: passed. `node server/scripts/smoke.mjs`: passed (two clients, move and chat in sync, /healthz).
+- Movement probe: 2 mm of slide a frame walking, 15 mm running; nothing under the floor when struck. Coming down from the Belly Flop her forepaws dip 0.35 m for a moment, and one wing's hand 0.48 m as she dies.
+- In the game as a guest, stepped by hand: her nest (standing, chasing, gust, death), with no page errors; a hunter moved into her sight, was attacked, and struck her down.
+- Codex card, and the landing tour's boss scene, where she stands fully in view.
+- Beside an Orc under the same light, before and after.
+
+Not checked: two hunters watching her together in browsers on World 1 (her poses are driven by World 1's states in the tests), and the admin Content card in a browser (it draws the codex picture).
+
+## Reflection
+
+- The sweep that reached further than it struck was found by hand, late, after the full suite had started. Proposal, for the owner to decide: when a monster's body changes size, measure how far it is seen to reach as each ringed attack lands and compare that with the attack's radius, in a test.
+
+## Release status
+
+- Committed and pushed on a `claude/` branch. Not merged, not published. Client only: no World 1 deploy, edge function or migration is needed.
