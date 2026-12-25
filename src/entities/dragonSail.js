@@ -1,10 +1,16 @@
 import * as THREE from 'three';
-import { FINGER, MEMBRANE, U, WING } from './darksycleForm.js';
+import { GLOW } from './piratePaint.js';
 
 /**
- * The Darksycle Dragon's wings. The arm, the forearm and the hand are carved bones on joints; the four long fingers and
+ * The wings of the great dragons (the Darksycle Dragon and Volcanum). The arm, the forearm and the hand are carved bones on joints; the four long fingers and
  * the skin between them are drawn afresh each frame from where those joints are, so a wing opens like a fan and closes
  * like one: the skin pulls tight on the way down, bellies with the air, and hangs in folds when it is shut.
+ *
+ * `W` is what one dragon's wing is made of: { arm, fore } the bones' lengths; `long`, `wide`, `shut` and `thick` the
+ * fingers' lengths, how far each stands from the arm open and closed, and how stout they are; `flank` where the skin meets
+ * the body, in the chest's own units; `web` and `apron` how finely it is divided between two fingers and from the last of
+ * them to the body; `torn` how much of the hem is gone; `skin(at)` and `horn(at)` the colours of the skin and the fingers, with
+ * GLOW on what burns: that is drawn in the wing's second material.
  *
  * `shape` says how a wing is held (WING_OPEN, WING_SHUT and anything between), in radians for the left wing:
  *   roll, sweep, raise   the shoulder, about its three axes      fold, hand   the elbow and the wrist, in the wing's own plane
@@ -24,75 +30,64 @@ export function wingBetween(a, b, k, out = {}) {
   return out;
 }
 
+const U = 0.05;
 const RAYS = 4;
 const JOINTS = 10;
-const LENGTH = [40, 38.5, 34, 28];
-const WIDE = [0.02, 0.56, 1.12, 1.7];
-const SHUT = [-0.05, 0.01, 0.07, 0.13];
-const THICK = (t) => 1.02 - 0.66 * t;
-/** Where the skin meets the body, in the chest's own units: behind the shoulder, and down on the flank. */
-const FLANK = [4.7, 4.4, -13.5];
-const WEB = [9, 15];
-const APRON = [13, 11];
 
-const h1 = (i, s) => {
+export const h1 = (i, s) => {
   const v = Math.sin(i * 127.1 + s * 311.7) * 43758.5453;
   return v - Math.floor(v);
 };
 
 /** The cells of one wing: [which panel, u0, u1, v0, v1]. A few along the hem are torn away. */
-const CELLS = (() => {
+const cellsOf = (W) => (W.cells ||= (() => {
   const out = [];
   for (let p = 0; p < RAYS; p++) {
-    const [nu, nv] = p < RAYS - 1 ? WEB : APRON;
+    const [nu, nv] = p < RAYS - 1 ? W.web : W.apron;
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
       const mid = Math.abs((i + 0.5) / nu - 0.5) * 2;
-      if (j === nv - 1 && h1(i + p * 31, 41) < 0.42 * (1 - mid * mid)) continue;
+      if (j === nv - 1 && h1(i + p * 31, 41) < W.torn * (1 - mid * mid)) continue;
       out.push([p, i, j, nu, nv]);
     }
   }
   return out;
-})();
-const QUADS = CELLS.length + RAYS * (JOINTS - 1) * 4;
+})());
 
-function sailGeometry() {
+function sailGeometry(W) {
+  const cells = cellsOf(W);
+  const QUADS = cells.length + RAYS * (JOINTS - 1) * 4;
   const g = new THREE.BufferGeometry();
   const color = new Float32Array(QUADS * 12);
-  const index = new Uint16Array(QUADS * 6);
+  const index = [[], []];
   const c = new THREE.Color();
   let q = 0;
   const put = (hex, k = 1) => {
-    c.setHex(hex);
+    c.setHex(hex & 0xffffff);
     for (let v = 0; v < 4; v++) color.set([c.r * k, c.g * k, c.b * k], (q * 4 + v) * 3);
-    index.set([0, 1, 2, 0, 2, 3].map((n) => q * 4 + n), q * 6);
+    index[hex & GLOW ? 1 : 0].push(...[0, 1, 2, 0, 2, 3].map((n) => q * 4 + n));
     q++;
   };
-  CELLS.forEach(([p, i, j, nu, nv]) => {
-    // Dark along the bones, lighter where the skin is thin, in patches like panes.
-    const u = (i + 0.5) / nu;
-    const v = (j + 0.5) / nv;
-    const lvl = 0.06 + 0.5 * Math.sin(u * Math.PI) * (0.45 + 0.55 * v) + (h1((i >> 1) + (j >> 1) * 17 + p * 97, 43) - 0.5) * 0.44 + (h1(i + j * 23 + p * 61, 44) - 0.5) * 0.3;
-    put(MEMBRANE[Math.max(0, Math.min(MEMBRANE.length - 1, Math.floor(lvl * MEMBRANE.length)))]);
-  });
-  for (let r = 0; r < RAYS; r++) for (let j = 0; j < JOINTS - 1; j++) for (let f = 0; f < 4; f++) put(FINGER[Math.max(0, Math.min(4, Math.floor(1 + h1(r * 13 + j * 7 + f, 45) * 2.4 + (f === 0 ? 1 : 0))))], j & 1 ? 0.9 : 1.06);
+  for (const [p, i, j, nu, nv] of cells) put(W.skin({ p, i, j, u: (i + 0.5) / nu, v: (j + 0.5) / nv }));
+  for (let r = 0; r < RAYS; r++) for (let j = 0; j < JOINTS - 1; j++) for (let f = 0; f < 4; f++) put(W.horn({ r, j, f }), j & 1 ? 0.9 : 1.06);
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(QUADS * 12), 3).setUsage(THREE.DynamicDrawUsage));
   g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(QUADS * 12), 3).setUsage(THREE.DynamicDrawUsage));
   g.setAttribute('color', new THREE.BufferAttribute(color, 3));
-  g.setIndex(new THREE.BufferAttribute(index, 1));
+  g.setIndex(new THREE.BufferAttribute(new Uint16Array(index.flat()), 1));
+  if (index[1].length) index.reduce((at, list, i) => (g.addGroup(at, list.length, i), at + list.length), 0);
   // It moves every frame: one bound that holds it however it is held.
-  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 90 * U);
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 2.3 * W.long[0] * U);
   return g;
 }
 
-/** Both wings on the chest at (side * at[0], at[1], at[2]). `bones` are the carved arm, forearm and hand as meshes to hang. */
-export function hangWings(chest, at, bone, sailMat) {
+/** Both wings on the chest at (side * at[0], at[1], at[2]). `bones` hangs a carved arm, forearm or hand. */
+export function hangWings(chest, at, bone, sailMat, W, lit) {
   return [-1, 1].map((side) => {
     const shoulder = new THREE.Group();
     const elbow = new THREE.Group();
     const wrist = new THREE.Group();
     shoulder.position.set(side * at[0] * U, at[1] * U, at[2] * U);
-    elbow.position.x = side * WING.arm * U;
-    wrist.position.x = side * WING.fore * U;
+    elbow.position.x = side * W.arm * U;
+    wrist.position.x = side * W.fore * U;
     for (const [g, id] of [[shoulder, 'wingArm'], [elbow, 'wingFore'], [wrist, 'wingHand']]) {
       const b = bone(id);
       b.scale.x = side;
@@ -100,10 +95,11 @@ export function hangWings(chest, at, bone, sailMat) {
     }
     elbow.add(wrist);
     shoulder.add(elbow);
-    const sail = new THREE.Mesh(sailGeometry(), sailMat);
+    const geo = sailGeometry(W);
+    const sail = new THREE.Mesh(geo, geo.groups.length ? [sailMat, lit] : sailMat);
     sail.castShadow = true;
     chest.add(shoulder, sail);
-    return { side, shoulder, elbow, wrist, sail, held: { ...WING_OPEN } };
+    return { side, shoulder, elbow, wrist, sail, W, held: { ...WING_OPEN } };
   });
 }
 
@@ -147,7 +143,7 @@ function onRay(r, t, out) {
  * { n: [x, y, z], d }: what of the wing would hang below it lies on it.
  */
 export function drapeWing(w, ground = null) {
-  const { side, shoulder, elbow, wrist, sail, held } = w;
+  const { side, shoulder, elbow, wrist, sail, held, W: form } = w;
   shoulder.updateMatrix();
   elbow.updateMatrix();
   wrist.updateMatrix();
@@ -164,10 +160,10 @@ export function drapeWing(w, ground = null) {
   for (let r = 0; r < RAYS; r++) {
     const a = ray[r];
     a.set(W);
-    const step = (LENGTH[r] / (JOINTS - 1)) * U;
+    const step = (form.long[r] / (JOINTS - 1)) * U;
     for (let k = 1; k < JOINTS; k++) {
       const t = (k - 0.5) / (JOINTS - 1);
-      const way = SHUT[r] + (WIDE[r] - SHUT[r]) * open + (t - 0.3) * (0.24 + 0.1 * r) * (0.35 + 0.65 * open);
+      const way = form.shut[r] + (form.wide[r] - form.shut[r]) * open + (t - 0.3) * (0.24 + 0.1 * r) * (0.35 + 0.65 * open);
       const lift = held.curl * t * 1.6;
       const x = side * Math.cos(way) * Math.cos(lift) * step;
       const y = Math.sin(lift) * step;
@@ -179,11 +175,11 @@ export function drapeWing(w, ground = null) {
       if (ground) rest(ground, a, o, 0.9 * U);
     }
   }
-  const F = [side * FLANK[0] * U, FLANK[1] * U, FLANK[2] * U];
+  const F = [side * form.flank[0] * U, form.flank[1] * U, form.flank[2] * U];
   const pos = sail.geometry.attributes.position.array;
   const nor = sail.geometry.attributes.normal.array;
   const slack = 1 - open;
-  const armLen = WING.arm / (WING.arm + WING.fore);
+  const armLen = form.arm / (form.arm + form.fore);
   const spot = (p, u, v, out) => {
     const belly = Math.sin(u * Math.PI);
     if (p < RAYS - 1) {
@@ -244,7 +240,7 @@ export function drapeWing(w, ground = null) {
       o += 3;
     }
   };
-  for (const [p, i, j, nu, nv] of CELLS) {
+  for (const [p, i, j, nu, nv] of cellsOf(form)) {
     // Wound so that the outside faces up on either wing.
     const [u0, u1] = side > 0 ? [i / nu, (i + 1) / nu] : [(i + 1) / nu, i / nu];
     point(p, u0, j / nv, corner[0]);
@@ -268,8 +264,8 @@ export function drapeWing(w, ground = null) {
       const sx = dy * up[2] - dz * up[1];
       const sy = dz * up[0] - dx * up[2];
       const sz = dx * up[1] - dy * up[0];
-      const h0 = THICK(k / (JOINTS - 1)) * U;
-      const h1b = (k === JOINTS - 2 ? 0.08 : THICK((k + 0.75) / (JOINTS - 1))) * U;
+      const h0 = form.thick(k / (JOINTS - 1)) * U;
+      const h1b = (k === JOINTS - 2 ? 0.08 : form.thick((k + 0.75) / (JOINTS - 1))) * U;
       const lap = 0.25 * U;
       const at = (end, i, j, out) => {
         const h = end ? h1b : h0;

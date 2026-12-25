@@ -2,6 +2,7 @@
 
 - Asked for: "major improvements on the darksycle dragon Visuals and movement animation".
 - Client drawing only. His health, level, attacks, their timing and their reach are as they were.
+- Later the same day Volcanum was given the same (`2026-12-25-volcanum.md`), and what the two share was renamed: `darksycleAnim.js` is now `dragonMoves.js`, `darksycleWing.js` is `dragonSail.js`, and `tests/darksycle-dragon.test.js` is `tests/great-dragons.test.js`. The names below are the ones of the time.
 
 ## How he looks now
 
@@ -43,4 +44,4 @@ All on 2026-12-25 (UTC), Darksycle Dragon.
 
 ## Release
 
-- Not merged. Waiting for the owner's word. Client drawing only: no World 1 deploy, migration or edge function will be needed.
+- Merged and published together with Volcanum: see `2026-12-25-volcanum.md`.

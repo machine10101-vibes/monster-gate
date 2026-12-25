@@ -1,10 +1,10 @@
 /**
- * The Darksycle Dragon in a studio: stills from a few sides, and moving pictures of each thing it does. The game's own
+ * The Darksycle Dragon (or, with TYPE=volcanum, Volcanum) in a studio: stills from a few sides, and moving pictures of each thing it does. The game's own
  * monster runs its own animation; only the ground, the light and the camera are the studio's.
  *
  *   node agent-logs/darksycle-dragon/studio.mjs [out-dir]
  *
- * SHOTS=hero,side,back,face,orc,walk,chase,turn,idle,flight,bite,lash,slam,special,hurt,death picks some of them. ROOT shoots
+ * SHOTS=hero,side,back,face,orc,walk,chase,turn,idle,flight,bite,lash,slam,breath,roar,special,hurt,death picks some of them. ROOT shoots
  * another checkout, SIZE is a picture's width, FPS the frames a second of the moving ones (each lands in a folder of its
  * own as numbered pictures; ffmpeg makes them a film), WIDE how much more than usual the camera takes in.
  */
@@ -169,10 +169,20 @@ try {
       slam: [2.6, blow(2), [[0, 3.2, 0], 5.8, 0.9, 0.14]],
       // His signature attack, as World 1 says it: wound up, struck, over.
       special: [4, (m, s) => {
-        const st = s < 0.4 ? 'chase' : s < 1.6 ? 'crystalcagewind' : s < 3.2 ? 'crystalcage' : 'recover';
+        const its = TYPE === 'volcanum' ? 'lavaspouts' : 'crystalcage';
+        const st = s < 0.4 ? 'chase' : s < 1.6 ? `${its}wind` : s < 3.2 ? its : 'recover';
         m.serverSp = [0, 0, 0, 0, 7, 1];
         if (m.told !== st) { m.told = st; m.applyServerAnimState(st); }
       }, [[0, 3, 0], 5.8, 0.9, 0.14]],
+      // Volcanum's own: the fire he pours out when no World 1 drives him, and what he does when he first sees a hunter.
+      breath: [3.6, (m, s) => {
+        const was = m.state;
+        m.serverAuthoritative = false;
+        m.atk = 'breath';
+        m.state = s < 0.6 ? 'chase' : s < 1.45 ? 'windup' : s < 2.65 ? 'breath' : 'recover';
+        if (was !== m.state) m.t = 0;
+      }, [[0, 3, 1], 5.8, 0.9, 0.14]],
+      roar: [3.2, (m, s) => { m.state = s < 1.2 ? 'idle' : 'chase'; if (m.drake) m.drake.calm = s < 1.2 ? 9 : m.drake.calm; }, [[0, 3.4, 0], 5.8, 0.8, 0.1]],
       hurt: [1.6, (m, s) => { m.state = 'chase'; if (s > 0.4 && !m.stung) { m.stung = true; Object.assign(m, { hitT: 0.34, hitWeight: 1, flashDir: { x: 0, z: -1 } }); } m.hitT = Math.max(0, m.hitT - 1 / 60); }, [[0, 2.9, -0.6], 5, 0.9, 0.15]],
       death: [2.6, (m, s) => { if (s < 0.4) m.state = 'chase'; else if (!m.dead) Object.assign(m, { dead: true, deadT: 0, deadFlags: {}, deadSide: 1, hvy: 0, loot: [1], keepBody: true }); }, [[0, 2.5, 0], 6, 0.9, 0.25]],
     };

@@ -404,6 +404,26 @@ export function darksycleForm() {
   ]);
   return KIND;
 }
-/** The skin of the wings, dark to light, and the fingers it hangs between. */
-export const MEMBRANE = [0x1a0730, 0x2a0c4c, 0x40146e, 0x581e94, 0x722cba];
-export const FINGER = [SLATE[2], SLATE[3], SLATE[4], SLATE[5], mix(SLATE[5], IVORY[1], 0.3)];
+/** What his wings are made of (src/entities/dragonSail.js): violet skin in panes, dark along the bones, between slate fingers. */
+const MEMBRANE = [0x1a0730, 0x2a0c4c, 0x40146e, 0x581e94, 0x722cba];
+const FINGER = [SLATE[2], SLATE[3], SLATE[4], SLATE[5], mix(SLATE[5], IVORY[1], 0.3)];
+const WINGS = {
+  ...WING, long: [40, 38.5, 34, 28], wide: [0.02, 0.56, 1.12, 1.7], shut: [-0.05, 0.01, 0.07, 0.13], thick: (t) => 1.02 - 0.66 * t,
+  flank: [4.7, 4.4, -13.5], web: [9, 15], apron: [13, 11], torn: 0.42,
+  skin({ p, i, j, u, v }) {
+    const lvl = 0.06 + 0.5 * Math.sin(u * Math.PI) * (0.45 + 0.55 * v) + (h1((i >> 1) + (j >> 1) * 17 + p * 97, 43) - 0.5) * 0.44 + (h1(i + j * 23 + p * 61, 44) - 0.5) * 0.3;
+    return MEMBRANE[Math.max(0, Math.min(MEMBRANE.length - 1, Math.floor(lvl * MEMBRANE.length)))];
+  },
+  horn: ({ r, j, f }) => FINGER[Math.max(0, Math.min(4, Math.floor(1 + h1(r * 13 + j * 7 + f, 45) * 2.4 + (f === 0 ? 1 : 0))))],
+};
+
+/** His skeleton, as src/entities/dragonBody.js hangs it and src/entities/dragonMoves.js moves it. */
+export const DARKSYCLE = {
+  neck: NECK, neckLie: NECK_LIE, neckR: NECK_R, tail: TAIL, tailLie: TAIL_LIE, tailR: TAIL_R, fore: FORE, hind: HIND, wing: WINGS, jaw: JAW,
+  // Where each part hangs: the body over the root, then from the body the chest, tail and hind legs, and the rest from the chest.
+  at: { body: [0, 7, 0], chest: [0, 5, -2], neck: [0, 8.4, 15.4], tail: [0, 6.5, -20.6], fore: [6, 0.2, 9.5], hind: [5.2, 5.8, -12], wing: [4.4, 8, 8] },
+  // How far the ground is below the root, where each pair of feet stands on it, and how far their claws reach, back and front.
+  ground: 10, stance: { fore: [6.7, 8.6], hind: [6.3, -11.2] }, claws: { fore: [6.4, 9.6], hind: [6.4 * 1.12, 9.6 * 1.12] },
+  // How thick the head lies on the floor, and how far down his body comes.
+  skull: 7, throat: 4.4, fall: 15.4,
+};

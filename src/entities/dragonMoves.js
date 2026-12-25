@@ -1,21 +1,21 @@
 import * as THREE from 'three';
-import { FORE, HIND, NECK, NECK_LIE, NECK_R, TAIL, TAIL_LIE, TAIL_R, U } from './darksycleForm.js';
-import { WING_HIGH, WING_OPEN, WING_SHUT, drapeWing, holdWing, wingBetween } from './darksycleWing.js';
+import { WING_HIGH, WING_OPEN, WING_SHUT, drapeWing, holdWing, wingBetween } from './dragonSail.js';
 import { blowTime, worldBlow } from './blow.js';
 import { strokeAt } from './strokes.js';
 import { dragonStroke } from './dragonBlow.js';
-import { monsterEvents } from './monsterDice.js';
 
 /**
- * How the Darksycle Dragon moves.
+ * How the great dragons move: the Darksycle Dragon (src/entities/darksycle.js) and Volcanum (src/entities/volcanum.js).
+ * Each brings his `frame`, the measure of his skeleton, and his `ways`, what is his own in how he goes about it; see WAYS.
  *
- * `poseDarksycle` decides how he holds himself this frame: the back, the neck, the tail and the wings. A pose is a
+ * `poseDragon` decides how he holds himself this frame: the back, the neck, the tail and the wings. A pose is a
  * handful of numbers (STAND) that everything else is written over: his walk, his flight, each of his blows. Afterwards
- * `settleDarksycle` puts his feet where they belong. On the ground a foot stays exactly where it was set down until it
+ * `settleDragon` puts his feet where they belong. On the ground a foot stays exactly where it was set down until it
  * is lifted for the next step, whatever the body above it does, and the leg is bent to reach it; in the air the feet
  * are carried by the body. Then the skin of the wings is drawn over their bones.
  */
 const TAU = Math.PI * 2;
+const U = 0.05;
 const { sin, cos, max, min, abs, PI, atan2, sqrt, hypot } = Math;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -33,25 +33,23 @@ const turnTo = (a, b) => {
  * far they are raised over him instead, and `lift` how much higher than that they are held. `tail` raises it. `fore` and `hind` are how far those feet are carried by the body
  * instead of the ground (0 to 1), and `fy fz hy hz` where he carries them, from the hip.
  */
-const STAND = {
+export const STAND = {
   y: 0.8, lean: 0, roll: 0, turn: 0, side: 0, chX: 0, chY: 0, chZ: 0, reach: 0, coil: 0, nY: 0, nZ: 0, up: 0.06, look: 0, tilt: 0, jaw: 0.03,
   fold: 1, high: 0, lift: 0, tail: 0, curl: 0, fore: 0, hind: 0, fy: -9, fz: -1.5, hy: -9.5, hz: -8.5,
 };
 const NAMES = Object.keys(STAND);
 const TUCK = { fy: -9, fz: -1.5, hy: -9.5, hz: -8.5 };
+/** What throwing the neck out turns each of its bones, and what drawing it back into its S does. */
 const REACH = [0.3, 0.34, 0.16, -0.14, -0.3];
-/** What drawing the neck back into its S turns each of its bones. */
 export const COIL = [-0.34, -0.42, -0.05, 0.6, 0.62];
 const TURN = [0.1, 0.17, 0.21, 0.2, 0.16];
-
-/** Where each foot stands, from the middle of him, and when in the stride it is set down (left before right). */
-const HOME = [[-6.7, 8.6], [6.7, 8.6], [-6.3, -11.2], [6.3, -11.2]];
+/** When in the stride each foot is set down, left before right. */
 const BEAT = [0.25, 0.75, 0, 0.5];
 
 /* ------------------------------------------------------------ blows ------------------------------------------------------------ */
 
 /** [wound up, struck], over whatever he was doing. */
-const BLOWS = {
+export const BLOWS = {
   // The whole neck drawn back like a snake's and thrown out behind the jaws.
   bite: [
     { y: -1.4, lean: -0.1, chX: -0.1, coil: 0.92, reach: -0.1, up: -0.24, jaw: 0.42, fold: 0.1, high: 1, lift: 0.22, tail: 0.05 },
@@ -73,21 +71,42 @@ const BLOWS = {
     { y: -1.6, lean: 0.13, chX: 0.1, coil: -0.4, reach: 0.65, up: -0.02, jaw: 0.78, fold: 0.1, high: 0.2, lift: -0.2, tail: 0.02 },
   ],
 };
-const HOW = { bite: { swing: 0.15, past: 0.1, hold: 0.2 }, lash: { swing: 0.3, late: 0.06, hold: 0.3 }, slam: { swing: 0.2, past: 0.08, hold: 0.34 }, spit: { swing: 0.16, past: 0.1, hold: 0.22, back: 0.4 } };
+export const HOW = { bite: { swing: 0.15, past: 0.1, hold: 0.2 }, lash: { swing: 0.3, late: 0.06, hold: 0.3 }, slam: { swing: 0.2, past: 0.08, hold: 0.34 }, spit: { swing: 0.16, past: 0.1, hold: 0.22, back: 0.4 } };
 const PART = { y: 'body', lean: 'body', fore: 'body', fy: 'body', fz: 'body', chX: 'body', chY: 'body', coil: 'head', reach: 'head', nY: 'head', up: 'fore', jaw: 'head', fold: 'arm', high: 'arm', lift: 'arm', tail: 'blade' };
-/** His own attacks, offline: [the stroke, how long he winds it up]. */
-const OWN = { slash: ['lash', 0.38], sickle: ['spit', 0.65], gloom: ['spit', 0.95] };
+
+/** What each dragon may have as his own. */
+export const WAYS = {
+  stand: STAND, blows: BLOWS, how: HOW,
+  // How fast he breathes, how long his stride is, how far his weight rolls from foot to foot.
+  breath: 1.45, stride: 1, sway: 1,
+  // At a hunter: how low he goes, how his neck is drawn back and thrown out, how high and how open his wings are held and how they are worked.
+  hunt: { y: 0.8, coil: 0.3, reach: 0.24, high: 0.9, fold: 0, beat: 0.44, rate: 2.8 },
+  // The beat of his wings in the air, and climbing.
+  fly: 5.6, climb: 7.4,
+  // How far he stretches his neck out ahead of him up there.
+  soar: 0,
+  // His own attacks, when no World 1 drives him: [the stroke, how long he winds it up], and how much quicker in a rage.
+  own: {}, fury: 1.25,
+  // While he breathes on them: laid over the pose.
+  pour: () => ({ reach: 0.5, up: -0.1, jaw: 0.75, fold: 0, high: 0.8 }),
+  // `wakes(m, game)` what he does the moment he first sees a hunter.
+  wakes: null,
+  // `light(m, p, { breath, gather, t, dt })` the light in him, `out(p, flick, dim)` the same as it goes out.
+  light() {}, out() {},
+  // `seen(m, { gather, aloft })` what is in the air about him, `tread(m, foot, run)` a foot coming down.
+  seen() {}, tread: (m, F, run) => m.game?.fx?.dust?.(F.x, F.y + 0.05, F.z, 1, 0.5 + run * 0.35),
+};
 
 /** The blow he is in: { kind, s (seconds from the moment it lands), wind }, or null. */
-function blowOf(m, D) {
+function blowOf(m, D, W) {
   const kind = dragonStroke(m);
   if (kind) return { kind, s: blowTime(m), wind: m.blow.wind };
   // Only what he wound up himself is followed through: World 1 has him recover from other things too.
   if (m.state === 'windup' && !worldBlow(m)) D.own = m.atk;
   else if (m.state !== 'recover' || D.landing) D.own = null;
-  if (worldBlow(m) || D.landing || !OWN[D.own]) return null;
-  const [k, secs] = OWN[D.own];
-  const wind = secs / (m.enraged ? 1.25 : 1);
+  if (worldBlow(m) || D.landing || !W.own[D.own]) return null;
+  const [k, secs] = W.own[D.own];
+  const wind = secs / (m.enraged ? W.fury : 1);
   if (m.state === 'windup') return { kind: k, s: min(-1e-4, m.t - wind), wind };
   return { kind: k, s: max(0, m.t), wind };
 }
@@ -95,19 +114,20 @@ function blowOf(m, D) {
 /* ------------------------------------------------------------ this frame's pose ------------------------------------------------------------ */
 
 function fresh(m) {
+  const { stand } = m.model.kin.ways;
   const yaw = m.vyaw ?? m.yaw ?? 0;
   return {
-    at: { ...STAND }, last: { ...STAND }, from: { ...STAND }, hang: 0, was: '', landing: 0, phase: 0, beat: 0, flap: 0, go: 0, run: 0, wary: 0, gather: 0,
-    trail: Array(8).fill(yaw), nod: Array(8).fill(0), feet: HOME.map(() => ({ x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, u: 1, secs: 0.4, due: -1, hold: 0, set: false })), slope: 0, speed: 0, rate: 0, shape: { ...WING_OPEN },
+    at: { ...stand }, last: { ...stand }, from: { ...stand }, hang: 0, was: '', landing: 0, phase: 0, beat: 0, flap: 0, go: 0, run: 0, wary: 0, gather: 0, calm: 0,
+    trail: Array(8).fill(yaw), nod: Array(8).fill(0), feet: BEAT.map(() => ({ x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, u: 1, secs: 0.4, due: -1, hold: 0, set: false })), slope: 0, speed: 0, rate: 0, shape: { ...WING_OPEN },
   };
 }
 
-/** Holds him as `P` says, `v` laying the waves that run through the neck and the tail over it. */
-function apply(p, P, v) {
+/** Holds him as `P` says, `v` laying the waves that run through the neck and the tail over it, `at` being where his parts hang and `gape` how wide his jaws go. */
+function apply(p, P, v, { at, gape = 1 }) {
   const { bodyG, chest, necks, head, jaw, tail } = p;
   // He rears from the hips and bows from the shoulders: the joint he turns about stays where it was.
-  const [py, pz] = P.lean < 0 ? [5.8, -12] : [5, 6];
-  bodyG.position.set(P.side * U, (7 + P.y + py - py * cos(P.lean) + pz * sin(P.lean)) * U, (pz - pz * cos(P.lean) - py * sin(P.lean)) * U);
+  const [py, pz] = P.lean < 0 ? [at.hind[1], at.hind[2]] : [5, 6];
+  bodyG.position.set(P.side * U, (at.body[1] + P.y + py - py * cos(P.lean) + pz * sin(P.lean)) * U, (pz - pz * cos(P.lean) - py * sin(P.lean)) * U);
   bodyG.rotation.set(P.lean, P.turn, P.roll);
   chest.rotation.set(P.chX, P.chY, P.chZ);
   let pitch = P.lean + P.chX;
@@ -121,36 +141,48 @@ function apply(p, P, v) {
   });
   // The head holds its own level and its own line, all but a little of what the neck does under it.
   head.rotation.set(P.up - pitch * 0.94, P.look - yaw * 0.55, P.tilt - P.roll * 0.7);
-  jaw.rotation.x = P.jaw;
+  jaw.rotation.x = P.jaw * gape;
   tail.forEach((g, i) => g.rotation.set(P.tail * (i < 4 ? 1 : 0.35) + v.dip[i], P.curl * 0.13 + v.swing[i], 0));
 }
 
 const WAVE = { neck: [0, 0, 0, 0, 0], turn: [0, 0, 0, 0, 0], dip: Array(8).fill(0), swing: Array(8).fill(0) };
 
+/** Where foot `i` stands, from the middle of him. */
+const homeOf = ({ stance }, i) => {
+  const [x, z] = i < 2 ? stance.fore : stance.hind;
+  return [i % 2 ? x : -x, z];
+};
+
 /** How a freshly built one stands, in the codex, the portraits and before his first frame. */
-export function standDarksycle(model) {
-  const p = model.parts;
-  const P = { ...STAND, coil: 0.08, curl: 1 };
-  apply(p, P, WAVE);
-  for (const w of p.wing) holdWing(w, WING_HIGH);
+export function standDragon({ parts: p, kin: { frame, ways } }) {
+  const P = { ...ways.stand, coil: ways.stand.coil + 0.08, curl: 1, y: 0.8 };
+  apply(p, { ...P, y: ways.stand.y }, WAVE, frame);
+  for (const w of p.wing) holdWing(w, ways.high || WING_HIGH);
   for (let i = 0; i < 4; i++) {
     const front = i < 2;
-    const off = front ? [0, 5, -2] : [0, 0, 0];
+    const off = front ? frame.at.chest : [0, 0, 0];
     const hip = p.legs[i].position;
-    bendLeg(p, i, HOME[i][0] - hip.x / U, -17 + FORE.sole - off[1] - hip.y / U, HOME[i][1] - off[2] - hip.z / U, front ? 0.16 : 0.34, 0, 0);
+    const [x, z] = homeOf(frame, i);
+    bendLeg(p, frame, i, x - hip.x / U, -frame.at.body[1] - frame.ground + frame.fore.sole - off[1] - hip.y / U, z - off[2] - hip.z / U, front ? 0.16 : 0.34, 0, 0);
   }
 }
 
 /** Poses the back, neck, tail and wings for this frame, `t` running steadily. Returns how far the whole of him is turned. */
-export function poseDarksycle(m, dt, t) {
-  const p = m.model.parts;
-  const D = (m.dusk ||= fresh(m));
+export function poseDragon(m, dt, t) {
+  const { parts: p, kin: { frame, ways: W } } = m.model;
+  const D = (m.drake ||= fresh(m));
   const st = m.state;
   const [ascending, aloft, diving] = [st === 'ascend', st === 'air', st === 'descend'];
   const flying = ascending || aloft || diving;
   if (D.was === 'descend' && st === 'recover') D.landing = 0.95;
   if (st !== 'recover') D.landing = 0;
   D.landing = max(0, D.landing - dt);
+  if (m.serverAuthoritative) {
+    // Offline his own brain has him roar (src/entities/volcanumAI.js); on World 1 it is seen from what he does next.
+    if (W.wakes && st === 'chase' && D.calm > 1.5 && dt > 0) W.wakes(m, m.game);
+    else m.roarT = max(0, (m.roarT || 0) - dt);
+  }
+  D.calm = st === 'idle' || st === 'wander' ? D.calm + dt : 0;
   if (st !== D.was) D.was = st;
   const ease = (r) => 1 - Math.exp(-dt * r);
 
@@ -163,48 +195,49 @@ export function poseDarksycle(m, dt, t) {
   const pace = max(v, abs(m.yawRate || 0) * 1.1);
   D.speed = pace;
   // A stride is longer the faster he goes, so his legs never blur.
-  D.rate = pace / (1.75 + 0.5 * pace);
+  D.rate = pace / (W.stride * (1.75 + 0.5 * pace));
   // Every walk begins on the same foot, so that everyone who sees him set off sees the same steps.
   if (!flying) D.phase = D.go < 0.04 ? 0 : (D.phase + dt * max(D.rate, D.go * 0.25)) % 1000;
   const c = D.phase * TAU;
   const { go, run } = D;
 
   /* What he is about: standing, stalking, flying. */
-  const T = { ...STAND };
-  const breath = sin(t * 1.45);
+  const { hunt, stand } = W;
+  const T = { ...stand };
+  const breath = sin(t * W.breath);
   const glance = sin(t * 0.37) * 0.6 + sin(t * 0.83 + 1.3) * 0.4;
   const look = clamp(m.lookSm || 0, -0.9, 0.9);
-  T.coil = 0.1 + breath * 0.045 + D.wary * (0.3 - run * 0.42);
-  T.reach = D.wary * (0.24 + run * 0.3);
+  T.coil = stand.coil + 0.1 + breath * 0.045 + D.wary * (hunt.coil - run * 0.42);
+  T.reach = stand.reach + D.wary * (hunt.reach + run * 0.3);
   T.nY = look * 0.95 + (1 - D.wary) * (1 - go) * glance * 0.55 - clamp((m.yawRate || 0) * -0.22, -0.7, 0.7) * go;
   T.look = look * 0.75 + (1 - D.wary) * (1 - go) * glance * 0.35 + clamp((m.yawRate || 0) * 0.12, -0.35, 0.35);
-  T.up = 0.05 + D.wary * 0.05 + (1 - go) * (1 - D.wary) * sin(t * 0.61) * 0.09;
-  T.jaw = 0.03 + D.wary * (0.05 + 0.05 * max(0, sin(t * 1.1)));
-  T.y = 0.8 - D.wary * 0.8 - go * 0.4 - run * 0.7;
+  T.up = stand.up - 0.01 + D.wary * 0.05 + (1 - go) * (1 - D.wary) * sin(t * 0.61) * 0.09;
+  T.jaw = stand.jaw + D.wary * (0.05 + 0.05 * max(0, sin(t * 1.1)));
+  T.y = stand.y - D.wary * hunt.y - go * 0.4 - run * 0.7;
   T.lean = go * 0.015 + run * 0.045;
   T.chX = breath * 0.012;
   // On the ground the wings are shut along his flanks, but for a stretch now and then; hunting, he holds them over him
   // and works them.
   const stretch = (1 - D.wary) * (1 - go) * step(0, 1.1, (t % 13) - 8) * (1 - step(2.1, 3.4, (t % 13) - 8));
-  T.fold = 1 - D.wary - stretch * 0.75;
-  T.high = D.wary * (0.9 - run * 0.12) + stretch * 0.5;
+  T.fold = 1 - D.wary * (1 - hunt.fold) - stretch * 0.75;
+  T.high = D.wary * (hunt.high - run * 0.12) + stretch * 0.5;
   T.lift = breath * 0.014 - run * 0.06;
   T.tail = D.wary * 0.035 + run * 0.03;
   T.roll = (m.bank || 0) * 0.3;
-  let beat = D.wary * 0.44;
-  let rate = 2.8;
+  let beat = D.wary * hunt.beat;
+  let rate = hunt.rate;
   if (flying) {
     Object.assign(T, { fold: 0, high: 0, lift: 0, coil: 0.05, reach: 0.12, tail: 0.03, y: 0, fore: 1, hind: 1, ...TUCK, jaw: 0.08 });
     beat = 1;
-    rate = 5.6;
+    rate = W.fly;
     const k = clamp(m.t / 0.95, 0, 1);
     if (ascending) {
-      rate = 7.4;
-      Object.assign(T, { lean: -0.42 * sin(min(1, k * 1.15) * PI * 0.62), coil: 0.3, reach: 0, up: -0.2, tail: 0.05, jaw: 0.35 * k, hy: lerp(-15.5, -9.5, step(0.1, 0.55, k)), hz: lerp(-3, -8.5, step(0.1, 0.7, k)) });
+      rate = W.climb;
+      Object.assign(T, { lean: -0.42 * sin(min(1, k * 1.15) * PI * 0.62), coil: 0.3 - W.soar * 0.5 * k, reach: W.soar * k, up: -0.2, tail: 0.05, jaw: 0.35 * k, hy: lerp(-15.5, -9.5, step(0.1, 0.55, k)), hz: lerp(-3, -8.5, step(0.1, 0.7, k)) });
       T.hind = step(0.02, 0.14, k);
     } else if (aloft) {
       const charge = m.airCharge ? clamp(m.airChargeT / 0.38, 0, 1) : 0;
-      Object.assign(T, { lean: -0.2 - 0.14 * charge, coil: 0.18 + 0.75 * charge, reach: 0.1, up: 0.2 - 0.35 * charge, jaw: 0.1 + 0.55 * charge, lift: 0.25 * charge });
+      Object.assign(T, { lean: -0.2 - 0.14 * charge, coil: 0.18 - W.soar * 0.4 * (1 - charge) + 0.75 * charge, reach: 0.1 + W.soar * (1 - charge), up: 0.2 - 0.35 * charge, jaw: 0.1 + 0.55 * charge, lift: 0.25 * charge });
       if (charge) beat = 1 - 0.55 * charge;
       T.chX = 0.1;
     } else {
@@ -218,7 +251,7 @@ export function poseDarksycle(m, dt, t) {
     const u = 1 - D.landing / 0.95;
     Object.assign(T, { y: -5 * (1 - step(0.15, 1, u)), lean: 0.12 * (1 - u), fold: 0.05, high: 0.9 * step(0.25, 1, u), lift: -0.35 * (1 - step(0.1, 0.8, u)), jaw: 0.5 * (1 - u), reach: 0.5 * (1 - u) });
     beat = 0.05;
-  } else if (st === 'breath') Object.assign(T, { reach: 0.5, up: -0.1, jaw: 0.75, fold: 0, high: 0.8 });
+  } else if (st === 'breath') Object.assign(T, W.pour(m, t));
   const quick = flying || D.landing > 0.8 ? (diving ? 12 : 9) : 6;
   const at = D.at;
   for (const n of NAMES) at[n] += (T[n] - at[n]) * ease(n === 'nY' || n === 'look' ? 4.5 : n === 'jaw' ? 14 : quick);
@@ -231,12 +264,13 @@ export function poseDarksycle(m, dt, t) {
   Object.assign(P, at);
   const w = D.beat;
   const heave = flying ? D.flap * cos(w - 0.35) : 0;
-  P.y += go * (-cos(c * 2 + 0.6) * (0.38 + 0.5 * run)) - heave * 2.1;
-  P.turn += go * sin(c) * 0.055;
-  P.roll += go * cos(c) * 0.035 + (flying ? sin(t * 1.7) * 0.03 : 0);
-  P.side += go * cos(c - 0.4) * 0.45;
-  P.chY += -go * sin(c + 0.5) * 0.075;
-  P.chZ += -go * cos(c + 0.5) * 0.05;
+  const sway = go * W.sway;
+  P.y += sway * (-cos(c * 2 + 0.6) * (0.38 + 0.5 * run)) - heave * 2.1;
+  P.turn += sway * sin(c) * 0.055;
+  P.roll += sway * cos(c) * 0.035 + (flying ? sin(t * 1.7) * 0.03 : 0);
+  P.side += sway * cos(c - 0.4) * 0.45;
+  P.chY += -sway * sin(c + 0.5) * 0.075;
+  P.chZ += -sway * cos(c + 0.5) * 0.05;
   P.lean += go * sin(c * 2) * 0.012 - heave * 0.045;
   P.lift += go * (1 - D.wary) * -cos(c * 2) * 0.03;
   const hk = m.hitT > 0 ? m.hitT / 0.34 : 0;
@@ -247,18 +281,31 @@ export function poseDarksycle(m, dt, t) {
     P.lift += 0.25 * hk;
   }
   P.up += (m.kick || 0) * 0.16;
+  const cry = m.roarT > 0 ? sin(clamp((1.25 - m.roarT) / 1.25, 0, 1) * PI) ** 0.6 : 0;
+  if (cry) {
+    // Up on his toes with his wings thrown wide, and it shakes the whole of him.
+    P.lean -= 0.1 * cry;
+    P.chX -= 0.16 * cry;
+    P.coil += 0.45 * cry;
+    P.up -= 0.44 * cry - sin(t * 40) * 0.02 * cry;
+    P.jaw = max(P.jaw, 1.05 * cry);
+    P.fold *= 1 - cry;
+    P.high = lerp(P.high, 0.62, cry);
+    P.lift += (0.3 + sin(t * 31) * 0.02) * cry;
+    P.tail += 0.05 * cry;
+  }
 
-  const blow = flying ? null : blowOf(m, D);
+  const blow = flying ? null : blowOf(m, D, W);
   let spin = 0;
   let whip = 0;
   let gather = 0;
   if (blow) {
     const { kind, s, wind } = blow;
-    const share = strokeAt(s, wind, HOW[kind]);
-    const [coil, end] = BLOWS[kind];
+    const share = strokeAt(s, wind, W.how[kind]);
+    const [coil, end] = W.blows[kind];
     for (const n of NAMES) {
-      const from = coil[n] ?? STAND[n];
-      const to = end[n] ?? STAND[n];
+      const from = coil[n] ?? stand[n];
+      const to = end[n] ?? stand[n];
       if (coil[n] === undefined && end[n] === undefined) continue;
       const [a, b, e] = share(PART[n] || 'body');
       P[n] = P[n] * a + from * b + to * e;
@@ -315,7 +362,7 @@ export function poseDarksycle(m, dt, t) {
     vw.dip[i] = drag + sin(t * 0.8 - i * 0.6) * 0.02 + go * sin(c * 2 - i * 0.6) * 0.018 + (flying ? -heave * 0.05 + sin(w - 1 - i * 0.55) * 0.055 : 0);
   }
   if (diving) for (let i = 0; i < 8; i++) vw.swing[i] *= 0.4;
-  apply(p, P, vw);
+  apply(p, P, vw, frame);
   p.ribs.scale.set(1 + breath * 0.012, 1 + breath * 0.014, 1);
 
   /* The wings. */
@@ -326,9 +373,9 @@ export function poseDarksycle(m, dt, t) {
   const b = D.flap;
   const shut = clamp(P.fold + b * give * 0.2 * (1 - P.fold), 0, 1);
   // A fan is closed before it is put away: the fingers come together before the arm is down.
-  const s = wingBetween(WING_OPEN, WING_SHUT, shut, D.shape);
+  const s = wingBetween(W.open || WING_OPEN, W.shut || WING_SHUT, shut, D.shape);
   s.spread = clamp(1 - shut * 1.12, 0, 1) * (1 - b * give * 0.18);
-  if (P.high > 0) wingBetween(s, WING_HIGH, clamp(P.high, 0, 1), s);
+  if (P.high > 0) wingBetween(s, W.high || WING_HIGH, clamp(P.high, 0, 1), s);
   s.raise += P.lift + b * (0.12 + 0.78 * sin(w)) * (1 - shut * 0.55);
   s.sweep -= b * cos(w) * 0.13;
   s.roll += b * (1 - shut) * (0.24 - 0.5 * give);
@@ -340,28 +387,9 @@ export function poseDarksycle(m, dt, t) {
 
   /* The light in him: it breathes with him and swells as he gathers. */
   D.gather += (gather - D.gather) * ease(gather > D.gather ? 12 : 5);
-  const [hide, sail] = p.mats;
-  hide.userData.glow.value = 0.3 + breath * 0.05 + D.gather * 0.8 + (m.enraged ? 0.16 + 0.08 * sin(t * 5) : 0);
-  sail.userData.glow.value = 0.3 + D.gather * 0.25;
-  p.glowMats[0].color.setScalar(0.94 + breath * 0.06 + D.gather * 0.25);
-  breathe(m, gather, aloft);
+  W.light(m, p, { breath, gather: D.gather, t, dt });
+  W.seen(m, { gather, aloft, t });
   return spin;
-}
-
-/** What gathers at his mouth, and falls from his wings in the air. */
-function breathe(m, gather, aloft) {
-  const g = m.game;
-  const motes = monsterEvents(m, 'gather', 40, gather > 0);
-  if (gather > 0) {
-    const [x, y, z] = [m.x + sin(m.yaw) * 3.6, m.y + m.hover + 3.4, m.z + cos(m.yaw) * 3.6];
-    g.vfx.glowNow(x, y, z, 0x3a90ff, 0.6 + gather * 2.2, 0.9);
-    for (const { R } of motes) {
-      if (R() >= gather) continue;
-      const a = R() * TAU;
-      g.fx.emit(x + cos(a) * 0.9, y + sin(a) * 0.9, z, -cos(a) * 2.2, -sin(a) * 2.2, 0, [0x3a90ff, 0xc6e6ff][R() < 0.5 ? 0 : 1], 0.08, 0.38, 0);
-    }
-  }
-  for (const { R } of monsterEvents(m, 'wingdust', 16, aloft)) g.fx.emit(m.x + (R() - 0.5) * 7, m.y + m.hover + 1.2, m.z + (R() - 0.5) * 4, 0, -1.2, 0, [0x4c97e8, 0x9258e4][R() < 0.5 ? 0 : 1], 0.08, 0.5, 0);
 }
 
 /* ------------------------------------------------------------ the feet ------------------------------------------------------------ */
@@ -369,11 +397,11 @@ function breathe(m, gather, aloft) {
 /**
  * Bends leg `i` so that its foot joint is at (x, y, z) from the hip, in rig units. `heel` is how far the last bone
  * before the foot leans forward off upright, `flat` the pitch of the foot, `tipped` how far the body it hangs from is
- * pitched already.
+ * pitched already. `high` over the floor, `claws` long, is as far as the foot can be let go down.
  */
-function bendLeg(p, i, x, y, z, heel, flat, tipped) {
+function bendLeg(p, frame, i, x, y, z, heel, flat, tipped, high = 1e3, claws = 1) {
   const front = i < 2;
-  const B = front ? FORE : HIND;
+  const B = front ? frame.fore : frame.hind;
   const out = atan2(x, -y);
   const palm = heel + tipped;
   const ay = -sqrt(x * x + y * y) + B.palm * cos(palm);
@@ -382,8 +410,9 @@ function bendLeg(p, i, x, y, z, heel, flat, tipped) {
   const want = sqrt(ay * ay + az * az);
   const d = clamp(want, abs(a - b) + 0.8, a + b - 0.12);
   // Left further behind than the leg is long, the foot rolls up on its toes.
-  flat += max(0, want - d) / 9;
   const line = atan2(-az, -ay);
+  const short = max(0, want - d);
+  flat = min(flat + short / 9, max(flat, Math.asin(min(1, (high + short * cos(line)) / claws))));
   const hip = Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1));
   const knee = Math.acos(clamp((b * b + d * d - a * a) / (2 * b * d), -1, 1));
   // An elbow points back and a knee points forward.
@@ -408,12 +437,14 @@ function groundAt(m, x, z) {
 }
 
 /** Sets his feet, once everything else about him this frame is known, and draws the skin of his wings. */
-export function settleDarksycle(m, dt) {
-  const { root, parts: p } = m.model;
-  const D = (m.dusk ||= fresh(m));
+export function settleDragon(m, dt) {
+  const { root, parts: p, kin: { frame, ways: W } } = m.model;
+  const D = (m.drake ||= fresh(m));
   const o = m.obj;
   const k = o.scale.x * U;
   if (!(k > 1e-5)) return;
+  // All the distances below are for a dragon at scale 2.
+  const big = m.baseScale / 2;
   const P = D.last;
   const { bodyG, chest } = p;
   // On a slope he stands along it.
@@ -430,7 +461,8 @@ export function settleDarksycle(m, dt) {
   const sprawl = m.dead ? D.sprawl || 0 : 0;
   const home = (i, lead = 0) => {
     const a = yaw + clamp((m.yawRate || 0) * lead, -0.7, 0.7);
-    const [hx, hz] = [(HOME[i][0] + (i % 2 ? 1 : -1) * sprawl * (i < 2 ? 8 : 9.5)) * k, (HOME[i][1] + sprawl * (i < 2 ? 5 : 6)) * k];
+    const [x, z] = homeOf(frame, i);
+    const [hx, hz] = [(x + (i % 2 ? 1 : -1) * sprawl * (i < 2 ? 8 : 9.5)) * k, (z + sprawl * (i < 2 ? 5 : 6)) * k];
     return [o.position.x + hx * cos(a) + hz * sin(a) + vx * lead, o.position.z - hx * sin(a) + hz * cos(a) + vz * lead];
   };
   const reared = clamp(p.reared.rotation.x, 0, 1);
@@ -443,14 +475,14 @@ export function settleDarksycle(m, dt) {
     const [hx, hz] = home(i);
     const off = hypot(F.x - hx, F.z - hz);
     // Set down where he stands when he first appears, is carried off, or comes down out of the air.
-    if (!F.set || m.dead || off > 2.6 || m.spawnT > 0.02 || carried(i) > 0.55) Object.assign(F, { x: hx, z: hz, y: groundAt(m, hx, hz), u: 1, set: true });
+    if (!F.set || m.dead || off > 2.6 * big || m.spawnT > 0.02 || carried(i) > 0.55) Object.assign(F, { x: hx, z: hz, y: groundAt(m, hx, hz), u: 1, set: true });
     if (F.u < 1) up++;
     F.off = off;
   });
   if (!going) for (const F of D.feet) F.due = -1;
   if (going) {
     // As far as a foot may trail behind its place before it has to come, whoever's turn it is.
-    const far = 0.45 + (0.5 * stay * hypot(vx, vz)) / rate;
+    const far = 0.45 * big + (0.5 * stay * hypot(vx, vz)) / rate;
     // The one left furthest behind has the first say.
     [0, 1, 2, 3].sort((a, b) => D.feet[b].off - D.feet[a].off).forEach((i) => {
       const F = D.feet[i];
@@ -458,7 +490,7 @@ export function settleDarksycle(m, dt) {
       const turn = Math.floor(at);
       // Two of them hold him up at any time.
       const his = at - turn >= stay && F.due !== turn;
-      if (up < 2 && F.u >= 1 && (his || F.off > (F.due === -1 ? 0.28 : far))) {
+      if (up < 2 && F.u >= 1 && (his || F.off > (F.due === -1 ? 0.28 * big : far))) {
         up++;
         // Setting off, a foot whose turn is a long way off takes a short, quick step first.
         const short = !his && at - turn < stay - 0.08;
@@ -471,10 +503,10 @@ export function settleDarksycle(m, dt) {
   } else if (!up) {
     // Standing, he shifts a foot only when it has been left behind him: the worst first, and the one across from it.
     const worst = [0, 1, 2, 3].sort((a, b) => D.feet[b].off - D.feet[a].off)[0];
-    if (D.feet[worst].off > 0.34) {
+    if (D.feet[worst].off > 0.34 * big) {
       lift(D.feet[worst], 0.4);
       const across = 3 - worst;
-      if (D.feet[across].off > 0.34) lift(D.feet[across], 0.48);
+      if (D.feet[across].off > 0.34 * big) lift(D.feet[across], 0.48);
     }
   }
 
@@ -496,26 +528,32 @@ export function settleDarksycle(m, dt) {
       const g = groundAt(m, F.x, F.z);
       swing = sin(F.u * PI);
       arc = sin(F.u ** 0.8 * PI);
-      F.y = lerp(F.fy, g, e) + arc * (going ? 0.4 + 0.16 * D.run : 0.24) * (m.baseScale / 2);
+      F.y = lerp(F.fy, g, e) + arc * (going ? 0.4 + 0.16 * D.run : 0.24) * big;
       if (F.u >= 1) {
         F.y = g;
-        if (going && !m.dead) m.game?.fx?.dust?.(F.x, F.y + 0.05, F.z, 1, 0.5 + D.run * 0.35);
+        if (going && !m.dead) W.tread(m, F, D.run);
       }
     }
     if (front) fore += F.y / 2; else hind += F.y / 2;
     const hip = p.legs[i].position;
     _inv.copy(front ? _chest : _body).invert();
-    _v.set(F.x, F.y + FORE.sole * k, F.z).applyMatrix4(_inv).sub(hip).divideScalar(U);
+    _v.set(F.x, F.y + frame.fore.sole * k, F.z).applyMatrix4(_inv).sub(hip).divideScalar(U);
     let [x, y, z] = [_v.x, _v.y, _v.z];
     const behind = clamp(-z / 16, -0.6, 1);
     // The heel rises as the leg is left behind, folds as it swings through, and comes down toes first.
     let heel = front ? 0.14 + max(0, behind) * 0.85 - swing * 0.95 * (1 - F.u * 0.75) : 0.3 + max(0, behind) * 0.7 + swing * 0.5 * (1 - F.u);
-    let flat = max(0, behind - 0.25) * (F.u < 1 ? 1 : 0.35) + (F.u < 1 ? arc * (1.15 - 1.75 * F.u) : 0);
+    // Left behind, he rolls up onto its toes, and pushes off from them.
+    const roll = max(0, behind - 0.25) * 0.5;
+    let flat = roll + (F.u < 1 ? arc * (1.15 - 1.75 * F.u) : 0);
     const pitch = tipped + (front ? chest.rotation.x : 0);
     // Its toes point no further down than the floor lets them, nor the claw behind.
-    const high = max(0, (F.y - groundAt(m, F.x, F.z)) / k + FORE.sole) / (front ? 1 : 1.12);
-    flat = clamp(flat, -Math.asin(min(1, high / 6.4)), Math.asin(min(1, high / 9.6)));
+    const [spur, claws] = front ? frame.claws.fore : frame.claws.hind;
+    const heeled = claws * sin(roll) * (F.u < 1 ? 1 - F.u : 1);
+    const high = max(0, (F.y - groundAt(m, F.x, F.z)) / k) + heeled;
+    y += heeled;
+    flat = clamp(flat, -Math.asin(min(1, high / spur)), Math.asin(min(1, high / claws)));
     const c = carried(i);
+    let most = PI;
     if (c > 0.001) {
       const side = i % 2 ? 1 : -1;
       const rear = front && reared > P.fore;
@@ -527,11 +565,18 @@ export function settleDarksycle(m, dt) {
       const open = clamp((front ? -P.fy - 9 : -P.hy - 9.5) / 6, 0, 1);
       heel = lerp(heel, front ? lerp(-0.75, 0.1, rear ? 0.35 : open) : lerp(1.15, 0.3, open), c);
       flat = lerp(flat, lerp(1.05, -0.1, rear ? 0.35 : open) + pitch, c);
+      // Reaching for the floor, it is never put through it.
+      _v.set(x, y, z).multiplyScalar(U).add(hip).applyMatrix4(front ? _chest : _body);
+      const over = (_v.y - groundAt(m, _v.x, _v.z)) / k - frame.fore.sole;
+      if (over < 0) y -= over;
+      const dip = Math.asin(clamp(over / claws, 0, 1)) + pitch * c;
+      flat = min(flat, dip);
+      most = dip + heel;
     }
-    bendLeg(p, i, x, y, z, heel, flat, pitch * (1 - c * 0.6));
-    if (c > 0.001) p.paws[i].rotation.x = lerp(p.paws[i].rotation.x, front ? 0.7 : 0.5, c * (1 - clamp((front ? -P.fy - 9 : -P.hy - 9.5) / 6, 0, 1)));
+    bendLeg(p, frame, i, x, y, z, heel, flat, pitch * (1 - c * 0.6), c > 0.001 ? 1e3 : high, claws);
+    if (c > 0.001) p.paws[i].rotation.x = min(most, lerp(p.paws[i].rotation.x, front ? 0.7 : 0.5, c * (1 - clamp((front ? -P.fy - 9 : -P.hy - 9.5) / 6, 0, 1))));
   });
-  D.slope += (clamp(atan2(hind - fore, 19.8 * k), -0.3, 0.3) * (1 - max(P.fore, P.hind)) - D.slope) * (1 - Math.exp(-dt * 5));
+  D.slope += (clamp(atan2(hind - fore, (frame.stance.fore[1] - frame.stance.hind[1]) * k), -0.3, 0.3) * (1 - max(P.fore, P.hind)) - D.slope) * (1 - Math.exp(-dt * 5));
   p.mats[1].emissive.copy(p.mats[0].emissive);
   // The floor he stands on, as his chest sees it, for the wings to lie on.
   _inv.copy(_chest).invert();
@@ -546,10 +591,10 @@ export function settleDarksycle(m, dt) {
 /* ------------------------------------------------------------ his end ------------------------------------------------------------ */
 
 /** How high a wing's wrist is over the floor under his feet, in rig units. */
-function wristHeight(p, w) {
+function wristHeight(p, w, ground) {
   for (const g of [p.bodyG, p.chest, w.shoulder, w.elbow]) g.updateMatrix();
   _v.copy(w.wrist.position).applyMatrix4(w.elbow.matrix).applyMatrix4(w.shoulder.matrix).applyMatrix4(p.chest.matrix).applyMatrix4(p.bodyG.matrix);
-  return _v.y / U + 10;
+  return _v.y / U + ground;
 }
 
 /**
@@ -557,9 +602,10 @@ function wristHeight(p, w) {
  * after him and the head last; the wings fall open over the ground and the light in him goes out. `u` is seconds since
  * his legs had to hold him: "aloft" they do not yet.
  */
-export function fallDarksycle(m, dt, u, aloft) {
-  const p = m.model.parts;
-  const D = (m.dusk ||= fresh(m));
+export function fallDragon(m, dt, u, aloft) {
+  const { parts: p, kin: { frame, ways: W } } = m.model;
+  const { at, neck: NECK, neckLie, neckR, tail: TAIL, tailLie, tailR } = frame;
+  const D = (m.drake ||= fresh(m));
   const side = m.deadSide || 1;
   const ease = (r) => 1 - Math.exp(-dt * r);
   const cry = step(0, 0.14, u) * (1 - step(0.26, 0.5, u));
@@ -569,7 +615,7 @@ export function fallDarksycle(m, dt, u, aloft) {
   const jolt = u > 0.62 ? Math.exp(-(u - 0.62) * 7) * sin((u - 0.62) * 26) : 0;
   const P = D.last;
   const T = {
-    ...STAND, y: 0.8 - 15.4 * down + jolt * 0.5, lean: aloft ? 0.35 : -0.2 * cry + 0.06 * down, roll: side * 0.24 * down, turn: side * 0.12 * down, chX: -0.12 * cry + 0.1 * down, chZ: side * 0.06 * down,
+    ...W.stand, y: 0.8 - frame.fall * down + jolt * 0.5, lean: aloft ? 0.35 : -0.2 * cry + 0.06 * down, roll: side * 0.24 * down, turn: side * 0.12 * down, chX: -0.12 * cry + 0.1 * down, chZ: side * 0.06 * down,
     coil: 0.7 * cry, reach: 0, nY: 0, up: aloft ? 0.4 : -0.5 * cry + 0.16 * neck, look: 0, tilt: side * 0.4 * neck, jaw: 0.7 * cry + (aloft ? 0.6 : 0.24 * neck), fold: lerp(0.35, 0.42, down), lift: 0.35 * cry - 0.1 * down, tail: 0,
     fore: aloft ? 1 : 0, hind: aloft ? 1 : 0, ...TUCK,
   };
@@ -586,28 +632,28 @@ export function fallDarksycle(m, dt, u, aloft) {
     w.swing[i] = side * 0.1 * down + sin(u * 8 - i * 0.7) * 0.22 * (1 - still);
     w.dip[i] = (1 - down) * sin(u * 7 - i * 0.6) * 0.08;
   }
-  apply(p, P, w);
-  const base = p.bodyG.position.y / U + 10;
-  let h = base + 6.5 * cos(P.lean) + 20.6 * sin(P.lean);
+  apply(p, P, w, frame);
+  const base = p.bodyG.position.y / U + frame.ground;
+  let h = base + at.tail[1] * cos(P.lean) - at.tail[2] * sin(P.lean);
   let was = P.lean;
   p.tail[0].rotation.z = -P.roll * down;
   p.necks[0].rotation.z = -(P.roll + P.chZ) * neck;
   for (let i = 0; i < 8; i++) {
-    const a = -Math.asin(clamp((h - (TAIL_R[i + 1] ?? 4) - 0.4) / (TAIL[i] ?? 12), -0.5, 0.62));
+    const a = -Math.asin(clamp((h - (tailR[i + 1] ?? tailR.end ?? 4) - 0.4) / (TAIL[i] ?? 12), -0.5, 0.62));
     h += (TAIL[i] ?? 0) * sin(a);
-    p.tail[i].rotation.x = lerp(p.tail[i].rotation.x, a - TAIL_LIE[i] - was, down);
-    was = a - TAIL_LIE[i];
+    p.tail[i].rotation.x = lerp(p.tail[i].rotation.x, a - tailLie[i] - was, down);
+    was = a - tailLie[i];
   }
-  h = base + 13.4 - 13.4 * sin(P.lean + P.chX);
+  h = base + at.chest[1] + at.neck[1] - (at.chest[2] + at.neck[2]) * sin(P.lean + P.chX);
   was = P.lean + P.chX;
   for (let i = 0; i < 5; i++) {
-    const a = Math.asin(clamp((h - max(NECK_R[i + 1], i > 2 ? 7 : 4.4)) / NECK[i], -0.5, 0.8));
+    const a = Math.asin(clamp((h - max(neckR[i + 1], i > 2 ? frame.skull : frame.throat)) / NECK[i], -0.5, 0.8));
     h -= NECK[i] * sin(a);
-    p.necks[i].rotation.x = lerp(p.necks[i].rotation.x, a - NECK_LIE[i] - was + w.neck[i], neck);
-    was = a - NECK_LIE[i];
+    p.necks[i].rotation.x = lerp(p.necks[i].rotation.x, a - neckLie[i] - was + w.neck[i], neck);
+    was = a - neckLie[i];
   }
   p.head.rotation.x = lerp(p.head.rotation.x, 0.04 - was, neck);
-  const s = wingBetween(WING_OPEN, WING_SHUT, P.fold, D.shape);
+  const s = wingBetween(W.open || WING_OPEN, W.shut || WING_SHUT, P.fold, D.shape);
   const flail = (1 - down) * sin(u * (aloft ? 17 : 13));
   s.spread = lerp(0.8, 0.62, down);
   s.raise += P.lift + flail * 0.35;
@@ -622,16 +668,13 @@ export function fallDarksycle(m, dt, u, aloft) {
     for (let n = 0; n < 6; n++) {
       const q = (lo + hi) / 2;
       loose(q);
-      if (wristHeight(p, g) > 2.4) lo = q; else hi = q;
+      if (wristHeight(p, g, frame.ground) > (frame.wrist ?? 2.4)) lo = q; else hi = q;
     }
     loose(lo);
   }
   D.sprawl = down;
   p.ribs.scale.setScalar(1);
   const out = 1 - step(0.6, 1.6, u);
-  const flick = out * (0.75 + 0.25 * sin(u * 40));
-  p.mats[0].userData.glow.value = 0.03 + 0.5 * flick;
-  p.mats[1].userData.glow.value = 0.05 + 0.28 * out;
-  p.glowMats[0].color.setScalar(0.1 + 0.9 * flick);
-  settleDarksycle(m, dt);
+  W.out(p, out * (0.75 + 0.25 * sin(u * 40)), out, dt);
+  settleDragon(m, dt);
 }
