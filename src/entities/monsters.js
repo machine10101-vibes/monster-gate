@@ -26,6 +26,7 @@ import { buildGiantBudgeDragon } from './giantBudge.js';
 import { buildSlime, fallSlime, poseSlime } from './jelly.js';
 import { buildWraith, fallWraith, poseWraith } from './wraith.js';
 import { buildBoar, fallBoar, poseBoar } from './boar.js';
+import { ORCS, fallOrc, fightingOrc, poseOrc } from './orcMoves.js';
 import { giantBudgeThink, giantBudgeState } from './giantBudgeAI.js';
 import { GIANT_BUDGE_STATES } from '../data/giantBudge.js';
 import { varkarnState } from './varkarnAI.js';
@@ -223,7 +224,7 @@ function easeOutBack(x) {
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
 }
 
-const DEATH_DUR = { slime: 0.95, voidslime: 1, boar: 1.3, wraith: 1.55, budgedragon: 1.8, lavabudgedragon: 2.0, giantbudgedragon: 2.6, darksycledragon: 2.6, volcanum: 2.6, darkelfmage: 1.35, darkdwarfwarrior: 1.4, darkelfrogue: 1.25, darkdwarfhunter: 1.35, darkelfscout: 1.25, darkdwarfcannoneer: 1.35, orcscout: 1.25, orcwarrior: 1.4, orcwarlock: 1.35, snowyeti: 2.3, yetiking: 2.9, demonknight: 2.2, holyknight: 2.2, chicken: 1 };
+const DEATH_DUR = { slime: 0.95, voidslime: 1, boar: 1.3, wraith: 1.55, budgedragon: 1.8, lavabudgedragon: 2.0, giantbudgedragon: 2.6, darksycledragon: 2.6, volcanum: 2.6, darkelfmage: 1.35, darkdwarfwarrior: 1.4, darkelfrogue: 1.25, darkdwarfhunter: 1.35, darkelfscout: 1.25, darkdwarfcannoneer: 1.35, orcscout: 1.95, orcwarrior: 2.1, orcwarlock: 1.95, snowyeti: 2.3, yetiking: 2.9, demonknight: 2.2, holyknight: 2.2, chicken: 1 };
 const TELE_COL = { boar: 0xff5a3a, budgedragon: 0xff7a2a, lavabudgedragon: 0xff4a10, giantbudgedragon: 0xff6a2a, darksycledragon: 0xb25cff, volcanum: 0xff5a12, wraith: 0xc27bff, darkelfmage: 0xc584ff, darkdwarfwarrior: 0xff7934, darkelfrogue: 0xe099ff, darkdwarfhunter: 0x9cfc8a, darkelfscout: 0x50ffda, darkdwarfcannoneer: 0xff9526, orcscout: 0xc45a2a, orcwarrior: 0xd0402a, orcwarlock: 0x5ee82c, snowyeti: 0x7fd0ff, yetiking: 0x7fd0ff, demonknight: 0xff3a1a, holyknight: 0x6fb8ff };
 
 const DRAGON_HOVER = 1.0;
@@ -281,6 +282,9 @@ for (const [type, fx] of Object.entries(Object.fromEntries([...FAMILY_BY_TYPE].m
 for (const [type, d] of Object.entries(DEFS)) {
   const build = d.build;
   if (JOINT_TYPES.includes(type)) d.build = () => addJoints(type, build());
+  // The fighters who go on planted feet are stood on them here, for the codex as much as for the world.
+  const jointed = d.build;
+  if (ORCS.includes(type)) d.build = () => fightingOrc(type, jointed());
 }
 
 export const MONSTER_BUILDERS = Object.fromEntries(Object.entries(DEFS).map(([k, v]) => [k, v.build]));
@@ -1920,6 +1924,14 @@ export class Monster {
       const r = animateYeti(this, dt, { spd, t, hk, spawnS, dist, lookSm: this.lookSm });
       rootY = r.rootY;
       rootX += r.rootX;
+    } else if (m.fighter) {
+      poseOrc(this, dt, { t, hk, look: this.lookSm });
+      rootX = rootZ = 0;
+      const wk = winding ? Math.min(1, this.t / 0.5) : 0;
+      // The windup shows in the body as well: the warrior reddens with the effort, the warlock glows fel green.
+      if (winding && this.type === 'orcwarrior') this.model.mat.emissive.setRGB(0.18 * wk + Math.sin(t * 24) * 0.04 * wk, 0.02, 0);
+      else if (winding && this.type === 'orcwarlock') this.model.mat.emissive.setRGB(0.02, 0.16 * wk + Math.sin(t * 20) * 0.04 * wk, 0.02);
+      o.scale.setScalar(spawnS * this.baseScale);
     } else if (isCampFighter(this.type)) {
       const p = m.parts;
       const G = ORC_GAIT[this.type];
@@ -2333,6 +2345,16 @@ export class Monster {
         g.punch(0.3);
       }
       const k2 = dissolve(1.2, 0.9, demon ? [0x3a3a42, 0xff3a1a, 0xff8a2a, 0xffffff] : [0xdfe1e6, 0xffd27a, 0x6fb8ff, 0xffffff], 5);
+      o.scale.setScalar(bs * (1 - k2 * k2));
+    } else if (m.fighter) {
+      o.position.set(this.x, this.y, this.z);
+      o.rotation.set(0, this.yaw, 0);
+      fallOrc(this, dt, u, side);
+      if (!fl.land && u > 0.8) {
+        fl.land = true;
+        fx.dust?.(this.x, this.y, this.z, 6, 1.4);
+      }
+      const k2 = dissolve(1.35, 0.6, ORC_DUST[this.type]);
       o.scale.setScalar(bs * (1 - k2 * k2));
     } else if (isCampFighter(this.type)) {
       const p = m.parts;

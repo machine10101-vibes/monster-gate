@@ -198,7 +198,8 @@ try {
         m.picked = true;
         // The count World 1 begins the windup with decides which stroke this one is.
         for (m.stateN = 1; m.stateN < 400 && strokeOf({ ...m, type: m.type, serverId: m.serverId, blow: { n: m.stateN } }, strokesOf(m.type)) !== kind; m.stateN++);
-        m.stateN--;
+        // Told that it hunts, and then that it winds up: two more on the count.
+        m.stateN -= 2;
       }
       game.player.pos = { x: 0, y: 0, z: 1.8 };
       tell(m, s < 0.3 ? 'chase' : s < 0.85 ? 'windup' : s < 1.2 ? 'attack' : s < 1.75 ? 'recover' : 'chase');

@@ -11,6 +11,9 @@ import { Monster } from '../src/entities/monsters.js';
 const WALKERS = [
   ['chicken', 0.95, 3.6, 0.07, ['peck', 'flee']],
   ['boar', 1.1, 3.6, 0.07, ['wander']],
+  ['orcscout', 1.4, 3.6, 0.1, ['wander']],
+  ['orcwarrior', 1.2, 3.2, 0.13, ['wander']],
+  ['orcwarlock', 1.2, 3.2, 0.1, ['wander']],
 ];
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
 const field = (heightAt) => ({

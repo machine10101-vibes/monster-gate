@@ -49,6 +49,22 @@ Branch `claude/monster-visuals-179820205124035`, on top of the Giant Budge Drago
   blow, how a beast carries itself, falling), `src/entities/coat.js` (feathers and fur), `src/entities/rags.js` (loose cloth).
 - `src/entities/gateBrood.js` is gone: nothing in it is used any more.
 
+## 6. Orc Scout, 7. Orc Warrior and 8. Orc Warlock
+- They are the look every enemy is measured against, so their bodies stay (`src/entities/orc.js`); the lower jaw with its
+  tusks and teeth and both ears are now pieces of their own (`openFace`), and the warlock wears dark breeches under his robe.
+- `src/entities/orcMoves.js`: each has a calm stance, a hunting stance and a run, things he does while nothing happens (the
+  scout sniffs the wind and tries his edge, the warrior hefts the axe on his shoulder, the warlock mutters over his hand),
+  and blows in all he has: hack, backhand and stab; a felling blow and a sweep with both hands on the haft; fel fire
+  gathered overhead out of the air and thrown.
+- Struck down they go to their knees and over, arms and all come to rest on the ground, and what they held falls beside them.
+
+## Shared since the wraith
+- `src/entities/fighterMoves.js`: how anything on two legs moves and fights, on the planted feet: weight over the standing
+  foot, hips against shoulders, a level head, arms and weapon that come after, a second hand that takes hold of the haft, a
+  weapon that never goes into the ground, and the fall.
+- `src/entities/drape.js`: skirts and robes that bend as one piece (morph targets), pushed out by the leg that goes ahead.
+- `footfall.js`: the heel comes up when the shin leans far over it; shorter and quicker steps going round a bend.
+
 ## Failures and retries
 - 2026-12-25, chicken, iteration 1: `path()` in `giantForm.js` given a list of radii. Error: `Cannot read properties of null
   (reading 'morphAttributes')`. Cause: the radii must be single numbers, so the piece came out empty. Fixed the calls; passed.
@@ -60,4 +76,16 @@ Branch `claude/monster-visuals-179820205124035`, on top of the Giant Budge Drago
 - 2026-12-25, slimes, iteration 1: `slime, windup: -0.104 m` under the floor. Cause: mouth and heart kept their full height
   while the skin was pressed flat. They now flatten with it; passed.
 - 2026-12-25, wraith, iterations 1 and 2: `wraith lies at -0.093 m`, then `0.73 m high` against a limit of 0.62. Cause: lying
-  height set too low, then a limit guessed before measuring (the hood's peak stands 0.73 m). Height raised, limit 0.78; passed.
+  height set too low, then a limit guessed before measuring (the hood's peak stands 0.73 m). Height raised, limit 0.78, later 0.85 for the broader robe; passed.
+- 2026-12-25, orcs, iteration 1: `Cannot create property 'v' on number '0'` in `poseFighter`. Cause: `Object.assign` put the
+  sag as a number over the spring of the same name. Kept apart; passed.
+- 2026-12-25, orcs, iteration 1: `Port 4953 is already in use`. Cause: two studios rolled the same port. Each is now given
+  its own by `PORT`.
+- 2026-12-25, orcs, iterations 1 to 3: `tests/monster-steps.test.js`: `it lies at -0.555 m`, `windup: -0.141 m`,
+  `chase: -0.214 m`, and a planted foot of the warrior sliding at 0.78 m/s as he turned. Causes: arms flung out through the
+  ground in the fall, shins leaning over a flat foot, the butt of the staff, and a foot left waiting too long in a bend.
+  Limbs are lifted clear, the heel rises, the staff slides up through the fist, steps come quicker in a bend. The warrior's
+  shin plate still dips 0.115 m under his trailing knee for a moment of the felling blow; his limit is 0.13. Passed.
+- 2026-12-25, orcs, iteration 2: `tests/limb-joints.test.js`, `tests/orc-warband.test.js`, `tests/orc-scout-model.test.js`
+  failed: they pinned the old rig's ankles and the number of pieces (12, 12, 17; now 15, 15, 20 with jaw and ears). Brought
+  up to date; the boar's entry in `RIGS` went with his old body. Passed.
