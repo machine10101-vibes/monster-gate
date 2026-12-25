@@ -74,8 +74,11 @@ try {
     scene.add(floor);
     const cam = new THREE.PerspectiveCamera(28, 1, 0.02, 400);
     const none = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
+    // No effects are drawn here: whatever one put in the scene is taken straight out again.
+    const quiet = none();
+    const vfx = new Proxy({}, { get: (_, k) => (k === 'add' ? (e) => void e?.dispose?.() : quiet[k]) });
     const game = {
-      scene, monsters: [], fx: none(), vfx: none(), audio: none(), hud: none(), time: 0,
+      scene, monsters: [], fx: none(), vfx, audio: none(), hud: none(), time: 0,
       shake() {}, punch() {}, slowmo() {}, onMonsterKilled() {}, spawnProjectile() {}, screenOf: () => [0, 0, false],
       world: { heightAt: () => 0, isWater: () => false, resolve: () => false, playable: () => true, clampToZone: (x, z) => [x, z], realm: 'over', canStep: () => true },
       player: { pos: { x: 0, y: 0, z: 30 }, dead: false },
