@@ -53,6 +53,19 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 - `beastMoves.js`: `poseAt` (a run of named poses round a blow) and `glance` for others to use.
 - Tests: walks in `monster-steps` (one on its toes is measured at the ball of them).
 
+## 14. Battle Raptor
+
+- Body: `src/entities/raptorForm.js`, 45,900 triangles in 28 pieces (the old one, `raptorModel.js`, was 108,856 in 35 and is
+  gone). Lean and long, olive and khaki broken with bark-brown bars, pale plated belly, old red scars, slabs of grey stone with
+  spines down its back and shins, ringed amber eye, sickles held up off the ground, and a red fan of a crest that opens.
+- Movement: `src/entities/raptor.js`, on a skeleton shared with the T-Rex (`src/entities/theropod.js`): two legs that stand on
+  their toes, a neck in two lengths, a tail of four that balances it. Its head snaps from thing to thing; it taps a sickle on the
+  ground, sniffs, calls with its crest up; it hunts low with its neck out. It draws back like a snake, bites and worries at what
+  it has hold of, or gathers and springs with both feet before it. Half dead it screams once. `raptorAI.js` keeps what it thinks.
+- New: `scales.js` (scales in rows for any carved hide). `footfall.js`: `hang`, how far long toes hang down as the foot is
+  carried through; 1, as it was, for everyone else.
+- Tests: walks in `monster-steps`. No foot slides at 0.5 to 6 m/s; nothing goes under the floor in any blow or in its death.
+
 ## Failures
 
 - 2026-12-25 14:20, Cursed Pirate, iteration 1. Approach: the fire in him goes out with `smooth((u - 0.3) / 0.35)`. Result: a
@@ -85,3 +98,14 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 - 2026-12-25 14:32, Cow, iteration 2. Approach: her hind feet stay planted as she bucks. Result: `0.341 m off a slope`. Cause: the
   buck lifts her quarters higher than her legs reach. Retry: the pose takes the hind legs in hand and throws them out behind.
   Result: `chase: -0.103 m`, a hoof driven into the ground as it left it. Retry: the hock folds first. Outcome: passes.
+- 2026-12-25 15:05, Battle Raptor, iteration 1. Approach: the shake of its head after a bite is `worry * sin(hit?.s * 46)`.
+  Result: the studio printed `NaN,NaN,NaN m` and an empty picture. Cause: 0 times NaN with no blow running. Retry: only while it
+  bites. Outcome: fixed.
+- 2026-12-25 15:10, Battle Raptor, iteration 1. Approach: carved to a live raptor's proportions. Result: slight beside the old one
+  and its crest in splinters. Retry: a third wider, head half as big again, the crest's ribs set out as one fan. Outcome: holds
+  its own beside the old one and an orc.
+- 2026-12-25 15:25, Battle Raptor, iteration 2. Approach: its toes hang as a tiger's do as a foot is carried through. Result:
+  `chase foot0 -0.15`. Cause: they are 0.4 m long. Retry: `hang` 0.3 and a higher step. Outcome: nothing under the floor.
+- 2026-12-25 15:30, Battle Raptor, iteration 2. Approach: legs turned to set angles as it dies. Result: `foot1 -0.61` under the
+  floor. Cause: they straightened while its hips sank. Retry: its feet stay planted until it is a fifth of the way over, then it
+  tucks them. Outcome: nothing under the floor, on either side.
