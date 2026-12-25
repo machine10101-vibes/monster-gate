@@ -5192,7 +5192,8 @@ class Game {
     p.vel?.set(0, 0, 0);
     p.knock?.set(0, 0, 0);
     p.syncObj?.();
-    this.setEvenFooting(!!info.even);
+    // For whoever fights; a hunter in the stands is as strong as ever.
+    this.setEvenFooting(!!info.even && !info.watching);
     p.hp = Number(info.hp) || p.hp;
     this.clearFaint();
     p.dead = false;

@@ -188,7 +188,7 @@ test('what even footing gives is what a hunter of its level has, and it goes as 
   assert.equal(EVEN_STAMINA, 100 + staminaPool(EVEN_LEVEL));
   const main = src('main.js');
   const [enter, leave] = ['enterPvpArenaFromServer(info) {', 'leavePvpArenaFromServer(info) {'].map((name) => main.slice(main.indexOf(`  ${name}`), main.indexOf('\n  }\n', main.indexOf(`  ${name}`))));
-  assert.ok(enter.indexOf('setEvenFooting(!!info.even)') > 0 && enter.indexOf('setEvenFooting(') < enter.indexOf('p.hp = Number(info.hp)'), 'the measure first, then the health World 1 names');
+  assert.ok(enter.indexOf('setEvenFooting(!!info.even && !info.watching)') > 0 && enter.indexOf('setEvenFooting(') < enter.indexOf('p.hp = Number(info.hp)'), 'the measure first, then the health World 1 names');
   assert.ok(leave.indexOf('setEvenFooting(false)') > 0 && leave.indexOf('setEvenFooting(') < leave.indexOf('this.player.hp = Number(info.hp)'));
   // What World 1 is told of a hunter's health stays their own all the while.
   assert.match(src('net/worldView.js'), /max_hp: own,/);
