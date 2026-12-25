@@ -136,3 +136,20 @@ Pictures: `agent-logs/glassfall-vale/`.
   own save.
 - No ESLint config in the repo, so no lint run.
 
+
+## Release
+
+- Approved by the owner ("Yes, merge and publish, apply the migration and redeploy World 1"). #913 squash merged to
+  main as `c27b34ff` on 2026-12-25 after `test-and-build`, `verify` and `verify-xp-persistence` passed on the commit
+  merged with main (`e22ba762`, which also took in #911 and #912 with no conflict). The whole suite on that commit
+  here: 3,666 pass, 0 fail.
+- Database: migration `world_reward_vale_gear` applied before the merge and recorded as `20261225082414`. Checked
+  after: it is the latest migration, the live function body has the file's md5, and only `service_role` may run it.
+- Published: the Pages run (51759716061) passed.
+- World 1 redeployed on Render at `c27b34ff`: `dep-dcn32lrtqb8s73bp67a0`, live at 09:05 UTC, under two minutes. The
+  startup log shows "monster-gate world v1 on :10000" and no error. The repo's World 1 production verification run
+  (51759716082) passed after it.
+- No edge function changed.
+- Not checked on the live game: a muster, a drill or a purchase, as each needs a signed-in hunter of level 20 or
+  more. World 1's own `/healthz` and the live site are not reachable from this session's network; the verification
+  run reaches them.
