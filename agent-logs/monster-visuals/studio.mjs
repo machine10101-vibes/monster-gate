@@ -9,7 +9,8 @@
  * Films: idle stroll walk run turn blow0 blow1 blow2 hurt death, or any World 1 state as `state:NAME` (chicken:
  * state:peck, state:flee). `probe` prints how far any part goes under the floor and how far a standing foot slides.
  * SIZE a still's width, CELL a film frame's, COLS and N the sheet's columns and frames, WIDE how much more than usual the
- * camera takes in, ANG and RISE the camera's place, ROOT another checkout.
+ * camera takes in, ANG and RISE the camera's place, ROOT another checkout. SECS is how long a film lasts and AFTER how
+ * long it has been at it when the film begins (for habits that come round only now and then).
  */
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -20,7 +21,7 @@ const ROOT = (env.ROOT || fileURLToPath(new URL('../..', import.meta.url))).repl
 const OUT = process.argv[2] || `${ROOT}agent-logs/monster-visuals/shots`;
 const TYPES = (env.TYPES || 'chicken').split(',');
 const SHOTS = (env.SHOTS || 'hero,side,back,orc').split(',');
-const opts = { SIZE: +(env.SIZE || 700), CELL: +(env.CELL || 300), COLS: +(env.COLS || 6), N: +(env.N || 12), WIDE: +(env.WIDE || 1), FRAMES: +(env.FRAMES || 0), FPS: +(env.FPS || 14), ANG: env.ANG ? +env.ANG : null, RISE: env.RISE ? +env.RISE : null };
+const opts = { SIZE: +(env.SIZE || 700), CELL: +(env.CELL || 300), COLS: +(env.COLS || 6), N: +(env.N || 12), WIDE: +(env.WIDE || 1), FRAMES: +(env.FRAMES || 0), FPS: +(env.FPS || 14), SECS: +(env.SECS || 0), AFTER: +(env.AFTER || 0), ANG: env.ANG ? +env.ANG : null, RISE: env.RISE ? +env.RISE : null };
 mkdirSync(OUT, { recursive: true });
 const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
 const { createServer } = await import(`${ROOT}node_modules/vite/dist/node/index.js`);
@@ -34,7 +35,7 @@ try {
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) console.error('console:', m.text().slice(0, 400)); else if (m.text().startsWith('#')) console.log(m.text()); });
   await page.route((u) => /supabase\.co$|kleverscan|onrender/.test(u.hostname), (r) => r.fulfill({ status: 503, body: '' }));
   await page.goto(`http://127.0.0.1:${port}/src/data/varkarn.js`);
-  await page.evaluate(async ({ SIZE, CELL, COLS, N, WIDE, FPS, ANG, RISE }) => {
+  await page.evaluate(async ({ SIZE, CELL, COLS, N, WIDE, FPS, SECS, AFTER, ANG, RISE }) => {
     const three = (await (await fetch('/src/entities/pirates.js')).text()).match(/from "([^"]*three\.js[^"]*)"/)[1];
     const THREE = await import(three);
     const { Monster } = await import('/src/entities/monsters.js');
@@ -249,9 +250,11 @@ try {
       return s;
     };
     window.sheet = (type, name) => {
-      const [secs, act, ang, rise, wide] = film(type, name);
+      const [length, act, ang, rise, wide] = film(type, name);
+      const secs = SECS || length;
       const { mid, reach } = measure(type);
       const m = start(type);
+      if (AFTER) run(m, act, -AFTER, 0);
       const [w, h] = [CELL, Math.round(CELL * 0.86)];
       const rows = Math.ceil(N / COLS);
       const cv = Object.assign(document.createElement('canvas'), { width: w * COLS, height: h * rows });
@@ -269,9 +272,11 @@ try {
       return cv.toDataURL('image/jpeg', 0.9);
     };
     window.reel = (type, name) => {
-      const [secs, act, ang, rise, wide] = film(type, name);
+      const [length, act, ang, rise, wide] = film(type, name);
+      const secs = SECS || length;
       const { mid, reach } = measure(type);
       const m = start(type);
+      if (AFTER) run(m, act, -AFTER, 0);
       const out = [];
       let s = 0;
       for (let i = 0; i < Math.round(secs * FPS); i++) {

@@ -26,6 +26,19 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
   `dead`. Off `PIRATE_RIG` in `limbJoints.js`.
 - Tests: walks in `monster-steps`; `monster-dice` now compares where the bones are on two screens.
 
+## 12. Cow
+
+- Body: `src/entities/cowForm.js`, 37,000 triangles in 25 pieces (the old one, `cowModel.js`, was 41,836 and is gone). Deep
+  barrel, square hips, withers, dewlap, a long head with a heavy-lidded eye, cloven hooves with dewclaws, udder, tasselled tail,
+  studded collar, brass bell and ear tag. Three coats as before, better marked: ragged black patches that differ from side to
+  side, russet with a white face, fawn with a dark muzzle.
+- Movement: `src/entities/cow.js`. Grazing she tears a mouthful, chews it with her jaw going round and moves on; standing she
+  chews the cud, looks about, lows, swats a fly off her flank with her nose or stamps one off her belly. She ambles on four
+  beats and bolts with a buck, her tail up and her bell flying. Struck down she goes on her knees and over on her side.
+- `farmAI.js` keeps what she thinks. `footfall.js`: a pose may have a leg in hand itself (`held`), for the stamp and the buck.
+- The studio takes `SECS` and `AFTER`, to film habits that come round only now and then.
+- Tests: walks in `monster-steps`.
+
 ## 13. Bengal Tiger
 
 - Body: `src/entities/tigerForm.js`, 66,000 triangles in 29 pieces (the old one, `tigerModel.js`, was 77,370 and is gone).
@@ -64,3 +77,11 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 - 2026-12-25 14:35, Bengal Tiger, iteration 3. Approach: carved to a live cat's proportions. Result: beside the old one it looked
   slight. Cause: seen from above, thin legs and a small head read as a leopard. Retry: limbs a quarter thicker, head and paws
   bigger, stripes broader, mouth open. Outcome: heavier than the old one and still a cat.
+- 2026-12-25 14:30, Cow, iteration 1. Approach: loft rows given from the top down. Result: `TypeError: Cannot read properties of
+  undefined (reading '1')` in `loft`. Cause: it wants them in rising order. Retry: `tube` sorts them. Outcome: carved.
+- 2026-12-25 14:32, Cow, iteration 1. Approach: forelegs hung from the elbow, just long enough to reach the ground. Result: a
+  planted foot slid at 1.4 to 3.6 m/s and her body sank 0.19 m. Cause: no length left over to stride with. Retry: hung from the
+  shoulder blade as a cow's are, and a shorter stride. Outcome: 0.00 to 0.33 m/s up to her full speed.
+- 2026-12-25 14:32, Cow, iteration 2. Approach: her hind feet stay planted as she bucks. Result: `0.341 m off a slope`. Cause: the
+  buck lifts her quarters higher than her legs reach. Retry: the pose takes the hind legs in hand and throws them out behind.
+  Result: `chase: -0.103 m`, a hoof driven into the ground as it left it. Retry: the hock folds first. Outcome: passes.

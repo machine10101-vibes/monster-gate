@@ -3,7 +3,6 @@ import { pelt, curvedClaw } from './materialsJungle.js';
 import { WOLF } from './wolfModel.js';
 import { smooth2 } from './beastKit.js';
 import { BEAR } from './bearModel.js';
-import { COW } from './cowModel.js';
 
 /** Catalog, bag and Exchange models for the hides and parts of the forest's beasts and the farms': wolf, bear, cow and boar. */
 
@@ -37,6 +36,7 @@ function bearPelt(mat) {
 /** A long pale claw, dark at the root where it left the paw. */
 const bearClaw = (mat) => curvedClaw(mat, { base: BEAR.clawLo, tip: BEAR.clawHi, claw: BEAR.claw, clawLo: 0xa8997c }, 1.05, 1.1, 44);
 
+const COW = { white: 0xf1ebdf, whiteLo: 0xd3cabb };
 /** A cowhide: white, with ragged black patches running off its edges. */
 function cowHide(mat) {
   return pelt(mat, (x, y) => {
