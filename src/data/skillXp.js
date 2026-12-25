@@ -68,3 +68,13 @@ export const KILL_XP_PER_LEVEL = 7.2;
 export function killXp(monsterLevel) {
   return Math.max(5, Math.round((Number(monsterLevel) || 1) * KILL_XP_PER_LEVEL));
 }
+
+/**
+ * What a harmless beast's kill pays on World 1: { xp, gold: [min, max] }. A hen is worth a coin or two; a cow is a
+ * level 5 beast but never fights, so it pays half a monster's experience.
+ */
+export const HARMLESS_PAY = {
+  chicken: { xp: 3, gold: [1, 2] },
+  cow: { xp: Math.round(killXp(5) / 2), gold: [4, 10] },
+};
+export const harmlessPay = (type) => HARMLESS_PAY[type] || HARMLESS_PAY.chicken;

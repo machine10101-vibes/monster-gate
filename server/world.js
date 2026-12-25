@@ -28,7 +28,7 @@ import { ITEMS } from '../src/data/items.js';
 import { gatherRoomFor } from '../src/data/groundItems.js';
 import { METALS } from '../src/data/metals.js';
 import { healCap } from '../src/data/healing.js';
-import { killXp } from '../src/data/skillXp.js';
+import { harmlessPay, killXp } from '../src/data/skillXp.js';
 import { evadeFromUpgrades, normalizeUpgrades, rollDepositType } from '../src/data/preciousMetals.js';
 import { isPortalLanding, setPlacedPortals, TOWN_RETURN } from '../src/data/portals.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
@@ -78,6 +78,7 @@ import { GRAND_KITS, GRAND_STATES, GRAND_THROWERS } from '../src/data/grandBosse
 import { cleanHunterFx, cleanTalents, cleanWornEnchants, hunterFxPoint } from '../src/net/hunterFx.js';
 import { ENCHANT_BY_ID, armorGuards } from '../src/data/enchanting.js';
 import { CHICKEN_FLEE_RANGE, CHICKEN_LEASH, CHICKEN_RUN, CHICKEN_WALK } from '../src/data/chickens.js';
+import { COW_FRIGHT, spookCow, stepCow } from '../src/data/cows.js';
 import { CEILING_DENS, CEILING_SPIKES, ceilingCooldown, ceilingOf, inCeilingChamber, packVolley, rollVolley, spikeImpactAt, underSpike } from '../src/data/ceilingSpikes.js';
 import { casDenCell, casDenStep } from '../src/data/casindoraDens.js';
 import { FACE_TO_STRIKE, angDiff, brake, idleStep, motionProfile, noticing, spaceApart, steer, turnToward } from './monsterMotion.js';
@@ -456,10 +457,14 @@ export class World {
       shootsArrows: (player) => [worldCombatItem(player), gearById(player.weapon)?.item]
         .some((item) => item?.kind === 'ranged' && !item.proj && !item.spell),
       arrowRandom: opts.arrowRandom,
-      // A hen is worth what it is worth in solo play: a coin or two, and a feather (its drops).
+      // A hen or a cow is worth what it is worth in solo play (src/data/skillXp.js HARMLESS_PAY), and its drops.
       // Times the guild master's XP multiplier (double XP), whole numbers as kill shares are.
-      xpFor: (monster) => Math.round(boostedXp(monster.passive ? 3 : killXp(monster.level))),
-      goldFor: (monster) => (monster.passive ? 1 + Math.floor(Math.random() * 2) : Math.max(2, monster.level * 5)),
+      xpFor: (monster) => Math.round(boostedXp(monster.passive ? harmlessPay(monster.type).xp : killXp(monster.level))),
+      goldFor: (monster) => {
+        if (!monster.passive) return Math.max(2, monster.level * 5);
+        const [lo, hi] = harmlessPay(monster.type).gold;
+        return lo + Math.floor(Math.random() * (hi - lo + 1));
+      },
       dropsFor: (monster) => dropsOf(monster.type).flatMap((drop) => {
         if (Math.random() >= drop.chance) return [];
         const [min, max] = drop.qty || [1, 1];
@@ -2262,9 +2267,10 @@ export class World {
       const dt = Math.min(0.2, Math.max(0, (t - (monster.lastAiAt || t - this.tickMs)) / 1000));
       monster.lastAiAt = t;
       if (monster.passive) {
-        const before = { x: monster.x, z: monster.z, state: monster.state };
-        this.tickChicken(monster, dt, t);
-        if (monster.x !== before.x || monster.z !== before.z || monster.state !== before.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        const before = { x: monster.x, z: monster.z, yaw: monster.yaw, state: monster.state };
+        if (monster.type === 'cow') this.tickCow(monster, dt, t);
+        else this.tickChicken(monster, dt, t);
+        if (monster.x !== before.x || monster.z !== before.z || (monster.type === 'cow' && monster.yaw !== before.yaw) || monster.state !== before.state || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
       const target = [...this.players.values()]
@@ -2419,6 +2425,27 @@ export class World {
     const before = new Map(moving.map((m) => [m, m.x + ',' + m.z]));
     spaceApart(moving, this.tickMs / 1000, (m, x, z) => (m.type === 'grandiose' ? inGrandiosePool(x, z) : Math.hypot(x - (m.homeX ?? x), z - (m.homeZ ?? z)) <= 36));
     for (const [m, at] of before) if (m.x + ',' + m.z !== at) this.dirtyMonsters.add(m.id);
+  }
+
+  /**
+   * A cow (src/data/cows.js): she grazes and ambles about her pasture, and bolts from whoever strikes her, with the
+   * cows beside her. She never strikes and never leaves the pasture.
+   */
+  tickCow(monster, dt, t) {
+    if ((monster.lastHurtAt || 0) > (monster.frightAt || 0)) {
+      monster.frightAt = monster.lastHurtAt;
+      const by = this.players.get(monster.lastAttacker) || { x: monster.x, z: monster.z - 1 };
+      spookCow(monster, by.x, by.z, t);
+      for (const other of this.monsters.values()) {
+        if (other === monster || other.type !== 'cow' || other.dead || Math.hypot(other.x - monster.x, other.z - monster.z) > COW_FRIGHT) continue;
+        spookCow(other, by.x, by.z, t, 2200);
+      }
+    }
+    if (t < (monster.stunUntil || 0)) {
+      monster.mv = 0;
+      return;
+    }
+    stepCow(monster, t, dt);
   }
 
   /**

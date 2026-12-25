@@ -51,6 +51,7 @@ import { CAS_FISH_SPOTS } from '../src/data/casindoraFishing.js';
 import { WINDWARD_FISH_SPOTS } from '../src/data/windwardFishing.js';
 import { inKeep } from '../src/data/falenstine.js';
 import { inRegion } from '../src/data/falenstineCountry.js';
+import { COW_LEVEL, COW_RESPAWN, COW_RUN, cowPosts } from '../src/data/cows.js';
 import { chickenPosts, CHICKEN_RESPAWN, CHICKEN_RUN } from '../src/data/chickens.js';
 
 export const TILE_SIZE = 144;
@@ -74,6 +75,8 @@ export const TILE_NAMES = [
 export const STATS = {
   // The hens round Oakhollow and in Mara's pen (src/data/chickens.js). They never fight back; they run.
   chicken: { name: 'Chicken', level: 1, hp: 8, dmg: 0, speed: CHICKEN_RUN, aggro: 0, respawn: CHICKEN_RESPAWN, passive: true },
+  // The herds of the farm country (src/data/cows.js). A struck cow bolts, and never strikes back.
+  cow: { name: 'Cow', level: COW_LEVEL, hp: 60, dmg: 0, speed: COW_RUN, aggro: 0, respawn: COW_RESPAWN, passive: true },
   slime: { name: 'Gate Slime', level: 1, hp: 18, dmg: 2, speed: 2.6, aggro: 9, respawn: 12 },
   voidslime: { name: 'Void Slime', level: 2, hp: 26, dmg: 3, speed: 3, aggro: 11, respawn: 14 },
   boar: { name: 'Thorn Boar', level: 3, hp: 38, dmg: 3, speed: 2.5, aggro: 10, respawn: 18 },
@@ -496,6 +499,8 @@ export function createMonsters() {
   chickenPosts().forEach((post, i) => {
     list.push(monster(`chicken_${i}`, 'chicken', post.x, post.z, 3.2, zoneAt(post.x, post.z), post.pen ? { pen: post.pen } : {}));
   });
+  // The cows: every herd on both continents, each beast kept to its own pasture.
+  cowPosts().forEach((c) => list.push(monster(c.id, 'cow', c.x, c.z, 3.2, zoneAt(c.x, c.z), { pen: c.pen })));
   const demon = keepPosts(3, 1, 72, 66, 0); // Hellspire
   demon.posts.forEach((p, i) => {
     list.push(monster(`demonknight_${i}`, 'demonknight', p[0], p[1], 3.6, 'Hellspire'));

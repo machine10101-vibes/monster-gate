@@ -6,6 +6,7 @@ import { CAPE_GEAR } from './capes.js';
 import { METALS, metalArmorPieces, metalSetDef, metalWeapons } from './metals.js';
 import { isFletchedBow } from './bowyer.js';
 import { WEAVER, WOVEN_GEAR, WOVEN_SETS } from './weaving.js';
+import { LEATHER_GEAR, LEATHER_SETS, TANNER } from './leather.js';
 import { LEGEND_SWORDS, LEGEND_GROUP } from './legendSwords.js';
 import { COURT_DELVE_WEAPONS, COURT_DELVE_SETS } from './courtDelveGear.js';
 import { PIT_SPHINX_WEAPONS } from './pitSphinxGear.js';
@@ -22,6 +23,8 @@ export const ALL_GEAR_DROPS = { ...GEAR_DROPS };
 for (const [type, rows] of Object.entries(RELIC_DROPS)) ALL_GEAR_DROPS[type] = [...(GEAR_DROPS[type] || []), ...rows];
 
 export const MATERIALS = {
+  cowhide: { name: 'Cowhide', desc: 'A raw hide off a farm cow, short-haired and heavy. Two of them tan into a piece of cowhide leather.' },
+  boarhide: { name: 'Boar Hide', desc: 'Thick bristled hide off a Thorn Boar. A good leatherworker can make it bend.' },
   budgescale: { name: 'Budge Scale', desc: 'Overlapping green plate. Tougher than boiled leather.' },
   budgefang: { name: 'Budge Fang', desc: 'A cream-white fang with a wicked curve.' },
   budgeclaw: { name: 'Budge Claw', desc: 'Hooked, sharp, and still warm.' },
@@ -175,7 +178,7 @@ export const MATERIALS = {
   ...GREAT_MATERIALS,
 };
 
-export const MATERIAL_ORDER = ['budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'sobekhide', 'sobekfang', 'sobekspine', 'sobeksail', 'sobekclaw', 'sicklequill', 'sickleclaw', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'bearpelt', 'bearclaw', 'demonclaw', 'demonfang', 'greaterhorn', 'hellshackle', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed', 'tempesthide', 'stormplume', 'skyrtalon', 'stormquill', 'stormeye', 'fledgedown', 'staticpin', 'quaghide', 'quagfang', 'quagreed', 'quaglantern', 'quagwisp', 'boglingclay', 'boglinglure', 'grimwicker', 'grimiron', 'grimrag', 'grimplume', 'grimember', 'grimsheaf', 'grimsack', 'holydust', 'demonash', 'moonsilver', 'shadowsilk', 'eclipseshard', 'blackiron', 'slagglass', 'heartcoal', 'gianthide', 'giantknuckle', 'urgothtusk', 'cinderstone', 'livingember', 'magmaheart', 'gravelinen', 'jackalfang', 'sunplume', 'hellhide', 'ravagerclaw', 'tyranthorn', ...Object.keys(GRAND_PARTS), ...GREAT_MATERIAL_ORDER];
+export const MATERIAL_ORDER = ['cowhide', 'boarhide', 'budgescale', 'budgefang', 'budgeclaw', 'budgehorn', 'budgehide', 'budgemembrane', 'giantbudgehorn', 'duskscale', 'duskclaw', 'scythehorn', 'gloommembrane', 'duskhide', 'gloomcore', 'cinderscale', 'lavavein', 'ashmembrane', 'obsidianclaw', 'spirehorn', 'hearthcore', 'cinderhide', 'tidescale', 'abyssalhide', 'finmembrane', 'coralclaw', 'crownspike', 'abyssalpearl', 'rimefur', 'yetihide', 'glacierclaw', 'yetifang', 'frostshard', 'frostheart', 'tigerskin', 'tigerclaw', 'raptorskin', 'raptorclaw', 'scimitar', 'pirategold', 'piratebone', 'sandspine', 'wormplate', 'scorpchitin', 'scorpsting', 'rexhide', 'rexfang', 'rexclaw', 'rexbone', 'sobekhide', 'sobekfang', 'sobekspine', 'sobeksail', 'sobekclaw', 'sicklequill', 'sickleclaw', 'crochide', 'croctooth', 'crocscute', 'crocamber', 'wolfpelt', 'wolffang', 'bearpelt', 'bearclaw', 'demonclaw', 'demonfang', 'greaterhorn', 'hellshackle', 'ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk', 'morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain', 'coralplate', 'belfrystone', 'bellclaw', 'bellbronze', 'tidelight', 'scuttlershell', 'brinegland', 'briarbark', 'blackthorn', 'queenwing', 'crimsonbloom', 'heartsap', 'thornlingcane', 'thornlingseed', 'tempesthide', 'stormplume', 'skyrtalon', 'stormquill', 'stormeye', 'fledgedown', 'staticpin', 'quaghide', 'quagfang', 'quagreed', 'quaglantern', 'quagwisp', 'boglingclay', 'boglinglure', 'grimwicker', 'grimiron', 'grimrag', 'grimplume', 'grimember', 'grimsheaf', 'grimsack', 'holydust', 'demonash', 'moonsilver', 'shadowsilk', 'eclipseshard', 'blackiron', 'slagglass', 'heartcoal', 'gianthide', 'giantknuckle', 'urgothtusk', 'cinderstone', 'livingember', 'magmaheart', 'gravelinen', 'jackalfang', 'sunplume', 'hellhide', 'ravagerclaw', 'tyranthorn', ...Object.keys(GRAND_PARTS), ...GREAT_MATERIAL_ORDER];
 
 /** chance is 0..1 per kill, qty is [min, max]. */
 export const DROPS = {
@@ -205,6 +208,13 @@ export const DROPS = {
   ],
   chicken: [
     { id: 'feather', chance: 1, qty: [5, 12], rate: 'Common' },
+  ],
+  // The farm cows (src/data/cows.js): the first hide a leatherworker tans.
+  cow: [
+    { id: 'cowhide', chance: 1, qty: [1, 2], rate: 'Common' },
+  ],
+  boar: [
+    { id: 'boarhide', chance: 1, qty: [1, 2], rate: 'Common' },
   ],
   // The orc warband carries what a raiding camp would: the warrior iron and forge coal, the warlock bottled essence.
   // The warrior's great axe and the warlock's staff are separate 1% drops (GEAR_DROPS).
@@ -661,6 +671,10 @@ export const MONSTERS = [
   {
     id: 'chicken', name: 'Chicken', level: 1, temper: 'Skittish', style: 'Passive', habitat: 'Mara\'s Acre on Longacre, and the meadows around Oakhollow',
     desc: 'A barnyard hen. It pecks the grass and runs when you come close. It will not fight back. Feathers from a chicken fletch arrow shafts, and another hen takes its place soon after. A flock lives in the pen at Mara\'s Acre on Longacre.',
+  },
+  {
+    id: 'cow', name: 'Cow', level: 5, temper: 'Placid', style: 'Passive', habitat: 'Longacre and Eastleas by Oakhollow, Hayfield, and the farms outside Falenstine',
+    desc: 'A farm cow with a brass bell on her collar: black and white, russet or fawn. She grazes, chews and watches you with mild interest. She will not fight, but strike one and she bolts, and the cows beside her bolt too. Cows are the first hides a leatherworker tans. The herds keep to the farm country: Wend Farm and the open pasture on Longacre, the Eastleas pasture, the Hayfield meadow, and the farms of Hollin Fields and Marrow Downs.',
   },
   {
     id: 'slime', name: 'Gate Slime', level: 1, temper: 'Bouncy', style: 'Melee', habitat: 'Around the Monster Gate',
@@ -2168,6 +2182,8 @@ GEAR.push(
 GEAR.push(...CAPE_GEAR.map((g) => ({ ...g })));
 // Robes, cloaks and furs, tailored at the Weaving menu from cloth and cured fur (data/weaving.js).
 GEAR.push(...WOVEN_GEAR.map((g) => ({ ...g })));
+// Strider and Prowler leathers, made at the Leatherworking menu from tanned hides (data/leather.js).
+GEAR.push(...LEATHER_GEAR.map((g) => ({ ...g })));
 foundSet(DEMON_K, 'demonset', [
   ['helm', 'demonhelm', 'Hellforged Crown', 3, 'A black helm crowned with spikes. Two red eyes burn behind the visor.'],
   ['chest', 'demonchest', 'Hellforged Cuirass', 5, 'Layered shards of black plate, cracked and glowing red, with a row of spikes across the back.'],
@@ -2398,6 +2414,7 @@ export const SETS = [
   set('piratecloth', 'Deadman Robes', CURSED, 'cloth', 'Mage', { mana: 32, spell: 0.09 }, 'Full set: +32 max mana and +9% spell damage.'),
   set('demonset', 'Hellforged Plate', DEMON_K, 'metal', 'Warrior', { hp: 60, stamina: 10 }, 'Full set: +60 max health and +10 max stamina.'),
   set('holyset', 'Radiant Plate', HOLY_K, 'metal', 'Warrior', { hp: 60, mana: 20 }, 'Full set: +60 max health and +20 max mana.'),
+  ...LEATHER_SETS.map((s) => set(s.id, s.name, TANNER, 'leather', s.role, s.stats, s.bonus)),
   ...WOVEN_SETS.map((s) => set(s.id, s.name, WEAVER, 'cloth', 'Mage', s.stats, s.bonus)),
   ...COURT_DELVE_SETS.map((s) => set(s.id, s.name, s.monster, s.tier, s.role, s.stats, s.bonus)),
   ...GRAND_SUITS.map((s) => set(s.id, s.name, s.monster, s.tier, s.role, s.stats, s.bonus)),
@@ -2665,9 +2682,9 @@ export function monsterBarCount(g) {
   return BARS_BY_SLOT[g.slot] || 1;
 }
 
-/** The bars a piece of monster gear takes, { bar id: count }; null for smithed gear, woven clothes and anything not forged. */
+/** The bars a piece of monster gear takes, { bar id: count }; null for smithed gear, woven clothes, leatherwork and anything not forged. */
 export function monsterBars(g) {
-  if (!forgeable(g) || g.monster === 'smith' || g.monster === WEAVER) return null;
+  if (!forgeable(g) || g.monster === 'smith' || g.monster === WEAVER || g.monster === TANNER) return null;
   return { [barMetalFor(g.reqSmith).barId]: monsterBarCount(g) };
 }
 

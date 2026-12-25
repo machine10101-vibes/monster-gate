@@ -26,7 +26,7 @@ const num = (v, lo, hi, d = 0) => {
 };
 const r2 = (v) => Math.round(v * 100) / 100;
 /** Casts that last as long as work in the hands does (Game.startWork, Game.disenchantPiece). */
-const HELD_CAST = /^(carve|fletch|string|spin|weave|sew|disenchant)/;
+const HELD_CAST = /^(carve|fletch|string|spin|weave|sew|tan|disenchant)/;
 const kind = (v) => (typeof v === 'string' && KIND.test(v) ? v : null);
 
 /**

@@ -86,6 +86,12 @@ export function mountStats(body, game, initial = null) {
           game.hud.openPanel('weaving', game);
           return;
         }
+        // And Leatherworking: to tan hides and craft the leather.
+        if (id === 'leatherworking') {
+          game.audio.select();
+          game.hud.openPanel('leatherworking', game);
+          return;
+        }
         // Cooking too: its tile opens the Cooking window, which cooks on the campfire beside the hunter.
         if (id === 'cooking') {
           game.audio.select();

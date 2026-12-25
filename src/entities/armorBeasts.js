@@ -19,6 +19,7 @@ import { pitArmor, PIT_COVER } from './armorPit.js';
 import { grandArmor, GRAND_COVER } from './grand/wardrobe.js';
 import { tombArmor, TOMB_COVER } from './armorTomb.js';
 import { greatArmor, GREAT_COVER } from './armorGreat.js';
+import { leatherArmor, LEATHER_COVER } from './armorLeather.js';
 
 /**
  * Bespoke monster-part armor. Every set here has its own silhouette, built from the
@@ -41,6 +42,8 @@ import { greatArmor, GREAT_COVER } from './armorGreat.js';
  *   Rex         hunter wearing the upper jaw as a cap with a tooth necklace and claw
  *               pauldrons; shaman under a full skull headdress; and Rex plate, an
  *               armored rex head helm with scute shoulders and three-toed sabatons
+ *   Tanned      what a leatherworker makes of seven hides: Strider suits for rangers and Prowler suits for rogues
+ *               (armorLeather.js)
  *
  * Canvases (voxels): head 20x24x20 (face toward +z, rowY(r) = r + 1), torso 26 wide with
  * ty(y) rows (body x 5..20, z 4..13, chest y 5..19), arm 14x30x14 (hand y 0..6, shoulder
@@ -797,6 +800,7 @@ const BEAST_BUILD = {
   ...tombArmor({ box, capShell, hoodShell, sweep, hornCurve, bodyShell, shoulderTop, skirt, limb }),
   ...greatArmor({ capShell, hoodShell, bodyShell, shoulderTop, limb }),
   ...grandArmor({ box, capShell, hoodShell, sweep, hornCurve, bodyShell, shoulderTop, skirt, limb }),
+  ...leatherArmor({ box, hoodShell, hornCurve, bodyShell, shoulderTop, limb }),
 };
 
 /** Painters may return null for "no voxel here"; never let that reach a model as black. */
@@ -838,6 +842,7 @@ const COVER = {
   ...TOMB_COVER,
   ...GREAT_COVER,
   ...GRAND_COVER,
+  ...LEATHER_COVER,
 };
 
 function coverArm(set, cover) {

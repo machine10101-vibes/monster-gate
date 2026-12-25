@@ -1,4 +1,4 @@
-import { GOODS, xpForLevel } from '../data/gathering.js';
+import { GOODS, LEVEL_SKILLS, xpForLevel } from '../data/gathering.js';
 import { SLOT_LABEL, setById } from '../data/catalog.js';
 import { gearReqs, reqText, unmetReqs } from '../data/gearReq.js';
 import { FURS, PATTERNS, SHEEP, SPINS, WEAVE_LIST, WOVEN_GEAR, patternById, patternGold, topCloth, wovenOf } from '../data/weaving.js';
@@ -11,18 +11,18 @@ const TAILOR_SHOWS = [['can', 'All I can sew'], ['ready', 'Ready to sew'], ['new
 const TAILOR_KINDS = [['all', 'Everything'], ['cloth', 'Cloth'], ['fur', 'Fur'], ['cape', 'Capes and cloaks'], ['helm', 'Hats'], ['arms', 'Gloves']];
 
 /** The level and its XP bar, as every craft menu shows them. */
-function weaveHead(pr, name, line) {
-  const lvl = pr.level('weaving');
-  const xp = pr.xp('weaving');
-  const lo = xpForLevel(lvl, 'weaving');
-  const hi = xpForLevel(lvl + 1, 'weaving');
+export function craftHead(pr, skill, name, line) {
+  const lvl = pr.level(skill);
+  const xp = pr.xp(skill);
+  const lo = xpForLevel(lvl, skill);
+  const hi = xpForLevel(lvl + 1, skill);
   const pct = hi > lo ? Math.max(0, Math.min(100, ((xp - lo) / (hi - lo)) * 100)) : 100;
   return el('div', 'cf-head', `<div><b>${esc(name)}</b><span>${line}</span></div>`
-    + `<div class="cf-lvl"><small>Weaving</small><b>${lvl}</b><i class="cf-xp" title="${Math.floor(xp - lo)} / ${Math.floor(hi - lo)} XP to level ${lvl + 1}"><i style="width:${pct.toFixed(1)}%"></i></i></div>`);
+    + `<div class="cf-lvl"><small>${esc(LEVEL_SKILLS[skill].name)}</small><b>${lvl}</b><i class="cf-xp" title="${Math.floor(xp - lo)} / ${Math.floor(hi - lo)} XP to level ${lvl + 1}"><i style="width:${pct.toFixed(1)}%"></i></i></div>`);
 }
 
 /** A big turning view of a piece or a good. Returns the box; `keep` is handed the viewer's stop function. */
-function viewBox(spec, keep) {
+export function viewBox(spec, keep) {
   const box = el('div', 'cf-view');
   const cv = document.createElement('canvas');
   box.appendChild(cv);
@@ -57,7 +57,7 @@ export function mountWeaving(body, game) {
     const pr = game.progress;
     const lvl = pr.level('weaving');
     const root = el('div', 'cf cf-fletch cf-weave');
-    root.appendChild(weaveHead(pr, 'Weaving', `Shear sheep for fleece, spin it into wool, weave the wool into cloth. Level ${lvl} works ${esc(topCloth(lvl).word.toLowerCase())} wool.`));
+    root.appendChild(craftHead(pr, 'weaving', 'Weaving', `Shear sheep for fleece, spin it into wool, weave the wool into cloth. Level ${lvl} works ${esc(topCloth(lvl).word.toLowerCase())} wool.`));
     const spins = Object.values(SPINS).reduce((n, r) => n + (pr.textileCan(r) > 0 ? 1 : 0), 0);
     const weaves = WEAVE_LIST.reduce((n, r) => n + (pr.textileCan(r) > 0 ? 1 : 0), 0);
     const ready = WOVEN_GEAR.filter((g) => !pr.crafted(g.id) && !pr.craftLock(g)).length;
@@ -388,7 +388,7 @@ export function mountWeaveTrainer(body, game, opts = {}) {
     const pieces = wovenOf(sel.id);
 
     const root = el('div', 'cf en en-trainer cf-weave');
-    root.appendChild(weaveHead(pr, opts.npcName || 'Weaving Trainer', `Weaving Trainer · Your gold: <b class="trn-gold" style="display:inline;font-size:13px">${pr.gold}</b>. Spinning and weaving need no lesson. To cut the cloth into something you can wear, you need its pattern.`));
+    root.appendChild(craftHead(pr, 'weaving', opts.npcName || 'Weaving Trainer', `Weaving Trainer · Your gold: <b class="trn-gold" style="display:inline;font-size:13px">${pr.gold}</b>. Spinning and weaving need no lesson. To cut the cloth into something you can wear, you need its pattern.`));
     root.appendChild(tabRow([['cloth', 'Mage robes'], ['fur', 'Furs']].map(([id, label]) => [id, label, `${of(id).filter((p) => pr.knowsPattern(p.id)).length}/${of(id).length} learned`]), st.tab, (id) => {
       st.tab = id;
       st.sel = null;

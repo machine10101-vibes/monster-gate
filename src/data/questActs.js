@@ -20,6 +20,8 @@ export const QUEST_ACTS = {
   weave: 'weave wool into cloth (amount: bolts, detail: breed)',
   cure: 'weave pelts and wool into fur (amount: bolts, detail: the fur, e.g. tiger)',
   tailor: 'tailor a robe, hat, cape or gloves (detail: gear id)',
+  tan: 'tan hides into leather (amount: leathers, detail: the hide, e.g. cow)',
+  leather: 'make a piece of leather armor (detail: gear id)',
   light: 'light a fire from logs (detail: log id)',
   cook: 'cook a fish without burning it (detail: raw fish id)',
   enchant: 'enchant a piece of gear (detail: enchant id)',

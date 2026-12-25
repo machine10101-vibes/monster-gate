@@ -58,7 +58,7 @@ const forgeable = (g) => !g.found && Object.keys(g.recipe || {}).length > 0;
 function allPieces() {
   const out = [];
   for (const g of GEAR) {
-    // Short and long bows are made at the Fletching menu and clothes at the Weaving menu, not here.
+    // Short and long bows are made at the Fletching menu and clothes at the Weaving menu, leather armor at the Leatherworking menu, not here.
     if (!forgeable(g) || !madeAtForge(g)) continue;
     const source = g.legend ? 'legend' : g.monster === 'smith' ? 'metal' : 'monster';
     out.push({ g, cat: g.type === 'weapon' ? 'weapons' : 'armor', kind: g.type === 'weapon' ? g.wtype : g.slot, source, need: g.reqSmith | 0, power: g.type === 'weapon' ? Number(g.item?.dmg) || 0 : Number(g.def) || 0 });

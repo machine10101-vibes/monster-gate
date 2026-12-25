@@ -5,13 +5,14 @@ import { COCK_FEATHER, buildArrowMesh } from './arrowMesh.js';
 import { goodsMesh } from '../world/gatherModels.js';
 import { METALS } from '../data/metals.js';
 import { FURS, SHEEP } from '../data/weaving.js';
+import { HIDES } from '../data/leather.js';
 
 /**
  * Crafting done in the hunter's own hands: carving shafts from a log, fletching arrows, stringing bows, spinning wool,
- * weaving cloth and sewing it. While the work's bar runs the hunter plays a looping pose (the timelines of those names in
+ * weaving cloth, tanning hides and sewing. While the work's bar runs the hunter plays a looping pose (the timelines of those names in
  * src/entities/skillPoses.js) holding what they work on: a knife and a log stick shedding shavings, an arrow of the
  * metal being fletched with a feather laid along it, the bow being strung, a spindle turning under a hank of fleece, a
- * hand loom and its shuttle, or a needle and the cloth it is going through.
+ * hand loom and its shuttle, a hide laced in a frame and a scraper, or a needle and the cloth or leather it is going through.
  *
  * The pose is the hunter's cast (castAnim / castT), so it reaches other screens with the hunter's act, as skill casts
  * do. What is worked rides after a dash in the name (carve-oak, fletch-iron, string-<bow id>) so every screen holds
@@ -28,8 +29,10 @@ export const FLETCH_STEP_MS = 1800;
 /** Weaving: how long one skein takes to spin and one bolt takes to weave. */
 export const SPIN_STEP_MS = 1600;
 export const WEAVE_STEP_MS = 2400;
+/** One piece of leather tanned at the Leatherworking menu (src/ui/leatherworking.js). */
+export const TAN_STEP_MS = 2000;
 
-const NAME = /^(carve|fletch|string|spin|weave|sew)(?:-([a-z0-9_]{1,17}))?$/;
+const NAME = /^(carve|fletch|string|spin|weave|sew|tan)(?:-([a-z0-9_]{1,17}))?$/;
 
 /** The base pose of a work cast name ('carve', 'fletch', 'spin' and so on), or '' when it is not one. */
 export function workBase(anim) {
@@ -107,6 +110,8 @@ function buildFeather() {
 const textileOf = (what) => {
   const fur = FURS[what];
   if (fur) return { wool: fur.look.main, woolLo: fur.look.lo, cloth: fur.look.main, clothLo: fur.look.lo, trim: fur.look.tip };
+  const hide = HIDES[what];
+  if (hide) return { wool: hide.look.accent, woolLo: hide.look.lo, cloth: hide.look.main, clothLo: hide.look.lo, trim: hide.look.trim };
   return (SHEEP[what] || SHEEP.meadow).look;
 };
 
@@ -177,6 +182,36 @@ function buildNeedle(look) {
   return g;
 }
 
+/** A hide laced into a wooden frame, flesh side out: the scraper has cleaned it from the top down. */
+function buildHideFrame(look) {
+  const g = new THREE.Group();
+  const wood = lambert(0x8a5a32);
+  const lace = lambert(0xe6d9ba);
+  for (const x of [-0.25, 0.25]) g.add(box(0.035, 0.035, 0.66, x, 0, 0.12, wood));
+  for (const z of [-0.18, 0.42]) g.add(box(0.56, 0.035, 0.035, 0, 0.004, z, lambert(0x6e4424)));
+  g.add(box(0.38, 0.016, 0.44, 0, 0, 0.12, lambert(look.cloth)));
+  g.add(box(0.3, 0.018, 0.5, 0, 0, 0.12, lambert(look.cloth)));
+  g.add(box(0.34, 0.02, 0.24, 0, 0.002, 0.2, lambert(look.wool)));
+  g.add(box(0.26, 0.021, 0.1, 0.02, 0.002, 0.05, lambert(look.wool)));
+  for (let i = 0; i < 5; i++) {
+    for (const s of [-1, 1]) g.add(box(0.07, 0.008, 0.008, s * 0.215, 0.006, -0.06 + i * 0.09, lace));
+    if (i < 4) for (const z of [-0.155, 0.395]) g.add(box(0.008, 0.008, 0.06, -0.12 + i * 0.08, 0.006, z, lace));
+  }
+  return g;
+}
+
+/** The scraper: a half-moon blade across the end of a turned handle. */
+function buildScraper() {
+  const g = new THREE.Group();
+  g.add(box(0.036, 0.036, 0.15, 0, 0, -0.01, lambert(0x6e4424)));
+  g.add(box(0.044, 0.044, 0.02, 0, 0, 0.07, lambert(0xc9a24a)));
+  g.add(box(0.14, 0.012, 0.045, 0, 0, 0.1, lambert(0xb9c2cc)));
+  g.add(box(0.1, 0.012, 0.075, 0, 0, 0.105, lambert(0xb9c2cc)));
+  g.add(box(0.1, 0.007, 0.018, 0, 0, 0.15, lambert(0xf4f8fc)));
+  for (const s of [-1, 1]) g.add(box(0.03, 0.007, 0.018, s * 0.062, 0, 0.128, lambert(0xf4f8fc)));
+  return g;
+}
+
 /**
  * How each prop is held, in the hunter's upper-body frame (+z ahead, +y up, +x the hunter's left): `z` is where the
  * prop's own +z points, `y` roughly where its +y points, `slide` how far along `z` the grip sits from its middle.
@@ -193,6 +228,8 @@ export const PROP_AIM = {
   loom: { z: [-0.35, 0.62, 0.7], y: [0.1, 0.75, -0.65], slide: -0.1 },
   shuttle: { z: [1, 0, 0.12], y: [0, 1, 0], slide: 0 },
   cloth: { z: [-1, 0.05, 0.25], y: [0, 1, 0], slide: -0.1 },
+  frame: { z: [-0.12, 0.86, 0.42], y: [0.12, 0.42, -0.9], slide: -0.16 },
+  scraper: { z: [0.35, -0.72, 0.62], y: [0, 0.6, 0.7], slide: 0.02 },
   needle: { z: [0.9, -0.1, 0.35], y: [0, 1, 0], slide: 0.03 },
 };
 
@@ -234,6 +271,9 @@ function propsFor(p, anim) {
   } else if (base === 'weave') {
     hold(left, buildLoom(textileOf(what)), 'loom');
     hold(right, buildShuttle(textileOf(what)), 'shuttle');
+  } else if (base === 'tan') {
+    hold(left, buildHideFrame(textileOf(what)), 'frame');
+    hold(right, buildScraper(), 'scraper');
   } else if (base === 'sew') {
     hold(left, buildPiece(textileOf(what)), 'cloth');
     hold(right, buildNeedle(textileOf(what)), 'needle');
@@ -356,6 +396,11 @@ function strokeFx(game, p, base, what) {
     // A wisp of down rises from the feather as it is pressed home.
     const at = worldOf(p.model?.hand, p);
     for (let i = 0; i < 2; i++) v.spark(at.x, at.y + 0.03, at.z, (Math.random() - 0.5) * 0.3, 0.25 + Math.random() * 0.2, (Math.random() - 0.5) * 0.3, 0xfffaf0, 0.03, 0.9, 0.1, 1.5);
+  } else if (base === 'tan') {
+    // Scrapings curl off the blade at the foot of the stroke and fall.
+    const look = textileOf(what);
+    const at = worldOf(p.model?.hand, p);
+    for (let i = 0; i < 4; i++) v.spark(at.x, at.y, at.z, fx * 0.3 + (Math.random() - 0.5) * 0.7, 0.2 + Math.random() * 0.4, fz * 0.3 + (Math.random() - 0.5) * 0.7, i % 2 ? look.wool : look.clothLo, 0.04, 0.6, -5, 0.6);
   } else if (base === 'spin' || base === 'weave' || base === 'sew') {
     // Lint: a few fine hairs of the wool drift up off the work.
     const look = textileOf(what);
@@ -371,7 +416,7 @@ function strokeFx(game, p, base, what) {
 }
 
 /** The stroke moment within each cycle, as a fraction of it. */
-const STROKE_U = { carve: 0.45, fletch: 0.5, string: 0.6, spin: 0.55, weave: 0.78, sew: 0.62 };
+const STROKE_U = { carve: 0.45, fletch: 0.5, string: 0.6, spin: 0.55, weave: 0.78, sew: 0.62, tan: 0.54 };
 
 /**
  * One frame of crafting work on `p` (the local hunter or another hunter's figure): runs its own clock through the

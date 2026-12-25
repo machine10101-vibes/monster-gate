@@ -298,7 +298,7 @@ export function cleanInstances(raw) {
 }
 
 /** Every skill a hunter levels, in the game's order (src/data/gathering.js SKILL_ORDER). */
-export const SKILL_IDS = ['strength', 'agility', 'stamina', 'attack', 'defense', 'spirit', 'mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking', 'fletching', 'weaving', 'enchanting'];
+export const SKILL_IDS = ['strength', 'agility', 'stamina', 'attack', 'defense', 'spirit', 'mining', 'smithing', 'fishing', 'cooking', 'woodcutting', 'firemaking', 'fletching', 'weaving', 'leatherworking', 'enchanting'];
 export const SKILL_MAX_LEVEL = 99;
 /** The XP one level may take (from the level below it), and the most XP a skill can ever hold. */
 export const XP_STEP = { min: 1, max: 2_000_000, int: true };

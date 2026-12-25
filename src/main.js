@@ -3469,7 +3469,7 @@ class Game {
     this.applyGear();
     this.itemsChanged();
     const open = this.hud?.panelId;
-    if (open && ['bag', 'gear', 'forge', 'catalog', 'fletching', 'weaving', 'stats'].includes(open)) this.hud.openPanel(open, this);
+    if (open && ['bag', 'gear', 'forge', 'catalog', 'fletching', 'weaving', 'leatherworking', 'stats'].includes(open)) this.hud.openPanel(open, this);
   }
 
   syncVitals() {
@@ -4031,7 +4031,7 @@ class Game {
         const [a, b] = m.def.gold;
         loot.push({ kind: 'gold', id: 'gold', amount: Math.max(1, Math.round(a + Math.random() * (b - a))) });
       }
-      if (m.type !== 'chicken' && Math.random() < 0.18) this.dropCoin(m.x, m.y + 0.6, m.z, 0, 'heart');
+      if (!m.def?.passive && Math.random() < 0.18) this.dropCoin(m.x, m.y + 0.6, m.z, 0, 'heart');
       for (const d of GEAR_DROPS[m.type] || []) if (Math.random() < d.chance) loot.push({ kind: 'gear', id: d.id, amount: 1 });
       loot.push(...rollInstanceRelic(m));
       const fresh = !this.progress.seen(m.type);
@@ -4046,7 +4046,7 @@ class Game {
     }
     this.applyJournal(this.journal.onKill(m.type));
     if (this.bounties?.onKill(m.type) && this.hud.panelId === 'quest' && this.hud.journalRefresh) this.hud.journalRefresh();
-    if (m.type === 'chicken') return;
+    if (m.def?.passive) return;
     this.quest.n++;
     if (this.quest.n >= this.quest.total) this.completeQuest();
     else this.syncTracker();
@@ -5711,6 +5711,10 @@ class Game {
       this.openWeaveTrainer(near);
       return;
     }
+    if (near.def.service === 'tanner' && !script) {
+      this.openLeatherTrainer(near);
+      return;
+    }
     if (near.def.service === 'exchange' && !script) {
       this.openExchange();
       return;
@@ -5852,6 +5856,14 @@ class Game {
     const trainer = { npcName: npc.name || npc.def?.name };
     this.trainerOpen = trainer;
     this.hud.openPanel('weaveTrainer', this, { trainer });
+    this.audio.select?.();
+  }
+
+  /** The Leatherman Trainer's panel: blueprints for ranger and rogue leathers taught for gold. */
+  openLeatherTrainer(npc) {
+    const trainer = { npcName: npc.name || npc.def?.name };
+    this.trainerOpen = trainer;
+    this.hud.openPanel('leatherTrainer', this, { trainer });
     this.audio.select?.();
   }
 
