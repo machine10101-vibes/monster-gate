@@ -620,8 +620,11 @@ export function createField(rules) {
     const rec = normalizeFieldRecord({ ...session.pvpField, title: titleId || null });
     if (titleId && rec.title !== titleId) throw new ProtocolError('pvp_state', 'You have not earned that title.');
     session.pvpField = rec;
+    // One title at a time: one from the coliseums (server/pvpGauntlet.js) comes off for it.
+    const off = !!titleId && !!session.pvpGauntlet?.title;
+    if (off) Object.assign(session, { pvpTitle: null, pvpGauntlet: { ...session.pvpGauntlet, title: null } });
     w.dirty.add(session.id);
-    if (w.persist && session.userId) void w.persist.saveCharacter(session.charId || session.userId, { pvp: { field: rec } }).catch?.(() => {});
+    if (w.persist && session.userId) void w.persist.saveCharacter(session.charId || session.userId, { pvp: { field: rec, ...(off ? { gauntlet: session.pvpGauntlet } : {}) } }).catch?.(() => {});
     send(session, 'bf_record', { record: rec });
     return true;
   }

@@ -5913,7 +5913,7 @@ class Game {
   syncPvpRank() {
     const you = this.mmo?.you;
     if (you && you.pvp_rating != null && this.progress?.data) {
-      this.progress.data.pvp = { rating: Number(you.pvp_rating) || DEFAULT_PVP_RATING, wins: Number(you.pvp_wins) || 0, losses: Number(you.pvp_losses) || 0, log: you.pvp_log || this.progress.data.pvp?.log || null, field: you.pvp_field || this.progress.data.pvp?.field || null };
+      this.progress.data.pvp = { rating: Number(you.pvp_rating) || DEFAULT_PVP_RATING, wins: Number(you.pvp_wins) || 0, losses: Number(you.pvp_losses) || 0, log: you.pvp_log || this.progress.data.pvp?.log || null, field: you.pvp_field || this.progress.data.pvp?.field || null, gauntlet: you.pvp_gauntlet || this.progress.data.pvp?.gauntlet || null };
     }
     this.hud?.setRank?.(this.rankLetter);
   }

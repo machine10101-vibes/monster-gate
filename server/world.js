@@ -21,6 +21,8 @@ import { GEAR_REQ_STATS, meetsGear, usableArmor } from './gearGate.js';
 import { createPvpRuntime } from './pvp.js';
 import { normalizePvpLog } from '../src/data/pvpLog.js';
 import { normalizeFieldRecord } from '../src/data/battlefield.js';
+import { normalizeGauntlet } from '../src/data/gauntlet.js';
+import { titleEarned } from '../src/data/pvpTitles.js';
 import { rollInstanceRelic } from '../src/data/instanceRelicLoot.js';
 import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js';
 import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
@@ -799,6 +801,9 @@ export class World {
       else if (msg.type === 'pvp_challenge_answer') this.pvp.calls.answer(session, msg.id, msg.accept === true);
       else if (msg.type === 'pvp_challenge_cancel') this.pvp.calls.withdraw(session);
       else if (msg.type === 'pvp_prefs') this.pvp.calls.prefs(session, msg);
+      // The Gauntlet: into the next bout, or a run from the start; and the titles won in the coliseums (server/pvpGauntlet.js).
+      else if (msg.type === 'pvp_gauntlet') this.pvp.gauntlet.enter(session, { fresh: msg.fresh === true });
+      else if (msg.type === 'pvp_title') this.pvp.gauntlet.wear(session, msg.title ? String(msg.title) : null);
       else if (msg.type === 'pvp_standings') this.pvp.standings(session, msg.board).catch((err) => this.actionError(session, err));
       // Glassfall Vale, the battlefield (server/pvpField.js).
       else if (msg.type === 'bf_queue') this.pvp.field.enqueue(session, msg);
@@ -1026,6 +1031,8 @@ export class World {
       pvpLosses: Number(row?.state?.pvp?.losses) || 0,
       pvpLog: normalizePvpLog(row?.state?.pvp?.log),
       pvpField: normalizeFieldRecord(row?.state?.pvp?.field),
+      pvpGauntlet: normalizeGauntlet(row?.state?.pvp?.gauntlet),
+      pvpTitle: titleEarned(row?.state?.pvp?.gauntlet?.title, row?.state?.pvp) ? row.state.pvp.gauntlet.title : null,
       riftClearAt: Number(row?.state?.riftClearAt) || 0,
       movedAt: 0,
     });
@@ -1033,11 +1040,14 @@ export class World {
     if (session.gone || session.ws.readyState !== WebSocket.OPEN) return;
     this.players.set(session.id, session);
     this.byUser.set(ident.userId, session);
+    // A fighter whose connection was lost takes up their place in the match again (server/pvp.js).
+    const seated = !!this.pvp.rejoin?.(session);
     const token = this.rememberResume(session);
+    const home = session.pvpReturnPose || session;
 
     session.maxHp = session.maxHp ?? 20;
     // A hunter who closed the game while fainted used to load at 0 health in the field and could not stand up.
-    if (!slot && (session.hp ?? 20) <= 0) {
+    if (!slot && !seated && (session.hp ?? 20) <= 0) {
       const dock = session.charterActive;
       session.x = dock ? CHARTER.return.x : TOWN_RETURN.x;
       session.z = dock ? CHARTER.return.z : TOWN_RETURN.z;
@@ -1056,19 +1066,24 @@ export class World {
       resumeToken: token,
       resumed: !!slot,
       you: { id: session.id, name: session.name, guest: false, user_id: ident.userId,
-        pvp_rating: session.pvpRating, pvp_wins: session.pvpWins, pvp_losses: session.pvpLosses, pvp_log: session.pvpLog, pvp_field: session.pvpField },
-      pose: { x: session.x, y: session.y, z: session.z, yaw: session.yaw, zone: session.zone },
+        pvp_rating: session.pvpRating, pvp_wins: session.pvpWins, pvp_losses: session.pvpLosses, pvp_log: session.pvpLog, pvp_field: session.pvpField, pvp_gauntlet: session.pvpGauntlet },
+      pose: { x: home.x, y: home.y, z: home.z, yaw: home.yaw, zone: home.zone },
+      // The match they are still in: told of at once, after the snapshot (pvp_match_start).
+      pvp_seat: seated ? session.pvpMatchId : null,
       features: ident.guest ? ['party'] : this.social.features,
       logout_position: true,
       market_dual_prices: true,
       market_crypto: this.market.cryptoReady(),
       pvp_duels: true,
       pvp_practice: true,
+      pvp_gauntlet: true,
+      pvp_seat_ms: this.pvp.seatMs,
       world_ms: this.now(),
       resources: this.resourceEdits,
       portals: this.portalEdits,
     });
     this.sendSnapshot(session);
+    this.pvp.resume?.(session);
     if (row?.state) {
       // join: the client squares its purse with this record once, on arrival (src/main.js syncServerRewardState).
       send(session.ws, 'reward_snapshot', {
@@ -1142,7 +1157,7 @@ export class World {
       if (p.id === session.id) continue;
       if (inAoi(session, p, this.aoi)) out.push(p);
     }
-    // The Colosseum's own champions, in a practice match (server/pvpChampions.js), are seen like anybody else in it.
+    // The Colosseum's own champions (server/pvpChampions.js), and whoever stands in for a fighter who is away, are seen like anybody else in a match.
     if (session.pvpMatchId) out.push(...this.pvp.company(session));
     return out;
   }
@@ -2217,6 +2232,8 @@ export class World {
       this.rememberResume(session);
       const online = this.players.size;
       for (const other of this.players.values()) {
+        // In a match somebody stands in their place, and is seen where they were.
+        if (this.pvp.holds?.(session.id, other)) { other.lastOnline = online; continue; }
         const watched = other.interest?.has(session.id);
         if (watched || inAoi(other, session, this.aoi)) {
           other.interest?.delete(session.id);
@@ -3051,7 +3068,7 @@ export class World {
       const remove = [];
       const company = observer.pvpMatchId ? this.pvp.company(observer) : [];
       // Champions go when their match does, without a word: whoever saw them is told here.
-      for (const id of observer.company || []) if (!company.some((c) => c.id === id) && observer.interest.delete(id)) remove.push(id);
+      for (const id of observer.company || []) if (!company.some((c) => c.id === id) && !this.players.has(id) && observer.interest.delete(id)) remove.push(id);
       observer.company = company.map((c) => c.id);
       for (const other of company.length ? [...this.players.values(), ...company] : this.players.values()) {
         if (other.id === observer.id) continue;
