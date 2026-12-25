@@ -123,8 +123,8 @@ const limb = (rows, box, top, { blend = 1.8, black = 10, shag = [], lip = 0.5 } 
     const round = a * 3.6 + (q.z < 0 ? 15 : 0);
     const rag = tuft((down + 20) / 2.6, round / 1.2, 6).id - 0.5;
     const dim = ramp01(black - 9, black + 2, down);
-      const dark = down > black + rag * 7 || a > 2.5;
-      return pelt(q, dark ? 'dark' : 'brown', down + 20, round, { size: 2.6, wide: 1.2, lip, grey: 0.14 * (1 - dim), more: dark ? 0.2 * (1 - ramp01(black, black + 7, down)) : -0.2 * dim });
+    const dark = down > black + rag * 7 || a > 2.5;
+    return pelt(q, dark ? 'dark' : 'brown', down + 20, round, { size: 2.6, wide: 1.2, lip, grey: 0.14 * (1 - dim), more: dark ? 0.2 * (1 - ramp01(black, black + 7, down)) : -0.2 * dim });
   },
 });
 const tassels = (ys, z, len, r = 1.2) => ys.flatMap((y, i) => [-1, 1].map((s) => horn('shag', [s * 0.9, y, z + abs(s) * 0.2], [s * 0.14, -1, -0.62], len * (1 + 0.24 * sin(i * 2.1 + s)), r, [0, 0, 0.5])));
