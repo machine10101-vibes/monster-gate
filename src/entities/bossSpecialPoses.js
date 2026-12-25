@@ -1,4 +1,5 @@
 import { K } from './pirateAI.js';
+import { COIL } from './dragonMoves.js';
 import * as WYRM from './grand/specials/sunwyrm.js';
 import * as LORD from './grand/specials/undyinglord.js';
 
@@ -71,6 +72,12 @@ export const RIG = {
 const leap = (s, a, b, h) => (s <= a || s >= b ? 0 : h * sin(((s - a) / (b - a)) * PI) ** 0.8);
 
 /** The wings past the shoulder (src/entities/dragonWing.js): above 0 stretched and bent up by the air, below 0 closing. */
+/** A dragon up on his hind legs: `lean` about his hips, which stay where they are, `hz` units behind the middle of him, and `y` more. */
+const rear = (add, shift, body, lean, hz, y) => {
+  add(body, 'x', lean);
+  shift(body, 'y', (5.8 * (1 - cos(lean)) - hz * sin(lean) + y) * 0.05);
+  shift(body, 'z', (hz * cos(lean) - hz - 5.8 * sin(lean)) * 0.05);
+};
 const flex = (add, joints, side, by) => joints.forEach((g, j) => add(g, 'z', side * by * (j ? 1 : 0.7)));
 
 export const BODY = {
@@ -119,34 +126,37 @@ export const BODY = {
     p.tail.forEach((g, i) => add(g, 'x', k([-0.4, 0], [0.2, -0.3], [0.7, 0.25], [0.8, -0.35, 'in'], [1.5, 0]) * (1 + i * 0.3)));
   },
   // Rears with its wings up, stamps the crystals out of the ground, then snaps its jaws shut and they break.
-  darksycledragon: ({ s, k, add, root, p }) => {
-    root.x += k([-1.2, 0], [-0.4, -0.52], [-0.1, -0.56], [0.05, 0.16, 'in'], [0.4, 0.02], [0.9, -0.12], [1.05, 0.12, 'in'], [1.6, 0]);
-    root.y += k([-1.2, 0], [-0.4, 0.5], [-0.1, 0.55], [0.05, -0.2, 'in'], [0.5, 0], [1.6, 0]);
-    const wing = k([-1.2, 0], [-0.35, 0.95], [-0.08, 1.05], [0.08, -0.5, 'in'], [0.5, 0.2], [0.92, 0.7], [1.08, -0.35, 'in'], [1.7, 0]);
+  darksycledragon: ({ s, k, add, shift, p }) => {
+    // Up from the hips, which stay where they are, and the hind feet with them (src/entities/dragonMoves.js).
+    const lean = k([-1.2, 0], [-0.4, -0.6], [-0.1, -0.64], [0.05, 0.14, 'in'], [0.4, 0.02], [0.9, -0.16], [1.05, 0.12, 'in'], [1.6, 0]);
+    rear(add, shift, p.bodyG, lean, 12, k([-0.1, 0], [0.05, -2.6, 'in'], [0.5, 0], [0.9, 0], [1.05, -1.6, 'in'], [1.6, 0]));
+    add(p.reared, 'x', k([-1.2, 0], [-0.4, 1], [-0.1, 1], [0.03, 0, 'in']));
+    const wing = k([-1.2, 0], [-0.35, 0.42], [-0.08, 0.5], [0.08, -0.95, 'in'], [0.5, -0.1], [0.92, 0.35], [1.08, -0.7, 'in'], [1.7, 0]);
     p.wings.forEach((w, i) => add(w, 'z', (i ? 1 : -1) * wing));
-    const tips = k([-1.2, 0], [-0.35, 0.2], [-0.06, 0.15], [0.04, 0.6], [0.2, -0.3], [0.5, 0.05], [0.92, 0.15], [1.05, 0.5], [1.2, -0.25], [1.7, 0]);
+    const tips = k([-1.2, 0], [-0.35, -0.2], [-0.06, -0.25], [0.04, 0.5], [0.2, -0.2], [0.5, 0], [0.92, -0.15], [1.05, 0.4], [1.2, -0.15], [1.7, 0]);
     p.wingJoints.forEach((w, i) => flex(add, w, i ? 1 : -1, tips));
-    p.legs.forEach((l, i) => add(l, 'x', i < 2 ? k([-1.2, 0], [-0.35, -0.85], [0.03, -0.1, 'in'], [1.6, 0]) : k([-1.2, 0], [-0.35, 0.45], [0.03, 0, 'in'], [1.6, 0])));
-    p.knees.forEach((l, i) => i < 2 && add(l, 'x', k([-1.2, 0], [-0.35, 1.1], [0.03, 0, 'in'])));
-    add(p.head, 'x', k([-1.2, 0], [-0.35, -0.3], [0.05, 0.25, 'in'], [0.35, -0.4], [0.9, -0.55], [1.05, 0.4, 'in'], [1.7, 0]));
-    add(p.jaw, 'x', k([0, 0], [0.35, 0.7], [0.93, 0.95], [1.05, 0, 'in']));
-    p.tail.forEach((g, i) => add(g, 'x', k([-1.2, 0], [-0.3, 0.12], [0.06, -0.16, 'in'], [1.6, 0])));
+    // The neck folds back on itself and is thrown out, and the head keeps its eyes on whoever is in the cage.
+    const coil = k([-1.2, 0], [-0.35, 0.6], [0.05, -0.5, 'in'], [0.35, 0.4], [0.9, 0.95], [1.05, -0.8, 'in'], [1.7, 0]);
+    COIL.forEach((c, i) => add(p.necks[i], 'x', c * coil));
+    add(p.head, 'x', -(lean + 0.41 * coil) * 0.92 + k([-1.2, 0], [-0.35, -0.25], [0.05, 0.1, 'in'], [0.35, -0.2], [0.9, -0.35], [1.05, 0.12, 'in'], [1.7, 0]));
+    add(p.jaw, 'x', k([0, 0], [0.35, 0.5], [0.93, 0.68], [1.05, 0, 'in']));
+    p.tail.forEach((g, i) => add(g, 'x', k([-1.2, 0], [-0.3, 0.19], [0.06, 0.02, 'in'], [1.6, 0]) * (i < 5 ? 1 : 0.4)));
   },
-  // Stands up like the mountain he is, comes down, and roars as each vent opens.
-  volcanum: ({ s, k, add, root, p }) => {
-    root.x += k([-1.2, 0], [-0.4, -0.5], [-0.1, -0.54], [0.05, 0.14, 'in'], [0.35, -0.06], [1.2, -0.04], [1.7, 0]);
-    root.y += k([-1.2, 0], [-0.4, 0.55], [-0.1, 0.6], [0.05, -0.18, 'in'], [0.4, 0], [1.6, 0]);
-    p.legs.forEach((l, i) => add(l, 'x', i < 2 ? k([-1.2, 0], [-0.35, -0.8], [0.03, -0.1, 'in'], [1.6, 0]) : k([-1.2, 0], [-0.35, 0.42], [0.03, 0, 'in'], [1.6, 0])));
-    p.knees.forEach((l, i) => i < 2 && add(l, 'x', k([-1.2, 0], [-0.35, 1.05], [0.03, 0, 'in'])));
-    const wing = k([-1.2, 0], [-0.35, 0.8], [-0.08, 0.9], [0.08, -0.4, 'in'], [0.45, 0.55], [1.2, 0.6], [1.8, 0]);
+  // Stands up like the mountain he is, comes down with all of it, and roars as each vent opens.
+  volcanum: ({ s, k, add, shift, p }) => {
+    const lean = k([-1.2, 0], [-0.4, -0.74], [-0.1, -0.8], [0.05, 0.16, 'in'], [0.4, -0.06], [1.2, -0.05], [1.7, 0]);
+    rear(add, shift, p.bodyG, lean, 12.6, k([-1.2, 0], [-0.4, 1], [-0.1, 1.2], [0.05, -3.8, 'in'], [0.45, 0], [1.6, 0]));
+    add(p.reared, 'x', k([-1.2, 0], [-0.4, 1], [-0.1, 1], [0.03, 0, 'in']));
+    const wing = k([-1.2, 0], [-0.35, 0.36], [-0.08, 0.42], [0.08, -1, 'in'], [0.45, 0.2], [1.2, 0.26], [1.8, 0]);
     p.wings.forEach((w, i) => add(w, 'z', (i ? 1 : -1) * wing));
-    const tips = k([-1.2, 0], [-0.35, 0.2], [-0.06, 0.15], [0.04, 0.6], [0.2, -0.25], [0.5, 0.2], [1.2, 0.22], [1.8, 0]);
+    const tips = k([-1.2, 0], [-0.35, -0.15], [-0.06, -0.2], [0.04, 0.5], [0.2, -0.25], [0.5, 0.05], [1.2, 0.08], [1.8, 0]);
     p.wingJoints.forEach((w, i) => flex(add, w, i ? 1 : -1, tips));
     const roar = k([0.12, 0], [0.4, 1], [1.2, 1], [1.7, 0]);
-    add(p.neck, 'x', k([-1.2, 0], [-0.35, -0.35], [0.06, 0.4, 'in'], [0.4, -0.42], [1.2, -0.38], [1.8, 0]) + sin(s * 50) * 0.02 * roar);
-    add(p.head, 'x', k([-1.2, 0], [-0.35, 0.2], [0.06, 0.1], [0.4, -0.35], [1.2, -0.3], [1.8, 0]));
-    add(p.jaw, 'x', k([-1.2, 0], [-0.35, 0.3], [0.06, 0.1], [0.38, 0.95], [1.2, 0.8], [1.6, 0]));
-    p.tail.forEach((g) => add(g, 'x', k([-1.2, 0], [-0.3, 0.1], [0.06, -0.14, 'in'], [1.6, 0])));
+    const coil = k([-1.2, 0], [-0.35, 0.55], [0.05, -0.45, 'in'], [0.4, 0.7], [1.2, 0.6], [1.8, 0]);
+    COIL.forEach((c, i) => add(p.necks[i], 'x', c * coil));
+    add(p.head, 'x', -(lean + 0.41 * coil) * 0.92 + k([-1.2, 0], [-0.35, -0.24], [0.06, 0.12, 'in'], [0.4, -0.46], [1.2, -0.4], [1.8, 0]) + sin(s * 50) * 0.018 * roar);
+    add(p.jaw, 'x', k([-1.2, 0], [-0.35, 0.4], [0.06, 0.12], [0.38, 0.72], [1.2, 0.66], [1.6, 0]));
+    p.tail.forEach((g, i) => add(g, 'x', k([-1.2, 0], [-0.36, 0.3], [-0.1, 0.31], [0.06, 0.02, 'in'], [1.6, 0]) * (i < 5 ? 1 : 0.4)));
   },
   // Both fists over his crown, and the axe with them; into the floor; and he leans on them while the ice runs.
   yetiking: ({ s, k, add, root, p }) => {

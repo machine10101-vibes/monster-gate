@@ -227,8 +227,6 @@ for (const t of ['budgedragon', 'lavabudgedragon', 'giantbudgedragon']) RIGS[t] 
 RIGS.boar = { knee: 0.45, ankle: 0.6, plant: true };
 RIGS.strawling = { knee: 0.45, ankle: 0.5, plant: true };
 RIGS.stormfledgling = { knee: 0.4, ankle: 0.5 };
-RIGS.darksycledragon = { ankle: 0.62 };
-RIGS.volcanum = { ankle: 0.62 };
 RIGS.varkarn = { ankle: 0.68 };
 RIGS.morrowgaunt = { ankle: 0.82 };
 RIGS.gloamhound = { ankle: 0.7 };
