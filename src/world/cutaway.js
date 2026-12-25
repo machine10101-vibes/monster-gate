@@ -60,16 +60,24 @@ vCut = (modelMatrix * cutWorld).xyz;`];
     wrap(material) {
       if (made.has(material)) return made.get(material);
       const m = material.clone();
-      m.onBeforeCompile = (shader, renderer) => {
-        material.onBeforeCompile?.(shader, renderer);
+      m.onBeforeCompile = (shader, renderer) => material.onBeforeCompile?.(shader, renderer);
+      m.customProgramCacheKey = () => material.customProgramCacheKey?.() || '';
+      made.set(material, this.trim(m));
+      return m;
+    },
+    /** The cut put into a material that is somebody's own, and theirs to dispose of. Changed in place. */
+    trim(material) {
+      const before = material.onBeforeCompile;
+      const key = material.customProgramCacheKey?.() || '';
+      material.onBeforeCompile = (shader, renderer) => {
+        before?.call(material, shader, renderer);
         patch(shader, [PLACE], `{
   float cutA = cutAlong(vCut.xz);
   if (cutA > 0.4 && vCut.y > uCutAt.z + cutHeight(vCut.xz) && cutGrain() < smoothstep(0.4, 1.4, cutA) * uCutAt.w) discard;
 }`);
       };
-      m.customProgramCacheKey = () => `${material.customProgramCacheKey?.() || ''}|cutaway`;
-      made.set(material, m);
-      return m;
+      material.customProgramCacheKey = () => `${key}|cutaway`;
+      return material;
     },
     /** Every material made here, for whoever takes the hall down again to leave alone. */
     owns: (material) => [...made.values()].includes(material),
