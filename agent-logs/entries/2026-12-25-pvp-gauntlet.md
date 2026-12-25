@@ -60,4 +60,10 @@ World 1 had 11 hunters, 5 of them there in the last 7 days, and no ranked match 
 
 ## Release
 
-Changes `server/` and `src/data`: World 1 needs a redeploy with the site. No migration. Either order is safe: the page shows the Gauntlet only when World 1 says it has one. Committed to `claude/nice-gates-cvllk8`; not merged, not published, not deployed.
+- Approved by the owner on 2026-12-25 ("Yes merge publish and deploy").
+- Browser smoke on the released code (move, attack, evade, death and rising again, village, quest progress): passed.
+- PR #921, all checks passed (`test-and-build`, `verify`, `verify-xp-persistence`), merged 2026-12-25 10:46 UTC as `6fc559e`.
+- GitHub Pages run 51772825544: passed. The live page's script and styles hold the Gauntlet and the new connection window.
+- World 1 on Render: deploy `dep-dcn4jjss728c73d6mdp0` live 10:49 UTC with nobody online; `/healthz` reports build `6fc559e89f39`, and the log shows a clean start.
+- World 1 production verification 51772825610: still running when this line was written.
+- No migration, no Supabase function changed. No bout or lost connection was played on the live site: it needs a signed-in hunter.
