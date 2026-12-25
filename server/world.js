@@ -20,6 +20,7 @@ import { createCombatLoot } from './combat-loot.js';
 import { GEAR_REQ_STATS, meetsGear, usableArmor } from './gearGate.js';
 import { createPvpRuntime } from './pvp.js';
 import { normalizePvpLog } from '../src/data/pvpLog.js';
+import { normalizeFieldRecord } from '../src/data/battlefield.js';
 import { rollInstanceRelic } from '../src/data/instanceRelicLoot.js';
 import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js';
 import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
@@ -794,6 +795,13 @@ export class World {
       else if (msg.type === 'pvp_challenge_cancel') this.pvp.calls.withdraw(session);
       else if (msg.type === 'pvp_prefs') this.pvp.calls.prefs(session, msg);
       else if (msg.type === 'pvp_standings') this.pvp.standings(session, msg.board).catch((err) => this.actionError(session, err));
+      // Glassfall Vale, the battlefield (server/pvpField.js).
+      else if (msg.type === 'bf_queue') this.pvp.field.enqueue(session, msg);
+      else if (msg.type === 'bf_drill') this.pvp.field.drill(session, msg);
+      else if (msg.type === 'bf_cancel') this.pvp.cancel(session);
+      else if (msg.type === 'bf_raise') this.pvp.field.raise(session, String(msg.work || ''));
+      else if (msg.type === 'bf_title') this.pvp.field.wear(session, msg.title ? String(msg.title) : null);
+      else if (msg.type === 'bf_status') this.pvp.field.status(session);
       else if (msg.type === 'rift_enter') this.enterRift(session).catch((err) => this.actionError(session, err));
       else if (msg.type === 'rift_chest_claim') this.claimRiftChest(session).catch((err) => this.actionError(session, err));
       else if (msg.type === 'rift_leave') this.leaveRift(session);
@@ -1011,6 +1019,7 @@ export class World {
       pvpWins: Number(row?.state?.pvp?.wins) || 0,
       pvpLosses: Number(row?.state?.pvp?.losses) || 0,
       pvpLog: normalizePvpLog(row?.state?.pvp?.log),
+      pvpField: normalizeFieldRecord(row?.state?.pvp?.field),
       riftClearAt: Number(row?.state?.riftClearAt) || 0,
       movedAt: 0,
     });
@@ -1041,7 +1050,7 @@ export class World {
       resumeToken: token,
       resumed: !!slot,
       you: { id: session.id, name: session.name, guest: false, user_id: ident.userId,
-        pvp_rating: session.pvpRating, pvp_wins: session.pvpWins, pvp_losses: session.pvpLosses, pvp_log: session.pvpLog },
+        pvp_rating: session.pvpRating, pvp_wins: session.pvpWins, pvp_losses: session.pvpLosses, pvp_log: session.pvpLog, pvp_field: session.pvpField },
       pose: { x: session.x, y: session.y, z: session.z, yaw: session.yaw, zone: session.zone },
       features: ident.guest ? ['party'] : this.social.features,
       logout_position: true,

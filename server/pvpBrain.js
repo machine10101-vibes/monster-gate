@@ -1,4 +1,4 @@
-import { ARENA_CENTRE, ARENA_RADIUS, arenaBlocked, arenaResolve, arenaSight } from '../src/data/arenas.js';
+import { ARENA_CENTRE, ARENA_RADIUS, arenaBlocked, arenaGround, arenaResolve, arenaSight } from '../src/data/arenas.js';
 import { ARENA_FURY, ARENA_SPIRIT_PER_S, BODY, RELEASE_MS, SHRINE_REACH, inFront, lasts } from '../src/data/arenaSkills.js';
 import { SKILLS } from '../src/data/skills.js';
 import { agilitySpeed, spiritMana, staminaPool } from '../src/data/combatStats.js';
@@ -92,7 +92,13 @@ export function createBrain(rules) {
 
   /* ------------------------------------------------ what they see ------------------------------------------------ */
 
-  const others = (match, c) => standing(match, 1 - teamOf(match, c.id)).filter((f) => !skills.hiddenFrom(match, f, c));
+  /** The ground under them: a coliseum's flat sand, or the vale's rise and fall (src/data/battlefield.js). */
+  const floor = (match, c) => arenaGround(match.arena, c.x, c.z);
+  /** Whoever they might fight. In a coliseum that is everybody; in the vale, whoever is near enough to be worth leaving their post for. */
+  const others = (match, c) => {
+    const all = standing(match, 1 - teamOf(match, c.id)).filter((f) => !skills.hiddenFrom(match, f, c));
+    return match.field ? rules.foesFor(match, c, all) : all;
+  };
   /** Whether two can see each other. Asked many times over in one moment, so it is worked out once in each. */
   function sees(match, a, b) {
     if (match.sightAt !== now()) {
@@ -112,7 +118,8 @@ export function createBrain(rules) {
     let best = null;
     let least = Infinity;
     for (const f of foes) {
-      const worth = far(f, c) + (f.hp / (f.maxHp || 20)) * 5 + (sees(match, c, f) ? 0 : 5) - (f.id === m.foe ? 3 : 0);
+      // Somebody raising their colours is stopped before anybody else is fought.
+      const worth = far(f, c) + (f.hp / (f.maxHp || 20)) * 5 + (sees(match, c, f) ? 0 : 5) - (f.id === m.foe ? 3 : 0) - (f.pvpRaising ? 9 : 0);
       if (worth < least) { least = worth; best = f; }
     }
     m.foe = best?.id || null;
@@ -162,7 +169,7 @@ export function createBrain(rules) {
       const x = c.x + Math.sin(a) * 4;
       const z = c.z + Math.cos(a) * 4;
       if (!clearWalk(match.arena, c.x, c.z, x, z, 0.5)) continue;
-      const rim = ARENA_RADIUS - Math.hypot(x - ARENA_CENTRE.x, z - ARENA_CENTRE.z);
+      const rim = match.field ? 4 : ARENA_RADIUS - Math.hypot(x - ARENA_CENTRE.x, z - ARENA_CENTRE.z);
       const worth = Math.min(...foes.map((f) => Math.hypot(f.x - x, f.z - z))) + Math.min(4, rim) * 0.7;
       if (worth > most) { most = worth; best = { x, z }; }
     }
@@ -197,10 +204,10 @@ export function createBrain(rules) {
     const v = f.roll ? ROLL.speed * (1 - u * 0.55) : f.speed;
     c.x += f.x * v * dt;
     c.z += f.z * v * dt;
-    c.y = ARENA_CENTRE.y + (f.lift ? Math.sin(u * Math.PI) * f.lift : 0);
     arenaResolve(match.arena, c, 0.4);
+    c.y = floor(match, c) + (f.lift ? Math.sin(u * Math.PI) * f.lift : 0);
     if (t >= f.until) {
-      c.y = ARENA_CENTRE.y;
+      c.y = floor(match, c);
       c.mind.flight = null;
       c.mind.vx = f.x * 2;
       c.mind.vz = f.z * 2;
@@ -380,11 +387,11 @@ export function createBrain(rules) {
       const go = Math.max(0, d - 1.3) / d;
       p.x = p.leap.x + (prey.x - p.leap.x) * k * go;
       p.z = p.leap.z + (prey.z - p.leap.z) * k * go;
-      p.y = ARENA_CENTRE.y + Math.sin(u * Math.PI) * Math.min(1, (d * go) / 2.5) * 1.5;
+      p.y = arenaGround(match.arena, p.x, p.z) + Math.sin(u * Math.PI) * Math.min(1, (d * go) / 2.5) * 1.5;
       p.yaw = facing(p, prey);
       p.speed = 6;
       if (u < 1) return;
-      p.y = ARENA_CENTRE.y;
+      p.y = arenaGround(match.arena, p.x, p.z);
       p.leap = null;
       p.vx = p.vz = 0;
       p.pounces++;
@@ -434,16 +441,21 @@ export function createBrain(rules) {
     if (c.pvpDead) {
       if (m.state !== 'dead') {
         Object.assign(m, { flight: null, pet: null, vx: 0, vz: 0 });
-        c.y = ARENA_CENTRE.y;
+        c.y = floor(match, c);
         enter(m, 'dead', t);
       }
       pose(match, c, t);
       return;
     }
+    // Up again at a hearthfire (server/pvpField.js): on their feet, with nothing in mind but their orders.
+    if (m.state === 'dead') {
+      Object.assign(m, { foe: null, seen: null, way: null, rollAt: null, strikeAt: t + c.skill.react, castAt: t + between(c.skill.rest) * 0.5 });
+      enter(m, 'idle', t);
+    }
     if (over(match) || t < match.startsAt) {
       m.vx = m.vz = 0;
       m.flight = null;
-      c.y = ARENA_CENTRE.y;
+      c.y = floor(match, c);
       if (m.state !== 'idle') enter(m, 'idle', t);
       pose(match, c, t);
       return;
@@ -478,6 +490,14 @@ export function createBrain(rules) {
       return;
     }
 
+    // Raising their colours: they stand at the standard until it is done, or until somebody stops them.
+    if (c.pvpRaising) {
+      m.vx = m.vz = 0;
+      m.rollAt = null;
+      if (m.state !== 'idle') enter(m, 'idle', t);
+      pose(match, c, t);
+      return;
+    }
     const d = foe ? far(foe, c) : Infinity;
     if (m.rollAt !== null && t >= m.rollAt) {
       const late = t - m.rollAt > 160;
@@ -545,6 +565,14 @@ export function createBrain(rules) {
     } else if (shrine) {
       const [sx, sz, left] = toward(match, c, shrine.x, shrine.z, t);
       if (left > SHRINE_REACH * 0.5) [x, z] = [sx, sz];
+    } else if (!foe && match.field) {
+      // Nobody to fight: to the works they were sent to, and their company's colours up on its standard if they are not.
+      const g = rules.goal(match, c, t);
+      if (g) {
+        const [sx, sz, left] = toward(match, c, g.x, g.z, t);
+        if (left > g.near) [x, z] = [sx, sz];
+        else if (g.raise && Math.hypot(m.vx, m.vz) < 1.5) rules.attempt(() => rules.raise(c, g.raise));
+      }
     } else if (!foe) {
       // Nobody to be seen: on to where they last were, and then round the middle, where both shrines can be watched.
       const at = m.seen && Math.hypot(m.seen.x - c.x, m.seen.z - c.z) > 1.5 ? m.seen : null;
@@ -595,6 +623,7 @@ export function createBrain(rules) {
     c.x += m.vx * dt;
     c.z += m.vz * dt;
     arenaResolve(match.arena, c, 0.42);
+    if (match.field) c.y = floor(match, c);
     // They look where they run, and at their opponent when they strike or only shift their feet.
     const pace = Math.hypot(m.vx, m.vz);
     const look = m.state === 'attack' || pace < 2.4 ? (foe && !skills.hiddenFrom(match, foe, c) ? facing(c, foe) : null) : Math.atan2(m.vx, m.vz);

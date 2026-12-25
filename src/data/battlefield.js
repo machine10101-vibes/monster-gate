@@ -445,23 +445,28 @@ export const freshWorks = () => WORKS.map((w) => ({ id: w.id, owner: null, claim
 export const holdings = (works) => [0, 1].map((t) => works.filter((w) => w.owner === t && w.claim == null).length);
 
 /**
- * A hunter of `team` has stood at a standard long enough. Colours they raise over works the other company holds, or
- * nobody does, must fly for `claimMs` before the works are theirs; taking down colours raised over works that are
- * still their own gives them straight back. Returns what happened: 'claimed', 'restored', or null when there was
- * nothing to do.
+ * What a hunter of `team` raising colours on these works would do: 'claimed', 'restored', or null when there is nothing
+ * to do. Colours raised over works the other company holds, or nobody does, must fly for the mode's `claimMs` before
+ * the works are theirs; taking down colours raised over works that are still their own gives them straight back.
  */
-export function raiseColours(work, team, now, mode) {
-  if (now < work.sealedTo) return null;
-  if (work.claim === team) return null;
-  if (work.claim != null && work.owner === team) {
+export function canRaise(work, team, now) {
+  if (now < work.sealedTo || work.claim === team) return null;
+  if (work.claim != null && work.owner === team) return 'restored';
+  if (work.claim == null && work.owner === team) return null;
+  return 'claimed';
+}
+
+/** A hunter of `team` has stood at a standard long enough. Returns what happened, as canRaise names it. */
+export function raiseColours(work, team, now) {
+  const did = canRaise(work, team, now);
+  if (did === 'restored') {
     work.claim = null;
     work.claimAt = 0;
-    return 'restored';
+  } else if (did === 'claimed') {
+    work.claim = team;
+    work.claimAt = now;
   }
-  if (work.claim == null && work.owner === team) return null;
-  work.claim = team;
-  work.claimAt = now;
-  return 'claimed';
+  return did;
 }
 
 /** Colours that have flown long enough take the works. Returns the works taken on this beat. */
