@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { GEAR } from '../src/data/catalog.js';
+import { ITEMS } from '../src/data/items.js';
 import { buildHumanoid } from '../src/entities/humanoid.js';
 import { REAL } from '../src/entities/hunterReal.js';
 import { Player } from '../src/entities/player.js';
@@ -25,7 +26,7 @@ function armed(held, classId) {
   p.setSheath(held);
   p.setHeld(held);
   p.drawWeapon();
-  p.item = GEAR.find((g) => g.item?.held === held).item;
+  p.item = GEAR.find((g) => g.item?.held === held)?.item || ITEMS.find((i) => i.held === held);
   p.mvx = 0;
   p.mvz = 0;
   p.accSm = 0;
@@ -115,7 +116,8 @@ test('the head is in proportion, stands clear of the shoulders on a neck, and is
 });
 
 test('a weapon carried in one fist rides steady through a walk and a run', () => {
-  for (const [held, kit] of [['ironsword', 'warrior'], ['irononehammer', 'paladin'], ['irondagger', 'rogue'], ['darkwand', 'mage']]) {
+  // The starter blade is on the list of blades held up at guard, which have a carriage of their own.
+  for (const [held, kit] of [['blade', 'warrior'], ['ironsword', 'warrior'], ['irononehammer', 'paladin'], ['irondagger', 'rogue'], ['darkwand', 'mage']]) {
     const p = armed(held, kit);
     for (const v of [1.9, 4.7]) {
       const s = stride(p, v);
@@ -137,17 +139,19 @@ test('the head stays level and looks ahead over shoulders that turn with the str
 });
 
 test('at a run the upper arms work about the shoulder, not trailing behind the back', () => {
-  const p = armed('ironsword', 'warrior');
-  for (let k = 0; k < 150; k++) tick(p, 4.7);
-  let far = 0;
-  const c0 = p.cycle;
-  assert.ok(Number.isFinite(c0));
-  for (let k = 0; k < 400 && p.cycle - c0 < Math.PI * 2; k++) {
-    tick(p, 4.7);
-    far = Math.max(far, p.model.armR.rotation.x, p.model.armL.rotation.x);
+  for (const held of ['blade', 'ironsword']) {
+    const p = armed(held, 'warrior');
+    for (let k = 0; k < 150; k++) tick(p, 4.7);
+    let far = 0;
+    const c0 = p.cycle;
+    assert.ok(Number.isFinite(c0));
+    for (let k = 0; k < 400 && p.cycle - c0 < Math.PI * 2; k++) {
+      tick(p, 4.7);
+      far = Math.max(far, p.model.armR.rotation.x, p.model.armL.rotation.x);
+    }
+    assert.ok(far > 0.2, `${held}: the arms do swing back`);
+    assert.ok(far < 1.2, `${held}: an upper arm goes ${far.toFixed(2)} rad back`);
   }
-  assert.ok(far > 0.2, 'the arms do swing back');
-  assert.ok(far < 1.2, `an upper arm goes ${far.toFixed(2)} rad back`);
 });
 
 test('a hunter standing still is alive: the eyes move and rest, the head nods and tips, the chest breathes', () => {

@@ -13,10 +13,11 @@ const { createServer } = await import(`${ROOT}/node_modules/vite/dist/node/index
 const { startWorld } = await import(`${ROOT}/server/tests/lib/helpers.js`);
 const vite = await createServer({ root: ROOT, configFile: `${ROOT}/vite.config.js`, logLevel: 'error', server: { host: '127.0.0.1', port: PORT, strictPort: true, hmr: false, watch: { ignored: ['**/*'] } } });
 await vite.listen();
-const srv = await startWorld({ monsters: [], tickMs: 50, allowedOrigins: [`http://127.0.0.1:${PORT}`] });
+const srv = await startWorld({ pvpLevelOf: undefined, monsters: [], tickMs: 50, allowedOrigins: [`http://127.0.0.1:${PORT}`] });
 const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const say = (name, data = {}) => console.log(name, JSON.stringify(data));
+const t0 = Date.now();
 const problems = [];
 const problem = (t) => { problems.push(t); console.log('PROBLEM', t); };
 
@@ -31,15 +32,20 @@ async function openHunter(token, name) {
   }, token);
   await page.goto(`http://127.0.0.1:${PORT}/?debug=1&server=${encodeURIComponent(srv.url)}`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__game && document.getElementById('loading')?.classList.contains('hidden'), null, { timeout: 240000 });
+  say('loaded', { name, s: (Date.now() - t0) / 1000 });
   await page.evaluate(() => window.__game.playAsGuest());
   await page.evaluate(async (name) => {
     const g = window.__game;
+    (await import('/src/systems/saveio.js')).freezeSaves(false);
+    g.progress.sessionOnly = false;
     if (!g.roster.chars.length) g.roster.create({ name, look: { skin: 1, hair: 1, style: 0, tunic: 0, beard: false }, classId: 'warrior' });
     const c = g.roster.chars[0]; c.name = name; g.charSelect.selectedId = c.id; g.enterWorld(c);
   }, name);
   await page.waitForFunction(() => window.__game?.started, null, { timeout: 120000 });
+  say('started', { name, s: (Date.now() - t0) / 1000 });
+  await page.evaluate((token) => localStorage.setItem('monster-gate-account-session', JSON.stringify({ accessToken: token })), token);
   await page.evaluate(async () => { const g = window.__game; history.replaceState({}, '', `${location.pathname}${location.search}&mmo=1`); g.hud.closePanel?.(); await g.ensureOnlineClient(); });
-  await page.waitForFunction(() => window.__game?.worldView?.status === 'online' && !window.__game.worldHold.held, null, { timeout: 240000 });
+  await page.waitForFunction(() => window.__game?.worldView?.status === 'online' && !window.__game.worldHold.held, null, { timeout: 240000 }).catch(async (e) => { console.log('NOT ONLINE', name, JSON.stringify(logs.slice(0, 6)), await page.evaluate(() => JSON.stringify({ status: window.__game?.worldView?.status, held: window.__game?.worldHold?.held, why: window.__game?.worldHold?.reason }))); throw e; });
   await page.evaluate(() => {
     const g = window.__game;
     const orig = g.renderer.render.bind(g.renderer);
@@ -94,7 +100,6 @@ async function place(h, x, z, yaw) {
   return y;
 }
 const span = (a) => +(Math.max(...a) - Math.min(...a)).toFixed(3);
-const t0 = Date.now();
 const [ann, bea] = await Promise.all([openHunter('ann', 'Annbody'), openHunter('bea', 'Beabody')]);
 say('online', { s: (Date.now() - t0) / 1000 });
 try {

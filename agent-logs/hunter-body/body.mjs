@@ -18,6 +18,7 @@ const vite = await createServer({ root: ROOT, configFile: `${ROOT}/vite.config.j
 await vite.listen();
 const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+await page.addInitScript((k) => { window.__scale = k; }, Number(process.env.SCALE || 1));
 let bad = 0;
 page.on('pageerror', (e) => { bad++; console.error('page error:', e.message.slice(0, 400)); });
 await page.route('**/body-sheets', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>sheets</title>' }));
@@ -45,7 +46,9 @@ await page.evaluate(async () => {
     if (pose === 'run') { m.legL.rotation.x = -0.8; m.kneeL.rotation.x = 1.1; m.legR.rotation.x = 0.6; m.kneeR.rotation.x = 0.5; m.armL.rotation.x = 0.8; m.armR.rotation.x = -0.8; m.elbowL.rotation.x = -1.1; m.elbowR.rotation.x = -1.1; }
     else { m.armL.rotation.z = -0.14; m.armR.rotation.z = 0.14; m.elbowL.rotation.x = -0.16; m.elbowR.rotation.x = -0.16; m.legL.rotation.z = -0.03; m.legR.rotation.z = 0.03; }
   };
-  const W = 420; const H = 780; const Q = 560;
+  // SCALE=2 doubles every picture (for one a person will look at).
+  const K = window.__scale || 1;
+  const W = 420 * K; const H = 780 * K; const Q = 560 * K;
   const shot = (ctx, dx, dy, w, h, at, tall, ang, up = 0.1) => {
     renderer.setSize(w, h, false);
     cam.aspect = w / h;

@@ -2273,12 +2273,14 @@ export class Player {
       armL = -0.18;
     }
     // A weapon carried in one fist: the arm swings less than a free one, and the wrist gives so the weapon rides steady.
+    const guardedBlade = guardingWeapon && heldBlade && !twoHandHeld && !supportHeld && !oneHandCarry && heldFamily !== 'dual';
     const carriedOneHand = guardingWeapon && !heldBlade && !twoHandHeld && !supportHeld && !oneHandCarry && (heldFamily === 'sword' || heldFamily === 'hammer' || heldFamily === 'magic');
     // At a run the elbows fold and the forearms come up in front, so the upper arms work about the shoulder and are
     // not left trailing behind the back.
     const tuck = step.amount * step.run * 0.42;
-    if (!twoHandHeld && !supportHeld && heldFamily !== 'dual' && !heldBlade) {
-      armR -= tuck * (heldFamily === 'magic' ? 0.3 : 1);
+    if (!twoHandHeld && !supportHeld && heldFamily !== 'dual') {
+      // A blade held up at guard keeps its own carriage; the free arm beside it runs like any other.
+      if (!heldBlade) armR -= tuck * (heldFamily === 'magic' ? 0.3 : 1);
       if (!bookOut) armL -= tuck;
     }
     const armRRest = armR;
@@ -3135,7 +3137,7 @@ export class Player {
     }
     // Any other weapon carried in one fist rides steady the same way, about where the forearm rests at this pace. The
     // give follows the arm as it is this frame, not a beat behind it.
-    const giving = carriedOneHand && locomoting && step.amount > 0 && this.state !== 'attack' && !cp && !this.sipping;
+    const giving = (carriedOneHand || guardedBlade) && locomoting && step.amount > 0 && this.state !== 'attack' && !cp && !this.sipping;
     this.giveW = (this.giveW || 0) + ((giving ? 1 : 0) - (this.giveW || 0)) * Math.min(1, dt * 12);
     const wristGive = this.giveW > 0.001 ? -(m.armR.rotation.x + m.elbowR.rotation.x - armRRest) * 0.85 * this.giveW * Math.min(1, step.amount) : 0;
     this.levelRoll = 0;
