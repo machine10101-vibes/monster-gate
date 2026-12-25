@@ -145,6 +145,35 @@ test('each token warhorse is sculpted with its logo at the centre of the chestpl
   assert.equal(horseKind('unicorn'), horseKind('horse'), 'an unknown kind is the riding horse');
 });
 
+test('every triangle of every mount joins points of its own part, all of them used', () => {
+  // Two pieces drawn as one mesh can pass 65,535 points, more than a sixteen-bit index counts to.
+  for (const id of HORSE_KINDS) {
+    for (const [joint, part] of Object.entries(horseKind(id).geos)) {
+      for (const g of [part.solid, part.glow]) {
+        if (!g) continue;
+        const [index, count] = [g.getIndex(), g.getAttribute('position').count];
+        const used = new Uint8Array(count);
+        for (let n = 0; n < index.count; n++) used[index.getX(n)] = 1;
+        assert.equal(used.reduce((sum, u) => sum + u, 0), count, `${id} ${joint}`);
+      }
+    }
+  }
+});
+
+test('a horse built while the browser is idle comes a piece at a time, and whoever needs it sooner finishes it', async () => {
+  // Under node there is no idle callback: a timer stands in for it.
+  const M = await import('../src/world/horseModels.js?warm');
+  let done = 0;
+  M.warmHorse('horse', () => done++);
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(M.horseReady('horse'), false, 'one piece is not a horse');
+  const k = M.horseKind('horse');
+  assert.ok(M.horseReady('horse') && k.geos.body.solid && k.geos.tail3.solid);
+  assert.equal(k.tris, horseKind('horse').tris, 'the same horse either way');
+  await new Promise((r) => setTimeout(r, 120));
+  assert.equal(done, 1, 'and whoever was waiting is told once');
+});
+
 test('the looks carry the horn, the blades, the shoes and the plume, and a gallop strikes the token\'s colours', () => {
   for (const id of TOKENS) {
     const { C, T } = CREST_LOOKS[id];
@@ -158,7 +187,7 @@ test('the looks carry the horn, the blades, the shoes and the plume, and a gallo
   }
   const model = src('../src/world/horseModels.js');
   assert.match(model, /new THREE\.Matrix4\(\)\.makeBasis\(new THREE\.Vector3\(-1, 0, 0\), new THREE\.Vector3\(0, 0, 1\), new THREE\.Vector3\(0, 1, 0\)\)/, 'the croup logo faces up with its top toward the head');
-  assert.match(model, /if \(look\.crest\) medallion\(R, T\);\n\}/, 'the medallions go on after the plates, or the crupper covers the croup one');
+  assert.match(src('../src/world/horseForm.js'), /\['body', \(\) => trunk\(F\)\], \['body', \(\) => \(tack = saddle\(F, look\)\)\.M\]/, 'the medallions\' drums are carved with the tack, over the plates, or the crupper covers the croup one');
   const player = src('../src/entities/player.js');
   assert.match(player, /const sparks = MOUNTS\[this\.mountKind\]\?\.sparks;/);
   assert.match(player, /if \(sparks && this\.speed > 5\) \{/);
@@ -250,6 +279,7 @@ test('the stable panel shows each token warhorse with its logo and draws new por
   assert.doesNotMatch(ui, /from '\.\/tokenLogos/, 'the panel must not pull in a stylesheet: the HUD tests load it under node');
   assert.match(ui, /if \(portraits\.has\(`\$\{kind\}:\$\{w\}x\$\{h\}`\) \|\| horseReady\(kind\)\) \{/, 'a horse already built is drawn at once');
   assert.match(ui, /whenIdle\(nextPortrait\)/, 'a horse not built yet waits for an idle moment');
+  assert.match(ui, /warmHorse\(job\.kind, /, 'and is sculpted a piece at a time');
   const css = src('../src/style.css');
   for (const id of TOKENS) assert.match(css, new RegExp(`\\.rs-horse\\.rs-kind-${id}\\{`));
   assert.match(css, /\.rs-badge\.rs-token\{/);

@@ -3,7 +3,7 @@ import { hash3, shade, mix } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
 import { J, bundle } from './models.js';
 import { grid, FLOOR_Y } from './stable.js';
-import { buildHorseModel, animateHorse, layReins } from './horseModels.js';
+import { buildHorseModel, animateHorse, layReins, horseReady, warmHorse } from './horseModels.js';
 
 /**
  * The Gilantre riding stable, where the stable master sells horses. A hunter walks in through the sliding doors:
@@ -2223,6 +2223,12 @@ export function placeRidingStable(world, opts) {
     queued = false;
     const kind = !horses.horse ? 'horse' : !horses.alpha ? 'alpha' : null;
     if (!kind) return;
+    // Sculpted a piece at a time while the browser is idle, then put in its place.
+    if (!horseReady(kind)) {
+      queued = true;
+      warmHorse(kind, build);
+      return;
+    }
     const spot = RIDING_SPOTS[kind];
     const m = buildHorseModel(kind);
     m.root.position.set(spot.x, kind === 'alpha' ? RIDING.floor + 0.02 : FLOOR_Y, spot.z);
