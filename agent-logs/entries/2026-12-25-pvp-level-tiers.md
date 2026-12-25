@@ -21,7 +21,11 @@
 ## Checks
 
 - Colosseum, client and landing tests, new `server/tests/pvp-tiers.test.js` included: 209 passed, none failed.
-- Still to finish: full `npm test`, build, persistence tests, server smoke, and a look in the browser.
+- `npm test` in four parts: 3,578 passed, none failed.
+- `npm run build`, `npm run test:persistence` and `node server/scripts/smoke.mjs` passed.
+- Local World 1 with a real browser and two stand-in hunters (`agent-logs/pvp-coliseums/match.mjs`, which now gives everybody real levels). At level 19 the sign-up and practice buttons were shut and World 1 refused a sign-up sent past them. At 24 the hunter was matched with a level 29 and not with a level 34 who had been waiting longer. The match started and ended, and the hunter was back in the village. No page errors.
+- The board looked at on a desktop size and a phone size, and the PvP tab on a desktop size.
+- Not looked at in a browser: a party's sign-up, 2v2 and 3v3. Server tests cover them.
 
 ## Failures and retries
 
