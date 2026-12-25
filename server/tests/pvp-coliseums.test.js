@@ -14,7 +14,7 @@ function hall({ names = ['ann', 'bea'], parties = [], arena = 0, countdownMs = 0
     now: () => w.t,
     players: new Map(),
     dirty: new Set(),
-    social: { parties: { partyOf: (id) => clubs.find((p) => p.members.some((m) => m.id === id)) || null }, onZone() {} },
+    social: { parties: { partyOf: (id) => clubs.find((p) => p.members.some((m) => m.id === id)) || null }, onZone() {}, unwelcome: () => false },
     _send: (ws, type, data) => w.frames.push({ to: ws, type, ...data }),
     sendSnapshot() {}, persistPose() {},
     persist: { saveCharacter: async (id, row) => { w.saved.push({ id, ...row }); } },
