@@ -29,7 +29,7 @@
 
 ## Failures and retries
 
-None so far.
+- 2026-12-25 07:12 UTC, World 1 deploy, iteration 1. Deploy `dep-dcn1enjtqb8s73bk0ik0` stood at "Cloning from https://github.com/machine10101-vibes/monster-gate" with no further line and no error for over 20 minutes; the one before took under two in all. Root cause: Render's download of the repository from GitHub hung, and was only dropped at 08:14 ("fetch-pack: unexpected disconnect while reading sideband packet", "fatal: early EOF"). Why the connection hung is not known. Retried because nothing had failed in the code: the same commit deployed again at 07:32 (`dep-dcn1o97t1lnc73ab7v0g`), which was queued behind it. Outcome: Render tried the clone again by itself at 08:14, and the first deploy was live a minute and a half later. The queued one then put the same commit out once more. The earlier World 1 ran throughout, with nobody online.
 
 ## Reflection
 
@@ -37,4 +37,8 @@ None so far.
 
 ## Release status
 
-- On branch, not merged. The site and World 1 both need to go out for it: World 1 holds the rule.
+- Approved by the owner ("Merge and publish and deploy"). #910 squash merged to main as `791f9b25` on 2026-12-25 after `test-and-build` and `verify` passed.
+- Published: the Pages run (51740123965) and World 1 production verification (51740124022) passed. `monstergate.online/version.json` answers `791f9b2`, and the live game files carry the tiers.
+- World 1 redeployed on Render at that commit: live 08:15 UTC (`dep-dcn1enjtqb8s73bk0ik0`), then again by the queued retry (`dep-dcn1o97t1lnc73ab7v0g`). `/healthz` answers build `791f9b25ab12`; the startup log shows no errors. The site was out about an hour and a half before World 1; in between World 1 did not hold the level rule.
+- No migration and no edge function changed.
+- Not checked on the live game: a sign-up, as that needs a signed-in hunter.

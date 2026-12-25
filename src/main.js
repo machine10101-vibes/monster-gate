@@ -122,7 +122,7 @@ import { wornEnchantIds } from './net/hunterFx.js';
 import { castSkill, clearSkillWorld, noteProjectileEnd, petSkill, petStatus, rogueStrike, scaleDmg, setPetMode, skillMods, swapActivePet, skillOnHit, updateSkillWorld } from './systems/skillcast.js';
 import { PETS } from './data/pets.js';
 import { MOUNTS, mountGearId, rideLevelBlock } from './data/mounts.js';
-import { horseKind, horseReady } from './world/horseModels.js';
+import { horseReady, warmHorse } from './world/horseModels.js';
 import { keyLabel } from './engine/keybinds.js';
 import { Catalog } from './ui/catalog.js';
 import { Gathering } from './systems/gather.js';
@@ -6166,9 +6166,7 @@ class Game {
     const kind = this.progress?.activeMount;
     if (kind && !horseReady(kind) && this.horseWarm !== kind) {
       this.horseWarm = kind;
-      const build = () => horseKind(kind);
-      if (typeof requestIdleCallback === 'function') requestIdleCallback(build, { timeout: 4000 });
-      else setTimeout(build, 200);
+      warmHorse(kind, undefined, 4000);
     }
   }
 
