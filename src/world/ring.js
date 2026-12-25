@@ -1,7 +1,7 @@
 import { carveTideFalls } from './tideFalls.js';
 import { fbm, hash2, lerp, clamp, smoothstep } from '../engine/voxel.js';
 import { TILE } from '../engine/materials.js';
-import { W, ZONE } from './terrain.js';
+import { W, WATER_Y, ZONE } from './terrain.js';
 import { TILES } from './tiles.js';
 import { ARCTIC_SPECS, arcticFeature, paintArcticCell, dressArctic } from './arctic.js';
 import { JUNGLE_SPECS, jungleFeature, paintJungleCell, dressJungle, finishJungle, raiseSeaRock } from './jungle.js';
@@ -892,6 +892,9 @@ function silverrunFeature(h, x, z, spec) {
     const d = Math.abs(gx - centre);
     if (d < width) return { h: silverrunBed(width - d), kind: WATER };
     if (d < width + 10) return { h: lerp(0.15, Math.min(h, 2.8), (d - width) / 10), kind: AUTO };
+    // Behind the bank the ground rises to its own height: it used to start there at once, a wall along the river.
+    // (The mountain's flank keeps its cliffs.)
+    if (d < width + 16 && h > 2.8 && h < 6) return { h: lerp(2.8, h, (d - width - 10) / 6), kind: AUTO };
   }
   return out;
 }
@@ -959,6 +962,8 @@ function authoredFeature(h, x, z, spec) {
     const d = Math.hypot(x - cx, z - cz) / (r * wob);
     if (d < 1) return { h: h + amp * (1 - d * d), kind: d < 0.86 ? STONE : AUTO };
   }
+  const shoulder = brookShoulder(h, x, z, spec);
+  if (shoulder != null) return { h: shoulder, kind: AUTO };
   if (spec.brook && x > 22 && x < 118 && h < 8) {
     const [d, wide] = oldBrook(x, z, spec);
     if (d < wide + 3.5 && wide > 0.2) return { h: lerp(0.4, Math.min(h, 3.2), (d - wide) / 3.5), kind: AUTO };
@@ -986,6 +991,60 @@ function brookBank(h, x, z, spec, own = true) {
     if (d < wide + 3.5 && wide > 0.2) y = Math.min(y ?? 99, lerp(0.4, Math.min(h, 3.2), Math.max(0, d - wide) / 3.5));
   }
   return y;
+}
+
+/**
+ * High ground behind a brook's bank. The bank rises to 3.3 at most, and the ground beyond it used to start at its
+ * own height on the next cell: where a brook cut a rise, a square step two blocks high stood along the water.
+ */
+function brookShoulder(h, x, z, spec) {
+  if (h <= 3.3 || h >= 9) return null;
+  let y = null;
+  for (const brook of brookLines(spec)) {
+    const d = lineDist(x, z, brook.line);
+    if (d >= 11) continue;
+    const wide = brookWidth(brook, x, z, spec);
+    if (wide < 0.2 || d >= wide + 8) continue;
+    y = Math.min(y ?? 99, lerp(3.3, h, Math.max(0, d - wide - 3.5) / 4.5));
+  }
+  return y;
+}
+
+/**
+ * Where a road crosses a brook it is a ford: a shingle bar with shallows either side. It was the road's own earth,
+ * standing across the water with a drop to the brook's bed on both sides, so the brook looked dammed. Shallows the
+ * bed beside the bar, and returns the cells of the bar.
+ */
+function layFords(H, kind, mask, spec) {
+  if (!spec.brooks && !spec.brook) return null;
+  const lines = brookLines(spec);
+  const beside = (x, z) => lines.some((b) => lineDist(x, z, b.line) < 4.5)
+    || (spec.brook && x > 22 && x < 118 && oldBrook(x, z, spec)[0] < 4);
+  const ford = new Uint8Array(W * W);
+  let any = false;
+  for (let z = 3; z < W - 3; z++) {
+    for (let x = 3; x < W - 3; x++) {
+      const i = z * W + x;
+      if (!(mask[i] > 0 || kind[i] === PATH) || H[i] < WATER_Y || H[i] > 1.5) continue;
+      let wet = false;
+      for (let dz = -3; dz <= 3 && !wet; dz++) for (let dx = -3; dx <= 3 && !wet; dx++) wet = dx * dx + dz * dz <= 9 && kind[i + dz * W + dx] === WATER;
+      if (!wet || !beside(x, z)) continue;
+      ford[i] = 1;
+      any = true;
+    }
+  }
+  if (!any) return null;
+  for (let z = 3; z < W - 3; z++) {
+    for (let x = 3; x < W - 3; x++) {
+      const i = z * W + x;
+      if (kind[i] !== WATER || mask[i] > 0) continue;
+      let near = 9;
+      for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) if (ford[i + dz * W + dx]) near = Math.min(near, dx * dx + dz * dz);
+      if (near <= 2) H[i] = Math.max(H[i], 0);
+      else if (near < 9) H[i] = Math.max(H[i], -0.5);
+    }
+  }
+  return ford;
 }
 
 /** How wide a brook's water is at a point: pools and narrows along it, and an end not in a pond thins to a spring. */
@@ -1149,6 +1208,7 @@ function makeTile(spec, edges) {
     gradeRoads(H, kind, mask, edges);
     sealRoadBorders(H, kind, mask, edges);
   }
+  const ford = layFords(H, kind, mask, spec);
 
   const zone = new Uint8Array(W * W);
   const top = new Uint8Array(W * W);
@@ -1243,6 +1303,15 @@ function makeTile(spec, edges) {
         tint[i * 3 + 1] = (0.9 + (1 - n) * 0.1 - (hue - 0.5) * 0.08) * (0.92 + low * 0.12);
         tint[i * 3 + 2] = (0.42 + n * 0.14 - gold * 0.2 - (hue - 0.5) * 0.16) * (0.92 + (1 - low) * 0.08);
       }
+    }
+  }
+  if (ford) {
+    for (let i = 0; i < W * W; i++) {
+      if (!ford[i] || zone[i] === ZONE.WATER) continue;
+      top[i] = TILE.GRAVEL;
+      tint[i * 3] = 0.98;
+      tint[i * 3 + 1] = 0.94;
+      tint[i * 3 + 2] = 0.86;
     }
   }
   reslope(H, slope);
@@ -1579,6 +1648,50 @@ export function generateRing(oak, south) {
   return lands;
 }
 
+/**
+ * No wall stands along a border. Where two lands meet at one height but the ground a cell inside one of them is a
+ * step or more higher (it held its height for a road there, and its neighbour let the coast in), that side comes
+ * down to the border over a few cells. Roads, towns, mines, crags and water stay as they are.
+ */
+function easeSeams(lands) {
+  const REACH = 8;
+  const at = new Map(lands.map((l) => [`${l.x0},${l.z0}`, l]));
+  const holds = (d, i) => d.pathMask[i] > 0 || d.climb?.[i] || d.hold?.[i] || d.zone[i] === ZONE.TOWN || d.zone[i] === ZONE.MINE
+    || d.zone[i] === ZONE.MOUNTAIN || d.zone[i] === ZONE.WATER || d.zone[i] === ZONE.FARM;
+  for (const land of lands) {
+    if (!SPECS[land.kind] && !GILANTRE_SPECS[land.kind]) continue;
+    const d = land.data;
+    if (d.smooth) continue;
+    let eased = false;
+    for (const [ox, oz, cell] of [
+      [0, -W, (k, n) => n * W + k], [0, W, (k, n) => (W - 1 - n) * W + k],
+      [-W, 0, (k, n) => k * W + n], [W, 0, (k, n) => k * W + W - 1 - n],
+    ]) {
+      if (!at.has(`${land.x0 + ox},${land.z0 + oz}`)) continue;
+      const away = new Float32Array(W).fill(99);
+      for (let k = 0; k < W; k++) {
+        const e = d.H[cell(k, 0)];
+        if (e >= WATER_Y && !holds(d, cell(k, 1)) && d.H[cell(k, 1)] - e >= 1.4) away[k] = 0;
+      }
+      if (away.every((v) => v)) continue;
+      for (let k = 1; k < W; k++) away[k] = Math.min(away[k], away[k - 1] + 1);
+      for (let k = W - 2; k >= 0; k--) away[k] = Math.min(away[k], away[k + 1] + 1);
+      for (let k = 1; k < W - 1; k++) {
+        if (away[k] > REACH) continue;
+        const e = Math.max(d.H[cell(k, 0)], 0.5);
+        for (let n = 1; n <= REACH; n++) {
+          const i = cell(k, n);
+          const top = e + 0.5 * n + 0.5 * away[k];
+          if (d.H[i] <= top || holds(d, i)) continue;
+          d.H[i] = top;
+          eased = true;
+        }
+      }
+    }
+    if (eased) reslope(d.H, d.slope);
+  }
+}
+
 const WAVY_ALL_SHORES = true;
 
 /** Sides of a land whose coast was designed by its own biome; the shared coast leaves them alone. */
@@ -1670,6 +1783,7 @@ function shapeCoasts(lands) {
     }
   }
   for (const land of lands) if (land.coastCells || touched.has(land)) reslope(land.data.H, land.data.slope);
+  easeSeams(lands);
 }
 
 export function sampleLands(lands, x, z) {
