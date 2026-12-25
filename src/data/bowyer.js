@@ -1,4 +1,5 @@
-import { isWovenGear } from './weaving.js';
+import { isLeatherwork } from './leather.js';
+import { isLoomwork } from './weaving.js';
 
 /**
  * Bows are made at the Fletching menu, not the forge: short bows and long bows, of metal or of monster parts, are
@@ -11,13 +12,13 @@ export const BOW_KINDS = ['shortbow', 'longbow'];
 /** Whether a piece of gear is a bow made by fletching. */
 export const isFletchedBow = (g) => !!g && g.type === 'weapon' && BOW_KINDS.includes(g.wtype);
 
-/** The skill that makes a piece: 'fletching' for bows, 'weaving' for cloth and fur, 'smithing' for everything else. */
-export const craftSkillOf = (g) => (isFletchedBow(g) ? 'fletching' : isWovenGear(g) ? 'weaving' : 'smithing');
+/** The skill that makes a piece: 'fletching' for bows, 'weaving' for cloth and fur, 'leatherworking' for the leather armor of rangers and rogues, 'smithing' for everything else. */
+export const craftSkillOf = (g) => (isFletchedBow(g) ? 'fletching' : isLoomwork(g) ? 'weaving' : isLeatherwork(g) ? 'leatherworking' : 'smithing');
 
-/** How the level a piece needs reads: "Fletching 30", "Weaving 30" or "Smithing 30". */
-export const craftSkillLabel = (g) => (isFletchedBow(g) ? 'Fletching' : isWovenGear(g) ? 'Weaving' : 'Smithing');
+/** How the level a piece needs reads: "Fletching 30", "Weaving 30", "Leatherworking 30" or "Smithing 30". */
+export const craftSkillLabel = (g) => ({ fletching: 'Fletching', weaving: 'Weaving', leatherworking: 'Leatherworking' }[craftSkillOf(g)] || 'Smithing');
 
-/** Whether the forge is where a piece is made: bows are fletched and woven clothes are tailored. */
+/** Whether the forge is where a piece is made: bows are fletched, woven clothes are tailored and light armor is stitched. */
 export const madeAtForge = (g) => craftSkillOf(g) === 'smithing';
 
 /** Fletching experience for making a bow: its own figure if it has one, else more for a higher-level bow. */

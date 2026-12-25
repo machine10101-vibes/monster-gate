@@ -747,7 +747,6 @@ class Game {
         ...hideEach(this.monsters),
         ...hideEach(this.ambient?.npcs),
         ...hideEach(this.ambient?.fowl),
-        ...hideEach(this.ambient?.cows),
         ...hideEach(this.ambient?.butterflies),
       ],
     };
@@ -808,7 +807,7 @@ class Game {
       this.syncViewDistance();
       this.world.parkBeyond(this.player.pos.x, this.player.pos.z, Math.min(96, this.viewDistance()));
       this.world.streamRadius = this.viewDistance();
-      this.ambient = { npcs: [], fowl: [], cows: [], butterflies: [] };
+      this.ambient = { npcs: [], fowl: [], butterflies: [] };
       this.wakeWorld = true;
     }
     progress(0.95, 'Waking the villagers');
@@ -3470,7 +3469,7 @@ class Game {
     this.applyGear();
     this.itemsChanged();
     const open = this.hud?.panelId;
-    if (open && ['bag', 'gear', 'forge', 'catalog', 'fletching', 'weaving', 'stats'].includes(open)) this.hud.openPanel(open, this);
+    if (open && ['bag', 'gear', 'forge', 'catalog', 'fletching', 'weaving', 'leatherworking', 'stats'].includes(open)) this.hud.openPanel(open, this);
   }
 
   syncVitals() {
@@ -4032,7 +4031,7 @@ class Game {
         const [a, b] = m.def.gold;
         loot.push({ kind: 'gold', id: 'gold', amount: Math.max(1, Math.round(a + Math.random() * (b - a))) });
       }
-      if (m.type !== 'chicken' && Math.random() < 0.18) this.dropCoin(m.x, m.y + 0.6, m.z, 0, 'heart');
+      if (!m.def?.passive && Math.random() < 0.18) this.dropCoin(m.x, m.y + 0.6, m.z, 0, 'heart');
       for (const d of GEAR_DROPS[m.type] || []) if (Math.random() < d.chance) loot.push({ kind: 'gear', id: d.id, amount: 1 });
       loot.push(...rollInstanceRelic(m));
       const fresh = !this.progress.seen(m.type);
@@ -4047,7 +4046,7 @@ class Game {
     }
     this.applyJournal(this.journal.onKill(m.type));
     if (this.bounties?.onKill(m.type) && this.hud.panelId === 'quest' && this.hud.journalRefresh) this.hud.journalRefresh();
-    if (m.type === 'chicken') return;
+    if (m.def?.passive) return;
     this.quest.n++;
     if (this.quest.n >= this.quest.total) this.completeQuest();
     else this.syncTracker();
@@ -5714,6 +5713,10 @@ class Game {
       this.openWeaveTrainer(near);
       return;
     }
+    if (near.def.service === 'tanner' && !script) {
+      this.openLeatherTrainer(near);
+        return;
+      }
     // A company's quartermaster from Glassfall Vale, beside the Colosseum board: their stores.
     if (near.def.service === 'vale' && !script) {
       this.openColosseumBoard('stores');
@@ -5863,6 +5866,14 @@ class Game {
     this.audio.select?.();
   }
 
+  /** The Leatherman Trainer's panel: blueprints for ranger and rogue leathers taught for gold. */
+  openLeatherTrainer(npc) {
+    const trainer = { npcName: npc.name || npc.def?.name };
+    this.trainerOpen = trainer;
+    this.hud.openPanel('leatherTrainer', this, { trainer });
+    this.audio.select?.();
+  }
+
   /** A class trainer's panel. The Gilantre ranger trainer keeps the stable too. */
   openTrainer(npc) {
     const def = npc.def || {};
@@ -5902,7 +5913,7 @@ class Game {
   syncPvpRank() {
     const you = this.mmo?.you;
     if (you && you.pvp_rating != null && this.progress?.data) {
-      this.progress.data.pvp = { rating: Number(you.pvp_rating) || DEFAULT_PVP_RATING, wins: Number(you.pvp_wins) || 0, losses: Number(you.pvp_losses) || 0, log: you.pvp_log || this.progress.data.pvp?.log || null, field: you.pvp_field || this.progress.data.pvp?.field || null };
+      this.progress.data.pvp = { rating: Number(you.pvp_rating) || DEFAULT_PVP_RATING, wins: Number(you.pvp_wins) || 0, losses: Number(you.pvp_losses) || 0, log: you.pvp_log || this.progress.data.pvp?.log || null, field: you.pvp_field || this.progress.data.pvp?.field || null, gauntlet: you.pvp_gauntlet || this.progress.data.pvp?.gauntlet || null };
     }
     this.hud?.setRank?.(this.rankLetter);
   }
@@ -7326,7 +7337,10 @@ class Game {
     c.freeDist += (c.targetFreeDist - c.freeDist) * k(9);
     // Arrive at first person exactly rather than easing past the eyes.
     if (c.targetFreeDist <= FREE_CAM.firstPerson && c.freeDist < 1.4) c.freeDist = c.targetFreeDist;
-    const pose = freeCameraPose(P, c.yaw, c.freePitch, c.freeDist, (x, z) => this.world.heightAt(x, z));
+    // From the stands of the Colosseum: never inside somebody's head, and further back the more there is to see.
+    const stands = this.mmo?.coliseum;
+    const dist = stands?.spectating ? Math.max(7, c.freeDist) * stands.draw : c.freeDist;
+    const pose = freeCameraPose(P, c.yaw, c.freePitch, dist, (x, z) => this.world.heightAt(x, z));
     let { x, y, z } = pose.position;
     if (!pose.firstPerson) {
       if (this.world.realm === 'cave' && y < 8.2) y = 8.2;
@@ -7396,7 +7410,7 @@ class Game {
     const pitch = c.pitch + this.forestAmt * 0.36 + (inTown ? 0.14 : 0) - (inArena ? 0.2 : 0);
     const cp = Math.cos(pitch);
     const sp = Math.sin(pitch);
-    const wanted = c.dist * (1 + this.forestAmt * 0.12 + (inTown ? 0.08 : 0) + (inArena ? 0.12 : 0) + lift * 0.2);
+    const wanted = c.dist * (1 + this.forestAmt * 0.12 + (inTown ? 0.08 : 0) + (inArena ? 0.12 : 0) + lift * 0.2) * (inArena ? this.mmo?.coliseum?.draw || 1 : 1);
     const dist = cameraClearDist(c.look, c.yaw, pitch, wanted, (x, z) => this.world.heightAt(x, z));
     const cx = c.look.x + Math.sin(c.yaw) * cp * dist;
     const cz = c.look.z + Math.cos(c.yaw) * cp * dist;
@@ -7774,13 +7788,12 @@ class Game {
       }
     }
     if (!this.campParked) {
-      // Village life runs on the world clock, so every hunter sees the same folk, cows and butterflies.
+      // Village life runs on the world clock, so every hunter sees the same folk and butterflies.
       const wt = worldSeconds();
       for (const n of this.ambient.npcs) n.update(dt, t, wt);
       // Folk near the hunter wear the hunters' hd body; one is rebuilt per frame, far ones go back to the plain body.
       if (this.player?.pos) npcDetail(this.ambient.npcs, this.player.pos.x, this.player.pos.z, this.quality?.id);
       for (const f of this.ambient.fowl) f.update(dt, t);
-      for (const c of this.ambient.cows || []) c.update(dt, t, wt);
       for (const b of this.ambient.butterflies) b.update(dt, wt);
       this.emitVillageSmoke(dt);
     }

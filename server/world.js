@@ -21,6 +21,8 @@ import { GEAR_REQ_STATS, meetsGear, usableArmor } from './gearGate.js';
 import { createPvpRuntime } from './pvp.js';
 import { normalizePvpLog } from '../src/data/pvpLog.js';
 import { normalizeFieldRecord } from '../src/data/battlefield.js';
+import { normalizeGauntlet } from '../src/data/gauntlet.js';
+import { titleEarned } from '../src/data/pvpTitles.js';
 import { rollInstanceRelic } from '../src/data/instanceRelicLoot.js';
 import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js';
 import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
@@ -29,7 +31,7 @@ import { ITEMS } from '../src/data/items.js';
 import { gatherRoomFor } from '../src/data/groundItems.js';
 import { METALS } from '../src/data/metals.js';
 import { healCap } from '../src/data/healing.js';
-import { killXp } from '../src/data/skillXp.js';
+import { harmlessPay, killXp } from '../src/data/skillXp.js';
 import { evadeFromUpgrades, normalizeUpgrades, rollDepositType } from '../src/data/preciousMetals.js';
 import { isPortalLanding, setPlacedPortals, TOWN_RETURN } from '../src/data/portals.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
@@ -79,6 +81,7 @@ import { GRAND_KITS, GRAND_STATES, GRAND_THROWERS } from '../src/data/grandBosse
 import { cleanHunterFx, cleanTalents, cleanWornEnchants, hunterFxPoint } from '../src/net/hunterFx.js';
 import { ENCHANT_BY_ID, armorGuards } from '../src/data/enchanting.js';
 import { CHICKEN_FLEE_RANGE, CHICKEN_LEASH, CHICKEN_RUN, CHICKEN_WALK } from '../src/data/chickens.js';
+import { COW_FRIGHT, spookCow, stepCow } from '../src/data/cows.js';
 import { CEILING_DENS, CEILING_SPIKES, ceilingCooldown, ceilingOf, inCeilingChamber, packVolley, rollVolley, spikeImpactAt, underSpike } from '../src/data/ceilingSpikes.js';
 import { casDenCell, casDenStep } from '../src/data/casindoraDens.js';
 import { FACE_TO_STRIKE, angDiff, brake, idleStep, motionProfile, noticing, spaceApart, steer, turnToward } from './monsterMotion.js';
@@ -457,10 +460,14 @@ export class World {
       shootsArrows: (player) => [worldCombatItem(player), gearById(player.weapon)?.item]
         .some((item) => item?.kind === 'ranged' && !item.proj && !item.spell),
       arrowRandom: opts.arrowRandom,
-      // A hen is worth what it is worth in solo play: a coin or two, and a feather (its drops).
+      // A hen or a cow is worth what it is worth in solo play (src/data/skillXp.js HARMLESS_PAY), and its drops.
       // Times the guild master's XP multiplier (double XP), whole numbers as kill shares are.
-      xpFor: (monster) => Math.round(boostedXp(monster.passive ? 3 : killXp(monster.level))),
-      goldFor: (monster) => (monster.passive ? 1 + Math.floor(Math.random() * 2) : Math.max(2, monster.level * 5)),
+      xpFor: (monster) => Math.round(boostedXp(monster.passive ? harmlessPay(monster.type).xp : killXp(monster.level))),
+      goldFor: (monster) => {
+        if (!monster.passive) return Math.max(2, monster.level * 5);
+        const [lo, hi] = harmlessPay(monster.type).gold;
+        return lo + Math.floor(Math.random() * (hi - lo + 1));
+      },
       dropsFor: (monster) => dropsOf(monster.type).flatMap((drop) => {
         if (Math.random() >= drop.chance) return [];
         const [min, max] = drop.qty || [1, 1];
@@ -794,6 +801,12 @@ export class World {
       else if (msg.type === 'pvp_challenge_answer') this.pvp.calls.answer(session, msg.id, msg.accept === true);
       else if (msg.type === 'pvp_challenge_cancel') this.pvp.calls.withdraw(session);
       else if (msg.type === 'pvp_prefs') this.pvp.calls.prefs(session, msg);
+      // Watching a match, and cheering at it (server/pvpWatch.js).
+      else if (msg.type === 'pvp_watch') this.pvp.watch.watch(session, msg);
+      else if (msg.type === 'pvp_cheer') this.pvp.watch.cheer(session, msg.team);
+      // The Gauntlet: into the next bout, or a run from the start; and the titles won in the coliseums (server/pvpGauntlet.js).
+      else if (msg.type === 'pvp_gauntlet') this.pvp.gauntlet.enter(session, { fresh: msg.fresh === true });
+      else if (msg.type === 'pvp_title') this.pvp.gauntlet.wear(session, msg.title ? String(msg.title) : null);
       else if (msg.type === 'pvp_standings') this.pvp.standings(session, msg.board).catch((err) => this.actionError(session, err));
       // Glassfall Vale, the battlefield (server/pvpField.js).
       else if (msg.type === 'bf_queue') this.pvp.field.enqueue(session, msg);
@@ -1021,6 +1034,8 @@ export class World {
       pvpLosses: Number(row?.state?.pvp?.losses) || 0,
       pvpLog: normalizePvpLog(row?.state?.pvp?.log),
       pvpField: normalizeFieldRecord(row?.state?.pvp?.field),
+      pvpGauntlet: normalizeGauntlet(row?.state?.pvp?.gauntlet),
+      pvpTitle: titleEarned(row?.state?.pvp?.gauntlet?.title, row?.state?.pvp) ? row.state.pvp.gauntlet.title : null,
       riftClearAt: Number(row?.state?.riftClearAt) || 0,
       movedAt: 0,
     });
@@ -1028,11 +1043,14 @@ export class World {
     if (session.gone || session.ws.readyState !== WebSocket.OPEN) return;
     this.players.set(session.id, session);
     this.byUser.set(ident.userId, session);
+    // A fighter whose connection was lost takes up their place in the match again (server/pvp.js).
+    const seated = !!this.pvp.rejoin?.(session);
     const token = this.rememberResume(session);
+    const home = session.pvpReturnPose || session;
 
     session.maxHp = session.maxHp ?? 20;
     // A hunter who closed the game while fainted used to load at 0 health in the field and could not stand up.
-    if (!slot && (session.hp ?? 20) <= 0) {
+    if (!slot && !seated && (session.hp ?? 20) <= 0) {
       const dock = session.charterActive;
       session.x = dock ? CHARTER.return.x : TOWN_RETURN.x;
       session.z = dock ? CHARTER.return.z : TOWN_RETURN.z;
@@ -1051,19 +1069,25 @@ export class World {
       resumeToken: token,
       resumed: !!slot,
       you: { id: session.id, name: session.name, guest: false, user_id: ident.userId,
-        pvp_rating: session.pvpRating, pvp_wins: session.pvpWins, pvp_losses: session.pvpLosses, pvp_log: session.pvpLog, pvp_field: session.pvpField },
-      pose: { x: session.x, y: session.y, z: session.z, yaw: session.yaw, zone: session.zone },
+        pvp_rating: session.pvpRating, pvp_wins: session.pvpWins, pvp_losses: session.pvpLosses, pvp_log: session.pvpLog, pvp_field: session.pvpField, pvp_gauntlet: session.pvpGauntlet },
+      pose: { x: home.x, y: home.y, z: home.z, yaw: home.yaw, zone: home.zone },
+      // The match they are still in: told of at once, after the snapshot (pvp_match_start).
+      pvp_seat: seated ? session.pvpMatchId : null,
       features: ident.guest ? ['party'] : this.social.features,
       logout_position: true,
       market_dual_prices: true,
       market_crypto: this.market.cryptoReady(),
       pvp_duels: true,
       pvp_practice: true,
+      pvp_gauntlet: true,
+      pvp_watch: true,
+      pvp_seat_ms: this.pvp.seatMs,
       world_ms: this.now(),
       resources: this.resourceEdits,
       portals: this.portalEdits,
     });
     this.sendSnapshot(session);
+    this.pvp.resume?.(session);
     if (row?.state) {
       // join: the client squares its purse with this record once, on arrival (src/main.js syncServerRewardState).
       send(session.ws, 'reward_snapshot', {
@@ -1137,7 +1161,7 @@ export class World {
       if (p.id === session.id) continue;
       if (inAoi(session, p, this.aoi)) out.push(p);
     }
-    // The Colosseum's own champions, in a practice match (server/pvpChampions.js), are seen like anybody else in it.
+    // The Colosseum's own champions (server/pvpChampions.js), and whoever stands in for a fighter who is away, are seen like anybody else in a match.
     if (session.pvpMatchId) out.push(...this.pvp.company(session));
     return out;
   }
@@ -2212,6 +2236,8 @@ export class World {
       this.rememberResume(session);
       const online = this.players.size;
       for (const other of this.players.values()) {
+        // In a match somebody stands in their place, and is seen where they were.
+        if (this.pvp.holds?.(session.id, other)) { other.lastOnline = online; continue; }
         const watched = other.interest?.has(session.id);
         if (watched || inAoi(other, session, this.aoi)) {
           other.interest?.delete(session.id);
@@ -2272,9 +2298,10 @@ export class World {
       const dt = Math.min(0.2, Math.max(0, (t - (monster.lastAiAt || t - this.tickMs)) / 1000));
       monster.lastAiAt = t;
       if (monster.passive) {
-        const before = { x: monster.x, z: monster.z, state: monster.state };
-        this.tickChicken(monster, dt, t);
-        if (monster.x !== before.x || monster.z !== before.z || monster.state !== before.state || oldControllerId) this.dirtyMonsters.add(monster.id);
+        const before = { x: monster.x, z: monster.z, yaw: monster.yaw, state: monster.state };
+        if (monster.type === 'cow') this.tickCow(monster, dt, t);
+        else this.tickChicken(monster, dt, t);
+        if (monster.x !== before.x || monster.z !== before.z || (monster.type === 'cow' && monster.yaw !== before.yaw) || monster.state !== before.state || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
       const target = [...this.players.values()]
@@ -2429,6 +2456,27 @@ export class World {
     const before = new Map(moving.map((m) => [m, m.x + ',' + m.z]));
     spaceApart(moving, this.tickMs / 1000, (m, x, z) => (m.type === 'grandiose' ? inGrandiosePool(x, z) : Math.hypot(x - (m.homeX ?? x), z - (m.homeZ ?? z)) <= 36));
     for (const [m, at] of before) if (m.x + ',' + m.z !== at) this.dirtyMonsters.add(m.id);
+  }
+
+  /**
+   * A cow (src/data/cows.js): she grazes and ambles about her pasture, and bolts from whoever strikes her, with the
+   * cows beside her. She never strikes and never leaves the pasture.
+   */
+  tickCow(monster, dt, t) {
+    if ((monster.lastHurtAt || 0) > (monster.frightAt || 0)) {
+      monster.frightAt = monster.lastHurtAt;
+      const by = this.players.get(monster.lastAttacker) || { x: monster.x, z: monster.z - 1 };
+      spookCow(monster, by.x, by.z, t);
+      for (const other of this.monsters.values()) {
+        if (other === monster || other.type !== 'cow' || other.dead || Math.hypot(other.x - monster.x, other.z - monster.z) > COW_FRIGHT) continue;
+        spookCow(other, by.x, by.z, t, 2200);
+      }
+    }
+    if (t < (monster.stunUntil || 0)) {
+      monster.mv = 0;
+      return;
+    }
+    stepCow(monster, t, dt);
   }
 
   /**
@@ -3024,7 +3072,7 @@ export class World {
       const remove = [];
       const company = observer.pvpMatchId ? this.pvp.company(observer) : [];
       // Champions go when their match does, without a word: whoever saw them is told here.
-      for (const id of observer.company || []) if (!company.some((c) => c.id === id) && observer.interest.delete(id)) remove.push(id);
+      for (const id of observer.company || []) if (!company.some((c) => c.id === id) && !this.players.has(id) && observer.interest.delete(id)) remove.push(id);
       observer.company = company.map((c) => c.id);
       for (const other of company.length ? [...this.players.values(), ...company] : this.players.values()) {
         if (other.id === observer.id) continue;

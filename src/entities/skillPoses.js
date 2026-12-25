@@ -1480,6 +1480,8 @@ for (let g = 1; g <= 5; g++) SKILL_POSES[`disenchant${g}`] = SKILL_POSES.disench
  * spin:   the left hand holds the fleece high, the right draws the thread down from it and flicks the spindle round.
  * weave:  a hand loom held against the chest in the left; the right sends the shuttle across, brings it back and beats
  *         the row down.
+ * tan:    a hide laced in a frame, braced against the thigh by the left hand; the right leans the scraper into it from the
+ *         top and draws it down, then lifts it back.
  * sew:    the piece gathered in the left hand; the right puts the needle in and draws the thread out wide.
  */
 const CARVE_BASE = { crouch: 0.05, legL: -0.18, legR: 0.14, lean: 0.15, head: 0.5, headYaw: -0.1, yaw: 0.1, tilt: 0, armL: -1.0, eL: 0.9, armLz: 0.35, armR: -0.8, eR: 1.4, armRz: -0.4 };
@@ -1537,6 +1539,17 @@ SKILL_POSES.weave = {
     [0.68, { armR: -1.4, eR: 1.1, armRz: -0.2, lean: 0.06 }],
     [0.78, { armR: -1.0, eR: 1.25, armRz: -0.2, lean: 0.16, head: 0.5 }],
     [1, WEAVE_BASE],
+  ],
+};
+const TAN_BASE = { crouch: 0.1, legL: -0.3, legR: 0.22, lean: 0.2, head: 0.44, headYaw: 0, yaw: 0.06, tilt: 0, armL: -0.95, eL: 0.75, armLz: 0.42, armR: -1.5, eR: 0.75, armRz: -0.42 };
+SKILL_POSES.tan = {
+  cycle: 1.1,
+  keys: [
+    [0, TAN_BASE],
+    [0.16, { armR: -1.56, eR: 0.7, armRz: -0.4, lean: 0.16 }],
+    [0.56, { crouch: 0.2, lean: 0.36, armR: -0.82, eR: 0.55, armRz: -0.36, head: 0.52, yaw: -0.04, tilt: 0.03 }],
+    [0.68, { crouch: 0.18, lean: 0.32, armR: -0.86, eR: 0.8, armRz: -0.44, head: 0.5 }],
+    [1, TAN_BASE],
   ],
 };
 const SEW_BASE = { crouch: 0.03, legL: -0.14, legR: 0.12, lean: 0.1, head: 0.5, headYaw: 0.04, yaw: 0.02, tilt: 0, armL: -1.12, eL: 1.3, armLz: 0.4, armR: -1.15, eR: 1.45, armRz: -0.2 };

@@ -72,6 +72,7 @@ import { buildJungleModels } from './jungleModels.js';
 import { CRATE_SCALE, OAK_CRATE, buildStorageCrate as makeStorageCrate } from './storageCrate.js';
 import { placeSmithy } from './smithy.js';
 import { buildWeaverCorner } from './weaverCorner.js';
+import { buildLeatherShop } from './leatherShop.js';
 import { buildTrainerCamps } from './trainerCamps.js';
 import { clearGateGrounds, markGateDressing } from './gateClearing.js';
 import { buildKeepModels } from './keeps.js';
@@ -1334,6 +1335,8 @@ export class World {
       otr_enchanter: { x: 68.0, z: 81.6 },
       // The Weaving Trainer, by her loom on the green above the pond.
       ...buildWeaverCorner(this),
+      // The Leatherman Trainer, in the yard of his shop on the west side.
+      ...buildLeatherShop(this),
     };
   }
 

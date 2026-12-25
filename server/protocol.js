@@ -317,8 +317,8 @@ export function playerView(p, extra = {}) {
     max_hp: p.maxHp,
     pvp_team: p.pvpTeam ?? null,
     pvp_dead: !!p.pvpDead,
-    // The title they wear from Glassfall Vale (src/data/battlefield.js FIELD_TITLES), under their name on every screen.
-    title: p.pvpField?.title || null,
+    // The title they wear from Glassfall Vale or the coliseums (src/data/pvpTitles.js), under their name on every screen.
+    title: p.pvpField?.title || p.pvpTitle || null,
     ...extra,
   };
 }
@@ -414,7 +414,7 @@ export function quantizedPlayer(p) {
     hp: p.hp,
     pvp_team: p.pvpTeam ?? null,
     pvp_dead: !!p.pvpDead,
-    title: p.pvpField?.title || null,
+    title: p.pvpField?.title || p.pvpTitle || null,
   };
 }
 
@@ -475,6 +475,8 @@ export function parseZoneCap(env = process.env, override) {
 
 export function inAoi(observer, other, radius = AOI_RADIUS) {
   if (!observer || !other) return false;
+  // Whoever watches a match in the Colosseum is seen by nobody (server/pvpWatch.js).
+  if (other.pvpWatching) return false;
   const arenaA = String(observer.zone || '').startsWith('colosseum:');
   const arenaB = String(other.zone || '').startsWith('colosseum:');
   if (arenaA || arenaB) {

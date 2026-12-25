@@ -21,6 +21,8 @@ import { WOVEN_ARMOR } from './armorWoven.js';
 import { alloyArmor } from './armorAlloys.js';
 import { METALS } from '../data/metals.js';
 import { VALE_PLATE } from '../data/valeGear.js';
+import { STALKERS } from '../data/rogueSets.js';
+import { makeStalkerArmor } from './armorStalker.js';
 
 // These sculpted plates already contain their own relief and trim.
 const CACHE = { adamite, rune, dragonite, titanium };
@@ -57,8 +59,12 @@ const BUILD = {
   ...Object.fromEntries(BEAST_SETS.map((id) => [id, () => makeBeastArmor(id)])),
 };
 
+/** The Stalker sets: each is its monster's own set, painted by that set's painter and then cut close for a rogue. */
+const STALKER_BUILD = Object.fromEntries(STALKERS.map((s, i) => [s.id, () => makeStalkerArmor(() => painterFor(s.base), i)]));
+
 /** Painter module {paintHelm, paintChest, paintArm, paintLeg} for a set id. */
 export function painterFor(setId) {
+  if (STALKER_BUILD[setId]) return (CACHE[setId] ||= STALKER_BUILD[setId]());
   if (Object.prototype.hasOwnProperty.call(alloyArmor, setId)) return alloyArmor[setId];
   if (!BUILD[setId]) return null;
   if (Object.prototype.hasOwnProperty.call(greyrockArmor, setId)) return greyrockArmor[setId];
@@ -66,4 +72,4 @@ export function painterFor(setId) {
   return (CACHE[setId] ||= BEAST_SETS.includes(setId) ? BUILD[setId]() : withSignature(setId, withDetail(setId, BUILD[setId]())));
 }
 
-export const PAINTER_SETS = Object.keys(BUILD);
+export const PAINTER_SETS = [...Object.keys(BUILD), ...Object.keys(STALKER_BUILD)];

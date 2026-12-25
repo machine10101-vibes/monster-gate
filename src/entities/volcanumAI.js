@@ -1,13 +1,13 @@
+import * as THREE from 'three';
 import { clamp } from '../engine/voxel.js';
-import { bendWing } from './dragonWing.js';
-import { monsterJitter } from './monsterDice.js';
 import { scatter, shock, spray } from './impactFx.js';
 
 /**
  * Volcanum, the dragon of Cinderfall.
  * He keeps to the lava-moated isle, circles a hunter who steps onto it,
  * and pours a stream of liquid lava from his jaws. Claws, a tail sweep
- * and a dusk-style climb-and-dive sit around that breath.
+ * and a dusk-style climb-and-dive sit around that breath. This is what he decides to do, when no World 1 decides it for
+ * him; how he looks doing it is in src/entities/volcanum.js.
  */
 const TAU = Math.PI * 2;
 const LAVA = 0xff5a12;
@@ -32,18 +32,17 @@ function angDiff(a, b) {
   return d;
 }
 
-function mouth(m) {
-  const reach = 1.55 * (m.baseScale || 2);
-  return {
-    x: m.x + Math.sin(m.yaw) * reach,
-    y: m.y + (m.hover || 0) + 2.15 * ((m.baseScale || 2) / 2),
-    z: m.z + Math.cos(m.yaw) * reach,
-  };
+const _mouth = new THREE.Vector3();
+/** Between his jaws, `out` along them in rig units: wherever his head is this moment. */
+export function mouthOf(m, out = 19) {
+  return m.model.parts.jaw.localToWorld(_mouth.set(0, 2.4, out).multiplyScalar(0.05));
 }
 
 /** One gob of liquid lava, lobbed so it falls onto the hunter. */
 function spitLava(m, g, P, spread) {
-  const o = mouth(m);
+  // Out of his mouth; but at a hunter who has come in under it, from no further off than they are.
+  const near = clamp(Math.hypot(P.pos.x - m.x, P.pos.z - m.z) - 2.5, 2, 7.6);
+  const o = { x: m.x + Math.sin(m.yaw) * near, y: mouthOf(m).y, z: m.z + Math.cos(m.yaw) * near };
   const sp = 12 + Math.random() * 3.5;
   const a = m.yaw + spread;
   const tx = P.pos.x + (Math.random() - 0.5) * 1.4;
@@ -87,7 +86,8 @@ function pour(m, g, P, dt, frenzy) {
  * embers and smoke at its end, with light thrown along its length.
  */
 function fireStream(m, g, dt, power = 1) {
-  const o = mouth(m);
+  const { x, y, z } = mouthOf(m);
+  const o = { x, y, z };
   const sweep = Math.sin(m.t * 3.4) * 0.22;
   const n = Math.min(14, Math.round(dt * 190 * power + Math.random()));
   for (let i = 0; i < n; i++) {
@@ -112,7 +112,7 @@ function fireStream(m, g, dt, power = 1) {
 }
 
 /** A roar: the dragon rears, flares its wings and bellows heat into the air. */
-function roar(m, g) {
+export function roar(m, g) {
   m.roarT = 1.25;
   g.audio.tone(70, 1.0, 'sawtooth', 0.18, -35);
   g.audio.tone(140, 0.7, 'square', 0.06, -60);
@@ -167,7 +167,7 @@ export function volcanumThink(m, dt, { g, P, dx, dz, dist, sees, toP }) {
     if ((!sees && dist > m.def.aggro * 1.5) || far) m.state = 'idle';
     if (m.roarT > 0) {
       m.yaw += angDiff(m.yaw, toP) * Math.min(1, dt * 3);
-      const o = mouth(m);
+      const o = mouthOf(m);
       if (Math.random() < dt * 40) g.fx.emit(o.x, o.y + 0.2, o.z, (Math.random() - 0.5) * 3, 3 + Math.random() * 3, (Math.random() - 0.5) * 3, Math.random() < 0.5 ? LAVA_HOT : LAVA, 0.14, 0.6, -1);
       return [0, 0];
     }
@@ -288,155 +288,4 @@ export function volcanumThink(m, dt, { g, P, dx, dz, dist, sees, toP }) {
     scatter(g, m.x, m.y + m.hover + 1.2, m.z, [LAVA, 0x1a1010], 1, 0.7, 0.1, 0.55, -0.4, 0.4);
   }
   return [mvx, mvz];
-}
-
-/**
- * Volcanum's own animation layer, run after the shared dragon rig each frame.
- * It adds the moves that make the fight read: the lava veins beat like a
- * heart, the body heaves with each downstroke, he rears and roars when he
- * first sees a hunter, draws back before breathing and lunges into the
- * stream, rears onto his hind legs before a claw slam, coils and whips his
- * tail, and flares his wings to brake before he lands.
- */
-export function volcanumPose(m, p, t, dt, { flying, diving, dive, flapRate, winding }) {
-  const k = (r) => Math.min(1, dt * r);
-  const towards = (obj, key, v, r) => {
-    obj[key] += (v - obj[key]) * k(r);
-  };
-
-  // Lava pulse: a double heartbeat; flat out while breathing, roaring or enraged.
-  const beat = Math.max(0, Math.sin(t * 2.4)) ** 6 + 0.6 * Math.max(0, Math.sin(t * 2.4 - 0.55)) ** 6;
-  let glow = 0.7 + beat * 0.3;
-  if (m.state === 'breath' || m.roarT > 0 || (winding && m.atk === 'breath')) glow = 0.9 + monsterJitter(m, 'glow', 20)() * 0.1;
-  else if (m.enraged) glow = Math.min(1, glow + 0.15);
-  for (const mat of p.glowMats || []) mat.color.setScalar(glow);
-
-  let bodyY = 7 * 0.05;
-  if (flying) bodyY -= Math.cos(t * flapRate) * 0.07;
-  let lean = null;
-  let neckX = null;
-  let headX = null;
-  let jawX = null;
-  let wingBase = null;
-  let wingSweep = 0;
-  // How far the wings close at the wrist and the knuckle in a held pose, 0 (thrown wide) to 1.
-  let wingFold = 0;
-  let neckYaw = 0;
-  let twist = 0;
-  let frontThigh = null;
-  let frontKnee = null;
-  let backThigh = null;
-
-  const roarK = m.roarT > 0 ? Math.sin(clamp((1.25 - m.roarT) / 1.25, 0, 1) * Math.PI) : 0;
-  if (roarK > 0.01) {
-    lean = -0.32 * roarK;
-    neckX = -0.42 * roarK;
-    headX = -0.5 * roarK + Math.sin(t * 40) * 0.03 * roarK;
-    jawX = 1.25 * roarK;
-    wingBase = 0.95;
-    wingSweep = -0.3;
-    frontThigh = -0.55 - 0.5 * roarK;
-  } else if (winding && m.atk === 'breath') {
-    // Draw the breath: rear back, chest out, wings lift.
-    const w = ease(clamp(m.t / 0.85, 0, 1));
-    lean = -0.3 * w;
-    neckX = -0.36 * w;
-    headX = -0.32 * w;
-    jawX = 0.25 * w;
-    wingBase = 0.35 + 0.7 * w;
-    wingSweep = -0.28 * w;
-    wingFold = 0.5 * (1 - w);
-  } else if (m.state === 'breath') {
-    // Lunge into the stream; the head rakes across with the fire.
-    lean = 0.22 + Math.sin(t * 18) * 0.02;
-    neckX = 0.22;
-    headX = 0.3 + Math.sin(t * 28) * 0.04;
-    jawX = 1.15;
-    neckYaw = Math.sin(m.t * 3.4) * 0.22;
-    wingBase = 0.7;
-    wingSweep = 0.15;
-    wingFold = 0.18;
-  } else if (winding && m.atk === 'slash') {
-    // Rear up onto the hind legs, forefeet raised.
-    const w = ease(clamp(m.t / 0.42, 0, 1));
-    lean = -0.55 * w;
-    neckX = -0.15 * w;
-    headX = -0.22 * w;
-    jawX = 0.65 * w;
-    frontThigh = -0.55 - 1.25 * w;
-    frontKnee = 0.85 + 0.65 * w;
-    backThigh = 0.45 + 0.35 * w;
-    wingBase = 0.35 + 0.6 * w;
-    bodyY += 0.28 * w;
-  } else if (m.state === 'recover' && m.atk === 'slash' && m.t >= 0 && m.t < 0.45) {
-    // Crash down onto the forefeet.
-    const r = 1 - m.t / 0.45;
-    lean = 0.34 * r;
-    headX = 0.38 * r;
-    frontThigh = -0.55 + 0.5 * r;
-    frontKnee = 0.85 - 0.6 * r;
-    bodyY -= 0.09 * r;
-  } else if (winding && m.atk === 'tail') {
-    // Coil: hips turn away, tail loads up.
-    const w = ease(clamp(m.t / 0.5, 0, 1));
-    twist = -0.5 * w;
-    p.tail.forEach((sg, i) => {
-      sg.rotation.y += 0.45 * w * (0.6 + i * 0.2);
-    });
-  } else if (m.state === 'recover' && m.atk === 'tail' && m.t >= 0 && m.t < 0.7) {
-    // Whip: hips spin through and the wave runs down the tail.
-    twist = 0.65 * Math.sin(clamp(m.t / 0.35, 0, 1) * Math.PI * 0.5) * (1 - clamp((m.t - 0.3) / 0.4, 0, 1));
-    p.tail.forEach((sg, i) => {
-      const ph = clamp(m.t * 9 - i * 0.75, 0, Math.PI);
-      sg.rotation.y -= Math.sin(ph) * (i === 0 ? 0.5 : 0.85);
-    });
-  }
-
-  if (diving && dive > 0.62) {
-    // Flare to brake, reach the legs down for the landing.
-    const f = clamp((dive - 0.62) / 0.38, 0, 1);
-    wingBase = 0.9 - 1.05 * f;
-    wingSweep = -0.5 * f;
-    lean = 0.6 - 0.8 * f;
-    frontThigh = -1.15 + 0.4 * f;
-    backThigh = -0.35 + 0.5 * f;
-  }
-  if (m.state === 'recover' && m.t < 0) {
-    // Absorb the landing: crouch deep, wings half-folded and slammed down.
-    const c = clamp(-m.t / 0.45, 0, 1);
-    bodyY -= 0.2 * c;
-    lean = 0.2 * c;
-    wingBase = 0.95;
-    wingSweep = 0.1;
-    wingFold = 0.35 + 0.45 * c;
-  }
-
-  towards(p.bodyG.position, 'y', bodyY, 12);
-  towards(p.bodyG.rotation, 'y', twist, 12);
-  if (lean != null) towards(p.bodyG.rotation, 'x', lean, 12);
-  if (neckX != null && p.neck) towards(p.neck.rotation, 'x', neckX, 10);
-  if (p.neck) p.neck.rotation.y += neckYaw * k(8);
-  if (headX != null) towards(p.head.rotation, 'x', headX, 12);
-  if (jawX != null) towards(p.jaw.rotation, 'x', jawX, 18);
-  // The shared rig sets the wings afresh every frame, so a held pose is eased in and out over it.
-  const hold = (m.wingHold ??= { k: 0, base: 0, sweep: 0, fold: 0 });
-  if (wingBase != null) {
-    const kw = hold.k < 0.01 ? 1 : k(12);
-    hold.base += (wingBase - hold.base) * kw;
-    hold.sweep += (wingSweep - hold.sweep) * kw;
-    hold.fold += (wingFold - hold.fold) * kw;
-  }
-  hold.k += ((wingBase != null ? 1 : 0) - hold.k) * k(9);
-  if (hold.k > 0.01) p.wings.forEach((w, i) => {
-    const sgn = i === 0 ? -1 : 1;
-    w.rotation.z += (sgn * (hold.base + Math.sin(t * flapRate) * 0.08) - w.rotation.z) * hold.k;
-    w.rotation.y += (sgn * hold.sweep - w.rotation.y) * hold.k;
-    bendWing(p.wingJoints[i], sgn, { ph: t * flapRate, beat: 0.25, fold: hold.fold }, hold.k);
-  });
-  p.legs.forEach((l, i) => {
-    const front = i < 2;
-    if (front && frontThigh != null) towards(l.rotation, 'x', frontThigh, 14);
-    if (front && frontKnee != null) towards(p.knees[i].rotation, 'x', frontKnee, 14);
-    if (!front && backThigh != null) towards(l.rotation, 'x', backThigh, 12);
-  });
 }

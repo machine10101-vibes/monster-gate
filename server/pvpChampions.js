@@ -88,9 +88,10 @@ function outfit(champion, spec, measure) {
 
 /**
  * A champion ready for a match: everything World 1 reads off a hunter's session in a fight, and nothing it would save.
- * There is no connection behind it (`ws` null) and it is never put among World 1's players.
+ * There is no connection behind it (`ws` null) and it is never put among World 1's players. `health` is their share of
+ * the hunters' own, where a bout names one.
  */
-export function makeChampion(spec, measure, difficulty) {
+export function makeChampion(spec, measure, difficulty, health = null) {
   const skill = championSkill(difficulty);
   const c = {
     id: `c_${spec.id}_${randomBytes(4).toString('hex')}`, champion: spec.id, title: spec.title, skill, ws: null, authed: true, gone: false, guest: false, userId: null, charId: null,
@@ -102,7 +103,7 @@ export function makeChampion(spec, measure, difficulty) {
     const level = Math.max(1, Math.min(99, Math.round(measure.stats[id] * (spec.stats[id] || 1))));
     c[id + 'Xp'] = xpForLevel(level, id);
   }
-  c.maxHp = c.hp = Math.max(8, Math.round(measure.hp * skill.health));
+  c.maxHp = c.hp = Math.max(8, Math.round(measure.hp * (health ?? skill.health)));
   const { weapon, armor } = outfit(c, spec, measure);
   c.weapon = c.combatWeapon = weapon?.id || null;
   c.held = weapon?.item?.held || 'blade';

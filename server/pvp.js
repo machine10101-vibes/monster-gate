@@ -9,13 +9,15 @@ import { createArenaSkills } from './pvpSkills.js';
 import { createShrines } from './pvpShrines.js';
 import { createBrain } from './pvpBrain.js';
 import { createField } from './pvpField.js';
+import { createGauntlet } from './pvpGauntlet.js';
+import { createWatch } from './pvpWatch.js';
 import { FIELD, fieldStart } from '../src/data/battlefield.js';
 import { drawChampions, makeChampion, measureOf } from './pvpChampions.js';
 import { championById, championSkill } from '../src/data/champions.js';
 import { ITEMS } from '../src/data/items.js';
 import { levelForXp } from '../src/data/gathering.js';
 import { PVP_BRACKETS, bracketRating, normalizePvpLog, recordPvpBattle, recordPvpKill, recordPvpResult } from '../src/data/pvpLog.js';
-import { SUDDEN_DEATH_MS, arenaBlocked, arenaCrosses, arenaGround, arenaSight, arenaStart, pickArena } from '../src/data/arenas.js';
+import { SUDDEN_DEATH_MS, arenaBlocked, arenaById, arenaCrosses, arenaGround, arenaSight, arenaStart, pickArena } from '../src/data/arenas.js';
 import { matchPoints } from '../src/data/combatPoints.js';
 import { PVP_LEVEL, PVP_TIERS, pvpTier, tierRange } from '../src/data/pvpTiers.js';
 import { BACKSTAB_MULT, backstabWeapon, isBehind } from '../src/systems/rogue.js';
@@ -25,6 +27,7 @@ const DEFAULT_RATING = 1000;
 const PROPOSAL_MS = 20_000;
 /** From the moment a match is made to the moment the gates open: the coliseum is raised on every screen meanwhile. */
 const COUNTDOWN_MS = 9_000;
+const NEXT_BOUT_MS = 6_500;
 /** How long the results stay up before World 1 sends the fighters home itself. */
 const RESULT_EXIT_MS = 90_000;
 /** Sudden death: a wound to everyone still standing, this often, each worse than the last. */
@@ -46,6 +49,15 @@ const SHOT_SHARE = 0.7;
 const CHAMPIONS_MOST = 48;
 /** One hunter is not sent in and out of practice faster than this. */
 const PRACTICE_GAP_MS = 1_000;
+/** A fighter whose connection is lost stands where they were for this long, and may be struck; back in time, they fight on. */
+const SEAT_KEPT_MS = 45_000;
+/** How a match came out is kept this long for whoever was away when it ended. */
+const OUTCOME_KEPT_MS = 180_000;
+/** What a hunter takes back from whoever stood in their place: where they are, what they carry, and how the fight has gone. */
+const SEAT = [
+  'x', 'y', 'z', 'yaw', 'zone', 'hp', 'maxHp', 'classId', 'skillsLearned', 'weapon', 'held', 'armor', 'gear', 'combatWeapon', 'combatArmor', 'combatUpgrades', 'liveVisual', 'liveTalents',
+  'pvpMatchId', 'pvpTeam', 'pvpDead', 'pvpReturnPose', 'pvpReturnHp', 'pvpRollAt', 'pvpInvulnUntil', 'pvpFellAt', 'pvpRiseAt', 'pvpRating', 'pvpWins', 'pvpLosses', 'pvpLog', 'pvpField', 'pvpGauntlet', 'pvpTitle',
+];
 
 function arenaWeapon(player) {
   const id = Object.hasOwn(player, 'combatWeapon') ? player.combatWeapon : player.weapon;
@@ -115,23 +127,27 @@ export function createPvpRuntime(world, opts = {}) {
   const levelOf = opts.levelOf || ((p) => hunterLevel((stat) => statLevel(p, stat)));
   /** The champions out on the sand, by id. They are fighters in a match and nothing else: never among World 1's players. */
   const champions = new Map();
+  /** Fighters whose connection was lost in a match, by id: each a copy of the hunter that stands in their place. */
+  const absent = new Map();
+  /** How it came out, for those who were not there to see it: { at, frame } by id. */
+  const outcomes = new Map();
   const live = (w, id) => {
-    const player = champions.get(id) || w.players.get(id);
+    const player = champions.get(id) || absent.get(id) || w.players.get(id);
     return player && !player.gone && player.authed ? player : null;
   };
-  const send = (player, type, data = {}) => { if (!player.champion) world._send(player.ws, type, data); };
+  const send = (player, type, data = {}) => { if (!player.champion && !player.away) world._send(player.ws, type, data); };
   const practising = (p) => !!matches.get(p.pvpMatchId)?.practice;
-  /** Somewhere a match cannot take a hunter from. Out of a practice match it can. */
-  const busy = (p) => !!(p.riftRunId || p.charterActive || p.charterBusy || (p.pvpMatchId ? !practising(p) : String(p.zone || '').startsWith('colosseum')));
+  /** Somewhere a match cannot take a hunter from. Out of a practice match it can, and from watching one. */
+  const busy = (p) => !!(p.riftRunId || p.charterActive || p.charterBusy || (p.pvpMatchId ? !(p.pvpWatching || practising(p)) : String(p.zone || '').startsWith('colosseum')));
   /** On their feet; or they will be, once they are back from a practice match that felled them. */
   const fit = (p) => (practising(p) ? p.pvpReturnHp ?? p.hp : p.hp) > 0;
   const inMatch = (match, id) => {
     const p = live(world, id);
     return p && p.pvpMatchId === match.id ? p : null;
   };
-  /** Everybody still there, or only one of them. */
+  /** Everybody still there, those who watch (server/pvpWatch.js) with those who fight; or only one of them. */
   const tell = (match, type, data, only = null) => {
-    for (const id of only ? [only] : match.hunters) {
+    for (const id of only ? [only] : [...match.hunters, ...match.watchers]) {
       const p = inMatch(match, id);
       if (p) send(p, type, data);
     }
@@ -360,7 +376,7 @@ export function createPvpRuntime(world, opts = {}) {
     const tier = pvpTier(levelOf(session))?.id ?? null;
     const fighting = Object.fromEntries(PVP_BRACKETS.map((mode) => [mode, 0]));
     for (const m of matches.values()) if (!over(m) && !m.practice) fighting[m.mode]++;
-    send(session, 'pvp_status', { waiting: Object.fromEntries(PVP_BRACKETS.map((mode) => [mode, waitingIn(mode, tier)])), fighting });
+    send(session, 'pvp_status', { gauntlet: gauntlet.state(session), live: watch.list(session), waiting: Object.fromEntries(PVP_BRACKETS.map((mode) => [mode, waitingIn(mode, tier)])), fighting });
     return true;
   }
 
@@ -371,16 +387,17 @@ export function createPvpRuntime(world, opts = {}) {
    * won. `practice`: champions are in it, and nothing at all is kept of it; a hunter on a list for a real match stays
    * on it meanwhile, and is taken out of practice the moment that match is made.
    */
-  function begin(mode, a, b, { friendly = false, practice = null, field: vale = null } = {}) {
+  function begin(mode, a, b, { friendly = false, practice = null, field: vale = null, gauntlet: bout = null, arena: ground = null } = {}) {
     for (const p of [...a, ...b]) if (p.pvpMatchId) stepOut(p, matches.get(p.pvpMatchId), 'called');
     const id = randomBytes(12).toString('hex');
     const t = now();
     // A battle in Glassfall Vale (server/pvpField.js) is a match like any other, on other ground and by other ends.
-    const arena = vale ? FIELD : pickArena(arenaRandom);
-    const countdown = vale ? field.opensMs : opensIn;
+    const arena = vale ? FIELD : ground || pickArena(arenaRandom);
+    // Between two bouts of the Gauntlet nobody needs as long to look round.
+    const countdown = vale ? field.opensMs : bout?.run.won ? Math.min(opensIn, NEXT_BOUT_MS) : opensIn;
     const match = {
-      id, mode, arena, friendly, practice, again: new Set(), teams: [a.map((p) => p.id), b.map((p) => p.id)], players: [...a, ...b].map((p) => p.id),
-      hunters: [...a, ...b].filter((p) => !p.champion).map((p) => p.id), mindedAt: t,
+      id, mode, arena, friendly, practice, gauntlet: bout, again: new Set(), teams: [a.map((p) => p.id), b.map((p) => p.id)], players: [...a, ...b].map((p) => p.id),
+      hunters: [...a, ...b].filter((p) => !p.champion).map((p) => p.id), watchers: new Set(), mindedAt: t,
       roster: new Map(), fighters: new Map(), points: new Map(), deserters: new Set(), lastHit: new Map(),
       startsAt: t + countdown, suddenAt: vale ? Infinity : t + countdown + SUDDEN_DEATH_MS, suddenN: 0, finished: false,
     };
@@ -411,16 +428,12 @@ export function createPvpRuntime(world, opts = {}) {
       match.fighters.set(p.id, {
         id: p.id, name: p.name, team, cls: p.classId || null, level: hunterLevel((stat) => statLevel(p, stat)), rating: Number(p.pvpRating) || DEFAULT_RATING,
         ...(p.champion ? { champion: p.champion, title: p.title } : {}),
-        max_hp: p.hp, dealt: 0, taken: 0, healed: 0, strikes: 0, hits: 0, casts: 0, shrines: 0, kills: 0, assists: 0, evades: 0, outAt: null, foes: new Set(),
+        max_hp: p.hp, dealt: 0, taken: 0, healed: 0, strikes: 0, hits: 0, casts: 0, shrines: 0, kills: 0, assists: 0, evades: 0, outAt: null, foes: new Set(), dealtBy: new Map(), hurtBy: new Map(), felled: null,
       });
     });
     skills.begin(match);
     if (!vale) shrines.begin(match);
     for (const pid of match.players) if (champions.has(pid)) brain.wake(match, champions.get(pid));
-    const fighters = match.players.map((pid) => {
-      const { id: fid, name, team, cls, level, rating, max_hp, champion, title } = match.fighters.get(pid);
-      return { id: fid, name, team, cls, level, rating, hp: max_hp, max_hp, ...(champion ? { champion, title } : {}) };
-    });
     for (const pid of match.hunters) {
       const p = live(world, pid);
       world.dirty.add(p.id);
@@ -428,13 +441,29 @@ export function createPvpRuntime(world, opts = {}) {
       if (vale) send(p, 'bf_queue', { mode, status: 'matched' });
       else if (!practice) send(p, 'pvp_queue', { mode, status: 'matched' });
       world.social.onZone(p, p.pvpReturnPose.zone);
-      send(p, 'pvp_match_start', {
-        match_id: id, mode, team: p.pvpTeam, arena: arena.id, arena_name: arena.name, fighters, ...(friendly ? { friendly: true } : {}), ...(practice ? { practice: practice.skill } : {}),
-        starts_in: countdown, ...(vale ? { field: field.opening(match) } : { sudden_in: countdown + SUDDEN_DEATH_MS }), skills: true,
-        pose: { x: p.x, y: p.y, z: p.z, yaw: p.yaw }, hp: p.hp, max_hp: p.maxHp || 20,
-      });
+      send(p, 'pvp_match_start', startFrame(match, p));
     }
+    watch.announce(match);
     return match;
+  }
+  /** What a screen needs to draw a match: as it begins, or as it stands, for a hunter who is back in it. */
+  function startFrame(match, p) {
+    const t = now();
+    const fighters = match.players.map((pid) => {
+      const { id, name, team, cls, level, rating, max_hp, champion, title } = match.fighters.get(pid);
+      const f = inMatch(match, pid);
+      return {
+        id, name, team, cls, level, rating, hp: f ? f.hp : 0, max_hp, ...(champion ? { champion, title } : {}),
+        ...(!f || f.pvpDead ? { out: true } : {}), ...(f ? {} : { left: true }), ...(f?.away ? { away_for: Math.max(0, f.awayUntil - t) } : {}),
+      };
+    });
+    return {
+      match_id: match.id, mode: match.mode, team: p.pvpTeam, arena: match.arena.id, arena_name: match.arena.name, fighters,
+      ...(match.friendly ? { friendly: true } : {}), ...(match.practice ? { practice: match.practice.skill } : {}),
+      ...(match.gauntlet ? { gauntlet: { n: match.gauntlet.n, of: match.gauntlet.of, won: match.gauntlet.run.won, ms: match.gauntlet.run.ms } } : {}),
+      starts_in: Math.max(0, match.startsAt - t), ...(match.field ? { field: field.opening(match) } : { sudden_in: Math.max(1, match.suddenAt - t) }), skills: true,
+      pose: { x: p.x, y: p.y, z: p.z, yaw: p.yaw }, hp: p.hp, max_hp: p.maxHp || 20,
+    };
   }
 
   /**
@@ -518,12 +547,14 @@ export function createPvpRuntime(world, opts = {}) {
   const battleStats = (match) => {
     const end = match.endedAt;
     const rows = match.players.map((id) => {
-      const { foes, outAt, ...f } = match.fighters.get(id);
+      const { foes, outAt, dealtBy, hurtBy, felled, ...f } = match.fighters.get(id);
       const points = match.points.get(id) || { before: f.rating, after: f.rating };
       return {
         ...f, ...(match.field ? field.deedsOf(match, id) : {}), dealt: Math.round(f.dealt), taken: Math.round(f.taken), healed: Math.round(f.healed), rating: undefined,
         standing: outAt === null, survived_ms: Math.max(0, (outAt ?? end) - match.startsAt), left: match.deserters.has(id),
         points_before: points.before, points: points.after,
+        // What it was all made of (src/ui/coliseumStory.js). A battle in the vale is twenty fighters long and does without.
+        ...(match.field ? {} : { dealt_by: heaviest(dealtBy, (k) => ({ k })), hurt_by: heaviest(hurtBy, (key) => { const cut = key.indexOf('|'); return { by: key.slice(0, cut) || null, k: key.slice(cut + 1) }; }), felled }),
       };
     });
     const worth = (r) => r.dealt + r.healed * 0.7 + r.kills * 6 + r.assists * 3 + (r.standing ? 1 : 0);
@@ -539,8 +570,10 @@ export function createPvpRuntime(world, opts = {}) {
     match.exitAt = match.endedAt + RESULT_EXIT_MS;
     applyRating(match, winner);
     if (match.field) field.settle(match, winner);
+    const runner = match.gauntlet && inMatch(match, match.hunters[0]);
+    const run = runner ? gauntlet.settle(match, runner, winner === teamOf(match, runner.id)) : null;
     const fighters = battleStats(match);
-    match.result = { match_id: match.id, mode: match.mode, arena: match.arena.id, arena_name: match.arena.name, winner, winning_team: match.teams[winner], reason, ...(match.friendly ? { friendly: true } : {}), ...(match.practice ? { practice: match.practice.skill } : {}), ...(match.field ? { field: field.summary(match) } : {}), duration_ms: Math.max(0, match.endedAt - match.startsAt), fighters };
+    match.result = { match_id: match.id, mode: match.mode, arena: match.arena.id, arena_name: match.arena.name, winner, winning_team: match.teams[winner], reason, ...(match.friendly ? { friendly: true } : {}), ...(match.practice ? { practice: match.practice.skill } : {}), ...(match.field ? { field: field.summary(match) } : {}), ...(run ? { gauntlet: run } : {}), duration_ms: Math.max(0, match.endedAt - match.startsAt), fighters };
     tell(match, 'pvp_result', { ...match.result, exit_in: RESULT_EXIT_MS });
     if (match.field) field.rewards(match);
     // A fighter who went home before the end still hears how it came out.
@@ -548,27 +581,43 @@ export function createPvpRuntime(world, opts = {}) {
       const p = live(world, id);
       if (p && p.pvpMatchId !== match.id) send(p, 'pvp_match_end', endFrame(match, p));
     }
+    // Nobody reads the results in the place of a fighter who is away: they hear how it came out when they are back.
+    for (const id of match.hunters) if (absent.get(id)?.pvpMatchId === match.id) sendHome(match, absent.get(id));
     settle(match);
   };
   const endFrame = (match, p, extra = {}) => ({
-    match_id: match.id, winner: match.winner ?? null, won: match.winner === teamOf(match, p.id) && !match.deserters.has(p.id), reason: match.reason || 'complete',
+    match_id: match.id, winner: match.winner ?? null, won: match.hunters.includes(p.id) && match.winner === teamOf(match, p.id) && !match.deserters.has(p.id), reason: match.reason || 'complete',
     hp: p.hp, max_hp: p.maxHp || 20, rating: p.pvpRating || DEFAULT_RATING, wins: p.pvpWins || 0, losses: p.pvpLosses || 0, log: normalizePvpLog(p.pvpLog), ...extra,
   });
-  /** Once the last fighter has gone home the coliseum is swept. */
+  /** Once the last fighter has gone home the coliseum is swept; whoever watched it to the end may read how it went first. */
   const settle = (match) => {
     if (match.finished || match.winner === undefined || match.hunters.some((id) => inMatch(match, id))) return;
+    if (match.result && match.watchers.size && now() < match.exitAt) return;
     match.finished = true;
+    for (const p of watch.watchersOf(match)) sendHome(match, p, 'over');
     matches.delete(match.id);
     for (const id of match.players) champions.delete(id);
   };
   /** Back to where they were when the match was made. */
   const sendHome = (match, p, reason) => {
+    if (p.pvpMatchId !== match.id) return;
+    if (p.away) {
+      // They went home when their connection was lost (hold): only the place kept for them is given up.
+      outcomes.set(p.id, { at: now(), charId: p.charId, frame: endFrame(match, p, { return_pose: p.pvpReturnPose, away: true, ...(match.practice ? { practice: true } : {}), ...(reason ? { reason } : {}) }) });
+      absent.delete(p.id);
+      p.pvpMatchId = null;
+      p.gone = true;
+      settle(match);
+      return;
+    }
+    const watched = !!p.pvpWatching;
     const previousZone = p.zone;
     const pose = p.pvpReturnPose;
     if (pose) Object.assign(p, pose);
     p.pvpPlacedAt = now();
     p.hp = Math.max(1, Math.min(p.maxHp || 20, p.pvpReturnHp || p.maxHp || 20));
     p.pvpMatchId = null;
+    p.pvpWatching = false;
     p.pvpTeam = null;
     p.pvpReturnPose = null;
     p.pvpReturnHp = null;
@@ -582,7 +631,8 @@ export function createPvpRuntime(world, opts = {}) {
     world.sendSnapshot(p);
     world.social.onZone(p, previousZone);
     world.persistPose(p, true);
-    send(p, 'pvp_match_end', endFrame(match, p, { return_pose: pose, ...(reason ? { reason } : {}) }));
+    send(p, 'pvp_match_end', endFrame(match, p, { return_pose: pose, ...(watched ? { watched } : {}), ...(reason ? { reason } : {}) }));
+    if (watched) { watch.gone(match, p); settle(match); return; }
     // Whoever is still reading how the duel went is told there will be no other.
     if (match.friendly && !match.practice && !match.field && match.winner !== undefined && !match.rematch) tell(match, 'pvp_again', { match_id: match.id, gone: true });
     settle(match);
@@ -604,6 +654,16 @@ export function createPvpRuntime(world, opts = {}) {
     return true;
   };
 
+  /** What a wound came of, for the results: a skill's id, or what else it was. */
+  const sourceOf = (extra) => extra.skill || extra.dot || (extra.pet ? 'pet' : extra.thorns ? 'thorns' : extra.sudden ? 'sudden' : extra.ranged ? 'shot' : 'weapon');
+  const tally = (map, key, damage) => {
+    const e = map.get(key) || { n: 0, hits: 0 };
+    e.n += damage;
+    e.hits++;
+    map.set(key, e);
+  };
+  /** The heaviest of what a fighter dealt, or took, first: [{ k, n, hits }], and `by` whom for what they took. */
+  const heaviest = (map, read) => [...map].map(([key, e]) => ({ ...read(key), n: Math.round(e.n), hits: e.hits })).filter((e) => e.n > 0).sort((a, b) => b.n - a.n).slice(0, 6);
   /**
    * A blow that has reached somebody, from a weapon, a skill or what a skill left behind: World 1 counts it, sees who
    * falls to it and tells the match. `by` is the id of whoever dealt it.
@@ -622,6 +682,11 @@ export function createPvpRuntime(world, opts = {}) {
         theirs.foes.add(by);
       }
       theirs.taken += damage;
+      const what = sourceOf(extra);
+      const self = by === target.id;
+      if (mine && !self) tally(mine.dealtBy, what, damage);
+      tally(theirs.hurtBy, `${self ? '' : by}|${what}`, damage);
+      if (!target.hp) theirs.felled = { by: self ? null : by, k: what, n: Math.round(damage) };
     }
     if (!target.hp && !target.pvpDead) {
       strikeOut(match, target, by);
@@ -785,7 +850,10 @@ export function createPvpRuntime(world, opts = {}) {
     for (const p of [...standing(match, 0), ...standing(match, 1)]) {
       const damage = Math.min(p.hp, Math.max(1, Math.ceil((p.maxHp || 20) * SUDDEN_STEP_SHARE * match.suddenN)));
       p.hp -= damage;
-      match.fighters.get(p.id).taken += damage;
+      const f = match.fighters.get(p.id);
+      f.taken += damage;
+      tally(f.hurtBy, '|sudden', damage);
+      if (!p.hp) f.felled = { by: null, k: 'sudden', n: damage };
       if (!p.hp) strikeOut(match, p);
       p.anim = p.hp ? 4 : 3;
       world.dirty.add(p.id);
@@ -803,6 +871,7 @@ export function createPvpRuntime(world, opts = {}) {
   /** Out before the end. The team fights on while anyone is left; when nobody is, the other team has it. */
   const walkOut = (session, match, reason) => {
     const team = teamOf(match, session.id);
+    if (match.gauntlet) gauntlet.left(match, session, reason);
     // Champions do not fight on for an empty house, and nobody is owed a result for leaving practice.
     if ((match.practice || match.field) && !match.hunters.some((id) => id !== session.id && inMatch(match, id))) {
       match.winner = 1 - team;
@@ -832,9 +901,60 @@ export function createPvpRuntime(world, opts = {}) {
     if (wasUp) tell(match, 'pvp_out', { match_id: match.id, id: session.id, reason });
   };
   const stepOut = (session, match, reason) => {
-    if (match.winner !== undefined) sendHome(match, session);
+    if (match.winner !== undefined || session.pvpWatching) sendHome(match, session, session.pvpWatching ? reason : undefined);
     else walkOut(session, match, reason);
   };
+  /**
+   * A fighter's connection is lost with the match still open: somebody stands in their place, where they were, for as
+   * long as their seat is kept. The hunter themself is put back where they came from, so that is what is saved.
+   */
+  function hold(match, session) {
+    const id = session.id;
+    if (match.field) field.acted(match, session);
+    const { ws, interest, ...rest } = session;
+    const stand = { ...rest, ws: null, interest: new Map(), away: true, awayUntil: now() + SEAT_KEPT_MS, move: 0, anim: session.pvpDead ? 3 : 0, act: null, block: false };
+    absent.set(id, stand);
+    Object.assign(session, session.pvpReturnPose || {});
+    session.hp = Math.max(1, Math.min(session.maxHp || 20, session.pvpReturnHp || session.maxHp || 20));
+    Object.assign(session, { pvpMatchId: null, pvpTeam: null, pvpReturnPose: null, pvpReturnHp: null, pvpDead: false, move: 0 });
+    tell(match, 'pvp_away', { match_id: match.id, id, for_ms: SEAT_KEPT_MS });
+    return true;
+  }
+  /** Whether somebody stands in a hunter's place in the match `other` is in: nobody there is to be told they are gone. */
+  const holds = (id, other) => !!absent.get(id) && absent.get(id).pvpMatchId === other?.pvpMatchId;
+  /** A hunter has joined World 1: if a place in a match is kept for them it is theirs again. World 1 then tells them of it (`resume`). */
+  function rejoin(session) {
+    const stand = absent.get(session.id);
+    if (!stand) return false;
+    const match = matches.get(stand.pvpMatchId);
+    // Another hunter of the same account has no part in it.
+    if (!match || over(match) || (stand.charId || stand.userId) !== (session.charId || session.userId)) {
+      if (match) stepOut(stand, match, 'disconnect');
+      absent.delete(session.id);
+      return false;
+    }
+    absent.delete(session.id);
+    for (const k of SEAT) if (stand[k] !== undefined) session[k] = stand[k];
+    Object.assign(session, { pvpPlacedAt: now(), pvpFreeStepUntil: 0, pvpStepReach: 0, pvpRaising: null, pvpProposalId: null, pvpQueued: null, move: 0, anim: session.pvpDead ? 3 : 0 });
+    world.dirty.add(session.id);
+    return true;
+  }
+  /** After the welcome: the match as it stands, for a hunter who is back in it; or how it came out without them. */
+  function resume(session) {
+    const match = matches.get(session.pvpMatchId);
+    if (!match) {
+      const o = outcomes.get(session.id);
+      outcomes.delete(session.id);
+      if (o && o.charId === session.charId && now() - o.at < OUTCOME_KEPT_MS) send(session, 'pvp_match_end', o.frame);
+      return false;
+    }
+    send(session, 'pvp_match_start', { ...startFrame(match, session), rejoin: true, ran_for: Math.max(0, now() - match.startsAt) });
+    skills.show(match, session.id);
+    if (match.field) field.state(match, now(), session.id);
+    else shrines.show(match, session.id);
+    tell(match, 'pvp_back', { match_id: match.id, id: session.id });
+    return true;
+  }
   function leave(session) {
     const match = matches.get(session.pvpMatchId);
     if (!match) return cancel(session);
@@ -860,6 +980,24 @@ export function createPvpRuntime(world, opts = {}) {
     if (random() < 0.5) sides.reverse();
     return begin(mode, ...sides, { friendly: true, practice: { skill, who } });
   }
+  /** A hunter must be free for a match with the champions; being on a list for a real one does not stop them. */
+  const free = (session) => {
+    if (!session.userId || session.guest) throw new ProtocolError('auth', 'Sign in to enter the Colosseum.');
+    if (session.pvpProposalId) throw new ProtocolError('pvp_practice', 'Answer the match you were offered first.');
+    if (session.pvpMatchId || busy(session)) throw new ProtocolError('pvp_state', 'Finish what you are doing first.');
+    if (!fit(session)) throw new ProtocolError('pvp_state', 'Get back on your feet first.');
+    if (now() - (session.pvpPracticeAt ?? -PRACTICE_GAP_MS) < PRACTICE_GAP_MS) throw new ProtocolError('pvp_practice', 'Wait a moment before the next match.');
+  };
+  /** One bout of the Gauntlet (server/pvpGauntlet.js): the champion, the coliseum and the measure its card names. */
+  function gauntletBout(session, bout, run) {
+    free(session);
+    admit([session], session);
+    if (champions.size >= CHAMPIONS_MOST) throw new ProtocolError('pvp_practice', 'The champions are all out on the sand. Try again in a minute.');
+    session.pvpPracticeAt = now();
+    const c = makeChampion(championById(bout.champion), measureOf([session]), bout.skill, bout.health);
+    champions.set(c.id, c);
+    return begin('1v1', [session], [c], { friendly: true, practice: { skill: bout.skill, who: bout.champion }, gauntlet: run, arena: arenaById(bout.arena) });
+  }
   /**
    * Ask for a practice match: { mode, skill, who }, `who` the champion to fight in a 1v1. A hunter alone goes straight in, on a list or not;
    * a party is asked first, as before any match.
@@ -867,12 +1005,8 @@ export function createPvpRuntime(world, opts = {}) {
   function practice(session, msg = {}) {
     const mode = String(msg.mode || '1v1');
     if (!PVP_BRACKETS.includes(mode)) throw new ProtocolError('pvp_mode', 'Choose 1v1, 2v2, or 3v3.');
-    if (!session.userId || session.guest) throw new ProtocolError('auth', 'Sign in to enter the Colosseum.');
-    if (session.pvpProposalId) throw new ProtocolError('pvp_practice', 'Answer the match you were offered first.');
-    if (session.pvpMatchId || busy(session)) throw new ProtocolError('pvp_state', 'Finish what you are doing first.');
-    if (!fit(session)) throw new ProtocolError('pvp_state', 'Get back on your feet first.');
+    free(session);
     const t = now();
-    if (t - (session.pvpPracticeAt ?? -PRACTICE_GAP_MS) < PRACTICE_GAP_MS) throw new ProtocolError('pvp_practice', 'Wait a moment before the next match.');
     const wants = { skill: championSkill(msg.skill).id, who: mode === '1v1' ? championById(msg.who)?.id || null : null };
     const group = groupFor(mode, session);
     admit(group, session);
@@ -888,14 +1022,17 @@ export function createPvpRuntime(world, opts = {}) {
     }
     return confirm(session, proposal.id, true);
   }
-  /** Champions against champions, with nobody watching: how the classes are weighed (server/scripts/arena-balance.mjs). */
-  function exhibit(mode, sides, measure, skill) {
-    const drawn = sides.map((specs) => specs.map((spec) => {
-      const c = makeChampion(spec, measure, skill);
+  /**
+   * Champions against champions, with nobody watching: how the classes are weighed (server/scripts/arena-balance.mjs), and
+   * the Gauntlet's bouts (server/scripts/gauntlet-climb.mjs). `skill` and `health` are one for all, or one for each side.
+   */
+  function exhibit(mode, sides, measure, skill, health = null) {
+    const drawn = sides.map((specs, side) => specs.map((spec) => {
+      const c = makeChampion(spec, measure, [skill].flat()[Array.isArray(skill) ? side : 0], Array.isArray(health) ? health[side] : health);
       champions.set(c.id, c);
       return c;
     }));
-    return begin(mode, ...drawn, { friendly: true, practice: { skill, who: null } });
+    return begin(mode, ...drawn, { friendly: true, practice: { skill: [skill].flat()[0], who: null } });
   }
   /**
    * Straight into another from the results: back on the same list, a leader with the party that fought beside them; or,
@@ -903,12 +1040,27 @@ export function createPvpRuntime(world, opts = {}) {
    */
   function again(session) {
     const match = matches.get(session.pvpMatchId);
+    if (session.pvpWatching) throw new ProtocolError('pvp_state', 'You are watching this match.');
+    // Whoever watched comes along to the next one.
+    const crowd = match ? watch.watchersOf(match) : [];
+    const done = another(session, match);
+    const next = matches.get(session.pvpMatchId);
+    if (next && next !== match && !next.field) watch.follow(crowd, next);
+    return done;
+  }
+  function another(session, match) {
     if (!match || match.winner === undefined) throw new ProtocolError('pvp_state', 'Finish this battle first.');
     if (match.field) {
       const { mode, drill, difficulty, weather } = match.field;
       const side = session.pvpTeam;
       sendHome(match, session);
       return drill ? field.drill(session, { mode: mode.id, skill: difficulty, weather, side }) : field.enqueue(session, { mode: mode.id, side });
+    }
+    if (match.gauntlet) {
+      if (session.pvpProposalId) throw new ProtocolError('pvp_practice', 'Answer the match you were offered first.');
+      sendHome(match, session);
+      gauntlet.enter(session);
+      return true;
     }
     if (match.practice) {
       // The next one is with whoever is still there, once they have all asked; and against others, if the draw will have it.
@@ -946,11 +1098,18 @@ export function createPvpRuntime(world, opts = {}) {
     cancel(session);
     const match = matches.get(session.pvpMatchId);
     if (!match) return;
-    stepOut(session, match, 'disconnect');
+    if (over(match) || session.pvpWatching) stepOut(session, match, 'disconnect');
+    else hold(match, session);
   }
   function tick() {
     const t = now();
     for (const proposal of [...proposals.values()]) if (proposal.expiresAt <= t) releaseProposal(proposal);
+    for (const stand of [...absent.values()]) if (t >= stand.awayUntil) {
+      const match = matches.get(stand.pvpMatchId);
+      if (match) stepOut(stand, match, 'disconnect');
+      absent.delete(stand.id);
+    }
+    for (const [id, o] of outcomes) if (t - o.at >= OUTCOME_KEPT_MS) outcomes.delete(id);
     for (const match of [...matches.values()]) {
       if (match.winner === undefined) {
         if (match.practice || match.field) think(match, t);
@@ -958,7 +1117,10 @@ export function createPvpRuntime(world, opts = {}) {
         if (match.winner === undefined && match.field) field.tick(match, t);
         else if (match.winner === undefined) suddenDeath(match, t);
       } else if ((match.practice || match.field) && t < match.exitAt) think(match, t);
-      else if (t >= match.exitAt) for (const id of match.hunters) { const p = inMatch(match, id); if (p) sendHome(match, p); }
+      else if (t >= match.exitAt) {
+        for (const id of match.hunters) { const p = inMatch(match, id); if (p) sendHome(match, p); }
+        settle(match);
+      }
     }
     matchQueues();
     field.muster();
@@ -972,14 +1134,31 @@ export function createPvpRuntime(world, opts = {}) {
     partyQueued: (id) => [...queues.values()].some((queue) => queue.some((g) => g.ids.length > 1 && g.ids.includes(id))),
     unqueue: (p) => { if (p.pvpQueued) cancel(p); },
   });
+  const gauntlet = createGauntlet(world, {
+    now, send, spar: gauntletBout,
+    save: (p, more = {}) => {
+      if (world.persist && p.userId) void world.persist.saveCharacter(p.charId || p.userId, { pvp: { gauntlet: p.pvpGauntlet, ...more } }, { immediate: true }).catch((err) => console.warn('gauntlet record save', err?.message || err));
+    },
+  });
+  const watch = createWatch(world, {
+    matches, live, send, tell, now, random, over, busy, fit, startFrame, exhibit, sendHome, settle,
+    /** What everybody on the sand is under, and the shrines, for somebody who has just come. */
+    show: (match, id) => { skills.show(match, id); shrines.show(match, id); },
+  });
   const standings = createStandings(world, { now, send, ttl: opts.standingsTtlMs });
   return {
     enqueue, confirm, cancel, status, attack, cast, pet, roll, step, leave, again, practice, exhibit, disconnect, tick, queues, matches, proposals, champions, calls, standings: standings.show,
-    /** The champions in a hunter's match, to be shown to them as any other hunter is. */
+    /** The champions in a hunter's match, and whoever stands in for a fighter who is away: shown to them as any other hunter is. */
     company: (session) => {
       const match = matches.get(session.pvpMatchId);
-      return match?.practice || match?.field ? match.players.map((id) => champions.get(id)).filter(Boolean) : [];
+      return match ? match.players.map((id) => champions.get(id) || absent.get(id)).filter(Boolean) : [];
     },
+    /** A lost connection does not lose the match: the hunter's place is kept a while (`hold`), and is theirs again when they are back. */
+    holds, rejoin, resume, absent, seatMs: SEAT_KEPT_MS,
+    /** Watching a match, and cheering at it (server/pvpWatch.js). */
+    watch,
+    /** The Gauntlet (server/pvpGauntlet.js): ten champions in a row, the same for everybody each week. */
+    gauntlet,
     /** Glassfall Vale (server/pvpField.js): signing up, drilling, raising colours, the title worn, and how busy it is. */
     field,
   };

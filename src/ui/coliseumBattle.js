@@ -152,7 +152,7 @@ export function mountBattle(root, coliseum) {
         shrine.style.setProperty('--sc', powerColor(wake.power));
         shrine.style.top = `${Math.round(top + 8)}px`;
         shrine.classList.toggle('lit', wake.state === 'lit');
-        put(shrine, `${powerIcon(wake.power)}<div><b>${esc(power.name)}</b><small>${wake.state === 'lit' ? esc(power.line) : 'It is waking. Be first to reach it'}</small><i><em></em></i></div>`);
+        put(shrine, `${powerIcon(wake.power)}<div><b>${esc(power.name)}</b><small>${m.watching ? (wake.state === 'lit' ? 'Whoever reaches it first takes its power' : 'It is waking') : wake.state === 'lit' ? esc(power.line) : 'It is waking. Be first to reach it'}</small><i><em></em></i></div>`);
         const left = wake.left / wake.span;
         shrine.querySelector('em').style.transform = `scaleX(${(wake.state === 'lit' ? left : 1 - left).toFixed(3)})`;
       }

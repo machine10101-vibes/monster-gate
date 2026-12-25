@@ -365,7 +365,7 @@ export function grantDebugUnlock(progress, journal) {
   for (const m of MONSTERS) progress.data.seen[m.id] = true;
   progress.data.kills = { ...progress.data.kills };
   for (const m of MONSTERS) {
-    if (m.id === 'chicken') continue;
+    if (m.style === 'Passive') continue;
     progress.data.kills[m.id] = Math.max(progress.data.kills[m.id] | 0, 8);
   }
   progress.data.crafted = { ...progress.data.crafted };

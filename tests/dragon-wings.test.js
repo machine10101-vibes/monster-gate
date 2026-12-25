@@ -20,7 +20,8 @@ const field = () => ({
 const wingsOf = ({ parts }) => parts.wings.flat().map((shoulder, i) => ({ shoulder, joints: parts.wingJoints.flat(parts.wings[0] instanceof Array ? 1 : 0)[i], side: Math.sign(shoulder.position.x) }));
 const stand = (type) => {
   const m = new Monster(field(), type, 0, 0);
-  Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0 });
+  // One moment on his clock: he stretches his wings now and then as he stands.
+  Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0, phase: 0 });
   return m;
 };
 const run = (m, state, seconds, each = () => {}) => {
@@ -65,7 +66,7 @@ for (const [type, [wings, joints]] of Object.entries(DRAGONS)) {
     })));
     for (const w of seen) {
       const swing = Math.max(...w.map(([a, b]) => b - a));
-      assert.ok(swing > (type === 'volcanum' ? 0.2 : 0.5), `the joints only move ${swing.toFixed(2)}`);
+      assert.ok(swing > (type === 'volcanum' ? 0.35 : 0.5), `the joints only move ${swing.toFixed(2)}`);
       assert.ok(w.reduce((n, [a]) => n + a, 0) < -0.45, 'the tip hangs as the wing lifts');
     }
   });
@@ -85,7 +86,8 @@ test('the great dragons beat jointed wings in the air, and close them to dive', 
     assert.ok(high - low > 1.2, `${type} ${low.toFixed(2)} to ${high.toFixed(2)}`);
     m.t = 0;
     run(m, 'descend', 0.25);
-    assert.ok(joints[1].rotation.z * side < -0.4, `${type} folds to dive`);
+    // They close as a bat's do, flat, elbow back and wrist forward.
+    assert.ok(joints[0].rotation.y * side < -1 && joints[1].rotation.y * side > 1, `${type} folds to dive: ${joints.map((g) => (g.rotation.y * side).toFixed(2))}`);
   }
 });
 
@@ -94,15 +96,15 @@ test('Volcanum throws his wings wide open to roar', () => {
   m.t = 0;
   run(m, 'idle', 1);
   const list = wingsOf(m.model);
-  const bend = () => list[0].joints.reduce((n, g) => n + g.rotation.z * list[0].side, 0);
-  const folded = bend();
-  assert.ok(folded < -0.7, `folded where he stands: ${folded.toFixed(2)}`);
+  const shut = () => list[0].joints.reduce((n, g) => n + Math.abs(g.rotation.y), 0);
+  const folded = shut();
+  assert.ok(folded > 2, `folded where he stands: ${folded.toFixed(2)}`);
   m.roarT = 1.25;
   for (let i = 0; i < 36; i++) {
     m.roarT -= 1 / 60;
     m.animate(1 / 60, 30);
   }
-  assert.ok(bend() > folded + 0.4, `${folded.toFixed(2)} to ${bend().toFixed(2)}`);
+  assert.ok(shut() < folded - 1, `${folded.toFixed(2)} to ${shut().toFixed(2)}`);
 });
 
 test('a wing stretches on the way down and gives on the way up, the outer joint after the inner', () => {

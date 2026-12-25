@@ -20,7 +20,7 @@
  * ?mmo=1&mock=1&mockerr=name_taken shows the hunter-name prompt and stays final.
  */
 
-import { titleById } from '../data/battlefield.js';
+import { pvpTitle } from '../data/pvpTitles.js';
 import { lookOptions, cleanName as rosterCleanName, nameProblem } from '../systems/roster.js';
 import { CHARACTER_CREATE_COPY, characterCreateServerMessage } from '../content/characterCreate.js';
 import { mountChatResize } from '../ui/chatResize.js';
@@ -297,8 +297,8 @@ export function normalizePlayer(raw, fallbackY = 3) {
     zone: raw.zone != null ? String(raw.zone).slice(0, 32) : '',
     hp: clampNum(raw.hp, 0, MAX_HUNTER_HP, 20),
     maxHp: clampNum(raw.max_hp ?? raw.maxHp, 1, MAX_HUNTER_HP, 20),
-    // The title worn from Glassfall Vale: an id, or null for none. Left out of a patch that does not change it.
-    title: raw.title === undefined ? undefined : titleById(raw.title)?.id || null,
+    // The title worn from Glassfall Vale or the coliseums: an id, or null for none. Left out of a patch that does not change it.
+    title: raw.title === undefined ? undefined : pvpTitle(raw.title)?.id || null,
   };
 }
 
@@ -1397,7 +1397,9 @@ export class WorldView {
     if (!g?.hud || !row.remote?.ready) return null;
     const r = row.remote;
     let [sx, sy, vis] = g.screenOf(r.x, r.y + 2.2, r.z, true);
-    const d = Math.hypot(r.x - g.player.pos.x, r.z - g.player.pos.z);
+    // From the stands of the Colosseum names go by where the picture is, not by a hunter who is not on the sand.
+    const eye = (g.mmo?.coliseum?.spectating && g.mmo.coliseum.watching()) || g.player.pos;
+    const d = Math.hypot(r.x - eye.x, r.z - eye.z);
     const bubble = row.say && row.sayT > 0 ? `<i class="say">${escapeHtml(row.say)}</i>` : '';
     const mate = g.social?.isPartyMember?.(r.id, row.name);
     // In a match the name carries its team's colour and the health World 1 counts.
@@ -1406,7 +1408,7 @@ export class WorldView {
     // An opponent lost to sight is not given away by their name.
     if (fighter && g.mmo.coliseum.skills.hidden(id)) vis = false;
     const life = fighter && !fighter.out ? `<i class="col-plate"><em style="width:${Math.round(Math.max(0, Math.min(1, fighter.hp / (fighter.maxHp || 1))) * 100)}%"></em></i>` : '';
-    const worn = row.title && !fighter ? `<small>${escapeHtml(titleById(row.title)?.name || '')}</small>` : '';
+    const worn = row.title && !fighter ? `<small>${escapeHtml(pvpTitle(row.title)?.name || '')}</small>` : '';
     const plate = g.hud.plate(r.id, `${escapeHtml(row.name)}${worn}${life}${bubble}`, fighter ? `hunter col-t${fighter.team}` : mate ? 'hunter party' : 'hunter');
     if (plate) plate.dataset.pname = row.name;
     return { id: r.id, sx, sy, vis, d };

@@ -51,11 +51,11 @@ export function createArenaSkills(rules) {
     return e && e.until > now() ? e : null;
   };
   const share = (match, id, ...kinds) => Math.max(0, ...kinds.map((k) => has(match, id, k)?.v || 0));
-  const tellState = (match, id) => {
+  const tellState = (match, id, only = null) => {
     const t = now();
     const on = [];
     for (const [k, e] of sheet(match, id)) if (e.until > t) on.push([k, Math.round(e.until - t), ...(e.n ? [e.n] : [])]);
-    tell(match, 'pvp_state', { match_id: match.id, id, on });
+    tell(match, 'pvp_state', { match_id: match.id, id, on }, only);
   };
   /** Put a fighter under something: the stronger of two stays, and for as long as the longer. */
   const put = (match, id, kind, seconds, more = {}) => {
@@ -425,6 +425,8 @@ export function createArenaSkills(rules) {
     cast, pet, tick, give, has, share, weigh, answer, hiddenFrom,
     /** A new match: nobody is under anything. */
     begin: (match) => Object.assign(match, { states: new Map(), due: [], zones: [], pets: new Map() }),
+    /** For a hunter who is back in the match: what everybody in it is under. */
+    show: (match, to) => { for (const id of match.players) if (match.states.get(id)?.size) tellState(match, id, to); },
     /** A fighter who has fallen and risen is under nothing they were under before. What they cast is no readier for it. */
     clear: (match, id) => {
       const s = match.states.get(id);

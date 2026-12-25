@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { buildHumanoid, S } from './humanoid.js';
-import { buildFowl, buildButterfly, buildCow } from './creatures.js';
+import { buildFowl, buildButterfly } from './creatures.js';
 import { clamp, RNG, shade } from '../engine/voxel.js';
 import { ZONE, WATER_Y } from '../world/terrain.js';
 import { WEAVER_FACING } from '../world/weaverCorner.js';
+import { TANNER_FACING } from '../world/leatherShop.js';
 import { worldSeconds } from '../world/worldClock.js';
 
 /** Talk / F range. Matches Lira's stall so Mira is not tighter than the crate. */
@@ -18,8 +19,8 @@ function angDiff(a, b) {
 }
 
 /*
- * On World 1 every hunter must see the village alike: the same people standing in the same spots, the same cows
- * grazing the same corner of the pen, the same butterflies over the same flowers. So nothing here draws on the
+ * On World 1 every hunter must see the village alike: the same people standing in the same spots, the same
+ * butterflies over the same flowers. So nothing here draws on the
  * browser's own dice or clock. Each creature's whereabouts is worked out from the world clock
  * (src/world/worldClock.js) and its own fixed seed; folk turn to whichever hunter is nearest, local or not.
  */
@@ -99,6 +100,8 @@ const NPC_DEFS = [
   { id: 'otr_enchanter', name: 'Ysolde Runewright', title: 'Enchanting Trainer', spot: 'otr_enchanter', service: 'enchanter', yaw: 2.52, look: { skin: 0xe6c0a0, hair: 0x2a1a3a, hairStyle: 'long', tunic: 0x5a2a7a, sleeve: 0x8a5ab0, pants: 0x2a2038, boots: 0x1e1626, hat: 'hood', hatColor: 0x3a1a5a, belt: true, seed: 434, eye: 0xc27bff }, lines: ['Steel remembers what you teach it. Fire, frost, blood: I can show you how to bind them all.', 'Every enchantment costs gold to learn and a little more to bind. Open the Enchanting window from your Stats page.'] },
   // Oakhollow's Weaving Trainer: gives out the shears, and teaches patterns for gold as Weaving rises.
   { id: 'otr_weaver', name: 'Wilhelmina Weftwood', title: 'Weaving Trainer', spot: 'otr_weaver', service: 'weaver', yaw: WEAVER_FACING, look: { skin: 0xe2b08a, hair: 0xd8d0c4, hairStyle: 'long', tunic: 0xa84f6a, sleeve: 0xf0e4cc, pants: 0x5a4436, boots: 0x3a2a20, hat: 'cap', hatColor: 0xe58fb4, belt: true, seed: 436, eye: 0x5a7a4a }, lines: ['A sheep, a pair of shears and a dry afternoon. That is all any robe ever was, to begin with.', 'Spinning and weaving I give away. Patterns cost gold, because patterns are where the mistakes were made, and I made all of them.'] },
+  // Oakhollow's Leatherman Trainer, outside his shop: teaches blueprints for ranger and rogue leathers for gold.
+  { id: 'otr_tanner', name: 'Haldor Tawney', title: 'Leatherman Trainer', spot: 'otr_tanner', service: 'tanner', yaw: TANNER_FACING, look: { skin: 0xc68a5c, hair: 0x7a3a1c, hairStyle: 'short', beard: true, tunic: 0xd8c8a4, sleeve: 0xc8b68e, apron: 0x6b3a20, pants: 0x4a3222, boots: 0x2e1f16, bracer: true, belt: true, metal: 0xb9a06a, seed: 437, eye: 0x6a4a2a }, lines: ['Two hides to a side of leather. One hide teaches you patience, and the other one you keep.', 'Tanning I give away. Blueprints cost gold. There is a Strider cut for bows and a Prowler cut for knives, and nobody has ever thanked me for mixing them up.', 'Start with cows. They graze in Longacre and Eastleas, and there are a few in the pasture at Wend. They will not fight you. They will just look at you, and that is worse.'] },
   { id: 'dalla', name: 'Dalla', title: 'Item Merchant', spot: 'dalla', service: 'market', yaw: Math.PI, look: { skin: 0xe8b892, hair: 0x6a4428, tunic: 0x89652e, sleeve: 0xe9dfc8, pants: 0x40352c, boots: 0x30251b, belt: true, seed: 71 }, lines: ['Bring your gathered goods and monster parts for gold.'] },
   {
     id: 'guild',
@@ -116,6 +119,7 @@ const NPC_DEFS = [
       'Lira the alchemist sells healing draughts and spirit philters from her stall on the south road.',
       'Ysolde Runewright, on the cobbles south-west of the well, teaches enchanting. Blood, frost and lightning bound to your own blade.',
       'Wilhelmina Weftwood keeps a loom on the green behind the market stalls, above the pond. Ask her for a pair of shears, and she will have you in a robe of your own making.',
+      'Haldor Tawney has opened a leather shop on the west road, beside the ranger camp. He pays no gold for hides, but he will show a ranger or a rogue how to wear one.',
       'When the hunt starts to stick, press K. Warrior, Ranger, Mage, Paladin, and Rogue each keep three paths, and the same points raise your attributes.',
       'The board in the hall pins three bounties that pay gold and training. They rotate. Do not try to turn the same stack in twice.',
       'Hellspire and Dawnspire are still at war on the Endless Field. If you have the guild mark, ask me about the keeps.',
@@ -452,43 +456,6 @@ export class Fowl {
   }
 }
 
-export class Cow {
-  constructor(game, x, z, bounds) {
-    this.game = game;
-    this.bounds = bounds;
-    const built = buildCow();
-    this.model = built;
-    this.obj = built.root;
-    this.x = x;
-    this.z = z;
-    this.y = game.world.heightAt(x, z);
-    this.seed = seedOf(`cow:${Math.round(x * 10)}:${Math.round(z * 10)}`);
-    this.yaw = hash01(this.seed, 0, 4) * TAU;
-    this.phase = hash01(this.seed, 0, 5) * 10;
-    game.scene.add(this.obj);
-    this.obj.position.set(this.x, this.y, this.z);
-  }
-
-  update(dt, t, wt = worldSeconds()) {
-    // Grazing on the world clock: the same cow in the same corner of the pen on every screen.
-    const b = this.bounds;
-    const at = graze(this.seed, b.cx, b.cz, b.hx * 0.85, b.hz * 0.85, wt, { period: 11, walk: 4.5, speed: 0.5 });
-    const sp = at.moving ? 0.7 : 0;
-    this.x = at.x;
-    this.z = at.z;
-    this.yaw += angDiff(this.yaw, Math.atan2(at.dx, at.dz)) * Math.min(1, dt * 4);
-    this.y += (this.game.world.heightAt(this.x, this.z) - this.y) * Math.min(1, dt * 10);
-    this.obj.position.set(this.x, this.y, this.z);
-    this.obj.rotation.y = this.yaw;
-    const step = sp > 0.1 ? Math.sin(wt * 7 + this.phase) : 0;
-    this.model.parts.legs.forEach((leg, i) => {
-      leg.rotation.x = step * (i % 2 ? 0.35 : -0.35);
-    });
-    this.model.parts.head.rotation.y = Math.sin(wt * 0.8 + this.phase) * 0.15;
-    this.model.parts.tail.rotation.x = 0.4 + Math.sin(wt * 2 + this.phase) * 0.2;
-  }
-}
-
 export class Butterfly {
   constructor(game, x, z, color) {
     this.game = game;
@@ -525,10 +492,6 @@ export function createAmbient(game) {
   const rng = new RNG(31337);
   const npcs = NPC_DEFS.map((d) => new NPC(game, d));
   const fowl = [];
-  const cows = [];
-  for (const pen of game.world.cowPens || []) {
-    for (const spot of pen.spots) cows.push(new Cow(game, spot.x, spot.z, pen.bounds));
-  }
   const townsfolk = (game.world.townsfolk || []).map((p) => new NPC(game, p));
   const farmers = (game.world.farms || []).map((farm) => new NPC(game, {
     id: farm.id,
@@ -574,7 +537,7 @@ export function createAmbient(game) {
   }
   // Folk other builders add to the overworld, such as Captain Merrow on the Pirate Shore pier.
   const extraFolk = (game.world.extraFolk || []).map((p) => new NPC(game, p));
-  return { npcs: npcs.concat(farmers, townsfolk, tribeFolk, exchangeFolk, extraFolk), fowl, butterflies, cows };
+  return { npcs: npcs.concat(farmers, townsfolk, tribeFolk, exchangeFolk, extraFolk), fowl, butterflies };
 }
 
 /** Make the people of a realm the first time a hunter arrives (Falenstine's), and add them to the ambient crowd. */

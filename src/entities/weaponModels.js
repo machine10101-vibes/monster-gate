@@ -78,6 +78,8 @@ import { buildRelicModel } from './relicModels.js';
 import { RELIC_GEAR } from '../data/instanceRelics.js';
 import { grandHeld } from '../data/grandGear.js';
 import { GRAND_CAPE_MODELS, GRAND_NECK_MODELS, GRAND_REGALIA, GRAND_SHIELD_MODELS, GRAND_WEAPON_MODELS } from './grand/wardrobe.js';
+import { stalkerBySet } from '../data/rogueSets.js';
+import { slimSculpt } from './armorStalker.js';
 /** Weapons of the two great instances whose ids end in one of these. */
 const greatKinds = (...ends) => Object.keys(FORGED_GREAT).filter((id) => ends.some((e) => id.endsWith(e)));
 const relicKinds = type => RELIC_GEAR.filter(g => g.wtype === type).map(g => g.id);
@@ -1507,10 +1509,14 @@ export function buildQuiverModel(id) {
 const REGALIA = { ...PIT_REGALIA, ...TOMB_REGALIA, ...GREAT_REGALIA, ...GRAND_REGALIA };
 const regaliaCache = {};
 /** Whether a set's pieces are sculpted whole, and so stand further off the body than painted ones. */
-export const isRegalia = (setId) => Object.prototype.hasOwnProperty.call(REGALIA, setId || '');
+export const isRegalia = (setId) => Object.prototype.hasOwnProperty.call(REGALIA, stalkerBySet(setId)?.base || setId || '');
+/** A Stalker set's pieces are its monster's own, drawn in close (armorStalker.js): made once for each set and slot. */
+const slimCache = {};
 
 /** Monster trophies, or the sculpted armour itself, worn on one armour slot of a set (monsterTrophies.js, regalia.js). */
 export function buildTrophies(setId, slot) {
+  const stalker = stalkerBySet(setId);
+  if (stalker) return (slimCache[`${setId} ${slot}`] ||= buildTrophies(stalker.base, slot).map(({ at, r }) => ({ at, r: slimSculpt(r, at) })));
   if (Object.prototype.hasOwnProperty.call(REGALIA, setId)) return (REGALIA[setId][slot] || []).map(([at, sculpt], i) => ({ at, r: (regaliaCache[`${setId}${slot}${i}`] ||= sculpt()) }));
   return trophiesFor(KIT, setId, slot);
 }
