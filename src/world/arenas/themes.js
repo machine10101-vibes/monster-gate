@@ -17,6 +17,17 @@ import { BASALT, ICE, MOSSROCK, SANDSTONE, SLATE, SNOW } from './pieces.js';
 const TAU = Math.PI * 2;
 const pickOf = (pal, seed, k = 0.04) => (x, y, z) => jitter(pal[Math.floor(hash3(x, y, z, seed) * pal.length)], k, hash3(x, y, z, seed + 1));
 
+/** The benches: slabs of `stone` nine voxels long, a joint between each two, and here and there a cushion somebody left. */
+const bench = (stone, edging, cushions, seed) => (x, y, d, tier, edge) => {
+  const n = Math.floor((x + tier * 4) / 9);
+  const u = x + tier * 4 - n * 9;
+  if (edge) return u === 0 ? shade(edging(x, y, d), 0.8) : edging(x, y, d);
+  if (u === 0) return shade(stone(x, y, d), 0.68);
+  const pick = hash2(n, tier, seed);
+  if (tier >= 0 && pick > 0.72 && u > 1 && u < 8) return shade(cushions[Math.floor(pick * 97) % cushions.length], u === 2 || u === 7 ? 0.8 : 1);
+  return shade(stone(n * 3, tier, d >> 1), 0.9 + hash2(n, tier, seed + 1) * 0.2);
+};
+
 /* ---------------------------------------------------- the Grand Coliseum ---------------------------------------------------- */
 
 const sandBrick = masonry(SANDSTONE, 0xab8b58, 101, 9, 4);
@@ -32,7 +43,7 @@ const GRAND = {
   fire: 'ember', fireHex: 0xffa24a,
   wall: sandBrick,
   trim: marble,
-  seat: (x, y, d, tier, edge) => (edge ? marble(x, y, d) : shade(sandstone(x, y >> 1, d), tier % 2 ? 0.92 : 1)),
+  seat: bench(sandstone, marble, [0xb03a2e, 0x2f5fae, 0xc79a3a], 104),
   // Two storeys of open arches against the sky.
   back(x, y, d) {
     const h = y - 24;
@@ -100,7 +111,7 @@ const CRUCIBLE = {
   fire: 'ember', fireHex: 0xff7a2a,
   wall: blackBrick,
   trim: iron,
-  seat: (x, y, d, tier, edge) => (edge ? iron(x, y, d) : shade(basalt(x >> 1, y, d >> 1), tier % 2 ? 1.05 : 1.25)),
+  seat: bench((x, y, z) => shade(basalt(x, y, z), 1.25), iron, [0x7a2418, 0x5a4636], 114),
   back(x, y, d, kind) {
     const h = y - 24;
     if (h < 0) return basalt(x, y, d);
@@ -302,7 +313,7 @@ const GRAVE = {
   fire: 'grave', fireHex: 0x5affb0,
   wall: cryptBrick,
   trim: (x, y, z) => shade(slate(x, y, z), 1.28),
-  seat: (x, y, d, tier, edge) => (edge ? shade(slate(x, y, d), 1.35) : shade(slate(x >> 1, y, d >> 1), tier % 2 ? 0.95 : 1.1)),
+  seat: bench(slate, (x, y, z) => shade(slate(x, y, z), 1.35), [0x3c2a58, 0x2a4440], 154),
   back(x, y, d) {
     const h = y - 24;
     const u = ((x % 15) + 15) % 15 - 7;

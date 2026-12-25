@@ -21,11 +21,11 @@ const ridge = (i, scale, seed) => fbm(Math.cos((i / W) * TAU) * scale + seed, Ma
 /** Peaks set round the ring: the highest of them at `i`, and how far down its side this is. */
 function peaks(n, seed, low, high, steep) {
   const all = Array.from({ length: n }, (_, k) => ({ at: ((k + hash2(k, 1, seed) * 0.8) / n) * W, top: low + hash2(k, 2, seed) * (high - low), k: steep * (0.75 + hash2(k, 3, seed) * 0.5) }));
-  return (i) => {
-    let best = [-1, 0, 0];
-    for (const p of all) { const d = from(i, p.at); const y = p.top - Math.abs(d) * p.k; if (y > best[0]) best = [y, d, p.top]; }
-    return best;
-  };
+  const at = (i) => all.map((p) => { const d = from(i, p.at); return [p.top - Math.abs(d) * p.k, d, p.top]; });
+  const highest = (i) => at(i).reduce((a, b) => (b[0] > a[0] ? b : a));
+  /** Every one that stands at `i`, the lower ones nearer and so in front. */
+  highest.all = (i) => at(i).filter(([y]) => y > 0).sort((a, b) => a[2] - b[2]);
+  return highest;
 }
 const inside = (d, half) => Math.abs(d + 0.5) < half;
 
@@ -80,7 +80,8 @@ const PAINT = {
               const w = 1.1 + hash2(j >> 2, k, 414) * 1.4;
               if (Math.abs(q - x) < w && top - j < 40 + hash2(k, 2, 414) * 50) return blend([255, 168, 50], [190, 40, 8], (top - j) / 80);
             }
-            return blend(dim(rgb(0x2a1614), 0.8 + hash3(i >> 1, j >> 1, 0, 415) * 0.4), [150, 40, 14], clamp((j - top + 34) / 60) + (q < 0 ? 0.08 : 0));
+            // Black against the red of the sky, but for the rim.
+            return blend(dim(rgb(0x190c0c), 0.8 + hash3(i >> 1, j >> 1, 0, 415) * 0.5), [170, 52, 16], clamp((j - side + 5) / 12) + (q < 0 ? 0.07 : 0));
           }
         }
         return j < low ? blend(dim(rgb(0x1c0f10), 0.8 + hash3(i >> 1, j >> 1, 0, 417) * 0.5), [110, 26, 10], clamp(1 - j / 70) * 0.7 + (q < 0 ? 0.1 : 0)) : null;
@@ -90,7 +91,11 @@ const PAINT = {
   frostfang() {
     const ranges = [[peaks(38, 422, 58, 92, 1.2), 0x33557e, 0xd2e6f8, 9], [peaks(24, 421, 88, 138, 1.05), 0x35567f, 0x93b8dc, 12]];
     return (i) => {
-      const here = ranges.map(([set, stone, snow, rough]) => { const [y, d, top] = set(i); return { v: y + (ridge(i, 60, 423 + rough) - 0.5) * rough, d, top, stone, snow, cap: top * 0.16 + fbm(i * 0.17, rough, 425, 2) * 26 }; });
+      const here = ranges.flatMap(([set, stone, snow, rough]) => {
+        const crag = (ridge(i, 60, 423 + rough) - 0.5) * rough;
+        const drift = fbm(i * 0.17, rough, 425, 2) * 26;
+        return set.all(i).map(([y, d, top]) => ({ v: y + crag, d, top, stone, snow, cap: top * 0.16 + drift }));
+      });
       const field = 26 + ridge(i, 12, 428) * 30;
       return (j) => {
         if (j < field) return dim(rgb(0xa9c6e2), 0.84 + clamp((j - field + 9) / 9) * 0.2 + hash3(i >> 1, j >> 1, 0, 429) * 0.06);
@@ -170,7 +175,7 @@ export function paintSkyline(id, low) {
       const c = column(j);
       if (!c) break;
       const o = ((H - 1 - j) * W + i) * 4;
-      const [r, g, b] = blend(c, haze, 0.6 - j / 200);
+      const [r, g, b] = blend(c, haze, Math.max(0.6 - j / 200, 0.92 - j / 70));
       data[o] = r; data[o + 1] = g; data[o + 2] = b; data[o + 3] = 255;
     }
   }

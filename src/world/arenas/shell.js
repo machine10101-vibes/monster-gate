@@ -170,7 +170,7 @@ function sections(T, group, cut) {
     }
     if (gate) for (const s of [-1, 1]) slab(at, s < 0 ? -3.75 : 1.75, s < 0 ? -1.75 : 3.75, -0.75, 2.2, 5.75);
     if (kind === 'box') slab(at, -3, 3, -0.5, 0, PODIUM * PV);
-    slab(jointAt(k, 0.25), -0.95, 0.95, -0.95, 0.95, T.postTop ?? 4.5);
+    slab(jointAt(k, 0.25), -0.95, 0.95, -0.95, 0.95, 3.5);
   });
   const color = new THREE.Color();
   const mesh = cut.section(cells, (x, z) => {
@@ -180,7 +180,7 @@ function sections(T, group, cut) {
     const bright = Math.max(color.r, color.g, color.b, 1e-4);
     if (bright < SECTION_LEAST) color.multiplyScalar((SECTION_LEAST * (0.86 + 0.14 * (bright / SECTION_LEAST))) / bright);
     return [color.r, color.g, color.b];
-  });
+  }, true);
   mesh.name = 'coliseum-section';
   // What would shade it is the stone that has been cut away.
   mesh.receiveShadow = false;

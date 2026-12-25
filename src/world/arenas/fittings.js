@@ -55,6 +55,8 @@ function stirring(mat, time) {
 
 export function buildFittings(id, T, BAYS, bayAt, group, mats, time, cut = null) {
   const trim = (m) => (cut ? cut.trim(m) : m);
+  // Cloth goes whole when the wall it hangs on is cut away: half a banner is only a rag.
+  const whole = (m) => cut?.vanish(m, 'instanceMatrix[3].xyz') || m;
   const add = (mesh, receive = true) => { mesh.receiveShadow = receive; group.add(mesh); return mesh; };
   const bays = BAYS.map((kind, k) => ({ kind, at: bayAt(k) }));
 
@@ -70,7 +72,7 @@ export function buildFittings(id, T, BAYS, bayAt, group, mats, time, cut = null)
   const rods = [];
   const hung = (colour, spots) => {
     if (!spots.length) return;
-    const mat = trim(stirring(toonMaterial({ ...sheet(BANNER.w, BANNER.h, colour, BANNER.per), alphaTest: 0.5, side: THREE.DoubleSide }), time));
+    const mat = whole(stirring(toonMaterial({ ...sheet(BANNER.w, BANNER.h, colour, BANNER.per), alphaTest: 0.5, side: THREE.DoubleSide }), time));
     add(many(cloth, mat, spots.map((s) => ({ ...s, turn: Math.PI })), 'coliseum-banner')).castShadow = true;
     rods.push(...spots);
   };
@@ -79,7 +81,7 @@ export function buildFittings(id, T, BAYS, bayAt, group, mats, time, cut = null)
       : kind === `gate${team}` ? [-2.88, 2.88].map((x) => ({ at, x, y: 5.3, z: -0.62, s: 0.62 })) : [])));
   hung(lordCloth(T.cloth), bays.filter(({ kind }) => kind === 'box').map(({ at }) => ({ at, y: 3.2, z: -0.62, s: 0.98 })));
   const rod = new THREE.BoxGeometry(BANNER.w + 0.22, 0.1, 0.1);
-  add(many(rod, trim(toonMaterial({ color: 0xd8a53c })), rods, 'coliseum-rod'));
+  add(many(rod, whole(toonMaterial({ color: 0xd8a53c })), rods, 'coliseum-rod'));
 
   // Each gate its own front, its eyes in its team's light, and a deck to look down on.
   const carved = (parts, spots, name) => { for (const p of parts) add(many(p.geo, mats[p.kind] || mats.solid, spots, name), p.kind === 'solid').castShadow = p.kind === 'solid'; };
