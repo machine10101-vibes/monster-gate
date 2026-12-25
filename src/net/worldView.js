@@ -1507,6 +1507,8 @@ export class WorldView {
     if (this.status !== STATUS.online || (this.game?.logoutPosePending && !forLogout)) return;
     const p = this.game?.player;
     if (!p?.pos) return;
+    // On even footing the hunter shows other health than their own (src/data/evenFooting.js): that stays in the match.
+    const own = this.game.evenFooting?.maxHp ?? (Number.isFinite(p.maxHp) ? p.maxHp : 20);
     const pose = {
       x: p.pos.x,
       y: p.pos.y,
@@ -1523,8 +1525,8 @@ export class WorldView {
       sheath: p.sheathKind || null,
       look: localLook(this.game),
       armor: localArmor(this.game),
-      hp: Number.isFinite(p.hp) ? p.hp : 20,
-      max_hp: Number.isFinite(p.maxHp) ? p.maxHp : 20,
+      hp: Number.isFinite(p.hp) ? Math.min(p.hp, own) : 20,
+      max_hp: own,
       spirit_ratio: Number.isFinite(p.mana) && p.maxMana > 0 ? p.mana / p.maxMana : null,
       zone: zoneOf(this.game),
     };

@@ -145,8 +145,11 @@ export function createPvpRuntime(world, opts = {}) {
   const practising = (p) => { const m = matches.get(p.pvpMatchId); return !!m?.practice && !m.cup; };
   /** Somewhere a match cannot take a hunter from. Out of a practice match it can, and from watching one. */
   const busy = (p) => !!(p.riftRunId || p.charterActive || p.charterBusy || (p.pvpMatchId ? !(p.pvpWatching || practising(p)) : String(p.zone || '').startsWith('colosseum')));
-  /** On their feet; or they will be, once they are back from a practice match that felled them. */
-  const fit = (p) => (practising(p) ? p.pvpReturnHp ?? p.hp : p.hp) > 0;
+  /** On their feet; or they will be, once they are back from a practice match, or one that is over, that felled them. */
+  const fit = (p) => {
+    const m = matches.get(p.pvpMatchId);
+    return (practising(p) || (m && over(m)) ? p.pvpReturnHp ?? p.hp : p.hp) > 0;
+  };
   const inMatch = (match, id) => {
     const p = live(world, id);
     return p && p.pvpMatchId === match.id ? p : null;
@@ -487,7 +490,7 @@ export function createPvpRuntime(world, opts = {}) {
       match_id: match.id, mode: match.mode, team: p.pvpTeam, arena: match.arena.id, arena_name: match.arena.name, fighters,
       ...(match.friendly ? { friendly: true } : {}), ...(match.practice ? { practice: match.practice.skill } : {}), ...(match.even ? { even: true, skill_cap: match.even.cap } : {}),
       ...(match.gauntlet ? { gauntlet: { n: match.gauntlet.n, of: match.gauntlet.of, won: match.gauntlet.run.won, ms: match.gauntlet.run.ms } } : {}),
-      starts_in: Math.max(0, match.startsAt - t), ...(match.field ? { field: field.opening(match) } : { sudden_in: Math.max(1, match.suddenAt - t) }), ...(match.cup ? { cup: { round: match.cup.round, final: match.cup.final } } : {}), skills: true,
+      starts_in: Math.max(0, match.startsAt - t), ...(match.field ? { field: field.opening(match) } : { sudden_in: Math.max(1, match.suddenAt - t) }), ...(match.cup ? { cup: { round: match.cup.round, final: match.cup.final, n: match.cup.r + 1, of: match.cup.of } } : {}), skills: true,
       pose: { x: p.x, y: p.y, z: p.z, yaw: p.yaw }, hp: p.hp, max_hp: p.maxHp || 20,
     };
   }
@@ -550,7 +553,7 @@ export function createPvpRuntime(world, opts = {}) {
       const did = match.fighters.get(id);
       const log = recordPvpBattle(counted, {
         at: now(), mode: match.mode, arena: match.arena.id, won, points: rating - sheet.rating, kills: did.kills, dealt: did.dealt, ms: match.endedAt - match.startsAt,
-        foes: match.teams[1 - team].map(nameOf), mates: match.teams[team].filter((x) => x !== id).map(nameOf), friendly: match.friendly, left: match.deserters.has(id),
+        foes: match.teams[1 - team].map(nameOf), mates: match.teams[team].filter((x) => x !== id).map(nameOf), friendly: match.friendly, cup: !!match.cup, left: match.deserters.has(id),
       });
       match.points.set(id, { before: sheet.rating, after: rating });
       if (sheet.session) {
@@ -972,6 +975,7 @@ export function createPvpRuntime(world, opts = {}) {
   /** After the welcome: the match as it stands, for a hunter who is back in it; or how it came out without them. */
   function resume(session) {
     const match = matches.get(session.pvpMatchId);
+    cup.back(session);
     if (!match) {
       const o = outcomes.get(session.id);
       outcomes.delete(session.id);
@@ -1196,7 +1200,7 @@ export function createPvpRuntime(world, opts = {}) {
     },
   }, opts.cup);
   const watch = createWatch(world, {
-    matches, live, send, tell, now, random, over, busy, fit, startFrame, exhibit, sendHome, settle,
+    matches, live, send, tell, now, random, over, busy, fit, startFrame, exhibit, sendHome, leave, settle,
     /** What everybody on the sand is under, and the shrines, for somebody who has just come. */
     show: (match, id) => { skills.show(match, id); shrines.show(match, id); },
   });

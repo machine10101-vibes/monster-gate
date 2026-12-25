@@ -94,9 +94,9 @@ test('one hunter is enough: they are called, answer, and fight their way past th
   w.to(HOUR + CUP_EVERY_MS);
   w.pvp.tick();
   const names = [];
-  for (const [round, skill] of [['Quarter-final', 'easy'], ['Semi-final', 'even'], ['Final', 'hard']]) {
+  for (const [i, [round, skill]] of [['Quarter-final', 'easy'], ['Semi-final', 'even'], ['Final', 'hard']].entries()) {
     const start = w.last('pvp_match_start');
-    assert.deepEqual(start.cup, { round, final: round === 'Final' });
+    assert.deepEqual(start.cup, { round, final: round === 'Final', n: i + 1, of: 3 });
     assert.deepEqual([start.even, start.practice, start.max_hp], [true, skill, EVEN_HEALTH]);
     if (round === 'Final') assert.equal(start.arena, 'grand');
     names.push(start.fighters.find((f) => f.champion).name);
@@ -187,6 +187,57 @@ test('sixteen hunters fight four rounds, and only one is left', () => {
   assert.ok(w.cup.on.done);
   assert.equal(ids.filter((id) => w.p(id).pvpCup.won === 1).length, 1);
   assert.equal(ids.filter((id) => w.p(id).pvpCup.finals === 1).length, 2);
+});
+
+test('from the results of their own match a hunter may go and see the other, and is fetched when theirs begins', () => {
+  const w = hall({ names: ['ann', 'bea'] });
+  w.begin('ann', 'bea');
+  assert.throws(() => w.pvp.watch.watch(w.p('ann'), { id: w.match('bea').id }), refused('pvp_state', /Finish/), 'not out of a match that is still open');
+  w.settle('ann', true);
+  w.t += 3000;
+  w.pvp.watch.watch(w.p('ann'), { id: w.match('bea').id });
+  assert.equal(w.match('ann'), w.match('bea'));
+  assert.equal(w.p('ann').pvpWatching, true);
+  assert.equal(w.p('ann').maxHp, 200, 'in the stands with their own health');
+  assert.equal(w.cup.inCup(w.p('ann')), true);
+  w.rest();
+  assert.equal(w.match('ann').cup.round, 'Semi-final');
+  assert.deepEqual([w.p('ann').pvpWatching || false, w.p('ann').maxHp, w.p('ann').pvpOwnMax], [false, EVEN_HEALTH, 200]);
+  // Nor does having fallen keep anybody from it: they are on their feet again as soon as they leave the sand.
+  w.settle('bea', false);
+  assert.equal(w.p('bea').hp, 0);
+  w.t += 3000;
+  w.pvp.watch.watch(w.p('bea'), { id: w.match('ann').id });
+  assert.deepEqual([w.p('bea').pvpWatching, w.p('bea').hp, w.match('bea').id], [true, 150, w.match('ann').id]);
+});
+
+test('a hunter who comes back into the world reads at once how the Cup stands, and another of the same account does not', () => {
+  const w = hall({ names: ['ann', 'bea'] });
+  w.cup.ask(w.p('ann'), 'enter');
+  w.frames.length = 0;
+  w.pvp.resume(w.p('bea'));
+  assert.equal(w.got('pvp_cup', 'bea').length, 0, 'it is nothing to them');
+  w.pvp.resume(w.join('ann'));
+  assert.equal(w.last('pvp_cup').in, true);
+  const other = Object.assign(w.join('ann'), { charId: 'c-other', name: 'Other' });
+  w.frames.length = 0;
+  w.pvp.resume(other);
+  assert.equal(w.got('pvp_cup').length, 0);
+  // The one who is there takes the place that the account had put a name down for.
+  w.cup.ask(other, 'enter');
+  assert.deepEqual([w.last('pvp_cup').in, w.last('pvp_cup').names], [true, ['Other']]);
+});
+
+test('whoever wins with their last breath goes on to the next round all the same', () => {
+  const w = hall();
+  w.begin('ann');
+  w.settle('ann', true);
+  // As sudden death can end it: both are down, and one of them held out longest.
+  w.p().hp = 0;
+  w.p().pvpDead = true;
+  w.rest();
+  assert.equal(w.match().cup.round, 'Semi-final');
+  assert.deepEqual([w.p().hp, w.p().pvpDead || false], [EVEN_HEALTH, false]);
 });
 
 test('a hunter who walks out, or is not there when their next round is due, is out, and the bracket goes on', () => {

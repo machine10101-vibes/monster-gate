@@ -28,7 +28,7 @@ export function createCup(world, hall, { every = CUP_EVERY_MS, callMs = CUP_CALL
   let nextAt = null;
   /** The call before a Cup: { until, said } with whoever has answered. */
   let call = null;
-  let told = 0;
+  let toldOf = 0;
   let cup = null;
   let last = null;
 
@@ -39,26 +39,30 @@ export function createCup(world, hall, { every = CUP_EVERY_MS, callMs = CUP_CALL
     const p = live(id);
     return p && !p.away && (p.charId || p.userId) === charId ? p : null;
   };
-  const placeOf = (id) => (cup ? cup.places.findIndex((x) => x.id === id) : -1);
+  /** Whether it is this hunter who has signed up, and not another of the same account. */
+  const named = (p) => signed.get(p.id)?.charId === (p.charId || p.userId);
+  const placeOf = (p) => (cup ? cup.places.findIndex((x) => x.id === p.id && x.charId === (p.charId || p.userId)) : -1);
   /** Whether a hunter still has a tie to fight in the Cup that is on. */
   const inCup = (p) => {
-    const at = placeOf(p.id);
+    const at = placeOf(p);
     return at >= 0 && !cup.done && !cup.places[at].out;
   };
 
   /* ------------------------------------------------ what is told of it ------------------------------------------------ */
 
+  /** A place as it is told: not known yet is null, and nobody at all, where both who were due stayed away, -1. */
+  const told = (at) => (at === undefined ? null : at ?? -1);
   /** The bracket as every screen draws it. A tie is [a, b, winner, ms until it begins or null, the match or null]. */
   const bracket = () => cup && {
     id: cup.id, size: cup.size, hunters: cup.hunters, places: cup.places.map(({ id, name, cls, level, champion, out }) => ({ name, cls, ...(champion ? { champion } : { id, level }), ...(out ? { out } : {}) })),
-    rounds: cup.rounds.map((ties) => ties.map((x) => [x.a ?? null, x.b ?? null, x.w ?? null, x.dueAt && !x.match && x.w === undefined ? Math.max(0, x.dueAt - now()) : null, x.match && x.w === undefined ? x.match : null])),
+    rounds: cup.rounds.map((ties) => ties.map((x) => [told(x.a), told(x.b), told(x.w), x.dueAt && !x.match && x.w === undefined ? Math.max(0, x.dueAt - now()) : null, x.match && x.w === undefined ? x.match : null])),
   };
   const state = (p) => {
     const t = now();
-    const at = placeOf(p.id);
+    const at = placeOf(p);
     return {
-      begins_in: Math.max(0, beginsAt() - t), every, signed: signed.size, names: [...signed.values()].slice(0, CUP_MOST).map((s) => s.name), in: signed.has(p.id),
-      ...(call && signed.has(p.id) && !call.said.has(p.id) ? { call_ms: Math.max(0, call.until - t), call_span: callMs } : {}),
+      begins_in: Math.max(0, beginsAt() - t), every, signed: signed.size, names: [...signed.values()].slice(0, CUP_MOST).map((s) => s.name), in: named(p),
+      ...(call && named(p) && !call.said.has(p.id) ? { call_ms: Math.max(0, call.until - t), call_span: callMs } : {}),
       record: normalizeCup(p.pvpCup), on: bracket(), ...(at >= 0 ? { you: at } : {}),
       ...(!cup && last && t - last.at < LAST_KEPT_MS ? { last: { name: last.name, cls: last.cls, champion: last.champion, ms: t - last.at, hunters: last.hunters } } : {}),
     };
@@ -78,9 +82,9 @@ export function createCup(world, hall, { every = CUP_EVERY_MS, callMs = CUP_CALL
   function enter(p) {
     if (!p.userId || p.guest) throw new ProtocolError('auth', 'Sign in to enter the Colosseum.');
     hall.admit([p], p);
-    if (signed.has(p.id)) return true;
+    if (named(p)) return true;
     if (inCup(p)) throw new ProtocolError('pvp_cup', 'You are still in the Cup that is on.');
-    if (signed.size >= CUP_MOST) throw new ProtocolError('pvp_cup', `All ${CUP_MOST} places are taken. Try the next Cup.`);
+    if (signed.size >= CUP_MOST && !signed.has(p.id)) throw new ProtocolError('pvp_cup', `All ${CUP_MOST} places are taken. Try the next Cup.`);
     signed.set(p.id, { charId: p.charId || p.userId, name: p.name, cls: p.classId || null, at: now() });
     // Whoever signs up as it is being called need not be called.
     if (call && free(p) && fit(p)) ready(p);
@@ -97,13 +101,13 @@ export function createCup(world, hall, { every = CUP_EVERY_MS, callMs = CUP_CALL
     }
     if (!inCup(p)) return false;
     if (p.pvpMatchId && hall.matchOf(p.pvpMatchId)?.cup && hall.matchOf(p.pvpMatchId).winner === undefined) throw new ProtocolError('pvp_cup', 'Finish your match, or leave it.');
-    cup.places[placeOf(p.id)].out = true;
+    cup.places[placeOf(p)].out = true;
     tellAll();
     return true;
   }
   /** Called, and there. */
   function ready(p) {
-    if (!call || !signed.has(p.id)) throw new ProtocolError('pvp_cup', 'The Cup has not called you.');
+    if (!call || !named(p)) throw new ProtocolError('pvp_cup', 'The Cup has not called you.');
     if (!fit(p)) throw new ProtocolError('pvp_cup', 'Get back on your feet first.');
     if (!free(p)) throw new ProtocolError('pvp_cup', 'Finish what you are doing first.');
     hall.unqueue(p);
@@ -111,6 +115,8 @@ export function createCup(world, hall, { every = CUP_EVERY_MS, callMs = CUP_CALL
     show(p);
     return true;
   }
+  /** Back in the world: a hunter who has signed up, or has a place in the bracket, reads at once how it stands. */
+  const back = (p) => { if (named(p) || placeOf(p) >= 0) show(p); };
   const ask = (p, what) => (what === 'enter' ? enter(p) : what === 'ready' ? ready(p) : what === 'leave' ? leave(p) : (show(p), true));
 
   /** Free hunters hear that a Cup is coming once somebody has put their name down for it, and only then. */
@@ -215,7 +221,7 @@ export function createCup(world, hall, { every = CUP_EVERY_MS, callMs = CUP_CALL
     }
     const final = r === cup.rounds.length - 1;
     const crowds = [r ? cup.rounds[r - 1][i * 2] : null, r ? cup.rounds[r - 1][i * 2 + 1] : null].map((x) => x?.match && hall.matchOf(x.match)).filter(Boolean);
-    const match = hall.tie({ a, b, cup: { id: cup.id, r, i, round: roundName(cup.size, r), final }, arena: final ? arenaById('grand') : null });
+    const match = hall.tie({ a, b, cup: { id: cup.id, r, i, of: cup.rounds.length, round: roundName(cup.size, r), final }, arena: final ? arenaById('grand') : null });
     if (!match) return;
     tie.match = match.id;
     for (const m of crowds) hall.follow(m, match);
@@ -245,7 +251,7 @@ export function createCup(world, hall, { every = CUP_EVERY_MS, callMs = CUP_CALL
     else cup?.rounds.forEach((ties, r) => ties.forEach((tie, i) => { if (tie.w === undefined && !tie.match && tie.dueAt && t >= tie.dueAt) begin(r, i, tie); }));
     const at = beginsAt();
     if (signed.size && (!cup || cup.done)) {
-      if (told !== at && t >= at - CUP_TELL_MS) { told = at; announce(); }
+      if (toldOf !== at && t >= at - CUP_TELL_MS) { toldOf = at; announce(); }
       if (!call && t >= at - callMs) {
         call = { until: at, said: new Set() };
         tellAll();
@@ -257,5 +263,5 @@ export function createCup(world, hall, { every = CUP_EVERY_MS, callMs = CUP_CALL
     // The last one is not over yet: whoever has signed up waits for the one after.
     else if (signed.size) tellAll();
   }
-  return { ask, enter, leave, ready, state, inCup, over, tick, signed, get on() { return cup; }, get beginsAt() { return beginsAt(); }, last: () => last };
+  return { ask, back, enter, leave, ready, state, inCup, over, tick, signed, get on() { return cup; }, get beginsAt() { return beginsAt(); }, last: () => last };
 }

@@ -1,3 +1,5 @@
+import { spiritMana, staminaPool } from './combatStats.js';
+
 /**
  * Even footing: a match in which levels and gear are set aside. Everybody in it has the same health and strikes, wears
  * and hits as one and the same hunter would, whoever they are outside it; what is left is their class, their weapon's
@@ -9,6 +11,8 @@
 export const EVEN_LEVEL = 40;
 /** What a hunter of that level has. */
 export const EVEN_HEALTH = 20 + 10 * (EVEN_LEVEL - 1);
+export const EVEN_SPIRIT = 50 + spiritMana(EVEN_LEVEL);
+export const EVEN_STAMINA = 100 + staminaPool(EVEN_LEVEL);
 /** The great skills come with no level of their own; a hunter has the first of them by this one (src/data/skills.js). */
 const CROWN_LEVEL = 30;
 

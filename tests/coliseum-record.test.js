@@ -222,7 +222,9 @@ test('a thumb on the Colosseum\'s panels neither walks the hunter nor clicks the
 
 test('a call to arms, or word of a match, waits for the window to be closed; a challenge does not', () => {
   const notices = src('ui/coliseumNotices.js');
-  assert.match(notices, /const calling = [^;]*!coliseum\.game\?\.hud\?\.panelOpen;/);
+  assert.match(notices, /const wanted = [^;]*!coliseum\.game\?\.hud\?\.panelOpen;/);
   assert.match(notices, /const on = !!coliseum\.begun [^;]*!coliseum\.game\?\.hud\?\.panelOpen;/);
-  assert.equal(notices.match(/panelOpen/g).length, 2);
+  assert.match(notices, /const tell = !!coliseum\.cupSoon [^;]*!coliseum\.game\?\.hud\?\.panelOpen;/);
+  assert.match(notices, /const called = !!cup\?\.call && !quiet;/, 'nor does the Cup\'s call');
+  assert.equal(notices.match(/panelOpen/g).length, 3);
 });

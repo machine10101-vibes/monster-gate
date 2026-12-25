@@ -78,7 +78,8 @@ export function createWatch(world, hall) {
     if (t - (p.pvpWatchAt ?? -WATCH_GAP_MS) < WATCH_GAP_MS) throw new ProtocolError('pvp_watch', 'Wait a moment before the next match.');
     if (p.pvpProposalId) throw new ProtocolError('pvp_watch', 'Answer the match you were offered first.');
     const from = matches.get(p.pvpMatchId);
-    if (from && !p.pvpWatching) throw new ProtocolError('pvp_state', 'Finish what you are doing first.');
+    // Whoever is only reading how their own match went may go straight up into the stands.
+    if (from && !p.pvpWatching && !over(from)) throw new ProtocolError('pvp_state', 'Finish what you are doing first.');
     if (!from && hall.busy(p)) throw new ProtocolError('pvp_state', 'Finish what you are doing first.');
     if (!hall.fit(p)) throw new ProtocolError('pvp_state', 'Get back on your feet first.');
     p.pvpWatchAt = t;
@@ -86,7 +87,8 @@ export function createWatch(world, hall) {
     if (match && match === from) return true;
     if (!match || !open(match, p)) throw new ProtocolError('pvp_watch', 'That match is over.');
     if (match.watchers.size >= WATCHERS_MOST) throw new ProtocolError('pvp_watch', 'The stands are full.');
-    if (from) hall.sendHome(from, p, 'moved');
+    if (from && !p.pvpWatching) hall.leave(p);
+    else if (from) hall.sendHome(from, p, 'moved');
     seat(match, p);
     return true;
   }

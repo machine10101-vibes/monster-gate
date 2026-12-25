@@ -4,13 +4,13 @@ import { el, esc, mmss, picture, put, text } from './coliseumBits.js';
 import { championMark, eyeIcon } from './coliseumIcons.js';
 
 /** What kind of match somebody may watch, in a few words. */
-export const kindName = (m) => ({ ranked: 'Ranked match', duel: 'Friendly duel', gauntlet: m.bout ? `Gauntlet, bout ${m.bout} of ${m.of}` : 'Gauntlet', practice: 'Practice', show: "Champions' bout" })[m.kind] || 'Match';
+export const kindName = (m) => ({ cup: m.round ? `Colosseum Cup, ${m.round.toLowerCase()}` : 'Colosseum Cup', ranked: 'Ranked match', duel: m.even ? 'Duel on even footing' : 'Friendly duel', gauntlet: m.bout ? `Gauntlet, bout ${m.bout} of ${m.of}` : 'Gauntlet', practice: 'Practice', show: "Champions' bout" })[m.kind] || 'Match';
 
 const listed = (names) => (names.length < 2 ? names[0] || 'A hunter' : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 /** What a hunter out in the world is told when a match begins. */
 export function begunLine({ mode, kind, names }) {
   const [a, b] = names;
-  return { title: a.length < 2 ? `${listed([...a, ...b])} are fighting` : `${listed(a)} fight ${listed(b)}`, line: kind === 'duel' ? 'A friendly duel in the Colosseum.' : `A ranked ${mode} in the Colosseum.` };
+  return { title: a.length < 2 ? `${listed([...a, ...b])} are fighting` : `${listed(a)} fight ${listed(b)}`, line: kind === 'cup' ? 'A match of the Colosseum Cup.' : kind === 'duel' ? 'A friendly duel in the Colosseum.' : `A ranked ${mode} in the Colosseum.` };
 }
 
 /** Whether a hunter may go and watch now: { ok, note }. Watching asks no level of anybody. World 1 has the last word (server/pvpWatch.js). */
