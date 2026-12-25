@@ -29,7 +29,7 @@ function box(root) {
 const BROOD = { slime: () => buildSlime('green'), voidslime: () => buildSlime('purple'), boar: buildBoar, wraith: buildWraith };
 
 test('each is a body of its own that can flash, and stands about where the old one stood', () => {
-  const SIZE = { slime: [[1.1, 1.45], [0.85, 1.15]], voidslime: [[1.2, 1.55], [1, 1.35]], boar: [[0.8, 1.1], [1.2, 1.5]], wraith: [[0.8, 1.3], [1.7, 2.5]] };
+  const SIZE = { slime: [[1.1, 1.45], [0.85, 1.15]], voidslime: [[1.2, 1.55], [1, 1.35]], boar: [[0.8, 1.1], [1.2, 1.5]], wraith: [[1, 1.45], [2.2, 2.8]] };
   for (const [id, build] of Object.entries(BROOD)) {
     const m = build();
     assert.ok(m.root.isObject3D && m.parts.body, id);
@@ -150,7 +150,7 @@ test('its eyes and what grows on it go where the skin under them goes', () => {
 });
 
 test('struck down, a slime is a puddle and a wraith an empty shroud, lying on the ground', () => {
-  for (const [type, high] of [['slime', 0.62], ['voidslime', 0.7], ['wraith', 0.78]]) {
+  for (const [type, high] of [['slime', 0.62], ['voidslime', 0.7], ['wraith', 0.85]]) {
     const m = live(type, 2.6, { before: (o) => Object.assign(o, { dead: true, deadT: 0, deadFlags: {}, deadSide: 1, hvy: 0, loot: [1] }) });
     const b = box(m.obj);
     assert.ok(b.min.y > -0.06 && b.min.y < 0.1, `${type} lies at ${b.min.y.toFixed(3)} m`);

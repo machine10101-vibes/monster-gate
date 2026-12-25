@@ -39,7 +39,7 @@ Branch `claude/monster-visuals-179820205124035`, on top of the Giant Budge Drago
 ## 5. Gate Wraith
 - `src/entities/wraithForm.js`, `src/entities/wraith.js`, `src/entities/rags.js`: a torn shroud in tiers with a skull in the
   dark of its hood, burning eyes, a jaw that drops, clawed hands in broken shackles, a shard of the Gate at its throat and
-  runes down its front. 45,200 triangles in 41 pieces (was one).
+  runes down its front. 48,200 triangles in 41 pieces (was one).
 - Drifts with its rags a little behind it, each strip on springs of its own; leans after whoever it hunts; rears up with
   its arms over its head; swoops with both hands before it; is flung back by a blow; dies as an empty shroud coming down.
 - Its purple glow while it gathers itself is dimmer than it was: at the old strength the darker robe went flat purple.

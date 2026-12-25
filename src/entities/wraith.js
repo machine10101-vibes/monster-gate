@@ -9,7 +9,7 @@ import { blowShape, clamp, ease, lerp, ramp, soon, spring } from './beastMoves.j
  * in the air and drifts, its rags always a little behind it; rears up with its arms spread to gather itself; and comes
  * down with both hands raking across one another.
  */
-const U = 0.05;
+const U = WRAITH.unit;
 const { sin, cos, max, min, PI, abs } = Math;
 
 export function buildWraith() {

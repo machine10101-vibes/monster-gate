@@ -5,19 +5,19 @@ import { GLOW } from './piratePaint.js';
 /**
  * The Gate Wraith, carved in pieces: a tattered shroud with nobody under it but a skull in the dark of its hood and a pair
  * of long clawed hands, the shackles still on them, and at its throat a splinter of the Gate that will not let it go. One
- * unit is 0.05 m; +z is the way it faces. Every piece is carved about the joint it hangs from (src/entities/wraith.js).
+ * unit is 0.055 m; +z is the way it faces. Every piece is carved about the joint it hangs from (src/entities/wraith.js).
  */
 const { sin, cos, abs, floor, atan2, sqrt, PI, max } = Math;
 const K = 2.3;
 
 const ROBE = [0x07060f, 0x0d0a1c, 0x15102b, 0x20183d, 0x2e2453, 0x43366e];
-const CAPE = [0x0c0a17, 0x161225, 0x231d38, 0x342c4e, 0x4a4066, 0x665b82];
+const CAPE = [0x100a24, 0x1d143c, 0x2d2058, 0x413076, 0x594596, 0x7a64b6];
 const FRAY = [0x2c2547, 0x43396a, 0x62568e, 0x8b7eb4];
 const VOID = 0x06040f;
-const BONE = [0x3a3448, 0x5d566a, 0x86807e, 0xb3ab98, 0xd8d0b8, 0xf0ead6];
-const SKULL = [0x1a1626, 0x342d3f, 0x5c5358, 0x8d8375, 0xbdb196, 0xe2d8bc];
+const BONE = [0x4a4048, 0x7c7068, 0xada088, 0xd6caa8, 0xf2e8c8, 0xfffae4];
+const SKULL = [0x1a1626, 0x3a323f, 0x6a5f5c, 0xa0947e, 0xd2c6a6, 0xf4ead0];
 const IRON = [0x17161f, 0x272733, 0x3d3e4d, 0x5b5d6e, 0x858799];
-const GOLD = [0x4c3514, 0x7c5a22, 0xb08636, 0xdcb458, 0xf6de96];
+const GOLD = [0x5a3a08, 0x946212, 0xd0962a, 0xf8c84c, 0xffeea0];
 const RUNE = 0x9c66ff | GLOW;
 const EYE = 0x4fe6ff | GLOW;
 const HOT = 0xeaffff | GLOW;
@@ -58,17 +58,20 @@ function cloth(q, ramp, { n = 9, deep = 0.45, hem = null, cz = 0, more = 0, rune
 const chest = () => {
   const hem = torn(-0.6, 3.2, 8, 3);
   const body = loft('robe', 'y', [[-6.4, 0, 0, 3.9, 2.9, 3], [-3, 0, 0, 4.2, 3.1, 3.2], [1, 0, 0, 5, 3.4, 3.7], [4, 0, -0.2, 5, 3.2, 3.8], [6.4, 0, -0.4, 3.4, 2.7, 3.2], [7.4, 0, -0.4, 2.4, 2, 2.4]]);
-  const cape = less(loft('cape', 'y', [[-3.4, 0, 0, 7.6, 4.7, 5.4], [0, 0, -0.1, 7.7, 4.5, 5.2], [3, 0, -0.2, 7.3, 4.1, 4.8], [5.2, 0, -0.4, 5.4, 3.5, 4.2], [6.8, 0, -0.5, 3.6, 2.9, 3.4]], { hard: true }), hem);
+  const cape = less(loft('cape', 'y', [[-3.4, 0, 0, 9.2, 5, 5.9], [0, 0, -0.1, 9.3, 4.8, 5.7], [3, 0, -0.2, 8.9, 4.4, 5.2], [5.4, 0, -0.4, 7, 3.8, 4.6], [7, 0, -0.5, 4.4, 3.1, 3.8]], { hard: true }), hem);
   return carveEven({
-    K, box: [-9.4, 9.4, -7, 8.6, -7, 6.8], shell: 0.6, blend: 1, core: ROBE[1],
+    K, box: [-11, 11, -7, 9.2, -8, 7.2], shell: 0.6, blend: 1, core: ROBE[1],
     shapes: [
       body, cape,
-      ell('gold', [0, 2.4, 4.5], [1.5, 1.8, 0.8], { hard: true }),
-      ell('gem', [0, 2.4, 5], [0.86, 1.2, 0.62], { hard: true }),
-      ...links('chain', [1.3, 2.9, 4.6], [6, 4.4, 2.2], 1.3, 0.62),
+      ell('gold', [0, 2.4, 4.9], [1.9, 2.3, 0.8], { hard: true }),
+      ell('gem', [0, 2.4, 5.5], [1.16, 1.6, 0.62], { hard: true }),
+      ...links('chain', [1.7, 2.9, 5], [7, 4.6, 2.9], 1.4, 0.7),
+      // Cloth heaped on its shoulders.
+      path('cape', [[8.2, 3.2, 0], [6.4, 5.2, 1.8], [3.4, 5, 3.2], [0, 4.2, 3.6]], 1.5, 1),
+      path('cape', [[8.2, 3.2, 0], [6.2, 5.6, -2.6], [3, 7, -3.8], [0, 7.2, -4.2]], 1.5, 1.4),
     ],
     paint(q) {
-      if (q.tag === 'gem') return q.d > 0 ? 0 : abs(q.x) + abs(q.y - 2.4) * 0.7 < 0.36 ? HOT : RUNE;
+      if (q.tag === 'gem') return q.d > 0 ? 0 : abs(q.x) + abs(q.y - 2.4) * 0.6 < 0.5 ? HOT : RUNE;
       if (q.tag === 'gold' || q.tag === 'chain') return q.d > 0 ? 0 : toneAt(GOLD, lit(q, q.crease > 0.6 ? -0.2 : 0.06, { mottle: 0.36, size: 0.8 }));
       if (q.tag === 'cape') return cloth(q, CAPE, { n: 11, hem, deep: 0.5, more: 0.04 });
       return cloth(q, ROBE, { n: 9, deep: 0.35, more: -0.1 });
@@ -179,7 +182,7 @@ const fingers = () => carveForm({
     const at = (y, z, w = 1) => [x * (1 + w * 0.32), y * len, z * len];
     return [path('bone', [at(0.2, 0, 0), at(-1.9, 0.25, 0.5)], 0.42, 0.4, { hard: true }), path('bone', [at(-1.9, 0.25, 0.5), at(-3.7, -0.4, 0.9)], 0.42, 0.34, { hard: true }), path('claw', [at(-3.7, -0.4, 0.9), at(-5, -1.4), at(-5.7, -2.8)], 0.34, 0.08, { hard: true })];
   }),
-  paint: (q) => (q.d > 0 ? 0 : q.tag === 'claw' ? toneAt(SKULL, lit(q, -0.1 + q.shape.along(q.x, q.y, q.z) * -0.25)) : toneAt(BONE, lit(q, q.crease > 0.55 ? -0.24 : 0.1))),
+  paint: (q) => (q.d > 0 ? 0 : q.tag === 'claw' ? toneAt(BONE, lit(q, 0.06 - q.shape.along(q.x, q.y, q.z) * 0.3)) : toneAt(BONE, lit(q, q.crease > 0.55 ? -0.2 : 0.2))),
 });
 /** What is left of the chain that held it. */
 const chain = () => carveForm({
@@ -241,13 +244,13 @@ const ragB = rag([[-8, 0, 0, 0.7, 0.26, 0.26], [-4, 0, 0, 1.2, 0.3, 0.3], [0.6, 
 
 /** Where its joints are, in units: its breast over the ground, and everything else from what it hangs on. */
 export const WRAITH = {
-  chest: 27.5, head: [0, 7, 0.6], eyes: [0, 3.6, 3.3], jaw: [0, 1.7, 0.7], shoulder: [5.7, 4.2, 0], elbow: [0, -7.2, 0], wrist: [0, -9.2, 0], knuckle: [0, -2.1, 0], shackle: [0, 0, 1.4],
+  unit: 0.055, chest: 27.5, head: [0, 7, 0.6], eyes: [0, 3.6, 3.3], jaw: [0, 1.7, 0.7], shoulder: [6.4, 4, 0], elbow: [0, -7.2, 0], wrist: [0, -9.2, 0], knuckle: [0, -2.1, 0], shackle: [0, 0, 1.4],
   skirts: [[0, -5, 0], [0, -7.4, -0.3], [0, -7, -0.6]], ragLong: 5.6,
 };
 
 let form = null;
 export function wraithForm() {
-  return (form ||= joinForms([], 0.05, [
+  return (form ||= joinForms([], WRAITH.unit, [
     ['chest', chest], ['hood', hood], ['hood', skull], ['eyes', eyes], ['jaw', jaw], ['sleeveL', sleeve, { twin: 'sleeveR' }], ['cuffL', cuff, { twin: 'cuffR' }],
     ['handL', hand, { twin: 'handR' }], ['fingersL', fingers, { twin: 'fingersR' }], ['chain', chain], ['skirtA', skirtA], ['skirtB', skirtB], ['skirtC', skirtC], ['ragA', ragA], ['ragB', ragB],
   ]));
