@@ -138,8 +138,9 @@ test('every ranger and rogue set made from monster parts takes leather and plate
     assert.ok(isLeatherwork(g) && craftSkillOf(g) === 'leatherworking' && !madeAtForge(g));
     assert.ok(g.forgeXp > 0);
   }
-  // Cloth from the same monsters is untouched.
-  assert.ok(Object.keys(gearById('tigerclothhood').recipe).some((id) => id.endsWith('_bar')));
+  // Cloth from the same monsters is the loom's (tests/three-crafts.test.js): cloth in the recipe, and no bars either.
+  const hood = Object.keys(gearById('tigerclothhood').recipe);
+  assert.ok(hood.some((id) => id.endsWith('_cloth')) && !hood.some((id) => /_(bar|plate|leather)$/.test(id)));
 });
 
 test('a leatherworker makes monster armor with leather and plates; a smith without the skill cannot', () => {

@@ -17,7 +17,8 @@ const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const PARTS = ['morrowantler', 'gravebone', 'peathide', 'barrowbronze', 'shroudcloth', 'gravelight', 'houndfang', 'gloamchain'];
 const SETS = ['morrowgauntset', 'morrowgauntleather', 'morrowgauntcloth'];
 const RARE = ['morrowgauntscythe', 'morrowgauntring'];
-const morrow = GEAR.filter((g) => g.monster === 'morrowgaunt');
+// The monster's own rack and three sets; its slim rogue set is cut from one of them (tests/three-crafts.test.js).
+const morrow = GEAR.filter((g) => g.monster === 'morrowgaunt' && !g.stalker);
 const forged = morrow.filter((g) => !g.found);
 const glow = (m) => { let n = 0; for (let i = 0; i < m.data.length; i++) if (m.data[i] & (1 << 25)) n++; return n; };
 const solids = (m) => m.data.reduce((n, v) => n + (v ? 1 : 0), 0);
@@ -47,9 +48,9 @@ test('a full weapon rack and three armour sets are forged from those parts and t
   for (const g of forged) {
     assert.ok(g.id.startsWith('morrow'), g.id);
     assert.ok(!g.found && Object.keys(g.recipe).length > 0, `${g.id} is crafted`);
-    // Its own parts, and the metal every monster piece takes for its level: bars at the forge, or plates and leather for light armor.
+    // Its own parts, and the metal every monster piece takes for its level: bars at the forge, plates and leather for leather armor, cloth for cloth armor.
     const metal = barMetalFor(g.reqSmith);
-    const bar = g.light ? plateIdFor(metal.id) : metal.barId;
+    const bar = g.light ? plateIdFor(metal.id) : g.tailored ? Object.keys(g.recipe).find((k) => k.endsWith('_cloth')) : metal.barId;
     assert.ok(g.recipe[bar] > 0, `${g.id} takes ${bar}`);
     for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat) || mat === bar || (g.light && LEATHER_IDS.includes(mat)), `${g.id} needs ${mat}`);
   }

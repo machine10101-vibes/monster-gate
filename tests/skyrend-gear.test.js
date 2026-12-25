@@ -24,7 +24,8 @@ const RARE = ['skyrendglaive', 'skyrendeye'];
 const FACTOR = 1.04;
 // The round-2 monsters forged above Skyrend.
 const ABOVE = new Set(['quagmaw', 'grimthresh', 'cyclopsking', 'magmalord', 'greatsphinx', 'pittyrant', ...GRAND_TYPES, ...GREAT_TYPES]);
-const skyr = GEAR.filter((g) => g.monster === 'skyrend');
+// The monster's own rack and three sets; its slim rogue set is cut from one of them (tests/three-crafts.test.js).
+const skyr = GEAR.filter((g) => g.monster === 'skyrend' && !g.stalker);
 const forged = skyr.filter((g) => !g.found);
 const glow = (m) => { let n = 0; for (let i = 0; i < m.data.length; i++) if (m.data[i] & (1 << 25)) n++; return n; };
 
@@ -52,9 +53,9 @@ test('a full weapon rack and three armour sets are forged from those parts and t
   for (const g of forged) {
     assert.ok(g.id.startsWith('skyr'), g.id);
     assert.ok(!g.found && Object.keys(g.recipe).length > 0, `${g.id} is crafted`);
-    // Its own parts, and the metal every monster piece takes for its level: bars at the forge, or plates and leather for light armor.
+    // Its own parts, and the metal every monster piece takes for its level: bars at the forge, plates and leather for leather armor, cloth for cloth armor.
     const metal = barMetalFor(g.reqSmith);
-    const bar = g.light ? plateIdFor(metal.id) : metal.barId;
+    const bar = g.light ? plateIdFor(metal.id) : g.tailored ? Object.keys(g.recipe).find((k) => k.endsWith('_cloth')) : metal.barId;
     assert.ok(g.recipe[bar] > 0, `${g.id} takes ${bar}`);
     for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat) || mat === bar || (g.light && LEATHER_IDS.includes(mat)), `${g.id} needs ${mat}`);
   }

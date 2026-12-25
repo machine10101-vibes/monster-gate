@@ -23,7 +23,8 @@ const RARE = ['quagmawspear', 'quagmawlantern'];
 // Quagmaw is the second of three new den bosses above Velthra; only Grimthresh ranks above her.
 const ABOVE = ['grimthresh', 'cyclopsking', 'magmalord', 'greatsphinx', 'pittyrant', ...GRAND_TYPES, ...GREAT_TYPES];
 const FACTOR = 1.08;
-const quag = GEAR.filter((g) => g.monster === 'quagmaw');
+// The monster's own rack and three sets; its slim rogue set is cut from one of them (tests/three-crafts.test.js).
+const quag = GEAR.filter((g) => g.monster === 'quagmaw' && !g.stalker);
 const forged = quag.filter((g) => !g.found);
 const glow = (m) => { let n = 0; for (let i = 0; i < m.data.length; i++) if (m.data[i] & (1 << 25)) n++; return n; };
 const crafted = (g) => !g.found && Object.keys(g.recipe || {}).length > 0;
@@ -52,9 +53,9 @@ test('a full weapon rack and three armour sets are forged from those parts and t
   for (const g of forged) {
     assert.ok(g.id.startsWith('quag'), g.id);
     assert.ok(crafted(g), `${g.id} is crafted`);
-    // Its own parts, and the metal every monster piece takes for its level: bars at the forge, or plates and leather for light armor.
+    // Its own parts, and the metal every monster piece takes for its level: bars at the forge, plates and leather for leather armor, cloth for cloth armor.
     const metal = barMetalFor(g.reqSmith);
-    const bar = g.light ? plateIdFor(metal.id) : metal.barId;
+    const bar = g.light ? plateIdFor(metal.id) : g.tailored ? Object.keys(g.recipe).find((k) => k.endsWith('_cloth')) : metal.barId;
     assert.ok(g.recipe[bar] > 0, `${g.id} takes ${bar}`);
     for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat) || mat === bar || (g.light && LEATHER_IDS.includes(mat)), `${g.id} needs ${mat}`);
   }
@@ -74,7 +75,7 @@ test('a full weapon rack and three armour sets are forged from those parts and t
 
 // Armour values are small, so a plain x1.08 can round to Skyrend's x1.04: armour is also at least Velthra's + 2.
 test('every Quagmaw piece is the matching Velthra piece times 1.08, rounded up (armour at least two over), and strictly stronger', () => {
-  const velth = GEAR.filter((g) => g.monster === 'velthra' && crafted(g));
+  const velth = GEAR.filter((g) => g.monster === 'velthra' && !g.stalker && crafted(g));
   const setOf = { velthraset: 'quagmawset', velthraleather: 'quagmawleather', velthracloth: 'quagmawcloth' };
   let pairs = 0;
   for (const v of velth) {

@@ -11,7 +11,8 @@ import { GRAND_TYPES } from '../src/data/grandBosses.js';
 
 const PARTS = ['ironhideplate', 'colossusfur', 'varkarntusk', 'rubyfacet', 'veincrystal', 'beetleshell', 'beetletusk'];
 const SETS = ['varkarnset', 'varkarnleather', 'varkarncloth'];
-const vark = GEAR.filter((g) => g.monster === 'varkarn');
+// The monster's own rack and three sets; its slim rogue set is cut from one of them (tests/three-crafts.test.js).
+const vark = GEAR.filter((g) => g.monster === 'varkarn' && !g.stalker);
 
 test('Varkarn and the Tusk Beetles drop parts with models, and no finished gear', () => {
   for (const id of PARTS) {
@@ -50,9 +51,9 @@ test('a full weapon rack and three armour sets are forged from those parts and t
     assert.ok(g.id.startsWith('vark'), g.id);
     if (rare.has(g.id)) continue;
     assert.ok(!g.found && Object.keys(g.recipe).length > 0, `${g.id} is crafted`);
-    // Its own parts, and the metal every monster piece takes for its level: bars at the forge, or plates and leather for light armor.
+    // Its own parts, and the metal every monster piece takes for its level: bars at the forge, plates and leather for leather armor, cloth for cloth armor.
     const metal = barMetalFor(g.reqSmith);
-    const bar = g.light ? plateIdFor(metal.id) : metal.barId;
+    const bar = g.light ? plateIdFor(metal.id) : g.tailored ? Object.keys(g.recipe).find((k) => k.endsWith('_cloth')) : metal.barId;
     assert.ok(g.recipe[bar] > 0, `${g.id} takes ${bar}`);
     for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat) || mat === bar || (g.light && LEATHER_IDS.includes(mat)), `${g.id} needs ${mat}`);
   }

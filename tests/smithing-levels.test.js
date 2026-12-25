@@ -101,5 +101,7 @@ test('the forge and the catalog hide what Smithing cannot make yet, and the ledg
   assert.match(catalog, /pr\.smithKnown\(g\)/);
   const ledger = src('../src/admin/balance.js');
   assert.match(ledger, /'reqSmith', fields\.reqSmith/);
-  assert.match(ledger, /Smithing \$\{smithOf\(c\)\}/);
+  // The ledger names the craft that makes the piece (Smithing, Leatherworking, Weaving) beside its level.
+  assert.match(ledger, /CRAFTS\.smithing\)\[0\]\} \$\{smithOf\(c\)\}/);
+  assert.match(ledger, /smithing: \['Smithing', 'the forge'\]/);
 });

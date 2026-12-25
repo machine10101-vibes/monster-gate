@@ -60,7 +60,8 @@ test('each den forges a five-piece armour set and a shield from its own three ma
     }
     assert.equal(gearById(d.shield).slot, 'shield');
   }
-  assert.equal(SETS.filter((s) => ['cyclopsking', 'magmalord'].includes(s.monster)).length, 2, 'one set for each den');
+  assert.equal(SETS.filter((s) => ['cyclopsking', 'magmalord'].includes(s.monster) && s.tier === 'metal').length, 2, 'one forged set for each den');
+  assert.deepEqual(SETS.filter((s) => ['cyclopsking', 'magmalord'].includes(s.monster) && s.tier !== 'metal').map((s) => s.id), ['herdkingstalker', 'cindercruststalker'], 'and its slim rogue set');
   // The lava set is the deeper den's: every piece at least as strong as the cyclops piece for the same slot, and
   // both above every other monster's forged piece for that slot but those of the deeper dens that came after.
   const [cyc, magma] = DENS;
@@ -109,7 +110,7 @@ test('recipes take only the den\'s own materials and smithed bars (plates and le
   for (const d of DENS) {
     assert.ok(MONSTER_SMITH[d.boss] > 0);
     for (const id of d.parts) assert.ok(MATERIALS[id], `${id} is a material`);
-    const forged = GEAR.filter((g) => g.monster === d.boss && !g.found);
+    const forged = GEAR.filter((g) => g.monster === d.boss && !g.found && !g.stalker);
     assert.equal(forged.length, d.armor.length + 1 + Object.keys(d.weapons).length);
     for (const g of forged) {
       for (const mat of Object.keys(g.recipe)) assert.ok(d.parts.includes(mat) || (g.light ? /_(plate|leather)$/ : /_bar$/).test(mat), `${g.id} needs ${mat}`);

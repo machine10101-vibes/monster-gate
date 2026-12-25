@@ -10,11 +10,11 @@ import { craftHead, viewBox } from './weaving.js';
 
 const SKILL = 'leatherworking';
 const SHOWS = [['can', 'All I can craft'], ['ready', 'Ready to craft'], ['new', 'Not made yet'], ['all', 'Everything']];
-const KINDS = [['all', 'Every set'], ...CUT_LIST.map((c) => [c.id, `${c.role} (${c.name})`]), ['monster', 'Monster armor']];
+const KINDS = [['all', 'Every set'], ...CUT_LIST.map((c) => [c.id, `${c.role} (${c.name})`]), ['monster', 'Monster armor'], ['stalker', 'Monster armor, rogue (Stalker)']];
 /** Everything made at the bench: the trainer's Strider and Prowler sets, and the light sets made from monster parts. */
 const BENCH = GEAR.filter(isLeatherwork);
-/** The filter a piece falls under: the cut of its blueprint, or 'monster'. */
-const kindOf = (g) => blueprintById(g.pattern)?.cut || 'monster';
+/** The filter a piece falls under: the cut of its blueprint, a monster's slim rogue set ('stalker'), or 'monster'. */
+const kindOf = (g) => blueprintById(g.pattern)?.cut || (g.stalker ? 'stalker' : 'monster');
 /** How many cards to draw at a time; more come with "Show more". */
 const PAGE = 48;
 /** The trainer's name, wherever the menu sends a hunter to them. */
@@ -269,7 +269,7 @@ export function mountLeatherworking(body, game) {
     info.appendChild(el('h3', null, esc(g.name)));
     const tags = el('div', 'cf-tags');
     tags.appendChild(el('span', 'cf-pill', esc(SLOT_LABEL[g.slot])));
-    tags.appendChild(el('span', 'cf-pill', p ? `${CUTS[p.cut].role} set` : 'Ranger and rogue set'));
+    tags.appendChild(el('span', 'cf-pill', p ? `${CUTS[p.cut].role} set` : g.stalker ? 'Rogue set' : 'Ranger and rogue set'));
     tags.appendChild(reqPill(`Leatherworking ${g.reqSmith}`, pr.level(SKILL) >= g.reqSmith));
     if (p) tags.appendChild(reqPill(`${p.name} blueprint`, pr.knowsPattern(p.id)));
     else tags.appendChild(el('span', 'cf-pill', `From ${esc(monsterById(g.monster)?.name || 'monsters')}`));

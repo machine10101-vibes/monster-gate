@@ -1,14 +1,20 @@
 import { GOODS, LEVEL_SKILLS, xpForLevel } from '../data/gathering.js';
-import { SLOT_LABEL, setById } from '../data/catalog.js';
+import { GEAR, SLOT_LABEL, monsterById, setById } from '../data/catalog.js';
 import { gearReqs, reqText, unmetReqs } from '../data/gearReq.js';
-import { FURS, PATTERNS, SHEEP, SPINS, WEAVE_LIST, WOVEN_GEAR, patternById, patternGold, topCloth, wovenOf } from '../data/weaving.js';
+import { FURS, PATTERNS, SHEEP, SPINS, WEAVE_LIST, isLoomwork, patternById, patternGold, topCloth, wovenOf } from '../data/weaving.js';
 import { bonusText, flushThumbs, renderThumb, spinViewer } from './catalog.js';
 import { SPIN_STEP_MS, WEAVE_STEP_MS } from '../systems/craftWork.js';
 import { smithingDurationMs } from './smithingQueue.js';
 import { button, el, esc, goodChip, reqPill, tabRow } from './craft.js';
 
 const TAILOR_SHOWS = [['can', 'All I can sew'], ['ready', 'Ready to sew'], ['new', 'Not made yet'], ['all', 'Everything']];
-const TAILOR_KINDS = [['all', 'Everything'], ['cloth', 'Cloth'], ['fur', 'Fur'], ['cape', 'Capes and cloaks'], ['helm', 'Hats'], ['arms', 'Gloves']];
+const TAILOR_KINDS = [['all', 'Everything'], ['cloth', 'Cloth'], ['fur', 'Fur'], ['monster', 'Monster robes'], ['cape', 'Capes and cloaks'], ['helm', 'Hats'], ['arms', 'Gloves']];
+/** Everything sewn at the loom: the trainer's robes and furs, and the cloth sets made from monster parts. */
+const LOOM = GEAR.filter(isLoomwork);
+/** The filter a piece falls under: the kind of its pattern ('cloth' or 'fur'), or 'monster'. */
+const kindOf = (g) => patternById(g.pattern)?.kind || 'monster';
+/** How many cards to draw at a time; more come with "Show more". */
+const PAGE = 48;
 
 /** The level and its XP bar, as every craft menu shows them. */
 export function craftHead(pr, skill, name, line) {
@@ -37,10 +43,12 @@ export function viewBox(spec, keep) {
  * The Weaving menu, opened from the Weaving tile in the Skill Tree or from the Weaving Trainer. Three tabs:
  * - Spin: fleece into wool, one skein to the fleece.
  * - Weave: wool into cloth, and pelts with wool into fur.
- * - Tailor: robes, hats, gloves, cloaks and fur capes, each from a pattern the trainer has taught.
+ * - Tailor: robes, hats, gloves, cloaks and fur capes, each from a pattern the trainer has taught, and the cloth sets
+ *   mages wear that are made from monster parts, which need the parts and cloth but no pattern.
  */
 export function mountWeaving(body, game) {
-  const view = (game._weaveView ||= { tab: 'spin', spin: null, weave: null, kind: 'all', show: 'can', pick: null });
+  const view = (game._weaveView ||= { tab: 'spin', spin: null, weave: null, kind: 'all', show: 'can', pick: null, limit: PAGE });
+  view.limit ||= PAGE;
   let stopView = null;
   let cancelQueue = null;
   const keepView = (stop) => {
@@ -60,7 +68,7 @@ export function mountWeaving(body, game) {
     root.appendChild(craftHead(pr, 'weaving', 'Weaving', `Shear sheep for fleece, spin it into wool, weave the wool into cloth. Level ${lvl} works ${esc(topCloth(lvl).word.toLowerCase())} wool.`));
     const spins = Object.values(SPINS).reduce((n, r) => n + (pr.textileCan(r) > 0 ? 1 : 0), 0);
     const weaves = WEAVE_LIST.reduce((n, r) => n + (pr.textileCan(r) > 0 ? 1 : 0), 0);
-    const ready = WOVEN_GEAR.filter((g) => !pr.crafted(g.id) && !pr.craftLock(g)).length;
+    const ready = LOOM.filter((g) => !pr.crafted(g.id) && !pr.craftLock(g)).length;
     root.appendChild(tabRow([
       ['spin', 'Spin', spins ? 'Fleece ready to spin' : 'Fleece into wool'],
       ['weave', 'Weave', weaves ? `${weaves} ready to weave` : 'Cloth and fur'],
@@ -217,17 +225,20 @@ export function mountWeaving(body, game) {
     if (!lock) return { cls: 'ready', label: 'Ready to sew' };
     if (lock.startsWith('weave:')) return { cls: 'locked', label: `Weaving ${lock.slice(6)}` };
     if (lock === 'pattern') return { cls: 'locked', label: 'Need the pattern' };
-    return { cls: '', label: lock === 'full' ? 'Bag full' : `Need ${patternById(g.pattern).kind === 'fur' ? 'fur' : 'cloth'}` };
+    if (lock === 'full') return { cls: '', label: 'Bag full' };
+    // The first thing a piece is short of: a monster's parts, or the cloth or fur.
+    const lack = Object.keys(g.recipe).find((k) => pr.stockOf(k) < g.recipe[k]);
+    return { cls: '', label: `Need ${GOODS[lack]?.kind !== 'textile' ? 'monster parts' : kindOf(g) === 'fur' ? 'fur' : 'cloth'}` };
   };
 
   const paintTailor = (root, pr) => {
     const bar = el('div', 'cf-filters');
-    bar.appendChild(select('Kind', TAILOR_KINDS, view.kind, (v) => { view.kind = v; }));
-    bar.appendChild(select('Show', TAILOR_SHOWS, view.show, (v) => { view.show = v; }));
+    bar.appendChild(select('Kind', TAILOR_KINDS, view.kind, (v) => { view.kind = v; view.limit = PAGE; }));
+    bar.appendChild(select('Show', TAILOR_SHOWS, view.show, (v) => { view.show = v; view.limit = PAGE; }));
     root.appendChild(bar);
 
-    const inKind = (g) => view.kind === 'all' || g.slot === view.kind || patternById(g.pattern).kind === view.kind;
-    const scope = WOVEN_GEAR.filter(inKind);
+    const inKind = (g) => view.kind === 'all' || g.slot === view.kind || kindOf(g) === view.kind;
+    const scope = LOOM.filter(inKind);
     const rank = (g) => ({ ready: 0, '': 1, done: 2, worn: 2, locked: 3 }[status(pr, g).cls]);
     const list = scope
       .filter((g) => (view.show === 'all' ? true : view.show === 'ready' ? status(pr, g).cls === 'ready' : view.show === 'new' ? pr.smithKnown(g) && !pr.crafted(g.id) : pr.smithKnown(g)))
@@ -241,7 +252,7 @@ export function mountWeaving(body, game) {
     const left = el('div', 'cf-listcol');
     left.appendChild(el('div', 'cf-count', list.length ? `${list.length} piece${list.length === 1 ? '' : 's'}` : ''));
     const grid = el('div', 'cf-grid cf-bows');
-    for (const g of list) {
+    for (const g of list.slice(0, view.limit)) {
       const s = status(pr, g);
       const card = el('button', `cf-card ${s.cls}${g.id === pick?.id ? ' sel' : ''}`);
       card.type = 'button';
@@ -261,6 +272,9 @@ export function mountWeaving(body, game) {
       };
       grid.appendChild(card);
     }
+    if (list.length > view.limit) {
+      grid.appendChild(button(`Show ${Math.min(PAGE, list.length - view.limit)} more`, { cls: 'cf-showmore', onClick: () => { view.limit += PAGE; paint(); } }));
+    }
     if (hidden.length) {
       const more = el('div', 'cf-card locked cf-more');
       more.appendChild(el('div', 'cf-card-img cf-more-img', '?'));
@@ -272,7 +286,7 @@ export function mountWeaving(body, game) {
     if (!list.length) {
       const d = el('div', 'cf-empty');
       d.appendChild(el('p', null, scope.some((g) => pr.smithKnown(g)) ? 'Nothing matches the filters.' : Number.isFinite(next) ? `The first of these opens at Weaving ${next}. Spin and weave to raise it.` : 'Nothing here.'));
-      d.appendChild(button('Clear filters', { onClick: () => { Object.assign(view, { kind: 'all', show: 'can' }); paint(); } }));
+      d.appendChild(button('Clear filters', { onClick: () => { Object.assign(view, { kind: 'all', show: 'can', limit: PAGE }); paint(); } }));
       left.appendChild(d);
     }
     left.appendChild(grid);
@@ -290,7 +304,11 @@ export function mountWeaving(body, game) {
     const tags = el('div', 'cf-tags');
     tags.appendChild(el('span', 'cf-pill', esc(SLOT_LABEL[g.slot])));
     tags.appendChild(reqPill(`Weaving ${g.reqSmith}`, pr.level('weaving') >= g.reqSmith));
-    tags.appendChild(reqPill(p.name, pr.knowsPattern(p.id)));
+    if (p) tags.appendChild(reqPill(p.name, pr.knowsPattern(p.id)));
+    else {
+      tags.appendChild(el('span', 'cf-pill', 'Mage set'));
+      tags.appendChild(el('span', 'cf-pill', `From ${esc(monsterById(g.monster)?.name || 'monsters')}`));
+    }
     if (!pr.crafted(g.id)) tags.appendChild(el('span', 'cf-pill', `${g.forgeXp} XP`));
     for (const r of gearReqs(g)) tags.appendChild(reqPill(`${r.label} ${r.level}`, (Number(pr.level(r.stat)) || 1) >= r.level));
     info.appendChild(tags);
@@ -327,12 +345,16 @@ export function mountWeaving(body, game) {
     return d;
   }
 
+  /** The cloth a monster's piece is sewn from, for the colour of the work in the hunter's hands. */
+  const clothOf = (g) => Object.keys(g.recipe).map((id) => id.replace(/_cloth$/, '')).find((id) => SHEEP[id]) || 'meadow';
+
   const sew = (g, acts, b) => {
     if (game.player?.dead || cancelQueue) return;
     const pr = game.progress;
     const before = pr.level('weaving');
     const units = Object.values(g.recipe).reduce((n, a) => n + (a | 0), 0);
-    cancelQueue = game.workQueue('sew', patternById(g.pattern).id, {
+    const p = patternById(g.pattern);
+    cancelQueue = game.workQueue('sew', p?.id || clothOf(g), {
       container: acts,
       label: `Sewing ${g.name}`,
       count: 1,

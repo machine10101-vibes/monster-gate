@@ -6,7 +6,7 @@ import { blankSkills, holdsSkill, normalizeSkillState, pathPoints, skillPointsEa
 import { PETS, normalizePets } from '../data/pets.js';
 import { MOUNTS, MOUNT_ORDER, mountBlock, normalizeMounts, isMountKind, mountGearId, mountOfGear, ownedMounts, settleMountGear } from '../data/mounts.js';
 import { bowXp, craftSkillOf, isFletchedBow } from '../data/bowyer.js';
-import { SPINS, WEAVER, WEAVES, isWovenGear } from '../data/weaving.js';
+import { SPINS, WEAVER, WEAVES, isLoomwork } from '../data/weaving.js';
 import { TANNER, TANS, isLeatherwork } from '../data/leather.js';
 import { PLATES_PER_BAR, plateIdFor } from '../data/plates.js';
 import { isPatternGear, learnCost, learnSkill, learnable } from '../data/patterns.js';
@@ -407,7 +407,7 @@ export class Progress {
     const madeXp = isFletchedBow(g) ? bowXp(g) : g.forgeXp;
     if (madeXp > 0) this.addXp(craftSkillOf(g), madeXp);
     this.save();
-    this.act(isFletchedBow(g) ? 'bow' : isWovenGear(g) ? 'tailor' : isLeatherwork(g) ? 'leather' : 'forge', 1, id);
+    this.act(isFletchedBow(g) ? 'bow' : isLoomwork(g) ? 'tailor' : isLeatherwork(g) ? 'leather' : 'forge', 1, id);
     if (g.slot === 'quiver') {
       if (!this.data.ammo && this.good('iron_arrow') > 0) this.data.ammo = 'iron_arrow';
       this.refillQuiver();

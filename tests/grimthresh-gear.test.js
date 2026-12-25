@@ -21,7 +21,8 @@ const PARTS = ['grimwicker', 'grimiron', 'grimrag', 'grimplume', 'grimember', 'g
 const SETS = ['grimthreshset', 'grimthreshleather', 'grimthreshcloth'];
 const RARE = ['grimthreshscythe', 'grimthreshlantern'];
 const FACTOR = 1.12;
-const grim = GEAR.filter((g) => g.monster === 'grimthresh');
+// The monster's own rack and three sets; its slim rogue set is cut from one of them (tests/three-crafts.test.js).
+const grim = GEAR.filter((g) => g.monster === 'grimthresh' && !g.stalker);
 const forged = grim.filter((g) => !g.found);
 const glow = (m) => { let n = 0; for (let i = 0; i < m.data.length; i++) if (m.data[i] & (1 << 25)) n++; return n; };
 /** The Velthra piece each Grimthresh piece answers: the same slot or weapon type in the matching set. */
@@ -59,9 +60,9 @@ test('a full weapon rack and three armour sets are forged from those parts and t
   for (const g of forged) {
     assert.ok(g.id.startsWith('grim'), g.id);
     assert.ok(!g.found && Object.keys(g.recipe).length > 0, `${g.id} is crafted`);
-    // Its own parts, and the metal every monster piece takes for its level: bars at the forge, or plates and leather for light armor.
+    // Its own parts, and the metal every monster piece takes for its level: bars at the forge, plates and leather for leather armor, cloth for cloth armor.
     const metal = barMetalFor(g.reqSmith);
-    const bar = g.light ? plateIdFor(metal.id) : metal.barId;
+    const bar = g.light ? plateIdFor(metal.id) : g.tailored ? Object.keys(g.recipe).find((k) => k.endsWith('_cloth')) : metal.barId;
     assert.ok(g.recipe[bar] > 0, `${g.id} takes ${bar}`);
     for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat) || mat === bar || (g.light && LEATHER_IDS.includes(mat)), `${g.id} needs ${mat}`);
   }

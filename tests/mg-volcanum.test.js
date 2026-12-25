@@ -38,7 +38,7 @@ test('Volcanum drops forge a full weapon and armor set above dusk', () => {
     assert.ok(g.recipe, g.id);
     const metal = barMetalFor(g.reqSmith);
     const bought = g.light ? [plateIdFor(metal.id), ...LEATHER_IDS] : [metal.barId];
-    for (const part of Object.keys(g.recipe)) assert.ok(ids.has(part) || bought.includes(part), `${g.id} uses ${part}`);
+    for (const part of Object.keys(g.recipe)) assert.ok(ids.has(part) || bought.includes(part) || (g.tailored && part.endsWith('_cloth')), `${g.id} uses ${part}`);
   }
   for (const id of HELD) {
     const g = gearById(id);

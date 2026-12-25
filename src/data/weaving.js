@@ -6,6 +6,7 @@
  *   weave the wool ->  cloth       (the Weaving menu, Weave)
  *   monster pelts + wool -> fur    (the Weaving menu, Weave)
  *   cloth or fur   ->  clothes     (the Weaving menu, Tailor; the pattern is learned from the Weaving Trainer)
+ *   cloth + monster parts -> a monster's cloth set (the same tab; no pattern)
  *
  * Six cloths make robes and a cape each for mages; five furs make a cape, a hat and gloves for anyone. Everything
  * here is plain data, shared by the game, World 1 and the tests. It imports nothing from the catalog or the goods
@@ -156,6 +157,23 @@ export const WEAVER = 'weaver';
 export const isWovenGear = (g) => !!g?.pattern && g.monster === WEAVER;
 /** Weaving experience for tailoring a piece: worth a little more than the cloth in it. */
 export const tailorXp = (unitXp, n) => Math.round(unitXp * n * 1.25);
+
+/**
+ * The cloth sets made from monster parts, worn by mages, are sewn at the loom too and need no pattern: beside their
+ * parts they take cloth where a forged piece takes bars (src/data/catalog.js marks those pieces `tailored`).
+ */
+export const isMonsterCloth = (g) => !!g?.tailored;
+/** Everything the Weaving menu's Tailor tab makes. */
+export const isLoomwork = (g) => isWovenGear(g) || isMonsterCloth(g);
+/** Bolts of cloth a piece of a monster's cloth set takes, by slot. */
+const ROBE_CLOTH = { helm: 1, chest: 3, arms: 1, legs: 2, boots: 1, book: 1 };
+/** Levels a cloth sits below the robes it goes into, so a hunter who can sew the piece has long since woven its cloth. */
+const ROBE_EASE = 5;
+const robeSheep = (level) => SHEEP_LIST.reduce((top, s) => (s.level <= Math.max(1, level - ROBE_EASE) && s.level >= top.level ? s : top), SHEEP_LIST[0]);
+/** What a piece of a monster's cloth set takes beside its parts, by the level it is made at (`setLevel`: its set's lowest). */
+export const robeRecipe = (g, setLevel) => ({ [clothId(robeSheep(setLevel).id)]: ROBE_CLOTH[g.slot] || 1 });
+/** Weaving experience for such a piece: the cloth in it, plus as much again for the fitting. */
+export const robeXp = (g, setLevel) => tailorXp(weaveXp(robeSheep(setLevel)), (ROBE_CLOTH[g.slot] || 1) * 2);
 
 export const wovenSetId = (breed) => `${breed}robes`;
 export const furSetId = (fur) => `${fur}furs`;

@@ -181,11 +181,11 @@ test('only the Giant drops the Giant Budge Horn, and every piece of Budge gear n
   assert.ok(budge.filter((g) => g.type === 'armor').length >= 5);
   for (const g of budge) {
     assert.equal(g.recipe.giantbudgehorn, 1, `${g.id} needs one Giant Budge Horn`);
-    // Everything else in the recipe is dropped by the Green Budge Dragons, but for the bars a smith adds, or a leatherworker's leather and plates.
+    // Everything else in the recipe is dropped by the Green Budge Dragons, but for the bars a smith adds, a leatherworker's leather and plates, or a weaver's cloth.
     for (const part of Object.keys(g.recipe)) {
       const metal = barMetalFor(g.reqSmith);
       const bought = g.light ? [plateIdFor(metal.id), ...LEATHER_IDS] : [metal.barId];
-      if (part !== 'giantbudgehorn' && !bought.includes(part)) assert.ok(DROPS.budgedragon.some((d) => d.id === part), `${g.id}: ${part} drops from Green Budge Dragons`);
+      if (part !== 'giantbudgehorn' && !bought.includes(part) && !(g.tailored && part.endsWith('_cloth'))) assert.ok(DROPS.budgedragon.some((d) => d.id === part), `${g.id}: ${part} drops from Green Budge Dragons`);
     }
   }
 });

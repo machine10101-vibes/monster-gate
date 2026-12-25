@@ -5,8 +5,9 @@ import { procLine, PROC_MONSTER } from './rareProcs.js';
 import { CAPE_GEAR } from './capes.js';
 import { METALS, metalArmorPieces, metalSetDef, metalWeapons } from './metals.js';
 import { isFletchedBow } from './bowyer.js';
-import { WEAVER, WOVEN_GEAR, WOVEN_SETS } from './weaving.js';
+import { WEAVER, WOVEN_GEAR, WOVEN_SETS, robeRecipe, robeXp } from './weaving.js';
 import { LEATHER_GEAR, LEATHER_SETS, TANNER, lightRecipe, lightXp } from './leather.js';
+import { stalkerGear } from './rogueSets.js';
 import { LEGEND_SWORDS, LEGEND_GROUP } from './legendSwords.js';
 import { COURT_DELVE_WEAPONS, COURT_DELVE_SETS } from './courtDelveGear.js';
 import { PIT_SPHINX_WEAPONS } from './pitSphinxGear.js';
@@ -2411,6 +2412,9 @@ export const SETS = [
   set('tigercloth', 'Stripeweave Robes', TIGER, 'cloth', 'Mage', { mana: 28, spell: 0.08 }, 'Full set: +28 max mana and +8% spell damage.'),
   set('raptorleather', 'Raptorhide Leathers', RAPTOR, 'leather', 'Ranger, Rogue', { stamina: 22, crit: 0.05 }, 'Full set: +22 max stamina and +5% critical chance.'),
   set('raptorcloth', 'Mosaicweave Robes', RAPTOR, 'cloth', 'Mage', { mana: 26, spell: 0.07 }, 'Full set: +26 max mana and +7% spell damage.'),
+  set('rexset', 'Tyrant Plate', REX, 'metal', 'Warrior', { hp: 75, stamina: 15 }, 'Full set: +75 max health and +15 max stamina.'),
+  set('rexleather', 'Rexhide Leathers', REX, 'leather', 'Ranger, Rogue', { stamina: 56, crit: 0.11 }, 'Full set: +56 max stamina and +11% critical chance.'),
+  set('rexcloth', 'Fangweave Robes', REX, 'cloth', 'Mage', { mana: 84, spell: 0.2 }, 'Full set: +84 max mana and +20% spell damage.'),
   set('pirateset', 'Buccaneer Plate', PIRATE, 'metal', 'Warrior', { hp: 40, stamina: 6 }, 'Full set: +40 max health and +6 max stamina.'),
   set('piratecloth', 'Deadman Robes', CURSED, 'cloth', 'Mage', { mana: 32, spell: 0.09 }, 'Full set: +32 max mana and +9% spell damage.'),
   set('demonset', 'Hellforged Plate', DEMON_K, 'metal', 'Warrior', { hp: 60, stamina: 10 }, 'Full set: +60 max health and +10 max stamina.'),
@@ -2662,6 +2666,14 @@ export const forgeable = (g) => !!g && !g.found && Object.keys(g.recipe || {}).l
   }
 }
 
+// The Stalker sets (src/data/rogueSets.js): a rogue's slim cut of each monster's armor, made at the level of the piece
+// it is cut down from. They come after the levels above are set, so adding them moved no other piece's level.
+{
+  const stalkers = stalkerGear(GEAR, SETS);
+  SETS.push(...stalkers.sets.map((s) => set(s.id, s.name, s.monster, s.tier, s.role, s.stats, s.bonus)));
+  GEAR.push(...stalkers.gear);
+}
+
 // Bows are made at the Fletching menu: their level row reads Fletching, not Smithing (src/data/bowyer.js).
 for (const g of GEAR) {
   if (!isFletchedBow(g) || !Array.isArray(g.stats)) continue;
@@ -2687,24 +2699,33 @@ export function monsterBarCount(g) {
 }
 
 /**
- * The light sets made from monster parts, worn by rangers and rogues, are stitched at the leatherworker's bench, not
- * forged: beside their parts they take leather, and metal plates where a forged piece takes bars. Their `reqSmith` is
- * therefore a Leatherworking level (src/data/bowyer.js craftSkillOf) and they pay Leatherworking experience.
+ * A monster's three sets are made in three places. The metal set is forged. The leather set, worn by rangers and
+ * rogues, is stitched at the leatherworker's bench: beside its parts it takes leather, and metal plates where a forged
+ * piece takes bars. The cloth set, worn by mages, is sewn at the loom: it takes cloth in place of the bars. So the
+ * `reqSmith` of a leather piece is a Leatherworking level and of a cloth piece a Weaving level (src/data/bowyer.js
+ * craftSkillOf), and each pays experience in its own craft.
  */
+const partsOnly = (recipe) => Object.fromEntries(Object.entries(recipe).filter(([id]) => !/_bar$/.test(id)));
 for (const s of SETS) {
-  if (s.tier !== 'leather' || s.monster === TANNER) continue;
+  if ((s.tier !== 'leather' && s.tier !== 'cloth') || s.monster === TANNER || s.monster === WEAVER) continue;
   const pieces = GEAR.filter((g) => g.type === 'armor' && g.set === s.id && forgeable(g));
   const lowest = Math.min(...pieces.map((g) => g.reqSmith));
   for (const g of pieces) {
-    g.light = true;
-    g.recipe = { ...Object.fromEntries(Object.entries(g.recipe).filter(([id]) => !/_bar$/.test(id))), ...lightRecipe(g, lowest) };
-    g.forgeXp = lightXp(g, lowest);
+    if (s.tier === 'leather') {
+      g.light = true;
+      g.recipe = { ...partsOnly(g.recipe), ...lightRecipe(g, lowest) };
+      g.forgeXp = lightXp(g, lowest);
+    } else {
+      g.tailored = true;
+      g.recipe = { ...partsOnly(g.recipe), ...robeRecipe(g, lowest) };
+      g.forgeXp = robeXp(g, lowest);
+    }
   }
 }
 
 /** The bars a piece of monster gear takes, { bar id: count }; null for smithed gear, woven clothes, leatherwork and anything not forged. */
 export function monsterBars(g) {
-  if (!forgeable(g) || g.monster === 'smith' || g.monster === WEAVER || g.monster === TANNER || g.light) return null;
+  if (!forgeable(g) || g.monster === 'smith' || g.monster === WEAVER || g.monster === TANNER || g.light || g.tailored) return null;
   return { [barMetalFor(g.reqSmith).barId]: monsterBarCount(g) };
 }
 

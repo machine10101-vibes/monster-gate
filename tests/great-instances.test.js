@@ -140,7 +140,7 @@ test('each boss leaves an item, a weapon, armour and a trinket: people whole pie
       assert.ok(parts.length >= 2, `${name} leaves its own parts`);
       for (const g of made) {
         assert.ok(!whole.has(g.id) && !g.found && crafted(g), `${g.id} is forged`);
-        for (const id of Object.keys(g.recipe)) assert.ok(MATERIALS[id] || (g.light ? /_(plate|leather)$/ : /_bar$/).test(id), `${g.id}: ${id}`);
+        for (const id of Object.keys(g.recipe)) assert.ok(MATERIALS[id] || (g.light ? /_(plate|leather)$/ : g.tailored ? /_cloth$/ : /_bar$/).test(id), `${g.id}: ${id}`);
         assert.ok(Object.keys(g.recipe).some((id) => parts.includes(id)), `${g.id} takes a part of ${name}`);
         for (const id of Object.keys(g.recipe)) if (GREAT_MATERIAL_ORDER.includes(id)) assert.ok(parts.includes(id), `${g.id}: nothing of another boss`);
       }
