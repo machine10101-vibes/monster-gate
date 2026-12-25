@@ -45,6 +45,6 @@
 - PR #929: `test-and-build` and `verify` passed on `e926f063`. #928 (Casindora's land) reached `main` meanwhile, with no file in common; the two were built together and the 385 tests of the pointers and the land passed.
 - Merged 2026-12-25 14:16 UTC as `43ebd924`. Its files are the same as those tested.
 - GitHub Pages run 51798313831: passed, 14:17 UTC. `version.json` reads `43ebd92`. The live page, at screen densities 1 and 2, asks for its pointer under `/cursors/` and gets it, with no 404 and no script error; the drawn sword clicks at its tip. All 58 pictures answer 200.
-- World 1 production verification 51798313889 (the full checks on `main`): running.
+- World 1 production verification 51798313889 (the full checks on `main`): passed, 14:29 UTC.
 - World 1 was not redeployed: nothing under `server/` or `src/data` changed. No migration, no Supabase function.
 - Not checked on the live site: other weapons than the sword on the title page. That needs a signed-in hunter.
