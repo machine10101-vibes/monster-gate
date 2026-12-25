@@ -41,7 +41,8 @@
 ## Checks
 
 - `npm test`'s 491 files, each run on its own: 3,643 tests, none failed. Six are new (`tests/three-crafts.test.js`): the craft and the recipe of every monster piece by its set's kind, a robe sewn with Weaving and refused to Smithing, a five-piece Stalker set for each of the 38 monsters, its defense and parts against the sets it is cut from, and that its sculpted pieces are drawn in.
-- `npm run build`: passed. `node server/scripts/smoke.mjs`: passed. `npm run test:persistence`: 62 tests, none failed.
+- After merging `main` (#921, the PvP Gauntlet; no conflicts): all 494 files again, 3,668 tests, none failed; build, smoke and the 62 persistence tests passed again.
+- Before the merge: `npm run build`: passed. `node server/scripts/smoke.mjs`: passed. `npm run test:persistence`: 62 tests, none failed.
 - Two hunters on a local World 1 (`agent-logs/three-crafts/check.mjs`): ALL PASS. Ann crafts the Budgehide Stalker Vest at the leather table with a click, on Leatherworking 30 and Smithing 1 (3 leather, 3 plates and 5 hide leave her bag, no bars); the forge shows her the Budge plate and cape and no leather, Stalker or cloth piece; Bea sews the Emberweave Robe at the loom with Weaving 30 and Smithing 1; each sees the other wearing it; the full Stalker set gives its bonus; World 1 saved the set Ann wears; no page errors.
 - The three menus on a computer and on a phone held sideways (`agent-logs/three-crafts/menus.mjs`): the forge lists the Budge plate and cape only, the leather table the leathers and the Stalker set, the loom the robes and the grimoire; no page errors.
 - All 38 Stalker sets beside the sets they are cut from, same camera and light (`agent-logs/armor-fit/sheets.mjs`): 76 sets drawn, no errors.
