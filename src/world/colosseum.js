@@ -1,3 +1,4 @@
+import { VALE_QUARTERMASTERS } from '../data/valeGoods.js';
 import * as THREE from 'three';
 import { ARENA_CENTRE, ARENAS, arenaBlocked, arenaById, arenaInside, arenaResolve, obstacleDistance } from '../data/arenas.js';
 import { FIELD, FIELD_CENTRE, FIELD_SPAN } from '../data/battlefield.js';
@@ -25,11 +26,17 @@ function paintBoard() {
   ctx.fillStyle = '#f4d58a';
   ctx.textAlign = 'center';
   ctx.font = 'bold 92px Georgia';
-  ctx.fillText('PVP SIGN UP', 512, 200);
-  ctx.font = 'bold 54px Georgia';
-  ctx.fillText('GILANTRE COLOSSEUM', 512, 300);
-  ctx.font = 'bold 42px Georgia';
-  ctx.fillText('1v1   ·   2v2   ·   3v3', 512, 390);
+  ctx.fillText('PVP SIGN UP', 512, 150);
+  ctx.font = 'bold 50px Georgia';
+  ctx.fillText('GILANTRE COLOSSEUM', 512, 232);
+  ctx.font = 'bold 38px Georgia';
+  ctx.fillText('1v1   ·   2v2   ·   3v3', 512, 294);
+  // The battlefield musters here too (src/data/battlefield.js).
+  ctx.fillStyle = '#9af2de';
+  ctx.font = 'bold 50px Georgia';
+  ctx.fillText('GLASSFALL VALE', 512, 384);
+  ctx.font = 'bold 38px Georgia';
+  ctx.fillText('5v5   ·   10v10', 512, 444);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
@@ -41,6 +48,9 @@ function paintBoard() {
  * The face stands vertical and points south, toward the hunter and the camera.
  */
 export const COLOSSEUM_BOARD = { x: 446, z: 143.35 };
+/** Where the vale's two quartermasters stand, either side of the board and a step in front of it. */
+const QUARTERMASTER_STEP = 3.3;
+const QUARTERMASTER_FRONT = 0.9;
 const BOARD_POST = 2.35;
 
 function buildBoard(group, x, z, floor, yaw = 0, tilt = 0) {
@@ -181,5 +191,19 @@ export function buildColosseumSignUpBoard(world) {
   world.group.add(group);
   world.circle(x - BOARD_POST, z, 0.28);
   world.circle(x + BOARD_POST, z, 0.28);
+  // The two companies' quartermasters stand either side of the board, each in their company's colours
+  // (src/data/valeGoods.js). Talking to one opens their stores.
+  world.extraFolk ||= [];
+  world.npcSpots ||= {};
+  const LOOKS = [
+    { skin: 0xc98f66, hair: 0x2a2220, hairStyle: 'short', beard: true, tunic: 0xb02a22, sleeve: 0x3a3438, pants: 0x2a2428, boots: 0x1c1618, belt: true, seed: 31 },
+    { skin: 0xe2b896, hair: 0xd8d2c4, hairStyle: 'long', tunic: 0x2f6fd8, sleeve: 0xc4d3e0, pants: 0x34465a, boots: 0x1e2630, belt: true, seed: 47 },
+  ];
+  VALE_QUARTERMASTERS.forEach((q, i) => {
+    const spot = `vale-quartermaster-${i}`;
+    const sx = x + (i ? 1 : -1) * QUARTERMASTER_STEP;
+    world.npcSpots[spot] = { x: sx, z: z + QUARTERMASTER_FRONT };
+    world.extraFolk.push({ id: `vale_quartermaster_${i}`, name: q.name, title: q.role, spot, yaw: 0, look: LOOKS[i], lines: [q.line], service: 'vale', vale: q.company, roam: null });
+  });
   return { group, mesh, x, y, z };
 }

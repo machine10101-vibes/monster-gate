@@ -1,0 +1,112 @@
+# 2026-12-25 — Glassfall Vale: a five-works battlefield
+
+- Request: a PvP battlefield with the content of a five-base resource-control battleground (two sides with a home
+  base each, five capture points each with a place to rise, scoring that runs away the more is held, a faster variant,
+  a mode against AI, a snow variant, a currency, two reputations with quartermasters, feats and titles), "themed for
+  our game" and "our own", not a copy.
+- Branch: `claude/battlefield`, from main `18f569f2`.
+
+## What it is
+
+Glassfall Vale is where the Ninth Gate burst and rained gateglass. Two companies fight over it: the Cinderguard
+(crimson, camp Emberhold, north-west) and the Stormwake (azure, camp Wakehold, south-east). The vale has five works,
+each with a standard to raise and hearthfires to rise at: the Kilns, the Saltpans, the Broken Gate on its moated isle,
+Beacon Crag (six metres up, two ramps) and the Delve (five metres down, three ramps).
+
+| Their battleground | The vale |
+|---|---|
+| 15 a side to 1,500 | Pitched Battle: 10 a side to 1,600 gateglass, 25 minutes at most |
+| A faster rated mode with locks | Skirmish: 5 a side to 800, colours up in 4 s, works sealed 20 s after they are taken, 12 minutes at most; the only mode that pays Laurels |
+| Training against AI | Drills: straight in, beside and against the companies' own soldiers at three skills; 40% pay, no win or loss |
+| A winter variant | The Long Snow: nobody sees past 30 m; every Saturday and Sunday (UTC), or chosen for a drill |
+| Graveyards | Hearthfires: the fallen rise in waves at the nearest fire their company holds, or in camp |
+| Honor | Vale Marks |
+| Conquest | Laurels |
+| Two reputations | Renown with each company: Stranger, Known, Trusted, Sworn, Banner-kin |
+| Quartermasters with armour, weapons, tabards | Hesk Ironbrand and Maren Tidewell beside the Colosseum board: a suit of plate, three arms and a standard (cape) each |
+| Achievements, a meta, titles | 13 feats and Master of Glassfall; six titles worn under the name |
+
+Ours alone: the Gate surges every three minutes and pays 60 gateglass to whoever holds the Broken Gate (warned 20 s
+ahead); gateglass comes in at 0, 2, 4, 7, 12, 40 every two seconds for 0 to 5 works; nobody is hurt in their own camp
+or may strike out of it, and the other company's camp is shut.
+
+## Where it lives
+
+- `src/data/battlefield.js`: the map (ground, obstacles, ways), modes, scoring, weather, standings, pay, feats, titles,
+  the record. `src/data/valeGoods.js` and `valeGear.js`: the quartermasters' lists and the gear.
+- `server/pvpField.js`: muster, soldiers, colours, gateglass, hearthfires, surge, pay, buying. `server/fieldPaths.js`:
+  soldiers' ways. `server/pvp.js`, `pvpBrain.js`, `pvpSkills.js`: the Colosseum's match, brain and skills, taught the vale.
+- `src/world/battlefield.js`: the vale drawn. `src/systems/valeBattle.js` and `src/ui/vale.js`, `vale.css`: what the
+  hunter is told and shown. The Colosseum's board has a Glassfall Vale page.
+- `supabase/migrations/20261225120000_world_reward_vale_gear.sql`: the grant list, restated whole, with 18 new ids.
+  **Apply it when this is published, then rename the file to the version the database records.**
+
+## Decisions worth knowing
+
+- The record (`state.pvp.field`) is written by World 1 after a battle and merged one level down so the hunter's own
+  saves do not wipe it. The client's saves carry the same record, as they carry Combat Points: an edited client save
+  could change marks. Imports reset it.
+- The plate and the standards are the companies' own colours on the game's plate and cape builders. The six arms are
+  drawn on forms the game has (Volcanum's fire-forged ones, the Grandiose's tide-forged ones) with their own names,
+  numbers and requirements; no new weapon models were made.
+- All 18 pieces are bound (`bound: true`): they cannot be traded or listed.
+- A purchase takes the marks, saves, then grants the piece; if the grant fails the marks are put back and saved.
+- Soldiers are the Colosseum's champions under a `soldier` flag, with orders handed out every few seconds from the
+  state of the works.
+
+## Failures and retries
+
+- Iteration 1, map symmetry test: ground heights differed between a point and its mirror. Root cause: ramps and the
+  Delve were written by hand for each side. Fixed by building one half and folding it with `fold(p) = {x: -p.z, z: -p.x}`.
+- Iteration 1, causeways: the four causeways sat on the moat's quarters, not across them. Root cause: angle off by π/4.
+  Fixed; the test walks each causeway.
+- Iteration 1, walkable test: a 0.83 m step beside the Delve's west ramp could be walked over. Root cause: the pit wall
+  stopped short of the ramp's shoulder. Wall lengthened; test added.
+- Iteration 1, rise spots: two hearthfires put the risen inside an obstacle; a `fieldStart` pose faced out of the camp.
+  Root cause: spots written before the props. Moved; the test rises a fighter at every fire and in both camps.
+- Names and bounds: "Skywatch" was already a place in the game, so the crag is Beacon Crag; the vale was moved to
+  z −716…−524 after its first place overlapped ground the client uses.
+- 2026-12-25, iteration 1, soldiers-only battle: the score crawled and nobody left their camp's end. Root cause
+  (`server/fieldPaths.js`): joining the waypoint graph and skipping ahead both used the 26 m straight-walk test, so a
+  fighter far from any node was sent back to one behind them. Fixed by separating the line test from the walk test and
+  letting graph joins reach 62 m. Retried: five soldiers-only battles all reach the goal (312 to 720 s of battle).
+- Iteration 1, `npm run test:persistence`: 61 of 62. Root cause: `pvp-rating.test.js` pinned the exact shape of
+  `state.pvp`. Test updated to expect `field` and to check an import cannot forge it. Passed.
+- Iteration 1, first browser run: the board did not show. Root cause: the check opened it away from the sign in
+  Gilantre without saying so, and the game closes it when the hunter is not near. Check fixed (`away: true`).
+- Iteration 1, HUD: the tally overlapped the hunter's frame at 1120 px and the map sat under the sound buttons.
+  Narrowed and moved; checked again in a picture.
+- Iteration 1, gear tests: three tests failed (`great-instances`, `instance-relics` twice). Root cause: they pin
+  the grant list to "everything a monster drops" and expect every granted piece to be tradeable; the vale's pieces
+  are sold and bound. `great-instances` now compares its own migration with the one before it; `instance-relics`
+  expects drops plus the vale's list and leaves the vale's bound pieces out of the tradeable check
+  (`tests/vale-gear.test.js` checks they are bound). Passed.
+- Iteration 1, `tests/vale-gear.test.js`: wrong import (`getArmorSet`; it is `painterFor`), and `tradeable` returns
+  undefined, not false, for a bound piece. Test fixed. Passed.
+
+- Iteration 1, two-client check: the title Ann wore did not reach Bea's screen. Root cause: hunters near by are told
+  through `quantizedPlayer`, which did not carry `title` (only `playerView` did). Added; a test compares the patch.
+- Iteration 2, two-client check: `ReferenceError: titleById is not defined` on every frame of the client, and no
+  hunter was drawn. Root cause: my edit put the import inside the comment at the top of `src/net/worldView.js`; the
+  build passes because the name is only looked up when a view carries a title, which the first run never did. Import
+  put with the others. Retried: passed.
+- Iteration 2, two-client check: "Bea does not see Ann where she is". Root cause in the check, not the game: Bea, a
+  level 1 hunter standing at the other company's home works, was felled and rose in her own camp 170 m away, out of
+  sight. The check now keeps both on their feet while the screens are compared.
+- Iteration 3, two-client check: one hunter did not come online within 120 s. Root cause: two software-rendered
+  browsers loading at once; one hunter alone came online in 99 s with no error. Wait raised to 240 s. Passed.
+
+## Checks
+
+| Check | Result |
+|---|---|
+| `npm run build` | passes |
+| Every test file (`tests/*.js`, `server/tests`, `server/persistence/tests`), in parallel groups | see the last line of this entry |
+| `npm run test:persistence` | 62 pass |
+| `node server/scripts/smoke.mjs` | `smoke ok: two clients … move + chat in sync, /healthz ok` |
+| `node tests/quest-check.mjs` | exit 0 |
+| Soldiers-only battles (five, both modes, three skills) | every one reaches the goal; 0.24 to 0.71 ms a tick on average |
+| One hunter, a drill in clear weather and in the Long Snow (`agent-logs/glassfall-vale/drill.mjs`) | board, reveal, the vale from nine places, colours raised, works taken, results and pay; no error on the page |
+| Two hunters on a local World 1 (`agent-logs/glassfall-vale/world1.mjs`) | 0 problems: both quartermasters stand by the board; a purchase takes 40 marks and the piece is in the save; Bea reads Ann's title; each fights for the company asked for; both see Ann raising; works and tally the same on both screens three times running; fighters within 0.14 m; each sees the other where World 1 has them; the same result on both; Laurels for the winner only; the record is saved |
+
+Pictures: `agent-logs/glassfall-vale/`.

@@ -5,7 +5,7 @@ import { VALE_GOODS, VALE_QUARTERMASTERS, goodState } from '../data/valeGoods.js
 import { VALE_MAP_SPAN, paintValeMap } from '../world/battlefield.js';
 import { className, clock, el, esc, mmss, num, put, text } from './coliseumBits.js';
 import { championMark } from './coliseumIcons.js';
-import { iconURL } from './icons.js';
+import { flushThumbs, renderThumb } from './catalog.js';
 
 /** The works in the order the tally shows them: each company's home works at its own end, the Gate in the middle. */
 const ORDER = ['kilns', 'crag', 'gate', 'delve', 'saltpans'].map((id) => WORKS.find((w) => w.id === id));
@@ -105,11 +105,16 @@ export function mountVale(root, coliseum, press, page) {
       const gear = gearById(g.id);
       if (!gear) return '';
       const state = goodState(g, rec, !!owned[g.id]);
-      return `<li class="${owned[g.id] ? 'owned' : state.ok ? 'open' : ''}"><img src="${iconURL(gear.icon || g.id)}" alt="" draggable="false"><div><b>${esc(gear.name)}</b><span>${esc(gear.desc || '')}</span><small>${esc(STANDINGS[g.standing].name)} · ${num(g.marks)} marks${g.laurels ? ` · ${g.laurels} laurels` : ''}${state.ok || owned[g.id] ? '' : ` · ${esc(state.why)}`}</small></div><button type="button" class="col-btn${state.ok ? '' : ' quiet'}" data-buy="${g.id}"${state.ok ? '' : ' disabled'}>${owned[g.id] ? 'Owned' : 'Buy'}</button></li>`;
+      return `<li class="${owned[g.id] ? 'owned' : state.ok ? 'open' : ''}"><i class="vale-thumb" data-thumb="${g.id}"></i><div><b>${esc(gear.name)}</b><span>${esc(gear.desc || '')}</span><small>${esc(STANDINGS[g.standing].name)} · ${num(g.marks)} marks${g.laurels ? ` · ${g.laurels} laurels` : ''}${state.ok || owned[g.id] ? '' : ` · ${esc(state.why)}`}</small></div><button type="button" class="col-btn${state.ok ? '' : ' quiet'}" data-buy="${g.id}"${state.ok ? '' : ' disabled'}>${owned[g.id] ? 'Owned' : 'Buy'}</button></li>`;
     }).join('')}</ul></section>`;
     const said = vale.bought && clock() - vale.bought.at < 6000 ? `<p class="vale-said${vale.bought.ok ? '' : ' no'}">${esc(vale.bought.message || '')}</p>` : '';
     if (put(q('[data-stores]'), `${said}<div class="vale-stores">${VALE_QUARTERMASTERS.map(shelf).join('')}</div>`)) {
       for (const b of page.querySelectorAll('[data-buy]')) press(b, () => vale.buy(b.dataset.buy));
+      // Each piece is shown as it is worn or carried, drawn a few a frame.
+      for (const box of page.querySelectorAll('[data-thumb]')) box.appendChild(renderThumb({ kind: gearById(box.dataset.thumb).type === 'weapon' ? 'weapon' : 'armor', id: box.dataset.thumb }, 96));
+      let frames = 40;
+      const pump = () => { flushThumbs(); if (part === 'stores' && page.isConnected && --frames > 0) requestAnimationFrame(pump); };
+      pump();
     }
   };
   function paintPage() {

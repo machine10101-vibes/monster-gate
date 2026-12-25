@@ -2,6 +2,7 @@ import { ProtocolError } from './protocol.js';
 import { makeChampion, measureOf } from './pvpChampions.js';
 import { CHAMPIONS, championSkill } from '../src/data/champions.js';
 import { arenaBlocked } from '../src/data/arenas.js';
+import { goodState, valeGood } from '../src/data/valeGoods.js';
 import {
   CAMPS, COMPANIES, FIELD, FIELD_CENTRE, FIELD_MODES, FIELD_OPENS_MS, RISE_WARD_MS, STANDARD_REACH, SURGE, WEATHER, WORKS, YIELD, YIELD_MS,
   campClosed, canRaise, fieldGround, fieldMode, freshWorks, holdings, normalizeFieldRecord, raiseColours, recordFieldDay, riseAt, settleClaims,
@@ -610,6 +611,48 @@ export function createField(rules) {
     send(session, 'bf_record', { record: rec });
     return true;
   }
+  /**
+   * A hunter buys from a company's quartermaster. World 1 checks the standing and the price, takes the marks, and hands
+   * the piece over once; a piece that cannot be handed over gives the marks back.
+   */
+  async function buy(session, itemId) {
+    const item = valeGood(String(itemId || ''));
+    const say = (ok, message) => send(session, 'bf_record', { record: normalizeFieldRecord(session.pvpField), bought: { item: item?.id || null, ok, message } });
+    if (!item) return say(false, 'The quartermaster has no such thing.');
+    if (!w.persist || !session.userId) throw new ProtocolError('auth', 'Sign in to buy from the quartermasters.');
+    if (session.pvpBuying) return false;
+    session.pvpBuying = true;
+    const key = session.charId || session.userId;
+    try {
+      const saved = await w.persist.loadCharacter(key);
+      const state = goodState(item, normalizeFieldRecord(session.pvpField), saved?.state?.crafted?.[item.id] === true);
+      if (!state.ok) return say(false, state.why);
+      const pay = (sign) => {
+        const rec = normalizeFieldRecord(session.pvpField);
+        session.pvpField = normalizeFieldRecord({ ...rec, marks: rec.marks + sign * item.marks, laurels: rec.laurels + sign * item.laurels });
+        return w.persist.saveCharacter(key, { pvp: { field: session.pvpField } }, { immediate: true });
+      };
+      await pay(-1);
+      try {
+        await w.persist.grantOnce({ rewardId: `vale:${key}:${item.id}:${Math.floor(now())}`, userId: key, kind: 'gear', id: item.id, amount: 1 });
+      } catch (err) {
+        await pay(1).catch(() => {});
+        console.warn('vale purchase', err?.message || err);
+        return say(false, 'The quartermaster could not hand it over. Your marks are back in your purse.');
+      }
+      w.dirty.add(session.id);
+      const after = await w.persist.loadCharacter(key);
+      if (after?.state) {
+        send(session, 'reward_snapshot', {
+          gold: Number(after.state.gold ?? after.gold) || 0, xp: after.state.xp || {}, goods: after.state.goods || {},
+          materials: after.state.materials || {}, crafted: after.state.crafted || {}, riftClearAt: Number(after.state.riftClearAt) || 0,
+        });
+      }
+      return say(true, 'It is yours. Wear it where they can see it.');
+    } finally {
+      session.pvpBuying = false;
+    }
+  }
   /** How busy the vale is, for the muster board. */
   function status(session) {
     const fighting = Object.fromEntries(Object.keys(FIELD_MODES).map((id) => [id, 0]));
@@ -623,7 +666,7 @@ export function createField(rules) {
   }
 
   return {
-    enqueue, cancel, drill, muster, start, opening, tick, step, acted, raise, struck, fell, judge, settle, summary, rewards, deedsOf, goal, foesFor, warded, inCamp,
+    enqueue, cancel, drill, muster, start, opening, tick, step, acted, raise, struck, fell, judge, settle, summary, rewards, deedsOf, goal, foesFor, warded, inCamp, buy,
     wear, status, queues, state,
     opensMs,
     ground: fieldGround,

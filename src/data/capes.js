@@ -8,6 +8,8 @@
 //          shaggy collar pinned with tusks), 'throne' (sculpted whole in entities/capesThrone.js)
 //   glow   trim/accent glow
 
+import { VALE_CAPE_LOOK } from './valeGear.js';
+
 export const CAPE_LOOK = {
   wolfcape: { main: 0x6e5a48, trim: 0xc9b8a0, accent: 0xe8e0d0, style: 'fur' },
   budgecape: { main: 0x3f8a4a, trim: 0xd9b45a, accent: 0xffe08a, style: 'scale' },
@@ -23,6 +25,8 @@ export const CAPE_LOOK = {
   dawnspiremantle: { main: 0x2a5ab0, trim: 0xe3b23b, accent: 0x9ad8ff, style: 'throne', glow: true },
   shadowkingshroud: { main: 0x17111f, trim: 0x4a3c6c, accent: 0xa04aff, style: 'throne', glow: true },
   tidecape: { main: 0x123a5a, trim: 0x4ad8e6, accent: 0xbff6ff, style: 'wave', glow: true },
+  // The two companies' standards, worn on the back (data/valeGear.js).
+  ...VALE_CAPE_LOOK,
 };
 
 const cape = (id, name, monster, recipe, def, bonus, req, desc) => ({

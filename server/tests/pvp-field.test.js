@@ -7,6 +7,9 @@ import { CAMPS, FIELD, FIELD_CENTRE as C, FIELD_MODES, SURGE, WORKS, YIELD, YIEL
 import { xpForLevel } from '../../src/data/gathering.js';
 import { SKILLS } from '../../src/data/skills.js';
 import { mergeState, sanitizeState } from '../persistence/schema.js';
+import { STANDINGS } from '../../src/data/battlefield.js';
+import { valeGood } from '../../src/data/valeGoods.js';
+import { playerPatch, playerView, quantizedPlayer } from '../protocol.js';
 
 const dice = (seed = 7) => () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
 
@@ -275,4 +278,70 @@ test('soldiers left to it fight a whole day: they take works, the tally climbs, 
   assert.ok(fighters.some((f) => f.raised > 0) && fighters.some((f) => f.kills > 0), 'a day with no colours raised or nobody felled');
   assert.ok(fighters.some((f) => f.falls > 0));
   assert.ok(Date.now() - started < 60_000, 'a day in the vale takes World 1 too long to run');
+});
+
+test('a quartermaster sells for marks to a hunter who stands high enough, once, and gives the marks back if the piece cannot be handed over', async () => {
+  const w = vale();
+  const ann = w.p('ann');
+  const state = { crafted: {} };
+  const grants = [];
+  w.world.persist.loadCharacter = async () => ({ state: structuredClone(state) });
+  w.world.persist.grantOnce = async (r) => { grants.push(r); state.crafted[r.id] = true; return { granted: true }; };
+  const item = valeGood('cinderboots');
+  const told = () => w.got('bf_record').at(-1);
+  // A stranger is turned away, and so is a friend without the marks.
+  await w.pvp.field.buy(ann, item.id);
+  assert.equal(told().bought.ok, false);
+  assert.match(told().bought.message, new RegExp(STANDINGS[item.standing].name));
+  ann.pvpField = normalizeFieldRecord({ marks: item.marks - 1, renown: [STANDINGS[item.standing].at, 0] });
+  await w.pvp.field.buy(ann, item.id);
+  assert.match(told().bought.message, /1 more Vale Mark/);
+  assert.equal(grants.length, 0);
+  // With the price in hand the piece is theirs, the marks are gone, and the record is saved before the piece is handed over.
+  ann.pvpField = normalizeFieldRecord({ marks: item.marks + 5, laurels: 3, renown: [STANDINGS[item.standing].at, 0] });
+  await w.pvp.field.buy(ann, item.id);
+  assert.equal(told().bought.ok, true);
+  assert.equal(told().record.marks, 5);
+  assert.equal(told().record.laurels, 3);
+  assert.deepEqual(grants.map((g) => [g.kind, g.id, g.amount, g.userId]), [['gear', item.id, 1, 'u-ann']]);
+  assert.equal(w.saved.at(-1).patch.pvp.field.marks, 5);
+  assert.deepEqual(w.got('reward_snapshot').at(-1).crafted, { [item.id]: true });
+  // It is not sold twice.
+  ann.pvpField = normalizeFieldRecord({ ...ann.pvpField, marks: 500 });
+  await w.pvp.field.buy(ann, item.id);
+  assert.match(told().bought.message, /already/);
+  assert.equal(ann.pvpField.marks, 500);
+  // The other company's stores are shut to someone it does not know.
+  await w.pvp.field.buy(ann, 'stormboots');
+  assert.match(told().bought.message, /Stormwake/);
+  // Arms ask laurels as well.
+  ann.pvpField = normalizeFieldRecord({ marks: 500, laurels: 3, renown: [9000, 0] });
+  await w.pvp.field.buy(ann, 'cinderblade');
+  assert.match(told().bought.message, /Laurels/);
+  // A piece the world cannot hand over costs nothing.
+  w.world.persist.grantOnce = async () => { throw new Error('down'); };
+  await w.pvp.field.buy(ann, 'cindergloves');
+  assert.equal(told().bought.ok, false);
+  assert.equal(ann.pvpField.marks, 500);
+  assert.equal(w.saved.at(-1).patch.pvp.field.marks, 500);
+  await w.pvp.field.buy(ann, 'nosuchthing');
+  assert.equal(told().bought.ok, false);
+  assert.equal(grants.length, 1);
+});
+
+test('a title worn from the vale goes out with the hunter, and is told again when it changes', () => {
+  const w = vale();
+  const ann = w.p('ann');
+  ann.pvpField = normalizeFieldRecord({ feats: { veteran: 1 } });
+  assert.throws(() => w.pvp.field.wear(ann, 'glasswarden'), /not earned/);
+  assert.equal(playerView(ann).title, null);
+  const before = quantizedPlayer(ann);
+  w.pvp.field.wear(ann, 'veteran');
+  assert.equal(w.got('bf_record').at(-1).record.title, 'veteran');
+  assert.equal(playerView(ann).title, 'veteran');
+  assert.equal(playerPatch(before, quantizedPlayer(ann)).title, 'veteran');
+  assert.ok(w.world.dirty.has('ann'));
+  const worn = quantizedPlayer(ann);
+  w.pvp.field.wear(ann, null);
+  assert.equal(playerPatch(worn, quantizedPlayer(ann)).title, null);
 });

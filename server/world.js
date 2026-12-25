@@ -802,6 +802,7 @@ export class World {
       else if (msg.type === 'bf_raise') this.pvp.field.raise(session, String(msg.work || ''));
       else if (msg.type === 'bf_title') this.pvp.field.wear(session, msg.title ? String(msg.title) : null);
       else if (msg.type === 'bf_status') this.pvp.field.status(session);
+      else if (msg.type === 'bf_buy') this.pvp.field.buy(session, String(msg.item || '')).catch((err) => this.actionError(session, err));
       else if (msg.type === 'rift_enter') this.enterRift(session).catch((err) => this.actionError(session, err));
       else if (msg.type === 'rift_chest_claim') this.claimRiftChest(session).catch((err) => this.actionError(session, err));
       else if (msg.type === 'rift_leave') this.leaveRift(session);

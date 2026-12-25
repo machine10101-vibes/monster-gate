@@ -5,6 +5,7 @@
 import { RELIC_GEAR } from '../../src/data/instanceRelics.js';
 import { GREAT_FOUND_IDS } from '../../src/data/greatGear.js';
 import { GRAND_GEAR_IDS } from '../../src/data/grandGear.js';
+import { VALE_GEAR_IDS } from '../../src/data/valeGoods.js';
 
 export const REWARD_GEAR = new Set([
   ...RELIC_GEAR.map(g => g.id),
@@ -35,6 +36,8 @@ export const REWARD_GEAR = new Set([
   'juggernautmaul', 'dawnspiremantle', 'oathstar', 'juggernautring', 'aurelionstaff',
   'shadowkinggreatsword', 'shadowkingshroud', 'eclipseheart', 'shadowkingring', 'malgrathdagger',
   ...GREAT_FOUND_IDS,
+  // What the quartermasters of Glassfall Vale sell for Vale Marks (server/pvpField.js).
+  ...VALE_GEAR_IDS,
 ]);
 
 export const GROUND_REWARD_PREFIX = 'ground:';

@@ -7,6 +7,7 @@ import { ALL_GEAR_DROPS, GEAR, gearById } from '../src/data/catalog.js';
 import { CLASS_LIST } from '../src/data/skills.js';
 import { INSTANCES } from '../src/data/instances.js';
 import { RELIC_GEAR } from '../src/data/instanceRelics.js';
+import { VALE_GEAR_IDS } from '../src/data/valeGoods.js';
 import { rollInstanceRelic } from '../src/data/instanceRelicLoot.js';
 import { tradeable, listingProblem } from '../src/data/market.js';
 import { cleanOffer } from '../src/data/trade.js';
@@ -51,13 +52,14 @@ test('real spawns in World 1 and solo award the same five exclusive 1% drops, ne
 });
 
 test('the drop tables, World 1 reward check and SQL allowlist agree', () => {
-  const sql = readFileSync(new URL('../supabase/migrations/20261224130506_world_reward_great_instances_gear.sql', import.meta.url), 'utf8');
-  assert.deepEqual(REWARD_GEAR, new Set(Object.values(ALL_GEAR_DROPS).flat().map(d => d.id)));
+  const sql = readFileSync(new URL('../supabase/migrations/20261225120000_world_reward_vale_gear.sql', import.meta.url), 'utf8');
+  // Everything a monster drops whole, and what the quartermasters of Glassfall Vale sell (tests/vale-gear.test.js).
+  assert.deepEqual(REWARD_GEAR, new Set([...Object.values(ALL_GEAR_DROPS).flat().map(d => d.id), ...VALE_GEAR_IDS]));
   for (const id of REWARD_GEAR) assert.ok(sql.includes("'" + id + "'"), id);
 });
 
 test('every rare piece stays transferable after wearing it, even under an obsolete binding override', () => {
-  for (const id of [...REWARD_GEAR, 'orcblade']) {
+  for (const id of [...REWARD_GEAR, 'orcblade'].filter((x) => !VALE_GEAR_IDS.includes(x))) {
     const g = gearById(id);
     const p = new Progress();
     p.sessionOnly = true;
