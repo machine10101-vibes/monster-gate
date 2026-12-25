@@ -392,7 +392,7 @@ function dressing(arena, T, group, world, ground, mats = world.mats) {
 /* ---------------------------------------------------- the sky over it ---------------------------------------------------- */
 
 /** Always round the eye, however far back the camera stands. */
-function skyDome(D, time) {
+export function skyDome(D, time) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,

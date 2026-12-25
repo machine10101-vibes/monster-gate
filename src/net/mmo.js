@@ -614,6 +614,16 @@ export class MmoClient {
       return;
     }
     if (msg.type === 'pvp_waiting') { this.coliseum.onWaiting(msg); return; }
+    // Glassfall Vale, the battlefield (src/systems/valeBattle.js).
+    if (msg.type === 'bf_queue') { this.coliseum.vale.onQueue(msg); return; }
+    if (msg.type === 'bf_status') { this.coliseum.vale.onStatus(msg); return; }
+    if (msg.type === 'bf_record') { this.coliseum.vale.onRecord(msg); return; }
+    if (msg.type === 'bf_state') { this.coliseum.vale.onState(msg); return; }
+    if (msg.type === 'bf_event') { this.coliseum.vale.onEvent(msg); return; }
+    if (msg.type === 'bf_raising') { this.coliseum.vale.onRaising(msg); return; }
+    if (msg.type === 'bf_fallen') { this.coliseum.vale.onFallen(msg); return; }
+    if (msg.type === 'bf_rise') { this.coliseum.vale.onRise(msg); return; }
+    if (msg.type === 'bf_reward') { this.coliseum.vale.onReward(msg); return; }
     if (msg.type === 'pvp_status') { this.coliseum.onStatus(msg); return; }
     if (msg.type === 'pvp_call') { this.mountPvpBoard(); this.coliseum.onCall(msg); return; }
     if (msg.type === 'pvp_challenged') { this.mountPvpBoard(); this.coliseum.onChallenged(msg); return; }

@@ -85,16 +85,20 @@ const smooth = (a, b, v) => {
   return t * t * (3 - 2 * t);
 };
 
-/** How far the ground at a place lies over or under the vale's open ground (metres from the middle). */
-export function fieldRise(lx, lz) {
+/**
+ * How far the ground at a place lies over or under the vale's open ground (metres from the middle). `wide` is for
+ * drawing it: the ramps, the top of the Crag and the floor of the Delve are that much wider than a hunter can walk
+ * them, so the ground a metre-wide mesh draws under their feet at the very edge is the ground they stand on.
+ */
+export function fieldRise(lx, lz, wide = 0) {
   for (const r of RAMPS) {
-    const t = onRamp(r, lx, lz);
+    const t = onRamp(wide ? { ...r, hw: r.hw + wide } : r, lx, lz);
     if (t >= 0) return r.from + (r.to - r.from) * Math.min(1, Math.max(0, t));
   }
   const crag = Math.hypot(lx - CRAG.x, lz - CRAG.z);
-  if (crag < CRAG_FOOT) return CRAG_RISE * (1 - smooth(CRAG_TOP, CRAG_FOOT, crag));
+  if (crag < CRAG_FOOT) return CRAG_RISE * (1 - smooth(CRAG_TOP + wide, CRAG_FOOT, crag));
   const delve = Math.hypot(lx - DELVE.x, lz - DELVE.z);
-  if (delve < DELVE_RIM) return -DELVE_DROP * (1 - smooth(DELVE_FLOOR, DELVE_RIM, delve));
+  if (delve < DELVE_RIM) return -DELVE_DROP * (1 - smooth(DELVE_FLOOR + wide, DELVE_RIM, delve));
   const d = Math.hypot(lx, lz);
   if (d < MOAT.r1 + 2) {
     const turn = Math.abs(((Math.atan2(lz, lx) + Math.PI * 2) % (Math.PI / 2)) - Math.PI / 4);

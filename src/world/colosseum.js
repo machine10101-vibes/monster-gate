@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { ARENA_CENTRE, ARENAS, arenaBlocked, arenaById, arenaResolve, obstacleDistance } from '../data/arenas.js';
+import { ARENA_CENTRE, ARENAS, arenaBlocked, arenaById, arenaInside, arenaResolve, obstacleDistance } from '../data/arenas.js';
+import { FIELD, FIELD_CENTRE, FIELD_SPAN } from '../data/battlefield.js';
+import { buildVale, valeHeight } from './battlefield.js';
 import { buildArena, dropArena } from './arenas/arena.js';
 import { makeCutaway } from './cutaway.js';
 import { FACE as WALL_FACE, standsHeight } from './arenas/shell.js';
@@ -83,25 +85,34 @@ export function buildColosseum(world) {
   const cut = makeCutaway(ARENA_CENTRE.y);
   let plan = ARENAS[0];
   let built = null;
+  // Glassfall Vale, the battlefield (src/data/battlefield.js), is raised on ground of its own by the same hands.
+  let weather = 'clear';
+  let works = null;
   const { x: cx, y: floor, z: cz } = ARENA_CENTRE;
+  const planOf = (id) => (id === FIELD.id ? FIELD : arenaById(id));
   const raise = (id = plan.id) => {
-    const want = arenaById(id);
-    if (built?.id === want.id) return built;
+    const want = planOf(id);
+    if (built?.id === want.id && (!want.field || built.weather === weather)) return built;
     if (built) dropArena(world, built, cut);
     plan = want;
-    built = buildArena(world, plan, time, cheer, cut);
+    built = plan.field ? buildVale(world, time, weather) : buildArena(world, plan, time, cheer, cut);
+    if (plan.field) built.tell(works);
     group.add(built.group);
     return built;
   };
   const inside = (x, z) => x >= OX && z >= OZ && x < OX + SIZE && z < OZ + SIZE;
+  const inVale = (x, z) => Math.abs(x - FIELD_CENTRE.x) <= FIELD_SPAN / 2 && Math.abs(z - FIELD_CENTRE.z) <= FIELD_SPAN / 2;
+  /** The layout that rules a place: the vale's on the vale's ground, the coliseum's on the sand. */
+  const planAt = (x, z) => (inVale(x, z) ? FIELD : plan.field ? ARENAS[0] : plan);
   return {
     group, origin: { x: OX, z: OZ }, w: SIZE, d: SIZE,
     spawn: { x: cx, z: cz + 15.6 },
-    arena: { x: cx, z: cz },
+    get arena() { return plan.field ? { x: FIELD_CENTRE.x, z: FIELD_CENTRE.z } : { x: cx, z: cz }; },
     get plan() { return plan; },
     /** What throws light here: a shrine that burns too, for as long as it does. */
     get lights() {
       if (!built) return [];
+      if (plan.field) return built.lights;
       const { lamps } = built.shrines;
       if (built.lit !== lamps) {
         built.lit = lamps;
@@ -110,7 +121,16 @@ export function buildColosseum(world) {
       return built.all;
     },
     /** Which coliseum stands here now; `raise` also builds it. */
-    choose(id) { plan = arenaById(id); },
+    choose(id, sky = 'clear') {
+      plan = planOf(id);
+      weather = plan.field && sky === 'snow' ? 'snow' : 'clear';
+      works = null;
+    },
+    /** What World 1 says of the vale's five works: whose colours fly on each standard, and whose are going up. */
+    tellWorks(list) {
+      works = list;
+      if (plan.field && built?.tell) built.tell(list);
+    },
     raise,
     /** Takes the coliseum down again and gives its memory back. */
     lower() {
@@ -119,17 +139,22 @@ export function buildColosseum(world) {
     },
     /** The flat of the floor, and round it the stands, so the camera stays out of them. */
     heightAt(x, z) {
+      if (inVale(x, z)) return valeHeight(x, z);
       if (!inside(x, z)) return 30;
       const out = Math.hypot(x - cx, z - cz) - WALL_FACE;
       return floor + (out < 0 ? 0 : standsHeight(out));
     },
-    contains: inside,
+    contains: (x, z) => inside(x, z) || inVale(x, z),
     /** Only what a hunter could not be pushed back out of: `resolve` slides them along everything else. */
-    walkable: (x, z) => !arenaBlocked(plan, x, z, -0.15),
+    walkable: (x, z) => !arenaBlocked(planAt(x, z), x, z, -0.15),
     /** Keeps a hunter's feet out of what stands on the sand. */
-    resolve: (pos, r) => arenaResolve(plan, pos, r),
+    resolve: (pos, r) => arenaResolve(planAt(pos.x, pos.z), pos, r),
     /** Whether a shot at (x, z) has met a wall, a column or the ring itself. */
-    stopsShot: (x, z) => Math.hypot(x - cx, z - cz) > WALL_FACE || plan.obstacles.some((o) => o.kind === 'tall' && obstacleDistance(o, x - cx, z - cz) < 0),
+    stopsShot(x, z) {
+      if (!inVale(x, z)) return Math.hypot(x - cx, z - cz) > WALL_FACE || plan.obstacles.some((o) => o.kind === 'tall' && obstacleDistance(o, x - cx, z - cz) < 0);
+      const lx = x - FIELD_CENTRE.x, lz = z - FIELD_CENTRE.z;
+      return !arenaInside(FIELD, x, z) || FIELD.near(lx, lz).some((o) => o.kind === 'tall' && obstacleDistance(o, lx, lz) < 0);
+    },
     /** The crowd gets to its feet: `k` 0 to 1, dying away by itself. */
     roar(k = 1) { cheer.value = Math.max(cheer.value, k); },
     /** What World 1 says of a power shrine: which, its power, what it does now and for how many seconds. Nothing puts both out. */
@@ -141,6 +166,7 @@ export function buildColosseum(world) {
       cheer.value *= Math.exp(-dt * 0.45);
       if (game?.sky && built) game.sky.denMood = built.mood;
       built?.shrines.tick(dt);
+      built?.tick?.(dt, at);
       if (at && game?.camera && inside(at.x, at.z)) cut.aim(at, game.camera.position, dt);
     },
   };
