@@ -18,7 +18,7 @@ const CALL_GAP_MS = 45_000;
  * hear they turn off (`pvp_prefs`).
  */
 export function createPvpCalls(world, hall) {
-  const { live, busy, now, send, begin } = hall;
+  const { live, busy, fit, now, send, begin } = hall;
   const challenges = new Map();
   const declined = new Map();
   const called = new Map();
@@ -42,7 +42,7 @@ export function createPvpCalls(world, hall) {
     if (busy(p)) return self ? 'Finish what you are doing first.' : `${p.name} is in the middle of something.`;
     if (p.pvpProposalId) return self ? 'Answer the match you were offered first.' : `${p.name} is about to enter a match.`;
     if (p.pvpQueued && hall.partyQueued(p.id)) return self ? 'Your party is on the list. Leave it first.' : `${p.name} is signed up with their party.`;
-    if (!(p.hp > 0)) return self ? 'Get back on your feet first.' : `${p.name} has fallen.`;
+    if (!fit(p)) return self ? 'Get back on your feet first.' : `${p.name} has fallen.`;
     return null;
   };
 
@@ -120,7 +120,7 @@ export function createPvpCalls(world, hall) {
     wanted.delete(mode);
     let n = 0;
     for (const p of world.players.values()) {
-      if (!live(world, p.id) || p.guest || !p.userId || p.pvpQueued || p.pvpProposalId || busy(p) || !(p.hp > 0) || !wants(p, 'calls')) continue;
+      if (!live(world, p.id) || p.guest || !p.userId || p.pvpQueued || p.pvpProposalId || busy(p) || !fit(p) || !wants(p, 'calls')) continue;
       send(p, 'pvp_call', { mode, waiting, needed: Math.max(1, hall.sizeOf(mode) * 2 - waiting) });
       n++;
     }

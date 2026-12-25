@@ -22,6 +22,8 @@ const FLASK = ['...###...', '....-....', '...#.#...', '...#.#...', '..#...#..', 
 const FANG = ['##.....##', '#+#...#+#', '#+#...#+#', '.##...##.', '.##...##.', '..#...#..', '..-...-..', '.........', '....+....'];
 const HELM = ['...###...', '..#++##..', '.#+####-.', '.#+####-.', '.#-----#.', '.##-#-##.', '.##-#-#-.', '.##-#-#-.', '..#...-..'];
 
+const CROWN = ['.........', '#...+...#', '#...#...#', '##.+##.##', '#+#+##+##', '#++####-#', '.#+###--.', '.#######.', '.-------.'];
+
 const SIGNS = {
   might: [SWORD, POWER.might], ward: [SHIELD, POWER.ward], guard: [SHIELD, POWER.ward], haste: [WINGS, '#ffe08a'], rush: [BOLT, POWER.haste], mend: [HEART, POWER.mend], renew: [HEART, POWER.mend],
   stun: [STAR, '#ffd84a'], slow: [FLAKE, '#8fd8ff'], mark: [TARGET, '#ff6a5a'], burn: [FLAME, '#ff8a2a'], poison: [DROP, '#7fdc4a'], iron: [HELM, '#c8d0dc'], hide: [HOOD, '#a48cff'], dance: [HOOD, '#a48cff'],
@@ -57,6 +59,8 @@ function draw([rows, color]) {
   return url;
 }
 const image = (sign, cls) => `<img class="col-ic${cls ? ` ${cls}` : ''}" src="${draw(sign)}" alt="" draggable="false">`;
+/** By a champion's name, so nobody takes them for another hunter. */
+export const championMark = (f) => (f?.champion ? image([CROWN, '#ffcf4a'], 'col-champ').replace('alt=""', 'alt="Champion" title="One of the Colosseum\'s champions"') : '');
 export const stateIcon = (kind, cls = '') => (SIGNS[kind] ? image(SIGNS[kind], cls) : '');
 export const powerIcon = (power, cls = '') => (SHRINE[power] ? image(SHRINE[power], cls) : '');
 export const powerColor = (power) => POWER[power] || '#ffffff';

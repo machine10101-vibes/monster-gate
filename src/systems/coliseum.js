@@ -97,7 +97,7 @@ export class Coliseum {
 
   onFound(msg) {
     const span = Number(msg.expires_in) || 20000;
-    this.offer = { id: msg.proposal_id, mode: msg.mode, required: msg.required || Number(msg.mode?.[0]) * 2 || 2, accepted: 0, answered: false, until: clock() + span, span };
+    this.offer = { id: msg.proposal_id, mode: msg.mode, practice: msg.practice || null, required: msg.required || Number(msg.mode?.[0]) * 2 || 2, accepted: 0, answered: !!msg.answered, until: clock() + span, span };
     this.game?.audio?.horn?.();
     this.changed();
   }
@@ -113,7 +113,7 @@ export class Coliseum {
 
   onCall(msg) {
     // Nor to a hunter still being shown how to walk.
-    if (this.match || this.queue || this.offer || this.challenged || this.game?.firstRun?.active) return;
+    if ((this.match && !this.match.practice) || this.queue || this.offer || this.challenged || this.game?.firstRun?.active) return;
     this.call = { mode: msg.mode, waiting: msg.waiting | 0, needed: Math.max(1, msg.needed | 0), until: clock() + CALL_SHOWN_MS };
     this.game?.audio?.drum?.(2);
     this.changed();
@@ -172,7 +172,8 @@ export class Coliseum {
 
   onStart(msg) {
     const t = clock();
-    this.queue = null;
+    // A hunter keeps their place on a list while they practise.
+    if (!msg.practice) this.queue = null;
     this.offer = null;
     this.call = null;
     this.challenged = null;
@@ -185,7 +186,7 @@ export class Coliseum {
     this.match = {
       id: msg.match_id, mode: msg.mode, team: msg.team, arena: msg.arena, name: msg.arena_name || arenaById(msg.arena).name, plan: arenaById(msg.arena), fighters,
       startsAt: t + (Number(msg.starts_in) || 0), suddenAt: t + (Number(msg.sudden_in) || 240000), begun: false, sudden: false, count: 0, feed: [], fellAt: 0, result: null,
-      friendly: !!msg.friendly, skills: !!msg.skills, falls: 0, streaks: new Map(), shout: null, watch: null, shrine: null,
+      friendly: !!msg.friendly, practice: msg.practice || null, skills: !!msg.skills, falls: 0, streaks: new Map(), shout: null, watch: null, shrine: null,
     };
     this.pending = [];
     this.struckAt = 0;

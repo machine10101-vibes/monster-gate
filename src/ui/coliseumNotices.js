@@ -16,7 +16,7 @@ export function callLine({ mode, waiting, needed }) {
 export function mountNotices(root, coliseum, press, boardOpen) {
   const { mmo } = coliseum;
   const stack = el('col-notices');
-  const pill = el('col-pill', '<i class="col-spin"></i><span data-text></span><button type="button" aria-label="Leave the list">✕</button>');
+  const pill = el('col-pill', '<i class="col-spin"></i><span data-text></span><button type="button" class="go" data-practise>Practice</button><button type="button" data-off aria-label="Leave the list">✕</button>');
   const asked = el('col-pill', '<i class="col-spin"></i><span data-text></span><button type="button" aria-label="Take the challenge back">✕</button>');
   const call = el('col-notice', `<div><b data-title></b><span data-line></span></div>
     <div class="col-row"><button type="button" class="col-btn" data-join>Sign up</button><button type="button" class="col-btn quiet" data-no>Not now</button></div>
@@ -27,7 +27,8 @@ export function mountNotices(root, coliseum, press, boardOpen) {
   call.setAttribute('role', 'status');
   stack.append(pill, asked, call, duel);
   root.append(stack);
-  press(pill.querySelector('button'), () => mmo.sendPvp('pvp_cancel'));
+  press(pill.querySelector('[data-off]'), () => mmo.sendPvp('pvp_cancel'));
+  press(pill.querySelector('[data-practise]'), () => mmo.showPvpPanel({ away: true, tab: 'practice' }));
   press(asked.querySelector('button'), () => mmo.sendPvp('pvp_challenge_cancel'));
   press(call.querySelector('[data-join]'), () => {
     const mode = coliseum.call?.mode;
@@ -48,9 +49,13 @@ export function mountNotices(root, coliseum, press, boardOpen) {
     paint() {
       const t = clock();
       const { queue, call: c, challenged: d, challenging: a } = coliseum;
-      const quiet = !!(coliseum.offer || coliseum.match);
+      // Practice is not so solemn that nothing may be said through it.
+      const practising = !!coliseum.match?.practice;
+      const quiet = !!(coliseum.offer || (coliseum.match && !practising));
+      stack.classList.toggle('aside', practising);
       const onList = !!queue && !quiet && !boardOpen();
       pill.classList.toggle('on', onList);
+      pill.querySelector('[data-practise]').hidden = practising || !mmo.pvpPractice;
       if (onList) text(pill.querySelector('[data-text]'), `Colosseum ${queue.mode} · ${Math.min(queue.waiting || queue.size, queue.needed)} of ${queue.needed} · ${mmss(t - queue.since)}`);
       asked.classList.toggle('on', !!a && !quiet);
       if (a) text(asked.querySelector('[data-text]'), `Waiting for ${a.name} to answer · ${mmss(a.until - t)}`);

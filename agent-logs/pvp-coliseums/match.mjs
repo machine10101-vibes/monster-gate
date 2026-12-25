@@ -25,7 +25,7 @@ let next = null;
 const pick = (id) => { next = ARENAS.findIndex((a) => a.id === id); };
 const vite = await createServer({ root: ROOT, configFile: `${ROOT}/vite.config.js`, logLevel: 'error', server: { host: '127.0.0.1', port: PORT, strictPort: true, hmr: false, watch: { ignored: ['**/*'] } } });
 await vite.listen();
-const srv = await startWorld({ monsters: [], tickMs: 50, pvpCountdownMs: 9000, allowedOrigins: [`http://127.0.0.1:${PORT}`], arenaRandom: () => (next === null || next < 0 ? Math.random() : (next + 0.5) / ARENAS.length) });
+const srv = await startWorld({ monsters: [], tickMs: 50, pvpCountdownMs: Number(process.env.COUNT || 9000), allowedOrigins: [`http://127.0.0.1:${PORT}`], arenaRandom: () => (next === null || next < 0 ? Math.random() : (next + 0.5) / ARENAS.length) });
 const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const pages = {};
 async function hunter(who) {

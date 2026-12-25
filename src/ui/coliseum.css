@@ -182,6 +182,45 @@
 .col-rules { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 14px; padding-top: 11px; font-size: 13px; line-height: 1.4; color: #a59c8c; border-top: 1px solid rgba(237, 200, 116, 0.16); }
 .col-rules .col-link { margin-left: auto; }
 
+/* ---------- practice ---------- */
+.col-champ { width: 22px; height: 22px; image-rendering: pixelated; }
+.col-lone { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; margin-top: 12px; padding: 10px 14px; font-size: 14px; text-align: left; color: #cfc6b4; background: linear-gradient(90deg, rgba(237, 200, 116, 0.13), rgba(237, 200, 116, 0.03)); border: 1px solid var(--col-line); border-radius: 9px; cursor: pointer; }
+.col-lone span { flex: 1; }
+.col-lone b { color: #fff1c4; }
+.col-lone em { padding: 6px 13px; font-weight: 700; font-style: normal; color: #201402; background: linear-gradient(180deg, #ffe9a6, #d9a63f); border-radius: 6px; }
+.col-lone:hover { border-color: var(--col-gold); }
+.col-lone:focus-visible, .col-seg button:focus-visible, .col-champs button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.col-train { display: grid; gap: 9px; }
+.col-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+.col-seg button { padding: 9px 12px 10px; font-size: 13px; line-height: 1.35; text-align: left; color: #b9ad97; background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(237, 200, 116, 0.22); border-radius: 8px; cursor: pointer; transition: border-color 0.12s, background 0.12s; }
+.col-seg button b { display: block; margin-bottom: 1px; font-size: 15.5px; color: #fff; }
+.col-seg button:hover { border-color: rgba(237, 200, 116, 0.6); }
+.col-seg button.on { color: #e9dcc0; background: linear-gradient(180deg, rgba(237, 200, 116, 0.25), rgba(237, 200, 116, 0.09)); border-color: var(--col-gold); box-shadow: 0 0 0 1px var(--col-gold); }
+.col-seg button.on b { color: #fff1c4; }
+.col-pick { margin: 13px 0 7px !important; font-size: 13px; color: #a59c8c; }
+.col-champs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 9px; }
+.col-champs button { display: grid; grid-template-columns: 52px minmax(0, 1fr); column-gap: 9px; align-content: center; padding: 8px 6px 8px 8px; text-align: left; color: #cfc6b4; background: linear-gradient(180deg, rgba(61, 50, 78, 0.5), rgba(17, 14, 25, 0.75)); border: 1px solid var(--col-line); border-radius: 9px; cursor: pointer; transition: border-color 0.12s, background 0.12s; }
+.col-champs .col-face { grid-row: 1 / span 3; align-self: center; width: 52px; }
+.col-champs b { align-self: end; overflow: hidden; font-size: 14.5px; line-height: 1.2; color: #fff; text-overflow: ellipsis; }
+.col-champs span { overflow: hidden; font-size: 12px; line-height: 1.25; color: var(--col-gold); text-overflow: ellipsis; }
+.col-champs small { font-size: 12px; color: #a59c8c; }
+.col-champs button:hover { border-color: var(--col-gold); }
+.col-champs button.on { background: linear-gradient(180deg, rgba(237, 200, 116, 0.3), rgba(60, 40, 14, 0.7)); border-color: var(--col-gold-hi); box-shadow: 0 0 0 1px var(--col-gold); }
+.col-go { display: flex; align-items: center; gap: 16px; margin-top: 15px; }
+.col-go .col-btn { min-width: 250px; }
+.col-go .col-note { flex: 1; margin: 0; font-size: 13.5px; text-align: left; color: #cfc6b4; }
+.col-life .col-champ, .col-table .col-champ, .col-foe .col-champ { width: 15px; height: 15px; margin-right: 4px; vertical-align: -3px; }
+.col-pill button.go { width: auto; padding: 0 12px; font-size: 12.5px; font-weight: 700; color: #201402; background: linear-gradient(180deg, #ffe9a6, #d9a63f); border-radius: 14px; }
+.col-pill button.go:hover { color: #201402; background: #ffe9a6; }
+/* An offer that comes during practice stands at the top: the fight goes on beneath it. */
+.col-offer.aside { z-index: 6; align-items: start; box-sizing: border-box; padding-top: calc(12px + var(--safe-t)); pointer-events: none; background: none; }
+.col-offer.aside .col-card { pointer-events: auto; padding: 13px 18px; border-color: var(--col-gold); }
+.col-offer.aside h2 { margin: 4px 0 9px !important; font-size: 16px; }
+.col-offer.aside .col-ready { margin-bottom: 9px; }
+.col-offer.aside p { margin: 7px 0 10px !important; }
+/* So does the list a hunter waits on: beneath their own plate, clear of the clock. */
+.col-notices.aside { z-index: 5; left: calc(12px + var(--safe-l)); top: calc(104px + var(--safe-t)); align-items: flex-start; transform: none; }
+
 /* ---------- on the list, away from the board ---------- */
 .col-notices { position: absolute; left: 50%; top: calc(10px + var(--safe-t)); display: flex; flex-direction: column; align-items: center; gap: 8px; transform: translateX(-50%); }
 .col-pill { display: none; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; font-size: 13px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; color: #f7e7c0; background: rgba(16, 13, 24, 0.92); border: 1px solid rgba(237, 200, 116, 0.55); border-radius: 22px; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5); }
@@ -467,6 +506,15 @@ body.in-coliseum :is(#quest, #party-dock, #minimap-wrap, #target-frame, #first-r
   .col-event p { grid-column: 1; min-height: 0; margin: 3px 0 !important; }
   .col-live { grid-column: 1; margin: 2px 0 0; }
   .col-event .col-btn { grid-column: 2; grid-row: 1 / span 3; max-width: 118px; }
+  .col-seg { gap: 6px; }
+  .col-seg button { padding: 8px 9px; font-size: 12px; line-height: 1.25; }
+  .col-champs { grid-template-columns: 1fr 1fr; gap: 7px; }
+  .col-champs button { grid-template-columns: 44px minmax(0, 1fr); padding: 6px; }
+  .col-champs .col-face { width: 44px; }
+  .col-go { flex-direction: column; align-items: stretch; gap: 8px; }
+  .col-go .col-note { text-align: center; }
+  .col-status.waiting { flex-wrap: wrap; }
+  .col-status.waiting > div { flex: 1 1 70%; }
   .col-note { grid-column: 1 / -1; min-height: 0; margin-top: 4px; text-align: left; }
   .col-grounds > div { grid-template-columns: repeat(5, 132px); overflow-x: auto; touch-action: pan-x; }
   .col-side > div { flex-direction: column; align-items: flex-end; gap: 7px; }
@@ -540,6 +588,25 @@ body.in-coliseum :is(#quest, #party-dock, #minimap-wrap, #target-frame, #first-r
   .col-pips { height: 36px; margin: -8px -10px 7px; padding-top: 0; }
   .col-pips i { transform: scale(0.75); margin: 0 -2px; }
   .col-event h3 { font-size: 13px; }
+  .col-lone { margin-top: 8px; padding: 6px 10px; font-size: 13px; }
+  .col-lone em { padding: 4px 11px; }
+  .col-train { grid-template-columns: 1fr 1.35fr; gap: 7px; }
+  .col-seg { gap: 6px; }
+  .col-seg button { padding: 5px 8px 6px; font-size: 12px; line-height: 1.2; }
+  .col-seg button b { font-size: 14px; }
+  .col-pick { margin: 7px 0 5px !important; font-size: 12px; }
+  .col-champs { gap: 6px; }
+  .col-champs button { grid-template-columns: 38px minmax(0, 1fr); column-gap: 7px; padding: 4px 6px; }
+  .col-champs .col-face { width: 38px; }
+  .col-champs b { font-size: 13px; }
+  .col-champs :is(span, small) { font-size: 12px; line-height: 1.15; }
+  .col-go { position: sticky; bottom: -9px; margin: 6px -14px -9px; padding: 7px 14px 9px; background: linear-gradient(transparent, #0c0a13 22%); }
+  .col-champs span { white-space: nowrap; }
+  .col-go .col-btn { min-height: 36px; padding: 8px 18px; }
+  .col-go .col-note { font-size: 12.5px; }
+  .col-status { margin-top: 8px; }
+  .col-status.waiting { padding: 5px 8px 5px 12px; }
+  .col-status .col-btn { min-height: 34px; padding: 5px 11px; font-size: 13px; }
   .col-event p { min-height: 0; margin: 4px 0 5px !important; font-size: 12.5px; line-height: 1.25; }
   .col-live { margin-bottom: 6px; font-size: 12px; gap: 9px; }
   .col-live span::before { width: 6px; height: 6px; margin-right: 4px; }

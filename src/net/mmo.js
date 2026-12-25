@@ -633,7 +633,8 @@ export class MmoClient {
       return;
     }
     if (msg.type === 'pvp_match_start') {
-      this.pvpQueueMode = null;
+      // Practice does not take a hunter off the list they are waiting on.
+      if (!msg.practice) this.pvpQueueMode = null;
       this.pvpProposalId = null;
       this.pvpMatchId = msg.match_id;
       this.pvpTeam = msg.team;
@@ -692,7 +693,7 @@ export class MmoClient {
       this.pvpMatchId = null;
       this.pvpTeam = null;
       this.pvpMode = null;
-      this.pvpQueueMode = null;
+      this.pvpQueueMode = this.coliseum.queue?.mode || null;
       if (wasIn) this.coliseum.onEnd();
       if (this.you) { this.you.pvp_rating = msg.rating ?? this.you.pvp_rating; this.you.pvp_wins = msg.wins ?? this.you.pvp_wins; this.you.pvp_losses = msg.losses ?? this.you.pvp_losses; if (msg.log) this.you.pvp_log = msg.log; }
       this.game?.syncPvpRank?.();
@@ -961,6 +962,7 @@ export class MmoClient {
       this.updatePvpBoard();
       this.game?.syncPvpRank?.();
       this.pvpDuels = msg.pvp_duels === true;
+      this.pvpPractice = msg.pvp_practice === true;
       if (this.pvpDuels) this.sendPvpPrefs();
       this.features = Array.isArray(msg.features) ? msg.features.slice() : [];
       this.canSaveLogoutPosition = msg.logout_position === true;

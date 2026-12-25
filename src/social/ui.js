@@ -452,6 +452,8 @@ export function mountSocialHud(game) {
   const openMenu = (who, ev) => {
     if (!who?.name) return;
     const player = { ...who, id: worldId(who.id) };
+    // The Colosseum's champions are nobody to befriend, trade with or invite.
+    if (game?.mmo?.coliseum?.fighter?.(player.id)?.champion) return;
     const snap = social?.snapshot?.() || {};
     const offline = !social || snap.mode === 'offline';
     const caps = snap.caps || {};

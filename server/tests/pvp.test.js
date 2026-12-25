@@ -105,7 +105,8 @@ test('Colosseum pairs solo hunters, applies server damage, and restores their re
     const rangedHit = srv.world.pvp.attack(pa, pb.id);
     assert.ok(rangedHit.damage > 0);
     assert.equal(pb.hp, rangedBefore - rangedHit.damage);
-    // Compare otherwise identical server-resolved hits without risking a knockout.
+    // Compare otherwise identical server-resolved hits without risking a knockout, on a hunter who can bear a full blow.
+    pb.maxHp = 400;
     const strike = () => {
       pb.hp = 100;
       srv.world.pvp.matches.get(pa.pvpMatchId).lastHit.delete(pa.id);
@@ -117,7 +118,7 @@ test('Colosseum pairs solo hunters, applies server damage, and restores their re
     pa.x = pb.x - 2;
     pa.weapon = 'demonsword';
     const lowStrength = strike();
-    pa.strengthXp = xpForLevel(50);
+    pa.strengthXp = xpForLevel(99);
     const unarmored = strike();
     assert.ok(unarmored > lowStrength);
     pb.combatArmor = { chest: 'budgechest' };
