@@ -1083,46 +1083,48 @@ function ingot(metal) {
   return [M, 0.025, L + 1, 0, W + 1];
 }
 
-/** Two armor plates hammered from a bar, one laid askew on the other: clipped corners, a bright edge, hammer marks and a hole at each corner for the stitching. */
+/**
+ * Metal plates (src/data/plates.js): three of them stood one behind another, beaten to a curve, their corners cut, a
+ * rolled rim round each and a hole in every corner to sew it on by.
+ */
 function plateStack(metal) {
   const hi = metal.theme.plateHi;
   const lo = metal.theme.plateLo;
   const mid = metal.theme.plate ?? mix(hi, lo, 0.5);
   const seed = 70 + metal.id.length * 5;
-  const L = 15;
-  const W = 10;
-  const M = new VoxelModel(L * 2 + 8, 9, W * 2 + 8);
-  const cx = L + 4;
-  const cz = W + 4;
-  const one = (y0, turn, ox, oz, s) => {
-    const cos = Math.cos(turn);
-    const sin = Math.sin(turn);
-    for (let z = 0; z < W * 2 + 8; z++) for (let x = 0; x < L * 2 + 8; x++) {
-      const px = x + 0.5 - cx - ox;
-      const pz = z + 0.5 - cz - oz;
-      const u = px * cos + pz * sin;
-      const v = pz * cos - px * sin;
-      const du = L - 1 - Math.abs(u);
-      const dv = W - 1 - Math.abs(v);
-      if (du < 0 || dv < 0 || du + dv < 3) continue;
-      // Beaten over a stake, so its middle stands a little proud of its edges.
-      const y = y0 + (du > 4 && dv > 3 ? 2 : du > 1.6 && dv > 1.6 ? 1 : 0);
-      const hole = Math.hypot(du - 3, dv - 3) < 1.1;
-      const dent = Math.sin(u * 0.9 + s) * Math.sin(v * 1.1 + s * 2);
-      let c = mix(mid, hi, 0.45 + 0.3 * dent);
-      if (dent < -0.72) c = mix(mid, lo, 0.35);
-      if (du < 1.2 || dv < 1.2 || du + dv < 4.4) c = mix(hi, 0xffffff, 0.25);
-      if (du > 4 && dv > 3 && (du < 5.2 || dv < 4.2)) c = mix(hi, 0xffffff, 0.12);
+  const W = 9;
+  const H = 21;
+  const M = new VoxelModel(32, H + 4, 28);
+  const one = (cx, z0, top, s) => {
+    for (let y = 0; y < top; y++) for (let x = -W; x <= W; x++) {
+      const du = W - Math.abs(x);
+      const dv = Math.min(y, top - 1 - y);
+      if (du + dv < 3) continue;
+      // Bowed round the body it will sit on, and leaning back a little.
+      const z = z0 + Math.round((x * x) / 22 + y * 0.18);
+      const rim = du === 0 || dv === 0 || du + dv === 3;
+      const hole = Math.abs(du - 3) + Math.abs(dv - 3) === 0;
+      const rivet = Math.abs(du - 3) <= 1 && Math.abs(dv - 3) <= 1;
+      const dent = Math.sin(x * 0.8 + s) * Math.sin(y * 0.9 + s * 2);
+      const ridge = x === 0 && dv > 4;
+      let c = mix(mid, hi, 0.3 + 0.3 * dent + (x < 0 ? 0.22 : -0.12));
       let glow = false;
-      if (metal.id === 'rune' && du > 6 && Math.abs(v) < 0.7 && Math.abs(Math.abs(u) - 3) > 1) { c = 0xd8c8ff; glow = true; }
-      if (metal.id === 'dragonite' && dent < -0.86) { c = 0xff7a1a; glow = true; }
-      for (let k = y0; k <= y; k++) M.set(x, k, z, J(mix(lo, mid, 0.3), x, k, z, seed + s, 0.03));
-      M.set(x, y, z, hole ? shade(lo, 0.4) : glow ? c : J(c, x, y, z, seed + s, 0.03), glow && !hole);
+      if (rim) c = mix(hi, 0xffffff, 0.3);
+      else if (du === 1 || dv === 1) c = mix(mid, lo, 0.45);
+      else if (hole) c = mix(lo, 0x000000, 0.7);
+      else if (rivet) c = mix(mid, lo, 0.25);
+      else if (ridge) c = mix(hi, 0xffffff, 0.2);
+      if (metal.id === 'rune' && !rim && dv > 5 && Math.abs(x) + Math.abs(y - top / 2) < 4.5 && Math.abs(x) + Math.abs(y - top / 2) > 2.4) { c = 0xd8c8ff; glow = true; }
+      if (metal.id === 'dragonite' && !rim && du > 1 && dv > 1 && dent < -0.8) { c = 0xff7a1a; glow = true; }
+      M.set(cx + x, y, 25 - z, J(c, x + 9, y, z, seed + s, 0.03), glow);
+      M.set(cx + x, y, 24 - z, J(mix(lo, mid, 0.3), x + 9, y, z, seed + s, 0.03));
+      if (rim) M.set(cx + x, y, 26 - z, J(mix(hi, 0xffffff, 0.15), x + 9, y, z, seed + s, 0.03));
     }
   };
-  one(0, 0, 0, 0, 1);
-  one(4, 0.22, 0.5, 0.4, 4);
-  return [M, 0.032, cx, 0, cz];
+  one(20, 15, H + 2, 3);
+  one(16, 9, H, 2);
+  one(11, 3, H - 3, 1);
+  return [M, 0.045, 15.5, 0, 16];
 }
 
 function quiverModel() {
