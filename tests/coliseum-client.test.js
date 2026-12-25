@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ARENAS, ARENA_CENTRE, TEAM_NAMES, arenaBlocked } from '../src/data/arenas.js';
 import { Coliseum, REVEAL_LEAVES_MS } from '../src/systems/coliseum.js';
+import { Targeting } from '../src/systems/targeting.js';
 import { EVENTS, endLine, mmss, put, resultTeams, signUpState } from '../src/ui/coliseum.js';
 import { bracketTeam } from '../src/ui/pvp.js';
 import { buildColosseum } from '../src/world/colosseum.js';
@@ -119,6 +120,31 @@ test('a hunter who fell watches a teammate who has not', () => {
   assert.equal(c.watching(), pal);
   c.onHit({ match_id: 'm1', attacker: 'foe', target: 'pal', damage: 40, hp: 0, defeated: true });
   assert.equal(c.watching(), null);
+});
+
+test('a right click on a hunter evades while the fight is on, and opens their menu outside it', () => {
+  const { c, mmo } = match({ ...START, starts_in: 9000 });
+  const opened = [];
+  const foe = { id: 'wv:foe', name: 'Cal' };
+  const game = { ...mmo.game, mmo: { coliseum: null }, social: { openHunterMenu: (who) => opened.push(who.name) } };
+  const targeting = new Targeting(game);
+  targeting.pick = () => ({ kind: 'hunter', ref: foe });
+
+  assert.equal(targeting.rightClick(1, 1), true, 'out in the world it is the menu');
+  game.mmo.coliseum = c;
+  targeting.clear();
+  assert.equal(targeting.rightClick(1, 1), false, 'no menu may be left open over the hunter when the gates part');
+  c.match.startsAt = performance.now() - 10;
+  c.match.begun = true;
+  assert.equal(targeting.rightClick(1, 1), false, 'unclaimed, so the click is the evade');
+  assert.equal(targeting.current, null, 'and whom they strike is not changed by it');
+  assert.deepEqual(opened, ['Cal']);
+
+  c.onHit({ match_id: 'm1', attacker: 'foe', target: 'me', damage: 40, hp: 0, defeated: true });
+  assert.equal(targeting.rightClick(1, 1), true, 'the fallen have nothing to evade');
+  c.onResult({ match_id: 'm1', winner: 0, fighters: [{ id: 'me', team: 0, standing: false, points_before: 1000, points: 1016 }] });
+  assert.equal(targeting.rightClick(1, 1), true);
+  assert.deepEqual(opened, ['Cal', 'Cal', 'Cal']);
 });
 
 test('a blow goes to the nearest opponent in reach and in sight, never to a friend, the fallen or through a wall', () => {

@@ -216,6 +216,8 @@ export class Coliseum {
     const m = this.match;
     return !!m && m.begun && !m.result;
   }
+  /** From the gate to the result, for as long as the hunter stands. */
+  get inBattle() { return !!this.match && !this.match.result && !this.fighter(this.me)?.out; }
   fighter(id) { return this.match?.fighters.get(id) || null; }
 
   /** Where a fighter stands as this screen shows them: { x, y, z }, or null. */

@@ -85,6 +85,8 @@ try {
       shoot('wide', 0, 2, { pitch: 0.62, dist: 46, yaw: 0.4, look: 0 });
       shoot('stand', 9, -4, { pitch: 0.1, dist: 11, yaw: 1.2, look: 3.2 });
       shoot('gate', 0, 9, { pitch: 0.16, dist: 9, yaw: Math.PI, look: 2.6 });
+      shoot('gateway', 0, 15, { pitch: 0.1, dist: 8.5, yaw: Math.PI, look: 3 });
+      shoot('lords', 13, 0, { pitch: 0.12, dist: 11, yaw: -Math.PI / 2, look: 3.4 });
       shoot('sky', -4, 6, { pitch: -0.12, dist: 9, yaw: 0.6, look: 5 });
       shoot('top', 0, 0, { pitch: 1.55, dist: 62 });
       // The picture on the sign-up board and the reveal (public/coliseums): the ground alone.

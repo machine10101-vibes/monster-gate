@@ -99,8 +99,12 @@ export class Targeting {
     return true;
   }
 
-  /** A right click on a hunter selects them and opens their menu (trade, inspect, follow, party and so on). */
+  /**
+   * A right click on a hunter selects them and opens their menu (trade, inspect, follow, party and so on). Not while
+   * the hunter has a battle to fight in the Colosseum: there it is the evade, wherever it lands.
+   */
   rightClick(clientX, clientY) {
+    if (this.game.mmo?.coliseum?.inBattle) return false;
     const hit = this.pick(clientX, clientY);
     if (!hit || hit.kind !== 'hunter') return false;
     this.select('hunter', hit.ref);
