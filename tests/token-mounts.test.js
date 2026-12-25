@@ -172,6 +172,18 @@ test('a horse built while the browser is idle comes a piece at a time, and whoev
   assert.equal(k.tris, horseKind('horse').tris, 'the same horse either way');
   await new Promise((r) => setTimeout(r, 120));
   assert.equal(done, 1, 'and whoever was waiting is told once');
+
+  // A device that is never idle: every piece waits out its limit, and only the first may wait long.
+  const limits = [];
+  globalThis.requestIdleCallback = (fn, { timeout }) => { limits.push(timeout); setTimeout(fn, 0); };
+  try {
+    await new Promise((r) => M.warmHorse('alpha', r, 4000));
+  } finally {
+    delete globalThis.requestIdleCallback;
+  }
+  assert.ok(M.horseReady('alpha'));
+  assert.equal(limits[0], 4000);
+  assert.ok(limits.length > 10 && limits.slice(1).reduce((a, b) => a + b, 0) <= 2000, `waits ${limits}`);
 });
 
 test('the looks carry the horn, the blades, the shoes and the plume, and a gallop strikes the token\'s colours', () => {

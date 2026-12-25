@@ -10,7 +10,7 @@
 - `src/entities/giantForm.js` gained helpers (`loft`, `pair`, `carveEven`, `joinForms`, `joinSteps`); what it already had is unchanged.
 - Horses are now carved a piece at a time between frames (`warmHorse`), by the game, by other hunters' figures, by the stable and by its panel. The longest single piece takes about 0.3 s where a whole horse took 0.6 to 0.8 s at once. The raptor and the beetle are still built in one go, about 0.5 s (0.4 s before).
 - The Battle Raptor's snout was cut off in its menu picture, before this change too. It fits now (`src/ui/catalog.js`).
-- Tests: two added (every triangle of every mount joins points of its own part; a horse built in pieces is the same horse). Changed on purpose: the ridden beetle's triangle limit, from 70,000 to 100,000 (a riding horse is about 126,000); the match for the medallions' order now reads `horseForm.js`, where that code went.
+- Tests: two added (every triangle of every mount joins points of its own part; a horse built in pieces is the same horse, and comes within two seconds or so of its first piece on a device that is never idle). Changed on purpose: the ridden beetle's triangle limit, from 70,000 to 100,000 (a riding horse is about 126,000); the match for the medallions' order now reads `horseForm.js`, where that code went.
 
 ## Failures and retries
 
@@ -19,6 +19,7 @@
 - 2026-12-25 07:36, build time, iteration 1. A horse took 1.5 to 2.5 s to build. Retry 1: leaving far shapes out of the sums in larger blocks; no gain, undone. Retry 2: only the left half of each symmetrical part is carved and then mirrored, and each lock of hair works out its own light; now 1.1 to 1.5 s. Retry 3: spread over idle moments, as above.
 - 2026-12-25 07:44, in-game check, iteration 1. The Battle Beetle had no saddle and streaks across its shell. Cause: joining the saddle to the body kept the body's 16-bit index, and together they pass 65,535 points. The index is now 32-bit. Fixed, with a test that fails without it.
 - 2026-12-25 07:43, in-game check, iteration 1. The photo run reached its time limit after one mount. Cause: it drew frames for seconds to take one picture. Retry: the picture is taken off the canvas the moment the world is drawn; 10 s a mount instead of 34 s.
+- 2026-12-25 07:57, stable panel, iteration 2. `page.waitForFunction: Timeout 60000ms exceeded` waiting for the eight portraits. Cause: every piece of a horse waited for an idle moment, up to 1.2 s each (4 s for the hunter's own mount), so a busy device could wait most of a minute. Now only the first piece waits that long and the rest at most 0.1 s each. A test with a device that is never idle covers it.
 - 2026-12-25 07:51, stable pictures, iteration 1. `RangeError` (endless recursion) in `agent-logs/mounts/ingame.mjs`. Cause: the photo script wrapped the camera twice. Wrapped once. Nothing in the game was at fault.
 
 ## Checks

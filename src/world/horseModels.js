@@ -128,19 +128,20 @@ export function horseKind(kind) {
 }
 
 /**
- * Builds a kind's geometry ahead of need without holding up a frame: a piece each time the browser is idle, or at the
- * latest after `wait` ms. Calls `done` when it is ready.
+ * Builds a kind's geometry ahead of need without holding up a frame: a piece each time the browser is idle. The first
+ * waits up to `wait` ms for that; the rest follow close behind, so a device that is never idle still gets its horse
+ * a couple of seconds later. Calls `done` when it is ready.
  */
 export function warmHorse(kind, done = () => {}, wait = 1500) {
-  const idle = (fn) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: wait }) : setTimeout(fn, 50));
+  const idle = (fn, timeout) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout }) : setTimeout(fn, 50));
   const go = () => {
     if (!horseReady(kind)) {
       if (kind === 'battlebeetle' || kind === 'battleraptor') horseKind(kind);
-      else if (!carveOn(lookOf(kind))) return void idle(go);
+      else if (!carveOn(lookOf(kind))) return void idle(go, 100);
     }
     done();
   };
-  idle(go);
+  idle(go, wait);
 }
 
 /** True once a kind's geometry has been built (so it can be shown without a hitch). */

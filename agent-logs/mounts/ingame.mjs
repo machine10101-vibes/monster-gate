@@ -130,7 +130,7 @@ try {
       }, id);
       await shot(`stable-${id}`, { turn: 0, back: 5, up: 2, look: 1 });
     }
-    say('stable');
+    say('stable', await page.evaluate(() => { const g = window.__game; const s = g.world.ridingStable; const p = g.player.pos; return JSON.stringify({ hunter: Math.round(Math.hypot(p.x - s.centre.x, p.z - s.centre.z)), inside: s.stable.interior.visible }); }));
   }
   if (SHOW.includes('panel')) {
     await page.evaluate(() => { window.__cam = null; const g = window.__game; g.setPhotoMode?.(false); g.stableMaster = null; g.openRidingStable({ name: 'Garrow Halden' }); g.hud.closePanel = () => {}; });
