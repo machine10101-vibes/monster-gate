@@ -56,4 +56,4 @@ Not checked: two hunters watching her together in browsers on World 1 (her poses
 
 ## Release status
 
-- Committed and pushed on a `claude/` branch. Not merged, not published. Client only: no World 1 deploy, edge function or migration is needed.
+- Live since 25 December 2026, 14:20 UTC: pull request 930, with the first ten of the visuals checklist (`2026-12-25-monster-visuals-01.md`), squash merged as `d7f88cb789a5f9622500ff1195668f1890b30ec2`. Client only: no World 1 deploy, edge function or migration was needed.

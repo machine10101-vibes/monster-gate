@@ -128,3 +128,16 @@ Branch `claude/monster-visuals-179820205124035`, on top of the Giant Budge Drago
 - 2026-12-25, release, iteration 1: the look in the game itself timed out after 80 s waiting for the first frames
   (`page.waitForFunction: Timeout 80000ms exceeded`). Cause: the software renderer is slow to compile a cold start. Given
   longer.
+- 2026-12-25 14:05, release, iteration 2: `page.waitForFunction` timed out again after 400 s, `globalThis.__game` undefined.
+  Cause: not the renderer after all. The look blocks the game's servers with `page.route(/supabase|onrender/)`, and that also
+  stopped the dev server's own `/node_modules/…supabase…` file, so `main.js` never ran. Retry: only addresses at `supabase.co`
+  and `onrender.com` are blocked. Outcome: the game is up in 90 s.
+- 2026-12-25 14:13 to 14:20, the look in the game itself, as a guest: each of the ten and the Giant Budge Dragon appears in the
+  world, stands, and comes for the hunter; then all ten round the hunter at once in Whispering Wood, chasing, winding up and
+  biting. 0 page errors. Their deaths were looked at in the studio, not here (`hurt` from the script does not kill online).
+
+## Release status
+- Pull request 930, checks passed (test-and-build, verify), squash merged as `d7f88cb789a5f9622500ff1195668f1890b30ec2` at
+  14:20 UTC on 25 December 2026, with the Giant Budge Dragon.
+- Build and publish GitHub Pages: success. World 1 production verification: success (14:35 UTC).
+- No World 1 deploy, edge function or migration: nothing of this is on the server.
