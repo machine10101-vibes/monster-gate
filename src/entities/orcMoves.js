@@ -31,7 +31,7 @@ const KIND = {
     // He sniffs the wind, tries the edge of his blade, and looks behind him.
     habits: [
       (C) => ({ hx: -0.32 + 0.05 * sin(C.into * 40), lean: 0.24, crouch: 0.1 }),
-      (C) => ({ rx: -0.75, re: -1.35, rb: -1.35, rz: -0.12, lx: -0.85, le: -1.5, lz: -0.18, hx: 0.3, hy: 0.1 + 0.05 * sin(C.into * 24), twist: 0 }),
+      (C) => ({ rx: -0.75, re: -1.35, rb: -0.9, rz: -0.12, lx: -0.85, le: -1.5, lz: -0.18, hx: 0.3, hy: 0.1 + 0.05 * sin(C.into * 24), twist: 0 }),
       { crouch: 0.17, lean: 0.36, hx: -0.12, lx: -0.7, le: -0.3, lz: 0.1 },
     ],
     strokes: [

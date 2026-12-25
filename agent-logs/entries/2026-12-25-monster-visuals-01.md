@@ -58,6 +58,16 @@ Branch `claude/monster-visuals-179820205124035`, on top of the Giant Budge Drago
   gathered overhead out of the air and thrown.
 - Struck down they go to their knees and over, arms and all come to rest on the ground, and what they held falls beside them.
 
+## 9. Pirate
+- `src/entities/pirateForm.js`, `src/entities/pirate.js`: a captain's blue coat with turned-back red cuffs, gold lace and
+  epaulettes, a crossed belt and sash, a cocked hat with a badge and a red plume over a scarf, an eyepatch and a black
+  beard, bucket boots, a cutlass with a basket hilt. 37,300 triangles.
+- Rolls as he walks as if the ground were a deck; shades his eyes and looks out to sea, tries the edge of his cutlass;
+  chops overhead, slashes across and lunges on World 1's blow; reels when struck out of a windup; goes over on his back,
+  loses his cutlass and his hat. Coat skirts bend with his legs, sash and scarf swing after him.
+- `src/entities/manForm.js` and `src/entities/man.js` are the body and the rig every other man-shaped monster on the list
+  can be carved over.
+
 ## Shared since the wraith
 - `src/entities/fighterMoves.js`: how anything on two legs moves and fights, on the planted feet: weight over the standing
   foot, hips against shoulders, a level head, arms and weapon that come after, a second hand that takes hold of the haft, a
@@ -89,3 +99,7 @@ Branch `claude/monster-visuals-179820205124035`, on top of the Giant Budge Drago
 - 2026-12-25, orcs, iteration 2: `tests/limb-joints.test.js`, `tests/orc-warband.test.js`, `tests/orc-scout-model.test.js`
   failed: they pinned the old rig's ankles and the number of pieces (12, 12, 17; now 15, 15, 20 with jaw and ears). Brought
   up to date; the boar's entry in `RIGS` went with his old body. Passed.
+- 2026-12-25, pirate, iteration 1: `tests/weapon-grips.test.js`: `pirate as built: up -0.14, forward 0.98`, then
+  `orcscout idle: up 0.95, forward 0.30`. Cause: the pirate held his cutlass low, and one of the scout's new habits held his
+  axe upright, against the rule that a blade is carried up and forward (it only showed when the dice picked that habit
+  within 1.5 s). Both changed, and the test now watches 45 s of standing about on three sets of dice; passed.

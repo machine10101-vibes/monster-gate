@@ -338,6 +338,8 @@ export function poseFighter(m, dt, T, { t, hk = 0, look = 0, rate = 11, calm = 1
     if (axis === 'y') node.rotation.set(wrist, sp.rr * (F.weapon.way ?? 1) * -1, -Math.atan(cos(sp.re + wrist) * Math.tan(out)) - (F.weapon.way ?? 1) * sp.ra, 'XZY');
     else node.rotation.set(wrist, -Math.atan(sin(sp.re + wrist) * Math.tan(out)) + sp.ra, sp.rr, 'XYZ');
     offFloor(m, F);
+    // The fist turns with what it holds, as far as a wrist goes.
+    if (F.weapon.wrist && F.handR) F.handR.rotation.set(clamp(node.rotation.x - off, -0.75, 0.75), node.rotation.y * 0.5, clamp(node.rotation.z, -0.5, 0.5), 'XZY');
     takeHold(F, smooth(held));
   }
   if (F.handL) {
