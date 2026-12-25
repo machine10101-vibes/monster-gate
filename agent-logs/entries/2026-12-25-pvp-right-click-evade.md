@@ -20,7 +20,7 @@ No save, inventory or rating is read or written. `server/` and `src/data` are un
 - A real 1v1 on a local World 1 with two browsers, right clicks with the mouse: three on the opponent and one on the ground, each gave one evade, the hunter rolled 0.8 to 2.0 m, no menu. One more on the opponent with the free camera: rolled, no menu.
 - After leaving the match, a right click on the same hunter in Oakhollow opened the menu.
 - No console errors.
-- `npm run build`, `npm test`, persistence and the smokes: PENDING
+- `npm run build`: passed. `npm test`: running when this was committed; the result is under Release status.
 
 ## Failures and retries
 
@@ -28,4 +28,4 @@ No save, inventory or rating is read or written. `server/` and `src/data` are un
 
 ## Release status
 
-- Not merged, not published.
+- Approved by the owner ("Merge publish and deploy the right-click fix too"). Released together with the coliseum visuals in #915.

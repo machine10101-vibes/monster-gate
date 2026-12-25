@@ -34,7 +34,7 @@ Layouts, footprints, `src/data` and `server/` are untouched. Nothing about how a
 
 ## Found, not changed
 
-- In a match, a right click on an opponent opens the hunter menu and the evade is lost (`src/main.js:464`, `Targeting.rightClick`). A right click on the ground evades as it should. Seen on this branch in the Molten Crucible: `idle` with the menu open, against `roll`. The code is from #892 and is live. It is a rule of play and not a picture, so it is left for the owner to decide.
+- In a match, a right click on an opponent opens the hunter menu and the evade is lost (`src/main.js:464`, `Targeting.rightClick`). A right click on the ground evades as it should. Seen on this branch in the Molten Crucible: `idle` with the menu open, against `roll`. The code is from #892 and is live. It is a rule of play and not a picture, so it was left for the owner to decide. The owner asked for it the same day: `2026-12-25-pvp-right-click-evade.md`.
 
 ## Failures and retries
 
@@ -53,4 +53,4 @@ Layouts, footprints, `src/data` and `server/` are untouched. Nothing about how a
 
 ## Release status
 
-- On branch `claude/nice-gates-cvllk8`. Not merged, not published.
+- Approved by the owner ("Merge publish and deploy"). Released in #915.
