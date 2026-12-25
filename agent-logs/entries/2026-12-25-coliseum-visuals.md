@@ -30,6 +30,7 @@ Layouts, footprints, `src/data` and `server/` are untouched. Nothing about how a
 - One 1v1 in Frostfang Rink fought to the end with the mouse: Ann the last hunter standing, stats and +20 / -20 Combat Points on both screens, Leave Arena takes the hunter out.
 - Leaving an arena frees it: 8 textures before, 20 to 21 inside, 8 after, twice over.
 - Drawn in a frame at the play camera, after (before): grand 964k (747k), crucible 904k (703k), frostfang 957k (789k), verdant 1,158k (1,086k), gravehollow 951k (692k) triangles, in 106 to 130 calls. Not measured on a phone.
+- After merging main (Glassfall Vale, #913): `npm test` 3,609 passed, 0 failed. The vale borrows the sky; seen from nine places, it matches its release pictures, with the new clouds.
 - Pictures, before and after: `agent-logs/pvp-coliseums/before-after-*.jpg`.
 
 ## Found, not changed
@@ -54,4 +55,4 @@ Layouts, footprints, `src/data` and `server/` are untouched. Nothing about how a
 
 ## Release status
 
-- Approved by the owner ("Merge publish and deploy"). Released in #915.
+- Approved by the owner ("Merge publish and deploy"). Released in #915, merged as `cdac7370`. The five new board pictures were fetched from the live site and are the ones in the repo. Runs and World 1: `2026-12-25-pvp-right-click-evade.md`.

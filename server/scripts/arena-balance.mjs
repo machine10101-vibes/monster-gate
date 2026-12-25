@@ -45,8 +45,8 @@ export function emptyHall(random = Math.random) {
 }
 
 /** One fight to its end: { winner 0|1, ms, match, left: each side's health at the end, as a share }. */
-export function bout(hall, mode, sides, measure, skill, each = null) {
-  const match = hall.pvp.exhibit(mode, sides, measure, skill);
+export function bout(hall, mode, sides, measure, skill, each = null, health = null) {
+  const match = hall.pvp.exhibit(mode, sides, measure, skill, health);
   const from = hall.t + 3000;
   const all = match.players.map((id) => hall.pvp.champions.get(id));
   while (match.winner === undefined) {

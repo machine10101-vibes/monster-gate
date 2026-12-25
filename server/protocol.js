@@ -317,8 +317,8 @@ export function playerView(p, extra = {}) {
     max_hp: p.maxHp,
     pvp_team: p.pvpTeam ?? null,
     pvp_dead: !!p.pvpDead,
-    // The title they wear from Glassfall Vale (src/data/battlefield.js FIELD_TITLES), under their name on every screen.
-    title: p.pvpField?.title || null,
+    // The title they wear from Glassfall Vale or the coliseums (src/data/pvpTitles.js), under their name on every screen.
+    title: p.pvpField?.title || p.pvpTitle || null,
     ...extra,
   };
 }
@@ -414,7 +414,7 @@ export function quantizedPlayer(p) {
     hp: p.hp,
     pvp_team: p.pvpTeam ?? null,
     pvp_dead: !!p.pvpDead,
-    title: p.pvpField?.title || null,
+    title: p.pvpField?.title || p.pvpTitle || null,
   };
 }
 
