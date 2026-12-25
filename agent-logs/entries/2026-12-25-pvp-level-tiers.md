@@ -29,7 +29,7 @@
 
 ## Failures and retries
 
-None so far.
+- 2026-12-25 07:12 UTC, World 1 deploy, iteration 1. Deploy `dep-dcn1enjtqb8s73bk0ik0` stood at "Cloning from https://github.com/machine10101-vibes/monster-gate" with no further line and no error for over 20 minutes; the one before took under two in all. Root cause: unknown, on the host's side of the build. Retried because nothing had failed in the code: the same commit deployed again at 07:32 (`dep-dcn1o97t1lnc73ab7v0g`), which was queued behind it. Outcome: still waiting at 07:35 UTC; the earlier World 1 kept running.
 
 ## Reflection
 
@@ -37,4 +37,8 @@ None so far.
 
 ## Release status
 
-- On branch, not merged. The site and World 1 both need to go out for it: World 1 holds the rule.
+- Approved by the owner ("Merge and publish and deploy"). #910 squash merged to main as `791f9b25` on 2026-12-25 after `test-and-build` and `verify` passed.
+- Published: the Pages run (51740123965) and World 1 production verification (51740124022) passed. `monstergate.online/version.json` answers `791f9b2`, and the live game files carry the tiers.
+- World 1: not redeployed yet at 07:35 UTC (see above). Until it is, it runs `32869021ee51` and does not hold the level rule.
+- No migration and no edge function changed.
+- Not checked on the live game: a sign-up, as that needs a signed-in hunter.
