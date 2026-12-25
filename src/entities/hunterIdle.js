@@ -167,6 +167,8 @@ export class IdleLife {
     p.armL = -0.18 - breath * 0.03 - onRight * 0.05 - fd * 0.35;
     p.elbowL = RELAXED_ELBOW + 0.02 - breath * 0.04 + fd * 0.6;
     p.wristL = Math.sin(t * 1.3 + this.phase) * 0.06 - 0.05 - fd * 0.3;
+    // How far the shoulders are rolled up in a shoulder fidget, for a rig that lifts them itself.
+    p.shrug = fs;
     p.armRz = 0.07 + lift;
     p.armLz = -0.07 - lift;
     return p;
