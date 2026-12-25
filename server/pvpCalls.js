@@ -22,6 +22,8 @@ export function createPvpCalls(world, hall) {
   const challenges = new Map();
   const declined = new Map();
   const called = new Map();
+  /** One bracket in one tier of levels. */
+  const spot = (mode, tier) => `${mode}:${tier}`;
   /** Brackets somebody has just signed up for, to be called out as soon as they may be. */
   const wanted = new Set();
   const wants = (p, what) => p.pvpPrefs?.[what] !== false;
@@ -39,6 +41,8 @@ export function createPvpCalls(world, hall) {
   const of = (id) => [...challenges.values()].filter((c) => c.from === id || c.to === id);
   /** Why a hunter cannot be drawn into a duel right now, or null. */
   const unfree = (p, self) => {
+    const young = hall.tooYoung(p, self);
+    if (young) return young;
     if (busy(p)) return self ? 'Finish what you are doing first.' : `${p.name} is in the middle of something.`;
     if (p.pvpProposalId) return self ? 'Answer the match you were offered first.' : `${p.name} is about to enter a match.`;
     if (p.pvpQueued && hall.partyQueued(p.id)) return self ? 'Your party is on the list. Leave it first.' : `${p.name} is signed up with their party.`;
@@ -111,25 +115,26 @@ export function createPvpCalls(world, hall) {
 
   /* ------------------------------------------------ calls to arms ------------------------------------------------ */
 
-  /** Tell every free hunter that `mode` wants fighters. Nobody is named: who it is comes out in the coliseum. */
-  function call(mode) {
-    const waiting = hall.waitingIn(mode);
+  /** Tell every free hunter of a tier that `mode` wants fighters there. Nobody is named: who it is comes out in the coliseum. */
+  function call(mode, tier) {
+    const waiting = hall.waitingIn(mode, tier);
+    const at = spot(mode, tier);
     const t = now();
-    if (!waiting || t - (called.get(mode) ?? -CALL_GAP_MS) < CALL_GAP_MS) return 0;
-    called.set(mode, t);
-    wanted.delete(mode);
+    if (!waiting || t - (called.get(at) ?? -CALL_GAP_MS) < CALL_GAP_MS) return 0;
+    called.set(at, t);
+    wanted.delete(at);
     let n = 0;
     for (const p of world.players.values()) {
-      if (!live(world, p.id) || p.guest || !p.userId || p.pvpQueued || p.pvpProposalId || busy(p) || !fit(p) || !wants(p, 'calls')) continue;
+      if (!live(world, p.id) || p.guest || !p.userId || p.pvpQueued || p.pvpProposalId || busy(p) || !fit(p) || !wants(p, 'calls') || hall.tierOf(p) !== tier) continue;
       send(p, 'pvp_call', { mode, waiting, needed: Math.max(1, hall.sizeOf(mode) * 2 - waiting) });
       n++;
     }
     return n;
   }
   /** Somebody signed up and is still waiting. */
-  function want(mode) {
-    wanted.add(mode);
-    return call(mode);
+  function want(mode, tier) {
+    wanted.add(spot(mode, tier));
+    return call(mode, tier);
   }
   function prefs(session, msg) {
     session.pvpPrefs = { calls: msg?.calls !== false, duels: msg?.duels !== false };
@@ -140,9 +145,10 @@ export function createPvpCalls(world, hall) {
     const t = now();
     for (const c of [...challenges.values()]) if (c.expiresAt <= t) drop(c, 'expired', `${c.toName} did not answer.`);
     for (const [key, until] of declined) if (until <= t) declined.delete(key);
-    for (const mode of hall.modes) {
-      if (!hall.waitingIn(mode)) wanted.delete(mode);
-      else if (wanted.has(mode) || t - (called.get(mode) ?? -CALL_AGAIN_MS) >= CALL_AGAIN_MS) call(mode);
+    for (const mode of hall.modes) for (const tier of hall.tiers) {
+      const at = spot(mode, tier);
+      if (!hall.waitingIn(mode, tier)) wanted.delete(at);
+      else if (wanted.has(at) || t - (called.get(at) ?? -CALL_AGAIN_MS) >= CALL_AGAIN_MS) call(mode, tier);
     }
   }
   return { challenge, answer, withdraw, clear, want, prefs, tick, challenges };

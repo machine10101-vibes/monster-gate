@@ -1,6 +1,7 @@
 /**
  * A local World 1 with real browsers and stand-in hunters, kept running so matches can be played and looked at by hand.
  * Run: PORT=4391 WHO=ann,bea node agent-logs/pvp-coliseums/match.mjs    then talk to PORT+1:
+ * Everybody is level 20, the least the Colosseum takes; LEVEL=ann:19,bea:45 makes them another.
  *   POST /eval?who=ann          run the body in that hunter's page and give back what it returns
  *   POST /world                 run the body here (srv, bots, pick, sleep in scope)
  *   GET  /shot?who=ann&file=x.jpg&w=1280&h=720&wait=800
@@ -19,13 +20,18 @@ const { createServer } = await import(`${ROOT}/node_modules/vite/dist/node/index
 const { startWorld, open, hello } = await import(`${ROOT}/server/tests/lib/helpers.js`);
 const { encode } = await import(`${ROOT}/server/protocol.js`);
 const { ARENAS, ARENA_CENTRE, arenaBlocked, arenaById } = await import(`${ROOT}/src/data/arenas.js`);
+const { xpForLevel } = await import(`${ROOT}/src/data/gathering.js`);
+const LEVEL = Object.fromEntries((process.env.LEVEL || '').split(',').filter(Boolean).map((x) => x.split(':')));
+/** What a hunter of the level asked for has trained: told to World 1, and to their own page. */
+const trained = (who) => Object.fromEntries(['strength', 'agility', 'stamina', 'attack', 'defense', 'spirit'].map((s) => [s, xpForLevel(Number(LEVEL[who]) || 20, s)]));
+const raise = (who, id) => { const s = srv.world.players.get(id); for (const [stat, xp] of Object.entries(trained(who))) s[`${stat}Xp`] = xp; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let next = null;
 /** The next match is fought in this coliseum (its id), so each can be looked at in turn. */
 const pick = (id) => { next = ARENAS.findIndex((a) => a.id === id); };
 const vite = await createServer({ root: ROOT, configFile: `${ROOT}/vite.config.js`, logLevel: 'error', server: { host: '127.0.0.1', port: PORT, strictPort: true, hmr: false, watch: { ignored: ['**/*'] } } });
 await vite.listen();
-const srv = await startWorld({ monsters: [], tickMs: 50, pvpCountdownMs: Number(process.env.COUNT || 9000), allowedOrigins: [`http://127.0.0.1:${PORT}`], arenaRandom: () => (next === null || next < 0 ? Math.random() : (next + 0.5) / ARENAS.length) });
+const srv = await startWorld({ pvpLevelOf: undefined, monsters: [], tickMs: 50, pvpCountdownMs: Number(process.env.COUNT || 9000), allowedOrigins: [`http://127.0.0.1:${PORT}`], arenaRandom: () => (next === null || next < 0 ? Math.random() : (next + 0.5) / ARENAS.length) });
 const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const pages = {};
 async function hunter(who) {
@@ -58,6 +64,11 @@ async function hunter(who) {
     window.__frames = [];
     window.__game.mmo.ws.addEventListener('message', (e) => { try { const m = JSON.parse(e.data); if (String(m.type).startsWith('pvp') || m.type === 'error') window.__frames.push(m); } catch { /* not JSON */ } });
   });
+  raise(who, await page.evaluate((xp) => {
+    const g = window.__game;
+    for (const [id, n] of Object.entries(xp)) if (n > g.progress.xp(id)) g.progress.addXp(id, n - g.progress.xp(id), { raw: true });
+    return g.mmo.you.id;
+  }, trained(who)));
   pages[who] = { page, logs };
   console.log(who, 'is online');
 }
@@ -76,6 +87,7 @@ async function bot(who) {
   });
   const w = await hello(ws, who, { name: who[0].toUpperCase() + who.slice(1) });
   b.id = w.you.id;
+  raise(who, b.id);
   return b;
 }
 const session = (id) => srv.world.players.get(id) || [...srv.world.players.values()].find((p) => p.name?.toLowerCase() === id);

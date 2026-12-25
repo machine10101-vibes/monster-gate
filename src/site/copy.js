@@ -35,7 +35,7 @@ export const COPY = {
   },
   multiplayer: {
     heading: 'Hunt together on World 1',
-    copy: 'Play online with other hunters. Add friends, form a party, and fight in the Gilantre Colosseum: 1v1, 2v2 or 3v3.',
+    copy: 'Play online with other hunters. Add friends, form a party, and from level 20 fight in the Gilantre Colosseum: 1v1, 2v2 or 3v3.',
     media: { src: './site/colosseum.jpg', alt: 'Two hunters duelling in the Gilantre Colosseum' },
   },
 

@@ -164,7 +164,7 @@ export function mountInspect(body, game, data) {
     const box = document.createElement('div');
     box.className = 'ins-pvp';
     box.innerHTML = `<em class="pvp-letter r${r}">${RANK_LETTERS[r]}</em><div><b>${Math.round(rating).toLocaleString('en-US')} Combat Points</b><small>${wins || losses ? `${wins} won, ${losses} lost in the Colosseum` : 'Has not fought in the Colosseum yet'}</small></div>`;
-    if (game.mmo?.pvpDuels && data.id && data.id !== game.mmo.you?.id) {
+    if (game.mmo?.canDuel && data.id && data.id !== game.mmo.you?.id) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'pvp-link';
