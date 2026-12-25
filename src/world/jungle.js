@@ -511,7 +511,7 @@ export function dressJungle(world, land, spec) {
     return tree(pick(J.bamboo, n), lx, lz, n, 0.85 + hash2(n, 3, seed) * 0.25, 1.4, 0.5, 1.4);
   });
   scatter(D.mangrove, 7, D.mangrove * 60, (lx, lz, n) => {
-    if (!cellOk(lx, lz, 0.5, 1.6) || !nearWater(lx, lz, 3)) return false;
+    if (!cellOk(lx, lz, 0.5, 1.6) || !nearWater(lx, lz, 3) || !world.rootsHold(land.x0 + lx + 0.5, land.z0 + lz + 0.5, 2)) return false;
     return place(pick(J.mangrove, n), lx, lz, n * 1.3, 0.9, { r: 2.2, collide: 0.7, occ: 1.6 });
   });
   scatter(D.bigLeaves, 8, D.bigLeaves * 12, (lx, lz, n) => {

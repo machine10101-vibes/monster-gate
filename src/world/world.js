@@ -532,6 +532,20 @@ export class World {
     return false;
   }
 
+  /**
+   * Whether the ground reaches a tree's roots all round, `r` out from its trunk: no lip they would hang over, no wall
+   * they would run into. Water counts as ground just under its surface, for roots that stand in it.
+   */
+  rootsHold(x, z, r) {
+    const floor = (px, pz) => Math.max(this.heightAt(px, pz), WATER_SURFACE - 0.3);
+    const h = floor(x, z);
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      if (Math.abs(floor(x + Math.cos(a) * r, z + Math.sin(a) * r) - h) > 1.05) return false;
+    }
+    return true;
+  }
+
   /** putAt for scattered detail: leaves the spot empty rather than hang the prop over a step. */
   putOnGround(parts, x, z, rotY = 0, scale = 1, opts = {}) {
     if (this.overLedge(x, z, 0.45 * scale)) return false;

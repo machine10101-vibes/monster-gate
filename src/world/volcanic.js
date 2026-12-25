@@ -58,10 +58,11 @@ export const VOLCANIC_SPECS = {
     rim: { n: true, w: true },
     cone: { cx: 58, cz: 56, r: 44, top: 17, crater: 10 },
     knolls: [[116, 112, 8, 3.2], [118, 36, 7, 2.6], [30, 116, 8, 2.8]],
-    lava: [[108, 88, 6], [120, 36, 5.5]],
+    // The first pool lies in the crook of the road, clear of it: at (108, 88) its rim cut the road's shoulder.
+    lava: [[116, 90, 6], [120, 36, 5.5]],
     // South shoulder of the cone, past the old height-9 wall and clear of the crater.
     lair: { cx: 58, cz: 72 },
-    // Round the north of the lava pool at (108, 88), not through its cinder, and over the border to Dawnspire as
+    // Round the north of the lava pool at (116, 90), not through its cinder, and over the border to Dawnspire as
     // one bend. It used to double back on itself at the border in a hairpin.
     // (84, 108) stays the road's nearest point to the lair: Volcanum's gate faces it.
     roads: [[[143, 72], [126, 70], [110, 73], [100, 91], [84, 108], [81, 126], [84, 143]]],

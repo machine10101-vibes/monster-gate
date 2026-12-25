@@ -169,3 +169,73 @@ test('a castle stands on dry ground, towers and all: the shared coast does not c
   }
   assert.equal(castles, 2);
 });
+
+test('a rocky shore eases into a sandy one: no sheer wall runs inland where the two meet', () => {
+  // Reedford Reach: a wall two blocks high ran along z = 106 through open grass, a dozen cells from the sea.
+  const { H } = byKind.silverrunWest.data;
+  let worst = 0;
+  for (let z = 96; z < 116; z++) for (let x = 100; x < 136; x++) worst = Math.max(worst, Math.abs(H[z * W + x] - H[(z + 1) * W + x]), Math.abs(H[z * W + x] - H[z * W + x + 1]));
+  assert.ok(worst <= 1, `a step of ${worst} in open grass`);
+});
+
+test('a road that crosses a brook is a shingle ford with shallows beside it', () => {
+  const { H, top, pathMask } = byKind.darkbough.data;
+  let bar = 0;
+  let shallows = 0;
+  for (let z = 30; z < 46; z++) {
+    for (let x = 74; x < 94; x++) {
+      const i = z * W + x;
+      if (!(pathMask[i] > 0) || H[i] > 1.5 || H[i] < WATER_Y) continue;
+      const wet = [i - 1, i + 1, i - W, i + W].filter((j) => H[j] < WATER_Y && !(pathMask[j] > 0));
+      if (!wet.length) continue;
+      bar++;
+      assert.equal(top[i], TILE.GRAVEL, `the ford at ${x},${z} is shingle`);
+      for (const j of wet) {
+        shallows++;
+        assert.ok(H[j] >= 0, `the water beside the bar at ${x},${z} is ${H[j]} deep`);
+      }
+    }
+  }
+  assert.ok(bar >= 6 && shallows >= 6, `${bar} cells of bar, ${shallows} of shallows`);
+  // The rise the brook cuts comes down to its bank; it used to end in a square step two blocks high.
+  for (let x = 72; x < 94; x++) for (let z = 26; z < 32; z++) assert.ok(Math.abs(H[z * W + x] - H[(z + 1) * W + x]) <= 1.01, `a step at ${x},${z}`);
+});
+
+test("Southford's river ends in a pool in Glassroad's sand, off the road", async () => {
+  const { RUNOUT, runoutDist } = await import('../src/world/desert.js');
+  const { x0, z0, data } = byKind.glassroad;
+  const cx = RUNOUT.x - x0;
+  const cz = RUNOUT.z - z0;
+  for (let z = 1; z <= cz; z++) assert.ok(data.H[z * W + cx] < WATER_Y, `the river is broken at row ${z}`);
+  let water = 0;
+  for (let z = 0; z < 30; z++) {
+    for (let x = 14; x < 70; x++) {
+      const i = z * W + x;
+      if (data.H[i] < WATER_Y) water++;
+      if (data.pathMask[i] > 0) assert.ok(runoutDist(x0 + x, z0 + z) > 5, `the road at ${x},${z} runs by the water`);
+    }
+  }
+  assert.ok(water > 200 && water < 420, `${water} cells of water`);
+});
+
+test("Cinderfall's road keeps clear of every lava pool", async () => {
+  const { VOLCANIC_SPECS } = await import('../src/world/volcanic.js');
+  const { pathMask } = byKind.cinderfall.data;
+  for (const [cx, cz, r] of VOLCANIC_SPECS.cinderfall.lava)
+    for (let z = 0; z < W; z++)
+      for (let x = 0; x < W; x++) if (pathMask[z * W + x] > 0) assert.ok(Math.hypot(x - cx, z - cz) > r + 3, `road at ${x},${z}, pool at ${cx},${cz}`);
+});
+
+test('no wall stands along the border of two lands', () => {
+  for (const [kind, first, inside] of [
+    ['brookside', (k) => k, (k) => W + k], ['gilantreNe', (k) => (W - 1) * W + k, (k) => (W - 2) * W + k],
+    ['silverrunWest', (k) => k, (k) => W + k], ['hayfield', (k) => (W - 1) * W + k, (k) => (W - 2) * W + k],
+  ]) {
+    const { H } = byKind[kind].data;
+    let run = 0;
+    for (let k = 0; k < W; k++) {
+      run = H[first(k)] >= WATER_Y && H[inside(k)] - H[first(k)] >= 1.4 ? run + 1 : 0;
+      assert.ok(run < 4, `${kind}: a wall on the border at ${k}`);
+    }
+  }
+});

@@ -174,6 +174,33 @@ function oasisAt(x, z, h) {
   return null;
 }
 
+/**
+ * Southford's river comes over the border into Glassroad and is lost in the sand. It used to thin to a blunt tongue
+ * six cells in and stop; now it fills a pool there, with green round it, and the desert drinks the rest.
+ */
+export const RUNOUT = { x: 38, z: 299, rx: 9, rz: 7.5, green: 13 };
+
+/** Cells from the run-out's water at world (x, z), under 0 in it. */
+export function runoutDist(x, z) {
+  if (z < 288 || z > 330 || Math.abs(x - RUNOUT.x) > 40) return 99;
+  const dx = x - RUNOUT.x;
+  const dz = z - RUNOUT.z;
+  const a = Math.atan2(dz, dx);
+  const edge = 1 + Math.sin(a * 3 + 0.7) * 0.09 + Math.sin(a * 5 + 2.1) * 0.05;
+  const pool = (Math.hypot(dx / RUNOUT.rx, dz / RUNOUT.rz) / edge - 1) * 8;
+  // The river itself, at the width it has on Southford's last row.
+  return z < RUNOUT.z ? Math.min(pool, Math.abs(dx) - 4) : pool;
+}
+
+function runoutAt(x, z, h) {
+  const d = runoutDist(x, z);
+  if (d < 0) return { h: lerp(-0.1, -1.3, smoothstep(0, 5, -d)), kind: K_WATER };
+  if (d > 9) return null;
+  const bank = lerp(0.6, Math.min(h, 3.4), (d / 9) ** 1.4);
+  // The first rows keep Southford's own banks, so the two lands meet.
+  return { h: lerp(h, bank, smoothstep(0, 7, z - 288)), kind: 0 };
+}
+
 function mineAt(x, z, h) {
   const dx = x + 0.5 - SAND_MINE.x;
   const dz = z + 0.5 - SAND_MINE.z;
@@ -218,7 +245,7 @@ export function carveDesert(lands) {
         const wx = land.x0 + x;
         const wz = land.z0 + z;
         let h = H[i];
-        let feat = oasisAt(wx, wz, h) || mineAt(wx, wz, h) || beachAt(spec, z, h);
+        let feat = oasisAt(wx, wz, h) || runoutAt(wx, wz, h) || mineAt(wx, wz, h) || beachAt(spec, z, h);
         if (!feat) continue;
         h = Math.round(feat.h * 2) / 2;
         H[i] = h;
@@ -240,7 +267,7 @@ export function carveDesert(lands) {
         const wz = land.z0 + z;
         if (Math.hypot(wx - OASIS.x, wz - OASIS.z) < OASIS.r) continue;
         if (spec.beach && z > 118) continue;
-        if (land.kind === 'glassroad' && z < 18 && x > 26 && x < 52) continue;
+        if (land.kind === 'glassroad' && ((z < 18 && x > 26 && x < 52) || runoutDist(wx, wz) < 4)) continue;
         H[i] = pathMask[i] ? 2 : 1.6;
         const n = fbm(x * 0.05, z * 0.05, spec.seed + 2, 2);
         paintDesertCell({ zone, top, tint, forest }, H, x, z, 0, pathMask[i] > 0, n, spec, i);
@@ -364,6 +391,17 @@ export function paintDesertCell(out, H, x, z, kind, isPath, n, spec, index) {
     tint[i * 3 + 2] = lerp(0.4, 0.38, g);
     return;
   }
+  const damp = runoutDist(wx, wz);
+  if (damp < 4 + n * (RUNOUT.green - 4) && h < 4.2) {
+    // Green round the run-out, ragged at its edge and drier the further it is from the water.
+    zone[i] = ZONE.FIELD;
+    top[i] = n > 0.62 ? TILE.FLOWER_GRASS : TILE.GRASS;
+    const g = 1 - smoothstep(2, RUNOUT.green, damp);
+    tint[i * 3] = lerp(0.86, 0.6, g);
+    tint[i * 3 + 1] = lerp(0.8, 0.95, g);
+    tint[i * 3 + 2] = lerp(0.4, 0.4, g);
+    return;
+  }
   zone[i] = ZONE.FIELD;
   const crest = h > 4.2 ? 0.12 : 0;
   top[i] = TILE.SAND;
@@ -415,6 +453,17 @@ export function dressDesert(world, land, spec) {
 
   const count = spec.dress;
   if (count.mine) reserveDeepwellCamp(world);
+  // Palms round the run-out, before the cactus takes the ground.
+  if (land.kind === 'glassroad') {
+    for (let a = 0; a < 11; a++) {
+      const ang = (a / 11) * Math.PI * 2 + hash2(a, 41, seed) * 0.4;
+      const out = 1.3 + hash2(a, 42, seed) * 0.35;
+      const lx = Math.round(RUNOUT.x + Math.cos(ang) * RUNOUT.rx * out - land.x0);
+      const lz = Math.round(RUNOUT.z + Math.sin(ang) * RUNOUT.rz * out - land.z0);
+      const palm = hash2(a, 43, seed) > 0.5 ? J.palms[a % J.palms.length] : J.palmsShort[a % J.palmsShort.length];
+      drop(palm, lx, lz, ang, 0.8 + hash2(a, 44, seed) * 0.3, 1.15);
+    }
+  }
   let n = 0;
   const scatter = (total, rad, place) => {
     let put = 0;
@@ -427,8 +476,10 @@ export function dressDesert(world, land, spec) {
     return put;
   };
 
-  scatter(count.cactus, 1.1, (lx, lz, k) => drop(D.cactus[k % D.cactus.length], lx, lz, k, 0.85 + hash2(k, 1, seed) * 0.4, 0.7));
-  scatter(count.scrub, 0.6, (lx, lz, k) => drop(D.scrub[k % D.scrub.length], lx, lz, k * 0.7, 0.8 + hash2(k, 2, seed) * 0.35, 0.45));
+  // Nothing of the dry country grows on the run-out's green.
+  const dry = (lx, lz) => runoutDist(land.x0 + lx, land.z0 + lz) > RUNOUT.green;
+  scatter(count.cactus, 1.1, (lx, lz, k) => dry(lx, lz) && drop(D.cactus[k % D.cactus.length], lx, lz, k, 0.85 + hash2(k, 1, seed) * 0.4, 0.7));
+  scatter(count.scrub, 0.6, (lx, lz, k) => dry(lx, lz) && drop(D.scrub[k % D.scrub.length], lx, lz, k * 0.7, 0.8 + hash2(k, 2, seed) * 0.35, 0.45));
   scatter(count.rocks, 0.8, (lx, lz, k) => {
     const big = hash2(k, 4, seed) > 0.72;
     return drop(big ? m.boulders[k % m.boulders.length] : m.rocks[k % m.rocks.length], lx, lz, k, big ? 0.8 : 0.65, big ? 0.9 : 0.45);

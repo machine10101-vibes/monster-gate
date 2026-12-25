@@ -98,6 +98,8 @@ function plantOne(world, land, type, list, n, scaleRange, spacing, rule, seed) {
     if (!world.free(x, z, spacing)) continue;
     const scale = scaleRange[0] + hash3(k, s, 3, 7) * (scaleRange[1] - scaleRange[0]);
     if (world.overLedge?.(x, z, 0.5 * scale)) continue;
+    // A mangrove grows at the waterline on wide prop roots: on a cliff's lip they hung over the drop.
+    if (type === 'mangrove' && (h > 1.8 || !world.rootsHold(x, z, 2.2 * scale))) continue;
     const parts = list[(n + tries) % list.length];
     world.putAt(parts, x, z, hash3(k, s, 4, 7) * Math.PI * 2, scale);
     world.circle(x, z, 0.42 * scale);

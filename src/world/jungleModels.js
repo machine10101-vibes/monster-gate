@@ -1296,12 +1296,13 @@ function mangrove(seed) {
     const hy = rng.range(1.0, 2.2);
     const p0 = [Math.cos(a) * 0.2, hy, Math.sin(a) * 0.2];
     const pts = K.curve(p0, [Math.cos(a) * d * 0.75, hy + 0.55, Math.sin(a) * d * 0.75], [Math.cos(a) * d, -gy, Math.sin(a) * d], 8);
-    K.tube(T, pts, (t) => 0.2 - t * 0.09, bark);
+    // No thinner than its voxels: a finer tip broke into loose blocks that hovered over the sand.
+    K.tube(T, pts, (t) => 0.21 - t * 0.06, bark);
     // A root off the root, as they branch on their way down.
     if (i % 2 === 0) {
       const q = K.along(pts, 0.45);
       const a2 = a + (i % 4 ? 0.7 : -0.7);
-      K.tube(T, K.curve(q, [q[0] + Math.cos(a2) * 0.5, q[1], q[2] + Math.sin(a2) * 0.5], [q[0] + Math.cos(a2) * 0.8, -gy, q[2] + Math.sin(a2) * 0.8], 5), 0.09, bark);
+      K.tube(T, K.curve(q, [q[0] + Math.cos(a2) * 0.5, q[1], q[2] + Math.sin(a2) * 0.5], [q[0] + Math.cos(a2) * 0.8, -gy, q[2] + Math.sin(a2) * 0.8], 5), 0.14, bark);
     }
   }
   // Breathing roots standing out of the mud.
