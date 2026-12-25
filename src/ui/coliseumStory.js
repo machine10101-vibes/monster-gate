@@ -27,7 +27,7 @@ export function advice(result, id, keys = { evade: 'Space', strike: 'J' }) {
   const share = (test) => (all ? took.filter((e) => test(e.k)).reduce((n, e) => n + e.n, 0) / all : 0);
   const blows = took.filter((e) => !['burn', 'poison', 'sudden'].includes(e.k)).reduce((n, e) => n + e.hits, 0);
   if (f.felled?.k === 'sudden') return 'After four minutes the ground wounds everybody, worse each time. Whoever is healthier by then wins, so press them earlier.';
-  if (!f.strikes && !f.casts) return `You never struck back. Get close and press ${keys.strike}: the arrowheads at an opponent's feet show who you will hit.`;
+  if (!f.strikes && !f.casts) return `You never struck back. Press ${keys.strike} whenever an opponent is within reach: the arrowheads at their feet show who you will hit.`;
   const ground = took.find((e) => onGround(e.k));
   if (ground && share(onGround) > 0.4) return `${woundName(ground.k)} did the most harm. It falls on one place, so step out of its ring as soon as you see it.`;
   if (!f.evades && blows >= 3) return `You did not evade a single blow. Press ${keys.evade} as one comes: for a moment nothing can hurt you.`;
@@ -42,7 +42,7 @@ export function advice(result, id, keys = { evade: 'Space', strike: 'J' }) {
 const wound = (e, most, name) => `<li><canvas data-art="${esc(e.k)}" width="48" height="48" hidden></canvas>${woundIcon(e.k) || stateIcon(e.k)}<div><span><b>${esc(woundName(e.k))}</b><small>${name ? `${esc(name)} · ` : ''}${e.hits} ${e.hits === 1 ? 'hit' : 'hits'}</small></span><i><em style="width:${Math.max(3, (e.n / most) * 100).toFixed(1)}%"></em></i></div><strong>${num(e.n)}</strong></li>`;
 
 /** What one fighter dealt and took, and what felled them. */
-export function storyHtml(result, id, { me = null, keys } = {}) {
+export function storyHtml(result, id, { me = null } = {}) {
   const f = result.fighters?.find((x) => x.id === id);
   if (!f || !f.dealt_by || !f.hurt_by) return '';
   const names = new Map(result.fighters.map((x) => [x.id, x.name]));
@@ -55,13 +55,15 @@ export function storyHtml(result, id, { me = null, keys } = {}) {
   };
   const last = f.felled;
   const fell = !last ? '' : `<p class="col-felled">${you ? 'You fell' : `${esc(f.name)} fell`} to ${last.by ? `${esc(names.get(last.by) || 'an opponent')}'s ${esc(FELLED_BY[last.k]?.replace(/^(a|the) /, '') || woundName(last.k))}` : esc(FELLED_BY[last.k] || 'a blow')}, for ${num(last.n)}.</p>`;
-  const tip = you ? advice(result, id, keys) : '';
   return `<div class="col-made"><section><h5>${you ? 'What hit you' : `What hit ${esc(f.name)}`}<span>${num(f.taken)}</span></h5>${list(f.hurt_by, (e) => (several && e.by ? names.get(e.by) || '' : ''))}</section>
-    <section class="t${f.team}"><h5>${you ? 'What you dealt' : `What ${esc(f.name)} dealt`}<span>${num(f.dealt)}</span></h5>${list(f.dealt_by, () => '')}</section></div>${fell}${tip ? `<p class="col-tip"><b>Next time</b>${esc(tip)}</p>` : ''}`;
+    <section class="t${f.team}"><h5>${you ? 'What you dealt' : `What ${esc(f.name)} dealt`}<span>${num(f.dealt)}</span></h5>${list(f.dealt_by, () => '')}</section></div>${fell}`;
 }
 
+/** The one line worth reading, which stands above all the numbers. */
+export const tipHtml = (tip) => (tip ? `<p class="col-tip"><b>Next time</b>${esc(tip)}</p>` : '');
+
 /** The results' own page on what the damage was made of: one fighter at a time, the hunter's own first. */
-export function mountStory(result, { me, press, keys }) {
+export function mountStory(result, { me, press }) {
   const rows = result.fighters || [];
   if (!rows.some((f) => f.dealt_by?.length || f.hurt_by?.length)) return null;
   const root = el('col-story', '<div class="col-chips" role="group" aria-label="Whose fight"></div><div data-made></div>', 'section');
@@ -69,7 +71,7 @@ export function mountStory(result, { me, press, keys }) {
   const made = root.lastChild;
   const show = (id) => {
     for (const b of chips.children) { b.classList.toggle('on', b.dataset.of === id); b.setAttribute('aria-pressed', String(b.dataset.of === id)); }
-    made.innerHTML = storyHtml(result, id, { me, keys });
+    made.innerHTML = storyHtml(result, id, { me });
     for (const c of made.querySelectorAll('canvas[data-art]')) if (SKILLS[c.dataset.art] && paintSkillArt(c, SKILLS[c.dataset.art])) c.hidden = false;
   };
   const first = rows.find((f) => f.id === me) || rows.find((f) => f.mvp) || rows.find((f) => f.team === result.winner) || rows[0];

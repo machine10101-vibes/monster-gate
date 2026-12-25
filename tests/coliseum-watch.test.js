@@ -161,7 +161,7 @@ test('whoever lost is told the plainest thing to do otherwise, and whoever won n
   assert.equal(advice(lost(), 'foe'), '');
   assert.equal(advice({ ...lost({ left: true }) }, 'me'), '');
   assert.match(advice(lost({ felled: { by: null, k: 'sudden', n: 8 } }), 'me'), /four minutes/);
-  assert.match(advice(lost({ strikes: 0, casts: 0 }), 'me', { strike: 'J' }), /never struck back.*press J/);
+  assert.match(advice(lost({ strikes: 0, casts: 0 }), 'me', { strike: 'J' }), /never struck back\. Press J/);
   assert.match(advice(lost({ hurt_by: hurt('meteor') }), 'me'), /^Meteor did the most harm.*step out/);
   assert.match(advice(lost({ evades: 0 }), 'me', { evade: 'Space' }), /Press Space/);
   assert.match(advice(lost({ hurt_by: hurt('shot') }), 'me'), /from afar/);
@@ -178,11 +178,10 @@ test('the results tell what hit whom, by name when there were several', (t) => {
   const html = storyHtml(lost(), 'me', { me: 'me' });
   assert.match(html, /What hit you<span>100/);
   assert.match(html, /You fell to Bea's plain strike, for 12\./);
-  assert.match(html, /Next time/);
   assert.doesNotMatch(html, /Bea · /);
   const theirs = storyHtml(lost(), 'foe', { me: 'me' });
   assert.match(theirs, /What Bea dealt<span>100/);
-  assert.doesNotMatch(theirs, /Next time|fell/);
+  assert.doesNotMatch(theirs, /fell/);
   const three = lost();
   three.fighters.push({ id: 'x', name: '<b>Max', team: 1, taken: 0, dealt: 0, dealt_by: [], hurt_by: [], felled: null });
   three.fighters[0].hurt_by.push({ by: 'x', k: 'burn', n: 9, hits: 3 });

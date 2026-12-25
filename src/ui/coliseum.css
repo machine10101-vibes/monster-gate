@@ -619,7 +619,7 @@ body.col-watching .col-table { margin-top: 10px; }
 .col-made li em { display: block; height: 100%; background: linear-gradient(90deg, #8a7a5a, #d8c08a); border-radius: 3px; }
 .col-made li strong { flex: none; min-width: 34px; font-size: 14px; text-align: right; color: #fff; font-variant-numeric: tabular-nums; }
 .col-felled { margin-top: 11px !important; font-size: 14px; color: #cfc6b4; }
-.col-tip { margin-top: 8px !important; padding: 9px 13px; font-size: 14.5px; line-height: 1.45; color: #f3ecdf; background: rgba(237, 200, 116, 0.11); border-left: 3px solid var(--col-gold); border-radius: 0 7px 7px 0; }
+.col-tip { margin: 6px 0 11px !important; padding: 9px 13px; font-size: 14.5px; line-height: 1.45; color: #f3ecdf; background: rgba(237, 200, 116, 0.11); border-left: 3px solid var(--col-gold); border-radius: 0 7px 7px 0; }
 .col-tip b { margin-right: 9px; color: #fff1c4; }
 
 /* ---------- smaller screens ---------- */

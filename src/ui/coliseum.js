@@ -16,7 +16,7 @@ import { BOARDS, battlesHtml, standingsHtml } from './coliseumRecord.js';
 import { paintHunterPortrait } from './hunterPortrait.js';
 import { mountVale } from './vale.js';
 import { eyesHtml, eyesTitle, kindName, mountStands, mountWatch, youngHtml } from './coliseumWatch.js';
-import { mountStory } from './coliseumStory.js';
+import { advice, mountStory, tipHtml } from './coliseumStory.js';
 import { keyFor } from './firstRun.js';
 
 export { mmss, put } from './coliseumBits.js';
@@ -483,7 +483,12 @@ export function mountColiseum(coliseum) {
         ${m.watching ? '' : r.gauntlet ? gauntletResult(r.gauntlet) : m.friendly ? `<p class="col-fun">${m.practice ? 'Practice against the Colosseum\'s champions. No Combat Points won or lost.' : 'A duel for its own sake. Nobody won or lost Combat Points.'}</p>` : mine ? `<section class="col-award${rose ? (gain >= 0 ? ' rose' : ' dropped') : ''}"><span class="col-rank r-${after.letter}">${after.letter}</span><div><b class="col-gain ${gain >= 0 ? 'up' : 'down'}">${gain >= 0 ? '+' : ''}${gain} Combat Points</b><i class="col-bar"><em style="width:${((rose ? (gain >= 0 ? 0 : 1) : before.into) * 100).toFixed(1)}%"></em></i><small>${rose ? `${gain >= 0 ? 'You rose to' : 'You fell to'} rank ${after.letter}. ` : ''}${num(mine.points)} points${after.next ? `, ${num(after.left)} to rank ${after.next}` : ', the highest rank'}</small></div></section>` : ''}
         <div class="col-table"><table><thead><tr><th>Hunter</th><th>Kills</th><th>Assists</th><th>Damage</th><th>Taken</th><th>Hits</th><th>Skills</th><th>Healed</th><th>Shrines</th><th>Evades</th><th>Survived</th>${m.friendly ? '' : '<th>Points</th>'}</tr></thead>${resultTeams(r).map(team).join('')}</table></div>
         <footer class="col-row"><span class="col-again" data-again-note></span><button type="button" class="col-btn quiet big" data-look>Look round the arena</button><button type="button" class="col-btn quiet big" data-again></button><button type="button" class="col-btn big" data-leave>Leave Arena</button></footer></div>`;
-      const story = mountStory(r, { me: m.watching ? null : coliseum.me, press, keys: { evade: coliseum.game?.input?.touch ? 'the evade button' : keyFor(coliseum.game, 'evade', 'Space'), strike: coliseum.game?.input?.touch ? 'the sword button' : keyFor(coliseum.game, 'attack', 'J') } });
+      const story = mountStory(r, { me: m.watching ? null : coliseum.me, press });
+      if (story && !m.watching) {
+        const touch = !!coliseum.game?.input?.touch;
+        const tip = advice(r, coliseum.me, { evade: touch ? 'the evade button' : keyFor(coliseum.game, 'evade', 'Space'), strike: touch ? 'the sword button' : keyFor(coliseum.game, 'attack', 'J') });
+        results.querySelector('.col-table').insertAdjacentHTML('afterbegin', tipHtml(tip));
+      }
       if (story) results.querySelector('.col-table').append(story);
       for (const f of r.fighters) portrait(results.querySelector(`[data-id="${CSS.escape(f.id)}"] .col-face`), f);
       press(results.querySelector('[data-leave]'), () => mmo.sendPvp('pvp_leave'));
