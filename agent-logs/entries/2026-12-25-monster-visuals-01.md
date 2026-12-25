@@ -120,3 +120,11 @@ Branch `claude/monster-visuals-179820205124035`, on top of the Giant Budge Drago
   by size; passed. Its feet hold their mark up to 3.1 m/s, its top speed on World 1; pushed to 4.5 m/s they slip.
 - 2026-12-25, Budge Dragon, iteration 2: dead, its body hung 0.16 m over the ground, and it was taken away before it had
   finished fading. It falls further and `DEATH_DUR` is 2 s; passed.
+
+## Checks before release
+- `npm test` in two halves after merging main (`d8d55dbd`): 1,690 and 2,072 tests, 3,762 passed, 0 failed.
+- `npm run build`: passes. `node server/scripts/smoke.mjs`: `smoke ok: two clients, move + chat in sync, /healthz ok`.
+- Nothing of this in `server/`, `src/data` or `supabase`: World 1 and the edge functions need no deploy.
+- 2026-12-25, release, iteration 1: the look in the game itself timed out after 80 s waiting for the first frames
+  (`page.waitForFunction: Timeout 80000ms exceeded`). Cause: the software renderer is slow to compile a cold start. Given
+  longer.
