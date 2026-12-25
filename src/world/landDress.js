@@ -4,6 +4,10 @@ import { W, WATER_Y, ZONE } from './terrain.js';
 import { bloomAt, duneAt, stripOf, swathAt, veinAt } from './landCharacter.js';
 import { clearings } from './enrich.js';
 import { OASIS } from './desert.js';
+import { roadLines } from './falenstineLand.js';
+import { REGION } from '../data/falenstineCountry.js';
+import { CAS_ORIGIN, CAS_TILE } from '../data/casindora.js';
+import { OVERWORLD_POSTS } from '../../server/overworld-posts.js';
 
 /**
  * What stands on the ground each land was given in landCharacter.js.
@@ -76,9 +80,9 @@ function verge(land, x, z, nx, nz) {
 /**
  * Walls, fences, milestones and waymarks along every road of the outer lands, each country in its own way.
  */
-function layWayside(world, clear, done) {
+function layWayside(world, clear, done, lands = world.lands) {
   const L = world.models.land;
-  for (const land of world.lands) {
+  for (const land of lands) {
     if (!dressed(land) || !land.roads?.length) continue;
     const style = wayStyle(land);
     const marks = {
@@ -433,6 +437,42 @@ export function dressLands(world) {
   growCrops(world, clear, done);
   plantOasis(world, clear, done);
   wildGround(world, clear, done);
+  return done;
+}
+
+/**
+ * The roads of Falenstine's country, laid after its farms, gates and fences are up so they keep clear of all of them.
+ * Its lands are cut from one region and keep no roads of their own: each is given the part of the lines that crosses it.
+ */
+export function layFalenstineWays(world) {
+  const done = { marks: 0, wall: 0, rail: 0 };
+  const here = (world.lands || []).filter((l) => l.kind === 'falenstine' && l.data?.pathMask);
+  if (!world.models?.land || !here.length) return done;
+  const x0 = CAS_ORIGIN.x + REGION.cx0 * CAS_TILE + REGION.offX;
+  const z0 = CAS_ORIGIN.z + REGION.cz0 * CAS_TILE + REGION.offZ;
+  const lines = roadLines().map((r) => r.line.map(([x, z]) => [x0 + x, z0 + z]));
+  const clear = keepOpen(world);
+  // Monsters walk up to six metres from their posts (roamSpots.js).
+  for (const [key, posts] of Object.entries(OVERWORLD_POSTS)) if (key.startsWith('cas-')) for (const p of posts) clear.push({ x: p[1], z: p[2], r: 7 });
+  const lands = here.map((land) => {
+    const roads = [];
+    for (const line of lines) {
+      let run = null;
+      for (let k = 0; k < line.length - 1; k++) {
+        const [[ax, az], [bx, bz]] = [line[k], line[k + 1]];
+        const mx = (ax + bx) / 2;
+        const mz = (az + bz) / 2;
+        if (mx < land.x0 || mz < land.z0 || mx >= land.x0 + W || mz >= land.z0 + W) {
+          run = null;
+          continue;
+        }
+        if (!run) roads.push((run = [[ax - land.x0 - 0.5, az - land.z0 - 0.5]]));
+        run.push([bx - land.x0 - 0.5, bz - land.z0 - 0.5]);
+      }
+    }
+    return { role: land.role, kind: land.kind, x0: land.x0, z0: land.z0, data: land.data, roads };
+  });
+  layWayside(world, clear, done, lands);
   return done;
 }
 

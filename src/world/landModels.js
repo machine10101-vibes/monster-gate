@@ -88,6 +88,11 @@ export const FLOWERS = {
   lantana: { form: 'puff', h: [0.28, 0.5], n: 8, head: [0xff8a2c, 0xf8602c, 0xffb43c], heart: 0xffd85c, leaf: 0x2f8a3c },
   gentian: { form: 'cup', h: [0.14, 0.26], n: 11, head: [0x3c5ce0, 0x2f48c0, 0x5c7cf4], heart: 0xe8f0ff, leaf: 0x5a8c62 },
   moonstar: { form: 'daisy', h: [0.26, 0.46], n: 8, head: [0xdfe8fa, 0xc8d6f4], heart: 0x9ab4f0, leaf: 0x4e8e68 },
+  // Casindora's own: the fen's marsh marigold and cotton grass, the high meadows' edelweiss, the desert's verbena.
+  kingcup: { form: 'cup', h: [0.18, 0.36], n: 9, head: [0xffc21c, 0xffd23e, 0xf2ae10], heart: 0xffe680, leaf: 0x2f7a34 },
+  cottongrass: { form: 'puff', h: [0.42, 0.74], n: 9, head: [0xf7f5ee, 0xffffff, 0xe8e4d8], heart: 0xffffff, leaf: 0x7c8a4c },
+  edelweiss: { form: 'daisy', h: [0.12, 0.24], n: 10, head: [0xf0f2ea, 0xdfe6dc], heart: 0xe6d27a, leaf: 0x8aa08a },
+  verbena: { form: 'puff', h: [0.1, 0.22], n: 11, head: [0xd84fa8, 0xc23c96, 0xec7cc4], heart: 0xf8c8e8, leaf: 0x7c8a56 },
 };
 
 /** A clump of one flower, about a metre and a third across. */

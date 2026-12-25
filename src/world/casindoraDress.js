@@ -1,6 +1,6 @@
 import { hash2, fbm } from '../engine/voxel.js';
 import { TILE } from '../engine/materials.js';
-import { rolledCorners, rolledHeight } from './terrain.js';
+import { ZONE, rolledCorners, rolledHeight } from './terrain.js';
 import { CAS_ORIGIN, CAS_TILE } from '../data/casindora.js';
 import { kitFor, BIOME_DETAIL } from './enrich.js';
 import { casindoraModels, buildStoneBridge } from './casindoraModels.js';
@@ -11,6 +11,8 @@ import { spawnRealmFolk } from '../entities/ambient.js';
 import { dressTown } from './casindoraTowns.js';
 import { casindoraTownModels } from './casindoraTownModels.js';
 import { CAS_FISH_SPOTS } from '../data/casindoraFishing.js';
+import { raiseWilds, sowWilds } from './casindoraWilds.js';
+import { casFlowerAt } from './casindoraCharacter.js';
 import { dressCoveLandings, jettySite, layJetty } from './casindoraJetty.js';
 
 /**
@@ -183,6 +185,10 @@ export function* dressCasTile(world, tile, data, ctx, plan) {
   }
   yield;
 
+  // Walls, waymarks, fields, crags and drifts, before the trees, so the woods grow round them (casindoraWilds.js).
+  const wilds = { M, plan, X0, Z0, data, idx, inTile, taken, claim, yAt, put, solid, ctx, WX, WZ, density: world.quality?.scatter ?? world.quality?.density ?? 1 };
+  yield* raiseWilds(wilds);
+
   /* ------------------------------------------------ 2. the land itself: groves, meadows, rocks ------------------------------------------------ */
 
   const seed = 7100 + tile.info.cx * 31 + tile.info.cz * 17;
@@ -230,6 +236,11 @@ export function* dressCasTile(world, tile, data, ctx, plan) {
         kitName = 'strand';
         recipe = BIOME_DETAIL.strand;
       }
+      // On the ledges and the floor of a red-rock canyon the desert's own things grow, whatever country it is cut through.
+      if (redRock(data, i)) {
+        kitName = 'oasis';
+        recipe = RECIPE.W;
+      }
       // Bare rock in a snowfield keeps its own planting, but what grows there stands in the snow.
       if (kitName !== 'arctic' && inSnow(data, i)) kitName = 'alpine';
       const K = kit(kitName);
@@ -249,7 +260,10 @@ export function* dressCasTile(world, tile, data, ctx, plan) {
       };
       const small = (list, s) => put(pick(list, k), lx, lz, hash2(X, Z, seed + 8) * 6.28, s, { cover: true, detail: true });
       // Meadow flowers grow in drifts: up to three more of the kind round the first, each on open ground of its own.
-      const drift = (list, s) => {
+      // On turf they are the ones that grow in this part of the country (casindoraCharacter.js).
+      const wild = M.land?.flowers && (top === TILE.GRASS || top === TILE.FLOWER_GRASS) && code !== 'J' ? casFlowerAt(X, Z, code) : null;
+      const drift = (kitList, s) => {
+        const list = wild && r > recipe.meadow * 0.3 ? M.land.flowers[wild] : kitList;
         small(list, s);
         const more = Math.floor(hash2(X * 3.3, Z * 5.1, seed + 61) * 4);
         for (let q = 0; q < more; q++) {
@@ -291,13 +305,21 @@ export function* dressCasTile(world, tile, data, ctx, plan) {
     }
   }
 
+  yield* sowWilds(wilds);
+
   tile.after = after;
 }
 
 /** Does the ground at cell i look like snow: drawn as snow, or rock dusted white with frost? */
 function inSnow(data, i) {
   if (SNOWY.has((data.drawn?.top || data.top)[i])) return true;
-  return data.top[i] === TILE.STONE && data.tint[i * 3] > 1.2;
+  // (Frost is blue-white. Red canyon rock is as bright in the red alone, and snowy pines grew on its desert walls.)
+  return data.top[i] === TILE.STONE && data.tint[i * 3] > 1.2 && data.tint[i * 3 + 2] >= data.tint[i * 3];
+}
+
+/** Is cell i cut into a canyon of red rock? */
+function redRock(data, i) {
+  return data.zone[i] === ZONE.MINE && data.tint[i * 3] > data.tint[i * 3 + 2] * 1.4;
 }
 
 /** What grows on the rock of a snowfield: the arctic kit, with only its evergreens for trees. */
@@ -609,14 +631,12 @@ function dressPad(p, o) {
 
 /* ------------------------------------------------------------------ the mining canyons ------------------------------------------------------------------ */
 
-const VEIN = { granite: 'iron', basalt: 'obsidian', red: 'copper', ice: 'ice' };
 const CART = { granite: 2, basalt: 2, red: 0, ice: 1 };
 
 function dressCanyon(c, o) {
   const { C, put, solid, claim, taken, data, idx, inTile, L, yAt } = o;
   const pts = c.line.pts;
-  const vein = C.oreVeins[VEIN[c.rock] || 'iron'];
-  const gold = C.oreVeins.gold;
+  const mine = C.mines[c.rock] || C.mines.granite;
   for (let i = 0; i < pts.length; i += 3) {
     const [X, Z] = pts[i];
     const [lx, lz] = L(X, Z);
@@ -649,12 +669,13 @@ function dressCanyon(c, o) {
       const face = Math.atan2(-nx, -nz);
       const roll = hash2(X * 3 + s, Z, 4040);
       if (i % 48 === (s > 0 ? 12 : 36)) {
-        solid(C.mineEntrance, wall.x, wall.z, face, 1, 0);
+        // Out from the wall far enough that none of its ledges stands in the mouth.
+        solid(mine.entrance, wall.x - nx * 1.6, wall.z - nz * 1.6, face, 1, 0, { y: Math.min(yAt(wall.x - nx * 1.6, wall.z - nz * 1.6), floor + 0.6) });
         o.ctx.box(o.WX + wall.x - nx * 1.6, o.WZ + wall.z - nz * 1.6, 1.4, 1.4);
         claim(wall.x, wall.z, 4);
         const ox = wall.x - nx * 4;
         const oz = wall.z - nz * 4;
-        if (!taken(ox + ux * 3, oz + uz * 3)) solid(C.orePiles[CART[c.rock] ?? 0], ox + ux * 3, oz + uz * 3, roll * 6, 1, 0.8);
+        if (!taken(ox + ux * 3, oz + uz * 3)) solid(mine.pile, ox + ux * 3, oz + uz * 3, roll * 6, 1, 0.8);
         if (!taken(ox - ux * 3, oz - uz * 3)) solid(C.brazier, ox - ux * 3, oz - uz * 3, 0, 1, 0.4);
       } else if (i % 48 === 24 && s > 0) {
         solid(C.scaffold, wall.x - nx * 0.5, wall.z - nz * 0.5, face, 1, 0);
@@ -663,7 +684,7 @@ function dressCanyon(c, o) {
         // A vein in the rock face, set into it a little; one in twelve is gold.
         const vx = wall.x + nx * 1.2;
         const vz = wall.z + nz * 1.2;
-        put(roll < 0.02 ? gold : vein, vx, vz, face, 0.9 + roll * 2, { y: yAt(vx, vz) - 0.6 });
+        put(roll < 0.02 ? mine.gold : pick(mine.veins, roll * 40), vx, vz, face, 0.9 + roll * 2, { y: Math.min(yAt(vx, vz) - 0.6, floor + 1.4) });
       }
     }
   }
