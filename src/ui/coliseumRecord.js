@@ -9,6 +9,7 @@ export const BOARDS = [
   { id: '1v1', label: '1v1' },
   { id: '2v2', label: '2v2' },
   { id: '3v3', label: '3v3' },
+  { id: 'gauntlet', label: 'Gauntlet' },
 ];
 
 /** "just now", "12 minutes ago", "yesterday", "5 days ago" */
@@ -28,10 +29,19 @@ const list = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} an
 /** One board of the standings: its rows best first, and the hunter reading it at the foot when they are further down. */
 export function standingsHtml(data, board = 'all') {
   if (!data) return '<p class="col-empty">Reading the standings.</p>';
+  if (board === 'gauntlet') return runsHtml(data);
   if (!data.rows.length) return `<div class="col-empty"><b>No one has fought ${board === 'all' ? 'for points' : `a ${board}`} yet</b><p>Win one and your name goes to the top of this list.</p></div>`;
   const row = (r, extra = '') => `<tr class="${r.me ? 'me' : ''}${r.place <= 3 ? ` top p${r.place}` : ''}${extra}"><td class="place">${num(r.place)}</td><th>${badge(r.points)}<div><b>${esc(r.name)}</b><small>${esc(className(r.cls))}${r.online ? ' · <i>online</i>' : ''}</small></div></th><td data-l="Won">${num(r.wins)}</td><td data-l="Lost">${num(r.losses)}</td><td data-l="Points" class="pts">${num(r.points)}</td></tr>`;
   const you = data.you && !data.rows.some((r) => r.me) ? row({ ...data.you, me: true }, ' apart') : '';
   return `<table class="col-ladder"><thead><tr><th class="place">Place</th><th>Hunter</th><th>Won</th><th>Lost</th><th>Points</th></tr></thead><tbody>${data.rows.map((r) => row(r)).join('')}${you}</tbody></table>`;
+}
+
+/** This week's runs in the Gauntlet (src/data/gauntlet.js): who came furthest, and of those the quickest. */
+function runsHtml(data) {
+  if (!data.rows.length) return '<div class="col-empty"><b>Nobody has won a bout this week</b><p>Win one and your name goes to the top of this list.</p></div>';
+  const row = (r, extra = '') => `<tr class="${r.me ? 'me' : ''}${r.place <= 3 ? ` top p${r.place}` : ''}${extra}"><td class="place">${num(r.place)}</td><th>${badge(r.points)}<div><b>${esc(r.name)}</b><small>${esc(className(r.cls))}${r.online ? ' · <i>online</i>' : ''}</small></div></th><td><b>${r.won}</b> of 10</td><td class="pts">${mmss(r.ms)}</td></tr>`;
+  const you = data.you && !data.rows.some((r) => r.me) ? row({ ...data.you, me: true }, ' apart') : '';
+  return `<table class="col-ladder runs"><thead><tr><th class="place">Place</th><th>Hunter</th><th>Beaten</th><th>Time</th></tr></thead><tbody>${data.rows.map((r) => row(r)).join('')}${you}</tbody></table>`;
 }
 
 /** The last battles, newest first. */

@@ -5,6 +5,7 @@ import { textSeed } from '../engine/sparkDice.js';
 import { SHRINE_POWERS, arenaSkill } from '../data/arenaSkills.js';
 import { ArenaCaster } from './arenaCast.js';
 import { FIELD } from '../data/battlefield.js';
+import { RUN_KEPT_MS } from '../data/gauntlet.js';
 import { ValeBattle } from './valeBattle.js';
 
 const REMOTE = 'wv:';
@@ -55,6 +56,10 @@ export class Coliseum {
     this.challenging = null;
     /** The standings as last read, by board. */
     this.standings = {};
+    /** The Gauntlet as World 1 last told it: { week, endsAt, record, run: { won, ms, until } | null } (src/data/gauntlet.js). */
+    this.gauntlet = null;
+    /** The connection went in the middle of a match: { until }, for as long as World 1 keeps the hunter's place. */
+    this.lost = null;
     this.ui = null;
     this.rings = new Map();
     this.pending = [];
@@ -70,7 +75,8 @@ export class Coliseum {
   }
 
   get game() { return this.mmo.game; }
-  get me() { return this.mmo.you?.id; }
+  /** This hunter, and through a lost connection whoever they were in the match. */
+  get me() { return this.mmo.you?.id || this.match?.me; }
 
   /** The hunter's own level, which opens the Colosseum and sets their tier (src/data/pvpTiers.js). */
   get level() { return this.game?.progress?.hunterLevel; }
@@ -99,8 +105,28 @@ export class Coliseum {
 
   onStatus(msg) {
     this.traffic = { waiting: msg.waiting || {}, fighting: msg.fighting || {} };
+    if (msg.gauntlet) this.keepGauntlet(msg.gauntlet);
     this.changed();
   }
+
+  /* ------------------------------------------------ the Gauntlet ------------------------------------------------ */
+
+  keepGauntlet(g) {
+    const t = clock();
+    if (this.mmo.you && g.record) this.mmo.you.pvp_gauntlet = g.record;
+    this.gauntlet = { week: g.week, endsAt: t + (Number(g.ends_in) || 0), record: g.record, run: g.run ? { won: g.run.won | 0, ms: g.run.ms | 0, until: t + (Number(g.run.kept_ms) || 0) } : null };
+  }
+  onGauntlet(msg) {
+    this.keepGauntlet(msg);
+    this.game?.syncPvpRank?.();
+    this.changed();
+  }
+  /** Into the next bout, or the first of a new run. */
+  enterGauntlet(fresh = false) {
+    if (this.game?.voyage) { this.game.hud?.toast?.('Finish your crossing first', 1800); return false; }
+    return this.mmo.sendPvp('pvp_gauntlet', fresh ? { fresh: true } : {});
+  }
+  wearTitle(id) { return this.mmo.sendPvp('pvp_title', { title: id || null }); }
 
   onFound(msg) {
     const span = Number(msg.expires_in) || 20000;
@@ -179,6 +205,9 @@ export class Coliseum {
 
   onStart(msg) {
     const t = clock();
+    // Back in the match this screen was cut off from: what stands on it stays, and World 1 says how it has gone since.
+    const held = !!msg.rejoin && this.match?.id === msg.match_id;
+    this.lost = null;
     // A hunter keeps their place on a list while they practise.
     if (!msg.practice) this.queue = null;
     this.offer = null;
@@ -189,20 +218,32 @@ export class Coliseum {
     this.resultsHidden = false;
     this.evadedAt = -Infinity;
     const fighters = new Map();
-    for (const f of msg.fighters || []) fighters.set(f.id, { ...f, maxHp: f.max_hp, out: false, left: false });
+    for (const f of msg.fighters || []) fighters.set(f.id, { ...f, maxHp: f.max_hp, out: !!f.out, left: !!f.left, awayUntil: f.away_for ? t + f.away_for : 0 });
     const plan = msg.arena === FIELD.id ? FIELD : arenaById(msg.arena);
     this.match = {
-      id: msg.match_id, mode: msg.mode, team: msg.team, arena: msg.arena, name: msg.arena_name || plan.name, plan, fighters,
+      me: this.mmo.you?.id, id: msg.match_id, mode: msg.mode, team: msg.team, arena: msg.arena, name: msg.arena_name || plan.name, plan, fighters,
       // A battle in the vale is a match with five works to hold: nobody is out of it for good, and no sudden death ends it.
       field: msg.field ? this.vale.begin(msg) : null,
-      startsAt: t + (Number(msg.starts_in) || 0), suddenAt: msg.field ? Infinity : t + (Number(msg.sudden_in) || 240000), begun: false, sudden: false, count: 0, feed: [], fellAt: 0, result: null,
-      friendly: !!msg.friendly, practice: msg.practice || null, skills: !!msg.skills, falls: 0, streaks: new Map(), shout: null, watch: null, shrine: null,
+      startsAt: t + (Number(msg.starts_in) || 0) - (Number(msg.ran_for) || 0), suddenAt: msg.field ? Infinity : t + (Number(msg.sudden_in) || 240000), begun: false, sudden: false, count: 0, feed: [], fellAt: 0, result: null,
+      friendly: !!msg.friendly, practice: msg.practice || null, gauntlet: msg.gauntlet || null, skills: !!msg.skills, falls: 0, streaks: new Map(), shout: null, watch: null, shrine: null,
     };
     this.pending = [];
     this.struckAt = 0;
     this.game?.enterPvpArenaFromServer?.(msg);
-    this.skills.begin();
+    if (held) this.skills.states.clear();
+    else this.skills.begin();
     this.game?.world?.colosseum?.shrine?.();
+    if (msg.rejoin) {
+      const m = this.match;
+      // The gate opened a while ago, and nobody is told so twice.
+      m.begun = m.startsAt <= t;
+      if (this.fighter(this.me)?.out) {
+        m.fellAt = t - FALL_MS;
+        const p = this.game?.player;
+        if (p) { p.hp = 0; p.dead = true; p.setState?.('dead', 1); }
+      }
+      this.game?.hud?.toast?.('You are back in the match.', 2400);
+    }
     this.placeRings();
     this.changed();
   }
@@ -210,7 +251,7 @@ export class Coliseum {
   /** Held at the gate until it opens, or reading how the battle went: the hunter does not move or strike. */
   get blocking() {
     const m = this.match;
-    return !!m && (clock() < m.startsAt || (!!m.result && !this.resultsHidden));
+    return !!m && (!!this.lost || clock() < m.startsAt || (!!m.result && !this.resultsHidden));
   }
   get fighting() {
     const m = this.match;
@@ -412,6 +453,10 @@ export class Coliseum {
     const m = this.match;
     if (!m || (msg.match_id && msg.match_id !== m.id)) return;
     const mine = msg.fighters?.find((f) => f.id === this.me) || null;
+    // How the run stands now (the Gauntlet): the board knows it before the hunter is home.
+    const run = msg.gauntlet;
+    if (run && this.mmo.you) this.mmo.you.pvp_gauntlet = run.record;
+    if (run && this.gauntlet) Object.assign(this.gauntlet, { record: run.record, run: run.over ? null : { won: run.won, ms: run.ms, until: clock() + RUN_KEPT_MS } });
     m.result = { ...msg, won: msg.winner === m.team && !mine?.left, mine, at: clock(), exitAt: clock() + (Number(msg.exit_in) || 90000) };
     this.resultsHidden = false;
     this.fireworks(msg.winner);
@@ -427,6 +472,7 @@ export class Coliseum {
   /** The hunter is home again (or was sent there because the connection went). */
   onEnd() {
     this.match = null;
+    this.lost = null;
     this.pending = [];
     this.resultsHidden = false;
     this.skills.end();
@@ -434,21 +480,63 @@ export class Coliseum {
     this.changed();
   }
 
-  /** The connection dropped: World 1 has already sent the hunter home and called the match for the other side. */
-  onDrop() {
+  /**
+   * The connection dropped. World 1 keeps a fighter's place for a while with somebody standing in it, so the match stays
+   * on the screen until the hunter is back in it or their time is up. `back`: whether this page is going to try.
+   */
+  onDrop(back = false) {
     this.queue = null;
     this.offer = null;
     this.call = null;
     this.challenged = null;
     this.challenging = null;
     if (!this.match) { this.changed(); return; }
+    if (back && this.mmo.pvpSeatMs && !this.match.result) {
+      this.lost ||= { until: clock() + this.mmo.pvpSeatMs };
+      this.changed();
+      return;
+    }
+    const over = !!this.match.result;
+    this.goHome();
+    this.game?.hud?.toast?.(over ? 'The connection was lost.' : 'The connection was lost, and the match with it.', 3200);
+  }
+  /**
+   * World 1 has let this hunter in again: `seat` is the match they are still in, or null. Returns whether the match on
+   * this screen is that one: it goes on with the pvp_match_start that follows.
+   */
+  onWelcome(seat, msg = {}) {
+    if (!this.match) return false;
+    if (seat && seat === this.match.id) return true;
+    this.goHome(msg.pose, msg.you?.hp);
+    return false;
+  }
+  /** How long the place in the match is still kept, in ms: 0 when nothing is lost. The hunt is held meanwhile (src/net/worldHold.js). */
+  get seatLeft() { return this.lost ? Math.max(0, this.lost.until - clock()) : 0; }
+  /** Out of time: the match is over for this hunter, whatever became of it. Called while the hunt is held, when no frame runs. */
+  lapse() {
+    if (!this.lost || this.seatLeft > 0) return;
+    this.goHome();
+    this.game?.hud?.toast?.('You were away too long, and the match is over for you.', 3600);
+  }
+  /** Back in the world without a word from World 1 about the match: to where it has them, or where they came from. */
+  goHome(pose = null, hp = null) {
     const g = this.game;
-    g?.leavePvpArenaFromServer?.({ return_pose: g.pvpHome || null, hp: g.player?.hp });
+    g?.leavePvpArenaFromServer?.({ return_pose: pose || g.pvpHome || null, hp: hp ?? g.player?.hp });
     this.mmo.pvpMatchId = null;
     this.mmo.pvpTeam = null;
     this.mmo.pvpMode = null;
     this.onEnd();
-    g?.hud?.toast?.('The connection was lost, and the match with it.', 3200);
+  }
+
+  /** Another fighter's connection went, or they are back: { id, for_ms }. */
+  onAway(msg) {
+    const f = this.fighter(msg.id);
+    if (!f || msg.match_id !== this.match.id) return;
+    const away = msg.type === 'pvp_away';
+    if (!away && !f.awayUntil) return;
+    f.awayUntil = away ? clock() + (Number(msg.for_ms) || 0) : 0;
+    this.note({ kind: away ? 'away' : 'back', who: { name: f.name, team: f.team } });
+    this.changed();
   }
 
   note(row) {

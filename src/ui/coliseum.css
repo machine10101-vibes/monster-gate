@@ -496,11 +496,69 @@ body.in-coliseum :is(#quest, #party-dock, #minimap-wrap, #target-frame, #first-r
 .dmg.col-team0 { color: #ff9a8e; }
 .dmg.col-team1 { color: #9cc4ff; }
 
+/* ---------- the Gauntlet ---------- */
+.col-gaunt-head { display: flex; align-items: center; gap: 22px; margin-bottom: 12px; }
+.col-gaunt-head p { flex: 1; margin: 0; font-size: 14px; line-height: 1.45; color: #cfc6b4; }
+.col-gaunt-head dl { display: flex; flex: none; gap: 8px; margin: 0; }
+.col-gaunt-head dl div { padding: 8px 14px 9px; text-align: center; background: rgba(255, 255, 255, 0.045); border-radius: 8px; }
+.col-gaunt-head dt { font-size: 12px; color: #a59c8c; }
+.col-gaunt-head dd { margin: 3px 0 0; font-size: 15px; font-weight: 700; color: #fff1c4; font-variant-numeric: tabular-nums; }
+.col-card10 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; margin: 0; padding: 0; list-style: none; }
+.col-card10 li { position: relative; display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 0 10px; align-items: end; min-height: 104px; padding: 9px; overflow: hidden; background: #0b0911; border: 1px solid var(--col-line); border-radius: 9px; }
+.col-card10 img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.62; }
+.col-card10 li::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8, 6, 14, 0.25), rgba(8, 6, 14, 0.9) 68%); }
+.col-card10 li > :not(img) { position: relative; z-index: 1; }
+.col-card10 li > i { position: absolute; left: 9px; top: 8px; font-family: var(--font-px); font-size: 15px; font-style: normal; color: #fff; text-shadow: 0 2px 0 #000, 0 0 8px #000; }
+.col-card10 .col-face { width: 46px; }
+.col-card10 b { display: block; overflow: hidden; font-size: 15px; line-height: 1.2; color: #fff; text-overflow: ellipsis; white-space: nowrap; }
+.col-card10 span { display: block; overflow: hidden; font-size: 12.5px; line-height: 1.3; color: var(--col-gold); text-overflow: ellipsis; white-space: nowrap; }
+.col-card10 small { display: block; font-size: 12px; line-height: 1.2; color: #cfc6b4; }
+[data-gauntlet] .col-go [data-fresh] { flex: none; width: auto; min-width: 0; padding-inline: 18px; }
+.col-card10 li > em { position: absolute; right: 7px; top: 7px; padding: 2px 9px; font-size: 12px; font-weight: 700; font-style: normal; color: #fff1c4; background: rgba(8, 6, 14, 0.82); border: 1px solid var(--col-line); border-radius: 10px; }
+.col-card10 li.beaten img { filter: grayscale(1); opacity: 0.35; }
+.col-card10 li.beaten .col-face { opacity: 0.55; }
+.col-card10 li.beaten em { color: #c9f0cf; border-color: rgba(120, 210, 140, 0.55); }
+.col-card10 li.next { border-color: var(--col-gold-hi); box-shadow: 0 0 0 1px var(--col-gold), 0 0 20px rgba(237, 200, 116, 0.28); }
+.col-card10 li.next img { opacity: 0.8; }
+.col-card10 li.next em { color: #201402; background: linear-gradient(180deg, #ffe9a6, #d9a63f); border-color: #fff1c4; }
+.col-sub { display: flex; align-items: baseline; gap: 12px; margin: 20px 0 8px !important; font-size: 16px; color: #f7dfa0; }
+.col-sub small { font-size: 12.5px; font-weight: 400; color: #a59c8c; }
+.col-titles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.col-titles li { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 10px 9px 12px; background: rgba(255, 255, 255, 0.04); border: 1px solid transparent; border-radius: 8px; }
+.col-titles li.worn { border-color: var(--col-gold); background: rgba(237, 200, 116, 0.1); }
+.col-titles li > div { flex: 1; min-width: 0; }
+.col-titles b { display: block; font-size: 14px; color: #cfc6b4; }
+.col-titles li.open b { color: #fff; }
+.col-titles span { display: block; font-size: 12.5px; line-height: 1.35; color: #a59c8c; }
+.col-titles .col-bar { margin-top: 5px; height: 5px; }
+.col-titles small { flex: none; font-size: 13px; color: #cfc6b4; font-variant-numeric: tabular-nums; }
+.col-titles .col-btn { flex: none; padding: 7px 14px; }
+/* A run in the results: how far along the ten they are. */
+.col-run { max-width: 640px; margin: 16px auto 12px; padding: 0 20px; text-align: center; }
+.col-run b { display: block; font-size: 18px; color: #fff1c4; }
+.col-run span { font-size: 14px; color: #cfc6b4; font-variant-numeric: tabular-nums; }
+.col-run p { margin: 9px 0 0 !important; font-size: 14px; color: #cfc6b4; }
+.col-track { display: flex; justify-content: center; gap: 6px; margin-top: 10px; }
+.col-track i { flex: 1; max-width: 46px; height: 10px; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(237, 200, 116, 0.3); border-radius: 3px; }
+.col-track i.won { background: linear-gradient(180deg, #ffe9a6, #d9a63f); border-color: #fff1c4; box-shadow: 0 0 8px rgba(237, 200, 116, 0.45); }
+.col-track i.lost { background: linear-gradient(180deg, #ec5346, #8e211b); border-color: #ff9a8e; }
+.col-earned { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 0 0 12px !important; font-size: 15px; color: #fff1c4; }
+.col-earned .col-btn { padding: 7px 16px; }
+
+/* A fighter whose connection is lost, and whom somebody stands in for. */
+.col-bar-row.away { opacity: 0.6; }
+
 /* ---------- smaller screens ---------- */
 @media (max-width: 1100px) {
   /* No room for both: the hunter's own health is in the bars, so their own frame makes way for them. */
   body.in-coliseum #hunter-frame { display: none; }
   .col-hud { width: auto; min-width: 0; top: calc(8px + var(--safe-t)); margin: 0 calc(104px + var(--safe-r)) 0 calc(8px + var(--safe-l)); }
+}
+@media (max-width: 900px) {
+  .col-gaunt-head { flex-direction: column; align-items: stretch; gap: 10px; }
+  .col-gaunt-head dl div { flex: 1; padding: 6px 8px 7px; }
+  .col-gaunt-head dd { font-size: 13.5px; }
+  .col-titles { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 620px) {
   .col-card { padding: 14px 13px 12px; }
@@ -519,6 +577,8 @@ body.in-coliseum :is(#quest, #party-dock, #minimap-wrap, #target-frame, #first-r
   .col-champs { grid-template-columns: 1fr 1fr; gap: 7px; }
   .col-champs button { grid-template-columns: 44px minmax(0, 1fr); padding: 6px; }
   .col-champs .col-face { width: 44px; }
+  .col-card10 { grid-template-columns: 1fr 1fr; gap: 7px; }
+  .col-titles { grid-template-columns: 1fr; }
   .col-go { flex-direction: column; align-items: stretch; gap: 8px; }
   .col-go .col-note { text-align: center; }
   .col-status.waiting { flex-wrap: wrap; }
@@ -547,7 +607,8 @@ body.in-coliseum :is(#quest, #party-dock, #minimap-wrap, #target-frame, #first-r
   .col-battles time { grid-column: 2 / -1; text-align: left; }
 }
 @media (max-width: 620px) {
-  .col-tabs button { flex: 1; padding: 9px 4px 11px; }
+  .col-tabs { overflow-x: auto; touch-action: pan-x; scrollbar-width: none; }
+  .col-tabs button { flex: 1 0 auto; padding: 9px 10px 11px; white-space: nowrap; }
   .col-ladder tbody tr > * { padding: 6px 7px; }
   .col-table { padding: 0 10px; }
   .col-table thead { display: none; }
@@ -598,6 +659,27 @@ body.in-coliseum :is(#quest, #party-dock, #minimap-wrap, #target-frame, #first-r
   .col-event h3 { font-size: 13px; }
   .col-lone { margin-top: 8px; padding: 6px 10px; font-size: 13px; }
   .col-lone em { padding: 4px 11px; }
+  .col-gaunt-head { flex-direction: row; align-items: center; gap: 12px; margin-bottom: 7px; }
+  .col-gaunt-head p { font-size: 12.5px; line-height: 1.3; }
+  .col-gaunt-head dl { gap: 6px; }
+  .col-gaunt-head dl div { padding: 4px 9px 5px; white-space: nowrap; }
+  .col-gaunt-head dd { margin-top: 1px; font-size: 13px; }
+  .col-card10 { gap: 6px; }
+  .col-card10 li { grid-template-columns: 34px minmax(0, 1fr); gap: 0 7px; min-height: 76px; padding: 6px; }
+  .col-card10 .col-face { width: 34px; }
+  .col-card10 b { font-size: 13px; }
+  .col-card10 :is(span, small) { font-size: 12px; line-height: 1.2; }
+  .col-card10 li > i { left: 7px; top: 6px; font-size: 12px; }
+  .col-card10 li > em { right: 5px; top: 5px; padding: 1px 7px; }
+  .col-sub { margin: 10px 0 6px !important; font-size: 14px; }
+  .col-titles { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .col-run { margin: 0; padding: 6px 14px; align-self: center; }
+  .col-run b { font-size: 14.5px; }
+  .col-run :is(span, p) { font-size: 12.5px; }
+  .col-run p { margin-top: 4px !important; }
+  .col-track { gap: 4px; margin-top: 5px; }
+  .col-track i { height: 7px; }
+  .col-earned { grid-column: 1 / -1; margin: 4px 0 !important; font-size: 13px; }
   .col-train { grid-template-columns: 1fr 1.35fr; gap: 7px; }
   .col-seg { gap: 6px; }
   .col-seg button { padding: 5px 8px 6px; font-size: 12px; line-height: 1.2; }

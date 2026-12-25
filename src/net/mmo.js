@@ -550,7 +550,8 @@ export class MmoClient {
       this.settleMarket();
       this.pvpQueueMode = null;
       this.pvpProposalId = null;
-      this.coliseum.onDrop();
+      const back = !this.closed && !this.fatal && !this.authHold && !this.replacedHold;
+      this.coliseum.onDrop(back);
       this.you = null;
       this.forgetWorldMonsters();
       console.info('World socket closed', event?.code, event?.reason || '');
@@ -628,6 +629,8 @@ export class MmoClient {
     if (msg.type === 'bf_rise') { this.coliseum.vale.onRise(msg); return; }
     if (msg.type === 'bf_reward') { this.coliseum.vale.onReward(msg); return; }
     if (msg.type === 'pvp_status') { this.coliseum.onStatus(msg); return; }
+    if (msg.type === 'pvp_gauntlet') { this.coliseum.onGauntlet(msg); return; }
+    if (msg.type === 'pvp_away' || msg.type === 'pvp_back') { this.coliseum.onAway(msg); return; }
     if (msg.type === 'pvp_call') { this.mountPvpBoard(); this.coliseum.onCall(msg); return; }
     if (msg.type === 'pvp_challenged') { this.mountPvpBoard(); this.coliseum.onChallenged(msg); return; }
     if (msg.type === 'pvp_challenge') { this.mountPvpBoard(); this.coliseum.onChallenge(msg); return; }
@@ -711,7 +714,8 @@ export class MmoClient {
       if (this.you) { this.you.pvp_rating = msg.rating ?? this.you.pvp_rating; this.you.pvp_wins = msg.wins ?? this.you.pvp_wins; this.you.pvp_losses = msg.losses ?? this.you.pvp_losses; if (msg.log) this.you.pvp_log = msg.log; }
       this.game?.syncPvpRank?.();
       // Home before the end: how it came out reaches the hunter here, since they never see the results.
-      if (!wasIn) toast(this.game, msg.won ? 'Your team won in the Colosseum.' : 'Your team fell in the Colosseum.', 3200);
+      if (!wasIn && msg.practice) toast(this.game, 'You were away too long, and the champions have gone in.', 3600);
+      else if (!wasIn) toast(this.game, msg.won ? 'Your team won in the Colosseum.' : 'Your team fell in the Colosseum.', 3200);
       else if (msg.reason === 'left') toast(this.game, 'You left the Colosseum. Your team is still fighting.', 3200);
       this.updatePvpBoard();
       return;
@@ -976,6 +980,10 @@ export class MmoClient {
       this.game?.syncPvpRank?.();
       this.pvpDuels = msg.pvp_duels === true;
       this.pvpPractice = msg.pvp_practice === true;
+      this.pvpGauntlet = msg.pvp_gauntlet === true;
+      // How long World 1 keeps a fighter's place when their connection is lost, and whether it kept this hunter's.
+      this.pvpSeatMs = Number(msg.pvp_seat_ms) || 0;
+      const seated = this.coliseum.onWelcome(msg.pvp_seat || null, msg);
       if (this.pvpDuels) this.sendPvpPrefs();
       this.features = Array.isArray(msg.features) ? msg.features.slice() : [];
       this.canSaveLogoutPosition = msg.logout_position === true;
@@ -991,7 +999,7 @@ export class MmoClient {
       if (msg.portals) this.game?.applyPortalEdits?.(msg.portals);
       if (msg.resumeToken) this.resumeToken = msg.resumeToken;
       this.setStatus('online', { online: msg.online });
-      this.view?.applySavedPose?.(msg.pose);
+      if (!seated) this.view?.applySavedPose?.(msg.pose);
     } else if (msg.type === TYPES.snapshot) {
       this.entitiesSeen = true;
       this.nearby = new Map();

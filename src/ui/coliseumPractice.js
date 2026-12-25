@@ -41,7 +41,7 @@ export function practiceState({ mode, who }, { me, party, queue, offer, match, c
 /** A champion's face, as every screen draws a hunter's. */
 export const championLook = (c) => ({ ...lookOptions(c.look), cls: c.cls });
 /** What each class of them is pictured in; on the sand they wear what suits the hunters' level. */
-const CLOTHES = { warrior: { chest: 'steelchest' }, paladin: { chest: 'holychest' }, ranger: { chest: 'tigerleatherchest' }, mage: { chest: 'darkclothrobe' }, rogue: { chest: 'darkleatherchest' } };
+export const CLOTHES = { warrior: { chest: 'steelchest' }, paladin: { chest: 'holychest' }, ranger: { chest: 'tigerleatherchest' }, mage: { chest: 'darkclothrobe' }, rogue: { chest: 'darkleatherchest' } };
 
 /** What a practice match is called. */
 export const practiceName = (skill) => `Practice · ${championSkill(skill).name}`;
