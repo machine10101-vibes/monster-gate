@@ -43,7 +43,7 @@ the rest (`server/pvpField.js` `tierFor`, from `server/pvp.js`).
   soldiers' ways. `server/pvp.js`, `pvpBrain.js`, `pvpSkills.js`: the Colosseum's match, brain and skills, taught the vale.
 - `src/world/battlefield.js`: the vale drawn. `src/systems/valeBattle.js` and `src/ui/vale.js`, `vale.css`: what the
   hunter is told and shown. The Colosseum's board has a Glassfall Vale page.
-- `supabase/migrations/20261225120000_world_reward_vale_gear.sql`: the grant list, restated whole, with 18 new ids.
+- `supabase/migrations/20261225082414_world_reward_vale_gear.sql`: the grant list, restated whole, with 18 new ids.
   **Apply it when this is published, then rename the file to the version the database records.**
 
 ## Decisions worth knowing
@@ -128,9 +128,8 @@ Pictures: `agent-logs/glassfall-vale/`.
 
 ## Not done here
 
-- The migration `20261225120000_world_reward_vale_gear.sql` is written and not applied. Until it is, World 1 cannot
-  grant the 18 pieces (a purchase gives the marks back). At publish: apply it, rename the file to the recorded
-  version, and update the tests that name it.
+- The migration was applied to the database at publish and recorded as `20261225082414`; the file was renamed to
+  match and the tests that name it updated. The live function body is the file's, byte for byte (same md5).
 - The six arms use weapon models the game already has, under their own names; the plate and the standards are in
   company colours.
 - A hunter's vale record is saved the way Combat Points are, and has the same exposure to a client that writes its

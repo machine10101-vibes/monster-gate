@@ -73,7 +73,7 @@ test('World 1 and its database may grant every piece, and the migration only add
   const fn = (s) => s.slice(s.search(/create or replace function public\.grant_world_reward\(/i));
   const lines = (s) => s.split('\n').map((l) => l.replace(/,$/, ''));
   const before = lines(fn(src('../supabase/migrations/20261224130506_world_reward_great_instances_gear.sql')));
-  const after = lines(fn(src('../supabase/migrations/20261225120000_world_reward_vale_gear.sql')));
+  const after = lines(fn(src('../supabase/migrations/20261225082414_world_reward_vale_gear.sql')));
   assert.deepEqual(before.filter((l) => !after.includes(l)), [], 'nothing is taken out');
   const added = after.filter((l) => !before.includes(l)).filter((l) => !l.trim().startsWith('--')).join('\n');
   assert.deepEqual([...added.matchAll(/'([a-z_0-9]+)'/g)].map((m) => m[1]).sort(), [...VALE_GEAR_IDS].sort());
