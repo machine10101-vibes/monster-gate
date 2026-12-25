@@ -1,14 +1,15 @@
-import { buildTimberWolf, buildGiantSnowWolf } from './wolfModel.js';
-import * as timberwolf from './wolfAI.js';
+import { buildGiantSnowWolf } from './wolfModel.js';
+import * as wolf from './wolfAI.js';
+import { animate as goWolf, buildTimberWolf, dead as fallWolf } from './timberWolf.js';
 import { buildGrizzly } from './bearModel.js';
 import * as grizzly from './bearAI.js';
 
 /**
  * The beasts of the deep woods. Wolves: the Timberfang Wolf, a pack hunter of the six forest tiles north of the
- * Arctic, and the Giant Snow Wolf that guards the Yeti King's ice cave; both run the same pack brain. And the
- * Grizzly Bear, which hunts the same woods alone (bearAI.js).
+ * Arctic, and the Giant Snow Wolf that guards the Yeti King's ice cave; both run the same pack brain, and
+ * each has its own body (timberWolf.js, wolfModel.js). And the Grizzly Bear, which hunts the same woods alone (bearAI.js).
  */
-const BY_TYPE = { timberwolf, giantsnowwolf: timberwolf, grizzly };
+const BY_TYPE = { timberwolf: { ...wolf, animate: goWolf, dead: fallWolf }, giantsnowwolf: wolf, grizzly };
 
 export const TYPES = new Set(['timberwolf', 'giantsnowwolf', 'grizzly']);
 export const DEFS = {
@@ -20,10 +21,10 @@ export const DEFS = {
   grizzly: { name: 'Grizzly Bear', hp: 260, radius: 1.3, speed: 4.2, dmg: 6, gold: [60, 95], aggro: 15, build: buildGrizzly },
 };
 export const FX = {
-  timberwolf: timberwolf.FX,
+  timberwolf: wolf.FX,
   grizzly: grizzly.FX,
   giantsnowwolf: {
-    ...timberwolf.FX,
+    ...wolf.FX,
     spark: [0xe6f9ff, 0xbfeaff, 0xffffff],
     burst: [0xf8fbff, 0xd6e6f4, 0x7fd0ff],
     death: [0xf8fbff, 0xd6e6f4, 0x7d93ab, 0x7fd0ff],

@@ -80,6 +80,19 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
   past the level no longer flips its foot over.
 - Tests: walks in `monster-steps` (33 pass). Tests naming the raptor, T-Rex or tiger: 244 pass.
 
+## 16. Timberfang Wolf
+
+- Body: `src/entities/timberWolfForm.js`, 54,700 triangles in 30 pieces (42,292 in 23 before). Long legs, a deep narrow chest and
+  a belly tucked up behind it, a ruff in three rows of points, a dark cape torn along its edge over grizzled grey, tawny legs,
+  white feet, a long muzzle with fangs past the lip, slanted amber eyes and a black-tipped brush. The hair along its neck and
+  withers is a piece of its own, and stands up when it means it.
+- Movement: `src/entities/timberWolf.js`. Trots with a level back and a hanging tail; hunting, its head comes down in line with
+  its spine and its tail goes out stiff. World 1's blows are three now: it snaps and worries at what it has hold of, springs up
+  and hangs on by its teeth, or goes in under the guard with its head on one side. Half dead, it calls the pack. Alone it sits
+  down and howls (heard only from near by), reads the ground with its nose, or shakes itself from its head to its tail.
+- The pack's brain (`wolfAI.js`) is unchanged. The Giant Snow Wolf keeps its old body and movement until its own turn.
+- Tests: walks in `monster-steps`; `timber-wolf` asks for four pads on the ground. Tests naming a wolf, with the steps: 269 pass.
+
 ## Failures
 
 - 2026-12-25 14:20, Cursed Pirate, iteration 1. Approach: the fire in him goes out with `smooth((u - 0.3) / 0.35)`. Result: a
@@ -134,3 +147,8 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 - 2026-12-25 14:54, Tyrant Rex, iteration 2. Approach: foot lifted 0.72 m of the model in the stomp. Result: its toes turned over
   between two frames. Cause: `poseFoot` read the thigh's angle from Euler angles, which are given the other way about past the
   level. Retry: read for that. Outcome: smooth, in the raptor's leap as well.
+- 2026-12-25 15:12, Timberfang Wolf, iteration 1. Approach: black, white and orange-tawny coat. Result: a wild dog with a
+  badger's face. Retry: every ramp brought toward grey, the flank's tawny band and the bars on its brow taken out, legs longer,
+  brush fuller. Outcome: a grey wolf.
+- 2026-12-25 15:20, Timberfang Wolf, iteration 1. Approach: feet lifted 0.18 of the leg at a run. Result: a hind knee came up
+  through its back. Retry: 0.13, and shorter strides. Outcome: clear, and its slide at 4.6 m/s went from 0.20 to 0.00 m/s.
