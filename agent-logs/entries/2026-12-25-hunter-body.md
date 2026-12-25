@@ -170,17 +170,18 @@ Build time per hunter is in the verification section.
 
 ## Verification
 
-All on the final commit unless said.
+All on the final code (`42c5309a`, the trunk and hips) unless said. The whole suite was also run on the two commits
+before it: 3,783 pass and 1 fail (failure 7), then 3,784 pass.
 
 | Check | Result |
 |---|---|
 | Whole suite (`tests/` and `server/tests/`, 89 parallel groups) | 3,784 pass, 0 fail |
 | `npm run build` | built |
-| `npm run test:persistence` | 62 pass, 0 fail (run one commit before the last two; nothing they touch is in it) |
-| `node server/scripts/smoke.mjs` | `smoke ok: two clients … move + chat in sync, /healthz ok` (same commit as above) |
-| `node tests/quest-check.mjs` | exit 0 (same commit as above) |
+| `npm run test:persistence` | 62 pass, 0 fail |
+| `node server/scripts/smoke.mjs` | `smoke ok: two clients … move + chat in sync, /healthz ok` |
+| `node tests/quest-check.mjs` | exit 0 |
 | Armour sheets on the new body: iron, steel, holyset, magmaset, budgecloth, noviceleather | 6 sets, 0 page errors, 141,451 triangles on average; steel and budgecloth looked at: they fit, helms sit on the smaller head |
-| Body sheets: warrior, bald warrior, mithril, mage | 0 page errors |
+| Body sheets: warrior, bald warrior, mage, a run pose; mithril before the trunk change | 0 page errors |
 | Two hunters on a local World 1 (`world1.mjs`) | see below |
 
 Build time for one hunter (median of 7, `buildtime.mjs`), before → after: bare 166 → 283 ms, steel 211 → 233 ms,

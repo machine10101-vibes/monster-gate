@@ -99,9 +99,9 @@ const TORSO_SHAPE = {
   cx: 13, cz: 9, hw: 7.8, hd: 5, p: 2.7, rows: [-16, 40, 40],
   // Hips, a waist drawn in under the ribs, a chest that fills out to the shoulders: the pectorals stand forward over
   // a flatter belly, the back hollows at the loins and rounds over the seat and the shoulder blades.
-  out: [[-14, 0.95], [-4, 0.95], [0, 0.93], [3, 0.88], [6.5, 0.81], [9, 0.87], [12.5, 0.96], [15, 0.96]],
-  front: [[-14, 1], [-3, 0.95], [1, 0.92], [6, 0.85], [9, 0.93], [12, 1], [14.5, 0.98], [17, 0.88], [19, 0.86]],
-  back: [[-14, 1.03], [-5, 1.04], [-2, 1], [1, 0.93], [5, 0.82], [8, 0.9], [12, 1.02], [15, 1], [18, 0.88]],
+  out: [[-14, 0.95], [-4, 0.95], [0, 0.94], [3, 0.91], [6.5, 0.85], [9, 0.89], [12.5, 0.96], [15, 0.96]],
+  front: [[-14, 1], [-3, 0.95], [1, 0.93], [6, 0.86], [9, 0.93], [12, 1], [14.5, 0.98], [17, 0.88], [19, 0.86]],
+  back: [[-14, 1.03], [-5, 1.04], [-2, 1], [1, 0.95], [5, 0.84], [8, 0.9], [12, 1.02], [15, 1], [18, 0.88]],
   // The yoke slopes down to the shoulders; the breast only a little and over its whole height, so that a gem or a star
   // under the collar keeps its shape.
   lift: (x, y, z) => Math.max(ramp(12.5, 17, y) * Math.max(0, Math.abs(x) - 3.4) * 0.55, ramp(6, 17, y) * Math.min(1.4, Math.max(0, Math.abs(z) - 2.6) * 0.6)),
