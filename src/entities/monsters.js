@@ -18,7 +18,9 @@ import { GREATER_DEMON_SCALE } from './demonModel.js';
 import { NORTH_FOREST_KINDS } from '../world/northForest.js';
 import { REGIONS, landsNear, nextRegionType, inLands, REGION_MIN_FROM_PLAYER, REGION_NPC_CLEAR, REGION_CULL } from './regionMobs.js';
 import { OASIS } from '../world/desert.js';
-import { buildBudgeDragon, buildLavaBudgeDragon, buildFowl } from './creatures.js';
+import { buildBudgeDragon, buildLavaBudgeDragon } from './creatures.js';
+import { buildHen, fallHen, poseHen } from './hen.js';
+import { liftFeet } from './footfall.js';
 import { buildGiantBudgeDragon } from './giantBudge.js';
 import { buildSlime, buildBoar, buildWraith } from './gateBrood.js';
 import { giantBudgeThink, giantBudgeState } from './giantBudgeAI.js';
@@ -218,7 +220,7 @@ function easeOutBack(x) {
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
 }
 
-const DEATH_DUR = { slime: 0.6, voidslime: 0.65, boar: 1.3, wraith: 0.9, budgedragon: 1.8, lavabudgedragon: 2.0, giantbudgedragon: 2.6, darksycledragon: 2.6, volcanum: 2.6, darkelfmage: 1.35, darkdwarfwarrior: 1.4, darkelfrogue: 1.25, darkdwarfhunter: 1.35, darkelfscout: 1.25, darkdwarfcannoneer: 1.35, orcscout: 1.25, orcwarrior: 1.4, orcwarlock: 1.35, snowyeti: 2.3, yetiking: 2.9, demonknight: 2.2, holyknight: 2.2, chicken: 0.65 };
+const DEATH_DUR = { slime: 0.6, voidslime: 0.65, boar: 1.3, wraith: 0.9, budgedragon: 1.8, lavabudgedragon: 2.0, giantbudgedragon: 2.6, darksycledragon: 2.6, volcanum: 2.6, darkelfmage: 1.35, darkdwarfwarrior: 1.4, darkelfrogue: 1.25, darkdwarfhunter: 1.35, darkelfscout: 1.25, darkdwarfcannoneer: 1.35, orcscout: 1.25, orcwarrior: 1.4, orcwarlock: 1.35, snowyeti: 2.3, yetiking: 2.9, demonknight: 2.2, holyknight: 2.2, chicken: 1 };
 const TELE_COL = { boar: 0xff5a3a, budgedragon: 0xff7a2a, lavabudgedragon: 0xff4a10, giantbudgedragon: 0xff6a2a, darksycledragon: 0xb25cff, volcanum: 0xff5a12, wraith: 0xc27bff, darkelfmage: 0xc584ff, darkdwarfwarrior: 0xff7934, darkelfrogue: 0xe099ff, darkdwarfhunter: 0x9cfc8a, darkelfscout: 0x50ffda, darkdwarfcannoneer: 0xff9526, orcscout: 0xc45a2a, orcwarrior: 0xd0402a, orcwarlock: 0x5ee82c, snowyeti: 0x7fd0ff, yetiking: 0x7fd0ff, demonknight: 0xff3a1a, holyknight: 0x6fb8ff };
 
 const DRAGON_HOVER = 1.0;
@@ -237,7 +239,7 @@ const AIR_STATES = new Set(['ascend', 'air', 'descend']);
 
 
 export const DEFS = {
-  chicken: { name: 'Chicken', hp: 8, radius: 0.42, speed: 3.4, dmg: 0, gold: [1, 2], aggro: 0, build: buildFowl },
+  chicken: { name: 'Chicken', hp: 8, radius: 0.42, speed: 3.4, dmg: 0, gold: [1, 2], aggro: 0, build: buildHen },
   slime: { name: 'Gate Slime', hp: 18, radius: 0.5, speed: 2.6, dmg: 2, gold: [2, 5], aggro: 9, build: () => buildSlime('green') },
   voidslime: { name: 'Void Slime', hp: 26, radius: 0.55, speed: 3.0, dmg: 3, gold: [4, 8], aggro: 11, build: () => buildSlime('purple') },
   boar: { name: 'Thorn Boar', hp: 38, radius: 0.7, speed: 2.5, dmg: 3, gold: [5, 10], aggro: 10, build: buildBoar },
@@ -1837,6 +1839,7 @@ export class Monster {
 
   poseFrame(dt, dist) {
     undoSpecialPose(this);
+    liftFeet(this);
     const o = this.obj;
     const m = this.model;
     const g = this.game;
@@ -2220,15 +2223,8 @@ export class Monster {
       if (worldBlow(this) && this.type !== 'giantbudgedragon') dragonLanded(this, dist);
       o.scale.setScalar(spawnS * this.baseScale);
     } else if (this.type === 'chicken') {
-      const b = m.body;
-      const fleeing = this.state === 'flee';
-      const walking = spd > 0.2 && !fleeing;
-      const peck = this.state === 'peck' ? Math.sin(t * 16) * 0.4 + 0.12 : fleeing ? -0.22 : 0;
-      const bob = fleeing ? Math.sin(t * 22) * 0.12 : walking ? Math.sin(t * 10) * 0.06 : 0;
-      if (b) {
-        b.rotation.x += (peck - b.rotation.x) * Math.min(1, dt * 10);
-        b.rotation.z = bob;
-      }
+      rootY = poseHen(this, dt, { t, hk, look: this.lookSm });
+      rootX = rootZ = 0;
       o.scale.setScalar(spawnS * this.baseScale);
     } else if (this.type === 'wraith') {
       const b = m.body;
@@ -2487,12 +2483,10 @@ export class Monster {
       o.scale.setScalar(bs * (1 - k2 * k2));
       fallDragon(this, dt, since, aloft);
     } else if (this.type === 'chicken') {
-      const k = ease(clamp(u / 0.22, 0, 1));
-      o.position.set(this.x, this.y, this.z);
+      const k = ease(clamp((u - 0.05) / 0.3, 0, 1));
+      o.position.set(this.x, this.y + fallHen(this, dt, u, side) * bs, this.z);
       o.rotation.set(0, this.yaw, side * k * 1.45);
-      m.root.position.y = 0.1 * k;
-      if (m.body) m.body.rotation.x = 0.35 * k;
-      const k2 = dissolve(0.22, 0.4, [0xfffaf0, 0xf59a2a, 0xe03a3a, 0xffffff]);
+      const k2 = dissolve(0.6, 0.4, [0xfffaf0, 0xf59a2a, 0xe03a3a, 0xffffff]);
       o.scale.setScalar(bs * (1 - k2 * k2));
     } else {
       const k = clamp(u / dur, 0, 1);

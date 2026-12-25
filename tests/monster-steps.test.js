@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import * as THREE from 'three';
+import { Monster } from '../src/entities/monsters.js';
+
+/**
+ * The monsters of the visuals checklist who walk with planted feet (src/entities/footfall.js): a foot that is down stays
+ * where it is, on the ground, whatever they do; and none of them goes through the floor, alive or dead.
+ * [who, walking, running (metres a second), how far under the floor a toe or a hem may dip, its other World 1 states]
+ */
+const WALKERS = [
+  ['chicken', 0.95, 3.6, 0.07, ['peck', 'flee']],
+];
+const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
+const field = (heightAt) => ({
+  scene: new THREE.Scene(), monsters: [], fx: quiet(), vfx: quiet(), audio: quiet(), hud: quiet(), time: 0,
+  shake() {}, punch() {}, slowmo() {}, spawnProjectile() {}, screenOf: () => [0, 0, false],
+  world: { heightAt, isWater: () => false, resolve: () => false, playable: () => true, clampToZone: (x, z) => [x, z], realm: 'over', canStep: () => true },
+  player: { pos: { x: 0, y: 0, z: 9 }, dead: false },
+});
+const DT = 1 / 60;
+const V = () => new THREE.Vector3();
+const stand = (type, heightAt = () => 0) => {
+  const m = new Monster(field(heightAt), type, 0, 0);
+  Object.assign(m, { spawnT: 0, yaw: 0, vyaw: 0, prevYaw: 0, phase: 0, serverAuthoritative: true, serverId: 'm1', stateN: 1 });
+  run(m, 0.5);
+  return m;
+};
+function run(m, seconds, { speed = 0, turn = 0, state = null, each = null } = {}) {
+  for (let i = 0; i < Math.round(seconds / DT); i++) {
+    if (state && m.told !== state) {
+      m.told = state;
+      m.stateN++;
+      m.applyServerAnimState(state);
+    }
+    m.yaw += turn * DT;
+    m.x += Math.sin(m.yaw) * speed * DT;
+    m.z += Math.cos(m.yaw) * speed * DT;
+    m.y = m.game.world.heightAt(m.x, m.z);
+    if (m.dead) m.deadAnim(DT);
+    else {
+      m.t += DT;
+      m.animate(DT, 9);
+    }
+    m.obj.updateMatrixWorld(true);
+    each?.();
+  }
+}
+function lowest(o) {
+  const v = V();
+  let low = Infinity;
+  o.traverseVisible((n) => {
+    const p = n.isMesh && n.geometry.attributes.position;
+    if (p) for (let i = 0; i < p.count; i += 3) low = Math.min(low, v.fromBufferAttribute(p, i).applyMatrix4(n.matrixWorld).y);
+  });
+  return low;
+}
+/** The point of each foot it turns on, while that foot is down: how fast the worst of them slides and how far it is off the ground. */
+function watch(m) {
+  const last = m.model.walk.legs.map(() => null);
+  const W = { slide: 0, off: 0, steps: 0 };
+  W.each = () => m.model.walk.legs.forEach((L, i) => {
+    const on = L.u === 1 && L.carried < 0.01 && m.model.walk.free === 0 ? (L.roll > 0 ? 'toe' : 'heel') : null;
+    if (!on) W.steps += last[i] ? 1 : 0;
+    const p = on && V().set(0, -L.sole, on === 'toe' ? L.toe : -L.heel).applyMatrix4(L.foot.matrixWorld);
+    if (on && last[i]?.on === on) W.slide = Math.max(W.slide, Math.hypot(p.x - last[i].p.x, p.z - last[i].p.z) / DT);
+    if (on) W.off = Math.max(W.off, Math.abs(p.y - m.game.world.heightAt(p.x, p.z)));
+    last[i] = on ? { on, p } : null;
+  });
+  return W;
+}
+
+for (const [type, slow, fast, dip, states] of WALKERS) {
+  test(`${type}: a foot that is down stays down, walking, running, turning and standing`, () => {
+    for (const [what, seconds, how] of [['walks', 3, { speed: slow, state: 'chase' }], ['runs', 2, { speed: fast, state: 'chase' }], ['turns', 2.5, { speed: slow, turn: 1.4, state: 'chase' }], ['turns on the spot', 2, { turn: 2, state: 'idle' }]]) {
+      const m = stand(type);
+      run(m, 0.6, how);
+      const W = watch(m);
+      run(m, seconds, { ...how, each: W.each });
+      const high = m.model.walk.hipHigh * m.baseScale;
+      assert.ok(W.steps >= 2, `it steps as it ${what}: ${W.steps}`);
+      assert.ok(W.slide < 0.35 + 0.12 * Math.max(slow, how.speed || 0), `it ${what}: a planted foot slides at ${W.slide.toFixed(2)} m/s`);
+      assert.ok(W.off < 0.05 * high + 0.02, `it ${what}: a planted foot is ${W.off.toFixed(3)} m off the ground`);
+    }
+  });
+
+  test(`${type}: on a slope its feet are on the ground, and nothing goes through the floor`, () => {
+    const hill = (x, z) => 0.16 * z;
+    const up = stand(type, hill);
+    const W = watch(up);
+    run(up, 2, { speed: slow, state: 'chase', each: W.each });
+    assert.ok(W.off < 0.12 * up.model.walk.hipHigh * up.baseScale + 0.03, `${W.off.toFixed(3)} m off a slope`);
+    for (const state of ['idle', 'chase', 'windup', 'attack', 'recover', ...states]) {
+      const m = stand(type);
+      let low = 0;
+      run(m, 0.7, { speed: state === 'chase' || state === 'flee' ? fast : 0, state, each: () => { low = Math.min(low, lowest(m.obj)); } });
+      assert.ok(low > -dip, `${state}: ${low.toFixed(3)} m`);
+    }
+  });
+
+  test(`${type}: it falls and lies on the ground, not in it`, () => {
+    const m = stand(type);
+    Object.assign(m, { dead: true, deadT: 0, deadFlags: {}, deadSide: 1, hvy: 0, loot: [1] });
+    run(m, 2.4);
+    const low = lowest(m.obj);
+    const box = new THREE.Box3().setFromObject(m.obj, true);
+    assert.ok(low > -dip - 0.04 && low < 0.12, `it lies at ${low.toFixed(3)} m`);
+    assert.ok(box.max.y < 0.85 * (m.standing ??= new THREE.Box3().setFromObject(stand(type).obj, true).max.y), `it lies ${box.max.y.toFixed(2)} m high`);
+  });
+}

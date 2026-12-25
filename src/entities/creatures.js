@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { VoxelModel, hash3, shade, RNG } from '../engine/voxel.js';
+import { VoxelModel, hash3, shade } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
 import { buildBudge } from './budgeModel.js';
 
@@ -15,19 +15,6 @@ function meshFrom(model, size, ox, oy, oz, mat, castShadow = true) {
   return grp;
 }
 
-function blob(m, cx, cy, cz, rx, ry, rz, color, seed, noise = 0.3, yFlat = -99) {
-  for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z++)
-    for (let y = Math.floor(cy - ry - 1); y <= Math.ceil(cy + ry + 1); y++)
-      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x++) {
-        if (y < yFlat) continue;
-        const dx = (x + 0.5 - cx) / rx;
-        const dy = (y + 0.5 - cy) / ry;
-        const dz = (z + 0.5 - cz) / rz;
-        const d = dx * dx + dy * dy + dz * dz;
-        if (d <= 1 + (hash3(x, y, z, seed) - 0.5) * noise) m.set(x, y, z, typeof color === 'function' ? color(x, y, z, d) : color);
-      }
-}
-
 /* -------------------------- budge dragon --------------------------- */
 /** The Green Budge Dragon. The model, shared by its lava kin, is in budgeModel.js. */
 export function buildBudgeDragon() {
@@ -37,39 +24,6 @@ export function buildBudgeDragon() {
 /** The Lava Budge Dragon of the Volcano Den: the Budge Dragon's body in lava colours. */
 export function buildLavaBudgeDragon() {
   return buildBudge('lava');
-}
-
-/* ------------------------------ fowl ------------------------------ */
-export function buildFowl() {
-  const S = 0.07;
-  const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
-  const M = new VoxelModel(16, 16, 18);
-  const feather = (x, y, z) => {
-    const h = hash3(x, y, z, 12);
-    return h > 0.7 ? 0xffffff : h > 0.25 ? 0xf2f2f6 : 0xd9dbe6;
-  };
-  blob(M, 8, 6.5, 8, 5.4, 4.6, 6, feather, 6, 0.7);
-  for (let i = 0; i < 18; i++) {
-    const a = hash3(i, 1, 1, 5) * Math.PI * 2;
-    const x = Math.round(8 + Math.cos(a) * 5.4);
-    const z = Math.round(8 + Math.sin(a) * 6);
-    const y = Math.round(5 + hash3(i, 2, 1, 5) * 4);
-    M.set(x, y, z, 0xffffff);
-  }
-  for (let y = 9; y < 15; y++) M.box(7, y, 2, 9, y + 1, 4 + (y > 11 ? 1 : 0), (x, yy, z) => (yy > 11 ? 0xfffaf0 : 0xe8e8f0));
-  blob(M, 8, 11, 12.5, 2.8, 2.8, 2.8, feather, 7, 0.4);
-  M.box(7, 10, 15, 9, 12, 17, 0xf59a2a);
-  M.box(7, 13, 11, 9, 15, 13, 0xe03a3a);
-  M.set(6, 11, 14, 0x15101a);
-  M.set(10, 11, 14, 0x15101a);
-  M.box(6, 0, 7, 7, 3, 8, 0xf59a2a);
-  M.box(9, 0, 7, 10, 3, 8, 0xf59a2a);
-  M.box(5, 0, 6, 8, 1, 10, 0xf59a2a);
-  M.box(8, 0, 6, 11, 1, 10, 0xf59a2a);
-  const root = new THREE.Group();
-  const body = meshFrom(M, S, 8, 0, 8, mat);
-  root.add(body);
-  return { root, body, mat, parts: { body } };
 }
 
 /* ------------------------------- cow ------------------------------ */

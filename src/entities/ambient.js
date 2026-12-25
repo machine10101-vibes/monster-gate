@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { buildHumanoid, S } from './humanoid.js';
-import { buildFowl, buildButterfly, buildCow } from './creatures.js';
+import { buildButterfly, buildCow } from './creatures.js';
+import { buildHen, poseHen } from './hen.js';
+import { liftFeet, settleFeet } from './footfall.js';
 import { clamp, RNG, shade } from '../engine/voxel.js';
 import { ZONE, WATER_Y } from '../world/terrain.js';
 import { WEAVER_FACING } from '../world/weaverCorner.js';
@@ -420,9 +422,11 @@ export function npcDetail(npcs, px, pz, qualityId = 'high') {
 export class Fowl {
   constructor(game, x, z) {
     this.game = game;
-    const built = buildFowl();
-    this.model = built;
-    this.obj = built.root;
+    this.model = buildHen();
+    this.obj = new THREE.Group();
+    this.obj.add(this.model.root);
+    this.baseScale = 1;
+    this.t = 0;
     this.x = x;
     this.z = z;
     this.y = game.world.heightAt(x, z);
@@ -435,19 +439,24 @@ export class Fowl {
 
   update(dt, t, wt = worldSeconds()) {
     const at = graze(this.seed, this.home.x, this.home.z, 3.5, 3.5, wt, { period: 4.5, walk: 2.2, speed: 0.9 });
-    const sp = at.moving ? 0.9 : 0;
+    const step = Math.max(dt, 1e-3);
+    this.avx = at.moving ? (at.x - this.x) / step : 0;
+    this.avz = at.moving ? (at.z - this.z) / step : 0;
     this.x = at.x;
     this.z = at.z;
     if (at.moving) this.yaw += angDiff(this.yaw, Math.atan2(at.dx, at.dz)) * Math.min(1, dt * 8);
     // A peck now and then while it stands, at the same moments everywhere.
-    const peck = at.moving ? 0 : Math.max(0, Math.sin(wt * 1.3 + this.phase) - 0.6) / 0.4;
+    const was = this.state;
+    this.state = at.moving ? 'wander' : Math.sin(wt * 1.3 + this.phase) > 0.2 ? 'peck' : 'idle';
+    this.t = was === this.state ? this.t + dt : 0;
     const gh = this.game.world.heightAt(this.x, this.z);
     this.y += (gh - this.y) * Math.min(1, dt * 14);
-    const bob = sp > 0.1 ? Math.abs(Math.sin(wt * 9 + this.phase)) * 0.06 : 0;
-    this.obj.position.set(this.x, this.y + bob, this.z);
+    this.obj.position.set(this.x, this.y, this.z);
     this.obj.rotation.y = this.yaw;
-    this.model.body.rotation.x = peck > 0 ? Math.sin(wt * 22) * 0.35 * peck + 0.15 : 0;
-    this.model.body.rotation.z = 0;
+    this.model.root.position.y = 0;
+    liftFeet(this);
+    poseHen(this, dt, { t: wt + this.phase });
+    settleFeet(this, dt);
     void t;
   }
 }
