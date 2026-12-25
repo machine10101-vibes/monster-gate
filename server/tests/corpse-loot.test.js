@@ -115,3 +115,20 @@ test('a hen killed on World 1 pays what a hen is worth: a coin or two and a litt
   assert.ok(gold >= 1 && gold <= 2, `a coin or two, not a monster's purse (${gold})`);
   assert.equal(paid('xp'), 3, 'a hen is not worth a slime\'s XP');
 });
+
+test('a cow killed on World 1 always leaves its hide, and looting pays it into the bag', async () => {
+  const f = makeWorld();
+  const cow = f.world.monsters.find((m) => m.type === 'cow');
+  assert.ok(cow, 'World 1 runs the cows');
+  cow.x = 60; cow.z = 40;
+  for (let i = 0; i < 60 && !cow.dead; i++) {
+    f.advance(1000);
+    await f.world.combatLoot.attack(f.session, cow.id, 0, i + 1).catch(() => {});
+  }
+  assert.ok(cow.dead, 'the cow died');
+  const body = f.frames.find((fr) => fr.type === 'corpse' && fr.monster_id === cow.id);
+  const hide = body?.items.find((i) => i.id === 'cowhide' && i.kind === 'material');
+  assert.ok(hide && hide.amount >= 1 && hide.amount <= 2);
+  await f.world.lootCorpse(f.session, { corpse_id: body.corpse_id, index: 'all', request_id: 'c1' });
+  assert.ok(f.grants.some((g) => g.kind === 'material' && g.id === 'cowhide' && g.amount === hide.amount));
+});
