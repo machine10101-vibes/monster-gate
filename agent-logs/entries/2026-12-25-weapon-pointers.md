@@ -21,14 +21,18 @@
 - `tests/mg-weapon-cursor.test.js`, `tests/ranged-aim-hud.test.js`, `tests/mg-hud.test.js`: 50 passed, 0 failed. New: every pointer picture is asked for where it is published, from `/play/` and from `/`; a drawn weapon clicks at its tip.
 - The built site in a browser at `/play/`, screen densities 1 and 2: the picture is asked for under `/cursors/` and answers 200.
 - All 427 weapons with a drawn pointer, in a browser: each has one, at most 49 pixels a side, and the click point lies on the weapon.
-- Full `npm test`: running.
-- In the game against a local World 1, changing weapons: not done yet.
+- Full `npm test`: 3,716 passed, 0 failed.
+- In the game at `/play/` against a local World 1, a ranger who put on nine other weapons in turn: bow, crossbow and staff show the aiming mark; two swords, hammer, scythe, spear, dagger and wand show the weapon and click on it. Empty hands, and the pointer switched off in Settings, show the game's own arrow. No page error.
+- `node server/scripts/smoke.mjs`: passed.
+- Core game in a browser: moving, evading, attacking, falling and coming back, and Mira's quest: passed, no page error.
+- Not checked: the pointer itself on a real screen. A test browser cannot photograph it, so its picture, its click point and that it loads were checked instead. Safari and Firefox were not tried.
 
 ## Failures and retries
 
 - 2026-12-25, new test, before the fix. Failed as meant: every picture asked for under `/play/cursors/`.
 - 2026-12-25, enlarged pictures, iteration 1. Error: exit code 124, stopped after 110 seconds, and `fatal: not a git repository`. Cause: it was started outside the repository and loaded the whole game world, which the pictures do not need. Retry: an empty page that loads only the pointer's code, 4 seconds.
 - 2026-12-25, enlarged pictures. The small pictures seemed cut off and their click point beside them. Cause: the check had centred them in a wider box; they are whole, with the click at the tip. Only the one for empty hands is poor.
+- 2026-12-25, core-game smoke, iteration 1. Error: exit code 124. Moving, evading, attacking and falling had passed; a limit of 105 seconds ended it while it waited for the hunter to come back. Cause: the limit was too short for a software renderer. Retry: run again with more time; passed.
 
 ## Seen, not changed
 
