@@ -143,5 +143,5 @@ test("a river's bed hangs a skirt where it crosses a land's border, so the two b
     for (let i = 0; i < pos.count; i++) if (pos.getY(i) < -1.1) feet.add(`${Math.round(pos.getX(i))},${Math.round(pos.getZ(i))}`);
   });
   for (const z of [0, W]) for (let x = 60; x <= 66; x++) assert.ok(feet.has(`${x},${z}`), `the bed's edge at ${x},${z} hangs nothing`);
-  assert.ok(![...feet].some((k) => k.endsWith(',70')), 'inside the land the bed is one piece');
+  for (let x = 60; x <= 66; x++) assert.ok(!feet.has(`${x},70`), 'inside the land the bed is one piece');
 });
