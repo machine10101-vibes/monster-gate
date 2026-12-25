@@ -322,7 +322,7 @@ export class Progress {
   }
 
   gearSeen(gear) {
-    if (gear.monster === 'smith' || gear.monster === WEAVER || gear.monster === TANNER || gear.starter) return true;
+    if (gear.monster === 'smith' || gear.monster === WEAVER || gear.monster === TANNER || gear.starter || gear.vale != null) return true;
     // A legendary sword is forged of several bosses: its recipe shows once the hunter has met them all.
     if (gear.bosses) return gear.bosses.every((id) => this.seen(id));
     return this.seen(gear.monster);

@@ -47,8 +47,10 @@ export const LAYER = {
   ICEWALL: 24,
   LITTER: 25,
   MUD: 26,
+  // A road in snow country: the earth never shows, the snow on it is trodden hard.
+  PACKED: 27,
 };
-export const LAYERS = 27;
+export const LAYERS = 28;
 
 const TOP_LAYER = {
   [TILE.GRASS]: LAYER.GRASS,
@@ -190,6 +192,7 @@ const EARTHS = ramp([0x5f3f28, 0x6a452c, 0x74502f, 0x7e5838, 0x886240, 0x926b48]
 const ROCKS = ramp([0x747a81, 0x7f858b, 0x898f95, 0x92989e, 0x9ca2a8, 0xa6abb0]);
 const DARKS = ramp([0x4a4d53, 0x51555b, 0x595d63, 0x61656b, 0x696d73]);
 const SNOWS = ramp([0xc6d6e8, 0xd0dcec, 0xd8e3f0, 0xe0e9f3, 0xe8eff6, 0xf0f5fa]);
+const TRAMPLED = ramp([0x7f8a9b, 0x8a95a6, 0x95a1b1, 0xa0acbc, 0xacb8c8]);
 const SANDS = ramp([0xd2bb80, 0xdac68b, 0xe0cd94, 0xe6d49d, 0xecdba6, 0xf0e1b0]);
 const TRODDEN = ramp([0x9a764b, 0xa27e52, 0xac885a, 0xb59262, 0xbd9b6a, 0xc5a473]);
 const COBS = [0xd2ae78, 0xc49a64, 0xdcba84, 0xb89058, 0xd4b07c, 0xc09262, 0xae8656, 0xe0c490].map(rgb);
@@ -410,8 +413,27 @@ const PAINT = {
   [LAYER.FLAGSTONE](x, y) {
     return slabs(x, y, 201, FLAGS, [150, 122, 82]);
   },
+  [LAYER.PACKED](x, y) {
+    // Snow under feet and sledge runners: grey and glazed, pocked with prints, the stones of the road showing through.
+    const v = spread(cloud(x, y, 281), 1.6);
+    let c = TRAMPLED(v * 0.8 + grain(x, y, 282) * 0.2);
+    let h = 0.34 + v * 0.14;
+    const p = cells(x, y, 17, 283, { jit: 1, ratio: 1.5 });
+    if (p.id > 0.34 && p.d1 < 0.2) {
+      // A print: dark in its hollow, a lit rim where the snow was pushed up.
+      c = p.d1 < 0.14 ? gain(c, 0.8) : gain(c, 1.12);
+      h += p.d1 < 0.14 ? -0.16 : 0.12;
+    }
+    const s = cells(x, y, 26, 287, { jit: 1 });
+    if (s.id > 0.84 && s.d1 < 0.3) {
+      c = lerp3(PEBBLES[Math.floor(s.id * 73) % PEBBLES.length], [120, 128, 142], 0.45);
+      h = 0.6;
+    }
+    c = lerp3(c, [188, 212, 232], ss(0.62, 0.86, vn(x, y, 8, 289)) * 0.45);
+    return [c, h];
+  },
   [LAYER.CLIFF](x, y) {
-    return strataAt(x, y, 211, ROCKS, { beds: 6, crack: [78, 82, 90] });
+    return cragAt(x, y, 211);
   },
   [LAYER.SANDSTONE](x, y) {
     return strataAt(x, y, 221, DUNES, { beds: 9, crack: [146, 112, 66], soft: true });
@@ -518,6 +540,49 @@ function rockAt(x, y, s, pal) {
 }
 
 /** Rock in beds, for cliffs: ledges that run along the wall, joints that cross them. */
+/**
+ * A natural rock face. Coursed blocks with a dark joint round each one read as a built wall on anything taller than
+ * a step, so the face is broken the way crags break: big leaning facets, each one flat and turned its own way to
+ * the light, smaller breaks inside them, the beds of the rock running faintly through it all, a few deep clefts
+ * that follow the facets for a way and close again, and pale dust on the ledges.
+ */
+function cragAt(x, y, s) {
+  const wx = x + (vn(x, y, 16, s + 1) - 0.5) * 9 + (vn(x, y, 4, s + 2) - 0.5) * 2.2;
+  const wy = y + (vn(x, y, 16, s + 3) - 0.5) * 9 + (vn(x, y, 4, s + 4) - 0.5) * 2.2;
+  // Facets taller than they are wide, set out of line with each other.
+  const big = cells(wx, wy, 6, s + 5, { jit: 1, ratio: 1.45, stagger: true });
+  const small = cells(wx + big.id * 37, wy + big.id * 91, 16, s + 9, { jit: 1, ratio: 1.2 });
+  // Each facet leans: lit where it turns up and to the left, dark where it falls away under its foot.
+  const turn = big.id - 0.5;
+  let v = 0.5 + turn * 0.62 - big.oy * (0.34 + turn * 0.3) - big.ox * 0.2;
+  v += (small.id - 0.5) * 0.24 - small.oy * 0.12;
+  // The beds of the rock, tilted a little, seen as a change of tone and not as a line.
+  const bend = (vn(x, y, 32, s + 13) - 0.5) * 14;
+  const bed = vn(0, y + bend, 8, s + 14, 1);
+  v += (bed - 0.5) * 0.3 + (grain(x >> 1, y >> 1, s + 15) - 0.5) * 0.1 + (grain(x, y, s + 16) - 0.5) * 0.08;
+  let c = ROCKS(clamp(v, 0, 0.999));
+  let h = 0.55 + (v - 0.5) * 0.35;
+  // Facets turned well away from the light are a cooler, deeper grey than the ramp reaches.
+  if (v < 0.24) c = gain(c, 0.86 + v * 0.55);
+  // Warm weather stain in broad drifts.
+  c = lerp3(c, [138, 126, 110], ss(0.56, 0.86, vn(x, y, 32, s + 17)) * 0.34);
+  // Clefts: only along some facet edges, and only for part of their run.
+  const open = vn(x, y, 16, s + 18);
+  if (big.edge < 0.9 && open > 0.5) {
+    const deep = ss(0.5, 0.72, open);
+    c = gain(c, 1 - 0.46 * deep);
+    h -= 0.34 * deep;
+  } else if (big.edge < 1.9 && big.oy < -0.1 && open < 0.5) {
+    // The upper edge of a facet that stands proud catches the light.
+    c = gain(c, 1.13);
+    h += 0.12;
+  } else if (small.edge < 0.4 && grain(x, y, s + 19) > 0.35) {
+    c = gain(c, 0.9);
+    h -= 0.06;
+  }
+  return [c, clamp(h, 0.08, 0.95)];
+}
+
 function strataAt(x, y, s, pal, { beds, crack, soft = false }) {
   const bend = (vn(x, y, 32, s + 1) - 0.5) * 12 + (vn(x, y, 8, s + 2) - 0.5) * 3;
   const step = S / beds;

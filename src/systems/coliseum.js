@@ -4,6 +4,8 @@ import { seededRng } from '../world/ambientClock.js';
 import { textSeed } from '../engine/sparkDice.js';
 import { SHRINE_POWERS, arenaSkill } from '../data/arenaSkills.js';
 import { ArenaCaster } from './arenaCast.js';
+import { FIELD } from '../data/battlefield.js';
+import { ValeBattle } from './valeBattle.js';
 
 const REMOTE = 'wv:';
 const clock = () => (globalThis.performance?.now ? globalThis.performance.now() : Date.now());
@@ -63,6 +65,8 @@ export class Coliseum {
     this.mark = null;
     /** Skills on the sand, and what everybody is under (src/systems/arenaCast.js). */
     this.skills = new ArenaCaster(this);
+    /** Glassfall Vale, the battlefield: its muster, and what a battle there adds to a match (src/systems/valeBattle.js). */
+    this.vale = new ValeBattle(this);
   }
 
   get game() { return this.mmo.game; }
@@ -186,9 +190,12 @@ export class Coliseum {
     this.evadedAt = -Infinity;
     const fighters = new Map();
     for (const f of msg.fighters || []) fighters.set(f.id, { ...f, maxHp: f.max_hp, out: false, left: false });
+    const plan = msg.arena === FIELD.id ? FIELD : arenaById(msg.arena);
     this.match = {
-      id: msg.match_id, mode: msg.mode, team: msg.team, arena: msg.arena, name: msg.arena_name || arenaById(msg.arena).name, plan: arenaById(msg.arena), fighters,
-      startsAt: t + (Number(msg.starts_in) || 0), suddenAt: t + (Number(msg.sudden_in) || 240000), begun: false, sudden: false, count: 0, feed: [], fellAt: 0, result: null,
+      id: msg.match_id, mode: msg.mode, team: msg.team, arena: msg.arena, name: msg.arena_name || plan.name, plan, fighters,
+      // A battle in the vale is a match with five works to hold: nobody is out of it for good, and no sudden death ends it.
+      field: msg.field ? this.vale.begin(msg) : null,
+      startsAt: t + (Number(msg.starts_in) || 0), suddenAt: msg.field ? Infinity : t + (Number(msg.sudden_in) || 240000), begun: false, sudden: false, count: 0, feed: [], fellAt: 0, result: null,
       friendly: !!msg.friendly, practice: msg.practice || null, skills: !!msg.skills, falls: 0, streaks: new Map(), shout: null, watch: null, shrine: null,
     };
     this.pending = [];
@@ -209,6 +216,8 @@ export class Coliseum {
     const m = this.match;
     return !!m && m.begun && !m.result;
   }
+  /** From the gate to the result, for as long as the hunter stands. */
+  get inBattle() { return !!this.match && !this.match.result && !this.fighter(this.me)?.out; }
   fighter(id) { return this.match?.fighters.get(id) || null; }
 
   /** Where a fighter stands as this screen shows them: { x, y, z }, or null. */
@@ -235,6 +244,7 @@ export class Coliseum {
       if (row.zone !== `colosseum:${mmo.pvpMatchId}` || row.pvp_team === mmo.pvpTeam || row.pvp_dead || this.fighter(row.id)?.out || this.skills.hidden(row.id)) continue;
       const d = Math.hypot(row.x - p.x, row.z - p.z);
       if (d > reach || (sight && plan && !arenaSight(plan, p.x, p.z, row.x, row.z))) continue;
+      if (this.vale.sight && d > this.vale.sight) continue;
       const rank = picked === REMOTE + row.id ? -1 : d;
       if (!best || rank < best.rank) best = { id: row.id, x: row.x, z: row.z, distance: d, rank };
     }
@@ -462,6 +472,8 @@ export class Coliseum {
     if (!up[0] || !up[1]) return;
     const streak = attacker ? STREAKS[m.streaks.get(attacker.id).n] : '';
     const line = attacker ? `${attacker.name} fells ${target.name}` : `${target.name} falls`;
+    // In the vale the fallen rise again: only a run of fells is worth calling out.
+    if (m.field) { if (streak) m.shout = { title: streak, line, team: attacker.team, at: clock() }; return; }
     const size = Number(m.mode?.[0]) || 1;
     const alone = up[m.team] === 1 && target.team === m.team && !this.fighter(this.me)?.out;
     const title = alone ? `You are the last of ${TEAM_NAMES[m.team]}` : streak || (m.falls === 1 ? 'First blood' : up[1 - m.team] === 1 && target.team !== m.team && size > 1 ? 'One opponent left' : '');
@@ -532,7 +544,8 @@ export class Coliseum {
       m.begun = true;
       m.count = 0;
       this.game.audio?.gong?.();
-      this.game.audio?.crowd?.(0.9);
+      if (m.field) this.game.audio?.horn?.();
+      else this.game.audio?.crowd?.(0.9);
       this.game.world?.colosseum?.roar?.(0.9);
       this.changed();
     }

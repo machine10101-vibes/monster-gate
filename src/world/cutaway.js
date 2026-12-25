@@ -9,6 +9,7 @@ import { toonMaterial } from '../engine/materials.js';
  *
  *   const cut = makeCutaway(floorY);
  *   mesh.material = cut.wrap(material);            the same material, cut away
+ *   cut.trim(material);                            the cut put into a material of one's own, in place
  *   group.add(cut.section(cells, colorOf));        the flat top of the cut
  *   cut.vanish(material, 'aAt.xyz');               flames and people on the wall go whole, not cut through
  *   cut.aim(hunterPos, cameraPos, dt);             every frame
@@ -32,6 +33,24 @@ float cutHeight(vec2 p) {
   return ${CUT_HEIGHT.toFixed(2)} + max(0.0, dot(d, uCutTo.xy) - 3.0) * uCutTo.z * 0.8 + max(0.0, abs(d.x * uCutTo.y - d.y * uCutTo.x) - 9.0) * 1.2;
 }
 float cutGrain() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }`;
+
+/** Stones the size of a fist or a head, laid in mortar: how bright the cut is at a point of the floor plan. */
+const RUBBLE = `
+float cutHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float cutRubble(vec2 at) {
+  vec2 p = (floor(at * 14.0) + 0.5) / 14.0 * 2.1;
+  vec2 cell = floor(p);
+  float a = 9.0; float b = 9.0; float id = 0.0; vec2 off = vec2(0.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 c = cell + vec2(float(i), float(j));
+    vec2 d = p - c - 0.15 - 0.7 * vec2(cutHash(c), cutHash(c + 19.0));
+    float m = dot(d, d);
+    if (m < a) { b = a; a = m; id = cutHash(c + 7.0); off = d; } else if (m < b) b = m;
+  }
+  float joint = sqrt(b) - sqrt(a);
+  if (joint < 0.09) return 0.62;
+  return 1.15 + id * 0.75 + (joint < 0.2 ? (off.x + off.y < 0.0 ? 0.3 : -0.28) : 0.0);
+}`;
 
 export function makeCutaway(floorY) {
   // xy: the hunter, z: the floor, w: how far the cut is open. To: the way to the camera and the slope of its look.
@@ -60,16 +79,24 @@ vCut = (modelMatrix * cutWorld).xyz;`];
     wrap(material) {
       if (made.has(material)) return made.get(material);
       const m = material.clone();
-      m.onBeforeCompile = (shader, renderer) => {
-        material.onBeforeCompile?.(shader, renderer);
+      m.onBeforeCompile = (shader, renderer) => material.onBeforeCompile?.(shader, renderer);
+      m.customProgramCacheKey = () => material.customProgramCacheKey?.() || '';
+      made.set(material, this.trim(m));
+      return m;
+    },
+    /** The cut put into a material that is somebody's own, and theirs to dispose of. Changed in place. */
+    trim(material) {
+      const before = material.onBeforeCompile;
+      const key = material.customProgramCacheKey?.() || '';
+      material.onBeforeCompile = (shader, renderer) => {
+        before?.call(material, shader, renderer);
         patch(shader, [PLACE], `{
   float cutA = cutAlong(vCut.xz);
   if (cutA > 0.4 && vCut.y > uCutAt.z + cutHeight(vCut.xz) && cutGrain() < smoothstep(0.4, 1.4, cutA) * uCutAt.w) discard;
 }`);
       };
-      m.customProgramCacheKey = () => `${material.customProgramCacheKey?.() || ''}|cutaway`;
-      made.set(material, m);
-      return m;
+      material.customProgramCacheKey = () => `${key}|cutaway`;
+      return material;
     },
     /** Every material made here, for whoever takes the hall down again to leave alone. */
     owns: (material) => [...made.values()].includes(material),
@@ -97,9 +124,10 @@ void main() {
     },
     /**
      * The flat stone that closes the cut, over `cells` [x, z, top]: world cells and the height the wall reaches there.
-     * A cell that is not a square metre brings its own four `corners` [x, z], counter-clockwise from above.
+     * A cell that is not a square metre brings its own four `corners` [x, z], counter-clockwise from above. With
+     * `rubble` the cut shows what a thick wall is filled with: broken stones in mortar, no two of one colour.
      */
-    section(cells, colorOf) {
+    section(cells, colorOf, rubble = false) {
       const pos = [];
       const col = [];
       const idx = [];
@@ -119,14 +147,18 @@ void main() {
       geo.computeVertexNormals();
       geo.computeBoundingSphere();
       const mat = toonMaterial({ vertexColors: true });
-      mat.onBeforeCompile = (shader) => patch(shader, [
+      const shape = (shader) => patch(shader, [
         // It lies wherever the cut is; vCut keeps the top of the wall, past which there is nothing to close.
         ['#include <begin_vertex>', '#include <begin_vertex>\nvCut = position;\ntransformed.y = uCutAt.z + cutHeight(position.xz);\nvCut.y = position.y - transformed.y;'],
       ], `{
   float cutA = cutAlong(vCut.xz);
   if (cutA <= 0.4 || vCut.y < 0.1 || cutGrain() >= smoothstep(0.4, 1.4, cutA) * uCutAt.w) discard;
 }`);
-      mat.customProgramCacheKey = () => 'cutaway-section';
+      mat.onBeforeCompile = (shader) => {
+        shape(shader);
+        if (rubble) shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${RUBBLE}\nvoid main() {`).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= cutRubble(vCut.xz);');
+      };
+      mat.customProgramCacheKey = () => (rubble ? 'cutaway-rubble' : 'cutaway-section');
       const mesh = new THREE.Mesh(geo, mat);
       mesh.frustumCulled = false;
       return mesh;

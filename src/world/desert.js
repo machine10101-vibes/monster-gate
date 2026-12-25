@@ -3,6 +3,7 @@ import { ROAD_HALF, TRAIL_HALF, rampRoads, valeRoadX } from './trailShape.js';
 import { TILE } from '../engine/materials.js';
 import { W, WATER_Y, ZONE } from './terrain.js';
 import { buildMineCart, buildMineFrame, buildOrePile } from './gatherModels.js';
+import { duneAt as duneRise } from './landCharacter.js';
 import { placeDeepwellCamp, reserveDeepwellCamp } from './deepwellCamp.js';
 
 /**
@@ -14,6 +15,7 @@ import { placeDeepwellCamp, reserveDeepwellCamp } from './deepwellCamp.js';
  */
 
 const K_WATER = 2;
+const GREENS = [TILE.GRASS, TILE.FLOWER_GRASS];
 const K_STONE = 3;
 const K_PIT = 7;
 const K_RAMP = 8;
@@ -489,9 +491,11 @@ export function dressDesert(world, land, spec) {
   };
 
   // Nothing of the dry country grows on the run-out's green.
-  const dry = (lx, lz) => runoutDist(land.x0 + lx, land.z0 + lz) > RUNOUT.green;
-  scatter(count.cactus, 1.1, (lx, lz, k) => dry(lx, lz) && drop(D.cactus[k % D.cactus.length], lx, lz, k, 0.85 + hash2(k, 1, seed) * 0.4, 0.7));
-  scatter(count.scrub, 0.6, (lx, lz, k) => dry(lx, lz) && drop(D.scrub[k % D.scrub.length], lx, lz, k * 0.7, 0.8 + hash2(k, 2, seed) * 0.35, 0.45));
+  const dry = (lx, lz) => runoutDist(land.x0 + lx, land.z0 + lz) > RUNOUT.green && GREENS.indexOf(data.top[lz * W + lx]) < 0;
+  // The tall dunes are open sand: what grows here grows on the flats between them.
+  const flat = (lx, lz) => dry(lx, lz) && duneRise(land.x0 + lx, land.z0 + lz).tall < 0.5;
+  scatter(count.cactus, 1.1, (lx, lz, k) => flat(lx, lz) && drop(D.cactus[k % D.cactus.length], lx, lz, k, 0.85 + hash2(k, 1, seed) * 0.4, 0.7));
+  scatter(count.scrub, 0.6, (lx, lz, k) => flat(lx, lz) && drop(D.scrub[k % D.scrub.length], lx, lz, k * 0.7, 0.8 + hash2(k, 2, seed) * 0.35, 0.45));
   scatter(count.rocks, 0.8, (lx, lz, k) => {
     const big = hash2(k, 4, seed) > 0.72;
     return drop(big ? m.boulders[k % m.boulders.length] : m.rocks[k % m.rocks.length], lx, lz, k, big ? 0.8 : 0.65, big ? 0.9 : 0.45);

@@ -324,7 +324,7 @@ const PATH_EDGE = { SNOW: 0, SAND: 1, ASH: 2, GRASS: 3 };
 
 /** Path (and frost-grass) sides follow the neighbouring biome, not always a grass strip. */
 export function sideTilesFor(tl, top, width, depth, x, z) {
-  if (tl !== TILE.PATH && tl !== TILE.FROST_GRASS) return SIDE_TILES[tl] || [TILE.STONE, TILE.STONE];
+  if (tl !== TILE.PATH && tl !== TILE.FROST_GRASS && tl !== TILE.DIRT) return SIDE_TILES[tl] || [TILE.STONE, TILE.STONE];
   let snow = 0;
   let sand = 0;
   let ash = 0;
@@ -340,8 +340,21 @@ export function sideTilesFor(tl, top, width, depth, x, z) {
     else if (nt === TILE.ASH || nt === TILE.BASALT || nt === TILE.CINDER || nt === TILE.LAVA || nt === TILE.OBSIDIAN) ash++;
     else grass++;
   }
+  // The worn verge of a road is cut like the turf it runs through, and anywhere else like bare earth.
+  if (tl === TILE.DIRT) return grass ? [TILE.GRASS_SIDE, TILE.GRASS_SIDE] : SIDE_TILES[tl];
+  // A road through grass that passes a strip of shingle still stands on earth: one length of its bank came out as
+  // sandstone between two of turf.
+  if (tl === TILE.PATH && sand && !grass) {
+    for (const [dx, dz] of [[4, 0], [-4, 0], [0, 4], [0, -4], [5, 5], [-5, -5], [5, -5], [-5, 5]]) {
+      const nx = x + dx;
+      const nz = z + dz;
+      if (nx < 0 || nz < 0 || nx >= width || nz >= depth) continue;
+      const nt = top[nz * width + nx];
+      if (nt === TILE.GRASS || nt === TILE.FLOWER_GRASS) grass++;
+    }
+  }
   const kind = snow >= sand && snow >= ash && snow >= grass ? PATH_EDGE.SNOW
-    : sand >= ash && sand >= grass ? PATH_EDGE.SAND
+    : sand >= ash && !grass ? PATH_EDGE.SAND
       : ash >= grass ? PATH_EDGE.ASH
         : PATH_EDGE.GRASS;
   if (kind === PATH_EDGE.SNOW) return [TILE.SNOW_SIDE, TILE.SNOW_SIDE];

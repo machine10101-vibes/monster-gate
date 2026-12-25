@@ -4,6 +4,7 @@ import { TILE } from '../engine/materials.js';
 import { TILES, originOf } from './tiles.js';
 import { OASIS } from './desert.js';
 import { EXCHANGE } from './exchange.js';
+import { duneAt } from './landCharacter.js';
 import { NORTH_GROVE_SEED } from './northForest.js';
 
 /**
@@ -28,15 +29,21 @@ export const BIOME_DETAIL = {
   arctic: { grove: 0.34, trees: 0.28, under: 0.2, meadow: 0.2, tufts: 0.08, lone: 0.008, rocks: 0.012, timber: 0.004 },
   volcanic: { grove: 0.22, trees: 0.22, under: 0.2, meadow: 0.16, tufts: 0.06, lone: 0.006, rocks: 0.016, timber: 0.005 },
   oasis: { grove: 0.42, trees: 0.22, under: 0.34, meadow: 0.18, tufts: 0.14, lone: 0.003, rocks: 0.034, timber: 0.004, camp: 0.0016, size: 1.12, rockSize: 1.6, sparse: true },
+  // The green round the oasis and along the desert's wet edge: palms and flowers, nothing of the dry country.
+  garden: { grove: 0.34, trees: 0.16, under: 0.26, meadow: 0.24, tufts: 0.14, lone: 0.004, rocks: 0.004, timber: 0.001 },
   jungle: { grove: 0.4, trees: 0.2, under: 0.24, meadow: 0.22, tufts: 0.08, lone: 0.006, rocks: 0.006, timber: 0.003 },
   coast: { grove: 0.26, trees: 0.24, under: 0.24, meadow: 0.24, tufts: 0.08, lone: 0.008, rocks: 0.01, timber: 0.004 },
   // Open beach and shingle inside another biome's tile: no trees, just what the tide leaves.
   strand: { grove: 0, trees: 0, under: 0.04, meadow: 0.05, tufts: 0.1, lone: 0, rocks: 0.012, timber: 0.01 },
 };
 
+const ICEWIND = TILES.find((t) => t.kind === 'icewind')?.n;
+
 /** Tiles whose purpose needs a different mix: the Endless Field is a battlefield and stays open. */
 export const TILE_DETAIL = {
   24: { grove: 0.05, trees: 0.12, rocks: 0.022 },
+  // Icewind Reach is wind-scoured: a few pines in the lee, and open snow.
+  [ICEWIND]: { grove: 0.1, trees: 0.16, lone: 0.004, rocks: 0.016 },
   // The Northern Forest shares one grove field across its six tiles, matched by its ground paint.
   ...Object.fromEntries([17, 18, 19, 27, 28, 29].map((n) => [n, { groveSeed: NORTH_GROVE_SEED }])),
 };
@@ -111,6 +118,16 @@ function rawKitFor(biome, m) {
         timber: [...(V.ribs || []), ...(A.ribCage || []), ...(J.driftwood || [])],
         camp: D.tent?.length ? { tent: D.tent, crates: [...m.crate, ...m.barrel, ...(m.pots || [])] } : null,
       };
+    case 'garden':
+      return {
+        trees: [...(J.palms || []), ...(J.palmsShort || []), ...(J.palmsLean || []), ...(J.bananas || [])],
+        big: J.palms?.length ? J.palms : m.oaks,
+        under: [...(J.ferns || []), ...(J.tropBush || []), ...(J.bigLeaves || []), ...(J.hibiscus || [])],
+        meadow: [...m.flowers, ...(J.hibiscus || [])],
+        tufts: [...m.tufts, ...m.tuftsGold],
+        rocks: D.rocks || m.rocks,
+        timber: J.driftwood?.length ? J.driftwood : m.logs,
+      };
     case 'jungle':
       return {
         trees: [...(J.broadleaf || []), ...(J.palms || []), ...(J.bananas || []), ...(J.bamboo || [])],
@@ -147,7 +164,7 @@ function rawKitFor(biome, m) {
 }
 
 /** Open ground every landmark keeps around it. */
-function clearings(world) {
+export function clearings(world) {
   const out = [];
   const add = (p, r) => {
     if (p && Number.isFinite(p.x) && Number.isFinite(p.z)) out.push({ x: p.x, z: p.z, r });
@@ -195,6 +212,8 @@ function groundAt(world, x, z, clear) {
   if (BLOCKED.has(D.zone[i])) return null;
   if (D.top) {
     if (BARE_TOPS.has(D.top[i])) return null;
+    // Nor does anything grow up through a field that is only drawn (Gilantre's plots).
+    if (land.look?.top[i] === TILE.FARMLAND) return null;
     // Fields keep a clear margin so no canopy spills over the furrows.
     for (let dz = -2; dz <= 2; dz++)
       for (let dx = -2; dx <= 2; dx++) {
@@ -243,6 +262,10 @@ export function enrichTile(world, tile, dens = 1) {
   // be felled keep every place they had.
   const bare = (parts, x, z) => {
     if (!baseRecipe.sparse || !parts || parts.treeType) return false;
+    const land = world.landAt(x, z);
+    if (land?.detailBiome?.(Math.floor(x) - land.x0, Math.floor(z) - land.z0) === 'garden') return false;
+    // The tall dunes are open sand.
+    if (duneAt(Math.floor(x), Math.floor(z)).tall > 0.55) return true;
     const stand = fbm(x * 0.055 + 31, z * 0.055, seed + 17, 2);
     return hash2(x * 1.9, z * 2.3, seed + 19) > 0.1 + 0.75 * Math.min(1, Math.max(0, (stand - 0.42) / 0.2));
   };

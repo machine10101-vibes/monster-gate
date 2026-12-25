@@ -29,7 +29,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let next = null;
 /** The next match is fought in this coliseum (its id), so each can be looked at in turn. */
 const pick = (id) => { next = ARENAS.findIndex((a) => a.id === id); };
-const vite = await createServer({ root: ROOT, configFile: `${ROOT}/vite.config.js`, logLevel: 'error', server: { host: '127.0.0.1', port: PORT, strictPort: true, hmr: false, watch: { ignored: ['**/*'] } } });
+const vite = await createServer({ root: ROOT, configFile: `${ROOT}/vite.config.js`, logLevel: 'error', server: { fs: { strict: false }, host: '127.0.0.1', port: PORT, strictPort: true, hmr: false, watch: { ignored: ['**/*'] } } });
 await vite.listen();
 const srv = await startWorld({ pvpLevelOf: undefined, monsters: [], tickMs: 50, pvpCountdownMs: Number(process.env.COUNT || 9000), allowedOrigins: [`http://127.0.0.1:${PORT}`], arenaRandom: () => (next === null || next < 0 ? Math.random() : (next + 0.5) / ARENAS.length) });
 const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });

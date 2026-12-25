@@ -1,13 +1,16 @@
 import * as THREE from 'three';
-import { VoxelModel, hash2, hash3, jitter, shade } from '../../engine/voxel.js';
-import { toonMaterial } from '../../engine/materials.js';
-import { ARENA_CENTRE, obstacleDistance } from '../../data/arenas.js';
+import { VoxelModel, hash2, hash3, jitter } from '../../engine/voxel.js';
+import { ARENA_CENTRE } from '../../data/arenas.js';
 import { fireField, haloField, lightShafts, lin, mistSheet, moteField, NOISE_GLSL, poolSheet, smokeField } from '../denCraft.js';
 import { clump, tube } from '../jungleModels.js';
+import { buildFittings } from './fittings.js';
+import { nearest, paintFloor, PIT_DEEP, pitWalls } from './floor.js';
+import { LAMP_TOP } from './lamps.js';
 import { buildPiece, ICE, partsOf, SLATE, SUNK } from './pieces.js';
+import { paintSkyline, SKYLINE } from './skyline.js';
 import { buildShrines } from './shrine.js';
-import { buildCrowd, buildFlags, buildStands, FACE, jointAt, SIDES } from './shell.js';
-import { POST_TOP, THEMES } from './themes.js';
+import { bayAt, BAYS, buildCrowd, buildFlags, buildStands, jointAt, SIDES } from './shell.js';
+import { THEMES } from './themes.js';
 
 /**
  * One coliseum, raised from its layout (src/data/arenas.js) and its theme (src/world/arenas/themes.js): a painted
@@ -16,123 +19,9 @@ import { POST_TOP, THEMES } from './themes.js';
  */
 
 const { x: CX, y: FLOOR, z: CZ } = ARENA_CENTRE;
-/** Floor pixels to the metre, and metres across the painted square. */
-const PX = 8;
-const SPAN = 44;
 const TAU = Math.PI * 2;
-const PIT_DEEP = { lava: 0.34, icewater: 0.24, pool: 0.2, grave: 1.15 };
-const PIT_SIDE = { lava: [0x2a2226, 0x7a240a], icewater: [0xd8f0fc, 0x5f9fc8], pool: [0x7f8d78, 0x4a5a48], grave: [0x4a3a2c, 0x1c1614] };
 
-const nearest = (list, x, z) => {
-  let best = 99;
-  for (const o of list) best = Math.min(best, obstacleDistance(o, x, z));
-  return best;
-};
-
-/* ---------------------------------------------------- the floor ---------------------------------------------------- */
-
-function paintFloor(arena, T, lamps) {
-  const n = SPAN * PX;
-  const pits = arena.obstacles.filter((o) => o.kind === 'pit');
-  const stands = arena.obstacles.filter((o) => o.kind !== 'pit');
-  const make = () => {
-    const c = document.createElement('canvas');
-    c.width = c.height = n;
-    const ctx = c.getContext('2d');
-    return { c, ctx, img: ctx.createImageData(n, n) };
-  };
-  const face = make();
-  let glow = null;
-  const open = new Uint8Array(n * n);
-  const lights = lamps.map((l) => ({ ...l, c: lin(l.color) }));
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const x = (i + 0.5) / PX - SPAN / 2;
-    const z = (j + 0.5) / PX - SPAN / 2;
-    const d = Math.hypot(x, z);
-    if (d > 21.8) continue;
-    const at = j * n + i;
-    const pit = pits.length ? nearest(pits, x, z) : 99;
-    if (pit < 0) { open[at] = 1; continue; }
-    const stand = nearest(stands, x, z);
-    const out = T.floor({ x, z, d, a: Math.atan2(z, x), stand, pit, px: i, pz: j });
-    const grain = 0.95 + hash2(i, j, 5) * 0.09;
-    // Stone darkens where it meets something standing, and under the wall.
-    const ao = (0.62 + 0.38 * Math.min(1, Math.max(0, stand) / 0.8)) * (0.7 + 0.3 * Math.min(1, Math.max(0, FACE - d) / 0.9));
-    const lit = [1, 1, 1];
-    for (const l of lights) {
-      const far = Math.hypot(x - l.x, z - l.z);
-      if (far >= l.r) continue;
-      const w = (1 - far / l.r) ** 2 * l.k;
-      for (let k = 0; k < 3; k++) lit[k] += w * l.c[k];
-    }
-    const o = at * 4;
-    for (let k = 0; k < 3; k++) face.img.data[o + k] = Math.min(255, out.c[k] * grain * ao * lit[k]);
-    face.img.data[o + 3] = 255;
-    if (out.e) {
-      glow ||= make();
-      for (let k = 0; k < 3; k++) glow.img.data[o + k] = out.e[k];
-      glow.img.data[o + 3] = 255;
-    }
-  }
-  const texture = (pic) => {
-    pic.ctx.putImageData(pic.img, 0, 0);
-    const t = new THREE.CanvasTexture(pic.c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.magFilter = THREE.NearestFilter;
-    t.minFilter = THREE.LinearMipmapLinearFilter;
-    t.anisotropy = 4;
-    return t;
-  };
-  if (glow) for (let k = 3; k < glow.img.data.length; k += 4) glow.img.data[k] = 255;
-  const mat = toonMaterial({ map: texture(face), alphaTest: 0.5 });
-  if (glow) {
-    mat.emissive = new THREE.Color(0xffffff);
-    mat.emissiveMap = texture(glow);
-  }
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(SPAN, SPAN).rotateX(-Math.PI / 2), mat);
-  mesh.position.set(CX, FLOOR + 0.012, CZ);
-  mesh.receiveShadow = true;
-  mesh.name = 'coliseum-floor';
-  return { mesh, open, n, pits, stands };
-}
-
-/** The sides of the pits, a strip of wall under every edge the floor was cut along. */
-function pitWalls({ open, n, pits }) {
-  const pos = [];
-  const col = [];
-  const idx = [];
-  const colour = new THREE.Color();
-  const s = 1 / PX;
-  for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
-    if (!open[j * n + i]) continue;
-    const x = i * s - SPAN / 2;
-    const z = j * s - SPAN / 2;
-    const pit = pits.reduce((a, b) => (obstacleDistance(b, x + s / 2, z + s / 2) < obstacleDistance(a, x + s / 2, z + s / 2) ? b : a));
-    const deep = PIT_DEEP[pit.piece];
-    const [hi, lo] = PIT_SIDE[pit.piece];
-    for (const [dx, dz, ax, az, bx, bz] of [[0, -1, 0, 0, s, 0], [0, 1, s, s, 0, s], [-1, 0, 0, s, 0, 0], [1, 0, s, 0, s, s]]) {
-      if (open[(j + dz) * n + i + dx]) continue;
-      const b = pos.length / 3;
-      const k = 0.82 + hash2(i, j, 6) * 0.36;
-      for (const [px, py, pz, hex] of [[ax, 0, az, hi], [bx, 0, bz, hi], [bx, -deep, bz, lo], [ax, -deep, az, lo]]) {
-        pos.push(x + px, py, z + pz);
-        colour.setHex(shade(hex, k));
-        col.push(colour.r, colour.g, colour.b);
-      }
-      idx.push(b, b + 2, b + 1, b, b + 3, b + 2);
-    }
-  }
-  if (!pos.length) return null;
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, toonMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-  mesh.position.set(CX, FLOOR + 0.012, CZ);
-  mesh.name = 'coliseum-pit-walls';
-  return mesh;
-}
+/* ---------------------------------------------------- the pits ---------------------------------------------------- */
 
 /** Still water in a round basin: `deep` and `pale` its colours, `glint` the light that moves on it. */
 function waterPane(o, { deep, pale, glint, name }, time) {
@@ -145,7 +34,7 @@ function waterPane(o, { deep, pale, glint, name }, time) {
       varying vec3 vW; uniform float uTime;
       ${NOISE_GLSL}
       void main(){
-        vec2 p = floor(vW.xz * 8.0) / 8.0;
+        vec2 p = floor(vW.xz * 16.0) / 16.0;
         float d = length(p - vec2(${(CX + o.x).toFixed(2)}, ${(CZ + o.z).toFixed(2)})) / ${o.r.toFixed(2)};
         vec3 col = mix(${v3(deep)}, ${v3(pale)}, smoothstep(0.35, 1.05, d + (vn(p * 1.3 + uTime * 0.08) - 0.5) * 0.35));
         col += ${v3(glint)} * web(p * 1.1, uTime) * 0.55;
@@ -283,15 +172,15 @@ const pebble = (pal, seed) => {
 
 /** A big old tree seen over the top of the stands: a stout bole and heaped leaves. */
 function canopy(seed) {
-  const M = new VoxelModel(34, 46, 34);
+  const M = new VoxelModel(24, 32, 24);
   const bark = (x, y, z) => jitter(0x5c4430, 0.1, hash3(x, y >> 1, z, seed));
-  tube(M, [17, 0, 17], [17 + seed, 14, 16], [16, 30, 17 + seed], 3, 1.6, bark);
+  tube(M, [12, 0, 12], [12 + seed * 0.7, 10, 11], [11, 21, 12 + seed * 0.7], 2.2, 1.2, bark);
   const pal = [[0x1f5f34, 0x2c7a3c, 0x44984a, 0x74b84e], [0x1c5a44, 0x267454, 0x3a9464, 0x62b474], [0x33672c, 0x4a8434, 0x6ca03e, 0x9cc452]][seed % 3];
   for (let k = 0; k < 6; k++) {
     const a = k * 1.05 + seed;
-    clump(M, 17 + Math.cos(a) * (k ? 7.5 : 0), 31 + (k % 3) * 3.5, 17 + Math.sin(a) * (k ? 7.5 : 0), 8.4, 5.4, 8.4, pal, seed * 10 + k, 0.35);
+    clump(M, 12 + Math.cos(a) * (k ? 5.3 : 0), 21.7 + (k % 3) * 2.5, 12 + Math.sin(a) * (k ? 5.3 : 0), 6, 3.9, 6, pal, seed * 10 + k, 0.35);
   }
-  return partsOf(M, 0.34, 17, 0, 17, 12);
+  return partsOf(M, 0.48, 12, 0, 12, 14);
 }
 
 /** A fern: fronds arching out of one root, light at their tips. */
@@ -391,29 +280,37 @@ function dressing(arena, T, group, world, ground, mats = world.mats) {
 
 /* ---------------------------------------------------- the sky over it ---------------------------------------------------- */
 
-/** Always round the eye, however far back the camera stands. */
-function skyDome(D, time) {
+/** Always round the eye, however far back the camera stands. `id` is the coliseum whose horizon is painted on it, if any. */
+export function skyDome(D, time, id = null) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
-    uniforms: { uTime: time, uTop: { value: new THREE.Color(D.top) }, uLow: { value: new THREE.Color(D.low) }, uCloud: { value: new THREE.Color(D.clouds ?? 0xffffff) } },
+    uniforms: { uTime: time, uTop: { value: new THREE.Color(D.top) }, uLow: { value: new THREE.Color(D.low) }, uCloud: { value: new THREE.Color(D.clouds ?? 0xffffff) }, ...(id && { uLine: { value: paintSkyline(id, D.low) } }) },
     vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); }',
     fragmentShader: `
-      varying vec3 vD; uniform float uTime; uniform vec3 uTop; uniform vec3 uLow; uniform vec3 uCloud;
+      varying vec3 vD; uniform float uTime; uniform vec3 uTop; uniform vec3 uLow; uniform vec3 uCloud;${id ? ' uniform sampler2D uLine;' : ''}
       ${NOISE_GLSL}
+      // Noise that comes round to itself again after n cells, so the sky has no seam.
+      float ring(vec2 p, float n) { vec2 i = floor(p); vec2 f = p - i; f = f * f * (3.0 - 2.0 * f); float a = mod(i.x, n); float b = mod(i.x + 1.0, n);
+        return mix(mix(h21(vec2(a, i.y)), h21(vec2(b, i.y)), f.x), mix(h21(vec2(a, i.y + 1.0)), h21(vec2(b, i.y + 1.0)), f.x), f.y); }
+      float heap(vec2 c) { vec2 p = c * vec2(1.0, 1.7); return ring(p / 32.0, 16.0) * 0.56 + ring(p / 16.0 + 7.0, 32.0) * 0.28 + ring(p / 8.0 + 3.0, 64.0) * 0.16; }
       void main(){
         vec3 d = normalize(vD);
         float h = clamp(d.y, 0.0, 1.0);
         vec3 col = mix(uLow, uTop, pow(max(h, 0.0), 0.55));
-        vec2 sky = d.xz / (h + 0.25);
+        vec2 turn = vec2(atan(d.z, d.x), asin(clamp(d.y, -1.0, 1.0))) / 6.2831853;
         ${D.stars ? `
         vec2 g = floor(vec2(atan(d.z, d.x) * cos(floor(d.y * 12.0) / 12.0 * 1.3), asin(d.y)) * 210.0); float s = h21(g);
         col += vec3(0.85, 0.92, 1.0) * step(0.991, s) * (0.4 + 0.6 * sin(uTime * (1.0 + s * 3.0) + s * 90.0) * 0.5 + 0.3) * smoothstep(0.05, 0.4, h);` : ''}
         ${D.cloud ? `
-        vec2 c = floor((sky * 3.2 + vec2(uTime * 0.012, 0.0)) * 14.0) / 14.0;
-        float n = vn(c) * 0.55 + vn(c * 2.3 + 4.0) * 0.3 + vn(c * 5.1) * 0.15;
-        col = mix(col, uCloud * (0.86 + 0.3 * n), smoothstep(0.5, 0.66, n) * ${Number(D.cloud).toFixed(2)} * smoothstep(0.02, 0.3, h));` : ''}
+        // Heaped up in blocks, white on top and grey beneath, going slowly round.
+        vec2 c = floor(turn * 512.0 + vec2(uTime * 0.22, 0.0));
+        float n = heap(c); float cover = 0.575 - 0.05 * smoothstep(50.0, 20.0, c.y);
+        float puff = step(cover, n) * smoothstep(118.0, 84.0, c.y) * smoothstep(2.0, 14.0, c.y);
+        float top = clamp((n - heap(c + vec2(-1.0, 3.0))) * 9.0 + 0.5, 0.0, 1.0); float deep = smoothstep(cover, cover + 0.12, n);
+        vec3 body = mix(mix(uLow, uCloud, 0.45) * 0.86, uCloud, floor((top * 0.7 + 0.3 * (1.0 - deep)) * 4.0 + 0.5) / 4.0);
+        col = mix(col, body, puff * ${Number(D.cloud).toFixed(2)} * (0.72 + 0.28 * deep));` : ''}
         ${D.moon ? `
         float m = length(d - normalize(vec3(-0.5, 0.42, -0.7)));
         vec2 crater = floor(d.xy * 70.0) / 70.0;
@@ -426,6 +323,9 @@ function skyDome(D, time) {
           float band = d.y - at; float curtain = exp(-max(band, 0.0) * 9.0) * smoothstep(-0.02, 0.01, band);
           curtain *= 0.45 + 0.55 * vn(vec2(d.x * 26.0 + uTime * 0.35, f * 5.0));
           col += mix(vec3(0.06, 0.9, 0.5), vec3(0.4, 0.2, 0.9), clamp(band * 5.0 + f * 0.18, 0.0, 1.0)) * curtain * 0.62; }` : ''}
+        ${id ? `
+        vec4 line = texture2D(uLine, vec2(turn.x, turn.y * ${(SKYLINE.w / SKYLINE.h).toFixed(4)}));
+        if (turn.y > 0.0 && turn.y < ${(SKYLINE.h / SKYLINE.w).toFixed(4)}) col = mix(col, line.rgb, step(0.5, line.a));` : ''}
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -479,11 +379,11 @@ export function buildArena(world, arena, time, cheer, cut = null) {
   const fires = [];
   const halos = [];
   const lamps = [];
-  const y0 = FLOOR + POST_TOP * 0.25;
+  const y0 = FLOOR + LAMP_TOP;
   for (let k = 0; k < SIDES; k++) {
     const at = jointAt(k, 0.25);
     fires.push({ x: at.x, y: y0, z: at.z, w: 1.5, h: 2.1 });
-    halos.push({ x: at.x, y: y0 + 0.8, z: at.z, r: 3.2, color: T.fireHex, k: 0.34, flicker: 0.3 });
+    halos.push({ x: at.x, y: y0 + 0.8, z: at.z, r: 3.2, color: T.fireHex, k: T.haloK ?? 0.34, flicker: 0.3 });
     lamps.push({ x: at.x - CX, z: at.z - CZ, r: 8.5, k: T.lampK ?? 0, color: T.fireHex });
   }
   const lights = lamps.map((l) => ({ x: CX + l.x * 0.95, y: y0 - 1.4, z: CZ + l.z * 0.95, color: T.lightHex ?? T.fireHex }));
@@ -542,11 +442,12 @@ export function buildArena(world, arena, time, cheer, cut = null) {
   const stone = cut ? Object.fromEntries(Object.entries(mats).filter(([, m]) => m?.isMaterial).map(([k, m]) => [k, cut.wrap(m)])) : mats;
   dressing(arena, T, group, world, floor, stone);
   buildStands(T, group, stone, cut);
+  buildFittings(arena.id, T, BAYS, bayAt, group, stone, time, cut);
   const crowd = buildCrowd(T, group, time, cheer, cut);
   buildFlags(T, group, time, cut);
   const flames = [fireField(fires, time, 'coliseum-fires', T.fire), haloField(halos, time, 'coliseum-halos')];
   if (cut) for (const f of flames) cut.vanish(f.children[0].material, 'aAt.xyz');
-  group.add(...flames, moteField(motes, time, 'coliseum-motes'), skyDome(T.dome, time));
+  group.add(...flames, moteField(motes, time, 'coliseum-motes'), skyDome(T.dome, time, arena.id));
   if (T.chimneys) group.add(smokeField(Array.from({ length: SIDES }, (_, k) => { const at = jointAt(k, 8.8); return { x: at.x, y: FLOOR + 15, z: at.z, r: 0.8, n: 7, rise: 9, size: 3.4, speed: 0.09 }; }), T.chimneys, time, 'coliseum-smoke'));
   if (T.snow) group.add(snowfall(time));
   if (T.mist) group.add(mistSheet({ x: CX - 21, y: FLOOR + 0.35, z: CZ - 21, w: 42, d: 42 }, T.mist, time, 'coliseum-mist'));
@@ -565,6 +466,6 @@ export function dropArena(world, built, cut = null) {
   built.group.traverse((o) => {
     if (o.geometry && !borrowed.has(o.geometry)) o.geometry.dispose();
     if (o.isInstancedMesh) o.dispose();
-    for (const m of [o.material].flat()) if (m && !shared.has(m) && !cut?.owns(m)) { m.map?.dispose(); m.emissiveMap?.dispose(); m.dispose(); }
+    for (const m of [o.material].flat()) if (m && !shared.has(m) && !cut?.owns(m)) { m.map?.dispose(); m.emissiveMap?.dispose(); m.uniforms?.uLine?.value.dispose(); m.dispose(); }
   });
 }

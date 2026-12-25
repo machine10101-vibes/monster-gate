@@ -12,6 +12,7 @@ import { COURT_DELVE_WEAPONS, COURT_DELVE_SETS } from './courtDelveGear.js';
 import { PIT_SPHINX_WEAPONS } from './pitSphinxGear.js';
 import { RELIC_DROPS, RELIC_GEAR } from './instanceRelics.js';
 import { THRONE_GEAR } from './throneGear.js';
+import { valeGear } from './valeGear.js';
 import {
   GRAND_PARTS, GRAND_DROPS, GRAND_WEAPONS, GRAND_FOUND_ARMOR, GRAND_FORGED_WEAPONS, GRAND_FORGED_SUITS, GRAND_SUITS, GRAND_SMITH,
 } from './grandGear.js';
@@ -2609,6 +2610,9 @@ GEAR.push(...THRONE_GEAR);
 GEAR.push(...GRAND_FOUND_ARMOR);
 
 GEAR.push(...RELIC_GEAR);
+
+// What the two companies' quartermasters sell in Glassfall Vale (src/data/valeGear.js): bought, never forged.
+GEAR.push(...valeGear((id) => GEAR.find((g) => g.id === id)));
 
 // Every proc-bearing piece and every legendary sword says what it can call down on a hit (src/data/rareProcs.js).
 for (const id of Object.keys(PROC_MONSTER)) {

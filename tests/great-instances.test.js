@@ -185,7 +185,7 @@ test('every piece is named, described, says what it does, is sculpted whole and 
   assert.equal(new Set(Object.values(GREAT_ICONS).map((x) => JSON.stringify(x))).size, 100);
 });
 
-test('World 1 and its database may grant everything found here, and the newest migration only adds it', () => {
+test('World 1 and its database may grant everything found here, and its migration only adds it', () => {
   const trophies = RELIC_GEAR.filter((g) => KEYS.includes(g.instance)).map((g) => g.id);
   assert.equal(trophies.length, 10);
   for (const id of [...GREAT_FOUND_IDS, ...trophies]) assert.ok(REWARD_GEAR.has(id), id);

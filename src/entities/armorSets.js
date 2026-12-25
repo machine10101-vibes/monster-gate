@@ -20,6 +20,7 @@ import { BEAST_SETS, makeBeastArmor, withSignature } from './armorBeasts.js';
 import { WOVEN_ARMOR } from './armorWoven.js';
 import { alloyArmor } from './armorAlloys.js';
 import { METALS } from '../data/metals.js';
+import { VALE_PLATE } from '../data/valeGear.js';
 
 // These sculpted plates already contain their own relief and trim.
 const CACHE = { adamite, rune, dragonite, titanium };
@@ -32,6 +33,8 @@ const BUILD = {
   yetiset: () => frostMetal,
   // Tyrant Rex plate: olive-green scale, fang-cream trim, red stripe shadow, amber studs.
   rexset: () => makeMetalArmor({ plate: 0x56702e, plateLo: 0x3d5222, plateHi: 0x6f8a3a, trim: 0xe8dcbc, trimDk: 0x8a2a24, accent: 0xffa818 }),
+  // The Cinderguard's and the Stormwake's plate, sold by their quartermasters in Glassfall Vale.
+  ...Object.fromEntries(Object.entries(VALE_PLATE).map(([id, pal]) => [id, () => makeMetalArmor(pal)])),
   demonset: () => demonPlate,
   holyset: () => holyPlate,
   noctyrset: () => noctyrPlate,

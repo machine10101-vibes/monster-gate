@@ -13,7 +13,7 @@ import { dropSpit } from '../systems/cookSpit.js';
 import { cleanWornEnchants, wornEnchantDefs } from '../net/hunterFx.js';
 import { hunterVoice } from '../net/hunterSound.js';
 import { weaponFamily } from './weaponCombat.js';
-import { horseKind, horseReady } from '../world/horseModels.js';
+import { horseReady, warmHorse } from '../world/horseModels.js';
 
 /*
  * Another hunter on World 1. The figure is a real Player, drawn by the very methods that draw the local hunter
@@ -325,7 +325,7 @@ export class RemoteHunter {
   }
 
   /**
-   * Their horse, from their act. A kind of horse not yet built here is built when the browser is idle and the
+   * Their horse, from their act. A kind of horse not yet built here is built while the browser is idle and the
    * rider is put up on it then, so another hunter riding into view never stalls this screen.
    */
   mount(kind) {
@@ -335,12 +335,9 @@ export class RemoteHunter {
     if (kind && !horseReady(kind)) {
       if (this.horseWait !== kind) {
         this.horseWait = kind;
-        const build = () => {
-          horseKind(kind);
+        warmHorse(kind, () => {
           this.horseWait = null;
-        };
-        if (typeof requestIdleCallback === 'function') requestIdleCallback(build, { timeout: 1500 });
-        else setTimeout(build, 50);
+        });
       }
       return;
     }
