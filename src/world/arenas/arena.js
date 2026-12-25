@@ -280,16 +280,16 @@ function dressing(arena, T, group, world, ground, mats = world.mats) {
 
 /* ---------------------------------------------------- the sky over it ---------------------------------------------------- */
 
-/** Always round the eye, however far back the camera stands. */
-function skyDome(id, D, time) {
+/** Always round the eye, however far back the camera stands. `id` is the coliseum whose horizon is painted on it, if any. */
+export function skyDome(D, time, id = null) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
-    uniforms: { uTime: time, uTop: { value: new THREE.Color(D.top) }, uLow: { value: new THREE.Color(D.low) }, uCloud: { value: new THREE.Color(D.clouds ?? 0xffffff) }, uLine: { value: paintSkyline(id, D.low) } },
+    uniforms: { uTime: time, uTop: { value: new THREE.Color(D.top) }, uLow: { value: new THREE.Color(D.low) }, uCloud: { value: new THREE.Color(D.clouds ?? 0xffffff) }, ...(id && { uLine: { value: paintSkyline(id, D.low) } }) },
     vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); }',
     fragmentShader: `
-      varying vec3 vD; uniform float uTime; uniform vec3 uTop; uniform vec3 uLow; uniform vec3 uCloud; uniform sampler2D uLine;
+      varying vec3 vD; uniform float uTime; uniform vec3 uTop; uniform vec3 uLow; uniform vec3 uCloud;${id ? ' uniform sampler2D uLine;' : ''}
       ${NOISE_GLSL}
       // Noise that comes round to itself again after n cells, so the sky has no seam.
       float ring(vec2 p, float n) { vec2 i = floor(p); vec2 f = p - i; f = f * f * (3.0 - 2.0 * f); float a = mod(i.x, n); float b = mod(i.x + 1.0, n);
@@ -323,8 +323,9 @@ function skyDome(id, D, time) {
           float band = d.y - at; float curtain = exp(-max(band, 0.0) * 9.0) * smoothstep(-0.02, 0.01, band);
           curtain *= 0.45 + 0.55 * vn(vec2(d.x * 26.0 + uTime * 0.35, f * 5.0));
           col += mix(vec3(0.06, 0.9, 0.5), vec3(0.4, 0.2, 0.9), clamp(band * 5.0 + f * 0.18, 0.0, 1.0)) * curtain * 0.62; }` : ''}
+        ${id ? `
         vec4 line = texture2D(uLine, vec2(turn.x, turn.y * ${(SKYLINE.w / SKYLINE.h).toFixed(4)}));
-        if (turn.y > 0.0 && turn.y < ${(SKYLINE.h / SKYLINE.w).toFixed(4)}) col = mix(col, line.rgb, step(0.5, line.a));
+        if (turn.y > 0.0 && turn.y < ${(SKYLINE.h / SKYLINE.w).toFixed(4)}) col = mix(col, line.rgb, step(0.5, line.a));` : ''}
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -446,7 +447,7 @@ export function buildArena(world, arena, time, cheer, cut = null) {
   buildFlags(T, group, time, cut);
   const flames = [fireField(fires, time, 'coliseum-fires', T.fire), haloField(halos, time, 'coliseum-halos')];
   if (cut) for (const f of flames) cut.vanish(f.children[0].material, 'aAt.xyz');
-  group.add(...flames, moteField(motes, time, 'coliseum-motes'), skyDome(arena.id, T.dome, time));
+  group.add(...flames, moteField(motes, time, 'coliseum-motes'), skyDome(T.dome, time, arena.id));
   if (T.chimneys) group.add(smokeField(Array.from({ length: SIDES }, (_, k) => { const at = jointAt(k, 8.8); return { x: at.x, y: FLOOR + 15, z: at.z, r: 0.8, n: 7, rise: 9, size: 3.4, speed: 0.09 }; }), T.chimneys, time, 'coliseum-smoke'));
   if (T.snow) group.add(snowfall(time));
   if (T.mist) group.add(mistSheet({ x: CX - 21, y: FLOOR + 0.35, z: CZ - 21, w: 42, d: 42 }, T.mist, time, 'coliseum-mist'));

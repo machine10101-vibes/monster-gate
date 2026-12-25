@@ -152,49 +152,79 @@ export function obstacleDistance(o, x, z) {
   return span(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0);
 }
 
+/**
+ * A coliseum is a flat round floor about ARENA_CENTRE. A battlefield (src/data/battlefield.js) is laid out the same way
+ * but says where its own middle is (`centre`), is square (`half`), finds its obstacles by where they are (`near`) and
+ * has ground that rises and falls (`groundAt`).
+ */
+const centreOf = (arena) => arena?.centre || ARENA_CENTRE;
+const standing = (arena, lx, lz) => (arena.near ? arena.near(lx, lz) : arena.obstacles);
+const beyond = (arena, lx, lz, pad) => (arena.half ? Math.max(Math.abs(lx), Math.abs(lz)) > arena.half - pad : span(lx, lz) > ARENA_RADIUS - pad);
+
+/** The height of the ground under a point of an arena. */
+export const arenaGround = (arena, x, z) => (arena?.groundAt ? arena.groundAt(x, z) : ARENA_CENTRE.y);
+
+/** A point brought back inside an arena's edge (world coordinates). */
+export function arenaInside(arena, x, z, pad = 0) {
+  const c = centreOf(arena);
+  const lx = x - c.x;
+  const lz = z - c.z;
+  if (arena?.half) {
+    const most = arena.half - pad;
+    return { x: c.x + Math.min(most, Math.max(-most, lx)), z: c.z + Math.min(most, Math.max(-most, lz)) };
+  }
+  const out = span(lx, lz);
+  const most = ARENA_RADIUS - pad;
+  return out > most ? { x: c.x + (lx / out) * most, z: c.z + (lz / out) * most } : { x, z };
+}
+
 /** True where a hunter `pad` metres across the middle cannot stand (world coordinates). */
 export function arenaBlocked(arena, x, z, pad = 0) {
-  const lx = x - ARENA_CENTRE.x;
-  const lz = z - ARENA_CENTRE.z;
-  if (span(lx, lz) > ARENA_RADIUS - pad) return true;
-  return arena.obstacles.some((o) => obstacleDistance(o, lx, lz) < pad);
+  const c = centreOf(arena);
+  const lx = x - c.x;
+  const lz = z - c.z;
+  if (beyond(arena, lx, lz, pad)) return true;
+  return standing(arena, lx, lz).some((o) => obstacleDistance(o, lx, lz) < pad);
 }
 
 /** True when nothing tall stands between two points: a blow or an arrow can pass. */
 export function arenaSight(arena, ax, az, bx, bz) {
+  const c = centreOf(arena);
   const dx = bx - ax;
   const dz = bz - az;
   const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.2));
-  const tall = arena.obstacles.filter((o) => o.kind === 'tall');
+  const tall = arena.near ? null : arena.obstacles.filter((o) => o.kind === 'tall');
   for (let i = 1; i < n; i++) {
-    const x = ax + (dx * i) / n - ARENA_CENTRE.x;
-    const z = az + (dz * i) / n - ARENA_CENTRE.z;
+    const x = ax + (dx * i) / n - c.x;
+    const z = az + (dz * i) / n - c.z;
     // A shoulder past the edge can be struck at.
-    if (tall.some((o) => obstacleDistance(o, x, z) < -0.12)) return false;
+    if ((tall || arena.near(x, z)).some((o) => o.kind === 'tall' && obstacleDistance(o, x, z) < -0.12)) return false;
   }
   return true;
 }
 
 /** True when a straight step goes clean through something, not only past its corner. */
 export function arenaCrosses(arena, ax, az, bx, bz) {
+  const c = centreOf(arena);
   const dx = bx - ax;
   const dz = bz - az;
   const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.12));
   for (let i = 0; i <= n; i++) {
-    const x = ax + (dx * i) / n - ARENA_CENTRE.x;
-    const z = az + (dz * i) / n - ARENA_CENTRE.z;
-    if (arena.obstacles.some((o) => obstacleDistance(o, x, z) < -0.2)) return true;
+    const x = ax + (dx * i) / n - c.x;
+    const z = az + (dz * i) / n - c.z;
+    if (standing(arena, x, z).some((o) => obstacleDistance(o, x, z) < -0.2)) return true;
   }
   return false;
 }
 
 /** Push a body of radius `r` off whatever stands, back from a pit's edge and in from the wall. True if it touched. */
 export function arenaResolve(arena, pos, r) {
+  const c = centreOf(arena);
   let hit = false;
   for (let pass = 0; pass < 2; pass++) {
-    for (const o of arena.obstacles) {
-      const lx = pos.x - ARENA_CENTRE.x;
-      const lz = pos.z - ARENA_CENTRE.z;
+    for (const o of standing(arena, pos.x - c.x, pos.z - c.z)) {
+      const lx = pos.x - c.x;
+      const lz = pos.z - c.z;
       const d = obstacleDistance(o, lx, lz);
       if (d >= r) continue;
       const e = 0.01;
@@ -206,12 +236,10 @@ export function arenaResolve(arena, pos, r) {
       pos.z += nz * (r - d);
       hit = true;
     }
-    const lx = pos.x - ARENA_CENTRE.x;
-    const lz = pos.z - ARENA_CENTRE.z;
-    const out = Math.hypot(lx, lz);
-    if (out > ARENA_RADIUS - r) {
-      pos.x = ARENA_CENTRE.x + (lx / out) * (ARENA_RADIUS - r);
-      pos.z = ARENA_CENTRE.z + (lz / out) * (ARENA_RADIUS - r);
+    if (beyond(arena, pos.x - c.x, pos.z - c.z, r)) {
+      const inside = arenaInside(arena, pos.x, pos.z, r);
+      pos.x = inside.x;
+      pos.z = inside.z;
       hit = true;
     }
   }

@@ -46,6 +46,7 @@ Layouts, footprints, `src/data` and `server/` are untouched. Nothing about how a
 
 - 2026-12-25, last match, iterations 1 to 4. Approach: a skill, then clicks. Result: no damage. Causes: the test hunters have no class, so no skill; one of them carries a bow; and the picture tool leaves the window at 480 by 270, where the click fell outside it, then on the opponent's card. Retry: the hunter with the sword, in a window of 1280 by 720. Outcome: hits land, the fight ends as it should. The game was not at fault.
 - 2026-12-25, test run, iteration 1. The last touches to the mountains were saved while the full suite was running, so its pass could not speak for the final code. Retry: the whole suite again on the final code. Outcome: 3,582 passed, 0 failed.
+- 2026-12-25, merge of main (Glassfall Vale, #913), iteration 1. Result: `CONFLICT (content)` in `src/world/arenas/arena.js`. Cause: the vale borrows `skyDome(D, time)`, and here it had become `skyDome(id, D, time)` to paint a horizon per coliseum. Retry: the vale's call stands, the horizon is a last argument that may be left out. Outcome: both build.
 
 ## Reflection
 

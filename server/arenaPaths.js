@@ -1,4 +1,5 @@
 import { ARENAS, ARENA_CENTRE, ARENA_RADIUS, arenaBlocked } from '../src/data/arenas.js';
+import { fieldClear, fieldWay } from './fieldPaths.js';
 
 /** The ground of a coliseum in squares this wide, for finding a way round what stands in it. */
 const CELL = 0.6;
@@ -44,6 +45,7 @@ function squareAt(ground, x, z) {
 
 /** Whether a fighter can walk straight from one place to another. */
 export function clearWalk(arena, ax, az, bx, bz, pad = 0.45) {
+  if (arena.field) return fieldClear(arena, ax, az, bx, bz, pad);
   const n = Math.max(1, Math.ceil(Math.sqrt((bx - ax) ** 2 + (bz - az) ** 2) / 0.3));
   for (let i = 1; i <= n; i++) if (arenaBlocked(arena, ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n, pad)) return false;
   return true;
@@ -51,6 +53,7 @@ export function clearWalk(arena, ax, az, bx, bz, pad = 0.45) {
 
 /** The way from one place to another round whatever stands between: the turns to walk to, last the place itself. */
 export function findWay(arena, ax, az, bx, bz) {
+  if (arena.field) return fieldWay(arena, ax, az, bx, bz);
   if (clearWalk(arena, ax, az, bx, bz)) return [{ x: bx, z: bz }];
   const ground = groundOf(arena);
   const from = squareAt(ground, ax, az);

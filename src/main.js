@@ -12,6 +12,7 @@ import './ui/charselect.css';
 import './ui/hunterHud.css';
 import './ui/options.css';
 import './ui/coliseum.css';
+import './ui/vale.css';
 import './ui/loginCard.css';
 import { SKILL_SLOTS, slotFallback } from './data/skillSlots.js';
 import { setPlacedPortals, tomeTownOfNpc } from './data/portals.js';
@@ -5180,7 +5181,7 @@ class Game {
     if (w.rift) w.rift.group.visible = false;
     w.group.visible = false;
     // Where everything stands is known at once; the coliseum itself goes up a moment later, behind its own name.
-    arena.choose(info.arena);
+    arena.choose(info.arena, info.field?.weather);
     arena.group.visible = true;
     w.realm = 'colosseum';
     setTimeout(() => { if (w.realm === 'colosseum') arena.raise(); }, 90);
@@ -5595,6 +5596,8 @@ class Game {
     if (this.world.realm === 'colosseum') {
       const match = this.mmo?.coliseum?.match;
       if (match?.result) this.mmo.coliseum.hideResults(!this.mmo.coliseum.resultsHidden);
+      // In the vale F at a standard raises the company's colours on it.
+      else if (match?.field) this.mmo.coliseum.vale.raise();
       return;
     }
     if (this.world.realm === 'rift') {
@@ -5709,6 +5712,11 @@ class Game {
     }
     if (near.def.service === 'weaver' && !script) {
       this.openWeaveTrainer(near);
+      return;
+    }
+    // A company's quartermaster from Glassfall Vale, beside the Colosseum board: their stores.
+    if (near.def.service === 'vale' && !script) {
+      this.openColosseumBoard('stores');
       return;
     }
     if (near.def.service === 'exchange' && !script) {
@@ -5894,7 +5902,7 @@ class Game {
   syncPvpRank() {
     const you = this.mmo?.you;
     if (you && you.pvp_rating != null && this.progress?.data) {
-      this.progress.data.pvp = { rating: Number(you.pvp_rating) || DEFAULT_PVP_RATING, wins: Number(you.pvp_wins) || 0, losses: Number(you.pvp_losses) || 0, log: you.pvp_log || this.progress.data.pvp?.log || null };
+      this.progress.data.pvp = { rating: Number(you.pvp_rating) || DEFAULT_PVP_RATING, wins: Number(you.pvp_wins) || 0, losses: Number(you.pvp_losses) || 0, log: you.pvp_log || this.progress.data.pvp?.log || null, field: you.pvp_field || this.progress.data.pvp?.field || null };
     }
     this.hud?.setRank?.(this.rankLetter);
   }
@@ -6813,7 +6821,7 @@ class Game {
     } else this.hud.removePlate('market');
   }
 
-  openColosseumBoard() {
+  openColosseumBoard(tab = 'fight') {
     const ui = this.mmo?.pvpBoard;
     const signedIn = this.mmo?.you?.guest === false && this.mmo?.ws?.readyState === 1;
     if (!ui || !signedIn) {
@@ -6821,7 +6829,7 @@ class Game {
       this.audio.select();
       return;
     }
-    this.mmo.showPvpPanel();
+    this.mmo.showPvpPanel({ tab });
     this.audio.select();
   }
 
@@ -6833,7 +6841,7 @@ class Game {
     this.colosseumNear = d < 4.8 && this.started && this.world.realm === 'over';
     if (this.colosseumNear && !this.colosseumHinted) {
       this.colosseumHinted = true;
-      this.hud.toast('Click the Colosseum board to sign up for PvP', 2600);
+      this.hud.toast('Click the Colosseum board to sign up for PvP or muster for Glassfall Vale', 3000);
     }
     if (this.colosseumNear) {
       const [sx, sy, vis] = this.screenOf(b.x, b.y + 2.6, b.z, true);
