@@ -144,6 +144,23 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
   whole length of it (`src/ui/catalog.js`).
 - Tests: `oasis-croc` 9 pass (4 new), a row in `monster-steps` (3 pass, and 9 starting points of 9).
 
+## 20. Sand Spine Worm
+
+- Body: `src/entities/sandwormForm.js`, 178,000 triangles in 30 pieces when every ring shows; the rings that are deep in the sand
+  are not drawn (111,908 in 10 pieces before). Sixteen plated rings that lap one over the next, larger and smaller copies of
+  three carvings, bone spines in iron-grey sockets, a pointed tail; the head is a maw of five petals, each a jaw of its own with
+  a talon and rows of fangs, about a red ribbed throat with a tongue. Shut, it is a beak.
+- Movement: `src/entities/sandworm.js`. It has no joints: each ring sits on a line and faces along it. As it goes, the line is
+  the way it has come, and every ring comes up out of the sand and goes in again where the one before did. Where it fights, it
+  is a neck that stands up out of a hole and sways after the hunter. Waiting, it lies half buried and now and then lifts its
+  head to look about, or gapes at the sky. Sand is heaped wherever it goes through the ground.
+- World 1's blow is three now: a bite from above with a swallow that goes down its body; a slam along the ground; a rake from
+  one side right across. Dead, it flings itself up, sways and falls its whole length with its maw open.
+- `sandwormAI.js` keeps its brain for the landing tour, whose own moves (bursting out, diving, spewing) have poses here too;
+  `sandwormModel.js` is gone. The codex text says what its head is now.
+- `studio.mjs`: `STATE` says what a still finds a monster doing.
+- Tests: `sandworm` 8 pass (new); with `oasis-croc`, `monster-steps` and `desert-scorpion`, 66 pass.
+
 ## Failures
 
 - 2026-12-25 14:20, Cursed Pirate, iteration 1. Approach: the fire in him goes out with `smooth((u - 0.3) / 0.35)`. Result: a
@@ -233,3 +250,9 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
   stretch; its toes were given as half as long as they are carved; the shared lean when speeding up put its tail 0.2 m into the
   ground; its legs went straight on the way to being laid back. Each put right in turn; the limit for what lies dead on its back
   is now 0.8 m for one that lies on its belly all day. Outcome: 3 pass.
+- 2026-12-25 16:01, Sand Spine Worm, iteration 1. Filming its death. Exact error: "TypeError: w.landAt is not a function". Root
+  cause: the studio's stand-in world had no lands, which only this monster asks about. Retry: it has now. Outcome: filmed.
+- 2026-12-25 16:20, Sand Spine Worm, iteration 2. Its new tests. Exact errors: "waiting: ring 1 is 1.28 m from the one before";
+  "it rears high"; "blow 2 at 0.02: the heads are 1.49 m apart". Root causes: on its first frame the body was sized by a scale
+  the game had not set yet (a real fault, put right); the test set the blow's number in the wrong place; and it compared two
+  frame rates at moments that one of them never draws. Retry: each put right. Outcome: 8 pass.
