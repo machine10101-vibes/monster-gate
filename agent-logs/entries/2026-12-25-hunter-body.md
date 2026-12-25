@@ -67,7 +67,7 @@ Other players are drawn by a real `Player` (`RemoteHunter`), so all of this show
 |---|---|---|
 | Heads tall (bald warrior) | about 6.5 | about 7.1 |
 | Bare trunk, voxels wide: waist / chest / belt / skirt | 12 / 14 / 16 / 14 | 13 / 15 / 16 / 16 |
-| Triangles, bare / steel / budgecloth | 105,840 / 127,068 / 165,248 | 106,704 / 127,336 / 165,656 |
+| Triangles, bare / steel / budgecloth | 105,840 / 127,068 / 165,248 | 108,000 / 127,308 / 165,552 |
 | Carried sword pitch over a stride, walk / run | 0.96 / 1.08 rad | 0.11 / 0.13 rad |
 | Head yaw over a stride, walk / run | 0.23 / 0.32 rad | 0.04 / 0.08 rad |
 | Upper arm furthest back at a run (iron sword / starter blade) | 1.55 / 1.55 rad | 1.13 / 1.13 rad |
@@ -167,33 +167,40 @@ Build time per hunter is in the verification section.
       from both sides: the skirt is painted to the belt's width (16) and the bare thigh's outside comes in from row
       22 to the hip (`LEG_BARE`, outer side only; the inner side has its own curve). Passed; the new test fails on
       the first pass (`warrior trunk is 13.99 voxels wide`).
+    - The hunters in the game wear starter armour, so their trunk is the armoured one, and my first pass had drawn
+      that waist in too (0.85 → 0.81 of the block). Put back to main's numbers.
 
 ## Verification
 
-All on the final code (`42c5309a`, the trunk and hips) unless said. The whole suite was also run on the two commits
-before it: 3,783 pass and 1 fail (failure 7), then 3,784 pass.
+The whole suite, the build, persistence, smoke, quest check and the two-hunter check were run on `42c5309a` (the
+trunk and hips). One commit came after it, which puts three numbers of the armoured waist back to main's; after it
+the 89 test files that load the hunter's body or pose code and the armour sheets were run again. The whole suite was
+also run on two earlier commits: 3,783 pass and 1 fail (failure 7), then 3,784 pass.
 
 | Check | Result |
 |---|---|
-| Whole suite (`tests/` and `server/tests/`, 89 parallel groups) | 3,784 pass, 0 fail |
-| `npm run build` | built |
+| Whole suite (`tests/` and `server/tests/`, 89 parallel groups), on `42c5309a` | 3,784 pass, 0 fail |
+| The 89 test files that load the hunter's body or pose code, on the last commit | 810 pass, 0 fail |
+| `npm run build`, on the last commit | built |
 | `npm run test:persistence` | 62 pass, 0 fail |
 | `node server/scripts/smoke.mjs` | `smoke ok: two clients … move + chat in sync, /healthz ok` |
 | `node tests/quest-check.mjs` | exit 0 |
-| Armour sheets on the new body: iron, steel, holyset, magmaset, budgecloth, noviceleather | 6 sets, 0 page errors, 141,451 triangles on average; steel and budgecloth looked at: they fit, helms sit on the smaller head |
+| Armour sheets on the new body: iron, steel, holyset, magmaset, budgecloth, noviceleather | 6 sets, 0 page errors, 141,465 triangles on average; steel and budgecloth looked at: they fit, helms sit on the smaller head |
 | Body sheets: warrior, bald warrior, mage, a run pose; mithril before the trunk change | 0 page errors |
 | Two hunters on a local World 1 (`world1.mjs`) | see below |
 
-Build time for one hunter (median of 7, `buildtime.mjs`), before → after: bare 166 → 283 ms, steel 211 → 233 ms,
-budgecloth 278 → 367 ms. It is paid once when a hunter appears or changes gear, not every frame; the bare hunter
-pays most because all of it now takes the fitted path and its skin is smoothed. Triangles are within 1% of before,
-so the cost of drawing a hunter each frame is unchanged; frames a second were not measured in a browser here (the
+Build time for one hunter (median of 7, `buildtime.mjs`, last commit, machine idle), before → after: bare 145 →
+222 ms, steel 218 → 255 ms, budgecloth 261 → 304 ms. It is paid once when a hunter appears or changes gear, not
+every frame; the bare hunter pays most because all of it now takes the fitted path and its skin is smoothed.
+Triangles: bare 105,840 → 108,000 (+2%), steel 127,068 → 127,308, budgecloth 165,248 → 165,552, so the cost of
+drawing a hunter each frame is all but unchanged; frames a second were not measured in a browser here (the
 browsers in this container draw in software, which says nothing about a player's machine).
 
 Two hunters on a local World 1, each screen asked what it shows of both: the same body on both screens (126,884
 triangles, head at the same height and scale); standing, the watched hunter's head moves (yaw 0.33, pitch 0.31 rad
 over 8 s) and the shoulders breathe on the other player's screen as on its own; running, the other screen sees the
-run with the arm no further back than the runner's own screen shows. 0 problems, 0 page errors. Pictures:
+run with the arm no further back than the runner's own screen shows (1.12 rad there, 1.05 on the other; 1.53 and
+1.47 before failure 9 was fixed). 0 problems, 0 page errors. Pictures:
 `agent-logs/hunter-body/two-*.jpg`. What is not the same on both screens, by design: the moment a hunter glances or
 nods (each screen runs the idle from the same seed but its own clock).
 
