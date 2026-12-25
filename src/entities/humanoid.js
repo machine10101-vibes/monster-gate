@@ -12,7 +12,7 @@ import { greedyMesh } from './greedyMesh.js';
 import { fineMesh, gearMaterial } from './gearMesh.js';
 import { density, finishArmor, fitArm, fitCasque, fitHelm, fitLeg, fitTorso, limbPiece, partingRow, sculptGauntlet, relaxSurface, softenNormals, underTone } from './armorFit.js';
 import { seatTrophy } from './trophySeat.js';
-import { CELL, sculptHead } from './hunterHead.js';
+import { CELL, sculptHead, fineFeatures } from './hunterHead.js';
 import { ARM_FORM, ARM_FORM_ARMORED, LEG_FORM, TORSO_DEPTH, fistIsBare, roundPart, sculptFist, sculptOpenHand } from './hunterForm.js';
 import { GRAND_OFFHAND } from './grand/wardrobe.js';
 import { buildWeaponVoxels, buildShieldModel, buildBookModel, buildNecklaceModel, buildCapeModel, buildQuiverModel, buildTrophies, isRegalia, DUAL_KINDS, HIP_WEAPONS, addBowString, placeSheath } from './weaponModels.js';
@@ -86,7 +86,7 @@ export function refine(M) {
 }
 
 /** Mesh a voxel model, at double resolution with rounded edges when `hd` is set. */
-function meshPart(model, ox, oy, oz, mat, hd, post, soft = false) {
+function meshPart(model, ox, oy, oz, mat, hd, post, soft = false, skin = null, hold = null) {
   if (!hd) {
     // GEAR_BIT only matters to the fine pass.
     for (let i = 0; i < model.data.length; i++) model.data[i] &= ~GEAR_BIT;
@@ -105,7 +105,7 @@ function meshPart(model, ox, oy, oz, mat, hd, post, soft = false) {
     for (const o of g.children) {
       if (o.material !== mat) continue;
       softenNormals(o.geometry, D, R, ox * 2, oy * 2, oz * 2, S / 2);
-      relaxSurface(o.geometry, near, R, ox * 2, oy * 2, oz * 2, S / 2, D);
+      relaxSurface(o.geometry, near, R, ox * 2, oy * 2, oz * 2, S / 2, D, skin === null ? null : skinTest(skin), hold);
     }
   }
   return g;
@@ -149,7 +149,7 @@ function finishFit(R) {
   return D;
 }
 
-function meshFitted(R, D, ox, oy, oz, mat, skin = null) {
+function meshFitted(R, D, ox, oy, oz, mat, skin = null, hold = null) {
   const g = meshFrom(R, ox * 2, oy * 2, oz * 2, mat, S / 2, 0.45);
   // Lit as a curve; and where the hunter's own skin shows (`skin`: its colour), the one-voxel steps are taken out of
   // it, so a cheek, a neck or a bare arm is the slope it stands for. What is worn keeps its edges.
@@ -158,7 +158,7 @@ function meshFitted(R, D, ox, oy, oz, mat, skin = null) {
   for (const o of g.children) {
     if (o.material !== mat) continue;
     softenNormals(o.geometry, D, R, ox * 2, oy * 2, oz * 2, S / 2);
-    if (near) relaxSurface(o.geometry, near, R, ox * 2, oy * 2, oz * 2, S / 2, D, bare);
+    if (near) relaxSurface(o.geometry, near, R, ox * 2, oy * 2, oz * 2, S / 2, D, bare, hold);
   }
   return g;
 }
@@ -678,8 +678,8 @@ export function buildHumanoid(o = {}) {
       const far = (a, b) => Math.abs((a >> 16) - (b >> 16)) + Math.abs(((a >> 8) & 255) - ((b >> 8) & 255)) + Math.abs((a & 255) - (b & 255));
       const R = fitHelm(H, hSnap, K, rowY(0), (v) => far(v, c.hair) < far(v, c.skin));
       seats.head = { now: { M: R, f: 2, row0: rowY(0) }, was: { M: H, f: 1, row0: rowY(0), k: 1 } };
-      head = meshFitted(R, finishFit(R), HC, rowY(0), HC, mat, c.skin);
-    } else head = meshPart(H, HC, rowY(0), HC, mat, hd, sculpt ? sculpted : c.armor?.helm ? null : face, !!sculpt);
+      head = meshFitted(R, finishFit(R), HC, rowY(0), HC, mat, c.skin, fineFeatures(rowY(0)));
+    } else head = meshPart(H, HC, rowY(0), HC, mat, hd, sculpt ? sculpted : c.armor?.helm ? null : face, !!sculpt, c.skin, fineFeatures(rowY(0)));
     if (c.armor?.helm?.startsWith('relic')) {
       const crown = buildRelicModel(c.armor.helm);
       if (crown) {

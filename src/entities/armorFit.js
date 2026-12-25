@@ -815,9 +815,10 @@ export function softenNormals(geometry, D, { sx, sy, sz }, ox, oy, oz, size, k =
  * slope it stands for, with the same triangles. Corners that share a place move together, so no seam opens; a part
  * one voxel thick has no slope to follow and is left as it is, and so are fine points. `most` is the furthest a corner
  * goes, in voxels. With `only` (a test of a voxel's colour), a corner moves only where everything that meets at it
- * passes: bare skin is rounded, and the plates, studs and stitching worn next to it keep their edges.
+ * passes: bare skin is rounded, and the plates, studs and stitching worn next to it keep their edges. `hold` (of a
+ * corner's place in the grid, 0 to 1) scales the move where a part knows its own fine features.
  */
-export function relaxSurface(geometry, D, { sx, sy, sz, data }, ox, oy, oz, size, wide = D, only = null, most = 0.48) {
+export function relaxSurface(geometry, D, { sx, sy, sz, data }, ox, oy, oz, size, wide = D, only = null, hold = null, most = 0.48) {
   if (!geometry) return;
   const pos = geometry.attributes.position.array;
   const xy = sx * sy;
@@ -859,8 +860,10 @@ export function relaxSurface(geometry, D, { sx, sy, sz, data }, ox, oy, oz, size
     // ear has little around it (`wide`: density(R), over a wider reach) and keeps the shape it was given.
     const round = (mass(cx - 1, cy - 1, cz - 1) + mass(cx, cy - 1, cz - 1) + mass(cx - 1, cy, cz - 1) + mass(cx, cy, cz - 1) +
       mass(cx - 1, cy - 1, cz) + mass(cx, cy - 1, cz) + mass(cx - 1, cy, cz) + mass(cx, cy, cz)) / 8;
-    const keep = Math.max(0, Math.min(1, (round - 0.15) / 0.07));
-    const far = Math.max(-most, Math.min(most, (here - 0.5) / l)) * keep;
+    const keep = Math.max(0, Math.min(1, (round - 0.13) / 0.17));
+    // Filling the inside of a step never thins anything; shaving its outside does, so near a fine point it does less.
+    const want = Math.max(-most, Math.min(most, (here - 0.5) / l));
+    const far = want * (want < 0 ? keep * keep * keep : keep) * (hold ? hold(cx, cy, cz) : 1);
     pos[i] += (gx / l) * far * size;
     pos[i + 1] += (gy / l) * far * size;
     pos[i + 2] += (gz / l) * far * size;

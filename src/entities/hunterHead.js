@@ -102,6 +102,23 @@ export function headSolid(X, Y, Z) {
 }
 
 /**
+ * How freely the surface smoothing may move a corner of the refined head grid: 0 on the nose, which is only a few
+ * voxels of shape and keeps every one of them, rising to 1 a little way off it.
+ */
+export function fineFeatures(rowY0) {
+  return (cx, cy, cz) => {
+    const X = Math.abs(cx / 2 - CX);
+    const Y = cy / 2 - rowY0;
+    const Z = cz / 2 - CZ;
+    if (Z < 3) return 1;
+    const dx = Math.max(0, X - 1.4);
+    const dy = Math.max(0, 3.1 - Y, Y - 7.1);
+    const dz = Math.max(0, curve(FACE_FRONT, Math.max(0, Math.min(FACE_TOP, Y))) - 0.4 - Z);
+    return Math.min(1, Math.hypot(dx, dy, dz) / 0.9);
+  };
+}
+
+/**
  * Resculpt a refined head model `R` (twice the block head's resolution).
  * `kind` gives each block-head cell's CELL kind, `o` the look: { skin, hair, eye, beard, seed, rowY0 }.
  */
