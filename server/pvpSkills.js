@@ -3,6 +3,7 @@ import { arenaInside, arenaSight } from '../src/data/arenas.js';
 import { hunterLevel } from '../src/data/combatStats.js';
 import { levelForXp } from '../src/data/gathering.js';
 import { isBehind } from '../src/systems/rogue.js';
+import { levelOfSkill, maySkill } from '../src/data/evenFooting.js';
 import { AHEAD, BLOW_MOST, BODY, CAST_GAP_MS, PET_BITE, PET_POUNCE, RELEASE_MS, SEEN_WITHIN, STUN_MOST_S, STUN_SAFE_MS, arenaSkill, inFront, needsFoe, strayMeteor } from '../src/data/arenaSkills.js';
 
 /** A press that comes this much early is let through: the screen's clock and World 1's are never quite the same. */
@@ -210,6 +211,7 @@ export function createArenaSkills(rules) {
     const t = now();
     const a = arenaSkill(String(msg.skill || ''));
     if (!a || !knowsSkill(session, a)) return no(match, session, String(msg.skill || '').slice(0, 32), 'You have not learned that skill.');
+    if (match.even && !maySkill(a, match.even.cap)) return no(match, session, a.id, `On even footing nobody uses skills above level ${match.even.cap}. This one is level ${levelOfSkill(a)}.`);
     if (t < match.startsAt) return no(match, session, a.id, 'Wait for the gates to open.', match.startsAt - t);
     if (session.pvpDead) return no(match, session, a.id, 'You are down.');
     if (has(match, session.id, 'stun')) return no(match, session, a.id, 'You are stunned.');

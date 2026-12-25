@@ -1,9 +1,8 @@
 import { ProtocolError } from './protocol.js';
 import { ARENA_CENTRE } from '../src/data/arenas.js';
 import { CHAMPIONS } from '../src/data/champions.js';
-import { GEAR, isToolGear } from '../src/data/catalog.js';
-import { xpForLevel } from '../src/data/gathering.js';
-import { drawChampions, measureOf } from './pvpChampions.js';
+import { EVEN_LEVEL } from '../src/data/evenFooting.js';
+import { drawChampions, evenMeasure } from './pvpChampions.js';
 
 /** The most hunters who may watch one match. */
 const WATCHERS_MOST = 40;
@@ -13,28 +12,10 @@ const CHEER_GAP_MS = 2_500;
 /** Hunters are told that a match has begun no more often than this. */
 const TELL_GAP_MS = 45_000;
 /** The champions fight each other as hunters of this level would, whoever is watching: everybody sees the same bout. */
-export const SHOW_LEVEL = 40;
+export const SHOW_LEVEL = EVEN_LEVEL;
 /** What the champions' bouts are: mostly duels, which are the easiest to follow. */
 const SHOW_MODES = ['1v1', '2v2', '1v1', '3v3'];
-const KINDS = ['ranked', 'duel', 'gauntlet', 'practice', 'show'];
-
-let showMeasure = null;
-/** What a hunter of SHOW_LEVEL usually brings: health by level, a sword and armour near the best they may wear. */
-function measureOfShow() {
-  if (showMeasure) return showMeasure;
-  const p = { maxHp: 20 + 10 * (SHOW_LEVEL - 1), combatArmor: {} };
-  for (const s of ['strength', 'agility', 'stamina', 'attack', 'defense', 'spirit']) p[`${s}Xp`] = xpForLevel(SHOW_LEVEL, s);
-  const may = (g) => ['reqStrength', 'reqAttack', 'reqDefense', 'reqLevel'].every((k) => (g[k] || 0) <= SHOW_LEVEL);
-  const swords = GEAR.filter((g) => g.type === 'weapon' && g.item && g.wtype === 'onesword' && !isToolGear(g) && may(g)).sort((a, b) => a.item.dmg - b.item.dmg);
-  p.combatWeapon = swords[Math.floor(swords.length * 0.75)]?.id || null;
-  const best = {};
-  for (const g of GEAR) {
-    if (g.type !== 'armor' || !['helm', 'chest', 'legs', 'arms', 'boots'].includes(g.slot) || !may(g) || g.reqAgility || g.reqSpirit || g.reqStrength) continue;
-    if (!best[g.slot] || (g.def || 0) > best[g.slot].def) best[g.slot] = g;
-  }
-  p.combatArmor = Object.fromEntries(Object.entries(best).map(([slot, g]) => [slot, g.id]));
-  return (showMeasure = measureOf([p]));
-}
+const KINDS = ['cup', 'ranked', 'duel', 'gauntlet', 'practice', 'show'];
 
 /**
  * Watching a match. Whoever watches is in the match's own zone with it, so World 1 tells their screen what it tells the
@@ -50,7 +31,7 @@ export function createWatch(world, hall) {
   let toldAt = -Infinity;
   let shows = 0;
 
-  const kindOf = (match) => (match.show ? 'show' : match.gauntlet ? 'gauntlet' : match.practice ? 'practice' : match.friendly ? 'duel' : 'ranked');
+  const kindOf = (match) => (match.show ? 'show' : match.cup ? 'cup' : match.gauntlet ? 'gauntlet' : match.practice ? 'practice' : match.friendly ? 'duel' : 'ranked');
   const watchersOf = (match) => [...match.watchers].map((id) => live(world, id)).filter((p) => p && p.pvpWatching && p.pvpMatchId === match.id);
   /** Whether everybody fighting lets this hunter look on. */
   const welcome = (match, p) => match.hunters.every((id) => {
@@ -64,7 +45,7 @@ export function createWatch(world, hall) {
     const t = now();
     return [...matches.values()].filter((m) => open(m, p)).sort((a, b) => KINDS.indexOf(kindOf(a)) - KINDS.indexOf(kindOf(b)) || a.startsAt - b.startsAt).slice(0, 20).map((m) => ({
       id: m.id, mode: m.mode, kind: kindOf(m), arena: m.arena.id, ms: t - m.startsAt, watchers: m.watchers.size,
-      ...(m.gauntlet ? { bout: m.gauntlet.n, of: m.gauntlet.of } : {}),
+      ...(m.gauntlet ? { bout: m.gauntlet.n, of: m.gauntlet.of } : {}), ...(m.even ? { even: true } : {}), ...(m.cup ? { round: m.cup.round } : {}),
       teams: m.teams.map((ids) => ids.map((id) => {
         const { name, level, cls, champion } = m.fighters.get(id);
         const f = live(world, id);
@@ -114,7 +95,7 @@ export function createWatch(world, hall) {
     const mode = SHOW_MODES[shows % SHOW_MODES.length];
     const size = Number(mode[0]);
     const drawn = drawChampions(Math.min(CHAMPIONS.length, size * 2), hall.random);
-    const match = hall.exhibit(mode, [drawn.slice(0, size), drawn.slice(size)], measureOfShow(), 'hard');
+    const match = hall.exhibit(mode, [drawn.slice(0, size), drawn.slice(size)], evenMeasure(), 'hard');
     match.show = true;
     shows++;
     return match;

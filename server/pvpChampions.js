@@ -7,6 +7,7 @@ import { armorDefense, hunterLevel } from '../src/data/combatStats.js';
 import { SKILLS } from '../src/data/skills.js';
 import { ITEMS } from '../src/data/items.js';
 import { meetsGear, usableArmor } from './gearGate.js';
+import { EVEN_HEALTH, EVEN_LEVEL, maySkill } from '../src/data/evenFooting.js';
 
 /** What a fight is settled by; the trades do not come into it. */
 const FIGHT_STATS = SKILL_ORDER.slice(0, 6);
@@ -30,6 +31,24 @@ export function measureOf(hunters) {
     weapon: mean((p) => standing(handOf(p))),
     defense: mean((p) => armorDefense(usableArmor(p), handOf(p))),
   };
+}
+
+let even = null;
+/** What a hunter of EVEN_LEVEL usually brings: health by level, a sword and armour near the best they may wear. */
+export function evenMeasure() {
+  if (even) return even;
+  const p = { maxHp: EVEN_HEALTH, combatArmor: {} };
+  for (const s of FIGHT_STATS) p[`${s}Xp`] = xpForLevel(EVEN_LEVEL, s);
+  const may = (g) => ['reqStrength', 'reqAttack', 'reqDefense', 'reqLevel'].every((k) => (g[k] || 0) <= EVEN_LEVEL);
+  const swords = GEAR.filter((g) => g.type === 'weapon' && g.item && g.wtype === 'onesword' && !isToolGear(g) && may(g)).sort((a, b) => a.item.dmg - b.item.dmg);
+  p.combatWeapon = swords[Math.floor(swords.length * 0.75)]?.id || null;
+  const best = {};
+  for (const g of GEAR) {
+    if (g.type !== 'armor' || !['helm', 'chest', 'legs', 'arms', 'boots'].includes(g.slot) || !may(g) || g.reqAgility || g.reqSpirit || g.reqStrength) continue;
+    if (!best[g.slot] || (g.def || 0) > best[g.slot].def) best[g.slot] = g;
+  }
+  p.combatArmor = Object.fromEntries(Object.entries(best).map(([slot, g]) => [slot, g.id]));
+  return (even = measureOf([p]));
 }
 
 /**
@@ -89,9 +108,9 @@ function outfit(champion, spec, measure) {
 /**
  * A champion ready for a match: everything World 1 reads off a hunter's session in a fight, and nothing it would save.
  * There is no connection behind it (`ws` null) and it is never put among World 1's players. `health` is their share of
- * the hunters' own, where a bout names one.
+ * the hunters' own, where a bout names one, and `cap` the level their skills are taken up to on even footing.
  */
-export function makeChampion(spec, measure, difficulty, health = null) {
+export function makeChampion(spec, measure, difficulty, health = null, cap = null) {
   const skill = championSkill(difficulty);
   const c = {
     id: `c_${spec.id}_${randomBytes(4).toString('hex')}`, champion: spec.id, title: spec.title, skill, ws: null, authed: true, gone: false, guest: false, userId: null, charId: null,
@@ -111,11 +130,11 @@ export function makeChampion(spec, measure, difficulty, health = null) {
   c.combatArmor = armor;
   c.armor = Object.fromEntries(Object.entries(armor).map(([slot, id]) => [slot, slot === 'cape' || slot === 'quiver' ? id : gearById(id).set]));
   c.level = hunterLevel((stat) => levelForXp(c[stat + 'Xp'] || 0, stat));
-  const learned = (ids) => ids.map(arenaSkill).filter((a) => a && !a.capstone && a.level <= c.level);
+  const learned = (ids) => ids.map(arenaSkill).filter((a) => a && !a.capstone && a.level <= c.level && maySkill(a, cap));
   c.kit = learned(spec.kit).slice(0, skill.skills);
   // Too young for any of their own yet: whatever their class learns first.
   if (!c.kit.length) c.kit = learned(Object.keys(SKILLS).filter((id) => SKILLS[id].classId === spec.cls && SKILLS[id].kind !== 'passive')).slice(0, 2);
-  if (skill.id === 'hard' && c.level >= CROWN_LEVEL) c.kit.push(arenaSkill(spec.crown));
+  if (skill.id === 'hard' && c.level >= CROWN_LEVEL && maySkill(arenaSkill(spec.crown), cap)) c.kit.push(arenaSkill(spec.crown));
   for (const a of c.kit) c.skillsLearned[a.id] = true;
   return c;
 }

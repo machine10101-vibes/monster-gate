@@ -103,7 +103,7 @@ export function createMemoryAdapter(options = {}) {
     },
     async pvpStandings(limit = 200, week = '') {
       return [...byUser.values()]
-        .filter((row) => !row.retired_at && ((row.state?.pvp?.wins | 0) || (row.state?.pvp?.losses | 0) || (week && row.state?.pvp?.gauntlet?.week === week && row.state.pvp.gauntlet.won > 0)))
+        .filter((row) => !row.retired_at && ((row.state?.pvp?.wins | 0) || (row.state?.pvp?.losses | 0) || (row.state?.pvp?.cup?.rounds | 0) || (week && row.state?.pvp?.gauntlet?.week === week && row.state.pvp.gauntlet.won > 0)))
         .sort((a, b) => (b.state.pvp.rating || 0) - (a.state.pvp.rating || 0))
         .slice(0, limit)
         .map((row) => ({ key: row.user_id, name: row.name, cls: row.state?.skills?.classId || null, pvp: JSON.parse(JSON.stringify(row.state.pvp)) }));

@@ -92,6 +92,7 @@ export function createField(rules) {
     if (!rules.fit(session)) throw new ProtocolError('pvp_state', 'Recover before you sign up.');
     const members = groupFor(mode, session);
     if (members.some((p) => p.pvpQueued || p.pvpMatchId)) throw new ProtocolError('pvp_team', 'One of your party is already signed up or in an activity.');
+    rules.notInCup?.(members, session);
     const tier = tierFor(members, session);
     const group = { ids: members.map((p) => p.id), at: now(), side: sideOf(msg.side), tier };
     queues.get(mode.id).push(group);
