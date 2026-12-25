@@ -85,7 +85,9 @@ test('the great dragons beat jointed wings in the air, and close them to dive', 
     assert.ok(high - low > 1.2, `${type} ${low.toFixed(2)} to ${high.toFixed(2)}`);
     m.t = 0;
     run(m, 'descend', 0.25);
-    assert.ok(joints[1].rotation.z * side < -0.4, `${type} folds to dive`);
+    // Volcanum's wings close by bending down at each joint; the Darksycle's close as a bat's do, flat, elbow back and wrist forward.
+    if (type === 'volcanum') assert.ok(joints[1].rotation.z * side < -0.4, `${type} folds to dive`);
+    else assert.ok(joints[0].rotation.y * side < -1 && joints[1].rotation.y * side > 1, `${type} folds to dive: ${joints.map((g) => (g.rotation.y * side).toFixed(2))}`);
   }
 });
 

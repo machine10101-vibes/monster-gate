@@ -52,7 +52,7 @@ function dropLine(g, m) {
 /* Offscreen 3D stage: renders the same in-game models to 2D canvases   */
 /* ------------------------------------------------------------------ */
 
-const silhouetteMat = () => new THREE.MeshBasicMaterial({ color: 0x0d0f14 });
+const silhouetteMat = () => new THREE.MeshBasicMaterial({ color: 0x0d0f14, side: THREE.DoubleSide });
 
 /**
  * Menus draw armor and hunters on the body hunters wear in the world: the realistic body (hunterReal.js) in a class
@@ -352,7 +352,7 @@ export function buildSubject(spec, silhouette) {
       }
     });
   }
-  const fit = spec.kind === 'monster' ? (spec.id === 'volcanum' ? 0.52 : spec.id === 'grandiose' ? 0.7 : spec.id === 'darksycledragon' ? 0.78 : spec.id === 'snowyeti' ? 0.74 : spec.id === 'yetiking' ? 0.6 : spec.id === 'trex' ? 0.5 : spec.id === 'oasiscroc' ? 0.62 : spec.id === 'tiger' || spec.id === 'raptor' ? 0.78 : spec.id === 'demonknight' || spec.id === 'holyknight' || THRONE_SCALE[spec.id] ? 0.7 : 0.82) : spec.kind === 'set' || spec.kind === 'hunter' ? 0.9 : spec.kind === 'mount' ? (spec.id === 'battleraptor' ? 0.82 : 0.72) : slanted ? 0.76 : 1;
+  const fit = spec.kind === 'monster' ? (spec.id === 'volcanum' ? 0.52 : spec.id === 'grandiose' ? 0.7 : spec.id === 'darksycledragon' ? 0.68 : spec.id === 'snowyeti' ? 0.74 : spec.id === 'yetiking' ? 0.6 : spec.id === 'trex' ? 0.5 : spec.id === 'oasiscroc' ? 0.62 : spec.id === 'tiger' || spec.id === 'raptor' ? 0.78 : spec.id === 'demonknight' || spec.id === 'holyknight' || THRONE_SCALE[spec.id] ? 0.7 : 0.82) : spec.kind === 'set' || spec.kind === 'hunter' ? 0.9 : spec.kind === 'mount' ? (spec.id === 'battleraptor' ? 0.82 : 0.72) : slanted ? 0.76 : 1;
   return { spin, radius: Math.max(0.1, sphere.radius * fit), yaw, pitch, release };
 }
 

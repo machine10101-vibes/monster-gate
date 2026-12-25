@@ -6,7 +6,8 @@ import { soilOf } from './strikeFx.js';
 /**
  * How the two dragons (the Darksycle Dragon and Volcanum) strike on World 1, which gives them one plain attack: the
  * whole neck struck out like a snake's, the tail lashed right round, or both wings and all their weight brought down.
- * Which it is comes from the dice every screen shares. The Gate Wraith's swoop is here too.
+ * Which it is comes from the dice every screen shares. How each moves Volcanum is here, and how it moves the Darksycle
+ * Dragon in src/entities/darksycleAnim.js; the ground feels both alike. The Gate Wraith's swoop is here too.
  *
  * Each joint is laid over what the dragon was doing (Monster.poseFrame), by its share of the stroke, and is on its mark
  * at 0, the moment the blow lands (src/entities/blow.js).

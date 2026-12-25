@@ -47,6 +47,7 @@ import { GRAND_BOSSES, GRAND_MOBS, GRAND_SCALE } from '../data/grandBosses.js';
 import { EMBALMER_SCALE, GREAT_SPHINX_SCALE, SUN_VIZIER_SCALE, TOMB_JACKAL_SCALE } from '../data/greatSphinx.js';
 import { GRIMTHRESH_SCALE, STRAWLING_SCALE } from './grimthreshModel.js';
 import { buildDarksycleDragon } from './darksycle.js';
+import { fallDarksycle, poseDarksycle } from './darksycleAnim.js';
 import { buildVolcanumDragon } from './volcanum.js';
 import { volcanumThink, volcanumPose } from './volcanumAI.js';
 import { buildOrcScout, buildOrcWarrior, buildOrcWarlock, BLADE_GUARD, GRIP } from './orc.js';
@@ -214,7 +215,7 @@ function easeOutBack(x) {
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
 }
 
-const DEATH_DUR = { slime: 0.6, voidslime: 0.65, boar: 1.3, wraith: 0.9, budgedragon: 1.8, lavabudgedragon: 2.0, giantbudgedragon: 2.6, darksycledragon: 2.1, volcanum: 2.6, darkelfmage: 1.35, darkdwarfwarrior: 1.4, darkelfrogue: 1.25, darkdwarfhunter: 1.35, darkelfscout: 1.25, darkdwarfcannoneer: 1.35, orcscout: 1.25, orcwarrior: 1.4, orcwarlock: 1.35, snowyeti: 2.3, yetiking: 2.9, demonknight: 2.2, holyknight: 2.2, chicken: 0.65 };
+const DEATH_DUR = { slime: 0.6, voidslime: 0.65, boar: 1.3, wraith: 0.9, budgedragon: 1.8, lavabudgedragon: 2.0, giantbudgedragon: 2.6, darksycledragon: 2.6, volcanum: 2.6, darkelfmage: 1.35, darkdwarfwarrior: 1.4, darkelfrogue: 1.25, darkdwarfhunter: 1.35, darkelfscout: 1.25, darkdwarfcannoneer: 1.35, orcscout: 1.25, orcwarrior: 1.4, orcwarlock: 1.35, snowyeti: 2.3, yetiking: 2.9, demonknight: 2.2, holyknight: 2.2, chicken: 0.65 };
 const TELE_COL = { boar: 0xff5a3a, budgedragon: 0xff7a2a, lavabudgedragon: 0xff4a10, giantbudgedragon: 0xff6a2a, darksycledragon: 0xb25cff, volcanum: 0xff5a12, wraith: 0xc27bff, darkelfmage: 0xc584ff, darkdwarfwarrior: 0xff7934, darkelfrogue: 0xe099ff, darkdwarfhunter: 0x9cfc8a, darkelfscout: 0x50ffda, darkdwarfcannoneer: 0xff9526, orcscout: 0xc45a2a, orcwarrior: 0xd0402a, orcwarlock: 0x5ee82c, snowyeti: 0x7fd0ff, yetiking: 0x7fd0ff, demonknight: 0xff3a1a, holyknight: 0x6fb8ff };
 
 const DRAGON_HOVER = 1.0;
@@ -1825,8 +1826,10 @@ export class Monster {
     if (b) {
       calmGlow(this);
       root.position.z = stepOf(this);
-      tickStrike(this, dt);
     } else if (root.position.z) root.position.z = Math.abs(root.position.z) < 0.004 ? 0 : root.position.z * Math.max(0, 1 - dt * 10);
+    // Feet that keep their place on the ground are set once the body above them is where it will be drawn.
+    this.model.settle?.(this, dt);
+    if (b) tickStrike(this, dt);
   }
 
   poseFrame(dt, dist) {
@@ -1861,7 +1864,6 @@ export class Monster {
 
     let hoverY = 0;
     if (this.type === 'wraith') hoverY = Math.sin(t * 2.2) * 0.12 + (winding ? 0.18 * Math.min(1, this.t / 0.6) : 0);
-    else if (this.type === 'darksycledragon') hoverY = this.state === 'air' ? Math.sin(t * 5) * 0.16 + Math.sin(t * 11) * 0.05 : Math.sin(t * 2.4) * 0.08 + Math.sin(t * (winding ? 4 : 7.5) - 0.5) * 0.05;
     o.position.set(this.x, this.y + this.hover + hoverY, this.z);
     const bankT = this.type === 'darksycledragon' ? -lat * 0.05 - this.yawRate * 0.012 : this.type === 'wraith' ? -lat * 0.07 : -this.yawRate * 0.008;
     this.bank += (clamp(bankT, -0.32, 0.32) - (this.bank || 0)) * Math.min(1, dt * 7);
@@ -2244,8 +2246,11 @@ export class Monster {
         l.position.z = (4 * Math.sin(rear) + 6.5 * Math.cos(rear)) * 0.054;
       }
       o.scale.setScalar(spawnS * this.baseScale);
-    } else if (this.type === 'darksycledragon' || this.type === 'volcanum') {
-      const lava = this.type === 'volcanum';
+    } else if (this.type === 'darksycledragon') {
+      spin = poseDarksycle(this, dt, t);
+      if (worldBlow(this)) dragonLanded(this, dist);
+      o.scale.setScalar(spawnS * this.baseScale);
+    } else if (this.type === 'volcanum') {
       const p = m.parts;
       const moving = this.puppet ? 1 : Math.min(1, spd / 2);
       const ascending = this.state === 'ascend';
@@ -2304,7 +2309,7 @@ export class Monster {
         const follow = this.state === 'recover' && this.atk === 'slash' ? Math.max(0, 1 - this.t * 3) * 1.1 : 0;
         sg.rotation.y = sway + (i === 0 ? (slash + follow) * 0.7 : (slash + follow) * 0.45) + clamp(-lat * 0.06, -0.5, 0.5) * (i + 1) * 0.3;
         const trail = flying ? (diving ? -0.18 : 0.1) : 0;
-        const curl = lava ? (i === 0 ? -0.32 : i === last ? 0.48 : -0.06 + i * 0.05) : (i === 0 ? -0.1 : i === last ? -0.05 : 0.04);
+        const curl = i === 0 ? -0.32 : i === last ? 0.48 : -0.06 + i * 0.05;
         sg.rotation.x = curl + trail;
       });
       p.wings.forEach((w, i) => {
@@ -2313,7 +2318,7 @@ export class Monster {
         let amp = this.state === 'breath' ? 0.22 : winding ? 0.2 : 0.55 + moving * 0.12;
         let sweep = this.state === 'breath' ? 0.18 : winding ? 0.25 : 0.05;
         let sweepAmp = winding || this.state === 'breath' ? 0 : 0.12;
-        if (lava && !flying && !winding && this.state !== 'breath') {
+        if (!flying && !winding && this.state !== 'breath') {
           base = 1.05;
           amp = 0.14;
           sweep = -0.22;
@@ -2333,11 +2338,11 @@ export class Monster {
           sweep = 0.3 + dive * 0.45;
           sweepAmp = 0;
         }
-        const stroke = lava ? Math.sin(t * flapRate) + 0.3 * Math.sin(2 * t * flapRate) : Math.sin(t * flapRate);
+        const stroke = Math.sin(t * flapRate) + 0.3 * Math.sin(2 * t * flapRate);
         w.rotation.z = sgn * (base + stroke * amp);
         w.rotation.y = sgn * (sweep - Math.cos(t * flapRate) * sweepAmp);
         // The outer wing follows the shoulder through each stroke; it closes in a dive and half closes at a walk.
-        const still = lava && !flying && !winding && this.state !== 'breath';
+        const still = !flying && !winding && this.state !== 'breath';
         bendWing(p.wingJoints[i], sgn, {
           ph: t * flapRate,
           beat: diving ? 0.1 : still ? 0.32 : winding || this.state === 'breath' ? 0.4 : 1 - chargeK * 0.6,
@@ -2345,7 +2350,7 @@ export class Monster {
         });
       });
       let headX = 0.08 + Math.sin(t * 1.6) * 0.04;
-      let jawX = lava ? 0.38 : 0.05;
+      let jawX = 0.38;
       let neckX = Math.sin(t * 0.72) * 0.035;
       let lean = 0.06 * moving + Math.sin(t * flapRate) * 0.025 + clamp(spd * 0.01, 0, 0.06);
       if (ascending) {
@@ -2380,17 +2385,17 @@ export class Monster {
       if (gather > 0) {
         const pulse = 0.18 + gather * 0.25 + Math.sin(t * 30) * 0.06;
         // Volcanum reddens like iron in a forge, no further: any brighter and his scales wash out to one flat colour.
-        this.model.mat.emissive.setRGB(lava ? pulse * 0.13 : pulse * 0.6, lava ? pulse * 0.014 : pulse * 0.2, lava ? 0 : pulse);
-        const reach = lava ? 2.4 * this.baseScale * 0.55 : 2.2;
+        this.model.mat.emissive.setRGB(pulse * 0.13, pulse * 0.014, 0);
+        const reach = 2.4 * this.baseScale * 0.55;
         const mx = this.x + Math.sin(this.yaw) * reach;
         const mz = this.z + Math.cos(this.yaw) * reach;
-        const my = this.y + this.hover + (lava ? 2.3 : 1.6);
-        g.vfx.glowNow(mx, my, mz, lava ? 0xff6a12 : 0x5aa8ff, 0.6 + gather * (lava ? 2.8 : 2.2), 0.9);
+        const my = this.y + this.hover + 2.3;
+        g.vfx.glowNow(mx, my, mz, 0xff6a12, 0.6 + gather * 2.8, 0.9);
         for (const { R } of gathers) {
           if (R() >= gather) continue;
           const a = R() * TAU;
-          const col = lava ? [0xff5a12, 0xffe08a] : [0x5aa8ff, 0xc6e6ff];
-          g.fx.emit(mx + Math.cos(a) * 0.7, my + Math.sin(a) * 0.7, mz, (lava ? Math.sin(this.yaw) * 3 : 0) - Math.cos(a) * 1.8, -Math.sin(a) * 1.8, (lava ? Math.cos(this.yaw) * 3 : 0), col[R() < 0.5 ? 0 : 1], 0.08, 0.38, lava ? 2 : 0);
+          const col = [0xff5a12, 0xffe08a];
+          g.fx.emit(mx + Math.cos(a) * 0.7, my + Math.sin(a) * 0.7, mz, Math.sin(this.yaw) * 3 - Math.cos(a) * 1.8, -Math.sin(a) * 1.8, Math.cos(this.yaw) * 3, col[R() < 0.5 ? 0 : 1], 0.08, 0.38, 2);
         }
       }
       for (const { R } of monsterEvents(this, 'wingdust', 16, inAir)) g.fx.emit(this.x + (R() - 0.5) * 2.2, this.y + this.hover + 0.8, this.z + (R() - 0.5) * 2.2, 0, -1.2, 0, [0x4c97e8, 0x9258e4][R() < 0.5 ? 0 : 1], 0.08, 0.5, 0);
@@ -2417,7 +2422,7 @@ export class Monster {
       const breathing = 1 + Math.sin(t * 1.75) * (moving < 0.08 ? 0.012 : 0.006);
       p.body.scale.y += (breathing - p.body.scale.y) * Math.min(1, dt * 3.5);
       p.bodyG.rotation.z = Math.sin(t * 1.3) * 0.04 + this.bank * 0.12;
-      if (lava) volcanumPose(this, p, t, dt, { flying, diving, dive, flapRate, winding });
+      volcanumPose(this, p, t, dt, { flying, diving, dive, flapRate, winding });
       const [turned, sunk] = poseDragonBlow(this, p);
       spin = turned;
       rootY += sunk;
@@ -2469,7 +2474,7 @@ export class Monster {
     glowSpecial(this);
 
     if ((this.debugTank && !this.dead) || (dist < 14 && this.hp < this.maxHp)) {
-      const [sx2, sy2, vis] = g.screenOf(this.x, this.y + this.hover + (this.type === 'chicken' ? 0.9 : this.type === 'boar' ? 1.5 : this.type === 'wraith' ? 2.5 : this.type === 'budgedragon' ? 2.1 : this.type === 'giantbudgedragon' ? 6.2 : this.type === 'darksycledragon' || this.type === 'volcanum' ? 7.2 : isCampFighter(this.type) ? (this.type === 'orcwarrior' ? 2.95 : this.type === 'orcwarlock' ? 2.85 : 2.55) : fam ? fam.FX[this.type].plateY : yeti ? (this.type === 'yetiking' ? 13.8 : 8.8) : knight ? 3.9 : 1.25), this.z, true);
+      const [sx2, sy2, vis] = g.screenOf(this.x, this.y + this.hover + (this.type === 'chicken' ? 0.9 : this.type === 'boar' ? 1.5 : this.type === 'wraith' ? 2.5 : this.type === 'budgedragon' ? 2.1 : this.type === 'giantbudgedragon' ? 6.2 : this.type === 'darksycledragon' ? 7.6 : this.type === 'volcanum' ? 7.2 : isCampFighter(this.type) ? (this.type === 'orcwarrior' ? 2.95 : this.type === 'orcwarlock' ? 2.85 : 2.55) : fam ? fam.FX[this.type].plateY : yeti ? (this.type === 'yetiking' ? 13.8 : 8.8) : knight ? 3.9 : 1.25), this.z, true);
       g.hud.monsterPlate(this, this.debugTank ? debugTankHpLabel(this) : '');
       g.hud.placePlate(this.id, sx2, sy2, vis, { dist });
     } else g.hud.removePlate(this.id);
@@ -2664,8 +2669,31 @@ export class Monster {
       }
       const k2 = dissolve(1.15, 0.6, [0x6fd45a, 0xf1e6c6, 0xffffff], 3);
       o.scale.setScalar(bs * (1 - k2 * k2));
-    } else if (this.type === 'darksycledragon' || this.type === 'volcanum') {
-      const lava = this.type === 'volcanum';
+    } else if (this.type === 'darksycledragon') {
+      // Out of the air he drops like a stone, and has no time to cry out; on his feet, his legs go from under him.
+      const aloft = this.hover > DRAGON_HOVER;
+      if (aloft) {
+        fl.fell = true;
+        this.hvy -= 24 * dt;
+        this.hover = Math.max(DRAGON_HOVER, this.hover + this.hvy * dt);
+      } else fl.downT ??= u;
+      const since = aloft ? 0 : u - fl.downT + (fl.fell ? 0.3 : 0);
+      o.position.set(this.x, this.y + this.hover, this.z);
+      o.rotation.set(0, this.vyaw ?? this.yaw, 0);
+      m.root.rotation.x *= Math.max(0, 1 - dt * 12);
+      m.root.rotation.z *= Math.max(0, 1 - dt * 12);
+      m.root.position.y = 0;
+      if (!fl.land && since > 0.62) {
+        fl.land = true;
+        fx.shockwave(this.x, this.y, this.z, 0xb9a6e0, 2.4);
+        fx.ring(this.x, this.y + 0.3, this.z, 0x3a90ff, 16, 5, 0.12, 0.5);
+        g.shake(0.5);
+        g.punch(0.4);
+      }
+      const k2 = dissolve(1.7, 0.8, [0x3a90ff, 0xb25cff, 0x2b2450], 4);
+      o.scale.setScalar(bs * (1 - k2 * k2));
+      fallDarksycle(this, dt, since, aloft);
+    } else if (this.type === 'volcanum') {
       const p = m.parts;
       if (this.hover > 0) {
         this.hvy -= 24 * dt;
@@ -2675,8 +2703,8 @@ export class Monster {
       if (!air && !fl.land) {
         fl.land = true;
         fl.landT = u;
-        fx.shockwave(this.x, this.y, this.z, lava ? 0xff8a24 : 0xb9a6e0, 2.4);
-        fx.ring(this.x, this.y + 0.3, this.z, lava ? 0xff5a12 : 0xb25cff, 16, 5, 0.12, 0.5);
+        fx.shockwave(this.x, this.y, this.z, 0xff8a24, 2.4);
+        fx.ring(this.x, this.y + 0.3, this.z, 0xff5a12, 16, 5, 0.12, 0.5);
         g.shake(0.5);
         g.punch(0.4);
       }
@@ -2695,8 +2723,8 @@ export class Monster {
       });
       p.tail.forEach((sg, i) => (sg.rotation.y = Math.sin(u * 9 - i) * 0.5 * Math.max(0.1, 1 - u / 1.4)));
       const flick = Math.max(0, 1 - u / 1.2) * (0.5 + 0.5 * Math.sin(u * 40));
-      if (u > 0.1) m.mat.emissive.setRGB(lava ? flick : flick * 0.5, lava ? flick * 0.35 : 0.02, lava ? flick * 0.05 : flick * 0.8);
-      const k2 = dissolve(1.3, 0.75, lava ? [0xff5a12, 0xffe08a, 0x1a1210] : [0xb25cff, 0xd8d3ee, 0x2b2450], 3);
+      if (u > 0.1) m.mat.emissive.setRGB(flick, flick * 0.35, flick * 0.05);
+      const k2 = dissolve(1.3, 0.75, [0xff5a12, 0xffe08a, 0x1a1210], 3);
       o.scale.setScalar(bs * (1 - k2 * k2));
     } else if (this.type === 'chicken') {
       const k = ease(clamp(u / 0.22, 0, 1));
