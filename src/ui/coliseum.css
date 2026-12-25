@@ -570,7 +570,7 @@ body.in-coliseum :is(#quest, #party-dock, #minimap-wrap, #target-frame, #first-r
 .col-lives .t1 i em { background: linear-gradient(90deg, #1d4a9e, #4f97ff); }
 .col-lives .who .out { opacity: 0.45; }
 .col-lives .col-champ { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; }
-.col-eye { width: 17px; height: 17px; vertical-align: -4px; }
+.col-eye { width: 20px; height: 20px; vertical-align: -5px; }
 .col-showing { position: relative; display: flex; align-items: center; gap: 18px; min-height: 104px; margin: 12px 0 8px; padding: 14px 18px; overflow: hidden; border: 1px solid rgba(237, 200, 116, 0.5); border-radius: 10px; }
 .col-showing > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 58%; }
 .col-showing::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 6, 14, 0.93) 30%, rgba(8, 6, 14, 0.5)); }
@@ -593,6 +593,7 @@ body.in-coliseum :is(#quest, #party-dock, #minimap-wrap, #target-frame, #first-r
 body.col-watching :is(#stick, #touch-btns, #hotbar, #stamina, #hunter-frame, #cast-buttons) { visibility: hidden !important; }
 body.col-watching .col-clock [data-leave] { display: none; }
 body.col-watching .col-bar-row { cursor: pointer; }
+body.col-watching .col-table { margin-top: 10px; }
 .won .col-verdict h1.t0 { color: #ffb0a6; }
 .won .col-verdict h1.t1 { color: #aed0ff; }
 
@@ -679,11 +680,12 @@ body.col-watching .col-bar-row { cursor: pointer; }
   .col-battles .verdict { grid-row: 1 / span 2; }
   .col-battles time { grid-column: 2 / -1; text-align: left; }
 }
-@media (max-width: 760px) {
+@media (max-width: 700px) {
   .col-lives li { grid-template-columns: minmax(0, 1fr) auto; }
   .col-lives li > img { width: 100%; height: 62px; -webkit-mask-image: linear-gradient(#000 20%, transparent); mask-image: linear-gradient(#000 20%, transparent); }
   .col-lives .who { grid-column: 1 / -1; order: 3; }
   .col-made { grid-template-columns: 1fr; gap: 14px; }
+  .col-showing { flex-direction: column; align-items: stretch; gap: 12px; }
   .col-stands { flex-wrap: wrap; justify-content: center; gap: 8px 12px; box-sizing: border-box; width: calc(100vw - 20px); }
 }
 @media (max-width: 620px) {

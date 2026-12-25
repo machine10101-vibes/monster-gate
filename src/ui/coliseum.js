@@ -151,7 +151,7 @@ export function mountColiseum(coliseum) {
         <div>${ARENAS.map((a) => `<figure title="${esc(a.line)}"><img src="${picture(a.id)}" alt="" loading="lazy" draggable="false"><figcaption>${esc(a.name)}</figcaption></figure>`).join('')}</div>
       </div>
       <div class="col-hears" data-page="fight" data-hears>
-        <label><input type="checkbox" data-pref="calls"> Tell me when a hunter waits for an opponent, or a match begins</label>
+        <label><input type="checkbox" data-pref="calls"> Tell me who is waiting or fighting</label>
         <label><input type="checkbox" data-pref="duels"> Let hunters challenge me to a duel</label>
         <label data-watched><input type="checkbox" data-pref="watched"> Let hunters watch my matches</label>
       </div>
