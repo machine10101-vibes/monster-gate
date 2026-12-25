@@ -24,9 +24,9 @@
 
 ## Checks
 
-- `npm test` in four parts: PENDING
-- `npm run build`: PENDING. `node server/scripts/smoke.mjs`: PENDING. `npm run test:persistence` not run: nothing saved is affected.
-- In a browser, all eight, before and after, on the road by the riding stable: ridden at a stand and at a gallop, with another hunter beside on the same mount (told by acts, as World 1 tells them). Riders sit on the seats with their feet in the irons and the reins in hand. Menu pictures and the stable panel show the new models.
+- `npm test` in four parts: 926, 981, 821 and 852 tests, 3,580 in all, none failed. The waiting-time fix above came while they ran, so the five mount test files were run again on the final code: 47, none failed.
+- `npm run build`: passed on the final code. `node server/scripts/smoke.mjs`: passed. `npm run test:persistence` not run: nothing saved is affected.
+- In a browser, all eight, before and after, on the road by the riding stable: ridden at a stand and at a gallop, with another hunter beside on the same mount (told by acts, as World 1 tells them). Riders sit on the seats with their feet in the irons and the reins in hand. Menu pictures, the stable panel and the two horses that live at the stable show the new models. The panel's eight portraits took about 28 s with this machine's software drawing; they timed out at 60 s before the fix.
 - Triangles, before and after: Bay 117,552 and 125,648; Alpha 127,674 and 146,134; token warhorses 147,000 to 150,000 and 166,000 to 170,000; Battle Raptor 73,488 and 121,954; Battle Beetle 61,376 and 90,756. Meshes: one to five fewer on the token warhorses, twelve fewer on the beetle, three more on the raptor, the same on the Bay and the Alpha.
 - Pictures: `agent-logs/mounts/before-after.jpg`. Taken by `agent-logs/mounts/studio.mjs` and `ingame.mjs`.
 - Not checked: phones, a real graphics card, two signed-in hunters on World 1.

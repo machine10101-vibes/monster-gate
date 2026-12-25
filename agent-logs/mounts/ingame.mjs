@@ -118,6 +118,9 @@ try {
   if (SHOW.includes('stable')) {
     await page.evaluate(() => { window.__game.player.setMount(null); window.__mount = null; window.__game.player.obj.visible = false; });
     await page.waitForFunction(() => window.__game.world.ridingStable?.horses.alpha, null, { timeout: 60000 });
+    // Beside the stable: its inside is drawn only for a hunter within sixty metres.
+    await page.evaluate(() => { const { centre } = window.__game.world.ridingStable; window.__at = [centre.x + 14, centre.z + 14]; });
+    await page.waitForFunction(() => window.__game.world.ridingStable.stable.interior.visible, null, { timeout: 30000 });
     for (const id of ['horse', 'alpha']) {
       // Stood back from each display horse, looking at it from the front quarter.
       await page.evaluate((id) => {
