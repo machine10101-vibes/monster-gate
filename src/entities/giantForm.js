@@ -1,3 +1,4 @@
+import { BufferAttribute } from 'three';
 import { VoxelModel, hash3 } from '../engine/voxel.js';
 import { greedyGeometry } from './greedyMesh.js';
 import { GLOW } from './piratePaint.js';
@@ -289,6 +290,62 @@ export function links(tag, a, b, sag, r = 1) {
 /** Both sides of a pair: `make(side)` for the left (-1) and the right (1). */
 export const both = (make) => [make(-1), make(1)].flat();
 
+/** Catmull-Rom through rows of numbers whose first column is the position, sampled every `step`. */
+export function table(rows, step = 0.5) {
+  const from = rows[0][0];
+  const n = Math.round((rows[rows.length - 1][0] - from) / step);
+  const out = [];
+  let i = 0;
+  for (let k = 0; k <= n; k++) {
+    const s = from + k * step;
+    while (i < rows.length - 2 && s > rows[i + 1][0]) i++;
+    const [a, b, c, d] = [rows[Math.max(0, i - 1)], rows[i], rows[i + 1], rows[Math.min(rows.length - 1, i + 2)]];
+    const u = (s - b[0]) / (c[0] - b[0] || 1);
+    out.push(b.map((p1, j) => {
+      const [p0, p2, p3] = [a[j], c[j], d[j]];
+      return 0.5 * (2 * p1 + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (3 * p1 - p0 - 3 * p2 + p3) * u * u * u);
+    }));
+  }
+  const at = (s) => {
+    const f = Math.max(0, Math.min(n - 1e-6, (s - from) / step));
+    const k = Math.floor(f);
+    return [out[k], out[k + 1], f - k];
+  };
+  return { at, from, to: from + n * step };
+}
+
+/**
+ * A body lofted along `axis` ('y' or 'z') through `rows`: [position, centre across x, centre the other way, half width,
+ * reach on the + side, reach on the - side]. A neck, a skull and every leg are one of these.
+ */
+export function loft(tag, axis, rows, o = {}) {
+  const T = table(rows);
+  const along = axis === 'z';
+  return {
+    tag, hard: !!o.hard,
+    d(x, y, z) {
+      const s = along ? z : y;
+      const [a, b, f] = T.at(s);
+      const g = (j) => a[j] + (b[j] - a[j]) * f;
+      const u = x - g(1);
+      const v = (along ? y : z) - g(2);
+      const rx = g(3);
+      const rv = v > 0 ? g(4) : g(5);
+      const k0 = Math.sqrt((u / rx) ** 2 + (v / rv) ** 2);
+      const k1 = Math.sqrt((u / (rx * rx)) ** 2 + (v / (rv * rv)) ** 2);
+      let d = k1 < 1e-6 ? -Math.min(rx, rv) : (k0 * (k0 - 1)) / k1;
+      // A side that slopes is nearer than it looks straight across.
+      const slope = Math.max(Math.abs(b[3] - a[3]), Math.abs(b[4] - a[4]), Math.abs(b[5] - a[5])) * 2;
+      d /= Math.sqrt(1 + slope * slope);
+      const past = Math.max(T.from - s, s - T.to);
+      return past <= 0 ? d : d > 0 ? Math.sqrt(d * d + past * past) : Math.max(d, past);
+    },
+  };
+}
+
+/** The same shape on both sides: only the left one is asked about. */
+export const pair = (s) => ({ ...s, d: (x, y, z) => s.d(Math.abs(x), y, z), ...(s.along && { along: (x, y, z) => s.along(Math.abs(x), y, z) }) });
+
 /* ------------------------------------------------------------ carving ------------------------------------------------------------ */
 
 /**
@@ -396,6 +453,19 @@ export function carveForm({ K, box: [x0, x1, y0, y1, z0, z1], shapes, paint, ble
 }
 
 /**
+ * Carves a part that is the same on both sides: only its left half (x > 0) is worked out and the right is its mirror,
+ * in half the time and with the middle of the part exactly between two rows of voxels. Its pivot is on x = 0.
+ */
+export function carveEven(form) {
+  const half = carveForm({ ...form, box: [0, ...form.box.slice(1)] });
+  const { sx, sy, sz, data } = half.M;
+  const M = new VoxelModel(sx * 2, sy, sz);
+  for (let i = 0, row = 0; i < data.length; i += sx, row += sx * 2)
+    for (let x = 0; x < sx; x++) M.data[row + sx + x] = M.data[row + sx - 1 - x] = data[i + x];
+  return { ...half, M, ox: sx };
+}
+
+/**
  * Carves every joint of a creature: `spec` lists { id, parent, pivot } as src/entities/beastKit.js reads it, `make`
  * returns the carved part that hangs from a joint (or nothing), and `size` is a design unit in metres.
  */
@@ -408,6 +478,82 @@ export function formKind(spec, size, make = (p) => p.make?.()) {
     const g = greedyGeometry(m.M, size / m.res, m.ox, m.oy, m.oz, 1, true);
     geos[p.id] = { ...g, window: null };
     for (const k of ['solid', 'glow']) if (g[k]) tris += g[k].index.count / 3;
+  }
+  return { spec, geos, size, tris };
+}
+
+/** The right-hand copy of a left-hand piece. */
+function mirrored(g) {
+  if (!g) return null;
+  const m = g.clone();
+  for (const name of ['position', 'normal']) {
+    const a = m.getAttribute(name);
+    for (let i = 0; i < a.count; i++) a.setX(i, -a.getX(i));
+  }
+  const ix = m.getIndex();
+  for (let i = 0; i < ix.count; i += 3) {
+    const b = ix.getX(i + 1);
+    ix.setX(i + 1, ix.getX(i + 2));
+    ix.setX(i + 2, b);
+  }
+  m.computeBoundingBox();
+  m.computeBoundingSphere();
+  return m;
+}
+
+/** `b` built into `a`: two pieces of one joint drawn as one mesh. */
+function joined(a, b) {
+  if (!a || !b) return a ?? b;
+  const g = a.clone();
+  for (const name of Object.keys(a.attributes)) {
+    const [p, q] = [a.getAttribute(name), b.getAttribute(name)];
+    const all = new p.array.constructor(p.array.length + q.array.length);
+    all.set(p.array);
+    all.set(q.array, p.array.length);
+    g.setAttribute(name, new p.constructor(all, p.itemSize, p.normalized));
+  }
+  const [i, j] = [a.getIndex(), b.getIndex()];
+  const from = a.getAttribute('position').count;
+  const all = new Uint32Array(i.count + j.count);
+  all.set(i.array);
+  for (let n = 0; n < j.count; n++) all[i.count + n] = j.getX(n) + from;
+  // Not the first piece's own kind of index: it may count in sixteen bits, and the two together can pass 65,535.
+  g.setIndex(new BufferAttribute(all, 1));
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  return g;
+}
+
+/**
+ * Meshes a creature from its carved parts, `list` = [joint, part, { angle, twin }]: `angle` pitches a part that was
+ * carved square to itself into place, and `twin` names the joint that wears its mirror image. A joint may be given
+ * several parts, each with its own grain; they become one mesh. A part may be a function that carves it.
+ */
+export function joinForms(spec, size, list) {
+  const work = joinSteps(spec, size, list);
+  let step = work.next();
+  while (!step.done) step = work.next();
+  return step.value;
+}
+/** The same a part at a time, for a big creature carved between frames: every `next()` carves one, the last returns it. */
+export function* joinSteps(spec, size, list) {
+  const geos = {};
+  let tris = 0;
+  const put = (id, g) => {
+    const had = geos[id];
+    geos[id] = { solid: joined(had?.solid ?? null, g.solid), glow: joined(had?.glow ?? null, g.glow), window: null };
+  };
+  for (const [id, part, { angle = 0, twin = null } = OPTS] of list) {
+    const m = typeof part === 'function' ? part() : part;
+    const g = greedyGeometry(m.M, size / m.res, m.ox, m.oy, m.oz, 1, true);
+    for (const k of ['solid', 'glow']) {
+      if (!g[k]) continue;
+      if (angle) g[k].rotateX(angle);
+      tris += (g[k].index.count / 3) * (twin ? 2 : 1);
+    }
+    put(id, g);
+    if (twin) put(twin, { solid: mirrored(g.solid), glow: mirrored(g.glow) });
+    yield id;
   }
   return { spec, geos, size, tris };
 }

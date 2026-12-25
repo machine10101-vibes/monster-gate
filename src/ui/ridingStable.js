@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FOOT_PACE, MOUNTS, MOUNT_ORDER, RIDING_LEVEL, mountGearId } from '../data/mounts.js';
-import { animateHorse, buildHorseModel, disposeHorseModel, horseReady, layReins } from '../world/horseModels.js';
+import { animateHorse, buildHorseModel, disposeHorseModel, horseReady, layReins, warmHorse } from '../world/horseModels.js';
 
 /**
  * The riding stable's panel: Garrow Halden's horses outside Gilantre's east gate. Each horse has its picture, the
@@ -75,8 +75,8 @@ export function horsePortrait(kind, w = 320, h = 230) {
 
 /**
  * Puts a horse's portrait in an image. A kind whose geometry is built already is drawn at once; sculpting a new
- * kind takes a second or so, so those wait their turn, one each time the browser is idle, and only while their
- * card is still on the page.
+ * kind takes a second or so, so those wait their turn, sculpted a piece each time the browser is idle, and only while
+ * their card is still on the page.
  */
 const waiting = [];
 let drawing = false;
@@ -100,9 +100,11 @@ function nextPortrait() {
     drawing = false;
     return;
   }
-  const url = horsePortrait(job.kind, job.w, job.h);
-  if (url) job.img.src = url;
-  whenIdle(nextPortrait);
+  warmHorse(job.kind, () => {
+    const url = horsePortrait(job.kind, job.w, job.h);
+    if (url) job.img.src = url;
+    whenIdle(nextPortrait);
+  }, 1200);
 }
 
 /**
