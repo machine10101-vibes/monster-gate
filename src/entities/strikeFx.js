@@ -127,7 +127,7 @@ function strikersOf(m) {
   }
   for (const l of listOf(p.fore)) add(l.l, 'claw');
   for (const c of listOf(p.claws)) add(c.f || (c.isObject3D ? c : null), 'claw');
-  if ((m.type === 'darksycledragon' || m.type === 'volcanum') && p.knees) for (const k of p.knees.slice(0, 2)) add(k, 'claw');
+  if ((m.type === 'darksycledragon' || m.type === 'volcanum') && p.knees) for (const k of (p.paws || p.knees).slice(0, 2)) add(k, 'claw');
   if (p.sting) add(p.sting, 'tail');
   else if (Array.isArray(p.tail) && p.tail.length > 1) add(p.tail[p.tail.length - 1], 'tail');
   if (p.fluke) add(p.fluke, 'tail');
