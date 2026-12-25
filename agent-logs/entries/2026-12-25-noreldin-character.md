@@ -56,4 +56,7 @@ Three failures of this task are one kind: a look judged from numbers (tints, dun
 
 ## Release
 
-Pushed to the branch. Not merged or published: waiting for the user's word. Client only; World 1 and the database need no deploy.
+- Pull request #914, both required checks passed, squash-merged to main as `2d9ff364` on 2026-12-25.
+- GitHub Pages run 51760302683: passed. monstergate.online serves the new world bundle (`world-DuY2-3yl.js`, which holds the new meadow pass), read back from the live site.
+- World 1 production verification, run 51760302577: passed.
+- No World 1 deploy, database change or edge function deploy was needed: nothing in `server/`, `src/data/` or `supabase/` changed.
