@@ -16,6 +16,7 @@ const WALKERS = [
   ['orcwarlock', 1.2, 3.2, 0.1, ['wander']],
   ['pirate', 1.4, 3.6, 0.07, ['wander']],
   ['cursedpirate', 1.4, 3.6, 0.07, ['wander']],
+  ['tiger', 1.2, 4.6, 0.09, ['wander', 'roar']],
 ];
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
 const field = (heightAt) => ({
@@ -68,7 +69,9 @@ function watch(m) {
   W.each = () => m.model.walk.legs.forEach((L, i) => {
     const on = L.u === 1 && L.carried < 0.01 && m.model.walk.free === 0 ? (L.roll > 0 ? 'toe' : 'heel') : null;
     if (!on) W.steps += last[i] ? 1 : 0;
-    const p = on && V().set(0, -L.sole, on === 'toe' ? L.toe : -L.heel).applyMatrix4(L.foot.matrixWorld);
+    // One that goes on its toes turns on the ball of them, which stays flat while the rest of the foot leans over it.
+    const p = on && (L.toes ? V().set(0, -L.ball, 0).applyMatrix4(L.toes.matrixWorld)
+      : V().set(0, -L.sole, on === 'toe' ? L.toe : -L.heel).applyMatrix4(L.foot.matrixWorld));
     if (on && last[i]?.on === on) W.slide = Math.max(W.slide, Math.hypot(p.x - last[i].p.x, p.z - last[i].p.z) / DT);
     if (on) W.off = Math.max(W.off, Math.abs(p.y - m.game.world.heightAt(p.x, p.z)));
     last[i] = on ? { on, p } : null;

@@ -26,6 +26,20 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
   `dead`. Off `PIRATE_RIG` in `limbJoints.js`.
 - Tests: walks in `monster-steps`; `monster-dice` now compares where the bones are on two screens.
 
+## 13. Bengal Tiger
+
+- Body: `src/entities/tigerForm.js`, 66,000 triangles in 29 pieces (the old one, `tigerModel.js`, was 77,370 and is gone).
+  Heavy in the shoulder and forearm, stripes that fork and close as a tiger's do and are different on each side, white ruff,
+  amber eyes ringed in black, long fangs, claws. Shoulder blades, loin and rump are joints of their own.
+- Movement: `src/entities/tiger.js`. It strolls with its tail hung in a curve, hunts belly down with its blades riding up over
+  its back and its hocks on the ground, and gallops with its back bending. It rakes with one paw and then the other, gathers
+  and wiggles its haunches and springs, or rears up and brings both paws down. Half dead it throws up its head and roars, once.
+  As it lies about it washes a paw or stretches. `tigerAI.js` keeps what it thinks and the leaf mould it throws up.
+- `footfall.js`: a leg may have `toes` (a cat's, a dog's or a bird's hind leg), a joint at the end of the foot on which the
+  rest of it leans, and `heels: false` for one that never lands heel first. Everyone else's feet are unchanged.
+- `beastMoves.js`: `poseAt` (a run of named poses round a blow) and `glance` for others to use.
+- Tests: walks in `monster-steps` (one on its toes is measured at the ball of them).
+
 ## Failures
 
 - 2026-12-25 14:20, Cursed Pirate, iteration 1. Approach: the fire in him goes out with `smooth((u - 0.3) / 0.35)`. Result: a
@@ -38,3 +52,15 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 - 2026-12-25 14:45, Cursed Pirate, iteration 3. Approach: `monster-dice` compared the bones exactly after 0.2 s of life.
   Result: `the bones fly the same way` failed by about 4 mm. Cause: he was still easing out of the pose he was made in, which
   is not shared; measured alike on both screens after 3 s. Retry: 5 s of life, and within 1 mm. Outcome: passes.
+- 2026-12-25 14:20, Bengal Tiger, iteration 1. Approach: its forepaws reach 0.7 m forward while the body goes 0.4 m forward and
+  up. Result: `blow0 foot1 -0.12@0.00` and the tail under the floor. Cause: the planted feet could not be reached, so the body
+  was brought down 0.4 m and the raised paw with it. Retry: it goes lower and less far. Outcome: nothing under the floor.
+- 2026-12-25 14:25, Bengal Tiger, iteration 2. Approach: hind toes tipped about the ankle as it springs. Result: monster-steps
+  `windup: -0.096 m`. Cause: tipping about the ankle drives the toes into the ground. Retry: about the ball of the toes. Outcome:
+  passes.
+- 2026-12-25 14:28, Bengal Tiger, iteration 3. Approach: one first seen in the middle of a blow takes its pose at once. Result:
+  `attack: -0.289 m`. Cause: feet that had not stepped yet pulled the body down. Retry: it comes into the pose over 0.4 s and
+  does not fly. Outcome: passes.
+- 2026-12-25 14:35, Bengal Tiger, iteration 3. Approach: carved to a live cat's proportions. Result: beside the old one it looked
+  slight. Cause: seen from above, thin legs and a small head read as a leopard. Retry: limbs a quarter thicker, head and paws
+  bigger, stripes broader, mouth open. Outcome: heavier than the old one and still a cat.

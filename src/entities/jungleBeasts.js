@@ -1,3 +1,3 @@
-export { buildBengalTiger } from './tigerModel.js';
+export { buildTiger } from './tiger.js';
 export { buildBattleRaptor } from './raptorModel.js';
 export { buildTyrantRex } from './trexModel.js';
