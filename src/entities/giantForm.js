@@ -343,6 +343,16 @@ export function loft(tag, axis, rows, o = {}) {
   };
 }
 
+/** A shape with others taken out of it: a hood hollowed for its face, a cloth torn off along its hem. */
+export const less = (s, ...holes) => ({
+  ...s,
+  d(x, y, z) {
+    let d = s.d(x, y, z);
+    for (let i = 0; i < holes.length; i++) d = Math.max(d, -holes[i].d(x, y, z));
+    return d;
+  },
+});
+
 /** The same shape on both sides: only the left one is asked about. */
 export const pair = (s) => ({ ...s, d: (x, y, z) => s.d(Math.abs(x), y, z), ...(s.along && { along: (x, y, z) => s.along(Math.abs(x), y, z) }) });
 

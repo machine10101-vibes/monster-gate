@@ -10,6 +10,7 @@ import { Monster } from '../src/entities/monsters.js';
  */
 const WALKERS = [
   ['chicken', 0.95, 3.6, 0.07, ['peck', 'flee']],
+  ['boar', 1.1, 3.6, 0.07, ['wander']],
 ];
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
 const field = (heightAt) => ({

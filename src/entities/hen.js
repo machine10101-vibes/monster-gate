@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { toonMaterial } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
 import { HEN, henForm } from './henForm.js';
+import { hangForm } from './formRig.js';
 import { giveFeet, poseFoot, strideOf } from './footfall.js';
 import { monsterEvents } from './monsterDice.js';
 
@@ -20,20 +20,7 @@ const smooth = (u) => u * u * (3 - 2 * u);
 const ramp = (a, b, v) => smooth(clamp((v - a) / (b - a), 0, 1));
 
 export function buildHen() {
-  const { geos } = henForm();
-  const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
-  const joint = (parent, [x, y, z], id) => {
-    const g = new THREE.Group();
-    g.position.set(x * U, y * U, z * U);
-    if (id) {
-      const m = new THREE.Mesh(geos[id].solid, mat);
-      m.castShadow = true;
-      m.userData.sharedGeo = true;
-      g.add(m);
-    }
-    parent.add(g);
-    return g;
-  };
+  const { mat, joint } = hangForm(henForm(), U);
   const root = new THREE.Group();
   const body = joint(root, [0, HEN.body, 0], 'body');
   const tail = joint(body, HEN.tail, 'tail');

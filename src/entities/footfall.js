@@ -101,7 +101,9 @@ export function strideOf(m, dt) {
   W.gallop = (W.gallop || 0) + (ramp(2, 4, fr) - (W.gallop || 0)) * min(1, dt * 5);
   W.pace += ((W.going ? min(1, v / (0.7 * sqrt(high))) : 0) - W.pace) * min(1, dt * 9);
   W.rate = W.going ? v / (2.3 * max(0.03, fr) ** 0.3 * high * W.stride) : 0;
-  if (W.going) W.phase = (W.phase + W.rate * dt) % 1;
+  // Setting off, its first steps are short quick ones, so no foot is left behind waiting for its turn.
+  W.off = W.going ? min(1, (W.off || 0) + W.rate * dt * 0.8) : 0;
+  if (W.going) W.phase = (W.phase + W.rate * dt * (1.9 - 0.9 * W.off)) % 1;
   return W;
 }
 
@@ -243,12 +245,15 @@ export function settleFeet(m, dt) {
         L.gone = true;
         pick(L, clamp((swing - w) / rate, 0.07, 0.7));
         L.hold = stay;
-      } else if (w >= swing) L.gone = false;
-      // Left too far behind to wait for its turn.
-      else if (L.off > 0.55 * reach + (0.62 * stay * W.speed) / rate && up < legs.length / 2) {
+        return;
+      }
+      if (w >= swing) L.gone = false;
+      // Left too far behind to wait for its turn; at a run it goes even if that leaves nothing on the ground.
+      const late = (L.off - (0.5 * stay * W.speed) / rate) / reach;
+      if ((late > 0.09 && up < (W.run > 0.5 ? legs.length - 1 : legs.length / 2)) || (late > 0.16 && W.run > 0.25)) {
         up++;
-        pick(L, 0.14);
-        L.hold = 0.3;
+        pick(L, clamp(0.5 / rate, 0.12, 0.3));
+        L.hold = stay;
       }
     });
   } else if (!up) {
@@ -256,7 +261,7 @@ export function settleFeet(m, dt) {
     let worst = null;
     for (const L of legs) if (L.off > slack && (!worst || L.off > worst.off)) worst = L;
     if (worst) {
-      const quick = busy ? 0.11 : 0.24 + 0.04 * min(3, reach);
+      const quick = busy ? 0.11 : (0.24 + 0.04 * min(3, reach)) / (1 + 0.55 * abs(m.yawRate || 0));
       pick(worst, quick);
       const across = legs.length === 4 ? legs[3 - legs.indexOf(worst)] : null;
       if (across && across.off > slack) pick(across, quick * 1.15);
@@ -304,6 +309,8 @@ export function settleFeet(m, dt) {
   };
   _m.multiplyMatrices(o.matrix, root.matrix);
   let drop = W.soft * reach;
+  // On its way it goes a little lower all the while, for the ends of its stride, so that it does not dip at each of them.
+  const half = going ? min(0.42 * reach, ((0.5 * stay * W.speed) / rate) * 0.94) : 0;
   for (const L of legs) {
     if (L.carried > 0.6) continue;
     _inv.copy(_m);
@@ -314,8 +321,10 @@ export function settleFeet(m, dt) {
     const flat = hypot(_v.x - _w.x, _v.z - _w.z);
     const need = _v.y - _w.y - sqrt(max(0, len * len - flat * flat));
     if (need > drop) drop = need;
+    if (half) drop = max(drop, _v.y - (L.y + L.sole * k) - sqrt(len * len - half * half));
   }
-  drop = min(drop, 0.45 * reach) * (1 - W.free);
+  // A crouch or a lunge may bring it right down; on its way it would sooner let a foot trail.
+  drop = min(drop, (busy ? 0.45 : 0.2) * reach) * (1 - W.free);
   W.drop += (drop - W.drop) * min(1, dt * (drop > W.drop ? 30 : 14));
   root.position.y -= W.drop / k;
   root.updateMatrix();

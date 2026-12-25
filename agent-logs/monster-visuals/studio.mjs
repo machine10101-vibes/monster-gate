@@ -173,6 +173,7 @@ try {
       }
       if (name === 'face') {
         const h = m.model.parts.head || m.model.parts.body;
+        m.obj.updateWorldMatrix(true, true);
         const b = boxOf(h);
         at = b.getCenter(new THREE.Vector3()).toArray();
         r = b.getSize(new THREE.Vector3()).length() * 0.5;

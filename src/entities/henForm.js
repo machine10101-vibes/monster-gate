@@ -1,4 +1,4 @@
-import { hash3 } from '../engine/voxel.js';
+import { feather } from './coat.js';
 import { carveEven, carveForm, ell, horn, joinForms, loft, path, shine, slab, toneAt, vnoise, clamp01 } from './giantForm.js';
 
 /**
@@ -15,29 +15,6 @@ const JET = [0x0f1218, 0x171c24, 0x212a33, 0x2c3a40, 0x3a5450];
 const RED = [0x5c0a16, 0x84101a, 0xaa161c, 0xc72622, 0xdd4030];
 const HORN = [0xa8763c, 0xcf9a52, 0xe8bd76, 0xf6dba2];
 const SHANK = [0xa36a34, 0xc98a46, 0xe3a95c, 0xf2c680];
-
-/**
- * Feathers lapped like tiles: `s` counts the rows back from the front, `l` the feathers round a row. Which one a point is
- * on, how far along it (`at`, 0 at its root to 1 at its tip) and how near its edge (0) or its quill (1).
- */
-const F = { at: 0, mid: 0, id: 0 };
-function feather(s, l, seed) {
-  for (let up = 0; up < 2; up++) {
-    // The one lying on top first; past its rounded tip, the one it covers.
-    const row = floor(s) - 1 + up;
-    const at = (s - row) / 2;
-    const x = l + (row & 1 ? 0.5 : 0);
-    const half = 0.56 * sqrt(max(0, 1 - clamp01((at - 0.5) / 0.5) ** 2));
-    const off = x - floor(x) - 0.5;
-    if (abs(off) < half || up) {
-      F.at = clamp01(at);
-      F.mid = 1 - abs(off) / max(0.05, half);
-      F.id = hash3(row, floor(x), 3, seed);
-      return F;
-    }
-  }
-  return F;
-}
 
 const lit = (q, more = 0, o = {}) => clamp01(shine(q, { base: 0.62, top: 0.26, fold: 0.3, mottle: 0.12, size: 2.4, seed: 5, ...o }) + more);
 

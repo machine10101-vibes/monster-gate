@@ -21,8 +21,11 @@ import { OASIS } from '../world/desert.js';
 import { buildBudgeDragon, buildLavaBudgeDragon } from './creatures.js';
 import { buildHen, fallHen, poseHen } from './hen.js';
 import { liftFeet } from './footfall.js';
+import { falling } from './beastMoves.js';
 import { buildGiantBudgeDragon } from './giantBudge.js';
-import { buildSlime, buildBoar, buildWraith } from './gateBrood.js';
+import { buildSlime, fallSlime, poseSlime } from './jelly.js';
+import { buildWraith, fallWraith, poseWraith } from './wraith.js';
+import { buildBoar, fallBoar, poseBoar } from './boar.js';
 import { giantBudgeThink, giantBudgeState } from './giantBudgeAI.js';
 import { GIANT_BUDGE_STATES } from '../data/giantBudge.js';
 import { varkarnState } from './varkarnAI.js';
@@ -220,7 +223,7 @@ function easeOutBack(x) {
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
 }
 
-const DEATH_DUR = { slime: 0.6, voidslime: 0.65, boar: 1.3, wraith: 0.9, budgedragon: 1.8, lavabudgedragon: 2.0, giantbudgedragon: 2.6, darksycledragon: 2.6, volcanum: 2.6, darkelfmage: 1.35, darkdwarfwarrior: 1.4, darkelfrogue: 1.25, darkdwarfhunter: 1.35, darkelfscout: 1.25, darkdwarfcannoneer: 1.35, orcscout: 1.25, orcwarrior: 1.4, orcwarlock: 1.35, snowyeti: 2.3, yetiking: 2.9, demonknight: 2.2, holyknight: 2.2, chicken: 1 };
+const DEATH_DUR = { slime: 0.95, voidslime: 1, boar: 1.3, wraith: 1.55, budgedragon: 1.8, lavabudgedragon: 2.0, giantbudgedragon: 2.6, darksycledragon: 2.6, volcanum: 2.6, darkelfmage: 1.35, darkdwarfwarrior: 1.4, darkelfrogue: 1.25, darkdwarfhunter: 1.35, darkelfscout: 1.25, darkdwarfcannoneer: 1.35, orcscout: 1.25, orcwarrior: 1.4, orcwarlock: 1.35, snowyeti: 2.3, yetiking: 2.9, demonknight: 2.2, holyknight: 2.2, chicken: 1 };
 const TELE_COL = { boar: 0xff5a3a, budgedragon: 0xff7a2a, lavabudgedragon: 0xff4a10, giantbudgedragon: 0xff6a2a, darksycledragon: 0xb25cff, volcanum: 0xff5a12, wraith: 0xc27bff, darkelfmage: 0xc584ff, darkdwarfwarrior: 0xff7934, darkelfrogue: 0xe099ff, darkdwarfhunter: 0x9cfc8a, darkelfscout: 0x50ffda, darkdwarfcannoneer: 0xff9526, orcscout: 0xc45a2a, orcwarrior: 0xd0402a, orcwarlock: 0x5ee82c, snowyeti: 0x7fd0ff, yetiking: 0x7fd0ff, demonknight: 0xff3a1a, holyknight: 0x6fb8ff };
 
 const DRAGON_HOVER = 1.0;
@@ -1895,80 +1898,14 @@ export class Monster {
     let rootSXY = 1;
 
     if (this.type === 'slime' || this.type === 'voidslime') {
-      const idle = Math.sin(t * 3.5) * 0.06;
-      let sx;
-      let sy;
-      if (this.pend) {
-        const u = 1 - clamp(this.pendT / 0.17, 0, 1);
-        sy = 1 - 0.38 * u;
-        sx = 1 + 0.26 * u;
-      } else if (this.air) {
-        const st = clamp(this.vy / 6, -1, 1);
-        sy = 1 + st * 0.3;
-        sx = 1 - st * 0.17;
-      } else if (this.landT > 0) {
-        const u = 1 - this.landT / 0.26;
-        const w = Math.exp(-u * 3.2) * Math.cos(u * 11);
-        sy = 1 - 0.34 * w;
-        sx = 1 + 0.22 * w;
-      } else {
-        sy = 1 + idle;
-        sx = 1 - idle * 0.5;
-      }
-      if (hk > 0) {
-        const w = hk * Math.cos((1 - hk) * 14);
-        sy *= 1 - 0.34 * w;
-        sx *= 1 + 0.24 * w;
-      }
-      o.scale.set(sx * this.baseScale * spawnS, sy * this.baseScale * spawnS, sx * this.baseScale * spawnS);
-    } else if (this.type === 'boar') {
-      const p = m.parts;
-      const charging = this.state === 'charge';
-      const rec = this.state === 'recover';
-      // On World 1 it does not run its hunter down: it digs in, drives forward and hooks its tusks up through them.
-      const hook = charging && worldBlow(this) ? clamp((blowTime(this) + 0.06) / 0.1, 0, 1) - clamp((blowTime(this) - 0.2) / 0.3, 0, 1) : 0;
-      const gait = charging ? (worldBlow(this) ? 0.45 : 1) : rec ? 0 : Math.min(1, spd / 2.2);
-      this.gaitC = (this.gaitC || 0) + dt * (charging ? 17 : 4.5 + spd * 2.4);
-      const c = this.gaitC;
-      const step = Math.floor(c / Math.PI);
-      if (step !== this.stepIdx) {
-        this.stepIdx = step;
-        if (gait > 0.7) {
-          g.fx.dust(this.x, this.y, this.z, charging ? 2 : 1, charging ? 1.3 : 0.7);
-          if (charging && dist < 9) g.shake(0.045);
-        }
-      }
-      const lk = Math.min(1, dt * 22);
-      p.legs.forEach((l, i) => {
-        let ph = i === 0 || i === 3 ? 0 : Math.PI;
-        if (charging) ph = i < 2 ? 0 : 0.9;
-        let ang = Math.sin(c + ph) * (charging ? 0.95 : 0.65) * gait;
-        if (winding) {
-          if (i === 0) ang = -0.45 - Math.max(0, Math.sin(this.t * 26)) * 0.95;
-          else if (i === 2 || i === 3) ang = 0.12;
-          else ang = -0.05;
-        } else if (rec) ang = Math.sin(t * 3 + i) * 0.04;
-        l.rotation.x += (ang - l.rotation.x) * lk;
-      });
-      for (const e of monsterEvents(this, 'paw', 40, winding && Math.sin(this.t * 26) > 0.9)) {
-        g.fx.dust(this.x + Math.sin(this.yaw) * 0.8 - Math.cos(this.yaw) * 0.3, this.y, this.z + Math.cos(this.yaw) * 0.8 + Math.sin(this.yaw) * 0.3, 2, 1.4);
-      }
-      let headX = Math.sin(t * 2) * 0.03 + (this.state === 'wander' || this.state === 'idle' ? Math.max(0, Math.sin(t * 5)) * 0.05 : 0);
-      if (winding) headX = 0.5 + Math.min(0.2, this.t * 0.4) + Math.sin(t * 40) * 0.04;
-      else if (charging) headX = 0.42 - hook * 1.15;
-      else if (rec) headX = 0.32 + Math.sin(t * 7) * 0.04;
-      p.head.rotation.x += (headX - p.head.rotation.x) * Math.min(1, dt * (hook ? 30 : 14));
-      p.head.rotation.y = this.lookSm * 0.8;
-      p.head.rotation.z = hook * 0.22;
-      p.body.rotation.z = winding ? Math.sin(t * 50) * 0.03 : Math.sin(c) * 0.025 * gait;
-      p.body.scale.y = 1 + Math.sin(t * (rec ? 10 : 2.4)) * (rec ? 0.035 : 0.01);
-      p.tail.rotation.z = Math.sin(t * (charging ? 16 : 8)) * 0.5;
-      rootY = Math.abs(Math.sin(c)) * 0.065 * gait * (charging ? 1.4 : 1) - (winding ? 0.04 : 0);
-      rootX += (charging ? 0.1 + Math.sin(c) * 0.04 - hook * 0.22 : winding ? 0.09 : rec ? -0.02 : 0) * 1;
-      rootSZ = 1 + 0.14 * this.kick;
-      rootSXY = 1 - 0.06 * this.kick;
+      poseSlime(this, dt, { t, hk, look: this.lookSm });
+      // It has nothing to tip over: what hits it goes through it.
+      rootX = rootZ = 0;
       o.scale.setScalar(spawnS * this.baseScale);
-      if (winding) this.model.mat.emissive.setRGB(0.35 + Math.sin(t * 30) * 0.15, 0.03, 0.0);
+    } else if (this.type === 'boar') {
+      rootY = poseBoar(this, dt, { t, hk, look: this.lookSm });
+      o.scale.setScalar(spawnS * this.baseScale);
+      if (winding) this.model.mat.emissive.setRGB(0.14 + Math.sin(t * 30) * 0.08, 0.015, 0.0);
     } else if (fam) {
       const r = fam.animate(this, dt, { spd, t, hk, spawnS, dist, lookSm: this.lookSm, lat, bank: this.bank });
       rootY = r.rootY || 0;
@@ -2227,19 +2164,16 @@ export class Monster {
       rootX = rootZ = 0;
       o.scale.setScalar(spawnS * this.baseScale);
     } else if (this.type === 'wraith') {
-      const b = m.body;
-      const speedLean = clamp(spd * 0.07, 0, 0.22);
       const wk = winding ? Math.min(1, this.t / 0.7) : 0;
-      b.rotation.z = Math.sin(t * 1.7) * 0.06 + this.bank * 0.5;
-      b.rotation.x += ((winding ? -0.3 * wk : speedLean + 0.05 * Math.sin(t * 2)) - b.rotation.x) * Math.min(1, dt * 9) + this.kick * 0.02;
-      b.scale.set(1 - wk * 0.08 + this.kick * 0.12, 1 + wk * 0.12 - this.kick * 0.1, 1 - wk * 0.08 + this.kick * 0.12);
+      poseWraith(this, dt, { t, hk, look: this.lookSm, winding });
+      rootX *= 0.4;
       const [swoop, fall] = wraithSwoop(this);
       rootX += swoop;
       rootY += fall / this.baseScale;
       o.scale.setScalar(spawnS * this.baseScale);
       const drawing = winding && !(blowTime(this) > -0.26);
       if (drawing) {
-        this.model.mat.emissive.setRGB(0.25 + Math.sin(t * 36) * 0.15, 0.0, 0.35);
+        this.model.mat.emissive.setRGB(0.14 + Math.sin(t * 36) * 0.09, 0.0, 0.22);
         g.vfx.glowNow(this.x + Math.sin(this.yaw) * 0.6, this.y + this.hover + 1.5, this.z + Math.cos(this.yaw) * 0.6, 0xc27bff, 0.5 + wk * 1.5, 0.9);
       }
       for (const { R } of monsterEvents(this, 'gloom', 30, drawing)) {
@@ -2314,39 +2248,21 @@ export class Monster {
     };
 
     if (this.type === 'slime' || this.type === 'voidslime') {
-      let sx;
-      let sy;
-      if (u < 0.12) {
-        const k = u / 0.12;
-        sy = 1 + 0.4 * k;
-        sx = 1 - 0.2 * k;
-      } else {
-        const k = clamp((u - 0.12) / 0.3, 0, 1);
-        sy = 1.4 * (1 - k) + 0.1 * k;
-        sx = 0.8 + 0.9 * k;
-        const fade = keepBody ? 0 : clamp((u - 0.38) / 0.22, 0, 1);
-        sy *= 1 - fade;
-        sx *= 1 - fade * 0.7;
-      }
-      if (!fl.pop && u > 0.36) {
+      fallSlime(this, dt, u);
+      const fade = keepBody ? 0 : clamp((u - 0.62) / 0.3, 0, 1);
+      if (!fl.pop && u > 0.24) {
         fl.pop = true;
         const col = this.type === 'slime' ? [0x57d46c, 0xa4f58f, 0xffffff] : [0xc27bff, 0x8c52da, 0xffffff];
         fx.ring(this.x, this.y + 0.15, this.z, col[1], 14, 3.2, 0.1, 0.45);
         fx.burst(this.x, this.y + 0.3, this.z, col, 16, 4.2, 0.12, 0.7, 10, 2);
       }
-      o.scale.set(sx * bs, Math.max(0.001, sy) * bs, sx * bs);
+      o.scale.setScalar(Math.max(0.001, bs * (1 - fade * fade)));
       o.position.set(this.x, this.y, this.z);
       o.rotation.set(0, this.yaw, 0);
     } else if (this.type === 'boar') {
-      const p = m.parts;
-      const k = ease(clamp(u / 0.3, 0, 1));
-      const bn = u > 0.3 ? Math.exp(-(u - 0.3) * 8) * Math.sin((u - 0.3) * 28) * 0.08 : 0;
-      o.position.set(this.x, this.y, this.z);
-      o.rotation.set(0, this.yaw, side * (k * 1.5 + bn));
-      m.root.position.y = 0.34 * k;
-      m.root.rotation.x = 0;
-      p.legs.forEach((l, i) => (l.rotation.x = Math.sin(u * 30 + i * 1.7) * 0.8 * Math.max(0, 1 - u / 0.75)));
-      p.head.rotation.x = 0.3 * k;
+      const k = Math.min(1.04, falling(u, 0.42).over);
+      o.position.set(this.x, this.y + fallBoar(this, dt, u, side) * bs, this.z);
+      o.rotation.set(0, this.yaw, side * k * 1.5);
       if (!fl.land && u > 0.28) {
         fl.land = true;
         fx.shockwave(this.x, this.y, this.z, 0xd9c9a0, 1.2);
@@ -2489,24 +2405,23 @@ export class Monster {
       const k2 = dissolve(0.6, 0.4, [0xfffaf0, 0xf59a2a, 0xe03a3a, 0xffffff]);
       o.scale.setScalar(bs * (1 - k2 * k2));
     } else {
-      const k = clamp(u / dur, 0, 1);
-      // A body that stays settles after the first third of the animation instead of spinning away.
-      const settled = keepBody && k >= 0.35;
-      if (!settled) {
-        this.yaw += dt * (10 + 22 * k);
-        this.hover += dt * (1.2 + 2 * k);
-      }
-      const sq = settled ? 1 - 0.35 * 0.35 * 0.95 : 1 - k * k * 0.95;
-      o.position.set(this.x, this.y + this.hover, this.z);
+      // The Gate Wraith: whatever was in the shroud goes up out of it as it comes down.
+      const down = fallWraith(this, dt, u);
+      o.position.set(this.x, this.y + this.hover * (1 - down), this.z);
       o.rotation.set(0, this.yaw, 0);
-      const ks = settled ? 0.35 : k;
-      o.scale.set(bs * sq, bs * (1 + 0.8 * ks) * (1 - ks * ks * 0.9), bs * sq);
-      const fl2 = settled ? 0 : 0.4 + 0.4 * Math.sin(u * 50);
-      m.mat.emissive.setRGB(fl2 * 0.5, 0, fl2);
-      for (const { R } of monsterEvents(this, 'swirl', 80, !settled)) {
-        const a = u * 18 + R();
-        fx.emit(this.x + Math.cos(a) * 0.5 * (1 - k), this.y + this.hover + 0.2 + k * 1.5, this.z + Math.sin(a) * 0.5 * (1 - k), Math.cos(a) * 0.8, 1.4, Math.sin(a) * 0.8, [0xc27bff, 0xffffff, 0x8c52da][Math.floor(R() * 3)], 0.1, 0.5, -0.5);
+      const cry = Math.max(0, 1 - u / 0.45);
+      m.mat.emissive.setRGB(0.3 * cry, 0.05 * cry, 0.55 * cry);
+      for (const { R } of monsterEvents(this, 'swirl', 60, u < 0.8)) {
+        const a = u * 14 + R() * TAU;
+        const r = 0.2 + R() * 0.5;
+        fx.emit(this.x + Math.cos(a) * r, this.y + this.hover * (1 - down) + 0.4 + R() * 1.6 * (1 - down), this.z + Math.sin(a) * r, Math.cos(a) * 0.5, 1.8 + R(), Math.sin(a) * 0.5, [0xc27bff, 0xffffff, 0x8c52da][Math.floor(R() * 3)], 0.1, 0.7, -0.5);
       }
+      if (!fl.land && down > 0.96) {
+        fl.land = true;
+        fx.dust(this.x, this.y, this.z, 5, 1.2);
+      }
+      const k2 = dissolve(1.05, 0.5, [0xc27bff, 0x8c52da, 0x45367c, 0xffffff], 3);
+      o.scale.setScalar(bs * (1 - k2 * k2));
     }
     if (u >= dur) {
       this.remove = true;
