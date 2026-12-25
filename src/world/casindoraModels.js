@@ -11,6 +11,8 @@ import { cyl, ringV, cone, masonry, archHalf } from './keepKit.js';
 
 const S = 0.25;
 const J = (c, x, y, z, s = 0, a = 0.05) => jitter(c, a, hash3(x, y, z, s));
+/** The same, by lumps of voxels: rock carved finely, whose faces can still be drawn as one. */
+const lumps = (c, x, y, z, s = 0, a = 0.07, n = 2) => J(c, x >> n, y >> n, z >> n, s, a);
 
 const GRANITE = [0x8f8c88, 0x86837f, 0x9a9792, 0x7e7b77];
 const DARK = [0x5d5a58, 0x55524f, 0x66635f];
@@ -210,24 +212,80 @@ export function buildPillar(h = 9) {
 
 /* ------------------------------------------------------------ mines ------------------------------------------------------------ */
 
-/** A timber-framed mine adit: the dark mouth of a tunnel into the rock, posts and lintel, a lantern. */
-export function buildMineEntrance() {
-  const m = new VoxelModel(28, 30, 18);
-  m.box(0, 0, 0, 28, 26, 10, darkStone);
-  // The black mouth.
-  m.box(7, 0, 4, 21, 16, 11, 0x141416);
-  m.carve(7, 0, 10, 21, 16, 11);
-  // Posts and lintel.
-  m.box(5, 0, 10, 7, 17, 12, TIMBER);
-  m.box(21, 0, 10, 23, 17, 12, TIMBER);
-  m.box(4, 17, 10, 24, 19, 13, TIMBER);
-  m.box(9, 19, 11, 19, 21, 12, 0x8a6a42);
-  // A lantern hanging on the right post.
-  m.box(23, 12, 12, 25, 15, 14, 0xffd070, 2);
-  // Rails running out of the dark.
-  for (const rx of [10, 17]) m.box(rx, 0, 4, rx + 1, 1, 18, IRON);
-  for (let z = 5; z < 18; z += 3) m.box(9, 0, z, 19, 1, z + 1, TIMBER);
-  return bundle([[m, S, 14, 0, 12]]);
+/** Leave off the faces nobody sees: the flat back of a model that is set into a wall of rock, and its underside. */
+function unseen(parts) {
+  for (const { geo } of parts) {
+    const at = geo.index?.array;
+    const n = geo.attributes.normal;
+    const p = geo.attributes.position;
+    if (!at) continue;
+    let back = Infinity;
+    for (let i = 0; i < p.count; i++) back = Math.min(back, p.getZ(i));
+    const keep = [];
+    for (let i = 0; i < at.length; i += 3) {
+      const v = at[i];
+      if ((n.getZ(v) < -0.5 && p.getZ(v) < back + 0.05) || (n.getY(v) < -0.5 && p.getY(v) < 0.02)) continue;
+      keep.push(at[i], at[i + 1], at[i + 2]);
+    }
+    geo.setIndex(keep);
+  }
+  return parts;
+}
+
+/**
+ * A timber-framed mine adit driven into the rock: a brow of broken stone, squared props and a sagging lintel with
+ * braces, planks holding back the roof, the dark going in behind, a lamp on its hook and the rails running out.
+ */
+export function buildMineEntrance(rock = 0x6f6b66, seed = 1) {
+  const m = new VoxelModel(40, 37, 26);
+  const stone = (x, y, z) => lumps(rock, x, y, z, seed, 0.17);
+  // The brow: rock heaped round the mouth, thick at the foot, ragged along the top, stepping back as it climbs.
+  for (let x = 0; x < 40; x++) {
+    const out = Math.abs(x + 0.5 - 20) / 20;
+    const top = Math.round(35 - out * out * 16 - hash3(x >> 1, 0, seed, 5) * 4);
+    for (let y = 0; y < top; y++) {
+      const front = Math.round(13 - (y >> 2) * 0.7 - out * 3 - hash3(x >> 2, y >> 2, seed, 7) * 3.4);
+      for (let z = 0; z < front; z++) m.set(x, y, z, stone(x, y, z));
+    }
+  }
+  // The way in, and the dark at the end of it.
+  m.carve(9, 0, 6, 31, 22, 26);
+  m.box(9, 0, 6, 31, 22, 7, 0x101012);
+  for (const z of [7, 10]) {
+    const c = shade(TIMBER, 0.5 + z * 0.03);
+    m.box(9, 0, z, 11, 21, z + 2, c);
+    m.box(29, 0, z, 31, 21, z + 2, c);
+    m.box(9, 20, z, 31, 22, z + 2, c);
+  }
+  // Props, a heavy lintel that has begun to sag, and the braces under it.
+  const beam = (x, y, z) => J(TIMBER, x >> 2, y >> 2, z >> 2, seed + 2, 0.12);
+  for (const x of [7, 30]) {
+    m.box(x, 0, 12, x + 3, 22, 15, beam);
+    m.box(x - 1, 0, 11, x + 4, 2, 16, stone);
+    m.box(x - 1, 17, 14, x + 4, 18, 16, IRON);
+  }
+  for (let x = 4; x < 36; x++) {
+    const sag = x > 13 && x < 27 ? 1 : 0;
+    m.box(x, 22 - sag, 11, x + 1, 26 - sag, 16, beam);
+  }
+  m.line(10, 17, 13, 14, 21, 13, TIMBER, 1);
+  m.line(29, 17, 13, 25, 21, 13, TIMBER, 1);
+  // Lagging laid over it to keep the loose rock back.
+  for (let x = 5; x < 35; x += 3) m.box(x, 26, 9 - (hash3(x, 1, seed, 9) > 0.5 ? 1 : 0), x + 2, 27, 15, J(PLANK[(x >> 1) % PLANK.length], x, 0, 0, 17, 0.09));
+  // A lamp on an iron hook.
+  m.box(32, 19, 16, 33, 20, 19, IRON);
+  m.box(31, 15, 17, 34, 18, 20, 0xffd070, 2);
+  m.box(31, 18, 17, 34, 19, 20, IRON);
+  // Rails on their sleepers, running out of the dark.
+  for (let z = 7; z < 26; z += 3) m.box(12, 0, z, 28, 1, z + 1, J(TIMBER, z, 0, 0, 4, 0.1));
+  for (const x of [15, 24]) m.box(x, 1, 7, x + 1, 2, 26, 0x6a6a70);
+  // Fallen stones at the foot of the brow.
+  for (let k = 0; k < 9; k++) {
+    const x = (k % 2 ? 34 : 3) + Math.round((hash3(k, 2, seed, 3) - 0.5) * 4);
+    const r = 1.4 + hash3(k, 4, seed, 3) * 1.3;
+    m.ellipsoid(x, 0.6, 13 + Math.round(hash3(k, 3, seed, 3) * 9), r, r * 0.8, r, J(rock, k, 0, 0, seed, 0.16));
+  }
+  return bundle([[m, 0.2, 20, 0, 15]]);
 }
 
 /** A straight stretch of mine rails `len` units long, along +z. */
@@ -275,26 +333,58 @@ export function buildScaffold(w = 8, h = 6) {
   return bundle([[m, S, W / 2, 0, 6]]);
 }
 
-/** A heap of ore or spoil, with glints of the ore's colour. */
-export function buildOrePile(ore = 0xd08a3a, seed = 1) {
-  const m = new VoxelModel(24, 12, 24);
-  m.ellipsoid(12, 0, 12, 11, 9, 10, (x, y, z) => (hash3(x, y, z, seed) > 0.82 ? ore : J(0x77726b, x, y, z, seed, 0.1)));
-  return bundle([[m, S, 12, 0, 12]]);
+/** A heap of broken spoil tipped from the carts: lumps of rock sliding to its foot, and the ore among them. */
+export function buildOrePile(ore = 0xd08a3a, seed = 1, rock = 0x77726b) {
+  const m = new VoxelModel(32, 18, 32);
+  const lump = (x, y, z, r, c) => m.ellipsoid(x, y, z, r, r * 0.82, r * 0.95, (a, b) => shade(c, b > y ? 1.1 : 0.88));
+  for (let k = 0; k < 44; k++) {
+    const a = k * 2.399 + seed;
+    const out = Math.sqrt((k + 0.5) / 44);
+    const r = 1.8 + hash3(k, seed, 1, 3) * 1.9;
+    const x = 16 + Math.cos(a) * out * 12.5;
+    const z = 16 + Math.sin(a) * out * 11.5;
+    const y = Math.max(0.5, (1 - out ** 1.25) * 11.5 - 1 + hash3(k, seed, 2, 3) * 1.5);
+    const isOre = hash3(k, seed, 5, 3) > 0.7;
+    lump(x, y, z, isOre ? r * 0.8 : r, isOre ? ore : shade(rock, 0.84 + hash3(k, seed, 4, 3) * 0.34));
+  }
+  return unseen(bundle([[m, 0.1875, 16, 0, 16]]));
 }
 
-/** A cluster of ore crystals breaking out of rock. */
-export function buildOreVein(ore = 0x6ad0ff, seed = 1) {
-  const m = new VoxelModel(18, 22, 18);
-  m.ellipsoid(9, 2, 9, 8, 6, 8, (x, y, z) => J(0x6b6762, x, y, z, seed, 0.08));
-  for (let k = 0; k < 5; k++) {
-    const a = hash3(k, seed, 1, 3) * Math.PI * 2;
-    const r = 2 + hash3(k, seed, 2, 3) * 4;
-    const x = 9 + Math.cos(a) * r;
-    const z = 9 + Math.sin(a) * r;
-    const h = 7 + Math.round(hash3(k, seed, 3, 3) * 10);
-    m.line(x, 3, z, x + Math.cos(a) * 3, 3 + h, z + Math.sin(a) * 3, ore, 2, true);
+/**
+ * Ore in the rock: a knuckle of the wall with the vein running through it aslant, thick here and pinched out there,
+ * bright where the picks have opened it, with a few points of crystal standing out of the seam.
+ */
+export function buildOreVein(ore = 0x6ad0ff, seed = 1, rock = 0x6b6762) {
+  const W = 25;
+  const H = 27;
+  const D = 16;
+  const m = new VoxelModel(W, H, D);
+  const slant = seed % 2 ? 0.62 : -0.5;
+  for (let x = 0; x < W; x++)
+    for (let y = 0; y < H; y++) {
+      const px = (x + 0.5 - W / 2) / (W / 2);
+      const py = (y + 0.5) / H;
+      const bulge = 1 - px * px - (py - 0.42) ** 2 * 2.1 - (hash3(x >> 2, y >> 2, seed, 3) - 0.5) * 0.42;
+      if (bulge <= 0) continue;
+      const deep = Math.max(2, Math.round(Math.sqrt(bulge) * (D - 4) - hash3(x >> 2, y >> 2, seed, 9) * 2.2));
+      const seam = Math.abs(y - H * 0.42 - (x - W / 2) * slant - Math.sin(x * 0.6 + seed) * 1.5);
+      const thick = 1.6 + Math.sin(x * 0.4 + seed * 2) * 1.1;
+      for (let z = 0; z < deep; z++) {
+        const face = z >= deep - 2;
+        if (face && seam < thick) m.set(x, y, z, shade(ore, seam < thick * 0.5 ? 1.06 : 0.78), seam < thick * 0.4 && hash3(x, y, 1, seed) > 0.6);
+        else m.set(x, y, z, lumps(rock, x, y, z, seed, 0.16));
+      }
+    }
+  for (let k = 0; k < 6; k++) {
+    const x = Math.round(4 + k * 3.1 + hash3(k, seed, 1, 3) * 1.6);
+    const y = H * 0.42 + (x - W / 2) * slant + (hash3(k, seed, 2, 3) - 0.5) * 3;
+    let z = D - 1;
+    while (z > 2 && !m.has(x, Math.round(y), z)) z--;
+    if (z <= 3) continue;
+    const reach = 2 + hash3(k, seed, 4, 3) * 2;
+    m.line(x, y, z - 1, x + (hash3(k, seed, 5, 3) - 0.5) * 3, y + 1 + hash3(k, seed, 6, 3) * 2, Math.min(D - 1, z + reach), shade(ore, 1.12), 1);
   }
-  return bundle([[m, S, 9, 0, 9]]);
+  return unseen(bundle([[m, 0.125, W / 2, 0, 4]]));
 }
 
 /* ------------------------------------------------------------ crossings and shores ------------------------------------------------------------ */
@@ -383,6 +473,9 @@ export function buildStack(stone = false) {
   return bundle([[m, S, 10, 0, 7]]);
 }
 
+/** The rock each canyon is cut in: its colour, and its ore's. */
+const ROCKS = { granite: [0x77736e, 0xb8c0d0, 0], basalt: [0x45434a, 0x8a4ad8, 1], red: [0xa8603c, 0xe08a3a, 2], ice: [0x8fa9bd, 0x9ae8ff, 3] };
+
 /** Every Casindora model, made once on first use. */
 let cache = null;
 export function casindoraModels() {
@@ -396,6 +489,8 @@ export function casindoraModels() {
     brazier: buildBrazier(),
     pillar: buildPillar(9),
     mineEntrance: buildMineEntrance(),
+    /** The adits, veins and spoil of each canyon, in its own rock. */
+    mines: Object.fromEntries(Object.entries(ROCKS).map(([rock, [color, ore, ci]]) => [rock, { entrance: buildMineEntrance(color, ci + 2), pile: buildOrePile(ore, ci + 1, color), veins: [ci + 1, ci + 2].map((s) => buildOreVein(ore, s, color)), gold: buildOreVein(0xf0c040, ci + 4, color) }])),
     rails: buildRails(8),
     carts: [0xd08a3a, 0x6ad0ff, 0x2a2a30, 0xd8d8e0].map((c) => buildMineCart(c)),
     crane: buildCrane(),

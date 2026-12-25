@@ -3,6 +3,7 @@ import { fbm, hash2, smoothstep, clamp, lerp } from '../engine/voxel.js';
 import { ZONE } from './terrain.js';
 import { CONTINENTS } from './continents.js';
 import { regionHeight } from './falenstineLand.js';
+import { characterCell } from './casindoraCharacter.js';
 import { CAS_FISH_SPOTS } from '../data/casindoraFishing.js';
 import { CANYONS, CAS_COLS, CAS_ORIGIN, CAS_REGION, CAS_ROWS, CAS_TILE, LAKES, LAVA_FLOWS, PADS, RIVERS, ROADS, SEA_LEVEL } from '../data/casindora.js';
 
@@ -1503,6 +1504,7 @@ export function* genCasTile(cx, cz, rowsPerSlice = 24) {
         skin[j].b *= lit;
       }
     }
+    if (z % (rowsPerSlice * 2) === rowsPerSlice * 2 - 1) yield z;
   }
   const N = T * T;
   const data = {
@@ -1523,7 +1525,7 @@ export function* genCasTile(cx, cz, rowsPerSlice = 24) {
     water: new Float32Array(N).fill(-99),
     /** What the water in a cell is: 0 none, 1 sea, 2 lake, 3 river. */
     kind: new Uint8Array(N),
-    /** The ground as it is drawn (landBlend.js): `top` and `tint` with the specks settled into patches. */
+    /** The ground as it is drawn (landBlend.js): the specks settled into patches, then each country's own look (casindoraCharacter.js). */
     drawn: { top: new Uint8Array(N), tint: new Float32Array(N * 3) },
   };
   const drawn = {};
@@ -1537,6 +1539,7 @@ export function* genCasTile(cx, cz, rowsPerSlice = 24) {
       const s = skin[j];
       const slope = s.slope;
       settle(skin, cells, Hm, w, j, drawn);
+      characterCell(drawn, s, g, c, h, X0 + x, Z0 + z);
       data.drawn.top[i] = drawn.tile;
       data.drawn.tint[i * 3] = drawn.r;
       data.drawn.tint[i * 3 + 1] = drawn.g;
@@ -1568,6 +1571,7 @@ export function* genCasTile(cx, cz, rowsPerSlice = 24) {
         data.kind[i] = 1;
       }
     }
+    if (z % (rowsPerSlice * 2) === rowsPerSlice * 2 - 1) yield z;
   }
   // The two rings of cells just outside, for the mesh's edge skirts and the ground's blend while a neighbour tile
   // is not built.
@@ -1581,6 +1585,7 @@ export function* genCasTile(cx, cz, rowsPerSlice = 24) {
       const h = Hm[j];
       const s = skin[j];
       settle(skin, cells, Hm, w, j, drawn);
+      characterCell(drawn, s, cells[j].g, cells[j].c, h, X0 + x, Z0 + z);
       const k = x + ',' + z;
       ring.set(k, h);
       at.set(k, rim.H.length);
