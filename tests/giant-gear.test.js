@@ -105,14 +105,14 @@ test('each den forges a one-handed blade, a dagger, a maul in one hand and in tw
   for (let i = 0; i < cyc.length; i++) assert.ok(gearById(magma[i]).item.dmg > gearById(cyc[i]).item.dmg, `${magma[i]} against ${cyc[i]}`);
 });
 
-test('recipes take only the den\'s own materials and smithed bars, and every piece a part of the boss or his herd', () => {
+test('recipes take only the den\'s own materials and smithed bars (plates and leather for light armor), and every piece a part of the boss or his herd', () => {
   for (const d of DENS) {
     assert.ok(MONSTER_SMITH[d.boss] > 0);
     for (const id of d.parts) assert.ok(MATERIALS[id], `${id} is a material`);
     const forged = GEAR.filter((g) => g.monster === d.boss && !g.found);
     assert.equal(forged.length, d.armor.length + 1 + Object.keys(d.weapons).length);
     for (const g of forged) {
-      for (const mat of Object.keys(g.recipe)) assert.ok(d.parts.includes(mat) || /_bar$/.test(mat), `${g.id} needs ${mat}`);
+      for (const mat of Object.keys(g.recipe)) assert.ok(d.parts.includes(mat) || (g.light ? /_(plate|leather)$/ : /_bar$/).test(mat), `${g.id} needs ${mat}`);
       assert.ok(Object.keys(g.recipe).some((mat) => d.parts.includes(mat)), `${g.id} takes a part from the den`);
       for (const n of Object.values(g.recipe)) assert.ok(Number.isInteger(n) && n > 0, g.id);
     }

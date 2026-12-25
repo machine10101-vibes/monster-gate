@@ -121,15 +121,19 @@ export const isLeatherwork = (g) => isLeatherGear(g) || isLightArmor(g);
 /** Leatherworking experience for making a piece: worth a little more than the leather in it. */
 export const craftLeatherXp = (unitXp, n) => Math.round(unitXp * n * 1.25);
 
-/** Defense by slot (helm, chest, arms, legs, boots) and the full set bonus of each cut, by hide. */
+/**
+ * Defense by slot (helm, chest, arms, legs, boots) and the full set bonus of each cut, by hide. No set in the game gives
+ * more than +10% ranged damage, and World 1 measures an honest hit by that (server/damageCheck.js), so the better
+ * Strider sets add critical chance instead of going past it.
+ */
 const WORTH = {
   cow: { def: [0, 1, 0, 1, 0], strider: { stamina: 8, ranged: 0.02 }, prowler: { stamina: 8, crit: 0.02 } },
   boar: { def: [1, 1, 0, 1, 1], strider: { stamina: 14, ranged: 0.03 }, prowler: { stamina: 14, crit: 0.03 } },
-  wolf: { def: [1, 2, 1, 2, 1], strider: { stamina: 24, ranged: 0.06 }, prowler: { stamina: 24, crit: 0.05 } },
-  croc: { def: [2, 4, 2, 3, 2], strider: { stamina: 38, ranged: 0.09 }, prowler: { stamina: 38, crit: 0.08 } },
-  rex: { def: [3, 7, 3, 5, 3], strider: { stamina: 56, ranged: 0.13 }, prowler: { stamina: 56, crit: 0.11 } },
-  giant: { def: [5, 9, 5, 7, 5], strider: { stamina: 78, ranged: 0.17 }, prowler: { stamina: 78, crit: 0.15 } },
-  hell: { def: [7, 12, 7, 9, 7], strider: { stamina: 100, ranged: 0.21 }, prowler: { stamina: 100, crit: 0.185 } },
+  wolf: { def: [1, 2, 1, 2, 1], strider: { stamina: 24, ranged: 0.05, crit: 0.01 }, prowler: { stamina: 24, crit: 0.05 } },
+  croc: { def: [2, 4, 2, 3, 2], strider: { stamina: 38, ranged: 0.06, crit: 0.03 }, prowler: { stamina: 38, crit: 0.08 } },
+  rex: { def: [3, 7, 3, 5, 3], strider: { stamina: 56, ranged: 0.08, crit: 0.05 }, prowler: { stamina: 56, crit: 0.11 } },
+  giant: { def: [5, 9, 5, 7, 5], strider: { stamina: 78, ranged: 0.09, crit: 0.07 }, prowler: { stamina: 78, crit: 0.15 } },
+  hell: { def: [6, 10, 6, 8, 6], strider: { stamina: 100, ranged: 0.1, crit: 0.1 }, prowler: { stamina: 100, crit: 0.185 } },
 };
 const DEF_AT = { helm: 0, chest: 1, arms: 2, legs: 3, boots: 4 };
 
@@ -230,11 +234,11 @@ const pctOf = (n) => Math.round(n * 1000) / 10;
 export const LEATHER_SETS = BLUEPRINTS.map((b) => {
   const s = WORTH[b.hide][b.cut];
   const c = CUTS[b.cut];
-  const perk = s.ranged ? `+${pctOf(s.ranged)}% ranged damage` : `+${pctOf(s.crit)}% critical chance`;
+  const perks = [`+${s.stamina} max stamina`, s.ranged && `+${pctOf(s.ranged)}% ranged damage`, s.crit && `+${pctOf(s.crit)}% critical chance`].filter(Boolean);
   const set = leatherSetId(b.hide, b.cut);
   return {
     id: set, name: `${HIDES[b.hide].word} ${c.name}`, role: c.role, stats: s, hide: b.hide, cut: b.cut,
-    bonus: `Full set: +${s.stamina} max stamina and ${perk}.`,
+    bonus: `Full set: ${perks.slice(0, -1).join(', ')} and ${perks.at(-1)}.`,
     blurb: `${CHEST_DESC[set]} Worn with ${HELM_DESC[set].charAt(0).toLowerCase()}${HELM_DESC[set].slice(1)} Tanned and stitched, not forged. A ${c.cls}'s set.`,
   };
 });

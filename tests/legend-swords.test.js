@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { isLeatherwork } from '../src/data/leather.js';
 import { GEAR, MATERIALS, dropsOf, forgeable, gearById, monsterBars, monsterBarCount, barMetalFor, monsterById, monsterForgeGroups } from '../src/data/catalog.js';
 import { GOODS } from '../src/data/gathering.js';
 import { METALS } from '../src/data/metals.js';
@@ -139,8 +140,8 @@ test('a hit with a legendary sword in hand rolls its proc at its own chance', ()
 });
 
 test('every forged piece of monster gear takes metal bars, of the metal its level can work', () => {
-  const monsterGear = GEAR.filter((g) => forgeable(g) && !isWovenGear(g) && g.monster !== 'smith');
-  assert.ok(monsterGear.length > 440);
+  const monsterGear = GEAR.filter((g) => forgeable(g) && !isWovenGear(g) && !isLeatherwork(g) && g.monster !== 'smith');
+  assert.ok(monsterGear.length > 320);
   const bars = new Set(METALS.map((m) => m.barId));
   for (const g of monsterGear) {
     const inRecipe = Object.keys(g.recipe).filter((id) => bars.has(id));

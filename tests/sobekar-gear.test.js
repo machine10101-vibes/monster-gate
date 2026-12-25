@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { LEATHER_IDS } from '../src/data/leather.js';
+import { plateIdFor } from '../src/data/plates.js';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MATERIAL_ORDER, MONSTERS, MONSTER_SMITH, WEAPON_ORDER, SETS as ALL_SETS, corePieces, dropsOf, gearById, setById, weapons, barMetalFor } from '../src/data/catalog.js';
@@ -54,9 +56,10 @@ test('a full weapon rack, a shield, a book and three armour sets are forged from
   for (const g of forged) {
     assert.ok(g.id.startsWith('sobek'), g.id);
     assert.ok(!g.found && Object.keys(g.recipe).length > 0, `${g.id} is crafted`);
-    const bar = barMetalFor(g.reqSmith).barId;
+    const metal = barMetalFor(g.reqSmith);
+    const bar = g.light ? plateIdFor(metal.id) : metal.barId;
     assert.ok(g.recipe[bar] > 0, `${g.id} takes ${bar}`);
-    for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat) || mat === bar, `${g.id} needs ${mat}`);
+    for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat) || mat === bar || (g.light && LEATHER_IDS.includes(mat)), `${g.id} needs ${mat}`);
     assert.ok(Object.keys(g.recipe).some((mat) => BOSS_PARTS.includes(mat)), `${g.id} takes a part of the boss`);
   }
   for (const id of SETS) {

@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { LEATHER_IDS } from '../src/data/leather.js';
+import { plateIdFor } from '../src/data/plates.js';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MATERIAL_ORDER, MONSTERS, WEAPON_ORDER, corePieces, dropsOf, gearById, setById, weapons, barMetalFor } from '../src/data/catalog.js';
@@ -43,17 +45,18 @@ test('Quagmaw and the Boglings drop parts with models', () => {
   assert.equal(MONSTERS.find((m) => m.id === 'bogling').level, 200);
 });
 
-test('a full weapon rack and three armour sets are forged from those parts and the bars for their level', () => {
+test('a full weapon rack and three armour sets are forged from those parts and the bars, or the leather and plates, for their level', () => {
   const types = new Set(weapons('quagmaw').map((g) => g.wtype));
   for (const t of WEAPON_ORDER.filter((w) => w !== 'twoaxe')) assert.ok(types.has(t), `a Quagmaw ${t}`);
   assert.ok(forged.length >= 11 + 1 + 16 + 1);
   for (const g of forged) {
     assert.ok(g.id.startsWith('quag'), g.id);
     assert.ok(crafted(g), `${g.id} is crafted`);
-    // Its own parts, and the metal bars every forged monster piece takes for its level.
-    const bar = barMetalFor(g.reqSmith).barId;
+    // Its own parts, and the metal every monster piece takes for its level: bars at the forge, or plates and leather for light armor.
+    const metal = barMetalFor(g.reqSmith);
+    const bar = g.light ? plateIdFor(metal.id) : metal.barId;
     assert.ok(g.recipe[bar] > 0, `${g.id} takes ${bar}`);
-    for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat) || mat === bar, `${g.id} needs ${mat}`);
+    for (const mat of Object.keys(g.recipe)) assert.ok(PARTS.includes(mat) || mat === bar || (g.light && LEATHER_IDS.includes(mat)), `${g.id} needs ${mat}`);
   }
   for (const id of SETS) {
     assert.ok(setById(id), id);

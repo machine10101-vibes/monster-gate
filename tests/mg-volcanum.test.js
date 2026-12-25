@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { LEATHER_IDS } from '../src/data/leather.js';
+import { plateIdFor } from '../src/data/plates.js';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { VoxelModel, VOXEL_GLOW } from '../src/engine/voxel.js';
@@ -34,7 +36,9 @@ test('Volcanum drops forge a full weapon and armor set above dusk', () => {
   assert.ok(gear.length >= 20, `expected a full set, got ${gear.length}`);
   for (const g of gear) {
     assert.ok(g.recipe, g.id);
-    for (const part of Object.keys(g.recipe)) assert.ok(ids.has(part) || part === barMetalFor(g.reqSmith).barId, `${g.id} uses ${part}`);
+    const metal = barMetalFor(g.reqSmith);
+    const bought = g.light ? [plateIdFor(metal.id), ...LEATHER_IDS] : [metal.barId];
+    for (const part of Object.keys(g.recipe)) assert.ok(ids.has(part) || bought.includes(part), `${g.id} uses ${part}`);
   }
   for (const id of HELD) {
     const g = gearById(id);

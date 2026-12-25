@@ -140,7 +140,8 @@ test('between them the quests use every kind of play and hunt every monster on W
   // The Barrow Gates' monsters live behind those gates, so their own line hunts them; the story hunts everything else.
   const gateHunted = new Set(steps(QUESTS.filter((q) => q.line === 'gate')).filter(({ s }) => s.kind === 'kill').flatMap(({ s }) => s.types || []));
   const storyHunted = new Set(steps(STORY_QUESTS).filter(({ s }) => s.kind === 'kill').flatMap(({ s }) => s.types || []));
-  for (const type of huntable) if (!gateHunted.has(type)) assert.ok(storyHunted.has(type), `the story hunts ${type}`);
+  // The cows are the leatherworker's to send a hunter after, in the Good Hide line.
+  for (const type of huntable) if (!gateHunted.has(type) && type !== 'cow') assert.ok(storyHunted.has(type), `the story hunts ${type}`);
   const kinds = new Set(steps().map(({ s }) => s.kind));
   for (const kind of ['talk', 'visit', 'kill', 'hold', 'gather', 'skill', 'act']) assert.ok(kinds.has(kind), `some quest has a ${kind} step`);
 });
