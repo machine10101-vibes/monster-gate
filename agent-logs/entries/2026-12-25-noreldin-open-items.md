@@ -53,4 +53,7 @@ Sheer steps of 1.5 or more in open country, before to after: Darkbough 279 to 80
 
 ## Release status
 
-- Not merged or published. `server/roam-spots.js` changed, so a release needs a World 1 deploy.
+- PR #906 merged 2026-12-25T02:30Z as `be4ac0cf`; its checks (`test-and-build`, `verify`) passed.
+- Site: Pages run on `be4ac0cf` passed, `https://monstergate.online/version.json` reads `be4ac0c`.
+- World 1: `server/roam-spots.js` changed, so it was deployed (`dep-dcmtijcipgvc73ahnul0`, live 02:49Z, no players on it at the time). `/healthz` reads `be4ac0cf`.
+- No database or edge function changed.
