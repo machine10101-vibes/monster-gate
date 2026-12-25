@@ -22,6 +22,7 @@ Layouts, footprints, `src/data` and `server/` are untouched. Nothing about how a
 
 - `npm run build`: passed.
 - `npm test`, in four parts, on the final code: 3,582 passed, 0 failed.
+- After merging main (mounts, #911): build passed; `npm test` 3,584 passed, 0 failed; persistence 62 passed; server smoke and browser smoke passed.
 - `npm run test:persistence`: 62 passed, 0 failed.
 - `node server/scripts/smoke.mjs`: passed (two clients, moves and chat in step).
 - Browser smoke against a build (attack, evade, death, village talk, quest progress): passed.
