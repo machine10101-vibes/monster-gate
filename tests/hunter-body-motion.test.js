@@ -187,3 +187,39 @@ test('two screens showing the same hunter give them the same habits', () => {
   assert.ok(Math.abs(a.model.head.rotation.y - b.model.head.rotation.y) < 1e-9);
   assert.ok(Math.abs(a.model.head.rotation.x - b.model.head.rotation.x) < 1e-9);
 });
+
+test('bare skin has its voxel steps taken out; what is worn keeps its edges', () => {
+  // How far the surface stands off the voxel lattice it was built on, by the colour of the surface.
+  const offGrid = (g, isSkin) => {
+    let moved = 0;
+    let all = 0;
+    g.traverse((o) => {
+      const p = o.isMesh && o.geometry.attributes.position;
+      const c = o.isMesh && o.geometry.attributes.color;
+      if (!p || !c) return;
+      for (let i = 0; i < p.count; i++) {
+        const skin = c.getX(i) > c.getY(i) * 1.25 && c.getY(i) > c.getZ(i) * 1.25 && c.getX(i) > 0.3;
+        if (skin !== isSkin) continue;
+        all++;
+        const off = (v) => Math.abs(v / (S / 2) - Math.round(v / (S / 2)));
+        if (off(p.getX(i)) > 0.02 || off(p.getY(i)) > 0.02 || off(p.getZ(i)) > 0.02) moved++;
+      }
+    });
+    return all ? moved / all : 0;
+  };
+  const bare = buildHumanoid({ hd: true, style: 'real', kit: 'warrior', armor: {}, skin: 0xd8a070, hair: 0x3a281c, hairStyle: 'bald' });
+  assert.ok(offGrid(bare.head, true) > 0.25, `a bare head is rounded (${offGrid(bare.head, true).toFixed(2)} of its corners moved)`);
+  const steel = buildHumanoid({ hd: true, style: 'real', kit: 'warrior', armor: { helm: 'steel', chest: 'steel', arms: 'steel', legs: 'steel', boots: 'steel' }, skin: 0xd8a070, hair: 0x3a281c });
+  for (const part of ['torso', 'armR', 'legL']) assert.ok(offGrid(steel[part], false) < 0.01, `steel on the ${part} keeps its edges (${offGrid(steel[part], false).toFixed(3)})`);
+  // No seam opens: corners that shared a place still share one.
+  let mesh = null;
+  bare.head.traverse((o) => { if (!mesh && o.isMesh) mesh = o; });
+  const p = mesh.geometry.attributes.position;
+  const seen = new Map();
+  for (let i = 0; i < p.count; i++) {
+    const k = `${Math.round(p.getX(i) / (S / 2))},${Math.round(p.getY(i) / (S / 2))},${Math.round(p.getZ(i) / (S / 2))}`;
+    const at = seen.get(k);
+    if (!at) seen.set(k, [p.getX(i), p.getY(i), p.getZ(i)]);
+    else assert.ok(Math.abs(at[0] - p.getX(i)) + Math.abs(at[1] - p.getY(i)) + Math.abs(at[2] - p.getZ(i)) < 1e-6, 'corners that met still meet');
+  }
+});

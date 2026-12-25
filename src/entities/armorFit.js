@@ -810,6 +810,67 @@ export function softenNormals(geometry, D, { sx, sy, sz }, ox, oy, oz, size, k =
 }
 
 /**
+ * Take the steps out of a sculpted surface. Every corner of the mesh is moved along the slope of the mass around it
+ * (`D`: density(R, 1)) to where that mass is half full, so a cheek built as a flight of one-voxel stairs becomes the
+ * slope it stands for, with the same triangles. Corners that share a place move together, so no seam opens; a part
+ * one voxel thick has no slope to follow and is left as it is, and so are fine points. `most` is the furthest a corner
+ * goes, in voxels. With `only` (a test of a voxel's colour), a corner moves only where everything that meets at it
+ * passes: bare skin is rounded, and the plates, studs and stitching worn next to it keep their edges.
+ */
+export function relaxSurface(geometry, D, { sx, sy, sz, data }, ox, oy, oz, size, wide = D, only = null, most = 0.48) {
+  if (!geometry) return;
+  const pos = geometry.attributes.position.array;
+  const xy = sx * sy;
+  const at = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz ? 0 : D[x + sx * y + xy * z]);
+  const mass = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz ? 0 : wide[x + sx * y + xy * z]);
+  for (let i = 0; i < pos.length; i += 3) {
+    const cx = Math.round(pos[i] / size + ox);
+    const cy = Math.round(pos[i + 1] / size + oy);
+    const cz = Math.round(pos[i + 2] / size + oz);
+    if (only) {
+      let all = true;
+      for (let k = 0; k < 8 && all; k++) {
+        const x = cx - (k & 1);
+        const y = cy - ((k >> 1) & 1);
+        const z = cz - (k >> 2);
+        if (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz) continue;
+        const v = data[x + sx * y + xy * z];
+        if (v && !only(v & 0xffffff)) all = false;
+      }
+      if (!all) continue;
+    }
+    // The eight voxels that meet at this corner.
+    const a = at(cx - 1, cy - 1, cz - 1);
+    const b = at(cx, cy - 1, cz - 1);
+    const c = at(cx - 1, cy, cz - 1);
+    const d = at(cx, cy, cz - 1);
+    const e = at(cx - 1, cy - 1, cz);
+    const f = at(cx, cy - 1, cz);
+    const g = at(cx - 1, cy, cz);
+    const h = at(cx, cy, cz);
+    const here = (a + b + c + d + e + f + g + h) / 8;
+    // Down the slope of the mass: from full toward empty, in density per voxel.
+    const gx = (a + c + e + g - b - d - f - h) / 4;
+    const gy = (a + b + e + f - c - d - g - h) / 4;
+    const gz = (a + b + c + d - e - f - g - h) / 4;
+    const l = Math.hypot(gx, gy, gz);
+    if (l < 0.12) continue;
+    // A step on a broad slope has the body's mass behind it and goes all the way; the tip of a nose or the rim of an
+    // ear has little around it (`wide`: density(R), over a wider reach) and keeps the shape it was given.
+    const round = (mass(cx - 1, cy - 1, cz - 1) + mass(cx, cy - 1, cz - 1) + mass(cx - 1, cy, cz - 1) + mass(cx, cy, cz - 1) +
+      mass(cx - 1, cy - 1, cz) + mass(cx, cy - 1, cz) + mass(cx - 1, cy, cz) + mass(cx, cy, cz)) / 8;
+    const keep = Math.max(0, Math.min(1, (round - 0.15) / 0.07));
+    const far = Math.max(-most, Math.min(most, (here - 0.5) / l)) * keep;
+    pos[i] += (gx / l) * far * size;
+    pos[i + 1] += (gy / l) * far * size;
+    pos[i + 2] += (gz / l) * far * size;
+  }
+  geometry.attributes.position.needsUpdate = true;
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+}
+
+/**
  * The cloth worn under a piece: a dark, quiet shade of the piece's own colours for the gaps its plates leave, so no odd
  * garment shows through at an elbow or a side seam. Null where the design leaves the garment under it in plain view
  * (over `most` of the surface between rows y0 and y1), which is then part of the look.
