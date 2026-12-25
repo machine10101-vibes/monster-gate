@@ -28,9 +28,10 @@
     shadow, as armoured parts already were;
   - `relaxSurface` (new, `armorFit.js`) moves every mesh corner that lies on the hunter's own skin along the slope
     of the mass around it to where that mass is half full, which turns a flight of one-voxel stairs into the slope
-    it stands for. Corners that share a place move together (no seams). Fine points (nose, ears: little mass around
-    them) and everything worn keep their edges: tried on everything first, and it frayed the trim of the steel set
-    (iteration 2 below).
+    it stands for. Corners that share a place move together (no seams). It is for skin only (face, scalp, neck,
+    hands, bare limbs, bare or under an open helm): hair and everything worn keep their edges, fine features are
+    shaved less than they are filled, and the nose is left out altogether (`fineFeatures`, `hunterHead.js`). Each of
+    those limits is there because the wider version looked worse (failures 4, 5 and 9 below).
   - A real 2x voxel pass was not done: it is four times the triangles per hunter (about 100k → 400k).
 
 ### Movement (`src/entities/player.js`, `hunterIdle.js`)
@@ -40,6 +41,8 @@ Other players are drawn by a real `Player` (`RemoteHunter`), so all of this show
 - **A carried weapon rides steady.** A sword, one-handed hammer, dagger or wand in the fist is fixed to the forearm,
   which swings; the blade waved through 0.96 rad a stride at a walk and 1.08 at a run. The wrist now gives as the arm
   swings (`wristGive`, read from the arm as it is this frame): 0.11 and 0.13 rad. The weapon arm swings 0.7 as far.
+  Blades held up at guard (the starter blade, relics, grand weapons: `BLADES`) have their own carriage and get the
+  same give: 0.31 / 0.45 rad → 0.19 / 0.18.
 - **Arms at a run.** The elbows fold at a run, which left the forearm hanging and the upper arm pointing back (up to
   1.55 rad behind the body). The forearms now come up in front as the elbows fold (`tuck`): at most about 0.93.
 - **Head.** It followed 45% of the shoulders' counter-turn: 0.23 rad of yaw a stride at a walk, 0.32 at a run. The
@@ -48,7 +51,8 @@ Other players are drawn by a real `Player` (`RemoteHunter`), so all of this show
 - **Standing.** The head swept left and right on a sine and never nodded. It now uses `IdleLife` (the idle already
   written for the character screen): glances that go somewhere and rest, nods, a tipped head, breathing in the
   chest and shoulders, the odd shoulder roll or neck stretch. Only at ease (`calm`): not in a swing, a cast, behind
-  a shield or in the saddle, and with a monster within 8 m the eyes stay on it. The rhythm is seeded from the
+  a shield or in the saddle, and with a monster within 8 m the eyes stay on it. The breath stays out of a swing
+  altogether (`easy`). The rhythm is seeded from the
   hunter's look and class, so the same hunter has the same habits on every screen (the moment-to-moment glance is
   not synchronised between clients; it carries no game state).
 
@@ -60,7 +64,8 @@ Other players are drawn by a real `Player` (`RemoteHunter`), so all of this show
 | Triangles, bare / steel / budgecloth | 105,840 / 127,068 / 165,248 | 106,704 / 127,336 / 165,656 |
 | Carried sword pitch over a stride, walk / run | 0.96 / 1.08 rad | 0.11 / 0.13 rad |
 | Head yaw over a stride, walk / run | 0.23 / 0.32 rad | 0.04 / 0.08 rad |
-| Upper arm furthest back at a run | 1.55 rad | under 1.0 rad |
+| Upper arm furthest back at a run (iron sword / starter blade) | 1.55 / 1.55 rad | 1.13 / 1.13 rad |
+| Starter blade pitch over a stride, walk / run | 0.31 / 0.45 rad | 0.19 / 0.18 rad |
 | Standing 12 s: head pitch / roll span | 0 / 0 | 0.40 / 0.08 rad |
 
 Build time per hunter is in the verification section.
@@ -72,6 +77,11 @@ Build time per hunter is in the verification section.
 - `motion.mjs`: `node agent-logs/hunter-body/motion.mjs <out-dir> [weapon] [idle|walk|run|all]` — film strips of the
   real Player with the numbers above.
 - `buildtime.mjs`: `node agent-logs/hunter-body/buildtime.mjs <checkout>` — build time and triangles.
+- `carry.mjs`: `node agent-logs/hunter-body/carry.mjs <checkout> <held,...>` — weapon, arms and head over a stride at
+  a walk, a run and a sprint, with the tests' own driver.
+- `world1.mjs`: `ROOT=<checkout> OUT=<dir> node agent-logs/hunter-body/world1.mjs` — two hunters on a local World 1;
+  each screen's view of the other, standing and running. About nine minutes here: with two software-rendered
+  browsers the hunters take three to five minutes to come online.
 
 ## Failures
 
@@ -108,6 +118,60 @@ Build time per hunter is in the verification section.
 6. **A full test run was started while I was still changing `humanoid.js`.** Its result would not have described the
    final code; stopped it (exit 144, my own stop) and ran it again after the last commit.
 
+7. **Full suite, first run on the finished code: 3,783 pass, 1 fail.** `tests/weapon-rig.test.js` "back carry and
+   wrist grips stay aligned across the weapon catalog": `sandwormhammer_twohand step 3 support gap 0.060`. Root
+   cause: on main the far hand of a two-handed swing already sits 0.4 mm inside the test's 6 cm limit (0.0596); the
+   new breathing lifted the shoulders 0.5 mm in the middle of a swing. First attempt (chest lean and girdle lift out
+   of a swing) did not move it; logging every gap over 4.5 cm on main and here showed all of them 0.5 mm wider, which
+   pointed at the two lines left (`armRz/armLz` and `m.upper.position.y`). With all four out of a swing (`easy`) the
+   gaps are main's to four decimals. Passed.
+8. **The two-client check failed twice before it ran.** First with no output inside 285 s, then with
+   `page.waitForFunction: Timeout 240000ms exceeded` at the wait for "online". Root cause: I had left out three steps
+   of the login the Glassfall check uses (unfreeze saves, `sessionOnly = false`, the session token set again after
+   entering the world), and two software-rendered browsers need 150 to 330 s to come online here, more than one
+   foreground command allows. Fix: the steps restored, progress marks added, run in the background.
+9. **The two-client check then failed on the game**: `running, an upper arm goes 1.53 rad back on the own screen`
+   (1.47 on the other). Root cause: a new hunter carries the starter blade, which is on `BLADES`; I had left that
+   carriage out of both the run tuck and the wrist give, and my tests only carried iron weapons. Fix: the free arm
+   tucks beside a guarded blade and the blade gets the wrist give; `blade` added to both tests. Rerun: 0 problems
+   (1.11 on the runner's own screen).
+10. **Step removal, iterations 3 to 6** (the limit for one problem). On the report's close-ups the hair fringe had
+    grown small spikes and the nose was a thin point in profile. (3) skin only on the bare head as well: hair clean.
+    (4) a wider guard ramp: no visible change to the nose. (5) shave less than fill near fine features (`keep³`):
+    still a beak; a zoom showed the tip itself was untouched and everything round it had receded. (6) the nose left
+    out by where it is (`fineFeatures`): the nose is the stepped nose it was, in a smooth face. Stopped there.
+11. **A slip of my own**: one verification command set its output folder inside the first of three background
+    groups only, so the persistence, smoke and quest logs were written as `/v-pers.log`, `/v-smoke.log` and
+    `/v-quest.log` at the container's root. Their results were read from there. Removing them was refused by the
+    command safety check (a path at `/`), so they are still there; the container is temporary.
+
 ## Verification
 
-See the end of this file (filled in when the runs finish).
+All on the final commit unless said.
+
+| Check | Result |
+|---|---|
+| Whole suite (`tests/` and `server/tests/`, 89 parallel groups) | 3,784 pass, 0 fail |
+| `npm run build` | built |
+| `npm run test:persistence` | 62 pass, 0 fail (run one commit before the last two; nothing they touch is in it) |
+| `node server/scripts/smoke.mjs` | `smoke ok: two clients … move + chat in sync, /healthz ok` (same commit as above) |
+| `node tests/quest-check.mjs` | exit 0 (same commit as above) |
+| Armour sheets on the new body: iron, steel, holyset, magmaset, budgecloth, noviceleather | 6 sets, 0 page errors, 141,451 triangles on average; steel and budgecloth looked at: they fit, helms sit on the smaller head |
+| Body sheets: warrior, bald warrior, mithril, mage | 0 page errors |
+| Two hunters on a local World 1 (`world1.mjs`) | see below |
+
+Build time for one hunter (median of 7, `buildtime.mjs`), before → after: bare 166 → 283 ms, steel 211 → 233 ms,
+budgecloth 278 → 367 ms. It is paid once when a hunter appears or changes gear, not every frame; the bare hunter
+pays most because all of it now takes the fitted path and its skin is smoothed. Triangles are within 1% of before,
+so the cost of drawing a hunter each frame is unchanged; frames a second were not measured in a browser here (the
+browsers in this container draw in software, which says nothing about a player's machine).
+
+Two hunters on a local World 1, each screen asked what it shows of both: the same body on both screens (126,884
+triangles, head at the same height and scale); standing, the watched hunter's head moves (yaw 0.33, pitch 0.31 rad
+over 8 s) and the shoulders breathe on the other player's screen as on its own; running, the other screen sees the
+run with the arm no further back than the runner's own screen shows. 0 problems, 0 page errors. Pictures:
+`agent-logs/hunter-body/two-*.jpg`. What is not the same on both screens, by design: the moment a hunter glances or
+nods (each screen runs the idle from the same seed but its own clock).
+
+Not checked: production World 1 (nothing in `server/` or `src/data` changed, so there is nothing to deploy); other
+races' or monsters' bodies (only `hd` + `real` hunters take the new path); the look on a phone-sized screen.

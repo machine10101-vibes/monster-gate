@@ -93,9 +93,38 @@ test('a hunter with no armour on is built on the same human shape as one in a fu
   for (const kit of ['warrior', 'mage', 'ranger']) {
     const bare = buildHumanoid({ hd: true, style: 'real', kit, armor: {} });
     for (const part of ['torso', 'armR', 'legL']) assert.ok(smooth(bare[part] || bare.upper) > 0.3, `${kit} ${part} is lit as a curve`);
-    // Waisted: the chest is wider than the body is deep, and the shoulders no wider than a person's.
+    // The trunk stands up to the limbs beside it, inside the frame the carry bounds are built on.
+    bare.root.updateMatrixWorld(true);
+    const across = (group, y0, y1) => {
+      let lo = Infinity;
+      let hi = -Infinity;
+      const v = new THREE.Vector3();
+      group.traverse((o) => {
+        const pos = o.isMesh && o.geometry.attributes.position;
+        if (!pos) return;
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+          if (v.y < y0 || v.y > y1) continue;
+          lo = Math.min(lo, v.x);
+          hi = Math.max(hi, v.x);
+        }
+      });
+      return [lo, hi];
+    };
+    const wide = (group, y0, y1) => { const [lo, hi] = across(group, y0, y1); return hi - lo; };
     const t = size(bare.torso);
-    assert.ok(t.x <= 15 * S && t.x >= 12 * S, `${kit} shoulders ${t.x / S}`);
+    assert.ok(t.x <= 16.5 * S && t.x >= 15 * S, `${kit} trunk is ${t.x / S} voxels wide`);
+    const hip = bare.legL.getWorldPosition(new THREE.Vector3()).y;
+    const waist = wide(bare.torso, hip + 0.2, hip + 0.3);
+    assert.ok(waist >= 12.5 * S, `${kit} waist is ${(waist / S).toFixed(1)} voxels wide`);
+    const chest = wide(bare.torso, hip + 0.4, hip + 0.46);
+    assert.ok(chest >= 14.5 * S && chest > waist, `${kit} chest is ${(chest / S).toFixed(1)} voxels wide over a waist of ${(waist / S).toFixed(1)}`);
+    // The legs grow out of the pelvis: it is nearly as wide as the two thighs it stands on, which do not stick out
+    // from under it.
+    const pelvis = wide(bare.torso, hip - 0.08, hip + 0.1);
+    const thighs = Math.max(across(bare.legL, hip - 0.16, hip - 0.1)[1], across(bare.legR, hip - 0.16, hip - 0.1)[1]) -
+      Math.min(across(bare.legL, hip - 0.16, hip - 0.1)[0], across(bare.legR, hip - 0.16, hip - 0.1)[0]);
+    assert.ok(pelvis > thighs * 0.84, `${kit} pelvis is ${(pelvis / S).toFixed(1)} voxels wide over thighs that span ${(thighs / S).toFixed(1)}`);
   }
 });
 

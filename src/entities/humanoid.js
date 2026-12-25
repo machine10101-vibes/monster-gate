@@ -380,7 +380,7 @@ export function buildHumanoid(o = {}) {
       for (let x = 6; x < 20; x++) for (let y = ty(1); y < ty(4); y++) if ([13, 14].some((z) => T.has(x, y, z) && T.data[T.idx(x, y, z)] !== tSnap[T.idx(x, y, z)])) girt++;
       const belted = girt > 10;
       realTorso(N, ty, under === null ? c : { ...c, tunic: under, ownTunic: c.tunic, sash: belted ? shade(under, 1.25) : undefined, beltTone: belted ? shade(under, 0.8) : undefined, cowlTone: collar > 120 ? shade(under, 0.7) : undefined }, seed, !!c.armor?.chest);
-      const R = fitTorso(T, tSnap, refine(N), OY, REAL.chestSqueeze, shade(under ?? c.tunic, 0.6));
+      const R = fitTorso(T, tSnap, refine(N), OY, c.armor?.chest ? REAL.chestSqueeze : REAL.bareSqueeze, shade(under ?? c.tunic, 0.6), !c.armor?.chest);
       seats.torso = {
         now: { M: R, f: 2, row0: OY },
         was: () => {
@@ -840,7 +840,7 @@ export function buildHumanoid(o = {}) {
           const pants = c.armor?.legs ? underTone(L, lSnap, 12, 26) : null;
           const boots = c.armor?.boots ? underTone(L, lSnap, 1, 9) : null;
           const N = realLeg(side, { ...c, pants: pants ?? c.pants, boots: boots ?? c.boots }, seed, { legs: !!c.armor?.legs, boots: !!c.armor?.boots });
-          const R = fitLeg(L, lSnap, refine(N), side, LEG_MAP);
+          const R = fitLeg(L, lSnap, refine(N), side, LEG_MAP, !c.armor?.legs);
           if (side > 0) seats.legR = {
             now: { M: R, f: 2, row0: 0 },
             was: () => {

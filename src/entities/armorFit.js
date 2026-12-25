@@ -95,7 +95,7 @@ class Fit {
 const ramp = (a, b, t) => (t <= a ? 0 : t >= b ? 1 : (t - a) / (b - a));
 
 /** Chest: square shoulders that slope from the neck, a full chest, a drawn-in waist, hips. Rows count from the belt. */
-const TORSO = new Fit({
+const TORSO_SHAPE = {
   cx: 13, cz: 9, hw: 7.8, hd: 5, p: 2.7, rows: [-16, 40, 40],
   // Hips, a waist drawn in under the ribs, a chest that fills out to the shoulders: the pectorals stand forward over
   // a flatter belly, the back hollows at the loins and rounds over the seat and the shoulder blades.
@@ -105,6 +105,19 @@ const TORSO = new Fit({
   // The yoke slopes down to the shoulders; the breast only a little and over its whole height, so that a gem or a star
   // under the collar keeps its shape.
   lift: (x, y, z) => Math.max(ramp(12.5, 17, y) * Math.max(0, Math.abs(x) - 3.4) * 0.55, ramp(6, 17, y) * Math.min(1.4, Math.max(0, Math.abs(z) - 2.6) * 0.6)),
+};
+const TORSO = new Fit(TORSO_SHAPE);
+/**
+ * The trunk with nothing worn over it. The curves above leave room for plate; a bare trunk drawn by them is a size too
+ * small between its own shoulders and thighs. This one fills its block: a full chest, a waist that is drawn in but
+ * not pinched, and a skirt as wide as its belt.
+ */
+const TORSO_BARE = new Fit({
+  ...TORSO_SHAPE,
+  // The body under it is already painted with a waist and a chest; these only round it.
+  out: [[-14, 1], [-3, 1], [-0.5, 0.97], [3.5, 0.97], [5.5, 1.06], [9, 1.07], [12.5, 1.07], [15, 1.07]],
+  front: [[-14, 1], [-3, 0.98], [1, 0.97], [6, 0.96], [9, 0.98], [12, 1.01], [14.5, 1], [17, 0.9], [19, 0.86]],
+  back: [[-14, 1.03], [-5, 1.04], [-2, 1.01], [1, 0.97], [5, 0.94], [8, 0.96], [12, 1.02], [15, 1], [18, 0.88]],
 });
 
 /** Arm: a wrist, a forearm fullest under the elbow, a slimmer elbow, the biceps, and the round of the shoulder. */
@@ -127,7 +140,7 @@ const ARM_BARE = new Fit({
 });
 
 /** Leg: a rounded boot with a lower toe, a slim ankle, the calf behind, the knee before, a thigh that fills out. */
-const LEG = new Fit({
+const LEG_SHAPE = {
   cx: 6.5, cz: 6.5, hw: 3.9, hd: 3.9, p: 2.6, rows: [0, 35, 35],
   z0: [[0, 7.6], [3.5, 7.4], [6, 6.5]],
   out: [[0, 0.98], [3.5, 0.95], [5, 0.82], [8, 0.9], [11, 0.98], [13.5, 0.87], [15.5, 0.9], [18, 0.95], [23, 1.02], [29, 1.02], [32, 0.9], [35, 0.62]],
@@ -135,7 +148,17 @@ const LEG = new Fit({
   back: [[0, 0.97], [3.5, 0.92], [5, 0.76], [8, 0.95], [10.5, 1.08], [13, 0.92], [15, 0.8], [18, 0.9], [23, 1.02], [28, 1.04], [31, 0.9], [35, 0.6]],
   inner: { at: 3, k: [[0, 0.96], [5, 0.88], [10, 0.94], [15, 0.9], [23, 0.96], [35, 0.96]] },
   lift: (x, y, z) => (y < 6 ? 0.16 * y * ramp(3.2, 7, z) : 0),
+};
+const LEG = new Fit(LEG_SHAPE);
+/**
+ * A leg with no armour on the thigh: its outside comes in a little over the last rows up to the hip, so the thigh
+ * runs up under the tunic's skirt and does not stand out from beneath it.
+ */
+const LEG_BARE = new Fit({
+  ...LEG_SHAPE,
+  out: [...LEG_SHAPE.out.filter(([y]) => y < 22), [22, 1.02], [26, 0.95], [29, 0.9], [32, 0.86], [35, 0.62]],
 });
+
 
 /** Helm: in to the skull at the sides, a rounded back, the brow and the crown domed, the jaw drawn in. Rows from the chin. */
 const HEAD = new Fit({
@@ -355,10 +378,10 @@ export function tieLoose(M, before, most = 4) {
 const changed = (M, before) => (i) => M.data[i] !== before[i];
 
 /** A chest piece `T` painted over `before`, with the refined human torso `B`; `oy` is the row of the belt. */
-export function fitTorso(T, before, B, oy, squeeze, lining = 0x1c1612) {
+export function fitTorso(T, before, B, oy, squeeze, lining = 0x1c1612, bare = false) {
   tieLoose(T, before);
   const E = fineArmor(T, changed(T, before));
-  const R = layOut(`torso ${squeeze}`, TORSO, B, E, (q, w) => {
+  const R = layOut(`torso ${squeeze}${bare ? ' bare' : ''}`, bare ? TORSO_BARE : TORSO, B, E, (q, w) => {
     w[0] = 13 + (q[0] - 13) / squeeze;
     w[1] = q[1];
     w[2] = q[2];
@@ -408,11 +431,11 @@ export function fitArm(A, before, B, side, map, bareHand) {
   }, { flip: side < 0 });
 }
 
-export function fitLeg(L, before, B, side, map) {
+export function fitLeg(L, before, B, side, map, bare = false) {
   tieLoose(L, before);
   const E = fineArmor(L, changed(L, before));
   const row = rowMap(map);
-  return layOut(`leg ${side}`, LEG, B, E, (q, w) => {
+  return layOut(`leg ${side}${bare ? ' bare' : ''}`, bare ? LEG_BARE : LEG, B, E, (q, w) => {
     w[0] = q[0];
     w[1] = row(q[1]);
     w[2] = q[2];

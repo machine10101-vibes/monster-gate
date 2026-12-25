@@ -16,6 +16,8 @@ export const REAL = {
   legX: 4.9,
   legInner: 3,
   chestSqueeze: 0.84,
+  // With no cuirass over it the trunk is not drawn in to make room for one: it has to stand up to the arms and legs.
+  bareSqueeze: 1,
   arm: { rows: 34, top: 26, elbow: 14, wrist: 7 },
   leg: { rows: 35, top: 29, knee: 15, ankle: 4 },
 };
@@ -115,7 +117,8 @@ export function realTorso(T, ty, c, seed, armored) {
   const cloth = (x, y, z) => shade(J(c.tunic, x, y, z, seed, 0.07), (y + (x >> 1)) % 3 === 0 ? 0.91 : 1);
   const prof = (y) => {
     if (y < hem) return null;
-    if (y < 0) return [7.2 + (mage ? Math.min(1, -y * 0.2) : 0), 4 + (mage ? Math.min(0.6, -y * 0.12) : 0)];
+    // Worn with nothing over it, a tunic's skirt hangs outside the thighs it covers, as wide as the belt above it.
+    if (y < 0) return [(mage || armored ? 7.2 : 8) + (mage ? Math.min(1, -y * 0.2) : 0), 4 + (mage ? Math.min(0.6, -y * 0.12) : 0)];
     if (y < 4) return [7, 3.8];
     if (y < 9) return [5.8 + Math.abs(y - 6) * 0.12, 3.5];
     if (y < 14) return [6 + (y - 9) * 0.16, 3.9];
