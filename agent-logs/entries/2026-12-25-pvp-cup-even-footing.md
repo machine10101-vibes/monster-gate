@@ -41,8 +41,9 @@ Champions against champions on even footing, a hunter who fights like an "easy",
 
 ## Checks
 
-- `npm run build`, `npm run test:persistence` (62 passed, 0 failed) and `node server/scripts/smoke.mjs` passed. After them came three small changes to the page (who even footing is for, a colour, a test).
-- All of `npm test`, in four parts at once: running as this is written. The core game in a browser: not run yet.
+- All of `npm test`, in four parts at once, on the finished code: 3,813 passed, 0 failed (1,152 + 823 + 945 + 893).
+- `npm run build` passed on the finished code. `npm run test:persistence` (62 passed, 0 failed) and `node server/scripts/smoke.mjs` passed before three last small changes to the page (who even footing is for, a colour, a test); nothing on World 1 or in the saves changed after them.
+- The core game in a real browser: walking, evading, striking, falling and coming back, and Mira's quest in the village. Passed.
 - New tests: `server/tests/pvp-even.test.js`, `server/tests/pvp-cup.test.js`, `tests/coliseum-cup.test.js`.
 - Real browsers on a local World 1 with a Cup every few minutes, desktop and phone (pictures in `agent-logs/pvp-cup/`):
   - a duel on even footing between level 22 and level 71: 410 health each, and 230 and 720 again afterwards;
@@ -70,4 +71,4 @@ Champions against champions on even footing, a hunter who fights like an "easy",
 
 ## Release
 
-Not released. World 1 has to be started anew for this (`server/` and shared `src/data` changed) and the site published.
+On the branch `claude/nice-gates-cvllk8`, not merged, waiting for the owner's word. World 1 has to be started anew for this (`server/` and shared `src/data` changed) and the site published.
