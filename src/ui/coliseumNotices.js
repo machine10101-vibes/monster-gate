@@ -1,5 +1,7 @@
 import { rankProgress } from '../data/combatPoints.js';
+import { PVP_LEVEL } from '../data/pvpTiers.js';
 import { writePvpPref } from '../systems/pvpPrefs.js';
+import { begunLine } from './coliseumWatch.js';
 import { className, clock, el, esc, mmss, put, text } from './coliseumBits.js';
 
 /** What a call to arms says: who is waiting, and for how many. */
@@ -21,11 +23,15 @@ export function mountNotices(root, coliseum, press, boardOpen) {
   const call = el('col-notice', `<div><b data-title></b><span data-line></span></div>
     <div class="col-row"><button type="button" class="col-btn" data-join>Sign up</button><button type="button" class="col-btn quiet" data-no>Not now</button></div>
     <button type="button" class="col-link" data-mute>Stop telling me</button>`);
+  const begun = el('col-notice', `<div><b data-title></b><span data-line></span></div>
+    <div class="col-row"><button type="button" class="col-btn" data-see>Watch</button><button type="button" class="col-btn quiet" data-no>Not now</button></div>
+    <button type="button" class="col-link" data-mute>Stop telling me</button>`);
+  begun.setAttribute('role', 'status');
   const duel = el('col-notice duel', `<small>You are challenged</small><div class="who" data-who></div><p>A friendly duel. No points at stake.</p>
     <div class="col-row"><button type="button" class="col-btn" data-yes>Fight</button><button type="button" class="col-btn quiet" data-no>Not now</button></div><i class="col-fuse"><em></em></i>`);
   duel.setAttribute('role', 'alertdialog');
   call.setAttribute('role', 'status');
-  stack.append(pill, asked, call, duel);
+  stack.append(pill, asked, call, begun, duel);
   root.append(stack);
   press(pill.querySelector('[data-off]'), () => mmo.sendPvp('pvp_cancel'));
   press(pill.querySelector('[data-practise]'), () => mmo.showPvpPanel({ away: true, tab: 'practice' }));
@@ -36,8 +42,11 @@ export function mountNotices(root, coliseum, press, boardOpen) {
     if (mode) mmo.queuePvp(mode);
   });
   press(call.querySelector('[data-no]'), () => coliseum.dropCall());
-  press(call.querySelector('[data-mute]'), () => {
+  press(begun.querySelector('[data-see]'), () => coliseum.spectate(coliseum.begun?.id));
+  press(begun.querySelector('[data-no]'), () => coliseum.dropBegun());
+  for (const n of [call, begun]) press(n.querySelector('[data-mute]'), () => {
     coliseum.dropCall();
+    coliseum.dropBegun();
     mmo.sendPvpPrefs(writePvpPref('calls', false));
     coliseum.game?.hud?.toast?.('No more calls. Turn them back on at the Colosseum board.', 2800);
   });
@@ -45,17 +54,17 @@ export function mountNotices(root, coliseum, press, boardOpen) {
   press(duel.querySelector('[data-no]'), () => coliseum.answerChallenge(false));
 
   return {
-    get busy() { return !!(coliseum.call || coliseum.challenged || coliseum.challenging); },
+    get busy() { return !!(coliseum.call || coliseum.begun || coliseum.challenged || coliseum.challenging); },
     paint() {
       const t = clock();
       const { queue, call: c, challenged: d, challenging: a } = coliseum;
       // Practice is not so solemn that nothing may be said through it.
-      const practising = !!coliseum.match?.practice;
+      const practising = !!coliseum.match?.practice || !!coliseum.match?.watching;
       const quiet = !!(coliseum.offer || (coliseum.match && !practising));
       stack.classList.toggle('aside', practising);
       const onList = !!queue && !quiet && !boardOpen();
       pill.classList.toggle('on', onList);
-      pill.querySelector('[data-practise]').hidden = practising || !mmo.pvpPractice;
+      pill.querySelector('[data-practise]').hidden = practising || coliseum.level < PVP_LEVEL || !mmo.pvpPractice;
       if (onList) text(pill.querySelector('[data-text]'), `Colosseum ${queue.mode} · ${Math.min(queue.waiting || queue.size, queue.needed)} of ${queue.needed} · ${mmss(t - queue.since)}`);
       asked.classList.toggle('on', !!a && !quiet);
       if (a) text(asked.querySelector('[data-text]'), `Waiting for ${a.name} to answer · ${mmss(a.until - t)}`);
@@ -67,6 +76,14 @@ export function mountNotices(root, coliseum, press, boardOpen) {
         const say = callLine(c);
         text(call.querySelector('[data-title]'), say.title);
         text(call.querySelector('[data-line]'), say.line);
+      }
+      if (coliseum.begun && t > coliseum.begun.until) coliseum.begun = null;
+      const on = !!coliseum.begun && !calling && !coliseum.match && !coliseum.offer && !d && !boardOpen() && !coliseum.game?.hud?.panelOpen;
+      begun.classList.toggle('on', on);
+      if (on) {
+        const say = begunLine(coliseum.begun);
+        text(begun.querySelector('[data-title]'), say.title);
+        text(begun.querySelector('[data-line]'), say.line);
       }
       duel.classList.toggle('on', !!d && !quiet);
       if (d) {

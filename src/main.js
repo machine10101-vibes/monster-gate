@@ -7326,7 +7326,10 @@ class Game {
     c.freeDist += (c.targetFreeDist - c.freeDist) * k(9);
     // Arrive at first person exactly rather than easing past the eyes.
     if (c.targetFreeDist <= FREE_CAM.firstPerson && c.freeDist < 1.4) c.freeDist = c.targetFreeDist;
-    const pose = freeCameraPose(P, c.yaw, c.freePitch, c.freeDist, (x, z) => this.world.heightAt(x, z));
+    // From the stands of the Colosseum: never inside somebody's head, and further back the more there is to see.
+    const stands = this.mmo?.coliseum;
+    const dist = stands?.spectating ? Math.max(7, c.freeDist) * stands.draw : c.freeDist;
+    const pose = freeCameraPose(P, c.yaw, c.freePitch, dist, (x, z) => this.world.heightAt(x, z));
     let { x, y, z } = pose.position;
     if (!pose.firstPerson) {
       if (this.world.realm === 'cave' && y < 8.2) y = 8.2;
@@ -7396,7 +7399,7 @@ class Game {
     const pitch = c.pitch + this.forestAmt * 0.36 + (inTown ? 0.14 : 0) - (inArena ? 0.2 : 0);
     const cp = Math.cos(pitch);
     const sp = Math.sin(pitch);
-    const wanted = c.dist * (1 + this.forestAmt * 0.12 + (inTown ? 0.08 : 0) + (inArena ? 0.12 : 0) + lift * 0.2);
+    const wanted = c.dist * (1 + this.forestAmt * 0.12 + (inTown ? 0.08 : 0) + (inArena ? 0.12 : 0) + lift * 0.2) * (inArena ? this.mmo?.coliseum?.draw || 1 : 1);
     const dist = cameraClearDist(c.look, c.yaw, pitch, wanted, (x, z) => this.world.heightAt(x, z));
     const cx = c.look.x + Math.sin(c.yaw) * cp * dist;
     const cz = c.look.z + Math.cos(c.yaw) * cp * dist;

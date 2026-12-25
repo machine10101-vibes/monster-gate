@@ -101,6 +101,8 @@ export class ArenaCaster {
   hidden(id) {
     const f = this.coliseum.fighter(id);
     if (!f || f.team === this.coliseum.match.team || !this.has(id, 'hide', 'dance')) return false;
+    // From the stands nobody is near enough to see through it.
+    if (this.coliseum.spectating) return true;
     const at = this.coliseum.whereIs(id);
     const p = this.game?.player?.pos;
     return !!at && !!p && Math.hypot(at.x - p.x, at.z - p.z) > SEEN_WITHIN;

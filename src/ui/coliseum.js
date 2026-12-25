@@ -10,11 +10,14 @@ import { mountNotices } from './coliseumNotices.js';
 import { championLook, mountPractice, practiceName } from './coliseumPractice.js';
 import { gauntletName, gauntletResult, mountGauntlet } from './coliseumGauntlet.js';
 import { championById } from '../data/champions.js';
-import { championMark, powerIcon, stateIcon } from './coliseumIcons.js';
+import { championMark, eyeIcon, powerIcon, stateIcon } from './coliseumIcons.js';
 import { SHRINE_POWERS } from '../data/arenaSkills.js';
 import { BOARDS, battlesHtml, standingsHtml } from './coliseumRecord.js';
 import { paintHunterPortrait } from './hunterPortrait.js';
 import { mountVale } from './vale.js';
+import { eyesHtml, eyesTitle, kindName, mountStands, mountWatch, youngHtml } from './coliseumWatch.js';
+import { mountStory } from './coliseumStory.js';
+import { keyFor } from './firstRun.js';
 
 export { mmss, put } from './coliseumBits.js';
 /** How long the last blow is looked at before the results come up over it. */
@@ -47,7 +50,7 @@ export function signUpState(event, { me, party, queue, connected, dead, level } 
 }
 
 /** What kind of match it is, in a word or two. */
-export const matchName = (m) => (m.gauntlet ? gauntletName(m.gauntlet) : m.practice ? practiceName(m.practice) : m.friendly ? 'Friendly duel' : m.mode);
+export const matchName = (m) => (m.kind === 'show' ? `${kindName(m)} · ${m.mode}` : m.gauntlet ? gauntletName(m.gauntlet) : m.practice ? practiceName(m.practice) : m.friendly ? 'Friendly duel' : m.mode);
 
 /** How a match ended, in one line. */
 export function endLine(result) {
@@ -93,6 +96,14 @@ export function againState(match, { me, party } = {}) {
   return { ok: state.ok, label: 'Fight again', note: state.ok ? '' : state.note };
 }
 
+/** The same for whoever only watched: another of the champions' bouts, or word that they will see it if these fight on. */
+export function seenState(match) {
+  if (match.kind === 'show') return { ok: true, label: 'Watch another bout', note: '' };
+  const again = match.result?.again;
+  const names = [...match.fighters.values()].filter((f) => again?.ids?.includes(f.id)).map((f) => f.name);
+  return { ok: false, label: '', note: match.kind === 'ranked' || again?.gone ? '' : names.length ? `${names.join(' and ')} would fight again.` : 'If they fight again, you will see it.' };
+}
+
 /**
  * Everything the Colosseum puts on the screen: the sign-up board, the ready check, the coliseum's name as a match
  * begins, both teams' health through it, and how it went.
@@ -115,9 +126,10 @@ export function mountColiseum(coliseum) {
         <div><small>Hunter against hunter</small><h2>Gilantre Colosseum</h2></div>
         <div class="col-points" data-points></div>
       </header>
-      <nav class="col-tabs" role="tablist" data-tabs>${[['fight', 'Sign up'], ['gauntlet', 'Gauntlet'], ['practice', 'Practice'], ['vale', 'Glassfall Vale'], ['standings', 'Standings'], ['battles', 'My battles']].map(([id, label]) => `<button type="button" role="tab" data-tab="${id}">${label}</button>`).join('')}</nav>
+      <nav class="col-tabs" role="tablist" data-tabs>${[['fight', 'Sign up'], ['gauntlet', 'Gauntlet'], ['practice', 'Practice'], ['watch', 'Watch'], ['vale', 'Glassfall Vale'], ['standings', 'Standings'], ['battles', 'My battles']].map(([id, label]) => `<button type="button" role="tab" data-tab="${id}">${label}</button>`).join('')}</nav>
       <div class="col-page" data-page="gauntlet"><div class="col-scroll" data-gauntlet></div></div>
       <div class="col-page" data-page="practice" data-practice></div>
+      <div class="col-page" data-page="watch"><div class="col-scroll" data-watch-page></div></div>
       <div class="col-page vale-page" data-page="vale" data-vale></div>
       <div class="col-page" data-page="standings"><div class="col-chips" role="group" aria-label="Which standings">${BOARDS.map((b) => `<button type="button" data-ladder="${b.id}">${b.label}</button>`).join('')}</div><div class="col-scroll" data-standings></div></div>
       <div class="col-page" data-page="battles"><div class="col-scroll" data-battles></div></div>
@@ -134,12 +146,14 @@ export function mountColiseum(coliseum) {
       </div>
       <div class="col-status" data-status aria-live="polite"></div>
       <button type="button" class="col-lone" data-page="fight" data-lone>${championMark({ champion: true })}<span></span><em></em></button>
+      <button type="button" class="col-lone" data-page="fight" data-young>${eyeIcon()}<span>${youngHtml}</span><em>Watch</em></button>
       <div class="col-grounds" data-page="fight"><small>The ground is drawn at random when the match is made</small>
         <div>${ARENAS.map((a) => `<figure title="${esc(a.line)}"><img src="${picture(a.id)}" alt="" loading="lazy" draggable="false"><figcaption>${esc(a.name)}</figcaption></figure>`).join('')}</div>
       </div>
       <div class="col-hears" data-page="fight" data-hears>
-        <label><input type="checkbox" data-pref="calls"> Tell me when a hunter is waiting for an opponent</label>
+        <label><input type="checkbox" data-pref="calls"> Tell me when a hunter waits for an opponent, or a match begins</label>
         <label><input type="checkbox" data-pref="duels"> Let hunters challenge me to a duel</label>
+        <label data-watched><input type="checkbox" data-pref="watched"> Let hunters watch my matches</label>
       </div>
       <footer class="col-rules" data-page="fight"><span>The last team standing wins Combat Points, which set your Hunter rank.</span><span>Class skills work on the sand; potions and talents do not. First to a waking shrine takes its power.</span><button type="button" class="col-link" data-manage-team>Manage your party</button></footer>
     </div>`, 'section');
@@ -167,6 +181,8 @@ export function mountColiseum(coliseum) {
   press(q('[data-lone]'), () => show(mmo.pvpGauntlet ? 'gauntlet' : 'practice'));
   const practice = mountPractice(q('[data-practice]'), coliseum, press);
   const gauntlet = mountGauntlet(q('[data-gauntlet]'), coliseum, press, () => { ladder = 'gauntlet'; show('standings'); });
+  press(q('[data-young]'), () => show('watch'));
+  const seeing = mountWatch(q('[data-watch-page]'), coliseum, press);
   // Glassfall Vale, the battlefield: its muster on this board, and its own tally, map and results in a battle.
   const vale = mountVale(root, coliseum, press, q('[data-vale]'));
   for (const b of board.querySelectorAll('[data-ladder]')) press(b, () => { ladder = b.dataset.ladder; show('standings'); });
@@ -184,16 +200,19 @@ export function mountColiseum(coliseum) {
     // Nor does one from before the vale have a muster.
     const field = !!mmo.you?.pvp_field;
     const runs = !!mmo.pvpGauntlet;
+    const looks = !!mmo.pvpWatch;
     const level = coliseum.level;
     if (!runs && ladder === 'gauntlet') ladder = 'all';
-    if (!more || (tab === 'gauntlet' && !runs) || (tab === 'practice' && !champions) || (tab === 'vale' && !field)) tab = 'fight';
+    if (!more || (tab === 'gauntlet' && !runs) || (tab === 'practice' && !champions) || (tab === 'watch' && !looks) || (tab === 'vale' && !field)) tab = 'fight';
     q('[data-tabs]').hidden = !more;
-    for (const b of board.querySelectorAll('[data-tab]')) { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', String(b.dataset.tab === tab)); b.hidden = (b.dataset.tab === 'practice' && !champions) || (b.dataset.tab === 'gauntlet' && !runs) || (b.dataset.tab === 'vale' && !field); }
-    for (const p of board.querySelectorAll('[data-page]')) p.hidden = p.dataset.page !== tab || (!more && p.hasAttribute('data-hears')) || ((!champions || !!coliseum.queue || level < PVP_LEVEL) && p.hasAttribute('data-lone'));
+    for (const b of board.querySelectorAll('[data-tab]')) { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', String(b.dataset.tab === tab)); b.hidden = (b.dataset.tab === 'practice' && !champions) || (b.dataset.tab === 'gauntlet' && !runs) || (b.dataset.tab === 'watch' && !looks) || (b.dataset.tab === 'vale' && !field); }
+    for (const p of board.querySelectorAll('[data-page]')) p.hidden = p.dataset.page !== tab || (!more && p.hasAttribute('data-hears')) || ((!champions || !!coliseum.queue || level < PVP_LEVEL) && p.hasAttribute('data-lone')) || (!(looks && level < PVP_LEVEL) && p.hasAttribute('data-young'));
+    q('[data-watched]').hidden = !looks;
     put(q('[data-lone] span'), `<b>Nobody about?</b> ${runs ? 'Run the Gauntlet: ten champions in a row, the same ten for every hunter this week.' : "The Colosseum's champions will fight you now, at your own level."}`);
     text(q('[data-lone] em'), runs ? 'Gauntlet' : 'Practice');
     if (tab === 'practice') practice.paint();
     if (tab === 'gauntlet') gauntlet.paint();
+    if (tab === 'watch') seeing.paint();
     if (tab === 'vale') vale.paintPage();
     if (tab === 'standings') {
       if (t - askedLadder > STANDINGS_EVERY_MS) {
@@ -326,12 +345,13 @@ export function mountColiseum(coliseum) {
   /* ------------------------------------------------ the battle ------------------------------------------------ */
 
   const hud = el('col-hud', `<div class="col-team t0"></div>
-      <div class="col-clock"><b data-clock></b><small><span data-under></span><span data-ground></span></small><button type="button" class="col-flag" data-leave>Leave</button></div>
+      <div class="col-clock"><b data-clock></b><small><span data-under></span><span data-ground></span></small><em class="col-eyes" data-eyes></em><button type="button" class="col-flag" data-leave>Leave</button></div>
       <div class="col-team t1"></div>`);
   const feed = el('col-feed');
   const battle = mountBattle(root, coliseum);
   const foot = el('col-foot', '<button type="button" class="col-btn quiet" data-watch="-1" aria-label="Watch the one before">‹</button><span data-say></span><button type="button" class="col-btn quiet" data-watch="1" aria-label="Watch the next">›</button><button type="button" class="col-btn quiet" data-results>Results</button><button type="button" class="col-btn quiet" data-leave>Leave the arena</button>');
   root.append(hud, feed, foot);
+  const stands = mountStands(root, coliseum, press);
   let sure = 0;
   press(foot.querySelector('[data-results]'), () => coliseum.hideResults(false));
   for (const b of foot.querySelectorAll('[data-watch]')) press(b, () => coliseum.watch(null, Number(b.dataset.watch)));
@@ -344,7 +364,7 @@ export function mountColiseum(coliseum) {
     const m = coliseum.match;
     const me = coliseum.fighter(coliseum.me);
     // Walking out on a match that is still open is a loss: ask once.
-    if (m && !m.result && !me?.out && clock() > sure) {
+    if (m && !m.result && !m.watching && !me?.out && clock() > sure) {
       sure = clock() + 4000;
       paint();
       return;
@@ -361,6 +381,7 @@ export function mountColiseum(coliseum) {
     const on = !!m && t > m.startsAt - REVEAL_LEAVES_MS && (!m.result || coliseum.resultsHidden || t - m.result.at <= RESULTS_AFTER_MS);
     root.classList.toggle('fighting', on);
     battle.paint(on);
+    stands.paint(on);
     vale.paintHud(on);
     if (!m) { hudFor = ''; return; }
     if (hudFor !== m.id) {
@@ -405,13 +426,16 @@ export function mountColiseum(coliseum) {
     hud.querySelector('.col-clock').classList.toggle('hot', m.sudden || toSudden < 30000);
     text(hud.querySelector('[data-under]'), m.gauntlet ? `Bout ${m.gauntlet.n} of ${m.gauntlet.of}` : `${coliseum.standing(0)} v ${coliseum.standing(1)}`);
     text(hud.querySelector('[data-ground]'), ` · ${m.name}`);
+    const eyes = hud.querySelector('[data-eyes]');
+    if (put(eyes, eyesHtml(m.watchers))) eyes.title = m.watchers ? eyesTitle(m.watchers) : '';
     put(feed, m.feed.filter((r) => t - r.at < 6500).map((r) => (r.kind === 'kill'
       ? `<p>${r.by ? `<b class="t${r.by.team}">${esc(r.by.name)}</b><i class="${r.ranged ? 'shot' : 'cut'}"></i>` : '<b>The sand</b><i class="cut"></i>'}<b class="t${r.who.team}">${esc(r.who.name)}</b>${r.how ? `<small>${esc(r.how)}</small>` : ''}</p>`
+      : r.kind === 'cheer' ? `<p class="cheer">${esc(r.who.name)} cheers for <b class="t${r.who.team}">${TEAM_NAMES[r.who.team]}</b></p>`
       : r.kind === 'shrine' ? `<p>${powerIcon(r.power)}<b class="t${r.who.team}">${esc(r.who.name)}</b> took the ${esc(SHRINE_POWERS[r.power].name)}</p>`
       : `<p><b class="t${r.who.team}">${esc(r.who.name)}</b> ${r.kind === 'away' ? 'lost their connection' : r.kind === 'back' ? 'is back' : 'left the arena'}</p>`)).join(''));
     const me = coliseum.fighter(coliseum.me);
     for (const b of foot.querySelectorAll('[data-watch]')) b.hidden = !watched || coliseum.mates().length < 2;
-    text(foot.querySelector('[data-say]'), m.result || m.field ? '' : me?.out ? (watched ? `You have fallen. Watching ${watched.name}.` : 'You have fallen. Your team fights on.') : t < sure ? (m.gauntlet ? 'Leaving now ends your run.' : m.practice ? 'Leaving now ends your practice.' : m.friendly ? 'Leaving now ends the duel.' : 'Leaving now counts as a loss.') : '');
+    text(foot.querySelector('[data-say]'), m.result || m.field || m.watching ? '' : me?.out ? (watched ? `You have fallen. Watching ${watched.name}.` : 'You have fallen. Your team fights on.') : t < sure ? (m.gauntlet ? 'Leaving now ends your run.' : m.practice ? 'Leaving now ends your practice.' : m.friendly ? 'Leaving now ends the duel.' : 'Leaving now counts as a loss.') : '');
     foot.classList.toggle('loud', m.result ? coliseum.resultsHidden : !m.field && (!!me?.out || t < sure));
     foot.querySelector('[data-results]').hidden = !m.result;
     text(foot.querySelector('[data-leave]'), !m.result && !me?.out && t < sure ? 'Leave anyway' : 'Leave the arena');
@@ -454,14 +478,16 @@ export function mountColiseum(coliseum) {
       const team = (T) => `<tbody class="t${T.team}"><tr class="col-team-row"><th colspan="${m.friendly ? 11 : 12}"><b>${T.name}</b><span>${T.won ? 'Last standing' : 'Defeated'}</span></th></tr>${T.fighters.map((f) => `
         <tr class="${f.id === coliseum.me ? 'me' : ''}${f.standing ? '' : ' fell'}"><th data-id="${esc(f.id)}"><div class="col-face"></div><div><b>${championMark(f)}${esc(f.name)}</b><small>Level ${f.level | 0} ${esc(className(f.cls))}${f.left ? ' · left early' : ''}</small></div>${f.mvp ? '<i class="col-mvp">MVP</i>' : ''}</th>
         ${cell('Kills', f.kills)}${cell('Assists', f.assists)}${cell('Damage', num(f.dealt))}${cell('Taken', num(f.taken))}${cell('Hits', `${f.hits}/${f.strikes} <small>${pct(f.hits, f.strikes)}</small>`)}${cell('Skills', f.casts | 0)}${cell('Healed', num(f.healed || 0))}${cell('Shrines', f.shrines | 0)}${cell('Evades', f.evades)}${cell('Survived', f.standing ? 'Standing' : mmss(f.survived_ms))}${m.friendly ? '' : cell('Points', change(f))}</tr>`).join('')}</tbody>`;
-      results.innerHTML = `<div class="col-shade"></div><div class="col-card wide ${r.won ? 'won' : 'lost'}${r.fighters.length > 4 ? ' full' : ''}" role="dialog" aria-label="Battle results">
-        <header class="col-verdict"><img src="${picture(m.arena)}" alt=""><div><small>${esc(matchName(m))} · ${esc(m.name)} · ${mmss(r.duration_ms)}</small><h1>${r.gauntlet?.won >= r.gauntlet?.of ? 'Gauntlet beaten' : r.won ? 'Victory' : 'Defeat'}</h1><p>${esc(endLine(r))}</p></div></header>
-        ${r.gauntlet ? gauntletResult(r.gauntlet) : m.friendly ? `<p class="col-fun">${m.practice ? 'Practice against the Colosseum\'s champions. No Combat Points won or lost.' : 'A duel for its own sake. Nobody won or lost Combat Points.'}</p>` : mine ? `<section class="col-award${rose ? (gain >= 0 ? ' rose' : ' dropped') : ''}"><span class="col-rank r-${after.letter}">${after.letter}</span><div><b class="col-gain ${gain >= 0 ? 'up' : 'down'}">${gain >= 0 ? '+' : ''}${gain} Combat Points</b><i class="col-bar"><em style="width:${((rose ? (gain >= 0 ? 0 : 1) : before.into) * 100).toFixed(1)}%"></em></i><small>${rose ? `${gain >= 0 ? 'You rose to' : 'You fell to'} rank ${after.letter}. ` : ''}${num(mine.points)} points${after.next ? `, ${num(after.left)} to rank ${after.next}` : ', the highest rank'}</small></div></section>` : ''}
+      results.innerHTML = `<div class="col-shade"></div><div class="col-card wide ${r.won || m.watching ? 'won' : 'lost'}${r.fighters.length > 4 ? ' full' : ''}" role="dialog" aria-label="Battle results">
+        <header class="col-verdict"><img src="${picture(m.arena)}" alt=""><div><small>${esc(matchName(m))} · ${esc(m.name)} · ${mmss(r.duration_ms)}</small><h1${m.watching ? ` class="t${r.winner}"` : ''}>${m.watching ? `${TEAM_NAMES[r.winner]} wins` : r.gauntlet?.won >= r.gauntlet?.of ? 'Gauntlet beaten' : r.won ? 'Victory' : 'Defeat'}</h1><p>${esc(endLine(r))}</p></div></header>
+        ${m.watching ? '' : r.gauntlet ? gauntletResult(r.gauntlet) : m.friendly ? `<p class="col-fun">${m.practice ? 'Practice against the Colosseum\'s champions. No Combat Points won or lost.' : 'A duel for its own sake. Nobody won or lost Combat Points.'}</p>` : mine ? `<section class="col-award${rose ? (gain >= 0 ? ' rose' : ' dropped') : ''}"><span class="col-rank r-${after.letter}">${after.letter}</span><div><b class="col-gain ${gain >= 0 ? 'up' : 'down'}">${gain >= 0 ? '+' : ''}${gain} Combat Points</b><i class="col-bar"><em style="width:${((rose ? (gain >= 0 ? 0 : 1) : before.into) * 100).toFixed(1)}%"></em></i><small>${rose ? `${gain >= 0 ? 'You rose to' : 'You fell to'} rank ${after.letter}. ` : ''}${num(mine.points)} points${after.next ? `, ${num(after.left)} to rank ${after.next}` : ', the highest rank'}</small></div></section>` : ''}
         <div class="col-table"><table><thead><tr><th>Hunter</th><th>Kills</th><th>Assists</th><th>Damage</th><th>Taken</th><th>Hits</th><th>Skills</th><th>Healed</th><th>Shrines</th><th>Evades</th><th>Survived</th>${m.friendly ? '' : '<th>Points</th>'}</tr></thead>${resultTeams(r).map(team).join('')}</table></div>
         <footer class="col-row"><span class="col-again" data-again-note></span><button type="button" class="col-btn quiet big" data-look>Look round the arena</button><button type="button" class="col-btn quiet big" data-again></button><button type="button" class="col-btn big" data-leave>Leave Arena</button></footer></div>`;
+      const story = mountStory(r, { me: m.watching ? null : coliseum.me, press, keys: { evade: coliseum.game?.input?.touch ? 'the evade button' : keyFor(coliseum.game, 'evade', 'Space'), strike: coliseum.game?.input?.touch ? 'the sword button' : keyFor(coliseum.game, 'attack', 'J') } });
+      if (story) results.querySelector('.col-table').append(story);
       for (const f of r.fighters) portrait(results.querySelector(`[data-id="${CSS.escape(f.id)}"] .col-face`), f);
       press(results.querySelector('[data-leave]'), () => mmo.sendPvp('pvp_leave'));
-      press(results.querySelector('[data-again]'), () => mmo.sendPvp('pvp_again'));
+      press(results.querySelector('[data-again]'), () => (m.watching ? coliseum.spectate() : mmo.sendPvp('pvp_again')));
       press(results.querySelector('[data-look]'), () => coliseum.hideResults(true));
       for (const b of results.querySelectorAll('[data-wear]')) press(b, () => { if (coliseum.wearTitle(b.dataset.wear)) { b.disabled = true; text(b, 'Worn'); } });
       setTimeout(() => { const bar = results.querySelector('.col-award .col-bar em'); if (bar) bar.style.width = `${(after.into * 100).toFixed(1)}%`; }, 500);
@@ -470,16 +496,16 @@ export function mountColiseum(coliseum) {
       results.querySelector(r.gauntlet ? '[data-again]' : '[data-leave]').focus?.({ preventScroll: true });
     }
     if (on) {
-      const again = againState(m, { me: coliseum.me, party: mmo.party });
+      const again = m.watching ? seenState(m) : againState(m, { me: coliseum.me, party: mmo.party });
       const btn = results.querySelector('[data-again]');
       text(btn, again.label);
-      btn.hidden = !mmo.pvpDuels;
+      btn.hidden = !mmo.pvpDuels || !again.label;
       btn.disabled = !again.ok;
       btn.classList.toggle('called', m.friendly && again.ok && !!again.note);
-      btn.classList.toggle('quiet', !m.practice);
+      btn.classList.toggle('quiet', !m.practice || (m.watching && m.kind !== 'show'));
       text(results.querySelector('[data-again-note]'), mmo.pvpDuels ? again.note : '');
     }
-    if (on) text(results.querySelector('[data-leave]'), `Leave Arena (${Math.max(0, Math.ceil((r.exitAt - clock()) / 1000))})`);
+    if (on) text(results.querySelector('[data-leave]'), `${m.watching ? 'Leave' : 'Leave Arena'} (${Math.max(0, Math.ceil((r.exitAt - clock()) / 1000))})`);
   };
 
   /* ------------------------------------------------ ------------------------------------------------ */
@@ -509,6 +535,7 @@ export function mountColiseum(coliseum) {
     frame() { battle.frame(); vale.frame(); },
     dispose() {
       clearInterval(timer);
+      stands.dispose();
       root.remove();
     },
   };

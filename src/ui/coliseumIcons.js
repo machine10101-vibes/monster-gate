@@ -22,6 +22,11 @@ const FLASK = ['...###...', '....-....', '...#.#...', '...#.#...', '..#...#..', 
 const FANG = ['##.....##', '#+#...#+#', '#+#...#+#', '.##...##.', '.##...##.', '..#...#..', '..-...-..', '.........', '....+....'];
 const HELM = ['...###...', '..#++##..', '.#+####-.', '.#+####-.', '.#-----#.', '.##-#-##.', '.##-#-#-.', '.##-#-#-.', '..#...-..'];
 
+const ARROW = ['......+##', '......-##', '.....#-.+', '....#+...', '...#+....', '#.#+.....', '##+......', '.##......', '###......'];
+const PAW = ['.........', '..#...#..', '.+#...+#.', '.##.#.##.', '#..###..#', '+#+####+#', '..#####..', '..##-##..', '..-...-..'];
+const EYE = ['.........', '..#####..', '.#+++++#.', '#++###++#', '#++#-#++#', '#++###++#', '.#+++++#.', '..#####..', '.........'];
+const GLASS = ['#########', '.#+++++#.', '..#+++#..', '...#+#...', '....#....', '...#+#...', '..#.+.#..', '.#.+++.#.', '#########'];
+
 const CROWN = ['.........', '#...+...#', '#...#...#', '##.+##.##', '#+#+##+##', '#++####-#', '.#+###--.', '.#######.', '.-------.'];
 
 const SIGNS = {
@@ -59,6 +64,11 @@ function draw([rows, color]) {
   return url;
 }
 const image = (sign, cls) => `<img class="col-ic${cls ? ` ${cls}` : ''}" src="${draw(sign)}" alt="" draggable="false">`;
+/** What a wound came of, where it was no skill (server/pvp.js sourceOf). */
+const WOUNDS = { weapon: [SWORD, '#e2dccb'], shot: [ARROW, '#e8c98a'], pet: [PAW, '#d8a468'], sudden: [GLASS, '#ff8a5c'] };
+export const woundIcon = (k, cls = '') => (WOUNDS[k] ? image(WOUNDS[k], cls) : '');
+/** Somebody is watching. */
+export const eyeIcon = () => image([EYE, '#ffe9b8'], 'col-eye');
 /** By a champion's name, so nobody takes them for another hunter. */
 export const championMark = (f) => (f?.champion ? image([CROWN, '#ffcf4a'], 'col-champ').replace('alt=""', 'alt="Champion" title="One of the Colosseum\'s champions"') : '');
 export const stateIcon = (kind, cls = '') => (SIGNS[kind] ? image(SIGNS[kind], cls) : '');
