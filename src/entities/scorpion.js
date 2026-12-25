@@ -61,7 +61,7 @@ export function buildDesertScorpion() {
     root, body, mat, tris: scorpionForm().tris,
     parts: { body, back, hind, tail, sting, fangs, arms, legs: legs.map((l) => l.hip), hips: legs.map((l) => l.coxa), strikers: [{ node: sting, kind: 'tail' }, ...arms.map((a) => ({ node: a.thumb, kind: 'claw' }))] },
   };
-  giveFeet(model, { legs, lift: 0.34, soft: 0.02, stride: 1.2, heels: false, roll: 0, busy: AT_IT, air: NEVER });
+  giveFeet(model, { legs, lift: 0.34, soft: 0.02, stride: 0.76, stay: [0.68, 0.6], heels: false, roll: 0, busy: AT_IT, air: NEVER });
   model.walk.legs.forEach((L, i) => {
     L.rest.set(legs[i].rest[0] * U, 0.3 * U, legs[i].rest[1] * U);
     poseFoot(model, i);

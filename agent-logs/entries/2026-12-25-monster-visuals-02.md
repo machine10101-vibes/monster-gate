@@ -208,3 +208,8 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 - 2026-12-25 15:44, Desert Scorpion, iteration 2. Same check. Result: hind feet 0.14 m under as it gets up. Root cause: the hip
   was turned toward the foot without the pitch of the body, and `bendLeg` held what was left over to 0.8 rad. Retry: the foot is
   found in the body's own space, and the leg let out to 1.5. Outcome: 0.05 m at the worst.
+- 2026-12-25 16:02, Desert Scorpion, iteration 3. Check: its new tests, whose result was not looked at before the commit
+  `8cbb0b86`. Exact errors: "0 down" (feet, as it sets off and at a run) and "down to 0.86 m" (the sting). Root cause: at a run
+  a foot stood for 0.36 of its stride, as a dog's does, and the second set was lifted before the first was down; the other test
+  measured the joint and not the point of the barb. Retry: it stands for 0.6 and steps quicker, one set waits for the other, and
+  the point is measured. Outcome: 4 of 4 pass, 9 starting points of 9, never fewer than three feet down.

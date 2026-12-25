@@ -284,6 +284,8 @@ export function settleFeet(m, dt) {
       const swing = 1 - stay;
       if (L.u < 1) return;
       if (w < swing * 0.6 && !L.gone) {
+        // One set waits for the other to be down.
+        if (legs.length > 4 && ++up > legs.length / 2 + 1) return;
         L.gone = true;
         pick(L, clamp((swing - w) / rate, 0.07, 0.7));
         L.hold = stay;
@@ -292,7 +294,8 @@ export function settleFeet(m, dt) {
       if (w >= swing) L.gone = false;
       // Left too far behind to wait for its turn; at a run it goes even if that leaves nothing on the ground.
       const late = (L.off - (0.5 * stay * W.speed) / rate) / reach;
-      if ((late > 0.09 && up < (W.run > 0.5 ? legs.length - 1 : legs.length / 2)) || (late > 0.16 && W.run > 0.25)) {
+      // With more than four legs, half of them are always enough to run on.
+      if ((late > 0.09 && up < (W.run > 0.5 && legs.length < 5 ? legs.length - 1 : legs.length / 2)) || (late > 0.16 && W.run > 0.25 && legs.length < 5)) {
         up++;
         pick(L, clamp(0.5 / rate, 0.12, 0.3));
         L.hold = stay;
