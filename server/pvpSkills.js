@@ -1,5 +1,5 @@
 import { ProtocolError } from './protocol.js';
-import { ARENA_CENTRE, ARENA_RADIUS, arenaSight } from '../src/data/arenas.js';
+import { arenaInside, arenaSight } from '../src/data/arenas.js';
 import { hunterLevel } from '../src/data/combatStats.js';
 import { levelForXp } from '../src/data/gathering.js';
 import { isBehind } from '../src/systems/rogue.js';
@@ -187,7 +187,8 @@ export function createArenaSkills(rules) {
   /* ------------------------------------------------ casting ------------------------------------------------ */
 
   const foesOf = (match, session) => standing(match, 1 - teamOf(match, session.id));
-  const sees = (match, from, foe) => arenaSight(match.arena, from.x, from.z, foe.x, foe.z);
+  /** Nothing tall between them; and in the Long Snow (src/data/battlefield.js), no further off than anyone can see. */
+  const sees = (match, from, foe) => (!match.sightMost || Math.hypot(foe.x - from.x, foe.z - from.z) <= match.sightMost) && arenaSight(match.arena, from.x, from.z, foe.x, foe.z);
   /** Opponents a skill could go to from here, nearest first. */
   const inReach = (match, session, a) => foesOf(match, session)
     .filter((f) => far(f, session) <= a.range + BODY && !hiddenFrom(match, f, session) && sees(match, session, f))
@@ -285,9 +286,7 @@ export function createArenaSkills(rules) {
     const d = Math.hypot(x - session.x, z - session.z);
     const most = reach + 1.5;
     if (d > most) { x = session.x + ((x - session.x) / d) * most; z = session.z + ((z - session.z) / d) * most; }
-    const out = Math.hypot(x - ARENA_CENTRE.x, z - ARENA_CENTRE.z);
-    if (out > ARENA_RADIUS) { x = ARENA_CENTRE.x + ((x - ARENA_CENTRE.x) / out) * ARENA_RADIUS; z = ARENA_CENTRE.z + ((z - ARENA_CENTRE.z) / out) * ARENA_RADIUS; }
-    return { x, z };
+    return arenaInside(match.arena, x, z);
   }
 
   function resolve(match, session, a, { targets, at, unseen, yaw, from }) {
@@ -426,6 +425,13 @@ export function createArenaSkills(rules) {
     cast, pet, tick, give, has, share, weigh, answer, hiddenFrom,
     /** A new match: nobody is under anything. */
     begin: (match) => Object.assign(match, { states: new Map(), due: [], zones: [], pets: new Map() }),
+    /** A fighter who has fallen and risen is under nothing they were under before. What they cast is no readier for it. */
+    clear: (match, id) => {
+      const s = match.states.get(id);
+      if (!s?.size) return;
+      s.clear();
+      tellState(match, id);
+    },
     /** Whether a fighter has just been stunned, and cannot be again for a while. */
     steady: (match, id) => (match.states.get(id)?.safeUntil || 0) > now(),
     /** Whether a stun holds a fighter where they are. */

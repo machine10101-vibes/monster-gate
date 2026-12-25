@@ -13,6 +13,7 @@ import { championMark, powerIcon, stateIcon } from './coliseumIcons.js';
 import { SHRINE_POWERS } from '../data/arenaSkills.js';
 import { BOARDS, battlesHtml, standingsHtml } from './coliseumRecord.js';
 import { paintHunterPortrait } from './hunterPortrait.js';
+import { mountVale } from './vale.js';
 
 export { mmss, put } from './coliseumBits.js';
 /** How long the last blow is looked at before the results come up over it. */
@@ -110,8 +111,9 @@ export function mountColiseum(coliseum) {
         <div><small>Hunter against hunter</small><h2>Gilantre Colosseum</h2></div>
         <div class="col-points" data-points></div>
       </header>
-      <nav class="col-tabs" role="tablist" data-tabs>${[['fight', 'Sign up'], ['practice', 'Practice'], ['standings', 'Standings'], ['battles', 'My battles']].map(([id, label]) => `<button type="button" role="tab" data-tab="${id}">${label}</button>`).join('')}</nav>
+      <nav class="col-tabs" role="tablist" data-tabs>${[['fight', 'Sign up'], ['practice', 'Practice'], ['vale', 'Glassfall Vale'], ['standings', 'Standings'], ['battles', 'My battles']].map(([id, label]) => `<button type="button" role="tab" data-tab="${id}">${label}</button>`).join('')}</nav>
       <div class="col-page" data-page="practice" data-practice></div>
+      <div class="col-page vale-page" data-page="vale" data-vale></div>
       <div class="col-page" data-page="standings"><div class="col-chips" role="group" aria-label="Which standings">${BOARDS.map((b) => `<button type="button" data-ladder="${b.id}">${b.label}</button>`).join('')}</div><div class="col-scroll" data-standings></div></div>
       <div class="col-page" data-page="battles"><div class="col-scroll" data-battles></div></div>
       <div class="col-tiers" data-page="fight"><p data-tier></p><div>${PVP_TIERS.map((t) => `<i data-tier-id="${t.id}">${tierRange(t)}</i>`).join('')}</div></div>
@@ -159,6 +161,8 @@ export function mountColiseum(coliseum) {
   for (const b of board.querySelectorAll('[data-tab]')) press(b, () => show(b.dataset.tab));
   press(q('[data-lone]'), () => show('practice'));
   const practice = mountPractice(q('[data-practice]'), coliseum, press);
+  // Glassfall Vale, the battlefield: its muster on this board, and its own tally, map and results in a battle.
+  const vale = mountVale(root, coliseum, press, q('[data-vale]'));
   for (const b of board.querySelectorAll('[data-ladder]')) press(b, () => { ladder = b.dataset.ladder; show('standings'); });
   for (const b of board.querySelectorAll('[data-pref]')) {
     b.addEventListener('click', (e) => e.stopPropagation());
@@ -171,12 +175,15 @@ export function mountColiseum(coliseum) {
     // A World 1 from before duels and standings has neither to show.
     const more = !!mmo.pvpDuels;
     const champions = !!mmo.pvpPractice;
+    // Nor does one from before the vale have a muster.
+    const field = !!mmo.you?.pvp_field;
     const level = coliseum.level;
-    if (!more || (tab === 'practice' && !champions)) tab = 'fight';
+    if (!more || (tab === 'practice' && !champions) || (tab === 'vale' && !field)) tab = 'fight';
     q('[data-tabs]').hidden = !more;
-    for (const b of board.querySelectorAll('[data-tab]')) { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', String(b.dataset.tab === tab)); b.hidden = b.dataset.tab === 'practice' && !champions; }
+    for (const b of board.querySelectorAll('[data-tab]')) { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', String(b.dataset.tab === tab)); b.hidden = (b.dataset.tab === 'practice' && !champions) || (b.dataset.tab === 'vale' && !field); }
     for (const p of board.querySelectorAll('[data-page]')) p.hidden = p.dataset.page !== tab || (!more && p.hasAttribute('data-hears')) || ((!champions || !!coliseum.queue || level < PVP_LEVEL) && p.hasAttribute('data-lone'));
     if (tab === 'practice') practice.paint();
+    if (tab === 'vale') vale.paintPage();
     if (tab === 'standings') {
       if (t - askedLadder > STANDINGS_EVERY_MS) {
         askedLadder = t;
@@ -272,14 +279,15 @@ export function mountColiseum(coliseum) {
     const on = !!m && t < m.startsAt - REVEAL_LEAVES_MS;
     if (on && shown !== m.id) {
       shown = m.id;
-      const side = (team) => [...m.fighters.values()].filter((f) => f.team === team).map((f) => `<div class="col-foe${f.id === coliseum.me ? ' me' : ''}" data-id="${esc(f.id)}"><div class="col-face"></div><b>${esc(f.name)}</b><small>Level ${f.level | 0} ${esc(className(f.cls))}</small><small class="pts">${f.champion ? `${championMark(f)}${esc(f.title)}` : `${num(f.rating)} points`}</small></div>`).join('');
+      if (m.field) reveal.innerHTML = vale.revealHtml(m);
+      const side = (team) => m.field ? '' : [...m.fighters.values()].filter((f) => f.team === team).map((f) => `<div class="col-foe${f.id === coliseum.me ? ' me' : ''}" data-id="${esc(f.id)}"><div class="col-face"></div><b>${esc(f.name)}</b><small>Level ${f.level | 0} ${esc(className(f.cls))}</small><small class="pts">${f.champion ? `${championMark(f)}${esc(f.title)}` : `${num(f.rating)} points`}</small></div>`).join('');
       // The five pictures run past and stop on the one World 1 drew: the last in the strip.
       const from = Math.max(0, ARENAS.findIndex((a) => a.id === m.arena));
       const strip = Array.from({ length: 11 }, (_, i) => ARENAS[(from + i) % ARENAS.length]);
-      reveal.innerHTML = `<div class="col-reel"><div class="col-strip">${strip.map((a) => `<img src="${picture(a.id)}" alt="">`).join('')}</div></div>
+      if (!m.field) reveal.innerHTML = `<div class="col-reel"><div class="col-strip">${strip.map((a) => `<img src="${picture(a.id)}" alt="">`).join('')}</div></div>
         <div class="col-title"><small>${esc(matchName(m))} · the ground is drawn</small><h1>${esc(m.name)}</h1><p>${esc(arenaById(m.arena).line)}</p></div>
         <div class="col-versus"><div class="col-side t0"><h4>${TEAM_NAMES[0]}</h4><div>${side(0)}</div></div><b class="col-vs">VS</b><div class="col-side t1"><h4>${TEAM_NAMES[1]}</h4><div>${side(1)}</div></div></div>`;
-      for (const f of m.fighters.values()) portrait(reveal.querySelector(`[data-id="${CSS.escape(f.id)}"] .col-face`), f);
+      if (!m.field) for (const f of m.fighters.values()) portrait(reveal.querySelector(`[data-id="${CSS.escape(f.id)}"] .col-face`), f);
       reveal.classList.remove('gone');
       reveal.classList.add('on');
     }
@@ -341,21 +349,24 @@ export function mountColiseum(coliseum) {
     const on = !!m && t > m.startsAt - REVEAL_LEAVES_MS && (!m.result || coliseum.resultsHidden || t - m.result.at <= RESULTS_AFTER_MS);
     root.classList.toggle('fighting', on);
     battle.paint(on);
+    vale.paintHud(on);
     if (!m) { hudFor = ''; return; }
     if (hudFor !== m.id) {
       hudFor = m.id;
-      for (const team of [0, 1]) {
+      // Twenty fighters are too many bars: the vale shows the tally and the works instead (src/ui/vale.js).
+      for (const team of m.field ? [] : [0, 1]) {
         const box = hud.querySelector(`.col-team.t${team}`);
         box.classList.toggle('mine', team === m.team);
         box.innerHTML = [...m.fighters.values()].filter((f) => f.team === team).map((f) => `<div class="col-bar-row${f.id === coliseum.me ? ' me' : ''}" data-id="${esc(f.id)}"><div class="col-face"></div><div class="col-life"><span><b>${championMark(f)}${esc(f.name)}</b><small data-hp></small></span><i><u></u><em></em></i>${f.id === coliseum.me ? '<s title="Evade"><em></em></s>' : ''}</div><div class="col-on" data-on></div></div>`).join('');
       }
-      for (const f of m.fighters.values()) portrait(hud.querySelector(`[data-id="${CSS.escape(f.id)}"] .col-face`), f);
+      if (m.field) for (const box of hud.querySelectorAll('.col-team')) box.innerHTML = '';
+      else for (const f of m.fighters.values()) portrait(hud.querySelector(`[data-id="${CSS.escape(f.id)}"] .col-face`), f);
     }
     if (!on) return;
     hud.classList.toggle('fallen', !!coliseum.fighter(coliseum.me)?.out);
     const picked = coliseum.picked;
     const watched = coliseum.watching();
-    for (const f of m.fighters.values()) {
+    for (const f of m.field ? [] : m.fighters.values()) {
       const row = hud.querySelector(`[data-id="${CSS.escape(f.id)}"]`);
       row.classList.toggle('picked', f.id === picked || !!watched && watched.id === `wv:${f.id}`);
       row.classList.toggle('aimed', f.id === coliseum.aim?.id && coliseum.aim.near);
@@ -386,8 +397,8 @@ export function mountColiseum(coliseum) {
       : `<p><b class="t${r.who.team}">${esc(r.who.name)}</b> left the arena</p>`)).join(''));
     const me = coliseum.fighter(coliseum.me);
     for (const b of foot.querySelectorAll('[data-watch]')) b.hidden = !watched || coliseum.mates().length < 2;
-    text(foot.querySelector('[data-say]'), m.result ? '' : me?.out ? (watched ? `You have fallen. Watching ${watched.name}.` : 'You have fallen. Your team fights on.') : t < sure ? (m.practice ? 'Leaving now ends your practice.' : m.friendly ? 'Leaving now ends the duel.' : 'Leaving now counts as a loss.') : '');
-    foot.classList.toggle('loud', m.result ? coliseum.resultsHidden : !!me?.out || t < sure);
+    text(foot.querySelector('[data-say]'), m.result || m.field ? '' : me?.out ? (watched ? `You have fallen. Watching ${watched.name}.` : 'You have fallen. Your team fights on.') : t < sure ? (m.practice ? 'Leaving now ends your practice.' : m.friendly ? 'Leaving now ends the duel.' : 'Leaving now counts as a loss.') : '');
+    foot.classList.toggle('loud', m.result ? coliseum.resultsHidden : !m.field && (!!me?.out || t < sure));
     foot.querySelector('[data-results]').hidden = !m.result;
     text(foot.querySelector('[data-leave]'), !m.result && !me?.out && t < sure ? 'Leave anyway' : 'Leave the arena');
   };
@@ -404,6 +415,18 @@ export function mountColiseum(coliseum) {
     const on = !!r && !coliseum.resultsHidden && clock() - r.at > RESULTS_AFTER_MS;
     results.classList.toggle('on', on);
     if (!r) { resultFor = ''; if (results.innerHTML) results.innerHTML = ''; return; }
+    if (on && m.field && resultFor !== `${m.id}:${m.field.reward ? 1 : 0}`) {
+      // What the day paid comes a moment after how it ended: the card is written again when it does.
+      resultFor = `${m.id}:${m.field.reward ? 1 : 0}`;
+      results.innerHTML = vale.resultsHtml(m);
+      press(results.querySelector('[data-leave]'), () => mmo.sendPvp('pvp_leave'));
+      press(results.querySelector('[data-again]'), () => mmo.sendPvp('pvp_again'));
+      press(results.querySelector('[data-look]'), () => coliseum.hideResults(true));
+    }
+    if (on && m.field) {
+      text(results.querySelector('[data-leave]'), `Leave the vale (${Math.max(0, Math.ceil((r.exitAt - clock()) / 1000))})`);
+      return;
+    }
     if (on && resultFor !== m.id) {
       resultFor = m.id;
       const mine = r.mine;
@@ -460,12 +483,13 @@ export function mountColiseum(coliseum) {
       open(id = 'fight') {
         const prefs = readPvpPrefs();
         for (const b of board.querySelectorAll('[data-pref]')) b.checked = prefs[b.dataset.pref];
-        tab = id;
+        tab = id === 'vale' || ['muster', 'record', 'stores'].includes(id) ? 'vale' : id;
+        if (tab === 'vale') vale.open(id === 'vale' ? 'muster' : id);
         askedLadder = 0;
       },
     },
     paint,
-    frame: battle.frame,
+    frame() { battle.frame(); vale.frame(); },
     dispose() {
       clearInterval(timer);
       root.remove();

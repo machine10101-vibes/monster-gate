@@ -317,6 +317,8 @@ export function playerView(p, extra = {}) {
     max_hp: p.maxHp,
     pvp_team: p.pvpTeam ?? null,
     pvp_dead: !!p.pvpDead,
+    // The title they wear from Glassfall Vale (src/data/battlefield.js FIELD_TITLES), under their name on every screen.
+    title: p.pvpField?.title || null,
     ...extra,
   };
 }
@@ -412,10 +414,11 @@ export function quantizedPlayer(p) {
     hp: p.hp,
     pvp_team: p.pvpTeam ?? null,
     pvp_dead: !!p.pvpDead,
+    title: p.pvpField?.title || null,
   };
 }
 
-const POSE_KEYS = ['name', 'x', 'y', 'z', 'yaw', 'move', 'anim', 'combo', 'attack_u', 'block', 'held', 'sheath', 'zone', 'hp', 'pvp_team', 'pvp_dead'];
+const POSE_KEYS = ['name', 'x', 'y', 'z', 'yaw', 'move', 'anim', 'combo', 'attack_u', 'block', 'held', 'sheath', 'zone', 'hp', 'pvp_team', 'pvp_dead', 'title'];
 
 function sameLook(a, b) {
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);

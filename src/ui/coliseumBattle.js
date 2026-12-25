@@ -84,7 +84,8 @@ export function mountBattle(root, coliseum) {
       const high = Math.min(h * 0.3, h / 2 - top - 42);
       const out = [];
       for (const f of m.fighters.values()) {
-        if (f.team === m.team) continue;
+        // In the vale nobody is told where the other company is: that is what the Crag and the map are for.
+        if (f.team === m.team || m.field) continue;
         const p = f.out || coliseum.skills.hidden(f.id) ? null : coliseum.whereIs(f.id);
         let pin = pins.get(f.id);
         const seen = p && g.screenOf(p.x, (p.y || at.y) + 1, p.z, true);

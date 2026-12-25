@@ -29,6 +29,16 @@ import { GRAND_SUITS } from '../data/grandGear.js';
 import { THRONE_SCALE } from '../data/throneLords.js';
 import { startSmithingQueue, smithingDurationMs } from './smithingQueue.js';
 import { gearReqs, reqText, unmetReqs } from '../data/gearReq.js';
+import { VALE_SOURCE, valeSeller } from '../data/valeGear.js';
+import { valeGood } from '../data/valeGoods.js';
+import { COMPANIES, FIELD_NAME, STANDINGS } from '../data/battlefield.js';
+
+/** How a piece of a company's stores is come by: it is bought in the battlefield, never forged or dropped. */
+function valeLine(g) {
+  const price = valeGood(g.id);
+  const cost = price ? ` for ${price.marks} Vale Marks${price.laurels ? ` and ${price.laurels} Laurels` : ''}, once you stand as ${STANDINGS[price.standing].name} with them` : '';
+  return `Sold by ${valeSeller(g)} in ${FIELD_NAME}${cost}. It is not forged, and it cannot be traded.`;
+}
 
 /** Where a found (unforgeable) piece comes from, with the real drop chance. */
 function dropLine(g, m) {
@@ -777,6 +787,7 @@ export class Catalog {
       const legends = weapons(LEGEND_GROUP.id).sort((a, b) => a.reqSmith - b.reqSmith);
       if (legends.length) grid.appendChild(this.heading(LEGEND_GROUP.name));
       for (const g of legends) grid.appendChild(this.gearCard(g));
+      this.valeShelves(grid, weapons(VALE_SOURCE));
     } else {
       for (const set of SETS) {
         const pieces = armorPieces(set.id);
@@ -800,6 +811,7 @@ export class Catalog {
         grid.appendChild(this.heading(p.name));
         for (const g of wovenOf(p.id)) grid.appendChild(this.gearCard(g));
       }
+      this.valeShelves(grid, GEAR.filter((g) => g.type === 'armor' && g.vale != null));
     }
     root.appendChild(grid);
     root.appendChild(el('p', 'cat-foot', 'Defeat monsters to discover them and collect parts. Bring parts and metal bars to the Forge in Oakhollow to craft weapons and armor you can wear into the field.'));
@@ -808,6 +820,16 @@ export class Catalog {
 
   heading(text) {
     return el('h4', 'cat-sub', esc(text));
+  }
+
+  /** What the two companies' quartermasters sell in the battlefield, a shelf for each company. */
+  valeShelves(grid, list) {
+    COMPANIES.forEach((c, i) => {
+      const mine = list.filter((g) => g.vale === i);
+      if (!mine.length) return;
+      grid.appendChild(this.heading(`${FIELD_NAME} - ${c.short} quartermaster`));
+      for (const g of mine) grid.appendChild(this.gearCard(g));
+    });
   }
 
   card(canvas, name, sub, cls = '', badge = '') {
@@ -1075,7 +1097,7 @@ export class Catalog {
     const smith = g.monster === 'smith';
     const metalName = g.metal ? `${g.metal} bars` : 'bars';
     const woven = isWovenGear(g);
-    const m = smith ? { name: metalName } : woven ? { name: 'the loom' } : g.starter ? { name: 'the Hunter Guild' } : g.bosses ? { name: g.bosses.map((id) => monsterById(id)?.name || id).join(', ') } : monsterById(g.monster);
+    const m = smith ? { name: metalName } : woven ? { name: 'the loom' } : g.vale != null ? { name: valeSeller(g) } : g.starter ? { name: 'the Hunter Guild' } : g.bosses ? { name: g.bosses.map((id) => monsterById(id)?.name || id).join(', ') } : monsterById(g.monster);
     const set = g.set ? setById(g.set) : null;
     const stats =
       g.type === 'weapon'
@@ -1090,7 +1112,7 @@ export class Catalog {
       <div class="cat-tags"><span>${kindTag}</span><span>From ${esc(m.name)}</span>${reqTag}</div>
       <p>${esc(g.desc)}</p>
       <div class="cat-stats">${stats}</div>`;
-    if (g.found) info.appendChild(el('p', 'cat-muted', g.starter ? 'Issued by the Hunter Guild to new hunters of this class. It is not forged at the smithy.' : g.monster === 'orcscout' ? 'Orc Scouts drop this. It is not forged at the smithy.' : `${dropLine(g, m)}`));
+    if (g.found) info.appendChild(el('p', 'cat-muted', g.vale != null ? valeLine(g) : g.starter ? 'Issued by the Hunter Guild to new hunters of this class. It is not forged at the smithy.' : g.monster === 'orcscout' ? 'Orc Scouts drop this. It is not forged at the smithy.' : `${dropLine(g, m)}`));
     else {
       info.appendChild(el('h4', null, g.monster === 'smith' ? 'Bars needed' : woven ? 'Cloth and fur needed' : 'Parts and bars needed'));
       info.appendChild(this.recipeChips(g));
