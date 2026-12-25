@@ -205,7 +205,7 @@ export function cutLimb(group, y, stops, carry = []) {
 }
 
 /* ------------------------------- the rigs ------------------------------- */
-const PIRATE_RIG = ['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'pirateking', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkprince', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'blackrockking', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cyclopsking', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'magmalord', 'hellbrute', 'hellcaller', 'chainwarden', 'pittyrant', 'tombjackal', 'embalmer', 'sunvizier', 'brasssentinel', 'starreader', 'palefootman', 'redhandmaid', ...GREAT_TYPES.filter((t) => GREAT_BOSSES[t].form === 'man'), ...Object.keys(GREAT_MOBS).filter((t) => GREAT_MOBS[t].kind !== 'crawler')];
+const PIRATE_RIG = ['cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'pirateking', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkprince', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'blackrockking', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cyclopsking', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'magmalord', 'hellbrute', 'hellcaller', 'chainwarden', 'pittyrant', 'tombjackal', 'embalmer', 'sunvizier', 'brasssentinel', 'starreader', 'palefootman', 'redhandmaid', ...GREAT_TYPES.filter((t) => GREAT_BOSSES[t].form === 'man'), ...Object.keys(GREAT_MOBS).filter((t) => GREAT_MOBS[t].kind !== 'crawler')];
 /** Two hands on one haft: the fists hang on the hands themselves and turn with it, so no wrist is cut. */
 const HAFTED = ['springwinder', 'castlehalberd'];
 const ORC_RIG = ['orcscout', 'orcwarrior', 'orcwarlock', 'darkelfscout', 'darkelfmage', 'darkelfrogue', 'darkdwarfcannoneer', 'darkdwarfhunter', 'darkdwarfwarrior'];
@@ -223,8 +223,7 @@ for (const t of HAFTED) RIGS[t] = { ankle: 0.74, plant: true };
 for (const t of ORC_RIG) RIGS[t] = { ankle: 0.7, wrist: 0.6, plant: true };
 for (const t of KNIGHT_RIG) RIGS[t] = { ankle: 0.7, plant: true };
 for (const t of ['snowyeti', 'yetiking']) RIGS[t] = { ankle: 0.66, plant: true };
-for (const t of ['budgedragon', 'lavabudgedragon', 'giantbudgedragon']) RIGS[t] = { knee: 0.36, ankle: 0.5, plant: true };
-RIGS.boar = { knee: 0.45, ankle: 0.6, plant: true };
+for (const t of ['lavabudgedragon']) RIGS[t] = { knee: 0.36, ankle: 0.5, plant: true };
 RIGS.strawling = { knee: 0.45, ankle: 0.5, plant: true };
 RIGS.stormfledgling = { knee: 0.4, ankle: 0.5 };
 RIGS.varkarn = { ankle: 0.68 };
@@ -273,7 +272,7 @@ function reach(group, stops) {
 export function addJoints(type, model) {
   const rig = RIGS[type];
   const p = model.parts;
-  if (!rig || !p || model.joints) return model;
+  if (!rig || !p || model.joints || model.walk) return model;
   const stops = rigParts(p);
   model.root.traverse((o) => {
     if (o.name && !o.isMesh) stops.add(o);
@@ -358,7 +357,8 @@ const STRIKING = /^(attack|strike|bite|claw|rake|slam|rend|cleave|swipe|slash|ca
  */
 export function poseJoints(m, dt, rootY) {
   const J = m.model.joints;
-  if (!J || !(dt > 0)) return rootY;
+  // What walks on planted feet (src/entities/footfall.js) has its limbs from there and from its own pose.
+  if (!J || m.model.walk || !(dt > 0)) return rootY;
   const st = String(m.state || 'idle');
   const airborne = AIRBORNE.test(st) || rootY > J.span * 0.4;
   let floor = Infinity;
@@ -418,7 +418,7 @@ export function poseJoints(m, dt, rootY) {
 /** A fallen monster's hands and feet go limp. */
 export function relaxJoints(m, dt) {
   const J = m.model.joints;
-  if (!J) return;
+  if (!J || m.model.walk) return;
   const k = Math.min(1, dt * 5);
   for (const L of J.legs) L.foot.rotation.x += (0.35 - L.foot.rotation.x) * k;
   for (const H of J.hands) if (!H.grip) H.g.rotation.x += (0.3 - H.g.rotation.x) * k;

@@ -138,7 +138,7 @@ test('the Giant is the first Monster Gate boss: level 15, far bigger and tougher
   const mon = src('../src/entities/monsters.js');
   assert.match(mon, /type === 'giantbudgedragon' \? 2\.7 :/, 'drawn about three times a Green Budge Dragon');
   assert.match(mon, /case 'giantbudgedragon': \{\s*\[mvx, mvz\] = giantBudgeThink\(/);
-  assert.match(src('../src/entities/creatures.js'), /export function buildGiantBudgeDragon\(\)/);
+  assert.match(src('../src/entities/giantBudge.js'), /export function buildGiantBudgeDragon\(\)/);
 });
 
 test('its three attacks hit everyone in their area at once, on the server and in solo play', () => {

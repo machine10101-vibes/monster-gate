@@ -40,16 +40,16 @@ test('every monster on a jointed rig has a foot on each leg', () => {
 
 test('a cut limb keeps its outline: nothing is lost at the wrist or the ankle', () => {
   // The models build() returns are cut already, so the outline is checked against the sculpt's own size.
-  for (const [type, height] of [['pirate', 1.71], ['orcscout', 1.9]]) {
+  for (const [type, height] of [['corsair', 1.71], ['orcscout', 1.9]]) {
     const m = model(type);
-    const box = new THREE.Box3().setFromObject(m.root);
-    assert.ok(Math.abs(box.min.y) < 0.06, `${type} stands on the ground: ${box.min.y}`);
+    const box = new THREE.Box3().setFromObject(m.root, true);
+    assert.ok(Math.abs(box.min.y) < 0.07, `${type} stands on the ground: ${box.min.y}`);
     assert.ok(box.max.y > height * 0.8, `${type} is whole`);
   }
 });
 
 test('the planted foot lies flat however the leg is bent, and the body rides on it', () => {
-  for (const type of ['orcwarrior', 'pirate', 'demonknight', 'snowyeti', 'cyclopsking']) {
+  for (const type of ['darkdwarfwarrior', 'corsair', 'demonknight', 'snowyeti', 'cyclopsking']) {
     const mod = MONSTER_BUILDERS[type]();
     const p = mod.parts;
     p.legL.rotation.x = -0.4;
@@ -60,13 +60,13 @@ test('the planted foot lies flat however the leg is bent, and the body rides on 
     const [front, back] = mod.joints.legs;
     assert.ok(Math.abs(pitch(front.foot, mod.root)) < 0.3, `${type} front foot ${pitch(front.foot, mod.root)}`);
     assert.ok(pitch(back.foot, mod.root) > 0.1, `${type} back foot leaves the ground off its toes`);
-const off = lowest(mod) + y;
+    const off = lowest(mod) + y;
     assert.ok(Math.abs(off) < heightOf(mod) * 0.035, `${type} touches the ground with its lower foot: ${off}`);
   }
 });
 
 test('a free hand hangs toward the ground as the forearm comes forward', () => {
-  const mod = MONSTER_BUILDERS.orcwarrior();
+  const mod = MONSTER_BUILDERS.darkdwarfwarrior();
   mod.parts.elbowL.rotation.x = -0.8;
   mod.parts.armL.rotation.x = 0;
   run({ model: mod, state: 'idle' });

@@ -14,8 +14,8 @@ test('scout gear stays on the shared meshes with independent poses and hit mater
   };
   const first = meshes(a.root);
   const second = meshes(b.root);
-  // Torso, head, skirt, eight limb segments and the cleaver.
-  assert.equal(first.length, 12);
+  // Torso, head, jaw, two ears, skirt, eight limb segments and the cleaver.
+  assert.equal(first.length, 15);
   first.forEach((mesh, i) => {
     assert.equal(mesh.geometry, second[i].geometry);
     assert.equal(mesh.material, a.mat);

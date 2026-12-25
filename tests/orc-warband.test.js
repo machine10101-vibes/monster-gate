@@ -16,7 +16,7 @@ const meshes = (root) => {
 };
 
 test('the warrior and the warlock are built on the scout\'s body, each with its own gear and poses', () => {
-  for (const [build, count] of [[buildOrcWarrior, 12], [buildOrcWarlock, 17]]) {
+  for (const [build, count] of [[buildOrcWarrior, 15], [buildOrcWarlock, 20]]) {
     const a = build();
     const b = build();
     assert.notEqual(a.mat, b.mat);
@@ -32,7 +32,8 @@ test('the warrior and the warlock are built on the scout\'s body, each with its 
     });
     const lit = first.filter((mesh) => mesh.material !== a.mat).length;
     assert.ok(build === buildOrcWarlock ? lit >= 4 : lit === 0, `fel-lit parts (${lit})`);
-    for (const k of ['body', 'head', 'cloth', 'armL', 'armR', 'elbowL', 'elbowR', 'legL', 'legR', 'kneeL', 'kneeR']) assert.ok(a.parts[k], k);
+    for (const k of ['body', 'head', 'cloth', 'armL', 'armR', 'elbowL', 'elbowR', 'legL', 'legR', 'kneeL', 'kneeR', 'chin']) assert.ok(a.parts[k], k);
+    assert.equal(a.parts.ears.length, 2, 'its ears move');
     const weapon = a.parts.elbowR.getObjectByName('orcHand');
     assert.ok(weapon && meshes(weapon).length, 'the weapon is in the right fist');
     const rest = b.parts.elbowR.rotation.x;

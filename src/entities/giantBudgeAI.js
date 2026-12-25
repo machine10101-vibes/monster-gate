@@ -35,6 +35,15 @@ function telegraph(m, skill, dur) {
   else m.warn('line', s.w, s.l, dur);
 }
 
+/** First sight of a hunter: she rears her head and calls, and it is heard and felt by those who are there. */
+export function giantBudgeCall(m, g) {
+  m.roarT = 1.25;
+  const P = g?.player?.pos;
+  if (!P || Math.hypot(P.x - m.x, P.z - m.z) > 60) return;
+  g.audio?.tone?.(90, 0.6, 'sawtooth', 0.14, -40);
+  g.shake?.(0.2);
+}
+
 /** What the attack looks and sounds like as it lands. */
 function strikeFx(m, skill) {
   const g = m.game;
@@ -111,6 +120,7 @@ export function giantBudgeThink(m, dt, { g, P, dx, dz, dist, sees, toP }) {
   const R = BUDGE_NEST.ring;
   const home = m.home;
   m.skillCd = (m.skillCd ?? 1.2) - dt;
+  m.roarT = Math.max(0, (m.roarT || 0) - dt);
   const toward = (tx, tz, speed, stop) => {
     const ddx = tx - m.x;
     const ddz = tz - m.z;
@@ -125,8 +135,7 @@ export function giantBudgeThink(m, dt, { g, P, dx, dz, dist, sees, toP }) {
   if (m.state === 'idle' || m.state === 'wander') {
     if (sees) {
       m.state = 'chase';
-      g.audio.tone(90, 0.6, 'sawtooth', 0.14, -40);
-      g.shake(0.2);
+      giantBudgeCall(m, g);
     } else {
       m.wanderT -= dt;
       if (m.wanderT <= 0) {
@@ -186,6 +195,6 @@ export function giantBudgeThink(m, dt, { g, P, dx, dz, dist, sees, toP }) {
     mvx = 0;
     mvz = 0;
   }
-  if (m.enraged && Math.random() < dt * 5) scatter(g, m.x + Math.sin(m.yaw) * 3, m.y + 2.4, m.z + Math.cos(m.yaw) * 3, [0x9a9a9a, 0x6a6a6a], 1, 0.8, 0.16, 0.7, -0.6, 0.5);
+  if (m.enraged && Math.random() < dt * 5) scatter(g, m.x + Math.sin(m.yaw) * 5.4, m.y + 4, m.z + Math.cos(m.yaw) * 5.4, [0x9a9a9a, 0x6a6a6a], 1, 0.8, 0.16, 0.7, -0.6, 0.5);
   return [mvx, mvz];
 }

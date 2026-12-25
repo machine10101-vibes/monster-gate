@@ -105,25 +105,27 @@ export const BODY = {
       add(w.hand, 'z', w.side * (open * 0.95 + beat * 0.7));
     }
   },
-  // Up on her hind legs, off the ground, and flat on her belly.
-  giantbudgedragon: ({ s, k, add, root, p }) => {
-    root.y += k([-1.1, 0], [-0.4, -0.12], [0.03, -0.16], [0.45, 2.3, 'out'], [0.8, -0.62, 'in'], [0.95, -0.42, 'out'], [1.1, -0.58], [1.35, -0.56], [1.8, 0]);
-    root.x += k([-1.1, 0], [-0.4, 0.12], [-0.05, 0.16], [0.14, -0.62, 'out'], [0.45, -0.12], [0.8, 0.1], [1.7, 0]);
-    const out = k([0, 0], [0.4, 1, 'out'], [1.3, 1], [1.8, 0]);
-    const wiggle = s < 0 ? k([-1.1, 0], [-0.6, 1], [-0.05, 1], [0, 0]) * sin(s * 24) * 0.07 : 0;
-    add(p.body, 'z', wiggle);
-    p.legs.forEach((l, i) => {
-      add(l, 'x', (i < 2 ? -1.25 : 1.25) * out);
-      add(l, 'z', (i % 2 ? 1 : -1) * 0.75 * out);
-    });
-    const flap = s > 0 && s < 0.8 ? sin(s * 34) * 0.7 : 0;
-    p.wings.forEach((w, i) => add(w, 'z', (i ? 1 : -1) * (k([-1.1, 0], [-0.3, 0.5], [0.1, 0.7], [0.8, 0.9], [1.3, 0.3], [1.8, 0]) + flap)));
-    // The tips come after, stretched for the fall and spread flat on the ground.
-    const tips = k([-1.1, 0], [-0.3, 0.3], [0.1, 0.35], [0.8, 0.6], [0.95, 0.25], [1.3, 0.25], [1.8, 0]) + (s > 0 && s < 0.8 ? sin(s * 34 - 1) * 0.5 : 0);
+  // Down on her haunches with her tail twitching, up off the ground with all four feet flung out, and flat on her belly.
+  giantbudgedragon: ({ s, k, add, shift, root, p }) => {
+    root.y += k([0.02, 0], [0.42, 2.1, 'out'], [0.8, -0.4, 'in'], [0.93, -0.26, 'out'], [1.06, -0.4, 'in'], [1.42, -0.4], [1.95, 0]);
+    const lean = k([-1.1, 0], [-0.45, 0.12], [-0.06, 0.14], [0.06, 0.05], [0.24, -0.5, 'out'], [0.5, -0.08], [0.8, 0.02], [1.42, 0], [1.95, 0]);
+    rear(add, shift, p.bodyG, lean, 11, k([-1.1, 0], [-0.45, -2.4], [-0.06, -2.9], [0.1, 0.6, 'out'], [0.4, 0]));
+    const wiggle = k([-0.9, 0], [-0.6, 1], [-0.06, 1], [0, 0]) * sin(s * 21);
+    add(p.bodyG, 'y', wiggle * 0.05);
+    add(p.splay, 'x', k([0.02, 0], [0.16, 1, 'out'], [1.4, 1], [1.8, 0]));
+    // Wings back for the spring, one great beat, spread to fall on, and flat on the floor after.
+    const wing = k([-1.1, 0], [-0.4, 0.34], [-0.04, 0.42], [0.14, -0.95, 'in'], [0.36, 0.5], [0.72, 0.62], [0.84, -0.9, 'in'], [1.42, -0.96], [1.95, 0]);
+    p.wings.forEach((w, i) => add(w, 'z', (i ? 1 : -1) * wing));
+    const tips = k([-1.1, 0], [-0.3, -0.18], [0.08, 0.5], [0.3, -0.4], [0.72, 0.42], [0.86, -0.3, 'in'], [1.42, -0.3], [1.95, 0]);
     p.wingJoints.forEach((w, i) => flex(add, w, i ? 1 : -1, tips));
-    add(p.head, 'x', k([-1.1, 0], [-0.4, 0.2], [0.1, -0.45, 'out'], [0.5, -0.1], [0.8, -0.5, 'in'], [1.2, -0.25], [1.7, 0]));
-    add(p.jaw, 'x', k([-0.4, 0], [0.1, 0.7], [0.7, 0.6], [0.85, 0.1], [1.4, 0.35], [1.8, 0]));
-    p.tail.forEach((g, i) => add(g, 'x', k([-0.4, 0], [0.2, -0.3], [0.7, 0.25], [0.8, -0.35, 'in'], [1.5, 0]) * (1 + i * 0.3)));
+    const coil = k([-1.1, 0], [-0.4, 0.8], [-0.04, 0.9], [0.14, -0.5, 'out'], [0.6, 0.35], [0.8, 0.6], [0.95, 0.1, 'in'], [1.42, 0.16], [1.95, 0]);
+    COIL.forEach((c, i) => add(p.necks[i], 'x', c * coil));
+    add(p.head, 'x', -(lean + 0.41 * coil) * 0.92 + k([-1.1, 0], [-0.4, 0.1], [0.12, -0.34, 'out'], [0.6, 0.12], [0.8, 0.2], [0.9, -0.2, 'in'], [1.42, -0.1], [1.9, 0]));
+    add(p.jaw, 'x', k([-0.4, 0], [0.1, 0.6], [0.72, 0.62], [0.84, 0.05, 'in'], [1.05, 0.42], [1.8, 0]));
+    p.tail.forEach((g, i) => {
+      add(g, 'x', k([-1.1, 0], [-0.4, 0.13], [-0.05, 0.14], [0.14, 0.2, 'out'], [0.34, -0.04], [0.66, 0.12], [0.86, 0.045, 'in'], [1.42, 0.05], [1.9, 0]) * (i < 5 ? 1 : 0.4));
+      add(g, 'y', wiggle * -0.05 * (1 + i * 0.25));
+    });
   },
   // Rears with its wings up, stamps the crystals out of the ground, then snaps its jaws shut and they break.
   darksycledragon: ({ s, k, add, shift, p }) => {

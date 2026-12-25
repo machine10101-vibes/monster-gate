@@ -18,7 +18,7 @@ const BITERS = new Set(['wraith', 'budgedragon', 'lavabudgedragon', 'darkelfscou
  * (strokeOf in src/entities/blow.js); the body is shown that much ahead, so that it bites as the blow lands.
  */
 /** The same for those with a single stroke that take longer to bring it down than most. */
-const LEADS = { wraith: 0, demonknight: 0.05, holyknight: 0.05, keepwarden: 0.05, darkdwarfcannoneer: 0, darkdwarfhunter: 0 };
+const LEADS = { wraith: 0, orcwarlock: 0, demonknight: 0.05, holyknight: 0.05, keepwarden: 0.05, darkdwarfcannoneer: 0, darkdwarfhunter: 0 };
 
 const O = ['windO', 'strikeO'];
 const S = ['windS', 'strikeS'];
@@ -28,10 +28,15 @@ const BITE = ['bitewind', 'bite', 0.1];
 /** How the lesser creatures of the Starfall Orrery and Castle Sangrave go about it (src/data/grandBosses.js GRAND_MOBS). */
 const HOW = { side: [S, L, O], overhead: [O, S], four: [POUNCE, BITE], many: [BITE, POUNCE] };
 const GRAND = Object.fromEntries(Object.entries(GRAND_MOBS).filter(([, g]) => !g.thrower).map(([type, g]) => [type, HOW[g.stroke] || HOW[g.rig]]));
+/** One that keeps the blow's own time through every stroke of it (src/entities/fighterMoves.js). */
+const TIMED = ['windup', 'bite', 0];
+/** The dragons read the blow for themselves (src/entities/dragonBlow.js). */
+const DRAGON = [['windup', 'windup', 0], ['windup', 'windup', 0], ['windup', 'windup', 0]];
 const STROKES = {
+  orcscout: [TIMED, TIMED, TIMED], orcwarrior: [TIMED, TIMED],
   pirate: [O, S, L], corsair: [S, L, O], firstmate: [O, S], cursedpirate: [['windC', 'strikeC1'], ['windG', 'strikeG']], drownedpirate: [['windG', 'strikeG'], ['windC', 'strikeC1']],
   // The beasts: jaws, claws and the whole weight of them, each as it hunts.
-  darksycledragon: [['windup', 'windup', 0], ['windup', 'windup', 0], ['windup', 'windup', 0]], volcanum: [['windup', 'windup', 0], ['windup', 'windup', 0], ['windup', 'windup', 0]],
+  darksycledragon: DRAGON, volcanum: DRAGON, budgedragon: [TIMED, TIMED, TIMED],
   trex: [['bitewind', 'bite', 0.13], ['stompwind', 'stomp', 0.14], ['tailwind', 'tail', 0.26]],
   timberwolf: [['snapwind', 'snap', 0.1], ['lungewind', 'lunge', 0.24]], giantsnowwolf: [['snapwind', 'snap', 0.1], ['lungewind', 'lunge', 0.24]],
   oasiscroc: [['bitewind', 'bite', 0.12], ['lungewind', 'lunge', 0.24]], sandworm: [['slamwind', 'slam', 0.2], ['sweepwind', 'sweep', 0.16]],
