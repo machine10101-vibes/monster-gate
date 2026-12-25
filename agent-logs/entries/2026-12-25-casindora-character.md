@@ -53,4 +53,8 @@ No three failures of one kind; no rule change proposed.
 
 ## Release
 
-- Not merged or published yet: waiting for the user's word. No World 1 deploy is needed: nothing in `server/`, `src/data/` or `supabase/` changed.
+- Merged main first (the Gauntlet, two dragons, Leatherworking, watching a match). No conflicts. On the merged code: `npm test` in three parts, 3,724 of 3,724 passed; build and smoke passed. The new cow herds stand nowhere near the new fields.
+- PR #928 squash-merged on 2026-12-25 as `fa62237c`, once `verify` and `test-and-build` passed.
+- Site: "Build and publish GitHub Pages" passed; `version.json` on monstergate.online reads `fa62237`, and the live files hold the new Casindora.
+- "World 1 production verification" on the same commit passed. World 1 was not deployed: nothing in `server/`, `src/data/` or `supabase/` changed.
+- Not done after the release: a walk through Casindora on the live site.
