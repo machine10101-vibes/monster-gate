@@ -3,10 +3,10 @@ import * as sandworm from './sandwormAI.js';
 import * as scorpion from './scorpionAI.js';
 import { animate as goScorpion, buildDesertScorpion, dead as fallScorpion } from './scorpion.js';
 import * as oasiscroc from './oasiscrocAI.js';
-import { buildOasisCrocodile } from './oasiscrocModel.js';
+import { animate as goCroc, buildOasisCrocodile, dead as fallCroc } from './croc.js';
 
 /** Desert beasts: the Sand Spine Worm, the Desert Scorpion and the Oasis Crocodile. */
-const BY_TYPE = { sandworm, scorpion: { ...scorpion, animate: goScorpion, dead: fallScorpion }, oasiscroc };
+const BY_TYPE = { sandworm, scorpion: { ...scorpion, animate: goScorpion, dead: fallScorpion }, oasiscroc: { ...oasiscroc, animate: goCroc, dead: fallCroc } };
 
 export const TYPES = new Set(['sandworm', 'scorpion', 'oasiscroc']);
 export const DEFS = {
