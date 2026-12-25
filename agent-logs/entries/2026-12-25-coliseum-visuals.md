@@ -21,7 +21,7 @@ Layouts, footprints, `src/data` and `server/` are untouched. Nothing about how a
 ## Checks
 
 - `npm run build`: passed.
-- `npm test`, in four parts: still running on the final code, result to follow.
+- `npm test`, in four parts, on the final code: 3,582 passed, 0 failed.
 - `npm run test:persistence`: 62 passed, 0 failed.
 - `node server/scripts/smoke.mjs`: passed (two clients, moves and chat in step).
 - Browser smoke against a build (attack, evade, death, village talk, quest progress): passed.
@@ -44,7 +44,7 @@ Layouts, footprints, `src/data` and `server/` are untouched. Nothing about how a
 - 2026-12-25, local match, iteration 1. Exact error: `TypeError: Cannot read properties of undefined (reading 'page')` (`match.mjs:135`). Cause: asked for a picture before the two browsers were up; they need about two minutes. Retry: waited for `ready`. Outcome: passed.
 
 - 2026-12-25, last match, iterations 1 to 4. Approach: a skill, then clicks. Result: no damage. Causes: the test hunters have no class, so no skill; one of them carries a bow; and the picture tool leaves the window at 480 by 270, where the click fell outside it, then on the opponent's card. Retry: the hunter with the sword, in a window of 1280 by 720. Outcome: hits land, the fight ends as it should. The game was not at fault.
-- 2026-12-25, test run, iteration 1. The last touches to the mountains were saved while the full suite was running, so its pass could not speak for the final code. Retry: the whole suite again on the final code.
+- 2026-12-25, test run, iteration 1. The last touches to the mountains were saved while the full suite was running, so its pass could not speak for the final code. Retry: the whole suite again on the final code. Outcome: 3,582 passed, 0 failed.
 
 ## Reflection
 
