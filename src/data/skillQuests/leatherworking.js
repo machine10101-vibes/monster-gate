@@ -78,8 +78,11 @@ export const LEATHERWORKING = [
     steps: [
       { id: 'ask', kind: 'talk', npc: 'otr_tanner', objective: 'Ask Haldor about the boar hide',
         lines: ['Thorn Boars. You have met them, they will have introduced themselves. The hide wants Leatherworking 10 and a stiff brush.',
-          'Tan four. Take two to Wren Halloway, at her camp west of here. She taught me to shoot, and I taught her nothing at all, so I send her grips.'],
-        journal: 'Boarhide needs Leatherworking 10. The Thorn Boars root about in the meadows round Oakhollow. Of the four sides I tan, two are for Wren Halloway, who once taught Haldor to shoot.' },
+          'Tan four. Take two to Wren Halloway, at her camp next door. She taught me to shoot, and I taught her nothing at all, so I send her grips.',
+          'And hammer me three metal plates at a forge, any metal, one bar to the plate. Half the hunting suits in this country are leather with a plate where the claw lands. You should know how one feels before you sew round it.'],
+        journal: 'Boarhide needs Leatherworking 10. The Thorn Boars root about in the meadows round Oakhollow. Of the four sides I tan, two are for Wren Halloway, who once taught Haldor to shoot. He also wants me to hammer three metal plates at a forge, one bar to the plate, because the light armor made from monsters takes both.' },
+      { id: 'plates', kind: 'act', act: 'plates', count: 3, objective: 'Hammer 3 metal plates from bars at a forge (Plates tab)',
+        journal: 'Three plates. The first came out as flat as a pond. The second came out as flat as a pond with something in it.' },
       { id: 'level', kind: 'skill', skill: 'leatherworking', level: 10, objective: 'Reach Leatherworking level 10',
         journal: 'Leatherworking 10. The brown does not wash off any more. I have stopped apologising for it at supper.' },
       { id: 'tan', kind: 'act', act: 'tan', count: 4, only: ['boar'], objective: 'Tan 4 sides of boarhide leather from Thorn Boar hides',

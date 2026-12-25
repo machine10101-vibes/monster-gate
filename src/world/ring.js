@@ -2236,7 +2236,6 @@ function buildLongacre(world, land) {
   world.farms = [];
   world.farmMarks = [];
   world.chickenNests = [];
-  world.cowPens = [];
   if (!world.npcSpots) world.npcSpots = {};
   for (const farm of LONGACRE_FARMS) {
     const house = buildHouse({ ...farm.house, wh: 22, pitch: 1.05, chimney: true, flowers: true });
@@ -2259,11 +2258,9 @@ function buildLongacre(world, land) {
     fenceRect(world, pen.x0, pen.z0, pen.x1, pen.z1, { side: farm.gate, at: gateAt });
     // The same pen and nests World 1 runs its hens in (src/data/chickens.js).
     const bounds = penBounds(pen);
-    const spots = penSpots(bounds, farm.herd, farm.animals === 'chicken' ? 4 : 2);
+    // Wend Farm's cows are World 1's too: its herd is in src/data/cows.js.
     if (farm.animals === 'chicken') {
-      for (const spot of spots) world.chickenNests.push({ x: spot.x, z: spot.z, pen: bounds });
-    } else {
-      world.cowPens.push({ bounds, spots });
+      for (const spot of penSpots(bounds, farm.herd, 4)) world.chickenNests.push({ x: spot.x, z: spot.z, pen: bounds });
     }
     for (let x = farm.yard.x0 + 2; x < farm.yard.x1 - 1; x += 1.4) {
       for (let z = farm.yard.z0 + 2; z < farm.pen.z0 - 1.2; z += 1.5) {

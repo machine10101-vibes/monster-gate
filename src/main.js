@@ -746,7 +746,6 @@ class Game {
         ...hideEach(this.monsters),
         ...hideEach(this.ambient?.npcs),
         ...hideEach(this.ambient?.fowl),
-        ...hideEach(this.ambient?.cows),
         ...hideEach(this.ambient?.butterflies),
       ],
     };
@@ -807,7 +806,7 @@ class Game {
       this.syncViewDistance();
       this.world.parkBeyond(this.player.pos.x, this.player.pos.z, Math.min(96, this.viewDistance()));
       this.world.streamRadius = this.viewDistance();
-      this.ambient = { npcs: [], fowl: [], cows: [], butterflies: [] };
+      this.ambient = { npcs: [], fowl: [], butterflies: [] };
       this.wakeWorld = true;
     }
     progress(0.95, 'Waking the villagers');
@@ -7780,13 +7779,12 @@ class Game {
       }
     }
     if (!this.campParked) {
-      // Village life runs on the world clock, so every hunter sees the same folk, cows and butterflies.
+      // Village life runs on the world clock, so every hunter sees the same folk and butterflies.
       const wt = worldSeconds();
       for (const n of this.ambient.npcs) n.update(dt, t, wt);
       // Folk near the hunter wear the hunters' hd body; one is rebuilt per frame, far ones go back to the plain body.
       if (this.player?.pos) npcDetail(this.ambient.npcs, this.player.pos.x, this.player.pos.z, this.quality?.id);
       for (const f of this.ambient.fowl) f.update(dt, t);
-      for (const c of this.ambient.cows || []) c.update(dt, t, wt);
       for (const b of this.ambient.butterflies) b.update(dt, wt);
       this.emitVillageSmoke(dt);
     }

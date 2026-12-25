@@ -2,6 +2,7 @@ import { GEAR, SETS, SLOT_LABEL, WEAPON_LABEL, monsterById } from '../data/catal
 import { METALS } from '../data/metals.js';
 import { GOODS, HEADS_PER_BAR, xpForLevel } from '../data/gathering.js';
 import { headIdFor } from '../data/fletching.js';
+import { PLATES_PER_BAR, plateIdFor } from '../data/plates.js';
 import { madeAtForge } from '../data/bowyer.js';
 import { gearReqs, reqText, unmetReqs } from '../data/gearReq.js';
 import { flushThumbs, renderThumb, spinViewer } from './catalog.js';
@@ -19,7 +20,7 @@ import { MAX_UPGRADE, UPGRADE_CRIT, UPGRADE_EVADE, UPGRADES, upgradeable, upgrad
  * The Upgrade tab lists the weapons and armor the hunter owns: silver bars take a piece to +1 and +2, a gold bar to
  * +3. Each step adds 0.5% crit to a weapon, or 1% evade to a piece of armor.
  *
- * Filters: a search box; Category (all, armor, weapons, arrowheads); kind chips once Armor or Weapons is chosen;
+ * Filters: a search box; Category (all, armor, weapons, arrowheads, metal plates); kind chips once Armor or Weapons is chosen;
  * the source (metal bars, monster gear, one monster, or the legendary swords); a Ready now chip plus Show (everything
  * the hunter can make, only what they can forge right now, or what they have not forged yet); and the order. Arrow
  * keys move through the cards. The choices are kept while the game runs, and the list stays scrolled when a card is
@@ -44,7 +45,7 @@ export function forgeGridIndex(index, count, cols, dir) {
 
 /** Forging time of a legendary sword, in the units other pieces count their parts and bars in (36 seconds). */
 const LEGEND_FORGE_UNITS = 20;
-const CATEGORIES = [['all', 'All'], ['armor', 'Armor'], ['weapons', 'Weapons'], ['heads', 'Arrowheads'], ['upgrade', 'Upgrade']];
+const CATEGORIES = [['all', 'All'], ['armor', 'Armor'], ['weapons', 'Weapons'], ['heads', 'Arrowheads'], ['plates', 'Plates'], ['upgrade', 'Upgrade']];
 const ARMOR_TYPES = [['helm', 'Helms'], ['chest', 'Chest'], ['arms', 'Gloves'], ['legs', 'Legs'], ['boots', 'Boots'], ['shield', 'Shields'], ['book', 'Spell Books'], ['cape', 'Capes'], ['quiver', 'Quivers']];
 const WEAPON_TYPES = [['onesword', 'One-Hand Swords'], ['dagger', 'Daggers'], ['twosword', 'Two-Hand Swords'], ['dual', 'Dual Swords'], ['hammer', 'One-Hand Hammers'], ['twohammer', 'Two-Hand Hammers'], ['twoaxe', 'Two-Hand Axes'], ['spear', 'Spears'], ['staff', 'Staves'], ['wand', 'Wands'], ['crossbow', 'Crossbows'], ['scythe', 'Scythes'], ['pickaxe', 'Pickaxes'], ['hatchet', 'Hatchets']];
 const SOURCES = [['all', 'Any source'], ['metal', 'Metal bars'], ['monster', 'Monster Gear'], ['legend', 'Legendary']];
@@ -54,16 +55,17 @@ const SORTS = [['best', 'Ready first'], ['level', 'Level: high to low'], ['level
 const PAGE = 48;
 const forgeable = (g) => !g.found && Object.keys(g.recipe || {}).length > 0;
 
-/** Every forgeable piece, plus each metal's arrowheads, with what the filters need to know about it. */
+/** Every forgeable piece, plus each metal's arrowheads and plates, with what the filters need to know about it. */
 function allPieces() {
   const out = [];
   for (const g of GEAR) {
-    // Short and long bows are made at the Fletching menu and clothes at the Weaving menu, leather armor at the Leatherworking menu, not here.
+    // Short and long bows are made at the Fletching menu and clothes at the Weaving menu, light armor at the Leatherworking menu, not here.
     if (!forgeable(g) || !madeAtForge(g)) continue;
     const source = g.legend ? 'legend' : g.monster === 'smith' ? 'metal' : 'monster';
     out.push({ g, cat: g.type === 'weapon' ? 'weapons' : 'armor', kind: g.type === 'weapon' ? g.wtype : g.slot, source, need: g.reqSmith | 0, power: g.type === 'weapon' ? Number(g.item?.dmg) || 0 : Number(g.def) || 0 });
   }
   for (const m of METALS) out.push({ g: { id: `head:${m.id}`, head: true, metal: m, name: `${m.name} arrowheads` }, cat: 'heads', kind: 'heads', source: 'metal', need: m.smith | 0, power: 0 });
+  for (const m of METALS) out.push({ g: { id: `plate:${m.id}`, head: true, plate: true, metal: m, name: `${m.name} plate` }, cat: 'plates', kind: 'plates', source: 'metal', need: m.smith | 0, power: 0 });
   return out;
 }
 
@@ -73,7 +75,10 @@ export function upgradeBonusText(g, n) {
   return g.type === 'weapon' ? `+${(n * UPGRADE_CRIT * 100).toFixed(1)}% crit` : `+${Math.round(n * UPGRADE_EVADE * 100)}% evade`;
 }
 
-const kindLabel = (g) => (g.head ? 'Arrowheads' : g.type === 'weapon' ? WEAPON_LABEL[g.wtype] || g.wtype : SLOT_LABEL[g.slot] || g.slot);
+/** What a card for a metal's arrowheads or plates (`head`) makes: the good, and how many a bar gives. */
+const goodOf = (g) => (g.plate ? plateIdFor(g.metal.id) : headIdFor(g.metal.id));
+const perBar = (g) => (g.plate ? PLATES_PER_BAR : HEADS_PER_BAR);
+const kindLabel = (g) => (g.plate ? 'Metal plates' : g.head ? 'Arrowheads' : g.type === 'weapon' ? WEAPON_LABEL[g.wtype] || g.wtype : SLOT_LABEL[g.slot] || g.slot);
 const sourceLabel = (p) => (p.g.head ? 'Metal bars' : p.source === 'legend' ? 'Legendary' : p.source === 'metal' ? `${p.g.metal ? METALS.find((m) => m.id === p.g.metal)?.name || 'Metal' : SETS.find((s) => s.id === p.g.set)?.name || 'Metal'}` : monsterById(p.g.monster)?.name || 'Monster');
 
 export function mountForge(body, game) {
@@ -106,7 +111,7 @@ export function mountForge(body, game) {
 
   /** Whether the hunter's Smithing lets them see a piece (or a metal's arrowheads) at all. */
   const visible = (p) => (p.g.head ? pr.level('smithing') >= p.need : pr.smithKnown(p.g));
-  const specOf = (g) => (g.head ? { kind: 'good', id: headIdFor(g.metal.id) } : { kind: g.type === 'weapon' ? 'weapon' : 'armor', id: g.id });
+  const specOf = (g) => (g.head ? { kind: 'good', id: goodOf(g) } : { kind: g.type === 'weapon' ? 'weapon' : 'armor', id: g.id });
 
   /** Category, kind, source and monster: what the list is about, before Show and search narrow it. */
   const inScope = (p) => (st.cat === 'all' || p.cat === st.cat)
@@ -268,8 +273,9 @@ export function mountForge(body, game) {
     };
     search.appendChild(input);
     bar.appendChild(search);
-    if (st.cat !== 'heads') bar.appendChild(select('cf-source', 'Source', SOURCES, st.source, (v) => refilter({ source: v, monster: 'all' })));
-    if (st.source === 'monster' && st.cat !== 'heads') {
+    const metalOnly = st.cat === 'heads' || st.cat === 'plates';
+    if (!metalOnly) bar.appendChild(select('cf-source', 'Source', SOURCES, st.source, (v) => refilter({ source: v, monster: 'all' })));
+    if (st.source === 'monster' && !metalOnly) {
       const mons = [...new Set(canAll.filter((p) => p.source === 'monster').map((p) => p.g.monster))]
         .map((id) => [id, monsterById(id)?.name || id]).sort((a, b) => a[1].localeCompare(b[1]));
       bar.appendChild(select('cf-monster', 'Monster', [['all', 'Every monster'], ...mons], st.monster, (v) => refilter({ monster: v })));
@@ -311,8 +317,8 @@ export function mountForge(body, game) {
       img.appendChild(renderThumb(specOf(g), 96));
       card.appendChild(img);
       card.appendChild(el('span', 'cf-card-lvl', String(p.need || 1)));
-      card.appendChild(el('b', null, esc(g.head ? g.metal.name : g.name)));
-      card.appendChild(el('small', null, g.head ? `${HEADS_PER_BAR} per bar` : g.type === 'weapon' ? `${esc(kindLabel(g))} · Dmg ${g.item.dmg}` : `${esc(kindLabel(g))} · Def +${g.def}`));
+      card.appendChild(el('b', null, esc(g.head && !g.plate ? g.metal.name : g.name)));
+      card.appendChild(el('small', null, g.head ? `${perBar(g)} per bar` : g.type === 'weapon' ? `${esc(kindLabel(g))} · Dmg ${g.item.dmg}` : `${esc(kindLabel(g))} · Def +${g.def}`));
       card.appendChild(el('span', 'cf-state', esc(s.label)));
       card.onclick = () => {
         st.pick = g.id;
@@ -629,31 +635,36 @@ export function mountForge(body, game) {
     const bars = pr.good(h.metal.barId);
     const lvl = pr.level('smithing');
     const locked = lvl < h.metal.smith;
-    info.appendChild(el('h3', null, `${esc(h.metal.name)} arrowheads`));
+    const metal = h.metal.name.toLowerCase();
+    const n = perBar(h);
+    const what = (count) => (h.plate ? `${metal} plate${count === 1 ? '' : 's'}` : `${metal} arrowheads`);
+    info.appendChild(el('h3', null, `${esc(h.metal.name)} ${h.plate ? 'plate' : 'arrowheads'}`));
     const tags = el('div', 'cf-tags');
-    tags.appendChild(el('span', 'cf-pill', 'Arrowheads'));
+    tags.appendChild(el('span', 'cf-pill', kindLabel(h)));
     tags.appendChild(reqPill(`Smithing ${h.metal.smith}`, !locked));
     info.appendChild(tags);
-    info.appendChild(el('p', 'cf-desc', `One ${h.metal.name.toLowerCase()} bar makes ${HEADS_PER_BAR} arrowheads. Fletch them into arrows at the Fletching menu in the Skill Tree.`));
+    info.appendChild(el('p', 'cf-desc', h.plate
+      ? `One ${metal} bar hammers into one plate. Leatherworkers stitch plates onto leather to make light armor for rangers and rogues, at the Leatherworking menu in the Skill Tree.`
+      : `One ${metal} bar makes ${HEADS_PER_BAR} arrowheads. Fletch them into arrows at the Fletching menu in the Skill Tree.`));
     info.appendChild(el('h4', null, 'Needs'));
     const rec = el('div', 'cf-recipe');
     rec.appendChild(goodChip(h.metal.barId, { need: 1, have: bars }));
     rec.appendChild(el('div', 'cf-arrow', '&rarr;'));
-    rec.appendChild(goodChip(headIdFor(h.metal.id), { label: `${HEADS_PER_BAR} heads`, have: pr.good(headIdFor(h.metal.id)) }));
+    rec.appendChild(goodChip(goodOf(h), { label: h.plate ? 'Plate' : `${HEADS_PER_BAR} heads`, have: pr.good(goodOf(h)) }));
     info.appendChild(rec);
     const acts = el('div', 'cf-acts');
     const make = (all) => {
       if (game.stationJob) return;
       const count = all ? bars : Math.min(1, bars);
-      runQueue(acts, `Forging ${h.metal.name.toLowerCase()} arrowheads`, count, 1, [...acts.querySelectorAll('button')], () => pr.forgeHeads(h.metal.id, false), (done) => {
+      runQueue(acts, `${h.plate ? 'Hammering' : 'Forging'} ${what(count)}`, count, 1, [...acts.querySelectorAll('button')], () => (h.plate ? pr.forgePlates(h.metal.id, false) : pr.forgeHeads(h.metal.id, false)), (done) => {
         game.audio.quest();
-        game.hud.toast(`Forged ${done * HEADS_PER_BAR} ${h.metal.name.toLowerCase()} arrowheads`, 1600);
+        game.hud.toast(`${h.plate ? 'Hammered' : 'Forged'} ${done * n} ${what(done * n)}`, 1600);
         paint();
       });
     };
     const ok = !locked && bars >= 1;
     acts.append(
-      button(locked ? `Need Smithing ${h.metal.smith}` : `Forge ${HEADS_PER_BAR}`, { go: ok, disabled: !ok, onClick: () => make(false) }),
+      button(locked ? `Need Smithing ${h.metal.smith}` : `Forge ${n}`, { go: ok, disabled: !ok, onClick: () => make(false) }),
       button(bars > 1 ? `Forge all (${bars})` : 'Forge all', { go: ok, disabled: !ok, onClick: () => make(true) }),
     );
     info.appendChild(acts);

@@ -6,7 +6,7 @@ import { CAPE_GEAR } from './capes.js';
 import { METALS, metalArmorPieces, metalSetDef, metalWeapons } from './metals.js';
 import { isFletchedBow } from './bowyer.js';
 import { WEAVER, WOVEN_GEAR, WOVEN_SETS } from './weaving.js';
-import { LEATHER_GEAR, LEATHER_SETS, TANNER } from './leather.js';
+import { LEATHER_GEAR, LEATHER_SETS, TANNER, lightRecipe, lightXp } from './leather.js';
 import { LEGEND_SWORDS, LEGEND_GROUP } from './legendSwords.js';
 import { COURT_DELVE_WEAPONS, COURT_DELVE_SETS } from './courtDelveGear.js';
 import { PIT_SPHINX_WEAPONS } from './pitSphinxGear.js';
@@ -2682,9 +2682,25 @@ export function monsterBarCount(g) {
   return BARS_BY_SLOT[g.slot] || 1;
 }
 
+/**
+ * The light sets made from monster parts, worn by rangers and rogues, are stitched at the leatherworker's bench, not
+ * forged: beside their parts they take leather, and metal plates where a forged piece takes bars. Their `reqSmith` is
+ * therefore a Leatherworking level (src/data/bowyer.js craftSkillOf) and they pay Leatherworking experience.
+ */
+for (const s of SETS) {
+  if (s.tier !== 'leather' || s.monster === TANNER) continue;
+  const pieces = GEAR.filter((g) => g.type === 'armor' && g.set === s.id && forgeable(g));
+  const lowest = Math.min(...pieces.map((g) => g.reqSmith));
+  for (const g of pieces) {
+    g.light = true;
+    g.recipe = { ...Object.fromEntries(Object.entries(g.recipe).filter(([id]) => !/_bar$/.test(id))), ...lightRecipe(g, lowest) };
+    g.forgeXp = lightXp(g, lowest);
+  }
+}
+
 /** The bars a piece of monster gear takes, { bar id: count }; null for smithed gear, woven clothes, leatherwork and anything not forged. */
 export function monsterBars(g) {
-  if (!forgeable(g) || g.monster === 'smith' || g.monster === WEAVER || g.monster === TANNER) return null;
+  if (!forgeable(g) || g.monster === 'smith' || g.monster === WEAVER || g.monster === TANNER || g.light) return null;
   return { [barMetalFor(g.reqSmith).barId]: monsterBarCount(g) };
 }
 

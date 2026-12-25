@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PATTERNS, WEAVER, WOVEN_SETS, isWovenGear, wovenOf } from '../data/weaving.js';
-import { LEATHER_SETS, TANNER, isLeatherGear } from '../data/leather.js';
+import { LEATHER_SETS, TANNER, isLeatherGear, isLeatherwork } from '../data/leather.js';
 import { relicSource } from '../data/instanceRelicLoot.js';
 import { ALL_GEAR_DROPS as GEAR_DROPS, CORE_SLOTS, dropsOf, GEAR, MATERIALS, MATERIAL_ORDER, MONSTERS, SETS, SLOT_LABEL, TIER_LABEL, WEAPON_LABEL, armorPieces, gearById, monsterById, setById, weapons } from '../data/catalog.js';
 import { MONSTER_BUILDERS, MONSTER_STATS } from '../entities/monsters.js';
@@ -1068,7 +1068,7 @@ export class Catalog {
     if (!known) {
       const m = monsterById(g.monster);
       info.innerHTML = !pr.smithKnown(g)
-        ? `<h3>???</h3><p class="cat-muted">A piece you will learn to ${isFletchedBow(g) ? 'fletch' : isWovenGear(g) ? 'sew' : isLeatherGear(g) ? 'make' : 'forge'} at ${craftSkillLabel(g)} ${g.reqSmith | 0}. Your ${craftSkillLabel(g)} is ${pr.level(craftSkillOf(g))}.</p>`
+        ? `<h3>???</h3><p class="cat-muted">A piece you will learn to ${isFletchedBow(g) ? 'fletch' : isWovenGear(g) ? 'sew' : isLeatherwork(g) ? 'make' : 'forge'} at ${craftSkillLabel(g)} ${g.reqSmith | 0}. Your ${craftSkillLabel(g)} is ${pr.level(craftSkillOf(g))}.</p>`
         : g.bosses
           ? `<h3>???</h3><p class="cat-muted">A legendary two-hand sword forged from the parts of ${g.bosses.length} bosses. You have met ${g.bosses.filter((id) => pr.seen(id)).length} of them.</p>`
           : `<h3>???</h3><p class="cat-muted">A weapon or armor piece forged from the parts of a monster you have not discovered yet.</p>`;
@@ -1078,8 +1078,8 @@ export class Catalog {
     const smith = g.monster === 'smith';
     const metalName = g.metal ? `${g.metal} bars` : 'bars';
     const woven = isWovenGear(g);
-    const tanned = isLeatherGear(g);
-    const m = smith ? { name: metalName } : woven ? { name: 'the loom' } : tanned ? { name: 'the tannery' } : g.starter ? { name: 'the Hunter Guild' } : g.bosses ? { name: g.bosses.map((id) => monsterById(id)?.name || id).join(', ') } : monsterById(g.monster);
+    const tanned = isLeatherwork(g);
+    const m = smith ? { name: metalName } : woven ? { name: 'the loom' } : isLeatherGear(g) ? { name: 'the tannery' } : g.starter ? { name: 'the Hunter Guild' } : g.bosses ? { name: g.bosses.map((id) => monsterById(id)?.name || id).join(', ') } : monsterById(g.monster);
     const set = g.set ? setById(g.set) : null;
     const stats =
       g.type === 'weapon'
@@ -1096,7 +1096,7 @@ export class Catalog {
       <div class="cat-stats">${stats}</div>`;
     if (g.found) info.appendChild(el('p', 'cat-muted', g.starter ? 'Issued by the Hunter Guild to new hunters of this class. It is not forged at the smithy.' : g.monster === 'orcscout' ? 'Orc Scouts drop this. It is not forged at the smithy.' : `${dropLine(g, m)}`));
     else {
-      info.appendChild(el('h4', null, g.monster === 'smith' ? 'Bars needed' : woven ? 'Cloth and fur needed' : tanned ? 'Leather needed' : 'Parts and bars needed'));
+      info.appendChild(el('h4', null, g.monster === 'smith' ? 'Bars needed' : woven ? 'Cloth and fur needed' : tanned ? `${isLeatherGear(g) ? 'Leather' : 'Parts, leather'} and plates needed` : 'Parts and bars needed'));
       info.appendChild(this.recipeChips(g));
     }
     const actions = el('div', 'cat-actions');
@@ -1146,7 +1146,9 @@ export class Catalog {
       };
       actions.appendChild(b);
       if (woven) actions.appendChild(el('p', 'cat-muted', 'Cloth and fur are sewn at the Weaving menu, from the Weaving tile on your Stats page. Wilhelmina Weftwood in Oakhollow teaches the patterns.'));
-      else if (tanned) actions.appendChild(el('p', 'cat-muted', 'Leather armor is made at the Leatherworking menu, from the Leatherworking tile on your Stats page. Haldor Tawney in Oakhollow teaches the blueprints.'));
+      else if (tanned) actions.appendChild(el('p', 'cat-muted', isLeatherGear(g)
+        ? 'Light armor is made at the Leatherworking menu, from the Leatherworking tile on your Stats page. Haldor Tawney in Oakhollow teaches the blueprints.'
+        : 'Light armor is made at the Leatherworking menu, from the Leatherworking tile on your Stats page. Monster sets need no blueprint. Hammer the metal plates from bars at any forge.'));
       else if (!this.forge) actions.appendChild(el('p', 'cat-muted', 'Weapons and armor are smithed on an anvil, in the smithy beside Greyrock Pit just outside Oakhollow or in any city smithy.'));
     } else {
       const worn = pr.worn(g.id);

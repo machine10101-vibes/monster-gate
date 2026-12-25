@@ -38,7 +38,7 @@ function setProp(obj, key, value) {
 }
 
 /** The raw materials a recipe may ask for: every monster part, and these kinds of bag good. */
-export const RECIPE_GOOD_KINDS = ['bar', 'ore', 'log', 'part', 'essence', 'bones', 'textile', 'leather'];
+export const RECIPE_GOOD_KINDS = ['bar', 'ore', 'log', 'part', 'essence', 'bones', 'textile', 'leather', 'plate'];
 export const isRecipeItem = (id) => !!(MATERIALS[id] || (GOODS[id] && RECIPE_GOOD_KINDS.includes(GOODS[id].kind) && !String(id).startsWith('__')));
 
 function revertAll() {

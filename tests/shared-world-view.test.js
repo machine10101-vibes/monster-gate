@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import { cloudClock, resetWorldClock, syncWorldClock, worldHour, worldMs, worldClockSynced, HOUR_S } from '../src/world/worldClock.js';
-import { graze, hash01, nearestHunter, NPC, Butterfly, Cow } from '../src/entities/ambient.js';
+import { graze, hash01, nearestHunter, NPC, Butterfly } from '../src/entities/ambient.js';
 import { RemoteHunter } from '../src/entities/remote.js';
 import { applyAct, captureAct, cleanAct, WARP_JUMP } from '../src/net/hunterAct.js';
 import { SnapshotBuffer } from '../src/net/worldView.js';
@@ -118,15 +118,7 @@ test('folk turn to the nearest hunter, whoever is looking', () => {
   assert.ok(Math.abs(npc.yaw - Math.PI / 2) < 0.05, 'faces Bea, the hunter beside it, not the local hunter far away');
 });
 
-test('cows and butterflies are where the world clock puts them, on any screen', () => {
-  const bounds = { cx: 0, cz: 0, hx: 8, hz: 4 };
-  const a = new Cow(stubGame(), 1, 1, bounds);
-  const b = new Cow(stubGame(), 1, 1, bounds);
-  a.update(1 / 60, 0, 777);
-  b.update(1 / 60, 99, 777);
-  assert.equal(a.x, b.x);
-  assert.equal(a.z, b.z);
-  assert.ok(Math.abs(a.x) < 8 && Math.abs(a.z) < 4);
+test('butterflies are where the world clock puts them, on any screen', () => {
   const f = new Butterfly(stubGame(), 10, 10, 0xffffff);
   const g = new Butterfly(stubGame(), 10, 10, 0xffffff);
   f.update(1 / 60, 1234.5);

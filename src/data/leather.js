@@ -3,12 +3,16 @@
  *
  *   hunt a beast   ->  its hide     (a monster part: src/data/catalog.js DROPS; the cows of src/data/cows.js come first)
  *   tan the hide   ->  leather      (the Leatherworking menu, Tan)
- *   leather        ->  leather gear (the Leatherworking menu, Craft; the blueprint is learned from the Leatherman Trainer)
+ *   leather, metal plates (src/data/plates.js)  ->  light armor (the Leatherworking menu, Craft; the Strider and Prowler
+ *                      blueprints are learned from the Leatherman Trainer)
  *
- * Seven leathers, each with two blueprints: the Strider set for rangers and the Prowler set for rogues. Everything here
- * is plain data, shared by the game, World 1 and the tests. It imports nothing from the catalog or the goods table,
- * which are built from it.
+ * Seven leathers, each with two blueprints: the Strider set for rangers and the Prowler set for rogues. The light armor
+ * made from monster parts is stitched at the same bench and needs no blueprint, only leather and metal plates beside
+ * the parts (lightRecipe below; src/data/catalog.js marks those pieces `light`). Everything here is plain data, shared
+ * by the game, World 1 and the tests. It imports nothing from the catalog or the goods table, which are built from it.
  */
+import { plateFor } from './plates.js';
+
 
 /** Hides one piece of leather takes. */
 export const HIDES_PER_LEATHER = 2;
@@ -100,7 +104,7 @@ export const leatherSetId = (hide, cut) => `${hide}${cut}`;
 export const BLUEPRINTS = HIDE_LIST.flatMap((h) => CUT_LIST.map((c) => ({
   id: blueprintId(h.id, c.id), hide: h.id, cut: c.id, kind: c.cls, skill: 'leatherworking', name: `${h.word} ${c.name}`, leather: leatherId(h.id),
   get level() { return h.level; },
-  desc: `Five pieces in ${h.word.toLowerCase()} leather for a ${c.cls}. ${c.about}`,
+  desc: `Five pieces in ${h.word.toLowerCase()} leather and ${plateFor(h.level).replace('_', ' ')} for a ${c.cls}. ${c.about}`,
 })));
 export const blueprintById = (id) => BLUEPRINTS.find((b) => b.id === id) || null;
 /** Gold the trainer asks for a blueprint. Each leather has two, so one costs less than a weaver's pattern. */
@@ -110,6 +114,10 @@ export const blueprintGold = (b) => 12 + 3 * b.level * b.level;
 export const TANNER = 'tanner';
 /** Whether a piece of gear is made by leatherworking. */
 export const isLeatherGear = (g) => !!g?.pattern && g.monster === TANNER;
+/** Whether a piece is light armor made from monster parts: a ranger's or rogue's set, made by leatherworking too. */
+export const isLightArmor = (g) => !!g?.light;
+/** Everything the leatherworker's bench makes. */
+export const isLeatherwork = (g) => isLeatherGear(g) || isLightArmor(g);
 /** Leatherworking experience for making a piece: worth a little more than the leather in it. */
 export const craftLeatherXp = (unitXp, n) => Math.round(unitXp * n * 1.25);
 
@@ -125,14 +133,31 @@ const WORTH = {
 };
 const DEF_AT = { helm: 0, chest: 1, arms: 2, legs: 3, boots: 4 };
 
-/** Leatherworking levels above the blueprint's own at which each piece can be made, and the leather it takes. */
+/**
+ * Leatherworking levels above the blueprint's own at which each piece can be made, the leather it takes, and the metal
+ * plates. Boots and gloves take none, so a new leatherworker can start with nothing but hides.
+ */
 const PIECES = [
-  ['boots', { strider: ['boots', 'Boots'], prowler: ['treads', 'Treads'] }, 0, 2],
-  ['arms', { strider: ['bracers', 'Bracers'], prowler: ['gloves', 'Gloves'] }, 1, 2],
-  ['helm', { strider: ['hood', 'Hood'], prowler: ['cowl', 'Cowl'] }, 2, 3],
-  ['legs', { strider: ['leggings', 'Leggings'], prowler: ['breeches', 'Breeches'] }, 4, 4],
-  ['chest', { strider: ['jerkin', 'Jerkin'], prowler: ['vest', 'Vest'] }, 6, 5],
+  ['boots', { strider: ['boots', 'Boots'], prowler: ['treads', 'Treads'] }, 0, 2, 0],
+  ['arms', { strider: ['bracers', 'Bracers'], prowler: ['gloves', 'Gloves'] }, 1, 2, 0],
+  ['helm', { strider: ['hood', 'Hood'], prowler: ['cowl', 'Cowl'] }, 2, 3, 1],
+  ['legs', { strider: ['leggings', 'Leggings'], prowler: ['breeches', 'Breeches'] }, 4, 4, 1],
+  ['chest', { strider: ['jerkin', 'Jerkin'], prowler: ['vest', 'Vest'] }, 6, 5, 2],
 ];
+
+/** Leather a piece of light monster armor takes, by slot, and the plates in place of the bars it would take at the forge. */
+const LIGHT_LEATHER = { helm: 1, chest: 3, arms: 1, legs: 2, boots: 1 };
+const LIGHT_PLATES = { helm: 2, chest: 3, arms: 1, legs: 2, boots: 1 };
+/** Levels a leather sits below the armor it goes into, so a hunter who can make the piece has long since tanned its leather. */
+const LIGHT_EASE = 5;
+const lightHide = (level) => HIDE_LIST.reduce((top, h) => (h.level <= Math.max(1, level - LIGHT_EASE) && h.level >= top.level ? h : top), HIDE_LIST[0]);
+
+/** What a piece of light monster armor takes beside its parts, by the level it is made at (`setLevel`: its set's lowest). */
+export function lightRecipe(g, setLevel) {
+  return { [leatherId(lightHide(setLevel).id)]: LIGHT_LEATHER[g.slot] || 1, [plateFor(g.reqSmith)]: LIGHT_PLATES[g.slot] || 1 };
+}
+/** Leatherworking experience for a piece of light monster armor: the leather in it, plus as much again for the fitting. */
+export const lightXp = (g, setLevel) => craftLeatherXp(lightHide(setLevel).xp, (LIGHT_LEATHER[g.slot] || 1) * 2);
 
 const CHEST_DESC = {
   cowstrider: 'A brown jerkin laced up the front, a pale hide collar and one shoulder left bare of padding for the draw.',
@@ -182,7 +207,7 @@ const SMALL_DESC = {
 function pieces(h, c) {
   const set = leatherSetId(h.id, c.id);
   const low = h.word.toLowerCase();
-  return PIECES.map(([slot, names, up, n]) => {
+  return PIECES.map(([slot, names, up, n, plates]) => {
     const [key, label] = names[c.id];
     return {
       id: `${set}${key}`, type: 'armor', slot, name: `${h.word} ${c.name} ${label}`, monster: TANNER, pattern: blueprintId(h.id, c.id), set,
@@ -191,7 +216,7 @@ function pieces(h, c) {
       reqSmith: Math.min(99, h.level + up),
       forgeXp: craftLeatherXp(h.xp, n),
       desc: slot === 'chest' ? CHEST_DESC[set] : slot === 'helm' ? HELM_DESC[set] : SMALL_DESC[c.id][slot](low),
-      recipe: { [leatherId(h.id)]: n },
+      recipe: { [leatherId(h.id)]: n, ...(plates ? { [plateFor(h.level)]: plates } : {}) },
     };
   });
 }

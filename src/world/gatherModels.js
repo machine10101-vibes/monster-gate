@@ -7,6 +7,7 @@ import { METALS } from '../data/metals.js';
 import { SPECIAL_ORE_LIST } from '../data/specialOres.js';
 import { PRECIOUS_LIST } from '../data/preciousMetals.js';
 import { arrowIdFor, headIdFor } from '../data/fletching.js';
+import { plateIdFor } from '../data/plates.js';
 import { ESSENCE_GRADES } from '../data/enchanting.js';
 import { GRAND_FLASKS } from '../data/grandGear.js';
 import { LEATHER_MODELS } from './leatherModels.js';
@@ -974,6 +975,7 @@ const GOODS_MODELS = {
   bloodthorn_sap: () => potionBottle('bloodthorn_sap'),
   ...Object.fromEntries(METALS.map((m) => [m.barId, () => ingot(m)])),
   ...Object.fromEntries(PRECIOUS_LIST.map((p) => [p.bar, () => ingot(p)])),
+  ...Object.fromEntries(METALS.map((m) => [plateIdFor(m.id), () => plateStack(m)])),
   ...Object.fromEntries(METALS.flatMap((m) => [
     [headIdFor(m.id), () => headVoxels(m)],
     [arrowIdFor(m.id), () => arrowVoxels(m)],
@@ -1079,6 +1081,48 @@ function ingot(metal) {
     }
   }
   return [M, 0.025, L + 1, 0, W + 1];
+}
+
+/** Two armor plates hammered from a bar, one laid askew on the other: clipped corners, a bright edge, hammer marks and a hole at each corner for the stitching. */
+function plateStack(metal) {
+  const hi = metal.theme.plateHi;
+  const lo = metal.theme.plateLo;
+  const mid = metal.theme.plate ?? mix(hi, lo, 0.5);
+  const seed = 70 + metal.id.length * 5;
+  const L = 15;
+  const W = 10;
+  const M = new VoxelModel(L * 2 + 8, 9, W * 2 + 8);
+  const cx = L + 4;
+  const cz = W + 4;
+  const one = (y0, turn, ox, oz, s) => {
+    const cos = Math.cos(turn);
+    const sin = Math.sin(turn);
+    for (let z = 0; z < W * 2 + 8; z++) for (let x = 0; x < L * 2 + 8; x++) {
+      const px = x + 0.5 - cx - ox;
+      const pz = z + 0.5 - cz - oz;
+      const u = px * cos + pz * sin;
+      const v = pz * cos - px * sin;
+      const du = L - 1 - Math.abs(u);
+      const dv = W - 1 - Math.abs(v);
+      if (du < 0 || dv < 0 || du + dv < 3) continue;
+      // Beaten over a stake, so its middle stands a little proud of its edges.
+      const y = y0 + (du > 4 && dv > 3 ? 2 : du > 1.6 && dv > 1.6 ? 1 : 0);
+      const hole = Math.hypot(du - 3, dv - 3) < 1.1;
+      const dent = Math.sin(u * 0.9 + s) * Math.sin(v * 1.1 + s * 2);
+      let c = mix(mid, hi, 0.45 + 0.3 * dent);
+      if (dent < -0.72) c = mix(mid, lo, 0.35);
+      if (du < 1.2 || dv < 1.2 || du + dv < 4.4) c = mix(hi, 0xffffff, 0.25);
+      if (du > 4 && dv > 3 && (du < 5.2 || dv < 4.2)) c = mix(hi, 0xffffff, 0.12);
+      let glow = false;
+      if (metal.id === 'rune' && du > 6 && Math.abs(v) < 0.7 && Math.abs(Math.abs(u) - 3) > 1) { c = 0xd8c8ff; glow = true; }
+      if (metal.id === 'dragonite' && dent < -0.86) { c = 0xff7a1a; glow = true; }
+      for (let k = y0; k <= y; k++) M.set(x, k, z, J(mix(lo, mid, 0.3), x, k, z, seed + s, 0.03));
+      M.set(x, y, z, hole ? shade(lo, 0.4) : glow ? c : J(c, x, y, z, seed + s, 0.03), glow && !hole);
+    }
+  };
+  one(0, 0, 0, 0, 1);
+  one(4, 0.22, 0.5, 0.4, 4);
+  return [M, 0.032, cx, 0, cz];
 }
 
 function quiverModel() {

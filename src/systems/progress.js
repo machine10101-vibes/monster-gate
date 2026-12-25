@@ -7,7 +7,8 @@ import { PETS, normalizePets } from '../data/pets.js';
 import { MOUNTS, MOUNT_ORDER, mountBlock, normalizeMounts, isMountKind, mountGearId, mountOfGear, ownedMounts, settleMountGear } from '../data/mounts.js';
 import { bowXp, craftSkillOf, isFletchedBow } from '../data/bowyer.js';
 import { SPINS, WEAVER, WEAVES, isWovenGear } from '../data/weaving.js';
-import { TANNER, TANS, isLeatherGear } from '../data/leather.js';
+import { TANNER, TANS, isLeatherwork } from '../data/leather.js';
+import { PLATES_PER_BAR, plateIdFor } from '../data/plates.js';
 import { isPatternGear, learnCost, learnSkill, learnable } from '../data/patterns.js';
 import { arrowIdFor, arrowLevel, arrowXp, headIdFor } from '../data/fletching.js';
 import { ARROW_TYPES, GOODS, HEADS_PER_BAR, LEVEL_SKILLS, MAX_LEVEL, QUIVER_MAX, SHAFTS_PER_LOG, SHAFT_FROM_LOG, SHAFT_IDS, SKILL_ORDER, SMELTS, levelForXp, xpForLevel } from '../data/gathering.js';
@@ -406,7 +407,7 @@ export class Progress {
     const madeXp = isFletchedBow(g) ? bowXp(g) : g.forgeXp;
     if (madeXp > 0) this.addXp(craftSkillOf(g), madeXp);
     this.save();
-    this.act(isFletchedBow(g) ? 'bow' : isWovenGear(g) ? 'tailor' : isLeatherGear(g) ? 'leather' : 'forge', 1, id);
+    this.act(isFletchedBow(g) ? 'bow' : isWovenGear(g) ? 'tailor' : isLeatherwork(g) ? 'leather' : 'forge', 1, id);
     if (g.slot === 'quiver') {
       if (!this.data.ammo && this.good('iron_arrow') > 0) this.data.ammo = 'iron_arrow';
       this.refillQuiver();
@@ -1471,6 +1472,21 @@ export class Progress {
     this.bagMade(head, n * HEADS_PER_BAR);
     this.act('arrowheads', n * HEADS_PER_BAR, metalId);
     return n * HEADS_PER_BAR;
+  }
+
+  /** Hammer a metal's bars into plates for light armor. Needs that metal's Smithing level. Returns how many were made. */
+  forgePlates(metalId, all = false) {
+    const metal = METALS.find((m) => m.id === metalId);
+    if (!metal || this.level('smithing') < metal.smith) return 0;
+    const bar = metal.barId;
+    const plate = plateIdFor(metalId);
+    const cap = all ? this.good(bar) : Math.min(1, this.good(bar));
+    const n = this.mostThatFit(cap, (k) => ({ [bar]: -k, [plate]: PLATES_PER_BAR * k }));
+    if (n < 1) return 0;
+    this.takeGood(bar, n);
+    this.bagMade(plate, n * PLATES_PER_BAR);
+    this.act('plates', n * PLATES_PER_BAR, metalId);
+    return n * PLATES_PER_BAR;
   }
 
   /** A starting tool the hunter has earned (the Hunter's Kit quests): knife, fishrod or tinderbox. */

@@ -955,7 +955,7 @@ export function buildHouse(opts) {
   const {
     w = 5, d = 4, wh = 24, seed = 1,
     wall = 0x8a5a34, roof = [0x3f7d79, 0x4a8c86, 0x356b68, 0x59a19a, 0x8a4b38],
-    sign = null, bigDoor = false, chimney = true, pitch = 1.1, shutters = 0x3f7d79, flowers = true, stone = 0x8a8f96,
+    sign = null, signOut = 0, bigDoor = false, chimney = true, pitch = 1.1, shutters = 0x3f7d79, flowers = true, stone = 0x8a8f96,
   } = opts;
   const W = w * 8;
   const D = d * 8;
@@ -1126,19 +1126,20 @@ export function buildHouse(opts) {
     const bw = letters.length * 6 + 5;
     const bx0 = Math.floor(xc - bw / 2);
     const by0 = 5 + doorH + 4;
-    M.box(bx0, by0, front + 1, bx0 + bw, by0 + 11, front + 3, (x, y, z) => J(y % 4 === 0 ? 0x4a2c16 : 0x5a3820, x, y, z, seed, 0.06));
-    M.box(bx0 - 1, by0 - 1, front + 1, bx0 + bw + 1, by0, front + 4, 0x2d1c10);
-    M.box(bx0 - 1, by0 + 11, front + 1, bx0 + bw + 1, by0 + 12, front + 4, 0x2d1c10);
-    M.box(bx0 - 1, by0 - 1, front + 1, bx0, by0 + 12, front + 4, 0x2d1c10);
-    M.box(bx0 + bw, by0 - 1, front + 1, bx0 + bw + 1, by0 + 12, front + 4, 0x2d1c10);
+    const at = front + signOut;
+    M.box(bx0, by0, at + 1, bx0 + bw, by0 + 11, at + 3, (x, y, z) => J(y % 4 === 0 ? 0x4a2c16 : 0x5a3820, x, y, z, seed, 0.06));
+    M.box(bx0 - 1, by0 - 1, at + 1, bx0 + bw + 1, by0, at + 4, 0x2d1c10);
+    M.box(bx0 - 1, by0 + 11, at + 1, bx0 + bw + 1, by0 + 12, at + 4, 0x2d1c10);
+    M.box(bx0 - 1, by0 - 1, at + 1, bx0, by0 + 12, at + 4, 0x2d1c10);
+    M.box(bx0 + bw, by0 - 1, at + 1, bx0 + bw + 1, by0 + 12, at + 4, 0x2d1c10);
     letters.forEach((ch, i) => {
       const g = FONT[ch];
       if (!g) return;
       for (let r = 0; r < 7; r++)
         for (let cI = 0; cI < 5; cI++)
           if (g[r][cI] === 'X') {
-            M.set(bx0 + 3 + i * 6 + cI, by0 + 9 - r, front + 3, J(0xe7d3a3, cI, r, i, seed, 0.06));
-            M.set(bx0 + 3 + i * 6 + cI, by0 + 9 - r, front + 4, J(0xf0dfb2, cI, r, i, seed, 0.05));
+            M.set(bx0 + 3 + i * 6 + cI, by0 + 9 - r, at + 3, J(0xe7d3a3, cI, r, i, seed, 0.06));
+            M.set(bx0 + 3 + i * 6 + cI, by0 + 9 - r, at + 4, J(0xf0dfb2, cI, r, i, seed, 0.05));
           }
     });
   }

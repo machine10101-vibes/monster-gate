@@ -5,6 +5,7 @@ import { PRECIOUS_LIST, preciousBarGood, preciousOreGood, preciousRock, precious
 import { SKILL_RATES, defenseReduction, hitChance, spiritMana, staminaHp, staminaPool, strengthMultiplier } from './combatStats.js';
 import { ARROW_IDS, HEAD_IDS, arrowLevel, fletchingGoods, topArrowMetal } from './fletching.js';
 import { CLOTH_IDS, FLEECE_IDS, FUR_IDS, SHEEP, WOOL_IDS, shearChance, topCloth, weavingGoods, weavingUnlocks } from './weaving.js';
+import { PLATE_IDS, plateGoods } from './plates.js';
 import { LEATHER_IDS, leatherGoods, leatherUnlocks, topLeather } from './leather.js';
 import { ENCHANTS, ESSENCE_GRADES, enchantUnlocks, topEnchant } from './enchanting.js';
 import { GRAND_FLASKS } from './grandGear.js';
@@ -576,6 +577,7 @@ Object.assign(GOODS, {
   ...fletchingGoods(),
   ...weavingGoods(),
   ...leatherGoods(),
+  ...plateGoods(),
   feather: { id: 'feather', name: 'Feather', desc: 'Plucked from a chicken. One feather fletches one arrow.', price: 2, kind: 'part' },
   birch_shaft: { id: 'birch_shaft', name: 'Birch arrow shaft', desc: 'Shaved from a birch log with the carving knife. One log makes fifteen. Fletch it with a feather and an arrowhead at the Fletching menu.', price: 1, kind: 'part', wood: 'birch' },
   oak_shaft: { id: 'oak_shaft', name: 'Oak arrow shaft', desc: 'Shaved from an oak log with the carving knife. One log makes fifteen. Fletch it with a feather and an arrowhead at the Fletching menu.', price: 2, kind: 'part', wood: 'oak' },
@@ -594,7 +596,7 @@ const ORE_IDS = METALS.filter((m) => m.ore).map((m) => m.oreId);
 const BAR_IDS = METALS.map((m) => m.barId);
 export const GOODS_ORDER = [
   ...ORE_IDS, 'coal', ...PRECIOUS_LIST.map((p) => p.ore),
-  ...BAR_IDS, ...PRECIOUS_LIST.map((p) => p.bar),
+  ...BAR_IDS, ...PRECIOUS_LIST.map((p) => p.bar), ...PLATE_IDS,
   'feather', 'birch_shaft', 'oak_shaft', 'maple_shaft', ...HEAD_IDS, ...ARROW_IDS,
   ...FISH_GOODS, 'burnt_fish', 'bones', 'raptorwhistle', 'beetlewhistle', 'potion_medium', 'potion_large', 'potion_great', ...Object.keys(GRAND_FLASKS), ...TREE_LIST.map((t) => t.log), 'bloodthorn_sap',
   ...FLEECE_IDS, ...WOOL_IDS, ...CLOTH_IDS, ...FUR_IDS, ...LEATHER_IDS,

@@ -51,7 +51,7 @@ try {
       Object.assign(m, { spawnT: 0, y: 0, yaw: 0, prevYaw: 0, phase: 1.3, vyaw: 0 });
       const run = (st, s, v) => { m.state = st; m.t = 0; for (let t = 0; t < s; t += 1 / 60) { m.t += 1 / 60; m.z += v / 60; game.time += 1 / 60; m.animate(1 / 60, game.time); } };
       run('idle', 0.4, 0);
-      if (state === 'dead') { m.dead = true; m.deadT = 0; m.deadSide = 1; for (let t = 0; t < secs; t += 1 / 60) { m.deadT += 1 / 60; m.animate(1 / 60, game.time); } } else run(state, secs, spd);
+      if (state === 'dead') { m.dead = true; m.deadT = 0; m.deadSide = 1; for (let t = 0; t < secs; t += 1 / 60) { game.time += 1 / 60; m.deadAnim(1 / 60); } } else run(state, secs, spd);
       m.obj.position.x = x;
       m.obj.position.z = 0;
       if (type === 'cow') tris[id] = m.model.tris;

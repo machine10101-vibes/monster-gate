@@ -1,6 +1,6 @@
 /**
- * The Leatherman's shop in Oakhollow: a tannery on the flat between the weaver's green and the west road, close by the
- * pond. A signed house under a russet roof, and a yard in front of it with hides laced in frames, a tanning vat, a
+ * The Leatherman's shop in Oakhollow: a tannery on the flat beside the west road, between the village houses and the
+ * ranger camp. A signed house under a russet roof, and a yard in front of it with hides laced in frames, a tanning vat, a
  * fleshing beam, a cutting bench and a rail of finished leathers in the colours of seven beasts. The Leatherman Trainer
  * stands in the yard, facing the road.
  */
@@ -13,10 +13,10 @@ const J = (c, x, y, z, s = 0, a = 0.06) => jitter(c, a, hash3(x, y, z, s));
 const wood = (c, s) => (x, y, z) => J(shade(c, (y + z) % 5 === 0 ? 0.92 : 1), x, y, z, s, 0.05);
 const SIZE = 0.0625;
 
-/** The house, its door to the north, and where the trainer stands in front of it. */
-export const LEATHER_SHOP = { x: 53.4, z: 88.6, w: 6, d: 4 };
-export const TANNER_SPOT = { x: 53.4, z: 84.5 };
-export const TANNER_FACING = Math.PI;
+/** The house, its door to the road, and where the trainer stands in front of it. */
+export const LEATHER_SHOP = { x: 53.2, z: 71.2, w: 6, d: 4 };
+export const TANNER_SPOT = { x: 53.2, z: 75.3 };
+export const TANNER_FACING = 0;
 
 /** One voxel of a hide with the hair still on. */
 function hair(h, x, y, s) {
@@ -177,7 +177,7 @@ export function buildLeatherShop(world) {
   const { x, z, w, d } = LEATHER_SHOP;
   const f = TANNER_FACING;
   const parts = M.buildHouse({
-    w, d, wh: 24, seed: 12, sign: 'LEATHER', bigDoor: true, wall: 0x8a5a34, pitch: 1.0, shutters: 0x6b2f22, flowers: false,
+    w, d, wh: 24, seed: 12, sign: 'LEATHER', signOut: 2, bigDoor: true, wall: 0x8a5a34, pitch: 1.0, shutters: 0x6b2f22, flowers: false,
     roof: [0x7a3b28, 0x8a4630, 0x693020, 0x9a5238, 0x4e2a1e],
   });
   world.putAt(parts, x, z, f, 1);
@@ -192,17 +192,17 @@ export function buildLeatherShop(world) {
     if (r) world.circle(px, pz, r);
     return [px, pz];
   };
-  put(buildLeatherBench(), -0.9, 2.5, 0.1, 0.95);
-  put(buildTanVat(), -0.4, -2.3, 0.4, 0.86);
-  put(buildHideFrame('cow'), 0.9, 4.2, -0.5, 0.9);
-  put(buildFleshingBeam(), 1.3, -3.9, 0.7, 0.8);
-  // The rail stands along the west side, where the road can see it.
-  const rail = [x - w / 2 - 1.7, z + 0.4];
-  world.putAt(buildLeatherRail(), rail[0], rail[1], -Math.PI / 2, 1);
+  put(buildLeatherBench(), -0.9, -2.5, -0.1, 0.95);
+  put(buildTanVat(), -0.5, 2.3, 0.4, 0.86);
+  put(buildHideFrame('cow'), 1.1, 4, -0.45, 0.9);
+  put(buildFleshingBeam(), 1.5, -3.1, 0.8, 0.8);
+  // The rail stands along the west side, by the ranger camp, its leathers to the yard.
+  const rail = [x - w / 2 - 1.2, z + 0.1];
+  world.putAt(buildLeatherRail(), rail[0], rail[1], Math.PI / 2, 1);
   for (const s of [-2.3, 0, 2.3]) world.circle(rail[0], rail[1] + s, 0.3);
-  world.putAt(world.models.barrel[1], x + w / 2 - 0.4, z - d / 2 - 0.7, 0.4, 1.1);
-  world.circle(x + w / 2 - 0.4, z - d / 2 - 0.7, 0.4);
-  world.lamp(x - 1.7, TANNER_SPOT.z - 1.6);
+  world.putAt(world.models.barrel[1], x + w / 2 - 0.2, z + d / 2 + 0.7, 0.4, 1.1);
+  world.circle(x + w / 2 - 0.2, z + d / 2 + 0.7, 0.4);
+  world.lamp(x + 1.8, TANNER_SPOT.z + 1.9);
   world.occupy(TANNER_SPOT.x, TANNER_SPOT.z, 5.2);
   return { otr_tanner: { ...TANNER_SPOT } };
 }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildHumanoid, S } from './humanoid.js';
-import { buildFowl, buildButterfly, buildCow } from './creatures.js';
+import { buildFowl, buildButterfly } from './creatures.js';
 import { clamp, RNG, shade } from '../engine/voxel.js';
 import { ZONE, WATER_Y } from '../world/terrain.js';
 import { WEAVER_FACING } from '../world/weaverCorner.js';
@@ -19,8 +19,8 @@ function angDiff(a, b) {
 }
 
 /*
- * On World 1 every hunter must see the village alike: the same people standing in the same spots, the same cows
- * grazing the same corner of the pen, the same butterflies over the same flowers. So nothing here draws on the
+ * On World 1 every hunter must see the village alike: the same people standing in the same spots, the same
+ * butterflies over the same flowers. So nothing here draws on the
  * browser's own dice or clock. Each creature's whereabouts is worked out from the world clock
  * (src/world/worldClock.js) and its own fixed seed; folk turn to whichever hunter is nearest, local or not.
  */
@@ -119,7 +119,7 @@ const NPC_DEFS = [
       'Lira the alchemist sells healing draughts and spirit philters from her stall on the south road.',
       'Ysolde Runewright, on the cobbles south-west of the well, teaches enchanting. Blood, frost and lightning bound to your own blade.',
       'Wilhelmina Weftwood keeps a loom on the green behind the market stalls, above the pond. Ask her for a pair of shears, and she will have you in a robe of your own making.',
-      'Haldor Tawney has opened a leather shop on the west side, by the pond. He pays no gold for hides, but he will show a ranger or a rogue how to wear one.',
+      'Haldor Tawney has opened a leather shop on the west road, beside the ranger camp. He pays no gold for hides, but he will show a ranger or a rogue how to wear one.',
       'When the hunt starts to stick, press K. Warrior, Ranger, Mage, Paladin, and Rogue each keep three paths, and the same points raise your attributes.',
       'The board in the hall pins three bounties that pay gold and training. They rotate. Do not try to turn the same stack in twice.',
       'Hellspire and Dawnspire are still at war on the Endless Field. If you have the guild mark, ask me about the keeps.',
@@ -456,43 +456,6 @@ export class Fowl {
   }
 }
 
-export class Cow {
-  constructor(game, x, z, bounds) {
-    this.game = game;
-    this.bounds = bounds;
-    const built = buildCow();
-    this.model = built;
-    this.obj = built.root;
-    this.x = x;
-    this.z = z;
-    this.y = game.world.heightAt(x, z);
-    this.seed = seedOf(`cow:${Math.round(x * 10)}:${Math.round(z * 10)}`);
-    this.yaw = hash01(this.seed, 0, 4) * TAU;
-    this.phase = hash01(this.seed, 0, 5) * 10;
-    game.scene.add(this.obj);
-    this.obj.position.set(this.x, this.y, this.z);
-  }
-
-  update(dt, t, wt = worldSeconds()) {
-    // Grazing on the world clock: the same cow in the same corner of the pen on every screen.
-    const b = this.bounds;
-    const at = graze(this.seed, b.cx, b.cz, b.hx * 0.85, b.hz * 0.85, wt, { period: 11, walk: 4.5, speed: 0.5 });
-    const sp = at.moving ? 0.7 : 0;
-    this.x = at.x;
-    this.z = at.z;
-    this.yaw += angDiff(this.yaw, Math.atan2(at.dx, at.dz)) * Math.min(1, dt * 4);
-    this.y += (this.game.world.heightAt(this.x, this.z) - this.y) * Math.min(1, dt * 10);
-    this.obj.position.set(this.x, this.y, this.z);
-    this.obj.rotation.y = this.yaw;
-    const step = sp > 0.1 ? Math.sin(wt * 7 + this.phase) : 0;
-    this.model.parts.legs.forEach((leg, i) => {
-      leg.rotation.x = step * (i % 2 ? 0.35 : -0.35);
-    });
-    this.model.parts.head.rotation.y = Math.sin(wt * 0.8 + this.phase) * 0.15;
-    this.model.parts.tail.rotation.x = 0.4 + Math.sin(wt * 2 + this.phase) * 0.2;
-  }
-}
-
 export class Butterfly {
   constructor(game, x, z, color) {
     this.game = game;
@@ -529,10 +492,6 @@ export function createAmbient(game) {
   const rng = new RNG(31337);
   const npcs = NPC_DEFS.map((d) => new NPC(game, d));
   const fowl = [];
-  const cows = [];
-  for (const pen of game.world.cowPens || []) {
-    for (const spot of pen.spots) cows.push(new Cow(game, spot.x, spot.z, pen.bounds));
-  }
   const townsfolk = (game.world.townsfolk || []).map((p) => new NPC(game, p));
   const farmers = (game.world.farms || []).map((farm) => new NPC(game, {
     id: farm.id,
@@ -578,7 +537,7 @@ export function createAmbient(game) {
   }
   // Folk other builders add to the overworld, such as Captain Merrow on the Pirate Shore pier.
   const extraFolk = (game.world.extraFolk || []).map((p) => new NPC(game, p));
-  return { npcs: npcs.concat(farmers, townsfolk, tribeFolk, exchangeFolk, extraFolk), fowl, butterflies, cows };
+  return { npcs: npcs.concat(farmers, townsfolk, tribeFolk, exchangeFolk, extraFolk), fowl, butterflies };
 }
 
 /** Make the people of a realm the first time a hunter arrives (Falenstine's), and add them to the ambient crowd. */
