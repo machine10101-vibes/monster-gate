@@ -239,3 +239,21 @@ test('no wall stands along the border of two lands', () => {
     }
   }
 });
+
+test('smooth desert meets blocky country without a sheer step on the shared row, where a hole would open', () => {
+  let borders = 0;
+  for (const l of lands) {
+    if (!l.data.smooth) continue;
+    for (const [ox, oz, cell] of [[0, -W, (k) => k], [0, W, (k) => (W - 1) * W + k], [-W, 0, (k) => k * W], [W, 0, (k) => k * W + W - 1]]) {
+      const next = lands.find((o) => o.x0 === l.x0 + ox && o.z0 === l.z0 + oz) || (l.x0 + ox === 0 && l.z0 + oz === W ? { data: south } : null);
+      if (!next || next.data.smooth) continue;
+      borders++;
+      for (let k = 0; k < W - 1; k++) {
+        const a = l.data.H[cell(k)];
+        const b = l.data.H[cell(k + 1)];
+        assert.ok(Math.max(a, b) >= 9 || Math.abs(a - b) < 1.4, `${l.kind}: ${a} to ${b} at ${k}`);
+      }
+    }
+  }
+  assert.ok(borders >= 3, `${borders} borders looked at`);
+});

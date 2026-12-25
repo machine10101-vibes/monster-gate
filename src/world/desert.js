@@ -1,7 +1,7 @@
 import { fbm, hash2, lerp, clamp, smoothstep } from '../engine/voxel.js';
 import { ROAD_HALF, TRAIL_HALF, rampRoads, valeRoadX } from './trailShape.js';
 import { TILE } from '../engine/materials.js';
-import { W, ZONE } from './terrain.js';
+import { W, WATER_Y, ZONE } from './terrain.js';
 import { buildMineCart, buildMineFrame, buildOrePile } from './gatherModels.js';
 import { placeDeepwellCamp, reserveDeepwellCamp } from './deepwellCamp.js';
 
@@ -133,6 +133,18 @@ export function openSouthfordDesert(data) {
     const floor = 3.6;
     const want = bank <= 8 ? floor : floor + (bank - 8) * 0.42;
     return { h: lerp(h, Math.min(h, want), fade), path: Math.abs(x - valeRoadX(z)) <= ROAD_HALF };
+  });
+  // The river leaves over this border too. Its west bank is a sheer drop, and the desert's ground is smooth: the two
+  // could not close where they met, and the sky showed through the corner. The bank slopes down for the last rows.
+  const waterAt = (z) => {
+    let x = 37;
+    while (x > 20 && data.H[z * W + x - 1] < WATER_Y) x--;
+    return x;
+  };
+  stampPass(data, (x, z, h) => {
+    if (z < W - 9 || x > 37 || x < 22 || h < WATER_Y) return null;
+    const cap = 0.5 * (waterAt(z) - x) + 0.5 * (W - 1 - z);
+    return h > cap ? { h: cap, path: false } : null;
   });
 }
 
