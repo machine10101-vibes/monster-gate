@@ -2201,7 +2201,7 @@ Object.assign(ART, THRONE_ICONS);
 
 // Project the actual item once per icon. Bows stand vertically and capes face away.
 function relicIcon(g) {
-  const { M } = buildRelicModel(g.id);
+  const { M } = buildRelicModel(g.id, false, 1.2);
   const bow = g.wtype === 'longbow';
   const weapon = g.type === 'weapon' && !bow;
   const back = g.slot === 'cape';

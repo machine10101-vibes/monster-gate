@@ -3,6 +3,7 @@ import { SKILL_POSES } from '../entities/skillPoses.js';
 import { buildHeld } from '../entities/humanoid.js';
 import { COCK_FEATHER, buildArrowMesh } from './arrowMesh.js';
 import { goodsMesh } from '../world/gatherModels.js';
+import { buildDistaff, buildHideFrame, buildKnife, buildLoom, buildNeedle, buildPiece, buildScraper, buildShuttle, buildSpindle } from './craftProps.js';
 import { METALS } from '../data/metals.js';
 import { FURS, SHEEP } from '../data/weaving.js';
 import { HIDES } from '../data/leather.js';
@@ -63,25 +64,6 @@ const WOODS = {
 const woodOf = (what) => WOODS[what] || WOODS.birch;
 const metalOf = (what) => METALS.find((m) => m.id === what) || METALS.find((m) => m.id === 'iron') || METALS[0];
 
-const lambert = (color) => new THREE.MeshLambertMaterial({ color });
-const box = (w, h, d, x, y, z, mat) => {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-  m.position.set(x, y, z);
-  m.castShadow = true;
-  return m;
-};
-
-/** The carving knife: a short wrapped handle, a brass guard and a narrow blade. The blade points down +z. */
-function buildKnife() {
-  const g = new THREE.Group();
-  g.add(box(0.035, 0.04, 0.12, 0, 0, -0.01, lambert(0x4a2e1a)));
-  g.add(box(0.04, 0.045, 0.015, 0, 0, -0.03, lambert(0x2a1a10)));
-  g.add(box(0.03, 0.07, 0.015, 0, 0, 0.055, lambert(0xc9a24a)));
-  g.add(box(0.008, 0.045, 0.16, 0, 0.005, 0.14, lambert(0xdfe6ee)));
-  g.add(box(0.01, 0.012, 0.15, 0, 0.026, 0.135, lambert(0xffffff)));
-  return g;
-}
-
 const partMat = () => new THREE.MeshLambertMaterial({ vertexColors: true });
 
 /** The shaft being shaved, the same as the one it goes into the bag as: bark at the far end, trimmed end by the hand. */
@@ -114,103 +96,6 @@ const textileOf = (what) => {
   if (hide) return { wool: hide.look.accent, woolLo: hide.look.lo, cloth: hide.look.main, clothLo: hide.look.lo, trim: hide.look.trim };
   return (SHEEP[what] || SHEEP.meadow).look;
 };
-
-/** A hank of fleece on a short distaff. */
-function buildDistaff(look) {
-  const g = new THREE.Group();
-  g.add(box(0.026, 0.026, 0.34, 0, 0, 0.04, lambert(0x7a4e2c)));
-  const wool = lambert(look.wool);
-  const lo = lambert(look.woolLo);
-  g.add(box(0.15, 0.14, 0.14, 0, 0, 0.17, wool));
-  g.add(box(0.11, 0.17, 0.1, 0.01, 0, 0.18, lo));
-  g.add(box(0.1, 0.1, 0.07, 0, 0, 0.27, wool));
-  g.add(box(0.17, 0.08, 0.08, 0, 0.01, 0.14, lo));
-  return g;
-}
-
-/** The spindle hanging from the drawn thread: thread, shaft, whorl and the cop of spun wool on it. */
-function buildSpindle(look) {
-  const g = new THREE.Group();
-  const spun = lambert(look.woolLo);
-  g.add(box(0.008, 0.3, 0.008, 0, 0.13, 0, lambert(look.wool)));
-  const top = new THREE.Group();
-  top.position.y = -0.14;
-  top.add(box(0.02, 0.3, 0.02, 0, 0, 0, lambert(0x8a5a32)));
-  top.add(box(0.13, 0.025, 0.13, 0, -0.1, 0, lambert(0xb98a4e)));
-  top.add(box(0.1, 0.027, 0.16, 0, -0.1, 0, lambert(0x9a6c38)));
-  top.add(box(0.07, 0.1, 0.07, 0, -0.03, 0, spun));
-  g.add(top);
-  g.userData.turn = top;
-  return g;
-}
-
-/** A hand loom: a wooden frame, the warp strung in it and the finished cloth climbing from its foot. */
-function buildLoom(look) {
-  const g = new THREE.Group();
-  const wood = lambert(0x8a5a32);
-  for (const x of [-0.17, 0.17]) g.add(box(0.03, 0.035, 0.44, x, 0, 0.1, wood));
-  for (const z of [-0.1, 0.3]) g.add(box(0.36, 0.03, 0.03, 0, 0.005, z, lambert(0x6e4424)));
-  for (let i = 0; i < 9; i++) g.add(box(0.008, 0.008, 0.38, -0.132 + i * 0.033, 0.01, 0.1, lambert(look.wool)));
-  for (let i = 0; i < 6; i++) g.add(box(0.29, 0.018, 0.034, 0, 0.012, -0.07 + i * 0.034, lambert(i % 3 === 2 ? look.trim : i % 2 ? look.clothLo : look.cloth)));
-  return g;
-}
-
-/** The shuttle: a pointed boat of pale wood with a bobbin of the thread in it. */
-function buildShuttle(look) {
-  const g = new THREE.Group();
-  g.add(box(0.045, 0.03, 0.13, 0, 0, 0, lambert(0xd9b27a)));
-  g.add(box(0.026, 0.024, 0.2, 0, 0, 0, lambert(0xc49555)));
-  g.add(box(0.03, 0.02, 0.08, 0, 0.018, 0, lambert(look.trim)));
-  return g;
-}
-
-/** The piece being sewn: a fold of cloth or fur hanging from the hand, its hem in the trim's colour. */
-function buildPiece(look) {
-  const g = new THREE.Group();
-  g.add(box(0.022, 0.24, 0.3, 0, -0.1, 0.05, lambert(look.cloth)));
-  g.add(box(0.034, 0.2, 0.06, 0, -0.09, 0.14, lambert(look.clothLo)));
-  g.add(box(0.034, 0.22, 0.05, 0, -0.1, -0.04, lambert(look.clothLo)));
-  g.add(box(0.03, 0.03, 0.31, 0, -0.22, 0.05, lambert(look.trim)));
-  return g;
-}
-
-function buildNeedle(look) {
-  const g = new THREE.Group();
-  g.add(box(0.01, 0.01, 0.15, 0, 0, 0.05, lambert(0xf2f6fa)));
-  g.add(box(0.016, 0.016, 0.02, 0, 0, -0.03, lambert(0xc9a24a)));
-  g.add(box(0.007, 0.007, 0.16, 0, -0.01, -0.11, lambert(look.trim)));
-  return g;
-}
-
-/** A hide laced into a wooden frame, flesh side out: the scraper has cleaned it from the top down. */
-function buildHideFrame(look) {
-  const g = new THREE.Group();
-  const wood = lambert(0x8a5a32);
-  const lace = lambert(0xe6d9ba);
-  for (const x of [-0.25, 0.25]) g.add(box(0.035, 0.035, 0.66, x, 0, 0.12, wood));
-  for (const z of [-0.18, 0.42]) g.add(box(0.56, 0.035, 0.035, 0, 0.004, z, lambert(0x6e4424)));
-  g.add(box(0.38, 0.016, 0.44, 0, 0, 0.12, lambert(look.cloth)));
-  g.add(box(0.3, 0.018, 0.5, 0, 0, 0.12, lambert(look.cloth)));
-  g.add(box(0.34, 0.02, 0.24, 0, 0.002, 0.2, lambert(look.wool)));
-  g.add(box(0.26, 0.021, 0.1, 0.02, 0.002, 0.05, lambert(look.wool)));
-  for (let i = 0; i < 5; i++) {
-    for (const s of [-1, 1]) g.add(box(0.07, 0.008, 0.008, s * 0.215, 0.006, -0.06 + i * 0.09, lace));
-    if (i < 4) for (const z of [-0.155, 0.395]) g.add(box(0.008, 0.008, 0.06, -0.12 + i * 0.08, 0.006, z, lace));
-  }
-  return g;
-}
-
-/** The scraper: a half-moon blade across the end of a turned handle. */
-function buildScraper() {
-  const g = new THREE.Group();
-  g.add(box(0.036, 0.036, 0.15, 0, 0, -0.01, lambert(0x6e4424)));
-  g.add(box(0.044, 0.044, 0.02, 0, 0, 0.07, lambert(0xc9a24a)));
-  g.add(box(0.14, 0.012, 0.045, 0, 0, 0.1, lambert(0xb9c2cc)));
-  g.add(box(0.1, 0.012, 0.075, 0, 0, 0.105, lambert(0xb9c2cc)));
-  g.add(box(0.1, 0.007, 0.018, 0, 0, 0.15, lambert(0xf4f8fc)));
-  for (const s of [-1, 1]) g.add(box(0.03, 0.007, 0.018, s * 0.062, 0, 0.128, lambert(0xf4f8fc)));
-  return g;
-}
 
 /**
  * How each prop is held, in the hunter's upper-body frame (+z ahead, +y up, +x the hunter's left): `z` is where the
