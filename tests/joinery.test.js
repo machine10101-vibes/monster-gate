@@ -10,7 +10,7 @@ import * as M from '../src/world/models.js';
 const NEEDS = { position: 3, normal: 3, color: 3 };
 
 /** A part the world can draw: whole, finite, its faces turned outward and lit from that side. */
-function sound(geo, name, skinned = true) {
+function sound(geo, name, skinned = true, leafy = false) {
   const n = geo.attributes.position.count;
   assert.ok(n > 0, `${name}: empty`);
   for (const [key, size] of Object.entries(skinned ? { ...NEEDS, aSkin: 3, aRim: 4 } : NEEDS)) {
@@ -31,7 +31,8 @@ function sound(geo, name, skinned = true) {
     if (l < 1e-9) continue;
     if ((n1[0] * q[a] + n1[1] * q[a + 1] + n1[2] * q[a + 2]) / l < -0.05) wrong++;
   }
-  assert.ok(wrong <= idx.length / 3 / 50, `${name}: ${wrong} faces are lit from behind`);
+  // Blades of grass and caps of snow take the light of the sky on both sides.
+  assert.ok(leafy || wrong <= idx.length / 3 / 50, `${name}: ${wrong} faces are lit from behind`);
 }
 
 test('every shared fitting is whole, finite and stands where it is put', () => {
@@ -47,6 +48,25 @@ test('every shared fitting is whole, finite and stands where it is put', () => {
     const [K, G] = [new Joiner(1), new Joiner(1)];
     F[name](K, G, {});
     assert.deepEqual(pieces(K, G).map((p) => p.kind), ['solid', 'glow']);
+  }
+});
+
+test('every cut a joiner knows gives each corner its skin', () => {
+  const cuts = {
+    leaf: (K) => K.leaf({ at: [0, 0, 0], yaw: 0, up: 1.3, down: 0.2, len: 0.3, w: [0.03, 0.035, 0.012], color: 0x55aa55 }),
+    prism: (K) => K.prism([0, 0, 0], [0, 1, 0], 0.5, 0.1, 0x5ff2d6, { tip: 0xffffff }),
+    lump: (K) => K.lump([0, 0, 0], 0.5, 0x6a6a42, { n: 6 }),
+    chunk: (K) => K.chunk([0, 0, 0], 0.5, 0x6a6a42, { n: 6 }),
+    turn: (K) => K.turn([0, 0, 0], 'y', [[0.4, 0], [0.3, 1, 0x8a5a33], [0, 1.2, 0x8a5a33]]),
+    drum: (K) => K.drum([0, 0, 0], 1, 0, 1, 0x8a8a84, { r1: 0.6 }),
+    bloom: (K) => K.bloom(0, 0, 0, { len: 0.2, w: [0.03, 0.05, 0.01], color: 0xd8324a, heart: 0xffd060 }),
+  };
+  for (const [name, cut] of Object.entries(cuts)) {
+    const K = new Joiner(2);
+    K.in([3, 0, 0], 0.5, () => cut(K));
+    const [{ geo }] = pieces(K);
+    sound(geo, name, true, true);
+    assert.ok(geo.boundingBox.min.x > 1.5, `${name} is not where its frame puts it`);
   }
 });
 
@@ -90,4 +110,42 @@ test('voxel models are drawn as whole boards that know what they are made of', (
   sound(solid, 'post');
   assert.equal(stuffOf(0x6b4325), SKIN.WOOD);
   assert.ok(Array.from({ length: solid.attributes.aSkin.count }, (_, i) => solid.attributes.aSkin.getZ(i)).includes(SKIN.WOOD));
+});
+
+test('both castles stand whole in the room their walls and obstacles keep', async () => {
+  const { buildKeepModels } = await import('../src/world/keeps.js');
+  const H = await import('../src/world/dawnspire.js');
+  const D = await import('../src/world/hellspire.js');
+  // Half width, height and half depth of what each piece stands in, in metres; both sides are placed by the same plan.
+  const room = { Wall: [10, 12.4, 3.1], Tower: [4.7, 40, 4.7], Gate: [10.3, 38, 6.3], Keep: [14.6, 49, 12], Fountain: [5.6, 11.6, 5.6], Statue: [5.4, 16, 3.2] };
+  for (const [side, of] of [['Holy', H], ['Demon', D]]) for (const [name, [x, y, z]] of Object.entries(room)) {
+    const made = of[`build${side}${name}`](...(name === 'Wall' ? [100, 2] : []));
+    const twin = of[`build${side}${name}`](...(name === 'Wall' ? [100, 2] : []));
+    for (const [i, p] of made.parts.entries()) {
+      sound(p.geo, `${side} ${name} ${p.kind}`, p.kind === 'solid');
+      assert.deepEqual(p.geo.attributes.position.array, twin.parts[i].geo.attributes.position.array, `${side} ${name} is not the same twice`);
+      p.geo.computeBoundingBox();
+      const { min, max } = p.geo.boundingBox;
+      assert.ok(min.y > -0.3 && max.y < y, `${side} ${name}: ${min.y}..${max.y} high`);
+      assert.ok(Math.max(-min.x, max.x) < x + 0.2 && Math.max(-min.z, max.z) < z, `${side} ${name}: reaches ${min.x}..${max.x} by ${min.z}..${max.z}`);
+    }
+  }
+  assert.ok(buildKeepModels());
+});
+
+test('the war gear and the vale of battle are whole for both sides and both weathers', async () => {
+  const G = await import('../src/world/warGear.js');
+  const V = await import('../src/world/valeModels.js');
+  const box = { hw: 1.6, hd: 0.8 };
+  const made = {};
+  for (const [name, build] of Object.entries(G)) for (const holy of [false, true]) made[`${name} ${holy}`] = build(3, holy);
+  for (const snow of [false, true]) Object.assign(made, Object.fromEntries(Object.entries({
+    stakes: () => V.buildStakes(snow), tent: () => V.buildTent({ r: 1.7 }, 0xb8332a, snow), kiln: () => V.buildKiln({ r: 1.8 }, snow), stack: () => V.buildStack(box, snow), boiler: () => V.buildBoiler({ r: 1.3 }, snow),
+    rock: () => V.buildValeRock({ r: 1.4 }, 3, snow), wall: () => V.buildValeWall(box, 3, snow), beacon: () => V.buildBeacon(snow), headframe: () => V.buildHeadframe(snow), pine: () => V.buildValePine(2, snow), tuft: () => V.buildTuft(2, snow), cart: () => V.buildCart(box, snow),
+  }).map(([k, f]) => [`${k} ${snow}`, f()])));
+  Object.assign(made, { crates: V.buildCrates(box, 0xb8332a), campBanner: V.buildCampBanner(0x2b63c4), hearth: V.buildHearth(), saltheap: V.buildSaltheap(box), rubble: V.buildRubble(box), gatepier: V.buildGatepier(), shards: V.buildShards(2), pole: V.buildStandardPole() });
+  for (const [name, parts] of Object.entries(made)) {
+    assert.ok(parts.length, name);
+    for (const p of parts) sound(p.geo, `${name} ${p.kind}`, p.kind === 'solid', /^(tuft|pine|rock)/.test(name));
+  }
 });

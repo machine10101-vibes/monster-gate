@@ -66,6 +66,16 @@ export class Sprout {
     (this.fine ? this.f : this.i).push(base, base + 1, base + 2);
   }
 
+  /** A face that runs to a point of another colour: `a` and `b` its foot in `color`, `t` its tip. */
+  tip(a, b, t, n, color, end, tone) {
+    const base = this.p.length / 3;
+    const [lo, hi] = [lin(color).map((c) => c * tone), lin(end)];
+    this.p.push(...a, ...b, ...t);
+    this.n.push(...n, ...n, ...n);
+    this.c.push(...lo, ...lo, ...hi);
+    (this.fine ? this.f : this.i).push(base, base + 1, base + 2);
+  }
+
   /** A flat face with any number of corners, in order round it; one tone to a corner. */
   poly(points, n, color, tones) {
     const [r, g, bl] = lin(color);
@@ -229,13 +239,7 @@ export class Sprout {
       const facet = k % 2 ? 0.88 : 1.06;
       this.quad(A[j], A[k], B[k], B[j], n, color, [foot * facet, foot * facet, facet, facet]);
       const nt = norm([0, 1, 2].map((i) => n[i] * 0.8 + f[i] * 0.6));
-      const base = this.p.length / 3;
-      const [r0, g0, b0] = lin(color);
-      const [r1, g1, b1] = lin(c1);
-      this.p.push(...B[j], ...B[k], ...T);
-      this.n.push(...nt, ...nt, ...nt);
-      this.c.push(r0 * facet, g0 * facet, b0 * facet, r0 * facet, g0 * facet, b0 * facet, r1, g1, b1);
-      (this.fine ? this.f : this.i).push(base, base + 1, base + 2);
+      this.tip(B[j], B[k], T, nt, color, c1, facet);
     }
     return T;
   }

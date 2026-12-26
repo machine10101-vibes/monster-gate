@@ -753,8 +753,18 @@ export function buildTuft(seed, snow) {
     const d = [Math.cos(a) * (0.2 + r * 1.6), 1, Math.sin(a) * (0.2 + r * 1.6)];
     const l = 0.38 - r * 0.6 + hash2(k, seed, 5) * 0.12;
     const p = [Math.cos(a) * r, 0, Math.sin(a) * r];
-    S.prism(p, d, l * 0.5, 0.009, 0x6a6a42, { sides: 3, shoulder: 0.9, neck: 1, turn: k });
-    S.prism(go(p, d, l * 0.3), d, l * 0.72, 0.026, snow && k % 3 === 0 ? SNOW : [0x9a6a98, 0xb384ae, 0x86587f][k % 3], { sides: 4, shoulder: 0.45, neck: 0.9, turn: k * 1.3, tip: snow ? SNOW : 0xc79ac0, foot: 0.35 });
+    S.prism(p, d, l, 0.008, 0x6a6a42, { sides: 3, shoulder: 0.9, neck: 0.8, turn: k });
+    // Bells in a spiral up the stem, smaller toward its tip.
+    const hue = [0x9a6a98, 0xb384ae, 0x86587f][k % 3];
+    for (let q = 0; q < 9; q++) {
+      const t = 0.42 + q * 0.066;
+      const b = q * 2.4 + k;
+      const w = 0.026 - q * 0.0017;
+      const c = go(p, d, l * t);
+      const [o, u] = [[Math.cos(b), 0.35, Math.sin(b)], [-Math.sin(b), 0, Math.cos(b)]];
+      const m = go(c, o, w * 0.9);
+      S.poly([go(c, [0, 1, 0], -w * 1.5), go(m, u, w), go(c, [0, 1, 0], w * 1.9), go(m, u, -w)], [o[0] * 0.75, 0.66, o[2] * 0.75], snow && q > 5 ? SNOW : shade(hue, 0.86 + ((q * 5) % 4) * 0.12), [0.8, 1, 1.12, 1]);
+    }
   }
   return [S.part()];
 }

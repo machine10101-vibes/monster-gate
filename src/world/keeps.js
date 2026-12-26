@@ -1,5 +1,5 @@
-import { buildDemonWall, buildDemonTower, buildDemonGate, buildDemonKeep, buildDemonFountain, buildDemonStatue } from './demonFortress.js';
-import { buildHolyWall, buildHolyTower, buildHolyGate, buildHolyKeep, buildHolyFountain, buildHolyStatue } from './holyCastle.js';
+import { buildDemonWall, buildDemonTower, buildDemonGate, buildDemonKeep, buildDemonFountain, buildDemonStatue } from './hellspire.js';
+import { buildHolyWall, buildHolyTower, buildHolyGate, buildHolyKeep, buildHolyFountain, buildHolyStatue } from './dawnspire.js';
 
 /** The two great keeps, assembled from pieces that all face +z and are turned into place by `raiseKeep`. */
 

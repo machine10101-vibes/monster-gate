@@ -117,6 +117,15 @@ export class Joiner extends Cutter {
     this.cutFace([a, b, c], n, color, { tones });
   }
 
+  tip(a, b, t, n, color, end, tone) {
+    this.cutFace([a, b, t], n, color, { tones: [tone, tone, 1] });
+    // The last corner put is the point.
+    const [was, is] = [linear(color), linear(end)];
+    const at = this.c.length - 3;
+    const lit = was[0] > 0.001 ? this.c[at] / was[0] : 1;
+    for (let i = 0; i < 3; i++) this.c[at + i] = is[i] * lit;
+  }
+
   poly(points, n, color, tones) {
     this.cutFace(points, n, color, { tones, rims: this.worn ? points.map(() => CORNER) : null });
   }
@@ -549,11 +558,11 @@ export class Joiner extends Cutter {
         // Two flats to a stone, so that few stones still make a round wall.
         for (const [s, e] of [[a, m], [m, b]]) {
           this.face([at(s, f0, lo), at(e, f0, lo), at(e, f1, hi), at(s, f1, hi)], [Math.cos((s + e) / 2), 0, Math.sin((s + e) / 2)], c0, { rims: [1, e === b ? 1 : 0, 1, s === a ? 1 : 0], norms: [s, e, e, s].map((q2) => [Math.cos(q2), 0, Math.sin(q2)]) });
-          const deep = last && inner ? inner : r - 0.01;
+          const deep = last && inner ? inner : R(hi) - 0.01;
           this.face([at(s, f1, hi), at(e, f1, hi), at(e, deep, hi), at(s, deep, hi)], Y, c0, { rims: [1, e === b ? 1 : 0, last && inner ? 1 : 0, s === a ? 1 : 0] });
         }
-        this.face([at(a, f0, lo), at(a, f1, hi), at(a, r - 0.01, hi), at(a, r - 0.01, lo)], [Math.sin(a), 0, -Math.cos(a)], c0, { tones: [0.8, 0.8, 0.6, 0.6] });
-        this.face([at(b, f0, lo), at(b, f1, hi), at(b, r - 0.01, hi), at(b, r - 0.01, lo)], [-Math.sin(b), 0, Math.cos(b)], c0, { tones: [0.8, 0.8, 0.6, 0.6] });
+        this.face([at(a, f0, lo), at(a, f1, hi), at(a, R(hi) - 0.01, hi), at(a, R(lo) - 0.01, lo)], [Math.sin(a), 0, -Math.cos(a)], c0, { tones: [0.8, 0.8, 0.6, 0.6] });
+        this.face([at(b, f0, lo), at(b, f1, hi), at(b, R(hi) - 0.01, hi), at(b, R(lo) - 0.01, lo)], [-Math.sin(b), 0, Math.cos(b)], c0, { tones: [0.8, 0.8, 0.6, 0.6] });
       }
     }
     this.stuff = old;
