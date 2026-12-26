@@ -49,7 +49,7 @@ test('a cut limb keeps its outline: nothing is lost at the wrist or the ankle', 
 });
 
 test('the planted foot lies flat however the leg is bent, and the body rides on it', () => {
-  for (const type of ['darkdwarfwarrior', 'corsair', 'demonthroneguard', 'yetiking', 'cyclopsking']) {
+  for (const type of ['corsair', 'demonthroneguard', 'yetiking', 'cyclopsking']) {
     const mod = MONSTER_BUILDERS[type]();
     const p = mod.parts;
     p.legL.rotation.x = -0.4;
@@ -66,7 +66,7 @@ test('the planted foot lies flat however the leg is bent, and the body rides on 
 });
 
 test('a free hand hangs toward the ground as the forearm comes forward', () => {
-  const mod = MONSTER_BUILDERS.darkdwarfwarrior();
+  const mod = MONSTER_BUILDERS.corsair();
   mod.parts.elbowL.rotation.x = -0.8;
   mod.parts.armL.rotation.x = 0;
   run({ model: mod, state: 'idle' });

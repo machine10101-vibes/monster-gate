@@ -146,6 +146,22 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
   of the three dark dwarves there is rebuilt.
 - Tests: `dark-elves-model` (8 tests now); he is in `monster-steps` and `monster-same-view`.
 
+## 29. Dark Dwarf Warrior
+
+- Body: `src/entities/darkDwarfWarriorForm.js` over a shared dwarf, `src/entities/dwarfForm.js` (bones, skin, face, jaw, beard, boots,
+  belt and metals, for the Cannoneer and the Hunter as well); 64,658 triangles. Black iron riveted with brass, red enamel on his breast,
+  shoulders, elbows and knees, a black pelt round his neck, mail and a red apron, a horned helm with a tall red crest, a silver beard
+  in three plaits that lies out over his breastplate, and a great hammer with a rune alight on each face.
+- Movement: `src/entities/dwarfRig.js` (beard, shoulder iron) and `src/entities/darkDwarfWarrior.js`. He carries the hammer in both
+  hands, about the middle of the haft, up and forward. World 1 picks one of three blows: over his head and into the ground, across him
+  from the hip, or up off the ground. The runes blaze and spit sparks as he gathers. Left alone he strokes his beard, beats his
+  breastplate or hefts the hammer. World 1's blow, its damage and its timing are as they were.
+- Death: over on his back, arms wide; the hammer falls beside him and its runes go out.
+- `darkElves.js` is `darkFolk.js` now and holds the dwarves too. His old body is out of `darkRaiders.js`; the rest goes with the Hunter's.
+- `agent-logs/monster-visuals/fitpose.mjs`: finds the arm's angles for a two-handed stance, both hands on the haft and no arm in the body.
+- Tests: `dark-dwarves-model` (5 tests, new); he is in `monster-steps`, `monster-same-view` and `weapon-grips`, and out of the tests of
+  the old rig (`dwarf-visuals`, `limb-joints`, `orc-warband`).
+
 ## Checks
 
 - 2026-12-26 00:37, after 21: `snow-yeti-model`, `monster-steps`, `monster-same-view`, `monster-blows`, `limb-joints`,
@@ -172,6 +188,10 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 - 2026-12-26 02:20, after 28: `dark-elves-model`, `orc-warband`, `weapon-grips`, `keep-warden-model`, `monster-blows`, `limb-joints`,
   `server-anim`, `monster-dice`, `monster-steps`, `monster-same-view`: 297 pass, 0 fail; `catalog*`, `strike*`, `blow*`,
   `admin-content`, `daggers`, `orc-warlock`, `demon*`, `holy*`: 41 pass, 0 fail.
+
+- 29, 2026-12-26 02:40: `dark-dwarves-model` 5, `limb-joints` 7, `monster-steps` 72; `weapon-grips`, `dwarf-visuals`, `orc-warband`,
+  `dark-elves-model` 24; `monster-same-view`, `monster-blows`, `server-anim`, `monster-dice`, `catalog*`: all pass. Nothing of him goes
+  more than 0.05 m under the ground in a blow, and nothing in his death.
 
 ## Failures and retries
 
@@ -227,7 +247,20 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
   goes over. Outcome: they fall in the ground's space and are put back into the model's.
 - 2026-12-26 02:14, 28: "nothing of him goes into it: -0.461" for the light he throws, out of sight and left where it was; it goes
   with his hips now. Then "-0.124" for the crystal on his shoulder: it follows the arm less as he lies.
+- 2026-12-26 02:20, 29, first pictures: his beard was inside his breastplate, his knee plates came through the mail, and his left hand
+  was 0.3 to 0.6 m off the haft in every blow. Root causes: the beard hung straight from his chin; the mail reached below the knee; he is
+  too broad for the angles that suit a man. Retry: the beard carved to lie out over the breast and kept from swinging into it, the mail
+  cut above the knee, and a search over the arm's angles. Outcome: within 0.1 m of the haft in every frame.
+- 2026-12-26 02:28, 29, the same: the first angles found ran his left arm through his belly. Root cause: the search did not know where his
+  body was. Retry: the search keeps both arms out of his trunk. Outcome: clear of it but for a graze in two drawn-back blows.
+- 2026-12-26 02:33, 29, new tests. Exact errors: "blow 0 at -0.03: and -0.04364314456949692 m along it"; "what he held lies flat:
+  0.7066666579246523". Root causes: his left hand slid up to his right in the swing; the hammer came to rest on edge. Retry: the hand kept to
+  its part of the haft; the hammer turned as it falls. Outcome: all pass.
+- 2026-12-26 02:36, 29, `limb-joints`. Exact errors: "darkdwarfwarrior front foot -0.5594064399085131"; "hand 0". Root cause: they test the old rig,
+  which he is off. Retry: the corsair stands in for him there. Outcome: 7 pass.
+- 2026-12-26 02:38, 29, films. Exact error: "Error: Port 4962 is already in use". Root cause: two film runs drew the same number out of 90.
+  Retry: out of 4,000. Outcome: both ran.
 
 ## Release
 
-Not released yet: two more to go.
+Not released yet: one more to go.

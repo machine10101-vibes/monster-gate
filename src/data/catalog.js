@@ -716,7 +716,7 @@ export const MONSTERS = [
   },
   {
     id: 'darkdwarfwarrior', name: 'Dark Dwarf Warrior', level: 8, temper: 'Mean', style: 'Melee', habitat: 'Ashfang and Sandtusk camps in Casindora',
-    desc: 'A red-crested veteran in riveted plate. Dodge the overhead hammer blow and strike while the warrior recovers.',
+    desc: 'A red-crested veteran in black iron and red enamel, his silver beard plaited over his breastplate. The runes on his great hammer blaze as he lifts it, sweeps it across him or swings it up off the ground: step back, and strike while he recovers.',
   },
   {
     id: 'darkelfrogue', name: 'Dark Elf Rogue', level: 7, temper: 'Cunning', style: 'Melee', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora',
