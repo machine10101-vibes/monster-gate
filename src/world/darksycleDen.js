@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { TILE } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
 import { noise, vnoise } from '../data/denPlans.js';
 import { DARKSYCLE_DEN as V, darksycleFloorAt, darksycleWayDist, inDarksycleHall, planDarksycleDen } from '../data/darksycleDen.js';
-import { buildTerrainMeshes } from './terrain.js';
+import { buildDarksycleLand, buildDuskWater } from './darksycleLand.js';
+import { NOISE_GLSL, lampField, propYard } from './denCraft.js';
 import { CAVE_MOUTH, CAVE_OUTSIDE } from './southford.js';
 import { placeRuneGate } from './runeGate.js';
 import { archLine, stepAside } from './denSight.js';
@@ -35,11 +35,6 @@ const MOON = 0xbccaff;
 /** The dusk of the cave, and the moonlit lair at its end. */
 const MOOD = { fog: 0x1a1233, bg: 0x0c0819, near: 20, far: 78, sky: 0xb7a4ff, ground: 0x4a2f6e, hemi: 1.42, sun: 0xc9c6ff, sunI: 0.7 };
 const MOOD_LAIR = { ...MOOD, fog: 0x1b1a42, bg: 0x0d0c20, near: 30, far: 104, sky: 0xb9c0ff, ground: 0x4c3a7c, hemi: 1.5, sun: 0xd4deff, sunI: 1.1 };
-
-const NOISE_GLSL = `
-  float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  float vn(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }`;
 
 /** Where the big pieces stand, in local cells: [x, z, yaw, scale, ...]. */
 const BLADES = [
@@ -175,11 +170,12 @@ export function buildDarksycleDen(world) {
   const build = () => {
     if (made) return made;
     const time = { value: 0 };
-    group.add(buildLand(world, open, pool, H, columnAt, lights));
-    const seen = buildProps(world, { group, cellOpen, H, arches, ribs, skull, eggs, fallen, torches });
-    group.add(buildVeins(open, H, time), buildDuskWater(pool, time));
+    // Only the few nearest lamps light a scene, so what every crystal and gloamcap sheds is laid into the stone round it.
+    const lampAt = lampField(lights.map((l) => ({ x: l.x - OX, z: l.z - OZ, r: l.color === MOON ? 11 : 6.5, k: l.color === MOON ? 0.6 : 1.2, color: l.color })), W, D);
+    group.add(...buildDarksycleLand({ H, open, lampAt, time }), buildDuskWater(time));
+    const { yard, archSight } = buildProps(world, { group, cellOpen, H, arches, ribs, skull, eggs, fallen, torches });
     buildMoon(world, group, time);
-    made = { time, archSight: seen };
+    made = { time, yard, archSight };
     return made;
   };
 
@@ -233,6 +229,7 @@ export function buildDarksycleDen(world) {
       made.time.value = worldSeconds() % 4096;
       if (game?.sky) game.sky.denMood = at ? moodAt(Math.hypot(at.x - OX - V.lair.x, at.z - OZ - V.lair.z)) : MOOD;
       for (const { g } of made.archSight) g.visible = true;
+      if (game) made.yard.thin(game);
       if (at && game?.camera) stepAside(made.archSight, game.camera.position, at, 3.4);
     },
   };
@@ -284,135 +281,13 @@ function wallHeight(cellOpen, x, z) {
   return LOW + SHELF * Math.max(0, Math.round(up) + chip);
 }
 
-/** What each stone's colour is multiplied by to sit at one brightness and hue with the rest: slate is the measure. */
-const EVEN = new Map([
-  [TILE.DARK_STONE, [1, 1, 1]], [TILE.BASALT, [2.5, 2.6, 2.35]], [TILE.OBSIDIAN, [5.4, 5.4, 5]],
-  [TILE.GRAVEL, [0.4, 0.45, 0.54]], [TILE.MOSS_STONE, [0.42, 0.42, 0.42]], [TILE.SAND, [0.3, 0.3, 0.3]],
-]);
-/** The walls wear their own stone all the way down. */
-const SIDES = new Map([[TILE.DARK_STONE, [TILE.DARK_STONE, TILE.DARK_STONE]], [TILE.MOSS_STONE, [TILE.DARK_STONE, TILE.DARK_STONE]]]);
-
-/** The ground and the rock: worn slate down the middle of the way, scree along the walls, bedded walls in dusk colours. */
-function buildLand(world, open, pool, H, columnAt, lights) {
-  const zone = new Uint8Array(W * D);
-  const top = new Uint8Array(W * D);
-  const tint = new Float32Array(W * D * 3);
-  const flat = new Float32Array(W * D);
-  // Only the few nearest lamps light a scene, so what every crystal and gloamcap sheds is laid into the stone round it.
-  const lamps = lights.map((l) => ({ x: l.x - OX, z: l.z - OZ, r: l.color === MOON ? 11 : 6.5, k: l.color === MOON ? 0.6 : 1.2, c: new THREE.Color(l.color) }));
-  const shed = [0, 0, 0];
-  const shedAt = (x, z) => {
-    shed.fill(0);
-    for (const l of lamps) {
-      const d = Math.hypot(x + 0.5 - l.x, z + 0.5 - l.z);
-      if (d >= l.r) continue;
-      const w = (1 - d / l.r) ** 2 * l.k;
-      shed[0] += w * l.c.r;
-      shed[1] += w * l.c.g;
-      shed[2] += w * l.c.b;
-    }
-    return shed;
-  };
-  const shut = (x, z) => x < 0 || z < 0 || x >= W || z >= D || !open[z * W + x];
-  for (let z = 0; z < D; z++) {
-    for (let x = 0; x < W; x++) {
-      const i = z * W + x;
-      const n = noise(x, z, 67);
-      let tile;
-      let r;
-      let g;
-      let b;
-      if (open[i] || columnAt(x, z)) {
-        const patch = vnoise(x * 0.2, z * 0.2, 68);
-        const way = darksycleWayDist(x + 0.5, z + 0.5);
-        const near = shut(x - 1, z) || shut(x + 1, z) || shut(x, z - 1) || shut(x, z + 1);
-        const nest = Math.hypot(x + 0.5 - V.nest.x, z + 0.5 - V.nest.z);
-        tile = patch + n * 0.12 > 0.72 ? TILE.GRAVEL : patch - n * 0.12 < 0.22 ? TILE.BASALT : TILE.DARK_STONE;
-        let k = 0.7 + patch * 0.24 + n * 0.07;
-        // Feet and claws have worn the middle of the way pale.
-        if (nest > 20) k += 0.42 * Math.max(0, 1 - way / 3);
-        r = k * 0.94;
-        g = k * 0.83;
-        b = k * 1.24;
-        if (near) {
-          // Scree and a little moss along the foot of the walls.
-          tile = n > 0.5 ? TILE.GRAVEL : n > 0.28 ? TILE.MOSS_STONE : tile;
-          r *= 0.7;
-          g *= 0.78;
-          b *= 0.8;
-        }
-        if (pool[i]) {
-          tile = TILE.SAND;
-          r = 0.1;
-          g = 0.1;
-          b = 0.26;
-        } else if (nest < V.nest.r) {
-          // The nest: glassy black stone, scorched where the dragon lies.
-          tile = TILE.OBSIDIAN;
-          const s = nest < 3 ? 0.2 : 0.3;
-          r = s * 0.95;
-          g = s * 0.8;
-          b = s * 1.5;
-        } else if (nest < V.step.r) {
-          tile = n > 0.4 ? TILE.BASALT : TILE.OBSIDIAN;
-          r = 0.46;
-          g = 0.4;
-          b = 0.72;
-        } else if (nest < 20 && Math.abs((nest + vnoise(x * 0.3, z * 0.3, 69) * 1.6) % 4.2 - 2.1) < 0.5) {
-          // Rings raked in the lair's floor by the sweep of its tail.
-          r *= 0.7;
-          g *= 0.68;
-          b *= 0.78;
-        }
-      } else {
-        const bed = vnoise(x * 0.11, z * 0.13, 70) * 0.6 + vnoise(x * 0.38, z * 0.38, 71) * 0.4;
-        tile = bed + n * 0.1 > 0.56 ? TILE.BASALT : TILE.DARK_STONE;
-        const k = 0.46 + bed * 0.24 + n * 0.04;
-        // Plum in the low rock, cold slate where it climbs to the moon.
-        const high = Math.max(0, Math.min(1, (H[i] - 8) / 10));
-        r = k * (1.06 - high * 0.36);
-        g = k * (0.74 + high * 0.14);
-        b = k * (1.24 + high * 0.14);
-      }
-      top[i] = tile;
-      const even = EVEN.get(tile);
-      const glow = pool[i] ? [0, 0, 0] : shedAt(x, z);
-      tint[i * 3] = (r + glow[0]) * even[0];
-      tint[i * 3 + 1] = (g + glow[1]) * even[1];
-      tint[i * 3 + 2] = (b + glow[2]) * even[2];
-    }
-  }
-  const data = { H, zone, top, tint, pathMask: flat, slope: flat, forest: flat };
-  return buildTerrainMeshes(data, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ, sides: SIDES, sideTint: 1, sideGain: 1.7 });
-}
-
 /**
- * Everything that stands, lies or hangs in the den. The repeated pieces are drawn as instances, one batch per model
- * and stretch of cave, so a stretch out of sight costs nothing. Returns the arches, which step out of the camera's way.
+ * Everything that stands, lies or hangs in the den. Returns the yard that draws the repeated pieces, and the arches, which
+ * step out of the camera's way.
  */
 function buildProps(world, { group, cellOpen, H, arches, ribs, skull, eggs, fallen, torches }) {
-  const matOf = (kind) => (kind === 'glow' ? world.mats.glow : kind === 'window' ? world.mats.window : world.mats.solid);
-  const batches = new Map();
-  const e = new THREE.Euler(0, 0, 0, 'YXZ');
-  const q = new THREE.Quaternion();
-  const put = (model, lx, y, lz, yaw = 0, scale = 1, pitch = 0, roll = 0) => {
-    const key = `${Math.floor(lx / 48)},${Math.floor(lz / 43)}`;
-    if (!batches.has(model)) batches.set(model, new Map());
-    const places = batches.get(model);
-    if (!places.has(key)) places.set(key, []);
-    q.setFromEuler(e.set(pitch, yaw, roll));
-    places.get(key).push(new THREE.Matrix4().compose(new THREE.Vector3(OX + lx, y, OZ + lz), q, new THREE.Vector3(scale, scale, scale)));
-  };
-  const one = (name, model, lx, y, lz, yaw, scale = 1) => {
-    const g = new THREE.Group();
-    g.name = name;
-    for (const p of model) if (p.geo) g.add(new THREE.Mesh(p.geo, matOf(p.kind)));
-    g.position.set(OX + lx, y, OZ + lz);
-    g.rotation.y = yaw;
-    g.scale.setScalar(scale);
-    group.add(g);
-    return g;
-  };
+  const yard = propYard(world, group, { ox: OX, oz: OZ, name: 'darksycle' });
+  const { put, one } = yard;
 
   const blades = [buildShedBlade(1), buildShedBlade(2), buildShedBlade(3)];
   BLADES.forEach(([lx, lz, yaw, s], k) => put(blades[k % 3], lx, FLOOR - 0.15, lz, yaw, s, 0.1 * (k % 2 ? 1 : -1), 0.14 * (hash3(k, 1, 1, 72) - 0.5)));
@@ -456,211 +331,14 @@ function buildProps(world, { group, cellOpen, H, arches, ribs, skull, eggs, fall
     }
   }
 
-  for (const [model, places] of batches) {
-    for (const [key, at] of places) {
-      for (const p of model) {
-        if (!p.geo) continue;
-        const mesh = new THREE.InstancedMesh(p.geo, matOf(p.kind), at.length);
-        at.forEach((m, k) => mesh.setMatrixAt(k, m));
-        mesh.computeBoundingSphere();
-        mesh.name = `darksycle-prop-${key}`;
-        group.add(mesh);
-      }
-    }
-  }
+  yard.flush();
 
-  return arches.map((a) => {
+  const archSight = arches.map((a) => {
     const g = one('darksycle-horn-arch', buildHornArch(a.half, a.k + 1), a.x, FLOOR - 0.2, a.z, a.along);
     g.scale.y = a.tall;
     return { g, line: archLine(g) };
   });
-}
-
-/**
- * The dusk that runs in the rock: thin veins of light over the floor and up the walls, faint at the gate and bright at
- * the nest, and the beds of the rock in its walls. Every few seconds a beat of the dragon's heart runs out along them, from the nest to the gate. The moon
- * that falls through the cleft lies on the nest as a crescent.
- */
-function buildVeins(open, H, time) {
-  const pos = [];
-  const surf = [];
-  const way = [];
-  const idx = [];
-  const lens = [0];
-  for (let k = 1; k < V.path.length; k++) lens.push(lens[k - 1] + Math.hypot(V.path[k][0] - V.path[k - 1][0], V.path[k][1] - V.path[k - 1][1]));
-  const all = lens[lens.length - 1] + V.lair.r;
-  /** How far along the cave a point is: 0 at the gate, 1 at the nest. */
-  const along = (x, z) => {
-    const d = Math.hypot(x - V.nest.x, z - V.nest.z);
-    if (Math.hypot(x - V.lair.x, z - V.lair.z) < V.lair.r + 1) return Math.max(0, 1 - d / all);
-    let best = Infinity;
-    let at = 0;
-    for (let k = 0; k < V.path.length - 1; k++) {
-      const [ax, az] = V.path[k];
-      const dx = V.path[k + 1][0] - ax;
-      const dz = V.path[k + 1][1] - az;
-      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-      const far = Math.hypot(x - ax - dx * t, z - az - dz * t);
-      if (far < best) {
-        best = far;
-        at = lens[k] + (lens[k + 1] - lens[k]) * t;
-      }
-    }
-    return at / all;
-  };
-  const quad = (corners, wall) => {
-    const base = pos.length / 3;
-    for (const [x, y, z, u, v] of corners) {
-      pos.push(OX + x, y, OZ + z);
-      surf.push(u, v, wall);
-      way.push(along(x, z));
-    }
-    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
-  };
-  for (let z = 0; z < D; z++) {
-    for (let x = 0; x < W; x++) {
-      const i = z * W + x;
-      if (!open[i]) continue;
-      const y = H[i] + 0.03;
-      quad([[x, y, z, x, z], [x, y, z + 1, x, z + 1], [x + 1, y, z + 1, x + 1, z + 1], [x + 1, y, z, x + 1, z]], 0);
-      const e = 0.03;
-      const wall = (a, b) => (a >= 0 && b >= 0 && a < W && b < D && !open[b * W + a] && H[b * W + a] > FLOOR + 1 ? H[b * W + a] : 0);
-      let t = wall(x, z - 1);
-      if (t) quad([[x, FLOOR, z + e, x, 0], [x + 1, FLOOR, z + e, x + 1, 0], [x + 1, t, z + e, x + 1, t], [x, t, z + e, x, t]], 1);
-      t = wall(x, z + 1);
-      if (t) quad([[x + 1, FLOOR, z + 1 - e, x + 1, 0], [x, FLOOR, z + 1 - e, x, 0], [x, t, z + 1 - e, x, t], [x + 1, t, z + 1 - e, x + 1, t]], 1);
-      t = wall(x - 1, z);
-      if (t) quad([[x + e, FLOOR, z + 1, z + 41, 0], [x + e, FLOOR, z, z + 40, 0], [x + e, t, z, z + 40, t], [x + e, t, z + 1, z + 41, t]], 1);
-      t = wall(x + 1, z);
-      if (t) quad([[x + 1 - e, FLOOR, z, z + 40, 0], [x + 1 - e, FLOOR, z + 1, z + 41, 0], [x + 1 - e, t, z + 1, z + 41, t], [x + 1 - e, t, z, z + 40, t]], 1);
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('aSurf', new THREE.Float32BufferAttribute(surf, 3));
-  geo.setAttribute('aWay', new THREE.Float32BufferAttribute(way, 1));
-  geo.setIndex(new THREE.Uint32BufferAttribute(idx, 1));
-  geo.computeBoundingSphere();
-  const mat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    // The glow is added and the seams take light away, in one pass: colour + ground * (1 - alpha).
-    blending: THREE.CustomBlending,
-    blendSrc: THREE.OneFactor,
-    blendDst: THREE.OneMinusSrcAlphaFactor,
-    fog: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    uniforms: { uTime: time, uNest: { value: new THREE.Vector2(OX + V.nest.x, OZ + V.nest.z) } },
-    vertexShader: `
-      attribute vec3 aSurf; attribute float aWay; varying vec3 vS; varying float vWay; varying vec3 vW; varying float vFar;
-      void main(){ vS = aSurf; vWay = aWay; vW = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vFar = -mv.z; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `
-      varying vec3 vS; varying float vWay; varying vec3 vW; varying float vFar;
-      uniform float uTime; uniform vec2 uNest;
-      ${NOISE_GLSL}
-      void main(){
-        // On a 1/10 m grid, as the stone's own texture is, so it stays pixel art.
-        vec2 p = vS.xy;
-        vec2 q = p + vec2(vn(p * 0.7), vn(p * 0.7 + 9.0)) * 1.4;
-        float field = vn(q * 0.34 + 3.1) * 0.7 + vn(q * 0.95 + 7.0) * 0.3;
-        float off = abs(field - 0.5);
-        float where = smoothstep(0.42, 0.62, vn(p * 0.13 + 40.0 + vS.z * 11.0));
-        float thin = smoothstep(0.016, 0.006, off);
-        float halo = smoothstep(0.085, 0.0, off);
-        // The heart: a beat every eight seconds, and a softer one close behind, running from the nest to the gate.
-        float run = 1.12 - fract(uTime / 8.0) * 1.3;
-        float beat = smoothstep(0.055, 0.0, abs(vWay - run)) + 0.6 * smoothstep(0.045, 0.0, abs(vWay - run - 0.09));
-        float strong = mix(0.34, 1.0, vWay * vWay);
-        vec3 dusk = mix(vec3(0.42, 0.13, 0.95), vec3(0.98, 0.5, 1.0), thin * (0.35 + 0.65 * beat));
-        vec3 col = dusk * (thin * 0.75 + halo * 0.13) * where * strong * (0.75 + 1.7 * beat) * mix(1.0, 0.8, vS.z);
-        float dark = 0.0;
-        if (vS.z > 0.5) {
-          // The rock lies in beds: uneven bands, a dark seam between them, a pale lip where one stands proud.
-          float y = p.y + vn(vec2(p.x * 0.22, 3.0)) * 2.2 + vn(vec2(p.x * 1.1, 8.0)) * 0.35;
-          float bed = floor(y / 0.9);
-          float up = fract(y / 0.9);
-          float thick = 0.1 + 0.14 * h21(vec2(bed, 2.0));
-          dark = 0.34 * h21(vec2(bed, 5.0)) + 0.46 * step(up, thick) * step(0.2, vn(vec2(p.x * 0.8, bed)));
-          dark = max(dark, 0.5 * smoothstep(1.1, 0.0, p.y - 2.0));
-          col += vec3(0.03, 0.024, 0.07) * step(0.86, up) * step(0.45, vn(vec2(p.x * 0.9, bed + 20.0)));
-        } else {
-          // The moon on the nest: a crescent, dimmed now and then by cloud.
-          vec2 m = (vW.xz - uNest);
-          float moon = step(length(m), 7.1) * step(5.9, length(m - vec2(1.5, -1.9)));
-          float cloud = 0.62 + 0.38 * vn(vec2(uTime * 0.09, 2.0));
-          col += vec3(0.5, 0.6, 1.0) * moon * 0.34 * cloud;
-          // Dusk lying in the hollows of the floor, drifting.
-          float mist = vn(p * 0.16 + vec2(uTime * 0.03, uTime * 0.021)) * vn(p * 0.4 - vec2(uTime * 0.05, 0.0));
-          col += vec3(0.2, 0.12, 0.42) * smoothstep(0.22, 0.6, mist) * 0.3;
-        }
-        float near = smoothstep(74.0, 22.0, vFar);
-        gl_FragColor = vec4(col * near, dark * near);
-      }`,
-  });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.name = 'darksycle-veins';
-  mesh.renderOrder = 2;
-  return mesh;
-}
-
-/** Dusk-water: still, near black, a violet sheen and slow rings on it, a lit edge where it meets the stone. */
-function buildDuskWater(pool, time) {
-  const pos = [];
-  const edge = [];
-  const idx = [];
-  const wet = (x, z) => x >= 0 && z >= 0 && x < W && z < D && pool[z * W + x] === 1;
-  const edgeAt = (x, z) => {
-    let best = 3;
-    for (let dz = -3; dz < 3; dz++) for (let dx = -3; dx < 3; dx++) if (!wet(x + dx, z + dz)) best = Math.min(best, Math.hypot(dx + 0.5, dz + 0.5) - 0.7);
-    return Math.max(0, best / 2.3);
-  };
-  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
-    if (!wet(x, z)) continue;
-    const base = pos.length / 3;
-    for (const [cx, cz] of [[x, z], [x, z + 1], [x + 1, z + 1], [x + 1, z]]) {
-      pos.push(OX + cx, FLOOR - 0.02, OZ + cz);
-      edge.push(edgeAt(cx, cz));
-    }
-    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('aEdge', new THREE.Float32BufferAttribute(edge, 1));
-  geo.setIndex(idx);
-  geo.computeBoundingSphere();
-  const mat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    uniforms: { uTime: time },
-    vertexShader: 'attribute float aEdge; varying float vE; varying vec3 vW; void main(){ vE = aEdge; vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `
-      varying float vE; varying vec3 vW; uniform float uTime;
-      ${NOISE_GLSL}
-      void main(){
-        vec2 p = vW.xz;
-        float a = vn(p * 0.8 + vec2(uTime * 0.1, uTime * 0.06));
-        float b = vn(p * 1.3 - vec2(uTime * 0.07, uTime * 0.09));
-        vec3 col = mix(vec3(0.003, 0.002, 0.012), vec3(0.012, 0.008, 0.05), a);
-        col += vec3(0.12, 0.3, 0.5) * smoothstep(0.04, 0.0, abs(a - b)) * 0.3;
-        // A drop falls somewhere in each 3 m of water every few seconds and rings outward.
-        vec2 c = floor(p / 3.0);
-        float seed = h21(c);
-        float t = fract(uTime * (0.16 + seed * 0.1) + seed);
-        vec2 at = (c + 0.5 + (vec2(h21(c + 3.0), h21(c + 5.0)) - 0.5) * 0.7) * 3.0;
-        float ring = smoothstep(0.09, 0.0, abs(length(p - at) - t * 1.7)) * (1.0 - t);
-        col += vec3(0.4, 0.28, 0.9) * ring * 0.45;
-        float lip = smoothstep(0.32, 0.0, vE + (vn(p * 2.0) - 0.5) * 0.2);
-        col = mix(col, vec3(0.1, 0.055, 0.32), lip * 0.75);
-        gl_FragColor = vec4(col, mix(0.94, 0.72, lip));
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-  });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.name = 'darksycle-dusk-water';
-  mesh.renderOrder = 3;
-  return mesh;
+  return { yard, archSight };
 }
 
 /** The cleft in the lair's back wall: a crescent moon and the night beyond it, and its light slanting down to the nest. */
@@ -682,19 +360,22 @@ function buildMoon(world, group, time) {
       void main(){
         vec2 p = vP;
         vec3 col = mix(vec3(0.16, 0.13, 0.42), vec3(0.035, 0.04, 0.16), smoothstep(-4.5, 4.5, p.y));
-        vec2 s = floor(vP * 5.0);
-        float star = step(0.955, h21(s)) * (0.45 + 0.55 * sin(uTime * (0.7 + h21(s + 2.0)) + h21(s + 4.0) * 6.28));
-        col += vec3(0.8, 0.85, 1.0) * max(0.0, star);
-        float moon = step(length(p), 2.7) * step(2.5, length(p - vec2(1.25, 0.75)));
+        // Stars, each a point with its own size, colour and pace of twinkling.
+        for (int k = 0; k < 2; k++) { vec2 g = vP * (k == 0 ? 1.7 : 3.4) + float(k) * 7.0; vec2 s = floor(g); vec2 o = fract(g) - 0.5 - (vec2(h21(s + 1.0), h21(s + 6.0)) - 0.5) * 0.7; float luck = h21(s + 9.0);
+          float d = length(o); float on = step(k == 0 ? 0.62 : 0.5, luck) * (0.6 + 0.4 * sin(uTime * (0.7 + h21(s + 2.0)) + luck * 40.0));
+          float point = smoothstep(0.07, 0.02, d) + 0.25 * smoothstep(0.2, 0.0, d) + (k == 0 ? 0.6 * smoothstep(0.016, 0.0, min(abs(o.x), abs(o.y))) * smoothstep(0.24, 0.0, d) : 0.0);
+          col += mix(vec3(0.7, 0.78, 1.0), vec3(1.0, 0.86, 0.95), fract(luck * 13.0)) * point * on; }
+        float moon = smoothstep(0.03, -0.03, length(p) - 2.7) * smoothstep(-0.05, 0.05, length(p - vec2(1.25, 0.75)) - 2.5);
         float glow = smoothstep(5.2, 1.4, length(p + vec2(0.6, 0.4)));
         col += vec3(0.3, 0.34, 0.72) * glow * 0.55;
-        col = mix(col, vec3(0.93, 0.95, 1.0) * (0.86 + 0.14 * vn(p * 2.4)), moon);
+        col = mix(col, vec3(0.93, 0.95, 1.0) * (0.8 + 0.16 * vn(p * 1.9) + 0.08 * vn(p * 6.0)) * (0.8 + 0.2 * smoothstep(0.0, 0.5, length(p - vec2(1.25, 0.75)) - 2.5)), moon);
         float cloud = smoothstep(0.52, 0.78, vn(vec2(p.x * 0.32 + uTime * 0.05, p.y * 0.9)));
         col = mix(col, vec3(0.2, 0.18, 0.44), cloud * 0.6);
         gl_FragColor = vec4(col, 1.0);
       }`,
   }));
-  sky.position.set(at.x, at.y, at.z);
+  // (Before the wall's own beds, which stand out of it by a hand's breadth or two.)
+  sky.position.set(at.x, at.y, at.z + 0.6);
   sky.name = 'darksycle-moon';
   group.add(sky);
   const shaftMat = new THREE.ShaderMaterial({

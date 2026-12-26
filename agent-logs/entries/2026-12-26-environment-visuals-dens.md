@@ -40,6 +40,13 @@ the dens. Branch `claude/gifted-ptolemy-eb2tua`. Not released yet.
   bends, the platform's dragon is cut in tiles, and the water's foam follows the same edge. Heights, ways, colliders, lights, posts and
   where each prop stands are the same as before (0 of 13,600 heights differ). The entrance draws 1,062,719 triangles in 153 calls
   where it drew 1,347,889 in 171. The charter's ship and sea came with the passes on built things and on water.
+- **The Starfall Orrery** (58 cards): every builder in `orreryProps.js` and the floors, walls and spring in `starfallOrrery.js`, with the
+  shared brass, lamps, signs and gears in `orreryKit.js` and the floors' inlay in `orreryFloorKit.js`. 534,620 triangles over one set of
+  pieces before, 274,956 now. Layout, colliders, lights, pivots and speeds are untouched.
+- **The Darksycle Den** (14 cards): 13 pieces in `darksycleProps.js` and the land in `darksycleLand.js`: bedded rock, slate worn pale down
+  the way, a nest of black glass, dusk running through the cracks with the heartbeat from the nest to the gate, the moon's cleft. 0 of
+  16,512 heights differ; ways, colliders, lights, spawn and all 139 repeated pieces' places are the same. The entrance draws 522,287
+  triangles in 83 calls where it drew 388,084 in 107.
 
 ## Checks
 
@@ -55,7 +62,8 @@ Each commit was built, smoke-checked and tested as an exact copy of what was sta
 | `68b36616`, `2be79fb2` | passed | passed | 155 passed, 0 failed |
 | `be53a427` | passed | passed | 105 passed, 0 failed |
 | `4f468149` | passed | passed | 231 passed, 0 failed |
-| The Drowned Grotto | passed | passed | 152 passed, 0 failed |
+| `53316a51` | passed | passed | 152 passed, 0 failed |
+| Starfall Orrery, Darksycle Den | passed | passed | 159 passed, 0 failed |
 
 Every piece and den was looked at beside the game as it was before this work. The Last Sheaf draws 453,467 triangles where it drew
 501,616 at the hall's door, and between 5% fewer and 7% more in four other views before the corn was thinned.
@@ -103,6 +111,10 @@ Still to run before a release: the whole test suite and the browser core loop on
   Grotto has the land's own ground`. Cause: both looked for the old floor and the skin laid over it, now one eased land. Outcome: the
   first asks for the causeway, the second keeps to the two dens it still holds for, and a new test checks that stone lies under every
   cell a hunter may stand on, level with the floor the game knows, with no face folded over.
+- 2026-12-26, the Darksycle Den's land, iterations 1 and 2. The rock's beds stood out in front of the moon in the cleft, the nest's glass
+  was ruled with stripes, and the cracks swelled into blots. Causes: the sky hung flush with a wall that now has relief; rings drawn
+  about a point far off; the usual measure of a cell's edge is not in metres where two of its points lie close. Outcome: the sky hangs
+  0.6 m out inside the cleft's own throat, the glass is cut in facets, and the cracks go by the true distance.
 
 Proposed improvement (needs approval): a line in the art notes that eased or bent grid cells must be cut along the diagonal that
 keeps both halves facing out, since this fault has now come up three times.

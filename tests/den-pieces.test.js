@@ -56,6 +56,29 @@ const DENS = {
       buildHornSkull: [[1], [2]], buildBonePile: [[1], [2]], buildGreatRib: [[1], [2]],
     },
   },
+  darksycleProps: {
+    loose: /RootFall/,
+    pieces: {
+      buildShedBlade: [[1], [2], [3]], buildDuskCluster: [[1], [2, { n: 7, tall: 22 }], [3, { cold: true }], [4, { n: 5, tall: 24, cold: true }]], buildHornArch: [[4.4, 1], [6.2, 3], [8, 5]], buildClawMarks: [[1], [2]],
+      buildGloamcaps: [[1], [2], [3, false], [4, false]], buildDragonRibs: [[1]], buildDragonSkull: [[1]], buildDuskEggs: [[1]], buildFallenHunter: [[1]], buildLairColumn: [[1, 1.7, 15], [2, 1.7, 17], [3, 1.5, 15], [4, 1.5, 17]],
+      buildOutcrop: [[1], [2], [3], [4], [5], [6]], buildRootFall: [[1], [2], [3]], buildMoonCleft: [[4.6]],
+    },
+  },
+  orreryProps: {
+    pieces: {
+      buildAnchor: [[]], buildArm: [[2], [3.1], [4.3]], buildAxis: [[]], buildBentRing: [[4.6, 1], [3.4, 3]], buildBollard: [[9], [6]], buildBridge: [[9], [1]], buildBrink: [[1, 9], [2, 9], [3, 9], [4, 9]],
+      buildBay: [['window', 7.8, 9, 1], ['dial', 7.8, 9, 1], ['cog', 7.8, 9, 2], ['grille', 7.8, 9, 3], ['pipes', 7.8, 9, 4], ['plain', 2.8, 9, 1], ['pipes', 6.55, 4, 2], ['window', 7.8, 7, 2], ['cog', 6.55, 1, 1], ['plain', 7.8, 3, 3]],
+      buildBucketWheel: [[]], buildCasks: [[]], buildChain: [[]], buildClockCase: [[1, 9], [2, 9], [3, 9], [4, 9]], buildCoil: [[0], [1], [2]], buildColumn: [[7.8, 9], [2.8, 9], [7.8, 1]], buildCrack: [[]], buildCrater: [[15.4]],
+      buildDraft: [[]], buildEscapeFrame: [[9]], buildEscapeWheel: [[]], buildFallenSphere: [[]], buildFloat: [[]], buildFootbridge: [[4, 2.6], [4, 1.6]], buildGear: [[12], [16, { t: 0.3, spokes: 5 }]],
+      buildGlobe: [[0], [1], [2], [3], [4], [5], [0, false], [1, false], [3, false]], buildGreat: [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 6], [7, 7], [8, 8]], buildGreatRing: [[]],
+      buildJamb: [[7.8, 9], [2.8, 9], [7.8, 6]], buildLamp: [[9], [4]], buildLeg: [[6]], buildMainspring: [[]], buildManePillar: [[1], [2], [3]], buildOrbit: [[5, 0], [7.6, 1], [10.4, 2]], buildPan: [[0], [1]],
+      buildPatternRack: [[1], [2]], buildPendulum: [[]], buildPlinth: [[9], [0], [4]], buildRail: [[1]], buildRib: [[7.8, 9], [2.8, 9], [7.8, 4], [7.8, 7]], buildRibbon: [[]], buildSconce: [[9], [6]],
+      buildShell: [[1, 3], [2, 2.2], [3, 3.6]], buildSpringRack: [[1], [2], [3]], buildStandard: [[0]], buildStar: [[1, 2], [2, 2], [3, 2]], buildStarGlass: [[1], [2], [3]], buildSun: [[]],
+      buildSunPylon: [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 6], [7, 7], [8, 8]], buildTank: [[10]], buildThing: Array.from({ length: 27 }, (_, k) => [Math.floor(k / 3), k % 3, Math.floor(k / 3)]),
+      buildTurf: [[1, 4.6], [2, 3.8], [3, 5.2]], buildTwin: [[true], [false]], buildWardHoop: [[5.1, 0], [5.1, 6]], buildWardLeaf: [[0, 0], [1, 0], [2, 0]],
+      buildWardPost: [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 6], [7, 7], [8, 8]], buildWaterClock: [[9]], buildWheel: [[0], [1], [2], [3], [4], [5], [6], [7], [8]], buildWorkbench: [[0], [1], [2], [3], [4]],
+    },
+  },
   seaProps: {
     loose: /Kelp|WeedFall|Wrack/,
     pieces: {
