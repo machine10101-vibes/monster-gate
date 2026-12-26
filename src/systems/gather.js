@@ -16,7 +16,7 @@ import { clockEvents, sparkDice } from '../engine/sparkDice.js';
 import { worldSeconds } from '../world/worldClock.js';
 import { FishingLine, LIGHT_AT, lineFits, NET_DIP_AT, NET_LIFT_AT, NIBBLE_AT, SNIP_AT, STRIKE_AT, gatherSound, gotFx, levelUpFx, lineShape, nodeByServerId, playGatherFx, rodTip, strokeEvents } from './gatherFx.js';
 import { CATCH_TIME, SERVE_TIME, cooksByHand, landsByHand } from './catchHaul.js';
-import { fishingStatus, nextCast, spotLine, staysOnSpot } from './fishFeel.js';
+import { SPOT_INFO_RANGE, fishingStatus, nextCast, spotInfo, spotLine, spotUnderRay, staysOnSpot } from './fishFeel.js';
 import { chopStand } from './chopStand.js';
 
 /** The best smithed tool of a kind ('pickaxe' or 'hatchet') the hunter carries: owned and not left in storage. */
@@ -62,6 +62,8 @@ export class Gathering {
     this.game = game;
     this.session = null;
     this.near = null;
+    /** The fishing hole the hunter clicked: only it shows its text. */
+    this.spotShown = null;
     this.drops = {};
     this.flyers = [];
     this.fires = [];
@@ -186,24 +188,69 @@ export class Gathering {
         best = { kind: 'fire', fire: f, x: f.x, y: f.y + 1.6, z: f.z };
       }
     }
-    const onDock = w.onDock(P.x, P.z, 0.5);
+    const aim = (s) => ({ kind: s.kind, node: s, x: s.x, y: s.y + 1.2, z: s.z });
     for (const s of w.fishSpots || []) {
-      if (s.ready === false || (s.site === 'charter' && w.den !== w.fishingCharter)) continue;
-      let d;
-      if (s.site === 'lake') {
-        if (!onDock) continue;
-        d = Math.hypot(s.x - P.x, s.z - P.z);
-        if (d >= 5.2) continue;
-      } else {
-        d = Math.hypot(s.standX - P.x, s.standZ - P.z);
-        if (d >= (s.reach || 3.2) || Math.abs(P.y - s.standY) > 1.6) continue;
-      }
+      const d = this.spotReach(s);
+      if (d === null) continue;
+      // The hole the hunter clicked is the one F fishes, whatever else is close by.
+      if (s === this.spotShown) return aim(s);
       if (d < bd) {
         bd = d;
-        best = { kind: s.kind, node: s, x: s.x, y: s.y + 1.2, z: s.z };
+        best = aim(s);
       }
     }
     return best;
+  }
+
+  /** How far the hunter is from fishing this hole, or null when it cannot be fished from here or is fished out. */
+  spotReach(s) {
+    const w = this.game.world;
+    const P = this.game.player.pos;
+    if (s.ready === false || !this.spotHere(s)) return null;
+    if (s.site === 'lake') {
+      const d = Math.hypot(s.x - P.x, s.z - P.z);
+      return d < 5.2 && w.onDock(P.x, P.z, 0.5) ? d : null;
+    }
+    const d = Math.hypot(s.standX - P.x, s.standZ - P.z);
+    return d < (s.reach || 3.2) && Math.abs(P.y - s.standY) <= 1.6 ? d : null;
+  }
+
+  /** Captain Mera's charter waters are only there while the hunter is aboard. */
+  spotHere(s) {
+    const w = this.game.world;
+    return s.site !== 'charter' || w.den === w.fishingCharter;
+  }
+
+  /** A click or tap on a fishing hole shows its text. Returns true when one was hit. */
+  clickSpot(ray) {
+    const g = this.game;
+    if (this.session || g.player.dead) return false;
+    const s = spotUnderRay((g.world.fishSpots || []).filter((f) => this.spotHere(f)), ray, g.player.pos);
+    if (!s) return false;
+    this.spotShown = s;
+    g.audio.select();
+    return true;
+  }
+
+  /** The clicked hole's text, until the hunter starts fishing or walks off. */
+  updateSpotShown() {
+    const g = this.game;
+    const s = this.spotShown;
+    const P = g.player.pos;
+    const d = s ? Math.hypot(P.x - s.x, P.z - s.z) : 0;
+    if (s && (this.session || g.player.dead || d > SPOT_INFO_RANGE || !this.spotHere(s) || !g.world.fishSpots.includes(s))) this.spotShown = null;
+    if (!this.spotShown || !g.started || g.uiBlocking) {
+      g.hud.removePlate('fishspot');
+      return;
+    }
+    const [sx, sy, vis] = g.screenOf(s.x, s.y + 1.2, s.z, true);
+    g.hud.plate('fishspot', this.spotLabel(s));
+    g.hud.placePlate('fishspot', sx, sy, vis, { dist: d });
+  }
+
+  spotLabel(s) {
+    const line = spotLine(s.catches, this.game.progress.level('fishing'), (id) => FISH[id], (fish) => this.canUseFishingTool(fish));
+    return `${s.title}<small>${spotInfo(line, { ready: s.ready !== false, reach: this.spotReach(s) !== null })}</small>`;
   }
 
   label(t) {
@@ -226,8 +273,7 @@ export class Gathering {
       return `${sheep.name}<small>${pr.level('weaving') >= sheep.level ? 'F · shear' : `Needs Weaving Lv ${sheep.level}`}</small>`;
     }
     if (t.kind === 'fire') return 'Campfire<small>F · cook</small>';
-    const line = spotLine(t.node.catches, pr.level('fishing'), (id) => FISH[id], (fish) => this.canUseFishingTool(fish));
-    return `${t.node.title}<small>${line.text}</small>`;
+    return this.spotLabel(t.node);
   }
 
   hasShears() {
@@ -386,7 +432,9 @@ export class Gathering {
       g.hud.toast(bestHatchet(g.progress) ? 'Whispering Wood — press F to chop. Light the logs from your inventory.' : NEED_HATCHET, 3200);
     }
 
-    if (this.near && !this.session) {
+    this.updateSpotShown();
+    // A fishing hole in reach can be fished, but shows its text only once clicked (updateSpotShown).
+    if (this.near && !this.session && !staysOnSpot(this.near.kind)) {
       const t = this.near;
       const [sx, sy, vis] = g.screenOf(t.x, t.y, t.z, true);
       g.hud.plate('gather', this.label(t));

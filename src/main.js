@@ -468,7 +468,14 @@ class Game {
     // Clicking a monster, a townsperson or a hunter targets it (portrait and health bar beside the hunter's own).
     this.targeting = new Targeting(this);
     this.targetFrame = mountTargetFrame(this);
-    this.input.onPrimary = (x, y) => { if (this.started && !this.uiBlocking) this.targeting.clickSelect(x, y); };
+    // Clicking a fishing hole shows what bites there, unless someone stands in front of it.
+    this.input.onPrimary = (x, y) => {
+      this.spotClicked = false;
+      if (!this.started || this.uiBlocking) return;
+      const hit = this.targeting.pick(x, y);
+      if (!hit?.direct && hit?.kind !== 'monster') this.spotClicked = this.gather.clickSpot(this.ray.ray);
+      if (!this.spotClicked) this.targeting.clickSelect(x, y);
+    };
     this.hud.layoutHud();
     this.syncPublishedBuild();
     this.watchPublishedBuild();
@@ -7281,7 +7288,13 @@ class Game {
       }
     }
     const autoLocked = !blocked && this.debug?.autoAttack && acquireAutoAttackTarget(this);
-    if (inp.take('attack') && !blocked) {
+    // A click that read a fishing hole is not a swing, unless the hunter is fighting something.
+    const readSpot = this.spotClicked && !this.targeting.attackTarget();
+    this.spotClicked = false;
+    if (readSpot) {
+      inp.take('attack');
+      inp.attackHeld = false;
+    } else if (inp.take('attack') && !blocked) {
       if (autoLocked) {
         /* Hostile lock holds: crates, portals, and the smithy cannot steal the swing. */
       } else if (!this.clickStorage() && !this.clickPortal() && !this.clickSmithy() && !this.clickColosseumBoard()) {
