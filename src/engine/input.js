@@ -43,6 +43,9 @@ export function inStickZone(x, y, vp) {
   return x >= 0 && x < wellW && y > h * 0.45 && y <= h;
 }
 
+/** When a press happened by the screen's own clock: on a slow frame the page only hears of it later. */
+const pressTime = (e) => (e.timeStamp > 0 ? e.timeStamp : performance.now());
+
 export class Input {
   constructor(canvas) {
     this.canvas = canvas;
@@ -61,7 +64,7 @@ export class Input {
     this.pinch = null;
     this.aim = { x: 0, y: 0, has: false };
     this.touch = false;
-    this.stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
+    this.stick = { id: null, ox: 0, oy: 0, x: 0, y: 0, moved: 0, startT: 0 };
     this.look = { id: null, x: 0, y: 0 };
     this.btnTouch = {};
     this.slotSelect = -1;
@@ -252,13 +255,15 @@ export class Input {
         this.stick.oy = e.clientY;
         this.stick.x = 0;
         this.stick.y = 0;
+        this.stick.moved = 0;
+        this.stick.startT = pressTime(e);
         this.showStick(e.clientX, e.clientY, 0, 0);
       } else if (this.look.id === null) {
         this.look.id = e.pointerId;
         this.look.x = e.clientX;
         this.look.y = e.clientY;
         this.look.moved = 0;
-        this.look.startT = performance.now();
+        this.look.startT = pressTime(e);
       } else if (this.freeCam && this.pinch === null) {
         // A second finger on open screen pinches the free camera in and out.
         this.pinch = { id: e.pointerId, x: e.clientX, y: e.clientY, d: Math.hypot(e.clientX - this.look.x, e.clientY - this.look.y) };
@@ -272,6 +277,7 @@ export class Input {
         let dy = e.clientY - this.stick.oy;
         const max = 54;
         const d = Math.hypot(dx, dy);
+        this.stick.moved = Math.max(this.stick.moved, d);
         if (d > max) {
           dx = (dx / d) * max;
           dy = (dy / d) * max;
@@ -297,8 +303,11 @@ export class Input {
         this.pinchMoved();
       }
     });
+    // A short press that barely moved is a tap on what is under the finger, in the stick's corner as anywhere else.
+    const tapped = (e, press) => e.type === 'pointerup' && press.moved < 10 && pressTime(e) - press.startT < 350;
     const end = (e) => {
       if (e.pointerId === this.stick.id) {
+        if (tapped(e, this.stick)) this.onPrimary?.(e.clientX, e.clientY, true);
         this.stick.id = null;
         this.stick.x = 0;
         this.stick.y = 0;
@@ -306,8 +315,7 @@ export class Input {
       }
       if (this.pinch && (e.pointerId === this.pinch.id || e.pointerId === this.look.id)) this.pinch = null;
       if (e.pointerId === this.look.id) {
-        // A short tap that barely moved targets what is under the finger.
-        if (this.look.moved < 10 && performance.now() - this.look.startT < 350) this.onPrimary?.(e.clientX, e.clientY);
+        if (tapped(e, this.look)) this.onPrimary?.(e.clientX, e.clientY, true);
         this.look.id = null;
       }
     };
