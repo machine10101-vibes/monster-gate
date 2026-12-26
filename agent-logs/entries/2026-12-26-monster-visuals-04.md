@@ -125,6 +125,29 @@ after pictures sent to the owner. They go live once all ten are done.
 - Struck down he rears, topples on his side and lies there with the sail laid along the ground.
 - His portrait is taken from the side of his face, near enough to fill the frame (`src/ui/catalog.js`, `parts.bustYaw`).
 
+## 39. Blacktide Corsair (`src/entities/corsairForm.js`, `corsair.js`)
+
+- Body: carved again over the kit's man, and no longer the Pirate in other colours. A red scarf over black locks bound in brass, a band of
+  pitch across amber eyes, a pointed beard; a black coat hanging open on a bare chest with one sleeve torn off and a lacquered pauldron over
+  the other; sharks' teeth on a cord, two knives on a strap, a red sash, tattooed sword arm, tall boots, an empty scabbard. His scimitar is
+  curved, with the tide etched down it.
+- Movement: loose and quiet until he is on someone, then low and side on with the scimitar cocked by his head and his free hand out before him.
+  Three habits between fights: he turns the blade over in the light, cracks his neck, wipes the edge on his arm. Sash, scarf and scabbard swing.
+- A pose for each blow World 1 gives him: the side cut from across his chest, the chop over his shoulder, the low lunge. Struck he reels;
+  struck down he goes to his knees, pitches on his face, and the scimitar lands beside him.
+
+## 40. Blacktide Gunner (`src/entities/gunnerForm.js`, `gunner.js`)
+
+- Body: carved again as a marksman. A slouch hat pinned up on the side he aims along with two gull's feathers in it, a brass glass over that
+  eye, a black kerchief; a powder grey coat edged in brass, five flasks of powder across his chest, a second pistol, a pouch of balls, a
+  powder horn. A long flintlock in his left fist and the rammer in his right (he carried a cutlass he never used).
+- Movement: he lays the pistol down the line with a straight arm before he fires, it throws his hand up, and then he loads it again: the
+  rammer goes down the barrel, in line with it, twice, and comes out. The ball leaves from the mouth of the barrel. World 1's timing is as it was.
+  Habits: he follows a gull with his sights, blows out the pan, pushes his hat up with the rammer.
+- Struck down he falls on his back, the pistol and rammer land beside him and his hat goes on without him.
+- `src/entities/man.js`: a kind of man may now add to his stance before a blow is laid on it (`after`); the Gunner's loading uses it.
+- Open pull request #862 redraws the same crew and their cove another way. It was not touched; these two were rebuilt from what is live.
+
 ## Checks
 
 - 2026-12-26 03:20, Dark Dwarf Hunter: `dark-dwarves-model`, `orc-warband`, `dwarf-visuals`, `dark-elf-art`, `limb-joints`, `server-anim`,
@@ -162,6 +185,12 @@ after pictures sent to the owner. They go live once all ten are done.
   films of every blow, the death roll and his death, looked at.
 - 2026-12-26 06:26, looked at in the game itself, in their dens (guest hunt, `agent-logs/den-looks/look.mjs`, which now knows Sobekar's): the
   raptors at their nests, Sobekar in the flooded basin, Grandiose in the grotto. No console errors.
+- 2026-12-26 06:35, the whole suite with Sobekar in it (commit b5a203d2): 4,086 tests pass, 0 fail.
+- 2026-12-26 06:45, Blacktide Corsair and Gunner: `blacktide-crew-model`, `weapon-grips`, `limb-joints`, `pirate-cove*` 31 pass;
+  `monster-steps`, `monster-same-view` 142 pass; `admin-content*`, `server-anim*`, `landing*`, `instance-levels` 82 pass; 0 fail. Pictures
+  beside an orc, in the codex and as a portrait, films of every blow, being struck and their deaths looked at, and both seen at their posts
+  in Blacktide Cove in the game itself (`look.mjs`, which now knows it): no console errors. The Corsair's coat and skin were made a shade
+  lighter after those runs, since he sank into the dark there.
 
 ## Failures and retries
 
@@ -262,6 +291,19 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-26 06:05, 38, iteration 1, first pictures: squat, a low sail, brows like ears, eyes on the sail broken at each spine. Root causes:
   short legs; short spines; the brow plates stood up; each spine was painted on its own and the skin dipped too far between them. Retry: 3
   units taller on longer legs, taller spines, brows laid flat, plain spines over whole painted eyes. Outcome: reads right.
+- 2026-12-26 06:24, 39, iteration 1, first pictures: a cluttered chest, a coat that read navy, the sash showing through the coat, a row of
+  white dots for eyes. Root causes: necklace, three knives, strap and tattoo all in one place; blue in the darkest colours; the sash carved
+  proud of the coat behind; the eyes painted in the wrong place on a narrower face. Retry: two knives, no tattoo on the chest, neutral
+  blacks, the sash tucked under the coat, eyes moved. Outcome: reads right.
+- 2026-12-26 06:24, 40, iteration 1, first pictures: the brim stood off the crown like a pipe, a mustard kerchief read as a beard. Retry: the brim
+  lies against the crown; the kerchief is black with a mustard edge. Outcome: reads right.
+- 2026-12-26 06:20, 39 and 40, iteration 1, their tests. Exact errors: "flat: 1.38…2.26"; "the ball starts at the muzzle"; the rammer 0.28 m
+  off the bore. Root causes: the blade stood up as he drew it back; the test compared the ball with the muzzle a frame after the kick; held
+  upright, the muzzle was out of reach of his right arm. Retry: the draw worked out from where the blade should point; the muzzle a frame
+  before the shot; the pistol held slantwise across his belt. Outcome: pass.
+- 2026-12-26 06:41, 39, iteration 2, `weapon-grips`. Exact errors: "corsair chase: up 0.25, forward 0.87"; "corsair m1 at 1.1 s: up 0.42,
+  forward 0.39". Root cause: his guard sank to 0.11 up as he walked, and two habits turned the blade aside. Retry: a higher guard, the habits
+  turned less; every stance measured for 45 s in six pirates. Outcome: never less than 0.35 up or 0.47 forward; pass.
 
 ## Release
 

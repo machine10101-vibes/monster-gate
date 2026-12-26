@@ -15,7 +15,7 @@ import { BONES, MAN_U } from './manForm.js';
  * hangs on him, burns: his glowing parts are lit on their own (`model.fire`), kind: how he goes about it (below) }.
  *
  * A kind: { calm, up, run: his stance about his business, hunting, and at a run; habits; blows: { name: [coil, end, how] };
- * stagger; beat; fall; loose: [{ part, axis... }] what swings after him; each(m, dt, C, s, wind, blow): anything of his own }.
+ * stagger; beat; fall; after(stand, m, dt, s): what he does once a blow is over, laid on his stance; each(m, dt, C, s, wind, blow): anything of his own }.
  */
 const { sin, max, min } = Math;
 
@@ -76,6 +76,7 @@ export function poseMan(m, dt, { t, hk = 0, look = 0, s = null, wind = 0.55, blo
   B.up += ((calmly ? 0 : 1) - B.up) * soon(dt, 5);
   const stand = {};
   for (const k in O.calm) stand[k] = lerp(O.calm[k], O.up[k], B.up);
+  O.after?.(stand, m, dt, s);
   const how = s != null && O.blows[blow];
   const hot = !!how && s < (how[2].hold ?? 0.24) + (how[2].back ?? 0.5);
   const reeling = st === 'stagger';

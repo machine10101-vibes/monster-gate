@@ -40,6 +40,8 @@ const WALKERS = [
   ['greaterdemon', 1.15, 3.4, 0.15, ['wander', 'roar']],
   ['yetiking', 1.5, 3.4, 0.25, ['wander']],
   ['sobekar', 1.3, 3.9, 0.25, ['wander', 'recover']],
+  ['corsair', 1.15, 3.6, 0.1, ['wander', 'dash']],
+  ['gunner', 1.15, 3.3, 0.1, ['wander']],
 ];
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
 const field = (heightAt) => ({

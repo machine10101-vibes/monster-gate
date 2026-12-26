@@ -33,6 +33,13 @@ const rooms = (kind) => {
 export default {
   orrery: rooms('orrery'),
   sangrave: rooms('sangrave'),
+  piratecove: {
+    arrive: { turn: 0, hud: true },
+    crew1: { at: [38, 203], turn: 0 },
+    crew1low: { at: [44, 207], cam: [[36, 3.4, 206], [32, 1.2, 193]] },
+    crew2: { at: [58, 172], turn: 0 },
+    crew2low: { at: [50, 172], cam: [[60, 4, 170], [63, 1, 156]] },
+  },
   varkarn: {
     arrive: { turn: 0, hud: true },
     look: { cam: [[36, 9.6, 146], [36, 3, 126]] },

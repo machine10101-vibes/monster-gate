@@ -40,7 +40,7 @@ test('every monster on a jointed rig has a foot on each leg', () => {
 
 test('a cut limb keeps its outline: nothing is lost at the wrist or the ankle', () => {
   // The models build() returns are cut already, so the outline is checked against the sculpt's own size.
-  for (const [type, height] of [['corsair', 1.71], ['orcscout', 1.9]]) {
+  for (const [type, height] of [['palefootman', 1.71], ['orcscout', 1.9]]) {
     const m = model(type);
     const box = new THREE.Box3().setFromObject(m.root, true);
     assert.ok(Math.abs(box.min.y) < 0.07, `${type} stands on the ground: ${box.min.y}`);
@@ -49,7 +49,7 @@ test('a cut limb keeps its outline: nothing is lost at the wrist or the ankle', 
 });
 
 test('the planted foot lies flat however the leg is bent, and the body rides on it', () => {
-  for (const type of ['corsair', 'demonthroneguard', 'cyclopsking']) {
+  for (const type of ['palefootman', 'demonthroneguard', 'cyclopsking']) {
     const mod = MONSTER_BUILDERS[type]();
     const p = mod.parts;
     p.legL.rotation.x = -0.4;
@@ -66,7 +66,7 @@ test('the planted foot lies flat however the leg is bent, and the body rides on 
 });
 
 test('a free hand hangs toward the ground as the forearm comes forward', () => {
-  const mod = MONSTER_BUILDERS.corsair();
+  const mod = MONSTER_BUILDERS.palefootman();
   mod.parts.elbowL.rotation.x = -0.8;
   mod.parts.armL.rotation.x = 0;
   run({ model: mod, state: 'idle' });

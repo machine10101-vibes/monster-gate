@@ -5,14 +5,15 @@ import { around, boot, cloth, cut, foreArm, hide, lit, metal, rucked, sheet, shi
  * What men who went to sea wear and carry (the Pirate, src/entities/pirateForm.js; the Cursed Pirate,
  * src/entities/cursedPirateForm.js), carved over the kit's man (src/entities/manForm.js): the skirts, sleeves and cuffs of a
  * captain's coat, a sash, a tricorne, sea boots and a cutlass. `seaGear` takes the colours, each a ramp from dark to light, and
- * `worn(q, what)`, true where that cloth has rotted away, and gives back what makes each piece.
+ * `worn(q, what)`, true where that cloth has rotted away, and `gap(y)`, how far to each side the coat hangs open, and gives
+ * back what makes each piece.
  */
 const { abs, atan2, cos, floor, hypot, max, min, sin, PI } = Math;
 const K = 1.8;
 const FINE = 2.4;
 const R0 = 3.75;
 
-export function seaGear({ COAT, LINING, GOLD, SHIRT, RED, BREECH, BOOT, FELT, STEEL, PLUME, worn = null }) {
+export function seaGear({ COAT, LINING, GOLD, SHIRT, RED, BREECH, BOOT, FELT, STEEL, PLUME, worn = null, gap = (y) => 2.7 - y * 0.2 }) {
   const lace = (q, more = 0) => metal(GOLD, q, more);
 
   /** The two ends of the sash, that hang from the knot. */
@@ -27,7 +28,6 @@ export function seaGear({ COAT, LINING, GOLD, SHIRT, RED, BREECH, BOOT, FELT, ST
   /** The skirts of his coat, open before him and slit behind. */
   const skirts = () => {
     const bell = loft('coat', 'y', [[-12.2, 0, -0.5, 8.4, 6.2, 6.8], [-9, 0, -0.4, 7.6, 5.6, 6], [-5, 0, -0.2, 6.6, 4.9, 5], [-1.5, 0, 0, 5.8, 4.2, 4.2], [1.8, 0, 0, 5.4, 4, 3.9]]);
-    const gap = (y) => 2.7 - y * 0.2;
     const hung = worked(bell, (x, y, z) => sin(atan2(x, z) * 9) * 0.3 * clamp01(-y / 8));
     return carveForm({
       K, box: [-9.6, 9.6, -12.2, 1.8, -8.2, 7], blend: 0.3, core: COAT[2],
