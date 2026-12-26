@@ -16,6 +16,7 @@ async function start(names, opts = {}) {
       if (m.type === 'finder_state') { h.state = m; h.states.push(m); }
       if (m.type === 'finder_board') h.board = m;
       if (m.type === 'finder_enter') h.enter = m;
+      if (m.type === 'finder_call') h.call = m;
       if (m.type === 'party_state') h.party = m.party;
       if (m.type === 'error') h.errors.push(m);
     });
@@ -142,5 +143,19 @@ test('the board follows the boss of a den as it falls and rises, and the hunters
     assert.ok(row('budge')[4] > 50_000 && row('budge')[4] <= 60_000);
     skip(61_000);
     await until(() => row('budge')[3] === 1);
+  } finally { await srv.close(); }
+});
+
+test('World 1 tells a free hunter of one who waits, and takes it back when they leave', async () => {
+  const { srv, all: [ann, bea, cal] } = await start(['ann', 'bea', 'cal']);
+  try {
+    cal.send('finder_calls', { on: false });
+    await until(() => cal.session().finderMute === true);
+    ann.send('finder_queue', { roles: ['dps'], instances: ['budge'] });
+    await until(() => bea.call && ann.state?.told === 1);
+    assert.deepEqual([bea.call.instances, bea.call.waiting, cal.call], [['budge'], 1, undefined]);
+    ann.send('finder_cancel');
+    await until(() => bea.call.over);
+    assert.deepEqual([ann, bea, cal].flatMap((h) => h.errors), []);
   } finally { await srv.close(); }
 });

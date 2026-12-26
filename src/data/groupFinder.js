@@ -1,5 +1,20 @@
+import { BELLWARDEN_DEN } from './bellwardenDen.js';
+import { BUDGE_NEST } from './budgeNest.js';
+import { CAS_DENS } from './casindoraDens.js';
+import { monsterLevel } from './combatStats.js';
+import { GRIMTHRESH_DEN } from './grimthreshDen.js';
+import { INSTANCES, instanceLevel } from './instances.js';
+import { MORROW_DEN } from './morrowgauntDen.js';
+import { PIRATE_COVE } from './pirateCove.js';
 import { DEN_LANDINGS } from './portals.js';
-import { INSTANCES } from './instances.js';
+import { QUAGMAW_DEN } from './quagmawDen.js';
+import { SKYREND_DEN } from './skyrendDen.js';
+import { SOBEKAR_DEN } from './sobekarDen.js';
+import { SUNLESS_COURT } from './sunlessCourt.js';
+import { DAWN_THRONE, HELL_THRONE } from './throneHalls.js';
+import { TIDE_DEN } from './tideDen.js';
+import { VARKARN_DEN } from './varkarnDen.js';
+import { VELTHRA_DEN } from './velthraDen.js';
 
 /**
  * The Group Finder: hunters queue for instances, alone or as a party, and World 1 makes groups of them
@@ -33,6 +48,37 @@ export const FINDER_INSTANCES = INSTANCES.flatMap((i) => {
 });
 const BY_ID = new Map(FINDER_INSTANCES.map((d) => [d.id, d]));
 export const finderInstance = (id) => BY_ID.get(id) || null;
+
+/**
+ * The hunter level each instance is for, as its gate says ("For hunters of level 65 and up"). Monsters' levels go far
+ * past the highest a hunter reaches, so they say nothing about who can go in. Five gates name no level: the sewers and
+ * the Darksycle Cave go by their boss, the Deep Mine by the Deeps, whose beetles it shares, and the first two great dens
+ * by the Drowned Grotto, which comes next.
+ */
+const GATES = {
+  budge: BUDGE_NEST, dawnthrone: DAWN_THRONE, hellthrone: HELL_THRONE, sobekar: SOBEKAR_DEN, piratecove: PIRATE_COVE, sunlesscourt: SUNLESS_COURT,
+  tide: TIDE_DEN, varkarn: VARKARN_DEN, morrow: MORROW_DEN, velthra: VELTHRA_DEN, bellwarden: BELLWARDEN_DEN, skyrend: SKYREND_DEN, quagmaw: QUAGMAW_DEN, grimthresh: GRIMTHRESH_DEN,
+};
+const UNSAID = { sewers: 3, darksycle: 7, volcano: 55, ice: 55, mine: CAS_DENS.deeps.level };
+const levelAtGate = (id) => UNSAID[id] || (GATES[id] || CAS_DENS[id]).level;
+/** The highest level a hunter reaches (src/data/gathering.js MAX_LEVEL). */
+const TOP = 99;
+/** The hunter level an instance is for now: moved with the guild master's level for it, as its gate's words are (instanceHint). */
+export function finderLevel(id) {
+  const { instance, boss } = finderInstance(id);
+  return Math.min(TOP, Math.max(1, Math.round((levelAtGate(id) * instanceLevel(instance)) / monsterLevel(boss))));
+}
+
+/** An instance is within reach up to this many levels above the hunter; a group makes up for some. */
+const REACH = 10;
+/** However low the hunter, the gentlest few are always worth trying. */
+const GENTLEST = 3;
+/** Every instance, the easiest first, and whether it is within reach of a hunter of this level. */
+export function ladder(level) {
+  return FINDER_INSTANCES.map((i) => ({ ...i, level: finderLevel(i.id) }))
+    .sort((a, b) => a.level - b.level || instanceLevel(a.instance) - instanceLevel(b.instance) || a.name.localeCompare(b.name))
+    .map((i, n) => ({ ...i, suits: n < GENTLEST || i.level <= (level || 1) + REACH }));
+}
 
 /** Only real roles this class can fill, each once. A class World 1 does not know may be anything. */
 export function cleanRoles(roles, cls = null) {

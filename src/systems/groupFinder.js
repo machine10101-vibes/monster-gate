@@ -1,20 +1,12 @@
-import { FINDER_INSTANCES, cleanInstances, cleanRoles, finderInstance, firstRole } from '../data/groupFinder.js';
-import { instanceLevel } from '../data/instances.js';
+import { cleanInstances, cleanRoles, finderInstance, firstRole, ladder } from '../data/groupFinder.js';
 import { enterCave, restoreOverworld } from '../world/cave.js';
 
 const clock = () => (globalThis.performance?.now ? globalThis.performance.now() : Date.now());
 const KEPT = 'mg-group-finder';
-/** An instance is within reach up to this many levels above the hunter; a group makes up for some. */
-const REACH = 15;
-/** However low the hunter, the gentlest few are always worth trying. */
-const GENTLEST = 3;
-
-/** Every instance, the easiest first, and whether it is within reach of a hunter of this level. */
-export function ladder(level) {
-  return FINDER_INSTANCES.map((i) => ({ ...i, level: instanceLevel(i.instance) }))
-    .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))
-    .map((i, n) => ({ ...i, suits: n < GENTLEST || i.level <= (level || 1) + REACH }));
-}
+/** '0' for a hunter who does not want to be told that others are looking for a group. */
+const CALLS = 'mg-finder-calls';
+/** How long the notice that somebody is looking for a group stays up. */
+export const CALL_SHOWN_MS = 15_000;
 
 /** A step to one side of the others, who all arrive by the same gate, where the den has room for it. */
 export function arrival(den, { x, z, group = [] }) {
@@ -37,6 +29,8 @@ export class GroupFinder {
     /** { hunters, roles, rows: Map(id -> { waiting, inside, boss, backAt }) } */
     this.board = null;
     this.notice = null;
+    /** Hunters this one could join, while the notice is up: { id, instances, full, waiting, needed, roles, party, until } */
+    this.call = null;
     this.watching = 0;
     this.listeners = new Set();
     this.choices = null;
@@ -91,6 +85,50 @@ export class GroupFinder {
     if (this.available && this.mmo.ws?.readyState === 1) this.send('finder_watch', { on: this.watching > 0 });
   }
 
+  /** Whether this hunter wants to be told when others are looking for a group. Kept in this browser; World 1 is told. */
+  get hears() {
+    if (this.muted == null) {
+      try { this.muted = localStorage.getItem(CALLS) === '0'; } catch { this.muted = false; }
+    }
+    return !this.muted;
+  }
+  hear(on) {
+    this.muted = !on;
+    try {
+      if (on) localStorage.removeItem(CALLS);
+      else localStorage.setItem(CALLS, '0');
+    } catch { /* private mode: kept until the page closes */ }
+    if (!on) this.call = null;
+    this.send('finder_calls', { on: !!on });
+    this.changed();
+  }
+  onCall(msg) {
+    if (msg.over) {
+      if (this.call?.id === msg.call_id) this.dropCall();
+      return;
+    }
+    const { coliseum } = this.mmo;
+    const instances = cleanInstances(msg.instances);
+    // Nor to a hunter in the Colosseum, or still being shown how to walk.
+    if (!instances.length || !this.hears || this.state.status !== 'idle' || (coliseum?.match && !coliseum.match.practice) || coliseum?.offer || this.game?.firstRun?.active) return;
+    // The first is the one worth naming, so World 1's order is kept.
+    this.call = { id: msg.call_id, instances: msg.instances.filter((id) => instances.includes(id)), full: msg.full === true, waiting: Math.max(1, msg.waiting | 0), needed: Math.max(1, msg.needed | 0), roles: msg.roles || [], party: msg.party === true, until: clock() + CALL_SHOWN_MS };
+    this.game?.audio?.quest?.();
+    this.changed();
+  }
+  dropCall() {
+    this.call = null;
+    this.changed();
+  }
+  /** Queue for just what was called out. What the hunter had chosen in the panel stays as it was. */
+  joinCall() {
+    const { call } = this;
+    if (!call) return false;
+    this.dropCall();
+    const mine = this.chosen().roles.filter((r) => call.roles.includes(r));
+    return this.send('finder_queue', { roles: mine.length ? mine : call.roles, instances: call.instances, full: call.full });
+  }
+
   say(text, tone = '') {
     this.notice = text ? { text, tone, at: clock() } : null;
     this.changed();
@@ -99,13 +137,15 @@ export class GroupFinder {
   onWelcome(msg) {
     this.available = msg.group_finder === true && !msg.you?.guest;
     this.state = { status: 'idle' };
+    this.call = null;
+    if (this.available) this.send('finder_calls', { on: this.hears });
     if (this.watching) this.watch(false), this.watch(true);
     this.changed();
   }
   /** World 1 keeps the place in the queue for a while; the state comes again with the next welcome. */
   onDrop() {
     this.state = { status: 'idle' };
-    this.board = null;
+    this.board = this.call = null;
     this.changed();
   }
 
@@ -119,7 +159,8 @@ export class GroupFinder {
         rows: new Map((msg.rows || []).map(([id, waiting, inside, up, backIn]) => [id, { waiting, inside, boss: up < 0 ? null : up === 1, backAt: backIn ? t + backIn : 0 }])),
       };
       this.changed();
-    } else if (msg.type === 'finder_enter') this.enter(msg);
+    } else if (msg.type === 'finder_call') this.onCall(msg);
+    else if (msg.type === 'finder_enter') this.enter(msg);
     else return false;
     return true;
   }
@@ -134,6 +175,7 @@ export class GroupFinder {
       quickAt: msg.quick_in == null ? null : t + msg.quick_in,
       lockUntil: t + (msg.lock_ms || 0),
     };
+    if (msg.status !== 'idle') this.call = null;
     const fresh = msg.status !== was.status || (msg.proposal_id && msg.proposal_id !== was.proposal_id);
     if (msg.notice) {
       this.notice = { text: msg.notice, tone: msg.tone || '', at: t };

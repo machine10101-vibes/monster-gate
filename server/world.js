@@ -509,6 +509,8 @@ export class World {
       apart: (a, b) => this.social.unwelcome(a.userId, b.userId) || this.social.unwelcome(b.userId, a.userId),
       // In a match, the Rift or out at sea a hunter cannot be called away. They keep their place in the queue meanwhile.
       busy: (s) => !!(s.pvpMatchId || s.pvpProposalId || s.riftRunId || s.charterActive || s.charterBusy),
+      // Whoever is on the Colosseum's list has somewhere to go already, and is not told of groups that want hunters.
+      taken: (s) => !!s.pvpQueued,
       inside: (s, inst) => inst.instance.contains(s.x, s.z),
       levelOf: (s) => hunterLevel((stat) => levelForXp(s[`${stat}Xp`] || 0, stat)),
       bossOf: (inst) => this.instanceBoss(inst),
