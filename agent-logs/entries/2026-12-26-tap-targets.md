@@ -26,3 +26,12 @@
 - 2026-12-26, iteration 1, touch check. Exact error: "FAIL Waygate: in the world". Root cause: the Waygate is no longer placed in the world. Outcome: taken out of the check.
 - 2026-12-26, iteration 2, touch check. Exact error: "FAIL rock: a tap from 7 m away names it", with nothing picked; it had passed one run earlier. Root cause: most likely the check aimed while the camera was still moving. Measured afterwards: the target drifted up to 28 px after the fixed wait. Tap timing was measured too and was not it. Retry reason: wait until the view is still. Outcome: passed in every run since.
 - 2026-12-26, iteration 3, touch check cut off at 280 s, four times (exit 124). Root cause: the page draws in software. Retry reason: skip drawing except for the picture, and keep three monsters. Outcome: whole run in 174 s, all passed.
+
+## Release: #960 (this and the fishing hole text)
+- Owner said "Merge and publish".
+- With main merged in (`71272e18`): `npm run build` ok, `npm test` 4232/4232, smoke ok, quest-check exit 0. The browser checks ran before that merge, which brought only the fifth ten monsters (#958).
+- PR #960: `test-and-build`, `verify` and `verify-xp-persistence` passed. Squash-merged as `b44ad548`.
+- On main: "Build and publish GitHub Pages" run 51972768079 and "World 1 production verification" run 51972768073 passed.
+- gh-pages `88d94bfa`: the game entry `assets/index-D2UPwi5Z.js` has the fishing hole text and the tap code. World 1 `/healthz` 200.
+- No changes under `server/`, `src/data` or `supabase/`: no World 1 Render deploy and no edge function redeploy needed.
+- Not checked live: monstergate.online on a real phone or iPad.

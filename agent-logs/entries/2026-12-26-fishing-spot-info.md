@@ -22,4 +22,4 @@
 - Not checked: a real phone or iPad, live World 1.
 
 ## Release status
-- On branch `claude/fishing-spot-info-1798260430`. Not merged, not published. No `server/`, `src/data` or `supabase/functions/` changes.
+- Published with the tap change in #960: see `2026-12-26-tap-targets.md`.
