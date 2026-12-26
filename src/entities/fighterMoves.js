@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { carriage, clamp, lerp, ramp, smooth, soon, spring } from './beastMoves.js';
-import { stirDrape } from './drape.js';
+import { gatherRobe, stirDrape } from './drape.js';
 import { giveFeet, poseFoot, settleFeet } from './footfall.js';
 import { strokeAt } from './strokes.js';
 
@@ -21,15 +21,15 @@ const { sin, cos, min, max, abs, PI, floor } = Math;
  * hips. side, fwd, crouch: where the hips are, by the length of the leg. rx, ry, rz, re: the weapon's arm (rx back, rz out)
  * and its elbow; rb: how the weapon points (0 level before it, up below 0, down above it, however he leans), ra how far out to the side, rr its roll. lx, ly, lz, le, lw:
  * the free arm, its elbow and its wrist. two: how far the free hand has hold of the weapon. hx, hy, hz: the head, from
- * level. f0, f1: the feet, [x, z] from where they rest, by the length of the leg; u0, u1: how high they are held. jaw: open.
+ * level. sy, sp, sr: which way the shield faces, from straight ahead. f0, f1: the feet, [x, z] from where they rest, by the length of the leg; u0, u1: how high they are held. jaw: open.
  */
 export const STAND = {
   lean: 0.05, twist: 0, roll: 0, tip: 0, turn: 0, side: 0, fwd: 0, crouch: 0.035,
   rx: -0.3, ry: 0, rz: 0.1, re: -0.9, rb: -1.2, rr: 0, ra: 0, lx: 0.05, ly: 0, lz: 0.1, le: -0.3, lw: 0, two: 0,
-  hx: 0, hy: 0, hz: 0, x0: 0, z0: 0, x1: 0, z1: 0, u0: 0, u1: 0, jaw: 0,
+  hx: 0, hy: 0, hz: 0, sy: 0, sp: 0, sr: 0, x0: 0, z0: 0, x1: 0, z1: 0, u0: 0, u1: 0, jaw: 0,
 };
 const KEYS = Object.keys(STAND);
-const PART = { hx: 'head', hy: 'head', hz: 'head', jaw: 'head', re: 'fore', le: 'fore', lw: 'fore', rb: 'blade', rr: 'blade', ra: 'blade' };
+const PART = { hx: 'head', hy: 'head', hz: 'head', jaw: 'head', re: 'fore', le: 'fore', lw: 'fore', rb: 'blade', rr: 'blade', ra: 'blade', sy: 'fore', sp: 'fore', sr: 'fore' };
 for (const k of ['rx', 'ry', 'rz', 'lx', 'ly', 'lz', 'two']) PART[k] = 'arm';
 for (const k of ['lean', 'twist', 'roll', 'crouch']) PART[k] = 'body';
 /** The feet and the hips go first. */
@@ -54,8 +54,9 @@ export function strokePose(stand, [coil, end, how = {}], s, wind) {
 /**
  * Gives a finished two-legged model its feet and its fighter's rig. `weapon`: { node, off (what is added to the wrist so that
  * rb 0 is level), roll ('y' or 'z', the way it lies in the hand), grip (where along it the free hand takes hold, in metres) }.
+ * `second`: what is in the shield's place is another weapon, held in a fist (sp 0: straight up, more: over to the front).
  */
-export function makeFighter(model, { weapon = null, drapes = [], jaw = null, ears = [], hip = null, handL = null, wide = 0, lift = 0.16, soft = 0.02, stride = 1.02, swing = 1 } = {}) {
+export function makeFighter(model, { weapon = null, shield = null, second = false, drapes = [], jaw = null, ears = [], hip = null, handL = null, wide = 0, lift = 0.16, soft = 0.02, stride = 1.02, swing = 1 } = {}) {
   const p = model.parts;
   const J = model.joints;
   const legs = ['L', 'R'].map((s, i) => ({ hip: p[`leg${s}`], knee: p[`knee${s}`], foot: J.legs[i].foot, bend: 1 }));
@@ -63,7 +64,7 @@ export function makeFighter(model, { weapon = null, drapes = [], jaw = null, ear
   const base = hip || p.hip || p.body.parent;
   const { walk: W } = model;
   model.fighter = {
-    p, base, at: base.position.clone(), H: W.hipHigh, side0: Math.sign(W.legs[0].rest.x) || 1, weapon, drapes, jaw, ears, swing, wide,
+    p, base, at: base.position.clone(), H: W.hipHigh, side0: Math.sign(W.legs[0].rest.x) || 1, weapon, shield, drapes, jaw, ears, swing, wide,
     handL: handL || J.hands.find((h) => !h.grip)?.g || null, handR: J.hands.find((h) => h.grip)?.g || null,
     upper: -p.elbowL.position.y, fore: 0,
   };
@@ -72,6 +73,7 @@ export function makeFighter(model, { weapon = null, drapes = [], jaw = null, ear
     weapon.tips = cornersOf(weapon.node);
     weapon.at = weapon.node.position.clone();
   }
+  if (second) F.second = { node: shield, tips: cornersOf(shield), at: shield.position.clone() };
   if (F.handL) F.fore = -F.handL.position.y;
   F.limbs = ['L', 'R'].map((q) => {
     const [arm, elbow] = [p[`arm${q}`], p[`elbow${q}`]];
@@ -88,6 +90,8 @@ export function makeFighter(model, { weapon = null, drapes = [], jaw = null, ear
 
 const _g = { a: new THREE.Vector3(), d: new THREE.Vector3(), v: new THREE.Vector3(), w: new THREE.Vector3(), m: new THREE.Matrix4(), q: new THREE.Quaternion(), r: new THREE.Quaternion() };
 const ONE = new THREE.Quaternion();
+const _m = new THREE.Matrix4();
+const _f = new THREE.Euler();
 
 /** The free hand on the haft the other one holds, `w` of the way, or as near to its place there as the arm reaches. */
 function takeHold(F, w) {
@@ -119,9 +123,36 @@ function takeHold(F, w) {
   p.elbowL.rotation.x += (bend - p.elbowL.rotation.x) * w;
 }
 
+/**
+ * For one who is struck down and still has hold of his weapon: `down` how far it has been turned to stand on its head
+ * before him, `two` how far his free hand has hold of it.
+ */
+export function holdOn(m, { down = 0, two = 0 }) {
+  const { fighter: F, root } = m.model;
+  const { node, way = 1 } = F.weapon;
+  if (node.parent === m.obj) return;
+  if (down > 0) {
+    placeOf(node.parent, root, _g.m);
+    _g.q.setFromRotationMatrix(_m.extractRotation(_g.m)).invert().multiply(_g.r.setFromAxisAngle(_g.v.set(1, 0, 0), way > 0 ? PI : 0));
+    node.quaternion.slerp(_g.q, down);
+    // It stands on the ground, and slides through his fist as he goes down beside it.
+    node.position.copy(F.weapon.at);
+    node.updateMatrix();
+    const e = _g.m.elements;
+    let low = Infinity;
+    for (const at of F.weapon.tips) {
+      _g.v.copy(at).applyMatrix4(node.matrix);
+      low = min(low, e[1] * _g.v.x + e[5] * _g.v.y + e[9] * _g.v.z + e[13]);
+    }
+    node.position.addScaledVector(_g.v.set(e[1], e[5], e[9]), (0.01 - low) * smooth(down) ** 3);
+  }
+  takeHold(F, two);
+}
+
 const _at = new THREE.Vector3();
+const _way = new THREE.Matrix4();
 /** The way from `o` up to the model itself, as a matrix in `out`. */
-function placeOf(o, root, out) {
+export function placeOf(o, root, out) {
   o.updateMatrix();
   out.copy(o.matrix);
   for (let g = o.parent; g && g !== root; g = g.parent) {
@@ -135,8 +166,7 @@ function placeOf(o, root, out) {
  * Keeps what it holds out of the ground: a staff slides up through the fist, anything else is turned up at the wrist, the
  * shorter way round.
  */
-function offFloor(m, F) {
-  const { weapon } = F;
+export function offFloor(m, weapon) {
   const { node, slide = 0 } = weapon;
   node.position.copy(weapon.at);
   const floor = 0.015 + (m.model.walk.drop || 0) / (m.baseScale || 1);
@@ -165,8 +195,8 @@ function offFloor(m, F) {
   }
 }
 
-/** The far corners of a thing, seen from `node`: what `skip` holds is left out. */
-function cornersOf(node, skip = []) {
+/** The far corners of a thing, seen from `node`: what `skip` holds is left out. One in `step` of its points is looked at. */
+export function cornersOf(node, skip = [], step = 2) {
   node.updateWorldMatrix(true, true);
   const inv = new THREE.Matrix4().copy(node.matrixWorld).invert();
   const best = CORNERS.map(() => ({ f: -Infinity, at: new THREE.Vector3() }));
@@ -177,7 +207,7 @@ function cornersOf(node, skip = []) {
     const pos = o.isMesh && o.geometry.attributes.position;
     if (pos) {
       mat.multiplyMatrices(inv, o.matrixWorld);
-      for (let i = 0; i < pos.count; i += 2) {
+      for (let i = 0; i < pos.count; i += step) {
         v.fromBufferAttribute(pos, i).applyMatrix4(mat);
         CORNERS.forEach((c, j) => {
           const f = v.dot(c);
@@ -337,12 +367,22 @@ export function poseFighter(m, dt, T, { t, hk = 0, look = 0, rate = 11, calm = 1
     const out = clamp(sp.rz, -1.2, 1.2);
     if (axis === 'y') node.rotation.set(wrist, sp.rr * (F.weapon.way ?? 1) * -1, -Math.atan(cos(sp.re + wrist) * Math.tan(out)) - (F.weapon.way ?? 1) * sp.ra, 'XZY');
     else node.rotation.set(wrist, -Math.atan(sin(sp.re + wrist) * Math.tan(out)) + sp.ra, sp.rr, 'XYZ');
-    offFloor(m, F);
+    offFloor(m, F.weapon);
     // The fist turns with what it holds, as far as a wrist goes.
     if (F.weapon.wrist && F.handR) F.handR.rotation.set(clamp(node.rotation.x - off, -0.75, 0.75), node.rotation.y * 0.5, clamp(node.rotation.z, -0.5, 0.5), 'XZY');
     takeHold(F, smooth(held));
   }
-  if (F.handL) {
+  if (F.shield) {
+    // It faces the way he means it to, however the arm behind it is bent, and swings a little with his shoulders.
+    placeOf(F.shield.parent, m.model.root, _g.m);
+    _g.q.setFromRotationMatrix(_m.extractRotation(_g.m)).invert();
+    F.shield.quaternion.copy(_g.q).multiply(_g.r.setFromEuler(_f.set(sp.sp + lean * 0.25 - gl * 0.12, sp.sy + (twist - sp.twist) * 0.6, sp.sr + roll * 0.5, 'YXZ')));
+    if (F.second) offFloor(m, F.second);
+  }
+  if (F.second && F.handL) {
+    _f.setFromQuaternion(F.shield.quaternion, 'XZY');
+    F.handL.rotation.set(clamp(_f.x - PI / 2, -0.75, 0.75), _f.y * 0.5, clamp(_f.z, -0.5, 0.5), 'XZY');
+  } else if (F.handL) {
     const hang = clamp(-(lean + p.armL.rotation.x + p.elbowL.rotation.x) * 0.3, -0.35, 0.5);
     F.handL.quaternion.copy(ONE);
     F.handL.rotation.set(lerp(sp.lw + (1 - (sp.lw ? 1 : 0)) * hang - B.arm[0].v * 0.03, 0, held), 0, 0);
@@ -372,8 +412,9 @@ function hangCloth(m, dt) {
     const e = _e.setFromQuaternion(L.hip.quaternion, 'ZXY');
     return clamp(Math.tan(clamp(-e.x, -0.9, 0.9)), -0.6, 0.6);
   });
+  const limbs = F.side0 < 0 ? W.legs : [W.legs[1], W.legs[0]];
   for (const d of F.drapes) stirDrape(d, dt, {
-    fwd: -0.045 * v - B.sag.x * 0.5, side: -0.05 * across - B.G.sway * 1.6 + (B.w || 0) * 0.02, open: min(0.3, abs(m.yawRate || 0) * 0.05) + 0.03 * C.run,
+    limbs, fwd: (-0.045 * v - B.sag.x * 0.5) * (d.long ? 0.3 : 1), side: -0.05 * across - B.G.sway * 1.6 + (B.w || 0) * 0.02, open: min(0.3, abs(m.yawRate || 0) * 0.05) + 0.03 * C.run + (d.long ? 0.7 * gatherRobe(d, placeOf(d.mesh.parent, m.obj, _way)) : 0),
     legs: F.side0 < 0 ? legs : [legs[1], legs[0]],
     wave: [0.012 + 0.03 * C.pace, t * 1.7 + C.a],
   });
@@ -441,7 +482,8 @@ export function fallFighter(m, dt, u, side, { way = 1, flat = 0.3, knees = 0.36,
       liftClear(m.obj, arm, low.map((v) => v.clone().applyEuler(elbow.rotation).add(elbow.position)), 0.01);
     }
   }
-  for (const d of F.drapes) stirDrape(d, dt, { fwd: way * -0.12 * sin(min(1, over) * PI), open: 0.08 * over });
+  const limbs = F.side0 < 0 ? W.legs : [W.legs[1], W.legs[0]];
+  for (const d of F.drapes) stirDrape(d, dt, { limbs, fwd: way * -0.12 * sin(min(1, over) * PI), open: 0.08 * over + (d.long ? 0.7 * gatherRobe(d, placeOf(d.mesh.parent, m.obj, _way)) : 0) });
   D.over = over;
   return { over, give, limp };
 }
@@ -453,9 +495,9 @@ const _pi = new THREE.Matrix4();
  * What it held falls out of its hand: from where it was as it died to lying flat beside it. `to`: [x, z] where, in the
  * model's metres; `turn`: which way it points; `over`: which of its sides it lies on.
  */
-export function dropHeld(m, node, dt, u, { from = 0.2, to = [0.9, 0.4], turn = 0, over = 0, long = 0.42 } = {}) {
+export function dropHeld(m, node, dt, u, { from = 0.2, to = [0.9, 0.4], turn = 0, over = 0, long = 0.42, weapon = m.model.fighter.weapon, as = 'dropped' } = {}) {
   const o = m.obj;
-  const D = (m.dropped ||= {});
+  const D = (m[as] ||= {});
   if (u < from) return;
   node.parent.updateWorldMatrix(true, false);
   o.updateWorldMatrix(true, false);
@@ -465,10 +507,9 @@ export function dropHeld(m, node, dt, u, { from = 0.2, to = [0.9, 0.4], turn = 0
     D.at = new THREE.Vector3();
     D.q = new THREE.Quaternion();
     _pi.decompose(D.at, D.q, _p);
-    const { weapon } = m.model.fighter;
     // A blade held along y is laid down first; then it is rolled about its own length, and turned.
     D.to = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, turn, 0));
-    if (weapon.roll === 'y') D.to.multiply(_q.setFromEuler(new THREE.Euler(PI / 2, 0, 0))).multiply(_q.setFromEuler(new THREE.Euler(0, over, 0)));
+    if ((weapon.roll || 'y') === 'y') D.to.multiply(_q.setFromEuler(new THREE.Euler(PI / 2, 0, 0))).multiply(_q.setFromEuler(new THREE.Euler(0, over, 0)));
     else D.to.multiply(_q.setFromEuler(new THREE.Euler(0, 0, over)));
     D.high = 0.01 - Math.min(...weapon.tips.map((v) => _at.copy(v).applyQuaternion(D.to).y));
   }
@@ -478,7 +519,7 @@ export function dropHeld(m, node, dt, u, { from = 0.2, to = [0.9, 0.4], turn = 0
   const hop = after > 0 && after < 0.16 ? sin((after / 0.16) * PI) * 0.05 : 0;
   _p.set(lerp(D.at.x, to[0], k), lerp(D.at.y, D.high, k * k) + hop, lerp(D.at.z, to[1], k));
   _q.copy(D.q).slerp(D.to, smooth(min(1, k * 1.05)));
-  for (const v of m.model.fighter.weapon.tips) _p.y = max(_p.y, 0.01 - _at.copy(v).applyQuaternion(_q).y);
+  for (const v of weapon.tips) _p.y = max(_p.y, 0.01 - _at.copy(v).applyQuaternion(_q).y);
   const world = _pi.compose(_p, _q, ONE_V).premultiply(o.matrixWorld);
   world.premultiply(new THREE.Matrix4().copy(node.parent.matrixWorld).invert());
   world.decompose(node.position, node.quaternion, node.scale);
