@@ -1,6 +1,5 @@
-import { FINDER_INSTANCES, FINDER_ROLES, FINDER_ROLE_LABEL, FINDER_SIZE, FINDER_SLOTS, finderInstance, rolesFor } from '../data/groupFinder.js';
-import { instanceLevel } from '../data/instances.js';
-import { ladder } from '../systems/groupFinder.js';
+import { FINDER_INSTANCES, FINDER_ROLES, FINDER_ROLE_LABEL, FINDER_SIZE, FINDER_SLOTS, finderInstance, finderLevel, ladder, rolesFor } from '../data/groupFinder.js';
+import { CALL_SHOWN_MS } from '../systems/groupFinder.js';
 import { className, clock, el, esc, mmss, put, text } from './coliseumBits.js';
 import { paintMonsterPortrait } from './hunterPortrait.js';
 
@@ -22,9 +21,9 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** The places of a full group, in order: tank, healer, damage, damage. */
 const PLACES = FINDER_ROLES.flatMap((r) => Array(FINDER_SLOTS[r]).fill(r));
 
-/** How hard the chosen instances are: "Level 50", "Level 50 to 80". */
+/** What hunters the chosen instances are for: "Level 50.", "Level 50 to 80." */
 export function levels(ids) {
-  const all = ids.map(finderInstance).filter(Boolean).map((i) => instanceLevel(i.instance));
+  const all = ids.filter(finderInstance).map(finderLevel);
   const [low, high] = [Math.min(...all), Math.max(...all)];
   return !all.length ? '' : low === high ? `Level ${low}.` : `Level ${low} to ${high}.`;
 }
@@ -63,13 +62,26 @@ export function waitLine(state, t = clock()) {
     const left = Math.ceil((state.quickAt - t) / 1000);
     return left > 0 ? `${plural(best?.waiting || 2, 'hunter')} so far. Leaves in ${left} s, or at once with ${FINDER_SIZE}.` : 'Your group is about to leave.';
   }
-  if (!best || best.waiting <= (state.party?.length || 1)) return state.party?.length > 1 ? 'No other hunters for these instances yet.' : 'You are the first in line for these instances.';
+  if (!best || best.waiting <= (state.party?.length || 1)) return `${state.party?.length > 1 ? 'No other hunters for these instances yet.' : 'You are the first in line for these instances.'}${state.told ? ` ${plural(state.told, 'other hunter has', 'other hunters have')} been told.` : ''}`;
   if (!state.full) return `${plural(best.waiting, 'hunter')} waiting for ${finderInstance(best.instance)?.name || 'the same instance'}.`;
   const lacks = FINDER_ROLES.flatMap((r) => {
     const n = FINDER_SLOTS[r] - (best[r] || 0);
     return n > 0 ? [r === 'dps' ? `${n} damage` : `a ${FINDER_ROLE_LABEL[r].toLowerCase()}`] : [];
   });
   return lacks.length ? `${finderInstance(best.instance)?.name}: still looking for ${lacks.join(' and ')}.` : 'Your group is about to leave.';
+}
+
+/** What the notice that somebody is looking for a group says: who is missing, and where they are going. */
+export function callLine({ instances, full, waiting, needed, roles, party }) {
+  const who = waiting === 1 ? ['A hunter', 'is', 'needs'] : [`${waiting} hunters`, 'are', 'need'];
+  const place = finderInstance(instances[0]);
+  const more = instances.length - 1;
+  const where = `${place?.name}, level ${place ? finderLevel(place.id) : 1}+${more ? `, or ${more} more` : ''}.`;
+  return {
+    title: full ? `${who[0]} ${who[2]} ${roles.map((r) => (r === 'dps' ? 'damage' : `a ${FINDER_ROLE_LABEL[r].toLowerCase()}`)).join(' or ')}` : `${who[0]} ${who[1]} looking for a group`,
+    where,
+    more: `${party ? 'Your party would join them.' : !full ? 'Join and you go together.' : needed === 1 ? 'One more and the group is full.' : `${needed} more are needed.`}`,
+  };
 }
 
 /** The Group Finder tab of the Friends panel. Returns { root, paint, close }. */
@@ -152,9 +164,9 @@ export function mountFinder(game) {
       const { level, suits } = now[n];
       Object.assign(r, { level, suits });
       const em = r.row.querySelector('em');
-      em.textContent = `Level ${level}`;
+      em.textContent = `Level ${level}+`;
       em.classList.toggle('hard', !suits);
-      em.title = suits ? '' : 'Well above your level';
+      em.title = `For hunters of level ${level} and up${suits ? '' : ', well above yours'}`;
       list.append(r.row);
     });
   }
@@ -165,7 +177,9 @@ export function mountFinder(game) {
   const count = el('gf-count');
   const go = button('mg-btn gf-go', 'Find a group', () => finder.queue());
   foot.append(count, go);
-  form.append(party, el('mg-social-h', 'Your roles'), roles.row, el('mg-social-h', 'Kind of group'), kinds, el('mg-social-h', 'Instances'), tools, el('gf-bar'), list, none, foot);
+  const hears = el('gf-hears', '<input type="checkbox"> Tell me when hunters are looking for a group', 'label');
+  hears.querySelector('input').addEventListener('change', (e) => finder.hear(e.target.checked));
+  form.append(party, el('mg-social-h', 'Your roles'), roles.row, el('mg-social-h', 'Kind of group'), kinds, el('mg-social-h', 'Instances'), tools, el('gf-bar'), list, none, hears, foot);
   const tally = el('gf-tally', '', 'span');
   form.querySelector('.gf-bar').append(tally, every);
   const closed = el('mg-social-note', 'The Group Finder is not open on this server yet. It comes with the next update of World 1.', 'p');
@@ -210,6 +224,7 @@ export function mountFinder(game) {
     party.hidden = !mates;
     if (mates) text(party, finder.follows ? 'Your party leader queues for the whole party. You will be asked for your roles.' : `Your party of ${mates.length} queues together. The others will be asked for their roles.`);
     roles.paint();
+    hears.querySelector('input').checked = finder.hears;
     for (const [full, b] of kind) {
       b.classList.toggle('on', pick.full === full);
       b.setAttribute('aria-pressed', String(pick.full === full));
@@ -250,7 +265,7 @@ export function mountFinder(game) {
   return { root, paint, close() { off(); clearInterval(timer); } };
 }
 
-/** What follows a hunter out of the panel: the pill that says they are queued, the role check and the ready check. */
+/** What follows a hunter out of the panel: the pill that says they are queued, the role check, the ready check, and the notice that others are looking for a group. */
 export function mountFinderOverlay(finder) {
   if (typeof document === 'undefined' || !document.body) return null;
   const root = el('gf-over');
@@ -284,10 +299,19 @@ export function mountFinderOverlay(finder) {
     button('mg-btn', 'Join', () => { if (finder.answerRoles(mine)) finder.choose({ roles: mine }); }),
     button('mg-btn quiet', 'No thanks', () => finder.answerRoles(null)),
   );
-  root.append(pill, ready, check);
+  // Like the Colosseum's call to arms (src/ui/coliseumNotices.js): it names nobody and takes no controls away.
+  const call = el('gf-call', `<i class="gf-face"></i><div><b data-title></b><span data-line></span> <span class="gf-more"></span></div><div class="gf-acts"></div>`);
+  call.setAttribute('role', 'status');
+  call.querySelector('.gf-acts').append(button('mg-btn', 'Join', () => finder.joinCall()), button('mg-btn quiet', 'Not now', () => finder.dropCall()));
+  call.append(button('gf-link', 'Stop telling me', () => {
+    finder.hear(false);
+    finder.game?.hud?.toast?.('No more notices. Turn them back on in the Group Finder.', 2800);
+  }));
+  root.append(pill, call, ready, check);
   document.body.append(root);
 
   let asked = '';
+  let called = '';
   const fuse = (node, state, t) => { node.querySelector('.gf-fuse em').style.transform = `scaleX(${Math.max(0, Math.min(1, (state.until - t) / (state.span || 1))).toFixed(3)})`; };
   function paint() {
     const { state } = finder;
@@ -312,7 +336,7 @@ export function mountFinderOverlay(finder) {
         paintMonsterPortrait(ready.querySelector('.gf-face'), place.boss);
       }
       text(ready.querySelector('h2'), place.name);
-      text(ready.querySelector('[data-role]'), `Level ${instanceLevel(place.instance)} · you go as ${me.role === 'dps' ? 'damage' : me.role}`);
+      text(ready.querySelector('[data-role]'), `Level ${finderLevel(place.id)}+ · you go as ${me.role === 'dps' ? 'damage' : me.role}`);
       put(ready.querySelector('.gf-slots'), state.slots.map((s) => `<div class="gf-slot${s.ready ? ' ready' : ''}${s.you ? ' you' : ''}">${icon(s.role)}<b>${s.you ? 'You' : esc(s.name || className(s.cls))}</b><small>${s.level ? `Level ${s.level | 0}` : '&nbsp;'}</small><span>${s.ready ? 'Ready' : 'Waiting'}</span></div>`).join(''));
       const left = Math.max(0, Math.ceil((state.until - t) / 1000));
       text(ready.querySelector('[data-wait]'), me.ready ? `Waiting for ${plural(state.slots.filter((s) => !s.ready).length, 'other')} · ${left} s` : `${left} s to answer`);
@@ -331,9 +355,28 @@ export function mountFinderOverlay(finder) {
       fuse(check, state, t);
     } else mine = null;
     root.classList.toggle('busy', offered || choosing);
+
+    const arena = document.getElementById('coliseum-ui');
+    // The Colosseum's notices stand in the same place. This one waits its turn, and its time with it.
+    const held = !!arena?.querySelector('.col-notice.on');
+    if (finder.call && held) finder.call.until = t + CALL_SHOWN_MS;
+    if (finder.call && t > finder.call.until) finder.call = null;
+    // Never over a window the hunter has open.
+    const wanted = !!finder.call && !held && !finder.game?.hud?.panelOpen;
+    call.classList.toggle('on', wanted);
+    if (!wanted) return;
+    call.classList.toggle('low', !!arena?.querySelector('.col-pill.on'));
+    const say = callLine(finder.call);
+    text(call.querySelector('[data-title]'), say.title);
+    text(call.querySelector('[data-line]'), say.where);
+    text(call.querySelector('.gf-more'), say.more);
+    if (called !== finder.call.id) {
+      called = finder.call.id;
+      paintMonsterPortrait(call.querySelector('.gf-face'), finderInstance(finder.call.instances[0]).boss);
+    }
   }
   finder.subscribe(paint);
-  setInterval(() => { if (finder.state.status !== 'idle') paint(); }, 250);
+  setInterval(() => { if (finder.state.status !== 'idle' || finder.call) paint(); }, 250);
   return { root, paint };
 }
 

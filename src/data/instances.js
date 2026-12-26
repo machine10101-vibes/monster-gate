@@ -99,6 +99,8 @@ export function setInstanceLevels(levels) {
   for (const [id, row] of Object.entries(levels || {})) if (BY_ID.has(id) && row?.level) set[id] = row.level;
 }
 
+/** The overall level the guild master saved for an instance, or null. */
+export const savedInstanceLevel = (inst) => set[inst.id] || null;
 /** An instance's overall level: the guild master's, else its boss's own. */
 export const instanceLevel = (inst) => set[inst.id] || monsterLevel(inst.boss);
 

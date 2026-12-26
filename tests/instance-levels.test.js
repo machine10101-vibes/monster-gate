@@ -9,7 +9,7 @@ import { monsterView } from '../server/protocol.js';
 import { instanceGearRows, instanceRosters, previewRow } from '../src/admin/instances.js';
 import { instanceView } from '../src/admin/balanceInstances.js';
 import { savedCatalog } from '../src/admin/contentCatalog.js';
-import { ladder } from '../src/systems/groupFinder.js';
+import { finderLevel, ladder } from '../src/data/groupFinder.js';
 import { gearInstance, scaleGear } from '../src/data/instanceGear.js';
 import { GEAR, GEAR_DROPS, SETS, gearById, setById } from '../src/data/catalog.js';
 import { RELIC_DROPS } from '../src/data/instanceRelics.js';
@@ -271,6 +271,8 @@ test('the saved level is the one level: Balance, Content and the Group Finder al
   const list = ladder(99);
   assert.deepEqual(list.map((i) => i.level), [...list.map((i) => i.level)].sort((a, b) => a - b));
   assert.equal(list.find((i) => i.id === 'sunlesscourt').level, 90);
+  // As each gate's sign says: the saved level up to a hunter's highest, else the gate's own.
+  assert.deepEqual([finderLevel('hellthrone'), finderLevel('darksycle'), finderLevel('sobekar')], [99, 99, 40]);
 });
 
 test('the Instances page has no second level to show', async () => {

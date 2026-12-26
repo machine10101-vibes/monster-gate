@@ -2,7 +2,7 @@
  * A local World 1 with real browsers and stand-in hunters, kept running so matches can be played and looked at by hand.
  * Run: PORT=4391 WHO=ann,bea node agent-logs/pvp-coliseums/match.mjs    then talk to PORT+1:
  * Everybody is level 20, the least the Colosseum takes; LEVEL=ann:19,bea:45 makes them another.
- * MONSTERS=1 leaves the world's own monsters in it.
+ * MONSTERS=1 leaves the world's own monsters in it. SCALE=2 takes the computers' pictures at twice the size.
  * CUP=every,call,rest,wait (seconds) holds the Colosseum Cup that often instead of twice an hour.
  *   POST /eval?who=ann          run the body in that hunter's page and give back what it returns
  *   POST /world                 run the body here (srv, bots, pick, sleep in scope)
@@ -38,7 +38,7 @@ const srv = await startWorld({ pvpCup: { every, callMs, restMs, waitMs }, pvpLev
 const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const pages = {};
 async function hunter(who) {
-  const ctx = await browser.newContext(PHONES.includes(who) ? { ...devices['iPhone 13'] } : { viewport: { width: 480, height: 270 } });
+  const ctx = await browser.newContext(PHONES.includes(who) ? { ...devices['iPhone 13'] } : { viewport: { width: 480, height: 270 }, deviceScaleFactor: Number(process.env.SCALE || 1) });
   const page = await ctx.newPage();
   const logs = [];
   page.on('pageerror', (e) => logs.push(`PAGEERROR ${e.message} ${String(e.stack).split('\n')[1] || ''}`));
