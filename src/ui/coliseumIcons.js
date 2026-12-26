@@ -29,6 +29,8 @@ const GLASS = ['#########', '.#+++++#.', '..#+++#..', '...#+#...', '....#....', 
 
 const CROWN = ['.........', '#...+...#', '#...#...#', '##.+##.##', '#+#+##+##', '#++####-#', '.#+###--.', '.#######.', '.-------.'];
 
+const CUP = ['.+######.', '##+####-#', '#.+####-#', '##+####-#', '..+###-..', '...###...', '....#....', '...+#-...', '..+###-..'];
+
 const SIGNS = {
   might: [SWORD, POWER.might], ward: [SHIELD, POWER.ward], guard: [SHIELD, POWER.ward], haste: [WINGS, '#ffe08a'], rush: [BOLT, POWER.haste], mend: [HEART, POWER.mend], renew: [HEART, POWER.mend],
   stun: [STAR, '#ffd84a'], slow: [FLAKE, '#8fd8ff'], mark: [TARGET, '#ff6a5a'], burn: [FLAME, '#ff8a2a'], poison: [DROP, '#7fdc4a'], iron: [HELM, '#c8d0dc'], hide: [HOOD, '#a48cff'], dance: [HOOD, '#a48cff'],
@@ -69,6 +71,8 @@ const WOUNDS = { weapon: [SWORD, '#e2dccb'], shot: [ARROW, '#e8c98a'], pet: [PAW
 export const woundIcon = (k, cls = '') => (WOUNDS[k] ? image(WOUNDS[k], cls) : '');
 /** Somebody is watching. */
 export const eyeIcon = () => image([EYE, '#ffe9b8'], 'col-eye');
+/** The Colosseum Cup. */
+export const cupIcon = (cls = '') => image([CUP, '#ffcf4a'], `col-cup${cls ? ` ${cls}` : ''}`);
 /** By a champion's name, so nobody takes them for another hunter. */
 export const championMark = (f) => (f?.champion ? image([CROWN, '#ffcf4a'], 'col-champ').replace('alt=""', 'alt="Champion" title="One of the Colosseum\'s champions"') : '');
 export const stateIcon = (kind, cls = '') => (SIGNS[kind] ? image(SIGNS[kind], cls) : '');

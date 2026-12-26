@@ -1,6 +1,7 @@
 import { inFishingCharter } from '../../src/data/fishingCharter.js';
 import { normalizePvpLog } from '../../src/data/pvpLog.js';
 import { normalizeGauntlet } from '../../src/data/gauntlet.js';
+import { normalizeCup } from '../../src/data/cup.js';
 import { normalizeFieldRecord } from '../../src/data/battlefield.js';
 import { normalizeMounts } from '../../src/data/mounts.js';
 /**
@@ -89,7 +90,7 @@ export function blankState(name = 'Hunter', look = DEFAULT_LOOK) {
     seen: {},
     kills: {},
     crafted: { knife: true },
-    pvp: { rating: 1000, wins: 0, losses: 0, log: normalizePvpLog(null), field: normalizeFieldRecord(null), gauntlet: normalizeGauntlet(null) },
+    pvp: { rating: 1000, wins: 0, losses: 0, log: normalizePvpLog(null), field: normalizeFieldRecord(null), gauntlet: normalizeGauntlet(null), cup: normalizeCup(null) },
     portals: [],
     journal: { quests: {}, activity: [], challengeNew: 0 },
     hunter: {
@@ -114,7 +115,7 @@ export function mergeState(base, patch) {
   const src = base && typeof base === 'object' ? base : {};
   const next = { ...src, ...patch };
   // armor is not merged: World 1 always writes the whole set worn, so a slot taken off must clear.
-  // pvp is merged a level down: the Colosseum writes its points, the vale and the Gauntlet their records, none the others'.
+  // pvp is merged a level down: the Colosseum writes its points, the vale, the Gauntlet and the Cup their records, none the others'.
   for (const key of ['hunter', 'xp', 'goods', 'materials', 'stock', 'kills', 'seen', 'crafted', 'look', 'pvp']) {
     if (patch?.[key] && typeof patch[key] === 'object' && !Array.isArray(patch[key]) && src[key] && typeof src[key] === 'object') {
       next[key] = { ...src[key], ...patch[key] };
@@ -182,7 +183,7 @@ export function sanitizeState(raw, { importMode = false } = {}) {
     seen: normalizeSeen(hunt.seen, kills),
     kills,
     crafted,
-  pvp: importMode ? { rating: 1000, wins: 0, losses: 0, log: normalizePvpLog(null), field: normalizeFieldRecord(null), gauntlet: normalizeGauntlet(null) } : {
+  pvp: importMode ? { rating: 1000, wins: 0, losses: 0, log: normalizePvpLog(null), field: normalizeFieldRecord(null), gauntlet: normalizeGauntlet(null), cup: normalizeCup(null) } : {
     rating: clampInt(hunt.pvp?.rating, 100, 3000, 1000),
     wins: clampInt(hunt.pvp?.wins, 0, 100000, 0),
     losses: clampInt(hunt.pvp?.losses, 0, 100000, 0),
@@ -192,6 +193,8 @@ export function sanitizeState(raw, { importMode = false } = {}) {
     field: normalizeFieldRecord(hunt.pvp?.field),
     // The Gauntlet: this week's best run, the best of any week, and the Colosseum title worn (src/data/gauntlet.js).
     gauntlet: normalizeGauntlet(hunt.pvp?.gauntlet),
+    // The Colosseum Cup: Cups fought in, rounds won, finals and Cups won (src/data/cup.js).
+    cup: normalizeCup(hunt.pvp?.cup),
   },
   portals: normalizePortals(hunt.portals),
     journal,

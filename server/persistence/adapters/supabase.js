@@ -52,14 +52,17 @@ export function createSupabaseAdapter({ url, serviceRoleKey, client } = {}) {
     /** Hunters who have fought in the Colosseum, best first. */
     async pvpStandings(limit = 200, week = '') {
       const hunters = () => db.from('characters').select('user_id, name, pvp:state->pvp, cls:state->skills->>classId').is('retired_at', null);
-      const [ranked, runs] = await Promise.all([
+      const [ranked, runs, cups] = await Promise.all([
         hunters().or('state->pvp->wins.gt.0,state->pvp->losses.gt.0').order('state->pvp->rating', { ascending: false }).limit(limit),
         // This week's runs in the Gauntlet (src/data/gauntlet.js), whether or not the hunter has ever fought for Combat Points.
         week ? hunters().eq('state->pvp->gauntlet->>week', week).gt('state->pvp->gauntlet->won', 0).order('state->pvp->gauntlet->won', { ascending: false }).limit(limit) : { data: [] },
+        // Whoever has won a round of the Colosseum Cup (src/data/cup.js).
+        hunters().gt('state->pvp->cup->rounds', 0).order('state->pvp->cup->won', { ascending: false }).limit(limit),
       ]);
       if (ranked.error) throw wrap(ranked.error);
       if (runs.error) console.warn('gauntlet standings', runs.error.message);
-      const rows = new Map([...(ranked.data || []), ...(runs.data || [])].map((row) => [row.user_id, row]));
+      if (cups.error) console.warn('cup standings', cups.error.message);
+      const rows = new Map([...(ranked.data || []), ...(runs.data || []), ...(cups.data || [])].map((row) => [row.user_id, row]));
       return [...rows.values()].map((row) => ({ key: row.user_id, name: row.name, cls: row.cls || null, pvp: row.pvp || {} }));
     },
 
