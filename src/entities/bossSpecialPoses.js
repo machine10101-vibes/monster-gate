@@ -191,23 +191,12 @@ export const BODY = {
     add(p.neck, 'x', -0.25 * up);
     add(p.head, 'x', -0.12 * up);
   },
-  // Every spine on end; shaking; then one great buck, and they fly.
-  varkarn: ({ s, k, add, root, p }) => {
-    const brace = k([-1.1, 0], [-0.4, 1], [-0.08, 1], [0.06, 0, 'in']);
-    const shake = k([-0.8, 0], [-0.3, 1], [0, 1], [0.12, 0]);
-    root.y -= 0.16 * brace;
-    root.x += k([-1.1, 0], [-0.3, 0.13], [-0.05, 0.15], [0.12, -0.34, 'out'], [0.4, 0.04, 'in'], [0.8, 0]);
-    root.y += k([-0.05, 0], [0.14, 0.55, 'out'], [0.38, -0.08, 'in'], [0.8, 0]);
-    add(p.body, 'z', shake * sin(s * 62) * 0.075);
-    add(p.head, 'x', 0.4 * brace + k([0, 0], [0.16, -0.55, 'out'], [0.6, -0.3], [1.3, 0]));
-    p.trunk.forEach((g, i) => {
-      add(g, 'x', 0.14 * brace - 0.4 * k([0, 0], [0.2 + i * 0.02, 1, 'out'], [0.9, 0.7], [1.5, 0]));
-      add(g, 'z', shake * sin(s * 40 - i) * 0.12);
-    });
-    p.legs.forEach((L) => {
-      add(L.u, 'x', L.row === 0 ? -0.5 * k([-0.03, 0], [0.14, 1, 'out'], [0.38, 0, 'in']) : 0);
-      add(L.l, 'x', L.row === 0 ? 0.8 * k([-0.03, 0], [0.14, 1, 'out'], [0.38, 0, 'in']) : 0);
-    });
+  // He crouches, shakes his spines loose and bucks them off: src/entities/varkarn.js has all of it but how hard he shakes.
+  varkarn: ({ s, k, add, p }) => {
+    const shake = k([-0.8, 0], [-0.2, 1], [-0.04, 1.4], [0.06, 0]) + k([0.3, 0], [0.4, 0.5], [0.8, 0]);
+    add(p.body, 'z', 0.035 * shake * sin(s * 44));
+    add(p.head, 'z', -0.05 * shake * sin(s * 44 - 0.6));
+    add(p.tail, 'z', 0.3 * shake * sin(s * 44 - 1.2));
   },
   // It rears and calls them; it lands, and tosses its crown at each lane as its stag goes by.
   morrowgaunt: ({ s, k, add, root, p }) => {

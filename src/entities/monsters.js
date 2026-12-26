@@ -31,7 +31,7 @@ import { ORCS, fallOrc, fightingOrc, poseOrc } from './orcMoves.js';
 import { giantBudgeThink, giantBudgeState } from './giantBudgeAI.js';
 import { GIANT_BUDGE_STATES } from '../data/giantBudge.js';
 import { varkarnState } from './varkarnAI.js';
-import { VARKARN_SCALE } from './varkarnModel.js';
+import { VARKARN_SCALE } from './varkarn.js';
 import { TUSKBEETLE_SCALE } from './tuskBeetle.js';
 import { morrowState } from './morrowgauntAI.js';
 import { MORROW_SCALE, GLOAMHOUND_SCALE } from './morrowgauntModel.js';

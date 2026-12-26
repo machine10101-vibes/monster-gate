@@ -58,11 +58,12 @@ const AIRBORNE = /leap|jump|pounce|^air|ascend|descend|fly|dive|vault|lunge/i;
  *
  * `wide` on a leg is how far out to its side it can be put, in radians, and `gallops` the paces between which a trot turns
  * into a gallop (speed squared over the length of the leg and the pull of the ground). `give` is how readily the body comes
- * down for a foot that is out of reach: 1, or less for one so low that it would be on the ground.
+ * down for a foot that is out of reach: 1, or less for one so low that it would be on the ground. `round` is how far
+ * it may turn, in radians, while a foot stands: less for one so long that its hind feet swing wide.
  *
  * A pose that has one of the legs in hand itself (a stamp, a buck) says so with `held` on it, 0 to 1.
  */
-export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, stay = [0.64, 0.36], beats = BEATS[legs.length] || inSets(legs.length), roll = 1, ball = 0.7, heels = true, hang = 1, tread = null, air = AIRBORNE, busy = BUSY, gallops = [2, 4], give = 1 }) {
+export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, stay = [0.64, 0.36], beats = BEATS[legs.length] || inSets(legs.length), roll = 1, ball = 0.7, heels = true, hang = 1, tread = null, air = AIRBORNE, busy = BUSY, gallops = [2, 4], give = 1, round = 1.18 }) {
   model.root.updateMatrixWorld(true);
   const rootInv = new THREE.Matrix4().copy(model.root.matrixWorld).invert();
   const all = legs.map(({ hip, knee, foot, toes = null, bend = 1, toe, heel, sole, wide = 0.8 }) => {
@@ -92,7 +93,7 @@ export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, sta
   });
   const hipHigh = all.reduce((s, L) => s + L.hip.getWorldPosition(_v).applyMatrix4(rootInv).y, 0) / all.length;
   model.feet = all.map((L) => L.foot);
-  model.walk = { legs: all, hipHigh, lift, soft, stride, stay, beats, roll, heels, hang, tread, air, busy, gallops, give, phase: 0, rate: 0, run: 0, pace: 0, speed: 0, going: false, drop: 0, free: 0, laid: false };
+  model.walk = { legs: all, hipHigh, lift, soft, stride, stay, beats, roll, heels, hang, tread, air, busy, gallops, give, round, phase: 0, rate: 0, run: 0, pace: 0, speed: 0, going: false, drop: 0, free: 0, laid: false };
   model.settle = settleFeet;
   return model;
 }
@@ -118,7 +119,7 @@ export function strideOf(m, dt) {
   // Going round, its steps are shorter and there are more of them.
   W.rate = W.going ? (v / (2.3 * max(0.03, fr) ** 0.3 * high * W.stride)) * (1 + 0.2 * min(2.5, abs(m.yawRate || 0)) * (1 - 0.6 * W.run)) : 0;
   // A big one, whose strides are long, steps oftener still: no foot stands while the body goes more than so far round over it.
-  if (W.going) W.rate = max(W.rate, (min(2.2, abs(m.yawRate || 0)) * lerp(W.stay[0], W.stay[1], W.run)) / 1.18);
+  if (W.going) W.rate = max(W.rate, (min(2.2, abs(m.yawRate || 0)) * lerp(W.stay[0], W.stay[1], W.run)) / W.round);
   // Setting off, its first steps are short quick ones, so no foot is left behind waiting for its turn.
   W.off = W.going ? min(1, (W.off || 0) + W.rate * dt * 0.8) : 0;
   if (W.going) W.phase = (W.phase + W.rate * dt * (1.9 - 0.9 * W.off)) % 1;
@@ -286,17 +287,25 @@ export function settleFeet(m, dt) {
       // It swings through the first of its turn and then stands for the rest.
       const swing = 1 - stay;
       if (L.u < 1) return;
-      if (w < swing * 0.6 && !L.gone) {
-        // One set waits for the other to be down.
-        if (legs.length > 4 && ++up > legs.length / 2 + 1) return;
-        L.gone = true;
-        pick(L, clamp((swing - w) / rate, 0.07, 0.7));
+      const turn = w < swing * 0.6;
+      if ((turn || L.due) && !L.gone) {
+        // One set waits for the other to be down, and goes as soon as it is.
+        if (legs.length > 4) {
+          L.due = up > legs.length / 2;
+          if (L.due) return;
+          up++;
+        }
+        L.gone = turn;
+        // (Setting off, its stride goes round faster. With two sets of three, a slow first step would hold the other set up.)
+        pick(L, clamp((turn ? swing - w : swing * 0.8) / (rate * (legs.length > 4 ? 1.9 - 0.9 * W.off : 1)), 0.07, 0.7));
         L.hold = stay;
         return;
       }
       if (w >= swing) L.gone = false;
       // Left too far behind to wait for its turn; at a run it goes even if that leaves nothing on the ground.
-      const late = (L.off - (0.5 * stay * W.speed) / rate) / reach;
+      let late = (L.off - (0.5 * stay * W.speed) / rate) / reach;
+      // One near the middle of a long body is not left far behind as it turns, but is twisted as far as it will go.
+      if (legs.length > 4 && cos(L.yaw - yaw) < 0.72) late = max(late, 0.1);
       // With more than four legs, half of them are always enough to run on.
       if ((late > 0.09 && up < (W.run > 0.5 && legs.length < 5 ? legs.length - 1 : legs.length / 2)) || (late > 0.16 && W.run > 0.25 && legs.length < 5)) {
         up++;

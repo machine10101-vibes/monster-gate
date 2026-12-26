@@ -59,6 +59,7 @@ const WALKERS = [
   ['shadowking', 1.2, 3.4, 0.1, ['wander']],
   // (Dead on its back it is propped on its horns, its legs folded over it: a little higher than it stood.)
   ['tuskbeetle', 1.2, 4, 0.1, ['wander'], 1.25],
+  ['varkarn', 1.2, 3.5, 0.25, ['wander'], 1.05],
 ];
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
 const field = (heightAt) => ({

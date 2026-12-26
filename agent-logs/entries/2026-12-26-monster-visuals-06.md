@@ -110,6 +110,24 @@ after pictures sent to the owner. They go live once all ten are done.
 - Tests: `tusk-beetle-model` (5); it is in `monster-steps` and `monster-same-view`; its drawing budget in `den-monsters` is 82000, and that test now measures what stands lowest
   by the carving itself and not by a box round it.
 
+## 57. Varkarn the Unbreakable (`src/entities/varkarnForm.js`, `varkarn.js`)
+
+- Body: 177342 triangles (165856 before; his budget is 178000), the size he was. A mammoth and a beetle in one: a high domed head with a mask edged in gold, a forked horn
+  over it and heavy gold brows over ruby eyes cut in facets, two long tusks that sweep out and in again with two gold bands on each, a trunk of seven armoured links, a neck
+  with a ruff, five lapped plates in wine-dark lacquer with gold hems, spines on each, two great curved shoulder horns, amber growing out from under the plates, and
+  long hair to his knees. Six elephant's legs with gold bands and ivory nails.
+- Movement: two sets of three legs, each foot planted till its turn; the trunk's links follow one another like a rope; the plates ripple as he goes, stand when he is roused and
+  clap shut when he is struck, and a wave of light runs down them as his health grows back. Gore: tusks to the sand, then up. Trunk: he coils and goes right round, stamping, the
+  trunk flung out (either way round, the same on every screen). Charge: he scrapes the floor, rolls up his trunk and gallops. Quake: up on his hind legs with his trunk
+  over his head, and down on the stroke. Rain of Spines: he crouches, shakes and bucks, the spines are gone from his back, and they grow again from his shoulders to his tail.
+  Alone he throws sand over his back, smells the air, rubs his tusks on the floor or shakes himself. Struck down he bellows, his forelegs go, and he rolls on his side with
+  his amber going out. Damage, timing, reach and size are as they were.
+- `varkarnModel.js` is gone, and his old movement from `varkarnAI.js`. The codex speaks of him as he is now.
+- `footfall.js` (how feet are planted), for what has more than four legs only: a first step is timed to the stride it is part of; a set that had to wait goes as soon as the other
+  is down; a foot twisted too far round steps. New setting `round`: how far a body may turn over a standing foot. The scorpion and the Tusk Beetle pass their tests with it.
+- The studio carries him in his charge and his gore as World 1 does.
+- Tests: `varkarn-model` (7); he is in `monster-steps` and `monster-same-view`; `den-monsters` looks at his new joints.
+
 ## Failures and retries
 
 - 2026-12-26 11:45, 51, iteration 1, first pictures. Exact error: "TypeError: rig.hold is not a function". Root cause: the new body under the old
@@ -222,6 +240,23 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-26 17:12, 56, iteration 5, films of its habits. Exact error: "ls: cannot access 'fh30/tusk*': No such file or directory". Root cause: a relative path in my command. Retry: the
   whole path. Outcome: filmed.
 
+- 2026-12-26 17:12, 57, iteration 1, films of the old one. Exact error: "TypeError: undefined is not iterable". Root cause: the studio calls his attacks `skill:gore`, not
+  `gore`. Retry: those names. Outcome: filmed.
+- 2026-12-26 17:24, 57, iteration 1, triangles. 284932 against 178000. Root cause: every lock of hair and mottled patch cut fine, also where nobody looks. Retry, 17:28 to
+  17:32: hair and hidden sides coarser and in plain colours, the insides of the plates cut in steps. Outcome: 239320, 208462, 188672, 187360, 177342.
+- 2026-12-26 17:31, 57, iteration 2, films. He lay on his belly in the charge, and his tusks were in the floor. Root cause: his feet were told he was busy, so they shuffled
+  while World 1 carried him 12 m, and his body came down for them. Retry: a charge is a run; the head keeps the tusks over the floor. Outcome: he gallops.
+- 2026-12-26 17:32, 57, iteration 2, films. The gore threw his head straight up. Root cause: my check of the floor lifted it whenever his body was lower than his pose, near the
+  floor or not. Retry: that is part of the height it looks for. Outcome: right in the films. (Also "./habitsk.sh: Permission denied": the script was not marked as one to run;
+  run through bash.)
+- 2026-12-26 17:34, 57, iteration 3, the four test groups. Exact errors: "it runs: a planted foot slides at 1.81 m/s"; "varkarn moves in it". Root causes: strides too long for his
+  legs, and a slow first step that held the other three back; the test looks for something of his special in `bossSpecialPoses.js`. Retry: shorter strides; his shudder is there, as
+  the Yeti King's is. Outcome: the run passes; next failed "it turns: a planted foot slides at 5.42 m/s", then 3.25 and 0.84.
+- 2026-12-26 17:39, 57, iteration 4, `monster-steps`. The same error in a turn. Root cause: his hind feet are 3.5 m behind the point he turns about, and feet of the waiting set
+  missed their turn and were twisted. Retry: the changes to `footfall.js` above. Outcome: no slide.
+- 2026-12-26 17:40, 57, iteration 5, his tests. Exact error: "charge: -0.22 m from the floor". Root cause: as he sets off his body comes down faster than his head is lifted. Retry: the
+  head goes by how fast he is coming down. Outcome: 7/7.
+
 ## Checks
 
 - 52, 2026-12-26 15:44: four groups 58/58, 59/59, 55/55, 6/6; `npm run build` passes. The full suite and the smoke check are due with the ten.
@@ -229,6 +264,7 @@ after pictures sent to the owner. They go live once all ten are done.
 - 54, 2026-12-26 16:28: four groups 66/66, 59/59, 57/57, 3/3; `npm run build` passes; photographed in the hall, no console errors.
 - 55, 2026-12-26 16:54: four groups 74/74, 59/59, 58/58, 3/3; `npm run build` passes; photographed in the hall, no console errors.
 - 56, 2026-12-26 17:14: four groups 22/22, 53/53, 59/59, 3/3; `npm run build` passes; photographed in the burrow, no console errors.
+- 57, 2026-12-26 17:42: four groups 29/29, 233/233, 60/60, 154/154 (every monster's walk, as `footfall.js` changed); `npm run build` passes; photographed in his vault.
 
 ## Release
 

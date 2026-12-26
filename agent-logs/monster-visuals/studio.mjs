@@ -227,6 +227,8 @@ try {
       game.player.pos = { x: 0, y: 0, z: 1.8 };
       tell(m, s < 0.3 ? 'chase' : s < 0.85 ? 'windup' : s < 1.2 ? 'attack' : s < 1.75 ? 'recover' : 'chase');
     };
+    /** How far World 1 carries the ones whose own list of attacks does not say (server/world.js). */
+    const CARRIED = { varkarn: { charge: 12, gore: 1.6 } };
     const speedOf = (m) => m.def?.speed || 3;
     /** [seconds, what it does each frame, from where: round and up, how much more it takes in]. */
     const FILM = {
@@ -254,7 +256,8 @@ try {
           tell(m, at < -b.wind ? 'chase' : at < 0 ? `${n}wind` : at < b.strike ? n : at < b.strike + 0.8 ? 'recover' : 'chase');
           // World 1 carries it forward as it strikes.
           const secs = b.strike * 0.85;
-          if (b.lunge && at > 0 && at < secs) m.z += (b.lunge * dt) / secs;
+          const far = b.lunge || CARRIED[type]?.[n];
+          if (far && at > 0 && at < secs) m.z += (far * dt) / secs;
         }, 1.1, 0.12, 1.5];
       }
       if (name.startsWith('state:')) {

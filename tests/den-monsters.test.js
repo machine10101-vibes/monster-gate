@@ -43,11 +43,11 @@ test('the giants keep every joint and prop their strokes move', () => {
 
 test('Varkarn and the beetles keep the joints the game walks and strikes with', () => {
   const v = model('varkarn').parts;
-  assert.equal(v.trunk.length, 5);
+  assert.equal(v.trunk.length, 7);
   assert.equal(v.legs.length, 6);
   const b = model('tuskbeetle').parts;
   assert.equal(b.legs.length, 6);
-  for (const L of v.legs) assert.ok(meshes(L.u).length && meshes(L.l).length);
+  for (const o of [v.head, v.neck, v.jaw, v.tail, ...v.legs, ...v.trunk, ...v.plates, ...v.spines, ...v.tusks, ...v.ears]) assert.ok(meshes(o).length);
   for (const o of [b.head, b.chest, b.belly, ...b.legs, ...b.tusks, ...b.cases, ...b.wings, ...b.feelers]) assert.ok(meshes(o).length);
   // The one a hunter rides has a body of its own, with its tack on, and still costs less than a riding horse (about 127,000).
   const ridden = beetleMountKind();
@@ -100,7 +100,7 @@ test('their feet reach the ground and nothing hangs below it', () => {
 });
 
 test('every player sees the same monster: nothing in them is thrown by dice', () => {
-  for (const f of ['giantForm', 'giantBody', 'cyclopsModel', 'cinderModel', 'varkarnModel', 'giantModel', 'grandioseModel', 'grandioseForm', 'grandioseMoves', 'finSail', 'morrowgauntModel', 'bellwardenModel']) {
+  for (const f of ['giantForm', 'giantBody', 'cyclopsModel', 'cinderModel', 'varkarnForm', 'varkarn', 'giantModel', 'grandioseModel', 'grandioseForm', 'grandioseMoves', 'finSail', 'morrowgauntModel', 'bellwardenModel']) {
     assert.doesNotMatch(readFileSync(new URL(`../src/entities/${f}.js`, import.meta.url), 'utf8'), /Math\.random|Date\.now|performance\.now/, f);
   }
   const make = () => carveForm({ K: 1.5, box: [-6, 6, -6, 6, -6, 6], shapes: [ell('a', [0, 0, 0], [4, 5, 3]), ell('b', [2, 2, 0], [2, 2, 2])], paint: (q) => (q.d > 0 ? 0 : 0x804020 + Math.round(q.ny * 8)) });
