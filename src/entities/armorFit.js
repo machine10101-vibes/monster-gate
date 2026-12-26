@@ -379,10 +379,35 @@ function layOut(key, fit, B, E, toOld, { flip = false, rowShift = 0 } = {}) {
   const { from, body } = mapOf(key, fit, B, E, toOld, flip, rowShift);
   const R = new VoxelModel(B.sx, B.sy, B.sz);
   const out = R.data;
+  // Which voxel of the painting each voxel shows, or -1: the surface (armorSurface.js) is drawn from there.
+  const shown = new Int32Array(out.length).fill(-1);
   for (let i = 0; i < out.length; i++) {
-    const v = (from[i] >= 0 && E.data[from[i]]) || (body[i] >= 0 && B.data[body[i]]);
-    if (v) out[i] = v;
+    const v = from[i] >= 0 && E.data[from[i]];
+    if (v) { out[i] = v; shown[i] = from[i]; } else if (body[i] >= 0) out[i] = B.data[body[i]];
   }
+  const laid = out.slice();
+  const width = B.sx / 2;
+  const q = [0, 0, 0];
+  R.fit = {
+    E,
+    /** The voxel of the painting that voxel `i` shows, or -1; and what the body wears under it. */
+    shows: (i) => shown[i],
+    under: (i) => (body[i] >= 0 ? B.data[body[i]] : 0),
+    /** Where a corner of the fine grid lies in the painting, in its voxels. */
+    back(x, y, z, w) {
+      const X = x / 2;
+      fit.source(flip ? width - X : X, y / 2 - rowShift, z / 2, q);
+      q[1] += rowShift;
+      if (flip) q[0] = width - q[0];
+      toOld(q, w);
+      w[0] *= 2;
+      w[1] *= 2;
+      w[2] *= 2;
+    },
+    /** The head in a helm is part of the layout; what is worked over after that (a strap, a glove's fingers) is not. */
+    accept() { laid.set(out); },
+    settle() { for (let i = 0; i < out.length; i++) if (out[i] !== laid[i] && out[i]) shown[i] = -2; },
+  };
   return R;
 }
 
@@ -619,6 +644,7 @@ export function fitHelm(H, before, K, rowY0, isHair = () => false) {
         const lid = n < 6 ? rim(x, y, z) : 0;
         if (lid) for (let k = 0; k < n; k++) { R.data[R.idx(x, y - k, z)] = lid; own[R.idx(x, y - k, z)] = 0; }
       }
+  R.fit.accept();
   return R;
 }
 
@@ -910,6 +936,9 @@ export function softenNormals(geometry, D, { sx, sy, sz }, ox, oy, oz, size, k =
   }
 }
 
+/** How many rounds the way a surface faces is averaged over (smoothField). */
+const SIDES = 6;
+
 /**
  * Where the surface of `R` lies with its steps taken out. Every corner of the voxel surface is drawn toward the middle
  * of the corners it is joined to, a few times over, so a thigh cut in one-voxel terraces becomes the round it stands
@@ -1015,7 +1044,41 @@ export function smoothField(R, give, rounds = 5, most = 0.95, hold = null, onto 
     }
   }
   if (onto) for (let k = 0; k < n; k++) if (laid[k] >= 0) { reach[k] = onto.reach[laid[k]]; for (let c = 0; c < 3; c++) N[k * 3 + c] = onto.N[laid[k] * 3 + c]; }
-  return { at, P, N, reach, ex, ey, onto };
+  // And which way the surface faces on the whole there, whatever stands up from it: the side the painting is seen from.
+  const L = new Float32Array(n * 3);
+  let S = new Float32Array(n * 3);
+  for (let k = 0; k < n * 3; k += 3) {
+    const l = Math.hypot(N[k], N[k + 1], N[k + 2]) || 1;
+    L[k] = N[k] / l;
+    L[k + 1] = N[k + 1] / l;
+    L[k + 2] = N[k + 2] / l;
+  }
+  for (let turn = 0, from = L, to = S; turn < SIDES; turn++) {
+    to.fill(0);
+    for (let k = 0; k < quads.length; k += 4) {
+      const a = quads[k] * 3;
+      const b = quads[k + 1] * 3;
+      const c = quads[k + 2] * 3;
+      const d = quads[k + 3] * 3;
+      for (let j = 0; j < 3; j++) {
+        const m = from[a + j] + from[b + j] + from[c + j] + from[d + j];
+        to[a + j] += m;
+        to[b + j] += m;
+        to[c + j] += m;
+        to[d + j] += m;
+      }
+    }
+    for (let k = 0; k < n * 3; k += 3) {
+      const l = Math.hypot(to[k], to[k + 1], to[k + 2]) || 1;
+      to[k] /= l;
+      to[k + 1] /= l;
+      to[k + 2] /= l;
+    }
+    S = to;
+    [from, to] = [to, from];
+  }
+  if (onto) for (let k = 0; k < n; k++) if (laid[k] >= 0) for (let c = 0; c < 3; c++) S[k * 3 + c] = onto.S[laid[k] * 3 + c];
+  return { at, P, N, S, reach, ex, ey, onto };
 }
 
 /**

@@ -225,8 +225,9 @@ export function seatTrophy(group, r, at, on, unit, key) {
     if (!o.isMesh) return;
     const pos = o.geometry.attributes.position;
     const nor = o.geometry.attributes.normal;
+    const of = o.geometry.userData.of;
     for (let i = 0; i < pos.count; i += 4) {
-      // Four corners to a face; the voxel it belongs to is half a voxel in from its middle.
+      // Four corners to a face; unless the mesh says which voxel it belongs to, that is half a voxel in from its middle.
       let mx = 0;
       let my = 0;
       let mz = 0;
@@ -234,7 +235,7 @@ export function seatTrophy(group, r, at, on, unit, key) {
       const x = Math.floor(mx / r.size + r.ox - nor.getX(i) * 0.5);
       const y = Math.floor(my / r.size + r.oy - nor.getY(i) * 0.5);
       const z = Math.floor(mz / r.size + r.oz - nor.getZ(i) * 0.5);
-      const move = moves[piece[x + sx * (y + sy * z)]];
+      const move = moves[piece[of ? of[i / 4] : x + sx * (y + sy * z)]];
       for (let k = i; k < i + 4; k++) {
         if (move === HIDDEN) pos.setXYZ(k, mx, my, mz);
         else if (Array.isArray(move)) pos.setXYZ(k, pos.getX(k) + move[0], pos.getY(k) + move[1], pos.getZ(k) + move[2]);
