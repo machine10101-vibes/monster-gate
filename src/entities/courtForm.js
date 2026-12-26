@@ -30,9 +30,9 @@ export const joinCourt = (P, once, twins) => joinElf(P, once, twins, { unit: COU
 
 export const silver = (q, more = 0) => metal(SILVER, q, more);
 /** Lacquer: nearly black, with a hard light along the top of it. */
-export const lacquer = (q, more = 0) => {
+export const lacquer = (q, more = 0, ramp = LACQUER) => {
   const l = q.nx * 0.24 + q.ny * 0.72 + q.nz * 0.46;
-  return toneAt(LACQUER, lit(q, more + max(0, l - 0.6) * 0.9, { base: 0.4, top: 0.24, front: 0.1, fold: 0.36, mottle: 0.06 }));
+  return toneAt(ramp, lit(q, more + max(0, l - 0.6) * 0.9, { base: 0.4, top: 0.24, front: 0.1, fold: 0.36, mottle: 0.06 }));
 };
 export const night = (q, more = 0) => cloth(MIDNIGHT, q, more);
 export const silk = (q, more = 0) => cloth(SILK, q, more);
@@ -74,9 +74,9 @@ export function lacedC(q) {
 
 /**
  * A sabre of the Court, its grip at the origin, its point up along y and its edge to the front (+z): `long` from fist to point,
- * `back` how far its point is swept, `wide` its breadth at the guard. There is a groove of light down the flat of it.
+ * `back` how far its point is swept, `wide` its breadth at the guard, `keen` how far across it (up to 1) the bright edge begins. There is a groove of light down the flat of it.
  */
-export function sabre({ long = 28, back = 3.4, wide = 0.92, grip = 4.4, disc = 1.9, steel = SILVER, spine = LACQUER, dark = 0, runes = 0 } = {}) {
+export function sabre({ long = 28, back = 3.4, wide = 0.92, grip = 4.4, disc = 1.9, steel = SILVER, spine = LACQUER, dark = 0, runes = 0, keen = 0.55 } = {}) {
   const way = (y) => clamp01((y - 1.1) / (long - 1.1));
   const mid = (t) => -back * t ** 1.9 + 0.5 * sin(PI * t) * 0.6;
   // It is cut off to its point from the back of the last tenth of it.
@@ -91,7 +91,7 @@ export function sabre({ long = 28, back = 3.4, wide = 0.92, grip = 4.4, disc = 1
     },
   };
   return {
-    K: 2.6, box: [-2.4, 2.4, -grip - 3.4, long + 0.2, -back - 1.6, 2.6], blend: 0.3, core: SILVER[1], skin: 1.8,
+    K: 2.6, box: [-max(2.4, disc + 0.2), max(2.4, disc + 0.2), -grip - 3.4, long + 0.2, -back - max(1.6, wide + 0.5), max(2.6, disc + 0.2)], blend: 0.3, core: SILVER[1], skin: 1.8,
     shapes: [
       blade,
       { tag: 'collar', hard: true, d: (x, y, z) => max(abs(x) - 0.55, abs(z) - wide - 0.12, abs(y - 1.7) - 0.7) },
@@ -118,9 +118,9 @@ export function sabre({ long = 28, back = 3.4, wide = 0.92, grip = 4.4, disc = 1
             // The groove, lit; with `runes`, broken by them.
             if (!runes || (((y / runes) % 1) + 1) % 1 > 0.3) return LIGHT[t < 0.2 ? 1 : 2];
           }
-          if (u > 0.55) return steel[5];
+          if (u > keen) return steel[5];
           // The line where it was hardened runs in waves.
-          return u > 0.2 + 0.12 * sin(y * 1.7) ? steel[4] : toneAt(steel, clamp01((dark || 0.56) + (x > 0 ? 0.06 : -0.06) + (vnoise(y * 0.7, z, x, 4) - 0.5) * 0.2));
+          return u > keen - 0.35 + 0.12 * sin(y * 1.7) ? steel[4] : toneAt(steel, clamp01((dark || 0.56) + (x > 0 ? 0.06 : -0.06) + (vnoise(y * 0.7, z, x, 4) - 0.5) * 0.2));
         }
       }
     },

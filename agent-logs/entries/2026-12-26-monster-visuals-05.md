@@ -88,6 +88,23 @@ after pictures sent to the owner. They go live once all ten are done.
 - Tests: 1 more in `dark-elves-model` (the knot over the palm, between both, and gone; the black sun behind the head and turning; the hem); the
   Hexer is in the others there and in `monster-steps` and `monster-same-view`.
 
+## 46. Vael, the Shadowguard (`src/entities/sunlessGuardForm.js`, `sunlessGuard.js`)
+
+- Body: 72664 triangles. Broader in the shoulder than the rest of the Court and in black plate from crown to toe, edged in dull silver: a closed
+  helm with a mask, violet light in its slanting slits, silver blades laid back from the brow, a violet crest from brow to nape and a plume
+  behind; three spikes on the sword shoulder and a crescent on the other; lamed plates over a skirt of midnight; a cape to the ankles with the
+  black sun on it; a black sabre as long as a man, with a row of runes alight along it.
+- Movement: both hands are on the grip whatever Vael does, one below the other. The sabre stands upright on watch and comes down level when a
+  hunter is near. Two blows on World 1's clock: from over the helm to the floor, and right round from behind; each is one long step. Left alone,
+  Vael looks slowly round the hall, lifts the sabre before the mask, or looks back toward the throne.
+- Death: the sabre goes first, then the knees, and then face down with the cape settling after; the body stays 2.4 s, as an elite's, not 1.7.
+- Shared: the Court's sabre can have a narrower bright edge and a broader guard; a kind may say how it lies by the side it falls to
+  (`fall.pose` as a function).
+- Damage, timing and size on World 1 are as they were. The old builder is gone from `darkElfModel.js`, with the palettes of the Hexer and Vael; a
+  test about hair under the old helm went with it. The codex speaks of Vael as now. The name plate sits above the crest.
+- Tests: 1 more in `dark-elves-model` (both blows and both hands on the grip in every state); Vael is in the others there, in `monster-steps`,
+  `monster-same-view`, and among those whose habits `weapon-grips` watches.
+
 ## Checks
 
 - 41: `blacktide-crew-model` 7/7; `weapon-grips`, `limb-joints`, `monster-steps`, `monster-same-view` all pass; `pirate-cove`, `instance-levels`,
@@ -103,6 +120,8 @@ after pictures sent to the owner. They go live once all ten are done.
 - 45: `dark-elves-model`, `dark-elf-art`, `sunless-court`, `limb-joints`, `monster-same-view`, `quest-integrity` 92/92; `weapon-grips` and
   `orc-warband` 13/13; `monster-steps` for the elves, the King and the Holy Knight 21/21; build and World 1 smoke ok. Photographed in the
   Moonless Cloister, no console errors.
+- 46: `dark-elves-model`, `dark-elf-art`, `limb-joints`, `weapon-grips`, `monster-same-view`, `sunless-court`, `orc-warband` 95/95; Vael's of
+  `monster-steps` 3/3; build and World 1 smoke ok. Photographed in the Hall of Veils, no console errors.
 
 ## Failures and retries
 
@@ -150,6 +169,12 @@ after pictures sent to the owner. They go live once all ten are done.
   through the floor. Retry: the knot stays where it was let go; the turns in the other order. Outcome: pass.
 - 2026-12-26 08:25, 45, iteration 2, the codex picture. A knee showed through both robes. Root cause: cloth was only hung once a monster had
   moved, and a picture is taken as it is built. Retry: `buildMan` hangs it. Outcome: it lies over the knees, for the others too.
+- 2026-12-26 08:33, 46, iteration 1, first pictures. Both fists were on one spot above the guard, the plate was brown, the plume pale, and the
+  cape's lining came through its folds. Root causes: `weapon.grip` 0 puts the second hand on the first; the Court's lacquer ramp is warm; the
+  cape was 1.5 voxels thick. Retry: the second hand 0.24 m down the grip; a blacker ramp; a thicker cape. Outcome: reads right.
+- 2026-12-26 08:35, 46, iteration 2, tests. Exact errors: "shadowguard: nothing of him goes into it: -0.18827464744833555"; "attack: -0.134 m".
+  Root causes: falling to the sword side put the spikes in the floor; the skirt was too long for so deep a step. Retry: the body is turned so
+  that the spikes stay up whichever way it goes; the skirt 2 units shorter, the step less deep. Outcome: pass.
 
 ## Release
 

@@ -36,27 +36,6 @@ export const PAL_DARK_BLADE = {
   rope: [0x565a6e, 0x8a90a6, 0xc0c6da],
 };
 
-/** A Sunless Hexer: plum robes under a deep hood, a silver sash, a knot of shadow in the left hand. */
-export const PAL_DARK_HEXER = {
-  ...PAL_DARK_BLADE,
-  navy: [0x2e1244, 0x381650, 0x421c5e, 0x4c226c, 0x58287c],
-  navyDark: [0x180a26, 0x1e0c30, 0x26103a],
-  pants: [0x1c0e2a, 0x241234, 0x2c163e, 0x341a48],
-  red: [0xa4aac0, 0xb8bed2, 0xccd0e2, 0xe0e4f0],
-  shirt: [0x1c1228, 0x241832, 0x2c1e3c, 0x161020],
-};
-
-/** The Shadowguard: black plate-cloth edged in dull silver, a pale sash, a crested helm. */
-export const PAL_SHADOWGUARD = {
-  ...PAL_DARK_BLADE,
-  navy: [0x121018, 0x17151e, 0x1d1a26, 0x24202e, 0x2b2638],
-  navyDark: [0x08070c, 0x0c0b12, 0x111018],
-  gold: [0x6e7488, 0x828898, 0x989eb0, 0xb0b6c8],
-  goldDark: [0x484c5c, 0x565a6a],
-  red: [0xb8b8c8, 0xc8c8d8, 0xd8d8e6, 0xe8e8f2],
-  pants: [0x0e0d14, 0x13121a, 0x191722, 0x1f1d2a],
-};
-
 /** The Dark Prince: black velvet shot with royal violet, bright silver, a violet sash, skin paler than his court's. */
 export const PAL_DARK_PRINCE = {
   ...PAL_DARK_BLADE,

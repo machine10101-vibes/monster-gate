@@ -969,7 +969,7 @@ export const MONSTERS = [
   },
   {
     id: 'shadowguard', name: 'Vael, the Shadowguard', level: 105, temper: 'Unyielding', style: 'Melee', habitat: 'The Hall of Veils, the last hall before the throne of the Sunless Court',
-    desc: 'The captain of the Prince\'s guard, half as tall again as the Blades: black plate-cloth edged in dull silver, a crested helm with a violet plume, a spiked pauldron on the sword shoulder and a sabre to match. Vael stands in the middle of the Hall of Veils with four Blades and two Hexers, and the last veil holds while any of them do.',
+    desc: 'The captain of the Prince\'s guard, half as tall again as the Blades and in black plate from crown to toe, edged in dull silver. The helm has no face to it but a mask with a violet light behind the eyes, silver blades laid back from the brow, and a plume from there to the shoulder blades; three spikes stand on the sword shoulder, and a cape with the black sun on it hangs to the ankles. The sabre is as long as a man and takes both hands: it stands upright before Vael until someone comes near, and then it comes down from over the helm, or right round from behind. Vael stands in the middle of the Hall of Veils with four Blades and two Hexers, and the last veil holds while any of them do.',
     lore: 'Vael has stood between the Prince and every door for longer than the Court has been under the sea. The Blades say the captain has not sat down since the day the wards went up, and none of them has ever been seen to check.',
   },
   {

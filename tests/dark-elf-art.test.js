@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3 } from 'three';
-import { buildShadowguard, buildDarkPrince } from '../src/entities/darkElfModel.js';
+import { buildDarkPrince } from '../src/entities/darkElfModel.js';
 import { buildPirate } from '../src/entities/pirate.js';
 import { buildCursedPirate } from '../src/entities/cursedPirate.js';
 
@@ -12,7 +12,7 @@ function geometry(root) {
 }
 
 test('dark elf equipment follows the arm through a stroke and reuses geometry', () => {
-  for (const build of [buildShadowguard, buildDarkPrince]) {
+  for (const build of [buildDarkPrince]) {
     const { root, parts } = build();
     const copy = build();
     const shared = geometry(copy.root);
@@ -31,28 +31,11 @@ test('dark elf equipment follows the arm through a stroke and reuses geometry', 
 
 test('the shared rig keeps pirate gear separate from the Court', () => {
   const blades = new Set();
-  for (const build of [buildPirate, buildCursedPirate, buildShadowguard, buildDarkPrince]) {
+  for (const build of [buildPirate, buildCursedPirate, buildDarkPrince]) {
     const { parts } = build();
     const [blade] = geometry(parts.sword);
     assert.ok(blade && !blades.has(blade));
     blades.add(blade);
     assert.equal(geometry(parts.hat).length > 0, build === buildPirate || build === buildCursedPirate);
   }
-});
-
-test('no hair shows through the top of the Shadowguard helm', () => {
-  // The brightest colour on the upper fifth of the head piece itself, under whatever is worn over it.
-  const crown = (build) => {
-    const { parts } = build();
-    // The head piece is the one hung first; the helm and the hair come after it.
-    const g = geometry(parts.head)[0];
-    const { position: p, color: c } = g.attributes;
-    g.computeBoundingBox();
-    const line = g.boundingBox.max.y - (g.boundingBox.max.y - g.boundingBox.min.y) * 0.2;
-    let bright = 0;
-    for (let i = 0; i < p.count; i++) if (p.getY(i) > line) bright = Math.max(bright, (c.getX(i) + c.getY(i) + c.getZ(i)) / 3);
-    return bright;
-  };
-  const hair = crown(buildDarkPrince);
-  assert.ok(crown(buildShadowguard) < hair * 0.4, `helm ${crown(buildShadowguard)} against hair ${hair}`);
 });

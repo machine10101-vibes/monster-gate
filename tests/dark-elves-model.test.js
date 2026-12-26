@@ -69,6 +69,7 @@ const LOOKS = {
   darkelfmage: { tris: [40000, 64000], tall: [2.2, 2.7], own: ['skirts', 'mane', 'capL', 'capR', 'earL', 'earR', 'jaw', 'hand', 'orb'], lit: ['head', 'hip', 'body', 'skirts', 'capL', 'capR', 'hand', 'orb'] },
   darkelfblade: { tris: [38000, 70000], tall: [2.1, 2.5], own: ['skirts', 'cape', 'plait', 'scabbard', 'capL', 'capR', 'earL', 'earR', 'jaw', 'hand'], lit: ['head', 'body', 'hand'] },
   darkelfhexer: { tris: [44000, 80000], tall: [2.2, 2.8], own: ['skirts', 'halo', 'knot', 'wisps', 'capL', 'capR', 'earL', 'earR'], lit: ['head', 'body', 'skirts', 'halo', 'knot'] },
+  shadowguard: { tris: [55000, 95000], tall: [2.2, 2.8], own: ['skirts', 'cape', 'plume', 'capL', 'capR', 'earL', 'earR', 'hand'], lit: ['head', 'body', 'hip', 'skirts', 'cape', 'hand'] },
 };
 
 test('each dark elf is a body of his own, carved once and lit by himself', () => {
@@ -289,6 +290,36 @@ test('the Sunless Hexer keeps the knot of shadow over the left palm, draws it ou
   assert.ok(out > 0.85, `both arms go out after it: ${out}`);
   assert.ok(low > -0.06, `the hem stays on the ground: ${low}`);
   assert.equal(m.model.parts.gun, m.model.parts.knot, 'what is thrown starts where it was');
+});
+
+test('Vael keeps the great sabre upright in both hands, brings it down from over the helm, and carries it right round from behind', () => {
+  const type = 'shadowguard';
+  assert.equal(strokesOf(type), 2);
+  const [chop, round] = [0, 1].map((k) => blow(type, k));
+  assert.ok(chop.span(-0.4, -0.14, 'y')[1] > 3 && chop.span(-0.3, -0.14, 'z')[0] < -0.8, `up and back over the helm: ${chop.span(-0.4, -0.14, 'y')} ${chop.span(-0.3, -0.14, 'z')}`);
+  assert.ok(chop.span(0, 0.12, 'y')[0] < 1 && chop.span(0, 0.12, 'z')[1] > 3, `and down to the floor in front: ${chop.span(0, 0.12, 'y')} ${chop.span(0, 0.12, 'z')}`);
+  assert.ok(chop.span(0, 0.3, 'y')[0] > 0, 'but not through it');
+  assert.ok(round.span(-0.3, -0.16, 'z')[0] < -0.8, `right behind: ${round.span(-0.3, -0.16, 'z')}`);
+  assert.ok(round.span(-0.16, 0.05, 'z')[1] > 2 && Math.abs(round.span(0, 0.3, 'x')[0] - round.span(-0.3, -0.05, 'x')[1]) > 2.5, `round before, and out at the other side: ${round.span(-0.16, 0.05, 'z')} ${round.span(-0.3, -0.05, 'x')} ${round.span(0, 0.3, 'x')}`);
+  assert.ok(chop.brighter > 0.3 && round.brighter > 0.3, 'the runes blaze as it gathers');
+  // Both hands are on the grip whatever Vael does, one below the other.
+  const held = ({ state, model: { parts: q } }) => {
+    const v = q.hand.worldToLocal(at(q.handL));
+    assert.ok(Math.hypot(v.x, v.z) < 0.07 && v.y < -0.1 && v.y > -0.4, `${state}: the second hand is ${v.toArray().map((n) => n.toFixed(2))} from the first`);
+  };
+  const m = elf(type, 'idle');
+  run(m, 0.5);
+  run(m, 14, { seen: held });
+  m.applyServerAnimState('chase');
+  run(m, 2, { speed: 3.5, seen: held });
+  for (const n of [2, 4, 6]) {
+    m.stateN = n;
+    m.applyServerAnimState('windup');
+    run(m, 0.55, { seen: held });
+    m.stateN = n + 1;
+    m.applyServerAnimState('attack');
+    run(m, 1, { seen: held });
+  }
 });
 
 test('struck down he goes full length, what he held rings beside him, and the light goes out of him', () => {

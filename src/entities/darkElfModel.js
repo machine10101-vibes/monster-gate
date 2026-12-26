@@ -1,22 +1,19 @@
 import * as THREE from 'three';
 import { S } from '../data/pirates.js';
-import { PAL_SHADOWGUARD, PAL_DARK_PRINCE } from '../data/darkPrince.js';
+import { PAL_DARK_PRINCE } from '../data/darkPrince.js';
 import { hash3, shade, smoothstep } from '../engine/voxel.js';
 import { buildPirateRig } from './pirates.js';
 import { C, GLOW, carve, cell, ell, se, usePal } from './piratePaint.js';
 
 /**
- * The Shadowguard and the Prince of the Sunless Court (its Blades and Hexers are src/entities/sunlessBlade.js and
- * sunlessHexer.js), dressed on the pirate's rig (src/entities/pirates.js) so they move as swordsmen do: the hat comes
- * off, and each gets pointed ears, eyes that burn violet and their own gear.
+ * The Prince of the Sunless Court (those who guard him are src/entities/sunlessBlade.js, sunlessHexer.js and
+ * sunlessGuard.js), dressed on the pirate's rig (src/entities/pirates.js) so he moves as a swordsman does: the hat comes
+ * off, and he gets pointed ears, eyes that burn violet and his own gear.
  *
- * The Shadowguard   half as tall again, in black edged with dull silver: a crested helm, a swept pauldron on the
- *                   sword shoulder and a sabre to match.
  * The Dark Prince   a head and a half taller, in black velvet shot with violet: a crown of night-glass thorns with a
  *                   violet stone, white hair to the waist, swept pauldrons, a long cape lined in violet, a sabre of
  *                   black glass with a burning edge and a black sun held in the left hand.
  */
-export const buildShadowguard = () => court('es', PAL_SHADOWGUARD, guardExtras, 'guard');
 export const buildDarkPrince = () => court('ep', PAL_DARK_PRINCE, princeExtras, 'prince');
 
 const GLASS = [0x15121f, 0x1b1728, 0x221d32, 0x2a243c];
@@ -371,14 +368,6 @@ function elfHead(parts, piece) {
   parts.knot.clear();
   parts.ears = hang(parts.head, piece, 'ears', paintEars);
   parts.eyes = hang(parts.head, piece, 'eyes', paintEyes);
-}
-
-function guardExtras(parts, piece) {
-  elfHead(parts, piece);
-  parts.helm = hang(parts.head, piece, 'helm', paintHelm);
-  parts.pauldron = hang(parts.armR, piece, 'pauldron', () => paintPauldron(1), 0, 1.4, 0);
-  parts.pauldronL = hang(parts.armL, piece, 'pauldron-1', () => paintPauldron(-1), 0, 1.4, 0);
-  parts.sword.scale.setScalar(1.3);
 }
 
 function princeExtras(parts, piece) {
