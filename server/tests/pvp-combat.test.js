@@ -12,7 +12,8 @@ import { SKILLS } from '../../src/data/skills.js';
 const gear = Object.values(GEAR || {});
 const armed = (wtype) => gear.find((x) => x.wtype === wtype)?.id;
 
-function pit({ arms = {}, hp = 400, mode = '1v1', names = ['ann', 'bea'] } = {}) {
+/** `arena`: which of the five coliseums it is in, so that no test hangs on which one is drawn. */
+function pit({ arms = {}, hp = 400, mode = '1v1', names = ['ann', 'bea'], arena = 0 } = {}) {
   const w = { t: 1_800_000_000_000, frames: [], luck: 0 };
   w.world = {
     now: () => w.t, random: () => w.luck, players: new Map(), dirty: new Set(),
@@ -24,7 +25,7 @@ function pit({ arms = {}, hp = 400, mode = '1v1', names = ['ann', 'bea'] } = {})
     pvpRating: 1000, pvpWins: 0, pvpLosses: 0, pvpLog: normalizePvpLog(null), skillsLearned: Object.fromEntries(Object.keys(SKILLS).map((k) => [k, true])),
     ...Object.fromEntries(['strength', 'agility', 'stamina', 'attack', 'defense', 'spirit'].map((s) => [`${s}Xp`, xpForLevel(99, s)])),
   });
-  w.pvp = createPvpRuntime(w.world, { random: () => w.luck, countdownMs: 0, levelOf: () => 30 });
+  w.pvp = createPvpRuntime(w.world, { random: () => w.luck, arenaRandom: () => (arena + 0.5) / ARENAS.length, countdownMs: 0, levelOf: () => 30 });
   w.p = (id) => w.world.players.get(id);
   for (const id of names) w.pvp.enqueue(w.p(id), mode);
   for (const id of names) w.pvp.confirm(w.p(id), w.frames.findLast((f) => f.to === id && f.type === 'pvp_match_found').proposal_id, true);
@@ -261,7 +262,7 @@ test('a roll, a stun or a step away answers a swing that is on its way', () => {
 });
 
 test('driven back, a hunter may take that one long step, and no longer one, and not through a wall', () => {
-  const shoved = () => { const w = pit({ arms: { ann: armed('spear') }, hp: 900 }); w.chain('ann', 'bea', 2); w.pvp.attack(w.p('ann'), 'bea'); while (!w.last('pvp_push', 'bea')) w.wait(33); return w; };
+  const shoved = (arena) => { const w = pit({ arms: { ann: armed('spear') }, hp: 900, arena }); w.chain('ann', 'bea', 2); w.pvp.attack(w.p('ann'), 'bea'); while (!w.last('pvp_push', 'bea')) w.wait(33); return w; };
   /** Where World 1 lets a hunter who says they went so far stand, when on foot they would have got only a little way. */
   const step = (w, dx, dz = 0) => {
     const p = w.p('bea');
@@ -279,14 +280,17 @@ test('driven back, a hunter may take that one long step, and no longer one, and 
   late.wait(700);
   assert.ok(step(late, 1 - reach) < 1, 'and at once, or not at all');
   // Whatever stands in the arena stops them as it always does.
-  const wall = shoved();
-  const thing = ARENAS.find((a) => a.id === wall.match.arena.id).obstacles.find((o) => o.r ? o.r < 1.2 : Math.min(o.hx ?? 9, o.hz ?? 9) < 1);
-  assert.ok(thing, 'no obstacle thin enough to jump');
-  const thick = (thing.r || Math.min(thing.hx, thing.hz)) + 0.3;
-  const across = thing.r || thing.hx <= thing.hz ? [1, 0] : [0, 1];
-  wall.put('bea', thing.x - across[0] * thick, thing.z - across[1] * thick);
-  wall.p('bea').pvpStepReach = 9;
-  assert.equal(step(wall, across[0] * thick * 2, across[1] * thick * 2), 'pvp_bounds');
+  const half = (o) => o.r || Math.min(o.hx, o.hz);
+  ARENAS.forEach((a, i) => {
+    const wall = shoved(i);
+    assert.equal(wall.match.arena.id, a.id);
+    const thing = a.obstacles.reduce((x, y) => (half(y) < half(x) ? y : x));
+    const thick = half(thing) + 0.3;
+    const across = thing.r || thing.hx <= thing.hz ? [1, 0] : [0, 1];
+    wall.put('bea', thing.x - across[0] * thick, thing.z - across[1] * thick);
+    wall.p('bea').pvpStepReach = 9;
+    assert.equal(step(wall, across[0] * thick * 2, across[1] * thick * 2), 'pvp_bounds', a.id);
+  });
 });
 
 test('every kind of weapon is one that can be answered', () => {

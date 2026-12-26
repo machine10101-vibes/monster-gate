@@ -46,7 +46,7 @@ export function emptyHall(random = Math.random) {
     now: () => w.t, players: new Map(), dirty: new Set(), social: { parties: { partyOf: () => null }, onZone() {}, unwelcome: () => false },
     _send() {}, sendSnapshot() {}, persistPose() {},
   };
-  w.pvp = createPvpRuntime(w.world, { random, countdownMs: 3000 });
+  w.pvp = createPvpRuntime(w.world, { random, arenaRandom: random, shrineRandom: random, countdownMs: 3000 });
   return w;
 }
 
