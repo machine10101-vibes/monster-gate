@@ -67,7 +67,7 @@ export const DEMON_KIND = {
       const r = () => R() - 0.5;
       const rigid = (o, at, v, spin, lie, more) => ({ o, at, v, spin, lie, bounce: 0.2, ...more });
       return [
-        rigid(p.hand, 0.9, [1.1 + r() * 0.3, 0.9, 0.7], [1.2, 1.6, -1.6], 'flat', { bounce: 0.3 }),
+        rigid(p.hand, 0.9, [1.1 + r() * 0.3, 0.9, 0.7], [1.2, 1.6, -1.6], 'side', { bounce: 0.3 }),
         rigid(p.shield, 0.86, [-1.2 + r() * 0.3, 0.9, 0.6], [-2.4, 0.5, 0.8], 'flat', { bounce: 0.24 }),
         rigid(p.capL, 1, [-2.1 + r() * 0.4, 2.1, r()], [0.8, r(), 5.4], 'top'), rigid(p.capR, 1.0, [2.1, 2.3, -0.5 + r()], [-0.8, r(), -5.2], 'top'),
         rigid(p.elbowL, 1.02, [-1.3 + r() * 0.4, 1.1, 0.9], [3, 2 * r(), 2], 'long'), rigid(p.elbowR, 1.0, [1.5 + r() * 0.3, 1.0, 0.8], [3, 2 * r(), -2], 'long'),

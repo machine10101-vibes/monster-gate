@@ -10,12 +10,12 @@ import { BONES, MAN_U } from './manForm.js';
  * fighter's of src/entities/fighterMoves.js).
  *
  * `buildMan(form, look)`: `form` has the pieces hips, chest, head, armL/R, foreL/R, handL/R, thighL/R, shinL/R, footL/R, and
- * maybe a jaw; `look`: { held: the piece in his fist, shield: the piece on his other arm, skirts: the piece that bends with
+ * maybe a jaw; `look`: { held: the piece in his fist, shield: the piece on his other arm, second: that is another weapon, skirts: the piece that bends with
  * his legs, bones: any that differ, unit: how many metres one of the form's units is, cloths: { part: how it drapes } for other cloth on him, extra(parts, joint): whatever else
  * hangs on him, burns: his glowing parts are lit on their own (`model.fire`), kind: how he goes about it (below) }.
  *
  * A kind: { calm, up, run: his stance about his business, hunting, and at a run; habits; blows: { name: [coil, end, how] };
- * stagger; beat; fall; loose: [{ part, axis... }] what swings after him; each(m, dt, C, S): anything of his own }.
+ * stagger; beat; fall; loose: [{ part, axis... }] what swings after him; each(m, dt, C, s, wind, blow): anything of his own }.
  */
 const { sin, max, min } = Math;
 
@@ -56,7 +56,7 @@ export function buildMan(form, look) {
   for (const [k, o] of Object.entries(look.cloths || {})) parts[k].traverse((n) => { if (n.isMesh) cloth.push(drape(n, { legs: [-B.leg[0] * U, B.leg[0] * U], ...o, top: o.top * U })); });
   makeFighter(model, {
     weapon: look.held ? { node: parts.hand, off: Math.PI / 2, roll: 'y', way: 1, grip: 0.4, wrist: true, ...look.weapon } : null,
-    shield: parts.shield, jaw: parts.jaw, hip, drapes: cloth, wide: 0.03, lift: 0.17, stride: 1, ...look.gait,
+    shield: parts.shield, second: !!look.second, jaw: parts.jaw, hip, drapes: cloth, wide: 0.03, lift: 0.17, stride: 1, ...look.gait,
   });
   model.kind = look.kind;
   const still = { model, t: 0, phase: 0, state: 'stand', baseScale: 1, avx: 0, avz: 0, yaw: 0 };
@@ -83,7 +83,7 @@ export function poseMan(m, dt, { t, hk = 0, look = 0, s = null, wind = 0.55, blo
   const C = poseFighter(m, dt, T, {
     t, hk, look, calm: hot || reeling ? 0 : 1, rate: reeling ? 16 : hot ? 16 + 60 * min(1, max(0, (s + wind) / 0.14)) : 10, habits: O.habits, run: O.run, slouch: 0.08, ...O.beat,
   });
-  O.each?.(m, dt, C, hot ? s : null, wind);
+  O.each?.(m, dt, C, hot ? s : null, wind, blow);
   return C;
 }
 

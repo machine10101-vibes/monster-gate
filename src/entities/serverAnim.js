@@ -36,6 +36,7 @@ const KNIGHTLY = ['wind', 'strike', 0];
 const STROKES = {
   demonknight: [KNIGHTLY, KNIGHTLY, KNIGHTLY],
   holyknight: [KNIGHTLY, KNIGHTLY, KNIGHTLY],
+  keepwarden: [KNIGHTLY, KNIGHTLY, KNIGHTLY],
   orcscout: [TIMED, TIMED, TIMED], orcwarrior: [TIMED, TIMED],
   pirate: [O, S, L], corsair: [S, L, O], firstmate: [O, S], cursedpirate: [['windC', 'strikeC1'], ['windG', 'strikeG']], drownedpirate: [['windG', 'strikeG'], ['windC', 'strikeC1']],
   // The beasts: jaws, claws and the whole weight of them, each as it hunts.

@@ -61,6 +61,25 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 - Off the knights' list in `limbJoints.js`; the Keep Warden and the throne guards keep the old movement for now.
 - Tests: `holy-knight-model` (new, 4 tests); he walks in `monster-steps`, and is in `monster-same-view` and `weapon-grips`.
 
+## 24. Keep Warden
+
+- Body: `src/entities/keepWardenForm.js`, 103,908 triangles (the old one was a grey copy of the old Demon Knight). Half of the
+  Demon Knight and half of the Holy Knight, cut along a ragged seam and held by a weld and iron staples: black iron, horns and
+  fire on the side of the sword, white plate, gold and blue light on the side of the hammer. A stone with a rune of the
+  Monster Gate is let into his breastplate, a rag of a white knight's cape hangs from one shoulder, his tabard is sewn from
+  two, the keys of both keeps swing at his belt, and the ash of the field is on him. His weapons are the sword and the hammer he
+  drops (Ashen Brand, Fieldwarden Balance).
+- Movement: `src/entities/keepWarden.js`. A weapon in each fist (`second` in `fighterMoves.js`: the shield's place holds a weapon, kept
+  out of the ground, and the fist turns with it). World 1 picks one of three blows: the sword across, the hammer down, or both
+  flung wide and shut like a gate. The landing tour's rush, smite and hellfire have poses. The fire rises with the sword and
+  the light with the hammer. Left alone he looks from keep to keep, weighs one weapon against the other, or knocks them together.
+- Death: he kneels, the weld burns through, and each half falls to its own side (`boneFall.js`: a piece may now come off
+  another that is already down, and a big one touches the ground where it is carved to).
+- Put right on the way: the Demon Knight's fallen sword lay on its edge, and the sparks that gather on the Holy Knight's hammer
+  were red instead of gold.
+- Off the knights' list in `limbJoints.js`. Nothing in the game uses the old Demon Knight's body now but the throne guards' parts.
+- Tests: `keep-warden-model` (new, 4 tests); he walks in `monster-steps`, and is in `monster-same-view` and `weapon-grips`.
+
 ## Checks
 
 - 2026-12-26 00:37, after 21: `snow-yeti-model`, `monster-steps`, `monster-same-view`, `monster-blows`, `limb-joints`,
@@ -70,6 +89,9 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 - 2026-12-26 01:12, after 23: `holy-knight-model`, `demon-knight-model`, `monster-steps`, `monster-same-view`,
   `monster-blows`, `limb-joints`, `weapon-grips`, `server-anim`, `monster-dice`, `pirate-cove`, `mg-slice`, `mg-sys`,
   `throne-halls`, `daggers`: all pass, 0 fail.
+- 2026-12-26 01:26, after 24: `keep-warden-model`, `weapon-grips`, `monster-same-view`, `limb-joints`, `holy-knight-model`,
+  `demon-knight-model`, `monster-steps`, `monster-blows`, `server-anim`, `monster-dice`, `mg-slice`, `mg-sys`, `throne-halls`,
+  `daggers`, `rare-procs`, `pirate-cove`: 340 pass, 0 fail.
 
 ## Failures and retries
 
@@ -93,7 +115,13 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
   hammer up straight; and he was lifted clear of the floor by how deep he lay before he was let down, not after. Retry: a
   search over the arm's angles for a hold both hands reach, for standing, chasing and each drawn-back blow; the habit's
   hammer tipped forward; the lift measured last. Outcome: all pass; nothing of him goes more than 0.05 m under the floor.
+- 2026-12-26 01:22, Keep Warden, iteration 1. His new tests. Exact errors: "idle: up 0.8349432717869497, forward
+  0.19959368895438082"; "hip lies on the ground: 0.1979166402176334, 1.3401656923887737"; and the hammer 0.17 m under the ground
+  as he kneels. Root causes: one habit held the hammer upright; each fallen half still rested on the corners of its boxes and
+  on a shoulder cap that had already come off it; and nothing kept the hammer up in the kneel. Retry: the habit's hammer tipped
+  forward, a half measured anew by its carving when something comes off it, its arm folded in, and the hammer kept off the
+  ground. Outcome: all pass. (The test world's ground is at 0.1 m, so its heights are now measured from there.)
 
 ## Release
 
-Not released yet: seven more to go.
+Not released yet: six more to go.

@@ -1,5 +1,5 @@
 import { carveForm, horn, joinForms, loft, toneAt } from './giantForm.js';
-import { cut, fist, lit, sheet, worked } from './manForm.js';
+import { cut as trimmed, fist, lit, sheet, worked } from './manForm.js';
 
 /**
  * Plate armour for the carving kit's man (src/entities/manForm.js), for those who fight the eternal war: the Demon Knight
@@ -71,7 +71,7 @@ export function crackAt(list, u, v) {
 /** A gauntlet closed on a grip, its cuff flared over the wrist. `spikes` over the knuckles. */
 export const gauntlet = (side, r = 1.3, spikes = 0) => [
   ...fist(side, r),
-  cut(sheet(loft('cuff', 'y', [[0.9, 0, 0, 1.75, 1.8, 1.8], [2.4, 0, 0, 2.1, 2.2, 2.2], [3.8, 0, 0, 2.7, 2.8, 2.9]]), 0.42), (x, y) => max(0.9 - y, y - 3.7)),
+  trimmed(sheet(loft('cuff', 'y', [[0.9, 0, 0, 1.75, 1.8, 1.8], [2.4, 0, 0, 2.1, 2.2, 2.2], [3.8, 0, 0, 2.7, 2.8, 2.9]]), 0.42), (x, y) => max(0.9 - y, y - 3.7)),
   ...(spikes ? [-1.1, 0, 1.1].map((z) => horn('spike', [side * 1.35 * r, -0.55 * r, z * r], [side, -0.05, z * 0.18], spikes, 0.62)) : []),
 ];
 
@@ -85,8 +85,8 @@ export const cross = (u, v, r) => {
  * A knight's pieces carved and put together. `once`: the pieces there is one of; the rest are made for either side
  * (`arm(side)`), but the shoulder caps and the plates over the thighs, which are carved for his left and turned over.
  */
+const cut = (f) => () => carveForm(f());
 export function joinKnight(P, once) {
-  const cut = (f) => () => carveForm(f());
   const list = once.map((k) => [k, cut(P[k])]);
   for (const k of ['pauldron', 'tasset']) list.push([`${k}R`, cut(P[k]), { twin: `${k}L` }]);
   for (const k of ['arm', 'fore', 'hand', 'thigh', 'shin', 'foot']) for (const s of [1, -1]) list.push([`${k}${s > 0 ? 'R' : 'L'}`, cut(P[k](s))]);

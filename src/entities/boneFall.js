@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cornersOf } from './fighterMoves.js';
 
 /**
  * How bones come down once nothing holds them together: one piece after another lets go of the rest, drops, bounces and
@@ -6,7 +7,8 @@ import * as THREE from 'three';
  *
  * `pieces`: [{ o: the joint, at: seconds from the death until it lets go, v: [x, y, z] m/s, spin: [x, y, z] rad/s, lie:
  * 'long' (its y axis ends level: a limb), 'flat' (its z axis ends upright: a coat, ribs), 'top' (its y axis does: a hat), 'side' (its x axis does: a
- * hammer) or 'roll' (as it comes: a skull, r its size), bounce }], in the model's own metres, those further out on the body before what they hang from.
+ * hammer) or 'roll' (as it comes: a skull, r its size), bounce }], in the model's own metres, those further out on the body before what they hang from,
+ * unless they are to go down with it and come off it there. `big`: it is many pieces in one, and touches the ground where it is carved to.
  */
 const STEP = 1 / 120;
 const G = 13;
@@ -47,6 +49,11 @@ function layDown(q, lie) {
   return _r.setFromUnitVectors(X, Y.normalize());
 }
 
+const within = (o, g) => {
+  while (o && o !== g) o = o.parent;
+  return !!o;
+};
+
 /** Everything that has let go by `u` seconds after the death, where it is by then. `onHit(piece, how hard)`. */
 export function fallApart(m, u, pieces, onHit = null) {
   const o = m.obj;
@@ -58,8 +65,11 @@ export function fallApart(m, u, pieces, onHit = null) {
         if (F.t < p.at) continue;
         p.free = true;
         o.updateWorldMatrix(true, true);
+        const from = F.all.find((q) => q.free && q !== p && within(p.o, q.o));
         o.attach(p.o);
-        p.hull = hull(p.o);
+        p.hull = p.big ? cornersOf(p.o, [], 7) : hull(p.o);
+        // What it came off, already lying there, settles again without it.
+        if (from) Object.assign(from, { hull: from.big ? cornersOf(from.o, [], 7) : hull(from.o), still: false, down: 0 });
         [p.vel, p.w] = [new THREE.Vector3(...(p.v || [0, 0, 0])), new THREE.Vector3(...(p.spin || [0, 0, 0]))];
       }
       if (p.still) continue;

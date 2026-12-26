@@ -5,7 +5,7 @@ import { Monster, MONSTER_BUILDERS } from '../src/entities/monsters.js';
 
 // Every two-legged enemy that carries a weapon in its right hand, by how it holds it between blows.
 const BLADES = ['orcscout', 'darkelfscout', 'darkelfrogue'];
-const GUARDED = ['demonknight', 'holyknight', 'pirate', 'corsair', 'cursedpirate', 'drownedpirate', 'gunner', 'firstmate', 'pirateking', 'darkelfblade', 'shadowguard', 'darkprince',
+const GUARDED = ['demonknight', 'holyknight', 'keepwarden', 'pirate', 'corsair', 'cursedpirate', 'drownedpirate', 'gunner', 'firstmate', 'pirateking', 'darkelfblade', 'shadowguard', 'darkprince',
   'darkdwarfaxe', 'slagmaster', 'cyclopsbrute', 'cinderthrall', 'furnacewarden'];
 const SHOULDERED = ['blackrockking', 'cyclopsking', 'magmalord'];
 const STAVES = ['herdmaster', 'stoneseer', 'flamecaller'];
@@ -54,7 +54,7 @@ test('no blade, axe or club is carried pointing at the ground: up and forward, i
 });
 
 test('nor in anything those with habits of their own do between fights, however long they stand about', () => {
-  for (const type of ['orcscout', 'pirate', 'demonknight', 'holyknight']) {
+  for (const type of ['orcscout', 'pirate', 'demonknight', 'holyknight', 'keepwarden']) {
     for (const id of ['m1', 'm2', 'm3']) {
       const m = new Monster(field(), type, 0, 0);
       Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0, serverId: id, state: 'idle' });

@@ -54,8 +54,9 @@ export function strokePose(stand, [coil, end, how = {}], s, wind) {
 /**
  * Gives a finished two-legged model its feet and its fighter's rig. `weapon`: { node, off (what is added to the wrist so that
  * rb 0 is level), roll ('y' or 'z', the way it lies in the hand), grip (where along it the free hand takes hold, in metres) }.
+ * `second`: what is in the shield's place is another weapon, held in a fist (sp 0: straight up, more: over to the front).
  */
-export function makeFighter(model, { weapon = null, shield = null, drapes = [], jaw = null, ears = [], hip = null, handL = null, wide = 0, lift = 0.16, soft = 0.02, stride = 1.02, swing = 1 } = {}) {
+export function makeFighter(model, { weapon = null, shield = null, second = false, drapes = [], jaw = null, ears = [], hip = null, handL = null, wide = 0, lift = 0.16, soft = 0.02, stride = 1.02, swing = 1 } = {}) {
   const p = model.parts;
   const J = model.joints;
   const legs = ['L', 'R'].map((s, i) => ({ hip: p[`leg${s}`], knee: p[`knee${s}`], foot: J.legs[i].foot, bend: 1 }));
@@ -72,6 +73,7 @@ export function makeFighter(model, { weapon = null, shield = null, drapes = [], 
     weapon.tips = cornersOf(weapon.node);
     weapon.at = weapon.node.position.clone();
   }
+  if (second) F.second = { node: shield, tips: cornersOf(shield), at: shield.position.clone() };
   if (F.handL) F.fore = -F.handL.position.y;
   F.limbs = ['L', 'R'].map((q) => {
     const [arm, elbow] = [p[`arm${q}`], p[`elbow${q}`]];
@@ -163,8 +165,7 @@ function placeOf(o, root, out) {
  * Keeps what it holds out of the ground: a staff slides up through the fist, anything else is turned up at the wrist, the
  * shorter way round.
  */
-function offFloor(m, F) {
-  const { weapon } = F;
+export function offFloor(m, weapon) {
   const { node, slide = 0 } = weapon;
   node.position.copy(weapon.at);
   const floor = 0.015 + (m.model.walk.drop || 0) / (m.baseScale || 1);
@@ -193,8 +194,8 @@ function offFloor(m, F) {
   }
 }
 
-/** The far corners of a thing, seen from `node`: what `skip` holds is left out. */
-function cornersOf(node, skip = []) {
+/** The far corners of a thing, seen from `node`: what `skip` holds is left out. One in `step` of its points is looked at. */
+export function cornersOf(node, skip = [], step = 2) {
   node.updateWorldMatrix(true, true);
   const inv = new THREE.Matrix4().copy(node.matrixWorld).invert();
   const best = CORNERS.map(() => ({ f: -Infinity, at: new THREE.Vector3() }));
@@ -205,7 +206,7 @@ function cornersOf(node, skip = []) {
     const pos = o.isMesh && o.geometry.attributes.position;
     if (pos) {
       mat.multiplyMatrices(inv, o.matrixWorld);
-      for (let i = 0; i < pos.count; i += 2) {
+      for (let i = 0; i < pos.count; i += step) {
         v.fromBufferAttribute(pos, i).applyMatrix4(mat);
         CORNERS.forEach((c, j) => {
           const f = v.dot(c);
@@ -365,7 +366,7 @@ export function poseFighter(m, dt, T, { t, hk = 0, look = 0, rate = 11, calm = 1
     const out = clamp(sp.rz, -1.2, 1.2);
     if (axis === 'y') node.rotation.set(wrist, sp.rr * (F.weapon.way ?? 1) * -1, -Math.atan(cos(sp.re + wrist) * Math.tan(out)) - (F.weapon.way ?? 1) * sp.ra, 'XZY');
     else node.rotation.set(wrist, -Math.atan(sin(sp.re + wrist) * Math.tan(out)) + sp.ra, sp.rr, 'XYZ');
-    offFloor(m, F);
+    offFloor(m, F.weapon);
     // The fist turns with what it holds, as far as a wrist goes.
     if (F.weapon.wrist && F.handR) F.handR.rotation.set(clamp(node.rotation.x - off, -0.75, 0.75), node.rotation.y * 0.5, clamp(node.rotation.z, -0.5, 0.5), 'XZY');
     takeHold(F, smooth(held));
@@ -375,8 +376,12 @@ export function poseFighter(m, dt, T, { t, hk = 0, look = 0, rate = 11, calm = 1
     placeOf(F.shield.parent, m.model.root, _g.m);
     _g.q.setFromRotationMatrix(_m.extractRotation(_g.m)).invert();
     F.shield.quaternion.copy(_g.q).multiply(_g.r.setFromEuler(_f.set(sp.sp + lean * 0.25 - gl * 0.12, sp.sy + (twist - sp.twist) * 0.6, sp.sr + roll * 0.5, 'YXZ')));
+    if (F.second) offFloor(m, F.second);
   }
-  if (F.handL) {
+  if (F.second && F.handL) {
+    _f.setFromQuaternion(F.shield.quaternion, 'XZY');
+    F.handL.rotation.set(clamp(_f.x - PI / 2, -0.75, 0.75), _f.y * 0.5, clamp(_f.z, -0.5, 0.5), 'XZY');
+  } else if (F.handL) {
     const hang = clamp(-(lean + p.armL.rotation.x + p.elbowL.rotation.x) * 0.3, -0.35, 0.5);
     F.handL.quaternion.copy(ONE);
     F.handL.rotation.set(lerp(sp.lw + (1 - (sp.lw ? 1 : 0)) * hang - B.arm[0].v * 0.03, 0, held), 0, 0);
