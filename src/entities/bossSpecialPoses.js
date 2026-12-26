@@ -168,22 +168,10 @@ export const BODY = {
     add(p.body, 'z', 0.014 * shake * sin(s * 41));
   },
   // Under; then the whole length of him out of the water, over, and down on his chest.
-  grandiose: ({ s, k, add, root, p }) => {
-    root.y += k([-1.35, 0], [-1, 0.35], [-0.45, -3.4], [0.08, -4, 'lin'], [0.42, 2.7, 'out'], [0.75, -0.2, 'in'], [0.95, -0.9, 'out'], [1.8, 0]);
-    root.x += k([-1.35, 0], [-1, -0.22], [-0.6, 0.42], [-0.1, 0], [0.1, -0.85], [0.4, -0.45], [0.75, 0.24, 'in'], [1.3, 0]);
-    const arch = k([-0.1, 0], [0.2, 1], [0.5, 0.4], [0.75, -0.5, 'in'], [1.4, 0]);
-    p.segs.forEach((g, i) => i && i < 6 && add(g, 'x', 0.1 * arch));
-    add(p.neck, 'x', k([-0.1, 0], [0.15, -0.35], [0.5, -0.1], [0.75, 0.45, 'in'], [1.5, 0]));
-    add(p.jaw, 'x', k([-0.05, 0], [0.18, 0.95], [0.66, 0.85], [0.78, 0.05, 'in']));
-    const spread = k([-0.1, 0], [0.2, 0.9], [0.6, 0.6], [0.8, -0.3, 'in'], [1.5, 0]);
-    // They beat down as he leaps and up as he falls, and the tips come after.
-    const tips = k([-0.1, 0], [0.1, 0.45], [0.3, 0.1], [0.6, 0.05], [0.74, -0.4], [0.95, 0.15], [1.5, 0]);
-    p.wings.forEach(([l, r], i) => {
-      add(l, 'z', -spread);
-      add(r, 'z', spread);
-      flex(add, p.wingJoints[i][0], 1, tips);
-      flex(add, p.wingJoints[i][1], -1, tips);
-    });
+  grandiose: ({ k, root }) => {
+    // How he holds himself through it is in his own moves (src/entities/grandioseMoves.js): this is where it takes him.
+    root.y += k([-1.35, 0], [-1, 0.3], [-0.42, -5.6, 'in'], [0, -6, 'lin'], [0.36, 3.4, 'out'], [0.48, 3.4], [0.75, 0.2, 'in'], [0.92, -0.8, 'out'], [1.8, 0]);
+    root.x += k([-1.35, 0], [-0.95, -0.12], [-0.6, 0.42], [-0.2, 0.1], [0.08, -0.75], [0.36, -0.42], [0.75, 0.14, 'in'], [1.3, 0]);
   },
   // Over on his flank, jaws working, and round and round down the length of the basin.
   sobekar: ({ s, k, add, root, p }) => {

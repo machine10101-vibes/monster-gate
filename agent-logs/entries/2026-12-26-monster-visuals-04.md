@@ -76,6 +76,24 @@ after pictures sent to the owner. They go live once all ten are done.
   portrait framed for him. Portraits can name the part they are of (`parts.bust`).
 - Tests: `yeti-king-model` (7 new); he is in `monster-steps`, `monster-same-view` and `weapon-grips`.
 
+## 36. Grandiose (`src/entities/grandioseForm.js`, `grandioseMoves.js`, `finSail.js`)
+
+- He has a carved body: a neck of six bones that stands up out of the lake, a back of eleven, storm-blue scales in saddles over sea-blue
+  flanks, broad pearl plates from chin to tail, a line of lamps down each side, a crown of branching mother-of-pearl with lit points, fangs,
+  gill plates, two webbed wings and two clawed hands. 154,462 triangles in 53 pieces.
+- His fins are drawn afresh each frame (`finSail.js`): a sail from his horns to his tail, a fluke, cheek fins that open like a hood, a
+  beard, hip fins, and feelers that stream after his snout.
+- His neck is laid along a curve from his shoulders to wherever the pose puts his skull, so a bite closes on a place. His tail comes round
+  after him the way he went, and his back rises and dips through the surface.
+- Four blows on World 1's count: he rears and bites, sweeps his crown from left to right, heaves out of the water and falls flat, and pours
+  the lake out of his throat. For the Tidal Breach he goes down with his fluke in the air and the whole front of him leaps out. He roars as
+  he catches sight of a hunter and once at half health. Left alone he drinks and blows it out, noses along his flank, yawns, or slaps the
+  lake with his fluke. Killed, he throws up his head, goes over like a tree, and sinks with his lamps guttering out.
+- `studio.mjs`: `WATER=0.6` floods the floor, for what swims. His name plate is higher, clear of the crown. He is off the old jointed-rig
+  list, and the old model's 465 lines of joints and eight small wings are gone.
+- Tests: `grandiose-model` (9 new); he is in `monster-same-view`; `dragon-wings` and `den-monsters` know his new wings and files.
+- PR #761 (another agent's, open) also redraws Grandiose. It was read for ideas and not touched; merging it would now conflict with this.
+
 ## Checks
 
 - 2026-12-26 03:20, Dark Dwarf Hunter: `dark-dwarves-model`, `orc-warband`, `dwarf-visuals`, `dark-elf-art`, `limb-joints`, `server-anim`,
@@ -96,6 +114,10 @@ after pictures sent to the owner. They go live once all ten are done.
 - The whole suite with the Yeti King in it (commit 34959daf): 4,051 tests, 4,050 pass, 1 fail (`weapon-grips`, below). After the repair
   `weapon-grips` passes, and his axe never points less than 0.45 forward in six kings watched for 90 s each. The whole suite has not been
   run again since.
+- 2026-12-26 05:40, Grandiose: `grandiose-*`, `den-*`, `dragon-wings`, `boss-specials` (both), `limb-joints`, `monster-*`, `landing*`,
+  `catalog*`, `admin-content*`, `tide-den`, `instance-life`, `server-anim*`, `weapon-grips` 531 pass, 0 fail. Every blow was played on a
+  stand-in screen and its water effects ran without an error. Pictures beside an orc, in the codex and as a portrait, and films of every
+  blow, habit, the special, his death and the tour's moves, looked at. Not looked at inside the grotto itself.
 
 ## Failures and retries
 
@@ -155,6 +177,19 @@ after pictures sent to the owner. They go live once all ten are done.
   weapon points up and forward). Root cause: as he turns his axe over to look at its edges he drew it back against his chest; the test
   meets that habit only by chance, so it had passed before. Retry: he holds it further from him in that habit, and he is in the test that
   watches the idle habits for 45 s. Outcome: passes.
+- 2026-12-26 04:58, 36, iteration 1, first pictures: his neck stood like a pillar and his wings hid under the water. Root cause: it left his
+  shoulders straight up, with no slack for a curve. Retry: it leaves forward and swings back. Outcome: an S, wings in sight.
+- 2026-12-26 05:00, 36, iteration 1, film of the special. Exact error: "TypeError: object is not iterable (cannot read property
+  Symbol(Symbol.iterator))" (`bossSpecialPoses.js`). Root cause: it still moved the old model's pairs of wings. Retry: his own moves carry
+  the special, the shared pose only lifts and tips him. Outcome: filmed.
+- 2026-12-26 05:02, 36, iteration 1, the tour's roar, jet and breach did nothing. Root cause: he answered "no blow" before looking at them.
+  Retry: World 1's blow first, then the tour's states. Outcome: all play.
+- 2026-12-26 05:05, 36, iteration 2, tests. Exact errors: "grandiose: 203720 triangles, budget 155k"; "grandiose: 0.09555069822413635"
+  (`dragon-wings`, his wings as he dies); "grandiose: a part of it is 4.59 m from where the other screen has it (it is 31.9 m)". Root causes:
+  carved finer than needed; his wings stayed stiff in death; which habit he took up came from a number each screen makes for itself, and
+  each counted his swimming wave for itself. Retry: a coarser carving, limp wings, the shared number and World 1's clock. Outcome: pass.
+- 2026-12-26 05:08, 36, iteration 2, film of his death: his tail dived and came up again apart from him. Root cause: his roll was handed down
+  his back, so its bends turned downward. Retry: each bone is turned the way it lies in the water. Outcome: he lies along the surface.
 
 ## Release
 
