@@ -23,13 +23,22 @@ function hound(state = 'idle', fx = quiet()) {
   m.applyServerAnimState(state);
   return m;
 }
+// What it does when left alone goes by World 1's clock, so the clock here is the test's own, and goes on with the frames.
+let clock = 1_700_000_000_000;
 function run(m, secs, each = () => {}, speed = 0) {
-  for (let s = 0; s < secs - 1e-6; s += DT) {
-    m.t += DT;
-    m.z += speed * DT;
-    m.animate(DT, 9);
-    m.obj.updateMatrixWorld(true);
-    each(m);
+  const real = Date.now;
+  Date.now = () => clock;
+  try {
+    for (let s = 0; s < secs - 1e-6; s += DT) {
+      clock += DT * 1000;
+      m.t += DT;
+      m.z += speed * DT;
+      m.animate(DT, 9);
+      m.obj.updateMatrixWorld(true);
+      each(m);
+    }
+  } finally {
+    Date.now = real;
   }
 }
 const at = (node, y = 0) => V().set(0, y, 0).applyMatrix4(node.matrixWorld);
@@ -114,10 +123,14 @@ test('its lantern hangs in front of its breast and its chain from its collar, wh
     const breast = V().set(0, -0.1, 0.22).applyMatrix4(p.body.matrixWorld);
     assert.ok(lamp.distanceTo(breast) > 0.3 * GLOAMHOUND_SCALE, `the lantern is in its breast: ${lamp.distanceTo(breast)}`);
   };
+  const lean = () => Math.hypot(at(p.lamp).x - at(p.lamp, -0.25).x, at(p.lamp).z - at(p.lamp, -0.25).z);
   run(m, 1);
-  // At rest they hang straight down.
-  assert.ok(Math.hypot(at(p.lamp).x - at(p.lamp, -0.25).x, at(p.lamp).z - at(p.lamp, -0.25).z) < 0.06);
-  run(m, 45, see);
+  let still = 9;
+  run(m, 60, () => {
+    see();
+    still = Math.min(still, lean());
+  });
+  assert.ok(still < 0.01, `when it is still the lantern hangs straight down: ${still}`);
   m.applyServerAnimState('chase');
   let behind = 0;
   run(m, 2, () => {

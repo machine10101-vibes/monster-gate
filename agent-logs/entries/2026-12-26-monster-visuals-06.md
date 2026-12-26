@@ -166,7 +166,6 @@ after pictures sent to the owner. They go live once all ten are done.
   skirts gather to the height of his hips. Outcome: pass.
 - 2026-12-26 12:04, 51, iteration 5, `monster-steps`. Exact error: "it lies 6.40 m high". Root cause: the maul stayed standing beside him. Retry: his fist
   opens at the end and it goes over. Outcome: pass.
-
 - 2026-12-26 15:37, 52, iteration 1, first pictures. The fire in his breast could not be seen, the red rims were coral and everywhere, his face was
   sunk between his shoulders. Root cause: gaps between the ribs under a voxel wide; reds come out lighter than painted; the neck too low. Retry: three
   thinner ribs over a deeper hole, darker red and bright iron on most rims, the neck up and forward. Outcome: all three read.
@@ -182,7 +181,6 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-26 15:42, 52, iteration 4, `weapon-grips`. Exact error: "demonthroneguard as built: up -0.54, forward 0.81". Root cause: he stood with the
   point of the cleaver low and ran with it behind him, and a blade is carried up and forward here. Retry: both holds changed to the rule.
   Outcome: 58/58 in that group.
-
 - 2026-12-26 15:52, 53, iteration 1, first pictures. His eyes were round as an owl's, embers stood on his cheeks, and the fires were one pale
   colour. Root cause: sockets cut round and level; the burnt edge of the hood runs beside the mask; too much of the ramp's bright end. Retry: slanted
   sockets under a heavy brow, no embers round the face, darker fire. Outcome: a goat's skull with fire in it.
@@ -200,7 +198,6 @@ after pictures sent to the owner. They go live once all ten are done.
   on the ground: -0.3320395551057922"; "it lies at -0.332 m". Root causes: the crust of the coal is not fire; the test looked after the arm had started
   down; his cape and the irons at his belt went into the floor as he fell in. Retry: the test names the crust and takes the highest the coal gets; the
   chest lies flat, the belt goes flat with the robes, and the cape settles on them. Outcome: 62/62, 59/59, 56/56, 6/6.
-
 - 2026-12-26 16:13, 54, iteration 1, first pictures. The ram's horns stood over the crown and hid it, the mark on the cape shouted, the fire in the
   sword was pale as bone, and the mask was a muddle. Root cause: horns drawn from the top of his head; bright reds and yellows over broad areas; too
   many features in a face ten voxels wide. Retry: horns out and forward, darker reds and fire, a plainer and larger mask. Outcome: crown and face read.
@@ -218,7 +215,6 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-26 16:25, 54, iteration 3, the four test groups. Exact errors: "hellmarshal chase: up 0.16, forward 0.98"; "his legs give: 3.0628105850630902 to
   2.765248713582659". Root causes: the Fang was level as he ran; a limit set from his running height, which is bent. Retry: the Fang tipped up; limits set from what
   the films show. Outcome: 66/66, 59/59, 57/57, 3/3.
-
 - 2026-12-26 16:44, 55, iteration 1, films. In the Dread and the Nightfall the sword lay along the floor; dead, his skirts stood up like a tent. Root cause: a
   weapon may go into the floor only as far as it is told, and he was told 0.3 m; the skirts stayed on his hips. Retry: 1.2 m; the skirts and the old crown fall by
   themselves. The first edit of the three did not save, as its text did not match. Outcome: both right.
@@ -237,7 +233,6 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-26 16:51, 55, iteration 4, final pictures. In the codex he was tiny and off centre; no test saw it. Root cause: to measure his cloak I computed its
   outline a second time, and three.js then counts every way the cloth can bend. Retry: the outline the cloth kit had taken; a test that no bend swells his
   outline. Outcome: he fills the frame; the same four groups pass.
-
 - 2026-12-26 17:02, 56, iteration 1, first pictures. The wing cases were not there, only their thorns; the head was in the sand; the palest reds were salmon. Root cause:
   the cut that hollows them had its sign reversed, so all but the middle was cut away; the habit of digging lowered the head too far; reds come out
   lighter than painted. Retry: the sign put right, a shallower dig, darker reds. Outcome: a horned beetle.
@@ -254,7 +249,6 @@ after pictures sent to the owner. They go live once all ten are done.
   why. Outcome: 22/22, 53/53, 59/59, 3/3.
 - 2026-12-26 17:12, 56, iteration 5, films of its habits. Exact error: "ls: cannot access 'fh30/tusk*': No such file or directory". Root cause: a relative path in my command. Retry: the
   whole path. Outcome: filmed.
-
 - 2026-12-26 17:12, 57, iteration 1, films of the old one. Exact error: "TypeError: undefined is not iterable". Root cause: the studio calls his attacks `skill:gore`, not
   `gore`. Retry: those names. Outcome: filmed.
 - 2026-12-26 17:24, 57, iteration 1, triangles. 284932 against 178000. Root cause: every lock of hair and mottled patch cut fine, also where nobody looks. Retry, 17:28 to
@@ -271,7 +265,6 @@ after pictures sent to the owner. They go live once all ten are done.
   missed their turn and were twisted. Retry: the changes to `footfall.js` above. Outcome: no slide.
 - 2026-12-26 17:40, 57, iteration 5, his tests. Exact error: "charge: -0.22 m from the floor". Root cause: as he sets off his body comes down faster than his head is lifted. Retry: the
   head goes by how fast he is coming down. Outcome: 7/7.
-
 - 2026-12-26 17:48, 58, iteration 1, counting triangles. Exact error: "TypeError: Cannot read properties of undefined (reading 'position')". Root cause: my script read a joint as one
   geometry; it is a solid and a glowing one. Retry: both are counted. Outcome: counted.
 - 2026-12-26 17:54, 58, iteration 1, pictures. The fire was pale grey, the ears were reddish sticks, the whole nose was black, the chain was one lump and the rag looked like more ribs. Root
@@ -284,6 +277,10 @@ after pictures sent to the owner. They go live once all ten are done.
   1 cm. Outcome: 6/6.
 - 2026-12-26 18:00, 58, iteration 3, `limb-joints`. Exact error: "Cannot read properties of undefined (reading 'legs')". Root cause: Varkarn (57) still had a line among the old jointed rigs,
   though his new body has its own joints; that test was not among the ones I ran for him. Retry: the line is gone, and `limb-joints` is run for each monster from now on. Outcome: passes.
+- 2026-12-26 18:08, 58, iteration 4, its tests, run again as I committed. Exact error: "The expression evaluated to a falsy value: assert.ok(Math.hypot(at(p.lamp).x - at(p.lamp, -0.25).x,
+  at(p.lamp).z - at(p.lamp, -0.25).z) < 0.06)", in 3 runs of 7. The commit a5d93872 was pushed with it, as the command did not stop at a failed test. Root cause: what a monster does when left alone
+  goes by World 1's clock, and the test ran on the real one, so it depended on the time of day whether the hound stood still. Retry: the test has its own clock, which goes on with the
+  frames, and watches a whole minute. From now on the commit runs only if the tests pass. Outcome: 6/6 at twelve different times, with this ten's other model tests (61/61 each time).
 
 ## Checks
 
@@ -293,7 +290,8 @@ after pictures sent to the owner. They go live once all ten are done.
 - 55, 2026-12-26 16:54: four groups 74/74, 59/59, 58/58, 3/3; `npm run build` passes; photographed in the hall, no console errors.
 - 56, 2026-12-26 17:14: four groups 22/22, 53/53, 59/59, 3/3; `npm run build` passes; photographed in the burrow, no console errors.
 - 57, 2026-12-26 17:42: four groups 29/29, 233/233, 60/60, 154/154 (every monster's walk, as `footfall.js` changed); `npm run build` passes; photographed in his vault.
-- 58, 2026-12-26 18:06: four groups 35/35, 213/213, 61/61, 157/157, and `limb-joints` passes; `npm run build` passes; photographed in the barrow.
+- 58, 2026-12-26 18:06: four groups 35/35, 213/213, 61/61, 157/157, and `limb-joints` passes; `npm run build` passes; photographed in the barrow. 18:10: `gloamhound-model`
+  with its own clock 6/6 at twelve times.
 
 ## Release
 
