@@ -125,7 +125,7 @@ test('round 2: the aerie has its own storm light, painted ground and far lightni
   // The floor is drawn a finger above the height a hunter walks at and under every telegraph (0.1 above the ground).
   const land = readFileSync(new URL('../src/world/skyrendLand.js', import.meta.url), 'utf8');
   assert.match(land, /'skyrend-painted-ground'/);
-  assert.match(land, /p\[1\] \+ 0\.02/);
+  assert.match(readFileSync(new URL('../src/world/easedLand.js', import.meta.url), 'utf8'), /p\[1\] \+ 0\.02/);
   // Far lightning, the cloud sea and the feathers on the wind are functions of the shared clock, not of the frame.
   assert.match(src, /const Tw = worldSeconds\(\);/);
   assert.match(src, /const farSlot = Math\.floor\(Tw \/ 3\.7\);/);

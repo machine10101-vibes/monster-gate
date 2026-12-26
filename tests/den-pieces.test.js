@@ -57,6 +57,32 @@ const DENS = {
       buildStubble: [[1], [2], [3]], buildScarecrow: [[1]],
     },
   },
+  foldProps: {
+    pieces: {
+      buildEyeStone: [[1, 7], [2, 8.6], [3, 10.5]], buildPaintedWall: [[1], [2]], buildBoulderHeap: [[1], [2]], buildBoulder: [[1], [2], [3]], buildHurdle: [[1], [2]], buildTrough: [[1]],
+      buildGiantRam: [[1], [2]], buildStraw: [[1], [2]], buildFleeces: [[1], [2]], buildBoneHeap: [[1], [2]], buildTitanRibs: [[3]], buildMeatRack: [[1], [2]], buildCauldron: [[1]],
+      buildHideFrame: [[1], [2]], buildSkullTotem: [[1], [2, 7.6]], buildLootHeap: [[1], [2]], buildFirePit: [[1], [2]], buildGreatTorch: [[1], [2]], buildGiantClub: [[1], [2]],
+      buildGiantBed: [[1]], buildButcherBlock: [[1]], buildFootprint: [[1], [2]], buildGatePost: [[1], [2]], buildFoldOutcrop: [[1], [2], [3], [4], [5], [6]], buildCreepers: [[1], [2], [3]],
+      buildRolledStone: [[4.4]], buildKingSeat: [[]], buildGreatHearth: [[]], buildGreatSpit: [[]],
+    },
+  },
+  emberProps: {
+    pieces: {
+      buildPoolRim: [[1], [2]], buildVent: [[1], [2, 2.3]], buildAshHeap: [[1], [2], [3]], buildObsidian: [[1], [2, 5.6], [3, 3.4]], buildBasalt: [[1, 5.4], [2, 7.4], [3, 9.4], [4, 12], [5, 14]],
+      buildSmokers: [[1], [2]], buildCinders: [[1], [2], [3]], buildGlassTree: [[1], [2]], buildBrimstone: [[1], [2, 32], [3, 18]], buildCharredRibs: [[4]], buildGibbet: [[1]],
+      buildMonolith: [[1, 7], [2, 9], [3, 11], [4, 13]], buildBrazier: [[1]], buildAnvil: [[1]], buildChains: [[1], [2], [3]], buildEmberOutcrop: [[1], [2], [3], [4], [5], [6]],
+      buildWardHorn: [[1]], buildWardSkull: [[1]], buildCrucible: [[]], buildSlagChute: [[1], [2]],
+    },
+  },
+  fenProps: {
+    pieces: {
+      buildBoardwalk: [[1], [2], [3]], buildLanternPost: [[1], [2], [3], [4]], buildRootArch: [[1], [2]], buildRootColumn: [[1], [2]], buildVaultRoot: [[1], [2]], buildDrownedTree: [[1], [2], [3]],
+      buildStump: [[1], [2]], buildSnag: [[1], [2], [3]], buildReedClump: [[1], [2, 1.2], [3, 0.8], [4, 1.1], [7, 1.3]], buildFoxfire: [[1], [2], [3]], buildFloatLantern: [[1], [2]],
+      buildLilyRaft: [[1], [2], [3], [4], [5], [6]], buildEelTrap: [[1], [2], [3]], buildHummock: [[1], [2], [3], [4]], buildSedge: [[1], [2], [3]], buildLipMoss: [[1], [2], [3], [4]],
+      buildBankRoot: [[1], [2], [3], [4]], buildBrackets: [[1], [2]], buildTurves: [[1], [2], [3]], buildTurfStack: [[1], [2]],
+      buildSunken: [['punt', 1], ['ribs', 2], ['roots', 3]], buildWreck: [[]], buildShrine: [[]], buildMirePool: [[4.6, 901], [2.4, 902], [2, 903], [1.7, 904], [1.5, 905]],
+    },
+  },
 };
 
 for (const [file, { pieces, loose }] of Object.entries(DENS)) {

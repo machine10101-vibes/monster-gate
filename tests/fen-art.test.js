@@ -126,8 +126,8 @@ test('round 2: the banks, the water and the light are dressed without telling th
   // The landing's floor is the height it was: the boards are laid on it, not built into it.
   assert.match(den, /if \(dry\[i\]\) \{[^}]*h = FLOOR \+ 0\.3 \+ n \* 0\.08;/);
   assert.doesNotMatch(den, /if \(boards\(x, z\)\) \{\s*h = /);
-  // The bank dressing is merged into the den's bands (one mesh a band), not one mesh a root.
-  assert.match(den, /name = 'quagmaw-banks'/);
+  // The bank dressing is drawn as instances in the den's bands, not one mesh a root.
+  assert.match(den, /name: 'quagmaw-banks'/);
   // No light is added that the renderer must work out each frame, and the light the den asks of the sky is still
   // one object, handed over once a frame.
   assert.doesNotMatch(den, /new THREE\.(PointLight|SpotLight|DirectionalLight|HemisphereLight|AmbientLight)/);
@@ -136,7 +136,10 @@ test('round 2: the banks, the water and the light are dressed without telling th
   // Nothing reads the group round 1 took out.
   for (const f of ['../src/world/quagmawDen.js', '../src/entities/quagmawAI.js', '../src/entities/boglingAI.js', '../src/entities/quagmawFenAI.js', '../src/main.js']) assert.doesNotMatch(src(f), /quagmaw-vault-root/, f);
   // The water's shader still only raises what cannot be negative.
-  for (const m of den.matchAll(/pow\(([^;]*?),\s*[\d.]+\)/g)) assert.match(m[1], /^(max|clamp)\(/, `pow base guarded: ${m[0]}`);
+  const water = src('../src/world/fenLand.js');
+  assert.match(water, /pow\(/);
+  assert.doesNotMatch(water, /Math\.random/);
+  for (const m of water.matchAll(/pow\(([^;]*?),\s*[\d.]+\)/g)) assert.match(m[1], /^(max|clamp)\(/, `pow base guarded: ${m[0]}`);
 });
 
 test('what stands over a den steps aside only while it is in the camera\'s way', async () => {
