@@ -37,4 +37,10 @@ All times UTC on 26 December 2026; task: this one.
 
 ## Release
 
-Not merged and not deployed. It needs the site and World 1.
+Live. Times UTC on 26 December 2026.
+- Pull request 948 was squash-merged at 06:27 as `6c14d5ee`, after its checks (the whole suite included) passed on the merged code.
+- After main was merged in, `PART=calls` was run again. It failed once (`inside: false`) because it measured the notice while that was still sliding in; the check now waits for it. Run again: all steps passed.
+- Site: "Build and publish GitHub Pages" succeeded for `6c14d5ee`.
+- World 1: `/healthz` answers with build `6c14d5ee5158`. It went live at 06:35 by a deploy that this session did not start (`dep-dcnlvdkipgvc73d06ovg`); this session's own (`dep-dcnm6v68bjmc73ftq4u0`, live 06:51) put the same code there again, with nobody online. "World 1 production verification" succeeded.
+- These deploys also brought World 1 what was on main before it: #946 (PvP combat) and #950 (one level for each instance).
+- The notice was not tried on the live server.
