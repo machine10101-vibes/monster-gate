@@ -1,7 +1,9 @@
 import { RNG, hash3, shade, mix, clamp } from '../engine/voxel.js';
-import { J, smooth, leafColor } from './models.js';
+import { J, leafColor } from './models.js';
 import { Sprout, join } from './plantKit.js';
 import * as K from './treeKit.js';
+import { grown as skinOf } from './grownMesh.js';
+import { conifer, crown, sprays, stem } from './coniferKit.js';
 
 /**
  * Voxel trees for the woodcutting types that had no model of their own.
@@ -286,56 +288,49 @@ function growCap(s, seed, rng) {
   return { layers: [T, F], S, G };
 }
 
-/** Stormcrown: a tall dark conifer, its boughs in whorls, their tips alive with charge, and a split, lit crown where the lightning comes down. */
+/** Stormcrown: a tall dark conifer, its boughs in whorls, their tips alive with charge, and a seam of light down the stem where the lightning went to ground. */
 function growCone(s, seed, rng) {
   const H = 8;
   const R0 = 1.7;
   const th = s.h * U;
   const tr = s.r * U;
-  const T = K.layer(U, -0.75, 0.75, 0, th + 0.9, -0.75, 0.75);
-  const F = K.layer(0.25, -R0 - 0.625, R0 + 0.625, 1.25, H, -R0 - 0.625, R0 + 0.625);
-  const bark = barkFn(s, seed);
-  // The stem is modelled finely where it shows; inside the crown one column of the coarse grid carries it on.
-  K.tube(T, [[0, 0, 0], [0, th + 0.9, 0]], (t) => tr - 0.08 * t + Math.max(0, 0.12 - t) * 0.6, bark);
-  K.tube(F, [[0, th + 0.6, 0], [0, H - 0.5, 0]], 0.1, (x, y, z) => J(s.dark, x, y, z, seed, 0.06));
-  K.roots(T, rng, { n: 5, r: tr, reach: 0.55, rise: 0.3, col: bark });
-  for (let i = 0; i < 3; i++) {
-    const a = rng.range(0, Math.PI * 2);
-    const y = 0.8 + i * 0.45 + rng.range(0, 0.15);
-    K.tube(T, [[Math.cos(a) * 0.1, y, Math.sin(a) * 0.1], [Math.cos(a) * 0.46, y + 0.08, Math.sin(a) * 0.46]], 0.05, shade(s.dark, 0.85));
-  }
-  // The lightning scar: a seam of light down one side of the stem.
+  const S = conifer();
+  const G = conifer();
+  stem(S, { top: H - 0.2, r: tr * 0.92, bark: { base: s.bark, dark: s.dark, light: s.light ?? shade(s.bark, 1.3) }, seed, n: 5, bare: th, stubs: 3, lean: 0.08 });
+  // The lightning scar: a jagged seam of light that winds down the stem.
   const sa = rng.range(0, Math.PI * 2);
-  for (let y = 0.5; y < th + 0.5; y += U) {
-    const r = tr - 0.08 * (y / (th + 0.9)) + 0.03;
-    if (hash3(Math.round(y * 8), seed, 0, 9) > 0.3) K.put(T, Math.cos(sa + y * 0.5) * r, y, Math.sin(sa + y * 0.5) * r, s.glow.c, true);
+  const seam = Array.from({ length: 9 }, (_, i) => {
+    const y = 0.35 + (i / 8) * (th + 0.25);
+    const r = tr * 0.92 * (1 - 0.86 * (y / H)) + Math.max(0, 0.13 - y / H) * tr * 3.2 + 0.004;
+    const a = sa + y * 0.4 + (hash3(i, seed, 0, 9) - 0.5) * 0.5;
+    return [Math.cos(a), y, Math.sin(a), r];
+  });
+  for (let i = 0; i < 8; i++) {
+    const [p, q] = [seam[i], seam[i + 1]];
+    const w = 0.026 + hash3(i, seed, 1, 9) * 0.02;
+    const at = (v, e) => [v[0] * v[3] - v[2] * e, v[1], v[2] * v[3] + v[0] * e];
+    G.poly([at(p, w), at(p, -w), at(q, -w * 0.7), at(q, w * 0.7)], [p[0], 0, p[2]], s.glow.c, [1, 1, 1, 1]);
   }
-  const n = 10;
+  const n = 11;
   const tiers = [];
   for (let k = 0; k < n; k++) {
     const f = k / (n - 1);
-    const r = (R0 - 0.3) * (1 - f) ** 0.72 * rng.range(0.94, 1.05) + 0.3;
-    tiers.push({ y: th + 0.5 + (H - 0.4 - th - 0.5) * f ** 0.9, r, droop: 0.14 + r * 0.3 });
+    const r = (R0 - 0.28) * (1 - f) ** 0.74 * rng.range(0.94, 1.06) + 0.3;
+    tiers.push({ y: th + 0.5 + (H - 0.34 - th - 0.5) * f ** 0.92, r, droop: 0.12 + r * 0.36 });
   }
-  tiers.push({ y: H - 0.1, r: 0.1, droop: 0 });
-  K.whorls(
-    F, tiers,
-    (x, y, z, k, e, top) => {
-      let c = s.leaves[Math.floor(hash3(x >> 1, k, z >> 1, seed + 3) * 4)];
-      c = mix(c, s.leaves[3], (k / n) * 0.3);
-      c = shade(c, (top ? 1.06 : 0.7) * (0.8 + e * 0.26));
-      if (e > 0.82) c = mix(c, 0x8fd0e0, 0.1);
-      return J(c, x, y, z, seed, 0.05);
-    },
-    { seed, lobes: 7, notch: 0.26, thick: 1.2, rag: 0.15 }
-  );
+  tiers.push({ y: H, r: 0.1, droop: 0 });
+  const tone = (k, f, t, e, q, luck) => {
+    const c = mix(s.leaves[Math.floor(luck * 3.99)], s.leaves[3], f * 0.3);
+    return shade(mix(c, 0x8fd0e0, clamp((t - 0.6) * 0.6, 0, 0.24)), 0.78 + t * 0.36 + (q % 2) * 0.05);
+  };
+  const boughs = crown(S, tiers, { seed, tone, heart: shade(s.leaves[0], 0.5) });
+  sprays(S, boughs, seed, (b, h) => mix(s.leaves[3], 0x8fd0e0, h * 0.7), { per: 3 });
   // Charge gathers on the bough tips, more of it toward the crown.
-  K.dress(F, (x, y, z) => {
-    const d = Math.hypot(K.wx(F, x), K.wz(F, z));
-    const g = (K.wy(F, y) - th) / (H - th);
-    return d > 0.5 && !F.m.has(x, y + 1, z) && hash3(x, y, z, seed + 77) < s.glow.p * (0.5 + g * 2.2) ? s.glow.c : null;
-  }, true);
-  return { layers: [T, F], S: K.boughTips(F, tiers, { seed, lobes: 7, len: 0.46, w: 0.24 }) };
+  boughs.forEach((b, i) => {
+    if (hash3(i, 7, seed, 77) > s.glow.p * (1.6 + (b.k / n) * 5)) return;
+    G.prism(b.on(0.96), [Math.cos(b.yaw) * 0.8, 0.45, Math.sin(b.yaw) * 0.8], 0.2, 0.05, s.glow.c, { sides: 4, turn: i, shoulder: 0.45, neck: 0.9, tip: 0xffffff, foot: 0.95 });
+  });
+  return { layers: [], S, G };
 }
 
 /** Crystalheart: a pale, veined stem whose boughs end in clusters of cut crystal instead of leaves, round one tall spire. */
@@ -412,7 +407,7 @@ export function buildTree(type, seed = 1) {
   else if (s.style === 'sparse') grown = growSparse(type, s, seed, rng);
   else grown = growDome(type, s, seed, rng);
   const { layers, S, G } = grown;
-  const parts = join([...smooth(layers.map(K.entry), 14), ...(S && !S.empty ? [S.part()] : []), ...(G && !G.empty ? [G.part('glow')] : [])]);
+  const parts = join([...skinOf(layers.map(K.entry), [s.dark]), ...(S && !S.empty ? [S.part()] : []), ...(G && !G.empty ? [G.part('glow')] : [])]);
   parts.treeType = type;
   return parts;
 }
@@ -450,7 +445,7 @@ export function buildWorldheart(seed = 1) {
     col: (t, h) => shade(mix(pal[h > 0.5 ? 1 : 0], pal[2], t), 0.92 + h * 0.16),
     end: (h, x, y, z, a) => G.prism([x, y + 0.05, z], [0, -1, 0], 0.42, 0.1, 0xfff2b0, { sides: 5, turn: a }),
   });
-  const parts = join([...smooth([K.entry(T), K.entry(F)], 14), S.part(), G.part('glow')]);
+  const parts = join([...skinOf([K.entry(T), K.entry(F)]), S.part(), G.part('glow')]);
   parts.treeType = 'worldheart';
   return parts;
 }

@@ -1,9 +1,12 @@
-import { VoxelModel, RNG, hash3, jitter, mix, shade } from '../engine/voxel.js';
-import { smooth, J } from './models.js';
+import { VoxelModel, RNG, clamp, hash3, jitter, mix, shade } from '../engine/voxel.js';
+import { J } from './models.js';
 import { Sprout, fade, join } from './plantKit.js';
 import { Cutter, arc, lerp3, outline, partsOf } from './cutKit.js';
 import { BONES, longBone, ribCage, skull } from './boneKit.js';
 import * as K from './treeKit.js';
+import { grownAll } from './grownMesh.js';
+import { conifer, crown, sprays, stem } from './coniferKit.js';
+import { SKIN } from './joinery.js';
 import { fieldRock } from './rockSculpt.js';
 import { buildDrift } from './driftModel.js';
 
@@ -58,8 +61,8 @@ function prism(m, bx, by, bz, dx, dy, dz, len, r0, colorFn, glowTip = true) {
 const FROST_BARK = { base: 0x6c4e38, dark: 0x4a3427, light: 0x886750 };
 
 /**
- * A frost pine: a tall bare stem with snapped stubs, then whorls of drooping boughs with snow lying
- * along the top of every one and icicles let down from their tips.
+ * A frost pine: a tall bare stem with snapped stubs, snow banked round its foot, then whorls of drooping boughs with snow
+ * lying along almost every one and icicles let down from their tips.
  */
 export function buildFrostPine(seed, tiers = 5, r0 = 6) {
   const rng = new RNG(seed * 131 + 7);
@@ -67,42 +70,26 @@ export function buildFrostPine(seed, tiers = 5, r0 = 6) {
   const y0 = (trunkH * 2 + 0.9) * 0.25;
   const H = y0 + (tiers * 2 + 5) * 0.25;
   const R0 = (r0 + 0.5) * 0.25;
-  const T = K.layer(0.125, -0.75, 0.75, 0, y0 + 0.75, -0.75, 0.75);
-  const F = K.layer(0.25, -R0 - 0.625, R0 + 0.625, 0.5, H, -R0 - 0.625, R0 + 0.625);
-  const bark = K.barkOf({ ...FROST_BARK, seed, run: 6, furrow: 0.38, foot: 4 });
-  // The stem is modelled finely where it shows; inside the crown one column of the coarse grid carries it on.
-  K.tube(T, [[0, 0, 0], [0, y0 + 0.75, 0]], (t) => 0.235 - 0.09 * t + Math.max(0, 0.1 - t) * 0.9, bark);
-  K.tube(F, [[0, y0 + 0.5, 0], [0, H - 0.5, 0]], 0.1, (x, y, z) => J(FROST_BARK.dark, x, y, z, seed, 0.06));
-  K.roots(T, rng, { n: rng.int(4, 5), r: 0.24, reach: 0.5, rise: 0.26, col: bark });
-  for (let i = 0; i < 3; i++) {
-    const a = rng.range(0, Math.PI * 2);
-    const y = 0.5 + (i / 3) * (y0 - 0.5) + rng.range(0, 0.1);
-    K.tube(T, [[Math.cos(a) * 0.1, y, Math.sin(a) * 0.1], [Math.cos(a) * 0.44, y + 0.07, Math.sin(a) * 0.44]], 0.05, shade(FROST_BARK.dark, 0.9));
-  }
-  // Snow banked against the foot of the stem and lying on the stubs.
-  K.cap(T, (x, y, z) => snowCol(x, y, z, seed), (x, y, z) => y < 3 || (Math.abs(K.wx(T, x)) > 0.2 || Math.abs(K.wz(T, z)) > 0.2 ? hash3(x, y, z, seed + 4) > 0.3 : false), { raise: true });
+  const S = conifer();
+  stem(S, { top: H - 0.2, r: 0.2, bark: FROST_BARK, seed, n: rng.int(4, 5), bare: y0 + 0.2, stubs: 3, lean: 0.06 });
+  S.of(SKIN.STONE).mound(0.06, 0.04, 0.5, 0.2, [0xdfeaf8, 0xf4f8ff, 0xffffff], { seed, rings: 3, sides: 10 });
   const n = tiers + 1;
   const list = [];
   for (let k = 0; k < n; k++) {
     const f = k / (n - 1);
-    const r = (R0 - 0.3) * (1 - f) ** 0.9 * rng.range(0.94, 1.05) + 0.3;
-    list.push({ y: y0 + 0.45 + (H - 0.36 - y0 - 0.45) * f ** 0.88, r, droop: 0.14 + r * 0.24 });
+    const r = (R0 - 0.26) * (1 - f) ** 0.92 * rng.range(0.94, 1.06) + 0.3;
+    list.push({ y: y0 + 0.42 + (H - 0.3 - y0 - 0.42) * f ** 0.9, r, droop: 0.12 + r * 0.32 });
   }
-  list.push({ y: H - 0.1, r: 0.1, droop: 0 });
-  K.whorls(
-    F, list,
-    (x, y, z, k, e, top) => {
-      let col = FROST_G[Math.floor(hash3(x >> 1, k, z >> 1, seed + 3) * FROST_G.length)];
-      col = shade(col, (top ? 1.02 : 0.72) * (0.82 + e * 0.22));
-      // Snow lies in drifts along the boughs, thinning to bare needles at their tips.
-      if (top && e < 0.96 && hash3(x >> 1, k, z >> 1, seed + 5) > 0.16 + e * 0.3) col = snowCol(x, y, z, seed);
-      return J(col, x, y, z, seed, 0.04);
-    },
-    { seed, lobes: 6, notch: 0.26, thick: 1.0, rag: 0.1 }
-  );
-  const S = K.boughTips(F, list, { seed, lobes: 6, len: 0.42, w: 0.27, bright: 1.08 });
-  K.icicles(F, rng, { count: 6 + tiers, rMin: R0 * 0.3, rMax: R0, out: S });
-  return join([...smooth([K.entry(T), K.entry(F)], 14), S.part()]);
+  list.push({ y: H, r: 0.1, droop: 0 });
+  const tone = (k, f, t, s, q, luck) => shade(mix(FROST_G[Math.floor(luck * 3.99)], 0x6ab8a0, clamp((t - 0.5) * 0.5, 0, 0.25)), 0.82 + t * 0.3 + (q % 2) * 0.05);
+  const boughs = crown(S, list, { seed, tone, heart: 0x123430, snow: (k, i) => hash3(i, k, seed, 5) > 0.1 });
+  sprays(S, boughs, seed, (b, h) => mix(0x3a8a72, b.snow ? 0xd8eef8 : 0x86c8b0, h), { per: 3 });
+  // Icicles under the lower boughs' ends.
+  boughs.forEach((b, i) => {
+    if (b.k > 2 || hash3(i, 3, seed, 6) < 0.45) return;
+    S.of(SKIN.ICE).prism(b.on(0.8 + hash3(i, 5, seed, 6) * 0.16, i % 2 ? 0.55 : -0.55), [0, -1, 0], 0.16 + hash3(i, 4, seed, 6) * 0.26, 0.028, 0xc4e8fc, { sides: 4, turn: i, shoulder: 0.2, neck: 0.85, tip: 0xffffff, foot: 0.9 });
+  });
+  return [S.part()];
 }
 
 /** A bare snag. `snow` caps its limbs (the arctic); without it `wood` sets the bark, e.g. sun-bleached in the desert. */
@@ -141,7 +128,7 @@ export function buildDeadTree(seed, snow = true, wood = 0x5a4a42) {
       S.leaf({ at: [q[0] + Math.cos(a) * 0.2, q[1] + 0.2, q[2] + Math.sin(a) * 0.2], yaw: a, up: -0.9, down: -1.5, len: 0.46, w: [0.1, 0.08, 0.05], color: fade(shade(wood, 0.8), shade(wood, 1.1)) });
     }
   }
-  return join([...smooth([K.entry(L)], 14), S.part()]);
+  return join([...grownAll([K.entry(L)]), S.part()]);
 }
 
 /** A holly bush under snow: heaped green leaf with a white cap slumped over each heap, stiff leaves pushing out through it, and red berries in threes. */
@@ -172,7 +159,7 @@ export function buildFrostBush(seed) {
       S.add(p[0] + Math.cos(b) * 0.045, p[2] + Math.sin(b) * 0.045, p[1] - 0.04 + (k % 2) * 0.04, p[1] + 0.05 + (k % 2) * 0.04, 0.085, 0.085, k ? 0xd8313b : 0xf04a52, { yaw: b, foot: 0.78 });
     }
   }
-  return join([...smooth([K.entry(L)], 10), S.part()]);
+  return join([...grownAll([K.entry(L)]), S.part()]);
 }
 
 /** Frost flowers: blooms of clear blue ice on dark stems, standing up through a small drift. Their petals give a little light. */
@@ -196,7 +183,7 @@ export function buildFrostFlower(seed) {
       for (let k = 0; k < 3; k++) G.prism(top, [Math.cos(a + 0.5 + k * 2.09) * 0.5, 1, Math.sin(a + 0.5 + k * 2.09) * 0.5], l * 0.62, 0.026, 0xa8e4ff, { sides: 4, shoulder: 0.5, neck: 1.2, tip: 0xffffff, foot: 0.9 });
     } else G.prism(top, [Math.cos(a) * 0.2, 1, Math.sin(a) * 0.2], 0.16, 0.036, 0x8ad4fa, { sides: 5, shoulder: 0.5, neck: 1.2, tip: 0xffffff });
   }
-  return join([...smooth([[M, 0.125, 6, 0, 6]], 10), S.part(), G.part('glow')]);
+  return join([...grownAll([[M, 0.125, 6, 0, 6]]), S.part(), G.part('glow')]);
 }
 
 /* ---------------------------------- ice --------------------------------- */

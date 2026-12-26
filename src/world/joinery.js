@@ -185,7 +185,7 @@ export class Joiner extends Cutter {
     const base = this.p.length / 3;
     if (edges.length <= 4) {
       points.forEach((p, k) => put(p, k, edges));
-      for (let k = 1; k < m - 1; k++) this.i.push(base, base + k, base + k + 1);
+      for (let k = 1; k < m - 1; k++) (this.fine ? this.f : this.i).push(base, base + k, base + k + 1);
       return this;
     }
     // More worn sides than a face can tell: cut it like a cake, each slice with its own side.
@@ -202,7 +202,7 @@ export class Joiner extends Cutter {
       put(c, 0, e);
       put(points[k], 1, e);
       put(points[j], 2, e);
-      this.i.push(b, b + 1, b + 2);
+      (this.fine ? this.f : this.i).push(b, b + 1, b + 2);
       tones = o.t;
       uv = o.u;
       norms = o.n;
@@ -740,7 +740,10 @@ export class Joiner extends Cutter {
       g.setAttribute('aSkin', new THREE.Float32BufferAttribute(this.s, 3));
       g.setAttribute('aRim', new THREE.BufferAttribute(Int16Array.from(this.r, (v) => Math.round(v * 32767)), 4, true));
     }
-    g.setIndex(n > 65535 ? new THREE.BufferAttribute(Uint32Array.from(this.i), 1) : new THREE.BufferAttribute(Uint16Array.from(this.i), 1));
+    // The finest leaves come last: only plants near the hunter draw them (leafRing.js).
+    const order = this.f.length ? this.i.concat(this.f) : this.i;
+    g.setIndex(new THREE.BufferAttribute(n > 65535 ? Uint32Array.from(order) : Uint16Array.from(order), 1));
+    if (this.f.length) g.userData.core = this.i.length;
     g.computeBoundingSphere();
     g.computeBoundingBox();
     return { geo: g, kind };

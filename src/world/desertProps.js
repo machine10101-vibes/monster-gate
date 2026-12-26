@@ -1,5 +1,6 @@
 import { VoxelModel, RNG, mix, shade } from '../engine/voxel.js';
-import { smooth, buildTent, buildRock } from './models.js';
+import { grownAll } from './grownMesh.js';
+import { buildTent, buildRock } from './models.js';
 import { Sprout, join } from './plantKit.js';
 import { buildSculptedRock } from './rockSculpt.js';
 import { buildDeadTree } from './arcticModels.js';
@@ -80,7 +81,7 @@ function cactus(seed, arms, stout = false) {
       spines(c + ox, c + oz, 0, hgt + 1, ra, 8, 1, 2.4);
       dome(c + ox, c + oz, hgt, r + 0.5, 8, 1, 2);
     }
-    return join([...smooth([[M, vox, c, 0, c]], 12), S.part()]);
+    return join([...grownAll([[M, vox, c, 0, c]], { ease: 1 }), S.part()]);
   }
   const tall = 30 + (seed % 3) * 3;
   // The trunk: a flare where it roots, a slight belly a third of the way up, narrowing to the dome.
@@ -116,7 +117,7 @@ function cactus(seed, arms, stout = false) {
     spines(ex, ez, ey, ey + rise, ra, 8, i, 3.2);
     dome(ex, ez, ey + rise, r, 8, i, i % 2 === 0 ? 4 : 2);
   }
-  return join([...smooth([[M, vox, c, 0, c]], 12), S.part()]);
+  return join([...grownAll([[M, vox, c, 0, c]], { ease: 1 }), S.part()]);
 }
 
 /** Dry brush: a low tangle of bleached, forking twigs with sprays of small grey-green leaf that has not given up, and seed heads gone to straw. */

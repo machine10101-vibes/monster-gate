@@ -3,7 +3,7 @@ import { SKIN } from '../../joinery.js';
 import { candle } from '../../furnish.js';
 import { archPts, archRing } from '../../falenstineKit.js';
 import { Wall } from '../../houseKit.js';
-import { smooth } from '../../models.js';
+import { grownAll } from '../../grownMesh.js';
 import { join } from '../../plantKit.js';
 import * as T from '../../treeKit.js';
 import { bent, blanket, creeper, cushion, fern, GILT, landing, MOSS, pieces, polar, rubble, TAU, toadstool, trio, wrap } from '../pieceKit.js';
@@ -105,7 +105,7 @@ export function oldtree({ r }) {
   for (const e of ends) creeper(K, [e[0], e[1] - 0.2, e[2]], [Math.cos(e[0]), 0, Math.sin(e[0])], 1.4, { seed: Math.round(e[0] * 9), size: 0.15 });
   K.of();
   for (let q = 0; q < 6; q++) toadstool(K, polar(q * 1.05 + 0.6, r * 0.93, 0), 0.16 + (q % 3) * 0.05, 0.09 + (q % 2) * 0.03, { seed: q });
-  return join([...pieces(K, G), ...smooth([T.entry(F)]), S.part()]);
+  return join([...pieces(K, G), ...grownAll([T.entry(F)]), S.part()]);
 }
 
 /** A length of wall with its top gone: carved serpents along it, a window, and the jungle well into all of it. */

@@ -1,5 +1,5 @@
 import { RNG, hash3, jitter, mix, shade } from '../engine/voxel.js';
-import { smooth } from './models.js';
+import { grownAll } from './grownMesh.js';
 import { Cutter, lerp3, outline, partsOf } from './cutKit.js';
 import { BONES, longBone, ribCage, skull } from './boneKit.js';
 import { Sprout, fade, join } from './plantKit.js';
@@ -42,7 +42,7 @@ export function buildAshTree(seed) {
     color: 0x3a322e, len: 0.72, r: 0.045,
     bud: (p, i) => hash3(i, seed, 0, 12) > 0.9 && G.prism([p[0], p[1] - 0.05, p[2]], [0, 1, 0], 0.13, 0.035, i % 2 ? 0xff5a14 : 0xff8a2a, { sides: 4, turn: i, tip: 0xffe08a }),
   });
-  return join([...smooth([K.entry(L)], 14), S.part(), G.part('glow')]);
+  return join([...grownAll([K.entry(L)]), S.part(), G.part('glow')]);
 }
 
 /** A thorn bush: charred canes that arch over one another out of a knot of root, set with long pale-tipped thorns, a few ember berries still alight. */

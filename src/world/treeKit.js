@@ -239,49 +239,6 @@ export function cap(L, col, where, { raise = false } = {}) {
 }
 
 /**
- * The boughs of a conifer: whorled tiers that leave the trunk high and droop to their tips, each tier
- * a star of separate boughs with gaps between them, so the trunk and the dark heart of the tree show
- * between the tiers. `tiers` is a list of `{ y, r, droop }` in world units; `col(x, y, z, k, e, top)`
- * colours a voxel of tier `k`, `e` running 0 at the trunk to 1 at the bough tips, `top` true on the
- * upper face of a bough.
- */
-export function whorls(L, tiers, col, { cx = 0, cz = 0, seed = 1, lobes = 6, notch = 0.4, thick = 1.25, rag = 0.7 } = {}) {
-  const s = L.s;
-  const m = L.m;
-  tiers.forEach((T, k) => {
-    const n = lobes + ((k + seed) % 2);
-    const phase = hash3(k, seed, 3, 77) * Math.PI * 2;
-    const y0 = vy(L, T.y - T.droop - s * 2);
-    const y1 = vy(L, T.y + s);
-    const x0 = vx(L, cx - T.r - s);
-    const x1 = vx(L, cx + T.r + s);
-    const z0 = vz(L, cz - T.r - s);
-    const z1 = vz(L, cz + T.r + s);
-    for (let z = z0; z <= z1; z++)
-      for (let x = x0; x <= x1; x++) {
-        const dx = wx(L, x) - cx;
-        const dz = wz(L, z) - cz;
-        const d = Math.hypot(dx, dz);
-        const ang = Math.atan2(dz, dx);
-        // Each bough of the whorl is its own length, so no two tiers make the same star.
-        const lobe = 0.5 + 0.5 * Math.cos(n * (ang - phase));
-        const which = flo(((ang - phase) / (Math.PI * 2)) * n + 0.5 + n * 4) % n;
-        const reach = T.r * (1 - notch + notch * lobe ** 0.7) * (0.86 + 0.2 * hash3(which, k, seed, 78)) + (hash3(x, k, z, seed + 79) - 0.5) * s * rag;
-        if (d > reach) continue;
-        const e = d / Math.max(reach, 1e-3);
-        const top = T.y - T.droop * (d / T.r) ** 1.5;
-        const th = s * (thick + (1 - e) * 0.7);
-        for (let y = y0; y <= y1; y++) {
-          const yy = wy(L, y);
-          if (yy > top + s * 0.5 || yy < top + s * 0.5 - th) continue;
-          const c = col(x, y, z, k, e, yy > top - s * 0.5);
-          if (c !== null && c !== undefined) m.set(x, y, z, c);
-        }
-      }
-  });
-}
-
-/**
  * Leaves that stand out of a crown, so its edge is leaves and not cubes. Each lies on one of `masses` where it meets the
  * air, takes the colour of the voxel it grows from (or `color`) and lifts it a little toward the sun, and hangs over the way leaves do.
  * `per` is how many leaves to a square world unit of crown, `len` and `w` their size, `droop` how far they bow over.
@@ -390,49 +347,6 @@ export function strands(L, rng, { count, rMin = 0, rMax, yMin, len, col, end = n
     }
     if (end) end(h, px, py, pz, a);
   }
-  return out;
-}
-
-/**
- * Needles at the ends of a conifer's boughs (see `whorls`, whose arguments these are): each bough draws out to a point
- * with a smaller spray to either side, in the colour of the voxel it grows from.
- */
-export function boughTips(L, tiers, { cx = 0, cz = 0, seed = 1, lobes = 6, len = 0.4, w = 0.26, bright = 1.12, min = 0.3, out = new Sprout() } = {}) {
-  out.fine = true;
-  tiers.forEach((T, k) => {
-    if (T.r < min) return;
-    const n = lobes + ((k + seed) % 2);
-    const phase = hash3(k, seed, 3, 77) * Math.PI * 2;
-    for (let i = 0; i < n; i++) {
-      const a = phase + (i / n) * Math.PI * 2;
-      const which = (i + n * 4) % n;
-      const r = T.r * (0.86 + 0.2 * hash3(which, k, seed, 78));
-      for (const [f, da, size] of [[1, 0, 1], [0.8, 0.34, 0.72], [0.8, -0.34, 0.72]]) {
-        let hit = 0;
-        let d = r * f + L.s * 0.6;
-        let y = 0;
-        for (; d > r * f * 0.6 && !hit; d -= L.s * 0.5) {
-          y = T.y - T.droop * (d / T.r) ** 1.5;
-          for (const dy of [0, -L.s, L.s]) {
-            hit = L.m.get(vx(L, cx + Math.cos(a + da) * d), vy(L, y + dy), vz(L, cz + Math.sin(a + da) * d));
-            if (hit) break;
-          }
-        }
-        if (!hit || hit & GLOW) continue;
-        const h = hash3(i, k, seed, 93 + da * 10);
-        const c = shade(hit & 0xffffff, bright * (0.94 + h * 0.12));
-        const slope = -Math.atan((1.5 * T.droop) / T.r) * 0.8;
-        const l = len * size * (0.85 + h * 0.3) * Math.min(1.25, 0.6 + T.r * 0.45);
-        out.leaf({ at: [cx + Math.cos(a + da) * (d - L.s * 0.1), y + L.s * 0.28, cz + Math.sin(a + da) * (d - L.s * 0.1)], yaw: a + da * 1.9, up: slope + 0.16, down: slope - 0.3, len: l, w: [w * size * 0.7, w * size * 1.05, w * size * 0.7], color: (t) => shade(c, 0.94 + t * 0.14), point: true });
-      }
-    }
-  });
-  out.fine = false;
-  // The leader: the year's new growth, standing out of the top.
-  const T = tiers[tiers.length - 1];
-  const top = L.m.sy - 1;
-  const tc = L.m.get(vx(L, cx), Math.min(top, vy(L, T.y)), vz(L, cz)) & 0xffffff;
-  if (tc) out.prism([cx, T.y, cz], [0, 1, 0], len * 1.15, L.s * 0.36, shade(tc, 1.05), { sides: 4, turn: 0.785, foot: 0.9 });
   return out;
 }
 

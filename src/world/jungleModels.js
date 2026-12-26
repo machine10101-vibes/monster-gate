@@ -1,5 +1,5 @@
 import { VoxelModel, RNG, hash3, mix, shade, clamp } from '../engine/voxel.js';
-import { greedyBuild } from '../engine/greedyMesh.js';
+import { grownAll } from './grownMesh.js';
 import { J } from './models.js';
 import * as K from './treeKit.js';
 import { Sprout, fade, join } from './plantKit.js';
@@ -21,7 +21,7 @@ const flo = Math.floor;
 const GLOW_F = 1 << 25;
 const WIN_F = 1 << 26;
 
-/** Per-key level of detail: k = fine voxels per coarse voxel, thr = min filled fraction, tol = colour merge tolerance. */
+/** Per-key level of detail: k = fine voxels per coarse voxel, thr = min filled fraction. */
 export const LODS = {
   palms: { k: 1 },
   palmsLean: { k: 1 },
@@ -32,8 +32,8 @@ export const LODS = {
   bananas: { k: 1 },
   bamboo: { k: 1 },
   mangrove: { k: 1 },
-  hibiscus: { k: 1, tol: 14 },
-  tropBush: { k: 1, tol: 14 },
+  hibiscus: { k: 1 },
+  tropBush: { k: 1 },
   mossRocks: { k: 2.5, thr: 0.3 },
   mossBoulders: { k: 2, thr: 0.3 },
   beachRocks: { k: 2.5, thr: 0.3 },
@@ -142,8 +142,7 @@ function bundle(entries) {
       oz = d.oz;
       sz = size * k;
     }
-    const g = greedyBuild(m, sz, ox, oy, oz, lod.tol ?? 10);
-    for (const kind of ['solid', 'glow', 'window']) if (g[kind]) parts.push({ geo: g[kind], kind });
+    parts.push(...grownAll([[m, sz, ox, oy, oz]]));
   }
   return parts;
 }

@@ -1,7 +1,7 @@
 import { hash3, mix, shade } from '../../engine/voxel.js';
 import { Joiner, SKIN, pieces } from '../joinery.js';
 import { flame } from '../furnish.js';
-import { smooth } from '../models.js';
+import { grownAll } from '../grownMesh.js';
 import { join } from '../plantKit.js';
 import * as T from '../treeKit.js';
 import { TAU, bent, fern, polar, trio, wrap } from './pieceKit.js';
@@ -151,5 +151,5 @@ export function canopy(seed) {
   masses.sort((a, b) => a.c[1] - b.c[1]);
   masses.forEach((M, k) => T.leafMass(F, ...M.c, M.rx, M.ry, M.rx, (x, y, z, v) => shade(mix(pal[0], pal[1], Math.max(0, Math.min(1, 0.4 + v * 0.42 + (hash3(x >> 1, y >> 1, z >> 1, seed) - 0.5) * 0.36))), v < -0.3 ? 0.78 : 1), seed * 10 + k));
   const S = T.leafSprays(F, masses, { seed, per: 0.6, len: 0.95, w: 0.55, droop: 1.1 });
-  return join([...pieces(K), ...smooth([T.entry(F)]), S.part()]);
+  return join([...pieces(K), ...grownAll([T.entry(F)]), S.part()]);
 }

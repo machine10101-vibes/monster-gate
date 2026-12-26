@@ -18,7 +18,7 @@ const TURNS = [0, 0.25, -0.25, 0.5, -0.5];
 
 const v = new THREE.Vector3();
 
-/** The tree's faces about waist height, as triangles around its foot. */
+/** The tree's faces from the ground to waist height (a cut slopes down through a thick trunk), as triangles around its foot. */
 function waistFaces(n) {
   const out = [];
   for (const r of n.refs || []) {
@@ -37,7 +37,7 @@ function waistFaces(n) {
     const count = idx ? idx.length : pos.count;
     for (let i = 0; i < count; i += 3) {
       const [a, b, c] = [0, 1, 2].map((k) => (idx ? idx[i + k] : i + k) * 3);
-      if (Math.min(p[a + 1], p[b + 1], p[c + 1]) > 1.1 || Math.max(p[a + 1], p[b + 1], p[c + 1]) < 0.5) continue;
+      if (Math.min(p[a + 1], p[b + 1], p[c + 1]) > 1.1 || Math.max(p[a + 1], p[b + 1], p[c + 1]) < 0) continue;
       const t = [new THREE.Vector3(p[a], p[a + 1], p[a + 2]), new THREE.Vector3(p[b], p[b + 1], p[b + 2]), new THREE.Vector3(p[c], p[c + 1], p[c + 2])];
       t.normal = new THREE.Vector3().subVectors(t[1], t[0]).cross(v.subVectors(t[2], t[0]));
       out.push(t);
@@ -50,8 +50,8 @@ const ray = new THREE.Ray();
 const hit = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 
-/** How badly the two cuts land from `d` off at angle `a` round the trunk: 0 when both bite with the head in sight. */
-function flaws(faces, a, d) {
+/** How badly the two cuts land from `d` off at angle `a` round a trunk up to `thick` through: 0 when both bite with the head in sight. */
+function flaws(faces, a, d, thick) {
   let bad = 0;
   for (const bit of BITS) {
     let bites = false;
@@ -71,7 +71,7 @@ function flaws(faces, a, d) {
         inside = t.normal.dot(ray.direction) > 0;
       }
       // Leaving wood before entering any: the back of the head is in it already.
-      if (inside && near < 1.5) sunk++;
+      if (inside && near < thick) sunk++;
       else if (near < HEAD + 0.03) bites = true;
     }
     bad += sunk > 1 ? 1 : bites ? 0 : 3;
@@ -85,14 +85,15 @@ export function chopStand(n, free = () => true) {
   const slim = AXE_REACH + (n.trunk ?? 0.2);
   const spot = (a, d) => ({ x: n.x + Math.sin(a) * d, z: n.z + Math.cos(a) * d });
   const faces = waistFaces(n);
+  const thick = Math.max(1.5, (n.trunk ?? 0.2) * 3);
   if (!faces.length) return spot(a0, Math.min(slim, Math.hypot(n.standX - n.x, n.standZ - n.z)));
   let best = spot(a0, slim);
   let least = Infinity;
   for (const turn of TURNS)
-    for (let back = 0; back < 1.05; back += 0.1) {
+    for (let back = 0; back < 1.05; back += 0.05) {
       const go = spot(a0 + turn, slim + back);
       if (!free(go.x, go.z)) continue;
-      const bad = flaws(faces, a0 + turn, slim + back);
+      const bad = flaws(faces, a0 + turn, slim + back, thick);
       if (bad < least) {
         least = bad;
         best = go;

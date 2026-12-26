@@ -3,6 +3,11 @@ import { fieldRock } from './rockSculpt.js';
 import { greedyBuild } from '../engine/greedyMesh.js';
 import { PX, Sprout, fade, join } from './plantKit.js';
 import * as K from './treeKit.js';
+import { grown, grownAll } from './grownMesh.js';
+import { Joiner, SKIN } from './joinery.js';
+import { limb } from './formKit.js';
+import { moss } from './nestKit.js';
+import { conifer, crown, sprays, stem } from './coniferKit.js';
 
 export { buildBeachFind, buildCrystal, buildDriftwood, buildShorePebbles } from './shoreModels.js';
 export { buildBigMushroom, buildMushroom } from './mushrooms.js';
@@ -33,9 +38,6 @@ export function bundle(entries, tol = 9) {
   }
   return parts;
 }
-
-/** The same, by the name the finely carved models know it by. */
-export const smooth = bundle;
 
 export function cyl(m, cx, cz, y0, y1, r, color, glow = false) {
   const R = Math.ceil(r) + 1;
@@ -90,58 +92,34 @@ export function leafColor(pal, x, y, z, seed, t, d = 0) {
 }
 
 const PINE_G = [0x1f6a43, 0x287a4a, 0x226040, 0x2f8a52];
-const PINE_BARK = { base: 0x7a5236, dark: 0x573722, light: 0x967050 };
+const PINE_BARK = { base: 0x7a5236, dark: 0x4c3020, light: 0xa07a56 };
 
 /**
- * A pine: a straight, tapering trunk with the bark showing below the crown and between the whorls,
- * a couple of dead stubs where old boughs broke off, and tier on tier of drooping boughs, each tier a
- * star of separate boughs, dark at the heart and bright with new growth at the tips.
+ * A pine: a tapering, furrowed stem that grips the ground, dead stubs where old boughs broke off, and whorl upon whorl of
+ * drooping fir boughs, dark at the heart and bright with new growth at the tips. `snow` lays snow along most of them.
  */
 export function buildPine(seed, snow = false) {
   const rng = new RNG(seed * 97 + 5);
   const R0 = rng.int(6, 7) * 0.25;
   const H = 3.8;
-  const T = K.layer(0.125, -0.75, 0.75, 0, 1.75, -0.75, 0.75);
-  // The crown's grid sits half a voxel off, so the trunk runs up the middle of a column and the tree ends in one tip.
-  const F = K.layer(0.25, -R0 - 0.625, R0 + 0.625, 0.25, H, -R0 - 0.625, R0 + 0.625);
-  const bark = K.barkOf({ ...PINE_BARK, seed, run: 6, furrow: 0.38, foot: 4 });
-  // The stem is modelled finely where it shows; inside the crown one column of the coarse grid carries it on.
-  K.tube(T, [[0, 0, 0], [0, 1.75, 0]], (t) => 0.225 - 0.09 * t + Math.max(0, 0.2 - t) * 0.45, bark);
-  K.tube(F, [[0, 1.5, 0], [0, H - 0.5, 0]], 0.1, (x, y, z) => J(PINE_BARK.dark, x, y, z, seed, 0.06));
-  K.roots(T, rng, { n: rng.int(4, 5), r: 0.24, reach: 0.5, rise: 0.26, col: bark });
-  // Dead stubs under the crown, where the lowest boughs were shaded out and snapped.
-  for (let i = 0; i < 2; i++) {
-    const a = rng.range(0, Math.PI * 2);
-    const y = 0.5 + i * 0.28 + rng.range(0, 0.1);
-    K.tube(T, [[Math.cos(a) * 0.1, y, Math.sin(a) * 0.1], [Math.cos(a) * 0.42, y + 0.06, Math.sin(a) * 0.42]], 0.05, shade(PINE_BARK.dark, 0.9));
-  }
-
+  const K = conifer();
+  stem(K, { top: H - 0.2, r: 0.2, bark: PINE_BARK, seed, n: rng.int(4, 5), bare: 1.05, lean: 0.04 });
   const n = 7;
   const tiers = [];
   for (let k = 0; k < n; k++) {
     const f = k / (n - 1);
-    const r = (R0 - 0.3) * (1 - f) ** 0.9 * rng.range(0.94, 1.05) + 0.3;
-    tiers.push({ y: 1.3 + (H - 0.36 - 1.3) * f ** 0.86, r, droop: 0.12 + r * 0.2 });
+    const r = (R0 - 0.26) * (1 - f) ** 0.92 * rng.range(0.94, 1.06) + 0.3;
+    tiers.push({ y: 1.24 + (H - 0.3 - 1.24) * f ** 0.88, r, droop: 0.1 + r * 0.26 });
   }
-  tiers.push({ y: H - 0.1, r: 0.1, droop: 0 });
-  const palette = PINE_G.map((p) => (rng.chance(0.5) ? p : shade(p, 0.95)));
-  K.whorls(
-    F, tiers,
-    (x, y, z, k, e, top) => {
-      const t = k / n;
-      let col = palette[Math.floor(hash3(x >> 1, k, z >> 1, seed + 3) * palette.length)];
-      col = mix(col, 0x3fa05a, t * 0.4);
-      // Each bough is lit along its top, shaded underneath and darkest where it leaves the trunk.
-      col = shade(col, (top ? 1.04 : 0.7) * (0.8 + e * 0.24));
-      if (e > 0.8) col = mix(col, 0x9ad06a, 0.2);
-      if (hash3(x, y, z, seed + 9) > 0.9) col = shade(col, 1.12);
-      if (snow && top && e < 0.93 && hash3(x, y, z, seed + 5) > 0.16) col = mix(col, 0xf2f8ff, 0.9);
-      return J(col, x, y, z, seed, 0.05);
-    },
-    { seed, lobes: 7, notch: 0.3, thick: 1.0, rag: 0.25 }
-  );
-  const S = K.boughTips(F, tiers, { seed, lobes: 7 });
-  return join([...smooth([K.entry(T), K.entry(F)], 14), S.part()]);
+  tiers.push({ y: H, r: 0.1, droop: 0 });
+  const palette = PINE_G.map((c) => shade(c, rng.range(0.94, 1.06)));
+  const tone = (k, f, t, s, q, luck) => {
+    const c = mix(palette[Math.floor(luck * 3.99)], 0x3fa05a, f * 0.4 + t * 0.18);
+    return shade(mix(c, 0x9ad06a, clamp((t - 0.55) * 0.6, 0, 0.3)), 0.8 + t * 0.32 + (q % 2) * 0.05);
+  };
+  const boughs = crown(K, tiers, { seed, tone, snow: snow ? (k, i) => hash3(i, k, seed, 5) > 0.22 : null });
+  sprays(K, boughs, seed, (b, h) => mix(0x46a058, 0x8ccc68, h));
+  return [K.part()];
 }
 
 const OAK_KINDS = {
@@ -222,7 +200,7 @@ export function buildOak(seed, kind = 'green') {
     }
   }
   const S = K.leafSprays(F, tree.masses, birch ? { seed, per: 7.5, len: 0.32, w: 0.19 } : maple ? { seed, per: 6.5, len: 0.36, w: 0.27, tip: 0.62 } : { seed, per: 6.5 });
-  return join([...smooth([K.entry(T), K.entry(F)], 14), S.part()]);
+  return join([...grown([K.entry(T), K.entry(F)]), S.part()]);
 }
 
 /**
@@ -256,7 +234,7 @@ export function buildGiant(seed) {
     K.tube(tree.T, [p, [p[0] + Math.cos(a) * 1.25, p[1] + 0.25, p[2] + Math.sin(a) * 1.25]], (t) => 0.2 - t * 0.08, raw);
   }
   const S = K.leafSprays(tree.F, tree.masses, { seed, per: 2.6, len: 0.6, w: 0.32, droop: 1 });
-  return join([...smooth([K.entry(tree.T), K.entry(tree.F)], 14), S.part()]);
+  return join([...grown([K.entry(tree.T), K.entry(tree.F)]), S.part()]);
 }
 
 /** A tussock of grass: tall blades that rise from the middle and arch over, short ones splayed round the foot, and a few stalks gone to seed. */
@@ -420,7 +398,7 @@ export function buildBush(seed, berry = false) {
       if (berry && k % 3 === 1 && v < 0.75) S.add(px + Math.cos(a) * 0.05, pz + Math.sin(a) * 0.05, py - 0.06, py + 0.03, PX * 1.15, PX * 1.15, k % 2 ? 0xe03a52 : 0xc92a40, { yaw: a, foot: 0.72 });
     }
   });
-  return [...bundle([K.entry(L)]), S.part()];
+  return join([...grownAll([K.entry(L)]), S.part()]);
 }
 
 /**
@@ -511,7 +489,7 @@ export function buildStump(seed, wood = null) {
       const d = 0.62 + (i % 4) * 0.08;
       S.leaf({ at: [Math.cos(a) * d, 0.025, Math.sin(a) * d], yaw: a * 1.7, up: 0.25, down: 0.1, len: 0.12, w: [0.07, 0.05], color: cut[i % 2] });
     }
-    return join([...smooth([K.entry(L)], 8), S.part()]);
+    return join([...grownAll([K.entry(L)], { ease: 1, flat: 0.45 }), S.part()]);
   }
   // Moss on the weather side.
   const ma = ha + 2.4;
@@ -537,65 +515,54 @@ export function buildStump(seed, wood = null) {
     S.add(x, z, h + 0.04, h + 0.09, r * 1.3, r * 1.3, 0xe95a44, { yaw: a + 0.78, foot: 0.95 });
     S.add(x + r * 0.4, z + r * 0.2, h + 0.07, h + 0.105, 0.04, 0.04, 0xfff4e0, { yaw: a });
   }
-  return join([...smooth([K.entry(L)], 8), S.part()]);
+  return join([...grownAll([K.entry(L)], { ease: 1, flat: 0.45 }), S.part()]);
 }
 
 /** A fallen trunk: ridged bark with a patch weathered bare, rings at both cut ends, a snapped bough, and a back of moss, ferns and bracket fungus. */
 export function buildLog(seed) {
-  const s = 0.0625;
-  const N = 48;
-  const M = new VoxelModel(N, 20, 18);
-  const cz = 9;
-  const bare = 14 + Math.floor(hash3(seed, 1, 2, 3) * 18);
-  const at = (x) => 7.3 + Math.sin(x * 0.13 + seed) * 0.35 + (x < 5 ? (5 - x) * 0.12 : 0);
-  const cy = 7.6;
-  for (let x = 0; x < N; x++) {
-    const r = at(x);
-    for (let y = 0; y < 17; y++)
-      for (let z = 0; z < 18; z++) {
-        const dy = y + 0.5 - cy;
-        const dz = z + 0.5 - cz;
-        const ang = Math.atan2(dz, dy);
-        const w = Math.cos(ang * 11 + seed + Math.sin(x * 0.09 + seed) * 0.5);
-        const d = Math.hypot(dy, dz);
-        if (d > r + w * 0.32) continue;
-        const rough = w + (hash3(x >> 3, y >> 1, z >> 1, seed) - 0.5) * 0.9;
-        let col = rough > 0.45 ? LOG_BARK.light : rough > -0.35 ? LOG_BARK.base : LOG_BARK.dark;
-        if (y < 3) col = shade(col, 0.82);
-        // Bark gone: pale, weathered sapwood, with a dark lip of bark round it.
-        const off = Math.hypot((x - bare) / 5.5, (ang - 1.05) / 0.62) + (hash3(x >> 1, y >> 1, z >> 1, seed + 6) - 0.5) * 0.35;
-        if (off < 0.82) {
-          if (d > r - 0.75) continue;
-          col = hash3(x >> 3, y, z, seed + 7) > 0.6 ? 0xc4a878 : 0xb0946a;
-        } else if (off < 1) col = LOG_BARK.dark;
-        else if (dy > r * 0.42 && hash3(x >> 2, 1, z >> 2, seed + 2) > 0.34) col = hash3(x >> 1, 2, z >> 1, seed + 9) > 0.5 ? 0x4f8a3c : 0x68a44c;
-        if (x < 1 || x === N - 1) {
-          if (d < r - 1.1) col = d < 0.9 ? 0x9a6c3c : LOG_CUT[Math.floor(d / 1.15) % 2];
-        }
-        M.set(x, y, z, col);
-      }
+  const S = new Joiner(seed);
+  const h = (x, y) => hash3(x, y, seed, 960);
+  const HALF = 1.5;
+  const y0 = 0.46;
+  const bare = 0.3 + h(1, 2) * 0.4;
+  const at = (t) => [(t * 2 - 1) * HALF, y0 + Math.sin(t * 5 + seed) * 0.03, Math.sin(t * 3.4 + seed * 2) * 0.05];
+  // How far a spot is from the middle of the bare patch: under 1 is bare wood.
+  const off = (t, q) => Math.hypot((t - bare) / 0.13, Math.atan2(Math.sin(q - 1.05), Math.cos(q - 1.05)) / 0.6) + (h(Math.round(t * 12), Math.round(q * 3)) - 0.5) * 0.4;
+  const r = (t, q) => 0.43 + Math.max(0, 0.1 - t) * 0.5 + Math.cos(q * 9 + seed + Math.sin(t * 6 + seed) * 0.7) * 0.022 + (h(Math.round(t * 12) + 20, Math.round(q * 3)) - 0.5) * 0.02 - (off(t, q) < 0.85 ? 0.035 : 0);
+  limb(S.of(SKIN.ROUGH, [1, 0, 0]), Array.from({ length: 13 }, (_, i) => at(i / 12)), r, null, {
+    sides: 18, stuff: SKIN.ROUGH, smooth: 0.7,
+    paint: (t, q) => {
+      const e = off(t, q);
+      if (e < 0.85) return mix(0xc4a878, 0xa88a60, h(Math.round(q * 5), 7));
+      const ridge = Math.cos(q * 9 + seed + Math.sin(t * 6 + seed) * 0.7);
+      const c = e < 1.1 ? LOG_BARK.dark : mix(LOG_BARK.dark, LOG_BARK.light, clamp(0.5 + ridge * 0.45 + (h(Math.round(t * 12), Math.round(q * 3) + 40) - 0.5) * 0.4, 0, 1));
+      return shade(c, 0.8 + 0.24 * clamp(0.5 + Math.cos(q) * 0.7, 0, 1));
+    },
+  });
+  for (const e of [0, 1]) S.rings(at(e), [e ? 1 : -1, 0, 0], 0.42 + (e ? 0 : 0.05), { wood: LOG_CUT[0], bark: LOG_BARK.dark, seed: seed + e, sides: 18, count: 5 });
+  // A bough snapped short, with its torn end, and a twig that held on.
+  const bt = bare > 0.5 ? 0.24 : 0.74;
+  const [bx, by, bz] = at(bt);
+  limb(S.of(SKIN.ROUGH), [[bx, by + 0.3, bz], [bx + 0.07, by + 0.52, bz + 0.05], [bx + 0.17, by + 0.72, bz + 0.12]], (t) => 0.12 * (1 - t * 0.35), null, { sides: 7, stuff: SKIN.ROUGH, paint: (t, q, k, j) => shade(LOG_BARK.base, 0.85 + h(j, k) * 0.3), capB: LOG_CUT[0] });
+  limb(S, [[bx + 0.1, by + 0.55, bz + 0.07], [bx + 0.3, by + 0.66, bz + 0.2], [bx + 0.42, by + 0.8, bz + 0.22]], (t) => 0.034 * (1 - t * 0.7), shade(LOG_BARK.dark, 1.1), { sides: 4, stuff: SKIN.ROUGH });
+  // Moss along the back in cushions that run together, with ferns and seedlings rooted in it.
+  for (let i = 0; i < 9; i++) {
+    const t = 0.05 + (i / 8.6) * 0.9 + (h(i, 11) - 0.5) * 0.05;
+    if (Math.abs(t - bt) < 0.05 || h(i, 12) < 0.18) continue;
+    const q = (h(i, 13) - 0.5) * 1.1;
+    const p = at(t);
+    moss(S, [p[0], p[1] + Math.cos(q) * 0.41, p[2] + Math.sin(q) * 0.41], [0.2 + h(i, 14) * 0.1, 0.17 + h(i, 15) * 0.07], seed * 7 + i, { tall: 0.42, tails: 3, sides: 7, tones: [0x35602a, 0x558f3c, 0x86bc54] });
+    if (i % 2) sprigs(S, p[0], p[1] + 0.45, p[2] + Math.sin(q) * 0.3, i % 4 === 1 ? 0.24 : 0.14, i % 4 === 1 ? 8 : 5, i, i % 4 === 1 ? 0x3f8f52 : 0x66a24a);
   }
-  const S = new Sprout();
-  const X = (x) => (x - N / 2) * s;
-  const top = (cy + 7) * s;
-  // A bough snapped short, with its torn end, and two twigs that held on.
-  const bx = 33 - Math.floor(hash3(seed, 2, 2, 3) * 16);
-  S.prism([X(bx), top - 0.12, 0.02], [0.35, 1, 0.25], 0.42, 0.105, LOG_BARK.base, { sides: 6, shoulder: 0.94, neck: 0.8, tip: LOG_CUT[0] });
-  S.prism([X(bx) + 0.07, top + 0.06, 0.06], [0.8, 0.75, 0.5], 0.3, 0.03, LOG_BARK.dark, { sides: 4, tip: LOG_BARK.light });
-  // Moss along the back, with ferns and seedlings rooted in it.
-  for (let i = 0; i < 7; i++) {
-    const x = 4 + ((i * 6.3 + seed * 5) % 40);
-    if (Math.abs(x - bx) < 3) continue;
-    sprigs(S, X(x), top - 0.05, (hash3(i, seed, 3, 4) - 0.5) * 0.4, i % 3 ? 0.13 : 0.24, i % 3 ? 5 : 8, i, i % 3 ? 0x66a24a : 0x3f8f52);
-  }
-  shelves(S, X(bare > 24 ? 9 : 39), cy * s - 0.1, 0.44, Math.PI / 2, 3);
-  shelves(S, X(bare > 24 ? 13 : 35), cy * s + 0.06, 0.43, Math.PI / 2, 2, 0xc98a4c);
+  const fx = bare > 0.5 ? -0.95 : 0.95;
+  shelves(S, fx, y0 - 0.1, 0.42, Math.PI / 2, 3);
+  shelves(S, fx * 0.72, y0 + 0.06, 0.41, Math.PI / 2, 2, 0xc98a4c);
   // Leaf litter banked against its foot.
   for (let i = 0; i < 8; i++) {
     const side = i % 2 ? 1 : -1;
-    S.leaf({ at: [X(3 + i * 5.6), 0.02, side * (0.44 + hash3(i, seed, 5, 1) * 0.14)], yaw: i * 1.9, up: 0.2, down: -0.05, len: 0.16, w: [0.08, 0.1, 0.04], color: [0xb8763a, 0x9a8a3c, 0xc89a4a][i % 3] });
+    S.leaf({ at: [-1.3 + i * 0.36, 0.02, side * (0.44 + h(i, 16) * 0.14)], yaw: i * 1.9, up: 0.2, down: -0.05, len: 0.16, w: [0.08, 0.1, 0.04], color: [0xb8763a, 0x9a8a3c, 0xc89a4a][i % 3], dark: 0.7 });
   }
-  return join([...smooth([[M, s, N / 2, 0, cz]], 8), S.part()]);
+  return [S.part()];
 }
 
 /** Reeds: a handful of jointed canes standing out of the water, strap leaves breaking away from them, and soft brown plumes that hang to one side. */
@@ -627,44 +594,47 @@ export function buildReed(seed) {
   return [S.part()];
 }
 
-/** Lily pads: a broad leaf, notched, veined from its middle and turned up at the rim, a smaller one overlapping it, and on one shape a water lily open above them. */
+/** Lily pads: a broad leaf, notched, ribbed from its middle and turned up at the rim, two smaller ones beside it, and on one shape a water lily open above them. */
 export function buildLilyPad(seed, flower = false) {
-  const size = 0.0625;
-  const M = new VoxelModel(22, 4, 22);
-  const pads = [[9.5, 9.5, 7.4, 0], [17, 15.4, 3.9, 1.9 + seed]];
-  pads.forEach(([cx, cz, r, turn], i) => {
-    const deep = i ? 0x4aa552 : 0x3c9446;
-    for (let z = Math.floor(cz - r - 1); z <= cz + r + 1; z++)
-      for (let x = Math.floor(cx - r - 1); x <= cx + r + 1; x++) {
-        const dx = x + 0.5 - cx;
-        const dz = z + 0.5 - cz;
-        const d = Math.hypot(dx, dz);
-        let a = Math.atan2(dz, dx) - turn - seed;
-        a -= Math.floor(a / (Math.PI * 2)) * Math.PI * 2;
-        if (d > r + (hash3(Math.floor(a * 3), i, 1, seed) - 0.5) * 0.7) continue;
-        if (a < 0.42 && d > 1.2) continue;
-        const rim = d > r - 1.2;
-        const vein = d > 1 && Math.abs(((a / (Math.PI * 2)) * 9) % 1 - 0.5) < 0.6 / Math.max(1.2, d);
-        const c = rim ? mix(deep, 0xa8743c, hash3(x >> 1, 1, z >> 1, seed) > 0.7 ? 0.4 : 0.05) : vein ? shade(deep, 1.22) : d < 1.3 ? shade(deep, 1.3) : deep;
-        M.set(x, i, z, c);
-        if (rim && d > r - 0.7 && hash3(Math.floor(a * 4), 2, i, seed) > 0.35) M.set(x, i + 1, z, shade(deep, 1.18));
-      }
-  });
-  const parts = smooth([[M, size, 11, 0, 11]], 6);
+  const S = new Joiner(seed);
+  const h = (x, y) => hash3(x, y, seed, 961);
+  const pad = (cx, cz, r, turn, color, y) => {
+    const N = 13;
+    S.next().of(SKIN.LEAF);
+    const edge = (k) => 1 + (h(k % N, Math.round(r * 90)) - 0.5) * 0.09;
+    const p = (k, t, up) => {
+      const q = turn + 0.17 + (k / N) * (Math.PI * 2 - 0.34);
+      const e = r * t * (t > 0.5 ? edge(k) : 1);
+      return [cx + Math.cos(q) * e, y + up, cz + Math.sin(q) * e];
+    };
+    const at = [cx + Math.cos(turn) * r * 0.1, y + 0.012, cz + Math.sin(turn) * r * 0.1];
+    for (let k = 0; k < N; k++) {
+      const c = shade(color, (k % 2 ? 1.07 : 0.94) + (h(k, 3) - 0.5) * 0.06);
+      const lift = (i) => 0.02 + Math.max(0, h(i, 5) - 0.35) * 0.07;
+      // Pale at the middle, a rib between every two folds, and a rim that curls up and reddens.
+      S.face([at, p(k + 1, 0.52, 0.004), p(k, 0.52, 0.004)], [0, 1, 0], mix(c, 0xb4d878, 0.22), { stuff: SKIN.LEAF, tones: [1.12, 0.95, 1.02] });
+      S.face([p(k, 0.52, 0.004), p(k + 1, 0.52, 0.004), p(k + 1, 0.9, 0.012), p(k, 0.9, 0.012)], [0, 1, 0], c, { stuff: SKIN.LEAF, tones: [1.02, 0.95, 0.94, 1.02] });
+      S.face([p(k, 0.9, 0.012), p(k + 1, 0.9, 0.012), p(k + 1, 1, lift(k + 1)), p(k, 1, lift(k))], [0, 1, 0], mix(c, h(k, 4) > 0.72 ? 0xa86a3c : 0xc8dc7c, 0.32), { stuff: SKIN.LEAF, tones: [0.9, 0.9, 1.1, 1.1] });
+      S.face([p(k, 1, lift(k)), p(k + 1, 1, lift(k + 1)), p(k + 1, 0.97, lift(k + 1) - 0.022), p(k, 0.97, lift(k) - 0.022)], [Math.cos(turn + (k / N) * 6), 0, Math.sin(turn + (k / N) * 6)], 0x6a4a3c, { stuff: SKIN.LEAF });
+    }
+  };
+  pad(-0.09, -0.09, 0.46, seed * 1.3, 0x3f9648, 0.012);
+  pad(0.36, 0.27, 0.25, 1.9 + seed * 2.1, 0x57aa52, 0.026);
+  pad(-0.32, 0.38, 0.16, 4 + seed, 0x6cb45a, 0.02);
+  S.of(SKIN.CLOTH);
   if (flower) {
-    const S = new Sprout();
-    const [x, z] = [(9.5 - 11) * size, (9.5 - 11) * size];
-    S.bloom(x, 0.08, z, { petals: 9, len: 0.24, w: [PX * 1.1, PX * 1.5, PX * 0.7], color: fade(0xffd9e6, 0xff8fbc), heart: null, up: 0.35, down: 0.75 });
-    S.bloom(x, 0.1, z, { petals: 7, len: 0.18, w: [PX * 1.0, PX * 1.2, PX * 0.6], color: fade(0xffeef4, 0xffaccd), heart: 0xffd84a, up: 0.85, down: 1.2, yaw: 0.35, hw: PX * 1.3, hh: PX * 1.4 });
-    parts.push(S.part());
+    const [x, z] = [-0.09, -0.09];
+    const w = [0.055, 0.105, 0.085, 0.03];
+    S.bloom(x, 0.06, z, { petals: 10, len: 0.26, w, color: fade(0xffd9e6, 0xff8fbc), heart: null, up: 0.3, down: 0.8 });
+    S.bloom(x, 0.08, z, { petals: 8, len: 0.21, w: w.map((v) => v * 0.9), color: fade(0xffeef4, 0xffaccd), heart: null, up: 0.8, down: 1.15, yaw: 0.35 });
+    S.bloom(x, 0.09, z, { petals: 6, len: 0.14, w: w.map((v) => v * 0.7), color: fade(0xfff8ee, 0xffd0e0), heart: 0xffd84a, up: 1.2, down: 1.45, yaw: 0.8, hw: PX * 1.2, hh: PX * 1.2 });
   } else {
-    // A bud on a stalk.
-    const S = new Sprout();
-    S.add(0.32, -0.3, 0, 0.14, PX * 0.5, PX * 0.5, 0x5a8f3c);
-    S.add(0.32, -0.3, 0.13, 0.25, PX * 1.2, PX * 1.2, 0xf4a6c4, { foot: 0.66 });
-    parts.push(S.part());
+    // A bud on a stalk, its sepals still about it.
+    S.stem([[0.3, 0, -0.28], [0.32, 0.08, -0.3], [0.33, 0.15, -0.3]], 0.03, 0x5a8f3c, { w1: 0.025 });
+    S.prism([0.33, 0.13, -0.3], [0.05, 1, 0], 0.15, 0.045, 0xf4a6c4, { sides: 6, shoulder: 0.45, neck: 1.1, foot: 0.8, tip: 0xffe0ec });
+    for (let k = 0; k < 3; k++) S.leaf({ at: [0.33, 0.135, -0.3], yaw: k * 2.09, up: 1.0, down: 1.5, len: 0.1, w: [0.04, 0.045, 0.02], color: 0x6a9c44 });
   }
-  return parts;
+  return [S.part()];
 }
 
 /**
