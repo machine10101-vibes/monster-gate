@@ -14,9 +14,10 @@ const ramp = (a, b, v) => sat((v - a) / (b - a));
 
 /**
  * Where the ground really stands at the corner (vx, vz) of the cell (cx, cz): cells that differ by no more than a stride run
- * into one another there, halfway between them, or down to the floor a hunter walks on.
+ * into one another there, halfway between them, or down to the floor a hunter walks on. (`even`: halfway on that floor too,
+ * for one that climbs.)
  */
-function weldY(H, W, D, seen, cx, cz, vx, vz) {
+function weldY(H, W, D, seen, cx, cz, vx, vz, even) {
   const own = H[cz * W + cx];
   const cells = [];
   for (const [ax, az] of [[vx - 1, vz - 1], [vx - 1, vz], [vx, vz - 1], [vx, vz]]) if (ax >= 0 && az >= 0 && ax < W && az < D) cells.push([H[az * W + ax], seen[az * W + ax] === 2]);
@@ -29,8 +30,10 @@ function weldY(H, W, D, seen, cx, cz, vx, vz) {
     }
     run.push(c);
   }
-  const floor = run.find((r) => r[1]);
-  return floor ? floor[0] : run.reduce((t, r) => t + r[0], 0) / run.length;
+  const walked = run.filter((r) => r[1]);
+  if (walked.length && !even) return walked[0][0];
+  const of = walked.length ? walked : run;
+  return of.reduce((t, r) => t + r[0], 0) / of.length;
 }
 
 /**
@@ -73,9 +76,10 @@ export function bedPile(turn, next) {
  * `bedAt(y)` gives a bed { y1, proud }, `inTurn(y)` where y lies in the turn after which the beds come round again, `dip(x, z)`
  * how far they lie down there; `brow` is what hangs over: [down, out, tip] from `lip` below the edge up. `perches` maps a
  * corner to { y, guano } (see skyrendDen.js), and `put(o, x, y, z, n, bed, below, white)` adds to the walls by hand. `corner(x, z)` tells where a
- * corner of the grid was eased to (x, z) and which way its wall faces (jx, jz, `m` how far to go out along that).
+ * corner of the grid was eased to (x, z) and which way its wall faces (jx, jz, `m` how far to go out along that), `level(x, z)`
+ * how high the ground is drawn there. `even` runs a floor that climbs halfway between its steps.
  */
-export function easedLand({ H, W, D, ox, oz, floor, seen, bedAt, inTurn, dip, perches = new Map(), parts = 3, lip = 0.3, brow = [[lip - 0.05, 0.12, -0.3], [0.17, 0.25, 0.1], [0.05, 0.26, 0.7], [0, 0.17, 2]], swell = 0.34 }) {
+export function easedLand({ H, W, D, ox, oz, floor, seen, bedAt, inTurn, dip, perches = new Map(), parts = 3, lip = 0.3, brow = [[lip - 0.05, 0.12, -0.3], [0.17, 0.25, 0.1], [0.05, 0.26, 0.7], [0, 0.17, 2]], swell = 0.34, even = false }) {
   const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   const hAt = (x, z) => (x < 0 || z < 0 || x >= W || z >= D ? null : H[z * W + x]);
   const VW = W + 1;
@@ -161,7 +165,7 @@ export function easedLand({ H, W, D, ox, oz, floor, seen, bedAt, inTurn, dip, pe
       let low = h;
       for (const [ax, az] of [[vx - 1, vz - 1], [vx, vz - 1], [vx - 1, vz], [vx, vz]]) low = Math.min(low, hAt(ax, az) ?? h);
       const out = h - low > 1.001 ? c.m * 0.17 : 0;
-      return [c.x + c.jx * out, weldY(H, W, D, seen, x, z, vx, vz), c.z + c.jz * out];
+      return [c.x + c.jx * out, weldY(H, W, D, seen, x, z, vx, vz, even), c.z + c.jz * out];
     });
     for (const p of P) {
       o.pos.push(p[0] + ox, p[1] + 0.02, p[2] + oz);
@@ -207,8 +211,8 @@ export function easedLand({ H, W, D, ox, oz, floor, seen, bedAt, inTurn, dip, pe
       const vx = Math.round(mx + (ex * s) / 2);
       const vz = Math.round(mz + (ez * s) / 2);
       const c = corner(vx, vz);
-      const foot = Math.max(weldY(H, W, D, seen, x, z, vx, vz), floor - 13) - 0.14;
-      const top = weldY(H, W, D, seen, x + dx, z + dz, vx, vz) + 0.02;
+      const foot = Math.max(weldY(H, W, D, seen, x, z, vx, vz, even), floor - 13) - 0.14;
+      const top = weldY(H, W, D, seen, x + dx, z + dz, vx, vz, even) + 0.02;
       return { c, foot, top };
     });
     const [A, B] = ends;
@@ -265,7 +269,14 @@ export function easedLand({ H, W, D, ox, oz, floor, seen, bedAt, inTurn, dip, pe
       last = { at, r };
     }
   }
-  return { ground, cliff, third, put, corner };
+  /** How high the ground is drawn at (x, z), in the cell it lies in. */
+  const level = (x, z) => {
+    const [cx, cz] = [Math.floor(x), Math.floor(z)];
+    const [u, v] = [x - cx, z - cz];
+    const y = (i, j) => weldY(H, W, D, seen, cx, cz, cx + i, cz + j, even);
+    return (y(0, 0) * (1 - u) + y(1, 0) * u) * (1 - v) + (y(0, 1) * (1 - u) + y(1, 1) * u) * v;
+  };
+  return { ground, cliff, third, put, corner, level };
 }
 
 /** A picture of numbers, four to a point, that a shader reads between its points. */

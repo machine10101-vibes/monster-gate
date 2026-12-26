@@ -47,6 +47,13 @@ the dens. Branch `claude/gifted-ptolemy-eb2tua`. Not released yet.
   the way, a nest of black glass, dusk running through the cracks with the heartbeat from the nest to the gate, the moon's cleft. 0 of
   16,512 heights differ; ways, colliders, lights, spawn and all 139 repeated pieces' places are the same. The entrance draws 522,287
   triangles in 83 calls where it drew 388,084 in 107.
+- **The Budge Nest** (15 cards): 14 pieces in `nestProps.js` with the hand tools of `nestKit.js`, and the land in `nestLand.js`: slabs laid
+  up the climb with turf in their joints, alpine grass over tilted beds of gneiss, limestone and slate, straw trodden round the nest and
+  raked by claws. `easedLand` can now run a climbing floor halfway between its steps. The cloud sea is in billows, no longer in squares.
+  0 of 8,320 heights differ; ways, colliders, lights, posts and spawn are the same. The entrance draws 869,111 triangles in 76 calls
+  where it drew 993,544 in 102.
+  An old fault was mended on the way: the two springs behind the nest had cut a trench 9 m deep through ground that hunters walk on
+  (37 cells). They now fall from the crag's crest into pools at its foot, and a test holds that ground lies under every walkable cell.
 
 ## Checks
 
@@ -63,7 +70,8 @@ Each commit was built, smoke-checked and tested as an exact copy of what was sta
 | `be53a427` | passed | passed | 105 passed, 0 failed |
 | `4f468149` | passed | passed | 231 passed, 0 failed |
 | `53316a51` | passed | passed | 152 passed, 0 failed |
-| Starfall Orrery, Darksycle Den | passed | passed | 159 passed, 0 failed |
+| `e685fbed`, `e1019310` | passed | passed | 159 passed, 0 failed |
+| Budge Nest | passed | passed | 923 passed, 0 failed |
 
 Every piece and den was looked at beside the game as it was before this work. The Last Sheaf draws 453,467 triangles where it drew
 501,616 at the hall's door, and between 5% fewer and 7% more in four other views before the corn was thinned.
@@ -115,6 +123,9 @@ Still to run before a release: the whole test suite and the browser core loop on
   was ruled with stripes, and the cracks swelled into blots. Causes: the sky hung flush with a wall that now has relief; rings drawn
   about a point far off; the usual measure of a cell's edge is not in metres where two of its points lie close. Outcome: the sky hangs
   0.6 m out inside the cleft's own throat, the glass is cut in facets, and the cracks go by the true distance.
+- 2026-12-26, the Budge Nest's land, iteration 1. Error: `tests/den-looks.test.js`, 2 failed: `its stone has its markings`, and the new
+  floor test, `ground under 1221, 809: undefined`. Causes: the first looked for the old skin; the second found the springs' trenches
+  through the summit, a fault as old as the den. Outcome: the first asks for the eased ground, the springs stop where a hunter may stand.
 
 Proposed improvement (needs approval): a line in the art notes that eased or bent grid cells must be cut along the diagonal that
 keeps both halves facing out, since this fault has now come up three times.

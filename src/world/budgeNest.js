@@ -1,13 +1,12 @@
 import * as THREE from 'three';
 import { worldSeconds } from './worldClock.js';
-import { TILE } from '../engine/materials.js';
-import { buildTerrainMeshes } from './terrain.js';
 import { placeRuneGate } from './runeGate.js';
 import { archLine, stepAside } from './denSight.js';
 import { meadowField } from './groundCover.js';
 import { noise, segDist, vnoise } from '../data/denPlans.js';
 import { BUDGE_NEST as V, budgeNestFloor } from '../data/budgeNest.js';
-import { DEN_LAND, haloField, lin, moteField, paintStone, pourSheet, poolSheet, propYard, reachOf, skinGeometry, skinMesh, smokeField, spacing, wayDist } from './denCraft.js';
+import { haloField, lin, moteField, pourSheet, poolSheet, propYard, reachOf, smokeField, spacing, wayDist } from './denCraft.js';
+import { buildNestLand } from './nestLand.js';
 import { cloudSea, daylight, flagLines, wheelingDragons } from './nestAir.js';
 import {
   buildAlpineFlowers, buildAlpineOutcrop, buildClawStone, buildCloudPine, buildClutchEgg, buildDragonLitter, buildFarPeak, buildFlagPole,
@@ -174,10 +173,15 @@ export function buildBudgeNest(world) {
     if (made) return made;
     const air = { time: { value: 0 }, light: { value: new THREE.Vector3(1, 1, 1) }, sun: { value: new THREE.Vector3(0.35, 0.8, 0.42) }, fog: { value: new THREE.Color(0xcfe0f0) } };
     const { time, light } = air;
-    const land = plotLand({ cellOpen, open, summit, H, depthAt });
+    const land = plotLand({ cellOpen, H, depthAt });
     const water = streams(land, cellOpen);
-    group.add(buildTerrainMeshes(land, world.mats.terrain, { width: LW, depth: LD, ox: OX - SIDE, oz: OZ - NORTH, ...DEN_LAND }));
-    group.add(buildSkin(land, depth, wide, time, light));
+    const skin = buildNestLand({
+      H: land.H, W: LW, D: LD, ox: OX - SIDE, oz: OZ - NORTH, x0: -SIDE, z0: -NORTH, depth,
+      wayDist: (x, z) => wayDist(V.path, x, z), wet: (x, z) => water.wet.has(`${x - SIDE},${z - NORTH}`),
+    });
+    group.add(...skin.meshes);
+    /** How high the grass stands at a point: the ground runs smoothly up between the steps a hunter takes. */
+    const turfAt = (lx, lz) => skin.level(lx + SIDE, lz + NORTH);
     const yard = propYard(world, group, { ox: OX, oz: OZ, name: 'budge' });
     const floorAt = (lx, lz) => sample(OX + lx, OZ + lz);
     const at = (lx, y, lz, more) => ({ x: OX + lx, y, z: OZ + lz, ...more });
@@ -252,7 +256,7 @@ export function buildBudgeNest(world) {
       if (h < CLOUD_Y + 0.4 || water.wet.has(`${x},${z}`)) continue;
       for (const [dx, dz, yaw] of [[0, 1, 0], [1, 0, Math.PI / 2], [-1, 0, -Math.PI / 2]]) {
         const drop = h - (land.at(x + dx, z + dz) ?? h);
-        if (drop > 2.2 && ((n * 31 + dx * 0.3) % 1) > 0.78 && room(lx + dx, lz + dz, 3.2)) yard.put(vines[Math.floor(n * 97) % 4], lx + dx * 0.56, h + 0.05, lz + dz * 0.56, yaw, 0.7 + ((n * 17) % 1) * 0.5);
+        if (drop > 2.2 && ((n * 31 + dx * 0.3) % 1) > 0.78 && room(lx + dx, lz + dz, 3.2)) yard.put(vines[Math.floor(n * 97) % 4], lx + dx * 0.76, h + 0.05, lz + dz * 0.76, yaw, 0.7 + ((n * 17) % 1) * 0.5);
       }
       const flat = [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dz]) => Math.abs((land.at(x + dx, z + dz) ?? h) - h) < 1.2);
       const base = budgeNestFloor(OX, OZ + z);
@@ -273,8 +277,8 @@ export function buildBudgeNest(world) {
       const way = wayDist(V.path, lx, lz);
       const inNest = Math.hypot(lx - R.x, lz - R.z) < R.r + 1.6;
       const drift = vnoise(x * 0.17, z * 0.17, 45);
-      if (!inNest && (way > 2.2 || summit[z * W + x]) && lz < D - 6 && drift > 0.45 && n > 0.74 && lay(lx, lz, 2)) yard.put(blooms[Math.floor(vnoise(x * 0.09, z * 0.09, 46) * 9.99) % 5], lx, floorAt(lx, lz) - 0.02, lz, n * 90, 0.62 + (n - 0.72) * 1.6);
-      else if (n < 0.03 && lay(lx, lz, 3)) yard.put(litter[Math.floor(n * 997) % 3], lx, floorAt(lx, lz) + 0.02, lz, n * 900, 1);
+      if (!inNest && (way > 2.2 || summit[z * W + x]) && lz < D - 6 && drift > 0.45 && n > 0.74 && lay(lx, lz, 2)) yard.put(blooms[Math.floor(vnoise(x * 0.09, z * 0.09, 46) * 9.99) % 5], lx, turfAt(lx, lz) - 0.02, lz, n * 90, 0.62 + (n - 0.72) * 1.6);
+      else if (n < 0.03 && lay(lx, lz, 3)) yard.put(litter[Math.floor(n * 997) % 3], lx, turfAt(lx, lz) + 0.03, lz, n * 900, 1);
       if (inNest || lz > D - 4) continue;
       const thick = (way < 1.9 && !summit[z * W + x] ? 0.4 : 3.2) * (0.35 + drift * 1.2);
       for (let k = 0; k < thick; k++) {
@@ -282,7 +286,7 @@ export function buildBudgeNest(world) {
         const v = noise(x, z, 80 + k);
         const tone = 0.74 + v * 0.42;
         const t = Math.min(1, Math.max(0, vnoise(px * 0.2, pz * 0.2, 47) * 1.4 - 0.3));
-        tufts.push(at(px, floorAt(px, pz), pz, { yaw: v * 6.28, color: lush.map((c, i) => (c + (dry[i] - c) * t) * tone), size: 0.75 + drift * 0.7 + v * 0.3 }));
+        tufts.push(at(px, turfAt(px, pz), pz, { yaw: v * 6.28, color: lush.map((c, i) => (c + (dry[i] - c) * t) * tone), size: 0.75 + drift * 0.7 + v * 0.3 }));
       }
     }
     group.add(meadowField(tufts, 'budge-meadow'));
@@ -424,59 +428,13 @@ function cliffHeight(cellOpen, x, z, d) {
   return VOID_H;
 }
 
-const C = Object.fromEntries(Object.entries({
-  pale: 0xa8a69c, grey: 0x84888a, blue: 0x6e7a86, warm: 0x9a8c78, moss: 0x6c8444, slab: 0xc8bca0, slabLo: 0xa29a86, soil: 0x7a5c3e, straw: 0xb89a5a, thatch: 0x8a6c3c,
-}).map(([k, v]) => [k, lin(v)]));
-const BEDS = [C.grey, C.pale, C.blue, C.grey, C.warm, C.pale];
-const mix3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-
-/** The mountain as it is drawn, past the edges of the den's own map, painted. */
-function plotLand({ cellOpen, open, summit, H, depthAt }) {
-  const N = LW * LD;
-  const flat = new Float32Array(N);
-  const land = { H: new Float32Array(N), zone: new Uint8Array(N), top: new Uint8Array(N), tint: new Float32Array(N * 3), pathMask: new Float32Array(N), slope: flat, forest: flat };
-  // Lit a little everywhere, so the paint is the stone's own colour and not a lamp's.
-  const none = [0, 0, 0];
+/** The mountain as it is drawn, past the edges of the den's own map: its heights, and `at(x, z)` to read them by the den's cells. */
+function plotLand({ cellOpen, H, depthAt }) {
+  const land = { H: new Float32Array(LW * LD) };
   for (let lz = 0; lz < LD; lz++) for (let lx = 0; lx < LW; lx++) {
     const x = lx - SIDE;
     const z = lz - NORTH;
-    const j = lz * LW + lx;
-    const on = x >= 0 && z >= 0 && x < W && z < D;
-    const i = z * W + x;
-    const n = noise(x, z, 67);
-    const d = depthAt(x, z);
-    const h = on ? H[i] : cliffHeight(cellOpen, x, z, d);
-    land.H[j] = h;
-    const patch = vnoise(x * 0.16, z * 0.16, 31) * 0.7 + vnoise(x * 0.5, z * 0.5, 32) * 0.3;
-    const tint = (r, g, b) => land.tint.set([r, g, b], j * 3);
-    if (!d) {
-      const radius = Math.hypot(x + 0.5 - R.x, z + 0.5 - R.z);
-      const way = wayDist(V.path, x + 0.5, z + 0.5);
-      if (radius < R.r + 0.6) {
-        // Trodden straw and earth inside the ring.
-        paintStone(land, j, TILE.DIRT, mix3(mix3(C.soil, C.thatch, patch), C.straw, Math.max(0, n * 1.4 - 0.5)), none, 1);
-      } else if (way < 2 + (patch - 0.5) * 1.6 && !(on && summit[i] && radius > R.r + 6 && patch > 0.55)) {
-        land.top[j] = TILE.FLAGSTONE;
-        land.pathMask[j] = 1;
-        paintStone(land, j, TILE.FLAGSTONE, mix3(C.slabLo, C.slab, 0.2 + n * 0.8), none, 1);
-      } else if (patch > 0.7) paintStone(land, j, TILE.MOSS_STONE, mix3(C.moss, C.grey, n * 0.7), none, 1);
-      else {
-        land.top[j] = TILE.GRASS;
-        // Alpine turf: greener in the hollows, gone to hay on the brows.
-        const hay = Math.max(0, vnoise(x * 0.09, z * 0.09, 48) - 0.42) * 1.5;
-        tint(0.86 + hay * 0.62, 0.98 + hay * 0.14, 0.78 - hay * 0.1);
-      }
-      continue;
-    }
-    // Beds of grey and buff rock; turf on every ledge flat enough to hold it.
-    const flatTop = d > 2 && n > 0.22 && h > CLOUD_Y - 1;
-    if (flatTop || (d <= 2 && vnoise(x * 0.3, z * 0.3, 35) > 0.5)) {
-      land.top[j] = TILE.GRASS;
-      tint(0.8 + patch * 0.3, 0.9 + patch * 0.16, 0.74);
-    } else {
-      const bed = Math.floor(h / 1.7 + vnoise(x * 0.08, z * 0.08, 76) * 2.4);
-      paintStone(land, j, bed % 2 ? TILE.STONE : TILE.COBBLE, mix3(BEDS[((bed % 6) + 6) % 6], BEDS[(((bed + 1) % 6) + 6) % 6], n * 0.6).map((c) => c * (0.86 + n * 0.2)), none, 1);
-    }
+    land.H[lz * LW + lx] = x >= 0 && z >= 0 && x < W && z < D ? H[z * W + x] : cliffHeight(cellOpen, x, z, depthAt(x, z));
   }
   land.at = (x, z) => (x < -SIDE || z < -NORTH || x >= W + SIDE || z >= D + SOUTH ? null : land.H[(z + NORTH) * LW + x + SIDE]);
   return land;
@@ -490,16 +448,18 @@ function streams(land, cellOpen) {
   const wet = new Set();
   const cut = (x, z, h) => {
     land.H[(z + NORTH) * LW + x + SIDE] = h;
-    land.top[(z + NORTH) * LW + x + SIDE] = TILE.MOSS_STONE;
     wet.add(`${x},${z}`);
   };
-  /** Down from cell (x, z) in steps of (dx, dz), two cells wide. */
+  /** Down from cell (x, z) in steps of (dx, dz), two cells wide, until it is lost in the cloud, or in a pool where the land rises again or a hunter may stand. */
   const run = (x, z, dx, dz) => {
     const [sx, sz] = [dz ? 1 : 0, dx ? 1 : 0];
+    const walked = (a, b) => cellOpen(a, b) || cellOpen(a + sx, b + sz);
     let level = Math.min(land.at(x, z), land.at(x + sx, z + sz)) - 0.35;
     const yaw = Math.atan2(dx, dz);
     for (let k = 0; k < 40; k++) {
-      const next = Math.min(land.at(x + dx, z + dz) ?? VOID_H, land.at(x + dx + sx, z + dz + sz) ?? VOID_H);
+      let next = Math.min(land.at(x + dx, z + dz) ?? VOID_H, land.at(x + dx + sx, z + dz + sz) ?? VOID_H);
+      const [onx, onz] = [x + dx * 2, z + dz * 2];
+      if (walked(onx, onz)) next = Math.min(next, Math.min(...[[onx, onz], [onx + sx, onz + sz]].filter(([a, b]) => cellOpen(a, b)).map(([a, b]) => land.at(a, b))));
       for (const [a, b] of [[x, z], [x + sx, z + sz]]) {
         cut(a, b, level);
         pools.push({ x: OX + a, y: level + 0.12, z: OZ + b });
@@ -516,6 +476,13 @@ function streams(land, cellOpen) {
       x += dx;
       z += dz;
       if (land.at(x + dx, z + dz) === null) return;
+      if (walked(x + dx, z + dz) || next > level + 3) {
+        for (const [a, b] of [[x, z], [x + sx, z + sz]]) if (next <= level + 3 && !cellOpen(a, b)) {
+          cut(a, b, level);
+          pools.push({ x: OX + a, y: level + 0.12, z: OZ + b });
+        }
+        return;
+      }
     }
   };
   for (const [row, side] of STREAMS) {
@@ -526,50 +493,8 @@ function streams(land, cellOpen) {
     run(x + side * 2, z, side, 0);
   }
   // Two that come down the crag behind the nest, seen over the back of it.
-  for (const x of [20, 43]) run(x, -9, 0, 1);
+  for (const x of [20, 43]) run(x, -4, 0, 1);
   return { pours, pools, feet, wet };
-}
-
-/** Over the ground: worn slabs with turf in their joints, straw trodden round the nest, moss and cracks down the cliffs. */
-function buildSkin(land, depth, wide, time, light) {
-  const geo = skinGeometry({
-    open: wide, reach: depth, H: land.H, W: LW, D: LD, ox: OX - SIDE, oz: OZ - NORTH, deep: 13, baseOf: () => 0,
-    heat: (x, z) => Math.max(0, Math.min(1, (R.r + 1 - Math.hypot(x - SIDE - R.x, z - NORTH - R.z)) / 2)),
-    way: (x, z) => Math.max(0, Math.min(1, 1.6 - wayDist(V.path, x - SIDE, z - NORTH) / 1.9)),
-  });
-  return skinMesh(geo, `
-    if (kind > 0.5 && kind < 1.5) {
-      // Thin beds with a dark joint under each, long cracks across them, and moss that hangs where water has run.
-      float y = p.y + vn(vec2(p.x * 0.14, 3.0)) * 2.0 + vn(vec2(p.x * 0.8, 8.0)) * 0.3;
-      float bed = floor(y / 0.7); float up = fract(y / 0.7);
-      dark = 0.24 * h21(vec2(bed, 5.0)) + 0.46 * step(up, 0.14 + 0.16 * h21(vec2(bed, 2.0)));
-      dark = max(dark, 0.55 * smoothstep(0.045, 0.02, abs(vn(vec2(p.x * 0.55 + p.y * 0.1, p.y * 0.16 + 9.0)) - 0.5)));
-      float hang = smoothstep(0.52, 0.66, vn(vec2(p.x * 0.42, p.y * 0.12 + 30.0)) * 0.7 + vn(p * 1.3) * 0.36);
-      col += mix(vec3(0.035, 0.075, 0.012), vec3(0.11, 0.17, 0.035), vn(p * 2.3)) * hang * 0.8 * uLight;
-      dark = max(dark, hang * 0.8);
-    } else if (kind < 0.5) {
-      float slab = step(0.34, way + (vn(p * 0.7) - 0.5) * 0.6) * step(heat, 0.2);
-      vec2 a = plates(p * 0.82);
-      float joint = step(a.x, 0.085);
-      dark = slab * max(0.62 * joint, 0.26 * a.y * (0.6 + 0.4 * vn(p * 3.0)));
-      // Turf in the joints, and worn hollows in the slabs.
-      col += vec3(0.05, 0.1, 0.018) * slab * joint * step(0.4, vn(p * 1.7)) * uLight;
-      dark = max(dark, slab * 0.3 * step(0.74, vn(p * 0.6 + 14.0)));
-      // Out on the turf: shadow in the hollows.
-      dark = max(dark, (1.0 - slab) * 0.2 * step(0.6, vn(p * 1.3)));
-      // The floor of the nest: straw laid round and round, and four long gouges where the Giant turns.
-      vec2 n = vW.xz - uNest; float r = length(n); float ang = atan(n.y, n.x);
-      float straw = vn(vec2(r * 5.0 + vn(p * 0.8) * 3.0, ang * 7.0));
-      float inside = smoothstep(0.2, 0.7, heat);
-      dark = mix(dark, 0.26 * step(straw, 0.42), inside);
-      col += vec3(0.2, 0.14, 0.05) * inside * step(0.72, straw) * uLight;
-      for (int i = 0; i < 4; i++) { float f = float(i); float t = f * 1.571 + 0.6; vec2 o = vec2(dot(n, vec2(cos(t), sin(t))) - 5.4, dot(n, vec2(-sin(t), cos(t))));
-        for (int j = -1; j <= 2; j++) dark = max(dark, 0.72 * inside * step(abs(o.y - float(j) * 0.5 - o.x * o.x * 0.06), 0.09 * (1.0 - abs(o.x) / 1.9)) * step(abs(o.x), 1.9)); }
-    } else {
-      float moss = step(0.56, vn(p * 0.9) * 0.7 + vn(p * 2.1) * 0.3);
-      dark = 0.26 * moss + 0.2 * step(0.7, vn(p * 1.9 + 11.0));
-    }
-  `, { uTime: time, uLight: light, uNest: { value: new THREE.Vector2(V.ring.x, V.ring.z) } }, 'budge-skin', 96);
 }
 
 function paintNestMap(open, depth) {

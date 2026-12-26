@@ -64,6 +64,15 @@ const DENS = {
       buildOutcrop: [[1], [2], [3], [4], [5], [6]], buildRootFall: [[1], [2], [3]], buildMoonCleft: [[4.6]],
     },
   },
+  nestProps: {
+    loose: /NestRun|Uproot|ClutchEgg|HornGate|CloudPine|Lantern|FlagPole|Outcrop|VineFall|OldBones|ClawStone|Litter|Flowers/,
+    pieces: {
+      buildNestRun: [[1], [2], [3]], buildUproot: [[1], [2], [3]], buildClutchEgg: [[1, 0], [2, 1], [3, 2], [4, 3]], buildHornGate: [[5, 1], [6.4]],
+      buildCloudPine: [[1], [2, 6], [3, 5.4], [5, 4.4]], buildStoneLantern: [[1], [2]], buildFlagPole: [[1], [2]], buildAlpineOutcrop: [[1], [2], [3], [4], [5]],
+      buildVineFall: [[1], [2], [3], [4]], buildOldBones: [[1], [2]], buildClawStone: [[1], [2]], buildDragonLitter: [[1], [2], [3]],
+      buildAlpineFlowers: [[1, 0], [2, 1], [3, 2], [4, 0], [5, 1]], buildFarPeak: [[1], [2], [3]],
+    },
+  },
   orreryProps: {
     pieces: {
       buildAnchor: [[]], buildArm: [[2], [3.1], [4.3]], buildAxis: [[]], buildBentRing: [[4.6, 1], [3.4, 3]], buildBollard: [[9], [6]], buildBridge: [[9], [1]], buildBrink: [[1, 9], [2, 9], [3, 9], [4, 9]],

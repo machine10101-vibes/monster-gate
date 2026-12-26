@@ -97,8 +97,8 @@ for (const [name, build] of [['the Ironhide Hollow', buildVarkarnDen], ["the Tit
     assert.ok(den.group.children.length > 60, `${den.group.children.length} pieces once a hunter goes in`);
     const drawn = [];
     den.group.traverse((o) => drawn.push(o.name));
-    // (The grotto's floor and rock are one eased land with their markings drawn on it: src/world/tideLand.js.)
-    assert.ok(drawn.includes(`${den.kind}-${den.kind === 'tide' ? 'causeway' : 'skin'}`), 'its stone has its markings');
+    // (The floor and rock of the grotto and of the Budge Nest are one eased land with their markings drawn on it: tideLand.js, nestLand.js.)
+    assert.ok(drawn.some((n) => n.startsWith(`${den.kind}-${{ tide: 'causeway', budge: 'ground' }[den.kind] ?? 'skin'}`)), 'its stone has its markings');
     assert.ok(drawn.some((n) => n.startsWith(`${den.kind}-prop-`)), 'and its props are set out');
   });
 
@@ -263,6 +263,32 @@ test("the grotto's causeway lies under every step a hunter can take, level with 
     if (!den.walkable(x + 0.5, z + 0.5)) continue;
     stood++;
     assert.ok((cover.get(`${x},${z}`) ?? 0) > 0.97, `stone under ${x}, ${z}: ${cover.get(`${x},${z}`)}`);
+  }
+  assert.ok(stood > 800, `${stood} cells`);
+});
+
+test("the Budge Nest's ground lies under every step up the mountain, close to the height a hunter stands at, and faces up", () => {
+  const { den } = enter(buildBudgeNest);
+  const cover = new Map();
+  den.group.traverse((o) => {
+    if (!/^budge-ground/.test(o.name)) return;
+    const P = o.geometry.attributes.position;
+    const I = o.geometry.index;
+    for (let k = 0; k < I.count; k += 3) {
+      const [a, b, c] = [0, 1, 2].map((q) => [P.getX(I.getX(k + q)), P.getY(I.getX(k + q)), P.getZ(I.getX(k + q))]);
+      const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+      assert.ok(up > -1e-6, `face ${k / 3} is not folded over`);
+      const [x, z] = [(a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3];
+      if ([a, b, c].some((v) => Math.abs(v[1] - den.heightAt(x, z)) > 0.35)) continue;
+      const cell = `${Math.floor(x)},${Math.floor(z)}`;
+      cover.set(cell, (cover.get(cell) ?? 0) + up / 2);
+    }
+  });
+  let stood = 0;
+  for (let z = den.origin.z; z < den.origin.z + den.d; z++) for (let x = den.origin.x; x < den.origin.x + den.w; x++) {
+    if (!den.walkable(x + 0.5, z + 0.5)) continue;
+    stood++;
+    assert.ok((cover.get(`${x},${z}`) ?? 0) > 0.6, `ground under ${x}, ${z}: ${cover.get(`${x},${z}`)}`);
   }
   assert.ok(stood > 800, `${stood} cells`);
 });
