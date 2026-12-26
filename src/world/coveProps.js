@@ -134,7 +134,7 @@ export function buildWardFrame(span, seed = 0) {
   const S = 0.2;
   const n = Math.round(span / S);
   const H = 30;
-  const M = new VoxelModel(n + 16, H + 8, 8);
+  const M = new VoxelModel(n + 16, H + 15, 12);
   const x0 = 8;
   const x1 = x0 + n;
   for (const [x, dir] of [[x0 - 4, 1], [x1, -1]]) {
@@ -157,13 +157,36 @@ export function buildWardFrame(span, seed = 0) {
       M.set(x, Math.round(H - 1 - Math.sin(t * Math.PI) * 4), 3, x % 2 ? IRON : IRON_HI);
     }
   }
-  // The skull over the middle, on a board.
+  // Gilt knee braces, banded uprights and lantern brackets.
   const cx = Math.round((x0 + x1) / 2);
-  for (let dx = -4; dx <= 4; dx++) for (let dy = 0; dy < 8; dy++) M.set(cx + dx, H + 1 + dy, 5, bleached(dx, dy, 0, seed + 17));
-  for (let dx = -3; dx <= 3; dx++) for (let dy = 0; dy < 6; dy++) {
-    if (Math.hypot(dx, (dy - 3) * 1.1) > 3.4) continue;
-    const eye = dy === 3 && Math.abs(dx) === 1;
-    M.set(cx + dx, H + 2 + dy, 6, eye ? 0x101014 : dy === 0 && dx % 2 === 0 ? 0x101014 : BONE);
+  const gold = 0xcb9138;
+  for (const dir of [-1, 1]) {
+    const post = dir < 0 ? x0 : x1;
+    for (const y of [3, 11, 18, 25, 30]) {
+      const u = post + dir * (2 - Math.round(3 * (y / H) ** 2));
+      M.box(u-3,y,1,u+3,y+2,7,IRON);
+      M.box(u-2,y,7,u+2,y+1,8,gold);
+    }
+    M.line(post,22,6,post-dir*8,30,6,0x663728,2);
+    M.line(post,23,8,post-dir*8,31,8,gold,1);
+    M.line(post,21,5,post-dir*2,21,8,IRON_HI,1);
+    for (let j=0;j<10;j++) {
+      const u = cx + dir*(5+j);
+      M.box(u,31,5,u+1,34+Math.floor(j*.54),7,0x701325);
+      M.set(u,34+Math.floor(j*.54),6,gold);
+    }
+  }
+  // Carve the sockets through the ivory mask so both eyes show the ward state.
+  const mask = ['...#####...','.#########.','###########','###########','#...###...#','#...###...#','##..###..##','.####.####.','..##...##..','..#######..','..#.#.#.#..'];
+  for (let row=0;row<mask.length;row++) for (let j=0;j<11;j++) {
+    const x=cx+j-5, y=41-row;
+    if (mask[row][j]==='#') M.box(x,y,6,x+1,y+1,10-(Math.abs(j-5)>3?1:0),row>8 ? 0xc9ae82 : BONE);
+    else if (row>2 && row<8) M.set(x,y,6,0x120c14);
+  }
+  for (let dx=-5;dx<=5;dx++) {
+    const h = Math.abs(dx)%5 < 2 ? 45 : 43;
+    M.box(cx+dx,41,6,cx+dx+1,h,9,gold);
+    M.set(cx+dx,41,9,dx%3 ? gold : 0xb71227);
   }
   return bundle([[M, S, x0 + n / 2, 0, 4]]);
 }

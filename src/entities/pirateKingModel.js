@@ -1,3 +1,4 @@
+import { headgear, livery, reef, boardingBlade } from './blacktideKit.js';
 import * as THREE from 'three';
 import { S } from '../data/pirates.js';
 import { PAL_KING, PAL_CORSAIR, PAL_DROWNED, PAL_GUNNER, PAL_MATE } from '../data/pirateKing.js';
@@ -17,11 +18,25 @@ import { C, carve, cell, se, usePal } from './piratePaint.js';
  *                     braids, a tall plume in his hat, gold epaulettes, a tattered black cape lined in crimson,
  *                     and a brass blunderbuss in his left hand.
  */
-export const buildCorsair = () => buildPirateRig(false, { tag: 'c', pal: PAL_CORSAIR });
-export const buildDrownedPirate = () => buildPirateRig(true, { tag: 'd', pal: PAL_DROWNED });
-export const buildGunner = () => buildPirateRig(false, { tag: 'g', pal: PAL_GUNNER, extras: gunnerExtras });
-export const buildFirstMate = () => buildPirateRig(false, { tag: 'm', pal: PAL_MATE, extras: mateExtras });
-export const buildPirateKing = () => buildPirateRig(false, { tag: 'k', pal: PAL_KING, extras: kingExtras });
+function uniform(job, extra) {
+  const trim = { king: 0xe0ad4c, corsair: 0xa33b30, gunner: 0xb58338, mate: 0x91adc8, drowned: 0x468a78 }[job];
+  return {
+    hat: job === 'drowned' ? undefined : () => headgear(job),
+    bootTrim: trim,
+    sword: () => boardingBlade(job),
+    extras(parts, piece) {
+      parts.body.add(piece('livery', () => livery(job)));
+      if (job === 'drowned') parts.hat.add(piece('reef', reef));
+      extra?.(parts, piece);
+    },
+  };
+}
+
+export const buildCorsair = () => buildPirateRig(false, { tag: 'c', pal: PAL_CORSAIR, ...uniform('corsair') });
+export const buildDrownedPirate = () => buildPirateRig(true, { tag: 'd', pal: PAL_DROWNED, ...uniform('drowned') });
+export const buildGunner = () => buildPirateRig(false, { tag: 'g', pal: PAL_GUNNER, ...uniform('gunner', gunnerExtras) });
+export const buildFirstMate = () => buildPirateRig(false, { tag: 'm', pal: PAL_MATE, ...uniform('mate', mateExtras) });
+export const buildPirateKing = () => buildPirateRig(false, { tag: 'k', pal: PAL_KING, ...uniform('king', kingExtras) });
 
 const PLUME = [0x8e1620, 0xb2242a, 0xd23c30, 0xea5a34, 0xf68a48];
 const BRASS = [0x8a6a24, 0xb08a34, 0xd0aa48, 0xecc864];
@@ -63,9 +78,9 @@ function paintPlume() {
   const pts = [];
   for (let i = 0; i <= 26; i++) {
     const s = i / 26;
-    pts.push([-6.5 - 3.2 * s, 3 + 17 * Math.sin(s * Math.PI * 0.6), -1 - 17 * s ** 1.35, s]);
+    pts.push([-7.5 - 9 * s, 3 + 17 * Math.sin(s * Math.PI * 0.6), -1 - 17 * s ** 1.35, s]);
   }
-  return carve([-15, 0, 1, 23, -21, 3], (dx, uy, dz, x, y, z) => {
+  return carve([-21, 0, 1, 23, -21, 3], (dx, uy, dz, x, y, z) => {
     let best = 1e9;
     let at = 0;
     for (const [px, py, pz, s] of pts) {
@@ -124,6 +139,9 @@ function paintCape() {
     if (cell(dx + 30, k, 0, 3.2, 67) < 0.07 && k > 14) return 0;
     if (off > 0) return k < 2 ? C.navyDark(x, y, z) : shade(C.navy(x, y, z), 0.8);
     if (ax > hw - 1.3 || k < 1.2) return (x + y) % 4 === 0 ? C.goldDark(x, y, z) : C.gold(x, y, z);
+    // Anchored gold embroidery on the outer face.
+    if (k > 9 && k < 33 && (ax < 1.2 || (k > 16 && k < 18 && ax < 6) ||
+      Math.abs(Math.hypot(ax, k - 12) - 3) < 1 || (k > 23 && ax < 9 && Math.abs(k - 31 + ax * ax * .09) < 1.3))) return 0xe9ad40;
     // Black outside, with the odd salt-faded thread.
     return cell(dx + 30, k, 0, 2.4, 68) < 0.14 ? shade(tone(BLACK, x, y, z, 69), 1.5) : tone(BLACK, x, y, z, 69);
   });
@@ -171,7 +189,7 @@ function kingExtras(parts, piece) {
   };
   parts.beard = hang(parts.head, 'beard', paintBeard);
   // A grander hat, and the plume in it.
-  parts.hat.scale.setScalar(1.16);
+  parts.hat.scale.setScalar(1.08);
   parts.plume = hang(parts.hat, 'plume', paintPlume);
   parts.epauletteL = hang(parts.armL, 'epaulette-1', () => paintEpaulette(-1), 0, 1.4, 0);
   parts.epauletteR = hang(parts.armR, 'epaulette1', () => paintEpaulette(1), 0, 1.4, 0);
@@ -269,5 +287,6 @@ function paintPauldron(side) {
 function mateExtras(parts, piece) {
   parts.ironJaw = hangOn(parts.head, piece, 'ironjaw', paintIronJaw);
   parts.pauldron = hangOn(parts.armR, piece, 'pauldron', () => paintPauldron(1), 0, 1.4, 0);
+  parts.armL.add(piece('offPlate', () => paintPauldron(-1)));
   parts.sword.scale.setScalar(1.3);
 }

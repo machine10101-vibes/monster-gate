@@ -134,7 +134,7 @@ function rig(undead, variant) {
 
   const hat = new THREE.Group();
   hat.position.set(0, (undead ? 14.5 : 12.5) * S, 0.2 * S);
-  hat.add(piece('hat' + tag, () => paintHat(undead)));
+  hat.add(piece('hat' + tag, variant?.hat ?? (() => paintHat(undead))));
   head.add(hat);
 
   const knot = new THREE.Group();
@@ -176,7 +176,7 @@ function rig(undead, variant) {
 
   const legs = [];
   for (const side of [-1, 1]) {
-    const { upper: lu, lower: ll } = limbPieces(`leg${tag}${side}`, variant?.leg ?? (() => paintLeg(undead, side > 0 ? 1 : 0)), LEG.knee);
+    const { upper: lu, lower: ll } = limbPieces(`leg${tag}${side}`, variant?.leg ?? (() => paintLeg(undead, side > 0 ? 1 : 0, variant?.bootTrim)), LEG.knee);
     const thigh = new THREE.Group();
     thigh.position.set(side * LEG_X * S, 0, 0);
     const knee = new THREE.Group();

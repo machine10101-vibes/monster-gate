@@ -1,3 +1,4 @@
+import { dressCove } from './blacktideDressing.js';
 import { addWoodFire } from './woodFire.js';
 import { SURFACE_GLSL } from './waterDetail.js';
 import * as THREE from 'three';
@@ -79,6 +80,22 @@ const RAIL_LAMPS = [28, 36, 44];
 const CASTLE_PORTS = [12.5, 15.5, 18.5];
 
 function deckPlank(vx, vz, lx, lz, seed) {
+  // A weathered eight-point compass inlaid flush with the fighting deck.
+  if (seed === 24) {
+    const dx = lx - CX, dz = lz - (V.nest.z - OZ);
+    const r = Math.hypot(dx, dz);
+    const a = Math.atan2(dx, -dz);
+    const ray = Math.round(a * 4 / Math.PI);
+    const gap = a - ray * Math.PI / 4;
+    const reach = ray % 2 ? 3.65 : 5.1;
+    let inlay;
+    if (r < .85) inlay = r < .48 ? 0x21687a : GOLD;
+    else if (r < reach && Math.abs(Math.sin(gap))*r < 1.22*(1-r/reach)) inlay = gap < 0 ? GOLD : 0x933825;
+    else if (Math.abs(r - 5.45) < .16 || Math.abs(r - 4.9) < .13) inlay = GOLD_LO;
+    else if (r < 5.5) inlay = r > 4.9 && Math.cos(32*a) > .48 ? GOLD : 0x342632;
+    else if (Math.abs(dx) < 2.55) inlay = Math.abs(dx) > 2.22 ? GOLD_LO : Math.abs(dx) > 1.8 ? 0x551627 : RED_LO;
+    if (inlay) return J(vx % 2 ? inlay : shade(inlay,.87), vx, 0, vz, seed, .065);
+  }
   const px = vx >> 1;
   const run = Math.floor((vz + px * 11) / 28);
   let c = J(DECKC[Math.floor(hash3(px, run, 0, seed) * 3)], vx, 0, vz, seed, 0.05);
@@ -278,12 +295,14 @@ export function buildMizzen() {
   for (let x = 6; x < 50; x++) {
     const u = (x - cx) / 22;
     const foot = 7 + Math.floor(hash3(x >> 1, 0, 0, 42) * 9) + (hash3(x >> 2, 1, 0, 43) > 0.7 ? 6 : 0);
-    for (let y = foot; y < 34; y++) {
+    for (let y = Math.abs(x - cx) < 10 ? Math.min(foot, 10) : foot; y < 34; y++) {
       const v = (y - 8) / 26;
-      if (vnoise(x * 0.16, y * 0.16, 44) > 0.74 && y < 30) continue;
+      if (Math.abs(x - cx) > 10 && vnoise(x * 0.16, y * 0.16, 44) > 0.74 && y < 30) continue;
       const z = cz + 3 + Math.round(3.2 * Math.sin(Math.PI * clamp(v, 0, 1)) * (1 - u * u));
       let c = J(SAIL[Math.floor(hash3(x >> 2, y >> 2, 0, 45) * 3)], x, y, 0, 46, 0.05);
       if (y % 7 === 0) c = shade(c, 0.8);
+      if (Math.abs(u) > .81) c = Math.abs(u) > .94 ? GOLD_LO : RED;
+      if (y >= 28 && y < 32 && Math.abs(x-cx) <= 5 && (y < 30 || Math.abs(x-cx) % 5 < 2)) c = GOLD;
       const sxk = x - (cx - 5);
       const syk = 26 - y;
       if (sxk >= 0 && sxk < 10 && syk >= 0 && syk < 10 && skull[syk][sxk] === 'X') c = BONE;
@@ -459,9 +478,13 @@ function waterMaterial() {
         vec3 col = mix(vec3(0.02, 0.1, 0.13), vec3(0.08, 0.34, 0.36), a * 0.6 + b * 0.4);
         col += vec3(0.4, 0.85, 0.78) * caustic * 0.16;
         col = poolDetail(col, vP, uTime*.75, vec3(.43,.86,.87), .85);
-        float foam = smoothstep(0.5, 0.0, vEdge) * (0.6 + 0.4 * sin(uTime * 1.5 + vP.x * 1.3 + vP.y));
+        float foam = (1.0 - smoothstep(0.22, 0.65, vEdge)) * (0.6 + 0.4 * sin(uTime * 1.5 + vP.x * 1.3 + vP.y));
         col = mix(col, vec3(0.8, 0.95, 0.94), foam * 0.5);
-        gl_FragColor = vec4(col, 0.6 + caustic * 0.08 + foam * 0.24);
+        float wave = sin(vP.y*5.2 + 12.0*a + uTime);
+        float shore = 1.0 - smoothstep(0.25,0.88,vEdge);
+        col += vec3(.02,.25,.28) * shore * (.55 + .45 * wave);
+        col += vec3(.48,.69,.74) * smoothstep(.945,1.0,wave) * caustic;
+        gl_FragColor = vec4(col, 0.75 + caustic * 0.06 + foam * 0.18);
       }`,
   });
 }
@@ -536,6 +559,15 @@ export function buildPirateCove(world) {
           tile = post.k >= 6 ? TILE.SAND : TILE.DARK_STONE;
         } else if (ramp[i - 1] || ramp[i + 1]) h = V.shallows - 0.2;
       }
+      // Keep the edges in shadow and warm the worn path through the stores.
+      if (open[i] && !wet[i] && !grotto[i]) {
+        const light = .48 + .45 * patch;
+        r *= light; g *= light * .93; b *= light * .87;
+        if (tile === TILE.SAND) { r *= .62; g *= .59; b *= .57; }
+      } else if (!open[i] && !hull[i]) {
+        r *= .39; g *= .55; b *= .63;
+        if (tile === TILE.BASALT) { r *= 1.5; g *= 1.5; b *= 1.5; }
+      }
       H[i] = h;
       top[i] = tile;
       tint[i * 3] = r;
@@ -586,6 +618,7 @@ export function buildPirateCove(world) {
   };
 
   const lights = [];
+  dressCove(add, open, H);
   const m = world.models;
   const JM = m.jungle || {};
 
@@ -676,7 +709,7 @@ export function buildPirateCove(world) {
       void main(){
         float ray = 0.5 + 0.5 * sin(vUv.x * 30.0 + sin(uTime * 0.3 + vUv.x * 6.0) * 2.0);
         float a = smoothstep(0.0, 0.35, vUv.y) * (1.0 - vUv.y * 0.3) * ray * 0.07;
-        gl_FragColor = vec4(vec3(0.7, 0.86, 1.0) * a, a);
+        gl_FragColor = vec4(vec3(0.48, 0.74, 1.0), a * 0.6);
       }`,
   });
   for (const [dx, dz, r0, r1, tilt] of [[0, 0, 4, 8, 0.12], [-6, 9, 2, 4.4, 0.2], [7, -4, 1.8, 4, 0.16]]) {
@@ -859,11 +892,14 @@ export function buildPirateCove(world) {
         float rope = smoothstep(0.42, 0.9, fall * 0.7 + drift * 0.45);
         vec3 col = mix(vec3(0.0, 0.03, 0.05), vec3(0.06, 0.5, 0.52), rope);
         col += vec3(0.55, 0.95, 0.9) * smoothstep(0.86, 1.0, fall) * 0.5;
-        float foot = smoothstep(0.12, 0.0, vUv.y);
+        float foot = 1.0 - smoothstep(0.0, 0.13, vUv.y);
+        float strands = n(vec2(vUv.x*77.0, vUv.y*5.0+uTime*3.4));
+        col += vec3(.18,.59,.58) * smoothstep(.62,.97,strands) * rope;
+        col += vec3(.14,.48,.54) * (1.0-smoothstep(.0,.09,min(vUv.x,1.0-vUv.x)));
         col = mix(col, vec3(0.75, 0.95, 0.95), foot * 0.6);
         // As it falls away it drains from the top.
         float gone = smoothstep(uShut * 1.25 - 0.25, uShut * 1.25, vUv.y);
-        float a = (0.66 + rope * 0.26 + foot * 0.1) * (1.0 - gone) * smoothstep(1.0, 0.94, vUv.y);
+        float a = (0.66 + rope * 0.26 + foot * 0.1) * (1.0 - gone) * (1.0 - smoothstep(0.94, 1.0, vUv.y));
         gl_FragColor = vec4(col, a);
       }`,
   });
@@ -890,8 +926,8 @@ export function buildPirateCove(world) {
     curtain.name = `pirate-cove-ward-${w.crew}`;
     group.add(curtain);
     // The skull's eyes: red while the ward stands, sea-green once it has fallen.
-    const eyes = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.24, 0.12), new THREE.MeshBasicMaterial({ color: 0xff3a2a, fog: false }));
-    eyes.position.set(x + w.nx * -0.5, y + 7.2, z + w.nz * -0.5);
+    const eyes = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.39, 0.12), new THREE.MeshBasicMaterial({ color: 0xff3a2a, fog: false }));
+    eyes.position.set(x + w.nx * -0.72, y + 7.18, z + w.nz * -0.72);
     eyes.rotation.y = yaw;
     group.add(eyes);
     // A lamp on each rib, on the side a hunter comes from, so the frame is seen before the curtain is walked into.
