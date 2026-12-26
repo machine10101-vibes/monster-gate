@@ -77,6 +77,17 @@ the dens. Branch `claude/gifted-ptolemy-eb2tua`. Not released yet.
   skirts and warts; they were stacked cubes. `models.js` hands them on under their old names.
 - **What every den shares** (`denLifeProps.js`, 6 cards): stalagmites, loose stones, candles, coral, shells and the boss's gold, and the
   bats, gulls, jellyfish and fish that move in the air and the water. Where they stand and how they move is as it was.
+- **Casindora's four open caverns** (the Durnhal Deeps, the Falenstine Sewers, the Copperhold Deep Mine, the Blackrock Delve): their
+  land is one eased skin to each (`cavernLand.js`), every room its own ground: dwarf flags with bronze let in, moss threaded with light,
+  seams of crystal, flowstone round the lake, basalt over fire, old bones; herringbone brick and blind arches; trodden earth with the
+  ore of each gallery in its walls; black slabs, iron plate and the King's runner. `cavernDen.js` dresses them where they were dressed
+  before, with a light and an air to each room. New pieces: glowing caps, crystals, drains, cistern piers and pit timbers
+  (`cavernProps.js`); the Delve's pillars, banners, cages, anvils, crucibles, slag, racks, trestles, gates, furnaces, panels, spillways,
+  foundry stacks and the Black Throne (`delveProps.js`). The sewers' channel runs with sludge. Rock south of a floor is kept under the
+  camera's line of sight. Open heights, ways, colliders, posts, wards and ore compared with the old dens: no difference; one lamp over
+  a crystal set in rock hangs 0.6 m lower.
+- **Still pools** (`poolSheet`): water no longer shows its light as thin scribbled lines, its rings stay whole, and it runs on under an
+  eased bank instead of ending in steps.
 - **Shared fix, `prism` in `plantKit.js`:** its faces were wound inward, and the materials draw front faces only, so every thorn, dry stalk,
   barnacle and glowing crystal tip cut with it showed its far inner side. Turned outward. Never released.
 
@@ -101,7 +112,8 @@ Each commit was built, smoke-checked and tested as an exact copy of what was sta
 | `fdc78989` | passed | passed | 158 passed, 0 failed |
 | `d0acdea6` | passed | passed | 324 passed, 0 failed |
 | `5f7d7575` | passed | passed | 468 passed, 0 failed |
-| What every den shares | passed | passed | 216 passed, 0 failed |
+| `4e773b02` | passed | passed | 216 passed, 0 failed |
+| Casindora's caverns | passed | passed | 221 passed, 0 failed |
 
 Every piece and den was looked at beside the game as it was before this work. The Last Sheaf draws 453,467 triangles where it drew
 501,616 at the hall's door, and between 5% fewer and 7% more in four other views before the corn was thinned.
@@ -174,6 +186,15 @@ Still to run before a release: the whole test suite and the browser core loop on
   shader comment, the second time in this pass. Outcome: taken out.
 - 2026-12-26, photographing the Briarheart Hollow. Error: `DEN is not defined`. Cause: another file in the shared folder was half
   written at that moment. Retry: photographed from a private copy that holds only finished files. Outcome: works.
+- 2026-12-26, the caverns' land, iterations 1 to 3. A view of the Deeps cost 1.2 to 1.35 million triangles, the lake's terraces looked
+  like contour lines, and rock before the camera hid half the picture. Causes: every face of the rock cut fine however far from a floor,
+  and drawn as one mesh; terraces too narrow; rock rising to full height five cells south of a floor. Outcome: fine faces only within
+  four cells of a floor, the land cut in squares of 36 m, wider terraces, and rock that climbs with its distance; a view now costs 0.18
+  to 0.35 million, and a test holds the rock under the camera's sight.
+- 2026-12-26, the caverns' pieces, iteration 1. The drains' slime could not be seen from the front and the pit caps' boards stood on
+  edge. Causes: a sheet wound the wrong way; a bar's height runs along its `up`. Outcome: both turned.
+- 2026-12-26, the Blackrock Delve, iteration 1. Error: `tests/blackrock-delve.test.js`, 1 failed: `its halls are cut, not grown`. Cause:
+  it looked for the old name of the call that builds the throne. Outcome: it asks for the new one.
 
 Proposed improvement (needs approval): a line in the art notes that eased or bent grid cells must be cut along the diagonal that
 keeps both halves facing out, since this fault has now come up three times.

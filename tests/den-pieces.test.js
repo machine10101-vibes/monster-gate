@@ -96,6 +96,20 @@ const DENS = {
       buildJelly: [[0], [1], [2]], buildFish: [[]],
     },
   },
+  cavernProps: {
+    pieces: {
+      buildGlowcap: [[1, 0], [2, 1], [3, 2]], buildCrystalCluster: [[1, 0], [2, 1], [3, 2]], buildDrain: [[1], [2], [3]], buildCisternPier: [[1], [2], [3]],
+      buildPitPost: [[1], [2], [3]], buildPitCap: [[1, 5.6], [2, 6.4], [3, 6.4]], buildPitLamp: [[1]],
+    },
+  },
+  delveProps: {
+    pieces: {
+      buildDelvePillar: [[13, 6.5, 1.5], [14, 7, 1.5], [16, 8, 1.5], [20, 10, 1.9]], buildWarBanner: [[5, 5.2], [6, 6], [7, 7]], buildPenCage: [[0], [1], [2], [3]],
+      buildDelveAnvil: [[1]], buildCrucible: [[1]], buildDelveSlag: [[1], [2], [3]], buildDelveRack: [[1], [2]], buildBarricade: [[1], [2], [3]],
+      buildDelveGate: [[1, 7.4], [2, 7.8]], buildDelveGrille: [[7.4]], buildFurnace: [[true, 1], [true, 0.72], [false, 1], [false, 0.72]],
+      buildDelveRelief: [['pens'], ['armoury'], ['watch']], buildSpillway: [[14, 2.3], [8, 1.45]], buildFoundryStack: [[1, 9], [2, 15], [4, 12]], buildBlackThrone: [[]], buildWardStone: [[]],
+    },
+  },
   velthraProps: {
     pieces: {
       buildRootArch: [[1], [2]], buildVaultRib: [[1], [2]], buildRootColumn: [[1, 2.2], [2, 1.9]], buildWallRoot: [[1, 4.6], [2, 5.6], [3, 6.6]],

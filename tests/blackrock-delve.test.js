@@ -397,7 +397,7 @@ test('the delve has its own air and wall decor, and its halls are cut, not grown
   assert.equal(t.hoard, false, 'the throne is the hall\'s own; no heap of gold is laid against it');
   const den = src('../src/world/blackrockDelve.js');
   assert.match(den, /hewn: true,/);
-  assert.match(den, /buildThrone\(den, tools, S\);/);
+  assert.match(den, /placeThrone\(den, t\);/);
   assert.match(den, /den\.nest = \{ x: BLACK_ROCK_RING\.x, z: BLACK_ROCK_RING\.z \};/);
 });
 

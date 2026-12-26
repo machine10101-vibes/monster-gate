@@ -743,6 +743,19 @@ const POOL_LOOK = {
     float d = length(p - (c + 0.5 + (vec2(h21(c + 3.0), h21(c + 5.0)) - 0.5) * 0.6) * 3.1);
     if (seed > 0.4) { col = mix(col, vec3(0.36, 0.012, 0.022), smoothstep(t * 0.5 + 0.02, t * 0.5 - 0.05, d) * smoothstep(0.62, 0.58, t)); col += vec3(0.8, 0.2, 0.18) * smoothstep(0.09, 0.02, abs(d - 0.45 - (t - 0.6) * 1.6)) * step(0.6, t) * (1.0 - t); }
     col = mix(col, vec3(0.02, 0.0, 0.003), smoothstep(0.32, 0.0, lip) * 0.85);`,
+  // What runs under a city: thick and green, dragging scum and oil along with it, gas breaking through its skin.
+  sludge: `
+    vec2 q = p + (vec2(vn(p * 0.6 + uTime * 0.06), vn(p * 0.6 + 4.0 - uTime * 0.05)) - 0.5) * 1.8;
+    float m = vn(q * 0.9 + uTime * 0.05); float n = vn(q * 1.4 - uTime * 0.06);
+    col = mix(vec3(0.012, 0.022, 0.006), vec3(0.075, 0.115, 0.018), m);
+    col += vec3(0.2, 0.32, 0.05) * smoothstep(0.05, 0.0, abs(m - n)) * 0.5;
+    col += mix(vec3(0.1, 0.03, 0.12), vec3(0.02, 0.11, 0.12), vn(q * 2.2)) * smoothstep(0.62, 0.8, vn(q * 0.5 + 30.0)) * 0.5;
+    float raft = vn(q * 0.8 + 60.0) * 0.6 + vn(q * 3.1) * 0.4; vec2 cell = plates(q * 4.0);
+    col = mix(col, vec3(0.2, 0.23, 0.08) * (0.55 + 0.6 * cell.y) * smoothstep(0.0, 0.14, cell.x), smoothstep(0.64, 0.68, raft + smoothstep(0.35, 0.0, lip) * 0.16));
+    vec2 c = floor(p / 1.7); float seed = h21(c); float t = fract(uTime * (0.12 + seed * 0.12) + seed);
+    float d = length(p - (c + 0.5 + (vec2(h21(c + 3.0), h21(c + 5.0)) - 0.5) * 0.6) * 1.7);
+    if (seed > 0.4) { col = mix(col, vec3(0.2, 0.36, 0.06), smoothstep(t * 0.3 + 0.02, t * 0.3 - 0.04, d) * smoothstep(0.62, 0.58, t)); col += vec3(0.24, 0.4, 0.08) * smoothstep(0.05, 0.01, abs(d - 0.28 - (t - 0.6) * 0.9)) * step(0.6, t) * (1.0 - t); }
+    col = mix(col, vec3(0.02, 0.03, 0.008), smoothstep(0.16, 0.0, lip) * 0.8);`,
   // Clear, cold, and never quite still: the bed shows through it and the light nets over it.
   tide: `
     float m = vn(p * 0.6 + vec2(uTime * 0.12, uTime * 0.08));
@@ -753,12 +766,12 @@ const POOL_LOOK = {
 };
 
 /**
- * Still pools: `cells` is a list of { x, y, z } (world, one square metre each, x and z its low corner). `kind` is
- * 'lava', 'hellfire' (crimson), 'water', 'tide' (clear and sea green), 'blood', 'gore', 'ichor' (honey, and what spiders keep) or 'stars' (no floor, and the sky far
+ * Still pools: `cells` is a list of { x, y, z } (world, one square metre each, x and z its low corner; `under` for one the bank hides). `kind` is
+ * 'lava', 'hellfire' (crimson), 'water', 'tide' (clear and sea green), 'blood', 'gore', 'ichor' (honey, and what spiders keep), 'sludge' (a drain's) or 'stars' (no floor, and the sky far
  * under it, turning round `hub`). The distance of every corner from the shore lights its edge.
  */
 export function poolSheet(cells, kind, time, name, hub = [0, 0]) {
-  const wet = new Set(cells.map((c) => `${c.x},${c.z}`));
+  const wet = new Set(cells.filter((c) => !c.under).map((c) => `${c.x},${c.z}`));
   const edgeAt = (x, z) => {
     let best = 4;
     for (let dz = -4; dz < 4; dz++) for (let dx = -4; dx < 4; dx++) if (!wet.has(`${x + dx},${z + dz}`)) best = Math.min(best, Math.hypot(dx + 0.5, dz + 0.5) - 0.7);
@@ -811,16 +824,18 @@ export function poolSheet(cells, kind, time, name, hub = [0, 0]) {
         vec2 c = floor(p / 2.6); float seed = h21(c); float t = fract(uTime * (0.14 + seed * 0.12) + seed);
         vec2 at = (c + 0.5 + (vec2(h21(c + 3.0), h21(c + 5.0)) - 0.5) * 0.6) * 2.6;
         float d = length(p - at);
-        if (seed > 0.45) { col = mix(col, vec3(1.0, 0.72, 0.2), smoothstep(t * 0.5 + 0.02, t * 0.5 - 0.08, d) * smoothstep(0.52, 0.48, t)); col += vec3(0.9, 0.4, 0.06) * smoothstep(0.13, 0.03, abs(d - 0.5 - (t - 0.5) * 1.8)) * step(0.5, t) * (1.0 - t) * 1.6; }
+        if (seed > 0.45) { col = mix(col, vec3(1.0, 0.72, 0.2), smoothstep(t * 0.5 + 0.02, t * 0.5 - 0.08, d) * smoothstep(0.52, 0.48, t)); col += vec3(0.9, 0.4, 0.06) * smoothstep(0.13, 0.03, abs(d - 0.5 - (t - 0.5) * 1.1)) * step(0.5, t) * (1.0 - t) * smoothstep(0.35, 0.7, vn(p * 3.3 + seed * 40.0)) * 1.3; }
         ${kind === 'hellfire' ? 'col = hellish(col);' : ''}
         gl_FragColor = vec4(col * mix(0.5, 1.0, smoothstep(110.0, 40.0, vFar)), 1.0);` : `
         float a = vn(p * 0.8 + vec2(uTime * 0.1, uTime * 0.06));
         float b = vn(p * 1.3 - vec2(uTime * 0.07, uTime * 0.09));
         vec3 col = mix(vec3(${L.deep}), vec3(${L.high}), a);
-        col += vec3(${L.gleam}) * smoothstep(0.04, 0.0, abs(a - b)) * 0.34;
+        // Light lying on it in broad soft shapes, and only here and there drawn out to a bright thread.
+        float slick = smoothstep(0.52, 0.78, vn(p * vec2(1.1, 2.7) + vec2(uTime * 0.12, -uTime * 0.07)) * 0.5 + b * 0.5);
+        col += vec3(${L.gleam}) * (slick * 0.11 + smoothstep(0.05, 0.0, abs(a - b)) * smoothstep(0.45, 0.7, vn(p * 0.33 + 17.0 + uTime * 0.03)) * 0.26);
         vec2 c = floor(p / 3.4); float seed = h21(c); float t = fract(uTime * (0.14 + seed * 0.1) + seed);
-        vec2 at = (c + 0.5 + (vec2(h21(c + 3.0), h21(c + 5.0)) - 0.5) * 0.7) * 3.4;
-        col += vec3(${L.ring}) * smoothstep(0.09, 0.0, abs(length(p - at) - t * 1.8)) * (1.0 - t) * 0.4;
+        vec2 at = (c + 0.5 + (vec2(h21(c + 3.0), h21(c + 5.0)) - 0.5) * 0.4) * 3.4;
+        col += vec3(${L.ring}) * (smoothstep(0.07, 0.0, abs(length(p - at) - t)) + 0.5 * smoothstep(0.06, 0.0, abs(length(p - at) - t * 0.62))) * (1.0 - t) * (1.0 - t) * step(0.4, seed) * 0.4;
         col = mix(col, vec3(${L.rim}), smoothstep(0.3, 0.0, lip) * 0.7);
         gl_FragColor = vec4(col, mix(${L.clear[0]}, ${L.clear[1]}, smoothstep(0.3, 0.0, lip)));`}
         #include <colorspace_fragment>

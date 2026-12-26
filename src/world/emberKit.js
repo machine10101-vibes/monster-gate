@@ -217,8 +217,8 @@ export function lava(K, G, c, r, seed, { n = 16, rings = 4, crusted = 0.24, k0 =
   shell(K, n, rings, at, (i, j) => (set(i, j) ? 0xffffff : null), { wrap: true, smooth: 0, stuff: SKIN.STONE, paint: (i, j) => crust(i, j, seed, 0.1) });
 }
 
-/** A drift of ash, `high(x, z)` deep and [rx, rz] across, coals in it and cracks where it still burns. */
-export function drift(K, G, [rx, rz], high, seed, { n = 20, rings = 5, coals = 14, lit = 0.5, seams = 5, at = [0, 0] } = {}) {
+/** A drift of ash (or of `ash` { lo, hi }), `high(x, z)` deep and [rx, rz] across, coals in it and cracks where it still burns. */
+export function drift(K, G, [rx, rz], high, seed, { n = 20, rings = 5, coals = 14, lit = 0.5, seams = 5, at = [0, 0], ash = ASH } = {}) {
   const spot = (a, r) => {
     const [x, z] = [Math.cos(a) * r * rx, Math.sin(a) * r * rz];
     return [at[0] + x, high(x, z), at[1] + z];
@@ -230,7 +230,7 @@ export function drift(K, G, [rx, rz], high, seed, { n = 20, rings = 5, coals = 1
     if (!j) p[1] = -0.03;
     return p;
   };
-  shell(K, n, rings, grid, null, { wrap: true, smooth: 0.85, stuff: SKIN.EARTH, paint: (i, j, p) => mix(ASH.lo, ASH.hi, clamp((j / rings) * 0.5 + noise3(p[0] * 2 + 9, 1, p[2] * 2 + 9, seed) * 0.7 - 0.1, 0, 1)) });
+  shell(K, n, rings, grid, null, { wrap: true, smooth: 0.85, stuff: SKIN.EARTH, paint: (i, j, p) => mix(ash.lo, ash.hi, clamp((j / rings) * 0.5 + noise3(p[0] * 2 + 9, 1, p[2] * 2 + 9, seed) * 0.7 - 0.1, 0, 1)) });
   const up = (a, r) => {
     const e = 0.06;
     return unit(cross(sub(spot(a + e, r), spot(a - e, r)), sub(spot(a, r - e), spot(a, r + e))));
