@@ -109,4 +109,11 @@ On `31de7f65` (the last commit that changes `src/`):
 
 ## Release
 
-Not merged and not published: waiting for the owner. It needs no World 1 redeploy and no migration.
+- Asked for by the owner: "Yes, merge and publish when the tests pass".
+- PR #940 squash-merged as `9f971c0b` on 2026-12-26, after `test-and-build` and `verify` passed on `fd0ba383` (this branch
+  with the Group Finder merged in). Main gained one more commit in between, a log file only (#942).
+- Published to GitHub Pages at 03:12 UTC (`7bb98f0e` on `gh-pages`). The published files hold the new arm curve; so does
+  the next publish, `967467ab`, made from #943 on top of this.
+- World 1 production verification on `9f971c0b`: success.
+- No World 1 redeploy and no migration: this change is client only.
+- monstergate.online itself was not opened: this environment's network does not allow it.
