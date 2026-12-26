@@ -562,7 +562,9 @@ function clearTorso(point, bounds, side) {
   const front = bounds.max.z + 0.05;
   const left = bounds.min.x - 0.05;
   const right = bounds.max.x + 0.05;
-  if (point.z >= front || point.x <= left || point.x >= right ||
+  // A hand already brought out to an edge sits on it to within the solver's rounding, and is left there.
+  const on = 1e-4;
+  if (point.z >= front - on || point.x <= left + on || point.x >= right - on ||
       point.y > bounds.max.y + 0.045 || point.y < bounds.min.y - 0.045) return false;
   const outside = side > 0 ? right : left;
   // Behind the front plate, route the grip around its nearest legitimate edge.

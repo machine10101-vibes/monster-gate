@@ -149,14 +149,15 @@ test('a bare hand is a closed fist inside the old block, mirrored for the left a
         // The grip weapons are seated in: nothing outside the block but the thumb, one voxel proud in front.
         assert.ok(x >= 8 && x < 18 && y >= 6 && y < 14 && z >= 8 && z <= 20, `inside the block at ${x},${y},${z}`);
       }
-  assert.ok(n < 10 * 8 * 12 * 0.95 && n > 10 * 8 * 12 * 0.7, 'rounded, not whittled away');
+  // The hand is cut a voxel inside the block all round (8 x 8 x 10), then rounded.
+  assert.ok(n < 8 * 8 * 10 * 0.98 && n > 8 * 8 * 10 * 0.7, `rounded, not whittled away (${n})`);
   for (const [x, y, z] of [[8, 6, 8], [17, 6, 19], [8, 13, 19], [17, 13, 8]]) assert.equal(right.has(x, y, z), false, 'corners are gone');
   // Finger partings are drawn darker across the underside.
   const under = (z) => {
     for (let y = 6; y < 14; y++) if (right.has(13, y, z)) return right.get(13, y, z) & 0xff;
     return 0;
   };
-  assert.ok(under(10) < under(9) && under(13) < under(12) && under(16) < under(15), 'three partings');
+  assert.ok(under(11) < under(10) && under(14) < under(13) && under(16) < under(15), 'three partings');
 
   const A = new VoxelModel(14, 34, 14);
   for (let z = 4; z < 10; z++) for (let y = 3; y < 7; y++) for (let x = 4; x < 9; x++) A.set(x, y, z, SKIN);

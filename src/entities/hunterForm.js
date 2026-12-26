@@ -175,12 +175,17 @@ export function fistIsBare(A, before, side) {
 
 export function sculptFist(R, side, skin) {
   // The block fist: coarse x 4..9, y 3..7, z 4..10 (mirrored for the left arm).
-  const X0 = 8;
-  const X1 = 17;
+  const BX0 = 8;
+  const BX1 = 17;
+  const BZ0 = 8;
+  const BZ1 = 19;
+  // The hand itself is cut a voxel inside the block all round: nearer a real fist against the forearm above it.
+  const X0 = 9;
+  const X1 = 16;
   const Y0 = 6;
   const Y1 = 13;
-  const Z0 = 8;
-  const Z1 = 19;
+  const Z0 = 9;
+  const Z1 = 18;
   const fx = (x) => (side > 0 ? x : R.sx - 1 - x);
   const cx = (X0 + X1 + 1) / 2;
   const cz = (Z0 + Z1 + 1) / 2;
@@ -197,27 +202,27 @@ export function sculptFist(R, side, skin) {
   const put = (x, y, z, col) => R.inside(fx(x), y, z) && R.set(fx(x), y, z, col);
   const tone = (x, y, z) => get(x, y, z) & 0xffffff || skin;
   // Only the fist's own block is carved: a cuff or fringe hanging round it is left as it is.
-  for (let z = Z0; z <= Z1; z++)
+  for (let z = BZ0; z <= BZ1; z++)
     for (let y = Y0; y <= Y1; y++)
-      for (let x = X0; x <= X1; x++) {
+      for (let x = BX0; x <= BX1; x++) {
         const v = get(x, y, z);
         if (v && !solid(x, y, z)) R.data[R.idx(fx(x), y, z)] = 0;
       }
   const has = (x, y, z) => !!get(x, y, z);
   const tint = (x, y, z, f) => has(x, y, z) && put(x, y, z, shade(tone(x, y, z), f));
   // Fingers: three partings between four fingers, across the underside and up both the outer and the palm side.
-  for (const z of [Z0 + 2, Z0 + 5, Z0 + 8]) {
+  for (const z of [Z0 + 2, Z0 + 5, Z0 + 7]) {
     for (let x = X0; x <= X1; x++)
       for (let y = Y0; y <= Y0 + 5; y++) {
         if (!has(x, y, z)) continue;
         const under = !has(x, y - 1, z);
         const outer = !has(x + 1, y, z) && y <= Y0 + 2;
         const palm = !has(x - 1, y, z) && y <= Y0 + 4;
-        if (under || outer || palm) tint(x, y, z, 0.8);
+        if (under || outer || palm) tint(x, y, z, 0.74);
       }
   }
   // Knuckles: a lit bump at the head of each finger, on the outer edge.
-  for (const z of [Z0, Z0 + 3, Z0 + 6, Z0 + 9]) {
+  for (const z of [Z0, Z0 + 3, Z0 + 6, Z0 + 8]) {
     for (let k = 0; k < 2; k++) {
       for (let x = X1; x >= X0; x--) {
         if (!has(x, Y0 + 2, z + k)) continue;

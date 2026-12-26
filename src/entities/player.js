@@ -23,6 +23,7 @@ import { gait, gaitRate, steerLegs } from './hunterGait.js';
 import { THIGH_LEVEL, footBox, legDrop, plantFeet, standAnkle } from './hunterFeet.js';
 import { FootSteps } from './hunterSteps.js';
 import { READY_ELBOW, RELAXED_ELBOW, standingCrouch, swingElbowFloor, swingExtension, supportReach } from './hunterElbows.js';
+import { IdleLife } from './hunterIdle.js';
 import { agilitySpeed, mitigatedDamage } from '../data/combatStats.js';
 import { scaleHeal } from '../data/healing.js';
 import { chainAttack, landPunch, staminaDeny, swingBufferReady } from '../systems/huntFeel.js';
@@ -47,6 +48,14 @@ const SEAT_LIFT = 0.075;
 const TREAD_UP = 0.012;
 /** How far the head turns on the shoulders to keep the eyes on something (radians). */
 const NECK_TURN = 1.2;
+
+/** A hunter's own idle rhythm (hunterIdle.js), from what they look like: the same habits on every screen that shows them. */
+function lifeSeed(player) {
+  const key = JSON.stringify(player.lookOpts || {}) + (player.game.progress?.classId || '');
+  let h = 7;
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+  return (h % 9973) / 9973 + 0.01;
+}
 const TAU = Math.PI * 2;
 
 function angDiff(a, b) {
@@ -2263,7 +2272,19 @@ export class Player {
       armR = -0.88;
       armL = -0.18;
     }
-    armR += armSwing * (heldBlade ? 0.45 : 1);
+    // A weapon carried in one fist: the arm swings less than a free one, and the wrist gives so the weapon rides steady.
+    const guardedBlade = guardingWeapon && heldBlade && !twoHandHeld && !supportHeld && !oneHandCarry && heldFamily !== 'dual';
+    const carriedOneHand = guardingWeapon && !heldBlade && !twoHandHeld && !supportHeld && !oneHandCarry && (heldFamily === 'sword' || heldFamily === 'hammer' || heldFamily === 'magic');
+    // At a run the elbows fold and the forearms come up in front, so the upper arms work about the shoulder and are
+    // not left trailing behind the back.
+    const tuck = step.amount * step.run * 0.42;
+    if (!twoHandHeld && !supportHeld && heldFamily !== 'dual') {
+      // A blade held up at guard keeps its own carriage; the free arm beside it runs like any other.
+      if (!heldBlade) armR -= tuck * (heldFamily === 'magic' ? 0.3 : 1);
+      if (!bookOut) armL -= tuck;
+    }
+    const armRRest = armR;
+    armR += armSwing * (heldBlade ? 0.45 : carriedOneHand ? 0.7 : 1);
     armL += twoHandHeld ? armSwing * 0.3 : heldFamily === 'dual' ? -armSwing * 0.5 : -armSwing * 1.25;
     const bothArms = twoHandHeld || heldFamily === 'dual';
     armLz = bothArms ? -0.23 - run * 0.025 : -0.05 + run * 0.06;
@@ -2286,9 +2307,25 @@ export class Player {
     armR += Math.sin(t * 2.2) * 0.03 * idle;
     armL += Math.sin(t * 2.2 + 1) * 0.04 * idle;
     armLz += Math.sin(t * 1.6) * 0.02 * idle;
-    headYaw = Math.sin(t * 0.55) * 0.18 * idle + Math.sin(t * 1.3) * 0.05 * idle;
-    headPitch = -lean * 0.6;
+    // Standing, the hunter is alive (hunterIdle.js): the eyes go from one thing to another and rest there, the chest
+    // and shoulders rise with the breath, and now and then the neck is stretched or the shoulders rolled.
+    const life = (this.life ||= new IdleLife(lifeSeed(this))).update(dt, t, !!this.heldKind);
+    const breathing = Math.sin(t * 1.55 + this.life.phase);
+    // Only at ease: a hunter at work keeps their eyes on it.
+    const calm = (this.state === 'idle' || this.state === 'move') && !(this.castT > 0) && !this.shielding && !riding ? idle : 0;
+    const glanceYaw = life.headYaw * 0.8 * calm;
+    const glancePitch = life.headPitch * 0.7 * calm;
+    headYaw = glanceYaw;
+    headPitch = -lean * 0.6 + glancePitch;
+    let headRoll = life.headRoll * calm;
+    // The breath is in the chest and shoulders of a hunter standing easy; a swing keeps the reach it was keyed with.
+    const easy = this.state === 'attack' ? 0 : idle;
+    lean += life.chestX * 0.8 * easy;
+    armRz += (breathing * 0.02 + life.shrug * 0.08 * calm) * easy;
+    armLz -= (breathing * 0.02 + life.shrug * 0.08 * calm) * easy;
     let bobExtra = Math.sin(t * 2.2) * 0.012 * idle;
+    // What of the chest's turn is the stride's own, which the head does not follow: the eyes stay on the way ahead.
+    const strideTwist = torsoYaw;
 
     const flinch = this.hurtT > 0 ? Math.min(1, this.hurtT / 0.4) : 0;
     // Reaching for the carry: the shoulder follows the hand and the eyes drop to a hip scabbard.
@@ -3011,6 +3048,10 @@ export class Player {
     }
     if (near && this.state !== 'dead' && this.state !== 'roll') {
       const want = angDiff(this.yaw, Math.atan2(near.x - this.pos.x, near.z - this.pos.z));
+      // The eyes are on the monster, not wandering.
+      headYaw -= glanceYaw * 0.85;
+      headPitch -= glancePitch * 0.85;
+      headRoll *= 0.3;
       headYaw += clamp(want, -0.85, 0.85) * (this.state === 'attack' ? 0.8 : 0.65);
       headPitch += clamp(((near.y + 1.1) - (this.pos.y + 1.6)) / Math.max(1.5, nd), -0.25, 0.25) * -0.6;
     }
@@ -3073,7 +3114,7 @@ export class Player {
       const rest = arm.userData.rest || (arm.userData.rest = arm.position.clone());
       const up = smooth01((-x - 1.2) / 1.7);
       const out = Math.sin(clamp(-x, 0, Math.PI));
-      arm.position.set(rest.x * (1 - 0.06 * up), rest.y + 0.035 * up + Math.sin(t * 1.9) * 0.003 * idle, rest.z + 0.022 * out);
+      arm.position.set(rest.x * (1 - 0.06 * up), rest.y + 0.035 * up + (breathing * 0.006 + life.shrug * 0.02 * calm) * easy, rest.z + 0.022 * out);
     };
     girdle(m.armR, m.armR.rotation.x);
     girdle(m.armL, m.armL.rotation.x);
@@ -3094,6 +3135,11 @@ export class Player {
       // The wrist gives as the arm swings, so a blade carried at a run rides steady instead of waving with the fist.
       weaponPitch -= (m.armR.rotation.x + m.elbowR.rotation.x + 1.09) * 0.6 * Math.min(1, step.amount);
     }
+    // Any other weapon carried in one fist rides steady the same way, about where the forearm rests at this pace. The
+    // give follows the arm as it is this frame, not a beat behind it.
+    const giving = (carriedOneHand || guardedBlade) && locomoting && step.amount > 0 && this.state !== 'attack' && !cp && !this.sipping;
+    this.giveW = (this.giveW || 0) + ((giving ? 1 : 0) - (this.giveW || 0)) * Math.min(1, dt * 12);
+    const wristGive = this.giveW > 0.001 ? -(m.armR.rotation.x + m.elbowR.rotation.x - armRRest) * 0.85 * this.giveW * Math.min(1, step.amount) : 0;
     this.levelRoll = 0;
     this.levelYaw = 0;
     if (this.state === 'attack' && this.attackItem?.kind === 'ranged' && this.attackStep) {
@@ -3148,7 +3194,7 @@ export class Player {
     if (mineKeys) weaponPitch = mineKeys.wp;
     if (rodYaw) weaponYaw = rodYaw;
     this.levelPitch = weaponPitch;
-    m.heldSlot.rotation.x = aimed ? -(m.armR.rotation.x + m.elbowR.rotation.x) : jointPose('weaponPitch', weaponPitch, rate * 0.72, 0.8);
+    m.heldSlot.rotation.x = aimed ? -(m.armR.rotation.x + m.elbowR.rotation.x) : jointPose('weaponPitch', weaponPitch, rate * 0.72, 0.8) + wristGive;
     m.heldSlot.rotation.y = jointPose('weaponYaw', weaponYaw, rate * 0.68, 0.8);
     let roll = gripRoll(this.heldKind);
     if (swingRoll(this.heldKind) && !aimed && this.state === 'attack' && this.attackItem?.kind === 'melee' && this.attackStep) {
@@ -3237,9 +3283,14 @@ export class Player {
     const torsoWorld = m.hip.rotation.y + m.upper.rotation.y;
     // The eyes stay on the target while the shoulders turn under them, as far as the neck goes.
     this.gazeW = lerp(this.gazeW || 0, this.state === 'attack' || acting ? 1 : 0, Math.min(1, dt * 18));
-    const neck = clamp(headYaw - torsoWorld * lerp(0.55, 1, this.gazeW), -NECK_TURN, NECK_TURN);
-    m.head.rotation.y = sp.step('headY', neck, dt, lerp(12, acting ? 52 : 34, this.gazeW), 0.85);
-    m.upper.position.y = Math.sin(t * 1.9) * 0.006 * idle;
+    // The head rides level and looks ahead over shoulders that turn with every step: the rest of the stride's twist is
+    // taken out at the neck, and the chest's and hips' roll with it.
+    const steady = locomoting ? stepW * Math.min(1, step.amount * 2) * (1 - this.gazeW) : 0;
+    const neck = clamp(headYaw - torsoWorld * lerp(0.55, 1, this.gazeW) - strideTwist * 0.4 * steady, -NECK_TURN, NECK_TURN);
+    m.head.rotation.y = sp.step('headY', neck, dt, lerp(12, acting ? 52 : 34, this.gazeW) + 18 * steady, 0.85);
+    const headLevel = locomoting ? -(m.upper.rotation.z + m.hip.rotation.z) * 0.7 * stepW : 0;
+    m.head.rotation.z = sp.step('headZ', headRoll + headLevel, dt, 12, 0.85);
+    m.upper.position.y = breathing * 0.006 * easy;
 
     const depth = (th, k) => m.thigh * Math.cos(th) + m.shin * Math.cos(th + k);
     if (this.state === 'roll' || this.state === 'dead') {
