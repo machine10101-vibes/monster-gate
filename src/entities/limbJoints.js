@@ -205,13 +205,14 @@ export function cutLimb(group, y, stops, carry = []) {
 }
 
 /* ------------------------------- the rigs ------------------------------- */
-const PIRATE_RIG = ['drownedpirate', 'firstmate', 'pirateking', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkprince', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'blackrockking', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cyclopsking', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'magmalord', 'hellbrute', 'hellcaller', 'chainwarden', 'pittyrant', 'tombjackal', 'embalmer', 'sunvizier', 'brasssentinel', 'starreader', 'palefootman', 'redhandmaid', ...GREAT_TYPES.filter((t) => GREAT_BOSSES[t].form === 'man'), ...Object.keys(GREAT_MOBS).filter((t) => GREAT_MOBS[t].kind !== 'crawler')];
+const PIRATE_RIG = ['darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'blackrockking', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cyclopsking', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'magmalord', 'hellbrute', 'hellcaller', 'chainwarden', 'pittyrant', 'tombjackal', 'embalmer', 'sunvizier', 'brasssentinel', 'starreader', 'palefootman', 'redhandmaid', ...GREAT_TYPES.filter((t) => GREAT_BOSSES[t].form === 'man'), ...Object.keys(GREAT_MOBS).filter((t) => GREAT_MOBS[t].kind !== 'crawler')];
 /** Two hands on one haft: the fists hang on the hands themselves and turn with it, so no wrist is cut. */
 const HAFTED = ['springwinder', 'castlehalberd'];
 const ORC_RIG = ['orcscout', 'orcwarrior', 'orcwarlock'];
-const KNIGHT_RIG = [...THRONE_GUARDS, ...THRONE_LORDS];
+/** Those of the two thrones who have not been carved anew, each with joints of its own. */
+const KNIGHT_RIG = [...THRONE_GUARDS, ...THRONE_LORDS].filter((t) => !['holythroneguard', 'holylightbearer', 'dawnmarshal'].includes(t));
 /** Their left hands hold something aimed: the wrist stays firm. */
-const AIMED = new Set(['pirateking', 'darkprince', 'darkdwarfbolt']);
+const AIMED = new Set(['darkdwarfbolt']);
 
 /**
  * Where each rig is cut. `ankle`, `wrist` and `knee` are how far down the shin, the forearm or the one-piece leg the

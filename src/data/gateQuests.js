@@ -582,7 +582,7 @@ export const GATE_QUESTS = [
         count: 3,
         objective: 'Slay 3 Drowned Deckhands',
         journal:
-          'The deckhands stand in the shallows with weed hanging off them and seawater running out of their coats. A blue light like deep water burns in them when they wind up. They are slow to fall, and the two-handed blow they bring down is not one to be under.',
+          'The deckhands stand in the shallows with weed hanging off them and seawater running out of them. A blue light like deep water burns in them when they wind up. They are slow to fall, and the two-handed blow they bring down is not one to be under.',
       },
       {
         id: 'blacktidecove-mate',

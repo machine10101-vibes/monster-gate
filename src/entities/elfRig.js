@@ -18,7 +18,7 @@ export function buildElf(form, { at, extra, edge = null, ...look }) {
       extra?.(p, hang);
     },
   });
-  if (edge) model.edge = edge.map((v) => v * ELF_U);
+  if (edge) model.edge = edge.map((v) => v * (look.unit || ELF_U));
   lit(model, 0.9);
   return model;
 }
@@ -34,6 +34,12 @@ export function gather(m, dt, s, wind) {
   const to = (/^(idle|wander)$/.test(m.state || 'idle') ? 0.78 : 0.95) + 0.85 * up;
   m.fire = lerp(m.fire ?? to, to, soon(dt, up ? 16 : 4));
   lit(m.model, m.fire * (1 + 0.07 * Math.sin(clock(m) * 2.3)));
+}
+
+/** And goes out of him as he falls. */
+export function fade(m, dt) {
+  m.fire = (m.fire ?? 0.9) * (1 - soon(dt, 2.2));
+  lit(m.model, 0.16 + m.fire);
 }
 
 /** What hangs from him this frame: his hair and his cloak, and the pieces on his shoulders that go half way with his arms. Returns the drift of them. */

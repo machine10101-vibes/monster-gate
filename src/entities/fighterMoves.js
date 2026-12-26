@@ -165,12 +165,12 @@ export function placeOf(o, root, out) {
 
 /**
  * Keeps what it holds out of the ground: a staff slides up through the fist, anything else is turned up at the wrist, the
- * shorter way round.
+ * shorter way round. `sunk`: how deep in it the thing is driven, in metres of the model.
  */
 export function offFloor(m, weapon) {
-  const { node, slide = 0 } = weapon;
+  const { node, slide = 0, sunk = 0 } = weapon;
   node.position.copy(weapon.at);
-  const floor = 0.015 + (m.model.walk.drop || 0) / (m.baseScale || 1);
+  const floor = 0.015 - sunk + (m.model.walk.drop || 0) / (m.baseScale || 1);
   placeOf(node.parent, m.model.root, _g.m);
   const e = _g.m.elements;
   const high = (v) => e[1] * v.x + e[5] * v.y + e[9] * v.z + e[13];
@@ -400,7 +400,7 @@ export function poseFighter(m, dt, T, { t, hk = 0, look = 0, rate = 11, calm = 1
 }
 
 /** Skirts, robes and tails, once the legs under them are where they will be drawn. */
-function hangCloth(m, dt) {
+export function hangCloth(m, dt) {
   const { fighter: F, walk: W } = m.model;
   if (!F.drapes.length || !(dt > 0)) return;
   const B = m.fighting;
@@ -425,6 +425,7 @@ const _e = new THREE.Euler();
 /**
  * Struck down. `way` 1 falls on its face, -1 on its back; `side` which shoulder goes first. Its knees give, it goes over them,
  * and lies as it lands with its arms flung out. `flat` is how thick it is lying down, by the length of its leg.
+ * `pose`: what of him lies otherwise, or a function of how far over he is and the side that goes first.
  */
 export function fallFighter(m, dt, u, side, { way = 1, flat = 0.3, knees = 0.36, down = 0.78, pose = {} } = {}) {
   const { fighter: F, parts: p, root, walk: W } = m.model;
@@ -452,7 +453,7 @@ export function fallFighter(m, dt, u, side, { way = 1, flat = 0.3, knees = 0.36,
   const T = way > 0
     ? { bx: 0.35 * give * (1 - over) - 0.06 * over, by: side * 0.24 * over, hx: lerp(-0.42 * (1 - give) + 0.45 * give, -0.22, over), hy: side * 0.95 * over, armR: [lerp(0.35, -2.5, over), 0, lerp(0.35, 0.55, over)], armL: [lerp(0.2, -0.35, over), 0, -lerp(0.4, 0.85, over)], er: -0.5, el: -0.7 }
     : { bx: -0.3 * give * (1 - over), by: side * 0.2 * over, hx: lerp(-0.4 * give, 0.12, over), hy: side * 0.6 * over, armR: [lerp(-0.9, 0.3, over), 0, lerp(0.7, 1.25, over)], armL: [lerp(-1.2, 0.34, over), 0, -lerp(0.7, 1.05, over)], er: lerp(-0.6, -0.08, over), el: lerp(-0.7, -0.14, over) };
-  Object.assign(T, pose);
+  Object.assign(T, typeof pose === 'function' ? pose(over, side) : pose);
   go(p.body, T.bx, T.by, 0);
   p.body.scale.set(1, 1, 1);
   go(p.head, T.hx, T.hy, side * 0.12 * over);

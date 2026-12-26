@@ -3,6 +3,7 @@ import { boneC, boneFist, bonePalm, hollow, jawBone, pelvis, ribs, shaft, skullB
 import { carveForm, clamp01, ell, joinForms, loft, path, slab, toneAt, vnoise } from './giantForm.js';
 import { around, cloth, cut, hide, lit, MAN_U, metal, sheet, stud, trunk, upperArm, worked } from './manForm.js';
 import { seaGear } from './seaGear.js';
+import { crust, crustC as shellC, holes, strand, weedC as kelp } from './seaGrowth.js';
 
 /**
  * The Cursed Pirate, carved over his own bones (src/entities/boneForm.js) in what the sea and the grave have left of a
@@ -29,8 +30,7 @@ const SHELL = [0x4a5450, 0x78847c, 0xa8b2a6, 0xd4dcd0, 0xf2f6ea];
 const CURSE = [0x04802c, 0x0cc848, 0x30f468, 0xb4ffc8].map((c) => c | GLOW);
 const BLOOD = [0x3a0608, 0x68090c, 0x941012, 0xc02420];
 
-/** Cloth that has rotted through: small holes anywhere, and long tears up from the hem. */
-const holes = (q, much = 0.7, size = 0.55, seed = 91) => vnoise(q.x * size, q.y * size * 0.8, q.z * size, seed) > much;
+/** Rotten all over, with long tears up from the hem. */
 const worn = (q, what, at) => {
   if (what === 'brim') {
     // Three bites out of the edge of it, and one hole.
@@ -46,17 +46,8 @@ const worn = (q, what, at) => {
 const { lace, sash, skirts, tricorne, knot, calf, foot, cutlass } = seaGear({ COAT, LINING, GOLD, SHIRT, RED, BREECH, BOOT, FELT, STEEL, PLUME: RED, worn });
 
 const bone = (q, more) => boneC(BONE, q, more);
-/** Barnacles, a cluster of them at each place, and how they are painted. */
-const crust = (at, r = 0.85) => [[0, 0, 0, 1], [1, 0.5, 0.3, 0.7], [-0.7, 0.9, 0.2, 0.62], [0.2, -0.9, 0.5, 0.72], [-0.9, -0.5, -0.3, 0.55]].map(([x, y, z, k]) => ({ ...ell('shell', [at[0] + x * r * 1.1, at[1] + y * r * 1.1, at[2] + z * r], [r * k, r * k, r * k], { hard: true }), c: [at[0] + x * r * 1.1, at[1] + y * r * 1.1, at[2] + z * r], k: r * k }));
-const crustC = (q, out) => {
-  const { c, k } = q.shape;
-  // The mouth of it, on the side that faces out.
-  const [u, v, w] = [q.x - c[0], q.y - c[1], q.z - c[2]];
-  const off = hypot(u - out[0] * k, v - out[1] * k, w - out[2] * k);
-  return off < k * 0.62 ? 0x1c2420 : toneAt(SHELL, lit(q, 0.1 + (floor(atan2(v, u) * 2.5 + 20) % 2 ? 0.12 : -0.1)));
-};
-const strand = (pts, r = 0.42) => path('weed', pts, r, r * 0.6, { hard: true });
-const weedC = (q) => toneAt(WEED, lit(q, sin(q.y * 2.4 + q.x) * 0.2));
+const crustC = (q, out) => shellC(SHELL, q, out);
+const weedC = (q) => kelp(WEED, q);
 
 /* ------------------------------------------------------------ his body ------------------------------------------------------------ */
 

@@ -21,7 +21,7 @@ export function buildKnight(form, { at, edge, extra, ...look }) {
       for (const [s, k] of [[-1, 'L'], [1, 'R']]) {
         const mine = ([x, y, z]) => [x * s, y, z];
         p[`cap${k}`] = hang(p.body, mine(at.pauldron), `pauldron${k}`);
-        p[`tas${k}`] = hang(p.hip, mine(at.tasset), `tasset${k}`);
+        if (at.tasset) p[`tas${k}`] = hang(p.hip, mine(at.tasset), `tasset${k}`);
       }
       extra?.(p, hang);
     },
@@ -52,7 +52,7 @@ export function plates(m, dt, C) {
     cap.rotateZ(k * jolt);
   }
   // The plates over his thighs are pushed up by them, and fall back.
-  for (const [key, plate, leg] of [['tasL', p.tasL, p.legL], ['tasR', p.tasR, p.legR]]) swing(m, key, plate, dt, { x: min(0.1, leg.rotation.x * 0.9) - 0.03 + max(0, fb) * 0.2, z: leg.rotation.z * 0.6 + lr * 0.2, stiff: 260, damp: 17 });
+  for (const [key, plate, leg] of [['tasL', p.tasL, p.legL], ['tasR', p.tasR, p.legR]]) if (plate) swing(m, key, plate, dt, { x: min(0.1, leg.rotation.x * 0.9) - 0.03 + max(0, fb) * 0.2, z: leg.rotation.z * 0.6 + lr * 0.2, stiff: 260, damp: 17 });
   return [fb, lr];
 }
 

@@ -520,7 +520,7 @@ export const SHOWS = {
     color: 0x9a5cff, flare: [0.16, 0.04, 0.32], plate: 6,
     tick(c) {
       const { g, m, b } = c;
-      gather(c, { x: m.x, y: c.y + 2.4, z: m.z }, SHADE.slice(0, 2), { rate: 40, r: 4, glow: 1.6 });
+      gather(c, wpos(m.model.parts.orb), SHADE.slice(0, 2), { rate: 40, r: 4, glow: 1.6 });
       // A shadow of him leaves along each line just before it is cut.
       c.marks.forEach(({ mark, i }) => once(c, `shade${i}`, mark.at - 0.12, () => {
         const mat = ghostMat(0x4a1c90, 0xe0c0ff, false);

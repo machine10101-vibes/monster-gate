@@ -4,10 +4,10 @@
  *
  *   Dawnbreaker       the Holy Juggernaut's maul: a block of white marble cut like a cathedral, a rose window of blue
  *                     glass in either side, a gold sun on each striking face and battlements along the top
- *   Daystar           Ser Aurelion's staff: a sun of gold rays round a burning star (the Lightbearers carry it too)
+ *   Daystar           Ser Aurelion's staff: a sun of gold rays round a burning star
  *   Duskreaver        the Shadow King's greatsword: black glass split down its length by a rift of violet light
  *   Malgrath's Fang   the Hell Marshal's dagger, cut from a demon's horn
- *   the Dawn Glaive and the Hellbrand arm the throneguards of Dawnspire and the Hellcasters
+ *   the Hellbrand arms the Hellcasters
  *
  * Conventions match the knights' own weapons (src/entities/knightWeapons.js): the grip at the origin, the weapon
  * along +z, a blade flat in the x-z plane, a maul's striking bar along x. They are carved at half the usual voxel.
@@ -148,8 +148,7 @@ export function dawnbreakerVoxels() {
   return { ...c.done(), size: FINE };
 }
 
-/** `small` is the Lightbearers' own: the same staff without the ribbons. */
-export function daystarVoxels(small = false) {
+export function daystarVoxels() {
   const c = dense(-50, 49, -14, 13, -46, 252);
   boundGrip(c, -14, 62, 4.6, AZURE.cloth[0], AZURE.cloth[3], HOLY.gold, 1);
   rod(c, 62, 160, (4), (x, y, z) => (z % 14 === 0 ? goldLo(x, y, z, 13) : marble(x, y, z)));
@@ -202,54 +201,13 @@ export function daystarVoxels(small = false) {
         const on = r < 7.4 || (reach < 19 && axis < 5.2 * (1 - reach / 19)) || (r < 15 && diag < 3.4 * (1 - r / 15));
         if (on) c.set(x, y, z, r < 5 ? 0xffffff : r < 9.5 ? HOLY.glowCore : 0xffe9a0, true);
       }
-  if (!small) {
-    // Two blue ribbons with gold ends, blown to one side.
-    for (const s of [-1, 1])
-      for (let k = 0; k < 46; k++) {
-        const x = s * (7 + Math.sin(k * 0.12 + s) * 3 + k * 0.12);
-        const y = Math.round(Math.sin(k * 0.19) * 3);
-        for (let q = 0; q < 6; q++) for (let h = 0; h < 2; h++) c.set(x + q * s, y + h, 152 - k, k > 41 ? gold(q, h, k, 19) : q === 0 || q === 5 ? goldLo(q, h, k, 19) : azure(q, k, h, 3));
-      }
-  }
-  return { ...c.done(), size: FINE };
-}
-
-/** The throneguards' glaive: a broad white blade with a gold back, a sun cut through it, and a spear's point above. */
-export function dawnGlaiveVoxels() {
-  const c = dense(-40, 58, -12, 11, -66, 250);
-  boundGrip(c, -46, 134, 4.8, AZURE.cloth[1], AZURE.cloth[3], HOLY.goldLo, 2);
-  for (const [z0, z1] of [[-50, -45], [36, 40], [86, 90], [130, 142]]) ring4(c, z0, z1, 6.4, (z0 >> 1) & 7);
-  blockSpike(c, 0, 0, -50, 0, 0, -1, 14, 4, (x, y, z) => gold(x, y, z, 20));
-  // The blade: a crescent on the +x side, waisted at the haft.
-  const ZC = 176;
-  for (let z = 134; z < 222; z++) {
-    const t = (z - ZC) / 42;
-    const out = 46 * Math.sqrt(Math.max(0, 1 - t * t * 0.86)) + (t > 0 ? 6 * t : 0);
-    const inn = -7 + Math.max(0, Math.abs(t) - 0.5) * 34;
-    if (Math.abs(t) > 1.04) continue;
-    for (let x = Math.floor(inn); x < out; x++) {
-      const ed = out - x;
-      const h = ed < 3 ? 1 : ed < 7 ? 2 : ed < 14 ? 3 : 5;
-      const hole = Math.hypot(x - 17, z - ZC) < 8.5;
-      if (hole) continue;
-      const rim = Math.hypot(x - 17, z - ZC) < 11;
-      for (let y = -h; y < h; y++) c.set(x, y, z, ed < 2 ? 0xf6f8fc : ed < 5 ? HOLY.plate[0] : rim || x < inn + 2.5 || (ed > 14 && ed < 16) ? gold(x, y, z, 21) : marble(x, y, z, ed < 10 ? 1.04 : 0.94));
+  // Two blue ribbons with gold ends, blown to one side.
+  for (const s of [-1, 1])
+    for (let k = 0; k < 46; k++) {
+      const x = s * (7 + Math.sin(k * 0.12 + s) * 3 + k * 0.12);
+      const y = Math.round(Math.sin(k * 0.19) * 3);
+      for (let q = 0; q < 6; q++) for (let h = 0; h < 2; h++) c.set(x + q * s, y + h, 152 - k, k > 41 ? gold(q, h, k, 19) : q === 0 || q === 5 ? goldLo(q, h, k, 19) : azure(q, k, h, 3));
     }
-  }
-  for (let z = ZC - 5; z < ZC + 5; z++) for (let x = 12; x < 22; x++) if (Math.abs(x + 0.5 - 17) + Math.abs(z + 0.5 - ZC) < 5.4) for (let y = -2; y < 2; y++) c.set(x, y, z, Math.abs(x + 0.5 - 17) + Math.abs(z + 0.5 - ZC) < 3 ? HOLY.glowCore : HOLY.glowHi, true);
-  for (let k = 9; k > 5; k--) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let y = -1; y < 1; y++) for (let q = -1; q < 1; q++) c.set(17 + a * k + (a ? 0 : q), y, ZC + b * k + (b ? 0 : q), goldLo(k, y, q, 22));
-  // The back: a hooked fluke of gold.
-  for (let k = 0; k <= 30; k++) {
-    const t = k / 30;
-    const r = 6 * (1 - t) + 0.8;
-    for (let z = -r; z < r; z++) for (let y = -Math.max(1, r * 0.5); y < Math.max(1, r * 0.5); y++) c.set(-5 - t * 26, y, ZC + 2 - t * t * 16 + z, t > 0.8 ? HOLY.goldHi : gold(k, y | 0, z | 0, 23));
-  }
-  // The spear's point.
-  for (let z = 140; z < 246; z++) {
-    const t = (z - 196) / 50;
-    const w = z < 196 ? 6 : 8.5 * (1 - t) ** 0.8 + 0.5;
-    for (let x = -Math.ceil(w); x < w; x++) for (let y = -Math.ceil(w * 0.55); y < w * 0.55; y++) if (Math.abs(x + 0.5) / w + Math.abs(y + 0.5) / (w * 0.6) < 1.15) c.set(x, y, z, z < 196 ? gold(x, y, z, 24) : Math.abs(x + 0.5) > w - 1.6 ? 0xf6f8fc : marble(x, y, z));
-  }
   return { ...c.done(), size: FINE };
 }
 

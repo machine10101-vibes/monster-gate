@@ -88,7 +88,7 @@ export const cross = (u, v, r) => {
 const cut = (f) => () => carveForm(f());
 export function joinKnight(P, once) {
   const list = once.map((k) => [k, cut(P[k])]);
-  for (const k of ['pauldron', 'tasset']) list.push([`${k}R`, cut(P[k]), { twin: `${k}L` }]);
+  for (const k of ['pauldron', 'tasset']) if (P[k]) list.push([`${k}R`, cut(P[k]), { twin: `${k}L` }]);
   for (const k of ['arm', 'fore', 'hand', 'thigh', 'shin', 'foot']) for (const s of [1, -1]) list.push([`${k}${s > 0 ? 'R' : 'L'}`, cut(P[k](s))]);
   return joinForms([], KNIGHT_U, list);
 }
