@@ -475,7 +475,7 @@ function buildVeins({ open, H, time }) {
       dark = 0.24 * smoothstep(0.62, 0.9, s) * where2;
       col += vec3(0.12, 0.07, 0.03) * smoothstep(0.0, 0.1, s) * smoothstep(0.3, 0.1, s) * where2 * 0.8;
       // The sun on the vault's floor: a broken circle, as the hole in the roof is, dimmed now and then by blown sand.
-      vec2 m = floor((vW.xz - uHall) * 10.0) / 10.0;
+      vec2 m = (vW.xz - uHall);
       float edge = 8.6 + (vn(vec2(atan(m.y, m.x) * 2.6 + 9.0, 3.0)) - 0.5) * 4.0;
       float sun = smoothstep(edge, edge - 0.9, length(m));
       col += vec3(0.6, 0.42, 0.2) * sun * (0.5 + 0.22 * vn(vec2(uTime * 0.11, 2.0)) + 0.14 * vn(p * 0.5 + uTime * 0.16));

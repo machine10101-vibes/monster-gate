@@ -325,7 +325,7 @@ const SKIN = `
     float run = 0.55 + 0.45 * vn(q * 0.9 + vec2(uTime * 0.16, -uTime * 0.11));
     float k = seam * alive * run * breath;
     // Round the Crucible the floor is cut in rings and channels, and the fire runs out along them.
-    vec2 e = floor((vW.xz - uHeart) * 8.0) / 8.0; e.y *= 1.12;
+    vec2 e = (vW.xz - uHeart); e.y *= 1.12;
     float r = length(e); float ang = atan(e.y, e.x);
     if (r < 33.0 && e.y > -4.0) {
       float cut = max(step(abs(r - 11.0), 0.2), max(step(abs(r - 19.0), 0.24), step(abs(r - 20.0), 0.09)));
@@ -357,7 +357,7 @@ function curtain(span, tall, time) {
       varying vec2 vUv; varying float vZ; uniform float uTime; uniform float uShut; uniform vec2 uSize;
       ${NOISE_GLSL}
       void main(){
-        vec2 p = floor(vUv * uSize * 8.0) / 8.0 + vec2(vZ * 9.0, 0.0);
+        vec2 p = (vUv * uSize) + vec2(vZ * 9.0, 0.0);
         float t = uTime * 2.3;
         float y = p.y / uSize.y;
         float tongue = 0.62 + 0.38 * vn(vec2(p.x * 0.9, t * 0.5)) + 0.22 * (vn(vec2(p.x * 2.6, t * 1.1)) - 0.5);

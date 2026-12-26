@@ -1475,7 +1475,7 @@ float stormNoise(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0
   ${hasMap ? `#ifdef USE_MAP
   float wet = texture2D(map, vMapUv).a;
   if (wet > 0.02) {
-    vec2 q = floor(vStormWorld.xz * 8.0) / 8.0;
+    vec2 q = vStormWorld.xz;
     float sky = stormNoise(q * 0.9 + vec2(uStormT * 0.35, uStormT * 0.2)) * 0.6 + stormNoise(q * 2.3 - vec2(uStormT * 0.5, 0.0)) * 0.4;
     // Rain rings: each patch of water is struck in its own time.
     vec2 cellId = floor(q * 1.6);
@@ -2417,7 +2417,7 @@ export function buildSkyrendDen(world) {
       float fbm(vec2 p){ float a = 0.0; float w = 0.5; for (int i = 0; i < 4; i++){ a += n(p) * w; p *= 2.03; w *= 0.5; } return a; }
       void main(){
         // Billows in blocks, like everything else here.
-        vec2 p = floor(vW.xz * 1.6) / 1.6;
+        vec2 p = vW.xz;
         float t = uTime * 0.035;
         float c = fbm(p * 0.085 + vec2(t, t * 0.45) + fbm(p * 0.04 - vec2(t * 0.6, 0.0)) * 1.3);
         float lv = floor(c * 7.0 + 0.5) / 7.0;

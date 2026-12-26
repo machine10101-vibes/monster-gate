@@ -318,7 +318,7 @@ const SKIN = `
       dark = max(dark * (1.0 - stalk), 0.3 * step(abs(s.x + 0.09), 0.05) * step(abs(s.y), 0.42) * step(length(q), 17.0) * step(0.4, vn(p * 0.3 + 5.0)));
     }
     // The eye the giants have painted across the Rockery's floor, scuffed by their feet.
-    vec2 e = floor((vW.xz - uRock) * 8.0) / 8.0;
+    vec2 e = (vW.xz - uRock);
     float lid = abs(e.x) / 8.4 + pow(abs(e.y) / 4.7, 1.5);
     float r = length(e);
     float worn = step(0.36, vn(e * 0.8 + 3.0) * 0.6 + vn(e * 2.4) * 0.4);

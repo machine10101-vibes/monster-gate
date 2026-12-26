@@ -731,7 +731,7 @@ const SKIN = `
   // The lines of a bond: courses h high of blocks w long, every other one set half over.
   #define BOND(q, w, h) (max(step(fract((q).y / (h)), 0.09 / (h)), step(fract((q).x / (w) + 0.5 * mod(floor((q).y / (h)), 2.0)), 0.08 / (w))))
   if (kind < 0.5) {
-    vec2 q = floor(L * 10.0) / 10.0;
+    vec2 q = L;
     float worn = 0.5 + 0.5 * vn(q * 0.35);
     if (IN(48.0, 96.0, 140.0, 184.0)) {
       // The dancing floor: a rose of marble in the middle, two colours of it everywhere else, and the lights in it.

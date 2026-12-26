@@ -591,7 +591,8 @@ function buildLand(world, { church, wet, bay, cave, H, litAt, sill }) {
     if (church[i] || bay[i] === 2) {
       const cd = Math.min(1, churchShape(x + 0.5, z + 0.5));
       const aisle = Math.abs(x + 0.5 - hx) < 3;
-      let base = sill(x, z) ? SLAB.pale : aisle ? SLAB.aisle : ((x >> 1) + (z >> 1)) % 2 ? SLAB.dark : SLAB.pale;
+      // Pale all over: the black slabs are laid by the skin, so their edges are cut clean (buildSkin).
+      let base = aisle && !sill(x, z) ? SLAB.aisle : SLAB.pale;
       base = mix3(base, SLAB.weed, Math.max(0, cd - 0.55) * (patch > 0.5 ? 1.3 : 0.5));
       paintStone(land, i, TILE.STONE, base.map((c) => c * (0.82 + n * 0.12)), shed, 0.75);
     } else if (cave[i]) {
@@ -616,7 +617,7 @@ function buildLand(world, { church, wet, bay, cave, H, litAt, sill }) {
       paintStone(land, i, moss ? TILE.MOSS_STONE : nave || bed % 2 ? TILE.STONE : TILE.DARK_STONE, (moss ? mix3(base, SAND.moss, 0.5) : base).map((c) => c * (0.86 + n * 0.12)), shed, 1);
     }
   }
-  return buildTerrainMeshes(land, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ, ...DEN_LAND, ownStone: true });
+  return buildTerrainMeshes(land, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ, ...DEN_LAND });
 }
 
 /**
@@ -658,7 +659,7 @@ function buildSkin({ cave, H, time }) {
         float tick = step(9.5, r) * step(r, 10.6) * smoothstep(0.1, 0.05, abs(fract(a * 32.0 / 6.2832 + 0.5) - 0.5) * r * 0.196);
         float fine = step(9.9, r) * step(r, 10.6) * smoothstep(0.09, 0.05, abs(fract(a * 64.0 / 6.2832 + 0.5) - 0.5) * r * 0.098);`;
   return skinMesh(geo, `
-    vec2 m = floor((vW.xz - uNave) * 10.0) / 10.0;
+    vec2 m = (vW.xz - uNave);
     vec2 h = vW.xz - uHall;
     float shape = pow(abs(h.x) / 31.0, 3.2) + pow(abs(h.y) / 34.0, 3.2);
     float nave = step(shape, kind < 0.5 ? 1.06 : 1.62) * step(h.y, 31.0);
@@ -668,9 +669,25 @@ function buildSkin({ cave, H, time }) {
         // Marble, two metres to a slab, veined, chipped at its corners.
         vec2 s = fract(vW.xz * 0.5) * 2.0;
         float seam = smoothstep(0.07, 0.03, min(min(s.x, 2.0 - s.x), min(s.y, 2.0 - s.y)));
-        dark = 0.6 * seam + 0.2 * h21(floor(vW.xz * 0.5)) + 0.3 * smoothstep(0.03, 0.0, abs(vn(p * 0.9) - 0.5)) + 0.4 * step(0.7, vn(p * 1.3 + 30.0)) * step(0.62, vn(p * 0.4));
-        // The aisle, edged in brass, out to the door and up to the altar.
         float off = abs(vW.x - uHall.x);
+        vec2 slab = floor(vW.xz * 0.5);
+        float luck = h21(slab);
+        // Black slabs and white by turns, each cut from its own place in the block, so no vein runs on into the next.
+        float black = step(0.5, mod(slab.x + slab.y, 2.0)) * step(3.0, off);
+        vec2 q = mat2(cos(luck * 6.0), sin(luck * 6.0), -sin(luck * 6.0), cos(luck * 6.0)) * (s - 1.0) + slab * 7.3;
+        float bend = vn(q * 1.1) + 0.35 * vn(q * 3.7);
+        float vein = smoothstep(0.045, 0.0, abs(bend - 0.62)) + 0.5 * smoothstep(0.03, 0.0, abs(bend - 0.84 + 0.2 * vn(q * 2.3 + 40.0)));
+        float cloud = vn(q * 1.9 + 70.0) * 0.6 + vn(q * 5.1) * 0.4;
+        dark = 0.1 * luck + 0.16 * cloud + 0.34 * vein;
+        dark = mix(dark, 0.8 + 0.08 * luck - 0.1 * cloud, black);
+        col += vec3(0.1, 0.135, 0.13) * vein * black;
+        // Worn round at the edge, where it takes the light, and chipped at a corner here and there.
+        float lip = min(min(s.x, 2.0 - s.x), min(s.y, 2.0 - s.y));
+        col += vec3(0.05, 0.07, 0.068) * smoothstep(0.16, 0.08, lip) * smoothstep(0.03, 0.07, lip) * (0.5 + 0.5 * step(s.y, s.x));
+        vec2 nook = 1.0 - abs(s - 1.0);
+        float chip = smoothstep(0.3, 0.24, nook.x + nook.y + (vn(p * 5.0) - 0.5) * 0.22) * step(0.7, h21(slab + floor(s) * 0.37 + 5.0));
+        dark = max(dark, max(0.72 * seam, 0.6 * chip));
+        // The aisle, edged in brass, out to the door and up to the altar.
         if (r > 11.0) {
           float edge = smoothstep(0.1, 0.05, abs(off - 2.75)) + smoothstep(0.07, 0.03, abs(off - 2.45));
           float knot = smoothstep(0.09, 0.05, abs(abs(sin(vW.z * 1.6)) * 0.55 - abs(off - 1.6))) * step(off, 2.4);
@@ -730,7 +747,7 @@ function buildSkin({ cave, H, time }) {
         // Cold fire in the wash of the tide: it runs down from the church and sinks away.
         float wash = 0.0;
         for (int k = 0; k < 3; k++) { float at = 1.06 - fract(uTime / 26.0 + float(k) / 3.0) * 1.14 + (vn(vec2(way * 0.7, uTime * 0.2 + float(k) * 9.0)) - 0.5) * 0.03; wash += smoothstep(0.075, 0.0, heat - at) * step(at, heat); }
-        float spark = step(0.8, h21(floor(vW.xz * 6.0) + floor(uTime * 0.8)));
+        float spark = step(0.8, h21(floor(vW.xz * 6.0) + floor(uTime * 0.8))) * smoothstep(0.42, 0.1, length(fract(vW.xz * 6.0) - 0.5));
         float veins = web(p * 0.95, uTime * 0.5);
         col += vec3(0.02, 0.62, 0.5) * wash * (veins * 1.1 + spark * 0.8 + 0.1) * smoothstep(5.0, 1.0, side);
         if (vW.y < ${(POOL - 0.1).toFixed(2)}) {
@@ -764,7 +781,7 @@ function buildSkin({ cave, H, time }) {
         } else if (y < 5.5) { dark = 0.1 + 0.5 * step(y, 5.12) + 0.5 * step(0.62, fract(p.x * 1.6)) * step(y, 5.36); col += vec3(0.06, 0.08, 0.07); }
         // The tide's marks, weed under them, and green running down.
         float tide = y - 1.1 - vn(vec2(p.x * 0.5, 4.0)) * 0.5;
-        float crust = smoothstep(0.5, 0.1, abs(tide)) * step(0.54, h21(floor(p * 7.0)));
+        float crust = smoothstep(0.5, 0.1, abs(tide)) * smoothstep(0.46, 0.6, vn(p * 5.0) * 0.6 + vn(p * 11.0) * 0.4);
         dark = mix(dark, 0.85, crust * 0.8);
         col += vec3(0.36, 0.36, 0.3) * crust * 0.7 + vec3(0.02, 0.08, 0.03) * smoothstep(0.2, -0.6, tide);
         float run = smoothstep(0.66, 0.8, vn(vec2(p.x * 1.5, y * 0.12 + 40.0)));
@@ -780,7 +797,7 @@ function buildSkin({ cave, H, time }) {
         float thread = smoothstep(0.8, 0.95, vn(vec2(p.x * 3.1, floor(p.x) * 7.0))) * step(0.45, vn(vec2(p.x * 2.0, p.y * 1.4 + uTime * 1.6)));
         col += vec3(0.08, 0.2, 0.2) * thread;
         float tide = y - 0.7 - vn(vec2(p.x * 0.6, 4.0)) * 0.6;
-        float crust = smoothstep(0.42, 0.1, abs(tide)) * step(0.52, h21(floor(p * 7.0)));
+        float crust = smoothstep(0.42, 0.1, abs(tide)) * smoothstep(0.44, 0.58, vn(p * 5.0) * 0.6 + vn(p * 11.0) * 0.4);
         dark = mix(dark, 0.85, crust * 0.8);
         col += vec3(0.38, 0.38, 0.31) * crust * 0.75;
         dark = max(dark, 0.4 * smoothstep(0.1, -0.5, tide));

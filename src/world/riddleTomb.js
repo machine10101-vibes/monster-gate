@@ -351,7 +351,7 @@ const SKIN = `
       // Two registers, the upper one larger: people of the river walking to the far end of the hall, letters between them.
       float up = step(3.7, p.y); float s = up > 0.5 ? 1.35 : 1.0; float base = up > 0.5 ? 4.0 : 1.15;
       vec2 g = vec2(mod(p.x, 1.6 * s) - 0.8 * s, p.y - base) / s; float id = h21(vec2(floor(p.x / (1.6 * s)), 3.0 + up * 5.0));
-      g = floor(g * 10.0) / 10.0;
+      g = g;
       if (g.y >= 0.0 && g.y < 2.3 && id < 0.6) {
         float beast = step(0.34, id);
         float hd = step(length(g - vec2(0.0, 1.7)), 0.18);
@@ -394,7 +394,7 @@ const SKIN = `
     dark = max(dark, 0.3 * step(abs(vn(p * 1.2 + tone * 9.0) - 0.5), 0.016) * step(0.6, tone));
     float sand = smoothstep(0.5, 0.7, vn(p * 0.21 + 3.0) * 0.7 + vn(p * 0.8) * 0.3);
     vec3 ink = vec3(0.0); float a = 0.0; float glow = 0.0;
-    vec2 d = floor((vW.xz - uSun) * 8.0) / 8.0; float r = length(d);
+    vec2 d = (vW.xz - uSun); float r = length(d);
     float near = 1.0 - smoothstep(21.0, 24.0, max(abs(d.x), abs(d.y)));
     // The painted way: gold, then lapis and carnelian by turns, then gold.
     if (near < 0.5) {

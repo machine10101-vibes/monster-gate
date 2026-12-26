@@ -23,6 +23,15 @@ export const NOISE_GLSL = `
   float web(vec2 p, float t){ vec2 q = p + vec2(vn(p * 0.5 + t * 0.06), vn(p * 0.5 + 7.0 - t * 0.05)) * 1.3;
     return smoothstep(0.075, 0.0, abs(vn(q * 1.1 + vec2(t * 0.2, t * 0.12)) - vn(q * 1.45 - vec2(t * 0.15, t * 0.18)))); }`;
 
+/** Lines and shapes cut with `step` end within a pixel or so of the screen, however near one stands, in place of a row of teeth. */
+export const CLEAN_GLSL = `
+  float cleanStep(float a, float x){ return clamp((x - a) / max(fwidth(x - a) * 0.8, 1e-5) + 0.5, 0.0, 1.0); }
+  vec2 cleanStep(vec2 a, vec2 x){ return clamp((x - a) / max(fwidth(x - a) * 0.8, vec2(1e-5)) + 0.5, 0.0, 1.0); }
+  vec2 cleanStep(float a, vec2 x){ return cleanStep(vec2(a), x); }
+  vec3 cleanStep(vec3 a, vec3 x){ return clamp((x - a) / max(fwidth(x - a) * 0.8, vec3(1e-5)) + 0.5, 0.0, 1.0); }
+  vec3 cleanStep(float a, vec3 x){ return cleanStep(vec3(a), x); }
+  #define step cleanStep`;
+
 /** The mean colour (linear light) of each stone's own texture, so a cell can be tinted to an exact colour. */
 const MEAN = new Map([
   [TILE.DIRT, [0.2169, 0.1082, 0.0524]], [TILE.STONE, [0.2598, 0.284, 0.3101]], [TILE.COBBLE, [0.4526, 0.2818, 0.1211]],
@@ -190,7 +199,7 @@ export function skinGeometry({ open, reach, H, W, D, ox, oz, heat = () => 0, way
 
 /**
  * The skin's material. `body` is GLSL that sets `col` (light added) and `dark` (0..1, how much of the stone under it is
- * held back), from: p (metres on a 1/10 m grid, as the stone's own texture is), kind, heat, way, vW (world position)
+ * held back), from: p (metres), kind, heat, way, vW (world position)
  * and uTime. `head` is GLSL set before it, for functions of its own.
  */
 export function skinMesh(geo, body, uniforms, name, far = 76, head = '') {
@@ -213,9 +222,10 @@ export function skinMesh(geo, body, uniforms, name, far = 76, head = '') {
       varying vec3 vS; varying vec2 vE; varying vec3 vW; varying float vFar;
       uniform float uTime; ${Object.keys(uniforms).filter((k) => k !== 'uTime').map((k) => `uniform ${uniforms[k].value?.isTexture ? 'sampler2D' : uniforms[k].value?.isVector3 ? 'vec3' : uniforms[k].value?.isVector2 ? 'vec2' : 'float'} ${k};`).join(' ')}
       ${NOISE_GLSL}
+      ${CLEAN_GLSL}
       ${head}
       void main(){
-        vec2 p = floor(vS.xy * 10.0) / 10.0;
+        vec2 p = vS.xy;
         float kind = vS.z; float heat = vE.x; float way = vE.y;
         vec3 col = vec3(0.0); float dark = 0.0;
         ${body}
@@ -349,6 +359,9 @@ function byStretch(list, size = 46) {
   return [...out.values()];
 }
 
+/** For what gives off light and covers what is behind it too: its colour comes multiplied by how thick it is. */
+const GLOWING = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
+
 /** Colours a fire runs through from its edge to its heart, as GLSL. */
 const FIRE_RAMP = {
   ember: ['0.42, 0.02, 0.0', '1.0, 0.13, 0.01', '1.0, 0.42, 0.04', '1.0, 0.8, 0.28', '1.0, 0.95, 0.68'],
@@ -357,8 +370,7 @@ const FIRE_RAMP = {
 };
 
 /**
- * Fires, drawn in pixels as the rest of the game is: each a flat flame that turns to face the camera, its tongues
- * climbing and tearing off. `fires`: { x, y, z, w, h } in world metres, standing on y. `ramp` 'ember', 'grave' (green) or 'hell' (crimson).
+ * Fires: each a flat flame that turns to face the camera, its tongues climbing and tearing off. `fires`: { x, y, z, w, h } in world metres, standing on y. `ramp` 'ember', 'grave' (green) or 'hell' (crimson).
  */
 export function fireField(fires, time, name = 'fires', ramp = 'ember') {
   const base = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
@@ -366,6 +378,7 @@ export function fireField(fires, time, name = 'fires', ramp = 'ember') {
   const mat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     fog: false,
+    ...GLOWING,
     uniforms: { uTime: time },
     vertexShader: `
       attribute vec3 aAt; attribute vec3 aSize; varying vec2 vUv; varying vec3 vK;
@@ -377,8 +390,7 @@ export function fireField(fires, time, name = 'fires', ramp = 'ember') {
       varying vec2 vUv; varying vec3 vK; uniform float uTime;
       ${NOISE_GLSL}
       void main(){
-        vec2 grid = floor(vec2(vK.x, vK.y) * 9.0) + 3.0;
-        vec2 p = (floor(vUv * grid) + 0.5) / grid;
+        vec2 p = vUv;
         float t = uTime * 1.5 + vK.z * 23.0;
         float x = (p.x * 2.0 - 1.0) * (0.8 + p.y * 0.25) + (vn(vec2(p.y * 2.4 - t * 0.9, vK.z * 9.0)) - 0.5) * p.y * 1.1;
         // Three tongues of their own height, licking up out of one bed.
@@ -389,13 +401,20 @@ export function fireField(fires, time, name = 'fires', ramp = 'ember') {
           tongue = max(tongue, (w - abs(x - at)) / 0.44); }
         float bed = 0.8 * smoothstep(0.24, 0.0, p.y) * (0.95 - abs(p.x * 2.0 - 1.0)) + 0.1 * smoothstep(0.24, 0.0, p.y);
         float lick = vn(vec2(p.x * 7.0 + vK.z * 5.0, p.y * 6.0 - t * 2.4));
-        float f = max(tongue, bed) + (lick - 0.5) * 0.34 * smoothstep(0.05, 0.4, p.y);
-        if (f < 0.1) discard;
+        // Fine threads in it, to the metre, so a great fire is as finely drawn as a candle.
+        vec2 m = vec2(p.x * vK.x, p.y * vK.y);
+        float thread = vn(vec2(m.x * 8.0 + vK.z * 31.0, m.y * 4.6 - t * 3.0)) * 0.6 + vn(vec2(m.x * 17.0, m.y * 9.0 - t * 4.8)) * 0.4;
+        float f = max(tongue, bed) + ((lick - 0.5) * 0.34 + (thread - 0.5) * 0.3) * smoothstep(0.05, 0.4, p.y);
+        float body = smoothstep(0.05, 0.3, f) * smoothstep(0.0, 0.06, p.y + bed);
+        if (body < 0.004) discard;
         float heat = f * (1.18 - p.y * 0.7);
-        vec3 col = heat > 0.62 ? vec3(${hot}) : heat > 0.4 ? vec3(${mid}) : heat > 0.2 ? vec3(${low}) : vec3(${edge});
-        if (heat > 0.86) col = vec3(${heart});
+        vec3 col = mix(vec3(${edge}), vec3(${low}), smoothstep(0.1, 0.26, heat));
+        col = mix(col, vec3(${mid}), smoothstep(0.26, 0.46, heat));
+        col = mix(col, vec3(${hot}), smoothstep(0.46, 0.7, heat));
+        col = mix(col, vec3(${heart}), smoothstep(0.72, 0.98, heat));
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
+        gl_FragColor = vec4(gl_FragColor.rgb * body, body * 0.8);
       }`,
   });
   const g = new THREE.Group();
@@ -406,6 +425,7 @@ export function fireField(fires, time, name = 'fires', ramp = 'ember') {
       aSize: [3, (f) => [f.w, f.h, (f.x * 0.37 + f.z * 0.61) % 1]],
     }, base), mat);
     mesh.name = `${name}-stretch`;
+    mesh.renderOrder = 5;
     g.add(mesh);
   }
   return g;
@@ -485,10 +505,10 @@ export function moteField(from, time, name = 'motes') {
         vec3 q = position + vec3(sin(u * 5.0 + s) * aMove.w, u * aMove.x, cos(u * 4.0 + s * 1.7) * aMove.w);
         vec4 mv = viewMatrix * vec4(q, 1.0); vA = sin(min(1.0, u * 1.06) * 3.1416); vC = aCol;
         vA *= smoothstep(70.0, 26.0, -mv.z);
-        gl_PointSize = max(1.0, aSize * 640.0 / -mv.z); gl_Position = projectionMatrix * mv; }`,
+        gl_PointSize = max(1.5, aSize * 1500.0 / -mv.z); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `
       varying vec3 vC; varying float vA;
-      void main(){ vec2 c = gl_PointCoord - 0.5; if (abs(c.x) + abs(c.y) > 0.5) discard; gl_FragColor = vec4(vC * vA, vA);
+      void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; float a = smoothstep(0.42, 0.12, d) + 0.42 * (1.0 - d) * (1.0 - d); gl_FragColor = vec4(vC * vA, vA * a);
         #include <colorspace_fragment>
       }`,
   });
@@ -529,19 +549,30 @@ export function fountainField(from, time, name = 'fountains', g = 9) {
   geo.setAttribute('aLook', new THREE.Float32BufferAttribute(look, 2));
   const mat = new THREE.ShaderMaterial({
     fog: false,
+    ...GLOWING,
     uniforms: { uTime: time },
     vertexShader: `
-      attribute vec4 aFly; attribute vec2 aLook; varying vec3 vC; uniform float uTime;
+      attribute vec4 aFly; attribute vec2 aLook; varying vec3 vC; varying vec2 vK; uniform float uTime;
       void main(){ float u = fract(uTime / aFly.w + aLook.y); float t = u * aFly.w;
         vec3 q = position + aFly.xyz * t - vec3(0.0, ${(g / 2).toFixed(2)} * t * t, 0.0);
         float heat = 1.0 - u * 0.95 - aLook.y * 0.12;
-        vC = heat > 0.8 ? vec3(1.0, 0.86, 0.46) : heat > 0.58 ? vec3(1.0, 0.46, 0.05) : heat > 0.34 ? vec3(1.0, 0.15, 0.01) : vec3(0.4, 0.025, 0.004);
+        vC = mix(vec3(0.3, 0.018, 0.004), vec3(1.0, 0.15, 0.01), smoothstep(0.12, 0.42, heat));
+        vC = mix(mix(vC, vec3(1.0, 0.46, 0.05), smoothstep(0.42, 0.66, heat)), vec3(1.0, 0.86, 0.46), smoothstep(0.66, 0.92, heat));
+        vK = vec2(heat, aLook.y);
         vec4 mv = viewMatrix * vec4(q, 1.0);
-        gl_PointSize = max(1.0, aLook.x * (1.0 - u * 0.5) * 640.0 / -mv.z); gl_Position = projectionMatrix * mv; }`,
+        gl_PointSize = max(1.5, aLook.x * (1.0 - u * 0.5) * 1150.0 / -mv.z); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `
-      varying vec3 vC;
-      void main(){ gl_FragColor = vec4(vC, 1.0);
+      varying vec3 vC; varying vec2 vK;
+      ${NOISE_GLSL}
+      void main(){
+        // A gout of it: a ragged bright lump in its own light.
+        vec2 c = gl_PointCoord - 0.5;
+        float d = length(c) * 2.0 + (vn(c * 7.0 + vK.y * 60.0) - 0.5) * 0.34;
+        float lump = smoothstep(0.66, 0.48, d); float haze = max(0.0, 1.0 - length(c) * 2.0);
+        if (lump + haze <= 0.0) discard;
+        gl_FragColor = vec4(mix(vC, vC * vec3(0.5, 0.3, 0.2), smoothstep(0.1, 0.6, d) * 0.6), 1.0);
         #include <colorspace_fragment>
+        gl_FragColor = vec4(gl_FragColor.rgb * (lump + haze * haze * 0.5 * vK.x), lump);
       }`,
   });
   const points = new THREE.Points(geo, mat);
@@ -588,12 +619,14 @@ export function smokeField(from, P, time, name = 'smoke', light = null) {
       varying float vU; varying float vA; varying float vN; uniform vec3 uLight;
       ${NOISE_GLSL}
       void main(){
-        vec2 c = floor(gl_PointCoord * 14.0) / 14.0 + 0.036 - 0.5;
-        float lump = vn(c * 5.0 + vN * 40.0 + vU * 1.4) * 0.6 + vn(c * 11.0 + vN * 20.0) * 0.4;
-        float a = smoothstep(0.5, 0.16, length(c) + (lump - 0.5) * 0.34);
-        a = floor(a * 4.0 + 0.5) / 4.0;
-        if (a < 0.1) discard;
-        gl_FragColor = vec4(mix(${v3(P.low)}, ${v3(P.high)}, clamp(vU * 1.5 + (lump - 0.5) * 0.5 - c.y * 0.4, 0.0, 1.0)) * uLight, a * vA * ${P.k.toFixed(3)});
+        vec2 c = gl_PointCoord - 0.5;
+        float lump = vn(c * 5.0 + vN * 40.0 + vU * 1.4) * 0.55 + vn(c * 11.0 + vN * 20.0 + vU) * 0.3 + vn(c * 23.0 + vN * 9.0) * 0.15;
+        float a = smoothstep(0.48, 0.1, length(c) + (lump - 0.5) * 0.4);
+        a *= smoothstep(0.5, 0.42, length(c));
+        if (a < 0.01) discard;
+        // Lit from above, dark in its folds.
+        float lie = clamp(vU * 1.5 + (lump - 0.5) * 0.9 - c.y * 0.7, 0.0, 1.0);
+        gl_FragColor = vec4(mix(${v3(P.low)}, ${v3(P.high)}, lie) * uLight, a * vA * ${P.k.toFixed(3)});
         #include <colorspace_fragment>
       }`,
   });
@@ -609,14 +642,21 @@ const LAVA_GLSL = `
   vec3 molten(vec2 p, float edge, float t){
     vec2 q = p + vec2(vn(p * 0.35 + t * 0.05), vn(p * 0.35 + 9.0 - t * 0.04)) * 2.4;
     vec2 a = plates(q * 0.42 + vec2(t * 0.02, t * 0.013));
-    float skin = smoothstep(0.05, 0.3, a.x) * smoothstep(0.25, 0.6, vn(q * 0.2 + a.y * 3.0 + t * 0.03));
-    float flow = vn(q * 1.3 + vec2(0.0, t * 0.22)) * 0.6 + vn(q * 2.9 - t * 0.1) * 0.4;
-    float heat = clamp(0.52 + (flow - 0.5) * 0.9 - skin * 0.62 + smoothstep(0.7, 0.0, edge) * 0.3, 0.0, 1.0);
-    heat = floor(heat * 7.0) / 7.0;
+    float lace = vn(q * 3.7 + a.y * 9.0) * 0.6 + vn(q * 9.1) * 0.4;
+    float skin = smoothstep(0.05, 0.16, a.x + (lace - 0.5) * 0.12) * smoothstep(0.25, 0.55, vn(q * 0.2 + a.y * 3.0 + t * 0.03));
+    float flow = vn(q * 1.3 + vec2(0.0, t * 0.22)) * 0.5 + vn(q * 2.9 - t * 0.1) * 0.32 + vn(q * 7.3 + vec2(t * 0.17, 0.0)) * 0.18;
+    // Threads of white heat where two currents meet.
+    float seam = smoothstep(0.09, 0.0, abs(vn(q * 1.1 + t * 0.06) - vn(q * 1.5 - t * 0.05)));
+    float heat = clamp(0.5 + (flow - 0.5) * 1.05 + seam * 0.2 + smoothstep(0.7, 0.0, edge) * 0.3, 0.0, 1.0);
     vec3 c = mix(vec3(0.05, 0.006, 0.004), vec3(0.62, 0.05, 0.004), smoothstep(0.05, 0.35, heat));
     c = mix(c, vec3(1.0, 0.24, 0.015), smoothstep(0.35, 0.62, heat));
     c = mix(c, vec3(1.0, 0.66, 0.16), smoothstep(0.62, 0.86, heat));
-    return mix(c, vec3(1.0, 0.92, 0.6), smoothstep(0.86, 1.0, heat)); }
+    c = mix(c, vec3(1.0, 0.92, 0.6), smoothstep(0.86, 1.0, heat));
+    // The rafts: rough black rock, cracked across, still red in the cracks and all round the rim.
+    vec2 b = plates(q * 1.3 + a.y * 7.0);
+    vec3 crust = vec3(0.03, 0.021, 0.022) * (0.35 + lace * 1.5) + vec3(0.75, 0.085, 0.006) * smoothstep(0.075, 0.0, b.x) * (0.12 + 0.55 * flow);
+    crust += vec3(0.8, 0.12, 0.01) * smoothstep(0.34, 0.08, a.x) * 0.3;
+    return mix(c, crust, skin * 0.96); }
   // The same fire as it burns in the Pit: the red of blood, white hot at the heart of it.
   vec3 hellish(vec3 c){ float hot = smoothstep(0.45, 1.0, c.g); return vec3(c.r, c.g * 0.12 + hot * 0.6, c.r * 0.075 + hot * 0.5); }`;
 
@@ -646,13 +686,14 @@ const HEAVENS_GLSL = `
     for (int i = 0; i < 3; i++) {
       float k = float(i); float wide = 1.15 + k * 0.5;
       vec2 s = turned(t * (0.012 - k * 0.003)) * (at.xz + slide * (4.0 + k * 9.0) - hub);
-      s = floor(s * 10.0) / 10.0;
       vec2 c = floor(s / wide); float id = h21(c + k * 17.0);
       if (id > 0.42) {
-        vec2 d = abs(s - starIn(c, k) * wide); float big = step(0.9, id);
-        float lit = step(max(d.x, d.y), 0.075) + big * step(min(d.x, d.y), 0.05) * step(max(d.x, d.y), 0.26) * 0.7;
+        vec2 d = abs(s - starIn(c, k) * wide); float big = step(0.9, id); float far = length(d);
+        // A round point in its own haze; the great ones throw a cross of light.
+        float lit = smoothstep(0.085, 0.02, far) + 0.3 * smoothstep(0.3, 0.0, far) * smoothstep(0.3, 0.0, far)
+          + big * (exp(-d.x * 46.0) * smoothstep(0.42, 0.0, d.y) + exp(-d.y * 46.0) * smoothstep(0.42, 0.0, d.x)) * 0.8;
         float beat = 0.55 + 0.45 * sin(t * (1.2 + id * 2.0) + id * 40.0);
-        col += mix(vec3(0.6, 0.8, 1.0), vec3(1.0, 0.82, 0.46), step(0.68, fract(id * 7.0))) * min(1.0, lit) * beat * (1.05 - k * 0.24);
+        col += mix(vec3(0.6, 0.8, 1.0), vec3(1.0, 0.82, 0.46), step(0.68, fract(id * 7.0))) * min(1.2, lit) * beat * (1.05 - k * 0.24);
       }
     }
     // The figures: from one star to the next, in gold.
@@ -678,14 +719,14 @@ const POOL_LOOK = {
     col += vec3(0.5, 0.02, 0.035) * smoothstep(0.07, 0.0, abs(m - n)) * 0.8 + vec3(1.0, 0.42, 0.38) * smoothstep(0.014, 0.0, abs(m - n)) * 0.55;
     vec2 c = floor(p / 3.1); float seed = h21(c); float t = fract(uTime * (0.07 + seed * 0.07) + seed);
     float d = length(p - (c + 0.5 + (vec2(h21(c + 3.0), h21(c + 5.0)) - 0.5) * 0.6) * 3.1);
-    if (seed > 0.4) { col = mix(col, vec3(0.36, 0.012, 0.022), step(d, t * 0.5) * step(t, 0.6)); col += vec3(0.8, 0.2, 0.18) * step(abs(d - 0.45 - (t - 0.6) * 1.6), 0.06) * step(0.6, t) * (1.0 - t); }
+    if (seed > 0.4) { col = mix(col, vec3(0.36, 0.012, 0.022), smoothstep(t * 0.5 + 0.02, t * 0.5 - 0.05, d) * smoothstep(0.62, 0.58, t)); col += vec3(0.8, 0.2, 0.18) * smoothstep(0.09, 0.02, abs(d - 0.45 - (t - 0.6) * 1.6)) * step(0.6, t) * (1.0 - t); }
     col = mix(col, vec3(0.02, 0.0, 0.003), smoothstep(0.32, 0.0, lip) * 0.85);`,
   // Clear, cold, and never quite still: the bed shows through it and the light nets over it.
   tide: `
     float m = vn(p * 0.6 + vec2(uTime * 0.12, uTime * 0.08));
     col = mix(vec3(0.004, 0.07, 0.1), vec3(0.02, 0.2, 0.21), m);
     col += vec3(0.42, 0.92, 0.86) * web(p, uTime) * 0.34;
-    col = mix(col, vec3(0.62, 0.95, 0.9), step(lip, 0.16 + 0.07 * sin(uTime * 1.3 + p.x * 0.7 + p.y * 0.5)) * 0.6);
+    float wash = 0.16 + 0.07 * sin(uTime * 1.3 + p.x * 0.7 + p.y * 0.5) + (vn(p * 6.0 + uTime * 0.2) - 0.5) * 0.16; col = mix(col, vec3(0.62, 0.95, 0.9), smoothstep(wash + 0.05, wash - 0.03, lip) * smoothstep(0.24, 0.5, vn(p * 4.4 - uTime * 0.15)) * 0.7);
     a = mix(0.84, 0.6, smoothstep(0.4, 0.0, lip));`,
 };
 
@@ -737,7 +778,7 @@ export function poolSheet(cells, kind, time, name, hub = [0, 0]) {
       ${LAVA_GLSL}
       ${kind === 'stars' ? HEAVENS_GLSL : ''}
       void main(){
-        vec2 p = floor(vW.xz * 8.0) / 8.0;
+        vec2 p = vW.xz;
         float lip = vE + (vn(p * 2.0) - 0.5) * 0.24;
         ${own ? `
         vec3 col; float a = 1.0;
@@ -748,7 +789,7 @@ export function poolSheet(cells, kind, time, name, hub = [0, 0]) {
         vec2 c = floor(p / 2.6); float seed = h21(c); float t = fract(uTime * (0.14 + seed * 0.12) + seed);
         vec2 at = (c + 0.5 + (vec2(h21(c + 3.0), h21(c + 5.0)) - 0.5) * 0.6) * 2.6;
         float d = length(p - at);
-        if (seed > 0.45) { col = mix(col, vec3(1.0, 0.72, 0.2), step(d, t * 0.5) * step(t, 0.5)); col += vec3(0.9, 0.4, 0.06) * step(abs(d - 0.5 - (t - 0.5) * 1.8), 0.09) * step(0.5, t) * (1.0 - t) * 1.6; }
+        if (seed > 0.45) { col = mix(col, vec3(1.0, 0.72, 0.2), smoothstep(t * 0.5 + 0.02, t * 0.5 - 0.08, d) * smoothstep(0.52, 0.48, t)); col += vec3(0.9, 0.4, 0.06) * smoothstep(0.13, 0.03, abs(d - 0.5 - (t - 0.5) * 1.8)) * step(0.5, t) * (1.0 - t) * 1.6; }
         ${kind === 'hellfire' ? 'col = hellish(col);' : ''}
         gl_FragColor = vec4(col * mix(0.5, 1.0, smoothstep(110.0, 40.0, vFar)), 1.0);` : `
         float a = vn(p * 0.8 + vec2(uTime * 0.1, uTime * 0.06));
@@ -814,13 +855,13 @@ export function pourSheet(falls, kind, time, name, light = null) {
       ${NOISE_GLSL}
       ${LAVA_GLSL}
       void main(){
-        vec2 p = floor(vF.xy * 8.0) / 8.0;
+        vec2 p = vF.xy;
         float rag = vn(vec2(p.x * 0.7, p.y * 0.8 - uTime * ${(lava ? 0.5 : 2.2 * (L?.pace ?? 1)).toFixed(2)})) - 0.5;
         if (vF.w > 0.92 + rag * 0.4) discard;
         ${lava ? `
         // Slow, thick ropes of it, the crust drawn out long.
         float s = vn(vec2(p.x * 1.7 + rag, p.y * 0.34 - uTime * 0.42)) * 0.6 + vn(vec2(p.x * 4.2, p.y * 0.8 - uTime * 0.7)) * 0.4;
-        float heat = floor(clamp(0.95 - vF.w * 0.4 - s * 0.62 + (1.0 - vF.z) * 0.1, 0.0, 1.0) * 7.0) / 7.0;
+        float heat = clamp(0.95 - vF.w * 0.4 - s * 0.62 + (1.0 - vF.z) * 0.1, 0.0, 1.0);
         vec3 col = mix(vec3(0.12, 0.012, 0.005), vec3(0.8, 0.09, 0.006), smoothstep(0.1, 0.35, heat));
         col = mix(col, vec3(1.0, 0.33, 0.025), smoothstep(0.35, 0.6, heat));
         col = mix(col, vec3(1.0, 0.82, 0.36), smoothstep(0.6, 0.85, heat));
@@ -829,7 +870,7 @@ export function pourSheet(falls, kind, time, name, light = null) {
         gl_FragColor = vec4(col, 1.0);` : kind === 'stars' ? `
         // Motes of it, some falling faster than others, in a thin blue veil.
         float s = 0.0;
-        for (int i = 0; i < 3; i++) { float k = float(i); vec2 g = vec2(p.x * (2.2 + k), p.y * 0.9 - uTime * (1.4 + k * 0.9)); vec2 c = floor(g); s += step(0.72, h21(c + k * 9.0)) * step(length(fract(g) - 0.5), 0.22) * (1.0 - k * 0.2); }
+        for (int i = 0; i < 3; i++) { float k = float(i); vec2 g = vec2(p.x * (2.2 + k), p.y * 0.9 - uTime * (1.4 + k * 0.9)); vec2 c = floor(g); s += step(0.72, h21(c + k * 9.0)) * smoothstep(0.3, 0.06, length((fract(g) - 0.5) * vec2(1.0, 0.55))) * (1.0 - k * 0.2); }
         float veil = vn(vec2(p.x * 1.6, p.y * 0.3 - uTime * 0.8));
         vec3 col = mix(vec3(0.1, 0.24, 0.6), vec3(1.0, 0.92, 0.66), min(1.0, s));
         gl_FragColor = vec4(col, (1.0 - smoothstep(0.5, 1.0, vF.w)) * max(veil * 0.34, min(1.0, s)) * mix(1.0, 0.35, vF.z));` : L ? `
@@ -914,7 +955,7 @@ export function seaSheet(cells, P, litAt, time, name, { drips = false, foam = 1 
       #include <fog_pars_fragment>
       ${NOISE_GLSL}
       void main(){
-        vec2 p = floor(vW.xz * 8.0) / 8.0;
+        vec2 p = vW.xz;
         float swell = vn(p * 0.2 + vec2(uTime * 0.11, -uTime * 0.05));
         float deep = clamp(vSea.y + (swell - 0.5) * 0.24, 0.0, 1.0);
         float net = web(p * 0.62, uTime * 1.2);
@@ -922,13 +963,13 @@ export function seaSheet(cells, P, litAt, time, name, { drips = false, foam = 1 
         vec3 col = mix(${v3(P.shallow)}, ${v3(P.deep)}, smoothstep(0.02, 0.62, deep));
         col += ${v3(P.crest)} * (net * (0.16 + 0.5 * swell) + fine * 0.12) * mix(1.0, 0.5, deep);
         // The lamps, broken up in it.
-        col += vLit * (0.1 + 0.55 * net + 0.35 * fine + 0.5 * step(0.8, vn(p * 2.4 + vec2(uTime * 0.7, -uTime * 0.5))));
+        col += vLit * (0.1 + 0.55 * net + 0.35 * fine + 0.5 * smoothstep(0.7, 0.92, vn(p * 2.4 + vec2(uTime * 0.7, -uTime * 0.5))));
         // Foam creeps up every shore and slides back, and a thinner line follows it in.
         float wash = vSea.x + (vn(p * 1.4) - 0.5) * 0.2 - 0.05 * sin(uTime * 0.8 + vn(p * 0.2) * 12.0);
-        float torn = step(0.38, vn(p * 2.8 + uTime * 0.12));
-        float foam = smoothstep(0.17, 0.1, wash) * torn + 0.5 * smoothstep(0.05, 0.0, abs(wash - 0.36 - 0.05 * sin(uTime * 0.5))) * step(0.5, vn(p * 2.2 - uTime * 0.1));
+        float torn = smoothstep(0.32, 0.52, vn(p * 2.8 + uTime * 0.12) * 0.65 + vn(p * 7.9 - uTime * 0.2) * 0.35);
+        float foam = smoothstep(0.17, 0.1, wash) * torn + 0.5 * smoothstep(0.05, 0.0, abs(wash - 0.36 - 0.05 * sin(uTime * 0.5))) * smoothstep(0.42, 0.62, vn(p * 2.2 - uTime * 0.1));
         col = mix(col, vec3(0.42, 0.66, 0.68) + vLit * 0.4, clamp(foam, 0.0, 1.0) * ${(0.7 * foam).toFixed(2)});
-        float glint = step(0.988, h21(floor(vW.xz * 8.0) + floor(uTime * 1.6))) * smoothstep(0.45, 0.8, swell);
+        vec2 spot = floor(vW.xz * 5.0); float glint = step(0.98, h21(spot + floor(uTime * 1.6))) * smoothstep(0.34, 0.0, length(fract(vW.xz * 5.0) - 0.5)) * sin(fract(uTime * 1.6) * 3.1416) * smoothstep(0.45, 0.8, swell);
         col += vec3(0.5, 0.75, 0.8) * glint;
         ${drips ? `
         // Drops from the roof: a ring opens where each lands.

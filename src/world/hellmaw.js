@@ -336,7 +336,7 @@ const SKIN = `
     float k = max(big, small) * alive * beat;
     float seam = max(big, small) * alive;
     // Before the throne the mark of the Pit is cut in the floor, a ring of its letters round it.
-    vec2 e = floor((vW.xz - uSeal) * 8.0) / 8.0; vec2 m = vec2(abs(e.x), -e.y) / 6.4;
+    vec2 e = (vW.xz - uSeal); vec2 m = vec2(abs(e.x), -e.y) / 6.4;
     float r = length(e); float ang = atan(e.y, e.x);
     if (r < 22.0) {
       float mark = max(step(abs(length(m) - 1.0), 0.055), max(step(m.x, 0.05) * step(-1.55, m.y) * step(m.y, 0.3), step(abs(m.y - 0.3 - m.x * 0.9), 0.075) * step(m.x, 0.62)));

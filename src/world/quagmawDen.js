@@ -913,7 +913,7 @@ function mistMaterial(lift, amount, drift) {
       uniform float uTime; uniform float uAmt; uniform float uDrift;
       ${NOISE_GLSL}
       void main(){
-        vec2 q = floor(vP * 2.5) / 2.5;
+        vec2 q = vP;
         float t = uTime * uDrift;
         float m = n(q * 0.11 + vec2(t * 0.04, -t * 0.03)) * 0.6 + n(q * 0.29 - vec2(t * 0.06, t * 0.01)) * 0.4;
         float a = smoothstep(0.38, 0.8, m) * smoothstep(0.08, 0.75, vEdge) * uAmt;

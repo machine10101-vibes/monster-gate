@@ -465,7 +465,7 @@ const SKIN = `
   float wet = smoothstep(0.35, 0.75, vn(L * 0.13 + 3.0));
   if (maze < 0.6 && kind > 0.5) {
     // Hedge: leaves in clumps, black between them, and a rose or two open.
-    vec2 q = floor((kind > 1.5 ? L : p) * 9.0) / 9.0; float t = uTime * 0.6;
+    vec2 q = (kind > 1.5 ? L : p); float t = uTime * 0.6;
     float leaf = vn(q * 5.6 + vec2(sin(t + q.y) * 0.1, 0.0)) * 0.6 + h21(q * 9.0) * 0.4; float clump = vn(q * 0.8 + 7.0);
     dark = 0.3 + 0.5 * step(leaf, 0.42) + 0.24 * smoothstep(0.6, 0.3, clump);
     vec2 c = floor(q / 0.8); vec2 f = fract(q / 0.8) - 0.5; float id = h21(c + 3.0);

@@ -406,7 +406,7 @@ function buildLand(world, { open, vault, cave, H, litAt }) {
       paintStone(land, i, turf ? TILE.MOSS_STONE : bed % 2 ? TILE.STONE : TILE.DARK_STONE, (turf ? mix3(base, EARTH.turf, 0.4) : base).map((c) => c * (0.86 + n * 0.12)), shed, 1.1);
     }
   }
-  return buildTerrainMeshes(land, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ, ...DEN_LAND, ownStone: true });
+  return buildTerrainMeshes(land, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ, ...DEN_LAND });
 }
 
 /**
@@ -428,7 +428,7 @@ function buildSkin({ cave, H, time }) {
   // Floor to the skin is all that is floor to the eye: the cells in the walls too.
   const geo = skinGeometry({ open: cave, reach: reachOf(cave, W, D), H, W, D, ox: OX, oz: OZ, heat: (x, z) => by(x, z).along, way: (x, z) => by(x, z).off, baseOf: () => FLOOR });
   return skinMesh(geo, `
-    vec2 m = floor((vW.xz - uHall) * 10.0) / 10.0;
+    vec2 m = (vW.xz - uHall);
     float r = length(m);
     if (kind < 0.5) {
       vec2 s = plates(p * 0.62);

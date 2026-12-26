@@ -822,7 +822,7 @@ function clearPool(cells, time) {
       varying vec3 vW; uniform float uTime;
       ${NOISE_GLSL}
       void main(){
-        vec2 p = floor(vW.xz * 8.0) / 8.0;
+        vec2 p = vW.xz;
         float a = vn(p * 0.9 + vec2(uTime * 0.12, uTime * 0.07));
         float b = vn(p * 1.5 - vec2(uTime * 0.08, uTime * 0.11));
         float web = smoothstep(0.07, 0.0, abs(a - b));
@@ -831,7 +831,7 @@ function clearPool(cells, time) {
         // A star floats in it here and there.
         vec2 c = floor(p / 1.7); float seed = h21(c);
         vec2 at = (c + 0.5 + (vec2(h21(c + 3.0), h21(c + 5.0)) - 0.5) * 0.7) * 1.7;
-        col += vec3(1.0, 0.9, 0.6) * step(length(p - at), 0.13) * step(0.55, seed) * (0.6 + 0.4 * sin(uTime * 1.4 + seed * 30.0));
+        col += vec3(1.0, 0.9, 0.6) * (smoothstep(0.13, 0.05, length(p - at)) + 0.35 * smoothstep(0.4, 0.05, length(p - at))) * step(0.55, seed) * (0.6 + 0.4 * sin(uTime * 1.4 + seed * 30.0));
         gl_FragColor = vec4(col, 0.9);
         #include <colorspace_fragment>
       }`,

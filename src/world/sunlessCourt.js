@@ -192,7 +192,7 @@ export function buildSunlessCourt(world) {
       varying vec2 vUv; varying vec3 vW; uniform float uTime;
       ${NOISE_GLSL}
       void main(){
-        vec2 p = floor(vW.xz * 4.0) / 4.0;
+        vec2 p = vW.xz;
         float a = vn(p * 0.55 + vec2(uTime * 0.11, uTime * 0.07));
         float b = vn(p * 0.9 - vec2(uTime * 0.08, -uTime * 0.1));
         float web = smoothstep(0.1, 0.0, abs(a - b));
@@ -457,7 +457,7 @@ function buildSeaWalls(world, land) {
       void main(){
         float depth = uSurface - vW.y;
         // On a 1/8 grid, as the sea's own surf is, so it stays pixel art.
-        vec2 q = floor(vec2(vW.x + vW.z, vW.y) * 8.0) / 8.0;
+        vec2 q = vec2(vW.x + vW.z, vW.y);
         float slow = vn(vec2(q.x * 0.5 + uTime * 0.12, q.y * 0.45 - uTime * 0.2));
         float fine = vn(vec2(q.x * 1.6 - uTime * 0.1, q.y * 1.2 + uTime * 0.35));
         float light = smoothstep(0.5, 0.95, slow * 0.62 + fine * 0.5);

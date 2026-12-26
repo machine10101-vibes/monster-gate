@@ -461,7 +461,7 @@ function buildLand(world, { open, cave, H, litAt, offWall, reefAt }) {
       paintStone(land, i, moss ? TILE.MOSS_STONE : bed % 2 ? TILE.STONE : TILE.DARK_STONE, (moss ? mix3(base, PAVE.moss, 0.5) : base).map((c) => c * k), shed, 1);
     }
   }
-  return buildTerrainMeshes(land, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ, ...DEN_LAND, ownStone: true });
+  return buildTerrainMeshes(land, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ, ...DEN_LAND });
 }
 
 /**
@@ -492,7 +492,7 @@ function buildSkin({ open, cave, H, time }) {
   };
   const geo = skinGeometry({ open, reach: reachOf(cave, W, D), H, W, D, ox: OX, oz: OZ, heat: along, way: (x, z) => trailDistance(OX + x, OZ + z), baseOf: () => 0 });
   return skinMesh(geo, `
-    vec2 m = floor((vW.xz - uPlat) * 10.0) / 10.0;
+    vec2 m = (vW.xz - uPlat);
     float r = length(m);
     if (kind < 0.5) {
       // Slabs fitted by hand, each its own tone, wet in the hollows.
@@ -559,7 +559,7 @@ function buildSkin({ open, cave, H, time }) {
         col += vec3(0.08, 0.2, 0.22) * thread;
         // The tide's crust: a pale line of barnacles, and weed hanging under it.
         float tide = vW.y - 1.25 - vn(vec2(p.x * 0.6, 4.0)) * 0.5;
-        float crust = smoothstep(0.45, 0.1, abs(tide)) * step(0.52, h21(floor(vec2(p.x * 7.0, p.y * 7.0))));
+        float crust = smoothstep(0.45, 0.1, abs(tide)) * smoothstep(0.44, 0.58, vn(p * 5.0) * 0.6 + vn(p * 11.0) * 0.4);
         dark = mix(dark, 0.85, crust * 0.8);
         col += vec3(0.4, 0.42, 0.34) * crust * 0.8;
         dark = max(dark, 0.4 * smoothstep(0.1, -0.5, tide));

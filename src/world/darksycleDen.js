@@ -561,7 +561,7 @@ function buildVeins(open, H, time) {
       ${NOISE_GLSL}
       void main(){
         // On a 1/10 m grid, as the stone's own texture is, so it stays pixel art.
-        vec2 p = floor(vS.xy * 10.0) / 10.0;
+        vec2 p = vS.xy;
         vec2 q = p + vec2(vn(p * 0.7), vn(p * 0.7 + 9.0)) * 1.4;
         float field = vn(q * 0.34 + 3.1) * 0.7 + vn(q * 0.95 + 7.0) * 0.3;
         float off = abs(field - 0.5);
@@ -586,7 +586,7 @@ function buildVeins(open, H, time) {
           col += vec3(0.03, 0.024, 0.07) * step(0.86, up) * step(0.45, vn(vec2(p.x * 0.9, bed + 20.0)));
         } else {
           // The moon on the nest: a crescent, dimmed now and then by cloud.
-          vec2 m = floor((vW.xz - uNest) * 10.0) / 10.0;
+          vec2 m = (vW.xz - uNest);
           float moon = step(length(m), 7.1) * step(5.9, length(m - vec2(1.5, -1.9)));
           float cloud = 0.62 + 0.38 * vn(vec2(uTime * 0.09, 2.0));
           col += vec3(0.5, 0.6, 1.0) * moon * 0.34 * cloud;
@@ -638,7 +638,7 @@ function buildDuskWater(pool, time) {
       varying float vE; varying vec3 vW; uniform float uTime;
       ${NOISE_GLSL}
       void main(){
-        vec2 p = floor(vW.xz * 9.0) / 9.0;
+        vec2 p = vW.xz;
         float a = vn(p * 0.8 + vec2(uTime * 0.1, uTime * 0.06));
         float b = vn(p * 1.3 - vec2(uTime * 0.07, uTime * 0.09));
         vec3 col = mix(vec3(0.003, 0.002, 0.012), vec3(0.012, 0.008, 0.05), a);
@@ -680,7 +680,7 @@ function buildMoon(world, group, time) {
       varying vec2 vP; uniform float uTime;
       ${NOISE_GLSL}
       void main(){
-        vec2 p = floor(vP * 9.0) / 9.0;
+        vec2 p = vP;
         vec3 col = mix(vec3(0.16, 0.13, 0.42), vec3(0.035, 0.04, 0.16), smoothstep(-4.5, 4.5, p.y));
         vec2 s = floor(vP * 5.0);
         float star = step(0.955, h21(s)) * (0.45 + 0.55 * sin(uTime * (0.7 + h21(s + 2.0)) + h21(s + 4.0) * 6.28));
