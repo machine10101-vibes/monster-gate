@@ -113,6 +113,22 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 - He is off the warband's rig (`limbJoints.js`); the bestiary's words now tell his cuts apart.
 - Tests: `dark-elves-model` (new, 4 tests); he is in `monster-steps`, `monster-same-view` and the long watch of `weapon-grips`.
 
+## 27. Dark Elf Rogue
+
+- Body: `src/entities/darkElfRogueForm.js` over the shared elf, 45,552 triangles. A deep hood edged with gold with a violet stone at
+  its peak, silver swept back from his temples and two silver plaits, a crimson mask with lit eyes over it, a scarf, a black jack
+  with crossed straps of phials and spikes, blackened steel on his shoulders, forearms, knees and shins with gold rims, a coat
+  cut to the calf and lined with crimson, and a hooked dagger with a violet edge in each hand.
+- Movement: `src/entities/darkElfRogue.js`. Bent low between two blades. World 1 picks one of three: both from wide open to
+  crossed; right round in the air with both out; or up with both overhead and straight down. Left alone he looks over each
+  shoulder, hones one blade on the other, or tries the point. The two ends of his scarf are real links that hang, flap as he
+  walks and stream straight out as he runs (`stream` in `elfRig.js`; `leap` there takes him off the ground).
+- Death: flung on his back, both daggers ring down either side of him, the ends of the scarf thrown up past his head.
+- He is off the warband's rig. `dropHeld` in `fighterMoves.js` can now drop a second weapon. The bestiary's words tell his blows apart.
+- Tests: `dark-elves-model` (6 tests now); he is in `monster-steps`, `monster-same-view` and the long watch of `weapon-grips`,
+  which now looks at both weapons of whoever has two. That found the Keep Warden's hammer a hair short of the owner's rule (forward
+  0.40) in two of his habits; both are put right.
+
 ## Checks
 
 - 2026-12-26 00:37, after 21: `snow-yeti-model`, `monster-steps`, `monster-same-view`, `monster-blows`, `limb-joints`,
@@ -131,6 +147,10 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 - 2026-12-26, after 26: `dark-elves-model`, `orc-warband`, `weapon-grips`, `monster-steps`, `monster-same-view`: 109 pass, 0 fail;
   `monster-blows`, `limb-joints`, `server-anim`, `monster-dice`, `catalog*`, `strike*`, `blow*`, `admin-content`, `daggers`,
   `orc-warlock`: all pass, 0 fail.
+
+- 2026-12-26 02:10, after 27: `dark-elves-model`, `orc-warband`, `weapon-grips`, `keep-warden-model`, `monster-steps`,
+  `monster-same-view`: 119 pass, 0 fail; `monster-blows`, `limb-joints`, `server-anim`, `catalog*`, `strike*`, `blow*`, `admin-content`,
+  `daggers`, `monster-dice`, `orc-warlock`: all pass, 0 fail.
 
 ## Failures and retries
 
@@ -171,7 +191,14 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
   face, and dead his cloak stood up off him like a board. Root causes: the brows were carved over the eyes and the skin was a
   ramp too dark; the cloak was sent back to where it hangs on a man who stands. Retry: finer face, brows higher, eyes larger,
   the cloak let down onto him. Outcome: both read right; all tests pass first time.
+- 2026-12-26 02:00, Dark Elf Rogue, iteration 1. Pictures, films, then tests. What was wrong: the mask looked like an open mouth;
+  the hood stood up like a slab; his whirl did not turn him; the ends of his scarf went 0.6 m into the ground as he fell. Exact
+  test errors: "then crossed: -0.7139817434290776,-0.2733806145193284 -0.7028071334474164,-0.33648225210654803"; "darkelfrogue: his
+  kneeR is on the ground (0.6002623291662005)"; "keepwarden m1 at 10.8 s: up 0.73, forward 0.40". Root causes: folds painted dark in
+  the middle of the mask; the crown too high; `monsters.js` sets the root's turn itself each frame; the scarf hung toward the
+  ground under him; the left arm stopped short of the middle; the test asked a man on his back for flat knees. Retry: all put
+  right, the spin handed over as `m.spun`. Outcome: all pass.
 
 ## Release
 
-Not released yet: four more to go.
+Not released yet: three more to go.

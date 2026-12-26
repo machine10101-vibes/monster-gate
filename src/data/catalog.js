@@ -720,7 +720,7 @@ export const MONSTERS = [
   },
   {
     id: 'darkelfrogue', name: 'Dark Elf Rogue', level: 7, temper: 'Cunning', style: 'Melee', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora',
-    desc: 'A masked ambusher with twin daggers. Back away when the blades spread wide to avoid the crossing slash.',
+    desc: 'A hooded ambusher behind a crimson mask, a hooked dagger in each hand and long scarf ends streaming. Blades spread wide mean a crossing slash: back away. A leap with both overhead comes straight down: dodge aside. A spin in the air ends in a wide cut, so stay clear until the feet touch ground.',
   },
   {
     id: 'darkdwarfcannoneer', name: 'Dark Dwarf Cannoneer', level: 7, temper: 'Mean', style: 'Ranged', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora',

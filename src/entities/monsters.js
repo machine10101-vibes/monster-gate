@@ -1,5 +1,5 @@
 import { JOINT_TYPES, addJoints, kneeLift, poseJoints, relaxJoints } from './limbJoints.js';
-import { buildDarkDwarfCannoneer, buildDarkElfRogue, buildDarkDwarfHunter, buildDarkElfMage, buildDarkDwarfWarrior, dwarfGrip } from './darkRaiders.js';
+import { buildDarkDwarfCannoneer, buildDarkDwarfHunter, buildDarkElfMage, buildDarkDwarfWarrior, dwarfGrip } from './darkRaiders.js';
 import { ELVES, fallElf, isDarkElf, poseElf } from './darkElves.js';
 import { TIDE_DEN, inGrandiosePool } from '../data/tideDen.js';
 import { worldClockSynced, worldMs } from '../world/worldClock.js';
@@ -232,7 +232,7 @@ function easeOutBack(x) {
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
 }
 
-const DEATH_DUR = { slime: 0.95, voidslime: 1, boar: 1.3, wraith: 1.55, budgedragon: 2, lavabudgedragon: 2.0, giantbudgedragon: 2.6, darksycledragon: 2.6, volcanum: 2.6, darkelfmage: 1.35, darkdwarfwarrior: 1.4, darkelfrogue: 1.25, darkdwarfhunter: 1.35, darkelfscout: 2.1, darkdwarfcannoneer: 1.35, orcscout: 1.95, orcwarrior: 2.1, orcwarlock: 1.95, snowyeti: 2.3, yetiking: 2.9, demonknight: 3.3, holyknight: 3.5, keepwarden: 3.5, chicken: 1 };
+const DEATH_DUR = { slime: 0.95, voidslime: 1, boar: 1.3, wraith: 1.55, budgedragon: 2, lavabudgedragon: 2.0, giantbudgedragon: 2.6, darksycledragon: 2.6, volcanum: 2.6, darkelfmage: 1.35, darkdwarfwarrior: 1.4, darkelfrogue: 2.1, darkdwarfhunter: 1.35, darkelfscout: 2.1, darkdwarfcannoneer: 1.35, orcscout: 1.95, orcwarrior: 2.1, orcwarlock: 1.95, snowyeti: 2.3, yetiking: 2.9, demonknight: 3.3, holyknight: 3.5, keepwarden: 3.5, chicken: 1 };
 const TELE_COL = { boar: 0xff5a3a, budgedragon: 0xff7a2a, lavabudgedragon: 0xff4a10, giantbudgedragon: 0xff6a2a, darksycledragon: 0xb25cff, volcanum: 0xff5a12, wraith: 0xc27bff, darkelfmage: 0xc584ff, darkdwarfwarrior: 0xff7934, darkelfrogue: 0xe099ff, darkdwarfhunter: 0x9cfc8a, darkelfscout: 0x50ffda, darkdwarfcannoneer: 0xff9526, orcscout: 0xc45a2a, orcwarrior: 0xd0402a, orcwarlock: 0x5ee82c, snowyeti: 0x7fd0ff, yetiking: 0x7fd0ff, demonknight: 0xff3a1a, holyknight: 0x6fb8ff };
 
 const DRAGON_HOVER = 1.0;
@@ -271,7 +271,7 @@ export const DEFS = {
   darkelfscout: { name: 'Dark Elf Scout', hp: 58, radius: 0.52, speed: 3.8, dmg: 5, gold: [5, 11], aggro: 13, build: ELVES.darkelfscout },
   darkelfmage: { name: 'Dark Elf Mage', hp: 62, radius: 0.55, speed: 2.6, dmg: 8, gold: [7, 14], aggro: 14, build: buildDarkElfMage },
   darkdwarfwarrior: { name: 'Dark Dwarf Warrior', hp: 98, radius: 0.74, speed: 2.45, dmg: 8, gold: [7, 14], aggro: 12, build: buildDarkDwarfWarrior },
-  darkelfrogue: { name: 'Dark Elf Rogue', hp: 54, radius: 0.52, speed: 4.1, dmg: 6, gold: [5, 11], aggro: 13, build: buildDarkElfRogue },
+  darkelfrogue: { name: 'Dark Elf Rogue', hp: 54, radius: 0.52, speed: 4.1, dmg: 6, gold: [5, 11], aggro: 13, build: ELVES.darkelfrogue },
   darkdwarfcannoneer: { name: 'Dark Dwarf Cannoneer', hp: 86, radius: 0.7, speed: 2.1, dmg: 7, gold: [6, 13], aggro: 14, build: buildDarkDwarfCannoneer },
   darkdwarfhunter: { name: 'Dark Dwarf Hunter', hp: 76, radius: 0.7, speed: 2.7, dmg: 7, gold: [6, 13], aggro: 14, build: buildDarkDwarfHunter },
   orcscout: { name: 'Orc Scout', hp: 36, radius: 0.6, speed: 2.7, dmg: 4, gold: [2, 8], aggro: 12, build: buildOrcScout },
@@ -1939,6 +1939,7 @@ export class Monster {
     } else if (isDarkElf(this.type)) {
       poseElf(this, dt, { t, hk, look: this.lookSm });
       rootX = rootZ = 0;
+      spin = this.spun || 0;
       o.scale.setScalar(spawnS * this.baseScale);
     } else if (m.fighter) {
       poseOrc(this, dt, { t, hk, look: this.lookSm });

@@ -1,5 +1,6 @@
 import { lerp, ramp, soon } from './beastMoves.js';
 import { ELF_BONES, ELF_U } from './elfForm.js';
+import { poseFoot } from './footfall.js';
 import { buildMan, drift, swing } from './man.js';
 
 /**
@@ -42,4 +43,22 @@ export function trappings(m, dt, C, { cloak = null, tail = null } = {}) {
   if (p.tail) swing(m, 'tail', p.tail, dt, { x: fb * 0.9 - (p.head.rotation.x + lean) * 0.55, z: lr * 1.5 - p.head.rotation.z, stiff: 58, damp: 5, ...tail });
   for (const [cap, arm] of [[p.capL, p.armL], [p.capR, p.armR]]) if (cap) cap.quaternion.identity().slerp(arm.quaternion, 0.42);
   return [fb, lr];
+}
+
+/** Off the ground, `up` of the length of his leg, with his feet drawn up under him by `tuck` and their toes hanging; `spin`: how far round he has gone (`m.spun`, which src/entities/monsters.js turns him by). */
+export function leap(m, up, { tuck = 0.18, spin = 0 } = {}) {
+  const { fighter: F } = m.model;
+  m.spun = spin;
+  if (!(up > 0.001)) return;
+  const { sp } = m.fighting;
+  F.base.position.y += up * F.H;
+  for (const i of [0, 1]) poseFoot(m.model, i, sp[`x${i}`] * F.H, (up + tuck * min(1, up * 4)) * F.H, sp[`z${i}`] * F.H * (1 - min(0.5, up)), 0.5);
+}
+/** A long strip hung in links from him: each follows the one before it, a little later, and flaps as he goes. `rest`: how each hangs. */
+export function stream(m, key, links, dt, { back = 0, side = 0, least = -9, rest = [], flap = 0, at = 0 } = {}) {
+  links.forEach((o, i) => {
+    const beat = Math.sin(m.t * (4 + 6 * min(1, flap)) + at - i * 1.15) * (0.03 + 0.16 * flap);
+    const x = i ? back * 0.12 + beat : max(least, back + beat);
+    swing(m, `${key}${i}`, o, dt, { x, z: (i ? 0.3 : 1) * side + beat * 0.5, stiff: 60 - i * 14, damp: 6 - i, rest: [rest[i] || 0, 0, 0] });
+  });
 }

@@ -65,6 +65,7 @@ function blow(type, kind, node) {
 
 const LOOKS = {
   darkelfscout: { tris: [38000, 62000], tall: [2.2, 2.7], own: ['cloak', 'tail', 'skirts', 'capL', 'capR', 'earL', 'earR', 'jaw', 'sword'], lit: ['head', 'hip', 'capR', 'sword'] },
+  darkelfrogue: { tris: [36000, 62000], tall: [2.1, 2.6], own: ['skirts', 'ends', 'capL', 'capR', 'earL', 'earR', 'sword', 'shield'], lit: ['head', 'hip', 'body', 'sword', 'shield'] },
 };
 
 test('each dark elf is a body of his own, carved once and lit by himself', () => {
@@ -98,6 +99,42 @@ test('the Scout has three cuts: down from over his head, up across him, and a th
   assert.ok(dart.span(0, 0.1, 'z')[1] > 1.9, `and out at full stretch: ${dart.span(0, 0.1, 'z')}`);
 });
 
+test('the Rogue has three: both blades from wide open to crossed, right round in the air, and down on you from above', () => {
+  assert.equal(strokesOf('darkelfrogue'), 3);
+  const left = (p) => p.shield;
+  // The nearest a blade's point comes to where the other hand's side is: out to his own side as he draws back, across the middle after.
+  const [right, other] = [blow('darkelfrogue', 0), blow('darkelfrogue', 0, left)];
+  assert.ok(right.span(-0.25, -0.12, 'x')[1] > 0.9 && other.span(-0.25, -0.12, 'x')[0] < -0.9, `wide open: ${right.span(-0.25, -0.12, 'x')} ${other.span(-0.25, -0.12, 'x')}`);
+  assert.ok(right.span(0, 0.12, 'x')[0] < 0.05 && other.span(0, 0.12, 'x')[1] > -0.05, `then crossed: ${right.span(0, 0.12, 'x')} ${other.span(0, 0.12, 'x')}`);
+  assert.ok(right.brighter > 0.3, 'both edges blaze as they gather');
+  const whirl = blow('darkelfrogue', 1);
+  const behind = whirl.track.filter(([s]) => s > -0.4 && s < 0);
+  assert.ok(Math.min(...behind.map(([, p]) => p.z)) < -0.5, `his blade goes round behind him: ${Math.min(...behind.map(([, p]) => p.z))}`);
+  assert.ok(whirl.span(0, 0.12, 'z')[1] > 1, 'and lands before him');
+  const last = whirl.m.model.root.rotation.y;
+  assert.ok(Math.abs(Math.sin(last / 2)) < 0.02, `he faces the hunter again: ${last}`);
+  const pounce = blow('darkelfrogue', 2);
+  const hips = (from, to) => { const v = pounce.track.filter(([s]) => s >= from && s <= to).map(([, , y]) => y); return [Math.min(...v), Math.max(...v)]; };
+  assert.ok(hips(-0.4, -0.05)[1] > 1.45, `he leaves the ground: his hips are ${hips(-0.4, -0.05)[1]} m up`);
+  assert.ok(hips(0.03, 0.2)[0] < 0.95, `and is down on it as it lands: ${hips(0.03, 0.2)[0]}`);
+  assert.ok(pounce.span(-0.3, -0.05, 'y')[1] > 3 && pounce.span(0, 0.12, 'y')[0] < 0.7, `from over his head to the ground: ${pounce.span(-0.3, -0.05, 'y')} ${pounce.span(0, 0.12, 'y')}`);
+});
+
+test('the ends of the Rogue\'s scarf hang down his back, and fly straight out behind him as he runs', () => {
+  const m = elf('darkelfrogue', 'idle');
+  run(m, 2);
+  const tip = () => { const e = m.model.parts.ends[0]; return e[0].worldToLocal(at(e[2])); };
+  const drop = () => { const [a, b] = [at(m.model.parts.ends[0][0]), at(m.model.parts.ends[0][2])]; return [a.y - b.y, a.z - b.z]; };
+  assert.ok(tip().y < 0);
+  const [hung] = drop();
+  assert.ok(hung > 0.45, `it hangs: ${hung}`);
+  m.applyServerAnimState('chase');
+  run(m, 1.5, { speed: 4.1 });
+  let far = 0;
+  run(m, 0.6, { speed: 4.1, seen: () => { far += drop()[1] / 36; } });
+  assert.ok(far > 0.4, `it streams: ${far}`);
+});
+
 test('his cloak and his hair stream behind him as he runs, and hang as he stands', () => {
   const m = elf('darkelfscout', 'idle');
   run(m, 2);
@@ -109,17 +146,18 @@ test('his cloak and his hair stream behind him as he runs, and hang as he stands
   assert.ok(back('tail') > tail + 0.15, `and his hair: ${tail} to ${back('tail')}`);
 });
 
-test('struck down he falls on his face, his blade rings beside him, and the light goes out of him', () => {
+test('struck down he goes full length, what he held rings beside him, and the light goes out of him', () => {
   for (const [type] of Object.entries(LOOKS)) for (const side of [1, -1]) {
     const m = elf(type, 'chase');
     run(m, 0.5);
     Object.assign(m, { dead: true, deadT: 0, deadFlags: {}, deadSide: side, hvy: 0, loot: [1] });
     run(m, 1.9);
     const p = m.model.parts;
-    for (const k of ['head', 'body', 'hip', 'kneeL', 'kneeR']) assert.ok(at(p[k]).y - m.y < 0.6, `${type}: his ${k} is on the ground (${at(p[k]).y - m.y})`);
+    // One who goes over on his back may have a knee up.
+    for (const k of ['head', 'body', 'hip', 'kneeL', 'kneeR']) assert.ok(at(p[k]).y - m.y < (type === 'darkelfrogue' && k.startsWith('knee') ? 0.75 : 0.6), `${type}: his ${k} is on the ground (${at(p[k]).y - m.y})`);
     const low = new THREE.Box3().setFromObject(m.obj, true).min.y - m.y;
     assert.ok(low > -0.12, `${type}: nothing of him goes into it: ${low}`);
-    assert.ok(new THREE.Box3().setFromObject(p.sword, true).max.y - m.y < 0.4, 'what he held lies flat');
+    for (const held of [p.sword, p.shield].filter(Boolean)) assert.ok(new THREE.Box3().setFromObject(held, true).max.y - m.y < 0.4, 'what he held lies flat');
     assert.ok(light(m) < 0.3, `${type}: ${light(m)}`);
   }
 });

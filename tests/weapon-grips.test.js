@@ -23,7 +23,7 @@ function weapons({ parts, root, fighter }) {
   root.updateMatrixWorld(true);
   const way = (o, x, y, z) => new THREE.Vector3(x, y, z).transformDirection(o.matrixWorld);
   // One whose fist turns only as far as a wrist goes: the weapon itself, not the fist round it.
-  if (fighter?.weapon?.wrist) return [way(fighter.weapon.node, 0, fighter.weapon.way, 0)];
+  if (fighter?.weapon?.wrist) return [fighter.weapon, fighter.second].filter(Boolean).map((w) => way(w.node, 0, w.way ?? 1, 0));
   return parts.blades?.length ? parts.blades.map((b) => way(b, 0, -1, 0)) : [way(parts.handR, 0, 0, 1)];
 }
 
@@ -47,14 +47,14 @@ function eachHold(type, check) {
 test('no blade, axe or club is carried pointing at the ground: up and forward, in guard', () => {
   for (const type of [...BLADES, ...GUARDED]) {
     eachHold(type, (ways, at) => {
-      assert.equal(ways.length, type === 'darkelfrogue' ? 2 : 1, at);
+      assert.equal(ways.length, type === 'darkelfrogue' || type === 'keepwarden' ? 2 : 1, at);
       for (const w of ways) assert.ok(w.y > 0.25 && w.z > 0.4, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
     });
   }
 });
 
 test('nor in anything those with habits of their own do between fights, however long they stand about', () => {
-  for (const type of ['orcscout', 'darkelfscout', 'pirate', 'demonknight', 'holyknight', 'keepwarden']) {
+  for (const type of ['orcscout', 'darkelfscout', 'darkelfrogue', 'pirate', 'demonknight', 'holyknight', 'keepwarden']) {
     for (const id of ['m1', 'm2', 'm3']) {
       const m = new Monster(field(), type, 0, 0);
       Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0, serverId: id, state: 'idle' });
@@ -62,8 +62,7 @@ test('nor in anything those with habits of their own do between fights, however 
         m.t = i / 60;
         m.animate(1 / 60, 12);
         if (i < 30 || i % 5) continue;
-        const [w] = weapons(m.model);
-        assert.ok(w.y > 0.25 && w.z > 0.4, `${type} ${id} at ${m.t.toFixed(1)} s: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
+        for (const w of weapons(m.model)) assert.ok(w.y > 0.25 && w.z > 0.4, `${type} ${id} at ${m.t.toFixed(1)} s: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
       }
     }
   }

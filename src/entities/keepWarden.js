@@ -36,8 +36,8 @@ export const WARDEN_KIND = {
     // He looks to the one keep, and to the other; he weighs the one against the other; he knocks the hammer on the flat of
     // the sword, twice, and waits.
     (C) => { const k = clamp(1.6 * sin(C.into * 6.3), -1, 1); return { hy: 0.85 * k, hx: -0.05, twist: -0.16 * k, turn: -0.06 * k, lean: 0 }; },
-    (C) => { const k = sin(C.into * 8.4); return { rx: -0.55 - 0.3 * k, rz: 0.5, re: -1.0, rb: -0.95, ra: 0.2, lx: -0.55 + 0.3 * k, lz: 0.5, le: -1.0, sp: 0.6, sy: -0.2, roll: 0.05 * k, hz: 0.07 * k, twist: 0, turn: 0 }; },
-    (C) => { const k = abs(sin(C.into * 17)); return { rx: -0.75, rz: -0.02, re: -1.2, rb: -1.0, ra: -0.1, lx: -0.72, ly: 0.28 + 0.22 * k, lz: 0.1, le: -1.2, sp: 0.62, sy: 0.1 + 0.25 * k, sr: -0.1 - 0.4 * k, twist: 0, turn: 0, hx: 0.14 }; },
+    (C) => { const k = sin(C.into * 8.4); return { rx: -0.55 - 0.3 * k, rz: 0.5, re: -1.0, rb: -0.95, ra: 0.2, lx: -0.55 + 0.3 * k, lz: 0.5, le: -1.0, sp: 0.7, sy: -0.2, roll: 0.05 * k, hz: 0.07 * k, twist: 0, turn: 0 }; },
+    (C) => { const k = abs(sin(C.into * 17)); return { rx: -0.75, rz: -0.02, re: -1.2, rb: -1.0, ra: -0.1, lx: -0.72, ly: 0.28 + 0.22 * k, lz: 0.1, le: -1.2, sp: 0.9, sy: 0.1 + 0.25 * k, sr: -0.1 - 0.3 * k, twist: 0, turn: 0, hx: 0.14 }; },
   ],
   blows: {
     // The sword, across from behind his shoulder.

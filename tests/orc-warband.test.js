@@ -208,7 +208,7 @@ test('solo camp raiders land one blade hit or fire one damaging projectile per a
 });
 
 test('dark raiders use the articulated warband rig and carry their weapons on the right joints', () => {
-  for (const type of ['darkelfrogue', 'darkdwarfcannoneer', 'darkdwarfhunter', 'darkelfmage', 'darkdwarfwarrior']) {
+  for (const type of ['darkdwarfcannoneer', 'darkdwarfhunter', 'darkelfmage', 'darkdwarfwarrior']) {
     const { root, parts } = new Monster(screen(), type, 10, 10).model;
     for (const side of ['L', 'R']) {
       assert.equal(parts['elbow' + side].parent, parts['arm' + side]);
@@ -220,9 +220,6 @@ test('dark raiders use the articulated warband rig and carry their weapons on th
       assert.equal(parts.hand.parent, parts.elbowR);
       // The orb rides in the hand, which hangs from its own wrist.
       if (type === 'darkelfmage') assert.ok(parts.orb.parent.parent === parts.elbowL && parts.orb.parent !== parts.elbowL);
-    } else if (type.startsWith('darkelf')) {
-      assert.ok(parts.elbowR.getObjectByName('dagger'));
-      assert.equal(!!parts.elbowL.getObjectByName('dagger'), type === 'darkelfrogue');
     } else {
       assert.equal(parts.muzzle.parent, parts.gun);
       assert.ok(parts.muzzle.position.z > 0);

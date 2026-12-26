@@ -492,9 +492,9 @@ const _pi = new THREE.Matrix4();
  * What it held falls out of its hand: from where it was as it died to lying flat beside it. `to`: [x, z] where, in the
  * model's metres; `turn`: which way it points; `over`: which of its sides it lies on.
  */
-export function dropHeld(m, node, dt, u, { from = 0.2, to = [0.9, 0.4], turn = 0, over = 0, long = 0.42 } = {}) {
+export function dropHeld(m, node, dt, u, { from = 0.2, to = [0.9, 0.4], turn = 0, over = 0, long = 0.42, weapon = m.model.fighter.weapon, as = 'dropped' } = {}) {
   const o = m.obj;
-  const D = (m.dropped ||= {});
+  const D = (m[as] ||= {});
   if (u < from) return;
   node.parent.updateWorldMatrix(true, false);
   o.updateWorldMatrix(true, false);
@@ -504,10 +504,9 @@ export function dropHeld(m, node, dt, u, { from = 0.2, to = [0.9, 0.4], turn = 0
     D.at = new THREE.Vector3();
     D.q = new THREE.Quaternion();
     _pi.decompose(D.at, D.q, _p);
-    const { weapon } = m.model.fighter;
     // A blade held along y is laid down first; then it is rolled about its own length, and turned.
     D.to = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, turn, 0));
-    if (weapon.roll === 'y') D.to.multiply(_q.setFromEuler(new THREE.Euler(PI / 2, 0, 0))).multiply(_q.setFromEuler(new THREE.Euler(0, over, 0)));
+    if ((weapon.roll || 'y') === 'y') D.to.multiply(_q.setFromEuler(new THREE.Euler(PI / 2, 0, 0))).multiply(_q.setFromEuler(new THREE.Euler(0, over, 0)));
     else D.to.multiply(_q.setFromEuler(new THREE.Euler(0, 0, over)));
     D.high = 0.01 - Math.min(...weapon.tips.map((v) => _at.copy(v).applyQuaternion(D.to).y));
   }
@@ -517,7 +516,7 @@ export function dropHeld(m, node, dt, u, { from = 0.2, to = [0.9, 0.4], turn = 0
   const hop = after > 0 && after < 0.16 ? sin((after / 0.16) * PI) * 0.05 : 0;
   _p.set(lerp(D.at.x, to[0], k), lerp(D.at.y, D.high, k * k) + hop, lerp(D.at.z, to[1], k));
   _q.copy(D.q).slerp(D.to, smooth(min(1, k * 1.05)));
-  for (const v of m.model.fighter.weapon.tips) _p.y = max(_p.y, 0.01 - _at.copy(v).applyQuaternion(_q).y);
+  for (const v of weapon.tips) _p.y = max(_p.y, 0.01 - _at.copy(v).applyQuaternion(_q).y);
   const world = _pi.compose(_p, _q, ONE_V).premultiply(o.matrixWorld);
   world.premultiply(new THREE.Matrix4().copy(node.parent.matrixWorld).invert());
   world.decompose(node.position, node.quaternion, node.scale);
