@@ -8,13 +8,16 @@ import { VoxelModel, hash3, jitter, shade } from '../engine/voxel.js';
  * armour is painted on the old limb layout and carried across row by row.
  */
 export const REAL = {
-  headScale: 0.76,
-  headY: 20,
+  // A head a little under a seventh of the hunter's height, carried clear of the shoulders on its neck.
+  headScale: 0.7,
+  headY: 21.4,
   armX: 9.5,
   // Hip joints sit wide enough to leave a narrow gap between the legs.
   legX: 4.9,
   legInner: 3,
   chestSqueeze: 0.84,
+  // With no cuirass over it the trunk is not drawn in to make room for one: it has to stand up to the arms and legs.
+  bareSqueeze: 1,
   arm: { rows: 34, top: 26, elbow: 14, wrist: 7 },
   leg: { rows: 35, top: 29, knee: 15, ankle: 4 },
 };
@@ -114,7 +117,8 @@ export function realTorso(T, ty, c, seed, armored) {
   const cloth = (x, y, z) => shade(J(c.tunic, x, y, z, seed, 0.07), (y + (x >> 1)) % 3 === 0 ? 0.91 : 1);
   const prof = (y) => {
     if (y < hem) return null;
-    if (y < 0) return [7.2 + (mage ? Math.min(1, -y * 0.2) : 0), 4 + (mage ? Math.min(0.6, -y * 0.12) : 0)];
+    // Worn with nothing over it, a tunic's skirt hangs outside the thighs it covers, as wide as the belt above it.
+    if (y < 0) return [(mage || armored ? 7.2 : 8) + (mage ? Math.min(1, -y * 0.2) : 0), 4 + (mage ? Math.min(0.6, -y * 0.12) : 0)];
     if (y < 4) return [7, 3.8];
     if (y < 9) return [5.8 + Math.abs(y - 6) * 0.12, 3.5];
     if (y < 14) return [6 + (y - 9) * 0.16, 3.9];
@@ -267,7 +271,7 @@ export function realTorso(T, ty, c, seed, armored) {
   }
   // The cowl's front drape.
   if (!folk) for (let y = 13; y < 16; y++) for (let x = 13 - (y - 12); x < 13 + (y - 12); x++) T.set(x, ty(y), 13, shade(J(cowl, x, y, 13, seed, 0.08), y === 13 ? 0.85 : 1));
-  for (let y = 19; y < 23; y++)
+  for (let y = 19; y < 25; y++)
     for (let z = 6; z < 12; z++) for (let x = 10; x < 16; x++) if (inside(x, z, 2.6, 2.6)) T.set(x, ty(y), z, shade(J(c.skin, x, y, z, seed + 1, 0.05), 0.88));
 }
 

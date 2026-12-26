@@ -3,6 +3,7 @@
  * Run: PORT=4391 WHO=ann,bea node agent-logs/pvp-coliseums/match.mjs    then talk to PORT+1:
  * Everybody is level 20, the least the Colosseum takes; LEVEL=ann:19,bea:45 makes them another.
  * MONSTERS=1 leaves the world's own monsters in it.
+ * CUP=every,call,rest,wait (seconds) holds the Colosseum Cup that often instead of twice an hour.
  *   POST /eval?who=ann          run the body in that hunter's page and give back what it returns
  *   POST /world                 run the body here (srv, bots, pick, sleep in scope)
  *   GET  /shot?who=ann&file=x.jpg&w=1280&h=720&wait=800
@@ -32,7 +33,8 @@ let next = null;
 const pick = (id) => { next = ARENAS.findIndex((a) => a.id === id); };
 const vite = await createServer({ root: ROOT, configFile: `${ROOT}/vite.config.js`, logLevel: 'error', server: { fs: { strict: false }, host: '127.0.0.1', port: PORT, strictPort: true, hmr: false, watch: { ignored: ['**/*'] } } });
 await vite.listen();
-const srv = await startWorld({ pvpLevelOf: undefined, ...(process.env.MONSTERS ? {} : { monsters: [] }), tickMs: 50, pvpCountdownMs: Number(process.env.COUNT || 9000), allowedOrigins: [`http://127.0.0.1:${PORT}`], arenaRandom: () => (next === null || next < 0 ? Math.random() : (next + 0.5) / ARENAS.length) });
+const [every, callMs, restMs, waitMs] = (process.env.CUP || '').split(',').map((s) => Number(s) * 1000 || undefined);
+const srv = await startWorld({ pvpCup: { every, callMs, restMs, waitMs }, pvpLevelOf: undefined, ...(process.env.MONSTERS ? {} : { monsters: [] }), tickMs: 50, pvpCountdownMs: Number(process.env.COUNT || 9000), allowedOrigins: [`http://127.0.0.1:${PORT}`], arenaRandom: () => (next === null || next < 0 ? Math.random() : (next + 0.5) / ARENAS.length) });
 const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const pages = {};
 async function hunter(who) {

@@ -541,7 +541,7 @@ export function mountSocialHud(game) {
     if (duelBtn) {
       duelBtn.onclick = () => {
         hideMenu();
-        game.mmo.challengePvp(player.id || player.name);
+        game.mmo.coliseum.askDuel(player.id || player.name, player.name);
       };
     }
     const whisperBtn = menu.querySelector('[data-act="whisper"]');

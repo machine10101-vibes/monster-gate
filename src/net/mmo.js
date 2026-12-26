@@ -275,7 +275,7 @@ export class MmoClient {
   /** Whether this hunter may ask another to a duel at all. */
   get canDuel() { return !!this.pvpDuels && !(this.coliseum.level < PVP_LEVEL); }
   /** Ask another hunter to a duel that costs nobody anything (server/pvpCalls.js). */
-  challengePvp(id) { return this.sendPvp('pvp_challenge', { target_id: String(id || '').replace(/^wv:/, '') }); }
+  challengePvp(id, even = false) { return this.sendPvp('pvp_challenge', { target_id: String(id || '').replace(/^wv:/, ''), ...(even ? { even: true } : {}) }); }
   /** What this hunter wants to hear of the Colosseum: told on joining, and when they change it in Options. */
   sendPvpPrefs(prefs = readPvpPrefs()) { return this.ws?.readyState === 1 && this.sendPvp('pvp_prefs', prefs); }
 
@@ -635,6 +635,9 @@ export class MmoClient {
     if (msg.type === 'bf_reward') { this.coliseum.vale.onReward(msg); return; }
     if (msg.type === 'pvp_status') { this.coliseum.onStatus(msg); return; }
     if (msg.type === 'pvp_gauntlet') { this.coliseum.onGauntlet(msg); return; }
+    if (msg.type === 'pvp_cup') { this.mountPvpBoard(); this.coliseum.onCup(msg); return; }
+    if (msg.type === 'pvp_cup_soon') { this.mountPvpBoard(); this.coliseum.onCupSoon(msg); return; }
+    if (msg.type === 'pvp_cup_won') { this.coliseum.onCupWon(msg); return; }
     if (msg.type === 'pvp_away' || msg.type === 'pvp_back') { this.coliseum.onAway(msg); return; }
     if (msg.type === 'pvp_call') { this.mountPvpBoard(); this.coliseum.onCall(msg); return; }
     if (msg.type === 'pvp_on') { this.mountPvpBoard(); this.coliseum.onBegun(msg); return; }
@@ -993,6 +996,8 @@ export class MmoClient {
       this.pvpPractice = msg.pvp_practice === true;
       this.pvpGauntlet = msg.pvp_gauntlet === true;
       this.pvpWatch = msg.pvp_watch === true;
+      // Duels on even footing came with the Cup.
+      this.pvpCup = msg.pvp_cup === true;
       // How long World 1 keeps a fighter's place when their connection is lost, and whether it kept this hunter's.
       this.pvpSeatMs = Number(msg.pvp_seat_ms) || 0;
       const seated = this.coliseum.onWelcome(msg.pvp_seat || null, msg);
