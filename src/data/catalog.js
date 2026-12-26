@@ -870,7 +870,7 @@ export const MONSTERS = [
   },
   {
     id: 'demonhellcaster', name: 'Demon Knight Hellcaster', level: 42, temper: 'Cruel', style: 'Ranged', habitat: 'The back of each hall of the Throne of Hellspire',
-    desc: 'A knight in a blood-red cowl with two thin horns grown up through it, a brand of hellfire in one hand and a burning coal turning over the other. Hellcasters stand behind the Throneguard and will not close: they mark a line down the floor, let the fire gather, and throw it. A step off the line and it goes past.',
+    desc: 'The priest of the furnaces, in blood-red robes that smoulder along their hems. A goat\'s skull looks out of the cowl with fire in it, two horns have grown up through the cloth, and a coal of hellfire turns over a hand gone red hot. Hellcasters stand behind the Throneguard and will not close: they mark a line down the floor, lift the coal until the fire on the staff has gone over into it, and hurl it. A step off the line and it goes past. Kill one and there is nobody in the robes.',
   },
   {
     id: 'hellmarshal', name: 'Malgrath, the Hell Marshal', level: 62, temper: 'Furious', style: 'Melee', habitat: 'The War Forge, the last hall before the Shadow Throne in Hellspire',

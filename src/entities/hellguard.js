@@ -9,8 +9,8 @@ import { KNIGHT_U } from './plateForm.js';
 
 /**
  * How the Throneguard of Hellspire goes about it (his body is src/entities/hellguardForm.js, the way any man moves
- * src/entities/man.js): like the bull he is made as. He stands square behind his shield with the point of his cleaver by the
- * floor, paws the ground and tosses his horns; he comes on at a charge with his head down; and he hews from far behind him,
+ * src/entities/man.js): like the bull he is made as. He stands square behind his shield with the edge of his cleaver before
+ * him, paws the ground and tosses his horns; he comes on at a charge with his head down; and he hews from far behind him,
  * comes up with the blade from the floor, or sweeps the shield aside and puts his horns into you.
  */
 const { sin, abs, max, PI, exp } = Math;

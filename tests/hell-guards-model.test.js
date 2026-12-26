@@ -140,3 +140,87 @@ test('struck down his fire roars up and goes out as he kneels, and he goes over 
     for (const k of ['head', 'body', 'hip', 'hand', 'shield']) assert.ok(box(p[k]).min.y > -0.15 && at(p[k]).y - m.y < 1, `his ${k} lies on the ground: ${box(p[k]).min.y}, ${at(p[k]).y}`);
   }
 });
+
+/* ------------------------------------------------------------- the Hellcaster ------------------------------------------------------------- */
+
+const CASTER = 'demonhellcaster';
+const coalSize = (m) => m.model.parts.coal.scale.x;
+
+test('the Hellcaster is a robed priest with fire on his staff, between his horns, and in the coal over his open hand', () => {
+  const a = MONSTER_BUILDERS[CASTER]();
+  const b = MONSTER_BUILDERS[CASTER]();
+  assert.ok(tris(a.root) > 65000 && tris(a.root) < 98000, `triangles ${tris(a.root)}`);
+  a.root.updateMatrixWorld(true);
+  const p = a.parts;
+  assert.ok(box(p.skirts).min.y > 0 && box(p.skirts).min.y < 0.2, `the robe comes to the ground: ${box(p.skirts).min.y}`);
+  assert.ok(at(p.coal).distanceTo(at(p.handL)) < 0.5 && at(p.coal).y > at(p.handL).y, 'the coal floats over the left hand');
+  assert.ok(at(p.brand).y > 3 && at(p.wick).y > 3 && box(p.hand).min.y > 0.01, 'the staff stands beside him, clear of the ground, its fire over his head');
+  for (const o of [p.brand, p.wick]) assert.ok(meshes(o).every((m) => m.material === a.flameFire), 'lit by their own fire');
+  assert.ok(meshes(p.lump).some((m) => m.material === a.flameFire) && meshes(p.lump).some((m) => m.material === a.mat), 'and the coal has a black crust on it');
+  for (const three of [p.brands, p.wicks]) assert.equal(three.filter((o) => o.visible).length, 1, 'one flame of the three at a time');
+  assert.equal(a.focus, p.coal);
+  assert.notEqual(a.flameFire, b.flameFire);
+  assert.notEqual(a.fire, b.fire);
+  assert.ok(!JOINT_TYPES.includes(CASTER));
+});
+
+test('his fires burn: each flame gives way to the next, and they stand up straight however he bends', () => {
+  const m = guard(CASTER, 'chase');
+  const p = m.model.parts;
+  const seen = new Set();
+  run(m, 1.5, () => {
+    seen.add(p.brands.findIndex((o) => o.visible));
+    for (const o of [p.brand, p.wick]) assert.ok(V(0, 1, 0).transformDirection(o.matrixWorld).y > 0.8, `upright: ${V(0, 1, 0).transformDirection(o.matrixWorld).y}`);
+  });
+  assert.equal(seen.size, 3);
+});
+
+test('to throw, the fire on the staff leaps up and the coal is lifted, swelling, high over his head; it leaves from there, and another kindles', () => {
+  assert.equal(strokesOf(CASTER), 1);
+  assert.equal(serverAnimState(CASTER, 'windup'), 'wind');
+  const m = guard(CASTER, 'chase');
+  const p = m.model.parts;
+  run(m, 1);
+  const [size, high, fire] = [coalSize(m), at(p.coal).y, p.brand.scale.y];
+  m.stateN = 4;
+  m.applyServerAnimState('windup');
+  let [leap, top] = [0, 0];
+  run(m, 0.76, () => { [leap, top] = [Math.max(leap, p.brand.scale.y), Math.max(top, at(p.coal).y)]; });
+  assert.ok(leap > fire * 1.4, `the fire on the staff leaps: ${fire} to ${leap}`);
+  assert.ok(coalSize(m) > size * 1.5, `the coal swells: ${size} to ${coalSize(m)}`);
+  assert.ok(top > high + 1.2 && top > 3.2, `lifted high: ${high} to ${top}`);
+  let shot = null;
+  m.game.spawnProjectile = (s) => { shot = { ...s, coal: at(p.coal) }; };
+  m.serverAim = [m.x, 1, m.z + 8];
+  m.stateN++;
+  m.applyServerAnimState('attack');
+  assert.ok(shot && shot.kind === 'hellbolt' && V(shot.x, shot.y, shot.z).distanceTo(shot.coal) < 0.05, 'the bolt starts where the coal is');
+  run(m, 0.14);
+  assert.ok(at(p.handL).z > 1 && at(p.handL).y < 2, `his arm has come over and down: ${at(p.handL).toArray()}`);
+  assert.ok(!p.coal.visible, 'his hand is empty');
+  run(m, 0.3);
+  m.stateN++;
+  m.applyServerAnimState('chase');
+  run(m, 2.4);
+  assert.ok(p.coal.visible && coalSize(m) > size * 0.85, `another kindles: ${coalSize(m)}`);
+});
+
+test('struck down every fire on him roars up and goes out, and the robes fall in empty behind the hood', () => {
+  for (const side of [1, -1]) {
+    const m = guard(CASTER, 'chase');
+    run(m, 0.5);
+    slay(m, side);
+    const p = m.model.parts;
+    const [fire, hip] = [p.brand.scale.y, at(p.hip).y];
+    run(m, 0.36);
+    assert.ok(p.brand.scale.y > fire * 1.5 && light(m) > 1.4, `they roar up: ${fire} to ${p.brand.scale.y}, ${light(m)}`);
+    run(m, 2);
+    assert.ok(light(m) < 0.05 && !p.brand.visible && !p.wick.visible && m.model.flameFire.color.g < 0.05, 'and are out');
+    assert.ok(at(p.hip).y < hip * 0.4 && box(p.body).max.y < 1.3, `nothing holds the robes up: ${at(p.hip).y}, ${box(p.body).max.y}`);
+    assert.equal(p.head.parent, m.obj);
+    assert.equal(p.hand.parent, m.obj);
+    assert.ok(V(0, 1, 0).transformDirection(p.head.matrixWorld).y > 0.95, 'the hood sits upright on the floor');
+    assert.ok(at(p.head).z > at(p.body).z + 0.8, `clear in front of the robes: ${at(p.head).z}, ${at(p.body).z}`);
+    for (const k of ['head', 'body', 'hip', 'hand', 'coal']) assert.ok(box(p[k]).min.y > -0.15 && at(p[k]).y - m.y < 1, `the ${k} lies on the ground: ${box(p[k]).min.y}`);
+  }
+});

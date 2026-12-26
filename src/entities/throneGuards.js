@@ -1,10 +1,9 @@
 /**
  * The knights who keep the throne of Hellspire (src/data/throneLords.js), sculpted from the armour of the keeps' own watch
  * (src/entities/knights.js) and dressed for the hall they stand in. (Dawnspire's have bodies of their own:
- * throneguard.js, lightbearer.js and dawnMarshal.js. So has Hellspire's Throneguard: hellguard.js.)
+ * throneguard.js, lightbearer.js and dawnMarshal.js. So have Hellspire's Throneguard and Hellcaster: hellguard.js, hellcaster.js.)
  *
- *   Hellspire   the Hellcaster in a cowl with the Hellbrand in one hand and a coal of hellfire over the other;
- *               Malgrath, ram-horned, his plate cracked with fire and a skull on either shoulder
+ *   Hellspire   Malgrath, ram-horned, his plate cracked with fire and a skull on either shoulder
  *
  * Only the pieces that differ are carved here. The rest are the old knights' own, baked once and shared.
  */
@@ -13,8 +12,8 @@ import { hash3, shade } from '../engine/voxel.js';
 import { DEMON, HOLY } from '../data/knights.js';
 import { gripRoll } from './weaponModels.js';
 import { vnoise } from './monsterKit.js';
-import { J, pick } from './knightKit.js';
-import { GORE, hellbrandVoxels, malgrathFangVoxels } from './weaponsThrone.js';
+import { J } from './knightKit.js';
+import { GORE, malgrathFangVoxels } from './weaponsThrone.js';
 import {
   DECO, DEMON_RIG, K, N, S,
   aimHammer, assemble, bakeKit, band, demonArm, demonHead, demonKnightKit, demonSkirt, demonTorso, gold, goldLo,
@@ -23,7 +22,6 @@ import {
 
 const _v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const TAU = Math.PI * 2;
-const gore = (x, y, z, s = 0) => J(pick(GORE.cloth, x >> 1, y >> 1, z >> 1, 910 + s), x, y, z, 911 + s, 0.07);
 
 /* ------------------------------------------------------------------ marks sewn, set and burnt into the armour */
 
@@ -111,28 +109,6 @@ export function halo(H, CX, cy, z, r, { rays = 16, long = 6, th = 2 } = {}) {
       if (d < r + 1.5 + len && off < 0.6 * (1 - (d - r - 1.5) / len) + 0.1) for (let q = 0; q < th; q++) H.set(x, y, Z + q, d > r + len ? HOLY.goldHi : gold(x, y, q, 73));
     }
 }
-/** A hood of cloth over a helm, open to the front: rx, rz its half-widths, from y0 up over the crown at y1 to a peak behind. */
-function cowl(H, CX, CZ, { y0, y1, rx, rz, open, paint, edge, peak = 0 }) {
-  for (let y = N(y0); y < N(y1); y++) {
-    const yu = (y + 0.5) / K;
-    const t = (yu - y0) / (y1 - y0);
-    const dome = t > 0.62 ? Math.sqrt(Math.max(0, 1 - ((t - 0.62) / 0.38) ** 2.2)) : 1 + (0.62 - t) * 0.42;
-    const ax = rx * dome, az = rz * dome;
-    const back = peak * Math.max(0, t - 0.5) * 2;
-    for (let z = N(CZ - az - back - 1); z <= N(CZ + az + 1); z++)
-      for (let x = N(CX - ax - 1); x <= N(CX + ax + 1); x++) {
-        const dx = (x + 0.5) / K - CX, dz = (z + 0.5) / K - CZ;
-        const q = Math.hypot(dx / ax, dz < 0 ? dz / (az + back) : dz / az);
-        if (q > 1 || q < 1 - 2.2 / Math.min(ax, az)) { if (!(t > 0.8 && q <= 1)) continue; }
-        // The mouth of the hood: an arch over the brow, wide at the chest.
-        const mouth = dz > 0 && Math.abs(dx) < open * (t > 0.6 ? Math.sqrt(Math.max(0, 1 - ((t - 0.6) / 0.3) ** 2)) : 1);
-        if (mouth) continue;
-        const lip = dz > 0 && Math.abs(dx) < open * (t > 0.6 ? Math.sqrt(Math.max(0, 1 - ((t - 0.6) / 0.36) ** 2)) : 1) + 1.4;
-        const fold = 0.88 + 0.16 * Math.sin(Math.atan2(dz, dx) * 9 + t * 2);
-        H.set(x, y, z, lip || t < 0.05 ? edge(x, y, z) : shade(paint(x, y, z), fold));
-      }
-  }
-}
 /** A curved round horn from the side of a helm: pts in units, ringed, pale at its point. */
 function bullHorn(H, pts, r0, dark = 0x1a181c, light = 0x3a363e, seed = 0) {
   tub(H, pts, r0, 0.5, (x, y, z, t) => (t > 0.86 ? 0xa8a0a8 : J(Math.floor(t * 30) % 3 === 0 ? dark : light, x, y, z, 930 + seed, 0.1)));
@@ -149,50 +125,6 @@ const demonCape = (o = {}) => holyCape({
 
 let kits = {};
 const kitOf = (id, make) => (kits[id] = kits[id] || make());
-
-/** The coal of hellfire that turns over a Hellcaster's open hand. */
-function hellcoal() {
-  const g = new THREE.Group();
-  const own = (o) => {
-    const m = new THREE.MeshBasicMaterial(o);
-    // It keeps its own colours when the knight's lights pulse (src/entities/knightAI.js).
-    m.userData.own = true;
-    return m;
-  };
-  // A lump of the forge's coal: black crust, split to the fire inside.
-  const cells = [];
-  const R = 3.3;
-  for (let x = -3; x <= 3; x++) for (let y = -3; y <= 3; y++) for (let z = -3; z <= 3; z++) {
-    const d = Math.hypot(x, y, z) + (hash3(x, y, z, 1201) - 0.5) * 0.9;
-    if (d > R || d < R - 1.7) continue;
-    const seam = Math.abs(vnoise(x * 0.42 + 9, y * 0.42, z * 0.42, 1202) - 0.5);
-    cells.push([x, y, z, seam < 0.07 ? 0xffe9b0 : seam < 0.15 ? 0xff9a2e : seam < 0.24 ? 0xe03a14 : hash3(x, y, z, 1203) < 0.5 ? 0x3a1210 : 0x240c0c]);
-  }
-  const core = new THREE.InstancedMesh(new THREE.BoxGeometry(0.066, 0.066, 0.066), own({ color: 0xffffff }), cells.length);
-  const m4 = new THREE.Matrix4();
-  const col = new THREE.Color();
-  cells.forEach(([x, y, z, c], i) => {
-    core.setMatrixAt(i, m4.makeTranslation(x * 0.062, y * 0.062, z * 0.062));
-    core.setColorAt(i, col.setHex(c));
-  });
-  const flame = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, 1), own({ color: 0xff4a12, transparent: true, opacity: 0.34, depthWrite: false, blending: THREE.AdditiveBlending }));
-  g.add(core, flame);
-  g.userData.flame = flame;
-  return g;
-}
-const hellcasterKit = () => kitOf('demonhellcaster', () => bakeKit((add, limb, gear) => ({
-  head: add(demonHead({
-    crown: false,
-    dress: (H, CX, CZ) => {
-      cowl(H, CX, CZ - 1, { y0: 2, y1: 34, rx: 14, rz: 14, open: 9.4, peak: 5, paint: (x, y, z) => gore(x, y, z, 1), edge: (x, y, z) => J(0x2a0806, x, y, z, 966, 0.2) });
-      // Two thin horns grow up through the cloth.
-      for (const s of [-1, 1]) bullHorn(H, [[CX + s * 7, 27, CZ + 1], [CX + s * 11, 36, CZ - 1], [CX + s * 10, 47, CZ - 5], [CX + s * 5, 57, CZ - 6]], 2.3, 0x160f10, 0x33262a, 2);
-    },
-  }), 28, 5, 24),
-  cloth: add(demonSkirt({ cloth: GORE.cloth, trimC: 0x9a3a1c, tipC: 0xc8582a }), 32, 43, 8),
-  cape: add(demonCape({ cloth: [0x2a1012, 0x221012, 0x34151a, 0x1a0c0e, 0x3c1a1c] }), 46, CAPE_H + 3, 9),
-  weapon: gear(hellbrandVoxels()),
-})));
 
 /** Standing fire: yellow-white where it is fed, orange up its height, red where a tongue parts from it. */
 const flameAt = (t, x, y, z) => {
@@ -251,82 +183,46 @@ const hellMarshalKit = () => kitOf('hellmarshal', () => bakeKit((add, limb, gear
 const DIMS = { upperArm: 18 * S, foreArm: 20 * S };
 
 const HELL_HOLD = { pos: [-0.66, 0.2, 0.74], dir: [-0.12, 1, 0.12] };
-/** The Hellcaster's hold: the staff in its left hand, its right open at its side under the coal. */
-export const CASTER_HOLD = { pos: [-0.72, 0.02, 0.72], dir: [-0.1, 1, 0.1] };
-const PALM = [0.86, 0.14, 0.78];
-
-function hellGuard(type, kit) {
+export function buildHellMarshal() {
+  const kit = hellMarshalKit();
   const base = demonKnightKit();
-  const caster = type === 'demonhellcaster';
   const rig = assemble(DEMON_RIG, kit, base);
   rig.dims = DIMS;
   const sw = new THREE.Group();
-  const scale = caster ? 1.6 : type === 'hellmarshal' ? 0.92 : 0.8;
+  const scale = 0.92;
   // The base knight's sword and shield are drawn from its own atlas.
-  const oldGear = caster ? null : rig.gearMat.clone();
-  if (oldGear) oldGear.map = base.tex;
-  const blade = caster ? piece(kit.weapon, rig.gearMat, rig.glowMat) : piece(base.sword, oldGear, rig.glowMat);
+  const oldGear = rig.gearMat.clone();
+  oldGear.map = base.tex;
+  const blade = piece(base.sword, oldGear, rig.glowMat);
   blade.scale.setScalar(scale);
   sw.add(blade);
   rig.parts.body.add(sw);
   rig.parts.weapon = sw;
   const sh = new THREE.Group();
-  if (caster) {
-    const coal = hellcoal();
-    coal.position.y = 0.42;
-    sh.add(coal);
-    rig.coal = coal;
-    sh.position.set(...PALM);
-  } else {
-    const face = piece(base.shield, oldGear, rig.glowMat);
-    face.rotation.x = Math.PI / 2;
-    face.scale.setScalar(2.05);
-    sh.add(face);
-    sh.position.set(1.0, 0.02, 0.5);
-    sh.rotation.y = 0.22;
-  }
+  const face = piece(base.shield, oldGear, rig.glowMat);
+  face.rotation.x = Math.PI / 2;
+  face.scale.setScalar(2.05);
+  sh.add(face);
+  sh.position.set(1.0, 0.02, 0.5);
+  sh.rotation.y = 0.22;
   rig.parts.body.add(sh);
   rig.parts.shield = sh;
-  if (kit.fang) {
-    // Malgrath's Fang rides at his belt.
-    const fang = piece(kit.fang, rig.gearMat, rig.glowMat);
-    fang.scale.setScalar(1.25);
-    fang.position.set(-0.46, 0.06, 0.36);
-    fang.rotation.set(1.95, 0.35, -0.5);
-    rig.parts.hip.add(fang);
-  }
-  const roll = new THREE.Quaternion().setFromAxisAngle(_v(0, 0, 1), caster ? 0 : gripRoll('demonsword'));
-  const rest = caster ? CASTER_HOLD : HELL_HOLD;
-  rig.poses = { guard: rest };
-  rig.headAt = caster ? 0.42 : 1.6 * (scale / 0.78);
-  if (caster) {
-    rig.focus = sh;
-    // The coal turns over the open hand; it swells as the arm goes back, and the arm throws it.
-    rig.palm = (st, u, t) => {
-      const e = u * u * (3 - 2 * u);
-      const thrown = st === 'strike' ? Math.min(1, u * 4) : 0;
-      const back = st === 'wind' ? e : 0;
-      const home = st === 'recover' ? e : 1;
-      const from = (k) => PALM[k] + back * [0.16, 0.62, -0.62][k];
-      const out = [0.42, 0.62, 1.34];
-      for (let k = 0; k < 3; k++) sh.position.setComponent(k, st === 'strike' ? PALM[k] + [0.16, 0.62, -0.62][k] * (1 - thrown) + (out[k] - PALM[k]) * thrown : st === 'recover' ? out[k] + (PALM[k] - out[k]) * home : from(k));
-      const size = st === 'strike' ? 0.001 : st === 'recover' ? Math.max(0.001, u) : 1 + back * 0.9;
-      rig.coal.scale.setScalar(size * (1 + Math.sin(t * 9) * 0.04));
-      rig.coal.rotation.set(t * 1.7, t * 2.3, 0);
-      rig.coal.userData.flame.rotation.set(-t * 2.9, t * 3.7, t);
-    };
-  }
-  rig.holdGear = (p = rest) => {
+  // Malgrath's Fang rides at his belt.
+  const fang = piece(kit.fang, rig.gearMat, rig.glowMat);
+  fang.scale.setScalar(1.25);
+  fang.position.set(-0.46, 0.06, 0.36);
+  fang.rotation.set(1.95, 0.35, -0.5);
+  rig.parts.hip.add(fang);
+  const roll = new THREE.Quaternion().setFromAxisAngle(_v(0, 0, 1), gripRoll('demonsword'));
+  rig.poses = { guard: HELL_HOLD };
+  rig.headAt = 1.6 * (scale / 0.78);
+  rig.holdGear = (p = HELL_HOLD) => {
     sw.position.set(...p.pos);
     sw.quaternion.copy(aimHammer(p.dir, p.face || [0, 0, 1])).multiply(roll);
-    const grip = _v(0, 0, caster ? 0.12 : 8 * 0.015 * scale).applyQuaternion(sw.quaternion).add(sw.position);
+    const grip = _v(0, 0, 8 * 0.015 * scale).applyQuaternion(sw.quaternion).add(sw.position);
     reachArm(rig, 'L', grip, _v(-0.8, -0.5, -0.3));
-    if (caster) reachArm(rig, 'R', _v(sh.position.x, sh.position.y, sh.position.z), _v(0.9, -0.7, -0.4));
-    else reachArm(rig, 'R', _v(0.78, 0.18, 0.28), _v(0.9, -0.6, -0.2));
+    reachArm(rig, 'R', _v(0.78, 0.18, 0.28), _v(0.9, -0.6, -0.2));
   };
   rig.holdGear();
   return rig;
 }
-
-export const buildHellcaster = () => hellGuard('demonhellcaster', hellcasterKit());
-export const buildHellMarshal = () => hellGuard('hellmarshal', hellMarshalKit());

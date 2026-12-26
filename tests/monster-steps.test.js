@@ -53,6 +53,7 @@ const WALKERS = [
   ['holylightbearer', 1, 3.0, 0.1, ['wander']],
   ['dawnmarshal', 1, 3.3, 0.1, ['wander']],
   ['demonthroneguard', 1, 3.4, 0.1, ['wander']],
+  ['demonhellcaster', 1, 3.0, 0.1, ['wander']],
   ['holyjuggernaut', 1.2, 3.1, 0.2, ['wander']],
 ];
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });

@@ -519,13 +519,9 @@ export function animateKnight(m, dt, ctx) {
     } else {
       pose = { pos: DP.guard.pos.map((v, i) => v + (i === 1 ? Math.sin(t * 1.4) * 0.01 : 0)), dir: DP.guard.dir, face: [0, 0, 1] };
     }
-    // A Hellcaster carries fire where the others carry a shield (src/entities/throneGuards.js).
-    if (m.model.palm) m.model.palm(st, u, t);
     m.model.holdGear(pose);
-    if (!m.model.palm) {
-      p.shield.position.z += (0.5 + shieldZ - p.shield.position.z) * lk;
-      p.shield.rotation.y += (shieldRot - p.shield.rotation.y) * lk;
-    }
+    p.shield.position.z += (0.5 + shieldZ - p.shield.position.z) * lk;
+    p.shield.rotation.y += (shieldRot - p.shield.rotation.y) * lk;
   }
   p.body.rotation.x += (lean + sway - p.body.rotation.x) * Math.min(1, dt * 9);
   p.body.rotation.y += (twist - p.body.rotation.y) * Math.min(1, dt * 14);

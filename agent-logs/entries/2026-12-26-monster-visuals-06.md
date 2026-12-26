@@ -39,6 +39,25 @@ after pictures sent to the owner. They go live once all ten are done.
 - Tests: `hell-guards-model` (4, new); he is in `weapon-grips`, `monster-steps` and `monster-same-view`. `limb-joints` takes the Hellcaster for its example
   of the old rig in his place.
 
+## 53. The Demon Knight Hellcaster (`src/entities/hellcasterForm.js`, `hellcaster.js`)
+
+- Body: 91552 triangles (77710 before); there are three or four in a hall. The priest of the furnaces, no longer a knight in a hood: a goat's skull in a
+  blood-red cowl, fire deep in its sockets, two ringed horns grown up through the cloth and a flame in an iron cup between them; robes in rags that
+  smoulder along their hems, a strip with three marks burnt in it, a bull's head on his breast, branding irons and a chained book at his belt, three
+  tallow candles on either shoulder, a cape in two tails with holes burnt in it. The sleeve of his left arm has burnt away and that hand is red hot
+  under the coal. The Hellbrand is a horned skull in iron claws on a twist of black iron.
+- Fire: the flames on the staff and between his horns are carved three times each and shown by turns, stand up straight however he bends, and lean
+  back from the way he goes (`flame` and `flicker` in `hellForm.js`, for the rest of Hellspire too).
+- Movement: stooped over the coal, the staff upright in his other hand. To throw, the fire on the staff leaps up and goes over into the coal as he
+  lifts it high over his head, swelling; he hurls it overarm, and another kindles from a spark. Left alone he mutters at the coal, looks along the
+  hall by the light of the brand, or bows over the fire and rocks. Damage, timing, reach, size and the marked line are as they were.
+- Death: every fire on him roars up at once and goes out, and there is nobody in the robes: they fall in a heap, and the hood comes down in front of
+  them and stays sitting there, looking out. The coal rolls away and goes black.
+- The old builder, coal and staff are gone from `throneGuards.js`, `knightAI.js` and `weaponsThrone.js`; Malgrath and the Shadow King are the same
+  to the last corner (compared by hash). The codex speaks of him as he is now.
+- Tests: `hell-guards-model` (4 more); he is in `weapon-grips` (staves), `monster-steps` and `monster-same-view`. `limb-joints` takes the Shadow King
+  for its example of the old rig in his place.
+
 ## Failures and retries
 
 - 2026-12-26 11:45, 51, iteration 1, first pictures. Exact error: "TypeError: rig.hold is not a function". Root cause: the new body under the old
@@ -79,9 +98,28 @@ after pictures sent to the owner. They go live once all ten are done.
   point of the cleaver low and ran with it behind him, and a blade is carried up and forward here. Retry: both holds changed to the rule.
   Outcome: 58/58 in that group.
 
+- 2026-12-26 15:52, 53, iteration 1, first pictures. His eyes were round as an owl's, embers stood on his cheeks, and the fires were one pale
+  colour. Root cause: sockets cut round and level; the burnt edge of the hood runs beside the mask; too much of the ramp's bright end. Retry: slanted
+  sockets under a heavy brow, no embers round the face, darker fire. Outcome: a goat's skull with fire in it.
+- 2026-12-26 15:55, 53, iteration 1, films. The coal went behind his back to be thrown and could not be seen; dead, the hood stood on its horns with
+  the open neck up. Root cause: a throw drawn back behind the ear; a piece that is laid the nearest way up. Retry: he lifts the coal over his head; the
+  hood was thrown face up and sank into the robes, then let go sooner, forward and upright. Outcome: it sits before them and looks out.
+- 2026-12-26 15:56, 53, iteration 2, the fitted poses. Exact error: "FileNotFoundError: [Errno 2] No such file or directory: '.../src/entities/src/entities/hellcaster.js'".
+  Root cause: the fitting tool takes the file's name, not its path. Retry: the name. Outcome: fitted; then once more with the elbow out, as his arm lay
+  across his chest.
+- 2026-12-26 15:57, 53, iteration 2, films of the old one. Exact error: "page.evaluate: TypeError: undefined is not iterable". Root cause: the films were
+  named with spaces between them, not commas. Retry: commas. Outcome: filmed.
+- 2026-12-26 15:59, 53, iteration 3, all four test groups. Exact error: "SyntaxError: Unexpected identifier 's'". Root cause: an apostrophe in the codex
+  text that was not escaped. Retry: escaped. Outcome: 176 of 180 pass.
+- 2026-12-26 15:59, 53, iteration 3, his tests. Exact errors: "lit by their own fire"; "lifted high: 1.8760751379038652 to 2.287473549977212"; "the body lies
+  on the ground: -0.3320395551057922"; "it lies at -0.332 m". Root causes: the crust of the coal is not fire; the test looked after the arm had started
+  down; his cape and the irons at his belt went into the floor as he fell in. Retry: the test names the crust and takes the highest the coal gets; the
+  chest lies flat, the belt goes flat with the robes, and the cape settles on them. Outcome: 62/62, 59/59, 56/56, 6/6.
+
 ## Checks
 
 - 52, 2026-12-26 15:44: four groups 58/58, 59/59, 55/55, 6/6; `npm run build` passes. The full suite and the smoke check are due with the ten.
+- 53, 2026-12-26 16:04: four groups 62/62, 59/59, 56/56, 6/6; `npm run build` passes; photographed in the hall, no console errors.
 
 ## Release
 

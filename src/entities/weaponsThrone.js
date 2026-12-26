@@ -7,7 +7,6 @@
  *   Daystar           Ser Aurelion's staff: a sun of gold rays round a burning star
  *   Duskreaver        the Shadow King's greatsword: black glass split down its length by a rift of violet light
  *   Malgrath's Fang   the Hell Marshal's dagger, cut from a demon's horn
- *   the Hellbrand arms the Hellcasters
  *
  * Conventions match the knights' own weapons (src/entities/knightWeapons.js): the grip at the origin, the weapon
  * along +z, a blade flat in the x-z plane, a maul's striking bar along x. They are carved at half the usual voxel.
@@ -320,55 +319,6 @@ export function malgrathFangVoxels() {
         if (crack && skin && ed > 2.4) c.set(x, y, z, hash3(x, y, z, 736) > 0.5 ? DEMON.glowHi : DEMON.glow, true);
         else c.set(x, y, z, ed < 1.6 ? J(0xe8dcc8, x, y, z, 737, 0.04) : ed < 3.4 ? J(0x9a8a78, x, y, z, 737, 0.06) : J(rib ? 0x1a1414 : t > 0.8 ? 0x6a5a50 : 0x3a2a28, x, y, z, 738, 0.08));
       }
-    }
-  }
-  return hot({ ...c.done(), size: FINE });
-}
-
-/** The Hellcasters' staff: black iron, and at its head a horned skull with hellfire standing in its open crown. */
-export function hellbrandVoxels() {
-  const c = dense(-40, 39, -20, 19, -48, 250);
-  const iron = (x, y, z, s = 0) => J(pick(DEMON.steel, x >> 1, y >> 1, z >> 2, 740 + s), x, y, z, 741 + s, 0.09);
-  boundGrip(c, -14, 62, 4.6, DEMON.leather, DEMON.leatherLo, DEMON.edge, 5);
-  rod(c, 62, 158, 4.2, (x, y, z) => (((z >> 2) + Math.floor((Math.atan2(y + 0.5, x + 0.5) / TAU) * 4 + 4)) % 5 === 0 ? J(DEMON.edge, x, y, z, 742, 0.08) : iron(x, y, z)));
-  rod(c, -40, -14, 4.2, (x, y, z) => iron(x, y, z, 1));
-  for (const [z0, z1] of [[-17, -13], [60, 66], [104, 108], [150, 160]]) rod(c, z0, z1, 6, (x, y, z) => (z === z0 || z === z1 ? J(DEMON.edge, x, y, z, 743, 0.08) : iron(x, y, z, 2)));
-  blockSpike(c, 0, 0, -38, 0, 0, -1, 9, 3.6, (x, y, z, t) => (t > 0.6 ? DEMON.spikeTip : iron(x, y, z)));
-  const Z = 184;
-  const bone = (x, y, z, tone = 1) => shade(J(hash3(x >> 1, y >> 1, z >> 1, 744) < 0.3 ? 0xb8a888 : 0xd2c4a4, x, y, z, 745, 0.06), tone);
-  for (let z = Z - 26; z < Z + 20; z++)
-    for (let y = -18; y < 18; y++)
-      for (let x = -18; x < 18; x++) {
-        const dx = x + 0.5, dy = y + 0.5, dz = z + 0.5 - Z;
-        const skull = Math.hypot(dx / 15, dy / 15.5, dz / 16) < 1 && dz < 11;
-        const jaw = Math.abs(dx) < 8.4 && dy > -4 && dy < 14 && dz > -25 && dz < -10;
-        if (!skull && !jaw) continue;
-        const ax = Math.abs(dx);
-        const eye = dy > 8 && Math.hypot(ax - 6, (dz - 0.5) * 1.1) < 4;
-        const nose = dy > 11 && ax < 2.2 && dz < -4.6 && dz > -9;
-        const tooth = jaw && dy > 11 && (Math.abs(dz + 16) < 1 || (dz > -20 && dz < -12 && Math.floor(ax) % 3 === 2));
-        if (eye) { c.set(x, y, z, dy > 11 ? null : Math.hypot(ax - 6, dz - 0.5) < 2.4 ? DEMON.glowHi : 0x0a0606, dy <= 11 && Math.hypot(ax - 6, dz - 0.5) < 2.4); continue; }
-        if (nose || tooth) { c.set(x, y - 1, z, 0x1a1210); continue; }
-        if (dz > 6 && Math.hypot(dx, dy) < 9) { c.set(x, y, z, 0x2a0a06); continue; }
-        c.set(x, y, z, bone(x, y, z, dz < -9 ? 0.86 : dy > 12 ? 1.05 : 0.96));
-      }
-  for (const s of [-1, 1]) for (let k = 0; k <= 40; k++) {
-    const t = k / 40;
-    const a = t * 2.3;
-    const r = 5 * (1 - t) + 0.9;
-    const X = s * (12 + Math.sin(a) * 19);
-    const Zz = Z + 5 + (1 - Math.cos(a)) * 14;
-    for (let z = -r; z < r; z++) for (let y = -r; y < r; y++) for (let x = -r; x < r; x++) if (Math.hypot(x, y, z) < r) c.set(X + x, y - 1, Zz + z, t > 0.82 ? DEMON.spikeTip : J(k % 5 < 2 ? 0x1c1a1e : 0x34303a, k, y | 0, z | 0, 746, 0.08));
-  }
-  // Hellfire stands in the open crown.
-  for (let k = 0; k < 42; k++) {
-    const t = k / 42;
-    const r = 9.5 * (1 - t) ** 0.75 * (0.8 + 0.3 * vnoise(k * 0.2, 0, 0, 747)) + 0.6;
-    const wx = Math.sin(k * 0.24) * 3 * t;
-    for (let y = -10; y < 10; y++) for (let x = -11; x < 11; x++) {
-      const d = Math.hypot(x + 0.5 - wx, y + 0.5) / r;
-      const n = t * 1.1 + (vnoise(x * 0.24, k * 0.13, y * 0.24, 748) - 0.5) * 0.7;
-      if (d < 1) c.set(x, y, Z + 7 + k, n < 0.18 ? 0xffe9b0 : n < 0.38 ? 0xffb544 : n < 0.64 ? 0xff7a24 : n < 0.86 ? 0xf0421a : 0xb82410, true);
     }
   }
   return hot({ ...c.done(), size: FINE });

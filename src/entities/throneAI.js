@@ -7,7 +7,8 @@ import { buildLightbearer } from './lightbearer.js';
 import { buildThroneguard } from './throneguard.js';
 import { buildDawnMarshal } from './dawnMarshal.js';
 import { buildHellguard } from './hellguard.js';
-import { buildHellMarshal, buildHellcaster } from './throneGuards.js';
+import { buildHellcaster } from './hellcaster.js';
+import { buildHellMarshal } from './throneGuards.js';
 import { gust, scatter, shock, spray } from './impactFx.js';
 import { soilOf } from './strikeFx.js';
 
@@ -63,7 +64,7 @@ export const FX = {
   holylightbearer: { ...guardFx(dawnFx, 4.0), deathDur: 3.5 },
   dawnmarshal: { ...guardFx(dawnFx, 5.1), deathDur: 3.5 },
   demonthroneguard: { ...guardFx(hellFx, 4.1), deathDur: 3.5 },
-  demonhellcaster: guardFx(hellFx, 4.0),
+  demonhellcaster: { ...guardFx(hellFx, 4.0), deathDur: 3.5 },
   hellmarshal: guardFx(hellFx, 5.1),
 };
 

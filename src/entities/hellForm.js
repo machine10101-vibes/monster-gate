@@ -1,4 +1,4 @@
-import { clamp01, vnoise } from './giantForm.js';
+import { clamp01, ell, path, vnoise } from './giantForm.js';
 import { COPPER, FIRE, iron } from './demonKnightForm.js';
 import { cloth, lit } from './manForm.js';
 import { edged, KNIGHT_BONES, steel } from './plateForm.js';
@@ -59,3 +59,32 @@ export function brand(u, v) {
   const horns = h < -1.7 || h > 1.35 ? 9 : abs(r - 4.1) - 1.05 * (1 - t) ** 0.7;
   return min(max(head, -eyes), horns);
 }
+
+/**
+ * Standing fire, its foot at the origin, `h` tall and `r` broad: yellow where it is fed, red where a tongue of it parts. Each `seed` is
+ * the same fire a moment later: show them by turns and it burns (`flicker`).
+ */
+export const flame = (h, r, seed) => () => {
+  const tau = Math.PI * 2;
+  const lean = (k) => [0.22 * h * k * k * sin(seed * 2.1 + k * 4), 0.16 * h * k * k * sin(seed * 3.3 + 1 + k * 3.4)];
+  const tongues = [0, 1, 2].map((i) => {
+    const a = ((i + seed * 0.37) / 3) * tau;
+    const [x, z] = [sin(a) * r * 0.62, Math.cos(a) * r * 0.62];
+    const up = h * (0.42 + 0.3 * vnoise(seed * 3.1, i * 2.7, 0, 31));
+    return path('tongue', [[x * 0.6, h * 0.08, z * 0.6], [x * 1.25, up * 0.55, z * 1.25], [x * 1.1 + 0.2 * r * sin(seed + i * 2), up, z * 1.1]], r * 0.46, r * 0.14, { hard: true });
+  });
+  return {
+    K: FINE, box: [-r * 1.9 - 0.2 * h, r * 1.9 + 0.2 * h, -r, h + 0.6, -r * 1.9 - 0.2 * h, r * 1.9 + 0.2 * h], blend: 0.1, core: FIRE[4],
+    shapes: [
+      { tag: 'fire', hard: true, d: (x, y, z) => { const k = clamp01(y / h); const [u, v] = lean(k); return max(hypot(x - u, z - v) - r * (1 - k) ** 0.75 * (0.86 + 0.34 * (vnoise(x * 0.5, y * 0.34 - seed * 1.7, z * 0.5, 32) - 0.5)), -y - r * 0.6, y - h); } },
+      ell('fire', [0, 0.1, 0], [r * 0.96, r * 0.72, r * 0.96], { hard: true }), ...tongues,
+    ],
+    paint(q) {
+      if (q.d > 0) return 0;
+      const k = q.y / h + (vnoise(q.x * 0.7, q.y * 0.5 - seed, q.z * 0.7, 33) - 0.5) * 0.34 + (q.tag === 'tongue' ? 0.12 : 0);
+      return FIRE[k < 0.16 ? 5 : k < 0.36 ? 4 : k < 0.6 ? 3 : k < 0.84 ? 2 : 1];
+    },
+  };
+};
+/** Shows one of `three` flames at a time, a new one some ten times a second. */
+export const flicker = (three, t) => { const n = floor(max(0, t) * 10) % three.length; three.forEach((o, i) => { o.visible = i === n; }); };

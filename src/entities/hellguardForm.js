@@ -163,7 +163,7 @@ const skirts = () => {
   };
 };
 
-const greave = (side) => () => ({
+export const greave = (side) => () => ({
   K, box: [-6, 6, -11.4, 5.6, -5.6, 8.4], blend: 0.8, core: IRON[0],
   shapes: [
     ...shin('mail', 1.14),
@@ -177,7 +177,7 @@ const greave = (side) => () => ({
 });
 
 /** A cloven hoof, shod, under a skirt of plate. */
-const hoof = (side) => () => ({
+export const hoof = (side) => () => ({
   K, box: [-4.4, 4.4, -2.8, 3.4, -4.4, 6.6], blend: 0.4, core: IRON[0],
   shapes: [
     ...[-1, 1].map((s) => loft('hoof', 'y', [[-2.8, side * 0.12 + s * 1.72, 1.3, 1.68, 4.4, 3.6], [-1, side * 0.1 + s * 1.5, 1, 1.46, 3.5, 3.1], [0.8, s * 1.3, 0.6, 1.2, 2.4, 2.6]], { hard: true })),
