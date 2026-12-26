@@ -601,4 +601,35 @@ export function awning(K, wall, l0, l1, y, y1, out, colors, { stripe = 0.42, sta
   }
 }
 
+/** Water falling in sheets from the lip of a bowl of radius r at height y into the one below. */
+export function falls(K, r, y, drop, reach, n = 8, spin = 0) {
+  for (let k = 0; k < n; k++) {
+    const a = ((k + spin) / n) * TAU;
+    const wide = Math.min(0.3, (r * 2.2) / n);
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const P = (t, q) => {
+      const l = r - 0.03 + reach * Math.sqrt(t);
+      const w = wide * (1 - t * 0.35) * q;
+      return [c * l - s * w, y - drop * t * t, s * l + c * w];
+    };
+    K.next();
+    K.of(SKIN.ICE);
+    for (let j = 0; j < 4; j++) for (const o of [1, -1]) K.face([P(j / 4, -0.5), P(j / 4, 0.5), P((j + 1) / 4, 0.5), P((j + 1) / 4, -0.5)], [c * o, 0.4 * o, s * o], j % 2 ? 0xbfe4f4 : 0x9ad2ec);
+  }
+  K.of();
+}
+
+/** Still water in a round basin of radius r, its surface at height y, deeper in colour toward the rim. */
+export function pool(K, r, y, seed = 1, n = 24, tones = [0x8fd0ea, 0x5fb0d8, 0x4a9cc8]) {
+  K.next();
+  K.of(SKIN.ICE);
+  for (let k = 0; k < n; k++) for (const [r0, r1, q] of [[0, 0.45, 0], [0.45, 0.8, 1], [0.8, 1, 2]]) {
+    const [a, b] = [(k / n) * TAU, ((k + 1) / n) * TAU];
+    const p = (t, l) => [Math.cos(t) * r * l, y, Math.sin(t) * r * l];
+    const pts = r0 ? [p(a, r0), p(b, r0), p(b, r1), p(a, r1)] : [[0, y, 0], p(b, r1), p(a, r1)];
+    K.face(pts, UP, shade(tones[q], 0.97 + hash3(k, q, seed, 700) * 0.06));
+  }
+  K.of();
+}
+
 export { Wall, cross, fourWalls, go, hash3, len3, lerp3, plaster, shade, sub, timber, unit };

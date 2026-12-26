@@ -4,10 +4,10 @@ import * as THREE from 'three';
 import { ClockBits, seedHash, spotSeed } from './ambientClock.js';
 import { worldSeconds } from './worldClock.js';
 import { TILE } from '../engine/materials.js';
-import { VoxelModel, hash3, jitter, shade } from '../engine/voxel.js';
+import { VoxelModel, hash3, shade } from '../engine/voxel.js';
 import { buildTerrainMeshes } from './terrain.js';
 import { placeRuneGate } from './runeGate.js';
-import { rockParts, sculptRock } from './rockSculpt.js';
+import { hungStone, jambStone } from './coveMouth.js';
 import { markGateDressing } from './gateClearing.js';
 import { bundle, buildTent } from './models.js';
 import { noise, vnoise, segDist } from './volcanoDen.js';
@@ -1167,13 +1167,8 @@ function paintCoveMap(open, wet, hull, deck, ramp) {
   return c;
 }
 
-/** One of the great stones of the cave mouth, sculpted the same on every machine. `whole` builds its underside too. */
-function mouthStone(seed, shape, w, d, h, look, whole = false) {
-  const rock = sculptRock({ seed, shape, w, d, h, vox: 0.25, look });
-  if (!whole) return rockParts(rock);
-  const g = rock.M.build(rock.vox, rock.ox, rock.oy, rock.oz, 1);
-  return ['solid', 'glow', 'window'].filter((k) => g[k]).map((k) => ({ geo: g[k], kind: k }));
-}
+/** One of the great stones of the cave mouth: a pillar either side, the slab across them, or a boulder wedged under it. */
+const mouthStone = (seed, shape, w, d, h) => (shape === 'standing' ? jambStone({ seed, w, d, h }) : hungStone({ seed, w, d, h, brow: shape === 'slab' }));
 
 /**
  * The cave mouth of Blacktide Rock on the Shellbeach coast, and the rune gate standing in it.
@@ -1217,12 +1212,12 @@ export function placeCoveGate(world) {
     markGateDressing(world, x, z);
   };
   // The jambs stand in the tide on the seaward side and in the sand on the other; the brow lies across them.
-  stone(mouthStone(411, 'standing', 5.5, 6.5, M.roof + 4.5, 'beach'), -(M.half + 1.6), 1.4, SEA - 1.4, g.yaw + 0.25, 2.5);
-  stone(mouthStone(412, 'standing', 5, 6, M.roof + 3.5, 'beach'), M.half + 1.6, 1.0, SEA - 1.4, g.yaw - 0.2, 2.3);
-  stone(mouthStone(413, 'slab', M.half * 2 + 10, M.back + 8, 7, 'jungle', true), 0, (3 - M.back - 5) / 2, y0 + M.roof - 0.4, g.yaw, 0);
+  stone(mouthStone(411, 'standing', 5.5, 6.5, M.roof + 4.5), -(M.half + 1.6), 1.4, SEA - 1.4, g.yaw + 0.25, 2.5);
+  stone(mouthStone(412, 'standing', 5, 6, M.roof + 3.5), M.half + 1.6, 1.0, SEA - 1.4, g.yaw - 0.2, 2.3);
+  stone(mouthStone(413, 'slab', M.half * 2 + 10, M.back + 8, 7), 0, (3 - M.back - 5) / 2, y0 + M.roof - 0.4, g.yaw, 0);
   // Two stones wedged under the brow round off the corners of the opening.
-  stone(mouthStone(414, 'boulder', 5.5, 4.5, 4.6, 'beach', true), -(M.half - 1), -1.2, y0 + M.roof - 4.1, g.yaw + 0.4, 0);
-  stone(mouthStone(415, 'boulder', 5, 4.5, 4.2, 'beach', true), M.half - 0.8, -1.4, y0 + M.roof - 3.7, g.yaw - 0.5, 0);
+  stone(mouthStone(414, 'boulder', 5.5, 4.5, 4.6), -(M.half - 1), -1.2, y0 + M.roof - 4.1, g.yaw + 0.4, 0);
+  stone(mouthStone(415, 'boulder', 5, 4.5, 4.2), M.half - 0.8, -1.4, y0 + M.roof - 3.7, g.yaw - 0.5, 0);
 
   const put = (parts, d, f, rot, scale, r, light, afloat = false) => {
     if (!parts) return;

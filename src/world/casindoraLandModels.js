@@ -1,6 +1,6 @@
-import { VoxelModel, hash2, hash3, jitter, shade, valueNoise } from '../engine/voxel.js';
-import { bundle } from './models.js';
+import { hash2, hash3, shade } from '../engine/voxel.js';
 import { Cutter, outline, partsOf } from './cutKit.js';
+import { GRANITE, RUNE, SKIN, block, glyph, loft, pieces, rect, rubble, trio } from './dwarfKit.js';
 import { buildCrag, buildDuneGrass } from './landModels.js';
 
 /**
@@ -8,7 +8,6 @@ import { buildCrag, buildDuneGrass } from './landModels.js';
  * the dwarves' road stones and the fen's sedge. The rest of its wild dressing it shares with Noreldin (landModels.js).
  */
 
-const J = (c) => c;
 
 const RED = [0xb5623a, 0x9c4c2c, 0xcf8250, 0xa8563a, 0xc07048];
 
@@ -81,26 +80,24 @@ export function buildHoodoo(seed, tall = 46, wide = 8) {
 
 /** A dwarven road stone: a squat block of granite on a plinth, bound in bronze, its mile cut in runes that still burn. */
 export function buildRoadStone(seed) {
-  const M = new VoxelModel(15, 20, 13);
-  const rock = (x, y, z) => J([0x8f8c88, 0x86837f, 0x9a9792][(x + y * 2 + z + seed) % 3], x, y, z, seed, 0.06);
-  M.box(1, 0, 1, 14, 3, 12, (x, y, z) => J(0x6c6964, x, y, z, seed, 0.07));
-  M.box(3, 3, 3, 12, 15, 10, rock);
-  M.box(4, 15, 4, 11, 17, 9, rock);
-  // Corners struck off.
-  for (const [x, z] of [[3, 3], [11, 3], [3, 9], [11, 9]]) for (let y = 3; y < 15; y++) if (hash3(x, y, z, seed + 3) > 0.35) M.clear(x, y, z);
-  M.box(3, 12, 3, 12, 13, 10, (x, y, z) => J(0xb88438, x, y, z, seed, 0.06));
-  // The runes: strokes of light on the face to the road.
-  const RUNES = [['100', '110', '101', '100'], ['010', '111', '010', '101'], ['101', '011', '110', '101'], ['111', '100', '110', '100']];
-  RUNES[seed % RUNES.length].forEach((row, r) => [...row].forEach((c, k) => {
-    if (c === '1') M.set(6 + k, 10 - r, 9, 0x7fe8ff, true);
-  }));
-  // Lichen on its shoulders.
-  for (let x = 2; x < 13; x++) for (let z = 2; z < 11; z++) for (let y = 17; y > 1; y--) {
-    if (!M.has(x, y, z)) continue;
-    if (valueNoise(x * 0.3, z * 0.3, seed + 31) > 0.58) M.set(x, y, z, J(0x8a9a5c, x, y, z, seed, 0.08));
-    break;
-  }
-  return bundle([[M, 0.0625, 7.5, 0.6, 6.5]]);
+  const [K, G] = trio(seed * 7 + 5);
+  K.footHigh = 0.2;
+  const q = (k) => hash3(k, seed, 3, 820);
+  // Two plinth stones, the lower sunk a little into the verge.
+  block(K, -0.41, -0.04, -0.34, 0.41, 0.09, 0.34, 0x6c6964, { b: 0.025, all: true });
+  loft(K, [rect(0.68, 0.56, 0.085, 0.05), rect(0.68, 0.56, 0.12, 0.05), rect(0.58, 0.46, 0.16, 0.06)], 0x7a7671);
+  // The block: hewn corners, sides drawn in as they rise, the head weathered to a low hip.
+  loft(K, [rect(0.56, 0.44, 0.15, 0.07), rect(0.53, 0.42, 0.72, 0.075), rect(0.51, 0.4, 0.82, 0.075), rect(0.42, 0.3, 0.93, 0.07, (q(1) - 0.5) * 0.02), rect(0.16, 0.1, 1.0 + q(2) * 0.02, 0.02, (q(3) - 0.5) * 0.06)], (k, j) => shade(GRANITE[(seed + (k > 1 ? 1 : 0)) % 4], 0.96 + ((j + seed) % 3) * 0.045));
+  // Its bronze, let into the stone and pinned at the corners.
+  loft(K, [rect(0.525, 0.415, 0.69, 0.075), rect(0.56, 0.45, 0.695, 0.08), rect(0.555, 0.445, 0.765, 0.08), rect(0.515, 0.405, 0.77, 0.075)], 0xb88438, { stuff: SKIN.BRASS, ends: '' });
+  for (const s of [-1, 1]) K.turn([s * 0.17, 0.73, 0.222], 'z', [[0.022, 0], [0.016, 0.012, 0xd9a94a], [0, 0.015, 0xd9a94a]], { sides: 6, stuff: SKIN.BRASS });
+  // The field cut for the mile, a frame round it, and the rune in it still burning to the road.
+  for (const [a, b, w] of [[[-0.15, 0.3], [-0.145, 0.66], 0.02], [[0.15, 0.3], [0.145, 0.66], 0.02], [[-0.16, 0.3], [0.16, 0.3], 0.022], [[-0.155, 0.655], [0.155, 0.655], 0.022]]) K.bar([a[0], a[1], 0.219], [b[0], b[1], 0.212], w, 0.016, shade(GRANITE[2], 1.1), { up: [0, 0, 1], stuff: SKIN.STONE, skip: 'nf' });
+  glyph(G, (a, b, d) => [a, 0.355 + b, 0.2205 - b * 0.012 + d], 0.25, seed * 2, RUNE, { w: 0.17, d: 0.002 });
+  // Lichen on its shoulders, grit at its foot.
+  for (let k = 0; k < 3; k++) K.chunk([(q(k + 5) - 0.5) * 0.4, 0.86 + q(k + 9) * 0.05, (k % 2 ? 1 : -1) * 0.13], [0.07, 0.022, 0.05], [0x8a9a5c, 0x9aa468, 0x7a8a50][k], { n: 6, seed: seed + k, stuff: SKIN.LEAF });
+  rubble(K, [0, -0.03, 0], [0.38, 0.32], 5, 0.07, [0x6c6964, 0x7a7671], seed + 2);
+  return pieces(K, G);
 }
 
 let cache = null;

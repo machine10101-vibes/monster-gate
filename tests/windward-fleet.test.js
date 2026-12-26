@@ -131,7 +131,8 @@ test('the shared rowboat floats on her waterline, turns keel-up on the ground, a
 test('every shore draws the shared rowboat, at full detail', async () => {
   const { buildRowboats } = await import('../src/world/jungleModels.js');
   const [beached, upturned] = buildRowboats();
-  assert.ok(box(beached).verts > 20000 && box(upturned).verts > 20000, 'not averaged down');
+  // Faces of one plank are drawn as one, so a boat at full detail takes fewer corners than it has voxels' faces.
+  assert.ok(box(beached).verts > 12000 && box(upturned).verts > 12000, 'not averaged down');
   assert.doesNotMatch(src('src/world/jungleModels.js'), /setLod\('rowboat'/);
   const town = await import('../src/world/casindoraTownModels.js');
   const tb = box(town.buildRowboat(1));
