@@ -35,18 +35,18 @@ import { SKILLS } from './skills.js';
  */
 export const ARENA_SKILLS = {
   /* ---- Warrior ---- */
-  shieldbash: { on: 'front', hit: 1.5, stun: 0.9 },
+  shieldbash: { on: 'front', hit: 1.65, stun: 0.9 },
   whirlwind: { on: 'around', hit: 2.2 },
   leap: { on: 'around', hit: 1.9, lands: 700, move: 'leap' },
   bulwark: { on: 'self', self: { guard: [0.5, 5] } },
-  execute: { on: 'front', hit: 1.5, low: [0.4, 2.2] },
+  execute: { on: 'front', hit: 1.65, low: [0.4, 2.2] },
   warcry: { on: 'around', stun: 0.6, self: { might: [0.25, 5] } },
   ironcitadel: { on: 'self', self: { iron: [3, 6] } },
   charge: { on: 'around', radius: 2.2, hit: 1.5, stun: 0.8, lands: 400, move: 'leap' },
   bloodstorm: { on: 'around', radius: 3.4, hit: 2.2 },
   earthquake: { on: 'around', radius: 3.6, hit: 1.8, stun: 0.5 },
   shieldslam: { on: 'around', hit: 1.6, stun: 0.9, self: { guard: [0.33, 3] } },
-  cleave: { on: 'front', hit: 2 },
+  cleave: { on: 'front', hit: 2.2 },
   hurlaxe: { on: 'shot', hit: 1.8, speed: 19, pierce: true },
   rallyingcry: { on: 'self', self: { mend: 3 }, team: 6 },
   titansguard: { on: 'around', hit: 1.5, stun: 1.2, self: { guard: [0.5, 8] } },
@@ -113,16 +113,16 @@ export const ARENA_SKILLS = {
 
   /* ---- Rogue ---- */
   stealth: { on: 'self', self: { hide: 6 }, calm: 1500 },
-  sinisterstrike: { on: 'front', hit: 1.7, back: 1.5 },
+  sinisterstrike: { on: 'front', hit: 1.9, back: 1.5 },
   gouge: { on: 'front', hit: 0.7, stun: 1.3 },
-  ambush: { on: 'front', hit: 2, back: 1.9 },
+  ambush: { on: 'front', hit: 2.2, back: 1.9 },
   evasion: { on: 'self', self: { guard: [0.55, 5] } },
   kidneyshot: { on: 'front', hit: 1.2, stun: 1.5 },
   shadowstep: { on: 'foe', move: 'behind', self: { might: [0.3, 3] } },
-  fanofknives: { on: 'around', hit: 1.9 },
+  fanofknives: { on: 'around', hit: 2.1 },
   cripplingpoison: { on: 'self', self: { venom: [0.5, 4, 10] } },
   sprint: { on: 'self', self: { haste: 5 } },
-  eviscerate: { on: 'front', hit: 2, low: [0.35, 1.8], back: 1.3 },
+  eviscerate: { on: 'front', hit: 2.3, low: [0.35, 1.8], back: 1.3 },
   smokebomb: { on: 'zone', ahead: 0, every: 600, slow: 1, hides: true },
   bladeflurry: { on: 'self', self: { swift: [0.25, 6] } },
   vanish: { on: 'self', self: { hide: 5 } },
@@ -149,7 +149,7 @@ export const SHOT_RANGE = 13;
 /** From the press to the shot leaving the hand. */
 export const RELEASE_MS = 170;
 /** A companion's bites: the least time between two, what each is worth, and its one heavy blow. */
-export const PET_BITE = { gap: 1000, hit: 0.26 };
+export const PET_BITE = { gap: 1000, hit: 0.2 };
 export const PET_POUNCE = { gap: 5000, hit: 0.9, stun: 0.6 };
 /** A hidden hunter can be made out, and struck, from this near. */
 export const SEEN_WITHIN = 3;
@@ -235,6 +235,8 @@ export const ARENA_STATES = {
   mark: { name: 'Marked', good: false },
   burn: { name: 'Burning', good: false },
   poison: { name: 'Poisoned', good: false },
+  bleed: { name: 'Bleeding', good: false },
+  edge: { name: 'Opening', good: true },
   might: { name: 'Might', good: true },
   guard: { name: 'Warded', good: true },
   rush: { name: 'Haste', good: true },

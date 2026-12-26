@@ -6,6 +6,7 @@ import { ARENA_CENTRE as C } from '../../src/data/arenas.js';
 import { ARENA_SKILLS, SHRINE_BURNS_MS, SHRINE_FIRST_MS, SHRINE_POWERS, SHRINE_REST_MS, SHRINE_WAKE_MS, STUN_SAFE_MS, arenaSkill } from '../../src/data/arenaSkills.js';
 import { SKILLS } from '../../src/data/skills.js';
 import { hello, open, startWorld, waitUntil } from './lib/helpers.js';
+import { land } from './lib/strikes.js';
 
 /** A match already begun in the Grand Coliseum: ann (and cal) against bea (and dan), who stand where they are put. */
 function pit({ mode = '1v1', cls = {}, hp = 100, hall = 0.1 } = {}) {
@@ -195,7 +196,7 @@ test('wards, might, marks, iron and thorns all have their say in a blow', () => 
   for (const left of [2, 1, 0]) {
     w.wait(700);
     const hp = w.p('bea').hp;
-    w.pvp.attack(w.p('ann'), 'bea');
+    land(w, w.p('ann'), 'bea');
     assert.equal(hp - w.p('bea').hp, 1);
     assert.equal(w.on('bea').includes('iron'), left > 0);
   }

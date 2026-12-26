@@ -8,6 +8,7 @@ import { CUP_CALL_MS, CUP_EVERY_MS, CUP_MOST, CUP_REST_MS, CUP_TELL_MS, CUP_WAIT
 import { EVEN_HEALTH } from '../../src/data/evenFooting.js';
 import { titleEarned } from '../../src/data/pvpTitles.js';
 import { hello, once, open, startWorld } from './lib/helpers.js';
+import { land } from './lib/strikes.js';
 
 const HOUR = Date.UTC(2026, 11, 25, 12);
 const dice = (seed = 7) => () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
@@ -51,7 +52,7 @@ function hall({ names = ['ann'], levels = {}, countdownMs = 0, cup } = {}) {
     Object.assign(by, { x: C.x + 1, z: C.z + 14, y: to.y });
     Object.assign(to, { x: C.x - 1, z: C.z + 14, hp: 1, pvpInvulnUntil: 0 });
     w.sure = true;
-    w.pvp.attack(by, to.id);
+    land(w, by, to.id);
     w.sure = false;
   };
   w.rest = (ms = CUP_REST_MS) => { for (let left = ms + 100; left > 0; left -= 500) w.to(w.t + 500); };

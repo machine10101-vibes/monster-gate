@@ -4,12 +4,18 @@
  *
  *   node server/scripts/arena-balance.mjs [fights per pairing] [levels, e.g. 1,15,40,75] [easy|even|hard]
  *
+ *   node server/scripts/arena-balance.mjs arms [fights per pairing] [champion] [easy|even|hard]
+ *
+ * weighs the kinds of weapon instead (src/data/arenaBlows.js): one champion against themself with another in hand, on
+ * even footing, so nothing but the way each kind fights is weighed.
+ *
  * Prints, for each level, how often each class beats each other class, and how long the fights last. A small edge wins
  * nearly every long fight, so `edge` says how small it is: the health the winner has left, as a share, on average (less
  * for the fights lost).
  */
 import { createPvpRuntime } from '../pvp.js';
-import { measureOf } from '../pvpChampions.js';
+import { evenMeasure, measureOf } from '../pvpChampions.js';
+import { WEAPON_WAYS } from '../../src/data/arenaBlows.js';
 import { CHAMPIONS } from '../../src/data/champions.js';
 import { xpForLevel } from '../../src/data/gathering.js';
 import { GEAR, isToolGear } from '../../src/data/catalog.js';
@@ -40,13 +46,14 @@ export function emptyHall(random = Math.random) {
     now: () => w.t, players: new Map(), dirty: new Set(), social: { parties: { partyOf: () => null }, onZone() {}, unwelcome: () => false },
     _send() {}, sendSnapshot() {}, persistPose() {},
   };
-  w.pvp = createPvpRuntime(w.world, { random, countdownMs: 3000 });
+  w.pvp = createPvpRuntime(w.world, { random, arenaRandom: random, shrineRandom: random, countdownMs: 3000 });
   return w;
 }
 
 /** One fight to its end: { winner 0|1, ms, match, left: each side's health at the end, as a share }. */
-export function bout(hall, mode, sides, measure, skill, each = null, health = null) {
+export function bout(hall, mode, sides, measure, skill, each = null, health = null, even = null) {
   const match = hall.pvp.exhibit(mode, sides, measure, skill, health);
+  if (even) match.even = { ...even, cap: 99 };
   const from = hall.t + 3000;
   const all = match.players.map((id) => hall.pvp.champions.get(id));
   while (match.winner === undefined) {
@@ -83,10 +90,10 @@ async function main() {
         edge[b.cls][0] -= by; edge[b.cls][1]++;
         spans.push(ms / 1000);
         for (const f of match.fighters.values()) {
-          const d = (deeds[f.name] ||= { n: 0, won: 0, dealt: 0, hits: 0, evades: 0, casts: 0, shrines: 0 });
+          const d = (deeds[f.name] ||= { n: 0, won: 0, dealt: 0, hits: 0, evades: 0, casts: 0, shrines: 0, finishers: 0, guards: 0, perfects: 0, stopped: 0 });
           d.n++;
           d.won += f.team === winner;
-          for (const k of ['dealt', 'hits', 'evades', 'casts', 'shrines']) d[k] += f[k] || 0;
+          for (const k of ['dealt', 'hits', 'evades', 'casts', 'shrines', 'finishers', 'guards', 'perfects', 'stopped']) d[k] += f[k] || 0;
         }
       }
     }
@@ -98,7 +105,33 @@ async function main() {
       const all = CLASSES.reduce((n, b) => [n[0] + won[a][b][0], n[1] + won[a][b][1]], [0, 0]);
       console.log(a.padEnd(10) + CLASSES.map((b) => (a === b ? '-' : `${Math.round((won[a][b][0] / won[a][b][1]) * 100)}%`).padStart(8)).join('') + `${Math.round((all[0] / all[1]) * 100)}%`.padStart(8) + `${Math.round((edge[a][0] / edge[a][1]) * 100)}`.padStart(8));
     }
-    for (const [name, d] of Object.entries(deeds)) console.log(`  ${name.padEnd(9)} won ${String(Math.round((d.won / d.n) * 100)).padStart(3)}%  a fight: ${(d.dealt / d.n).toFixed(0)} dealt, ${(d.hits / d.n).toFixed(1)} blows, ${(d.casts / d.n).toFixed(1)} skills, ${(d.evades / d.n).toFixed(1)} evaded, ${(d.shrines / d.n).toFixed(1)} shrines`);
+    const each = (d, k, n = 1) => (d[k] / d.n).toFixed(n);
+    for (const [name, d] of Object.entries(deeds)) console.log(`  ${name.padEnd(9)} won ${String(Math.round((d.won / d.n) * 100)).padStart(3)}%  a fight: ${each(d, 'dealt', 0)} dealt, ${each(d, 'hits')} blows (${each(d, 'finishers')} finishers), ${each(d, 'casts')} skills, ${each(d, 'evades')} evaded, ${each(d, 'guards')} guarded + ${each(d, 'perfects')} perfectly (${each(d, 'stopped', 0)} stopped), ${each(d, 'shrines')} shrines`);
   }
 }
-if (process.argv[1]?.endsWith('arena-balance.mjs')) await main();
+/** One champion against themself with every other kind of weapon in hand: how often each kind wins, and what it lands. */
+function arms(fights = 10, who = 'brida', skill = 'hard') {
+  const hall = emptyHall();
+  const measure = evenMeasure();
+  const kinds = Object.keys(WEAPON_WAYS).filter((k) => !!WEAPON_WAYS[k].hits === !CHAMPIONS.find((c) => c.id === who).quiver);
+  const mine = Object.fromEntries(kinds.map((k) => [k, { n: 0, won: 0, edge: 0, hits: 0, finishers: 0, strikes: 0, ms: 0 }]));
+  for (const a of kinds) for (const b of kinds) {
+    if (a >= b) continue;
+    for (let i = 0; i < Number(fights); i++) {
+      const sides = (i % 2 ? [b, a] : [a, b]).map((k) => [{ ...CHAMPIONS.find((c) => c.id === who), arms: [k], shield: false }]);
+      const { winner, ms, match, left } = bout(hall, '1v1', sides, measure, skill, null, null, measure);
+      for (const [side, k] of (i % 2 ? [b, a] : [a, b]).entries()) {
+        const f = match.fighters.get(match.teams[side][0]);
+        const m = mine[k];
+        m.n++; m.won += winner === side; m.edge += left[side] - left[1 - side]; m.ms += ms;
+        for (const x of ['hits', 'finishers', 'strikes']) m[x] += f[x];
+      }
+    }
+  }
+  console.log(`\n${who}, ${skill}, on even footing`);
+  for (const [k, m] of Object.entries(mine).sort((x, y) => y[1].won / y[1].n - x[1].won / x[1].n)) console.log(`  ${k.padEnd(10)} won ${String(Math.round((m.won / m.n) * 100)).padStart(3)}%  edge ${String(Math.round((m.edge / m.n) * 100)).padStart(4)}  a fight: ${(m.strikes / m.n).toFixed(1)} strikes, ${(m.hits / m.n).toFixed(1)} land, ${(m.finishers / m.n).toFixed(1)} finishers, ${(m.ms / m.n / 1000).toFixed(0)}s`);
+}
+if (process.argv[1]?.endsWith('arena-balance.mjs')) {
+  if (process.argv[2] === 'arms') arms(...process.argv.slice(3));
+  else await main();
+}
