@@ -53,12 +53,13 @@ function loadCatalog() {
       import('../data/gathering.js'),
       import('../data/statOverrides.js'),
       import('../data/market.js'),
+      import('./balanceInstances.js'),
       // The game's own thumbnails. Without them the cards keep a letter, so the sheet still works.
       import('../ui/catalog.js').catch((err) => {
         console.warn('balance: 3D thumbnails unavailable', err);
         return null;
       }),
-    ]).then(([cat, mon, srv, gathering, overrides, market, thumbs]) => {
+    ]).then(([cat, mon, srv, gathering, overrides, market, instances, thumbs]) => {
       const defs = mon.DEFS;
       const sheet = describeBalance(defs);
       const monsters = cat.MONSTERS.map((m) => {
@@ -142,7 +143,7 @@ function loadCatalog() {
         thumb: t.kind === 'gear' ? thumbOfGear(cat.gearById(t.id)) : t.kind === 'stock' ? { kind: 'held', id: t.id } : { kind: t.kind, id: t.id },
         base: market.boundByDefault(t.kind, t.id),
       }));
-      return { monsters, gear, drops, trade, gaps: sheet.gaps, thumbs, setNames, rawItems, itemNames };
+      return { monsters, gear, drops, trade, gaps: sheet.gaps, instanceView: instances.instanceView, thumbs, setNames, rawItems, itemNames };
     });
   }
   return catalogPromise;
@@ -204,6 +205,23 @@ export async function mountBalance(stage, session) {
   reportEditorVersion(root, version);
   let log = server.log || [];
   let draft = clone(saved);
+
+  /** The levels saved on the Instances page, laid over the sheet: each card's `at` names the instance it follows. */
+  function followInstances() {
+    const view = cat.instanceView(saved);
+    for (const c of cat.monsters) c.at = view.monsters.get(c.id) || null;
+    for (const c of cat.gear) {
+      c.built = c.built || c.base;
+      c.at = view.gear.get(c.id) || null;
+      c.base = { ...c.built, ...c.at?.base };
+    }
+    for (const sec of ['monsters', 'gear', 'drops']) {
+      const sheet = view.sheet[sec === 'gear' ? 'gear' : 'monsters'];
+      for (const c of cat[sec]) c.dossier = sheet[c.id];
+    }
+    cat.gaps = view.sheet.gaps;
+  }
+  followInstances();
 
   const dirty = () => describeStatChanges(saved, sanitizeStatOverrides(draft)).length;
   const rowDraft = (sec, id) => draft[sec]?.[id] || {};
@@ -288,8 +306,8 @@ export async function mountBalance(stage, session) {
     return Object.keys(rowDraft(ui.section, card.id)).length + recipe;
   }
 
-  /** A monster's level as the game will use it: the edit, else its custom default, else the built-in level. */
-  const levelOf = (c) => Number(rowDraft('monsters', c.id).level ?? rowDefault('monsters', c.id).level ?? c.base.level) || 0;
+  /** A monster's level as the game will use it: its instance's when that has one, else the edit, its custom default or the built-in level. */
+  const levelOf = (c) => c.at?.level || Number(rowDraft('monsters', c.id).level ?? rowDefault('monsters', c.id).level ?? c.base.level) || 0;
   const bandOf = (c) => {
     if (ui.section === 'monsters') return levelBand(levelOf(c));
     const monster = cat.monsters.find((m) => m.id === c.id);
@@ -478,6 +496,11 @@ export async function mountBalance(stage, session) {
 
   function fieldHtml(sec, id, f, spec, base) {
     if (base == null) return '';
+    const at = sec === 'monsters' && f === 'level' ? cat.monsters.find((c) => c.id === id)?.at : null;
+    if (at) {
+      return `<div class="bal-field bal-follows"><b>Level ${at.level}</b><small class="bal-built">Set for ${esc(at.name)}</small>
+        <button type="button" class="act quiet" data-tab="instances">Open Instances</button></div>`;
+    }
     const v = rowDraft(sec, id)[f];
     const def = rowDefault(sec, id)[f];
     const dflt = def ?? base;
@@ -635,9 +658,11 @@ export async function mountBalance(stage, session) {
     const setBtn = peers.length
       ? `<button type="button" class="act quiet bal-set-reqs" data-bal="reqs-to-set" title="Every other piece of this set gets the same five requirement levels">Use these requirements for the whole ${esc(cat.setNames?.[card.set] || card.set)} set (${peers.length} other piece${peers.length === 1 ? '' : 's'})</button>`
       : '';
+    const follows = card.at ? `<p class="bal-reqline">${esc(`From ${card.at.name}, level ${card.at.level}: the defaults below are its stats at that level. A number you type here is used instead.`)}</p>` : '';
     const statsTitle = card.type === 'weapon' ? 'Weapon stats' : 'Stats';
     return `${head}
       <h4>${statsTitle} <small>what it does in a fight; blank = the default shown under the box</small></h4>
+      ${follows}
       <div class="bal-fields">${inputs}</div>
       <h4>Requirements <small>level a hunter needs in each stat to wear or wield it (0 = none). Hunters below it cannot put it on, and anyone wearing it takes it off when it is raised.</small></h4>
       <div class="bal-fields bal-reqs">${reqs}</div>
@@ -991,6 +1016,7 @@ export async function mountBalance(stage, session) {
       try {
         const result = await saveStats(session, next, version);
         saved = sanitizeStatOverrides(result.overrides);
+        followInstances();
         version = Number(result.version) || version;
         reportEditorVersion(root, version);
         if (cleanXpRate(saved.xpRate) !== cleanXpRate(next.xpRate)) {
@@ -1151,6 +1177,7 @@ export async function mountBalance(stage, session) {
       try {
         const result = await saveStats(session, next, version);
         saved = sanitizeStatOverrides(result.overrides);
+        followInstances();
         version = Number(result.version) || version;
         reportEditorVersion(root, version);
         // What the server kept, against what was sent: an older admin service drops a section it does not know.

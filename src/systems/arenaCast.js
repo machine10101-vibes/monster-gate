@@ -131,6 +131,7 @@ export class ArenaCaster {
     if (!p) return;
     const live = (s, k) => (s?.get(k)?.until || 0) > clock();
     if (now.has('stun') && !live(was, 'stun') && !p.dead) {
+      this.coliseum.combat.unchain();
       p.leapArm = false;
       p.leapT = 0;
       p.castT = 0;
@@ -173,6 +174,7 @@ export class ArenaCaster {
     f.markT = this.left(id, 'mark');
     f.burnT = this.left(id, 'burn');
     f.poisonT = this.left(id, 'poison');
+    f.bleedT = this.left(id, 'bleed');
     return f;
   }
   /** Everybody still up against a team, but those lost to sight. */

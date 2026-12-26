@@ -78,6 +78,9 @@ const meshTrinket = (r) => meshGear(r, r.fine ? gearMaterial() : toonMaterial({ 
  * of the haft, as the hunter does in the world (Player.armRig). Slides the weapon through the fist now and returns
  * the arm pose, to run once the figure stands; null for every other weapon, whose pose stays as it is.
  */
+/** What sits on the ground rather than being swung: shown on its base, from a little above. */
+const SQUAT_KINDS = new Set(['lobster_pot', 'crab_pot', 'tinder']);
+
 function haftHold(h, held, weapon) {
   const family = weaponFamily({ kind: 'melee' }, held);
   const kind = family === 'staff' || family === 'scythe' ? family : haftCarry(held);
@@ -139,7 +142,10 @@ export function buildSubject(spec, silhouette) {
   } else if (spec.kind === 'weapon') {
     const g = gearById(spec.id);
     const held = buildHeld(g.held);
-    if (TALL_KINDS.has(g.held)) {
+    if (SQUAT_KINDS.has(g.held)) {
+      yaw = 0.62;
+      pitch = 0.42;
+    } else if (TALL_KINDS.has(g.held)) {
       yaw = 0.85;
       tilt.rotation.z = -0.32;
     } else if (g.wtype === 'crossbow') {
@@ -231,7 +237,11 @@ export function buildSubject(spec, silhouette) {
   } else if (spec.kind === 'held') {
     const id = spec.id;
     const held = buildHeld(id);
-    if (TALL_KINDS.has(id)) {
+    if (SQUAT_KINDS.has(id)) {
+      yaw = 0.62;
+      pitch = 0.42;
+      tilt.add(held);
+    } else if (TALL_KINDS.has(id)) {
       yaw = 0.85;
       tilt.rotation.z = -0.32;
       tilt.add(held);

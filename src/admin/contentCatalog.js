@@ -12,7 +12,7 @@ import { DROPS, GEAR, ALL_GEAR_DROPS as GEAR_DROPS, MATERIALS, MATERIAL_ORDER, M
 import { DEFS } from '../entities/monsters.js';
 import { applyStatOverrides, boostedXp, clearStatOverrides } from '../data/statOverrides.js';
 import { sanitizeStatOverrides } from '../../supabase/functions/_shared/statBounds.js';
-import { instanceById, instanceLevel, bestiaryTuning } from '../data/instances.js';
+import { instanceById, instanceLevel, hintOf, bestiaryTuning } from '../data/instances.js';
 import { monsterHitDamage, monsterHp } from '../data/combatStats.js';
 import { itemBound, tradeInfo } from '../data/market.js';
 import { harmlessPay, killXp } from '../data/skillXp.js';
@@ -177,15 +177,15 @@ function build(doc) {
   for (const [place, den, land] of BOSS_DENS) {
     const r = roster.get(place) || new Map();
     const boss = instanceById(place)?.boss;
-    const top = levelOf(boss);
+    const top = instanceById(place) ? instanceLevel(instanceById(place)) : den.level;
     const bossMon = MONSTERS.find((m) => m.id === boss);
     const e = add({
       cat: 'instances', id: place, name: den.name, group: 'Boss dens', thumb: boss ? { kind: 'monster', id: boss } : null,
-      level: top ?? den.level ?? null,
-      note: top != null ? `Boss Lv ${top}` : '',
+      level: top ?? null,
+      note: top != null ? `Lv ${top}` : '',
       sub: `${land} · ${den.banner?.[0] || ''}`,
       desc: bossMon?.habitat ? `Way in: ${bossMon.habitat.replace(/\.$/, '')}.` : '',
-      facts: [['Continent', land], ['Area', den.banner?.[0]], ['Entry level', den.level], ['Boss', boss ? `${nameOf(boss)}${top != null ? ` (Lv ${top})` : ''}` : ''], ['Monsters', rosterText(r)]],
+      facts: [['Continent', land], ['Area', den.banner?.[0]], ['Level', top], ['Boss', boss ? nameOf(boss) : ''], ['Monsters', rosterText(r)]],
       links: [{ title: 'Monsters inside', rows: rosterRows(r, place) }],
     });
     if (boss) bossOf.set(boss, e.key);
@@ -200,10 +200,10 @@ function build(doc) {
     const e = add({
       cat: 'instances', id: place, name: den.name, group: 'Casindora instances', thumb: lead ? { kind: 'monster', id: lead } : null,
       level: top ?? null,
-      note: top != null ? `Boss Lv ${top}` : '',
+      note: top != null ? `Lv ${top}` : '',
       sub: `Casindora · ${den.banner?.[0] || ''}`,
-      desc: [den.enterNote, den.hint].filter(Boolean).join(' '),
-      facts: [['Continent', 'Casindora'], ['Area', den.banner?.[0]], ['Entry level', den.level], ['Boss level', top], ['Monsters', rosterText(r)]],
+      desc: [den.enterNote, hintOf(instance, den.hint)].filter(Boolean).join(' '),
+      facts: [['Continent', 'Casindora'], ['Area', den.banner?.[0]], ['Level', top], ['Boss', lead ? nameOf(lead) : ''], ['Monsters', rosterText(r)]],
       links: [{ title: 'Monsters inside', rows: rosterRows(r, place) }],
     });
     noteInstance(r, e.key);

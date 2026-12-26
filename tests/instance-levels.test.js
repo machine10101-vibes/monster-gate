@@ -6,7 +6,13 @@ import { createMemoryPersistence } from '../server/store.js';
 import { applyStatOverrides, clearStatOverrides } from '../src/data/statOverrides.js';
 import { INSTANCES, bestiaryTuning, instanceAt, instanceById, instanceHint, instanceLevel } from '../src/data/instances.js';
 import { monsterView } from '../server/protocol.js';
-import { instanceRosters, previewRow } from '../src/admin/instances.js';
+import { instanceGearRows, instanceRosters, previewRow } from '../src/admin/instances.js';
+import { instanceView } from '../src/admin/balanceInstances.js';
+import { savedCatalog } from '../src/admin/contentCatalog.js';
+import { finderLevel, ladder } from '../src/data/groupFinder.js';
+import { gearInstance, scaleGear } from '../src/data/instanceGear.js';
+import { GEAR, GEAR_DROPS, SETS, gearById, setById } from '../src/data/catalog.js';
+import { RELIC_DROPS } from '../src/data/instanceRelics.js';
 import { cleanInstances, countStatOverrides, describeStatChanges, effectiveStatLayer, sanitizeStatOverrides } from '../supabase/functions/_shared/statBounds.js';
 
 const doc = (levels, more = {}) => ({ ...more, instances: Object.fromEntries(Object.entries(levels).map(([id, level]) => [id, { level }])) });
@@ -132,7 +138,7 @@ test('the bestiary and the sign at the gate follow the instance', () => {
   apply(doc({ piratecove: 70 }));
   assert.equal(bestiaryTuning('pirateking').level, 70);
   assert.equal(bestiaryTuning('lavabudgedragon'), null, 'a monster of several places keeps its own page');
-  assert.equal(instanceHint(sign, cove), 'Blacktide Cove. For hunters of level 25 and up.');
+  assert.equal(instanceHint(sign, cove), 'Blacktide Cove. For hunters of level 70 and up.');
   apply(doc({ piratecove: 900 }));
   assert.match(instanceHint(sign, cove), /level 99 and up/);
   assert.equal(instanceHint(sign, inside('ice')[0]), sign);
@@ -147,8 +153,130 @@ test('the dashboard preview shows what World 1 will make of it', () => {
   assert.equal([...roster.values()].reduce((a, b) => a + b, 0), here.length);
   clearStatOverrides();
   for (const m of here) {
-    const { now } = previewRow(m.type, 220, 110, layer);
+    const now = previewRow(m.type, 220, 110, layer);
     assert.equal(now.level, m.level, m.type);
     assert.equal(now.hp, m.maxHp, m.type);
   }
+});
+
+const stats = (g) => ({ dmg: g.item?.dmg, def: g.def, bonus: g.bonus, stats: g.stats });
+const everyPiece = () => structuredClone(Object.fromEntries(GEAR.map((g) => [g.id, stats(g)])));
+
+test('the weapons, armor and trinkets of an instance follow its level, everything else stays, and all of it comes back', () => {
+  const before = everyPiece();
+  const sets = structuredClone(SETS);
+  apply(doc({ volcano: 150 }));
+  let moved = 0;
+  for (const g of GEAR) {
+    const was = before[g.id];
+    if (gearInstance(g)?.id !== 'volcano') { assert.deepEqual(stats(g), was, g.id); continue; }
+    if (g.type === 'weapon') {
+      assert.equal(g.item.dmg, Math.round(was.dmg * 0.5 ** 0.45), g.id);
+      assert.equal(g.stats.find(([label]) => label === 'Damage')[1], g.item.dmg, `${g.id}: the menus show the same number`);
+      assert.equal(g.stats.length, was.stats.length, `${g.id}: no line is added`);
+      moved++;
+    } else if (was.def > 3) { assert.ok(g.def < was.def && g.def > was.def / 2, g.id); moved++; }
+    for (const [key, n] of Object.entries(was.bonus || {})) assert.ok(g.bonus[key] > 0 && g.bonus[key] <= n, `${g.id} ${key}`);
+  }
+  assert.ok(moved > 25, `${moved} pieces`);
+  assert.deepEqual([...new Set(GEAR.filter((g) => gearInstance(g)?.id === 'volcano').map((g) => (g.instance ? 'relic' : g.monster)))].sort(), ['relic', 'volcanum']);
+  const plate = setById('volcanumset');
+  assert.ok(plate.hp < sets.find((s) => s.id === 'volcanumset').hp);
+  assert.match(plate.bonus, new RegExp(`\\+${plate.hp} max health`), 'the line under the set tells the new number');
+  clearStatOverrides();
+  assert.deepEqual(everyPiece(), before);
+  assert.deepEqual(SETS, sets);
+});
+
+test('every relic and every whole drop only an instance has belongs to that instance; two bosses\' weapons to none', () => {
+  for (const list of Object.values(RELIC_DROPS)) for (const d of list) assert.equal(gearInstance(gearById(d.id))?.id, d.instance, d.id);
+  const owner = new Map(INSTANCES.flatMap((i) => i.own.map((t) => [t, i.id])));
+  for (const [type, list] of Object.entries(GEAR_DROPS)) {
+    if (owner.has(type)) for (const d of list) assert.equal(gearInstance(gearById(d.id))?.id, owner.get(type), `${type}: ${d.id}`);
+  }
+  assert.equal(gearInstance(gearById('wintereclipse')), null);
+});
+
+test('at any level a piece keeps every stat it had, and no share passes the best built-in one of its slot', () => {
+  const shares = ['spell', 'ranged', 'melee', 'crit'];
+  const top = {};
+  for (const g of GEAR) for (const key of shares) top[`${g.slot || g.wtype} ${key}`] = Math.max(top[`${g.slot || g.wtype} ${key}`] || 0, g.bonus?.[key] || 0);
+  const setTop = Object.fromEntries(shares.map((k) => [k, Math.max(...SETS.map((s) => s[k] || 0))]));
+  const before = everyPiece();
+  for (const level of [1, 999]) {
+    apply(doc(Object.fromEntries(INSTANCES.map((i) => [i.id, level]))));
+    for (const g of GEAR) {
+      const was = before[g.id];
+      if (was.dmg) assert.ok(g.item.dmg >= 1);
+      if (was.def) assert.ok(g.def >= 1);
+      assert.deepEqual(Object.keys(g.bonus || {}).sort(), Object.keys(was.bonus || {}).sort());
+      for (const key of shares) if (g.bonus?.[key]) assert.ok(g.bonus[key] >= 0.01 && g.bonus[key] <= top[`${g.slot || g.wtype} ${key}`] + 1e-9, `${g.id} ${key}`);
+    }
+    for (const s of SETS) for (const key of shares) assert.ok((s[key] || 0) <= setTop[key], `${s.id} ${key}`);
+    // What a set says is what it gives.
+    for (const s of SETS.filter((x) => x.bonus)) {
+      const said = (s.bonus.match(/\+[\d.]+/g) || []).map(Number).sort((a, b) => a - b);
+      const gives = ['hp', 'mana', 'stamina', ...shares].map((k) => (s[k] ? (shares.includes(k) ? Math.round(s[k] * 1000) / 10 : s[k]) : 0)).filter(Boolean).sort((a, b) => a - b);
+      assert.deepEqual(said, gives, `${s.id}: ${s.bonus}`);
+    }
+  }
+});
+
+test('a number the Balance tab has for a piece wins over the instance, and a level equal to the boss\'s changes nothing', () => {
+  const sword = GEAR.find((g) => g.monster === 'volcanum' && g.type === 'weapon');
+  const was = sword.item.dmg;
+  apply(doc({ volcano: 150 }, { gear: { [sword.id]: { dmg: 77 } } }));
+  assert.equal(sword.item.dmg, 77);
+  apply(doc({ volcano: 300 }));
+  assert.equal(sword.item.dmg, was);
+  // Moved from the level the guild gave the boss, as the monsters are.
+  apply(doc({ volcano: 250 }, { defaults: { monsters: { volcanum: { level: 250 } } } }));
+  assert.equal(sword.item.dmg, was);
+});
+
+test('World 1 counts a hunter\'s hits with the moved weapon', async () => {
+  const persist = createMemoryPersistence();
+  persist.loadStatOverrides = async () => ({ version: 3, data: doc({ volcano: 150 }) });
+  const sword = GEAR.find((g) => g.monster === 'volcanum' && g.type === 'weapon');
+  const want = scaleGear(sword, 0.5).dmg;
+  await new World({ persist }).syncStatOverrides();
+  assert.equal(sword.item.dmg, want);
+});
+
+test('the dashboard\'s gear preview is what the game will have', () => {
+  const inst = instanceById('sunlesscourt');
+  const rows = instanceGearRows(inst, 90 / 160, {});
+  apply(doc({ sunlesscourt: 90 }));
+  for (const r of rows.filter((x) => !x.id.startsWith('set:'))) {
+    const g = gearById(r.id);
+    if (g.type === 'weapon') assert.equal(r.power, `${g.item.dmg} damage`);
+    else assert.equal(r.power, g.def == null ? '' : `${g.def} defense`);
+  }
+  assert.equal(rows.length, GEAR.filter((g) => gearInstance(g) === inst).length + SETS.filter((s) => inst.own.includes(s.monster)).length);
+});
+
+test('the saved level is the one level: Balance, Content and the Group Finder all use it', () => {
+  const d = sanitizeStatOverrides(doc({ sunlesscourt: 90, hellthrone: 100, darksycle: 250 }));
+  const view = instanceView(d);
+  assert.deepEqual([view.monsters.get('darkprince').level, view.monsters.get('darksycledragon').level], [90, 250]);
+  assert.equal(view.monsters.get('volcanum'), undefined, 'an instance never set leaves the Balance level to be edited');
+  assert.ok(!view.sheet.monsters.darksycledragon.lines.some((l) => /from level [1-9] to/.test(l)), 'compared with creatures near its saved level');
+  assert.equal(gearInstance(gearById('vaelsaber')).id, 'sunlesscourt');
+  assert.equal(gearById('vaelsaber').item.dmg, 47, 'the built-in numbers are back');
+  assert.equal(view.gear.get('vaelsaber').base.dmg, scaleGear(gearById('vaelsaber'), 90 / 160).dmg);
+  const entry = savedCatalog(d).items.find((e) => e.cat === 'instances' && e.id === 'sunlesscourt');
+  assert.equal(entry.level, 90);
+  assert.ok(!JSON.stringify([entry.facts, entry.note, entry.desc]).includes('160'));
+  apply(d);
+  const list = ladder(99);
+  assert.deepEqual(list.map((i) => i.level), [...list.map((i) => i.level)].sort((a, b) => a - b));
+  assert.equal(list.find((i) => i.id === 'sunlesscourt').level, 90);
+  // As each gate's sign says: the saved level up to a hunter's highest, else the gate's own.
+  assert.deepEqual([finderLevel('hellthrone'), finderLevel('darksycle'), finderLevel('sobekar')], [99, 99, 40]);
+});
+
+test('the Instances page has no second level to show', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const page = await readFile(new URL('../src/admin/instances.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(page, /its own is|Back to level/);
 });

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createGroupFinder } from '../groupFinder.js';
 import { createPartyStore } from '../party.js';
+import { setInstanceLevels } from '../../src/data/instances.js';
 import { FINDER_INSTANCES, LOCK_MS, QUICK_WAIT_MS, READY_MS, ROLES_MS, seatsAll } from '../../src/data/groupFinder.js';
 
 /** The finder and the real party store, with a clock that is turned by hand and screens that only keep what they are told. */
@@ -22,7 +23,8 @@ function world({ random = () => 0 } = {}) {
     apart: (a, b) => blocked.has(`${a.id}>${b.id}`) || blocked.has(`${b.id}>${a.id}`),
     busy: (s) => !!s.busy,
     inside: (s, inst) => s.den === inst.id,
-    levelOf: () => 30,
+    levelOf: (s) => s.level ?? 30,
+    taken: (s) => !!s.listed,
     bossOf: (inst) => bosses.get(inst.id) || null,
   });
   const w = {
@@ -232,7 +234,7 @@ test('a party that changes while it waits is kept in step', () => {
   w.parties.leave(b);
   w.pass(1000);
   assert.deepEqual(statuses(a, b, c), ['queued', 'idle', 'queued'], 'the two who stay keep the place');
-  assert.match(a.state.notice, /Bea left your party/);
+  assert.ok(a.told.some((m) => /Bea left your party/.test(m.notice)));
   w.people.delete('cal');
   w.parties.leaveIfAny(c);
   w.pass(1000);
@@ -478,4 +480,178 @@ test('whatever hunters do, in any order, nobody is ever in two places, in a wron
     assert.equal(w.finder.tickets.size + w.finder.proposals.size + w.finder.locks.size, 0);
   }
   assert.ok(groups > 200, `the run made groups (${groups} hunters were sent)`);
+});
+
+/* ---------- calls ---------- */
+
+const calls = (s) => s.told.filter((m) => m.type === 'finder_call' && !m.over);
+
+test('free hunters are told that somebody is looking for a group, without a name, and whoever joins goes with them', () => {
+  const w = world();
+  const [a, b] = ['ann', 'bea'].map((id) => w.add(id, { classId: 'warrior' }));
+  w.queue(a, ['tank'], ['budge']);
+  w.pass(1000);
+  const [call] = calls(b);
+  assert.deepEqual([call.instances, call.full, call.waiting, call.needed, call.roles, call.party], [['budge'], false, 1, 3, ['tank', 'dps'], false]);
+  assert.ok(!JSON.stringify(call).includes('Ann'));
+  assert.equal(calls(a).length, 0, 'whoever waits is not told of themselves');
+  assert.equal(a.state.told, 1, 'and hears that somebody was told');
+  w.pass(30_000);
+  w.finder.enqueue(b, { roles: call.roles, instances: call.instances, full: call.full });
+  assert.deepEqual(statuses(a, b), ['ready', 'ready']);
+});
+
+test('only hunters who could come are told', () => {
+  const w = world();
+  const a = w.add('ann');
+  const not = {
+    guest: w.add('gus', { guest: true }), fallen: w.add('fay', { hp: 0 }), busy: w.add('ben', { busy: true }), listed: w.add('lee', { listed: true }),
+    lost: w.add('lot', { gone: true }), muted: w.add('mia'), looking: w.add('lou'), blocked: w.add('bob'), low: w.add('low', { level: 1 }), locked: w.add('loc'),
+  };
+  w.finder.handle(not.muted, { type: 'finder_calls', on: false });
+  w.finder.watch(not.looking, true);
+  w.blocked.add('ann>bob');
+  w.finder.locks.set('user-loc', w.now() + LOCK_MS);
+  const hard = FINDER_INSTANCES.map((i) => i.id).at(-1);
+  const strong = w.add('sam', { level: 99 });
+  w.queue(a, ['dps'], ['hellmaw', hard]);
+  w.pass(3000);
+  for (const [why, s] of Object.entries(not)) assert.equal(calls(s).length, 0, why);
+  assert.equal(calls(strong).length, 1);
+  assert.equal(a.state.told, 1);
+  // Turned on again, they hear of it like anyone else.
+  not.muted.level = 99;
+  w.finder.handle(not.muted, { type: 'finder_calls', on: true });
+  w.pass(1000);
+  assert.equal(calls(not.muted).length, 1);
+});
+
+test('a full group calls for the roles it lacks, and only on hunters who can fill one', () => {
+  const w = world();
+  const [t, d1, d2] = ['tan', 'done', 'dtwo'].map((id) => w.add(id));
+  for (const s of [t, d1, d2]) s.finderMute = true;
+  w.queue(t, ['tank'], ['budge', 'tide'], true);
+  w.queue(d1, ['dps'], ['budge'], true);
+  w.queue(d2, ['dps'], ['budge'], true);
+  const mage = w.add('mag', { classId: 'mage', level: 99 }), pal = w.add('pal', { classId: 'paladin', level: 99 });
+  w.pass(1000);
+  assert.equal(calls(mage).length, 1, 'the tank alone would take a mage to the other instance');
+  assert.deepEqual([calls(mage)[0].instances, calls(mage)[0].waiting], [['tide'], 1]);
+  assert.deepEqual({ ...calls(pal)[0], call_id: 0 }, { type: 'finder_call', call_id: 0, instances: ['budge'], full: true, waiting: 3, needed: 1, roles: ['healer'], party: false });
+  w.finder.enqueue(pal, { roles: ['healer'], instances: ['budge'], full: true });
+  assert.deepEqual(statuses(t, d1, d2, pal), Array(4).fill('ready'));
+});
+
+test('a party is called through its leader, and only when all of them fit', () => {
+  const w = world();
+  const [a, b, c, d, e, f] = ['ann', 'bea', 'cal', 'dan', 'eve', 'fin'].map((id) => w.add(id));
+  w.party(a, b);
+  w.party(c, d);
+  w.queue(a, ['dps'], ['budge']);
+  w.finder.role(b, { check_id: b.state.check_id, roles: ['dps'] });
+  w.pass(1000);
+  assert.deepEqual([calls(c).length, calls(d).length, calls(c)[0].party], [1, 0, true]);
+  assert.equal(calls(e).length, 1);
+  const w2 = world();
+  const [g, h, i, j, k] = ['gil', 'hal', 'ivy', 'jon', 'kit'].map((id) => w2.add(id));
+  w2.party(g, h);
+  w2.party(i, j, k);
+  w2.queue(g);
+  w2.finder.role(h, { check_id: h.state.check_id, roles: ['dps'] });
+  w2.pass(1000);
+  assert.equal(calls(i).length, 0, 'five do not fit');
+  assert.ok(f);
+});
+
+test('nobody is told too often, nor by a hunter who leaves the queue and joins it again', () => {
+  const w = world();
+  const [a, b, c] = ['ann', 'bea', 'cal'].map((id) => w.add(id, { level: 99 }));
+  c.finderMute = true;
+  w.queue(a);
+  w.pass(1000);
+  assert.equal(calls(b).length, 1);
+  for (let i = 0; i < 5; i++) {
+    w.finder.cancel(a);
+    w.queue(a);
+    w.pass(10_000);
+  }
+  assert.equal(calls(b).length, 1, 'the same hunter again');
+  w.finder.cancel(a);
+  a.finderMute = true;
+  w.queue(c);
+  w.pass(1000);
+  assert.equal(calls(b).length, 2, 'another hunter');
+  w.queue(a, ['dps'], ['tide']);
+  w.pass(130_000);
+  const n = calls(b).length;
+  assert.equal(n, 3, 'the first again after three minutes');
+  w.pass(180_000);
+  assert.ok(calls(b).length <= n + 2, `${calls(b).length}`);
+});
+
+test('a call is taken back when they have gone or need nobody any more', () => {
+  const w = world();
+  const [a, b, c] = ['ann', 'bea', 'cal'].map((id) => w.add(id));
+  w.queue(a);
+  w.pass(1000);
+  const { call_id } = calls(b)[0];
+  w.queue(c);
+  w.pass(5000);
+  assert.equal(w.last(b, 'finder_call').over, undefined, 'the two still wait: a third may come');
+  w.pass(30_000);
+  assert.deepEqual(statuses(a, c), ['ready', 'ready']);
+  assert.deepEqual(w.last(b, 'finder_call'), { type: 'finder_call', call_id, over: true });
+  const told = b.told.length;
+  w.pass(3000);
+  assert.equal(b.told.length, told, 'once');
+});
+
+test('a quick group that is about to leave calls nobody, and whoever has just left the queue is left in peace', () => {
+  const w = world();
+  const [a, b] = ['ann', 'bea'].map((id) => w.add(id));
+  w.queue(a);
+  w.queue(b);
+  const c = w.add('cal');
+  w.pass(5000);
+  assert.equal(calls(c).length, 0);
+  w.finder.cancel(b);
+  w.pass(5000);
+  assert.deepEqual([calls(b).length, calls(c).length], [0, 1]);
+});
+
+test('forty hunters, half of them waiting, are gone through quickly', () => {
+  const w = world();
+  const ids = FINDER_INSTANCES.map((i) => i.id);
+  for (let i = 0; i < 20; i++) w.queue(w.add(`q${i}`, { level: 99 }), i % 2 ? ['dps'] : ['tank'], ids, true);
+  for (let i = 0; i < 20; i++) w.add(`f${i}`, { level: 99 });
+  const t = performance.now();
+  w.pass(1000);
+  const took = performance.now() - t;
+  assert.ok(took < 150, `${Math.round(took)} ms`);
+  assert.ok(calls(w.people.get('f0'))[0].roles.includes('healer'));
+});
+
+test('a level the guild master changes counts from the next call on', () => {
+  const w = world();
+  const [a, b] = ['ann', 'bea'].map((id) => w.add(id, { level: 60 }));
+  w.queue(a, ['dps'], ['grimthresh']);
+  w.pass(2000);
+  assert.equal(calls(b).length, 0, 'far above them');
+  try {
+    setInstanceLevels({ grimthresh: { level: 70 } });
+    w.pass(1000);
+    assert.equal(calls(b).length, 1);
+  } finally { setInstanceLevels(null); }
+});
+
+test('two who wait for the same full group are one call', () => {
+  const w = world();
+  const [a, b, c] = ['ann', 'bea', 'cal'].map((id) => w.add(id));
+  w.queue(a, ['tank'], ['budge'], true);
+  w.queue(b, ['dps'], ['budge'], true);
+  w.pass(120_000);
+  assert.equal(calls(c).length, 1);
+  assert.deepEqual([calls(c)[0].waiting, calls(c)[0].needed], [2, 2]);
+  w.pass(70_000);
+  assert.equal(calls(c).length, 2);
 });

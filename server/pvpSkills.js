@@ -4,6 +4,7 @@ import { hunterLevel } from '../src/data/combatStats.js';
 import { levelForXp } from '../src/data/gathering.js';
 import { isBehind } from '../src/systems/rogue.js';
 import { levelOfSkill, maySkill } from '../src/data/evenFooting.js';
+import { GUARD } from '../src/data/arenaBlows.js';
 import { AHEAD, BLOW_MOST, BODY, CAST_GAP_MS, PET_BITE, PET_POUNCE, RELEASE_MS, SEEN_WITHIN, STUN_MOST_S, STUN_SAFE_MS, arenaSkill, inFront, needsFoe, strayMeteor } from '../src/data/arenaSkills.js';
 
 /** A press that comes this much early is let through: the screen's clock and World 1's are never quite the same. */
@@ -12,6 +13,8 @@ const EARLY_MS = 160;
 const STUN_GRACE_MS = 260;
 /** A leap, a blink or a step behind somebody may cut a corner no walk could. */
 const FREE_STEP_MS = 1100;
+/** Skills that a guard can be held up against: what comes from somebody's hand, and not from the ground or the sky. */
+const GUARDED = new Set(['front', 'around', 'near', 'foe', 'shot']);
 /** A companion does not leave its hunter's side by more than this. */
 const PET_LEASH = 16;
 /** How far off a teammate may be to be mended. */
@@ -34,10 +37,11 @@ export function knowsSkill(session, a) {
  *
  * `rules` is what the match itself does (server/pvp.js): land(match, by, target, damage, extra), mend(match, by,
  * target, amount, extra), blow(session, target, times), standing(match, team), teamOf, live, over,
- * judge and tell; heard(match, session, skill, targets, at), if there is one, hears of every cast as it is let through.
+ * judge and tell; heard(match, session, skill, targets, at), if there is one, hears of every cast as it is let through;
+ * guard (server/pvpGuard.js); opening, open and parried (server/pvpStrikes.js); and stunned(match, target).
  */
 export function createArenaSkills(rules) {
-  const { now, land, mend, blow, standing, teamOf, live, over, judge, tell, heard } = rules;
+  const { now, land, mend, blow, standing, teamOf, live, over, judge, tell, heard, guard } = rules;
 
   /* ------------------------------------------------ what a fighter is under ------------------------------------------------ */
 
@@ -78,14 +82,16 @@ export function createArenaSkills(rules) {
     for (const k of kinds) if (has(match, id, k)) { s.delete(k); gone = true; }
     if (gone) tellState(match, id);
   };
-  const stun = (match, target, seconds) => {
+  /** Hold somebody where they are. Not again so soon after the last time, unless it `must` be: a guard has broken. */
+  const stun = (match, target, seconds, must = false) => {
     const t = now();
     const s = sheet(match, target.id);
-    if ((s.safeUntil || 0) > t) return false;
+    if ((s.safeUntil || 0) > t && !must) return false;
     const most = Math.min(STUN_MOST_S, seconds);
     s.safeUntil = t + most * 1000 + STUN_SAFE_MS;
     s.heldFrom = t + STUN_GRACE_MS;
     target.move = 0;
+    rules.stunned?.(match, target);
     put(match, target.id, 'stun', most);
     return true;
   };
@@ -141,24 +147,40 @@ export function createArenaSkills(rules) {
   const ail = (match, by, target, kind, [blows, seconds]) => put(match, target.id, kind, seconds + 0.05, { v: blows / seconds, by: by.id, next: now() + 1000 });
 
   /** One skill's blow on one opponent, with everything it leaves on them. */
-  const strike = (match, session, a, target, times, { unseen = false, lasting = false } = {}) => {
+  const strike = (match, session, a, target, times, { unseen = false, lasting = false, from = session } = {}) => {
     if (target.pvpDead || over(match) || !(times || a.stun || a.slow || a.mark)) return 0;
     const t = now();
+    const theirs = match.fighters.get(target.id);
     if (target.pvpInvulnUntil > t) {
-      match.fighters.get(target.id).evades++;
+      theirs.evades++;
       land(match, session.id, target, 0, { skill: a.id, evaded: true });
+      if (!lasting) rules.open(match, target);
+      return 0;
+    }
+    const met = GUARDED.has(a.on) && a.hit > 0 && a.move !== 'behind' && !lasting ? guard.meets(match, target, from.x, from.z, Math.min(3, times)) : null;
+    if (met?.perfect) {
+      theirs.perfects++;
+      land(match, session.id, target, 0, { skill: a.id, perfect: true });
+      rules.open(match, target);
+      if ((a.on === 'front' || a.on === 'around') && far(session, target) < 5.5) rules.parried(match, session);
       return 0;
     }
     let damage = 0;
     if (times > 0) {
-      let n = times;
+      const more = lasting ? 1 : rules.opening(match, session);
+      let n = times * more;
       if (a.low && target.hp < (target.maxHp || 20) * a.low[0]) n *= a.low[1];
       if (a.back && (unseen || isBehind(target.x, target.z, target.yaw, session.x, session.z))) n *= a.back;
-      damage = Math.min(target.hp, Math.ceil((target.maxHp || 20) * BLOW_MOST), weigh(match, session, target, blow(session, target, n), a.on === 'zone' ? `${a.id} ${session.id}` : ''));
-      if (damage) land(match, session.id, target, damage, { skill: a.id });
+      const whole = Math.min(Math.ceil((target.maxHp || 20) * BLOW_MOST), blow(session, target, n));
+      damage = Math.min(target.hp, Math.ceil((target.maxHp || 20) * BLOW_MOST), weigh(match, session, target, whole * (met ? met.left : 1), a.on === 'zone' ? `${a.id} ${session.id}` : ''));
+      if (met) { theirs.guards++; theirs.stopped += Math.max(0, Math.round(whole) - damage); }
+      if (damage) land(match, session.id, target, damage, { skill: a.id, ...(met ? { guarded: true } : {}), ...(met?.broke ? { broke: true } : {}), ...(more > 1 ? { edge: true } : {}) });
       if (a.leech && damage) mend(match, session, session, Math.max(1, Math.round(damage * a.leech)));
     }
-    if (target.hp > 0 && !over(match)) {
+    // What a guard stops leaves nothing behind, but a guard that breaks leaves its hunter reeling.
+    if (met) {
+      if (met.broke && target.hp > 0 && !over(match)) stun(match, target, GUARD.stagger, true);
+    } else if (target.hp > 0 && !over(match)) {
       if (a.stun) stun(match, target, a.stun);
       if (a.slow) {
         if (a.freeze && has(match, target.id, 'slow')) stun(match, target, a.freeze);
@@ -244,6 +266,7 @@ export function createArenaSkills(rules) {
       if (a.move !== 'behind' && !sees(match, session, aimed)) return no(match, session, a.id, 'Something stands in the way.');
       targets = [aimed];
     }
+    guard.lower(match, session.id);
     const ally = a.ally && standing(match, teamOf(match, session.id)).find((p) => p.id === String(msg.ally_id || '') && far(p, session) <= ALLY_REACH);
     const at = placeOf(match, session, a, targets[0], msg.at);
 
@@ -292,7 +315,7 @@ export function createArenaSkills(rules) {
   }
 
   function resolve(match, session, a, { targets, at, unseen, yaw, from }) {
-    const each = (foes, times = () => a.hit) => foes.forEach((f, i) => strike(match, session, a, f, times(f, i), { unseen }));
+    const each = (foes, times = () => a.hit) => foes.forEach((f, i) => strike(match, session, a, f, times(f, i), { unseen, from: a.on === 'shot' ? from : session }));
     // A blow from their own hand is lost if they fall before it lands; what has left it is not.
     const mine = () => live(session.id) === session && session.pvpMatchId === match.id && !session.pvpDead;
     switch (a.on) {
@@ -424,13 +447,14 @@ export function createArenaSkills(rules) {
   }
 
   return {
-    cast, pet, tick, give, has, share, weigh, answer, hiddenFrom,
+    cast, pet, tick, give, has, share, weigh, answer, hiddenFrom, put, drop, stun, ail,
     /** A new match: nobody is under anything. */
     begin: (match) => Object.assign(match, { states: new Map(), due: [], zones: [], pets: new Map() }),
     /** For a hunter who is back in the match: what everybody in it is under. */
     show: (match, to) => { for (const id of match.players) if (match.states.get(id)?.size) tellState(match, id, to); },
     /** A fighter who has fallen and risen is under nothing they were under before. What they cast is no readier for it. */
     clear: (match, id) => {
+      guard.clear(match, id);
       const s = match.states.get(id);
       if (!s?.size) return;
       s.clear();

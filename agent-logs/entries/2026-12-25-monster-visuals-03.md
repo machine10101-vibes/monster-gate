@@ -288,4 +288,12 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 
 ## Release
 
-Not released yet: all ten are done, the release checks come next.
+Released 2026-12-26, with the owner's standing approval to publish after every ten.
+
+- Fresh main merged in, then the whole suite on the merged tree (`5608d077`): 4,004 tests pass, 0 fail; `npm run build` ok; server smoke ok
+  (two clients, move and chat in sync, `/healthz` ok).
+- PR #943: `test-and-build` and `verify` passed. Squash-merged 2026-12-26 03:20 UTC as `df88b692`.
+- Website: "Build and publish GitHub Pages" passed for `df88b692`. "World 1 production verification": passed at 03:40 UTC.
+- World 1: deployed `df88b692` on Render (`dep-dcnj5uavcj2c73dt2mgg`); `/healthz` shows build `df88b692637a`.
+- No database migration and no edge function was needed.
+- The ten are marked done on the owner's checklist, each with its new picture.

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BLOW_AT, STATION_ANIMS, STRIKE_AT, stationPhase, tickStation } from '../src/systems/stationFx.js';
 import { captureAct, cleanAct } from '../src/net/hunterAct.js';
+import { FORGED_TOOLS } from '../src/entities/forgedTools.js';
 
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -49,7 +50,7 @@ test('smithing and smelting run on the hunter, not in the menu, so closing the m
   assert.match(player, /tickStation\(this, dt\);/);
   assert.match(player, /if \(a\.name === 'smith'\) \{/);
   assert.match(player, /\} else if \(a\.name === 'smelt'\) \{/);
-  assert.match(src('../src/entities/humanoid.js'), /kind === 'smithhammer'/);
+  assert.ok(FORGED_TOOLS.smithhammer, 'the hammer in the hand is sculpted');
 });
 
 test('one job at a time: hand crafting, station work and burial refuse each other', () => {

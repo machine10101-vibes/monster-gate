@@ -106,10 +106,12 @@ test('a stun holds the hunter for as long as World 1 says, and stealth ends when
 
 test('haste is felt in the hunter’s own beat', () => {
   const m = match();
-  m.c.struckAt = performance.now() - 520;
-  assert.equal(m.c.ready(false), false);
+  const { combat } = m.c;
+  combat.struck('foe');
+  combat.chain.at -= 520;
+  assert.equal(combat.ready(), false);
   m.c.onState(state('me', ['rush', 12000, 0]));
-  assert.equal(m.c.ready(false), true);
+  assert.equal(combat.ready(), true);
 });
 
 test('a skill cast in the arena sees opponents and nothing else, and can hurt nobody by itself', () => {

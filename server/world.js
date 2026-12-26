@@ -509,6 +509,8 @@ export class World {
       apart: (a, b) => this.social.unwelcome(a.userId, b.userId) || this.social.unwelcome(b.userId, a.userId),
       // In a match, the Rift or out at sea a hunter cannot be called away. They keep their place in the queue meanwhile.
       busy: (s) => !!(s.pvpMatchId || s.pvpProposalId || s.riftRunId || s.charterActive || s.charterBusy),
+      // Whoever is on the Colosseum's list has somewhere to go already, and is not told of groups that want hunters.
+      taken: (s) => !!s.pvpQueued,
       inside: (s, inst) => inst.instance.contains(s.x, s.z),
       levelOf: (s) => hunterLevel((stat) => levelForXp(s[`${stat}Xp`] || 0, stat)),
       bossOf: (inst) => this.instanceBoss(inst),
@@ -813,6 +815,8 @@ export class World {
         if (session.limiter.allowCombat ? session.limiter.allowCombat() : session.limiter.allowMove()) this.pvp[msg.type === 'pvp_cast' ? 'cast' : 'pet'](session, msg);
       }
       else if (msg.type === 'pvp_roll') this.pvp.roll(session);
+      // Down it always comes, however much else they have been sending.
+      else if (msg.type === 'pvp_guard') { if (msg.on !== true || (session.limiter.allowCombat ? session.limiter.allowCombat() : session.limiter.allowMove())) this.pvp.block(session, msg.on === true, Number(msg.yaw), msg.held === true); }
       else if (msg.type === 'pvp_leave') this.pvp.leave(session);
       else if (msg.type === 'pvp_status') this.pvp.status(session);
       else if (msg.type === 'pvp_again') this.pvp.again(session);
@@ -1104,6 +1108,7 @@ export class World {
       pvp_practice: true,
       pvp_gauntlet: true,
       pvp_cup: true,
+      pvp_craft: true,
       pvp_watch: true,
       group_finder: true,
       pvp_seat_ms: this.pvp.seatMs,
