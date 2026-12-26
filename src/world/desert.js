@@ -2,7 +2,7 @@ import { fbm, hash2, lerp, clamp, smoothstep } from '../engine/voxel.js';
 import { ROAD_HALF, TRAIL_HALF, rampRoads, valeRoadX } from './trailShape.js';
 import { TILE } from '../engine/materials.js';
 import { W, WATER_Y, ZONE } from './terrain.js';
-import { buildMineCart, buildMineFrame, buildOrePile } from './gatherModels.js';
+import { buildMineCart, buildMineFrame, buildOrePile } from './oreRocks.js';
 import { duneAt as duneRise } from './landCharacter.js';
 import { placeDeepwellCamp, reserveDeepwellCamp } from './deepwellCamp.js';
 

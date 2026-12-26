@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CRATE_SCALE, buildStorageCrate } from './storageCrate.js';
-import { buildOrePile } from './gatherModels.js';
+import { buildOrePile } from './oreRocks.js';
 import { placeCampFire } from './woodFire.js';
 
 /**

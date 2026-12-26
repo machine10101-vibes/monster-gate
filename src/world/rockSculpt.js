@@ -1,4 +1,5 @@
 import { VoxelModel, hash3, jitter, mix, shade } from '../engine/voxel.js';
+import { cutRock, hasCutLook } from './rockLooks.js';
 
 /**
  * Faceted rock: the sculpting the ore rocks are made with (crags cut by planes, flat-lit facets, bedding,
@@ -31,7 +32,7 @@ export function cragPlanes(cx, cy, cz, rx, ry, rz, seed, count = 11) {
     const reach = Math.hypot(n[0] * rx, n[1] * ry, n[2] * rz) * (0.72 + rnd(k, 3, seed) * 0.3);
     planes.push([n[0], n[1], n[2], reach]);
   }
-  return { cx, cy, cz, planes };
+  return { cx, cy, cz, planes, round: [rx, ry, rz] };
 }
 
 /** How deep (x, y, z) sits inside a crag (negative: outside) and the facet it is nearest. */
@@ -483,7 +484,8 @@ export function rockParts(rock) {
   return parts;
 }
 
-export const buildSculptedRock = (spec) => rockParts(sculptRock(spec));
+/** A scenery rock as geometry parts: cut stone in the looks that have it (rockLooks.js), voxels in any other. */
+export const buildSculptedRock = (spec) => (hasCutLook(spec.look || 'grey') ? cutRock(spec, (u, v, H) => layout(spec.shape || 'boulder', u, v, H, spec.seed ?? 1)) : rockParts(sculptRock(spec)));
 
 /* ------------------------------ dressing ------------------------------ */
 

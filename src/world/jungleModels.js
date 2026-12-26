@@ -3,7 +3,8 @@ import { greedyBuild } from '../engine/greedyMesh.js';
 import { J } from './models.js';
 import * as K from './treeKit.js';
 import { Sprout, fade, join } from './plantKit.js';
-import { buildSculptedRock, rockParts, sculptRock } from './rockSculpt.js';
+import { buildSculptedRock } from './rockSculpt.js';
+import { buildCrab, buildDriftBole, buildShellCluster, buildStarfish as oneStarfish } from './shoreModels.js';
 import { buildShips } from './jungleShips.js';
 import { buildRowboat } from './windwardModels.js';
 import { buildTribeModels, TRIBE_LODS } from './tribeModels.js';
@@ -37,9 +38,6 @@ export const LODS = {
   altar: { k: 1.79, thr: 0.3 },
   mossRocks: { k: 2.5, thr: 0.3 },
   mossBoulders: { k: 2, thr: 0.3 },
-  driftwood: { k: 2, thr: 0.25 },
-  shells: { k: 2, thr: 0.2 },
-  starfish: { k: 2, thr: 0.2 },
   beachRocks: { k: 2.5, thr: 0.3 },
   crabs: [{ k: 1.69, thr: 0.2 }, { k: 1.59, thr: 0.2 }],
   cannon: { k: 2, thr: 0.3 },
@@ -1487,161 +1485,30 @@ function mossRock(seed, size, vox, shape) {
   const w = size * rng.range(0.55, 0.75) * 2;
   const d = size * rng.range(0.5, 0.7) * 2;
   const h = size * rng.range(0.35, 0.5) * 1.9;
-  return sculptRock({ seed, shape, w, d, h, vox, look: 'jungle' });
+  return buildSculptedRock({ seed, shape, w, d, h, vox, look: 'jungle' });
 }
 
 export function buildMossRocks() {
-  return [0.9, 1.1, 1.3, 0.85].map((size, i) => rockParts(mossRock(i + 1, size, 1 / 12, ['boulder', 'split', 'cluster', 'slab'][i])));
+  return [0.9, 1.1, 1.3, 0.85].map((size, i) => mossRock(i + 1, size, 1 / 12, ['boulder', 'split', 'cluster', 'slab'][i]));
 }
 
 export function buildMossBoulders() {
-  return [2.4, 2.9].map((size, i) => {
-    const rock = mossRock(10 + i, size, 0.125, ['outcrop', 'ledges'][i]);
-    vines(rock.M, 20 + i, 4, 4, 12, 0);
-    return rockParts(rock);
-  });
+  return [2.4, 2.9].map((size, i) => mossRock(10 + i, size, 0.125, ['outcrop', 'ledges'][i]));
 }
 
 /* ---------------------------------- beach --------------------------------- */
 
-const DRIFT = [0xd8d0bc, 0xc8bea6, 0xe2dccc, 0xb0a68e];
-
-function driftwood(seed) {
-  const rng = new RNG(seed * 5 + 3);
-  const vox = 0.0625;
-  const M = new VoxelModel(60, 28, 36);
-  const col = (x, y, z) => {
-    const grain = (hash3(x, y >> 1, z, seed) > 0.8 ? 0.84 : 1) * (hash3(x >> 3, y, z, seed + 2) > 0.72 ? 0.92 : 1);
-    return J(shade(DRIFT[flo(hash3(x >> 2, y >> 1, z >> 1, seed) * 4)], grain), x, y, z, seed, 0.04);
-  };
-  const sand = (cx, cz, r) => {
-    for (let z = flo(cz - r); z < cz + r; z++) for (let x = flo(cx - r); x < cx + r; x++) if (Math.hypot(x - cx, z - cz) < r * (0.7 + hash3(x, 0, z, seed) * 0.4)) M.set(x, 0, z, J(SAND[flo(hash3(x, 1, z, seed) * 4)], x, 0, z, seed, 0.04));
-  };
-  if (seed === 1) {
-    tube(M, [6, 5, 14], [26, 6.5, 18], [52, 4.5, 14], 4, 2.6, col);
-    tube(M, [24, 6, 17], [28, 12, 16], [33, 16, 12], 1.6, 1.0, col);
-    tube(M, [38, 6, 16], [40, 9, 20], [44, 12, 24], 1.4, 0.9, col);
-    blob(M, 6, 5, 14, 5, 5, 5, col, seed, 0.6);
-    for (let i = 0; i < 4; i++) M.set(rng.int(5, 8), rng.int(1, 4), rng.int(8, 18), 0x7a6a50);
-    sand(30, 16, 16);
-  } else if (seed === 2) {
-    blob(M, 14, 9, 18, 8, 7, 8, col, seed, 0.6);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * 6.28 + rng.range(0, 1);
-      tube(M, [14, 6, 18], [14 + Math.cos(a) * 8, 3 + rng.range(0, 6), 18 + Math.sin(a) * 8], [14 + Math.cos(a) * 14, rng.range(0, 6), 18 + Math.sin(a) * 14], 2.2, 0.8, col);
-    }
-    tube(M, [14, 12, 18], [24, 14, 18], [44, 6, 18], 2.8, 1.8, col);
-    sand(28, 18, 18);
-  } else {
-    tube(M, [4, 4, 10], [20, 7, 16], [34, 5, 18], 3, 2.4, col);
-    tube(M, [34, 5, 18], [40, 4, 22], [50, 7, 26], 2.4, 1.6, col);
-    tube(M, [22, 7, 16], [26, 14, 14], [32, 20, 10], 1.6, 0.9, col);
-    tube(M, [28, 6, 17], [32, 11, 21], [36, 15, 24], 1.2, 0.7, col);
-    sand(28, 18, 17);
-  }
-  return bundle([[M, vox, 30, 0, 18]]);
-}
 
 export function buildDriftwood() {
-  return [driftwood(1), driftwood(2), driftwood(3)];
-}
-
-function sandPatch(M, cx, cz, r, seed) {
-  for (let z = flo(cz - r); z < cz + r; z++)
-    for (let x = flo(cx - r); x < cx + r; x++)
-      if (Math.hypot(x - cx, z - cz) < r * (0.75 + hash3(x, 0, z, seed) * 0.35)) M.set(x, 0, z, J(SAND[flo(hash3(x, 1, z, seed) * 4)], x, 0, z, seed, 0.04));
-}
-
-function shellCluster(seed) {
-  const rng = new RNG(seed * 7 + 1);
-  const vox = 0.03125;
-  const M = new VoxelModel(28, 10, 28);
-  const cx = 14;
-  const cz = 14;
-  sandPatch(M, cx, cz, 11, seed);
-  const conch = (x0, z0, a, sc) => {
-    for (let k = 0; k < 14; k++) {
-      const t = k / 13;
-      const r = (1 - t) * 3.4 * sc + 0.4;
-      const px = x0 + Math.cos(a) * (k * 0.55 * sc - 3);
-      const pz = z0 + Math.sin(a) * (k * 0.55 * sc - 3);
-      const stripe = k % 4 < 2;
-      blob(M, px, 1 + r * 0.7, pz, r, r * 0.8, r, (x, y, z) => J(stripe ? 0xf4d6c2 : 0xe8987a, x, y, z, seed, 0.06), seed + k, 0.1);
-    }
-    M.set(flo(x0 - Math.cos(a) * 4.5), 2, flo(z0 - Math.sin(a) * 4.5), 0xff8aa0);
-    M.set(flo(x0 - Math.cos(a) * 3.8), 2, flo(z0 - Math.sin(a) * 3.8), 0xff8aa0);
-    for (let k = 0; k < 4; k++) M.set(flo(x0 + Math.cos(a) * (6 + k * 0.4)), 2 + (k > 1 ? 1 : 0), flo(z0 + Math.sin(a) * (6 + k * 0.4)), 0xe8987a);
-  };
-  const scallop = (x0, z0, a, sc, pink) => {
-    for (let r = 1; r <= 6 * sc; r++)
-      for (let t = -1; t <= 1; t += 0.12) {
-        const ang = a + t * 1.05;
-        const x = flo(x0 + Math.cos(ang) * r);
-        const z = flo(z0 + Math.sin(ang) * r);
-        const rib = Math.abs(((t + 1) * 6) % 1 - 0.5) < 0.2;
-        M.set(x, 1 + (rib ? 1 : 0) + (r < 3 ? 1 : 0), z, J(pink ? (rib ? 0xffb0c4 : 0xf08aa6) : rib ? 0xfff0dc : 0xf4c88a, x, r, z, seed, 0.05));
-      }
-    M.box(flo(x0) - 1, 1, flo(z0) - 1, flo(x0) + 1, 2, flo(z0) + 1, 0xd8a870);
-  };
-  const clam = (x0, z0, a, sc) => {
-    blob(M, x0, 2, z0, 4 * sc, 2.2 * sc, 3 * sc, (x, y, z) => J(flo((x + z * 0.5) / 1.5) % 2 ? 0xf6ecd8 : 0xdccaa8, x, y, z, seed, 0.05), seed, 0.1);
-    blob(M, x0, 1.2, z0, 3.4 * sc, 1.2, 2.4 * sc, 0xffb0a0, seed + 3, 0.1);
-  };
-  if (seed === 1) {
-    conch(cx - 2, cz + 1, 0.4, 1.1);
-    scallop(cx + 5, cz - 5, 1.2, 1, true);
-    clam(cx - 6, cz - 5, 0, 0.7);
-  } else if (seed === 2) {
-    scallop(cx - 2, cz, 0.3, 1.1, false);
-    scallop(cx + 5, cz + 3, 2.4, 0.8, true);
-    conch(cx + 2, cz - 6, 2.0, 0.8);
-  } else {
-    clam(cx, cz, 0, 1.1);
-    clam(cx + 6, cz + 4, 1, 0.65);
-    scallop(cx - 5, cz + 4, 3.6, 0.8, true);
-    conch(cx - 4, cz - 6, 1.0, 0.7);
-  }
-  for (let i = 0; i < 6; i++) M.set(rng.int(4, 24), 1, rng.int(4, 24), J(i % 2 ? 0xfff0e0 : 0xf8b8c0, i, 1, 1, seed, 0.05));
-  return bundle([[M, vox, cx, 0, cz]]);
+  return [1, 2, 3].map(buildDriftBole);
 }
 
 export function buildShells() {
-  return [shellCluster(1), shellCluster(2), shellCluster(3)];
-}
-
-function starfish(seed) {
-  const rng = new RNG(seed * 3 + 2);
-  const vox = 0.04;
-  const M = new VoxelModel(26, 8, 26);
-  const cx = 13;
-  const cz = 13;
-  sandPatch(M, cx, cz, 11, seed);
-  const base = seed === 1 ? 0xff8a2a : 0xd8302a;
-  const dot = seed === 1 ? 0xd8302a : 0xff9a3a;
-  const rot = rng.range(0, 1);
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * 6.28 + rot;
-    for (let k = 1; k <= 9; k++) {
-      const w = k < 3 ? 2 : k < 6 ? 1.5 : 0.8;
-      const x = cx + Math.cos(a) * k;
-      const z = cz + Math.sin(a) * k;
-      const ay = 1 + (k < 3 ? 1 : 0);
-      for (let dx = -1; dx <= 1; dx++)
-        for (let dz = -1; dz <= 1; dz++) {
-          if (Math.hypot(dx, dz) > w) continue;
-          const px = flo(x + dx * 0.5 + 0.5);
-          const pz = flo(z + dz * 0.5 + 0.5);
-          M.set(px, ay, pz, J(k % 3 === 0 && dx === 0 && dz === 0 ? dot : base, px, ay, pz, seed, 0.06));
-          if (k < 5) M.set(px, ay + 1, pz, J(base, px, ay, pz, seed + 1, 0.06));
-        }
-    }
-  }
-  blob(M, cx, 2.5, cz, 2.6, 1.6, 2.6, (x, y, z) => J(dot, x, y, z, seed, 0.06), seed, 0.1);
-  return bundle([[M, vox, cx, 0, cz]]);
+  return [1, 2, 3].map(buildShellCluster);
 }
 
 export function buildStarfish() {
-  return [starfish(1), starfish(2)];
+  return [1, 2].map(oneStarfish);
 }
 
 /** A shore rock: dark sea-worn stone with a tide line, barnacles and weed at its foot. */
@@ -1656,36 +1523,8 @@ export function buildBeachRocks() {
   return [beachRock(1, 1.4, 'boulder'), beachRock(2, 1.9, 'slab'), beachRock(3, 1.1, 'cluster')];
 }
 
-function crab(seed) {
-  const vox = 0.03125;
-  const M = new VoxelModel(24, 10, 20);
-  const cx = 12;
-  const cz = 10;
-  const red = (x, y, z) => J(mix(0xd8281e, 0xff5a38, hash3(x, y, z, seed)), x, y, z, seed, 0.06);
-  blob(M, cx, 3.2, cz, 5, 2.4, 4, red, seed, 0.15);
-  blob(M, cx, 4.6, cz, 3.4, 1.2, 2.8, (x, y, z) => J(0xff6a3e, x, y, z, seed, 0.06), seed + 1, 0.1);
-  for (const sz of [-1, 1]) {
-    for (let k = 0; k < 4; k++) {
-      const x = cx - 3 + k * 2;
-      M.set(x, 2, flo(cz + sz * 5), 0xc02218);
-      M.set(x, 1, flo(cz + sz * 6), 0xc02218);
-      M.set(x + (seed === 2 ? 1 : 0), 0, flo(cz + sz * 7), 0xa01a12);
-    }
-    const ax = cx + 5;
-    for (let k = 0; k < 3; k++) M.set(ax, 3 + (seed === 1 ? k : 0), flo(cz + sz * (2 + k)), 0xe8301e);
-    const up = seed === 1;
-    const px = ax + (up ? 0 : 2);
-    const py = up ? 7 : 4;
-    M.box(px - 1, py, flo(cz + sz * 4) - 1, px + 2, py + 2, flo(cz + sz * 4) + 2, 0xf04028);
-    M.box(px + 1, py, flo(cz + sz * 4) - 1, px + 3, py + 1, flo(cz + sz * 4) + 1, 0xfff0e0);
-    M.set(cx + 4, 5, flo(cz + sz * 1.5), 0x181818);
-    M.set(cx + 4, 6, flo(cz + sz * 1.5), 0xffffff);
-  }
-  return bundle([[M, vox, cx, 0, cz]]);
-}
-
 export function buildCrabs() {
-  return [crab(1), crab(2)];
+  return [1, 2].map(buildCrab);
 }
 
 /* ------------------------------- pirate props ------------------------------ */

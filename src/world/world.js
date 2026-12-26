@@ -885,7 +885,7 @@ export class World {
       orcRack: M.buildOrcRack(1),
       orcHide: M.buildOrcHideFrame(1),
       orcBones: [1, 2].map((s) => M.buildOrcBones(s)),
-      tentFrost: M.buildTent(9, 0x9ec3e6, 0xf2ead3),
+      tentFrost: M.buildTent(9, 0x9ec3e6, 0xf2ead3, { snow: true }),
       arctic: tagArctic(buildArcticModels()),
       volcanic: tagVolcanic(buildVolcanicModels()),
       jungle: tagJungle(buildJungleModels()),

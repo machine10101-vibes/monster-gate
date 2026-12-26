@@ -66,6 +66,19 @@ export class Sprout {
     (this.fine ? this.f : this.i).push(base, base + 1, base + 2);
   }
 
+  /** A flat face with any number of corners, in order round it; one tone to a corner. */
+  poly(points, n, color, tones) {
+    const [r, g, bl] = lin(color);
+    const base = this.p.length / 3;
+    points.forEach((v, k) => {
+      this.p.push(v[0], v[1], v[2]);
+      this.n.push(n[0], n[1], n[2]);
+      this.c.push(r * tones[k], g * tones[k], bl * tones[k]);
+    });
+    const to = this.fine ? this.f : this.i;
+    for (let k = 1; k < points.length - 1; k++) to.push(base, base + k, base + k + 1);
+  }
+
   /** A box centred on (x, z) from y0 to y1, `w` by `d`, turned by `yaw` and leaning (lx, lz) at its top. Its foot is shaded. */
   add(x, z, y0, y1, w, d, color, { yaw = 0, lx = 0, lz = 0, foot = 0.62, cap = true } = {}) {
     const co = Math.cos(yaw);

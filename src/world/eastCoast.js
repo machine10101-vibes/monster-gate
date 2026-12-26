@@ -233,8 +233,11 @@ export function dressFrozenCoast(world, land, spec) {
     if (data.pathMask[i] || data.zone[i] === ZONE.WATER || dd < -8 || h > 1.6 || h < 0.5) return false;
     const [x, z] = at(lx, lz);
     if (!world.free(x, z, 1.4)) return false;
-    world.putAt(n % 3 === 0 ? pickM(A.icicleRows, n) : pickM(A.iceClusters, n), x, z, n * 1.3, 0.6 + hash2(n, 4, spec.seed) * 0.4);
-    world.circle(x, z, 0.6);
+    const row = n % 3 === 0;
+    const size = 0.6 + hash2(n, 4, spec.seed) * 0.4;
+    world.putAt(row ? pickM(A.icicleRows, n) : pickM(A.iceClusters, n), x, z, n * 1.3, size);
+    // An icicle row hangs from a ledge of rock about five metres long: all of it is solid, not only its middle.
+    for (const d of row ? [-1.8, -0.9, 0, 0.9, 1.8] : [0]) world.circle(x + Math.cos(n * 1.3) * d * size, z - Math.sin(n * 1.3) * d * size, 0.6 * (row ? size : 1));
     world.occupy(x, z, 1.4);
     return true;
   });

@@ -2,7 +2,7 @@ import { finfish } from './fishModels.js';
 import { VoxelModel, hash3, jitter, mix, shade, smoothstep } from '../engine/voxel.js';
 import { buildStump, bundle } from './models.js';
 import { greedyMesh } from '../entities/greedyMesh.js';
-import { DULL, STONE, carveCrags, cragPlanes, creaseCrags, norm, rnd, scatter, surfaceOf } from './rockSculpt.js';
+import { STONE, carveCrags, cragPlanes, creaseCrags, norm, rnd, scatter, surfaceOf } from './rockSculpt.js';
 import { METALS } from '../data/metals.js';
 import { SPECIAL_ORE_LIST } from '../data/specialOres.js';
 import { PRECIOUS_LIST } from '../data/preciousMetals.js';
@@ -13,6 +13,7 @@ import { GRAND_FLASKS } from '../data/grandGear.js';
 import { LEATHER_MODELS } from './leatherModels.js';
 import { TEXTILE_MODELS } from './textileModels.js';
 import { bottleHeight, paintPotion, potionStyle } from './potionModels.js';
+import { ORES } from './oreRocks.js';
 import { arrowVoxels, featherVoxels, headVoxels, shaftVoxels } from './arrowPartModels.js';
 
 const J = (c, x, y, z, s = 0, a = 0.07) => jitter(c, a, hash3(x, y, z, s));
@@ -32,17 +33,8 @@ function blob(m, cx, cy, cz, rx, ry, rz, color, seed, noise = 0.3) {
       }
 }
 
-// A metal's spark is a list of spark colours (for the mining effect); a rock's glint is the first of them.
-const oreLook = (look) => ({ ...look, spark: Array.isArray(look.spark) ? look.spark[0] : look.spark });
-const ORES = {
-  coal: { vein: 0x2a2a32, hi: 0x5a5a66, lo: 0x141418, patina: 0x3a3a44, spark: 0x9a9aaa },
-  ...Object.fromEntries(SPECIAL_ORE_LIST.map((ore) => [ore.id, oreLook(ore.look)])),
-  ...Object.fromEntries(METALS.filter((m) => m.oreLook).map((m) => [m.id, oreLook(m.oreLook)])),
-  ...Object.fromEntries(PRECIOUS_LIST.map((p) => [p.id, oreLook(p.look)])),
-};
-
 /* ------------------------------------------------------------------ */
-/* Ore rocks                                                           */
+/* Raw ore, as it is carried (the rocks themselves are in oreRocks.js)  */
 /* ------------------------------------------------------------------ */
 
 // The crag sculpting itself (planes, flat-lit facets, creases) lives in rockSculpt.js, shared with the scenery rocks.
@@ -110,184 +102,6 @@ function seam(M, ore, surface, c, n, off, seed) {
     if (h < 0.22) continue; // broken, not a painted line
     M.set(x, y, z, J(h > 0.82 ? ore.hi : h < 0.4 ? ore.lo : ore.vein, x, y, z, seed + 51, 0.05), h > 0.97);
   }
-}
-
-const ROCK = 46; // voxels across; at 0.043 m a rock is about two metres wide
-const ROCK_SIZE = 0.043;
-
-/**
- * An ore rock: a broken outcrop of faceted stone with lumps of raw metal bedded in its faces, a seam running
- * through it and shards of the metal driven out of the top. `depleted` leaves the worked stump: lower,
- * dull, with empty sockets where the metal was and rubble at its foot.
- */
-export function buildOreRock(kind, seed = 1, depleted = false) {
-  // Five shapes of each ore, shared by every rock that asks: the world turns each one a different way.
-  const shape = 3 + (Math.abs(seed | 0) % ROCK_SHAPES) * 2;
-  const key = `${ORES[kind] ? kind : 'iron'}:${shape}:${depleted ? 1 : 0}`;
-  if (!rockCache.has(key)) rockCache.set(key, sculptOreRock(kind, shape, depleted));
-  return rockCache.get(key);
-}
-
-const ROCK_SHAPES = 5;
-const rockCache = new Map();
-
-function sculptOreRock(kind, seed, depleted) {
-  const ore = ORES[kind] || ORES.iron;
-  const M = new VoxelModel(ROCK, 48, ROCK);
-  const mid = ROCK / 2;
-  const k = depleted ? 0.6 : 1;
-  const lean = (rnd(seed, 1, 60) - 0.5) * 3;
-  // One main mass, three shoulders leaning on it and a cap. The same crags make the full rock and its stump.
-  const crags = [
-    cragPlanes(mid, 8 * k, mid, 15.5, 15 * k, 14.5, seed * 7 + 1, 12),
-    cragPlanes(mid - 9 + lean, 5 * k, mid - 3, 9, 10 * k, 8.5, seed * 7 + 2, 9),
-    cragPlanes(mid + 9, 5.5 * k, mid + 3 - lean, 8.5, 11 * k, 8, seed * 7 + 3, 9),
-    cragPlanes(mid - 1, 4.5 * k, mid + 10, 8, 8 * k, 6.5, seed * 7 + 4, 9),
-  ];
-  if (!depleted) crags.push(cragPlanes(mid - 1 + lean, 19, mid - 1, 8.5, 8.5, 8, seed * 7 + 5, 10));
-  carveCrags(M, crags, depleted ? DULL : STONE, seed);
-  creaseCrags(M, crags, seed);
-
-  const surface = surfaceOf(M, 3);
-  const outward = ([x, y, z]) => norm(x - mid, (y - 6 * k) * 0.9 + 3, z - mid);
-  const used = [];
-  const lumps = scatter(surface, depleted ? 6 : 7 + (seed % 3), 7, seed + 20, (p) => p[1] >= 5, used);
-
-  if (depleted) {
-    // Empty sockets where the lumps were prised out, each with a scrap of ore left in the bottom.
-    for (let i = 0; i < lumps.length; i++) {
-      const [bx, by, bz] = lumps[i];
-      const r = 2.4 + rnd(i, seed, 61) * 1.2;
-      for (let dz = -4; dz <= 4; dz++) for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
-        const d = Math.hypot(dx, dy, dz);
-        const x = bx + dx, y = by + dy, z = bz + dz;
-        if (!M.inside(x, y, z) || y < 2) continue;
-        if (d <= r) M.clear(x, y, z);
-        else if (d <= r + 1.2 && M.has(x, y, z)) M.set(x, y, z, shade(M.get(x, y, z) & 0xffffff, 0.62));
-      }
-      const o = outward(lumps[i]);
-      const fx = Math.round(bx - o[0] * (r + 0.6)), fy = Math.round(by - o[1] * (r + 0.6)), fz = Math.round(bz - o[2] * (r + 0.6));
-      if (i % 2 === 0 && M.has(fx, fy, fz)) M.set(fx, fy, fz, J(ore.lo, fx, fy, fz, seed, 0.06));
-    }
-    // Pick marks: short dark scores on the faces.
-    for (const [x, y, z] of surfaceOf(M, 3)) if (hash3(x >> 2, y, z >> 2, seed + 21) > 0.9 && hash3(x, y, z, seed + 22) > 0.35) M.set(x, y, z, shade(M.get(x, y, z) & 0xffffff, 0.7));
-    // Broken stone round the foot.
-    for (let i = 0; i < 9; i++) {
-      const a = i * 0.74 + seed, r = 17 + rnd(i, seed, 62) * 4.5;
-      const rub = cragPlanes(mid + Math.cos(a) * r, 0.8, mid + Math.sin(a) * r, 2 + rnd(i, seed, 63) * 1.8, 1.6 + rnd(i, seed, 64) * 1.4, 2 + rnd(i, seed, 65) * 1.6, seed * 13 + i, 7);
-      carveCrags(M, [rub], DULL, seed + i);
-    }
-    return bundle([[M, ROCK_SIZE, mid, 0, mid]]);
-  }
-
-  // A seam or two of ore cutting through the faces.
-  const seams = 1 + (seed % 2);
-  for (let i = 0; i < seams; i++) {
-    const a = rnd(i, seed, 66) * Math.PI;
-    seam(M, ore, surface, [mid, 12, mid], norm(Math.cos(a) * 0.5, 0.75, Math.sin(a) * 0.5), (i ? 6 : -3) + rnd(i, seed, 67) * 4, seed + i * 9);
-  }
-  // Lumps of raw metal bedded in the faces.
-  lumps.forEach((p, i) => nugget(M, ore, p[0], p[1], p[2], 1.6 + rnd(i, seed, 68) * 1.4, outward(p), seed + 30 + i));
-  // Shards driven out of the top and shoulders, in clusters: one tall, one or two short beside it.
-  const roots = scatter(surface, 3 + (seed % 2), 9, seed + 40, (p) => p[1] >= 13, []);
-  roots.forEach((p, i) => {
-    const o = outward(p);
-    const tilt = (j) => norm(o[0] * 0.75 + (rnd(i, j, seed + 41) - 0.5) * 0.7, Math.max(0.55, o[1]) + 0.55, o[2] * 0.75 + (rnd(i, j, seed + 42) - 0.5) * 0.7);
-    const len = 10 + rnd(i, seed, 69) * 8;
-    shard(M, ore, p[0], p[1], p[2], tilt(0), len, 1.7 + rnd(i, seed, 70) * 0.7, seed + 50 + i);
-    const side = 1 + ((seed + i) % 2);
-    for (let j = 1; j <= side; j++) {
-      const a = rnd(i, j, seed + 43) * Math.PI * 2;
-      shard(M, ore, Math.round(p[0] + Math.cos(a) * 2.6), p[1] - 1, Math.round(p[2] + Math.sin(a) * 2.6), tilt(j), len * (0.38 + rnd(i, j, seed + 44) * 0.25), 1.3, seed + 60 + i * 3 + j);
-    }
-    // The metal shows where the shard breaks the stone.
-    nugget(M, ore, p[0], p[1] - 1, p[2], 1.9, [0, 0.3, 0], seed + 70 + i);
-  });
-  // Chips of ore and stone that have fallen at the foot.
-  for (let i = 0; i < 6; i++) {
-    const a = i * 1.07 + seed * 0.7, r = 18.5 + rnd(i, seed, 71) * 3.5;
-    const x = mid + Math.cos(a) * r, z = mid + Math.sin(a) * r;
-    const chip = cragPlanes(x, 0.8, z, 1.6 + rnd(i, seed, 72) * 1.4, 1.4 + rnd(i, seed, 73), 1.6 + rnd(i, seed, 74) * 1.2, seed * 17 + i, 7);
-    carveCrags(M, [chip], STONE, seed + i);
-    if (i % 2 === 0) nugget(M, ore, Math.round(x), 2, Math.round(z), 1.3, [0, 1, 0], seed + 80 + i, false);
-  }
-  return bundle([[M, ROCK_SIZE, mid, 0, mid]]);
-}
-
-/** Cart on a short pair of rails, heaped with copper and iron. Long axis on x. */
-export function buildMineCart(seed = 5) {
-  const M = new VoxelModel(34, 22, 22);
-  const wood = (x, y, z) => J(y % 4 === 0 ? 0x7a4c28 : 0x946036, x, y, z, seed, 0.08);
-  const iron = (x, y, z) => J(0x3b3e46, x, y, z, seed + 1, 0.06);
-  for (const z of [6, 15]) for (let x = 0; x < 34; x++) M.set(x, 1, z, iron(x, 1, z));
-  for (let x = 0; x < 34; x += 4) M.box(x, 0, 4, x + 1, 1, 18, J(0x5a3a20, x, 0, 0, seed + 7, 0.1));
-  M.box(5, 4, 5, 29, 12, 17, (x, y, z) => {
-    const inside = x > 6 && x < 28 && z > 6 && z < 16 && y > 4;
-    if (inside) return null;
-    if (y === 4 || y === 11 || x === 5 || x === 28) return iron(x, y, z);
-    return wood(x, y, z);
-  });
-  M.box(6, 4, 6, 28, 5, 16, wood);
-  for (const [cx, cz] of [[8, 3], [26, 3], [8, 18], [26, 18]]) {
-    for (let y = 1; y < 6; y++)
-      for (let x = cx - 2; x <= cx + 2; x++) {
-        const dx = x - cx;
-        const dy = y - 3;
-        if (dx * dx + dy * dy > 6) continue;
-        M.set(x, y, cz, dx === 0 && dy === 0 ? 0xb8bcc6 : iron(x, y, cz));
-        M.set(x, y, cz + (cz < 10 ? 1 : -1), iron(x, y, cz));
-      }
-  }
-  for (let x = 7; x < 28; x++)
-    for (let z = 7; z < 16; z++) {
-      const dx = (x - 17.5) / 11;
-      const dz = (z - 11) / 5;
-      const h = Math.round(5 + (1 - dx * dx - dz * dz * 0.8) * 5 + (hash3(x, z, 0, seed) - 0.5) * 2.4);
-      for (let y = 5; y < 5 + Math.max(0, h - 4); y++) {
-        const roll = hash3(x, y, z, seed + 3);
-        const cu = hash3(x >> 1, z >> 1, 0, seed + 4) > 0.5;
-        const base = roll > 0.55 ? (cu ? ORES.copper.vein : ORES.iron.vein) : roll > 0.25 ? 0x7d828b : 0x5f646d;
-        M.set(x, y + 4, z, J(base, x, y, z, seed + 5, 0.1), roll > 0.97);
-      }
-    }
-  M.box(2, 6, 9, 5, 7, 12, iron(0, 0, 0));
-  return bundle([[M, 0.0625, 17, 0, 11]]);
-}
-
-/** Timber frame over the head of the ramp. Opening faces along x; spans z. */
-export function buildMineFrame(seed = 3) {
-  const M = new VoxelModel(10, 34, 46);
-  const post = (x, y, z) => J(y % 6 === 0 ? 0x5a381d : 0x754826, x, y, z, seed, 0.08);
-  const beam = (x, y, z) => J(0x6a4226, x, y, z, seed + 1, 0.08);
-  for (const z0 of [3, 38]) {
-    M.box(2, 0, z0, 7, 28, z0 + 5, post);
-    M.box(1, 0, z0 - 1, 8, 3, z0 + 6, (x, y, z) => J(0x4a3220, x, y, z, seed + 2, 0.08));
-  }
-  M.box(1, 27, 1, 8, 31, 45, beam);
-  M.box(2, 31, 6, 7, 33, 40, (x, y, z) => J(0x7a4e2c, x, y, z, seed + 3, 0.08));
-  for (let k = 0; k < 7; k++) {
-    M.set(3, 26 - k, 8 + k, beam(3, 26 - k, 8 + k));
-    M.set(4, 26 - k, 8 + k, beam(4, 26 - k, 8 + k));
-    M.set(5, 26 - k, 8 + k, beam(5, 26 - k, 8 + k));
-    M.set(3, 26 - k, 37 - k, beam(3, 26 - k, 37 - k));
-    M.set(4, 26 - k, 37 - k, beam(4, 26 - k, 37 - k));
-    M.set(5, 26 - k, 37 - k, beam(5, 26 - k, 37 - k));
-  }
-  M.box(4, 20, 22, 6, 27, 24, 0x2f3238);
-  M.box(3, 15, 21, 7, 20, 25, (x, y, z) => (y === 15 || y === 19 ? 0xffd27a : 0xffb347), 1);
-  M.box(4, 20, 22, 6, 21, 24, 0x2f3238);
-  return bundle([[M, 0.0625, 5, 0, 23]]);
-}
-
-/** Heap of loose ore for the pit rim. */
-export function buildOrePile(seed = 7) {
-  const M = new VoxelModel(22, 12, 18);
-  blob(M, 11, 3, 9, 8, 4.4, 6.2, (x, y, z) => {
-    const r = hash3(x, y, z, seed);
-    const cu = hash3(x >> 2, z >> 2, 0, seed + 1) > 0.5;
-    return J(r > 0.6 ? (cu ? ORES.copper.vein : ORES.iron.vein) : r > 0.3 ? 0x7d828b : 0x5f646d, x, y, z, seed, 0.1);
-  }, seed, 0.5);
-  return bundle([[M, 0.0625, 11, 0, 9]]);
 }
 
 /* ------------------------------------------------------------------ */

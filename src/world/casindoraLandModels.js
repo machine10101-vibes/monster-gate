@@ -1,5 +1,6 @@
 import { VoxelModel, hash2, hash3, jitter, shade, valueNoise } from '../engine/voxel.js';
 import { bundle } from './models.js';
+import { Cutter, outline, partsOf } from './cutKit.js';
 import { buildCrag, buildDuneGrass } from './landModels.js';
 
 /**
@@ -16,31 +17,66 @@ const RED = [0xb5623a, 0x9c4c2c, 0xcf8250, 0xa8563a, 0xc07048];
  * their own rates, so its sides step in and out, and the foot spreads in what has fallen from it.
  */
 export function buildHoodoo(seed, tall = 46, wide = 8) {
-  const R = wide + 5;
-  const S = R * 2 + 2;
-  const cap = 7;
-  const M = new VoxelModel(S, tall + cap + 1, S);
+  const S = new Cutter();
+  const V = 0.125;
+  const H = tall * V;
+  const W = wide * V;
+  const sides = 11;
   const lean = (y) => [Math.sin(seed * 1.7) * y * 0.05, Math.cos(seed * 2.3) * y * 0.05];
-  for (let y = 0; y < tall + cap; y++) {
-    const [ox, oz] = lean(Math.min(y, tall));
-    const bed = Math.floor((y + valueNoise(y * 0.2, seed, 11) * 3) / 4);
-    const soft = hash2(bed, seed, 13);
-    const foot = Math.max(0, 1 - y / 9) ** 2 * 5;
-    const r = y < tall ? wide * (0.56 + soft * 0.3 + (1 - y / tall) * 0.24) + foot : wide * (0.98 + hash2(seed, 5, 17) * 0.28) - Math.max(0, y - tall - 4) * 1.5;
-    const tone = y < tall ? RED[(((bed + seed) % RED.length) + RED.length) % RED.length] : 0x7c4630;
-    for (let x = 0; x < S; x++)
-      for (let z = 0; z < S; z++) {
-        const dx = x + 0.5 - S / 2 - ox;
-        const dz = z + 0.5 - S / 2 - oz;
-        const a = Math.atan2(dz, dx);
-        // Not round: buttressed, with runnels worn down it.
-        const rr = r * (1 + Math.sin(a * 3 + seed) * 0.09 + (valueNoise(a * 2.2 + 9, (y >> 1) * 0.24, seed + 21) - 0.5) * 0.3);
-        if (Math.hypot(dx, dz) > rr) continue;
-        const low = y % 4 === 0 && y < tall;
-        M.set(x, y, z, J(shade(tone, low ? 0.84 : 1), x >> 2, y >> 1, z >> 2, seed, 0.07));
-      }
+  // Its beds, each with a thickness, a hardness and a colour of its own.
+  const beds = [];
+  for (let y = -0.2, k = 0; y < H - 0.05; k++) {
+    const h = 0.26 + hash2(k, seed, 12) * 0.4;
+    beds.push({ y, top: Math.min(H, y + h), soft: hash2(k, seed, 13), tone: RED[Math.floor(hash2(k, seed, 14) * 5)] });
+    y += h;
   }
-  return bundle([[M, 0.125, S / 2, 1.5, S / 2]]);
+  // Not round: buttressed, with runnels worn down it.
+  const runnel = Array.from({ length: sides }, (_, j) => 0.88 + hash2(j, seed, 15) * 0.26);
+  const point = (y, j, r) => {
+    const q = j % sides;
+    const a = ((q + (hash2(q, seed, 16) - 0.5) * 0.5) / sides) * 6.283;
+    const [ox, oz] = lean(Math.max(0, y));
+    return [ox + Math.cos(a) * r * runnel[q], y, oz + Math.sin(a) * r * runnel[q]];
+  };
+  const radius = (b, k) => W * (0.56 + b.soft * 0.32 + (1 - b.y / H) * 0.24) + Math.max(0, 1 - (b.y + 0.2) / 1.1) ** 2 * 0.62 + (hash2(k, seed, 17) - 0.5) * 0.04;
+  let below = null;
+  beds.forEach((b, k) => {
+    const r = radius(b, k);
+    const r1 = r * (0.93 + hash2(k, seed, 18) * 0.05);
+    for (let j = 0; j < sides; j++) {
+      const mid = ((j + 0.5) / sides) * 6.283;
+      const out = [Math.cos(mid), 0.1, Math.sin(mid)];
+      const c = shade(b.tone, 0.93 + hash2(j, k + seed * 7, 19) * 0.14);
+      const m = b.y + (b.top - b.y) * 0.24;
+      // A shadowed joint at the foot of each bed, then its face.
+      S.flat([point(b.y, j, r * 0.97), point(b.y, j + 1, r * 0.97), point(m, j + 1, r), point(m, j, r)], out, shade(c, 0.76));
+      S.flat([point(m, j, r), point(m, j + 1, r), point(b.top, j + 1, r1), point(b.top, j, r1)], out, c);
+      if (below != null && Math.abs(below - r * 0.97) > 0.01) {
+        const over = below < r * 0.97;
+        S.flat([point(b.y, j, below), point(b.y, j + 1, below), point(b.y, j + 1, r * 0.97), point(b.y, j, r * 0.97)], [0, over ? -1 : 1, 0], shade(over ? c : b.tone, over ? 0.6 : 1.1));
+      }
+    }
+    below = r1;
+  });
+  // The hard cap: two courses of dark stone, split across.
+  const [ox, oz] = lean(H);
+  const R = W * (0.98 + hash2(seed, 5, 17) * 0.28);
+  S.slab(outline(ox, oz, R * 0.92, 10, seed + 3, 0.18), H - 0.02, H + 0.36, 0x7c4630, (k) => [0x6a3a28, 0x74422e, 0x5e3424][k % 3], { bevel: 0.05, under: 0x43241a });
+  S.slab(outline(ox + 0.05, oz - 0.03, R * 1.06, 9, seed + 7, 0.24), H + 0.34, H + 0.72, 0x8c5238, (k) => [0x7c4630, 0x70402c, 0x86502f][k % 3], { bevel: 0.08, under: 0x4a281c });
+  S.lump([ox - R * 0.2, H + 0.78, oz + R * 0.16], [R * 0.5, 0.14, R * 0.42], 0x94593c, { n: 8, seed });
+  for (let k = 0; k < 5; k++) {
+    const a = k * 1.256 + seed;
+    S.lump([ox + Math.cos(a) * R * 0.72, H + 0.72, oz + Math.sin(a) * R * 0.66], [0.13, 0.06, 0.11], 0x7c4630, { n: 6, seed: k });
+  }
+  // What has come down: blocks and rubble banked at the foot.
+  for (let k = 0; k < 12; k++) {
+    const a = k * 2.399 + seed;
+    const r = W * 0.8 + 0.52 + hash2(k, seed, 20) * 0.32;
+    const s = 0.12 + hash2(k, seed, 21) * 0.17;
+    S.lump([Math.cos(a) * r, s * 0.3 - 0.14, Math.sin(a) * r], [s, s * 0.85, s * 0.9], k % 4 === 0 ? 0x7c4630 : RED[k % 5], { n: 8, seed: seed + k });
+  }
+  S.mound(0, 0, W * 0.8 + 0.92, 0.2, [0xb5623a, 0xc07048, 0xa8563a], { seed, rings: 2, sides: 12, y: -0.16 });
+  return partsOf(S);
 }
 
 /** A dwarven road stone: a squat block of granite on a plinth, bound in bronze, its mile cut in runes that still burn. */

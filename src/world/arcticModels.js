@@ -1,6 +1,8 @@
 import { VoxelModel, RNG, hash3, jitter, mix, shade } from '../engine/voxel.js';
-import { bundle, smooth, J } from './models.js';
+import { smooth, J } from './models.js';
 import { Sprout, fade, join } from './plantKit.js';
+import { Cutter, arc, lerp3, outline, partsOf } from './cutKit.js';
+import { BONES, longBone, ribCage, skull } from './boneKit.js';
 import * as K from './treeKit.js';
 import { fieldRock } from './rockSculpt.js';
 import { buildDrift } from './driftModel.js';
@@ -8,11 +10,11 @@ import { buildDrift } from './driftModel.js';
 /** Props for the four Arctic tiles: frosted pines, ice, drifts, igloos, bones and the yeti nest. */
 
 const SNOW = [0xf4f8ff, 0xe8f0fa, 0xdce8f6, 0xffffff];
-const ICE = [0xa9dcff, 0xcdeeff, 0x7fc4f0, 0xe6f9ff];
-const ICE_DEEP = 0x4f8fc8;
+/** Cut ice from its deep root to its thin edge, and the tones snow lies in. */
+const ICE_CUT = { lo: 0x5aa2dc, mid: 0x9ad4f6, hi: 0xdaf3ff };
+const SNOWS = [0xf6faff, 0xeaf2fc, 0xdfeaf8, 0xfdfeff];
 const FROST_G = [0x1c5a45, 0x24684f, 0x1d4f48, 0x2a7456];
 const snowCol = (x, y, z, s = 0) => jitter(SNOW[Math.floor(hash3(x, y, z, 700 + s) * SNOW.length)], 0.025, hash3(x, y, z, 701 + s));
-const iceCol = (x, y, z, t = 0.5, s = 0) => jitter(t > 0.8 ? ICE[3] : t > 0.45 ? ICE[1] : hash3(x, y, z, 710 + s) > 0.5 ? ICE[0] : ICE[2], 0.03, hash3(x, y, z, 711 + s));
 
 function blob(m, cx, cy, cz, rx, ry, rz, color, seed, noise = 0.35, glow = false) {
   for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z++)
@@ -199,50 +201,93 @@ export function buildFrostFlower(seed) {
 
 /* ---------------------------------- ice --------------------------------- */
 
+/** Tones along a blade of ice: deep blue at the root, clear in the middle, white at the edge. */
+function iceTone(t, k = 0) {
+  return t < 0.5 ? mix(ICE_CUT.lo, ICE_CUT.mid, Math.min(1, t * 2 + (k % 3) * 0.12)) : mix(ICE_CUT.mid, ICE_CUT.hi, (t - 0.5) * 2);
+}
+
+/** A blade of ice: `lit` ones hold light in their upper end. */
+function iceBlade(S, G, at, dir, len, r, seed, lit = false, bands = 3) {
+  const T = S.crystal(at, dir, len, r, iceTone, { seed, bands, tip: 0xeefaff });
+  // A thin inner edge, white with air, runs up one face.
+  const l = Math.hypot(dir[0], dir[1], dir[2]);
+  const f = dir.map((v) => v / l);
+  if (lit) G.prism([T[0] - f[0] * len * 0.13, T[1] - f[1] * len * 0.13, T[2] - f[2] * len * 0.13], f, len * 0.145, r * 0.3, 0xbfeaff, { sides: 4, shoulder: 0.3, tip: 0xffffff, foot: 1 });
+  return T;
+}
+
+/** A cluster of ice: leaning crystals of every size crowding out of one root, frost heaped round their feet, the tips alight. */
 export function buildIceCluster(seed, scale = 1) {
   const rng = new RNG(seed * 29 + 11);
-  const M = new VoxelModel(26, 34, 26);
-  const n = rng.int(4, 7);
+  const S = new Cutter();
+  const G = new Cutter();
+  const n = rng.int(5, 7);
   for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + rng.range(-0.4, 0.4);
-    const rad = i === 0 ? 0 : rng.range(2, 6) * scale;
-    const bx = 13 + Math.cos(a) * rad;
-    const bz = 13 + Math.sin(a) * rad;
-    const len = (i === 0 ? rng.range(17, 24) : rng.range(8, 17)) * scale;
-    const tilt = i === 0 ? 0.1 : rng.range(0.2, 0.55);
-    prism(M, bx, 0, bz, Math.cos(a) * tilt, 1, Math.sin(a) * tilt, len, (i === 0 ? 3.2 : rng.range(1.6, 2.6)) * scale, (x, y, z, t) => iceCol(x, y, z, t, seed));
+    const a = (i / n) * 6.283 + rng.range(-0.4, 0.4);
+    const rad = i === 0 ? 0 : rng.range(0.2, 0.62) * scale;
+    const len = (i === 0 ? rng.range(2.1, 2.9) : rng.range(0.9, 1.9)) * scale;
+    const tilt = i === 0 ? 0.1 : rng.range(0.25, 0.6);
+    const r = (i === 0 ? 0.4 : rng.range(0.2, 0.31)) * scale;
+    const at = [Math.cos(a) * rad, -0.05, Math.sin(a) * rad];
+    const dir = [Math.cos(a) * tilt, 1, Math.sin(a) * tilt];
+    iceBlade(S, G, at, dir, len, r, seed * 7 + i, i % 2 === 0);
+    // Young ones round its foot.
+    for (let k = 0; k < 2; k++) {
+      const b = a + (k ? 0.9 : -0.8);
+      S.crystal([at[0] + Math.cos(b) * r * 1.1, -0.04, at[2] + Math.sin(b) * r * 1.1], [Math.cos(b) * 0.7, 1, Math.sin(b) * 0.7], len * rng.range(0.18, 0.3), r * 0.38, iceTone, { sides: 5, bands: 1, seed: seed + i * 3 + k, tip: 0xf2fbff });
+    }
   }
-  blob(M, 13, 0.6, 13, 8, 1.5, 8, (x, y, z) => snowCol(x, y, z, seed), seed, 0.9);
-  return bundle([[M, 0.125, 13, 0, 13]]);
+  S.mound(0, 0, 0.98 * scale, 0.2, SNOWS, { seed, rings: 2, sides: 9 });
+  for (let k = 0; k < 4; k++) {
+    const a = k * 1.7 + seed;
+    S.lump([Math.cos(a) * 0.8 * scale, 0.05, Math.sin(a) * 0.8 * scale], [0.13, 0.1, 0.11], ICE_CUT.hi, { n: 6, seed: seed + k });
+  }
+  return partsOf(S, G);
 }
 
+/** A great spire of ice, banded and scored, with lesser blades leaning away from it and rime at its foot. */
 export function buildIceSpire(seed) {
   const rng = new RNG(seed * 41 + 13);
-  const M = new VoxelModel(34, 60, 34);
-  prism(M, 17, 0, 17, 0.08, 1, 0.05, 50, 5.4, (x, y, z, t) => iceCol(x, y, z, t * 0.8, seed));
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2 + rng.range(0, 1);
-    prism(M, 17 + Math.cos(a) * 4, 0, 17 + Math.sin(a) * 4, Math.cos(a) * 0.4, 1, Math.sin(a) * 0.4, rng.range(16, 32), rng.range(2.2, 3.4), (x, y, z, t) => iceCol(x, y, z, t, seed + 3));
+  const S = new Cutter();
+  const G = new Cutter();
+  iceBlade(S, G, [0, -0.1, 0], [0.08, 1, 0.05], 6.3, 0.7, seed, true, 7);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * 6.283 + rng.range(0, 0.9);
+    iceBlade(S, G, [Math.cos(a) * 0.5, -0.1, Math.sin(a) * 0.5], [Math.cos(a) * 0.42, 1, Math.sin(a) * 0.42], rng.range(1.7, 4), rng.range(0.26, 0.42), seed * 11 + i, i % 2 === 1, 4);
   }
-  for (let y = 4; y < 38; y += 3)
-    for (let k = 0; k < 6; k++) {
-      const x = 12 + Math.floor(hash3(y, k, seed, 6) * 10);
-      const z = 12 + Math.floor(hash3(y, k, seed, 7) * 10);
-      if (M.has(x, y, z) && !M.has(x, y, z + 1) && hash3(x, y, z, 9) > 0.6) M.set(x, y, z, ICE_DEEP);
-    }
-  blob(M, 17, 1, 17, 10, 2, 10, (x, y, z) => snowCol(x, y, z, seed), seed, 0.9);
-  return bundle([[M, 0.125, 17, 0, 17]]);
+  for (let i = 0; i < 7; i++) {
+    const a = i * 2.399 + seed;
+    S.crystal([Math.cos(a) * 0.95, -0.04, Math.sin(a) * 0.95], [Math.cos(a) * 0.8, 1, Math.sin(a) * 0.8], rng.range(0.4, 0.95), 0.14, iceTone, { sides: 5, bands: 1, seed: seed + i, tip: 0xf2fbff });
+  }
+  S.mound(0, 0, 1.45, 0.3, SNOWS, { seed, rings: 3, sides: 11 });
+  return partsOf(S, G);
 }
 
+/** A low ledge of frozen rock, undercut, a lip of snow along it and a row of icicles let down in front: thick ones and thin, a drop of light in the tip of each. */
 export function buildIcicleRow(seed) {
-  const M = new VoxelModel(40, 14, 8);
-  for (let x = 1; x < 39; x++) {
-    if (hash3(x, seed, 1, 4) < 0.28) continue;
-    const len = 2 + Math.floor(hash3(x, seed, 2, 4) * 8);
-    for (let y = 0; y < len; y++) M.set(x, 13 - y, 4, iceCol(x, y, 4, 1 - y / len, seed), y === len - 1);
+  const S = new Cutter();
+  const G = new Cutter();
+  const stone = [0x74808e, 0x667482, 0x8492a0, 0x5c6878];
+  for (let k = 0; k < 8; k++) {
+    const x = -2.2 + k * 0.63 + (hash3(k, seed, 1, 42) - 0.5) * 0.2;
+    const end = Math.min(1, Math.min(k + 1, 8 - k) * 0.42);
+    const c = stone[(k + seed) % 4];
+    S.lump([x, 0.42 * end, -0.5 - hash3(k, seed, 2, 42) * 0.12], [0.46, 0.66 * end + 0.1, 0.4], (up) => (up > 0.6 ? SNOWS[k % 4] : c), { n: 10, seed: seed * 9 + k, under: 0.75 });
+    S.lump([x + 0.1, 1.24, -0.3], [0.48, 0.32, 0.42], (up) => (up > 0.55 ? SNOWS[(k + 1) % 4] : shade(c, 1.08)), { n: 10, seed: seed * 11 + k, under: 0.7, foot: 0.7 });
+    if (k % 2) S.lump([x - 0.2, 0.06, 0.02 + hash3(k, seed, 3, 42) * 0.2], [0.17, 0.13, 0.15], stone[(k + 2) % 4], { n: 7, seed: seed + k });
   }
-  M.box(0, 13, 3, 40, 14, 6, (x, y, z) => snowCol(x, y, z, seed));
-  return bundle([[M, 0.125, 20, 0, 4]]);
+  for (let k = 0; k < 9; k++) S.lump([-2.3 + k * 0.57 + (hash3(k, seed, 1, 41) - 0.5) * 0.2, 1.6, -0.18 + (k % 2) * 0.08], [0.36, 0.11, 0.34], SNOWS[k % 4], { n: 8, seed: seed + k, under: 0.7 });
+  for (let k = 0; k < 6; k++) S.mound(-2.2 + k * 0.88, -0.5 + (k % 2) * 0.4, [0.62, 0.5], 0.16, SNOWS, { seed: seed + k, rings: 1, sides: 7 });
+  for (let x = 0; x < 26; x++) {
+    if (hash3(x, seed, 1, 4) < 0.16) continue;
+    const len = 0.22 + hash3(x, seed, 2, 4) ** 1.6 * 1;
+    const r = 0.045 + len * 0.055;
+    const px = -2.38 + x * 0.19;
+    const pz = 0.06 + (hash3(x, seed, 3, 4) - 0.5) * 0.14;
+    const tip = S.crystal([px, 1.56, pz], [0.02, -1, 0.01], len, r, (t) => mix(0xcfeaff, 0x86c6f2, t), { sides: 5, bands: 2, shoulder: 0.45, neck: 0.7, seed: seed + x, foot: 1, tip: 0xe8f8ff });
+    if (len > 0.5) G.add(tip[0], tip[2], tip[1] - 0.01, tip[1] + 0.05, 0.028, 0.028, 0xf4fcff, { foot: 1 });
+  }
+  return partsOf(S, G);
 }
 
 /* ------------------------------ rocks & drifts ---------------------------- */
@@ -257,259 +302,366 @@ export function buildSnowRock(seed, big = false) {
 }
 
 /** A snowdrift, in the snowfield's own white. */
-const DRIFT = [0xd2e2f6, 0xd8e6f8, 0xcddef4, 0xdeebfa];
-export function buildSnowMound(seed) {
-  return buildDrift(seed, (x, y, z, s) => jitter(DRIFT[Math.floor(hash3(x >> 1, y, z >> 1, 702 + s) * DRIFT.length)], 0.012, hash3(x, y, z, 703 + s)));
-}
+export const buildSnowMound = (seed) => buildDrift(seed, [0xd2e2f6, 0xd8e6f8, 0xcddef4, 0xdeebfa]);
 
+/** A way-cairn: flat stones laid one on another, no two alike, each set across the joint below, a cap of snow on the last and small stones chocking the foot. */
 export function buildCairn(seed) {
-  const M = new VoxelModel(14, 16, 14);
+  const S = new Cutter();
+  const stone = [0x74808e, 0x8b98a6, 0x667482, 0x9aa6b2, 0x7e7f86];
   let y = 0;
-  let r = 5.2;
-  while (r > 1.3 && y < 14) {
-    const h = 2 + Math.floor(hash3(y, seed, 1, 5) * 2);
-    const ox = (hash3(y, seed, 2, 5) - 0.5) * 1.2;
-    const oz = (hash3(y, seed, 3, 5) - 0.5) * 1.2;
-    blob(M, 7 + ox, y + h / 2, 7 + oz, r, h / 2 + 0.2, r * 0.9, (x, yy, z) => J(mix(0x6f7b8a, 0x9aa8b8, hash3(x, yy, z, seed)), x, yy, z, seed, 0.06), seed + y, 0.2);
-    y += h;
-    r -= 1.0;
+  for (let k = 0; k < 7; k++) {
+    const w = 0.66 - k * 0.075;
+    const h = 0.25 - k * 0.008;
+    const a = hash3(k, seed, 1, 5) * 6.283;
+    const c = stone[(k * 2 + seed) % 5];
+    S.lump([Math.cos(a) * 0.05, y + h * 0.42, Math.sin(a) * 0.05], [w, h * 0.62, w * 0.82], (up) => (up > 0.6 ? shade(c, 1.12) : c), { n: 9, seed: seed * 10 + k, turn: a, under: 0.8, foot: 0.7 });
+    if (k < 5) for (let q = 0; q < 2; q++) {
+      const b = a + 2 + q * 2.6;
+      S.lump([Math.cos(b) * w * 0.86, y + h * 0.74, Math.sin(b) * w * 0.7], [0.13, 0.055, 0.11], SNOWS[q], { n: 6, seed: seed + k + q });
+    }
+    y += h * 0.93;
   }
-  blob(M, 7, y + 0.2, 7, 2.2, 1, 2.2, (x, yy, z) => snowCol(x, yy, z, seed), seed, 0.5);
-  return bundle([[M, 0.125, 7, 0, 7]]);
+  S.lump([0, y + 0.02, 0], [0.24, 0.12, 0.22], (up) => (up > 0 ? 0xf6faff : 0xd6e4f4), { n: 8, seed, under: 0.7 });
+  for (let k = 0; k < 7; k++) {
+    const a = k * 0.9 + seed;
+    S.lump([Math.cos(a) * 0.74, 0.04, Math.sin(a) * 0.66], [0.15, 0.11, 0.13], k % 3 ? stone[(k + seed) % 5] : SNOWS[1], { n: 7, seed: seed + k * 3 });
+  }
+  return partsOf(S);
 }
 
+/** A snowman: three rolled balls, coal eyes and buttons, a carrot, twig arms with fingers, a knitted scarf and a battered hat with a sprig in its band. */
 export function buildSnowman(seed) {
-  const M = new VoxelModel(20, 34, 20);
-  const body = (x, y, z) => snowCol(x, y, z, seed);
-  blob(M, 10, 5.5, 10, 6.4, 5.6, 6.4, body, seed, 0.15);
-  blob(M, 10, 15, 10, 4.9, 4.6, 4.9, body, seed + 1, 0.15);
-  blob(M, 10, 23.5, 10, 3.8, 3.6, 3.8, body, seed + 2, 0.15);
-  M.set(9, 24, 14, 0x15161a);
-  M.set(11, 24, 14, 0x15161a);
-  for (let k = 0; k < 4; k++) M.set(10, 22, 14 + (k < 2 ? k : 1), 0xff7a1a);
-  M.set(10, 22, 15, 0xff7a1a);
-  M.set(10, 22, 16, 0xff9a3a);
-  for (const [dx, y] of [[-1, 21.2], [0, 20.6], [1, 21.2], [2, 22]]) M.set(10 + dx * 1.4, y, 14, 0x15161a);
-  M.box(6, 13, 6, 14, 15, 14, (x, y, z) => (Math.hypot(x + 0.5 - 10, z + 0.5 - 10) < 5.2 && Math.hypot(x + 0.5 - 10, z + 0.5 - 10) > 4.1 ? J(0xc8402f, x, y, z, seed, 0.05) : null));
-  M.box(12, 11, 13, 14, 15, 15, (x, y, z) => J(0xc8402f, x, y, z, seed, 0.05));
-  M.box(7, 27, 7, 13, 28, 13, (x, y, z) => J(0x2a2a34, x, y, z, seed, 0.04));
-  M.box(8, 28, 8, 12, 32, 12, (x, y, z) => J(0x2a2a34, x, y, z, seed, 0.04));
-  M.box(8, 28, 8, 12, 29, 12, (x, y, z) => J(0xc8402f, x, y, z, seed, 0.04));
-  M.line(5, 15, 10, -1, 21, 10, 0x5a3a22, 1);
-  M.line(15, 15, 10, 21, 21, 10, 0x5a3a22, 1);
-  for (const [dx, y] of [[9, 8], [9, 11]]) M.set(dx, y, 16, 0x15161a);
-  return bundle([[M, 0.1, 10, 0, 10]]);
+  const S = new Cutter();
+  const snow = (t, j) => mix(0xd4e2f4, 0xfafdff, Math.min(1, 0.35 + t * 0.7 + (j % 3) * 0.06));
+  S.ball([0, 0.52, 0], [0.66, 0.6, 0.66], snow, { rows: 6, sides: 10, seed });
+  S.ball([0, 1.44, 0], [0.5, 0.48, 0.5], snow, { rows: 6, sides: 9, seed: seed + 1 });
+  S.ball([0, 2.28, 0], [0.4, 0.4, 0.4], snow, { rows: 6, sides: 9, seed: seed + 2 });
+  S.mound(0, 0, 0.92, 0.16, SNOWS, { seed, rings: 2, sides: 10, shape: (t) => 1 - t * 0.6 });
+  // Face.
+  for (const s of [-1, 1]) S.lump([s * 0.145, 2.38, 0.365], [0.05, 0.055, 0.04], 0x1c1d22, { n: 6, seed: seed + s, under: 1 });
+  S.crystal([0, 2.27, 0.36], [0.06, -0.06, 1], 0.36, 0.062, (t) => mix(0xff7a1e, 0xffa04a, t), { sides: 6, bands: 2, seed, shoulder: 0.5, neck: 0.7, foot: 0.9 });
+  for (let k = 0; k < 5; k++) {
+    const a = (k - 2) * 0.27;
+    S.lump([Math.sin(a) * 0.38, 2.1 - Math.cos(a) * 0.04 + Math.abs(k - 2) * 0.022, Math.cos(a) * 0.36], [0.026, 0.026, 0.022], 0x1c1d22, { n: 5, seed: k, under: 1 });
+  }
+  for (let k = 0; k < 3; k++) S.lump([0, 1.66 - k * 0.2, 0.44 + (k === 1 ? 0.055 : k * 0.02)], [0.045, 0.045, 0.035], 0x24252c, { n: 6, seed: k + 3, under: 1 });
+  // Scarf: a thick turn round the neck and two fringed ends, one blown aside.
+  const wool = (t, up, k) => (k % 2 ? 0xb8362a : 0xd9543e);
+  S.tube(Array.from({ length: 11 }, (_, k) => [Math.cos(k * 0.6283) * 0.36, 1.92 + Math.sin(k * 0.6283 * 2) * 0.02, Math.sin(k * 0.6283) * 0.36]), 0.095, wool, { sides: 6, seed });
+  for (const [x, z, dx, l] of [[0.2, 0.36, 0.05, 0.62], [0.32, 0.28, 0.22, 0.46]]) {
+    S.beam([x, 1.92, z], [x + dx, 1.92 - l, z + 0.14], 0.15, 0.05, (t) => (Math.floor(t * 5) % 2 ? 0xf0dcc0 : 0xc8402f), { up: [0, 0, 1], seed, grain: 1, step: 0.13 });
+    for (let k = 0; k < 4; k++) S.add(x + dx - 0.055 + k * 0.037, z + 0.14, 1.85 - l, 1.94 - l, 0.022, 0.022, 0xf0dcc0, { foot: 0.9 });
+  }
+  // Hat.
+  const felt = (t, up) => (up > 0.5 ? 0x4a4a58 : 0x33333f);
+  S.tube([[0, 2.6, 0], [0, 2.66, 0]], 0.42, felt, { sides: 10, cap: 0x3c3c49, rough: 0.05 });
+  S.tube([[0, 2.66, 0], [0, 2.78, 0], [0.01, 2.95, 0], [0.03, 3.18, -0.01]], (t) => 0.265 + t * 0.02, (t, up, k) => (k === 0 ? 0xc8402f : 0x33333f), { sides: 10, cap: 0x44444f, rough: 0.05 });
+  for (let k = 0; k < 3; k++) S.leaf({ at: [0.2, 2.72, 0.2], yaw: 0.5 + k * 0.5, up: 1.2 - k * 0.3, down: 0.6, len: 0.2, w: [0.06, 0.07, 0.03], color: 0x3f8a4a });
+  S.lump([0.24, 2.74, 0.21], [0.035, 0.035, 0.035], 0xe8402f, { n: 6, seed: 5, under: 1 });
+  S.mound(0, 0, 0.36, 0.06, SNOWS, { seed: seed + 4, rings: 1, sides: 8, y: 2.66 });
+  // Arms.
+  for (const s of [-1, 1]) {
+    const pts = arc([s * 0.42, 1.52, 0], [s * 0.8, 1.7, 0.06], [s * 1.12, 2.08 + s * 0.05, 0.02], 4);
+    S.tube(pts, (t) => 0.042 - t * 0.016, (t, up) => (up > 0 ? 0x7a5638 : 0x553821), { sides: 5, seed, rough: 0.3 });
+    for (const [q, l] of [[0.55, 0.24], [1.1, 0.27], [1.75, 0.2]]) S.prism(pts[4], [Math.cos(q) * s, Math.sin(q), 0.2], l, 0.024, 0x6a4a30, { sides: 4, tip: 0x8a6644 });
+    S.prism(pts[2], [s * 0.4, 1, -0.3], 0.2, 0.022, 0x6a4a30, { sides: 4 });
+  }
+  return partsOf(S);
 }
 
+/** An igloo: courses of cut snow blocks leaning in to a key block, a passage of the same before the door, blue shade in the joints and firelight inside. */
 export function buildIgloo(seed) {
-  const M = new VoxelModel(44, 28, 52);
-  const R = 14;
-  const cx = 22;
-  const cz = 22;
-  for (let y = 0; y <= R; y++)
-    for (let z = 0; z < 52; z++)
-      for (let x = 0; x < 44; x++) {
-        const dx = x + 0.5 - cx;
-        const dz = z + 0.5 - cz;
-        const d = Math.sqrt(dx * dx + y * y + dz * dz);
-        if (d > R || d < R - 3.2) continue;
-        const row = Math.floor(y / 3);
-        const off = row % 2 ? 3 : 0;
-        const ang = Math.atan2(dz, dx);
-        const col = Math.floor((ang * (R - row * 0.6) + off) / 5);
-        const seam = y % 3 === 2 || Math.abs(((ang * (R - row * 0.6) + off) % 5 + 5) % 5) < 0.55;
-        let c = snowCol(x, y, z, seed);
-        if (seam) c = shade(c, 0.82);
-        if (hash3(col, row, seed, 4) > 0.86) c = shade(c, 0.92);
-        M.set(x, y, z, c);
-      }
-  const tx0 = cx - 4;
-  const tx1 = cx + 4;
-  for (let z = cz + 6; z < cz + 24; z++)
-    for (let y = 0; y < 9; y++)
-      for (let x = tx0 - 2; x < tx1 + 2; x++) {
-        const dx = x + 0.5 - cx;
-        const arch = Math.hypot(dx, y);
-        if (arch > 6.8 || arch < 3.6 + (z > cz + 20 ? 0 : 0)) continue;
-        if (y === 0 && Math.abs(dx) < 3.6) continue;
-        let c = snowCol(x, y, z, seed + 2);
-        if (y % 3 === 2 || (z + y) % 5 === 0) c = shade(c, 0.84);
-        M.set(x, y, z, c);
-      }
-  for (let z = cz + 4; z < cz + 26; z++)
-    for (let y = 0; y < 5; y++)
-      for (let x = tx0 + 1; x < tx1 - 0; x++) {
-        const dx = x + 0.5 - cx;
-        if (Math.hypot(dx, y) < 3.6 && !(y === 0 && false)) M.clear(x, y, z);
-      }
-  for (let y = 0; y < 6; y++)
-    for (let z = cz + 3; z < cz + 8; z++)
-      for (let x = cx - 4; x < cx + 4; x++) {
-        const dx = x + 0.5 - cx;
-        if (Math.hypot(dx, y) < 3.6) M.clear(x, y, z);
-      }
-  for (let y = 0; y < 5; y++)
-    for (let z = cz + 3; z < cz + 5; z++)
-      for (let x = cx - 4; x < cx + 4; x++) if (Math.hypot(x + 0.5 - cx, y) < 3.4 && !M.has(x, y, z)) M.set(x, y, z, 0x1d2430);
-  for (let x = cx - 4; x < cx + 4; x++) M.set(x, 0, cz + 6, 0xffb347, hash3(x, 0, 6, 1) > 0.5);
-  return bundle([[M, 0.125, cx, 0, cz]]);
+  const S = new Cutter();
+  const G = new Cutter();
+  const R = 1.75;
+  const at = (a, e, r) => [Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r];
+  // The dark behind the joints.
+  S.ball([0, 0, 0], R - 0.1, 0x7fa4c8, { rows: 10, sides: 14, seed: 0, rough: 0, foot: 1, from: 5 });
+  const rows = 6;
+  const block = (a0, a1, e0, e1, c, r = R) => {
+    const g = 0.022;
+    const q = [[a0 + g / Math.max(0.25, Math.cos(e0)), e0 + g], [a1 - g / Math.max(0.25, Math.cos(e0)), e0 + g], [a1 - g / Math.max(0.25, Math.cos(e1)), e1 - g], [a0 + g / Math.max(0.25, Math.cos(e1)), e1 - g]];
+    const base = q.map(([a, e]) => at(a, e, r - 0.12));
+    const top = q.map(([a, e]) => at(a + (((a0 + a1) / 2 - a) * 0.12), e + ((e0 + e1) / 2 - e) * 0.16, r));
+    const out = at((a0 + a1) / 2, (e0 + e1) / 2, 1);
+    S.flat(top, out, c);
+    for (let k = 0; k < 4; k++) {
+      const j = (k + 1) % 4;
+      const m = [0, 1, 2].map((i) => (top[k][i] + top[j][i]) / 2 - (top[0][i] + top[1][i] + top[2][i] + top[3][i]) / 4);
+      S.flat([base[k], base[j], top[j], top[k]], m, k === 2 ? 0xffffff : 0xbcd4ec);
+    }
+  };
+  for (let k = 0; k < rows; k++) {
+    const e0 = (k / rows) * 1.4;
+    const e1 = ((k + 1) / rows) * 1.4;
+    const n = Math.max(6, Math.round(Math.cos((e0 + e1) / 2) * 17));
+    for (let j = 0; j < n; j++) {
+      const a0 = ((j + (k % 2) * 0.5) / n) * 6.283;
+      const a1 = a0 + 6.283 / n;
+      const m = (a0 + a1) / 2;
+      const door = Math.cos(m - 1.5708) * Math.cos(e0) * R;
+      if (door > 0 && Math.abs(Math.cos(m)) * Math.cos(e0) * R < 0.7 && Math.sin(e0) * R < 0.72 && Math.sin(m) > 0) continue;
+      block(a0, a1, e0, e1, SNOWS[Math.floor(hash3(k, j, seed, 4) * 4)]);
+    }
+  }
+  S.mound(0, 0, 0.42, 0.1, SNOWS, { seed, rings: 1, sides: 7, y: R - 0.07, hem: 0.02 });
+  // The passage: three rings of wedge blocks.
+  const wedge = 5;
+  for (let q = 0; q < 4; q++) {
+    const z0 = 1.12 + q * 0.47;
+    const z1 = z0 + 0.45;
+    const lip = q === 3 ? 0.05 : 0;
+    for (let j = 0; j < wedge; j++) {
+      const a0 = (j / wedge) * Math.PI + 0.025;
+      const a1 = ((j + 1) / wedge) * Math.PI - 0.025;
+      const p = (a, r, z) => [Math.cos(a) * r, Math.sin(a) * r * 1.02, z];
+      const o = p((a0 + a1) / 2, 1, 0);
+      const ro = 0.86 + lip;
+      const c = SNOWS[Math.floor(hash3(q, j, seed + 3, 4) * 4)];
+      S.flat([p(a0, ro, z0), p(a1, ro, z0), p(a1, ro, z1), p(a0, ro, z1)], o, c);
+      S.flat([p(a0, 0.5, z0), p(a1, 0.5, z0), p(a1, 0.5, z1), p(a0, 0.5, z1)], [-o[0], -o[1], 0], 0x86a6c6);
+      S.flat([p(a0, 0.5, z1), p(a1, 0.5, z1), p(a1, ro, z1), p(a0, ro, z1)], [0, 0, 1], q === 3 ? 0xf4f9ff : 0xb0cae4);
+      S.flat([p(a0, ro, z0), p(a0, ro, z1), p(a0, ro - 0.1, z1), p(a0, ro - 0.1, z0)], [Math.sin(a0), -Math.cos(a0), 0], 0xbcd4ec);
+      S.flat([p(a1, ro, z0), p(a1, ro, z1), p(a1, ro - 0.1, z1), p(a1, ro - 0.1, z0)], [-Math.sin(a1), Math.cos(a1), 0], 0xbcd4ec);
+    }
+    S.tube([[0, 0, z0 - 0.03], [0, 0, z1 - 0.02]], 0.8, 0x7fa4c8, { sides: 12, rough: 0, seed: 0 });
+  }
+  // The way in: dark, with the fire's light far back in it, a fur on the floor.
+  S.flat([[-0.5, 0, 1.5], [0.5, 0, 1.5], [0.42, 0.34, 1.5], [0, 0.52, 1.5], [-0.42, 0.34, 1.5]], [0, 0, 1], 0x232c3c);
+  G.flat([[-0.3, 0.01, 1.52], [0.3, 0.01, 1.52], [0.2, 0.2, 1.52], [0, 0.3, 1.52], [-0.2, 0.2, 1.52]], [0, 0, 1], 0xff9a3a);
+  G.flat([[-0.15, 0.01, 1.53], [0.15, 0.01, 1.53], [0.06, 0.14, 1.53], [-0.07, 0.13, 1.53]], [0, 0, 1], 0xffd888);
+  S.slab(outline(0, 2.55, [0.42, 0.62], 9, seed, 0.3), 0, 0.03, 0x8a6a4c, 0x5f4632, { bevel: 0.015 });
+  // Snow banked against the foot, and the shovel left in it.
+  for (let k = 0; k < 9; k++) {
+    const a = 1.5708 + 0.75 + (k / 8) * (6.283 - 1.5);
+    S.mound(Math.cos(a) * 1.72, Math.sin(a) * 1.72, [0.42, 0.42], 0.2, SNOWS, { seed: seed + k, rings: 1, sides: 6 });
+  }
+  S.beam([1.32, 0, 1.52], [1.42, 1.05, 1.44], 0.05, 0.05, 0x7a5638, { seed, grain: 1 });
+  S.slab([[-0.13, -0.02], [0.13, -0.02], [0.13, 0.02], [-0.13, 0.02]], 0, 0.3, 0xa8b4c0, 0x8c98a6, { place: ([x, y, z]) => [1.32 + x, y - 0.02, 1.52 + z] });
+  return partsOf(S, G);
 }
 
 /* ------------------------------ bones & nest ------------------------------ */
 
-const BONE = [0xe9e1cf, 0xdcd2bb, 0xf3ecdc, 0xcdbf9f];
-const boneCol = (x, y, z, s = 0) => jitter(BONE[Math.floor(hash3(x, y, z, 740 + s) * BONE.length)], 0.03, hash3(x, y, z, 741 + s));
-
+/** What the cold left of something great: a spine and its ribs standing out of the snow, snow lying along every one. */
 export function buildRibCage(seed) {
-  const M = new VoxelModel(46, 30, 40);
-  M.line(2, 3, 20, 44, 3, 20, (x, y, z) => boneCol(x, y, z, seed), 3);
-  for (let i = 0; i < 7; i++) {
-    const x = 8 + i * 5;
-    const hh = 22 - Math.abs(i - 3) * 3.2;
-    for (let s = -1; s <= 1; s += 2) {
-      let px = x;
-      let py = 3;
-      let pz = 20;
-      for (let k = 1; k <= 14; k++) {
-        const t = k / 14;
-        const nx = x + Math.sin(t * 0.6) * 1.5;
-        const ny = 3 + Math.sin(t * Math.PI * 0.62) * hh * 0.85;
-        const nz = 20 + s * Math.sin(t * Math.PI * 0.5) * (9 - Math.abs(i - 3) * 0.8);
-        M.line(px, py, pz, nx, ny, nz, (xx, yy, zz) => boneCol(xx, yy, zz, seed), t < 0.7 ? 2 : 1);
-        px = nx;
-        py = ny;
-        pz = nz;
-      }
-    }
-  }
-  for (let z = 0; z < 40; z++)
-    for (let x = 0; x < 46; x++) for (let y = 29; y > 2; y--) if (M.has(x, y, z) && !M.has(x, y + 1, z)) { if (hash3(x, y, z, seed) > 0.55) M.set(x, y + 1, z, snowCol(x, y, z, seed)); break; }
-  return bundle([[M, 0.125, 23, 0, 20]]);
+  const S = new Cutter();
+  ribCage(S, seed, { bone: BONES.fresh, half: 2.6, tall: 2.5, wide: 1.12, y: 0.26, lying: (k) => SNOWS[k % 4] });
+  for (let k = 0; k < 5; k++) S.mound(-2.1 + k * 1.05, (hash3(k, seed, 1, 6) - 0.5) * 0.7, [0.8, 0.5], 0.22, SNOWS, { seed: seed + k, rings: 2, sides: 8 });
+  return partsOf(S);
 }
 
+/** A mammoth's tusk standing out of the ice: ringed, stained dark at the root, split near the point, snow in the crook of it. */
 export function buildTusk(seed) {
-  const M = new VoxelModel(26, 34, 14);
-  for (let k = 0; k < 30; k++) {
-    const t = k / 29;
-    const x = 4 + Math.sin(t * 1.7) * 14;
-    const y = k;
-    const r = Math.max(0.6, 2.4 * (1 - t * 0.85));
-    for (let a = -2; a <= 2; a++)
-      for (let b = -2; b <= 2; b++) if (Math.hypot(a, b) <= r) M.set(Math.round(x + a), y, 7 + b, boneCol(Math.round(x + a), y, b, seed));
-  }
-  return bundle([[M, 0.125, 5, 0, 7]]);
+  const S = new Cutter();
+  const pts = Array.from({ length: 13 }, (_, k) => {
+    const t = k / 12;
+    return [(-1 + Math.sin(t * 1.7) * 14) * 0.125, -0.1 + t * 3.85, Math.sin(t * 2.2) * 0.12];
+  });
+  const r = (t) => 0.3 * (1 - t * 0.9) + 0.012;
+  S.tube(pts, r, (t, up, k, j) => {
+    const c = t < 0.22 ? mix(0x8a7250, 0xc9b88e, t / 0.22) : mix(0xd8c9a4, 0xf6efdc, (t - 0.22) * 1.2);
+    return shade(c, (k % 3 === 0 ? 0.88 : 1.02) * (j === 2 ? 0.9 : 1));
+  }, { sides: 7, seed, rough: 0.08, foot: 0.86, capB: 0xfaf4e4 });
+  // Rings of growth, and a split.
+  for (const k of [2, 4, 5]) S.tube([pts[k], lerp3(pts[k], pts[k + 1], 0.22)], r(k / 12) * 1.07, 0xb8a47c, { sides: 7, seed, rough: 0.05 });
+  S.lying(pts.slice(8), (t) => r(0.66 + t * 0.34), (k) => SNOWS[k % 4], { thick: 0.035, seed, gap: 0.2 });
+  S.mound(-0.12, 0, 0.72, 0.28, SNOWS, { seed, rings: 2, sides: 9 });
+  for (let k = 0; k < 4; k++) S.lump([-0.12 + Math.cos(k * 1.7 + seed) * 0.5, 0.08, Math.sin(k * 1.7 + seed) * 0.45], [0.14, 0.12, 0.12], ICE_CUT.hi, { n: 6, seed: seed + k });
+  return partsOf(S);
 }
 
+/** A yeti's nest: a bowl trodden in the snow and lined with torn fur and fir, walled with blades of ice, the bones of old meals in it. */
 export function buildYetiNest(seed) {
   const rng = new RNG(seed * 61 + 5);
-  const M = new VoxelModel(70, 22, 70);
-  const c = 35;
-  const furCol = (x, y, z) => jitter([0xdcecf8, 0xb4d0e6, 0xf2f9ff, 0x9bbbd6][Math.floor(hash3(x, y, z, 21) * 4)], 0.03, hash3(x, y, z, 22));
-  for (let z = 0; z < 70; z++)
-    for (let x = 0; x < 70; x++) {
-      const d = Math.hypot(x + 0.5 - c, z + 0.5 - c);
-      const edge = hash3(x, z, seed, 5) * 3;
-      if (d > 28 + edge * 0.5) continue;
-      const lip = d > 17 ? Math.min(6, (d - 17) * 0.55) : 0;
-      const h = 2 + lip + (d > 24 ? -(d - 24) * 0.6 : 0) + hash3(x, z, seed, 6) * 1.4;
-      for (let y = 0; y < h; y++) M.set(x, y, z, y > h - 1.6 ? furCol(x, y, z) : J(0x7a8aa0, x, y, z, seed, 0.06));
-    }
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2 + rng.range(-0.15, 0.15);
-    const rad = 21 + rng.range(-1.5, 2);
-    const bx = c + Math.cos(a) * rad;
-    const bz = c + Math.sin(a) * rad;
-    prism(M, bx, 2, bz, Math.cos(a) * 0.5, 1, Math.sin(a) * 0.5, rng.range(8, 18), rng.range(1.4, 2.4), (x, y, z, t) => iceCol(x, y, z, t, seed));
+  const S = new Cutter();
+  const G = new Cutter();
+  const rings = [0, 0.9, 1.7, 2.35, 2.85, 3.25, 3.75];
+  const high = [0.3, 0.28, 0.34, 0.66, 0.98, 0.72, -0.05];
+  const sides = 22;
+  const at = (k, j) => {
+    const q = j % sides;
+    const a = ((q + (hash3(k, q, seed, 5) - 0.5) * 0.5) / sides) * 6.283;
+    const r = rings[k] * (1 + (hash3(k, q, seed, 6) - 0.5) * 0.07);
+    return [Math.cos(a) * r, high[k] * (k === 6 ? 1 : 0.86 + hash3(k, q, seed, 7) * 0.28), Math.sin(a) * r];
+  };
+  const fur = [0xdcecf8, 0xb4d0e6, 0xf2f9ff, 0x9bbbd6];
+  S.sheet(sides, 6, (i, k) => at(k, i), (i, k) => (k < 3 ? fur[Math.floor(hash3(i, k, seed, 8) * 4)] : k === 3 ? 0xe4eef8 : SNOWS[Math.floor(hash3(i, k, seed, 9) * 4)]));
+  // Tufts of fur trodden into the bowl, and fir boughs under them.
+  for (let k = 0; k < 46; k++) {
+    const a = k * 2.399;
+    const r = Math.sqrt(k / 46) * 2.35;
+    const y = r < 1.7 ? 0.29 : 0.32 + (r - 1.7) * 0.5;
+    const c = k % 6 === 5 ? 0x4a7a5c : fur[k % 4];
+    for (let q = 0; q < 3; q++) S.leaf({ at: [Math.cos(a) * r, y, Math.sin(a) * r], yaw: a * 2 + q * 2.1, up: 0.75, down: -0.4, len: rng.range(0.26, 0.42), w: [0.09, 0.1, 0.05], color: fade(shade(c, 0.86), c), point: true });
   }
-  for (let i = 0; i < 5; i++) {
-    const a = rng.range(0, Math.PI * 2);
-    const rad = rng.range(3, 12);
-    const bx = c + Math.cos(a) * rad;
-    const bz = c + Math.sin(a) * rad;
-    M.line(bx, 4, bz, bx + rng.range(-7, 7), 4, bz + rng.range(-7, 7), (x, y, z) => boneCol(x, y, z, seed), 2);
-    M.ellipsoid(bx, 5, bz, 2.4, 1.8, 2.2, (x, y, z) => boneCol(x, y, z, seed + 2));
+  for (let i = 0; i < 17; i++) {
+    const a = (i / 17) * 6.283 + rng.range(-0.12, 0.12);
+    const rad = 2.82 + rng.range(-0.15, 0.2);
+    iceBlade(S, G, [Math.cos(a) * rad, 0.4, Math.sin(a) * rad], [Math.cos(a) * 0.55, 1, Math.sin(a) * 0.55], rng.range(0.9, 2.1), rng.range(0.17, 0.3), seed * 5 + i, i % 3 === 0, 2);
+    if (i % 2) S.crystal([Math.cos(a + 0.14) * (rad + 0.1), 0.45, Math.sin(a + 0.14) * (rad + 0.1)], [Math.cos(a) * 0.9, 1, Math.sin(a) * 0.9], 0.62, 0.11, iceTone, { sides: 5, bands: 1, seed: i, tip: 0xf2fbff });
   }
-  blob(M, c, 4, c, 6, 2.4, 6, furCol, seed, 0.9);
-  return bundle([[M, 0.125, c, 0, c]]);
-}
-
-export function buildFrozenLogs(seed) {
-  const M = new VoxelModel(40, 12, 24);
-  for (let i = 0; i < 3; i++) {
-    const z0 = 4 + i * 7;
-    const len = 24 + Math.floor(hash3(i, seed, 1, 3) * 14);
-    for (let x = 0; x < len; x++)
-      for (let y = 0; y < 6; y++)
-        for (let z = 0; z < 6; z++) {
-          const d = Math.hypot(y + 0.5 - 2.8, z + 0.5 - 3);
-          if (d > 2.9) continue;
-          let c = shade(J(0x5a4535, x, y, z + z0, seed, 0.1), hash3(x, y, z, seed) > 0.7 ? 0.82 : 1);
-          if (y > 3 && hash3(x, y, z, seed + 3) > 0.25) c = snowCol(x, y, z, seed);
-          M.set(x + 1, y, z + z0, c);
-        }
-  }
-  return bundle([[M, 0.125, 20, 0, 12]]);
-}
-
-export function buildWindbreak(seed) {
-  const M = new VoxelModel(34, 22, 12);
   for (let i = 0; i < 6; i++) {
-    const x = 3 + i * 5;
-    const h = 14 + Math.floor(hash3(i, seed, 1, 3) * 6);
-    M.line(x, 0, 6, x + 1, h, 6, (xx, yy, zz) => J(0x5a4535, xx, yy, zz, seed, 0.08), 2);
+    const a = rng.range(0, 6.283);
+    const rad = rng.range(0.5, 1.6);
+    const b = rng.range(0, 6.283);
+    const l = rng.range(0.35, 0.55);
+    const c = [Math.cos(a) * rad, 0.42, Math.sin(a) * rad];
+    longBone(S, [c[0] - Math.cos(b) * l, 0.38, c[2] - Math.sin(b) * l], [c[0] + Math.cos(b) * l, 0.46, c[2] + Math.sin(b) * l], 0.075, { seed: seed + i });
   }
-  for (const y of [6, 11]) M.line(2, y, 6, 31, y + 1, 6, (x, yy, z) => J(0x6a5440, x, yy, z, seed, 0.08), 2);
-  for (let x = 2; x < 32; x++) for (let y = 3; y < 18; y++) if (M.has(x, y, 6) && !M.has(x, y + 1, 6) && hash3(x, y, 6, seed) > 0.3) M.set(x, y + 1, 6, snowCol(x, y, 6, seed));
-  return bundle([[M, 0.125, 17, 0, 6]]);
+  skull(S, [0.7, 0.62, 0.9], 0.3, 0.6, { seed, horns: 0x6a5a44, pitch: -0.1 });
+  skull(S, [-1.15, 0.58, -0.3], 0.24, -1.1, { seed: seed + 1, jaw: false });
+  return partsOf(S, G);
 }
 
-/** Ice sheet laid over a pond, a slab with cracks and frozen bubbles. */
+/** Felled logs left to the frost: barked, ring-ended, a branch stub or two, snow lying thick along them and icicles let down where they overhang. */
+export function buildFrozenLogs(seed) {
+  const S = new Cutter();
+  const bark = [0x6a5240, 0x5a4535, 0x7a6250, 0x4c3a2c];
+  for (let i = 0; i < 3; i++) {
+    const z = -0.62 + i * 0.875 * 0.82;
+    const len = 3.1 + hash3(i, seed, 1, 3) * 1.6;
+    const x0 = -2.3 + hash3(i, seed, 2, 3) * 0.4;
+    const r = 0.33 + hash3(i, seed, 4, 3) * 0.05;
+    const yaw = (hash3(i, seed, 5, 3) - 0.5) * 0.08;
+    const pts = Array.from({ length: 8 }, (_, k) => [x0 + (k / 7) * len, r * 0.86, z + (k / 7) * len * yaw]);
+    S.tube(pts, (t) => r * (1.03 - t * 0.12), (t, up, k, j) => bark[Math.floor(hash3(k, j, seed + i, 9) * 4)], { sides: 9, seed: seed + i, rough: 0.09, foot: 0.7 });
+    S.rings(pts[0], [-1, 0, 0], r * 0.99, { wood: 0xc99c68, bark: 0x4c3a2c, seed: seed + i });
+    S.rings(pts[7], [1, 0, 0], r * 0.88, { wood: 0xc99c68, bark: 0x4c3a2c, seed: seed + i + 3 });
+    S.lying(pts, (t) => r * (1.03 - t * 0.12), (k) => SNOWS[(k + i) % 4], { thick: 0.09, seed: seed + i, gap: 0.14 });
+    const q = pts[2 + i];
+    S.tube([q, [q[0] + 0.1, q[1] + 0.2, q[2] + 0.36], [q[0] + 0.16, q[1] + 0.34, q[2] + 0.5]], (t) => 0.09 - t * 0.03, bark[1], { sides: 5, seed, capB: 0xc99c68 });
+    for (let k = 0; k < 4; k++) {
+      const p = pts[1 + k];
+      const s = k % 2 ? 1 : -1;
+      if (hash3(k, i, seed, 10) > 0.35) S.prism([p[0] + 0.2, p[1] + r * 0.32, p[2] + s * r * 0.98], [0, -1, 0], 0.16 + hash3(k, i, seed, 11) * 0.16, 0.03, 0xbfe4fc, { sides: 4, shoulder: 0.2, tip: 0xffffff });
+    }
+  }
+  for (let k = 0; k < 4; k++) S.mound(-1.7 + k * 1.1, -0.75 + (k % 2) * 1.6, [0.55, 0.3], 0.14, SNOWS, { seed: seed + k, rings: 1, sides: 7 });
+  return partsOf(S);
+}
+
+/** A windbreak: pointed stakes driven in side by side, lashed to two rails, a hide laced over part of it and snow drifted against its foot. */
+export function buildWindbreak(seed) {
+  const S = new Cutter();
+  const wood = [0x6e5440, 0x5e4635, 0x7e624a];
+  for (let i = 0; i < 9; i++) {
+    const x = -1.95 + i * 0.49;
+    const h = 1.72 + hash3(i, seed, 1, 3) * 0.7;
+    const lean = (hash3(i, seed, 2, 3) - 0.5) * 0.12;
+    const r = 0.1 + hash3(i, seed, 3, 3) * 0.03;
+    const c = wood[i % 3];
+    S.tube([[x, -0.06, 0], [x + lean * 0.4, h * 0.4, 0], [x + lean, h, 0]], (t) => r * (1.05 - t * 0.16), (t, up, k, j) => shade(c, j % 2 ? 0.88 : 1.06), { sides: 6, seed: seed + i, rough: 0.14, foot: 0.9, cap: 0xc09468 });
+    S.prism([x + lean, h - 0.01, 0], [lean * 0.4, 1, 0], 0.26, r * 0.92, 0xc09468, { sides: 6, shoulder: 0.05, neck: 1, tip: 0xe0bc8c, foot: 0.95 });
+    if (i % 2) S.lump([x + lean * 0.9, h + 0.09, 0.02], [0.09, 0.05, 0.08], SNOWS[i % 4], { n: 6, seed: i });
+  }
+  for (const y of [0.72, 1.42]) {
+    const pts = [[-2.12, y - 0.02, 0.14], [-0.7, y + 0.03, 0.16], [0.7, y - 0.02, 0.15], [2.12, y + 0.05, 0.14]];
+    S.tube(pts, 0.065, (t, up) => (up > 0 ? 0x86694e : 0x5a4434), { sides: 6, seed, cap: 0xc09468 });
+    S.lying(Array.from({ length: 9 }, (_, k) => lerp3([-2.1, y, 0.14], [2.1, y + 0.03, 0.15], k / 8)), 0.066, (k) => SNOWS[k % 4], { thick: 0.045, seed: seed + y * 10, gap: 0.3 });
+    for (let i = 0; i < 9; i += 2) {
+      const x = -1.95 + i * 0.49;
+      for (const d of [-0.035, 0.035]) S.tube([[x + d - 0.09, y + 0.11, 0.1], [x + d, y + 0.02, 0.235], [x + d + 0.09, y - 0.1, 0.1]], 0.02, 0xd8c49a, { sides: 4, seed });
+    }
+  }
+  // The hide, laced at its corners.
+  const hide = (i, j) => [-1.5 + i * 0.36, 1.5 - j * 0.33 + Math.sin(i * 1.1 + seed) * 0.05 - (j === 3 ? hash3(i, seed, 4, 3) * 0.16 : 0), 0.24 + Math.sin(i * 1.9 + j) * 0.03];
+  S.sheet(4, 3, hide, (i, j) => [0x9a7654, 0x8a6848, 0xa88664][Math.floor(hash3(i, j, seed, 12) * 3)], { out: [0, 0, 1], both: true });
+  for (const [i, j] of [[0, 0], [2, 0], [4, 0], [0, 2], [4, 2]]) {
+    const p = hide(i, j);
+    S.add(p[0], p[2] + 0.01, p[1] - 0.05, p[1] + 0.05, 0.035, 0.03, 0xe8d8b0, { yaw: 0.6, foot: 1 });
+  }
+  for (let k = 0; k < 6; k++) S.mound(-1.8 + k * 0.72, -0.12 + (k % 2) * 0.16, [0.6, 0.44], 0.24 + hash3(k, seed, 5, 3) * 0.14, SNOWS, { seed: seed + k, rings: 2, sides: 8 });
+  return partsOf(S);
+}
+
+/** A floe: a thick plate of ice with a broken edge, blue in its depth and in its cracks, a smaller plate riding up on it, snow blown over. */
 export function buildIceFloe(seed, r = 7) {
-  const sz = Math.ceil(r * 2 + 4);
-  const M = new VoxelModel(sz, 4, sz);
-  const c = sz / 2;
-  for (let z = 0; z < sz; z++)
-    for (let x = 0; x < sz; x++) {
-      const d = Math.hypot(x + 0.5 - c, z + 0.5 - c);
-      if (d > r + (hash3(x, z, seed, 3) - 0.5) * 2) continue;
-      const crack = hash3(x >> 1, z >> 1, seed, 8) > 0.9;
-      M.set(x, 0, z, crack ? ICE_DEEP : iceCol(x, 0, z, hash3(x, z, seed, 9), seed));
-      if (hash3(x, z, seed, 11) > 0.93) M.set(x, 1, z, snowCol(x, 1, z, seed));
+  const S = new Cutter();
+  const R = r * 0.125;
+  const n = 10;
+  const edge = outline(0, 0, R * 1.04, n, seed, 0.3);
+  S.slab(edge, -0.12, 0.12, 0xc4e6fa, (k) => (k % 2 ? 0x7fbdea : 0x98cef2), { bevel: 0.035 });
+  // Its top in plates of slightly different ice.
+  for (let k = 0; k < n; k++) {
+    const a = edge[k];
+    const b = edge[(k + 1) % n];
+    const c = [0xd4eefc, 0xb8def6, 0xc8e8fb, 0xe2f5ff][Math.floor(hash3(k, seed, 1, 9) * 4)];
+    S.flat([[0, 0.124, 0], [a[0] * 0.9, 0.124, a[1] * 0.9], [b[0] * 0.9, 0.124, b[1] * 0.9]], [0, 1, 0], c);
+  }
+  // Cracks.
+  for (let k = 0; k < 4; k++) {
+    const a = k * 1.7 + seed;
+    let p = [Math.cos(a) * R * 0.86, Math.sin(a) * R * 0.86];
+    for (let q = 0; q < 4; q++) {
+      const b = a + Math.PI + (hash3(k, q, seed, 10) - 0.5) * 1.5;
+      const e = [p[0] + Math.cos(b) * R * 0.26, p[1] + Math.sin(b) * R * 0.26];
+      const w = 0.018 * (1 - q * 0.2);
+      const s = [-Math.sin(b) * w, Math.cos(b) * w];
+      S.flat([[p[0] - s[0], 0.129, p[1] - s[1]], [p[0] + s[0], 0.129, p[1] + s[1]], [e[0] + s[0], 0.129, e[1] + s[1]], [e[0] - s[0], 0.129, e[1] - s[1]]], [0, 1, 0], q % 2 ? 0x4f97d4 : 0x6fb2e6);
+      p = e;
     }
-  return bundle([[M, 0.125, c, 0, c]]);
+  }
+  const a = seed * 2.1;
+  const t = 0.34;
+  S.slab(outline(0, 0, R * 0.42, 7, seed + 5, 0.4), 0, 0.09, 0xe6f7ff, 0x8cc8f0, { bevel: 0.02, under: 0x5c9ed4, place: ([x, y, z]) => [Math.cos(a) * R * 0.42 + x * Math.cos(t) - y * Math.sin(t), 0.2 + x * Math.sin(t) + y, Math.sin(a) * R * 0.42 + z] });
+  for (let k = 0; k < 4; k++) {
+    const b = a + 1.4 + k * 1.25;
+    S.mound(Math.cos(b) * R * 0.52, Math.sin(b) * R * 0.52, R * (0.18 + hash3(k, seed, 2, 9) * 0.14), 0.07, SNOWS, { seed: seed + k, rings: 1, sides: 7, y: 0.125, hem: 0 });
+  }
+  return partsOf(S);
 }
 
-/** A round hole cut through the ice: dark water inside a lip of chipped ice and shaved snow. */
+/** A round hole cut through the ice: dark water in a well of blue ice, a lip of sawn and broken pieces, the slush and shavings thrown out round it. */
 export function buildIceHole(seed = 1) {
-  const n = 32;
-  const c = n / 2;
-  const M = new VoxelModel(n, 4, n);
-  for (let z = 0; z < n; z++)
-    for (let x = 0; x < n; x++) {
-      const dx = x + 0.5 - c;
-      const dz = z + 0.5 - c;
-      const d = Math.hypot(dx, dz) + (hash3(x, z, seed, 21) - 0.5) * 1.3;
-      if (d < 7) {
-        const glint = hash3(x >> 1, z >> 1, seed, 22) > 0.86;
-        M.set(x, 0, z, glint ? 0x2f78ae : hash3(x, z, seed, 23) > 0.5 ? 0x0c3a5e : 0x0a2f4e);
-      } else if (d < 8.6) {
-        M.set(x, 0, z, ICE_DEEP);
-        M.set(x, 1, z, iceCol(x, 1, z, hash3(x, z, seed, 24), seed));
-        if (hash3(x, z, seed, 25) > 0.55) M.set(x, 2, z, iceCol(x, 2, z, 0.9, seed));
-      } else if (d < 12.5) {
-        const k = hash3(x, z, seed, 26);
-        if (k > 0.38) M.set(x, 0, z, k > 0.82 ? iceCol(x, 0, z, 0.9, seed) : snowCol(x, 0, z, seed));
-        if (k > 0.78 && d < 11) M.set(x, 1, z, snowCol(x, 1, z, seed + 2));
-      }
-    }
-  for (let k = 0; k < 5; k++) {
-    const a = hash3(k, seed, 5, 27) * Math.PI * 2;
-    const r = 9.6 + hash3(k, seed, 6, 28) * 2.2;
-    const x = Math.round(c + Math.cos(a) * r);
-    const z = Math.round(c + Math.sin(a) * r);
-    M.box(x, 0, z, x + 2, 2, z + 2, (xx, yy, zz) => iceCol(xx, yy, zz, 0.7 + yy * 0.2, seed + 3));
+  const S = new Cutter();
+  const n = 14;
+  const ring = (r, y, rough = 0.06, salt = 0) => Array.from({ length: n }, (_, k) => {
+    const a = (k / n) * 6.283;
+    const w = r * (1 - rough / 2 + hash3(k, seed, salt, 21) * rough);
+    return [Math.cos(a) * w, y, Math.sin(a) * w];
+  });
+  const W = ring(0.84, 0.035, 0.05, 1);
+  S.flat(W, [0, 1, 0], 0x0c3352);
+  // Light on the water: long broken glints.
+  for (let k = 0; k < 7; k++) {
+    const a = hash3(k, seed, 2, 22) * 6.283;
+    const r = hash3(k, seed, 3, 22) * 0.55;
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    const w = 0.08 + hash3(k, seed, 4, 22) * 0.12;
+    S.flat([[x - w, 0.04, z - 0.018], [x + w, 0.04, z - 0.026], [x + w * 1.2, 0.04, z + 0.02], [x - w * 0.8, 0.04, z + 0.026]], [0, 1, 0], k % 3 ? 0x2f78ae : 0x7fc0e8);
   }
-  return bundle([[M, 0.12, c, 0, c]]);
+  const lip = ring(0.86, 0.19, 0.05, 1);
+  const out = ring(1.06, 0.2, 0.12, 2);
+  const slush = ring(1.26, 0.1, 0.12, 3);
+  const hem = ring(1.5, -0.03, 0.18, 4);
+  for (let k = 0; k < n; k++) {
+    const j = (k + 1) % n;
+    const mid = [(W[k][0] + W[j][0]) / 2, 0, (W[k][2] + W[j][2]) / 2];
+    S.flat([W[k], W[j], lip[j], lip[k]], [-mid[0], 0, -mid[2]], k % 2 ? 0x4f97d4 : 0x66acdf, [0.7, 0.7, 1.1, 1.1]);
+    S.flat([lip[k], lip[j], out[j], out[k]], [0, 1, 0], [0xcfecfd, 0xb4dcf6, 0xe4f6ff][k % 3]);
+    S.flat([out[k], out[j], slush[j], slush[k]], [mid[0], 1.6, mid[2]], SNOWS[k % 4]);
+    S.flat([slush[k], slush[j], hem[j], hem[k]], [mid[0], 4, mid[2]], SNOWS[(k + 2) % 4]);
+  }
+  // Broken plates standing in the lip, and the blocks that were sawn out.
+  for (let k = 0; k < 8; k++) {
+    const a = k * 0.785 + hash3(k, seed, 5, 27) * 0.5;
+    S.lump([Math.cos(a) * 0.99, 0.21, Math.sin(a) * 0.99], [0.15, 0.1 + hash3(k, seed, 6, 27) * 0.08, 0.1], (up) => (up > 0.4 ? 0xe8f8ff : 0x8fcaf0), { n: 7, seed: seed + k, turn: a });
+  }
+  for (let k = 0; k < 4; k++) {
+    const a = seed + k * 1.6;
+    const c = [Math.cos(a) * 1.3, 0.05, Math.sin(a) * 1.3];
+    const q = a * 2.3;
+    const s = 0.14 + (k % 2) * 0.04;
+    S.slab([[-s, -s * 0.8], [s, -s * 0.8], [s, s * 0.8], [-s, s * 0.8]], 0, 0.23, 0xe2f5ff, (i) => (i % 2 ? 0x8fcaf0 : 0xa8d8f6), { bevel: 0.02, place: ([x, y, z]) => [c[0] + x * Math.cos(q) - z * Math.sin(q), c[1] + y + x * (k % 2 ? 0.35 : 0), c[2] + x * Math.sin(q) + z * Math.cos(q)] });
+  }
+  for (let k = 0; k < 9; k++) {
+    const a = k * 2.399 + seed;
+    const r = 1.16 + hash3(k, seed, 7, 28) * 0.26;
+    S.lump([Math.cos(a) * r, 0.09, Math.sin(a) * r], [0.09, 0.06, 0.08], SNOWS[k % 4], { n: 6, seed: k });
+  }
+  return partsOf(S);
 }
 
 export function buildArcticModels() {

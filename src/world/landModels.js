@@ -1,6 +1,7 @@
 import { VoxelModel, RNG, hash2, hash3, jitter, mix, shade, valueNoise } from '../engine/voxel.js';
 import { bundle } from './models.js';
 import { PX, Sprout, fade } from './plantKit.js';
+import { Cutter, outline, partsOf } from './cutKit.js';
 import { fieldRock } from './rockSculpt.js';
 
 /**
@@ -511,104 +512,131 @@ export function buildDuneGrass(seed, tones = [0xb9a65a, 0xcfbd70, 0x9c9448]) {
   return [B.part()];
 }
 
-/** Desert glass: sand fused by lightning into leaning blades, sea green, lit from inside where they are thin. */
+/** Desert glass: sand fused by lightning into leaning blades, sea green, clear at the edge and lit from inside, beads and crusts of it melted into the sand about their feet. */
 export function buildGlassShards(seed, big = false) {
-  const S = big ? 34 : 20;
-  const H = big ? 44 : 18;
-  const M = new VoxelModel(S, H, S);
-  const n = big ? 7 : 5;
-  const c = S / 2;
+  const S = new Cutter();
+  const G = new Cutter();
+  const n = big ? 9 : 6;
+  const H = big ? 2.95 : 1.22;
+  const glass = (t, k) => mix(mix(0x2a8a80, 0x74d4be, (k % 3) * 0.3 + t * 0.4), 0xdcfff4, t * t * 0.7);
   for (let k = 0; k < n; k++) {
     const a = k * 2.399 + seed;
-    const r = k === 0 ? 0 : S * (0.14 + hash2(k, 1, seed) * 0.16);
-    const h = H * (k === 0 ? 0.94 : 0.3 + hash2(k, 2, seed) * 0.42);
-    const w = (big ? 3.1 : 2) * (k === 0 ? 1.15 : 0.7 + hash2(k, 3, seed) * 0.4);
-    const lean = k === 0 ? 0.1 : 0.32;
-    for (let y = 0; y < h; y++) {
-      const t = y / h;
-      const ww = w * (1 - t * t * 0.86);
-      const cx = c + Math.cos(a) * (r + y * lean);
-      const cz = c + Math.sin(a) * (r + y * lean);
-      for (let x = Math.floor(cx - ww - 1); x <= cx + ww + 1; x++)
-        for (let z = Math.floor(cz - ww - 1); z <= cz + ww + 1; z++) {
-          const dx = Math.abs(x + 0.5 - cx);
-          const dz = Math.abs(z + 0.5 - cz);
-          if (dx + dz > ww * 1.25 || !M.inside(x, y, z)) continue;
-          const facet = (x + 0.5 - cx) * 0.6 - (z + 0.5 - cz) * 0.4 + ww;
-          const col = mix(mix(0x2f8f86, 0x7fd8c2, Math.min(1, facet / (ww * 2 + 0.1))), 0xd8fff0, t * 0.4);
-          if (t > 0.72 && hash3(x, y, z, seed) > 0.72) M.set(x, y, z, 0xb8ffe6, true);
-          else M.set(x, y, z, J(y < 3 ? mix(col, 0xb89858, 0.6) : col, x, y, z, seed, 0.05));
-        }
-    }
+    const r = k === 0 ? 0 : (big ? 2.4 : 1.4) * (0.13 + hash2(k, 1, seed) * 0.17);
+    const h = H * (k === 0 ? 1 : 0.32 + hash2(k, 2, seed) * 0.42);
+    const w = (big ? 0.26 : 0.15) * (k === 0 ? 1.2 : 0.7 + hash2(k, 3, seed) * 0.4);
+    const lean = k === 0 ? 0.1 : 0.3 + hash2(k, 4, seed) * 0.16;
+    const f = [Math.cos(a) * lean, 1, Math.sin(a) * lean];
+    const T = S.crystal([Math.cos(a) * r, -0.04, Math.sin(a) * r], f, h, w, glass, { sides: 5, bands: big ? 4 : 3, seed: seed * 7 + k, shoulder: 0.6, neck: 0.76, flat: 0.55, tip: 0xe6fff6 });
+    // Light held in the thin of it.
+    const l = Math.hypot(f[0], 1, f[2]);
+    if (k % 2 === 0) G.prism([T[0] - (f[0] / l) * h * 0.2, T[1] - (1 / l) * h * 0.2, T[2] - (f[2] / l) * h * 0.2], f, h * 0.21, w * 0.32, 0x9affdc, { sides: 4, shoulder: 0.3, tip: 0xf2fffa, foot: 1 });
   }
-  drift(M, c, c, S * 0.46, big ? 4 : 2.6, seed, [0xd8b878, 0xe4c88c, 0xc2a468]);
-  return bundle([[M, 0.07, c, 0.8, c]]);
+  const R = big ? 1.12 : 0.66;
+  for (let k = 0; k < (big ? 10 : 6); k++) {
+    const a = k * 1.9 + seed;
+    const r = R * (0.5 + hash2(k, 5, seed) * 0.42);
+    S.lump([Math.cos(a) * r, 0.06, Math.sin(a) * r], [0.07 + hash2(k, 6, seed) * 0.06, 0.05, 0.07], k % 2 ? 0x5cb8a6 : 0x8fdcc8, { n: 6, seed: seed + k });
+  }
+  S.mound(0, 0, R, big ? 0.24 : 0.16, [0xd8b878, 0xe4c88c, 0xc2a468], { seed, rings: 2, sides: 11 });
+  return partsOf(S, G);
 }
 
-/** A long low drift with a carved lee side, lying along x: what the wind makes of open snow. */
+/** Sastrugi: a long low blade of packed snow lying along x, scooped in steps up its windward side, its crest sharp and hung over a blue shadow. */
 export function buildSastrugi(seed) {
-  const M = new VoxelModel(44, 8, 20);
-  for (let x = 0; x < 44; x++)
-    for (let z = 0; z < 20; z++) {
-      const along = Math.sin((x / 43) * Math.PI) ** 0.7;
-      const crest = 12 + Math.sin(x * 0.17 + seed) * 2.4;
-      // A long slope up to the crest, then a short undercut fall.
-      const k = z < crest ? z / crest : Math.max(0, 1 - (z - crest) / 3.2);
-      const top = Math.round(along * k * k * 6.4 + (hash2(x >> 2, z >> 1, seed) - 0.5) * 0.8);
-      for (let y = 0; y < top; y++) {
-        const lee = z >= crest - 0.5;
-        const c = lee ? 0xc4d6ee : y === top - 1 ? 0xf6fafe : 0xe6eef8;
-        M.set(x, y, z, J(c, x, y, z, seed, 0.025));
-      }
-    }
-  return bundle([[M, 0.085, 22, 0.8, 10]]);
+  const S = new Cutter();
+  const NX = 12;
+  const rows = [[-1.02, -0.04], [-0.7, 0.1], [-0.36, 0.34], [-0.08, 0.72], [0.1, 1], [0.13, 0.62], [0.24, 0.2], [0.44, -0.04]];
+  const at = (i, j) => {
+    const t = i / NX;
+    const along = Math.sin(t * Math.PI) ** 0.7;
+    const crest = 0.17 + Math.sin(t * 7.3 + seed) * 0.2;
+    const [v, h] = rows[j];
+    const y = h < 0 ? h : along * 0.52 * h * (0.86 + hash2(i, seed, 71) * 0.28) - (along < 0.02 ? 0.04 : 0);
+    return [(t - 0.5) * 3.72, y, crest + v * (0.5 + along * 0.5)];
+  };
+  S.sheet(NX, 7, at, (i, j) => (j < 4 ? [0xe6eef8, 0xeef4fb, 0xf4f8fd, 0xfbfdff][j] : j === 4 ? 0xb8cfec : j === 5 ? 0xc4d8f0 : 0xdae7f6), { out: (i, j) => (j === 4 ? [0, 0.1, 1] : [0, 1, 0]) });
+  // The scoops: short crescents cut across its back.
+  for (let k = 0; k < 6; k++) {
+    const i = 2 + Math.floor(hash2(k, seed, 72) * (NX - 4));
+    const a = at(i, 1 + (k % 2));
+    const b = at(i + 1, 1 + (k % 2));
+    const c = at(i, 2 + (k % 2));
+    const o = (p, q) => [p[0], p[1] + q, p[2]];
+    const m = [(a[0] + b[0]) / 2, (a[1] + c[1]) / 2 + 0.03, (a[2] + c[2]) / 2 + 0.05];
+    S.flat([o(a, 0.012), m, o(b, 0.012), [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.03, (a[2] + b[2]) / 2 + 0.03]], [0, 1, -0.4], 0xc8daf0);
+  }
+  return partsOf(S);
 }
 
-/** Slabs of lake ice pushed up over each other. */
+/** A pressure ridge: slabs of lake ice shoved up over one another, white on their backs, blue through their broken edges, snow lodged between them. */
 export function buildIceRidge(seed) {
-  const M = new VoxelModel(40, 17, 20);
-  for (let k = 0; k < 7; k++) {
-    const cx = 5 + k * 5 + hash2(k, 1, seed) * 2;
-    const cz = 10 + (hash2(k, 2, seed) - 0.5) * 5;
-    const tilt = 0.45 + hash2(k, 3, seed) * 0.65;
-    const w = 4 + hash2(k, 4, seed) * 3;
-    const l = 8 + hash2(k, 5, seed) * 6;
+  const S = new Cutter();
+  for (let k = 0; k < 9; k++) {
+    const cx = -1.25 + k * 0.32 + (hash2(k, 1, seed) - 0.5) * 0.16;
+    const cz = (hash2(k, 2, seed) - 0.5) * 0.34;
+    const tilt = 0.4 + hash2(k, 3, seed) * 0.62;
+    const w = 0.32 + hash2(k, 4, seed) * 0.24;
+    const l = 0.44 + hash2(k, 5, seed) * 0.34;
     const dir = k % 2 ? 1 : -1;
-    for (let u = 0; u < l; u++)
-      for (let v = -w; v <= w; v++)
-        for (let t = 0; t < 2; t++) {
-          const x = Math.round(cx + v);
-          const y = Math.round(u * tilt) + t - 1;
-          const z = Math.round(cz + dir * (u - l / 2) * 0.72);
-          if (!M.inside(x, y, z)) continue;
-          const edge = u > l - 2 || Math.abs(v) > w - 1;
-          M.set(x, y, z, J(edge ? 0xeaf8ff : t ? 0xa9d8f4 : 0x7fbce6, x, y, z, seed, 0.04));
-        }
+    const c = Math.cos(tilt);
+    const s = Math.sin(tilt);
+    const yaw = (hash2(k, 6, seed) - 0.5) * 0.9;
+    const place = ([x, y, z]) => {
+      const z1 = z * c - y * s;
+      const y1 = z * s + y * c;
+      return [cx + x * Math.cos(yaw) + z1 * dir * Math.sin(yaw), 0.16 + l * s * 0.62 + y1, cz + (-x * Math.sin(yaw) + z1 * Math.cos(yaw)) * dir];
+    };
+    S.slab(outline(0, 0, [w, l], 7, seed * 9 + k, 0.36), -0.07, 0.07, [0xe6f6ff, 0xd2ecfb, 0xf2fbff][k % 3], (q) => (q % 2 ? 0x63aade : 0x8fcaf0), { place, bevel: 0.022, under: 0x6fb0e0 });
   }
-  return bundle([[M, 0.075, 20, 0.5, 10]]);
+  for (let k = 0; k < 7; k++) {
+    const x = -1.3 + k * 0.42;
+    const z = (k % 2 ? 0.42 : -0.42) + (hash2(k, 7, seed) - 0.5) * 0.2;
+    S.mound(x, z, [0.42, 0.32], 0.17, [0xf4f8ff, 0xe6eff9, 0xdce8f6], { seed: seed + k, rings: 1, sides: 7 });
+    S.lump([x + 0.16, 0.08, z * 1.24], [0.11, 0.09, 0.1], k % 2 ? 0xa9d8f6 : 0xe4f6ff, { n: 7, seed: seed + k });
+  }
+  return partsOf(S);
 }
 
-/** A crack in the burnt ground, lying along x: a lip of cooled crust either side of what still glows. */
+/** A crack in the burnt ground, lying along x: plates of cooled crust tipped back from what still runs in it, bright at the middle and dull at the lips. */
 export function buildLavaCrack(seed) {
-  const M = new VoxelModel(42, 5, 20);
-  for (let x = 0; x < 42; x++) {
-    const ends = Math.sin(((x + 0.5) / 42) * Math.PI);
-    const mid = 10 + Math.sin(x * 0.23 + seed) * 3.2 + Math.sin(x * 0.61 + seed * 3) * 1.4;
-    const w = 0.4 + ends * (1.5 + hash2(x >> 2, 1, seed) * 1.3);
-    const lip = 1 + ends * 2.4;
-    for (let z = 0; z < 20; z++) {
-      const d = Math.abs(z + 0.5 - mid);
-      if (d < w) M.set(x, 0, z, d < w * 0.45 ? 0xffd04a : 0xff7420, true);
-      else if (d < w + lip) {
-        const top = Math.max(1, Math.round((1 - (d - w) / lip) * 3.2 + hash2(x >> 1, z >> 1, seed) * 1.2));
-        for (let y = 0; y < top; y++) {
-          const hot = d < w + 0.9 && y < 2;
-          M.set(x, y, z, J(hot ? 0x7c2c18 : y === top - 1 ? 0x47434c : 0x322f37, x, y, z, seed, 0.09));
-        }
-      }
+  const S = new Cutter();
+  const G = new Cutter();
+  const N = 14;
+  const path = Array.from({ length: N + 1 }, (_, i) => {
+    const t = i / N;
+    const ends = Math.sin(t * Math.PI) ** 0.8;
+    return { x: (t - 0.5) * 3.5, z: Math.sin(t * 9.6 + seed) * 0.27 + Math.sin(t * 25 + seed * 3) * 0.1, w: 0.02 + ends * (0.11 + hash2(i, 1, seed) * 0.11), lip: 0.05 + ends * 0.24, ends };
+  });
+  const P = (i, d, y) => [path[i].x, y, path[i].z + d];
+  const crust = [0x47434c, 0x3a363f, 0x54505a, 0x2f2c34];
+  for (let i = 0; i < N; i++) {
+    const [a, b] = [path[i], path[i + 1]];
+    G.flat([P(i, -a.w, 0.02), P(i + 1, -b.w, 0.02), P(i + 1, b.w, 0.02), P(i, a.w, 0.02)], [0, 1, 0], [0xff6a1a, 0xf0540f, 0xff7a24][i % 3]);
+    G.flat([P(i, -a.w * 0.42, 0.026), P(i + 1, -b.w * 0.42, 0.026), P(i + 1, b.w * 0.42, 0.026), P(i, a.w * 0.42, 0.026)], [0, 1, 0], i % 2 ? 0xffd25a : 0xffb236);
+    for (const s of [-1, 1]) {
+      const ha = 0.05 + a.ends * (0.1 + hash2(i, s, seed) * 0.12);
+      const hb = 0.05 + b.ends * (0.1 + hash2(i, s, seed) * 0.12);
+      // The wall, still red; the plate leaning back from it; its broken outer edge.
+      S.flat([P(i, s * a.w, 0.0), P(i + 1, s * b.w, 0.0), P(i + 1, s * (b.w + 0.03), hb), P(i, s * (a.w + 0.03), ha)], [0, 0.2, -s], 0x9a3418, [1.3, 1.3, 0.7, 0.7]);
+      const c = crust[Math.floor(hash2(i, s + 5, seed) * 4)];
+      S.flat([P(i, s * (a.w + 0.03), ha), P(i + 1, s * (b.w + 0.03), hb), P(i + 1, s * (b.w + b.lip), hb * 0.52), P(i, s * (a.w + a.lip), ha * 0.52)], [0, 1, 0], c);
+      S.flat([P(i, s * (a.w + a.lip), ha * 0.52), P(i + 1, s * (b.w + b.lip), hb * 0.52), P(i + 1, s * (b.w + b.lip * 1.9), -0.03), P(i, s * (a.w + a.lip * 1.9), -0.03)], [0, 1, s], shade(c, 0.84));
+      S.flat([P(i, s * (a.w + 0.03), ha), P(i, s * (a.w + a.lip), ha * 0.52), P(i, s * (a.w + a.lip), 0)], [-1, 0, 0], shade(c, 0.7));
     }
   }
-  return bundle([[M, 0.085, 21, 0.35, 10]]);
+  // Loose plates and clinker, and threads of heat running off to the sides.
+  for (let k = 0; k < 9; k++) {
+    const i = 1 + Math.floor(hash2(k, 9, seed) * (N - 2));
+    const s = k % 2 ? 1 : -1;
+    const q = path[i];
+    S.lump(P(i, s * (q.w + q.lip * (0.9 + hash2(k, 8, seed) * 0.8)), 0.06), [0.13, 0.07, 0.1], crust[k % 4], { n: 7, seed: seed + k, turn: k });
+    if (k < 4) {
+      const p = P(i, s * (q.w + 0.05), 0.135);
+      const e = [p[0] + (k % 2 ? 0.12 : -0.1), 0.05, p[2] + s * 0.3];
+      G.flat([[p[0] - 0.018, p[1], p[2]], [p[0] + 0.018, p[1], p[2]], e], [0, 1, 0], 0xff7a24);
+    }
+  }
+  return partsOf(S, G);
 }
 
 /** A crag of living rock with turf and moss on its ledges, four to seven metres across. */

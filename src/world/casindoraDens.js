@@ -13,7 +13,7 @@ import { hash3 } from '../engine/voxel.js';
 import { buildTerrainMeshes } from './terrain.js';
 import { placeRuneGate } from './runeGate.js';
 import { buildTorch } from './models.js';
-import { buildOreRock } from './gatherModels.js';
+import { buildOreRock } from './oreRocks.js';
 import { casindoraModels } from './casindoraModels.js';
 import { casindoraTownModels } from './casindoraTownModels.js';
 import { CAS_DENS, planDen, denNoise, denPosts, deepMineOres } from '../data/casindoraDens.js';

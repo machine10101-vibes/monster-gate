@@ -1,35 +1,45 @@
-import { VoxelModel, hash2, hash3, clamp, valueNoise } from '../engine/voxel.js';
-import { bundle } from './models.js';
+import { clamp, hash2, shade, valueNoise } from '../engine/voxel.js';
+import { Cutter, partsOf } from './cutKit.js';
 
 /**
  * A drift the wind has laid: a low crescent with a long slope to windward and a short one to leeward, its horns
- * trailing off downwind. It is coloured as the ground it lies on, and its hem is broken into single voxels that
- * thin out, so it reads as a swell of that ground and not as a disc set down on it.
+ * trailing off downwind. It is coloured as the ground it lies on, its crest a shade brighter and its lee in shadow, and
+ * its hem runs out below the surface, so it reads as a swell of that ground and not as a disc set down on it.
  */
-export function buildDrift(seed, colour, spark = null) {
-  const SX = 44;
-  const SZ = 28;
-  const M = new VoxelModel(SX, 4, SZ);
-  const cx = SX / 2;
-  const long = 15 + hash2(seed, 1, 61) * 5;
-  const wide = 6.5 + hash2(seed, 2, 61) * 3;
-  const tall = 2.1 + hash2(seed, 3, 61) * 1.1;
-  const bend = 4 + hash2(seed, 4, 61) * 4;
-  for (let z = 0; z < SZ; z++) {
-    for (let x = 0; x < SX; x++) {
-      const u = (x + 0.5 - cx) / long;
-      // The crest curls downwind towards its ends.
-      const crest = SZ * 0.4 + u * u * bend + (valueNoise(x * 0.16, seed * 7, 6101) - 0.5) * 3;
-      const v = z + 0.5 - crest;
-      const body = Math.max(0, 1 - u * u);
-      const slope = v < 0 ? 1 + v / (wide * (0.5 + body * 0.5)) : 1 - v / (wide * 0.62 * (0.4 + body * 0.6));
-      const h = tall * body ** 0.85 * clamp(slope, 0, 1) + (valueNoise(x * 0.3, z * 0.3, 6103 + seed) - 0.5) * 0.7;
-      if (body <= 0 || slope <= 0) continue;
-      if (h < 0.75 && hash2(x, z, 6105 + seed) > h * 1.25) continue;
-      const top = clamp(Math.round(h), 1, 4);
-      for (let y = 0; y < top; y++) M.set(x, y, z, colour(x, y, z, seed));
-      if (spark && top === 1 && hash3(x, 0, z, seed + 9) > 0.99) M.set(x, 0, z, spark, true);
-    }
+export function buildDrift(seed, tones, spark = null) {
+  const S = new Cutter();
+  const G = new Cutter();
+  const long = 1.9 + hash2(seed, 1, 61) * 0.6;
+  const wide = 0.85 + hash2(seed, 2, 61) * 0.36;
+  const tall = 0.27 + hash2(seed, 3, 61) * 0.13;
+  const bend = 0.5 + hash2(seed, 4, 61) * 0.5;
+  const NX = 14;
+  // Across the crest: windward hem, two steps up, the crest, the lee and its hem.
+  const rows = [[-1, -0.06], [-0.62, 0.36], [-0.28, 0.8], [0, 1], [0.24, 0.46], [0.5, -0.06]];
+  const at = (i, j) => {
+    const u = (i / NX) * 2 - 1;
+    const body = Math.max(0, 1 - u * u);
+    const [v, h] = rows[j];
+    const w = wide * (0.28 + body * 0.72) * (0.9 + valueNoise(i * 0.9, j * 1.3, seed + 6103) * 0.25);
+    const crest = u * u * bend + (valueNoise(i * 0.55, seed * 7, 6101) - 0.5) * 0.36 - 0.2;
+    const y = h < 0 ? h : tall * body ** 0.8 * h * (0.86 + valueNoise(i * 0.8, j, seed + 6107) * 0.28) - (body <= 0 ? 0.06 : 0);
+    return [u * long, y, crest + v * w];
+  };
+  S.sheet(NX, 5, at, (i, j) => shade(tones[Math.floor(hash2(i, j, seed + 6109) * tones.length) % tones.length], [1, 1.01, 1.04, 0.93, 0.95][j]));
+  // Ripples the last wind left on the long slope.
+  for (let k = 0; k < 5; k++) {
+    const i = 3 + k * 1.8;
+    const a = at(Math.floor(i), 1);
+    const b = at(Math.floor(i) + 1, 1);
+    const c = at(Math.floor(i), 2);
+    const l = clamp(0.3 + hash2(k, seed, 6111) * 0.5, 0, 0.8);
+    const p = (q) => [a[0] + (b[0] - a[0]) * q + (c[0] - a[0]) * l, a[1] + (b[1] - a[1]) * q + (c[1] - a[1]) * l + 0.012, a[2] + (b[2] - a[2]) * q + (c[2] - a[2]) * l];
+    const [m, n] = [p(0.05), p(0.95)];
+    S.flat([m, [(m[0] + n[0]) / 2, (m[1] + n[1]) / 2 + 0.008, (m[2] + n[2]) / 2 - 0.03], n, [(m[0] + n[0]) / 2, (m[1] + n[1]) / 2, (m[2] + n[2]) / 2 + 0.02]], [0, 1, 0], shade(tones[0], 1.06));
   }
-  return bundle([[M, 0.125, cx, 0, SZ / 2]]);
+  if (spark) for (let k = 0; k < 2; k++) {
+    const p = at(4 + Math.floor(hash2(k, seed, 6113) * 6), k ? 1 : 4);
+    G.lump([p[0], p[1] + 0.015, p[2]], [0.045, 0.03, 0.04], spark, { n: 5, seed: seed + k, foot: 1 });
+  }
+  return partsOf(S, G);
 }

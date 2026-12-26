@@ -1,5 +1,7 @@
 import { VoxelModel, RNG, hash3, jitter, mix, shade } from '../engine/voxel.js';
 import { bundle, smooth } from './models.js';
+import { Cutter, lerp3, outline, partsOf } from './cutKit.js';
+import { BONES, longBone, ribCage, skull } from './boneKit.js';
 import { Sprout, fade, join } from './plantKit.js';
 import * as K from './treeKit.js';
 import { fieldRock } from './rockSculpt.js';
@@ -36,27 +38,6 @@ export function blob(m, cx, cy, cz, rx, ry, rz, color, seed, noise = 0.35, glow 
           if (c !== null && c !== undefined) m.set(x, y, z, c, glow);
         }
       }
-}
-
-function shard(m, bx, by, bz, dx, dy, dz, len, r0, colorFn, glowTip = false) {
-  const n = Math.hypot(dx, dy, dz) || 1;
-  for (let k = 0; k <= len; k++) {
-    const t = k / len;
-    const r = Math.max(0.5, r0 * (1 - t * 0.95));
-    const cx = bx + (dx / n) * k;
-    const cy = by + (dy / n) * k;
-    const cz = bz + (dz / n) * k;
-    const R = Math.ceil(r);
-    for (let a = -R; a <= R; a++)
-      for (let c = -R; c <= R; c++) {
-        if (Math.hypot(a, c) > r + 0.2) continue;
-        const x = Math.round(cx + a);
-        const y = Math.round(cy);
-        const z = Math.round(cz + c);
-        const tip = glowTip && t > 0.9;
-        m.set(x, y, z, tip ? 0xff7a2a : colorFn(x, y, z, t), tip);
-      }
-  }
 }
 
 /* -------------------------------- trees -------------------------------- */
@@ -154,23 +135,32 @@ export function buildEmberBloom(seed) {
 
 /* ---------------------------- stone and glass ---------------------------- */
 
+/** Obsidian: a black blade of glass and the splinters that broke round it, violet where the light catches a face, fire still in the cracks at its root. */
 export function buildObsidianSpire(seed) {
   const rng = new RNG(seed * 41 + 13);
-  const M = new VoxelModel(40, 70, 40);
-  const col = (x, y, z, t) => (hash3(x, y, z, seed + 8) > 0.93 ? 0x5a4a8a : obsidian(x, y, z, seed));
-  shard(M, 20, 0, 20, 0.07, 1, 0.05, 58, 6, col);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + rng.range(0, 1);
-    shard(M, 20 + Math.cos(a) * 5, 0, 20 + Math.sin(a) * 5, Math.cos(a) * 0.45, 1, Math.sin(a) * 0.45, rng.range(18, 38), rng.range(2.4, 3.8), col);
+  const S = new Cutter();
+  const G = new Cutter();
+  const glass = (t, k) => mix(k % 3 === 0 ? 0x4c4270 : k % 3 === 1 ? 0x1b1826 : 0x2f2a46, 0x5a4e86, t * t * 0.4);
+  const blade = (at, dir, len, r, s) => S.crystal(at, dir, len, r, glass, { sides: 5, bands: 4, seed: s, shoulder: 0.58, neck: 0.74, flat: 0.62, foot: 0.8, tip: 0x5c4f8e });
+  blade([0, -0.1, 0], [0.07, 1, 0.05], 7.3, 0.82, seed);
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * 6.283 + rng.range(0, 0.8);
+    blade([Math.cos(a) * 0.6, -0.1, Math.sin(a) * 0.6], [Math.cos(a) * 0.46, 1, Math.sin(a) * 0.46], rng.range(2.1, 4.7), rng.range(0.32, 0.48), seed * 7 + i);
   }
-  for (let y = 3; y < 40; y += 4)
-    for (let k = 0; k < 4; k++) {
-      const x = 15 + Math.floor(hash3(y, k, seed, 6) * 10);
-      const z = 15 + Math.floor(hash3(y, k, seed, 7) * 10);
-      if (M.has(x, y, z) && !M.has(x, y, z + 1) && hash3(x, y, z, 9) > 0.5) M.set(x, y, z + 1, 0xff6a1a, true);
-    }
-  blob(M, 20, 1, 20, 11, 2, 11, (x, y, z) => basalt(x, y, z, seed), seed, 0.9);
-  return bundle([[M, 0.125, 20, 0, 20]]);
+  for (let i = 0; i < 8; i++) {
+    const a = i * 0.785 + rng.range(0, 0.5);
+    const r = rng.range(0.95, 1.3);
+    S.crystal([Math.cos(a) * r, -0.05, Math.sin(a) * r], [Math.cos(a) * 0.9, 1, Math.sin(a) * 0.9], rng.range(0.4, 1.1), 0.15, glass, { sides: 4, bands: 1, seed: seed + i, flat: 0.6, tip: 0x5c4f8e });
+    S.lump([Math.cos(a + 0.4) * r, 0.05, Math.sin(a + 0.4) * r], [0.2, 0.14, 0.17], i % 2 ? 0x3a3a44 : 0x2a2a32, { n: 7, seed: seed + i });
+  }
+  // Fire in the joints of its root.
+  for (let i = 0; i < 9; i++) {
+    const a = i * 0.7 + seed;
+    const r = 0.86 + (i % 3) * 0.1;
+    G.prism([Math.cos(a) * r, 0.06, Math.sin(a) * r], [Math.cos(a + 1.5), 0.3, Math.sin(a + 1.5)], 0.24, 0.035, i % 2 ? 0xff5a14 : 0xff9a30, { sides: 4, shoulder: 0.5, tip: 0xffd060, foot: 1 });
+  }
+  S.mound(0, 0, 1.42, 0.26, [0x2c2c34, 0x3a3a42, 0x24242b, 0x44444c], { seed, rings: 3, sides: 12 });
+  return partsOf(S, G);
 }
 
 /** A basalt rock, or with `big` an outcrop: black faceted stone or columns, ash on top, a crack still glowing. */
@@ -183,84 +173,122 @@ export function buildBasaltRock(seed, big = false) {
 }
 
 /** Ash the wind has heaped, in the grey of the ashfield, with an ember or two still alive at its hem. */
-const DRIFT = [0x53555e, 0x585a63, 0x4f5159, 0x5d5f68];
-export function buildAshMound(seed) {
-  return buildDrift(seed, (x, y, z, s) => jitter(DRIFT[Math.floor(hash3(x >> 1, y, z >> 1, 912 + s) * DRIFT.length)], 0.02, hash3(x, y, z, 913 + s)), 0xe04a0a);
-}
+const ASHES = [0x53555e, 0x585a63, 0x4f5159, 0x5d5f68];
+export const buildAshMound = (seed) => buildDrift(seed, ASHES, 0xe04a0a);
 
+/** A magma vent: a cone of welded cinder with a broken lip, lava standing in its throat and running down its flanks in cooling threads. */
 export function buildMagmaVent(seed) {
-  const M = new VoxelModel(34, 24, 34);
-  const c = 17;
-  for (let y = 0; y < 12; y++) {
-    const r = 11 - y * 0.62;
-    for (let z = 0; z < 34; z++)
-      for (let x = 0; x < 34; x++) {
-        const d = Math.hypot(x + 0.5 - c, z + 0.5 - c) + (hash3(x, y, z, seed) - 0.5) * 1.4;
-        if (d <= r && d >= r - 4.4 - (y < 3 ? 6 : 0)) M.set(x, y, z, hash3(x, y, z, seed + 1) > 0.9 ? 0x4a3a34 : basalt(x, y, z, seed));
-      }
-  }
-  M.box(c - 3, 10, c - 3, c + 3, 11, c + 3, (x, y, z) => lava(x, y, z, seed), true);
-  M.box(c - 2, 11, c - 2, c + 2, 12, c + 2, 0xffd060, true);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    const x = Math.round(c + Math.cos(a) * 7);
-    const z = Math.round(c + Math.sin(a) * 7);
-    for (let y = 8; y >= 0; y--) if (M.has(x, y, z)) { if (hash3(x, y, z, seed) > 0.4) M.set(x, y, z, 0xff6a1a, true); break; }
-  }
-  return bundle([[M, 0.125, c, 0, c]]);
-}
-
-export function buildCharredLogs(seed) {
-  const M = new VoxelModel(34, 14, 24);
-  for (let i = 0; i < 3; i++) {
-    const z = 5 + i * 6;
-    const y = i === 1 ? 6 : 2;
-    const len = 20 + Math.floor(hash3(i, seed, 1, 5) * 10);
-    const x0 = 3 + Math.floor(hash3(i, seed, 2, 5) * 6);
-    M.line(x0, y, z, x0 + len, y, z + (i - 1) * 2, (x, yy, zz) => charred(x, yy, zz, seed), 4);
-    M.set(x0 + len, y, z + (i - 1) * 2, 0xff5a14, true);
-  }
-  return bundle([[M, 0.125, 17, 0, 12]]);
-}
-
-export function buildBoneRibs(seed) {
-  const M = new VoxelModel(46, 30, 40);
-  M.line(2, 3, 20, 44, 3, 20, (x, y, z) => bone(x, y, z, seed), 3);
-  for (let i = 0; i < 7; i++) {
-    const x = 8 + i * 5;
-    const hh = 22 - Math.abs(i - 3) * 3.2;
-    for (let s = -1; s <= 1; s += 2) {
-      let px = x;
-      let py = 3;
-      let pz = 20;
-      for (let k = 1; k <= 14; k++) {
-        const t = k / 14;
-        const nx = x + Math.sin(t * 0.6) * 1.5;
-        const ny = 3 + Math.sin(t * Math.PI * 0.62) * hh * 0.85;
-        const nz = 20 + s * Math.sin(t * Math.PI * 0.5) * (9 - Math.abs(i - 3) * 0.8);
-        M.line(px, py, pz, nx, ny, nz, (xx, yy, zz) => bone(xx, yy, zz, seed), t < 0.7 ? 2 : 1);
-        px = nx;
-        py = ny;
-        pz = nz;
-      }
+  const S = new Cutter();
+  const G = new Cutter();
+  const sides = 14;
+  const rings = [[0.42, 1.12], [0.62, 1.46], [0.86, 1.4], [1.06, 0.92], [1.34, 0.42], [1.85, -0.05]];
+  const at = (k, j) => {
+    const q = ((j % sides) + sides) % sides;
+    const a = ((q + (hash3(k, q, seed, 5) - 0.5) * 0.4) / sides) * 6.283;
+    const r = rings[k][0] * (1 + (hash3(k, q, seed, 6) - 0.5) * 0.16);
+    const lip = k === 1 || k === 2 ? (hash3(q >> 1, seed, 1, 7) - 0.5) * 0.3 : 0;
+    return [Math.cos(a) * r, rings[k][1] + lip * (k === 5 ? 0 : 1), Math.sin(a) * r];
+  };
+  const stone = [0x35333b, 0x2a2930, 0x44424c, 0x4a3a34];
+  const runs = [seed % sides, (seed * 5 + 5) % sides, (seed * 3 + 9) % sides];
+  S.sheet(sides, 5, (i, k) => at(k, i), (i, k) => (k === 0 ? 0x6a2414 : k === 1 ? 0x5a2c20 : stone[Math.floor(hash3(i, k, seed, 8) * 4)]), { out: (i, k) => (k === 0 ? [-Math.cos((i / sides) * 6.283), 0.4, -Math.sin((i / sides) * 6.283)] : [Math.cos((i / sides) * 6.283), 0.7, Math.sin((i / sides) * 6.283)]) });
+  // The lava in its throat: plates of skin, brighter toward the middle.
+  const pool = (r, y, c, n = 9, s = 0) => G.flat(outline(0, 0, r, n, seed + s, 0.2).map(([x, z]) => [x, y, z]), [0, 1, 0], c);
+  pool(0.55, 1.29, 0xff5a14, 10);
+  pool(0.42, 1.298, 0xff8a24, 8, 1);
+  pool(0.24, 1.306, 0xffd060, 7, 2);
+  for (let k = 0; k < 4; k++) S.lump([Math.cos(k * 1.7 + seed) * 0.32, 1.3, Math.sin(k * 1.7 + seed) * 0.28], [0.09, 0.025, 0.07], 0x3a1c14, { n: 6, seed: k, under: 1 });
+  // Threads of it down the flanks, cooling as they go.
+  for (const q of runs) {
+    let w = 0.085;
+    for (let k = 1; k < 5; k++) {
+      const a = lerp3(at(k, q), at(k, q + 1), 0.5);
+      const b = lerp3(at(k + 1, q), at(k + 1, q + 1), 0.5);
+      const e = k === 4 ? lerp3(a, b, 0.5) : b;
+      const an = ((q + 0.5) / sides) * 6.283;
+      const s = [-Math.sin(an) * w, 0, Math.cos(an) * w];
+      const o = [Math.cos(an) * 0.03, 0.035, Math.sin(an) * 0.03];
+      const p = (v, m, f) => [v[0] + s[0] * m * f + o[0], v[1] + o[1], v[2] + s[2] * m * f + o[2]];
+      G.flat([p(a, -1, 1), p(a, 1, 1), p(e, 1, 0.8), p(e, -1, 0.8)], [Math.cos(an), 0.8, Math.sin(an)], [0xffb236, 0xff8a24, 0xff6a1a, 0xe04410][k - 1]);
+      w *= 0.8;
     }
   }
-  return bundle([[M, 0.125, 23, 0, 20]]);
+  // Clinker on the slopes, crusts of brimstone by the lip.
+  for (let k = 0; k < 15; k++) {
+    const a = k * 2.399 + seed;
+    const t = 0.25 + hash3(k, seed, 2, 9) * 0.75;
+    const r = 0.95 + t * 0.6;
+    S.lump([Math.cos(a) * r, 1.16 - t * 1.05, Math.sin(a) * r], [0.12 + t * 0.09, 0.11 + t * 0.05, 0.12 + t * 0.06], stone[k % 4], { n: 7, seed: seed + k });
+  }
+  for (let k = 0; k < 6; k++) {
+    const a = k * 1.05 + seed * 2;
+    S.lump([Math.cos(a) * 0.8, 1.42, Math.sin(a) * 0.8], [0.08, 0.05, 0.08], k % 2 ? 0xc8a83a : 0xa88428, { n: 6, seed: k });
+  }
+  return partsOf(S, G);
 }
 
+/** Trunks the fire went through and left: charred to scales, split along the grain, still alight in the splits and at the ends. */
+export function buildCharredLogs(seed) {
+  const S = new Cutter();
+  const G = new Cutter();
+  const char = [0x2a2422, 0x1e1a19, 0x38302c, 0x4a4440];
+  for (let i = 0; i < 3; i++) {
+    const z = -0.78 + i * 0.74;
+    const y = i === 1 ? 0.62 : 0.22;
+    const len = 2.6 + hash3(i, seed, 1, 5) * 1.2;
+    const x0 = -1.75 + hash3(i, seed, 2, 5) * 0.6;
+    const r = 0.25 + hash3(i, seed, 3, 5) * 0.05;
+    const skew = (i - 1) * 0.2;
+    const pts = Array.from({ length: 9 }, (_, k) => [x0 + (k / 8) * len, y + Math.sin(k * 0.8 + i) * 0.02, z + (k / 8) * skew]);
+    S.tube(pts, (t) => r * (1.04 - t * 0.14), (t, up, k, j) => (up > 0.7 && hash3(k, j, seed + i, 8) > 0.5 ? 0x77727a : char[Math.floor(hash3(k, j, seed + i, 9) * 4)]), { sides: 8, seed: seed + i, rough: 0.16, foot: 0.75 });
+    for (const [e, d] of [[pts[0], -1], [pts[8], 1]]) {
+      S.rings(e, [d, 0, 0], r * 0.92, { wood: 0x4a3024, bark: 0x1c1816, seed: seed + i, count: 2 });
+      G.flat(outline(0, 0, r * 0.3, 6, seed + i + d, 0.5).map(([a, b]) => [e[0] + d * 0.018, e[1] + a, e[2] + b]), [d, 0, 0], 0xff7a24);
+    }
+    // Splits along the grain with coals in them.
+    for (let k = 0; k < 6; k++) {
+      const p = pts[1 + Math.floor(hash3(k, i, seed, 10) * 6)];
+      const a = hash3(k, i, seed, 11) * 3.6 - 0.25;
+      const n = [0, Math.sin(a), Math.cos(a)];
+      const o = [p[0], p[1] + n[1] * r * 1.03, p[2] + n[2] * r * 1.03];
+      const l = 0.12 + hash3(k, i, seed, 12) * 0.2;
+      const s = [0, n[2] * 0.02, -n[1] * 0.02];
+      G.flat([[o[0] - l, o[1], o[2]], [o[0], o[1] + s[1], o[2] + s[2]], [o[0] + l, o[1], o[2]], [o[0], o[1] - s[1], o[2] - s[2]]], n, [0xff5a14, 0xff8a24, 0xe03a0a][k % 3]);
+    }
+    if (i !== 1) S.prism([pts[3 + i][0], y + r * 0.6, pts[3 + i][2]], [0.3, 0.7, i ? 0.8 : -0.8], 0.42, 0.075, 0x2a2422, { sides: 5, shoulder: 0.8, tip: 0x5a5450 });
+  }
+  S.mound(0, 0, [1.9, 1.15], 0.13, [0x5c5c64, 0x4e4e56, 0x6a6a72], { seed, rings: 2, sides: 11 });
+  for (let k = 0; k < 6; k++) {
+    const a = k * 1.2 + seed;
+    (k % 3 ? S : G).lump([Math.cos(a) * 1.3, 0.05, Math.sin(a) * 0.95], [0.08, 0.05, 0.07], k % 3 ? 0x2a2422 : 0xff6a1a, { n: 6, seed: k });
+  }
+  return partsOf(S, G);
+}
+
+/** Bones the fire picked clean: a spine and ribs, scorched brown at the root, ash heaped along them. */
+export function buildBoneRibs(seed) {
+  const S = new Cutter();
+  ribCage(S, seed + 4, { bone: BONES.old, half: 2.6, tall: 2.5, wide: 1.12, y: 0.24 });
+  for (let k = 0; k < 6; k++) S.mound(-2.2 + k * 0.88, (hash3(k, seed, 1, 6) - 0.5) * 0.8, [0.75, 0.5], 0.17, ASHES, { seed: seed + k, rings: 2, sides: 8 });
+  return partsOf(S);
+}
+
+/** Skulls heaped in the ash, some with their jaws, one fallen on its side, an ember glowing behind an eye. */
 export function buildSkullPile(seed) {
-  const M = new VoxelModel(26, 16, 26);
-  const skull = (cx, cy, cz) => {
-    blob(M, cx, cy, cz, 3.2, 2.8, 3.2, (x, y, z) => bone(x, y, z, seed), seed, 0.15);
-    M.set(Math.round(cx - 1), Math.round(cy), Math.round(cz + 3), 0x1a1612);
-    M.set(Math.round(cx + 1), Math.round(cy), Math.round(cz + 3), 0x1a1612);
-  };
-  skull(8, 3, 12);
-  skull(15, 3, 9);
-  skull(13, 3, 16);
-  skull(11, 7, 12);
-  blob(M, 13, 1, 13, 10, 1.4, 10, (x, y, z) => ash(x, y, z, seed), seed + 3, 0.7);
-  return bundle([[M, 0.125, 13, 0, 13]]);
+  const S = new Cutter();
+  const G = new Cutter();
+  const lit = { S: G, color: 0xff7a24 };
+  skull(S, [-0.6, 0.42, 0.02], 0.4, -0.35, { bone: BONES.old, seed });
+  skull(S, [0.32, 0.4, -0.42], 0.39, 0.5, { bone: BONES.burnt, seed: seed + 1, jaw: false, glow: seed % 2 ? lit : null });
+  skull(S, [0.12, 0.38, 0.48], 0.38, 0.15, { bone: BONES.old, seed: seed + 2 });
+  skull(S, [-0.17, 0.98, 0.02], 0.4, -0.1, { bone: BONES.fresh, seed: seed + 3, jaw: false, pitch: 0.12, glow: seed % 2 ? null : lit });
+  skull(S, [0.86, 0.3, 0.3], 0.29, 1.3, { bone: BONES.burnt, seed: seed + 4, jaw: false });
+  for (let k = 0; k < 5; k++) {
+    const a = k * 1.35 + seed;
+    longBone(S, [Math.cos(a) * 0.6, 0.12, Math.sin(a) * 0.6], [Math.cos(a + 0.5) * 1.12, 0.1, Math.sin(a + 0.5) * 1.12], 0.055, { bone: k % 2 ? BONES.burnt : BONES.old, seed: seed + k });
+  }
+  S.mound(0, 0, 1.3, 0.2, ASHES, { seed, rings: 3, sides: 11 });
+  return partsOf(S, G);
 }
 
 /* ------------------------------ battlefield ------------------------------ */

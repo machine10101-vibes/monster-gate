@@ -169,7 +169,17 @@ test('desert cacti, scrub and buttes are whole models, not a few stray voxels', 
   const D = buildDesertModels();
   for (const c of D.cactus) assert.ok(vertexCount(c) > 1500, `cactus has a trunk (${vertexCount(c)} vertices)`);
   for (const s of D.scrub) assert.ok(vertexCount(s) > 400, `scrub has twigs (${vertexCount(s)} vertices)`);
-  for (const b of D.buttes) assert.ok(vertexCount(b) > 2500, `butte has rock (${vertexCount(b)} vertices)`);
+  // Buttes are cut from whole faces, so their size says more than a count of corners does.
+  for (const b of D.buttes) {
+    const box = new THREE.Box3();
+    for (const p of b) {
+      p.geo.computeBoundingBox();
+      box.union(p.geo.boundingBox);
+    }
+    const size = box.getSize(new THREE.Vector3());
+    assert.ok(size.y > 4 && size.x > 3.8 && size.z > 3.8, `butte stands over the sand (${size.x.toFixed(1)} x ${size.y.toFixed(1)} x ${size.z.toFixed(1)} m)`);
+    assert.ok(vertexCount(b) > 1500, `butte has rock (${vertexCount(b)} vertices)`);
+  }
   const props = src('src/world/desertProps.js');
   assert.doesNotMatch(props, /Math\.abs\(hash3\([^)]*\)\) % arr\.length/, 'the palette pick that always missed is gone');
 });
