@@ -5,7 +5,7 @@ import { GLOW } from './piratePaint.js';
 /**
  * The Timberfang Wolf, carved in pieces: long legs under a narrow, deep chest, a belly tucked up behind it, a ruff that
  * makes its neck as thick as its body, a long muzzle with fangs that show past the lip, and a brush of a tail. One unit
- * is 0.05 m; +z is the way it faces. Every piece is carved about the joint it hangs from (src/entities/timberWolf.js)
+ * is 0.05 m; +z is the way it faces. Every piece is carved about the joint it hangs from (src/entities/wolfRig.js)
  * and painted by where it lies on the whole wolf, so its dark cape runs on from one piece to the next.
  */
 const { sin, cos, abs, sqrt, atan2, hypot, PI } = Math;
@@ -28,6 +28,8 @@ export const TWOLF = {
   hackle: [0, 4.4, 2], mane: [0, 4, -1.4],
   blade: [3, 0.6, 3], arm: [0.4, -3.4, 1.6], fore: 7.8, wrist: 10, thigh: [2.9, -0.4, -3.2], shank: 8.6, hock: 9.8, toes: [0, -5.8, 2.6],
   tail: [0, 2.6, -6.6], tails: [4.4, 5, 5.2], paw: 2.8, pad: 1.2,
+  // Where its feet belong as it stands (how far out, how far forward), how far down it lies, and how high its spine is on its side.
+  under: [[0.8, 10], [0.96, -15.6]], lie: 8, flat: 13,
 };
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const CHEST = TWOLF.chest;

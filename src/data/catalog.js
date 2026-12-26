@@ -756,7 +756,7 @@ export const MONSTERS = [
   },
   {
     id: 'giantsnowwolf', name: 'Giant Snow Wolf', level: 150, temper: 'Savage', style: 'Pack Hunter', habitat: 'The long ice cave of the Frozen Throne: take the monster gate at the top of Rimefang Mesa',
-    desc: 'A wolf the size of a horse, white as the cave it guards, with slate-blue on its back and eyes that burn ice-blue. They den in packs in the hollows of the cave and the first to see you howls the rest in. They circle, bite and fall back, and flank anyone who turns to face one. They do not leave the cave.',
+    desc: 'A wolf the size of a horse, white as the cave it guards, with slate-blue on its back, ice grown through its mane and eyes that burn ice-blue. They den in packs in the hollows of the cave and the first to see you howls the rest in. They circle, bite and fall back, and flank anyone who turns to face one. They do not leave the cave.',
   },
   {
     id: 'yetiking', name: 'Ravenous Snow Yeti King', level: 300, temper: 'Sovereign', style: 'Brawler', habitat: 'The Frozen Throne, a giant ice cave reached through the monster gate at the top of Rimefang Mesa',

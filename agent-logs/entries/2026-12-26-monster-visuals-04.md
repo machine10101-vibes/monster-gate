@@ -45,6 +45,20 @@ after pictures sent to the owner. They go live once all ten are done.
 - The old budge rig is gone (`src/entities/budgeModel.js`); every budge dragon is on the dragons' rig now.
 - Tests: `budge-model` (9) and `budge-nest-art` (2) rewritten for the new body, and it is in `great-dragons` and `monster-same-view`.
 
+## 34. Giant Snow Wolf
+
+- Body: `src/entities/snowWolfForm.js`; about 85,000 triangles in 30 pieces. A wolf the size of a horse, half claimed by the glacier:
+  a hump of shoulder and a mane in frozen locks, blades of ice on its spine and shoulders, icicles on its jaw and heels, forelegs cased
+  in ice, sabre fangs, a slate cape over snow-white fur, and an old cut over a blind left eye.
+- Movement: `src/entities/snowWolf.js`. World 1 picks one of four blows: it bites and shakes, rears up and comes down with both
+  forepaws so that the ice cracks, rakes with its right paw, or hooks up on its fangs from below. Left alone it lies down and keeps
+  watch, howls frost, digs, reads the ground or shakes off snow. World 1's blow, its damage and its timing are as they were.
+- `src/entities/wolfRig.js`: how a wolf goes, taken out of `timberWolf.js` so that both use it. The Timberfang Wolf looks and goes as it
+  did, but for its legs, which now keep their bend as it starts to fall.
+- Death: its forelegs go, it rolls over on its side and goes to snow.
+- The old wolf body and its movement are gone (`src/entities/wolfModel.js`, and that part of `wolfAI.js`; the pack's brain is untouched).
+- Tests: `snow-wolf-model` (6 new), and it is in `monster-steps` and `monster-same-view`.
+
 ## Checks
 
 - 2026-12-26 03:20, Dark Dwarf Hunter: `dark-dwarves-model`, `orc-warband`, `dwarf-visuals`, `dark-elf-art`, `limb-joints`, `server-anim`,
@@ -54,6 +68,9 @@ after pictures sent to the owner. They go live once all ten are done.
   whole suite with both of them in it: 4,016 tests pass, 0 fail. Dips under the ground measured in every shot; pictures and films looked at.
 - 2026-12-26 04:03, Lava Budge Dragon: the whole suite with it: 4,032 tests pass, 0 fail. No difference between two screens; the lowest part
   of it in any blow is 0.05 m under the ground. Pictures beside an orc, in the codex and as a portrait, and films, looked at.
+- 2026-12-26 04:13, Giant Snow Wolf: `snow-wolf-model`, `timber-wolf`, `frozen-throne-art`, `monster-steps`, `monster-same-view`, `ice-den` 148
+  pass, 0 fail; two screens differ by 0.01 m. Pictures beside an orc, in the codex and as a portrait, films of every blow and habit, and the
+  Timberfang Wolf's leap, looked at.
 
 ## Failures and retries
 
@@ -86,6 +103,16 @@ after pictures sent to the owner. They go live once all ten are done.
   written for a longer neck. Retry: the head higher in both. Outcome: 0.05 m at most.
 - 2026-12-26 03:40, 33, iteration 2, codex picture. Exact error: "page.evaluate: SyntaxError: Unexpected identifier 's'". Root cause: an
   apostrophe in a single-quoted description. Retry: reworded. Outcome: loads.
+- 2026-12-26 04:07, 34, iteration 1, `timber-wolf` and `monster-steps`. Exact error: "undefined is not iterable (cannot read property
+  Symbol(Symbol.iterator))". Root cause: the shared rig reads where a wolf's feet stand from its frame, and the Timberfang's had none.
+  Retry: added. Outcome: pass.
+- 2026-12-26 04:09, 34, iteration 1, parts under the ground: hind toes 0.28 m in the blows, 0.35 m as it fell. Root causes: long claws hang
+  down as the foot is carried; its hind legs straightened at once as it fell. Retry: toes hang less; its legs start from how they stood.
+  Outcome: 0.13 m at most, for an instant as it leaps.
+- 2026-12-26 04:11, 34, iteration 2, its tests. Exact errors: "windup: -0.200 m"; "from 1.23 up to 2.69"; "from its mouth"; "2 !== 1".
+  Root causes: its tail brushed the ground as it crouched; the limit was too high; the test took the ice it digs up for its breath; a
+  plume of dust from its feet was counted as a crack. Retry: the tail hangs higher with shorter icicles; the test tells the two apart by
+  colour and counts cracks. Outcome: all pass.
 
 ## Release
 

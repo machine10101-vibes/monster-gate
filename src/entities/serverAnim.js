@@ -44,7 +44,7 @@ const STROKES = {
   // The beasts: jaws, claws and the whole weight of them, each as it hunts.
   darksycledragon: DRAGON, volcanum: DRAGON, budgedragon: [TIMED, TIMED, TIMED], lavabudgedragon: [TIMED, TIMED, TIMED, TIMED],
   trex: [['bitewind', 'bite', 0.13], ['stompwind', 'stomp', 0.14], ['tailwind', 'tail', 0.26]],
-  timberwolf: [['snapwind', 'snap', 0.1], ['lungewind', 'lunge', 0.24], ['snapwind', 'snap', 0.12]], giantsnowwolf: [['snapwind', 'snap', 0.1], ['lungewind', 'lunge', 0.24]],
+  timberwolf: [['snapwind', 'snap', 0.1], ['lungewind', 'lunge', 0.24], ['snapwind', 'snap', 0.12]], giantsnowwolf: [['snapwind', 'snap', 0.1], ['lungewind', 'lunge', 0.24], ['snapwind', 'snap', 0.1], ['snapwind', 'snap', 0.1]],
   snowyeti: [['rakewind', 'rake1', 0.14], ['rakewind', 'rake1', 0.13], ['rakewind', 'rake1', 0.14]],
   lesserdemon: [['clawwind', 'claw', 0], ['clawwind', 'claw', 0], ['clawwind', 'claw', 0]], // down over its shoulder, both hands across, the chain
   greaterdemon: [['slamwind', 'slam', 0], ['slamwind', 'slam', 0], ['slamwind', 'slam', 0], ['slamwind', 'slam', 0]], // both fists, the chain either way, a hoof

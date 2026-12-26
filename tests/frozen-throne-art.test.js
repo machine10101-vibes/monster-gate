@@ -1,8 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildGiantSnowWolf } from '../src/entities/wolfModel.js';
-import { buildTimberWolf } from '../src/entities/timberWolf.js';
-import { animate } from '../src/entities/wolfAI.js';
 import { buildYetiKing } from '../src/entities/yeti.js';
 import { animateYeti } from '../src/entities/yetiAI.js';
 import { buildMaterialModel } from '../src/entities/gearModels.js';
@@ -10,7 +7,7 @@ import { buildWeaponVoxels, buildCapeModel, buildBookModel, buildShieldModel } f
 import { GEAR } from '../src/data/catalog.js';
 
 function exercise(model, pose, states) {
-  const m = { model, obj: model.root, phase: 0, baseScale: 1, game: { fx: { emit() {} } }, type: pose === animate ? 'giantsnowwolf' : 'yetiking' };
+  const m = { model, obj: model.root, phase: 0, baseScale: 1, game: { fx: { emit() {} } }, type: 'yetiking' };
   for (const state of states) {
     m.state = state;
     for (let i = 0; i < 30; i++) {
@@ -21,15 +18,6 @@ function exercise(model, pose, states) {
     model.root.traverse(o => assert.ok(o.matrixWorld.elements.every(Number.isFinite), state));
   }
 }
-
-test('snow wolves share a distinct coat and stay articulated through a bite', () => {
-  const a = buildGiantSnowWolf(), b = buildGiantSnowWolf();
-  const head = m => m.parts.head.children.find(o => o.isMesh).geometry;
-  assert.equal(head(a), head(b));
-  assert.notEqual(head(a), head(buildTimberWolf()));
-  assert.ok(a.tris < 65000);
-  exercise(a, animate, ['idle', 'chase', 'howl', 'snapwind', 'snap']);
-});
 
 test('the crown and weapon follow the King through the rake and roar', () => {
   const king = buildYetiKing();
