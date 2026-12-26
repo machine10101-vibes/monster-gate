@@ -1,7 +1,7 @@
 /**
  * The Colosseum's own champions: fighters World 1 runs itself (server/pvpChampions.js), so there is an opponent, or a
- * partner, at any hour. They are met in practice matches only, for no Combat Points, and are always shown as what they
- * are. Two of every class, each with their own way of fighting.
+ * partner, at any hour. They are met in practice, in the Gauntlet and the Cup, and in the places nobody else has signed
+ * up for (src/data/standIns.js), and are always shown as what they are. Two of every class, each with their own way of fighting.
  *
  *   arms    the kinds of weapon they carry, best liked first
  *   kit     the skills they bring, best liked first: as many as the match's difficulty allows of those a hunter of

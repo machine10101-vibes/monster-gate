@@ -166,6 +166,36 @@ test('both gone: the match is settled, and nobody is left standing in an empty c
   assert.deepEqual([w.pvp.absent.size, w.pvp.matches.size], [0, 0]);
 });
 
+test('a lesson waits for whoever loses their line, and goes on from where it was', () => {
+  const w = hall({ names: ['ann', 'bea'] });
+  for (const id of ['ann', 'bea']) w.pvp.leave(w.p(id));
+  w.t += 5000;
+  w.pvp.lessons.ask(w.p('ann'), { do: 'start', id: 'shrine' });
+  const m = w.match();
+  w.until = (when, ms) => { for (let n = 0; n < ms && !when(); n += 66) w.wait(66); return when(); };
+  assert.ok(w.until(() => m.shrine.state === 'lit', 20_000));
+  const at = m.arena.shrines[m.shrine.side];
+  Object.assign(w.p('ann'), { x: C.x + at.x, z: C.z + at.z });
+  assert.ok(w.until(() => m.lesson.state === 'done', 5000));
+  // Gone in the breath between two lessons, which is when World 1 would begin the next.
+  w.drop('ann');
+  w.wait(4000);
+  assert.equal(m.winner, undefined);
+  const back = w.join('ann');
+  assert.equal(back.seated, true);
+  const again = back.got('pvp_match_start').at(-1);
+  assert.equal(again.match_id, m.id);
+  assert.deepEqual([again.lesson.id, again.lesson.n, again.lesson.done, again.sudden_in], ['bout', 2, ['shrine'], undefined]);
+  assert.deepEqual(w.p('ann').pvpLessons.done, ['shrine']);
+  w.wait(3000);
+  assert.equal(m.lesson.on.id, 'bout');
+  // And one who does not come back is not taught for ever.
+  w.drop('ann');
+  w.wait(60_000);
+  assert.equal(w.pvp.matches.size, 0);
+  assert.equal(w.pvp.champions.size, 0);
+});
+
 test('over the wire: a browser that loses its line is back in the same match, and the other never sees them leave', async () => {
   const srv = await startWorld();
   const conns = [];

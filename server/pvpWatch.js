@@ -126,7 +126,8 @@ export function createWatch(world, hall) {
   /** A match between hunters has begun: those who are free may come and see it. */
   function announce(match) {
     const t = now();
-    if (match.practice || match.field || t - toldAt < TELL_GAP_MS) return 0;
+    // One hunter among champions is no news.
+    if (match.practice || match.field || (match.standIns && match.hunters.length < 2) || t - toldAt < TELL_GAP_MS) return 0;
     let n = 0;
     for (const p of world.players.values()) {
       if (!live(world, p.id) || p.guest || !p.userId || p.pvpProposalId || p.pvpMatchId || hall.busy(p) || !hall.fit(p) || p.pvpPrefs?.calls === false || !open(match, p)) continue;

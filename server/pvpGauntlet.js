@@ -66,7 +66,7 @@ export function createGauntlet(world, hall) {
     if (reason !== 'called') runs.delete(keyOf(p));
   }
 
-  const standing = (p) => ({ wins: p.pvpWins, log: p.pvpLog, gauntlet: p.pvpGauntlet, cup: p.pvpCup });
+  const standing = (p) => ({ wins: p.pvpWins, log: p.pvpLog, gauntlet: p.pvpGauntlet, cup: p.pvpCup, lessons: p.pvpLessons });
   /** What the Gauntlet's page shows a hunter: the week, how long is left of it, their record and the run they are on. */
   const state = (session) => {
     const week = gauntletWeek(now());

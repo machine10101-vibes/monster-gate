@@ -281,9 +281,10 @@ export class MmoClient {
 
   queuePvp(mode) { return this.sendPvp('pvp_queue', { mode }); }
 
-  confirmPvp(accept) {
+  /** `wait`: not in with champions, but on the list still. */
+  confirmPvp(accept, wait = false) {
     if (!this.pvpProposalId) return false;
-    return this.sendPvp('pvp_confirm', { proposal_id: this.pvpProposalId, accept: !!accept });
+    return this.sendPvp('pvp_confirm', { proposal_id: this.pvpProposalId, accept: !!accept, ...(wait ? { wait: true } : {}) });
   }
 
   /** Strike the opponent the hunter has picked, or the nearest, if one is in reach and in sight. False when nobody is. */
@@ -690,6 +691,7 @@ export class MmoClient {
     if (msg.type === 'pvp_cast') { this.coliseum.onCast(msg); return; }
     if (msg.type === 'pvp_cast_no') { this.coliseum.skills.onRefused(msg); return; }
     if (msg.type === 'pvp_state') { this.coliseum.onState(msg); return; }
+    if (msg.type === 'pvp_lesson') { this.coliseum.onLesson(msg); return; }
     if (msg.type === 'pvp_guard') { this.coliseum.onGuard(msg); return; }
     if (msg.type === 'pvp_wind') { this.coliseum.onWind(msg); return; }
     if (msg.type === 'pvp_push') { this.coliseum.onPush(msg); return; }
@@ -1002,6 +1004,9 @@ export class MmoClient {
       this.pvpCup = msg.pvp_cup === true;
       // Strikes in threes and a guard that holds (src/data/arenaBlows.js) came after it.
       this.pvpCraft = msg.pvp_craft === true;
+      // Champions take the places nobody signs up for, and one of them gives lessons.
+      this.pvpFill = msg.pvp_fill === true;
+      this.pvpLessons = msg.pvp_lessons === true;
       // How long World 1 keeps a fighter's place when their connection is lost, and whether it kept this hunter's.
       this.pvpSeatMs = Number(msg.pvp_seat_ms) || 0;
       const seated = this.coliseum.onWelcome(msg.pvp_seat || null, msg);
