@@ -80,6 +80,10 @@ The build times were taken before the wrist, collar and shoulder work; see "Veri
    (`withTip`) and the hidden end stays two voxels inside the hand (`limbPiece`, `hand`).
 10. The new shoulder test failed on good code (`a ledge of 3.0 cm on the arm, 3.0 cm under the shoulder`): it measured
     the round at the top as a ledge. It starts at the widest point now.
+11. Full suite, "Ironhide keeps torso clearance and the crown above the trunk on both mounts" (back -26, expected -27).
+    Cause: `WORN` smoothing rounds the tips of the cuirass's back spines by 7 mm (26.29 cm against 27.00; exactly 27.00
+    with `WORN` 0 in a scratch copy, and on the low-detail figure). The clearance the test guards is kept, so the test
+    now lets the detailed figure sit closer and never further out, as the steel plates' test already does.
 
 ## Tools
 
