@@ -419,10 +419,12 @@ export function buildFalenstineKeep(world) {
       let b = 0.66;
       if (c === CELL.FLOOR || c === CELL.PROP) {
         h = V.ground;
-        tile = ((gx >> 2) + (z >> 2)) % 2 ? TILE.FLAGSTONE : TILE.COBBLE;
-        r = 0.92 + n * 0.1;
-        g = 0.9 + n * 0.1;
-        b = 0.88 + n * 0.1;
+        // Swept flags, pale and blue-grey by turns, four paces to a square.
+        tile = TILE.FLAGSTONE;
+        const pale = ((gx >> 2) + (z >> 2)) % 2;
+        r = (pale ? 0.98 : 0.52) + n * 0.08;
+        g = (pale ? 0.95 : 0.57) + n * 0.08;
+        b = (pale ? 0.9 : 0.7) + n * 0.08;
         walk[i] = c === CELL.FLOOR ? 1 : 0;
       } else if (c === CELL.INWALL) {
         h = V.ground;

@@ -6,6 +6,7 @@ import { buildVale, valeHeight } from './battlefield.js';
 import { buildArena, dropArena } from './arenas/arena.js';
 import { makeCutaway } from './cutaway.js';
 import { FACE as WALL_FACE, standsHeight } from './arenas/shell.js';
+import { signupFrame } from './signupBoard.js';
 import { worldSeconds } from './worldClock.js';
 
 /** The ground set aside for the coliseums, stands and all. */
@@ -59,23 +60,13 @@ function buildBoard(group, x, z, floor, yaw = 0, tilt = 0) {
   root.rotation.order = 'YXZ';
   root.rotation.y = yaw;
   root.rotation.x = tilt;
-  const wood = new THREE.MeshStandardMaterial({ color: 0x53331d, roughness: 0.85 });
-  const gold = new THREE.MeshBasicMaterial({ color: 0xf4d58a });
-  const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 4.6, 0.28), wood);
-  const left = post.clone();
-  const right = post.clone();
-  left.position.set(-BOARD_POST, 2.3, 0);
-  right.position.set(BOARD_POST, 2.3, 0);
   const face = new THREE.MeshBasicMaterial({ map: paintBoard(), side: THREE.DoubleSide });
   const board = new THREE.Mesh(new THREE.BoxGeometry(5.0, 3.15, 0.16), face);
   board.position.set(0, 2.85, 0);
-  const cap = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.22, 0.46), gold);
-  cap.position.set(0, 4.55, 0);
-  const sill = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.16, 0.4), gold);
-  sill.position.set(0, 1.2, 0);
+  const frame = signupFrame({ x: BOARD_POST, y0: 1.275, y1: 4.425, deep: 0.08 });
   const lamp = new THREE.PointLight(0xffc870, 8, 22, 2);
   lamp.position.set(0, 3.4, 1.2);
-  root.add(left, right, board, cap, sill, lamp);
+  root.add(board, ...frame, lamp);
   group.add(root);
   return root;
 }

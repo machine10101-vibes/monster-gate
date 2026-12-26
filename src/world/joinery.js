@@ -584,6 +584,13 @@ export class Joiner extends Cutter {
     const list = Array.isArray(color) ? (r, k) => color[Math.floor(hash3(r, k, seed, 630) * color.length)] : (r, k) => val(color, r, k);
     const old = [this.stuff, this.grain];
     this.stuff = stuff;
+    // The boards they are nailed to, dark in every joint: without them daylight shows between one tile and the next.
+    const bed = (t0, t1, a, b, r) => {
+      const [p, q] = [t0, t1].map((t) => [lerp3(A, D, t), lerp3(B, C, t)].map((e) => go(e, out, -0.004)));
+      this.next();
+      this.face([lerp3(...p, a), lerp3(...p, b), lerp3(...q, b), lerp3(...q, a)], out, shade(list(r, 0), 0.42));
+    };
+    if (!hole) bed(0, 1, 0, 1, 0);
     for (let r = 0; r < rows; r++) {
       const [t0, t1] = [r / rows, Math.min(1, (r + 1.12) / rows)];
       const [l0, r0, l1, r1] = [lerp3(A, D, t0), lerp3(B, C, t0), lerp3(A, D, t1), lerp3(B, C, t1)];
@@ -598,6 +605,7 @@ export class Joiner extends Cutter {
       for (let k = 0; k < n; k++) {
         const [a, b] = [cut[k], cut[k + 1]];
         if (hole && hole(lerp3(l0, r0, (a + b) / 2), r, k)) continue;
+        if (hole) bed(t0, Math.min(1, (r + 1) / rows), a, b, r);
         this.next();
         const g = gap / 2 / W;
         const drop = (hash3(r, k, seed, 632) - 0.3) * ragged;

@@ -196,3 +196,39 @@ test('the stands, towers, gates, lamps and shrines of the coliseums are whole an
   }
   for (const power of ['might', 'ward', 'haste', 'mend']) for (const p of shrineSign(power, 0x5ab8ff)) sound(p.geo, `sign of ${power}`, false);
 });
+
+test('Falenstine, the market, the smithy and the stables are built of whole, lit parts', async () => {
+  const of = (file) => import(`../src/world/${file}.js`);
+  const check = (name, made) => {
+    const list = (Array.isArray(made) ? made : Object.values(made)).flat(3).flatMap((m) => m?.parts ?? m).filter((p) => p?.geo);
+    assert.ok(list.length, `${name} draws nothing`);
+    for (const p of list) sound(p.geo, `${name} ${p.kind}`, p.kind === 'solid', /stable|paddock|interior|stall|hay|bank|stairs/i.test(name));
+  };
+  const { FALENSTINE_BUILDINGS } = await import('../src/data/falenstine.js');
+  const M = (await of('falenstineModels')).buildFalenstineModels();
+  for (const b of FALENSTINE_BUILDINGS) check(`Falenstine ${b.kind} ${b.id}`, M.hall(b));
+  for (const name of ['gatehouse', 'armWest', 'armEast', 'chain', 'keep', 'fountain', 'statue', 'crane', 'bench', 'throne', 'shelf', 'hearth', 'stairs', 'telescope', 'treasure', 'altar', 'portal']) check(`Falenstine ${name}`, M[name]());
+  check('Falenstine wall', M.wall(12, 6));
+  check('Falenstine tower', M.tower(5, 12, 'blue', true));
+  const X = await of('exchangeModels');
+  for (const name of ['buildHall', 'buildCoinFountain', 'buildLedgerBoard', 'buildArch']) check(name, X[name]());
+  X.STALL_GOODS.forEach((goods, k) => check(`market stall of ${goods}`, X.buildTenderStall(k, 0xb8332a, goods)));
+  check('smithy', (await of('smithyHall')).buildSmithyHall());
+  check('ranger stable', (await of('stableKit')).buildRangerStable());
+  check('riding stable interior', (await of('ridingInterior')).buildRidingInterior(23));
+  const Y = await of('ridingYard');
+  for (const name of ['buildRidingBody', 'buildPaddock', 'buildCompass', 'buildVane', 'buildRidingSign']) check(`riding stable ${name}`, Y[name](23));
+  check('riding stable roof', (await of('ridingHall')).buildRidingRoof(23));
+});
+
+test('no tiled roof lets the daylight through its joints', async () => {
+  const { Joiner } = await import('../src/world/joinery.js');
+  const K = new Joiner(3);
+  K.tiles([-2, 0, 1], [2, 0, 1], [2, 1, 0], [-2, 1, 0], [0x884433]);
+  const geo = K.part().geo;
+  const p = geo.attributes.position;
+  // One quad as wide and as long as the slope lies under all of it.
+  let whole = false;
+  for (let i = 0; i + 3 < p.count; i++) if (Math.hypot(p.getX(i) - p.getX(i + 1), p.getY(i) - p.getY(i + 1), p.getZ(i) - p.getZ(i + 1)) > 3.99) whole = true;
+  assert.ok(whole);
+});

@@ -3,6 +3,7 @@ import { toonMaterial } from '../engine/materials.js';
 import { withSkins } from '../engine/skins.js';
 import { VOXEL_GLOW, VoxelModel, hash3, shade } from '../engine/voxel.js';
 import { J } from './models.js';
+import { buildGateStone } from './runeGateModel.js';
 
 /**
  * Dark rune gates in the style of the Monster Gate logo: carved charcoal
@@ -24,18 +25,20 @@ const SPRING = 29;
 const PLASMA_Y = 4.4;
 
 /**
- * Voxel gate, base at y 0, opening facing local +z. `detail` 1 is the gate the
- * world places. A higher whole number builds the same gate from voxels that
- * many times finer: a true-round arch, mortar joints cut into the ashlar,
- * chipped stone, faceted gems and engraved runes. The landing page's loading
- * art is a render of that fine build.
+ * The gate, base at y 0, opening facing local +z. `detail` 1 is the gate the world places (runeGateModel.js). A higher
+ * whole number carves the same gate from fine voxels, that many to the coarse one: the landing page's loading art is a
+ * render of such a build.
  */
 export function buildRuneGate(detail = 1) {
   const k = Math.max(1, Math.floor(detail) || 1);
-  const fine = k > 1;
+  return k > 1 ? carvedGate(k) : buildGateStone();
+}
+
+/** The gate in voxels: a true-round arch, mortar joints cut into the ashlar, chipped stone, faceted gems and engraved runes. */
+function carvedGate(k) {
   const M = new VoxelModel(W * k, H * k, D * k);
-  // Fine build only: cells on a mortar joint, cut back once the gate is laid.
-  const joint = fine ? new Uint8Array(M.data.length) : null;
+  // Cells on a mortar joint, cut back once the gate is laid.
+  const joint = new Uint8Array(M.data.length);
   const b = (v) => Math.floor(v / k);
   const stone = (x, y, z, plain = false) => {
     const bx = b(x);
@@ -45,12 +48,6 @@ export function buildRuneGate(detail = 1) {
     const col = Math.floor((bx + (row % 2) * 3) / 5);
     const base = [0x3b3b42, 0x4a4a53, 0x303036, 0x57575f][Math.abs(col * 3 + row) % 4];
     let c = J(base, bx, by, bz, 21, 0.05);
-    if (!fine) {
-      if (y % 3 === 0) c = shade(c, 0.7);
-      if ((x + z) % 4 === 0 && y % 3 !== 0) c = shade(c, 0.88);
-      if (hash3(x >> 2, y >> 2, z >> 2, 22) > 0.92) c = shade(c, 0.66);
-      return c;
-    }
     c = J(c, x, y, z, 27, 0.03);
     if (hash3(bx >> 2, by >> 2, bz >> 2, 22) > 0.92) c = shade(c, 0.66);
     if (hash3(x >> 1, y >> 1, z >> 1, 28) > 0.88) c = shade(c, 0.88);
@@ -70,14 +67,13 @@ export function buildRuneGate(detail = 1) {
     const bx = b(x);
     const by = b(y);
     const c = J((bx + by) % 3 === 0 ? 0xd4a944 : 0x9a7428, bx, by, b(z), 23, 0.05);
-    if (!fine) return c;
     const e = y % k;
     return shade(J(c, x, y, z, 29, 0.03), e === k - 1 ? 1.22 : e === 0 ? 0.72 : 1);
   };
-  const red = (x, y, z) => (fine && hash3(x >> 1, y >> 1, z, 30) > 0.8 ? 0xff4a2c : RED);
+  const red = (x, y, z) => (hash3(x >> 1, y >> 1, z, 30) > 0.8 ? 0xff4a2c : RED);
   const box = (x0, y0, z0, x1, y1, z1, c, glow) => M.box(x0 * k, y0 * k, z0 * k, x1 * k, y1 * k, z1 * k, c, glow);
   const dot = (x, y, z, c, glow) => box(x, y, z, x + 1, y + 1, z + 1, c, glow);
-  // Fine build: a lozenge gem in a gold bezel, set one layer proud at depth z (base units).
+  // A lozenge gem in a gold bezel, set one layer proud at depth z (base units).
   const gem = (cx, cy, r, z, bezel = 0.45) => {
     const R = r + bezel;
     for (let y = Math.floor((cy - R) * k); y <= Math.ceil((cy + R) * k); y++) {
@@ -108,9 +104,9 @@ export function buildRuneGate(detail = 1) {
     box(px, 6, 0, px + 9, 26, 11, stone);
     for (let x = px + 1; x < px + 9; x += 2) {
       box(x, 7, 11, x + 1, 25, 12, (fx, fy, fz) => {
-        // Fine build: the ribs lose their front corners.
-        if (fine && fz % k === k - 1 && (fx % k === 0 || fx % k === k - 1)) return null;
-        return shade(stone(fx, fy, fz, fine), 0.82);
+        // The ribs lose their front corners.
+        if (fz % k === k - 1 && (fx % k === 0 || fx % k === k - 1)) return null;
+        return shade(stone(fx, fy, fz, true), 0.82);
       });
     }
     box(px - 1, 6, 0, px + 10, 9, 12, cut);
@@ -145,7 +141,7 @@ export function buildRuneGate(detail = 1) {
         g(gx + 2, y0 + 1); g(gx + 3, y0 + 3); g(gx + 2, y0 + 4);
       }
     }
-    if (fine) gem(px + 4.5, 7.5, 0.9, 12);
+    gem(px + 4.5, 7.5, 0.9, 12);
   }
 
   // Arch band built from alternating voussoirs; the keystone is cut darker.
@@ -157,15 +153,15 @@ export function buildRuneGate(detail = 1) {
       if (d < INNER || d > 18.5) continue;
       const turn = ((Math.atan2(ay, ax) + Math.PI) / Math.PI) * 9;
       const seg = Math.floor(turn);
-      const keystone = fine ? seg === 13 : seg === 4 || seg === 5;
-      // Fine build: a joint between voussoirs, about one fine voxel wide.
-      const seam = fine && d < 15.8 && turn - seg < 9 / (Math.PI * k * d);
+      const keystone = seg === 13;
+      // A joint between voussoirs, about one fine voxel wide.
+      const seam = d < 15.8 && turn - seg < 9 / (Math.PI * k * d);
       for (let z = 0; z < 11 * k; z++) {
         let c;
         if (d >= 16.9) c = gold(x, y, z);
         else if (d >= 15.8) c = shade(gold(x, y, z), 0.6);
-        else if (keystone) c = shade(stone(x, y, z, fine), 1.25);
-        else c = seg % 2 ? stone(x, y, z, fine) : cut(x, y, z, fine);
+        else if (keystone) c = shade(stone(x, y, z, true), 1.25);
+        else c = seg % 2 ? stone(x, y, z, true) : cut(x, y, z, true);
         if (seam) {
           c = shade(c, 0.5);
           joint[M.idx(x, y, z)] = 1;
@@ -175,7 +171,7 @@ export function buildRuneGate(detail = 1) {
       if (d < INNER + 1) {
         for (let z = 10 * k; z < 11 * k; z++) M.set(x, y, z, gold(x, y, z));
         for (let z = 11 * k; z < 12 * k; z++) M.set(x, y, z, red(x, y, z), true);
-      } else if (fine && !seam) {
+      } else if (!seam) {
         // A rune stroke on every voussoir, a lozenge on the keystone.
         const mark = keystone
           ? Math.abs(ax) + Math.abs(d - 14.4) < 0.85
@@ -189,32 +185,7 @@ export function buildRuneGate(detail = 1) {
   box(11, 5, 11, 36, 6, 12, red, true);
   for (let x = 13; x < 34; x += 4) dot(x, 6, 12, gold);
 
-  if (!fine) {
-    // Crest: a gold-rimmed shield with a ruby cut in its centre.
-    for (let y = 37; y <= 49; y++) {
-      const half = y < 43 ? 6 : Math.max(2, 6 - (y - 43) * 0.7);
-      for (let x = Math.floor(OX - half); x <= Math.ceil(OX + half); x++) {
-        const edge = Math.abs(x + 0.5 - OX) > half - 1.2 || y <= 37;
-        M.set(x, y, 0, edge ? gold(x, y, 0) : stone(x, y, 0));
-        for (let z = 1; z < 12; z++) {
-          const rim = Math.abs(x + 0.5 - OX) > half - 1 || y === 49;
-          M.set(x, y, z, rim ? gold(x, y, z) : stone(x, y, z));
-        }
-      }
-    }
-    const diamond = (cx, cy, r) => {
-      for (let dy = -r; dy <= r; dy++) {
-        const w = r - Math.abs(dy);
-        for (let dx = -w; dx <= w; dx++) M.set(cx + dx, cy + dy, 12, dx === 0 && dy === 0 ? 0xffd0c8 : RUBY, true);
-      }
-    };
-    diamond(OX, 44, 3);
-    M.set(OX - 5, 43, 12, RED, true);
-    M.set(OX + 5, 43, 12, RED, true);
-    return M.build(S, OX, 0, OZ);
-  }
-
-  // Fine crest: the same shield, centred, with a faceted ruby in a gold bezel.
+  // Crest: a gold-rimmed shield with a faceted ruby in a gold bezel.
   for (let y = 37 * k; y < 50 * k; y++) {
     const yv = (y + 0.5) / k - 0.5;
     const half = yv < 43 ? 6 : Math.max(2, 6 - (yv - 43) * 0.7);

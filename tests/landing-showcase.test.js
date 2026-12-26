@@ -282,9 +282,9 @@ test('the loading art comes from a finer build of the same Gate; the placed Gate
   const { buildRuneGate } = await import('../src/world/runeGate.js');
   const count = (built) => built.solid.attributes.position.count;
   const placed = buildRuneGate();
-  assert.equal(count(placed), 26400);
-  assert.equal(placed.glow.attributes.position.count, 1136);
-  assert.equal(count(buildRuneGate(1)), 26400);
+  assert.equal(count(placed), 8658);
+  assert.equal(placed.glow.attributes.position.count, 472);
+  assert.equal(count(buildRuneGate(1)), 8658);
   const fine = buildRuneGate(2);
   assert.ok(count(fine) > count(placed) * 3, 'finer voxels, more carved detail');
   placed.solid.computeBoundingBox();

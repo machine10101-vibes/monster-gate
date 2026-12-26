@@ -84,7 +84,8 @@ export function ashlar(K, wall, y0, y1, { row = 0.5, long = 1, tones = STONE, mo
       const [s, e] = [at(k) + g, at(k + 1) - g];
       const [t, u] = [Math.min(e, Math.max(s, c + g)), Math.max(s, Math.min(e, d - g))];
       K.next();
-      const z = out * (0.7 + hash3(r, k, seed, 682) * 0.8);
+      // No stone of a plain wall stands proud of the glass and the doors that are let into it (0.055 and up).
+      const z = Math.min(out > 0.06 ? out * 1.5 : 0.052, out * (0.7 + hash3(r, k, seed, 682) * 0.8));
       const pts = [wall.at(s, p + g, z), wall.at(e, p + g, z), wall.at(u, q - g, z), wall.at(t, q - g, z)];
       if (u - t < 0.03) K.face(pts.slice(0, 3), wall.n, pickTone(tones, r, k, seed), { rims: [1, 1, 1] });
       else K.face(pts, wall.n, pickTone(tones, r, k, seed), { rims: EDGE });
