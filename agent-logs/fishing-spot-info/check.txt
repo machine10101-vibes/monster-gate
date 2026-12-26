@@ -1,0 +1,15 @@
+PASS  fish_lake_0: quiet on walking up, still fishable {"plate":null,"shown":false,"gather":null,"near":"fish_lake_0","swings":0,"session":null}
+PASS  fish_lake_0: the click shows its text, with no swing {"plate":"Net fishing spotAsk Mira for a small net","shown":true,"gather":null,"near":"fish_lake_0","swings":0,"session":null}
+PASS  fish_lake_2: quiet on walking up, still fishable {"plate":null,"shown":false,"gather":null,"near":"fish_lake_0","swings":0,"session":null}
+PASS  fish_lake_2: the click shows its text, with no swing {"plate":"Pole fishing spotNeeds Fishing Lv 3","shown":true,"gather":null,"near":"fish_lake_2","swings":0,"session":null}
+PASS  fish_river_1: quiet on walking up, still fishable {"plate":null,"shown":false,"gather":null,"near":"fish_river_1","swings":0,"session":null}
+PASS  fish_river_1: the click shows its text, with no swing {"plate":"River pole spotNeeds Fishing Lv 12","shown":true,"gather":null,"near":"fish_river_1","swings":0,"session":null}
+PASS  fish_ice_0: quiet on walking up, still fishable {"plate":null,"shown":false,"gather":null,"near":"fish_ice_0","swings":0,"session":null}
+PASS  fish_ice_0: the click shows its text, with no swing {"plate":"Ice fishing holeNeeds Fishing Lv 20","shown":true,"gather":null,"near":"fish_ice_0","swings":0,"session":null}
+PASS  fish_windward_0: quiet on walking up, still fishable {"plate":null,"shown":false,"gather":null,"near":"fish_windward_0","swings":0,"session":null}
+PASS  fish_windward_0: the click shows its text, with no swing {"plate":"Shrimp shallows · Windward HavenAsk Mira for a small net","shown":true,"gather":null,"near":"fish_windward_0","swings":0,"session":null}
+PASS  a click elsewhere still swings 
+PASS  a tap shows it too {"plate":"Net fishing spotAsk Mira for a small net","shown":true,"gather":null,"near":"fish_lake_1","swings":1,"session":null,"x":500.00000000000034,"y":307.7140249567967,"vis":true}
+PASS  F fishes the clicked hole and its text goes {"plate":null,"shown":false,"gather":"Sweeping for shrimpMove to stop","near":"fish_lake_1","swings":1,"session":"net"}
+PASS  no page errors []
+all passed

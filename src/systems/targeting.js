@@ -82,7 +82,7 @@ export class Targeting {
       }
       if (score < bestScore) {
         bestScore = score;
-        best = { kind, ref };
+        best = { kind, ref, direct: hits.length > 0 };
       }
     };
     for (const m of g.monsters || []) if (!m.dead) consider('monster', m, (m.radius || 0.6) + 1);
