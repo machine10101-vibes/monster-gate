@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { toonMaterial } from '../engine/materials.js';
-import { NOISE_GLSL, reachOf } from './denCraft.js';
+import { NOISE_GLSL, SHAPE_GLSL, glslColours, reachOf } from './denCraft.js';
 
 /**
  * The floors of the two throne keeps. Two small sheets say how far each spot is from the walls and the pools, and how
@@ -12,27 +12,8 @@ import { NOISE_GLSL, reachOf } from './denCraft.js';
 const PX = 4;
 const FAR = 2.5;
 
-const c3 = (hex) => `vec3(${[16, 8, 0].map((s) => (((hex >> s) & 255) / 255).toFixed(3)).join(', ')})`;
-const colours = (list) => Object.entries(list).map(([k, hex]) => `#define ${k} ${c3(hex)}`).join('\n');
-
-const TOOLS = `
-  float aa;
-  /** 1 inside a shape, by its distance (below zero inside), with an edge one pixel wide. */
-  float within(float sd){ return clamp(0.5 - sd / aa, 0.0, 1.0); }
-  float line(float d, float at, float half_){ return within(abs(d - at) - half_); }
-  /** Metres from the middle of the nearest of n rays round a circle, at angle a and distance d; its sign says which side. */
-  float ray(float a, float d, float n, float turn){ float t = fract(a / 6.2832 * n + turn + 0.5) - 0.5; return t * d * 6.2832 / n; }
-  float seg(vec2 p, vec2 a, vec2 b){ vec2 q = p - a; vec2 l = b - a; return length(q - l * clamp(dot(q, l) / dot(l, l), 0.0, 1.0)); }
-  mat2 turned(float a){ return mat2(cos(a), sin(a), -sin(a), cos(a)); }
-  /** Small set stones: their joints, faded out where they grow finer than the screen. */
-  float setts(vec2 p, float size, out float luck){ vec2 q = p / size; luck = h21(floor(q)); vec2 e = min(fract(q), 1.0 - fract(q)) * size;
-    return within(min(e.x, e.y) - size * 0.05) * clamp(1.4 - aa / size * 4.0, 0.0, 1.0); }
-  /** Threads over and under. */
-  float weave(vec2 p, float n){ vec2 q = p * n; float over = step(0.5, fract((floor(q.x) + floor(q.y)) * 0.5)); vec2 f = fract(q) - 0.5;
-    return mix(1.0 - f.x * f.x * 3.0, 1.0 - f.y * f.y * 3.0, over) * clamp(1.6 - aa * n * 1.6, 0.0, 1.0) + 0.75 * (1.0 - clamp(1.6 - aa * n * 1.6, 0.0, 1.0)); }`;
-
 const DAWN = `
-${colours({ PALE_A: 0xe4dfd4, PALE_B: 0xc3c6d2, JOINT: 0x8f8c86, VEIN: 0x9aa2b8, GOLD: 0xd9a93e, GOLD_HI: 0xf6d77a, GOLD_LO: 0x9c6f22, BLUE: 0x2f5fb8, DEEP: 0x23488f, SKY: 0x8db4ee, WHITE: 0xf6f3ea })}
+${glslColours({ PALE_A: 0xe4dfd4, PALE_B: 0xc3c6d2, JOINT: 0x8f8c86, VEIN: 0x9aa2b8, GOLD: 0xd9a93e, GOLD_HI: 0xf6d77a, GOLD_LO: 0x9c6f22, BLUE: 0x2f5fb8, DEEP: 0x23488f, SKY: 0x8db4ee, WHITE: 0xf6f3ea })}
   /** Marble: cloud in it, and veins that part and meet. */
   vec3 marble(vec2 q, vec3 base){
     float cloud = vn(q * 0.8 + 40.0) * 0.6 + vn(q * 2.6) * 0.4;
@@ -163,7 +144,7 @@ ${colours({ PALE_A: 0xe4dfd4, PALE_B: 0xc3c6d2, JOINT: 0x8f8c86, VEIN: 0x9aa2b8,
   }`;
 
 const HELL = `
-${colours({ SLAB_A: 0x3a3943, SLAB_B: 0x26262d, JOINT: 0x0e0e12, VEIN: 0x504a58, IRON: 0x55555f, IRON_LO: 0x33333a, IRON_HI: 0x82828e, RED: 0x7a1814, DEEP: 0x480d0d, BONE: 0xb8ac92, LAVA: 0xff6a1a, EMBER: 0xffc070, DARK: 0x0b0b10, VIOLET: 0xa87ae8 })}
+${glslColours({ SLAB_A: 0x3a3943, SLAB_B: 0x26262d, JOINT: 0x0e0e12, VEIN: 0x504a58, IRON: 0x55555f, IRON_LO: 0x33333a, IRON_HI: 0x82828e, RED: 0x7a1814, DEEP: 0x480d0d, BONE: 0xb8ac92, LAVA: 0xff6a1a, EMBER: 0xffc070, DARK: 0x0b0b10, VIOLET: 0xa87ae8 })}
   /** Iron plate, scratched and rusted. */
   vec3 iron(vec2 p, vec3 base){
     float rust = smoothstep(0.55, 0.8, vn(p * 1.7 + 8.0) * 0.7 + vn(p * 6.0) * 0.3);
@@ -387,7 +368,7 @@ export function throneFloor({ V, holy, room, glowAt, time }) {
         #define SUN vec2(${f(V.ring.x - V.ox)}, ${f(V.ring.z - V.oz)})
         #define WELL vec2(${well ? `${f(well[0])}, ${f(well[1])}` : '-99.0, -99.0'})
         ${NOISE_GLSL}
-        ${TOOLS}
+        ${SHAPE_GLSL}
         ${holy ? DAWN : HELL}`)
       .replace('#include <map_fragment>', `
         aa = max(max(length(dFdx(vFloor)), length(dFdy(vFloor))), 1e-4) * 0.8;

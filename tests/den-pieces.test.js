@@ -49,6 +49,14 @@ const DENS = {
       buildHerdRibs: [[1]], buildShroud: [[1], [2], [3]], buildCairnThrone: [[]],
     },
   },
+  sheafProps: {
+    pieces: {
+      buildTimberArch: [[1], [2], [3], [4]], buildPost: [[1], [2], [3], [4], [5], [6]], buildFallenJoist: [[1], [2]], buildLoftCrow: [[1], [2], [3]], buildCornClump: [[1], [2], [3], [4], [5]],
+      buildBaleStack: [[1], [2], [3]], buildSacks: [[1], [2], [3]], buildGourds: [[1], [2], [3]], buildStook: [[1], [2], [3]], buildCandles: [[1], [2], [3]], buildLanternPost: [[1], [2], [3]],
+      buildCrowPerch: [[1], [2]], buildToolRack: [[1], [2], [3]], buildTitheCart: [[1], [2], [3]], buildBrokenCart: [[1]], buildAltar: [[1]], buildEffigyPit: [[3.2]], buildBarnRuin: [[1]],
+      buildStubble: [[1], [2], [3]], buildScarecrow: [[1]],
+    },
+  },
 };
 
 for (const [file, { pieces, loose }] of Object.entries(DENS)) {

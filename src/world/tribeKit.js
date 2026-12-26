@@ -1,4 +1,4 @@
-import { hash3, shade } from '../engine/voxel.js';
+import { hash3, mix, shade } from '../engine/voxel.js';
 import { SKIN } from './joinery.js';
 import { cross, go, sub, unit } from './cutKit.js';
 
@@ -175,9 +175,10 @@ export function thatchCone(K, { y0, y1, r0, wall, rows = 9, seed = 1, tones = TH
 /**
  * A slope of thatch: `P(u, v)` gives its face, u along the eave (0 to 1) and v from the eave to the ridge. Courses of
  * bundles, each with a foot of its own, `cols` to a course; `n` is about which way it looks. `under` closes it from below.
+ * `dress(u, v, tone)` retones a bundle, or leaves it out (null) where the roof has a hole; `under` is then a tone.
  */
-export function thatchSlope(K, P, n, { rows = 6, cols = 14, seed = 1, tones = THATCH, thick = 0.1, ragged = 0.09, under = false } = {}) {
-  if (under) {
+export function thatchSlope(K, P, n, { rows = 6, cols = 14, seed = 1, tones = THATCH, thick = 0.1, ragged = 0.09, under = false, dress = null } = {}) {
+  if (under && !dress) {
     K.next();
     K.of(SKIN.STRAW, UP).face([P(0, 0), P(1, 0), P(1, 1), P(0, 1)], [-n[0], -n[1], -n[2]], 0x6a5a30);
   }
@@ -188,11 +189,13 @@ export function thatchSlope(K, P, n, { rows = 6, cols = 14, seed = 1, tones = TH
       const [a, b] = [k + (r % 2) <= 0 ? 0 : cut(k), k === cols - 1 ? 1 : cut(k + 1)];
       if (b - a < 0.004) continue;
       const m = (a + b) / 2;
+      const base = tones[Math.floor(hash3(r, k + 1, seed, 727) * tones.length)];
+      const c = dress ? dress(m, (v0 + Math.min(1, (r + 1) / rows)) / 2, base) : base;
+      if (c == null) continue;
       const up = sub(P(m, v1), P(m, v0));
       const f = unit(up);
       let o = unit(cross(sub(P(b, v0), P(a, v0)), f));
       if (o[0] * n[0] + o[1] * n[1] + o[2] * n[2] < 0) o = go([0, 0, 0], o, -1);
-      const c = tones[Math.floor(hash3(r, k + 1, seed, 727) * tones.length)];
       const q = 0.8 + hash3(r, k + 1, seed, 728) * 0.35;
       const lo = [a, m, b].map((u, e) => go(go(P(u, v0), f, -(hash3(r, k * 3 + e + 3, seed, 729) - 0.5) * ragged - (e === 1 ? 0.03 : 0)), o, thick * (q + (e === 1 ? 0.12 : 0))));
       const hi = [a, m, b].map((u) => go(P(u, v1), o, 0.02));
@@ -202,6 +205,7 @@ export function thatchSlope(K, P, n, { rows = 6, cols = 14, seed = 1, tones = TH
         K.of(SKIN.STRAW, f).face([lo[j], lo[j + 1], hi[j + 1], hi[j]], o, c, { tones: [1.06, 1.06, 0.72, 0.72] });
         K.of(SKIN.STRAW, o).face([lo[j], lo[j + 1], foot[j + 1], foot[j]], go([0, 0, 0], f, -1), shade(c, 0.7), { tones: [0.9, 0.9, 0.5, 0.5] });
       }
+      if (dress && under) K.of(SKIN.STRAW, f).face([foot[0], foot[2], go(P(b, v1), o, -0.01), go(P(a, v1), o, -0.01)], go([0, 0, 0], o, -1), mix(under, c, 0.3));
     }
   }
   K.of();

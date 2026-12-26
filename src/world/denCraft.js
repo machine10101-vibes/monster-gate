@@ -23,6 +23,27 @@ export const NOISE_GLSL = `
   float web(vec2 p, float t){ vec2 q = p + vec2(vn(p * 0.5 + t * 0.06), vn(p * 0.5 + 7.0 - t * 0.05)) * 1.3;
     return smoothstep(0.075, 0.0, abs(vn(q * 1.1 + vec2(t * 0.2, t * 0.12)) - vn(q * 1.45 - vec2(t * 0.15, t * 0.18)))); }`;
 
+const c3 = (hex) => `vec3(${[16, 8, 0].map((s) => (((hex >> s) & 255) / 255).toFixed(3)).join(', ')})`;
+/** Named colours for a shader: { NAME: 0xrrggbb }. */
+export const glslColours = (list) => Object.entries(list).map(([k, hex]) => `#define ${k} ${c3(hex)}`).join('\n');
+
+/** Shapes drawn on a floor with edges one pixel wide: set `aa` to the size of a pixel, in metres, first. */
+export const SHAPE_GLSL = `
+  float aa;
+  /** 1 inside a shape, by its distance (below zero inside), with an edge one pixel wide. */
+  float within(float sd){ return clamp(0.5 - sd / aa, 0.0, 1.0); }
+  float line(float d, float at, float half_){ return within(abs(d - at) - half_); }
+  /** Metres from the middle of the nearest of n rays round a circle, at angle a and distance d; its sign says which side. */
+  float ray(float a, float d, float n, float turn){ float t = fract(a / 6.2832 * n + turn + 0.5) - 0.5; return t * d * 6.2832 / n; }
+  float seg(vec2 p, vec2 a, vec2 b){ vec2 q = p - a; vec2 l = b - a; return length(q - l * clamp(dot(q, l) / dot(l, l), 0.0, 1.0)); }
+  mat2 turned(float a){ return mat2(cos(a), sin(a), -sin(a), cos(a)); }
+  /** Small set stones: their joints, faded out where they grow finer than the screen. */
+  float setts(vec2 p, float size, out float luck){ vec2 q = p / size; luck = h21(floor(q)); vec2 e = min(fract(q), 1.0 - fract(q)) * size;
+    return within(min(e.x, e.y) - size * 0.05) * clamp(1.4 - aa / size * 4.0, 0.0, 1.0); }
+  /** Threads over and under. */
+  float weave(vec2 p, float n){ vec2 q = p * n; float over = step(0.5, fract((floor(q.x) + floor(q.y)) * 0.5)); vec2 f = fract(q) - 0.5;
+    return mix(1.0 - f.x * f.x * 3.0, 1.0 - f.y * f.y * 3.0, over) * clamp(1.6 - aa * n * 1.6, 0.0, 1.0) + 0.75 * (1.0 - clamp(1.6 - aa * n * 1.6, 0.0, 1.0)); }`;
+
 /** Lines and shapes cut with `step` end within a pixel or so of the screen, however near one stands, in place of a row of teeth. */
 export const CLEAN_GLSL = `
   float cleanStep(float a, float x){ return clamp((x - a) / max(fwidth(x - a) * 0.8, 1e-5) + 0.5, 0.0, 1.0); }
