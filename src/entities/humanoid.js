@@ -10,6 +10,7 @@ import { quiverLook } from './quivers.js';
 import { gearDetail, markGear, GEAR_BIT } from './gearDetail.js';
 import { greedyMesh } from './greedyMesh.js';
 import { fineMesh, gearMaterial } from './gearMesh.js';
+import { remaster } from './weaponRemaster.js';
 import { density, finishArmor, fitArm, fitCasque, fitHelm, fitLeg, fitTorso, limbPiece, partingRow, sculptGauntlet, relaxSurface, softenNormals, underTone } from './armorFit.js';
 import { seatTrophy } from './trophySeat.js';
 import { CELL, sculptHead, fineFeatures } from './hunterHead.js';
@@ -214,7 +215,11 @@ const GEAR_HD_LIMIT = 20000;
  */
 export function meshGear(r, mat, size = r.size) {
   // Sculpts from forgeKit.js are drawn at the fine grain to begin with and shaded by their own surface.
-  if (r.fine) return fineMesh(r, mat, size);
+  if (r.fine) {
+    const out = fineMesh(r, mat, size);
+    if (r.M.hot) keepHot(out);
+    return out;
+  }
   // Dense, opaque lava channels can share faces and hide the solid geometry underneath.
   const mesh = r.greedy ? greedyMesh : meshFrom;
   let seed = 0;
@@ -227,9 +232,10 @@ export function meshGear(r, mat, size = r.size) {
   // The very largest sculpts are already dense with fine parts; doubling them costs more than it shows.
   const out = solid > GEAR_HD_LIMIT ? mesh(r.M, r.ox, r.oy, r.oz, mat, size) : mesh(gearDetail(refine(r.M), { seed: seed & 1023 }), r.ox * 2, r.oy * 2, r.oz * 2, mat, size / 2);
   // Fire and burning eyes keep their own colour (see `hot` in weaponsMagma.js).
-  if (r.M.hot) out.traverse((o) => { if (o.isMesh && o.material?.isMeshBasicMaterial) o.material.toneMapped = false; });
+  if (r.M.hot) keepHot(out);
   return out;
 }
+const keepHot = (g) => g.traverse((o) => { if (o.isMesh && o.material?.isMeshBasicMaterial) o.material.toneMapped = false; });
 
 export function meshFrom(model, ox, oy, oz, mat, size = S, ao = 1) {
   const g = model.build(size, ox, oy, oz, ao);
@@ -1334,9 +1340,9 @@ function buildHeldPotion(kind, mat) {
 export function buildHeld(kind) {
   if (heldCache[kind]) return cloneHeld(heldCache[kind]);
   const themed = buildWeaponVoxels(kind);
-  const mat = themed?.fine ? gearMaterial() : toonMaterial({ vertexColors: true });
+  const mat = themed ? gearMaterial() : toonMaterial({ vertexColors: true });
   if (themed) {
-    const g = meshGear(themed, mat);
+    const g = meshGear({ ...(themed.fine ? themed : remaster(themed)), held: true }, mat);
     if (themed.bowString) addBowString(g, themed.bowString);
     heldCache[kind] = g;
     return cloneHeld(g);

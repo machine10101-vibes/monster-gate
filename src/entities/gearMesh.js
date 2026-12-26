@@ -31,9 +31,9 @@ const sum = (v) => ((v >> 16) & 255) + ((v >> 8) & 255) + (v & 255);
 const far = (a, b) => Math.abs(((a >> 16) & 255) - ((b >> 16) & 255)) + Math.abs(((a >> 8) & 255) - ((b >> 8) & 255)) + Math.abs((a & 255) - (b & 255)) > 96;
 
 /**
- * Empty voxels all round a model being meshed, so that looking two away from any voxel never runs off the grid.
+ * Empty voxels all round a model being meshed, so that looking four away from any voxel never runs off the grid.
  */
-const PAD = 2;
+const PAD = 4;
 
 /** Paints the finest layer of a padded model in place: seams, brushed metal, grain. */
 function finishGear(R, seed = 0, strokes = true) {
@@ -71,9 +71,38 @@ const SHINE = [0.16, 0.04, 1];
 const Q = 31;
 /** Keys of faces whose shading changes across them lie above this. */
 const SLOPED = 3 * 16777216;
+/** How far, in voxels, a corner may slide onto the smooth surface, and in how many steps. */
+const SLIDE = 0.7, NOTCH = 7;
+/** How finely the way a weapon's corner faces is told apart, and how steep its softened volume is at a flat face. */
+const BEARINGS = 15, STEEP = 0.26;
+/** Hides the hairline between two faces that meet along a third: each is drawn this much (in voxels) past its edge. */
+const LAP = 0.012;
+
+/** Weights round a corner in one plane, [u, v, weight, and its slope along u and v], for the outline of a thin edge. */
+const REACH = 4;
+const RIM = (() => {
+  const out = [];
+  let n = 0;
+  for (let v = -REACH; v < REACH; v++) for (let u = -REACH; u < REACH; u++) { const a = u + 0.5, b = v + 0.5, w = Math.exp(-(a * a + b * b) / (REACH * 2)); out.push([u, v, w, (a * w) / REACH, (b * w) / REACH]); n += w; }
+  return out.map(([u, v, ...w]) => [u, v, ...w.map((q) => q / n)]);
+})();
+
+/** The filled part of a padded model blurred over a few voxels each way: 1 deep inside, 0 far outside, half at a face. */
+function soften({ sx, sy, sz, data }) {
+  let a = new Float32Array(data.length), b = new Float32Array(data.length);
+  for (let i = 0; i < data.length; i++) if (data[i]) a[i] = 1;
+  const n = data.length;
+  for (const step of [1, sx, sx * sy]) {
+    const two = step * 2, three = step * 3;
+    b.fill(0);
+    for (let i = three; i < n - three; i++) b[i] = a[i] * 0.2860 + (a[i - step] + a[i + step]) * 0.2266 + (a[i - two] + a[i + two]) * 0.1060 + (a[i - three] + a[i + three]) * 0.0244;
+    [a, b] = [b, a];
+  }
+  return a;
+}
 
 /** Room for `faces` separate faces; filled from the front. */
-const buffers = (faces) => ({ quads: 0, p: new Float32Array(faces * 12), n: new Float32Array(faces * 12), c: new Float32Array(faces * 12), s: new Float32Array(faces * 4), i: new Uint32Array(faces * 6) });
+const buffers = (faces, held) => ({ quads: 0, p: new Float32Array(faces * 12), n: new Float32Array(faces * 12), c: new Float32Array(faces * 12), s: new Float32Array(faces * 4), f: held ? new Uint8Array(faces * 16) : null, i: new Uint32Array(faces * 6) });
 
 function toGeometry(d, shiny) {
   if (!d.quads) return null;
@@ -82,6 +111,7 @@ function toGeometry(d, shiny) {
   g.setAttribute('normal', new THREE.BufferAttribute(d.n.slice(0, d.quads * 12), 3));
   g.setAttribute('color', new THREE.BufferAttribute(d.c.slice(0, d.quads * 12), 3));
   if (shiny) g.setAttribute('shine', new THREE.BufferAttribute(d.s.slice(0, d.quads * 4), 1));
+  if (shiny && d.f) g.setAttribute('stuff', new THREE.BufferAttribute(d.f.slice(0, d.quads * 16), 4, true));
   g.setIndex(new THREE.BufferAttribute(d.i.slice(0, d.quads * 6), 1));
   g.computeBoundingSphere();
   g.computeBoundingBox();
@@ -91,8 +121,11 @@ function toGeometry(d, shiny) {
 /**
  * Meshes a padded model: { solid, glow }, either may be null. Origin (ox, oy, oz) in voxels becomes (0, 0, 0).
  * Neighbouring faces of one tone on one flat surface are drawn as one, and so is a run of them along a fold or a barrel.
+ *
+ * `held` is for weapons: every corner slides onto the smooth surface that the voxels around it describe, so a bevel or
+ * a curved edge is drawn as a line and not as stairs, and each face carries what it is made of (`stuff`, see STUFF).
  */
-function gearGeometry(model, size, ox, oy, oz, facets = Q) {
+function gearGeometry(model, size, ox, oy, oz, facets = Q, held = false) {
   const { sx, sy, sz, data } = model;
   const dims = [sx, sy, sz];
   const org = [ox, oy, oz];
@@ -117,14 +150,55 @@ function gearGeometry(model, size, ox, oy, oz, facets = Q) {
           if (v < r[s + 2]) r[s + 2] = v; else if (v > r[s + 3]) r[s + 3] = v;
         }
       }
-  const out = { solid: buffers(faces[0]), glow: buffers(faces[1]) };
+  const out = { solid: buffers(faces[0], held), glow: buffers(faces[1], false) };
   // What the surface does around a grid corner: its normal (5 bits and a sign each) and how hollow it lies (0 to 7).
   // Nearer voxels count for more, so fine parts keep their own shape.
   const near = [];
   for (let k = -2; k < 2; k++) for (let j = -2; j < 2; j++) for (let i = -2; i < 2; i++) near.push([i + sx * (j + sy * k), i + 0.5, j + 0.5, k + 0.5, 1 / (Math.abs(i + 0.5) + Math.abs(j + 0.5) + Math.abs(k + 0.5))]);
   const corners = new Int32Array(data.length);
+  const soft = held ? soften(model) : null;
+  // A weapon with a great many faces is told off in rounder numbers, so that more of them run together.
+  const busy = Math.max(0, Math.min(1, (faces[0] - 42000) / 30000));
+  const bearings = Math.round(BEARINGS - busy * 9), notches = Math.round(NOTCH - busy * 4);
+  /** Whether what touches a corner is no more than two voxels thick along `t`. */
+  const sheer = (id, t, u, v) => {
+    for (const o of [id, id - u, id - v, id - u - v]) if ((data[o] || data[o - t]) && (data[o + t] && data[o] || data[o - t] && data[o - t * 2])) return 0;
+    return 1;
+  };
+  /** The same for a weapon, read from its softened volume, with how far the corner slides each way: 5 bits a direction, 3 for the hollow, 4 a slide. */
+  const heldCorner = (id) => {
+    const X = sx, Z = sx * sy;
+    const a = soft[id - 1 - X - Z], b = soft[id - X - Z], c = soft[id - 1 - Z], d = soft[id - Z], e = soft[id - 1 - X], f = soft[id - X], h = soft[id - 1], k = soft[id];
+    const gx = (a + c + e + h - b - d - f - k) / 4, gy = (a + b + e + f - c - d - h - k) / 4, gz = (a + b + c + d - e - f - h - k) / 4;
+    const fill = (a + b + c + d + e + f + h + k) / 8;
+    const l = Math.hypot(gx, gy, gz) || 1;
+    const nx = gx / l, ny = gy / l, nz = gz / l;
+    // On a flat face half of what is round a corner is filled. Less, and it stands out from the surface; more, and it lies in.
+    const slide = (fill - 0.5) / Math.max(l, STEEP);
+    let dx = slide * nx, dy = slide * ny, dz = slide * nz;
+    // Something a voxel or two thick keeps its body. A sheet, such as the edge of a blade, has only its outline smoothed.
+    const tx = sheer(id, 1, X, Z), ty = sheer(id, X, 1, Z), tz = sheer(id, Z, 1, X);
+    if (tx + ty + tz === 1) {
+      const T = tx ? 1 : ty ? X : Z, U = tx ? X : 1, V = tz ? X : Z;
+      let f = 0, fu = 0, fv = 0;
+      for (const [u, v, w, wu, wv] of RIM) {
+        const o = id + u * U + v * V;
+        if (!data[o] && !data[o - T]) continue;
+        f += w; fu += wu; fv += wv;
+      }
+      const g2 = Math.hypot(fu, fv);
+      const by = (f - 0.5) / Math.max(g2, STEEP) / (g2 || 1);
+      const du = -fu * by, dv = -fv * by;
+      if (tx) { dx *= 0.4; dy = du; dz = dv; } else if (ty) { dy *= 0.4; dx = du; dz = dv; } else { dz *= 0.4; dx = du; dy = dv; }
+    } else if (tx + ty + tz) { dx *= 0.4; dy *= 0.4; dz *= 0.4; }
+    const go = (v) => Math.round(Math.round((Math.max(-SLIDE, Math.min(SLIDE, v)) / SLIDE) * notches) * (NOTCH / notches)) + NOTCH;
+    const pack = (v) => Math.round(Math.round(v * bearings) * (BEARINGS / bearings)) + BEARINGS;
+    const hollow = Math.max(0, Math.min(7, Math.round(3 + (fill - 0.5) * 11)));
+    return 1 + pack(nx) + 32 * pack(ny) + 1024 * pack(nz) + 32768 * hollow + 262144 * (go(dx) + 16 * go(dy) + 256 * go(dz));
+  };
   const corner = (id) => {
     if (corners[id]) return corners[id];
+    if (held) return (corners[id] = heldCorner(id));
     let nx = 0, ny = 0, nz = 0, n = 0;
     for (const q of near) {
       if (!data[id + q[0]]) continue;
@@ -137,7 +211,11 @@ function gearGeometry(model, size, ox, oy, oz, facets = Q) {
     const pack = (v) => Math.round((Math.round((v / l) * facets) / facets) * Q) + Q;
     return (corners[id] = 1 + pack(nx) + 64 * pack(ny) + 4096 * pack(nz) + 262144 * hollow);
   };
+  // A weapon never reaches past its own sculpt: hands, trails and sheaths are measured from its ends.
+  const box = [0, 1, 2].map((a) => { let lo = dims[a], hi = 0; for (let i = 0; i < dims[a]; i++) if (spans[a * 2][i * 4] >= 0 || spans[a * 2 + 1][i * 4] >= 0) { lo = Math.min(lo, i); hi = i + 1; } return [lo, hi]; });
   const col = new THREE.Color();
+  // Grain runs along the longest way: a bow is sculpted upright (y), everything else along z.
+  const run = sy > sz ? ALONG_Y : 255;
   const p = [0, 0, 0], n = [0, 0, 0], g = [0, 0, 0], cave = [0, 0, 0, 0];
   AXES.forEach(([an, au, av, sign], d) => {
     const nu = dims[au], nv = dims[av], du = step[au], dv = step[av], face = sign > 0 ? 1 : 0;
@@ -156,13 +234,13 @@ function gearGeometry(model, size, ox, oy, oz, facets = Q) {
           if (!open(data[i + sign * step[an]], glow)) continue;
           const f = u + nu * v, q = f * 4;
           let flat = true;
-          if (!glow) {
+          if (!glow || held) {
             const c = i + face * step[an];
             quad[q] = corner(c); quad[q + 1] = corner(c + du); quad[q + 2] = corner(c + du + dv); quad[q + 3] = corner(c + dv);
             flat = quad[q] === quad[q + 1] && quad[q] === quad[q + 2] && quad[q] === quad[q + 3];
           }
           // A face with a slope across it joins its neighbours only along the slope's own contour (see `run`).
-          keys[f] = 1 + (val & 0xffffff) + (glow ? 1 : flat ? 2 : 3) * 16777216;
+          keys[f] = 1 + (val & 0xffffff) + (glow ? (flat ? 1 : 4) : flat ? 2 : 3) * 16777216;
         }
       for (let v = v0; v <= v1; v++)
         for (let u = u0; u <= u1; u++) {
@@ -172,7 +250,7 @@ function gearGeometry(model, size, ox, oy, oz, facets = Q) {
           const val = data[slice + u * du + v * dv];
           const glow = (val & GLOW) !== 0;
           const q0 = quad[f * 4];
-          const same = (o) => keys[o] === key && (glow || quad[o * 4] === q0);
+          const same = (o) => keys[o] === key && ((glow && !held) || quad[o * 4] === q0);
           let w = 1, h = 1;
           if (key > SLOPED) {
             const q = f * 4, a = quad[q], b = quad[q + 1], c = quad[q + 2], e = quad[q + 3];
@@ -192,25 +270,40 @@ function gearGeometry(model, size, ox, oy, oz, facets = Q) {
           const base = t.quads * 4;
           col.setRGB(((val >> 16) & 255) / 255, ((val >> 8) & 255) / 255, (val & 255) / 255, THREE.SRGBColorSpace);
           const shine = SHINE[material(val)];
+          const what = held && !glow ? stuffOf(val) : 0;
           for (let k = 0; k < 4; k++) {
             p[an] = s + face; p[au] = u + CORNERS[k][0] * w; p[av] = v + CORNERS[k][1] * h;
             let m = 1;
             n[0] = n[1] = n[2] = 0;
             n[an] = sign;
             cave[k] = 0;
-            if (!glow) {
+            if (!glow || held) {
               const c = quad[f * 4 + k] - 1;
-              cave[k] = (c >> 18) & 7;
-              m = HOLLOW[cave[k]];
-              g[0] = (c & 63) - Q; g[1] = ((c >> 6) & 63) - Q; g[2] = ((c >> 12) & 63) - Q;
-              for (let a = 0; a < 3; a++) n[a] = n[a] * FACE + (g[a] / Q) * (1 - FACE);
+              if (held) {
+                cave[k] = (c >> 15) & 7;
+                g[0] = (c & 31) / BEARINGS - 1; g[1] = ((c >> 5) & 31) / BEARINGS - 1; g[2] = ((c >> 10) & 31) / BEARINGS - 1;
+                for (let a = 0; a < 3; a++) p[a] = Math.max(box[a][0], Math.min(box[a][1], p[a] + ((((c >> (18 + a * 4)) & 15) - NOTCH) / NOTCH) * SLIDE));
+              } else {
+                cave[k] = (c >> 18) & 7;
+                g[0] = (c & 63) / Q - 1; g[1] = ((c >> 6) & 63) / Q - 1; g[2] = ((c >> 12) & 63) / Q - 1;
+              }
+              m = glow ? 1 : HOLLOW[cave[k]];
+              const facing = held ? HELD_FACE : FACE;
+              for (let a = 0; a < 3; a++) n[a] = n[a] * facing + g[a] * (1 - facing);
               const l = Math.hypot(n[0], n[1], n[2]) || 1;
               for (let a = 0; a < 3; a++) n[a] /= l;
             }
             const at = (base + k) * 3;
             for (let a = 0; a < 3; a++) { t.p[at + a] = (p[a] - org[a]) * size; t.n[at + a] = n[a]; }
             t.c[at] = col.r * m; t.c[at + 1] = col.g * m; t.c[at + 2] = col.b * m;
+            if (held) { p[au] += CORNERS[k][0] ? LAP : -LAP; p[av] += CORNERS[k][1] ? LAP : -LAP; for (let a = 0; a < 3; a++) t.p[at + a] = (p[a] - org[a]) * size; }
             t.s[base + k] = shine * Math.min(1, m);
+            if (t.f) {
+              const o = (base + k) * 4;
+              t.f[o + what] = run;
+              // An edge worn bright: how far this corner stands out.
+              t.f[o + 3] = Math.round(Math.max(0, (3 - cave[k]) / 3) * 255);
+            }
           }
           // Split the face along the lighter diagonal.
           t.i.set(cave[0] + cave[2] <= cave[1] + cave[3] ? [base, base + 1, base + 2, base, base + 2, base + 3] : [base + 1, base + 2, base + 3, base + 1, base + 3, base], t.quads * 6);
@@ -229,36 +322,149 @@ const FULL = (() => {
   for (let k = -2; k < 2; k++) for (let j = -2; j < 2; j++) for (let i = -2; i < 2; i++) n += 1 / (Math.abs(i + 0.5) + Math.abs(j + 0.5) + Math.abs(k + 0.5));
   return n;
 })();
+/** The same share for a weapon, whose corners lie on the smooth surface already. */
+const HELD_FACE = 0.1;
+/** `stuff` of a face: [metal, wood or leather, horn or stone, wear]. One of the first three is set: 1, or this if its grain runs along y. */
+const ALONG_Y = 178;
+/** What a face of a weapon is made of: 0 metal, 1 wood or leather, 2 horn, bone or stone. Glow has none. */
+const stuffOf = (v) => {
+  const r = (v >> 16) & 255, g = (v >> 8) & 255, b = v & 255;
+  const kind = material(v);
+  if (kind === 2) return !(v & METAL_BIT) && r - b > 16 && r >= g && g >= b ? 2 : 0;
+  return kind === 1 ? 1 : 2;
+};
+
+/**
+ * What the surface of a weapon is like closer than its voxels: brushed and scratched steel, the fibres of wood and the
+ * pores of leather, the bands of horn. Worked out where it is drawn, from the place on the weapon, and only where the
+ * eye is near enough to see it, so it costs nothing across a field.
+ */
+const GRAIN_GLSL = `
+varying float vShine;
+varying vec3 vGear;
+varying vec4 vStuff;
+float gearHash(vec3 p) { p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float gearNoise(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(gearHash(i), gearHash(i + vec3(1.0, 0.0, 0.0)), f.x), mix(gearHash(i + vec3(0.0, 1.0, 0.0)), gearHash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+    mix(mix(gearHash(i + vec3(0.0, 0.0, 1.0)), gearHash(i + vec3(1.0, 0.0, 1.0)), f.x), mix(gearHash(i + vec3(0.0, 1.0, 1.0)), gearHash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}
+/** How much of a grain this fine is drawn: none once two of its marks share a pixel. */
+float gearSee(float px, float fine) { return 1.0 - smoothstep(0.28, 0.75, px * fine); }
+/** Tone (x) and height (y) of the surface at p, metres from the grip with the grain along z; px is the size of a pixel. */
+vec2 gearGrain(vec3 p, vec3 kind, float px) {
+  vec2 o = vec2(0.0);
+  float near = gearSee(px, 760.0), mid = gearSee(px, 240.0);
+  if (mid <= 0.0) return o;
+  if (kind.x > 0.0) {
+    float brush = near > 0.0 ? gearNoise(vec3(p.xy * 760.0, p.z * 38.0)) - 0.5 : 0.0;
+    float streak = gearNoise(vec3(p.xy * 240.0, p.z * 14.0)) - 0.5;
+    float cut = gearNoise(vec3(p.x * 230.0 + p.z * 150.0, p.y * 200.0, p.z * 30.0 - p.x * 26.0));
+    float scratch = smoothstep(0.76, 0.84, cut) * smoothstep(0.94, 0.85, cut);
+    o += kind.x * vec2(brush * 0.16 * near + (streak * 0.20 + scratch * 0.16) * mid, brush * 0.35 * near - scratch * 0.45 * mid);
+  }
+  if (kind.y > 0.0) {
+    float fibre = near > 0.0 ? gearNoise(vec3(p.xy * 760.0, p.z * 60.0)) - 0.5 : 0.0;
+    float ring = gearNoise(vec3(p.xy * 240.0, p.z * 20.0)) - 0.5;
+    float pore = gearNoise(p * vec3(330.0, 330.0, 240.0)) - 0.5;
+    o += kind.y * vec2(fibre * 0.30 * near + (ring * 0.30 + pore * 0.12) * mid, fibre * 0.7 * near + (ring * 0.6 + pore * 0.5) * mid);
+  }
+  if (kind.z > 0.0) {
+    float fleck = near > 0.0 ? gearNoise(p * vec3(620.0, 620.0, 240.0)) - 0.5 : 0.0;
+    float cloud = gearNoise(p * vec3(170.0, 170.0, 60.0)) - 0.5;
+    o += kind.z * vec2(fleck * 0.18 * near + cloud * 0.20 * mid, fleck * 0.6 * near + cloud * 0.5 * mid);
+  }
+  return o;
+}
+`;
 
 /**
  * The toon material of the game with a glint on metal: a tight highlight from the sun and a soft one along edges turned
- * away from the eye. A mesh without the `shine` attribute draws as plain toon.
+ * away from the eye. A mesh without the `shine` attribute draws as plain toon. One with `stuff` too (a weapon in the
+ * hand) has the grain of what it is made of, edges worn bright, and metal that mirrors the sky and the ground.
  */
 export function gearMaterial(opts = {}) {
   const m = toonMaterial({ vertexColors: true, ...opts });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float shine;\nvarying float vShine;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShine = shine;');
+      .replace('#include <common>', '#include <common>\nattribute float shine;\nattribute vec4 stuff;\nvarying float vShine;\nvarying vec3 vGear;\nvarying vec4 vStuff;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShine = shine;\nvStuff = stuff;\nvGear = position;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vShine;')
+      .replace('#include <common>', `#include <common>${GRAIN_GLSL}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+vec3 gearKind = step(vec3(0.2), vStuff.xyz);
+float gearHeld = max(gearKind.x, max(gearKind.y, gearKind.z));
+if (gearHeld > 0.0) {
+  float gearPx = max(length(dFdx(vGear)), length(dFdy(vGear)));
+  vec3 gearWear = vec3(1.0) + gearKind.x * vStuff.w * vec3(0.20, 0.20, 0.22);
+  if (gearPx < 0.0032) {
+    vec3 gearAt = max(vStuff.x, max(vStuff.y, vStuff.z)) < 0.85 ? vGear.xzy : vGear;
+    vec2 grain = gearGrain(gearAt, gearKind, gearPx);
+    diffuseColor.rgb *= 1.0 + grain.x;
+    vec3 gearX = dFdx(-vViewPosition), gearY = dFdy(-vViewPosition);
+    vec3 gearR1 = cross(gearY, normal), gearR2 = cross(normal, gearX);
+    float gearDet = dot(gearX, gearR1);
+    vec3 gearSlope = sign(gearDet) * (dFdx(grain.y) * gearR1 + dFdy(grain.y) * gearR2) * 0.0006 * smoothstep(0.2, 0.7, normal.z);
+    normal = normalize(abs(gearDet) * normal - gearSlope + vec3(0.0, 0.0, 1e-12));
+  }
+  diffuseColor.rgb *= gearWear;
+}`)
       .replace('#include <opaque_fragment>', `{
   vec3 gearN = normalize(vNormal), gearV = normalize(vViewPosition);
+  if (gearHeld > 0.0) gearN = normal;
   float rim = pow(clamp(1.0 - dot(gearN, gearV), 0.0, 1.0), 3.0);
+  vec3 gearR = reflect(-gearV, gearN);
   // What a polished face mirrors: pale sky above, dark ground below, seen in the camera's own frame.
-  float sky = smoothstep(-0.25, 0.75, reflect(-gearV, gearN).y);
+  float sky = smoothstep(-0.25, 0.75, gearR.y);
   vec3 glint = reflectedLight.indirectDiffuse * (sky * 0.75 + rim * 0.9 - 0.18);
+  float gloss = vShine;
+  if (gearHeld > 0.0) {
+    // Steel mirrors a bright band of sky over a dark skyline, and takes it in its own colour; horn has a dull polish.
+    // No blade is quite flat: it wavers a little along its length, so the light runs up it as it turns.
+    if (gearKind.x > 0.0) {
+      vec3 gearAt = vStuff.x < 0.85 ? vGear.xzy : vGear;
+      float wave = gearNoise(vec3(gearAt.xy * 34.0, gearAt.z * 9.0)) - 0.5;
+      gearR = normalize(gearR + vec3(0.10, 0.95, 0.0) * wave);
+      outgoingLight *= 0.74 + 0.26 * (1.0 - vShine);
+    }
+    float line = smoothstep(-0.2, 0.14, gearR.y), high = smoothstep(0.14, 0.9, gearR.y);
+    float mirror = mix(-0.55, 1.75, line) - high * 1.2 + 1.1 * smoothstep(0.84, 0.97, dot(gearR, vec3(-0.42, 0.70, 0.58)));
+    glint = reflectedLight.indirectDiffuse * (mix(sky * 0.5 - 0.1, mirror, gearKind.x) + rim * 0.9);
+    gloss = max(vShine, 0.2 * gearKind.z);
+  }
   #if NUM_DIR_LIGHTS > 0
     for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
       float h = max(dot(gearN, normalize(directionalLights[i].direction + gearV)), 0.0);
-      glint += directionalLights[i].color * (0.10 * pow(max(h, 0.0), 18.0) + 0.16 * smoothstep(0.985, 0.998, h)) * (0.35 + diffuseColor.rgb);
+      glint += directionalLights[i].color * (0.10 * pow(max(h, 0.0), 18.0) + (0.16 + 0.3 * gearHeld * gearKind.x) * smoothstep(0.985, 0.998, h)) * (0.35 + diffuseColor.rgb);
     }
   #endif
-  outgoingLight = max(outgoingLight + glint * vShine, vec3(0.0));
+  outgoingLight = max(outgoingLight + glint * gloss, vec3(0.0));
 }
 #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'gear';
+  return m;
+}
+
+/** What glows on a weapon: its own light, but round. Deeper toward its edge, hot where it faces the eye, with one glint. */
+function glowMaterial() {
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGlowN;\nvarying vec3 vGlowV;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvGlowN = normalMatrix * normal;\nvGlowV = -mvPosition.xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGlowN;\nvarying vec3 vGlowV;')
+      .replace('#include <opaque_fragment>', `{
+  vec3 glowN = normalize(vGlowN + vec3(0.0, 0.0, 1e-6)), glowV = normalize(vGlowV);
+  float glowF = clamp(dot(glowN, glowV), 0.0, 1.0);
+  float glowS = smoothstep(0.955, 0.995, dot(glowN, normalize(vec3(-0.62, 0.74, 0.30) + glowV * 0.6)));
+  outgoingLight = outgoingLight * (0.62 + 0.46 * glowF + 0.35 * glowS) + vec3(glowS * 0.10);
+}
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'gearglow';
   return m;
 }
 
@@ -267,13 +473,13 @@ export function fineMesh(r, mat, size = r.size) {
   const { sx, sy, sz, data } = r.M;
   const R = new VoxelModel(sx + PAD * 2, sy + PAD * 2, sz + PAD * 2);
   for (let z = 0; z < sz; z++) for (let y = 0; y < sy; y++) R.data.set(data.subarray(sx * (y + sy * z), sx * (y + 1 + sy * z)), R.idx(PAD, y + PAD, z + PAD));
-  const g = gearGeometry(finishGear(R, (sx * 31 + sz) & 1023, !r.broad), size, r.ox + PAD, r.oy + PAD, r.oz + PAD, r.broad ? 5 : Q);
+  const g = gearGeometry(finishGear(R, (sx * 31 + sz) & 1023, !r.broad), size, r.ox + PAD, r.oy + PAD, r.oz + PAD, r.broad ? 5 : Q, !!r.held);
   const out = new THREE.Group();
   if (g.solid) {
     const mesh = new THREE.Mesh(g.solid, mat);
     mesh.castShadow = true;
     out.add(mesh);
   }
-  if (g.glow) out.add(new THREE.Mesh(g.glow, new THREE.MeshBasicMaterial({ vertexColors: true })));
+  if (g.glow) out.add(new THREE.Mesh(g.glow, r.held ? glowMaterial() : new THREE.MeshBasicMaterial({ vertexColors: true })));
   return out;
 }

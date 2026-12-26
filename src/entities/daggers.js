@@ -1,5 +1,5 @@
 /**
- * The forged daggers of the metals, and those of Sobekar and the giants. The other monsters' daggers are in
+ * The daggers of Sobekar and the giants. The metals' are in forgedDaggersMetal.js and the other monsters' in
  * forgedDaggers.js. A dagger's blade is about half a sword's.
  *
  * Coordinates match the other held weapons: the grip sits at the origin and the weapon runs along +z. Flat blades
@@ -9,71 +9,11 @@ import { SOBEK } from '../data/sobekar.js';
 import { slateHide, spineBone, scute, sailFin } from './weaponsSobek.js';
 import { cycDagger } from './weaponsGiant.js';
 import { magmaDagger } from './weaponsMagma.js';
-import { J, lerp, shade, hash3, sweep, curve, tube } from './monsterKit.js';
-import { prof } from './greatswordKit.js';
+import { J, lerp, shade, hash3, curve, tube } from './monsterKit.js';
 
-/** The butt and the top of the grip, and where a blade starts, in voxels along the weapon. */
+/** The butt and the top of the grip, in voxels along the weapon. */
 const G0 = -5;
 const G1 = 8;
-const B0 = 12;
-
-// Indexed by metal rank. Width at heel, waist and belly, tip offset,
-// guard span and sweep, pommel radius and blade end (in grip coordinates).
-const FORGED = [
-  [3, 4, 5, 0, 5, 0, 3, 44],     // Copper leaf
-  [5, 4, 3, -3, 6, -3, 2, 46],   // Iron clip point
-  [4, 3, 2, 0, 9, 0, 3, 50],     // Steel stiletto
-  [3, 3, 4, 7, 7, 4, 2, 49],     // Mithril crescent
-  [6, 4, 6, 0, 8, -4, 4, 46],    // Adamite spade
-  [5, 4, 4, 0, 7, 3, 3, 49],     // Titanium lance
-  [4, 3, 5, -5, 9, 4, 4, 48],    // Platinum falcon
-  [5, 3, 4, 0, 8, 5, 3, 50],     // Rune wave
-  [6, 5, 4, 5, 9, 6, 4, 49],     // Dragonite fang
-];
-
-export function metalDagger(K, T, rank = 0) {
-  const c = K.ctx();
-  const [heel, waist, belly, tip, span, turn, cap, end] = FORGED[rank];
-  const bright = rank >= 7;
-  K.wrapRod(c, T, G0, G1, 1.9);
-  for (const z of [G0, G1]) K.ringAt(c, z, 2, T.guardHi, 1);
-  // Faceted end caps and inset pins on both faces.
-  for (let z = -11; z < G0; z++) {
-    const d = Math.abs(z + 8);
-    const radius = Math.max(1, cap - (rank % 2 ? d : Math.floor(d / 2)));
-    for (let x = -radius; x < radius; x++) for (let y = -2; y < 2; y++) {
-      const pin = Math.abs(x + .5) + d < 2;
-      c.set(x, y, z, pin ? T.glow : d === 2 ? T.edge : T.guard, pin && bright);
-    }
-  }
-  for (let x = -span; x < span; x++) {
-    const d = Math.floor(Math.abs(x + .5));
-    const u = d / (span - 1);
-    const sweepDir = rank === 3 || rank === 6 ? Math.sign(x + .5) : 1;
-    const base = 9 + Math.round(turn * sweepDir * u * u);
-    const depth = d < 3 ? 3 : 2;
-    for (let y = -depth; y < depth; y++) for (let h = -1; h <= 2; h++) {
-      const jewel = d + Math.abs(h) <= 1;
-      c.set(x, y, base + h, jewel ? T.glow : h === 2 || u > .85 ? T.guardHi : T.guard, jewel && bright);
-    }
-  }
-  const width = prof([0, heel], [.30, waist], [.63, belly], [1, .55]);
-  const bend = t => rank === 7 ? 2 * Math.sin(t * Math.PI * 3) : tip * t * t;
-  sweep(c, {
-    z0: B0, z1: end, bend, right: width,
-    left: t => rank === 8 && t < .65 ? width(t) + (Math.floor(t * 36) % 6) * .48 : width(t),
-    thick: (t, u) => t > .83 || (rank >= 3 && u < .24 && t < .66) ? 2 : 4,
-    paint: ({ x, y, z, t, u, ed, side }) => {
-      if (ed < .95) return J(T.edge, x, y, z, 7, .02);
-      if (rank >= 3 && u < .24 && t < .66) {
-        if (bright && z % 6 !== 0) return { c: T.glow, g: true };
-        return rank === 5 && z % 8 < 5 ? 0x56e5ff : T.dark;
-      }
-      return J(shade(T.blade, side < 0 ? .76 : 1.06), x, y, z, 9, .035);
-    },
-  });
-  return c.done();
-}
 
 // Short overlapping tufts stay attached even at the dagger's small scale.
 function ruff(c, z, radius, length, colors, seed) {

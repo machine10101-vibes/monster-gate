@@ -29,14 +29,16 @@ import { quiverVoxels } from './quivers.js';
 import { varkWeapons, VARK_THEME } from './weaponsVark.js';
 import { morrowWeapons, MORROW_THEME } from './weaponsMorrow.js';
 import { bellWeapons, BELL_THEME, bellwardenClawVoxels, bellwardenKnellVoxels } from './weaponsBell.js';
-import { metalHandHammer, monsterHandHammers } from './handHammers.js';
-import { metalDagger, monsterDaggers, MONSTER_DAGGERS } from './daggers.js';
+import { monsterHandHammers } from './handHammers.js';
+import { monsterDaggers, MONSTER_DAGGERS } from './daggers.js';
 import { metalGreatsword } from './greatswordsMetal.js';
 import { FORGED_METALS } from './forgedMetals.js';
 import { FORGED_BEASTS } from './forgedBeasts.js';
 import { FORGED_WILDS } from './forgedWilds.js';
 import { FORGED_HAMMERS } from './forgedHammers.js';
+import { FORGED_MACES } from './forgedMaces.js';
 import { FORGED_DAGGERS } from './forgedDaggers.js';
+import { FORGED_METAL_DAGGERS } from './forgedDaggersMetal.js';
 import { FORGED_RARES } from './forgedRares.js';
 import { FORGED_PIT, fiendmaskShield } from './forgedPit.js';
 import { FORGED_TOMB, wingedSunAegis } from './forgedTomb.js';
@@ -1301,8 +1303,6 @@ const BUILDERS = {
     return [
       [`${m.id}greatsword`, () => metalGreatsword(KIT, m)],
       [`${m.id}hammer`, () => forgedMaul(KIT, m)],
-      [`${m.id}onehammer`, () => metalHandHammer(KIT, m)],
-      [`${m.id}dagger`, () => metalDagger(KIT, T, m.rank)],
       [`${m.id}pickaxe`, () => bigPick(metalPick(T, m.rank))],
       [`${m.id}hatchet`, () => metalHatchet(T, m.rank)],
     ];
@@ -1375,7 +1375,9 @@ const BUILDERS = {
   ...FORGED_BEASTS,
   ...FORGED_WILDS,
   ...FORGED_HAMMERS,
+  ...FORGED_MACES,
   ...FORGED_DAGGERS,
+  ...FORGED_METAL_DAGGERS,
   ...FORGED_RARES,
   // The Hellmaw's and the Tomb of Riddles' forged gear and what their bosses drop whole.
   ...FORGED_PIT,
