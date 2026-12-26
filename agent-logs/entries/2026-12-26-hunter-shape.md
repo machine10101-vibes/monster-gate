@@ -101,7 +101,11 @@ On `31de7f65` (the last commit that changes `src/`):
 - Looked at: all five classes, townsfolk, the starter sets and twelve armour sets beside main; standing, running and
   arms out.
 - Not measured: frame rate on a real phone or graphics card. The triangle counts are within 1.5% of main's.
-- Two hunters on a local World 1 (`agent-logs/hunter-body/world1.mjs`): in progress.
+- Two hunters on a local World 1 (`agent-logs/hunter-body/world1.mjs`): 0 problems in 385 s. Each is 128,108 triangles on
+  both screens; standing, breathing, glancing and running are seen by the other. Picture: `6-in-game.jpg` (left one
+  player's screen, right the other's).
+- PR #940's own checks (`test-and-build`, `verify`) on `ba0bfcaa`: success. Main then gained the Group Finder (#939) and a
+  release note (#941); no file is shared with this branch. Main was merged in and tested again before the merge.
 
 ## Release
 
