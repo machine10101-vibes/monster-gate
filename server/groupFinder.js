@@ -1,0 +1,423 @@
+/**
+ * World 1's Group Finder. Hunters queue for instances, alone or as a party, and are made into groups
+ * (src/data/groupFinder.js matchGroup). Everyone in a group is asked whether they are ready; once all are, they become
+ * one party and each is told where to go. Nothing here is saved: a restart of World 1 empties the queue.
+ *
+ * A hunter is only ever in one of three places, all of them tickets:
+ *   checks     a party whose members are still choosing their roles
+ *   queue      waiting
+ *   proposals  offered a group, and saying whether they are ready
+ * What a hunter's screen shows is told whole each time (`finder_state`), so a screen that missed one is right again
+ * with the next, and one that reconnects is told everything on arrival (resume).
+ */
+import { ProtocolError } from './protocol.js';
+import {
+  FINDER_INSTANCES, FINDER_ROLES, FINDER_SIZE, FINDER_SLOTS, LOCK_MS, QUICK_WAIT_MS, READY_MS, ROLES_MS,
+  castRoles, cleanInstances, cleanRoles, finderInstance, matchGroup, seat, seatsAll,
+} from '../src/data/groupFinder.js';
+
+/** A hunter alone in the queue whose connection is lost keeps their place this long. */
+const AWAY_MS = 90_000;
+/** The queue is gone through, and the board and the waiting hunters brought up to date, this often. */
+const STEP_MS = 1000;
+const refuse = (message, code = 'finder') => { throw new ProtocolError(code, message); };
+const names = (list) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
+
+export function createGroupFinder(hooks) {
+  const { now, send, live, partyOf, formParty } = hooks;
+  const busy = hooks.busy || (() => false);
+  const inside = hooks.inside || (() => false);
+  const levelOf = hooks.levelOf || (() => 0);
+  const bossOf = hooks.bossOf || (() => null);
+  const random = hooks.random || Math.random;
+  /** Every ticket by its id, and the ticket each hunter is on by theirs. */
+  const tickets = new Map();
+  const onTicket = new Map();
+  /** proposal id -> { id, instance, quick, tickets, roles: { hunter: role }, ready: Set, until } */
+  const proposals = new Map();
+  /** account -> when they may queue again. */
+  const locks = new Map();
+  let seq = 0;
+  let steppedAt = -Infinity;
+  let board = '';
+
+  const keyOf = (session) => session?.userId || session?.id || '';
+  const ticketOf = (id) => onTicket.get(id) || null;
+  const waiting = () => [...tickets.values()].filter((t) => t.state === 'queued');
+  const idsOf = (list) => list.flatMap((t) => t.members.map((m) => m.id));
+  const memberOf = (ticket, id) => ticket.members.find((m) => m.id === id);
+  const lockLeft = (session) => Math.max(0, (locks.get(keyOf(session)) || 0) - now());
+  const lock = (id) => {
+    const session = live(id);
+    if (session) locks.set(keyOf(session), now() + LOCK_MS);
+  };
+  const apart = (a, b) => !!hooks.apart && a.members.some((m) => b.members.some((o) => {
+    const [x, y] = [live(m.id), live(o.id)];
+    return !!x && !!y && hooks.apart(x, y);
+  }));
+  /** Whether everybody on a ticket could go this moment. One who could not keeps the place, and is passed over. */
+  const able = (ticket) => ticket.members.every((m) => {
+    const session = live(m.id);
+    return session && !session.gone && session.hp > 0 && !busy(session);
+  });
+
+  /* ---------- what the screens are told ---------- */
+
+  const face = (m, extra) => {
+    const session = live(m.id);
+    return { name: session?.name || m.name, cls: session?.classId || null, level: session ? levelOf(session) : 0, ...extra };
+  };
+
+  /** Who could go now, and every quick group that will leave once somebody in it has waited long enough. */
+  function lineup() {
+    const line = waiting().filter(able);
+    const soon = [];
+    for (let left = line, hit; (hit = matchGroup(left, { now: null, apart })); left = left.filter((t) => !hit.tickets.includes(t))) soon.push(hit);
+    return { line, soon };
+  }
+
+  /** How near a ticket is to going: the best filled of its instances, and when a quick group would leave with it. */
+  function outlook(ticket, { line, soon }) {
+    let best = null;
+    for (const id of ticket.instances) {
+      const pool = [ticket, ...line.filter((t) => t !== ticket && t.instances.includes(id) && !apart(t, ticket))];
+      const seats = Object.values(seat(pool.flatMap((t) => t.members)));
+      const row = { instance: id, waiting: idsOf(pool).length, ...Object.fromEntries(FINDER_ROLES.map((r) => [r, seats.filter((x) => x === r).length])) };
+      if (!best || seats.length > best.seated || (seats.length === best.seated && row.waiting > best.waiting)) best = { ...row, seated: seats.length };
+    }
+    const quick = soon.find((g) => g.quick && g.tickets.includes(ticket));
+    return { best, quick_in: quick ? Math.max(0, QUICK_WAIT_MS - (now() - Math.min(...quick.tickets.map((t) => t.queuedAt)))) : null };
+  }
+
+  function stateOf(id, ahead = null) {
+    const ticket = ticketOf(id);
+    const session = live(id);
+    if (!ticket) return { status: 'idle', lock_ms: lockLeft(session) };
+    const base = {
+      status: ticket.state, roles: memberOf(ticket, id).roles || [], instances: ticket.instances, full: ticket.full,
+      party: ticket.members.map((m) => face(m, { roles: m.roles, you: m.id === id, leader: m.id === ticket.leader })),
+    };
+    if (ticket.state === 'roles') return { ...base, check_id: ticket.id, expires_in: Math.max(0, ticket.until - now()), span: ROLES_MS };
+    if (ticket.state === 'queued') return { ...base, waited: now() - ticket.queuedAt, paused: !able(ticket), ...outlook(ticket, ahead || lineup()) };
+    const offer = proposals.get(ticket.proposal);
+    return {
+      ...base, proposal_id: offer.id, instance: offer.instance, quick: offer.quick, role: offer.roles[id], expires_in: Math.max(0, offer.until - now()), span: READY_MS,
+      slots: offer.tickets.flatMap((t) => t.members.map((m) => {
+        // Who they are is told once everybody has agreed to go; until then only a hunter's own party is named.
+        const { name, ...rest } = face(m, { role: offer.roles[m.id], ready: offer.ready.has(m.id), you: m.id === id });
+        return t === ticket ? { name, ...rest } : rest;
+      })).sort((a, b) => FINDER_ROLES.indexOf(a.role) - FINDER_ROLES.indexOf(b.role)),
+    };
+  }
+
+  function tell(ids, notice = '', tone = '') {
+    for (const id of ids) {
+      const session = live(id);
+      if (!session) continue;
+      const state = stateOf(id);
+      session.finderSeen = seenOf(state);
+      send(session, 'finder_state', { ...state, ...(notice ? { notice, ...(tone ? { tone } : {}) } : {}) });
+    }
+  }
+  /** What about a waiting hunter's state is worth telling them again for: everything but the clocks. */
+  const seenOf = ({ waited, quick_in: q, ...rest }) => JSON.stringify([rest, q == null ? null : now() + q]);
+
+  /** The board: who waits where, how many hunt there already, and whether the boss is up. */
+  function boardOf() {
+    const line = waiting();
+    const all = hooks.everyone?.() || [];
+    const members = line.flatMap((t) => t.members);
+    return {
+      hunters: members.length,
+      // A hunter who offers more than one role is counted under each.
+      roles: Object.fromEntries(FINDER_ROLES.map((r) => [r, members.filter((m) => m.roles.includes(r)).length])),
+      rows: FINDER_INSTANCES.map((i) => {
+        const boss = bossOf(i);
+        return [i.id, idsOf(line.filter((t) => t.instances.includes(i.id))).length, all.filter((s) => inside(s, i)).length, boss ? (boss.up ? 1 : 0) : -1, boss && !boss.up ? boss.backAt || 0 : 0];
+      }),
+    };
+  }
+  function showBoard(sessions) {
+    const at = now();
+    const { rows, ...rest } = boardOf();
+    // The time a boss is back is told as how long that is, since a screen's clock is its own.
+    const data = { ...rest, rows: rows.map(([id, w, n, up, backAt]) => [id, w, n, up, backAt ? Math.max(0, backAt - at) : 0]) };
+    for (const session of sessions) send(session, 'finder_board', data);
+    return JSON.stringify([rest, rows]);
+  }
+  function watch(session, on) {
+    session.finderWatch = on === true;
+    if (session.finderWatch) {
+      showBoard([session]);
+      tell([session.id]);
+    }
+  }
+
+  /* ---------- tickets ---------- */
+
+  function take(ticket) {
+    tickets.delete(ticket.id);
+    for (const m of ticket.members) if (onTicket.get(m.id) === ticket) onTicket.delete(m.id);
+  }
+  /** Take a ticket out of the finder and tell whoever was on it why. */
+  function end(ticket, notice, except = []) {
+    take(ticket);
+    tell(idsOf([ticket]).filter((id) => !except.includes(id)), notice, 'out');
+  }
+
+  /** Bring the ticket a hunter is on up to date at once, for a party may have changed since the last step. */
+  function settle(id) {
+    const ticket = ticketOf(id);
+    if (!ticket) return;
+    if (ticket.state === 'ready') standing(proposals.get(ticket.proposal));
+    else reconcile(ticket);
+  }
+
+  function enqueue(session, msg = {}) {
+    if (session.guest || !session.userId) refuse('Sign in to use the Group Finder.', 'finder_auth');
+    const instances = cleanInstances(msg.instances);
+    const roles = cleanRoles(msg.roles, session.classId);
+    if (!instances.length) refuse('Choose at least one instance.');
+    if (!roles.length) refuse('Choose a role your class can fill.');
+    settle(session.id);
+    if (ticketOf(session.id)) refuse('You are already in the Group Finder.');
+    if (session.hp <= 0) refuse('Get back on your feet first.');
+    const party = partyOf(session.id);
+    if (party && party.leader !== session.id) refuse('Only your party leader can queue the party.');
+    const ids = party ? party.members.map((m) => m.id) : [session.id];
+    if (ids.length > FINDER_SIZE) refuse(`A group holds ${FINDER_SIZE}.`);
+    for (const id of ids) {
+      const mate = live(id);
+      if (!mate) refuse('Somebody in your party is not in the world.');
+      settle(id);
+      if (ticketOf(id)) refuse(`${mate.name} is already in the Group Finder.`);
+      const left = lockLeft(mate);
+      if (left) refuse(`${id === session.id ? 'You' : mate.name} turned a group down. ${Math.ceil(left / 1000)} seconds until ${id === session.id ? 'you' : 'they'} can queue again.`, 'finder_lock');
+    }
+    const ticket = {
+      id: `fq_${(++seq).toString(36)}`, leader: session.id, instances, full: msg.full === true, partyId: party?.id || null,
+      members: ids.map((id) => ({ id, name: live(id).name, roles: id === session.id ? roles : null })),
+      state: 'roles', queuedAt: now(), until: now() + ROLES_MS, proposal: null,
+    };
+    tickets.set(ticket.id, ticket);
+    for (const id of ids) onTicket.set(id, ticket);
+    if (ids.length === 1) line(ticket);
+    else tell(ids);
+  }
+
+  /** Everybody on the ticket has a role: into the queue with it. */
+  function line(ticket) {
+    if (ticket.full && !seatsAll(ticket.members)) {
+      end(ticket, 'Your party cannot fill one tank, one healer and two damage dealers between you. Choose other roles, or a quick group.');
+      return;
+    }
+    Object.assign(ticket, { state: 'queued', queuedAt: now() });
+    fill();
+    if (ticket.state === 'queued') tell(idsOf([ticket]));
+    refresh();
+  }
+
+  /** A party member answers the role check: the roles they will take, or none, which calls the whole thing off. */
+  function role(session, msg = {}) {
+    const ticket = ticketOf(session.id);
+    if (ticket?.state !== 'roles' || ticket.id !== String(msg.check_id || '')) refuse('That role check is over.');
+    if (msg.decline === true) {
+      end(ticket, `${session.name} does not want to queue.`, [session.id]);
+      tell([session.id]);
+      return;
+    }
+    const roles = cleanRoles(msg.roles, session.classId);
+    if (!roles.length) refuse('Choose a role your class can fill.');
+    memberOf(ticket, session.id).roles = roles;
+    if (ticket.members.every((m) => m.roles)) line(ticket);
+    else tell(idsOf([ticket]));
+  }
+
+  function cancel(session) {
+    const ticket = ticketOf(session.id);
+    if (!ticket) return tell([session.id]);
+    if (ticket.state === 'ready') return confirm(session, ticket.proposal, false);
+    if (ticket.state === 'roles' && ticket.leader !== session.id) return role(session, { check_id: ticket.id, decline: true });
+    end(ticket, `${session.name} took your party out of the queue.`, [session.id]);
+    tell([session.id]);
+    refresh();
+  }
+
+  /**
+   * Bring a ticket in line with the party it stands for, which goes on changing while it waits. Returns false when the
+   * ticket is no more.
+   */
+  function reconcile(ticket) {
+    const { partyId, members } = ticket;
+    if (!partyId) {
+      const id = members[0].id;
+      if (partyOf(id)) return end(ticket, 'You joined a party, so you left the queue. Your party leader can queue you all.'), false;
+      if (live(id)) ticket.awayAt = 0;
+      else if (!ticket.awayAt) ticket.awayAt = now();
+      else if (now() - ticket.awayAt > AWAY_MS) return take(ticket), false;
+      return true;
+    }
+    const here = members.filter((m) => partyOf(m.id)?.id === partyId);
+    const party = here.length ? partyOf(here[0].id) : null;
+    if (party?.members.some((p) => !memberOf(ticket, p.id))) return end(ticket, 'Your party has a new member, so you left the queue. Queue again to take everyone.'), false;
+    if (here.length === members.length) return true;
+    // Somebody went. The rest keep the place; and of a party of two, whoever is still in the world does.
+    const rest = here.length ? here : members.filter((m) => live(m.id));
+    const gone = members.filter((m) => !rest.includes(m));
+    if (!rest.length || (!here.length && rest.length > 1)) return end(ticket, 'Your party broke up, so you left the queue.'), false;
+    for (const m of gone) onTicket.delete(m.id);
+    ticket.members = rest;
+    ticket.partyId = party?.id || null;
+    if (!rest.includes(memberOf(ticket, ticket.leader))) ticket.leader = party?.leader || rest[0].id;
+    tell(gone.map((m) => m.id), 'You left your party, so you left the queue.', 'out');
+    tell(idsOf([ticket]), `${names(gone.map((m) => m.name))} left your party. ${ticket.state === 'roles' ? '' : 'You keep your place in the queue.'}`.trim());
+    if (ticket.state === 'roles' && rest.every((m) => m.roles)) line(ticket);
+    return tickets.has(ticket.id);
+  }
+
+  /* ---------- groups ---------- */
+
+  /** Instances whose boss is up first, and by chance among those, so no one den is given every group. */
+  function order(ids) {
+    const rank = new Map(ids.map((id) => [id, (bossOf(finderInstance(id))?.up === false ? 1 : 0) + random() * 0.5]));
+    return [...ids].sort((a, b) => rank.get(a) - rank.get(b));
+  }
+
+  function fill() {
+    for (;;) {
+      const match = matchGroup(waiting().filter(able), { now: now(), apart, order });
+      if (!match) return;
+      const offer = { id: `fp_${(++seq).toString(36)}`, instance: match.instance, quick: match.quick, tickets: match.tickets, roles: castRoles(match.tickets.flatMap((t) => t.members)), ready: new Set(), until: now() + READY_MS };
+      proposals.set(offer.id, offer);
+      for (const t of offer.tickets) Object.assign(t, { state: 'ready', proposal: offer.id });
+      tell(idsOf(offer.tickets));
+    }
+  }
+
+  /**
+   * An offer comes to nothing. The tickets of whoever is to blame leave the queue, and those hunters wait before they may
+   * join it again; everyone else is back in line where they were.
+   */
+  function release(offer, blamed, notice) {
+    proposals.delete(offer.id);
+    const lost = offer.tickets.filter((t) => t.members.some((m) => blamed.includes(m.id)));
+    const kept = offer.tickets.filter((t) => !lost.includes(t));
+    for (const t of kept) Object.assign(t, { state: 'queued', proposal: null });
+    blamed.forEach(lock);
+    for (const t of lost) {
+      const who = t.members.filter((m) => blamed.includes(m.id));
+      end(t, `${names(who.map((m) => m.name))} was not ready, so your party left the queue.`, blamed);
+    }
+    tell(blamed, 'You were not ready for the group, so you left the queue.', 'out');
+    tell(idsOf(kept), notice);
+  }
+
+  function confirm(session, proposalId, accept) {
+    const offer = proposals.get(String(proposalId || ''));
+    if (!offer || ticketOf(session.id)?.proposal !== offer.id) refuse('That group is no longer waiting.');
+    // Being ready is not taken back: the others are counting on it.
+    if (offer.ready.has(session.id)) return;
+    if (!accept) {
+      release(offer, [session.id], 'Somebody turned the group down. You keep your place at the front.');
+      fill();
+      refresh();
+      return;
+    }
+    offer.ready.add(session.id);
+    if (offer.ready.size < idsOf(offer.tickets).length) tell(idsOf(offer.tickets));
+    else depart(offer);
+  }
+
+  function depart(offer) {
+    if (!standing(offer)) return;
+    const ids = idsOf(offer.tickets);
+    const sessions = ids.map(live);
+    // The longest standing party's leader goes on leading; else the tank does.
+    const led = [...offer.tickets].sort((a, b) => b.members.length - a.members.length)[0];
+    const leader = led.partyId ? partyOf(led.members[0].id).leader : ids.find((id) => offer.roles[id] === 'tank') || ids[0];
+    try {
+      formParty(ids, leader);
+    } catch (err) {
+      // Not back in line: the same group would only be offered, and fail, again.
+      proposals.delete(offer.id);
+      for (const t of offer.tickets) end(t, `The party could not be made. ${err?.message || ''} Queue again to try once more.`.replace('  ', ' '));
+      return;
+    }
+    proposals.delete(offer.id);
+    for (const t of offer.tickets) take(t);
+    const { id, name, x, z } = finderInstance(offer.instance);
+    for (const s of sessions) {
+      // Whoever is inside already stays where they stand: the group comes to them.
+      send(s, 'finder_enter', { instance: id, name, role: offer.roles[s.id], x, z, there: inside(s, finderInstance(id)), group: sessions.map((o) => ({ name: o.name, role: offer.roles[o.id], cls: o.classId || null, you: o === s })) });
+    }
+    tell(ids);
+  }
+
+  /** Whether an offer can still go ahead; when it cannot, everybody is put back in line and told. */
+  function standing(offer) {
+    if (offer.tickets.every((t) => (!t.partyId ? !partyOf(t.members[0].id) : samePartyAs(t)) && able(t))) return true;
+    release(offer, [], 'Somebody could not come after all. You keep your place at the front.');
+    for (const t of offer.tickets) if (tickets.has(t.id)) reconcile(t);
+    return false;
+  }
+  const samePartyAs = (t) => {
+    const party = partyOf(t.members[0].id);
+    return party?.id === t.partyId && party.members.length === t.members.length && party.members.every((p) => memberOf(t, p.id));
+  };
+
+  /** Tell the hunters who wait how things stand, when that has changed. */
+  function refresh() {
+    const all = waiting();
+    if (!all.length) return;
+    const ahead = lineup();
+    for (const t of all) {
+      for (const { id } of t.members) {
+        const session = live(id);
+        if (!session) continue;
+        const state = stateOf(id, ahead);
+        const seen = seenOf(state);
+        if (session.finderSeen === seen) continue;
+        session.finderSeen = seen;
+        send(session, 'finder_state', state);
+      }
+    }
+  }
+
+  function tick() {
+    const t = now();
+    if (t - steppedAt < STEP_MS && t >= steppedAt) return;
+    steppedAt = t;
+    for (const [key, until] of locks) if (until <= t) locks.delete(key);
+    for (const offer of [...proposals.values()]) {
+      if (offer.until <= t) release(offer, idsOf(offer.tickets).filter((id) => !offer.ready.has(id)), 'Not everybody was ready in time. You keep your place at the front.');
+      else standing(offer);
+    }
+    for (const ticket of [...tickets.values()]) {
+      if (ticket.state === 'ready' || !tickets.has(ticket.id) || !reconcile(ticket)) continue;
+      if (ticket.state === 'roles' && ticket.until <= t) end(ticket, `${names(ticket.members.filter((m) => !m.roles).map((m) => m.name))} did not choose a role in time.`);
+    }
+    if (tickets.size) {
+      fill();
+      refresh();
+    }
+    const watchers = (hooks.everyone?.() || []).filter((s) => s.finderWatch);
+    if (watchers.length) {
+      const { rows, ...rest } = boardOf();
+      if (JSON.stringify([rest, rows]) !== board) board = showBoard(watchers);
+    }
+  }
+
+  return {
+    enqueue, role, confirm, cancel, watch, tick, stateOf, tickets, proposals, locks,
+    /** A hunter has come into the world: their screen starts from what World 1 knows. */
+    resume: (session) => tell([session.id]),
+    handle(session, msg) {
+      if (!session.limiter.allowFinder()) refuse('Slow down.');
+      if (msg.type === 'finder_queue') enqueue(session, msg);
+      else if (msg.type === 'finder_role') role(session, msg);
+      else if (msg.type === 'finder_confirm') confirm(session, msg.proposal_id, msg.accept === true);
+      else if (msg.type === 'finder_cancel') cancel(session);
+      else if (msg.type === 'finder_watch') watch(session, msg.on);
+    },
+  };
+}

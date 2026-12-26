@@ -21,6 +21,8 @@ import { refreshStatOverrides } from './statLoad.js';
 import { appliedStatVersion } from '../data/statOverrides.js';
 import { Coliseum } from '../systems/coliseum.js';
 import { mountColiseum } from '../ui/coliseum.js';
+import { GroupFinder } from '../systems/groupFinder.js';
+import { mountFinderOverlay } from '../ui/groupFinder.js';
 import { readPvpPrefs } from '../systems/pvpPrefs.js';
 import { PVP_LEVEL } from '../data/pvpTiers.js';
 
@@ -191,6 +193,7 @@ export class MmoClient {
     this.pvpQueueMode = null;
     this.pvpProposalId = null;
     this.coliseum = new Coliseum(this);
+    this.finder = new GroupFinder(this);
     this.party = null;
     this.pendingPartyInvite = null;
     this.pvpBoard = null;
@@ -229,6 +232,7 @@ export class MmoClient {
   mountPvpBoard() {
     if (typeof document === 'undefined' || this.pvpBoard) return;
     this.coliseum.ui = mountColiseum(this.coliseum);
+    mountFinderOverlay(this.finder);
     this.pvpBoard = this.coliseum.ui.board;
     this.updatePvpBoard();
   }
@@ -552,6 +556,7 @@ export class MmoClient {
       this.pvpProposalId = null;
       const back = !this.closed && !this.fatal && !this.authHold && !this.replacedHold;
       this.coliseum.onDrop(back);
+      this.finder.onDrop();
       this.you = null;
       this.forgetWorldMonsters();
       console.info('World socket closed', event?.code, event?.reason || '');
@@ -734,6 +739,7 @@ export class MmoClient {
       this.pendingPartyInvite = msg;
       return;
     }
+    if (this.finder.onFrame(msg)) return;
     if (msg.type === 'rift_entered') {
       this.riftEnterPending = false;
       if (this.game?.world?.realm !== 'rift') this.game?.enterRiftFromServer?.(msg);
@@ -991,6 +997,7 @@ export class MmoClient {
       this.pvpSeatMs = Number(msg.pvp_seat_ms) || 0;
       const seated = this.coliseum.onWelcome(msg.pvp_seat || null, msg);
       if (this.pvpDuels) this.sendPvpPrefs();
+      this.finder.onWelcome(msg);
       this.features = Array.isArray(msg.features) ? msg.features.slice() : [];
       this.canSaveLogoutPosition = msg.logout_position === true;
       this.canSplitMarket = msg.market_dual_prices === true;
@@ -1044,6 +1051,10 @@ export class MmoClient {
         if (this.pvpMatchId && !this.coliseum.match?.result) return;
         this.coliseum.refused(msg.message || 'The Colosseum turned that down.');
         toast(this.game, msg.message || 'The Colosseum turned that down.', 2600);
+        return;
+      }
+      if (String(msg.code || '').startsWith('finder')) {
+        this.finder.refused(msg.message);
         return;
       }
       if (this.riftEnterPending && String(msg.code || '').startsWith('rift')) {

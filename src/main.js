@@ -12,6 +12,7 @@ import './ui/charselect.css';
 import './ui/hunterHud.css';
 import './ui/options.css';
 import './ui/coliseum.css';
+import './ui/groupFinder.css';
 import './ui/vale.css';
 import './ui/loginCard.css';
 import { SKILL_SLOTS, slotFallback } from './data/skillSlots.js';

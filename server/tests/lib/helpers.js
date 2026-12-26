@@ -56,6 +56,7 @@ export async function startWorld(extra = {}) {
     // Test hunters are of an age for the Colosseum, unless a test is about that (server/tests/pvp-tiers.test.js).
     pvpLevelOf: 'pvpLevelOf' in extra ? extra.pvpLevelOf : () => 20,
     spikeRandom: extra.spikeRandom,
+    finderRandom: extra.finderRandom,
     friends: extra.friends,
     friendsCap: extra.friendsCap,
     partyMax: extra.partyMax,

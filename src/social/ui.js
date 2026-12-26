@@ -1,6 +1,7 @@
 import { lookFrom } from '../entities/remote.js';
 import { paintHunterPortrait } from '../ui/hunterPortrait.js';
 import { decorateFrame } from '../ui/theme.js';
+import { mountFinder } from '../ui/groupFinder.js';
 import { PRESENCE, errorMessage, cleanHunterName, socialOfflinePrompt } from './constants.js';
 
 const CORNERS = ['nw', 'ne', 'sw', 'se'];
@@ -37,9 +38,13 @@ export function mountFriends(body, game) {
   const social = game?.social;
   const root = el('div', 'mg-social');
   body.appendChild(root);
-  let tab = game?.socialTeamTab ? 'team' : 'friends';
+  let tab = game?.socialFinderTab ? 'finder' : game?.socialTeamTab ? 'team' : 'friends';
   let friendQuery = '';
-  if (game) game.socialTeamTab = false;
+  if (game) game.socialTeamTab = game.socialFinderTab = false;
+  /** The Group Finder tab, once opened. It keeps itself up to date, so it is never drawn anew under the hunter's hand. */
+  let finder = null;
+  const client = game?.mmo?.finder;
+  const finderLabel = () => (client?.board?.hunters ? `Group Finder · ${client.board.hunters}` : 'Group Finder');
 
   const paint = () => {
     // The MMO socket may already be authenticated while the social adapter is
@@ -54,7 +59,12 @@ export function mountFriends(body, game) {
       }
     }
     const snap = social?.snapshot?.() || { mode: 'offline', friends: [], pendingIn: [], pendingOut: [], party: null };
+    if (tab === 'finder' && finder?.root.isConnected && snap.online) {
+      finder.paint();
+      return;
+    }
     root.innerHTML = '';
+    root.closest('.panel-card')?.classList.toggle('wide', tab === 'finder');
     const rift = el('div', 'mg-social-rift');
     rift.appendChild(el('div', 'mg-social-h', 'Rift'));
     const enter = el('button', 'mg-btn', 'Enter a rift');
@@ -63,7 +73,7 @@ export function mountFriends(body, game) {
     enter.addEventListener('click', () => game?.enterRiftFromGate?.());
     rift.appendChild(enter);
     rift.appendChild(el('p', 'mg-social-note', 'A short instanced hunt. Your party comes with you.'));
-    root.appendChild(rift);
+    if (tab !== 'finder') root.appendChild(rift);
     if (!social || snap.mode === 'offline' || !snap.online) {
       const guest = game?.wallet?.kind === 'guest' || !game?.wallet?.address;
       const prompt = socialOfflinePrompt({ guest, signedIn: !guest });
@@ -83,14 +93,21 @@ export function mountFriends(body, game) {
     }
 
     const tabs = el('div', 'mg-social-tabs');
-    for (const [id, label] of [['friends', 'Friends'], ['team', 'PvP team']]) {
+    for (const [id, label] of [['friends', 'Friends'], ['finder', finderLabel()], ['team', 'PvP team']]) {
       const button = el('button', `mg-btn${tab === id ? ' active' : ' quiet'}`, label);
       button.type = 'button';
+      button.dataset.tab = id;
       button.setAttribute('aria-pressed', String(tab === id));
       button.onclick = () => { tab = id; paint(); };
       tabs.appendChild(button);
     }
     root.appendChild(tabs);
+    if (tab === 'finder' && client) {
+      finder ||= mountFinder(game);
+      root.appendChild(finder.root);
+      finder.paint();
+      return;
+    }
     if (tab === 'team') {
       paintTeam(root, game, social, snap, paint);
       return;
@@ -185,7 +202,17 @@ export function mountFriends(body, game) {
 
   paint();
   const off = social?.subscribe?.(() => paint());
-  return () => off?.();
+  const offFinder = client?.subscribe(() => {
+    const label = root.querySelector('[data-tab="finder"]');
+    if (label && label.textContent !== finderLabel()) label.textContent = finderLabel();
+  });
+  client?.watch(true);
+  return () => {
+    off?.();
+    offFinder?.();
+    client?.watch(false);
+    finder?.close();
+  };
 }
 
 function presenceLabel(p) {

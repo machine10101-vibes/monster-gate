@@ -19,6 +19,7 @@ import { openPersistence } from './store.js';
 import { createCombatLoot } from './combat-loot.js';
 import { GEAR_REQ_STATS, meetsGear, usableArmor } from './gearGate.js';
 import { createPvpRuntime } from './pvp.js';
+import { createGroupFinder } from './groupFinder.js';
 import { normalizePvpLog } from '../src/data/pvpLog.js';
 import { normalizeFieldRecord } from '../src/data/battlefield.js';
 import { normalizeGauntlet } from '../src/data/gauntlet.js';
@@ -497,6 +498,21 @@ export class World {
       inviteTtl: opts.inviteTtl,
     });
     this.pvp = opts.pvp || createPvpRuntime(this, { random: opts.combatRandom, arenaRandom: opts.arenaRandom, shrineRandom: opts.shrineRandom, countdownMs: opts.pvpCountdownMs, levelOf: opts.pvpLevelOf });
+    this.finder = createGroupFinder({
+      now: () => this.now(),
+      send: (session, type, data) => send(session.ws, type, data),
+      live: (id) => this.players.get(id),
+      everyone: () => [...this.players.values()],
+      partyOf: (id) => this.social.parties.partyOf(id),
+      formParty: (ids, leader) => this.social.bringTogether(ids, leader),
+      apart: (a, b) => this.social.unwelcome(a.userId, b.userId) || this.social.unwelcome(b.userId, a.userId),
+      // In a match, the Rift or out at sea a hunter cannot be called away. They keep their place in the queue meanwhile.
+      busy: (s) => !!(s.pvpMatchId || s.pvpProposalId || s.riftRunId || s.charterActive || s.charterBusy),
+      inside: (s, inst) => inst.instance.contains(s.x, s.z),
+      levelOf: (s) => hunterLevel((stat) => levelForXp(s[`${stat}Xp`] || 0, stat)),
+      bossOf: (inst) => this.instanceBoss(inst),
+      random: opts.finderRandom,
+    });
     this.market = new WorldMarket(this, { chain: opts.cryptoChain });
     this.trade = new WorldTrade(this);
     // Items dropped from bags: one list for the whole world (server/ground.js).
@@ -568,6 +584,8 @@ export class World {
     const key = JSON.stringify(edits || { remove: [], add: [] });
     if (key === this.spawnKey) return;
     this.spawnKey = key;
+    // Which monster rules which instance is worked out anew (instanceBoss).
+    this.bosses = null;
     const drop = new Set(edits?.remove || []);
     const addIds = new Set((edits?.add || []).map((row) => row.id));
     for (let i = this.monsters.length - 1; i >= 0; i--) {
@@ -766,6 +784,7 @@ export class World {
           throw err;
         }
       }
+      else if (msg.type.startsWith('finder_')) this.finder.handle(session, msg);
       else if (this.market.isMarketType(msg.type)) void this.market.handle(session, msg);
       else if (this.trade.isTradeType(msg.type)) void this.trade.handle(session, msg);
       else if (msg.type === 'logout_position') await this.confirmLogoutPosition(session, msg);
@@ -1081,6 +1100,7 @@ export class World {
       pvp_practice: true,
       pvp_gauntlet: true,
       pvp_watch: true,
+      group_finder: true,
       pvp_seat_ms: this.pvp.seatMs,
       world_ms: this.now(),
       resources: this.resourceEdits,
@@ -1102,6 +1122,7 @@ export class World {
     }
     this.dirty.add(session.id);
     await this.social.onJoin(session);
+    if (!session.gone && !ident.guest) this.finder.resume(session);
   }
 
   /**
@@ -1164,6 +1185,17 @@ export class World {
     // The Colosseum's own champions (server/pvpChampions.js), and whoever stands in for a fighter who is away, are seen like anybody else in a match.
     if (session.pvpMatchId) out.push(...this.pvp.company(session));
     return out;
+  }
+
+  /** The boss of an instance: { up, backAt }, or null where no single monster rules (the sewers, the mine). */
+  instanceBoss({ id, boss, instance }) {
+    this.bosses ||= new Map();
+    if (!this.bosses.has(id)) {
+      const all = this.monsters.filter((m) => m.type === boss && instance.contains(m.homeX, m.homeZ));
+      this.bosses.set(id, all.length === 1 ? all[0] : null);
+    }
+    const monster = this.bosses.get(id);
+    return monster && { up: !monster.dead, backAt: monster.dead ? monster.respawnAt : 0 };
   }
 
   nearbyMonsters(session) {
@@ -3008,6 +3040,7 @@ export class World {
     this.trade.tick();
     // Colosseum ready checks expire here. Without it, an ignored offer locks every fighter in that proposal.
     this.pvp?.tick();
+    this.finder.tick();
     this.joinQueue.expire(t);
     for (const p of [...this.players.values()]) {
       if (t - p.last > IDLE_MS) {
@@ -3189,6 +3222,7 @@ export async function createWorldServer(options = {}) {
     shrineRandom: options.shrineRandom,
     pvpCountdownMs: options.pvpCountdownMs,
     pvpLevelOf: options.pvpLevelOf,
+    finderRandom: options.finderRandom,
     spikeRandom: options.spikeRandom,
     tickMs: options.tickMs,
     verifyToken: options.verifyToken,

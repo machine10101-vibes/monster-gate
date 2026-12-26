@@ -173,6 +173,31 @@ export function createPartyStore({ now = () => Date.now(), max = MAX_PARTY, ttl 
       return removeMember(party, session.id);
     },
 
+    /**
+     * Make one party of the hunters the Group Finder brought together. Whole parties among them are taken in: the
+     * leader's own goes on (with its loot rule), and any other is folded into it.
+     */
+    bring(ids, leaderId) {
+      expire();
+      const all = [...new Set(ids)];
+      if (all.length < 2 || all.length > max) throw new SocialError('full', `Party is full (${max}).`);
+      const old = new Set(all.map(partyOf).filter(Boolean));
+      for (const p of old) if (p.members.some((m) => !all.includes(m.id))) throw new SocialError('in_party', 'They are already in a party.');
+      const own = partyOf(leaderId);
+      for (const p of old) if (p !== own) disband(p);
+      const party = own || { id: newId('pty_', ++seq), leader: leaderId, loot: 'round_robin', loot_turn: 0, members: [] };
+      party.leader = leaderId;
+      for (const id of [leaderId, ...all]) {
+        if (byMember.get(id) === party.id) continue;
+        party.members.push({ id, joinedAt: now() });
+        byMember.set(id, party.id);
+      }
+      parties.set(party.id, party);
+      // An invitation from before would now be to a hunter who has a party, or from one who leads none.
+      for (const inv of [...invites.values()]) if (all.includes(inv.to) || (all.includes(inv.from) && inv.partyId !== party.id)) dropInvite(inv);
+      return party;
+    },
+
     /** Leave without error when the hunter is not in a party (disconnect). */
     leaveIfAny(session) {
       const party = partyOf(session.id);
