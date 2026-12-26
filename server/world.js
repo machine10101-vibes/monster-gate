@@ -813,6 +813,8 @@ export class World {
         if (session.limiter.allowCombat ? session.limiter.allowCombat() : session.limiter.allowMove()) this.pvp[msg.type === 'pvp_cast' ? 'cast' : 'pet'](session, msg);
       }
       else if (msg.type === 'pvp_roll') this.pvp.roll(session);
+      // Down it always comes, however much else they have been sending.
+      else if (msg.type === 'pvp_guard') { if (msg.on !== true || (session.limiter.allowCombat ? session.limiter.allowCombat() : session.limiter.allowMove())) this.pvp.block(session, msg.on === true, Number(msg.yaw), msg.held === true); }
       else if (msg.type === 'pvp_leave') this.pvp.leave(session);
       else if (msg.type === 'pvp_status') this.pvp.status(session);
       else if (msg.type === 'pvp_again') this.pvp.again(session);
@@ -1104,6 +1106,7 @@ export class World {
       pvp_practice: true,
       pvp_gauntlet: true,
       pvp_cup: true,
+      pvp_craft: true,
       pvp_watch: true,
       group_finder: true,
       pvp_seat_ms: this.pvp.seatMs,

@@ -85,9 +85,11 @@ test('a fighter who already left does not keep a wiped team in the match', async
     cal.x = ann.x - 2;
     cal.z = ann.z;
     srv.world.pvp.matches.get(ann.pvpMatchId).lastHit.delete(cal.id);
+    // A blow lands when the blade does, a moment after it is asked for.
+    const match = srv.world.pvp.matches.get(ann.pvpMatchId);
     srv.world.pvp.attack(cal, ann.id);
-    assert.equal(ann.pvpDead, true);
-    assert.equal(srv.world.pvp.matches.get(ann.pvpMatchId).winner, cal.pvpTeam);
+    await waitUntil(() => ann.pvpDead);
+    assert.equal(match.winner, cal.pvpTeam);
   });
 });
 

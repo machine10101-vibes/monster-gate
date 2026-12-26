@@ -6,6 +6,7 @@ import { normalizePvpLog } from '../../src/data/pvpLog.js';
 import { xpForLevel } from '../../src/data/gathering.js';
 import { SKILLS } from '../../src/data/skills.js';
 import { BEA, hello, open, startWorld, waitUntil } from './lib/helpers.js';
+import { land } from './lib/strikes.js';
 
 const dice = (seed = 7) => () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
 
@@ -45,7 +46,7 @@ function hall({ names = ['ann', 'bea'], party = null, mode = '1v1' } = {}) {
     Object.assign(by, { x: C.x + 1, z: C.z + 14 });
     Object.assign(to, { x: C.x - 1, z: C.z + 14, pvpInvulnUntil: 0, ...(hp ? { hp } : {}) });
     w.sure = true;
-    const out = w.pvp.attack(by, b);
+    const out = land(w, by, b);
     w.sure = false;
     return out;
   };
@@ -89,6 +90,22 @@ test('a lost connection does not lose the match: somebody stands in, may be stru
   assert.deepEqual([w.p('bea').pvpWins, w.p('ann').pvpLosses], [1, 1]);
   w.wait(100_000);
   assert.deepEqual([w.p('bea').x, w.p('bea').z, w.p('bea').zone, w.p('bea').hp], [60, 90, 'Oakhollow', 150]);
+});
+
+test('a guard comes down with a lost line, and whoever is back reads how worn every guard is', () => {
+  const w = hall();
+  w.strike('ann', 'bea');
+  Object.assign(w.p('bea'), { yaw: Math.PI / 2 });
+  w.pvp.block(w.p('bea'), true, Math.PI / 2);
+  w.wait(600);
+  assert.equal(w.strike('ann', 'bea').guarded, true);
+  const worn = w.got('pvp_guard', 'ann').at(-1);
+  assert.ok(worn.up && worn.meter < 100);
+  w.drop('bea');
+  const down = w.got('pvp_guard', 'ann').at(-1);
+  assert.deepEqual([down.id, down.up], ['bea', false], 'a figure left standing has no guard up');
+  const told = w.join('bea').got('pvp_guard').find((f) => f.id === 'bea');
+  assert.deepEqual([told.up, told.meter], [false, worn.meter]);
 });
 
 test('nobody waits for ever: after the grace the match goes to whoever stayed, and they hear of it when they are back', () => {

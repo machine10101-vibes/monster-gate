@@ -4988,7 +4988,7 @@ class Game {
     if (this.debug?.facingLock || (this.debug?.autoAttack && this.debug.autoLock && !this.debug.autoLock.dead)) return;
     // In the Colosseum a strike goes to the opponent in reach, so the hunter turns to them.
     if (this.mmo?.pvpMatchId) {
-      const foe = this.mmo.coliseum.foe(this.items[this.sel]?.kind === 'ranged' ? 13 : 4.5);
+      const foe = this.mmo.coliseum.foe(this.mmo.coliseum.combat.reach());
       if (foe) {
         P.yaw = Math.atan2(foe.x - P.pos.x, foe.z - P.pos.z);
         return;

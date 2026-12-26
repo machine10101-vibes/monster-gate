@@ -289,12 +289,11 @@ export class MmoClient {
   /** Strike the opponent the hunter has picked, or the nearest, if one is in reach and in sight. False when nobody is. */
   pvpAttackNearest(maxRange) {
     if (!this.pvpMatchId || !this.game?.player) return false;
-    const held = this.game.items?.[this.game.sel];
-    const reach = maxRange ?? (held?.kind === 'ranged' ? 13 : 4.5);
-    const target = this.coliseum.foe(reach);
+    const { combat } = this.coliseum;
+    const target = this.coliseum.foe(maxRange ?? combat.reach());
     if (!target) return false;
     if (!this.sendPvp('pvp_attack', { target_id: target.id })) return false;
-    this.coliseum.struck();
+    combat.struck(target.id);
     return true;
   }
 
@@ -678,8 +677,8 @@ export class MmoClient {
         if (player?.pos && Number(msg.damage) > 0 && !msg.dot) {
           const by = this.game.remotes?.get?.(`wv:${msg.attacker}`) || this.game.remotes?.get?.(msg.attacker);
           const f = player.facing;
-          player.hurtT = Math.max(player.hurtT || 0, 0.35);
-          player.hurtFx?.(Number.isFinite(by?.x) ? by.x : player.pos.x + (f?.x || 0), Number.isFinite(by?.z) ? by.z : player.pos.z + (f?.z || 1), false);
+          if (!msg.guarded) player.hurtT = Math.max(player.hurtT || 0, 0.35);
+          player.hurtFx?.(Number.isFinite(by?.x) ? by.x : player.pos.x + (f?.x || 0), Number.isFinite(by?.z) ? by.z : player.pos.z + (f?.z || 1), !!msg.guarded);
         }
         if (this.game?.player) { this.game.player.hp = msg.hp; if (msg.defeated) { this.game.player.dead = true; this.game.player.setState?.('dead', 1); } this.game.refreshHud?.(); }
       }
@@ -691,6 +690,9 @@ export class MmoClient {
     if (msg.type === 'pvp_cast') { this.coliseum.onCast(msg); return; }
     if (msg.type === 'pvp_cast_no') { this.coliseum.skills.onRefused(msg); return; }
     if (msg.type === 'pvp_state') { this.coliseum.onState(msg); return; }
+    if (msg.type === 'pvp_guard') { this.coliseum.onGuard(msg); return; }
+    if (msg.type === 'pvp_wind') { this.coliseum.onWind(msg); return; }
+    if (msg.type === 'pvp_push') { this.coliseum.onPush(msg); return; }
     if (msg.type === 'pvp_shrine') { this.coliseum.onShrine(msg); return; }
     if (msg.type === 'pvp_mend') {
       if (msg.target === this.you?.id && this.game?.player && !this.game.player.dead) { this.game.player.hp = msg.hp; this.game.refreshHud?.(); }
@@ -998,6 +1000,8 @@ export class MmoClient {
       this.pvpWatch = msg.pvp_watch === true;
       // Duels on even footing came with the Cup.
       this.pvpCup = msg.pvp_cup === true;
+      // Strikes in threes and a guard that holds (src/data/arenaBlows.js) came after it.
+      this.pvpCraft = msg.pvp_craft === true;
       // How long World 1 keeps a fighter's place when their connection is lost, and whether it kept this hunter's.
       this.pvpSeatMs = Number(msg.pvp_seat_ms) || 0;
       const seated = this.coliseum.onWelcome(msg.pvp_seat || null, msg);
@@ -1053,7 +1057,7 @@ export class MmoClient {
     } else if (msg.type === TYPES.error) {
       if (String(msg.code || '').startsWith('pvp')) {
         // In a match these are strikes and steps that came a moment too soon or too far off: the next one lands.
-        if (this.pvpMatchId && !this.coliseum.match?.result) return;
+        if (this.pvpMatchId && !this.coliseum.match?.result) { this.coliseum.combat.refused(msg.code); return; }
         this.coliseum.refused(msg.message || 'The Colosseum turned that down.');
         toast(this.game, msg.message || 'The Colosseum turned that down.', 2600);
         return;

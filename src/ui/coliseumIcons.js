@@ -27,6 +27,8 @@ const PAW = ['.........', '..#...#..', '.+#...+#.', '.##.#.##.', '#..###..#', '+
 const EYE = ['.........', '...###...', '.##+++##.', '#++...++#', '#+..#..+#', '#++...++#', '.##+++##.', '...###...', '.........'];
 const GLASS = ['#########', '.#+++++#.', '..#+++#..', '...#+#...', '....#....', '...#+#...', '..#.+.#..', '.#.+++.#.', '#########'];
 
+/** Two blades crossed: a blow through an opening. */
+const CLAWS = ['+#.....#+', '##+...+##', '.##+.+##.', '..##+##..', '...###...', '..##+##..', '.##+.+##.', '-#+...+#-', '--.....--'];
 const CROWN = ['.........', '#...+...#', '#...#...#', '##.+##.##', '#+#+##+##', '#++####-#', '.#+###--.', '.#######.', '.-------.'];
 
 const CUP = ['.+######.', '##+####-#', '#.+####-#', '##+####-#', '..+###-..', '...###...', '....#....', '...+#-...', '..+###-..'];
@@ -34,6 +36,7 @@ const CUP = ['.+######.', '##+####-#', '#.+####-#', '##+####-#', '..+###-..', '.
 const SIGNS = {
   might: [SWORD, POWER.might], ward: [SHIELD, POWER.ward], guard: [SHIELD, POWER.ward], haste: [WINGS, '#ffe08a'], rush: [BOLT, POWER.haste], mend: [HEART, POWER.mend], renew: [HEART, POWER.mend],
   stun: [STAR, '#ffd84a'], slow: [FLAKE, '#8fd8ff'], mark: [TARGET, '#ff6a5a'], burn: [FLAME, '#ff8a2a'], poison: [DROP, '#7fdc4a'], iron: [HELM, '#c8d0dc'], hide: [HOOD, '#a48cff'], dance: [HOOD, '#a48cff'],
+  edge: [CLAWS, '#ffd23f'], bleed: [DROP, '#ff5a5a'],
   swift: [SWORD, '#d8e4ff'], thorns: [THORN, '#9adf5a'], drink: [FLASK, '#5fe0b0'], venom: [FANG, '#9af05a'],
 };
 /** A shrine's sign, which goes by the power's own name where a state of the same name means something else. */
