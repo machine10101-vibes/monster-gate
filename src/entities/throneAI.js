@@ -5,15 +5,16 @@ import { DAWN, DAWN_GUARDS, HELL_BOLT, LIGHT_BOLT, THRONE_CASTERS, THRONE_GUARDS
 import { KNIGHT_BUSY, animateKnight, deadKnight, knightDur, knightHoldsWarn, knightThink } from './knightAI.js';
 import { buildLightbearer } from './lightbearer.js';
 import { buildThroneguard } from './throneguard.js';
-import { buildDawnMarshal, buildHellMarshal, buildHellThroneguard, buildHellcaster } from './throneGuards.js';
+import { buildDawnMarshal } from './dawnMarshal.js';
+import { buildHellMarshal, buildHellThroneguard, buildHellcaster } from './throneGuards.js';
 import { gust, scatter, shock, spray } from './impactFx.js';
 import { soilOf } from './strikeFx.js';
 
 /**
  * The knights sworn to the two thrones (src/data/throneHalls.js): Dawnspire's before the Holy Juggernaut, Hellspire's
  * before the Shadow King. They are the Holy Knight and the Demon Knight's own order, and fight as those do
- * (src/entities/knightAI.js), each with the weapon it carries (src/entities/throneGuards.js, and dawnForm.js for those of
- * Dawnspire who have been given bodies of their own):
+ * (src/entities/knightAI.js), each with the weapon it carries (src/entities/throneGuards.js for Hellspire's; those of Dawnspire
+ * have bodies of their own, throneguard.js, lightbearer.js and dawnMarshal.js):
  *
  *   Throneguard   a sun-headed glaive (dawn), a greatsword and shield (hell)
  *   Lightbearer   stands off, lifts the sun on a staff and throws a bolt of light down a marked line
@@ -59,7 +60,7 @@ const guardFx = (side, plateY) => ({
 export const FX = {
   holythroneguard: { ...guardFx(dawnFx, 4.1), deathDur: 3.5 },
   holylightbearer: { ...guardFx(dawnFx, 4.0), deathDur: 3.5 },
-  dawnmarshal: guardFx(dawnFx, 5.1),
+  dawnmarshal: { ...guardFx(dawnFx, 5.1), deathDur: 3.5 },
   demonthroneguard: guardFx(hellFx, 4.1),
   demonhellcaster: guardFx(hellFx, 4.0),
   hellmarshal: guardFx(hellFx, 5.1),

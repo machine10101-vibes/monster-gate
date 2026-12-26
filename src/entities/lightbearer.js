@@ -197,8 +197,8 @@ function goHome(m, dt, u) {
   p.halo.scale.setScalar(1);
 }
 
-/** The ribbons under the head of the staff hang straight down however it is held, and stream after it. */
-function ribbons(m, dt, fb, lr) {
+/** The ribbons under the head of a staff hang straight down however it is held, and stream after it. */
+export function ribbons(m, dt, fb, lr) {
   const { parts: p, root } = m.model;
   p.ribbons.forEach((o, i) => {
     placeOf(o.parent, root, _m);

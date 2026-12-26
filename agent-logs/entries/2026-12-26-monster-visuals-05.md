@@ -143,7 +143,7 @@ after pictures sent to the owner. They go live once all ten are done.
 
 ## 49. Holy Knight Lightbearer (`src/entities/lightbearerForm.js`, `lightbearer.js`)
 
-- Body: 89 thousand triangles. No longer a throneguard in a hood: robed, not armoured. Ivory robes over blue to the floor, their hem banded in
+- Body: 87 thousand triangles. No longer a throneguard in a hood: robed, not armoured. Ivory robes over blue to the floor, their hem banded in
   gold and blue with beams rising out of it, a mantle of white feathers edged with gold, wide sleeves, a sun on the back. In the hood is a gold
   mask, its lit eyes half shut and a line of blue glass under each. A halo with rays and blue stones stands behind it. The staff ends in a crescent
   with two rings turning round a small sun, two ribbons under it. A mote of light floats over the open left hand.
@@ -156,6 +156,24 @@ after pictures sent to the owner. They go live once all ten are done.
   even when that is 0. Damage, timing and size on World 1 are as they were. The old kit is gone; the Daystar is now the Marshal's alone.
 - Tests: `dawn-guards-model` (3 more): body and lights, the throw, the death. In `monster-steps`, `monster-same-view` and the staves of
   `weapon-grips`. The codex speaks of the Lightbearer as they are now.
+
+## 50. Ser Aurelion, the Dawn Marshal (`src/entities/dawnMarshalForm.js`, `dawnMarshal.js`)
+
+- Body: 120 thousand triangles; there is one of him in the hall. The old one was a Holy Knight turned gold, face hidden. Now an old man with a white
+  beard and blue eyes under an open helm. Gilded plate edged with white enamel, a blue seal with a gold sun on the breast, ermine round the neck, a
+  lion with a mane of rays on either shoulder over white feathers, gold feather tassets, a blue coat with a white panel, a blue cape sown with
+  stars round a great sun. A crown of six lilies and a blue plume. The Daystar: a white haft with a gold line, a lily, and a ring of blue enamel with
+  sixteen rays, the star a piece of its own hung in it.
+- Movement: he stands with one fist on his hip and the staff planted upright beside him. In both hands it goes three ways: from over his head
+  to the floor, up from the floor behind him, and round him; solo he also holds it up. The star turns, draws in light as a blow gathers, flares as it
+  lands, and burns bigger below half health. Four habits: he knocks three times with the staff, looks down either side of the hall, lifts a hand to the
+  star, and bows with his fist on his heart. Plume, cape, coat and ribbons swing.
+- Death: he goes down on one knee at his staff, his crown slides off and rolls, the star gutters out, and the staff topples forward and
+  lies flat. He stays on his knee.
+- Shared: the Throneguard's coat can be worn wider with another panel (his own is the same to the last voxel). Damage, timing and size on
+  World 1 are as they were. The old kit of Dawnspire's guards is gone from `throneGuards.js`, which now holds Hellspire's alone.
+- Tests: `dawn-guards-model` (4 more): body, how he stands and holds the staff for 45 s and in a fight, the three blows, the death. In
+  `monster-steps` and `monster-same-view`. The codex speaks of him as he is now.
 
 ## Checks
 
@@ -184,6 +202,10 @@ after pictures sent to the owner. They go live once all ten are done.
   `limb-joints`, `keep-warden-model` and the server's `throne-crew` 37/37; `monster-same-view` 52/52; `dark-elves-model` 13/13; `monster-steps` for
   the Lightbearer 3/3 and for the other robed casters 6/6; build and World 1 smoke ok. Photographed in the first hall of the Throne of Dawnspire, no
   console errors.
+- 50: `dawn-guards-model` 11/11; with `weapon-grips`, `holy-knight-model`, `orc-warband`, `quest-integrity`, `server-anim` 45 in all; `throne-crew`
+  (server), `throne-halls`, `throne-gear`, `limb-joints`, `keep-warden-model` 43/43; `monster-same-view` 53/53; `monster-steps` for him and the
+  other knights 15/15; build and World 1 smoke ok. Photographed in the Chapel of Oaths, no console errors. The Throneguard's and the Lightbearer's
+  bodies compared with the last commit's: identical. The whole suite is run at the release.
 
 ## Failures and retries
 
@@ -274,6 +296,22 @@ after pictures sent to the owner. They go live once all ten are done.
   measured with the body. Retry: once gone it is put down by the staff. Outcome: 3/3. The ribbons, 0.32 m into the floor, now lie along it.
 - 2026-12-26 11:09, 49, checks. No failure of the game: a file pattern that matched nothing made `node --test` start the whole suite, which was
   stopped after 280 s. Retry: the file by name. Outcome: `dark-elves-model` 13/13.
+- 2026-12-26 11:19, 50, iteration 1, first pictures. The lions were lost behind the arms and brown, the sun on the breast and the one on the cape broke up, the
+  stars were blotches, and the staff leaned across him. Root causes: heads turned too far and set too deep; beams narrower than a voxel; folds under the
+  painted sun. Retry: bigger lions further out, fewer and broader beams, the cape smooth behind the sun, the staff planted upright. Outcome: reads
+  right.
+- 2026-12-26 11:24, 50, iteration 1, films. His fist left the staff's place in the knock and the bow. Root cause: the habits were written for his arm
+  before it was fitted. Retry: each habit a fitted stance of its own. Outcome: the staff stays upright within 20 degrees.
+- 2026-12-26 11:26, 50, iteration 1, tests. Exact errors: "down: {"coil":{"x":0.44,"y":2.82,"z":4.06}..."; "the hand lies on the ground:
+  0.05847029291286099"; "windup: -0.310 m". Root causes: the test took him as carved, and he is a third bigger, and looked after the
+  swing had begun; the staff lay on the edge of its ring; its rays went into the floor as he gathered low. Retry: measured at his size and before
+  the swing; the low ends of two blows raised. Outcome: the blows pass.
+- 2026-12-26 11:27, 50, iteration 2, `monster-steps`. The coat went 0.21 m into the floor in a crouch. Retry: the coat the Throneguard's length, less
+  crouch. Outcome: pass, 0.03 m at most.
+- 2026-12-26 11:28, 50, iteration 2, the staff in his death. Still on its edge when told to lie flat. Root cause: the ring faces the staff's own x, not z.
+  Retry: laid on its side axis and toppled forward, the crown thrown clear of it. Outcome: it lies flat in the films, and a test holds it to that.
+- 2026-12-26 11:29, 50, iteration 3, his tests. Exact error: "he is still kneeling: 3.1222537499111827 to 2.5287275041271613". Root cause: my limit; he
+  is already crouched as he hunts. Retry: 0.5 m lower, not 0.6. Outcome: 11/11.
 
 ## Release
 

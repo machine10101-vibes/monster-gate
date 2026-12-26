@@ -210,7 +210,7 @@ const PIRATE_RIG = ['darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'blackrockkin
 const HAFTED = ['springwinder', 'castlehalberd'];
 const ORC_RIG = ['orcscout', 'orcwarrior', 'orcwarlock'];
 /** Those of the two thrones who have not been carved anew, each with joints of its own. */
-const KNIGHT_RIG = [...THRONE_GUARDS, ...THRONE_LORDS].filter((t) => !['holythroneguard', 'holylightbearer'].includes(t));
+const KNIGHT_RIG = [...THRONE_GUARDS, ...THRONE_LORDS].filter((t) => !['holythroneguard', 'holylightbearer', 'dawnmarshal'].includes(t));
 /** Their left hands hold something aimed: the wrist stays firm. */
 const AIMED = new Set(['darkdwarfbolt']);
 

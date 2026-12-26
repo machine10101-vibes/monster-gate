@@ -131,27 +131,32 @@ const tasset = () => {
   });
 };
 
-/** A coat of blue open before him over his legs, and a long panel between them with the sun at its foot. */
+/**
+ * A coat of blue open before him over his legs, and a long panel between them with the sun at its foot. `room`: how much wider it hangs over
+ * the knees than the Throneguard's; `panel(q, fold)`: that panel's own paint, and `sun` its sun's.
+ */
 const COAT = loft('coat', 'y', [[-18, 0, -0.6, 8.4, 6.4, 8.2], [-12, 0, -0.4, 7.7, 6, 7.2], [-6, 0, -0.2, 6.9, 5.4, 6], [0, 0, 0, 6, 4.6, 4.8], [2, 0, 0, 5.8, 4.4, 4.6]]);
-const skirts = () => {
+export const coat = ({ room = 0, panel = (q, fold) => azure(q, fold), sun = {} } = {}) => () => {
   const fold = (x, z) => cos(atan2(x, z) * 9);
+  const hung = (x, y, z) => COAT.d(x, y, z) - (0.32 * fold(x, z) + room) * ramp01(0, -7, y);
   const open = (y) => 2.7 - y * 0.07;
   const hem = (x, z) => -17.2 + 0.5 * torn(x + z, 2) + 1.2 * ramp01(-1, 5, z);
-  const front = { tag: 'front', hard: true, d: (x, y, z) => max(abs(z - 4.9 + y * 0.03 - 0.26 * cos(x * 1.3)) - 0.4, abs(x) - 2.5 + y * 0.05, y - 1, -18.6 + abs(x) * 0.8 - y) };
-  const coat = { tag: 'coat', hard: true, d: (x, y, z) => max(abs(COAT.d(x, y, z) - 0.32 * fold(x, z) * ramp01(0, -7, y)) - 0.42, y - 0.8, hem(x, z) - y, z > 0 ? (open(y) - abs(x)) * 0.9 : -9) };
+  const FOOT = 18.6;
+  const front = { tag: 'front', hard: true, d: (x, y, z) => max(abs(z - 4.9 + y * 0.03 - 0.26 * cos(x * 1.3)) - 0.4, abs(x) - 2.5 + y * 0.05, y - 1, -FOOT + abs(x) * 0.8 - y) };
+  const skirt = { tag: 'coat', hard: true, d: (x, y, z) => max(abs(hung(x, y, z)) - 0.42, y - 0.8, hem(x, z) - y, z > 0 ? (open(y) - abs(x)) * 0.9 : -9) };
   return ({
-    K, box: [-9.6, 9.6, -19, 1, -10, 7.8], blend: 0.2, core: AZURE[1], shapes: [front, coat],
+    K, box: [-9.6 - room, 9.6 + room, -19, 1, -10 - room, 7.8 + room], blend: 0.2, core: AZURE[1], shapes: [front, skirt],
     paint(q) {
       if (q.d > 0) return 0;
       const { x, y, z } = q;
       if (q.tag === 'front') {
-        const rim = min(2.5 - y * 0.05 - abs(x), (y + 18.6 - abs(x) * 0.8) * 0.78);
+        const rim = min(2.5 - y * 0.05 - abs(x), (y + FOOT - abs(x) * 0.8) * 0.78);
         if (rim < 0.66) return gold(q, -0.08);
-        if (z > 4.6 - y * 0.03) { const s = sunAt(q, x, y + 13.6, { core: 0.9, ring: 0.4, long: 2.7, short: 0.72, n: 12, wide: 0.36, deep: -9, heart: () => 0xfff0b8, more: 0.02 }); if (s !== undefined) return s; }
-        return azure(q, cos(x * 1.3));
+        if (z > 4.6 - y * 0.03) { const s = sunAt(q, x, y + FOOT - 5, { core: 0.9, ring: 0.4, long: 2.7, short: 0.72, n: 12, wide: 0.36, deep: -9, heart: () => 0xfff0b8, more: 0.02, ...sun }); if (s !== undefined) return s; }
+        return panel(q, cos(x * 1.3));
       }
       const rim = min(y - hem(x, z), z > 0 ? (abs(x) - open(y)) * 0.9 : 9);
-      return COAT.d(x, y, z) < 0.32 * fold(x, z) * ramp01(0, -7, y) ? lining(q, fold(x, z)) : azure(q, fold(x, z), rim, 0.78);
+      return hung(x, y, z) < 0 ? lining(q, fold(x, z)) : azure(q, fold(x, z), rim, 0.78);
     },
   });
 };
@@ -344,7 +349,7 @@ export const sabaton = (side) => () => {
     return l > 0.76 || q.z > 6.2 ? gilt(q, -0.1) : white(q, l < 0.18 ? -0.26 : 0.02);
   } };
 };
-export const GUARD_PIECES = { chest, hips, skirts, head: helm, pauldron, tasset, arm, fore: lower, hand, thigh, shin: greave, foot: sabaton, cape, tail, glaive, tassel };
+export const GUARD_PIECES = { chest, hips, skirts: coat(), head: helm, pauldron, tasset, arm, fore: lower, hand, thigh, shin: greave, foot: sabaton, cape, tail, glaive, tassel };
 
 let form = null;
 export function throneguardForm() {

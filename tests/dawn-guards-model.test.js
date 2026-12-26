@@ -212,3 +212,121 @@ test('struck down the Lightbearer kneels and looks up as the sun goes home, and 
     assert.equal(p.hand.parent, m.obj);
   }
 });
+
+/* ------------------------------------------------------------- Ser Aurelion ------------------------------------------------------------- */
+
+const star = (m) => m.model.parts.star;
+const shaft = (m) => V(0, 1, 0).transformDirection(m.model.parts.hand.matrixWorld);
+/** How far his left hand is from the haft. */
+const free = (m) => {
+  const L = m.model.parts.hand.worldToLocal(m.model.fighter.handL.localToWorld(V()));
+  return Math.hypot(L.x, L.z);
+};
+
+test('Ser Aurelion is gilded, with a crown, a plume, a cape and two lions of his own, and a star hung in the ring of his staff', () => {
+  const a = MONSTER_BUILDERS.dawnmarshal();
+  const b = MONSTER_BUILDERS.dawnmarshal();
+  const tris = meshes(a.root).reduce((n, m) => n + m.geometry.index.count / 3, 0);
+  // There is one of him.
+  assert.ok(tris > 80000 && tris < 125000, `triangles ${tris}`);
+  a.root.updateMatrixWorld(true);
+  const p = a.parts;
+  for (const k of ['crown', 'plume', 'cape', 'skirts', 'capL', 'capR', 'tasL', 'tasR', 'star']) assert.ok(p[k], k);
+  assert.equal(p.ribbons.length, 2);
+  assert.ok(box(p.crown).max.y > 3.3 && box(p.crown).max.y < 4.2, `his crown: ${box(p.crown).max.y}`);
+  assert.ok(box(p.cape).min.y > 0.02 && box(p.cape).min.y < 0.6, `his cape comes to his heels: ${box(p.cape).min.y}`);
+  const ring = p.hand.worldToLocal(at(p.star));
+  assert.ok(Math.hypot(ring.x, ring.z) < 0.05 && ring.y > 1.4, 'the star is over the haft');
+  assert.ok(meshes(p.star).every((m) => m.material === a.sunFire), 'lit by its own fire');
+  assert.notEqual(a.sunFire, b.sunFire);
+  assert.notEqual(a.fire, b.fire);
+  assert.ok(!JOINT_TYPES.includes('dawnmarshal'));
+});
+
+test('he stands with the staff planted upright beside him, whatever he does to pass the time, and takes it in both hands to fight', () => {
+  for (const id of ['m1', 'm2', 'm3']) {
+    const m = guard('dawnmarshal');
+    m.serverId = id;
+    run(m, 1);
+    let i = 0;
+    run(m, 45, () => {
+      if (i++ % 5) return;
+      const butt = box(m.model.parts.hand).min.y;
+      assert.ok(shaft(m).y > 0.94, `${id} at ${m.t.toFixed(1)} s: up ${shaft(m).y}`);
+      // He knocks with it, so it leaves the floor; it never goes into it.
+      assert.ok(butt > -0.06 && butt < 0.5, `${id} at ${m.t.toFixed(1)} s: its butt is at ${butt}`);
+    });
+  }
+  const s = guard('dawnmarshal');
+  run(s, 2);
+  assert.ok(free(s) > 0.4, 'his left hand is on his hip');
+  for (const state of ['chase', 'windup', 'attack']) {
+    const f = guard('dawnmarshal', 'chase');
+    run(f, 0.8);
+    assert.ok(shaft(f).y > 0.25 && shaft(f).z > 0.4, 'up and before him');
+    f.stateN++;
+    f.applyServerAnimState(state);
+    run(f, 0.3);
+    run(f, 0.3, () => assert.ok(free(f) < 0.22, `${state}: his left hand is ${free(f)} m from the haft`));
+  }
+});
+
+test('three blows: from over his head to the floor, up from the floor behind him, and round him; the star swells and flares with each', () => {
+  const type = 'dawnmarshal';
+  assert.equal(strokesOf(type), 3);
+  const way = (n) => strokeOf({ type, serverId: 'm1', blow: { n } }, 3);
+  const blow = (kind) => {
+    let n = 2;
+    while (way(n) !== kind) n++;
+    const m = guard(type, 'chase');
+    run(m, 1);
+    const size = star(m).scale.x;
+    const path = [];
+    const watch = () => path.push(at(star(m)));
+    m.stateN = n;
+    m.applyServerAnimState('windup');
+    assert.equal(m.state, serverAnimState(type, 'windup', kind));
+    run(m, 0.45, watch);
+    assert.ok(star(m).scale.x > size * 1.2, `it drinks in light: ${size} to ${star(m).scale.x}`);
+    const coil = path.at(-1).clone();
+    run(m, 0.1, watch);
+    m.stateN++;
+    m.applyServerAnimState('attack');
+    run(m, 0.34, watch);
+    return { coil, end: path.at(-1), low: Math.min(...path.map((q) => q.y)), far: Math.max(...path.map((q) => q.z)) };
+  };
+  const say = (b) => JSON.stringify(b, (k, v) => (typeof v === 'number' ? +v.toFixed(2) : v));
+  // (He is a third as big again as he is carved.)
+  const smash = blow(0);
+  assert.ok(smash.coil.y > 4.6 && smash.end.y < 1.3 && smash.far > 3.4, `down: ${say(smash)}`);
+  const rise = blow(1);
+  assert.ok(rise.coil.y < 1.5 && rise.coil.x > 1.5 && rise.end.y > 4.2 && rise.end.x < 0 && rise.far > 2.4, `up: ${say(rise)}`);
+  const sweep = blow(2);
+  assert.ok(sweep.coil.x < -1.4 && sweep.end.x > 2.2 && sweep.far > 2.4 && sweep.low > 1, `round: ${say(sweep)}`);
+  for (const b of [smash, rise, sweep]) assert.ok(b.low > 0.6, `the star clears the floor: ${say(b)}`);
+});
+
+test('struck down he kneels at his staff, his crown falls, the star gutters out, and he stays on his knee', () => {
+  for (const side of [1, -1]) {
+    const m = guard('dawnmarshal', 'chase');
+    run(m, 0.5);
+    slay(m, side);
+    const p = m.model.parts;
+    const [hip, face] = [at(p.hip).y, at(p.head).y];
+    run(m, 0.9);
+    assert.ok(at(p.hip).y < hip - 0.3, 'down on one knee');
+    assert.ok(shaft(m).y > 0.97 && Math.abs(box(p.hand).min.y - m.y) < 0.12, `the staff stands on its butt: ${box(p.hand).min.y}`);
+    assert.ok(p.star.visible && p.crown.parent !== m.obj, 'still lit, still crowned');
+    run(m, 1.7);
+    assert.ok(!p.star.visible && light(m) < 0.4, `the light is out of it and him: ${light(m)}`);
+    for (const k of ['crown', 'hand']) {
+      assert.equal(p[k].parent, m.obj, `the ${k} is off him`);
+      assert.ok(box(p[k]).min.y > -0.12 && at(p[k]).y - m.y < 0.8, `the ${k} lies on the ground: ${box(p[k]).min.y}`);
+    }
+    for (const k of ['head', 'body', 'armL', 'capR', 'cape']) assert.notEqual(p[k].parent, m.obj, `his ${k} is still on him`);
+    assert.ok(at(p.head).y > 1.8 && at(p.head).y < face - 0.5, `he is still kneeling: ${face} to ${at(p.head).y}`);
+    assert.ok(box(p.hand).max.y < 1, `and the ring lies flat: ${box(p.hand).max.y}`);
+    assert.ok(V(0, 0, 1).transformDirection(p.head.matrixWorld).y < -0.4, 'his head bowed');
+    for (const o of p.ribbons) assert.ok(box(o).min.y > -0.1, `the ribbons lie along the floor: ${box(o).min.y}`);
+  }
+});

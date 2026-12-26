@@ -855,7 +855,7 @@ export const MONSTERS = [
   },
   {
     id: 'dawnmarshal', name: 'Ser Aurelion, the Dawn Marshal', level: 55, temper: 'Steadfast', style: 'Melee', habitat: 'The Chapel of Oaths, the last hall before the Dawn Throne in Dawnspire',
-    desc: 'The Juggernaut\'s marshal, a head taller than his knights: gilded from helm to heel, a crown of gold fleurs let into his helm, and the Daystar in his hands, a staff with a burning star caged in gold rays. Ser Aurelion holds the chapel with his company, and the last ward stays shut while any of them stand.',
+    desc: 'The Juggernaut\'s marshal, an old man with a white beard, gilded from helm to heel: a crown of gold lilies on his open helm, a lion with a mane of rays on either shoulder, and a blue cape down to his heels with the stars on it. In his fist is the Daystar, a staff with a burning star hung in a ring of blue and gold. He brings it down from over his head, up from the floor or round him, and the star takes in light before every blow. Ser Aurelion holds the chapel with his company, and the last ward stays shut while any of them stand.',
     lore: 'Every knight of Dawnspire swears in front of him, and he has never once raised his voice while they do it. He keeps the Daystar lit himself. It is said that it was already lit when it was given to him, and that nobody can say who gave it.',
   },
   {

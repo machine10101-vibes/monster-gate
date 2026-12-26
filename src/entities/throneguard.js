@@ -129,12 +129,12 @@ const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _r = new THREE.Quaternion();
 const _e = new THREE.Euler();
-/** The glaive stands on its butt beside him, `k` of the way there. */
-function upright(m, k) {
+/** What he holds stands on its butt beside him, `k` of the way there, its edge `turn` round from the way he faces. */
+export function upright(m, k, turn = 1) {
   const { hand } = m.model.parts;
   const F = m.model.fighter;
   placeOf(hand.parent, m.obj, _m);
-  _q.setFromRotationMatrix(_m.extractRotation(_m)).invert().multiply(_r.setFromEuler(_e.set(0, 1.0, 0)));
+  _q.setFromRotationMatrix(_m.extractRotation(_m)).invert().multiply(_r.setFromEuler(_e.set(0, turn, 0)));
   if (!m.grounds) m.grounds = { from: hand.quaternion.clone(), at: hand.position.clone() };
   hand.quaternion.slerpQuaternions(m.grounds.from, _q, k);
   // It slides through his fist until its butt is on the floor.
