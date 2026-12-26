@@ -33,9 +33,9 @@ function curve(points, t) {
 }
 
 /** Half the width of the face at each height: narrow chin, jaw angle, cheekbones, temples. */
-const FACE_HALF = [[0, 2.0], [0.8, 3.1], [2.2, 4.2], [3.4, 4.9], [4.4, 5.25], [8.6, 5.25]];
+const FACE_HALF = [[0, 1.7], [0.8, 2.7], [2.2, 3.75], [3.4, 4.45], [4.6, 4.95], [6, 5.2], [8.6, 5.25]];
 /** How far forward the face stands at each height: under the chin, chin, lips, cheeks, eye line, brow, forehead. */
-const FACE_FRONT = [[0, 4.7], [0.7, 5.5], [1.6, 5.45], [3.4, 5.55], [5.0, 5.5], [6.2, 5.4], [7.6, 5.85], [8.5, 5.6], [9.2, 5.3]];
+const FACE_FRONT = [[0, 4.6], [0.7, 5.5], [1.6, 5.4], [2.6, 5.55], [3.4, 5.5], [5.0, 5.45], [6.2, 5.3], [7.6, 5.9], [8.5, 5.65], [9.2, 5.3]];
 /** The back edge of the jaw, rising from under the chin to behind the ear; the skull rounds off the head behind it. */
 const JAW_BACK = [[0, 1.2], [1, 0.0], [2, -1.3], [3, -2.5], [4, -3.3], [5, -3.6], [8.6, -3.2]];
 const FACE_TOP = 8.6;
@@ -46,7 +46,7 @@ const EYE_X = 2.5;
 const EYE_Y0 = 5.5;
 
 function inSocket(ax, y) {
-  return ax > 1.0 && ax < 4.25 && y > 5.3 && y < 7.0;
+  return ax > 1.1 && ax < 3.9 && y > 5.4 && y < 6.9;
 }
 
 /** Whether a point (head units) is inside the bare head: skull, face, nose, lips and ears. */
@@ -92,11 +92,30 @@ export function headSolid(X, Y, Z) {
       const ez = (Z + 0.85) / (Y > 5.2 ? 1.3 : 0.9);
       if (ey * ey + ez * ez <= 1) {
         const stand = 0.55 + Math.max(0, -Z - 0.6) * 0.4;
-        if (ax >= hw - 0.6 && ax <= hw + stand) return true;
+        // The ear hangs from the skull's side, which the narrower cheek under it no longer reaches.
+        const side = Math.max(hw, 5.25);
+        if (ax >= hw - 0.6 && ax <= side + stand) return true;
       }
     }
   }
   return false;
+}
+
+/**
+ * How freely the surface smoothing may move a corner of the refined head grid: 0 on the nose, which is only a few
+ * voxels of shape and keeps every one of them, rising to 1 a little way off it.
+ */
+export function fineFeatures(rowY0) {
+  return (cx, cy, cz) => {
+    const X = Math.abs(cx / 2 - CX);
+    const Y = cy / 2 - rowY0;
+    const Z = cz / 2 - CZ;
+    if (Z < 3) return 1;
+    const dx = Math.max(0, X - 1.4);
+    const dy = Math.max(0, 3.1 - Y, Y - 7.1);
+    const dz = Math.max(0, curve(FACE_FRONT, Math.max(0, Math.min(FACE_TOP, Y))) - 0.4 - Z);
+    return Math.min(1, Math.hypot(dx, dy, dz) / 0.9);
+  };
 }
 
 /**
@@ -114,7 +133,7 @@ export function sculptHead(R, kind, o) {
   const hx = (x) => (x + 0.5) / 2 - CX;
   const hy = (y) => (y + 0.5) / 2 - y0;
   const hz = (z) => (z + 0.5) / 2 - CZ;
-  const skinAt = (x, y, z) => jitter(o.skin, 0.035, hash3(x, y, z, seed + 1));
+  const skinAt = (x, y, z) => jitter(o.skin, 0.02, hash3(x, y, z, seed + 1));
   const cell = (cx, cy, cz) => (cx < 0 || cy < 0 || cz < 0 || cx >= csx || cy >= csy || cz >= sz >> 1 ? CELL.EMPTY : kind[cx + csx * (cy + csy * cz)]);
   // A nose or ear does not grow out through a visor, cheek plate or hair worn over it, nor the crown through a hat.
   const covers = (k) => k === CELL.OTHER || k === CELL.HAIR;
@@ -166,7 +185,24 @@ export function sculptHead(R, kind, o) {
   const fx = (X) => Math.round(X * 2 + CX * 2 - 0.5);
   const fy = (Y) => Math.round((Y + y0) * 2 - 0.5);
 
-  // 2. Form shading: light from above, so undersides and hollows sit a shade darker.
+  // 2. Form shading: light from above, so undersides and hollows sit a shade darker. How far a voxel faces up or down
+  // is read from the mass around it, not from its own step, so a cheek shades as a curve and not as a flight of stairs.
+  const solidAt = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < sx && y < sy && z < sz && R.data[x + sx * (y + sy * z)] !== 0;
+  const facing = (x, y, z) => {
+    let gx = 0;
+    let gy = 0;
+    let gz = 0;
+    for (let dz = -2; dz <= 2; dz++)
+      for (let dy = -2; dy <= 2; dy++)
+        for (let dx = -2; dx <= 2; dx++)
+          if (solidAt(x + dx, y + dy, z + dz)) {
+            gx -= dx;
+            gy -= dy;
+            gz -= dz;
+          }
+    const l = Math.hypot(gx, gy, gz);
+    return l < 1 ? 0 : gy / l;
+  };
   for (let z = 0; z < sz; z++)
     for (let y = 0; y < sy; y++)
       for (let x = 0; x < sx; x++) {
@@ -176,9 +212,14 @@ export function sculptHead(R, kind, o) {
         const Y = hy(y);
         const Z = hz(z);
         let f = 1 - Math.pow(Math.abs(X) / 6, 2) * 0.1;
-        if (!R.has(x, y + 1, z)) f *= 1.05;
-        else if (!R.has(x, y - 1, z)) f *= 0.86;
+        if (!R.has(x, y + 1, z) || !R.has(x, y - 1, z) || !R.has(x + 1, y, z) || !R.has(x - 1, y, z) || !R.has(x, y, z + 1) || !R.has(x, y, z - 1)) {
+          const up = facing(x, y, z);
+          f *= up > 0 ? 1 + up * 0.06 : 1 + up * 0.17;
+        }
         const ax = Math.abs(X);
+        // The nose stands off a face lit as one curve: its sides fall into shade, its ridge catches the light.
+        if (Y > 3.2 && Y < 6.5 && Z > curve(FACE_FRONT, Y) + 0.05) f *= ax > 0.4 ? 0.9 : 1.04;
+        else if (Y > 2.75 && Y <= 3.3 && ax < 0.9 && Z > 4.8) f *= 0.93;
         if (Z > 3) {
           if (inSocket(ax, Y)) f *= 0.93;
           if (Y > 4.0 && Y < 5.3 && ax > 2.2 && ax < 4.4) f *= 1.03;
@@ -196,41 +237,34 @@ export function sculptHead(R, kind, o) {
   const iris = o.eye ?? 0x4a3020;
   const pupil = shade(iris, 0.35);
   const lash = shade(o.hair, 0.42);
-  const brow = shade(o.hair, 0.66);
-  const lip = mix(o.skin, 0xa8483e, 0.5);
+  const brow = shade(o.hair, 0.72);
+  const lip = mix(o.skin, 0xa8483e, 0.4);
   const ey = fy(EYE_Y0);
+  const lid = shade(o.skin, 0.8);
   for (const s of [-1, 1]) {
-    // Five columns from the inner corner out: white, iris, pupil, iris, white.
-    const inner = fx(s * (EYE_X - 1.0));
-    for (let k = 0; k < 5; k++) {
+    // An eye as wide as the space between the two: white, iris and pupil, white, under the lid's shadow and a line
+    // of lashes, on a lower lid a shade darker than the cheek.
+    const inner = fx(s * (EYE_X - 0.75));
+    for (let k = 0; k < 4; k++) {
       const x = inner + s * k;
-      const part = k === 0 || k === 4 ? white : k === 2 ? pupil : iris;
-      paint(x, ey, shade(part, 0.9));
-      paint(x, ey + 1, part);
-      paint(x, ey + 2, lash);
-      // The lower lid.
-      const z = faceZ(x, ey - 1);
-      if (z >= 0 && mark[R.idx(x, ey - 1, z)] === 1) {
-        const i = R.idx(x, ey - 1, z);
-        R.data[i] = (R.data[i] & ~0xffffff) | shade(R.data[i] & 0xffffff, 0.9);
-      }
+      paint(x, ey + 1, k === 0 || k === 3 ? white : k === 1 ? mix(iris, pupil, 0.45) : iris);
+      paint(x, ey + 2, k === 1 || k === 2 ? lash : mix(lash, o.skin, 0.4));
+      paint(x, ey, mix(lid, o.skin, k === 0 || k === 3 ? 0.85 : 0.6));
     }
-    // A catch-light at the top of the iris, on the same side in both eyes.
-    paint(inner + s * 2 - 1, ey + 1, 0xfffaf0);
-    paint(inner + s * 5, ey + 2, lash);
-    // Brow: on the ridge, a lid's height clear of the lashes, thicker over the eye and dropping toward the temple.
-    for (let k = 0; k < 7; k++) {
-      const x = fx(s * 0.95) + s * k;
-      const by = fy(7.85) + (k >= 6 ? -1 : 0);
-      paint(x, by, k === 0 ? shade(brow, 1.12) : brow);
-      if (k > 0 && k < 4) paint(x, by + 1, shade(brow, 0.9));
+    // The outer corner.
+    paint(inner + s * 4, ey + 1, mix(lid, o.skin, 0.4));
+    // Brow: a single stroke on the ridge, lighter at the nose, dropping at the temple.
+    for (let k = 0; k < 6; k++) {
+      const x = fx(s * 1.05) + s * k;
+      paint(x, fy(7.9) + (k >= 5 ? -1 : 0), k === 0 ? mix(brow, o.skin, 0.4) : k === 5 ? mix(brow, o.skin, 0.25) : brow);
     }
   }
+  // Lips: a parting line under a darker upper lip, the lower lip fuller and lit.
   const my = fy(1.85);
   for (let x = fx(-1.5); x <= fx(1.5); x++) {
     const end = x === fx(-1.5) || x === fx(1.5);
-    paint(x, my + 1, shade(lip, end ? 0.7 : 0.82));
-    if (!end) paint(x, my, shade(lip, 1.08));
+    paint(x, my + 1, shade(lip, end ? 0.74 : 0.8));
+    if (!end) paint(x, my, shade(lip, x === fx(-1.5) + 1 || x === fx(1.5) - 1 ? 0.98 : 1.1));
   }
   // Nostrils, and a touch of warmth on the cheeks.
   for (const s of [-1, 1]) {

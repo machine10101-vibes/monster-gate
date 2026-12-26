@@ -48,7 +48,7 @@ function cleanBattle(raw) {
     at: Math.round(at), mode: raw.mode, arena: ARENAS.some((a) => a.id === raw.arena) ? raw.arena : ARENAS[0].id, won: raw.won === true,
     points: Math.max(-200, Math.min(200, Math.round(Number(raw.points) || 0))), kills: Math.min(9, int(raw.kills)), dealt: int(raw.dealt), ms: Math.max(0, Math.min(3_600_000, Math.round(Number(raw.ms) || 0))),
     foes: names(raw.foes), mates: names(raw.mates),
-    ...(raw.friendly === true ? { friendly: true } : {}), ...(raw.left === true ? { left: true } : {}),
+    ...(raw.friendly === true ? { friendly: true } : {}), ...(raw.cup === true ? { cup: true } : {}), ...(raw.left === true ? { left: true } : {}),
   };
 }
 

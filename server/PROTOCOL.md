@@ -483,6 +483,26 @@ Shared XP and loot (`loot_roll` / `loot_result`, 8% bonus per extra member in-zo
 | `whisper` | whisper failed (offline, blocked, or feature off) |
 | `busy` | target has a pending invite from another leader |
 
+## Group Finder (server/groupFinder.js)
+
+`welcome` carries `group_finder: true`. Signed-in hunters only. Roles are `tank`, `healer`, `dps`; instance ids and the matching are in `src/data/groupFinder.js`. A party queues as one and is never split. Nothing is saved.
+
+| Client → server | Fields | |
+| --- | --- | --- |
+| `finder_queue` | `roles[]`, `instances[]`, `full` | Alone, or as the leader of a party; the others are then asked for their roles. `full`: one tank, one healer, two damage. Otherwise two to four hunters in any roles. |
+| `finder_role` | `check_id`, `roles[]` or `decline: true` | A party member's answer, within 45 s. |
+| `finder_confirm` | `proposal_id`, `accept` | The ready check, 40 s. Yes is not taken back. No, or no answer, keeps that hunter out of the queue for 60 s; the others keep their place. |
+| `finder_cancel` | | Leaves the queue, with the whole party. |
+| `finder_watch` | `on` | Whether to be sent the board. |
+
+| Server → client | |
+| --- | --- |
+| `finder_state` | All there is to know, each time and on joining: `status` (`idle`, `roles`, `queued`, `ready`), `roles`, `instances`, `full`, `party[]`; `lock_ms` when idle; `check_id`, `expires_in` for roles; `waited`, `paused`, `best`, `quick_in` when queued; `proposal_id`, `instance`, `role`, `slots[]`, `expires_in` when ready. May carry a `notice`. Times are durations in ms. Hunters outside the party are not named in `slots`. |
+| `finder_board` | `hunters`, `roles{}`, `rows[]` of `[instance, waiting, inside, boss (1 up, 0 down, -1 none), back in ms]`. |
+| `finder_enter` | `instance`, `name`, `role`, `x`, `z`, `there` (already inside: stay), `group[]`. The hunters are one party by now, and each game puts its own hunter at `x`, `z`. |
+
+A quick group leaves at once with four hunters, or once somebody in it has waited 30 s. A hunter who is down, in a match, in the Rift or at sea keeps the place and is passed over. A lost connection keeps it for 90 s. Hunters who have blocked each other are never matched. Codes: `finder`, `finder_auth`, `finder_lock`.
+
 ## Gilantre Exchange (market)
 
 World 1 player market with server-held escrow. Signed-in hunters only; guests get `market_offline`. Browsing (`market_search`, `market_mine`) works anywhere; `market_list`, `market_buy`, `market_cancel` and `market_collect` need the hunter within `MARKET.reach` (46) of the plaza at (532, 120), or they get `market_far`. Rules live in `src/data/market.js`: 5% fee, 20 open listings, prices 1 to 1,000,000, stacks up to 9,999, gear one piece at a time, listings last 72 hours.
@@ -525,6 +545,7 @@ Storage: apply `supabase/migrations/20261127124717_gilantre_exchange.sql` then `
 | Move | 12 messages / s; 16 u/s clamp; 40 u teleport reject (unchanged after auth) |
 | Chat | 2 / s, 6 / 10 s, 120 characters (unchanged after auth) |
 | Social | 4 / s, 20 / 10 s (friends, party, block, ignore) |
+| Group Finder | 3 / s, burst 10 |
 | Friends | 100 accepted (+ outgoing pending) per account `user_id` |
 | Party | 4 hunters including the leader; invites expire after 60 s |
 | Heartbeat | ping/pong; idle 30 s |

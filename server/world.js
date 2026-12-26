@@ -19,10 +19,12 @@ import { openPersistence } from './store.js';
 import { createCombatLoot } from './combat-loot.js';
 import { GEAR_REQ_STATS, meetsGear, usableArmor } from './gearGate.js';
 import { createPvpRuntime } from './pvp.js';
+import { createGroupFinder } from './groupFinder.js';
 import { normalizePvpLog } from '../src/data/pvpLog.js';
 import { normalizeFieldRecord } from '../src/data/battlefield.js';
 import { normalizeGauntlet } from '../src/data/gauntlet.js';
 import { titleEarned } from '../src/data/pvpTitles.js';
+import { normalizeCup } from '../src/data/cup.js';
 import { rollInstanceRelic } from '../src/data/instanceRelicLoot.js';
 import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js';
 import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
@@ -496,7 +498,22 @@ export class World {
       partyMax: opts.partyMax,
       inviteTtl: opts.inviteTtl,
     });
-    this.pvp = opts.pvp || createPvpRuntime(this, { random: opts.combatRandom, arenaRandom: opts.arenaRandom, shrineRandom: opts.shrineRandom, countdownMs: opts.pvpCountdownMs, levelOf: opts.pvpLevelOf });
+    this.pvp = opts.pvp || createPvpRuntime(this, { random: opts.combatRandom, arenaRandom: opts.arenaRandom, shrineRandom: opts.shrineRandom, countdownMs: opts.pvpCountdownMs, levelOf: opts.pvpLevelOf, cup: opts.pvpCup });
+    this.finder = createGroupFinder({
+      now: () => this.now(),
+      send: (session, type, data) => send(session.ws, type, data),
+      live: (id) => this.players.get(id),
+      everyone: () => [...this.players.values()],
+      partyOf: (id) => this.social.parties.partyOf(id),
+      formParty: (ids, leader) => this.social.bringTogether(ids, leader),
+      apart: (a, b) => this.social.unwelcome(a.userId, b.userId) || this.social.unwelcome(b.userId, a.userId),
+      // In a match, the Rift or out at sea a hunter cannot be called away. They keep their place in the queue meanwhile.
+      busy: (s) => !!(s.pvpMatchId || s.pvpProposalId || s.riftRunId || s.charterActive || s.charterBusy),
+      inside: (s, inst) => inst.instance.contains(s.x, s.z),
+      levelOf: (s) => hunterLevel((stat) => levelForXp(s[`${stat}Xp`] || 0, stat)),
+      bossOf: (inst) => this.instanceBoss(inst),
+      random: opts.finderRandom,
+    });
     this.market = new WorldMarket(this, { chain: opts.cryptoChain });
     this.trade = new WorldTrade(this);
     // Items dropped from bags: one list for the whole world (server/ground.js).
@@ -568,6 +585,8 @@ export class World {
     const key = JSON.stringify(edits || { remove: [], add: [] });
     if (key === this.spawnKey) return;
     this.spawnKey = key;
+    // Which monster rules which instance is worked out anew (instanceBoss).
+    this.bosses = null;
     const drop = new Set(edits?.remove || []);
     const addIds = new Set((edits?.add || []).map((row) => row.id));
     for (let i = this.monsters.length - 1; i >= 0; i--) {
@@ -766,6 +785,7 @@ export class World {
           throw err;
         }
       }
+      else if (msg.type.startsWith('finder_')) this.finder.handle(session, msg);
       else if (this.market.isMarketType(msg.type)) void this.market.handle(session, msg);
       else if (this.trade.isTradeType(msg.type)) void this.trade.handle(session, msg);
       else if (msg.type === 'logout_position') await this.confirmLogoutPosition(session, msg);
@@ -797,7 +817,7 @@ export class World {
       else if (msg.type === 'pvp_status') this.pvp.status(session);
       else if (msg.type === 'pvp_again') this.pvp.again(session);
       else if (msg.type === 'pvp_practice') this.pvp.practice(session, msg);
-      else if (msg.type === 'pvp_challenge') this.pvp.calls.challenge(session, msg.target_id);
+      else if (msg.type === 'pvp_challenge') this.pvp.calls.challenge(session, msg.target_id, { even: msg.even === true });
       else if (msg.type === 'pvp_challenge_answer') this.pvp.calls.answer(session, msg.id, msg.accept === true);
       else if (msg.type === 'pvp_challenge_cancel') this.pvp.calls.withdraw(session);
       else if (msg.type === 'pvp_prefs') this.pvp.calls.prefs(session, msg);
@@ -806,6 +826,8 @@ export class World {
       else if (msg.type === 'pvp_cheer') this.pvp.watch.cheer(session, msg.team);
       // The Gauntlet: into the next bout, or a run from the start; and the titles won in the coliseums (server/pvpGauntlet.js).
       else if (msg.type === 'pvp_gauntlet') this.pvp.gauntlet.enter(session, { fresh: msg.fresh === true });
+      // The Cup: a name put down or taken off, or the answer when it is called (server/pvpCup.js).
+      else if (msg.type === 'pvp_cup') this.pvp.cup.ask(session, String(msg.do || ''));
       else if (msg.type === 'pvp_title') this.pvp.gauntlet.wear(session, msg.title ? String(msg.title) : null);
       else if (msg.type === 'pvp_standings') this.pvp.standings(session, msg.board).catch((err) => this.actionError(session, err));
       // Glassfall Vale, the battlefield (server/pvpField.js).
@@ -1035,6 +1057,7 @@ export class World {
       pvpLog: normalizePvpLog(row?.state?.pvp?.log),
       pvpField: normalizeFieldRecord(row?.state?.pvp?.field),
       pvpGauntlet: normalizeGauntlet(row?.state?.pvp?.gauntlet),
+      pvpCup: normalizeCup(row?.state?.pvp?.cup),
       pvpTitle: titleEarned(row?.state?.pvp?.gauntlet?.title, row?.state?.pvp) ? row.state.pvp.gauntlet.title : null,
       riftClearAt: Number(row?.state?.riftClearAt) || 0,
       movedAt: 0,
@@ -1069,7 +1092,7 @@ export class World {
       resumeToken: token,
       resumed: !!slot,
       you: { id: session.id, name: session.name, guest: false, user_id: ident.userId,
-        pvp_rating: session.pvpRating, pvp_wins: session.pvpWins, pvp_losses: session.pvpLosses, pvp_log: session.pvpLog, pvp_field: session.pvpField, pvp_gauntlet: session.pvpGauntlet },
+        pvp_rating: session.pvpRating, pvp_wins: session.pvpWins, pvp_losses: session.pvpLosses, pvp_log: session.pvpLog, pvp_field: session.pvpField, pvp_gauntlet: session.pvpGauntlet, pvp_cup: session.pvpCup },
       pose: { x: home.x, y: home.y, z: home.z, yaw: home.yaw, zone: home.zone },
       // The match they are still in: told of at once, after the snapshot (pvp_match_start).
       pvp_seat: seated ? session.pvpMatchId : null,
@@ -1080,7 +1103,9 @@ export class World {
       pvp_duels: true,
       pvp_practice: true,
       pvp_gauntlet: true,
+      pvp_cup: true,
       pvp_watch: true,
+      group_finder: true,
       pvp_seat_ms: this.pvp.seatMs,
       world_ms: this.now(),
       resources: this.resourceEdits,
@@ -1102,6 +1127,7 @@ export class World {
     }
     this.dirty.add(session.id);
     await this.social.onJoin(session);
+    if (!session.gone && !ident.guest) this.finder.resume(session);
   }
 
   /**
@@ -1164,6 +1190,17 @@ export class World {
     // The Colosseum's own champions (server/pvpChampions.js), and whoever stands in for a fighter who is away, are seen like anybody else in a match.
     if (session.pvpMatchId) out.push(...this.pvp.company(session));
     return out;
+  }
+
+  /** The boss of an instance: { up, backAt }, or null where no single monster rules (the sewers, the mine). */
+  instanceBoss({ id, boss, instance }) {
+    this.bosses ||= new Map();
+    if (!this.bosses.has(id)) {
+      const all = this.monsters.filter((m) => m.type === boss && instance.contains(m.homeX, m.homeZ));
+      this.bosses.set(id, all.length === 1 ? all[0] : null);
+    }
+    const monster = this.bosses.get(id);
+    return monster && { up: !monster.dead, backAt: monster.dead ? monster.respawnAt : 0 };
   }
 
   nearbyMonsters(session) {
@@ -1489,7 +1526,8 @@ export class World {
     const defeated = (session.hp ?? 1) <= 0;
     const stoodUp = defeated && rising && isPortalLanding(result.pose.x, result.pose.z);
     if (!session.pvpMatchId && reported != null && !freshHit && !(defeated && rising && !stoodUp)) session.hp = reported;
-    if (next.maxHp != null) session.maxHp = next.maxHp;
+    // The sand has its own count of health (on even footing it is not even the hunter's own): nothing told meanwhile changes it.
+    if (next.maxHp != null && !session.pvpMatchId) session.maxHp = next.maxHp;
     if (session.pvpMatchId) session.zone = prevZone;
     else if (!next.zone || next.zone === 'Oakhollow' || next.zone === prevZone) {
       session.zone = zoneAt(session.x, session.z, session.zone === 'cave' ? 'cave' : 'over');
@@ -3008,6 +3046,7 @@ export class World {
     this.trade.tick();
     // Colosseum ready checks expire here. Without it, an ignored offer locks every fighter in that proposal.
     this.pvp?.tick();
+    this.finder.tick();
     this.joinQueue.expire(t);
     for (const p of [...this.players.values()]) {
       if (t - p.last > IDLE_MS) {
@@ -3189,6 +3228,8 @@ export async function createWorldServer(options = {}) {
     shrineRandom: options.shrineRandom,
     pvpCountdownMs: options.pvpCountdownMs,
     pvpLevelOf: options.pvpLevelOf,
+    finderRandom: options.finderRandom,
+    pvpCup: options.pvpCup,
     spikeRandom: options.spikeRandom,
     tickMs: options.tickMs,
     verifyToken: options.verifyToken,

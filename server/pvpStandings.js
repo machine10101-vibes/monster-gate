@@ -1,14 +1,16 @@
 import { PVP_BRACKETS, normalizePvpLog } from '../src/data/pvpLog.js';
 import { gauntletNow, gauntletWeek } from '../src/data/gauntlet.js';
+import { normalizeCup } from '../src/data/cup.js';
 
 const KEPT_MS = 60_000;
 const SHOWN = 25;
 const READ = 200;
-export const BOARDS = ['all', ...PVP_BRACKETS, 'gauntlet'];
+export const BOARDS = ['all', ...PVP_BRACKETS, 'cup', 'gauntlet'];
 
 /**
  * The Colosseum's standings: every hunter who has fought there by their Combat Points, by each bracket's own, and by
- * how far they have come in this week's Gauntlet (src/data/gauntlet.js), the quicker of two level runs first. The
+ * the Cups they have won (src/data/cup.js), and by how far they have come in this week's Gauntlet
+ * (src/data/gauntlet.js), the quicker of two level runs first. The
  * saved records are read at most once a minute; hunters who are in the world are counted as they stand now.
  */
 export function createStandings(world, { now, send, ttl = KEPT_MS }) {
@@ -27,16 +29,23 @@ export function createStandings(world, { now, send, ttl = KEPT_MS }) {
     return reading;
   };
 
-  /** Everybody's standing, best first: { key, name, cls, online, points, wins, losses } for one board, or { won, ms } for the Gauntlet's. */
+  /** Everybody's standing, best first: { key, name, cls, online, points, wins, losses } for one board, { won, finals, rounds } for the Cup's, or { won, ms } for the Gauntlet's. */
   async function table(board) {
     const all = new Map();
     for (const row of await read()) all.set(row.key, { key: row.key, name: row.name, cls: row.cls || null, online: false, pvp: row.pvp || {} });
     for (const p of world.players.values()) {
       if (!p.authed || p.gone || p.guest || !p.userId) continue;
       const key = p.charId || p.userId;
-      all.set(key, { key, name: p.name, cls: p.classId || all.get(key)?.cls || null, online: true, pvp: { rating: p.pvpRating, wins: p.pvpWins, losses: p.pvpLosses, log: p.pvpLog, gauntlet: p.pvpGauntlet } });
+      all.set(key, { key, name: p.name, cls: p.classId || all.get(key)?.cls || null, online: true, pvp: { rating: p.pvpRating, wins: p.pvpWins, losses: p.pvpLosses, log: p.pvpLog, gauntlet: p.pvpGauntlet, cup: p.pvpCup } });
     }
     const rows = [];
+    if (board === 'cup') {
+      for (const { pvp, ...who } of all.values()) {
+        const { won, finals, rounds } = normalizeCup(pvp.cup);
+        if (rounds) rows.push({ ...who, points: Number(pvp.rating) || 1000, won, finals, rounds });
+      }
+      return rows.sort((a, b) => b.won - a.won || b.finals - a.finals || b.rounds - a.rounds || a.name.localeCompare(b.name));
+    }
     if (board === 'gauntlet') {
       const week = gauntletWeek(now());
       for (const { pvp, ...who } of all.values()) {

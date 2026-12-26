@@ -2,6 +2,8 @@
  * A local World 1 with real browsers and stand-in hunters, kept running so matches can be played and looked at by hand.
  * Run: PORT=4391 WHO=ann,bea node agent-logs/pvp-coliseums/match.mjs    then talk to PORT+1:
  * Everybody is level 20, the least the Colosseum takes; LEVEL=ann:19,bea:45 makes them another.
+ * MONSTERS=1 leaves the world's own monsters in it.
+ * CUP=every,call,rest,wait (seconds) holds the Colosseum Cup that often instead of twice an hour.
  *   POST /eval?who=ann          run the body in that hunter's page and give back what it returns
  *   POST /world                 run the body here (srv, bots, pick, sleep in scope)
  *   GET  /shot?who=ann&file=x.jpg&w=1280&h=720&wait=800
@@ -31,7 +33,8 @@ let next = null;
 const pick = (id) => { next = ARENAS.findIndex((a) => a.id === id); };
 const vite = await createServer({ root: ROOT, configFile: `${ROOT}/vite.config.js`, logLevel: 'error', server: { fs: { strict: false }, host: '127.0.0.1', port: PORT, strictPort: true, hmr: false, watch: { ignored: ['**/*'] } } });
 await vite.listen();
-const srv = await startWorld({ pvpLevelOf: undefined, monsters: [], tickMs: 50, pvpCountdownMs: Number(process.env.COUNT || 9000), allowedOrigins: [`http://127.0.0.1:${PORT}`], arenaRandom: () => (next === null || next < 0 ? Math.random() : (next + 0.5) / ARENAS.length) });
+const [every, callMs, restMs, waitMs] = (process.env.CUP || '').split(',').map((s) => Number(s) * 1000 || undefined);
+const srv = await startWorld({ pvpCup: { every, callMs, restMs, waitMs }, pvpLevelOf: undefined, ...(process.env.MONSTERS ? {} : { monsters: [] }), tickMs: 50, pvpCountdownMs: Number(process.env.COUNT || 9000), allowedOrigins: [`http://127.0.0.1:${PORT}`], arenaRandom: () => (next === null || next < 0 ? Math.random() : (next + 0.5) / ARENAS.length) });
 const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const pages = {};
 async function hunter(who) {
@@ -62,7 +65,7 @@ async function hunter(who) {
   await page.evaluate(async () => { const g = window.__game; g.social?.uiOff?.(); g.social = null; (await import('/src/social/index.js')).attachSocial(g, '?mmo=1'); });
   await page.evaluate(() => {
     window.__frames = [];
-    window.__game.mmo.ws.addEventListener('message', (e) => { try { const m = JSON.parse(e.data); if (String(m.type).startsWith('pvp') || m.type === 'error') window.__frames.push(m); } catch { /* not JSON */ } });
+    window.__game.mmo.ws.addEventListener('message', (e) => { try { const m = JSON.parse(e.data); if (/^(pvp|finder|error)/.test(m.type)) window.__frames.push(m); } catch { /* not JSON */ } });
   });
   raise(who, await page.evaluate((xp) => {
     const g = window.__game;
@@ -80,7 +83,7 @@ async function bot(who) {
   const b = bots[who] = { ws, frames: [], match: null, send: (type, data = {}) => ws.send(encode(type, data)) };
   ws.on('message', (raw) => {
     const m = JSON.parse(String(raw));
-    if (String(m.type).startsWith('pvp') || m.type === 'error') b.frames.push(m);
+    if (/^(pvp|finder|error)/.test(m.type)) b.frames.push(m);
     if (m.type === 'pvp_match_found') setTimeout(() => b.send('pvp_confirm', { proposal_id: m.proposal_id, accept: true }), b.wait ?? 600);
     if (m.type === 'pvp_match_start') b.match = m;
     if (m.type === 'pvp_match_end') b.match = null;

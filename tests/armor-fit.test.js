@@ -6,6 +6,7 @@ import { GEAR } from '../src/data/catalog.js';
 import { PAINTER_SETS } from '../src/entities/armorSets.js';
 import { density, fineArmor, fitTorso, limbPiece, partingRow, tieLoose } from '../src/entities/armorFit.js';
 import { buildHumanoid } from '../src/entities/humanoid.js';
+import { REAL } from '../src/entities/hunterReal.js';
 import { buildRelicModel } from '../src/entities/relicModels.js';
 
 const SLOTS = ['helm', 'chest', 'arms', 'legs', 'boots'];
@@ -218,8 +219,10 @@ test('an open helm leaves the eyes clear and a closed one covers them', () => {
     const box = extent(m.head);
     const ray = new THREE.Raycaster();
     const out = [];
-    for (const x of [-0.068, 0.068]) {
-      const from = m.head.localToWorld(new THREE.Vector3(x, 0.1475, box.max.z + 1));
+    // The middle of an eye, measured on the head at the size it was first worn at (0.76) and following its size since.
+    const k = REAL.headScale / 0.76;
+    for (const x of [-0.068 * k, 0.068 * k]) {
+      const from = m.head.localToWorld(new THREE.Vector3(x, 0.1425 * k, box.max.z + 1));
       ray.set(from, new THREE.Vector3(0, 0, -1).transformDirection(m.head.matrixWorld));
       const hit = ray.intersectObject(m.head, true)[0];
       out.push(hit ? box.max.z + 1 - hit.distance / m.head.getWorldScale(new THREE.Vector3()).z : null);

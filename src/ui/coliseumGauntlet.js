@@ -96,7 +96,7 @@ export function mountGauntlet(page, coliseum, press, toStandings) {
     fresh.hidden = !run;
     fresh.disabled = !state.ok;
     text(q('[data-say]'), `${state.note}${state.note ? ' ' : ''}${run ? `${run.won} beaten in ${mmss(run.ms)}. Your run waits ${spell(run.until - t)} more.` : 'They fight at your level. No Combat Points are won or lost.'}`);
-    const pvp = { wins: mmo.you?.pvp_wins, log: mmo.you?.pvp_log, gauntlet: g?.record || mmo.you?.pvp_gauntlet };
+    const pvp = { wins: mmo.you?.pvp_wins, log: mmo.you?.pvp_log, gauntlet: g?.record || mmo.you?.pvp_gauntlet, cup: mmo.you?.pvp_cup };
     const worn = pvp.gauntlet?.title || null;
     if (put(q('[data-titles]'), coliseumTitles(pvp).map((x) => `<li class="${x.open ? 'open' : ''}${worn === x.id ? ' worn' : ''}"><div><b>${esc(x.name)}</b><span>${esc(x.line)}</span>${x.open ? '' : `<i class="col-bar"><em style="width:${((x.so / x.of) * 100).toFixed(0)}%"></em></i>`}</div>${x.open ? `<button type="button" class="col-btn quiet" data-wear="${worn === x.id ? '' : x.id}">${worn === x.id ? 'Take off' : 'Wear'}</button>` : `<small>${x.so} of ${x.of}</small>`}</li>`).join(''))) {
       for (const b of page.querySelectorAll('[data-wear]')) press(b, () => coliseum.wearTitle(b.dataset.wear));

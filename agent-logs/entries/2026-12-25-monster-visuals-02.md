@@ -266,3 +266,18 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
   monsters, two screens that came at different times (15 of the first 20 fail without the change). Outcome: 23 pass.
 - 2026-12-25 17:20, same run. "sunlessduke: every attack it has" failed once: the test lets the server choose its attacks by
   chance and one did not come up. Nothing here touches it; 12 of 12 passes alone. Left as it is.
+
+## Checks before the release
+
+- 2026-12-25, on `039fba14` (or its parent, which differs in white space): `npm test` 3840 of 3840 pass; `npm run build` ok;
+  `node server/scripts/smoke.mjs` ok; all ten looked at in a guest world, with no page errors.
+
+## Release status
+
+- Pull request 934, checks passed (test-and-build, verify), squash merged as `737ada2718739a35e22e3455a348a50bbb57a74b` at
+  16:57 UTC on 25 December 2026.
+- Build and publish GitHub Pages: success (16:59 UTC). World 1 production verification: success (17:17 UTC).
+- World 1 deploy, since `src/data/catalog.js` changed: `dep-dcngnsrtqb8s73d1irbg`, asked for at 17:00 UTC on 25 December and
+  started at 00:36 UTC on 26 December, after a restart of the session had cut off the first request. Live: `/healthz` answers
+  with build `737ada271873`.
+- No edge function or migration.

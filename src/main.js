@@ -12,6 +12,7 @@ import './ui/charselect.css';
 import './ui/hunterHud.css';
 import './ui/options.css';
 import './ui/coliseum.css';
+import './ui/groupFinder.css';
 import './ui/vale.css';
 import './ui/loginCard.css';
 import { SKILL_SLOTS, slotFallback } from './data/skillSlots.js';
@@ -187,6 +188,7 @@ import { Targeting } from './systems/targeting.js';
 import { tradeMessage } from './data/trade.js';
 import { mountTargetFrame } from './ui/targetFrame.js';
 import { armoredDamage, hitChance, splitWhole } from './data/combatStats.js';
+import { EVEN_HEALTH, EVEN_SPIRIT, EVEN_STAMINA } from './data/evenFooting.js';
 import { exitGameFullscreen, fullscreenSupported, guardTouchZoom, isFullscreen, isIOS, isLandscape as landscapeNow, isTablet, requestGameFullscreen } from './engine/immersive.js';
 import { clearRotationRecovery, consumeRotationRecovery, isRotationRecoveryPending, rememberRotationRecovery, screenOrientation } from './engine/rotationRecovery.js';
 import { openLegacyBridge, runLegacySaveBridge } from './systems/savebridge.js';
@@ -3476,19 +3478,21 @@ class Game {
     const p = this.player;
     if (!p) return;
     const mods = skillMods(this);
-    const max = 20 + this.progress.bonusHp + (mods.hp || 0);
+    // On even footing (src/data/evenFooting.js) everybody has the same, until they leave the sand.
+    const even = this.evenFooting;
+    const max = even ? EVEN_HEALTH : 20 + this.progress.bonusHp + (mods.hp || 0);
     if (p.maxHp !== max) {
       const gain = Math.max(0, max - p.maxHp);
       p.maxHp = max;
       p.hp = Math.min(max, p.hp + gain);
     }
-    const maxMana = 50 + this.progress.bonusMana + (mods.mana || 0);
+    const maxMana = even ? EVEN_SPIRIT : 50 + this.progress.bonusMana + (mods.mana || 0);
     if (p.maxMana !== maxMana) {
       const gain = Math.max(0, maxMana - p.maxMana);
       p.maxMana = maxMana;
       p.mana = Math.min(maxMana, p.mana + gain);
     }
-    const maxStamina = 100 + (mods.stamina || 0);
+    const maxStamina = even ? EVEN_STAMINA : 100 + (mods.stamina || 0);
     if (p.maxStamina !== maxStamina) {
       const gain = Math.max(0, maxStamina - p.maxStamina);
       p.maxStamina = maxStamina;
@@ -5189,6 +5193,8 @@ class Game {
     p.vel?.set(0, 0, 0);
     p.knock?.set(0, 0, 0);
     p.syncObj?.();
+    // For whoever fights; a hunter in the stands is as strong as ever.
+    this.setEvenFooting(!!info.even && !info.watching);
     p.hp = Number(info.hp) || p.hp;
     this.clearFaint();
     p.dead = false;
@@ -5203,6 +5209,13 @@ class Game {
     this.foldChat(true);
     this.refreshHud?.();
     return true;
+  }
+
+  /** Levels and gear set aside for a match, or the hunter's own again. */
+  setEvenFooting(on) {
+    if (!!this.evenFooting === on) return;
+    this.evenFooting = on ? { maxHp: this.player.maxHp } : null;
+    this.syncVitals();
   }
 
   /** The chat is put away for a match and comes back as it was; it can still be opened during one. */
@@ -5236,6 +5249,7 @@ class Game {
     this.player.vel?.set(0, 0, 0);
     this.player.knock?.set(0, 0, 0);
     this.player.syncObj?.();
+    this.setEvenFooting(false);
     this.player.hp = Number(info.hp) || this.player.hp;
     this.clearFaint();
     this.player.dead = false;
@@ -5913,7 +5927,7 @@ class Game {
   syncPvpRank() {
     const you = this.mmo?.you;
     if (you && you.pvp_rating != null && this.progress?.data) {
-      this.progress.data.pvp = { rating: Number(you.pvp_rating) || DEFAULT_PVP_RATING, wins: Number(you.pvp_wins) || 0, losses: Number(you.pvp_losses) || 0, log: you.pvp_log || this.progress.data.pvp?.log || null, field: you.pvp_field || this.progress.data.pvp?.field || null, gauntlet: you.pvp_gauntlet || this.progress.data.pvp?.gauntlet || null };
+      this.progress.data.pvp = { rating: Number(you.pvp_rating) || DEFAULT_PVP_RATING, wins: Number(you.pvp_wins) || 0, losses: Number(you.pvp_losses) || 0, log: you.pvp_log || this.progress.data.pvp?.log || null, field: you.pvp_field || this.progress.data.pvp?.field || null, gauntlet: you.pvp_gauntlet || this.progress.data.pvp?.gauntlet || null, cup: you.pvp_cup || this.progress.data.pvp?.cup || null };
     }
     this.hud?.setRank?.(this.rankLetter);
   }

@@ -95,25 +95,40 @@ class Fit {
 const ramp = (a, b, t) => (t <= a ? 0 : t >= b ? 1 : (t - a) / (b - a));
 
 /** Chest: square shoulders that slope from the neck, a full chest, a drawn-in waist, hips. Rows count from the belt. */
-const TORSO = new Fit({
+const TORSO_SHAPE = {
   cx: 13, cz: 9, hw: 7.8, hd: 5, p: 2.7, rows: [-16, 40, 40],
-  out: [[-14, 0.95], [-4, 0.95], [0, 0.94], [3, 0.91], [6.5, 0.85], [9, 0.89], [12.5, 0.94], [15, 0.94]],
-  front: [[-14, 1], [-3, 0.95], [1, 0.93], [6, 0.86], [9, 0.92], [12, 0.96], [14.5, 0.96], [17, 0.88], [19, 0.86]],
-  back: [[-14, 1.02], [-3, 1], [1, 0.95], [5, 0.84], [8, 0.9], [12, 1], [15, 0.99], [18, 0.88]],
+  // Hips, a waist drawn in under the ribs, a chest that fills out to the shoulders: the pectorals stand forward over
+  // a flatter belly, the back hollows at the loins and rounds over the seat and the shoulder blades.
+  out: [[-14, 0.95], [-4, 0.95], [0, 0.94], [3, 0.91], [6.5, 0.85], [9, 0.89], [12.5, 0.96], [15, 0.96]],
+  front: [[-14, 1], [-3, 0.95], [1, 0.93], [6, 0.86], [9, 0.93], [12, 1], [14.5, 0.98], [17, 0.88], [19, 0.86]],
+  back: [[-14, 1.03], [-5, 1.04], [-2, 1], [1, 0.95], [5, 0.84], [8, 0.9], [12, 1.02], [15, 1], [18, 0.88]],
   // The yoke slopes down to the shoulders; the breast only a little and over its whole height, so that a gem or a star
   // under the collar keeps its shape.
   lift: (x, y, z) => Math.max(ramp(12.5, 17, y) * Math.max(0, Math.abs(x) - 3.4) * 0.55, ramp(6, 17, y) * Math.min(1.4, Math.max(0, Math.abs(z) - 2.6) * 0.6)),
+};
+const TORSO = new Fit(TORSO_SHAPE);
+/**
+ * The trunk with nothing worn over it. The curves above leave room for plate; a bare trunk drawn by them is a size too
+ * small between its own shoulders and thighs. This one fills its block: a full chest, a waist that is drawn in but
+ * not pinched, and a skirt as wide as its belt.
+ */
+const TORSO_BARE = new Fit({
+  ...TORSO_SHAPE,
+  // The body under it is already painted with a waist and a chest; these only round it.
+  out: [[-14, 1], [-3, 1], [-0.5, 0.97], [3.5, 0.97], [5.5, 1.06], [9, 1.07], [12.5, 1.07], [15, 1.07]],
+  front: [[-14, 1], [-3, 0.98], [1, 0.97], [6, 0.96], [9, 0.98], [12, 1.01], [14.5, 1], [17, 0.9], [19, 0.86]],
+  back: [[-14, 1.03], [-5, 1.04], [-2, 1.01], [1, 0.97], [5, 0.94], [8, 0.96], [12, 1.02], [15, 1], [18, 0.88]],
 });
 
 /** Arm: a wrist, a forearm fullest under the elbow, a slimmer elbow, the biceps, and the round of the shoulder. */
 const ARM_SHAPE = {
   cx: 6.5, cz: 7, hw: 3.9, hd: 3.9, p: 2.5, rows: [0, 34, 34],
-  out: [[3, 0.9], [6, 0.88], [7.5, 0.8], [9, 0.82], [12, 0.9], [14, 0.85], [16, 0.85], [19, 0.92], [22, 0.98], [27, 1], [29, 0.92], [33, 0.7]],
-  front: [[3, 0.94], [6, 0.9], [7.5, 0.8], [9, 0.82], [12, 0.88], [14, 0.84], [16, 0.88], [19, 0.93], [22, 0.95], [27, 0.97], [29, 0.9], [33, 0.7]],
-  back: [[3, 0.94], [6, 0.9], [7.5, 0.8], [9, 0.82], [12, 0.92], [14, 0.86], [16, 0.86], [19, 0.9], [22, 0.95], [27, 0.97], [29, 0.9], [33, 0.7]],
+  out: [[3, 0.9], [6, 0.88], [7.5, 0.76], [9, 0.8], [12, 0.92], [14, 0.82], [16, 0.84], [19, 0.94], [22, 1], [27, 1.02], [29, 0.95], [33, 0.7]],
+  front: [[3, 0.94], [6, 0.9], [7.5, 0.77], [9, 0.8], [12, 0.89], [14, 0.82], [16, 0.88], [19, 0.97], [22, 0.99], [27, 0.97], [29, 0.9], [33, 0.7]],
+  back: [[3, 0.94], [6, 0.9], [7.5, 0.77], [9, 0.8], [12, 0.93], [14, 0.86], [16, 0.86], [19, 0.92], [22, 0.98], [27, 0.98], [29, 0.9], [33, 0.7]],
   inner: { at: 3, k: [[3, 0.92], [7.5, 0.84], [12, 0.9], [14, 0.86], [19, 0.92], [22, 1], [33, 1]] },
   // The shoulder falls away from its crown, outward and to the front and back.
-  lift: (x, y, z) => ramp(23, 27, y) * 0.07 * Math.max(0, (x > 0 ? x * x : 0) + z * z * 0.7 - 2),
+  lift: (x, y, z) => ramp(22.5, 27, y) * 0.09 * Math.max(0, (x > 0 ? x * x : 0) + z * z * 0.8 - 2),
 };
 const ARM = new Fit(ARM_SHAPE);
 /** The same arm with a bare hand, which is left as the block sculptFist works on. */
@@ -125,15 +140,25 @@ const ARM_BARE = new Fit({
 });
 
 /** Leg: a rounded boot with a lower toe, a slim ankle, the calf behind, the knee before, a thigh that fills out. */
-const LEG = new Fit({
+const LEG_SHAPE = {
   cx: 6.5, cz: 6.5, hw: 3.9, hd: 3.9, p: 2.6, rows: [0, 35, 35],
   z0: [[0, 7.6], [3.5, 7.4], [6, 6.5]],
-  out: [[0, 0.98], [3.5, 0.95], [5, 0.86], [8, 0.9], [11, 0.96], [13.5, 0.9], [15.5, 0.92], [18, 0.93], [23, 0.99], [29, 1], [32, 0.9], [35, 0.62]],
-  front: [[0, 1], [3.5, 0.98], [5.5, 0.88], [9, 0.92], [13, 0.92], [15.5, 1], [17.5, 0.99], [21, 0.96], [27, 0.98], [31, 0.9], [35, 0.6]],
-  back: [[0, 0.97], [3.5, 0.92], [5, 0.8], [8, 0.95], [10.5, 1.03], [13, 0.9], [15, 0.84], [18, 0.9], [23, 0.99], [28, 1], [31, 0.9], [35, 0.6]],
+  out: [[0, 0.98], [3.5, 0.95], [5, 0.82], [8, 0.9], [11, 0.98], [13.5, 0.87], [15.5, 0.9], [18, 0.95], [23, 1.02], [29, 1.02], [32, 0.9], [35, 0.62]],
+  front: [[0, 1], [3.5, 0.98], [5.5, 0.84], [9, 0.9], [13, 0.9], [15.5, 1], [17.5, 0.99], [21, 1], [27, 1], [31, 0.9], [35, 0.6]],
+  back: [[0, 0.97], [3.5, 0.92], [5, 0.76], [8, 0.95], [10.5, 1.08], [13, 0.92], [15, 0.8], [18, 0.9], [23, 1.02], [28, 1.04], [31, 0.9], [35, 0.6]],
   inner: { at: 3, k: [[0, 0.96], [5, 0.88], [10, 0.94], [15, 0.9], [23, 0.96], [35, 0.96]] },
   lift: (x, y, z) => (y < 6 ? 0.16 * y * ramp(3.2, 7, z) : 0),
+};
+const LEG = new Fit(LEG_SHAPE);
+/**
+ * A leg with no armour on the thigh: its outside comes in a little over the last rows up to the hip, so the thigh
+ * runs up under the tunic's skirt and does not stand out from beneath it.
+ */
+const LEG_BARE = new Fit({
+  ...LEG_SHAPE,
+  out: [...LEG_SHAPE.out.filter(([y]) => y < 22), [22, 1.02], [26, 0.95], [29, 0.9], [32, 0.86], [35, 0.62]],
 });
+
 
 /** Helm: in to the skull at the sides, a rounded back, the brow and the crown domed, the jaw drawn in. Rows from the chin. */
 const HEAD = new Fit({
@@ -353,10 +378,10 @@ export function tieLoose(M, before, most = 4) {
 const changed = (M, before) => (i) => M.data[i] !== before[i];
 
 /** A chest piece `T` painted over `before`, with the refined human torso `B`; `oy` is the row of the belt. */
-export function fitTorso(T, before, B, oy, squeeze, lining = 0x1c1612) {
+export function fitTorso(T, before, B, oy, squeeze, lining = 0x1c1612, bare = false) {
   tieLoose(T, before);
   const E = fineArmor(T, changed(T, before));
-  const R = layOut(`torso ${squeeze}`, TORSO, B, E, (q, w) => {
+  const R = layOut(`torso ${squeeze}${bare ? ' bare' : ''}`, bare ? TORSO_BARE : TORSO, B, E, (q, w) => {
     w[0] = 13 + (q[0] - 13) / squeeze;
     w[1] = q[1];
     w[2] = q[2];
@@ -406,11 +431,11 @@ export function fitArm(A, before, B, side, map, bareHand) {
   }, { flip: side < 0 });
 }
 
-export function fitLeg(L, before, B, side, map) {
+export function fitLeg(L, before, B, side, map, bare = false) {
   tieLoose(L, before);
   const E = fineArmor(L, changed(L, before));
   const row = rowMap(map);
-  return layOut(`leg ${side}`, LEG, B, E, (q, w) => {
+  return layOut(`leg ${side}${bare ? ' bare' : ''}`, bare ? LEG_BARE : LEG, B, E, (q, w) => {
     w[0] = q[0];
     w[1] = row(q[1]);
     w[2] = q[2];
@@ -805,6 +830,70 @@ export function softenNormals(geometry, D, { sx, sy, sz }, ox, oy, oz, size, k =
     nor[i + 1] = ny;
     nor[i + 2] = nz;
   }
+}
+
+/**
+ * Take the steps out of a sculpted surface. Every corner of the mesh is moved along the slope of the mass around it
+ * (`D`: density(R, 1)) to where that mass is half full, so a cheek built as a flight of one-voxel stairs becomes the
+ * slope it stands for, with the same triangles. Corners that share a place move together, so no seam opens; a part
+ * one voxel thick has no slope to follow and is left as it is, and so are fine points. `most` is the furthest a corner
+ * goes, in voxels. With `only` (a test of a voxel's colour), a corner moves only where everything that meets at it
+ * passes: bare skin is rounded, and the plates, studs and stitching worn next to it keep their edges. `hold` (of a
+ * corner's place in the grid, 0 to 1) scales the move where a part knows its own fine features.
+ */
+export function relaxSurface(geometry, D, { sx, sy, sz, data }, ox, oy, oz, size, wide = D, only = null, hold = null, most = 0.48) {
+  if (!geometry) return;
+  const pos = geometry.attributes.position.array;
+  const xy = sx * sy;
+  const at = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz ? 0 : D[x + sx * y + xy * z]);
+  const mass = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz ? 0 : wide[x + sx * y + xy * z]);
+  for (let i = 0; i < pos.length; i += 3) {
+    const cx = Math.round(pos[i] / size + ox);
+    const cy = Math.round(pos[i + 1] / size + oy);
+    const cz = Math.round(pos[i + 2] / size + oz);
+    if (only) {
+      let all = true;
+      for (let k = 0; k < 8 && all; k++) {
+        const x = cx - (k & 1);
+        const y = cy - ((k >> 1) & 1);
+        const z = cz - (k >> 2);
+        if (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz) continue;
+        const v = data[x + sx * y + xy * z];
+        if (v && !only(v & 0xffffff)) all = false;
+      }
+      if (!all) continue;
+    }
+    // The eight voxels that meet at this corner.
+    const a = at(cx - 1, cy - 1, cz - 1);
+    const b = at(cx, cy - 1, cz - 1);
+    const c = at(cx - 1, cy, cz - 1);
+    const d = at(cx, cy, cz - 1);
+    const e = at(cx - 1, cy - 1, cz);
+    const f = at(cx, cy - 1, cz);
+    const g = at(cx - 1, cy, cz);
+    const h = at(cx, cy, cz);
+    const here = (a + b + c + d + e + f + g + h) / 8;
+    // Down the slope of the mass: from full toward empty, in density per voxel.
+    const gx = (a + c + e + g - b - d - f - h) / 4;
+    const gy = (a + b + e + f - c - d - g - h) / 4;
+    const gz = (a + b + c + d - e - f - g - h) / 4;
+    const l = Math.hypot(gx, gy, gz);
+    if (l < 0.12) continue;
+    // A step on a broad slope has the body's mass behind it and goes all the way; the tip of a nose or the rim of an
+    // ear has little around it (`wide`: density(R), over a wider reach) and keeps the shape it was given.
+    const round = (mass(cx - 1, cy - 1, cz - 1) + mass(cx, cy - 1, cz - 1) + mass(cx - 1, cy, cz - 1) + mass(cx, cy, cz - 1) +
+      mass(cx - 1, cy - 1, cz) + mass(cx, cy - 1, cz) + mass(cx - 1, cy, cz) + mass(cx, cy, cz)) / 8;
+    const keep = Math.max(0, Math.min(1, (round - 0.13) / 0.17));
+    // Filling the inside of a step never thins anything; shaving its outside does, so near a fine point it does less.
+    const want = Math.max(-most, Math.min(most, (here - 0.5) / l));
+    const far = want * (want < 0 ? keep * keep * keep : keep) * (hold ? hold(cx, cy, cz) : 1);
+    pos[i] += (gx / l) * far * size;
+    pos[i + 1] += (gy / l) * far * size;
+    pos[i + 2] += (gz / l) * far * size;
+  }
+  geometry.attributes.position.needsUpdate = true;
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
 }
 
 /**

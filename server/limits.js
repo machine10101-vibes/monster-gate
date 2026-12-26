@@ -2,6 +2,10 @@ import { isPortalLanding } from '../src/data/portals.js';
 import { CHAT_PER_10S, CHAT_PER_SEC, MOVE_PER_SEC, SPEED_MAX, TELEPORT_MAX } from './protocol.js';
 import { SOCIAL_PER_10S, SOCIAL_PER_SEC } from './friends.js';
 
+/** Group Finder requests per second, and how many may come at once (opening its panel, then queueing). */
+export const FINDER_PER_SEC = 3;
+export const FINDER_BURST = 10;
+
 /** Hit frames per second (melee cleaves, projectiles, spell splash, damage-over-time ticks). */
 export const COMBAT_PER_SEC = 24;
 export const COMBAT_BURST = 40;
@@ -27,6 +31,8 @@ export function createLimiter(now = () => Date.now()) {
   const move = createBucket(MOVE_PER_SEC, MOVE_PER_SEC, now);
   const chat = createBucket(CHAT_PER_SEC, CHAT_PER_SEC, now);
   const social = createBucket(SOCIAL_PER_SEC, SOCIAL_PER_SEC, now);
+  // So does the Group Finder: a hunter who has just sent friend requests must still be able to say they are ready.
+  const finder = createBucket(FINDER_PER_SEC, FINDER_BURST, now);
   // Combat has its own bucket: a cleave, a chain spell and poison ticks must not starve movement.
   const combat = createBucket(COMBAT_PER_SEC, COMBAT_BURST, now);
   const chatWindow = [];
@@ -45,6 +51,9 @@ export function createLimiter(now = () => Date.now()) {
       if (chatWindow.length >= CHAT_PER_10S) return false;
       chatWindow.push(t);
       return true;
+    },
+    allowFinder() {
+      return finder.take();
     },
     allowSocial() {
       if (!social.take()) return false;
