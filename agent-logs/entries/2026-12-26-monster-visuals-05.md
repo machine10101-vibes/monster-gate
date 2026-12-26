@@ -70,6 +70,24 @@ after pictures sent to the owner. They go live once all ten are done.
 - Tests: 1 more in `dark-elves-model` (where each stroke goes; the free hand at the scabbard and on the hilt); the Blade is in the others there
   and in `monster-steps`, `monster-same-view` and `weapon-grips`.
 
+## 45. Sunless Hexer (`src/entities/sunlessHexerForm.js`, `sunlessHexer.js`)
+
+- Body: 66974 triangles. Plum robes to the ground, open over a panel with the moon's changes worked down it in light; a deep hood that stands
+  out like a beak, a veil under the eyes; raven feathers in four rows on the shoulders; sleeves to the knee; silver talons; two poppets stuck
+  with pins at the belt. A silver ring of rays, the Court's black sun, stands behind the hood, and a knot of shadow with three loose ends
+  floats over the left hand: both are pieces of their own.
+- Movement: stooped over the knot, small steps, the robe dragging. To throw, the knot is drawn out between both palms until it is twice the
+  size, the dark running in to it, and pushed away with the weight of the body; the black sun turns faster and flares. What is thrown starts
+  where the knot was, and a new one gathers. Left alone the Hexer picks at the knot with the talons, holds it up to the hood and listens, or
+  opens both arms.
+- Death: the knot comes undone where it hangs, the Hexer goes over on knees and face, and the black sun drops, tips over and lies on the floor.
+- Shared: `buildMan` hangs the cloth once as it builds, so that in the codex and on cards a robe or coat lies over the knees and not through them,
+  for all that are made on it.
+- Damage, timing and World 1's mark on the floor are as they were. The old builder of the Hexers is gone from `darkElfModel.js`. The codex speaks
+  of them as they are now. The name plates of the Blades and Hexers sit above their crests.
+- Tests: 1 more in `dark-elves-model` (the knot over the palm, between both, and gone; the black sun behind the head and turning; the hem); the
+  Hexer is in the others there and in `monster-steps` and `monster-same-view`.
+
 ## Checks
 
 - 41: `blacktide-crew-model` 7/7; `weapon-grips`, `limb-joints`, `monster-steps`, `monster-same-view` all pass; `pirate-cove`, `instance-levels`,
@@ -82,6 +100,9 @@ after pictures sent to the owner. They go live once all ten are done.
   pass; build and World 1 smoke ok. Photographed on the deck of the Sovereign Tide, no console errors.
 - 44: `dark-elves-model`, `dark-elf-art`, `sunless-court`, `limb-joints`, `monster-same-view`, `orc-warband` 86/86, the Blade's of `monster-steps`
   and `weapon-grips` 5/5; build and World 1 smoke ok. Photographed in the Drowned Gallery, no console errors.
+- 45: `dark-elves-model`, `dark-elf-art`, `sunless-court`, `limb-joints`, `monster-same-view`, `quest-integrity` 92/92; `weapon-grips` and
+  `orc-warband` 13/13; `monster-steps` for the elves, the King and the Holy Knight 21/21; build and World 1 smoke ok. Photographed in the
+  Moonless Cloister, no console errors.
 
 ## Failures and retries
 
@@ -122,6 +143,11 @@ after pictures sent to the owner. They go live once all ten are done.
   moves; the hair turned to the low side and laid along the ground; the coat four units shorter, the lunge less deep. Outcome: pass.
 - 2026-12-26 09:10, 44, iteration 3, in the Court. The hall is dark and only eyes, brow and breast could be seen from above. Retry: a lit thread
   along the hems and a wider groove of light in the blade. Outcome: the whole figure can be made out.
+- 2026-12-26 09:50, 45, iteration 1, tests. Exact error: "darkelfhexer: nothing of him goes into it: -0.39032176511568906". Root causes: the knot, once
+  gone, still hung where the falling body took it; and the black sun was turned about before it was tipped and not after, so it lay askew
+  through the floor. Retry: the knot stays where it was let go; the turns in the other order. Outcome: pass.
+- 2026-12-26 10:05, 45, iteration 2, the codex picture. A knee showed through both robes. Root cause: cloth was only hung once a monster had
+  moved, and a picture is taken as it is built. Retry: `buildMan` hangs it. Outcome: it lies over the knees, for the others too.
 
 ## Release
 

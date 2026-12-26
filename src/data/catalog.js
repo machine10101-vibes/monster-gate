@@ -965,7 +965,7 @@ export const MONSTERS = [
   },
   {
     id: 'darkelfhexer', name: 'Sunless Hexer', level: 70, temper: 'Cold', style: 'Ranged', habitat: 'The back of each hall of the Sunless Court',
-    desc: 'A dark elf in plum robes under a deep hood, with a knot of shadow turning over the open left hand and no blade at all. Hexers stand behind the Blades and will not close: they mark a line on the floor and throw a bolt of shadow down it. A step off the line and it goes past.',
+    desc: 'A dark elf in plum robes to the ground under a deep hood, a veil below the eyes, raven feathers on the shoulders and a talon of silver on every finger. The moon\'s changes are worked down the front of the robe, a black sun turns behind the hood, and a knot of shadow floats over the open left hand; there is no blade at all. Hexers stand behind the Blades and will not close: they mark a line on the floor, draw the knot out between both palms and push it down the line. A step off it and it goes past.',
   },
   {
     id: 'shadowguard', name: 'Vael, the Shadowguard', level: 105, temper: 'Unyielding', style: 'Melee', habitat: 'The Hall of Veils, the last hall before the throne of the Sunless Court',

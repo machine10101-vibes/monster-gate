@@ -13,7 +13,8 @@ import { buildDrownedPirate } from './drownedPirate.js';
 import { buildFirstMate } from './firstMate.js';
 import { FEL_BOLT, felBoltMs } from '../data/orcWarband.js';
 import { GUNNER_SHOT } from '../data/pirateKing.js';
-import { buildDarkHexer, buildShadowguard } from './darkElfModel.js';
+import { buildShadowguard } from './darkElfModel.js';
+import { buildSunlessHexer } from './sunlessHexer.js';
 import { HEX_BOLT, NOCT } from '../data/darkPrince.js';
 import { EMBER, IRON_BOLT } from '../data/blackRock.js';
 import { buildDarkDwarfAxe, buildDarkDwarfBolt, buildSlagmaster } from './darkDwarfModel.js';
@@ -114,7 +115,7 @@ export const DEFS = {
   gunner: { name: 'Blacktide Gunner', hp: 360, radius: 0.63, speed: 3.3, dmg: 7, gold: [100, 150], aggro: 16, build: buildGunner },
   firstmate: { name: 'First Mate Ironjaw', hp: 1500, radius: 0.85, speed: 3.4, dmg: 10, gold: [400, 600], aggro: 17, build: buildFirstMate },
   darkelfblade: { name: 'Sunless Blade', hp: 480, radius: 0.65, speed: 3.7, dmg: 7, gold: [100, 150], aggro: 15, build: buildSunlessBlade },
-  darkelfhexer: { name: 'Sunless Hexer', hp: 390, radius: 0.63, speed: 3.3, dmg: 8, gold: [110, 160], aggro: 16, build: buildDarkHexer },
+  darkelfhexer: { name: 'Sunless Hexer', hp: 390, radius: 0.63, speed: 3.3, dmg: 8, gold: [110, 160], aggro: 16, build: buildSunlessHexer },
   shadowguard: { name: 'Vael, the Shadowguard', hp: 1700, radius: 0.85, speed: 3.5, dmg: 11, gold: [450, 650], aggro: 17, build: buildShadowguard },
   // The dark dwarfs of the Blackrock Delve (level 72 and up): slower than elves, and harder to put down.
   darkdwarfaxe: { name: 'Blackrock Ironbreaker', hp: 560, radius: 0.7, speed: 3.2, dmg: 8, gold: [115, 170], aggro: 15, build: buildDarkDwarfAxe },
@@ -181,8 +182,8 @@ export const FX = {
 FX.corsair = { ...FX.pirate, spark: [0xffe0c0, 0xff6a4a, 0xffffff], burst: [0x2c2c36, 0xc21f27, 0xffffff], death: [0x24242c, 0xc21f27, 0x967a42, 0xffffff], tele: 0xff5a3a, plateY: 2.25 };
 FX.gunner = { ...FX.pirate, spark: [0xfff0c0, 0xffb040, 0xffffff], burst: [0x4e515a, 0xdcae2c, 0xffffff], death: [0x44464e, 0xdcae2c, 0xa88838, 0xffffff], tele: 0xffb040, plateY: 2.2 };
 FX.firstmate = { ...FX.pirate, spark: [0xe6f0ff, 0x8ab4e0, 0xffffff], burst: [0x1d3d5c, 0xc0c8d2, 0xffffff], death: [0x17324c, 0xa8b0ba, 0xe6e6ea, 0xffffff], tele: 0xff5a3a, plateY: 2.95, heavy: true };
-FX.darkelfblade = { ...FX.pirate, spark: [0xf0e4ff, 0xb06aff, 0xffffff], burst: [0x2a2246, 0x7e34cc, 0xffffff], death: [0x221b3a, 0x7e34cc, 0xbcc2d6, 0xffffff], tele: 0xb06aff, plateY: 2.3 };
-FX.darkelfhexer = { ...FX.pirate, spark: [0xf0e4ff, 0xb06aff, 0xffffff], burst: [0x421c5e, 0xb06aff, 0xffffff], death: [0x381650, 0xb06aff, 0xccd0e2, 0xffffff], tele: 0xb06aff, plateY: 2.45 };
+FX.darkelfblade = { ...FX.pirate, spark: [0xf0e4ff, 0xb06aff, 0xffffff], burst: [0x2a2246, 0x7e34cc, 0xffffff], death: [0x221b3a, 0x7e34cc, 0xbcc2d6, 0xffffff], tele: 0xb06aff, plateY: 2.5 };
+FX.darkelfhexer = { ...FX.pirate, spark: [0xf0e4ff, 0xb06aff, 0xffffff], burst: [0x421c5e, 0xb06aff, 0xffffff], death: [0x381650, 0xb06aff, 0xccd0e2, 0xffffff], tele: 0xb06aff, plateY: 2.7 };
 FX.shadowguard = { ...FX.pirate, spark: [0xf0e4ff, 0x9c6aff, 0xffffff], burst: [0x1d1a26, 0x989eb0, 0xffffff], death: [0x17151e, 0x989eb0, 0xb06aff, 0xffffff], tele: 0xb06aff, plateY: 3.2, heavy: true };
 FX.darkdwarfaxe = { ...FX.pirate, spark: [0xffe8b0, 0xff7a1a, 0xffffff], burst: [0x2a2727, 0x54565e, 0xff7a1a], death: [0x232020, 0x54565e, 0xff7a1a, 0xffffff], tele: 0xff7a1a, plateY: 1.95 };
 FX.darkdwarfbolt = { ...FX.pirate, spark: [0xffe8b0, 0xff7a1a, 0xffffff], burst: [0x3c3026, 0x54565e, 0xff7a1a], death: [0x332820, 0x54565e, 0xff7a1a, 0xffffff], tele: 0xff7a1a, plateY: 1.9 };

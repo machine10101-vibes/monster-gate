@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3 } from 'three';
-import { buildDarkHexer, buildShadowguard, buildDarkPrince } from '../src/entities/darkElfModel.js';
+import { buildShadowguard, buildDarkPrince } from '../src/entities/darkElfModel.js';
 import { buildPirate } from '../src/entities/pirate.js';
 import { buildCursedPirate } from '../src/entities/cursedPirate.js';
 
@@ -12,20 +12,18 @@ function geometry(root) {
 }
 
 test('dark elf equipment follows the arm through a stroke and reuses geometry', () => {
-  for (const build of [buildDarkHexer, buildShadowguard, buildDarkPrince]) {
+  for (const build of [buildShadowguard, buildDarkPrince]) {
     const { root, parts } = build();
     const copy = build();
     const shared = geometry(copy.root);
     const meshes = geometry(root);
     assert.ok(meshes.length && meshes.length === shared.length);
     meshes.forEach((mesh, i) => assert.equal(mesh, shared[i]));
-    const caster = build === buildDarkHexer;
-    const weapon = caster ? parts.orb : parts.sword;
-    if (caster) assert.equal(parts.sword.children.length, 0);
+    const weapon = parts.sword;
     root.updateMatrixWorld(true);
     const box = new Box3().setFromObject(weapon);
     assert.ok(box.max.y > box.min.y);
-    (caster ? parts.armL : parts.armR).rotation.x -= 1;
+    parts.armR.rotation.x -= 1;
     root.updateMatrixWorld(true);
     assert.ok(box.min.distanceTo(new Box3().setFromObject(weapon).min) > 0.05);
   }
@@ -42,11 +40,11 @@ test('the shared rig keeps pirate gear separate from the Court', () => {
   }
 });
 
-test('no hair shows through the top of the Shadowguard helm or the Hexer hood', () => {
+test('no hair shows through the top of the Shadowguard helm', () => {
   // The brightest colour on the upper fifth of the head piece itself, under whatever is worn over it.
   const crown = (build) => {
     const { parts } = build();
-    // The head piece is the one hung first; the helm, the hood and the hair come after it.
+    // The head piece is the one hung first; the helm and the hair come after it.
     const g = geometry(parts.head)[0];
     const { position: p, color: c } = g.attributes;
     g.computeBoundingBox();
@@ -57,5 +55,4 @@ test('no hair shows through the top of the Shadowguard helm or the Hexer hood', 
   };
   const hair = crown(buildDarkPrince);
   assert.ok(crown(buildShadowguard) < hair * 0.4, `helm ${crown(buildShadowguard)} against hair ${hair}`);
-  assert.ok(crown(buildDarkHexer) < hair * 0.4, `hood ${crown(buildDarkHexer)} against hair ${hair}`);
 });

@@ -400,7 +400,7 @@ export function poseFighter(m, dt, T, { t, hk = 0, look = 0, rate = 11, calm = 1
 }
 
 /** Skirts, robes and tails, once the legs under them are where they will be drawn. */
-function hangCloth(m, dt) {
+export function hangCloth(m, dt) {
   const { fighter: F, walk: W } = m.model;
   if (!F.drapes.length || !(dt > 0)) return;
   const B = m.fighting;

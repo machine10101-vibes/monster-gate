@@ -1,23 +1,21 @@
 import * as THREE from 'three';
 import { S } from '../data/pirates.js';
-import { PAL_DARK_HEXER, PAL_SHADOWGUARD, PAL_DARK_PRINCE } from '../data/darkPrince.js';
+import { PAL_SHADOWGUARD, PAL_DARK_PRINCE } from '../data/darkPrince.js';
 import { hash3, shade, smoothstep } from '../engine/voxel.js';
 import { buildPirateRig } from './pirates.js';
 import { C, GLOW, carve, cell, ell, se, usePal } from './piratePaint.js';
 
 /**
- * The dark elves of the Sunless Court but for the Blades (src/entities/sunlessBlade.js), dressed on the pirate's rig
- * (src/entities/pirates.js) so they move as swordsmen do: the hat comes off, and each gets pointed ears, eyes that burn
- * violet and their own gear.
+ * The Shadowguard and the Prince of the Sunless Court (its Blades and Hexers are src/entities/sunlessBlade.js and
+ * sunlessHexer.js), dressed on the pirate's rig (src/entities/pirates.js) so they move as swordsmen do: the hat comes
+ * off, and each gets pointed ears, eyes that burn violet and their own gear.
  *
- * Sunless Hexer     plum robes under a deep hood, a knot of shadow turning in the left hand.
  * The Shadowguard   half as tall again, in black edged with dull silver: a crested helm, a swept pauldron on the
  *                   sword shoulder and a sabre to match.
  * The Dark Prince   a head and a half taller, in black velvet shot with violet: a crown of night-glass thorns with a
  *                   violet stone, white hair to the waist, swept pauldrons, a long cape lined in violet, a sabre of
  *                   black glass with a burning edge and a black sun held in the left hand.
  */
-export const buildDarkHexer = () => court('eh', PAL_DARK_HEXER, hexerExtras, 'hexer');
 export const buildShadowguard = () => court('es', PAL_SHADOWGUARD, guardExtras, 'guard');
 export const buildDarkPrince = () => court('ep', PAL_DARK_PRINCE, princeExtras, 'prince');
 
@@ -373,17 +371,6 @@ function elfHead(parts, piece) {
   parts.knot.clear();
   parts.ears = hang(parts.head, piece, 'ears', paintEars);
   parts.eyes = hang(parts.head, piece, 'eyes', paintEyes);
-}
-
-function hexerExtras(parts, piece) {
-  elfHead(parts, piece);
-  parts.hood = hang(parts.head, piece, 'hood', paintHood);
-  // The knot of shadow rides a hand's breadth under the open left hand, where the gunner holds a pistol: the same
-  // arm comes up to throw it.
-  parts.gun = hang(parts.handL, piece, 'orb', () => paintOrb(3), 0, -4.8, 0.4);
-  parts.orb = parts.gun;
-  // A hexer carries no blade: the sword hand is empty.
-  parts.sword.visible = false;
 }
 
 function guardExtras(parts, piece) {

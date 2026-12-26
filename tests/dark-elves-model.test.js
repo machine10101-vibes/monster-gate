@@ -68,6 +68,7 @@ const LOOKS = {
   darkelfrogue: { tris: [36000, 62000], tall: [2.1, 2.6], own: ['skirts', 'ends', 'capL', 'capR', 'earL', 'earR', 'sword', 'shield'], lit: ['head', 'hip', 'body', 'sword', 'shield'] },
   darkelfmage: { tris: [40000, 64000], tall: [2.2, 2.7], own: ['skirts', 'mane', 'capL', 'capR', 'earL', 'earR', 'jaw', 'hand', 'orb'], lit: ['head', 'hip', 'body', 'skirts', 'capL', 'capR', 'hand', 'orb'] },
   darkelfblade: { tris: [38000, 70000], tall: [2.1, 2.5], own: ['skirts', 'cape', 'plait', 'scabbard', 'capL', 'capR', 'earL', 'earR', 'jaw', 'hand'], lit: ['head', 'body', 'hand'] },
+  darkelfhexer: { tris: [44000, 80000], tall: [2.2, 2.8], own: ['skirts', 'halo', 'knot', 'wisps', 'capL', 'capR', 'earL', 'earR'], lit: ['head', 'body', 'skirts', 'halo', 'knot'] },
 };
 
 test('each dark elf is a body of his own, carved once and lit by himself', () => {
@@ -250,6 +251,46 @@ test('the Sunless Blade draws from the scabbard across to the other side, thrust
   assert.ok(far < 0.12, `both hands: ${far}`);
 });
 
+test('the Sunless Hexer keeps the knot of shadow over the left palm, draws it out between both, and lets it go from there', () => {
+  const type = 'darkelfhexer';
+  const palm = (p, k) => at(p[`hand${k}`]);
+  const m = elf(type, 'idle');
+  run(m, 1.5, { seen: ({ model: { parts: p }, t }) => { if (t > 1) assert.ok(p.knot.visible && at(p.knot).distanceTo(palm(p, 'L')) < 0.26 && at(p.knot).y > palm(p, 'L').y, `over the hand: ${at(p.knot).distanceTo(palm(p, 'L'))}`); } });
+  const small = m.model.parts.knot.scale.x;
+  // The black sun stands behind the hood, and turns.
+  const { halo, head } = m.model.parts;
+  assert.ok(at(halo).z < at(head).z - 0.15 && at(halo).y > at(head).y, 'behind the head');
+  const was = halo.rotation.z;
+  run(m, 1);
+  assert.ok(Math.abs(halo.rotation.z - was) > 0.2, `it turns: ${halo.rotation.z - was}`);
+
+  m.applyServerAnimState('chase');
+  run(m, 1);
+  m.stateN = 2;
+  m.applyServerAnimState('windup');
+  assert.equal(m.state, 'windP');
+  let s = -0.8;
+  let [big, off, low] = [0, 0, 9];
+  const hem = (p) => { low = Math.min(low, new THREE.Box3().setFromObject(p.skirts, true).min.y); };
+  run(m, 0.78, { seen: ({ model: { parts: p } }) => {
+    s += DT;
+    if (s < -0.1) return;
+    big = Math.max(big, p.knot.scale.x);
+    off = Math.max(off, Math.abs(at(p.knot).distanceTo(palm(p, 'L')) - at(p.knot).distanceTo(palm(p, 'R'))));
+    hem(p);
+  } });
+  assert.ok(big > small * 1.7, `it grows: ${small} to ${big}`);
+  assert.ok(off < 0.12, `between the two of them: ${off}`);
+  m.stateN = 3;
+  m.applyServerAnimState('attack');
+  let out = 0;
+  run(m, 0.35, { seen: ({ model: { parts: p } }) => { out = Math.max(out, palm(p, 'L').z, palm(p, 'R').z); hem(p); } });
+  assert.equal(m.model.parts.knot.visible, false, 'then it is on its way');
+  assert.ok(out > 0.85, `both arms go out after it: ${out}`);
+  assert.ok(low > -0.06, `the hem stays on the ground: ${low}`);
+  assert.equal(m.model.parts.gun, m.model.parts.knot, 'what is thrown starts where it was');
+});
+
 test('struck down he goes full length, what he held rings beside him, and the light goes out of him', () => {
   for (const [type] of Object.entries(LOOKS)) for (const side of [1, -1]) {
     const m = elf(type, 'chase');
@@ -261,7 +302,7 @@ test('struck down he goes full length, what he held rings beside him, and the li
     for (const k of ['head', 'body', 'hip', 'kneeL', 'kneeR']) assert.ok(at(p[k]).y - m.y < (type === 'darkelfrogue' && k.startsWith('knee') ? 0.75 : 0.6), `${type}: his ${k} is on the ground (${at(p[k]).y - m.y})`);
     const low = new THREE.Box3().setFromObject(m.obj, true).min.y - m.y;
     assert.ok(low > -0.12, `${type}: nothing of him goes into it: ${low}`);
-    for (const o of p.shards || []) assert.ok(at(o).y - m.y < 0.12, `his shards have dropped: ${at(o).y - m.y}`);
+    for (const o of [...(p.shards || []), p.halo].filter(Boolean)) assert.ok(at(o).y - m.y < 0.12, `what floated about him has dropped: ${at(o).y - m.y}`);
     for (const held of [p.sword, p.shield, !/scout|rogue/.test(type) && p.hand].filter(Boolean)) assert.ok(new THREE.Box3().setFromObject(held, true).max.y - m.y < 0.4, 'what he held lies flat');
     assert.ok(light(m) < 0.3, `${type}: ${light(m)}`);
   }

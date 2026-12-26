@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { lerp, soon, spring } from './beastMoves.js';
 import { drape } from './drape.js';
-import { dropHeld, fallFighter, makeFighter, poseFighter, stance, strokePose } from './fighterMoves.js';
+import { dropHeld, fallFighter, hangCloth, makeFighter, poseFighter, stance, strokePose } from './fighterMoves.js';
 import { hangForm } from './formRig.js';
 import { BONES, MAN_U } from './manForm.js';
 
@@ -59,8 +59,10 @@ export function buildMan(form, look) {
     shield: parts.shield, second: !!look.second, jaw: parts.jaw, ears: [parts.earL, parts.earR].filter(Boolean), hip, drapes: cloth, wide: 0.03, lift: 0.17, stride: 1, ...look.gait,
   });
   model.kind = look.kind;
-  const still = { model, t: 0, phase: 0, state: 'stand', baseScale: 1, avx: 0, avz: 0, yaw: 0 };
+  const still = { model, obj: root, t: 0, phase: 0, state: 'stand', baseScale: 1, avx: 0, avz: 0, yaw: 0 };
   poseFighter(still, 1, look.kind.calm, { t: 0, rate: 60 });
+  // A picture of one is taken as it is built: the cloth lies over the knees from the first.
+  for (let i = 0; i < 3; i++) hangCloth(still, 0.1);
   return model;
 }
 
