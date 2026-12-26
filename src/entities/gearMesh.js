@@ -36,14 +36,14 @@ const far = (a, b) => Math.abs(((a >> 16) & 255) - ((b >> 16) & 255)) + Math.abs
 const PAD = 4;
 
 /** Paints the finest layer of a padded model in place: seams, brushed metal, grain. */
-function finishGear(R, seed = 0, strokes = true) {
+function finishGear(R, rows, seed = 0, strokes = true) {
   const { sx, sy, sz, data } = R;
   const src = data.slice();
   const around = [1, -1, sx, -sx, sx * sy, -sx * sy];
   const axis = sz >= sx && sz >= sy ? 2 : sy >= sx ? 1 : 0;
   for (let z = PAD; z < sz - PAD; z++)
     for (let y = PAD; y < sy - PAD; y++)
-      for (let x = PAD, i = x + sx * (y + sy * z); x < sx - PAD; x++, i++) {
+      for (let r = y + sy * z, x = rows.lo[r], i = x + sx * r; x <= rows.hi[r]; x++, i++) {
         const v = src[i];
         if (!v || v & GLOW) continue;
         let open = false, seam = false;
@@ -75,6 +75,8 @@ const SLOPED = 3 * 16777216;
 const SLIDE = 0.7, NOTCH = 7;
 /** How finely the way a weapon's corner faces is told apart, and how steep its softened volume is at a flat face. */
 const BEARINGS = 15, STEEP = 0.26;
+/** How full the first voxel under a flat face is once softened, and how far in to look for one at least as full. */
+const SKIN = 0.643, DEEP = [0.6, 1.2, 2.2, 3.4];
 /** Hides the hairline between two faces that meet along a third: each is drawn this much (in voxels) past its edge. */
 const LAP = 0.012;
 
@@ -88,18 +90,37 @@ const RIM = (() => {
 })();
 
 /** The filled part of a padded model blurred over a few voxels each way: 1 deep inside, 0 far outside, half at a face. */
-function soften({ sx, sy, sz, data }) {
+function soften({ sx, sy, sz, data }, { lo, hi }) {
   let a = new Float32Array(data.length), b = new Float32Array(data.length);
-  for (let i = 0; i < data.length; i++) if (data[i]) a[i] = 1;
-  const n = data.length;
-  for (const step of [1, sx, sx * sy]) {
+  const rows = sy * sz;
+  for (let r = 0; r < rows; r++) for (let i = r * sx + lo[r], end = r * sx + hi[r]; i <= end; i++) if (data[i]) a[i] = 1;
+  // Each way in turn, as far as the blur has reached: three more along the row, then into the three rows either side.
+  let from = lo, to = hi;
+  for (const [step, by] of [[1, 0], [sx, 1], [sx * sy, sy]]) {
+    const f = new Int16Array(rows).fill(sx), t = new Int16Array(rows).fill(-1);
+    for (let r = 0; r < rows; r++) {
+      if (to[r] < 0) continue;
+      if (!by) { f[r] = from[r] - 3; t[r] = to[r] + 3; continue; }
+      for (let k = -3; k <= 3; k++) { const q = r + k * by; if (from[r] < f[q]) f[q] = from[r]; if (to[r] > t[q]) t[q] = to[r]; }
+    }
     const two = step * 2, three = step * 3;
-    b.fill(0);
-    for (let i = three; i < n - three; i++) b[i] = a[i] * 0.2860 + (a[i - step] + a[i + step]) * 0.2266 + (a[i - two] + a[i + two]) * 0.1060 + (a[i - three] + a[i + three]) * 0.0244;
+    for (let r = 0; r < rows; r++)
+      for (let i = r * sx + f[r], end = r * sx + t[r]; i <= end; i++) b[i] = a[i] * 0.2860 + (a[i - step] + a[i + step]) * 0.2266 + (a[i - two] + a[i + two]) * 0.1060 + (a[i - three] + a[i + three]) * 0.0244;
+    from = f; to = t;
     [a, b] = [b, a];
   }
   return a;
 }
+
+/** The first and last filled voxel of every row along x: nearly all of the box round a weapon is empty. */
+function rowsOf({ sx, sy, sz, data }) {
+  const rows = sy * sz, lo = new Int16Array(rows).fill(sx), hi = new Int16Array(rows).fill(-1);
+  for (let r = 0, i = 0; r < rows; r++) for (let x = 0; x < sx; x++, i++) if (data[i]) { if (hi[r] < 0) lo[r] = x; hi[r] = x; }
+  return { lo, hi };
+}
+
+/** What each step of a colour is in light. */
+const LIT = Float64Array.from({ length: 256 }, (_, i) => new THREE.Color().setRGB(i / 255, 0, 0, THREE.SRGBColorSpace).r);
 
 /** Room for `faces` separate faces; filled from the front. */
 const buffers = (faces, held) => ({ quads: 0, p: new Float32Array(faces * 12), n: new Float32Array(faces * 12), c: new Float32Array(faces * 12), s: new Float32Array(faces * 4), f: held ? new Uint8Array(faces * 16) : null, i: new Uint32Array(faces * 6) });
@@ -125,29 +146,32 @@ function toGeometry(d, shiny) {
  * `held` is for weapons: every corner slides onto the smooth surface that the voxels around it describe, so a bevel or
  * a curved edge is drawn as a line and not as stairs, and each face carries what it is made of (`stuff`, see STUFF).
  */
-function gearGeometry(model, size, ox, oy, oz, facets = Q, held = false) {
+function gearGeometry(model, rows, size, ox, oy, oz, facets = Q, held = false) {
   const { sx, sy, sz, data } = model;
   const dims = [sx, sy, sz];
   const org = [ox, oy, oz];
   const step = [1, sx, sx * sy];
   const open = (nb, glow) => !nb || (!glow && (nb & WIN) !== 0);
-  // Where each of the six ways of looking at the model has faces, slice by slice: least and most u, least and most v.
-  const spans = AXES.map(([an]) => new Int32Array(dims[an] * 4).fill(-1));
+  // Where each of the six ways of looking at the model has faces: least and most v in every slice, least and most u in every line of it.
+  const spans = AXES.map(([an]) => new Int16Array(dims[an] * 2).fill(-1));
+  const edges = AXES.map(([an, , av]) => new Int16Array(dims[an] * dims[av] * 2).fill(-1));
+  const ahead = AXES.map(([an, , , sign]) => sign * step[an]);
   const faces = [0, 0];
   for (let z = PAD; z < sz - PAD; z++)
     for (let y = PAD; y < sy - PAD; y++)
-      for (let x = PAD, i = x + sx * (y + sy * z); x < sx - PAD; x++, i++) {
+      for (let r = y + sy * z, x = rows.lo[r], i = x + sx * r; x <= rows.hi[r]; x++, i++) {
         const val = data[i];
         if (!val) continue;
         const glow = (val & GLOW) !== 0;
         for (let d = 0; d < 6; d++) {
-          const [an, au, av, sign] = AXES[d];
-          if (!open(data[i + sign * step[an]], glow)) continue;
+          const nb = data[i + ahead[d]];
+          if (nb && (glow || !(nb & WIN))) continue;
           faces[glow ? 1 : 0]++;
-          const s = (an === 0 ? x : an === 1 ? y : z) * 4, u = au === 0 ? x : au === 1 ? y : z, v = av === 0 ? x : av === 1 ? y : z, r = spans[d];
-          if (r[s] < 0) { r[s] = r[s + 1] = u; r[s + 2] = r[s + 3] = v; continue; }
-          if (u < r[s]) r[s] = u; else if (u > r[s + 1]) r[s + 1] = u;
-          if (v < r[s + 2]) r[s + 2] = v; else if (v > r[s + 3]) r[s + 3] = v;
+          const [an, au, av] = AXES[d];
+          const s = an === 0 ? x : an === 1 ? y : z, u = au === 0 ? x : au === 1 ? y : z, v = av === 0 ? x : av === 1 ? y : z;
+          const r = spans[d], e = edges[d], o = (s * dims[av] + v) * 2;
+          if (e[o + 1] < 0) { e[o] = e[o + 1] = u; } else if (u < e[o]) e[o] = u; else if (u > e[o + 1]) e[o + 1] = u;
+          if (r[s * 2 + 1] < 0) r[s * 2] = r[s * 2 + 1] = v; else if (v < r[s * 2]) r[s * 2] = v; else if (v > r[s * 2 + 1]) r[s * 2 + 1] = v;
         }
       }
   const out = { solid: buffers(faces[0], held), glow: buffers(faces[1], false) };
@@ -156,7 +180,7 @@ function gearGeometry(model, size, ox, oy, oz, facets = Q, held = false) {
   const near = [];
   for (let k = -2; k < 2; k++) for (let j = -2; j < 2; j++) for (let i = -2; i < 2; i++) near.push([i + sx * (j + sy * k), i + 0.5, j + 0.5, k + 0.5, 1 / (Math.abs(i + 0.5) + Math.abs(j + 0.5) + Math.abs(k + 0.5))]);
   const corners = new Int32Array(data.length);
-  const soft = held ? soften(model) : null;
+  const soft = held ? soften(model, rows) : null;
   // A weapon with a great many faces is told off in rounder numbers, so that more of them run together.
   const busy = Math.max(0, Math.min(1, (faces[0] - 42000) / 30000));
   const bearings = Math.round(BEARINGS - busy * 9), notches = Math.round(NOTCH - busy * 4);
@@ -171,10 +195,13 @@ function gearGeometry(model, size, ox, oy, oz, facets = Q, held = false) {
     const a = soft[id - 1 - X - Z], b = soft[id - X - Z], c = soft[id - 1 - Z], d = soft[id - Z], e = soft[id - 1 - X], f = soft[id - X], h = soft[id - 1], k = soft[id];
     const gx = (a + c + e + h - b - d - f - k) / 4, gy = (a + b + e + f - c - d - h - k) / 4, gz = (a + b + c + d - e - f - h - k) / 4;
     const fill = (a + b + c + d + e + f + h + k) / 8;
-    const l = Math.hypot(gx, gy, gz) || 1;
+    const l = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1;
     const nx = gx / l, ny = gy / l, nz = gz / l;
     // On a flat face half of what is round a corner is filled. Less, and it stands out from the surface; more, and it lies in.
-    const slide = (fill - 0.5) / Math.max(l, STEEP);
+    // A string or a spark never fills as far as something solid does: it is held to its own middle, or it would wear away.
+    let top = 0;
+    for (const k of DEEP) top = Math.max(top, soft[id + Math.floor(-nx * k) + X * Math.floor(-ny * k) + Z * Math.floor(-nz * k)]);
+    const slide = (fill - 0.5 * Math.min(1, top / SKIN)) / Math.max(l, STEEP);
     let dx = slide * nx, dy = slide * ny, dz = slide * nz;
     // Something a voxel or two thick keeps its body. A sheet, such as the edge of a blade, has only its outline smoothed.
     const tx = sheer(id, 1, X, Z), ty = sheer(id, X, 1, Z), tz = sheer(id, Z, 1, X);
@@ -186,7 +213,7 @@ function gearGeometry(model, size, ox, oy, oz, facets = Q, held = false) {
         if (!data[o] && !data[o - T]) continue;
         f += w; fu += wu; fv += wv;
       }
-      const g2 = Math.hypot(fu, fv);
+      const g2 = Math.sqrt(fu * fu + fv * fv);
       const by = (f - 0.5) / Math.max(g2, STEEP) / (g2 || 1);
       const du = -fu * by, dv = -fv * by;
       if (tx) { dx *= 0.4; dy = du; dz = dv; } else if (ty) { dy *= 0.4; dx = du; dz = dv; } else { dz *= 0.4; dx = du; dy = dv; }
@@ -206,27 +233,27 @@ function gearGeometry(model, size, ox, oy, oz, facets = Q, held = false) {
       n += w;
       nx -= q[1] * w; ny -= q[2] * w; nz -= q[3] * w;
     }
-    const l = Math.hypot(nx, ny, nz) || 1;
+    const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
     const hollow = Math.max(0, Math.min(7, Math.round(3 + (n / FULL - 0.5) * 11)));
     const pack = (v) => Math.round((Math.round((v / l) * facets) / facets) * Q) + Q;
     return (corners[id] = 1 + pack(nx) + 64 * pack(ny) + 4096 * pack(nz) + 262144 * hollow);
   };
   // A weapon never reaches past its own sculpt: hands, trails and sheaths are measured from its ends.
-  const box = [0, 1, 2].map((a) => { let lo = dims[a], hi = 0; for (let i = 0; i < dims[a]; i++) if (spans[a * 2][i * 4] >= 0 || spans[a * 2 + 1][i * 4] >= 0) { lo = Math.min(lo, i); hi = i + 1; } return [lo, hi]; });
-  const col = new THREE.Color();
+  const box = [0, 1, 2].map((a) => { let lo = dims[a], hi = 0; for (let i = 0; i < dims[a]; i++) if (AXES.some(([an], d) => an === a && spans[d][i * 2] >= 0)) { lo = Math.min(lo, i); hi = i + 1; } return [lo, hi]; });
   // Grain runs along the longest way: a bow is sculpted upright (y), everything else along z.
   const run = sy > sz ? ALONG_Y : 255;
   const p = [0, 0, 0], n = [0, 0, 0], g = [0, 0, 0], cave = [0, 0, 0, 0];
+  // Every face is taken back out of `keys` as it is drawn, so one sheet of them serves all six ways.
+  const sheet = Math.max(sx * sy, sx * sz, sy * sz);
+  const keys = new Float64Array(sheet), quad = new Int32Array(sheet * 4);
   AXES.forEach(([an, au, av, sign], d) => {
     const nu = dims[au], nv = dims[av], du = step[au], dv = step[av], face = sign > 0 ? 1 : 0;
-    const keys = new Float64Array(nu * nv);
-    const quad = new Int32Array(nu * nv * 4);
     for (let s = 0; s < dims[an]; s++) {
-      const [u0, u1, v0, v1] = spans[d].subarray(s * 4, s * 4 + 4);
-      if (u0 < 0) continue;
+      const v0 = spans[d][s * 2], v1 = spans[d][s * 2 + 1], e = edges[d];
+      if (v0 < 0) continue;
       const slice = s * step[an];
       for (let v = v0; v <= v1; v++)
-        for (let u = u0; u <= u1; u++) {
+        for (let o = (s * nv + v) * 2, u = Math.max(0, e[o]), end = e[o + 1]; u <= end; u++) {
           const i = slice + u * du + v * dv;
           const val = data[i];
           if (!val) continue;
@@ -243,7 +270,7 @@ function gearGeometry(model, size, ox, oy, oz, facets = Q, held = false) {
           keys[f] = 1 + (val & 0xffffff) + (glow ? (flat ? 1 : 4) : flat ? 2 : 3) * 16777216;
         }
       for (let v = v0; v <= v1; v++)
-        for (let u = u0; u <= u1; u++) {
+        for (let o = (s * nv + v) * 2, u = Math.max(0, e[o]), end = e[o + 1]; u <= end; u++) {
           const f = u + nu * v;
           const key = keys[f];
           if (!key) continue;
@@ -268,7 +295,7 @@ function gearGeometry(model, size, ox, oy, oz, facets = Q, held = false) {
           for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) keys[f + x + nu * y] = 0;
           const t = glow ? out.glow : out.solid;
           const base = t.quads * 4;
-          col.setRGB(((val >> 16) & 255) / 255, ((val >> 8) & 255) / 255, (val & 255) / 255, THREE.SRGBColorSpace);
+          const red = LIT[(val >> 16) & 255], green = LIT[(val >> 8) & 255], blue = LIT[val & 255];
           const shine = SHINE[material(val)];
           const what = held && !glow ? stuffOf(val) : 0;
           for (let k = 0; k < 4; k++) {
@@ -290,12 +317,12 @@ function gearGeometry(model, size, ox, oy, oz, facets = Q, held = false) {
               m = glow ? 1 : HOLLOW[cave[k]];
               const facing = held ? HELD_FACE : FACE;
               for (let a = 0; a < 3; a++) n[a] = n[a] * facing + g[a] * (1 - facing);
-              const l = Math.hypot(n[0], n[1], n[2]) || 1;
+              const l = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]) || 1;
               for (let a = 0; a < 3; a++) n[a] /= l;
             }
             const at = (base + k) * 3;
             for (let a = 0; a < 3; a++) { t.p[at + a] = (p[a] - org[a]) * size; t.n[at + a] = n[a]; }
-            t.c[at] = col.r * m; t.c[at + 1] = col.g * m; t.c[at + 2] = col.b * m;
+            t.c[at] = red * m; t.c[at + 1] = green * m; t.c[at + 2] = blue * m;
             if (held) { p[au] += CORNERS[k][0] ? LAP : -LAP; p[av] += CORNERS[k][1] ? LAP : -LAP; for (let a = 0; a < 3; a++) t.p[at + a] = (p[a] - org[a]) * size; }
             t.s[base + k] = shine * Math.min(1, m);
             if (t.f) {
@@ -473,7 +500,8 @@ export function fineMesh(r, mat, size = r.size) {
   const { sx, sy, sz, data } = r.M;
   const R = new VoxelModel(sx + PAD * 2, sy + PAD * 2, sz + PAD * 2);
   for (let z = 0; z < sz; z++) for (let y = 0; y < sy; y++) R.data.set(data.subarray(sx * (y + sy * z), sx * (y + 1 + sy * z)), R.idx(PAD, y + PAD, z + PAD));
-  const g = gearGeometry(finishGear(R, (sx * 31 + sz) & 1023, !r.broad), size, r.ox + PAD, r.oy + PAD, r.oz + PAD, r.broad ? 5 : Q, !!r.held);
+  const rows = rowsOf(R);
+  const g = gearGeometry(finishGear(R, rows, (sx * 31 + sz) & 1023, !r.broad), rows, size, r.ox + PAD, r.oy + PAD, r.oz + PAD, r.broad ? 5 : Q, !!r.held);
   const out = new THREE.Group();
   if (g.solid) {
     const mesh = new THREE.Mesh(g.solid, mat);

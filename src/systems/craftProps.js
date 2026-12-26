@@ -100,7 +100,7 @@ export const buildLoom = (look) => prop('loom', look, () => {
   }
   for (const z of [-6.8, 20]) { f.tube([[-13, 0.4, z], [13, 0.4, z]], 1.2, (t, q, x) => tone(DARK, 0.95 + Math.sin(x * 1.1) * 0.1), { curve: false }); for (const s of [-1, 1]) f.orb(s * 13.2, 0.4, z, 0.9, 1.5, 1.5, met(BRASS)); }
   // The warp, each thread over the bars, and a row of notches it sits in.
-  for (let i = -8; i <= 8; i++) f.tube([[i * 1.16, 1.5, -6.6], [i * 1.16, 0.9 + (i & 1 ? 0.7 : -0.1), 9], [i * 1.16, 1.5, 20]], 0.3, i & 1 ? look.wool : look.woolLo);
+  for (let i = -8; i <= 8; i++) f.tube([[i * 1.16, 1.1, 5], [i * 1.16, 0.9 + (i & 1 ? 0.7 : -0.1), 9], [i * 1.16, 1.5, 20]], 0.3, i & 1 ? look.wool : look.woolLo);
   f.tube([[-12, 1.7, 12.4], [12, 1.7, 12.4]], 0.7, tone(0xb98a4e, 1.05), { curve: false });
   for (let i = -8; i <= 8; i += 2) f.tube(Array.from({ length: 7 }, (_, k) => { const a = k / 6 * TAU; return [i * 1.16, 1.2 + Math.cos(a) * 0.9, 12.4 + Math.sin(a) * 0.9]; }), 0.26, look.trim, { curve: false });
   // The cloth: over and under, a band of the trim's colour worked through it.
