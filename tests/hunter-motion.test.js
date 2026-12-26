@@ -91,7 +91,7 @@ test('at a walk and at a run the lower foot stays on the floor: a heel strike or
   }
 });
 
-test('the hunter stands with a narrow gap between the legs, armoured or not', () => {
+test('the thighs meet under the body and the legs stand apart below them, armoured or not', () => {
   for (const armor of [{}, { legs: 'iron', boots: 'iron' }]) {
     const player = newPlayer();
     player.setLook({});
@@ -99,10 +99,10 @@ test('the hunter stands with a narrow gap between the legs, armoured or not', ()
     const m = player.model;
     for (const part of [m.legL, m.legR, m.kneeL, m.kneeR, m.ankleL, m.ankleR, m.hip]) part.rotation.set(0, 0, 0);
     player.obj.updateMatrixWorld(true);
-    const left = new THREE.Box3().setFromObject(m.legL, true);
-    const right = new THREE.Box3().setFromObject(m.legR, true);
-    const gap = right.min.x - left.max.x;
-    assert.ok(gap > 0.04 && gap < 0.12, `gap ${gap.toFixed(3)} with ${JSON.stringify(armor)}`);
+    const gap = (l, r) => new THREE.Box3().setFromObject(r, true).min.x - new THREE.Box3().setFromObject(l, true).max.x;
+    // At rest the thighs touch and do not run through each other; from the knee down there is air between the legs.
+    assert.ok(gap(m.legL, m.legR) > -0.003 && gap(m.legL, m.legR) < 0.02, `thighs ${gap(m.legL, m.legR).toFixed(3)} apart with ${JSON.stringify(armor)}`);
+    assert.ok(gap(m.kneeL, m.kneeR) > 0.04 && gap(m.kneeL, m.kneeR) < 0.12, `legs ${gap(m.kneeL, m.kneeR).toFixed(3)} apart with ${JSON.stringify(armor)}`);
   }
 });
 
