@@ -18,7 +18,7 @@ const BITERS = new Set(['wraith', 'budgedragon', 'lavabudgedragon', 'darkelfscou
  * (strokeOf in src/entities/blow.js); the body is shown that much ahead, so that it bites as the blow lands.
  */
 /** The same for those with a single stroke that take longer to bring it down than most. */
-const LEADS = { wraith: 0, orcwarlock: 0, demonknight: 0.05, holyknight: 0.05, keepwarden: 0.05, darkdwarfcannoneer: 0, darkdwarfhunter: 0 };
+const LEADS = { wraith: 0, orcwarlock: 0, demonknight: 0.05, holyknight: 0.05, keepwarden: 0.05, darkdwarfhunter: 0 };
 
 const O = ['windO', 'strikeO'];
 const S = ['windS', 'strikeS'];
@@ -30,15 +30,23 @@ const HOW = { side: [S, L, O], overhead: [O, S], four: [POUNCE, BITE], many: [BI
 const GRAND = Object.fromEntries(Object.entries(GRAND_MOBS).filter(([, g]) => !g.thrower).map(([type, g]) => [type, HOW[g.stroke] || HOW[g.rig]]));
 /** One that keeps the blow's own time through every stroke of it (src/entities/fighterMoves.js). */
 const TIMED = ['windup', 'bite', 0];
+/** The same for one who throws. */
+const THROWN = ['windup', 'cast', 0];
 /** The dragons read the blow for themselves (src/entities/dragonBlow.js). */
 const DRAGON = [['windup', 'windup', 0], ['windup', 'windup', 0], ['windup', 'windup', 0]];
+const KNIGHTLY = ['wind', 'strike', 0];
 const STROKES = {
-  orcscout: [TIMED, TIMED, TIMED], orcwarrior: [TIMED, TIMED],
+  demonknight: [KNIGHTLY, KNIGHTLY, KNIGHTLY],
+  holyknight: [KNIGHTLY, KNIGHTLY, KNIGHTLY],
+  keepwarden: [KNIGHTLY, KNIGHTLY, KNIGHTLY],
+  orcscout: [TIMED, TIMED, TIMED], orcwarrior: [TIMED, TIMED], darkelfscout: [TIMED, TIMED, TIMED], darkelfrogue: [TIMED, TIMED, TIMED], darkelfmage: [THROWN, THROWN], darkdwarfwarrior: [TIMED, TIMED, TIMED], darkdwarfcannoneer: [THROWN, THROWN],
   pirate: [O, S, L], corsair: [S, L, O], firstmate: [O, S], cursedpirate: [['windC', 'strikeC1'], ['windG', 'strikeG']], drownedpirate: [['windG', 'strikeG'], ['windC', 'strikeC1']],
   // The beasts: jaws, claws and the whole weight of them, each as it hunts.
   darksycledragon: DRAGON, volcanum: DRAGON, budgedragon: [TIMED, TIMED, TIMED],
   trex: [['bitewind', 'bite', 0.13], ['stompwind', 'stomp', 0.14], ['tailwind', 'tail', 0.26]],
   timberwolf: [['snapwind', 'snap', 0.1], ['lungewind', 'lunge', 0.24], ['snapwind', 'snap', 0.12]], giantsnowwolf: [['snapwind', 'snap', 0.1], ['lungewind', 'lunge', 0.24]],
+  snowyeti: [['rakewind', 'rake1', 0.14], ['rakewind', 'rake1', 0.13], ['rakewind', 'rake1', 0.14]],
+  lesserdemon: [['clawwind', 'claw', 0], ['clawwind', 'claw', 0], ['clawwind', 'claw', 0]], // down over its shoulder, both hands across, the chain
   grizzly: [['maulwind', 'maul', 0.13], ['maulwind', 'maul', 0.12], ['maulwind', 'maul', 0.1]],
   oasiscroc: [['bitewind', 'bite', 0.12], ['lungewind', 'lunge', 0.2], ['bitewind', 'bite', 0.12]], sandworm: [['bitewind', 'bite', 0.12], ['slamwind', 'slam', 0.2], ['sweepwind', 'sweep', 0.16]],
   scorpion: [['stingwind', 'sting', 0.12], ['windup', 'snap', 0.1], ['windup', 'snap', 0.12]], tiger: [['swipewind', 'swipe1', 0.08], ['windup', 'leap', 0.32], ['swipewind', 'swipe3', 0.36]],
@@ -62,9 +70,9 @@ export function serverAnimState(type, state, stroke = 0) {
   // The Orc Warlock's strike is a thrown fel bolt: it gathers the fire (windup) and throws it (cast).
   if (type === 'orcwarlock' || type === 'darkelfmage' || type === 'darkdwarfcannoneer' || type === 'darkdwarfhunter') return s === 'attack' ? 'cast' : s;
   if (type === 'darksycledragon' || type === 'volcanum') return s === 'attack' ? 'windup' : s;
-  // The Frozen Throne: the wolves snap, the Yeti King rakes with his axe hand, and a Snow Yeti with its claws.
+  // The Frozen Throne: the wolves snap, the Yeti King rakes with his axe hand.
   if (type === 'giantsnowwolf') return s === 'windup' ? 'snapwind' : s === 'attack' ? 'snap' : s === 'chase' ? 'circle' : s;
-  if (type === 'yetiking' || type === 'snowyeti') return s === 'windup' ? 'rakewind' : s === 'attack' ? 'rake1' : s;
+  if (type === 'yetiking') return s === 'windup' ? 'rakewind' : s === 'attack' ? 'rake1' : s;
   // The Budge Nest: the server sends the Giant's own attack states; a plain windup/attack plays the slam.
   if (type === 'giantbudgedragon') return s === 'windup' ? 'slamwind' : s === 'attack' ? 'slam' : s;
   // The Ironhide Hollow: the server sends Varkarn's own attack states; a plain windup/attack plays the gore.

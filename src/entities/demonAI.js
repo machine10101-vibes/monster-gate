@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { clamp } from '../engine/voxel.js';
 import { monsterVoice } from '../net/hunterSound.js';
-import { buildLesserDemon, buildGreaterDemon, DEMON_COLORS, DEMON_LEG, DEMON_UNIT, CHAIN_SEG, GREATER_DEMON_SCALE } from './demonModel.js';
+import { buildGreaterDemon, DEMON_COLORS, DEMON_LEG, DEMON_UNIT, CHAIN_SEG, GREATER_DEMON_SCALE } from './demonModel.js';
+import { animateLesserDemon, buildLesserDemon, clawSide, deadLesserDemon, LESSER_DUR } from './lesserDemon.js';
 import { TAU, turn, tween, stateClock, chainEnd, strike, ease3, angDiff } from './beastMove.js';
 import { momentOf } from './monsterDice.js';
 import { shock } from './impactFx.js';
@@ -35,7 +36,7 @@ export const DEFS = {
 
 /** What each demon's attack is called, how long each beat lasts, and how it is shaped. */
 const KIND = {
-  lesserdemon: { wind: 'clawwind', hit: 'claw', both: false, dur: { roar: 0.9, wind: 0.45, hit: 0.3, recover: 0.45 }, hitAt: 0.4, reach: 3, arc: 1.0, knock: 5, pitch: 1, col: DEMON_COLORS.lesser, flush: [0.22, 0.04, 0.01] },
+  lesserdemon: { wind: 'clawwind', hit: 'claw', both: false, dur: LESSER_DUR, hitAt: 0.4, reach: 3, arc: 1.0, knock: 5, pitch: 1, col: DEMON_COLORS.lesser, flush: [0.22, 0.04, 0.01] },
   greaterdemon: { wind: 'slamwind', hit: 'slam', both: true, dur: { roar: 1.2, wind: 0.7, hit: 0.4, recover: 0.7 }, hitAt: 0.45, reach: 3.6, arc: 0.9, knock: 9, pitch: 0.62, col: DEMON_COLORS.greater, flush: [0.24, 0.07, 0.0] },
 };
 export const DEMON_KIND = KIND;
@@ -52,8 +53,8 @@ export const FX = {
     accel: 10,
     knock: 2.2,
     stun: 0.12,
-    plateY: 2.9,
-    deathDur: 1.9,
+    plateY: 2.75,
+    deathDur: 2.5,
   },
   greaterdemon: {
     spark: [0xffd27a, 0xff4a12, 0xffffff],
@@ -75,16 +76,7 @@ const isHit = (s) => s === 'claw' || s === 'slam';
 export const busy = (m) => isWind(m.state) || isHit(m.state) || m.state === 'roar';
 export const holdsWarn = (m) => isWind(m.state);
 
-/**
- * Which hand a Lesser Demon rakes with: 1 the left, -1 the right. The hands take turns, and every screen agrees.
- * World 1 numbers each change of state, and one attack is four of them (chase, windup, blow, recover), so the
- * windup's number counted in fours is the count of attacks. The blow is the state after its windup: the same hand.
- */
-export function clawSide(m) {
-  if (!m.serverAuthoritative) return (m.clawN || 0) & 1 ? 1 : -1;
-  const n = momentOf(m) - (isHit(m.state) ? 1 : 0);
-  return (n >> 2) & 1 ? 1 : -1;
-}
+export { clawSide };
 
 const voice = (m) => monsterVoice(m.game, m);
 
@@ -299,6 +291,7 @@ const ARM_SMITTEN = [-0.95, -0.2, -0.3, -0.1];
 const mixA = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 
 export function animate(m, dt, ctx) {
+  if (m.type === 'lesserdemon') return animateLesserDemon(m, dt, ctx);
   const p = m.model.parts;
   const K = kindOf(m);
   const D = K.dur;
@@ -493,6 +486,7 @@ export function animate(m, dt, ctx) {
 
 /* -------------------------------- death -------------------------------- */
 export function dead(m, dt, c) {
+  if (m.type === 'lesserdemon') return deadLesserDemon(m, dt, c);
   const { u, ease, side, bs, dissolve } = c;
   const o = m.obj;
   const p = m.model.parts;

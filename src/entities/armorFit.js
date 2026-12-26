@@ -48,20 +48,29 @@ const unpress = (d, at, k) => (d <= at * k ? d / k : at + (d - at * k) / 0.5);
  * `cx`, `cz` the part's axis; `hw`, `hd` the half width and depth of the block its armour is painted on; `p` how round
  * the section becomes. `out`/`front`/`back` scale each side by row; `inner` presses a limb's inner side.
  * `lift(x, y, z)` is how far a point is lowered (a shoulder's slope, the dome of a helm, the fall of a toe cap).
+ * `relief(x, y, front)` is the muscle on a side: how much deeper than its curve the body is there, as a share of it.
+ * `proud` is how much of its thickness what stands out past the block (a strap, a band) keeps, by row.
  */
 class Fit {
   constructor(o) {
-    Object.assign(this, { inner: null, lift: null, z0: null }, o);
+    Object.assign(this, { inner: null, lift: null, z0: null, relief: null, proud: null }, o);
     const T = (pts) => table(pts, o.rows[0], o.rows[1], 0.25);
     for (const k of ['out', 'front', 'back']) this[k] = T(o[k]);
     if (o.inner) this.innerK = T(o.inner.k);
     if (o.z0) this.z0 = T(o.z0);
     if (o.round) this.roundK = T(o.round);
+    if (o.proud) this.proud = T(o.proud);
     this.ring = rounding(o.p);
   }
 
   axisZ(y) {
     return this.z0 ? this.z0(y) : this.cz;
+  }
+
+  /** Undo one side's scale `k`: inside the block of half width `h` it is even; past it a point keeps its height off the surface. */
+  stretch(v, h, k, proud) {
+    const a = Math.abs(v);
+    return a <= h * k ? v / k : Math.sign(v) * (h + (a - h * k) / proud);
   }
 
   /** Where a point of the fitted body was in the block layout. Writes [x, y, z] into `q`. */
@@ -71,12 +80,14 @@ class Fit {
     const cz = this.axisZ(y);
     let x = X - this.cx;
     let z = Z - cz;
-    // What stands out past the block keeps its thickness and moves with the surface under it.
+    // What stands out past the block keeps its thickness (or `proud` of it) and moves with the surface under it.
+    const proud = this.proud ? this.proud(y) : 1;
     const kx = this.out(y);
-    const kz = z >= 0 ? this.front(y) : this.back(y);
+    let kz = z >= 0 ? this.front(y) : this.back(y);
+    if (this.relief) kz *= 1 + this.relief(x, y, z >= 0);
     if (x < 0 && this.inner) x = -unpress(-x, this.inner.at, this.innerK(y));
-    else x = Math.abs(x) <= this.hw * kx ? x / kx : x + Math.sign(x) * this.hw * (1 - kx);
-    z = Math.abs(z) <= this.hd * kz ? z / kz : z + Math.sign(z) * this.hd * (1 - kz);
+    else x = this.stretch(x, this.hw, kx, proud);
+    z = this.stretch(z, this.hd, kz, proud);
     const u = Math.abs(x) / this.hw;
     const v = Math.abs(z) / this.hd;
     const m = Math.max(u, v);
@@ -94,71 +105,132 @@ class Fit {
 
 const ramp = (a, b, t) => (t <= a ? 0 : t >= b ? 1 : (t - a) / (b - a));
 
-/** Chest: square shoulders that slope from the neck, a full chest, a drawn-in waist, hips. Rows count from the belt. */
+/** A smooth swelling round a point, 1 at its middle and 0 at the rim of an ellipse `rx` by `ry`. */
+const swell = (dx, dy, rx, ry) => {
+  const t = 1 - (dx / rx) ** 2 - (dy / ry) ** 2;
+  return t > 0 ? t * (2 - t) : 0;
+};
+
+/*
+ * One figure for every hunter. The trunk, the arms and the legs below are drawn as one body standing at rest, so each
+ * curve ends where its neighbour begins: the neck runs down the trapezius to the round of the shoulder, the ribs
+ * narrow to the waist, the waist widens to the hip, and the hip runs on into the thigh, which comes in to the knee.
+ * Trunk rows count from the hip joint, limb rows from the sole or the fist (hip 29, shoulder 26).
+ */
+
+/** The trunk under and with armour on: the same figure, a plate's thickness wider, its breastplate left smooth. */
 const TORSO_SHAPE = {
-  cx: 13, cz: 9, hw: 7.8, hd: 5, p: 2.7, rows: [-16, 40, 40],
-  // Hips, a waist drawn in under the ribs, a chest that fills out to the shoulders: the pectorals stand forward over
-  // a flatter belly, the back hollows at the loins and rounds over the seat and the shoulder blades.
-  out: [[-14, 0.95], [-4, 0.95], [0, 0.94], [3, 0.91], [6.5, 0.85], [9, 0.89], [12.5, 0.96], [15, 0.96]],
-  front: [[-14, 1], [-3, 0.95], [1, 0.93], [6, 0.86], [9, 0.93], [12, 1], [14.5, 0.98], [17, 0.88], [19, 0.86]],
-  back: [[-14, 1.03], [-5, 1.04], [-2, 1], [1, 0.95], [5, 0.84], [8, 0.9], [12, 1.02], [15, 1], [18, 0.88]],
+  cx: 13, cz: 9, hw: 7.8, hd: 5, p: 2.6, rows: [-16, 40, 40],
+  out: [[-14, 0.97], [-4, 0.98], [-1, 0.96], [2, 0.91], [5.5, 0.84], [8, 0.88], [11, 0.95], [13.5, 0.98], [17, 0.98], [19, 0.95]],
+  front: [[-14, 1], [-3, 0.95], [1, 0.92], [5.5, 0.85], [9, 0.94], [12.5, 1.04], [14.5, 1], [17, 0.88], [19, 0.8]],
+  back: [[-14, 1.03], [-5, 1.05], [-2, 1.04], [1, 0.95], [4.5, 0.8], [8, 0.9], [12.5, 1.04], [15, 1.02], [18, 0.86]],
   // The yoke slopes down to the shoulders; the breast only a little and over its whole height, so that a gem or a star
   // under the collar keeps its shape.
-  lift: (x, y, z) => Math.max(ramp(12.5, 17, y) * Math.max(0, Math.abs(x) - 3.4) * 0.55, ramp(6, 17, y) * Math.min(1.4, Math.max(0, Math.abs(z) - 2.6) * 0.6)),
+  lift: (x, y, z) => Math.max(ramp(12.5, 17, y) * Math.max(0, Math.abs(x) - 3.4) * 0.5, ramp(6, 17, y) * Math.min(1.4, Math.max(0, Math.abs(z) - 2.6) * 0.6)),
 };
 const TORSO = new Fit(TORSO_SHAPE);
 /**
- * The trunk with nothing worn over it. The curves above leave room for plate; a bare trunk drawn by them is a size too
- * small between its own shoulders and thighs. This one fills its block: a full chest, a waist that is drawn in but
- * not pinched, and a skirt as wide as its belt.
+ * The trunk with nothing worn over it: hips, a waist drawn in above them, ribs that spread to the armpits, the breast
+ * muscles in front, shoulder blades and the hollow of the spine behind, a seat. The body under it is painted as a
+ * plain block 14 voxels wide and 8 deep (hunterReal.js), so these curves are the whole of its shape.
  */
-const TORSO_BARE = new Fit({
+const TRUNK = {
   ...TORSO_SHAPE,
-  // The body under it is already painted with a waist and a chest; these only round it.
-  out: [[-14, 1], [-3, 1], [-0.5, 0.97], [3.5, 0.97], [5.5, 1.06], [9, 1.07], [12.5, 1.07], [15, 1.07]],
-  front: [[-14, 1], [-3, 0.98], [1, 0.97], [6, 0.96], [9, 0.98], [12, 1.01], [14.5, 1], [17, 0.9], [19, 0.86]],
-  back: [[-14, 1.03], [-5, 1.04], [-2, 1.01], [1, 0.97], [5, 0.94], [8, 0.96], [12, 1.02], [15, 1], [18, 0.88]],
+  hw: 7, hd: 4, proud: [[0, 0.6], [1, 0.6]],
+  out: [[0, 1.06], [2.5, 0.96], [5.5, 0.89], [8, 0.93], [11, 1.04], [13.5, 1.13], [17, 1.15], [19, 1.08], [21, 0.9]],
+  round: [[-14, 0.8], [2, 0.75], [5, 1], [40, 1]],
+  front: [[0, 0.95], [3, 0.93], [6, 0.92], [9, 1], [12, 1.08], [14.5, 1.05], [17, 0.92], [19, 0.8]],
+  back: [[2, 0.96], [4.5, 0.84], [8, 0.95], [12.5, 1.12], [15, 1.1], [18, 0.88]],
+  relief: (x, y, front) => {
+    const a = Math.abs(x);
+    if (front) return 0.1 * swell(a - 3.2, y - 12.8, 3.6, 3) - 0.07 * swell(x, y - 12.4, 1.1, 3.6) - 0.05 * swell(x, y - 6.5, 1, 3.5);
+    return 0.1 * swell(a - 3.9, y - 12.4, 3, 4) - 0.15 * swell(x, y - 8.5, 1.3, 8);
+  },
+};
+/** In a tunic's skirt or a robe, which hangs from the hips over the thighs and falls straight from their fullest part. */
+const TORSO_SKIRT = new Fit({
+  ...TRUNK,
+  out: [[-14, 1.17], [-3, 1.17], [-1, 1.1], ...TRUNK.out.filter(([y]) => y > 0)],
+  front: [[-14, 1.2], [-4, 1.16], [-1.5, 1.04], [0, 0.97], ...TRUNK.front.filter(([y]) => y > 0)],
+  back: [[-14, 1.26], [-4, 1.26], [-1.5, 1.2], [0, 1.08], ...TRUNK.back.filter(([y]) => y > 0)],
+  round: [[-14, 0.45], [-1, 0.5], [2, 0.75], [5, 1], [40, 1]],
+});
+/** In trousers: under the belt the trunk is the seat of them, and rounds off between the thighs that carry it on. */
+const TORSO_SEAT = new Fit({
+  ...TRUNK,
+  out: [[-14, 0.3], [-4.5, 0.35], [-3.2, 0.62], [-1.5, 0.96], [0, 1.05], ...TRUNK.out.filter(([y]) => y > 0)],
+  front: [[-14, 0.5], [-4, 0.62], [-2, 0.86], [0, 0.94], ...TRUNK.front.filter(([y]) => y > 0)],
+  back: [[-14, 0.5], [-4, 0.7], [-2.5, 0.96], [-1, 1.06], [0.5, 1.03], ...TRUNK.back.filter(([y]) => y > 0)],
 });
 
 /** Arm: a wrist, a forearm fullest under the elbow, a slimmer elbow, the biceps, and the round of the shoulder. */
 const ARM_SHAPE = {
-  cx: 6.5, cz: 7, hw: 3.9, hd: 3.9, p: 2.5, rows: [0, 34, 34],
-  out: [[3, 0.9], [6, 0.88], [7.5, 0.76], [9, 0.8], [12, 0.92], [14, 0.82], [16, 0.84], [19, 0.94], [22, 1], [27, 1.02], [29, 0.95], [33, 0.7]],
-  front: [[3, 0.94], [6, 0.9], [7.5, 0.77], [9, 0.8], [12, 0.89], [14, 0.82], [16, 0.88], [19, 0.97], [22, 0.99], [27, 0.97], [29, 0.9], [33, 0.7]],
-  back: [[3, 0.94], [6, 0.9], [7.5, 0.77], [9, 0.8], [12, 0.93], [14, 0.86], [16, 0.86], [19, 0.92], [22, 0.98], [27, 0.98], [29, 0.9], [33, 0.7]],
+  cx: 6.5, cz: 7, hw: 3.9, hd: 3.9, p: 2.4, rows: [0, 34, 34],
+  out: [[3, 0.9], [6, 0.88], [7.5, 0.76], [9, 0.8], [12, 0.92], [14, 0.82], [16, 0.84], [18.5, 0.93], [20.5, 0.91], [23, 1], [26, 1.02], [29, 0.95], [33, 0.7]],
+  front: [[3, 0.94], [6, 0.9], [7.5, 0.77], [9, 0.8], [12, 0.89], [14, 0.82], [16, 0.88], [18.5, 0.97], [20.5, 0.93], [23, 0.99], [26, 0.97], [29, 0.9], [33, 0.7]],
+  back: [[3, 0.94], [6, 0.9], [7.5, 0.77], [9, 0.8], [12, 0.93], [14, 0.86], [16, 0.86], [18.5, 0.93], [20.5, 0.9], [23, 0.98], [26, 0.98], [29, 0.9], [33, 0.7]],
   inner: { at: 3, k: [[3, 0.92], [7.5, 0.84], [12, 0.9], [14, 0.86], [19, 0.92], [22, 1], [33, 1]] },
-  // The shoulder falls away from its crown, outward and to the front and back.
-  lift: (x, y, z) => ramp(22.5, 27, y) * 0.09 * Math.max(0, (x > 0 ? x * x : 0) + z * z * 0.8 - 2),
+  // The shoulder falls away from its crown on every side: out over the arm, and in to where the neck's slope meets it.
+  lift: (x, y, z) => ramp(21.5, 27, y) * (0.055 * Math.min(6.5, Math.max(0, x + 2)) ** 2 + 0.08 * Math.max(0, z * z - 1.5)),
 };
 const ARM = new Fit(ARM_SHAPE);
 /** The same arm with a bare hand, which is left as the block sculptFist works on. */
-const ARM_BARE = new Fit({
-  ...ARM_SHAPE,
-  ...Object.fromEntries(['out', 'front', 'back'].map((k) => [k, [[6.5, 1], ...ARM_SHAPE[k].filter(([r]) => r > 7)]])),
-  inner: { at: 3, k: [[6.5, 1], ...ARM_SHAPE.inner.k.filter(([r]) => r > 7)] },
+const bareHand = (shape) => ({
+  ...shape,
+  ...Object.fromEntries(['out', 'front', 'back'].map((k) => [k, [[6.5, 1], ...shape[k].filter(([r]) => r > 7)]])),
+  inner: { at: 3, k: [[6.5, 1], ...shape.inner.k.filter(([r]) => r > 7)] },
   round: [[6.5, 0], [7.5, 1]],
 });
+const ARM_BARE = new Fit(bareHand(ARM_SHAPE));
+/**
+ * An arm with no armour on it: a sleeve on the arm's own muscle, its bracer and shoulder leathers lying close. The
+ * shoulder is painted a voxel wider than the arm from row 21 up: the arm fills out to meet it there and it is drawn in,
+ * so the one runs into the other without a ledge.
+ */
+const ARM_PLAIN = new Fit(bareHand({
+  ...ARM_SHAPE,
+  hw: 3.5, hd: 3.5, proud: [[7, 1], [8, 0.6]],
+  out: [[7.5, 0.76], [9, 0.8], [12, 0.92], [14, 0.8], [16, 0.83], [18.5, 0.97], [20.9, 1.12], [21.1, 0.96], [23, 1.05], [26, 1.08], [29, 0.98], [33, 0.7]],
+  front: [[7.5, 0.77], [9, 0.8], [12, 0.9], [14, 0.8], [16, 0.87], [18.5, 1.02], [20.9, 1.12], [21.1, 0.89], [23, 0.98], [26, 1], [29, 0.9], [33, 0.7]],
+  back: [[7.5, 0.77], [9, 0.8], [12, 0.95], [14, 0.84], [16, 0.85], [18.5, 0.97], [20.9, 1.1], [21.1, 0.87], [23, 0.97], [26, 1], [29, 0.9], [33, 0.7]],
+  lift: (x, y, z) => ramp(21, 27, y) * (0.075 * Math.min(6.5, Math.max(0, x + 2.5)) ** 2 + 0.09 * Math.max(0, z * z - 1)),
+}));
 
-/** Leg: a rounded boot with a lower toe, a slim ankle, the calf behind, the knee before, a thigh that fills out. */
+/**
+ * Leg: a rounded boot with a lower toe, a slim ankle, the calf behind, the knee before, a thigh that fills out to the
+ * hip. Its inner side comes in as it climbs, so the thighs meet under the body, and above the hip it closes in a round
+ * that turns inside the trunk.
+ */
 const LEG_SHAPE = {
-  cx: 6.5, cz: 6.5, hw: 3.9, hd: 3.9, p: 2.6, rows: [0, 35, 35],
+  cx: 6.5, cz: 6.5, hw: 3.9, hd: 3.9, p: 2.5, rows: [0, 35, 35],
   z0: [[0, 7.6], [3.5, 7.4], [6, 6.5]],
-  out: [[0, 0.98], [3.5, 0.95], [5, 0.82], [8, 0.9], [11, 0.98], [13.5, 0.87], [15.5, 0.9], [18, 0.95], [23, 1.02], [29, 1.02], [32, 0.9], [35, 0.62]],
-  front: [[0, 1], [3.5, 0.98], [5.5, 0.84], [9, 0.9], [13, 0.9], [15.5, 1], [17.5, 0.99], [21, 1], [27, 1], [31, 0.9], [35, 0.6]],
-  back: [[0, 0.97], [3.5, 0.92], [5, 0.76], [8, 0.95], [10.5, 1.08], [13, 0.92], [15, 0.8], [18, 0.9], [23, 1.02], [28, 1.04], [31, 0.9], [35, 0.6]],
-  inner: { at: 3, k: [[0, 0.96], [5, 0.88], [10, 0.94], [15, 0.9], [23, 0.96], [35, 0.96]] },
+  out: [[0, 0.98], [3.5, 0.95], [5, 0.82], [8, 0.9], [10.5, 0.95], [13.5, 0.84], [15.5, 0.86], [19, 0.93], [23, 1], [26, 0.99], [29, 0.9], [31, 0.74], [35, 0.5]],
+  front: [[0, 1], [3.5, 0.98], [5.5, 0.84], [9, 0.9], [13, 0.88], [15.5, 0.97], [17.5, 0.95], [21, 1], [26, 1], [29, 0.92], [32, 0.7], [35, 0.5]],
+  back: [[0, 0.97], [3.5, 0.92], [5, 0.76], [8, 0.95], [10.5, 1.06], [13, 0.9], [15, 0.8], [18, 0.88], [23, 1], [27, 1.06], [29, 1], [32, 0.75], [35, 0.5]],
+  inner: { at: 3, k: [[0, 0.96], [5, 0.88], [10, 0.94], [15, 0.9], [20, 0.98], [24, 1.15], [28, 1.38], [30, 1.3], [35, 0.9]] },
   lift: (x, y, z) => (y < 6 ? 0.16 * y * ramp(3.2, 7, z) : 0),
 };
 const LEG = new Fit(LEG_SHAPE);
-/**
- * A leg with no armour on the thigh: its outside comes in a little over the last rows up to the hip, so the thigh
- * runs up under the tunic's skirt and does not stand out from beneath it.
- */
+/** A leg with no armour on it: seven voxels of cloth, its straps lying close. */
 const LEG_BARE = new Fit({
   ...LEG_SHAPE,
-  out: [...LEG_SHAPE.out.filter(([y]) => y < 22), [22, 1.02], [26, 0.95], [29, 0.9], [32, 0.86], [35, 0.62]],
+  // All but the toe of the boot, which keeps its length: the feet are planted by it.
+  hw: 3.5, hd: 3.5, proud: [[4, 1], [6, 0.6]],
+  out: [[0, 0.96], [3.5, 0.92], [5, 0.78], [8, 0.9], [10.5, 0.97], [13.5, 0.82], [15.5, 0.82], [19, 0.93], [23, 1.02], [26, 1.02], [29, 0.9], [30.5, 0.66], [32, 0.4], [35, 0.3]],
+  front: [[0, 1], [3.5, 0.96], [5.5, 0.8], [9, 0.88], [13, 0.86], [15.5, 0.97], [17.5, 0.94], [21, 1.05], [25, 1.03], [28, 0.95], [29.5, 0.84], [31, 0.64], [33, 0.35], [35, 0.3]],
+  back: [[0, 0.97], [3.5, 0.9], [5, 0.74], [8, 1], [10.5, 1.14], [13, 0.92], [15, 0.78], [18, 0.9], [23, 1.06], [25.5, 1.2], [27.5, 1.26], [29, 1.16], [31, 0.8], [33, 0.4], [35, 0.3]],
+  inner: { at: 3, k: [[0, 0.94], [5, 0.84], [10, 0.96], [15, 0.86], [19, 0.98], [22, 1.14], [25, 1.44], [28, 1.52], [29.5, 1.38], [31, 1], [35, 0.5]] },
 });
 
+/** The same leg under a robe, which hides the round of the thigh: held in, so the cloth hangs clear of it. */
+const LEG_ROBED = new Fit({
+  ...LEG_SHAPE,
+  hw: 3.5, hd: 3.5, proud: [[4, 1], [6, 0.6]],
+  out: [[0, 0.96], [3.5, 0.92], [5, 0.78], [8, 0.9], [10.5, 0.97], [13.5, 0.82], [15.5, 0.82], [19, 0.93], [21, 0.9], [23, 0.84], [28, 0.8], [30.5, 0.6], [32, 0.4], [35, 0.3]],
+  front: [[0, 1], [3.5, 0.96], [5.5, 0.8], [9, 0.88], [13, 0.86], [15.5, 0.97], [17.5, 0.94], [20, 0.94], [22.5, 0.86], [28, 0.8], [30.5, 0.6], [33, 0.35], [35, 0.3]],
+  back: [[0, 0.97], [3.5, 0.9], [5, 0.74], [8, 1], [10.5, 1.14], [13, 0.92], [15, 0.78], [18, 0.9], [22.5, 0.95], [28, 0.95], [31, 0.7], [33, 0.4], [35, 0.3]],
+  inner: { at: 3, k: [[0, 0.94], [5, 0.84], [10, 0.96], [15, 0.86], [19, 0.98], [22, 1.14], [25, 1.44], [28, 1.52], [29.5, 1.38], [31, 1], [35, 0.5]] },
+});
 
 /** Helm: in to the skull at the sides, a rounded back, the brow and the crown domed, the jaw drawn in. Rows from the chin. */
 const HEAD = new Fit({
@@ -378,10 +450,10 @@ export function tieLoose(M, before, most = 4) {
 const changed = (M, before) => (i) => M.data[i] !== before[i];
 
 /** A chest piece `T` painted over `before`, with the refined human torso `B`; `oy` is the row of the belt. */
-export function fitTorso(T, before, B, oy, squeeze, lining = 0x1c1612, bare = false) {
+export function fitTorso(T, before, B, oy, squeeze, lining = 0x1c1612, bare = '') {
   tieLoose(T, before);
   const E = fineArmor(T, changed(T, before));
-  const R = layOut(`torso ${squeeze}${bare ? ' bare' : ''}`, bare ? TORSO_BARE : TORSO, B, E, (q, w) => {
+  const R = layOut(`torso ${squeeze} ${bare}`, { seat: TORSO_SEAT, skirt: TORSO_SKIRT }[bare] ?? TORSO, B, E, (q, w) => {
     w[0] = 13 + (q[0] - 13) / squeeze;
     w[1] = q[1];
     w[2] = q[2];
@@ -420,22 +492,22 @@ function lineCollar(R, y0, y1, color) {
   }
 }
 
-export function fitArm(A, before, B, side, map, bareHand) {
+export function fitArm(A, before, B, side, map, bareHand, plain = false) {
   tieLoose(A, before);
   const E = fineArmor(A, changed(A, before));
   const row = rowMap(map);
-  return layOut(`arm ${side} ${bareHand}`, bareHand ? ARM_BARE : ARM, B, E, (q, w) => {
+  return layOut(`arm ${side} ${bareHand} ${plain}`, plain && bareHand ? ARM_PLAIN : bareHand ? ARM_BARE : ARM, B, E, (q, w) => {
     w[0] = q[0];
     w[1] = row(q[1]);
     w[2] = q[2];
   }, { flip: side < 0 });
 }
 
-export function fitLeg(L, before, B, side, map, bare = false) {
+export function fitLeg(L, before, B, side, map, bare = '') {
   tieLoose(L, before);
   const E = fineArmor(L, changed(L, before));
   const row = rowMap(map);
-  return layOut(`leg ${side}${bare ? ' bare' : ''}`, bare ? LEG_BARE : LEG, B, E, (q, w) => {
+  return layOut(`leg ${side} ${bare}`, { cloth: LEG_BARE, robe: LEG_ROBED }[bare] ?? LEG, B, E, (q, w) => {
     w[0] = q[0];
     w[1] = row(q[1]);
     w[2] = q[2];
@@ -580,9 +652,11 @@ export function fitCasque(group) {
 /**
  * Close a joint. The piece above a joint row gets a rounded end below it, and the piece below one above it, both drawn
  * from the ring of armour at the joint, so a bent knee or elbow shows a round joint and not two square ends.
- * `slim` thins the lower one, for a wrist that goes into a bare fist. `R` is the whole limb; the piece keeps rows y0..y1 and is given caps at those of its ends that `caps` names.
+ * `slim` thins the lower one, for a wrist that goes into a bare fist. `R` is the whole limb; the piece keeps rows y0..y1
+ * and is given caps at those of its ends that `caps` names. `hand` is the limb with its bare hand sculpted (`M`) and the
+ * wrist's row (`y`).
  */
-export function limbPiece(R, y0, y1, caps, axis, slim = 1) {
+export function limbPiece(R, y0, y1, caps, axis, slim = 1, hand = null) {
   const { sx, sy, sz, data } = R;
   const P = new VoxelModel(sx, sy, sz);
   const lay = sx;
@@ -593,6 +667,9 @@ export function limbPiece(R, y0, y1, caps, axis, slim = 1) {
     // Sampled from the piece's own last row, so a joint shows what the armour there is made of.
     const from = end === 'top' ? y1 - 1 : y0;
     const dir = end === 'top' ? 1 : -1;
+    // At the wrist it lies well inside the hand, whose surface is not the block's.
+    const wrist = hand && (end === 'top' ? y1 : y0) === hand.y;
+    const over = wrist ? hand.M.data : data;
     for (let k = 1; k <= REACH; k++) {
       const y = from + dir * k;
       if (y < 0 || y >= sy) break;
@@ -607,7 +684,8 @@ export function limbPiece(R, y0, y1, caps, axis, slim = 1) {
           if (!v || v & GLOW) continue;
           // Only where the neighbour covers it while the limb is straight: a wide cuff does not come out through the fist.
           const i = x + lay * (y + sy * z);
-          if (!(data[i] && x > 0 && x < sx - 1 && z > 0 && z < sz - 1 && data[i - 1] && data[i + 1] && data[i - lay * sy] && data[i + lay * sy])) continue;
+          if (!(over[i] && x > 0 && x < sx - 1 && z > 0 && z < sz - 1 && over[i - 1] && over[i + 1] && over[i - lay * sy] && over[i + lay * sy])) continue;
+          if (wrist && !(x > 1 && x < sx - 2 && z > 1 && z < sz - 2 && over[i - 2] && over[i + 2] && over[i - 2 * lay * sy] && over[i + 2 * lay * sy] && over[i + 1 + lay * sy] && over[i + 1 - lay * sy] && over[i - 1 + lay * sy] && over[i - 1 - lay * sy])) continue;
           P.data[x + lay * (y + sy * z)] = v;
         }
     }
@@ -833,63 +911,140 @@ export function softenNormals(geometry, D, { sx, sy, sz }, ox, oy, oz, size, k =
 }
 
 /**
- * Take the steps out of a sculpted surface. Every corner of the mesh is moved along the slope of the mass around it
- * (`D`: density(R, 1)) to where that mass is half full, so a cheek built as a flight of one-voxel stairs becomes the
- * slope it stands for, with the same triangles. Corners that share a place move together, so no seam opens; a part
- * one voxel thick has no slope to follow and is left as it is, and so are fine points. `most` is the furthest a corner
- * goes, in voxels. With `only` (a test of a voxel's colour), a corner moves only where everything that meets at it
- * passes: bare skin is rounded, and the plates, studs and stitching worn next to it keep their edges. `hold` (of a
- * corner's place in the grid, 0 to 1) scales the move where a part knows its own fine features.
+ * Where the surface of `R` lies with its steps taken out. Every corner of the voxel surface is drawn toward the middle
+ * of the corners it is joined to, a few times over, so a thigh cut in one-voxel terraces becomes the round it stands
+ * for. `give` says of a voxel how far its corners may go, 0 to 1; a corner goes as far as the least of the voxels that
+ * meet at it lets it, so a plate keeps its edges and the cloth beside it runs up to them. It is worked out once for a
+ * whole part, so the pieces a limb is cut into still meet edge to edge, lit alike. `most` is the furthest a corner
+ * goes, in voxels. `hold` (of a corner's place in the grid, 0 to 1) scales that where a part knows its own fine
+ * features. `onto` is the field of the part that `R` was cut from: only the round ends the cut added are worked out,
+ * and they grow out of the surface already laid.
  */
-export function relaxSurface(geometry, D, { sx, sy, sz, data }, ox, oy, oz, size, wide = D, only = null, hold = null, most = 0.48) {
+export function smoothField(R, give, rounds = 5, most = 0.95, hold = null, onto = null) {
+  const { sx, sy, sz, data } = R;
+  const lay = sx * sy;
+  const ex = sx + 1;
+  const ey = ex * (sy + 1);
+  const at = new Int32Array(ey * (sz + 1)).fill(-1);
+  const id = [];
+  const quads = [];
+  const corner = (k) => {
+    if (at[k] < 0) { at[k] = id.length; id.push(k); }
+    return at[k];
+  };
+  const step = [1, ex, ey];
+  for (let z = 0, i = 0; z < sz; z++)
+    for (let y = 0; y < sy; y++)
+      for (let x = 0; x < sx; x++, i++) {
+        if (!data[i]) continue;
+        const o = x + ex * y + ey * z;
+        for (let f = 0; f < 6; f++) {
+          const far = f & 1;
+          const a = f >> 1;
+          const edge = a === 0 ? (far ? x === sx - 1 : x === 0) : a === 1 ? (far ? y === sy - 1 : y === 0) : far ? z === sz - 1 : z === 0;
+          if (!edge && data[i + (far ? 1 : -1) * (a === 0 ? 1 : a === 1 ? sx : lay)]) continue;
+          const u = step[(a + 1) % 3];
+          const v = step[(a + 2) % 3];
+          const c = o + (far ? step[a] : 0);
+          if (onto && onto.at[c] >= 0 && onto.at[c + u] >= 0 && onto.at[c + v] >= 0 && onto.at[c + u + v] >= 0) continue;
+          // Wound so that the face looks outward.
+          quads.push(corner(c), corner(far ? c + u : c + v), corner(c + u + v), corner(far ? c + v : c + u));
+        }
+      }
+  const n = id.length;
+  const rest = new Float32Array(n * 3);
+  const reach = new Float32Array(n).fill(1);
+  for (let k = 0; k < n; k++) {
+    const cx = id[k] % ex;
+    const cy = Math.floor(id[k] / ex) % (sy + 1);
+    const cz = Math.floor(id[k] / ey);
+    rest[k * 3] = cx;
+    rest[k * 3 + 1] = cy;
+    rest[k * 3 + 2] = cz;
+    for (let j = 0; j < 8 && reach[k]; j++) {
+      const x = cx - (j & 1);
+      const y = cy - ((j >> 1) & 1);
+      const z = cz - (j >> 2);
+      if (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz) continue;
+      const v = data[x + sx * y + lay * z];
+      if (v) reach[k] = Math.min(reach[k], give(v));
+    }
+    if (hold && reach[k]) reach[k] *= hold(cx, cy, cz);
+  }
+  const P = rest.slice();
+  // Corners of the surface already laid stay where they are.
+  const laid = onto && id.map((k) => onto.at[k]);
+  if (onto) for (let k = 0; k < n; k++) if (laid[k] >= 0) { reach[k] = 0; for (let c = 0; c < 3; c++) P[k * 3 + c] = onto.P[laid[k] * 3 + c]; }
+  const sum = new Float32Array(n * 3);
+  const num = new Uint16Array(n);
+  for (let k = 0; k < quads.length; k++) num[quads[k]] += 2;
+  for (let turn = 0; turn < rounds; turn++) {
+    sum.fill(0);
+    for (let k = 0; k < quads.length; k += 4)
+      for (let e = 0; e < 4; e++) {
+        const a = quads[k + e] * 3;
+        const b = quads[k + ((e + 1) & 3)] * 3;
+        for (let c = 0; c < 3; c++) {
+          sum[a + c] += P[b + c];
+          sum[b + c] += P[a + c];
+        }
+      }
+    for (let k = 0; k < n; k++) {
+      const far = most * reach[k];
+      if (!far) continue;
+      for (let c = k * 3; c < k * 3 + 3; c++) {
+        const to = P[c] + (sum[c] / num[k] - P[c]) * 0.65;
+        P[c] = Math.max(rest[c] - far, Math.min(rest[c] + far, to));
+      }
+    }
+  }
+  // Which way the smoothed surface faces at each corner.
+  const N = new Float32Array(n * 3);
+  for (let k = 0; k < quads.length; k += 4) {
+    const [a, b, c, d] = [quads[k] * 3, quads[k + 1] * 3, quads[k + 2] * 3, quads[k + 3] * 3];
+    const ux = P[c] - P[a];
+    const uy = P[c + 1] - P[a + 1];
+    const uz = P[c + 2] - P[a + 2];
+    const vx = P[d] - P[b];
+    const vy = P[d + 1] - P[b + 1];
+    const vz = P[d + 2] - P[b + 2];
+    for (const o of [a, b, c, d]) {
+      N[o] += uy * vz - uz * vy;
+      N[o + 1] += uz * vx - ux * vz;
+      N[o + 2] += ux * vy - uy * vx;
+    }
+  }
+  if (onto) for (let k = 0; k < n; k++) if (laid[k] >= 0) { reach[k] = onto.reach[laid[k]]; for (let c = 0; c < 3; c++) N[k * 3 + c] = onto.N[laid[k] * 3 + c]; }
+  return { at, P, N, reach, ex, ey, onto };
+}
+
+/**
+ * Lay a mesh built from `R`, or from a piece cut out of it, on the smoothed surface, and light it as that surface. A
+ * corner that `R` does not show is left as it is.
+ */
+export function laySmooth(geometry, field, ox, oy, oz, size) {
   if (!geometry) return;
   const pos = geometry.attributes.position.array;
-  const xy = sx * sy;
-  const at = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz ? 0 : D[x + sx * y + xy * z]);
-  const mass = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz ? 0 : wide[x + sx * y + xy * z]);
+  const nor = geometry.attributes.normal.array;
   for (let i = 0; i < pos.length; i += 3) {
-    const cx = Math.round(pos[i] / size + ox);
-    const cy = Math.round(pos[i + 1] / size + oy);
-    const cz = Math.round(pos[i + 2] / size + oz);
-    if (only) {
-      let all = true;
-      for (let k = 0; k < 8 && all; k++) {
-        const x = cx - (k & 1);
-        const y = cy - ((k >> 1) & 1);
-        const z = cz - (k >> 2);
-        if (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz) continue;
-        const v = data[x + sx * y + xy * z];
-        if (v && !only(v & 0xffffff)) all = false;
-      }
-      if (!all) continue;
-    }
-    // The eight voxels that meet at this corner.
-    const a = at(cx - 1, cy - 1, cz - 1);
-    const b = at(cx, cy - 1, cz - 1);
-    const c = at(cx - 1, cy, cz - 1);
-    const d = at(cx, cy, cz - 1);
-    const e = at(cx - 1, cy - 1, cz);
-    const f = at(cx, cy - 1, cz);
-    const g = at(cx - 1, cy, cz);
-    const h = at(cx, cy, cz);
-    const here = (a + b + c + d + e + f + g + h) / 8;
-    // Down the slope of the mass: from full toward empty, in density per voxel.
-    const gx = (a + c + e + g - b - d - f - h) / 4;
-    const gy = (a + b + e + f - c - d - g - h) / 4;
-    const gz = (a + b + c + d - e - f - g - h) / 4;
-    const l = Math.hypot(gx, gy, gz);
-    if (l < 0.12) continue;
-    // A step on a broad slope has the body's mass behind it and goes all the way; the tip of a nose or the rim of an
-    // ear has little around it (`wide`: density(R), over a wider reach) and keeps the shape it was given.
-    const round = (mass(cx - 1, cy - 1, cz - 1) + mass(cx, cy - 1, cz - 1) + mass(cx - 1, cy, cz - 1) + mass(cx, cy, cz - 1) +
-      mass(cx - 1, cy - 1, cz) + mass(cx, cy - 1, cz) + mass(cx - 1, cy, cz) + mass(cx, cy, cz)) / 8;
-    const keep = Math.max(0, Math.min(1, (round - 0.13) / 0.17));
-    // Filling the inside of a step never thins anything; shaving its outside does, so near a fine point it does less.
-    const want = Math.max(-most, Math.min(most, (here - 0.5) / l));
-    const far = want * (want < 0 ? keep * keep * keep : keep) * (hold ? hold(cx, cy, cz) : 1);
-    pos[i] += (gx / l) * far * size;
-    pos[i + 1] += (gy / l) * far * size;
-    pos[i + 2] += (gz / l) * far * size;
+    const c = Math.round(pos[i] / size + ox) + field.ex * Math.round(pos[i + 1] / size + oy) + field.ey * Math.round(pos[i + 2] / size + oz);
+    const { at, P, N, reach } = field.at[c] >= 0 || !field.onto ? field : field.onto;
+    const k = at[c];
+    if (!(k >= 0)) continue;
+    const o = k * 3;
+    pos[i] = (P[o] - ox) * size;
+    pos[i + 1] = (P[o + 1] - oy) * size;
+    pos[i + 2] = (P[o + 2] - oz) * size;
+    const l = Math.hypot(N[o], N[o + 1], N[o + 2]);
+    if (l < 1e-6) continue;
+    const f = reach[k];
+    const nx = nor[i] * (1 - f) + (N[o] / l) * f;
+    const ny = nor[i + 1] * (1 - f) + (N[o + 1] / l) * f;
+    const nz = nor[i + 2] * (1 - f) + (N[o + 2] / l) * f;
+    const m = Math.hypot(nx, ny, nz) || 1;
+    nor[i] = nx / m;
+    nor[i + 1] = ny / m;
+    nor[i + 2] = nz / m;
   }
   geometry.attributes.position.needsUpdate = true;
   geometry.computeBoundingBox();

@@ -393,5 +393,4 @@ function build(which) {
   return { root, mat, parts, tris: kind.tris, which };
 }
 
-export const buildLesserDemon = () => build('lesser');
 export const buildGreaterDemon = () => build('greater');

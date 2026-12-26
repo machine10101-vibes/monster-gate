@@ -1,5 +1,6 @@
 import { JOINT_TYPES, addJoints, kneeLift, poseJoints, relaxJoints } from './limbJoints.js';
-import { buildDarkElfScout, buildDarkDwarfCannoneer, buildDarkElfRogue, buildDarkDwarfHunter, buildDarkElfMage, buildDarkDwarfWarrior, dwarfGrip } from './darkRaiders.js';
+import { buildDarkDwarfHunter, dwarfGrip } from './darkRaiders.js';
+import { DARK_FOLK, fallDark, isDarkFolk, poseDark } from './darkFolk.js';
 import { TIDE_DEN, inGrandiosePool } from '../data/tideDen.js';
 import { worldClockSynced, worldMs } from '../world/worldClock.js';
 import * as THREE from 'three';
@@ -61,13 +62,16 @@ import { volcanumThink } from './volcanumAI.js';
 import { buildOrcScout, buildOrcWarrior, buildOrcWarlock, BLADE_GUARD, GRIP } from './orc.js';
 import { FEL_BOLT, felBoltMs } from '../data/orcWarband.js';
 import { buildSnowYeti, buildYetiKing } from './yeti.js';
-import { buildHolyKnight, buildDemonKnight } from './knights.js';
-import { knightThink, animateKnight, knightHoldsWarn, KNIGHT_BUSY } from './knightAI.js';
+import { buildDemonKnight } from './demonKnight.js';
+import { buildHolyKnight } from './holyKnight.js';
+import { buildKeepWarden } from './keepWarden.js';
+import { knightThink, animateKnight, deadKnight, knightHoldsWarn, KNIGHT_BUSY } from './knightAI.js';
 import { KNIGHT_TYPES } from '../data/knights.js';
 import { THRONE_SCALE } from '../data/throneLords.js';
 import { GREAT_BOSSES, isGreatBoss } from '../data/greatBosses.js';
 import { GREAT_MOBS } from '../data/greatMobs.js';
 import { yetiThink, animateYeti, yetiHoldsWarn, YETI_BUSY, YETI_WIND } from './yetiAI.js';
+import { animateSnowYeti, deadSnowYeti } from './snowYeti.js';
 import { FAMILY_DEFS, FAMILY_BY_TYPE, familyFx } from './mobFamilies.js';
 import { clamp, lerp, RNG } from '../engine/voxel.js';
 import { bendWing } from './dragonWing.js';
@@ -228,7 +232,7 @@ function easeOutBack(x) {
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
 }
 
-const DEATH_DUR = { slime: 0.95, voidslime: 1, boar: 1.3, wraith: 1.55, budgedragon: 2, lavabudgedragon: 2.0, giantbudgedragon: 2.6, darksycledragon: 2.6, volcanum: 2.6, darkelfmage: 1.35, darkdwarfwarrior: 1.4, darkelfrogue: 1.25, darkdwarfhunter: 1.35, darkelfscout: 1.25, darkdwarfcannoneer: 1.35, orcscout: 1.95, orcwarrior: 2.1, orcwarlock: 1.95, snowyeti: 2.3, yetiking: 2.9, demonknight: 2.2, holyknight: 2.2, chicken: 1 };
+const DEATH_DUR = { slime: 0.95, voidslime: 1, boar: 1.3, wraith: 1.55, budgedragon: 2, lavabudgedragon: 2.0, giantbudgedragon: 2.6, darksycledragon: 2.6, volcanum: 2.6, darkelfmage: 2.4, darkdwarfwarrior: 2.3, darkelfrogue: 2.1, darkdwarfhunter: 1.35, darkelfscout: 2.1, darkdwarfcannoneer: 2.4, orcscout: 1.95, orcwarrior: 2.1, orcwarlock: 1.95, snowyeti: 2.3, yetiking: 2.9, demonknight: 3.3, holyknight: 3.5, keepwarden: 3.5, chicken: 1 };
 const TELE_COL = { boar: 0xff5a3a, budgedragon: 0xff7a2a, lavabudgedragon: 0xff4a10, giantbudgedragon: 0xff6a2a, darksycledragon: 0xb25cff, volcanum: 0xff5a12, wraith: 0xc27bff, darkelfmage: 0xc584ff, darkdwarfwarrior: 0xff7934, darkelfrogue: 0xe099ff, darkdwarfhunter: 0x9cfc8a, darkelfscout: 0x50ffda, darkdwarfcannoneer: 0xff9526, orcscout: 0xc45a2a, orcwarrior: 0xd0402a, orcwarlock: 0x5ee82c, snowyeti: 0x7fd0ff, yetiking: 0x7fd0ff, demonknight: 0xff3a1a, holyknight: 0x6fb8ff };
 
 const DRAGON_HOVER = 1.0;
@@ -263,12 +267,12 @@ export const DEFS = {
   yetiking: { name: 'Ravenous Snow Yeti King', hp: 2600, radius: 3.6, speed: 3.0, dmg: 12, gold: [800, 1200], aggro: 30, build: buildYetiKing },
   demonknight: { name: 'Demon Knight', hp: 320, radius: 1.05, speed: 3.1, dmg: 5, gold: [90, 140], aggro: 14, build: buildDemonKnight },
   holyknight: { name: 'Holy Knight', hp: 300, radius: 1.05, speed: 3.0, dmg: 5, gold: [90, 140], aggro: 14, build: buildHolyKnight },
-  keepwarden: { name: 'Keep Warden', hp: 420, radius: 1.12, speed: 3.05, dmg: 7, gold: [110, 160], aggro: 16, build: buildDemonKnight },
-  darkelfscout: { name: 'Dark Elf Scout', hp: 58, radius: 0.52, speed: 3.8, dmg: 5, gold: [5, 11], aggro: 13, build: buildDarkElfScout },
-  darkelfmage: { name: 'Dark Elf Mage', hp: 62, radius: 0.55, speed: 2.6, dmg: 8, gold: [7, 14], aggro: 14, build: buildDarkElfMage },
-  darkdwarfwarrior: { name: 'Dark Dwarf Warrior', hp: 98, radius: 0.74, speed: 2.45, dmg: 8, gold: [7, 14], aggro: 12, build: buildDarkDwarfWarrior },
-  darkelfrogue: { name: 'Dark Elf Rogue', hp: 54, radius: 0.52, speed: 4.1, dmg: 6, gold: [5, 11], aggro: 13, build: buildDarkElfRogue },
-  darkdwarfcannoneer: { name: 'Dark Dwarf Cannoneer', hp: 86, radius: 0.7, speed: 2.1, dmg: 7, gold: [6, 13], aggro: 14, build: buildDarkDwarfCannoneer },
+  keepwarden: { name: 'Keep Warden', hp: 420, radius: 1.12, speed: 3.05, dmg: 7, gold: [110, 160], aggro: 16, build: buildKeepWarden },
+  darkelfscout: { name: 'Dark Elf Scout', hp: 58, radius: 0.52, speed: 3.8, dmg: 5, gold: [5, 11], aggro: 13, build: DARK_FOLK.darkelfscout },
+  darkelfmage: { name: 'Dark Elf Mage', hp: 62, radius: 0.55, speed: 2.6, dmg: 8, gold: [7, 14], aggro: 14, build: DARK_FOLK.darkelfmage },
+  darkdwarfwarrior: { name: 'Dark Dwarf Warrior', hp: 98, radius: 0.74, speed: 2.45, dmg: 8, gold: [7, 14], aggro: 12, build: DARK_FOLK.darkdwarfwarrior },
+  darkelfrogue: { name: 'Dark Elf Rogue', hp: 54, radius: 0.52, speed: 4.1, dmg: 6, gold: [5, 11], aggro: 13, build: DARK_FOLK.darkelfrogue },
+  darkdwarfcannoneer: { name: 'Dark Dwarf Cannoneer', hp: 86, radius: 0.7, speed: 2.1, dmg: 7, gold: [6, 13], aggro: 14, build: DARK_FOLK.darkdwarfcannoneer },
   darkdwarfhunter: { name: 'Dark Dwarf Hunter', hp: 76, radius: 0.7, speed: 2.7, dmg: 7, gold: [6, 13], aggro: 14, build: buildDarkDwarfHunter },
   orcscout: { name: 'Orc Scout', hp: 36, radius: 0.6, speed: 2.7, dmg: 4, gold: [2, 8], aggro: 12, build: buildOrcScout },
   // The scouts' camp-mates: the armoured warrior with his great axe, and the warlock who throws fel bolts (src/data/orcWarband.js).
@@ -1925,11 +1929,18 @@ export class Monster {
     } else if (knight) {
       const r = animateKnight(this, dt, { spd, t, hk, spawnS, dist, lookSm: this.lookSm });
       rootY = r.rootY;
+      if (r.level) rootX = rootZ = 0;
       o.scale.setScalar(spawnS * this.baseScale);
     } else if (yeti) {
-      const r = animateYeti(this, dt, { spd, t, hk, spawnS, dist, lookSm: this.lookSm });
+      const r = (this.type === 'snowyeti' ? animateSnowYeti : animateYeti)(this, dt, { spd, t, hk, spawnS, dist, lookSm: this.lookSm });
       rootY = r.rootY;
-      rootX += r.rootX;
+      rootX += r.rootX || 0;
+      if (r.level) rootX = rootZ = 0;
+    } else if (isDarkFolk(this.type)) {
+      poseDark(this, dt, { t, hk, look: this.lookSm });
+      rootX = rootZ = 0;
+      spin = this.spun || 0;
+      o.scale.setScalar(spawnS * this.baseScale);
     } else if (m.fighter) {
       poseOrc(this, dt, { t, hk, look: this.lookSm });
       rootX = rootZ = 0;
@@ -2213,7 +2224,7 @@ export class Monster {
     glowSpecial(this);
 
     if ((this.debugTank && !this.dead) || (dist < 14 && this.hp < this.maxHp)) {
-      const [sx2, sy2, vis] = g.screenOf(this.x, this.y + this.hover + (this.type === 'chicken' ? 0.9 : this.type === 'boar' ? 1.5 : this.type === 'wraith' ? 2.5 : this.type === 'budgedragon' ? 2.1 : this.type === 'giantbudgedragon' ? 8.6 : this.type === 'darksycledragon' ? 7.6 : this.type === 'volcanum' ? 8.7 : isCampFighter(this.type) ? (this.type === 'orcwarrior' ? 2.95 : this.type === 'orcwarlock' ? 2.85 : 2.55) : fam ? fam.FX[this.type].plateY : yeti ? (this.type === 'yetiking' ? 13.8 : 8.8) : knight ? 3.9 : 1.25), this.z, true);
+      const [sx2, sy2, vis] = g.screenOf(this.x, this.y + this.hover + (this.type === 'chicken' ? 0.9 : this.type === 'boar' ? 1.5 : this.type === 'wraith' ? 2.5 : this.type === 'budgedragon' ? 2.1 : this.type === 'giantbudgedragon' ? 8.6 : this.type === 'darksycledragon' ? 7.6 : this.type === 'volcanum' ? 8.7 : isCampFighter(this.type) ? (this.type === 'orcwarrior' ? 2.95 : this.type === 'orcwarlock' ? 2.85 : isDarkFolk(this.type) ? (/^darkdwarf/.test(this.type) ? 2.4 : 2.75) : 2.55) : fam ? fam.FX[this.type].plateY : yeti ? (this.type === 'yetiking' ? 13.8 : 8.8) : knight ? 3.9 : 1.25), this.z, true);
       g.hud.monsterPlate(this, this.debugTank ? debugTankHpLabel(this) : '');
       g.hud.placePlate(this.id, sx2, sy2, vis, { dist });
     } else g.hud.removePlate(this.id);
@@ -2288,6 +2299,8 @@ export class Monster {
       }
       const k2 = dissolve(0.85, 0.45, [0xc9967a, 0xffffff, 0x9bd06a]);
       o.scale.setScalar(bs * (1 - k2 * k2));
+    } else if (this.type === 'snowyeti') {
+      deadSnowYeti(this, dt, { u, side, bs, dissolve });
     } else if (isYeti(this.type)) {
       const p = m.parts;
       const k = ease(clamp(u / 0.75, 0, 1));
@@ -2327,6 +2340,8 @@ export class Monster {
       o.scale.setScalar(bs * (1 - k2 * k2));
     } else if (FAMILY_BY_TYPE.has(this.type)) {
       FAMILY_BY_TYPE.get(this.type).dead(this, dt, { u, dissolve, ease, side, bs, fl, floor });
+    } else if (KNIGHT_TYPES.has(this.type) && m.kind) {
+      deadKnight(this, dt, { u, side, bs, dissolve });
     } else if (KNIGHT_TYPES.has(this.type)) {
       const p = m.parts;
       const demon = this.type === 'demonknight';
@@ -2355,7 +2370,7 @@ export class Monster {
     } else if (m.fighter) {
       o.position.set(this.x, this.y, this.z);
       o.rotation.set(0, this.yaw, 0);
-      fallOrc(this, dt, u, side);
+      (isDarkFolk(this.type) ? fallDark : fallOrc)(this, dt, u, side);
       if (!fl.land && u > 0.8) {
         fl.land = true;
         fx.dust?.(this.x, this.y, this.z, 6, 1.4);

@@ -24,6 +24,16 @@ const WALKERS = [
   ['trex', 1.6, 5, 0.2, ['roam', 'roar']],
   ['scorpion', 1.4, 4.2, 0.1, ['wander']],
   ['oasiscroc', 1.2, 4.6, 0.1, ['wander']],
+  ['snowyeti', 1.3, 3.4, 0.2, ['wander', 'roar']],
+  ['demonknight', 0.9, 3.7, 0.1, ['wander', 'dash']],
+  ['holyknight', 0.8, 3, 0.1, ['wander']],
+  ['keepwarden', 1, 3.05, 0.1, ['wander', 'dash']],
+  ['lesserdemon', 0.8, 3.6, 0.1, ['wander', 'roar']],
+  ['darkelfscout', 1.4, 3.8, 0.1, ['wander']],
+  ['darkelfrogue', 1.4, 4.1, 0.1, ['wander']],
+  ['darkelfmage', 0.95, 2.6, 0.1, ['wander']],
+  ['darkdwarfwarrior', 0.9, 2.45, 0.1, ['wander']],
+  ['darkdwarfcannoneer', 0.95, 2.1, 0.1, ['wander']],
 ];
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
 const field = (heightAt) => ({

@@ -708,19 +708,19 @@ export const MONSTERS = [
   },
   {
     id: 'darkelfscout', name: 'Dark Elf Scout', level: 6, temper: 'Cunning', style: 'Melee', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora',
-    desc: 'A silver-haired scout in a violet cloak. Watch the jade edge of the blade rise and dodge sideways before the downward cut.',
+    desc: 'A silver-haired tracker in a violet cloak, a wolf pelt on one shoulder and gilded steel on the other. The jade edge of the crescent blade blazes as a cut gathers: dodge sideways when it rises overhead, step back when the scout sinks low, for that one is a thrust at full stretch.',
   },
   {
     id: 'darkelfmage', name: 'Dark Elf Mage', level: 8, temper: 'Cunning', style: 'Ranged', habitat: 'Emberjaw Camp in Casindora',
-    desc: 'A silver-haired spellcaster with a crescent staff. Step sideways when the violet light gathers in the open palm.',
+    desc: 'A crowned spellcaster in a robe of lit runes, three splinters of violet crystal circling slowly. When they rush inward a bolt is coming, from the raised palm or from the head of the staff: step sideways as they burst apart.',
   },
   {
     id: 'darkdwarfwarrior', name: 'Dark Dwarf Warrior', level: 8, temper: 'Mean', style: 'Melee', habitat: 'Ashfang and Sandtusk camps in Casindora',
-    desc: 'A red-crested veteran in riveted plate. Dodge the overhead hammer blow and strike while the warrior recovers.',
+    desc: 'A red-crested veteran in black iron and red enamel, his silver beard plaited over his breastplate. The runes on his great hammer blaze as he lifts it, sweeps it across him or swings it up off the ground: step back, and strike while he recovers.',
   },
   {
     id: 'darkelfrogue', name: 'Dark Elf Rogue', level: 7, temper: 'Cunning', style: 'Melee', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora',
-    desc: 'A masked ambusher with twin daggers. Back away when the blades spread wide to avoid the crossing slash.',
+    desc: 'A hooded ambusher behind a crimson mask, a hooked dagger in each hand and long scarf ends streaming. Blades spread wide mean a crossing slash: back away. A leap with both overhead comes straight down: dodge aside. A spin in the air ends in a wide cut, so stay clear until the feet touch ground.',
   },
   {
     id: 'darkdwarfcannoneer', name: 'Dark Dwarf Cannoneer', level: 7, temper: 'Mean', style: 'Ranged', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora',
@@ -833,7 +833,7 @@ export const MONSTERS = [
   },
   {
     id: 'lesserdemon', name: 'Lesser Demon', level: 12, temper: 'Vicious', style: 'Raker', habitat: 'The ash slopes of Cinderfall, west of Hellspire, and Cinderdeep in Casindora',
-    desc: 'A lean, man-shaped demon with red skin, short horns swept back over its skull, burning yellow eyes and two long fangs that hang over its lower lip. Its arms reach past its thighs and end in black claws as long as its hands. An iron shackle is locked on each wrist, and a length of broken chain drags behind each one, so you hear it before you see it. When it sees you it throws its arms wide and shrieks, then comes on at a loping run. In reach it draws one hand back over its shoulder and rakes it down across you, first one hand and then the other. Step out of the marked ground as the hand goes up and hit it while it recovers.',
+    desc: 'A starved, long-armed demon with red skin stretched over its ribs and burnt to soot at the hands and shins, ridged horns swept back over its skull, one of them broken, burning yellow eyes and two long fangs that hang past its chin. It goes bent over on hocked legs, a barbed tail carried behind it, and its arms end in black claws at its knees. An iron shackle is locked on each wrist, and a length of broken chain drags behind each one, so you hear it before you see it. When it sees you it throws its arms wide and shrieks, then comes on at a run, bent right down. In reach it rakes one hand down across you, tears across with both, one behind the other, or swings its chain round its head and brings that down. Step out of the marked ground as the hand goes up and hit it while it recovers.',
   },
   {
     id: 'greaterdemon', name: 'Greater Demon', level: 160, temper: 'Wrathful', style: 'Smiter', habitat: 'The Ashen Caldera and Cinderdeep, in the volcanic north of Casindora',
