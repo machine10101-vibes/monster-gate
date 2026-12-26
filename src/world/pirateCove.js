@@ -1,18 +1,19 @@
 import { addWoodFire } from './woodFire.js';
-import { SURFACE_GLSL } from './waterDetail.js';
 import * as THREE from 'three';
 import { ClockBits, seedHash, spotSeed } from './ambientClock.js';
 import { worldSeconds } from './worldClock.js';
-import { TILE } from '../engine/materials.js';
-import { VoxelModel, hash3, shade } from '../engine/voxel.js';
-import { buildTerrainMeshes } from './terrain.js';
 import { placeRuneGate } from './runeGate.js';
 import { hungStone, jambStone } from './coveMouth.js';
 import { markGateDressing } from './gateClearing.js';
-import { bundle, buildTent } from './models.js';
+import { lampField } from './denCraft.js';
+import { buildTent } from './models.js';
 import { noise, vnoise, segDist } from './volcanoDen.js';
-import { buildGibbet, buildHammock, buildMessTable, buildPowderKegs, buildWardFrame } from './coveProps.js';
-import { PIRATE_COVE as V, planPirateCove, pirateCoveFloorAt, coveGrottoShape, coveRampY, coveCrew, coveGuardId, coveWardDepth, coveWardSide, coveWardStep } from '../data/pirateCove.js';
+import { buildCoveLand, buildCoveWater } from './coveLand.js';
+import { buildGibbet, buildHammock, buildMessTable, buildPowderKegs, buildWardFrame, wardEyes } from './coveProps.js';
+import { CASTLE_Y, DECK_Y, RAIL_LAMPS, SHIP, Z_CASTLE, Z_STERN, buildBrokenBow, buildFallenMast, buildGoldHeap, buildMizzen, buildRampSheet, buildRampWedge, buildSovereignTide } from './coveShip.js';
+import { PIRATE_COVE as V, planPirateCove, pirateCoveFloorAt, coveGrottoShape, coveCrew, coveGuardId, coveWardDepth, coveWardSide, coveWardStep } from '../data/pirateCove.js';
+
+export { buildBrokenBow, buildFallenMast, buildGoldHeap, buildMizzen, buildSovereignTide };
 
 const W = V.w;
 const D = V.d;
@@ -20,451 +21,10 @@ const OX = V.ox;
 const OZ = V.oz;
 const FLOOR = V.floor;
 const WALL = V.wall;
-const J = (c) => c;
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pick = (arr, n) => (arr && arr.length ? arr[n % arr.length] : null);
-
-/* --------------------------------- the wreck --------------------------------- */
-
-/** The wreck is modelled four voxels to the metre, in the cove's own cells: x 34..56, z 8..48, from y 1.25 up. */
-const VS = 0.25;
-const SHIP = { x0: 34, z0: 8, y0: 1.25, sx: 88, sy: 46, sz: 160 };
 const CX = (V.deck.x0 + V.deck.x1) / 2;
-const DECK_Y = V.deck.y;
-/** The sterncastle's deck, over the Pirate King's cabin. */
-const CASTLE_Y = DECK_Y + 3.25;
-const Z_STERN = V.castle.z0;
-const Z_CASTLE = V.castle.z1;
-const Z_BREAK = V.deck.z1;
 /** Where the mizzen stands on the sterncastle (local cells). */
 const MIZZEN = { x: CX, z: 15.5 };
-
-const HULL = [0x2a2026, 0x33262a, 0x3a2c2c];
-const WALE = 0x17131a;
-const GOLD = 0xd8a830;
-const GOLD_LO = 0xa87a20;
-const RED = 0x9a1e28;
-const RED_LO = 0x741620;
-const DECKC = [0x8a6a44, 0x96744c, 0x7e603c];
-const BULK = [0x5a3a26, 0x64422c, 0x503222];
-const DOOR = 0x3e2416;
-const PANE = 0xffc860;
-const LAMP = 0xffb040;
-const IRON = 0x2c2e34;
-const ROPE = 0x7a6846;
-const SAIL = [0x1a1a20, 0x26262e, 0x30303a];
-const BONE = 0xd8d2c0;
-const WEED = 0x2e4a34;
-const BARNACLE = 0x8a8a78;
-const FRESH = 0xb89868;
-const GLOW = 0x1000000;
-
-/** Half the hull's beam at local z and height y: full at the wale, narrower at the keel and the transom. */
-function hullHalf(lz, y) {
-  const t = clamp((Z_CASTLE - lz) / (Z_CASTLE - Z_STERN), 0, 1);
-  const plan = 10 - 1.2 * t * t;
-  const f = y < 4 ? 1 - 0.14 * ((4 - y) / 2.75) ** 2 : y > DECK_Y + 1.1 ? 1 - 0.025 * (y - DECK_Y - 1.1) : 1;
-  return plan * f;
-}
-
-/** How high the ship's side stands at local z: the castle's rail, sweeping down to the main deck's bulwark. */
-function sideTop(lz) {
-  if (lz < Z_CASTLE) return CASTLE_Y + 0.85;
-  if (lz < Z_CASTLE + 3) return CASTLE_Y + 0.85 - ((lz - Z_CASTLE) / 3) * (CASTLE_Y - DECK_Y - 0.25);
-  return DECK_Y + 1.1;
-}
-
-const GUNPORTS = [25.5, 29.5, 33.5, 37.5, 41.5];
-const RAIL_LAMPS = [28, 36, 44];
-const CASTLE_PORTS = [12.5, 15.5, 18.5];
-
-function deckPlank(vx, vz, lx, lz, seed) {
-  const px = vx >> 1;
-  const run = Math.floor((vz + px * 11) / 28);
-  let c = J(DECKC[Math.floor(hash3(px, run, 0, seed) * 3)], vx, 0, vz, seed, 0.05);
-  if ((vz + px * 11) % 28 === 0) c = shade(c, 0.68);
-  else if (vx % 2 === 0 && hash3(vx, vz >> 2, 1, seed) > 0.45) c = shade(c, 0.84);
-  if (vnoise(lx * 0.45, lz * 0.45, seed + 3) > 0.7) c = shade(c, 0.8);
-  return c;
-}
-
-function hullPlank(vy, vz, side, y) {
-  let c = J(HULL[Math.floor(hash3(vz >> 4, vy, side, 11) * 3)], vz, vy, side, 12, 0.05);
-  if ((vz + vy * 7) % 24 === 0) c = shade(c, 0.7);
-  if (y < 2.9) {
-    const h = hash3(vz, vy, side, 13);
-    if (h < 0.3 + (2.9 - y) * 0.25) c = J(h < 0.12 ? shade(WEED, 0.7) : WEED, vz, vy, side, 14, 0.08);
-    else if (h > 0.9) c = BARNACLE;
-    else c = shade(c, 0.8);
-  }
-  return c;
-}
-
-/** One voxel of the wreck: 0 for air, else its colour (with GLOW set for a lit pane or lantern). */
-function shipVoxel(vx, vy, vz) {
-  const lx = SHIP.x0 + (vx + 0.5) * VS;
-  const lz = SHIP.z0 + (vz + 0.5) * VS;
-  const y = SHIP.y0 + (vy + 0.5) * VS;
-  const sx = lx - CX;
-  const d = Math.abs(sx);
-  const side = sx < 0 ? 0 : 1;
-  if (lz < Z_STERN) return 0;
-  const half = hullHalf(lz, y);
-  const top = sideTop(lz);
-
-  // The three stern lanterns on the taffrail.
-  if (lz < Z_STERN + 0.75 && y > CASTLE_Y + 0.85) {
-    for (const c of [-6, 0, 6]) {
-      const dd = Math.abs(sx - c);
-      const base = CASTLE_Y + 0.85 + (c === 0 ? 0.9 : 0.3);
-      if (dd < 0.13 && y < base) return IRON;
-      if (dd < 0.38 && y >= base && y < base + 0.75) return LAMP | GLOW;
-      if (dd < 0.38 && y >= base + 0.75 && y < base + 1) return GOLD_LO;
-    }
-    // The carved taffrail: a gold arch across the stern.
-    if (lz < Z_STERN + 0.5 && d < half && y < CASTLE_Y + 0.85 + 0.9 * Math.cos((d / half) * Math.PI * 0.5)) return (vx + vy) % 3 === 0 ? GOLD_LO : GOLD;
-    return 0;
-  }
-
-  // Lanterns on iron posts along the cap rail of the main deck.
-  if (lz >= Z_CASTLE + 3 && d > half - 0.5 && d <= half && y > top - 0.1) {
-    for (const c of RAIL_LAMPS) {
-      if (Math.abs(lz - c) >= 0.25) continue;
-      if (y < top + 0.8) return IRON;
-      if (y < top + 1.3) return LAMP | GLOW;
-      if (y < top + 1.55) return GOLD_LO;
-    }
-    return 0;
-  }
-
-  // The transom: the great cabin's gallery windows, banded in gold, over a red name board.
-  if (lz < Z_STERN + 0.5) {
-    if (d > half || y < 2 || y > top) return 0;
-    if (y >= 5.75 && y < 7.25 && d < 7.6) {
-      const u = (((sx + 7.6) % 1.52) + 1.52) % 1.52;
-      if (u > 0.26 && u < 1.26 && !(y >= 6.4 && y < 6.6)) return PANE | GLOW;
-      return GOLD_LO;
-    }
-    if ((y >= 5.25 && y < 5.5) || (y >= 7.5 && y < 7.75) || y > top - 0.3) return GOLD;
-    if (y >= 4.25 && y < 5 && d < 5) return (vx + vy) % 5 === 0 ? GOLD : RED;
-    return hullPlank(vy, vx, 2, y);
-  }
-
-  // Muzzles in the gunports.
-  if (d > half && d <= half + 0.5) {
-    if (lz >= Z_CASTLE + 3 && y >= 3.3 && y < 3.8) for (const c of GUNPORTS) if (Math.abs(lz - c) < 0.25) return IRON;
-    return 0;
-  }
-  if (d > half) return 0;
-
-  // The side: black strakes, two wales, a red bulwark over a gold line, gunports along the waist, and it ends in
-  // splinters where her back broke.
-  const jag = Math.min(Z_BREAK + 1.2, Z_BREAK + 0.4 + hash3(vy >> 1, side, 0, 7) * 0.8 + clamp((DECK_Y - y) * 0.12, 0, 0.4));
-  if (d > half - 0.5 || (y > top - 0.25 && d > half - 0.75)) {
-    if (y > top || lz >= jag) return 0;
-    if (y > top - 0.25) return lz < Z_CASTLE + 3 ? GOLD : J(0x3a2a1e, vz, vy, side, 15, 0.06);
-    if (lz >= Z_CASTLE + 3 && y >= 3.25 && y < 4) for (const c of GUNPORTS) if (Math.abs(lz - c) < 0.4) return 0x0b0a0d;
-    if (lz < Z_CASTLE && y >= 6.75 && y < 7.5) for (const c of CASTLE_PORTS) if (Math.abs(lz - c) < 0.5) return Math.abs(lz - c) < 0.38 && y < 7.3 ? PANE | GLOW : GOLD_LO;
-    if (y >= 5 && y < 5.25) return GOLD;
-    if (y >= 5.25 && y < DECK_Y + 1.1) return J((vz >> 2) % 5 === 0 ? RED_LO : RED, vz, vy, side, 16, 0.05);
-    if (lz < Z_CASTLE + 3 && y >= CASTLE_Y && y < CASTLE_Y + 0.25) return GOLD_LO;
-    if ((y >= 4 && y < 4.25) || (y >= 2.75 && y < 3)) return WALE;
-    if (lz >= jag - 0.26 && hash3(vy, side, vz, 17) > 0.4) return FRESH;
-    return hullPlank(vy, vz, side, y);
-  }
-
-  // The helm, at the break of the sterncastle.
-  if (lz >= 19.5 && lz < 19.75 && y > CASTLE_Y) {
-    const r = Math.hypot(sx, y - (CASTLE_Y + 0.95));
-    if (r >= 0.55 && r < 0.8) return 0x6a4628;
-    if (r < 0.2) return GOLD;
-    if (r < 1) {
-      const a = (Math.atan2(y - (CASTLE_Y + 0.95), sx) / (Math.PI / 4) + 8.5) % 1;
-      if (Math.abs(a - 0.5) < 0.09 + 0.05 / Math.max(0.2, r)) return 0x5a3a22;
-    }
-    return 0;
-  }
-  if (lz >= 19.75 && lz < 20 && d < 0.2 && y >= CASTLE_Y && y < CASTLE_Y + 0.95) return 0x4a3020;
-
-  // The sterncastle's front: the cabin doors, lit windows either side, and the balustrade above.
-  if (lz >= Z_CASTLE - 0.5 && lz < Z_CASTLE) {
-    const front = lz >= Z_CASTLE - 0.25;
-    if (y >= CASTLE_Y) {
-      if (y >= CASTLE_Y + 0.85 || !front) return 0;
-      if (y >= CASTLE_Y + 0.6) return GOLD;
-      return vx % 4 === 1 ? J(0x4a3020, vx, vy, 0, 18, 0.06) : 0;
-    }
-    if (y >= CASTLE_Y - 0.25) return (vx >> 1) % 3 === 0 ? GOLD_LO : GOLD;
-    if (y < DECK_Y) return 0;
-    if (d < 1.75 && y < 7.75) {
-      if (d >= 1.5 || y >= 7.5) return GOLD;
-      if (d < 0.13) return 0x1c100a;
-      if ((y >= 5.5 && y < 5.75) || (y >= 6.75 && y < 7)) return GOLD_LO;
-      if (d >= 0.25 && d < 0.5 && y >= 6 && y < 6.25) return GOLD;
-      return J(DOOR, vx >> 1, vy, 0, 19, 0.06);
-    }
-    if (y >= 6 && y < 7.25 && ((d >= 3 && d < 5.5) || (d >= 6.5 && d < 8.5))) {
-      const edge = d < 3.25 || (d >= 5.25 && d < 5.5) || (d >= 6.5 && d < 6.75) || d >= 8.25 || y < 6.25 || y >= 7;
-      if (edge) return GOLD_LO;
-      if (vx % 3 === 0 || (y >= 6.5 && y < 6.75)) return 0x2a1c12;
-      return front ? PANE | GLOW : 0x2a1c12;
-    }
-    let c = J(BULK[Math.floor(hash3(Math.floor(vx / 3), 0, 0, 20) * 3)], vx, vy, 0, 21, 0.05);
-    if (vx % 3 === 0) c = shade(c, 0.78);
-    return c;
-  }
-  // A lantern on a bracket either side of the doors.
-  if (lz >= Z_CASTLE && lz < Z_CASTLE + 0.25 && d >= 2.1 && d < 2.6 && y >= 6.6 && y < 7.4) return y >= 7.15 ? GOLD_LO : LAMP | GLOW;
-
-  // The decks.
-  if (y >= CASTLE_Y - 0.25 && y < CASTLE_Y && lz < Z_CASTLE) return deckPlank(vx, vz, lx, lz, 22);
-  if (y >= DECK_Y - 0.25 && y < DECK_Y && lz >= Z_CASTLE - 0.5) {
-    const end = d < 4.25 ? Z_BREAK + 0.25 : Z_BREAK + 0.2 + hash3(vx >> 1, 0, 0, 23) * 0.9;
-    if (lz < end) return lz > end - 0.26 && d >= 4.25 ? FRESH : deckPlank(vx, vz, lx, lz, 24);
-    return 0;
-  }
-
-  // Where she broke: a wall of dark timber and rib ends under the deck, and splintered stumps of planking above
-  // it either side of the ramp.
-  if (lz >= Z_BREAK + 0.25 && lz < Z_BREAK + 0.5 && y < DECK_Y - 0.25) {
-    if (y >= DECK_Y - 0.5) return 0x3a2a1e;
-    return vx % 8 < 2 ? J(0x4a3626, vx, vy, 0, 25, 0.06) : J(0x1a1416, vx, vy, 0, 26, 0.04);
-  }
-  if (lz >= Z_BREAK && lz < Z_BREAK + 0.75 && d >= 4.25 && y >= DECK_Y) {
-    const h = hash3(vx >> 1, vz >> 1, 0, 31);
-    if (h < 0.3) return 0;
-    const hgt = 0.3 + h * 1.2;
-    if (y >= DECK_Y + hgt) return 0;
-    return y >= DECK_Y + hgt - 0.26 ? FRESH : J(hash3(vx >> 1, 1, 0, 32) > 0.5 ? RED_LO : 0x3a2a1e, vx, vy, vz, 33, 0.06);
-  }
-  return 0;
-}
-
-/** The stern half of the Sovereign Tide: hull, bulwarks, main deck, sterncastle, helm and lanterns. */
-export function buildSovereignTide() {
-  const M = new VoxelModel(SHIP.sx, SHIP.sy, SHIP.sz);
-  for (let vz = 0; vz < SHIP.sz; vz++)
-    for (let vy = 0; vy < SHIP.sy; vy++)
-      for (let vx = 0; vx < SHIP.sx; vx++) {
-        const c = shipVoxel(vx, vy, vz);
-        if (c) M.set(vx, vy, vz, c & 0xffffff, (c & GLOW) !== 0);
-      }
-  return bundle([[M, VS, 0, 0, 0]]);
-}
-
-/** The mizzen: mast, crow's nest, a furled topsail, a tattered black course with a skull on it, and a red pennant. */
-export function buildMizzen() {
-  const M = new VoxelModel(56, 62, 16);
-  const cx = 28;
-  const cz = 6;
-  const wood = (x, y, z) => J(y % 9 === 0 ? 0x3a2a1c : 0x5a4430, x, y, z, 40, 0.06);
-  for (let y = 0; y < 58; y++) {
-    const r = y < 36 ? 1.7 : 1.25;
-    for (let z = -2; z <= 2; z++) for (let x = -2; x <= 2; x++) if (Math.hypot(x, z) <= r) M.set(cx + x, y, cz + z, wood(x, y, z));
-  }
-  // The yards.
-  for (let x = 4; x < 52; x++) for (const [dy, dz] of [[0, 1], [1, 1], [0, 2], [1, 2]]) M.set(x, 34 + dy, cz + dz, wood(x, 34 + dy, dz));
-  for (let x = 14; x < 42; x++) for (const dy of [0, 1]) M.set(x, 50 + dy, cz + 2, wood(x, 50 + dy, 2));
-  // The topsail, furled on its yard.
-  for (let x = 15; x < 41; x++) for (const [dy, dz] of [[-1, 2], [-1, 3], [-2, 2], [0, 3]]) if (x % 6 !== 0) M.set(x, 50 + dy, cz + dz, J(SAIL[1], x, dy, dz, 41, 0.08));
-  // The crow's nest.
-  for (let a = 0; a < 40; a++) {
-    const ang = (a / 40) * Math.PI * 2;
-    for (let y = 42; y < 46; y++) M.set(cx + Math.cos(ang) * 3.6, y, cz + Math.sin(ang) * 3.6, y === 45 ? 0x3a2a1c : wood(a, y, 0));
-  }
-  for (let z = -3; z <= 3; z++) for (let x = -3; x <= 3; x++) if (Math.hypot(x, z) < 3.8) M.set(cx + x, 41, cz + z, wood(x, 41, z));
-  // The course: holed, its foot in rags, bellied toward the deck. A skull and crossed bones in the middle of it.
-  const skull = ['..XXXXXX..', '.XXXXXXXX.', 'XXXXXXXXXX', 'XX..XX..XX', 'XX..XX..XX', 'XXXXXXXXXX', '.XXX..XXX.', '..XXXXXX..', '..X.XX.X..', '..XXXXXX..'];
-  for (let x = 6; x < 50; x++) {
-    const u = (x - cx) / 22;
-    const foot = 7 + Math.floor(hash3(x >> 1, 0, 0, 42) * 9) + (hash3(x >> 2, 1, 0, 43) > 0.7 ? 6 : 0);
-    for (let y = foot; y < 34; y++) {
-      const v = (y - 8) / 26;
-      if (vnoise(x * 0.16, y * 0.16, 44) > 0.74 && y < 30) continue;
-      const z = cz + 3 + Math.round(3.2 * Math.sin(Math.PI * clamp(v, 0, 1)) * (1 - u * u));
-      let c = J(SAIL[Math.floor(hash3(x >> 2, y >> 2, 0, 45) * 3)], x, y, 0, 46, 0.05);
-      if (y % 7 === 0) c = shade(c, 0.8);
-      const sxk = x - (cx - 5);
-      const syk = 26 - y;
-      if (sxk >= 0 && sxk < 10 && syk >= 0 && syk < 10 && skull[syk][sxk] === 'X') c = BONE;
-      const bx = Math.abs(x - cx);
-      if (y >= 11 && y < 16 && (Math.abs(bx - (y - 11) * 1.6 - 1) < 1.1 || Math.abs(bx - (15 - y) * 1.6 - 1) < 1.1)) c = BONE;
-      M.set(x, y, z, c);
-    }
-  }
-  // Shrouds down to the rails, and the pennant.
-  for (const s of [-1, 1]) {
-    M.line(cx + s * 2, 41, cz, cx + s * 26, 0, cz - 4, ROPE, 1);
-    M.line(cx + s * 2, 41, cz, cx + s * 22, 0, cz - 6, ROPE, 1);
-  }
-  for (let k = 0; k < 14; k++) for (let dy = 0; dy < Math.max(1, 4 - (k >> 2)); dy++) M.set(cx + 2 + k, 57 - dy - (k >> 3), cz + ((k >> 2) & 1), k % 5 === 4 ? RED_LO : RED);
-  return bundle([[M, VS, cx, 0, cz]]);
-}
-
-/** The sprung planks of her waist: a deck's width of planking, laid flat here and tilted into a ramp when placed. */
-function buildRampSheet() {
-  const WD = 34;
-  const LN = 46;
-  const M = new VoxelModel(WD, 7, LN);
-  for (let z = 0; z < LN; z++)
-    for (let x = 0; x < WD; x++) {
-      // The planks end raggedly at the foot.
-      if (z > LN - 5 + hash3(x >> 1, 0, 0, 50) * 4) continue;
-      let c = deckPlank(x, z, x * VS, z * VS, 51);
-      if (z % 4 === 0) c = shade(c, 0.76);
-      M.set(x, 1, z, c);
-      if (x < 2 || x >= WD - 2 || Math.abs(x - WD / 2) < 1) M.set(x, 0, z, J(0x3a2a1e, x, 0, z, 52, 0.06));
-    }
-  // A rope rail on posts down the high part of each side.
-  for (const x of [0, WD - 1]) {
-    for (let z = 1; z < 28; z += 6) for (let y = 2; y < 6; y++) M.set(x, y, z, J(0x4a3020, x, y, z, 53, 0.06));
-    for (let z = 1; z < 26; z++) M.set(x, 5 - (Math.abs((z - 1) % 6 - 3) < 2 ? 1 : 0), z, ROPE);
-  }
-  return bundle([[M, VS, WD / 2, 2, 0]]);
-}
-
-/** The heap of broken timber the ramp lies on, a hand under the planks all the way down. */
-function buildRampWedge() {
-  const x0 = V.ramp.x0 - 1;
-  const SX = (V.ramp.x1 + 1 - x0) * 4;
-  const SZ = (V.ramp.z1 - V.ramp.z0) * 4 + 2;
-  const M = new VoxelModel(SX, 18, SZ);
-  for (let vz = 0; vz < SZ; vz++) {
-    const lz = V.ramp.z0 + (vz + 0.5) * VS;
-    const topY = coveRampY(lz) - 0.3;
-    const high = coveRampY(lz) > V.shallows + 1.1;
-    for (let vx = 0; vx < SX; vx++) {
-      const lx = x0 + (vx + 0.5) * VS;
-      // Wide where the rail cells either side are closed, narrower once the ramp is low enough to step off.
-      const inset = high ? 0.1 + hash3(vz >> 1, vx < SX / 2 ? 0 : 1, 0, 54) * 0.3 : 0.8;
-      if (lx < x0 + inset || lx > V.ramp.x1 + 1 - inset) continue;
-      for (let vy = 0; vy < 18; vy++) {
-        const y = SHIP.y0 + (vy + 0.5) * VS;
-        if (y > topY) break;
-        const shell = vx < 4 || vx >= SX - 4 || y > topY - 0.3 || vz >= SZ - 2;
-        if (!shell) continue;
-        const layer = (vy + (vz >> 3)) % 4;
-        let c = layer === 0 ? J(0x1a1416, vx, vy, vz, 55, 0.05) : J(layer === 1 ? HULL[2] : layer === 2 ? DECKC[2] : 0x4a3626, vx, vy >> 1, vz >> 2, 56, 0.07);
-        if (hash3(vx >> 2, vy, vz >> 2, 57) > 0.86) c = FRESH;
-        M.set(vx, vy, vz, c);
-      }
-    }
-  }
-  return bundle([[M, VS, 0, 0, 0]]);
-}
-
-/** Her bow, torn off and thrown on its side in the shallows: the stem, a stump of bowsprit, a few strakes of side. */
-export function buildBrokenBow() {
-  const SX = 40;
-  const SY = 34;
-  const SZ = 56;
-  const M = new VoxelModel(SX, SY, SZ);
-  const cx = SX / 2;
-  for (let vz = 0; vz < 40; vz++) {
-    const u = vz / 40;
-    const half = 4.2 * (1 - u ** 1.8);
-    const keel = 2.5 * u * u;
-    for (let vy = 0; vy < 22; vy++) {
-      const y = (vy + 0.5) * VS;
-      if (y < keel) continue;
-      const wy = half * (0.45 + 0.55 * Math.sqrt(clamp((y - keel) / 3, 0, 1)));
-      const side0 = hash3(vy >> 1, 0, 0, 60) * 7;
-      const side1 = hash3(vy >> 1, 1, 0, 60) * 7;
-      for (let vx = 0; vx < SX; vx++) {
-        const d = Math.abs((vx + 0.5 - cx) * VS);
-        const side = vx < cx ? 0 : 1;
-        if (vz < (side ? side1 : side0)) continue;
-        const deck = vy === 19 && d <= wy - 0.4;
-        if (!deck && (d > wy || d <= wy - 0.5)) continue;
-        let c;
-        if (deck) c = deckPlank(vx, vz, vx * VS, vz * VS, 61);
-        else if (vy >= 20) c = J(RED, vz, vy, side, 62, 0.05);
-        else if (vy === 19) c = GOLD;
-        else if (vy === 15 || vy === 9) c = WALE;
-        else c = hullPlank(vy, vz, side + 4, 3 + vy * 0.1);
-        M.set(vx, vy, vz, c);
-      }
-    }
-  }
-  // The stem post and what is left of the bowsprit, with a gilded figurehead under it.
-  for (let vy = 0; vy < 26; vy++) for (const dx of [-1, 0]) M.set(cx + dx, vy, 39 - Math.round((1 - vy / 26) ** 2 * 6), J(0x3a2a1e, dx, vy, 0, 63, 0.06));
-  M.line(cx, 23, 38, cx, 31, 54, 0x5a4430, 2);
-  for (let k = 0; k < 6; k++) for (const dx of [-1, 0]) M.set(cx + dx, 20 - k, 41 + (k < 3 ? k : 5 - k), k === 0 ? GOLD : GOLD_LO);
-  return bundle([[M, VS, cx, 2, 20]]);
-}
-
-/** The mainmast's top where it came down: a length of mast, its crow's nest stove in, a heap of black sailcloth. */
-export function buildFallenMast() {
-  const M = new VoxelModel(34, 14, 22);
-  for (let x = 1; x < 33; x++) for (let z = -2; z <= 2; z++) for (let y = 0; y < 4; y++) if (Math.hypot(z, y - 1.5) < 2.2) M.set(x, y, 8 + z, J(x % 9 === 0 ? 0x3a2a1c : 0x5a4430, x, y, z, 70, 0.06));
-  for (let a = 0; a < 36; a++) {
-    const ang = (a / 36) * Math.PI * 2;
-    if (a > 22 && a < 29) continue;
-    for (let x = 22; x < 26; x++) M.set(x, 1.5 + Math.sin(ang) * 4.5, 8 + Math.cos(ang) * 4.5, J(0x4a3626, a, x, 0, 71, 0.06));
-  }
-  // The sail, heaped where it fell.
-  for (let x = 3; x < 22; x++)
-    for (let z = 9; z < 21; z++) {
-      const h = 1 + Math.floor(vnoise(x * 0.3, z * 0.3, 72) * 6 * (1 - Math.abs(z - 15) / 7) * (1 - Math.abs(x - 12) / 11));
-      for (let y = 0; y < h; y++) M.set(x, y, z, y === h - 1 ? J(SAIL[Math.floor(hash3(x >> 1, z >> 1, 0, 73) * 3)], x, y, z, 74, 0.06) : SAIL[0]);
-    }
-  M.line(26, 2, 8, 33, 0, 16, ROPE, 1);
-  M.line(4, 3, 8, 0, 0, 2, ROPE, 1);
-  return bundle([[M, VS, 17, 0, 11]]);
-}
-
-/** A heap of the Pirate King's gold: coins, a few gems and a crown, some of it catching the light. */
-export function buildGoldHeap(seed) {
-  const S = 28;
-  const M = new VoxelModel(S, 12, S);
-  const c0 = S / 2;
-  for (let z = 0; z < S; z++)
-    for (let x = 0; x < S; x++) {
-      const d = Math.hypot(x + 0.5 - c0, z + 0.5 - c0) / (S / 2);
-      const h = Math.floor((1 - d ** 1.6) * 8 + vnoise(x * 0.5, z * 0.5, seed) * 2.5 - 0.6);
-      for (let y = 0; y < h; y++) {
-        const top = y === h - 1;
-        const r = hash3(x, y, z, seed + 1);
-        if (!top) M.set(x, y, z, GOLD_LO);
-        else if (r > 0.965) M.set(x, y, z, [0xff4a5a, 0x4ad8ff, 0x6aff8a][(x + z) % 3], true);
-        else if (r > 0.86) M.set(x, y, z, 0xffe27a, true);
-        else M.set(x, y, z, J(r < 0.3 ? GOLD_LO : GOLD, x, y, z, seed + 2, 0.06));
-      }
-    }
-  return bundle([[M, 0.1, c0, 0, c0]]);
-}
-
-/* ---------------------------------- the cove ---------------------------------- */
-
-/** The tide: black water with a green heart, slow glints, foam where it meets rock and timber. */
-function waterMaterial() {
-  return new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    uniforms: { uTime: { value: 0 } },
-    vertexShader: `
-      attribute float aEdge; varying vec2 vP; varying float vEdge;
-      void main(){ vP = position.xz; vEdge = aEdge; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `
-      ${SURFACE_GLSL}
-      varying vec2 vP; varying float vEdge; uniform float uTime;
-      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float n(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
-      void main(){
-        vec2 p = vP * 0.5;
-        float a = n(p + vec2(uTime * 0.2, uTime * 0.1));
-        float b = n(p * 1.7 - vec2(uTime * 0.15, -uTime * 0.18));
-        float caustic = 1.0 - smoothstep(0.0, 0.1, abs(a - b));
-        vec3 col = mix(vec3(0.02, 0.1, 0.13), vec3(0.08, 0.34, 0.36), a * 0.6 + b * 0.4);
-        col += vec3(0.4, 0.85, 0.78) * caustic * 0.16;
-        col = poolDetail(col, vP, uTime*.75, vec3(.43,.86,.87), .85);
-        float foam = smoothstep(0.5, 0.0, vEdge) * (0.6 + 0.4 * sin(uTime * 1.5 + vP.x * 1.3 + vP.y));
-        col = mix(col, vec3(0.8, 0.95, 0.94), foam * 0.5);
-        gl_FragColor = vec4(col, 0.6 + caustic * 0.08 + foam * 0.24);
-      }`,
-  });
-}
 
 /** Local cells on the wreck or within two cells of it (or its ramp): the instance's own decor keeps off them. */
 function nearWreck(lx, lz) {
@@ -479,12 +39,6 @@ function nearWreck(lx, lz) {
 export function buildPirateCove(world) {
   const { open, grotto, wet, deck, ramp, hull } = planPirateCove();
   const H = new Float32Array(W * D);
-  const zone = new Uint8Array(W * D);
-  const top = new Uint8Array(W * D);
-  const tint = new Float32Array(W * D * 3);
-  const pathMask = new Float32Array(W * D);
-  const slope = new Float32Array(W * D);
-  const forest = new Float32Array(W * D);
   const postAt = (x, z) => {
     for (let k = 0; k < V.posts.length; k++) {
       const [px, pz, pr] = V.posts[k];
@@ -496,58 +50,22 @@ export function buildPirateCove(world) {
   for (let z = 0; z < D; z++) {
     for (let x = 0; x < W; x++) {
       const i = z * W + x;
-      const n = noise(x, z, 92);
-      const patch = vnoise(x * 0.18, z * 0.18, 93) * 0.7 + vnoise(x * 0.5, z * 0.5, 94) * 0.3;
-      // The tunnel: wet black rock, gravel and drifts of sand.
-      let h = FLOOR + n * 0.05;
-      let tile = patch < 0.34 ? TILE.SAND : patch > 0.68 ? TILE.DARK_STONE : TILE.GRAVEL;
-      let r = 0.6 + patch * 0.1;
-      let g = 0.66 + patch * 0.1;
-      let b = 0.7 + patch * 0.08;
-      if (grotto[i] && !wet[i]) {
-        // The beach.
-        tile = TILE.SAND;
-        r = 0.86 + patch * 0.1;
-        g = 0.8 + patch * 0.08;
-        b = 0.66 + patch * 0.06;
-      }
-      if (wet[i]) {
-        h = V.shallows - 0.04 + n * 0.04;
-        tile = TILE.SAND;
-        r = 0.5;
-        g = 0.66;
-        b = 0.64;
-      }
-      if (hull[i] || ramp[i]) h = V.shallows - 0.2;
+      let h = wet[i] || hull[i] || ramp[i] ? V.shallows : FLOOR;
       if (!open[i] && !hull[i]) {
         const beyond = Math.max(0, coveGrottoShape(x + 0.5, z + 0.5) - 1);
-        const strata = vnoise(x * 0.12, z * 0.14, 95) * 0.65 + vnoise(x * 0.4, z * 0.4, 96) * 0.35;
-        h = WALL + n * 1.1 + vnoise(x * 0.3, z * 0.3, 97) * 1.4;
+        h = WALL + vnoise(x * 0.17, z * 0.17, 97) * 2.4;
         // Round the grotto the cavern wall climbs high in shelves of black rock.
-        if (z < V.grotto.cz + V.grotto.rz + 4 && beyond < 0.9) h = (beyond < 0.1 ? 10 : beyond < 0.32 ? 14 : 18) + vnoise(x * 0.3, z * 0.3, 98) * 1.6;
-        tile = strata > 0.64 ? TILE.MOSS_STONE : strata < 0.4 ? TILE.DARK_STONE : TILE.BASALT;
-        r = (tile === TILE.MOSS_STONE ? 0.56 : 0.58) + strata * 0.08;
-        g = (tile === TILE.MOSS_STONE ? 0.7 : 0.6) + strata * 0.08;
-        b = (tile === TILE.MOSS_STONE ? 0.66 : 0.68) + strata * 0.06;
+        if (z < V.grotto.cz + V.grotto.rz + 4 && beyond < 0.9) h = (beyond < 0.1 ? 10 : beyond < 0.32 ? 14 : 18) + vnoise(x * 0.19, z * 0.19, 98) * 2;
         const post = postAt(x, z);
-        if (post) {
-          // Sea stacks standing out of the shallows; the bow and the fallen mast lie on low rock of their own.
-          h = post.k >= 6 ? V.shallows - 0.05 : V.water + 0.6 + post.t * (3.2 + (post.k % 3) * 1.3) + n * 0.5;
-          tile = post.k >= 6 ? TILE.SAND : TILE.DARK_STONE;
-        } else if (ramp[i - 1] || ramp[i + 1]) h = V.shallows - 0.2;
+        // Sea stacks standing out of the shallows; the bow and the fallen mast lie on low rock of their own.
+        if (post) h = post.k >= 6 ? V.shallows : V.water + 0.6 + post.t * (3.2 + (post.k % 3) * 1.3);
+        else if (ramp[i - 1] || ramp[i + 1]) h = V.shallows - 0.2;
       }
       H[i] = h;
-      top[i] = tile;
-      tint[i * 3] = r;
-      tint[i * 3 + 1] = g;
-      tint[i * 3 + 2] = b;
     }
   }
-  const data = { H, zone, top, tint, pathMask, slope, forest };
-  const land = buildTerrainMeshes(data, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ });
   const group = new THREE.Group();
   group.name = 'pirate-cove';
-  group.add(land);
   group.visible = false;
 
   const cell = (x, z) => {
@@ -589,39 +107,7 @@ export function buildPirateCove(world) {
   const m = world.models;
   const JM = m.jungle || {};
 
-  /* ------------------------------ the tide ------------------------------ */
-  const waterMat = waterMaterial();
-  {
-    const pos = [];
-    const edge = [];
-    const idx = [];
-    const wetAt = (x, z) => x >= 0 && z >= 0 && x < W && z < D && wet[z * W + x] === 1;
-    const edgeAt = (x, z) => {
-      let best = 4;
-      for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) if (!wetAt(x + dx, z + dz)) best = Math.min(best, Math.hypot(dx, dz));
-      return best / 4;
-    };
-    for (let z = 0; z < D; z++) {
-      for (let x = 0; x < W; x++) {
-        if (!wetAt(x, z)) continue;
-        const base = pos.length / 3;
-        for (const [cx, cz] of [[x, z], [x, z + 1], [x + 1, z + 1], [x + 1, z]]) {
-          pos.push(OX + cx, V.water, OZ + cz);
-          edge.push(edgeAt(cx, cz));
-        }
-        idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('aEdge', new THREE.Float32BufferAttribute(edge, 1));
-    geo.setIndex(new THREE.Uint32BufferAttribute(idx, 1));
-    geo.computeBoundingSphere();
-    const water = new THREE.Mesh(geo, waterMat);
-    water.name = 'pirate-cove-water';
-    water.renderOrder = 3;
-    group.add(water);
-  }
+  const time = { value: 0 };
 
   /* ------------------------------ the Sovereign Tide ------------------------------ */
   const ship = add(buildSovereignTide(), OX + SHIP.x0, SHIP.y0, OZ + SHIP.z0);
@@ -669,7 +155,7 @@ export function buildPirateCove(world) {
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
     fog: false,
-    uniforms: { uTime: waterMat.uniforms.uTime },
+    uniforms: { uTime: time },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `
       varying vec2 vUv; uniform float uTime;
@@ -845,7 +331,7 @@ export function buildPirateCove(world) {
     depthWrite: false,
     side: THREE.DoubleSide,
     fog: false,
-    uniforms: { uTime: waterMat.uniforms.uTime, uShut: { value: 1 } },
+    uniforms: { uTime: time, uShut: { value: 1 } },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `
       varying vec2 vUv; uniform float uTime; uniform float uShut;
@@ -867,6 +353,7 @@ export function buildPirateCove(world) {
         gl_FragColor = vec4(col, a);
       }`,
   });
+  const eyeGeo = wardEyes();
   const wards = V.wards.map((w, k) => {
     // The rock either side of the way: the frame's ribs stand against it.
     const side = [-1, 1].map((dir) => {
@@ -890,20 +377,12 @@ export function buildPirateCove(world) {
     curtain.name = `pirate-cove-ward-${w.crew}`;
     group.add(curtain);
     // The skull's eyes: red while the ward stands, sea-green once it has fallen.
-    const eyes = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.24, 0.12), new THREE.MeshBasicMaterial({ color: 0xff3a2a, fog: false }));
-    eyes.position.set(x + w.nx * -0.5, y + 7.2, z + w.nz * -0.5);
+    const eyes = new THREE.Mesh(eyeGeo, new THREE.MeshBasicMaterial({ color: 0xff3a2a, fog: false }));
+    eyes.position.copy(frame.position);
     eyes.rotation.y = yaw;
     group.add(eyes);
-    // A lamp on each rib, on the side a hunter comes from, so the frame is seen before the curtain is walked into.
-    const lamps = [-1, 1].map((dir) => {
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.46, 0.34), new THREE.MeshBasicMaterial({ color: 0xffb040, fog: false }));
-      const off = (span / 2 - 0.4) * dir;
-      lamp.position.set(x + -w.nz * off - w.nx * 0.75, y + 3.6, z + w.nx * off - w.nz * 0.75);
-      group.add(lamp);
-      return lamp;
-    });
     lights.push({ x: x - w.nx * 2.2, y: y + 4.2, z: z - w.nz * 2.2, color: 0x8af0dc });
-    return { ...w, mat, curtain, eyes, lamps, ids: coveCrew(w.crew).map(coveGuardId), posts: coveCrew(w.crew), shut: true, left: null, t: 1 };
+    return { ...w, mat, curtain, eyes, ids: coveCrew(w.crew).map(coveGuardId), posts: coveCrew(w.crew), shut: true, left: null, t: 1 };
   });
   let wardCheck = 0;
   let wardSaid = 0;
@@ -962,6 +441,10 @@ export function buildPirateCove(world) {
     wardFrom.x = at.x;
     wardFrom.z = at.z;
   };
+
+  /* ------------------------------ the land and the tide ------------------------------ */
+  const land = buildCoveLand({ H, plan: { open, hull, ramp }, lampAt: lampField(lights.map((l) => ({ x: l.x - OX, z: l.z - OZ, r: 7.5, k: 0.55, color: l.color })), W, D), time });
+  group.add(...land.meshes, buildCoveWater({ wet, hull }, land.lay, time));
 
   /* ------------------------------- particles ------------------------------- */
   // Water dripping from the roof all through the cave, and motes of gold light drifting over the grotto.
@@ -1047,7 +530,6 @@ export function buildPirateCove(world) {
   };
 
   const minimap = paintCoveMap(open, wet, hull, deck, ramp);
-  let time = 0;
 
   return {
     kind: 'piratecove',
@@ -1098,8 +580,7 @@ export function buildPirateCove(world) {
     /** Drips, motes, ripples, the tide and the wards. Called every frame while the cove is on screen. */
     update(dt, at = null, game = null) {
       if (!group.visible) return;
-      time += dt;
-      waterMat.uniforms.uTime.value = time;
+      time.value += dt;
       if (game) tendWards(game, this, dt, at);
       const T = worldSeconds();
       // A drip that reaches the water ends there (half of them ring it: fixed by where it fell, so on every screen).

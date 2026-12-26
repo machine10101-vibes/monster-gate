@@ -86,6 +86,12 @@ the dens. Branch `claude/gifted-ptolemy-eb2tua`. Not released yet.
   foundry stacks and the Black Throne (`delveProps.js`). The sewers' channel runs with sludge. Rock south of a floor is kept under the
   camera's line of sight. Open heights, ways, colliders, posts, wards and ore compared with the old dens: no difference; one lamp over
   a crystal set in rock hangs 0.6 m lower.
+- **Blacktide Cove, the Sunless Court and the two throne halls** (29 cards, `coveShip.js`, `coveProps.js`, `coveLand.js`, `sunlessProps.js`,
+  `sunlessLand.js`, `throneProps.js`, `throneKit.js`): the Sovereign Tide and her wreckage planked and gilt, the crew's goods in real
+  joinery, a floor of scalloped rock, shingle and drifted sand with each camp's own litter on it, and a tide that runs up the beach
+  along a smooth shore; the court in black glass and silver under the phases of the moon; both keeps' walls, columns and thrones cut
+  as stone. Props, colliders, lights, guards and wards stand where they stood. In 18 views beside the old game the court draws 32 to
+  58% fewer triangles, the halls 40 to 60% fewer, the cove between 15% fewer (the beach) and 56% more (its side caves).
 - **Still pools** (`poolSheet`): water no longer shows its light as thin scribbled lines, its rings stay whole, and it runs on under an
   eased bank instead of ending in steps.
 - **Shared fix, `prism` in `plantKit.js`:** its faces were wound inward, and the materials draw front faces only, so every thorn, dry stalk,
@@ -113,7 +119,8 @@ Each commit was built, smoke-checked and tested as an exact copy of what was sta
 | `d0acdea6` | passed | passed | 324 passed, 0 failed |
 | `5f7d7575` | passed | passed | 468 passed, 0 failed |
 | `4e773b02` | passed | passed | 216 passed, 0 failed |
-| Casindora's caverns | passed | passed | 221 passed, 0 failed |
+| `18661223` | passed | passed | 221 passed, 0 failed |
+| Cove, court and throne halls | passed | passed | 264 passed, 0 failed |
 
 Every piece and den was looked at beside the game as it was before this work. The Last Sheaf draws 453,467 triangles where it drew
 501,616 at the hall's door, and between 5% fewer and 7% more in four other views before the corn was thinned.

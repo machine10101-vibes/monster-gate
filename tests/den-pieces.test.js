@@ -226,13 +226,37 @@ const DENS = {
       buildSunken: [['punt', 1], ['ribs', 2], ['roots', 3]], buildWreck: [[]], buildShrine: [[]], buildMirePool: [[4.6, 901], [2.4, 902], [2, 903], [1.7, 904], [1.5, 905]],
     },
   },
+  coveShip: {
+    pieces: {
+      buildSovereignTide: [[]], buildMizzen: [[]], buildRampSheet: [[]], buildRampWedge: [[]], buildBrokenBow: [[]], buildFallenMast: [[]], buildGoldHeap: [[7], [14], [21], [41], [53]],
+    },
+  },
+  coveProps: {
+    pieces: {
+      buildPowderKegs: [[0], [1]], buildHammock: [[0], [1]], buildMessTable: [[3]], buildGibbet: [[4]], buildWardFrame: [[9, 1], [8, 2]],
+    },
+  },
+  sunlessProps: {
+    pieces: {
+      buildWardPylon: [[9, 1], [9, 2], [7, 3]], buildCourtColumn: [[11, 1.3, 1], [11, 1.3, 2], [15, 1.6, 3]], buildColdBrazier: [[1], [2]], buildBlackWell: [[3.6, 1]], buildVeilArch: [[9, 1], [9, 2]],
+      buildCourtBanner: [[1], [2]], buildSunlessThrone: [[16, 10, 1]],
+    },
+  },
+  throneProps: {
+    pieces: {
+      buildHolyColumn: [[9, 1.2, 1], [9, 1.4, 1], [12, 1.4, 1], [13.4, 2.1, 2]], buildHellColumn: [[9, 1.3, 1], [9, 1.4, 1], [9, 1.4, 1, true], [12, 1.4, 1], [13.4, 2.1, 2]], buildForge: [[1.6], [1.8]],
+      holyThrone: [[18, 12]], hellThrone: [[20, 11]], roseWall: [[11, 20]], skullWall: [[12, 20]],
+      holyBay: [['window', 45], ['cloth', 45], ['niche', 45], ['cross', 45], ['plain', 45]], hellBay: [['window', 45], ['cloth', 45], ['niche', 45], ['cross', 45], ['plain', 45]],
+      doorway: [['dawnthrone', 9, 9], ['hellthrone', 9, 9]],
+    },
+  },
 };
 
 for (const [file, { pieces, loose }] of Object.entries(DENS)) {
   test(`${file}: every piece is whole, lit from the right side and the same each time it is built`, async () => {
     const kit = await import(`../src/world/${file}.js`);
     const built = Object.keys(kit).filter((k) => /^build/.test(k)).sort();
-    assert.deepEqual(built, Object.keys(pieces).sort(), 'each builder is listed here');
+    assert.deepEqual(built, Object.keys(pieces).filter((k) => /^build/.test(k)).sort(), 'each builder is listed here');
     for (const [name, asks] of Object.entries(pieces)) for (const ask of asks) {
       const parts = (r) => r.parts ?? r;
       const once = parts(kit[name](...ask));

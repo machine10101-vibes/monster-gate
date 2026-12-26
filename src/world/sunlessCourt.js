@@ -1,11 +1,11 @@
 import { dressCourtGlass } from './courtGlass.js';
 import { SURFACE_GLSL } from './waterDetail.js';
 import * as THREE from 'three';
-import { TILE } from '../engine/materials.js';
-import { buildTerrainMeshes, W as LAND_W, WATER_SURFACE } from './terrain.js';
+import { W as LAND_W, WATER_SURFACE } from './terrain.js';
 import { placeRuneGate } from './runeGate.js';
 import { markGateDressing } from './gateClearing.js';
 import { noise, vnoise } from './volcanoDen.js';
+import { buildSunlessLand } from './sunlessLand.js';
 import { buildWardPylon, buildCourtColumn, buildColdBrazier, buildBlackWell, buildVeilArch, buildCourtBanner, buildSunlessThrone } from './sunlessProps.js';
 import { coveWardDepth, coveWardSide, coveWardStep } from '../data/pirateCove.js';
 import { SUNLESS_COURT as V, planSunlessCourt, sunlessCourtFloorAt, courtCrew, courtGuardId, inCourtHall } from '../data/sunlessCourt.js';
@@ -33,12 +33,6 @@ const NOISE_GLSL = `
 export function buildSunlessCourt(world) {
   const { open, hall } = planSunlessCourt();
   const H = new Float32Array(W * D);
-  const zone = new Uint8Array(W * D);
-  const top = new Uint8Array(W * D);
-  const tint = new Float32Array(W * D * 3);
-  const pathMask = new Float32Array(W * D);
-  const slope = new Float32Array(W * D);
-  const forest = new Float32Array(W * D);
   const throne = V.halls.find((h) => h.id === 'throne');
   const cellOpen = (lx, lz) => lx >= 0 && lz >= 0 && lx < W && lz < D && open[lz * W + lx] === 1;
   const nearOpen = (x, z, r) => {
@@ -47,54 +41,15 @@ export function buildSunlessCourt(world) {
   };
   const inDais = (x, z) => x >= V.dais.x0 && x < V.dais.x1 && z >= V.dais.z0 && z < V.dais.z1;
   const postAt = (x, z) => V.posts.find(([px, pz, pr]) => Math.hypot(x + 0.5 - px, z + 0.5 - pz) < pr) || null;
-  for (let z = 0; z < D; z++) {
-    for (let x = 0; x < W; x++) {
-      const i = z * W + x;
-      const n = noise(x, z, 71);
-      const cx = x + 0.5;
-      const cz = z + 0.5;
-      let h = FLOOR;
-      let tile = TILE.FLAGSTONE;
-      // The floor: night-glass flags in two tones, a pale runner up the middle of the way.
-      let k = ((x >> 1) + (z >> 1)) % 2 ? 0.44 : 0.36;
-      let violet = 1.22;
-      if (Math.abs(cx - V.way.x) < 1.5 && cz >= V.way.z0) k = 0.7;
-      if (hall[i] && V.halls[hall[i] - 1].r) {
-        // Round courts: rings of paler stone about the middle.
-        const c = V.halls[hall[i] - 1];
-        const d = Math.hypot(cx - c.x, cz - c.z);
-        if (d % 6 < 1) k = 0.66;
-        if (c === throne) {
-          // The black sun under the Prince's feet, ringed in violet.
-          if (d < 3) k = 0.16;
-          else if (d < 4.2) { k = 0.74; violet = 1.7; }
-          else if (Math.abs(d - V.ring.r) < 0.6) { k = 0.6; violet = 1.6; }
-        }
-      }
-      if (!open[i] && !postAt(x, z) && !inDais(x, z)) {
-        // The walls: sheer and flat-topped where they face a hall, rougher rock behind.
-        const tall = z < 74 && inCourtHall({ x: throne.x, z: throne.z, r: throne.r + 12 }, cx, cz) ? 15 : WALL;
-        h = nearOpen(x, z, 2) ? tall : tall + 1.5 + vnoise(x * 0.3, z * 0.3, 72) * 3 + n * 0.6;
-        const band = vnoise(x * 0.15, z * 0.15, 73);
-        tile = band > 0.6 ? TILE.OBSIDIAN : band < 0.38 ? TILE.DARK_STONE : TILE.BASALT;
-        k = 0.4 + band * 0.14;
-        violet = 1.16;
-      }
-      H[i] = h;
-      top[i] = tile;
-      // The flags are warm stone by nature: the floor's tint takes the red and the green well down, so the Court
-      // reads as cold night-glass and not as a paved yard.
-      const floorCell = tile === TILE.FLAGSTONE;
-      tint[i * 3] = k * (floorCell ? 0.34 : 0.92) + n * 0.02;
-      tint[i * 3 + 1] = k * (floorCell ? 0.52 : 0.86) + n * 0.02;
-      tint[i * 3 + 2] = Math.min(1, k * violet * (floorCell ? 1.38 : 1) + n * 0.02);
-    }
+  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
+    const i = z * W + x;
+    H[i] = FLOOR;
+    if (open[i] || postAt(x, z) || inDais(x, z)) continue;
+    const tall = z < 74 && inCourtHall({ x: throne.x, z: throne.z, r: throne.r + 12 }, x + 0.5, z + 0.5) ? 15 : WALL;
+    H[i] = nearOpen(x, z, 2) ? tall : tall + 1.5 + vnoise(x * 0.3, z * 0.3, 72) * 3 + noise(x, z, 71) * 0.6;
   }
-  const data = { H, zone, top, tint, pathMask, slope, forest };
-  const land = buildTerrainMeshes(data, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ });
   const group = new THREE.Group();
   group.name = 'sunless-court';
-  group.add(land);
   group.visible = false;
 
   const cell = (x, z) => {
@@ -179,6 +134,9 @@ export function buildSunlessCourt(world) {
   // The entry hall.
   for (const sx of [-1, 1]) stand(brazier[0], V.way.x + sx * 5.2, D - 12.5, 0, 1.15, 0.6, COLD);
 
+  // The stone itself, with the light of all these on it.
+  group.add(...buildSunlessLand({ lamps: lights.map((l) => ({ x: l.x - OX, z: l.z - OZ, r: l.y - FLOOR > 4.5 ? 13 : 8.5, k: 0.85, color: l.color })), time }));
+
   /* ------------------------------ the sea's light ------------------------------ */
   // The halls lie under a dome of dark glass with the sea over it: its light moves on the floor of the round courts.
   const seaLight = new THREE.ShaderMaterial({
@@ -220,28 +178,36 @@ export function buildSunlessCourt(world) {
   /* --------------------------------- the veils --------------------------------- */
   // A curtain of shadow across the way out of each hall. It stands while any of that hall's company does (World 1
   // says who is standing, so it is up or down on every screen at once) and stops a hunter going in.
-  const veilMat = () => new THREE.ShaderMaterial({
+  const veilMat = (span) => new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
     fog: false,
-    uniforms: { uTime: time, uShut: { value: 1 } },
+    uniforms: { uTime: time, uShut: { value: 1 }, uSpan: { value: span } },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `
-      varying vec2 vUv; uniform float uTime; uniform float uShut;
+      varying vec2 vUv; uniform float uTime; uniform float uShut; uniform float uSpan;
       ${NOISE_GLSL}
       void main(){
-        // Shadow rising in slow folds, with threads of violet light climbing through it.
-        vec2 q = floor(vUv * vec2(72.0, 48.0)) / vec2(72.0, 48.0);
-        float fold = vn(vec2(q.x * 7.0 + sin(q.y * 3.0 + uTime * 0.5) * 0.6, q.y * 2.2 - uTime * 0.5));
-        float wisp = vn(vec2(q.x * 20.0, q.y * 5.0 - uTime * 1.3));
-        vec3 col = mix(vec3(0.02, 0.0, 0.05), vec3(0.2, 0.07, 0.4), fold);
-        col += vec3(0.7, 0.42, 1.0) * smoothstep(0.84, 1.0, wisp) * 0.75;
-        float foot = smoothstep(0.1, 0.0, vUv.y);
+        // Shadow hung in slow folds, with threads of violet light climbing through it.
+        vec2 m = vec2((vUv.x - 0.5) * uSpan, vUv.y * 8.2);
+        float sway = sin(m.y * 0.6 + uTime * 0.5) * 0.5 + (vn(vec2(m.x * 0.5, m.y * 0.5 - uTime * 0.3)) - 0.5) * 1.6;
+        float fold = 0.5 + 0.5 * sin((m.x + sway) * 3.4 + vn(vec2(m.x * 0.8, 4.0)) * 5.0);
+        float smoke = vn(vec2(m.x * 0.9 + sway * 0.6, m.y * 0.55 - uTime * 0.45)) * 0.6 + vn(vec2(m.x * 2.4 + sway, m.y * 1.3 - uTime * 0.9)) * 0.4;
+        vec3 col = mix(vec3(0.02, 0.0, 0.05), vec3(0.2, 0.07, 0.4), fold * 0.55 + smoke * 0.45);
+        // Threads: each runs up its own fold, bright at its head.
+        float lane = (m.x + sway * 0.7) * 2.6; float id = floor(lane); float luck = h21(vec2(id, 3.0));
+        float up = fract(m.y / 7.0 - uTime * (0.1 + 0.1 * luck) + luck * 7.0);
+        float wide = max(0.05, fwidth(lane));
+        float thread = smoothstep(wide, 0.0, abs(fract(lane) - 0.5 - 0.25 * sin(m.y * 1.7 + luck * 9.0))) * smoothstep(0.35, 1.0, up) * smoothstep(1.0, 0.985, up) * step(0.35, luck);
+        col += vec3(0.62, 0.36, 1.0) * thread * 0.95 + vec3(0.24, 0.08, 0.5) * smoothstep(0.66, 0.9, smoke) * 0.6;
+        float foot = smoothstep(1.0, 0.0, m.y + (smoke - 0.5) * 0.9);
         col = mix(col, vec3(0.6, 0.4, 0.95), foot * 0.5);
-        // As it falls away it thins from the top.
+        // As it falls away it thins from the top. It fills the arch and no more: the same line as the ribs' (buildVeilArch).
         float gone = smoothstep(uShut * 1.25 - 0.25, uShut * 1.25, vUv.y);
-        float a = (0.8 + fold * 0.14) * (1.0 - gone) * smoothstep(1.0, 0.9, vUv.y);
+        float over = clamp((m.y - 4.45) / 3.9, 0.0, 1.0);
+        float arch = step(abs(m.x), uSpan * 0.5 * (1.0 - over * over * 0.9) * sqrt(max(0.0, 1.0 - over * 0.55)));
+        float a = (0.8 + 0.14 * (fold * 0.5 + smoke * 0.5)) * (1.0 - gone) * arch;
         gl_FragColor = vec4(col, a);
       }`,
   });
@@ -251,9 +217,9 @@ export function buildSunlessCourt(world) {
     const yaw = Math.atan2(-w.nx, -w.nz);
     const frame = add(buildVeilArch(span + 0.6, k), w.x, y - 0.05, w.z, yaw, 1);
     frame.name = `sunless-court-veil-arch-${w.crew}`;
-    const mat = veilMat();
-    const curtain = new THREE.Mesh(new THREE.PlaneGeometry(span, 7.2), mat);
-    curtain.position.set(w.x, y + 3.6, w.z);
+    const mat = veilMat(span + 0.7);
+    const curtain = new THREE.Mesh(new THREE.PlaneGeometry(span + 0.7, 8.2), mat);
+    curtain.position.set(w.x, y + 4.1, w.z);
     curtain.rotation.y = yaw;
     curtain.renderOrder = 5;
     curtain.name = `sunless-court-veil-${w.crew}`;

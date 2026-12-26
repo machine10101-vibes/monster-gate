@@ -1,12 +1,9 @@
 import * as THREE from 'three';
-import { TILE, toonMaterial } from '../engine/materials.js';
-import { hash2 } from '../engine/voxel.js';
-import { buildTerrainMeshes } from './terrain.js';
 import { placeRuneGate } from './runeGate.js';
 import { markGateDressing } from './gateClearing.js';
 import { keepFrame } from './keeps.js';
-import { DEN_LAND, NOISE_GLSL, lampField, lin, poolSheet, reachOf, setStone } from './denCraft.js';
-import { vnoise } from '../data/denPlans.js';
+import { NOISE_GLSL, lampField, lin, poolSheet, reachOf } from './denCraft.js';
+import { landMaterial, landMeshes } from './easedLand.js';
 import { throneFloor } from './throneFloor.js';
 import { THRONE_PIECES, buildForge } from './throneProps.js';
 import { makeCutaway } from './cutaway.js';
@@ -24,7 +21,7 @@ import { DAWN_THRONE, HELL_THRONE } from '../data/throneHalls.js';
 const LOOK = {
   dawnthrone: {
     lamp: 0x7fc4ff, warm: 0xffe2a0, ward: 0xffd76a, wardOpen: 0xeaf4ff,
-    stone: 0xd9d5cc, back: 0x8f97ad, brick: TILE.BRICK, wallTop: TILE.STONE,
+    stone: 0xd9d5cc,
     mood: { fog: 0x2a3654, bg: 0x141a2a, near: 30, far: 104, sky: 0xf4f6ff, ground: 0xb09c70, hemi: 1.5, sun: 0xffe9c0, sunI: 1.25 },
     area: 'Dawnspire',
     hint: (V) => `${V.name}: the seat of the Holy Juggernaut, lord of the Holy Knights. For hunters of level ${V.level} and up. Walk into the gate to enter.`,
@@ -33,7 +30,7 @@ const LOOK = {
   },
   hellthrone: {
     lamp: 0xff6a1a, warm: 0xffa040, ward: 0xff3a1a, wardOpen: 0xb887ff,
-    stone: 0x34343d, back: 0x17171d, brick: TILE.DARK_STONE, wallTop: TILE.BASALT,
+    stone: 0x34343d,
     mood: { fog: 0x1c0b0c, bg: 0x0c0507, near: 26, far: 92, sky: 0xd8c0d0, ground: 0xa04a28, hemi: 1.6, sun: 0xffb48a, sunI: 1.15 },
     area: 'Hellspire',
     hint: (V) => `${V.name}: the seat of the Shadow King, lord of the Demon Knights. For hunters of level ${V.level} and up. Walk into the gate to enter.`,
@@ -260,6 +257,11 @@ function buildThroneHall(world, V) {
       const whole = Math.hypot(b[0] - a[0], b[1] - a[1]) < 6;
       runBays(...a, ...b, whole ? () => (k % 2 ? 'cloth' : 'window') : picks[V.hallAt(OX + mx, OZ + mz)?.id] || null, 0.3);
     });
+    // A post on every outer corner, where the mouldings of two bays meet.
+    for (let z = 1; z < D; z++) for (let x = 1; x < W; x++) {
+      const rooms = isRoom(x, z) + isRoom(x - 1, z) + isRoom(x, z - 1) + isRoom(x - 1, z - 1);
+      if (rooms === 3 && !nearSlant(x, z)) bay('corner', tallAt(z), 0, x, z, 0, 1);
+    }
     // What hangs over the throne: the rose window, or the skull.
     const wallH = 20;
     const greatW = holy ? 11 : 12;
@@ -268,7 +270,8 @@ function buildThroneHall(world, V) {
     const tone = new THREE.Color();
     for (const [key, list] of bays) {
       const [, variant, h, cells] = key.split('|');
-      const parts = P.bay(variant, Math.round(Number(h) * 5), Number(cells));
+      const units = Math.round(Number(h) * 5);
+      const parts = variant === 'corner' ? P.corner(units) : P.bay(variant, units, Number(cells));
       for (const p of parts) {
         const mesh = new THREE.InstancedMesh(p.geo, wallMats[p.kind], list.length);
         const m = new THREE.Matrix4();
@@ -310,40 +313,14 @@ function buildThroneHall(world, V) {
       group.add(mesh);
     }
 
-    /* ------------------------------ the ground and the mass of the keep ------------------------------ */
-    const n = W * D;
-    const land = { H: new Float32Array(n), zone: new Uint8Array(n), top: new Uint8Array(n), tint: new Float32Array(n * 3), pathMask: new Float32Array(n), slope: new Float32Array(n), forest: new Float32Array(n) };
+    /* ------------------------------ the mass of the keep ------------------------------ */
     const reach = reachOf(room, W, D, 9);
-    const stone = lin(L.stone);
-    const back = lin(L.back);
-    for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
-      const i = z * W + x;
-      const v = vnoise(x * 0.3, z * 0.3, 31) * 0.16 + hash2(x, z, 32) * 0.08;
-      if (room[i]) {
-        const sunk = V.inChannel(x + 0.5, z + 0.5);
-        land.H[i] = sunk ? FLOOR - 1.2 : FLOOR;
-        setStone(land, i, L.brick, stone.map((c) => c * (0.7 + v)));
-        continue;
-      }
-      // The bays stand in the first two cells of the wall; behind them is the keep's own mass, falling off into the dark.
-      const r = reach[i];
-      const fade = Math.max(0, 1 - Math.max(0, r - 3) / 5);
-      land.H[i] = r <= 2 && z < D - 1 ? FLOOR - 0.05 : FLOOR + tallAt(z) - (r > 5 ? 0.6 : 0);
-      setStone(land, i, r > 5 ? L.wallTop : L.brick, back.map((c, k) => (c + (stone[k] - c) * fade * 0.55) * (0.62 + fade * 0.3 + v)));
-    }
-    const ground = buildTerrainMeshes(land, cut.wrap(world.mats.terrain), { width: W, depth: D, ox: OX, oz: OZ, ...DEN_LAND });
-    ground.name = `${V.kind}-land`;
-    group.add(ground);
-    // Stone behind the bays, up to the mass: the top of the wall between the two.
-    const caps = wallCaps({ V, reach, tallAt, stone, L });
-    caps.material = cut.wrap(caps.material);
-    group.add(caps);
+    group.add(keepMass({ V, holy, room, reach, tallAt, trim: (m) => cut.trim(m) }));
     const mass = [];
     for (let z = 0; z < D - 1; z++) for (let x = 0; x < W; x++) if (reach[z * W + x] >= 1 && reach[z * W + x] <= 9 && !room[z * W + x]) mass.push([OX + x, OZ + z, FLOOR + tallAt(z)]);
-    const section = cut.section(mass, (x, z) => {
-      const k = (reach[(z - OZ) * W + (x - OX)] <= 2 ? 0.42 : 0.2) + hash2(x, z, 8) * 0.05;
-      return stone.map((c) => c * k);
-    });
+    const stone = lin(L.stone);
+    const section = cut.section(mass, (x, z) => stone.map((c) => c * (reach[(z - OZ) * W + (x - OX)] <= 2 ? 0.55 : 0.32)));
+    rubble(section.material);
     section.name = `${V.kind}-section`;
     group.add(section);
 
@@ -495,31 +472,95 @@ function buildThroneHall(world, V) {
   };
 }
 
-/** The tops of the walls between the bays' own parapets and the keep's mass behind them: one flat sheet of stone. */
-function wallCaps({ V, reach, tallAt, stone }) {
-  const pos = [];
-  const col = [];
-  const idx = [];
-  for (let z = 0; z < V.d; z++) for (let x = 0; x < V.w; x++) {
-    const r = reach[z * V.w + x];
-    if (r < 1 || r > 2) continue;
-    const y = V.floor + tallAt(z) - 0.02;
-    const b = pos.length / 3;
-    const k = 0.5 + hash2(x, z, 7) * 0.12;
-    for (const [dx, dz] of [[0, 0], [0, 1], [1, 1], [1, 0]]) {
-      pos.push(V.ox + x + dx, y, V.oz + z + dz);
-      col.push(stone[0] * k, stone[1] * k, stone[2] * k);
+/** What the thick walls are filled with, seen where they are cut for the camera: broken stones in mortar. */
+function rubble(material) {
+  const before = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    before(shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${NOISE_GLSL}\nvoid main() {`).replace('#include <color_fragment>', `#include <color_fragment>
+      vec2 fill_ = plates(vCut.xz * 1.9 + (vec2(vn(vCut.xz * 2.3), vn(vCut.xz * 2.3 + 7.0)) - 0.5) * 0.5);
+      diffuseColor.rgb *= mix(0.55, 0.82 + fill_.y * 0.4 + 0.1 * vn(vCut.xz * 9.0), smoothstep(0.03, 0.03 + fwidth(fill_.x) * 1.5 + 0.05, fill_.x));`);
+  };
+  material.customProgramCacheKey = () => 'throne-rubble';
+}
+
+/**
+ * The keep's own stone behind the bays: its courses and the flags on its top, drawn by the shader, falling off into the
+ * dark away from the halls; and the sides and beds of the sunk channels.
+ */
+function keepMass({ V, holy, room, reach, tallAt, trim }) {
+  const { w: W, d: D, ox: OX, oz: OZ, floor: FLOOR } = V;
+  const list = { pos: [], nor: [], bed: [], side: [], idx: [] };
+  const near = (r) => Math.max(0, 1 - Math.max(0, r - 3) / 5);
+  const quad = (pts, n, light) => {
+    const b = list.pos.length / 3;
+    for (const p of pts) {
+      list.pos.push(OX + p[0], p[1], OZ + p[2]);
+      list.nor.push(...n);
+      list.bed.push(light);
+      list.side.push(...n);
     }
-    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    list.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  };
+  const sunk = (x, z) => room[z * W + x] && V.inChannel(x + 0.5, z + 0.5);
+  /** The top of a cell's stone. The two cells the bays stand in are hollow but for the flags over them. */
+  const topOf = (x, z) => {
+    if (x < 0 || z < 0 || x >= W || z >= D) return FLOOR;
+    const r = reach[z * W + x];
+    if (sunk(x, z)) return FLOOR - 1.2;
+    return r > 2 || (r && z === D - 1) ? FLOOR + tallAt(z) : FLOOR;
+  };
+  /** The faces on one side of the plan's lines, each run of like cells as one. */
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const [lines, along] = dx ? [W, D] : [D, W];
+    for (let c = 0; c < lines; c++) {
+      let run = null;
+      for (let t = 0; t <= along; t++) {
+        const [x, z] = dx ? [c, t] : [t, c];
+        const y1 = t < along ? topOf(x, z) : 0;
+        const y0 = t < along ? topOf(x + dx, z + dz) : 0;
+        const light = t < along && y1 > y0 ? near(reach[z * W + x]) : 0;
+        if (run && (y1 !== run.y1 || y0 !== run.y0 || light !== run.light)) {
+          const e = c + (dx + dz > 0 ? 1 : 0);
+          const [a, b] = dx > 0 || dz < 0 ? [t, run.t] : [run.t, t];
+          const at = (q, y) => (dx ? [e, y, q] : [q, y, e]);
+          quad([at(a, run.y0), at(b, run.y0), at(b, run.y1), at(a, run.y1)], [dx, 0, dz], run.light);
+          run = null;
+        }
+        if (!run && y1 > y0) run = { t, y0, y1, light };
+      }
+    }
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  geo.computeBoundingSphere();
-  const mesh = new THREE.Mesh(geo, toonMaterial({ vertexColors: true }));
-  mesh.name = `${V.kind}-caps`;
+  for (let z = 0; z < D; z++) {
+    let from = 0;
+    const kind = (x) => (x >= W ? -2 : sunk(x, z) ? -1 : reach[z * W + x]);
+    for (let x = 1; x <= W; x++) if (kind(x) !== kind(from)) {
+      const k = kind(from);
+      if (k) {
+        const y = k < 0 ? FLOOR - 1.2 : FLOOR + tallAt(z) - 0.02 - (k > 5 ? 0.6 : 0);
+        quad([[from, y, z], [from, y, z + 1], [x, y, z + 1], [x, y, z]], [0, 1, 0], k < 0 ? 0.4 : near(k));
+      }
+      from = x;
+    }
+  }
+  const material = trim(landMaterial({
+    key: `throne-${V.kind}`, walls: true, ox: OX, oz: OZ,
+    body: `
+      // Courses of ashlar up the walls, broad flags along their tops.
+      bool flat_ = side.y > 0.5; vec2 q = flat_ ? p : vec2(abs(side.x) > 0.5 ? p.y : p.x, w.y - ${FLOOR.toFixed(1)});
+      vec2 s = flat_ ? vec2(1.5, 1.0) : vec2(1.36, 0.72); float row = floor(q.y / s.y); float u = q.x / s.x + fract(row * 0.5) + h21(vec2(row, 3.0)) * 0.3;
+      vec2 id = vec2(floor(u), row); vec2 f = vec2(fract(u) * s.x, fract(q.y / s.y) * s.y); float d = min(min(f.x, s.x - f.x), min(f.y, s.y - f.y));
+      float luck = h21(id + 7.0); float cloud = vn(q * 0.7 + luck * 30.0) * 0.6 + vn(q * 3.1) * 0.4; float grit = vn(q * 23.0);
+      col = mix(${holy ? 'rgb(196.0, 191.0, 182.0), rgb(222.0, 217.0, 206.0)' : 'rgb(38.0, 38.0, 46.0), rgb(58.0, 58.0, 68.0)'}, luck * 0.6 + cloud * 0.4) * (0.95 + 0.08 * (grit - 0.5));
+      ${holy ? 'col = mix(col, rgb(154.0, 162.0, 184.0), smoothstep(0.05, 0.0, abs(vn(q * 0.9 + luck * 9.0) + 0.4 * vn(q * 2.7) - 0.7)) * 0.4);' : 'float hair = plates(q * 0.6 + 4.0).x; col *= 1.0 - within(hair - 0.012) * 0.5;'}
+      col *= 1.0 + 0.1 * within(d - 0.045); float joint = within(d - 0.014 - 0.008 * grit); col = mix(col, ${holy ? 'rgb(128.0, 124.0, 118.0)' : 'rgb(17.0, 17.0, 21.0)'}, joint);
+      relief = smoothstep(0.0, 0.05, d) * 0.03 + luck * 0.01;
+      // Away from the halls it goes into the dark.
+      col *= mix(0.4, ${holy ? '0.8' : '0.95'}, bed);`,
+  }));
+  const [mesh] = landMeshes([list], `${V.kind}-land`, material, { walls: true });
+  mesh.castShadow = false;
+  mesh.geometry.computeBoundingSphere();
   return mesh;
 }
 
@@ -581,34 +622,42 @@ function wardMaterial(holy, time) {
       varying vec2 vUv; uniform float uTime; uniform float uShut;
       ${NOISE_GLSL}
       void main(){
-        vec2 q = floor(vUv * vec2(75.0, 72.0)) / vec2(75.0, 72.0);
-        vec2 m = q * vec2(9.4, 9.0);
+        // Metres from the middle of the sill, and the size of a pixel.
+        vec2 m = vec2((vUv.x - 0.5) * 9.4, vUv.y * 9.0); float aa = max(length(dFdx(m)), length(dFdy(m))) * 0.8;
         ${holy ? `
-        float shaft = vn(vec2(m.x * 1.7 + sin(uTime * 0.3) * 0.4, uTime * 0.25));
-        float rise = vn(vec2(m.x * 2.6, m.y * 0.9 - uTime * 0.9));
+        float shaft = vn(vec2(m.x * 1.7 + sin(uTime * 0.3) * 0.4 + m.y * 0.12, uTime * 0.25));
+        float rise = vn(vec2(m.x * 2.6, m.y * 0.9 - uTime * 0.9)) * 0.6 + vn(vec2(m.x * 6.0, m.y * 1.7 - uTime * 1.5)) * 0.4;
         vec3 col = mix(vec3(0.2, 0.42, 0.95), vec3(0.85, 0.93, 1.0), shaft * 0.7 + rise * 0.3);
-        // Gold crosses climb through the light.
-        vec2 g = vec2(m.x / 1.56, (m.y - uTime * 0.5) / 2.0); vec2 id = floor(g); vec2 f = (fract(g) - 0.5) * vec2(1.56, 2.0);
-        float sign = max(step(abs(f.x), 0.09) * step(abs(f.y), 0.55), step(abs(f.y - 0.17), 0.09) * step(abs(f.x), 0.34));
-        col = mix(col, vec3(1.0, 0.82, 0.36), sign * step(0.4, h21(id)));
-        float a = 0.36 + shaft * 0.3 + rise * 0.12 + sign * 0.35 * step(0.4, h21(id));
-        float foot = smoothstep(0.14, 0.0, vUv.y);
+        // Gold crosses climb through the light, each arm widening to its end.
+        vec2 g = vec2(m.x / 1.56 + 0.5, (m.y - uTime * 0.5) / 2.0); vec2 id = floor(g); vec2 f = (fract(g) - 0.5) * vec2(1.56, 2.0);
+        float luck = h21(id); f.y += (luck - 0.5) * 0.5; vec2 e = abs(f - vec2(0.0, 0.14));
+        float cross_ = min(max(e.x - 0.055 - 0.13 * max(0.0, f.y < 0.14 ? e.y * 0.6 : e.y), max(f.y - 0.5, -0.62 - f.y)), max(e.y - 0.055 - 0.16 * e.x, e.x - 0.36));
+        float on = step(0.4, luck); float sign_ = clamp(0.5 - cross_ / aa, 0.0, 1.0) * on; float halo = smoothstep(0.3, 0.0, cross_) * on;
+        col = mix(col, vec3(1.0, 0.86, 0.5), halo * 0.35); col = mix(col, mix(vec3(0.98, 0.72, 0.24), vec3(1.0, 0.92, 0.62), smoothstep(-0.01, -0.06, cross_)), sign_);
+        // Motes of light rise with them.
+        vec2 mg = vec2(m.x * 1.9, m.y * 1.3 - uTime * 1.1); vec2 mi = floor(mg); vec2 mf = (fract(mg) - 0.5 - (vec2(h21(mi + 4.0), h21(mi + 8.0)) - 0.5) * 0.7) / vec2(1.9, 1.3);
+        float mote = smoothstep(0.045, 0.01, length(mf)) * step(0.6, h21(mi)); col = mix(col, vec3(1.0, 0.97, 0.85), mote);
+        float a = max(0.34 + shaft * 0.3 + rise * 0.12 + sign_ * 0.45 + halo * 0.1, mote * 0.9);
+        float foot = smoothstep(1.3, 0.0, m.y + vn(vec2(m.x * 2.2, uTime * 0.7)) * 0.5);
         col = mix(col, vec3(1.0, 0.92, 0.65), foot * 0.8); a = max(a, foot * 0.9);` : `
-        float f1 = vn(vec2(m.x * 1.1, m.y * 0.7 - uTime * 1.6));
-        float f2 = vn(vec2(m.x * 2.7 + 9.0, m.y * 1.5 - uTime * 2.6));
-        float heat = f1 * 0.65 + f2 * 0.45 - vUv.y * 0.42;
-        vec3 col = mix(vec3(0.12, 0.01, 0.02), vec3(0.95, 0.2, 0.03), smoothstep(0.2, 0.5, heat));
-        col = mix(col, vec3(1.0, 0.72, 0.2), smoothstep(0.5, 0.72, heat));
+        // Tongues of fire, each drawn up into a point and let go.
+        vec2 sway = vec2((vn(vec2(m.x * 0.9, m.y * 0.8 - uTime * 1.3)) - 0.5) * 0.9, 0.0); vec2 h = m + sway * (0.3 + m.y * 0.12);
+        float f1 = vn(vec2(h.x * 1.2, h.y * 0.55 - uTime * 1.6)); float f2 = vn(vec2(h.x * 3.1 + 9.0, h.y * 1.1 - uTime * 2.6)); float f3 = vn(vec2(h.x * 7.0 + 3.0, h.y * 2.4 - uTime * 3.7));
+        float heat = f1 * 0.62 + f2 * 0.34 + f3 * 0.14 - vUv.y * 0.42;
+        vec3 col = mix(vec3(0.12, 0.01, 0.02), vec3(0.95, 0.2, 0.03), smoothstep(0.2, 0.48, heat));
+        col = mix(col, vec3(1.0, 0.56, 0.1), smoothstep(0.46, 0.6, heat)); col = mix(col, vec3(1.0, 0.84, 0.42), smoothstep(0.62, 0.78, heat));
         float a = 0.62 + smoothstep(0.15, 0.5, heat) * 0.34;
-        // Black iron bars with barbs, standing in the fire.
-        float bx = abs(fract(m.x / 1.17) - 0.5) * 1.17; float barb = step(abs(fract(m.y / 1.5) - 0.5) * 1.5, 0.13);
-        float bar = max(step(bx, 0.11), barb * step(bx, 0.3));
-        col = mix(col, vec3(0.035, 0.03, 0.045), bar); a = max(a, bar);`}
+        // Black iron bars standing in the fire, barbed, bound across by two rails; their near edge takes the light.
+        float bx = m.x - floor(m.x / 1.17 + 0.5) * 1.17; float by = m.y - (floor(m.y / 1.5) + 0.5) * 1.5;
+        float barb = max(abs(bx) * 0.62 + abs(by) - 0.2, abs(by) - 0.15); float rail = min(abs(m.y - 0.7), abs(m.y - 5.4)) - 0.1;
+        float iron = min(min(abs(bx) - 0.085, barb), rail); float stud = length(vec2(bx, min(abs(m.y - 0.7), abs(m.y - 5.4)))) - 0.13;
+        float bar = clamp(0.5 - min(iron, stud) / aa, 0.0, 1.0); float edge = smoothstep(-0.045, 0.0, min(iron, stud));
+        col = mix(col, vec3(0.03, 0.026, 0.04) + vec3(0.5, 0.12, 0.03) * edge * (0.3 + heat) + 0.05 * smoothstep(-0.02, -0.06, stud), bar); a = max(a, bar);`}
         // As it falls away it sinks into the floor.
         float gone = smoothstep(uShut * 1.25 - 0.25, uShut * 1.25, vUv.y);
         // Under the arch, not over it.
-        float hx = abs(vUv.x - 0.5) * 9.4; float over = max(0.0, vUv.y * 9.0 - 5.4) / 3.2;
-        float arch = step(hx, 4.6 * (1.0 - over * over * 0.9) * sqrt(max(0.0, 1.0 - over * 0.55)));
+        float over = min(1.0, max(0.0, m.y - 5.4) / 3.2);
+        float arch = step(abs(m.x), 4.6 * (1.0 - over * over * 0.9) * sqrt(max(0.0, 1.0 - over * 0.55)));
         gl_FragColor = vec4(col, a * (1.0 - gone) * arch);
       }`,
   });
