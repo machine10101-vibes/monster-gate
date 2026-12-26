@@ -52,8 +52,8 @@ reads only an average. This was drawn with a software renderer, so frame rate on
 - In the running game (guest, Chromium): character screen, standing, running, attack, evade, hurt flash, stealth, portrait
   and bag, close up and from the play camera. 13 changes of suit left the counts of geometries and textures as they were.
 - All 418 cards were looked at beside their old pictures.
-- Not checked by hand: two hunters online together (they are built by the same code), the forge and trade windows (their
-  pictures come from the same `snapshot` as the cards).
+- Other hunters standing beside the player (`RemoteHunter`, placed by script), the forge and the inspect window: right, with
+  no errors. Not checked: two real clients signed in together, and frame rate on a real graphics card.
 
 ## Failures
 
@@ -97,5 +97,12 @@ All on 2026-12-26, task "armour visuals".
 
 ## Release status
 
-On `claude/keen-carson-jbv6v4`. Not merged, not published. The cards on the checklist are marked done with a note that says
-so.
+- Client only: no file under `server/`, `src/data/` or `supabase/` changed. World 1 was not deployed, and there is no
+  migration and no edge function.
+- 2026-12-26: main merged in twice (#944 to #949, then #948 and #950), no text conflicts.
+- Pull request 951, checks passed (test-and-build, verify), squash merged as `9dfc673735a8a3f9a2a0b36eaf65c725c763b8ec`.
+- Build and publish GitHub Pages for that commit: success. `monstergate.online/version.json` answers `9dfc673`. The live
+  scripts hold the armour shader, and the live front page draws with no page or shader error.
+- World 1 production verification for that commit: success (client, live server and persistence tests, and the production
+  build). World 1 answers `/healthz`.
+- Checklist: all 418 cards are "done", with their new pictures and this pull request's number.
