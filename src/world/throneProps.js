@@ -1,5 +1,5 @@
 import { VoxelModel, hash3, jitter, shade } from '../engine/voxel.js';
-import { greedyBuild } from './jungleModels.js';
+import { greedyBuild } from '../engine/greedyMesh.js';
 import { KS, archHalf, cone, cyl, masonry, ringV, windowZ } from './keepKit.js';
 import { GLASS, MARBLE, MARBLE_MORTAR, crossRelief, finial, glassAt, goldAt } from './holyCastle.js';
 import { BLACK_MORTAR, BLACK_STONE, FANG, LAVA, crack, ironAt, lavaAt, obsAt, skullRelief, spike } from './demonFortress.js';

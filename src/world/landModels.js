@@ -1,6 +1,6 @@
-import * as THREE from 'three';
 import { VoxelModel, RNG, hash2, hash3, jitter, mix, shade, valueNoise } from '../engine/voxel.js';
 import { bundle } from './models.js';
+import { PX, Sprout, fade } from './plantKit.js';
 import { fieldRock } from './rockSculpt.js';
 
 /**
@@ -13,93 +13,49 @@ import { fieldRock } from './rockSculpt.js';
  */
 
 const J = (c, x, y, z, s = 0, a = 0.07) => jitter(c, a, hash3(x, y, z, s));
-const linear = new THREE.Color();
-const lin = (hex) => {
-  linear.setHex(hex);
-  return [linear.r, linear.g, linear.b];
-};
-
-/** Collects boxes into one coloured geometry. Sides are shaded a little darker than tops, feet darker than heads. */
-class Boxes {
-  constructor() {
-    this.p = [];
-    this.n = [];
-    this.c = [];
-    this.i = [];
-  }
-
-  /** A box centred on (x, z) from y0 to y1, `w` by `d`, turned by `yaw` and leaning (lx, lz) at its top. */
-  add(x, z, y0, y1, w, d, color, { yaw = 0, lx = 0, lz = 0, foot = 0.62, cap = true } = {}) {
-    const [r, g, b] = lin(color);
-    const co = Math.cos(yaw);
-    const si = Math.sin(yaw);
-    const at = (sx, sz, top) => {
-      const px = (sx * w) / 2;
-      const pz = (sz * d) / 2;
-      return [x + px * co + pz * si + (top ? lx : 0), top ? y1 : y0, z - px * si + pz * co + (top ? lz : 0)];
-    };
-    const face = (corners, n, tones) => {
-      const base = this.p.length / 3;
-      for (let k = 0; k < 4; k++) {
-        this.p.push(...corners[k]);
-        this.n.push(...n);
-        this.c.push(r * tones[k], g * tones[k], b * tones[k]);
-      }
-      this.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    };
-    const side = (a, bb, n) => face([at(...a, false), at(...bb, false), at(...bb, true), at(...a, true)], n, [foot, foot, 1, 1]);
-    side([-1, 1], [1, 1], [si, 0, co]);
-    side([1, -1], [-1, -1], [-si, 0, -co]);
-    side([1, 1], [1, -1], [co, 0, -si]);
-    side([-1, -1], [-1, 1], [-co, 0, si]);
-    if (cap) face([at(-1, 1, true), at(1, 1, true), at(1, -1, true), at(-1, -1, true)], [0, 1, 0], [1.08, 1.08, 1.08, 1.08]);
-    return this;
-  }
-
-  part(kind = 'solid') {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
-    g.setIndex(this.i);
-    g.computeBoundingSphere();
-    g.computeBoundingBox();
-    return { geo: g, kind };
-  }
-}
-
 /* ------------------------------------------------ flowers ------------------------------------------------ */
 
-const PX = 0.0625;
-
-/** How each flower is built: its stem's height, how many stand in a clump, its head and its colours. */
+/**
+ * How each flower is built: its stem's height, how many stand in a clump, its head and its colours. `petals`, `long` and
+ * `wide` (texels) shape an open flower; `leaves` is the shape of the leaves at its foot: `strap`, `broad`, `fine` or `grey`.
+ */
 export const FLOWERS = {
-  poppy: { form: 'cup', h: [0.34, 0.58], n: 8, head: [0xe23a26, 0xd42c20, 0xf0502c], heart: 0x2a1a1c, leaf: 0x5f9a48 },
-  daisy: { form: 'daisy', h: [0.26, 0.46], n: 9, head: [0xf6f3e6, 0xfffaf0], heart: 0xf2b928, leaf: 0x57953f },
-  buttercup: { form: 'cup', h: [0.2, 0.4], n: 11, head: [0xf8cf2c, 0xffdf4a, 0xf0bc1c], heart: 0xd99a12, leaf: 0x5c9c3c },
-  goldenrod: { form: 'spike', h: [0.5, 0.82], n: 7, head: [0xf0b522, 0xe2a018, 0xffce44], heart: 0xffce44, leaf: 0x5f8f3a },
-  cornflower: { form: 'daisy', h: [0.32, 0.56], n: 9, head: [0x4a6be8, 0x3b58d2, 0x6a88f6], heart: 0x2b2f86, leaf: 0x6d9a62 },
-  foxglove: { form: 'spike', h: [0.62, 1.02], n: 5, head: [0xc65aa8, 0xd878bc, 0xb0468e], heart: 0xf0c8e2, leaf: 0x4c8a44 },
-  lupin: { form: 'spike', h: [0.48, 0.8], n: 6, head: [0x6c56c8, 0x8a70e0, 0x5644ac], heart: 0xd8c8f8, leaf: 0x58964a },
-  bluebell: { form: 'bell', h: [0.28, 0.46], n: 10, head: [0x5566d8, 0x6e7eea, 0x4452b8], heart: 0x9aa8f8, leaf: 0x3f8a46 },
-  ramsons: { form: 'puff', h: [0.24, 0.38], n: 9, head: [0xf2f6ee, 0xe4ecdc], heart: 0xffffff, leaf: 0x3f8f42 },
-  thrift: { form: 'puff', h: [0.16, 0.3], n: 11, head: [0xf08cb4, 0xe474a0, 0xf8a8c8], heart: 0xffc4da, leaf: 0x5c8c58 },
-  heather: { form: 'spike', h: [0.26, 0.42], n: 10, head: [0xa85aa8, 0xb870b4, 0x8c468e], heart: 0xd49ad0, leaf: 0x4e6e40 },
-  lantana: { form: 'puff', h: [0.28, 0.5], n: 8, head: [0xff8a2c, 0xf8602c, 0xffb43c], heart: 0xffd85c, leaf: 0x2f8a3c },
-  gentian: { form: 'cup', h: [0.14, 0.26], n: 11, head: [0x3c5ce0, 0x2f48c0, 0x5c7cf4], heart: 0xe8f0ff, leaf: 0x5a8c62 },
-  moonstar: { form: 'daisy', h: [0.26, 0.46], n: 8, head: [0xdfe8fa, 0xc8d6f4], heart: 0x9ab4f0, leaf: 0x4e8e68 },
+  poppy: { form: 'cup', h: [0.34, 0.58], n: 8, petals: 5, long: 2.3, wide: 2.3, open: 0.95, head: [0xe23a26, 0xd42c20, 0xf0502c], heart: 0x2a1a1c, leaf: 0x5f9a48, leaves: 'fine' },
+  daisy: { form: 'daisy', h: [0.26, 0.46], n: 9, petals: 8, long: 2, wide: 0.95, head: [0xf6f3e6, 0xfffaf0], heart: 0xf2b928, leaf: 0x57953f, leaves: 'broad' },
+  buttercup: { form: 'cup', h: [0.2, 0.4], n: 11, petals: 5, long: 2.1, wide: 1.9, open: 0.8, head: [0xf8cf2c, 0xffdf4a, 0xf0bc1c], heart: 0xd99a12, leaf: 0x5c9c3c, leaves: 'fine' },
+  goldenrod: { form: 'plume', h: [0.5, 0.82], n: 7, head: [0xf0b522, 0xe2a018, 0xffce44], heart: 0xffce44, leaf: 0x5f8f3a, leaves: 'strap' },
+  cornflower: { form: 'daisy', h: [0.32, 0.56], n: 9, petals: 8, long: 2, wide: 1.15, head: [0x4a6be8, 0x3b58d2, 0x6a88f6], heart: 0x2b2f86, leaf: 0x6d9a62, leaves: 'grey' },
+  foxglove: { form: 'bells', h: [0.62, 1.02], n: 5, head: [0xc65aa8, 0xd878bc, 0xb0468e], heart: 0xf0c8e2, leaf: 0x4c8a44, leaves: 'broad' },
+  lupin: { form: 'spire', h: [0.48, 0.8], n: 6, head: [0x6c56c8, 0x8a70e0, 0x5644ac], heart: 0xd8c8f8, leaf: 0x58964a, leaves: 'palm' },
+  bluebell: { form: 'nod', h: [0.28, 0.46], n: 9, head: [0x5566d8, 0x6e7eea, 0x4452b8], heart: 0x9aa8f8, leaf: 0x3f8a46, leaves: 'strap' },
+  ramsons: { form: 'star', h: [0.24, 0.38], n: 8, head: [0xf2f6ee, 0xe4ecdc], heart: 0xffffff, leaf: 0x3f8f42, leaves: 'broad' },
+  thrift: { form: 'puff', h: [0.16, 0.3], n: 10, head: [0xf08cb4, 0xe474a0, 0xf8a8c8], heart: 0xffc4da, leaf: 0x5c8c58, leaves: 'fine' },
+  heather: { form: 'sprig', h: [0.26, 0.42], n: 9, head: [0xa85aa8, 0xb870b4, 0x8c468e], heart: 0xd49ad0, leaf: 0x4e6e40, leaves: 'fine' },
+  lantana: { form: 'puff', h: [0.28, 0.5], n: 9, head: [0xff8a2c, 0xf8602c, 0xffb43c], heart: 0xffd85c, leaf: 0x2f8a3c, leaves: 'broad' },
+  gentian: { form: 'cup', h: [0.14, 0.26], n: 11, petals: 5, long: 2.4, wide: 1.6, open: 0.9, head: [0x3c5ce0, 0x2f48c0, 0x5c7cf4], heart: 0xe8f0ff, leaf: 0x5a8c62, leaves: 'broad' },
+  moonstar: { form: 'daisy', h: [0.26, 0.46], n: 9, petals: 6, long: 2.4, wide: 1.1, head: [0xdfe8fa, 0xc8d6f4], heart: 0x9ab4f0, leaf: 0x4e8e68, leaves: 'strap' },
   // Casindora's own: the fen's marsh marigold and cotton grass, the high meadows' edelweiss, the desert's verbena.
-  kingcup: { form: 'cup', h: [0.18, 0.36], n: 9, head: [0xffc21c, 0xffd23e, 0xf2ae10], heart: 0xffe680, leaf: 0x2f7a34 },
-  cottongrass: { form: 'puff', h: [0.42, 0.74], n: 9, head: [0xf7f5ee, 0xffffff, 0xe8e4d8], heart: 0xffffff, leaf: 0x7c8a4c },
-  edelweiss: { form: 'daisy', h: [0.12, 0.24], n: 10, head: [0xf0f2ea, 0xdfe6dc], heart: 0xe6d27a, leaf: 0x8aa08a },
-  verbena: { form: 'puff', h: [0.1, 0.22], n: 11, head: [0xd84fa8, 0xc23c96, 0xec7cc4], heart: 0xf8c8e8, leaf: 0x7c8a56 },
+  kingcup: { form: 'cup', h: [0.18, 0.36], n: 9, petals: 6, long: 2.3, wide: 2.1, open: 0.7, head: [0xffc21c, 0xffd23e, 0xf2ae10], heart: 0xffe680, leaf: 0x2f7a34, leaves: 'broad' },
+  cottongrass: { form: 'tuft', h: [0.42, 0.74], n: 9, head: [0xf7f5ee, 0xffffff, 0xe8e4d8], heart: 0xffffff, leaf: 0x7c8a4c, leaves: 'strap' },
+  edelweiss: { form: 'daisy', h: [0.12, 0.24], n: 9, petals: 7, long: 2, wide: 1, head: [0xf0f2ea, 0xdfe6dc], heart: 0xe6d27a, leaf: 0x8aa08a, leaves: 'grey' },
+  verbena: { form: 'puff', h: [0.1, 0.22], n: 10, head: [0xd84fa8, 0xc23c96, 0xec7cc4], heart: 0xf8c8e8, leaf: 0x7c8a56, leaves: 'fine' },
 };
 
-/** A clump of one flower, about a metre and a third across. */
+/** The leaves at a flower's foot: [length, width in texels at each step, rise, droop]. */
+const FOOT = {
+  strap: [0.3, [0.9, 0.7], 1.25, 0.3],
+  broad: [0.24, [1.9, 1.6], 0.8, -0.1],
+  fine: [0.17, [0.8, 0.6], 1.0, 0.1],
+  grey: [0.2, [1.1, 0.7], 1.15, 0.5],
+  palm: [0.2, [1.5, 1.1], 0.75, -0.2],
+};
+
+/** A clump of one flower, about a metre and a third across: some full out, some half open, all leaning their own way. */
 export function buildFlowerClump(kind, seed) {
   const F = FLOWERS[kind];
   const rng = new RNG(seed * 131 + kind.length * 17 + 5);
-  const B = new Boxes();
+  const B = new Sprout();
+  const [ll, lw, lu, ld] = FOOT[F.leaves];
   for (let k = 0; k < F.n; k++) {
     const a = k * 2.399 + seed;
     const r = Math.sqrt((k + 0.4) / F.n) * 0.62;
@@ -110,37 +66,91 @@ export function buildFlowerClump(kind, seed) {
     const lx = rng.range(-0.06, 0.06);
     const lz = rng.range(-0.06, 0.06);
     const head = F.head[k % F.head.length];
-    B.add(x, z, -0.05, h, PX * 0.6, PX * 0.6, F.leaf, { yaw, lx, lz, foot: 0.5, cap: false });
-    // A leaf or two at the foot.
+    const next = F.head[(k + 1) % F.head.length];
+    B.add(x, z, -0.05, h, PX * 0.55, PX * 0.55, F.leaf, { yaw, lx, lz, foot: 0.5, cap: false });
+    // The leaves at the foot.
     const la = rng.range(0, 6.28);
-    B.add(x + Math.cos(la) * 0.05, z + Math.sin(la) * 0.05, -0.04, h * 0.42, PX * 1.3, PX * 0.35, shade(F.leaf, 0.9), { yaw: la, lx: Math.cos(la) * 0.08, lz: Math.sin(la) * 0.08, foot: 0.55 });
+    const lt = shade(F.leaf, k % 2 ? 0.92 : 1.06);
+    B.leaf({ at: [x, -0.02, z], yaw: la, up: lu, down: ld, len: ll * rng.range(0.85, 1.15), w: lw.map((v) => v * PX), color: (t) => shade(lt, 0.84 + t * 0.26) });
     const hx = x + lx;
     const hz = z + lz;
     const o = { yaw, foot: 0.8 };
+    const tilt = rng.range(0.05, 0.32);
     if (F.form === 'daisy') {
-      B.add(hx, hz, h, h + PX * 0.7, PX * 3.4, PX * 1.15, head, o);
-      B.add(hx, hz, h, h + PX * 0.7, PX * 1.15, PX * 3.4, head, o);
-      B.add(hx, hz, h + PX * 0.2, h + PX * 1.25, PX * 1.15, PX * 1.15, F.heart, o);
+      B.bloom(hx, h, hz, { petals: F.petals, len: PX * F.long, w: [PX * F.wide], color: head, heart: F.heart, up: k % 4 === 3 ? 0.8 : 0.22, down: k % 4 === 3 ? 0.8 : 0.08, yaw, tilt, hw: PX * 1.15, hh: PX * 0.75 });
     } else if (F.form === 'cup') {
-      B.add(hx, hz, h, h + PX * 1.7, PX * 2.5, PX * 2.5, head, { ...o, foot: 0.7 });
-      B.add(hx, hz, h + PX * 1.5, h + PX * 1.95, PX * 1.1, PX * 1.1, F.heart, o);
-    } else if (F.form === 'spike') {
-      const top = h + PX * 1.2;
-      const from = h * 0.42;
-      B.add(hx - lx * 0.4, hz - lz * 0.4, from, h * 0.74, PX * 2.3, PX * 2.3, shade(head, 0.92), { ...o, lx: lx * 0.2, lz: lz * 0.2, foot: 0.72 });
-      B.add(hx - lx * 0.2, hz - lz * 0.2, h * 0.72, top, PX * 1.45, PX * 1.45, F.head[(k + 1) % F.head.length], { ...o, yaw: yaw + 0.7 });
-    } else if (F.form === 'bell') {
-      // The stem nods and the bells hang along one side of it.
-      for (let q = 0; q < 3; q++) {
-        const s = 0.55 + q * 0.2;
-        B.add(x + lx * s + Math.cos(yaw) * PX * (0.7 + q * 0.5), z + lz * s - Math.sin(yaw) * PX * (0.7 + q * 0.5), h * s, h * s + PX * 1.7, PX * 1.35, PX * 1.35, F.head[(k + q) % F.head.length], { ...o, foot: 1.12 });
+      const open = F.open + (k % 3 === 2 ? 0.3 : 0);
+      B.bloom(hx, h - PX * 0.2, hz, { petals: F.petals, len: PX * F.long, w: [PX * F.wide], color: head, heart: null, up: open, down: open, yaw, tilt: tilt * 0.6 });
+      B.add(hx, hz, h - PX * 0.2, h + PX * 0.75, PX * 0.95, PX * 0.95, F.heart, o);
+    } else if (F.form === 'spire') {
+      // Whorls of florets, each turned across the last, pale at the lip and darker toward the tip.
+      const from = h * 0.4;
+      const top = h + PX * 1.6;
+      for (let q = 0; q < 5; q++) {
+        const t = q / 5;
+        const y = from + (top - from) * t;
+        const w = PX * (2.5 - t * 1.6);
+        B.add(x + lx * (0.4 + t * 0.6), z + lz * (0.4 + t * 0.6), y, y + ((top - from) / 5) * 0.86, w, w, q % 2 ? next : head, { yaw: yaw + q * 0.785, foot: q < 3 ? 1.18 : 0.86 });
       }
-    } else {
-      // A loose head of small florets, each on its own side of the stem.
+      B.leaf({ at: [x, h * 0.2, z], yaw: la + 2.6, up: 0.6, down: -0.2, len: 0.17, w: [PX * 1.4, PX * 0.9], color: F.leaf });
+    } else if (F.form === 'bells') {
+      // Foxglove: bells down one side of the stem, open below and closing to buds at the tip.
+      for (let q = 0; q < 6; q++) {
+        const t = q / 6;
+        const y = h * (0.4 + t * 0.58);
+        const s = PX * (1.75 - t * 0.95);
+        const side = yaw + (q % 2 ? 0.75 : -0.75);
+        B.add(x + lx * t + Math.cos(side) * s * 0.75, z + lz * t + Math.sin(side) * s * 0.75, y - s * 0.7, y + s * 0.55, s, s, q % 3 ? head : next, { yaw: -side, lx: -Math.cos(side) * s * 0.4, lz: -Math.sin(side) * s * 0.4, foot: 1.25 });
+      }
+      B.add(hx, hz, h - 0.01, h + PX * 1.1, PX * 0.6, PX * 0.6, mix(head, F.leaf, 0.5), o);
+      B.leaf({ at: [x, 0, z], yaw: la + 2.3, up: 0.7, down: -0.25, len: 0.26, w: [PX * 1.8, PX * 2, PX * 1.1], color: (t) => shade(F.leaf, 0.82 + t * 0.24) });
+    } else if (F.form === 'plume') {
+      // Goldenrod: sprays of tiny flowers that arch out from the top of the stem.
+      for (let q = 0; q < 4; q++) {
+        const y = h * (0.62 + q * 0.11);
+        B.leaf({ at: [x + lx * 0.7, y, z + lz * 0.7], yaw: yaw + q * 1.75, up: 0.95, down: -0.25, len: 0.23 - q * 0.03, w: [PX * 1.35, PX * 0.9], color: (t) => shade(q % 2 ? head : next, 0.9 + t * 0.2), dark: 0.82 });
+      }
+      B.add(hx, hz, h - 0.05, h + PX * 1.8, PX * 1.15, PX * 1.15, head, { ...o, yaw: yaw + 0.5 });
+    } else if (F.form === 'sprig') {
+      // Heather: a wiry stem beaded with bells, close-set, fading toward the tip.
+      for (let q = 0; q < 3; q++) {
+        const t = q / 3;
+        const y = h * (0.38 + t * 0.6);
+        B.add(x + lx * t, z + lz * t, y, y + h * 0.17, PX * (1.55 - t * 0.6), PX * (1.55 - t * 0.6), q === 2 ? F.heart : q ? next : head, { yaw: yaw + q * 0.785, foot: 0.78 });
+      }
+      B.add(hx + PX, hz, h * 0.5, h * 0.8, PX * 0.8, PX * 0.8, head, { yaw, lx: PX * 0.5, foot: 0.75, cap: false });
+    } else if (F.form === 'nod') {
+      // The stem nods and the bells hang along one side of it, flared at the mouth.
+      const dx = Math.cos(yaw);
+      const dz = -Math.sin(yaw);
+      B.leaf({ at: [hx, h - 0.01, hz], yaw: -yaw, up: 0.35, down: -0.7, len: 0.13, w: [PX * 0.5], color: F.leaf });
+      for (let q = 0; q < 3; q++) {
+        const px = hx + dx * PX * (0.5 + q * 0.85);
+        const pz = hz + dz * PX * (0.5 + q * 0.85);
+        const y = h - PX * (0.1 + q * q * 0.35);
+        const c = F.head[(k + q) % F.head.length];
+        B.add(px, pz, y - PX * 1.7, y, PX * 1.35, PX * 1.35, c, { yaw: yaw + q * 0.4, foot: 1.16 });
+      }
+    } else if (F.form === 'star') {
+      // Ramsons: a loose ball of six-pointed white stars, seen as a ring and one on top.
       for (let q = 0; q < 3; q++) {
         const fa = yaw + q * 2.09;
-        B.add(hx + Math.cos(fa) * PX * 0.95, hz + Math.sin(fa) * PX * 0.95, h - PX * (0.5 - q * 0.35), h + PX * (0.7 + q * 0.35), PX * 1.35, PX * 1.35, q ? head : F.heart, { yaw: fa, foot: 0.7 });
+        const px = hx + Math.cos(fa) * PX * 1.0;
+        const pz = hz + Math.sin(fa) * PX * 1.0;
+        for (let m = 0; m < 3; m++) B.leaf({ at: [px, h + PX * (0.1 + (q % 2) * 0.5), pz], yaw: fa + m * 2.09, up: 0.45, down: 0.45, len: PX * 1.15, w: [PX * 0.95], color: q ? head : F.heart, dark: 0.86 });
       }
+    } else if (F.form === 'tuft') {
+      // Cotton grass: silk that has blown to one side of the stem.
+      B.add(hx, hz, h - PX * 0.5, h + PX * 1.1, PX * 1.5, PX * 1.5, head, { yaw, lx: PX * 0.7, foot: 0.86 });
+      for (let q = 0; q < 3; q++) B.leaf({ at: [hx, h + PX * 0.3, hz], yaw: 0.5 + (q - 1) * 0.8, up: 0.25, down: -1.0, len: PX * 3, w: [PX * 1.3, PX * 0.8], color: (t) => shade(q % 2 ? head : F.heart, 0.94 + t * 0.06), dark: 0.88 });
+    } else {
+      // A dome of small florets, each on its own side of the stem, the youngest in the middle.
+      for (let q = 0; q < 3; q++) {
+        const fa = yaw + q * 2.094;
+        const c = q % 2 ? head : next;
+        B.add(hx + Math.cos(fa) * PX * 0.95, hz + Math.sin(fa) * PX * 0.95, h - PX * 0.45, h + PX * (0.6 + (q % 2) * 0.25), PX * 1.5, PX * 1.4, c, { yaw: fa + 0.4, foot: 0.7 });
+      }
+      B.add(hx, hz, h, h + PX * 1.15, PX * 1.25, PX * 1.25, F.heart, { yaw: yaw + 0.8, foot: 0.85 });
     }
   }
   return [B.part()];
@@ -151,7 +161,7 @@ export function buildFlowerClump(kind, seed) {
 /** Two metres of one row of a crop, running along x. */
 export function buildCropRow(kind, seed) {
   const rng = new RNG(seed * 71 + kind.length * 29);
-  const B = new Boxes();
+  const B = new Sprout();
   const L = 2;
   if (kind === 'barley' || kind === 'wheat') {
     const straw = kind === 'wheat' ? [0xd9a83c, 0xe6bb50, 0xc99632] : [0xb9b04c, 0xcfc262, 0xa8a244];
@@ -468,17 +478,35 @@ export function buildWoodLantern(seed) {
 
 /* ------------------------------------------------ rock, sand, ice, fire ------------------------------------------------ */
 
-/** Marram: a tall sheaf of dune grass bent by the wind. */
+/** Marram: a tussock of long blades that arch over on the side the wind blows, old straw at the foot and pale seed heads standing above. */
 export function buildDuneGrass(seed, tones = [0xb9a65a, 0xcfbd70, 0x9c9448]) {
   const rng = new RNG(seed * 37 + 3);
-  const B = new Boxes();
-  for (let k = 0; k < 16; k++) {
+  const B = new Sprout();
+  // The wind comes from one side: blades leaning into it stand up, those leaning with it lie over.
+  const wind = 0.5;
+  for (let k = 0; k < 30; k++) {
     const a = k * 2.399 + seed;
-    const r = Math.sqrt(k / 16) * 0.34;
-    const h = rng.range(0.36, 0.78);
-    const out = 0.12 + r * 0.5;
-    B.add(Math.cos(a) * r, Math.sin(a) * r, -0.05, h * 0.62, PX * 0.8, PX * 0.45, tones[k % 3], { yaw: a, lx: Math.cos(a) * out * 0.4 + 0.05, lz: Math.sin(a) * out * 0.4, foot: 0.5, cap: false });
-    B.add(Math.cos(a) * (r + out * 0.4) + 0.05, Math.sin(a) * (r + out * 0.4), h * 0.6, h, PX * 0.62, PX * 0.4, shade(tones[k % 3], 1.12), { yaw: a, lx: Math.cos(a) * out + 0.12, lz: Math.sin(a) * out, foot: 0.95, cap: false });
+    const r = Math.sqrt(k / 30) * 0.3;
+    const lee = Math.cos(a - wind);
+    const straw = k % 7 === 6;
+    const c = straw ? 0xcdb67c : tones[k % 3];
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    B.leaf({
+      at: [x, -0.04, z], yaw: a + (wind - a % 6.283) * 0.12, up: straw ? 0.6 : 1.5 - r * 1.3 - lee * 0.14, down: straw ? -0.4 : 0.85 - r * 3.2 - lee * 0.5, curve: 1.4, len: rng.range(0.62, 1.02) * (straw ? 0.6 : 1),
+      w: [PX * 0.8, PX * 0.84, PX * 0.6, PX * 0.16], color: fade(shade(c, 0.74), shade(c, 1.2)), under: k % 2 === 0,
+    });
+  }
+  for (let k = 0; k < 4; k++) {
+    const a = k * 1.7 + seed;
+    const h = rng.range(0.72, 0.98);
+    const x = Math.cos(a) * 0.1;
+    const z = Math.sin(a) * 0.1;
+    const lx = Math.cos(a) * 0.14 + Math.cos(wind) * 0.12;
+    const lz = Math.sin(a) * 0.14 + Math.sin(wind) * 0.12;
+    B.add(x, z, 0, h, PX * 0.24, PX * 0.24, shade(tones[1], 0.95), { yaw: a, lx, lz, cap: false });
+    // The seed head: a loose plume that nods downwind.
+    for (let q = 0; q < 2; q++) B.leaf({ at: [x + lx, h - 0.03, z + lz], yaw: wind + (q ? 0.5 : -0.4), up: 1.25 - q * 0.3, down: 0.1, len: 0.27 - q * 0.05, w: [PX * 0.5, PX * 0.8, PX * 0.3], color: fade(0xdcbc74, 0xf6e4aa), dark: 0.9, soft: 0.85 });
   }
   return [B.part()];
 }

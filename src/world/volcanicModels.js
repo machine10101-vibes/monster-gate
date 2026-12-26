@@ -1,5 +1,6 @@
 import { VoxelModel, RNG, hash3, jitter, mix, shade } from '../engine/voxel.js';
-import { bundle, J } from './models.js';
+import { bundle, smooth } from './models.js';
+import { Sprout, fade, join } from './plantKit.js';
 import * as K from './treeKit.js';
 import { fieldRock } from './rockSculpt.js';
 import { buildDrift } from './driftModel.js';
@@ -78,36 +79,77 @@ export function buildAshTree(seed) {
   const { L } = tree;
   // Embers: a seam of them up the trunk, and a live one on a twig end here and there.
   K.dress(L, (x, y, z) => (K.wy(L, y) < 3 && y > 1 && hash3(x >> 1, y >> 2, z >> 1, seed + 8) > 0.9 && hash3(x, y, z, seed + 9) > 0.45 ? (hash3(x, y, z, 3) > 0.5 ? 0xff5a14 : 0xff7a2a) : null), true);
-  tree.tips.forEach((p, i) => {
-    if (hash3(i, seed, 0, 12) > 0.6) K.put(L, p[0], p[1], p[2], 0xff7a2a, true);
+  // Charred twigs, some still burning at the point.
+  const G = new Sprout();
+  const S = K.twigs(tree.ends, rng, {
+    color: 0x3a322e, len: 0.72, r: 0.045,
+    bud: (p, i) => hash3(i, seed, 0, 12) > 0.9 && G.prism([p[0], p[1] - 0.05, p[2]], [0, 1, 0], 0.13, 0.035, i % 2 ? 0xff5a14 : 0xff8a2a, { sides: 4, turn: i, tip: 0xffe08a }),
   });
-  return bundle([K.entry(L)]);
+  return join([...smooth([K.entry(L)], 14), S.part(), G.part('glow')]);
 }
 
+/** A thorn bush: charred canes that arch over one another out of a knot of root, set with long pale-tipped thorns, a few ember berries still alight. */
 export function buildThornBush(seed) {
   const rng = new RNG(seed * 23 + 1);
-  const M = new VoxelModel(18, 14, 18);
-  for (let i = 0; i < 9; i++) {
-    const a = rng.range(0, Math.PI * 2);
-    const len = rng.range(4, 8);
-    const tx = 9 + Math.cos(a) * len;
-    const tz = 9 + Math.sin(a) * len;
-    const ty = rng.range(5, 12);
-    M.line(9, 1, 9, tx, ty, tz, (x, y, z) => charred(x, y, z, seed), 1);
-    if (rng.next() > 0.55) M.set(Math.round(tx), Math.round(ty), Math.round(tz), 0xd8341a, true);
+  const S = new Sprout();
+  const G = new Sprout();
+  S.add(0, 0, -0.05, 0.13, 0.32, 0.28, 0x2c241f, { yaw: seed, foot: 0.7 });
+  S.add(0.05, 0.04, 0.1, 0.21, 0.2, 0.2, 0x3a302a, { yaw: seed + 0.6, foot: 0.8 });
+  for (let i = 0; i < 10; i++) {
+    const a = i * 0.628 + rng.range(-0.25, 0.25);
+    const reach = rng.range(0.55, 1.02);
+    const h = rng.range(0.5, 1.25) * (i % 3 ? 0.8 : 1.1);
+    const pts = K.curve([Math.cos(a) * 0.06, 0.05, Math.sin(a) * 0.06], [Math.cos(a) * reach * 0.45, h * 1.5, Math.sin(a) * reach * 0.45], [Math.cos(a + 0.3) * reach, h * 0.72, Math.sin(a + 0.3) * reach], 5);
+    const tone = 0.9 + (i % 3) * 0.14;
+    for (let k = 0; k < 5; k++) {
+      const p = pts[k];
+      const q = pts[k + 1];
+      const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+      const len = Math.hypot(d[0], d[1], d[2]);
+      S.prism(p, d, len * 1.16, 0.052 * (1 - k * 0.13), shade(0x3a302b, tone), { sides: 4, shoulder: 0.86, neck: 0.85, turn: k, tip: 0x4a3e38, foot: 0.95 });
+      if (k > 0) {
+        for (let t = 0; t < 2; t++) {
+          const b = a + (t ? 1.4 : -1.4) + k * 0.7;
+          const m = [p[0] + d[0] * (0.25 + t * 0.45), p[1] + d[1] * (0.25 + t * 0.45), p[2] + d[2] * (0.25 + t * 0.45)];
+          S.prism(m, [Math.cos(b), 0.55 - t * 0.5, Math.sin(b)], 0.19 - k * 0.014, 0.026, 0x5a4a40, { sides: 3, shoulder: 0.2, tip: 0xc8b49a, foot: 0.85 });
+        }
+      }
+    }
+    if (i % 3 === 0) {
+      const e = pts[5];
+      for (let k = 0; k < 3; k++) G.add(e[0] + Math.cos(k * 2.1) * 0.04, e[2] + Math.sin(k * 2.1) * 0.04, e[1] - 0.05 + k * 0.03, e[1] + 0.03 + k * 0.03, 0.07, 0.07, [0xff5a1a, 0xd8341a, 0xffa030][k], { yaw: k, foot: 0.8 });
+    }
   }
-  return bundle([[M, 0.125, 9, 0, 9]]);
+  return [S.part(), G.part('glow')];
 }
 
+/** An ember bloom: a cinder-black stem and curled leaves with fire along their edges, and a cup of flame-shaped petals round a white-hot heart. */
 export function buildEmberBloom(seed) {
-  const M = new VoxelModel(8, 12, 8);
-  M.box(3, 0, 3, 4, 7, 4, (x, y, z) => charred(x, y, z, seed));
-  const cols = [0xff6a1a, 0xffb236, 0xe04a0a];
-  M.box(2, 7, 2, 5, 9, 5, cols[seed % 3], true);
-  M.set(3, 9, 3, 0xffe08a, true);
-  M.set(2, 5, 3, 0x3a2a22);
-  M.set(4, 4, 3, 0x3a2a22);
-  return bundle([[M, 0.125, 3.5, 0, 3.5]]);
+  const S = new Sprout();
+  const G = new Sprout();
+  const [lo, hi] = [[0xe04a0a, 0xffb236], [0xff6a1a, 0xffd86a], [0xc8320a, 0xff8a24]][seed % 3];
+  for (let i = 0; i < 3; i++) {
+    const a = seed * 1.3 + i * 2.2;
+    const h = [0.86, 0.6, 0.42][i];
+    const off = i ? 0.17 : 0;
+    const at = (t) => [Math.cos(a) * (off + t * t * 0.09), h * t, Math.sin(a) * (off + t * t * 0.09)];
+    S.stem([at(0), at(0.5), at(1)], 0.055, fade(0x201a17, 0x4a3830), { w1: 0.04 });
+    for (let k = 0; k < (i ? 2 : 4); k++) {
+      const b = a + 0.8 + k * 1.7;
+      const p = at(0.12 + k * 0.16);
+      const len = 0.27 - k * 0.03;
+      S.leaf({ at: p, yaw: b, up: 0.95, down: -0.75, len, w: [0.07, 0.1, 0.05], color: fade(0x2a2320, 0x5a463c), dark: 0.7 });
+      G.leaf({ at: [p[0], p[1] + 0.006, p[2]], yaw: b, up: 0.95, down: -0.75, len: len * 1.03, w: [0.012, 0.016, 0.014], color: 0xff7a24, under: false });
+    }
+    const top = at(1);
+    const l = [0.26, 0.19, 0.14][i];
+    if (i < 2) {
+      G.bloom(top[0], top[1], top[2], { petals: 5, len: l, w: [l * 0.42, l * 0.52, l * 0.18], color: (t) => mix(hi, lo, t), heart: null, up: 0.75, down: 1.25, yaw: a });
+      G.bloom(top[0], top[1], top[2], { petals: 5, len: l * 1.1, w: [l * 0.36, l * 0.4, l * 0.12], color: (t) => mix(lo, shade(lo, 0.7), t), heart: null, up: 0.35, down: 0.95, yaw: a + 0.63 });
+      G.prism([top[0], top[1], top[2]], [0, 1, 0], l * 0.85, l * 0.13, 0xffd060, { sides: 5, tip: 0xfff6d0 });
+    } else G.prism([top[0], top[1] - 0.03, top[2]], [0, 1, 0], l * 1.3, l * 0.32, lo, { sides: 5, shoulder: 0.4, neck: 1.1, tip: hi });
+  }
+  return [S.part(), G.part('glow')];
 }
 
 /* ---------------------------- stone and glass ---------------------------- */

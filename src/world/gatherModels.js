@@ -1,6 +1,6 @@
 import { finfish } from './fishModels.js';
 import { VoxelModel, hash3, jitter, mix, shade, smoothstep } from '../engine/voxel.js';
-import { bundle } from './models.js';
+import { buildStump, bundle } from './models.js';
 import { greedyMesh } from '../entities/greedyMesh.js';
 import { DULL, STONE, carveCrags, cragPlanes, creaseCrags, norm, rnd, scatter, surfaceOf } from './rockSculpt.js';
 import { METALS } from '../data/metals.js';
@@ -648,23 +648,7 @@ const WOOD = {
 
 /** Fresh-cut stump left when a tree is felled. */
 export function buildWoodStump(kind, seed = 1) {
-  const w = WOOD[kind] || WOOD.oak;
-  const M = new VoxelModel(16, 8, 16);
-  const c = 8;
-  for (let y = 0; y < 5; y++) {
-    for (let z = 0; z < 16; z++)
-      for (let x = 0; x < 16; x++) {
-        const d = Math.hypot(x + 0.5 - c, z + 0.5 - c);
-        const r = y < 2 ? 5.4 : 4.4;
-        if (d > r) continue;
-        if (y === 4) {
-          const band = Math.floor(d);
-          M.set(x, y, z, d < 1.2 ? w.heart : band % 2 === 0 ? w.cut : shade(w.cut, 0.86));
-        } else if (kind === 'birch' && y === 3) M.set(x, y, z, 0x2a2622);
-        else M.set(x, y, z, J(shade(w.bark, hash3(x, 0, z, seed) > 0.6 ? 0.86 : 1), x, y, z, seed, 0.08));
-      }
-  }
-  return bundle([[M, 0.11, c, 0, c]]);
+  return buildStump(seed, WOOD[kind] || WOOD.oak);
 }
 
 /** A low crib of split wood over tinder and banked coals. Each fire owns its geometry. */

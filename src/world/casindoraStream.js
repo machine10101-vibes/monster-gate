@@ -8,6 +8,7 @@ import { CAS_ORIGIN, CAS_TILE as T, CAS_COLS, CAS_ROWS, CAS_REGION, casindoraPla
 import { CONTINENTS } from './continents.js';
 import { blendIntoDrawn, drawnCell, drawnData } from './landBlend.js';
 import { relaxLedges } from './relax.js';
+import { bodyOf } from './leafRing.js';
 
 /**
  * Casindora beyond Falenstine's country is built around the hunter as they travel: the tiles within reach are made
@@ -381,7 +382,7 @@ export class CasindoraStream {
     for (const b of tile.buckets.values()) {
       const mat = b.kind === 'solid' ? world.mats.solid : b.kind === 'cover' ? world.mats.cover : world.mats[b.kind];
       if (!mat || !b.matrices.length) continue;
-      const mesh = new THREE.InstancedMesh(b.geo, mat, b.matrices.length);
+      const mesh = new THREE.InstancedMesh(bodyOf(b.geo), mat, b.matrices.length);
       for (let i = 0; i < b.matrices.length; i++) mesh.setMatrixAt(i, b.matrices[i]);
       mesh.instanceMatrix.needsUpdate = true;
       mesh.castShadow = b.kind === 'solid';
@@ -391,6 +392,7 @@ export class CasindoraStream {
       mesh.userData.casProps = true;
       b.mesh = mesh;
       tile.group.add(mesh);
+      world.leafRing?.add(mesh, b.geo);
     }
   }
 
@@ -433,6 +435,8 @@ export class CasindoraStream {
       }
       for (const [k, cell] of trees.grid) if (cell.some((n) => gone.has(n))) trees.grid.set(k, cell.filter((n) => !gone.has(n)));
     }
+    const own = new Set(tile.group.children);
+    world.leafRing?.drop((m) => own.has(m));
     tile.group.removeFromParent();
     tile.group.traverse((o) => {
       // The plan of this tile's ground goes with it; the ground sheets are shared and stay.

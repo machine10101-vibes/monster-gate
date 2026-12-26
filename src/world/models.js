@@ -1,6 +1,8 @@
 import { VoxelModel, RNG, hash3, jitter, mix, shade, hex, clamp, lerp } from '../engine/voxel.js';
 import { shelfPotionCell } from './potionModels.js';
 import { fieldRock } from './rockSculpt.js';
+import { greedyBuild } from '../engine/greedyMesh.js';
+import { PX, Sprout, fade, join } from './plantKit.js';
 import * as K from './treeKit.js';
 
 export const J = (c, x, y, z, s = 0, a = 0.07) => jitter(c, a, hash3(x, y, z, s));
@@ -10,6 +12,16 @@ export function bundle(entries) {
   const parts = [];
   for (const [m, size, ox, oy, oz] of entries) {
     const g = m.build(size, ox, oy, oz);
+    for (const kind of ['solid', 'glow', 'window']) if (g[kind]) parts.push({ geo: g[kind], kind });
+  }
+  return parts;
+}
+
+/** `bundle` for models carved small with broad areas of one tone: flat, evenly coloured faces are drawn as one. */
+export function smooth(entries, tol = 9) {
+  const parts = [];
+  for (const [m, size, ox, oy, oz] of entries) {
+    const g = greedyBuild(m, size, ox, oy, oz, tol);
     for (const kind of ['solid', 'glow', 'window']) if (g[kind]) parts.push({ geo: g[kind], kind });
   }
   return parts;
@@ -72,7 +84,7 @@ export function leafColor(pal, x, y, z, seed, t, d = 0) {
 }
 
 const PINE_G = [0x1f6a43, 0x287a4a, 0x226040, 0x2f8a52];
-const PINE_BARK = { base: 0x5b3b25, dark: 0x3f2717, light: 0x74502f };
+const PINE_BARK = { base: 0x7a5236, dark: 0x573722, light: 0x967050 };
 
 /**
  * A pine: a straight, tapering trunk with the bark showing below the crown and between the whorls,
@@ -122,16 +134,17 @@ export function buildPine(seed, snow = false) {
     },
     { seed, lobes: 7, notch: 0.3, thick: 1.0, rag: 0.25 }
   );
-  return bundle([K.entry(T), K.entry(F)]);
+  const S = K.boughTips(F, tiers, { seed, lobes: 7 });
+  return join([...smooth([K.entry(T), K.entry(F)], 14), S.part()]);
 }
 
 const OAK_KINDS = {
-  green: { pal: [0x2f8a3f, 0x3f9f47, 0x57b650, 0x76cc5c], bark: { base: 0x6a4529, dark: 0x4b2f1a, light: 0x85593a } },
-  blossom: { pal: [0xf49ac1, 0xffb7d3, 0xe87fb0, 0xffd3e4], bark: { base: 0x5e4034, dark: 0x432b23, light: 0x7a5646 } },
-  autumn: { pal: [0xa8662c, 0xc48432, 0xd69c3c, 0xe6b84e], bark: { base: 0x6a4529, dark: 0x4b2f1a, light: 0x85593a } },
-  teal: { pal: [0x2a8a6a, 0x38a07a, 0x4fb88a, 0x7bd9a6], bark: { base: 0x5f4a36, dark: 0x443323, light: 0x7a624a } },
+  green: { pal: [0x2f8a3f, 0x3f9f47, 0x57b650, 0x76cc5c], bark: { base: 0x86603f, dark: 0x5f3f27, light: 0xa47c54 } },
+  blossom: { pal: [0xf49ac1, 0xffb7d3, 0xe87fb0, 0xffd3e4], bark: { base: 0x7a584a, dark: 0x573a30, light: 0x97705e } },
+  autumn: { pal: [0xa8662c, 0xc48432, 0xd69c3c, 0xe6b84e], bark: { base: 0x86603f, dark: 0x5f3f27, light: 0xa47c54 } },
+  teal: { pal: [0x2a8a6a, 0x38a07a, 0x4fb88a, 0x7bd9a6], bark: { base: 0x7a624a, dark: 0x574330, light: 0x967c60 } },
   birch: { pal: [0x8fb84a, 0xc6dc62, 0x6a9a38, 0xd2e878], bark: { base: 0xf3eee4, dark: 0xddd6c6, light: 0xffffff } },
-  maple: { pal: [0x8e3526, 0xae4428, 0xc6602e, 0xd88438], bark: { base: 0x6e3824, dark: 0x4c2414, light: 0x8a4a30 } },
+  maple: { pal: [0x8e3526, 0xae4428, 0xc6602e, 0xd88438], bark: { base: 0x885038, dark: 0x603422, light: 0xa56a4a } },
 };
 
 /**
@@ -172,9 +185,9 @@ export function buildOak(seed, kind = 'green') {
   const H = 4.88;
   let o;
   if (birch) {
-    o = { H, trunkH: 2.35, trunkR: 0.19, crownR: 1.9, crownY: 2.0, lean: 0.3, flat: 0.78, topR: 0.4, heartR: 0.34, taper: 0.4, flare: 0.3, rootN: 4, rootReach: 0.42, noise: 0.4, plan: K.columnPlan(rng, 8, { reach: 0.78, size: 0.4, lo: 0.18, hi: 0.74 }) };
+    o = { H, coarse: 0.2, trunkH: 2.35, trunkR: 0.19, crownR: 1.9, crownY: 2.0, lean: 0.3, flat: 0.78, topR: 0.4, heartR: 0.34, taper: 0.4, flare: 0.3, rootN: 4, rootReach: 0.42, noise: 0.4, plan: K.columnPlan(rng, 8, { reach: 0.78, size: 0.4, lo: 0.18, hi: 0.74 }) };
   } else if (maple) {
-    o = { H, trunkH: 1.55, trunkR: 0.25, crownR: 2.25, crownY: 1.7, lean: 0.18, flat: 0.8, topR: 0.62, heartR: 0.56, rootN: 5, rootReach: 0.52, plan: K.spreadPlan(rng, 6, { low: 0.3, high: 0.6, reach: 0.64, size: 0.45 }) };
+    o = { H, coarse: 0.2, trunkH: 1.55, trunkR: 0.25, crownR: 2.25, crownY: 1.7, lean: 0.18, flat: 0.8, topR: 0.62, heartR: 0.56, rootN: 5, rootReach: 0.52, plan: K.spreadPlan(rng, 6, { low: 0.3, high: 0.6, reach: 0.64, size: 0.45 }) };
   } else if (blossom) {
     o = { H, trunkH: 1.6, trunkR: 0.23, crownR: 2.35, crownY: 1.9, lean: 0.32, flat: 0.52, topR: 0.5, rootN: 5, rootReach: 0.5, noise: 0.42, plan: K.spreadPlan(rng, 6, { low: 0.3, high: 0.64, reach: 0.72, size: 0.4 }) };
   } else {
@@ -202,7 +215,8 @@ export function buildOak(seed, kind = 'green') {
       }
     }
   }
-  return bundle([K.entry(T), K.entry(F)]);
+  const S = K.leafSprays(F, tree.masses, birch ? { seed, per: 7.5, len: 0.32, w: 0.19 } : maple ? { seed, per: 6.5, len: 0.36, w: 0.27, tip: 0.62 } : { seed, per: 6.5 });
+  return join([...smooth([K.entry(T), K.entry(F)], 14), S.part()]);
 }
 
 /**
@@ -214,7 +228,7 @@ export function buildGiant(seed) {
   const rng = new RNG(seed * 13 + 3);
   const H = 13.3;
   const pal = [0x1f7a58, 0x2a9068, 0x3fae7a, 0x66cf90];
-  const raw = K.barkOf({ base: 0x7a3e28, dark: 0x532718, light: 0x95553a, seed, run: 9, furrow: 0.4, foot: 4 });
+  const raw = K.barkOf({ base: 0x985640, dark: 0x6a3826, light: 0xb47452, seed, run: 9, furrow: 0.4, foot: 4 });
   const bark = (x, y, z) => {
     // Moss climbs the weather side of the trunk and sits thick on the roots.
     const side = hash3(x >> 1, y >> 2, z >> 1, seed + 4) * 0.7 + (x > 15 ? 0.2 : 0) + (y < 6 ? 0.16 : 0) - y * 0.006;
@@ -235,130 +249,298 @@ export function buildGiant(seed) {
     const p = tree.stemAt(2.4 + i * 1.1 + rng.range(0, 0.5));
     K.tube(tree.T, [p, [p[0] + Math.cos(a) * 1.25, p[1] + 0.25, p[2] + Math.sin(a) * 1.25]], (t) => 0.2 - t * 0.08, raw);
   }
-  return bundle([K.entry(tree.T), K.entry(tree.F)]);
+  const S = K.leafSprays(tree.F, tree.masses, { seed, per: 2.6, len: 0.6, w: 0.32, droop: 1 });
+  return join([...smooth([K.entry(tree.T), K.entry(tree.F)], 14), S.part()]);
 }
 
+/** A tussock of grass: tall blades that rise from the middle and arch over, short ones splayed round the foot, and a few stalks gone to seed. */
 export function buildGrassTuft(seed, palette = 'green') {
   const rng = new RNG(seed * 7 + 1);
-  const M = new VoxelModel(7, 9, 7);
   const pals = {
-    green: [0x4a9a35, 0x7ad04f],
-    forest: [0x2f7f4a, 0x57b673],
-    gold: [0x9aa83c, 0xe6cf55],
+    green: { lo: [0x3f8a30, 0x4a9a35], hi: [0x86cf52, 0x74c048, 0x9ad85e], seed: 0xd9cf8c },
+    forest: { lo: [0x2a7443, 0x2f7f4a], hi: [0x5cb878, 0x4ea86a, 0x74c888], seed: 0xc8d09a },
+    gold: { lo: [0x8f9a38, 0x9c8f36], hi: [0xe8d25a, 0xdcbc4c, 0xf0de7c], seed: 0xf6e6a0 },
   };
-  const [lo, hi] = pals[palette];
-  // A tussock: a ring of short blades round a few tall ones, some bent over, some gone to seed.
-  const n = rng.int(5, 6);
+  const pal = pals[palette];
+  const S = new Sprout();
+  const n = 11 + (seed % 3);
   for (let i = 0; i < n; i++) {
-    const outer = i >= 2;
-    const bx = outer ? rng.int(0, 6) : rng.int(2, 4);
-    const bz = outer ? rng.int(0, 6) : rng.int(2, 4);
-    const h = outer ? rng.int(2, 5) : rng.int(5, 8);
-    const lx = rng.int(-1, 1);
-    const lz = rng.int(-1, 1);
-    const tone = 0.88 + rng.next() * 0.24;
-    for (let y = 0; y < h; y++) {
-      const t = y / h;
-      const lean = t > 0.55 ? 1 : 0;
-      M.set(bx + lx * lean, y, bz + lz * lean, J(shade(mix(lo, hi, t), tone), bx, y, bz, seed, 0.06));
-    }
-    if (!outer && rng.chance(0.4)) M.set(bx + lx, h, bz + lz, palette === 'gold' ? 0xf4e08a : 0xd8d48a);
+    const inner = i < 5;
+    const a = i * 2.399 + rng.range(-0.3, 0.3);
+    const r = inner ? rng.range(0.02, 0.08) : rng.range(0.1, 0.2);
+    const len = inner ? rng.range(0.55, 0.84) : rng.range(0.3, 0.52);
+    const w = PX * (inner ? 1.5 : 1.35);
+    S.leaf({
+      at: [Math.cos(a) * r, -0.04, Math.sin(a) * r],
+      yaw: a + rng.range(-0.35, 0.35),
+      up: inner ? rng.range(1.25, 1.45) : rng.range(0.95, 1.2),
+      down: inner ? rng.range(0.25, 0.8) : rng.range(-0.1, 0.4),
+      curve: 1.6,
+      len,
+      w: [w * 0.8, w, w * 0.8, w * 0.42],
+      roll: rng.range(-0.5, 0.5),
+      color: fade(pal.lo[i % 2], pal.hi[i % 3], 1.25),
+      dark: 0.72,
+    });
   }
-  return bundle([[M, 0.1, 3.5, 0, 3.5]]);
+  // Seed heads stand above the blades.
+  const heads = 1 + (seed % 3);
+  for (let i = 0; i < heads; i++) {
+    const a = rng.range(0, Math.PI * 2);
+    const h = rng.range(0.66, 0.88);
+    const lx = Math.cos(a) * 0.12;
+    const lz = Math.sin(a) * 0.12;
+    S.add(0, 0, -0.04, h, PX * 0.42, PX * 0.42, pal.hi[2], { yaw: a, lx, lz, foot: 0.6, cap: false });
+    S.add(lx, lz, h - 0.02, h + 0.1, PX * 0.85, PX * 0.85, pal.seed, { yaw: a + 0.4, lx: lx * 0.25, lz: lz * 0.25, foot: 0.82 });
+    S.add(lx * 1.25, lz * 1.25, h + 0.09, h + 0.16, PX * 0.5, PX * 0.5, shade(pal.seed, 1.08), { yaw: a, foot: 0.95 });
+  }
+  return [S.part()];
 }
 
+/** Meadow flowers: three on slender bending stems out of a rosette of leaves, one open wide, one turned aside, one still in bud. */
 export function buildFlower(seed, head, center = 0xffd23f) {
   const rng = new RNG(seed * 11 + 2);
-  const M = new VoxelModel(5, 12, 5);
-  const h = rng.int(5, 8);
-  for (let y = 0; y < h; y++) M.set(2, y, 2, J(0x3c8f35, 2, y, 2, seed));
-  M.set(3, 2, 2, 0x4aa63c);
-  M.set(1, 3, 2, 0x4aa63c);
-  M.set(1, h, 2, head);
-  M.set(3, h, 2, head);
-  M.set(2, h, 1, head);
-  M.set(2, h, 3, head);
-  M.set(2, h, 2, center);
-  M.set(2, h + 1, 2, shade(head, 1.1));
-  return bundle([[M, 0.1, 2.5, 0, 2.5]]);
-}
-
-export function buildFern(seed) {
-  const rng = new RNG(seed * 5 + 9);
-  const M = new VoxelModel(17, 9, 17);
-  const n = rng.int(6, 8);
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + rng.range(-0.2, 0.2);
-    const L = rng.range(5.5, 7.5);
-    for (let s = 0; s <= 1; s += 0.08) {
-      const x = 8 + Math.cos(a) * s * L;
-      const z = 8 + Math.sin(a) * s * L;
-      const y = 1 + Math.sin(s * Math.PI * 0.85) * 3.2 - s * s * 0.6;
-      const col = J(mix(0x2d8a4a, 0x62c47a, s), Math.floor(x), Math.floor(y), Math.floor(z), seed, 0.06);
-      M.set(Math.floor(x), Math.floor(y), Math.floor(z), col);
-      if (s > 0.25 && s < 0.9 && Math.floor(s * 12) % 2 === 0) {
-        M.set(Math.floor(x - Math.sin(a)), Math.floor(y), Math.floor(z + Math.cos(a)), col);
-        M.set(Math.floor(x + Math.sin(a)), Math.floor(y), Math.floor(z - Math.cos(a)), col);
-      }
+  const S = new Sprout();
+  const green = 0x3c8f35;
+  const petals = 5 + (seed % 3);
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.257 + seed;
+    const w = PX * 1.25;
+    S.leaf({ at: [Math.cos(a) * 0.03, 0, Math.sin(a) * 0.03], yaw: a, up: rng.range(0.7, 1.0), down: -0.15, len: rng.range(0.24, 0.34), w: [w * 0.7, w, w * 0.6], color: fade(0x35802f, 0x5cb548), fold: 0.35 });
+  }
+  for (let i = 0; i < 3; i++) {
+    const a = i * 2.2 + seed * 1.7;
+    const h = [0.7, 0.54, 0.4][i] * rng.range(0.92, 1.08);
+    const out = i === 0 ? 0.04 : 0.15;
+    const top = [Math.cos(a) * out, h, Math.sin(a) * out];
+    S.stem([[Math.cos(a) * 0.03, -0.03, Math.sin(a) * 0.03], [Math.cos(a) * out * 0.35, h * 0.55, Math.sin(a) * out * 0.35], top], PX * 0.55, fade(shade(green, 0.9), 0x62ad48), { w1: PX * 0.42 });
+    // A leaf on the stem.
+    S.leaf({ at: [Math.cos(a) * out * 0.35, h * 0.5, Math.sin(a) * out * 0.35], yaw: a + 1.6 + i, up: 0.9, down: 0.1, len: 0.13, w: [PX * 0.8, PX * 0.5], color: 0x4fa640 });
+    if (i < 2) {
+      const l = PX * (i ? 2.1 : 2.6);
+      S.bloom(top[0], top[1], top[2], { petals, len: l, w: [PX * 1.2, PX * 1.7, PX * 1.0], color: (t) => shade(mix(head, center, t < 0.3 ? 0.22 : 0), 0.86 + t * 0.2), heart: center, up: 0.5, down: 0.02, yaw: a, tilt: i ? 0.3 : 0.1 });
+    } else {
+      S.add(top[0], top[2], h - PX * 0.2, h + PX * 0.7, PX * 1.0, PX * 1.0, 0x4fa640, { yaw: a, foot: 0.8 });
+      S.add(top[0], top[2], h + PX * 0.6, h + PX * 1.7, PX * 0.8, PX * 0.8, head, { yaw: a + 0.6, foot: 0.85 });
     }
   }
-  return bundle([[M, 0.09, 8.5, 0, 8.5]]);
+  return [S.part()];
 }
 
+/** A fern: a shuttlecock of arching fronds, each with leaflets down both sides that shorten to the tip, and young fronds still curled in the heart. */
+export function buildFern(seed) {
+  const rng = new RNG(seed * 5 + 9);
+  const S = new Sprout();
+  const n = 8 + (seed % 2);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + rng.range(-0.2, 0.2);
+    const low = i % 2;
+    const len = rng.range(0.62, 0.78) * (low ? 1 : 0.86);
+    const up = low ? rng.range(0.85, 1.0) : rng.range(1.15, 1.3);
+    const down = low ? -0.55 : -0.25;
+    const steps = 7;
+    const lo = [0x257a42, 0x2d8a4a][low];
+    const hi = [0x6ccb82, 0x58b872][low];
+    let x = Math.cos(a) * 0.04;
+    let y = 0;
+    let z = Math.sin(a) * 0.04;
+    for (let k = 0; k < steps; k++) {
+      const t = (k + 0.5) / steps;
+      const pitch = up + (down - up) * t;
+      const d = len / steps;
+      const nx = x + Math.cos(a) * Math.cos(pitch) * d;
+      const ny = y + Math.sin(pitch) * d;
+      const nz = z + Math.sin(a) * Math.cos(pitch) * d;
+      const c = mix(lo, hi, t);
+      S.leaf({ at: [x, y, z], yaw: a, up: pitch, down: pitch, len: d * 1.05, w: [PX * (0.6 - t * 0.25)], color: shade(c, 0.8) });
+      if (k > 0) {
+        const pl = 0.2 * Math.sin(Math.min(1, t * 1.5 + 0.12) * Math.PI * 0.62) * (1.12 - t * 0.72);
+        for (const sd of [-1, 1]) {
+          S.leaf({ at: [x, y + 0.004, z], yaw: a + sd * (1.22 - t * 0.35), up: 0.16 + pitch * 0.22, down: -0.32, len: pl, w: [d * 0.82, d * 0.5], color: (q) => shade(c, 0.92 + q * 0.16), dark: 0.66 });
+        }
+      }
+      x = nx;
+      y = ny;
+      z = nz;
+    }
+    S.leaf({ at: [x, y, z], yaw: a, up: down, down: down - 0.2, len: 0.07, w: [PX * 0.7], color: hi });
+  }
+  // Fiddleheads.
+  for (let i = 0; i < 2; i++) {
+    const a = i * 3 + seed;
+    const h = 0.26 + i * 0.09;
+    S.add(Math.cos(a) * 0.05, Math.sin(a) * 0.05, 0, h, PX * 0.55, PX * 0.55, 0x7fae4c, { yaw: a, foot: 0.6 });
+    S.add(Math.cos(a) * 0.09, Math.sin(a) * 0.09, h - PX * 0.9, h + PX * 0.5, PX * 1.2, PX * 0.7, 0x96c25a, { yaw: -a, foot: 0.8 });
+  }
+  return [S.part()];
+}
+
+/**
+ * A bush: woody stems showing at the foot, leaf masses heaped into an uneven crown with dark hollows between them, and
+ * sprays of separate leaves standing out all over it, so its edge is leaves and not cubes. `berry` hangs it with red berries.
+ */
 export function buildBush(seed, berry = false) {
-  const M = new VoxelModel(14, 10, 14);
-  const pal = [0x2a7f45, 0x35944f, 0x48aa5b, 0x62c26c];
-  blob(
-    M, 7, 4.5, 7, 6, 4, 6,
-    (x, y, z) => {
-      const t = clamp(y / 8, 0, 1);
-      if (berry && hash3(x, y, z, seed + 2) > 0.93) return 0xe03a52;
-      return leafColor(pal, x, y, z, seed, t);
-    },
-    seed, 0.6
-  );
-  return bundle([[M, 0.125, 7, 0, 7]]);
+  const rng = new RNG(seed * 23 + 11);
+  const pal = [0x24713c, 0x2f8a48, 0x43a556, 0x62c26c];
+  const L = K.layer(0.125, -1, 1, 0, 1.25, -1, 1);
+  const leaf = (x, y, z, v, d) => leafColor(pal, x, y, z, seed, clamp(0.12 + (v * 0.5 + 0.5) * 0.45 + (y / 10) * 0.4, 0, 1), d * 0.4);
+  for (let i = 0; i < 4; i++) {
+    const a = i * 1.7 + seed;
+    K.tube(L, [[Math.cos(a) * 0.06, 0, Math.sin(a) * 0.06], [Math.cos(a) * 0.4, 0.5, Math.sin(a) * 0.4]], 0.05, (x, y, z) => J(0x5b3d24, x, y, z, seed, 0.08));
+  }
+  const lumps = [[0, 0.64, 0, 0.54, 0.42]];
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.257 + rng.range(-0.25, 0.25) + seed;
+    const r = rng.range(0.38, 0.48);
+    lumps.push([Math.cos(a) * r, rng.range(0.34, 0.52), Math.sin(a) * r, rng.range(0.34, 0.42), rng.range(0.28, 0.35)]);
+  }
+  lumps.forEach(([x, y, z, r, h], i) => K.leafMass(L, x, y, z, r, h, r, leaf, seed * 7 + i, { noise: 0.3, under: 0.8 }));
+  const S = new Sprout();
+  lumps.forEach(([x, y, z, r, h], i) => {
+    const m = i ? 12 : 18;
+    for (let k = 0; k < m; k++) {
+      const a = k * 2.399 + i;
+      const v = 1 - ((k + 0.5) / m) * 1.25;
+      const q = Math.sqrt(Math.max(0, 1 - v * v));
+      const px = x + Math.cos(a) * r * q * 0.94;
+      const pz = z + Math.sin(a) * r * q * 0.94;
+      const py = y + h * v * 0.94;
+      if (py < 0.12 || lumps.some(([lx, ly, lz, lr, lh], j) => j !== i && ((px - lx) / lr) ** 2 + ((py - ly) / lh) ** 2 + ((pz - lz) / lr) ** 2 < 0.72)) continue;
+      const t = clamp(py / 1.05, 0, 1);
+      const c = shade(mix(pal[2], 0x96e082, t * 0.85), rng.range(0.9, 1.12));
+      const up = Math.asin(clamp(v, -0.4, 1)) * 0.7 + 0.25;
+      const w = PX * rng.range(1.9, 2.6);
+      S.leaf({ at: [px, py, pz], yaw: a + rng.range(-0.4, 0.4), up, down: up - 0.8, len: rng.range(0.2, 0.28), w: [w, w * 0.62], roll: rng.range(-0.5, 0.5), color: (e) => shade(c, 0.86 + e * 0.22), dark: 0.6 });
+      if (berry && k % 3 === 1 && v < 0.75) S.add(px + Math.cos(a) * 0.05, pz + Math.sin(a) * 0.05, py - 0.06, py + 0.03, PX * 1.15, PX * 1.15, k % 2 ? 0xe03a52 : 0xc92a40, { yaw: a, foot: 0.72 });
+    }
+  });
+  return [...bundle([K.entry(L)]), S.part()];
 }
 
+/**
+ * Mushrooms in a troop: a big one, its smaller neighbour and a button just up. Each has a stem swollen at the foot with
+ * a torn ring, a cap domed and rolled at the rim with gills under it, and its kind's own marks: white warts on the red,
+ * rings of darker brown, a violet sheen, or light under the skin of the glowing one.
+ */
 export function buildMushroom(seed, kind = 'red') {
   const rng = new RNG(seed * 3 + 1);
-  const M = new VoxelModel(14, 12, 14);
-  const caps = { red: [0xd9392f, 0xff5a46], brown: [0x9a6238, 0xbb7e4a], purple: [0x8a4ac8, 0xb678f0], glow: [0x39e0c8, 0x9affef] };
-  const [cLo, cHi] = caps[kind];
-  const n = rng.int(2, 3);
+  const size = 0.0625;
+  const M = new VoxelModel(22, 17, 22);
+  const caps = { red: [0xa8241e, 0xd9392f, 0xff6a4e], brown: [0x7a4a28, 0x9a6238, 0xc48a54], purple: [0x6a34a4, 0x8a4ac8, 0xbd86f4], glow: [0x24bca8, 0x39e0c8, 0xa8fff2] };
+  const [dark, mid, light] = caps[kind];
+  const gill = { red: 0xf2e2c4, brown: 0xd8b98a, purple: 0xd8c0ec, glow: 0x1f8f86 }[kind];
+  const lit = kind === 'glow';
+  const n = 2 + (seed % 2);
+  const a0 = rng.range(0, Math.PI * 2);
   for (let i = 0; i < n; i++) {
-    const cx = 4 + i * 3 + rng.int(-1, 1);
-    const cz = 4 + rng.int(-2, 3);
-    const h = rng.int(3, 5);
-    const r = rng.range(2.4, 3.6);
-    cyl(M, cx, cz, 0, h, 1.0, (x, y, z) => J(0xf0e6d0, x, y, z, seed, 0.05));
-    blob(
-      M, cx, h + 0.5, cz, r, r * 0.62, r,
-      (x, y, z, d) => {
-        if (kind === 'red' && hash3(x, y, z, seed) > 0.86 && y >= h) return 0xfff4e0;
-        return J(mix(cLo, cHi, clamp((y - h) / 3, 0, 1)), x, y, z, seed, 0.05);
-      },
-      seed + i, 0.1, kind === 'glow'
-    );
+    const a = a0 + i * 2.3;
+    const cx = 11 + (i ? Math.cos(a) * 5.4 : Math.cos(a) * -2);
+    const cz = 11 + (i ? Math.sin(a) * 5.4 : Math.sin(a) * -2);
+    const r = [rng.range(5.0, 5.8), rng.range(3.2, 3.9), 2.0][i];
+    const h = [rng.int(7, 8), rng.int(4, 5), 2][i];
+    const st = [1.35, 1.05, 0.9][i];
+    for (let y = 0; y < h + 1; y++) cyl(M, cx, cz, y, y + 1, y < 2 ? st + 0.55 : st, () => (y < 1 ? 0xcfc0a0 : y === h - 2 && i < 2 ? 0xfaf4e4 : 0xece2cc));
+    // The torn ring under the cap.
+    if (i === 0 && !lit) cyl(M, cx, cz, h - 2, h - 1, st + 0.8, (x, y, z) => (hash3(x, y, z, seed) > 0.3 ? 0xf6efdc : null));
+    const R = Math.max(2, Math.round(r * 0.6));
+    for (let y = 0; y <= R; y++) {
+      const t = y / R;
+      // The rim turns in below its widest ring.
+      const rr = y === 0 ? r * 0.92 : r * Math.sqrt(Math.max(0, 1 - (Math.max(0, t - 0.25) * 1.22) ** 2));
+      cyl(M, cx, cz, h + y, h + y + 1, rr, (x, yy, z) => {
+        const d = Math.hypot(x + 0.5 - cx, z + 0.5 - cz) / r;
+        if (y === 0 && d < 0.8) return Math.floor(Math.atan2(z + 0.5 - cz, x + 0.5 - cx) * 5) % 2 ? gill : shade(gill, 0.8);
+        if (kind === 'red' && y > 0 && hash3((x + i) >> 1, yy >> 1, z >> 1, seed + i) > 0.85) return 0xfff6e6;
+        if (kind === 'brown' && Math.abs(d - 0.62) < 0.12) return mix(dark, mid, 0.35);
+        return y === 0 ? dark : t > 0.72 ? light : t > 0.35 ? mix(mid, light, 0.3) : mid;
+      }, lit && y > 0);
+    }
+    if (lit) for (let k = 0; k < 7; k++) M.set(cx + Math.cos(k * 2.4) * r * 0.6, h + Math.round(R * 0.7), cz + Math.sin(k * 2.4) * r * 0.6, 0xeafffb, true);
   }
-  return bundle([[M, 0.09, 7, 0, 7]]);
+  return smooth([[M, size, 11, 0, 11]], 12);
 }
 
+/**
+ * A mushroom as tall as a hunter: a stalk swollen at the foot under a torn ring, a wide cap with a rolled rim, gills set
+ * out in blades beneath it, raised warts on top, and young ones coming up round its foot.
+ */
 export function buildBigMushroom(seed, kind = 'red') {
-  const M = new VoxelModel(24, 22, 24);
-  const caps = { red: [0xc8302a, 0xff5848], pink: [0xd85a9a, 0xff8cc4], purple: [0x7a3fc0, 0xb27af0], blue: [0x2f8fd0, 0x7cc8ff] };
-  const [lo, hi] = caps[kind];
-  cyl(M, 12, 12, 0, 11, 2.6, (x, y, z) => J(mix(0xf3ead6, 0xd8c9a8, hash3(x, y, z, seed)), x, y, z, seed, 0.04));
-  blob(
-    M, 12, 11, 12, 10, 5.5, 10,
-    (x, y, z, d) => {
-      if (y < 11) return J(0xf6e9c8, x, y, z, seed, 0.05);
-      if (hash3(x >> 1, y >> 1, z >> 1, seed) > 0.8 && y > 11) return 0xfff6e4;
-      return J(mix(lo, hi, clamp((y - 11) / 5, 0, 1)), x, y, z, seed, 0.05);
-    },
-    seed, 0.12
-  );
-  return bundle([[M, 0.125, 12, 0, 12]]);
+  const rng = new RNG(seed * 17 + kind.length);
+  const caps = { red: [0xb8241f, 0xdc3a26, 0xf0583a], pink: [0xc84a8a, 0xe86aa8, 0xfa90c4], purple: [0x6a34b0, 0x8c50d8, 0xaa78ee], blue: [0x2478b8, 0x3f9ade, 0x6cbcf4] };
+  const pal = caps[kind];
+  const s = 0.125;
+  const M = new VoxelModel(24, 20, 24);
+  const c = 12;
+  const lean = [rng.range(-0.6, 0.6), rng.range(-0.6, 0.6)];
+  for (let y = 0; y < 11; y++) {
+    const r = 2.1 + Math.max(0, 3 - y) ** 1.3 * 0.42 + (y > 8 ? (y - 8) * 0.35 : 0);
+    const ox = c + (lean[0] * y) / 11;
+    const oz = c + (lean[1] * y) / 11;
+    cyl(M, ox, oz, y, y + 1, r, (x, yy, z) => (hash3(x, yy >> 2, z, seed) > 0.62 ? 0xeadcb8 : 0xfff2d8));
+  }
+  const cx = c + lean[0];
+  const cz = c + lean[1];
+  const R = 10.2;
+  for (let y = 0; y < 8; y++) {
+    for (let z = 0; z < 24; z++)
+      for (let x = 0; x < 24; x++) {
+        const dx = x + 0.5 - cx;
+        const dz = z + 0.5 - cz;
+        const d = Math.hypot(dx, dz);
+        const rim = R * (1 + 0.03 * Math.sin(Math.atan2(dz, dx) * 5 + seed));
+        const dome = 6.6 * Math.sqrt(Math.max(0, 1 - (d / rim) ** 2.4));
+        if (d > rim || y > dome + 0.6 || y < dome - 2.6 - (1 - d / rim) * 2) continue;
+        const t = clamp(y / 6 + (1 - d / rim) * 0.35, 0, 1);
+        const mottle = (hash3(x >> 1, y >> 1, z >> 1, seed) - 0.5) * 0.4;
+        M.set(x, y + 10, z, t + mottle > 0.78 ? pal[2] : t + mottle > 0.34 ? pal[1] : pal[0]);
+      }
+  }
+  const S = new Sprout();
+  const W = (x, z) => [(x - c) * s, (z - c) * s];
+  const [px, pz] = W(cx, cz);
+  // Gills, and the ring the cap tore from.
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * Math.PI * 2;
+    const co = Math.cos(a);
+    const si = Math.sin(a);
+    const A = [px + co * 0.3, 1.24, pz + si * 0.3];
+    const B = [px + co * R * s * 0.93, 1.3, pz + si * R * s * 0.93];
+    const C = [B[0], 1.4, B[2]];
+    const D = [A[0], 1.52, A[2]];
+    const g = i % 2 ? 0xf2e4c4 : 0xd9c49a;
+    S.quad(A, B, C, D, [si, 0, -co], g, [0.72, 1, 0.9, 0.5]);
+    S.quad(D, C, B, A, [-si, 0, co], g, [0.5, 0.9, 1, 0.72]);
+  }
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    S.leaf({ at: [px * 0.7 + Math.cos(a) * 0.27, 0.94, pz * 0.7 + Math.sin(a) * 0.27], yaw: a, up: -0.35, down: -1.35, len: 0.2 + (i % 3) * 0.05, w: [0.19, 0.17], color: fade(0xf6eedc, 0xd8c8a4) });
+  }
+  // Warts: raised, crumbling flakes of the veil, larger toward the middle.
+  for (let i = 0; i < 22; i++) {
+    const a = i * 2.399 + seed;
+    const f = Math.sqrt((i + 0.4) / 22) * 0.9;
+    const d = f * R;
+    const y = 10 + 6.6 * Math.sqrt(Math.max(0, 1 - f ** 2.4));
+    const w = 0.2 - f * 0.09 + (i % 3) * 0.02;
+    const [x, z] = W(cx + Math.cos(a) * d, cz + Math.sin(a) * d);
+    S.add(x, z, y * s - 0.05, y * s + 0.13, w, w, 0xfff4e0, { yaw: a, foot: 0.85, lx: -Math.cos(a) * f * 0.03, lz: -Math.sin(a) * f * 0.03 });
+  }
+  // The young, and the grass they push through.
+  for (let i = 0; i < 3; i++) {
+    const a = seed + i * 2.2;
+    const d = 0.62 + i * 0.12;
+    const x = Math.cos(a) * d;
+    const z = Math.sin(a) * d;
+    const h = 0.18 + i * 0.12;
+    const r = 0.13 + i * 0.035;
+    S.add(x, z, 0, h + 0.03, r * 0.62, r * 0.62, 0xf0e6cf, { yaw: a, foot: 0.75, cap: false });
+    S.add(x, z, h, h + r * 0.55, r * 2, r * 2, pal[1], { yaw: a, foot: 0.8 });
+    S.add(x, z, h, h + r * 0.55, r * 2, r * 2, pal[1], { yaw: a + 0.785, foot: 0.8 });
+    S.add(x, z, h + r * 0.5, h + r * 1.05, r * 1.35, r * 1.35, pal[2], { yaw: a + 0.4, foot: 0.92 });
+    S.add(x, z, h + r, h + r * 1.2, r * 0.5, r * 0.5, 0xfff4e0, { yaw: a });
+  }
+  for (let i = 0; i < 4; i++) sprigs(S, Math.cos(i * 1.6 + seed) * 0.42, 0, Math.sin(i * 1.6 + seed) * 0.42, 0.24, 4, i, 0x5cae48);
+  return join([...smooth([[M, s, c, 0, c]], 8), S.part()]);
 }
 
 /**
@@ -374,53 +556,108 @@ export function buildRock(seed, big = false, tone = 'grey') {
   return fieldRock(seed, big, tone === 'sand' ? 'sand' : 'grey', rx * 0.25 + 0.06, rz * 0.25 + 0.06, ry * 0.225 + 0.05);
 }
 
-/** An old stump: furrowed bark over spreading roots, a ringed cut with a splintered hinge left standing on one side, moss creeping up it and a toadstool or two in the damp. */
-export function buildStump(seed) {
+/** Bark, cut wood and what grows on it, shared by stumps and fallen logs. */
+const LOG_BARK = { base: 0x7f5a3a, dark: 0x583a24, light: 0x9c744c };
+const LOG_CUT = [0xe0bc86, 0xc79c62];
+
+/** A bracket fungus: `n` half-round shelves one above another on an upright face, out along `a` from (x, y, z). */
+function shelves(S, x, y, z, a, n, c = 0xd9a45c) {
+  for (let k = 0; k < n; k++) {
+    const r = 0.13 - k * 0.02;
+    const yy = y + k * 0.1;
+    for (let q = -1; q <= 1; q++) S.leaf({ at: [x, yy, z], yaw: a + q * 0.85, up: 0.12, down: -0.12, len: r * (q ? 0.92 : 1.05), w: [r * 0.7, r * 0.95], color: (t) => (t < 0.6 ? c : 0xf4e2bc), dark: 0.72 });
+  }
+}
+
+/** A tuft of moss and small leaves, `r` across. */
+function sprigs(S, x, y, z, r, n, seed, c = 0x5f9e44) {
+  for (let k = 0; k < n; k++) {
+    const a = k * 2.399 + seed;
+    S.leaf({ at: [x + Math.cos(a) * r * 0.3, y, z + Math.sin(a) * r * 0.3], yaw: a, up: 1.0 - (k % 2) * 0.35, down: -0.2, len: r * (0.8 + (k % 3) * 0.2), w: [r * 0.24, r * 0.3, r * 0.12], color: fade(shade(c, 0.8), shade(c, 1.25)) });
+  }
+}
+
+/**
+ * The stump of a felled tree: ridged bark drawn out into roots, growth rings on the cut, a splintered hinge, and moss, bracket fungus and toadstools moving in.
+ * `wood` ({ bark, barkHi, cut, heart, ring }) is a tree newly felled by a hunter: its own colours, clean, with chips round its foot.
+ */
+export function buildStump(seed, wood = null) {
+  const bark = wood ? { base: wood.bark, dark: mix(wood.bark, wood.ring, 0.6), light: wood.barkHi } : LOG_BARK;
+  const cut = wood ? [wood.cut, shade(wood.cut, 0.86)] : LOG_CUT;
+  const heart = wood ? wood.heart : 0x9a6c3c;
   const rng = new RNG(seed * 19 + 4);
-  const L = K.layer(0.125, -0.875, 0.875, 0, 1, -0.875, 0.875);
-  const bark = K.barkOf({ base: 0x6a4529, dark: 0x4b2f1a, light: 0x85593a, seed, run: 4, furrow: 0.4, foot: 2 });
+  const s = 0.0625;
+  const L = K.layer(s, -0.94, 0.94, 0, 0.9, -0.94, 0.94);
+  const n = 9;
   const top = 0.56;
-  K.tube(L, [[0, 0, 0], [0, top - 0.06, 0]], (t) => 0.5 - t * 0.05 + Math.max(0, 0.3 - t) * 0.3, bark, { flute: { n: 6, depth: 0.07, phase: seed } });
-  K.roots(L, rng, { n: 5, r: 0.5, reach: 0.82, rise: 0.3, col: bark, thick: 0.34 });
-  // The cut: growth rings round a dark heart, weathered grey toward the rim.
-  const m = L.m;
-  const ty = K.vy(L, top - 0.01);
-  m.carve(0, ty, 0, m.sx, m.sy, m.sz);
   const ha = rng.range(0, Math.PI * 2);
+  const ridge = (dx, dz) => Math.cos(Math.atan2(dz, dx) * n + seed);
+  // Bark in long ridges and furrows, one tone to a ridge, so it reads as bark and draws cheaply.
+  const barkAt = (x, y, z) => {
+    const w = ridge(K.wx(L, x), K.wz(L, z)) + (hash3(x >> 1, y >> 3, z >> 1, seed) - 0.5) * 0.9;
+    const c = w > 0.45 ? bark.light : w > -0.35 ? bark.base : bark.dark;
+    return shade(c, y < 2 ? 0.84 : 1);
+  };
+  K.tube(L, [[0, 0, 0], [0, top, 0]], (t) => 0.47 - t * 0.03 + Math.max(0, 0.34 - t) ** 1.5 * 0.7, barkAt, { flute: { n, depth: 0.05, phase: seed } });
+  K.roots(L, rng, { n: 5, r: 0.5, reach: 0.86, rise: 0.27, col: barkAt, thick: 0.25 });
+  const m = L.m;
+  const ty = K.vy(L, top - 0.001);
+  m.carve(0, ty + 1, 0, m.sx, m.sy, m.sz);
   for (let z = 0; z < m.sz; z++)
     for (let x = 0; x < m.sx; x++) {
-      if (!m.has(x, ty - 1, z)) continue;
+      if (!m.has(x, ty, z)) continue;
       const dx = K.wx(L, x);
       const dz = K.wz(L, z);
-      const d = Math.hypot(dx, dz);
-      const edge = !m.has(x + 1, ty - 1, z) || !m.has(x - 1, ty - 1, z) || !m.has(x, ty - 1, z + 1) || !m.has(x, ty - 1, z - 1);
-      let c = edge ? bark(x, ty, z) : Math.floor(d / 0.125 + 0.4) % 2 === 0 ? 0xd9b27a : 0xc19559;
-      if (!edge && d < 0.1) c = 0x9a6c3c;
-      if (!edge && hash3(x >> 1, 1, z >> 1, seed + 3) > 0.8) c = mix(c, 0x9a9488, 0.4);
-      m.set(x, ty, z, J(c, x, ty, z, seed, 0.03));
-      // The hinge: splinters standing where the trunk tore as it fell.
-      const side = dx * Math.cos(ha) + dz * Math.sin(ha);
-      if (side > 0.3 && hash3(x, 2, z, seed + 5) > 0.35) {
-        const h = 1 + Math.floor(hash3(x, 3, z, seed + 6) * 2.4);
-        for (let k = 1; k <= h; k++) m.set(x, ty + k, z, J(k === h ? 0xe0c08a : 0xc19559, x, ty + k, z, seed, 0.04));
+      const d = Math.hypot(dx, dz) + Math.sin(Math.atan2(dz, dx) * 3 + seed) * 0.015;
+      if (d > 0.4) {
+        // The rim of bark stands a little proud of the cut.
+        if (hash3(x >> 1, 4, z >> 1, seed) > 0.4) m.set(x, ty + 1, z, barkAt(x, ty, z));
+        continue;
       }
+      const crack = Math.abs(Math.sin(Math.atan2(dz, dx) * 1.5 + seed)) < 0.06 && d > 0.09;
+      m.set(x, ty, z, d < (wood ? 0.09 : 0.05) || crack ? heart : cut[Math.floor(d / 0.066) % 2]);
+      // The hinge: splinters standing where the trunk tore as it fell.
+      if (dx * Math.cos(ha) + dz * Math.sin(ha) > 0.27) m.set(x, ty + 1, z, cut[1]);
     }
-  // Moss on the weather side.
-  K.dress(L, (x, y, z) => {
-    const side = K.wx(L, x) * Math.cos(ha + 2.4) + K.wz(L, z) * Math.sin(ha + 2.4);
-    return side > 0.1 && hash3(x >> 1, y >> 1, z >> 1, seed + 7) > 0.5 && hash3(x, y, z, seed + 8) > 0.25 ? J(mix(0x3f7f36, 0x5c9c44, hash3(x, y, z, seed + 9)), x, y, z, seed, 0.06) : null;
-  });
-  // Toadstools at the foot.
-  for (let i = 0; i < 2; i++) {
-    const a = ha + 3.6 + i * 0.9;
-    const d = 0.62 + i * 0.08;
-    const bx = Math.cos(a) * d;
-    const bz = Math.sin(a) * d;
-    const h = 0.2 + i * 0.1;
-    K.tube(L, [[bx, 0, bz], [bx, h, bz]], 0.05, 0xf0e6d0);
-    K.leafMass(L, bx, h, bz, 0.15, 0.11, 0.15, (x, y, z) => (hash3(x, y, z, seed + 10) > 0.8 ? 0xfff4e0 : 0xe74c3c), seed + i, { noise: 0.05, under: 0.2 });
+  const S = new Sprout();
+  for (let i = 0; i < 7; i++) {
+    const a = ha + (i - 3) * 0.22;
+    S.prism([Math.cos(a) * 0.36, top - 0.02, Math.sin(a) * 0.36], [Math.cos(a) * 0.12, 1, Math.sin(a) * 0.12], 0.13 + hash3(i, seed, 1, 2) * 0.22, 0.045, cut[i % 2], { sides: 4, shoulder: 0.3, turn: a, tip: shade(cut[0], 1.08) });
   }
-  return bundle([K.entry(L)]);
+  if (wood) {
+    // Chips thrown by the axe.
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.399 + seed;
+      const d = 0.62 + (i % 4) * 0.08;
+      S.leaf({ at: [Math.cos(a) * d, 0.025, Math.sin(a) * d], yaw: a * 1.7, up: 0.25, down: 0.1, len: 0.12, w: [0.07, 0.05], color: cut[i % 2] });
+    }
+    return join([...smooth([K.entry(L)], 8), S.part()]);
+  }
+  // Moss on the weather side.
+  const ma = ha + 2.4;
+  K.dress(L, (x, y, z) => {
+    const side = K.wx(L, x) * Math.cos(ma) + K.wz(L, z) * Math.sin(ma);
+    return side > 0.16 && hash3(x >> 2, y >> 2, z >> 2, seed + 7) > 0.42 ? (hash3(x >> 1, y >> 1, z >> 1, seed + 9) > 0.5 ? 0x4f8a3c : 0x66a24a) : null;
+  });
+  for (let i = 0; i < 4; i++) {
+    const a = ma + (i - 1.5) * 0.5;
+    sprigs(S, Math.cos(a) * 0.5, i % 2 ? 0.3 : 0.05, Math.sin(a) * 0.5, 0.17, 5, i + seed);
+  }
+  shelves(S, Math.cos(ha + 4.2) * 0.46, 0.22, Math.sin(ha + 4.2) * 0.46, ha + 4.2, 3);
+  // Toadstools at the foot.
+  for (let i = 0; i < 3; i++) {
+    const a = ha + 3.4 + i * 0.5;
+    const d = 0.66 + (i % 2) * 0.1;
+    const h = 0.14 + i * 0.05;
+    const x = Math.cos(a) * d;
+    const z = Math.sin(a) * d;
+    const r = 0.1 + i * 0.02;
+    S.add(x, z, 0, h, 0.045, 0.045, 0xf0e6d0, { yaw: a, cap: false });
+    S.add(x, z, h - 0.02, h + 0.045, r * 2, r * 2, 0xd9402f, { yaw: a, foot: 0.8 });
+    S.add(x, z, h + 0.04, h + 0.09, r * 1.3, r * 1.3, 0xe95a44, { yaw: a + 0.78, foot: 0.95 });
+    S.add(x + r * 0.4, z + r * 0.2, h + 0.07, h + 0.105, 0.04, 0.04, 0xfff4e0, { yaw: a });
+  }
+  return join([...smooth([K.entry(L)], 8), S.part()]);
 }
 
 /** Heavy timber span with a plank deck, cross-beams, stone-height piles and raised rails. */
@@ -455,107 +692,165 @@ export function buildForestBridge(seed = 1) {
   return bundle([[B, 0.375, 28, 0, 12]]);
 }
 
-/** A fallen log: bark furrowed along its length, ringed cut ends, a snapped branch stub, moss along the top and a patch where the bark has dropped off. */
+/** A fallen trunk: ridged bark with a patch weathered bare, rings at both cut ends, a snapped bough, and a back of moss, ferns and bracket fungus. */
 export function buildLog(seed) {
-  const M = new VoxelModel(24, 10, 9);
-  const cy = 4;
-  const bare = 6 + Math.floor(hash3(seed, 1, 2, 3) * 10);
-  for (let x = 0; x < 24; x++) {
-    for (let y = 0; y < 8; y++)
-      for (let z = 0; z < 8; z++) {
-        const d = Math.hypot(y + 0.5 - cy, z + 0.5 - 4);
-        if (d > 3.6) continue;
-        // Furrows run with the grain: a dark line holds for several voxels along the log before it breaks.
-        const run = hash3((x + Math.floor(hash3(0, y, z, seed + 4) * 6)) >> 3, y, z, seed + 1);
-        let c = run < 0.36 ? 0x4b2f1a : run > 0.86 ? 0x85593a : 0x6a4529;
-        c = shade(c, 0.93 + hash3(x >> 2, y >> 1, z >> 1, seed + 5) * 0.14);
-        if (y < 2) c = shade(c, 0.82);
-        // Bark gone: pale, weathered sapwood.
-        if (d > 2.6 && y > 2 && Math.abs(x - bare) < 3 && hash3(x, y, z, seed + 6) > 0.2) c = mix(0xb89a6a, 0x9a9488, hash3(x >> 1, y, z, seed + 7) * 0.6);
-        if (y > 5 && hash3(x >> 1, y, z >> 1, seed + 2) > 0.42 && hash3(x, y, z, seed + 8) > 0.2) c = mix(0x3f7f36, 0x5c9c44, hash3(x, y, z, seed + 9));
-        if (x === 0 || x === 23) c = d > 2.7 ? c : d < 0.8 ? 0x9a6c3c : Math.floor(d + 0.3) % 2 === 0 ? 0xd9b27a : 0xc19559;
-        M.set(x, y, z, J(c, x, y, z, seed, 0.04));
+  const s = 0.0625;
+  const N = 48;
+  const M = new VoxelModel(N, 20, 18);
+  const cz = 9;
+  const bare = 14 + Math.floor(hash3(seed, 1, 2, 3) * 18);
+  const at = (x) => 7.3 + Math.sin(x * 0.13 + seed) * 0.35 + (x < 5 ? (5 - x) * 0.12 : 0);
+  const cy = 7.6;
+  for (let x = 0; x < N; x++) {
+    const r = at(x);
+    for (let y = 0; y < 17; y++)
+      for (let z = 0; z < 18; z++) {
+        const dy = y + 0.5 - cy;
+        const dz = z + 0.5 - cz;
+        const ang = Math.atan2(dz, dy);
+        const w = Math.cos(ang * 11 + seed + Math.sin(x * 0.09 + seed) * 0.5);
+        const d = Math.hypot(dy, dz);
+        if (d > r + w * 0.32) continue;
+        const rough = w + (hash3(x >> 3, y >> 1, z >> 1, seed) - 0.5) * 0.9;
+        let col = rough > 0.45 ? LOG_BARK.light : rough > -0.35 ? LOG_BARK.base : LOG_BARK.dark;
+        if (y < 3) col = shade(col, 0.82);
+        // Bark gone: pale, weathered sapwood, with a dark lip of bark round it.
+        const off = Math.hypot((x - bare) / 5.5, (ang - 1.05) / 0.62) + (hash3(x >> 1, y >> 1, z >> 1, seed + 6) - 0.5) * 0.35;
+        if (off < 0.82) {
+          if (d > r - 0.75) continue;
+          col = hash3(x >> 3, y, z, seed + 7) > 0.6 ? 0xc4a878 : 0xb0946a;
+        } else if (off < 1) col = LOG_BARK.dark;
+        else if (dy > r * 0.42 && hash3(x >> 2, 1, z >> 2, seed + 2) > 0.34) col = hash3(x >> 1, 2, z >> 1, seed + 9) > 0.5 ? 0x4f8a3c : 0x68a44c;
+        if (x < 1 || x === N - 1) {
+          if (d < r - 1.1) col = d < 0.9 ? 0x9a6c3c : LOG_CUT[Math.floor(d / 1.15) % 2];
+        }
+        M.set(x, y, z, col);
       }
   }
-  // A branch stub, snapped short, and a knot.
-  const sx = 15 - Math.floor(hash3(seed, 2, 2, 3) * 8);
-  M.box(sx, 7, 3, sx + 2, 9, 5, (x, y, z) => J(y === 8 ? 0xc19559 : 0x4b2f1a, x, y, z, seed, 0.05));
-  M.set(sx + 1, 9, 4, 0xd9b27a);
-  const kx = (sx + 9) % 20 + 2;
-  M.set(kx, 4, 0, 0x3a2414);
-  M.set(kx + 1, 4, 0, 0x3a2414);
-  M.set(kx, 5, 0, 0x85593a);
-  return bundle([[M, 0.125, 12, 0, 4.5]]);
+  const S = new Sprout();
+  const X = (x) => (x - N / 2) * s;
+  const top = (cy + 7) * s;
+  // A bough snapped short, with its torn end, and two twigs that held on.
+  const bx = 33 - Math.floor(hash3(seed, 2, 2, 3) * 16);
+  S.prism([X(bx), top - 0.12, 0.02], [0.35, 1, 0.25], 0.42, 0.105, LOG_BARK.base, { sides: 6, shoulder: 0.94, neck: 0.8, tip: LOG_CUT[0] });
+  S.prism([X(bx) + 0.07, top + 0.06, 0.06], [0.8, 0.75, 0.5], 0.3, 0.03, LOG_BARK.dark, { sides: 4, tip: LOG_BARK.light });
+  // Moss along the back, with ferns and seedlings rooted in it.
+  for (let i = 0; i < 7; i++) {
+    const x = 4 + ((i * 6.3 + seed * 5) % 40);
+    if (Math.abs(x - bx) < 3) continue;
+    sprigs(S, X(x), top - 0.05, (hash3(i, seed, 3, 4) - 0.5) * 0.4, i % 3 ? 0.13 : 0.24, i % 3 ? 5 : 8, i, i % 3 ? 0x66a24a : 0x3f8f52);
+  }
+  shelves(S, X(bare > 24 ? 9 : 39), cy * s - 0.1, 0.44, Math.PI / 2, 3);
+  shelves(S, X(bare > 24 ? 13 : 35), cy * s + 0.06, 0.43, Math.PI / 2, 2, 0xc98a4c);
+  // Leaf litter banked against its foot.
+  for (let i = 0; i < 8; i++) {
+    const side = i % 2 ? 1 : -1;
+    S.leaf({ at: [X(3 + i * 5.6), 0.02, side * (0.44 + hash3(i, seed, 5, 1) * 0.14)], yaw: i * 1.9, up: 0.2, down: -0.05, len: 0.16, w: [0.08, 0.1, 0.04], color: [0xb8763a, 0x9a8a3c, 0xc89a4a][i % 3] });
+  }
+  return join([...smooth([[M, s, N / 2, 0, cz]], 8), S.part()]);
 }
 
+/** Reeds: a handful of jointed canes standing out of the water, strap leaves breaking away from them, and soft brown plumes that hang to one side. */
 export function buildReed(seed) {
   const rng = new RNG(seed + 4);
-  const M = new VoxelModel(7, 22, 7);
-  for (let i = 0; i < 3; i++) {
-    const bx = rng.int(1, 5);
-    const bz = rng.int(1, 5);
-    const h = rng.int(12, 20);
-    for (let y = 0; y < h; y++) M.set(bx, y, bz, J(0x5a9a3c, bx, y, bz, seed));
-    if (i < 2) for (let y = h - 3; y < h; y++) M.set(bx, y, bz, J(0x6b4a2a, bx, y, bz, seed));
+  const S = new Sprout();
+  const wind = rng.range(0, Math.PI * 2);
+  for (let i = 0; i < 6; i++) {
+    const a = i * 2.399 + seed;
+    const r = 0.05 + (i % 3) * 0.07;
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    const h = rng.range(1.0, 1.6) * (i < 3 ? 1 : 0.72);
+    const lx = Math.cos(a) * 0.08 + Math.cos(wind) * 0.07;
+    const lz = Math.sin(a) * 0.08 + Math.sin(wind) * 0.07;
+    const c = [0x5a9a3c, 0x6aa646, 0x4f8c38][i % 3];
+    S.stem([[x, -0.05, z], [x + lx * 0.3, h * 0.5, z + lz * 0.3], [x + lx, h, z + lz]], PX * 0.62, fade(shade(c, 0.86), mix(c, 0xb8c070, 0.35)), { w1: PX * 0.42 });
+    for (let k = 0; k < 2; k++) {
+      const q = 0.35 + k * 0.28;
+      S.leaf({ at: [x + lx * q * 0.6, h * q, z + lz * q * 0.6], yaw: a + 1.3 + k * 2.6, up: 1.15, down: -0.25, curve: 1.5, len: rng.range(0.36, 0.52), w: [PX * 0.7, PX * 0.85, PX * 0.42], color: fade(shade(c, 0.92), 0xa2cc68), roll: 0.25 });
+    }
+    if (i < 3) {
+      // The plume: three soft tufts, drooping downwind.
+      const at = [x + lx, h - 0.02, z + lz];
+      S.add(at[0], at[2], h - 0.03, h + 0.13, PX * 1.1, PX * 1.1, 0x8a6238, { yaw: a, lx: Math.cos(wind) * 0.05, lz: Math.sin(wind) * 0.05, foot: 0.78 });
+      for (let k = 0; k < 3; k++) S.leaf({ at: [at[0], h + 0.08 - k * 0.05, at[2]], yaw: wind + (k - 1) * 0.7, up: 0.7, down: -0.9, len: 0.2, w: [PX * 1.0, PX * 0.8, PX * 0.4], color: fade(0x8f6a40, 0xc9a874), dark: 0.8 });
+    }
   }
-  return bundle([[M, 0.08, 3.5, 0, 3.5]]);
+  return [S.part()];
 }
 
+/** Lily pads: a broad leaf, notched, veined from its middle and turned up at the rim, a smaller one overlapping it, and on one shape a water lily open above them. */
 export function buildLilyPad(seed, flower = false) {
-  const M = new VoxelModel(12, 3, 12);
-  cyl(M, 6, 6, 0, 1, 4.6, (x, y, z) => {
-    const a = Math.atan2(z + 0.5 - 6, x + 0.5 - 6);
-    if (a > 0.1 && a < 0.5) return null;
-    return J(0x3f9a4a, x, y, z, seed, 0.1);
+  const size = 0.0625;
+  const M = new VoxelModel(22, 4, 22);
+  const pads = [[9.5, 9.5, 7.4, 0], [17, 15.4, 3.9, 1.9 + seed]];
+  pads.forEach(([cx, cz, r, turn], i) => {
+    const deep = i ? 0x4aa552 : 0x3c9446;
+    for (let z = Math.floor(cz - r - 1); z <= cz + r + 1; z++)
+      for (let x = Math.floor(cx - r - 1); x <= cx + r + 1; x++) {
+        const dx = x + 0.5 - cx;
+        const dz = z + 0.5 - cz;
+        const d = Math.hypot(dx, dz);
+        let a = Math.atan2(dz, dx) - turn - seed;
+        a -= Math.floor(a / (Math.PI * 2)) * Math.PI * 2;
+        if (d > r + (hash3(Math.floor(a * 3), i, 1, seed) - 0.5) * 0.7) continue;
+        if (a < 0.42 && d > 1.2) continue;
+        const rim = d > r - 1.2;
+        const vein = d > 1 && Math.abs(((a / (Math.PI * 2)) * 9) % 1 - 0.5) < 0.6 / Math.max(1.2, d);
+        const c = rim ? mix(deep, 0xa8743c, hash3(x >> 1, 1, z >> 1, seed) > 0.7 ? 0.4 : 0.05) : vein ? shade(deep, 1.22) : d < 1.3 ? shade(deep, 1.3) : deep;
+        M.set(x, i, z, c);
+        if (rim && d > r - 0.7 && hash3(Math.floor(a * 4), 2, i, seed) > 0.35) M.set(x, i + 1, z, shade(deep, 1.18));
+      }
   });
+  const parts = smooth([[M, size, 11, 0, 11]], 6);
   if (flower) {
-    cyl(M, 6, 6, 1, 2, 1.8, 0xff9ec4);
-    M.set(6, 2, 6, 0xffe27a);
+    const S = new Sprout();
+    const [x, z] = [(9.5 - 11) * size, (9.5 - 11) * size];
+    S.bloom(x, 0.08, z, { petals: 9, len: 0.24, w: [PX * 1.1, PX * 1.5, PX * 0.7], color: fade(0xffd9e6, 0xff8fbc), heart: null, up: 0.35, down: 0.75 });
+    S.bloom(x, 0.1, z, { petals: 7, len: 0.18, w: [PX * 1.0, PX * 1.2, PX * 0.6], color: fade(0xffeef4, 0xffaccd), heart: 0xffd84a, up: 0.85, down: 1.2, yaw: 0.35, hw: PX * 1.3, hh: PX * 1.4 });
+    parts.push(S.part());
+  } else {
+    // A bud on a stalk.
+    const S = new Sprout();
+    S.add(0.32, -0.3, 0, 0.14, PX * 0.5, PX * 0.5, 0x5a8f3c);
+    S.add(0.32, -0.3, 0.13, 0.25, PX * 1.2, PX * 1.2, 0xf4a6c4, { foot: 0.66 });
+    parts.push(S.part());
   }
-  return bundle([[M, 0.1, 6, 0, 6]]);
+  return parts;
 }
 
 /**
- * A stand of cattails: a dozen stems of uneven height with strap leaves bending outward, the taller ones carrying
- * a brown seed head under a pale spike. `seed` picks the stand; the three stands differ in width and height.
+ * A stand of cattails: tall round stems carrying a velvet-brown seed head under a pale spike, and long strap leaves that
+ * rise with them and fold over near the tip. `seed` picks the stand; the three stands differ in width and height.
  */
 export function buildCattail(seed) {
-  // Each stem is a column of single voxels, four faces a voxel, and a pond has dozens of stands: the voxels are
-  // kept large and the stems few so a bank of reeds costs about a thousand triangles a stand.
   const rng = new RNG(seed * 13 + 5);
-  const M = new VoxelModel(13, 23, 13);
-  const stems = 6 + (seed % 3) * 2;
+  const S = new Sprout();
+  const stems = 4 + (seed % 3);
   for (let i = 0; i < stems; i++) {
-    const a = rng.next() * Math.PI * 2;
-    const r = rng.range(0.4, 3.9);
-    const bx = Math.round(6 + Math.cos(a) * r);
-    const bz = Math.round(6 + Math.sin(a) * r);
-    const head = i % 3 !== 2;
-    const h = head ? rng.int(13, 19) : rng.int(7, 13);
-    // Leaves lean out from the middle of the stand as they rise.
-    const lean = head ? 0 : rng.range(0.1, 0.24);
-    for (let y = 0; y < h; y++) {
-      const x = Math.round(bx + Math.cos(a) * lean * y);
-      const z = Math.round(bz + Math.sin(a) * lean * y);
-      const t = y / h;
-      const c = y < 2 ? 0x3d6b2c : mix(0x4f8f38, head ? 0x7fae4a : 0x9cc85a, t);
-      M.set(x, y, z, J(c, x, y, z, seed, 0.08));
-    }
-    if (head) {
-      for (let y = h - 5; y < h - 1; y++) {
-        const c = J(y === h - 5 || y === h - 2 ? 0x5a3a1e : 0x6f4a26, bx, y, bz, seed, 0.06);
-        M.set(bx, y, bz, c);
-        // A seed head is thicker than its stem.
-        if (y > h - 5 && y < h - 2) {
-          M.set(bx + 1, y, bz, shade(c, 0.9));
-          M.set(bx, y, bz + 1, shade(c, 1.08));
-        }
-      }
-      M.set(bx, h - 1, bz, 0xd8cf9a);
-      M.set(bx, h, bz, 0xd8cf9a);
-    }
+    const a = i * 2.399 + seed;
+    const r = 0.06 + Math.sqrt(i / stems) * 0.3;
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    const h = rng.range(1.25, 1.85);
+    const lx = Math.cos(a) * rng.range(0.03, 0.12);
+    const lz = Math.sin(a) * rng.range(0.03, 0.12);
+    S.stem([[x, -0.05, z], [x + lx * 0.4, h * 0.5, z + lz * 0.4], [x + lx, h - 0.3, z + lz]], PX * 0.75, fade(0x3d6b2c, 0x86b04e), { w1: PX * 0.55 });
+    const hx = x + lx;
+    const hz = z + lz;
+    // The head is an eight-sided roll: two boxes turned across each other.
+    for (const t of [0, 0.785]) S.add(hx, hz, h - 0.32, h, PX * 1.55, PX * 1.55, t ? 0x6b4425 : 0x5c3a1f, { yaw: t + a, foot: 0.82, lx: lx * 0.12, lz: lz * 0.12 });
+    S.add(hx + lx * 0.12, hz + lz * 0.12, h - 0.02, h + 0.2, PX * 0.5, PX * 0.5, 0xdcd29c, { yaw: a, foot: 0.8 });
+    if (hash3(i, seed, 1, 9) > 0.6) S.leaf({ at: [hx, h - 0.1, hz], yaw: a + 2, up: 0.4, down: -0.8, len: 0.16, w: [PX * 1.2, PX * 0.8], color: 0xe4d8b8 });
   }
-  return bundle([[M, 0.1, 6.5, 0, 6.5]]);
+  const leaves = 8 + (seed % 3) * 2;
+  for (let i = 0; i < leaves; i++) {
+    const a = i * 2.399 + seed * 2.1;
+    const r = rng.range(0.08, 0.34);
+    const w = PX * 1.0;
+    S.leaf({ at: [Math.cos(a) * r, -0.05, Math.sin(a) * r], yaw: a + rng.range(-0.4, 0.4), up: 1.45, down: rng.range(-0.2, 0.8), curve: 3.2, len: rng.range(0.95, 1.55), w: [w, w, w * 0.95, w * 0.75, w * 0.4], color: fade(0x3f7430, 0xa0cc62, 1.05), roll: rng.range(-0.6, 0.6) });
+  }
+  return [S.part()];
 }
 
 /** Stones at a waterline: three to six rounded cobbles of different sizes, the low ones dark and wet, one or two mossed. */
@@ -695,20 +990,25 @@ export function buildBeachFind(seed) {
   return bundle([[M, 0.07, 6.5, 0, 6.5]]);
 }
 
-/** Wrack on the tide line: a low tangle of kelp, olive and brown, with a few pale floats and a strand or two trailing off. */
+/** Wrack on the tide line: ribbons of kelp heaped over one another with crimped edges, olive, brown and wine red, strung with pale floats, and a holdfast still gripping its stone. */
 export function buildSeaweed(seed) {
   const rng = new RNG(seed * 37 + 9);
-  const M = new VoxelModel(24, 4, 14);
-  for (let i = 0; i < 46; i++) {
-    const x = Math.round(12 + (rng.next() + rng.next() - 1) * 10);
-    const z = Math.round(7 + (rng.next() + rng.next() - 1) * 4.5);
-    const pick = rng.next();
-    const c = pick < 0.45 ? 0x4f5a26 : pick < 0.8 ? 0x6b5a2a : 0x3a4420;
-    M.set(x, 0, z, J(c, x, 0, z, seed, 0.1));
-    if (rng.next() < 0.3) M.set(x, 1, z, J(shade(c, 1.15), x, 1, z, seed, 0.1));
-    if (rng.next() < 0.06) M.set(x, 1, z, 0xc9c07a);
+  const S = new Sprout();
+  const tones = [[0x3f4a1e, 0x7a7a34], [0x5a4420, 0x94733a], [0x2f3a1c, 0x5e6a2c], [0x5c2a26, 0x8e4638]];
+  for (let i = 0; i < 15; i++) {
+    const a = rng.range(-0.55, 0.55) + (i % 2 ? Math.PI : 0) + seed * 0.4;
+    const x = (rng.next() + rng.next() - 1) * 0.7;
+    const z = (rng.next() + rng.next() - 1) * 0.3;
+    const w = PX * rng.range(1.2, 2.2);
+    const [lo, hi] = tones[i % 4];
+    const y = 0.02 + (i % 4) * 0.02;
+    const tip = S.leaf({ at: [x, y, z], yaw: a, up: rng.range(0.15, 0.4), down: -0.35, turn: rng.range(-1.1, 1.1), len: rng.range(0.4, 0.78), w: [w * 0.5, w, w * 0.8, w * 1.05, w * 0.7, w * 0.4], roll: rng.range(-0.25, 0.25), color: (t) => shade(mix(lo, hi, t), hash3(i, Math.floor(t * 6), 0, seed) > 0.5 ? 1.12 : 0.92), dark: 0.8 });
+    if (i % 3 === 0) S.add(tip[0], tip[2], 0.01, 0.01 + PX * 0.9, PX, PX, 0xc9c07a, { yaw: a, foot: 0.75 });
+    if (i % 4 === 1) S.add(x + Math.cos(a) * 0.14, z + Math.sin(a) * 0.14, y + 0.03, y + 0.03 + PX, PX * 0.9, PX * 0.9, 0xb0a860, { yaw: a + 0.5, foot: 0.75 });
   }
-  return bundle([[M, 0.1, 12, 0, 7]]);
+  S.add(0.35, 0.14, 0, 0.11, 0.17, 0.14, 0x7c7f84, { yaw: 0.6, foot: 0.7 });
+  S.add(0.35, 0.14, 0.09, 0.15, 0.08, 0.08, 0x5a4420, { yaw: 0.1, foot: 0.7 });
+  return [S.part()];
 }
 
 /* ------------------------------------------------------------------ */

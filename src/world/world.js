@@ -5,6 +5,7 @@ import { GeometryBatch, RNG, hash2, fbm, smoothstep, clamp } from '../engine/vox
 import { groundMaterial } from '../engine/ground.js';
 import { relaxLedges, shiftAt } from './relax.js';
 import { GroundCover } from './groundCover.js';
+import { LEAF_SHARE, LeafRing, bodyOf } from './leafRing.js';
 import { layFields, plantFields, weatherRock } from './groundLook.js';
 import { shoreField, waterSheet } from './shoreField.js';
 import { buildAtlas, toonMaterial, patchHide, patchTerrainGlow, TILE, CLOUD_SHADOW_GLSL, cloudShadowUniforms } from '../engine/materials.js';
@@ -133,6 +134,7 @@ export class World {
     this.animated = [];
     this.occupied = new Map();
     this.batches = new Map();
+    this.leafRing = new LeafRing();
     this.instances = new Map();
     // Baking every tree and palm into the chunk mesh is what runs an iPad out of
     // memory as the loading screen finishes. One shared copy, stamped by matrix.
@@ -1721,7 +1723,7 @@ export class World {
     for (const b of this.instances.values()) {
       const mat = b.kind === 'solid' ? this.mats.solid : b.kind === 'cover' ? this.mats.cover : this.mats[b.kind];
       if (!mat || !b.matrices.length) continue;
-      const mesh = new THREE.InstancedMesh(b.geo, mat, b.matrices.length);
+      const mesh = new THREE.InstancedMesh(bodyOf(b.geo), mat, b.matrices.length);
       for (let i = 0; i < b.matrices.length; i++) mesh.setMatrixAt(i, b.matrices[i]);
       mesh.instanceMatrix.needsUpdate = true;
       mesh.castShadow = b.kind === 'solid';
@@ -1731,6 +1733,7 @@ export class World {
       b.mesh = mesh;
       this.group.add(mesh);
       this.chunkMeshes.push(mesh);
+      this.leafRing.add(mesh, b.geo);
       if (b.detail) {
         mesh.userData.detail = b.detail;
         mesh.visible = false;
@@ -1747,6 +1750,7 @@ export class World {
    */
   updateDetail(x, z, radius = this.detailRadius || DETAIL_RADIUS.high, force = false) {
     if (!force) this.groundCover?.follow(x, z);
+    this.leafRing.follow(x, z, radius * LEAF_SHARE);
     const list = this.detailMeshes;
     if (!list?.length) return;
     const at = this.detailAt;

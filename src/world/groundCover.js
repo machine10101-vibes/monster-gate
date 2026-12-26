@@ -206,6 +206,7 @@ function sheetGeometry(build) {
 
 const PX = 1 / 16;
 
+/** A tuft: blades that arch over and close to a point, and one stalk that has gone to seed. */
 function bladeGeometry() {
   return sheetGeometry((quad) => {
     for (let k = 0; k < 6; k++) {
@@ -213,52 +214,65 @@ function bladeGeometry() {
       const r = 0.05 + (k % 3) * 0.075;
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
-      const h = [0.34, 0.24, 0.29, 0.2, 0.31, 0.17][k];
-      const w = PX * (k % 2 ? 0.42 : 0.52);
+      const seed = k === 0;
+      const h = [0.37, 0.24, 0.29, 0.2, 0.31, 0.17][k];
+      const w = PX * (seed ? 0.2 : k % 2 ? 0.46 : 0.56);
       const f = a + 1.1 + k;
       const fx = Math.cos(f) * w;
       const fz = Math.sin(f) * w;
-      const lx = Math.cos(a) * h * 0.32;
-      const lz = Math.sin(a) * h * 0.32;
-      quad([[x - fx, -0.03, z - fz], [x + fx, -0.03, z + fz], [x + fx * 0.8 + lx, h, z + fz * 0.8 + lz], [x - fx * 0.8 + lx, h, z - fz * 0.8 + lz]], [0, 0, 1, 1]);
+      // Up two thirds of the way, then over to a point.
+      const m = h * (seed ? 0.72 : 0.62);
+      const lx = Math.cos(a) * h * (seed ? 0.1 : 0.16);
+      const lz = Math.sin(a) * h * (seed ? 0.1 : 0.16);
+      const out = seed ? 2.2 : 3.1;
+      const b = seed ? 2.3 : 0.92;
+      quad([[x - fx, -0.03, z - fz], [x + fx, -0.03, z + fz], [x + fx * 0.92 + lx, m, z + fz * 0.92 + lz], [x - fx * 0.92 + lx, m, z - fz * 0.92 + lz]], [0, 0, 0.62, 0.62]);
+      quad([[x - fx * b + lx, m, z - fz * b + lz], [x + fx * b + lx, m, z + fz * b + lz], [x + fx * 0.16 + lx * out, h, z + fz * 0.16 + lz * out], [x - fx * 0.16 + lx * out, h, z - fz * 0.16 + lz * out]], seed ? [0.9, 0.9, 1.25, 1.25] : [0.62, 0.62, 1, 1]);
     }
   });
 }
 
+/** A rosette of the forest floor: leaves with a crease down the middle, broad past half way and closing to a point. */
 function leafGeometry() {
   return sheetGeometry((quad) => {
     for (let k = 0; k < 6; k++) {
       const a = k * 1.0472 + 0.2;
       const c = Math.cos(a);
       const s = Math.sin(a);
-      const w = PX * 0.85;
-      const l = k % 2 ? 0.24 : 0.31;
+      const w = PX * 0.98;
+      const l = k % 2 ? 0.25 : 0.33;
       const up = k % 2 ? 0.2 : 0.13;
-      // Out and up, then over: two flat pieces to a leaf.
-      const m = [c * l * 0.6, up, s * l * 0.6];
-      const e = [c * l, up * 0.72, s * l];
-      quad([[-s * w * 0.4, 0, c * w * 0.4], [s * w * 0.4, 0, -c * w * 0.4], [m[0] + s * w, m[1], m[2] - c * w], [m[0] - s * w, m[1], m[2] + c * w]], [0, 0, 0.7, 0.7]);
-      quad([[m[0] - s * w, m[1], m[2] + c * w], [m[0] + s * w, m[1], m[2] - c * w], [e[0] + s * w * 0.4, e[1], e[2] - c * w * 0.4], [e[0] - s * w * 0.4, e[1], e[2] + c * w * 0.4]], [0.7, 0.7, 1, 1]);
+      const at = (out, y, side) => [c * l * out - s * side, y, s * l * out + c * side];
+      for (const q of [-1, 1]) {
+        // Each half leans up from the crease, so the leaf catches the light on one side.
+        const lit = q > 0 ? 0.12 : -0.08;
+        quad([at(0, 0, 0), at(0.62, up, 0), at(0.55, up + 0.02, w * q), at(0.16, up * 0.32, w * 0.35 * q)], [0, 0.55 + lit, 0.75 + lit, 0.25]);
+        quad([at(0.62, up, 0), at(1.05, up * 0.68, 0), at(1.05, up * 0.68, 0), at(0.55, up + 0.02, w * q)], [0.55 + lit, 1, 1, 0.75 + lit]);
+      }
     }
   });
 }
 
+/** Three pebbles with worn shoulders, turned different ways. */
 function stoneGeometry() {
   return sheetGeometry((quad) => {
-    const box = (x, z, w, h, d) => {
-      const x0 = x - w / 2;
-      const x1 = x + w / 2;
-      const z0 = z - d / 2;
-      const z1 = z + d / 2;
-      quad([[x0, h, z0], [x0, h, z1], [x1, h, z1], [x1, h, z0]], [1, 1, 1, 1]);
-      quad([[x0, -0.03, z1], [x1, -0.03, z1], [x1, h, z1], [x0, h, z1]], [0.1, 0.1, 0.5, 0.5]);
-      quad([[x1, -0.03, z0], [x0, -0.03, z0], [x0, h, z0], [x1, h, z0]], [0, 0, 0.35, 0.35]);
-      quad([[x1, -0.03, z1], [x1, -0.03, z0], [x1, h, z0], [x1, h, z1]], [0.1, 0.1, 0.55, 0.55]);
-      quad([[x0, -0.03, z0], [x0, -0.03, z1], [x0, h, z1], [x0, h, z0]], [0, 0, 0.3, 0.3]);
+    const pebble = (x, z, w, h, d, turn) => {
+      const co = Math.cos(turn);
+      const si = Math.sin(turn);
+      const at = (u, y, v) => [x + u * co - v * si, y, z + u * si + v * co];
+      const ring = (k, y) => [at((-w / 2) * k, y, (-d / 2) * k), at((-w / 2) * k, y, (d / 2) * k), at((w / 2) * k, y, (d / 2) * k), at((w / 2) * k, y, (-d / 2) * k)];
+      const foot = ring(1, -0.03);
+      const top = ring(0.62, h);
+      quad(top, [1, 0.94, 1, 1.06]);
+      const light = [0.42, 0.6, 0.66, 0.4];
+      for (let i = 0; i < 4; i++) {
+        const n = (i + 1) % 4;
+        quad([foot[i], foot[n], top[n], top[i]], [light[i] - 0.4, light[i] - 0.4, light[i] + 0.12, light[i] + 0.12]);
+      }
     };
-    box(0, 0, PX * 3, PX * 1.6, PX * 2.4);
-    box(PX * 2.8, PX * 1.2, PX * 1.7, PX, PX * 1.6);
-    box(-PX * 1.4, PX * 2.7, PX * 1.3, PX * 0.8, PX * 1.3);
+    pebble(0, 0, PX * 3.3, PX * 1.7, PX * 2.7, 0.3);
+    pebble(PX * 2.8, PX * 1.2, PX * 1.9, PX, PX * 1.8, 1.1);
+    pebble(-PX * 1.4, PX * 2.7, PX * 1.5, PX * 0.8, PX * 1.5, 0.7);
   });
 }
 

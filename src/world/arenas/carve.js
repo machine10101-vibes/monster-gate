@@ -1,5 +1,5 @@
 import { VoxelModel, hash3, jitter } from '../../engine/voxel.js';
-import { greedyBuild } from '../jungleModels.js';
+import { greedyBuild } from '../../engine/greedyMesh.js';
 
 /**
  * A block to carve from, worked in metres instead of voxels: x and z run from its middle, y from its foot. What is

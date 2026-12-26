@@ -1,5 +1,6 @@
 import { RNG, hash3, shade, mix, clamp } from '../engine/voxel.js';
-import { J, bundle, leafColor } from './models.js';
+import { J, smooth, leafColor } from './models.js';
+import { Sprout, join } from './plantKit.js';
 import * as K from './treeKit.js';
 
 /**
@@ -69,16 +70,19 @@ function growDroop(s, seed, rng) {
     rootN: 5, rootReach: 0.6, plan: K.spreadPlan(rng, 6, { low: 0.36, high: 0.66, reach: 0.72, size: 0.4 }),
     seed, bark: barkFn(s, seed), limb: (x, y, z) => J(s.dark, x, y, z, seed, 0.06), leaf, under: 0.7,
   });
-  const { F } = tree;
+  const { T, F } = tree;
   const frost = !!s.glow;
-  K.curtains(F, rng, {
-    count: 44, rMin: 0.75, rMax: 2.2, yMin: 0.4,
-    len: (d) => 2 + d * 5.5 + rng.range(-1, 1.5),
-    col: (x, y, z, k, len) => leaf(x, y, z, -0.1 - (k / len) * 0.5, 0.9, 0.5 - (k / len) * 0.3, x + z),
-    end: frost ? (x, y, z) => (hash3(x, y, z, seed + 5) > 0.55 ? [0xe8fbff, true] : null) : null,
+  const G = new Sprout();
+  const S = K.leafSprays(F, tree.masses, { seed, per: 5, len: 0.44, w: 0.15, droop: 1.5 });
+  K.strands(F, rng, {
+    count: 54, rMin: 0.7, rMax: 2.25, yMin: 0.3, step: 0.27, leaf: 0.2, out: S,
+    len: (d) => 0.5 + d * 1.5 + rng.range(-0.2, 0.35),
+    col: (t, h) => shade(mix(s.leaves[h > 0.5 ? 2 : 1], s.leaves[3], t * 0.8), 0.88 + h * 0.16),
+    // Frost beads at the ends of a frostwillow's strands.
+    end: frost ? (h, x, y, z, a) => h > 0.45 && G.prism([x, y + 0.02, z], [0, -1, 0], 0.17, 0.035, 0xe8fbff, { sides: 4, turn: a }) : null,
   });
-  if (frost) sparkle(F, s, seed);
-  return [tree.T, F];
+  if (frost) sparkle(F, s, seed, 0.035);
+  return { layers: [T, F], S, G };
 }
 
 /** Acacia: a lean trunk that forks into rising limbs under flat pads of leaf, with sky between the pads. */
@@ -94,7 +98,7 @@ function growFlat(s, seed, rng) {
     rootN: 4, rootReach: 0.48, boughR: 0.6, fineHalf: 1.3, plan,
     seed, bark: barkFn(s, seed), limb: (x, y, z) => J(s.dark, x, y, z, seed, 0.06), leaf: leafFn(s, seed),
   });
-  return [tree.T, tree.F];
+  return { layers: [tree.T, tree.F], S: K.leafSprays(tree.F, tree.masses, { seed, per: 7.5, len: 0.3, w: 0.17, droop: 0.8 }) };
 }
 
 /** Baobab: a swollen, fluted bottle of a trunk that ends in a crown of stubby boughs with a tuft of leaf each. */
@@ -113,7 +117,7 @@ function growBottle(s, seed, rng) {
     flute: { n: 8, depth: 0.09, phase: seed }, fineHalf: 1.6, boughR: 0.5, rootN: 5, rootReach: 0.95, rootR: 0.6, rootRise: 0.3, plan,
     seed, bark: barkFn(s, seed), limb: (x, y, z) => J(s.dark, x, y, z, seed, 0.06), leaf: leafFn(s, seed),
   });
-  return [tree.T, tree.F];
+  return { layers: [tree.T, tree.F], S: K.leafSprays(tree.F, tree.masses, { seed, per: 7, len: 0.4, w: 0.2 }) };
 }
 
 /** Emberwood, ironbark, voidshade: full-crowned trees, each with its own bearing. */
@@ -128,18 +132,26 @@ function growDome(type, s, seed, rng) {
   } else if (type === 'voidshade') {
     // A twisted black stem; the crown leans off it and trails tendrils.
     tree = K.broadleaf(rng, { ...base, H: 5, crownR: 2.3, crownY: 2.1, lean: 0.6, flat: 0.6, topR: 0.5, heartR: 0.46, rootN: 5, rootReach: 0.62, hang: 1.2, plan: K.spreadPlan(rng, 5, { low: 0.3, high: 0.62, reach: 0.7, size: 0.44 }) });
-    K.curtains(tree.F, rng, {
-      count: 16, rMin: 0.5, rMax: 2.2, yMin: 1.2, len: () => rng.range(1, 4.5),
-      col: (x, y, z) => J(s.leaves[0], x, y, z, seed, 0.06),
-      end: (x, y, z) => (hash3(x, y, z, seed + 5) > 0.45 ? [s.glow.c, true] : null),
-    });
   } else {
     // Emberwood: a charred stem under a crown that climbs like a flame.
     tree = K.broadleaf(rng, { ...base, H: 4.9, crownR: 2.3, crownY: 1.95, lean: 0.22, flat: 0.76, topR: 0.42, heartR: 0.5, rootN: 5, rootReach: 0.6, plan: K.spreadPlan(rng, 6, { low: 0.26, high: 0.6, reach: 0.68, size: 0.43 }) });
   }
   if (s.cracks) cracks(tree.T, s, seed);
-  if (s.glow) sparkle(tree.F, s, seed);
-  return [tree.T, tree.F];
+  const G = new Sprout();
+  const S = K.leafSprays(tree.F, tree.masses, type === 'ironbark' ? { seed, per: 6.5, len: 0.36, w: 0.2 } : { seed, per: 6.5 });
+  if (type === 'voidshade') {
+    K.strands(tree.F, rng, {
+      count: 22, rMin: 0.5, rMax: 2.2, yMin: 1.2, len: () => rng.range(0.4, 1.4), w: 0.05, leaf: 0.13, out: S,
+      col: (t, h) => shade(mix(s.leaves[1], s.leaves[3], t), 0.9 + h * 0.2),
+      end: (h, x, y, z, a) => h > 0.4 && G.prism([x, y + 0.03, z], [0, -1, 0], 0.2, 0.05, s.glow.c, { sides: 4, turn: a }),
+    });
+  }
+  if (s.glow) {
+    sparkle(tree.F, s, seed, s.glow.p * 0.55);
+    // Leaves lit from within, among the rest.
+    K.leafSprays(tree.F, tree.masses, { seed: seed + 5, per: type === 'emberwood' ? 1.5 : 0.8, len: 0.34, w: 0.18, out: G, keep: () => true, color: s.glow.c });
+  }
+  return { layers: [tree.T, tree.F], S, G };
 }
 
 /** Bloodthorn, soulroot: gnarled stems under a thin crown of separate pads. */
@@ -155,20 +167,22 @@ function growSparse(type, s, seed, rng) {
     seed, bark: barkFn(s, seed), limb: (x, y, z) => J(s.dark, x, y, z, seed, 0.06), leaf: leafFn(s, seed),
   });
   const { T, F } = tree;
+  const G = new Sprout();
+  const S = K.leafSprays(F, tree.masses, { seed, per: 7, len: soul ? 0.38 : 0.34, w: soul ? 0.17 : 0.21, droop: soul ? 1.5 : 1.1 });
   if (soul) {
     // The roots are the tree: long, lit from within, with the dark bark still wrapped round their upper ends.
     K.roots(T, rng, { n: 6, r: tr, reach: 1.25, rise: 0.42, col: s.roots, glow: true, thick: 0.62 });
     K.tube(T, tree.trunkPts, (t) => tr * 0.72, tree.T && barkFn(s, seed), { t0: 0, t1: 0.2 });
-    K.curtains(F, rng, {
-      count: 14, rMin: 0.4, rMax: 1.9, yMin: 1.3, len: () => rng.range(1, 4),
-      col: (x, y, z) => J(s.leaves[1], x, y, z, seed, 0.06),
-      end: (x, y, z) => (hash3(x, y, z, seed + 5) > 0.4 ? [s.glow.c, true] : null),
+    K.strands(F, rng, {
+      count: 20, rMin: 0.4, rMax: 1.9, yMin: 1.2, len: () => rng.range(0.4, 1.3), w: 0.05, leaf: 0.14, out: S,
+      col: (t, h) => shade(mix(s.leaves[1], s.leaves[3], t), 0.9 + h * 0.2),
+      end: (h, x, y, z, a) => h > 0.35 && G.prism([x, y + 0.03, z], [0, -1, 0], 0.18, 0.045, s.glow.c, { sides: 4, turn: a }),
     });
     sparkle(F, s, seed);
   }
   if (s.thorns) {
     // Pale thorns up the stem and along the boughs.
-    const spike = (p, a, up, len) => K.tube(T, [p, [p[0] + Math.cos(a) * len, p[1] + up, p[2] + Math.sin(a) * len]], 0.05, s.thorns);
+    const spike = (p, a, up, len) => S.prism(p, [Math.cos(a) * len, up, Math.sin(a) * len], Math.hypot(len, up) * 1.3, 0.075, s.thorns, { sides: 4, shoulder: 0.3, neck: 0.8, foot: 0.62, tip: 0xf6ead4 });
     for (let i = 0; i < 14; i++) {
       const y = 0.4 + (i / 14) * (th - 0.3) + rng.range(0, 0.1);
       const p = tree.stemAt(y);
@@ -183,7 +197,7 @@ function growSparse(type, s, seed, rng) {
       }
     }
   }
-  return [T, F];
+  return { layers: [T, F], S, G };
 }
 
 /** Sporecap: a giant mushroom. A swollen foot, a ring on the stalk, a domed cap with gills under it and lit spots on top. */
@@ -250,7 +264,26 @@ function growCap(s, seed, rng) {
     K.tube(T, [[bx, 0, bz], [bx, h, bz]], 0.08, flesh);
     K.leafMass(T, bx, h, bz, 0.3, 0.24, 0.3, (x, y, z, v) => J(mix(s.leaves[1], s.leaves[3], clamp(v, 0, 1)), x, y, z, seed, 0.05), seed + i, { noise: 0.1, under: 0.3 });
   }
-  return [T, F];
+  // The torn edge of the veil round the rim, and spores shaken out on threads under it.
+  const S = new Sprout();
+  const G = new Sprout();
+  for (let i = 0; i < 44; i++) {
+    const a = (i / 44) * Math.PI * 2;
+    const h = hash3(i, seed, 4, 11);
+    const rim = R * (1 + 0.035 * Math.sin(a * 5 + seed)) - 0.12;
+    const x = lx + Math.cos(a) * rim;
+    const z = lz + Math.sin(a) * rim;
+    S.leaf({ at: [x, cy - 0.2, z], yaw: a, up: -1.2, down: -1.62, len: 0.2 + h * 0.34, w: [0.34, 0.2], color: (t) => shade(mix(s.leaves[1], 0xe9dfc4, 0.25 + t * 0.6), 0.95) });
+    if (i % 4 === 0) {
+      const d = R * (0.5 + h * 0.38);
+      const l = 0.35 + hash3(i, seed, 5, 11) * 0.55;
+      const px = lx + Math.cos(a) * d;
+      const pz = lz + Math.sin(a) * d;
+      S.add(px, pz, cy - 0.12 - l, cy, 0.025, 0.025, 0xd8cfb4, { yaw: a, cap: false, foot: 1 });
+      G.prism([px, cy - 0.1 - l, pz], [0, -1, 0], 0.15, 0.045, s.glow.c, { sides: 4, turn: a });
+    }
+  }
+  return { layers: [T, F], S, G };
 }
 
 /** Stormcrown: a tall dark conifer, its boughs in whorls, their tips alive with charge, and a split, lit crown where the lightning comes down. */
@@ -302,16 +335,15 @@ function growCone(s, seed, rng) {
     const g = (K.wy(F, y) - th) / (H - th);
     return d > 0.5 && !F.m.has(x, y + 1, z) && hash3(x, y, z, seed + 77) < s.glow.p * (0.5 + g * 2.2) ? s.glow.c : null;
   }, true);
-  return [T, F];
+  return { layers: [T, F], S: K.boughTips(F, tiers, { seed, lobes: 7, len: 0.46, w: 0.24 }) };
 }
 
-/** Crystalheart: a pale, veined stem whose boughs end in clusters of crystal instead of leaves, round one tall spire. */
+/** Crystalheart: a pale, veined stem whose boughs end in clusters of cut crystal instead of leaves, round one tall spire. */
 function growShards(s, seed, rng) {
   const th = s.h * U;
   const tr = s.r * U;
   const pal = s.leaves;
-  const T = K.layer(U, -1, 1, 0, th + 0.6, -1, 1);
-  const F = K.layer(0.25, -2.25, 2.25, 1.25, 6.25, -2.25, 2.25);
+  const T = K.layer(U, -1.75, 1.75, 0, th + 1.5, -1.75, 1.75);
   const bark = K.barkOf({ base: s.bark, dark: s.dark, light: 0xffffff, seed, run: 9, furrow: 0.3, foot: 3 });
   const la = rng.range(0, Math.PI * 2);
   const fork = [Math.cos(la) * 0.15, th, Math.sin(la) * 0.15];
@@ -320,23 +352,21 @@ function growShards(s, seed, rng) {
   K.roots(T, rng, { n: 5, r: tr, reach: 0.6, rise: 0.3, col: bark });
   // Veins of light in the stem.
   K.dress(T, (x, y, z) => (y > 1 && hash3(x, y >> 2, z, seed + 11) > 0.9 ? pal[(x + z) & 3] : null), true);
-  // A crystal: a prism that tapers to a lit point. `lit` ones glow through.
-  const crystal = (L, p, dir, len, r0, ci, lit) => {
-    const n = Math.hypot(dir[0], dir[1], dir[2]);
-    const end = [p[0] + (dir[0] / n) * len, p[1] + (dir[1] / n) * len, p[2] + (dir[2] / n) * len];
+  const S = new Sprout();
+  const G = new Sprout();
+  // A crystal: deep colour at its root, paling to a white point. `lit` ones give light.
+  const crystal = (p, dir, len, r, ci, lit) => {
     const base = pal[ci % 4];
-    // Deep colour at the root of the crystal, paling to a white point; a facet down one side catches the light.
-    K.tube(L, [p, end], (t) => Math.max(L.s * 0.5, r0 * (1 - t ** 1.6)), (x, y, z, t, dx, dz) => {
-      if (t > 0.92) return 0xffffff;
-      const facet = dx + dz > r0 * 0.35 ? 1.12 : dx + dz < -r0 * 0.35 ? 0.8 : 1;
-      const deep = mix(base, [0x1c6ed0, 0x3442c8, 0x7a2cd0, 0x6a4ae0][ci % 4], 0.8);
-      return J(shade(mix(lit ? base : deep, mix(base, 0xffffff, lit ? 0.5 : 0.25), t), facet), x, y, z, seed, 0.03);
-    }, { glow: lit });
-    K.put(L, end[0], end[1], end[2], 0xffffff, true);
+    const deep = mix(base, [0x1c6ed0, 0x3442c8, 0x7a2cd0, 0x6a4ae0][ci % 4], 0.62);
+    (lit ? G : S).prism(p, dir, len, r, lit ? mix(base, 0xffffff, 0.12) : deep, { sides: 5 + (ci % 2), turn: ci * 1.3, shoulder: 0.7, neck: 0.84, foot: lit ? 0.72 : 0.5, tip: 0xffffff });
   };
   const out = (a, up) => [Math.cos(a), up, Math.sin(a)];
-  // The spire.
-  crystal(F, [fork[0], th - 0.2, fork[2]], [fork[0] * 0.4, 1, fork[2] * 0.4], 6.1 - th, 0.34, 1, false);
+  // The spire, with splinters grown round its foot.
+  crystal([fork[0], th - 0.2, fork[2]], [fork[0] * -0.1, 1, fork[2] * -0.1], 5.9 - th, 0.3, 1, false);
+  for (let i = 0; i < 6; i++) {
+    const a = la + i * 1.047;
+    crystal([fork[0] + Math.cos(a) * 0.16, th - 0.15, fork[2] + Math.sin(a) * 0.16], out(a, 3.4 + (i % 3) * 1.6), rng.range(0.9, 2.3), 0.13, i, i % 3 === 0);
+  }
   const nb = 5;
   const a0 = rng.range(0, Math.PI * 2);
   for (let i = 0; i < nb; i++) {
@@ -346,21 +376,25 @@ function growShards(s, seed, rng) {
     const p0 = [fork[0] * (y0 / th), y0, fork[2] * (y0 / th)];
     const tip = [p0[0] + Math.cos(a) * reach, y0 + rng.range(0.5, 1.1), p0[2] + Math.sin(a) * reach];
     const pts = K.curve(p0, [p0[0] + Math.cos(a) * reach * 0.6, y0 + 0.1, p0[2] + Math.sin(a) * reach * 0.6], tip, 6);
-    K.tube(T, pts, (t) => Math.max(U * 0.5, tr * 0.5 * (1 - t * 0.8)), bark, { t1: 0.7 });
-    K.tube(F, pts, 0.12, (x, y, z) => J(s.dark, x, y, z, seed, 0.04), { t0: 0.4 });
-    // A cluster at the bough's end: one long crystal and two or three shorter, splayed.
+    K.tube(T, pts, (t) => Math.max(U * 0.5, tr * 0.5 * (1 - t * 0.7)), bark);
+    // A cluster at the bough's end: one long crystal, and shorter ones splayed round it.
     const lit = i % 2 === 0;
-    crystal(F, tip, out(a, 2.2), rng.range(1.7, 2.7), 0.3, i, lit);
-    crystal(F, [tip[0] + Math.cos(a + 1.4) * 0.3, tip[1], tip[2] + Math.sin(a + 1.4) * 0.3], out(a + 1.1, 1.2), rng.range(0.8, 1.2), 0.14, i + 2, !lit);
-    if (i % 2 === 0) crystal(F, K.along(pts, 0.55), out(a + 2.4, 3), rng.range(0.6, 1), 0.12, i + 3, true);
+    const at = [tip[0] - Math.cos(a) * 0.1, tip[1] - 0.12, tip[2] - Math.sin(a) * 0.1];
+    crystal(at, out(a, 2.2), rng.range(1.7, 2.7), 0.23, i, lit);
+    for (let k = 0; k < 6; k++) {
+      const b = a + k * 1.047 + 0.4;
+      crystal([at[0] + Math.cos(b) * 0.12, at[1], at[2] + Math.sin(b) * 0.12], [Math.cos(b) + Math.cos(a) * 0.4, 1.1 + (k % 3) * 0.7, Math.sin(b) + Math.sin(a) * 0.4], rng.range(0.5, 1.25), 0.1 + (k % 2) * 0.03, i + k + 1, k % 3 === (lit ? 1 : 0));
+    }
+    // Smaller ones broken out along the bough.
+    for (const t of [0.42, 0.62]) crystal(K.along(pts, t), out(a + (t > 0.5 ? 2.2 : -1.8), 2.4), rng.range(0.4, 0.8), 0.09, i + (t > 0.5 ? 3 : 2), t > 0.5);
   }
   // Crystal buds pushing up between the roots.
-  for (let i = 0; i < 5; i++) {
-    const a = rng.range(0, Math.PI * 2);
-    const d = tr + rng.range(0.25, 0.6);
-    crystal(T, [Math.cos(a) * d, 0, Math.sin(a) * d], out(a, 3.5), rng.range(0.22, 0.5), 0.09, i, i % 2 === 0);
+  for (let i = 0; i < 9; i++) {
+    const a = i * 0.7 + rng.range(0, 0.5);
+    const d = tr + rng.range(0.2, 0.6);
+    crystal([Math.cos(a) * d, -0.04, Math.sin(a) * d], out(a, 3), rng.range(0.24, 0.62), 0.07, i, i % 3 === 0);
   }
-  return [T, F];
+  return { layers: [T], S, G };
 }
 
 /** Parts for one tree of a type in SPECS, tagged with its woodcutting type. */
@@ -368,16 +402,17 @@ export function buildTree(type, seed = 1) {
   const s = SPECS[type];
   if (!s) throw new Error('No tree model for ' + type);
   const rng = new RNG(seed * 41 + type.length * 7);
-  let layers;
-  if (s.style === 'droop') layers = growDroop(s, seed, rng);
-  else if (s.style === 'flat') layers = growFlat(s, seed, rng);
-  else if (s.style === 'bottle') layers = growBottle(s, seed, rng);
-  else if (s.style === 'cap') layers = growCap(s, seed, rng);
-  else if (s.style === 'cone') layers = growCone(s, seed, rng);
-  else if (s.style === 'shards') layers = growShards(s, seed, rng);
-  else if (s.style === 'sparse') layers = growSparse(type, s, seed, rng);
-  else layers = growDome(type, s, seed, rng);
-  const parts = bundle(layers.map(K.entry));
+  let grown;
+  if (s.style === 'droop') grown = growDroop(s, seed, rng);
+  else if (s.style === 'flat') grown = growFlat(s, seed, rng);
+  else if (s.style === 'bottle') grown = growBottle(s, seed, rng);
+  else if (s.style === 'cap') grown = growCap(s, seed, rng);
+  else if (s.style === 'cone') grown = growCone(s, seed, rng);
+  else if (s.style === 'shards') grown = growShards(s, seed, rng);
+  else if (s.style === 'sparse') grown = growSparse(type, s, seed, rng);
+  else grown = growDome(type, s, seed, rng);
+  const { layers, S, G } = grown;
+  const parts = join([...smooth(layers.map(K.entry), 14), ...(S && !S.empty ? [S.part()] : []), ...(G && !G.empty ? [G.part('glow')] : [])]);
   parts.treeType = type;
   return parts;
 }
@@ -408,12 +443,14 @@ export function buildWorldheart(seed = 1) {
   }
   // Motes of light among the leaves, and threads of them let down from the boughs.
   K.dress(F, (x, y, z) => (hash3(x, y, z, seed + 31) < 0.07 ? 0xfff2b0 : null), true);
-  K.curtains(F, rng, {
-    count: 22, rMin: 1.5, rMax: 6.8, yMin: 8, len: () => rng.range(1, 4),
-    col: (x, y, z, k, len) => leaf(x, y, z, -0.4, 0.9, 0.2, x + z),
-    end: () => [0xfff2b0, true],
+  const S = K.leafSprays(F, tree.masses, { seed, per: 1.7, len: 0.95, w: 0.46, droop: 1.1 });
+  const G = K.leafSprays(F, tree.masses, { seed: seed + 5, per: 0.16, len: 0.8, w: 0.36, color: 0xffe48a });
+  K.strands(F, rng, {
+    count: 46, rMin: 1.5, rMax: 6.8, yMin: 7.4, len: () => rng.range(0.9, 3), w: 0.12, leaf: 0.36, step: 0.4, out: S,
+    col: (t, h) => shade(mix(pal[h > 0.5 ? 1 : 0], pal[2], t), 0.92 + h * 0.16),
+    end: (h, x, y, z, a) => G.prism([x, y + 0.05, z], [0, -1, 0], 0.42, 0.1, 0xfff2b0, { sides: 5, turn: a }),
   });
-  const parts = bundle([K.entry(T), K.entry(F)]);
+  const parts = join([...smooth([K.entry(T), K.entry(F)], 14), S.part(), G.part('glow')]);
   parts.treeType = 'worldheart';
   return parts;
 }
