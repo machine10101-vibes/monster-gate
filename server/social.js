@@ -327,6 +327,11 @@ export function createSocialRuntime(world, opts = {}) {
     broadcastParty(party);
   }
 
+  /** One party of the hunters the Group Finder brought together (server/groupFinder.js). */
+  function bringTogether(ids, leaderId) {
+    broadcastParty(parties.bring(ids, leaderId));
+  }
+
   function onLeave(session) {
     broadcastPresence(session, 'offline');
     const result = parties.leaveIfAny(session);
@@ -587,6 +592,7 @@ export function createSocialRuntime(world, opts = {}) {
   return {
     persist,
     parties,
+    bringTogether,
     blocked,
     ignored,
     names,

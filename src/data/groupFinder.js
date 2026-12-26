@@ -1,0 +1,133 @@
+import { DEN_LANDINGS } from './portals.js';
+import { INSTANCES } from './instances.js';
+
+/**
+ * The Group Finder: hunters queue for instances, alone or as a party, and World 1 makes groups of them
+ * (server/groupFinder.js). What both sides must agree on is here, with the matching itself.
+ *
+ * A party in the queue is one ticket, and is never split: { id, members: [{ id, roles }], instances, full, queuedAt }.
+ */
+export const FINDER_ROLES = ['tank', 'healer', 'dps'];
+export const FINDER_ROLE_LABEL = { tank: 'Tank', healer: 'Healer', dps: 'Damage' };
+/** A full group: one tank, one healer, two damage dealers. */
+export const FINDER_SLOTS = { tank: 1, healer: 1, dps: 2 };
+export const FINDER_SIZE = 4;
+/** A quick group goes at once with four, and with two or three once somebody in it has waited this long. */
+export const QUICK_WAIT_MS = 30_000;
+/** How long everyone has to say they are ready, and how long a party has to choose its roles. */
+export const READY_MS = 40_000;
+export const ROLES_MS = 45_000;
+/** Turning a group down, or letting its ready check run out, keeps a hunter out of the queue this long. */
+export const LOCK_MS = 60_000;
+
+/** What a class can do for a group. Only a Paladin's prayers mend somebody else (src/systems/skillcast.js healTargeted). */
+const CLASS_ROLES = { warrior: ['tank', 'dps'], paladin: ['tank', 'healer', 'dps'], ranger: ['dps'], mage: ['dps'], rogue: ['dps'] };
+export const rolesFor = (cls) => CLASS_ROLES[cls] || FINDER_ROLES;
+/** The role a hunter of this class is offered first. */
+export const firstRole = (cls) => ({ warrior: 'tank', paladin: 'healer' })[cls] || 'dps';
+
+/** Every instance a group can be taken to, with the spot just inside its gate. */
+export const FINDER_INSTANCES = INSTANCES.flatMap((i) => {
+  const gate = DEN_LANDINGS.find((d) => d.id.endsWith('-in') && i.contains(d.x, d.z));
+  return gate ? [{ id: i.id, name: i.name, land: i.land, boss: i.boss, instance: i, x: gate.x, z: gate.z }] : [];
+});
+const BY_ID = new Map(FINDER_INSTANCES.map((d) => [d.id, d]));
+export const finderInstance = (id) => BY_ID.get(id) || null;
+
+/** Only real roles this class can fill, each once. A class World 1 does not know may be anything. */
+export function cleanRoles(roles, cls = null) {
+  const can = rolesFor(cls);
+  return Array.isArray(roles) ? FINDER_ROLES.filter((r) => roles.includes(r) && can.includes(r)) : [];
+}
+
+/** Only real instances, each once. */
+export function cleanInstances(ids) {
+  return Array.isArray(ids) ? FINDER_INSTANCES.filter((d) => ids.includes(d.id)).map((d) => d.id) : [];
+}
+
+/**
+ * Give each hunter a place in a full group, from the roles they said they can take. Returns { id: role } for as many
+ * as can be seated at once (everyone, whenever that is possible at all).
+ */
+export function seat(members) {
+  const places = FINDER_ROLES.flatMap((role) => Array(FINDER_SLOTS[role]).fill(role));
+  const taken = Array(places.length).fill(null);
+  const put = (m, seen) => places.some((role, i) => {
+    if (seen.has(i) || !m.roles.includes(role)) return false;
+    seen.add(i);
+    if (taken[i] && !put(taken[i], seen)) return false;
+    taken[i] = m;
+    return true;
+  });
+  for (const m of members) put(m, new Set());
+  return Object.fromEntries(taken.flatMap((m, i) => (m ? [[m.id, places[i]]] : [])));
+}
+
+/** Whether these hunters make a group, or part of one, with nobody in a role they did not choose. */
+export const seatsAll = (members) => members.length <= FINDER_SIZE && Object.keys(seat(members)).length === members.length;
+
+/** Everyone's role: their seat in a full group, and for whoever has none (a quick group only) the first they chose. */
+export function castRoles(members) {
+  const seats = seat(members);
+  return Object.fromEntries(members.map((m) => [m.id, seats[m.id] || m.roles[0] || 'dps']));
+}
+
+/** Tickets of one make are tried only this many deep: the ones after would give the same groups to later comers. */
+const DEEP = 3;
+const makeOf = (t) => t.members.map((m) => FINDER_ROLES.filter((r) => m.roles.includes(r)).join('')).sort().join('|') + (t.full ? '!' : '');
+
+/** Whether there are hunters enough for each role of a full group, whoever goes with whom. */
+const canFill = (tickets) => FINDER_ROLES.every((role) => {
+  let need = FINDER_SLOTS[role];
+  return tickets.some((t) => t.members.some((m) => m.roles.includes(role) && --need <= 0));
+});
+
+/** The first set of tickets, longest waiting first, that holds `anchor`, comes to `size` hunters and passes `fits`. */
+function gather(anchor, pool, size, fits, apart) {
+  const sizeOf = (t) => t.members.length;
+  const walk = (picked, count, from) => {
+    if (count === size) return fits(picked) ? picked : null;
+    for (let i = from; i < pool.length; i++) {
+      const t = pool[i];
+      if (count + sizeOf(t) > size || picked.some((p) => apart(p, t))) continue;
+      const hit = walk([...picked, t], count + sizeOf(t), i + 1);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  return sizeOf(anchor) > size ? null : walk([anchor], sizeOf(anchor), 0);
+}
+
+/**
+ * The next group to be made of the tickets in the queue, or null. Whoever has waited longest is served first, and
+ * a full group comes before a quick one. `apart(a, b)`: two tickets that must not meet (somebody blocked somebody).
+ * `order(ids)`: the order to try a ticket's instances in. `now` null tells what could be made if nobody had to wait.
+ */
+export function matchGroup(tickets, { now = 0, apart = () => false, order = (ids) => ids } = {}) {
+  const line = [...tickets].sort((a, b) => a.queuedAt - b.queuedAt || String(a.id).localeCompare(String(b.id)));
+  for (const anchor of line) {
+    for (const quick of anchor.full ? [false] : [false, true]) {
+      for (const size of quick ? [4, 3, 2] : [4]) {
+        for (const instance of order(anchor.instances)) {
+          // Nobody to heal, say: no use trying every set of hunters to find that out.
+          if (!quick && !canFill(line.filter((t) => t.instances.includes(instance)))) continue;
+          const seen = new Map();
+          const pool = line.filter((t) => {
+            if (t === anchor || !t.instances.includes(instance) || (quick && t.full)) return false;
+            // A ticket that somebody here will not meet is no stand-in for another like it.
+            if (line.some((o) => o !== t && apart(o, t))) return true;
+            const make = makeOf(t);
+            seen.set(make, (seen.get(make) || 0) + 1);
+            return seen.get(make) <= DEEP;
+          });
+          const everyone = (picked) => picked.flatMap((t) => t.members);
+          const group = gather(anchor, pool, size, quick
+            ? (picked) => size === FINDER_SIZE || (picked.length > 1 && (now === null || picked.some((t) => now - t.queuedAt >= QUICK_WAIT_MS)))
+            : (picked) => seatsAll(everyone(picked)), apart);
+          if (group) return { instance, tickets: group, quick };
+        }
+      }
+    }
+  }
+  return null;
+}
