@@ -34,9 +34,9 @@ const HORN = [0x17110f, 0x2a1d17, 0x463025, 0x6d4c35, 0x9a7350, 0xc6a377, 0xe8d6
 const IVORY = [0x54402e, 0x836a4c, 0xb39a74, 0xdac8a2, 0xf2e8cc];
 const MAW = [0x1c0706, 0x3a0f0a, 0x5e1c10];
 /** Cooling: from black through the last dull red to orange. These are lit from within as his fire says. */
-const EMBER = [0x260906, 0x4a1206, 0x741c06, 0xa02c06, 0xc84208];
+export const EMBER = [0x260906, 0x4a1206, 0x741c06, 0xa02c06, 0xc84208];
 /** Molten: these glow whatever the light. */
-const MAGMA = [0xa82006, 0xe8430a, 0xff7d18, 0xffb83e, 0xffeaa0].map((c) => c | GLOW);
+export const MAGMA = [0xa82006, 0xe8430a, 0xff7d18, 0xffb83e, 0xffeaa0].map((c) => c | GLOW);
 const CORE = 0x100b0b;
 
 const { abs, hypot, sin, floor } = Math;
@@ -46,7 +46,7 @@ const tone = (ramp, v) => toneAt(ramp, v < 0 ? 0 : v > 0.999 ? 0.999 : v);
 const girth = (x, y, r) => Math.atan2(x, y) * r;
 
 /** What shows in a crack, by how hot it is there: 0 stone cold to 1 molten. */
-const fire = (h) => (h < 0.16 ? CORE : h < 0.5 ? tone(EMBER, (h - 0.16) * 2.4) : tone(MAGMA, (h - 0.5) * 2));
+export const fire = (h) => (h < 0.16 ? CORE : h < 0.5 ? tone(EMBER, (h - 0.16) * 2.4) : tone(MAGMA, (h - 0.5) * 2));
 
 const CRUST = plates(4.6, 31);
 const FINE = plates(3, 47);

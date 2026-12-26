@@ -21,6 +21,7 @@ const QUARTER = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 
 const G = 15;
 const RUB = 9;
 const DRAG = 2;
+const SETTLE = 0.3;
 
 export function giveChains(model, chains) {
   model.chains = chains.map((c) => {
@@ -29,22 +30,26 @@ export function giveChains(model, chains) {
   });
 }
 
-/** Lays one down as if it had been hanging and trailing behind for a while. */
-function lay(C, k, yaw, floor) {
+/** Where one lies that has been hanging and trailing behind for a while. */
+function rest(C, k, yaw, floor) {
   const n = C.joints.length;
-  C.p = new Float64Array((n + 1) * 3);
-  C.end.copy(_a);
+  const p = new Float64Array((n + 1) * 3);
   let [x, y, z] = [_a.x, _a.y, _a.z];
   const len = C.length * k;
   for (let i = 0; i <= n; i++) {
-    C.p.set([x, y, z], i * 3);
+    p.set([x, y, z], i * 3);
     const drop = max(0, min(len, y - floor - C.thick * k));
     const back = Math.sqrt(max(0, len * len - drop * drop));
     y -= drop;
     x -= sin(yaw) * back;
     z -= cos(yaw) * back;
   }
+  return p;
+}
+function lay(C, k, yaw, floor) {
+  C.p = rest(C, k, yaw, floor);
   C.was = C.p.slice();
+  C.end.copy(_a);
 }
 
 export function hangChains(m, dt) {
@@ -59,8 +64,12 @@ export function hangChains(m, dt) {
   for (const C of model.chains) {
     C.from.updateWorldMatrix(true, false);
     _a.set(...C.at).applyMatrix4(C.from.matrixWorld);
-    const g = m.game?.world?.heightAt?.(_a.x, _a.z);
-    const floor = Number.isFinite(g) && Math.abs(g - under) < 0.7 * k ? g : under;
+    // Each point lies on the ground that is under it, unless that is up a wall or down a drop.
+    const ground = (x, z) => {
+      const g = m.game?.world?.heightAt?.(x, z);
+      return Number.isFinite(g) && Math.abs(g - under) < 0.7 * k ? g : under;
+    };
+    const floor = ground(_a.x, _a.z);
     const n = C.joints.length;
     const len = C.length * k;
     const grown = k / C.size;
@@ -72,7 +81,7 @@ export function hangChains(m, dt) {
     const steps = max(1, min(14, ceil(dt * 140)));
     const h = min(dt, 0.1) / steps;
     const [sx, sy, sz] = [C.end.x, C.end.y, C.end.z];
-    const low = floor + C.thick * k;
+    const lows = C.joints.map((_, i) => ground(p[i * 3 + 3], p[i * 3 + 5]) + C.thick * k);
     const keep = Math.exp(-DRAG * h);
     const rub = 1 - Math.exp(-RUB * h);
     for (let s = 1; s <= steps; s++) {
@@ -113,15 +122,24 @@ export function hangChains(m, dt) {
           p[a + 1] += dy * off * 0.5;
           p[a + 2] += dz * off * 0.5;
         }
-        if (p[b + 1] < low) p[b + 1] = low;
+        if (p[b + 1] < lows[i - 1]) p[b + 1] = lows[i - 1];
       }
       // What lies on the ground stays where it lies until it is dragged.
-      for (let i = 3; i < p.length; i += 3) if (p[i + 1] <= low + 1e-3) {
+      for (let i = 3; i < p.length; i += 3) if (p[i + 1] <= lows[i / 3 - 1] + 1e-3) {
         const grip = 1 - Math.exp(-16 * h);
         was[i] += (p[i] - was[i]) * grip;
         was[i + 2] += (p[i + 2] - was[i + 2]) * grip;
         was[i + 1] = p[i + 1];
       }
+    }
+    // How the links lie depends on how they came to be there, which one screen may have seen and another not: slowly, they
+    // all come to lie the same way behind it.
+    const home = rest(C, k, yaw, floor);
+    const creep = 1 - Math.exp(-SETTLE * min(dt, 0.1));
+    for (let i = 3; i < p.length; i += 3) if (p[i + 1] <= lows[i / 3 - 1] + 0.01) for (const j of [0, 2]) {
+      const by = (home[i + j] - p[i + j]) * creep;
+      p[i + j] += by;
+      was[i + j] += by;
     }
     C.end.copy(_a);
     C.joints.forEach((J, i) => {

@@ -33,6 +33,13 @@ const rooms = (kind) => {
 export default {
   orrery: rooms('orrery'),
   sangrave: rooms('sangrave'),
+  piratecove: {
+    arrive: { turn: 0, hud: true },
+    crew1: { at: [38, 203], turn: 0 },
+    crew1low: { at: [44, 207], cam: [[36, 3.4, 206], [32, 1.2, 193]] },
+    crew2: { at: [58, 172], turn: 0 },
+    crew2low: { at: [50, 172], cam: [[60, 4, 170], [63, 1, 156]] },
+  },
   varkarn: {
     arrive: { turn: 0, hud: true },
     look: { cam: [[36, 9.6, 146], [36, 3, 126]] },
@@ -62,6 +69,16 @@ export default {
     boss: { at: [40, 38], cam: [[40, 9, 52], [40, 4, 18]] },
     bossClose: { at: [36, 38], cam: [[52, 6, 38], [38, 4.5, 20]] },
     top: { cam: [[40, 140, 86.01], [40, 0, 86]], open: true },
+  },
+  sobekar: {
+    arrive: { turn: 0, hud: true },
+    raptors: { at: [56, 146], turn: 0 },
+    raptorsLow: { at: [60, 150], cam: [[56, 5.2, 146], [61, 3, 138]] },
+    basin: { at: [45, 60], cam: [[45, 14, 70], [45, 6, 34]] },
+    boss: { at: [40, 54], cam: [[60, 8, 52], [45, 6, 36]] },
+    bossSide: { at: [40, 54], cam: [[66, 7, 34], [45, 6, 36]] },
+    bossPlay: { at: [45, 52], turn: 0 },
+    top: { cam: [[45, 140, 90.01], [45, 0, 90]], open: true },
   },
   morrowgaunt: {
     arrive: { turn: 0, hud: true },

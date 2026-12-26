@@ -13,17 +13,17 @@ import { GLOW } from './piratePaint.js';
 const { sin, cos, abs, atan2, hypot, sqrt, max, PI } = Math;
 const K = 2.1;
 
-const SNOW = [0x3a5068, 0x6b869e, 0xa0b7c6, 0xcbd8dd, 0xe9eeec, 0xfdfcf6];
+export const SNOW = [0x3a5068, 0x6b869e, 0xa0b7c6, 0xcbd8dd, 0xe9eeec, 0xfdfcf6];
 const DUSK = [0x25354c, 0x465e78, 0x6d889e, 0x97afbf, 0xc0d0d8];
-const HIDE = [0x182234, 0x2a384f, 0x40536e, 0x5a708b, 0x788da5, 0x9babba];
-const LIP = [0x090d17, 0x141c2b, 0x222e42, 0x38485f];
-const GUM = [0x2b1424, 0x552338, 0x86384c, 0xa9566a];
-const TONGUE = [0x4a2338, 0x7a3a52, 0xa75a70, 0xc67f90];
-const TOOTH = [0x85704a, 0xc0ab7c, 0xe8dab2, 0xfff7df];
-const ICE = [0x2a6ea8, 0x4a9bd2, 0x84c8ee, 0xc0e8fb, 0xf4feff];
-const LEATHER = [0x1b110b, 0x302015, 0x4a3323, 0x684a34, 0x8a664a];
-const PELT = [0x231811, 0x3a291d, 0x57402e, 0x745941, 0x94775a];
-const BONE = [0x5f5340, 0x9b8b6c, 0xcfc09c, 0xefe6cb];
+export const HIDE = [0x182234, 0x2a384f, 0x40536e, 0x5a708b, 0x788da5, 0x9babba];
+export const LIP = [0x090d17, 0x141c2b, 0x222e42, 0x38485f];
+export const GUM = [0x2b1424, 0x552338, 0x86384c, 0xa9566a];
+export const TONGUE = [0x4a2338, 0x7a3a52, 0xa75a70, 0xc67f90];
+export const TOOTH = [0x85704a, 0xc0ab7c, 0xe8dab2, 0xfff7df];
+export const ICE = [0x2a6ea8, 0x4a9bd2, 0x84c8ee, 0xc0e8fb, 0xf4feff];
+export const LEATHER = [0x1b110b, 0x302015, 0x4a3323, 0x684a34, 0x8a664a];
+export const PELT = [0x231811, 0x3a291d, 0x57402e, 0x745941, 0x94775a];
+export const BONE = [0x5f5340, 0x9b8b6c, 0xcfc09c, 0xefe6cb];
 
 /** Where the pieces hang, in units: over the ground for the hips, and from what each hangs on for the rest. */
 export const YETI = {
@@ -33,24 +33,24 @@ export const YETI = {
   flapF: [0, -1.6, 5.1], flapB: [0, -1.4, -5.2],
 };
 
-const lit = (q, more = 0, o = {}) => clamp01(shine(q, { base: 0.5, top: 0.26, fold: 0.34, mottle: 0.16, size: 2.6, seed: 4, ...o }) + more);
-const flat = (q, ramp, more = 0, o) => (q.d > 0 ? 0 : toneAt(ramp, lit(q, more, o)));
+export const lit = (q, more = 0, o = {}) => clamp01(shine(q, { base: 0.5, top: 0.26, fold: 0.34, mottle: 0.16, size: 2.6, seed: 4, ...o }) + more);
+export const flat = (q, ramp, more = 0, o) => (q.d > 0 ? 0 : toneAt(ramp, lit(q, more, o)));
 
 /** The coat at a point, `run` down the lie of the hair and `round` across it; `dim` 1 is the blue of its shadowed parts. */
-function coat(q, run, round, { size = 3.4, wide = 1.5, lip = 0.9, more = 0, dim = 0 } = {}) {
+export function coat(q, run, round, { size = 3.4, wide = 1.5, lip = 0.9, more = 0, dim = 0 } = {}) {
   const f = tuft(run / size, round / wide, 6);
   const ramp = f.id < dim ? DUSK : SNOW;
   return fur(q, run, round, { ramp, size, wide, lip, seed: 6, tip: 0.2, light: { base: 0.6, top: 0.24, fold: 0.34, mottle: 0.2, size: 4 }, more: more + (ramp === DUSK ? 0.12 : 0) });
 }
 /** A hanging lock: blue at the root and white at the end; `rime` of them are frozen at the tip. */
-const shagPaint = (q, more = 0) => {
+export const shagPaint = (q, more = 0) => {
   if (q.d > 0) return 0;
   const at = q.shape.along(q.x, q.y, q.z);
   if (q.shape.rime && at > 0.62) return toneAt(ICE, clamp01(0.2 + (at - 0.62) * 1.5 + q.ny * 0.2 + q.nx * 0.15));
   return toneAt(SNOW, clamp01(0.28 + at * 0.62 + q.ny * 0.16 + q.nx * 0.08 - q.crease * 0.24 + more + (vnoise(q.x, q.y, q.z, 3) - 0.5) * 0.2));
 };
-const lockOf = (p, d, len, r, bend, rime = false) => Object.assign(horn('shag', p, d, len, r, bend), { rime });
-const icePaint = (q) => (q.d > 0 ? 0 : toneAt(ICE, clamp01(0.12 + q.shape.along(q.x, q.y, q.z) * 0.62 + abs(q.nx) * 0.16 + q.ny * 0.2 + (vnoise(q.x * 1.4, q.y * 1.4, q.z * 1.4, 5) - 0.5) * 0.24)));
+export const lockOf = (p, d, len, r, bend, rime = false) => Object.assign(horn('shag', p, d, len, r, bend), { rime });
+export const icePaint = (q) => (q.d > 0 ? 0 : toneAt(ICE, clamp01(0.12 + q.shape.along(q.x, q.y, q.z) * 0.62 + abs(q.nx) * 0.16 + q.ny * 0.2 + (vnoise(q.x * 1.4, q.y * 1.4, q.z * 1.4, 5) - 0.5) * 0.24)));
 
 /* ------------------------------------------------------------ the body ------------------------------------------------------------ */
 
@@ -169,8 +169,8 @@ const flap = (w, len, seed) => () => carveForm({
 /* ------------------------------------------------------------ the limbs ------------------------------------------------------------ */
 
 /** A limb's piece, hanging straight down from its joint. The left one: `out` of it is at +x. */
-const limb = (rows, box, shapes, { blend = 1.8, dim = () => 0.2, size = 3.2, wide = 1.4, lip = 0.8, bare = null } = {}) => () => carveForm({
-  K, box, shell: lip + 0.1, blend, core: SNOW[1],
+export const limb = (rows, box, shapes, { blend = 1.8, dim = () => 0.2, size = 3.2, wide = 1.4, lip = 0.8, bare = null, k = K } = {}) => () => carveForm({
+  K: k, box, shell: lip + 0.1, blend, core: SNOW[1],
   shapes: [loft('body', 'y', rows), ...shapes],
   paint(q) {
     if (q.tag === 'shag') return shagPaint(q);
@@ -180,7 +180,7 @@ const limb = (rows, box, shapes, { blend = 1.8, dim = () => 0.2, size = 3.2, wid
   },
 });
 /** Locks down the back and the outside of a limb: [y, how far round from its back to its outside, length, frozen?]. */
-const fringe = (list, r) => list.map(([y, a, len, rime]) => lockOf([sin(a) * r, y, -cos(a) * r], [sin(a) * 0.42, -1, -cos(a) * 0.5], len, 1.35, [sin(a) * 0.2, -0.3, -0.4], !!rime));
+export const fringe = (list, r) => list.map(([y, a, len, rime]) => lockOf([sin(a) * r, y, -cos(a) * r], [sin(a) * 0.42, -1, -cos(a) * 0.5], len, 1.35, [sin(a) * 0.2, -0.3, -0.4], !!rime));
 
 const arm = limb(
   [[-10.8, 0, 0, 2.7, 2.8, 2.9], [-7, 0, 0, 3.2, 3.4, 3.5], [-3, 0, 0, 4, 4.4, 4.5], [0.4, 0, 0, 4.5, 4.9, 5], [3.4, -0.3, 0, 3.8, 4.1, 4.2], [5.2, -0.6, 0, 2, 2.2, 2.4]],
@@ -208,8 +208,8 @@ const shin = limb(
 );
 
 /** Skin that has split and callused, on its hands and feet. */
-const rough = (q, more = 0) => flat(q, HIDE, more - (vnoise(q.x * 1.3, q.y * 1.3, q.z * 1.3, 9) > 0.7 ? 0.16 : 0));
-const clawPaint = (q) => (q.d > 0 ? 0 : toneAt(ICE, clamp01(q.shape.along(q.x, q.y, q.z) * 0.95 + abs(q.nx) * 0.1 + q.ny * 0.1)));
+export const rough = (q, more = 0) => flat(q, HIDE, more - (vnoise(q.x * 1.3, q.y * 1.3, q.z * 1.3, 9) > 0.7 ? 0.16 : 0));
+export const clawPaint = (q) => (q.d > 0 ? 0 : toneAt(ICE, clamp01(q.shape.along(q.x, q.y, q.z) * 0.95 + abs(q.nx) * 0.1 + q.ny * 0.1)));
 
 /** Its left hand, palm to the back and the thumb inside it. */
 const hand = () => carveForm({

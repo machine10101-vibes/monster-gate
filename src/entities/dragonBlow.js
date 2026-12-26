@@ -5,16 +5,18 @@ import { soilOf } from './strikeFx.js';
 
 /**
  * How the two dragons (the Darksycle Dragon and Volcanum) strike on World 1, which gives them one plain attack: the
- * whole neck struck out like a snake's, the tail lashed right round, or both wings and all their weight brought down.
+ * whole neck struck out like a snake's, the tail lashed right round, or both wings and all their weight brought down. One
+ * of them may have strokes of its own instead (`strokes` among its ways).
  * Which it is comes from the dice every screen shares. How it moves them is in src/entities/dragonMoves.js; here is what
  * the ground feels of it. The Gate Wraith's swoop is here too.
  */
 export const DRAGON_STROKES = ['bite', 'lash', 'slam'];
 
-/** Which of the three this blow is, or null when World 1 has it doing something else. */
+/** Which of them this blow is, or null when World 1 has it doing something else. */
 export function dragonStroke(m) {
   const b = worldBlow(m);
-  return b && b.name === 'attack' ? DRAGON_STROKES[strokeOf(m, DRAGON_STROKES.length)] : null;
+  const all = m.model?.kin?.ways?.strokes || DRAGON_STROKES;
+  return b && b.name === 'attack' ? all[strokeOf(m, all.length)] : null;
 }
 
 /** The dust, the wind and the broken ground of it, once as it lands. */
@@ -34,6 +36,7 @@ export function dragonLanded(m, dist = 99) {
       for (const side of [-1, 1]) gust(g, m.x, m.y, m.z, m.yaw + side * 0.9, 2.6 * k, soil, { flip: side, wide: 0.6 });
       if (dist < (young ? 6 : 26)) g.shake?.(young ? 0.08 : 0.4);
     } else if (kind === 'lash') gust(g, m.x, m.y, m.z, m.yaw, 2.2 * k, soil, { wide: Math.PI, flip: -1, secs: 0.2 });
+    m.model?.kin?.ways?.landed?.(m, kind);
     g.audio?.tone?.((kind === 'slam' ? 44 : 120) * (young ? 2.2 : 1), 0.3, kind === 'slam' ? 'square' : 'sawtooth', young ? 0.06 : 0.1, kind === 'slam' ? -14 : -70);
   } catch { /* the model viewer and node tests stub fx */ }
 }

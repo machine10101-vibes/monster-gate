@@ -116,8 +116,9 @@ export function buildSubject(spec, silhouette) {
     const built = MONSTER_BUILDERS[spec.id]();
     tilt.add(built.root);
     if (spec.kind === 'monsterPortrait') {
-      bustHead = built.head || built.headG || built.parts?.head || null;
-      yaw = 0.15;
+      bustHead = built.parts?.bust || built.head || built.headG || built.parts?.head || null;
+      // A long-jawed beast is taken from the side of its face, near enough that the face fills the picture.
+      yaw = built.parts?.bustYaw ?? 0.15;
       pitch = 0.06;
     } else yaw = spec.id === 'wraith' ? 0.35 : 0.65;
   } else if (spec.kind === 'material') {
@@ -352,7 +353,8 @@ export function buildSubject(spec, silhouette) {
   tilt.position.sub(c);
   spin.updateMatrixWorld(true);
   const sphere = new THREE.Box3().setFromObject(spin).getBoundingSphere(new THREE.Sphere());
-  if (isPortrait) sphere.radius = Math.max(size.x, size.y, size.z) * (bust === box ? 0.61 : 0.76);
+  const across = yaw > 0.5 ? size.z * Math.sin(yaw) + size.x * Math.cos(yaw) : size.z;
+  if (isPortrait) sphere.radius = Math.max(size.x, size.y, across) * (bust === box ? 0.61 : yaw > 0.5 ? 0.54 : 0.76);
 
   if (silhouette) {
     const mat = silhouetteMat();
@@ -363,7 +365,7 @@ export function buildSubject(spec, silhouette) {
       }
     });
   }
-  const fit = spec.kind === 'monster' ? (spec.id === 'volcanum' ? 0.64 : spec.id === 'giantbudgedragon' ? 0.72 : spec.id === 'grandiose' ? 0.7 : spec.id === 'darksycledragon' ? 0.68 : spec.id === 'snowyeti' ? 0.74 : spec.id === 'yetiking' ? 0.6 : spec.id === 'trex' ? 0.5 : spec.id === 'oasiscroc' ? 0.78 : spec.id === 'tiger' || spec.id === 'raptor' ? 0.78 : spec.id === 'demonknight' || spec.id === 'holyknight' || THRONE_SCALE[spec.id] ? 0.7 : 0.82) : spec.kind === 'set' || spec.kind === 'hunter' ? 0.9 : spec.kind === 'mount' ? (spec.id === 'battleraptor' ? 0.82 : 0.72) : slanted ? 0.76 : 1;
+  const fit = spec.kind === 'monster' ? (spec.id === 'volcanum' ? 0.64 : spec.id === 'giantbudgedragon' || spec.id === 'lavabudgedragon' ? 0.72 : spec.id === 'grandiose' ? 0.7 : spec.id === 'darksycledragon' ? 0.68 : spec.id === 'snowyeti' ? 0.74 : spec.id === 'yetiking' ? 0.67 : spec.id === 'trex' ? 0.5 : spec.id === 'oasiscroc' ? 0.78 : spec.id === 'tiger' || spec.id === 'raptor' ? 0.78 : spec.id === 'demonknight' || spec.id === 'holyknight' || THRONE_SCALE[spec.id] ? 0.7 : 0.82) : spec.kind === 'set' || spec.kind === 'hunter' ? 0.9 : spec.kind === 'mount' ? (spec.id === 'battleraptor' ? 0.82 : 0.72) : slanted ? 0.76 : 1;
   return { spin, radius: Math.max(0.1, sphere.radius * fit), yaw, pitch, release };
 }
 

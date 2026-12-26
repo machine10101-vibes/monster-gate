@@ -6,7 +6,7 @@ import { bendWing } from '../src/entities/dragonWing.js';
 
 // Every dragon in the game, by how many wings it has and how many joints each wing has beyond the shoulder.
 const DRAGONS = {
-  budgedragon: [2, 2], lavabudgedragon: [2, 2], giantbudgedragon: [2, 2], darksycledragon: [2, 2], volcanum: [2, 2], grandiose: [8, 1],
+  budgedragon: [2, 2], lavabudgedragon: [2, 2], giantbudgedragon: [2, 2], darksycledragon: [2, 2], volcanum: [2, 2], grandiose: [2, 2],
 };
 
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });

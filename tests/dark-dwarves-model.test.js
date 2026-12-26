@@ -64,6 +64,7 @@ const SHOT = { wind: 0.8 };
 const LOOKS = {
   darkdwarfwarrior: { tris: [48000, 78000], tall: [1.9, 2.3], own: ['skirts', 'beard', 'capL', 'capR', 'jaw', 'hand'], lit: ['head', 'hip', 'capL', 'capR', 'hand'] },
   darkdwarfcannoneer: { tris: [55000, 90000], tall: [1.8, 2.2], own: ['skirts', 'beard', 'capL', 'capR', 'jaw', 'hand', 'gun', 'muzzle'], lit: ['head', 'beard', 'hand'], shot: true, thick: 0.7 },
+  darkdwarfhunter: { tris: [60000, 92000], tall: [1.8, 2.4], own: ['skirts', 'cloak', 'beard', 'capL', 'capR', 'jaw', 'hand', 'gun', 'muzzle', 'bolt', 'stringL', 'stringR'], lit: ['head', 'hip', 'hand', 'bolt'], shot: true },
 };
 
 test('each dark dwarf is a body of his own, carved once and lit by himself, half as broad as he is tall', () => {
@@ -151,6 +152,47 @@ test('the Cannoneer fires from the hip or from his cheek, level at you, and the 
     mouths.push([mouth.y, still]);
   }
   assert.ok(mouths[1][0] > mouths[0][0] + 0.3, `the second is fired from higher up: ${mouths}`);
+});
+
+test('the Hunter shoots from his cheek or from one knee, and draws the bow again with his own hand', () => {
+  const type = 'darkdwarfhunter';
+  assert.equal(strokesOf(type), 2);
+  const mouths = [];
+  for (const kind of [0, 1]) {
+    let aim = null;
+    const after = [];
+    const look = (m, s) => {
+      const { parts: p, fighter: F } = m.model;
+      const way = p.gun.localToWorld(V(0, 1, 0)).sub(at(p.gun));
+      const q = p.gun.worldToLocal(at(F.handL));
+      const ends = [p.stringL, p.stringR].map((o) => p.gun.worldToLocal(o.localToWorld(V(0, 10 * 0.044, 0))));
+      assert.ok(ends[0].distanceTo(ends[1]) < 0.01, `the two halves of the string meet: ${ends.map((v) => v.toArray())}`);
+      assert.ok(Math.hypot(q.x, q.z) < 0.1, `shot ${kind} at ${s.toFixed(2)}: his left hand is ${q.toArray()} from his right`);
+      assert.ok(way.z > 0.6, `it is pointed at you, never at him: ${way.z}`);
+      if (s < -0.02) {
+        aim = [way, at(p.muzzle), at(p.kneeR).y, at(p.gun).y];
+        assert.ok(p.bolt.visible && ends[0].y < 0.15, `drawn, with a bolt on it: ${ends[0].y}`);
+      }
+      after.push([s, ends[0].y, q.y, p.bolt.visible]);
+    };
+    const m = blow(type, kind, look, SHOT);
+    let s = 0.35;
+    m.stateN++;
+    m.applyServerAnimState('recover');
+    run(m, 0.55, { seen: (o) => look(o, (s += DT)) });
+    const [way, mouth, knee, high] = aim;
+    assert.ok(Math.abs(way.y) < 0.15 && Math.abs(way.x) < 0.25, `shot ${kind}: level, and straight at you as it leaves: ${way.toArray()}`);
+    assert.ok(mouth.z > 1 && Math.abs(mouth.x) < 0.45, `shot ${kind}: the bolt's head is out in front of him: ${mouth.toArray()}`);
+    const loosed = after.filter(([t]) => t > 0.05 && t < 0.28);
+    assert.ok(loosed.length > 8 && loosed.every(([, y, , bolt]) => y > 0.5 && !bolt), `shot ${kind}: the string leaps forward and the bolt is gone`);
+    const haul = after.filter(([t]) => t > 0.46 && t < 0.64);
+    assert.ok(haul.length > 6 && haul.every(([, y, hand]) => Math.abs(y - hand) < 0.12), `shot ${kind}: his hand is on the string as it comes back: ${haul.map(([t, y, h]) => `${t.toFixed(2)} ${y.toFixed(2)} ${h.toFixed(2)}`)}`);
+    const [, y, , bolt] = after.at(-1);
+    assert.ok(bolt && y < 0.15, `shot ${kind}: drawn again, another bolt on it`);
+    mouths.push([high, knee]);
+  }
+  assert.ok(mouths[0][0] > mouths[1][0] + 0.2, `the second is lower: ${mouths}`);
+  assert.ok(mouths[1][1] < 0.3, `and he is on his knee for it: ${mouths}`);
 });
 
 test('a beard hangs down over the breastplate and never goes into it', () => {

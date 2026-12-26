@@ -7,7 +7,7 @@ import { mouthOf } from '../src/entities/volcanumAI.js';
 import { GIANT_BUDGE_SKILLS } from '../src/data/giantBudge.js';
 import { BOSS_SPECIALS } from '../src/data/bossSpecials.js';
 
-/** The Darksycle Dragon, Volcanum, the Giant Budge Dragon and her young (src/entities/dragonMoves.js): their skeleton, and feet, wings and tail that respect the ground. */
+/** The Darksycle Dragon, Volcanum, the Giant Budge Dragon and her young, green and lava (src/entities/dragonMoves.js): their skeleton, and feet, wings and tail that respect the ground. */
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
 const field = (heightAt = () => 0) => ({
   scene: new THREE.Scene(), monsters: [], fx: quiet(), vfx: quiet(), audio: quiet(), hud: quiet(), time: 0,
@@ -56,7 +56,7 @@ function lowest(o) {
 const DRAGONS = [
   // How big he is beside the Darksycle Dragon, how high his foot joint is over the ground, and as many triangles as he may have.
   ['the Darksycle Dragon', 'darksycledragon', 1, 0.17, 160000], ['Volcanum', 'volcanum', 1.35, 0.3375, 213594],
-  ['the Giant Budge Dragon', 'giantbudgedragon', 1.35, 0.3105, 216000], ['the Budge Dragon', 'budgedragon', 0.28, 0.08, 75000],
+  ['the Giant Budge Dragon', 'giantbudgedragon', 1.35, 0.3105, 216000], ['the Budge Dragon', 'budgedragon', 0.28, 0.08, 75000], ['the Lava Budge Dragon', 'lavabudgedragon', 0.41, 0.116, 92000],
 ];
 for (const [name, type, big, sole, most] of DRAGONS) {
   test(`${name}: his pieces are carved once and shared; only the skin of the wings is each dragon's own`, () => {
@@ -147,8 +147,8 @@ for (const [name, type, big, sole, most] of DRAGONS) {
   test(`${name}: coming out of anything but his own lash he does not spin`, () => {
     const m = stand(type);
     // What his own lash is called, what he does as he winds it up and for how long, and as it lands.
-    const [atk, winds, wind, lands] = { volcanum: ['tail', 'windup', 0.5], darksycledragon: ['slash', 'windup', 0.38], giantbudgedragon: ['sweep', 'sweepwind', 0.85, 'sweep'], budgedragon: [] }[type];
-    // The young one only spins on World 1's strokes.
+    const [atk, winds, wind, lands] = { volcanum: ['tail', 'windup', 0.5], darksycledragon: ['slash', 'windup', 0.38], giantbudgedragon: ['sweep', 'sweepwind', 0.85, 'sweep'], budgedragon: [], lavabudgedragon: [] }[type];
+    // The young only spin on World 1's strokes.
     if (!atk) return;
     m.atk = atk;
     run(m, 0.3, () => { m.state = 'chase'; });
@@ -173,8 +173,10 @@ for (const [name, type, big, sole, most] of DRAGONS) {
     Object.assign(m, { dead: true, deadT: 0, deadFlags: {}, deadSide: 1, loot: [1], hvy: 0 });
     run(m, 1.6);
     const { chest, necks, head, tail, wing } = m.model.parts;
+    // The young have big heads for their size.
+    const tall = Math.max(big, big < 0.5 ? 0.45 * m.baseScale : 0);
     for (const [name, o] of [['body', chest], ['neck', necks[0]], ['tail', tail[0]], ['wing', wing[0].sail], ['wing', wing[1].sail]]) assert.ok(lowest(o) > -0.4 * big, `${name} ${lowest(o).toFixed(2)}`);
-    assert.ok(at(head).y < 1.3 * Math.max(big, 0.45) && at(tail[7]).y < 1.3 * big && at(chest).y < 1.3 * Math.max(big, 0.45), `all of him is down: ${[head, tail[7], chest].map((o) => at(o).y.toFixed(2))}`);
+    assert.ok(at(head).y < 1.3 * tall && at(tail[7]).y < 1.3 * big && at(chest).y < 1.3 * tall, `all of him is down: ${[head, tail[7], chest].map((o) => at(o).y.toFixed(2))}`);
   });
 
   test(`${name}: a screen that has watched him for a while and one that has just met him show the same dragon`, () => {

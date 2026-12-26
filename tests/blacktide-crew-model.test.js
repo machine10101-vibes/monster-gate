@@ -1,0 +1,175 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import * as THREE from 'three';
+import { strokeOf } from '../src/entities/blow.js';
+import { loading, rammed } from '../src/entities/gunner.js';
+import { BORE, MUZZLE, ROD } from '../src/entities/gunnerForm.js';
+import { JOINT_TYPES } from '../src/entities/limbJoints.js';
+import { MAN_U } from '../src/entities/manForm.js';
+import { Monster, MONSTER_BUILDERS } from '../src/entities/monsters.js';
+import { serverAnimState, strokesOf } from '../src/entities/serverAnim.js';
+
+const DT = 1 / 60;
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
+/** One of the Pirate King's crew as World 1 drives him, with nothing round him but flat ground and a hunter. */
+function hand(type, state = 'idle') {
+  const shots = [];
+  const m = new Monster({
+    scene: new THREE.Scene(), monsters: [], fx: quiet(), vfx: quiet(), audio: quiet(), hud: quiet(), time: 0,
+    shake() {}, punch() {}, slowmo() {}, spawnProjectile: (p) => shots.push(p), screenOf: () => [0, 0, false],
+    world: { heightAt: () => 0, isWater: () => false, resolve: () => false, playable: () => true, clampToZone: (x, z) => [x, z], realm: 'over', canStep: () => true },
+    player: { pos: { x: 0, y: 0, z: 7 }, dead: false },
+  }, type, 0, 0);
+  Object.assign(m, { spawnT: 0, yaw: 0, vyaw: 0, prevYaw: 0, phase: 0, serverAuthoritative: true, serverId: 'm1', stateN: 1, shots });
+  m.applyServerAnimState(state);
+  return m;
+}
+function run(m, secs, seen = () => {}) {
+  for (let s = 0; s < secs - 1e-6; s += DT) {
+    if (m.dead) m.deadAnim(DT);
+    else {
+      m.t += DT;
+      m.animate(DT, 9);
+    }
+    m.obj.updateMatrixWorld(true);
+    seen(m);
+  }
+}
+const meshes = (root) => {
+  const out = [];
+  root.traverse((o) => o.isMesh && out.push(o));
+  return out;
+};
+/** One of his blows from its first moment: `seen(m, s)` each frame, s seconds from the landing. */
+function blow(type, kind, seen, { wind = 0.55, after = 0.35 } = {}) {
+  let n = 2;
+  while (strokeOf({ type, serverId: 'm1', blow: { n } }, strokesOf(type)) !== kind) n++;
+  const m = hand(type, 'chase');
+  run(m, 1);
+  let s = -wind;
+  const each = () => seen(m, (s += DT));
+  m.stateN = n;
+  m.applyServerAnimState('windup');
+  assert.equal(m.state, serverAnimState(type, 'windup', kind));
+  run(m, wind, each);
+  m.stateN++;
+  m.applyServerAnimState('attack');
+  run(m, after, each);
+  return m;
+}
+
+const LOOKS = {
+  corsair: { tris: [28000, 60000], tall: [1.85, 2.2], own: ['skirts', 'sash', 'knot', 'scabbard', 'jaw', 'hand'] },
+  gunner: { tris: [28000, 65000], tall: [2, 2.35], own: ['skirts', 'sash', 'hat', 'queue', 'horn', 'gun', 'shield', 'hand'] },
+};
+
+test('each of the crew is a body of his own, carved once, standing on the ground', () => {
+  for (const [type, L] of Object.entries(LOOKS)) {
+    const a = MONSTER_BUILDERS[type]();
+    const b = MONSTER_BUILDERS[type]();
+    const tris = meshes(a.root).reduce((n, m) => n + m.geometry.index.count / 3, 0);
+    assert.ok(tris > L.tris[0] && tris < L.tris[1], `${type}: ${tris} triangles`);
+    const box = new THREE.Box3().setFromObject(a.root, true);
+    assert.ok(box.max.y > L.tall[0] && box.max.y < L.tall[1], `${type} stands ${box.max.y} m tall`);
+    assert.ok(Math.abs(box.min.y) < 0.04, `${type}: his soles are at ${box.min.y}`);
+    for (const k of L.own) assert.ok(a.parts[k] && (k === 'gun' || meshes(a.parts[k]).length), `${type}: ${k}`);
+    assert.notEqual(a.mat, b.mat, 'he is lit by himself when struck');
+    assert.equal(meshes(a.parts.head)[0].geometry, meshes(b.parts.head)[0].geometry, 'they share the carving');
+    assert.ok(!JOINT_TYPES.includes(type), 'his wrists and ankles are his own');
+  }
+});
+
+test('the Corsair draws his scimitar back across his chest, and the cut comes round from the side; the others come down and straight on', () => {
+  const type = 'corsair';
+  assert.equal(strokesOf(type), 3);
+  /** Where the point of it goes between two moments: [least, most]. */
+  const follow = (kind) => {
+    const track = [];
+    blow(type, kind, (m, s) => track.push([s, m.model.parts.hand.localToWorld(V(0, 23 * MAN_U, 0))]));
+    return (from, to, k) => { const v = track.filter(([s]) => s >= from && s <= to).map(([, p]) => p[k]); return [Math.min(...v), Math.max(...v)]; };
+  };
+  const [side, lunge, chop] = [0, 1, 2].map(follow);
+  assert.ok(side(-0.3, -0.15, 'x')[0] < -0.5, `across his chest: ${side(-0.3, -0.15, 'x')}`);
+  assert.ok(side(0, 0.2, 'x')[1] > 0.9 && side(-0.1, 0.1, 'z')[1] > 1.3, `and out from the side: ${side(0, 0.2, 'x')} ${side(-0.1, 0.1, 'z')}`);
+  assert.ok(side(-0.12, 0.1, 'y')[0] > 0.7 && side(-0.12, 0.1, 'y')[1] < 1.9, `flat: ${side(-0.12, 0.1, 'y')}`);
+  assert.ok(lunge(-0.02, 0.15, 'z')[1] > 2.1, `the point goes through him: ${lunge(-0.02, 0.15, 'z')}`);
+  assert.ok(chop(-0.35, -0.1, 'y')[1] > 2.2 && chop(0, 0.12, 'y')[0] < 0.8, `over his shoulder and down: ${chop(-0.35, -0.1, 'y')} ${chop(0, 0.12, 'y')}`);
+});
+
+const SHOT = { wind: 0.8, after: 1.5 };
+/** The line of the barrel: where the mouth of it is and which way it points. */
+const bore = (m) => {
+  const g = m.model.parts.gun;
+  return [g.localToWorld(V(0, MUZZLE * MAN_U, (BORE - 0.2) * MAN_U)), V(0, 1, 0).transformDirection(g.matrixWorld)];
+};
+
+test('the Gunner lays his pistol level down the line before he fires, and the ball leaves from the mouth of it', () => {
+  let most = 0;
+  let aimed = null;
+  const m = blow('gunner', 0, (o, s) => {
+    const [at, way] = bore(o);
+    if (s > -0.3 && s < -0.02) {
+      assert.ok(way.z > 0.985, `he aims down the line at ${s.toFixed(2)}: ${way.toArray().map((v) => v.toFixed(2))}`);
+      assert.ok(at.z > 1.1 && at.y > 1.2 && at.y < 1.75, `at the end of a straight arm: ${at.toArray().map((v) => v.toFixed(2))}`);
+    }
+    if (s > 0.02 && s < 0.2) most = Math.max(most, way.y);
+    if (o.shots.length && !o.seenShot) {
+      o.seenShot = true;
+      const p = o.shots[0];
+      assert.ok(aimed.distanceTo(p) < 0.05, `the ball starts at the muzzle: ${aimed.distanceTo(p)}`);
+    }
+    aimed = at;
+  }, SHOT);
+  assert.ok(most > 0.35, `it kicks: ${most}`);
+  assert.equal(m.shots.length, 1);
+});
+
+test('then he loads it: the rammer goes down the barrel in line with it, twice, and comes out again', () => {
+  assert.equal(loading(null), 0);
+  assert.equal(loading(-0.3), 0);
+  assert.equal(loading(2), 0);
+  let deep = 0;
+  let turns = 0;
+  let was = 0;
+  let up = 1;
+  for (let s = 0; s < 1.6; s += 0.01) {
+    const r = rammed(s);
+    deep = Math.max(deep, r);
+    if (up * (r - was) < -1e-6) { turns++; up = -up; }
+    was = r;
+  }
+  assert.ok(deep > 0.99 && turns === 3, `in, half out, home and out: ${turns}`);
+  let seen = 0;
+  blow('gunner', 0, (m, s) => {
+    if (s < 0.6 || s > 1) return;
+    seen++;
+    const [at, way] = bore(m);
+    const { hand: fist } = m.model.parts;
+    const q = fist.getWorldPosition(V()).sub(at);
+    const along = q.dot(way);
+    const k = m.baseScale;
+    assert.ok(q.addScaledVector(way, -along).length() < 0.03, `his fist is over the bore at ${s.toFixed(2)}: ${q.length()}`);
+    assert.ok(V(0, -1, 0).transformDirection(fist.matrixWorld).dot(way) > 0.99, `and the rod points down it at ${s.toFixed(2)}`);
+    assert.ok(along > 0 && along < ROD * MAN_U * k, `the end of it is in the barrel at ${s.toFixed(2)}: ${along}`);
+  }, SHOT);
+  assert.ok(seen > 20);
+});
+
+test('struck down, each lies on the ground with what he carried beside him', () => {
+  for (const type of Object.keys(LOOKS)) {
+    const m = hand(type, 'chase');
+    run(m, 0.6);
+    m.dead = true;
+    m.state = 'dead';
+    m.deadT = 0;
+    m.t = 0;
+    run(m, 1.3);
+    const top = new THREE.Box3().setFromObject(m.model.parts.body, true).max.y;
+    assert.ok(top < 1.1, `${type} lies ${top} m high`);
+    for (const node of [m.model.parts.hand, m.model.parts.shield].filter(Boolean)) {
+      const box = new THREE.Box3().setFromObject(node, true);
+      assert.ok(box.min.y > -0.05 && box.max.y < 0.5, `${type}: what he held is at ${box.min.y} to ${box.max.y}`);
+    }
+  }
+});

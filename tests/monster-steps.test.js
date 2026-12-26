@@ -19,7 +19,9 @@ const WALKERS = [
   ['tiger', 1.2, 4.6, 0.09, ['wander', 'roar']],
   ['cow', 0.75, 4.2, 0.09, ['graze', 'wander', 'flee']],
   ['raptor', 1.2, 5, 0.09, ['wander', 'circle', 'roar']],
+  ['sickleraptor', 1.2, 5, 0.09, ['wander', 'recover']],
   ['timberwolf', 1.5, 5, 0.12, ['howl', 'roar']],
+  ['giantsnowwolf', 1.4, 4.6, 0.16, ['howl', 'roar', 'circle']],
   ['grizzly', 1.4, 4.2, 0.12, ['roar']],
   ['trex', 1.6, 5, 0.2, ['roam', 'roar']],
   ['scorpion', 1.4, 4.2, 0.1, ['wander']],
@@ -34,6 +36,12 @@ const WALKERS = [
   ['darkelfmage', 0.95, 2.6, 0.1, ['wander']],
   ['darkdwarfwarrior', 0.9, 2.45, 0.1, ['wander']],
   ['darkdwarfcannoneer', 0.95, 2.1, 0.1, ['wander']],
+  ['darkdwarfhunter', 0.95, 2.7, 0.1, ['wander']],
+  ['greaterdemon', 1.15, 3.4, 0.15, ['wander', 'roar']],
+  ['yetiking', 1.5, 3.4, 0.25, ['wander']],
+  ['sobekar', 1.3, 3.9, 0.25, ['wander', 'recover']],
+  ['corsair', 1.15, 3.6, 0.1, ['wander', 'dash']],
+  ['gunner', 1.15, 3.3, 0.1, ['wander']],
 ];
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
 const field = (heightAt) => ({
@@ -75,7 +83,15 @@ function lowest(o) {
   let low = Infinity;
   o.traverseVisible((n) => {
     const p = n.isMesh && n.geometry.attributes.position;
-    if (p) for (let i = 0; i < p.count; i += 3) low = Math.min(low, v.fromBufferAttribute(p, i).applyMatrix4(n.matrixWorld).y);
+    // Feathers are one piece drawn over and over.
+    if (n.isInstancedMesh) {
+      const one = new THREE.Matrix4();
+      for (let k = 0; k < n.count; k++) {
+        n.getMatrixAt(k, one);
+        one.premultiply(n.matrixWorld);
+        for (let i = 0; i < p.count; i += 30) low = Math.min(low, v.fromBufferAttribute(p, i).applyMatrix4(one).y);
+      }
+    } else if (p) for (let i = 0; i < p.count; i += 3) low = Math.min(low, v.fromBufferAttribute(p, i).applyMatrix4(n.matrixWorld).y);
   });
   return low;
 }

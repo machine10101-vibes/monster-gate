@@ -1,5 +1,4 @@
 import { JOINT_TYPES, addJoints, kneeLift, poseJoints, relaxJoints } from './limbJoints.js';
-import { buildDarkDwarfHunter, dwarfGrip } from './darkRaiders.js';
 import { DARK_FOLK, fallDark, isDarkFolk, poseDark } from './darkFolk.js';
 import { TIDE_DEN, inGrandiosePool } from '../data/tideDen.js';
 import { worldClockSynced, worldMs } from '../world/worldClock.js';
@@ -20,7 +19,7 @@ import { NORTH_FOREST_KINDS } from '../world/northForest.js';
 import { REGIONS, landsNear, nextRegionType, inLands, REGION_MIN_FROM_PLAYER, REGION_NPC_CLEAR, REGION_CULL } from './regionMobs.js';
 import { OASIS } from '../world/desert.js';
 import { buildBudgeDragon } from './budge.js';
-import { buildLavaBudgeDragon } from './creatures.js';
+import { buildLavaBudgeDragon } from './lavaBudge.js';
 import { buildHen, fallHen, poseHen } from './hen.js';
 import { liftFeet } from './footfall.js';
 import { falling } from './beastMoves.js';
@@ -45,7 +44,8 @@ import { quagmawState } from './quagmawAI.js';
 import { QUAGMAW_SCALE, BOGLING_SCALE } from './quagmawModel.js';
 import { grimthreshState } from './grimthreshAI.js';
 import { sobekarState } from './sobekarAI.js';
-import { SOBEKAR_SCALE, SICKLERAPTOR_SCALE } from './sobekarModel.js';
+import { SOBEKAR_SCALE } from './sobekarForm.js';
+import { SICKLERAPTOR_SCALE } from './sickleRaptorForm.js';
 import { PIRATE_KING_SCALE, CORSAIR_SCALE, DROWNED_SCALE, GUNNER_SCALE, FIRST_MATE_SCALE } from '../data/pirateKing.js';
 import { DARK_PRINCE_SCALE, DARK_BLADE_SCALE, DARK_HEXER_SCALE, SHADOWGUARD_SCALE } from '../data/darkPrince.js';
 import { BLACK_ROCK_SCALE, DARK_DWARF_SCALE, SLAGMASTER_SCALE } from '../data/blackRock.js';
@@ -61,7 +61,8 @@ import { buildVolcanumDragon } from './volcanum.js';
 import { volcanumThink } from './volcanumAI.js';
 import { buildOrcScout, buildOrcWarrior, buildOrcWarlock, BLADE_GUARD, GRIP } from './orc.js';
 import { FEL_BOLT, felBoltMs } from '../data/orcWarband.js';
-import { buildSnowYeti, buildYetiKing } from './yeti.js';
+import { buildSnowYeti } from './yeti.js';
+import { animateYetiKing, buildYetiKing, deadYetiKing } from './yetiKing.js';
 import { buildDemonKnight } from './demonKnight.js';
 import { buildHolyKnight } from './holyKnight.js';
 import { buildKeepWarden } from './keepWarden.js';
@@ -70,7 +71,7 @@ import { KNIGHT_TYPES } from '../data/knights.js';
 import { THRONE_SCALE } from '../data/throneLords.js';
 import { GREAT_BOSSES, isGreatBoss } from '../data/greatBosses.js';
 import { GREAT_MOBS } from '../data/greatMobs.js';
-import { yetiThink, animateYeti, yetiHoldsWarn, YETI_BUSY, YETI_WIND } from './yetiAI.js';
+import { yetiThink, yetiHoldsWarn, YETI_BUSY, YETI_WIND } from './yetiAI.js';
 import { animateSnowYeti, deadSnowYeti } from './snowYeti.js';
 import { FAMILY_DEFS, FAMILY_BY_TYPE, familyFx } from './mobFamilies.js';
 import { clamp, lerp, RNG } from '../engine/voxel.js';
@@ -114,13 +115,7 @@ const ORC_MELEE = {
 };
 /** How each orc walks and swings: stride, pace of the gait, and its windup and strike times for the pose. */
 const ORC_GAIT = {
-  darkelfscout: { stride: 0.68, pace: 1.15, wind: 0.42, strike: 0.2 },
-  darkelfrogue: { stride: 0.68, pace: 1.28, wind: 0.34, strike: 0.2 },
-  darkdwarfcannoneer: { stride: 0.5, pace: 0.9, wind: FEL_BOLT.windMs / 1000, strike: 0.2 },
-  darkdwarfhunter: { stride: 0.5, pace: 1.05, wind: FEL_BOLT.windMs / 1000, strike: 0.2 },
   orcscout: { stride: 0.62, pace: 1, wind: 0.42, strike: 0.2 },
-  darkdwarfwarrior: { stride: 0.53, pace: 0.98, wind: 0.65, strike: 0.22 },
-  darkelfmage: { stride: 0.42, pace: 0.94, wind: FEL_BOLT.windMs / 1000, strike: 0.14 },
   orcwarrior: { stride: 0.55, pace: 0.88, wind: 0.55, strike: 0.22 },
   orcwarlock: { stride: 0.42, pace: 0.92, wind: FEL_BOLT.windMs / 1000, strike: 0.14 },
 };
@@ -232,7 +227,7 @@ function easeOutBack(x) {
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
 }
 
-const DEATH_DUR = { slime: 0.95, voidslime: 1, boar: 1.3, wraith: 1.55, budgedragon: 2, lavabudgedragon: 2.0, giantbudgedragon: 2.6, darksycledragon: 2.6, volcanum: 2.6, darkelfmage: 2.4, darkdwarfwarrior: 2.3, darkelfrogue: 2.1, darkdwarfhunter: 1.35, darkelfscout: 2.1, darkdwarfcannoneer: 2.4, orcscout: 1.95, orcwarrior: 2.1, orcwarlock: 1.95, snowyeti: 2.3, yetiking: 2.9, demonknight: 3.3, holyknight: 3.5, keepwarden: 3.5, chicken: 1 };
+const DEATH_DUR = { slime: 0.95, voidslime: 1, boar: 1.3, wraith: 1.55, budgedragon: 2, lavabudgedragon: 2.0, giantbudgedragon: 2.6, darksycledragon: 2.6, volcanum: 2.6, darkelfmage: 2.4, darkdwarfwarrior: 2.3, darkelfrogue: 2.1, darkdwarfhunter: 2.3, darkelfscout: 2.1, darkdwarfcannoneer: 2.4, orcscout: 1.95, orcwarrior: 2.1, orcwarlock: 1.95, snowyeti: 2.3, yetiking: 2.9, demonknight: 3.3, holyknight: 3.5, keepwarden: 3.5, chicken: 1 };
 const TELE_COL = { boar: 0xff5a3a, budgedragon: 0xff7a2a, lavabudgedragon: 0xff4a10, giantbudgedragon: 0xff6a2a, darksycledragon: 0xb25cff, volcanum: 0xff5a12, wraith: 0xc27bff, darkelfmage: 0xc584ff, darkdwarfwarrior: 0xff7934, darkelfrogue: 0xe099ff, darkdwarfhunter: 0x9cfc8a, darkelfscout: 0x50ffda, darkdwarfcannoneer: 0xff9526, orcscout: 0xc45a2a, orcwarrior: 0xd0402a, orcwarlock: 0x5ee82c, snowyeti: 0x7fd0ff, yetiking: 0x7fd0ff, demonknight: 0xff3a1a, holyknight: 0x6fb8ff };
 
 const DRAGON_HOVER = 1.0;
@@ -273,7 +268,7 @@ export const DEFS = {
   darkdwarfwarrior: { name: 'Dark Dwarf Warrior', hp: 98, radius: 0.74, speed: 2.45, dmg: 8, gold: [7, 14], aggro: 12, build: DARK_FOLK.darkdwarfwarrior },
   darkelfrogue: { name: 'Dark Elf Rogue', hp: 54, radius: 0.52, speed: 4.1, dmg: 6, gold: [5, 11], aggro: 13, build: DARK_FOLK.darkelfrogue },
   darkdwarfcannoneer: { name: 'Dark Dwarf Cannoneer', hp: 86, radius: 0.7, speed: 2.1, dmg: 7, gold: [6, 13], aggro: 14, build: DARK_FOLK.darkdwarfcannoneer },
-  darkdwarfhunter: { name: 'Dark Dwarf Hunter', hp: 76, radius: 0.7, speed: 2.7, dmg: 7, gold: [6, 13], aggro: 14, build: buildDarkDwarfHunter },
+  darkdwarfhunter: { name: 'Dark Dwarf Hunter', hp: 76, radius: 0.7, speed: 2.7, dmg: 7, gold: [6, 13], aggro: 14, build: DARK_FOLK.darkdwarfhunter },
   orcscout: { name: 'Orc Scout', hp: 36, radius: 0.6, speed: 2.7, dmg: 4, gold: [2, 8], aggro: 12, build: buildOrcScout },
   // The scouts' camp-mates: the armoured warrior with his great axe, and the warlock who throws fel bolts (src/data/orcWarband.js).
   orcwarrior: { name: 'Orc Warrior', hp: 70, radius: 0.75, speed: 2.5, dmg: 6, gold: [5, 12], aggro: 12, build: buildOrcWarrior },
@@ -1932,7 +1927,7 @@ export class Monster {
       if (r.level) rootX = rootZ = 0;
       o.scale.setScalar(spawnS * this.baseScale);
     } else if (yeti) {
-      const r = (this.type === 'snowyeti' ? animateSnowYeti : animateYeti)(this, dt, { spd, t, hk, spawnS, dist, lookSm: this.lookSm });
+      const r = (this.type === 'snowyeti' ? animateSnowYeti : animateYetiKing)(this, dt, { spd, t, hk, spawnS, dist, lookSm: this.lookSm });
       rootY = r.rootY;
       rootX += r.rootX || 0;
       if (r.level) rootX = rootZ = 0;
@@ -1952,21 +1947,17 @@ export class Monster {
     } else if (isCampFighter(this.type)) {
       const p = m.parts;
       const G = ORC_GAIT[this.type];
-      const hammer = this.type === 'darkdwarfwarrior';
-      const warrior = hammer || this.type === 'orcwarrior';
-      const mage = this.type === 'darkelfmage';
-      const warlock = mage || this.type === 'orcwarlock';
+      const warrior = this.type === 'orcwarrior';
+      const warlock = this.type === 'orcwarlock';
       const gait = Math.min(1, spd / 2.3);
       this.gaitC = (this.gaitC || 0) + dt * (3.2 + spd * 2.1) * G.pace;
       const c = this.gaitC;
       const lk = Math.min(1, dt * 14);
       const stepL = Math.sin(c) * G.stride * gait;
       const stepR = Math.sin(c + Math.PI) * G.stride * gait;
-      // One who shoots stands braced for the kick: one foot forward, the other behind.
-      const brace = p.gun && (this.state === 'windup' || this.state === 'cast') ? 0.34 : 0;
-      p.legL.rotation.x += (stepL - brace - p.legL.rotation.x) * lk;
-      p.legR.rotation.x += (stepR + brace - p.legR.rotation.x) * lk;
-      p.kneeL.rotation.x += (kneeLift(c) * G.stride * gait * 1.5 + brace * 0.7 - p.kneeL.rotation.x) * lk;
+      p.legL.rotation.x += (stepL - p.legL.rotation.x) * lk;
+      p.legR.rotation.x += (stepR - p.legR.rotation.x) * lk;
+      p.kneeL.rotation.x += (kneeLift(c) * G.stride * gait * 1.5 - p.kneeL.rotation.x) * lk;
       p.kneeR.rotation.x += (kneeLift(c + Math.PI) * G.stride * gait * 1.5 - p.kneeR.rotation.x) * lk;
       // The free arm swings with the stride; the warrior brings it up to the haft for the chop, the warlock lifts
       // its open hand and gathers the fel fire in it.
@@ -1984,38 +1975,7 @@ export class Monster {
       let wrist = GRIP.warrior.wrist;
       const wk = this.state === 'windup' ? ease(Math.min(1, this.t / G.wind)) : 0;
       const sk = this.state === 'bite' || this.state === 'cast' ? ease(clamp(this.t / G.strike, 0, 1)) : 0;
-      if (hammer) chopZ = 0.29;
-      if (mage) chopZ = 0.1;
-      if (this.type === 'darkelfscout') {
-        chopZ = 0.13;
-        armLZ = -0.13;
-      }
-      if (this.type === 'darkelfrogue') {
-        // Draw both blades apart, then cross them in one strike.
-        const draw = this.state === 'bite' ? 1 - sk : wk;
-        const slash = Math.sin(Math.PI * sk);
-        chop = BLADE_GUARD.arm - 1.6 * draw - 0.65 * slash;
-        armL = BLADE_GUARD.arm - 1.15 * draw - 0.85 * slash - stepL * 0.12;
-        chopZ = 0.13 + 0.65 * draw - 0.78 * slash;
-        armLZ = -chopZ;
-        p.elbowR.rotation.z = -1.08 * slash;
-        p.elbowL.rotation.z = 1.08 * slash;
-        flex = BLADE_GUARD.elbow + 0.78 * slash;
-        flexL = flex;
-        // The points come forward as the blades cross.
-        bladeWrist += 1.3 * slash;
-      } else if (p.gun) {
-        const hunter = this.type === 'darkdwarfhunter';
-        // It settles the weapon into the shoulder as it aims; the shot throws it back and up, and the arms with it.
-        const kick = this.state === 'cast' ? 1 - sk : 0;
-        const aim = wk - Math.sin(t * 47) * 0.05 * wk * wk;
-        p.gun.position.z = 0.12 - 0.05 * aim - kick * (hunter ? 0.13 : 0.24);
-        p.gun.rotation.x = -0.08 + 0.05 * aim - kick * (hunter ? 0.15 : 0.36);
-        ({ chop, chopZ, flex, armL, armLZ, flexL } = dwarfGrip);
-        chop += kick * (hunter ? 0.2 : 0.34) + 0.07 * aim;
-        armL += kick * (hunter ? 0.16 : 0.3) + 0.07 * aim;
-        flexL -= kick * 0.2;
-      } else if (warrior) {
+      if (warrior) {
         if (this.state === 'windup') {
           chop = -0.4 - wk * 2.35;
           flex = -1 + wk * 0.65;
@@ -2023,12 +1983,6 @@ export class Monster {
           armL = 0.06 - wk * 2.56;
           armLZ = 0.1 - wk * 0.42;
           flexL = -0.28 - wk * 0.22;
-          if (hammer) {
-            // Keep the hammer head above the crest and gather both hands to the haft.
-            wrist = 1.5 + wk;
-            chopZ = 0.29 - 0.67 * wk;
-            armLZ = 0.1 + 0.55 * wk;
-          }
         } else if (this.state === 'bite') {
           chop = -2.75 + sk * 1.8;
           flex = -0.35 + sk * 0.2;
@@ -2036,16 +1990,11 @@ export class Monster {
           armL = -2.5 + sk * 1.65;
           armLZ = -0.32 - sk * 0.04;
           flexL = -0.5 + sk * 0.2;
-          if (hammer) {
-            wrist = 2.5 + 0.35 * sk;
-            chopZ = -0.38 + 0.26 * sk;
-            armLZ = 0.65 - 0.45 * sk;
-          }
         }
       } else if (warlock) {
         if (this.state === 'windup') {
           armL = 0.06 - wk * 1.96;
-          armLZ = mage ? 0.1 - wk * 0.62 : 0.1 + wk * 0.1;
+          armLZ = 0.1 + wk * 0.1;
           flexL = -0.28 - wk * 0.62;
           chop = -0.12 - wk * 0.18;
           flex = -0.95 + wk * 0.1;
@@ -2087,17 +2036,15 @@ export class Monster {
           const flick = 1 + Math.sin(t * 31) * 0.08;
           p.orb.scale.setScalar(Math.max(0.001, orbS * flick));
           p.orb.getWorldPosition(_felHand);
-          g.vfx.glowNow(_felHand.x, _felHand.y, _felHand.z, mage ? 0xcc84ff : 0x5ee82c, 0.8 + orbS * 1.6, 0.85);
+          g.vfx.glowNow(_felHand.x, _felHand.y, _felHand.z, 0x5ee82c, 0.8 + orbS * 1.6, 0.85);
         }
       }
-      const lean = p.gun
-        ? (this.state === 'windup' ? 0.12 + 0.1 * wk : this.state === 'cast' ? 0.12 - 0.5 * (1 - sk) * (this.type === 'darkdwarfhunter' ? 0.6 : 1) : 0.12) + gait * 0.05
-        : warrior
+      const lean = warrior
         ? (this.state === 'windup' ? -0.12 * wk + 0.1 * (1 - wk) : this.state === 'bite' ? 0.34 : 0.1) + gait * 0.05
         : warlock
           ? (this.state === 'windup' ? -0.04 : this.state === 'cast' ? 0.12 : 0.06) + gait * 0.04
           : (this.state === 'windup' ? 0.02 : this.state === 'bite' ? 0.3 : 0.12) + gait * 0.05;
-      p.body.rotation.x += (lean - p.body.rotation.x) * (p.gun && this.state === 'cast' ? Math.min(1, dt * 40) : lk);
+      p.body.rotation.x += (lean - p.body.rotation.x) * lk;
       p.body.rotation.z = Math.sin(c) * (warrior ? 0.045 : 0.035) * gait;
       p.head.rotation.y += (this.lookSm * 0.7 - p.head.rotation.y) * Math.min(1, dt * 8);
       p.head.rotation.x += ((this.state === 'chase' ? 0.04 : -0.1) - p.head.rotation.x) * lk;
@@ -2107,81 +2054,6 @@ export class Monster {
       if (this.state === 'windup' && warrior) this.model.mat.emissive.setRGB(0.18 * wk + Math.sin(t * 24) * 0.04 * wk, 0.02, 0);
       else if (this.state === 'windup' && mage) this.model.mat.emissive.setRGB(0.09 * wk, 0.01, 0.2 * wk);
       else if (this.state === 'windup' && warlock) this.model.mat.emissive.setRGB(0.02, 0.16 * wk + Math.sin(t * 20) * 0.04 * wk, 0.02);
-      o.scale.setScalar(spawnS * this.baseScale);
-    } else if (isBudge(this.type) && !onDragonBones(this)) {
-      const p = m.parts;
-      const walk = this.puppet ? 0.6 : Math.min(1, spd / 2.4);
-      this.gaitC = (this.gaitC || 0) + dt * (3 + spd * 1.7);
-      const c = this.gaitC;
-      const step = Math.floor(c / Math.PI);
-      if (step !== this.stepIdx) {
-        this.stepIdx = step;
-        if (walk > 0.6) {
-          g.fx.dust(this.x, this.y, this.z, 2, 0.9);
-          if (dist < 8) g.shake(0.02);
-        }
-      }
-      const lk = Math.min(1, dt * 20);
-      p.legs.forEach((l, i) => {
-        const tgt = Math.sin(c + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.7 * walk;
-        l.rotation.x += (tgt - l.rotation.x) * lk;
-      });
-      const wk = winding ? Math.min(1, this.t / (this.atk === 'spit' ? 0.7 : 0.3)) : 0;
-      p.bodyG.position.y = 6 * 0.054 + Math.abs(Math.sin(c)) * 0.04 * walk + Math.sin(t * 2.2) * 0.008 - wk * 0.045;
-      p.bodyG.rotation.z = Math.sin(c) * 0.045 * walk + clamp(-this.yawRate * 0.012, -0.12, 0.12);
-      p.bodyG.scale.y = 1 + Math.sin(t * 2.2) * 0.012 + (winding && this.atk === 'spit' ? wk * 0.05 : 0);
-      p.tail.forEach((sg, i) => {
-        const swing = this.state === 'chase' ? 5 : 2.4;
-        sg.rotation.y = Math.sin(t * swing - i * 0.9) * (0.32 + i * 0.05) + clamp(this.yawRate * -0.04, -0.4, 0.4) * (i + 1) * 0.35;
-        sg.rotation.x = i === 0 ? -0.12 : 0.05;
-      });
-      const flying = this.state === 'chase' || this.state === 'bite';
-      const wl = Math.min(1, dt * 18);
-      p.wings.forEach((w, i) => {
-        const sgn = i === 0 ? -1 : 1;
-        const tgt = winding ? sgn * (1.05 + Math.sin(t * 14) * 0.1 * wk) : sgn * (flying ? 0.74 + Math.sin(t * 11) * 0.62 : 1.22 + Math.sin(t * 2.5) * 0.06);
-        w.rotation.z += (tgt - w.rotation.z) * wl;
-        // Thrown wide to threaten, beating in a charge, folded when it stands.
-        bendWing(p.wingJoints[i], sgn, winding ? { ph: t * 14, beat: 0.25 * wk, fold: 0.7 - 0.62 * wk } : flying ? { ph: t * 11, beat: 1, fold: 0.08 } : { ph: t * 2.5, beat: 0.08, fold: 0.6 }, wl);
-      });
-      let headX = Math.sin(t * 1.7) * 0.04;
-      let jawX = 0.05 + Math.max(0, Math.sin(t * 0.9 + this.phase)) * 0.06;
-      let lean = 0;
-      const headY = Math.sin(t * 0.8) * 0.1 * (this.state === 'idle' ? 1 : 0);
-      if (winding) {
-        headX = -0.42 * wk;
-        jawX = 0.2 + 0.75 * wk;
-        lean = -0.14 * wk;
-        // A quick red pulse, dim enough that the scales still show through it.
-        this.model.mat.emissive.setRGB(0.075 + Math.sin(t * 34) * 0.035, 0.012, 0);
-        if (this.atk === 'spit') g.vfx.glowNow(this.x + Math.sin(this.yaw) * 1.4, this.y + 1.05, this.z + Math.cos(this.yaw) * 1.4, 0xff8a1e, 0.6 + wk * 1.6, 0.9);
-        for (const { R } of monsterEvents(this, 'spit', 36, this.atk === 'spit')) {
-          g.fx.emit(this.x + Math.sin(this.yaw) * 1.4, this.y + 1.05, this.z + Math.cos(this.yaw) * 1.4, (R() - 0.5) * 0.8, 0.8 + R(), (R() - 0.5) * 0.8, [0xff9a2a, 0xffe27a][R() < 0.5 ? 0 : 1], 0.09, 0.35, -1);
-        }
-      } else if (this.state === 'bite') {
-        const k = Math.min(1, this.t / 0.1);
-        headX = 0.3 * k;
-        jawX = 0.8 * (1 - Math.min(1, this.t / 0.22)) + 0.04;
-        lean = 0.14 * k;
-      } else if (this.state === 'chase') {
-        headX = 0.1 + Math.sin(c * 0.5) * 0.03 + Math.sin(c) * 0.04 * walk;
-        jawX = 0.12 + Math.max(0, Math.sin(t * 3)) * 0.1;
-      } else if (this.state === 'recover') {
-        headX = 0.12;
-        jawX = 0.04;
-      }
-      headX += this.kick * 0.35;
-      lean += this.kick * 0.2;
-      p.head.rotation.x += (headX - p.head.rotation.x) * Math.min(1, dt * 16);
-      p.head.rotation.y += (headY + this.lookSm - p.head.rotation.y) * Math.min(1, dt * 6);
-      p.jaw.rotation.x += (jawX - p.jaw.rotation.x) * Math.min(1, dt * 22);
-      p.bodyG.rotation.x += (lean - p.bodyG.rotation.x) * Math.min(1, dt * 12);
-      // Rearing, the forelegs go up with the trunk, paws hanging, and come down with it. Their hips are 4 above and 6.5 ahead of its hinge.
-      const rear = Math.min(0, p.bodyG.rotation.x);
-      for (const l of p.legs.slice(0, 2)) {
-        l.position.y = (6 + 4 * Math.cos(rear) - 6.5 * Math.sin(rear)) * 0.054;
-        l.position.z = (4 * Math.sin(rear) + 6.5 * Math.cos(rear)) * 0.054;
-      }
       o.scale.setScalar(spawnS * this.baseScale);
     } else if (onDragonBones(this)) {
       spin = poseDragon(this, dt, t);
@@ -2301,43 +2173,8 @@ export class Monster {
       o.scale.setScalar(bs * (1 - k2 * k2));
     } else if (this.type === 'snowyeti') {
       deadSnowYeti(this, dt, { u, side, bs, dissolve });
-    } else if (isYeti(this.type)) {
-      const p = m.parts;
-      const k = ease(clamp(u / 0.75, 0, 1));
-      const bn = u > 0.75 ? Math.exp(-(u - 0.75) * 7) * Math.sin((u - 0.75) * 24) * 0.05 : 0;
-      o.position.set(this.x, this.y, this.z);
-      o.rotation.set(0, this.yaw, 0);
-      m.root.rotation.x = -1.5 * k + bn;
-      m.root.position.y = 0.25 * k;
-      p.armL.rotation.x = -2.4 * (1 - k) - 0.4 * k;
-      p.armR.rotation.x = -2.0 * (1 - k) - 0.6 * k;
-      p.armL.rotation.z = -0.5 - k * 0.6;
-      p.armR.rotation.z = 0.5 + k * 0.6;
-      p.elbowL.rotation.x = -0.4;
-      p.elbowR.rotation.x = -0.4;
-      p.legL.rotation.x = -0.4 * k;
-      p.legR.rotation.x = 0.2 * k;
-      p.kneeL.rotation.x = 0.5 * k;
-      p.head.rotation.x = -0.6 * (1 - k) + 0.2 * k;
-      p.jaw.rotation.x = 1.0 * (1 - k) + 0.3 * k;
-      if (!fl.land && u > 0.72) {
-        fl.land = true;
-        fx.shockwave(this.x, this.y, this.z, 0xcdeeff, 3.4);
-        fx.ring(this.x, this.y + 0.3, this.z, 0x7fd0ff, 22, 6, 0.12, 0.55);
-        fx.burst(this.x, this.y + 0.8, this.z, [0xb4d0e6, 0xe6f9ff, 0x7fd0ff, 0xffffff], 22, 5, 0.14, 0.9, 8, 3);
-        g.shake(0.5);
-        g.punch(0.35);
-      }
-      for (const { R } of monsterEvents(this, 'frost', 30, u > 0.2 && u < 1.3)) {
-        const a = R() * TAU;
-        fx.emit(this.x + Math.cos(a) * 1.4, this.y + 0.4 + R() * 1.6, this.z + Math.sin(a) * 1.4, 0, 1.2, 0, [0xbfeaff, 0xffffff, 0x7fd0ff][Math.floor(R() * 3)], 0.12, 0.7, -0.5);
-      }
-      const k2 = dissolve(1.25, 0.85, [0xb4d0e6, 0xe6f9ff, 0x7fd0ff, 0xffffff], 5);
-      if (k2 >= 1 && !fl.shatter) {
-        fl.shatter = true;
-        fx.burst(this.x, this.y + 0.8, this.z, [0xe6f9ff, 0x7fd0ff, 0xffffff], 26, 4.5, 0.14, 0.9, 6, 3);
-      }
-      o.scale.setScalar(bs * (1 - k2 * k2));
+    } else if (this.type === 'yetiking') {
+      deadYetiKing(this, dt, { u, side, bs, dissolve });
     } else if (FAMILY_BY_TYPE.has(this.type)) {
       FAMILY_BY_TYPE.get(this.type).dead(this, dt, { u, dissolve, ease, side, bs, fl, floor });
     } else if (KNIGHT_TYPES.has(this.type) && m.kind) {
@@ -2392,33 +2229,10 @@ export class Monster {
       p.head.rotation.x = 0.4 * k;
       const k2 = dissolve(0.7, 0.5, ORC_DUST[this.type]);
       o.scale.setScalar(bs * (1 - k2 * k2));
-    } else if (isBudge(this.type) && !onDragonBones(this)) {
-      const p = m.parts;
-      const kr = ease(clamp(u / 0.3, 0, 1));
-      const kt = ease(clamp((u - 0.3) / 0.45, 0, 1));
-      const bn = u > 0.75 ? Math.exp(-(u - 0.75) * 6) * Math.sin((u - 0.75) * 22) * 0.07 : 0;
-      o.position.set(this.x, this.y, this.z);
-      o.rotation.set(0, this.yaw, side * (kt * 1.52 + bn));
-      m.root.rotation.x = -0.4 * kr * (1 - kt);
-      m.root.position.y = 0.62 * kt;
-      p.head.rotation.x = -0.65 * kr * (1 - kt) + 0.25 * kt;
-      p.jaw.rotation.x = 0.9 * (1 - kt) + 0.25 * kt;
-      p.wings.forEach((wg, i) => (wg.rotation.z = (i === 0 ? -1 : 1) * (1.15 * (1 - kt) + 1.5 * kt + Math.sin(u * 14) * 0.08 * (1 - kt))));
-      p.wingJoints.forEach((joints, i) => bendWing(joints, i === 0 ? -1 : 1, { ph: u * 14, beat: 0.4 * (1 - kt), fold: 0.15 + kt * 0.7 }, Math.min(1, dt * 14)));
-      p.legs.forEach((l, i) => (l.rotation.x = Math.sin(u * 22 + i) * 0.6 * Math.max(0, 1 - u / 0.9)));
-      p.tail.forEach((sg, i) => (sg.rotation.y = Math.sin(u * 5 - i * 0.9) * 0.4 * Math.max(0.15, 1 - u / 1.3)));
-      if (!fl.land && u > 0.74) {
-        fl.land = true;
-        fx.shockwave(this.x, this.y, this.z, 0xc8d8a0, 2);
-        g.shake(0.4);
-        g.punch(0.3);
-      }
-      const k2 = dissolve(1.15, 0.6, [0x6fd45a, 0xf1e6c6, 0xffffff], 3);
-      o.scale.setScalar(bs * (1 - k2 * k2));
     } else if (onDragonBones(this)) {
-      const lava = this.type === 'volcanum';
-      const nest = isBudge(this.type);
-      const young = this.type === 'budgedragon';
+      const lava = this.type === 'volcanum' || this.type === 'lavabudgedragon';
+      const nest = !lava && isBudge(this.type);
+      const young = isBudge(this.type) && this.type !== 'giantbudgedragon';
       // Out of the air he drops like a stone, and has no time to cry out; on his feet, his legs go from under him.
       const aloft = this.hover > DRAGON_HOVER;
       if (aloft) {
@@ -2434,7 +2248,7 @@ export class Monster {
       m.root.position.y = 0;
       if (!fl.land && since > 0.62) {
         fl.land = true;
-        fx.shockwave(this.x, this.y, this.z, lava ? 0xff8a24 : nest ? 0xc8d8a0 : 0xb9a6e0, lava ? 3 : young ? 1.6 : 2.4);
+        fx.shockwave(this.x, this.y, this.z, lava ? 0xff8a24 : nest ? 0xc8d8a0 : 0xb9a6e0, young ? (lava ? 2 : 1.6) : lava ? 3 : 2.4);
         fx.ring(this.x, this.y + 0.3, this.z, lava ? 0xff5a12 : nest ? 0x8cff6a : 0x3a90ff, young ? 9 : 16, young ? 3 : 5, 0.12, 0.5);
         g.shake(young ? 0.25 : lava ? 0.65 : 0.5);
         g.punch(young ? 0.2 : 0.4);
