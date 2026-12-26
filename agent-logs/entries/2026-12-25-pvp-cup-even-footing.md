@@ -42,6 +42,7 @@ Champions against champions on even footing, a hunter who fights like an "easy",
 ## Checks
 
 - All of `npm test`, in four parts at once, on the finished code: 3,813 passed, 0 failed (1,152 + 823 + 945 + 893).
+- `main` moved twice before the merge. With the rebuilt monsters (#934): 3,879 passed, 0 failed, `npm run test:persistence` 62 passed. With the hunter's new body and movement (#936) as well: 3,887 passed, 0 failed (1,014 + 937 + 1,034 + 902), and the build, the smoke run and the core game in a browser passed again. Only `src/entities/player.js` was changed by both sides, in different places.
 - `npm run build` passed on the finished code. `npm run test:persistence` (62 passed, 0 failed) and `node server/scripts/smoke.mjs` passed before three last small changes to the page (who even footing is for, a colour, a test); nothing on World 1 or in the saves changed after them.
 - The core game in a real browser: walking, evading, striking, falling and coming back, and Mira's quest in the village. Passed.
 - New tests: `server/tests/pvp-even.test.js`, `server/tests/pvp-cup.test.js`, `tests/coliseum-cup.test.js`.
@@ -71,4 +72,8 @@ Champions against champions on even footing, a hunter who fights like an "easy",
 
 ## Release
 
-On the branch `claude/nice-gates-cvllk8`, not merged, waiting for the owner's word. World 1 has to be started anew for this (`server/` and shared `src/data` changed) and the site published.
+- 2026-12-26: asked for by the owner ("Yes merge publish and deploy"). PR #937, its checks passed, squash-merged as `50a97093` at 01:32 UTC.
+- Site: published at 01:33 UTC, and again at 01:42 with #938. The live page's code was fetched and holds the Cup and even footing.
+- World 1: started anew by hand with nobody online, live at 02:26 UTC. `/healthz` shows build `52040c9441d5`, which is #937 with the release note of #938 on top.
+- No migration and no Supabase function belongs to this change.
+- Not checked on the live site: a signed-in duel or Cup.
