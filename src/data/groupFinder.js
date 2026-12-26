@@ -1,9 +1,8 @@
 import { BELLWARDEN_DEN } from './bellwardenDen.js';
 import { BUDGE_NEST } from './budgeNest.js';
 import { CAS_DENS } from './casindoraDens.js';
-import { monsterLevel } from './combatStats.js';
 import { GRIMTHRESH_DEN } from './grimthreshDen.js';
-import { INSTANCES, instanceLevel } from './instances.js';
+import { INSTANCES, instanceLevel, savedInstanceLevel } from './instances.js';
 import { MORROW_DEN } from './morrowgauntDen.js';
 import { PIRATE_COVE } from './pirateCove.js';
 import { DEN_LANDINGS } from './portals.js';
@@ -63,10 +62,9 @@ const UNSAID = { sewers: 3, darksycle: 7, volcano: 55, ice: 55, mine: CAS_DENS.d
 const levelAtGate = (id) => UNSAID[id] || (GATES[id] || CAS_DENS[id]).level;
 /** The highest level a hunter reaches (src/data/gathering.js MAX_LEVEL). */
 const TOP = 99;
-/** The hunter level an instance is for now: moved with the guild master's level for it, as its gate's words are (instanceHint). */
+/** The hunter level an instance is for: the level the guild master saved for it, else its gate's own, as the gate's sign says (instanceHint). */
 export function finderLevel(id) {
-  const { instance, boss } = finderInstance(id);
-  return Math.min(TOP, Math.max(1, Math.round((levelAtGate(id) * instanceLevel(instance)) / monsterLevel(boss))));
+  return Math.min(TOP, savedInstanceLevel(finderInstance(id).instance) || levelAtGate(id));
 }
 
 /** An instance is within reach up to this many levels above the hunter; a group makes up for some. */

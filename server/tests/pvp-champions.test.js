@@ -163,6 +163,47 @@ test('a champion runs no faster than a hunter, through nothing, and strikes no o
   }
 });
 
+test('champions fight with all there is: threes to the finisher, a guard in time, and the better ones more of it', () => {
+  const deeds = (skill) => {
+    const w = emptyHall(dice(11));
+    const measure = measureOf([typical(40)]);
+    const sum = { finishers: 0, guards: 0, perfects: 0, evades: 0 };
+    for (let i = 0; i < 12; i++) {
+      const { match } = bout(w, '1v1', [[CHAMPIONS[i % 10]], [CHAMPIONS[(i + 5) % 10]]], measure, skill);
+      for (const f of match.fighters.values()) for (const k of Object.keys(sum)) sum[k] += f[k];
+    }
+    return sum;
+  };
+  const [easy, hard] = [deeds('easy'), deeds('hard')];
+  assert.ok(hard.finishers >= 12 && hard.guards >= 24 && hard.perfects >= 6, JSON.stringify(hard));
+  assert.equal(easy.perfects, 0, 'an easy one is never quick enough');
+  assert.ok(hard.guards > easy.guards * 1.5, JSON.stringify([easy, hard]));
+});
+
+test('a hard champion is ready for a finisher, not for every blow of a slow weapon', () => {
+  const measure = measureOf([typical(40)]);
+  const met = Object.fromEntries(['dagger', 'twohammer'].map((arm) => {
+    const w = emptyHall(dice(11));
+    const n = { guarded: 0, finishers: 0, plain: 0, strikes: 0 };
+    for (let i = 0; i < 10; i++) {
+      const { match } = bout(w, '1v1', [[{ ...championById('brida'), arms: [arm] }], [championById('ulfgar')]], measure, 'hard', (m) => {
+        // Looked at as each of Brida's strikes sets out: whether Ulfgar means to have a guard up to it.
+        const [by, to] = m.players.map((id) => w.pvp.champions.get(id));
+        for (const s of m.swings) {
+          if (s.by !== by?.id || s.counted || s.at > w.t + 80) continue;
+          s.counted = true;
+          n.strikes++;
+          const ready = m.guards.get(to.id)?.up || to.mind.guardAt !== null;
+          if (s.finish) { n.finishers++; n.guarded += ready; } else n.plain += ready;
+        }
+      });
+      assert.ok(match.fighters.size === 2);
+    }
+    return [arm, { finisher: n.guarded / n.finishers, plain: n.plain / (n.strikes - n.finishers) }];
+  }));
+  for (const [arm, m] of Object.entries(met)) assert.ok(m.finisher > m.plain * 2 && m.plain < 0.2, `${arm} ${JSON.stringify(m)}`);
+});
+
 test('the better a champion fights, the more they win', () => {
   const w = emptyHall(dice(5));
   const measure = measureOf([typical(30)]);

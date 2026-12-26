@@ -876,12 +876,15 @@ export class Player {
     }
     if (this.game.mmo?.pvpMatchId && (item.kind === 'melee' || item.kind === 'ranged')) {
       if (this.stamina < 3) return this.tellNeed('attack') && false;
-      const range = item.kind === 'ranged' ? 13 : 4.5;
-      if (!this.game.mmo.coliseum.ready(item.kind === 'ranged')) return false;
-      // A blade may swing at air.
-      if (!this.game.mmo.pvpAttackNearest(range) && item.kind === 'ranged') return this.tellNoFoe();
+      const { combat } = this.game.mmo.coliseum;
+      // Too soon by a little is kept, and goes out the moment the weapon is ready.
+      if (!combat.ready(item)) { combat.early(item); return false; }
+      const met = this.game.mmo.pvpAttackNearest(combat.reach(item));
+      if (!met && item.kind === 'ranged') return this.tellNoFoe();
       if (item.kind === 'ranged' && !item.proj && !item.spell && !this.game.progress.drawArrow()) return false;
-      this.beginAttack(item, item.kind === 'melee' && this.comboT > 0 ? (this.combo + 1) % 3 : 0, false);
+      // Which of the weapon's three it is, World 1 and this screen count alike. A blade may swing at air, but not its finisher.
+      const plain = item.kind === 'melee' && this.comboT > 0 ? (this.combo + 1) % 3 : 0;
+      this.beginAttack(item, item.kind === 'ranged' ? 0 : !combat.on ? plain : met ? combat.chain.step : combat.swungAir(), false);
       return true;
     }
     if (this.stamina < 3) return this.tellNeed('attack') && false;
@@ -918,7 +921,9 @@ export class Player {
     const step = melee || item.kind === 'ranged' ? comboStep(item, item.held || this.heldKind, combo) : null;
     this.attackStep = step;
     this.attackHitFrac = step ? step.hit : clamp((item.hit ?? item.dur * 0.6) / item.dur, 0.05, 0.9);
-    this.setState('attack', item.dur * swing * (step ? step.dur : 1));
+    // In a match the blade is there when World 1 says it is (src/data/arenaBlows.js).
+    const due = this.game.mmo?.pvpMatchId ? this.game.mmo.coliseum?.combat?.swingFor(item, melee ? combo : 0, this.attackHitFrac) : 0;
+    this.setState('attack', due || item.dur * swing * (step ? step.dur : 1));
     this.game.mmo?.sendCombatPose?.();
     // Whether its shot flies on through the first foe, so other screens' arrows stop where this one's does.
     const focus = item.style === 'staff' || item.style === 'wand' || item.style === 'tome';
@@ -957,6 +962,31 @@ export class Player {
     this.game.audio.evade();
     this.game.fx.dust(this.pos.x, this.pos.y, this.pos.z, 7, 1.8);
     return true;
+  }
+
+  /** In a match, before anything else in a frame: a strike pressed a little too soon goes out, or a guard follows a swing that has landed. */
+  duelBeat(duel, inp) {
+    duel.key(inp.shieldHeld);
+    if (this.dead || this.game.uiBlocking) return;
+    const done = this.state === 'idle' || (this.state === 'attack' && this.attackHit);
+    if (!done) return;
+    if (inp.shieldHeld && duel.mayGuard()) {
+      duel.press = null;
+      if (this.state === 'attack') this.setState('idle');
+      return;
+    }
+    const item = duel.due();
+    if (!item) return;
+    this.setState('idle');
+    this.game.faceForAction?.();
+    this.tryAttack(item);
+  }
+
+  /** The guard as this hunter holds it, told to World 1 when it changes, and turned at once to whoever it is for. */
+  duelGuard(duel) {
+    this.guardYaw = this.shielding ? duel.facing() : null;
+    if (this.shielding && !duel.holding && Number.isFinite(this.guardYaw)) this.yaw = this.guardYaw;
+    duel.hold(this.shielding, this.yaw);
   }
 
   update(dt) {
@@ -1023,10 +1053,14 @@ export class Player {
     if (!this.dead && !g.uiBlocking) want.addScaledVector(right, inp.moveX).addScaledVector(fwd, -inp.moveY);
     const inputMag = Math.min(1, want.length());
 
+    // In a match a guard is worn down by blows and not by stamina, and may follow a swing as soon as it has landed.
+    const duel = g.mmo?.pvpMatchId && g.mmo.coliseum?.combat?.on ? g.mmo.coliseum.combat : null;
+    if (duel) this.duelBeat(duel, inp);
     const canGuard = !this.dead && (this.state === 'idle' || this.state === 'shield') && !g.uiBlocking;
-    if (inp.shieldHeld && canGuard && this.stamina <= 4) this.tellNeed('block');
-    const wantShield = inp.shieldHeld && canGuard && this.stamina > 4;
+    if (inp.shieldHeld && canGuard && !duel && this.stamina <= 4) this.tellNeed('block');
+    const wantShield = inp.shieldHeld && canGuard && (duel ? duel.mayGuard() : this.stamina > 4);
     this.shielding = wantShield;
+    if (duel) this.duelGuard(duel);
     if (wantShield && this.state === 'idle') this.state = 'idle';
     this.dressHands();
 
@@ -1165,6 +1199,9 @@ export class Player {
       } else if (this.state === 'gather') {
         if (this.gatherReady) target = this.gatherFace;
         else if (speed > 0.2) target = Math.atan2(moveDir.x, moveDir.z);
+      } else if (duel && this.shielding && Number.isFinite(this.guardYaw)) {
+        // Behind a raised guard a hunter faces whoever it is raised against.
+        target = this.guardYaw;
       } else if (!inp.touch && inp.strafe && !inp.aim?.has) {
         // Strafe input never changes heading; mouse movement can still aim the hunter.
         target = this.yaw;

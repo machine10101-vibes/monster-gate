@@ -638,7 +638,7 @@ test('a level the guild master changes counts from the next call on', () => {
   w.pass(2000);
   assert.equal(calls(b).length, 0, 'far above them');
   try {
-    setInstanceLevels({ grimthresh: { level: 240 } });
+    setInstanceLevels({ grimthresh: { level: 70 } });
     w.pass(1000);
     assert.equal(calls(b).length, 1);
   } finally { setInstanceLevels(null); }

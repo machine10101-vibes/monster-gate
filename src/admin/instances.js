@@ -2,7 +2,8 @@
  * The Instances page: the guild master sets the overall level of each instance (the level of its boss), and every
  * monster inside moves with it. Saved in the balance document's `instances` section (cleanInstances in
  * supabase/functions/_shared/statBounds.js); World 1 applies it to the monsters standing there (src/data/instances.js,
- * server/content.js), so every hunter meets the same ones.
+ * server/content.js), so every hunter meets the same ones, and the gear from the instance follows
+ * (src/data/instanceGear.js). The saved level is the only one shown, and the list runs from the lowest to the highest.
  *
  * The admin page never applies the document, so the game's own tables here still hold the built-in values. Numbers
  * from the Balance tab are laid over them for the preview, as World 1 does.
@@ -10,13 +11,14 @@
 import { watchPreviews } from './previews.js';
 import { loadStats, reportEditorVersion, saveStats } from './api.js';
 import { esc } from './view.js';
-import { MONSTERS } from '../data/catalog.js';
+import { GEAR, MONSTERS, SETS, SLOT_LABEL, WEAPON_LABEL } from '../data/catalog.js';
 import { INSTANCES, instanceAt, scaleToInstance } from '../data/instances.js';
+import { gearInstance, scaleGear, scaleSet } from '../data/instanceGear.js';
 import { monsterHitDamage, monsterHp } from '../data/combatStats.js';
 import { harmlessPay, killXp } from '../data/skillXp.js';
 import { STATS, createMonsters } from '../../server/content.js';
 import {
-  INSTANCE_LEVEL, boostXp, cleanInstances, describeStatChanges, effectiveStatLayer, sanitizeStatOverrides,
+  GEAR_BONUS_FIELDS, INSTANCE_LEVEL, boostXp, cleanInstances, describeStatChanges, effectiveStatLayer, sanitizeStatOverrides,
 } from '../../supabase/functions/_shared/statBounds.js';
 
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
@@ -43,18 +45,35 @@ export function typeNumbers(type, layer) {
   return { level: row.level ?? s.level, hp: row.hp ?? s.hp, dmg: row.dmg ?? s.dmg };
 }
 
-/** One line of the preview: what a monster is now, and with its instance at `to`. */
+/** One line of the preview: what a monster is with its instance at level `to`. `top` is its boss's level in the Balance tab. */
 export function previewRow(type, top, to, layer, rate = 1) {
   const s = typeNumbers(type, layer);
-  const at = (t) => ({
+  const t = to === top ? { level: s.level, hpMul: 1, blowMul: 1 } : scaleToInstance(s.level, top, to);
+  return {
     level: t.level,
     hp: monsterHp(s.hp * t.hpMul),
     blow: monsterHitDamage(s.dmg * t.blowMul, t.level),
     xp: Math.round(boostXp(STATS[type].passive ? harmlessPay(type).xp : killXp(t.level), rate)),
     gold: STATS[type].passive ? null : Math.max(2, 5 * t.level),
+  };
+}
+
+const BONUS = { hp: 'health', mana: 'mana', stamina: 'stamina', spell: 'spell damage', ranged: 'ranged damage', melee: 'melee damage', crit: 'critical' };
+const bonusText = (b) => Object.entries(BONUS).filter(([k]) => b?.[k]).map(([k, word]) => `+${b[k] < 1 ? `${Math.round(b[k] * 100)}%` : b[k]} ${word}`).join(', ');
+
+/** The weapons, armor and trinkets of an instance, and the bonus of its full sets, with the instance at `ratio` times its boss's level. */
+export function instanceGearRows(inst, ratio, layer) {
+  const pieces = GEAR.filter((g) => gearInstance(g) === inst).map((g) => {
+    const { dmg, def, bonus = {} } = scaleGear(g, ratio);
+    // A number the Balance tab has for the piece is the one hunters get.
+    const row = layer?.gear?.[g.id] || {};
+    const all = { ...bonus };
+    for (const { field, key } of GEAR_BONUS_FIELDS) if (row[field] != null) all[key] = row[field];
+    const power = g.type === 'weapon' ? row.dmg ?? dmg : row.def ?? def;
+    return { id: g.id, name: g.name, kind: g.type === 'weapon' ? WEAPON_LABEL[g.wtype] || g.wtype : SLOT_LABEL[g.slot] || g.slot, power: power == null ? '' : `${power} ${g.type === 'weapon' ? 'damage' : 'defense'}`, bonus: bonusText(all) };
   });
-  const same = { level: s.level, hpMul: 1, blowMul: 1 };
-  return { was: at(same), now: at(to === top ? same : scaleToInstance(s.level, top, to)) };
+  const sets = SETS.filter((s) => inst.own.includes(s.monster)).map((s) => ({ id: `set:${s.id}`, name: s.name, kind: 'Full set', power: '', bonus: bonusText(scaleSet(s, ratio)) }));
+  return [...pieces, ...sets];
 }
 
 export async function mountInstances(stage, session, stamp) {
@@ -74,15 +93,20 @@ export async function mountInstances(stage, session, stamp) {
   let version = Number(server.version) || 0;
   reportEditorVersion(root, version);
   const levelsOf = (doc) => Object.fromEntries(Object.entries(cleanInstances(doc?.instances)).map(([id, row]) => [id, row.level]));
-  // What is typed for each instance (a number, or text that is no level yet); nothing for one at its own level.
+  // What is typed for each instance (a number, or text that is no level yet); nothing for one that was never set.
   let draft = levelsOf(savedDoc);
   let layer = effectiveStatLayer(savedDoc);
   let rosters = instanceRosters(savedDoc);
-  const ui = { sel: INSTANCES[0].id, saving: false, message: '', error: '', thumbs: null };
+  const ui = { sel: '', saving: false, message: '', error: '', thumbs: null };
 
+  // Only a measure for the numbers below, and the level of an instance that was never set.
   const topOf = (inst) => typeNumbers(inst.boss, layer).level;
   const bad = (id) => draft[id] != null && !okLevel(draft[id]);
-  const levelOf = (inst) => (okLevel(draft[inst.id]) ? draft[inst.id] : topOf(inst));
+  /** The instance's level: the saved one. */
+  const savedLevel = (inst) => cleanInstances(savedDoc.instances)[inst.id]?.level ?? topOf(inst);
+  /** The level it would have after a save. */
+  const levelOf = (inst) => (okLevel(draft[inst.id]) ? draft[inst.id] : savedLevel(inst));
+  const byLevel = () => [...INSTANCES].sort((a, b) => savedLevel(a) - savedLevel(b) || a.name.localeCompare(b.name));
   const section = () => cleanInstances(Object.fromEntries(Object.entries(draft).map(([id, level]) => [id, { level }])));
   const changed = () => {
     const saved = levelsOf(savedDoc);
@@ -93,37 +117,46 @@ export async function mountInstances(stage, session, stamp) {
   const hydrate = watchPreviews(root, () => ui.thumbs);
 
   function cardText(inst) {
-    const top = topOf(inst);
-    const now = levelOf(inst);
-    return `<b>${esc(inst.name)}</b><small>${esc(inst.land)} · ${now === top ? `Level ${top}` : `Level ${now} (its own is ${top})`}</small>${changed().includes(inst.id) ? '<small class="sk-pending">Unsaved</small>' : ''}`;
+    return `<b>${esc(inst.name)}</b><small>${esc(inst.land)} · Level ${savedLevel(inst)}</small>${changed().includes(inst.id) ? `<small class="sk-pending">Unsaved${bad(inst.id) ? '' : `: level ${levelOf(inst)}`}</small>` : ''}`;
   }
 
   function previewHtml(inst) {
     const top = topOf(inst);
-    const to = levelOf(inst);
-    const rows = [...rosters.get(inst.id)].map(([type, n]) => ({ type, n, ...previewRow(type, top, to, layer, savedDoc.xpRate) })).sort((a, b) => b.was.level - a.was.level || a.n - b.n);
+    const [from, to] = [savedLevel(inst), levelOf(inst)];
+    const at = (type, level) => previewRow(type, top, level, layer, savedDoc.xpRate);
+    const rows = [...rosters.get(inst.id)].map(([type, n]) => ({ type, n, was: at(type, from), now: at(type, to) })).sort((a, b) => b.was.level - a.was.level || a.n - b.n);
     const cell = (r, k) => r.now[k] === null ? '1–2' : (r.now[k] === r.was[k] ? fmt(r.was[k]) : `<s>${fmt(r.was[k])}</s> <b>${fmt(r.now[k])}</b>`);
     const columns = { level: 'Level', hp: 'Health', blow: 'Blow', xp: `XP ×${savedDoc.xpRate || 1}`, gold: 'Gold' };
-    return `<table class="sk-table in-table"><thead><tr><th>Monster</th>${Object.values(columns).map(label => `<th>${label}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr class="bal-rec-row${to === top ? '' : ' changed'}">
+    return `<table class="sk-table in-table"><thead><tr><th>Monster</th>${Object.values(columns).map(label => `<th>${label}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr class="bal-rec-row${to === from ? '' : ' changed'}">
       <td>${esc(nameOf(r.type))}${r.n > 1 ? ` <small class="sk-muted">×${r.n}</small>` : ''}</td>${Object.entries(columns).map(([k, label]) => `<td data-stat="${label}">${cell(r, k)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   }
 
-  function detailHtml(inst) {
+  /** Its gear at the saved level, and at the one typed until that is saved. */
+  function gearHtml(inst) {
     const top = topOf(inst);
+    const was = instanceGearRows(inst, savedLevel(inst) / top, layer);
+    const now = instanceGearRows(inst, levelOf(inst) / top, layer);
+    const cell = (a, b) => (a === b ? esc(a) : `<s>${esc(a)}</s> <b>${esc(b)}</b>`);
+    return `<h4>Gear from here <small>${now.length} weapons, armor pieces, trinkets and full sets</small></h4>
+      <div class="sk-xp-wrap in-gear-wrap"><table class="sk-table in-gear"><tbody>${now.map((r, i) => `<tr class="${r.power === was[i].power && r.bonus === was[i].bonus ? '' : 'changed'}"><td><b>${esc(r.name)}</b><small class="sk-muted">${esc(r.kind)}</small></td><td>${[[was[i].power, r.power], [was[i].bonus, r.bonus]].filter(([a, b]) => a || b).map(([a, b]) => `<span>${cell(a, b)}</span>`).join('')}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+
+  function detailHtml(inst) {
     return `<button type="button" class="act quiet bal-back" data-in="back">← Back</button>
       <div class="bal-hero">${thumb(inst, 160, true)}<div class="bal-hero-text"><h3>${esc(inst.name)}</h3><small>${esc(inst.land)} · boss: ${esc(nameOf(inst.boss))}</small></div></div>
       <section class="sk-sec">
-        <h4>Overall level <small>The boss's level; everything inside moves with it</small></h4>
+        <h4>Overall level <small>The boss's level. Everything inside, and the gear from here, moves with it</small></h4>
         <div class="sk-tools in-level">
           <button type="button" class="act quiet" data-in="step" data-by="-10" aria-label="10 levels lower">−10</button>
-          <input id="in-level" class="bal-rec-in sk-in" type="number" inputmode="numeric" min="${INSTANCE_LEVEL.min}" max="${INSTANCE_LEVEL.max}" step="1" aria-label="Overall level of ${esc(inst.name)}" value="${draft[inst.id] == null ? top : esc(draft[inst.id])}" />
+          <input id="in-level" class="bal-rec-in sk-in" type="number" inputmode="numeric" min="${INSTANCE_LEVEL.min}" max="${INSTANCE_LEVEL.max}" step="1" aria-label="Overall level of ${esc(inst.name)}" value="${draft[inst.id] == null ? savedLevel(inst) : esc(draft[inst.id])}" />
           <button type="button" class="act quiet" data-in="step" data-by="10" aria-label="10 levels higher">+10</button>
-          <button type="button" class="act quiet" data-in="reset"${draft[inst.id] == null ? ' disabled' : ''}>Back to level ${top}</button>
+          <button type="button" class="act quiet" data-in="reset"${changed().includes(inst.id) ? '' : ' disabled'}>Undo</button>
         </div>
         <p class="sk-note warn" data-in="bad"${bad(inst.id) ? '' : ' hidden'}>A level is a whole number from ${INSTANCE_LEVEL.min} to ${INSTANCE_LEVEL.max}.</p>
-        <p class="sk-note">World 1 rewards include the saved XP multiplier. Health, blows, armor, kill XP and gold follow the level; drops, speed and quests stay as they are. The same monsters elsewhere in the world do not change.</p>
+        <p class="sk-note">World 1 rewards include the saved XP multiplier. Health, blows, armor, kill XP and gold follow the level, and so do the damage, defense and bonuses of the gear from here. Drop chances, speed, quests and what a hunter needs to wear a piece stay as they are. The same monsters elsewhere in the world do not change.</p>
         <div data-in="preview">${previewHtml(inst)}</div>
         <p class="sk-note">Blow is one ordinary hit before the hunter's armor and Defense.</p>
+        <div data-in="gear">${gearHtml(inst)}</div>
       </section>`;
   }
 
@@ -134,14 +167,16 @@ export async function mountInstances(stage, session, stamp) {
       <button type="button" class="act quiet" data-in="discard"${n && !ui.saving ? '' : ' disabled'}>Discard</button>
       <button type="button" class="act" data-in="save"${n && !wrong && !ui.saving ? '' : ' disabled'}>${ui.saving ? 'Saving…' : 'Save to World 1'}</button>`;
   }
-  const countText = () => `${INSTANCES.length} instances · ${Object.keys(section()).length} set`;
+  const countText = () => `${INSTANCES.length} instances, lowest level first`;
 
   function draw() {
     if (!root.isConnected) return;
-    const inst = INSTANCES.find((i) => i.id === ui.sel);
+    const order = byLevel();
+    const inst = order.find((i) => i.id === ui.sel) || order[0];
+    ui.sel = inst.id;
     root.innerHTML = `<div class="sp-top mg-frame"><b>Instances</b><span class="bal-count">${countText()}</span></div>
       <div class="bal-main">
-        <div class="bal-list-col"><div class="bal-list in-list">${INSTANCES.map((i) => `<button type="button" class="bal-card sk-card${i.id === ui.sel ? ' on' : ''}" data-in="pick" data-id="${i.id}">${thumb(i, 96)}<span class="bal-card-text" data-card="${i.id}">${cardText(i)}</span></button>`).join('')}</div></div>
+        <div class="bal-list-col"><div class="bal-list in-list">${order.map((i) => `<button type="button" class="bal-card sk-card${i.id === ui.sel ? ' on' : ''}" data-in="pick" data-id="${i.id}">${thumb(i, 96)}<span class="bal-card-text" data-card="${i.id}">${cardText(i)}</span></button>`).join('')}</div></div>
         <div class="bal-detail-col"><div class="bal-detail mg-frame">${detailHtml(inst)}</div></div>
       </div>
       <div class="bal-save mg-frame">${saveHtml()}</div>`;
@@ -153,7 +188,10 @@ export async function mountInstances(stage, session, stamp) {
     const inst = INSTANCES.find((i) => i.id === ui.sel);
     root.querySelector('[data-in="preview"]').innerHTML = previewHtml(inst);
     root.querySelector('[data-in="bad"]').hidden = !bad(inst.id);
-    root.querySelector('[data-in="reset"]').disabled = draft[inst.id] == null;
+    const wrap = root.querySelector('.in-gear-wrap').scrollTop;
+    root.querySelector('[data-in="gear"]').innerHTML = gearHtml(inst);
+    root.querySelector('.in-gear-wrap').scrollTop = wrap;
+    root.querySelector('[data-in="reset"]').disabled = !changed().includes(inst.id);
     root.querySelector(`[data-card="${inst.id}"]`).innerHTML = cardText(inst);
     root.querySelector('.bal-count').textContent = countText();
     root.querySelector('.bal-save').innerHTML = saveHtml();
@@ -161,7 +199,8 @@ export async function mountInstances(stage, session, stamp) {
 
   function setLevel(value) {
     const inst = INSTANCES.find((i) => i.id === ui.sel);
-    if (value === topOf(inst)) delete draft[inst.id];
+    const kept = levelsOf(savedDoc)[inst.id];
+    if (value === savedLevel(inst) && kept == null) delete draft[inst.id];
     else draft[inst.id] = value;
     ui.message = '';
     ui.error = '';
@@ -188,7 +227,7 @@ export async function mountInstances(stage, session, stamp) {
     } else if (act === 'back') {
       root.classList.replace('pane-detail', 'pane-list');
     } else if (act === 'step' || act === 'reset') {
-      const next = act === 'reset' ? topOf(inst) : Math.min(INSTANCE_LEVEL.max, Math.max(INSTANCE_LEVEL.min, levelOf(inst) + Number(btn.dataset.by)));
+      const next = act === 'reset' ? savedLevel(inst) : Math.min(INSTANCE_LEVEL.max, Math.max(INSTANCE_LEVEL.min, levelOf(inst) + Number(btn.dataset.by)));
       root.querySelector('#in-level').value = next;
       setLevel(next);
     } else if (act === 'discard') {
@@ -200,10 +239,9 @@ export async function mountInstances(stage, session, stamp) {
       if (ui.saving || !changed().length || Object.keys(draft).some(bad)) return;
       const lines = changed().map((id) => {
         const i = INSTANCES.find((entry) => entry.id === id);
-        const own = i ? topOf(i) : 'its own';
-        return `${i?.name || id}: level ${levelsOf(savedDoc)[id] ?? own} → ${draft[id] ?? own}`;
+        return `${i?.name || id}: level ${i ? savedLevel(i) : levelsOf(savedDoc)[id]} → ${draft[id]}`;
       });
-      if (!confirm(`Save instance levels to World 1? Hunters inside see the monsters change within a minute.\n\n${lines.slice(0, 12).join('\n')}${lines.length > 12 ? `\nand ${lines.length - 12} more` : ''}`)) return;
+      if (!confirm(`Save instance levels to World 1? The monsters inside and the gear from there change within a minute, for every hunter.\n\n${lines.slice(0, 12).join('\n')}${lines.length > 12 ? `\nand ${lines.length - 12} more` : ''}`)) return;
       const nextDoc = sanitizeStatOverrides({ ...savedDoc, instances: section() });
       ui.saving = true;
       ui.error = '';
@@ -228,6 +266,9 @@ export async function mountInstances(stage, session, stamp) {
       }
       ui.saving = false;
       draw();
+      // It may have moved to another place in the list.
+      const [box, card] = [root.querySelector('.bal-list'), root.querySelector('.bal-card.on')];
+      if (box && card) box.scrollTop = card.offsetTop - box.offsetTop - (box.clientHeight - card.offsetHeight) / 2;
     }
   });
 

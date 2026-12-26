@@ -1629,6 +1629,16 @@ html.ledger body:has(.skills-root), html.ledger body:has(.instances-root) { over
 .in-level .sk-in { width: 96px; min-height: 40px; }
 .in-table s { color: var(--mg-muted); }
 .in-table b { color: #fff2c4; }
+.in-gear td { padding: 6px; vertical-align: top; border-bottom: 1px solid rgba(124,114,102,.18); }
+.in-gear td:first-child { width: 45%; }
+.in-gear td > * { display: block; }
+.in-gear td b { font-weight: 600; }
+.in-gear s { color: var(--mg-muted); }
+.in-gear span b { color: #fff2c4; }
+.in-gear tr.changed td { background: rgba(240,212,138,.06); }
+.in-gear-wrap { margin-top: 6px; }
+.bal-follows { align-content: start; }
+.bal-follows .act { width: auto; justify-self: start; }
 .warn.sk-note { color: #f0a39c; }
 @media (max-width: 899px) {
   .sk-in { width: 88px; }

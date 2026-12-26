@@ -191,6 +191,23 @@ export class Audio8 {
     this.tone(660, 0.1, 'square', 0.12, 220);
     this.noise(0.06, 0.2, 4200, 1.5);
   }
+  /** A blow stopped dead: a high clear ring. */
+  parry() {
+    this.tone(1320, 0.34, 'triangle', 0.17, 60);
+    this.tone(1980, 0.24, 'sine', 0.1, -40, 0.015);
+    this.noise(0.05, 0.24, 5200, 1.4);
+  }
+  /** A guard gives way. */
+  shatter() {
+    this.noise(0.26, 0.26, 1900, 0.6);
+    this.tone(190, 0.3, 'sawtooth', 0.13, -110);
+    this.tone(820, 0.12, 'square', 0.07, -420, 0.02);
+  }
+  /** A finisher is on its way to this hunter. */
+  windUp() {
+    if (!this.throttle('windUp', 220)) return;
+    this.tone(520, 0.2, 'triangle', 0.12, 420);
+  }
   evade() {
     this.noise(0.22, 0.12, 1400, 0.5);
   }

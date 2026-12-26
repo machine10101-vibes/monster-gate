@@ -13,8 +13,8 @@ Task: a notice like the Colosseum's when somebody is looking for a group. Asked 
 
 ## A fault found in the released finder, mended here
 
-"Within reach" compared the hunter's level (99 at most) with the boss's (up to 440). A hunter of level 99 was within reach of 5 of 29 instances on the built-in numbers. It decided the "My level" filter and which instances are chosen at first, and it would have kept the notices from most dens. Instances now go by the level their gate names (`finderLevel`, `src/data/groupFinder.js`), which moves with the guild master's levels as the gate's words do. The panel, the ready check and the notice show that level too.
-Five gates name no level, so theirs are a choice: sewers 3, Darksycle Cave 7, Volcano Den and Frozen Throne 55, Deep Mine as the Deeps.
+"Within reach" compared the hunter's level (99 at most) with the boss's (up to 440). A hunter of level 99 was within reach of 5 of 29 instances on the built-in numbers. It decided the "My level" filter and which instances are chosen at first, and it would have kept the notices from most dens. Instances now go by the level their gate's sign says (`finderLevel`, `src/data/groupFinder.js`): the one the guild master saved, 99 at most (#950), else the gate's own. The panel, the ready check and the notice show that level too.
+Five gates name no level, so until one is saved theirs are a choice: sewers 3, Darksycle Cave 7, Volcano Den and Frozen Throne 55, Deep Mine as the Deeps.
 
 ## Checks
 
@@ -33,6 +33,7 @@ All times UTC on 26 December 2026; task: this one.
 - 04:35, iteration 4. The notice said level 50 where the built-in data said 15. The page had the guild master's levels. It showed that the levels World 1 kept for calls would go stale when they are changed, so they are now worked out for each round, and led to the reach fault. Outcome: mended, with tests for both.
 - 04:39, iteration 5. The notice took a third of a phone held sideways. Made two short lines beside the buttons. Outcome: see the picture `phone-call-side.jpg`.
 - 04:47, iteration 6. Read through again: two hunters waiting for the same full group were called out one after the other, as if they were two groups. Mended, with a test. The suite then running was stopped and begun anew.
+- 06:08, release. Pull request 948 had passed its checks when #950 made it conflict (`src/ui/groupFinder.js`). #950 also changed what a gate says of a saved level, from a scaled one to the level itself, so the finder's rule was changed to match, not only the lines merged. The 73 tests of both, the build and the smoke check passed; the whole suite was left to the pull request's checks.
 
 ## Release
 
