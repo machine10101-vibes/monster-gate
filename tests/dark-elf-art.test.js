@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3 } from 'three';
 import { buildDarkBlade, buildDarkHexer, buildShadowguard, buildDarkPrince } from '../src/entities/darkElfModel.js';
-import { buildDarkElfMage, buildDarkElfRogue, buildDarkElfScout } from '../src/entities/darkRaiders.js';
 import { buildPirate } from '../src/entities/pirate.js';
 import { buildCursedPirate } from '../src/entities/cursedPirate.js';
 
@@ -13,8 +12,7 @@ function geometry(root) {
 }
 
 test('dark elf equipment follows the arm through a stroke and reuses geometry', () => {
-  for (const build of [buildDarkBlade, buildDarkHexer, buildShadowguard, buildDarkPrince,
-    buildDarkElfScout, buildDarkElfRogue, buildDarkElfMage]) {
+  for (const build of [buildDarkBlade, buildDarkHexer, buildShadowguard, buildDarkPrince]) {
     const { root, parts } = build();
     const copy = build();
     const shared = geometry(copy.root);
@@ -22,9 +20,8 @@ test('dark elf equipment follows the arm through a stroke and reuses geometry', 
     assert.ok(meshes.length && meshes.length === shared.length);
     meshes.forEach((mesh, i) => assert.equal(mesh, shared[i]));
     const caster = build === buildDarkHexer;
-    const weapon = caster ? parts.orb : parts.sword ?? parts.elbowR.getObjectByName('dagger') ?? parts.hand;
+    const weapon = caster ? parts.orb : parts.sword;
     if (caster) assert.equal(parts.sword.children.length, 0);
-    if (build === buildDarkElfRogue) assert.ok(parts.elbowL.getObjectByName('dagger'));
     root.updateMatrixWorld(true);
     const box = new Box3().setFromObject(weapon);
     assert.ok(box.max.y > box.min.y);

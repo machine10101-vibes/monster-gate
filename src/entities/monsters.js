@@ -1,5 +1,4 @@
 import { JOINT_TYPES, addJoints, kneeLift, poseJoints, relaxJoints } from './limbJoints.js';
-import { buildDarkDwarfHunter, dwarfGrip } from './darkRaiders.js';
 import { DARK_FOLK, fallDark, isDarkFolk, poseDark } from './darkFolk.js';
 import { TIDE_DEN, inGrandiosePool } from '../data/tideDen.js';
 import { worldClockSynced, worldMs } from '../world/worldClock.js';
@@ -114,13 +113,7 @@ const ORC_MELEE = {
 };
 /** How each orc walks and swings: stride, pace of the gait, and its windup and strike times for the pose. */
 const ORC_GAIT = {
-  darkelfscout: { stride: 0.68, pace: 1.15, wind: 0.42, strike: 0.2 },
-  darkelfrogue: { stride: 0.68, pace: 1.28, wind: 0.34, strike: 0.2 },
-  darkdwarfcannoneer: { stride: 0.5, pace: 0.9, wind: FEL_BOLT.windMs / 1000, strike: 0.2 },
-  darkdwarfhunter: { stride: 0.5, pace: 1.05, wind: FEL_BOLT.windMs / 1000, strike: 0.2 },
   orcscout: { stride: 0.62, pace: 1, wind: 0.42, strike: 0.2 },
-  darkdwarfwarrior: { stride: 0.53, pace: 0.98, wind: 0.65, strike: 0.22 },
-  darkelfmage: { stride: 0.42, pace: 0.94, wind: FEL_BOLT.windMs / 1000, strike: 0.14 },
   orcwarrior: { stride: 0.55, pace: 0.88, wind: 0.55, strike: 0.22 },
   orcwarlock: { stride: 0.42, pace: 0.92, wind: FEL_BOLT.windMs / 1000, strike: 0.14 },
 };
@@ -232,7 +225,7 @@ function easeOutBack(x) {
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
 }
 
-const DEATH_DUR = { slime: 0.95, voidslime: 1, boar: 1.3, wraith: 1.55, budgedragon: 2, lavabudgedragon: 2.0, giantbudgedragon: 2.6, darksycledragon: 2.6, volcanum: 2.6, darkelfmage: 2.4, darkdwarfwarrior: 2.3, darkelfrogue: 2.1, darkdwarfhunter: 1.35, darkelfscout: 2.1, darkdwarfcannoneer: 2.4, orcscout: 1.95, orcwarrior: 2.1, orcwarlock: 1.95, snowyeti: 2.3, yetiking: 2.9, demonknight: 3.3, holyknight: 3.5, keepwarden: 3.5, chicken: 1 };
+const DEATH_DUR = { slime: 0.95, voidslime: 1, boar: 1.3, wraith: 1.55, budgedragon: 2, lavabudgedragon: 2.0, giantbudgedragon: 2.6, darksycledragon: 2.6, volcanum: 2.6, darkelfmage: 2.4, darkdwarfwarrior: 2.3, darkelfrogue: 2.1, darkdwarfhunter: 2.3, darkelfscout: 2.1, darkdwarfcannoneer: 2.4, orcscout: 1.95, orcwarrior: 2.1, orcwarlock: 1.95, snowyeti: 2.3, yetiking: 2.9, demonknight: 3.3, holyknight: 3.5, keepwarden: 3.5, chicken: 1 };
 const TELE_COL = { boar: 0xff5a3a, budgedragon: 0xff7a2a, lavabudgedragon: 0xff4a10, giantbudgedragon: 0xff6a2a, darksycledragon: 0xb25cff, volcanum: 0xff5a12, wraith: 0xc27bff, darkelfmage: 0xc584ff, darkdwarfwarrior: 0xff7934, darkelfrogue: 0xe099ff, darkdwarfhunter: 0x9cfc8a, darkelfscout: 0x50ffda, darkdwarfcannoneer: 0xff9526, orcscout: 0xc45a2a, orcwarrior: 0xd0402a, orcwarlock: 0x5ee82c, snowyeti: 0x7fd0ff, yetiking: 0x7fd0ff, demonknight: 0xff3a1a, holyknight: 0x6fb8ff };
 
 const DRAGON_HOVER = 1.0;
@@ -273,7 +266,7 @@ export const DEFS = {
   darkdwarfwarrior: { name: 'Dark Dwarf Warrior', hp: 98, radius: 0.74, speed: 2.45, dmg: 8, gold: [7, 14], aggro: 12, build: DARK_FOLK.darkdwarfwarrior },
   darkelfrogue: { name: 'Dark Elf Rogue', hp: 54, radius: 0.52, speed: 4.1, dmg: 6, gold: [5, 11], aggro: 13, build: DARK_FOLK.darkelfrogue },
   darkdwarfcannoneer: { name: 'Dark Dwarf Cannoneer', hp: 86, radius: 0.7, speed: 2.1, dmg: 7, gold: [6, 13], aggro: 14, build: DARK_FOLK.darkdwarfcannoneer },
-  darkdwarfhunter: { name: 'Dark Dwarf Hunter', hp: 76, radius: 0.7, speed: 2.7, dmg: 7, gold: [6, 13], aggro: 14, build: buildDarkDwarfHunter },
+  darkdwarfhunter: { name: 'Dark Dwarf Hunter', hp: 76, radius: 0.7, speed: 2.7, dmg: 7, gold: [6, 13], aggro: 14, build: DARK_FOLK.darkdwarfhunter },
   orcscout: { name: 'Orc Scout', hp: 36, radius: 0.6, speed: 2.7, dmg: 4, gold: [2, 8], aggro: 12, build: buildOrcScout },
   // The scouts' camp-mates: the armoured warrior with his great axe, and the warlock who throws fel bolts (src/data/orcWarband.js).
   orcwarrior: { name: 'Orc Warrior', hp: 70, radius: 0.75, speed: 2.5, dmg: 6, gold: [5, 12], aggro: 12, build: buildOrcWarrior },
@@ -1952,21 +1945,17 @@ export class Monster {
     } else if (isCampFighter(this.type)) {
       const p = m.parts;
       const G = ORC_GAIT[this.type];
-      const hammer = this.type === 'darkdwarfwarrior';
-      const warrior = hammer || this.type === 'orcwarrior';
-      const mage = this.type === 'darkelfmage';
-      const warlock = mage || this.type === 'orcwarlock';
+      const warrior = this.type === 'orcwarrior';
+      const warlock = this.type === 'orcwarlock';
       const gait = Math.min(1, spd / 2.3);
       this.gaitC = (this.gaitC || 0) + dt * (3.2 + spd * 2.1) * G.pace;
       const c = this.gaitC;
       const lk = Math.min(1, dt * 14);
       const stepL = Math.sin(c) * G.stride * gait;
       const stepR = Math.sin(c + Math.PI) * G.stride * gait;
-      // One who shoots stands braced for the kick: one foot forward, the other behind.
-      const brace = p.gun && (this.state === 'windup' || this.state === 'cast') ? 0.34 : 0;
-      p.legL.rotation.x += (stepL - brace - p.legL.rotation.x) * lk;
-      p.legR.rotation.x += (stepR + brace - p.legR.rotation.x) * lk;
-      p.kneeL.rotation.x += (kneeLift(c) * G.stride * gait * 1.5 + brace * 0.7 - p.kneeL.rotation.x) * lk;
+      p.legL.rotation.x += (stepL - p.legL.rotation.x) * lk;
+      p.legR.rotation.x += (stepR - p.legR.rotation.x) * lk;
+      p.kneeL.rotation.x += (kneeLift(c) * G.stride * gait * 1.5 - p.kneeL.rotation.x) * lk;
       p.kneeR.rotation.x += (kneeLift(c + Math.PI) * G.stride * gait * 1.5 - p.kneeR.rotation.x) * lk;
       // The free arm swings with the stride; the warrior brings it up to the haft for the chop, the warlock lifts
       // its open hand and gathers the fel fire in it.
@@ -1984,38 +1973,7 @@ export class Monster {
       let wrist = GRIP.warrior.wrist;
       const wk = this.state === 'windup' ? ease(Math.min(1, this.t / G.wind)) : 0;
       const sk = this.state === 'bite' || this.state === 'cast' ? ease(clamp(this.t / G.strike, 0, 1)) : 0;
-      if (hammer) chopZ = 0.29;
-      if (mage) chopZ = 0.1;
-      if (this.type === 'darkelfscout') {
-        chopZ = 0.13;
-        armLZ = -0.13;
-      }
-      if (this.type === 'darkelfrogue') {
-        // Draw both blades apart, then cross them in one strike.
-        const draw = this.state === 'bite' ? 1 - sk : wk;
-        const slash = Math.sin(Math.PI * sk);
-        chop = BLADE_GUARD.arm - 1.6 * draw - 0.65 * slash;
-        armL = BLADE_GUARD.arm - 1.15 * draw - 0.85 * slash - stepL * 0.12;
-        chopZ = 0.13 + 0.65 * draw - 0.78 * slash;
-        armLZ = -chopZ;
-        p.elbowR.rotation.z = -1.08 * slash;
-        p.elbowL.rotation.z = 1.08 * slash;
-        flex = BLADE_GUARD.elbow + 0.78 * slash;
-        flexL = flex;
-        // The points come forward as the blades cross.
-        bladeWrist += 1.3 * slash;
-      } else if (p.gun) {
-        const hunter = this.type === 'darkdwarfhunter';
-        // It settles the weapon into the shoulder as it aims; the shot throws it back and up, and the arms with it.
-        const kick = this.state === 'cast' ? 1 - sk : 0;
-        const aim = wk - Math.sin(t * 47) * 0.05 * wk * wk;
-        p.gun.position.z = 0.12 - 0.05 * aim - kick * (hunter ? 0.13 : 0.24);
-        p.gun.rotation.x = -0.08 + 0.05 * aim - kick * (hunter ? 0.15 : 0.36);
-        ({ chop, chopZ, flex, armL, armLZ, flexL } = dwarfGrip);
-        chop += kick * (hunter ? 0.2 : 0.34) + 0.07 * aim;
-        armL += kick * (hunter ? 0.16 : 0.3) + 0.07 * aim;
-        flexL -= kick * 0.2;
-      } else if (warrior) {
+      if (warrior) {
         if (this.state === 'windup') {
           chop = -0.4 - wk * 2.35;
           flex = -1 + wk * 0.65;
@@ -2023,12 +1981,6 @@ export class Monster {
           armL = 0.06 - wk * 2.56;
           armLZ = 0.1 - wk * 0.42;
           flexL = -0.28 - wk * 0.22;
-          if (hammer) {
-            // Keep the hammer head above the crest and gather both hands to the haft.
-            wrist = 1.5 + wk;
-            chopZ = 0.29 - 0.67 * wk;
-            armLZ = 0.1 + 0.55 * wk;
-          }
         } else if (this.state === 'bite') {
           chop = -2.75 + sk * 1.8;
           flex = -0.35 + sk * 0.2;
@@ -2036,16 +1988,11 @@ export class Monster {
           armL = -2.5 + sk * 1.65;
           armLZ = -0.32 - sk * 0.04;
           flexL = -0.5 + sk * 0.2;
-          if (hammer) {
-            wrist = 2.5 + 0.35 * sk;
-            chopZ = -0.38 + 0.26 * sk;
-            armLZ = 0.65 - 0.45 * sk;
-          }
         }
       } else if (warlock) {
         if (this.state === 'windup') {
           armL = 0.06 - wk * 1.96;
-          armLZ = mage ? 0.1 - wk * 0.62 : 0.1 + wk * 0.1;
+          armLZ = 0.1 + wk * 0.1;
           flexL = -0.28 - wk * 0.62;
           chop = -0.12 - wk * 0.18;
           flex = -0.95 + wk * 0.1;
@@ -2087,17 +2034,15 @@ export class Monster {
           const flick = 1 + Math.sin(t * 31) * 0.08;
           p.orb.scale.setScalar(Math.max(0.001, orbS * flick));
           p.orb.getWorldPosition(_felHand);
-          g.vfx.glowNow(_felHand.x, _felHand.y, _felHand.z, mage ? 0xcc84ff : 0x5ee82c, 0.8 + orbS * 1.6, 0.85);
+          g.vfx.glowNow(_felHand.x, _felHand.y, _felHand.z, 0x5ee82c, 0.8 + orbS * 1.6, 0.85);
         }
       }
-      const lean = p.gun
-        ? (this.state === 'windup' ? 0.12 + 0.1 * wk : this.state === 'cast' ? 0.12 - 0.5 * (1 - sk) * (this.type === 'darkdwarfhunter' ? 0.6 : 1) : 0.12) + gait * 0.05
-        : warrior
+      const lean = warrior
         ? (this.state === 'windup' ? -0.12 * wk + 0.1 * (1 - wk) : this.state === 'bite' ? 0.34 : 0.1) + gait * 0.05
         : warlock
           ? (this.state === 'windup' ? -0.04 : this.state === 'cast' ? 0.12 : 0.06) + gait * 0.04
           : (this.state === 'windup' ? 0.02 : this.state === 'bite' ? 0.3 : 0.12) + gait * 0.05;
-      p.body.rotation.x += (lean - p.body.rotation.x) * (p.gun && this.state === 'cast' ? Math.min(1, dt * 40) : lk);
+      p.body.rotation.x += (lean - p.body.rotation.x) * lk;
       p.body.rotation.z = Math.sin(c) * (warrior ? 0.045 : 0.035) * gait;
       p.head.rotation.y += (this.lookSm * 0.7 - p.head.rotation.y) * Math.min(1, dt * 8);
       p.head.rotation.x += ((this.state === 'chase' ? 0.04 : -0.1) - p.head.rotation.x) * lk;
