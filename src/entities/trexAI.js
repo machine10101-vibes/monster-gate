@@ -1,7 +1,8 @@
 import { clamp } from '../engine/voxel.js';
-import { TAU, angDiff, turn, lunge, tween, stateClock, ease3 } from './beastMove.js';
-import { monsterEvents } from './monsterDice.js';
+import { TAU, angDiff, turn, lunge, ease3 } from './beastMove.js';
+import { falling } from './beastMoves.js';
 import { scatter, shock, spray } from './impactFx.js';
+import { fallTrex, poseTrex } from './trex.js';
 
 /**
  * Tyrant Rex: a level 200 apex predator.
@@ -49,7 +50,6 @@ const rageOf = (m) => (m.enraged || (m.puppet && m.hp < m.maxHp * 0.5) ? 1.3 : 1
 const DUR = { bitewind: 0.62, bite: 0.42, stompwind: 0.85, stomp: 0.6, tailwind: 0.7, tail: 0.55, chargewind: 0.75, charge: 1.15, roar: 1.6, recover: 0.6 };
 const dur = (m, s) => (WIND.has(s) ? DUR[s] / rageOf(m) : DUR[s]);
 
-const SCALE = 3;
 const BITE_REACH = 7.2;
 const STOMP_R = 8.5;
 const TAIL_R = 9.5;
@@ -383,192 +383,23 @@ function done(m, cd) {
 /* body                                                                */
 /* ------------------------------------------------------------------ */
 
-export function animate(m, dt, ctx) {
-  const p = m.model.parts;
-  const st = m.state;
-  const sc = stateClock(m, dt);
-  const t = ctx.t;
-  const spd = ctx.spd;
-  const k = 1 - Math.exp(-10 * dt);
-  const ka = 1 - Math.exp(-22 * dt);
-  const g = m.game;
-
-  // Heavy gait: long strides, weight dropping onto each foot.
-  const stride = clamp(spd / 3.2, 0, 1.6);
-  m.gait = (m.gait || 0) + dt * (1.6 + spd * 0.55);
-  const ph = m.gait;
-  const sL = Math.sin(ph);
-  const sR = Math.sin(ph + Math.PI);
-  let bodyY = 0;
-  let pitch = 0;
-  let roll = 0;
-  let yaw = 0;
-  let neckX = 0;
-  let headX = 0;
-  let jaw = 0.18 + Math.sin(t * 1.3) * 0.03;
-  const legs = [sL, sR].map((s) => ({ thigh: -s * 0.42 * stride, shin: Math.max(0, -Math.cos(ph + (s === sL ? 0 : Math.PI))) * 0.55 * stride, foot: s * 0.25 * stride }));
-  bodyY = -Math.abs(Math.cos(ph)) * 0.05 * stride;
-  roll = Math.sin(ph) * 0.05 * stride;
-  // The head stays level while the body pitches: a hunter's stabilised gaze.
-  neckX = Math.cos(ph * 2) * 0.04 * stride;
-  headX = -neckX * 0.8;
-
-  // Footfalls shake the ground near him.
-  const foot = Math.sin(ph) > 0 ? 1 : -1;
-  if (stride > 0.25 && foot !== m.lastFoot) {
-    m.lastFoot = foot;
-    if (ctx.dist < 26) g.shake(0.06 + (26 - ctx.dist) * 0.004);
-    g.fx.dust(m.x + Math.cos(m.yaw) * foot * 1.2, m.y, m.z - Math.sin(m.yaw) * foot * 1.2, 3, 1.4);
-    if (ctx.dist < 30) g.audio.tone(42, 0.12, 'sine', 0.06, -10);
-  }
-
-  const u = clamp(sc / (dur(m, st) || 1), 0, 1);
-  if (st === 'roar') {
-    const r = Math.sin(clamp(sc / 1.4, 0, 1) * Math.PI);
-    pitch = -0.28 * r;
-    neckX = -0.55 * r;
-    headX = -0.4 * r + Math.sin(t * 38) * 0.04 * r;
-    jaw = 1.05 * r;
-    for (const { R } of monsterEvents(m, 'roardust', 30)) {
-      if (R() >= r) continue;
-      const hx = m.x + Math.sin(m.yaw) * 5;
-      const hz = m.z + Math.cos(m.yaw) * 5;
-      g.fx.emit(hx, m.y + 5, hz, (R() - 0.5) * 4, 2 + R() * 2, (R() - 0.5) * 4, 0xd9c9a0, 0.14, 0.6, -0.5);
-    }
-  } else if (st === 'bitewind') {
-    // Rear the head back and up, jaws flung wide.
-    const w = ease3(u);
-    pitch = -0.2 * w;
-    bodyY = -0.18 * w;
-    neckX = -0.5 * w;
-    headX = -0.38 * w + Math.sin(t * 31) * 0.02 * w;
-    jaw = 0.2 + 0.95 * w;
-    legs[1].thigh = 0.18 * w;
-  } else if (st === 'bite') {
-    // Lunge: the head drives down and forward and the jaws slam shut.
-    const s = clamp(sc / 0.12, 0, 1);
-    const back = clamp((sc - 0.2) / 0.22, 0, 1);
-    pitch = 0.5 * s * (1 - back);
-    bodyY = -0.62 * s * (1 - back);
-    neckX = (0.62 * s - 0.1) * (1 - back);
-    // He worries at what he has hold of.
-    headX = (0.34 * s + (sc > 0.13 ? Math.sin(sc * 44) * 0.05 : 0)) * (1 - back);
-    jaw = 1.15 * (1 - clamp((sc - 0.06) / 0.07, 0, 1)) + 0.05;
-    legs[0].thigh = -0.5 * s * (1 - back);
-    legs[0].shin = 0.4 * s * (1 - back);
-    legs[1].thigh = 0.42 * s * (1 - back);
-  } else if (st === 'stompwind') {
-    // Rear up on one leg, the other raised high.
-    const w = ease3(u);
-    pitch = -0.42 * w;
-    bodyY = 0.45 * w;
-    legs[0].thigh = -1.35 * w;
-    legs[0].shin = 1.15 * w;
-    legs[1].thigh = 0.25 * w;
-    jaw = 0.5 * w;
-    neckX = -0.2 * w;
-  } else if (st === 'stomp') {
-    // Drive it down.
-    const s = clamp(sc / 0.12, 0, 1);
-    const back = clamp((sc - 0.25) / 0.35, 0, 1);
-    pitch = (-0.42 + 0.68 * s) * (1 - back);
-    bodyY = (0.45 - 0.85 * s) * (1 - back);
-    legs[0].thigh = (-1.35 + 1.0 * s) * (1 - back);
-    legs[0].shin = 1.15 - 0.85 * s - 0.3 * back;
-    legs[1].thigh = 0.3 * s * (1 - back);
-    jaw = 0.7 * (1 - back);
-    headX = 0.2 * s * (1 - back);
-  } else if (st === 'tailwind') {
-    // Coil: hips turn away, tail loads up the other side.
-    const w = ease3(u);
-    yaw = -0.45 * w;
-    bodyY = -0.1 * w;
-    p.tail.forEach((sg, i) => tween(sg, 'y', 0.5 * w * (0.6 + i * 0.3), ka));
-  } else if (st === 'tail') {
-    // The body spins (yaw driven by the brain); the tail trails and whips.
-    p.tail.forEach((sg, i) => tween(sg, 'y', -0.6 * Math.sin(clamp(sc * 6 - i * 0.6, 0, Math.PI)), ka));
-    pitch = 0.08;
-  } else if (st === 'chargewind') {
-    // Head low, weight back, ready to explode forward.
-    const w = ease3(u);
-    pitch = 0.18 * w;
-    neckX = 0.3 * w;
-    headX = 0.1 * w;
-    bodyY = -0.15 * w;
-    jaw = 0.4 + 0.4 * w;
-    legs[0].thigh = 0.2 * w;
-    legs[1].thigh = 0.2 * w;
-  } else if (st === 'charge') {
-    pitch = 0.26;
-    neckX = 0.32;
-    headX = 0.1;
-    jaw = 0.85;
-  } else if (st === 'recover') {
-    pitch = 0.06 * (1 - u);
-  }
-
-  // Idle breathing and an occasional head cock while he walks his patrol.
-  if (st === 'roam' && stride < 0.2) {
-    neckX += Math.sin(t * 0.9) * 0.05;
-    headX += Math.sin(t * 0.5) * 0.08;
-  }
-  if (!st.endsWith('wind') && st !== 'tail') p.tail.forEach((sg, i) => tween(sg, 'y', Math.sin(ph - i * 0.7) * 0.12 * (stride + 0.25) - roll * (i + 1) * 0.5, k));
-  p.tail.forEach((sg, i) => tween(sg, 'x', (i === 0 ? -0.04 : 0.02) + pitch * -0.4 + Math.sin(t * 1.1 - i) * 0.02, k));
-
-  tween(p.torso, 'x', pitch, k);
-  tween(p.torso, 'z', roll, k);
-  tween(p.torso, 'y', yaw, k);
-  if (m.torsoY0 == null) m.torsoY0 = p.torso.position.y;
-  p.torso.position.y += (m.torsoY0 + bodyY / SCALE - p.torso.position.y) * k;
-  tween(p.neck, 'x', neckX, ka);
-  tween(p.neck, 'y', ctx.lookSm * 0.35, k);
-  tween(p.head, 'x', headX, ka);
-  tween(p.jaw, 'x', jaw, 1 - Math.exp(-30 * dt));
-  p.legs.forEach((leg, i) => {
-    tween(leg.thigh, 'x', legs[i].thigh, ka);
-    tween(leg.shin, 'x', legs[i].shin, ka);
-    tween(leg.meta, 'x', -legs[i].shin * 0.6, ka);
-    tween(leg.foot, 'x', legs[i].foot - pitch * 0.5, ka);
-  });
-  p.arms.forEach((arm, i) => {
-    tween(arm.up, 'x', Math.sin(t * 1.7 + i) * 0.12 - (st === 'roar' ? 0.4 : 0), k);
-    tween(arm.fore, 'x', -0.3 + Math.sin(t * 2.1 + i) * 0.1, k);
-  });
-
+export function animate(m, dt, { t, hk, lookSm }) {
+  const spin = poseTrex(m, dt, { t, hk, look: lookSm });
   // Rage: the amber eye blazes.
   m.model.mat.emissive.setRGB(m.enraged ? 0.08 : 0, 0, 0);
-  // World 1 leaves the turn to the screen: once right round, the tail out behind it.
-  return { rootY: 0, rootX: 0, spin: st === 'tail' && m.serverAuthoritative ? ease3(clamp(sc / DUR.tail, 0, 1)) * TAU : 0 };
+  return { rootY: 0, rootX: 0, spin };
 }
 
-export function dead(m, dt, c) {
-  const { u, ease, side, bs, dissolve } = c;
+export function dead(m, dt, { u, side, bs, dissolve }) {
   const o = m.obj;
-  const p = m.model.parts;
-  const kF = ease(clamp(u / 0.8, 0, 1));
-  const a = side * Math.PI * 0.48 * kF;
-  const cy = 1.0 * bs;
-  const lx = -cy * Math.sin(a);
-  const ly = cy * Math.cos(a);
-  o.rotation.set(0, m.yaw, a);
-  o.position.set(m.x - lx * Math.cos(m.yaw), m.y + (cy - ly) * 0.6, m.z + lx * Math.sin(m.yaw));
-  if (!m.fellFx && u > 0.75) {
+  const over = falling(u, 0.95).over;
+  o.rotation.set(0, m.yaw, side * Math.min(1.02, over) * 1.5);
+  o.position.set(m.x, m.y + fallTrex(m, dt, u, side) * bs, m.z);
+  if (!m.fellFx && u > 0.9) {
     m.fellFx = true;
     m.game.shake(0.6);
     m.game.fx.dust(m.x, m.y, m.z, 24, 6);
   }
-  const tw = Math.exp(-clamp(u - 0.8, 0, 3) * 3) * Math.sin(u * 22) * 0.1;
-  const curl = ease(clamp((u - 0.1) / 0.9, 0, 1));
-  p.legs.forEach((leg, i) => {
-    leg.thigh.rotation.x = -0.6 * curl + tw * (i ? 1 : -1);
-    leg.shin.rotation.x = 0.8 * curl;
-  });
-  p.neck.rotation.x = 0.3 * kF;
-  p.head.rotation.x = 0.2 * kF;
-  p.jaw.rotation.x = 0.7 * kF;
-  p.tail.forEach((s, i) => {
-    s.rotation.y = side * 0.3 * curl * (i + 1) * 0.5;
-  });
-  const k2 = dissolve(1.6, 0.6, [0x56702e, 0xc8b07e, 0x8a2a24], 6);
-  o.scale.setScalar(bs * (1 - k2 * k2));
+  const k = dissolve(1.8, 0.6, [0x56702e, 0xc8b07e, 0x8a2a24], 6);
+  o.scale.setScalar(bs * (1 - k * k));
 }

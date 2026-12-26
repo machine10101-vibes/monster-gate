@@ -1,4 +1,5 @@
 import { spring } from './beastMoves.js';
+import { ownPhase } from './monsterDice.js';
 
 /**
  * Loose cloth: strips hung round a thing in two or three lengths, each on a spring of its own, so they stream out behind
@@ -27,7 +28,7 @@ export function hangRags(joint, list, pieces, step) {
  * `wild` how much they flutter, `limp` how nearly they just lie there. They are never blown in through the body.
  */
 export function stirRags(rags, m, dt, { t, x = 0, z = 0, up = 0, wild = 1, limp = 0 }) {
-  const ph = (m.phase || 0) * 6.28;
+  const ph = ownPhase(m) * 6.28;
   for (const { links, turn, n } of rags) {
     const [s, c] = [sin(turn), cos(turn)];
     const out = x * s + z * c;

@@ -1,6 +1,7 @@
 import { clamp } from '../engine/voxel.js';
-import { TIGER_CHAINS, TIGER_UNIT } from './tigerModel.js';
-import { TAU, turn, lunge, tween, stateClock, chainEnd, strike, ease3 } from './beastMove.js';
+import { TAU, turn, lunge, strike } from './beastMove.js';
+import { falling } from './beastMoves.js';
+import { fallTiger, poseTiger } from './tiger.js';
 import { spray } from './impactFx.js';
 
 /**
@@ -241,282 +242,24 @@ export function think(m, dt, c) {
 }
 
 /* ------------------------------ animation ------------------------------ */
-const FRONT_CROUCH = [0.8, -1.45, 0.95];
-const HIND_CROUCH = [-0.6, 1.05, -0.65];
-const FRONT_STRETCH = [-1.15, 0.1, -0.35];
-const HIND_STRETCH = [1.0, 0.0, 0.35];
-const WALK_OFF = [0.25, 0.75, 0, 0.5];
-const TROT_OFF = [0, 0.5, 0.5, 0];
-
-function interrupt(m) {
-  m.clearWarn?.();
-  m.state = 'recover';
-  m.t = 0;
-  m.cd = 0.7;
-}
-
-export function animate(m, dt, ctx) {
-  const p = m.model.parts;
-  const st = m.state;
-  const sc = stateClock(m, dt);
-  const t = ctx.t;
-  const rage = rageOf(m);
-  const spd = ctx.spd;
-  const kf = 1 - Math.exp(-15 * dt);
-  const ka = 1 - Math.exp(-26 * dt);
-
-  if (m.stun > 0 && WIND.has(st) && !m.puppet) interrupt(m);
-
-  let crouch = 0;
-  let stretch = 0;
-  let neckX = 0;
-  let headX = 0;
-  let jaw = 0.12;
-  let tailLow = -0.12;
-  let tailTwitch = 0;
-  let tailSway = 0.22;
-  let ears = 0;
-  let arch = 0;
-  let gaitAmp = 0;
-  let rise = 0;
-  let wiggle = 0;
-  let pawL = null;
-  let pawR = null;
-  let fast = false;
-  let stride = 1.05;
-  let lift = 1;
-
-  const moving = clamp(spd / 1.6, 0, 1);
-  if (st === 'stalk' || st === 'chase') {
-    const near = clamp(spd / 3.6, 0, 1);
-    crouch = 0.86 - near * 0.18;
-    neckX = 0.5;
-    headX = -0.28;
-    jaw = 0.22 + Math.sin(t * 2.4) * 0.03;
-    tailLow = -0.32;
-    tailSway = 0.12;
-    tailTwitch = 0.25 + (1 - near) * 0.3;
-    ears = 0.85;
-    gaitAmp = 0.42 + near * 0.28;
-    stride = 0.62 + near * 0.35;
-    lift = 1.35;
-  } else if (st === 'windup') {
-    const w = clamp(sc / dur(m, st), 0, 1);
-    crouch = 0.9 + w * 0.1;
-    neckX = 0.62;
-    headX = -0.38;
-    jaw = 0.3;
-    tailLow = -0.2;
-    tailTwitch = 1;
-    ears = 1;
-    wiggle = Math.sin(sc * 36) * (0.04 + w * 0.08);
-    rise = w * 0.2;
-  } else if (st === 'leap') {
-    const u = clamp(sc / (m.leapT || 0.5), 0, 1);
-    stretch = Math.sin(u * Math.PI) * 0.5 + (u > 0.5 ? (u - 0.5) * 1.1 : 0);
-    stretch = clamp(stretch, 0, 1);
-    crouch = 0;
-    neckX = -0.15;
-    headX = 0.05;
-    jaw = 0.75;
-    tailLow = 0.2;
-    tailSway = 0.04;
-    ears = 0.6;
-    arch = -0.1 + u * 0.28;
-    fast = true;
-  } else if (st === 'land') {
-    const u = clamp(sc / 0.5, 0, 1);
-    crouch = 1 - u * 0.5;
-    neckX = 0.35;
-    jaw = 0.5 * (1 - u);
-    tailLow = -0.1;
-    ears = 0.6;
-    fast = true;
-  } else if (st === 'swipewind') {
-    const w = clamp(sc / dur(m, st), 0, 1);
-    crouch = 0.35 + w * 0.35;
-    neckX = 0.3;
-    headX = -0.2;
-    jaw = 0.55 + w * 0.2;
-    tailTwitch = 0.6;
-    ears = 1;
-    rise = w * 0.3;
-    pawL = { a: [1.2 * w, 0.9 * w, 0.2], k: 1 };
-    pawR = { a: [0.2, 0.2, 0], k: 1 };
-  } else if (st === 'swipe1' || st === 'swipe2' || st === 'swipe3') {
-    const d = dur(m, st);
-    const u = clamp(sc / d, 0, 1);
-    const sw = ease3(clamp(u * 2.2, 0, 1));
-    crouch = 0.25;
-    neckX = -0.1;
-    headX = 0.1;
-    jaw = 0.85;
-    ears = 1;
-    rise = 0.5;
-    fast = true;
-    if (st === 'swipe1') {
-      pawL = { a: [1.2 - sw * 2.6, 0.9 - sw * 1.0, 0.2], k: 1 };
-      pawR = { a: [0.3, 0.3, 0], k: 1 };
-    } else if (st === 'swipe2') {
-      pawR = { a: [1.2 - sw * 2.6, 0.9 - sw * 1.0, 0.2], k: 1 };
-      pawL = { a: [0.3, 0.3, 0], k: 1 };
-    } else {
-      const up = clamp(sc / 0.2, 0, 1);
-      const dn = ease3(clamp((sc - 0.2) / 0.18, 0, 1));
-      const a = [-1.5 * up + (dn > 0 ? 2.2 * dn : 0), -0.2, 0];
-      pawL = { a, k: 1 };
-      pawR = { a, k: 1 };
-      rise = 0.8 * (1 - dn * 0.6);
-    }
-  } else if (st === 'roar') {
-    const u = clamp(sc / DUR.roar, 0, 1);
-    const env = Math.sin(clamp(u * 1.15, 0, 1) * Math.PI);
-    crouch = 0.1;
-    neckX = -0.55 * env;
-    headX = -0.4 * env;
-    jaw = 0.95 * env + 0.1;
-    ears = 0.8;
-    rise = 0.35 * env;
-    tailLow = 0.1;
-    tailTwitch = 0.4;
-  } else if (st === 'recover') {
-    crouch = 0.35;
-    neckX = 0.25;
-    jaw = 0.1;
-    tailLow = -0.2;
-    ears = 0.4;
-  } else {
-    crouch = 0;
-    neckX = Math.max(0, Math.sin(t * 0.7)) * 0.08;
-    headX = -neckX * 0.5;
-    gaitAmp = 0.5;
-    stride = 0.9;
-    jaw = 0.04;
-    ears = Math.max(0, Math.sin(t * 0.5 + 1)) > 0.97 ? 0.4 : 0;
+export function animate(m, dt, { t, hk, spd, lookSm }) {
+  if (m.stun > 0 && WIND.has(m.state) && !m.puppet) {
+    m.clearWarn?.();
+    m.state = 'recover';
+    m.t = 0;
+    m.cd = 0.7;
   }
-  if (ctx.hk > 0) {
-    jaw += ctx.hk * 0.4;
-    ears = 1;
-  }
-
-  const gaitK = clamp(spd / 1.4, 0, 1);
-  const run = clamp((spd - 2.4) / 1.6, 0, 1);
-  m.gaitC = (m.gaitC || 0) + dt * TAU * (spd / stride);
-  const c = m.gaitC;
-  const A = gaitAmp * (st === 'idle' || st === 'wander' ? 0.8 + run * 0.5 : 1) * gaitK;
-  const F = (0.9 + run * 0.4) * lift;
-
-  const dys = [0, 0, 0, 0];
-  const angs = [];
-  p.legs.forEach((leg, i) => {
-    const front = leg.front;
-    const off = (WALK_OFF[i] * (1 - run) + TROT_OFF[i] * run) * TAU;
-    const ph = c + off;
-    const base = front ? FRONT_CROUCH : HIND_CROUCH;
-    const str = front ? FRONT_STRETCH : HIND_STRETCH;
-    const th1 = A * Math.sin(ph);
-    const lf = Math.max(0, -Math.sin(ph + 0.6));
-    const th2 = (front ? 1 : 0.8) * F * lf * A * 2.2;
-    const th3 = front ? -th2 * 0.35 - th1 * 0.25 : -th2 * 0.55 + th1 * 0.2;
-    let a = [0, 0, 0];
-    for (let k = 0; k < 3; k++) a[k] = base[k] * crouch * (1 - stretch) + str[k] * stretch;
-    a[0] += th1 * (1 - stretch);
-    a[1] += th2 * (1 - stretch);
-    a[2] += th3 * (1 - stretch);
-    if (front) {
-      const sp = i === 0 ? pawL : pawR;
-      if (sp) {
-        a = [sp.a[0], sp.a[1], sp.a[2]];
-      }
-    }
-    const kk = pawL || pawR ? ka : kf;
-    tween(leg.up, 'x', a[0], kk);
-    tween(leg.mid, 'x', a[1], kk);
-    tween(leg.paw, 'x', a[2], kk);
-    leg.up.rotation.z += ((front ? (i === 0 ? 1 : -1) * 0.05 * crouch : 0) - leg.up.rotation.z) * kf;
-    angs[i] = [leg.up.rotation.x, leg.mid.rotation.x, leg.paw.rotation.x];
-    const chain = front ? TIGER_CHAINS.front : TIGER_CHAINS.hind;
-    const rest = chain[chain.length - 1][0];
-    dys[i] = chainEnd(chain, angs[i])[0] - rest;
-  });
-
-  let rootY = 0;
-  let pitch = 0;
-  if (st !== 'leap') {
-    const dyF = Math.min(dys[0], dys[1]);
-    const dyH = Math.min(dys[2], dys[3]);
-    const wantD = (dyF + dyH) / 2;
-    const wantA = (dyF - dyH) / 34;
-    m._gD = (m._gD ?? wantD) + (wantD - (m._gD ?? wantD)) * kf;
-    m._gA = (m._gA ?? wantA) + (wantA - (m._gA ?? wantA)) * kf;
-    rootY = -clamp(m._gD, -2, 16) * TIGER_UNIT;
-    pitch = clamp(m._gA, -0.5, 0.5);
-  } else {
-    m._gD = 0;
-    m._gA = 0;
-  }
-
-  const bob = Math.sin(c * 2) * 0.012 * gaitK;
-  rootY += bob;
-
-  tween(p.chest, 'x', arch * 0.6 - wiggle * 0, kf);
-  tween(p.chest, 'y', Math.sin(c) * 0.05 * gaitK * (1 - crouch * 0.5), kf);
-  tween(p.hips, 'x', -arch * 0.6, kf);
-  tween(p.hips, 'y', Math.sin(c + Math.PI) * 0.06 * gaitK * (1 - crouch * 0.5) + wiggle, kf);
-  const breath = Math.sin(t * (st === 'windup' ? 9 : 2.6)) * (st === 'windup' ? 0.03 : 0.014);
-  p.chest.scale.y += (1 + breath - p.chest.scale.y) * kf;
-  tween(p.neck, 'x', neckX, kf);
-  tween(p.head, 'x', headX, kf);
-  tween(p.neck, 'y', ctx.lookSm * 0.45, kf);
-  tween(p.head, 'y', ctx.lookSm * 0.5, kf);
-  const jawT = jaw;
-  tween(p.jaw, 'x', jawT, ka);
-  p.ears.forEach((e, i) => {
-    const sgn = i === 0 ? 1 : -1;
-    const tw = Math.max(0, Math.sin(t * 7 + i * 2.1)) > 0.995 ? 0.5 : 0;
-    tween(e, 'x', -0.75 * ears + tw, kf);
-    tween(e, 'z', -sgn * 0.55 * ears, kf);
-  });
-  p.tail.forEach((seg, i) => {
-    const tw = Math.sin(t * (tailTwitch > 0.9 ? 24 : 7.5) - i * 0.9) * tailTwitch * (0.2 + i * 0.28);
-    tween(seg, 'y', Math.sin(t * 1.4 - i * 0.8) * tailSway * (1 + i * 0.4) + tw, kf);
-    tween(seg, 'x', tailLow * (i === 0 ? 1 : 0.55) + (i === 2 ? 0.2 : 0) - arch * 0.5, kf);
-  });
-
-  if (st === 'windup') m.model.mat.emissive.setRGB(0.35 + Math.sin(t * 28) * 0.12, 0.14, 0.0);
-
-  // World 1 leaves the height of the leap to the screen.
-  const fly = st === 'leap' && m.serverAuthoritative ? Math.sin(clamp(sc / (m.leapT || 0.5), 0, 1) * Math.PI) * 0.75 : 0;
-  return { rootY: rootY + fly, rootX: pitch - rise * 0.5 + (st === 'leap' ? -0.1 + clamp((sc / (m.leapT || 0.5)), 0, 1) * 0.5 : 0) };
+  const rootY = poseTiger(m, dt, { t, hk, look: lookSm, spd });
+  // Its eyes are not the only thing alight as it gathers itself to spring.
+  if (m.state === 'windup') m.model.mat.emissive.setRGB(0.12 + Math.sin(t * 28) * 0.05, 0.045, 0);
+  return { rootY };
 }
 
 /* -------------------------------- death -------------------------------- */
-export function dead(m, dt, c) {
-  const { u, ease, side, bs, dissolve } = c;
+export function dead(m, dt, { u, side, bs, dissolve }) {
   const o = m.obj;
-  const p = m.model.parts;
-  const k = ease(clamp(u / 0.5, 0, 1));
-  const a = side * 1.5 * k;
-  const cy = 1.0 * bs;
-  o.rotation.set(0, m.yaw, a);
-  o.position.set(m.x + cy * Math.sin(a) * Math.cos(m.yaw) * -1 * -1, m.y + Math.max(0, 0.42 * k * bs) , m.z - cy * Math.sin(a) * Math.sin(m.yaw) * -1 * -1);
-  const tw = Math.exp(-clamp(u - 0.5, 0, 3) * 5) * Math.sin(u * 30) * 0.05;
-  p.legs.forEach((leg, i) => {
-    leg.up.rotation.x = (leg.front ? -0.7 : 0.5) * k + tw * (i % 2 ? 1 : -1);
-    leg.mid.rotation.x = (leg.front ? -0.3 : 0.2) * k;
-    leg.paw.rotation.x = 0.15 * k;
-  });
-  p.neck.rotation.x = 0.1 * k;
-  p.head.rotation.x = 0.35 * k;
-  p.jaw.rotation.x = 0.7 * k;
-  p.tail.forEach((s, i) => {
-    s.rotation.y = side * 0.4 * k * (i + 1) * 0.5;
-    s.rotation.x = -0.1 * k;
-  });
-  p.ears.forEach((e) => {
-    e.rotation.x = -0.6 * k;
-  });
-  p.chest.rotation.x = 0;
-  const k2 = dissolve(1.05, 0.6, [0xe07a1e, 0x17110d, 0xf5efe2, 0xffd9a0], 4);
-  o.scale.setScalar(bs * (1 - k2 * k2));
+  o.rotation.set(0, m.yaw, side * Math.min(1.03, falling(u, 0.55).over) * 1.5);
+  o.position.set(m.x, m.y + fallTiger(m, dt, u, side) * bs, m.z);
+  const k = dissolve(1.05, 0.6, [0xe07a1e, 0x17110d, 0xf5efe2, 0xffd9a0], 4);
+  o.scale.setScalar(bs * (1 - k * k));
 }

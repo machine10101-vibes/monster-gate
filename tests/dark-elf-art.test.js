@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { Box3 } from 'three';
 import { buildDarkBlade, buildDarkHexer, buildShadowguard, buildDarkPrince } from '../src/entities/darkElfModel.js';
 import { buildDarkElfMage, buildDarkElfRogue, buildDarkElfScout } from '../src/entities/darkRaiders.js';
-import { buildPirate, buildCursedPirate } from '../src/entities/pirates.js';
+import { buildPirate } from '../src/entities/pirate.js';
+import { buildCursedPirate } from '../src/entities/cursedPirate.js';
 
 function geometry(root) {
   const meshes = [];

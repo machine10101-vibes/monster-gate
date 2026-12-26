@@ -4,7 +4,8 @@ import { OASIS } from '../world/desert.js';
 import { spray } from './impactFx.js';
 
 /**
- * Oasis Crocodile.
+ * Oasis Crocodile: its body is src/entities/crocForm.js and how it moves src/entities/croc.js. Here are where it keeps to,
+ * and `think`, which runs the ones that only this browser owns.
  * Crocodiles haunt the Oasis waterline. They bask on the bank, slide into the shallows, and patrol
  * the edge looking for prey; now and then one hauls out a little way onto the sand. A hunter who
  * comes close is stalked low and fast, then:
@@ -18,7 +19,7 @@ const WIND = new Set(['bitewind', 'lungewind', 'tailwind']);
 const BUSY = new Set(['bite', 'lunge', 'tail']);
 /** How far a swimming crocodile settles below its floor height (the water surface sits just above). */
 export const SINK = 0.2;
-const DUR = { bitewind: 0.34, bite: 0.26, lungewind: 0.5, lunge: 0.48, tailwind: 0.38, tail: 0.34, recover: 0.5 };
+export const DUR = { bitewind: 0.34, bite: 0.26, lungewind: 0.5, lunge: 0.48, tailwind: 0.38, tail: 0.34, recover: 0.5 };
 
 /** Bands around the pool centre. */
 export const CROC_ZONE = {
@@ -226,108 +227,4 @@ export function think(m, dt, c) {
  */
 export function tailWave(phase, amp, i) {
   return Math.sin(phase - i * 0.75) * amp * (0.35 + i * 0.16);
-}
-
-export function animate(m, dt, ctx) {
-  const p = m.model.parts;
-  const st = m.state;
-  const swim = inPool(m.x, m.z);
-  const moving = st === 'wander' || st === 'stalk' || st === 'lunge';
-  const pace = st === 'lunge' ? 2.6 : st === 'stalk' ? 1.35 : 1;
-  m.step = (m.step || 0) + dt * (moving ? 7.5 * pace : 1.2);
-  const k = Math.min(1, dt * 10);
-  const ease = (o, key, v, kk = k) => {
-    o[key] += (v - o[key]) * kk;
-  };
-
-  // Legs: diagonal pairs (front-left with back-right) on land; in water they fold back along the body.
-  const lift = moving ? 0.5 : 0.04;
-  p.legs.forEach((leg, i) => {
-    const side = i % 2 === 0 ? 1 : -1;
-    const diag = i === 0 || i === 3 ? 0 : Math.PI;
-    const ph = m.step + diag;
-    if (swim) {
-      ease(leg.rotation, 'y', side * (i < 2 ? 0.9 : 1.1), dt * 4);
-      ease(leg.rotation, 'z', side * -0.25, dt * 4);
-      ease(leg.rotation, 'x', 0, dt * 4);
-    } else {
-      // Diagonal partners swing the same way; the foot lifts only while it swings forward.
-      leg.rotation.y = side * Math.sin(ph) * lift;
-      leg.rotation.z = side * (0.05 + Math.max(0, Math.cos(ph)) * lift * 0.5);
-      ease(leg.rotation, 'x', 0);
-    }
-  });
-
-  // Tail: a constant travelling wave whose speed and size follow the gait; bigger when swimming.
-  m.tailPh = (m.tailPh || 0) + dt * (swim ? 5.5 : moving ? 6 * pace : 1.4);
-  const amp = swim ? 0.32 : moving ? 0.2 : 0.06;
-  let lash = 0;
-  if (st === 'tailwind') lash = -(m.tailDir || 1) * 0.5 * clamp(m.t / DUR.tailwind, 0, 1);
-  if (st === 'tail') lash = (m.tailDir || 1) * 1.1 * Math.sin(clamp(m.t / DUR.tail, 0, 1) * Math.PI);
-  p.tail.forEach((seg, i) => {
-    const want = tailWave(m.tailPh, amp, i) + lash * (0.25 + i * 0.12);
-    ease(seg.rotation, 'y', want, Math.min(1, dt * 14));
-    // The tip curls up a touch out of the water and lies flat on land.
-    ease(seg.rotation, 'x', swim ? -0.02 * i : 0.015 * i);
-  });
-
-  // Head and jaw.
-  let jaw = 0.03;
-  let head = 0;
-  if (st === 'idle' && !swim) jaw = Math.max(0, Math.sin(m.step * 0.35)) > 0.97 ? 0.6 : 0.05; // a bask-gape now and then
-  if (st === 'bitewind') {
-    const w = clamp(m.t / DUR.bitewind, 0, 1);
-    jaw = 0.95 * w;
-    head = -0.18 - 0.2 * w;
-  }
-  if (st === 'bite') {
-    jaw = 0.95 * (1 - clamp((m.t - 0.05) / 0.07, 0, 1));
-    head = 0.12;
-  }
-  if (st === 'lungewind') {
-    jaw = 0.35;
-    head = -0.1;
-  }
-  if (st === 'lunge') jaw = m.hitDone || (m.serverAuthoritative && m.t > 0.23) ? 0 : 0.95;
-  if (st === 'stalk') head = 0.06;
-  ease(p.jaw.rotation, 'x', jaw, Math.min(1, dt * (st === 'bite' ? 30 : 12)));
-  ease(p.head.rotation, 'x', head);
-  // Once its jaws are shut it wrenches from side to side to tear loose what they hold.
-  const wrench = st === 'bite' && m.t > 0.12 ? Math.exp(-(m.t - 0.12) * 4) * Math.sin((m.t - 0.12) * 27) : 0;
-  p.head.rotation.y = (ctx.lookSm || 0) * 0.25 + (moving ? Math.sin(m.step) * 0.06 : 0) + wrench * 0.42;
-  // The body snakes a little against the tail as it walks.
-  p.body.rotation.y = (moving && !swim ? Math.sin(m.step) * 0.07 : 0) - wrench * 0.16;
-  p.body.rotation.z = wrench * 0.3;
-
-  if (WIND.has(st)) {
-    const pulse = 0.1 + Math.sin(m.t * 26) * 0.05;
-    m.model.mat.emissive.setRGB(pulse, pulse * 0.55, 0.01);
-  }
-  // In the water it rides low: only the back plates, the eyes and the ridge of the snout show.
-  m.sink = (m.sink || 0) + ((swim && !BUSY.has(st) ? 1 : 0) - (m.sink || 0)) * Math.min(1, dt * 3);
-  const bob = swim ? Math.sin(m.tailPh * 0.5) * 0.03 : moving ? Math.abs(Math.sin(m.step)) * 0.03 : 0;
-  // The lunge leaves the ground: the tail and all four legs throw it.
-  const fly = st === 'lunge' && m.serverAuthoritative ? Math.sin(clamp(m.t / DUR.lunge, 0, 1) * Math.PI) : 0;
-  const gape = st === 'bitewind' ? -0.13 * clamp(m.t / DUR.bitewind, 0, 1) : st === 'bite' ? 0.05 : 0;
-  return { rootY: bob - m.sink * SINK + fly * 0.34, rootX: (st === 'lunge' ? -0.05 : 0) - fly * 0.14 + gape };
-}
-
-export function dead(m, dt, c) {
-  const { u, ease, side, bs, dissolve } = c;
-  const o = m.obj;
-  const p = m.model.parts;
-  // It rolls onto its back, legs up, the way they die.
-  const k = ease(clamp(u / 0.55, 0, 1));
-  o.rotation.set(0, m.yaw, side * Math.PI * 0.95 * k);
-  o.position.set(m.x, m.y + k * 0.35, m.z);
-  p.legs.forEach((leg, i) => {
-    leg.rotation.z = (i % 2 === 0 ? 1 : -1) * 0.6 * k;
-  });
-  p.jaw.rotation.x = 0.4 * k;
-  p.tail.forEach((seg, i) => {
-    seg.rotation.y = side * 0.12 * i * k;
-  });
-  const k2 = dissolve(1.0, 0.65, [0x6b7a3a, 0x5a4630, 0xc2b07e, 0xffffff], 5);
-  o.scale.setScalar(bs * (1 - k2 * k2));
-  void dt;
 }

@@ -1,12 +1,10 @@
-import { clamp } from '../engine/voxel.js';
 import { TAU, turn, strike } from './beastMove.js';
 import { spray } from './impactFx.js';
 
 /**
- * Desert Scorpion.
- * It scuttles low, sidesteps to keep a claw on the hunter, then snaps.
- * When the hunter backs off, the tail rears and the sting comes down
- * where they are standing.
+ * Desert Scorpion: its body is src/entities/scorpionForm.js and how it moves src/entities/scorpion.js. Here is `think`,
+ * which runs the ones that only this browser owns (the landing tour's): it scuttles low, sidesteps to keep a claw on the
+ * hunter, then snaps; when the hunter backs off, the tail rears and the sting comes down where they are standing.
  */
 const COL = [0xe0c078, 0x8d6a38, 0xe8d080];
 const WIND = new Set(['windup', 'stingwind']);
@@ -28,7 +26,7 @@ export const FX = {
 export const busy = (m) => BUSY.has(m.state);
 export const holdsWarn = (m) => WIND.has(m.state);
 
-const DUR = { windup: 0.38, snap: 0.28, stingwind: 0.62, sting: 0.34, recover: 0.45 };
+export const DUR = { windup: 0.38, snap: 0.28, stingwind: 0.62, sting: 0.34, recover: 0.45 };
 
 export function think(m, dt, c) {
   const { g, P, dist, sees } = c;
@@ -150,77 +148,4 @@ export function think(m, dt, c) {
     return [0, 0];
   }
   return [0, 0];
-}
-
-export function animate(m, dt, ctx) {
-  const p = m.model.parts;
-  const st = m.state;
-  const moving = st === 'scuttle' || st === 'wander' || st === 'chase';
-  m.step = (m.step || 0) + dt * (moving ? 14 : 3);
-  const lift = moving ? 0.55 : 0.08;
-  p.legs.forEach((leg, i) => {
-    const side = i < 4 ? 1 : -1;
-    // Alternating tripods: one set of four legs plants while the other reaches.
-    const lead = (i % 2 === 0) !== (i >= 4);
-    const phase = m.step + (lead ? 0 : Math.PI);
-    const stride = Math.sin(phase);
-    leg.rotation.y = side * stride * lift;
-    leg.rotation.z = side * (0.1 + Math.max(0, Math.cos(phase)) * lift * 0.7);
-  });
-  const k = Math.min(1, dt * 10);
-  let gap = 0.2;
-  if (st === 'windup') gap = 0.2 + clamp(m.t / 0.38, 0, 1) * 0.6;
-  if (st === 'snap') gap = m.t < 0.09 ? 0.8 : -0.35;
-  const quick = st === 'snap' || st === 'sting' ? Math.min(1, dt * 38) : k;
-  p.uppers.forEach((finger) => {
-    finger.rotation.x += (gap - finger.rotation.x) * quick;
-  });
-  p.lowers.forEach((finger) => {
-    finger.rotation.x += (-gap - finger.rotation.x) * quick;
-  });
-  // The claws are drawn wide, then slammed together on whatever is between them; it lifts them to sting over them.
-  const reach = st === 'snap' ? 0.5 : st === 'windup' ? -0.42 * clamp(m.t / 0.3, 0, 1) : st === 'stingwind' ? -0.3 : 0;
-  m.pinch = (m.pinch || 0) + (reach - (m.pinch || 0)) * quick;
-  p.claws[0].rotation.y = -m.pinch;
-  p.claws[1].rotation.y = m.pinch;
-
-  // Drawn right back with the sting quivering, then whipped over its head, held in, and pulled free.
-  const drawn = clamp(m.t / 0.42, 0, 1);
-  const curl = st === 'stingwind' ? -0.35 - 0.55 * drawn + Math.sin(m.t * 52) * 0.02 * drawn : st === 'sting' ? 0.4 * (1 - clamp((m.t - 0.26) / 0.22, 0, 1)) - 0.35 : -0.35;
-  p.tail.forEach((seg, i) => {
-    // Each joint follows the one below it, so the whip runs out to the tip.
-    seg.rotation.x += (curl * (0.5 + i * 0.18) - seg.rotation.x) * (st === 'sting' ? Math.min(1, dt * (46 - i * 5)) : k);
-  });
-  p.sting.rotation.x += ((st === 'sting' ? 0.8 : curl * 0.4) - p.sting.rotation.x) * k;
-  p.head.rotation.y = (ctx.lookSm || 0) * 0.4;
-  const bob = moving ? Math.abs(Math.sin(m.step)) * 0.04 : 0;
-  if (st === 'windup' || st === 'stingwind') {
-    const pulse = 0.2 + Math.sin(m.t * 28) * 0.1;
-    m.model.mat.emissive.setRGB(pulse, pulse * 0.55, 0.02);
-  }
-  return { rootY: bob + (st === 'sting' ? 0.06 : 0), rootX: st === 'snap' ? 0.12 : moving ? 0.04 : 0 };
-}
-
-export function dead(m, dt, c) {
-  const { u, ease, side, bs, dissolve } = c;
-  const o = m.obj;
-  const p = m.model.parts;
-  const k = ease(clamp(u / 0.45, 0, 1));
-  o.rotation.set(side * 1.4 * k, m.yaw, 0);
-  o.position.set(m.x, m.y, m.z);
-  p.legs.forEach((leg, i) => {
-    leg.rotation.z = (i < 4 ? 1 : -1) * 0.9 * k;
-  });
-  p.uppers.forEach((finger) => {
-    finger.rotation.x = 0.5 * k;
-  });
-  p.lowers.forEach((finger) => {
-    finger.rotation.x = -0.5 * k;
-  });
-  p.tail.forEach((seg) => {
-    seg.rotation.x = 0.35 * k;
-  });
-  const k2 = dissolve(0.85, 0.55, [0xc4a15a, 0x8d6a38, 0xe8d080, 0xffffff], 4);
-  o.scale.setScalar(bs * (1 - k2 * k2));
-  void dt;
 }

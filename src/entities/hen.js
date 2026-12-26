@@ -3,7 +3,7 @@ import { hash3 } from '../engine/voxel.js';
 import { HEN, henForm } from './henForm.js';
 import { hangForm } from './formRig.js';
 import { giveFeet, poseFoot, strideOf } from './footfall.js';
-import { monsterEvents } from './monsterDice.js';
+import { monsterEvents, ownPhase } from './monsterDice.js';
 
 /**
  * The hen: how her pieces (src/entities/henForm.js) hang together, and how she carries herself. She walks as hens do, her
@@ -56,7 +56,7 @@ export function buildHen() {
 /** What she looks at while she stands: somewhere else every second or so, all at once. */
 function glance(m, t, out) {
   const n = floor(t * 0.95);
-  const id = hash3(floor((m.phase || 0) * 977), 7, 1, 88);
+  const id = hash3(floor(ownPhase(m) * 977), 7, 1, 88);
   const r = (k) => hash3(n, floor(id * 9973), k, 91);
   out.yaw = (r(1) - 0.5) * 2.1;
   out.tilt = (r(2) - 0.5) * 0.7;
@@ -123,7 +123,7 @@ export function poseHen(m, dt, { t, hk = 0, look = 0 }) {
   p.neck.rotation.set(H.neck, H.yaw * 0.3, H.tilt * 0.3);
   const gaze = 0.06 + quiet * (0.3 - G.high * 0.45) + H.down * 0.72 + tap * 0.16;
   p.head.rotation.set(gaze - H.neck - b.rotation.x, H.yaw * 0.9, H.tilt + shake * sin(t * 46 + 1) * 0.3, 'YXZ');
-  p.bill.rotation.x = max(fear * (0.24 + 0.2 * sin(t * 13)), tap * 0.3, ramp(0.75, 0.95, sin(t * 0.83 + (m.phase || 0) * 3)) * 0.26 * max(0, sin(t * 11)), hk * 0.5);
+  p.bill.rotation.x = max(fear * (0.24 + 0.2 * sin(t * 13)), tap * 0.3, ramp(0.75, 0.95, sin(t * 0.83 + ownPhase(m) * 3)) * 0.26 * max(0, sin(t * 11)), hk * 0.5);
   // The red of her swings after her head.
   const swing = clamp((H.was - H.neck) / max(dt, 0.004), -6, 6) * 0.07;
   H.was = H.neck;

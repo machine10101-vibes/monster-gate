@@ -15,6 +15,15 @@ const WALKERS = [
   ['orcwarrior', 1.2, 3.2, 0.13, ['wander']],
   ['orcwarlock', 1.2, 3.2, 0.1, ['wander']],
   ['pirate', 1.4, 3.6, 0.07, ['wander']],
+  ['cursedpirate', 1.4, 3.6, 0.07, ['wander']],
+  ['tiger', 1.2, 4.6, 0.09, ['wander', 'roar']],
+  ['cow', 0.75, 4.2, 0.09, ['graze', 'wander', 'flee']],
+  ['raptor', 1.2, 5, 0.09, ['wander', 'circle', 'roar']],
+  ['timberwolf', 1.5, 5, 0.12, ['howl', 'roar']],
+  ['grizzly', 1.4, 4.2, 0.12, ['roar']],
+  ['trex', 1.6, 5, 0.2, ['roam', 'roar']],
+  ['scorpion', 1.4, 4.2, 0.1, ['wander']],
+  ['oasiscroc', 1.2, 4.6, 0.1, ['wander']],
 ];
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
 const field = (heightAt) => ({
@@ -67,7 +76,9 @@ function watch(m) {
   W.each = () => m.model.walk.legs.forEach((L, i) => {
     const on = L.u === 1 && L.carried < 0.01 && m.model.walk.free === 0 ? (L.roll > 0 ? 'toe' : 'heel') : null;
     if (!on) W.steps += last[i] ? 1 : 0;
-    const p = on && V().set(0, -L.sole, on === 'toe' ? L.toe : -L.heel).applyMatrix4(L.foot.matrixWorld);
+    // One that goes on its toes turns on the ball of them, which stays flat while the rest of the foot leans over it.
+    const p = on && (L.toes ? V().set(0, -L.ball, 0).applyMatrix4(L.toes.matrixWorld)
+      : V().set(0, -L.sole, on === 'toe' ? L.toe : -L.heel).applyMatrix4(L.foot.matrixWorld));
     if (on && last[i]?.on === on) W.slide = Math.max(W.slide, Math.hypot(p.x - last[i].p.x, p.z - last[i].p.z) / DT);
     if (on) W.off = Math.max(W.off, Math.abs(p.y - m.game.world.heightAt(p.x, p.z)));
     last[i] = on ? { on, p } : null;
@@ -110,6 +121,7 @@ for (const [type, slow, fast, dip, states] of WALKERS) {
     const low = lowest(m.obj);
     const box = new THREE.Box3().setFromObject(m.obj, true);
     assert.ok(low > -dip - 0.04 && low < 0.12, `it lies at ${low.toFixed(3)} m`);
-    assert.ok(box.max.y < 0.85 * (m.standing ??= new THREE.Box3().setFromObject(stand(type).obj, true).max.y), `it lies ${box.max.y.toFixed(2)} m high`);
+    // (What lies on its belly all day is no lower dead, on its back.)
+    assert.ok(box.max.y < Math.max(0.8, 0.85 * (m.standing ??= new THREE.Box3().setFromObject(stand(type).obj, true).max.y)), `it lies ${box.max.y.toFixed(2)} m high`);
   });
 }
