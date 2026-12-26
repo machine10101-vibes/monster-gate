@@ -22,11 +22,14 @@ export const SILK = [0x1b0a30, 0x30124c, 0x481d6e, 0x642d90, 0x8344b1, 0xa768d0]
 export const GAZE = lights([0x3a10a0, 0x6a1ee8, 0x8a3cff, 0xa65cff, 0xe2ccff]);
 export const LIGHT = lights([0x2c1184, 0x5b2ce0, 0x966aff, 0xcbb2ff, 0xf5eeff]);
 
-const SWAP = new Map([...SKIN.map((c, i) => [c, ASHEN[i]]), ...HAIR.map((c, i) => [c, WHITE[i]]), [0x2a1236, 0x2b1f38]]);
-const swap = (c) => SWAP.get(c) ?? c;
-/** One of the elf's own pieces with the colour gone out of its skin and hair. */
-export const pale = (f) => ({ ...f, core: swap(f.core), paint: (q) => swap(f.paint(q)) });
-export const joinCourt = (P, once, twins) => joinElf(P, once, twins, { unit: COURT_U, dye: pale });
+/** Takes the colour out of the skin and the hair of one of the elf's own pieces: what is left of his skin is `skin`. */
+export function bleach(skin) {
+  const to = new Map([...SKIN.map((c, i) => [c, skin[i]]), ...HAIR.map((c, i) => [c, WHITE[i]]), [0x2a1236, 0x2b1f38]]);
+  const swap = (c) => to.get(c) ?? c;
+  return (f) => ({ ...f, core: swap(f.core), paint: (q) => swap(f.paint(q)) });
+}
+export const pale = bleach(ASHEN);
+export const joinCourt = (P, once, twins, dye = pale) => joinElf(P, once, twins, { unit: COURT_U, dye });
 
 export const silver = (q, more = 0) => metal(SILVER, q, more);
 /** Lacquer: nearly black, with a hard light along the top of it. */

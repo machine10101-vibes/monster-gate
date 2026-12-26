@@ -2,6 +2,7 @@ import { K } from './pirateAI.js';
 import { COIL } from './dragonMoves.js';
 import { ROLL_MID } from './sobekar.js';
 import { BROADSIDE } from './pirateKing.js';
+import { WALTZ } from './sunlessPrince.js';
 import * as WYRM from './grand/specials/sunwyrm.js';
 import * as LORD from './grand/specials/undyinglord.js';
 
@@ -22,13 +23,7 @@ const { sin, cos, max, PI } = Math;
 export const RIG = {
   ...(LORD.rig && { undyinglord: LORD.rig }),
   pirateking: BROADSIDE,
-  // Coiled low with the sabre drawn across him, then turning, the blade held out flat, and he comes out of it with a bow.
-  darkprince: () => {
-    const coil = K({ lean: 0.3, twist: 1.2, rx: -0.7, rz: 1.0, re: -1.2, rb: -0.2, rr: -1.45, lx: -1.1, lz: -0.1, le: -0.6, ll: 0.6, lr: -0.6, kl: 0.6, kr: 0.8, crouch: 0.42, hx: 0.1 });
-    const whirl = K({ lean: 0.2, twist: -0.25, rx: -1.5, rz: 1.2, re: -0.05, rb: 0, rr: -1.45, lx: -1.0, lz: 1.35, le: -0.15, ll: 0.35, lr: -0.4, kl: 0.25, kr: 0.6, crouch: 0.2, hx: -0.05 });
-    const bow = K({ lean: 0.5, twist: 0.2, rx: 0.55, rz: 0.8, re: -0.15, rb: 0.9, lx: -1.2, lz: -0.4, le: -1.3, ll: 0.75, lr: -0.55, kl: 0.2, kr: 0.75, crouch: 0.3, hx: 0.35 });
-    return [[-1.15, null], [-0.55, coil], [-0.08, coil], [0.04, whirl, 'out'], [0.76, whirl], [0.92, bow, 'out'], [1.2, bow], [1.8, null]];
-  },
+  darkprince: WALTZ,
   // Wound round with the hammer behind him, thrown underhand; he waits with his hand out, and it comes back to it.
   blackrockking: () => {
     const coil = K({ lean: 0.3, twist: 1.15, rx: 0.75, rz: 0.4, re: -0.25, rb: 2.4, lx: -1.0, lz: 0.2, le: -0.6, ll: 0.7, lr: -0.75, kl: 0.4, kr: 0.8, crouch: 0.36, hx: 0.05 });

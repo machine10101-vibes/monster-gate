@@ -105,6 +105,24 @@ after pictures sent to the owner. They go live once all ten are done.
 - Tests: 1 more in `dark-elves-model` (both blows and both hands on the grip in every state); Vael is in the others there, in `monster-steps`,
   `monster-same-view`, and among those whose habits `weapon-grips` watches.
 
+## 47. Prince Noctyr, the Dark Prince (`src/entities/sunlessPrinceForm.js`, `sunlessPrince.js`)
+
+- Body: 69594 triangles. Longer in the leg than any of his court, in black velvet and night-glass edged with old silver. A crown whose spines stand
+  out like rays from the black sun on the brow; white hair loose to the waist; a flared collar as high as his ears; three blades of glass laid
+  back from either shoulder; the sun with its rays on his breast and across his cape, which goes to his heels and is lined in violet; a sabre
+  of black glass whose edge burns. His skin is paler than the court's, and one hand is bare. The black sun turns over it in a ring of fire.
+- Movement: he does not hurry and does not stoop. Six attacks on World 1's clock: the rend from over his crown to the floor; the crescent, level and
+  right round; the lance, for which the sun swells before his palm and is gone down the line; the shadowstep, drawn from one side and out at
+  the other; the eclipse, for which the sun goes up over the hall and is pulled down; nightfall, the sabre turned over in both hands and driven
+  into the floor with the sun on the pommel. The Phantom Waltz is twice round and a bow. Left alone he lifts the sun to his eyes, looks down the
+  edge of the sabre, or looks away down the hall.
+- Death: the sun swells and closes on nothing, the sabre falls, he goes to his knees and then forward, and the crown comes off his head.
+- Shared: `bleach(skin)` in the Court's kit, for one paler than the rest. The lance's streak and the motes of the Waltz start at the sun itself.
+- Damage, timing and size on World 1 are as they were. `darkElfModel.js` and its test are gone with the last of the old Court, and so are the
+  palettes in `src/data/darkPrince.js`. The codex speaks of him as he is now.
+- Tests: 2 more in `dark-elves-model` (the three cuts; the sun over his palm, in the lance, the eclipse and nightfall); he is in the others there, in
+  `monster-steps`, `monster-same-view`, and among those whose habits `weapon-grips` watches.
+
 ## Checks
 
 - 41: `blacktide-crew-model` 7/7; `weapon-grips`, `limb-joints`, `monster-steps`, `monster-same-view` all pass; `pirate-cove`, `instance-levels`,
@@ -122,6 +140,9 @@ after pictures sent to the owner. They go live once all ten are done.
   Moonless Cloister, no console errors.
 - 46: `dark-elves-model`, `dark-elf-art`, `limb-joints`, `weapon-grips`, `monster-same-view`, `sunless-court`, `orc-warband` 95/95; Vael's of
   `monster-steps` 3/3; build and World 1 smoke ok. Photographed in the Hall of Veils, no console errors.
+- 47: `dark-elves-model`, `weapon-grips`, `monster-same-view`, `sunless-court`, `limb-joints`, `orc-warband`, `boss-specials`, `quest-integrity`,
+  `court-delve-drops`, `blacktide-crew-model`, `instance-levels` and the server's `court-crew` 179/179; the Prince's of `monster-steps` 3/3; build
+  and World 1 smoke ok. Photographed before his throne, no console errors.
 
 ## Failures and retries
 
@@ -175,6 +196,17 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-26 08:35, 46, iteration 2, tests. Exact errors: "shadowguard: nothing of him goes into it: -0.18827464744833555"; "attack: -0.134 m".
   Root causes: falling to the sword side put the spikes in the floor; the skirt was too long for so deep a step. Retry: the body is turned so
   that the spikes stay up whichever way it goes; the skirt 2 units shorter, the step less deep. Outcome: pass.
+- 2026-12-26 08:42, 47, iteration 1, films of the old Prince. Exact error: "page.evaluate: TypeError: undefined is not iterable (cannot read
+  property Symbol(Symbol.iterator))". Root cause: the film script ran from an older checkout that has no films of a boss's attacks. Retry: from
+  this branch, one attack at a time, for three together run out of time. Outcome: all six filmed.
+- 2026-12-26 08:46, 47, iteration 1, first pictures. The trims broke into white dashes, the greaves were black on black, the sabre's fire was
+  chopped up, and the locks before his ears hung like straps. Root causes: edges narrower than a voxel; runes across a thin blade. Retry: wider and
+  duller edges, lames and a bright keel on the greaves, one line of fire along the edge, thinner waved locks. Outcome: reads right.
+- 2026-12-26 08:48, 47, iteration 1, films. The blade stood up in the crescent and after the shadowstep. Retry: the arms fitted to a level blade.
+  Then hair and cape went up over his head as the step stopped; both are held below level. Outcome: right in the films.
+- 2026-12-26 08:50, 47, iteration 2, `monster-steps`. Exact errors: "darkprince: it runs: a planted foot slides at 1.28 m/s"; "chase: -0.103 m".
+  Root causes: a stride too long for legs almost straight; the coat's hem behind him. Retry: the stride 0.97 for 1.08 and a deeper run; the coat one
+  unit shorter. Outcome: 3/3.
 
 ## Release
 

@@ -55,6 +55,7 @@ export default {
     veils: { at: [45, 101], turn: 0 },
     veilslow: { at: [47, 96], cam: [[49, 3.4, 97], [45, 2, 90]] },
     throne: { at: [45, 60], turn: 0 },
+    princelow: { at: [47, 48], cam: [[48.5, 3.2, 47], [45, 2.6, 38]] },
   },
   varkarn: {
     arrive: { turn: 0, hud: true },
