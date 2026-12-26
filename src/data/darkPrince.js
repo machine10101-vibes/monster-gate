@@ -1,75 +1,13 @@
 /**
- * Prince Noctyr, the Dark Prince of the Sunless Court (src/data/sunlessCourt.js), and his dark elves: palettes and
- * the Prince's attacks. Shared by the client (models, windups, solo brain) and the World 1 server, which runs him.
+ * Prince Noctyr, the Dark Prince of the Sunless Court (src/data/sunlessCourt.js), and his dark elves: how large they stand,
+ * and the Prince's attacks. Shared by the client (windups, solo brain) and the World 1 server, which runs him.
  */
 
-/** How much larger than a common pirate (whose rig they are built on) each of them stands. */
+/** How much larger than he is carved each of them stands. */
 export const DARK_PRINCE_SCALE = 1.7;
 export const DARK_BLADE_SCALE = 1.08;
 export const DARK_HEXER_SCALE = 1.04;
 export const SHADOWGUARD_SCALE = 1.42;
-
-const SILVER = [0x8c92a8, 0xa4aac0, 0xbcc2d6, 0xd6daea];
-const SILVER_DARK = [0x5c6178, 0x6c7188];
-const ASHEN = [0x7a7090, 0x867c9c, 0x9288a8, 0x9e94b4];
-const ASHEN_SHADE = [0x5e5672, 0x6a6280];
-const WHITE_HAIR = [0xd0d0e0, 0xdedeec, 0xececf6];
-
-/** A Sunless Blade: an indigo coat faced in black, silver where a pirate wears brass, a violet sash and headband. */
-export const PAL_DARK_BLADE = {
-  navy: [0x1c1630, 0x221b3a, 0x2a2246, 0x322952, 0x3b3160],
-  navyDark: [0x100c1c, 0x151024, 0x1a142c],
-  gold: SILVER,
-  goldDark: SILVER_DARK,
-  leather: [0x16131c, 0x1e1a26, 0x262130, 0x2e283a],
-  leatherDark: [0x0c0a10, 0x121018],
-  pants: [0x14111c, 0x1a1624, 0x211c2c, 0x282236],
-  boot: [0x100e16, 0x17141e, 0x1e1a28, 0x262132],
-  skin: ASHEN,
-  skinShade: ASHEN_SHADE,
-  hair: WHITE_HAIR,
-  shirt: [0x3a2a5a, 0x443266, 0x4e3a72, 0x322450],
-  red: [0x5a1e9a, 0x6c28b4, 0x7e34cc, 0x9244e0],
-  hat: [0x100c1c, 0x151024, 0x1a142c, 0x201a36],
-  steel: [0x9aa0b8, 0xb0b6cc, 0xc6cce0, 0xdce0f0],
-  // The coil at the belt is a fine silver chain, not a pirate's hemp.
-  rope: [0x565a6e, 0x8a90a6, 0xc0c6da],
-};
-
-/** A Sunless Hexer: plum robes under a deep hood, a silver sash, a knot of shadow in the left hand. */
-export const PAL_DARK_HEXER = {
-  ...PAL_DARK_BLADE,
-  navy: [0x2e1244, 0x381650, 0x421c5e, 0x4c226c, 0x58287c],
-  navyDark: [0x180a26, 0x1e0c30, 0x26103a],
-  pants: [0x1c0e2a, 0x241234, 0x2c163e, 0x341a48],
-  red: [0xa4aac0, 0xb8bed2, 0xccd0e2, 0xe0e4f0],
-  shirt: [0x1c1228, 0x241832, 0x2c1e3c, 0x161020],
-};
-
-/** The Shadowguard: black plate-cloth edged in dull silver, a pale sash, a crested helm. */
-export const PAL_SHADOWGUARD = {
-  ...PAL_DARK_BLADE,
-  navy: [0x121018, 0x17151e, 0x1d1a26, 0x24202e, 0x2b2638],
-  navyDark: [0x08070c, 0x0c0b12, 0x111018],
-  gold: [0x6e7488, 0x828898, 0x989eb0, 0xb0b6c8],
-  goldDark: [0x484c5c, 0x565a6a],
-  red: [0xb8b8c8, 0xc8c8d8, 0xd8d8e6, 0xe8e8f2],
-  pants: [0x0e0d14, 0x13121a, 0x191722, 0x1f1d2a],
-};
-
-/** The Dark Prince: black velvet shot with royal violet, bright silver, a violet sash, skin paler than his court's. */
-export const PAL_DARK_PRINCE = {
-  ...PAL_DARK_BLADE,
-  navy: [0x1a0e30, 0x22123e, 0x2a164c, 0x341c5c, 0x3e226c],
-  navyDark: [0x0c0618, 0x100820, 0x150b28],
-  gold: [0xa8aec4, 0xc0c6da, 0xd8dcec, 0xf0f2fc],
-  goldDark: [0x70768c, 0x848aa0],
-  red: [0x8a3ae0, 0x9c4cf0, 0xb060ff, 0xc47cff],
-  skin: [0x8e86a6, 0x9a92b2, 0xa69ebe, 0xb2aaca],
-  skinShade: [0x6e6688, 0x7a7294],
-  hair: [0xdcdcea, 0xe8e8f4, 0xf6f6fc],
-  shirt: [0x12101a, 0x181522, 0x1e1a2a, 0x0e0c14],
-};
 
 /** Colours for the dark elves' effects: shadow, the violet light in it, and the silver of their blades. */
 export const NOCT = {

@@ -17,7 +17,7 @@ import { REAL } from './hunterReal.js';
  *   boots   pointed sabatons with silver toe caps and a violet line along the sole, under the crested shin plate of
  *           the greave (the shin belongs to the boots on the hunter's leg canvas)
  *
- * The Prince's own model (darkElfModel.js) is the reference for the crown, the black sun and the lapped pauldrons.
+ * The Prince's own model (sunlessPrinceForm.js) is the reference for the crown, the black sun and the lapped pauldrons.
  * Night-glass is almost black, so every plate carries a lit facet along one edge and silver along another.
  */
 const J = (c, x, y, z, s = 0, a = 0.04) => jitter(c, a, hash3(x, y, z, s));

@@ -200,7 +200,7 @@ function gatherAt(m, out) {
     out.set(mouth[0] * S, mouth[1] * S, mouth[2] * S).applyMatrix4(p.gun.matrixWorld);
     return true;
   }
-  if (m.model.headAt && (m.model.focus || p.weapon)) {
+  if (m.model.headAt != null && (m.model.focus || p.weapon)) {
     // The throne halls' casters throw from the head of the staff (throwBolt in src/entities/throneAI.js).
     const staff = m.model.focus || p.weapon;
     staff.updateWorldMatrix(true, false);

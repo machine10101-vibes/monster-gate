@@ -6,15 +6,17 @@ import { around, boot, cloth, cut, foreArm, hide, lit, metal, rucked, sheet, shi
  * src/entities/cursedPirateForm.js), carved over the kit's man (src/entities/manForm.js): the skirts, sleeves and cuffs of a
  * captain's coat, a sash, a tricorne, sea boots and a cutlass. `seaGear` takes the colours, each a ramp from dark to light, and
  * `worn(q, what)`, true where that cloth has rotted away, and `gap(y)`, how far to each side the coat hangs open, and gives
- * back what makes each piece.
+ * back what makes each piece; `stout`: how much bigger round than an ordinary strong man's his limbs and his coat are.
  */
 const { abs, atan2, cos, floor, hypot, max, min, sin, PI } = Math;
 const K = 1.8;
 const FINE = 2.4;
 const R0 = 3.75;
 
-export function seaGear({ COAT, LINING, GOLD, SHIRT, RED, BREECH, BOOT, FELT, STEEL, PLUME, worn = null, gap = (y) => 2.7 - y * 0.2 }) {
+export function seaGear({ COAT, LINING, GOLD, SHIRT, RED, BREECH, BOOT, FELT, STEEL, PLUME, worn = null, gap = (y) => 2.7 - y * 0.2, stout = 1 }) {
   const lace = (q, more = 0) => metal(GOLD, q, more);
+  /** The rings of a loft, made as big round as he is. */
+  const girth = (rings) => rings.map(([y, x, z, ...r]) => [y, x, z, ...r.map((v) => v * stout)]);
 
   /** The two ends of the sash, that hang from the knot. */
   const sash = () => carveForm({
@@ -27,10 +29,10 @@ export function seaGear({ COAT, LINING, GOLD, SHIRT, RED, BREECH, BOOT, FELT, ST
 
   /** The skirts of his coat, open before him and slit behind. */
   const skirts = () => {
-    const bell = loft('coat', 'y', [[-12.2, 0, -0.5, 8.4, 6.2, 6.8], [-9, 0, -0.4, 7.6, 5.6, 6], [-5, 0, -0.2, 6.6, 4.9, 5], [-1.5, 0, 0, 5.8, 4.2, 4.2], [1.8, 0, 0, 5.4, 4, 3.9]]);
+    const bell = loft('coat', 'y', girth([[-12.2, 0, -0.5, 8.4, 6.2, 6.8], [-9, 0, -0.4, 7.6, 5.6, 6], [-5, 0, -0.2, 6.6, 4.9, 5], [-1.5, 0, 0, 5.8, 4.2, 4.2], [1.8, 0, 0, 5.4, 4, 3.9]]));
     const hung = worked(bell, (x, y, z) => sin(atan2(x, z) * 9) * 0.3 * clamp01(-y / 8));
     return carveForm({
-      K, box: [-9.6, 9.6, -12.2, 1.8, -8.2, 7], blend: 0.3, core: COAT[2],
+      K, box: [-9.6 * stout, 9.6 * stout, -12.2, 1.8, -8.2 * stout, 7 * stout], blend: 0.3, core: COAT[2],
       shapes: [cut(sheet(hung, 0.4), (x, y, z) => max(-11.6 - y + sin(x * 1.1) * 0.12, y - 1.5, z > 0 ? gap(y) - abs(x) : -y > 5 ? 0.24 + (-y - 5) * 0.05 - abs(x) : -9))],
       paint(q) {
         if (q.d > 0 || worn?.(q, 'skirts')) return 0;
@@ -110,8 +112,8 @@ export function seaGear({ COAT, LINING, GOLD, SHIRT, RED, BREECH, BOOT, FELT, ST
   });
 
   const sleeve = (side) => () => carveForm({
-    K, box: [-4, 4, -10, 3.2, -4, 4], shell: 0.6, blend: 1.4, core: COAT[1],
-    shapes: upperArm('coat', side, 1.02).map((s) => rucked(s, -8, 3.4, 0.24)),
+    K, box: [-4 * stout, 4 * stout, -10, 3.2 * stout, -4 * stout, 4 * stout], shell: 0.6, blend: 1.4, core: COAT[1],
+    shapes: upperArm('coat', side, 1.02 * stout).map((s) => rucked(s, -8, 3.4, 0.24)),
     paint(q) {
       // A strap of gold lace on the shoulder, frayed at its edge.
       const tab = q.y > 0.7 && abs(q.z) < 1.7;
@@ -123,17 +125,17 @@ export function seaGear({ COAT, LINING, GOLD, SHIRT, RED, BREECH, BOOT, FELT, ST
   });
   /** The forearm in its sleeve, with a great turned-back cuff and the ruffle of his shirt below it. */
   const forearm = () => carveForm({
-    K, box: [-4.4, 4.4, -9.2, 1.8, -4.4, 4.4], blend: 0.8, core: COAT[1],
+    K, box: [-4.4 * stout, 4.4 * stout, -9.2, 1.8, -4.4 * stout, 4.4 * stout], blend: 0.8, core: COAT[1],
     shapes: [
-      ...foreArm('coat', 1.02).map((s) => rucked(s, 0, 3, 0.22)),
-      loft('cuff', 'y', [[-6.7, 0, 0, 2.55, 2.65, 2.6], [-5, 0, 0, 2.85, 2.95, 2.9], [-3, 0, 0, 3.05, 3.15, 3.1]], { hard: true }),
-      worked(loft('lace', 'y', [[-8.5, 0, 0, 2.3, 2.4, 2.3], [-7.2, 0, 0, 1.75, 1.8, 1.8], [-6.2, 0, 0, 1.6, 1.7, 1.7]], { hard: true }), (x, y, z) => sin(atan2(x, z) * 8) * 0.24 * clamp01((-6.8 - y) / 1.4)),
+      ...foreArm('coat', 1.02 * stout).map((s) => rucked(s, 0, 3, 0.22)),
+      loft('cuff', 'y', girth([[-6.7, 0, 0, 2.55, 2.65, 2.6], [-5, 0, 0, 2.85, 2.95, 2.9], [-3, 0, 0, 3.05, 3.15, 3.1]]), { hard: true }),
+      worked(loft('lace', 'y', girth([[-8.5, 0, 0, 2.3, 2.4, 2.3], [-7.2, 0, 0, 1.75, 1.8, 1.8], [-6.2, 0, 0, 1.6, 1.7, 1.7]]), { hard: true }), (x, y, z) => sin(atan2(x, z) * 8) * 0.24 * clamp01((-6.8 - y) / 1.4)),
     ],
     paint(q) {
       if (q.d > 0) return 0;
-      if (q.tag === 'lace') return q.y < -8.1 && hypot(q.x, q.z) < 1.6 ? SHIRT[0] : cloth(SHIRT, q, sin(around(q) * 8) * 0.12 + 0.05);
+      if (q.tag === 'lace') return q.y < -8.1 && hypot(q.x, q.z) < 1.6 * stout ? SHIRT[0] : cloth(SHIRT, q, sin(around(q) * 8) * 0.12 + 0.05);
       if (q.tag === 'cuff') {
-        if (q.y > -3.7 || q.y < -6.2) return q.y > -3.3 && hypot(q.x, q.z) < 2.5 ? COAT[0] : lace(q);
+        if (q.y > -3.7 || q.y < -6.2) return q.y > -3.3 && hypot(q.x, q.z) < 2.5 * stout ? COAT[0] : lace(q);
         return stud(q.y + 0.1, max(0, 9 - 9) + min(abs(around(q) - 1.2), abs(around(q) + 1.2)) * 3, 1.25, 0.42) < 1 ? lace(q, 0.25) : cloth(LINING, q, 0.04);
       }
       return cloth(COAT, q);
@@ -141,17 +143,17 @@ export function seaGear({ COAT, LINING, GOLD, SHIRT, RED, BREECH, BOOT, FELT, ST
   });
 
   const leg = (side) => () => carveForm({
-    K, box: [-4, 4, -13, 3, -4, 4], blend: 1.2, core: BREECH[1],
-    shapes: thigh('breech', side, 1.02).map((s) => rucked(s, -10, 3.4, 0.24)),
+    K, box: [-4 * stout, 4 * stout, -13, 3, -4 * stout, 4 * stout], blend: 1.2, core: BREECH[1],
+    shapes: thigh('breech', side, 1.02 * stout).map((s) => rucked(s, -10, 3.4, 0.24)),
     paint: (q) => (q.d > 0 ? 0 : cloth(BREECH, q, (floor((around(q) * 2.6 + 40) / 0.9) % 2 ? 0.1 : -0.06))),
   });
 
   /** Sea boots, turned down below the knee. */
   const calf = () => carveForm({
-    K, box: [-4.2, 4.2, -11.2, 2.2, -4.4, 4.2], shell: 0.3, blend: 0.8, core: BOOT[1],
+    K, box: [-4.2 * stout, 4.2 * stout, -11.2, 2.2, -4.4 * stout, 4.2 * stout], shell: 0.3, blend: 0.8, core: BOOT[1],
     shapes: [
-      ...shin('boot', 1.12).map((s) => rucked(s, -9.4, 2.4, 0.22, 0.2)),
-      loft('top', 'y', [[-5.1, 0, 0, 2.9, 2.9, 3.1], [-3, 0, 0, 2.75, 2.8, 2.9], [-1.2, 0, 0, 2.6, 2.7, 2.6]], { hard: true }),
+      ...shin('boot', 1.12 * stout).map((s) => rucked(s, -9.4, 2.4, 0.22, 0.2)),
+      loft('top', 'y', girth([[-5.1, 0, 0, 2.9, 2.9, 3.1], [-3, 0, 0, 2.75, 2.8, 2.9], [-1.2, 0, 0, 2.6, 2.7, 2.6]]), { hard: true }),
     ],
     paint(q) {
       if (q.tag === 'top') return q.d > 0 || q.y < -4.6 + sin(around(q) * 5) * 0.2 ? (q.d > 0 ? 0 : BOOT[0]) : hide(BOOT, q, 0.2);

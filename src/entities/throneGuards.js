@@ -1,9 +1,8 @@
 /**
- * The knights who keep the two thrones (src/data/throneLords.js), sculpted from the armour of the keeps' own watch
- * (src/entities/knights.js) and dressed for the hall they stand in.
+ * The knights who keep the throne of Hellspire (src/data/throneLords.js), sculpted from the armour of the keeps' own watch
+ * (src/entities/knights.js) and dressed for the hall they stand in. (Dawnspire's have bodies of their own:
+ * throneguard.js, lightbearer.js and dawnMarshal.js.)
  *
- *   Dawnspire   the Throneguard in Dawnspire's blue with a horsehair crest and the Dawn Glaive; the Lightbearer,
- *               hooded, a halo behind the helm, with a sun on a staff; Ser Aurelion, gilded and crowned, with the Daystar
  *   Hellspire   the Throneguard under a bull's horns and a blood-red cape; the Hellcaster in a cowl with the
  *               Hellbrand in one hand and a coal of hellfire over the other; Malgrath, ram-horned, his plate cracked
  *               with fire and a skull on either shoulder
@@ -15,17 +14,16 @@ import { hash3, shade } from '../engine/voxel.js';
 import { DEMON, HOLY } from '../data/knights.js';
 import { gripRoll } from './weaponModels.js';
 import { vnoise } from './monsterKit.js';
-import { J, pick, topY } from './knightKit.js';
-import { AZURE, GORE, dawnGlaiveVoxels, daystarVoxels, hellbrandVoxels, malgrathFangVoxels } from './weaponsThrone.js';
+import { J, pick } from './knightKit.js';
+import { GORE, hellbrandVoxels, malgrathFangVoxels } from './weaponsThrone.js';
 import {
-  DECO, DEMON_RIG, HOLY_RIG, K, N, S,
-  aimHammer, assemble, bakeKit, band, demonArm, demonHead, demonKnightKit, demonSkirt, demonTorso, gold, goldLo, goldTip, gripPoint,
-  holyArm, holyCape, holyHead, holyKnightKit, holyTabard, holyTorso, piece, qspike, reachArm, spikeC, tub, CAPE_H, D_OY, H_OY,
+  DECO, DEMON_RIG, K, N, S,
+  aimHammer, assemble, bakeKit, band, demonArm, demonHead, demonKnightKit, demonSkirt, demonTorso, gold, goldLo,
+  holyCape, piece, qspike, reachArm, spikeC, tub, CAPE_H, D_OY,
 } from './knights.js';
 
 const _v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const TAU = Math.PI * 2;
-const azure = (x, y, z, s = 0) => J(pick(AZURE.cloth, x >> 1, y >> 1, z >> 1, 900 + s), x, y, z, 901 + s, 0.05);
 const gore = (x, y, z, s = 0) => J(pick(GORE.cloth, x >> 1, y >> 1, z >> 1, 910 + s), x, y, z, 911 + s, 0.07);
 
 /* ------------------------------------------------------------------ marks sewn, set and burnt into the armour */
@@ -43,17 +41,6 @@ export const sunBadge = (cy, r = 7) => (dx, y, t, vx, vy) => {
   const off = Math.abs(a - Math.round(a)) * 2;
   const long = Math.round(a) % 2 ? r * 1.75 : r * 2.25;
   return d < long && off < 0.72 * (1 - (d - r) / (long - r)) + 0.08 ? gold(vx, vy, 0, 92) : undefined;
-};
-/** A gold cross with flared arms, for a throneguard's cape. */
-const crossBadge = (cy) => (dx, y, t, vx, vy) => {
-  const dy = y - cy;
-  const ax = Math.abs(dx);
-  const ay = Math.abs(dy);
-  const long = dy < 0 ? 15 : 10;
-  const arm = Math.min(ax < 1.5 + ay * 0.13 && ay < long ? 0 : 1, ay < 1.5 + ax * 0.13 && ax < 10 ? 0 : 1);
-  if (arm) return undefined;
-  const rim = !(ax < 0.7 + ay * 0.13 && ay < long - 1) && !(ay < 0.7 + ax * 0.13 && ax < 9);
-  return rim ? goldLo(vx, vy, 0, 93) : gold(vx, vy, 0, 94);
 };
 /** A horned skull burnt into a red cape in black. */
 const skullBadge = (cy) => (dx, y, t, vx, vy) => {
@@ -82,20 +69,6 @@ export function crackle(M, seed, { width = 0.02, scale = 0.075, cols = [DEMON.gl
       }
   for (const [x, y, z, q] of hits) M.set(x, y, z, q < 0.3 ? cols[2] : q < 0.65 ? cols[1] : cols[0], true);
 }
-/** Turns the plates that `pick(tag, yu)` names from white to gold, keeping their shading. */
-function gild(M, want) {
-  for (let i = 0; i < M.data.length; i++) {
-    const v = M.data[i];
-    if (!v || M.tag[i] >= DECO || !want(M.tag[i])) continue;
-    const r = (v >> 16) & 255, g = (v >> 8) & 255, b = v & 255;
-    if (Math.max(r, g, b) - Math.min(r, g, b) > 60) continue;
-    const l = (r + g + b) / 3 / 214;
-    const x = i % M.sx;
-    const y = Math.floor(i / M.sx) % M.sy;
-    M.data[i] = (v & ~0xffffff) | (shade(hash3(x >> 1, y >> 1, i >> 9, 96) < 0.3 ? 0xf0c550 : 0xe0ad38, l) & 0xffffff);
-  }
-  return M;
-}
 /** A skull of old bone, r units across, its face to +z. */
 function boneSkull(M, cx, cy, cz, r, seed = 0) {
   const R = Math.ceil(r * 1.5 * K);
@@ -118,28 +91,6 @@ function boneSkull(M, cx, cy, cz, r, seed = 0) {
 
 /* ------------------------------------------------------------------ heads */
 
-/** Horsehair standing in a gold comb from the brow to the nape. */
-function plume(H, CX, CZ) {
-  for (let z = N(CZ - 13); z <= N(CZ + 9.5); z++) {
-    const zu = z / K;
-    // It grows from the dome itself, not from the spike over the brow.
-    const top = Math.min(topY(H, CX * K, z), N(30.4 - Math.max(0, Math.abs(zu - (CZ - 0.5)) - 3) * 0.9));
-    const base = top > N(20) ? top : N(26 - (CZ - 8 - zu) * 2.2);
-    const f = (zu - (CZ - 13)) / 22.5;
-    const h = Math.round((8.4 + Math.sin(Math.min(1, f * 1.15) * Math.PI * 0.72) * 9 + ((z >> 1) % 2 ? 0 : 1.2)) * K);
-    for (let k = 0; k <= h; k++)
-      for (let q = -2; q <= 1; q++) {
-        const x = CX * K + q;
-        const y = base + 1 + k;
-        const strand = hash3(q, z, 0, 920);
-        if (k > h - 4 && strand < (k - h + 4) * 0.24) continue;
-        const wide = k > 5 && k < h - 5 && (q === -2 || q === 1);
-        const c = k < 4 ? (k < 2 ? goldLo(x, y, z, 70) : gold(x, y, z, 71)) : k > h - 5 ? 0x9cc4f4 : shade(azure(x, y, z, 1), 0.8 + 0.34 * strand + (k / h) * 0.22);
-        H.set(x, y, z, c);
-        if (wide) H.set(x + (q < 0 ? -1 : 1), y, z, shade(c, 0.82));
-      }
-  }
-}
 /** A halo stood up behind the helm: a ring of light in a gold rim, with rays. (units; r its radius) */
 export function halo(H, CX, cy, z, r, { rays = 16, long = 6, th = 2 } = {}) {
   const R = Math.ceil((r + long + 1) * K);
@@ -190,7 +141,6 @@ function bullHorn(H, pts, r0, dark = 0x1a181c, light = 0x3a363e, seed = 0) {
 
 /* ------------------------------------------------------------------ kits */
 
-const cloaked = (o) => holyCape(o);
 const demonCape = (o = {}) => holyCape({
   cloth: GORE.cloth, rag: 1.9,
   edgeC: (x, y, z) => J(GORE.edge, x, y, z, 940, 0.2),
@@ -200,48 +150,6 @@ const demonCape = (o = {}) => holyCape({
 
 let kits = {};
 const kitOf = (id, make) => (kits[id] = kits[id] || make());
-
-const throneguardKit = () => kitOf('holythroneguard', () => bakeKit((add, limb, gear) => ({
-  head: add(holyHead({ comb: false, wings: false, dress: plume }), 24, 5, 21),
-  cloth: add(holyTabard({ cloth: AZURE.cloth }), 27, 31, 3),
-  cape: add(cloaked({ cloth: AZURE.cloth, badge: crossBadge(44) }), 46, CAPE_H + 3, 9),
-  weapon: gear(dawnGlaiveVoxels()),
-})));
-
-const lightbearerKit = () => kitOf('holylightbearer', () => bakeKit((add, limb, gear) => ({
-  head: add(holyHead({
-    comb: false, wings: false,
-    dress: (H, CX, CZ) => {
-      cowl(H, CX, CZ - 1, { y0: 3, y1: 34, rx: 13, rz: 13, open: 9, peak: 2, paint: (x, y, z) => azure(x, y, z, 3), edge: (x, y, z) => gold(x, y, z, 74) });
-      halo(H, CX, 23, 3.4, 15, { long: 7 });
-    },
-  }), 24, 5, 21),
-  cloth: add(holyTabard({ cloth: HOLY.plate }), 27, 31, 3),
-  cape: add(cloaked({ badge: sunBadge(44, 6), edgeC: (x, y, z) => azure(x, y, z, 4) }), 46, CAPE_H + 3, 9),
-  weapon: gear(daystarVoxels(true)),
-})));
-
-const dawnMarshalKit = () => kitOf('dawnmarshal', () => bakeKit((add, limb, gear) => ({
-  torso: add(gild(holyTorso(), (t) => t === 6 || t === 8 || t === 3), 32, H_OY, 20),
-  head: add(gild(holyHead({
-    comb: false,
-    dress: (H, CX, CZ) => {
-      // A crown let into the helm: tall fleurs of gold with a blue stone at the root of each, and the blue crest within.
-      for (let k = 0; k < 10; k++) {
-        const a = (k / 10) * TAU;
-        const x = CX + Math.sin(a) * 9.6, z = CZ - 0.5 + Math.cos(a) * 10.2;
-        qspike(H, x, 22.4, z, Math.sin(a) * 0.3, 1, Math.cos(a) * 0.3, k % 2 ? 8 : k ? 11 : 15, k % 2 ? 1.3 : 1.7, goldTip(75));
-        for (let q = -1; q < 1; q++) for (let j = 0; j < 3; j++) H.set(N(x + Math.sin(a) * 1.1) + q, N(23) + j, N(z + Math.cos(a) * 1.1), j === 1 ? 0xffffff : HOLY.glowHi, true);
-      }
-      plume(H, CX, CZ);
-    },
-  }), (t) => t === 4 || t === 6), 24, 5, 21),
-  armL: limb(gild(holyArm(-1), (t) => t === 5 || t === 6), 22, HOLY_RIG.arm.pivot, 22, HOLY_RIG.arm.elbow),
-  armR: limb(gild(holyArm(1), (t) => t === 5 || t === 6), 22, HOLY_RIG.arm.pivot, 22, HOLY_RIG.arm.elbow),
-  cloth: add(holyTabard({ cloth: AZURE.cloth }), 27, 31, 3),
-  cape: add(cloaked({ cloth: AZURE.cloth, badge: sunBadge(42, 8.4) }), 46, CAPE_H + 3, 9),
-  weapon: gear(daystarVoxels()),
-})));
 
 const bull = (H, CX, CZ) => {
   for (const s of [-1, 1]) {
@@ -356,43 +264,6 @@ const hellMarshalKit = () => kitOf('hellmarshal', () => bakeKit((add, limb, gear
 
 const DIMS = { upperArm: 18 * S, foreArm: 20 * S };
 
-/** How a holy guard holds a long weapon: `hi` and `lo` are the grips up the haft, in the weapon's own metres. */
-export const DAWN_HOLD = {
-  holythroneguard: { pos: [0.42, -0.1, 0.62], dir: [-0.34, 1, 0.16], face: [0, 0, 1], hi: 0.72, lo: 0.06, scale: 1.75, headAt: 2.3 },
-  holylightbearer: { pos: [0.1, -0.16, 0.68], dir: [-0.44, 1, 0.14], face: [0, 0, 1], hi: 0.62, lo: 0.02, scale: 1.6, headAt: 2.46, cast: { pos: [0.16, 0.12, 0.98], dir: [-0.16, 0.7, 1] } },
-  dawnmarshal: { pos: [0.32, 0.2, 0.64], dir: [-0.72, 0.66, 0.3], face: [0, 0, 1], hi: 0.62, lo: 0.04, scale: 1.85, headAt: 2.85 },
-};
-
-/** A holy guard: `rig.holdHammer(pose)` answers as the Holy Knight's does, with this guard's own weapon in hand. */
-function dawnGuard(type, kit) {
-  const H = DAWN_HOLD[type];
-  const rig = assemble(HOLY_RIG, kit, holyKnightKit());
-  rig.dims = DIMS;
-  const arm = piece(kit.weapon, rig.gearMat, rig.glowMat);
-  arm.scale.setScalar(H.scale);
-  const wp = new THREE.Group();
-  wp.add(arm);
-  rig.parts.body.add(wp);
-  rig.parts.weapon = wp;
-  rig.poses = {
-    guard: { pos: H.pos, dir: H.dir },
-    raise: { pos: [0.24, 0.66, 0.5], dir: [-0.24, 1, -0.5] },
-    slam: { pos: [0.08, 0.24, 0.66], dir: [0.02, -0.1, 1] },
-    pillar: { pos: [0.16, 0.5, 0.66], dir: [-0.16, 1, 0.02] },
-    ...(H.cast ? { cast: H.cast } : {}),
-  };
-  rig.headAt = H.headAt;
-  rig.holdHammer = (p = H) => {
-    wp.position.set(...p.pos);
-    wp.quaternion.copy(aimHammer(p.dir, p.face || [0, 0, 1]));
-    const at = (m) => gripPoint(arm, m, 1).applyQuaternion(wp.quaternion).add(wp.position);
-    reachArm(rig, 'L', at(H.hi / H.scale), _v(-0.7, -0.4, -0.5));
-    reachArm(rig, 'R', at(H.lo / H.scale), _v(0.9, -0.4, -0.3));
-  };
-  rig.holdHammer();
-  return rig;
-}
-
 const HELL_HOLD = { pos: [-0.66, 0.2, 0.74], dir: [-0.12, 1, 0.12] };
 /** The Hellcaster's hold: the staff in its left hand, its right open at its side under the coal. */
 export const CASTER_HOLD = { pos: [-0.72, 0.02, 0.72], dir: [-0.1, 1, 0.1] };
@@ -471,9 +342,6 @@ function hellGuard(type, kit) {
   return rig;
 }
 
-export const buildHolyThroneguard = () => dawnGuard('holythroneguard', throneguardKit());
-export const buildLightbearer = () => dawnGuard('holylightbearer', lightbearerKit());
-export const buildDawnMarshal = () => dawnGuard('dawnmarshal', dawnMarshalKit());
 export const buildHellThroneguard = () => hellGuard('demonthroneguard', hellguardKit());
 export const buildHellcaster = () => hellGuard('demonhellcaster', hellcasterKit());
 export const buildHellMarshal = () => hellGuard('hellmarshal', hellMarshalKit());
