@@ -12,19 +12,19 @@ const { abs, atan2, floor, hypot, max, min, sin, cos, PI } = Math;
 const K = 2.2;
 const FINE = 2.8;
 
-const WHITE = [0x2c3340, 0x4a5464, 0x6f7b8d, 0x98a3b3, 0xbfc7d2, 0xdfe3e9, 0xf5f6f8, 0xffffff];
-const GOLD = [0x2e1c04, 0x57360a, 0x875811, 0xb9821e, 0xe2ab34, 0xfbd05c, 0xffeb9e];
-const MAIL = [0x0f1116, 0x1c1f27, 0x2c313c, 0x424956, 0x5e6776];
-const BLUE = [0x060d26, 0x0b1a45, 0x122a68, 0x1b3f90, 0x2b5bb8];
-const HIDE = [0x1c110a, 0x33200f, 0x4e3319, 0x6d4a28];
-const STONE = [0x30343c, 0x474d58, 0x626a77, 0x808995, 0xa0a8b3, 0xc3c9d1];
-const LIGHT = [0x0836a8, 0x1268f0, 0x2f96ff, 0x74c4ff, 0xe4f6ff].map((c) => c | GLOW);
+export const WHITE = [0x2c3340, 0x4a5464, 0x6f7b8d, 0x98a3b3, 0xbfc7d2, 0xdfe3e9, 0xf5f6f8, 0xffffff];
+export const GOLD = [0x2e1c04, 0x57360a, 0x875811, 0xb9821e, 0xe2ab34, 0xfbd05c, 0xffeb9e];
+export const MAIL = [0x0f1116, 0x1c1f27, 0x2c313c, 0x424956, 0x5e6776];
+export const BLUE = [0x060d26, 0x0b1a45, 0x122a68, 0x1b3f90, 0x2b5bb8];
+export const HIDE = [0x1c110a, 0x33200f, 0x4e3319, 0x6d4a28];
+export const STONE = [0x30343c, 0x474d58, 0x626a77, 0x808995, 0xa0a8b3, 0xc3c9d1];
+export const LIGHT = [0x0836a8, 0x1268f0, 0x2f96ff, 0x74c4ff, 0xe4f6ff].map((c) => c | GLOW);
 
-const white = (q, more = 0) => steel(WHITE, q, more + 0.2);
-const gold = (q, more = 0) => steel(GOLD, q, more + 0.12);
-const edge = (q, w) => edged(q, white, gold, w);
+export const white = (q, more = 0) => steel(WHITE, q, more + 0.2);
+export const gold = (q, more = 0) => steel(GOLD, q, more + 0.12);
+export const edge = (q, w) => edged(q, white, gold, w);
 /** Light in a cut, `k` 0 at its middle and 1 at its lip. */
-const light = (k) => LIGHT[max(0, min(4, floor((1 - k) * 5)))];
+export const light = (k) => LIGHT[max(0, min(4, floor((1 - k) * 5)))];
 /** A cross of light let into a plate at (u, v) from its middle, in a frame of gold; undefined off it. */
 const sign = (q, u, v, r) => {
   const c = cross(u, v, r);
@@ -32,7 +32,7 @@ const sign = (q, u, v, r) => {
   return c < 0.62 ? gold(q, 0.06) : undefined;
 };
 /** Gold drawn on the white in a thin line. */
-const drawn = (q, at, w = 0.22) => (abs(at) < w ? gold(q, -0.08) : undefined);
+export const drawn = (q, at, w = 0.22) => (abs(at) < w ? gold(q, -0.08) : undefined);
 const horned = (q) => (q.d > 0 ? 0 : gold(q, (floor(q.shape.along(q.x, q.y, q.z) * 11) % 2 ? -0.12 : 0.02) + 0.3 * q.shape.along(q.x, q.y, q.z) ** 2));
 
 const BREAST = loft('white', 'y', [[2.4, 0, 0, 6, 4.8, 4.4], [5.2, 0, 0, 7.1, 5.9, 4.9], [8.6, 0, 0, 8.1, 6.7, 5.4], [11.4, 0, -0.1, 7.9, 6, 5.4], [13.6, 0, -0.3, 6.2, 4.4, 4.6], [15.2, 0, -0.4, 4.2, 3.2, 3.6]]);
@@ -181,7 +181,7 @@ const tasset = () => {
   });
 };
 
-const torn = (x, s) => 0.9 * vnoise(x * 0.7 + s, 3, 0, 8);
+export const torn = (x, s) => 0.9 * vnoise(x * 0.7 + s, 3, 0, 8);
 /** Blue cloth with a border of gold and a white cross on it: `u` across, `v` up from the hem, `wide` its half width. */
 const banner = (q, u, v, wide, at, r, fold) => {
   if (wide - abs(u) < 0.62 || (v > 0.5 && v < 1.15)) return gold(q, -0.12);
@@ -368,7 +368,7 @@ const hammer = () => ({
 
 /** Where the pieces that are his own hang. */
 export const HOLY_AT = { pauldron: [8.6, 12.2, -0.1], tasset: [4.6, -0.4, 0.5], cape: CAPE_AT };
-/** Every piece of him, as it is before it is carved. */
+/** Every piece of him, as it is before it is carved. Others of the holy order wear some of them (src/entities/dawnForm.js). */
 export const HOLY_PIECES = {
   chest, hips, skirts, head: helm, pauldron, tasset, arm: upper, fore: lower, hand, thigh: cuisse, shin: greave, foot: sabaton, cape, hammer,
 };

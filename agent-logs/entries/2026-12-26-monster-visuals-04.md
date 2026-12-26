@@ -150,10 +150,10 @@ after pictures sent to the owner. They go live once all ten are done.
 
 ## Checks
 
-- 2026-12-26 03:20, Dark Dwarf Hunter: `dark-dwarves-model`, `orc-warband`, `dwarf-visuals`, `dark-elf-art`, `limb-joints`, `server-anim`,
+- by 2026-12-26 03:06, Dark Dwarf Hunter: `dark-dwarves-model`, `orc-warband`, `dwarf-visuals`, `dark-elf-art`, `limb-joints`, `server-anim`,
   `monster-blows`, `monster-dice` 192 pass; `monster-steps`, `monster-same-view`, `weapon-grips`, `catalog*` 117 pass; 0 fail. No part of
   him goes under the ground in either shot or in death. Pictures beside an orc and films looked at.
-- 2026-12-26 03:45, Greater Demon: `greater-demon-model`, `lesser-demon-model`, `demons`, `monster-steps`, `monster-same-view` 137 pass; then the
+- by 2026-12-26 03:44, Greater Demon: `greater-demon-model`, `lesser-demon-model`, `demons`, `monster-steps`, `monster-same-view` 137 pass; then the
   whole suite with both of them in it: 4,016 tests pass, 0 fail. Dips under the ground measured in every shot; pictures and films looked at.
 - 2026-12-26 04:03, Lava Budge Dragon: the whole suite with it: 4,032 tests pass, 0 fail. No difference between two screens; the lowest part
   of it in any blow is 0.05 m under the ground. Pictures beside an orc, in the codex and as a portrait, and films, looked at.
@@ -168,7 +168,7 @@ after pictures sent to the owner. They go live once all ten are done.
 - The whole suite with the Yeti King in it (commit 34959daf): 4,051 tests, 4,050 pass, 1 fail (`weapon-grips`, below). After the repair
   `weapon-grips` passes, and his axe never points less than 0.45 forward in six kings watched for 90 s each. The whole suite has not been
   run again since.
-- 2026-12-26 05:40, Grandiose: `grandiose-*`, `den-*`, `dragon-wings`, `boss-specials` (both), `limb-joints`, `monster-*`, `landing*`,
+- by 2026-12-26 05:37, Grandiose: `grandiose-*`, `den-*`, `dragon-wings`, `boss-specials` (both), `limb-joints`, `monster-*`, `landing*`,
   `catalog*`, `admin-content*`, `tide-den`, `instance-life`, `server-anim*`, `weapon-grips` 531 pass, 0 fail. Every blow was played on a
   stand-in screen and its water effects ran without an error. Pictures beside an orc, in the codex and as a portrait, and films of every
   blow, habit, the special, his death and the tour's moves, looked at. Not looked at inside the grotto itself.
@@ -183,7 +183,7 @@ after pictures sent to the owner. They go live once all ten are done.
   `monster-same-view` for every beast on the same rig (Sobekar, the T-Rex, the raptors) 16 pass; `admin-content`, `server-anim`, `limb-joints`,
   `instance-life`, `landing-showcase`, `landing-guard`, `den*` 121 pass; 0 fail. Pictures beside an orc, in the codex and as a portrait, and
   films of every blow, the death roll and his death, looked at.
-- 2026-12-26 06:26, looked at in the game itself, in their dens (guest hunt, `agent-logs/den-looks/look.mjs`, which now knows Sobekar's): the
+- by 2026-12-26 06:22, looked at in the game itself, in their dens (guest hunt, `agent-logs/den-looks/look.mjs`, which now knows Sobekar's): the
   raptors at their nests, Sobekar in the flooded basin, Grandiose in the grotto. No console errors.
 - 2026-12-26 06:35, the whole suite with Sobekar in it (commit b5a203d2): 4,086 tests pass, 0 fail.
 - 2026-12-26 06:45, Blacktide Corsair and Gunner: `blacktide-crew-model`, `weapon-grips`, `limb-joints`, `pirate-cove*` 31 pass;
@@ -193,6 +193,9 @@ after pictures sent to the owner. They go live once all ten are done.
   lighter after those runs, since he sank into the dark there.
 
 ## Failures and retries
+
+(Times in this section were written from memory and are approximate. Where one was later than the commit that holds it, it was
+changed on 2026-12-26 to "by" that commit's time.)
 
 - 2026-12-26 02:56, 31, iteration 1, his new tests. Exact errors: "and he is on his knee for it: 1.2510865435798995,0.41905056560172954,
   0.9177676447791328,0.35738805914280297"; "darkdwarfhunter: nothing of him goes into it: -0.24652377793515556". Root causes: his foot was

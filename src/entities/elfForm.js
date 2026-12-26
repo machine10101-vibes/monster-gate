@@ -168,13 +168,14 @@ export const round = (q) => atan2(q.x, q.z);
 
 /**
  * All of him carved and joined. `P`: each piece as it is before it is carved; `both`: those made for either side
- * (`P.arm(side)`); `twins`: those carved for his left (+x) and turned over.
+ * (`P.arm(side)`); `twins`: those carved for his left (+x) and turned over. `unit`: metres to a unit; `dye(piece)`: every piece
+ * is passed through it before it is carved.
  */
-const carved = (f) => () => carveForm(f());
-export function joinElf(P, once, twins = []) {
+export function joinElf(P, once, twins = [], { unit = ELF_U, dye = (f) => f } = {}) {
+  const carved = (f) => () => carveForm(dye(f()));
   const list = once.map((k) => [k, carved(P[k])]);
   for (const k of twins) list.push([`${k}R`, carved(P[k]), { twin: `${k}L` }]);
   for (const k of ['arm', 'fore', 'thigh', 'shin', 'foot']) for (const s of [1, -1]) list.push([`${k}${s > 0 ? 'R' : 'L'}`, carved(P[k](s))]);
   list.push(['handR', carved(P.handR)], ['handL', carved(P.handL)]);
-  return joinForms([], ELF_U, list);
+  return joinForms([], unit, list);
 }
