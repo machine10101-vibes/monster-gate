@@ -394,15 +394,12 @@ function buildLand(world, { open, vault, H, lamps, way, pillarAt }) {
       const line = way(x + 0.5, z + 0.5);
       let base = mix3(DUNE.sand, DUNE.pale, Math.max(0, Math.min(1, patch * 1.5 - 0.35)));
       if (!vault[i]) base = mix3(base, DUNE.trod, 0.75 * Math.max(0, 1 - line / 3));
-      let tile = patch < 0.27 ? TILE.GRAVEL : TILE.SAND;
-      if (tile === TILE.GRAVEL) base = mix3(base, DUNE.shale, 0.5);
-      if (foot) {
-        tile = n > 0.55 ? TILE.GRAVEL : TILE.SAND;
-        base = mix3(base, DUNE.damp, 0.6);
-      }
+      // Where the sand lies thin the rock under it shows through as a darker stain.
+      base = mix3(base, DUNE.shale, 0.5 * Math.max(0, Math.min(1, (0.36 - patch) * 7)));
+      if (foot) base = mix3(base, DUNE.damp, 0.6);
       const sun = vault[i] ? Math.max(0, 1 - Math.hypot(x + 0.5 - HALL.x, z + 0.5 - HALL.z) / 11) : 0;
       base = mix3(base, DUNE.sun, sun * 0.8);
-      paintStone(land, i, tile, base.map((c) => c * (0.72 + n * 0.08)), shed, 0.85);
+      paintStone(land, i, TILE.SAND, base.map((c) => c * (0.72 + n * 0.08)), shed, 0.85);
       continue;
     }
     // Sandstone in broad warm bands that follow its shelves, redder where it is deep.
@@ -410,7 +407,7 @@ function buildLand(world, { open, vault, H, lamps, way, pillarAt }) {
     const base = mix3(BEDS[((bed % 6) + 6) % 6], BEDS[(((bed + 1) % 6) + 6) % 6], vnoise(x * 0.3, z * 0.3, 81));
     const high = Math.max(0, Math.min(1, (H[i] - 8) / 12));
     const k = (0.8 + n * 0.1) * (1 + high * 0.3);
-    paintStone(land, i, bed % 3 === 0 ? TILE.PATH : bed % 3 === 1 ? TILE.SAND : TILE.GRAVEL, base.map((c) => c * k), shed, 1);
+    paintStone(land, i, bed % 2 ? TILE.SAND : TILE.PATH, base.map((c) => c * k), shed, 1);
   }
   return buildTerrainMeshes(land, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ, ...DEN_LAND });
 }
@@ -460,13 +457,13 @@ function buildVeins({ open, H, time }) {
       float y = p.y + vn(vec2(p.x * 0.2, 3.0)) * 1.8 + vn(vec2(p.x * 1.1, 8.0)) * 0.3;
       float bed = floor(y / 0.72);
       float up = fract(y / 0.72);
-      float thick = 0.12 + 0.16 * h21(vec2(bed, 2.0));
-      dark = 0.36 * h21(vec2(bed, 5.0)) + 0.4 * step(up, thick) * step(0.25, vn(vec2(p.x * 0.8, bed)));
+      float deep = 0.03 + 0.14 * h21(vec2(bed, 2.0)) * vn(vec2(p.x * 0.8, bed));
+      dark = 0.3 * h21(vec2(bed, 5.0)) + 0.32 * smoothstep(deep + 0.05, deep - 0.02, up) + 0.14 * smoothstep(0.5, 0.0, up);
       dark = max(dark, 0.42 * smoothstep(1.0, 0.0, p.y - 2.0));
       // Pits the wind has worn in the soft beds.
       float pit = vn(vec2(p.x * 2.6, y * 3.4));
-      dark = max(dark, 0.5 * step(0.8, pit) * step(0.5, h21(vec2(bed, 9.0))));
-      col += vec3(0.1, 0.055, 0.02) * step(0.84, up) * step(0.4, vn(vec2(p.x * 0.9, bed + 20.0)));
+      dark = max(dark, 0.4 * smoothstep(0.76, 0.86, pit) * step(0.5, h21(vec2(bed, 9.0))));
+      col += vec3(0.1, 0.055, 0.02) * smoothstep(0.78, 0.94, up) * smoothstep(0.3, 0.6, vn(vec2(p.x * 0.9, bed + 20.0)));
     } else if (kind < 0.5) {
       // Ripples in the sand, bent round whatever stood in the wind, broken where feet have crossed them.
       vec2 w = p + vec2(vn(p * 0.35), vn(p * 0.35 + 5.0)) * 3.2;
@@ -479,7 +476,7 @@ function buildVeins({ open, H, time }) {
       float edge = 8.6 + (vn(vec2(atan(m.y, m.x) * 2.6 + 9.0, 3.0)) - 0.5) * 4.0;
       float sun = smoothstep(edge, edge - 0.9, length(m));
       col += vec3(0.6, 0.42, 0.2) * sun * (0.5 + 0.22 * vn(vec2(uTime * 0.11, 2.0)) + 0.14 * vn(p * 0.5 + uTime * 0.16));
-    } else dark = 0.22 * step(0.62, vn(p * 1.9)) * step(0.5, vn(p * 0.4 + 30.0));
+    } else dark = 0.22 * smoothstep(0.5, 0.75, vn(p * 1.9)) * smoothstep(0.4, 0.6, vn(p * 0.4 + 30.0));
   `, { uTime: time, uHall: { value: new THREE.Vector2(V.hall.x, V.hall.z) } }, 'varkarn-skin', 84);
 }
 

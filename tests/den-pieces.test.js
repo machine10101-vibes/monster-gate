@@ -15,6 +15,21 @@ const DENS = {
       buildBrazier: [[]], buildSplitOak: [[3]], buildCairn: [[2]], buildScorch: [[4]], buildStrike: [[3]],
     },
   },
+  craterProps: {
+    pieces: {
+      buildSpoutCone: [[1], [2]], buildClawBowl: [[1]], buildEmberClutch: [[1]], buildFumarole: [[1], [2]], buildFallenHunter: [[1], [2], [3]], buildPillows: [[1], [2]],
+      buildShoreCrust: [[1], [2]], buildDragonRibs: [[2]], buildTalon: [[1, 12.5]], buildNestWall: [[1]], buildMoltenHoard: [[1]], buildShedScales: [[1], [2]],
+      buildScoriaOutcrop: [[1], [2], [3]], buildFrozenDrip: [[1], [2]], buildTubeArch: [[4.5, 1]], buildRibArch: [[5, 8.4, 1]], buildSkullGate: [[4.8]],
+    },
+  },
+  hollowProps: {
+    loose: /Agave|DigCamp/,
+    pieces: {
+      buildAmberCluster: [[1], [2, {n: 7, tall: 22}]], buildVeinHeart: [[]], buildWindPillar: [[1, 2.5, 13]], buildShedCase: [[1]], buildEggClutch: [[1], [2]],
+      buildScarabStele: [[1], [2]], buildRoofSlab: [[1], [2]], buildShellShards: [[1], [2]], buildAgave: [[1], [2]], buildBeastRibs: [[2]], buildDigCamp: [[1]],
+      buildSandHeap: [[1], [2]], buildSandOutcrop: [[1], [2], [3]], buildDryRoots: [[1], [2]], buildBurrowMouth: [[1, true], [2]], buildTuskArch: [[4.5, 1]],
+    },
+  },
 };
 
 for (const [file, { pieces, loose }] of Object.entries(DENS)) {

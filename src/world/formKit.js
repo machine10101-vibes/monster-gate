@@ -33,6 +33,13 @@ export const pick = (list, a, b = 0, seed = 1) => list[Math.floor(hash3(a, b, se
 /** Round (0, 0) at height y: `a` in radians. */
 export const polar = (a, r, y = 0) => [Math.cos(a) * r, y, Math.sin(a) * r];
 
+/** Whether a bent four-cornered face, cut from its first corner, would fold one half under: then it is cut from the next. */
+const folds = (q) => {
+  if (q.length !== 4) return false;
+  const [a, b, c] = [1, 2, 3].map((k) => sub(q[k], q[0]));
+  return dot(cross(a, b), cross(b, c)) < 0;
+};
+
 /**
  * A bent surface of `nu` by `nv` cells. `at(i, j)` gives its corners; `color(i, j, n)` the tone of a cell that faces `n`:
  * a number, [number] for one that glows, or null for a gap. It faces up for i along x and j along z, and out for i a turn
@@ -71,6 +78,10 @@ export function shell(K, nu, nv, at, color, { G = null, stuff = K.stuff ?? SKIN.
     let n = [0, 0, 0];
     for (let k = 1; k < ks.length - 1; k++) n = go(n, cross(sub(P[ks[k]], P[ks[0]]), sub(P[ks[k + 1]], P[ks[0]])), 1);
     if (len3(n) < 1e-9) continue;
+    if (folds(ks.map((k) => P[k]))) {
+      ks.push(ks.shift());
+      uv.push(uv.shift());
+    }
     n = unit(go([0, 0, 0], n, side));
     const c = color ? color(i, j, n) : 0xffffff;
     if (c == null) continue;
@@ -121,13 +132,18 @@ export function ribbon(S, pts, ns, w, color, { stuff = SKIN.BARE, lift = 0.012, 
     const s = unit(cross(f, n));
     const h = val(w, k / m, k);
     const o = go(p, n, lift);
-    return [go(o, s, h), go(o, s, -h), h, n];
+    return [go(o, s, h), go(o, s, -h), h, n, o];
   });
   S.next();
   for (let k = 0; k < m; k++) {
     const [a, b] = [rows[k], rows[k + 1]];
     const q = [a[0], a[1], b[1], b[0]].filter((_, i) => (i < 2 ? a[2] > 1e-4 || i === 0 : b[2] > 1e-4 || i === 2));
-    if (q.length > 2) S.face(q, a[3], val(color, (k + 0.5) / m, k), { stuff, tones });
+    // Round a sharp bend its inner side is cut to one corner.
+    if (q.length === 4) for (const [i, j] of [[0, 3], [1, 2]]) if (dot(sub(q[j], q[i]), sub(b[4], a[4])) < 0) q[i] = q[j] = lerp3(q[i], q[j], 0.5);
+    if (folds(q)) q.push(q.shift());
+    const c = val(color, (k + 0.5) / m, k);
+    if (folds(q)) for (const h of [[0, 1, 2], [0, 2, 3]]) S.face(h.map((i) => q[i]), a[3], c, { stuff });
+    else if (q.length > 2) S.face(q, a[3], c, { stuff, tones });
   }
 }
 
@@ -304,7 +320,7 @@ export function shoulder(K, G, seed, { bed, top, ledge, stones, light = null, li
   });
   const R = (q, y) => {
     const t = y / h;
-    const [w, d] = [2.0 * (1 - t ** 2.2 * 0.66), 1.82 * (1 - t * 0.55)];
+    const [w, d] = [1.84 * (1 - t ** 2.2 * 0.62), 1.62 * (1 - t * 0.5)];
     const r = ((Math.abs(Math.cos(q)) / w) ** 2.6 + (Math.abs(Math.sin(q)) / d) ** 2.2) ** (-1 / 2.4);
     return r * (0.8 + vnoise(Math.cos(q) * 1.7 + 6, Math.sin(q) * 1.7 + y * 0.5, seed) * 0.34);
   };
@@ -316,7 +332,7 @@ export function shoulder(K, G, seed, { bed, top, ledge, stones, light = null, li
         vein(K, G, spot, path, (t) => 0.05 * Math.sin(Math.PI * clamp(t, 0.06, 0.97)) + 0.006, light, { lift: 0.03, lip });
       }
     });
-    stonesRound(K, 1.95, 7, 0.32, stones, seed, { from: 0.15, turn: Math.PI - 0.3, squash: 0.92, spread: 0.12 });
+    stonesRound(K, 1.76, 7, 0.3, stones, seed, { from: 0.15, turn: Math.PI - 0.3, squash: 0.92, spread: 0.12 });
   });
 }
 
