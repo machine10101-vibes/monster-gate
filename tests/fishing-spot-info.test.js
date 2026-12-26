@@ -33,7 +33,7 @@ function bench(spots, { level = 99, tools = true, den = null } = {}) {
     hud: { plate: (id, html) => plates.set(id, html), placePlate() {}, removePlate: (id) => plates.delete(id) },
   };
   const g = Object.create(Gathering.prototype);
-  Object.assign(g, { game, session: null, near: null, spotShown: null, fires: [], woodHinted: true });
+  Object.assign(g, { game, session: null, near: null, picked: null, fires: [], woodHinted: true });
   g.flushDrops = g.updateFlyers = g.updateFires = () => {};
   const stand = (s) => Object.assign(game.player.pos, { x: s.standX ?? s.x, y: s.standY ?? 0, z: s.standZ ?? s.z });
   return { g, game, plates, stand };
@@ -50,15 +50,15 @@ const every = [
 test('no fishing hole anywhere shows text on walking up, and every one does on a click', () => {
   const { g, plates, stand } = bench(every, { den: 'charter' });
   for (const s of every) {
-    g.spotShown = null;
+    g.picked = null;
     stand(s);
     g.update(0.016);
     assert.equal(g.near?.node ? every.includes(g.near.node) : false, true, `${s.title} can still be fished with F`);
     assert.equal(plates.size, 0, `${s.title} is quiet until clicked`);
-    assert.equal(g.clickSpot(rayTo(s.x, s.y, s.z)), true);
+    assert.equal(g.clickTarget(rayTo(s.x, s.y, s.z)), 'fish');
     g.update(0.016);
-    assert.equal(g.spotShown, s);
-    assert.match(plates.get('fishspot'), /^[^<]+<small>F · (catch|fish for) .+<\/small>$/, s.title);
+    assert.equal(g.picked.node, s);
+    assert.match(plates.get('picked'), /^[^<]+<small>F · (catch|fish for) .+<\/small>$/, s.title);
     assert.equal(g.near.node, s, `F fishes the clicked hole: ${s.title}`);
   }
 });
@@ -66,21 +66,21 @@ test('no fishing hole anywhere shows text on walking up, and every one does on a
 test('the text goes when the hunter walks off, starts fishing or opens a panel', () => {
   const s = every[5];
   const { g, game, plates, stand } = bench([s]);
-  const show = () => { stand(s); g.session = null; g.clickSpot(rayTo(s.x, s.y, s.z)); g.updateSpotShown(); assert.equal(plates.has('fishspot'), true); };
+  const show = () => { stand(s); g.session = null; g.clickTarget(rayTo(s.x, s.y, s.z)); g.updatePicked(); assert.equal(plates.has('picked'), true); };
   show();
   game.player.pos.x = s.x + SPOT_INFO_RANGE + 1;
-  g.updateSpotShown();
-  assert.equal(plates.has('fishspot'), false);
-  assert.equal(g.spotShown, null);
+  g.updatePicked();
+  assert.equal(plates.has('picked'), false);
+  assert.equal(g.picked, null);
   show();
   g.session = { kind: 'rod' };
-  g.updateSpotShown();
-  assert.equal(plates.has('fishspot'), false);
-  assert.equal(g.clickSpot(rayTo(s.x, s.y, s.z)), false, 'a click while fishing is not a question');
+  g.updatePicked();
+  assert.equal(plates.has('picked'), false);
+  assert.equal(g.clickTarget(rayTo(s.x, s.y, s.z)), null, 'a click while fishing is not a question');
   show();
   game.uiBlocking = true;
-  g.updateSpotShown();
-  assert.equal(plates.has('fishspot'), false);
+  g.updatePicked();
+  assert.equal(plates.has('picked'), false);
 });
 
 test('a hole too far to fish, resting or locked still says so', () => {
@@ -109,11 +109,10 @@ test('charter holes answer only aboard', () => {
   const s = every.find((e) => e.site === 'charter');
   const { g, stand } = bench([s]);
   stand(s);
-  assert.equal(g.clickSpot(rayTo(s.x, s.y, s.z)), false);
+  assert.equal(g.clickTarget(rayTo(s.x, s.y, s.z)), null);
 });
 
-test('mouse clicks and taps both reach the holes, and reading one is not a swing outside a fight', () => {
-  assert.match(main, /this\.spotClicked = this\.gather\.clickSpot\(this\.ray\.ray\)/);
-  assert.match(main, /hit\?\.kind !== 'monster'/);
+test('reading a hole with a click is not a swing outside a fight', () => {
+  assert.match(main, /this\.spotClicked = !tap && got === 'fish'/);
   assert.match(main, /const readSpot = this\.spotClicked && !this\.targeting\.attackTarget\(\)/);
 });

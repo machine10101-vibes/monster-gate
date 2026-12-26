@@ -46,10 +46,10 @@ try {
     const swing = g.doAttack.bind(g);
     g.doAttack = (...a) => { window.__swings++; return swing(...a); };
   });
-  const state = () => page.evaluate(() => { const g = window.__game; return { plate: g.hud.plates.get('fishspot')?.textContent || null, shown: !!g.hud.plates.get('fishspot')?.checkVisibility(), why: (() => { const el = g.hud.plates.get('fishspot'); if (!el || el.checkVisibility()) return undefined; const out = []; for (let e = el; e && e !== document.body; e = e.parentElement) out.push(`${e.id || e.className}:${getComputedStyle(e).display}/${getComputedStyle(e).visibility}`); return out.join(' < '); })(), gather: g.hud.plates.get('gather')?.textContent || null, near: g.gather.near?.node?.serverId || null, swings: window.__swings, session: g.gather.session?.kind || null }; });
+  const state = () => page.evaluate(() => { const g = window.__game; return { plate: g.hud.plates.get('picked')?.textContent || null, shown: !!g.hud.plates.get('picked')?.checkVisibility(), why: (() => { const el = g.hud.plates.get('picked'); if (!el || el.checkVisibility()) return undefined; const out = []; for (let e = el; e && e !== document.body; e = e.parentElement) out.push(`${e.id || e.className}:${getComputedStyle(e).display}/${getComputedStyle(e).visibility}`); return out.join(' < '); })(), gather: g.hud.plates.get('gather')?.textContent || null, near: g.gather.near?.node?.serverId || null, swings: window.__swings, session: g.gather.session?.kind || null }; });
   const at = (id, dy = 0.05) => page.evaluate(({ id, dy }) => { const g = window.__game, s = g.world.fishSpots.find((f) => f.serverId === id); const [x, y, vis] = g.screenOf(s.x, s.y + dy, s.z, true); return { x, y, vis }; }, { id, dy });
   const goTo = async (id) => {
-    const s = await page.evaluate((id) => { const g = window.__game, s = g.world.fishSpots.find((f) => f.serverId === id); g.gather.spotShown = null; return { x: s.standX, y: s.standY, z: s.standZ, tx: s.x, tz: s.z }; }, id);
+    const s = await page.evaluate((id) => { const g = window.__game, s = g.world.fishSpots.find((f) => f.serverId === id); g.gather.picked = null; return { x: s.standX, y: s.standY, z: s.standZ, tx: s.x, tz: s.z }; }, id);
     Object.assign([...srv.world.players.values()][0], { x: s.x, y: s.y, z: s.z });
     // Look out over the water, as a hunter facing the hole does.
     await page.evaluate((s) => { const g = window.__game; g.player.respawn(s.x, s.z); g.cam.yaw = g.cam.targetYaw = Math.atan2(s.x - s.tx, s.z - s.tz); g.snapCamera(); }, s);

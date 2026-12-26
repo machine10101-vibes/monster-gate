@@ -16,8 +16,9 @@ import { clockEvents, sparkDice } from '../engine/sparkDice.js';
 import { worldSeconds } from '../world/worldClock.js';
 import { FishingLine, LIGHT_AT, lineFits, NET_DIP_AT, NET_LIFT_AT, NIBBLE_AT, SNIP_AT, STRIKE_AT, gatherSound, gotFx, levelUpFx, lineShape, nodeByServerId, playGatherFx, rodTip, strokeEvents } from './gatherFx.js';
 import { CATCH_TIME, SERVE_TIME, cooksByHand, landsByHand } from './catchHaul.js';
-import { SPOT_INFO_RANGE, fishingStatus, nextCast, spotInfo, spotLine, spotUnderRay, staysOnSpot } from './fishFeel.js';
+import { SPOT_CLICK_RANGE, SPOT_INFO_RANGE, fishingStatus, nextCast, spotInfo, spotLine, spotUnderRay, staysOnSpot } from './fishFeel.js';
 import { chopStand } from './chopStand.js';
+import { shapeUnderRay } from './tapTargets.js';
 
 /** The best smithed tool of a kind ('pickaxe' or 'hatchet') the hunter carries: owned and not left in storage. */
 function bestTool(pr, kind, power) {
@@ -45,6 +46,18 @@ export const NEED_HATCHET = 'You need a hatchet to chop trees. Bram the blacksmi
 
 const TOOL_HELD = { mine: 'pick', net: 'fishnet', rod: 'fishrod', chop: 'axe', light: 'tinder', shear: 'shears' };
 
+/** How high over its foot each thing's text floats. */
+const LABEL_Y = { mine: 1.5, chop: 2.4, shear: 1.7 };
+/** The upright shape that takes a click for each: h tall, r to either side. */
+const CLICK_SHAPE = { mine: { h: 1, r: 1.05 }, chop: { h: 3.4, r: 1.1 }, shear: { h: 0.9, r: 0.85 } };
+const SPENT = { mine: 'Mined out · back soon', chop: 'Cut down · growing back', shear: 'Shorn · wool growing back' };
+const WORK = { mine: (n) => `mine ${n.type}`, chop: () => 'chop', shear: () => 'shear' };
+
+function workLine(kind, node, reach) {
+  if (!node.ready) return SPENT[kind];
+  return reach ? `F · ${WORK[kind](node)}` : 'Walk closer';
+}
+
 /** A net or pot is held up here for the catch, and a haul waits this long (seconds) for World 1's answer. */
 const NET_HOLD_AT = 0.86;
 const REPLY_HOLD = 3;
@@ -62,8 +75,8 @@ export class Gathering {
     this.game = game;
     this.session = null;
     this.near = null;
-    /** The fishing hole the hunter clicked: only it shows its text. */
-    this.spotShown = null;
+    /** What the hunter clicked, { kind, node }: a fishing hole (which shows no text until then), a rock, a tree or a sheep. */
+    this.picked = null;
     this.drops = {};
     this.flyers = [];
     this.fires = [];
@@ -138,68 +151,56 @@ export class Gathering {
   }
 
   /* ------------------------------- targeting ------------------------------- */
+  /** What F works from here: the thing the hunter clicked when it is in reach, else the closest. */
   findTarget() {
-    const g = this.game;
-    const w = g.world;
-    const P = g.player.pos;
+    const w = this.game.world;
+    const P = this.game.player.pos;
     let best = null;
     let bd = 99;
-    for (const n of w.rockNodes || []) {
-      if (!n.ready) continue;
-      const d = Math.hypot(n.x - P.x, n.z - P.z);
-      if (d < 3.1 && d < bd) {
-        bd = d;
-        best = { kind: 'mine', node: n, x: n.x, y: n.y + 1.5, z: n.z };
-      }
+    const consider = (kind, n) => {
+      const d = this.reachOf(kind, n);
+      if (d === null || d >= bd) return;
+      bd = d;
+      best = { kind, n };
+    };
+    if (this.picked) consider(this.picked.kind, this.picked.node);
+    if (!best) {
+      for (const n of w.rockNodes || []) consider('mine', n);
+      for (const n of w.treeNodes || []) consider('chop', n);
+      for (const n of w.sheepNodes || []) consider('shear', n);
+      // Every other tree in the world: the hunter chops it from whichever side they walked up on.
+      for (const n of w.worldTrees?.near(P.x, P.z, 5.5) || []) consider('chop', n);
+      // A lit campfire: F opens the Cooking window beside it.
+      for (const f of this.fires) consider('fire', f);
+      for (const s of w.fishSpots || []) consider(s.kind, s);
     }
-    for (const n of w.treeNodes || []) {
-      if (!n.ready) continue;
-      const d = Math.hypot(n.x - P.x, n.z - P.z);
-      if (d < 3.3 && d < bd) {
-        bd = d;
-        best = { kind: 'chop', node: n, x: n.x, y: n.y + 2.4, z: n.z };
-      }
-    }
-    for (const n of w.sheepNodes || []) {
-      if (!n.ready) continue;
-      const d = Math.hypot(n.x - P.x, n.z - P.z);
-      if (d < 3 && d < bd && Math.abs(P.y - n.y) < 2) {
-        bd = d;
-        best = { kind: 'shear', node: n, x: n.x, y: n.y + 1.7, z: n.z };
-      }
-    }
-    // Every other tree in the world: the hunter chops it from whichever side they walked up on.
-    if (w.worldTrees) {
-      for (const n of w.worldTrees.near(P.x, P.z, 5.5)) {
-        if (!n.ready || !TREES[n.type]) continue;
-        const d = Math.hypot(n.x - P.x, n.z - P.z) - n.reach + 1.4;
-        if (d < 3.3 && d < bd) {
-          bd = d;
-          best = { kind: 'chop', node: w.worldTrees.aim(n, P.x, P.z), x: n.x, y: n.y + 2.4, z: n.z };
-        }
-      }
-    }
-    // A lit campfire: F opens the Cooking window beside it.
-    for (const f of this.fires) {
-      if (f.life < 2) continue;
-      const d = Math.hypot(f.x - P.x, f.z - P.z);
-      if (d < 2.6 && d < bd) {
-        bd = d;
-        best = { kind: 'fire', fire: f, x: f.x, y: f.y + 1.6, z: f.z };
-      }
-    }
-    const aim = (s) => ({ kind: s.kind, node: s, x: s.x, y: s.y + 1.2, z: s.z });
-    for (const s of w.fishSpots || []) {
-      const d = this.spotReach(s);
-      if (d === null) continue;
-      // The hole the hunter clicked is the one F fishes, whatever else is close by.
-      if (s === this.spotShown) return aim(s);
-      if (d < bd) {
-        bd = d;
-        best = aim(s);
-      }
-    }
-    return best;
+    return best && this.targetOf(best.kind, best.n);
+  }
+
+  /** How far the hunter is from working this, or null when it is out of reach or not ready. */
+  reachOf(kind, n) {
+    const P = this.game.player.pos;
+    if (staysOnSpot(kind)) return this.spotReach(n);
+    const d = Math.hypot(n.x - P.x, n.z - P.z);
+    if (kind === 'fire') return n.life >= 2 && d < 2.6 ? d : null;
+    if (!n.ready) return null;
+    if (kind === 'mine') return d < 3.1 ? d : null;
+    if (kind === 'shear') return d < 3 && Math.abs(P.y - n.y) < 2 ? d : null;
+    if (!this.isWorldTree(n)) return d < 3.3 ? d : null;
+    const wd = d - n.reach + 1.4;
+    return TREES[n.type] && wd < 3.3 ? wd : null;
+  }
+
+  isWorldTree(n) {
+    return this.game.world.worldTrees?.byId?.get(n.id) === n;
+  }
+
+  /** The target as F and the labels use it: where its text floats, and a tree turned to the hunter's side. */
+  targetOf(kind, n) {
+    const P = this.game.player.pos;
+    if (kind === 'fire') return { kind, fire: n, x: n.x, y: n.y + 1.6, z: n.z };
+    if (kind === 'chop' && this.isWorldTree(n)) this.game.world.worldTrees.aim(n, P.x, P.z);
+    return { kind, node: n, x: n.x, y: n.y + (LABEL_Y[kind] || 1.2), z: n.z };
   }
 
   /** How far the hunter is from fishing this hole, or null when it cannot be fished from here or is fished out. */
@@ -221,31 +222,61 @@ export class Gathering {
     return s.site !== 'charter' || w.den === w.fishingCharter;
   }
 
-  /** A click or tap on a fishing hole shows its text. Returns true when one was hit. */
-  clickSpot(ray) {
+  /**
+   * A click or tap on a fishing hole, a rock, a tree or a sheep makes it the one F works, and shows its text from
+   * farther off than walking up does. Returns 'fish', 'node' or null.
+   */
+  clickTarget(ray, { fishOnly = false } = {}) {
     const g = this.game;
-    if (this.session || g.player.dead) return false;
-    const s = spotUnderRay((g.world.fishSpots || []).filter((f) => this.spotHere(f)), ray, g.player.pos);
-    if (!s) return false;
-    this.spotShown = s;
-    g.audio.select();
-    return true;
+    const w = g.world;
+    const P = g.player.pos;
+    if (this.session || g.player.dead) return null;
+    const hole = spotUnderRay((w.fishSpots || []).filter((f) => this.spotHere(f)), ray, P);
+    if (hole) return this.pickNode(hole.kind, hole, 'fish');
+    if (fishOnly) return null;
+    const rows = [];
+    const add = (kind, n) => {
+      if (Math.hypot(n.x - P.x, n.z - P.z) <= SPOT_CLICK_RANGE) rows.push({ kind, node: n, x: n.x, y: n.y, z: n.z, ...CLICK_SHAPE[kind] });
+    };
+    for (const n of w.rockNodes || []) add('mine', n);
+    for (const n of w.treeNodes || []) add('chop', n);
+    for (const n of w.sheepNodes || []) add('shear', n);
+    for (const n of w.worldTrees?.near(P.x, P.z, SPOT_CLICK_RANGE) || []) if (TREES[n.type]) add('chop', n);
+    const row = shapeUnderRay(rows, ray);
+    return row && this.pickNode(row.kind, row.node, 'node');
   }
 
-  /** The clicked hole's text, until the hunter starts fishing or walks off. */
-  updateSpotShown() {
+  pickNode(kind, node, said) {
+    if (this.picked?.node !== node) this.game.audio.select();
+    this.picked = { kind, node };
+    return said;
+  }
+
+  /** The clicked thing's text, until the hunter sets to work or walks off. */
+  updatePicked() {
     const g = this.game;
-    const s = this.spotShown;
+    const t = this.picked;
     const P = g.player.pos;
-    const d = s ? Math.hypot(P.x - s.x, P.z - s.z) : 0;
-    if (s && (this.session || g.player.dead || d > SPOT_INFO_RANGE || !this.spotHere(s) || !g.world.fishSpots.includes(s))) this.spotShown = null;
-    if (!this.spotShown || !g.started || g.uiBlocking) {
-      g.hud.removePlate('fishspot');
+    const d = t ? Math.hypot(P.x - t.node.x, P.z - t.node.z) : 0;
+    if (t && (this.session || g.player.dead || d > SPOT_INFO_RANGE || !this.stillThere(t))) this.picked = null;
+    // In reach, a rock, tree or sheep shows its walk-up text; a fishing hole has only this one.
+    const told = !staysOnSpot(t?.kind) && this.near?.node === t?.node;
+    if (!this.picked || told || !g.started || g.uiBlocking) {
+      g.hud.removePlate('picked');
       return;
     }
-    const [sx, sy, vis] = g.screenOf(s.x, s.y + 1.2, s.z, true);
-    g.hud.plate('fishspot', this.spotLabel(s));
-    g.hud.placePlate('fishspot', sx, sy, vis, { dist: d });
+    const at = this.targetOf(t.kind, t.node);
+    const [sx, sy, vis] = g.screenOf(at.x, at.y, at.z, true);
+    g.hud.plate('picked', staysOnSpot(t.kind) ? this.spotLabel(t.node) : this.label(at, false));
+    g.hud.placePlate('picked', sx, sy, vis, { dist: d });
+  }
+
+  /** The guild master can take a point away, and land streams out, while its text is up. */
+  stillThere({ kind, node }) {
+    const w = this.game.world;
+    if (staysOnSpot(kind)) return this.spotHere(node) && w.fishSpots.includes(node);
+    if (kind === 'chop' && this.isWorldTree(node)) return true;
+    return (w[{ mine: 'rockNodes', chop: 'treeNodes', shear: 'sheepNodes' }[kind]] || []).includes(node);
   }
 
   spotLabel(s) {
@@ -253,24 +284,25 @@ export class Gathering {
     return `${s.title}<small>${spotInfo(line, { ready: s.ready !== false, reach: this.spotReach(s) !== null })}</small>`;
   }
 
-  label(t) {
+  /** The text over a target. `reach` is false for one the hunter clicked from too far off to work. */
+  label(t, reach = true) {
     const pr = this.game.progress;
     if (t.kind === 'mine') {
       const r = ROCKS[t.node.type];
       const ok = pr.level('mining') >= r.level;
       if (!bestPickaxe(pr)) return `${r.name}<small>Needs a pickaxe</small>`;
-      return `${r.name}<small>${ok ? `F · mine ${t.node.type}` : `Needs Mining Lv ${r.level}`}</small>`;
+      return `${r.name}<small>${ok ? workLine('mine', t.node, reach) : `Needs Mining Lv ${r.level}`}</small>`;
     }
     if (t.kind === 'chop') {
       const tree = TREES[t.node.type];
       const ok = pr.level('woodcutting') >= tree.level;
       if (!bestHatchet(pr)) return `${tree.name} tree<small>Needs a hatchet</small>`;
-      return `${tree.name} tree<small>${ok ? 'F · chop' : `Needs Woodcutting Lv ${tree.level}`}</small>`;
+      return `${tree.name} tree<small>${ok ? workLine('chop', t.node, reach) : `Needs Woodcutting Lv ${tree.level}`}</small>`;
     }
     if (t.kind === 'shear') {
       const sheep = SHEEP[t.node.type];
       if (!this.hasShears()) return `${sheep.name}<small>Needs shears</small>`;
-      return `${sheep.name}<small>${pr.level('weaving') >= sheep.level ? 'F · shear' : `Needs Weaving Lv ${sheep.level}`}</small>`;
+      return `${sheep.name}<small>${pr.level('weaving') >= sheep.level ? workLine('shear', t.node, reach) : `Needs Weaving Lv ${sheep.level}`}</small>`;
     }
     if (t.kind === 'fire') return 'Campfire<small>F · cook</small>';
     return this.spotLabel(t.node);
@@ -432,8 +464,8 @@ export class Gathering {
       g.hud.toast(bestHatchet(g.progress) ? 'Whispering Wood — press F to chop. Light the logs from your inventory.' : NEED_HATCHET, 3200);
     }
 
-    this.updateSpotShown();
-    // A fishing hole in reach can be fished, but shows its text only once clicked (updateSpotShown).
+    this.updatePicked();
+    // A fishing hole in reach can be fished, but shows its text only once clicked (updatePicked).
     if (this.near && !this.session && !staysOnSpot(this.near.kind)) {
       const t = this.near;
       const [sx, sy, vis] = g.screenOf(t.x, t.y, t.z, true);
