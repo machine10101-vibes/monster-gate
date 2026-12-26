@@ -49,10 +49,10 @@ export class Joiner extends Cutter {
     this.frame = null;
   }
 
-  /** What the pieces after this are made of; `of()` goes back to telling it from their colour. */
+  /** What the pieces after this are made of and which way its grain runs (an axis' name or a direction); `of()` goes back to telling it from their colour. */
   of(stuff = null, grain = null) {
     this.stuff = stuff;
-    this.grain = grain;
+    this.grain = grain && axisOf(grain);
     return this;
   }
 
@@ -213,13 +213,13 @@ export class Joiner extends Cutter {
   /* ------------------------------ timbers and blocks ------------------------------ */
 
   /** Eight corners: 0-3 round the near end, 4-7 round the far end, in the same turn. `skip` leaves faces out (n f a b c d). */
-  hexa(P, color, { skip = '', end = null, rims = [1, 1, 1, 1] } = {}) {
+  hexa(P, color, { skip = '', end = null, rims = [1, 1, 1, 1], stuff = this.stuff } = {}) {
     const O = P.reduce((s, p) => go(s, p, 0.125), [0, 0, 0]);
     const f = (q, c, name) => {
       if (skip.includes(name)) return;
       const pts = q.map((k) => P[k]);
       const m = pts.reduce((s, p) => go(s, p, 0.25), [0, 0, 0]);
-      this.face(pts, sub(m, O), c, { rims });
+      this.face(pts, sub(m, O), c, { rims, stuff });
     };
     f([0, 1, 5, 4], color, 'a');
     f([1, 2, 6, 5], color, 'b');
@@ -291,7 +291,7 @@ export class Joiner extends Cutter {
   turn(o, axis, profile, { sides = 12, color = 0x8a5a30, stuff = this.stuff, staves = false, smooth = true, spin = 0, grain = 'round', from = 0, to = 1, inside = false, squash = 1, vary = staves } = {}) {
     this.next();
     const f = axisOf(axis);
-    const [u, v] = f === Y ? [X, Z] : across(f);
+    const [u, v] = f[1] === 1 ? [X, Z] : across(f);
     const n = profile.length;
     const full = to - from >= 0.999;
     const at = (r, y, j) => {

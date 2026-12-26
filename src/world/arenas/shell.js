@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { VoxelModel, hash2, hash3, mix, shade } from '../../engine/voxel.js';
+import { VoxelModel, hash2, shade } from '../../engine/voxel.js';
 import { toonMaterial } from '../../engine/materials.js';
 import { archHalf } from '../keepKit.js';
 import { ARENA_CENTRE } from '../../data/arenas.js';
 import { partsOf } from './carve.js';
+import { fan, flagstaff, ghost, handPennant } from './folk.js';
 import { sheet } from './paint.js';
 import { lordPennant, PENNANT, teamPennant } from './walls.js';
 
@@ -246,51 +247,6 @@ function shades(T, group) {
 
 /* ---------------------------------------------------- the crowd ---------------------------------------------------- */
 
-/** One of the crowd, a metre and a half tall: sitting forward, arms thrown up, or one hand high with a pennant in it. */
-function fan([robe, skin, hat, sash, style = 'hair'], pose) {
-  const M = new VoxelModel(11, 17, 7);
-  const c = (col, k = 1) => shade(col, k);
-  M.box(3, 0, 1, 8, 4, 6, (x, y) => c(robe, y ? 0.82 : 0.66));
-  M.box(3, 4, 2, 8, 8, 5, (x, y, z) => c(robe, z === 2 && x === 5 ? 0.8 : y === 7 ? 1.1 : 1));
-  if (sash) { M.box(3, 4, 1, 8, 5, 5, c(sash)); for (let k = 0; k < 4; k++) M.set(3 + k, 7 - k, 2, c(sash, 0.95)); }
-  M.box(4, 8, 2, 7, 11, 5, skin);
-  M.set(5, 9, 1, c(skin, 0.86));
-  for (const x of [4, 6]) M.set(x, 10, 2, 0x1c1614);
-  M.set(5, 8, 2, c(skin, pose ? 0.42 : 0.7));
-  const top = hat ?? c(skin, 0.94);
-  M.box(4, 11, 2, 7, 12, 5, top);
-  if (hat) {
-    M.box(4, 8, 5, 7, 12, 6, c(hat, 0.86));
-    if (style === 'hair') for (const x of [3, 7]) M.box(x, 9, 3, x + 1, 12, 6, c(hat, 0.92));
-    if (style === 'hood') { for (const x of [3, 7]) M.box(x, 8, 2, x + 1, 12, 6, c(hat, 0.9)); M.box(4, 12, 3, 7, 13, 6, hat); }
-    if (style === 'brim') { M.box(2, 11, 1, 9, 12, 7, c(hat, 0.9)); M.box(4, 12, 2, 7, 14, 5, hat); M.set(7, 13, 3, 0xf0e8d0); }
-    if (style === 'helm') { M.box(3, 10, 2, 8, 12, 6, hat); M.box(4, 12, 2, 7, 13, 6, c(hat, 1.1)); M.box(5, 13, 1, 6, 15, 6, sash ?? 0xc23b30); }
-  }
-  const arm = (x, up) => {
-    if (up) { M.box(x, 6, 2, x + 1, 11, 4, c(robe, 0.92)); M.box(x, 11, 2, x + 1, 13, 4, skin); } else { M.box(x, 4, 2, x + 1, 8, 4, c(robe, 0.92)); M.box(x, 3, 0, x + 1, 5, 3, c(robe, 0.86)); M.set(x, 4, 0, skin); }
-  };
-  arm(2, pose === 1);
-  arm(8, pose > 0);
-  return partsOf(M, 0.13, 5.5, 0, 3.5, 6);
-}
-
-/** One of the dead, come to watch: a hood with a light in it, a shroud that goes to rags and then to nothing. */
-function ghost([shroud, light], pose) {
-  const M = new VoxelModel(11, 15, 7);
-  for (let y = 0; y < 9; y++) for (let x = 0; x < 11; x++) for (let z = 0; z < 7; z++) {
-    const r = 3.6 - y * 0.16;
-    if (Math.hypot(x - 5, (z - 3) * 1.3) > r || (y < 3 && hash3(x, 0, z, 6) * 4 > y + 1)) continue;
-    M.set(x, y, z, mix(shroud, light, Math.floor(y / 3) * 0.21));
-  }
-  M.box(3, 9, 1, 8, 13, 6, mix(shroud, light, 0.62));
-  M.box(4, 13, 2, 7, 14, 6, mix(shroud, light, 0.8));
-  M.box(4, 9, 1, 7, 12, 2, 0x04140f);
-  for (const x of [4, 6]) M.set(x, 11, 1, 0xf0fff8);
-  if (pose) M.set(5, 9, 1, 0xf0fff8);
-  for (const x of [1, 9]) M.box(x, pose ? 7 : 4, 1, x + 1, pose ? 12 : 8, 4, mix(shroud, light, pose ? 0.7 : 0.4));
-  return partsOf(M, 0.135, 5.5, -1, 3.5, 6);
-}
-
 /** Hands in the air when somebody goes down: `cheer` runs from 0 to 1. */
 function rouse(material, time, cheer, key) {
   const before = material.onBeforeCompile;
@@ -361,11 +317,8 @@ export function buildCrowd(T, group, time, cheer, cut = null) {
   }
   if (waving.length) {
     // Pennants in the colours of whichever gate is nearer, or the house's own half way between.
-    const flag = new VoxelModel(9, 14, 1);
-    flag.box(0, 0, 0, 1, 14, 1, 0x8a6a48);
-    for (let y = 8; y < 14; y++) for (let x = 1; x < 9 - Math.abs(y - 10.5) * 1.2; x++) flag.set(x, y, 0, x === 1 ? 0xdcdcdc : 0xffffff);
-    const [{ geo }] = partsOf(flag, 0.1, 0.5, 0, 0.5, 4);
-    const mesh = new THREE.InstancedMesh(geo.translate(0.42, 1.36, -0.05), mat, waving.length);
+    const [{ geo }] = handPennant();
+    const mesh = new THREE.InstancedMesh(geo.translate(0.42, 1.2, -0.08), mat, waving.length);
     waving.forEach((at, i) => { seat(mesh, i, at); mesh.setColorAt(i, tint.setHex(Math.abs(at[5]) < 0.3 ? shade(T.cloth, 1.5) : TEAM_CLOTH[at[5] > 0 ? 0 : 1][2])); });
     show(mesh);
   }
@@ -388,7 +341,7 @@ export function buildFlags(T, group, time, cut = null) {
   transformed.y += sin(position.x * 1.7 - uFlagTime * 3.7 + ph) * 0.12 * far - far * far * 0.18; }
 #endif`);
   };
-  const poles = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 4.4, 0.14), toonMaterial({ color: T.pole ?? 0x5a4632 }), SIDES);
+  const poles = new THREE.InstancedMesh(flagstaff(T.pole ?? 0x5a4632)[0].geo, toonMaterial({ vertexColors: true }), SIDES);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const one = new THREE.Vector3(1, 1, 1);
@@ -396,7 +349,7 @@ export function buildFlags(T, group, time, cut = null) {
   for (let k = 0; k < SIDES; k++) {
     const at = jointAt(k, (LAST + 7) * PV);
     const y = ARENA_CENTRE.y + T.towerTop * PV;
-    poles.setMatrixAt(k, m.compose(new THREE.Vector3(at.x, y + 2.2, at.z), q.identity(), one));
+    poles.setMatrixAt(k, m.compose(new THREE.Vector3(at.x, y, at.z), q.identity(), one));
     const crimson = Math.cos(at.a);
     flown[Math.abs(crimson) < 0.3 ? 2 : crimson > 0 ? 0 : 1].push(m.clone().compose(new THREE.Vector3(at.x + 0.05, y + 3.5, at.z), q.setFromAxisAngle(Y, 0.5 + (hash2(k, 1, 3) - 0.5) * 0.3), one));
   }

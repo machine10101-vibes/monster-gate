@@ -19,13 +19,18 @@ light. Passes 1-3 (plants, rocks, ground and water) are in earlier entries of th
   walls, towers, gatehouse, keep, fountain and statue. They stand on the same ground and keep the same obstacles.
   `falenstineKit.js`, `falenstineWalls.js` and `dwarfKit.js` hold the stonework they share with the towns. What the throne
   halls and arenas still cut in voxels stays in `holyCastle.js` and `demonFortress.js`.
+- `src/world/arenas/`: all 23 set pieces of the five coliseums rebuilt (`pieces/*.js`, with `pieceKit.js`), each to the same
+  measure as the obstacle it stands for; the crowd, the dead of Gravehollow, their pennants and the flagstaffs
+  (`folk.js`); the coffin, stones, roses, embers, candles, ferns and trees (`litter.js`). A seat in the crowd takes about
+  390 triangles, a set piece a third of what it did.
 
 ## Checks
 
 - 2026-12-26, stage 1 (village and orc camp): build pass, smoke pass, 80 related tests pass, 0 fail.
 - 2026-12-26, stage 2 (vale and war gear): build pass, smoke pass, 46 related tests pass, 0 fail.
-- 2026-12-26, stage 3 (castles): build pass, smoke pass, 65 related tests pass, 0 fail. The whole suite, the browser core
-  loop and an in-game look are still to run for this pass.
+- 2026-12-26, stage 3 (castles): build pass, smoke pass, 65 related tests pass, 0 fail.
+- 2026-12-26, stage 4 (arenas): build pass, smoke pass, 108 related tests pass, 0 fail, on the exact tree committed. All
+  five coliseums looked over in the running game. The whole suite and the browser core loop are still to run for this pass.
 
 ## Failures
 
@@ -40,3 +45,15 @@ light. Passes 1-3 (plants, rocks, ground and water) are in earlier entries of th
 - 2026-12-26, task pass 4, iteration 1. Approach: the same tests. Error: `kiln false solid: 180 faces are lit from behind`.
   Root cause: the stones of a round wall that draws in kept the depth of its foot, so their sides crossed over. Retry: take
   the depth at each height. Outcome: fixed.
+- 2026-12-26 07:00 UTC, task pass 4, iteration 2. Approach: every arena piece put through `tests/joinery.test.js`. Error:
+  `anvil solid 0: aSkin holds a number that is none`. Root cause: `of(stuff, 'x')` kept the axis' name where a direction was
+  needed. Retry: `of()` turns the name into a direction. Outcome: fixed, tested.
+- 2026-12-26 07:00 UTC, task pass 4, iteration 2. Approach: `tests/arena-carving.test.js` on the new pieces. Errors: `grand's
+  rack fills 72% of its ground`, `gravehollow's deadtree reaches 0.63 m past its own edge`. Root cause: feet of the rack too
+  short, a lantern hung too far out. Retry: longer feet, lanterns nearer the bole. Outcome: fixed.
+- 2026-12-26 07:05 UTC, task pass 4, iteration 2. Approach: uneven round shapes turned about an axis given as a list. Error:
+  none thrown; skulls came out wide instead of deep. Root cause: `turn()` compared the axis by identity, so width and depth
+  changed places. Retry: compare by value. Outcome: fixed.
+
+Improvement proposed (needs approval before any rule changes): three of these failures were a number that is none in a skin.
+Put every new builder through `sound()` in `tests/joinery.test.js` before the first picture of it is taken.

@@ -1,12 +1,13 @@
 import * as THREE from 'three';
-import { VoxelModel, hash2, hash3, jitter } from '../../engine/voxel.js';
+import { hash2 } from '../../engine/voxel.js';
 import { ARENA_CENTRE } from '../../data/arenas.js';
+import { buildIceFloe } from '../arcticModels.js';
 import { fireField, haloField, lightShafts, lin, mistSheet, moteField, NOISE_GLSL, poolSheet, smokeField } from '../denCraft.js';
-import { clump, tube } from '../jungleModels.js';
 import { buildFittings } from './fittings.js';
 import { nearest, paintFloor, PIT_DEEP, pitWalls } from './floor.js';
 import { LAMP_TOP } from './lamps.js';
-import { buildPiece, ICE, partsOf, SLATE, SUNK } from './pieces.js';
+import { candles, canopy, coffin, ember, pebble, rose, undergrowth } from './litter.js';
+import { buildPiece, SUNK } from './pieces.js';
 import { paintSkyline, SKYLINE } from './skyline.js';
 import { buildShrines } from './shrine.js';
 import { bayAt, BAYS, buildCrowd, buildFlags, buildStands, jointAt, SIDES } from './shell.js';
@@ -50,36 +51,14 @@ function waterPane(o, { deep, pale, glint, name }, time) {
   return m;
 }
 
-/** What lies in an open grave: a coffin with its lid pushed off from inside. */
-function coffin() {
-  const M = new VoxelModel(16, 12, 25);
-  const wood = (x, y, z) => jitter([0x4a3324, 0x3c291d, 0x57402e][(x >> 1) % 3], 0.05, hash3(x, y, z, 3));
-  M.box(0, 0, 0, 16, 1, 25, (x, y, z) => jitter(0x3a2c22, 0.12, hash3(x, y, z, 4)));
-  const half = (z) => (z < 7 ? 2.6 + z * 0.32 : 4.8 - (z - 7) * 0.11);
-  for (let z = 1; z < 22; z++) for (let x = 0; x < 16; x++) {
-    const d = Math.abs(x + 0.5 - 7);
-    if (d > half(z)) continue;
-    const rim = d > half(z) - 1.1 || z === 1 || z === 21;
-    if (rim) M.box(x, 1, z, x + 1, 5, z + 1, wood);
-    else M.box(x, 1, z, x + 1, 2, z + 1, 0x6affc4, true);
-  }
-  for (let z = 3; z < 23; z++) for (let x = 0; x < 9; x++) if (Math.abs(x + 0.5 - 4.5) <= half(z - 2) - 0.4) M.set(x + 7 + (z >> 3), 5 + (x > 4 ? 0 : 1), z, wood(x, 9, z));
-  M.box(12, 6, 8, 13, 7, 14, SLATE[4]);
-  M.box(11, 6, 10, 15, 7, 11, SLATE[4]);
-  return partsOf(M, 0.16, 8, 0, 12.5);
-}
-
 /** Pack ice adrift in the open water. */
 function floes(o, group, mats) {
-  const pal = [ICE[3], 0xf4fbff, 0xe0f2fc];
   for (let k = 0; k < 5; k++) {
     const a = (k / 5) * TAU + o.x;
-    const M = new VoxelModel(9, 3, 9);
-    const r = 2.2 + hash2(k, Math.round(o.x), 7) * 2;
-    for (let z = 0; z < 9; z++) for (let x = 0; x < 9; x++) if (Math.hypot(x - 4, (z - 4) * 1.2) < r + hash2(x, z, k) * 0.9) { M.set(x, 0, z, ICE[0]); M.set(x, 1, z, jitter(pal[(x + z) % 3], 0.03, hash2(x, z, 8))); }
-    for (const p of partsOf(M, 0.14)) {
+    const far = o.r * (0.45 + (k % 2) * 0.28);
+    for (const p of buildIceFloe(k + Math.round(o.x) + 20, 2.8 + hash2(k, Math.round(o.x), 7) * 1.9)) {
       const m = new THREE.Mesh(p.geo, mats.solid);
-      m.position.set(CX + o.x + Math.cos(a) * o.r * (0.45 + (k % 2) * 0.28), FLOOR - 0.33, CZ + o.z + Math.sin(a) * o.r * (0.45 + (k % 2) * 0.28));
+      m.position.set(CX + o.x + Math.cos(a) * far, FLOOR - PIT_DEEP.icewater, CZ + o.z + Math.sin(a) * far);
       m.rotation.y = a * 1.7;
       group.add(m);
     }
@@ -164,46 +143,6 @@ function rimSpots(n, seed, keepGate = 3.4, r = 19.35) {
   return out;
 }
 
-const pebble = (pal, seed) => {
-  const M = new VoxelModel(6, 3, 6);
-  for (let z = 0; z < 6; z++) for (let x = 0; x < 6; x++) for (let y = 0; y < 3; y++) if (Math.hypot(x - 2.5, y * 1.6, z - 2.5) < 1.6 + hash3(x, y, z, seed) * 1.2) M.set(x, y, z, jitter(pal[(x + z + seed) % pal.length], 0.06, hash3(x, y, z, seed)));
-  return partsOf(M, 0.1);
-};
-
-/** A big old tree seen over the top of the stands: a stout bole and heaped leaves. */
-function canopy(seed) {
-  const M = new VoxelModel(24, 32, 24);
-  const bark = (x, y, z) => jitter(0x5c4430, 0.1, hash3(x, y >> 1, z, seed));
-  tube(M, [12, 0, 12], [12 + seed * 0.7, 10, 11], [11, 21, 12 + seed * 0.7], 2.2, 1.2, bark);
-  const pal = [[0x1f5f34, 0x2c7a3c, 0x44984a, 0x74b84e], [0x1c5a44, 0x267454, 0x3a9464, 0x62b474], [0x33672c, 0x4a8434, 0x6ca03e, 0x9cc452]][seed % 3];
-  for (let k = 0; k < 6; k++) {
-    const a = k * 1.05 + seed;
-    clump(M, 12 + Math.cos(a) * (k ? 5.3 : 0), 21.7 + (k % 3) * 2.5, 12 + Math.sin(a) * (k ? 5.3 : 0), 6, 3.9, 6, pal, seed * 10 + k, 0.35);
-  }
-  return partsOf(M, 0.48, 12, 0, 12, 14);
-}
-
-/** A fern: fronds arching out of one root, light at their tips. */
-function fern(seed, wide = 0) {
-  const n = 26;
-  const M = new VoxelModel(n, 14, n);
-  const pal = seed % 2 ? [0x2b7d3a, 0x3d9845, 0x6cba50] : [0x1f6c42, 0x2f8a50, 0x58b060];
-  const fronds = wide ? 6 : 9;
-  for (let k = 0; k < fronds; k++) {
-    const a = (k / fronds) * TAU + seed;
-    const long = 8 + hash2(k, 1, seed) * 4;
-    for (let q = 0; q < long; q++) {
-      const t = q / long;
-      const x = n / 2 + Math.cos(a) * q;
-      const z = n / 2 + Math.sin(a) * q;
-      const y = Math.sin(t * 2.5) * (wide ? 9 : 6.5);
-      const half = wide ? Math.sin(Math.min(1, t * 1.15) * Math.PI) * 2.1 : q % 2 ? (1 - t) * 2.6 : 0.4;
-      for (let w = -Math.round(half); w <= Math.round(half); w++) M.set(Math.round(x - Math.sin(a) * w), Math.round(y - Math.abs(w) * 0.3), Math.round(z + Math.cos(a) * w), w === 0 && wide ? pal[2] : pal[Math.min(2, Math.floor(t * 2.6 + (Math.abs(w) > 1 ? 0.5 : 0)))]);
-    }
-  }
-  return partsOf(M, 0.09, n / 2, 0, n / 2, 4);
-}
-
 function dressing(arena, T, group, world, ground, mats = world.mats) {
   const J = world.models?.jungle;
   const A = world.models?.arctic;
@@ -225,18 +164,10 @@ function dressing(arena, T, group, world, ground, mats = world.mats) {
   if (arena.id === 'grand') {
     sets.push(...spread([pebble([0xd8bd86, 0xb8945c, 0xe6d2a4], 1), pebble([0xc4a468, 0x9a7c4c], 2)], [...free(46, 201, 0.4), ...rimSpots(40, 202)]));
     // Roses thrown down for the last champion.
-    const rose = new VoxelModel(5, 2, 5);
-    for (const [x, z] of [[2, 1], [1, 2], [2, 2], [3, 2], [2, 3]]) rose.set(x, 0, z, 0xd8324a);
-    rose.set(2, 1, 2, 0xff5a70);
-    rose.set(4, 0, 4, 0x3f8a3a);
-    sets.push(...spread([partsOf(rose, 0.08)], free(30, 203, 0.3, 2.4, 6)));
+    sets.push(...spread([rose()], free(30, 203, 0.3, 2.4, 6), 0.8));
   } else if (arena.id === 'crucible') {
     sets.push(...spread([pebble([0x4a444c, 0x2c2930], 3), pebble([0x38343c, 0x5a545e], 4)], [...free(52, 211, 0.5, 9), ...rimSpots(46, 212)], 1.2));
-    const ember = new VoxelModel(3, 1, 3);
-    ember.set(1, 0, 1, 0xffb236, true);
-    ember.set(0, 0, 1, 0xff6a1a, true);
-    ember.set(1, 0, 2, 0xff4a14, true);
-    sets.push(...spread([partsOf(ember, 0.07)], free(60, 213, 0.2, 8.2, 13)));
+    sets.push(...spread([ember()], free(60, 213, 0.2, 8.2, 13)));
     if (Vc?.rocks) sets.push(...spread(Vc.rocks, rimSpots(16, 214), 0.32));
   } else if (arena.id === 'frostfang') {
     if (A) {
@@ -246,9 +177,9 @@ function dressing(arena, T, group, world, ground, mats = world.mats) {
     }
     sets.push(...spread([pebble([0xf4fbff, 0xd8ecf8], 5)], free(40, 223, 0.4), 0.9));
   } else if (arena.id === 'verdant' && J) {
-    const ferns = [fern(1), fern(2), fern(3)];
+    const ferns = [undergrowth(1), undergrowth(2), undergrowth(3)];
     sets.push(...spread(ferns, rimSpots(64, 231, 3.6, 19.45), 1.05));
-    sets.push(...spread([fern(4, 1), fern(5, 1)], rimSpots(26, 232, 4, 19.6), 1.25));
+    sets.push(...spread([undergrowth(4, true), undergrowth(5, true)], rimSpots(26, 232, 4, 19.6), 1.25));
     sets.push(...spread([...(J.orchids || []), ...(J.heliconia || [])], rimSpots(18, 233, 4, 19.4), 0.5));
     // Growth at the foot of the walls and the tree, where nobody can stand anyway.
     const foot = [];
@@ -271,9 +202,7 @@ function dressing(arena, T, group, world, ground, mats = world.mats) {
   } else if (arena.id === 'gravehollow') {
     if (Vc?.skulls) sets.push(...spread(Vc.skulls, rimSpots(16, 241, 4), 0.5));
     sets.push(...spread([pebble([0x5a5868, 0x44424f], 6)], [...free(40, 242, 0.4), ...rimSpots(24, 243)]));
-    const candle = new VoxelModel(5, 5, 4);
-    for (const [x, z, h] of [[0, 1, 2], [2, 0, 4], [4, 2, 1], [2, 3, 1]]) { candle.box(x, 0, z, x + 1, h, z + 1, 0xe8dcc0); candle.set(x, h, z, 0x9affdc, true); }
-    sets.push(...spread([partsOf(candle, 0.11)], rimSpots(34, 244, 3.4, 19.25)));
+    sets.push(...spread([candles()], rimSpots(34, 244, 3.4, 19.25)));
   }
   scatter(group, mats, sets);
 }

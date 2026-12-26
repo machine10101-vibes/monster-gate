@@ -149,3 +149,17 @@ test('the war gear and the vale of battle are whole for both sides and both weat
     for (const p of parts) sound(p.geo, `${name} ${p.kind}`, p.kind === 'solid', /^(tuft|pine|rock)/.test(name));
   }
 });
+
+test('every set piece of the coliseums is whole, lit from outside and the same for every player', async () => {
+  const { ARENAS } = await import('../src/data/arenas.js');
+  const { buildPiece, SUNK } = await import('../src/world/arenas/pieces.js');
+  for (const a of ARENAS) a.obstacles.forEach((o, k) => {
+    if (SUNK.includes(o.piece)) return;
+    const [made, twin] = [0, 1].map(() => buildPiece(o, 1 + (k >> 1)));
+    made.forEach((p, i) => {
+      // The crown of the old tree is leaves, which take the sky's light on both sides, and carries no skin.
+      sound(p.geo, `${o.piece} ${p.kind} ${i}`, p.kind === 'solid' && !(o.piece === 'oldtree' && i > 1), ['oldtree', 'ruinwall', 'boulder', 'log', 'idol'].includes(o.piece));
+      assert.deepEqual(p.geo.attributes.position.array, twin[i].geo.attributes.position.array, `${o.piece} is not the same twice`);
+    });
+  });
+});
