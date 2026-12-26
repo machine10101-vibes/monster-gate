@@ -5,13 +5,15 @@
  */
 import { GAUNTLET_BOUTS, normalizeGauntlet } from './gauntlet.js';
 import { normalizeCup } from './cup.js';
+import { LESSONS, normalizeLessons } from './lessons.js';
 import { normalizePvpLog } from './pvpLog.js';
 import { FIELD_TITLES, titleById as fieldTitle } from './battlefield.js';
 
 const HALF = GAUNTLET_BOUTS / 2;
 
-/** `so` is how far along they are and `of` how far it is, from { gauntlet, log, cup, wins }. */
+/** `so` is how far along they are and `of` how far it is, from { gauntlet, log, cup, lessons, wins }. */
 export const COLISEUM_TITLES = [
+  { id: 'wellschooled', name: 'the Well-Schooled', line: "Learn all of Ulfgar's lessons.", of: LESSONS.length, so: (r) => r.lessons.done.length },
   { id: 'sandtested', name: 'the Sand-Tested', line: 'Win five bouts of the Gauntlet in one run.', of: HALF, so: (r) => r.gauntlet.top },
   { id: 'gauntletbreaker', name: 'Gauntlet-Breaker', line: 'Beat all ten champions in one run.', of: 1, so: (r) => r.gauntlet.clears },
   { id: 'unrelenting', name: 'the Unrelenting', line: 'Beat all ten in three different weeks.', of: 3, so: (r) => r.gauntlet.clears },
@@ -24,8 +26,8 @@ export const coliseumTitle = (id) => COLISEUM_TITLES.find((t) => t.id === id) ||
 /** A title of either kind. */
 export const pvpTitle = (id) => fieldTitle(id) || coliseumTitle(id);
 
-/** What titles are read off, from a saved PvP record ({ wins, log, gauntlet, cup }). */
-export const titleRecord = (pvp) => ({ gauntlet: normalizeGauntlet(pvp?.gauntlet), log: normalizePvpLog(pvp?.log), cup: normalizeCup(pvp?.cup), wins: Math.max(0, Number(pvp?.wins) || 0) });
+/** What titles are read off, from a saved PvP record ({ wins, log, gauntlet, cup, lessons }). */
+export const titleRecord = (pvp) => ({ gauntlet: normalizeGauntlet(pvp?.gauntlet), log: normalizePvpLog(pvp?.log), cup: normalizeCup(pvp?.cup), lessons: normalizeLessons(pvp?.lessons), wins: Math.max(0, Number(pvp?.wins) || 0) });
 /** How a hunter stands with every Colosseum title: [{ id, name, line, so, of, open }]. */
 export const coliseumTitles = (pvp) => {
   const r = titleRecord(pvp);

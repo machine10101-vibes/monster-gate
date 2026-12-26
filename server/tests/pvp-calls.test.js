@@ -129,6 +129,8 @@ test('hunters who are free hear that somebody is waiting, without a name, and no
   const w = hall({ names: ['ann', 'bea', 'cal', 'dan', 'eve'] });
   w.pvp.calls.prefs(w.p('cal'), { calls: false });
   w.p('dan').riftRunId = 'r1';
+  // One who waits for hunters, however long it takes: with champions in the empty places nobody waits as long as this.
+  w.pvp.calls.prefs(w.p('ann'), { fill: false });
   w.pvp.enqueue(w.p('ann'), '2v2');
   assert.deepEqual(['ann', 'bea', 'cal', 'dan', 'eve'].map((id) => w.got(id, 'pvp_call').length), [0, 1, 0, 0, 1]);
   const { to, type, ...call } = w.last('bea', 'pvp_call');

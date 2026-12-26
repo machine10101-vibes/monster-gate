@@ -185,6 +185,7 @@ import { monsterAudible, shakeFalloff } from './engine/shakeFalloff.js';
 import { noteLoot } from './ui/lootFeed.js';
 import { hideLootWindow, lootWindowTarget, refreshLootWindow, showLootWindow } from './ui/lootWindow.js';
 import { Targeting } from './systems/targeting.js';
+import { dropGhostClick, placeUnderRay, pressWorld } from './systems/tapTargets.js';
 import { tradeMessage } from './data/trade.js';
 import { mountTargetFrame } from './ui/targetFrame.js';
 import { armoredDamage, hitChance, splitWhole } from './data/combatStats.js';
@@ -468,7 +469,14 @@ class Game {
     // Clicking a monster, a townsperson or a hunter targets it (portrait and health bar beside the hunter's own).
     this.targeting = new Targeting(this);
     this.targetFrame = mountTargetFrame(this);
-    this.input.onPrimary = (x, y) => { if (this.started && !this.uiBlocking) this.targeting.clickSelect(x, y); };
+    // A click or a tap reaches everything that can be targeted or used (src/systems/tapTargets.js).
+    this.input.onPrimary = (x, y, tap = false) => {
+      this.spotClicked = false;
+      if (!this.started || this.uiBlocking) return;
+      const got = pressWorld(this, x, y, tap);
+      if (tap && this.uiBlocking) dropGhostClick();
+      this.spotClicked = !tap && got === 'fish';
+    };
     this.hud.layoutHud();
     this.syncPublishedBuild();
     this.watchPublishedBuild();
@@ -4125,7 +4133,7 @@ class Game {
     const near = this.started && !lootWindowTarget() && !this.uiBlocking ? this.nearestBody(BODY_RANGE - 1) : null;
     if (near) {
       const [sx, sy, vis] = this.screenOf(near.x, near.y + 1.4, near.z, true);
-      this.hud.plate('body', `Slain ${near.name}<small>right-click or F · loot</small>`);
+      this.hud.plate('body', `Slain ${near.name}<small>${this.input.touch ? 'tap' : 'right-click or F'} · loot</small>`);
       this.hud.placePlate('body', sx, sy, vis, { dist: Math.hypot(P.x - near.x, P.z - near.z) });
       this.bodyPlated = true;
     } else if (this.bodyPlated) {
@@ -5598,6 +5606,16 @@ class Game {
     return best;
   }
 
+  openWaygate() {
+    this.hud.openPanel('waygate', this);
+    this.hud.panelId = 'waygate';
+    this.audio.portal();
+  }
+
+  lootRift() {
+    lootRiftChest(this);
+  }
+
   tryTalk() {
     if (this.player?.dead) return;
     const w = this.world.waygate;
@@ -5616,7 +5634,7 @@ class Game {
     if (this.world.realm === 'rift') {
       const chest = this.world.rift?.chest;
       if (chest?.ready && !chest.looted && Math.hypot(p.x - chest.x, p.z - chest.z) < 2.4) {
-        lootRiftChest(this);
+        this.lootRift();
         return;
       }
       const r = this.world.rift;
@@ -5673,9 +5691,7 @@ class Game {
       return;
     }
     if (!this.talkNpc && w && wd < 3.6 && wd <= nd) {
-      this.hud.openPanel('waygate', this);
-      this.hud.panelId = 'waygate';
-      this.audio.portal();
+      this.openWaygate();
       return;
     }
     if (this.talkNpc) {
@@ -5927,7 +5943,7 @@ class Game {
   syncPvpRank() {
     const you = this.mmo?.you;
     if (you && you.pvp_rating != null && this.progress?.data) {
-      this.progress.data.pvp = { rating: Number(you.pvp_rating) || DEFAULT_PVP_RATING, wins: Number(you.pvp_wins) || 0, losses: Number(you.pvp_losses) || 0, log: you.pvp_log || this.progress.data.pvp?.log || null, field: you.pvp_field || this.progress.data.pvp?.field || null, gauntlet: you.pvp_gauntlet || this.progress.data.pvp?.gauntlet || null, cup: you.pvp_cup || this.progress.data.pvp?.cup || null };
+      this.progress.data.pvp = { rating: Number(you.pvp_rating) || DEFAULT_PVP_RATING, wins: Number(you.pvp_wins) || 0, losses: Number(you.pvp_losses) || 0, log: you.pvp_log || this.progress.data.pvp?.log || null, field: you.pvp_field || this.progress.data.pvp?.field || null, gauntlet: you.pvp_gauntlet || this.progress.data.pvp?.gauntlet || null, cup: you.pvp_cup || this.progress.data.pvp?.cup || null, lessons: you.pvp_lessons || this.progress.data.pvp?.lessons || null };
     }
     this.hud?.setRank?.(this.rankLetter);
   }
@@ -7146,6 +7162,15 @@ class Game {
     return this.useStation(this.pickStation());
   }
 
+  /** Left click on a stall, the Waygate, a rift chest or a campfire, when nothing is being fought. */
+  clickPlace() {
+    if (this.player?.dead || !this.started || !this.input.aim.has || this.input.touch || this.targeting.attackTarget()) return false;
+    const place = placeUnderRay(this, this.ray, 0);
+    if (!place || place.d > place.reach) return false;
+    place.use();
+    return true;
+  }
+
   /** Right click on a forge or an anvil. */
   rightClickStation(x, y) {
     if (!this.started || !this.player || this.player.dead || !this.camera) return false;
@@ -7281,10 +7306,16 @@ class Game {
       }
     }
     const autoLocked = !blocked && this.debug?.autoAttack && acquireAutoAttackTarget(this);
-    if (inp.take('attack') && !blocked) {
+    // A click that read a fishing hole is not a swing, unless the hunter is fighting something.
+    const readSpot = this.spotClicked && !this.targeting.attackTarget();
+    this.spotClicked = false;
+    if (readSpot) {
+      inp.take('attack');
+      inp.attackHeld = false;
+    } else if (inp.take('attack') && !blocked) {
       if (autoLocked) {
         /* Hostile lock holds: crates, portals, and the smithy cannot steal the swing. */
-      } else if (!this.clickStorage() && !this.clickPortal() && !this.clickSmithy() && !this.clickColosseumBoard()) {
+      } else if (!this.clickStorage() && !this.clickPortal() && !this.clickSmithy() && !this.clickColosseumBoard() && !this.clickPlace()) {
         this.doAttack();
         this.firstRun?.note('attack');
       }

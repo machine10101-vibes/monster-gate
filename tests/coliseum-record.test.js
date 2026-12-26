@@ -71,13 +71,13 @@ test('a challenge is answered once, and gone when it is taken back', () => {
 test('what a hunter wants to hear is kept, and all of it is on until they say otherwise', () => {
   const m = new Map();
   const store = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };
-  assert.deepEqual(readPvpPrefs(store), { calls: true, duels: true, watched: true });
-  assert.deepEqual(writePvpPref('calls', false, store), { calls: false, duels: true, watched: true });
-  assert.deepEqual(readPvpPrefs(store), { calls: false, duels: true, watched: true });
+  assert.deepEqual(readPvpPrefs(store), { calls: true, duels: true, watched: true, fill: true });
+  assert.deepEqual(writePvpPref('calls', false, store), { calls: false, duels: true, watched: true, fill: true });
+  assert.deepEqual(readPvpPrefs(store), { calls: false, duels: true, watched: true, fill: true });
   writePvpPref('calls', true, store);
-  assert.deepEqual(readPvpPrefs(store), { calls: true, duels: true, watched: true });
+  assert.deepEqual(readPvpPrefs(store), { calls: true, duels: true, watched: true, fill: true });
   const shut = { getItem() { throw new Error('no'); }, setItem() { throw new Error('no'); } };
-  assert.deepEqual(writePvpPref('duels', false, shut), { calls: true, duels: false, watched: true });
+  assert.deepEqual(writePvpPref('duels', false, shut), { calls: true, duels: false, watched: true, fill: true });
 });
 
 test('a duel is offered in the player menu only where World 1 holds them, and never to a guest', () => {

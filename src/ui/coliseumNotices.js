@@ -5,6 +5,7 @@ import { begunLine } from './coliseumWatch.js';
 import { className, clock, el, esc, mmss, put, text } from './coliseumBits.js';
 import { cupPill, cupSoonLine } from './coliseumCup.js';
 import { cupIcon } from './coliseumIcons.js';
+import { fillPill } from './coliseumFill.js';
 
 /** What a call to arms says: who is waiting, and for how many. */
 export function callLine({ mode, waiting, needed }) {
@@ -82,7 +83,7 @@ export function mountNotices(root, coliseum, press, boardOpen) {
       const onList = !!queue && !quiet && !boardOpen();
       pill.classList.toggle('on', onList);
       pill.querySelector('[data-practise]').hidden = practising || coliseum.level < PVP_LEVEL || !mmo.pvpPractice;
-      if (onList) text(pill.querySelector('[data-text]'), `Colosseum ${queue.mode} · ${Math.min(queue.waiting || queue.size, queue.needed)} of ${queue.needed} · ${mmss(t - queue.since)}`);
+      if (onList) text(pill.querySelector('[data-text]'), `Colosseum ${queue.mode} · ${Math.min(queue.waiting || queue.size, queue.needed)} of ${queue.needed} · ${mmss(t - queue.since)}${fillPill(queue, { practising }, t)}`);
       asked.classList.toggle('on', !!a && !quiet);
       if (a) text(asked.querySelector('[data-text]'), `Waiting for ${a.name} to answer · ${mmss(a.until - t)}`);
       if (c && t > c.until) coliseum.call = null;

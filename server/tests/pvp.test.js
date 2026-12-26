@@ -219,7 +219,7 @@ test('2v2 matchmaking pairs two full leader-created parties', async () => {
 });
 
 
-test('Colosseum declines a match offer cleanly for every queued fighter', async () => {
+test('one hunter declines a match offer, and the other keeps their place on the list', async () => {
   await withWorld(async (srv, connect) => {
     const a = await connect(), b = await connect();
     const aFrames = collect(a), bFrames = collect(b);
@@ -230,7 +230,9 @@ test('Colosseum declines a match offer cleanly for every queued fighter', async 
     await waitUntil(() => aFrames.some(m => m.type === 'pvp_match_found') && bFrames.some(m => m.type === 'pvp_match_found'));
     const offer = bFrames.find(m => m.type === 'pvp_match_found');
     b.send(JSON.stringify({ v: 1, type: 'pvp_confirm', proposal_id: offer.proposal_id, accept: false }));
-    await waitUntil(() => aFrames.some(m => m.type === 'pvp_queue' && m.status === 'cancelled') && bFrames.some(m => m.type === 'pvp_queue' && m.status === 'cancelled'));
+    await waitUntil(() => aFrames.some(m => m.type === 'pvp_queue' && /first in line/.test(m.message || '')) && bFrames.some(m => m.type === 'pvp_queue' && m.status === 'cancelled'));
+    assert.equal(aFrames.findLast(m => m.type === 'pvp_queue').status, 'queued');
+    assert.deepEqual(srv.world.pvp.queues.get('1v1').map(g => g.ids.length), [1]);
     assert.equal(srv.world.pvp.proposals.size, 0);
     assert.equal(srv.world.pvp.matches.size, 0);
   });

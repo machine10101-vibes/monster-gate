@@ -26,19 +26,24 @@ function archer(foe, arrows = 5) {
   return { log, player, item, mmo };
 }
 
-test('a Colosseum bow spends an arrow only after a legal shot', () => {
+test('a Colosseum bow shoots only what World 1 accepts, and never costs the archer an arrow of their own', () => {
   const none = archer({ id: 'foe', away: 30 });
   assert.equal(Player.prototype.tryAttack.call(none.player, none.item), false);
-  assert.deepEqual(none.log, [['told']], 'nobody in reach: nothing is sent and no arrow is spent');
+  assert.deepEqual(none.log, [['told']], 'nobody in reach: nothing is sent');
   const one = archer({ id: 'foe', away: 12 });
   assert.equal(Player.prototype.tryAttack.call(one.player, one.item), true);
-  assert.deepEqual(one.log, [['pvp_attack', 'foe'], ['arrow'], ['loosed']], 'the arrow is drawn after the arena accepts the shot');
+  assert.deepEqual(one.log, [['pvp_attack', 'foe'], ['loosed']], 'the arrow is not the archer\'s own');
   one.player.state = 'idle';
   assert.equal(Player.prototype.tryAttack.call(one.player, one.item), false);
-  assert.equal(one.log.length, 3, 'too soon after the last: nothing is sent and no arrow is spent');
+  assert.equal(one.log.length, 2, 'too soon after the last: nothing is sent');
   const out = archer({ id: 'foe', away: 12 }, 0);
-  assert.equal(Player.prototype.tryAttack.call(out.player, out.item), false);
-  assert.ok(!out.log.some(([k]) => k === 'pvp_attack'), 'an empty quiver asks World 1 for nothing');
+  assert.equal(Player.prototype.tryAttack.call(out.player, out.item), true);
+  assert.deepEqual(out.log, [['pvp_attack', 'foe'], ['loosed']], 'an empty quiver leaves nobody unarmed on the sand');
+  // Out in the world nothing has changed: no arrows, no shot.
+  const hunt = archer({ id: 'foe', away: 12 }, 0);
+  hunt.mmo.pvpMatchId = null;
+  assert.equal(Player.prototype.tryAttack.call(hunt.player, hunt.item), false);
+  assert.deepEqual(hunt.log, [['told']]);
 });
 
 test('Attack nearest uses bow range, and a later result does not move a hunter who already left', () => {

@@ -25,6 +25,7 @@ import { normalizeFieldRecord } from '../src/data/battlefield.js';
 import { normalizeGauntlet } from '../src/data/gauntlet.js';
 import { titleEarned } from '../src/data/pvpTitles.js';
 import { normalizeCup } from '../src/data/cup.js';
+import { normalizeLessons } from '../src/data/lessons.js';
 import { rollInstanceRelic } from '../src/data/instanceRelicLoot.js';
 import { GEAR_DROPS, MATERIALS, dropsOf, gearById } from '../src/data/catalog.js';
 import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, levelForXp, oreStrikeSucceeds } from '../src/data/gathering.js';
@@ -808,7 +809,7 @@ export class World {
       else if (msg.type === 'ground_drop') this.ground.drop(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'ground_take') this.ground.take(session, msg).catch((err) => this.actionError(session, err));
       else if (msg.type === 'pvp_queue') this.pvp.enqueue(session, String(msg.mode || '1v1'));
-      else if (msg.type === 'pvp_confirm') this.pvp.confirm(session, msg.proposal_id, msg.accept === true);
+      else if (msg.type === 'pvp_confirm') this.pvp.confirm(session, msg.proposal_id, msg.accept === true, msg.wait === true);
       else if (msg.type === 'pvp_cancel') this.pvp.cancel(session);
       else if (msg.type === 'pvp_attack') this.pvp.attack(session, msg.target_id);
       else if (msg.type === 'pvp_cast' || msg.type === 'pvp_pet') {
@@ -832,6 +833,8 @@ export class World {
       else if (msg.type === 'pvp_gauntlet') this.pvp.gauntlet.enter(session, { fresh: msg.fresh === true });
       // The Cup: a name put down or taken off, or the answer when it is called (server/pvpCup.js).
       else if (msg.type === 'pvp_cup') this.pvp.cup.ask(session, String(msg.do || ''));
+      // A lesson on the sand, or the next one (server/pvpLessons.js).
+      else if (msg.type === 'pvp_lesson') this.pvp.lessons.ask(session, msg);
       else if (msg.type === 'pvp_title') this.pvp.gauntlet.wear(session, msg.title ? String(msg.title) : null);
       else if (msg.type === 'pvp_standings') this.pvp.standings(session, msg.board).catch((err) => this.actionError(session, err));
       // Glassfall Vale, the battlefield (server/pvpField.js).
@@ -1062,6 +1065,7 @@ export class World {
       pvpField: normalizeFieldRecord(row?.state?.pvp?.field),
       pvpGauntlet: normalizeGauntlet(row?.state?.pvp?.gauntlet),
       pvpCup: normalizeCup(row?.state?.pvp?.cup),
+      pvpLessons: normalizeLessons(row?.state?.pvp?.lessons),
       pvpTitle: titleEarned(row?.state?.pvp?.gauntlet?.title, row?.state?.pvp) ? row.state.pvp.gauntlet.title : null,
       riftClearAt: Number(row?.state?.riftClearAt) || 0,
       movedAt: 0,
@@ -1096,7 +1100,7 @@ export class World {
       resumeToken: token,
       resumed: !!slot,
       you: { id: session.id, name: session.name, guest: false, user_id: ident.userId,
-        pvp_rating: session.pvpRating, pvp_wins: session.pvpWins, pvp_losses: session.pvpLosses, pvp_log: session.pvpLog, pvp_field: session.pvpField, pvp_gauntlet: session.pvpGauntlet, pvp_cup: session.pvpCup },
+        pvp_rating: session.pvpRating, pvp_wins: session.pvpWins, pvp_losses: session.pvpLosses, pvp_log: session.pvpLog, pvp_field: session.pvpField, pvp_gauntlet: session.pvpGauntlet, pvp_cup: session.pvpCup, pvp_lessons: session.pvpLessons },
       pose: { x: home.x, y: home.y, z: home.z, yaw: home.yaw, zone: home.zone },
       // The match they are still in: told of at once, after the snapshot (pvp_match_start).
       pvp_seat: seated ? session.pvpMatchId : null,
@@ -1109,6 +1113,9 @@ export class World {
       pvp_gauntlet: true,
       pvp_cup: true,
       pvp_craft: true,
+      pvp_lessons: true,
+      /** Champions take the places nobody signs up for, after a while (src/data/standIns.js). */
+      pvp_fill: true,
       pvp_watch: true,
       group_finder: true,
       pvp_seat_ms: this.pvp.seatMs,

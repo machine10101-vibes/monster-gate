@@ -2,6 +2,7 @@ import { GUARD, OPENING, WEAPON_WAYS } from '../data/arenaBlows.js';
 import { esc, put } from './coliseumBits.js';
 import { stateIcon } from './coliseumIcons.js';
 import { keyFor } from './firstRun.js';
+import { mountLessons } from './coliseumLessons.js';
 
 const pct = (n) => `${Math.round(n * 100)}%`;
 const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
@@ -44,12 +45,21 @@ export function howHtml({ way, keys }) {
   const row = (w) => `<li${w === way ? ' class="on"' : ''}><h5>${esc(w.name)}</h5><div>${bars(w)}</div><p>${esc(w.finisher)}.</p></li>`;
   const others = (list) => list.map(row).join('');
   return `<ol class="col-how">${howRules(keys).map((r) => `<li>${stateIcon(r.icon)}<div><b>${r.title}</b><p>${esc(r.line)}</p></div></li>`).join('')}</ol>
-    ${way ? `<section class="col-mine"><small>In your hand</small><h4>${esc(way.name)}</h4><div>${bars(way)}</div><p>${esc(way.finisher)}.${way.hits ? '' : ' It strikes in single shots and has no finisher.'}</p></section>` : ''}
+    ${way ? `<section class="col-mine"><small>In your hand</small><h4>${esc(way.name)}</h4><div>${bars(way)}</div><p>${esc(way.finisher)}.${way.hits ? '' : ` It strikes in single shots and has no finisher.${/bow/i.test(way.name) ? ' The Colosseum gives you the arrows: a match costs you none of your own.' : ''}`}</p></section>` : ''}
     <h4 class="col-sub">Blades and hammers</h4><ul class="col-ways">${others(all.filter((w) => w.hits))}</ul>
     <h4 class="col-sub">Bows and staves</h4><ul class="col-ways">${others(all.filter((w) => !w.hits))}</ul>`;
 }
 
-/** The board's page on how a fight goes, with the weapon the hunter holds first. */
-export function mountHow(page, coliseum) {
-  return { paint() { put(page, howHtml({ way: coliseum.combat.way(), keys: keysOf(coliseum.game) })); } };
+/** The board's page on how a fight goes: the lessons first, then the rules, with the weapon the hunter holds before the others. */
+export function mountHow(page, coliseum, press) {
+  page.innerHTML = '<section class="col-school"></section><div></div>';
+  const [school, rules] = page.children;
+  const lessons = mountLessons(school, coliseum, press);
+  return {
+    paint() {
+      school.hidden = !coliseum.mmo.pvpLessons;
+      if (!school.hidden) lessons.paint();
+      put(rules, howHtml({ way: coliseum.combat.way(), keys: keysOf(coliseum.game) }));
+    },
+  };
 }
