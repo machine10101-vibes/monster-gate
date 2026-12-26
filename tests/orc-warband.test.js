@@ -184,7 +184,7 @@ test('Casindora raiders share geometry and use the correct World 1 attacks', () 
       assert.equal(game.shots[0].kind, type === 'darkelfmage' ? 'moonbolt' : type === 'darkdwarfhunter' ? 'hunterbolt' : 'cannonball');
       assert.equal(game.shots[0].dmg, 0);
       if (type === 'darkelfmage') assert.ok(m.model.parts.orb);
-      else assert.ok(m.model.parts.gun.position.z < 0.12);
+      else assert.ok(m.model.parts.muzzle.parent === m.model.parts.gun);
     }
   }
 });
@@ -204,28 +204,5 @@ test('solo camp raiders land one blade hit or fire one damaging projectile per a
     assert.equal(m.state, 'recover');
     assert.deepEqual(hits, melee ? [STATS[type].dmg] : []);
     assert.deepEqual(game.shots.map(s => [s.kind, s.dmg]), melee ? [] : [[type === 'darkelfmage' ? 'moonbolt' : type === 'darkdwarfhunter' ? 'hunterbolt' : 'cannonball', STATS[type].dmg]]);
-  }
-});
-
-test('dark raiders use the articulated warband rig and carry their weapons on the right joints', () => {
-  for (const type of ['darkelfscout', 'darkelfrogue', 'darkdwarfcannoneer', 'darkdwarfhunter', 'darkelfmage', 'darkdwarfwarrior']) {
-    const { root, parts } = new Monster(screen(), type, 10, 10).model;
-    for (const side of ['L', 'R']) {
-      assert.equal(parts['elbow' + side].parent, parts['arm' + side]);
-      assert.equal(parts['knee' + side].parent, parts['leg' + side]);
-    }
-    assert.equal(parts.cloth.parent, parts.body.parent);
-    assert.ok(meshes(root).every(mesh => mesh.userData.sharedGeo));
-    if (type === 'darkelfmage' || type === 'darkdwarfwarrior') {
-      assert.equal(parts.hand.parent, parts.elbowR);
-      // The orb rides in the hand, which hangs from its own wrist.
-      if (type === 'darkelfmage') assert.ok(parts.orb.parent.parent === parts.elbowL && parts.orb.parent !== parts.elbowL);
-    } else if (type.startsWith('darkelf')) {
-      assert.ok(parts.elbowR.getObjectByName('dagger'));
-      assert.equal(!!parts.elbowL.getObjectByName('dagger'), type === 'darkelfrogue');
-    } else {
-      assert.equal(parts.muzzle.parent, parts.gun);
-      assert.ok(parts.muzzle.position.z > 0);
-    }
   }
 });

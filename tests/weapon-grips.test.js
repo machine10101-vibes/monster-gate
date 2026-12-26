@@ -4,11 +4,11 @@ import * as THREE from 'three';
 import { Monster, MONSTER_BUILDERS } from '../src/entities/monsters.js';
 
 // Every two-legged enemy that carries a weapon in its right hand, by how it holds it between blows.
-const BLADES = ['orcscout', 'darkelfscout', 'darkelfrogue'];
-const GUARDED = ['pirate', 'corsair', 'cursedpirate', 'drownedpirate', 'gunner', 'firstmate', 'pirateking', 'darkelfblade', 'shadowguard', 'darkprince',
+const BLADES = ['orcscout', 'darkelfscout', 'darkelfrogue', 'darkdwarfwarrior', 'yetiking'];
+const GUARDED = ['demonknight', 'holyknight', 'holythroneguard', 'keepwarden', 'pirate', 'corsair', 'cursedpirate', 'drownedpirate', 'gunner', 'firstmate', 'pirateking', 'darkelfblade', 'shadowguard', 'darkprince',
   'darkdwarfaxe', 'slagmaster', 'cyclopsbrute', 'cinderthrall', 'furnacewarden'];
 const SHOULDERED = ['blackrockking', 'cyclopsking', 'magmalord'];
-const STAVES = ['herdmaster', 'stoneseer', 'flamecaller'];
+const STAVES = ['herdmaster', 'stoneseer', 'flamecaller', 'holylightbearer'];
 
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
 const field = () => ({
@@ -23,7 +23,8 @@ function weapons({ parts, root, fighter }) {
   root.updateMatrixWorld(true);
   const way = (o, x, y, z) => new THREE.Vector3(x, y, z).transformDirection(o.matrixWorld);
   // One whose fist turns only as far as a wrist goes: the weapon itself, not the fist round it.
-  if (fighter?.weapon?.wrist) return [way(fighter.weapon.node, 0, fighter.weapon.way, 0)];
+  // (The Pirate King lays his other weapon, a blunderbuss, back on his shoulder: `muzzle` looks after that.)
+  if (fighter?.weapon?.wrist) return [fighter.weapon, fighter.second].filter((w) => w && !(parts.cape && w.node === parts.gun)).map((w) => way(w.node, 0, w.way ?? 1, 0));
   return parts.blades?.length ? parts.blades.map((b) => way(b, 0, -1, 0)) : [way(parts.handR, 0, 0, 1)];
 }
 
@@ -47,14 +48,14 @@ function eachHold(type, check) {
 test('no blade, axe or club is carried pointing at the ground: up and forward, in guard', () => {
   for (const type of [...BLADES, ...GUARDED]) {
     eachHold(type, (ways, at) => {
-      assert.equal(ways.length, type === 'darkelfrogue' ? 2 : 1, at);
+      assert.equal(ways.length, ['darkelfrogue', 'keepwarden', 'gunner'].includes(type) ? 2 : 1, at);
       for (const w of ways) assert.ok(w.y > 0.25 && w.z > 0.4, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
     });
   }
 });
 
 test('nor in anything those with habits of their own do between fights, however long they stand about', () => {
-  for (const type of ['orcscout', 'pirate']) {
+  for (const type of ['orcscout', 'darkelfscout', 'darkelfrogue', 'darkdwarfwarrior', 'pirate', 'corsair', 'gunner', 'drownedpirate', 'firstmate', 'pirateking', 'darkelfblade', 'shadowguard', 'darkprince', 'demonknight', 'holyknight', 'holythroneguard', 'keepwarden', 'yetiking']) {
     for (const id of ['m1', 'm2', 'm3']) {
       const m = new Monster(field(), type, 0, 0);
       Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0, serverId: id, state: 'idle' });
@@ -62,10 +63,24 @@ test('nor in anything those with habits of their own do between fights, however 
         m.t = i / 60;
         m.animate(1 / 60, 12);
         if (i < 30 || i % 5) continue;
-        const [w] = weapons(m.model);
-        assert.ok(w.y > 0.25 && w.z > 0.4, `${type} ${id} at ${m.t.toFixed(1)} s: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
+        for (const w of weapons(m.model)) assert.ok(w.y > 0.25 && w.z > 0.4, `${type} ${id} at ${m.t.toFixed(1)} s: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
       }
     }
+  }
+});
+
+test('the Pirate King never lets the mouth of his blunderbuss hang, on his shoulder or off it', () => {
+  const m = new Monster(field(), 'pirateking', 0, 0);
+  Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0, serverId: 'm1' });
+  for (let i = 1; i <= 60 * 45; i++) {
+    m.t = i / 60;
+    m.state = i % 1200 < 900 ? 'idle' : 'chase';
+    m.animate(1 / 60, 12);
+    if (i % 5) continue;
+    m.model.root.updateMatrixWorld(true);
+    const { node, way = 1 } = m.model.fighter.second;
+    const up = new THREE.Vector3(0, way, 0).transformDirection(node.matrixWorld).y;
+    assert.ok(up > -0.15, `at ${m.t.toFixed(1)} s: up ${up.toFixed(2)}`);
   }
 });
 

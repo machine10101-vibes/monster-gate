@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { Box3 } from 'three';
 import { blackrockPlate } from '../src/entities/armorBlackrock.js';
 import { buildDarkDwarfAxe, buildDarkDwarfBolt, buildSlagmaster, buildBlackRock, CROSSBOW_MUZZLE } from '../src/entities/darkDwarfModel.js';
-import { buildDarkDwarfHunter, buildDarkDwarfCannoneer, buildDarkDwarfWarrior } from '../src/entities/darkRaiders.js';
 
 function geometry(root) {
   const list = [];
@@ -11,9 +10,8 @@ function geometry(root) {
   return list;
 }
 
-test('the seven dwarves share geometry between spawns and keep weapons on their moving mounts', () => {
-  for (const build of [buildDarkDwarfAxe, buildDarkDwarfBolt, buildSlagmaster, buildBlackRock,
-    buildDarkDwarfHunter, buildDarkDwarfCannoneer, buildDarkDwarfWarrior]) {
+test('the four dwarves share geometry between spawns and keep weapons on their moving mounts', () => {
+  for (const build of [buildDarkDwarfAxe, buildDarkDwarfBolt, buildSlagmaster, buildBlackRock]) {
     const { root, parts } = build();
     const first = geometry(root);
     const next = geometry(build().root);
@@ -23,7 +21,7 @@ test('the seven dwarves share geometry between spawns and keep weapons on their 
     assert.ok(geometry(weapon).length);
     root.updateMatrixWorld(true);
     const rest = new Box3().setFromObject(weapon);
-    const mount = build === buildDarkDwarfBolt ? parts.armL : parts.gun ? parts.body : parts.armR;
+    const mount = build === buildDarkDwarfBolt ? parts.armL : parts.armR;
     if (parts.muzzle) assert.equal(parts.muzzle.parent, weapon);
     mount.rotation.x -= 1.1;
     root.updateMatrixWorld(true);

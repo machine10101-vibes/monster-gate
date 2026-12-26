@@ -262,8 +262,8 @@ export function forge({ K = 2.5, x = 30, y = 12, z = [-22, 112] } = {}) {
     for (const c of queue) for (const step of [-1, 1, -nx, nx, -nx * ny, nx * ny]) if (data[c + step] && !joined[c + step]) { joined[c + step] = 1; queue.push(c + step); }
     for (let c = 0; c < data.length; c++) if (!joined[c]) data[c] = 0;
   };
-  /** The finished model. `whole` drops specks that touch nothing. `turn` stands a bow sculpted in the x-z plane upright: its z becomes y, its x becomes z. */
-  const done = ({ turn = false, whole = false, ...extra } = {}) => {
+  /** The finished model. `whole` drops specks that touch nothing. `turn` stands a bow sculpted in the x-z plane upright: its z becomes y, its x becomes z. `across` lays a tool sculpted in the x-z plane on its side: its x becomes y. */
+  const done = ({ turn = false, across = false, whole = false, ...extra } = {}) => {
     if (whole) prune();
     const pad = 1;
     const [a, b, c, d, e, g] = box;
@@ -274,6 +274,14 @@ export function forge({ K = 2.5, x = 30, y = 12, z = [-22, 112] } = {}) {
         if (v) M.data[M.idx(j - b + pad, k - c + pad, i - a + pad)] = v;
       }
       return { M, ox: -(b + j0) + pad, oy: -(c + k0) + pad, oz: -(a + i0) + pad, size: UNIT / K, fine: true, ...extra };
+    }
+    if (across) {
+      const M = new VoxelModel(e - b + 1 + pad * 2, d - a + 1 + pad * 2, g - c + 1 + pad * 2);
+      for (let k = c; k <= g; k++) for (let j = b; j <= e; j++) for (let i = a; i <= d; i++) {
+        const v = data[i + nx * (j + ny * k)];
+        if (v) M.data[M.idx(j - b + pad, i - a + pad, k - c + pad)] = v;
+      }
+      return { M, ox: -(b + j0) + pad, oy: -(a + i0) + pad, oz: -(c + k0) + pad, size: UNIT / K, fine: true, ...extra };
     }
     const M = new VoxelModel(d - a + 1 + pad * 2, e - b + 1 + pad * 2, g - c + 1 + pad * 2);
     for (let k = c; k <= g; k++) for (let j = b; j <= e; j++) {

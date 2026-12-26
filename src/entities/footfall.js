@@ -117,6 +117,8 @@ export function strideOf(m, dt) {
   W.pace += ((W.going ? min(1, v / (0.7 * sqrt(high))) : 0) - W.pace) * min(1, dt * 9);
   // Going round, its steps are shorter and there are more of them.
   W.rate = W.going ? (v / (2.3 * max(0.03, fr) ** 0.3 * high * W.stride)) * (1 + 0.2 * min(2.5, abs(m.yawRate || 0)) * (1 - 0.6 * W.run)) : 0;
+  // A big one, whose strides are long, steps oftener still: no foot stands while the body goes more than so far round over it.
+  if (W.going) W.rate = max(W.rate, (min(2.2, abs(m.yawRate || 0)) * lerp(W.stay[0], W.stay[1], W.run)) / 1.18);
   // Setting off, its first steps are short quick ones, so no foot is left behind waiting for its turn.
   W.off = W.going ? min(1, (W.off || 0) + W.rate * dt * 0.8) : 0;
   if (W.going) W.phase = (W.phase + W.rate * dt * (1.9 - 0.9 * W.off)) % 1;

@@ -1,0 +1,17 @@
+107s PASS  storage crate: a tap opens it {"press":{"own":0,"seen":1,"tap":true},"said":["openStorage"],"panel":"storage","picked":null,"near":null,"text":null,"target":null}
+126s PASS  portal: a tap opens it {"press":{"own":0,"seen":0,"tap":true},"said":["attunePortal"],"panel":"portals","picked":null,"near":null,"text":null,"target":null}
+127s PASS  forge: a tap opens it {"press":{"own":0,"seen":0,"tap":true},"said":["useStation"],"panel":"smithy","picked":null,"near":null,"text":null,"target":null}
+129s PASS  anvil: a tap opens it {"press":{"own":0,"seen":0,"tap":true},"said":["useStation"],"panel":"forge","picked":null,"near":null,"text":null,"target":null}
+132s PASS  Colosseum board: a tap opens it {"press":{"own":0,"seen":0,"tap":true},"said":["openColosseumBoard"],"panel":null,"picked":null,"near":null,"text":null,"target":null}
+139s PASS  Dalla's Market: a tap opens it {"press":{"own":0,"seen":0,"tap":true},"said":["openMarket"],"panel":"market","picked":null,"near":null,"text":null,"target":["npc","Dalla"]}
+140s PASS  Lira's Alchemy: a tap opens it {"press":{"own":0,"seen":0,"tap":true},"said":["openAlchemy"],"panel":"alchemy","picked":null,"near":null,"text":null,"target":null}
+143s PASS  rock: a tap from 7 m away names it {"was":null,"moved":0,"press":{"own":0,"seen":0,"tap":true},"said":[],"panel":null,"picked":"copper0","near":null,"text":"Copper rockNeeds a pickaxe","target":null}
+162s PASS  tree in the grove: a tap from 7 m away names it {"was":null,"moved":17,"press":{"own":0,"seen":0,"tap":true},"said":[],"panel":null,"picked":"oak0","near":null,"text":"Oak treeNeeds a hatchet","target":null}
+164s PASS  tree out in the world: a tap from 7 m away names it {"was":"Pine treeNeeds a hatchet","moved":0,"press":{"own":0,"seen":0,"tap":true},"said":[],"panel":null,"picked":"wt:oak:45.5:22.5","near":"wt:pine:48.5:26","text":"Oak treeNeeds a hatchet","target":null}
+167s PASS  sheep: a tap from 7 m away names it {"was":null,"moved":16,"press":{"own":0,"seen":0,"tap":true},"said":[],"panel":null,"picked":"sheep_meadow_0","near":null,"text":"Meadow sheepNeeds shears","target":null}
+170s PASS  townsperson: a tap targets them {"press":{"own":0,"seen":0,"tap":true},"said":[],"panel":null,"picked":null,"near":null,"text":null,"target":["npc","Garrick Stonebrow"]}
+SKIP  no view put a townsperson in the joystick corner (covered by the unit test)
+172s PASS  monster: a tap targets it {"type":"chicken","press":{"own":0,"seen":0,"tap":true},"said":[],"panel":null,"picked":null,"near":null,"text":null,"target":["monster","Chicken"]}
+174s PASS  slain body: a tap opens its loot {"label":"Slain Test Slimetap · loot","press":{"own":0,"seen":0,"tap":true},"said":["openBody"],"panel":null,"picked":null,"near":null,"text":null,"target":null}
+174s PASS  no page errors []
+all passed

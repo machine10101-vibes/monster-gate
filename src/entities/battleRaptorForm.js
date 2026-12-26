@@ -4,7 +4,7 @@ import { carveForm, carveEven, ell, path, hoop, slab, loft, pair, joinForms, pla
 import { SOBEK as C } from '../data/sobekar.js';
 
 /**
- * The Battle Raptor: a Sickleclaw broken to the saddle. It has the wild one's joints and colouring (sobekarModel.js),
+ * The Battle Raptor: a Sickleclaw broken to the saddle. It has the wild one's joints and colouring (sickleRaptorForm.js),
  * carved finer: feathers laid in rows like shingles and barred in stripes, a scaled face with a live eye, vaned
  * plumes at the crest, the arms and the tail. Over them it wears blued plate edged in gold that follows the body
  * (chanfron, gorget, breast, bracers, greaves, tail guards), a crimson cloth and a stirruped saddle.
@@ -567,7 +567,7 @@ function sickle(at) {
 
 /* ------------------------------------------------------------ assembly ------------------------------------------------------------ */
 
-/** Carves the raptor on the wild one's joints: `spec` as sobekarModel.js lists them, `size` a design unit in metres. */
+/** Carves the raptor on the wild one's joints: `spec` as SPEC here lists them, `size` a design unit in metres. */
 export function battleRaptorForm(spec, size) {
   const at = Object.fromEntries(spec.map((p) => [p.id, p.pivot]));
   return joinForms(spec, size, [

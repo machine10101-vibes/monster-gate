@@ -1,7 +1,7 @@
 /**
  * The Colosseum's own champions: fighters World 1 runs itself (server/pvpChampions.js), so there is an opponent, or a
- * partner, at any hour. They are met in practice matches only, for no Combat Points, and are always shown as what they
- * are. Two of every class, each with their own way of fighting.
+ * partner, at any hour. They are met in practice, in the Gauntlet and the Cup, and in the places nobody else has signed
+ * up for (src/data/standIns.js), and are always shown as what they are. Two of every class, each with their own way of fighting.
  *
  *   arms    the kinds of weapon they carry, best liked first
  *   kit     the skills they bring, best liked first: as many as the match's difficulty allows of those a hunter of
@@ -83,10 +83,11 @@ export const championById = (id) => CHAMPIONS.find((c) => c.id === id) || null;
  *   foot     how fast they run against a hunter of their level
  *   shrine   how often they go for a waking shrine;  health  their share of a hunter's health
  *   poise    how little chance has to do with which skill they pick (0 to 1)
+ *   guard    how often they raise their guard to a blow they see coming, and `parry` how often at the very last moment
  */
 export const CHAMPION_SKILLS = [
-  { id: 'easy', name: 'Easy', line: 'Slow to strike and easy to catch.', beat: 2.1, rest: [3200, 5600], skills: 3, evade: 0.08, react: 750, foot: 0.86, shrine: 0.3, health: 0.8, poise: 0.3 },
-  { id: 'even', name: 'Even', line: 'A fair fight. They know their class.', beat: 1.35, rest: [1700, 3100], skills: 5, evade: 0.35, react: 430, foot: 0.97, shrine: 0.7, health: 1, poise: 0.7 },
-  { id: 'hard', name: 'Hard', line: 'They evade, they chase shrines, and they waste nothing.', beat: 1.06, rest: [800, 1500], skills: 6, evade: 0.7, react: 270, foot: 1, shrine: 1, health: 1, poise: 0.95 },
+  { id: 'easy', name: 'Easy', line: 'Slow to strike and easy to catch.', beat: 2.1, rest: [3200, 5600], skills: 3, evade: 0.08, react: 750, foot: 0.86, shrine: 0.3, health: 0.8, poise: 0.3, guard: 0.12, parry: 0 },
+  { id: 'even', name: 'Even', line: 'A fair fight. They know their class.', beat: 1.35, rest: [1700, 3100], skills: 5, evade: 0.35, react: 430, foot: 0.97, shrine: 0.7, health: 1, poise: 0.7, guard: 0.4, parry: 0.12 },
+  { id: 'hard', name: 'Hard', line: 'They evade, they chase shrines, and they waste nothing.', beat: 1.06, rest: [800, 1500], skills: 6, evade: 0.7, react: 270, foot: 1, shrine: 1, health: 1, poise: 0.95, guard: 0.6, parry: 0.3 },
 ];
 export const championSkill = (id) => CHAMPION_SKILLS.find((s) => s.id === id) || CHAMPION_SKILLS[1];

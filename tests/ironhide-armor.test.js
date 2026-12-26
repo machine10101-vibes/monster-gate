@@ -70,8 +70,11 @@ test('Ironhide keeps torso clearance and the crown above the trunk on both mount
     const { torsoBounds, shieldG, shieldBack } = buildHumanoid({
       hd, style: 'real', armor: { chest: 'varkarnset', shield: 'varkarnset' },
     });
-    const bounds = [...torsoBounds.min.toArray(), ...torsoBounds.max.toArray()];
-    assert.deepEqual(bounds.map(n => Math.round(n * 100)), [-24, -12, -27, 24, 69, 24]);
+    const bounds = [...torsoBounds.min.toArray(), ...torsoBounds.max.toArray()].map(n => Math.round(n * 100));
+    const [back] = bounds.splice(2, 1);
+    assert.deepEqual(bounds, [-24, -12, 24, 69, 24]);
+    // The tips of the spines on its back are rounded off on the detailed figure (hd): closer to the body, never further out.
+    assert.ok(back >= -27 && back <= (hd ? -26 : -27), `back ${back}`);
     for (const mount of [shieldG, shieldBack]) {
       const crown = new Vector3(0, 0, -1).applyQuaternion(mount.quaternion);
       assert.ok(crown.y > 0.99, 'inverted shield');

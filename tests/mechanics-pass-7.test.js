@@ -1,18 +1,59 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
+import { GEAR } from '../src/data/catalog.js';
+import { Player } from '../src/entities/player.js';
+import { MmoClient } from '../src/net/mmo.js';
+import { ArenaCombat } from '../src/systems/arenaCombat.js';
 
-test('a Colosseum bow spends an arrow only after a legal shot', () => {
-  const player = fs.readFileSync(new URL('../src/entities/player.js', import.meta.url), 'utf8');
-  const swing = player.slice(player.indexOf('pvpMatchId && (item.kind'), player.indexOf('pvpMatchId && (item.kind') + 520);
-  const shot = swing.indexOf('pvpAttackNearest(range)');
-  const arrow = swing.indexOf('drawArrow()');
-  assert.ok(shot > 0 && arrow > shot, 'the arrow is drawn after the arena accepts the shot');
+/** An archer in a Colosseum match, as the page has them: whether there is anybody to shoot at is up to `foe`. */
+function archer(foe, arrows = 5) {
+  const log = [];
+  const item = { ...GEAR.find((g) => g.wtype === 'longbow'), kind: 'ranged' };
+  const mmo = {
+    pvpMatchId: 'm', sendPvp: (type, msg) => { log.push([type, msg.target_id]); return true; },
+    pvpAttackNearest(reach) { return MmoClient.prototype.pvpAttackNearest.call(this, reach); },
+  };
+  const game = { mmo, items: [item], sel: 0, hud: { toast: () => log.push(['told']) }, progress: { data: { armor: { quiver: {} } }, hasArrow: () => arrows > 0, drawArrow: () => { log.push(['arrow']); arrows--; return true; } } };
+  const player = {
+    game, pos: { x: 0, y: 0, z: 0 }, state: 'idle', stamina: 100, combo: 0, comboT: 0,
+    beginAttack: () => log.push(['loosed']), tellNoFoe: Player.prototype.tellNoFoe,
+  };
+  game.player = player;
+  mmo.game = game;
+  mmo.coliseum = { match: { id: 'm', craft: true }, me: 'me', game, skills: { hurry: 0 }, foe: (reach) => (foe.away <= reach ? foe : null) };
+  mmo.coliseum.combat = new ArenaCombat(mmo.coliseum);
+  return { log, player, item, mmo };
+}
+
+test('a Colosseum bow shoots only what World 1 accepts, and never costs the archer an arrow of their own', () => {
+  const none = archer({ id: 'foe', away: 30 });
+  assert.equal(Player.prototype.tryAttack.call(none.player, none.item), false);
+  assert.deepEqual(none.log, [['told']], 'nobody in reach: nothing is sent');
+  const one = archer({ id: 'foe', away: 12 });
+  assert.equal(Player.prototype.tryAttack.call(one.player, one.item), true);
+  assert.deepEqual(one.log, [['pvp_attack', 'foe'], ['loosed']], 'the arrow is not the archer\'s own');
+  one.player.state = 'idle';
+  assert.equal(Player.prototype.tryAttack.call(one.player, one.item), false);
+  assert.equal(one.log.length, 2, 'too soon after the last: nothing is sent');
+  const out = archer({ id: 'foe', away: 12 }, 0);
+  assert.equal(Player.prototype.tryAttack.call(out.player, out.item), true);
+  assert.deepEqual(out.log, [['pvp_attack', 'foe'], ['loosed']], 'an empty quiver leaves nobody unarmed on the sand');
+  // Out in the world nothing has changed: no arrows, no shot.
+  const hunt = archer({ id: 'foe', away: 12 }, 0);
+  hunt.mmo.pvpMatchId = null;
+  assert.equal(Player.prototype.tryAttack.call(hunt.player, hunt.item), false);
+  assert.deepEqual(hunt.log, [['told']]);
 });
 
 test('Attack nearest uses bow range, and a later result does not move a hunter who already left', () => {
+  const { mmo, log } = archer({ id: 'foe', away: 12.5 });
+  assert.equal(mmo.pvpAttackNearest(), true, 'a longbow reaches that far');
+  assert.deepEqual(log, [['pvp_attack', 'foe']]);
+  const sword = archer({ id: 'foe', away: 12.5 });
+  sword.mmo.game.items[0] = { ...GEAR.find((g) => g.wtype === 'onesword'), kind: 'melee' };
+  assert.equal(sword.mmo.pvpAttackNearest(), false, 'a sword does not');
   const net = fs.readFileSync(new URL('../src/net/mmo.js', import.meta.url), 'utf8');
-  assert.match(net, /const reach = maxRange \?\? \(held\?\.kind === 'ranged' \? 13 : 4\.5\)/);
   assert.match(net, /if \(wasIn\) this\.game\?\.leavePvpArenaFromServer\?\.\(msg\)/);
   assert.match(net, /You left the Colosseum\. Your team is still fighting\./);
 });

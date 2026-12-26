@@ -48,4 +48,8 @@ Nothing in a hunter's save is new or changed. No migration. The queue is not kep
 
 ## Release
 
-- Branch `claude/group-finder-1798247277`, pushed. Not merged, not published. It needs both the site and World 1, because the queue runs there. Until World 1 has it, the tab says that it comes with the next update.
+- 2026-12-26: pull request 939, checks passed (test-and-build, verify, verify-xp-persistence), squash merged as `eb3113755c99cc2b1b60ad666708435ca43fcb30`.
+- Build and publish GitHub Pages and World 1 production verification for that commit: success. The script the live play page loads (`assets/index-zPm8LJDS.js`, built from `777b0551`, the next commit on main) holds the finder.
+- World 1 deployed on Render, `dep-dcnij5fb9u1s73c9u460`, live at 02:44 UTC. `/healthz` answers with build `777b055164b3`, which includes the finder. Nobody was online at the restart.
+- No migration and no edge function: nothing of theirs changed.
+- Not done: a queue played through on the live World 1. That needs signed-in accounts; it was played through on a local World 1 only.

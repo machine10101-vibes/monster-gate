@@ -1,5 +1,8 @@
 import { K } from './pirateAI.js';
 import { COIL } from './dragonMoves.js';
+import { ROLL_MID } from './sobekar.js';
+import { BROADSIDE } from './pirateKing.js';
+import { WALTZ } from './sunlessPrince.js';
 import * as WYRM from './grand/specials/sunwyrm.js';
 import * as LORD from './grand/specials/undyinglord.js';
 
@@ -19,20 +22,8 @@ const { sin, cos, max, PI } = Math;
 /** [when, pose or null for the way he stands, ease]. */
 export const RIG = {
   ...(LORD.rig && { undyinglord: LORD.rig }),
-  // Cutlass up: "Ready!" Then it comes down for each row of guns.
-  pirateking: () => {
-    const up = K({ lean: -0.2, twist: 0.12, rx: -2.95, rz: 0.22, re: -0.12, rb: -1.75, lx: 0.35, lz: 0.75, le: -1.5, ll: 0.22, lr: -0.24, crouch: 0.02, hx: -0.28 });
-    const point = K({ lean: 0.34, twist: -0.32, rx: -1.62, rz: 0.06, re: -0.05, rb: 0.02, lx: 0.5, lz: 0.8, le: -0.8, ll: 0.7, lr: -0.6, kl: 0.3, kr: 0.45, crouch: 0.2, hx: 0.04 });
-    const half = K({ lean: 0.05, twist: 0.05, rx: -2.4, rz: 0.2, re: -0.35, rb: -1.3, lx: 0.4, lz: 0.8, le: -1.1, ll: 0.6, lr: -0.5, kl: 0.25, kr: 0.35, crouch: 0.14, hx: -0.1 });
-    return [[-1.3, null], [-0.75, up], [-0.12, up], [0.02, point, 'in'], [0.2, point], [0.32, half], [0.44, point, 'in'], [0.62, point], [0.74, half], [0.86, point, 'in'], [1.25, point], [1.85, null]];
-  },
-  // Coiled low with the sabre drawn across him, then turning, the blade held out flat, and he comes out of it with a bow.
-  darkprince: () => {
-    const coil = K({ lean: 0.3, twist: 1.2, rx: -0.7, rz: 1.0, re: -1.2, rb: -0.2, rr: -1.45, lx: -1.1, lz: -0.1, le: -0.6, ll: 0.6, lr: -0.6, kl: 0.6, kr: 0.8, crouch: 0.42, hx: 0.1 });
-    const whirl = K({ lean: 0.2, twist: -0.25, rx: -1.5, rz: 1.2, re: -0.05, rb: 0, rr: -1.45, lx: -1.0, lz: 1.35, le: -0.15, ll: 0.35, lr: -0.4, kl: 0.25, kr: 0.6, crouch: 0.2, hx: -0.05 });
-    const bow = K({ lean: 0.5, twist: 0.2, rx: 0.55, rz: 0.8, re: -0.15, rb: 0.9, lx: -1.2, lz: -0.4, le: -1.3, ll: 0.75, lr: -0.55, kl: 0.2, kr: 0.75, crouch: 0.3, hx: 0.35 });
-    return [[-1.15, null], [-0.55, coil], [-0.08, coil], [0.04, whirl, 'out'], [0.76, whirl], [0.92, bow, 'out'], [1.2, bow], [1.8, null]];
-  },
+  pirateking: BROADSIDE,
+  darkprince: WALTZ,
   // Wound round with the hammer behind him, thrown underhand; he waits with his hand out, and it comes back to it.
   blackrockking: () => {
     const coil = K({ lean: 0.3, twist: 1.15, rx: 0.75, rz: 0.4, re: -0.25, rb: 2.4, lx: -1.0, lz: 0.2, le: -0.6, ll: 0.7, lr: -0.75, kl: 0.4, kr: 0.8, crouch: 0.36, hx: 0.05 });
@@ -160,62 +151,26 @@ export const BODY = {
     add(p.jaw, 'x', k([-1.2, 0], [-0.35, 0.4], [0.06, 0.12], [0.38, 0.72], [1.2, 0.66], [1.6, 0]));
     p.tail.forEach((g, i) => add(g, 'x', k([-1.2, 0], [-0.36, 0.3], [-0.1, 0.31], [0.06, 0.02, 'in'], [1.6, 0]) * (i < 5 ? 1 : 0.4)));
   },
-  // Both fists over his crown, and the axe with them; into the floor; and he leans on them while the ice runs.
-  yetiking: ({ s, k, add, root, p }) => {
-    const up = k([-1.25, 0], [-0.55, 1], [-0.12, 1.08], [0, 0, 'in']);
-    const down = k([-0.12, 0], [0, 1, 'in'], [0.8, 1], [1.7, 0]);
-    for (const [arm, elbow, side] of [[p.armL, p.elbowL, -1], [p.armR, p.elbowR, 1]]) {
-      add(arm, 'x', -2.75 * up - 1.3 * down);
-      add(arm, 'z', -side * 0.32 * (up + down * 0.8));
-      add(elbow, 'x', 0.1 * up + 0.3 * down);
-    }
-    add(p.body, 'x', -0.55 * up + 0.62 * down);
-    add(p.head, 'x', -0.35 * up - 0.42 * down);
-    add(p.jaw, 'x', 0.3 * up + k([0, 0], [0.12, 0.8], [0.8, 0.7], [1.5, 0]));
-    add(p.legL, 'x', -0.5 * down - 0.05 * up);
-    add(p.legR, 'x', 0.3 * down);
-    add(p.kneeL, 'x', 0.75 * down);
-    add(p.kneeR, 'x', 0.5 * down);
-    root.y += leap(s, -0.3, 0, 0.55) - 0.2 * down;
-    add(p.body, 'z', down * sin(s * 60) * 0.012);
+  // The axe over his crown in both hands, into the floor, and leaning on it while the ice runs: src/entities/yetiKing.js has
+  // it all but the shudder that goes through him as he holds it up, and again as it strikes.
+  yetiking: ({ s, k, add, p }) => {
+    const shake = k([-0.75, 0], [-0.3, 1], [-0.12, 1], [0, 0]) + k([-0.02, 0], [0.04, 2], [0.5, 0]);
+    add(p.head, 'z', 0.03 * shake * sin(s * 47));
+    add(p.body, 'z', 0.014 * shake * sin(s * 41));
   },
   // Under; then the whole length of him out of the water, over, and down on his chest.
-  grandiose: ({ s, k, add, root, p }) => {
-    root.y += k([-1.35, 0], [-1, 0.35], [-0.45, -3.4], [0.08, -4, 'lin'], [0.42, 2.7, 'out'], [0.75, -0.2, 'in'], [0.95, -0.9, 'out'], [1.8, 0]);
-    root.x += k([-1.35, 0], [-1, -0.22], [-0.6, 0.42], [-0.1, 0], [0.1, -0.85], [0.4, -0.45], [0.75, 0.24, 'in'], [1.3, 0]);
-    const arch = k([-0.1, 0], [0.2, 1], [0.5, 0.4], [0.75, -0.5, 'in'], [1.4, 0]);
-    p.segs.forEach((g, i) => i && i < 6 && add(g, 'x', 0.1 * arch));
-    add(p.neck, 'x', k([-0.1, 0], [0.15, -0.35], [0.5, -0.1], [0.75, 0.45, 'in'], [1.5, 0]));
-    add(p.jaw, 'x', k([-0.05, 0], [0.18, 0.95], [0.66, 0.85], [0.78, 0.05, 'in']));
-    const spread = k([-0.1, 0], [0.2, 0.9], [0.6, 0.6], [0.8, -0.3, 'in'], [1.5, 0]);
-    // They beat down as he leaps and up as he falls, and the tips come after.
-    const tips = k([-0.1, 0], [0.1, 0.45], [0.3, 0.1], [0.6, 0.05], [0.74, -0.4], [0.95, 0.15], [1.5, 0]);
-    p.wings.forEach(([l, r], i) => {
-      add(l, 'z', -spread);
-      add(r, 'z', spread);
-      flex(add, p.wingJoints[i][0], 1, tips);
-      flex(add, p.wingJoints[i][1], -1, tips);
-    });
+  grandiose: ({ k, root }) => {
+    // How he holds himself through it is in his own moves (src/entities/grandioseMoves.js): this is where it takes him.
+    root.y += k([-1.35, 0], [-1, 0.3], [-0.42, -5.6, 'in'], [0, -6, 'lin'], [0.36, 3.4, 'out'], [0.48, 3.4], [0.75, 0.2, 'in'], [0.92, -0.8, 'out'], [1.8, 0]);
+    root.x += k([-1.35, 0], [-0.95, -0.12], [-0.6, 0.42], [-0.2, 0.1], [0.08, -0.75], [0.36, -0.42], [0.75, 0.14, 'in'], [1.3, 0]);
   },
-  // Over on his flank, jaws working, and round and round down the length of the basin.
-  sobekar: ({ s, k, add, root, p }) => {
-    const down = k([-1.1, 0], [-0.35, 0.55], [0, 0.7], [0.14, 1], [0.86, 1], [1.12, 0.45], [1.7, 0]);
+  // Down on his belly, and round and round down the length of the basin. How he holds himself is in his own poses
+  // (src/entities/sobekar.js): this only turns him, about the middle of himself and not about his feet.
+  sobekar: ({ k, root }) => {
     const turn = TAU * 2 * k([0.02, 0], [0.88, 1, 'lin'], [9, 1]);
-    // He turns about the middle of himself, not about his feet.
-    const mid = 1.55;
     root.z += turn;
-    root.side += mid * sin(turn);
-    root.y += mid * (1 - cos(turn)) - 0.95 * down;
-    root.x += 0.3 * down;
-    add(p.neck[0], 'x', 0.15 * down);
-    add(p.head, 'x', -0.42 * down);
-    add(p.jaw, 'x', k([-1.1, 0], [-0.4, 0.55], [0.05, 0.95], [0.86, 0.35 + 0.25 * sin(s * 30)], [1.3, 0]));
-    for (const a of p.arms) add(a.up, 'x', 0.8 * down);
-    p.legs.forEach((l, i) => {
-      add(l.up, 'x', (0.75 + (s > 0 && s < 0.9 ? sin(s * 20 + i * PI) * 0.35 : 0)) * k([-0.05, 0], [0.14, 1], [0.8, 1], [1.05, 0]));
-      add(l.shin, 'x', -0.4 * k([-0.05, 0], [0.14, 1], [0.8, 1], [1.05, 0]));
-    });
-    p.tail.forEach((g, i) => add(g, 'y', s > 0 && s < 1 ? sin(s * 17 - i * 0.8) * 0.13 * (1 + i * 0.25) : 0));
+    root.side += ROLL_MID * sin(turn);
+    root.y += ROLL_MID * (1 - cos(turn));
   },
   // She sits up and opens her wings to the sun; each half of the wheel falls as they beat.
   greatsphinx: ({ s, k, add, root, p }) => {

@@ -1,26 +1,5 @@
 import * as THREE from 'three';
 import { VoxelModel, hash3, shade } from '../engine/voxel.js';
-import { toonMaterial } from '../engine/materials.js';
-import { buildBudge } from './budgeModel.js';
-
-function meshFrom(model, size, ox, oy, oz, mat, castShadow = true) {
-  const g = model.build(size, ox, oy, oz);
-  const grp = new THREE.Group();
-  if (g.solid) {
-    const m = new THREE.Mesh(g.solid, mat);
-    m.castShadow = castShadow;
-    grp.add(m);
-  }
-  if (g.glow) grp.add(new THREE.Mesh(g.glow, new THREE.MeshBasicMaterial({ vertexColors: true })));
-  return grp;
-}
-
-/* -------------------------- budge dragon --------------------------- */
-
-/** The Lava Budge Dragon of the Volcano Den: the Budge Dragon's body in lava colours. */
-export function buildLavaBudgeDragon() {
-  return buildBudge('lava');
-}
 
 /* ---------------------------- butterfly --------------------------- */
 export function buildButterfly(color) {

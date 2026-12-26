@@ -93,7 +93,7 @@
 .col-bar { display: block; height: 7px; margin: 5px 0 4px; overflow: hidden; background: #07060b; border: 1px solid rgba(237, 200, 116, 0.3); border-radius: 5px; }
 .col-bar em { display: block; height: 100%; background: linear-gradient(90deg, #a8751f, #ffe08a); border-radius: 5px; }
 .col-tabs { display: flex; gap: 4px; margin: -4px 0 14px; border-bottom: 1px solid var(--col-line); }
-.col-tabs button { position: relative; padding: 9px 16px 11px; font-size: 14.5px; font-weight: 600; color: #b9ad97; background: none; border: 0; border-radius: 7px 7px 0 0; cursor: pointer; }
+.col-tabs button { position: relative; padding: 9px 11px 11px; white-space: nowrap; font-size: 14.5px; font-weight: 600; color: #b9ad97; background: none; border: 0; border-radius: 7px 7px 0 0; cursor: pointer; }
 .col-tabs button:hover { color: #fff; background: rgba(255, 255, 255, 0.05); }
 .col-tabs button.on { color: #fff1c4; }
 .col-tabs button.on::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 3px; background: var(--col-gold); border-radius: 3px 3px 0 0; }
@@ -170,7 +170,7 @@
 .col-live .hot { color: #ffc9a0; }
 .col-live .hot::before { background: #ff8a3d; box-shadow: 0 0 8px #ff8a3d; }
 .col-note { min-height: 17px; margin-top: 8px; font-size: 12.5px; line-height: 1.35; text-align: center; color: #a59c8c; }
-.col-status { margin-top: 12px; }
+.col-status:not(:empty) { margin-bottom: 12px; }
 .col-status > div, .col-status.waiting { font-size: 14px; }
 .col-status > div:only-child { padding: 10px 14px; color: #f3d9a0; background: rgba(237, 200, 116, 0.08); border-radius: 8px; }
 .col-status.waiting { display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 16px; background: linear-gradient(90deg, rgba(237, 200, 116, 0.16), rgba(237, 200, 116, 0.04)); border: 1px solid rgba(237, 200, 116, 0.45); border-radius: 9px; }
@@ -187,11 +187,12 @@
 .col-grounds figure:hover img { transform: scale(1.08); }
 .col-grounds figcaption { position: absolute; inset: auto 0 0; padding: 16px 7px 6px; font-size: 12px; font-weight: 700; line-height: 1.2; color: #fff; text-shadow: 0 1px 2px #000; background: linear-gradient(transparent, rgba(5, 4, 10, 0.88)); }
 .col-rules { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 14px; padding-top: 11px; font-size: 13px; line-height: 1.4; color: #a59c8c; border-top: 1px solid rgba(237, 200, 116, 0.16); }
-.col-rules .col-link { margin-left: auto; }
+.col-rules .col-link:first-of-type { margin-left: auto; }
 
 /* ---------- practice ---------- */
 .col-champ { width: 22px; height: 22px; image-rendering: pixelated; }
 .col-lone { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; margin-top: 12px; padding: 10px 14px; font-size: 14px; text-align: left; color: #cfc6b4; background: linear-gradient(90deg, rgba(237, 200, 116, 0.13), rgba(237, 200, 116, 0.03)); border: 1px solid var(--col-line); border-radius: 9px; cursor: pointer; }
+.col-lone[data-new] { margin: 0 0 12px; }
 .col-lone span { flex: 1; }
 .col-lone b { color: #fff1c4; }
 .col-lone em { padding: 6px 13px; font-weight: 700; font-style: normal; color: #201402; background: linear-gradient(180deg, #ffe9a6, #d9a63f); border-radius: 6px; }
@@ -392,7 +393,7 @@
 .col-shrine em { display: block; height: 100%; background: color-mix(in srgb, var(--sc) 70%, #6a6472); transform-origin: left; }
 .col-shrine.lit em { background: var(--sc); box-shadow: 0 0 8px var(--sc); }
 .col-shrine.lit { box-shadow: 0 0 22px color-mix(in srgb, var(--sc) 55%, transparent); }
-.col-boons { position: absolute; left: 50%; bottom: calc(142px + var(--safe-b)); display: flex; justify-content: center; gap: 7px; transform: translateX(-50%); }
+.col-boons { position: absolute; left: 50%; bottom: calc(140px + var(--safe-b)); display: flex; justify-content: center; gap: 7px; transform: translateX(-50%); }
 .col-boons > div { --left: 100%; position: relative; display: flex; align-items: center; gap: 7px; padding: 5px 10px 8px 6px; overflow: hidden; background: rgba(12, 9, 18, 0.88); border: 1px solid #63c07a; border-radius: 7px; animation: col-boon 0.28s cubic-bezier(0.2, 1.6, 0.5, 1); }
 .col-boons > .bad { border-color: #d5604c; }
 .col-boons > div::after { content: ''; position: absolute; left: 0; bottom: 0; width: var(--left); height: 3px; background: #7fe69a; }
@@ -402,6 +403,78 @@
 .fighting:has(> .col-foot.loud) > .col-boons { display: none; }
 @keyframes col-boon { from { opacity: 0; transform: scale(1.5); } }
 .dmg.col-dot { font-size: 15px; }
+.dmg.bleed { color: #ff7f7f; }
+.dmg.col-big { font-size: 22px; }
+.dmg.col-guarded { color: #bcd8f5; font-size: 13px; }
+.dmg.col-word { font-size: 13px; color: #ffe27a; white-space: nowrap; }
+.dmg.col-perfect { font-size: 17px; color: #fff6cf; text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 0 0 14px #ffc81f; }
+.dmg.col-broke { font-size: 16px; color: #ff9a6a; }
+
+/* ---------- the hunter's own arms: the weapon's three, and the guard ---------- */
+.col-arms { position: absolute; left: 50%; bottom: calc(96px + var(--safe-b)); display: none; align-items: center; gap: 12px; padding: 5px 11px 5px 10px; background: rgba(12, 9, 18, 0.84); border: 1px solid rgba(237, 200, 116, 0.42); border-radius: 8px; transform: translateX(-50%); }
+.fighting > .col-arms.on { display: flex; }
+/* A companion's commands stand right over the hotbar, and these over them. */
+body:has(#pet-bar:not([hidden])) .col-arms { bottom: calc(146px + var(--safe-b)); }
+body:has(#pet-bar:not([hidden])) .col-boons { bottom: calc(190px + var(--safe-b)); }
+.col-three { --follow: 0; position: relative; display: flex; align-items: center; gap: 5px; padding: 3px 0 6px; }
+.col-three[hidden] { display: none; }
+.col-three i { box-sizing: border-box; width: 11px; height: 11px; background: #241d2e; border: 1px solid #6d6276; border-radius: 2px; }
+.col-three i:last-child { width: 13px; height: 13px; margin: 0 2px; transform: rotate(45deg); }
+.col-three i.on { background: linear-gradient(135deg, #fff3c4, #edb93f); border-color: #fff1c4; }
+.col-three.ready i:last-child { border-color: #fff; background: #ff8a3d; box-shadow: 0 0 10px #ff8a3d; animation: col-ready 0.4s ease-in-out infinite alternate; }
+.col-three::after { content: ''; position: absolute; left: 0; bottom: 0; width: calc(var(--follow) * 100%); height: 2px; background: #edc874; }
+@keyframes col-ready { to { box-shadow: 0 0 16px 3px #ff8a3d; } }
+.col-guard { display: flex; align-items: center; gap: 7px; }
+.col-guard .col-ic { width: 20px; height: 20px; }
+.col-guard > i { display: block; width: 118px; height: 9px; overflow: hidden; background: #0a070f; border: 1px solid #54606f; border-radius: 3px; }
+.col-guard em { display: block; height: 100%; background: linear-gradient(180deg, #e6f1fb, #9dbad6 45%, #6d8aa8); transform-origin: left; }
+.col-guard.up > i { border-color: #fff; box-shadow: 0 0 9px rgba(190, 220, 255, 0.8); }
+.col-guard.low em { background: linear-gradient(180deg, #ffd9a8, #ff9a4a 45%, #c9641e); }
+.col-guard.broken em { background: repeating-linear-gradient(115deg, #a83a2c 0 6px, #6f231a 6px 12px); }
+.col-guard.broken .col-ic { filter: grayscale(1) brightness(0.6); }
+.col-guard b { font-size: 13px; font-weight: 700; white-space: nowrap; color: #ff9a86; font-variant-numeric: tabular-nums; }
+.col-guard b:empty { display: none; }
+.col-life q { display: block; height: 4px; margin-top: 3px; overflow: hidden; background: rgba(0, 0, 0, 0.6); border-radius: 2px; quotes: none; }
+.col-life q::before, .col-life q::after { content: none; }
+.col-life q em { position: static; display: block; height: 100%; background: #86a4c2; transition: transform 0.12s; }
+.col-life q.up { box-shadow: 0 0 0 1px #dcecff; }
+.col-life q.up em { background: #e6f1fb; }
+.col-life q.broken em { background: #b8412f; }
+.col-bar-row.out q { display: none; }
+
+/* A finisher on its way to this hunter. */
+.col-winds { position: absolute; inset: 0; }
+.col-wind { --close: 2.9; position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.col-wind > * { position: absolute; left: -17px; top: -17px; box-sizing: border-box; width: 34px; height: 34px; border-radius: 50%; }
+.col-wind u { background: rgba(120, 14, 8, 0.72); border: 3px solid #ff5a3c; }
+.col-wind u::after { content: '!'; position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-px); font-size: 14px; color: #fff; }
+.col-wind i { border: 3px solid #ffb09a; transform: scale(var(--close)); box-shadow: 0 0 10px rgba(255, 90, 60, 0.7); }
+.col-wind.now u { background: rgba(150, 98, 0, 0.8); border-color: #ffd23f; }
+.col-wind.now i { border-color: #fff2b0; box-shadow: 0 0 14px #ffc81f; }
+
+/* ---------- how to fight ---------- */
+.col-how { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.col-how li { display: flex; gap: 12px; padding: 12px 14px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--col-line); border-radius: 9px; }
+.col-how .col-ic { flex: none; width: 30px; height: 30px; }
+.col-how b { font-size: 15px; color: #fff1c4; }
+.col-how p { margin: 4px 0 0 !important; font-size: 14px; line-height: 1.45; color: #cfc6b4; }
+.col-mine { margin-top: 14px; padding: 13px 16px; background: linear-gradient(90deg, rgba(237, 200, 116, 0.17), rgba(237, 200, 116, 0.04)); border: 1px solid rgba(237, 200, 116, 0.5); border-radius: 9px; }
+.col-mine small { font-size: 13px; color: #cbb98f; }
+.col-mine h4 { margin: 2px 0 9px !important; font-size: 18px; color: #fff; }
+.col-mine > div, .col-ways > li > div { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px 14px; }
+.col-mine p { margin: 10px 0 0 !important; font-size: 14px; color: #f3e6c8; }
+.col-stat b { display: block; margin-bottom: 3px; font-size: 12.5px; font-weight: 600; color: #b5ab99; }
+.col-stat small { font-size: 12px; font-weight: 400; color: #8f8799; }
+.col-stat i { display: block; height: 6px; overflow: hidden; background: rgba(0, 0, 0, 0.55); border-radius: 3px; }
+.col-stat em { display: block; height: 100%; background: linear-gradient(90deg, #a87c2c, #edc874); border-radius: 3px; }
+.col-sub { margin: 18px 0 8px !important; font-size: 15px; color: #fff1c4; }
+.col-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.col-ways li { padding: 11px 13px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--col-line); border-radius: 9px; }
+.col-ways li.on { border-color: var(--col-gold); }
+.col-ways h5 { margin: 0 0 7px; font-size: 14.5px; color: #fff; }
+.col-ways p { margin: 8px 0 0 !important; font-size: 13.5px; line-height: 1.4; color: #cfc6b4; }
+.col-arms-line { margin-top: 8px !important; }
+.col-arms-line b { color: #ffe9a6; }
 .dmg.burn { color: #ffab4a; }
 .dmg.poison { color: #a6ec6a; }
 
@@ -691,6 +764,50 @@ body.in-coliseum :is(.cast, .tbtn).over-cap { opacity: 0.32; filter: grayscale(1
 .col-terms button:hover, .col-terms button:focus-visible { border-color: var(--col-gold-hi); outline: none; box-shadow: 0 0 0 1px var(--col-gold), 0 0 20px rgba(237, 200, 116, 0.2); }
 
 /* ---------- smaller screens ---------- */
+/* Ulfgar's lessons: the list on the page about fighting, and the card under the clock while one is on. */
+.col-school { margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid var(--col-line); }
+.col-master { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 15px; }
+.col-master .col-face { width: 64px; border-radius: 8px; }
+.col-master h4 { margin: 0 0 4px; font-size: 17px; color: #fff1c4; }
+.col-master p { margin: 0 !important; font-size: 14px; line-height: 1.4; color: #cfc6b4; }
+.col-lessons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin: 13px 0 0; padding: 0; list-style: none; }
+.col-lessons :is(button, div) { display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 10px; align-content: center; align-items: center; box-sizing: border-box; width: 100%; height: 100%; padding: 9px 11px; text-align: left; color: #cfc6b4; background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(237, 200, 116, 0.22); border-radius: 8px; }
+.col-lessons button { cursor: pointer; }
+.col-lessons button:not(:disabled):hover { border-color: var(--col-gold); }
+.col-lessons button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.col-lessons button:disabled { cursor: default; opacity: 0.6; }
+.col-lessons .col-ic { grid-row: 1 / span 2; width: 26px; height: 26px; }
+.col-lessons b { font-size: 14px; line-height: 1.25; color: #fff; }
+.col-lessons small { font-size: 12.5px; color: #a59c8c; }
+.col-lessons .done :is(button, div) { background: rgba(143, 231, 156, 0.08); border-color: rgba(143, 231, 156, 0.36); }
+.col-lessons .done small { color: #8fe79c; }
+.col-lessons.still { max-width: 760px; margin: 4px auto 16px; }
+/* At the side: the ring that gives a finisher away closes over the middle of the screen, and it has to be seen. */
+.col-coach { position: absolute; left: calc(12px + var(--safe-l)); top: calc(104px + var(--safe-t)); display: none; box-sizing: border-box; width: clamp(240px, calc(50vw - 150px), 360px); padding: 10px 15px 9px; pointer-events: auto; background: rgba(12, 9, 18, 0.92); border: 1px solid rgba(237, 200, 116, 0.55); border-radius: 9px; }
+.fighting > .col-coach.on { display: block; }
+.col-coach .top { display: flex; align-items: center; gap: 10px; }
+.col-coach .top .col-ic { flex: none; width: 24px; height: 24px; }
+.col-coach .top b { flex: 1; font-size: 16px; color: #fff1c4; }
+.col-coach .pips { display: flex; gap: 5px; }
+.col-coach .pips i { width: 13px; height: 13px; box-sizing: border-box; border: 2px solid rgba(237, 200, 116, 0.6); border-radius: 50%; }
+.col-coach .pips i.on { background: #8fe79c; border-color: #8fe79c; box-shadow: 0 0 8px rgba(143, 231, 156, 0.7); }
+.col-coach p { min-height: 42px; margin: 6px 0 4px !important; font-size: 15px; line-height: 1.4; color: #fff; }
+.col-coach .foot { display: flex; align-items: center; justify-content: space-between; }
+.col-coach .foot small { font-size: 12.5px; color: #a59c8c; }
+.col-coach .foot button { min-height: 24px; }
+.col-coach .foot button:disabled { visibility: hidden; }
+.col-coach.missed { border-color: #ff9b6b; }
+.col-coach.missed p { color: #ffcfb5; }
+.col-coach.learned { border-color: #8fe79c; }
+.col-coach.learned .top b { color: #b9f5c2; }
+/* Word of a fight comes in under the lesson's card, not over it. */
+#coliseum-ui:has(.col-coach.on) .col-notices.aside { top: calc(var(--coach, 240px) + 8px); }
+#coliseum-ui:has(.col-coach.on) .col-notices.aside .col-notice { width: clamp(240px, calc(50vw - 150px), 360px); }
+.col-offer .with { margin: -8px 0 13px !important; line-height: 1.4; }
+.col-offer .with[hidden] { display: none; }
+.col-offer:has(.with:not([hidden])) .col-card { width: min(500px, calc(100vw - 24px)); }
+.col-offer .col-row { flex-wrap: wrap; }
+
 @media (max-width: 1100px) {
   /* No room for both: the hunter's own health is in the bars, so their own frame makes way for them. */
   body.in-coliseum #hunter-frame { display: none; }
@@ -703,6 +820,10 @@ body.in-coliseum :is(.cast, .tbtn).over-cap { opacity: 0.32; filter: grayscale(1
   .col-titles { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 620px) {
+  .col-lessons { grid-template-columns: 1fr 1fr; }
+  .col-master { grid-template-columns: 48px minmax(0, 1fr); }
+  .col-master .col-face { width: 48px; }
+  .col-master .col-btn { grid-column: 1 / -1; }
   .col-card { padding: 14px 13px 12px; }
   .col-head { flex-direction: column; align-items: flex-start; gap: 12px; padding-right: 40px; }
   .col-head h2 { font-size: 14px; }
@@ -812,9 +933,35 @@ body.in-coliseum :is(.cast, .tbtn).over-cap { opacity: 0.32; filter: grayscale(1
   .shouting > .col-feed { visibility: hidden; }
   /* Under the bars at the left: the foot of a short screen is the hotbar's, a companion's and the thumbs'. */
   .col-boons { left: calc(8px + var(--safe-l)); top: calc(var(--under, 40px) + 6px); bottom: auto; flex-wrap: wrap; justify-content: flex-start; gap: 5px; max-width: 36vw; transform: none; }
+  .col-arms { bottom: calc(74px + var(--safe-b)); gap: 9px; padding: 3px 9px 3px 8px; }
+  body:has(#pet-bar:not([hidden])) .col-arms { bottom: calc(122px + var(--safe-b)); }
+  body:has(#pet-bar:not([hidden])) .col-boons { bottom: auto; }
+  .col-guard > i { width: 96px; }
   .col-boons > div { gap: 5px; padding: 2px 7px 5px 4px; }
   .col-boons .col-ic { width: 18px; height: 18px; }
   .col-boons b, .col-boons small { font-size: 12px; }
+  .col-school { margin-bottom: 9px; padding-bottom: 9px; }
+  .col-master { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; }
+  .col-master .col-face { width: 40px; }
+  .col-master h4 { margin: 0 0 2px; font-size: 14px; }
+  .col-master p { font-size: 12.5px; line-height: 1.3; }
+  .col-lessons { gap: 6px; margin-top: 8px; }
+  .col-lessons :is(button, div) { grid-template-columns: 20px minmax(0, 1fr); column-gap: 7px; min-height: 40px; padding: 4px 8px; }
+  .col-lessons .col-ic { width: 20px; height: 20px; }
+  .col-lessons b { font-size: 12.5px; line-height: 1.15; }
+  .col-lessons small { font-size: 12px; line-height: 1.15; }
+  .col-lessons.still { margin: 0 0 6px; }
+  .col-coach { left: calc(8px + var(--safe-l)); top: calc(var(--under, 47px) + 6px); width: min(300px, 36vw); padding: 4px 11px 1px; }
+  #coliseum-ui:has(.col-coach.on) .col-boons { top: calc(var(--coach, 140px) + 5px); }
+  /* Between the stick and the buttons, where there is nothing to watch for. */
+  #coliseum-ui:has(.col-coach.on) .col-notices.aside { left: calc(160px + var(--safe-l)); top: auto; bottom: calc(108px + var(--safe-b)); }
+  #coliseum-ui:has(.col-coach.on) .col-notices.aside .col-notice { width: min(404px, calc(100vw - 440px)); }
+  .col-coach .top b { font-size: 13.5px; }
+  .col-coach .top .col-ic { width: 18px; height: 18px; }
+  .col-coach .pips i { width: 10px; height: 10px; }
+  .col-coach p { min-height: 0; margin: 2px 0 0 !important; font-size: 12.5px; line-height: 1.35; }
+  .col-coach .foot button { min-height: 28px; padding: 0 2px 0 8px; }
+  .col-offer .with { margin: -4px 0 8px !important; }
   .col-shrine { min-width: 0; padding: 4px 11px 5px 8px; }
   .col-shrine .col-ic { width: 22px; height: 22px; }
   .col-shrine b { font-size: 13px; }
@@ -865,7 +1012,8 @@ body.in-coliseum :is(.cast, .tbtn).over-cap { opacity: 0.32; filter: grayscale(1
   .col-champs span { white-space: nowrap; }
   .col-go .col-btn { min-height: 36px; padding: 8px 18px; }
   .col-go .col-note { font-size: 12.5px; }
-  .col-status { margin-top: 8px; }
+  .col-status:not(:empty) { margin-bottom: 7px; }
+  .col-lone[data-new] { margin: 0 0 7px; }
   .col-status.waiting { padding: 5px 8px 5px 12px; }
   .col-status .col-btn { min-height: 34px; padding: 5px 11px; font-size: 13px; }
   .col-event p { min-height: 0; margin: 4px 0 5px !important; font-size: 12.5px; line-height: 1.25; }
@@ -899,9 +1047,13 @@ body.in-coliseum :is(.cast, .tbtn).over-cap { opacity: 0.32; filter: grayscale(1
   .col-verdict h1 { font-size: 20px; margin: 5px 0 !important; }
   .col-card .col-award, .col-card.full .col-award { margin: 0; padding: 0 14px; }
   .col-gain { font-size: 15px; }
+  .col-table { padding: 0 12px; }
   .col-table table { font-size: 13px; border-spacing: 0 2px; }
+  .col-table thead th { padding: 0 5px 2px; font-size: 12px; }
+  .col-table tbody tr:not(.col-team-row) > th { gap: 7px; white-space: nowrap; }
+  .col-table td small { display: none; }
   .col-card .col-table .col-face { width: 26px; }
-  .col-table tbody tr:not(.col-team-row) > * { padding: 2px 8px; }
+  .col-table tbody tr:not(.col-team-row) > * { padding: 2px 5px; }
   .col-team-row th { padding: 3px 10px; }
   .col-results footer { margin-top: 6px; }
   .col-results .col-btn { min-height: 38px; padding: 6px 16px; }
@@ -910,7 +1062,7 @@ body.in-coliseum :is(.cast, .tbtn).over-cap { opacity: 0.32; filter: grayscale(1
 }
 /* A phone held upright is asked to turn: the battle waits behind that. */
 @media (orientation: portrait) and (max-width: 699px) {
-  body.touch #coliseum-ui :is(.col-hud, .col-feed, .col-foot, .col-count, .col-arrows, .col-shout, .col-low, .col-shrine, .col-boons) { display: none; }
+  body.touch #coliseum-ui :is(.col-hud, .col-feed, .col-foot, .col-count, .col-arrows, .col-shout, .col-low, .col-shrine, .col-boons, .col-arms, .col-winds, .col-coach) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .col-strip { animation: none; transform: translateY(-1000%); }

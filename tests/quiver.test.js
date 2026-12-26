@@ -34,6 +34,8 @@ function torsoHasColor(m, hex) {
   m.torso.traverse((o) => {
     const col = o.isMesh && o.geometry.attributes.color;
     if (!col) return;
+    // Armour keeps its colours as they were painted.
+    if (col.array instanceof Uint8Array) c.copy(new THREE.Color(hex)).convertLinearToSRGB(); else c.set(hex);
     for (let i = 0; i < col.count && !found; i++) found = Math.abs(col.getX(i) - c.r) < 0.004 && Math.abs(col.getY(i) - c.g) < 0.004 && Math.abs(col.getZ(i) - c.b) < 0.004;
   });
   return found;

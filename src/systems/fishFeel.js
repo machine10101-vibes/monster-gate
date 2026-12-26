@@ -34,6 +34,45 @@ export function spotLine(catches, level, fishById, hasTool) {
   return { ok: true, text: `F · ${verb}` };
 }
 
+/** A hole's text shows once it is clicked from within this distance, until the hunter walks off past the second. */
+export const SPOT_CLICK_RANGE = 14;
+export const SPOT_INFO_RANGE = 17;
+/** How far from a hole's middle a click on the water still counts, and how close a near miss may pass. */
+const SPOT_CLICK_R = 1.3;
+const SPOT_CLICK_SLACK = 0.9;
+
+/**
+ * The fishing hole a click ray lands on, or null. `ray` is { origin, direction } (direction of length 1), `hunter`
+ * the hunter's { x, z }. Read from the hole's place alone, so a hole under any bank, pier or ice is picked alike.
+ */
+export function spotUnderRay(spots, ray, hunter) {
+  const { origin: o, direction: d } = ray;
+  let best = null;
+  let bs = Infinity;
+  for (const s of spots || []) {
+    if (Math.hypot(s.x - hunter.x, s.z - hunter.z) > SPOT_CLICK_RANGE) continue;
+    const t = Math.abs(d.y) > 1e-6 ? (s.y - o.y) / d.y : -1;
+    const flat = t > 0 ? Math.hypot(o.x + d.x * t - s.x, o.z + d.z * t - s.z) : Infinity;
+    // Seen from low down the water is a sliver, so a ray passing just over the hole counts as well.
+    const c = Math.max(0, (s.x - o.x) * d.x + (s.y + 0.3 - o.y) * d.y + (s.z - o.z) * d.z);
+    const gap = Math.hypot(o.x + d.x * c - s.x, o.y + d.y * c - s.y - 0.3, o.z + d.z * c - s.z);
+    if (flat > SPOT_CLICK_R && gap > SPOT_CLICK_SLACK) continue;
+    const score = Math.min(flat, gap);
+    if (score < bs) {
+      bs = score;
+      best = s;
+    }
+  }
+  return best;
+}
+
+/** The small line of a clicked hole. `line` is spotLine's; F only works from the hole's bank, on a hole that is up. */
+export function spotInfo(line, { ready = true, reach = true } = {}) {
+  if (!line.ok) return line.text;
+  if (!ready) return 'Fished out · back soon';
+  return reach ? line.text : `${line.text.replace(/^F · /, '').replace(/^./, (c) => c.toUpperCase())} · walk to the edge`;
+}
+
 /**
  * The nameplate while a session is running.
  * phase is cast, wait, bite, catch, settle, or work (a net).

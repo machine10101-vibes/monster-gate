@@ -2,7 +2,6 @@ import { VoxelModel, hash3, jitter } from '../engine/voxel.js';
 import { meshFrom } from './humanoid.js';
 import { curvedClaw } from './materialsJungle.js';
 import { spike } from './materialsFireSand.js';
-import { DEMON } from './demonModel.js';
 
 /** Catalog, bag and Exchange models for the parts of the Lesser and Greater Demons: claw, fang, horn and shackle. */
 const J = (c, x, y, z, s = 0, a = 0.05) => jitter(c, a, hash3(x, y, z, s));
@@ -10,7 +9,7 @@ const SZ = 0.06;
 const IRON = { lo: 0x1f2126, mid: 0x393c45, hi: 0x6c7078, rust: 0x6b3a1e };
 
 /** A long black claw, soot at the root and pale at the point. */
-const demonClaw = (mat) => curvedClaw(mat, { base: DEMON.lesser.skin[2], tip: 0xb9a892, claw: 0x241c1c, clawLo: 0x120e0f }, 1.2, 1.0, 71);
+const demonClaw = (mat) => curvedClaw(mat, { base: 0x570e0d, tip: 0xb9a892, claw: 0x241c1c, clawLo: 0x120e0f }, 1.2, 1.0, 71);
 
 /** A long ivory fang, yellow at the gum. */
 const demonFang = (mat) => curvedClaw(mat, { base: 0x8a2a24, tip: 0xfffbea, claw: 0xe9dfc4, clawLo: 0xc4b592 }, 0.95, 0.55, 72);

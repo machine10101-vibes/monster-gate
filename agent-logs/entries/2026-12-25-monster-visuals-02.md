@@ -163,6 +163,9 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 
 ## Failures
 
+(Times in this section were written from memory and are approximate. Where one was later than the commit that holds it, it was
+changed on 2026-12-26 to "by" that commit's time.)
+
 - 2026-12-25 14:20, Cursed Pirate, iteration 1. Approach: the fire in him goes out with `smooth((u - 0.3) / 0.35)`. Result: a
   green streak out of his chest in the death film. Cause: `smooth` is not held to 0..1, so the scale ran far below zero.
   Retry: `ramp`, which is. Outcome: fixed.
@@ -256,7 +259,7 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
   "it rears high"; "blow 2 at 0.02: the heads are 1.49 m apart". Root causes: on its first frame the body was sized by a scale
   the game had not set yet (a real fault, put right); the test set the blow's number in the wrong place; and it compared two
   frame rates at moments that one of them never draws. Retry: each put right. Outcome: 8 pass.
-- 2026-12-25 17:15, the second ten together, iteration 1. Check: the whole suite on current main. Exact errors: "tiger.attack ...
+- by 2026-12-25 16:57, the second ten together, iteration 1. Check: the whole suite on current main. Exact errors: "tiger.attack ...
   crack, debris, plume" twice on one screen and once on the other; "timberwolf.attack slashArc (0).1: 0.174 and 0.354";
   "Cannot read properties of undefined (reading 'legs')" (`limb-joints`). Root causes: what a monster does of its own accord was
   drawn from `m.phase`, which on World 1 is counted from how long a screen has seen the monster in its state, so two hunters saw
@@ -264,7 +267,7 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
   still on the list of bodies whose limbs are cut, though its own feet are carved. Retry: `ownPhase` in `monsterDice.js`, from
   the monster's id, for all thirteen bodies that asked; the crocodile is off the list. New test `monster-same-view`: 23
   monsters, two screens that came at different times (15 of the first 20 fail without the change). Outcome: 23 pass.
-- 2026-12-25 17:20, same run. "sunlessduke: every attack it has" failed once: the test lets the server choose its attacks by
+- by 2026-12-25 16:57, same run. "sunlessduke: every attack it has" failed once: the test lets the server choose its attacks by
   chance and one did not come up. Nothing here touches it; 12 of 12 passes alone. Left as it is.
 
 ## Checks before the release

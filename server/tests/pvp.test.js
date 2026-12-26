@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { xpForLevel } from '../../src/data/gathering.js';
 import { hello, open, startWorld, waitUntil } from './lib/helpers.js';
+import { land } from './lib/strikes.js';
 
 async function withWorld(run, opts = { combatRandom: () => 0 }) {
   const srv = await startWorld(opts);
@@ -83,15 +84,16 @@ test('Colosseum pairs solo hunters, applies server damage, and restores their re
     await waitUntil(() => aFrames.some(m => m.type === 'pvp_pose' && m.x === 1737.9));
     pa.x = pb.x - 2; pa.z = pb.z;
     const before = pb.hp;
-    const hit = srv.world.pvp.attack(pa, pb.id);
+    const blow = () => land({ world: srv.world, pvp: srv.world.pvp }, pa, pb.id);
+    const hit = blow();
     assert.ok(hit.damage > 0);
     assert.equal(pb.hp, before - hit.damage);
     await waitUntil(() => aFrames.some(m => m.type === 'pvp_hit'));
     assert.ok(aFrames.some(m => m.type === 'pvp_hit'));
     srv.world.pvp.roll(pb);
     assert.throws(() => srv.world.pvp.attack(pa, pb.id), (err) => err.code === 'pvp_cooldown');
-    srv.world.pvp.matches.get(pa.pvpMatchId).lastHit.delete(pa.id);
-    const dodged = srv.world.pvp.attack(pa, pb.id);
+    srv.world.pvp.matches.get(pa.pvpMatchId).chains.delete(pa.id);
+    const dodged = blow();
     assert.equal(dodged.evaded, true);
     assert.equal(dodged.damage, 0);
     assert.equal(pb.hp, before - hit.damage, 'an evaded strike does nothing');
@@ -100,17 +102,17 @@ test('Colosseum pairs solo hunters, applies server damage, and restores their re
     // The Shadow Bow below needs Strength 16: World 1 only lets a hunter fight with gear they meet.
     pa.strengthXp = xpForLevel(16);
     pa.x = 1724.5; pb.x = 1714.5; pa.z = pb.z = 834.5;
-    srv.world.pvp.matches.get(pa.pvpMatchId).lastHit.delete(pa.id);
+    srv.world.pvp.matches.get(pa.pvpMatchId).chains.delete(pa.id);
     const rangedBefore = pb.hp;
-    const rangedHit = srv.world.pvp.attack(pa, pb.id);
+    const rangedHit = blow();
     assert.ok(rangedHit.damage > 0);
     assert.equal(pb.hp, rangedBefore - rangedHit.damage);
     // Compare otherwise identical server-resolved hits without risking a knockout, on a hunter who can bear a full blow.
     pb.maxHp = 400;
     const strike = () => {
       pb.hp = 100;
-      srv.world.pvp.matches.get(pa.pvpMatchId).lastHit.delete(pa.id);
-      return srv.world.pvp.attack(pa, pb.id).damage;
+      srv.world.pvp.matches.get(pa.pvpMatchId).chains.delete(pa.id);
+      return blow().damage;
     };
     const weakBow = strike();
     pa.weapon = 'darkbow';
@@ -217,7 +219,7 @@ test('2v2 matchmaking pairs two full leader-created parties', async () => {
 });
 
 
-test('Colosseum declines a match offer cleanly for every queued fighter', async () => {
+test('one hunter declines a match offer, and the other keeps their place on the list', async () => {
   await withWorld(async (srv, connect) => {
     const a = await connect(), b = await connect();
     const aFrames = collect(a), bFrames = collect(b);
@@ -228,7 +230,9 @@ test('Colosseum declines a match offer cleanly for every queued fighter', async 
     await waitUntil(() => aFrames.some(m => m.type === 'pvp_match_found') && bFrames.some(m => m.type === 'pvp_match_found'));
     const offer = bFrames.find(m => m.type === 'pvp_match_found');
     b.send(JSON.stringify({ v: 1, type: 'pvp_confirm', proposal_id: offer.proposal_id, accept: false }));
-    await waitUntil(() => aFrames.some(m => m.type === 'pvp_queue' && m.status === 'cancelled') && bFrames.some(m => m.type === 'pvp_queue' && m.status === 'cancelled'));
+    await waitUntil(() => aFrames.some(m => m.type === 'pvp_queue' && /first in line/.test(m.message || '')) && bFrames.some(m => m.type === 'pvp_queue' && m.status === 'cancelled'));
+    assert.equal(aFrames.findLast(m => m.type === 'pvp_queue').status, 'queued');
+    assert.deepEqual(srv.world.pvp.queues.get('1v1').map(g => g.ids.length), [1]);
     assert.equal(srv.world.pvp.proposals.size, 0);
     assert.equal(srv.world.pvp.matches.size, 0);
   });

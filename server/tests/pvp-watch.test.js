@@ -8,6 +8,7 @@ import { xpForLevel } from '../../src/data/gathering.js';
 import { SKILLS } from '../../src/data/skills.js';
 import { arenaSkill } from '../../src/data/arenaSkills.js';
 import { hello, open, startWorld, waitUntil } from './lib/helpers.js';
+import { land } from './lib/strikes.js';
 
 const dice = (seed = 7) => () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
 
@@ -44,7 +45,7 @@ function hall({ names = ['ann', 'bea', 'cat', 'dan'], disliked = [] } = {}) {
     Object.assign(w.p(a), { x: C.x + 1, z: C.z + 14 });
     Object.assign(w.p(b), { x: C.x - 1, z: C.z + 14, pvpInvulnUntil: 0, ...(hp ? { hp } : {}) });
     w.sure = true;
-    const out = w.pvp.attack(w.p(a), b);
+    const out = land(w, w.p(a), b);
     w.sure = false;
     return out;
   };

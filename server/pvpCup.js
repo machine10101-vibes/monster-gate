@@ -167,7 +167,7 @@ export function createCup(world, hall, { every = CUP_EVERY_MS, callMs = CUP_CALL
     tellAll();
   }
 
-  const standing = (p) => ({ wins: p.pvpWins, log: p.pvpLog, gauntlet: p.pvpGauntlet, cup: p.pvpCup });
+  const standing = (p) => ({ wins: p.pvpWins, log: p.pvpLog, gauntlet: p.pvpGauntlet, cup: p.pvpCup, lessons: p.pvpLessons });
   /** A tie has its winner, a place or null: into the next round, or home with the Cup. `fought` whether there was a fight. */
   function settle(r, i, w, fought = false) {
     const tie = cup.rounds[r][i];

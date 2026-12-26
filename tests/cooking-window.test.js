@@ -18,7 +18,7 @@ test('the Cooking window lists every catch that cooks, each with a cooked and a 
 
 test('the Cooking window opens from a lit campfire, the Skill Tree tile and Game.openCooking', () => {
   const gather = src('../src/systems/gather.js');
-  assert.match(gather, /best = \{ kind: 'fire', fire: f/);
+  assert.match(gather, /if \(kind === 'fire'\) return \{ kind, fire: n,/);
   assert.match(gather, /t\.kind === 'fire'\) return 'Campfire<small>F · cook<\/small>'/);
   assert.match(gather, /if \(t\.kind === 'fire'\) \{\s*g\.openCooking\?\.\(\);\s*return true;/);
   const stats = src('../src/ui/stats.js');

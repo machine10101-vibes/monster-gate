@@ -6,11 +6,13 @@
  *   TYPES=chicken,boar SHOTS=hero,walk,blow0 node agent-logs/monster-visuals/studio.mjs OUT_DIR
  *
  * Stills: hero side back front face top orc codex portrait card (the checklist's picture, 360 px on a clear ground).
- * Films: idle stroll walk run turn blow0 blow1 blow2 hurt death, or any World 1 state as `state:NAME` (chicken:
+ * Films: idle stroll walk run turn blow0 blow1 blow2 blow3 hurt death, special (a boss's own attack), one of the attacks World 1 gives a boss as `skill:NAME`
+ * (sobekar: skill:snap), or any World 1 state as `state:NAME` (chicken:
  * state:peck, state:flee). `probe` prints how far any part goes under the floor and how far a standing foot slides.
  * SIZE a still's width, CELL a film frame's, COLS and N the sheet's columns and frames, WIDE how much more than usual the
  * camera takes in, ANG and RISE the camera's place, STATE what a still finds it doing (idle), ROOT another checkout. SECS is how long a film lasts and AFTER how
- * long it has been at it when the film begins (for habits that come round only now and then).
+ * long it has been at it when the film begins (for habits that come round only now and then). WATER=0.6 floods the floor to that height
+ * and puts the stone three metres down, for what swims; an orc then stands on a block.
  */
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -21,11 +23,11 @@ const ROOT = (env.ROOT || fileURLToPath(new URL('../..', import.meta.url))).repl
 const OUT = process.argv[2] || `${ROOT}agent-logs/monster-visuals/shots`;
 const TYPES = (env.TYPES || 'chicken').split(',');
 const SHOTS = (env.SHOTS || 'hero,side,back,orc').split(',');
-const opts = { SIZE: +(env.SIZE || 700), CELL: +(env.CELL || 300), COLS: +(env.COLS || 6), N: +(env.N || 12), WIDE: +(env.WIDE || 1), FRAMES: +(env.FRAMES || 0), FPS: +(env.FPS || 14), SECS: +(env.SECS || 0), AFTER: +(env.AFTER || 0), STATE: env.STATE || 'idle', ANG: env.ANG ? +env.ANG : null, RISE: env.RISE ? +env.RISE : null };
+const opts = { SIZE: +(env.SIZE || 700), CELL: +(env.CELL || 300), COLS: +(env.COLS || 6), N: +(env.N || 12), WIDE: +(env.WIDE || 1), FRAMES: +(env.FRAMES || 0), FPS: +(env.FPS || 14), SECS: +(env.SECS || 0), AFTER: +(env.AFTER || 0), STATE: env.STATE || 'idle', WATER: env.WATER ? +env.WATER : null, ANG: env.ANG ? +env.ANG : null, RISE: env.RISE ? +env.RISE : null };
 mkdirSync(OUT, { recursive: true });
 const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
 const { createServer } = await import(`${ROOT}node_modules/vite/dist/node/index.js`);
-const port = +(env.PORT || 4900 + Math.floor(Math.random() * 90));
+const port = +(env.PORT || 4900 + Math.floor(Math.random() * 4000));
 const vite = await createServer({ root: ROOT, configFile: `${ROOT}vite.config.js`, logLevel: 'error', cacheDir: `${env.TMPDIR || '/tmp'}/mg-studio-${port}`, server: { host: '127.0.0.1', port, strictPort: true, hmr: false, watch: null } });
 await vite.listen();
 const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -35,12 +37,13 @@ try {
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) console.error('console:', m.text().slice(0, 400)); else if (m.text().startsWith('#')) console.log(m.text()); });
   await page.route((u) => /supabase\.co$|kleverscan|onrender/.test(u.hostname), (r) => r.fulfill({ status: 503, body: '' }));
   await page.goto(`http://127.0.0.1:${port}/src/data/varkarn.js`);
-  await page.evaluate(async ({ SIZE, CELL, COLS, N, WIDE, FPS, SECS, AFTER, STATE, ANG, RISE }) => {
+  await page.evaluate(async ({ SIZE, CELL, COLS, N, WIDE, FPS, SECS, AFTER, STATE, ANG, RISE, WATER }) => {
     const three = (await (await fetch('/src/entities/pirates.js')).text()).match(/from "([^"]*three\.js[^"]*)"/)[1];
     const THREE = await import(three);
     const { Monster } = await import('/src/entities/monsters.js');
-    const { strokeOf } = await import('/src/entities/blow.js');
+    const { blowIn, strokeOf } = await import('/src/entities/blow.js');
     const { strokesOf } = await import('/src/entities/serverAnim.js');
+    const { BOSS_SPECIALS } = await import('/src/data/bossSpecials.js');
     const { FAMILY_BY_TYPE } = await import('/src/entities/mobFamilies.js').catch(() => ({}));
     const canvas = document.createElement('canvas');
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -73,6 +76,14 @@ try {
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
+    if (WATER != null) {
+      floor.position.y = WATER - 3;
+      const sea = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshPhongMaterial({ color: 0x1d6480, specular: 0x9fd8e8, shininess: 60, transparent: true, opacity: 0.72 }));
+      sea.rotation.x = -Math.PI / 2;
+      sea.position.y = WATER;
+      sea.receiveShadow = true;
+      scene.add(sea);
+    }
     const cam = new THREE.PerspectiveCamera(28, 1, 0.02, 400);
     const none = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
     // No effects are drawn here: whatever one put in the scene is taken straight out again.
@@ -170,7 +181,14 @@ try {
       if (name === 'orc') {
         mate = spawn('orcwarrior');
         const off = 0.9 + size[0] / 2;
-        Object.assign(mate, { x: -off, z: -0.3, px: -off, pz: -0.3, yaw: 0.25, vyaw: 0.25, prevYaw: 0.25, state: 'idle' });
+        Object.assign(mate, { x: -off, z: -0.3, px: -off, pz: -0.3, yaw: 0.25, vyaw: 0.25, prevYaw: 0.25, state: 'idle', ...(WATER != null && { y: WATER + 1 }) });
+        if (WATER != null) {
+          const block = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 1, 24), new THREE.MeshLambertMaterial({ color: 0x6f6d68 }));
+          block.position.set(-off, WATER + 0.5, -0.3);
+          block.receiveShadow = true;
+          scene.add(block);
+          mate.block = block;
+        }
         for (let i = 0; i < 30; i++) tick(mate, 1 / 60);
         r = Math.max(1.35, reach * 1.25);
         at = [-off / 2, Math.max(1, mid[1]), 0];
@@ -186,6 +204,7 @@ try {
       shoot(SIZE, Math.round(SIZE * 0.9), at, r, ANG ?? ang, RISE ?? rise);
       const url = jpg();
       for (const x of [m, mate]) x && scene.remove(x.obj);
+      if (mate?.block) scene.remove(mate.block);
       return url;
     };
     const go = (state, speed, turn = 0) => (m, s, dt) => {
@@ -216,11 +235,28 @@ try {
       walk: [2, (m, s, dt) => go('chase', speedOf(m) * 0.55)(m, s, dt), 1.35, 0.08, 1.15],
       run: [1.6, (m, s, dt) => go('chase', speedOf(m))(m, s, dt), 1.1, 0.12, 1.2],
       turn: [2.4, go('chase', 1, 1.6), 0.5, 0.4, 1.3],
-      blow0: [2, blow(0), 1.1, 0.12, 1.5], blow1: [2, blow(1), 1.1, 0.12, 1.5], blow2: [2, blow(2), 1.1, 0.12, 1.5],
+      blow0: [2, blow(0), 1.1, 0.12, 1.5], blow1: [2, blow(1), 1.1, 0.12, 1.5], blow2: [2, blow(2), 1.1, 0.12, 1.5], blow3: [2, blow(3), 1.1, 0.12, 1.5],
       hurt: [0.9, (m, s) => { tell(m, 'chase'); if (s > 0.15 && !m.stung) { m.stung = true; Object.assign(m, { hitT: 0.34, hitWeight: 1, flashDir: { x: 0, z: -1 } }); } m.hitT = Math.max(0, m.hitT - 1 / 60); }, 0.9, 0.12, 1.3],
       death: [2.4, (m, s) => { if (s < 0.2) tell(m, 'chase'); else if (!m.dead) Object.assign(m, { dead: true, deadT: 0, deadFlags: {}, deadSide: 1, hvy: 0, loot: [1], keepBody: true }); }, 0.9, 0.3, 1.45],
     };
     const film = (type, name) => {
+      const sp = name === 'special' && BOSS_SPECIALS[type];
+      if (sp) return [0.3 + sp.wind + sp.strike + 1.6, (m, s) => {
+        const at = s - 0.3 - sp.wind;
+        if (at >= -sp.wind) m.serverSp ||= [m.x, m.z, m.yaw, m.x, m.z + 8, 1];
+        tell(m, at < -sp.wind ? 'chase' : at < 0 ? `${sp.name}wind` : at < sp.strike ? sp.name : at < sp.strike + 1.2 ? 'recover' : 'chase');
+      }, 1.1, 0.12, 1.5];
+      if (name.startsWith('skill:')) {
+        const n = name.slice(6);
+        const b = blowIn(type, n);
+        return [0.3 + b.wind + b.strike + 1.2, (m, s, dt) => {
+          const at = s - 0.3 - b.wind;
+          tell(m, at < -b.wind ? 'chase' : at < 0 ? `${n}wind` : at < b.strike ? n : at < b.strike + 0.8 ? 'recover' : 'chase');
+          // World 1 carries it forward as it strikes.
+          const secs = b.strike * 0.85;
+          if (b.lunge && at > 0 && at < secs) m.z += (b.lunge * dt) / secs;
+        }, 1.1, 0.12, 1.5];
+      }
       if (name.startsWith('state:')) {
         const st = name.slice(6);
         const pace = { flee: 3.6 }[st] || 0;
@@ -291,7 +327,7 @@ try {
     window.probe = (type) => {
       const says = [];
       const { size } = measure(type);
-      const names = ['idle', 'stroll', 'walk', 'run', 'turn', ...[0, 1, 2].slice(0, Math.min(3, strokesOf(type))).map((i) => `blow${i}`), 'hurt', 'death', ...(type === 'chicken' ? ['state:peck', 'state:flee'] : [])];
+      const names = ['idle', 'stroll', 'walk', 'run', 'turn', ...[0, 1, 2, 3].slice(0, strokesOf(type)).map((i) => `blow${i}`), 'hurt', 'death', ...(type === 'chicken' ? ['state:peck', 'state:flee'] : [])];
       for (const name of names) {
         const [secs, act] = film(type, name);
         const m = start(type);

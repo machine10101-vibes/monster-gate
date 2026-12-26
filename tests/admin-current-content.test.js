@@ -129,8 +129,7 @@ test('a daily count opens the exact records behind it across UTC midnight, with 
 
 test('instance reward previews use World 1 XP rounding and gold at the drafted level', () => {
   for (const rate of [1, 1.3, 2, 5]) {
-    const { now, was } = previewRow('tiger', 100, 130, {}, rate);
-    for (const row of [was, now]) {
+    for (const row of [100, 130].map((to) => previewRow('tiger', 100, to, {}, rate))) {
       assert.equal(row.xp, Math.round(Math.round(killXp(row.level) * rate * 10) / 10));
       assert.equal(row.gold, row.level * 5);
     }

@@ -1,5 +1,6 @@
 import { ARENA_CENTRE, ARENA_RADIUS, arenaBlocked, arenaGround, arenaResolve, arenaSight } from '../src/data/arenas.js';
 import { ARENA_FURY, ARENA_SPIRIT_PER_S, BODY, RELEASE_MS, SHRINE_REACH, inFront, lasts } from '../src/data/arenaSkills.js';
+import { GUARD, gapOf, weaponWay } from '../src/data/arenaBlows.js';
 import { SKILLS } from '../src/data/skills.js';
 import { agilitySpeed, spiritMana, staminaPool } from '../src/data/combatStats.js';
 import { levelForXp } from '../src/data/gathering.js';
@@ -14,9 +15,13 @@ const SLOWED = 0.6;
 const SWINGING = 1.3;
 /** How far through the air each leap is, ms, and how high, metres. */
 const FLIGHTS = { leap: [480, 1.3], charge: [380, 0.5], worldsplitter: [550, 1.9], disengage: [360, 0.6] };
-/** From how far they strike: a blade well inside World 1's own reach for it, so it is seen to land. */
-const BLADE = 2.7;
-const BOW = 11.5;
+/** From how far they strike: a blade well inside World 1's own reach for it, so it is seen to land; a shot from not quite as far as it goes. */
+const BLADE_SHORT = 1.7;
+const BOW_SHORT = 1.5;
+/** When in its swing a blade gets there (src/entities/attackCombos.js), so theirs is seen to land when it does. */
+const CONTACT = [0.42, 0.4, 0.52];
+/** A guard worn down to this is not held up against another blow: it would break. */
+const WORN = GUARD.wear * 1.3;
 /** Breath comes back to them as to a hunter (Player.update). */
 const BREATH_PER_S = 34;
 /** The lasting good of a skill, by the short name other screens know it (src/net/hunterAct.js BUFFS). */
@@ -36,19 +41,20 @@ const facing = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
  * everything they do goes through the same doors as a hunter's press: `rules.attack`, `cast`, `pet` and `roll` are the
  * match's own (server/pvp.js), so they are refused what a hunter would be.
  *
- * `rules` also has: now, random, skills (server/pvpSkills.js), standing(match, team), teamOf(match, id), over(match),
- * tell(match, type, data), itemOf(session) and dirty(session).
+ * `rules` also has: now, random, skills (server/pvpSkills.js), guard (server/pvpGuard.js), standing(match, team), teamOf(match, id), over(match),
+ * tell(match, type, data), itemOf(session), dirty(session) and prime(match, session), which makes their next blow a finisher.
  */
 export function createBrain(rules) {
-  const { now, random, skills, standing, teamOf, over, tell } = rules;
+  const { now, random, skills, guard, standing, teamOf, over, tell } = rules;
   const between = ([a, b]) => a + (b - a) * random();
   const statOf = (c, id) => levelForXp(c[id + 'Xp'] || 0, id);
 
   /** A champion comes out on the sand. */
   function wake(match, c) {
     const item = rules.itemOf(c);
+    const way = weaponWay(item);
     c.mind = {
-      item, ranged: item.kind === 'ranged', pace: RUN * agilitySpeed(statOf(c, 'agility')) * c.skill.foot,
+      item, arm: way, ranged: item.kind === 'ranged', range: way.reach - (way.hits ? BLADE_SHORT : BOW_SHORT), guardAt: null, guardTill: 0, guardLate: false, pace: RUN * agilitySpeed(statOf(c, 'agility')) * c.skill.foot,
       foe: null, foeAt: 0, seen: null, way: null, wayTo: null, wayAt: -Infinity, side: random() < 0.5 ? 1 : -1, sideAt: 0,
       // Nobody is off the mark the very moment the gates open, and no two together.
       strikeAt: match.startsAt + c.skill.react * (0.6 + random()), castAt: match.startsAt + between(c.skill.rest) * 0.6, thinkAt: match.startsAt, rollAt: null, rolledAt: -Infinity,
@@ -71,6 +77,8 @@ export function createBrain(rules) {
     if (t - m.hurtAt < 250) act.h = r2(0.25 - (t - m.hurtAt) / 1000);
     if (m.state === 'roll' && into < 0.38) act.i = r2(0.38 - into);
     if (skills.has(match, c.id, 'slow')) act.ch = 1;
+    c.block = guard.up(match, c.id);
+    if (c.block) act.sh = 1;
     if (m.flight?.lift) act.lp = [m.flight.lands ? 1 : 0, r2(Math.max(0, (m.flight.until - t) / 1000))];
     const glow = {};
     for (const [k, until] of m.glow) if (until > t) glow[k] = Math.max(0.1, Math.round((until - t) / 100) / 10); else m.glow.delete(k);
@@ -128,6 +136,7 @@ export function createBrain(rules) {
 
   /** Word of a skill on its way (server/pvpSkills.js): whoever sees it coming rolls out from under it, if they are quick. */
   function heard(match, by, a, targets, at) {
+    if (drilling(match)) return;
     const t = now();
     for (const c of standing(match, 1 - teamOf(match, by.id))) {
       const m = c.mind;
@@ -139,6 +148,60 @@ export function createBrain(rules) {
       // Rolled into, not away from: World 1 lets a blow through a roll for its first three tenths of a second.
       if (lands !== null && lands - 170 >= c.skill.react * 0.6) m.rollAt = t + lands - 170;
     }
+  }
+
+  /**
+   * A blade or a shot on its way to one of them, `ms` from landing: a finisher they may see coming in time, a lighter
+   * blow only by good guess. They hold their guard up to it, at the last moment if they are good, or roll.
+   */
+  function swung(match, by, target, ms, finish) {
+    if (drilling(match)) return;
+    const c = target;
+    const m = c.mind;
+    // In the middle of a swing of their own there is still time to be ready for a finisher, but not for anything quicker.
+    if (!m || m.flight || guard.up(match, c.id) || !(m.state === 'idle' || (m.state === 'attack' && finish))) return;
+    const t = now();
+    const sees = c.skill.react * 0.7;
+    // Nobody is told of a lighter blow before it lands, however slow the weapon or far off the archer, and a guard held up to
+    // every one of them would only slow their step. Now and then they are ready for one all the same.
+    if ((!finish || ms < sees) && random() > 0.22) return;
+    const chance = random();
+    const mine = guard.sheet(match, c.id);
+    if (chance < c.skill.guard && !mine.brokenTill && mine.meter >= WORN) {
+      const late = random() < c.skill.parry && ms - 130 >= sees * 0.8;
+      m.guardLate = late;
+      m.guardAt = t + (late ? ms - 130 : Math.min(ms * 0.4, sees));
+      m.guardTill = t + ms + 180 + random() * (late ? 120 : 1100);
+    } else if (finish && chance < c.skill.guard + c.skill.evade * 0.4) m.rollAt = t + Math.max(sees, ms - 190);
+  }
+  /** Theirs has landed. */
+  const struck = (c) => { if (c.mind) c.mind.fury = Math.min(100, c.mind.fury + ARENA_FURY.blow); };
+  /** Driven back so many metres by a blow. */
+  function shove(c, way, metres) {
+    const m = c.mind;
+    if (!m || m.flight) return;
+    m.flight = { x: way.x, z: way.z, speed: metres / 0.2, from: now(), until: now() + 200, shoved: true };
+  }
+  /** Their guard up or down, as they mean it to be. Returns whether it is up. */
+  function mindGuard(match, c, foe, d, t) {
+    const m = c.mind;
+    if (m.guardAt !== null && t >= m.guardAt) {
+      m.guardAt = null;
+      if (foe && (m.state === 'idle' || m.state === 'attack')) {
+        c.yaw = facing(c, foe);
+        guard.raise(match, c, c.yaw, !m.guardLate);
+      }
+    }
+    if (!guard.up(match, c.id)) return false;
+    if (m.state === 'attack') enter(m, 'idle', t);
+    // Down again when the danger is past, when it is nearly worn through, or to make use of an opening.
+    if (t >= m.guardTill || !foe || d > 8 || guard.sheet(match, c.id).meter < WORN || skills.has(match, c.id, 'edge')) {
+      guard.lower(match, c.id);
+      m.guardTill = 0;
+      if (skills.has(match, c.id, 'edge')) m.strikeAt = Math.min(m.strikeAt, t + 60);
+      return false;
+    }
+    return true;
   }
 
   /* ------------------------------------------------ getting about ------------------------------------------------ */
@@ -201,16 +264,19 @@ export function createBrain(rules) {
   function burst(match, c, t, dt) {
     const f = c.mind.flight;
     const u = clamp((t - f.from) / (f.until - f.from), 0, 1);
-    const v = f.roll ? ROLL.speed * (1 - u * 0.55) : f.speed;
+    const v = f.roll ? ROLL.speed * (1 - u * 0.55) : f.shoved ? f.speed * 2 * (1 - u) : f.speed;
+    const from = { x: c.x, z: c.z };
     c.x += f.x * v * dt;
     c.z += f.z * v * dt;
     arenaResolve(match.arena, c, 0.4);
+    // No blow, roll or leap carries anybody into the other company's camp.
+    if (rules.barred?.(match, c)) Object.assign(c, from);
     c.y = floor(match, c) + (f.lift ? Math.sin(u * Math.PI) * f.lift : 0);
     if (t >= f.until) {
       c.y = floor(match, c);
       c.mind.flight = null;
-      c.mind.vx = f.x * 2;
-      c.mind.vz = f.z * 2;
+      c.mind.vx = f.shoved ? 0 : f.x * 2;
+      c.mind.vz = f.shoved ? 0 : f.z * 2;
       if (c.mind.state === 'roll') enter(c.mind, 'idle', t);
     }
   }
@@ -287,8 +353,10 @@ export function createBrain(rules) {
         break;
       default:
     }
+    // A guard held up to it is worth waiting out, unless the skill comes from where no guard helps.
+    if (foe && n && a.hit && guard.up(match, foe.id) && ['front', 'around', 'near', 'foe', 'shot'].includes(a.on) && a.move !== 'behind') n *= 0.45 + 0.4 * random();
     const pressed = t - m.woundedAt < 1600;
-    const close = d <= (m.ranged ? BOW : 4);
+    const close = d <= (m.ranged ? m.range : 4);
     if (s.guard || s.iron) n += pressed && !on(c.id, 'guard') ? 0.7 + hurt * 1.4 : 0;
     if (s.thorns) n += pressed ? 0.8 : 0;
     if (s.might) n += close && !on(c.id, 'might') ? 1.3 : 0;
@@ -348,7 +416,7 @@ export function createBrain(rules) {
     else if (a.move === 'blink') {
       for (let i = 0; i < 24; i++) {
         const at = { x: c.x + Math.sin(c.yaw) * 0.25, z: c.z + Math.cos(c.yaw) * 0.25 };
-        if (arenaBlocked(match.arena, at.x, at.z, 0.4)) break;
+        if (arenaBlocked(match.arena, at.x, at.z, 0.4) || rules.barred?.(match, { ...at, pvpTeam: c.pvpTeam })) break;
         c.x = at.x;
         c.z = at.z;
       }
@@ -435,7 +503,7 @@ export function createBrain(rules) {
       m.hurtAt = m.woundedAt = t;
       m.fury = Math.min(100, m.fury + ARENA_FURY.hurt);
       // Struck by somebody close: now and then they roll clear, or past them.
-      if (!m.flight && random() < c.skill.evade * 0.22) m.rollAt ??= t + c.skill.react * 0.5;
+      if (!m.flight && !drilling(match) && random() < c.skill.evade * 0.22) m.rollAt ??= t + c.skill.react * 0.5;
     }
     m.hp = c.hp;
     if (c.pvpDead) {
@@ -479,6 +547,8 @@ export function createBrain(rules) {
       if (!m.flight?.lift) m.flight = null;
       else burst(match, c, t, dt);
       m.rollAt = null;
+      m.guardAt = null;
+      m.guardTill = 0;
       pose(match, c, t);
       return;
     }
@@ -513,10 +583,23 @@ export function createBrain(rules) {
     }
 
     const seen = foe && sees(match, c, foe);
-    if (t >= m.castAt && useSkill(match, c, foe, foes, d, t)) {
+    if (drilling(match)) {
+      drill(match, c, foe, d, seen, t, dt);
+      pose(match, c, t);
+      return;
+    }
+    if (mindGuard(match, c, foe, d, t)) {
+      walk(match, c, foe, foes, seen, t, dt);
+      if (foe) c.yaw = facing(c, foe);
+      pose(match, c, t);
+      return;
+    }
+    // Set on guarding against what is coming, they do not swing or cast over it.
+    const set = m.guardAt !== null || t < m.guardTill;
+    if (!set && t >= m.castAt && useSkill(match, c, foe, foes, d, t)) {
       if (over(match) || c.pvpDead || m.flight) { pose(match, c, t); return; }
     }
-    if (foe && seen && t >= m.strikeAt && m.state === 'idle' && far(foe, c) <= (m.ranged ? BOW : BLADE) && !hush(match, c, t)) strike(match, c, foe, t);
+    if (!set && foe && seen && t >= m.strikeAt && m.state === 'idle' && far(foe, c) <= m.range && !hush(match, c, t)) strike(match, c, foe, t);
     walk(match, c, foe, foes, seen, t, dt);
     pose(match, c, t);
   }
@@ -530,19 +613,45 @@ export function createBrain(rules) {
     return true;
   }
 
+  /* ------------------------------------------------ a lesson ------------------------------------------------ */
+
+  /** Whether they are giving a lesson (server/pvpLessons.js) rather than fighting: no guard, no evading, no skills. */
+  const drilling = (match) => !!match.lesson && (match.lesson.on.drill !== 'bout' || match.lesson.state !== 'on' || now() < match.lesson.restTill);
+  /** What is the lesson's: they stand and are struck, or come close and strike, at a beat a beginner can follow. */
+  function drill(match, c, foe, d, seen, t, dt) {
+    const m = c.mind;
+    const { on, state, restTill } = match.lesson;
+    m.rollAt = m.guardAt = null;
+    if (guard.up(match, c.id)) guard.lower(match, c.id);
+    const strikes = foe && state === 'on' && (on.drill === 'blows' || on.drill === 'finishers');
+    if (!strikes || t < restTill) {
+      m.strikeAt = Math.max(m.strikeAt, t + 500);
+      // Out of the way of a hunter who wants room for a bow, but never so far that they have to be looked for.
+      const [x, z] = foe && (d > 11 || !seen) ? toward(match, c, foe.x, foe.z, t) : [0, 0];
+      go(match, c, foe, d, x, z, 0.8, dt);
+      return;
+    }
+    const near = seen && d <= m.range;
+    if (near && t >= m.strikeAt && m.state === 'idle') {
+      if (on.drill === 'finishers') rules.prime(match, c);
+      strike(match, c, foe, t);
+      m.strikeAt = t + (on.drill === 'finishers' ? 2600 : gapOf(m.arm, match.chains.get(c.id)?.step || 0) * 1.45);
+    }
+    const [x, z] = d > m.range - 0.6 || !seen ? toward(match, c, foe.x, foe.z, t) : [0, 0];
+    go(match, c, foe, d, x, z, 0.85, dt);
+  }
+
   function strike(match, c, foe, t) {
     const m = c.mind;
     c.yaw = facing(c, foe);
     const hurry = 1 - skills.share(match, c.id, 'swift', 'rush');
-    const least = (m.ranged ? 950 : 650) * hurry;
-    m.strikeAt = t + least * c.skill.beat * (1 + random() * 0.18) + 10;
-    m.combo = t - m.since < 1500 && m.swings ? (m.combo + 1) % 3 : 0;
-    m.swings = (m.swings + 1) & 0xffff;
-    const ms = clamp((m.item.dur || 0.45) * 1000 * hurry, 260, 700);
     const told = rules.attempt(() => rules.attack(c, foe.id));
-    if (!told) return;
+    if (!told) { m.strikeAt = t + 200; return; }
+    m.strikeAt = t + gapOf(m.arm, told.step) * hurry * c.skill.beat * (1 + random() * 0.18) + 10;
+    m.combo = m.ranged ? (m.combo + 1) % 3 : told.step;
+    m.swings = (m.swings + 1) & 0xffff;
+    const ms = m.ranged ? clamp((m.item.dur || 0.45) * 1000 * hurry, 260, 700) : told.lands / CONTACT[told.step];
     enter(m, 'attack', t, ms);
-    if (told.damage) m.fury = Math.min(100, m.fury + ARENA_FURY.blow);
     tell(match, 'swing', { caster_id: c.id, combo: m.combo, dur: r2(ms / 1000), held: c.held, yaw: c.yaw, n: m.swings });
   }
 
@@ -583,27 +692,33 @@ export function createBrain(rules) {
       share = at ? 1 : 0.7;
     } else if (m.ranged) {
       const near = Math.min(...foes.map((f) => far(f, c)));
-      if (!seen || d > BOW - 0.8) [x, z] = toward(match, c, foe.x, foe.z, t);
+      if (!seen || d > m.range - 0.8) [x, z] = toward(match, c, foe.x, foe.z, t);
       else if (near < 5.5 && c.skill.evade > 0.2) {
         const at = openGround(match, c, foes);
         if (at) [x, z] = toward(match, c, at.x, at.z, t);
       } else {
         // Never quite still: a step to this side and to that, and in or out to the distance they like.
         const a = facing(foe, c);
-        const out = clamp((8.2 - d) * 0.35, -0.7, 0.7);
+        const out = clamp((Math.min(8.2, m.range - 2) - d) * 0.35, -0.7, 0.7);
         x = Math.cos(a) * m.side + Math.sin(a) * out;
         z = -Math.sin(a) * m.side + Math.cos(a) * out;
         share = 0.62;
         if (!clearWalk(match.arena, c.x, c.z, c.x + x * 1.2, c.z + z * 1.2, 0.45)) { m.side = -m.side; x = z = 0; }
       }
-    } else if (d > BLADE - 0.7 || !seen) [x, z] = toward(match, c, foe.x, foe.z, t);
+    } else if (d > m.range - 0.7 || !seen) [x, z] = toward(match, c, foe.x, foe.z, t);
     else {
       const a = facing(foe, c);
-      const out = d < 1.2 ? 0.9 : 0;
+      // A long weapon is best used from where a short one does not reach.
+      const out = d < 1.2 ? 0.9 : m.arm.reach > 5.2 && d < 2.6 ? 0.5 : 0;
       x = Math.cos(a) * m.side + Math.sin(a) * out;
       z = -Math.sin(a) * m.side + Math.cos(a) * out;
       share = 0.34;
     }
+    go(match, c, foe, d, x, z, share, dt);
+  }
+  /** A moment's step in a direction, at a share of their pace, as a hunter's own feet would take it. */
+  function go(match, c, foe, d, x, z, share, dt) {
+    const m = c.mind;
     // Nobody stands in anybody.
     for (const p of [...standing(match, 0), ...standing(match, 1)]) {
       const k = far(p, c);
@@ -616,13 +731,17 @@ export function createBrain(rules) {
     let v = n > 0.01 ? m.pace * share * rush : 0;
     if (skills.has(match, c.id, 'hide')) v *= 0.7;
     if (skills.has(match, c.id, 'slow')) v *= SLOWED;
+    if (guard.up(match, c.id)) v *= GUARD.pace;
     if (m.state === 'attack') v = Math.min(v, m.ranged ? SWINGING : d > 1.8 ? 2.6 : SWINGING);
     const ease = 1 - Math.exp(-(v ? 13 : 12) * dt);
     m.vx += ((n > 0.01 ? (x / n) * v : 0) - m.vx) * ease;
     m.vz += ((n > 0.01 ? (z / n) * v : 0) - m.vz) * ease;
+    const from = { x: c.x, z: c.z };
     c.x += m.vx * dt;
     c.z += m.vz * dt;
     arenaResolve(match.arena, c, 0.42);
+    // World 1 lets no hunter walk into the other company's camp, so no soldier strays into it in a fight either.
+    if (rules.barred?.(match, c)) Object.assign(c, from);
     if (match.field) c.y = floor(match, c);
     // They look where they run, and at their opponent when they strike or only shift their feet.
     const pace = Math.hypot(m.vx, m.vz);
@@ -631,5 +750,5 @@ export function createBrain(rules) {
     c.yaw = ((c.yaw % TAU) + TAU) % TAU;
   }
 
-  return { wake, tick, heard };
+  return { wake, tick, heard, swung, struck, shove };
 }

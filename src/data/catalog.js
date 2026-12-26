@@ -704,23 +704,23 @@ export const MONSTERS = [
   },
   {
     id: 'lavabudgedragon', name: 'Lava Budge Dragon', level: 150, temper: 'Furious', style: 'Brawler', habitat: 'The long cave of the Volcano Den, deep inside Cinderfall',
-    desc: 'A Budge Dragon that grew up in the lava: black-red scale, white-hot veins and a belly that smoulders. It bites hard, spits lines of fire when you back off, and flies into a rage when hurt. They crowd the pockets of the long cave that leads to Volcanum, and they do not leave it.',
+    desc: 'One of the Budge brood, hatched in the wrong mountain. The lava it sleeps in has set on its back in black slabs, cracked through with fire; three chimneys of rock smoke between its burnt wings, its leaves are ash with a burning hem, and its belly smoulders like a grate. It goes in low behind the horns of a bull, whips round with the torch at the end of its tail, comes down with all its weight, and coughs up a gout of flame. They crowd the pockets of the long cave that leads to Volcanum, and they do not leave it.',
   },
   {
     id: 'darkelfscout', name: 'Dark Elf Scout', level: 6, temper: 'Cunning', style: 'Melee', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora',
-    desc: 'A silver-haired scout in a violet cloak. Watch the jade edge of the blade rise and dodge sideways before the downward cut.',
+    desc: 'A silver-haired tracker in a violet cloak, a wolf pelt on one shoulder and gilded steel on the other. The jade edge of the crescent blade blazes as a cut gathers: dodge sideways when it rises overhead, step back when the scout sinks low, for that one is a thrust at full stretch.',
   },
   {
     id: 'darkelfmage', name: 'Dark Elf Mage', level: 8, temper: 'Cunning', style: 'Ranged', habitat: 'Emberjaw Camp in Casindora',
-    desc: 'A silver-haired spellcaster with a crescent staff. Step sideways when the violet light gathers in the open palm.',
+    desc: 'A crowned spellcaster in a robe of lit runes, three splinters of violet crystal circling slowly. When they rush inward a bolt is coming, from the raised palm or from the head of the staff: step sideways as they burst apart.',
   },
   {
     id: 'darkdwarfwarrior', name: 'Dark Dwarf Warrior', level: 8, temper: 'Mean', style: 'Melee', habitat: 'Ashfang and Sandtusk camps in Casindora',
-    desc: 'A red-crested veteran in riveted plate. Dodge the overhead hammer blow and strike while the warrior recovers.',
+    desc: 'A red-crested veteran in black iron and red enamel, his silver beard plaited over his breastplate. The runes on his great hammer blaze as he lifts it, sweeps it across him or swings it up off the ground: step back, and strike while he recovers.',
   },
   {
     id: 'darkelfrogue', name: 'Dark Elf Rogue', level: 7, temper: 'Cunning', style: 'Melee', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora',
-    desc: 'A masked ambusher with twin daggers. Back away when the blades spread wide to avoid the crossing slash.',
+    desc: 'A hooded ambusher behind a crimson mask, a hooked dagger in each hand and long scarf ends streaming. Blades spread wide mean a crossing slash: back away. A leap with both overhead comes straight down: dodge aside. A spin in the air ends in a wide cut, so stay clear until the feet touch ground.',
   },
   {
     id: 'darkdwarfcannoneer', name: 'Dark Dwarf Cannoneer', level: 7, temper: 'Mean', style: 'Ranged', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora',
@@ -756,7 +756,7 @@ export const MONSTERS = [
   },
   {
     id: 'giantsnowwolf', name: 'Giant Snow Wolf', level: 150, temper: 'Savage', style: 'Pack Hunter', habitat: 'The long ice cave of the Frozen Throne: take the monster gate at the top of Rimefang Mesa',
-    desc: 'A wolf the size of a horse, white as the cave it guards, with slate-blue on its back and eyes that burn ice-blue. They den in packs in the hollows of the cave and the first to see you howls the rest in. They circle, bite and fall back, and flank anyone who turns to face one. They do not leave the cave.',
+    desc: 'A wolf the size of a horse, white as the cave it guards, with slate-blue on its back, ice grown through its mane and eyes that burn ice-blue. They den in packs in the hollows of the cave and the first to see you howls the rest in. They circle, bite and fall back, and flank anyone who turns to face one. They do not leave the cave.',
   },
   {
     id: 'yetiking', name: 'Ravenous Snow Yeti King', level: 300, temper: 'Sovereign', style: 'Brawler', habitat: 'The Frozen Throne, a giant ice cave reached through the monster gate at the top of Rimefang Mesa',
@@ -833,11 +833,11 @@ export const MONSTERS = [
   },
   {
     id: 'lesserdemon', name: 'Lesser Demon', level: 12, temper: 'Vicious', style: 'Raker', habitat: 'The ash slopes of Cinderfall, west of Hellspire, and Cinderdeep in Casindora',
-    desc: 'A lean, man-shaped demon with red skin, short horns swept back over its skull, burning yellow eyes and two long fangs that hang over its lower lip. Its arms reach past its thighs and end in black claws as long as its hands. An iron shackle is locked on each wrist, and a length of broken chain drags behind each one, so you hear it before you see it. When it sees you it throws its arms wide and shrieks, then comes on at a loping run. In reach it draws one hand back over its shoulder and rakes it down across you, first one hand and then the other. Step out of the marked ground as the hand goes up and hit it while it recovers.',
+    desc: 'A starved, long-armed demon with red skin stretched over its ribs and burnt to soot at the hands and shins, ridged horns swept back over its skull, one of them broken, burning yellow eyes and two long fangs that hang past its chin. It goes bent over on hocked legs, a barbed tail carried behind it, and its arms end in black claws at its knees. An iron shackle is locked on each wrist, and a length of broken chain drags behind each one, so you hear it before you see it. When it sees you it throws its arms wide and shrieks, then comes on at a run, bent right down. In reach it rakes one hand down across you, tears across with both, one behind the other, or swings its chain round its head and brings that down. Step out of the marked ground as the hand goes up and hit it while it recovers.',
   },
   {
     id: 'greaterdemon', name: 'Greater Demon', level: 160, temper: 'Wrathful', style: 'Smiter', habitat: 'The Ashen Caldera and Cinderdeep, in the volcanic north of Casindora',
-    desc: 'Half as tall again as a Lesser Demon and far heavier: deep blood-red skin, great black horns that curve out and up, bone spurs through its shoulders and down its spine, the same long fangs and claws, and thicker chain on its shackles. It does not run. It roars and walks you down. In reach it swings both arms up over its head, chains and all, and brings them down together: the ground cracks where its fists and the chains land. It is slow to straighten up afterwards, and that is when to strike.',
+    desc: 'Half as tall again as a Lesser Demon and many times as heavy: a hunched hulk with deep blood-red skin, half of it grown over with black rock that glows in the cracks, and a split down its breast with the fire showing through. Great ringed horns curve up over a brow so heavy you see little but the burning eyes under it, long fangs hang past its chin, and there is a brass ring in its nose. The stumps of its wings are still on its back. It stands on cloven hooves and swings a tail with a knot of rock on the end. Hot runes burn on the shackles at its wrists, and a thick chain drags from each. When it sees you it throws its arms wide and bellows, then walks you down, claws open. In reach it swings both arms up over its head, chains and all, and brings them down together so the ground cracks; it sweeps the chain on either wrist round at the length of its arm; or it lifts a hoof and stamps. It is slow to straighten up afterwards, and that is when to strike.',
   },
   {
     id: 'holyknight', name: 'Holy Knight', level: 11, temper: 'Righteous', style: 'Brawler', habitat: 'The white castle on tile 23, in the volcanic wasteland',
@@ -846,16 +846,16 @@ export const MONSTERS = [
   },
   {
     id: 'holythroneguard', name: 'Holy Knight Throneguard', level: 34, temper: 'Righteous', style: 'Melee', habitat: 'The Throne of Dawnspire, the halls inside the white castle on tile 23, reached by the monster gate in its courtyard',
-    desc: 'A Holy Knight of the inner guard: white and gold plate over Dawnspire blue, a crest of blue horsehair, and a glaive with a sun cut through its blade. Throneguards stand in ranks down each hall and hold it together. They draw the glaive well back and bring it across. The ward out of a hall stays shut while any of its company stand.',
+    desc: 'A Holy Knight of the inner guard: white plate cut like feathers and edged with gold, a sun on the breast and another on the blue cape, and a tall crest of blue horsehair. The glaive has a sun burning in its blade, and it blazes as a blow gathers. Throneguards stand in ranks down each hall and hold it together. They bring the glaive round from far behind the shoulder, run a hunter through with its point, or heave it over and down. The ward out of a hall stays shut while any of its company stand.',
     lore: 'The knights on the walls are chosen for their arms. The Throneguard are chosen for having been offered something once, and having said no.',
   },
   {
     id: 'holylightbearer', name: 'Holy Knight Lightbearer', level: 36, temper: 'Patient', style: 'Ranged', habitat: 'The back of each hall of the Throne of Dawnspire',
-    desc: 'A knight in a white hood with a halo of gold behind it and a sun burning on the end of a staff. Lightbearers stand behind the Throneguard and will not close: they mark a line down the floor, let the light gather, and send a bolt along it. A step off the line and it goes past.',
+    desc: 'A priest among the knights, in ivory robes and a mantle of white feathers. In the hood is a mask of gold with light in its eyes, a halo turns behind it, and a sun burns inside the rings of the staff. Lightbearers stand behind the Throneguard and will not close: they mark a line down the floor, give the staff the small light they carry in their other hand, and when the sun has swollen they level it and send a bolt along the line. A step off the line and it goes past.',
   },
   {
     id: 'dawnmarshal', name: 'Ser Aurelion, the Dawn Marshal', level: 55, temper: 'Steadfast', style: 'Melee', habitat: 'The Chapel of Oaths, the last hall before the Dawn Throne in Dawnspire',
-    desc: 'The Juggernaut\'s marshal, a head taller than his knights: gilded from helm to heel, a crown of gold fleurs let into his helm, and the Daystar in his hands, a staff with a burning star caged in gold rays. Ser Aurelion holds the chapel with his company, and the last ward stays shut while any of them stand.',
+    desc: 'The Juggernaut\'s marshal, an old man with a white beard, gilded from helm to heel: a crown of gold lilies on his open helm, a lion with a mane of rays on either shoulder, and a blue cape down to his heels with the stars on it. In his fist is the Daystar, a staff with a burning star hung in a ring of blue and gold. He brings it down from over his head, up from the floor or round him, and the star takes in light before every blow. Ser Aurelion holds the chapel with his company, and the last ward stays shut while any of them stand.',
     lore: 'Every knight of Dawnspire swears in front of him, and he has never once raised his voice while they do it. He keeps the Daystar lit himself. It is said that it was already lit when it was given to him, and that nobody can say who gave it.',
   },
   {
@@ -947,34 +947,34 @@ export const MONSTERS = [
   },
   {
     id: 'firstmate', name: 'First Mate Ironjaw', level: 95, temper: 'Brutal', style: 'Melee', habitat: 'The foot of the gangway to the Sovereign Tide, in the grotto of Blacktide Cove',
-    desc: 'Half as tall again as a deckhand, in a sea-blue greatcoat with a white sash: a riveted iron plate where his jaw was, a spiked steel pauldron on his sword shoulder and a cutlass to match his size. He stands in the shallows at the foot of the gangway with a gunner at each shoulder, and the ward across the gangway holds while the three of them do.',
+    desc: 'Half as tall again as a deckhand and twice as broad, in a sea-blue greatcoat with a white sash, open on a breastplate of boiled hide: a jaw of gun iron with teeth filed along it, half his face burnt, three plates of spiked iron on his sword shoulder and a black cutlass sawn down the back to go through cable. He brings it down in both hands, sweeps it flat, or puts his chin down and charges behind the spikes. He stands in the shallows at the foot of the gangway with a gunner at each shoulder, and the ward across the gangway holds while the three of them do.',
     lore: 'A cannon burst beside him the night the Sovereign Tide struck, and the ship\'s smith hammered him a new jaw out of the breech. He has not spoken since, and has not needed to: the crew can tell what he wants from which way he is pointing the cutlass.',
   },
   {
     id: 'drownedpirate', name: 'Drowned Deckhand', level: 70, temper: 'Vengeful', style: 'Melee', habitat: 'The flooded grotto of Blacktide Cove, around the wreck of the Sovereign Tide',
-    desc: 'A skeleton in sea-rotted green, its brass gone to verdigris, with a cold blue light where its eyes were. The hands who went down with the Sovereign Tide and never left her. They stand watch on the black sand around the wreck and hit like the tide coming in.',
+    desc: 'A common sailor drowned with the Sovereign Tide, down to his bones: a rotten striped jersey, a knitted cap, kelp for hair and beard, coral growing on one shoulder, a cold blue light where his eyes were and another in the green lantern at his belt. He swings the ship\'s small anchor in both hands, down out of the air or right round him, and the chain follows it. These hands never left her: they stand watch on the black sand around the wreck and hit like the tide coming in.',
   },
   {
     id: 'pirateking', name: 'Captain Blacktide, the Pirate King', level: 140, temper: 'Tyrannical', style: 'Duelist', habitat: 'The deck of the Sovereign Tide, wrecked in the grotto at the far end of Blacktide Cove under Blacktide Rock',
-    desc: 'A head and a half taller than any of his crew, in a crimson greatcoat heavy with gold: a great black beard in two braids, a tall red plume in his tricorn, gold epaulettes, a tattered black cape, a cutlass as long as a hunter in his right hand and a brass blunderbuss in his left. He holds the deck of his wrecked flagship and does not leave it. He cleaves, whirls the cutlass in a full circle, fires the blunderbuss down a long line, crosses the deck in a single boarding lunge, and touches off a ring of powder around himself that is safe only close in. Wounded past half, the black tide rises: everything comes faster and he calls a wave across the deck.',
+    desc: 'A head and a half taller than any of his crew, in a crimson greatcoat heavy with gold: a gold crown beaten round the hat he will not take off, a tall red plume, a great black beard in two braids with slow matches smouldering in the hair, coral growing over one gold epaulette, a tattered black cape with his crowned skull on it, a cutlass as long as a hunter with the tide running in the steel, and a brass blunderbuss laid back on his other shoulder. He holds the deck of his wrecked flagship and does not leave it. He cleaves, whirls the cutlass in a full circle on one heel, levels the blunderbuss down a long line, crosses the deck behind the point in a single boarding lunge, and fires at the sky to have a ring of powder touched off around him that is safe only close in. Wounded past half, the black tide rises: everything comes faster, and he drives the cutlass into the deck to call a wave across it.',
     lore: 'Every pirate on the shore above pays a share to a captain none of them has seen in years. The Sovereign Tide went onto the rocks in a storm with half the gold of the southern sea in her hold, and the cave took her in whole. Blacktide went down with her and came up again, and has sat on her deck ever since with his crew around him, the living ones in the tunnels and the drowned ones in the shallows. The guild found the gate on the beach by following the pirates who carry his share down.',
   },
   {
     id: 'darkelfblade', name: 'Sunless Blade', level: 68, temper: 'Disdainful', style: 'Melee', habitat: 'The Sunless Court, under the sea off Vinecrest, reached by the monster gate at the foot of the Drowned Stair in the bay at Vinecrest\'s north-west corner',
-    desc: 'A dark elf of the Court\'s guard: ash-grey skin, long white hair, eyes that burn violet, a midnight coat edged in silver and a pale curved blade. Sunless Blades are quicker than the corsairs of Blacktide Cove and cut across from the side. They hold the three halls on the way to the throne, four and five to a hall.',
+    desc: 'A duelist of the Court\'s guard: ash-grey skin, white hair bound in silver to the hips, eyes that burn violet, a silver crescent on the brow, a coat of midnight silk over laced black armour, half a cape and a long pale sabre. The free hand rests at the mouth of the scabbard. Sunless Blades are quicker than the corsairs of Blacktide Cove: they draw across from the side, thrust at the end of one long step, or cut straight down with both hands. They hold the three halls on the way to the throne, four and five to a hall.',
   },
   {
     id: 'darkelfhexer', name: 'Sunless Hexer', level: 70, temper: 'Cold', style: 'Ranged', habitat: 'The back of each hall of the Sunless Court',
-    desc: 'A dark elf in plum robes under a deep hood, with a knot of shadow turning over the open left hand and no blade at all. Hexers stand behind the Blades and will not close: they mark a line on the floor and throw a bolt of shadow down it. A step off the line and it goes past.',
+    desc: 'A dark elf in plum robes to the ground under a deep hood, a veil below the eyes, raven feathers on the shoulders and a talon of silver on every finger. The moon\'s changes are worked down the front of the robe, a black sun turns behind the hood, and a knot of shadow floats over the open left hand; there is no blade at all. Hexers stand behind the Blades and will not close: they mark a line on the floor, draw the knot out between both palms and push it down the line. A step off it and it goes past.',
   },
   {
     id: 'shadowguard', name: 'Vael, the Shadowguard', level: 105, temper: 'Unyielding', style: 'Melee', habitat: 'The Hall of Veils, the last hall before the throne of the Sunless Court',
-    desc: 'The captain of the Prince\'s guard, half as tall again as the Blades: black plate-cloth edged in dull silver, a crested helm with a violet plume, a spiked pauldron on the sword shoulder and a sabre to match. Vael stands in the middle of the Hall of Veils with four Blades and two Hexers, and the last veil holds while any of them do.',
+    desc: 'The captain of the Prince\'s guard, half as tall again as the Blades and in black plate from crown to toe, edged in dull silver. The helm has no face to it but a mask with a violet light behind the eyes, silver blades laid back from the brow, and a plume from there to the shoulder blades; three spikes stand on the sword shoulder, and a cape with the black sun on it hangs to the ankles. The sabre is as long as a man and takes both hands: it stands upright before Vael until someone comes near, and then it comes down from over the helm, or right round from behind. Vael stands in the middle of the Hall of Veils with four Blades and two Hexers, and the last veil holds while any of them do.',
     lore: 'Vael has stood between the Prince and every door for longer than the Court has been under the sea. The Blades say the captain has not sat down since the day the wards went up, and none of them has ever been seen to check.',
   },
   {
     id: 'darkprince', name: 'Prince Noctyr, the Dark Prince', level: 160, temper: 'Imperious', style: 'Duelist', habitat: 'The Sunless Throne, at the far end of the Sunless Court under the sea off Vinecrest',
-    desc: 'A head and a half taller than his guard, in black velvet shot with royal violet and bright silver: skin paler than the rest of his court, white hair to the waist, a crown of silver spines with a black sun on the brow, a long cape, a night-black blade with a violet edge in his right hand and a black sun turning over his left. He holds the ring before his throne and does not leave it. He rends in front of him, sweeps a crescent right round him, throws a lance of shadow down a long line, steps through the dark the length of the hall, and calls an eclipse round himself that is safe only close in. Wounded past half, the sun goes out: everything comes faster and night falls on the ring round him.',
+    desc: 'A head and a half taller than his guard, in black velvet and night-glass edged with old silver: skin paler than the rest of his court, white hair loose to the waist, a crown whose silver spines stand out like rays from the black sun on the brow, blades of glass laid back from either shoulder, and a cape to his heels lined in violet. In one hand is a long sabre of the same black glass whose edge burns; over the other, palm up, a small black sun turns in a ring of fire. That sun goes where he sends it: down the line for the lance, up over the hall for the eclipse, down through the sabre into the floor when night falls. He holds the ring before his throne and does not leave it. He rends in front of him, sweeps a crescent right round him, throws a lance of shadow down a long line, steps through the dark the length of the hall, and calls an eclipse round himself that is safe only close in. Wounded past half, the sun goes out: everything comes faster and night falls on the ring round him.',
     lore: 'The dark elves of Noreldin went under the sea rather than live under the sun, and took their court with them: the wards that part the water at Vinecrest are the same ones that hold the roof of it up. Noctyr was a prince when they went down and has been one ever since, because his father has not been seen and nobody at court will say the other word. The guild found the stair when the fishing boats off Vinecrest began to report a hole in the sea.',
   },
   {

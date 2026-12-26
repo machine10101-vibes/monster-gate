@@ -494,12 +494,16 @@ Shared XP and loot (`loot_roll` / `loot_result`, 8% bonus per extra member in-zo
 | `finder_confirm` | `proposal_id`, `accept` | The ready check, 40 s. Yes is not taken back. No, or no answer, keeps that hunter out of the queue for 60 s; the others keep their place. |
 | `finder_cancel` | | Leaves the queue, with the whole party. |
 | `finder_watch` | `on` | Whether to be sent the board. |
+| `finder_calls` | `on` | Whether to be sent `finder_call`. On until told otherwise, for each connection. |
 
 | Server → client | |
 | --- | --- |
-| `finder_state` | All there is to know, each time and on joining: `status` (`idle`, `roles`, `queued`, `ready`), `roles`, `instances`, `full`, `party[]`; `lock_ms` when idle; `check_id`, `expires_in` for roles; `waited`, `paused`, `best`, `quick_in` when queued; `proposal_id`, `instance`, `role`, `slots[]`, `expires_in` when ready. May carry a `notice`. Times are durations in ms. Hunters outside the party are not named in `slots`. |
+| `finder_state` | All there is to know, each time and on joining: `status` (`idle`, `roles`, `queued`, `ready`), `roles`, `instances`, `full`, `party[]`; `lock_ms` when idle; `check_id`, `expires_in` for roles; `waited`, `paused`, `told` (how many hunters were sent a call for them), `best`, `quick_in` when queued; `proposal_id`, `instance`, `role`, `slots[]`, `expires_in` when ready. May carry a `notice`. Times are durations in ms. Hunters outside the party are not named in `slots`. |
 | `finder_board` | `hunters`, `roles{}`, `rows[]` of `[instance, waiting, inside, boss (1 up, 0 down, -1 none), back in ms]`. |
 | `finder_enter` | `instance`, `name`, `role`, `x`, `z`, `there` (already inside: stay), `group[]`. The hunters are one party by now, and each game puts its own hunter at `x`, `z`. |
+| `finder_call` | Others are looking for a group this hunter could join: `call_id`, `instances[]` (the first is the one to name), `full`, `waiting`, `needed`, `roles[]` they could take, `party` (the hunter leads one, which would come too). Answered with an ordinary `finder_queue`. With `over: true`, the one of that `call_id` has gone or is full. |
+
+Calls go to hunters who are free: signed in, on their feet, not in a queue, a match, the Rift or at sea, not looking at the board, within level, alone or leading a party that fits. Nobody is named. A hunter gets at most one in 45 s, one in 3 minutes for the same waiting hunter, and none for 45 s after leaving the queue.
 
 A quick group leaves at once with four hunters, or once somebody in it has waited 30 s. A hunter who is down, in a match, in the Rift or at sea keeps the place and is passed over. A lost connection keeps it for 90 s. Hunters who have blocked each other are never matched. Codes: `finder`, `finder_auth`, `finder_lock`.
 

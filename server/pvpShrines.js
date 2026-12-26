@@ -27,6 +27,14 @@ export function createShrines({ now, random, over, fighters, give, tell }) {
     begin(match) {
       match.shrine = { side: random() < 0.5 ? 0 : 1, power: null, state: 'dark', until: match.startsAt + SHRINE_FIRST_MS };
     },
+    /** In a lesson (server/pvpLessons.js) one wakes at once, when it is wanted, and none does before. */
+    call(match, on) {
+      const s = match.shrine;
+      if (!s || s.state === 'out') return;
+      if (!on && (s.state === 'wake' || s.state === 'lit')) say(match, 'cold');
+      s.state = 'dark';
+      s.until = on ? now() : Infinity;
+    },
     tick(match, t) {
       const s = match.shrine;
       if (!s || s.state === 'out' || over(match)) return;

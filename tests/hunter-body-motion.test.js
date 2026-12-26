@@ -3,6 +3,8 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { GEAR } from '../src/data/catalog.js';
 import { ITEMS } from '../src/data/items.js';
+import { VoxelModel } from '../src/engine/voxel.js';
+import { laySmooth, smoothField } from '../src/entities/armorFit.js';
 import { buildHumanoid } from '../src/entities/humanoid.js';
 import { REAL } from '../src/entities/hunterReal.js';
 import { Player } from '../src/entities/player.js';
@@ -221,38 +223,112 @@ test('two screens showing the same hunter give them the same habits', () => {
   assert.ok(Math.abs(a.model.head.rotation.x - b.model.head.rotation.x) < 1e-9);
 });
 
-test('bare skin has its voxel steps taken out; what is worn keeps its edges', () => {
-  // How far the surface stands off the voxel lattice it was built on, by the colour of the surface.
-  const offGrid = (g, isSkin) => {
-    let moved = 0;
-    let all = 0;
-    g.traverse((o) => {
-      const p = o.isMesh && o.geometry.attributes.position;
-      const c = o.isMesh && o.geometry.attributes.color;
-      if (!p || !c) return;
-      for (let i = 0; i < p.count; i++) {
-        const skin = c.getX(i) > c.getY(i) * 1.25 && c.getY(i) > c.getZ(i) * 1.25 && c.getX(i) > 0.3;
-        if (skin !== isSkin) continue;
-        all++;
-        const off = (v) => Math.abs(v / (S / 2) - Math.round(v / (S / 2)));
-        if (off(p.getX(i)) > 0.02 || off(p.getY(i)) > 0.02 || off(p.getZ(i)) > 0.02) moved++;
-      }
-    });
-    return all ? moved / all : 0;
+/** A cone cut in one-voxel terraces, with a stud on it that must not move and a worn band that may move a little. */
+function terraces() {
+  const R = new VoxelModel(40, 40, 40);
+  for (let y = 4; y < 36; y++) for (let z = 0; z < 40; z++) for (let x = 0; x < 40; x++) if (Math.hypot(x - 19.5, z - 19.5) < 16 - y * 0.3) R.set(x, y, z, y > 28 ? 0x222222 : 0x808080);
+  for (let y = 14; y < 17; y++) for (let x = 19; x < 21; x++) for (let z = 28; z < 34; z++) R.set(x, y, z, 0xffffff);
+  return R;
+}
+
+test('the smoothing takes the steps out of a surface, spares what it is told to, and leaves no seam where a limb is cut', () => {
+  const R = terraces();
+  const give = (v) => ((v & 0xffffff) === 0xffffff ? 0 : (v & 0xffffff) === 0x222222 ? 0.5 : 1);
+  const field = smoothField(R, give);
+  const mesh = (M, laid) => { const g = M.build(1, 0, 0, 0, 1).solid; if (laid) laySmooth(g, field, 0, 0, 0, 1); return g; };
+  // How far the side of the cone strays from the straight slope it stands for.
+  const stray = (g) => {
+    const p = g.attributes.position;
+    let sum = 0;
+    let n = 0;
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i);
+      if (y < 8 || y > 27 || p.getZ(i) > 20) continue;
+      const off = Math.hypot(p.getX(i) - 20, p.getZ(i) - 20) - (15.8 - y * 0.3);
+      sum += off * off;
+      n++;
+    }
+    return Math.sqrt(sum / n);
   };
-  const bare = buildHumanoid({ hd: true, style: 'real', kit: 'warrior', armor: {}, skin: 0xd8a070, hair: 0x3a281c, hairStyle: 'bald' });
-  assert.ok(offGrid(bare.head, true) > 0.25, `a bare head is rounded (${offGrid(bare.head, true).toFixed(2)} of its corners moved)`);
-  const steel = buildHumanoid({ hd: true, style: 'real', kit: 'warrior', armor: { helm: 'steel', chest: 'steel', arms: 'steel', legs: 'steel', boots: 'steel' }, skin: 0xd8a070, hair: 0x3a281c });
-  for (const part of ['torso', 'armR', 'legL']) assert.ok(offGrid(steel[part], false) < 0.01, `steel on the ${part} keeps its edges (${offGrid(steel[part], false).toFixed(3)})`);
-  // No seam opens: corners that shared a place still share one.
-  let mesh = null;
-  bare.head.traverse((o) => { if (!mesh && o.isMesh) mesh = o; });
-  const p = mesh.geometry.attributes.position;
-  const seen = new Map();
-  for (let i = 0; i < p.count; i++) {
-    const k = `${Math.round(p.getX(i) / (S / 2))},${Math.round(p.getY(i) / (S / 2))},${Math.round(p.getZ(i) / (S / 2))}`;
-    const at = seen.get(k);
-    if (!at) seen.set(k, [p.getX(i), p.getY(i), p.getZ(i)]);
-    else assert.ok(Math.abs(at[0] - p.getX(i)) + Math.abs(at[1] - p.getY(i)) + Math.abs(at[2] - p.getZ(i)) < 1e-6, 'corners that met still meet');
+  const before = mesh(R, false);
+  const after = mesh(R, true);
+  assert.ok(stray(after) < stray(before) * 0.6, `the steps are out of the slope (${stray(before).toFixed(2)} voxels off it before, ${stray(after).toFixed(2)} after)`);
+  const a = before.attributes.position;
+  const b = after.attributes.position;
+  let band = 0;
+  for (let i = 0; i < a.count; i++) {
+    const far = Math.max(Math.abs(a.getX(i) - b.getX(i)), Math.abs(a.getY(i) - b.getY(i)), Math.abs(a.getZ(i) - b.getZ(i)));
+    if (a.getZ(i) > 32 && a.getY(i) > 13 && a.getY(i) < 18) assert.ok(far < 1e-6, 'the stud keeps its edges');
+    if (a.getY(i) >= 30) band = Math.max(band, far);
+  }
+  assert.ok(band > 0.1 && band < 0.48, `a worn piece gives a little (${band.toFixed(2)} voxels)`);
+  // The two halves of a cut limb share the ring they were cut along.
+  const half = (y0, y1) => {
+    const P = new VoxelModel(40, 40, 40);
+    for (let z = 0; z < 40; z++) for (let y = y0; y < y1; y++) for (let x = 0; x < 40; x++) if (R.has(x, y, z)) P.set(x, y, z, R.get(x, y, z));
+    const flat = P.build(1, 0, 0, 0, 1).solid.attributes.position;
+    const laid = mesh(P, true).attributes.position;
+    const ring = new Map();
+    for (let i = 0; i < flat.count; i++) if (flat.getY(i) === 20) ring.set(`${flat.getX(i)},${flat.getZ(i)}`, [laid.getX(i), laid.getY(i), laid.getZ(i)].map((v) => v.toFixed(4)).join());
+    return ring;
+  };
+  const low = half(0, 20);
+  const high = half(20, 40);
+  let met = 0;
+  for (const [k, v] of high) if (low.has(k)) { met++; assert.equal(v, low.get(k), `the cut meets at ${k}`); }
+  assert.ok(met > 60, `the ring was compared (${met} corners)`);
+});
+
+test('neck, shoulders, chest, waist, hips and legs run into one another', () => {
+  for (const kit of ['warrior', 'ranger', 'paladin']) {
+    const m = buildHumanoid({ hd: true, style: 'real', kit, hero: true, armor: {}, hairStyle: 'bald' });
+    m.root.updateMatrixWorld(true);
+    const hip = m.legR.getWorldPosition(new THREE.Vector3()).y;
+    const points = (...groups) => {
+      const out = [];
+      for (const g of groups) g.traverse((o) => {
+        const p = o.isMesh && o.visible && o.geometry.attributes.position;
+        if (p) for (let i = 0; i < p.count; i++) out.push(new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld));
+      });
+      return out;
+    };
+    const trunk = points(m.torso);
+    const legs = points(m.legL, m.legR);
+    const body = [...trunk, ...legs];
+    const most = (list, axis, sign, y0, y1) => { let v = -Infinity; for (const q of list) if (q.y >= hip + y0 && q.y <= hip + y1) v = Math.max(v, q[axis] * sign); return v; };
+    const cm = (v) => (v * 100).toFixed(1);
+    // From the front: ribs that spread to the armpits over a waist, and a waist that widens again to the hips.
+    const [chest, waist, hips] = [most(trunk, 'x', 1, 0.38, 0.46), most(trunk, 'x', 1, 0.15, 0.18), most(body, 'x', 1, -0.12, -0.03)];
+    assert.ok(chest > waist + 0.03 && hips > waist + 0.03, `${kit}: chest ${cm(chest)}, waist ${cm(waist)}, hips ${cm(hips)} cm from the middle`);
+    // From the side: the chest is deeper than the belly, and the back hollows between the shoulder blades and the seat.
+    const back = (a, b) => most(body, 'z', -1, a, b);
+    assert.ok(back(0.34, 0.42) > back(0.13, 0.16) + 0.015 && back(-0.08, -0.02) > back(0.13, 0.16) + 0.015, `${kit}: the back is ${cm(back(0.34, 0.42))} cm deep at the blades, ${cm(back(0.13, 0.16))} at the loins, ${cm(back(-0.08, -0.02))} at the seat`);
+    // The hip carries on into the thigh: no ledge anywhere down the outline from the belt to the knee.
+    let was = most(body, 'x', 1, 0, 0.03);
+    for (let y = -0.03; y > -0.36; y -= 0.03) {
+      const now = most(body, 'x', 1, y, y + 0.03);
+      assert.ok(Math.abs(now - was) < 0.02, `${kit}: a ledge of ${cm(now - was)} cm at ${cm(y)} cm from the hip`);
+      was = now;
+    }
+    // The thigh goes on above its joint in a round that turns inside the trunk, and comes in to the knee.
+    const top = Math.max(...legs.map((q) => q.y)) - hip;
+    assert.ok(top > 0.06 && most(legs, 'x', 1, 0.05, 0.2) < most(trunk, 'x', 1, 0.05, 0.2), `${kit}: the thigh ends ${cm(top)} cm above the hip`);
+    const span = (y0, y1) => { const xs = points(m.legR).filter((q) => q.y >= hip + y0 && q.y <= hip + y1).map((q) => q.x); return Math.max(...xs) - Math.min(...xs); };
+    assert.ok(span(-0.12, -0.06) > span(-0.42, -0.39) * 1.25, `${kit}: a thigh ${cm(span(-0.12, -0.06))} cm across over a knee of ${cm(span(-0.42, -0.39))}`);
+    // The shoulder falls away from the neck, without a step up onto the arm.
+    const upper = [...trunk, ...points(m.armR)];
+    const crown = (x0, x1) => Math.max(...upper.filter((q) => q.x >= x0 && q.x <= x1).map((q) => q.y));
+    const line = [0.12, 0.17, 0.22, 0.27, 0.32, 0.37].map((x) => crown(x, x + 0.03));
+    for (let k = 1; k < line.length; k++) assert.ok(line[k] < line[k - 1] + 0.012, `${kit}: the shoulder line climbs away from the neck (${line.map(cm).join(', ')})`);
+    assert.ok(line[0] - line.at(-1) > 0.08, `${kit}: the shoulders slope (${line.map(cm).join(', ')})`);
+    // And from its fullest point the round runs down into the arm with no ledge under it.
+    const arm = points(m.armR);
+    const joint = m.armR.getWorldPosition(new THREE.Vector3()).y;
+    let out = null;
+    for (let y = joint - 0.06; y > joint - 0.22; y -= 0.03) {
+      const now = Math.max(...arm.filter((q) => q.y <= y && q.y >= y - 0.03).map((q) => q.x));
+      assert.ok(out === null || now < out + 0.003 && now > out - 0.012, `${kit}: a ledge of ${cm(now - out)} cm on the arm, ${cm(joint - y)} cm under the shoulder`);
+      out = now;
+    }
   }
 });

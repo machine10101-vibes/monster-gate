@@ -1,5 +1,5 @@
 // Screenshots of a den in a local (guest) hunt: from the game's own camera as a hunter sees it, and from fixed cameras.
-// Run: DEN=varkarn|titanfold|emberdeep|tide|morrowgaunt|bellwarden node agent-logs/den-looks/look.mjs <tag>
+// Run: DEN=varkarn|titanfold|emberdeep|tide|sobekar|morrowgaunt|bellwarden node agent-logs/den-looks/look.mjs <tag>
 // ROOT=checkout to photograph; HUD=1 keeps the health bars; ONLY=arrive,boss; OUT=dir; WAIT=ms per view; W/H=size; PORT; HOUR=0..24 holds the hour, for a den under the open sky. The views are in views.mjs beside this file.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';

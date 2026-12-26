@@ -5,12 +5,16 @@ import { BUDGE } from '../data/budge.js';
 import { buildRelicModel } from './relicModels.js';
 import { painterFor, PAINTER_SETS } from './armorSets.js';
 import { DARK } from '../data/darksycle.js';
-import { ARM_MAP, LEG_MAP, REAL, carryArmor, carryChest, quiverStrap, realArm, realLeg, realTorso } from './hunterReal.js';
+import { ARM_MAP, LEG_MAP, REAL, carryArmor, carryChest, quiverStrap, realArm, realLeg, realTorso, trimTorso } from './hunterReal.js';
 import { quiverLook } from './quivers.js';
 import { gearDetail, markGear, GEAR_BIT } from './gearDetail.js';
 import { greedyMesh } from './greedyMesh.js';
 import { fineMesh, gearMaterial } from './gearMesh.js';
-import { density, finishArmor, fitArm, fitCasque, fitHelm, fitLeg, fitTorso, limbPiece, partingRow, sculptGauntlet, relaxSurface, softenNormals, underTone } from './armorFit.js';
+import { remaster } from './weaponRemaster.js';
+import { density, finishArmor, fitArm, fitCasque, fitHelm, fitLeg, fitTorso, limbPiece, partingRow, sculptGauntlet, laySmooth, smoothField, softenNormals, underTone } from './armorFit.js';
+import { PaintStack, armorMaterial, armorMeshes, meshSculpt, wornGeometry } from './armorSurface.js';
+import { cropped, recut } from './armorRecut.js';
+import { dressFinish, madeOf, sculptFinish } from './armorFinish.js';
 import { seatTrophy } from './trophySeat.js';
 import { CELL, sculptHead, fineFeatures } from './hunterHead.js';
 import { ARM_FORM, ARM_FORM_ARMORED, LEG_FORM, TORSO_DEPTH, fistIsBare, roundPart, sculptFist, sculptOpenHand } from './hunterForm.js';
@@ -101,11 +105,11 @@ function meshPart(model, ox, oy, oz, mat, hd, post, soft = false, skin = null, h
   // A sculpted head is lit as the round thing it is, not as the steps it is built from.
   if (soft) {
     const D = density(R);
-    const near = density(R, 1);
+    const field = skinField(R, skin, hold);
     for (const o of g.children) {
       if (o.material !== mat) continue;
       softenNormals(o.geometry, D, R, ox * 2, oy * 2, oz * 2, S / 2);
-      relaxSurface(o.geometry, near, R, ox * 2, oy * 2, oz * 2, S / 2, D, skin === null ? null : skinTest(skin), hold);
+      laySmooth(o.geometry, field, ox * 2, oy * 2, oz * 2, S / 2);
     }
   }
   return g;
@@ -144,27 +148,40 @@ function skinTest(skin) {
 
 function finishFit(R) {
   const D = density(R);
+  R.fit?.settle();
   finishArmor(R, D);
   gearDetail(R, { masked: true, fitted: true });
   return D;
 }
 
-function meshFitted(R, D, ox, oy, oz, mat, skin = null, hold = null) {
-  const g = meshFrom(R, ox * 2, oy * 2, oz * 2, mat, S / 2, 0.45);
-  // Lit as a curve; and where the hunter's own skin shows (`skin`: its colour), the one-voxel steps are taken out of
-  // it, so a cheek, a neck or a bare arm is the slope it stands for. What is worn keeps its edges.
-  const near = skin === null ? null : density(R, 1);
-  const bare = skin === null ? null : skinTest(skin);
-  for (const o of g.children) {
-    if (o.material !== mat) continue;
-    softenNormals(o.geometry, D, R, ox * 2, oy * 2, oz * 2, S / 2);
-    if (near) relaxSurface(o.geometry, near, R, ox * 2, oy * 2, oz * 2, S / 2, D, bare, hold);
-  }
-  return g;
+/** How far the smoothing goes on worn armour: enough to take the stairs out of its outline and leave its emblems crisp. */
+const WORN = 0.9;
+
+/** The smoothed surface of a head: its skin is the slope it stands for; hair and the drawn features keep their edges. */
+function skinField(R, skin, hold) {
+  const bare = skinTest(skin);
+  return smoothField(R, (v) => (v & GEAR_BIT ? (v & GLOW_BIT ? 0 : WORN) : bare(v & 0xffffff) ? 1 : 0), 4, 0.8, hold);
+}
+
+/**
+ * Mesh a fitted part, or a piece `R` cut from one (`whole`), lit as a curve and laid on its smoothed surface (`field`:
+ * smoothField of the whole part). Its armour is drawn from the painting it was laid out from (armorSurface.js).
+ */
+function meshFitted(R, D, ox, oy, oz, mat, field, whole = R) {
+  return armorMeshes(wornGeometry(R, { whole, field, stack: mat.look.stack, D, ox: ox * 2, oy: oy * 2, oz: oz * 2, size: S / 2 }), mat);
+}
+
+/** The limb `R` with its end below row `y1` already sculpted, so its surface runs into the hand it will be joined to. */
+function withTip(R, y1, sculpt) {
+  const W = new VoxelModel(R.sx, R.sy, R.sz);
+  W.data.set(R.data);
+  sculpt(W);
+  for (let i = 0; i < W.data.length; i++) if (Math.floor(i / R.sx) % R.sy >= y1) W.data[i] = R.data[i];
+  return W;
 }
 
 /** splitLimb3 for a fitted limb `R` (fine resolution): each piece ends in a round joint inside its neighbour. */
-function splitFitted(R, D, ox, oy, oz, mat, joint, end, tipPost, skin = null) {
+function splitFitted(R, D, ox, oy, oz, mat, joint, end, tipPost, field, whole = null) {
   const part = partingRow(R, joint * 2);
   // An uneven cuff has a few voxels over that row that nothing above holds up: they go with the cuff.
   const cuff = [];
@@ -180,7 +197,7 @@ function splitFitted(R, D, ox, oy, oz, mat, joint, end, tipPost, skin = null) {
     for (const i of cuff) above.data[i] = 0;
   }
   const piece = (y0, y1, caps, pivot, post, slim) => {
-    const P = limbPiece(y0 === part ? above : R, y0, y1, caps, [ox * 2, oz * 2], slim);
+    const P = limbPiece(y0 === part ? above : R, y0, y1, caps, [ox * 2, oz * 2], slim, whole && { M: whole, y: end * 2 });
     if (y1 === part) for (const i of cuff) P.data[i] = R.data[i];
     post?.(P);
     // Away from the joints the surface is the whole limb's, so its light runs unbroken from piece to piece.
@@ -191,7 +208,9 @@ function splitFitted(R, D, ox, oy, oz, mat, joint, end, tipPost, skin = null) {
       if (y0 > 0) density(P, 2, d, y0 - 7, y0);
       if (y1 < P.sy) density(P, 2, d, y1, y1 + 7);
     }
-    return meshFitted(P, d, ox, pivot, oz, mat, skin);
+    // Each piece is laid on the limb's surface, and the round end inside its joint, which shows when it bends, grows out
+    // of that. A hand the limb was not measured with (the open one) has a surface of its own.
+    return meshFitted(P, d, ox, pivot, oz, mat, post && post !== tipPost ? smoothField(P, () => 1, 2, 0.6) : smoothField(P, () => 1, 4, 0.95, null, field), R);
   };
   return { upper: piece(part, R.sy, ['bottom'], oy), lower: piece(end * 2, part, ['top', 'bottom'], joint, null, tipPost ? 0.7 : 1), tip: piece(0, end * 2, ['top'], end, tipPost), piece };
 }
@@ -214,7 +233,11 @@ const GEAR_HD_LIMIT = 20000;
  */
 export function meshGear(r, mat, size = r.size) {
   // Sculpts from forgeKit.js are drawn at the fine grain to begin with and shaded by their own surface.
-  if (r.fine) return fineMesh(r, mat, size);
+  if (r.fine) {
+    const out = fineMesh(r, mat, size);
+    if (r.M.hot) keepHot(out);
+    return out;
+  }
   // Dense, opaque lava channels can share faces and hide the solid geometry underneath.
   const mesh = r.greedy ? greedyMesh : meshFrom;
   let seed = 0;
@@ -227,9 +250,32 @@ export function meshGear(r, mat, size = r.size) {
   // The very largest sculpts are already dense with fine parts; doubling them costs more than it shows.
   const out = solid > GEAR_HD_LIMIT ? mesh(r.M, r.ox, r.oy, r.oz, mat, size) : mesh(gearDetail(refine(r.M), { seed: seed & 1023 }), r.ox * 2, r.oy * 2, r.oz * 2, mat, size / 2);
   // Fire and burning eyes keep their own colour (see `hot` in weaponsMagma.js).
-  if (r.M.hot) out.traverse((o) => { if (o.isMesh && o.material?.isMeshBasicMaterial) o.material.toneMapped = false; });
+  if (r.M.hot) keepHot(out);
   return out;
 }
+const keepHot = (g) => g.traverse((o) => { if (o.isMesh && o.material?.isMeshBasicMaterial) o.material.toneMapped = false; });
+
+/**
+ * Mesh a sculpted piece of armour ({ M, ox, oy, oz, size }): a shield, a book, a cape, a ring, the plates of a fine suit.
+ * It is drawn by its own painting (armorSurface.js). `made` tells what it is made of (madeOf in armorFinish.js); one of
+ * cloth (`soft`) is cut less fine, since none of it is flat. It shares the hurt flash of the hunter whose material `like` is.
+ */
+export function meshArmor(r, { made, size = r.size, like = null, fine = r.fine, soft = false, kept = false } = {}) {
+  const { M, x, y, z } = cropped(r.M);
+  const cells = M.sx * M.sy * M.sz;
+  const k = fine ? 1 : cells < RECUT / 27 && !soft ? 3 : cells < RECUT / 8 ? 2 : 1;
+  const T = sculptFinish(M, made);
+  const out = meshSculpt({ M: k > 1 ? recut(T, k) : T, ox: (r.ox - x) * k, oy: (r.oy - y) * k, oz: (r.oz - z) * k }, { size: size / k, like, kept, stair: k });
+  if (r.M.hot) out.traverse((o) => { if (o.isMesh && o.material.isMeshBasicMaterial) o.material.toneMapped = false; });
+  for (const { geometry: { userData } } of out.children) {
+    // In the voxels of the sculpt as it came, or not at all.
+    if (k > 1) delete userData.of;
+    else if (M !== r.M) userData.of = userData.of.map((i) => i % M.sx + x + r.M.sx * (((i / M.sx) | 0) % M.sy + y + r.M.sy * (((i / (M.sx * M.sy)) | 0) + z)));
+  }
+  return out;
+}
+/** The most voxels the box of a sculpt may hold when it is cut again. */
+const RECUT = 1.2e6;
 
 export function meshFrom(model, ox, oy, oz, mat, size = S, ao = 1) {
   const g = model.build(size, ox, oy, oz, ao);
@@ -282,8 +328,12 @@ export function buildHumanoid(o = {}) {
   const seed = c.seed;
   // Hunters (the player, other players, the camp lineup) get the finer, rounded model; NPCs ask for it up close.
   const hd = c.hd ?? !!c.hero;
-  const mat = toonMaterial({ vertexColors: true });
+  const stack = new PaintStack();
+  const mat = armorMaterial(stack);
   const skinShade = shade(c.skin, 0.84);
+  // How far the smoothing goes on each thing worn: all the way on cloth, leather and skin, a little on a buckle or a stud.
+  const metals = [c.metal, c.metalDark].map((m) => skinTest(m));
+  const soft = (v) => (v & GLOW_BIT ? 0 : v & GEAR_BIT ? WORN : metals.some((is) => is(v & 0xffffff)) ? 0.35 : 1);
   const need = (part) => !c.parts || c.parts.includes(part);
   // The realistic body (hunterReal.js): same joints and sockets, human proportions.
   const real = c.style === 'real';
@@ -366,6 +416,7 @@ export function buildHumanoid(o = {}) {
     }
     const tSnap = T.data.slice();
     painterFor(c.armor?.chest)?.paintChest(T, ty);
+    if (hd && real) dressFinish(T, tSnap, c.armor?.chest);
     // A worn quiver's strap crosses the chest over whatever is worn there.
     const strap = quiverLook(c.armor?.quiver)?.strap;
     // Every hunter's body is laid out by the tailor's map (armorFit.js), dressed in a set or not: one human shape.
@@ -379,8 +430,8 @@ export function buildHumanoid(o = {}) {
       let girt = 0;
       for (let x = 6; x < 20; x++) for (let y = ty(1); y < ty(4); y++) if ([13, 14].some((z) => T.has(x, y, z) && T.data[T.idx(x, y, z)] !== tSnap[T.idx(x, y, z)])) girt++;
       const belted = girt > 10;
-      realTorso(N, ty, under === null ? c : { ...c, tunic: under, ownTunic: c.tunic, sash: belted ? shade(under, 1.25) : undefined, beltTone: belted ? shade(under, 0.8) : undefined, cowlTone: collar > 120 ? shade(under, 0.7) : undefined }, seed, !!c.armor?.chest);
-      const R = fitTorso(T, tSnap, refine(N), OY, c.armor?.chest ? REAL.chestSqueeze : REAL.bareSqueeze, shade(under ?? c.tunic, 0.6), !c.armor?.chest);
+      const cowl = realTorso(N, ty, { ...c, pants: c.armor?.legs ? shade(under ?? c.pants, 0.8) : c.pants, ...(under === null ? {} : { tunic: under, ownTunic: c.tunic, sash: belted ? shade(under, 1.25) : undefined, beltTone: belted ? shade(under, 0.8) : undefined, cowlTone: collar > 120 ? shade(under, 0.7) : undefined }) }, seed, !!c.armor?.chest, true);
+      const R = fitTorso(T, tSnap, refine(N), OY, c.armor?.chest ? REAL.chestSqueeze : REAL.bareSqueeze, shade(under ?? c.tunic, 0.6), c.armor?.chest ? '' : ['mage', 'folk'].includes(c.kit) ? 'skirt' : 'seat');
       seats.torso = {
         now: { M: R, f: 2, row0: OY },
         was: () => {
@@ -390,8 +441,10 @@ export function buildHumanoid(o = {}) {
           return { M: O, f: 2, row0: OY, k: 1 };
         },
       };
+      trimTorso(R, OY, c, cowl, seed, !!c.armor?.chest);
       if (strap) quiverStrap(R, (y) => y + OY * 2, strap, seed, 2);
-      torso = meshFitted(R, finishFit(R), 13, OY, 9, mat, c.skin);
+      const field = smoothField(R, soft);
+      torso = meshFitted(R, finishFit(R), 13, OY, 9, mat, field);
     } else if (real) {
       relief(T, tSnap);
       const N = new VoxelModel(26, 56, 18);
@@ -627,6 +680,7 @@ export function buildHumanoid(o = {}) {
     const hSnap = H.data.slice();
     const helm = painterFor(c.armor?.helm);
     helm?.paintHelm(H, rowY);
+    if (hd && real) dressFinish(H, hSnap, c.armor?.helm);
     const fitted = sculpt && !!helm;
     if (!fitted) relief(H, hSnap);
     // What each block cell holds, for the sculpt: bare skin, hair, or something worn.
@@ -678,12 +732,13 @@ export function buildHumanoid(o = {}) {
       const far = (a, b) => Math.abs((a >> 16) - (b >> 16)) + Math.abs(((a >> 8) & 255) - ((b >> 8) & 255)) + Math.abs((a & 255) - (b & 255));
       const R = fitHelm(H, hSnap, K, rowY(0), (v) => far(v, c.hair) < far(v, c.skin));
       seats.head = { now: { M: R, f: 2, row0: rowY(0) }, was: { M: H, f: 1, row0: rowY(0), k: 1 } };
-      head = meshFitted(R, finishFit(R), HC, rowY(0), HC, mat, c.skin, fineFeatures(rowY(0)));
+      const field = skinField(R, c.skin, fineFeatures(rowY(0)));
+      head = meshFitted(R, finishFit(R), HC, rowY(0), HC, mat, field);
     } else head = meshPart(H, HC, rowY(0), HC, mat, hd, sculpt ? sculpted : c.armor?.helm ? null : face, !!sculpt, c.skin, fineFeatures(rowY(0)));
     if (c.armor?.helm?.startsWith('relic')) {
       const crown = buildRelicModel(c.armor.helm);
       if (crown) {
-        const worn = meshGear(crown, mat);
+        const worn = pieceFor(c.armor.helm, mat, () => meshArmor(crown, { kept: true, made: madeOf(c.armor.helm) }));
         if (sculpt) fitCasque(worn);
         head.add(worn);
       }
@@ -740,6 +795,7 @@ export function buildHumanoid(o = {}) {
       const aSnap = A.data.slice();
       painterFor(c.armor?.arms)?.paintArm(A, set);
       if (hd && real) {
+        dressFinish(A, aSnap, c.armor?.arms);
         const under = c.armor?.arms ? underTone(A, aSnap, 8, 27, 0.2) : null;
         // A bracer that stops short of the elbow leaves it bare; anything longer is worn over a full sleeve.
         let short = 0;
@@ -747,7 +803,7 @@ export function buildHumanoid(o = {}) {
         const N = realArm(side, c.armor?.arms ? { ...c, sleeve: under ?? c.sleeve, longSleeve: short < 2 } : c, seed, !!c.armor?.arms);
         // A gauntlet painted over the hand gets fingers of its own; a hand left bare is sculpted as a closed fist.
         const bare = fistIsBare(A, aSnap, side);
-        const R = fitArm(A, aSnap, refine(N), side, ARM_MAP, bare);
+        const R = fitArm(A, aSnap, refine(N), side, ARM_MAP, bare, !c.armor?.arms);
         if (side > 0) seats.armR = {
           now: { M: R, f: 2, row0: 0 },
           was: () => {
@@ -758,8 +814,12 @@ export function buildHumanoid(o = {}) {
           },
         };
         if (!bare) sculptGauntlet(R, side);
+        const fist = bare ? (P) => sculptFist(P, side, c.skin) : null;
+        // The fingers of a fist are fine, and give less than the arm.
+        const whole = fist && withTip(R, WRIST_Y * 2, fist);
+        const field = whole ? smoothField(whole, soft, 5, 0.95, (x, y) => (y < WRIST_Y * 2 - 1 ? 0.6 : 1)) : smoothField(R, soft);
         const D = finishFit(R);
-        const limb = splitFitted(R, D, armOx(side), armTop, 7, mat, elbowY, WRIST_Y, bare ? (P) => sculptFist(P, side, c.skin) : null, c.skin);
+        const limb = splitFitted(R, D, armOx(side), armTop, 7, mat, elbowY, WRIST_Y, fist, field, whole);
         // The same hand opened, shown in place of the fist while a caster gestures (Player.poseHandsAndFeet).
         limb.open = limb.piece(0, WRIST_Y * 2, ['top'], WRIST_Y, (P) => sculptOpenHand(P, side, c.skin));
         limb.open.visible = false;
@@ -835,12 +895,16 @@ export function buildHumanoid(o = {}) {
       }
       const lSnap = L.data.slice();
       if (c.armor?.legs || c.armor?.boots || (hd && real)) {
-        if (c.armor?.legs || c.armor?.boots) for (const id of PAINTER_SETS) painterFor(id).paintLeg(set, legFlags(c.armor, id));
+        if (c.armor?.legs || c.armor?.boots) for (const id of PAINTER_SETS) {
+          const was = hd && real && (c.armor.legs === id || c.armor.boots === id) ? L.data.slice() : null;
+          painterFor(id).paintLeg(set, legFlags(c.armor, id));
+          if (was) dressFinish(L, was, id);
+        }
         if (hd && real) {
           const pants = c.armor?.legs ? underTone(L, lSnap, 12, 26) : null;
           const boots = c.armor?.boots ? underTone(L, lSnap, 1, 9) : null;
-          const N = realLeg(side, { ...c, pants: pants ?? c.pants, boots: boots ?? c.boots }, seed, { legs: !!c.armor?.legs, boots: !!c.armor?.boots });
-          const R = fitLeg(L, lSnap, refine(N), side, LEG_MAP, !c.armor?.legs);
+          const N = realLeg(side, { ...c, pants: pants ?? c.pants, boots: boots ?? c.boots }, seed, { legs: !!c.armor?.legs, boots: !!c.armor?.boots }, true);
+          const R = fitLeg(L, lSnap, refine(N), side, LEG_MAP, c.armor?.legs ? '' : c.kit === 'mage' && !c.armor?.chest ? 'robe' : 'cloth');
           if (side > 0) seats.legR = {
             now: { M: R, f: 2, row0: 0 },
             was: () => {
@@ -851,7 +915,8 @@ export function buildHumanoid(o = {}) {
               return { M: O, f: 2, row0: 0, k: 0.97 };
             },
           };
-          return splitFitted(R, finishFit(R), legOx(side), legTop, 6.5, mat, kneeY, ANKLE_Y, null, c.skin);
+          const field = smoothField(R, soft);
+          return splitFitted(R, finishFit(R), legOx(side), legTop, 6.5, mat, kneeY, ANKLE_Y, null, field);
         }
         relief(L, lSnap);
       }
@@ -928,7 +993,7 @@ export function buildHumanoid(o = {}) {
   if (c.armor?.cape) {
     const cm = buildCapeModel(c.armor.cape);
     if (cm) {
-      const mesh = cm.fine ? fineTrophy(cm) : meshGear(cm, mat);
+      const mesh = cm.fine ? fineTrophy(cm, madeOf(c.armor.cape)) : pieceFor(c.armor.cape, mat, () => meshArmor(cm, { kept: true, soft: true, made: madeOf(c.armor.cape) }));
       mesh.traverse((o) => (o.castShadow = true));
       capeG.add(mesh);
       backSlot.position.z -= 0.07;
@@ -942,7 +1007,7 @@ export function buildHumanoid(o = {}) {
   if (c.armor?.quiver) {
     const qm = buildQuiverModel(c.armor.quiver);
     if (qm) {
-      const mesh = meshGear(qm, mat);
+      const mesh = pieceFor(c.armor.quiver, mat, () => meshArmor(qm, { kept: true, made: madeOf(c.armor.quiver) }));
       mesh.traverse((o) => (o.castShadow = true));
       const depth = new THREE.Box3().setFromObject(mesh);
       quiverG.add(mesh);
@@ -1044,7 +1109,7 @@ export function buildHumanoid(o = {}) {
   wristL.add(bookG);
   if (c.armor?.book) {
     const bm = buildBookModel(c.armor.book);
-    const bg = meshGear(bm, mat);
+    const bg = pieceFor(`book ${c.armor.book}`, mat, () => meshArmor(bm, { kept: true, made: madeOf(c.armor.book, 'book') }));
     bg.rotation.set(-0.55, 0, 0);
     bg.position.set(0.01, -0.03, 0.12);
     bookG.add(bg);
@@ -1056,7 +1121,7 @@ export function buildHumanoid(o = {}) {
   upper.add(neckG);
   if (c.armor?.neck) {
     const nm = buildNecklaceModel(c.armor.neck, true);
-    if (nm) neckG.add(nm.fine ? fineTrophy(nm) : meshGear(nm, mat, NECKLACE.size));
+    if (nm) neckG.add(nm.fine ? fineTrophy(nm, madeOf(c.armor.neck)) : pieceFor(c.armor.neck, mat, () => meshArmor(nm, { kept: true, size: NECKLACE.size, made: madeOf(c.armor.neck) })));
   }
 
   // Monster trophies: the horns, fins, crystals, fur and claws of the monster each worn piece was made from.
@@ -1083,7 +1148,7 @@ export function buildHumanoid(o = {}) {
         if (!need(part)) return;
         if (t.r.fine && t.at === 'chest') coat.push(t.r);
         // Already sculpted three times finer than the body, so they are meshed as they are.
-        const g = t.r.fine ? fineTrophy(t.r, c.shared) : meshFrom(t.r.M, t.r.ox, t.r.oy, t.r.oz, mat, t.r.size);
+        const g = t.r.fine ? fineTrophy(t.r, madeOf(c.armor[slot]), c.shared) : meshArmor(t.r, { like: mat, fine: true, made: madeOf(c.armor[slot]) });
         g.userData.trophy = t.at;
         g.traverse((o) => (o.castShadow = true));
         const on = seats[trophyJoints[t.at][0][1]];
@@ -1113,6 +1178,7 @@ export function buildHumanoid(o = {}) {
     }
   }
 
+  stack.close();
   root.traverse((o) => {
     if (o.isMesh) o.frustumCulled = true;
   });
@@ -1234,21 +1300,29 @@ function fitHipSlot(slot, hip, torso, leg) {
   slot.userData.drop = HIP_HANG.y - ground;
 }
 
-/** The fine shields (forgedPit.js, forgedTomb.js), meshed once: a hunter carries two, one on the arm and one on the back. */
-const fineShields = new Map();
+/** The pieces last meshed. A hunter carries two of a shield, one on the arm and one on the back, and is built again at every change. */
+const pieces = new Map();
+const PIECES_KEPT = 12;
 
-function buildThemedShield(setId, mat) {
-  if (isRegalia(setId)) {
-    if (!fineShields.has(setId)) fineShields.set(setId, meshGear(buildShieldModel(setId), gearMaterial()));
-    const g = cloneHeld(fineShields.get(setId));
-    g.traverse((o) => { if (!o.isMesh) return; o.castShadow = true; if (!o.material.isMeshBasicMaterial) o.material = mat; });
-    return g;
-  }
-  const sm = buildShieldModel(setId);
-  const g = meshGear(sm, mat);
-  g.traverse((o) => (o.castShadow = true));
+/** The piece called `key` for the hunter whose material `mat` is: a copy of the one that `mesh` makes. */
+function pieceFor(key, mat, mesh) {
+  const src = pieces.get(key) || mesh();
+  pieces.delete(key);
+  pieces.set(key, src);
+  if (pieces.size > PIECES_KEPT) pieces.delete(pieces.keys().next().value);
+  const g = cloneHeld(src);
+  g.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = true;
+    if (o.material.isMeshBasicMaterial) return;
+    // Hurt, it flashes with the rest of them.
+    o.material = o.material.clone();
+    o.material.emissive = mat.emissive;
+  });
   return g;
 }
+
+const buildThemedShield = (setId, mat) => pieceFor(`shield ${setId}`, mat, () => meshArmor(buildShieldModel(setId), { kept: true, made: madeOf(setId, 'shield') }));
 
 function buildShield(mat) {
   return buildThemedShield('iron', mat);
@@ -1263,9 +1337,9 @@ function buildShield(mat) {
  * wears the one it was meshed as (`shared`): there is only ever one of him, and it is a heavy thing to have twice.
  */
 const fineCache = new WeakMap();
-function fineTrophy(r, shared = false) {
+function fineTrophy(r, made, shared = false) {
   if (!fineCache.has(r)) {
-    const g = meshGear(r, gearMaterial());
+    const g = meshArmor(r, { kept: true, made });
     // Sculpted with its height along z and its front at -y.
     if (r.stand) g.rotation.x = -Math.PI / 2;
     // Hellfire and sunlight keep their own colour.
@@ -1301,7 +1375,9 @@ const heldCache = {};
 function cloneHeld(src) {
   const g = src.clone(true);
   g.traverse((o) => {
-    if (o.isMesh && o.geometry) o.geometry = o.geometry.clone();
+    if (!o.isMesh || !o.geometry) return;
+    o.geometry = o.geometry.clone();
+    o.material.look?.stack?.hold(o.geometry);
   });
   return g;
 }
@@ -1334,45 +1410,20 @@ function buildHeldPotion(kind, mat) {
 export function buildHeld(kind) {
   if (heldCache[kind]) return cloneHeld(heldCache[kind]);
   const themed = buildWeaponVoxels(kind);
-  const mat = themed?.fine ? gearMaterial() : toonMaterial({ vertexColors: true });
   if (themed) {
-    const g = meshGear(themed, mat);
+    const g = meshGear({ ...(themed.fine ? themed : remaster(themed)), held: true }, gearMaterial());
     if (themed.bowString) addBowString(g, themed.bowString);
     heldCache[kind] = g;
     return cloneHeld(g);
   }
   if (POTION_HELD.has(kind)) {
-    const g = buildHeldPotion(kind, mat);
+    const g = buildHeldPotion(kind, toonMaterial({ vertexColors: true }));
     heldCache[kind] = g;
     return cloneHeld(g);
   }
-  const M = new VoxelModel(16, 16, 56);
-  const cx = 8;
-  const cy = 8;
-  const set = (x, y, z, c, glow = false) => M.set(cx + x, cy + y, z, c, glow);
-  const wood = (x, y, z) => J(0x7a4e2c, x, y, z, 2, 0.08);
-  if (kind === 'torch') {
-    for (let z = 0; z < 24; z++) for (let x = 0; x <= 1; x++) for (let y = 0; y <= 1; y++) set(x - 1, y - 1, z, wood(x, y, z));
-    for (let z = 22; z < 26; z++) for (let x = -2; x <= 1; x++) for (let y = -2; y <= 1; y++) set(x, y, z, 0x3e4046);
-    for (let z = 26; z < 31; z++) for (let x = -1; x <= 0; x++) for (let y = -1; y <= 0; y++) set(x, y, z, z < 29 ? 0xff7a1a : 0xffcf4a, true);
-    set(0, 0, 31, 0xfff1b0, true);
-  } else if (kind === 'smithhammer') {
-    // A smith's cross-peen hammer: a leather-wrapped ash handle and a dark steel head, its face worn bright.
-    for (let z = -2; z < 14; z++) for (let x = -1; x <= 0; x++) for (let y = -1; y <= 0; y++) set(x, y, z, z < 5 ? J(0x5a3a22, x, y, z, 3, 0.1) : wood(x, y, z));
-    for (let x = -1; x <= 0; x++) for (let y = -1; y <= 0; y++) set(x, y, -3, 0x3a2416);
-    for (let z = 13; z < 18; z++) for (let x = -4; x <= 5; x++) for (let y = -2; y <= 1; y++) {
-      const peen = x >= 3 && (z === 13 || z === 17);
-      if (peen) continue;
-      const face = x <= -4;
-      set(x, y, z, face ? J(0xd6dce4, x, y, z, 4, 0.04) : J(0x4a4e56, x, y, z, 5, 0.08));
-    }
-    for (let z = 14; z < 17; z++) for (let y = -2; y <= 1; y++) set(6, y, z, J(0x6a707a, 6, y, z, 6, 0.06));
-  } else if (kind === 'stone') {
-    for (let z = 2; z < 9; z++) for (let x = -3; x <= 2; x++) for (let y = -3; y <= 2; y++) if (Math.hypot(x + 0.5, y + 0.5, z - 5.5) < 3.8) set(x, y, z, J(0x8d939a, x, y, z, 7, 0.1));
-  }
-  const g = meshFrom(M, cx, cy, 0, mat);
-  heldCache[kind] = g;
-  return cloneHeld(g);
+  // A kind nothing draws: an empty hand.
+  heldCache[kind] = new THREE.Group();
+  return cloneHeld(heldCache[kind]);
 }
 
 export { clamp, mix };

@@ -54,3 +54,39 @@ export function nextMatch(queue, size, ratingOf = () => 1000) {
   if (!best) return null;
   return { picks, teams: [groups.filter((_, i) => best.mask & (1 << i)), groups.filter((_, i) => !(best.mask & (1 << i)))] };
 }
+
+/**
+ * A match out of whoever is there, with champions to stand in the places that are left: { teams: [[group, …], [group, …]] },
+ * or null with nobody waiting. The first group of the queue is in it, and every later one there is still room for; the
+ * hunters are spread over the two sides as evenly as their groups allow, so that two who came alone meet each other
+ * rather than a team of champions, and then so that their ratings are.
+ */
+export function fillMatch(queue, size, ratingOf = () => 1000) {
+  const split = (groups) => {
+    let best = null;
+    for (let mask = 1; mask < 1 << groups.length; mask += 2) {
+      const n = [0, 0];
+      const sum = [0, 0];
+      groups.forEach((g, i) => {
+        const side = mask & (1 << i) ? 0 : 1;
+        n[side] += g.ids.length;
+        sum[side] += g.ids.reduce((s, id) => s + ratingOf(id), 0);
+      });
+      if (n[0] > size || n[1] > size) continue;
+      const odd = Math.abs(n[0] - n[1]);
+      const gap = n[1] ? Math.abs(sum[0] / n[0] - sum[1] / n[1]) : 0;
+      if (!best || odd < best.odd || (odd === best.odd && gap < best.gap)) best = { mask, odd, gap };
+    }
+    return best;
+  };
+  const groups = [];
+  let best = null;
+  for (const g of queue) {
+    const next = split([...groups, g]);
+    if (!next) continue;
+    groups.push(g);
+    best = next;
+  }
+  if (!best) return null;
+  return { teams: [groups.filter((_, i) => best.mask & (1 << i)), groups.filter((_, i) => !(best.mask & (1 << i)))] };
+}

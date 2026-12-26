@@ -98,7 +98,7 @@ function strikersOf(m) {
   // A body may say for itself what it strikes with.
   if (p.strikers) return p.strikers;
   const out = [];
-  const add = (node, kind) => node?.isObject3D && out.push({ node, kind });
+  const add = (node, kind) => node?.isObject3D && !out.some((s) => s.node === node) && out.push({ node, kind });
   // A body that says itself what it strikes with (src/entities/greatBossAI.js).
   if (p.strikers) {
     for (const s of p.strikers) add(s.node, s.kind);
@@ -200,7 +200,7 @@ function gatherAt(m, out) {
     out.set(mouth[0] * S, mouth[1] * S, mouth[2] * S).applyMatrix4(p.gun.matrixWorld);
     return true;
   }
-  if (m.model.headAt && (m.model.focus || p.weapon)) {
+  if (m.model.headAt != null && (m.model.focus || p.weapon)) {
     // The throne halls' casters throw from the head of the staff (throwBolt in src/entities/throneAI.js).
     const staff = m.model.focus || p.weapon;
     staff.updateWorldMatrix(true, false);

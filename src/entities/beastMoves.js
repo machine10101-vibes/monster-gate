@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { hash3 } from '../engine/voxel.js';
 import { blowTime, keysAt } from './blow.js';
 import { strideOf } from './footfall.js';
@@ -119,4 +120,23 @@ export function falling(u, over = 0.5) {
   const w = clamp((u - over * 0.24) / (over * 0.76), 0, 1);
   const bounce = u > over ? Math.exp(-(u - over) * 8) * sin((u - over) * 26) * 0.05 : 0;
   return { over: w * w * (2.2 - 1.2 * w) + bounce, buckle: ramp(0, over * 0.5, u), limp: ramp(over * 0.7, over * 1.9, u), kick: max(0, 1 - u / (over * 2.2)) };
+}
+
+const _at = new THREE.Matrix4();
+/**
+ * How far the lowest of `balls` ([joint, x, y, z, radius], in the joint's own metres) is under `floor`, measured in `root`'s
+ * space; 0 when none of them is. Raise a body by that much and it lies on the ground whatever pose it has fallen into.
+ */
+export function under(root, balls, floor = 0) {
+  let low = floor;
+  for (const [g, x, y, z, r] of balls) {
+    _at.identity();
+    for (let j = g; j && j !== root; j = j.parent) {
+      j.updateMatrix();
+      _at.premultiply(j.matrix);
+    }
+    const e = _at.elements;
+    low = Math.min(low, e[1] * x + e[5] * y + e[9] * z + e[13] - r);
+  }
+  return floor - low;
 }

@@ -5,6 +5,9 @@ import { monsterEvents, monsterJitter } from './monsterDice.js';
 import { DAWN_GUARDS } from '../data/throneLords.js';
 import { FEL_BOLT } from '../data/orcWarband.js';
 import { scatter, shock, spray } from './impactFx.js';
+import { blowTime, strokeOf, worldBlow } from './blow.js';
+import { poseMan } from './man.js';
+import { strokesOf } from './serverAnim.js';
 
 /**
  * The Holy Knight and the Demon Knight: brains and body language.
@@ -26,6 +29,7 @@ const HOLY_COL = 0x6fb8ff;
 const DEMON_COL = 0xff3a1a;
 const GOLD = [0xfff0b0, 0xffd27a, 0xffffff, 0x9fd0ff];
 const HELL = [0xff3a1a, 0xff8a2a, 0xffd27a, 0x3a0a08];
+const LEAVING = [0xf4fcff, 0x9ad8ff, 0xffe89a];
 
 export const KNIGHT_BUSY = new Set(['wind', 'strike', 'dash', 'recover']);
 export const knightHoldsWarn = (state) => state === 'wind' || state === 'dash';
@@ -321,7 +325,109 @@ const mix = (P, a, b, u) => {
 const _v = new THREE.Vector3();
 void _v;
 
+/** Smoke off the shoulders of the dark ones, and motes of light round the bright; the Keep Warden has each on its own side. */
+function aura(m, holy) {
+  const both = m.type === 'keepwarden';
+  for (const { R } of monsterEvents(m, 'smoke', both ? 6 : 9, !holy)) {
+    const g = m.game;
+    const a = m.yaw + (R() < 0.5 || both ? 1.6 : -1.6);
+    g.fx.emit(m.x + Math.sin(a) * 0.75, m.y + 2.4 + R() * 0.6, m.z + Math.cos(a) * 0.75, 0, 0.9 + R() * 0.7, 0, [0x3a3a42, 0x55555e, 0x2a2a30][(R() * 3) | 0], 0.2, 1.6, -0.3);
+  }
+  for (const { R } of monsterEvents(m, 'motes', both ? 3.5 : 5, holy || both)) {
+    const g = m.game;
+    const a = both ? m.yaw - R() * Math.PI : R() * TAU;
+    g.fx.emit(m.x + Math.cos(a) * 0.9, m.y + 0.6 + R() * 2.2, m.z + Math.sin(a) * 0.9, 0, 0.6, 0, [0xfff0b0, 0x9fd0ff][(R() * 2) | 0], 0.09, 1.1, -0.2);
+  }
+}
+
+const IN_BLOW = new Set(['wind', 'strike', 'dash', 'recover']);
+/**
+ * Those carved anew (src/entities/demonKnight.js) go on planted feet, by their own stances and strokes. World 1 has one
+ * plain attack for them, and dice every screen shares say which of their strokes it is this time.
+ */
+function animateAnew(m, dt, { t, hk, lookSm }) {
+  const st = m.state === 'dead' ? 'idle' : m.state;
+  const K = m.model.kind;
+  const told = worldBlow(m);
+  const local = st === 'recover' ? knightDur(m, m.atk === 'rush' ? 'dash' : 'strike') + m.t : m.t;
+  const wind = told ? told.wind : knightDur(m, 'wind');
+  const s = told ? blowTime(m) : st === 'wind' ? Math.min(-1e-4, m.t - wind) : local;
+  const blow = told ? K.plain[strokeOf(m, strokesOf(m.type))] : m.atk || K.plain[0];
+  poseMan(m, dt, { t, hk, look: lookSm, s: IN_BLOW.has(st) ? s : null, wind, blow });
+  aura(m, HOLY_ORDER.has(m.type));
+  // Sparks run off the length of the blade as a blow gathers, and stream from it as it falls.
+  const up = !IN_BLOW.has(st) ? 0 : s < 0 ? 1 + s / wind : 1 - clamp(s / 0.4, 0, 1);
+  const p = m.model.parts;
+  if (up > 0 && p.sword) {
+    m.obj.updateWorldMatrix(true, true);
+    const from = K.gathers?.(m, blow) || [[p.sword, m.model.edge, HOLY_ORDER.has(m.type) ? -1 : 1]];
+    for (const { R } of monsterEvents(m, 'gather', 46)) {
+      if (R() >= up) continue;
+      const [thing, [lo, hi], fire] = from[(R() * from.length) | 0];
+      const cols = fire > 0 ? HELL : GOLD;
+      const at = thing.localToWorld(HEAD_V.set((R() - 0.5) * 0.1, lo + R() * (hi - lo), (R() - 0.5) * 0.2));
+      m.game.fx.emit(at.x, at.y, at.z, (R() - 0.5) * 0.9, 1.1 + R(), (R() - 0.5) * 0.9, cols[(R() * cols.length) | 0], 0.08, 0.5, -1.2);
+    }
+  }
+  return { rootY: 0, rootX: 0, level: true };
+}
+
+/**
+ * Struck down: the Demon Knight's suit comes apart, and he is gone in ash and embers, as the two halves of the Keep Warden are; the Holy Knight falls whole, and goes
+ * in motes of light.
+ */
+export function deadKnight(m, dt, { u, side, bs, dissolve }) {
+  const { game: g, obj: o } = m;
+  const fl = (m.deadFlags ||= {});
+  const [sy, cy] = [Math.sin(m.yaw), Math.cos(m.yaw)];
+  o.position.set(m.x, m.y, m.z);
+  o.rotation.set(0, m.yaw, 0);
+  o.scale.setScalar(bs);
+  const K = m.model.kind;
+  const onHit = ({ o: b }, v) => {
+    if (v > 1.4) g.fx.dust(m.x + (b.position.x * cy + b.position.z * sy) * bs, m.y, m.z + (b.position.z * cy - b.position.x * sy) * bs, 2, 0.8, K.apart ? 0x4a4040 : 0xb8b0a0);
+  };
+  if (!K.apart) {
+    K.die(m, dt, u, side, onHit);
+    // The light goes up out of him as he kneels.
+    for (const { R } of monsterEvents(m, 'leaving', 70, u > 0.2 && u < 1.5)) g.fx.emit(m.x + (R() - 0.5) * 1.1, m.y + 0.6 + R() * 1.6, m.z + (R() - 0.5) * 1.1, (R() - 0.5) * 0.4, 2 + R() * 2.6, (R() - 0.5) * 0.4, LEAVING[(R() * 3) | 0], 0.12, 1.1, -1);
+    for (const [at, size] of [[0.4, 0.2], [1.85, 0.3]]) {
+      if (u < at || fl[at]) continue;
+      fl[at] = true;
+      g.fx.shockwave(m.x, m.y, m.z, 0xb8b0a0, 2);
+      g.shake(size);
+    }
+    const gone = dissolve(2.7, 0.8, [0xffffff, 0xffe89a, 0x9ad8ff, 0xf5f6f8], 5);
+    if (gone > 0) o.scale.setScalar(bs * Math.max(0.001, 1 - gone * gone));
+    return;
+  }
+  const F = K.apart(m, dt, u, side, onHit);
+  const both = m.type === 'keepwarden';
+  // It burns out of him upward as he kneels: out of the Keep Warden, fire from the one side and light from the other.
+  for (const { R } of monsterEvents(m, 'burning', 90, u > 0.15 && u < 1.15)) {
+    const [a, b] = [(R() - 0.5) * 0.9, (R() - 0.5) * 0.9];
+    const cols = both && a < 0 ? LEAVING : HELL;
+    g.fx.emit(m.x + a * cy + b * sy, m.y + 1 + R() * 1.6, m.z + b * cy - a * sy, (R() - 0.5) * 0.8, 2.2 + R() * 2.4, (R() - 0.5) * 0.8, cols[(R() * 3) | 0], 0.16, 0.7, -1.2);
+  }
+  if (!fl.land && u > 0.42) {
+    fl.land = true;
+    g.fx.shockwave(m.x, m.y, m.z, 0x6a5a58, 2);
+    g.shake(0.25);
+  }
+  if (!fl.burst && u > 1) {
+    fl.burst = true;
+    g.fx.ring(m.x, m.y + 1.4, m.z, DEMON_COL, 22, 5, 0.12, 0.5);
+    scatter(g, m.x, m.y + 1.6, m.z, HELL, both ? 12 : 22, 4, 0.13, 0.9, 6, 3);
+    if (both) scatter(g, m.x, m.y + 1.6, m.z, LEAVING, 12, 4, 0.13, 0.9, 6, 3);
+    g.shake(0.4);
+    g.punch(0.3);
+  }
+  const k2 = dissolve(2.5, 0.8, both ? [0x3a3a42, 0xff5a1a, 0xffffff, 0x9ad8ff] : [0x3a3a42, 0x1a1214, 0xff5a1a, 0xff8a2a], 5);
+  for (const b of F.all) if (b.free) b.o.scale.setScalar(Math.max(0.001, 1 - k2 * k2));
+}
+
 export function animateKnight(m, dt, ctx) {
+  if (m.model.kind) return animateAnew(m, dt, ctx);
   const { spd, t, hk, spawnS } = ctx;
   const p = m.model.parts;
   const holy = HOLY_ORDER.has(m.type);
@@ -429,16 +535,7 @@ export function animateKnight(m, dt, ctx) {
   void hk;
   void spawnS;
 
-  for (const { R } of monsterEvents(m, 'smoke', 9, !holy)) {
-    const g = m.game;
-    const a = m.yaw + (R() < 0.5 ? 1.6 : -1.6);
-    g.fx.emit(m.x + Math.sin(a) * 0.75, m.y + 2.4 + R() * 0.6, m.z + Math.cos(a) * 0.75, 0, 0.9 + R() * 0.7, 0, [0x3a3a42, 0x55555e, 0x2a2a30][(R() * 3) | 0], 0.2, 1.6, -0.3);
-  }
-  for (const { R } of monsterEvents(m, 'motes', 5, holy)) {
-    const g = m.game;
-    const a = R() * TAU;
-    g.fx.emit(m.x + Math.cos(a) * 0.9, m.y + 0.6 + R() * 2.2, m.z + Math.sin(a) * 0.9, 0, 0.6, 0, [0xfff0b0, 0x9fd0ff][(R() * 2) | 0], 0.09, 1.1, -0.2);
-  }
+  aura(m, holy);
   // Glowing emblems, eyes and runes pulse; they blaze while charging a blow.
   if (!m.glowMats) {
     m.glowMats = [];

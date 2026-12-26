@@ -10,6 +10,7 @@ import { xpForLevel } from '../../src/data/gathering.js';
 import { evenMeasure, makeChampion } from '../pvpChampions.js';
 import { hello, once, open, startWorld, waitUntil } from './lib/helpers.js';
 import { encode } from '../protocol.js';
+import { land } from './lib/strikes.js';
 
 /** A match on even footing: levels and gear set aside for as long as it lasts, and nothing of the hunter's own changed by it. */
 const STATS = ['strength', 'agility', 'stamina', 'attack', 'defense', 'spirit'];
@@ -33,7 +34,7 @@ function hall(sheets) {
     Object.assign(w.p(b), { x: C.x - 1, z: C.z + 14 });
     w.t += 1000;
   };
-  w.blow = (a, b) => { w.t += 1000; const was = w.p(b).hp; w.pvp.attack(w.p(a), b); return was - w.p(b).hp; };
+  w.blow = (a, b) => { w.t += 1000; const was = w.p(b).hp; land(w, w.p(a), b); return was - w.p(b).hp; };
   return w;
 }
 const young = { level: 20, hp: 210, combatWeapon: null };

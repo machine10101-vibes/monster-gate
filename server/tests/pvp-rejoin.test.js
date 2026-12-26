@@ -6,6 +6,7 @@ import { normalizePvpLog } from '../../src/data/pvpLog.js';
 import { xpForLevel } from '../../src/data/gathering.js';
 import { SKILLS } from '../../src/data/skills.js';
 import { BEA, hello, open, startWorld, waitUntil } from './lib/helpers.js';
+import { land } from './lib/strikes.js';
 
 const dice = (seed = 7) => () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
 
@@ -45,7 +46,7 @@ function hall({ names = ['ann', 'bea'], party = null, mode = '1v1' } = {}) {
     Object.assign(by, { x: C.x + 1, z: C.z + 14 });
     Object.assign(to, { x: C.x - 1, z: C.z + 14, pvpInvulnUntil: 0, ...(hp ? { hp } : {}) });
     w.sure = true;
-    const out = w.pvp.attack(by, b);
+    const out = land(w, by, b);
     w.sure = false;
     return out;
   };
@@ -89,6 +90,22 @@ test('a lost connection does not lose the match: somebody stands in, may be stru
   assert.deepEqual([w.p('bea').pvpWins, w.p('ann').pvpLosses], [1, 1]);
   w.wait(100_000);
   assert.deepEqual([w.p('bea').x, w.p('bea').z, w.p('bea').zone, w.p('bea').hp], [60, 90, 'Oakhollow', 150]);
+});
+
+test('a guard comes down with a lost line, and whoever is back reads how worn every guard is', () => {
+  const w = hall();
+  w.strike('ann', 'bea');
+  Object.assign(w.p('bea'), { yaw: Math.PI / 2 });
+  w.pvp.block(w.p('bea'), true, Math.PI / 2);
+  w.wait(600);
+  assert.equal(w.strike('ann', 'bea').guarded, true);
+  const worn = w.got('pvp_guard', 'ann').at(-1);
+  assert.ok(worn.up && worn.meter < 100);
+  w.drop('bea');
+  const down = w.got('pvp_guard', 'ann').at(-1);
+  assert.deepEqual([down.id, down.up], ['bea', false], 'a figure left standing has no guard up');
+  const told = w.join('bea').got('pvp_guard').find((f) => f.id === 'bea');
+  assert.deepEqual([told.up, told.meter], [false, worn.meter]);
 });
 
 test('nobody waits for ever: after the grace the match goes to whoever stayed, and they hear of it when they are back', () => {
@@ -147,6 +164,36 @@ test('both gone: the match is settled, and nobody is left standing in an empty c
   w.drop('ann');
   w.wait(60_000);
   assert.deepEqual([w.pvp.absent.size, w.pvp.matches.size], [0, 0]);
+});
+
+test('a lesson waits for whoever loses their line, and goes on from where it was', () => {
+  const w = hall({ names: ['ann', 'bea'] });
+  for (const id of ['ann', 'bea']) w.pvp.leave(w.p(id));
+  w.t += 5000;
+  w.pvp.lessons.ask(w.p('ann'), { do: 'start', id: 'shrine' });
+  const m = w.match();
+  w.until = (when, ms) => { for (let n = 0; n < ms && !when(); n += 66) w.wait(66); return when(); };
+  assert.ok(w.until(() => m.shrine.state === 'lit', 20_000));
+  const at = m.arena.shrines[m.shrine.side];
+  Object.assign(w.p('ann'), { x: C.x + at.x, z: C.z + at.z });
+  assert.ok(w.until(() => m.lesson.state === 'done', 5000));
+  // Gone in the breath between two lessons, which is when World 1 would begin the next.
+  w.drop('ann');
+  w.wait(4000);
+  assert.equal(m.winner, undefined);
+  const back = w.join('ann');
+  assert.equal(back.seated, true);
+  const again = back.got('pvp_match_start').at(-1);
+  assert.equal(again.match_id, m.id);
+  assert.deepEqual([again.lesson.id, again.lesson.n, again.lesson.done, again.sudden_in], ['bout', 2, ['shrine'], undefined]);
+  assert.deepEqual(w.p('ann').pvpLessons.done, ['shrine']);
+  w.wait(3000);
+  assert.equal(m.lesson.on.id, 'bout');
+  // And one who does not come back is not taught for ever.
+  w.drop('ann');
+  w.wait(60_000);
+  assert.equal(w.pvp.matches.size, 0);
+  assert.equal(w.pvp.champions.size, 0);
 });
 
 test('over the wire: a browser that loses its line is back in the same match, and the other never sees them leave', async () => {

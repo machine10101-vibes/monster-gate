@@ -1,13 +1,15 @@
+import * as THREE from 'three';
 import { finfish } from './fishModels.js';
 import { VoxelModel, hash3, jitter, mix, shade } from '../engine/voxel.js';
 import { fireBed } from './hunterFire.js';
 import { buildStump } from './models.js';
 import { greedyMesh } from '../entities/greedyMesh.js';
+import { METAL_BIT, fineMesh, gearMaterial } from '../entities/gearMesh.js';
 import { STONE, carveCrags, cragPlanes, creaseCrags, norm, rnd, scatter, surfaceOf } from './rockSculpt.js';
 import { METALS } from '../data/metals.js';
 import { SPECIAL_ORE_LIST } from '../data/specialOres.js';
 import { PRECIOUS_LIST } from '../data/preciousMetals.js';
-import { arrowIdFor, headIdFor } from '../data/fletching.js';
+import { ARROW_IDS, arrowIdFor, headIdFor } from '../data/fletching.js';
 import { plateIdFor } from '../data/plates.js';
 import { ESSENCE_GRADES } from '../data/enchanting.js';
 import { GRAND_FLASKS } from '../data/grandGear.js';
@@ -941,8 +943,23 @@ export function goodsVoxels(id) {
   return Array.isArray(out) ? out : GOODS_MODELS.__debug_pouch();
 }
 
+/** A finished arrow is a weapon, and is drawn as the others are: turned to lie along z, where their grain runs, and back. */
+function arrowMesh(m, size, ox, oy, oz, headAt) {
+  const M = new VoxelModel(m.sz, m.sy, m.sx);
+  for (let z = 0; z < m.sz; z++) for (let y = 0; y < m.sy; y++) for (let x = 0; x < m.sx; x++) {
+    const v = m.data[m.idx(x, y, z)];
+    if (v) M.data[M.idx(m.sz - 1 - z, y, x)] = x < headAt ? v : v | METAL_BIT;
+  }
+  const arrow = fineMesh({ M, size, ox: m.sz - oz, oy, oz: ox, held: true }, gearMaterial());
+  arrow.rotation.y = Math.PI / 2;
+  const g = new THREE.Group();
+  g.add(arrow);
+  return g;
+}
+
 /** A carried good as a mesh on `mat`, in the size it is drawn everywhere; flat runs of one tone share a face. */
 export function goodsMesh(id, mat) {
-  const [m, size, ox, oy, oz] = goodsVoxels(id);
+  const [m, size, ox, oy, oz, headAt] = goodsVoxels(id);
+  if (ARROW_IDS.includes(id)) return arrowMesh(m, size, ox, oy, oz, headAt);
   return greedyMesh(m, ox, oy, oz, mat, size);
 }
