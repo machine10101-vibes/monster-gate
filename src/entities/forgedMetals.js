@@ -10,9 +10,9 @@ import {
   disc, bar, poly, any, less, twin,
 } from './forgeKit.js';
 
-const LEATHER = { mid: 0x6a4325, lo: 0x3c2413, hi: 0x8a5a30 };
+export const LEATHER = { mid: 0x6a4325, lo: 0x3c2413, hi: 0x8a5a30 };
 /** Sets apart what the theme leaves close together, so the bevel, the flat and the fuller each read. */
-const PAL = {
+export const PAL = {
   copper: { lo: 0x7a3812, base: 0xc26a2c, hi: 0xe08a42, edge: 0xffc07a, trim: 0x8a4a1c, trimLo: 0x57290c, trimHi: 0xd98a48, acc: 0x4fae92, accHi: 0xa8e6cc },
   iron: { lo: 0x4c545e, base: 0x8b95a0, hi: 0xaeb8c2, edge: 0xe4ebf2, trim: 0x59626c, trimLo: 0x353c44, trimHi: 0x8c96a2, acc: 0xc9a24a, accHi: 0xf0d080 },
   steel: { lo: 0x33465c, base: 0x6d8096, hi: 0x95a9be, edge: 0xe2edf8, trim: 0x44566c, trimLo: 0x26323f, trimHi: 0x90a6bc, acc: 0x9c2a32, accHi: 0xd85a5a },
@@ -24,7 +24,7 @@ const PAL = {
   dragonite: { lo: 0x5a120c, base: 0xa82a1c, hi: 0xd04a2c, edge: 0xffc85a, trim: 0x6a1810, trimLo: 0x2e0906, trimHi: 0xc8442a, acc: 0xff5a10, accHi: 0xffc648 },
 };
 
-const G = {
+export const G = {
   /** Grip from z0 to z1 with a swell in the middle, a collar at each end. */
   grip(f, P, z0, z1, r, wrap, { swell = 0.25 } = {}) {
     f.lathe(z0, z1, (z) => r + Math.sin(((z - z0) / (z1 - z0)) * Math.PI) * swell, wrap);
@@ -33,7 +33,7 @@ const G = {
   },
 };
 /** Colour of cast fittings: bright on the crown, dark in the turn. */
-const cast = (P) => (d, y, x, z, h) => (d < 0.5 ? met(P.trimLo) : d < 1.1 ? met(P.trimHi) : Math.abs(y) > h - 0.5 ? met(P.trim) : met(shade(P.trim, 0.8)));
+export const cast = (P) => (d, y, x, z, h) => (d < 0.5 ? met(P.trimLo) : d < 1.1 ? met(P.trimHi) : Math.abs(y) > h - 0.5 ? met(P.trim) : met(shade(P.trim, 0.8)));
 
 /** Angular runes, drawn as strokes on the flat of a blade: [x0, z0, x1, z1] in a cell 2 wide and 3 high. */
 const RUNES = [

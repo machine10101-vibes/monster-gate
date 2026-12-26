@@ -1,5 +1,7 @@
 import { VoxelModel } from '../engine/voxel.js';
 import { relicById } from '../data/instanceRelics.js';
+import { relicArm } from './relicArms.js';
+import { lit as glow, met, tone as toned } from './forgeKit.js';
 
 // Enamel, light-catching ridge, eye stone, horn or feather.
 const colors = {
@@ -42,7 +44,7 @@ const shade = (c, k) => {
 const sides = [-1, 1];
 
 // Sculpt facing +Z, then orient the finished solid about the hand, neck or back.
-export function buildRelicModel(id, worn = false) {
+export function buildRelicModel(id, worn = false, grain = undefined) {
   const g = relicById(id);
   if (!g) return null;
   const key = g.instance;
@@ -56,7 +58,19 @@ export function buildRelicModel(id, worn = false) {
     x = Math.round(x); y = Math.round(y); z = Math.round(z);
     vox.set((x+200)*160000+(y+200)*400+z+200, [x,y,z,c,lit]);
   }
+  // A weapon is drawn on the fine kit instead: { f, k units to one of these, side the likeness faces }.
+  let fine = null;
+  const place = (x,y,z) => [(X+x*scale)*fine.k, -(Z+z*scale)*fine.k*fine.side, (Y+y*scale)*fine.k];
+  const isMetal = c => c===metal || c===gold;
   function oval(x,y,z,a,b,d,c,lit = false, cut = false) {
+    if(fine) {
+      const least=.55/fine.f.K, [r,q,h]=[a,d,b].map(n=>Math.max(least,n*scale*fine.k)), flag=isMetal(c)?met:n=>n;
+      fine.f.orb(...place(x,y,z),r,q,h,(u,w,v)=>{
+        const k=cut ? (u<0?1.15:.79)+(v>0?.22:-.09) : .9+.12*v-.06*u;
+        return lit ? glow(shade(c,cut?k:1)) : flag(shade(c,Math.round(k*14)/14));
+      },cut?1:2);
+      return;
+    }
     x=X+x*scale; y=Y+y*scale; z=Z+(reverse?-z:z)*scale;
     a=Math.max(.78,a*scale); b=Math.max(.78,b*scale); d=Math.max(.78,d*scale);
     for(let i=Math.ceil(-a+x);i<=a+x;i++) for(let j=Math.ceil(-b+y);j<=b+y;j++) {
@@ -69,6 +83,15 @@ export function buildRelicModel(id, worn = false) {
     }
   }
   function line(c,...p) {
+    if(fine) {
+      const at=p.map(n=>place(n[0],n[1],n[2])), far=[0];
+      for(let i=1;i<p.length;i++) far.push(far[i-1]+Math.hypot(...at[i].map((n,j)=>n-at[i-1][j])));
+      const total=far[far.length-1]||1, k=scale*fine.k, flag=isMetal(c)?met:n=>n;
+      const r=t=>{let i=1;while(i<p.length-1&&far[i]<t*total)i++;const u=(t*total-far[i-1])/(far[i]-far[i-1]||1);return (p[i-1][3]+(p[i][3]-p[i-1][3])*Math.min(1,Math.max(0,u)))*k;};
+      const tip=p[p.length-1][3]<1;
+      fine.f.tube(at,r,(t,q,x,y,z,side)=>flag(toned(c,tip&&t>.84?1.22:tip&&total>4&&t<.7&&t*total%1.7<.34?.74:side>0?1.05:.93)));
+      return;
+    }
     for(let i=1;i<p.length;i++) {
       const a=p[i-1], b=p[i];
       const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])*scale*1.15)||1;
@@ -79,6 +102,11 @@ export function buildRelicModel(id, worn = false) {
     }
   }
   function hoop(x,y,z,a,b,r,c,plane='xy') {
+    if(fine) {
+      const n=36, at=Array.from({length:n+1},(_,j)=>{const u=j*2*Math.PI/n;return place(x+a*Math.cos(u),y+b*Math.sin(u),z);});
+      fine.f.tube(at,r*scale*fine.k,t=>(isMetal(c)?met:n=>n)(shade(c,t*24%1<.2?.75:1.06)),{curve:false});
+      return;
+    }
     const n=Math.ceil(6.4*Math.max(a,b)*scale);
     for(let j=0;j<n;j++) {
       const u=j*2*Math.PI/n, h=a*Math.cos(u), v=b*Math.sin(u);
@@ -344,7 +372,11 @@ export function buildRelicModel(id, worn = false) {
       }
     }
   }
-  let size=.01, origin=0, bowString;
+  if(g.wtype) {
+    const C={body,ridge,eye,horn,metal,bone,dark};
+    return relicArm(type,key,seed,C,(f,k,side,...at)=>{fine={f,k,side};face(...at);},grain);
+  }
+  let size=.01, origin=0;
   if(type==='neck') {
     size=.0056;
     const n=worn?26:44;
@@ -409,66 +441,15 @@ export function buildRelicModel(id, worn = false) {
     }
     setting(6,15,19);
     face(0,14,20,.73);
-  } else {
-    const bow=type==='longbow', staff=type==='staff', hammer=type==='hammer', knife=type==='dagger';
-    size=bow?.011:knife?.009:staff?.012:.0115;
-    const bottom=bow?-12:staff?-43:-16;
-    line(0x583129,[0,bottom,0,3],[0,14,0,3]);
-    for(let y=bottom;y<=12;y+=3) hoop(0,y,0,3,3,.8,y%2?body:ridge,'xz');
-    for(const y of [bottom,13]) oval(0,y,0,5,2,5,metal);
-    if(bow) {
-      const sweep=20+seed%4*3;
-      for(const h of sides) {
-        const L=(c,...p)=>line(c,...p.map(([a,b,r])=>[a,h*b,0,r]));
-        L(metal,[0,11,4],[5,28,4],[-2,46,3],[-sweep,63,2],[-sweep+2,71,.7]);
-        L(body,[0,13,3],[7,28,3],[0,46,2],[-sweep,63,1]);
-        for(let j=0;j<3;j++) L(j%2?horn:ridge,[3,26+j*6,3],[18-j*3,38+j*6,.5]);
-        jewel(-4,46*h,3,2,4);
-      }
-      face(6,25,4,.6);jewel(5,-26,5,5,10);
-      bowString={ top:[0,63*size,-sweep*size], bottom:[0,-63*size,-sweep*size], color:bone };
-    } else if(staff) {
-      line(body,[0,-42,0,3],[0,63,0,3.5]);
-      for(let j=0;j<9;j++) hoop(0,17+5*j,0,3.5,3.5,1,j%3?ridge:metal,'xz');
-      for(const h of sides) line(metal,[0,50,0,3],[h*18,68,0,2],[h*(11+seed%5),90,0,.5]);
-      hoop(0,70,0,15,17,2,ridge);face(0,69,3,.89);
-      jewel(0,94,0,4,8);jewel(0,-44,2,3,6);
-    } else if(hammer) {
-      line(body,[0,12,0,3],[0,51,0,4]);
-      for(let i=16;i<45;i+=5) hoop(0,i,0,4,4,1,metal,'xz');
-      for(let x=-24;x<=24;x++) {
-        const w=Math.abs(x), a=10+Math.floor(w/6)+seed%4;
-        for(let y=-a;y<=a;y++) for(let z=-8;z<=8;z++) {
-          if(Math.abs(y)+Math.abs(z)>a+5) continue;
-          dot(x,52+y,z,w>21||w===16||Math.abs(y)===a?metal:w>16?ridge:body);
-        }
-      }
-      face(0,52,9,.87);
-    } else {
-      const len=knife?46:73;
-      for(let j=0;j<len;j++) {
-        const t=j/len, mid=Math.sin(t*3.14)*(seed%5-2)*2;
-        const w=(knife?7:8)*(1-Math.pow(t,3))+(seed%3===0?Math.sin(t*18)*1.6:0);
-        for(let x=-Math.ceil(w);x<=w;x++) {
-          const a=Math.abs(x)/w, d=Math.round(2.6*(1-a));
-          for(let z=-d;z<=d;z++) dot(x+mid,14+j,z,a>.83?bone:a>.54?metal:x===0?eye:x<0?ridge:body,x===0);
-        }
-      }
-      for(const h of sides) line(metal,[0,14,0,3],[h*13,14,0,2],[h*19,20+(seed%4)*2,0,.6]);
-      face(0,15,3,knife?.53:.66);
-    }
-    if(!bow&&!staff) jewel(0,-17,2,3,5);
   }
   const points=Array.from(vox.values());
   const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
   for(const p of points) {
     const [x,y,z]=p;
-    if(type==='longbow') {p[0]=-z;p[2]=x;}
-    else if(g.wtype) {p[1]=-z;p[2]=y;}
-    else if(type==='cape') p[2]=Math.min(z,-1);
+    if(type==='cape') p[2]=Math.min(z,-1);
     for(let i=0;i<3;i++) {lo[i]=Math.min(lo[i],p[i]);hi[i]=Math.max(hi[i],p[i]);}
   }
   const M=new VoxelModel(...hi.map((n,i)=>n-lo[i]+3));
   for(const [x,y,z,c,lit] of points) M.set(x-lo[0]+1,y-lo[1]+1,z-lo[2]+1,c,lit);
-  return {M, ox:1.5-lo[0], oy:1.5-lo[1]+origin, oz:1.5-lo[2], size, greedy:true, bowString};
+  return {M, ox:1.5-lo[0], oy:1.5-lo[1]+origin, oz:1.5-lo[2], size, greedy:true};
 }

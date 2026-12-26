@@ -91,7 +91,8 @@ test('the parts stay cheap to draw', () => {
   for (const id of PARTS) {
     let tris = 0;
     goodsMesh(id, null).traverse((o) => { if (o.isMesh) tris += o.geometry.index.count / 3; });
-    assert.ok(tris < 10000, `${id} has ${tris} triangles`);
+    // A finished arrow is drawn at the grain of the other weapons, one to a stack or a prize; the loose parts are not.
+    assert.ok(tris < (ARROW_IDS.includes(id) ? 24000 : 10000), `${id} has ${tris} triangles`);
   }
 });
 
