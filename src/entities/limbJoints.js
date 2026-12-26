@@ -223,7 +223,6 @@ for (const t of HAFTED) RIGS[t] = { ankle: 0.74, plant: true };
 for (const t of ORC_RIG) RIGS[t] = { ankle: 0.7, wrist: 0.6, plant: true };
 for (const t of KNIGHT_RIG) RIGS[t] = { ankle: 0.7, plant: true };
 RIGS.yetiking = { ankle: 0.66, plant: true };
-for (const t of ['lavabudgedragon']) RIGS[t] = { knee: 0.36, ankle: 0.5, plant: true };
 RIGS.strawling = { knee: 0.45, ankle: 0.5, plant: true };
 RIGS.stormfledgling = { knee: 0.4, ankle: 0.5 };
 RIGS.varkarn = { ankle: 0.68 };

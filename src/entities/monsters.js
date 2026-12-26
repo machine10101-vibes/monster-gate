@@ -19,7 +19,7 @@ import { NORTH_FOREST_KINDS } from '../world/northForest.js';
 import { REGIONS, landsNear, nextRegionType, inLands, REGION_MIN_FROM_PLAYER, REGION_NPC_CLEAR, REGION_CULL } from './regionMobs.js';
 import { OASIS } from '../world/desert.js';
 import { buildBudgeDragon } from './budge.js';
-import { buildLavaBudgeDragon } from './creatures.js';
+import { buildLavaBudgeDragon } from './lavaBudge.js';
 import { buildHen, fallHen, poseHen } from './hen.js';
 import { liftFeet } from './footfall.js';
 import { falling } from './beastMoves.js';
@@ -2053,81 +2053,6 @@ export class Monster {
       else if (this.state === 'windup' && mage) this.model.mat.emissive.setRGB(0.09 * wk, 0.01, 0.2 * wk);
       else if (this.state === 'windup' && warlock) this.model.mat.emissive.setRGB(0.02, 0.16 * wk + Math.sin(t * 20) * 0.04 * wk, 0.02);
       o.scale.setScalar(spawnS * this.baseScale);
-    } else if (isBudge(this.type) && !onDragonBones(this)) {
-      const p = m.parts;
-      const walk = this.puppet ? 0.6 : Math.min(1, spd / 2.4);
-      this.gaitC = (this.gaitC || 0) + dt * (3 + spd * 1.7);
-      const c = this.gaitC;
-      const step = Math.floor(c / Math.PI);
-      if (step !== this.stepIdx) {
-        this.stepIdx = step;
-        if (walk > 0.6) {
-          g.fx.dust(this.x, this.y, this.z, 2, 0.9);
-          if (dist < 8) g.shake(0.02);
-        }
-      }
-      const lk = Math.min(1, dt * 20);
-      p.legs.forEach((l, i) => {
-        const tgt = Math.sin(c + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.7 * walk;
-        l.rotation.x += (tgt - l.rotation.x) * lk;
-      });
-      const wk = winding ? Math.min(1, this.t / (this.atk === 'spit' ? 0.7 : 0.3)) : 0;
-      p.bodyG.position.y = 6 * 0.054 + Math.abs(Math.sin(c)) * 0.04 * walk + Math.sin(t * 2.2) * 0.008 - wk * 0.045;
-      p.bodyG.rotation.z = Math.sin(c) * 0.045 * walk + clamp(-this.yawRate * 0.012, -0.12, 0.12);
-      p.bodyG.scale.y = 1 + Math.sin(t * 2.2) * 0.012 + (winding && this.atk === 'spit' ? wk * 0.05 : 0);
-      p.tail.forEach((sg, i) => {
-        const swing = this.state === 'chase' ? 5 : 2.4;
-        sg.rotation.y = Math.sin(t * swing - i * 0.9) * (0.32 + i * 0.05) + clamp(this.yawRate * -0.04, -0.4, 0.4) * (i + 1) * 0.35;
-        sg.rotation.x = i === 0 ? -0.12 : 0.05;
-      });
-      const flying = this.state === 'chase' || this.state === 'bite';
-      const wl = Math.min(1, dt * 18);
-      p.wings.forEach((w, i) => {
-        const sgn = i === 0 ? -1 : 1;
-        const tgt = winding ? sgn * (1.05 + Math.sin(t * 14) * 0.1 * wk) : sgn * (flying ? 0.74 + Math.sin(t * 11) * 0.62 : 1.22 + Math.sin(t * 2.5) * 0.06);
-        w.rotation.z += (tgt - w.rotation.z) * wl;
-        // Thrown wide to threaten, beating in a charge, folded when it stands.
-        bendWing(p.wingJoints[i], sgn, winding ? { ph: t * 14, beat: 0.25 * wk, fold: 0.7 - 0.62 * wk } : flying ? { ph: t * 11, beat: 1, fold: 0.08 } : { ph: t * 2.5, beat: 0.08, fold: 0.6 }, wl);
-      });
-      let headX = Math.sin(t * 1.7) * 0.04;
-      let jawX = 0.05 + Math.max(0, Math.sin(t * 0.9 + this.phase)) * 0.06;
-      let lean = 0;
-      const headY = Math.sin(t * 0.8) * 0.1 * (this.state === 'idle' ? 1 : 0);
-      if (winding) {
-        headX = -0.42 * wk;
-        jawX = 0.2 + 0.75 * wk;
-        lean = -0.14 * wk;
-        // A quick red pulse, dim enough that the scales still show through it.
-        this.model.mat.emissive.setRGB(0.075 + Math.sin(t * 34) * 0.035, 0.012, 0);
-        if (this.atk === 'spit') g.vfx.glowNow(this.x + Math.sin(this.yaw) * 1.4, this.y + 1.05, this.z + Math.cos(this.yaw) * 1.4, 0xff8a1e, 0.6 + wk * 1.6, 0.9);
-        for (const { R } of monsterEvents(this, 'spit', 36, this.atk === 'spit')) {
-          g.fx.emit(this.x + Math.sin(this.yaw) * 1.4, this.y + 1.05, this.z + Math.cos(this.yaw) * 1.4, (R() - 0.5) * 0.8, 0.8 + R(), (R() - 0.5) * 0.8, [0xff9a2a, 0xffe27a][R() < 0.5 ? 0 : 1], 0.09, 0.35, -1);
-        }
-      } else if (this.state === 'bite') {
-        const k = Math.min(1, this.t / 0.1);
-        headX = 0.3 * k;
-        jawX = 0.8 * (1 - Math.min(1, this.t / 0.22)) + 0.04;
-        lean = 0.14 * k;
-      } else if (this.state === 'chase') {
-        headX = 0.1 + Math.sin(c * 0.5) * 0.03 + Math.sin(c) * 0.04 * walk;
-        jawX = 0.12 + Math.max(0, Math.sin(t * 3)) * 0.1;
-      } else if (this.state === 'recover') {
-        headX = 0.12;
-        jawX = 0.04;
-      }
-      headX += this.kick * 0.35;
-      lean += this.kick * 0.2;
-      p.head.rotation.x += (headX - p.head.rotation.x) * Math.min(1, dt * 16);
-      p.head.rotation.y += (headY + this.lookSm - p.head.rotation.y) * Math.min(1, dt * 6);
-      p.jaw.rotation.x += (jawX - p.jaw.rotation.x) * Math.min(1, dt * 22);
-      p.bodyG.rotation.x += (lean - p.bodyG.rotation.x) * Math.min(1, dt * 12);
-      // Rearing, the forelegs go up with the trunk, paws hanging, and come down with it. Their hips are 4 above and 6.5 ahead of its hinge.
-      const rear = Math.min(0, p.bodyG.rotation.x);
-      for (const l of p.legs.slice(0, 2)) {
-        l.position.y = (6 + 4 * Math.cos(rear) - 6.5 * Math.sin(rear)) * 0.054;
-        l.position.z = (4 * Math.sin(rear) + 6.5 * Math.cos(rear)) * 0.054;
-      }
-      o.scale.setScalar(spawnS * this.baseScale);
     } else if (onDragonBones(this)) {
       spin = poseDragon(this, dt, t);
       // The Giant Budge Dragon's own attacks are felt as src/entities/giantBudgeAI.js has it.
@@ -2337,33 +2262,10 @@ export class Monster {
       p.head.rotation.x = 0.4 * k;
       const k2 = dissolve(0.7, 0.5, ORC_DUST[this.type]);
       o.scale.setScalar(bs * (1 - k2 * k2));
-    } else if (isBudge(this.type) && !onDragonBones(this)) {
-      const p = m.parts;
-      const kr = ease(clamp(u / 0.3, 0, 1));
-      const kt = ease(clamp((u - 0.3) / 0.45, 0, 1));
-      const bn = u > 0.75 ? Math.exp(-(u - 0.75) * 6) * Math.sin((u - 0.75) * 22) * 0.07 : 0;
-      o.position.set(this.x, this.y, this.z);
-      o.rotation.set(0, this.yaw, side * (kt * 1.52 + bn));
-      m.root.rotation.x = -0.4 * kr * (1 - kt);
-      m.root.position.y = 0.62 * kt;
-      p.head.rotation.x = -0.65 * kr * (1 - kt) + 0.25 * kt;
-      p.jaw.rotation.x = 0.9 * (1 - kt) + 0.25 * kt;
-      p.wings.forEach((wg, i) => (wg.rotation.z = (i === 0 ? -1 : 1) * (1.15 * (1 - kt) + 1.5 * kt + Math.sin(u * 14) * 0.08 * (1 - kt))));
-      p.wingJoints.forEach((joints, i) => bendWing(joints, i === 0 ? -1 : 1, { ph: u * 14, beat: 0.4 * (1 - kt), fold: 0.15 + kt * 0.7 }, Math.min(1, dt * 14)));
-      p.legs.forEach((l, i) => (l.rotation.x = Math.sin(u * 22 + i) * 0.6 * Math.max(0, 1 - u / 0.9)));
-      p.tail.forEach((sg, i) => (sg.rotation.y = Math.sin(u * 5 - i * 0.9) * 0.4 * Math.max(0.15, 1 - u / 1.3)));
-      if (!fl.land && u > 0.74) {
-        fl.land = true;
-        fx.shockwave(this.x, this.y, this.z, 0xc8d8a0, 2);
-        g.shake(0.4);
-        g.punch(0.3);
-      }
-      const k2 = dissolve(1.15, 0.6, [0x6fd45a, 0xf1e6c6, 0xffffff], 3);
-      o.scale.setScalar(bs * (1 - k2 * k2));
     } else if (onDragonBones(this)) {
-      const lava = this.type === 'volcanum';
-      const nest = isBudge(this.type);
-      const young = this.type === 'budgedragon';
+      const lava = this.type === 'volcanum' || this.type === 'lavabudgedragon';
+      const nest = !lava && isBudge(this.type);
+      const young = isBudge(this.type) && this.type !== 'giantbudgedragon';
       // Out of the air he drops like a stone, and has no time to cry out; on his feet, his legs go from under him.
       const aloft = this.hover > DRAGON_HOVER;
       if (aloft) {
@@ -2379,7 +2281,7 @@ export class Monster {
       m.root.position.y = 0;
       if (!fl.land && since > 0.62) {
         fl.land = true;
-        fx.shockwave(this.x, this.y, this.z, lava ? 0xff8a24 : nest ? 0xc8d8a0 : 0xb9a6e0, lava ? 3 : young ? 1.6 : 2.4);
+        fx.shockwave(this.x, this.y, this.z, lava ? 0xff8a24 : nest ? 0xc8d8a0 : 0xb9a6e0, young ? (lava ? 2 : 1.6) : lava ? 3 : 2.4);
         fx.ring(this.x, this.y + 0.3, this.z, lava ? 0xff5a12 : nest ? 0x8cff6a : 0x3a90ff, young ? 9 : 16, young ? 3 : 5, 0.12, 0.5);
         g.shake(young ? 0.25 : lava ? 0.65 : 0.5);
         g.punch(young ? 0.2 : 0.4);

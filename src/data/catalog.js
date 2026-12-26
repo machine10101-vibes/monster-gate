@@ -704,7 +704,7 @@ export const MONSTERS = [
   },
   {
     id: 'lavabudgedragon', name: 'Lava Budge Dragon', level: 150, temper: 'Furious', style: 'Brawler', habitat: 'The long cave of the Volcano Den, deep inside Cinderfall',
-    desc: 'A Budge Dragon that grew up in the lava: black-red scale, white-hot veins and a belly that smoulders. It bites hard, spits lines of fire when you back off, and flies into a rage when hurt. They crowd the pockets of the long cave that leads to Volcanum, and they do not leave it.',
+    desc: 'One of the Budge brood, hatched in the wrong mountain. The lava it sleeps in has set on its back in black slabs, cracked through with fire; three chimneys of rock smoke between its burnt wings, its leaves are ash with a burning hem, and its belly smoulders like a grate. It goes in low behind the horns of a bull, whips round with the torch at the end of its tail, comes down with all its weight, and coughs up a gout of flame. They crowd the pockets of the long cave that leads to Volcanum, and they do not leave it.',
   },
   {
     id: 'darkelfscout', name: 'Dark Elf Scout', level: 6, temper: 'Cunning', style: 'Melee', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora',

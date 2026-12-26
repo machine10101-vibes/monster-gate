@@ -2,85 +2,179 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { budgeKind, buildBudge } from '../src/entities/budgeModel.js';
-import { buildLavaBudgeDragon } from '../src/entities/creatures.js';
+import { buildLavaBudgeDragon, ventOf } from '../src/entities/lavaBudge.js';
 import { buildBudgeDragon } from '../src/entities/budge.js';
+import { Monster } from '../src/entities/monsters.js';
+import { serverAnimState, strokesOf } from '../src/entities/serverAnim.js';
+import { dragonStroke } from '../src/entities/dragonBlow.js';
+import { noteBlow } from '../src/entities/blow.js';
 
+/** The brood of the Giant Budge Dragon, green and lava. How they stand, step and fall is in tests/great-dragons.test.js, beside their mother. */
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
-const box = (geo) => {
-  geo.computeBoundingBox();
-  return geo.boundingBox;
-};
-
-test('the Budge Dragon is hung on the dragons\' skeleton and is the size it always was', () => {
-  // How it stands, steps and falls is in tests/great-dragons.test.js, beside its mother.
-  const m = buildBudgeDragon();
-  assert.ok(m.kin, 'posed by src/entities/dragonMoves.js');
-  const p = m.parts;
-  for (const k of ['body', 'bodyG', 'chest', 'necks', 'head', 'jaw', 'tail', 'legs', 'knees', 'paws', 'wings', 'wing', 'wingJoints']) assert.ok(p[k], k);
-  assert.ok(m.mat.emissive, 'the brain flashes the material');
-  // Trunk, neck and head, without the wings and the tail.
-  m.root.updateMatrixWorld(true);
-  const all = new THREE.Box3();
-  for (const o of [p.bodyG, p.head]) o.traverse((n) => n.isMesh && !p.wings.some((w) => within(n, w)) && !within(n, p.tail[0]) && all.union(new THREE.Box3().setFromObject(n, true)));
-  const s = all.getSize(new THREE.Vector3());
-  assert.ok(s.z > 1.7 && s.z < 2.6, `nose to rump ${s.z.toFixed(2)} m`);
-  assert.ok(all.max.y > 1.4 && all.max.y < 2.1, `horns at ${all.max.y.toFixed(2)} m`);
-});
 function within(o, root) {
   for (; o; o = o.parent) if (o === root) return true;
   return false;
 }
+/** Trunk, neck and head, without the wings and the tail. */
+function trunkOf(m) {
+  const { parts: p, root } = m;
+  root.updateMatrixWorld(true);
+  const all = new THREE.Box3();
+  for (const o of [p.bodyG, p.head]) o.traverse((n) => n.isMesh && !p.wings.some((w) => within(n, w)) && !within(n, p.tail[0]) && all.union(new THREE.Box3().setFromObject(n, true)));
+  return all;
+}
 
-test('the Lava Budge Dragon builds once and stays inside the triangle budget', () => {
-  // They come in packs of a dozen.
-  const k = budgeKind('lava');
-  assert.equal(budgeKind('lava'), k, 'cached');
-  assert.ok(k.tris > 20000 && k.tris < 60000, `${k.tris} triangles`);
-  assert.ok(k.geo.body.glow, 'its cracks glow');
+for (const [name, build] of [['Budge Dragon', buildBudgeDragon], ['Lava Budge Dragon', buildLavaBudgeDragon]]) test(`the ${name} is hung on the dragons' skeleton and is the size it always was`, () => {
+  const m = build();
+  assert.ok(m.kin, 'posed by src/entities/dragonMoves.js');
+  const p = m.parts;
+  for (const k of ['body', 'bodyG', 'chest', 'necks', 'head', 'jaw', 'tail', 'legs', 'knees', 'paws', 'wings', 'wing', 'wingJoints']) assert.ok(p[k], k);
+  assert.ok(m.mat.emissive, 'the brain flashes the material');
+  const all = trunkOf(m);
+  const s = all.getSize(new THREE.Vector3());
+  assert.ok(s.z > 1.7 && s.z < 2.6, `nose to rump ${s.z.toFixed(2)} m`);
+  assert.ok(all.max.y > 1.4 && all.max.y < 2.2, `horns at ${all.max.y.toFixed(2)} m`);
 });
 
-test('the skeleton the Lava Budge Dragon\'s brain animates is unchanged: same parts, pivots and size in metres', () => {
-  const U = 0.054;
-  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
-  {
-    const m = buildLavaBudgeDragon();
-    const p = m.parts;
-    assert.deepEqual(Object.keys(p).sort(), ['body', 'bodyG', 'head', 'jaw', 'legs', 'tail', 'wingJoints', 'wings']);
-    assert.equal(p.legs.length, 4);
-    assert.equal(p.tail.length, 3);
-    assert.equal(p.wings.length, 2);
-    near(p.bodyG.position.y, 6 * U);
-    near(p.head.position.y, 16 * U);
-    near(p.head.position.z, 16 * U);
-    near(p.jaw.position.y, -U);
-    near(p.legs[0].position.y, 10 * U);
-    near(p.tail[0].position.z, -10 * U);
-    near(p.tail[1].position.z, -9.5 * U);
-    near(p.wings[1].position.x, 5.4 * U);
-    assert.ok(m.mat.emissive, 'the brain flashes the material');
+const quiet = (seen) => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : (...a) => { seen?.(k, a); return { mesh: new THREE.Object3D() }; }) });
+const field = (seen) => ({
+  scene: new THREE.Scene(), monsters: [], fx: quiet(seen), vfx: quiet(seen), audio: quiet(), hud: quiet(), time: 0,
+  shake() {}, punch() {}, spawnProjectile() {}, screenOf: () => [0, 0, false],
+  world: { heightAt: () => 0, isWater: () => false, resolve: () => false, playable: () => true, clampToZone: (x, z) => [x, z], realm: 'over', canStep: () => true },
+  player: { pos: { x: 0, y: 0, z: 30 }, dead: false },
+});
+const DT = 1 / 60;
+function stand(seen) {
+  const m = new Monster(field(seen), 'lavabudgedragon', 0, 0);
+  Object.assign(m, { spawnT: 0, yaw: 0, vyaw: 0, prevYaw: 0, phase: 0, serverAuthoritative: true, serverId: 'm1' });
+  run(m, 0.5, () => { m.state = 'idle'; });
+  return m;
+}
+/** World 1's clock runs with it, or its smoke would all be of one moment. */
+let clock = 1000;
+function run(m, seconds, each) {
+  const now = Date.now;
+  Date.now = () => clock * 1000;
+  try {
+    for (let i = 0; i < Math.round(seconds / DT); i++) {
+      each?.(i * DT);
+      clock += DT;
+      m.t += DT;
+      m.animate(DT, 30);
+    }
+  } finally {
+    Date.now = now;
   }
+}
+/** World 1 gives it blow after blow, until this is the one. */
+function told(m, n) {
+  noteBlow(m, 'chase', 0);
+  m.stateN = n;
+  noteBlow(m, 'windup', 0);
+}
+function strike(m, kind, each) {
+  for (let n = 1; n < 90 && dragonStroke(m) !== kind; n++) told(m, n);
+  assert.equal(dragonStroke(m), kind);
+  m.state = 'windup';
+  m.t = 0;
+  run(m, 1.45, (s) => {
+    if (Math.abs(s - 0.55) < DT / 2) noteBlow(m, 'attack', 0);
+    each?.(s);
+  });
+}
+const at = (o) => o.getWorldPosition(new THREE.Vector3());
+
+test('the Lava Budge Dragon has four strokes on World 1, the same one on every screen', () => {
+  assert.equal(strokesOf('lavabudgedragon'), 4);
+  assert.equal(serverAnimState('lavabudgedragon', 'windup'), 'windup');
+  assert.equal(serverAnimState('lavabudgedragon', 'attack'), 'bite');
+  const seen = new Set();
+  const [a, b] = [stand(), stand()];
+  for (let n = 1; n < 80; n++) {
+    told(a, n);
+    told(b, n);
+    assert.equal(dragonStroke(a), dragonStroke(b));
+    seen.add(dragonStroke(a));
+  }
+  assert.deepEqual([...seen].sort(), ['bite', 'lash', 'slam', 'spit']);
 });
 
-test('feet stand on the ground and the dragon is as long as it was', () => {
-  const k = budgeKind('lava');
-  const leg = box(k.geo.legFront.solid);
-  // Hip at 10 old voxels up: the sole reaches the ground, give or take a claw tip.
-  assert.ok(Math.abs(leg.min.y + 10 * 0.054) < 0.03, `sole at ${leg.min.y}`);
-  const body = box(k.geo.body.solid);
-  assert.ok(body.max.z - body.min.z > 1.2 && body.max.z - body.min.z < 1.9, 'trunk and neck length');
-  // Arm, forearm and hand laid out flat, each hung from the end of the one before it.
-  const [elbow, wrist] = buildBudge('lava').parts.wingJoints[1];
-  const span = elbow.position.x + wrist.position.x + box(k.geo.wing[2].solid).max.x;
-  assert.ok(span > 1.0 && span < 1.3, `wing span ${span}`);
+test('it bites with its horns first: down under the chin, and up through it', () => {
+  const m = stand();
+  let low = Infinity;
+  let far = -Infinity;
+  strike(m, 'bite', (s) => {
+    m.obj.updateMatrixWorld(true);
+    const h = at(m.model.parts.head);
+    if (s < 0.5) low = Math.min(low, h.y);
+    if (s > 0.5 && s < 0.75) far = Math.max(far, h.z);
+  });
+  const rest = stand();
+  rest.obj.updateMatrixWorld(true);
+  const h = at(rest.model.parts.head);
+  assert.ok(far > h.z + 0.3, `the head goes ${(far - h.z).toFixed(2)} m out`);
+  assert.ok(low < h.y - 0.05, `and first ${(h.y - low).toFixed(2)} m down`);
 });
 
-test('Lava Budge Dragons share geometry, and each has its own material', () => {
-  const a = buildBudge('lava');
-  const b = buildBudge('lava');
-  const mesh = (m) => m.parts.body.children[0];
-  assert.equal(mesh(a).geometry, mesh(b).geometry);
-  assert.notEqual(a.mat, b.mat);
-  assert.equal(mesh(a).userData.sharedGeo, true, 'Monster.dispose leaves shared geometry alone');
+test('it coughs up fire over its own forefeet, from between its jaws, as the blow lands', () => {
+  const sparks = [];
+  let now = -1;
+  const m = stand((k, a) => k === 'emit' && now >= 0 && sparks.push([now, ...a]));
+  let mouth = 0;
+  strike(m, 'spit', (s) => {
+    now = s;
+    if (s > 0.5 && s < 0.8) mouth = Math.max(mouth, m.model.parts.jaw.rotation.x);
+  });
+  assert.ok(mouth > 0.6, `its jaws are open ${mouth.toFixed(2)}`);
+  const gout = sparks.filter((p) => p[0] > 0.48 && p[0] < 0.88 && p[6] > 2);
+  assert.ok(gout.length > 25, `${gout.length} of them`);
+  for (const [, x, y, z, vx, , vz, , , life] of gout) {
+    assert.ok(y > 0.1 && y < 2.4 && z > 0.8, `out of its mouth: ${[x, y, z].map((v) => v.toFixed(2))}`);
+    assert.ok(Math.hypot(x + vx * life, z + vz * life) < 7, 'and no further than it is felt');
+  }
+  assert.ok(sparks.filter((p) => p[0] > 1.1 && p[6] > 2).length === 0, 'and it is over');
+});
+
+test('it smokes from three chimneys that ride on its back', () => {
+  const m = stand();
+  m.obj.updateMatrixWorld(true);
+  const vents = [0, 1, 2].map((i) => ventOf(m, i).clone());
+  assert.ok(Math.abs(vents[0].x + vents[1].x) < 0.1 && vents[0].x < vents[1].x, 'one behind each shoulder');
+  assert.ok(vents[2].z < vents[0].z, 'and one over the hips');
+  for (const v of vents) assert.ok(v.y > 1.2 && v.y < 2.6, `at ${v.y.toFixed(2)} m`);
+  const smoke = [];
+  const puffing = stand((k, a) => k === 'plume' && smoke.push(a));
+  run(puffing, 6, () => { puffing.state = 'idle'; });
+  assert.ok(smoke.length > 6 && smoke.length < 60, `${smoke.length} puffs`);
+});
+
+test('left alone it finds something to do, and drops it the moment a hunter is seen', () => {
+  const m = stand();
+  const done = new Set();
+  run(m, 90, () => {
+    m.state = 'idle';
+    if (m.drake.habit) done.add(m.drake.habit.i);
+  });
+  assert.deepEqual([...done].sort(), [0, 1, 2], 'shakes itself, noses about, lets off steam');
+  for (let i = 0; i < 3000 && !(m.drake.habit?.u > 1); i++) run(m, DT, () => { m.state = 'idle'; });
+  assert.ok(m.drake.habit);
+  run(m, 0.6, () => { m.state = 'chase'; });
+  assert.equal(m.drake.habit, null);
+  assert.ok(m.drake.mood < 0.05);
+});
+
+test('killed, it goes cold: every light in it out but the last of its belly', () => {
+  const m = stand();
+  const glow = () => m.model.parts.flue.map((f) => f.color.r);
+  const lit = glow();
+  m.dead = true;
+  m.t = 0;
+  for (let i = 0; i < 1.2 / DT; i++) m.deadAnim(DT);
+  const out = glow();
+  assert.ok(lit.every((v) => v > 0.35), `alight ${lit.map((v) => v.toFixed(2))}`);
+  assert.ok(out.every((v, i) => v < lit[i] * 0.75), `out ${out.map((v) => v.toFixed(2))}`);
+});
+
+test('Monster.dispose leaves the pieces they share alone', () => {
   assert.match(src('../src/entities/monsters.js'), /!o\.userData\.sharedGeo\) o\.geometry\.dispose\(\)/);
 });

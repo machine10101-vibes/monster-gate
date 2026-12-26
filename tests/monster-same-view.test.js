@@ -7,7 +7,7 @@ import { screen } from './support/monsterScreen.js';
  * World 1 shows every hunter the same monster: two screens that have watched it for different lengths of time, each with
  * dice of its own, find it standing the same way and doing the same thing of its own accord (src/entities/monsterDice.js).
  */
-const TYPES = ['chicken', 'slime', 'voidslime', 'boar', 'wraith', 'budgedragon', 'orcscout', 'orcwarrior', 'orcwarlock', 'pirate',
+const TYPES = ['chicken', 'slime', 'voidslime', 'boar', 'wraith', 'budgedragon', 'lavabudgedragon', 'orcscout', 'orcwarrior', 'orcwarlock', 'pirate',
   'cursedpirate', 'cow', 'tiger', 'raptor', 'trex', 'timberwolf', 'grizzly', 'scorpion', 'oasiscroc', 'sandworm', 'snowyeti', 'demonknight', 'holyknight', 'keepwarden', 'lesserdemon', 'darkelfscout', 'darkelfrogue', 'darkelfmage', 'darkdwarfwarrior', 'darkdwarfcannoneer', 'darkdwarfhunter', 'greaterdemon',
   'darksycledragon', 'volcanum', 'giantbudgedragon'];
 const DT = 1 / 30;

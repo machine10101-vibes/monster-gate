@@ -32,6 +32,19 @@ after pictures sent to the owner. They go live once all ten are done.
   the wrist, and links on the ground slowly come to lie the same way on every screen.
 - Tests: `greater-demon-model` (8 new), and he is in `monster-steps` and `monster-same-view`. The old rig's tests came out of `demons`.
 
+## 33. Lava Budge Dragon
+
+- Body: `src/entities/lavaBudgeForm.js`; 87,482 triangles in 66 pieces. The Budge Dragon as the volcano left it: crimson scales with
+  molten veins, slabs of black crust over its back, charred leaf blades with glowing ribs, a burnt frill, three smoking chimneys, a
+  bull's horns with hot tips, a tusked under-hung jaw, ragged wings with an ember hem and a lava clot at the end of its tail.
+- Movement: `src/entities/lavaBudge.js` over the dragons' own (`dragonMoves.js`). World 1 picks one of four blows: a bite with the horns
+  first, the tail, both forefeet, or a gout of flame. Left alone it shakes off embers, noses the ground or lets off steam. World 1's blow,
+  its damage and its timing are as they were.
+- `dragonMoves.js` and `dragonBlow.js`: a dragon may have its own list of blows, its own landing and its own habits.
+- Death: down on its belly, its fire going out, and it goes to cinders.
+- The old budge rig is gone (`src/entities/budgeModel.js`); every budge dragon is on the dragons' rig now.
+- Tests: `budge-model` (9) and `budge-nest-art` (2) rewritten for the new body, and it is in `great-dragons` and `monster-same-view`.
+
 ## Checks
 
 - 2026-12-26 03:20, Dark Dwarf Hunter: `dark-dwarves-model`, `orc-warband`, `dwarf-visuals`, `dark-elf-art`, `limb-joints`, `server-anim`,
@@ -39,6 +52,8 @@ after pictures sent to the owner. They go live once all ten are done.
   him goes under the ground in either shot or in death. Pictures beside an orc and films looked at.
 - 2026-12-26 03:45, Greater Demon: `greater-demon-model`, `lesser-demon-model`, `demons`, `monster-steps`, `monster-same-view` 137 pass; then the
   whole suite with both of them in it: 4,016 tests pass, 0 fail. Dips under the ground measured in every shot; pictures and films looked at.
+- 2026-12-26 04:03, Lava Budge Dragon: the whole suite with it: 4,032 tests pass, 0 fail. No difference between two screens; the lowest part
+  of it in any blow is 0.05 m under the ground. Pictures beside an orc, in the codex and as a portrait, and films, looked at.
 
 ## Failures and retries
 
@@ -57,6 +72,20 @@ after pictures sent to the owner. They go live once all ten are done.
   put it, which differs between screens; the test measured his ankle, which rises when he tilts a hoof that is still on the ground; the
   tail lies over his legs, a little higher than the test allowed. Retry: each link has its own ground and creeps to the same place on every
   screen; the test measures the hoof, and allows the tail 1.45 m (he is 5.5 m long). Outcome: all pass, 0.08 m between screens.
+- 2026-12-26 03:05, 33, iteration 1, first run. Exact error: "ReferenceError: floor is not defined" (`dragonMoves.js`). Root cause: `floor`
+  was not among the names taken from Math. Retry: added. Outcome: runs.
+- 2026-12-26 03:10, 33, iteration 1, first pictures: the hide was too busy and the crust was lost in it; the chimneys stood behind the wings
+  and their throats were black. Root causes: too many veins and a wide range of colour; short chimneys; the carver leaves what is deep
+  inside a shape unpainted. Retry: fewer veins, a black of its own for the crust, taller chimneys with their throats cut out of them.
+  Outcome: all read right.
+- 2026-12-26 03:25, 33, iteration 2, its tests. Exact errors: "80 pieces"; "and first 0.06 m down"; "1 puffs"; "out of its mouth:
+  0.09,0.02,2.87"; "all of him is down: 0.66". Root causes: every glowing piece is drawn a second time; the forefeet landed a little late;
+  the test stood World 1's clock still; its jaws were on the ground as it spat; the limit was for a grown dragon. Retry: no glow on the
+  small limb pieces (66 now), the test's clock runs, the head higher for the spit, the limit by its size. Outcome: all pass.
+- 2026-12-26 03:35, 33, iteration 2, parts under the ground: its jaw 0.23 m in the slam and 0.11 m in the spit. Root cause: the poses were
+  written for a longer neck. Retry: the head higher in both. Outcome: 0.05 m at most.
+- 2026-12-26 03:40, 33, iteration 2, codex picture. Exact error: "page.evaluate: SyntaxError: Unexpected identifier 's'". Root cause: an
+  apostrophe in a single-quoted description. Retry: reworded. Outcome: loads.
 
 ## Release
 
