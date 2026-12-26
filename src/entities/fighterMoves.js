@@ -144,7 +144,8 @@ export function holdOn(m, { down = 0, two = 0 }) {
       _g.v.copy(at).applyMatrix4(node.matrix);
       low = min(low, e[1] * _g.v.x + e[5] * _g.v.y + e[9] * _g.v.z + e[13]);
     }
-    node.position.addScaledVector(_g.v.set(e[1], e[5], e[9]), (0.01 - low) * smooth(down) ** 3);
+    // On its way there it swings over the ground, not through it.
+    node.position.addScaledVector(_g.v.set(e[1], e[5], e[9]), (0.01 - low) * (low < 0.01 ? 1 : smooth(down) ** 3));
   }
   takeHold(F, two);
 }

@@ -160,24 +160,12 @@ export const BODY = {
     add(p.jaw, 'x', k([-1.2, 0], [-0.35, 0.4], [0.06, 0.12], [0.38, 0.72], [1.2, 0.66], [1.6, 0]));
     p.tail.forEach((g, i) => add(g, 'x', k([-1.2, 0], [-0.36, 0.3], [-0.1, 0.31], [0.06, 0.02, 'in'], [1.6, 0]) * (i < 5 ? 1 : 0.4)));
   },
-  // Both fists over his crown, and the axe with them; into the floor; and he leans on them while the ice runs.
-  yetiking: ({ s, k, add, root, p }) => {
-    const up = k([-1.25, 0], [-0.55, 1], [-0.12, 1.08], [0, 0, 'in']);
-    const down = k([-0.12, 0], [0, 1, 'in'], [0.8, 1], [1.7, 0]);
-    for (const [arm, elbow, side] of [[p.armL, p.elbowL, -1], [p.armR, p.elbowR, 1]]) {
-      add(arm, 'x', -2.75 * up - 1.3 * down);
-      add(arm, 'z', -side * 0.32 * (up + down * 0.8));
-      add(elbow, 'x', 0.1 * up + 0.3 * down);
-    }
-    add(p.body, 'x', -0.55 * up + 0.62 * down);
-    add(p.head, 'x', -0.35 * up - 0.42 * down);
-    add(p.jaw, 'x', 0.3 * up + k([0, 0], [0.12, 0.8], [0.8, 0.7], [1.5, 0]));
-    add(p.legL, 'x', -0.5 * down - 0.05 * up);
-    add(p.legR, 'x', 0.3 * down);
-    add(p.kneeL, 'x', 0.75 * down);
-    add(p.kneeR, 'x', 0.5 * down);
-    root.y += leap(s, -0.3, 0, 0.55) - 0.2 * down;
-    add(p.body, 'z', down * sin(s * 60) * 0.012);
+  // The axe over his crown in both hands, into the floor, and leaning on it while the ice runs: src/entities/yetiKing.js has
+  // it all but the shudder that goes through him as he holds it up, and again as it strikes.
+  yetiking: ({ s, k, add, p }) => {
+    const shake = k([-0.75, 0], [-0.3, 1], [-0.12, 1], [0, 0]) + k([-0.02, 0], [0.04, 2], [0.5, 0]);
+    add(p.head, 'z', 0.03 * shake * sin(s * 47));
+    add(p.body, 'z', 0.014 * shake * sin(s * 41));
   },
   // Under; then the whole length of him out of the water, over, and down on his chest.
   grandiose: ({ s, k, add, root, p }) => {

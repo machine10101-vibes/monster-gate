@@ -6,7 +6,7 @@
  *   TYPES=chicken,boar SHOTS=hero,walk,blow0 node agent-logs/monster-visuals/studio.mjs OUT_DIR
  *
  * Stills: hero side back front face top orc codex portrait card (the checklist's picture, 360 px on a clear ground).
- * Films: idle stroll walk run turn blow0 blow1 blow2 blow3 hurt death, or any World 1 state as `state:NAME` (chicken:
+ * Films: idle stroll walk run turn blow0 blow1 blow2 blow3 hurt death, special (a boss's own attack), or any World 1 state as `state:NAME` (chicken:
  * state:peck, state:flee). `probe` prints how far any part goes under the floor and how far a standing foot slides.
  * SIZE a still's width, CELL a film frame's, COLS and N the sheet's columns and frames, WIDE how much more than usual the
  * camera takes in, ANG and RISE the camera's place, STATE what a still finds it doing (idle), ROOT another checkout. SECS is how long a film lasts and AFTER how
@@ -41,6 +41,7 @@ try {
     const { Monster } = await import('/src/entities/monsters.js');
     const { strokeOf } = await import('/src/entities/blow.js');
     const { strokesOf } = await import('/src/entities/serverAnim.js');
+    const { BOSS_SPECIALS } = await import('/src/data/bossSpecials.js');
     const { FAMILY_BY_TYPE } = await import('/src/entities/mobFamilies.js').catch(() => ({}));
     const canvas = document.createElement('canvas');
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -221,6 +222,12 @@ try {
       death: [2.4, (m, s) => { if (s < 0.2) tell(m, 'chase'); else if (!m.dead) Object.assign(m, { dead: true, deadT: 0, deadFlags: {}, deadSide: 1, hvy: 0, loot: [1], keepBody: true }); }, 0.9, 0.3, 1.45],
     };
     const film = (type, name) => {
+      const sp = name === 'special' && BOSS_SPECIALS[type];
+      if (sp) return [0.3 + sp.wind + sp.strike + 1.6, (m, s) => {
+        const at = s - 0.3 - sp.wind;
+        if (at >= -sp.wind) m.serverSp ||= [m.x, m.z, m.yaw, m.x, m.z + 8, 1];
+        tell(m, at < -sp.wind ? 'chase' : at < 0 ? `${sp.name}wind` : at < sp.strike ? sp.name : at < sp.strike + 1.2 ? 'recover' : 'chase');
+      }, 1.1, 0.12, 1.5];
       if (name.startsWith('state:')) {
         const st = name.slice(6);
         const pace = { flee: 3.6 }[st] || 0;

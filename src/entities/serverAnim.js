@@ -47,6 +47,7 @@ const STROKES = {
   timberwolf: [['snapwind', 'snap', 0.1], ['lungewind', 'lunge', 0.24], ['snapwind', 'snap', 0.12]], giantsnowwolf: [['snapwind', 'snap', 0.1], ['lungewind', 'lunge', 0.24], ['snapwind', 'snap', 0.1], ['snapwind', 'snap', 0.1]],
   snowyeti: [['rakewind', 'rake1', 0.14], ['rakewind', 'rake1', 0.13], ['rakewind', 'rake1', 0.14]],
   lesserdemon: [['clawwind', 'claw', 0], ['clawwind', 'claw', 0], ['clawwind', 'claw', 0]], // down over its shoulder, both hands across, the chain
+  yetiking: [['rakewind', 'rake1', 0.14], ['rakewind', 'rake1', 0.14], ['rakewind', 'rake1', 0.14], ['rakewind', 'rake1', 0.14]], // the axe down, across, his fist, the axe back
   greaterdemon: [['slamwind', 'slam', 0], ['slamwind', 'slam', 0], ['slamwind', 'slam', 0], ['slamwind', 'slam', 0]], // both fists, the chain either way, a hoof
   grizzly: [['maulwind', 'maul', 0.13], ['maulwind', 'maul', 0.12], ['maulwind', 'maul', 0.1]],
   oasiscroc: [['bitewind', 'bite', 0.12], ['lungewind', 'lunge', 0.2], ['bitewind', 'bite', 0.12]], sandworm: [['bitewind', 'bite', 0.12], ['slamwind', 'slam', 0.2], ['sweepwind', 'sweep', 0.16]],

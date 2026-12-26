@@ -60,7 +60,8 @@ import { buildVolcanumDragon } from './volcanum.js';
 import { volcanumThink } from './volcanumAI.js';
 import { buildOrcScout, buildOrcWarrior, buildOrcWarlock, BLADE_GUARD, GRIP } from './orc.js';
 import { FEL_BOLT, felBoltMs } from '../data/orcWarband.js';
-import { buildSnowYeti, buildYetiKing } from './yeti.js';
+import { buildSnowYeti } from './yeti.js';
+import { animateYetiKing, buildYetiKing, deadYetiKing } from './yetiKing.js';
 import { buildDemonKnight } from './demonKnight.js';
 import { buildHolyKnight } from './holyKnight.js';
 import { buildKeepWarden } from './keepWarden.js';
@@ -69,7 +70,7 @@ import { KNIGHT_TYPES } from '../data/knights.js';
 import { THRONE_SCALE } from '../data/throneLords.js';
 import { GREAT_BOSSES, isGreatBoss } from '../data/greatBosses.js';
 import { GREAT_MOBS } from '../data/greatMobs.js';
-import { yetiThink, animateYeti, yetiHoldsWarn, YETI_BUSY, YETI_WIND } from './yetiAI.js';
+import { yetiThink, yetiHoldsWarn, YETI_BUSY, YETI_WIND } from './yetiAI.js';
 import { animateSnowYeti, deadSnowYeti } from './snowYeti.js';
 import { FAMILY_DEFS, FAMILY_BY_TYPE, familyFx } from './mobFamilies.js';
 import { clamp, lerp, RNG } from '../engine/voxel.js';
@@ -1925,7 +1926,7 @@ export class Monster {
       if (r.level) rootX = rootZ = 0;
       o.scale.setScalar(spawnS * this.baseScale);
     } else if (yeti) {
-      const r = (this.type === 'snowyeti' ? animateSnowYeti : animateYeti)(this, dt, { spd, t, hk, spawnS, dist, lookSm: this.lookSm });
+      const r = (this.type === 'snowyeti' ? animateSnowYeti : animateYetiKing)(this, dt, { spd, t, hk, spawnS, dist, lookSm: this.lookSm });
       rootY = r.rootY;
       rootX += r.rootX || 0;
       if (r.level) rootX = rootZ = 0;
@@ -2171,43 +2172,8 @@ export class Monster {
       o.scale.setScalar(bs * (1 - k2 * k2));
     } else if (this.type === 'snowyeti') {
       deadSnowYeti(this, dt, { u, side, bs, dissolve });
-    } else if (isYeti(this.type)) {
-      const p = m.parts;
-      const k = ease(clamp(u / 0.75, 0, 1));
-      const bn = u > 0.75 ? Math.exp(-(u - 0.75) * 7) * Math.sin((u - 0.75) * 24) * 0.05 : 0;
-      o.position.set(this.x, this.y, this.z);
-      o.rotation.set(0, this.yaw, 0);
-      m.root.rotation.x = -1.5 * k + bn;
-      m.root.position.y = 0.25 * k;
-      p.armL.rotation.x = -2.4 * (1 - k) - 0.4 * k;
-      p.armR.rotation.x = -2.0 * (1 - k) - 0.6 * k;
-      p.armL.rotation.z = -0.5 - k * 0.6;
-      p.armR.rotation.z = 0.5 + k * 0.6;
-      p.elbowL.rotation.x = -0.4;
-      p.elbowR.rotation.x = -0.4;
-      p.legL.rotation.x = -0.4 * k;
-      p.legR.rotation.x = 0.2 * k;
-      p.kneeL.rotation.x = 0.5 * k;
-      p.head.rotation.x = -0.6 * (1 - k) + 0.2 * k;
-      p.jaw.rotation.x = 1.0 * (1 - k) + 0.3 * k;
-      if (!fl.land && u > 0.72) {
-        fl.land = true;
-        fx.shockwave(this.x, this.y, this.z, 0xcdeeff, 3.4);
-        fx.ring(this.x, this.y + 0.3, this.z, 0x7fd0ff, 22, 6, 0.12, 0.55);
-        fx.burst(this.x, this.y + 0.8, this.z, [0xb4d0e6, 0xe6f9ff, 0x7fd0ff, 0xffffff], 22, 5, 0.14, 0.9, 8, 3);
-        g.shake(0.5);
-        g.punch(0.35);
-      }
-      for (const { R } of monsterEvents(this, 'frost', 30, u > 0.2 && u < 1.3)) {
-        const a = R() * TAU;
-        fx.emit(this.x + Math.cos(a) * 1.4, this.y + 0.4 + R() * 1.6, this.z + Math.sin(a) * 1.4, 0, 1.2, 0, [0xbfeaff, 0xffffff, 0x7fd0ff][Math.floor(R() * 3)], 0.12, 0.7, -0.5);
-      }
-      const k2 = dissolve(1.25, 0.85, [0xb4d0e6, 0xe6f9ff, 0x7fd0ff, 0xffffff], 5);
-      if (k2 >= 1 && !fl.shatter) {
-        fl.shatter = true;
-        fx.burst(this.x, this.y + 0.8, this.z, [0xe6f9ff, 0x7fd0ff, 0xffffff], 26, 4.5, 0.14, 0.9, 6, 3);
-      }
-      o.scale.setScalar(bs * (1 - k2 * k2));
+    } else if (this.type === 'yetiking') {
+      deadYetiKing(this, dt, { u, side, bs, dissolve });
     } else if (FAMILY_BY_TYPE.has(this.type)) {
       FAMILY_BY_TYPE.get(this.type).dead(this, dt, { u, dissolve, ease, side, bs, fl, floor });
     } else if (KNIGHT_TYPES.has(this.type) && m.kind) {

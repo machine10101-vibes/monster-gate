@@ -59,6 +59,23 @@ after pictures sent to the owner. They go live once all ten are done.
 - The old wolf body and its movement are gone (`src/entities/wolfModel.js`, and that part of `wolfAI.js`; the pack's brain is untouched).
 - Tests: `snow-wolf-model` (6 new), and it is in `monster-steps` and `monster-same-view`.
 
+## 35. Yeti King (`src/entities/yetiKingForm.js`, `yetiKing.js`)
+
+- He has a body of his own, carved like the Snow Yeti's: a throne of ice crystals grown out of his back with two hunters' swords and a
+  spear shaft frozen in it, a wolf's skull and pelt on one shoulder and three laps of blue scale on the other, a plaited beard, a scarred
+  bare belly under crossed straps, two helms at his belt, gold-bound bracers, blue skirts with a white hem, and a tall crown. The axe in
+  his fist is carved from the voxels of the one he drops. 219,316 triangles (the old one: 362 thousand).
+- He walks upright and heavy, with planted feet. Four blows on World 1's count: he hews with both hands on the haft, reaps, pounds with his
+  bare fist, and reaps back. The Avalanche, the roar, and the landing tour's leap, throw and breath have poses of their own. He roars as he
+  catches sight of a hunter and once more at half health. Left alone he strokes his beard, looks his axe over, beats his breast, or
+  scratches his belly. Killed, he goes to his knees leaning on the axe, then onto his face, and his crown rolls off.
+- `footfall.js`: a big monster takes more steps as it turns, so that no foot stands while the body goes far round over it. His foot slid at
+  3.37 m/s as he turned; now 0.01.
+- `fighterMoves.js`: an axe that is let down to the ground swings over it, not through it. `studio.mjs` films a boss's own attack (`special`).
+- The old King's animation in `yetiAI.js` is gone (the brain stays), and the special's old joint offsets are a shudder now. Codex and
+  portrait framed for him. Portraits can name the part they are of (`parts.bust`).
+- Tests: `yeti-king-model` (7 new); he is in `monster-steps`, `monster-same-view` and `weapon-grips`.
+
 ## Checks
 
 - 2026-12-26 03:20, Dark Dwarf Hunter: `dark-dwarves-model`, `orc-warband`, `dwarf-visuals`, `dark-elf-art`, `limb-joints`, `server-anim`,
@@ -71,6 +88,11 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-26 04:13, Giant Snow Wolf: `snow-wolf-model`, `timber-wolf`, `frozen-throne-art`, `monster-steps`, `monster-same-view`, `ice-den` 148
   pass, 0 fail; two screens differ by 0.01 m. Pictures beside an orc, in the codex and as a portrait, films of every blow and habit, and the
   Timberfang Wolf's leap, looked at.
+- 2026-12-26 04:27, the whole suite with the Giant Snow Wolf in it: 4,041 tests pass, 0 fail.
+- 2026-12-26 04:42, Yeti King: every `*-model` test, `monster-steps`, `monster-same-view`, `weapon-grips`, `frozen-throne-art`, `ice-den`,
+  `limb-joints`, `boss-specials`, `landing*`, `catalog*`, `admin-content` 325 pass, 0 fail; before the last tuning, `server/tests/boss-specials`
+  and `weapon-rig` passed too. The whole suite has not been run with him in it yet. Pictures beside an orc, in the codex and as a portrait,
+  and films of every blow, habit, the special and the tour's moves, looked at.
 
 ## Failures and retries
 
@@ -113,6 +135,19 @@ after pictures sent to the owner. They go live once all ten are done.
   Root causes: its tail brushed the ground as it crouched; the limit was too high; the test took the ice it digs up for its breath; a
   plume of dust from its feet was counted as a crack. Retry: the tail hangs higher with shorter icicles; the test tells the two apart by
   colour and counts cracks. Outcome: all pass.
+- 2026-12-26 04:22, 35, iteration 1, first run. Exact error: "The requested module '/src/entities/yetiKing.js' does not provide an export named
+  'buildYetiKingModel'". Root cause: `yeti.js` still asked for the old builder. Retry: it passes on the new one. Outcome: runs.
+- 2026-12-26 04:28, 35, iteration 1, his hands: the free one was 0.45 to 0.9 m off the haft in the hew. Root cause: poses set by eye. Retry:
+  the arms worked out from where the haft is; that run also wrote one pose over another, which was put back. Outcome: 0.02 m.
+- 2026-12-26 04:29, 35, iteration 1, first film of his death: the camera was inside him. Root cause: the new animation did not set his size,
+  so he was measured small and died large. Retry: it does. Outcome: filmed.
+- 2026-12-26 04:32, 35, iteration 2, parts under the ground: hem 1.28 m, fist 1.27 m, axe 1.81 m as he fell, skull 1.61 m (he is 15.5 m tall).
+  Root causes: the skirts hung their full length in a crouch; the fist reached too low; the axe swung down through the floor; he lay too
+  low for his belly. Retry: the skirts gather, the fist stops at the floor, the axe is kept over it, he lies higher. Outcome: 0.38 m at
+  most in a blow; the fingers of one hand go 1.2 m in for an instant as he falls.
+- 2026-12-26 04:38, 35, iteration 2, tests. Exact errors: "it turns: a planted foot slides at 0.67 m/s" (Snow Yeti); "it lies at -0.655 m";
+  "c.marks is not iterable". Root causes: the new rule for turning was too strict and hurried the Snow Yeti's feet; he still lay too low;
+  the test made up the special by hand. Retry: the rule eased, he lies higher, the test has World 1 begin it. Outcome: all pass.
 
 ## Release
 
