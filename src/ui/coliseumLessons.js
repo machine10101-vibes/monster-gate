@@ -21,7 +21,7 @@ export function lessonLine({ id, afar }, keys) {
     evade: `A ring closes over him when his finisher is coming. Press ${keys.evade} just before it lands.`,
     perfect: `Keep your guard down until the ring turns gold, then press ${keys.guard}.`,
     opening: `Evade his finisher or stop it at the last moment, then strike at once. That blow hits ${Math.round(OPENING.more * 100)}% harder.`,
-    skills: 'Use the skills on your bar to hurt him.',
+    skills: 'Strike him with the class skills on your bar.',
     shrine: 'A shrine is waking. Follow its marker and stand on it when it opens.',
     bout: 'Now he fights back. Wear him down until he yields.',
   }[id] || '';

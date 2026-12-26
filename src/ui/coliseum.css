@@ -170,7 +170,7 @@
 .col-live .hot { color: #ffc9a0; }
 .col-live .hot::before { background: #ff8a3d; box-shadow: 0 0 8px #ff8a3d; }
 .col-note { min-height: 17px; margin-top: 8px; font-size: 12.5px; line-height: 1.35; text-align: center; color: #a59c8c; }
-.col-status { margin-top: 12px; }
+.col-status:not(:empty) { margin-bottom: 12px; }
 .col-status > div, .col-status.waiting { font-size: 14px; }
 .col-status > div:only-child { padding: 10px 14px; color: #f3d9a0; background: rgba(237, 200, 116, 0.08); border-radius: 8px; }
 .col-status.waiting { display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 16px; background: linear-gradient(90deg, rgba(237, 200, 116, 0.16), rgba(237, 200, 116, 0.04)); border: 1px solid rgba(237, 200, 116, 0.45); border-radius: 9px; }
@@ -799,8 +799,11 @@ body.in-coliseum :is(.cast, .tbtn).over-cap { opacity: 0.32; filter: grayscale(1
 .col-coach.missed p { color: #ffcfb5; }
 .col-coach.learned { border-color: #8fe79c; }
 .col-coach.learned .top b { color: #b9f5c2; }
+/* Word of a fight comes in beside the lesson's card, not over it. */
+#coliseum-ui:has(.col-coach.on) .col-notices.aside .col-notice { width: min(372px, calc(50vw - 262px)); }
 .col-offer .with { margin: -8px 0 13px !important; line-height: 1.4; }
 .col-offer .with[hidden] { display: none; }
+.col-offer:has(.with:not([hidden])) .col-card { width: min(500px, calc(100vw - 24px)); }
 .col-offer .col-row { flex-wrap: wrap; }
 
 @media (max-width: 1100px) {
@@ -946,12 +949,19 @@ body.in-coliseum :is(.cast, .tbtn).over-cap { opacity: 0.32; filter: grayscale(1
   .col-lessons b { font-size: 12.5px; line-height: 1.15; }
   .col-lessons small { font-size: 12px; line-height: 1.15; }
   .col-lessons.still { margin: 0 0 6px; }
-  .col-coach { width: min(390px, 48vw); padding: 5px 11px; }
+  /* As low as it can be: who it is about stands right under it. */
+  .col-coach { width: min(390px, 48vw); padding: 2px 11px 6px; }
+  .fighting > .col-coach.on { display: grid; grid-template-columns: auto 1fr auto auto; column-gap: 9px; align-items: center; }
+  .col-coach :is(.top, .foot) { display: contents; }
+  .col-coach .foot small { display: none; }
+  .col-coach .foot button { grid-column: 4; grid-row: 1; min-height: 28px; padding: 0 2px 0 6px; }
+  #coliseum-ui:has(.col-coach.on) .col-notices.aside .col-notice { width: calc(50vw - min(195px, 24vw) - 24px); padding: 7px 10px; }
+  #coliseum-ui:has(.col-coach.on) .col-notices.aside .col-notice.on { display: block; }
+  #coliseum-ui:has(.col-coach.on) .col-notices.aside .col-row { justify-content: flex-start; margin: 5px 0 3px; }
   .col-coach .top b { font-size: 13.5px; }
   .col-coach .top .col-ic { width: 18px; height: 18px; }
   .col-coach .pips i { width: 10px; height: 10px; }
-  .col-coach p { min-height: 34px; margin: 2px 0 !important; font-size: 12.5px; line-height: 1.35; }
-  .col-coach .foot button { min-height: 28px; padding: 0 6px; }
+  .col-coach p { grid-column: 1 / -1; min-height: 0; margin: 0 !important; font-size: 12.5px; line-height: 1.35; }
   .col-offer .with { margin: -4px 0 8px !important; }
   .col-shrine { min-width: 0; padding: 4px 11px 5px 8px; }
   .col-shrine .col-ic { width: 22px; height: 22px; }
@@ -1003,7 +1013,8 @@ body.in-coliseum :is(.cast, .tbtn).over-cap { opacity: 0.32; filter: grayscale(1
   .col-champs span { white-space: nowrap; }
   .col-go .col-btn { min-height: 36px; padding: 8px 18px; }
   .col-go .col-note { font-size: 12.5px; }
-  .col-status { margin-top: 8px; }
+  .col-status:not(:empty) { margin-bottom: 7px; }
+  .col-lone[data-new] { margin: 0 0 7px; }
   .col-status.waiting { padding: 5px 8px 5px 12px; }
   .col-status .col-btn { min-height: 34px; padding: 5px 11px; font-size: 13px; }
   .col-event p { min-height: 0; margin: 4px 0 5px !important; font-size: 12.5px; line-height: 1.25; }
@@ -1037,9 +1048,13 @@ body.in-coliseum :is(.cast, .tbtn).over-cap { opacity: 0.32; filter: grayscale(1
   .col-verdict h1 { font-size: 20px; margin: 5px 0 !important; }
   .col-card .col-award, .col-card.full .col-award { margin: 0; padding: 0 14px; }
   .col-gain { font-size: 15px; }
+  .col-table { padding: 0 12px; }
   .col-table table { font-size: 13px; border-spacing: 0 2px; }
+  .col-table thead th { padding: 0 5px 2px; font-size: 12px; }
+  .col-table tbody tr:not(.col-team-row) > th { gap: 7px; white-space: nowrap; }
+  .col-table td small { display: none; }
   .col-card .col-table .col-face { width: 26px; }
-  .col-table tbody tr:not(.col-team-row) > * { padding: 2px 8px; }
+  .col-table tbody tr:not(.col-team-row) > * { padding: 2px 5px; }
   .col-team-row th { padding: 3px 10px; }
   .col-results footer { margin-top: 6px; }
   .col-results .col-btn { min-height: 38px; padding: 6px 16px; }
