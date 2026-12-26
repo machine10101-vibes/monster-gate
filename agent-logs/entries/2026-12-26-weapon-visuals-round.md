@@ -72,5 +72,9 @@ Before on the left, after on the right.
 ## Release
 
 - Client only. The names sent between players are the same, so World 1 needs no deploy.
-- On branch `claude/confident-gates-ox402l`. Not merged and not live yet.
-- Checklist: the 106 new sculpts are marked "doing". They become "done", with their new pictures, once this is live.
+- 2026-12-26: merged with main again (#939 to #945: the group finder, the new hunter shape, ten more monsters). One conflict, in the import lines of `src/entities/humanoid.js`; both sides kept. The whole suite was run again on that code: 4,005 of 4,005 pass. Weapons were looked at in the hands of the new hunter shape.
+- Pull request 947, checks passed (test-and-build, verify), squash merged as `f2bb15b5932c95b33cdf9539fc446d1050256a21`.
+- Build and publish GitHub Pages for that commit: success. The live play page answers with build `f2bb15b`, and its scripts hold the new code.
+- World 1 production verification for that commit: still running when this line was written.
+- World 1 not deployed: no file under `server/`, `src/data/` or `supabase/` changed. No migration and no edge function.
+- Checklist: the 106 new sculpts are "done" with their new pictures, and their cards name the files the models are in now. The other 506 had their surface or grain redone, not their design; their cards are as they were, "to do" with the old picture, until the owner says how to count them.
