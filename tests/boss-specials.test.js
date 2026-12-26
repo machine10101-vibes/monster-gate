@@ -50,7 +50,7 @@ test('every instance boss has one, with a name of its own', () => {
   assert.equal(new Set(TYPES.map((t) => BOSS_SPECIALS[t].title)).size, TYPES.length);
   for (const type of TYPES) {
     assert.ok(DEFS[type], type);
-    assert.ok(BODY[type] || RIG[type] || ['holyjuggernaut', 'shadowking'].includes(type), `${type} moves in it`);
+    assert.ok(BODY[type] || RIG[type] || type === 'shadowking', `${type} moves in it`);
     assert.ok(SHOWS[type]?.land, `${type}'s marks land with something`);
   }
 });

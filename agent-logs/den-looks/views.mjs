@@ -208,6 +208,7 @@ export default {
     light: { at: [50, 192], cam: [[51.5, 5.2, 187], [47.4, 3.4, 178.5]] },
     marshal: { at: [50, 94], turn: 0 },
     marshalLow: { at: [50, 112], cam: [[55, 6, 97], [50, 2.6, 82]] },
+    lordLow: { at: [50, 70], cam: [[56, 6, 61], [50, 3.8, 45]] },
   },
   loomdeep: {
     arrive: { turn: 0, hud: true },

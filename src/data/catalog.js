@@ -860,7 +860,7 @@ export const MONSTERS = [
   },
   {
     id: 'holyjuggernaut', name: 'The Holy Juggernaut', level: 80, temper: 'Unyielding', style: 'Breaker', habitat: 'The Dawn Throne, at the far end of the Throne of Dawnspire inside the white castle on tile 23',
-    desc: 'The leader of the Holy Knights, nearly twice their size: a walking castle of white marble plate edged in gold, battlements on his shoulders, a rose window burning blue in his chest and a gold sun standing behind his helm. He carries Dawnbreaker, a maul carved like a cathedral. He brings it down in front of him, sweeps it across, lowers his shoulder and runs the length of the hall, and calls pillars of light down on whoever stands far off. When he drives the maul into the floor holy fire runs out in a ring. Hurt, he calls the dawn down in lines across the hall.',
+    desc: 'The leader of the Holy Knights, nearly twice their size: a walking castle of white marble plate edged in gold, a bastion on either shoulder with a blue-roofed spire behind it, a rose window burning blue in his chest, a second one ringed with the rays of the sun behind his helm, and three banners down his back. He carries Dawnbreaker, a maul carved like a cathedral. He brings it down in front of him, sweeps it across, lowers his shoulder and runs the length of the hall, and calls pillars of light down on whoever stands far off. When he drives the maul into the floor holy fire runs out in a ring. Hurt, he calls the dawn down in lines across the hall.',
     lore: 'Nobody living has seen his face, and the knights will tell you, if you ask politely, that they have not either. They say he has sat down on the throne only twice since the war began, and that both times the sun was late.',
   },
   {

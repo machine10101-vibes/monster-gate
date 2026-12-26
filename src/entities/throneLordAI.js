@@ -6,16 +6,20 @@ import { kneeLift } from './limbJoints.js';
 import { monsterEvents } from './monsterDice.js';
 import { makeAreaBoss } from './areaBossAI.js';
 import { blowTime, worldBlow } from './blow.js';
-import { specialKeys } from './bossSpecials.js';
+import { rigPose, specialKeys } from './bossSpecials.js';
 import { attackClock, howOf, strokeAt } from './strokes.js';
-import { buildHolyJuggernaut, buildShadowKing } from './throneLordModels.js';
+import { buildShadowKing } from './throneLordModels.js';
+import { buildHolyJuggernaut, JUG_KIND, maulHead } from './juggernaut.js';
+import { ramp } from './beastMoves.js';
+import { poseMan } from './man.js';
 import { scatter, shock } from './impactFx.js';
 
 /**
  * The lords of the two thrones: the Holy Juggernaut, leader of the Holy Knights, and the Shadow King, leader of the
  * Demon Knights. The brain, the marks on the floor and what each blow does are the shared area boss's
- * (src/entities/areaBossAI.js, src/data/throneLords.js); this file is their body language. They are on the knights'
- * rig, so a pose is where the weapon is held in both hands (`rig.hold`) and how the body carries it:
+ * (src/entities/areaBossAI.js, src/data/throneLords.js); this file is what is seen of it. How the Juggernaut moves is
+ * src/entities/juggernaut.js. The King is on the knights' rig, so a pose of his is where the weapon is held in both hands
+ * (`rig.hold`) and how the body carries it:
  *
  *   pos, dir       the weapon's grip and the way it points, before his chest (x to his left, y up, z ahead)
  *   face           which way the weapon's flat faces
@@ -39,48 +43,6 @@ function mix(a, b, u, HI) {
   if (a.free || b.free) out.free = mixV(a.free || onHaft(a, HI.reach), b.free || onHaft(b, HI.reach), u);
   return out;
 }
-
-/** The Holy Juggernaut: everything is weight. The maul goes up slowly and comes down once. */
-const JUG = {
-  hold: { hi: 0.74, lo: -0.12, reach: 1.12 },
-  stand: P({ pos: [0.36, 0.0, 1.04], dir: [-0.95, 0.74, 0.1], lean: 0.05 }),
-  walk: 1.55,
-  poses: {
-    judgment: [
-      P({ pos: [0.12, 0.98, 0.42], dir: [-0.1, 0.8, -0.8], lean: -0.26, ll: 0.22, lr: -0.24, kl: 0.2, kr: 0.12, crouch: 0.06, hx: -0.2 }),
-      P({ pos: [0.06, 0.16, 0.92], dir: [0, 0.13, 1], lean: 0.56, ll: -0.62, lr: 0.42, kl: 0.72, kr: 0.34, crouch: 0.26, hx: -0.2 }),
-    ],
-    dawnsweep: [
-      P({ pos: [-0.1, 0.1, 0.86], dir: [-1, 0.06, -0.12], face: [0, 1, 0], lean: 0.12, twist: -0.85, ll: -0.35, lr: 0.3, kl: 0.4, kr: 0.2, crouch: 0.12 }),
-      P({ pos: [-0.05, 0.06, 0.98], dir: [0.55, 0.2, 1], face: [0, 1, 0], lean: 0.2, twist: 0.95, ll: 0.3, lr: -0.4, kl: 0.2, kr: 0.45, crouch: 0.16 }),
-    ],
-    crusade: [
-      P({ pos: [0.4, -0.06, 0.86], dir: [-1, 0.16, -0.35], lean: 0.42, twist: 0.35, ll: -0.7, lr: 0.6, kl: 0.8, kr: 0.6, crouch: 0.22, hx: -0.2 }),
-      P({ pos: [0.62, 0.32, 1.02], dir: [-1, 0.12, 0.05], lean: 0.6, twist: 0.3, crouch: 0.14, hx: -0.3 }),
-    ],
-    smite: [
-      P({ pos: [0.14, 0.86, 0.62], dir: [-0.04, 1, 0.05], lean: -0.14, ll: 0.12, lr: -0.12, hx: -0.42 }),
-      P({ pos: [0.1, 0.3, 1.0], dir: [-0.02, 0.62, 1], lean: 0.3, ll: -0.45, lr: 0.32, kl: 0.45, kr: 0.2, crouch: 0.12, hx: -0.1 }),
-    ],
-    consecrate: [
-      P({ pos: [0.12, 0.62, 0.84], dir: [0, 1, 0.02], hi: 0.8, lo: 0.2, lean: -0.1, ll: 0.1, lr: -0.1, hx: -0.3 }),
-      P({ pos: [0.06, -0.26, 0.9], dir: [0, 1, 0.12], hi: 0.82, lo: 0.36, lean: 0.2, ll: -0.72, lr: 0.3, kl: 1.0, kr: 0.6, crouch: 0.3, hx: 0.34 }),
-    ],
-    dawnfall: [
-      P({ pos: [0.08, 1.02, 0.5], dir: [0, 1, -0.2], lean: -0.24, ll: 0.2, lr: -0.2, hx: -0.5 }),
-      P({ pos: [0.04, 0.12, 0.94], dir: [0, 0.16, 1], lean: 0.6, ll: -0.9, lr: 0.5, kl: 1.15, kr: 0.6, crouch: 0.4, hx: -0.1 }),
-    ],
-  },
-  // The Heaven Hammer (src/data/bossSpecials.js): his maul goes up to the light, and what comes down is not only his.
-  special: [
-    [-1.3, null],
-    [-0.75, P({ pos: [0.1, 1.12, 0.4], dir: [0, 1, 0.02], lean: -0.26, ll: 0.16, lr: -0.18, hx: -0.55 })],
-    [-0.14, P({ pos: [0.08, 1.16, 0.3], dir: [0, 0.9, -0.55], lean: -0.34, ll: 0.22, lr: -0.24, crouch: 0.02, hx: -0.6 })],
-    [0.1, P({ pos: [0.04, 0.08, 0.96], dir: [0, 0.06, 1], lean: 0.66, ll: -0.95, lr: 0.52, kl: 1.2, kr: 0.6, crouch: 0.44, hx: -0.12 }), 'in'],
-    [0.85, P({ pos: [0.04, 0.09, 0.96], dir: [0, 0.07, 1], lean: 0.62, ll: -0.95, lr: 0.52, kl: 1.2, kr: 0.6, crouch: 0.42, hx: -0.2 })],
-    [1.5, null],
-  ],
-};
 
 /** The Shadow King: quick, long and never quite still. The sword does the work, and his open hand commands the dark. */
 const KING = {
@@ -134,8 +96,8 @@ const KING = {
   ],
 };
 /** Which attacks carry him down the hall, and which swing flat. */
-const RUNS = new Set(['crusade', 'shadowstep']);
-const FLAT = new Set(['dawnsweep', 'reaping']);
+const RUNS = new Set(['shadowstep']);
+const FLAT = new Set(['reaping']);
 
 /** The stroke on this rig: the shoulders and the feet lead, the hands follow, and the weapon's head comes round last. */
 function swing(a, b, c, share, HI) {
@@ -246,6 +208,21 @@ function animateLord(LORD, api, m, dt, ctx) {
 const SUNFIRE = [DAWN.white, DAWN.gold, DAWN.blue, DAWN.goldDeep];
 const MARBLE = [DAWN.marble, DAWN.marbleLo, DAWN.dust, 0xffffff];
 
+/** Poses him for this frame: a man of the kit (src/entities/man.js), with a boss's attacks. */
+function animateJuggernaut(m, dt, { t, hk, lookSm }) {
+  const at = juggernaut.api.phase(m, dt);
+  const { st, bt, wind, hit } = at;
+  const SK = juggernaut.api.SK;
+  const atk = wind || hit || (st === 'recover' && JUG_KIND.blows[m.atk] ? m.atk : null);
+  const [s, windS] = atk ? attackClock(worldBlow(m), blowTime(m), { state: wind ? 'wind' : hit ? 'hit' : 'rest', bt, wind: SK[atk].wind / (at.enraged ? THRONE_RAGE : 1), strike: SK[atk].strike }) : [null, 1];
+  // The maul stands in the floor it has been driven into; and he goes down the hall at his full height.
+  m.model.fighter.weapon.sunk = atk === 'consecrate' ? 0.16 * ramp(-0.05, 0.01, s) * (1 - ramp(0.7, 1, s)) : 0;
+  m.model.walk.give = atk === 'crusade' ? 0.3 : 1;
+  poseMan(m, dt, { t, hk, look: lookSm, s, wind: windS, blow: atk, track: (stand) => rigPose(m, stand) });
+  juggernaut.api.aura(m, t, at);
+  return { rootY: 0, level: true };
+}
+
 /** A pillar of light comes down on the mark, and the floor rings with it. */
 function pillarFx(m, { SK, kit, stance, sfx, shakeNear }) {
   const g = m.game;
@@ -292,9 +269,8 @@ const juggernaut = makeAreaBoss({
   strikes: { smite: pillarFx },
   live(m, { g, wind, wk, enraged }) {
     // Light gathers at the maul's head through every windup.
-    const wp = m.model.parts.weapon;
-    if (wind && wp) {
-      const head = wp.localToWorld((m.headV ||= m.obj.position.clone()).set(0, 0, 2.3));
+    if (wind) {
+      const head = maulHead(m, (m.headV ||= m.obj.position.clone()));
       g.vfx.glowNow(head.x, head.y, head.z, DAWN.gold, 1.6 + wk * 3.4, 0.8);
       for (const { R } of monsterEvents(m, 'gather', 34)) {
         if (R() > 0.3 + wk) continue;
@@ -434,31 +410,20 @@ const king = makeAreaBoss({
 /* ================================================================== */
 /* Their deaths                                                        */
 /* ================================================================== */
-/** The Holy Juggernaut goes to his knees with both hands on the maul's haft, bows, and his light goes up out of him. */
+/** The Holy Juggernaut kneels beside his maul (juggernaut.js), and his light goes up out of him. */
 function juggernautDies(m, dt, c) {
-  const { u, dissolve, ease, bs, fl } = c;
-  const rig = m.model;
-  const p = rig.parts;
+  const { u, dissolve, bs, fl } = c;
   const g = m.game;
   juggernaut.api.dropMarks(m);
-  const k0 = ease(clamp(u / 0.75, 0, 1));
-  const k1 = ease(clamp((u - 0.95) / 0.9, 0, 1));
   m.obj.position.set(m.x, m.y, m.z);
   m.obj.rotation.set(0, m.yaw, 0);
-  rig.root.rotation.set(0, 0, 0);
-  rig.root.position.y = -0.4 * k0;
-  const from = m.lordPose || JUG.stand;
-  rig.hold(mix(from, P({ pos: [0.06, -0.3, 0.92], dir: [0, 1, 0.1], hi: 0.84, lo: 0.4 }), k0, JUG.hold));
-  p.body.rotation.set(from.lean * (1 - k0) + 0.12 * k0 + 0.22 * k1, from.twist * (1 - k0), 0);
-  p.head.rotation.set(0.2 * k0 + 0.5 * k1, 0, 0);
-  p.legL.rotation.x = -1.28 * k0;
-  p.kneeL.rotation.x = 1.3 * k0;
-  p.legR.rotation.x = 0.1 * k0;
-  p.kneeR.rotation.x = 1.45 * k0;
-  if (p.cape) p.cape.rotation.x = 0.05 + 0.1 * k1;
-  rig.mat.emissive.setRGB(0.2 * k1, 0.16 * k1, 0.07 * k1);
-  for (const mat of m.glowMats || []) mat.color.setScalar(1 + k1 * 0.6);
-  if (!fl.lordKnees && u > 0.6) {
+  m.model.mat.emissive.setRGB(0, 0, 0);
+  JUG_KIND.die(m, dt, u, m.deadSide || 1, (piece, hard) => safe(() => {
+    piece.o.getWorldPosition((m.headV ||= m.obj.position.clone()));
+    g.fx.dust(m.headV.x, m.y, m.headV.z, 3, 1.2, DAWN.dust);
+    g.audio.tone(piece.tone || 90, 0.25, 'triangle', Math.min(0.16, 0.03 * hard), -30);
+  }));
+  if (!fl.lordKnees && u > 0.45) {
     fl.lordKnees = true;
     safe(() => {
       shock(g, m.x, m.y + 0.05, m.z, DAWN.dust, 5);
@@ -543,8 +508,8 @@ function kingDies(m, dt, c) {
 /* The family                                                          */
 /* ================================================================== */
 const LORDS = {
-  holyjuggernaut: { boss: juggernaut, body: JUG, dies: juggernautDies },
-  shadowking: { boss: king, body: KING, dies: kingDies },
+  holyjuggernaut: { boss: juggernaut, animate: animateJuggernaut, dies: juggernautDies },
+  shadowking: { boss: king, animate: (m, dt, ctx) => animateLord(KING, king.api, m, dt, ctx), dies: kingDies },
 };
 export const TYPES = new Set(THRONE_LORDS);
 /** The poses keep the blow's own time (src/entities/strokes.js). */
@@ -556,5 +521,5 @@ export const busy = (m) => of(m).boss.busy(m);
 export const holdsWarn = (m) => of(m).boss.holdsWarn(m);
 export const think = (m, dt, c) => of(m).boss.think(m, dt, c);
 export const serverState = (m, state) => of(m).boss.serverState(m, state);
-export const animate = (m, dt, ctx) => animateLord(of(m).body, of(m).boss.api, m, dt, ctx);
+export const animate = (m, dt, ctx) => of(m).animate(m, dt, ctx);
 export const dead = (m, dt, c) => of(m).dies(m, dt, c);

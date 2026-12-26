@@ -9,7 +9,7 @@ import { ROOT, stage } from './stage.mjs';
 
 const OUT = process.argv[2] || `${ROOT}agent-logs/throne-instances/shots`;
 mkdirSync(OUT, { recursive: true });
-const MODS = ['/src/data/throneLords.js', '/src/entities/dawnMarshal.js', '/src/engine/materials.js', '/src/engine/voxel.js', '/src/entities/knightKit.js', '/src/entities/knights.js', '/src/entities/limbJoints.js', '/src/entities/mobFamilies.js', '/src/entities/monsters.js', '/src/entities/orc.js', '/src/entities/throneGuards.js', '/src/entities/throneLordModels.js', '/src/entities/weaponsThrone.js'];
+const MODS = ['/src/data/throneLords.js', '/src/entities/dawnMarshal.js', '/src/entities/juggernaut.js', '/src/engine/materials.js', '/src/engine/voxel.js', '/src/entities/knightKit.js', '/src/entities/knights.js', '/src/entities/limbJoints.js', '/src/entities/mobFamilies.js', '/src/entities/monsters.js', '/src/entities/orc.js', '/src/entities/throneGuards.js', '/src/entities/throneLordModels.js', '/src/entities/weaponsThrone.js'];
 const { page, close } = await stage(MODS, OUT, `only=${process.env.ONLY || 'dawn,hell'}&tw=${process.env.TW || ''}`);
 try {
   const sheets = await page.evaluate(async () => {
@@ -65,7 +65,7 @@ try {
     if (ONLY.includes('hell')) out.hell = sheet([turn('Throneguard', G.buildHellThroneguard().root), turn('Hellcaster', G.buildHellcaster().root), turn('Malgrath', G.buildHellMarshal().root)]);
     if (ONLY.includes('lords')) {
       const T = KIT['/src/entities/throneLordModels.js'];
-      out.lords = sheet([turn('Holy Juggernaut', T.buildHolyJuggernaut().root, { h: 4.6, headAt: 0.8 }), turn('Shadow King', T.buildShadowKing().root, { h: 4.8, headAt: 0.8 })]);
+      out.lords = sheet([turn('Holy Juggernaut', KIT['/src/entities/juggernaut.js'].buildHolyJuggernaut().root, { h: 4.6, headAt: 0.8 }), turn('Shadow King', T.buildShadowKing().root, { h: 4.8, headAt: 0.8 })]);
     }
     if (ONLY.includes('posesdawn') || ONLY.includes('poseshell') || ONLY.includes('juggernaut') || ONLY.includes('king') || ONLY.includes('close') || ONLY.includes('deaths')) {
       // Every windup and blow, posed by the game's own animation (the effects go nowhere here).

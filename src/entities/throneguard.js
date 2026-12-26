@@ -143,7 +143,8 @@ export function upright(m, k, turn = 1) {
   const e = placeOf(hand.parent, m.obj, _m).elements;
   let low = Infinity;
   for (const v of F.weapon.tips) { _v.copy(v).applyMatrix4(hand.matrix); low = min(low, e[1] * _v.x + e[5] * _v.y + e[9] * _v.z + e[13]); }
-  hand.position.addScaledVector(_v.set(e[1], e[5], e[9]), (0.012 - low) * k);
+  _v.set(e[1], e[5], e[9]);
+  hand.position.addScaledVector(_v, ((0.012 - low) * k) / _v.lengthSq());
 }
 const _v = new THREE.Vector3();
 
