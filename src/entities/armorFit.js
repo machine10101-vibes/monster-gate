@@ -182,13 +182,17 @@ const bareHand = (shape) => ({
   round: [[6.5, 0], [7.5, 1]],
 });
 const ARM_BARE = new Fit(bareHand(ARM_SHAPE));
-/** An arm with no armour on it: a sleeve on the arm's own muscle, its bracer and shoulder leathers lying close. */
+/**
+ * An arm with no armour on it: a sleeve on the arm's own muscle, its bracer and shoulder leathers lying close. The
+ * shoulder is painted a voxel wider than the arm from row 21 up: the arm fills out to meet it there and it is drawn in,
+ * so the one runs into the other without a ledge.
+ */
 const ARM_PLAIN = new Fit(bareHand({
   ...ARM_SHAPE,
   hw: 3.5, hd: 3.5, proud: [[7, 1], [8, 0.6]],
-  out: [[7.5, 0.76], [9, 0.8], [12, 0.92], [14, 0.8], [16, 0.82], [18.5, 0.93], [20.5, 0.91], [23, 1.06], [26, 1.08], [29, 0.98], [33, 0.7]],
-  front: [[7.5, 0.77], [9, 0.8], [12, 0.9], [14, 0.8], [16, 0.86], [18.5, 0.98], [20.5, 0.93], [23, 1.02], [26, 1], [29, 0.9], [33, 0.7]],
-  back: [[7.5, 0.77], [9, 0.8], [12, 0.95], [14, 0.84], [16, 0.84], [18.5, 0.93], [20.5, 0.9], [23, 1], [26, 1], [29, 0.9], [33, 0.7]],
+  out: [[7.5, 0.76], [9, 0.8], [12, 0.92], [14, 0.8], [16, 0.83], [18.5, 0.97], [20.9, 1.12], [21.1, 0.96], [23, 1.05], [26, 1.08], [29, 0.98], [33, 0.7]],
+  front: [[7.5, 0.77], [9, 0.8], [12, 0.9], [14, 0.8], [16, 0.87], [18.5, 1.02], [20.9, 1.12], [21.1, 0.89], [23, 0.98], [26, 1], [29, 0.9], [33, 0.7]],
+  back: [[7.5, 0.77], [9, 0.8], [12, 0.95], [14, 0.84], [16, 0.85], [18.5, 0.97], [20.9, 1.1], [21.1, 0.87], [23, 0.97], [26, 1], [29, 0.9], [33, 0.7]],
   lift: (x, y, z) => ramp(21, 27, y) * (0.075 * Math.min(6.5, Math.max(0, x + 2.5)) ** 2 + 0.09 * Math.max(0, z * z - 1)),
 }));
 

@@ -321,5 +321,14 @@ test('neck, shoulders, chest, waist, hips and legs run into one another', () => 
     const line = [0.12, 0.17, 0.22, 0.27, 0.32, 0.37].map((x) => crown(x, x + 0.03));
     for (let k = 1; k < line.length; k++) assert.ok(line[k] < line[k - 1] + 0.012, `${kit}: the shoulder line climbs away from the neck (${line.map(cm).join(', ')})`);
     assert.ok(line[0] - line.at(-1) > 0.08, `${kit}: the shoulders slope (${line.map(cm).join(', ')})`);
+    // And from its fullest point the round runs down into the arm with no ledge under it.
+    const arm = points(m.armR);
+    const joint = m.armR.getWorldPosition(new THREE.Vector3()).y;
+    let out = null;
+    for (let y = joint - 0.06; y > joint - 0.22; y -= 0.03) {
+      const now = Math.max(...arm.filter((q) => q.y <= y && q.y >= y - 0.03).map((q) => q.x));
+      assert.ok(out === null || now < out + 0.003 && now > out - 0.012, `${kit}: a ledge of ${cm(now - out)} cm on the arm, ${cm(joint - y)} cm under the shoulder`);
+      out = now;
+    }
   }
 });
