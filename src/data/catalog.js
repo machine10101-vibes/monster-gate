@@ -947,7 +947,7 @@ export const MONSTERS = [
   },
   {
     id: 'firstmate', name: 'First Mate Ironjaw', level: 95, temper: 'Brutal', style: 'Melee', habitat: 'The foot of the gangway to the Sovereign Tide, in the grotto of Blacktide Cove',
-    desc: 'Half as tall again as a deckhand, in a sea-blue greatcoat with a white sash: a riveted iron plate where his jaw was, a spiked steel pauldron on his sword shoulder and a cutlass to match his size. He stands in the shallows at the foot of the gangway with a gunner at each shoulder, and the ward across the gangway holds while the three of them do.',
+    desc: 'Half as tall again as a deckhand and twice as broad, in a sea-blue greatcoat with a white sash, open on a breastplate of boiled hide: a jaw of gun iron with teeth filed along it, half his face burnt, three plates of spiked iron on his sword shoulder and a black cutlass sawn down the back to go through cable. He brings it down in both hands, sweeps it flat, or puts his chin down and charges behind the spikes. He stands in the shallows at the foot of the gangway with a gunner at each shoulder, and the ward across the gangway holds while the three of them do.',
     lore: 'A cannon burst beside him the night the Sovereign Tide struck, and the ship\'s smith hammered him a new jaw out of the breech. He has not spoken since, and has not needed to: the crew can tell what he wants from which way he is pointing the cutlass.',
   },
   {

@@ -40,7 +40,7 @@ const STROKES = {
   holyknight: [KNIGHTLY, KNIGHTLY, KNIGHTLY],
   keepwarden: [KNIGHTLY, KNIGHTLY, KNIGHTLY],
   orcscout: [TIMED, TIMED, TIMED], orcwarrior: [TIMED, TIMED], darkelfscout: [TIMED, TIMED, TIMED], darkelfrogue: [TIMED, TIMED, TIMED], darkelfmage: [THROWN, THROWN], darkdwarfwarrior: [TIMED, TIMED, TIMED], darkdwarfcannoneer: [THROWN, THROWN], darkdwarfhunter: [THROWN, THROWN],
-  pirate: [O, S, L], corsair: [S, L, O], firstmate: [O, S], cursedpirate: [['windC', 'strikeC1'], ['windG', 'strikeG']], drownedpirate: [['windG', 'strikeG'], ['windC', 'strikeC1']],
+  pirate: [O, S, L], corsair: [S, L, O], firstmate: [O, S, L], cursedpirate: [['windC', 'strikeC1'], ['windG', 'strikeG']], drownedpirate: [['windG', 'strikeG'], ['windC', 'strikeC1']],
   // The beasts: jaws, claws and the whole weight of them, each as it hunts.
   darksycledragon: DRAGON, volcanum: DRAGON, budgedragon: [TIMED, TIMED, TIMED], lavabudgedragon: [TIMED, TIMED, TIMED, TIMED],
   trex: [['bitewind', 'bite', 0.13], ['stompwind', 'stomp', 0.14], ['tailwind', 'tail', 0.26]],

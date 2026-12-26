@@ -41,6 +41,8 @@ export default {
     crew2low: { at: [50, 172], cam: [[60, 4, 170], [63, 1, 156]] },
     shore: { at: [45, 76], turn: 0 },
     shorelow: { at: [36, 80], cam: [[43.4, 2.2, 74.6], [41, 1.3, 70.4]] },
+    gangway: { at: [45, 67], turn: 0 },
+    gangwaylow: { at: [38, 72], cam: [[49, 3.4, 71], [45.4, 1.7, 60.5]] },
   },
   varkarn: {
     arrive: { turn: 0, hud: true },

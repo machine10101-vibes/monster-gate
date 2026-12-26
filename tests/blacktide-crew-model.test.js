@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import { strokeOf } from '../src/entities/blow.js';
 import { KEDGE } from '../src/entities/drownedPirateForm.js';
+import { BLADE } from '../src/entities/firstMateForm.js';
 import { loading, rammed } from '../src/entities/gunner.js';
 import { BORE, MUZZLE, ROD } from '../src/entities/gunnerForm.js';
 import { JOINT_TYPES } from '../src/entities/limbJoints.js';
@@ -64,6 +65,7 @@ const LOOKS = {
   corsair: { tris: [28000, 60000], tall: [1.85, 2.2], own: ['skirts', 'sash', 'knot', 'scabbard', 'jaw', 'hand'] },
   gunner: { tris: [28000, 65000], tall: [2, 2.35], own: ['skirts', 'sash', 'hat', 'queue', 'horn', 'gun', 'shield', 'hand'] },
   drownedpirate: { tris: [40000, 75000], tall: [1.85, 2.2], own: ['skirts', 'mane', 'hankL', 'hankR', 'beard', 'tassel', 'lantern', 'lamp', 'eyes', 'jaw', 'hand'] },
+  firstmate: { tris: [40000, 80000], tall: [1.95, 2.35], own: ['skirts', 'sash', 'hat', 'keys', 'jaw', 'hand'] },
 };
 
 test('each of the crew is a body of his own, carved once, standing on the ground', () => {
@@ -228,4 +230,28 @@ test('struck down, each lies on the ground with what he carried beside him', () 
       assert.ok(box.min.y > -0.05 && box.max.y < 0.5, `${type}: what he held is at ${box.min.y} to ${box.max.y}`);
     }
   }
+});
+
+test('First Mate Ironjaw takes the cutlass in both hands to bring it down, sweeps it flat, and charges with the spikes before him', () => {
+  const type = 'firstmate';
+  assert.equal(strokesOf(type), 3);
+  const [down, flat, charge] = [0, 1, 2].map((kind) => {
+    const track = [];
+    blow(type, kind, (m, s) => {
+      const { hand: blade, handL, armR, armL } = m.model.parts;
+      const left = blade.worldToLocal(handL.getWorldPosition(V()));
+      track.push({ s, point: blade.localToWorld(V(0, BLADE * MAN_U, 0)), off: Math.hypot(left.x, left.z), at: left.y, iron: armR.getWorldPosition(V()).z - armL.getWorldPosition(V()).z });
+    });
+    return (from, to) => track.filter(({ s }) => s >= from && s <= to);
+  });
+  for (const { s, off, at } of [...down(-0.3, -0.08), ...down(0.02, 0.25)]) assert.ok(off < 0.1 && at < -0.1, `both hands to it at ${s.toFixed(2)}: ${off} at ${at}`);
+  assert.ok(Math.min(...down(-0.3, -0.1).map(({ point }) => point.z)) < -0.8, 'back over his head until it points behind him');
+  const landed = down(0, 0.15).map(({ point }) => point);
+  assert.ok(Math.min(...landed.map((p) => p.y)) < 0.75 && Math.max(...landed.map((p) => p.z)) > 2.2, 'and down before him');
+  const x = (from, to) => flat(from, to).map(({ point }) => point.x);
+  assert.ok(Math.max(...x(-0.35, -0.12)) > 1 && Math.min(...x(0, 0.25)) < -1, `from one side to the other: ${Math.max(...x(-0.35, -0.12))} ${Math.min(...x(0, 0.25))}`);
+  for (const { s, point } of flat(-0.06, 0.2)) assert.ok(point.y > 0.8 && point.y < 2.2, `level at ${s.toFixed(2)}: ${point.y}`);
+  const hit = charge(0, 0.2);
+  assert.ok(Math.min(...hit.map(({ iron }) => iron)) > 0.5, 'the iron shoulder goes first');
+  assert.ok(Math.max(...hit.map(({ point }) => point.z)) < 0.6, 'and the blade is out of the way');
 });

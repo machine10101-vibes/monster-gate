@@ -9,7 +9,7 @@ import { buildGunner } from './gunner.js';
 import { buildPirate } from './pirate.js';
 import { fallMan, poseMan } from './man.js';
 import { buildDrownedPirate } from './drownedPirate.js';
-import { buildFirstMate } from './pirateKingModel.js';
+import { buildFirstMate } from './firstMate.js';
 import { FEL_BOLT, felBoltMs } from '../data/orcWarband.js';
 import { GUNNER_SHOT } from '../data/pirateKing.js';
 import { buildDarkBlade, buildDarkHexer, buildShadowguard } from './darkElfModel.js';

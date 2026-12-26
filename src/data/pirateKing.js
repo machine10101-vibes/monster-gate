@@ -29,19 +29,6 @@ export const PAL_KING = {
   steel: [0x8a8c96, 0xa0a2ac, 0xb6b8c2, 0xd0d2dc],
 };
 
-/** First Mate Ironjaw: a sea-blue greatcoat faced in black, steel where a pirate wears brass, and a white sash. */
-export const PAL_MATE = {
-  navy: [0x12283e, 0x17324c, 0x1d3d5c, 0x24496c, 0x2c567e],
-  navyDark: [0x0a1420, 0x0e1a2a, 0x122234],
-  gold: [0x7e8690, 0x929aa4, 0xa8b0ba, 0xc0c8d2],
-  goldDark: [0x565c64, 0x646a74],
-  leather: [0x18161a, 0x211e23, 0x2b272d, 0x353037],
-  leatherDark: [0x0c0b0d, 0x131114],
-  pants: [0x18181c, 0x1f1f24, 0x26262c, 0x2e2e36],
-  red: [0xc8c8cc, 0xd8d8dc, 0xe6e6ea, 0xf2f2f6],
-  hat: [0x0e1218, 0x141a22, 0x1a222c, 0x222c38],
-};
-
 /** Colours for the King's effects: powder flash, smoke and the black tide he calls up once he is enraged. */
 export const KING = {
   flash: 0xffd070,

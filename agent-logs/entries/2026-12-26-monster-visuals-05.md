@@ -20,11 +20,30 @@ after pictures sent to the owner. They go live once all ten are done.
 - Tests: 2 more in `blacktide-crew-model` (both hands on the shank through both blows and where the anchor goes; how he comes apart); he is in
   the others there and in `monster-steps`, `monster-same-view` and `weapon-grips`.
 
+## 42. First Mate Ironjaw (`src/entities/firstMateForm.js`, `firstMate.js`)
+
+- Body: 49764 triangles, a quarter bigger round than other men. A sea-blue greatcoat with silver lace, open on lapped bands of boiled hide; a
+  white sash; a jaw of gun iron on hinges, with filed teeth, breathing slots and a dull heat behind them, strapped to a face burnt down one
+  side and blind in that eye; a bicorne worn athwart; three plates of spiked iron on his sword shoulder; studs over the knuckles of his other
+  hand; the ship's keys and his pipe on a chain; iron-capped boots; a black cutlass sawn down the back.
+- Movement: rolls from foot to foot with his keys clanking. He brings the cutlass down in both hands, sweeps it flat, or charges behind the
+  spikes. Left alone he points with the cutlass, there and there, works the hinge of his jaw, or thumps his breastplate.
+- World 1: the charge is the third of his strokes there too (`serverAnim.js`), as it already was in a hunt of one's own. Only what is seen:
+  damage, timing and the marked ground are as they were.
+- Shared: `seaGear.js` takes `stout`, for a man bigger round; the Pirate, Cursed Pirate, Corsair and Gunner are the same to the last corner
+  (compared by hash).
+- His old body and palette are gone from `pirateKingModel.js` and `pirateKing.js`. The codex speaks of him as he is now.
+- Tests: 1 more in `blacktide-crew-model` (both hands to the cleave, the sweep level, the iron shoulder first in the charge); he is in the
+  others there and in `monster-steps`, `monster-same-view` and `weapon-grips`.
+
 ## Checks
 
 - 41: `blacktide-crew-model` 7/7; `weapon-grips`, `limb-joints`, `monster-steps`, `monster-same-view` all pass; `pirate-cove`, `instance-levels`,
   `admin-content`, `landing-showcase`, `quest-integrity` 78/78; build and World 1 smoke ok. Photographed in the cove, on the sand before
   the wreck, no console errors.
+- 42: `blacktide-crew-model` 8/8, `weapon-grips` 5/5, his three of `monster-steps`, `limb-joints`, `monster-same-view`, `pirate-cove`,
+  `instance-levels`, `admin-content`, `landing-showcase`, `quest-integrity` pass; build and World 1 smoke ok. Photographed at his post in the
+  shallows at the foot of the gangway, no console errors.
 
 ## Failures and retries
 
@@ -40,6 +59,12 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-26 07:14, 41, iteration 2, `monster-steps` after that. Exact error: "it lies at -0.230 m". Root cause: with the skull down on the
   ground his hair went through it. Retry: what hangs loose is bent up from its joint until it lies along the ground (`layAlong`). Outcome:
   pass; the hair spreads round the skull.
+- 2026-12-26 07:33, 42, iteration 1, his charge. The blade went through his own hip. Root cause: I asked the arm for a place it cannot reach.
+  Retry: the blade carried low across his front. Then two of his habits brought his fist to his eyes; the left arm fitted to his jaw and to his
+  breastplate instead. Outcome: clear of him in every film.
+- 2026-12-26 07:36, 42, iteration 1, `weapon-grips`. Exact errors: "firstmate m1 at 2.0 s: up 0.21, forward 0.96", then "at 1.6 s: up 0.24,
+  forward 0.95". Root cause: when he points, the blade was nearly level, and a carried weapon has to point up. Retry: raised at the wrist,
+  twice. Outcome: 5/5.
 
 ## Release
 
