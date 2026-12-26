@@ -1,6 +1,7 @@
 import { K } from './pirateAI.js';
 import { COIL } from './dragonMoves.js';
 import { ROLL_MID } from './sobekar.js';
+import { BROADSIDE } from './pirateKing.js';
 import * as WYRM from './grand/specials/sunwyrm.js';
 import * as LORD from './grand/specials/undyinglord.js';
 
@@ -20,13 +21,7 @@ const { sin, cos, max, PI } = Math;
 /** [when, pose or null for the way he stands, ease]. */
 export const RIG = {
   ...(LORD.rig && { undyinglord: LORD.rig }),
-  // Cutlass up: "Ready!" Then it comes down for each row of guns.
-  pirateking: () => {
-    const up = K({ lean: -0.2, twist: 0.12, rx: -2.95, rz: 0.22, re: -0.12, rb: -1.75, lx: 0.35, lz: 0.75, le: -1.5, ll: 0.22, lr: -0.24, crouch: 0.02, hx: -0.28 });
-    const point = K({ lean: 0.34, twist: -0.32, rx: -1.62, rz: 0.06, re: -0.05, rb: 0.02, lx: 0.5, lz: 0.8, le: -0.8, ll: 0.7, lr: -0.6, kl: 0.3, kr: 0.45, crouch: 0.2, hx: 0.04 });
-    const half = K({ lean: 0.05, twist: 0.05, rx: -2.4, rz: 0.2, re: -0.35, rb: -1.3, lx: 0.4, lz: 0.8, le: -1.1, ll: 0.6, lr: -0.5, kl: 0.25, kr: 0.35, crouch: 0.14, hx: -0.1 });
-    return [[-1.3, null], [-0.75, up], [-0.12, up], [0.02, point, 'in'], [0.2, point], [0.32, half], [0.44, point, 'in'], [0.62, point], [0.74, half], [0.86, point, 'in'], [1.25, point], [1.85, null]];
-  },
+  pirateking: BROADSIDE,
   // Coiled low with the sabre drawn across him, then turning, the blade held out flat, and he comes out of it with a bow.
   darkprince: () => {
     const coil = K({ lean: 0.3, twist: 1.2, rx: -0.7, rz: 1.0, re: -1.2, rb: -0.2, rr: -1.45, lx: -1.1, lz: -0.1, le: -0.6, ll: 0.6, lr: -0.6, kl: 0.6, kr: 0.8, crouch: 0.42, hx: 0.1 });

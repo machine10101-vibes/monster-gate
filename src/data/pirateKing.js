@@ -1,6 +1,6 @@
 /**
- * Captain Blacktide, the Pirate King of Blacktide Cove (src/data/pirateCove.js), and his crew: palettes and the
- * King's attacks. Shared by the client (models, windups, solo brain) and the World 1 server, which runs him.
+ * Captain Blacktide, the Pirate King of Blacktide Cove (src/data/pirateCove.js), and his crew: how large they
+ * stand and the King's attacks. Shared by the client (windups, solo brain) and the World 1 server, which runs him.
  */
 
 /** How much larger than a common pirate each of them stands. */
@@ -9,25 +9,6 @@ export const CORSAIR_SCALE = 1.08;
 export const DROWNED_SCALE = 1.1;
 export const GUNNER_SCALE = 1.04;
 export const FIRST_MATE_SCALE = 1.42;
-
-/** The King: a crimson greatcoat faced in black and heavy with gold, over a pirate's rig (src/data/pirates.js PAL). */
-export const PAL_KING = {
-  navy: [0x5a0e16, 0x6e121c, 0x831823, 0x981f2b, 0xab2834],
-  navyDark: [0x16090c, 0x1e0c10, 0x281016],
-  gold: [0xa87a1c, 0xc4962a, 0xdcb23c, 0xf0cc58],
-  goldDark: [0x7a5814, 0x8e681a],
-  leather: [0x1c1512, 0x261c18, 0x30241e, 0x3a2c24],
-  leatherDark: [0x0e0a08, 0x16100c],
-  pants: [0x14110f, 0x1b1714, 0x221d19, 0x2a241f],
-  boot: [0x15100d, 0x1d1612, 0x261d17, 0x30251d],
-  skin: [0x9c6442, 0xa8704c, 0xb47c56, 0xc08860],
-  skinShade: [0x7e4e32, 0x8c583a],
-  hair: [0x08070a, 0x0e0c10, 0x16131a],
-  shirt: [0xd8d0bc, 0xe2dcc8, 0xece6d6, 0xc0b8a4],
-  red: [0x10151c, 0x161c26, 0x1c2430, 0x242e3c],
-  hat: [0x0c0a0c, 0x141114, 0x1c181c, 0x262026],
-  steel: [0x8a8c96, 0xa0a2ac, 0xb6b8c2, 0xd0d2dc],
-};
 
 /** Colours for the King's effects: powder flash, smoke and the black tide he calls up once he is enraged. */
 export const KING = {

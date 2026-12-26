@@ -36,6 +36,24 @@ after pictures sent to the owner. They go live once all ten are done.
 - Tests: 1 more in `blacktide-crew-model` (both hands to the cleave, the sweep level, the iron shoulder first in the charge); he is in the
   others there and in `monster-steps`, `monster-same-view` and `weapon-grips`.
 
+## 43. Captain Blacktide, the Pirate King (`src/entities/pirateKingForm.js`, `pirateKing.js`)
+
+- Body: 73504 triangles, a fifth bigger round than other men. A crimson greatcoat faced in black with gold; a gold crown of seven points beaten
+  round his tricorne; a red plume; a black beard in two braids ringed with gold; slow matches smouldering in his hair; coral over one
+  epaulette; three grenadoes on a strap; a teal sash; his compass; a tattered cape with his crowned skull on it; a cutlass with a kraken for a
+  guard and the tide running in the steel; a fluted brass blunderbuss.
+- Movement: walks with the blunderbuss laid back on his shoulder; when he has seen you it comes down to his hip. Cape, braids, plume, sash and
+  compass swing. Each of his six attacks and the Ghost Broadside has its own poses: cleave, a whirl on one heel, the blunderbuss at arm's
+  length with its kick, the lunge behind the point, a shot at the sky for the ring of powder, and the cutlass driven into the deck for the tide.
+  Left alone he looks along his blade, laughs at nothing, or sights down the blunderbuss at the horizon.
+- Below half health the tide lights his eyes and the blade. The flash of his shot now leaves the mouth of the gun.
+- Death: gun and cutlass drop, he goes to his knees and over, and the hat with the crown on it rolls away.
+- Shared: `man.js` takes `track`, a whole pose for a boss's own signature attack; `fighterMoves.js` lets a weapon be driven into the ground
+  (`sunk`). His damage, timing and the marked ground are as they were.
+- The old builder `pirateKingModel.js` and his palette are gone. The codex speaks of him as he is now.
+- Tests: 2 more in `blacktide-crew-model` (each attack goes where the deck is marked; how he falls) and 1 in `weapon-grips` (the mouth of the
+  gun never hangs); he is in the others there and in `monster-steps` and `monster-same-view`.
+
 ## Checks
 
 - 41: `blacktide-crew-model` 7/7; `weapon-grips`, `limb-joints`, `monster-steps`, `monster-same-view` all pass; `pirate-cove`, `instance-levels`,
@@ -44,6 +62,8 @@ after pictures sent to the owner. They go live once all ten are done.
 - 42: `blacktide-crew-model` 8/8, `weapon-grips` 5/5, his three of `monster-steps`, `limb-joints`, `monster-same-view`, `pirate-cove`,
   `instance-levels`, `admin-content`, `landing-showcase`, `quest-integrity` pass; build and World 1 smoke ok. Photographed at his post in the
   shallows at the foot of the gangway, no console errors.
+- 43: `blacktide-crew-model`, `weapon-grips`, `monster-steps`, `monster-same-view`, `limb-joints` 176/176; `pirate-cove` and `boss-specials`
+  pass; build and World 1 smoke ok. Photographed on the deck of the Sovereign Tide, no console errors.
 
 ## Failures and retries
 
@@ -65,6 +85,15 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-26 07:36, 42, iteration 1, `weapon-grips`. Exact errors: "firstmate m1 at 2.0 s: up 0.21, forward 0.96", then "at 1.6 s: up 0.24,
   forward 0.95". Root cause: when he points, the blade was nearly level, and a carried weapon has to point up. Retry: raised at the wrist,
   twice. Outcome: 5/5.
+- 2026-12-26 08:20, 43, iteration 1, first pictures. The crown looked like battlements, blacks went navy, the epaulettes stood like drums and
+  the beard was lost on a black waistcoat. Retry: tapered points, warmer blacks, lower epaulettes, a cream waistcoat. Outcome: reads right.
+- 2026-12-26 08:45, 43, iteration 1, films. He sank to the planks in his lunge, and the cutlass was turned up out of the deck when he drove it in.
+  Root causes: `walk.give` let his long stride lower him; `offFloor` keeps every weapon out of the ground. Retry: `give` 0.3 while he boards;
+  `sunk` for the plunge. Outcome: right in the films.
+- 2026-12-26 07:58, 43, iteration 2, tests. Exact errors: "pirateking as built 2 !== 1"; "pirateking m1 at 0.5 s: up 0.80, forward -0.50"; "pirateking
+  lies 1.9446773651225773 m high"; "away from his head". Root causes: the grip test took the gun on his shoulder for a blade in guard; the
+  death test looked at 1.3 s, before a man of his size is down, and mine at 3.2 s, when he is already being taken away. Retry: the gun has a
+  test of its own; he is measured at 2.4 and 2.6 s. Outcome: 176/176.
 
 ## Release
 

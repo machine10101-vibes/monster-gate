@@ -944,7 +944,7 @@ const STRIKE_STATES = new Set(['strikeO', 'strikeS', 'strikeP', 'dash', 'strikeC
 /**
  * Eases the rig toward pose `T` and lays it on the joints: torso, head, both arms (the sword wrist is solved from
  * the blade's pitch), legs, coat skirts, hat and bandana. `o.rate` is how fast it follows; `o.c` the stride clock.
- * Returns the eased pose. Shared with the Pirate King (src/entities/pirateKingAI.js).
+ * Returns the eased pose. Shared with the Dark Prince (src/entities/darkPrinceAI.js).
  */
 export function poseRig(m, T, dt, { hk, t, lookSm }, { undead = false, gait = 0, c = 0, idle = false, rate = 11 }) {
   const p = m.model.parts;

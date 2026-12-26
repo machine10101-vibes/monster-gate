@@ -43,6 +43,8 @@ export default {
     shorelow: { at: [36, 80], cam: [[43.4, 2.2, 74.6], [41, 1.3, 70.4]] },
     gangway: { at: [45, 67], turn: 0 },
     gangwaylow: { at: [38, 72], cam: [[49, 3.4, 71], [45.4, 1.7, 60.5]] },
+    deck: { at: [45, 43], turn: 0 },
+    decklow: { at: [40, 42], cam: [[49, 8.2, 41], [45, 7, 33]] },
   },
   varkarn: {
     arrive: { turn: 0, hud: true },

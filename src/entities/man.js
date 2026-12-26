@@ -66,9 +66,10 @@ export function buildMan(form, look) {
 
 /**
  * His pose this frame. `s`: seconds from the landing of the blow he is in (below zero while he winds up), or null; `wind`:
- * how long its windup is; `blow`: which of his it is.
+ * how long its windup is; `blow`: which of his it is. `track(stand)`: the whole pose, from how he would be standing, for one with
+ * more to it than a coil and a stroke (a boss's signature attack); null when he is in none.
  */
-export function poseMan(m, dt, { t, hk = 0, look = 0, s = null, wind = 0.55, blow = null }) {
+export function poseMan(m, dt, { t, hk = 0, look = 0, s = null, wind = 0.55, blow = null, track = null }) {
   const O = m.model.kind;
   const st = m.state || 'idle';
   const B = (m.man ||= { up: 0 });
@@ -80,9 +81,10 @@ export function poseMan(m, dt, { t, hk = 0, look = 0, s = null, wind = 0.55, blo
   const how = s != null && O.blows[blow];
   const hot = !!how && s < (how[2].hold ?? 0.24) + (how[2].back ?? 0.5);
   const reeling = st === 'stagger';
-  const T = reeling ? O.stagger : hot ? strokePose(stand, how, s, wind) : stand;
+  const tracked = reeling ? null : track?.(stand);
+  const T = tracked || (reeling ? O.stagger : hot ? strokePose(stand, how, s, wind) : stand);
   const C = poseFighter(m, dt, T, {
-    t, hk, look, calm: hot || reeling ? 0 : 1, rate: reeling ? 16 : hot ? 16 + 60 * min(1, max(0, (s + wind) / 0.14)) : 10, habits: O.habits, run: O.run, slouch: 0.08, ...O.beat,
+    t, hk, look, calm: hot || reeling || tracked ? 0 : 1, rate: reeling ? 16 : tracked ? 45 : hot ? 16 + 60 * min(1, max(0, (s + wind) / 0.14)) : 10, habits: O.habits, run: O.run, slouch: 0.08, ...O.beat,
   });
   O.each?.(m, dt, C, hot ? s : null, wind, blow);
   return C;

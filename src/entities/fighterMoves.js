@@ -165,12 +165,12 @@ export function placeOf(o, root, out) {
 
 /**
  * Keeps what it holds out of the ground: a staff slides up through the fist, anything else is turned up at the wrist, the
- * shorter way round.
+ * shorter way round. `sunk`: how deep in it the thing is driven, in metres of the model.
  */
 export function offFloor(m, weapon) {
-  const { node, slide = 0 } = weapon;
+  const { node, slide = 0, sunk = 0 } = weapon;
   node.position.copy(weapon.at);
-  const floor = 0.015 + (m.model.walk.drop || 0) / (m.baseScale || 1);
+  const floor = 0.015 - sunk + (m.model.walk.drop || 0) / (m.baseScale || 1);
   placeOf(node.parent, m.model.root, _g.m);
   const e = _g.m.elements;
   const high = (v) => e[1] * v.x + e[5] * v.y + e[9] * v.z + e[13];

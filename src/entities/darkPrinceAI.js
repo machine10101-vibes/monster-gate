@@ -25,8 +25,7 @@ const HALL = { chips: [0x2a2438, 0x3c3450, 0x1a1626], dust: 0x5c5470, hot: NOCT.
  * the dark rises in him: windups are shorter and he can drive the sabre into the floor so the dark comes up all
  * round (nightfall).
  *
- * He is built and posed on the swordsman's rig the Pirate King uses (src/entities/pirateKingAI.js), with his own
- * strokes. Solo, `think` runs him and hurts the hunter. On World 1 the server runs him and hurts every hunter in the
+ * He is built and posed on the swordsman's rig (src/entities/pirateAI.js `poseRig`), with his own strokes. Solo, `think` runs him and hurts the hunter. On World 1 the server runs him and hurts every hunter in the
  * area; the client only shows the windups and the strikes (`darkPrinceState`).
  */
 export const TYPES = new Set(['darkprince']);

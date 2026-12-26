@@ -8,6 +8,8 @@ import { loading, rammed } from '../src/entities/gunner.js';
 import { BORE, MUZZLE, ROD } from '../src/entities/gunnerForm.js';
 import { JOINT_TYPES } from '../src/entities/limbJoints.js';
 import { MAN_U } from '../src/entities/manForm.js';
+import { BLADE as TIDE } from '../src/entities/pirateKingForm.js';
+import { PIRATE_KING_SKILLS } from '../src/data/pirateKing.js';
 import { Monster, MONSTER_BUILDERS } from '../src/entities/monsters.js';
 import { serverAnimState, strokesOf } from '../src/entities/serverAnim.js';
 
@@ -66,6 +68,7 @@ const LOOKS = {
   gunner: { tris: [28000, 65000], tall: [2, 2.35], own: ['skirts', 'sash', 'hat', 'queue', 'horn', 'gun', 'shield', 'hand'] },
   drownedpirate: { tris: [40000, 75000], tall: [1.85, 2.2], own: ['skirts', 'mane', 'hankL', 'hankR', 'beard', 'tassel', 'lantern', 'lamp', 'eyes', 'jaw', 'hand'] },
   firstmate: { tris: [40000, 80000], tall: [1.95, 2.35], own: ['skirts', 'sash', 'hat', 'keys', 'jaw', 'hand'] },
+  pirateking: { tris: [50000, 95000], tall: [2.1, 2.9], own: ['skirts', 'sash', 'hat', 'plume', 'cape', 'compass', 'gun', 'shield', 'jaw', 'hand'] },
 };
 
 test('each of the crew is a body of his own, carved once, standing on the ground', () => {
@@ -215,19 +218,21 @@ test('then he loads it: the rammer goes down the barrel in line with it, twice, 
 });
 
 test('struck down, each lies on the ground with what he carried beside him', () => {
-  for (const type of ['corsair', 'gunner']) {
+  for (const type of ['corsair', 'gunner', 'pirateking']) {
     const m = hand(type, 'chase');
     run(m, 0.6);
     m.dead = true;
     m.state = 'dead';
     m.deadT = 0;
     m.t = 0;
-    run(m, 1.3);
+    // (The King is a big man, and goes down slower.)
+    const [secs, high] = type === 'pirateking' ? [2.4, 1.6] : [1.3, 1.1];
+    run(m, secs);
     const top = new THREE.Box3().setFromObject(m.model.parts.body, true).max.y;
-    assert.ok(top < 1.1, `${type} lies ${top} m high`);
+    assert.ok(top < high, `${type} lies ${top} m high`);
     for (const node of [m.model.parts.hand, m.model.parts.shield].filter(Boolean)) {
       const box = new THREE.Box3().setFromObject(node, true);
-      assert.ok(box.min.y > -0.05 && box.max.y < 0.5, `${type}: what he held is at ${box.min.y} to ${box.max.y}`);
+      assert.ok(box.min.y > -0.05 && box.max.y < (type === 'pirateking' ? 0.65 : 0.5), `${type}: what he held is at ${box.min.y} to ${box.max.y}`);
     }
   }
 });
@@ -254,4 +259,59 @@ test('First Mate Ironjaw takes the cutlass in both hands to bring it down, sweep
   const hit = charge(0, 0.2);
   assert.ok(Math.min(...hit.map(({ iron }) => iron)) > 0.5, 'the iron shoulder goes first');
   assert.ok(Math.max(...hit.map(({ point }) => point.z)) < 0.6, 'and the blade is out of the way');
+});
+
+test('the Pirate King: each of his six attacks goes where the deck is marked, and the blunderbuss is fired from its mouth', () => {
+  const type = 'pirateking';
+  /** One attack as World 1 sends it: where the point of the cutlass and the mouth of the gun are, s seconds from the landing. */
+  const attack = (skill) => {
+    const { wind, strike } = PIRATE_KING_SKILLS[skill];
+    const m = hand(type, 'chase');
+    run(m, 1);
+    const track = [];
+    let s = -wind;
+    const seen = () => {
+      const { hand: blade, gun, handL } = m.model.parts;
+      track.push({
+        s: (s += DT), point: blade.localToWorld(V(0, TIDE * MAN_U, 0)), fist: blade.getWorldPosition(V()), low: new THREE.Box3().setFromObject(m.model.root, true).min.y,
+        bore: V(0, 1, 0).transformDirection(gun.matrixWorld), mouth: gun.getWorldPosition(V()), left: handL.getWorldPosition(V()),
+      });
+    };
+    m.applyServerAnimState(`${skill}wind`);
+    run(m, wind, seen);
+    m.applyServerAnimState(skill);
+    run(m, strike, seen);
+    return (from, to) => track.filter((f) => f.s >= from && f.s <= to);
+  };
+  const k = hand(type).baseScale;
+  const cleave = attack('cleave');
+  assert.ok(Math.max(...cleave(-0.3, -0.1).map((f) => f.fist.y)) > 1.9 * k, 'the cutlass goes up over his hat');
+  assert.ok(cleave(0, 0.2).some((f) => f.point.y < 0.4 * k && f.point.z > 1.6 * k), 'and comes down before him');
+  const sweep = attack('sweep')(-0.1, 0.45);
+  const turned = sweep.reduce((n, f, i) => {
+    if (!i) return 0;
+    const a = Math.atan2(f.point.x, f.point.z) - Math.atan2(sweep[i - 1].point.x, sweep[i - 1].point.z);
+    return n + Math.atan2(Math.sin(a), Math.cos(a));
+  }, 0);
+  assert.ok(Math.abs(turned) > 4.5, `it goes round him: ${turned}`);
+  for (const f of sweep) assert.ok(f.point.y > 0.6 * k && f.point.y < 1.9 * k, `at the height of a hunter: ${f.point.y} at ${f.s.toFixed(2)}`);
+  for (const f of attack('shot')(-0.3, -0.04)) assert.ok(f.bore.z > 0.97, `levelled down the line at ${f.s.toFixed(2)}: ${f.bore.z}`);
+  for (const f of attack('board')(0, 0.4)) assert.ok(f.point.z > f.fist.z + 0.8 * k && f.point.y > 0.4 * k, `the point goes first at ${f.s.toFixed(2)}`);
+  for (const f of attack('powder')(-0.4, -0.05)) assert.ok(f.bore.y > 0.9, `the signal goes up at ${f.s.toFixed(2)}: ${f.bore.y}`);
+  const tide = attack('tide');
+  assert.ok(Math.min(...tide(-0.5, -0.2).map((f) => f.fist.y)) > 1.8 * k, 'as high as he can reach');
+  for (const f of tide(0.08, 0.6)) assert.ok(f.point.y < -0.3 * k && f.fist.y > 0.3 * k, `it stands in the deck at ${f.s.toFixed(2)}: ${f.point.y}`);
+});
+
+test('and when he falls the hat with the crown on it rolls away from him, and the light goes out of his blade', () => {
+  const m = hand('pirateking', 'chase');
+  run(m, 0.6);
+  const lit = m.model.fire.color.r;
+  Object.assign(m, { dead: true, state: 'dead', deadT: 0, t: 0 });
+  run(m, 2.6);
+  const at = (node) => new THREE.Box3().setFromObject(node, true);
+  const [hat, head] = [at(m.model.parts.hat), at(m.model.parts.bust)];
+  assert.ok(hat.min.y > 0 && hat.min.y < 0.2, `it lies on the deck: ${hat.min.y}`);
+  assert.ok(hat.getCenter(V()).distanceTo(head.getCenter(V())) > m.baseScale, 'away from his head');
+  assert.ok(m.model.fire.color.r < lit * 0.2);
 });
