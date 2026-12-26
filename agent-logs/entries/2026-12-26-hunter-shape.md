@@ -35,11 +35,9 @@ database or save change. Skeleton, joints, height and the box a hand has to stay
 
 | | main | this branch |
 |---|---|---|
-| triangles, no armour / steel / budgecloth (`buildtime.mjs`) | 108,000 / 127,308 / 165,552 | 106,476 / 128,796 / 167,334 |
-| time to build one, same order, two runs each | 161–175 / 168–198 / 230–234 ms | 181–187 / 214–216 / 265–278 ms |
+| triangles, no armour / steel / budgecloth (`buildtime.mjs`) | 108,000 / 127,308 / 165,552 | 106,524 / 128,796 / 167,334 |
+| time to build one, same order, middle of three runs taken in turn | 176 / 198 / 237 ms | 194 / 211 / 266 ms |
 | down the outside of the arm from its widest, per 3 cm | 0, 0, 0, −1.5, −1.5, 0, −1.5 cm | −0.1, −1.0, −0.8, −0.6, −0.6, −0.8 cm |
-
-The build times were taken before the wrist, collar and shoulder work; see "Verification" for the final ones.
 
 ## Tests
 
@@ -94,8 +92,16 @@ The build times were taken before the wrist, collar and shoulder work; see "Veri
 
 ## Verification
 
-In progress: the full suite is running; build, persistence, smoke, quest check, build times and the two-hunter World 1
-check follow it.
+On `31de7f65` (the last commit that changes `src/`):
+
+- Full suite (`npm test`'s files, split over three runners): 3,949 pass, 1 fail (failure 11). That file, corrected in
+  `749d5b81`: 4 pass, 0 fail. The rest of the suite was not run again, as only that test and the log changed.
+- `npm run build`: passes. `npm run test:persistence`: 62 pass, 0 fail. `node server/scripts/smoke.mjs`: "smoke ok: two
+  clients". `node tests/quest-check.mjs`: exit 0.
+- Looked at: all five classes, townsfolk, the starter sets and twelve armour sets beside main; standing, running and
+  arms out.
+- Not measured: frame rate on a real phone or graphics card. The triangle counts are within 1.5% of main's.
+- Two hunters on a local World 1 (`agent-logs/hunter-body/world1.mjs`): in progress.
 
 ## Release
 
