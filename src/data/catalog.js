@@ -708,7 +708,7 @@ export const MONSTERS = [
   },
   {
     id: 'darkelfscout', name: 'Dark Elf Scout', level: 6, temper: 'Cunning', style: 'Melee', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora',
-    desc: 'A silver-haired scout in a violet cloak. Watch the jade edge of the blade rise and dodge sideways before the downward cut.',
+    desc: 'A silver-haired tracker in a violet cloak, a wolf pelt on one shoulder and gilded steel on the other. The jade edge of the crescent blade blazes as a cut gathers: dodge sideways when it rises overhead, step back when the scout sinks low, for that one is a thrust at full stretch.',
   },
   {
     id: 'darkelfmage', name: 'Dark Elf Mage', level: 8, temper: 'Cunning', style: 'Ranged', habitat: 'Emberjaw Camp in Casindora',

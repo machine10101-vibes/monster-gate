@@ -56,7 +56,7 @@ export function buildMan(form, look) {
   for (const [k, o] of Object.entries(look.cloths || {})) parts[k].traverse((n) => { if (n.isMesh) cloth.push(drape(n, { legs: [-B.leg[0] * U, B.leg[0] * U], ...o, top: o.top * U })); });
   makeFighter(model, {
     weapon: look.held ? { node: parts.hand, off: Math.PI / 2, roll: 'y', way: 1, grip: 0.4, wrist: true, ...look.weapon } : null,
-    shield: parts.shield, second: !!look.second, jaw: parts.jaw, hip, drapes: cloth, wide: 0.03, lift: 0.17, stride: 1, ...look.gait,
+    shield: parts.shield, second: !!look.second, jaw: parts.jaw, ears: [parts.earL, parts.earR].filter(Boolean), hip, drapes: cloth, wide: 0.03, lift: 0.17, stride: 1, ...look.gait,
   });
   model.kind = look.kind;
   const still = { model, t: 0, phase: 0, state: 'stand', baseScale: 1, avx: 0, avz: 0, yaw: 0 };

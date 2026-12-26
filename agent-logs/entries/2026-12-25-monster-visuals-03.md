@@ -97,6 +97,22 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 - Tests: `lesser-demon-model` (new, 8 tests); it walks in `monster-steps` and is in `monster-same-view`; the old rig's tests in
   `demons` now hold the Greater alone.
 
+## 26. Dark Elf Scout
+
+- Body: `src/entities/darkElfScoutForm.js` over a dark elf that the Rogue and the Mage will share (`src/entities/elfForm.js`),
+  49,400 triangles. Lean and long in the leg where he was an orc's body squeezed narrow: a narrow face with slanting lit eyes,
+  a stroke of paint under each and a mark on his brow, long ears with gold in them, silver hair in a gold band with a tail that
+  swings. A wolf's pelt on one shoulder with its paw hanging down, gilded steel lapped on the other, a leather jerkin with
+  knives in the strap, a scarf, his bedroll, a violet cloak, a kilt of pelts and pointed boots. His blade is a crescent as long as
+  his arm, its inner edge lit jade.
+- Movement: `src/entities/darkElfScout.js` on `src/entities/elfRig.js` and `src/entities/darkElves.js`. Low and on the balls of
+  his feet. World 1 picks one of three cuts: down from overhead, up and across him, or a thrust from almost on the ground. The
+  jade edge and his eyes blaze as a cut gathers. Left alone he crouches to read the ground, listens, or turns the blade in the
+  light. His cloak, hair and ears move with him.
+- Death: his knees give, he goes down on his face, his cloak settles over him, the blade rings beside him and the light goes out.
+- He is off the warband's rig (`limbJoints.js`); the bestiary's words now tell his cuts apart.
+- Tests: `dark-elves-model` (new, 4 tests); he is in `monster-steps`, `monster-same-view` and the long watch of `weapon-grips`.
+
 ## Checks
 
 - 2026-12-26 00:37, after 21: `snow-yeti-model`, `monster-steps`, `monster-same-view`, `monster-blows`, `limb-joints`,
@@ -111,6 +127,10 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
   `daggers`, `rare-procs`, `pirate-cove`: 340 pass, 0 fail.
 - 2026-12-26 01:47, after 25: `lesser-demon-model`, `demons`: 18 pass, 0 fail; all `monster-*`, `server-anim`, `catalog*`,
   `snow-yeti-model`, `strike*`, `blow*`, `admin-content`, `material-models`: 287 pass, 0 fail.
+
+- 2026-12-26, after 26: `dark-elves-model`, `orc-warband`, `weapon-grips`, `monster-steps`, `monster-same-view`: 109 pass, 0 fail;
+  `monster-blows`, `limb-joints`, `server-anim`, `monster-dice`, `catalog*`, `strike*`, `blow*`, `admin-content`, `daggers`,
+  `orc-warlock`: all pass, 0 fail.
 
 ## Failures and retries
 
@@ -147,7 +167,11 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
   arm's angles (0.02 m off now). Exact test errors: "chase 1.5: its end drags: 144 of 240", "its skin burns as a warning", "gone: 1".
   Root cause: the tests asked for the wrong things (at speed the end trails in the air, the glow is stored in linear light, and
   a body with loot on it stays). Retry: the tests put right. Outcome: all pass.
+- 2026-12-26, Dark Elf Scout, iteration 1. Pictures, then films. What was wrong: his mouth and eyes were lost in the dark of his
+  face, and dead his cloak stood up off him like a board. Root causes: the brows were carved over the eyes and the skin was a
+  ramp too dark; the cloak was sent back to where it hangs on a man who stands. Retry: finer face, brows higher, eyes larger,
+  the cloak let down onto him. Outcome: both read right; all tests pass first time.
 
 ## Release
 
-Not released yet: five more to go.
+Not released yet: four more to go.

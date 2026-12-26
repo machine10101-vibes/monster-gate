@@ -208,7 +208,7 @@ test('solo camp raiders land one blade hit or fire one damaging projectile per a
 });
 
 test('dark raiders use the articulated warband rig and carry their weapons on the right joints', () => {
-  for (const type of ['darkelfscout', 'darkelfrogue', 'darkdwarfcannoneer', 'darkdwarfhunter', 'darkelfmage', 'darkdwarfwarrior']) {
+  for (const type of ['darkelfrogue', 'darkdwarfcannoneer', 'darkdwarfhunter', 'darkelfmage', 'darkdwarfwarrior']) {
     const { root, parts } = new Monster(screen(), type, 10, 10).model;
     for (const side of ['L', 'R']) {
       assert.equal(parts['elbow' + side].parent, parts['arm' + side]);
