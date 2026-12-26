@@ -15,19 +15,19 @@ export const LESSER_U = 0.043;
 const K = 1.95;
 
 const RED = [0x26060a, 0x480b0d, 0x701310, 0x991e14, 0xc13420, 0xdd5a36];
-const PALE = [0x3a0f10, 0x64201a, 0x8f3626, 0xb85638, 0xd97c54, 0xeca27a];
-const BURNT = [0x18070a, 0x2c0b0d, 0x481210, 0x681c15, 0x87301f];
-const SOOT = [0x0a0709, 0x151012, 0x241a1c, 0x382a2b, 0x55413e];
-const HORN = [0x100c0d, 0x211a1a, 0x3a2f2b, 0x5e4e42, 0x8b7861, 0xb8a585];
-const CLAW = [0x0b090a, 0x181416, 0x2c2627, 0x4c4342, 0x7d7068, 0xb3a596];
-const TOOTH = [0x8a744c, 0xc4ad7c, 0xeadcb4, 0xfff8e2];
-const GUM = [0x1c0508, 0x3c0c12, 0x62161c, 0x8a2a2a];
-const IRON = [0x121419, 0x22262e, 0x383e49, 0x565e6a, 0x7f8893, 0xb4bcc2];
+export const PALE = [0x3a0f10, 0x64201a, 0x8f3626, 0xb85638, 0xd97c54, 0xeca27a];
+export const BURNT = [0x18070a, 0x2c0b0d, 0x481210, 0x681c15, 0x87301f];
+export const SOOT = [0x0a0709, 0x151012, 0x241a1c, 0x382a2b, 0x55413e];
+export const HORN = [0x100c0d, 0x211a1a, 0x3a2f2b, 0x5e4e42, 0x8b7861, 0xb8a585];
+export const CLAW = [0x0b090a, 0x181416, 0x2c2627, 0x4c4342, 0x7d7068, 0xb3a596];
+export const TOOTH = [0x8a744c, 0xc4ad7c, 0xeadcb4, 0xfff8e2];
+export const GUM = [0x1c0508, 0x3c0c12, 0x62161c, 0x8a2a2a];
+export const IRON = [0x121419, 0x22262e, 0x383e49, 0x565e6a, 0x7f8893, 0xb4bcc2];
 const RUST = [0x2a150d, 0x4a2414, 0x70391d, 0x94532a];
-const RAG = [0x171210, 0x2a221c, 0x443930, 0x625445, 0x84745f];
-const EMBER = 0xff6a1c | GLOW;
-const HOT = 0xffc25a | GLOW;
-const DIM = 0xc8330e | GLOW;
+export const RAG = [0x171210, 0x2a221c, 0x443930, 0x625445, 0x84745f];
+export const EMBER = 0xff6a1c | GLOW;
+export const HOT = 0xffc25a | GLOW;
+export const DIM = 0xc8330e | GLOW;
 
 /** Where the pieces hang, in units: over the ground for the hips, and from what each hangs on for the rest. */
 export const LESSER = {
@@ -42,7 +42,7 @@ export const LESSER = {
 /* ------------------------------------------------------------ paint ------------------------------------------------------------ */
 
 /** Its hide: `burnt` 0 where it is red to 1 where it is soot; the fire shows where one becomes the other. */
-function hide(q, burnt = 0, more = 0, { pale = 0, fire = 1 } = {}) {
+export function hide(q, burnt = 0, more = 0, { pale = 0, fire = 1, red = RED } = {}) {
   if (q.d > 0) return 0;
   const { x, y, z } = q;
   const s = burnt + (vnoise(x * 0.55, y * 0.5, z * 0.55, 11) - 0.5) * 0.5;
@@ -54,23 +54,23 @@ function hide(q, burnt = 0, more = 0, { pale = 0, fire = 1 } = {}) {
   if (s > 0.62) return toneAt(SOOT, light * 0.92);
   if (s > 0.4) return toneAt(BURNT, light);
   if (pale + (vnoise(x * 0.8, y * 0.7, z * 0.8, 29) - 0.5) * 0.3 > 0.5) return toneAt(PALE, light * 0.94);
-  return toneAt(RED, light);
+  return toneAt(red, light);
 }
 /** Horn, claw and spur: dark at the root and pale at the point, ringed as it grew. */
-const grown = (q, ramp, { rings = 0, from = 0.12, to = 0.8 } = {}) => {
+export const grown = (q, ramp, { rings = 0, from = 0.12, to = 0.8 } = {}) => {
   if (q.d > 0) return 0;
   const at = q.shape.along(q.x, q.y, q.z);
   const ring = rings ? (at * rings) % 1 : 0.5;
   if (rings && at < 0.8 && ring < 0.32 && q.d > -0.16) return 0;
   return toneAt(ramp, clamp01(from + at * (to - from) + q.ny * 0.18 + q.nx * 0.05 - (rings && ring < 0.32 ? 0.12 : 0) + (vnoise(q.x * 1.4, q.y * 1.4, q.z * 1.4, 5) - 0.5) * 0.2));
 };
-const tooth = (q) => (q.d > 0 ? 0 : toneAt(TOOTH, clamp01(0.18 + q.shape.along(q.x, q.y, q.z) * 0.85)));
-const iron = (q, more = 0) => {
+export const tooth = (q) => (q.d > 0 ? 0 : toneAt(TOOTH, clamp01(0.18 + q.shape.along(q.x, q.y, q.z) * 0.85)));
+export const iron = (q, more = 0) => {
   if (q.d > 0) return 0;
   const rust = vnoise(q.x * 1.1, q.y * 1.1, q.z * 1.1, 41);
   return rust > 0.69 ? toneAt(RUST, lit(q, more + 0.06)) : metal(IRON, q, more);
 };
-const rag = (q, more = 0) => toneAt(RAG, clamp01(lit(q, more, { base: 0.46, mottle: 0.1 }) + (vnoise(q.x * 1.4, q.y * 0.3, q.z * 1.4, 7) - 0.5) * 0.34));
+export const rag = (q, more = 0) => toneAt(RAG, clamp01(lit(q, more, { base: 0.46, mottle: 0.1 }) + (vnoise(q.x * 1.4, q.y * 0.3, q.z * 1.4, 7) - 0.5) * 0.34));
 
 /* ------------------------------------------------------------ the body ------------------------------------------------------------ */
 

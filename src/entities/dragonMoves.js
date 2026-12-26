@@ -3,6 +3,7 @@ import { WING_HIGH, WING_OPEN, WING_SHUT, drapeWing, holdWing, wingBetween } fro
 import { blowIn, blowTime, worldBlow } from './blow.js';
 import { strokeAt } from './strokes.js';
 import { dragonStroke } from './dragonBlow.js';
+import { glance as lookAbout } from './beastMoves.js';
 
 /**
  * How the great dragons move: the Darksycle Dragon (src/entities/darksycle.js), Volcanum (src/entities/volcanum.js) and
@@ -16,7 +17,7 @@ import { dragonStroke } from './dragonBlow.js';
  */
 const TAU = Math.PI * 2;
 const U = 0.05;
-const { sin, cos, max, min, abs, PI, atan2, sqrt, hypot } = Math;
+const { sin, cos, max, min, abs, PI, atan2, sqrt, hypot, floor } = Math;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, k) => a + (b - a) * k;
 const smooth = (u) => u * u * (3 - 2 * u);
@@ -99,6 +100,10 @@ export const WAYS = {
   own: {}, fury: 1.25,
   // The stroke for each attack World 1 has a name for, when it has attacks of its own (src/entities/blow.js): { name: stroke }.
   named: null,
+  // His strokes on World 1, when they are not the usual three (src/entities/dragonBlow.js), and `landed(m, kind)` what more the ground feels of one.
+  strokes: null, landed: null,
+  // What he does left alone: [how long, the pose `u` seconds in], one of them or nothing every `every` seconds.
+  habits: null, every: 6,
   // While he breathes on them: laid over the pose.
   pour: () => ({ reach: 0.5, up: -0.1, jaw: 0.75, fold: 0, high: 0.8 }),
   // `wakes(m, game)` what he does the moment he first sees a hunter.
@@ -140,7 +145,7 @@ function fresh(m) {
   const { stand } = m.model.kin.ways;
   const yaw = m.vyaw ?? m.yaw ?? 0;
   return {
-    at: { ...stand }, last: { ...stand }, from: { ...stand }, hang: 0, was: '', landing: 0, phase: 0, beat: 0, flap: 0, go: 0, run: 0, wary: 0, gather: 0, calm: 0,
+    at: { ...stand }, last: { ...stand }, from: { ...stand }, hang: 0, was: '', landing: 0, phase: 0, beat: 0, flap: 0, go: 0, run: 0, wary: 0, gather: 0, calm: 0, mood: 0,
     trail: Array(8).fill(yaw), nod: Array(8).fill(0), feet: BEAT.map(() => ({ x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, u: 1, secs: 0.4, due: -1, hold: 0, set: false })), slope: 0, speed: 0, rate: 0, shape: { ...WING_OPEN },
   };
 }
@@ -296,6 +301,16 @@ export function poseDragon(m, dt, t) {
   P.chZ += -sway * cos(c + 0.5) * 0.05;
   P.lean += go * sin(c * 2) * 0.012 - heave * 0.045;
   P.lift += go * (1 - D.wary) * -cos(c * 2) * 0.03;
+  if (W.habits) {
+    const G = lookAbout(m, t, W.every);
+    const i = floor(G.what * 0.999 * (W.habits.length + 1));
+    const u = G.into * W.every;
+    const idle = !flying && D.wary < 0.05 && go < 0.05 && D.calm > 1 && !(m.hitT > 0);
+    D.habit = idle && i < W.habits.length && u < W.habits[i][0] ? { i, u } : null;
+    D.mood += ((D.habit ? 1 : 0) - D.mood) * ease(7);
+    if (D.habit) D.doing = W.habits[i][1](u);
+    if (D.doing && D.mood > 0.002) for (const n in D.doing) P[n] = lerp(P[n], D.doing[n], D.mood);
+  }
   const hk = m.hitT > 0 ? m.hitT / 0.34 : 0;
   if (hk) {
     P.coil += 0.4 * hk;

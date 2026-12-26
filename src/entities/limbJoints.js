@@ -205,13 +205,13 @@ export function cutLimb(group, y, stops, carry = []) {
 }
 
 /* ------------------------------- the rigs ------------------------------- */
-const PIRATE_RIG = ['corsair', 'drownedpirate', 'gunner', 'firstmate', 'pirateking', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkprince', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'blackrockking', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cyclopsking', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'magmalord', 'hellbrute', 'hellcaller', 'chainwarden', 'pittyrant', 'tombjackal', 'embalmer', 'sunvizier', 'brasssentinel', 'starreader', 'palefootman', 'redhandmaid', ...GREAT_TYPES.filter((t) => GREAT_BOSSES[t].form === 'man'), ...Object.keys(GREAT_MOBS).filter((t) => GREAT_MOBS[t].kind !== 'crawler')];
+const PIRATE_RIG = ['drownedpirate', 'firstmate', 'pirateking', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkprince', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'blackrockking', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cyclopsking', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'magmalord', 'hellbrute', 'hellcaller', 'chainwarden', 'pittyrant', 'tombjackal', 'embalmer', 'sunvizier', 'brasssentinel', 'starreader', 'palefootman', 'redhandmaid', ...GREAT_TYPES.filter((t) => GREAT_BOSSES[t].form === 'man'), ...Object.keys(GREAT_MOBS).filter((t) => GREAT_MOBS[t].kind !== 'crawler')];
 /** Two hands on one haft: the fists hang on the hands themselves and turn with it, so no wrist is cut. */
 const HAFTED = ['springwinder', 'castlehalberd'];
-const ORC_RIG = ['orcscout', 'orcwarrior', 'orcwarlock', 'darkdwarfhunter'];
+const ORC_RIG = ['orcscout', 'orcwarrior', 'orcwarlock'];
 const KNIGHT_RIG = [...THRONE_GUARDS, ...THRONE_LORDS];
 /** Their left hands hold something aimed: the wrist stays firm. */
-const AIMED = new Set(['gunner', 'pirateking', 'darkprince', 'darkdwarfbolt', 'darkdwarfhunter']);
+const AIMED = new Set(['pirateking', 'darkprince', 'darkdwarfbolt']);
 
 /**
  * Where each rig is cut. `ankle`, `wrist` and `knee` are how far down the shin, the forearm or the one-piece leg the
@@ -222,8 +222,6 @@ for (const t of PIRATE_RIG) RIGS[t] = { ankle: 0.74, wrist: 0.62, plant: true };
 for (const t of HAFTED) RIGS[t] = { ankle: 0.74, plant: true };
 for (const t of ORC_RIG) RIGS[t] = { ankle: 0.7, wrist: 0.6, plant: true };
 for (const t of KNIGHT_RIG) RIGS[t] = { ankle: 0.7, plant: true };
-RIGS.yetiking = { ankle: 0.66, plant: true };
-for (const t of ['lavabudgedragon']) RIGS[t] = { knee: 0.36, ankle: 0.5, plant: true };
 RIGS.strawling = { knee: 0.45, ankle: 0.5, plant: true };
 RIGS.stormfledgling = { knee: 0.4, ankle: 0.5 };
 RIGS.varkarn = { ankle: 0.68 };
@@ -232,7 +230,6 @@ RIGS.gloamhound = { ankle: 0.7 };
 RIGS.quagmaw = { ankle: 0.6 };
 RIGS.bogling = { ankle: 0.6 };
 RIGS.grimthresh = { ankle: 0.76 };
-RIGS.grandiose = { ankle: 0.6 };
 export const JOINT_TYPES = Object.keys(RIGS);
 
 /** Every group the rig names, so that a cut never goes through one of them. */

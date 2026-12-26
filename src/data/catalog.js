@@ -704,7 +704,7 @@ export const MONSTERS = [
   },
   {
     id: 'lavabudgedragon', name: 'Lava Budge Dragon', level: 150, temper: 'Furious', style: 'Brawler', habitat: 'The long cave of the Volcano Den, deep inside Cinderfall',
-    desc: 'A Budge Dragon that grew up in the lava: black-red scale, white-hot veins and a belly that smoulders. It bites hard, spits lines of fire when you back off, and flies into a rage when hurt. They crowd the pockets of the long cave that leads to Volcanum, and they do not leave it.',
+    desc: 'One of the Budge brood, hatched in the wrong mountain. The lava it sleeps in has set on its back in black slabs, cracked through with fire; three chimneys of rock smoke between its burnt wings, its leaves are ash with a burning hem, and its belly smoulders like a grate. It goes in low behind the horns of a bull, whips round with the torch at the end of its tail, comes down with all its weight, and coughs up a gout of flame. They crowd the pockets of the long cave that leads to Volcanum, and they do not leave it.',
   },
   {
     id: 'darkelfscout', name: 'Dark Elf Scout', level: 6, temper: 'Cunning', style: 'Melee', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora',
@@ -756,7 +756,7 @@ export const MONSTERS = [
   },
   {
     id: 'giantsnowwolf', name: 'Giant Snow Wolf', level: 150, temper: 'Savage', style: 'Pack Hunter', habitat: 'The long ice cave of the Frozen Throne: take the monster gate at the top of Rimefang Mesa',
-    desc: 'A wolf the size of a horse, white as the cave it guards, with slate-blue on its back and eyes that burn ice-blue. They den in packs in the hollows of the cave and the first to see you howls the rest in. They circle, bite and fall back, and flank anyone who turns to face one. They do not leave the cave.',
+    desc: 'A wolf the size of a horse, white as the cave it guards, with slate-blue on its back, ice grown through its mane and eyes that burn ice-blue. They den in packs in the hollows of the cave and the first to see you howls the rest in. They circle, bite and fall back, and flank anyone who turns to face one. They do not leave the cave.',
   },
   {
     id: 'yetiking', name: 'Ravenous Snow Yeti King', level: 300, temper: 'Sovereign', style: 'Brawler', habitat: 'The Frozen Throne, a giant ice cave reached through the monster gate at the top of Rimefang Mesa',
@@ -837,7 +837,7 @@ export const MONSTERS = [
   },
   {
     id: 'greaterdemon', name: 'Greater Demon', level: 160, temper: 'Wrathful', style: 'Smiter', habitat: 'The Ashen Caldera and Cinderdeep, in the volcanic north of Casindora',
-    desc: 'Half as tall again as a Lesser Demon and far heavier: deep blood-red skin, great black horns that curve out and up, bone spurs through its shoulders and down its spine, the same long fangs and claws, and thicker chain on its shackles. It does not run. It roars and walks you down. In reach it swings both arms up over its head, chains and all, and brings them down together: the ground cracks where its fists and the chains land. It is slow to straighten up afterwards, and that is when to strike.',
+    desc: 'Half as tall again as a Lesser Demon and many times as heavy: a hunched hulk with deep blood-red skin, half of it grown over with black rock that glows in the cracks, and a split down its breast with the fire showing through. Great ringed horns curve up over a brow so heavy you see little but the burning eyes under it, long fangs hang past its chin, and there is a brass ring in its nose. The stumps of its wings are still on its back. It stands on cloven hooves and swings a tail with a knot of rock on the end. Hot runes burn on the shackles at its wrists, and a thick chain drags from each. When it sees you it throws its arms wide and bellows, then walks you down, claws open. In reach it swings both arms up over its head, chains and all, and brings them down together so the ground cracks; it sweeps the chain on either wrist round at the length of its arm; or it lifts a hoof and stamps. It is slow to straighten up afterwards, and that is when to strike.',
   },
   {
     id: 'holyknight', name: 'Holy Knight', level: 11, temper: 'Righteous', style: 'Brawler', habitat: 'The white castle on tile 23, in the volcanic wasteland',

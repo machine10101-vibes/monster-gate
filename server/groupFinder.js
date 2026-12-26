@@ -13,13 +13,16 @@
 import { ProtocolError } from './protocol.js';
 import {
   FINDER_INSTANCES, FINDER_ROLES, FINDER_SIZE, FINDER_SLOTS, LOCK_MS, QUICK_WAIT_MS, READY_MS, ROLES_MS,
-  castRoles, cleanInstances, cleanRoles, finderInstance, matchGroup, seat, seatsAll,
+  castRoles, cleanInstances, cleanRoles, finderInstance, ladder, matchGroup, rolesFor, seat, seatsAll,
 } from '../src/data/groupFinder.js';
 
 /** A hunter alone in the queue whose connection is lost keeps their place this long. */
 const AWAY_MS = 90_000;
 /** The queue is gone through, and the board and the waiting hunters brought up to date, this often. */
 const STEP_MS = 1000;
+/** A free hunter is told of others looking for a group no more often than this, and of the same ones no more often than that. */
+const CALL_GAP_MS = 45_000;
+const CALL_AGAIN_MS = 180_000;
 const refuse = (message, code = 'finder') => { throw new ProtocolError(code, message); };
 const names = (list) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
 
@@ -29,6 +32,7 @@ export function createGroupFinder(hooks) {
   const inside = hooks.inside || (() => false);
   const levelOf = hooks.levelOf || (() => 0);
   const bossOf = hooks.bossOf || (() => null);
+  const taken = hooks.taken || (() => false);
   const random = hooks.random || Math.random;
   /** Every ticket by its id, and the ticket each hunter is on by theirs. */
   const tickets = new Map();
@@ -98,7 +102,7 @@ export function createGroupFinder(hooks) {
       party: ticket.members.map((m) => face(m, { roles: m.roles, you: m.id === id, leader: m.id === ticket.leader })),
     };
     if (ticket.state === 'roles') return { ...base, check_id: ticket.id, expires_in: Math.max(0, ticket.until - now()), span: ROLES_MS };
-    if (ticket.state === 'queued') return { ...base, waited: now() - ticket.queuedAt, paused: !able(ticket), ...outlook(ticket, ahead || lineup()) };
+    if (ticket.state === 'queued') return { ...base, waited: now() - ticket.queuedAt, paused: !able(ticket), told: ticket.told.size, ...outlook(ticket, ahead || lineup()) };
     const offer = proposals.get(ticket.proposal);
     return {
       ...base, proposal_id: offer.id, instance: offer.instance, quick: offer.quick, role: offer.roles[id], expires_in: Math.max(0, offer.until - now()), span: READY_MS,
@@ -155,9 +159,16 @@ export function createGroupFinder(hooks) {
 
   /* ---------- tickets ---------- */
 
+  /** A hunter is off their ticket. Having just left, or just been given a group, they are not called to another at once. */
+  function off(ticket, id) {
+    if (onTicket.get(id) !== ticket) return;
+    onTicket.delete(id);
+    const session = live(id);
+    if (session) session.finderCalledAt = now();
+  }
   function take(ticket) {
     tickets.delete(ticket.id);
-    for (const m of ticket.members) if (onTicket.get(m.id) === ticket) onTicket.delete(m.id);
+    for (const m of ticket.members) off(ticket, m.id);
   }
   /** Take a ticket out of the finder and tell whoever was on it why. */
   function end(ticket, notice, except = []) {
@@ -197,7 +208,7 @@ export function createGroupFinder(hooks) {
     const ticket = {
       id: `fq_${(++seq).toString(36)}`, leader: session.id, instances, full: msg.full === true, partyId: party?.id || null,
       members: ids.map((id) => ({ id, name: live(id).name, roles: id === session.id ? roles : null })),
-      state: 'roles', queuedAt: now(), until: now() + ROLES_MS, proposal: null,
+      state: 'roles', queuedAt: now(), until: now() + ROLES_MS, proposal: null, told: new Set(),
     };
     tickets.set(ticket.id, ticket);
     for (const id of ids) onTicket.set(id, ticket);
@@ -265,7 +276,7 @@ export function createGroupFinder(hooks) {
     const rest = here.length ? here : members.filter((m) => live(m.id));
     const gone = members.filter((m) => !rest.includes(m));
     if (!rest.length || (!here.length && rest.length > 1)) return end(ticket, 'Your party broke up, so you left the queue.'), false;
-    for (const m of gone) onTicket.delete(m.id);
+    for (const m of gone) off(ticket, m.id);
     ticket.members = rest;
     ticket.partyId = party?.id || null;
     if (!rest.includes(memberOf(ticket, ticket.leader))) ticket.leader = party?.leader || rest[0].id;
@@ -365,6 +376,91 @@ export function createGroupFinder(hooks) {
     return party?.id === t.partyId && party.members.length === t.members.length && party.members.every((p) => memberOf(t, p.id));
   };
 
+  /* ---------- calls ---------- */
+
+  /** Kept only while one step's calls are made: the guild master may move an instance's level at any time. */
+  const reaches = new Map();
+  /** The instances within reach of a level: nobody is called to a den that would only kill them. */
+  function reach(level) {
+    if (!reaches.has(level)) reaches.set(level, new Map(ladder(level).filter((i) => i.suits).map((i) => [i.id, i.level])));
+    return reaches.get(level);
+  }
+  /**
+   * The groups that want more hunters, longest waiting first: { ticket, full, at: Map(instance -> who is waiting) }.
+   * A quick group that is about to leave as it is wants nobody.
+   */
+  function wanting() {
+    const { line, soon } = lineup();
+    const leaving = new Set(soon.flatMap((g) => g.tickets));
+    const free = line.filter((t) => !leaving.has(t)).sort((a, b) => a.queuedAt - b.queuedAt);
+    return free.map((ticket) => ({
+      ticket, full: ticket.full,
+      at: new Map(ticket.instances.map((id) => {
+        const members = [...ticket.members];
+        if (ticket.full) {
+          for (const t of free) if (t !== ticket && t.instances.includes(id) && !apart(t, ticket) && seatsAll([...members, ...t.members])) members.push(...t.members);
+        }
+        return [id, members];
+      })),
+    }));
+  }
+  /** Whether a hunter, with their party if they lead one, could join a group that is waiting; and what to tell them. */
+  function offerTo(session, { ticket, full, at }, mates) {
+    const within = reach(levelOf(session));
+    const own = { members: [session, ...mates].map((s) => ({ id: s.id, roles: rolesFor(s.classId) })) };
+    const rest = own.members.slice(1);
+    const rank = (id) => (bossOf(finderInstance(id))?.up === false ? 0 : 1000) + within.get(id);
+    const open = [...at].filter(([id, members]) => within.has(id) && members.length + own.members.length <= FINDER_SIZE && !apart(own, { members }))
+      .map(([id, members]) => ({ id, members, roles: own.members[0].roles.filter((r) => !full || seatsAll([...members, { id: session.id, roles: [r] }, ...rest])) }))
+      .filter((o) => o.roles.length)
+      .sort((a, b) => b.members.length - a.members.length || rank(b.id) - rank(a.id));
+    if (!open.length) return null;
+    const [{ members, roles }] = open;
+    // A full group is made for one instance, so that is the one to join them for.
+    return { members, call: { call_id: ticket.id, instances: full ? [open[0].id] : open.map((o) => o.id), full, waiting: members.length, needed: FINDER_SIZE - members.length, roles, party: mates.length > 0 } };
+  }
+  /**
+   * Tell hunters who are free, and have not the finder open before them, of a group they could join. Nobody is named:
+   * who it is comes out once all have agreed to go.
+   */
+  function callOut() {
+    const t = now();
+    const all = hooks.everyone?.() || [];
+    for (const s of all) {
+      // What they were told of has gone, or found its hunters.
+      if (!s.finderCall || tickets.get(s.finderCall)?.state === 'queued') continue;
+      if (!s.gone) send(s, 'finder_call', { call_id: s.finderCall, over: true });
+      s.finderCall = null;
+    }
+    if (!waiting().length) return;
+    let open = null;
+    reaches.clear();
+    for (const s of all) {
+      if (s.gone || s.guest || !s.userId || s.finderMute || s.finderWatch || ticketOf(s.id) || s.hp <= 0 || busy(s) || taken(s) || lockLeft(s) || t - (s.finderCalledAt ?? -CALL_GAP_MS) < CALL_GAP_MS) continue;
+      const party = partyOf(s.id);
+      if (party && party.leader !== s.id) continue;
+      const mates = (party?.members || []).filter((m) => m.id !== s.id).map((m) => live(m.id));
+      if (mates.some((m) => !m || ticketOf(m.id) || lockLeft(m))) continue;
+      open ||= wanting();
+      const told = (s.finderTold ||= new Map());
+      for (const group of open) {
+        // By the hunter and not the ticket, or leaving the queue and joining it again would call everybody out anew.
+        const by = keyOf(live(group.ticket.leader));
+        if (t - (told.get(by) ?? -CALL_AGAIN_MS) < CALL_AGAIN_MS) continue;
+        const offer = offerTo(s, group, mates);
+        if (!offer) continue;
+        for (const [key, at] of told) if (t - at >= CALL_AGAIN_MS) told.delete(key);
+        // Two who wait for the same group are one call, not two.
+        for (const m of offer.members) told.set(keyOf(live(m.id)), t);
+        s.finderCalledAt = t;
+        s.finderCall = group.ticket.id;
+        group.ticket.told.add(keyOf(s));
+        send(s, 'finder_call', offer.call);
+        break;
+      }
+    }
+  }
+
   /** Tell the hunters who wait how things stand, when that has changed. */
   function refresh() {
     const all = waiting();
@@ -396,10 +492,9 @@ export function createGroupFinder(hooks) {
       if (ticket.state === 'ready' || !tickets.has(ticket.id) || !reconcile(ticket)) continue;
       if (ticket.state === 'roles' && ticket.until <= t) end(ticket, `${names(ticket.members.filter((m) => !m.roles).map((m) => m.name))} did not choose a role in time.`);
     }
-    if (tickets.size) {
-      fill();
-      refresh();
-    }
+    if (tickets.size) fill();
+    callOut();
+    if (tickets.size) refresh();
     const watchers = (hooks.everyone?.() || []).filter((s) => s.finderWatch);
     if (watchers.length) {
       const { rows, ...rest } = boardOf();
@@ -418,6 +513,7 @@ export function createGroupFinder(hooks) {
       else if (msg.type === 'finder_confirm') confirm(session, msg.proposal_id, msg.accept === true);
       else if (msg.type === 'finder_cancel') cancel(session);
       else if (msg.type === 'finder_watch') watch(session, msg.on);
+      else if (msg.type === 'finder_calls') session.finderMute = msg.on === false;
     },
   };
 }

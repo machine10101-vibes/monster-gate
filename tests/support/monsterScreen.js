@@ -85,7 +85,11 @@ export function screen(type, seed) {
 
 export const joints = (m) => {
   const out = [];
-  m.obj.traverse((o) => out.push(o.rotation.x, o.rotation.y, o.rotation.z, o.position.x, o.position.y, o.position.z));
+  m.obj.traverse((o) => {
+    out.push(o.rotation.x, o.rotation.y, o.rotation.z, o.position.x, o.position.y, o.position.z);
+    // Feathers, each laid where it is.
+    if (o.isInstancedMesh) out.push(...o.instanceMatrix.array);
+  });
   return out;
 };
 

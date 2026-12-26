@@ -60,7 +60,6 @@ test('the Ravenous Snow Yeti has a body of its own: lighter than the King, drawn
   assert.deepEqual(y.parts.strikers.map((s) => s.kind), ['claw', 'claw']);
   assert.ok(meshes(y.parts.head).some((m) => m.material.isMeshBasicMaterial), 'lit eyes');
   assert.ok(!JOINT_TYPES.includes('snowyeti'), 'its wrists and ankles are its own');
-  assert.ok(JOINT_TYPES.includes('yetiking'));
   // Its hind feet are on the ground, and its arms are nearly long enough to be.
   y.root.updateMatrixWorld(true);
   y.walk.legs.forEach((L, i) => {

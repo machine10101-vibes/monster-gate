@@ -24,12 +24,20 @@ function extent(group) {
   return box;
 }
 
+/** The colours of a mesh's vertices, as light; armour keeps them as they were painted. */
+function coloursOf(o) {
+  const c = o.isMesh && o.geometry.attributes.color;
+  if (!c || !(c.array instanceof Uint8Array)) return c;
+  const light = (v) => (v < 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  return { count: c.count, getX: (i) => light(c.getX(i)), getY: (i) => light(c.getY(i)), getZ: (i) => light(c.getZ(i)) };
+}
+
 /** The linear colour a mesh vertex would have for this sRGB colour, for finding a colour on a model. */
 function countColour(group, hex, near = 0.02) {
   const want = new THREE.Color(hex);
   let n = 0;
   group.traverse((o) => {
-    const c = o.isMesh && o.geometry.attributes.color;
+    const c = coloursOf(o);
     if (!c) return;
     for (let i = 0; i < c.count; i += 4) if (Math.abs(c.getX(i) - want.r) + Math.abs(c.getY(i) - want.g) + Math.abs(c.getZ(i) - want.b) < near) n++;
   });
@@ -139,7 +147,7 @@ test('a cuff just over the elbow goes with the gauntlet it finishes', () => {
   const white = (g) => {
     let n = 0;
     g.traverse((o) => {
-      const c = o.isMesh && !o.userData.trophy && o.geometry.attributes.color;
+      const c = !o.userData.trophy && coloursOf(o);
       if (c) for (let i = 0; i < c.count; i++) if (Math.min(c.getX(i), c.getY(i), c.getZ(i)) > 0.6) n++;
     });
     return n;
@@ -151,7 +159,7 @@ test('a set that paints no belt is worn with the brown belt the class wears', ()
   const brown = (g) => {
     let n = 0;
     g.traverse((o) => {
-      const c = o.isMesh && o.geometry.attributes.color;
+      const c = coloursOf(o);
       const p = c && o.geometry.attributes.position;
       if (c) for (let i = 0; i < c.count; i++) if (p.getY(i) > 0.01 && p.getY(i) < 0.07 && c.getX(i) < 0.05 && c.getX(i) > c.getZ(i) * 1.4) n++;
     });
@@ -170,7 +178,7 @@ test('a hat is worn over hair, and none of it comes out above the brim', () => {
     let all = -1;
     hatted.updateMatrixWorld(true);
     hatted.traverse((o) => {
-      const c = o.isMesh && o.geometry.attributes.color;
+      const c = coloursOf(o);
       if (!c) return;
       const p = o.geometry.attributes.position;
       for (let i = 0; i < c.count; i++) {
@@ -189,7 +197,7 @@ test('a fur cap comes down to the hairline at the back, and starter sets keep th
   const behind = (head) => {
     let n = 0;
     head.traverse((o) => {
-      const c = o.isMesh && o.geometry.attributes.color;
+      const c = coloursOf(o);
       if (!c) return;
       const p = o.geometry.attributes.position;
       const d = o.geometry.attributes.normal;
@@ -203,7 +211,7 @@ test('a fur cap comes down to the hairline at the back, and starter sets keep th
   const green = (id) => {
     let n = 0;
     wearing({ chest: id }, { kit: 'ranger', parts: ['torso'] }).upper.traverse((o) => {
-      const c = o.isMesh && o.geometry.attributes.color;
+      const c = coloursOf(o);
       if (c) for (let i = 0; i < c.count; i++) if (c.getY(i) > c.getX(i) * 1.5 && c.getY(i) > c.getZ(i) * 1.3) n++;
     });
     return n;

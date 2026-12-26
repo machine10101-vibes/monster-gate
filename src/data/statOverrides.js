@@ -1,4 +1,4 @@
-import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MONSTERS } from './catalog.js';
+import { DROPS, GEAR, GEAR_DROPS, MATERIALS, MONSTERS, SETS } from './catalog.js';
 import { BUILT_IN_XP_TABLE, FISH, GOODS, ROCKS, SMELTS, TREES, setSkillXpTable } from './gathering.js';
 import { SKILL_RATES, refreshMonsterLevels } from './combatStats.js';
 import { METALS } from './metals.js';
@@ -10,7 +10,8 @@ import { craftSkillLabel } from './bowyer.js';
 import { reqText } from './gearReq.js';
 import { ITEMS } from './items.js';
 import { STOCK_IDS } from './market.js';
-import { setInstanceLevels } from './instances.js';
+import { instanceOfMonster, instanceRatio, setInstanceLevels } from './instances.js';
+import { gearInstance, scaleGear, scaleSet } from './instanceGear.js';
 
 /**
  * The guild master's balance overrides, applied over the built-in numbers. The game, the World 1 server and
@@ -185,6 +186,25 @@ function applyBound(bound) {
   }
 }
 
+/** The gear of every instance the guild master moved, and its full sets, at that instance's level (src/data/instanceGear.js). */
+function moveInstanceGear() {
+  // Worked out for all of them before anything changes, from the built-in numbers.
+  const moved = (list, instanceOf, scale) => list.flatMap((thing) => {
+    const inst = instanceOf(thing);
+    const ratio = inst ? instanceRatio(inst) : 1;
+    return ratio === 1 ? [] : [[thing, scale(thing, ratio)]];
+  });
+  const gear = moved(GEAR, gearInstance, scaleGear);
+  const sets = moved(SETS, (s) => instanceOfMonster(s.monster), scaleSet);
+  for (const [g, { dmg, def, bonus }] of gear) {
+    if (dmg != null) setProp(g.item, 'dmg', dmg);
+    if (def != null) setProp(g, 'def', def);
+    if (bonus) setProp(g, 'bonus', bonus);
+    if (Array.isArray(g.stats)) setProp(g, 'stats', g.stats.map(([label, value]) => [label, { Damage: dmg, Defense: def }[label] ?? value]));
+  }
+  for (const [s, next] of sets) for (const [key, value] of Object.entries(next)) setProp(s, key, value);
+}
+
 /** Apply a document (sanitized again here, so a hand-edited row cannot break anything). Returns how many values changed. */
 export function applyStatOverrides(raw, { defs = null, stats = null, version: v = 0 } = {}) {
   revertAll();
@@ -211,6 +231,10 @@ export function applyStatOverrides(raw, { defs = null, stats = null, version: v 
       setProp(defs[id], 'gold', [min, max]);
     }
   }
+  // Then each instance's level, from its boss's level just set. A piece's own numbers in the Balance tab win over it.
+  refreshMonsterLevels();
+  setInstanceLevels(sanitizeStatOverrides(raw).instances);
+  moveInstanceGear();
   for (const [id, row] of Object.entries(doc.gear)) {
     const g = GEAR.find((entry) => entry.id === id);
     if (!g) continue;
@@ -256,9 +280,7 @@ export function applyStatOverrides(raw, { defs = null, stats = null, version: v 
     }
   }
   applyBound(sanitizeStatOverrides(raw).bound);
-  setInstanceLevels(sanitizeStatOverrides(raw).instances);
   rate = cleanXpRate(raw?.xpRate);
-  refreshMonsterLevels();
   version = Number(v) || 0;
   appliedCount = countStatOverrides(sanitizeStatOverrides(raw));
   return appliedCount;

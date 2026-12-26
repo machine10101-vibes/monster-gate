@@ -113,12 +113,20 @@ for (const suit of GRAND_SUITS) {
         if (!o.isMesh) return;
         const at = o.geometry.attributes.position;
         const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
-        for (let i = 0; i < at.count; i++) {
-          spot.fromBufferAttribute(at, i).applyMatrix4(m).divideScalar(U);
-          const row = (rows[`${Math.round(spot.y / 2)},${Math.floor((Math.atan2(spot.z, spot.x) / Math.PI + 1) * 8) % 16}`] ||= { sleeve: 0, bracer: 0 });
-          const of = piece.userData.trophy ? 'bracer' : 'sleeve';
-          row[of] = Math.max(row[of], Math.hypot(spot.x, spot.z));
-        }
+        const corners = [];
+        for (let i = 0; i < at.count; i++) corners.push(new THREE.Vector3().fromBufferAttribute(at, i).applyMatrix4(m).divideScalar(U));
+        const { array: index } = o.geometry.index;
+        // Along the sides of every face, not only at its corners: a flat stretch of plate is one long face.
+        const mark = (a, b) => {
+          const steps = Math.max(1, Math.ceil(a.distanceTo(b)));
+          for (let k = 0; k < steps; k++) {
+            spot.lerpVectors(a, b, k / steps);
+            const row = (rows[`${Math.round(spot.y / 2)},${Math.floor((Math.atan2(spot.z, spot.x) / Math.PI + 1) * 8) % 16}`] ||= { sleeve: 0, bracer: 0 });
+            const of = piece.userData.trophy ? 'bracer' : 'sleeve';
+            row[of] = Math.max(row[of], Math.hypot(spot.x, spot.z));
+          }
+        };
+        for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) mark(corners[index[i + k]], corners[index[i + (k + 1) % 3]]);
       });
     }
     const both = Object.values(rows).filter((r) => r.sleeve && r.bracer);

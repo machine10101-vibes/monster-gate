@@ -1,9 +1,11 @@
 import { hash3 } from '../engine/voxel.js';
 import { pelt, curvedClaw } from './materialsJungle.js';
-import { WOLF } from './wolfModel.js';
 import { smooth2 } from './beastKit.js';
 
 /** Catalog, bag and Exchange models for the hides and parts of the forest's beasts and the farms': wolf, bear, cow and boar. */
+
+/** The Timberfang Wolf's coat and teeth. */
+const WOLF = { cream: 0xe8dfcf, creamLo: 0xc8bca8, grey: 0x8c8780, greyHi: 0xaaa399, greyLo: 0x6c6862, saddle: 0x34322f, saddleHi: 0x4d4a45, tawny: 0xa8875e, tooth: 0xf2ead6 };
 
 /** The Grizzly Bear's browns, dark to sun-bleached, and its claws. */
 export const BEAR = { dark: 0x271a11, lo: 0x3c2a1b, coat: 0x574029, mid: 0x6c5134, hi: 0x866845, tip: 0xb89a6c, claw: 0xc9bb9c, clawHi: 0xe6dcc2, clawLo: 0x6f5f4a };

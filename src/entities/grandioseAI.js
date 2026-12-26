@@ -1,11 +1,15 @@
+import * as THREE from 'three';
 import { clamp } from '../engine/voxel.js';
-import { bendWing } from './dragonWing.js';
+import { monsterVoice } from '../net/hunterSound.js';
 import { turn, angDiff } from './beastMove.js';
 import { TIDE_DEN, inGrandiosePool, onTideGround } from '../data/tideDen.js';
 import { buildGrandiose } from './grandioseModel.js';
+import { GRAND_U } from './grandioseForm.js';
+import { RIDE, humps, mouthOf, poseSerpent, serpent } from './grandioseMoves.js';
+import { monsterEvents } from './monsterDice.js';
 import { GRAND } from './grandiosePalette.js';
 import { geyser as column, scatter, spray, wave as breaker } from './impactFx.js';
-import { blowTime, keysAt, worldBlow } from './blow.js';
+import { blowTime, strokeOf, worldBlow } from './blow.js';
 
 /**
  * Grandiose, the water dragon of the Drowned Grotto. He is huge (TIDE_DEN.scale times his model, some 26 cells
@@ -45,7 +49,7 @@ export const FX = {
     accelFn: (m) => (FAST.has(m.state) ? 7 : 3.5),
     knock: 0,
     stun: 0,
-    plateY: 8.8,
+    plateY: 10.4,
     deathDur: 3,
     heavy: true,
     rage: 0.5,
@@ -68,6 +72,7 @@ export const holdsWarn = (m) => WIND.has(m.state);
 const PF = TIDE_DEN.platform;
 const enraged = (m) => m.hp < m.maxHp * 0.5;
 const desperate = (m) => m.hp < m.maxHp * 0.25;
+const { min } = Math;
 const scaleOf = (m) => m.baseScale || 1;
 const mouth = (m) => {
   const s = scaleOf(m);
@@ -654,109 +659,201 @@ export function think(m, dt, c) {
 /** The poses here keep the blow's own time on World 1 (src/entities/blow.js). */
 export const LEAD = 0;
 
-/**
- * World 1's bite: he heaves up out of the water with the jaws wide, hangs there, and throws his whole front down on
- * the hunter, the mouth shutting as it lands and the pool going up round him. Keys as in keysAt (src/entities/blow.js).
- */
-const REST = { rear: 0, neck: 0, jaw: 0.05, roll: 0 };
-const BITE = [
-  [-0.55, REST], [-0.24, { rear: 1.7, neck: -0.55, jaw: 0.8, roll: 0.16 }, 'out'], [-0.12, { rear: 1.8, neck: -0.62, jaw: 0.95, roll: 0.18 }, 'lin'],
-  [0, { rear: -0.35, neck: 0.42, jaw: 0.12, roll: -0.05 }, 'in'], [0.09, { rear: -0.6, neck: 0.3, jaw: 0, roll: -0.08 }, 'out'], [0.6, REST],
-];
+/** His strokes on World 1, which gives him one plain attack: which it is comes from the dice every screen shares. */
+export const STROKES = ['bite', 'reap', 'slam', 'spout'];
 
-function worldBite(m) {
-  const b = m.serverAuthoritative && !m.dead ? worldBlow(m) : null;
-  const s = b ? blowTime(m) : null;
-  if (s === null) return null;
-  const [from, to, k] = keysAt(BITE, s, b.wind);
-  const pose = Object.fromEntries(Object.keys(REST).map((key) => [key, from[key] + (to[key] - from[key]) * k]));
-  if (s >= 0 && !b.splash) {
-    b.splash = true;
-    try {
-      const g = m.game;
-      const bs = scaleOf(m);
-      const [fx, fz] = [Math.sin(m.yaw), Math.cos(m.yaw)];
-      const sea = { color: GRAND.water, foam: GRAND.foam };
-      for (const side of [-1, 1]) column(g, m.x + fx * 1.6 * bs + fz * side * 0.9 * bs, TIDE_DEN.water, m.z + fz * 1.6 * bs - fx * side * 0.9 * bs, 1.3 * bs, { ...sea, tall: 0.85 });
-      for (const off of [-0.5, 0, 0.5]) breaker(g, m.x, TIDE_DEN.water, m.z, m.yaw + off, 2.2 * bs, 4.6 * bs, { ...sea, w: 1.6 * bs, secs: 0.2, tall: 0.8 });
-    } catch { /* node tests stub fx */ }
+/** What he is in the middle of: { name, s: seconds from the moment it lands, wind }, or null. */
+export function actOf(m) {
+  const c = m.special;
+  if (c && !c.broken) return { name: c.sp.name, s: c.s, wind: c.wind };
+  if (worldBlow(m)) return { name: STROKES[strokeOf(m, STROKES.length)], s: blowTime(m), wind: m.blow.wind };
+  // On the tour of his grotto each attack is a run of states of its own.
+  const [st, t] = [m.state, m.t];
+  const wind = (name, was = `${name}wind`) => ({ name, s: min(-1e-3, t - DUR[was]), wind: DUR[was] });
+  switch (st) {
+    case 'bitewind': case 'bite2wind': return wind('bite', st);
+    case 'jetwind': case 'breathwind': return wind('spout', st);
+    case 'slamwind': case 'wavewind': return wind('slam', st);
+    case 'breachwind': return { ...wind('tidalbreach', st), wind: DUR.breachwind };
+    case 'geowind': case 'spoutwind': return wind('roar', st);
+    case 'bite': case 'slam': return { name: st, s: t, wind: 0.55 };
+    case 'wave': return { name: 'slam', s: t, wind: 0.55 };
+    // Held for as long as it pours out of him.
+    case 'jet': case 'breath': return { name: 'spout', s: min(t, 0.2), wind: 0.55 };
+    case 'breach': return { name: 'tidalbreach', s: t + 0.2, wind: 0.55 };
+    case 'roar': return { name: 'roar', s: t - 0.3, wind: 0.4 };
+    default: return null;
   }
-  return pose;
 }
 
-/** Swim undulation, wing-fin beats, rearing out of the water, diving under it and the open jaw. */
+/** How long he draws himself in before he roars, and how long the roar is. */
+const ROAR = [0.4, 1.5];
+
 export function animate(m, dt, ctx) {
-  const p = m.model.parts;
-  const { t, spd } = ctx;
-  const st = m.state;
-  const swim = Math.min(1, spd / 4) * 0.7 + 0.3;
-  m.swimC = (m.swimC || 0) + dt * (1.4 + spd * 0.8);
-  const c = m.swimC;
-  const bite = worldBite(m);
-  if (bite) m.rear = bite.rear;
-  else if (m.serverAuthoritative) m.rear = 0;
-  const rear = m.rear || 0;
-  const lift = Math.max(0, rear);
-  const lk = bite ? Math.min(1, dt * 40) : Math.min(1, dt * 10);
-  // A travelling wave down the body, growing toward the tail; turning bends the whole body into the turn.
-  const bend = clamp(m.yawRate || 0, -2, 2) * 0.05;
-  p.segs.forEach((s, i) => {
-    const want = Math.sin(c - i * 0.62) * (0.07 + i * 0.016) * swim - bend;
-    s.rotation.y += (want - s.rotation.y) * lk;
-    // Rearing: the front segments tip up, the rest stay flat in the water; a slam drives them down past flat.
-    const rx = i === 0 ? -0.5 * rear : i === 1 ? 0.28 * lift : i === 2 ? 0.16 * lift : 0;
-    // Swimming fast, the body rolls up and down through the surface as well.
-    const roll = Math.sin(c * 0.9 - i * 0.8) * 0.05 * swim * (1 - Math.min(1, lift));
-    s.rotation.x += (rx + roll - s.rotation.x) * lk;
-  });
-  p.fluke.rotation.y = Math.sin(c - 6.5) * 0.45 * swim;
-  const beatRate = st === 'surge' || st === 'under' ? 7 : 4.2;
-  p.wings.forEach(([l, r], i) => {
-    const ph = t * beatRate - i * 0.7;
-    const beat = 0.12 + Math.sin(ph) * (0.36 + lift * 0.25);
-    l.rotation.z = beat;
-    r.rotation.z = -beat;
-    p.wingJoints[i].forEach((joints, q) => bendWing(joints, q ? -1 : 1, { ph, beat: 1, fold: st === 'under' ? 0.4 : 0.12 }, lk));
-  });
-  p.legs.forEach((leg, i) => {
-    leg.rotation.x = Math.sin(c * 1.2 + (i % 2) * Math.PI) * 0.35;
-  });
-  const jaw = bite ? bite.jaw : st === 'bitewind' || st === 'bite2wind' ? 0.75 * Math.min(1, m.t / 0.3)
-    : st === 'bite' ? 0.05
-    : st === 'jet' || st === 'jetwind' || st === 'breath' ? 0.6
-    : st === 'breathwind' ? 0.35 * Math.min(1, m.t / 0.6)
-    : st === 'roar' || st === 'slamwind' || st === 'breach' ? 0.7
-    : st === 'wavewind' || st === 'spoutwind' ? 0.45 : 0.05 + Math.sin(t * 1.3) * 0.04;
-  p.jaw.rotation.x += (jaw - p.jaw.rotation.x) * Math.min(1, dt * (bite ? 45 : 16));
-  const neck = bite ? bite.neck : st === 'bite' ? 0.45 : st === 'bitewind' || st === 'bite2wind' ? -0.25 : st === 'jet' || st === 'breath' ? 0.15 : st === 'slam' ? 0.5 : st === 'roar' ? -0.35 : 0;
-  p.neck.rotation.x += (neck - p.neck.rotation.x) * Math.min(1, dt * (bite ? 40 : 12));
-  p.head.rotation.y = (ctx.lookSm || 0) * 0.5 + (st === 'roar' ? Math.sin(t * 9) * 0.12 : 0);
-  if (st && WIND.has(st)) m.model.mat.emissive.setRGB(0.02, 0.12 + Math.sin(t * 22) * 0.06, 0.18);
-  else if (m.raged) m.model.mat.emissive.setRGB(0.01, 0.04 + Math.sin(t * 3) * 0.02, 0.07);
-  else m.model.mat.emissive.setRGB(0, 0, 0);
-  // Sit low in the water: the body line rides at the surface, bobbing, rises when he rears, and sinks out of
-  // sight when he dives.
+  const { t, hk = 0, lookSm = 0 } = ctx;
+  const D = serpent(m);
+  const st = m.state || 'idle';
+  let act = actOf(m);
+  // He roars as he catches sight of someone, and at the roof of the cave when he is half dead.
+  const half = m.hp < m.maxHp * 0.5;
+  const sees = D.was !== st && st === 'chase' && /^(idle|wander)$/.test(D.was || '');
+  if (!act && D.cry == null && m.serverAuthoritative && (sees || (half && !D.half))) {
+    D.cry = -ROAR[0];
+    roarSound(m);
+  }
+  if (!act || !half) D.half = half;
+  D.was = st;
+  if (D.cry != null && ((D.cry += dt) > ROAR[1] || act)) D.cry = null;
+  if (D.cry != null) act = { name: 'roar', s: D.cry, wind: ROAR[0] };
+  if (act && (D.s == null || act.s < D.s - 0.2)) D.whole = act.s < -0.2;
+  if (act && D.s < 0 && act.s >= 0 && D.whole && worldBlow(m) && !m.special) landed(m, act.name);
+  D.s = act ? act.s : null;
+  poseSerpent(m, dt, { t, look: lookSm, act, hk });
+
+  /* The light in him: it breathes, runs brighter as he gathers a blow, and brighter yet when he is hurt. */
+  const [lamps] = m.model.parts.glowMats;
+  const gather = act && act.s < 0.1 ? clamp(1 + act.s / act.wind, 0, 1) : 0;
+  D.hot += ((act?.name === 'roar' && act.s > 0 && act.s < 0.9 ? 1 : gather) - D.hot) * min(1, dt * 9);
+  lamps.color.setScalar(0.72 + 0.12 * D.breath + (m.raged || half ? 0.14 : 0) + D.hot * (0.42 + 0.07 * Math.sin(t * 27)));
+  m.model.parts.mats[1].userData.glow.value = 0.22 + 0.04 * D.breath + D.hot * 0.3;
+  if (m.game && !m.dead) wet(m, D, act);
+  // His back rides in the water, sinks as he dives, and hides when he is under.
   const bs = scaleOf(m);
-  const surface = TIDE_DEN.water - 0.25 * bs - m.y;
-  const sub = m.sub || 0;
-  return { rootY: surface + Math.sin(t * 1.4) * 0.12 * bs + lift * 0.6 * bs - sub * 3.2 * bs, rootX: 0, spin: bite ? bite.roll : 0 };
+  const surface = (TIDE_DEN.water - (m.y || 0)) / bs - RIDE.water * GRAND_U;
+  D.sub = m.sub || 0;
+  return { rootY: surface - D.sub * 3.4, rootX: 0, level: true };
+}
+
+/** What a blow of his does to the water and the stone: once, as it lands. */
+function landed(m, name) {
+  try {
+    const g = m.game;
+    const bs = scaleOf(m);
+    const [fx, fz] = [Math.sin(m.yaw), Math.cos(m.yaw)];
+    const sea = { color: GRAND.water, foam: GRAND.foam };
+    const at = (ahead, side = 0) => [m.x + fx * ahead + fz * side, m.z + fz * ahead - fx * side];
+    if (name === 'slam') {
+      for (const side of [-1, 1]) {
+        const [x, z] = at(2.2 * bs, side * 1.5 * bs);
+        column(g, x, TIDE_DEN.water, z, 1.5 * bs, { ...sea, tall: 1.1 });
+      }
+      for (const off of [-0.7, -0.35, 0, 0.35, 0.7]) breaker(g, m.x, TIDE_DEN.water, m.z, m.yaw + off, 1.8 * bs, 4.8 * bs, { ...sea, w: 1.6 * bs, secs: 0.22, tall: off ? 0.8 : 1.2 });
+      const [x, z] = at(3.6 * bs);
+      g.vfx?.ring?.(x, TIDE_DEN.floor + 0.05, z, { color: GRAND.foam, r0: 0.6, r1: 4.6, life: 0.5, thick: 0.2, gain: 0.7 });
+      g.shake?.(0.5);
+      g.audio?.tone?.(42, 0.6, 'square', 0.14, -14);
+    } else if (name === 'bite') {
+      for (const side of [-1, 1]) {
+        const [x, z] = at(1.4 * bs, side * 0.8 * bs);
+        column(g, x, TIDE_DEN.water, z, 0.9 * bs, { ...sea, tall: 0.55 });
+      }
+      const o = mouthOf(m, _v);
+      spray(g, o.x, o.y, o.z, GRAND.foam, 16, 4, 0.1, 0.5);
+      g.audio?.tone?.(150, 0.16, 'square', 0.12, -80);
+    } else if (name === 'reap') {
+      for (const off of [0.8, 0.4, 0, -0.4, -0.8]) breaker(g, m.x, TIDE_DEN.water, m.z, m.yaw + off, 2.4 * bs, 4.2 * bs, { ...sea, w: 1.3 * bs, secs: 0.16 + (0.8 - off) * 0.06, tall: 0.6 });
+      g.audio?.tone?.(110, 0.35, 'sawtooth', 0.1, -60);
+    } else if (name === 'spout') {
+      const [x, z] = at(9);
+      column(g, x, TIDE_DEN.floor, z, 1.8, { ...sea, tall: 0.6 });
+      scatter(g, x, TIDE_DEN.floor + 0.3, z, GRAND.foam, 22, 6, 0.12, 0.6, 12, 3);
+      g.shake?.(0.16);
+      g.audio?.tone?.(320, 0.6, 'sawtooth', 0.08, -220);
+    }
+  } catch { /* node tests stub fx */ }
+}
+
+function roarSound(m) {
+  try {
+    const v = monsterVoice(m.game, m);
+    v.tone(58, 1.5, 'sawtooth', 0.1, -12);
+    v.tone(87, 1.2, 'sawtooth', 0.07, 30);
+    v.tone(236, 1.1, 'sine', 0.05, 90);
+  } catch { /* node tests stub audio */ }
+}
+
+const _v = new THREE.Vector3();
+const crests = [];
+/** The water on him and round him: foam where his back breaks the surface, drops off his chin, mist from his nostrils, and what he spouts. */
+function wet(m, D, act) {
+  const { fx } = m.game;
+  if (!fx?.emit) return;
+  const { parts: p } = m.model;
+  const bs = scaleOf(m);
+  const sea = TIDE_DEN.water + 0.06;
+  const up = m.sub > 0.3;
+  const WATERS = [GRAND.foam, GRAND.water, GRAND.silver];
+  humps(m, crests);
+  for (const { R } of monsterEvents(m, 'wake', 10 + 26 * D.go, !up)) {
+    // Only where a part of him is half in and half out.
+    const i = (R() * crests.length) | 0;
+    const [x, z, out] = crests[i];
+    if (out < 0.5 || out > 9) continue;
+    const side = R() < 0.5 ? -1 : 1;
+    m.model.root.localToWorld(_v.set(x + side * 6.5 * GRAND_U, 0, z + (R() - 0.5) * 8 * GRAND_U));
+    fx.emit(_v.x, sea, _v.z, (R() - 0.5) * 1.4, 0.5 + R() * 1.1 * (0.4 + D.go), (R() - 0.5) * 1.4, WATERS[(R() * 3) | 0], 0.05 * bs, 0.6, 5);
+  }
+  for (const { R } of monsterEvents(m, 'drip', act ? 16 : 6, !up)) {
+    p.jaw.localToWorld(_v.set((R() - 0.5) * 5 * GRAND_U, -3 * GRAND_U, (4 + R() * 20) * GRAND_U));
+    if (_v.y > sea + 0.5) fx.emit(_v.x, _v.y, _v.z, 0, -0.4, 0, WATERS[(R() * 3) | 0], 0.032 * bs, 1.1, 9);
+  }
+  /* What goes with his habits: he blows out what he drank, and his fluke comes down flat on the lake. */
+  const { pick, u = 0 } = D.habit || {};
+  for (const { R } of monsterEvents(m, 'blows', 90, pick === 0 && u > 2.55 && u < 3.2)) {
+    mouthOf(m, _v, 25);
+    fx.emit(_v.x, _v.y, _v.z, Math.sin(m.yaw) * (2 + R() * 2) + (R() - 0.5) * 2, 4 + R() * 3, Math.cos(m.yaw) * (2 + R() * 2) + (R() - 0.5) * 2, WATERS[(R() * 3) | 0], 0.05 * bs, 1.1, 9);
+  }
+  const slapped = pick === 3 && u >= 1.92;
+  if (slapped && D.slapped === false) {
+    p.fluke.localToWorld(_v.set(0, 0, -9 * GRAND_U));
+    column(m.game, _v.x, TIDE_DEN.water, _v.z, 0.9 * bs, { color: GRAND.water, foam: GRAND.foam, tall: 0.7 });
+    monsterVoice(m.game, m).tone(70, 0.3, 'square', 0.06, -30);
+  }
+  D.slapped = slapped;
+  const calm = !act && D.breath > 0.4;
+  for (const { R } of monsterEvents(m, 'mist', 7, calm && !up)) {
+    const side = R() < 0.5 ? -1 : 1;
+    p.head.localToWorld(_v.set(side * 2.8 * GRAND_U, 3.4 * GRAND_U, 28.6 * GRAND_U));
+    fx.emit(_v.x, _v.y, _v.z, Math.sin(m.yaw) * 0.8 + side * Math.cos(m.yaw) * 0.5, 0.8 + R() * 0.5, Math.cos(m.yaw) * 0.8 - side * Math.sin(m.yaw) * 0.5, 0xd8f0f4, 0.05 * bs, 0.8, -0.4);
+  }
+  // A rope of water from his throat to the stone ahead of him.
+  const pours = act?.name === 'spout' && act.s > -0.09 && act.s < 0.45 && worldBlow(m);
+  for (const { R } of monsterEvents(m, 'pour', 150, !!pours)) {
+    mouthOf(m, _v, 24);
+    const [tx, tz] = [m.x + Math.sin(m.yaw) * 9, m.z + Math.cos(m.yaw) * 9];
+    const secs = 0.12 + R() * 0.04;
+    const w = 0.5;
+    fx.emit(_v.x + (R() - 0.5) * w, _v.y + (R() - 0.5) * w, _v.z + (R() - 0.5) * w, (tx - _v.x) / secs, (TIDE_DEN.floor + 0.4 - _v.y) / secs, (tz - _v.z) / secs, R() < 0.4 ? GRAND.foam : R() < 0.6 ? 0x8adcee : GRAND.water, 0.09 * bs, secs + 0.05, 0);
+  }
 }
 
 export function dead(m, dt, c) {
-  const { u, ease, side, bs, dissolve } = c;
+  const { u, side, bs, dissolve } = c;
   const o = m.obj;
-  const p = m.model.parts;
-  // He rolls onto his side and sinks below the surface.
-  const k = ease(clamp(u / 0.7, 0, 1));
-  o.rotation.set(0, m.yaw, side * Math.PI * 0.6 * k);
-  o.position.set(m.x, TIDE_DEN.water - 0.6 * scaleOf(m) - k * 2.2 * scaleOf(m), m.z);
-  p.segs.forEach((s, i) => {
-    s.rotation.y = side * 0.1 * i * k;
-  });
-  p.wingJoints.forEach((pair) => pair.forEach((joints, q) => bendWing(joints, q ? -1 : 1, { fold: 0.9 }, Math.min(1, dt * 5))));
-  p.jaw.rotation.x = 0.5 * k;
+  const D = serpent(m);
+  poseSerpent(m, dt, { t: D.clock = (D.clock ?? m.t) + dt * Math.max(0, 1 - u * 0.5), act: { name: 'death', s: u, wind: 0.55 } });
+  // He goes over on one side or the other, and the deep takes him.
+  const sunk = Math.max(0, u - 1.35);
+  o.rotation.set(0, m.yaw, 0);
+  m.model.root.rotation.set(0, 0, 0);
+  m.model.root.scale.set(side, 1, 1);
+  m.model.root.position.y = (TIDE_DEN.water - m.y) / bs - RIDE.water * GRAND_U;
+  o.position.set(m.x, m.y - sunk * sunk * 1.1 * bs * 0.5, m.z);
+  // His lights go out, guttering.
+  const flick = u < 0.4 ? 1 : Math.max(0, 1 - (u - 0.4) / 1.6) * (0.75 + 0.25 * Math.sin(u * 37));
+  m.model.parts.glowMats[0].color.setScalar(0.1 + 0.8 * flick);
+  m.model.parts.mats[1].userData.glow.value = 0.24 * flick;
+  if (u > 1.1 && !D.fell) {
+    D.fell = true;
+    try {
+      const [fx, fz] = [Math.sin(m.yaw), Math.cos(m.yaw)];
+      const sea = { color: GRAND.water, foam: GRAND.foam };
+      for (const k of [1.6, 3, 4.4]) column(m.game, m.x + fx * k * bs + fz * side * k * 0.6 * bs, TIDE_DEN.water, m.z + fz * k * bs - fx * side * k * 0.6 * bs, 1.2 * bs, { ...sea, tall: 1.2 - k * 0.12 });
+      m.game.shake?.(0.5);
+    } catch { /* node tests stub fx */ }
+  }
   m.hz = null;
   m.wave = null;
-  const k2 = dissolve(1.6, 0.8, [GRAND.scale, GRAND.foam, GRAND.nacre, GRAND.water], 6);
+  const k2 = dissolve(2, 0.7, [GRAND.scale, GRAND.foam, GRAND.nacre, GRAND.water], 6);
   o.scale.setScalar(bs * (1 - k2 * k2));
 }

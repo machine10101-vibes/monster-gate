@@ -7,12 +7,12 @@ import { ALL_GEAR_DROPS as GEAR_DROPS, CORE_SLOTS, dropsOf, GEAR, MATERIALS, MAT
 import { MONSTER_BUILDERS, MONSTER_STATS } from '../entities/monsters.js';
 import { monsterHitDamage, monsterLevel } from '../data/combatStats.js';
 import { bestiaryTuning } from '../data/instances.js';
-import { buildHeld, buildHumanoid, meshFrom, meshGear } from '../entities/humanoid.js';
+import { buildHeld, buildHumanoid, meshArmor } from '../entities/humanoid.js';
+import { madeOf } from '../entities/armorFinish.js';
 import { BOW_CARRY_DIP, SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, carryAxe, carryBow, carryScythe, carryStaff, haftSlide } from '../entities/hunterArms.js';
 import { haftCarry, weaponFamily } from '../entities/weaponCombat.js';
 import { TALL_KINDS, buildBookModel, buildNecklaceModel, buildCapeModel, buildQuiverModel, buildShieldModel, gripRoll } from '../entities/weaponModels.js';
 import { toonMaterial } from '../engine/materials.js';
-import { gearMaterial } from '../entities/gearMesh.js';
 import { buildMaterialModel } from '../entities/gearModels.js';
 import { buildRingModel } from '../entities/ringModels.js';
 import { goodsMesh, goodsVoxels } from '../world/gatherModels.js';
@@ -71,7 +71,7 @@ function removePart(node) {
 }
 
 /** A ring, a necklace or a cape: the finely sculpted ones have metal that catches the light. */
-const meshTrinket = (r) => meshGear(r, r.fine ? gearMaterial() : toonMaterial({ vertexColors: true }));
+const meshTrinket = (r, id) => meshArmor(r, { made: madeOf(id) });
 
 /**
  * How a menu picture holds a staff, a scythe or a two-handed axe or hammer: in one hand at the side, by the middle
@@ -116,8 +116,9 @@ export function buildSubject(spec, silhouette) {
     const built = MONSTER_BUILDERS[spec.id]();
     tilt.add(built.root);
     if (spec.kind === 'monsterPortrait') {
-      bustHead = built.head || built.headG || built.parts?.head || null;
-      yaw = 0.15;
+      bustHead = built.parts?.bust || built.head || built.headG || built.parts?.head || null;
+      // A long-jawed beast is taken from the side of its face, near enough that the face fills the picture.
+      yaw = built.parts?.bustYaw ?? 0.15;
       pitch = 0.06;
     } else yaw = spec.id === 'wraith' ? 0.35 : 0.65;
   } else if (spec.kind === 'material') {
@@ -166,14 +167,14 @@ export function buildSubject(spec, silhouette) {
   } else if (spec.kind === 'armor' && gearById(spec.id)?.slot === 'neck') {
     // A necklace laid out flat, the pendant facing the viewer.
     const nm = buildNecklaceModel(spec.id, false);
-    if (nm) tilt.add(meshTrinket(nm));
+    if (nm) tilt.add(meshTrinket(nm, spec.id));
     yaw = 0.28;
     pitch = 0.08;
   } else if (spec.kind === 'armor' && gearById(spec.id)?.slot === 'cape') {
     // A cape seen from behind, hanging as it does when worn.
     const cm = buildCapeModel(spec.id);
     if (cm) {
-      const mesh = meshTrinket(cm);
+      const mesh = meshArmor(cm, { soft: true, made: madeOf(spec.id) });
       mesh.rotation.y = Math.PI;
       mesh.position.y = 0.42;
       tilt.add(mesh);
@@ -183,35 +184,34 @@ export function buildSubject(spec, silhouette) {
   } else if (spec.kind === 'armor' && gearById(spec.id)?.slot === 'ring') {
     // A ring stood upright, turned so the pearl and the dragon's head face the viewer.
     const rm = buildRingModel(spec.id);
-    if (rm) tilt.add(meshTrinket(rm));
+    if (rm) tilt.add(meshTrinket(rm, spec.id));
     yaw = 0.45;
     pitch = 0.15;
   } else if (spec.kind === 'armor' && gearById(spec.id)?.slot === 'quiver') {
     // A quiver with a sculpt of its own (a rare drop) is shown as it is worn, its outer face to the viewer.
     const qm = spec.id !== 'quiver' ? buildQuiverModel(spec.id) : null;
     if (qm) {
-      const mesh = meshGear(qm, toonMaterial({ vertexColors: true }));
+      const mesh = meshArmor(qm, { made: madeOf(spec.id) });
       mesh.rotation.y = Math.PI;
       tilt.add(mesh);
     } else {
-      const [gm, size, ox, oy, oz] = goodsVoxels('quiver');
-      tilt.add(meshFrom(gm, ox, oy, oz, toonMaterial({ vertexColors: true }), size));
+      const [M, size, ox, oy, oz] = goodsVoxels('quiver');
+      tilt.add(meshArmor({ M, ox, oy, oz, size }, { made: madeOf('quiver') }));
     }
     yaw = 0.5;
     pitch = 0.2;
   } else if (spec.kind === 'armor' && (gearById(spec.id).slot === 'shield' || gearById(spec.id).slot === 'book')) {
     const g = gearById(spec.id);
-    const mat = toonMaterial({ vertexColors: true });
     if (g.slot === 'shield') {
       const sm = buildShieldModel(g.set);
-      const mesh = meshGear(sm, mat);
+      const mesh = meshArmor(sm, { made: madeOf(g.set, 'shield') });
       mesh.rotation.x = Math.PI / 2;
       tilt.add(mesh);
       yaw = 0.5;
       pitch = 0.12;
     } else {
       const bm = buildBookModel(g.set);
-      const mesh = meshGear(bm, mat);
+      const mesh = meshArmor(bm, { made: madeOf(g.set, 'book') });
       mesh.rotation.x = Math.PI / 2;
       mesh.rotation.z = -0.3;
       tilt.add(mesh);
@@ -353,7 +353,8 @@ export function buildSubject(spec, silhouette) {
   tilt.position.sub(c);
   spin.updateMatrixWorld(true);
   const sphere = new THREE.Box3().setFromObject(spin).getBoundingSphere(new THREE.Sphere());
-  if (isPortrait) sphere.radius = Math.max(size.x, size.y, size.z) * (bust === box ? 0.61 : 0.76);
+  const across = yaw > 0.5 ? size.z * Math.sin(yaw) + size.x * Math.cos(yaw) : size.z;
+  if (isPortrait) sphere.radius = Math.max(size.x, size.y, across) * (bust === box ? 0.61 : yaw > 0.5 ? 0.54 : 0.76);
 
   if (silhouette) {
     const mat = silhouetteMat();
@@ -364,7 +365,7 @@ export function buildSubject(spec, silhouette) {
       }
     });
   }
-  const fit = spec.kind === 'monster' ? (spec.id === 'volcanum' ? 0.64 : spec.id === 'giantbudgedragon' ? 0.72 : spec.id === 'grandiose' ? 0.7 : spec.id === 'darksycledragon' ? 0.68 : spec.id === 'snowyeti' ? 0.74 : spec.id === 'yetiking' ? 0.6 : spec.id === 'trex' ? 0.5 : spec.id === 'oasiscroc' ? 0.78 : spec.id === 'tiger' || spec.id === 'raptor' ? 0.78 : spec.id === 'demonknight' || spec.id === 'holyknight' || THRONE_SCALE[spec.id] ? 0.7 : 0.82) : spec.kind === 'set' || spec.kind === 'hunter' ? 0.9 : spec.kind === 'mount' ? (spec.id === 'battleraptor' ? 0.82 : 0.72) : slanted ? 0.76 : 1;
+  const fit = spec.kind === 'monster' ? (spec.id === 'volcanum' ? 0.64 : spec.id === 'giantbudgedragon' || spec.id === 'lavabudgedragon' ? 0.72 : spec.id === 'grandiose' ? 0.7 : spec.id === 'darksycledragon' ? 0.68 : spec.id === 'snowyeti' ? 0.74 : spec.id === 'yetiking' ? 0.67 : spec.id === 'trex' ? 0.5 : spec.id === 'oasiscroc' ? 0.78 : spec.id === 'tiger' || spec.id === 'raptor' ? 0.78 : spec.id === 'demonknight' || spec.id === 'holyknight' || THRONE_SCALE[spec.id] ? 0.7 : 0.82) : spec.kind === 'set' || spec.kind === 'hunter' ? 0.9 : spec.kind === 'mount' ? (spec.id === 'battleraptor' ? 0.82 : 0.72) : slanted ? 0.76 : 1;
   return { spin, radius: Math.max(0.1, sphere.radius * fit), yaw, pitch, release };
 }
 

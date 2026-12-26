@@ -87,8 +87,10 @@ function indexes() {
 /**
  * @param {Record<string, { name?: string, hp?: number, dmg?: number, speed?: number, aggro?: number, radius?: number, gold?: number[] }>} [defs]
  * Combat definitions. Omit them and the audit still covers the catalog.
+ * @param {(type: string) => { level: number, hp: number, dmg: number }} [at]
+ * The numbers in force, for comparing creatures of a similar level. Omit it to compare the built-in ones.
  */
-export function describeBalance(defs = {}) {
+export function describeBalance(defs = {}, at = null) {
   const { droppedBy, usedBy, gearDropOf } = indexes();
   const catalogIds = new Set(MONSTERS.map((m) => m.id));
   const gaps = [];
@@ -170,7 +172,7 @@ export function describeBalance(defs = {}) {
   // Health against creatures of a similar level, so a boss that is merely high level is not called out
   // and one that is far tougher than its neighbors is.
   const ranked = MONSTERS.filter((m) => defs[m.id] && m.level != null).map((m) => ({
-    id: m.id, name: m.name, level: m.level, hp: defs[m.id].hp, dmg: defs[m.id].dmg,
+    id: m.id, name: m.name, level: m.level, hp: defs[m.id].hp, dmg: defs[m.id].dmg, ...at?.(m.id),
   }));
   for (const row of ranked) {
     let peers = ranked.filter((p) => p.id !== row.id && p.level >= row.level * 0.6 && p.level <= row.level * 1.6);

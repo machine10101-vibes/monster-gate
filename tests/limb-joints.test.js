@@ -40,7 +40,7 @@ test('every monster on a jointed rig has a foot on each leg', () => {
 
 test('a cut limb keeps its outline: nothing is lost at the wrist or the ankle', () => {
   // The models build() returns are cut already, so the outline is checked against the sculpt's own size.
-  for (const [type, height] of [['corsair', 1.71], ['orcscout', 1.9]]) {
+  for (const [type, height] of [['palefootman', 1.71], ['orcscout', 1.9]]) {
     const m = model(type);
     const box = new THREE.Box3().setFromObject(m.root, true);
     assert.ok(Math.abs(box.min.y) < 0.07, `${type} stands on the ground: ${box.min.y}`);
@@ -49,7 +49,7 @@ test('a cut limb keeps its outline: nothing is lost at the wrist or the ankle', 
 });
 
 test('the planted foot lies flat however the leg is bent, and the body rides on it', () => {
-  for (const type of ['corsair', 'demonthroneguard', 'yetiking', 'cyclopsking']) {
+  for (const type of ['palefootman', 'demonthroneguard', 'cyclopsking']) {
     const mod = MONSTER_BUILDERS[type]();
     const p = mod.parts;
     p.legL.rotation.x = -0.4;
@@ -66,26 +66,12 @@ test('the planted foot lies flat however the leg is bent, and the body rides on 
 });
 
 test('a free hand hangs toward the ground as the forearm comes forward', () => {
-  const mod = MONSTER_BUILDERS.corsair();
+  const mod = MONSTER_BUILDERS.palefootman();
   mod.parts.elbowL.rotation.x = -0.8;
   mod.parts.armL.rotation.x = 0;
   run({ model: mod, state: 'idle' });
   const hand = mod.joints.hands.find((h) => !h.grip);
   assert.ok(hand.g.rotation.x > 0.3, `hand ${hand.g.rotation.x}`);
-});
-
-test("the Yeti King's claws hang below the hand instead of standing out in front of it", () => {
-  for (const type of ['yetiking']) {
-    const mod = model(type);
-    const wrist = mod.parts.wristL;
-    const box = new THREE.Box3();
-    wrist.traverse((o) => {
-      if (!o.isMesh) return;
-      o.geometry.computeBoundingBox();
-      box.union(o.geometry.boundingBox);
-    });
-    assert.ok(-box.min.y > box.max.z * 1.8, `${type}: down ${-box.min.y}, forward ${box.max.z}`);
-  }
 });
 
 test('the knee folds while the leg swings through, not while it bears weight', () => {

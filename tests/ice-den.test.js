@@ -127,16 +127,11 @@ test('levels: the wolves are 150, the King is 300 and the largest of the yetis',
 });
 
 test('the King wears a frozen crown and carries a giant frozen axe, and drops it one kill in a hundred', () => {
-  const yeti = src('../src/entities/yeti.js');
-  assert.match(yeti, /export function buildYetiKing\(\)/);
-  // The King has his own sculpt on the Snow Yeti's skeleton: the crown and the axe are built there.
-  const king = src('../src/entities/yetiKing.js');
-  assert.match(king, /headG\.add\(crown\)/);
-  assert.match(king, /buildWeaponVoxels\('yetikingaxe'\)/);
-  assert.match(king, /parts\.wristR\.add\(grip\)/);
+  // The axe he carries is carved from the voxels of the one he drops.
+  assert.match(src('../src/entities/yetiKingForm.js'), /buildWeaponVoxels\('yetikingaxe'\)/);
   const built = buildYetiKing();
   assert.ok(built.parts.crown && built.parts.axe, 'crown on his head and axe in his fist');
-  for (const k of ['body', 'head', 'jaw', 'cloth', 'armL', 'armR', 'elbowL', 'elbowR', 'legL', 'legR', 'kneeL', 'kneeR']) assert.ok(built.parts[k], `Snow Yeti part ${k}`);
+  for (const k of ['body', 'head', 'jaw', 'cloth', 'armL', 'armR', 'elbowL', 'elbowR', 'legL', 'legR', 'kneeL', 'kneeR']) assert.ok(built.parts[k], `the King's ${k}`);
   const axe = buildWeaponVoxels('yetikingaxe');
   assert.ok(axe && axe.M.sz > 150, 'a long haft');
   const gear = gearById('yetikingaxe');

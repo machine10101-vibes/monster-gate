@@ -10,6 +10,7 @@ import { normalizePvpLog, recordPvpResult } from '../../src/data/pvpLog.js';
 import { xpForLevel } from '../../src/data/gathering.js';
 import { SKILLS } from '../../src/data/skills.js';
 import { hello, open, startWorld, waitUntil } from './lib/helpers.js';
+import { land } from './lib/strikes.js';
 
 const DAY = 86_400_000;
 /** A Friday, so that a run has days to go before the week turns. */
@@ -38,13 +39,14 @@ function hall({ names = ['ann'], countdownMs = 0, level = 20 } = {}) {
   /** The bout is settled at a stroke, `ms` after it began: whoever is to lose has one health left and a sure blow coming. */
   w.settle = (won, ms = 20_000, id = 'ann') => {
     const match = w.match(id);
-    w.t = match.startsAt + ms;
+    // The blow that settles it is 165 ms on its way (server/tests/lib/strikes.js), and lands on the stroke.
+    w.t = match.startsAt + ms - 165;
     const foe = w.pvp.champions.get(match.players.find((p) => p !== id));
     const [by, to] = won ? [w.p(id), foe] : [foe, w.p(id)];
     Object.assign(by, { x: C.x + 1, z: C.z + 14, y: to.y });
     Object.assign(to, { x: C.x - 1, z: C.z + 14, hp: 1, pvpInvulnUntil: 0 });
     w.sure = true;
-    w.pvp.attack(by, to.id);
+    land(w, by, to.id);
     w.sure = false;
     return w.last('pvp_result', id);
   };

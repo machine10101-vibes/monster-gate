@@ -408,7 +408,7 @@ export function poseLesserDemon(m, dt, { t, hk = 0, look = 0 }) {
 
 const voice = (m) => monsterVoice(m.game, m);
 /** A harsh rising shriek. */
-function shriek(m) {
+export function shriek(m) {
   try {
     const v = voice(m);
     v.tone(210, 0.7, 'sawtooth', 0.09, 46);
@@ -417,7 +417,7 @@ function shriek(m) {
   } catch { /* node tests stub audio */ }
 }
 /** A hiss, and the chains snatched up off the ground. */
-function hiss(m) {
+export function hiss(m) {
   try {
     const v = voice(m);
     v.tone(150, 0.32, 'sawtooth', 0.07, 60);
