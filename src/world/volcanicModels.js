@@ -1,44 +1,20 @@
-import { VoxelModel, RNG, hash3, jitter, mix, shade } from '../engine/voxel.js';
-import { bundle, smooth } from './models.js';
+import { RNG, hash3, jitter, mix, shade } from '../engine/voxel.js';
+import { smooth } from './models.js';
 import { Cutter, lerp3, outline, partsOf } from './cutKit.js';
 import { BONES, longBone, ribCage, skull } from './boneKit.js';
 import { Sprout, fade, join } from './plantKit.js';
 import * as K from './treeKit.js';
 import { fieldRock } from './rockSculpt.js';
 import { buildDrift } from './driftModel.js';
+import { buildArmorPile, buildBallista, buildBattleBanner, buildBrazier, buildBrokenCatapult, buildBrokenShield, buildObelisk, buildPikeStake, buildPlantedSword } from './warGear.js';
 
-/** Props for the volcanic wasteland: charred trees, obsidian, vents, bones and the battlefield between the two keeps. */
+export { buildArmorPile, buildBallista, buildBattleBanner, buildBrazier, buildBrokenCatapult, buildBrokenShield, buildObelisk, buildPikeStake, buildPlantedSword };
 
-export const BASALT_C = [0x2b2b31, 0x34343b, 0x25252b, 0x3d3d45, 0x1f1f24];
-export const LAVA_C = [0xff6a1a, 0xff8a24, 0xe04a0a, 0xffb236, 0xff4e10];
-const ASH_C = [0x5a5a60, 0x4d4d53, 0x66666c, 0x44444a];
+/** Props for the volcanic wasteland: charred trees, obsidian, vents and bones. The battlefield's are in warGear.js. */
+
 const CHAR_C = [0x1c1714, 0x241d19, 0x2c241f, 0x161210];
-const OBS_C = [0x14141a, 0x1c1c25, 0x101015, 0x242432];
-const BONE = [0xd8d0bc, 0xcbc2ac, 0xe4ddca, 0xbfb69e];
-const STEEL = [0x9ca3ae, 0xb4bbc6, 0x848b97, 0xc8ced8];
-const DARKSTEEL = [0x3a3a44, 0x2c2c34, 0x484852, 0x24242c];
 
-const basalt = (x, y, z, s = 0) => jitter(BASALT_C[Math.floor(hash3(x >> 1, y >> 1, z >> 1, 900 + s) * BASALT_C.length)], 0.03, hash3(x, y, z, 901 + s));
-const ash = (x, y, z, s = 0) => jitter(ASH_C[Math.floor(hash3(x, y, z, 910 + s) * ASH_C.length)], 0.03, hash3(x, y, z, 911 + s));
 const charred = (x, y, z, s = 0) => jitter(CHAR_C[Math.floor(hash3(x, y, z, 920 + s) * CHAR_C.length)], 0.03, hash3(x, y, z, 921 + s));
-const obsidian = (x, y, z, s = 0) => jitter(OBS_C[Math.floor(hash3(x, y, z, 930 + s) * OBS_C.length)], 0.03, hash3(x, y, z, 931 + s));
-const lava = (x, y, z, s = 0) => LAVA_C[Math.floor(hash3(x, y, z, 940 + s) * LAVA_C.length)];
-const bone = (x, y, z, s = 0) => jitter(BONE[Math.floor(hash3(x, y, z, 950 + s) * BONE.length)], 0.03, hash3(x, y, z, 951 + s));
-
-export function blob(m, cx, cy, cz, rx, ry, rz, color, seed, noise = 0.35, glow = false) {
-  for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z++)
-    for (let y = Math.floor(cy - ry - 1); y <= Math.ceil(cy + ry + 1); y++)
-      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x++) {
-        const dx = (x + 0.5 - cx) / rx;
-        const dy = (y + 0.5 - cy) / ry;
-        const dz = (z + 0.5 - cz) / rz;
-        const d = dx * dx + dy * dy + dz * dz;
-        if (d <= 1 + (hash3(x, y, z, seed) - 0.5) * noise) {
-          const c = typeof color === 'function' ? color(x, y, z, d) : color;
-          if (c !== null && c !== undefined) m.set(x, y, z, c, glow);
-        }
-      }
-}
 
 /* -------------------------------- trees -------------------------------- */
 
@@ -289,192 +265,6 @@ export function buildSkullPile(seed) {
   }
   S.mound(0, 0, 1.3, 0.2, ASHES, { seed, rings: 3, sides: 11 });
   return partsOf(S, G);
-}
-
-/* ------------------------------ battlefield ------------------------------ */
-
-export function buildPlantedSword(seed, holy = false) {
-  const M = new VoxelModel(18, 46, 18);
-  const lean = (seed % 3) - 1;
-  const blade = holy ? STEEL : DARKSTEEL;
-  const trim = holy ? [0xe6b94a, 0xf3cf63] : [0x7a1010, 0xa01818];
-  for (let y = 0; y < 30; y++) {
-    const x = 9 + Math.round(lean * y * 0.08);
-    const w = y < 26 ? 1 : 0;
-    for (let a = -w; a <= w; a++) M.set(x + a, y, 9, jitter(blade[Math.floor(hash3(x, y, a, seed) * blade.length)], 0.03, hash3(x, y, a, 2)));
-    M.set(x, y, 8, blade[2]);
-    M.set(x, y, 10, blade[0]);
-    if (holy && y > 6 && y % 5 === 0) M.set(x, y, 11, 0x7fc4ff, true);
-    if (!holy && y > 6 && y % 6 === 0) M.set(x, y, 11, 0xff5a14, true);
-  }
-  const gx = 9 + Math.round(lean * 30 * 0.08);
-  M.box(gx - 5, 30, 8, gx + 6, 32, 11, (x, y, z) => trim[(x + y) & 1]);
-  M.box(gx - 1, 32, 9, gx + 1, 40, 10, (x, y, z) => (holy ? 0xdcd7c8 : 0x2a2230));
-  M.box(gx - 2, 40, 8, gx + 3, 42, 11, (x, y, z) => trim[1]);
-  blob(M, 9, 0.5, 9, 6, 1.4, 6, (x, y, z) => ash(x, y, z, seed), seed, 0.7);
-  return bundle([[M, 0.125, 9, 0, 9]]);
-}
-
-export function buildBrokenShield(seed, holy = false) {
-  const M = new VoxelModel(22, 22, 14);
-  const body = holy ? [0xe8e5dc, 0xd8d4c8] : [0x2a2a30, 0x35353d];
-  const rim = holy ? 0xe6b94a : 0x5a5a66;
-  for (let y = 0; y < 18; y++) {
-    const half = Math.round(8 - Math.max(0, y - 9) * 0.9);
-    for (let x = -half; x <= half; x++) {
-      if (hash3(x, y, seed, 3) > 0.94 && y > 11) continue;
-      const edge = Math.abs(x) === half || y === 17 || y === 0;
-      const c = edge ? rim : body[(x + y) & 1];
-      M.set(11 + x, y + 2, 6 + Math.round(Math.abs(x) * 0.06), c);
-    }
-  }
-  if (holy) {
-    M.box(10, 6, 5, 13, 16, 6, 0x4a90e8, true);
-    M.box(7, 11, 5, 16, 13, 6, 0x4a90e8, true);
-  } else {
-    M.box(8, 9, 5, 15, 12, 6, 0xff4a14, true);
-    M.set(9, 13, 5, 0xff4a14, true);
-    M.set(14, 13, 5, 0xff4a14, true);
-  }
-  for (let i = 0; i < 5; i++) M.line(11, 2 + i, 6, 11 + (i - 2) * 2, 0, 6, rim, 1);
-  return bundle([[M, 0.125, 11, 0, 7]]);
-}
-
-export function buildBattleBanner(seed, holy = false) {
-  const M = new VoxelModel(30, 80, 12);
-  const pole = holy ? [0xd8d4c8, 0xe6b94a] : [0x2a2a30, 0x4a4a54];
-  M.box(5, 0, 5, 7, 74, 7, (x, y) => pole[(y >> 2) & 1]);
-  M.box(4, 74, 4, 8, 78, 8, holy ? 0xf3cf63 : 0xff5a14, !holy);
-  M.box(3, 70, 5, 28, 72, 7, holy ? 0xe6b94a : 0x4a4a54);
-  const cloth = holy ? [0xf2f0ea, 0xe0e0e8] : [0x6a0e12, 0x8a1218];
-  const edge = holy ? 0xe6b94a : 0x2a0608;
-  for (let y = 22; y < 70; y++) {
-    const tatter = Math.floor(hash3(y, seed, 1, 4) * 2.2) + (y < 34 ? Math.floor((34 - y) * 0.35) : 0);
-    for (let x = 7; x < 27 - tatter; x++) {
-      const c = y === 22 + Math.floor(hash3(x, seed, 2, 4) * 3) ? edge : cloth[((x >> 1) + (y >> 3)) & 1];
-      M.set(x, y, 6, c);
-    }
-  }
-  if (holy) {
-    M.box(15, 40, 6, 19, 62, 7, 0x4a90e8, true);
-    M.box(10, 52, 6, 24, 56, 7, 0x4a90e8, true);
-  } else {
-    for (let k = 0; k < 8; k++) M.box(12 + (k < 4 ? k : 7 - k) * 0 + k, 40 + Math.abs(k - 3.5) * 2, 6, 13 + k, 62 - Math.abs(k - 3.5) * 2, 7, 0x1a0406);
-    M.box(14, 48, 6, 18, 56, 7, 0xff5a14, true);
-  }
-  blob(M, 6, 0.5, 6, 4.5, 1.2, 4.5, (x, y, z) => ash(x, y, z, seed), seed, 0.6);
-  return bundle([[M, 0.125, 6, 0, 6]]);
-}
-
-export function buildArmorPile(seed, holy = false) {
-  const M = new VoxelModel(24, 14, 24);
-  const pal = holy ? [0xd8d4c8, 0xc4c0b4, 0xe6b94a] : [0x2a2a32, 0x3a3a44, 0x5a1a1a];
-  blob(M, 12, 3, 12, 8, 3, 8, (x, y, z) => pal[Math.floor(hash3(x >> 1, y, z >> 1, seed) * 3)], seed, 0.9);
-  blob(M, 9, 5.5, 11, 3.4, 2.4, 3.4, (x, y, z) => pal[(x + z) & 1], seed + 1, 0.2);
-  M.box(14, 4, 14, 17, 11, 15, pal[2]);
-  blob(M, 12, 0.5, 12, 11, 1.4, 11, (x, y, z) => ash(x, y, z, seed), seed + 2, 0.7);
-  return bundle([[M, 0.125, 12, 0, 12]]);
-}
-
-export function buildBrokenCatapult(seed) {
-  const M = new VoxelModel(54, 40, 40);
-  const wood = (x, y, z) => shade(charred(x, y, z, seed), hash3(x, y, z, 5) > 0.7 ? 1.7 : 1.3);
-  M.box(6, 3, 8, 48, 6, 11, wood);
-  M.box(6, 3, 29, 48, 6, 32, wood);
-  M.box(10, 6, 8, 13, 22, 11, wood);
-  M.box(10, 6, 29, 13, 22, 32, wood);
-  M.box(10, 20, 8, 13, 23, 32, wood);
-  M.line(12, 22, 20, 40, 30, 20, wood, 3);
-  M.line(26, 4, 20, 46, 2, 20, wood, 3);
-  blob(M, 42, 3, 20, 4, 2, 4, (x, y, z) => basalt(x, y, z, seed), seed, 0.5);
-  for (const wx of [14, 40]) for (const wz of [6, 34]) blob(M, wx, 5, wz, 5, 5, 1.6, (x, y, z) => (Math.hypot(x - wx, y - 5) < 2 ? 0x4a4038 : wood(x, y, z)), seed, 0.1);
-  M.box(24, 6, 22, 25, 12, 23, 0xff5a14, true);
-  return bundle([[M, 0.125, 27, 0, 20]]);
-}
-
-export function buildBallista(seed, holy = false) {
-  const M = new VoxelModel(40, 28, 40);
-  const wood = holy ? [0xb9a07a, 0xa88f68] : [0x2c241f, 0x241d19];
-  const trim = holy ? 0xe6b94a : 0x5a5a66;
-  M.box(16, 0, 10, 24, 10, 30, (x, y, z) => wood[(x + z) & 1]);
-  M.box(18, 10, 14, 22, 18, 26, wood[0]);
-  M.box(8, 14, 18, 32, 17, 21, trim);
-  M.line(8, 15, 20, 20, 15, 4, 0x6a604a, 1);
-  M.line(32, 15, 20, 20, 15, 4, 0x6a604a, 1);
-  M.line(20, 16, 6, 20, 16, 36, wood[1], 2);
-  M.set(20, 16, 37, holy ? 0xdcd7c8 : 0xff5a14, !holy);
-  return bundle([[M, 0.125, 20, 0, 20]]);
-}
-
-export function buildPikeStake(seed, holy = false) {
-  const M = new VoxelModel(16, 62, 16);
-  M.box(7, 0, 7, 9, 52, 9, (x, y, z) => shade(charred(x, y, z, seed), 1.6));
-  for (let k = 0; k < 6; k++) M.box(7, 52 + k, 7, 9, 53 + k, 9, k > 3 ? 0x9ca3ae : DARKSTEEL[0]);
-  blob(M, 8, 44, 8, 3.4, 3.6, 3.4, (x, y, z) => bone(x, y, z, seed), seed, 0.1);
-  M.set(7, 45, 11, 0x1a1612);
-  M.set(9, 45, 11, 0x1a1612);
-  M.set(7, 45, 11, holy ? 0x4a90e8 : 0xff4a14, true);
-  M.set(9, 45, 11, holy ? 0x4a90e8 : 0xff4a14, true);
-  blob(M, 8, 0.5, 8, 5, 1.2, 5, (x, y, z) => ash(x, y, z, seed), seed, 0.7);
-  return bundle([[M, 0.125, 8, 0, 8]]);
-}
-
-/* -------------------------------- brazier -------------------------------- */
-
-export function buildBrazier(seed, holy = false) {
-  const M = new VoxelModel(22, 40, 22);
-  const iron = holy ? [0xd8d4c8, 0xc8c4b8] : [0x26262e, 0x30303a];
-  const trim = holy ? 0xe6b94a : 0x6a1a14;
-  const fire = holy ? [0x4a90e8, 0x7fc4ff, 0xbfe4ff] : [0xff4a14, 0xff7a24, 0xffb236];
-  M.box(8, 0, 8, 14, 3, 14, (x, y, z) => iron[(x + z) & 1]);
-  M.box(10, 3, 10, 12, 18, 12, (x, y, z) => iron[(y >> 1) & 1]);
-  for (const [dx, dz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) M.line(11, 4, 11, 11 + dx * 5, 0, 11 + dz * 5, iron[0], 1);
-  for (let y = 18; y < 24; y++) {
-    const r = 3 + (y - 18) * 1.1;
-    for (let z = 0; z < 22; z++)
-      for (let x = 0; x < 22; x++) {
-        const d = Math.hypot(x + 0.5 - 11, z + 0.5 - 11);
-        if (d <= r && d > r - 1.4) M.set(x, y, z, y === 23 ? trim : iron[(x + z) & 1]);
-        else if (y === 18 && d <= r) M.set(x, y, z, iron[0]);
-      }
-  }
-  for (let y = 19; y < 36; y++) {
-    const t = (y - 19) / 17;
-    const r = Math.max(0.6, 5.2 * (1 - t) * (0.7 + 0.3 * Math.sin(y * 1.7 + seed)));
-    for (let z = -6; z <= 6; z++)
-      for (let x = -6; x <= 6; x++) {
-        if (Math.hypot(x, z) > r) continue;
-        const c = t < 0.35 ? fire[0] : t < 0.7 ? fire[1] : fire[2];
-        if (hash3(x, y, z, seed) > 0.25 + t * 0.4) M.set(11 + x, y, 11 + z, c, true);
-      }
-  }
-  return bundle([[M, 0.125, 11, 0, 11]]);
-}
-
-export function buildObelisk(seed, holy = false) {
-  const M = new VoxelModel(24, 76, 24);
-  const stone = holy ? [0xe9e6df, 0xd8d4cb, 0xf0eee8] : [0x23232a, 0x2c2c34, 0x1a1a20];
-  const trim = holy ? 0xe6b94a : 0x5a5a66;
-  const c = 12;
-  for (let y = 0; y < 60; y++) {
-    const r = 6.5 - y * 0.06;
-    for (let z = 0; z < 24; z++)
-      for (let x = 0; x < 24; x++)
-        if (Math.max(Math.abs(x + 0.5 - c), Math.abs(z + 0.5 - c)) <= r) M.set(x, y, z, stone[Math.floor(hash3(x >> 1, y >> 2, z >> 1, seed) * 3)]);
-  }
-  for (let k = 0; k < 14; k++) {
-    const r = 3.2 - k * 0.23;
-    for (let z = 0; z < 24; z++)
-      for (let x = 0; x < 24; x++) if (Math.max(Math.abs(x + 0.5 - c), Math.abs(z + 0.5 - c)) <= r) M.set(x, 60 + k, z, stone[(k & 1) + 1]);
-  }
-  for (let y = 6; y < 54; y += 2) {
-    const wob = (y >> 1) % 4 === 0 ? 0 : 1;
-    if (wob) continue;
-    M.box(c - 1, y, c + 6, c + 1, y + 1, c + 7, holy ? 0x4a90e8 : 0xff5a14, true);
-  }
-  M.box(c - 8, 0, c - 8, c + 8, 4, c + 8, (x, y, z) => stone[(x + z) % 3]);
-  M.box(c - 7, 4, c - 7, c + 7, 6, c + 7, trim);
-  return bundle([[M, 0.125, c, 0, c]]);
 }
 
 export function buildVolcanicModels() {

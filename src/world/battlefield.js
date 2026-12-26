@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { RNG, VoxelModel, fbm, hash2, hash3, jitter, mix, shade, valueNoise } from '../engine/voxel.js';
+import { fbm, hash2, mix, shade, valueNoise } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
 import { fireField, haloField, moteField, poolSheet, smokeField } from './denCraft.js';
-import { cone, cyl, masonry, ringV } from './keepKit.js';
-import { partsOf, V } from './arenas/pieces.js';
+import { V } from './arenas/pieces.js';
+import { GLASS, buildBeacon, buildBoiler, buildCampBanner, buildCart, buildCrates, buildGatepier, buildHeadframe, buildHearth, buildKiln, buildRubble, buildSaltheap, buildShards, buildStack, buildStakes, buildStandardPole, buildTent, buildTuft, buildValePine, buildValeRock, buildValeWall } from './valeModels.js';
 import { skyDome } from './arenas/arena.js';
 import { CAMPS, COMPANIES, FIELD, FIELD_CENTRE, FIELD_HALF, FIELD_SPAN, MOAT, STANDARD_REACH, WAYS, WAY_NODES, WORKS, fieldGround, fieldRise } from '../data/battlefield.js';
 
@@ -18,444 +18,8 @@ const HALF = FIELD_SPAN / 2;
 /** The ground is drawn this much wider at the edge of a ramp, the Crag's top and the Delve's floor (see fieldRise). */
 const WIDE = 0.9;
 const TAU = Math.PI * 2;
-/** Gateglass: what came down out of the Ninth Gate, and what the whole vale is fought for. */
-const GLASS = [0x5ff2d6, 0x8afbe6, 0x3fd8c4, 0xc8fff4];
 const CLOTH = [COMPANIES[0].color, COMPANIES[1].color];
 const UNHELD = 0xcfc8b4;
-
-const pickOf = (pal, seed, k = 0.04) => (x, y, z) => jitter(pal[Math.floor(hash3(x, y, z, seed) * pal.length)], k, hash3(x, y, z, seed + 1));
-const WOODS = [0x7a5130, 0x8a5e38, 0x6b4527, 0x946a42];
-const STONES = [0x8d8a84, 0x7f7c78, 0x9a968e, 0x74726e];
-const GATESTONE = [0xd9dce6, 0xc8ccd8, 0xe6e8f0, 0xb8bccb];
-const wood = pickOf(WOODS, 11);
-const darkWood = pickOf([0x4f3520, 0x5a3d26, 0x46301c], 12);
-const stone = pickOf(STONES, 13, 0.03);
-const iron = pickOf([0x3c3f48, 0x4a4e58, 0x33363e], 14, 0.03);
-const glass = pickOf(GLASS, 15, 0.05);
-const gatestone = pickOf(GATESTONE, 16, 0.02);
-const snowAt = pickOf([0xf2f6fb, 0xe6eef6, 0xffffff], 17, 0.01);
-const clothOf = (hex, seed) => pickOf([hex, shade(hex, 0.9), shade(hex, 1.08)], seed, 0.03);
-
-/* ------------------------------------------------- what stands in the vale ------------------------------------------------- */
-
-/** A length of palisade: four stakes with their points cut, two rails behind them. */
-function stakes(snow) {
-  const M = new VoxelModel(8, 23, 4);
-  for (let k = 0; k < 4; k++) {
-    const top = 18 + Math.floor(hash2(k, 3, 7) * 3);
-    M.box(k * 2, 0, 1, k * 2 + 2, top, 3, (x, y, z) => shade(wood(x + k * 9, y, z), y > top - 3 ? 1.18 : 0.9 + hash2(k, 1, 9) * 0.2));
-    M.box(k * 2, top, 1, k * 2 + 1, top + 1, 3, snow ? snowAt : (x, y, z) => shade(wood(x, y, z), 1.3));
-    if (snow) M.box(k * 2, top - 1, 1, k * 2 + 2, top, 3, snowAt);
-  }
-  for (const y of [5, 13]) M.box(0, y, 0, 8, y + 2, 1, darkWood);
-  return M;
-}
-
-/** A round campaign tent in its company's colours, a pennant on the pole. */
-function tent({ r }, hex, snow) {
-  const R = r / V;
-  const n = Math.ceil(R) * 2 + 4;
-  const c = n / 2;
-  const M = new VoxelModel(n, 34, n);
-  const canvas = pickOf([0xe8dcc0, 0xdccfb0, 0xf0e6cc], 21, 0.03);
-  const dye = clothOf(hex, 22);
-  const panel = (x, z) => Math.floor(((Math.atan2(z + 0.5 - c, x + 0.5 - c) / TAU + 1) % 1) * 12);
-  // The wall, and the door a hunter ducks out of.
-  cyl(M, c, c, 0, 9, R - 1, (x, y, z) => (y === 8 ? dye(x, y, z) : panel(x, z) % 2 ? canvas(x, y, z) : shade(canvas(x, y, z), 0.92)));
-  M.box(Math.round(c) - 2, 0, Math.round(c + R) - 3, Math.round(c) + 2, 7, Math.round(c + R), 0x2a2018);
-  // The roof, striped, running up to the pole.
-  cone(M, c, c, 9, 15, R, 1.2, (x, y, z) => (snow && hash3(x, y, z, 3) > 0.35 ? snowAt(x, y, z) : panel(x, z) % 3 === 0 ? dye(x, y, z) : canvas(x, y, z)));
-  M.box(Math.round(c), 24, Math.round(c), Math.round(c) + 1, 33, Math.round(c) + 1, darkWood);
-  for (let k = 0; k < 5; k++) M.box(Math.round(c) + 1, 29 + (k > 2 ? 1 : 0), Math.round(c), Math.round(c) + 2 + k, 32 - (k > 2 ? 1 : 0), Math.round(c) + 1, dye);
-  return M;
-}
-
-/** Supply crates, stacked. */
-function crates({ hw, hd }, hex) {
-  const w = Math.round((hw * 2) / V);
-  const d = Math.round((hd * 2) / V);
-  const M = new VoxelModel(w, 14, d);
-  const crate = (x0, y0, z0, x1, y1, z1, k) => {
-    M.box(x0, y0, z0, x1, y1, z1, (x, y, z) => shade(wood(x, y + k, z), 0.95 + ((y - y0) % 2) * 0.08));
-    for (const [a, b, e, f] of [[x0, z0, x0 + 1, z1], [x1 - 1, z0, x1, z1]]) M.box(a, y0, b, e, y1, f, darkWood);
-    M.box(x0, y1 - 1, z0, x1, y1, z1, darkWood);
-  };
-  crate(0, 0, 1, Math.floor(w / 2) - 1, 7, d - 1, 1);
-  crate(Math.floor(w / 2) + 1, 0, 0, w, 6, d - 2, 2);
-  crate(3, 7, 2, Math.floor(w / 2) + 3, 13, d - 2, 3);
-  // The company's mark, burnt into the top one.
-  M.box(5, 9, d - 2, Math.floor(w / 2) + 1, 11, d - 1, hex);
-  return M;
-}
-
-/** A charcoal kiln: a beehive of sooty brick, an ember at its vent and at its door. */
-function kiln({ r }, snow) {
-  const R = r / V;
-  const n = Math.ceil(R) * 2 + 4;
-  const c = n / 2;
-  const M = new VoxelModel(n, 26, n);
-  const brick = masonry([0x7a4a38, 0x6d4030, 0x855440, 0x5e382a], 0x3a2a24, 31, 5, 3);
-  for (let y = 0; y < 22; y++) {
-    const k = y / 22;
-    const rr = (R - 1) * Math.sqrt(Math.max(0.03, 1 - k ** 2.6));
-    cyl(M, c, c, y, y + 1, rr, (x, yy, z) => {
-      const soot = Math.max(0, k - 0.45) * 1.5 + hash3(x, yy, z, 4) * 0.2;
-      return snow && k > 0.7 && k < 0.9 && hash3(x, yy, z, 5) > 0.5 ? snowAt(x, yy, z) : mix(brick(x, yy, z), 0x1c1816, Math.min(0.85, soot));
-    });
-  }
-  // The vent, glowing, and the stoke door with its iron lintel.
-  cyl(M, c, c, 21, 23, 2.2, 0x1c1816);
-  cyl(M, c, c, 22, 23, 1.2, 0xff8a2a, true);
-  const z1 = Math.round(c + R) - 1;
-  M.box(Math.round(c) - 2, 0, z1 - 3, Math.round(c) + 2, 6, z1 + 1, 0x1c1816);
-  M.box(Math.round(c) - 1, 0, z1 - 2, Math.round(c) + 1, 4, z1 + 1, (x, y, z) => (hash3(x, y, z, 6) > 0.4 ? 0xff7a1a : 0xffc24a), true);
-  M.box(Math.round(c) - 3, 6, z1 - 3, Math.round(c) + 3, 7, z1 + 1, iron);
-  // Iron hoops, to keep it standing through the burn.
-  for (const y of [5, 12]) for (let a = 0; a < 80; a++) {
-    const rr = (R - 1) * Math.sqrt(Math.max(0.03, 1 - (y / 22) ** 2.6)) + 0.4;
-    const x = Math.floor(c + Math.cos((a / 80) * TAU) * rr);
-    const z = Math.floor(c + Math.sin((a / 80) * TAU) * rr);
-    if (!M.has(x, y, z)) M.set(x, y, z, iron(x, y, z));
-  }
-  return M;
-}
-
-/** A salt boiler: a brick furnace with a wide iron pan of brine on it and a stack behind. */
-function boiler({ r }, snow) {
-  const R = r / V;
-  const n = Math.ceil(R) * 2 + 4;
-  const c = n / 2;
-  const M = new VoxelModel(n, 34, n);
-  const brick = masonry([0xa8a096, 0x989088, 0xb4aca0, 0x8c847c], 0x5a5650, 41, 5, 3);
-  cyl(M, c, c, 0, 8, R - 2, brick);
-  const z1 = Math.round(c + R) - 2;
-  M.box(Math.round(c) - 2, 0, z1 - 3, Math.round(c) + 2, 5, z1 + 1, 0x1c1816);
-  M.box(Math.round(c) - 1, 0, z1 - 2, Math.round(c) + 1, 3, z1 + 1, (x, y, z) => (hash3(x, y, z, 6) > 0.4 ? 0xff7a1a : 0xffc24a), true);
-  // The pan: iron, crusted white at the rim, the brine in it pale.
-  ringV(M, c, c, 8, 12, R - 2, R - 0.6, (x, y, z) => (y === 11 && hash3(x, y, z, 7) > 0.4 ? 0xf2f0e8 : iron(x, y, z)));
-  cyl(M, c, c, 8, 9, R - 2, iron);
-  cyl(M, c, c, 9, 11, R - 2, (x, y, z) => (y === 10 ? jitter(0xcfe6e2, 0.03, hash3(x, y, z, 8)) : 0xf2f0e8));
-  // Salt drying in a heap on the lip, and the stack.
-  M.ellipsoid(c - R * 0.45, 12, c - R * 0.2, 3.2, 2.2, 2.6, pickOf([0xffffff, 0xf0f0ea, 0xe4e6e2], 42, 0.01));
-  const sx = Math.round(c);
-  const sz = Math.round(c - R) + 3;
-  M.box(sx - 2, 0, sz - 2, sx + 2, 30, sz + 2, (x, y, z) => mix(brick(x, y, z), 0x2a2624, Math.max(0, (y - 18) / 14)));
-  M.box(sx - 3, 30, sz - 3, sx + 3, 32, sz + 3, snow ? snowAt : brick);
-  M.carve(sx - 1, 30, sz - 1, sx + 1, 33, sz + 1);
-  return M;
-}
-
-/** Cordwood for the kilns, split and stacked between two posts. */
-function stack({ hw, hd }, snow) {
-  const w = Math.round((hw * 2) / V);
-  const d = Math.round((hd * 2) / V);
-  const M = new VoxelModel(w, 12, d);
-  const ends = pickOf([0xd8b888, 0xcaa878, 0xe2c498], 51, 0.03);
-  for (let y = 0; y < 9; y++) for (let x = 1 + (y > 6 ? y - 6 : 0); x < w - 1 - (y > 6 ? y - 6 : 0); x++) {
-    const log = Math.floor((x + (Math.floor(y / 3) % 2)) / 3) + Math.floor(y / 3) * 31;
-    M.box(x, y, 0, x + 1, y + 1, d, (a, b, z) => (z === 0 || z === d - 1 ? ((x + (Math.floor(y / 3) % 2)) % 3 === 1 && y % 3 === 1 ? shade(ends(log, 0, z), 0.8) : ends(log, 0, z)) : shade(wood(log, 0, z), 0.85 + hash2(log, 2, 5) * 0.3)));
-  }
-  for (const x of [0, w - 1]) M.box(x, 0, Math.floor(d / 2) - 1, x + 1, 11, Math.floor(d / 2) + 1, darkWood);
-  if (snow) for (let x = 2; x < w - 2; x++) for (let z = 0; z < d; z++) if (hash2(x, z, 9) > 0.3) for (let y = 11; y > 0; y--) if (M.has(x, y - 1, z)) { M.set(x, y, z, snowAt(x, y, z)); break; }
-  return M;
-}
-
-/** Salt raked into heaps, a shovel left standing in one. */
-function saltheap({ hw, hd }) {
-  const w = Math.round((hw * 2) / V);
-  const d = Math.round((hd * 2) / V);
-  const M = new VoxelModel(w, 14, d);
-  const salt = (x, y, z) => (hash3(x, y, z, 61) > 0.93 ? GLASS[1] : jitter(y < 2 ? 0xdcdcd4 : 0xf6f6f0, 0.02, hash3(x, y, z, 62)));
-  M.ellipsoid(w * 0.3, 0, d / 2, w * 0.28, 7, d * 0.48, salt);
-  M.ellipsoid(w * 0.7, 0, d / 2, w * 0.26, 5.4, d * 0.44, salt);
-  M.box(Math.round(w * 0.7), 4, Math.round(d / 2), Math.round(w * 0.7) + 1, 13, Math.round(d / 2) + 1, wood);
-  M.box(Math.round(w * 0.7) - 1, 12, Math.round(d / 2), Math.round(w * 0.7) + 2, 13, Math.round(d / 2) + 1, wood);
-  return M;
-}
-
-/** A hand cart: charcoal sacks for the Cinderguard, salt for the Stormwake. */
-function cart({ hw, hd }, load) {
-  const w = Math.round((hw * 2) / V);
-  const d = Math.round((hd * 2) / V);
-  const M = new VoxelModel(w + 6, 14, d + 2);
-  M.box(1, 4, 1, w - 1, 5, d + 1, wood);
-  for (const z of [1, d]) M.box(1, 5, z, w - 1, 9, z + 1, (x, y, zz) => (x % 3 === 0 ? darkWood(x, y, zz) : wood(x, y, zz)));
-  for (const x of [1, w - 2]) M.box(x, 5, 1, x + 1, 9, d + 1, wood);
-  // Wheels, spoked.
-  for (const z of [0, d + 1]) for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) {
-    const r = Math.hypot(a, b);
-    if (r <= 4.4 && (r > 3.2 || a === 0 || b === 0 || r < 1.2)) M.set(Math.round(w / 2) + a, 4 + b, z, r > 3.2 ? iron(a, b, z) : darkWood(a, b, z));
-  }
-  // The shafts it is pulled by, down on the ground.
-  for (const z of [2, d - 1]) M.line(w - 1, 5, z, w + 5, 0, z, wood, 1);
-  M.ellipsoid(w * 0.32, 9, d / 2 + 1, w * 0.2, 3, d * 0.36, load);
-  M.ellipsoid(w * 0.62, 9, d / 2 + 1, w * 0.2, 3.6, d * 0.36, load);
-  return M;
-}
-
-/** Highland stone, lichened, with a little gateglass bedded in it where the rain of it struck. */
-function rock({ r }, seed, snow) {
-  const R = r / V;
-  const n = Math.ceil(R) * 2 + 4;
-  const c = n / 2;
-  const tall = Math.ceil(R * 1.5) + 4;
-  const M = new VoxelModel(n, tall, n);
-  const rng = new RNG(seed * 13 + 5);
-  const face = (x, y, z) => {
-    const band = valueNoise(x * 0.18 + seed, y * 0.5, 71);
-    const base = shade(stone(x, y, z), 0.82 + band * 0.34);
-    return hash3(x, y, z, 72 + seed) > 0.9 ? mix(base, 0x8a9a58, 0.5) : base;
-  };
-  M.ellipsoid(c, 0, c, R * 0.86, R * 1.1, R * 0.8, face);
-  for (let k = 0; k < 4; k++) {
-    const a = rng.range(0, TAU);
-    M.ellipsoid(c + Math.cos(a) * R * 0.4, rng.range(0, R * 0.5), c + Math.sin(a) * R * 0.4, R * rng.range(0.36, 0.56), R * rng.range(0.5, 0.95), R * rng.range(0.36, 0.56), face);
-  }
-  // Square it off: these are frost-split, not river-worn.
-  for (let k = 0; k < 3; k++) {
-    const a = rng.range(0, TAU);
-    const x = Math.round(c + Math.cos(a) * R * 0.9);
-    const z = Math.round(c + Math.sin(a) * R * 0.9);
-    M.carve(Math.min(x, x + Math.round(Math.cos(a) * 6)), Math.round(R * 0.5), Math.min(z, z + Math.round(Math.sin(a) * 6)), Math.max(x, x + Math.round(Math.cos(a) * 6)) + 1, tall, Math.max(z, z + Math.round(Math.sin(a) * 6)) + 1);
-  }
-  const a = rng.range(0, TAU);
-  crystal(M, c + Math.cos(a) * R * 0.5, Math.round(R * 0.5), c + Math.sin(a) * R * 0.5, 2, 6 + (seed % 3) * 2, Math.cos(a) * 0.5, Math.sin(a) * 0.5);
-  if (snow) capWithSnow(M, 0.5, seed);
-  return M;
-}
-
-/** Snow on whatever looks up: the top voxel of each column, more often than not. */
-function capWithSnow(M, chance = 0.6, seed = 1, from = 3) {
-  for (let x = 0; x < M.sx; x++) for (let z = 0; z < M.sz; z++) {
-    if (hash2(x, z, 80 + seed) > chance) continue;
-    for (let y = M.sy - 2; y >= from; y--) {
-      if (!M.has(x, y, z)) continue;
-      M.set(x, y + 1, z, snowAt(x, y, z));
-      break;
-    }
-  }
-}
-
-/** One spar of gateglass, leaning as `lx, lz` says. */
-function crystal(M, x, y, z, w, tall, lx = 0, lz = 0) {
-  for (let k = 0; k < tall; k++) {
-    const t = k / tall;
-    const half = Math.max(0.5, (w / 2) * (1 - t * t));
-    const cx = x + lx * k;
-    const cz = z + lz * k;
-    for (let a = Math.floor(cx - half); a < Math.ceil(cx + half); a++) for (let b = Math.floor(cz - half); b < Math.ceil(cz + half); b++) M.set(a, y + k, b, t > 0.7 ? GLASS[3] : glass(a, k, b), true);
-  }
-}
-
-/** A highland pine: a bare trunk, then boughs in dark tiers. */
-function pine(seed, snow) {
-  const n = 24;
-  const c = n / 2;
-  const M = new VoxelModel(n, 46, n);
-  const needle = pickOf([0x2f5a3c, 0x274e34, 0x386846, 0x214430], 90 + seed, 0.04);
-  const bark = pickOf([0x5a4030, 0x4c3628, 0x664a38], 91, 0.04);
-  M.box(c - 1, 0, c - 1, c + 1, 38, c + 1, bark);
-  M.box(c - 2, 0, c - 1, c + 2, 2, c + 1, bark);
-  M.box(c - 1, 0, c - 2, c + 1, 2, c + 2, bark);
-  const tiers = [[11, 9.5], [17, 8.5], [23, 7.2], [29, 5.6], [34, 4], [39, 2.4]];
-  tiers.forEach(([y, r], k) => {
-    for (let dy = 0; dy < 7; dy++) {
-      const rr = r * (1 - dy / 7.5) + hash2(k, dy, seed) * 0.8;
-      for (let x = Math.floor(c - rr); x <= Math.ceil(c + rr); x++) for (let z = Math.floor(c - rr); z <= Math.ceil(c + rr); z++) {
-        const d = Math.hypot(x + 0.5 - c, z + 0.5 - c);
-        // Ragged at the tips, as boughs are.
-        if (d > rr - hash3(x, k, z, seed + 3) * 1.8) continue;
-        const lit = 0.8 + (dy / 7) * 0.3 + (d / r) * 0.12;
-        M.set(x, y + dy, z, snow && dy === Math.max(0, Math.floor((1 - d / r) * 5)) && hash3(x, y, z, 6) > 0.25 ? snowAt(x, y, z) : shade(needle(x, y + dy, z), lit));
-      }
-    }
-  });
-  M.box(c - 1, 44, c - 1, c + 1, 46, c + 1, snow ? snowAt : needle);
-  return M;
-}
-
-/** A drystone wall, waist high: enough to stop a step, not a shot. */
-function wall({ hw, hd }, seed, snow) {
-  const w = Math.round((hw * 2) / V);
-  const d = Math.round((hd * 2) / V);
-  const M = new VoxelModel(w, 9, d);
-  const face = masonry(STONES, 0x4c4a48, 100 + seed, 4, 2);
-  for (let x = 0; x < w; x++) {
-    // Lower where it has slumped, and broken down at one end.
-    const top = Math.round(7 - valueNoise(x * 0.3, seed, 101) * 2.4 - Math.max(0, x - (w - 7)) * 0.7);
-    M.box(x, 0, x % 5 === 0 ? 1 : 0, x + 1, Math.max(2, top), d - (x % 7 === 3 ? 1 : 0), (a, y, z) => (hash3(a, y, z, 102) > 0.92 ? mix(face(a, y, z), 0x7a8a50, 0.6) : face(a, y, z)));
-    if (snow && hash2(x, seed, 103) > 0.25) M.box(x, Math.max(2, top), 1, x + 1, Math.max(2, top) + 1, d - 1, snowAt);
-  }
-  return M;
-}
-
-/** Stones of the Ninth Gate where they fell, their runes still alight. */
-function rubble({ hw, hd }) {
-  const w = Math.round((hw * 2) / V);
-  const d = Math.round((hd * 2) / V);
-  const M = new VoxelModel(w, 10, d);
-  const block = (x0, z0, x1, z1, h, k) => {
-    M.box(x0, 0, z0, x1, h, z1, (x, y, z) => shade(gatestone(x, y + k, z), y === h - 1 ? 1.06 : 0.9));
-    for (let x = x0 + 1; x < x1 - 1; x += 2) M.set(x, h - 1, Math.round((z0 + z1) / 2), glass(x, k, 0), true);
-  };
-  block(0, 1, Math.round(w * 0.55), d - 1, 5, 1);
-  block(Math.round(w * 0.45), 0, w, Math.round(d * 0.6), 8, 2);
-  block(Math.round(w * 0.62), Math.round(d * 0.6), w - 1, d, 3, 3);
-  return M;
-}
-
-/** One pier of the Ninth Gate: leaning, its arch broken off overhead, gateglass grown down the break. */
-function gatepier(GV) {
-  const n = 30;
-  const tall = 52;
-  const M = new VoxelModel(n, tall + 4, n);
-  const c = n / 2;
-  const R = 1.5 / GV;
-  for (let y = 0; y < tall; y++) {
-    const t = y / tall;
-    // It leans in over the way, and narrows.
-    const cx = c + t * t * 5;
-    const half = R * (1 - t * 0.28);
-    const jag = y > tall - 7 ? hash2(y, 1, 5) * 3 : 0;
-    for (let x = Math.floor(cx - half); x < Math.ceil(cx + half - jag); x++) for (let z = Math.floor(c - half * 0.8); z < Math.ceil(c + half * 0.8); z++) {
-      const edge = x === Math.floor(cx - half) || x === Math.ceil(cx + half) - 1 || z === Math.floor(c - half * 0.8) || z === Math.ceil(c + half * 0.8) - 1;
-      const course = y % 7 === 0;
-      // The rune channel up the inner face, and the bands the Gate was dressed with.
-      const rune = !edge ? false : x === Math.ceil(cx + half) - 1 && Math.abs(z + 0.5 - c) < 1 && y > 4;
-      if (rune) M.set(x, y, z, hash3(x, y, z, 7) > 0.25 ? glass(x, y, z) : GLASS[3], true);
-      else M.set(x, y, z, shade(gatestone(x, y, z), course ? 0.74 : edge ? 1 : 0.9));
-    }
-  }
-  M.box(Math.floor(c - R - 1), 0, Math.floor(c - R), Math.ceil(c + R + 1), 3, Math.ceil(c + R), (x, y, z) => shade(gatestone(x, y, z), 0.8));
-  // The spring of the arch, and what has grown where it broke.
-  for (let k = 0; k < 9; k++) M.box(Math.round(c + 5 + k), tall - 12 + Math.round(Math.sqrt(k) * 3.4), c - 3, Math.round(c + 7 + k), tall - 6 + Math.round(Math.sqrt(k) * 3.4), c + 3, (x, y, z) => shade(gatestone(x, y, z), 0.86));
-  crystal(M, c + 14, tall - 14, c, 3, 9, 0.5, 0.1);
-  crystal(M, c + 12, tall - 16, c + 1, 2, 6, 0.2, 0.4);
-  crystal(M, c - R + 1, 3, c + R - 2, 3, 8, -0.3, 0.3);
-  return M;
-}
-
-/** The beacon: a round watch tower with an iron basket on its roof. */
-function beacon(GV, snow) {
-  const R = 2.5 / GV;
-  const n = Math.ceil(R) * 2 + 6;
-  const c = n / 2;
-  const M = new VoxelModel(n, 46, n);
-  const face = masonry(STONES, 0x55524e, 111, 5, 3);
-  cyl(M, c, c, 0, 3, R + 1, (x, y, z) => shade(face(x, y, z), 0.8));
-  cyl(M, c, c, 3, 32, R, face);
-  cyl(M, c, c, 32, 34, R + 1.4, (x, y, z) => shade(face(x, y, z), 1.1));
-  // Merlons.
-  for (let a = 0; a < 10; a++) {
-    const x = c + Math.cos((a / 10) * TAU) * (R + 0.6);
-    const z = c + Math.sin((a / 10) * TAU) * (R + 0.6);
-    M.box(Math.round(x - 1.5), 34, Math.round(z - 1.5), Math.round(x + 1.5), 37, Math.round(z + 1.5), snow ? (p, y, q) => (y === 36 ? snowAt(p, y, q) : face(p, y, q)) : face);
-  }
-  // A door facing the standard, and slits up the stair.
-  M.box(Math.round(c) - 2, 3, Math.round(c + R) - 2, Math.round(c) + 2, 11, Math.round(c + R) + 1, 0x1a1614);
-  for (const [a, y] of [[1.2, 14], [3.6, 20], [5.4, 26]]) M.box(Math.round(c + Math.cos(a) * R) - 1, y, Math.round(c + Math.sin(a) * R) - 1, Math.round(c + Math.cos(a) * R) + 1, y + 4, Math.round(c + Math.sin(a) * R) + 1, 0x1a1614);
-  // The basket: iron legs, a ring, and the wood laid in it.
-  for (const [dx, dz] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) M.box(Math.round(c + dx), 34, Math.round(c + dz), Math.round(c + dx) + 1, 41, Math.round(c + dz) + 1, iron);
-  ringV(M, c, c, 40, 43, 3.6, 5, iron);
-  cyl(M, c, c, 40, 41, 3.6, iron);
-  cyl(M, c, c, 41, 43, 3.4, (x, y, z) => (hash3(x, y, z, 8) > 0.6 ? 0x2a1c14 : wood(x, y, z)));
-  return M;
-}
-
-/** The headframe over the Delve's shaft: four legs, a sheave wheel, a kibble on its rope. */
-function headframe(GV, snow) {
-  const n = 28;
-  const c = n / 2;
-  const M = new VoxelModel(n, 46, n);
-  ringV(M, c, c, 0, 3, 5.5, 8, stone);
-  cyl(M, c, c, 0, 1, 5.5, 0x0e0c0c);
-  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    M.line(c + sx * 10, 0, c + sz * 10, c + sx * 3, 36, c + sz * 3, wood, 2);
-    M.line(c + sx * 10, 0, c + sz * 10, c - sx * 6, 20, c + sz * 6, darkWood, 1);
-  }
-  for (const y of [12, 24]) {
-    const half = Math.round(10 - (y / 36) * 7);
-    for (const s of [-1, 1]) {
-      M.box(c - half, y, c + s * half - (s > 0 ? 1 : 0), c + half, y + 1, c + s * half + (s > 0 ? 0 : 1), darkWood);
-      M.box(c + s * half - (s > 0 ? 1 : 0), y, c - half, c + s * half + (s > 0 ? 0 : 1), y + 1, c + half, darkWood);
-    }
-  }
-  M.box(c - 5, 36, c - 5, c + 5, 38, c + 5, snow ? (x, y, z) => (y === 37 ? snowAt(x, y, z) : wood(x, y, z)) : wood);
-  // The wheel, and the rope down the shaft.
-  for (let a = -5; a <= 5; a++) for (let b = -5; b <= 5; b++) {
-    const r = Math.hypot(a, b);
-    if (r <= 5.3 && (r > 4 || a === 0 || b === 0 || Math.abs(a) === Math.abs(b))) M.set(c + a, 41 + b, c, r > 4 ? iron(a, b, 0) : darkWood(a, b, 0));
-  }
-  M.box(c - 1, 38, c - 2, c + 1, 42, c + 2, wood);
-  M.box(c + 4, 8, c, c + 5, 38, c + 1, 0xc8b890);
-  M.box(c + 2, 3, c - 2, c + 7, 8, c + 3, iron);
-  M.box(c + 3, 7, c - 1, c + 6, 9, c + 2, glass, true);
-  return M;
-}
-
-/** A standard: stone steps, a tall pole with a crossbar for the cloth to hang from, a gilt ring over it. */
-function standardPole() {
-  const n = 12;
-  const c = n / 2;
-  const M = new VoxelModel(n, 50, n);
-  const gold = pickOf([0xe6c060, 0xd4ac48, 0xf2d47c], 121, 0.03);
-  M.box(0, 0, 0, n, 2, n, (x, y, z) => shade(stone(x, y, z), 0.84));
-  M.box(2, 2, 2, n - 2, 4, n - 2, stone);
-  M.box(4, 4, 4, n - 4, 6, n - 4, (x, y, z) => shade(stone(x, y, z), 1.1));
-  M.box(c - 1, 6, c - 1, c + 1, 46, c + 1, darkWood);
-  for (const y of [10, 22, 34]) M.box(c - 1, y, c - 1, c + 1, y + 1, c + 1, gold);
-  M.box(0, 44, c - 1, n, 45, c, darkWood);
-  for (const x of [0, n - 1]) M.box(x, 43, c - 1, x + 1, 46, c, gold);
-  ringV(M, c, c, 46, 47, 1, 2.4, gold);
-  M.box(c - 1, 47, c - 1, c + 1, 50, c + 1, gold);
-  return M;
-}
-
-/** A hearthfire: a ring of stones round split logs, a hook over it. */
-function hearth() {
-  const n = 16;
-  const c = n / 2;
-  const M = new VoxelModel(n, 6, n);
-  for (let a = 0; a < 11; a++) {
-    const x = c + Math.cos((a / 11) * TAU) * 6;
-    const z = c + Math.sin((a / 11) * TAU) * 6;
-    M.ellipsoid(x, 0, z, 1.7, 1.4 + hash2(a, 1, 3), 1.7, (p, y, q) => shade(stone(p, y, q), 0.7 + hash2(a, 2, 3) * 0.4));
-  }
-  cyl(M, c, c, 0, 1, 4.6, 0x2a2420);
-  M.line(c - 3, 1, c - 2, c + 3, 2, c + 2, wood, 1);
-  M.line(c - 3, 1, c + 2, c + 3, 3, c - 2, darkWood, 1);
-  M.line(c, 1, c - 3, c, 3, c + 3, wood, 1);
-  return M;
-}
-
-/** Gateglass standing up out of the ground. */
-function shards(seed) {
-  const M = new VoxelModel(12, 12, 12);
-  const rng = new RNG(seed * 31 + 3);
-  for (let k = 0; k < 3 + (seed % 2); k++) crystal(M, 6 + rng.range(-2.5, 2.5), 0, 6 + rng.range(-2.5, 2.5), 2, Math.round(rng.range(4, 10)), rng.range(-0.25, 0.25), rng.range(-0.25, 0.25));
-  return M;
-}
-
-/** Heather and rough grass. */
-function tuft(seed, snow) {
-  const M = new VoxelModel(6, 5, 6);
-  const leaf = pickOf(seed % 2 ? [0x6b7a44, 0x7a8a50, 0x5c6a3a] : [0x7a5a7a, 0x8a6688, 0x6b7a44], 130 + seed, 0.05);
-  for (let x = 0; x < 6; x++) for (let z = 0; z < 6; z++) {
-    const h = Math.round(hash2(x, z, seed) * 4.4 * (1 - Math.hypot(x - 2.5, z - 2.5) / 4.6));
-    for (let y = 0; y < h; y++) M.set(x, y, z, snow && y === h - 1 && hash2(x, z, 9) > 0.4 ? snowAt(x, y, z) : shade(leaf(x, y, z), 0.8 + y * 0.1));
-  }
-  return M;
-}
-
-/** A company's banner on a pole, for the gates of its camp. */
-function campBanner(hex) {
-  const M = new VoxelModel(12, 40, 2);
-  const dye = clothOf(hex, 141);
-  M.box(0, 0, 0, 1, 40, 1, darkWood);
-  M.box(0, 37, 0, 11, 38, 1, darkWood);
-  for (let x = 2; x < 11; x++) for (let y = 16 + Math.abs(x - 6); y < 37; y++) M.set(x, y, 0, y > 33 || x === 2 || x === 10 ? shade(dye(x, y, 0), 0.72) : Math.abs(x - 6) < 2 && Math.abs(y - 27) < 3 ? 0xf2e6c0 : dye(x, y, 0));
-  return M;
-}
 
 /* ------------------------------------------------------- the ground ------------------------------------------------------- */
 
@@ -786,7 +350,6 @@ export function buildVale(world, time, weather = 'clear') {
   const motes = [];
   const yAt = (x, z) => FLOOR + valeRise(x, z);
   const GV = 0.2;
-  const big = (M) => partsOf(M, GV);
 
   /* What is in the way: every obstacle of src/data/battlefield.js that is a thing and not a lie of the ground. */
   const made = new Map();
@@ -803,30 +366,30 @@ export function buildVale(world, time, weather = 'clear') {
         spots.stakes.push([o.x + Math.cos(a) * r, o.z + Math.sin(a) * r, -(a + Math.PI / 2), 1, -0.05]);
       }
     } else if (o.piece === 'tree') spots[`pine${k % 2}`].push([o.x, o.z, k * 1.7, 0.92 + (k % 4) * 0.07]);
-    else if (o.piece === 'tent') place(group, mats, model(`tent${team}`, () => partsOf(tent(o, CLOTH[team], snow))), o.x, o.z, Math.atan2(CAMPS[team].x - o.x, CAMPS[team].z - o.z));
-    else if (o.piece === 'crates') place(group, mats, model(`crates${team}`, () => partsOf(crates(o, CLOTH[team]))), o.x, o.z, o.a || 0);
+    else if (o.piece === 'tent') place(group, mats, model(`tent${team}`, () => buildTent(o, CLOTH[team], snow)), o.x, o.z, Math.atan2(CAMPS[team].x - o.x, CAMPS[team].z - o.z));
+    else if (o.piece === 'crates') place(group, mats, model(`crates${team}`, () => buildCrates(o, CLOTH[team])), o.x, o.z, o.a || 0);
     else if (o.piece === 'kiln') {
-      place(group, mats, model('kiln', () => partsOf(kiln(o, snow))), o.x, o.z, Math.atan2(WORK_AT.kilns.x - o.x, WORK_AT.kilns.z - o.z));
+      place(group, mats, model('kiln', () => buildKiln(o, snow)), o.x, o.z, Math.atan2(WORK_AT.kilns.x - o.x, WORK_AT.kilns.z - o.z));
       smokes.push({ x: CX + o.x, y: yAt(o.x, o.z) + 3.6, z: CZ + o.z, r: 0.4, n: 6, rise: 9, size: 2.6, speed: 0.1 });
       lights.push({ x: CX + o.x, y: yAt(o.x, o.z) + 1.2, z: CZ + o.z + 2.4, color: 0xff8a2a });
       halos.push({ x: CX + o.x, y: yAt(o.x, o.z) + 3.7, z: CZ + o.z, r: 1.6, color: 0xff8a2a, k: 0.3, flicker: 0.3 });
     } else if (o.piece === 'boiler') {
-      place(group, mats, model('boiler', () => partsOf(boiler(o, snow))), o.x, o.z, Math.atan2(WORK_AT.saltpans.x - o.x, WORK_AT.saltpans.z - o.z));
+      place(group, mats, model('boiler', () => buildBoiler(o, snow)), o.x, o.z, Math.atan2(WORK_AT.saltpans.x - o.x, WORK_AT.saltpans.z - o.z));
       steams.push({ x: CX + o.x, y: yAt(o.x, o.z) + 1.9, z: CZ + o.z, r: 1.4, n: 5, rise: 5, size: 2.4, speed: 0.12 });
       lights.push({ x: CX + o.x, y: yAt(o.x, o.z) + 1, z: CZ + o.z, color: 0xff8a2a });
-    } else if (o.piece === 'stack') place(group, mats, model('stack', () => partsOf(stack(o, snow))), o.x, o.z, o.a || 0);
-    else if (o.piece === 'saltheap') place(group, mats, model('saltheap', () => partsOf(saltheap(o))), o.x, o.z, o.a || 0);
-    else if (o.piece === 'cart') place(group, mats, model('cart', () => partsOf(cart(o, pickOf([0x2c2826, 0x383230, 0x221e1c], 201)))), o.x, o.z, o.a || 0);
-    else if (o.piece === 'barrow') place(group, mats, model('barrow', () => partsOf(cart(o, pickOf([0xf4f4ee, 0xe6e6de, 0xffffff], 202)))), o.x, o.z, o.a || 0);
-    else if (o.piece === 'rock') place(group, mats, model(`rock${o.r}:${seed}`, () => partsOf(rock(o, seed, snow))), o.x, o.z, k * 0.9, 1, -0.1);
-    else if (o.piece === 'wall') place(group, mats, model(`wall${o.hw}:${seed}`, () => partsOf(wall(o, seed, snow))), o.x, o.z, o.a || 0, 1, -0.06);
-    else if (o.piece === 'rubble') place(group, mats, model('rubble', () => partsOf(rubble(o))), o.x, o.z, o.a || 0);
+    } else if (o.piece === 'stack') place(group, mats, model('stack', () => buildStack(o, snow)), o.x, o.z, o.a || 0);
+    else if (o.piece === 'saltheap') place(group, mats, model('saltheap', () => buildSaltheap(o)), o.x, o.z, o.a || 0);
+    else if (o.piece === 'cart') place(group, mats, model('cart', () => buildCart(o)), o.x, o.z, o.a || 0);
+    else if (o.piece === 'barrow') place(group, mats, model('barrow', () => buildCart(o, true)), o.x, o.z, o.a || 0);
+    else if (o.piece === 'rock') place(group, mats, model(`rock${o.r}:${seed}`, () => buildValeRock(o, seed, snow)), o.x, o.z, k * 0.9, 1, -0.1);
+    else if (o.piece === 'wall') place(group, mats, model(`wall${o.hw}:${seed}`, () => buildValeWall(o, seed, snow)), o.x, o.z, o.a || 0, 1, -0.06);
+    else if (o.piece === 'rubble') place(group, mats, model('rubble', () => buildRubble(o)), o.x, o.z, o.a || 0);
     // Each pier leans in over the standard between them.
-    else if (o.piece === 'gatepier') place(group, mats, model('gatepier', () => big(gatepier(GV))), o.x, o.z, Math.atan2(-o.z, -o.x) * -1);
-    else if (o.piece === 'beacon') place(group, mats, model('beacon', () => big(beacon(GV, snow))), o.x, o.z, Math.atan2(WORK_AT.crag.x - o.x, WORK_AT.crag.z - o.z));
-    else if (o.piece === 'headframe') place(group, mats, model('headframe', () => big(headframe(GV, snow))), o.x, o.z, 0.6);
+    else if (o.piece === 'gatepier') place(group, mats, model('gatepier', () => buildGatepier()), o.x, o.z, Math.atan2(-o.z, -o.x) * -1);
+    else if (o.piece === 'beacon') place(group, mats, model('beacon', () => buildBeacon(snow)), o.x, o.z, Math.atan2(WORK_AT.crag.x - o.x, WORK_AT.crag.z - o.z));
+    else if (o.piece === 'headframe') place(group, mats, model('headframe', () => buildHeadframe(snow)), o.x, o.z, 0.6);
   });
-  scatter(group, mats, partsOf(stakes(snow)), spots.stakes, 'vale-palisade');
+  scatter(group, mats, buildStakes(snow), spots.stakes, 'vale-palisade');
   for (const k of [0, 1]) {
     // More pines up the hills, past where anyone walks: the vale is in a forest's lap.
     const wild = [];
@@ -837,18 +400,18 @@ export function buildVale(world, time, weather = 'clear') {
       const [x, z] = edge < 1 ? [along, -out] : edge < 2 ? [along, out] : edge < 3 ? [-out, along] : [out, along];
       wild.push([x, z, i * 2.1, 1 + hash2(i, k, 214) * 0.6]);
     }
-    scatter(group, mats, partsOf(pine(k + 1, snow)), [...spots[`pine${k}`], ...wild], 'vale-pines');
+    scatter(group, mats, buildValePine(k + 1, snow), [...spots[`pine${k}`], ...wild], 'vale-pines');
   }
 
   /* The camps: a fire in the middle of each, and the company's colours at its gate. */
-  const hearthParts = partsOf(hearth());
+  const hearthParts = buildHearth();
   CAMPS.forEach((camp, team) => {
     place(group, mats, hearthParts, camp.x, camp.z, team, 1.3);
     fires.push({ x: CX + camp.x, y: yAt(camp.x, camp.z) + 0.2, z: CZ + camp.z, w: 1.7, h: 2.3 });
     halos.push({ x: CX + camp.x, y: yAt(camp.x, camp.z) + 1, z: CZ + camp.z, r: 3, color: 0xffa040, k: 0.3, flicker: 0.3 });
     lights.push({ x: CX + camp.x, y: yAt(camp.x, camp.z) + 1.6, z: CZ + camp.z, color: 0xffa040 });
     const out = Math.atan2(camp.gate.z - camp.z, camp.gate.x - camp.x);
-    const flag = partsOf(campBanner(CLOTH[team]));
+    const flag = buildCampBanner(CLOTH[team]);
     for (const side of [-1, 1]) {
       const a = out + side * 0.4;
       place(group, mats, flag, camp.x + Math.cos(a) * 14.4, camp.z + Math.sin(a) * 14.4, -out + Math.PI / 2 + (side > 0 ? Math.PI : 0));
@@ -884,12 +447,12 @@ export function buildVale(world, time, weather = 'clear') {
     }
   });
   for (const k of [0, 1]) {
-    scatter(group, mats, partsOf(shards(k + 1)), glassSpots[k], 'vale-gateglass');
-    scatter(group, mats, partsOf(tuft(k, snow)), tufts[k], 'vale-heather');
+    scatter(group, mats, buildShards(k + 1), glassSpots[k], 'vale-gateglass');
+    scatter(group, mats, buildTuft(k, snow), tufts[k], 'vale-heather');
   }
 
   /* The five standards, and the hearthfires of the works. */
-  const pole = partsOf(standardPole());
+  const pole = buildStandardPole();
   const standards = WORKS.map((w, k) => {
     place(group, mats, pole, w.x, w.z, k === 2 ? Math.PI / 4 : 0);
     const cloth = clothMesh(time);

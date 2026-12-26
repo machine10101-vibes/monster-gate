@@ -96,21 +96,37 @@ export function wheel(K, { r = 0.42, wide = 0.08, spokes = 8, wood = OAK, tyre =
   K.turn([0, 0, 0], ax, [[0, -h], [hub * 0.55, -h, IRON_DARK, SKIN.IRON], [hub * 0.8, -h * 0.7, tyre, SKIN.IRON], [hub, -h * 0.3, wood, SKIN.WOOD], [hub, h * 0.3, wood, SKIN.WOOD], [hub * 0.8, h * 0.7, wood, SKIN.WOOD], [hub * 0.55, h, tyre, SKIN.IRON], [0, h, IRON_DARK, SKIN.IRON]], { sides: 8 });
 }
 
-/** A tongue of fire: twisted, bright at its heart. `tones` runs from its foot to its tip. */
+/**
+ * A fire: tongues that swell, sway and draw out to a point, the tallest in the middle and the rest licking up round it.
+ * `tones` runs from their foot to their tip.
+ */
 export function flame(G, at, h = 0.3, r = h * 0.32, tones = FIRE, { seed = 1, tongues = 3 } = {}) {
-  const one = (o, hh, rr, k0) => {
-    const rows = [[0.55, 0], [1, 0.2], [0.82, 0.45], [0.42, 0.74], [0, 1]];
-    G.in(o, seed * 1.3 + k0, () => {
-      for (let k = 1; k < rows.length; k++) {
-        const c = tones[Math.min(tones.length - 1, Math.floor(((k - 1) / (rows.length - 1)) * tones.length + (k0 ? 0 : 0)))];
-        G.turn([Math.sin(k * 1.7 + seed) * rr * 0.12, 0, Math.cos(k * 2.1 + seed) * rr * 0.12], 'y', [[rows[k - 1][0] * rr, rows[k - 1][1] * hh], [rows[k][0] * rr, rows[k][1] * hh, c]], { sides: 5, spin: k * 0.08, smooth: false });
+  const rows = [[0.5, 0], [0.96, 0.14], [1, 0.3], [0.7, 0.52], [0.34, 0.76], [0, 1]];
+  const sides = 5;
+  for (let k = 0; k < tongues; k++) {
+    const a = k * 2.4 + seed * 1.7;
+    const [hh, rr] = k ? [h * (0.74 - k * 0.07 + hash3(k, seed, 1, 648) * 0.12), r * (0.66 - k * 0.03)] : [h, r * (tongues > 1 ? 0.86 : 1)];
+    const off = k ? r * 0.62 : 0;
+    // It leans out at its foot, back over the heart of the fire above, and its tip whips round.
+    const mid = (t) => {
+      const l = off * (1 + Math.sin(t * 2.6) * 0.55 - t * 0.7);
+      const w = rr * 0.5 * t;
+      return [at[0] + Math.cos(a) * l + Math.sin(t * 4.4 + a) * w, at[1] + hh * t, at[2] + Math.sin(a) * l + Math.cos(t * 3.9 + a * 1.3) * w];
+    };
+    const p = (q, j) => {
+      const [m, b] = [mid(rows[q][1]), ((j + q * 0.32) / sides) * TAU + a];
+      const e = rows[q][0] * rr * (1 + (j % 2) * 0.16);
+      return [m[0] + Math.cos(b) * e, m[1], m[2] + Math.sin(b) * e];
+    };
+    for (let q = 0; q < 5; q++) {
+      const c = tones[Math.min(tones.length - 1, Math.floor(((q + 0.4) / 5) * tones.length))];
+      const m = mid((rows[q][1] + rows[q + 1][1]) / 2);
+      for (let j = 0; j < sides; j++) {
+        const P = q === 4 ? [p(q, j), p(q, j + 1), p(5, 0)] : [p(q, j), p(q, j + 1), p(q + 1, j + 1), p(q + 1, j)];
+        const o = P.reduce((v, x) => go(v, x, 1 / P.length), [0, 0, 0]);
+        G.face(P, [o[0] - m[0], 0, o[2] - m[2]], j % 2 ? c : shade(c, 1.06));
       }
-    });
-  };
-  one(at, h, r, 0);
-  for (let k = 1; k < tongues; k++) {
-    const a = k * 2.4 + seed;
-    one([at[0] + Math.cos(a) * r * 0.75, at[1], at[2] + Math.sin(a) * r * 0.75], h * (0.62 - k * 0.08), r * 0.6, k);
+    }
   }
 }
 
