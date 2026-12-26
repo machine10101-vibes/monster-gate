@@ -106,47 +106,49 @@ after pictures sent to the owner. They go live once all ten are done.
 
 ## Failures and retries
 
-- 2026-12-26 06:35, 41, iteration 1, comparing the Cursed Pirate's death before and after the move. The hashes differed. Root cause: the
+(Times are UTC, from the record of the session; some first written here from memory were wrong and were put right on 2026-12-26.)
+
+- 2026-12-26 06:53, 41, iteration 1, comparing the Cursed Pirate's death before and after the move. The hashes differed. Root cause: the
   script ran on the real clock and real dice. Retry: both held fixed. Outcome: the same hash.
-- 2026-12-26 06:40, 41, iteration 1, first pictures: cap, slops and kelp too bright, round eyes that looked friendly, a rope and a net that hid
+- 2026-12-26 06:55, 41, iteration 1, first pictures: cap, slops and kelp too bright, round eyes that looked friendly, a rope and a net that hid
   him, a bobble like a party hat's. Retry: darker, eyes set back in the sockets, one turn of rope, a looser net, a frayed end. Then the anchor
   hid his chest and face: he holds it off his right shoulder. Outcome: reads right from every side.
-- 2026-12-26 06:55, 41, iteration 1, his tests. Exact errors: "drownedpirate stands 1.9491292190554252 m tall"; "hand: 0.11320794383306457 to
+- 2026-12-26 07:00, 41, iteration 1, his tests. Exact errors: "drownedpirate stands 1.9491292190554252 m tall"; "hand: 0.11320794383306457 to
   0.42498576995900905"; "head: 0.14763100462557527 to 0.8329778119317518". Root causes: my guess at his height; the test's world lies
   below the sea, so he stood 0.1 m above it; his skull lay propped on his own hair. Retry: the range set to him; heights measured from the
   ground he lies on; hair no longer holds a skull up. Outcome: pass.
-- 2026-12-26 07:14, 41, iteration 2, `monster-steps` after that. Exact error: "it lies at -0.230 m". Root cause: with the skull down on the
+- 2026-12-26 07:10, 41, iteration 2, `monster-steps` after that. Exact error: "it lies at -0.230 m". Root cause: with the skull down on the
   ground his hair went through it. Retry: what hangs loose is bent up from its joint until it lies along the ground (`layAlong`). Outcome:
   pass; the hair spreads round the skull.
 - 2026-12-26 07:33, 42, iteration 1, his charge. The blade went through his own hip. Root cause: I asked the arm for a place it cannot reach.
   Retry: the blade carried low across his front. Then two of his habits brought his fist to his eyes; the left arm fitted to his jaw and to his
   breastplate instead. Outcome: clear of him in every film.
-- 2026-12-26 07:36, 42, iteration 1, `weapon-grips`. Exact errors: "firstmate m1 at 2.0 s: up 0.21, forward 0.96", then "at 1.6 s: up 0.24,
+- 2026-12-26 07:37, 42, iteration 1, `weapon-grips`. Exact errors: "firstmate m1 at 2.0 s: up 0.21, forward 0.96", then "at 1.6 s: up 0.24,
   forward 0.95". Root cause: when he points, the blade was nearly level, and a carried weapon has to point up. Retry: raised at the wrist,
   twice. Outcome: 5/5.
-- 2026-12-26 08:20, 43, iteration 1, first pictures. The crown looked like battlements, blacks went navy, the epaulettes stood like drums and
+- 2026-12-26 07:48, 43, iteration 1, first pictures. The crown looked like battlements, blacks went navy, the epaulettes stood like drums and
   the beard was lost on a black waistcoat. Retry: tapered points, warmer blacks, lower epaulettes, a cream waistcoat. Outcome: reads right.
-- 2026-12-26 08:45, 43, iteration 1, films. He sank to the planks in his lunge, and the cutlass was turned up out of the deck when he drove it in.
+- 2026-12-26 07:49, 43, iteration 1, films. He sank to the planks in his lunge, and the cutlass was turned up out of the deck when he drove it in.
   Root causes: `walk.give` let his long stride lower him; `offFloor` keeps every weapon out of the ground. Retry: `give` 0.3 while he boards;
   `sunk` for the plunge. Outcome: right in the films.
-- 2026-12-26 07:58, 43, iteration 2, tests. Exact errors: "pirateking as built 2 !== 1"; "pirateking m1 at 0.5 s: up 0.80, forward -0.50"; "pirateking
+- 2026-12-26 07:52, 43, iteration 2, tests. Exact errors: "pirateking as built 2 !== 1"; "pirateking m1 at 0.5 s: up 0.80, forward -0.50"; "pirateking
   lies 1.9446773651225773 m high"; "away from his head". Root causes: the grip test took the gun on his shoulder for a blade in guard; the
   death test looked at 1.3 s, before a man of his size is down, and mine at 3.2 s, when he is already being taken away. Retry: the gun has a
   test of its own; he is measured at 2.4 and 2.6 s. Outcome: 176/176.
-- 2026-12-26 08:35, 44, iteration 1, first pictures. Exact error: "Cannot read properties of null (reading 'tag')". Root cause: the coat's hem took
+- 2026-12-26 08:03, 44, iteration 1, first pictures. Exact error: "Cannot read properties of null (reading 'tag')". Root cause: the coat's hem took
   the root of a number below nothing, and a shape with no distance is no shape. Retry: held at nothing. Then the silk came out bright blue, the
   lacquer had no detail, and the scabbard looked like a tail. Retry: greyer blues, lighter blacks, a shorter and stouter scabbard with the free
   hand on it. Outcome: reads right.
-- 2026-12-26 08:55, 44, iteration 2, tests. Exact errors: "darkelfblade: 0.9"; "darkelfblade: nothing of him goes into it: -0.456373529196867";
+- 2026-12-26 08:08, 44, iteration 2, tests. Exact errors: "darkelfblade: 0.9"; "darkelfblade: nothing of him goes into it: -0.456373529196867";
   "chase: -0.167 m"; "windup: -0.141 m". Root causes: nothing gathered or put out the light, which the forest's elves get from `darkFolk.js`; the
   hair went into the ground on one side; the coat reached the floor in a run and in the lunge. Retry: `gather` and `fade` in the Blade's own
   moves; the hair turned to the low side and laid along the ground; the coat four units shorter, the lunge less deep. Outcome: pass.
-- 2026-12-26 09:10, 44, iteration 3, in the Court. The hall is dark and only eyes, brow and breast could be seen from above. Retry: a lit thread
+- 2026-12-26 08:12, 44, iteration 3, in the Court. The hall is dark and only eyes, brow and breast could be seen from above. Retry: a lit thread
   along the hems and a wider groove of light in the blade. Outcome: the whole figure can be made out.
-- 2026-12-26 09:50, 45, iteration 1, tests. Exact error: "darkelfhexer: nothing of him goes into it: -0.39032176511568906". Root causes: the knot, once
+- 2026-12-26 08:22, 45, iteration 1, tests. Exact error: "darkelfhexer: nothing of him goes into it: -0.39032176511568906". Root causes: the knot, once
   gone, still hung where the falling body took it; and the black sun was turned about before it was tipped and not after, so it lay askew
   through the floor. Retry: the knot stays where it was let go; the turns in the other order. Outcome: pass.
-- 2026-12-26 10:05, 45, iteration 2, the codex picture. A knee showed through both robes. Root cause: cloth was only hung once a monster had
+- 2026-12-26 08:25, 45, iteration 2, the codex picture. A knee showed through both robes. Root cause: cloth was only hung once a monster had
   moved, and a picture is taken as it is built. Retry: `buildMan` hangs it. Outcome: it lies over the knees, for the others too.
 
 ## Release
