@@ -251,7 +251,7 @@ function joined({ sx, sy, sz, data }, field, D, at, open, draw) {
         if (!open(i, w, lit)) continue;
         any = true;
         const o = (s + (sign > 0 ? 1 : 0)) * grid[an] + u * grid[au] + v * grid[av];
-        const shade = lit + 2 * Math.round((D ? D[i] : 0) * 40);
+        const shade = lit + 2 * Math.round((D ? D[i] : 0) * 28);
         const flat = field.still[field.at[o]] && field.still[field.at[o + grid[au]]] && field.still[field.at[o + grid[av]]] && field.still[field.at[o + grid[au] + grid[av]]];
         keys[f] = flat ? 1 + shade : -1 - shade;
       }
@@ -289,8 +289,8 @@ function moves({ at, P, N, S, ex, ey }) {
     const k = at[c] * 3, l = Math.hypot(N[k], N[k + 1], N[k + 2]) || 1;
     const x = c % ex, y = Math.floor((c % ey) / ex), z = Math.floor(c / ey);
     let m = 0;
-    for (let b = 0; b < 3; b++) m = m * 401 + Math.round((P[k + b] - (b === 0 ? x : b === 1 ? y : z)) * 100) + 200;
-    for (let b = 0; b < 3; b++) m = m * 49 + Math.round((N[k + b] / l) * 12) + 24;
+    for (let b = 0; b < 3; b++) m = m * 401 + Math.round((P[k + b] - (b === 0 ? x : b === 1 ? y : z)) * 30) + 200;
+    for (let b = 0; b < 3; b++) m = m * 49 + Math.round((N[k + b] / l) * 7) + 24;
     out[c] = m;
   }
   return out;

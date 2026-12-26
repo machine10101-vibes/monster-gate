@@ -31,9 +31,9 @@ the ones each painter or sculptor already made.
 
 | | main | this branch |
 |---|---|---|
-| all 418 cards, triangles on average | 115,500 | 116,400 |
+| all 418 cards, triangles on average | 115,500 | 114,400 |
 | build a hunter in steel, with shield, with cape (third build) | 281 / 285 / 316 ms | 273 / 252 / 266 ms |
-| the heaviest suited boss (maskedcount; the test allows 470,000) | 456,000 | 469,000 |
+| the heaviest suited boss (maskedcount; the test allows 470,000) | 456,000 (459,000 since #947) | 466,000 |
 
 A pixel of armour costs more to draw than before, since it reads its painting; from afar (a cell smaller than a pixel) it
 reads only an average. This was drawn with a software renderer, so frame rate on a real graphics card is NOT measured.
@@ -46,7 +46,8 @@ reads only an average. This was drawn with a software renderer, so frame rate on
 - `tests/grand-gear.test.js`: "no sleeve shows through the bracers" measures along the sides of every face, not only at
   its corners.
 - `npm test`: 4014 tests, 4012 pass, 2 fail (failure 12); those two pass since their measurement was corrected, with the
-  other 15 of that check. The whole suite was not run again after that change, which touches that test file only.
+  other 15 of that check. See failure 15 for
+  the runs after main was merged in.
 - `npm run build` passes. `node server/scripts/smoke.mjs` passes. No persistence code was touched.
 - `npm run test:shaders` SKIPPED itself: it needs Chrome at a fixed path and puppeteer. In its place all 418 cards, 11
   bosses and the running game were drawn in Chromium with no shader or page error.
@@ -90,6 +91,11 @@ All on 2026-12-26, task "armour visuals".
 13. Dark specks on the edge of the Wolf Cape. Cause: on a slope leaning equally to two sides, each pixel picked one by
     rounding error. Fixed: a face's own side wins a tie, and the painting is read just inside the surface.
 14. The picture script failed once with `net::ERR_UNSAFE_PORT` (a port browsers refuse). Scratch tool only; run again.
+
+15. Main moved on meanwhile (#944 to #949) and was merged in with no text conflicts. Full run on the combination: 4039
+    tests, 1 failure, `grand-bosses` maskedcount `472536 triangles`: his finer sword from #947 and his finer suit together
+    pass 470,000. Edges a thirtieth of a voxel apart now count as alike (was a hundredth). 466,000. All 418 cards were
+    drawn again and compared with the pictures on the checklist: at most 0.02% of a picture's pixels differ to the eye.
 
 ## Release status
 
