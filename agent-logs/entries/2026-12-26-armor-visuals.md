@@ -45,9 +45,7 @@ reads only an average. This was drawn with a software renderer, so frame rate on
   helpers that count colours convert them to light first. What they assert is unchanged.
 - `tests/grand-gear.test.js`: "no sleeve shows through the bracers" measures along the sides of every face, not only at
   its corners.
-- `npm test`: 4014 tests, 4012 pass, 2 fail (failure 12); those two pass since their measurement was corrected, with the
-  other 15 of that check. See failure 15 for
-  the runs after main was merged in.
+- `npm test` on `b1a038d`, with main merged in: 4039 tests, 4039 pass. Earlier runs are under failures 10, 12 and 15.
 - `npm run build` passes. `node server/scripts/smoke.mjs` passes. No persistence code was touched.
 - `npm run test:shaders` SKIPPED itself: it needs Chrome at a fixed path and puppeteer. In its place all 418 cards, 11
   bosses and the running game were drawn in Chromium with no shader or page error.
