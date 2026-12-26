@@ -113,6 +113,14 @@ test('the results show what is learned and what is left, and lead on', (t) => {
   assert.equal(lessonFor('threes', true).name, 'Strike from afar');
 });
 
+test('the card with the lesson stands at the side, clear of the ring that closes over whoever is about to finish', () => {
+  const rule = css.match(/\n\.col-coach \{([^}]*)\}/)[1];
+  assert.match(rule, /left: calc\(12px/);
+  assert.doesNotMatch(rule, /left: 50%|translateX/);
+  // On a phone too, no wider than the hunter's own bar above it.
+  assert.match(css, /max-height: 560px[\s\S]*\.col-coach \{ left: calc\(8px[^}]*width: min\(300px, 36vw\)/);
+});
+
 test('the card with the lesson gives way in portrait with the rest of what lies over the fight', () => {
   assert.match(css, /orientation: portrait[\s\S]*\.col-coach\) \{ display: none; \}/);
 });

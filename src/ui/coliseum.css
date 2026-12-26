@@ -782,7 +782,8 @@ body.in-coliseum :is(.cast, .tbtn).over-cap { opacity: 0.32; filter: grayscale(1
 .col-lessons .done :is(button, div) { background: rgba(143, 231, 156, 0.08); border-color: rgba(143, 231, 156, 0.36); }
 .col-lessons .done small { color: #8fe79c; }
 .col-lessons.still { max-width: 760px; margin: 4px auto 16px; }
-.col-coach { position: absolute; left: 50%; display: none; box-sizing: border-box; width: min(470px, calc(100vw - 24px)); padding: 10px 15px 9px; pointer-events: auto; background: rgba(12, 9, 18, 0.92); border: 1px solid rgba(237, 200, 116, 0.55); border-radius: 9px; transform: translateX(-50%); }
+/* At the side: the ring that gives a finisher away closes over the middle of the screen, and it has to be seen. */
+.col-coach { position: absolute; left: calc(12px + var(--safe-l)); top: calc(104px + var(--safe-t)); display: none; box-sizing: border-box; width: clamp(240px, calc(50vw - 150px), 360px); padding: 10px 15px 9px; pointer-events: auto; background: rgba(12, 9, 18, 0.92); border: 1px solid rgba(237, 200, 116, 0.55); border-radius: 9px; }
 .fighting > .col-coach.on { display: block; }
 .col-coach .top { display: flex; align-items: center; gap: 10px; }
 .col-coach .top .col-ic { flex: none; width: 24px; height: 24px; }
@@ -799,8 +800,9 @@ body.in-coliseum :is(.cast, .tbtn).over-cap { opacity: 0.32; filter: grayscale(1
 .col-coach.missed p { color: #ffcfb5; }
 .col-coach.learned { border-color: #8fe79c; }
 .col-coach.learned .top b { color: #b9f5c2; }
-/* Word of a fight comes in beside the lesson's card, not over it. */
-#coliseum-ui:has(.col-coach.on) .col-notices.aside .col-notice { width: min(372px, calc(50vw - 262px)); }
+/* Word of a fight comes in under the lesson's card, not over it. */
+#coliseum-ui:has(.col-coach.on) .col-notices.aside { top: calc(var(--coach, 240px) + 8px); }
+#coliseum-ui:has(.col-coach.on) .col-notices.aside .col-notice { width: clamp(240px, calc(50vw - 150px), 360px); }
 .col-offer .with { margin: -8px 0 13px !important; line-height: 1.4; }
 .col-offer .with[hidden] { display: none; }
 .col-offer:has(.with:not([hidden])) .col-card { width: min(500px, calc(100vw - 24px)); }
@@ -949,19 +951,16 @@ body.in-coliseum :is(.cast, .tbtn).over-cap { opacity: 0.32; filter: grayscale(1
   .col-lessons b { font-size: 12.5px; line-height: 1.15; }
   .col-lessons small { font-size: 12px; line-height: 1.15; }
   .col-lessons.still { margin: 0 0 6px; }
-  /* As low as it can be: who it is about stands right under it. */
-  .col-coach { width: min(390px, 48vw); padding: 2px 11px 6px; }
-  .fighting > .col-coach.on { display: grid; grid-template-columns: auto 1fr auto auto; column-gap: 9px; align-items: center; }
-  .col-coach :is(.top, .foot) { display: contents; }
-  .col-coach .foot small { display: none; }
-  .col-coach .foot button { grid-column: 4; grid-row: 1; min-height: 28px; padding: 0 2px 0 6px; }
-  #coliseum-ui:has(.col-coach.on) .col-notices.aside .col-notice { width: calc(50vw - min(195px, 24vw) - 24px); padding: 7px 10px; }
-  #coliseum-ui:has(.col-coach.on) .col-notices.aside .col-notice.on { display: block; }
-  #coliseum-ui:has(.col-coach.on) .col-notices.aside .col-row { justify-content: flex-start; margin: 5px 0 3px; }
+  .col-coach { left: calc(8px + var(--safe-l)); top: calc(var(--under, 47px) + 6px); width: min(300px, 36vw); padding: 4px 11px 1px; }
+  #coliseum-ui:has(.col-coach.on) .col-boons { top: calc(var(--coach, 140px) + 5px); }
+  /* Between the stick and the buttons, where there is nothing to watch for. */
+  #coliseum-ui:has(.col-coach.on) .col-notices.aside { left: calc(160px + var(--safe-l)); top: auto; bottom: calc(108px + var(--safe-b)); }
+  #coliseum-ui:has(.col-coach.on) .col-notices.aside .col-notice { width: min(404px, calc(100vw - 440px)); }
   .col-coach .top b { font-size: 13.5px; }
   .col-coach .top .col-ic { width: 18px; height: 18px; }
   .col-coach .pips i { width: 10px; height: 10px; }
-  .col-coach p { grid-column: 1 / -1; min-height: 0; margin: 0 !important; font-size: 12.5px; line-height: 1.35; }
+  .col-coach p { min-height: 0; margin: 2px 0 0 !important; font-size: 12.5px; line-height: 1.35; }
+  .col-coach .foot button { min-height: 28px; padding: 0 2px 0 8px; }
   .col-offer .with { margin: -4px 0 8px !important; }
   .col-shrine { min-width: 0; padding: 4px 11px 5px 8px; }
   .col-shrine .col-ic { width: 22px; height: 22px; }

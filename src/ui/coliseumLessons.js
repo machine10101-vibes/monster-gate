@@ -89,15 +89,14 @@ export function mountCoach(root, coliseum, press) {
   root.append(card);
   const q = (sel) => card.querySelector(sel);
   press(q('[data-skip]'), () => mmo.sendPvp('pvp_lesson', { do: 'next' }));
+  let at = '';
   return {
-    /** Puts it `top` pixels down and answers with how far down it reaches, for what stands under it. */
-    paint(on, top) {
+    paint(on) {
       const m = coliseum.match;
       const l = m?.lesson;
       const show = on && !!l && !m.result && !m.watching;
       card.classList.toggle('on', show);
-      if (!show) return top;
-      card.style.top = `${Math.round(top + 8)}px`;
+      if (!show) return;
       const keys = keysOf(coliseum.game);
       const plain = lessonFor(l.id, l.afar);
       const learned = l.state === 'done';
@@ -111,7 +110,9 @@ export function mountCoach(root, coliseum, press) {
       text(q('[data-of]'), `Lesson ${l.n} of ${l.of}`);
       text(q('[data-skip]'), l.n < l.of ? 'Skip this one' : 'Finish');
       q('[data-skip]').disabled = learned;
-      return card.getBoundingClientRect().bottom;
+      // How far down it reaches, for what stands under it.
+      const foot = `${Math.round(card.getBoundingClientRect().bottom)}px`;
+      if (foot !== at) root.style.setProperty('--coach', at = foot);
     },
   };
 }

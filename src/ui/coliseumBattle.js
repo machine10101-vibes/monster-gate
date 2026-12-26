@@ -121,6 +121,7 @@ export function mountBattle(root, coliseum, press) {
   const pins = new Map();
   let touch = null;
   let top = 100;
+  let bars = '';
   /** How far down a pointer may stand: over the hunter's guard and threes. */
   let floor = Infinity;
   const clear = () => {
@@ -208,9 +209,10 @@ export function mountBattle(root, coliseum, press) {
       if (on) {
         top = root.querySelector('.col-hud').getBoundingClientRect().bottom;
         floor = arms.classList.contains('on') ? arms.getBoundingClientRect().top - POINTER_FOOT : Infinity;
-        boons.style.setProperty('--under', `${Math.round(root.querySelector('.col-team.t0').getBoundingClientRect().bottom)}px`);
+        const foot = `${Math.round(root.querySelector('.col-team.t0').getBoundingClientRect().bottom)}px`;
+        if (foot !== bars) root.style.setProperty('--under', bars = foot);
       }
-      top = coach.paint(on, top);
+      coach.paint(on);
       low.classList.toggle('on', on && !m.result && !!me && !me.out && me.hp > 0 && me.hp / (me.maxHp || 1) < 0.3);
       // The shrine that stirs, under the clock: whose it is to take, and how long there is.
       const wake = on ? coliseum.shrineAt() : null;
