@@ -30,12 +30,15 @@ export function buildSuited(o) {
   const form = o.form || {};
   const H = buildHumanoid({ hero: true, style: 'real', hd: true, shared: true, ...o.look, armor: o.armor });
   const joints = new Set(GROUPS.map((n) => H[n]));
-  // Everything but the hot metal, the glass and the lamps is one material, so a blow flashes the whole of it.
+  // Everything but the hot metal, the glass and the lamps glows as this does, so a blow flashes the whole of it.
   const mat = gearMaterial();
   const keep = (root) => root.traverse((q) => {
     if (!q.isMesh) return;
     q.castShadow = !q.material.isMeshBasicMaterial;
-    if (!q.material.isMeshBasicMaterial) q.material = mat;
+    if (q.material.isMeshBasicMaterial) return;
+    // The suit is drawn from its own painting (armorSurface.js), and only flashes with the rest.
+    if (q.material.look) (q.material = q.material.clone()).emissive = mat.emissive;
+    else q.material = mat;
   });
 
   /** Makes what hangs straight from a joint larger or smaller, and leaves the joints below it as they are. */
