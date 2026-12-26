@@ -7,12 +7,12 @@ import { ALL_GEAR_DROPS as GEAR_DROPS, CORE_SLOTS, dropsOf, GEAR, MATERIALS, MAT
 import { MONSTER_BUILDERS, MONSTER_STATS } from '../entities/monsters.js';
 import { monsterHitDamage, monsterLevel } from '../data/combatStats.js';
 import { bestiaryTuning } from '../data/instances.js';
-import { buildHeld, buildHumanoid, meshFrom, meshGear } from '../entities/humanoid.js';
+import { buildHeld, buildHumanoid, meshArmor } from '../entities/humanoid.js';
+import { madeOf } from '../entities/armorFinish.js';
 import { BOW_CARRY_DIP, SCYTHE_CARRY_GRIP, STAFF_CARRY_GRIP, carryAxe, carryBow, carryScythe, carryStaff, haftSlide } from '../entities/hunterArms.js';
 import { haftCarry, weaponFamily } from '../entities/weaponCombat.js';
 import { TALL_KINDS, buildBookModel, buildNecklaceModel, buildCapeModel, buildQuiverModel, buildShieldModel, gripRoll } from '../entities/weaponModels.js';
 import { toonMaterial } from '../engine/materials.js';
-import { gearMaterial } from '../entities/gearMesh.js';
 import { buildMaterialModel } from '../entities/gearModels.js';
 import { buildRingModel } from '../entities/ringModels.js';
 import { goodsMesh, goodsVoxels } from '../world/gatherModels.js';
@@ -71,7 +71,7 @@ function removePart(node) {
 }
 
 /** A ring, a necklace or a cape: the finely sculpted ones have metal that catches the light. */
-const meshTrinket = (r) => meshGear(r, r.fine ? gearMaterial() : toonMaterial({ vertexColors: true }));
+const meshTrinket = (r, id) => meshArmor(r, { made: madeOf(id) });
 
 /**
  * How a menu picture holds a staff, a scythe or a two-handed axe or hammer: in one hand at the side, by the middle
@@ -167,14 +167,14 @@ export function buildSubject(spec, silhouette) {
   } else if (spec.kind === 'armor' && gearById(spec.id)?.slot === 'neck') {
     // A necklace laid out flat, the pendant facing the viewer.
     const nm = buildNecklaceModel(spec.id, false);
-    if (nm) tilt.add(meshTrinket(nm));
+    if (nm) tilt.add(meshTrinket(nm, spec.id));
     yaw = 0.28;
     pitch = 0.08;
   } else if (spec.kind === 'armor' && gearById(spec.id)?.slot === 'cape') {
     // A cape seen from behind, hanging as it does when worn.
     const cm = buildCapeModel(spec.id);
     if (cm) {
-      const mesh = meshTrinket(cm);
+      const mesh = meshArmor(cm, { soft: true, made: madeOf(spec.id) });
       mesh.rotation.y = Math.PI;
       mesh.position.y = 0.42;
       tilt.add(mesh);
@@ -184,35 +184,34 @@ export function buildSubject(spec, silhouette) {
   } else if (spec.kind === 'armor' && gearById(spec.id)?.slot === 'ring') {
     // A ring stood upright, turned so the pearl and the dragon's head face the viewer.
     const rm = buildRingModel(spec.id);
-    if (rm) tilt.add(meshTrinket(rm));
+    if (rm) tilt.add(meshTrinket(rm, spec.id));
     yaw = 0.45;
     pitch = 0.15;
   } else if (spec.kind === 'armor' && gearById(spec.id)?.slot === 'quiver') {
     // A quiver with a sculpt of its own (a rare drop) is shown as it is worn, its outer face to the viewer.
     const qm = spec.id !== 'quiver' ? buildQuiverModel(spec.id) : null;
     if (qm) {
-      const mesh = meshGear(qm, toonMaterial({ vertexColors: true }));
+      const mesh = meshArmor(qm, { made: madeOf(spec.id) });
       mesh.rotation.y = Math.PI;
       tilt.add(mesh);
     } else {
-      const [gm, size, ox, oy, oz] = goodsVoxels('quiver');
-      tilt.add(meshFrom(gm, ox, oy, oz, toonMaterial({ vertexColors: true }), size));
+      const [M, size, ox, oy, oz] = goodsVoxels('quiver');
+      tilt.add(meshArmor({ M, ox, oy, oz, size }, { made: madeOf('quiver') }));
     }
     yaw = 0.5;
     pitch = 0.2;
   } else if (spec.kind === 'armor' && (gearById(spec.id).slot === 'shield' || gearById(spec.id).slot === 'book')) {
     const g = gearById(spec.id);
-    const mat = toonMaterial({ vertexColors: true });
     if (g.slot === 'shield') {
       const sm = buildShieldModel(g.set);
-      const mesh = meshGear(sm, mat);
+      const mesh = meshArmor(sm, { made: madeOf(g.set, 'shield') });
       mesh.rotation.x = Math.PI / 2;
       tilt.add(mesh);
       yaw = 0.5;
       pitch = 0.12;
     } else {
       const bm = buildBookModel(g.set);
-      const mesh = meshGear(bm, mat);
+      const mesh = meshArmor(bm, { made: madeOf(g.set, 'book') });
       mesh.rotation.x = Math.PI / 2;
       mesh.rotation.z = -0.3;
       tilt.add(mesh);

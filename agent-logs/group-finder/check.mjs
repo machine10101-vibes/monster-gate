@@ -91,7 +91,8 @@ if (process.env.PART !== 'groups') {
 /* three: somebody waits, and those who are free are told (but nobody still in their first steps, as new hunters are) */
 const calm = () => world("for (const s of srv.world.players.values()) { s.finderCalledAt = undefined; s.finderTold = undefined; } srv.world.finder.locks.clear(); return 1");
 const called = (who) => page(who, "const n = document.querySelector('.gf-call'); return n?.classList.contains('on') ? n.querySelector('[data-title]').textContent + ' | ' + n.querySelector('[data-line]').textContent + ' ' + n.querySelector('.gf-more').textContent : ''");
-const reached = (who) => page(who, `const n = document.querySelector('.gf-call'); const r = n.getBoundingClientRect(); return { inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight,
+/** Once it has slid in: whether it is all on the screen, and nothing lies over its buttons. */
+const reached = (who) => page(who, `const n = document.querySelector('.gf-call'); await Promise.all(n.getAnimations().map((a) => a.finished)); const r = n.getBoundingClientRect(); return { inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight,
   hit: [...n.querySelectorAll('button')].map((b) => { const q = b.getBoundingClientRect(); return n.contains(document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2)); }) };`);
 // The pictures take longer here than the notice stays up, so it is held.
 for (const who of ['ann', 'bea']) await page(who, "const { leaveCave } = await import('/src/world/cave.js'); if (g.world.realm !== 'over') leaveCave(g); g.hud.closePanel(); g.mmo.finder.cancel(); await g.social.leaveParty(); if (g.firstRun?.active) g.firstRun.skip(); clearInterval(window.__hold); window.__hold = setInterval(() => { if (g.mmo.finder.call) g.mmo.finder.call.until = performance.now() + 15000; }, 500); return 1");

@@ -72,5 +72,11 @@ Nothing in a hunter's save is new or changed. No migration. No Supabase function
 
 ## Release
 
-- Not released. On branch `claude/nice-gates-cvllk8`, awaiting the owner's word.
-- Needs the site published and World 1 redeployed. Either may come first: a page that meets the old World 1 fights as before, and an old page can fight on the new World 1, though without a guard, with the numbers a moment late, and with some strikes of a slow weapon refused for being too early. Reloading the page ends that.
+- 2026-12-26: asked for by the owner ("Yes merge publish and deploy"). PR #946. Its first checks failed on one new test (see the failures above); the second run passed on `77922636` together with #947. Squash-merged as `be4870c3` at 05:07 UTC.
+- Site: published at 05:08 UTC (Pages run 51900847026). The live game's code was fetched at 07:39 UTC and holds the guard, the pushes and the "How to fight" page.
+- World 1: this session stood still from 05:08 to 07:37 UTC, between the merge and its deploy. World 1 got the round at 06:35 UTC with another session's deploy of `6c14d5ee` (#948). For those 87 minutes the new page met the old World 1 and kept the old pace, as it is made to.
+- World 1 was then started again by hand with nobody online, live at 07:39 UTC. `/healthz` shows build `6b7d07720e97`, and its log shows a clean start. Only log text was new in that deploy.
+- The World 1 production verification passed on the merge commit (run 51900846949).
+- #948 also changed `server/world.js`. On `main` as it is now (`6b7d0772`) the tests of PvP, the arena and the Group Finder passed again: 295, none failed.
+- No migration and no Supabase function belongs to this change.
+- Not checked on the live site: a signed-in match.

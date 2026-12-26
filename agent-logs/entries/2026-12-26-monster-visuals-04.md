@@ -310,4 +310,13 @@ changed on 2026-12-26 to "by" that commit's time.)
 
 ## Release
 
-Not released yet.
+- Approval: the owner's standing word for this list, "merge and publish after every 10".
+- Merged main into the branch (`a4cd65de`); the whole suite there: 4,148 pass, 0 fail; build and World 1 smoke ok.
+- PR #953: `test-and-build` and `verify` passed (Supabase Preview skipped, no migration). Squash-merged as `ae893454`, 2026-12-26 07:10 UTC.
+- Site: "Build and publish GitHub Pages" succeeded at 07:11 UTC. "World 1 production verification" succeeded at 07:28 UTC.
+- World 1: deployed on Render because `src/data/catalog.js` and `src/data/pirateKing.js` changed (`dep-dcnmo9mk1f9s739emi9g`, main at
+  `6d2db273`, which holds `ae893454`); live at 07:28 UTC, `/healthz` ok with build `6d2db273d39c`. Nobody was online.
+- No migration and no edge function in this release.
+- The owner's checklist: all ten marked done, with their new pictures.
+- Left alone: PR #761 (Grandiose's grotto) and PR #862 (Blacktide Cove and its crew) are other people's work, still open, and overlap with
+  Grandiose, the Corsair and the Gunner as they are now.
