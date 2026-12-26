@@ -6,10 +6,10 @@ import { stateIcon, woundIcon } from './coliseumIcons.js';
 import { paintSkillArt } from './skillIcons.js';
 
 /** What World 1 calls a wound (sourceOf, server/pvp.js), in words. */
-const NAMES = { weapon: 'Weapon strikes', shot: 'Plain shots', burn: 'Flames', poison: 'Poison', pet: 'Companion', thorns: 'Thorns', sudden: 'Sudden death' };
+const NAMES = { weapon: 'Weapon strikes', shot: 'Plain shots', burn: 'Flames', poison: 'Poison', bleed: 'Bleeding', pet: 'Companion', thorns: 'Thorns', sudden: 'Sudden death' };
 export const woundName = (k) => NAMES[k] || arenaSkill(k)?.name || 'A blow';
 /** The same in the middle of a sentence. */
-const FELLED_BY = { weapon: 'a plain strike', shot: 'a plain shot', burn: 'the flames', poison: 'poison', pet: 'a companion', thorns: 'thorns', sudden: 'sudden death' };
+const FELLED_BY = { weapon: 'a plain strike', shot: 'a plain shot', burn: 'the flames', poison: 'poison', bleed: 'a bleeding wound', pet: 'a companion', thorns: 'thorns', sudden: 'sudden death' };
 
 /** Whether a wound is one a hunter can walk away from: it falls on a place, not on them. */
 const onGround = (k) => { const a = arenaSkill(k); return !!a && !a.follow && (a.on === 'zone' || a.on === 'spot'); };
@@ -17,20 +17,22 @@ const fromAfar = (k) => k === 'shot' || arenaSkill(k)?.on === 'shot';
 
 /**
  * One thing to do otherwise next time, read from what World 1 counted: '' for whoever won, or was not in it. The
- * plainest mistake comes first. `keys` is what the hunter presses: { evade, strike }.
+ * plainest mistake comes first. `keys` is what the hunter presses: { evade, strike, guard }.
  */
-export function advice(result, id, keys = { evade: 'Space', strike: 'J' }) {
+export function advice(result, id, keys = { evade: 'Space', strike: 'J', guard: 'Shift' }) {
   const f = result.fighters?.find((x) => x.id === id);
   if (!f || f.team === result.winner || f.left) return '';
   const took = f.hurt_by || [];
   const all = took.reduce((n, e) => n + e.n, 0);
   const share = (test) => (all ? took.filter((e) => test(e.k)).reduce((n, e) => n + e.n, 0) / all : 0);
-  const blows = took.filter((e) => !['burn', 'poison', 'sudden'].includes(e.k)).reduce((n, e) => n + e.hits, 0);
+  const blows = took.filter((e) => !['burn', 'poison', 'bleed', 'sudden'].includes(e.k)).reduce((n, e) => n + e.hits, 0);
   if (f.felled?.k === 'sudden') return 'After four minutes the ground wounds everybody, worse each time. Whoever is healthier by then wins, so press them earlier.';
   if (!f.strikes && !f.casts) return `You never struck back. Press ${keys.strike} whenever an opponent is within reach: the arrowheads at their feet show who you will hit.`;
   const ground = took.find((e) => onGround(e.k));
   if (ground && share(onGround) > 0.4) return `${woundName(ground.k)} did the most harm. It falls on one place, so step out of its ring as soon as you see it.`;
   if (!f.evades && blows >= 3) return `You did not evade a single blow. Press ${keys.evade} as one comes: for a moment nothing can hurt you.`;
+  // Told only by a World 1 that knows a guard.
+  if (f.guards === 0 && f.perfects === 0 && blows >= 4) return `You never raised your guard. Hold ${keys.guard} as a blow comes from in front: most of it is stopped, and all of it if you raise it at the last moment.`;
   if (share(fromAfar) > 0.5) return 'Most of it came from afar. Shots stop at walls and pillars, so keep one between you until you are close.';
   if (f.casts < 3) return `You used ${f.casts ? `only ${f.casts} skill${f.casts === 1 ? '' : 's'}` : 'no skills'}. They hit harder than plain strikes, so use each one again as soon as it is ready.`;
   const shrines = (team) => result.fighters.filter((x) => x.team === team).reduce((n, x) => n + (x.shrines | 0), 0);
