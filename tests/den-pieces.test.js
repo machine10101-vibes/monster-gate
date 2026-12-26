@@ -89,6 +89,15 @@ const DENS = {
       buildReels: [[1], [2]], buildPew: [[1], [2], [3]], buildAltar: [[]], buildOrgan: [[]], buildThrone: [[]], buildStake: [[1], [2]],
     },
   },
+  velthraProps: {
+    pieces: {
+      buildRootArch: [[1], [2]], buildVaultRib: [[1], [2]], buildRootColumn: [[1, 2.2], [2, 1.9]], buildWallRoot: [[1, 4.6], [2, 5.6], [3, 6.6]],
+      buildRootFringe: [[1], [2], [3], [4]], buildThrone: [[]], buildSapPool: [[3.2, 7], [1.4, 3]],
+    },
+  },
+  mushrooms: {
+    pieces: { buildMushroom: [[1], [2, 'brown'], [3, 'purple'], [4, 'glow']], buildBigMushroom: [[1], [2, 'pink'], [3, 'purple'], [4, 'blue']] },
+  },
   iceProps: {
     pieces: { buildIcePillar: [[1], [2]], buildIcicleFringe: [[1], [2], [3]], buildIceThrone: [[]], buildFrostBrazier: [[]], buildFrozenBlock: [[1], [2]], buildIceFall: [[1], [2], [3]] },
   },

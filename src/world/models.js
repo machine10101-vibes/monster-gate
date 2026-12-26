@@ -5,6 +5,7 @@ import { PX, Sprout, fade, join } from './plantKit.js';
 import * as K from './treeKit.js';
 
 export { buildBeachFind, buildCrystal, buildDriftwood, buildShorePebbles } from './shoreModels.js';
+export { buildBigMushroom, buildMushroom } from './mushrooms.js';
 export { buildTent } from './tentModel.js';
 export { buildHouse } from './houseKit.js';
 export {
@@ -420,132 +421,6 @@ export function buildBush(seed, berry = false) {
     }
   });
   return [...bundle([K.entry(L)]), S.part()];
-}
-
-/**
- * Mushrooms in a troop: a big one, its smaller neighbour and a button just up. Each has a stem swollen at the foot with
- * a torn ring, a cap domed and rolled at the rim with gills under it, and its kind's own marks: white warts on the red,
- * rings of darker brown, a violet sheen, or light under the skin of the glowing one.
- */
-export function buildMushroom(seed, kind = 'red') {
-  const rng = new RNG(seed * 3 + 1);
-  const size = 0.0625;
-  const M = new VoxelModel(22, 17, 22);
-  const caps = { red: [0xa8241e, 0xd9392f, 0xff6a4e], brown: [0x7a4a28, 0x9a6238, 0xc48a54], purple: [0x6a34a4, 0x8a4ac8, 0xbd86f4], glow: [0x24bca8, 0x39e0c8, 0xa8fff2] };
-  const [dark, mid, light] = caps[kind];
-  const gill = { red: 0xf2e2c4, brown: 0xd8b98a, purple: 0xd8c0ec, glow: 0x1f8f86 }[kind];
-  const lit = kind === 'glow';
-  const n = 2 + (seed % 2);
-  const a0 = rng.range(0, Math.PI * 2);
-  for (let i = 0; i < n; i++) {
-    const a = a0 + i * 2.3;
-    const cx = 11 + (i ? Math.cos(a) * 5.4 : Math.cos(a) * -2);
-    const cz = 11 + (i ? Math.sin(a) * 5.4 : Math.sin(a) * -2);
-    const r = [rng.range(5.0, 5.8), rng.range(3.2, 3.9), 2.0][i];
-    const h = [rng.int(7, 8), rng.int(4, 5), 2][i];
-    const st = [1.35, 1.05, 0.9][i];
-    for (let y = 0; y < h + 1; y++) cyl(M, cx, cz, y, y + 1, y < 2 ? st + 0.55 : st, () => (y < 1 ? 0xcfc0a0 : y === h - 2 && i < 2 ? 0xfaf4e4 : 0xece2cc));
-    // The torn ring under the cap.
-    if (i === 0 && !lit) cyl(M, cx, cz, h - 2, h - 1, st + 0.8, (x, y, z) => (hash3(x, y, z, seed) > 0.3 ? 0xf6efdc : null));
-    const R = Math.max(2, Math.round(r * 0.6));
-    for (let y = 0; y <= R; y++) {
-      const t = y / R;
-      // The rim turns in below its widest ring.
-      const rr = y === 0 ? r * 0.92 : r * Math.sqrt(Math.max(0, 1 - (Math.max(0, t - 0.25) * 1.22) ** 2));
-      cyl(M, cx, cz, h + y, h + y + 1, rr, (x, yy, z) => {
-        const d = Math.hypot(x + 0.5 - cx, z + 0.5 - cz) / r;
-        if (y === 0 && d < 0.8) return Math.floor(Math.atan2(z + 0.5 - cz, x + 0.5 - cx) * 5) % 2 ? gill : shade(gill, 0.8);
-        if (kind === 'red' && y > 0 && hash3((x + i) >> 1, yy >> 1, z >> 1, seed + i) > 0.85) return 0xfff6e6;
-        if (kind === 'brown' && Math.abs(d - 0.62) < 0.12) return mix(dark, mid, 0.35);
-        return y === 0 ? dark : t > 0.72 ? light : t > 0.35 ? mix(mid, light, 0.3) : mid;
-      }, lit && y > 0);
-    }
-    if (lit) for (let k = 0; k < 7; k++) M.set(cx + Math.cos(k * 2.4) * r * 0.6, h + Math.round(R * 0.7), cz + Math.sin(k * 2.4) * r * 0.6, 0xeafffb, true);
-  }
-  return smooth([[M, size, 11, 0, 11]], 12);
-}
-
-/**
- * A mushroom as tall as a hunter: a stalk swollen at the foot under a torn ring, a wide cap with a rolled rim, gills set
- * out in blades beneath it, raised warts on top, and young ones coming up round its foot.
- */
-export function buildBigMushroom(seed, kind = 'red') {
-  const rng = new RNG(seed * 17 + kind.length);
-  const caps = { red: [0xb8241f, 0xdc3a26, 0xf0583a], pink: [0xc84a8a, 0xe86aa8, 0xfa90c4], purple: [0x6a34b0, 0x8c50d8, 0xaa78ee], blue: [0x2478b8, 0x3f9ade, 0x6cbcf4] };
-  const pal = caps[kind];
-  const s = 0.125;
-  const M = new VoxelModel(24, 20, 24);
-  const c = 12;
-  const lean = [rng.range(-0.6, 0.6), rng.range(-0.6, 0.6)];
-  for (let y = 0; y < 11; y++) {
-    const r = 2.1 + Math.max(0, 3 - y) ** 1.3 * 0.42 + (y > 8 ? (y - 8) * 0.35 : 0);
-    const ox = c + (lean[0] * y) / 11;
-    const oz = c + (lean[1] * y) / 11;
-    cyl(M, ox, oz, y, y + 1, r, (x, yy, z) => (hash3(x, yy >> 2, z, seed) > 0.62 ? 0xeadcb8 : 0xfff2d8));
-  }
-  const cx = c + lean[0];
-  const cz = c + lean[1];
-  const R = 10.2;
-  for (let y = 0; y < 8; y++) {
-    for (let z = 0; z < 24; z++)
-      for (let x = 0; x < 24; x++) {
-        const dx = x + 0.5 - cx;
-        const dz = z + 0.5 - cz;
-        const d = Math.hypot(dx, dz);
-        const rim = R * (1 + 0.03 * Math.sin(Math.atan2(dz, dx) * 5 + seed));
-        const dome = 6.6 * Math.sqrt(Math.max(0, 1 - (d / rim) ** 2.4));
-        if (d > rim || y > dome + 0.6 || y < dome - 2.6 - (1 - d / rim) * 2) continue;
-        const t = clamp(y / 6 + (1 - d / rim) * 0.35, 0, 1);
-        const mottle = (hash3(x >> 1, y >> 1, z >> 1, seed) - 0.5) * 0.4;
-        M.set(x, y + 10, z, t + mottle > 0.78 ? pal[2] : t + mottle > 0.34 ? pal[1] : pal[0]);
-      }
-  }
-  const S = new Sprout();
-  const W = (x, z) => [(x - c) * s, (z - c) * s];
-  const [px, pz] = W(cx, cz);
-  // Gills, and the ring the cap tore from.
-  for (let i = 0; i < 26; i++) {
-    const a = (i / 26) * Math.PI * 2;
-    const co = Math.cos(a);
-    const si = Math.sin(a);
-    const A = [px + co * 0.3, 1.24, pz + si * 0.3];
-    const B = [px + co * R * s * 0.93, 1.3, pz + si * R * s * 0.93];
-    const C = [B[0], 1.4, B[2]];
-    const D = [A[0], 1.52, A[2]];
-    const g = i % 2 ? 0xf2e4c4 : 0xd9c49a;
-    S.quad(A, B, C, D, [si, 0, -co], g, [0.72, 1, 0.9, 0.5]);
-    S.quad(D, C, B, A, [-si, 0, co], g, [0.5, 0.9, 1, 0.72]);
-  }
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2;
-    S.leaf({ at: [px * 0.7 + Math.cos(a) * 0.27, 0.94, pz * 0.7 + Math.sin(a) * 0.27], yaw: a, up: -0.35, down: -1.35, len: 0.2 + (i % 3) * 0.05, w: [0.19, 0.17], color: fade(0xf6eedc, 0xd8c8a4) });
-  }
-  // Warts: raised, crumbling flakes of the veil, larger toward the middle.
-  for (let i = 0; i < 22; i++) {
-    const a = i * 2.399 + seed;
-    const f = Math.sqrt((i + 0.4) / 22) * 0.9;
-    const d = f * R;
-    const y = 10 + 6.6 * Math.sqrt(Math.max(0, 1 - f ** 2.4));
-    const w = 0.2 - f * 0.09 + (i % 3) * 0.02;
-    const [x, z] = W(cx + Math.cos(a) * d, cz + Math.sin(a) * d);
-    S.add(x, z, y * s - 0.05, y * s + 0.13, w, w, 0xfff4e0, { yaw: a, foot: 0.85, lx: -Math.cos(a) * f * 0.03, lz: -Math.sin(a) * f * 0.03 });
-  }
-  // The young, and the grass they push through.
-  for (let i = 0; i < 3; i++) {
-    const a = seed + i * 2.2;
-    const d = 0.62 + i * 0.12;
-    const x = Math.cos(a) * d;
-    const z = Math.sin(a) * d;
-    const h = 0.18 + i * 0.12;
-    const r = 0.13 + i * 0.035;
-    S.add(x, z, 0, h + 0.03, r * 0.62, r * 0.62, 0xf0e6cf, { yaw: a, foot: 0.75, cap: false });
-    S.add(x, z, h, h + r * 0.55, r * 2, r * 2, pal[1], { yaw: a, foot: 0.8 });
-    S.add(x, z, h, h + r * 0.55, r * 2, r * 2, pal[1], { yaw: a + 0.785, foot: 0.8 });
-    S.add(x, z, h + r * 0.5, h + r * 1.05, r * 1.35, r * 1.35, pal[2], { yaw: a + 0.4, foot: 0.92 });
-    S.add(x, z, h + r, h + r * 1.2, r * 0.5, r * 0.5, 0xfff4e0, { yaw: a });
-  }
-  for (let i = 0; i < 4; i++) sprigs(S, Math.cos(i * 1.6 + seed) * 0.42, 0, Math.sin(i * 1.6 + seed) * 0.42, 0.24, 4, i, 0x5cae48);
-  return join([...smooth([[M, s, c, 0, c]], 8), S.part()]);
 }
 
 /**

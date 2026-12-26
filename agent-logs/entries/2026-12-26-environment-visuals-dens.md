@@ -69,6 +69,12 @@ the dens. Branch `claude/gifted-ptolemy-eb2tua`. Not released yet.
   silted ice that break in facets, wind-worked snow, clear ice and split slate underfoot, the frozen lake with a true shore, and light
   at the bottom of the crevasses. It is built on first entry and has a cold light of its own. Heights, ways, colliders, lights, posts and
   the spawn compared with the old den: no difference in 9,600 cells.
+- **Velthra's Briarheart Hollow** (5 cards): root arches, vault ribs, throne and sap pools rebuilt in `velthraProps.js`, with root
+  columns, crooked wall roots and hanging fringes that are new, and the land in `velthraLand.js` (loam, moss, elm leaves, roots, sap in
+  the cracks round the pools, a meadow where the light comes down). The throne always stood buried in the wall with a vault rib through
+  it; it now has an alcove, drawn only: heights, ways, blocks, lights and posts are the same as before, compared cell by cell.
+- **Mushrooms** (`mushrooms.js`): the small and the giant ones, in the caves, the woods and the dens, are round-capped with gills,
+  skirts and warts; they were stacked cubes. `models.js` hands them on under their old names.
 - **Shared fix, `prism` in `plantKit.js`:** its faces were wound inward, and the materials draw front faces only, so every thorn, dry stalk,
   barnacle and glowing crystal tip cut with it showed its far inner side. Turned outward. Never released.
 
@@ -91,7 +97,8 @@ Each commit was built, smoke-checked and tested as an exact copy of what was sta
 | `af9fcc70` | passed | passed | 923 passed, 0 failed |
 | `156f35a0` | passed | passed | 163 passed, 0 failed |
 | `fdc78989` | passed | passed | 158 passed, 0 failed |
-| The Frozen Throne and the prism fix | passed | passed | 324 passed, 0 failed |
+| `d0acdea6` | passed | passed | 324 passed, 0 failed |
+| Velthra's Briarheart Hollow and the mushrooms | passed | passed | 468 passed, 0 failed |
 
 Every piece and den was looked at beside the game as it was before this work. The Last Sheaf draws 453,467 triangles where it drew
 501,616 at the hall's door, and between 5% fewer and 7% more in four other views before the corn was thinned.
@@ -154,6 +161,16 @@ Still to run before a release: the whole test suite and the browser core loop on
   leaves and blooms to it. Outcome: fixed; of 1,077 pieces built with a plain seed, only two leafy ones have faces lit from both sides.
 - 2026-12-26, comparing the Frozen Throne with the old one, iteration 1. Error: the first "same" was about Darksycle's den. Cause: the
   copied script's den name was replaced on the wrong line. Retry: name put right, real ice models handed in. Outcome: no difference.
+- 2026-12-26, the Briarheart Hollow, iterations 1 to 3. Roots came out as square planks, then `curve(P, n)` failed: `Cannot read
+  properties of undefined (reading '0')`. Causes: few sides painted one flat colour each; two kits export a `curve` and the wrong one
+  was taken. Outcome: `root` paints corner by corner with ridges and grooves; the right `curve`.
+- 2026-12-26, the Briarheart Hollow's land, iteration 1. The walls looked like polished brass, the ground roots like contour lines and
+  the leaves stood in a grid. Causes: roots drawn as the zero line of a noise, bark without grooves, too little scatter. Outcome: roots
+  run in lanes with bark on them, the leaves lie three deep on turned grids. One light was lost in the move and found by the comparison.
+- 2026-12-26, the Briarheart Hollow's land, iteration 2. Error: `SyntaxError: Unexpected identifier 'size'`. Cause: backquotes in a
+  shader comment, the second time in this pass. Outcome: taken out.
+- 2026-12-26, photographing the Briarheart Hollow. Error: `DEN is not defined`. Cause: another file in the shared folder was half
+  written at that moment. Retry: photographed from a private copy that holds only finished files. Outcome: works.
 
 Proposed improvement (needs approval): a line in the art notes that eased or bent grid cells must be cut along the diagonal that
 keeps both halves facing out, since this fault has now come up three times.

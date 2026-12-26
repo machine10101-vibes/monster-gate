@@ -46,8 +46,8 @@ export function bough(K, P, r0, r1, seed, { sides = 8, twist = 5, ridge = 0.15, 
   }, { sides, stuff: SKIN.ROUGH, smooth: 0.55, capB: cap });
   return pts;
 }
-/** A thinner root that winds round the way another runs (`pts`, from `bough`), `off` from its middle. */
-export function winding(K, pts, off, turns, r0, r1, seed, { from = 0, to = 1, start = 0, ...o } = {}) {
+/** The way round another way (`pts`), `off` from its middle, in `turns`. */
+export function woundRound(pts, off, turns, { from = 0, to = 1, start = 0 } = {}) {
   const m = pts.length - 1;
   const [a, b] = [Math.round(from * m), Math.round(to * m)];
   const P = [];
@@ -64,6 +64,11 @@ export function winding(K, pts, off, turns, r0, r1, seed, { from = 0, to = 1, st
     const w = typeof off === 'function' ? off(k / m) : off;
     P.push(go(go(pts[k], e, (Math.cos(q) * w) / el), v, Math.sin(q) * w));
   }
+  return P;
+}
+/** A thinner root that winds round the way another runs (`pts`, from `bough`), `off` from its middle. */
+export function winding(K, pts, off, turns, r0, r1, seed, { from, to, start, ...o } = {}) {
+  const P = woundRound(pts, off, turns, { from, to, start });
   return bough(K, P, r0, r1, seed, { sides: 6, n: 2, ridge: 0.1, ...o });
 }
 /** Moss hanging in a beard. */
