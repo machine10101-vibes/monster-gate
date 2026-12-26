@@ -342,3 +342,52 @@ export function landMeshes(list, name, material, { walls = false } = {}) {
     return m;
   });
 }
+
+/** What a den of W by D cells tells its shaders of the lie of the land, as pictures read by linear steps. */
+export function gridSheets(W, D) {
+  /** Distances from points of a cell to the cells round it that `is` true of, up to `most`: call with (x, z) in that cell. */
+  function nearest(most, is) {
+    const n = Math.ceil(most);
+    const list = [];
+    let last = -1;
+    return (cx, cz, x, z) => {
+      const key = cz * W + cx;
+      if (key !== last) {
+        last = key;
+        list.length = 0;
+        for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) if (is(cx + i, cz + j)) list.push(cx + i, cz + j);
+      }
+      let best = most;
+      for (let k = 0; k < list.length; k += 2) best = Math.min(best, Math.hypot(Math.max(list[k] - x, 0, x - list[k] - 1), Math.max(list[k + 1] - z, 0, z - list[k + 1] - 1)));
+      return best;
+    };
+  }
+  /** A sheet of `per` points to the metre over the whole den: `at(cx, cz, x, z)` gives four numbers 0 to 1. */
+  function sheetOf(per, at) {
+    const w = W * per + 1;
+    const h = D * per + 1;
+    const data = new Uint8Array(w * h * 4);
+    for (let cz = 0; cz < D; cz++) for (let cx = 0; cx < W; cx++) for (let j = 0; j < per + (cz === D - 1); j++) for (let i = 0; i < per + (cx === W - 1); i++) {
+      const v = at(cx, cz, cx + (i + 0.01) / per, cz + (j + 0.01) / per);
+      if (v) for (let k = 0; k < 4; k++) data[((cz * per + j) * w + cx * per + i) * 4 + k] = sat(v[k]) * 255;
+    }
+    return dataSheet(data, w, h);
+  }
+  const uvOf = (per) => `(p * ${(+per).toFixed(1)} + 0.5) / vec2(${(W * per + 1).toFixed(1)}, ${(D * per + 1).toFixed(1)})`;
+  return { nearest, sheetOf, uvOf };
+}
+
+/** Bog moss in cushions: each its own green, gold or wine red, dark in the gaps between them. `t` 0 to 1 how well it grows here. */
+export const MOSS_LAND = `
+  vec3 mossOf(vec2 p, float t, out float rise){
+    vec2 q = p + (vec2(vn(p * 1.9), vn(p * 1.9 + 9.0)) - 0.5) * 0.6;
+    vec2 big = plates(q * 1.9); vec2 small = plates(q * 6.5 + 4.0);
+    float dome = smoothstep(0.0, 0.42, big.x) * 0.62 + smoothstep(0.0, 0.5, small.x) * 0.38;
+    float fine = clamp(1.4 - aa * 26.0, 0.0, 1.0); vec2 r = mat2(0.8, 0.6, -0.6, 0.8) * p;
+    float star = vn(r * 23.0) * 0.5 + vn(r.yx * 47.0 + 3.0) * 0.5;
+    float kind = vn(p * 0.75 + 17.0) * 0.72 + vn(p * 2.6 + 5.0) * 0.28 + (big.y - 0.5) * 0.12;
+    vec3 c = mix(rgb(50.0, 74.0, 34.0), rgb(84.0, 104.0, 42.0), smoothstep(0.25, 0.5, kind)); c = mix(c, rgb(122.0, 128.0, 54.0), smoothstep(0.52, 0.78, kind));
+    c = mix(c, rgb(112.0, 58.0, 40.0), smoothstep(0.74, 0.84, vn(p * 0.62 + 51.0) + (big.y - 0.5) * 0.16) * 0.7);
+    c *= 0.74 + 0.26 * dome; c *= 1.0 + (star - 0.5) * 0.34 * fine;
+    rise = dome * 0.07 + star * 0.006;
+    return c * (0.8 + 0.2 * t); }`;

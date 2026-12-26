@@ -49,6 +49,13 @@ const DENS = {
       buildHerdRibs: [[1]], buildShroud: [[1], [2], [3]], buildCairnThrone: [[]],
     },
   },
+  gorgeProps: {
+    loose: /Cycad|Horsetails|Nest|RibArch|GreatRib|HornSkull|BonePile/,
+    pieces: {
+      buildRibArch: [[1], [2]], buildNest: [[1], [2], [3]], buildAmber: [[1], [2], [3]], buildCycad: [[1], [2], [3]], buildHorsetails: [[1], [2], [3]],
+      buildHornSkull: [[1], [2]], buildBonePile: [[1], [2]], buildGreatRib: [[1], [2]],
+    },
+  },
   sheafProps: {
     pieces: {
       buildTimberArch: [[1], [2], [3], [4]], buildPost: [[1], [2], [3], [4], [5], [6]], buildFallenJoist: [[1], [2]], buildLoftCrow: [[1], [2], [3]], buildCornClump: [[1], [2], [3], [4], [5]],

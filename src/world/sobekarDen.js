@@ -2,17 +2,15 @@ import { SURFACE_GLSL, FALL_GLSL } from './waterDetail.js';
 import * as THREE from 'three';
 import { ClockBits } from './ambientClock.js';
 import { worldSeconds } from './worldClock.js';
-import { TILE } from '../engine/materials.js';
-import { VoxelModel, hash3, jitter } from '../engine/voxel.js';
-import { buildTerrainMeshes } from './terrain.js';
+import { hash3 } from '../engine/voxel.js';
 import { placeRuneGate } from './runeGate.js';
 import { archLine, stepAside } from './denSight.js';
 import { markGateDressing } from './gateClearing.js';
-import { bundle } from './models.js';
+import { buildGorgeLand } from './gorgeLand.js';
+import { buildAmber, buildBonePile, buildCycad, buildGreatRib, buildHornSkull, buildHorsetails, buildNest, buildRibArch } from './gorgeProps.js';
 import { buildSculptedRock } from './rockSculpt.js';
 import { noise, vnoise, segDist } from './volcanoDen.js';
 import { SOBEKAR_DEN as V } from '../data/sobekarDen.js';
-import { SOBEK as C } from '../data/sobekar.js';
 
 const W = V.w;
 const D = V.d;
@@ -21,17 +19,9 @@ const OZ = V.oz;
 const FLOOR = V.floor;
 const WALL = V.wall;
 const WATER = FLOOR + V.water;
-const J = (c) => c;
-const pick = (arr, r) => arr[Math.min(arr.length - 1, Math.floor(r * arr.length))];
-
-/** Old bone, moss, fern, mud, sandstone and egg colours of the basin. */
-const BONE = { lo: 0x8a7c5c, mid: 0xb8aa84, hi: 0xd8ccaa, pale: 0xeee6cc, crack: 0x4a4030, stain: 0x6e6a44 };
-const MOSS = { lo: 0x1e4a22, mid: 0x2e6e2c, hi: 0x4c9a3a, pale: 0x86c24e };
-const FERN = { lo: 0x14401e, mid: 0x1f6a2c, hi: 0x38963a, tip: 0x7cc84c };
-const MUD = { lo: 0x2a2018, mid: 0x44321f, hi: 0x5e482c, stick: 0x7a6038, stickLo: 0x4c3a22 };
-const EGG = { lo: 0xb4a888, mid: 0xdcd2b4, hi: 0xf4eeda, speck: 0x3a8a80, speckLo: 0x285a58, yolk: 0xe8b040 };
-const TRUNK = { lo: 0x2e2416, mid: 0x4a3a22, hi: 0x6a5632, scale: 0x1e1810 };
-
+/** How high the stream's bed lies on top of the far wall, and on the shelf it breaks on halfway down. */
+const LIP = 12.7;
+const SHELF = 9.1;
 const entryHall = (x, z) => x >= 39 && x < 52 && z >= 165 && z < D;
 
 /**
@@ -90,378 +80,6 @@ export function planSobekarDen() {
   return { open, hall, floor, wet };
 }
 
-/* ------------------------------- voxel helpers ------------------------------- */
-
-/** A round solid swept along points [x, y, z] (voxel units); r(t) radius, col(t, d, x, y, z) colour or null. */
-function tubeM(M, pts, r, col, glow = false) {
-  const n = pts.length - 1;
-  for (let i = 0; i <= n; i++) {
-    const t = n ? i / n : 0;
-    const [cx, cy, cz] = pts[i];
-    const rr = typeof r === 'function' ? r(t) : r;
-    const m = Math.ceil(rr) + 1;
-    for (let z = Math.floor(cz - m); z <= cz + m; z++)
-      for (let y = Math.floor(cy - m); y <= cy + m; y++)
-        for (let x = Math.floor(cx - m); x <= cx + m; x++) {
-          const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy, z + 0.5 - cz);
-          if (d > rr) continue;
-          const v = col(t, d / rr, x, y, z);
-          if (v == null) continue;
-          if (typeof v === 'object') M.set(x, y, z, v.c, !!v.g);
-          else M.set(x, y, z, v, glow);
-        }
-  }
-}
-
-const bezier = (a, b, c, n) => Array.from({ length: n + 1 }, (_, i) => {
-  const t = i / n;
-  const u = 1 - t;
-  return [0, 1, 2].map((k) => u * u * a[k] + 2 * u * t * b[k] + t * t * c[k]);
-});
-const line = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * (i / n)));
-
-/** Fossil bone: cream gone tan, hairline cracks, a green stain of algae low down and moss on what faces the sky. */
-function bone(x, y, z, seed = 1, mossAbove = 999) {
-  const crack = Math.abs(Math.sin(x * 0.9 + y * 0.35 + Math.sin(z * 0.6 + seed) * 1.8)) < 0.07;
-  if (crack && hash3(x >> 1, y >> 1, z >> 1, seed) > 0.35) return J(BONE.crack, x, y, z, seed + 1, 0.05);
-  if (y >= mossAbove && hash3(x, y >> 1, z, seed + 2) > 0.45) return J(pick([MOSS.lo, MOSS.mid, MOSS.hi], hash3(x, y, z, seed + 3)), x, y, z, seed + 4, 0.06);
-  const n = vnoise(x * 0.16, y * 0.1, seed + z * 0.13);
-  if (y < 7 && hash3(x, y, z, seed + 5) > 0.5 + y * 0.06) return J(BONE.stain, x, y, z, seed + 6, 0.05);
-  return J(n > 0.66 ? BONE.pale : n > 0.45 ? BONE.hi : n > 0.24 ? BONE.mid : BONE.lo, x, y, z, seed + 7, 0.04);
-}
-
-/** A fern frond laid along pts: a dark rib with leaflets either side that shorten toward the tip. */
-function frond(M, pts, reach, seed, cols = FERN) {
-  const n = pts.length - 1;
-  for (let i = 0; i <= n; i++) {
-    const t = i / n;
-    const [x, y, z] = pts[i];
-    const a = pts[Math.min(n, i + 1)];
-    const b = pts[Math.max(0, i - 1)];
-    const dx = a[0] - b[0];
-    const dz = a[2] - b[2];
-    const l = Math.hypot(dx, dz) || 1;
-    const sx = -dz / l;
-    const sz = dx / l;
-    M.set(x, y, z, J(cols.lo, x, y, z, seed, 0.05));
-    if (i % 2) continue;
-    const len = reach * Math.sin(Math.min(1, t * 1.25 + 0.12) * Math.PI) * (1 - t * 0.25);
-    for (let s = 1; s <= len; s++) {
-      const k = s / Math.max(1, len);
-      const c = k > 0.75 ? cols.tip : t > 0.6 ? cols.hi : hash3(i, s, seed, 31) > 0.5 ? cols.mid : cols.hi;
-      for (const sd of [-1, 1]) M.set(x + sx * s * sd, y - k * k * 1.6, z + sz * s * sd, J(c, x + s * sd, y, z, seed + 1, 0.06));
-    }
-  }
-}
-
-/* --------------------------------- props --------------------------------- */
-
-/**
- * A pair of fossil ribs arching over the gorge: each climbs from the foot of a wall and curves in to a great
- * vertebra overhead, moss on their backs and creepers hanging from them. Model x across the way.
- */
-function buildRibArch(seed) {
-  const L = 76;
-  const H = 64;
-  const T = 22;
-  const M = new VoxelModel(L, H, T);
-  const zc = T / 2;
-  for (const dz of [-5, 5]) {
-    for (const sd of [-1, 1]) {
-      const x0 = L / 2 + sd * (L / 2 - 5);
-      const rib = bezier([x0, 0, zc + dz], [x0 + sd * 2, H * 0.95, zc + dz * 0.8], [L / 2 + sd * 5, H - 9, zc + dz * 0.5], 90);
-      tubeM(M, rib, (t) => 3.1 - t * 1.2 + Math.sin(t * 20 + seed) * 0.15, (t, d, x, y, z) => bone(x, y, z, 300 + seed, 30 + Math.round(vnoise(x * 0.2, z * 0.2, seed) * 14)));
-    }
-  }
-  // The vertebra: a drum with a tall spine standing on it and a wing either side.
-  for (let z = -8; z <= 8; z++)
-    for (let y = -5; y <= 5; y++)
-      for (let x = -6; x <= 6; x++) {
-        if (Math.hypot(x / 6, y / 5) > 1 || Math.abs(z) > 8) continue;
-        if (Math.hypot(x, y) < 1.6) continue;
-        M.set(L / 2 + x, H - 9 + y, zc + z, bone(L / 2 + x, H - 9 + y, zc + z, 310 + seed, H - 8));
-      }
-  tubeM(M, line([L / 2, H - 6, zc], [L / 2, H - 1, zc - 2], 10), 1.8, (t, d, x, y, z) => bone(x, y, z, 311 + seed, H - 5));
-  for (const sd of [-1, 1]) tubeM(M, line([L / 2 + sd * 5, H - 8, zc], [L / 2 + sd * 11, H - 5, zc + 1], 12), (t) => 2 - t, (t, d, x, y, z) => bone(x, y, z, 312 + seed, H - 7));
-  // Creepers hanging off the ribs and the vertebra, some with a pale flower at the end.
-  for (let k = 0; k < 11; k++) {
-    const x = 14 + Math.round(hash3(k, seed, 1, 313) * (L - 28));
-    const z = zc + Math.round((hash3(k, seed, 2, 314) - 0.5) * 12);
-    let top = -1;
-    for (let y = H - 1; y > H * 0.45; y--) if (M.has(x, y, z)) { top = y; break; }
-    if (top < 0) continue;
-    const len = 5 + Math.round(hash3(k, seed, 3, 315) * 16);
-    for (let s = 1; s <= len; s++) {
-      const sway = Math.round(Math.sin(s * 0.5 + k) * 0.7);
-      M.set(x + sway, top - s, z, J(s % 4 === 0 ? FERN.tip : s % 2 ? FERN.mid : FERN.lo, x, top - s, z, 316));
-      if (s % 3 === 0) M.set(x + sway + (s % 2 ? 1 : -1), top - s, z, J(FERN.hi, x, s, z, 317));
-    }
-    if (k % 3 === 0) M.set(x + Math.round(Math.sin(len * 0.5 + k) * 0.7), top - len - 1, z, k % 2 ? 0xf6e6f0 : 0xf2c040);
-  }
-  return bundle([[M, 0.16, L / 2, 0, T / 2]]);
-}
-
-/** A raptor nest: a ring of mud, sticks and fern, lined with down, a clutch of speckled eggs in it (one hatched). */
-function buildNest(seed) {
-  const S = 46;
-  const H = 18;
-  const M = new VoxelModel(S, H, S);
-  const c = S / 2;
-  for (let z = 0; z < S; z++)
-    for (let x = 0; x < S; x++) {
-      const d = Math.hypot(x + 0.5 - c, z + 0.5 - c);
-      const a = Math.atan2(z - c, x - c);
-      const rim = 16 + Math.sin(a * 5 + seed) * 1.2;
-      const h = d < rim - 5 ? 2 : d < rim + 4 ? Math.round(2 + 5 * Math.max(0, 1 - Math.abs(d - rim) / 4.5)) : 0;
-      for (let y = 0; y < h; y++) {
-        const r = hash3(x, y, z, 320 + seed);
-        const stick = Math.abs(Math.sin(a * 9 + y * 1.3 + d * 0.4)) < 0.22;
-        M.set(x, y, z, d < rim - 5 ? J(r > 0.6 ? 0xd8c8a0 : r > 0.3 ? 0xb8a67c : MUD.hi, x, y, z, 321) : stick ? J(r > 0.5 ? MUD.stick : MUD.stickLo, x, y, z, 322) : J(r > 0.7 ? MUD.hi : r > 0.3 ? MUD.mid : MUD.lo, x, y, z, 323));
-      }
-    }
-  // Fern laid round the rim.
-  for (let k = 0; k < 7; k++) {
-    const a = (k / 7) * Math.PI * 2 + seed;
-    const p0 = [c + Math.cos(a) * 14, 7, c + Math.sin(a) * 14];
-    const p1 = [c + Math.cos(a + 0.3) * 22, 3, c + Math.sin(a + 0.3) * 22];
-    frond(M, bezier(p0, [(p0[0] + p1[0]) / 2, 9, (p0[2] + p1[2]) / 2], p1, 12), 3, 324 + k);
-  }
-  // The clutch.
-  const eggs = 3 + (seed % 3);
-  for (let k = 0; k < eggs; k++) {
-    const a = (k / eggs) * Math.PI * 2 + seed * 0.7;
-    const ex = c + Math.cos(a) * (eggs > 3 ? 5.5 : 4.2);
-    const ez = c + Math.sin(a) * (eggs > 3 ? 5.5 : 4.2);
-    const hatched = k === 0 && seed % 2 === 1;
-    for (let y = 0; y < 9; y++)
-      for (let z = -4; z <= 4; z++)
-        for (let x = -4; x <= 4; x++) {
-          const yy = (y - 3.6) / (y > 3.6 ? 5.2 : 3.8);
-          const e = Math.hypot(x / 3.4, yy, z / 3.4);
-          if (e > 1) continue;
-          if (hatched && (y > 4 + ((x + z + 8) % 3) || e < 0.72)) continue;
-          const r = hash3(x + k * 9, y, z, 330 + seed);
-          const speck = r > 0.86;
-          const lit = x + y * 0.8 - z;
-          M.set(ex + x, 2 + y, ez + z, speck ? (r > 0.93 ? EGG.speckLo : EGG.speck) : hatched && e < 0.8 ? EGG.yolk : lit > 3 ? EGG.hi : lit > -2 ? EGG.mid : EGG.lo);
-        }
-  }
-  return bundle([[M, 0.12, c, 0, c]]);
-}
-
-/**
- * A boss of amber broken out of the gorge wall: honey-gold lobes, lit from inside, with something small and dark
- * caught in the biggest of them.
- */
-function buildAmber(seed) {
-  const S = 30;
-  const H = 34;
-  const M = new VoxelModel(S, H, S);
-  const c = S / 2;
-  M.ellipsoid(c, 2, c, 11, 4, 10, (x, y, z) => J(hash3(x, y, z, 340) > 0.5 ? 0x5a5040 : 0x443c30, x, y, z, 341));
-  const lobes = 3 + (seed % 3);
-  for (let k = 0; k < lobes; k++) {
-    const a = (k / lobes) * Math.PI * 2 + seed;
-    const r = k === 0 ? 0 : 6;
-    const h = k === 0 ? 20 + (seed % 3) * 3 : 9 + hash3(k, seed, 1, 342) * 8;
-    const w = k === 0 ? 6.5 : 4 + hash3(k, seed, 2, 343) * 1.6;
-    const lx = c + Math.cos(a) * r;
-    const lz = c + Math.sin(a) * r;
-    const lean = [Math.cos(a) * 0.18 * (k ? 1 : 0), Math.sin(a) * 0.18 * (k ? 1 : 0)];
-    for (let y = 0; y < h; y++) {
-      const t = y / h;
-      const rr = w * (0.75 + Math.sin(t * Math.PI) * 0.35) * (t > 0.8 ? 1 - (t - 0.8) * 3.2 : 1);
-      for (let z = -8; z <= 8; z++)
-        for (let x = -8; x <= 8; x++) {
-          // Faceted: a hexagon, not a round.
-          const ang = Math.atan2(z, x);
-          const hex = Math.hypot(x, z) * Math.cos(((ang + 100 * Math.PI) % (Math.PI / 3)) - Math.PI / 6);
-          if (hex > rr) continue;
-          const e = hex / rr;
-          const px = lx + x + lean[0] * y;
-          const pz = lz + z + lean[1] * y;
-          const core = e < 0.45;
-          const col = core ? (e < 0.2 ? C.amberCore : C.amberHi) : e > 0.85 ? (x - z + y > 2 ? C.amberHi : C.amberLo) : C.amber;
-          M.set(px, 3 + y, pz, J(col, x, y, z, 344 + k, 0.04), core || hash3(x, y, z, 345) > 0.6);
-        }
-    }
-    if (k === 0) {
-      // The thing caught in it: a long-legged fly, wings spread.
-      const fy = 3 + Math.round(h * 0.5);
-      for (const [dx, dy] of [[0, 0], [0, 1], [0, -1], [0, 2], [-1, 1], [1, 1], [-2, 2], [2, 2], [-1, -1], [1, -1], [-2, -2], [2, -2]]) M.set(lx + dx, fy + dy, lz + 4, 0x1a120a);
-    }
-  }
-  return bundle([[M, 0.12, c, 0, c]]);
-}
-
-/** A cycad: a squat trunk armoured in old leaf scars, a crown of long stiff fronds and an orange cone at the heart. */
-function buildCycad(seed) {
-  const S = 84;
-  const H = 62;
-  const M = new VoxelModel(S, H, S);
-  const c = S / 2;
-  const th = 16 + (seed % 3) * 6;
-  for (let y = 0; y < th; y++) {
-    const r = 5.2 + Math.sin((y / th) * Math.PI) * 1.1 + (y < 3 ? 1.5 : 0);
-    for (let z = -8; z <= 8; z++)
-      for (let x = -8; x <= 8; x++) {
-        const d = Math.hypot(x, z);
-        if (d > r) continue;
-        const a = Math.atan2(z, x);
-        const dia = (Math.round(a * 5 + y * 0.7) + Math.round(a * 5 - y * 0.7)) % 2 === 0;
-        const edge = Math.abs(Math.sin(a * 5 + y * 0.7)) < 0.25 || Math.abs(Math.sin(a * 5 - y * 0.7)) < 0.25;
-        M.set(c + x, y, c + z, J(edge ? TRUNK.scale : dia ? TRUNK.hi : TRUNK.mid, x, y, z, 350 + seed, 0.06));
-      }
-  }
-  const n = 12 + (seed % 3) * 2;
-  for (let k = 0; k < n; k++) {
-    const a = (k / n) * Math.PI * 2 + seed * 0.4;
-    const up = k % 3 === 0 ? 0.9 : k % 3 === 1 ? 0.45 : 0.1;
-    const len = 30 + hash3(k, seed, 1, 351) * 8;
-    const p0 = [c, th - 1, c];
-    const p2 = [c + Math.cos(a) * len, th + up * 16 - (1 - up) * 10, c + Math.sin(a) * len];
-    const p1 = [c + Math.cos(a) * len * 0.45, th + 12 + up * 14, c + Math.sin(a) * len * 0.45];
-    frond(M, bezier(p0, p1, p2, 54), 5.5, 352 + k + seed * 20, k % 4 === 0 ? { lo: 0x2a4a1a, mid: 0x4a7a2a, hi: 0x76a83a, tip: 0xb8c860 } : FERN);
-  }
-  // The cone.
-  for (let y = 0; y < 9; y++) {
-    const r = 3 * Math.sin(((y + 1) / 10) * Math.PI) + 0.6;
-    for (let z = -4; z <= 4; z++) for (let x = -4; x <= 4; x++) if (Math.hypot(x, z) <= r) M.set(c + x, th + y, c + z, J((x + z + y) % 2 ? 0xd8782a : 0xa8501a, x, y, z, 359));
-  }
-  return bundle([[M, 0.13, c, 0, c]]);
-}
-
-/** A stand of giant horsetails: jointed green stems taller than a hunter, a whorl of needles at every joint. */
-function buildHorsetails(seed) {
-  const S = 34;
-  const H = 70;
-  const M = new VoxelModel(S, H, S);
-  const n = 5 + (seed % 3);
-  for (let k = 0; k < n; k++) {
-    const x = 6 + Math.round(hash3(k, seed, 1, 360) * (S - 12));
-    const z = 6 + Math.round(hash3(k, seed, 2, 361) * (S - 12));
-    const h = 30 + Math.round(hash3(k, seed, 3, 362) * 36);
-    const lean = (hash3(k, seed, 4, 363) - 0.5) * 0.12;
-    for (let y = 0; y < h; y++) {
-      const joint = y % 7 === 0;
-      const px = x + Math.round(lean * y);
-      M.set(px, y, z, joint ? 0x1a2a14 : J(y > h - 6 ? 0x9a7a3a : y % 7 < 3 ? 0x3e8a3a : 0x56a848, px, y, z, 364));
-      if (y < h - 8) M.set(px + 1, y, z, joint ? 0x1a2a14 : J(0x2e6e30, px, y, z, 365));
-      if (joint && y > 6 && y < h - 6) {
-        const reach = Math.round(5 * Math.sin((y / h) * Math.PI) + 1);
-        for (let s = 1; s <= reach; s++)
-          for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
-            if ((dx && dz) && s > reach * 0.7) continue;
-            M.set(px + dx * s, y + Math.round(s * 0.55), z + dz * s, J(s === reach ? 0x9ad058 : 0x4c9a3e, px + dx * s, y, z + dz * s, 366));
-          }
-      }
-    }
-    // The spore cone at the tip.
-    for (let y = 0; y < 5; y++) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (Math.abs(dx) + Math.abs(dz) < 2 - (y > 3 ? 1 : 0) + (y === 2 ? 1 : 0)) M.set(x + Math.round(lean * h) + dx, h + y, z + dz, J((y + dx + dz) % 2 ? 0xc89a4a : 0x8a6428, dx, y, dz, 367));
-  }
-  return bundle([[M, 0.11, S / 2, 0, S / 2]]);
-}
-
-/**
- * The skull of a three-horned giant, half sunk in the mud: a broad bony frill, a long brow horn over each empty eye,
- * a short one on the nose and a hooked beak, moss on the frill and fern growing through an eye.
- */
-function buildHornSkull(seed) {
-  const L = 70;
-  const H = 46;
-  const T = 60;
-  const M = new VoxelModel(L, H, T);
-  const zc = T / 2;
-  const B = (x, y, z) => bone(x, y, z, 370 + seed, 24 + Math.round(vnoise(x * 0.15, z * 0.15, seed + 3) * 12));
-  // The frill: a dished shield leaning back, scalloped along its rim.
-  for (let z = -27; z <= 27; z++)
-    for (let y = 0; y <= 40; y++) {
-      const a = Math.atan2(y - 6, z);
-      const r = Math.hypot(z / 27, (y - 6) / 34);
-      const rim = 1 + Math.sin(a * 11) * 0.035;
-      if (r > rim || y < 0) continue;
-      const x = 14 - Math.round(r * r * 9) + Math.round(y * 0.22);
-      for (let k = 0; k < 3; k++) M.set(x + k, y, zc + z, r > rim - 0.08 ? J(BONE.lo, x, y, z, 371) : B(x + k, y, zc + z));
-      // Two windows in the frill, as the real ones had.
-      if (Math.hypot((Math.abs(z) - 12) / 6, (y - 20) / 9) < 1) for (let k = 0; k < 3; k++) M.clear(x + k, y, zc + z);
-    }
-  // The skull proper, running forward to the beak.
-  M.ellipsoid(28, 9, zc, 15, 10, 11, B);
-  M.ellipsoid(44, 7, zc, 12, 7.5, 7.5, B);
-  tubeM(M, bezier([52, 8, zc], [60, 9, zc], [64, 1, zc], 20), (t) => 4.2 - t * 3, (t, d, x, y, z) => B(x, y, z));
-  // Eye sockets and nostril.
-  for (const sd of [-1, 1]) {
-    for (let z = -3; z <= 3; z++) for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (Math.hypot(x / 4, y / 4, z / 3.4) < 1) M.clear(31 + x, 12 + y, zc + sd * 9.5 + z);
-    for (let y = -2; y <= 2; y++) for (let x = -3; x <= 3; x++) if (Math.hypot(x / 3, y / 2) < 1) for (let z = 0; z < 3; z++) M.clear(48 + x, 8 + y, zc + sd * (5 + z));
-    // Brow horns.
-    tubeM(M, bezier([30, 17, zc + sd * 8], [40, 30, zc + sd * 11], [56, 38, zc + sd * 13], 44), (t) => 3.3 - t * 2.9, (t, d, x, y, z) => (t > 0.86 ? J(BONE.pale, x, y, z, 372) : B(x, y, z)));
-  }
-  tubeM(M, bezier([50, 11, zc], [53, 17, zc], [58, 20, zc], 16), (t) => 2.4 - t * 2, (t, d, x, y, z) => B(x, y, z));
-  // Fern growing out through one eye.
-  for (let k = 0; k < 4; k++) {
-    const a = k * 1.3 + seed;
-    frond(M, bezier([31, 12, zc + 10], [33 + Math.cos(a) * 5, 22, zc + 14], [34 + Math.cos(a) * 12, 14 + k * 2, zc + 20 + Math.sin(a) * 6], 20), 3, 373 + k);
-  }
-  return bundle([[M, 0.15, L / 2, 3, T / 2]]);
-}
-
-/** A drift of old bones against the wall: ribs, a thigh bone, vertebrae and a small skull. */
-function buildBonePile(seed) {
-  const L = 44;
-  const H = 22;
-  const T = 30;
-  const M = new VoxelModel(L, H, T);
-  const B = (x, y, z) => bone(x, y, z, 380 + seed);
-  for (let k = 0; k < 5; k++) {
-    const x = 6 + k * 7 + hash3(k, seed, 1, 381) * 3;
-    const lean = (hash3(k, seed, 2, 382) - 0.5) * 8;
-    tubeM(M, bezier([x, 0, 6], [x + lean, 16 + hash3(k, seed, 3, 383) * 5, 15], [x + lean * 0.3, 2, 25], 34), (t) => 1.4 - Math.abs(t - 0.5) * 0.8, (t, d, xx, y, z) => B(xx, y, z));
-  }
-  // A thigh bone lying across the front.
-  tubeM(M, line([5, 2, 4], [36, 3, 9], 40), (t) => 1.6 + Math.pow(Math.abs(t - 0.5) * 2, 3) * 1.6, (t, d, x, y, z) => B(x, y, z));
-  for (let k = 0; k < 4; k++) M.ellipsoid(9 + k * 8, 1.5, 20 + (k % 2) * 3, 2.4, 1.8, 2.4, B);
-  // A small raptor skull.
-  M.ellipsoid(30, 3, 22, 4, 3, 3, B);
-  tubeM(M, line([33, 3, 22], [40, 2, 22], 8), (t) => 2 - t * 1.2, (t, d, x, y, z) => B(x, y, z));
-  M.clear(30, 4, 19);
-  M.clear(30, 4, 25);
-  return bundle([[M, 0.13, L / 2, 0, T / 2]]);
-}
-
-/**
- * One of the great ribs that stand out of the basin floor: thick as a tree at the root, curving up and in toward the
- * middle of the basin, weed on its foot and moss on its back. Model +x is toward the middle.
- */
-function buildGreatRib(seed) {
-  const L = 62;
-  const H = 86;
-  const T = 26;
-  const M = new VoxelModel(L, H, T);
-  const zc = T / 2;
-  const rib = bezier([13, 0, zc], [4, H * 0.75, zc], [L - 6, H - 5, zc + (seed % 2 ? 3 : -3)], 120);
-  tubeM(M, rib, (t) => 10.5 - t * 8 + Math.sin(t * 16 + seed) * 0.3, (t, d, x, y, z) => {
-    if (y < 9 && hash3(x, y, z, 390 + seed) > 0.25 + y * 0.07) return J(pick([0x1c3a24, 0x264a2a, 0x18301e], hash3(x, y, z, 391)), x, y, z, 392, 0.05);
-    return bone(x, y, z, 393 + seed, 26 + Math.round(vnoise(x * 0.12, z * 0.2, seed) * 20));
-  });
-  // A broken stub of a second rib beside it.
-  tubeM(M, bezier([19, 0, zc + 8], [15, 14, zc + 9], [20, 22, zc + 8], 28), (t) => 4.4 - t * 1.6, (t, d, x, y, z) => (t > 0.9 ? J(BONE.crack, x, y, z, 394) : bone(x, y, z, 395 + seed, 16)));
-  // Creepers off the top.
-  for (let k = 0; k < 7; k++) {
-    const [x, y, z] = rib[Math.round(70 + k * 7)];
-    const len = 6 + Math.round(hash3(k, seed, 1, 396) * 14);
-    for (let s = 1; s <= len; s++) M.set(x + Math.round(Math.sin(s * 0.4 + k)), y - 3 - s, z, J(s % 3 ? FERN.mid : FERN.tip, x, y - s, z, 397));
-  }
-  return bundle([[M, 0.2, 13, 0, T / 2]]);
-}
-
-/** A flat-topped boulder standing out of the shallows, wet and dark at the waterline and furred with moss on top. */
-export function buildBasinRock(seed) {
-  const h = 9 + (seed % 3) * 4;
-  const w = (13 - (seed % 2) * 2) * 0.32 + 0.1;
-  const d = (11 + (seed % 3)) * 0.32 + 0.1;
-  return buildSculptedRock({ seed, shape: ['ledges', 'slab', 'slab'][seed % 3], w, d, h: Math.min(3.04, h * 0.216 - 0.16), vox: 0.125, look: 'basin' });
-}
-
 /* ------------------------------- shaders ------------------------------- */
 
 /** The basin's water: clear and green over pale sand, ripples running out from the falls, bright where the sky falls on it. */
@@ -471,11 +89,11 @@ function basinWaterMaterial() {
     depthWrite: false,
     uniforms: { uTime: { value: 0 }, uRage: { value: 0 }, uFalls: { value: new THREE.Vector2(V.pool.x, V.pool.z) } },
     vertexShader: `
-      attribute float aEdge; attribute float aDeep; varying vec2 vP; varying float vEdge; varying float vDeep;
-      void main(){ vP = position.xz; vEdge = aEdge; vDeep = aDeep; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      attribute float aEdge; attribute float aDeep; attribute float aThin; varying vec2 vP; varying float vEdge; varying float vDeep; varying float vThin;
+      void main(){ vP = position.xz; vEdge = aEdge; vDeep = aDeep; vThin = aThin; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `
       ${SURFACE_GLSL}
-      varying vec2 vP; varying float vEdge; varying float vDeep; uniform float uTime; uniform float uRage; uniform vec2 uFalls;
+      varying vec2 vP; varying float vEdge; varying float vDeep; varying float vThin; uniform float uTime; uniform float uRage; uniform vec2 uFalls;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -498,8 +116,16 @@ function basinWaterMaterial() {
         float edge = smoothstep(0.45, 0.0, vEdge);
         float foam = edge * smoothstep(0.35, 0.75, n(vP * 2.4 + vec2(uTime * 0.3, 0.0)));
         col = mix(col, vec3(0.92, 0.99, 0.96), foam * 0.7);
+        // White water under the falls, thinning out over the pool.
+        vec2 foot = (vP - vec2(${V.falls.x.toFixed(1)}, ${(OZ + 7.7).toFixed(1)})) * vec2(0.62, 1.0);
+        float churn = smoothstep(3.6, 0.5, length(foot)) * smoothstep(0.25, 0.7, n(vP * 2.2 + vec2(0.0, -uTime * 1.6)) * 0.6 + n(vP * 5.0 + vec2(uTime * 0.7, -uTime * 2.4)) * 0.4 + smoothstep(2.0, 0.3, length(foot)) * 0.45);
+        col = mix(col, vec3(0.93, 0.99, 0.98), churn * 0.85); foam = max(foam, churn);
         float alpha = mix(0.42, 0.86, vDeep) + caustic * 0.1 + foam * 0.3 + rings * 0.1 - edge * 0.18;
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.95));
+        // It runs out over the sand at the mouth of the gorge in thin tongues, a line of froth at their ends.
+        float reach = vThin * 3.0 - 0.7 - n(vP * 0.9 + vec2(0.0, uTime * 0.12)) * 1.1 - sin(uTime * 0.7 + vP.x * 0.6) * 0.16;
+        float lap = smoothstep(0.0, 1.3, reach);
+        float froth = smoothstep(0.0, 0.08, reach) * smoothstep(0.34, 0.1, reach) * (0.4 + 0.6 * n(vP * 5.0));
+        gl_FragColor = vec4(mix(col, vec3(0.92, 0.99, 0.96), froth * step(vThin, 0.99)), clamp(max(alpha * lap, froth * 0.6 * step(vThin, 0.99)), 0.0, 0.95));
       }`,
   });
 }
@@ -522,6 +148,40 @@ function fallsMaterial() {
   });
 }
 
+/** A flat-topped boulder standing out of the shallows, wet and dark at the waterline and furred with moss on top. */
+export function buildBasinRock(seed) {
+  const h = 9 + (seed % 3) * 4;
+  const w = (13 - (seed % 2) * 2) * 0.32 + 0.1;
+  const d = (11 + (seed % 3)) * 0.32 + 0.1;
+  return buildSculptedRock({ seed, shape: ['ledges', 'slab', 'slab'][seed % 3], w, d, h: Math.min(3.04, h * 0.216 - 0.16), vox: 0.125, look: 'basin' });
+}
+
+/** A sheet of falling water over points [z, y, half width]: its middle bellied out, its foot frayed. `uv` runs down it by its length. */
+function fallRibbon(run) {
+  const curve = new THREE.CatmullRomCurve3(run.map(([z, y, w]) => new THREE.Vector3(w, y, z)), false, 'centripetal');
+  const [nu, nv] = [8, 34];
+  const pos = [];
+  const uv = [];
+  const idx = [];
+  for (let j = 0; j <= nv; j++) {
+    const p = curve.getPointAt(j / nv);
+    const f = curve.getTangentAt(j / nv);
+    for (let i = 0; i <= nu; i++) {
+      const u = (i / nu) * 2 - 1;
+      // (Out from the rock where it falls, up from its bed where it runs.)
+      const belly = (1 - u * u) * 0.24 * (p.x / 2.4);
+      pos.push(u * p.x, p.y + belly * Math.max(0, f.z) * 0.3, p.z - belly * f.y);
+      uv.push(i / nu, 1 - j / nv);
+      if (i < nu && j < nv) idx.push(j * (nu + 1) + i, (j + 1) * (nu + 1) + i, (j + 1) * (nu + 1) + i + 1, j * (nu + 1) + i, (j + 1) * (nu + 1) + i + 1, j * (nu + 1) + i + 1);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  return geo;
+}
+
 /* ------------------------------- the den ------------------------------- */
 
 /**
@@ -531,12 +191,6 @@ function fallsMaterial() {
 export function buildSobekarDen(world) {
   const { open, hall, floor, wet } = planSobekarDen();
   const H = new Float32Array(W * D);
-  const zone = new Uint8Array(W * D);
-  const top = new Uint8Array(W * D);
-  const tint = new Float32Array(W * D * 3);
-  const pathMask = new Float32Array(W * D);
-  const slope = new Float32Array(W * D);
-  const forest = new Float32Array(W * D);
   const hx = V.hall.x - OX;
   const hz = V.hall.z - OZ;
   const plx = V.pool.x - OX;
@@ -545,35 +199,9 @@ export function buildSobekarDen(world) {
     for (let x = 0; x < W; x++) {
       const i = z * W + x;
       const n = noise(x, z, 292);
-      const patch = vnoise(x * 0.17, z * 0.17, 293) * 0.7 + vnoise(x * 0.5, z * 0.5, 294) * 0.3;
       let h = FLOOR + n * 0.06;
-      // The gorge floor: black jungle mud, leaf litter and moss, trodden bare down the middle.
-      let tile = patch > 0.58 ? TILE.GRASS : patch < 0.3 ? TILE.DIRT : TILE.MOSS_STONE;
-      let r = 0.62 + patch * 0.2;
-      let g = 0.82 + patch * 0.18;
-      let b = 0.5;
-      if (tile === TILE.DIRT) {
-        r = 0.62;
-        g = 0.52;
-        b = 0.4;
-      }
-      if (floor[i]) {
-        // The nesting grounds: scratched bare earth, pale with old shell and down.
-        tile = patch > 0.6 ? TILE.SAND : TILE.DIRT;
-        r = 0.9;
-        g = 0.8;
-        b = 0.6;
-      }
-      if (hall[i]) {
-        // The basin floor under the water: pale river sand, darker and greener toward the pool.
-        const pd = Math.hypot(x + 0.5 - plx, z + 0.5 - plz);
-        const deep = Math.max(0, 1 - (pd - V.pool.r) / 10);
-        tile = patch > 0.64 ? TILE.GRAVEL : TILE.SAND;
-        r = 0.86 - deep * 0.4;
-        g = 0.92 - deep * 0.22;
-        b = 0.72 - deep * 0.1;
-        h = FLOOR + n * 0.04 - deep * 0.06;
-      }
+      // The basin's bed lies a little lower toward the pool.
+      if (hall[i]) h = FLOOR + n * 0.04 - Math.max(0, 1 - (Math.hypot(x + 0.5 - plx, z + 0.5 - plz) - V.pool.r) / 10) * 0.06;
       if (!open[i]) {
         const cd = Math.hypot(x + 0.5 - hx, z + 0.5 - hz);
         const beyond = cd - V.hall.r;
@@ -581,36 +209,18 @@ export function buildSobekarDen(world) {
         if (pd < V.pool.r) {
           // The plunge pool: its bed drops away under the falls.
           h = FLOOR - 1.4 - (1 - pd / V.pool.r) * 1.6;
-          tile = TILE.DARK_STONE;
-          r = 0.5;
-          g = 0.7;
-          b = 0.66;
         } else {
-          // The walls: sandstone laid down in bands, red over ochre over grey, moss on every ledge.
           h = WALL + n * 0.9 + vnoise(x * 0.3, z * 0.3, 297) * 1.6;
           // Round the basin the sinkhole's walls climb in broken steps to the jungle floor far above.
           if (cd < V.hall.r) h = 13 + n * 1.2;
           else if (z < hz + V.hall.r + 6 && beyond < 16) h = (beyond < 2 ? 8.5 : beyond < 5 ? 12 : beyond < 9 ? 15.5 : 18) + vnoise(x * 0.3, z * 0.3, 298) * 1.4;
-          const band = Math.floor(h * 0.9 + vnoise(x * 0.08, z * 0.08, 295) * 2.2);
-          const mossy = vnoise(x * 0.4, z * 0.4, 296) > 0.56;
-          tile = mossy ? TILE.MOSS_STONE : band % 3 === 0 ? TILE.STONE : band % 3 === 1 ? TILE.DIRT : TILE.GRAVEL;
-          r = mossy ? 0.7 : band % 3 === 1 ? 1.0 : band % 3 === 2 ? 0.96 : 0.82;
-          g = mossy ? 0.95 : band % 3 === 1 ? 0.66 : band % 3 === 2 ? 0.8 : 0.76;
-          b = mossy ? 0.6 : band % 3 === 1 ? 0.44 : band % 3 === 2 ? 0.56 : 0.64;
         }
       }
       H[i] = h;
-      top[i] = tile;
-      tint[i * 3] = r;
-      tint[i * 3 + 1] = g;
-      tint[i * 3 + 2] = b;
     }
   }
-  const data = { H, zone, top, tint, pathMask, slope, forest };
-  const land = buildTerrainMeshes(data, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ });
   const group = new THREE.Group();
   group.name = 'sobekar-den';
-  group.add(land);
   group.visible = false;
 
   const sample = (x, z) => {
@@ -771,20 +381,25 @@ export function buildSobekarDen(world) {
     const pos = [];
     const edge = [];
     const deep = [];
+    const thin = [];
     const idx = [];
-    const edgeAt = (x, z) => {
-      let best = 3;
-      for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (!wetCell(x + dx, z + dz)) best = Math.min(best, Math.hypot(dx, dz));
-      return best / 3;
+    // How far a corner lies from the nearest cell that `is` holds for, up to `most` metres.
+    const farFrom = (x, z, most, is) => {
+      let best = most;
+      for (let dz = -most - 1; dz <= most; dz++) for (let dx = -most - 1; dx <= most; dx++) if (is(x + dx, z + dz)) best = Math.min(best, Math.hypot(Math.max(dx, -dx - 1, 0), Math.max(dz, -dz - 1, 0)));
+      return best;
     };
+    const dryCell = (x, z) => cellOpen(x, z) && !wetCell(x, z);
     for (let z = 0; z < D; z++) {
       for (let x = 0; x < W; x++) {
-        if (!wetCell(x, z)) continue;
+        // (And a cell in under the walls, whose feet are not square.)
+        if (!wetCell(x, z) && (dryCell(x, z) || ![-1, 0, 1].some((j) => [-1, 0, 1].some((i) => wetCell(x + i, z + j))))) continue;
         const base = pos.length / 3;
         for (const [cx, cz] of [[x, z], [x, z + 1], [x + 1, z + 1], [x + 1, z]]) {
           pos.push(OX + cx, WATER, OZ + cz);
-          edge.push(edgeAt(cx, cz));
+          edge.push(farFrom(cx, cz, 3, (i, j) => !wetCell(i, j)) / 3);
           deep.push(Math.max(0, Math.min(1, 1 - (Math.hypot(cx - plx, cz - plz) - V.pool.r * 0.6) / 7)));
+          thin.push(farFrom(cx, cz, 3, dryCell) / 3);
         }
         idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
       }
@@ -793,6 +408,7 @@ export function buildSobekarDen(world) {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('aEdge', new THREE.Float32BufferAttribute(edge, 1));
     geo.setAttribute('aDeep', new THREE.Float32BufferAttribute(deep, 1));
+    geo.setAttribute('aThin', new THREE.Float32BufferAttribute(thin, 1));
     geo.setIndex(new THREE.Uint32BufferAttribute(idx, 1));
     geo.computeBoundingSphere();
     const water = new THREE.Mesh(geo, waterMat);
@@ -800,14 +416,17 @@ export function buildSobekarDen(world) {
     water.renderOrder = 3;
     group.add(water);
   }
-  // The falls: three sheets down the far wall, the middle one widest, into the plunge pool.
+  // The falls: a stream that comes over the far wall, breaks on a shelf and goes on down into the plunge pool; a thinner one
+  // off the rock at either side. Each is a ribbon laid over points [z, y, half width] at x, bellied out toward the hunter.
   const fallsMat = fallsMaterial();
-  const fallTop = 15.5;
-  for (const [dx, w, back, lean] of [[0, 6.4, 0, 0], [-4.6, 2.4, 0.5, 0.08], [4.9, 2, 0.6, -0.07]]) {
-    const hgt = fallTop - WATER;
-    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(w, hgt, 1, 1), fallsMat);
-    sheet.position.set(V.falls.x + dx, WATER + hgt / 2, V.falls.z + 1.2 - back);
-    sheet.rotation.set(-0.06, 0, lean);
+  const cz = OZ - V.falls.z;
+  for (const [x, run] of [
+    [V.falls.x, [[0.2, LIP + 0.2, 2.2], [2.9, LIP + 0.16, 2.4], [3.75, LIP + 0.02, 2.5], [4.2, LIP - 0.6, 2.5], [4.45, LIP - 1.8, 2.5], [4.62, SHELF + 0.5, 2.55], [5.0, SHELF + 0.2, 2.5], [6.0, SHELF + 0.16, 2.2], [6.55, SHELF - 0.05, 2.12], [6.95, SHELF - 0.9, 2.15], [7.2, SHELF - 2.8, 2.25], [7.4, SHELF - 5.2, 2.4], [7.55, WATER - 0.05, 2.6]]],
+    [V.falls.x - 4.5, [[6.7, 14.35, 0.5], [7.9, 14.25, 0.55], [8.45, 13.8, 0.55], [8.68, 12.4, 0.5], [8.78, 9.5, 0.55], [8.84, 6, 0.65], [8.9, WATER - 0.05, 0.8]]],
+    [V.falls.x + 5.6, [[6.8, 14.2, 0.4], [7.9, 14.05, 0.42], [8.42, 13.6, 0.42], [8.64, 12.2, 0.4], [8.74, 9.5, 0.45], [8.8, 6, 0.55], [8.86, WATER - 0.05, 0.7]]],
+  ]) {
+    const sheet = new THREE.Mesh(fallRibbon(run), fallsMat);
+    sheet.position.set(x, 0, V.falls.z + cz);
     sheet.name = 'sobekar-falls';
     sheet.renderOrder = 4;
     group.add(sheet);
@@ -893,6 +512,29 @@ export function buildSobekarDen(world) {
     group.add(shaft);
     lights.push({ x: V.hall.x + dx, y: FLOOR + 6, z: V.hall.z + dz, color: 0xe8ffc0 });
   }
+
+  /* ------------------------------ the land ------------------------------ */
+  // The amber lays its gold on the ground round it, the open sky its paler light.
+  const lamps = lights.map((l) => ({ x: l.x, z: l.z, c: new THREE.Color(l.color), k: l.color === 0xffb040 ? 1 : 0.3, r2: l.color === 0xffb040 ? 42 : 90 }));
+  const lampAt = (wx, wz) => {
+    const sum = [0, 0, 0];
+    for (const l of lamps) {
+      const d2 = (wx - l.x) ** 2 + (wz - l.z) ** 2;
+      if (d2 >= l.r2) continue;
+      const w = (1 - d2 / l.r2) ** 2 * l.k;
+      sum[0] += l.c.r * w;
+      sum[1] += l.c.g * w;
+      sum[2] += l.c.b * w;
+    }
+    return sum;
+  };
+  // Drawn a little otherwise than the game is told: the great ribs stand in the basin's own bed, and the stream over the far wall
+  // has cut itself a channel.
+  const drawn = H.slice();
+  for (const [qx, qz, qr] of V.posts) for (let z = Math.floor(qz - qr) - 1; z <= qz + qr + 1; z++) for (let x = Math.floor(qx - qr) - 1; x <= qx + qr + 1; x++) if (!open[z * W + x]) drawn[z * W + x] = FLOOR;
+  for (let x = 42; x < 48; x++) for (let z = 0; z < 6; z++) drawn[z * W + x] = z < 4 ? LIP : SHELF;
+  const land = buildGorgeLand({ H: drawn, open, hall, floor, wet, lampAt });
+  for (const m of land.meshes) group.add(m);
 
   /* ------------------------------- particles ------------------------------- */
   // Dragonflies and fireflies down the gorge, leaves drifting down into the basin, and spray off the foot of the falls.
@@ -1043,6 +685,7 @@ export function buildSobekarDen(world) {
       const ST = T % 3600;
       shaftMat.uniforms.uTime.value = ST;
       waterMat.uniforms.uTime.value = ST;
+      land.time.value = ST;
       fallsMat.uniforms.uTime.value = ST;
       waterMat.uniforms.uRage.value += (rage - waterMat.uniforms.uRage.value) * Math.min(1, dt * 3);
       const move = (s, dt) => {

@@ -20,6 +20,12 @@ the dens. Branch `claude/gifted-ptolemy-eb2tua`. Not released yet.
   rings (`fenLand.js`). The eased ground first made for the aerie is now a shared builder (`easedLand.js`): the aerie's own ground
   came out of it number for number as before (1,619,160 compared). `quagmawDen.js` went from 2,038 lines to under 870; the plan, the
   heights the game is told, the colliders and the lights are as they were.
+- **Sobekar's Primeval Basin**: 8 pieces in `gorgeProps.js` (rib arches, nests and eggs, amber, cycads, horsetails, a horned giant's
+  skull, bone piles, the great ribs) and the land in `gorgeLand.js`: banded walls with fossils, moss and weeping seams, a trodden way
+  with raptor prints, scraped nesting grounds, a sandy shore, sun through leaves. Two old faults went with it: the great ribs stood
+  inside square rock pillars and the side falls were buried in the cliff. Now the ribs stand free and the falls break over a shelf.
+  What the game is told (heights, ways, water, lights, posts, colliders) was compared with the old den cell by cell: the same.
+  The moss and the data sheets the fen and the gorge share moved into `easedLand.js`.
 
 ## Checks
 
@@ -32,7 +38,8 @@ Each commit was built, smoke-checked and tested as an exact copy of what was sta
 | `a196daeb` | passed | passed | 224 passed, 0 failed |
 | `dc9c0afe` | passed | passed | 148 passed, 0 failed |
 | `be2b1d43` | passed | passed | 166 passed, 0 failed |
-| the Titan's Fold, Emberdeep and the Drowned Fen | passed | passed | 155 passed, 0 failed |
+| `68b36616`, `2be79fb2` | passed | passed | 155 passed, 0 failed |
+| the Primeval Basin | passed | passed | 105 passed, 0 failed |
 
 Every piece and den was looked at beside the game as it was before this work. The Last Sheaf draws 453,467 triangles where it drew
 501,616 at the hall's door, and between 5% fewer and 7% more in four other views before the corn was thinned.
@@ -61,6 +68,11 @@ Still to run before a release: the whole test suite and the browser core loop on
   dressing is now drawn as instances, named by an option. Outcome: the test asks for that.
 - 2026-12-26, the Drowned Fen, iteration 1. The entrance drew 1,707,111 triangles where it drew 1,087,818. Cause: 460 leaves of the
   detailed lily pad. Retry: a light raft of leaves of the fen's own, fewer sides on moss and roots. Outcome: about as before.
+- 2026-12-26, the Primeval Basin, iteration 1. Error: `tests/den-pieces.test.js`: `buildBasinRock(1) solid: aSkin`. Cause: that boulder
+  is a sculpted rock from the rocks pass, with its own look and test. Iteration 2, off the list: `each builder is listed here` failed.
+  Outcome: the boulder's builder stays in `sobekarDen.js`, where it was.
+- 2026-12-26, the Primeval Basin's shore, iterations 1 and 2. Sand met earth in square steps. Cause: the mask was held apart by which
+  cells were flooded. Outcome: the mask goes by distance alone; no steps.
 
 Proposed improvement (needs approval): a line in the art notes that eased or bent grid cells must be cut along the diagonal that
 keeps both halves facing out, since this fault has now come up three times.
