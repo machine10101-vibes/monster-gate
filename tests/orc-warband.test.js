@@ -184,7 +184,8 @@ test('Casindora raiders share geometry and use the correct World 1 attacks', () 
       assert.equal(game.shots[0].kind, type === 'darkelfmage' ? 'moonbolt' : type === 'darkdwarfhunter' ? 'hunterbolt' : 'cannonball');
       assert.equal(game.shots[0].dmg, 0);
       if (type === 'darkelfmage') assert.ok(m.model.parts.orb);
-      else assert.ok(m.model.parts.gun.position.z < 0.12);
+      else if (type === 'darkdwarfhunter') assert.ok(m.model.parts.gun.position.z < 0.12);
+      else assert.ok(m.model.parts.muzzle.parent === m.model.parts.gun);
     }
   }
 });
@@ -208,7 +209,7 @@ test('solo camp raiders land one blade hit or fire one damaging projectile per a
 });
 
 test('dark raiders use the articulated warband rig and carry their weapons on the right joints', () => {
-  for (const type of ['darkdwarfcannoneer', 'darkdwarfhunter']) {
+  for (const type of ['darkdwarfhunter']) {
     const { root, parts } = new Monster(screen(), type, 10, 10).model;
     for (const side of ['L', 'R']) {
       assert.equal(parts['elbow' + side].parent, parts['arm' + side]);

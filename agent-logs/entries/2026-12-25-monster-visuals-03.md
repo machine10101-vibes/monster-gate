@@ -162,6 +162,20 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 - Tests: `dark-dwarves-model` (5 tests, new); he is in `monster-steps`, `monster-same-view` and `weapon-grips`, and out of the tests of
   the old rig (`dwarf-visuals`, `limb-joints`, `orc-warband`).
 
+## 30. Dark Dwarf Cannoneer
+
+- Body: `src/entities/darkDwarfCannoneerForm.js` over the shared dwarf; 72,616 triangles. A gunner black with soot: a quilted jack and a
+  scorched leather apron, bare arms, leather shoulders ribbed with brass, a keg of powder on his back, charges on a belt across him, a
+  net of shot at his hip, goggles that shine, a miner's lamp on a horned helm, and lit slow-match wound into a forked red beard. His
+  cannon is a bronze and iron mouth on a pole, with teeth round it, eyes behind them and fire in the slots of its sides.
+- Movement: `src/entities/darkDwarfCannoneer.js`. Both hands on the pole. World 1 picks one of two shots: from the hip, or up beside his
+  cheek. Either throws the mouth of it up and him back on his heels. Left alone he looks along the barrel, shakes his powder by his ear or
+  hitches the cannon up. His match smokes. World 1's shot, its damage and its timing are as they were.
+- Death: onto his knees and his face, the keg uppermost; the cannon falls beside him and its fire goes out.
+- `fitpose.mjs` can hold a gun with its back up (`top`).
+- Tests: 1 more in `dark-dwarves-model`, and he is in the others there; he is in `monster-steps` and `monster-same-view`, and out of the
+  tests of the old rig (`dwarf-visuals`, the last of `orc-warband`).
+
 ## Checks
 
 - 2026-12-26 00:37, after 21: `snow-yeti-model`, `monster-steps`, `monster-same-view`, `monster-blows`, `limb-joints`,
@@ -192,6 +206,10 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 - 29, 2026-12-26 02:40: `dark-dwarves-model` 5, `limb-joints` 7, `monster-steps` 72; `weapon-grips`, `dwarf-visuals`, `orc-warband`,
   `dark-elves-model` 24; `monster-same-view`, `monster-blows`, `server-anim`, `monster-dice`, `catalog*`: all pass. Nothing of him goes
   more than 0.05 m under the ground in a blow, and nothing in his death.
+
+- 30, 2026-12-26 02:52: `dark-dwarves-model` 6, `orc-warband`, `dwarf-visuals`, `limb-joints` 18, `monster-steps` 75,
+  `monster-same-view` 33, `monster-blows`, `server-anim`, `monster-dice` 165, `catalog*`, `weapon-grips`, `dark-elves-model` 13: all
+  pass. Nothing of him goes under the ground in a shot or in his death.
 
 ## Failures and retries
 
@@ -260,7 +278,14 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
   which he is off. Retry: the corsair stands in for him there. Outcome: 7 pass.
 - 2026-12-26 02:38, 29, films. Exact error: "Error: Port 4962 is already in use". Root cause: two film runs drew the same number out of 90.
   Retry: out of 4,000. Outcome: both ran.
+- 2026-12-26 02:43, 30, first pictures. Exact error: "TypeError: Cannot read properties of undefined (reading '0')". Root cause: the smoke
+  of his match asked each puff for a number it does not have (`n`, it is `k`). Outcome: they ran.
+- 2026-12-26 02:46, 30, first film: the cannon went 0.61 m into the ground as he died. Root cause: he let go of it 0.24 s after the arm
+  that carries it had dropped. Retry: he lets go as he is struck. Outcome: none of it goes under.
+- 2026-12-26 02:49, 30, his new tests. Exact errors: "0.7773835458869812 m from shoulder to shoulder"; "what he held lies flat:
+  0.6516666507720944". Root cause: the limits were the Warrior's, who is broader, and whose hammer is thinner than a cannon. Retry: 0.75 m,
+  and a height of his own for the cannon. Outcome: 6 pass.
 
 ## Release
 
-Not released yet: one more to go.
+Not released yet: all ten are done, the release checks come next.

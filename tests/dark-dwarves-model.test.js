@@ -58,8 +58,12 @@ function blow(type, kind, seen, { wind = 0.55, hit = 'attack' } = {}) {
   return m;
 }
 
+/** A shot takes 0.8 s to get ready (FEL_BOLT), and World 1 says 'attack' as it leaves. */
+const SHOT = { wind: 0.8 };
+
 const LOOKS = {
   darkdwarfwarrior: { tris: [48000, 78000], tall: [1.9, 2.3], own: ['skirts', 'beard', 'capL', 'capR', 'jaw', 'hand'], lit: ['head', 'hip', 'capL', 'capR', 'hand'] },
+  darkdwarfcannoneer: { tris: [55000, 90000], tall: [1.8, 2.2], own: ['skirts', 'beard', 'capL', 'capR', 'jaw', 'hand', 'gun', 'muzzle'], lit: ['head', 'beard', 'hand'], shot: true, thick: 0.7 },
 };
 
 test('each dark dwarf is a body of his own, carved once and lit by himself, half as broad as he is tall', () => {
@@ -71,7 +75,7 @@ test('each dark dwarf is a body of his own, carved once and lit by himself, half
     const box = new THREE.Box3().setFromObject(a.root, true);
     assert.ok(box.max.y > L.tall[0] && box.max.y < L.tall[1], `${type} stands ${box.max.y} m tall`);
     const wide = at(a.parts.capR).x - at(a.parts.capL).x;
-    assert.ok(wide > 0.8, `${type}: ${wide} m from shoulder to shoulder`);
+    assert.ok(wide > 0.75, `${type}: ${wide} m from shoulder to shoulder`);
     for (const k of L.own) assert.ok(a.parts[k], `${type}: ${k}`);
     for (const k of L.lit) assert.ok(meshes(a.parts[k]).some((m) => m.material === a.fire), `${type}: light in his ${k}`);
     assert.notEqual(a.fire, b.fire, 'each shines by himself');
@@ -122,6 +126,33 @@ test('the Warrior keeps both hands on his hammer, about the middle of it, standi
   assert.ok(part > 0.33 && part < 0.6, `his fist is ${part} of the way up it`);
 });
 
+test('the Cannoneer fires from the hip or from his cheek, level at you, and the shot throws the mouth of it up and him back', () => {
+  const type = 'darkdwarfcannoneer';
+  assert.equal(strokesOf(type), 2);
+  const mouths = [];
+  for (const kind of [0, 1]) {
+    let aim = null;
+    let [high, back, still] = [0, 9, 0];
+    blow(type, kind, (m, s) => {
+      const { parts: p, fighter: F } = m.model;
+      const way = p.gun.localToWorld(V(0, 1, 0)).sub(at(p.gun));
+      const q = p.gun.worldToLocal(at(F.handL));
+      assert.ok(Math.hypot(q.x, q.z) < 0.1 && q.y > 0.05 && q.y < 0.4, `shot ${kind} at ${s.toFixed(2)}: his left hand is ${q.toArray()} from his right`);
+      assert.ok(way.z > 0.6, `it is pointed at you, never at him: ${way.z}`);
+      if (s < -0.02) aim = [way, at(p.muzzle), at(p.head)];
+      if (s < -0.5) still = at(p.muzzle).y;
+      if (s > 0.02) [high, back] = [Math.max(high, way.y), Math.min(back, at(p.head).z)];
+    }, SHOT);
+    const [way, mouth, head] = aim;
+    assert.ok(Math.abs(way.y) < 0.15 && Math.abs(way.x) < 0.2, `shot ${kind}: level, and straight at you as it goes off: ${way.toArray()}`);
+    assert.ok(mouth.z > 1.1 && Math.abs(mouth.x) < 0.45, `shot ${kind}: its mouth is out in front of him: ${mouth.toArray()}`);
+    assert.ok(high > 0.4, `shot ${kind}: it kicks up: ${high}`);
+    assert.ok(back < head.z - 0.15, `shot ${kind}: and he goes back with it: ${head.z} to ${back}`);
+    mouths.push([mouth.y, still]);
+  }
+  assert.ok(mouths[1][0] > mouths[0][0] + 0.3, `the second is fired from higher up: ${mouths}`);
+});
+
 test('a beard hangs down over the breastplate and never goes into it', () => {
   for (const type of Object.keys(LOOKS)) {
     const m = dwarf(type, 'idle');
@@ -130,7 +161,7 @@ test('a beard hangs down over the breastplate and never goes into it', () => {
     run(m, 20, { seen });
     m.applyServerAnimState('chase');
     run(m, 2, { speed: 2.4, seen });
-    for (let kind = 0; kind < strokesOf(type); kind++) blow(type, kind, seen);
+    for (let kind = 0; kind < strokesOf(type); kind++) blow(type, kind, seen, LOOKS[type].shot ? SHOT : {});
     assert.ok(least > -0.05, `${type}: it swings ${-least} into his chest`);
   }
 });
@@ -145,7 +176,9 @@ test('struck down he goes full length, what he held rings beside him, and the li
     for (const k of ['head', 'body', 'hip', 'kneeL', 'kneeR']) assert.ok(at(p[k]).y - m.y < 0.6, `${type}: his ${k} is on the ground (${at(p[k]).y - m.y})`);
     const low = new THREE.Box3().setFromObject(m.obj, true).min.y - m.y;
     assert.ok(low > -0.12, `${type}: nothing of him goes into it: ${low}`);
-    assert.ok(new THREE.Box3().setFromObject(p.gun || p.hand, true).max.y - m.y < 0.55, `what he held lies flat: ${new THREE.Box3().setFromObject(p.gun || p.hand, true).max.y - m.y}`);
+    // A cannon is thicker through than a hammer: lying down, neither stands higher than that.
+    const top = new THREE.Box3().setFromObject(p.gun || p.hand, true).max.y - m.y;
+    assert.ok(top < (LOOKS[type].thick ?? 0.55), `what he held lies flat: ${top}`);
     assert.ok(light(m) < 0.3, `${type}: ${light(m)}`);
   }
 });

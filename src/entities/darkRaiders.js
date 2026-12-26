@@ -462,6 +462,5 @@ function raider(kind, cloth, gem) {
 
 export const buildDarkElfScout = raider('darkelfscout', violet, 0x57ffde);
 export const buildDarkElfRogue = raider('darkelfrogue', wine, 0xd696ff);
-export const buildDarkDwarfCannoneer = raider('darkdwarfcannoneer', rust, 0xff9f23);
 export const buildDarkDwarfHunter = raider('darkdwarfhunter', pine, 0x9cfc8a);
 export const buildDarkElfMage = raider('darkelfmage', violet, arcane[2]);
