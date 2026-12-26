@@ -327,6 +327,7 @@ export class CasindoraStream {
     world.lands.push(land);
     this.group.add(group);
     this.tiles.set(info.key, tile);
+    this.farSea?.userData.under(info.cx, info.cz, true);
     const far = this.farMeshes.get(info.key);
     if (far) far.visible = false;
     this.paintMap(tile);
@@ -401,6 +402,7 @@ export class CasindoraStream {
     if (!tile) return;
     const world = this.world;
     this.tiles.delete(key);
+    this.farSea?.userData.under(tile.info.cx, tile.info.cz, false);
     const i = world.lands.indexOf(tile.land);
     if (i >= 0) world.lands.splice(i, 1);
     if (tile.jetties) {

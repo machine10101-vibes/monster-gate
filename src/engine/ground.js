@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp } from './voxel.js';
 import { TILE, GROUND_NOISE_GLSL, injectCloudShadows, toonMaterial } from './materials.js';
-import { LAYER, SHEET_SPAN, groundSheets, topLayer, wallLayer } from './groundSheet.js';
+import { LAYER, SHEET_PX, SHEET_SPAN, groundSheets, topLayer, wallLayer } from './groundSheet.js';
 
 /**
  * How the ground is drawn.
@@ -212,6 +212,8 @@ export function landTextures(data, width, depth, beyond = null, smooth = !!data.
   return { plan: tex(plan), state: tex(state), width: w, depth: d };
 }
 
+/** Texels of a ground sheet to a world unit. */
+const FINE = (SHEET_PX / SHEET_SPAN).toFixed(1);
 const L = Object.fromEntries(Object.entries(LAYER).map(([k, v]) => [k, `${v}.0`]));
 
 export const GROUND_GLSL = `
@@ -223,6 +225,13 @@ varying vec4 vFace;
 varying vec2 vPlanPos;
 varying vec3 vLie;
 vec3 gGlow = vec3(0.0);
+
+// A sheet's texels run into each other over a short part of their width: no stairs along an edge, and no blur.
+vec4 sheet(vec2 uv, float layer, vec2 gx, vec2 gy){
+  vec2 t = uv * ${SHEET_PX.toFixed(1)} - 0.5;
+  vec2 i = floor(t);
+  return textureGrad(uSheets, vec3((i + 0.5 + clamp((t - i - 0.5) * 1.5 + 0.5, 0.0, 1.0)) / ${SHEET_PX.toFixed(1)}, layer), gx, gy);
+}
 
 bool isLayer(float l, float k){ return abs(l - k) < 0.5; }
 
@@ -246,7 +255,7 @@ float wob(vec2 p){ return gdNoise(p) - 0.5; }
  * a lit lip and a dark undercut, cleft from above. Without it a tall face is one small sheet over and over.
  */
 vec3 crag(vec2 p){
-  p = (floor(p * 16.0) + 0.5) / 16.0;
+  p = (floor(p * ${FINE}) + 0.5) / ${FINE};
   float y = p.y + p.x * 0.07 + wob(vec2(p.x * 0.11, p.y * 0.05) + 13.0) * 2.6 + wob(p * vec2(0.7, 0.3) + 29.0) * 0.5;
   float bed = floor(y / 1.9);
   float up = fract(y / 1.9);
@@ -262,7 +271,7 @@ vec3 crag(vec2 p){
 vec3 groundTop(vec3 wp, vec3 fn, vec3 shadeIn){
   // Pattern coordinates: laid flat from above, or up the slope where the ground is too steep for that.
   vec2 upright = vec2(abs(fn.x) > abs(fn.z) ? wp.z : wp.x, -wp.y);
-  vec2 q = (floor(wp.xz * 16.0 + 0.001) + 0.5) / 16.0;
+  vec2 q = (floor(wp.xz * ${FINE} + 0.001) + 0.5) / ${FINE};
   // Rolling ground goes over into a cliff along a broken line, not at the edge of a triangle.
   bool face = vFace.y < 0.5 && abs(fn.y) < 0.64 + wob(vec2(upright.x, wp.y) * 0.9 + 17.0) * 0.16;
   vec2 uv = (face ? upright : wp.xz) / ${SHEET_SPAN.toFixed(1)};
@@ -285,7 +294,7 @@ vec3 groundTop(vec3 wp, vec3 fn, vec3 shadeIn){
   vec4 tex;
 
   if (vFace.y > 0.5) {
-    tex = textureGrad(uSheets, vec3(uv, layer), gx, gy);
+    tex = sheet(uv, layer, gx, gy);
   } else {
     vec2 lp = vPlanPos - uPlanAt.xy;
     ivec2 hi = ivec2(1.0 / uPlanAt.zw + 0.5) - 1;
@@ -298,7 +307,7 @@ vec3 groundTop(vec3 wp, vec3 fn, vec3 shadeIn){
       tint = texture2D(uPlan, lp * uPlanAt.zw).rgb * 2.0;
       st = texture2D(uState, lp * uPlanAt.zw);
       bloom = step(63.5, code);
-      tex = textureGrad(uSheets, vec3(uv, layer), gx, gy);
+      tex = sheet(uv, layer, gx, gy);
     } else {
       // Where grounds meet: weigh the four cells round this texel, along a line that noise bends.
       vec2 bend = vec2(wob(q * 1.3 + 3.1), wob(q * 1.3 + 41.7)) * 0.62 + vec2(wob(q * 4.7 + 9.2), wob(q * 4.7 + 77.3)) * 0.3;
@@ -336,13 +345,13 @@ vec3 groundTop(vec3 wp, vec3 fn, vec3 shadeIn){
         if (sc > s2) { s2 = sc; l2 = l[k]; }
       }
       layer = l1;
-      tex = textureGrad(uSheets, vec3(uv, l1), gx, gy);
+      tex = sheet(uv, l1, gx, gy);
       if (s2 > 0.01) {
         if (laid(l1) && laid(l2)) {
           layer = vFace.x;
-          tex = textureGrad(uSheets, vec3(uv, layer), gx, gy);
+          tex = sheet(uv, layer, gx, gy);
         } else {
-          vec4 t2 = textureGrad(uSheets, vec3(uv, l2), gx, gy);
+          vec4 t2 = sheet(uv, l2, gx, gy);
           // The higher surface wins near the line. Rock, cobble and road hold on a little, so a road one cell wide
           // is not swallowed where it turns.
           float hold1 = isLayer(l1, ${L.PATH}) || isLayer(l1, ${L.PACKED}) || isLayer(l1, ${L.COBBLE}) ? 0.09 : 0.0;
@@ -373,7 +382,7 @@ vec3 groundTop(vec3 wp, vec3 fn, vec3 shadeIn){
 
   float patchN = gdNoise(floor(wp.xz * 4.0) / 4.0 * 0.62 + 37.0);
   float broad = gdNoise(wp.xz * 0.085 + 71.0) * 0.65 + gdNoise(wp.xz * 0.23 + 5.0) * 0.35;
-  float grit = gdHash(floor(wp.xz * 16.0 + 0.001));
+  float grit = gdHash(floor(wp.xz * ${FINE} + 0.001));
   vec3 grey = vec3(dot(tint, vec3(0.3, 0.45, 0.25)));
 
   // Rock breaks into a face sooner than loose ground does.
@@ -398,7 +407,7 @@ vec3 groundTop(vec3 wp, vec3 fn, vec3 shadeIn){
     if (!clings || ledge < 0.6) {
       if (clings && !isLayer(under, layer)) tint = mix(grey, tint, 0.25);
       if (!isLayer(under, layer)) {
-        tex = textureGrad(uSheets, vec3(uv, under), gx, gy);
+        tex = sheet(uv, under, gx, gy);
         layer = under;
         if (isLayer(under, ${L.CLIFF})) tex.rgb *= crag(vec2(upright.x, wp.y));
         else tex.rgb *= 1.0 + (gdNoise(vec2(upright.x * 0.13, wp.y * 0.4) + 3.0) - 0.5) * 0.3;
@@ -406,7 +415,7 @@ vec3 groundTop(vec3 wp, vec3 fn, vec3 shadeIn){
           // Cleft from above like rock, lighter where it is thin, with snow lying along the ledges.
           tex.rgb *= mix(vec3(1.0), crag(vec2(upright.x, wp.y)), 0.55);
           if (ledge > 0.66) {
-            tex = textureGrad(uSheets, vec3(uv, ${L.SNOW}), gx, gy);
+            tex = sheet(uv, ${L.SNOW}, gx, gy);
             tint = vec3(1.16, 1.18, 1.14);
             layer = ${L.SNOW};
           }
@@ -423,13 +432,13 @@ vec3 groundTop(vec3 wp, vec3 fn, vec3 shadeIn){
     // Leaf litter under the trees, thickest in the heart of the wood.
     float wood = (st.b - 0.5) * 1.5 + wob(q * 0.42 + 19.0) * 1.1 + wob(q * 1.7 + 7.0) * 0.5 - (tex.a - 0.55) * 0.7;
     if (bank > 0.93) {
-      tex = textureGrad(uSheets, vec3(uv, ${L.MUD}), gx, gy);
+      tex = sheet(uv, ${L.MUD}, gx, gy);
       layer = ${L.MUD};
       tint = mix(grey, tint, 0.25);
       turf = false;
       rim *= mix(0.78, 1.0, smoothstep(0.93, 0.99, bank));
     } else if (wood > 0.42) {
-      tex = textureGrad(uSheets, vec3(uv, ${L.LITTER}), gx, gy);
+      tex = sheet(uv, ${L.LITTER}, gx, gy);
       tint = mix(grey, tint, 0.45) * 1.04;
       turf = false;
       rim *= mix(0.86, 1.0, smoothstep(0.42, 0.52, wood));
@@ -445,16 +454,20 @@ vec3 groundTop(vec3 wp, vec3 fn, vec3 shadeIn){
     col = mix(col, lush, smoothstep(0.46, 0.22, broad) * 0.65);
     col *= 1.0 + (floor(patchN * 5.0) / 4.0 - 0.5) * 0.12 * mid;
     if (bloom > 0.5 && fine > 0.0) {
-      // Small flowers in the turf, each three texels across on its own quarter-unit plot.
+      // Small flowers in the turf, each on its own half-unit plot: five petals round a heart, a shade under them.
       vec2 plot = floor(wp.xz * 2.0);
       float id = gdHash(plot + 5.0);
-      vec2 off = floor(wp.xz * 16.0 + 0.001) - plot * 8.0 - floor(vec2(gdHash(plot + 17.0), gdHash(plot + 31.0)) * 6.0) - 1.0;
-      float arm = abs(off.x) + abs(off.y);
-      if (id > 0.5 && arm < 1.5) {
+      if (id > 0.5) {
+        vec2 off = q - (plot + 0.2 + vec2(gdHash(plot + 17.0), gdHash(plot + 31.0)) * 0.6) * 0.5;
+        float far = length(off);
+        float turn = id * 40.0;
+        float size = 0.062 + gdHash(plot + 43.0) * 0.03;
+        float petals = size * (0.72 + 0.34 * cos(5.0 * atan(off.y, off.x) + turn));
         float hue = gdHash(plot + 53.0);
         vec3 petal = hue < 0.34 ? vec3(0.93, 0.92, 0.84) : hue < 0.58 ? vec3(0.95, 0.74, 0.16) : hue < 0.8 ? vec3(0.85, 0.36, 0.5) : vec3(0.42, 0.56, 0.9);
-        vec3 heart = hue < 0.34 ? vec3(0.9, 0.62, 0.1) : petal * 0.7;
-        col = mix(col, arm < 0.5 ? heart : petal, fine);
+        vec3 heart = hue < 0.34 ? vec3(0.9, 0.62, 0.1) : petal * 0.62;
+        col *= 1.0 - 0.3 * fine * step(length(off - vec2(0.02, 0.03)), size);
+        if (far < petals) col = mix(col, far < size * 0.32 ? heart : petal * (0.82 + 0.3 * far / size), fine);
       }
     }
   } else if (isLayer(layer, ${L.SAND})) {
@@ -476,7 +489,7 @@ vec3 groundTop(vec3 wp, vec3 fn, vec3 shadeIn){
     // It fills the ruts and the joints first, and thins out towards the middle.
     float lie = dust * 1.7 + wob(q * 0.8 + 23.0) * 0.9 + wob(q * 3.4 + 67.0) * 0.5 - (tex.a - 0.5) * 0.5;
     float cover = smoothstep(0.30, 0.46, lie) * 0.45 + smoothstep(0.58, 0.70, lie) * 0.45;
-    vec3 drift = textureGrad(uSheets, vec3(uv, ${L.SNOW}), gx, gy).rgb * dustTint;
+    vec3 drift = sheet(uv, ${L.SNOW}, gx, gy).rgb * dustTint;
     col = mix(col, drift, cover);
     rim = mix(rim, 1.0, cover);
   }
@@ -493,9 +506,15 @@ vec3 groundTop(vec3 wp, vec3 fn, vec3 shadeIn){
   if (isLayer(layer, ${L.LAVA})) {
     float pulse = 0.82 + 0.18 * sin(wp.x * 1.7 + wp.z * 1.3);
     // Its light is its own: sun on top of it washed it out to pink.
-    gGlow += tex.rgb * tex.rgb * vec3(1.3, 1.25, 0.0) * pulse;
-    col *= 0.04;
-  } else if (isLayer(layer, ${L.CINDER}) && tex.r > 0.5 && tex.b < 0.2) gGlow += tex.rgb * 1.15;
+    // The rafts of crust on it are only rock.
+    float melt = smoothstep(0.10, 0.34, tex.r);
+    gGlow += tex.rgb * tex.rgb * vec3(1.12, 1.2, 0.0) * pulse * melt;
+    col *= mix(1.0, 0.04, melt);
+  } else if (isLayer(layer, ${L.CINDER})) {
+    float melt = smoothstep(0.24, 0.6, tex.r - tex.b);
+    gGlow += tex.rgb * tex.rgb * vec3(1.25, 1.2, 0.0) * melt;
+    col *= 1.0 - melt * 0.9;
+  }
   if (lavaNear > 0.0) {
     gGlow += vec3(0.62, 0.17, 0.03) * lavaNear * lavaNear;
     col *= mix(1.0, 0.7, lavaNear);
@@ -512,7 +531,7 @@ vec3 groundWall(vec3 wp, vec3 shadeIn){
   vec2 uv = vec2(along, -wp.y) / ${SHEET_SPAN.toFixed(1)};
   vec2 gx = dFdx(uv);
   vec2 gy = dFdy(uv);
-  vec2 q = (floor(vec2(along, wp.y) * 16.0) + 0.5) / 16.0;
+  vec2 q = (floor(vec2(along, wp.y) * ${FINE}) + 0.5) / ${FINE};
   float layer = vFace.x;
   vec3 tint = shadeIn;
   vec3 stone = mix(vec3(dot(shadeIn, vec3(0.34, 0.33, 0.33))), shadeIn, 0.3);
@@ -521,7 +540,7 @@ vec3 groundWall(vec3 wp, vec3 shadeIn){
   if (hang > 0.5) {
     float cover = hang < 1.5 ? ${L.GRASS} : hang < 2.5 ? ${L.SNOW} : ${L.SAND};
     // A low step is the same ground turning down. A tall one shows what it is made of under a ragged fringe.
-    float fringe = 0.42 + wob(vec2(q.x * 0.8, 3.0)) * 0.7 + wob(vec2(q.x * 3.1, 9.0)) * 0.36 + (gdHash(vec2(floor(q.x * 16.0), 5.0)) - 0.5) * 0.24;
+    float fringe = 0.42 + wob(vec2(q.x * 0.8, 3.0)) * 0.7 + wob(vec2(q.x * 3.1, 9.0)) * 0.36 + (gdHash(vec2(floor(q.x * 16.0), 5.0)) - 0.5) * 0.24 + (gdHash(vec2(floor(q.x * ${FINE}), 8.0)) - 0.5) * 0.12;
     float foot = 0.16 + wob(vec2(q.x * 1.1, 21.0)) * 0.3 + (gdHash(vec2(floor(q.x * 16.0), 11.0)) - 0.5) * 0.18;
     float bare = smoothstep(1.15, 1.6, tall);
     lip = bare < 0.5 || down < fringe || (hang < 1.5 && tall - down < foot);
@@ -536,14 +555,14 @@ vec3 groundWall(vec3 wp, vec3 shadeIn){
       shade = mix(0.62, 1.0, smoothstep(0.0, 0.3, down - fringe));
     }
   }
-  vec4 tex = textureGrad(uSheets, vec3(uv, layer), gx, gy);
+  vec4 tex = sheet(uv, layer, gx, gy);
   if (!lip) {
     // Moss (or snow) takes the ledges and the damp hollows of the face.
     float cling = gdNoise(q * vec2(0.55, 0.9) + 47.0) + (tex.a - 0.6) * 0.5 + wob(q * 3.0 + 5.0) * 0.3;
     if (hang > 0.5 && hang < 1.5 && cling > 0.68) {
       tex.rgb = mix(tex.rgb, vec3(0.10, 0.20, 0.05), 0.62);
     } else if (hang > 1.5 && hang < 2.5 && cling > 0.70) {
-      tex = textureGrad(uSheets, vec3(uv, ${L.SNOW}), gx, gy);
+      tex = sheet(uv, ${L.SNOW}, gx, gy);
       tint = shadeIn;
     }
     if (isLayer(layer, ${L.CLIFF})) tex.rgb *= mix(vec3(1.0), crag(vec2(along, wp.y)), smoothstep(1.5, 4.0, tall));
@@ -552,9 +571,14 @@ vec3 groundWall(vec3 wp, vec3 shadeIn){
   // Shade gathers at the foot.
   shade *= mix(0.72, 1.0, smoothstep(0.0, 0.7, tall - down));
   if (isLayer(layer, ${L.LAVA})) {
-    gGlow += tex.rgb * tex.rgb * vec3(1.3, 1.25, 0.0);
-    tex.rgb *= 0.04;
-  } else if (isLayer(layer, ${L.CINDER}) && tex.r > 0.5 && tex.b < 0.2) gGlow += tex.rgb * 1.1;
+    float melt = smoothstep(0.10, 0.34, tex.r);
+    gGlow += tex.rgb * tex.rgb * vec3(1.3, 1.25, 0.0) * melt;
+    tex.rgb *= mix(1.0, 0.04, melt);
+  } else if (isLayer(layer, ${L.CINDER})) {
+    float melt = smoothstep(0.24, 0.6, tex.r - tex.b);
+    gGlow += tex.rgb * tex.rgb * vec3(1.25, 1.2, 0.0) * melt;
+    tex.rgb *= 1.0 - melt * 0.9;
+  }
   return tex.rgb * tint * shade;
 }
 

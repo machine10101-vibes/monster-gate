@@ -1,18 +1,19 @@
 import * as THREE from 'three';
 import { worldSeconds } from './worldClock.js';
 import { seededRng, wrapNear } from './ambientClock.js';
+import { fleckMap } from './flecks.js';
 
 /**
- * Drifting snow round the camera. Opacity and density follow how deep into the Arctic the hunter is.
+ * Drifting snow round the hunter. Opacity and density follow how deep into the Arctic the hunter is.
  *
  * Each flake is fixed in the world, not on the screen: where it is follows from its own seed and World 1's clock
  * (src/world/ambientClock.js), repeated every box-width across the land. Two hunters side by side see the same
  * flakes fall in the same places.
  */
 export class Snowfall {
-  constructor(scene, count = 520) {
+  constructor(scene, count = 1700) {
     this.count = count;
-    this.box = { x: 46, y: 22, z: 46 };
+    this.box = { x: 20, y: 10, z: 20 };
     this.pos = new Float32Array(count * 3);
     this.seed = new Float32Array(count);
     const rng = seededRng(0x5e0f, count);
@@ -25,7 +26,7 @@ export class Snowfall {
     this.world = new Float32Array(count * 3);
     this.geo = new THREE.BufferGeometry();
     this.geo.setAttribute('position', new THREE.BufferAttribute(this.world, 3));
-    this.mat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.2, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, fog: false });
+    this.mat = new THREE.PointsMaterial({ color: 0xffffff, map: fleckMap('flake'), size: 0.4, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, fog: false });
     this.points = new THREE.Points(this.geo, this.mat);
     this.points.frustumCulled = false;
     this.points.renderOrder = 9;
@@ -39,8 +40,11 @@ export class Snowfall {
     const s = this.seed[i];
     const b = i * 3;
     // The gust (0.6 + 0.4 sin 0.23t + 0.2 sin 0.61t) and each flake's own sway, run from the start of the clock.
-    const gust = 0.6 * T - (0.4 / 0.23) * Math.cos(0.23 * T) - (0.2 / 0.61) * Math.cos(0.61 * T);
-    const x = this.pos[b] + gust * 1.8 - (0.5 / 0.9) * Math.cos(0.9 * T + s);
+    if (this.gustAt !== T) {
+      this.gustAt = T;
+      this.gust = 0.6 * T - (0.4 / 0.23) * Math.cos(0.23 * T) - (0.2 / 0.61) * Math.cos(0.61 * T);
+    }
+    const x = this.pos[b] + this.gust * 1.8 - (0.5 / 0.9) * Math.cos(0.9 * T + s);
     const y = this.pos[b + 1] - T * (1.5 + (s % 1) * 1.6);
     const z = this.pos[b + 2] + T * 0.4 + (0.45 / 0.7) * Math.sin(0.7 * T + s);
     out[o] = wrapNear(x, cx, this.box.x);

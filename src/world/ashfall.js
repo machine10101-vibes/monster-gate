@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { worldSeconds } from './worldClock.js';
 import { seededRng, wrapNear } from './ambientClock.js';
+import { fleckMap } from './flecks.js';
 
 /**
  * Drifting ash flakes and rising embers round the camera inside the volcanic wasteland.
@@ -9,9 +10,9 @@ import { seededRng, wrapNear } from './ambientClock.js';
  * hunter in the wasteland sees the same ash fall and the same embers rise in the same places.
  */
 export class Ashfall {
-  constructor(scene, count = 460) {
+  constructor(scene, count = 1100) {
     this.count = count;
-    this.box = { x: 40, y: 20, z: 40 };
+    this.box = { x: 20, y: 10, z: 20 };
     this.pos = new Float32Array(count * 3);
     this.seed = new Float32Array(count);
     this.kind = new Uint8Array(count);
@@ -31,7 +32,7 @@ export class Ashfall {
     this.geo = new THREE.BufferGeometry();
     this.geo.setAttribute('position', new THREE.BufferAttribute(this.world, 3));
     this.geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    this.mat = new THREE.PointsMaterial({ size: 0.16, sizeAttenuation: true, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, fog: false });
+    this.mat = new THREE.PointsMaterial({ map: fleckMap('ash'), size: 0.3, sizeAttenuation: true, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, fog: false });
     this.points = new THREE.Points(this.geo, this.mat);
     this.points.frustumCulled = false;
     this.points.renderOrder = 9;

@@ -12,7 +12,8 @@ import { coverChunk } from '../src/world/groundCover.js';
 import { layFields } from '../src/world/groundLook.js';
 import { drawnCell } from '../src/world/landBlend.js';
 import { casPlan, genCasTile, underDeck } from '../src/world/casindoraTerrain.js';
-import { buildTileRivers } from '../src/world/casindoraWater.js';
+import { buildFarSea, buildTileRivers } from '../src/world/casindoraWater.js';
+import { CAS_ORIGIN, CAS_TILE } from '../src/data/casindora.js';
 import { dressCasTile } from '../src/world/casindoraDress.js';
 import { overLip, TIDE_FALLS } from '../src/world/tideFalls.js';
 import { World } from '../src/world/world.js';
@@ -371,4 +372,42 @@ test('the land fades into the foot of the sky, and the water with it', () => {
   assert.match(sky, /u\.uFog\.value\.copy\(this\.fog\.color\)/);
   assert.match(sky, /toneMapped: false/);
   assert.match(src('src/world/world.js'), /#include <colorspace_fragment>\s*#include <fog_fragment>/);
+});
+
+test('no wall stands out of the ground it belongs to, along a border as well as inside a land', () => {
+  const d = plain();
+  // Ground that climbs in half and whole steps, as the snow shore does, right across the border rows.
+  for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) d.H[z * W + x] = 1 + Math.round((Math.sin(x * 0.55) + Math.sin(z * 0.4 + x * 0.2) + 2) * 1.2) / 2;
+  const g = buildTerrainMeshes(d, groundMaterial(toonMaterial()), { outside: () => null });
+  const tops = new Map();
+  const walls = [];
+  g.traverse((m) => {
+    const p = m.geometry?.attributes.position;
+    const f = m.geometry?.attributes.aFace;
+    if (!f) return;
+    for (let i = 0; i < p.count; i++) {
+      const key = `${Math.round(p.getX(i) * 4)},${Math.round(p.getZ(i) * 4)}`;
+      if (f.getY(i) < 1.5) tops.set(key, Math.max(tops.get(key) ?? -9, p.getY(i)));
+      else if (i % 4 > 1) walls.push([key, p.getY(i)]);
+    }
+  });
+  assert.ok(tops.size > W * W * 0.9);
+  const boards = walls.filter(([key, y]) => tops.has(key) && y > tops.get(key) + 0.03);
+  assert.equal(boards.length, 0, `${boards.length} wall corners stand clear of the ground`);
+});
+
+test('the far sea keeps out from under a Casindora tile that is built, and comes back when it goes', () => {
+  const sea = buildFarSea(new THREE.MeshBasicMaterial());
+  const p = sea.geometry.attributes.position;
+  const at = (x, z) => {
+    for (let i = 0; i < p.count; i += 4) if (x >= p.getX(i) && x < p.getX(i + 2) && z >= p.getZ(i) && z < p.getZ(i + 2)) return p.getY(i);
+    return null;
+  };
+  const mid = (cx, cz) => [CAS_ORIGIN.x + (cx + 0.5) * CAS_TILE, CAS_ORIGIN.z + (cz + 0.5) * CAS_TILE];
+  assert.ok(at(...mid(3, 4)) > 0.2);
+  sea.userData.under(3, 4, true);
+  assert.ok(at(...mid(3, 4)) < -3, 'out of the way');
+  for (const [cx, cz] of [[2, 4], [4, 4], [3, 3], [3, 5], [-4, -4]]) assert.ok(at(...mid(cx, cz)) > 0.2, 'and only there');
+  sea.userData.under(3, 4, false);
+  assert.ok(at(...mid(3, 4)) > 0.2);
 });

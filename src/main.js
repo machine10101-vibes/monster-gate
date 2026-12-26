@@ -7827,8 +7827,10 @@ class Game {
     this.syncViewDistance();
     if (!this.campParked) {
       const roofed = this.world.realm === 'cave' || this.world.realm === 'rift' || this.world.realm === 'colosseum';
-      this.snowfall.update(dt, t, this.camera.position, roofed ? 0 : this.chill);
-      this.ashfall.update(dt, t, this.camera.position, roofed ? 0 : this.ember);
+      // It falls round the hunter, between them and the camera, however far the camera is drawn back.
+      const air = this.camera.position.clone().lerp(this.cam.look, 0.6);
+      this.snowfall.update(dt, t, air, roofed ? 0 : this.chill);
+      this.ashfall.update(dt, t, air, roofed ? 0 : this.ember);
     }
     const camp = this.charSelect?.active ? this.charSelect.stage : null;
     const lights = camp ? camp.lightSpots : this.world.realm === 'cave' ? this.world.den.lights : this.world.realm === 'rift' ? this.world.rift.lights : this.world.realm === 'colosseum' ? this.world.colosseum.lights : this.world.lightSpots;

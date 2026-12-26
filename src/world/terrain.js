@@ -997,13 +997,15 @@ export function buildTerrainMeshes(data, material, opt = {}) {
               }
             }
             if (!offTile && nh >= h) continue;
-            if (ground && !offTile && !border && !roll && !gap) continue;
+            // This holds in the row along a land's border too: walled there, each sloping cell had a board standing out of
+            // it, and a line of them marked every seam between two lands. The seam itself is closed by the skirts above.
+            if (ground && !offTile && !roll && !gap) continue;
             if (roll && !offTile && !cliffCell(nCellX, nCellZ)) continue;
             const nextWater = offTile || cliffCell(nCellX, nCellZ) || cliffCell(x, z);
             // Interior welded ramps stay skirt-less so the meadow reads smooth.
             // Tile-border cells still get a wall — those are the grazing
             // sky triangles at dist=36 / 1920x1200 (Brookside south edge).
-            if (!offTile && !border && !nextWater && edgeY[di][0] <= nh + 0.001 && edgeY[di][1] <= nh + 0.001) {
+            if (!offTile && (ground || !border) && !nextWater && edgeY[di][0] <= nh + 0.001 && edgeY[di][1] <= nh + 0.001) {
               if (gap) {
                 // A wedge that follows this cell's own welded edge, so the ramp still reads smooth.
                 const t = uvOf(sideTiles[0]);

@@ -1,4 +1,5 @@
-import { SURFACE_GLSL, FALL_GLSL } from './waterDetail.js';
+import { FALL_DETAIL_GLSL, FOAM_GLSL, plungeMaterial, waterSky } from './waterDetail.js';
+import { fleckMap } from './flecks.js';
 import * as THREE from 'three';
 import { TILE } from '../engine/materials.js';
 import { seededRng } from './ambientClock.js';
@@ -168,16 +169,17 @@ export function buildFalls() {
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
-    uniforms: { uTime },
+    uniforms: { ...waterSky, uTime },
     vertexShader: `
       varying vec2 vUv;
       void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `
-      uniform float uTime; varying vec2 vUv;
-      ${SURFACE_GLSL}
-      ${FALL_GLSL}
+      uniform float uTime; uniform float uWaterNight; varying vec2 vUv;
+      ${FOAM_GLSL}
+      ${FALL_DETAIL_GLSL}
       void main(){
-        gl_FragColor = fallingSheet(vUv, uTime, vec3(.052,.31,.49));
+        gl_FragColor = fallingRopes(vUv, uTime, vec3(.052,.31,.49), vec2(${(F.lip.w).toFixed(1)}, ${(top - foot).toFixed(2)}));
+        gl_FragColor.rgb *= 1.0-.66*uWaterNight;
         #include <colorspace_fragment>
       }`,
   });
@@ -212,11 +214,10 @@ export function buildFalls() {
   group.add(sheet);
 
   // Foam where the falls hit the lake.
-  const foamMat = new THREE.MeshBasicMaterial({ color: 0xf4fbff, transparent: true, opacity: 0.8, depthWrite: false });
-  const foam = new THREE.Mesh(new THREE.CircleGeometry(1, 20), foamMat);
+  const foam = new THREE.Mesh(new THREE.CircleGeometry(1, 24), plungeMaterial(uTime));
   foam.rotation.x = -Math.PI / 2;
   foam.position.set(F.lip.x, foot + 0.04, F.lip.z + 1.6);
-  foam.scale.set(half + 1.2, 1.8, 1);
+  foam.scale.set(half + 2, 3.4, 1);
   foam.renderOrder = 3;
   group.add(foam);
 
@@ -228,7 +229,7 @@ export function buildFalls() {
   const seed = Array.from({ length: COUNT }, (_, i) => ({ ox: (rng() * 2 - 1) * (half + 0.8), oz: rng() * 2.4, sp: 0.4 + rng() * 0.9, ph: rng(), i }));
   const mgeo = new THREE.BufferGeometry();
   mgeo.setAttribute('position', new THREE.BufferAttribute(mp, 3));
-  const mist = new THREE.Points(mgeo, new THREE.PointsMaterial({ color: 0xe8f6ff, size: 0.55, transparent: true, opacity: 0.55, depthWrite: false }));
+  const mist = new THREE.Points(mgeo, new THREE.PointsMaterial({ color: 0xe8f6ff, map: fleckMap('puff'), size: 1.1, transparent: true, opacity: 0.45, depthWrite: false }));
   mist.frustumCulled = false;
   mist.renderOrder = 4;
   group.add(mist);
@@ -237,8 +238,6 @@ export function buildFalls() {
     group,
     update(t) {
       uTime.value = t;
-      foam.scale.set(half + 1.2 + Math.sin(t * 3.1) * 0.25, 1.8 + Math.sin(t * 2.3) * 0.2, 1);
-      foamMat.opacity = 0.72 + Math.sin(t * 4.7) * 0.08;
       for (const s of seed) {
         const life = (t * s.sp * 0.35 + s.ph) % 1;
         mp[s.i * 3] = F.lip.x + s.ox + Math.sin(t + s.i) * 0.3;

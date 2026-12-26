@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clamp, hash2 } from './dice.js';
 
 export class RNG {
   constructor(seed = 1) {
@@ -24,12 +25,7 @@ export class RNG {
   }
 }
 
-export function hash2(x, y, seed = 0) {
-  let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(seed | 0, 2147483647);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  h ^= h >>> 16;
-  return (h >>> 0) / 4294967296;
-}
+export { hash2, clamp };
 
 export function hash3(x, y, z, seed = 0) {
   return hash2(x + Math.imul(z | 0, 7919), y, seed + (z | 0) * 31);
@@ -40,7 +36,6 @@ export function smoothstep(a, b, x) {
   return t * t * (3 - 2 * t);
 }
 
-export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
 
 export function valueNoise(x, y, seed = 0) {

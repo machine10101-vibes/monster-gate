@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp, hash2, smoothstep, valueNoise } from '../engine/voxel.js';
 import { TILE, injectCloudShadows, toonMaterial } from '../engine/materials.js';
-import { LAYER, SHEET_PX, paintSheet, topLayer } from '../engine/groundSheet.js';
+import { LAYER, SHEET_MEAN, topLayer } from '../engine/groundSheet.js';
 import { W, WATER_Y, ZONE } from './terrain.js';
 import { drawnData } from './landBlend.js';
 import { shiftAt } from './relax.js';
@@ -51,17 +51,8 @@ function gdNoise(x, y) {
   return top * (1 - fy) + low * fy;
 }
 
-const means = new Map();
 /** The mean colour of a ground sheet, in linear light. */
-function meanOf(layer) {
-  if (!means.has(layer)) {
-    const px = paintSheet(layer);
-    const sum = [0, 0, 0];
-    for (let i = 0; i < SHEET_PX * SHEET_PX; i++) for (let k = 0; k < 3; k++) sum[k] += (px[i * 4 + k] / 255) ** 2.2;
-    means.set(layer, sum.map((v) => v / (SHEET_PX * SHEET_PX)));
-  }
-  return means.get(layer);
-}
+const meanOf = (layer) => SHEET_MEAN[layer];
 
 /**
  * What each ground carries, as pieces per cell: blades, leaves, stones. `colour` is what the stones are made of,
