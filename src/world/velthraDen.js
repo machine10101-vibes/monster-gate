@@ -17,7 +17,7 @@ const OX = V.ox;
 const OZ = V.oz;
 const FLOOR = V.floor;
 const WALL = V.wall;
-const J = (c, x, y, z, s = 0, a = 0.06) => jitter(c, a, hash3(x, y, z, s));
+const J = (c) => c;
 
 /** Loam, root and moss. */
 const EARTH = { loam: 0x3a2a1c, loamLo: 0x261a12, root: 0x5a4028, rootLo: 0x3a2818, moss: 0x3e6a26 };

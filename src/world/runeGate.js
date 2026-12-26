@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { toonMaterial } from '../engine/materials.js';
+import { withSkins } from '../engine/skins.js';
 import { VOXEL_GLOW, VoxelModel, hash3, shade } from '../engine/voxel.js';
 import { J } from './models.js';
 
@@ -389,7 +390,7 @@ export function placeRuneGate(world, spec) {
   group.rotation.y = spec.yaw || 0;
 
   if (built.solid) {
-    const solid = new THREE.Mesh(built.solid, toonMaterial({ vertexColors: true }));
+    const solid = new THREE.Mesh(built.solid, withSkins(toonMaterial({ vertexColors: true })));
     solid.castShadow = true;
     solid.receiveShadow = true;
     group.add(solid);

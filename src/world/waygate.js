@@ -1,6 +1,7 @@
 import { markGateDressing } from './gateClearing.js';
 import * as THREE from 'three';
 import { toonMaterial } from '../engine/materials.js';
+import { withSkins } from '../engine/skins.js';
 import { buildWaygate } from './models.js';
 
 /** South of Oakhollow, in the flat meadow just east of the road out of town. */
@@ -76,7 +77,7 @@ export function placeWaygate(world) {
   group.rotation.y = -Math.PI / 2;
 
   const built = buildWaygate();
-  const solidMat = toonMaterial({ vertexColors: true });
+  const solidMat = withSkins(toonMaterial({ vertexColors: true }));
   if (built.solid) {
     const mesh = new THREE.Mesh(built.solid, solidMat);
     mesh.castShadow = true;

@@ -13,7 +13,7 @@ import { fieldRock } from './rockSculpt.js';
  * same small grid as the voxel models. Everything else is carved from voxels like the rest of the world.
  */
 
-const J = (c, x, y, z, s = 0, a = 0.07) => jitter(c, a, hash3(x, y, z, s));
+const J = (c) => c;
 /* ------------------------------------------------ flowers ------------------------------------------------ */
 
 /**

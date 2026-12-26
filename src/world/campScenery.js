@@ -2,6 +2,7 @@ import { SURFACE_GLSL, FALL_GLSL } from './waterDetail.js';
 import * as THREE from 'three';
 import { VoxelModel, fbm, hash2, hash3, mix, shade, smoothstep, valueNoise } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
+import { withSkins } from '../engine/skins.js';
 import { J, blob, bundle, cyl } from './models.js';
 import { buildSculptedRock } from './rockSculpt.js';
 
@@ -268,7 +269,7 @@ export function peakHeight(x, z) {
  * strength, so they read as dusk silhouettes with lit snow instead of a flat wall.
  */
 export function peakMaterial() {
-  const mat = toonMaterial({ vertexColors: true });
+  const mat = withSkins(toonMaterial({ vertexColors: true }));
   mat.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', `#ifdef USE_FOG
   float haze = 0.34 + smoothstep(fogNear, fogFar * 2.2, vFogDepth) * 0.5;
@@ -285,7 +286,7 @@ export function peakMaterial() {
  * It fades out with distance, where the cells would only shimmer.
  */
 export function groundMaterial() {
-  const mat = toonMaterial({ vertexColors: true });
+  const mat = withSkins(toonMaterial({ vertexColors: true }));
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vCampP;')
@@ -365,7 +366,7 @@ function bladeGeometry() {
 
 /** Wind for an instanced toon material: tips sway, roots stay put. */
 function windMaterial(uniforms) {
-  const mat = toonMaterial({ vertexColors: true });
+  const mat = withSkins(toonMaterial({ vertexColors: true }));
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uWind = uniforms.uWind;
     shader.vertexShader = shader.vertexShader

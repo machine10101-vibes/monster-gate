@@ -21,7 +21,7 @@ const OZ = V.oz;
 const FLOOR = V.floor;
 const WALL = V.wall;
 const WATER = FLOOR + V.water;
-const J = (c, x, y, z, s = 0, a = 0.06) => jitter(c, a, hash3(x, y, z, s));
+const J = (c) => c;
 const pick = (arr, r) => arr[Math.min(arr.length - 1, Math.floor(r * arr.length))];
 
 /** Old bone, moss, fern, mud, sandstone and egg colours of the basin. */

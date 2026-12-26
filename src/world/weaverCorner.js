@@ -6,7 +6,7 @@ import { VoxelModel, hash3, jitter, shade } from '../engine/voxel.js';
 import { SHEEP_LIST } from '../data/weaving.js';
 import * as M from './models.js';
 
-const J = (c, x, y, z, s = 0, a = 0.06) => jitter(c, a, hash3(x, y, z, s));
+const J = (c) => c;
 const wood = (c, s) => (x, y, z) => J(shade(c, (y + z) % 5 === 0 ? 0.92 : 1), x, y, z, s, 0.05);
 
 /** Where she stands: the flat green between the market stalls and the pond. She and her loom face north, to the village. */

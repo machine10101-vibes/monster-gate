@@ -6,6 +6,7 @@ import { shearStand } from '../world/gatherSite.js';
 import { animateCampfire, campfireFlame } from '../world/campfireFx.js';
 import { buildHunterFire, goodsMesh, poseFishingCatch } from '../world/gatherModels.js';
 import { toonMaterial } from '../engine/materials.js';
+import { withSkins } from '../engine/skins.js';
 import { WATER_Y, ZONE } from '../world/terrain.js';
 import { INVENTORY_FULL } from './stacks.js';
 import { noteLoot } from '../ui/lootFeed.js';
@@ -66,7 +67,7 @@ export class Gathering {
     this.flyers = [];
     this.fires = [];
     this.woodHinted = false;
-    this.mat = toonMaterial({ vertexColors: true });
+    this.mat = withSkins(toonMaterial({ vertexColors: true }));
     this.models = {};
 
     // The fishing line and float: the same drawing every other screen makes of this hunter's line (gatherFx.js).

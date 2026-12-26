@@ -22,7 +22,7 @@ const WALL = V.wall;
 const WATER = V.water;
 /** The boardwalk planks stand this high. */
 const DECK = FLOOR + 0.36;
-const J = (c, x, y, z, s = 0, a = 0.06) => jitter(c, a, hash3(x, y, z, s));
+const J = (c) => c;
 
 /** Rotten timber: grey-brown boards bleached pale on top (so the walk reads in the dim), black where the water has had them. */
 const WOOD = { lo: 0x3a2e20, mid: 0x6a563c, hi: 0x8a7352, pale: 0xb09a74, wet: 0x1e1a14, rope: 0xb8a070, ropeLo: 0x7a6844 };

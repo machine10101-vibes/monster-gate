@@ -3,7 +3,7 @@ import * as M from './models.js';
 import { placeCampFire } from './woodFire.js';
 import { TOWN } from './terrain.js';
 
-const J = (c, x, y, z, s = 0, a = 0.06) => jitter(c, a, hash3(x, y, z, s));
+const J = (c) => c;
 const wood = (s) => (x, y, z) => J(0x6b4325, x, y, z, s, 0.07);
 
 /**

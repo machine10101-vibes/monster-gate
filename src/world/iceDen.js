@@ -22,7 +22,7 @@ const LAKE_H = FLOOR - 0.12;
 const DEEP_H = -9;
 /** Height of the crack in the roof above the lake: where the light and the snow come in. */
 const ROOF = 34;
-const J = (c, x, y, z, s = 0, a = 0.05) => jitter(c, a, hash3(x, y, z, s));
+const J = (c) => c;
 
 const ICE = { white: 0xeef8ff, frost: 0xd4ecfa, pale: 0xa9dcf5, blue: 0x6fbde8, deep: 0x2f7fb8, abyss: 0x16466e, glow: 0x7fe8ff, glowHi: 0xd8fbff, rock: 0x56606e, rockLo: 0x3a414c };
 

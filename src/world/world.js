@@ -6,6 +6,7 @@ import { painted } from '../engine/paintShop.js';
 import * as THREE from 'three';
 import { GeometryBatch, RNG, hash2, fbm, smoothstep, clamp } from '../engine/voxel.js';
 import { groundMaterial } from '../engine/ground.js';
+import { skinSheets, withSkins } from '../engine/skins.js';
 import { relaxLedges, shiftAt } from './relax.js';
 import { GroundCover } from './groundCover.js';
 import { LEAF_SHARE, LeafRing, bodyOf } from './leafRing.js';
@@ -608,6 +609,7 @@ export class World {
     groundSheets();
     waterDetail();
     cloudPlan();
+    skinSheets();
     progress(0.1, 'Shaping the land');
     await nextFrame();
     this.tiles = TILES;
@@ -645,6 +647,9 @@ export class World {
       window: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
     };
     groundMaterial(this.mats.terrain);
+    const relief = this.quality?.id !== 'low';
+    withSkins(this.mats.solid, { relief });
+    withSkins(this.mats.cover, { relief });
     this.mats.solid.side = THREE.FrontSide;
 
     progress(0.12, 'Raising the mountains');

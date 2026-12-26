@@ -3,7 +3,7 @@ import { VoxelModel, hash3, jitter } from '../engine/voxel.js';
 import { bundle } from './models.js';
 import { CRATE_SCALE, buildStorageCrate } from './storageCrate.js';
 
-const J = (c, x, y, z, s = 0, a = 0.06) => jitter(c, a, hash3(x, y, z, s));
+const J = (c) => c;
 
 /** The strongroom's footprint in voxels (0.1 units at scale 1): 6.4 wide, 5.2 deep, walls 3 tall. */
 const FW = 64;

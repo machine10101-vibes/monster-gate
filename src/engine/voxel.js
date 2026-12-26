@@ -122,6 +122,23 @@ export class VoxelModel {
     this.sy = sy;
     this.sz = sz;
     this.data = new Int32Array(sx * sy * sz);
+    /** What each voxel is made of and which way its grain runs, where a model says so (see `of`). */
+    this.skin = null;
+    this.grain = null;
+    this.stuff = 0;
+    this.run = 0;
+  }
+
+  /**
+   * What the voxels set from here on are made of (SKIN in skins.js), and the axis their grain runs along: 'x', 'y' or
+   * 'z'. `of()` goes back to telling it from their colour.
+   */
+  of(stuff = null, along = null) {
+    this.stuff = stuff === null ? 0 : stuff + 1;
+    this.run = along ? 'xyz'.indexOf(along) + 1 : 0;
+    if (this.stuff) this.skin ||= new Uint8Array(this.data.length);
+    if (this.run) this.grain ||= new Uint8Array(this.data.length);
+    return this;
   }
 
   idx(x, y, z) {
@@ -137,7 +154,10 @@ export class VoxelModel {
     y |= 0;
     z |= 0;
     if (!this.inside(x, y, z)) return;
-    this.data[this.idx(x, y, z)] = (color & 0xffffff) | SOLID | (glow === 2 ? GLOW | WIN : glow ? GLOW : 0);
+    const k = this.idx(x, y, z);
+    this.data[k] = (color & 0xffffff) | SOLID | (glow === 2 ? GLOW | WIN : glow ? GLOW : 0);
+    if (this.skin) this.skin[k] = this.stuff;
+    if (this.grain) this.grain[k] = this.run;
   }
 
   clear(x, y, z) {
@@ -333,6 +353,9 @@ export class GeometryBatch {
     this.u = [];
     this.i = [];
     this.hasUV = false;
+    /** What the pieces are made of (skins.js), kept once one of them says so. */
+    this.s = null;
+    this.r = null;
   }
 
   add(geo, matrix, tint = null) {
@@ -341,6 +364,11 @@ export class GeometryBatch {
     const nor = geo.attributes.normal;
     const col = geo.attributes.color;
     const base = this.p.length / 3;
+    const skin = geo.attributes.aSkin;
+    if (skin && !this.s) {
+      this.s = new Array(base * 3).fill(0);
+      this.r = new Array(base * 4).fill(1);
+    }
     const v = new THREE.Vector3();
     const nm = new THREE.Matrix3().getNormalMatrix(matrix);
     const nv = new THREE.Vector3();
@@ -351,6 +379,18 @@ export class GeometryBatch {
       this.n.push(nv.x, nv.y, nv.z);
       if (tint) this.c.push(col.getX(k) * tint[0], col.getY(k) * tint[1], col.getZ(k) * tint[2]);
       else this.c.push(col.getX(k), col.getY(k), col.getZ(k));
+    }
+    if (skin) {
+      const rim = geo.attributes.aRim;
+      for (let k = 0; k < pos.count; k++) {
+        this.s.push(skin.getX(k), skin.getY(k), skin.getZ(k));
+        this.r.push(rim.getX(k), rim.getY(k), rim.getZ(k), rim.getW(k));
+      }
+    } else if (this.s) {
+      for (let k = 0; k < pos.count; k++) {
+        this.s.push(0, 0, 0);
+        this.r.push(1, 1, 1, 1);
+      }
     }
     const idx = geo.index;
     for (let k = 0; k < idx.count; k++) this.i.push(base + idx.getX(k));
@@ -365,6 +405,10 @@ export class GeometryBatch {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    if (this.s) {
+      g.setAttribute('aSkin', new THREE.Float32BufferAttribute(this.s, 3));
+      g.setAttribute('aRim', new THREE.BufferAttribute(Int16Array.from(this.r, (v) => Math.round(v * 32767)), 4, true));
+    }
     g.setIndex(this.p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1));
     g.computeBoundingSphere();
     g.computeBoundingBox();

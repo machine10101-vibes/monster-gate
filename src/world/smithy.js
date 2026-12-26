@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { VoxelModel, hash3, jitter } from '../engine/voxel.js';
 import { bundle } from './models.js';
 
-const J = (c, x, y, z, s = 0, a = 0.06) => jitter(c, a, hash3(x, y, z, s));
+const J = (c) => c;
 
 /** The hall's footprint in voxels (0.1 units at scale 1): 8.4 wide, 6.4 deep, walls 3 tall. */
 const FW = 84;

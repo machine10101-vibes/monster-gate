@@ -7,7 +7,7 @@ import { bundle, cyl } from './models.js';
  * src/world/sunlessCourt.js.
  */
 const VS = 0.125;
-const J = (c, x, y, z, s = 0, a = 0.05) => jitter(c, a, hash3(x, y, z, s));
+const J = (c) => c;
 /** Night-glass: the dark elves' black stone, with a violet cast. */
 const GLASS = [0x15121f, 0x1b1728, 0x221d32, 0x2a243c];
 const glass = (x, y, z, s) => GLASS[Math.floor(hash3(x >> 1, y >> 2, z >> 1, s) * GLASS.length)];

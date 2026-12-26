@@ -20,7 +20,7 @@ const OX = V.ox;
 const OZ = V.oz;
 const FLOOR = V.floor;
 const WALL = V.wall;
-const J = (c, x, y, z, s = 0, a = 0.06) => jitter(c, a, hash3(x, y, z, s));
+const J = (c) => c;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pick = (arr, n) => (arr && arr.length ? arr[n % arr.length] : null);
 

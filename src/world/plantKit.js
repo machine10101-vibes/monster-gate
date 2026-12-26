@@ -285,6 +285,21 @@ export function join(parts) {
       }
       geo.setAttribute(name, new THREE.BufferAttribute(all, 3));
     }
+    // What each face is made of and its worn sides (engine/skins.js): plain where a part does not say.
+    if (geos.some((g) => g.attributes.aSkin)) {
+      const skin = new Float32Array(nv * 3);
+      const rim = new Int16Array(nv * 4).fill(32767);
+      let v = 0;
+      for (const g of geos) {
+        if (g.attributes.aSkin) {
+          skin.set(g.attributes.aSkin.array, v * 3);
+          rim.set(g.attributes.aRim.array, v * 4);
+        }
+        v += g.attributes.position.count;
+      }
+      geo.setAttribute('aSkin', new THREE.BufferAttribute(skin, 3));
+      geo.setAttribute('aRim', new THREE.BufferAttribute(rim, 4, true));
+    }
     const index = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
     let at = 0;
     const copy = (from) => {

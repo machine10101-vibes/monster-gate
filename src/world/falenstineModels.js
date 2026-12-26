@@ -9,7 +9,7 @@ import { KS, cyl, ringV, cone, masonry } from './keepKit.js';
  * door on +z; the city builder turns it to face its street.
  */
 
-const J = (c, x, y, z, s = 0, a = 0.05) => jitter(c, a, hash3(x, y, z, s));
+const J = (c) => c;
 const S = 0.25;
 
 const STONE = [0xc4bfb2, 0xb8b3a6, 0xcdc8bb, 0xaea99c];

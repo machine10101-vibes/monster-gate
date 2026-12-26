@@ -9,7 +9,7 @@ import { HIDES, HIDE_LIST } from '../data/leather.js';
 import { leatherGrain } from '../entities/armorLeather.js';
 import * as M from './models.js';
 
-const J = (c, x, y, z, s = 0, a = 0.06) => jitter(c, a, hash3(x, y, z, s));
+const J = (c) => c;
 const wood = (c, s) => (x, y, z) => J(shade(c, (y + z) % 5 === 0 ? 0.92 : 1), x, y, z, s, 0.05);
 const SIZE = 0.0625;
 

@@ -18,6 +18,7 @@ import { buildOak } from './models.js';
 import { goodsVoxels } from './gatherModels.js';
 import { meshFrom } from '../entities/humanoid.js';
 import { toonMaterial } from '../engine/materials.js';
+import { withSkins } from '../engine/skins.js';
 import { textSeed } from '../engine/sparkDice.js';
 import { seededRng } from './ambientClock.js';
 import { worldSeconds } from './worldClock.js';
@@ -284,7 +285,7 @@ function buildLake(world) {
   world.fishMats = mats;
 
   const fishMats = {};
-  const tm = toonMaterial({ vertexColors: true });
+  const tm = withSkins(toonMaterial({ vertexColors: true }));
   for (const id of Object.keys(FISH)) {
     const [fm, size, ox, oy, oz] = goodsVoxels(id);
     const g = meshFrom(fm, ox, oy, oz, tm, size);

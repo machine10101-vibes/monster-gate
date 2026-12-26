@@ -6,7 +6,7 @@ import { bundle } from './models.js';
  * and placed by src/world/pirateCove.js.
  */
 const VS = 0.125;
-const J = (c, x, y, z, s = 0, a = 0.06) => jitter(c, a, hash3(x, y, z, s));
+const J = (c) => c;
 const TIMBER = [0x3a2a1c, 0x46321f, 0x523a25];
 const IRON = 0x2c2e34;
 const IRON_HI = 0x4a4e58;

@@ -1,6 +1,7 @@
 import { SURFACE_GLSL } from './waterDetail.js';
 import * as THREE from 'three';
 import { toonMaterial } from '../engine/materials.js';
+import { withSkins } from '../engine/skins.js';
 import { hash3 } from '../engine/voxel.js';
 import { RemoteHunter } from '../entities/remote.js';
 import { PIER_PIECE } from './jungleShips.js';
@@ -264,7 +265,7 @@ export class VoyageStage {
     this.owned = [];
     this.figures = [];
     this.mats = {
-      solid: toonMaterial({ vertexColors: true }),
+      solid: withSkins(toonMaterial({ vertexColors: true })),
       glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
     };
     this.root = new THREE.Group();

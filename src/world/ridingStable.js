@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { hash3, shade, mix } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
+import { withSkins } from '../engine/skins.js';
 import { J, bundle } from './models.js';
 import { grid, FLOOR_Y } from './stable.js';
 import { buildHorseModel, animateHorse, layReins, horseReady, warmHorse } from './horseModels.js';
@@ -1994,7 +1995,7 @@ let defaultMats = null;
 function materials() {
   if (!defaultMats)
     defaultMats = {
-      solid: toonMaterial({ vertexColors: true }),
+      solid: withSkins(toonMaterial({ vertexColors: true })),
       glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
       window: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
     };

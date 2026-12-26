@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { VoxelModel, clamp, hash3, jitter, lerp, shade } from '../engine/voxel.js';
 import { smooth01 } from '../engine/motion.js';
 import { toonMaterial } from '../engine/materials.js';
+import { withSkins } from '../engine/skins.js';
 import { meshFrom } from '../entities/humanoid.js';
 import { solveArm } from '../entities/hunterArms.js';
 import { COOK_AT, SERVE_AT, catchHand, cooksByHand, fishBag, heldFish } from './catchHaul.js';
@@ -158,7 +159,7 @@ let parts = null;
 /** The stakes and the bar, built once: every rotisserie is a copy of them. */
 function spitParts() {
   if (parts) return parts;
-  const mat = toonMaterial({ vertexColors: true });
+  const mat = withSkins(toonMaterial({ vertexColors: true }));
   const stakes = [3, 8].map((seed, i) => {
     const [M, ox, oy, oz] = stakeModel(seed);
     const g = meshFrom(M, ox, oy, oz, mat, CELL);

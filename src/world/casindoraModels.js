@@ -10,7 +10,7 @@ import { cyl, ringV, cone, masonry, archHalf } from './keepKit.js';
  */
 
 const S = 0.25;
-const J = (c, x, y, z, s = 0, a = 0.05) => jitter(c, a, hash3(x, y, z, s));
+const J = (c) => c;
 /** The same, by lumps of voxels: rock carved finely, whose faces can still be drawn as one. */
 const lumps = (c, x, y, z, s = 0, a = 0.07, n = 2) => J(c, x >> n, y >> n, z >> n, s, a);
 

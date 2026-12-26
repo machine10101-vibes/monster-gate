@@ -11,7 +11,7 @@ import { cyl, cone, masonry } from './keepKit.js';
  */
 
 const S = 0.25;
-const J = (c, x, y, z, s = 0, a = 0.05) => jitter(c, a, hash3(x, y, z, s));
+const J = (c) => c;
 const TIMBER = 0x6a4628;
 const PLANK = [0x8a6238, 0x7e5832, 0x94693c];
 const IRON = 0x3e4046;

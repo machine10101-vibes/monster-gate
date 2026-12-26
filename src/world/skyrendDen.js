@@ -18,7 +18,7 @@ const OX = V.ox;
 const OZ = V.oz;
 const FLOOR = V.floor;
 const WALL = V.wall;
-const J = (c, x, y, z, s = 0, a = 0.06) => jitter(c, a, hash3(x, y, z, s));
+const J = (c) => c;
 
 /** Chalk and flint, turf on the cliff tops, sticks and bones in the nests, scorch where the lightning fell. */
 const ROCK = {

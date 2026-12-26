@@ -8,7 +8,7 @@ import { buildCrag, buildDuneGrass } from './landModels.js';
  * the dwarves' road stones and the fen's sedge. The rest of its wild dressing it shares with Noreldin (landModels.js).
  */
 
-const J = (c, x, y, z, s = 0, a = 0.06) => jitter(c, a, hash3(x, y, z, s));
+const J = (c) => c;
 
 const RED = [0xb5623a, 0x9c4c2c, 0xcf8250, 0xa8563a, 0xc07048];
 

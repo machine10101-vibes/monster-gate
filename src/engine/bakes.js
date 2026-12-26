@@ -1,9 +1,11 @@
 import { clamp } from './dice.js';
 import { SHEET_PX, SHEET_SPAN, cells, dice, noise } from './slate.js';
 import { paint } from './groundPaint.js';
+import { paintSkin } from './skinPaint.js';
 
 /**
- * Everything the game paints for itself at start-up: the ground sheets, the clouds and the water's fine detail.
+ * Everything the game paints for itself at start-up: the ground sheets, the grain of built things, the clouds and the water's
+ * fine detail.
  * Each is worked out from fixed seeds, so every player's comes out the same. Free of three, so that it can run in a
  * worker beside the loading (paintShop.js).
  */
@@ -157,7 +159,7 @@ function water() {
   return out;
 }
 
-const BAKES = { clouds, water, sheet: ({ name, ...how }) => paint(name).bytes(how) };
+const BAKES = { clouds, water, sheet: ({ name, ...how }) => paint(name).bytes(how), skin: ({ id }) => paintSkin(id) };
 
 /** Do one job: `{ kind, ... }`. Returns its bytes, N by N by four. */
 export const bake = ({ kind, ...how }) => BAKES[kind](how);
