@@ -35,6 +35,7 @@ const WALKERS = [
   ['darkdwarfwarrior', 0.9, 2.45, 0.1, ['wander']],
   ['darkdwarfcannoneer', 0.95, 2.1, 0.1, ['wander']],
   ['darkdwarfhunter', 0.95, 2.7, 0.1, ['wander']],
+  ['greaterdemon', 1.15, 3.4, 0.15, ['wander', 'roar']],
 ];
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
 const field = (heightAt) => ({

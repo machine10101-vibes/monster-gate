@@ -6,7 +6,7 @@
  *   TYPES=chicken,boar SHOTS=hero,walk,blow0 node agent-logs/monster-visuals/studio.mjs OUT_DIR
  *
  * Stills: hero side back front face top orc codex portrait card (the checklist's picture, 360 px on a clear ground).
- * Films: idle stroll walk run turn blow0 blow1 blow2 hurt death, or any World 1 state as `state:NAME` (chicken:
+ * Films: idle stroll walk run turn blow0 blow1 blow2 blow3 hurt death, or any World 1 state as `state:NAME` (chicken:
  * state:peck, state:flee). `probe` prints how far any part goes under the floor and how far a standing foot slides.
  * SIZE a still's width, CELL a film frame's, COLS and N the sheet's columns and frames, WIDE how much more than usual the
  * camera takes in, ANG and RISE the camera's place, STATE what a still finds it doing (idle), ROOT another checkout. SECS is how long a film lasts and AFTER how
@@ -216,7 +216,7 @@ try {
       walk: [2, (m, s, dt) => go('chase', speedOf(m) * 0.55)(m, s, dt), 1.35, 0.08, 1.15],
       run: [1.6, (m, s, dt) => go('chase', speedOf(m))(m, s, dt), 1.1, 0.12, 1.2],
       turn: [2.4, go('chase', 1, 1.6), 0.5, 0.4, 1.3],
-      blow0: [2, blow(0), 1.1, 0.12, 1.5], blow1: [2, blow(1), 1.1, 0.12, 1.5], blow2: [2, blow(2), 1.1, 0.12, 1.5],
+      blow0: [2, blow(0), 1.1, 0.12, 1.5], blow1: [2, blow(1), 1.1, 0.12, 1.5], blow2: [2, blow(2), 1.1, 0.12, 1.5], blow3: [2, blow(3), 1.1, 0.12, 1.5],
       hurt: [0.9, (m, s) => { tell(m, 'chase'); if (s > 0.15 && !m.stung) { m.stung = true; Object.assign(m, { hitT: 0.34, hitWeight: 1, flashDir: { x: 0, z: -1 } }); } m.hitT = Math.max(0, m.hitT - 1 / 60); }, 0.9, 0.12, 1.3],
       death: [2.4, (m, s) => { if (s < 0.2) tell(m, 'chase'); else if (!m.dead) Object.assign(m, { dead: true, deadT: 0, deadFlags: {}, deadSide: 1, hvy: 0, loot: [1], keepBody: true }); }, 0.9, 0.3, 1.45],
     };
@@ -291,7 +291,7 @@ try {
     window.probe = (type) => {
       const says = [];
       const { size } = measure(type);
-      const names = ['idle', 'stroll', 'walk', 'run', 'turn', ...[0, 1, 2].slice(0, Math.min(3, strokesOf(type))).map((i) => `blow${i}`), 'hurt', 'death', ...(type === 'chicken' ? ['state:peck', 'state:flee'] : [])];
+      const names = ['idle', 'stroll', 'walk', 'run', 'turn', ...[0, 1, 2, 3].slice(0, strokesOf(type)).map((i) => `blow${i}`), 'hurt', 'death', ...(type === 'chicken' ? ['state:peck', 'state:flee'] : [])];
       for (const name of names) {
         const [secs, act] = film(type, name);
         const m = start(type);

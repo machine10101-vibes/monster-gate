@@ -8,7 +8,7 @@ import { screen } from './support/monsterScreen.js';
  * dice of its own, find it standing the same way and doing the same thing of its own accord (src/entities/monsterDice.js).
  */
 const TYPES = ['chicken', 'slime', 'voidslime', 'boar', 'wraith', 'budgedragon', 'orcscout', 'orcwarrior', 'orcwarlock', 'pirate',
-  'cursedpirate', 'cow', 'tiger', 'raptor', 'trex', 'timberwolf', 'grizzly', 'scorpion', 'oasiscroc', 'sandworm', 'snowyeti', 'demonknight', 'holyknight', 'keepwarden', 'lesserdemon', 'darkelfscout', 'darkelfrogue', 'darkelfmage', 'darkdwarfwarrior', 'darkdwarfcannoneer', 'darkdwarfhunter',
+  'cursedpirate', 'cow', 'tiger', 'raptor', 'trex', 'timberwolf', 'grizzly', 'scorpion', 'oasiscroc', 'sandworm', 'snowyeti', 'demonknight', 'holyknight', 'keepwarden', 'lesserdemon', 'darkelfscout', 'darkelfrogue', 'darkelfmage', 'darkdwarfwarrior', 'darkdwarfcannoneer', 'darkdwarfhunter', 'greaterdemon',
   'darksycledragon', 'volcanum', 'giantbudgedragon'];
 const DT = 1 / 30;
 const places = (m) => {

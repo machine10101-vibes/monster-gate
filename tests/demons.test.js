@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FAMILY_BY_TYPE } from '../src/entities/mobFamilies.js';
-import { TYPES, DEFS, FX, DEMON_KIND, think, animate, clawSide, hangChain, busy, holdsWarn } from '../src/entities/demonAI.js';
-import { buildGreaterDemon, DEMON, DEMON_LEG, DEMON_UNIT, CHAIN_SEG, CHAIN_SEGS, GREATER_DEMON_SCALE } from '../src/entities/demonModel.js';
-import { chainEnd } from '../src/entities/beastMove.js';
+import { TYPES, DEFS, FX, DEMON_KIND, think, clawSide } from '../src/entities/demonAI.js';
+import { GREATER_DEMON_SCALE } from '../src/entities/demonModel.js';
 import { serverAnimState } from '../src/entities/serverAnim.js';
 import { buildMaterialModel } from '../src/entities/gearModels.js';
 import { MONSTERS, DROPS, MATERIALS, MATERIAL_ORDER } from '../src/data/catalog.js';
@@ -99,34 +98,7 @@ test('demon parts exist with models and the flat merchant price', () => {
   }
 });
 
-// The Lesser Demon's own body and ways are in tests/lesser-demon-model.test.js.
-test('the Greater is rigged as a body with two jointed arms and legs, a jaw, and a five-length chain on each wrist', () => {
-  for (const [build, which] of [[buildGreaterDemon, 'greater']]) {
-    const d = build();
-    for (const k of ['body', 'chest', 'head', 'jaw']) assert.ok(d.parts[k], k);
-    assert.equal(d.parts.cloth.length, 2);
-    assert.deepEqual(d.parts.arms.map((a) => a.side), [1, -1]);
-    assert.deepEqual(d.parts.legs.map((l) => l.side), [1, -1]);
-    for (const arm of d.parts.arms) {
-      for (const k of ['up', 'fore', 'hand']) assert.ok(arm[k].children.length, `${which} ${k} has geometry`);
-      assert.equal(arm.chain.length, CHAIN_SEGS);
-      // The chain hangs from the shackle on the forearm, each length from the one before.
-      assert.equal(arm.chain[0].parent, arm.fore);
-      for (let i = 1; i < CHAIN_SEGS; i++) assert.equal(arm.chain[i].parent, arm.chain[i - 1]);
-      for (const seg of arm.chain) assert.ok(seg.children.some((c) => c.isMesh), 'every length has links');
-    }
-    for (const leg of d.parts.legs) for (const k of ['up', 'shin', 'foot']) assert.ok(leg[k].children.length, k);
-    assert.ok(d.tris > 25000 && d.tris < 120000, `${which} triangles ${d.tris}`);
-    // Every spawn shares the one sculpt.
-    assert.equal(build().tris, d.tris);
-  }
-  // The skin is red: more red than green and blue together, in every tone.
-  for (const c of DEMON.greater.skin) assert.ok((c >> 16) > ((c >> 8) & 255) + (c & 255), c.toString(16));
-  assert.ok(Math.abs(chainEnd(DEMON_LEG, [0, 0, 0])[0]) < 1e-9, 'the sole is on the ground');
-  // The chain is longer than the wrist is high, so some of it always drags.
-  assert.ok(CHAIN_SEG * CHAIN_SEGS > 29.6 + 6);
-});
-
+// Their own bodies and ways are in tests/lesser-demon-model.test.js and tests/greater-demon-model.test.js.
 /** A demon with a real model and a stubbed game, as World 1 drives it or as this browser does. */
 function demon(type, extra = {}) {
   const calls = { tones: 0, slams: 0, dust: 0 };
@@ -144,66 +116,6 @@ function demon(type, extra = {}) {
   };
   return { m, game, calls };
 }
-const run = (m, secs, ctx = {}) => {
-  let r;
-  for (let t = 0; t < secs; t += 1 / 60) {
-    r = animate(m, 1 / 60, { t, spd: 0, hk: 0, lookSm: 0, ...ctx });
-    // The game sets the model's height from what animate returns.
-    m.model.root.position.set(m.x, m.y + r.rootY, m.z);
-    m.model.root.rotation.y = m.yaw;
-    m.model.root.scale.setScalar(m.baseScale);
-  }
-  return r;
-};
-/** Where a chain is, link by link: the world height of the top of each length and of its end, above the ground. */
-function chainHeights(m, arm) {
-  const out = [];
-  let y = null;
-  arm.chain[0].updateWorldMatrix(true, false);
-  for (const seg of arm.chain) {
-    seg.updateWorldMatrix(true, false);
-    y = seg.matrixWorld.elements[13] - m.y;
-    out.push(y);
-  }
-  const a = m._chain[arm.side];
-  out.push(y - CHAIN_SEG * DEMON_UNIT * m.baseScale * Math.cos(Math.min(a[a.length - 1], Math.PI / 2)));
-  return out;
-}
-
-test('the chains hang from the wrists and drag on the ground, standing and walking', () => {
-  for (const type of ['greaterdemon']) {
-    const { m } = demon(type, { serverAuthoritative: true, stateN: 4 });
-    for (const [state, spd] of [['idle', 0], ['wander', 1.2], ['chase', DEFS[type].speed]]) {
-      m.state = state;
-      m.stateN++;
-      run(m, 1.5, { spd });
-      for (const arm of m.model.parts.arms) {
-        const h = chainHeights(m, arm);
-        const angles = m._chain[arm.side];
-        assert.ok(h[0] > 0.35 * m.baseScale, `${type} ${state}: the shackle is off the ground (${h[0]})`);
-        assert.ok(angles[0] < 0.8, `${type} ${state}: the chain hangs from the wrist (${angles[0]})`);
-        assert.ok(angles[CHAIN_SEGS - 1] > 0.9, `${type} ${state}: its end is laid over toward the ground (${angles[CHAIN_SEGS - 1]})`);
-        for (const y of h) assert.ok(y > -0.12 * m.baseScale, `${type} ${state}: no link is under the ground (${y})`);
-        assert.ok(Math.abs(h[h.length - 1]) < 0.2 * m.baseScale, `${type} ${state}: the end is on the ground (${h[h.length - 1]})`);
-      }
-    }
-  }
-});
-
-test('a chain lifts off the ground link by link as the wrist rises', () => {
-  const { m } = demon('greaterdemon');
-  const arm = m.model.parts.arms[0];
-  run(m, 1);
-  const low = [...m._chain[1]];
-  // Raise the arm overhead and let the chain settle.
-  for (let i = 0; i < 120; i++) {
-    arm.up.rotation.x = -2.7;
-    hangChain(m, arm, 1 / 60);
-  }
-  const high = m._chain[1];
-  assert.ok(high.filter((a) => a < 0.3).length > low.filter((a) => a < 0.3).length, 'more of it hangs');
-  assert.ok(high.every((a, i) => a <= low[i] + 1e-6));
-});
 
 test('driven by World 1 the Lesser Demon rakes with alternating hands, the same hand on every screen', () => {
   const s = { serverAuthoritative: true, stateN: 40, state: 'clawwind' };
@@ -213,26 +125,6 @@ test('driven by World 1 the Lesser Demon rakes with alternating hands, the same 
   assert.equal(clawSide({ ...s, stateN: 44, state: 'clawwind' }), -first);
   assert.equal(clawSide({ ...s, stateN: 48, state: 'clawwind' }), first);
   assert.equal(clawSide({ clawN: 1, state: 'clawwind' }), -clawSide({ clawN: 2, state: 'clawwind' }));
-});
-
-test('driven by World 1 the Greater Demon lifts both arms and smites the ground once', () => {
-  const { m, calls } = demon('greaterdemon', { serverAuthoritative: true, stateN: 12 });
-  run(m, 0.5);
-  m.state = serverAnimState('greaterdemon', 'windup');
-  m.stateN = 13;
-  run(m, 0.7);
-  for (const arm of m.model.parts.arms) assert.ok(arm.up.rotation.x < -2, `both arms are overhead (${arm.up.rotation.x})`);
-  assert.equal(calls.slams, 0);
-  m.state = serverAnimState('greaterdemon', 'attack');
-  m.stateN = 14;
-  const down = run(m, 0.4);
-  for (const arm of m.model.parts.arms) assert.ok(arm.up.rotation.x > -1.6);
-  assert.equal(calls.slams, 1, 'one shock where the fists land');
-  assert.ok(down.rootY < -0.05, 'it drops into the blow');
-  m.state = 'recover';
-  m.stateN = 15;
-  const up = run(m, 1.5);
-  assert.ok(Math.abs(up.rootY) < 0.05, 'standing again');
 });
 
 test('on their own both demons scream at the sight of a hunter, close in, and strike for their damage', () => {
