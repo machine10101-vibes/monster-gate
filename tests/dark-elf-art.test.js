@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3 } from 'three';
-import { buildDarkBlade, buildDarkHexer, buildShadowguard, buildDarkPrince } from '../src/entities/darkElfModel.js';
+import { buildDarkHexer, buildShadowguard, buildDarkPrince } from '../src/entities/darkElfModel.js';
 import { buildPirate } from '../src/entities/pirate.js';
 import { buildCursedPirate } from '../src/entities/cursedPirate.js';
 
@@ -12,7 +12,7 @@ function geometry(root) {
 }
 
 test('dark elf equipment follows the arm through a stroke and reuses geometry', () => {
-  for (const build of [buildDarkBlade, buildDarkHexer, buildShadowguard, buildDarkPrince]) {
+  for (const build of [buildDarkHexer, buildShadowguard, buildDarkPrince]) {
     const { root, parts } = build();
     const copy = build();
     const shared = geometry(copy.root);
@@ -33,7 +33,7 @@ test('dark elf equipment follows the arm through a stroke and reuses geometry', 
 
 test('the shared rig keeps pirate gear separate from the Court', () => {
   const blades = new Set();
-  for (const build of [buildPirate, buildCursedPirate, buildDarkBlade, buildShadowguard, buildDarkPrince]) {
+  for (const build of [buildPirate, buildCursedPirate, buildShadowguard, buildDarkPrince]) {
     const { parts } = build();
     const [blade] = geometry(parts.sword);
     assert.ok(blade && !blades.has(blade));
@@ -55,7 +55,7 @@ test('no hair shows through the top of the Shadowguard helm or the Hexer hood', 
     for (let i = 0; i < p.count; i++) if (p.getY(i) > line) bright = Math.max(bright, (c.getX(i) + c.getY(i) + c.getZ(i)) / 3);
     return bright;
   };
-  const hair = crown(buildDarkBlade);
+  const hair = crown(buildDarkPrince);
   assert.ok(crown(buildShadowguard) < hair * 0.4, `helm ${crown(buildShadowguard)} against hair ${hair}`);
   assert.ok(crown(buildDarkHexer) < hair * 0.4, `hood ${crown(buildDarkHexer)} against hair ${hair}`);
 });

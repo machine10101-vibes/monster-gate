@@ -54,6 +54,22 @@ after pictures sent to the owner. They go live once all ten are done.
 - Tests: 2 more in `blacktide-crew-model` (each attack goes where the deck is marked; how he falls) and 1 in `weapon-grips` (the mouth of the
   gun never hangs); he is in the others there and in `monster-steps` and `monster-same-view`.
 
+## 44. Sunless Blade (`src/entities/sunlessBladeForm.js`, `sunlessBlade.js`)
+
+- Body: 44982 triangles, on the elf the forest's dark elves are carved over, a little smaller. A coat of midnight silk in four tails over a
+  cuirass of laced black lacquer; four crescents of plate on the sword shoulder, half a cape with the Court's black sun on it from the other; a
+  silver crescent on the brow; white hair bound in silver to the hips; a long pale sabre with a groove of light, and its scabbard.
+- Movement: upright, the free hand at the mouth of the scabbard. Draws across from there, thrusts at the end of one long step with the free arm
+  flung out behind, or cuts straight down with both hands. Left alone the Blade looks down the edge, looks away bored, or thumbs the scabbard.
+  Cape, hair, coat and scabbard swing. The light in eyes, steel and hems gathers with each blow.
+- Death: the sabre drops, the Blade goes over it face down, the hair falls to the low side, the light goes out.
+- Shared: `courtForm.js`, what the elves of the Sunless Court have in common (colours, the black sun, laced lacquer, sabres), for the next three;
+  `elfForm.js` carves an elf at another size and in other colours; `elfRig.js` has the fading light that `darkFolk.js` had.
+- Damage, timing and World 1's three strokes are as they were. The old builder of the Blades is gone from `darkElfModel.js`. The codex speaks of
+  them as they are now.
+- Tests: 1 more in `dark-elves-model` (where each stroke goes; the free hand at the scabbard and on the hilt); the Blade is in the others there
+  and in `monster-steps`, `monster-same-view` and `weapon-grips`.
+
 ## Checks
 
 - 41: `blacktide-crew-model` 7/7; `weapon-grips`, `limb-joints`, `monster-steps`, `monster-same-view` all pass; `pirate-cove`, `instance-levels`,
@@ -64,6 +80,8 @@ after pictures sent to the owner. They go live once all ten are done.
   shallows at the foot of the gangway, no console errors.
 - 43: `blacktide-crew-model`, `weapon-grips`, `monster-steps`, `monster-same-view`, `limb-joints` 176/176; `pirate-cove` and `boss-specials`
   pass; build and World 1 smoke ok. Photographed on the deck of the Sovereign Tide, no console errors.
+- 44: `dark-elves-model`, `dark-elf-art`, `sunless-court`, `limb-joints`, `monster-same-view`, `orc-warband` 86/86, the Blade's of `monster-steps`
+  and `weapon-grips` 5/5; build and World 1 smoke ok. Photographed in the Drowned Gallery, no console errors.
 
 ## Failures and retries
 
@@ -94,6 +112,16 @@ after pictures sent to the owner. They go live once all ten are done.
   lies 1.9446773651225773 m high"; "away from his head". Root causes: the grip test took the gun on his shoulder for a blade in guard; the
   death test looked at 1.3 s, before a man of his size is down, and mine at 3.2 s, when he is already being taken away. Retry: the gun has a
   test of its own; he is measured at 2.4 and 2.6 s. Outcome: 176/176.
+- 2026-12-26 08:35, 44, iteration 1, first pictures. Exact error: "Cannot read properties of null (reading 'tag')". Root cause: the coat's hem took
+  the root of a number below nothing, and a shape with no distance is no shape. Retry: held at nothing. Then the silk came out bright blue, the
+  lacquer had no detail, and the scabbard looked like a tail. Retry: greyer blues, lighter blacks, a shorter and stouter scabbard with the free
+  hand on it. Outcome: reads right.
+- 2026-12-26 08:55, 44, iteration 2, tests. Exact errors: "darkelfblade: 0.9"; "darkelfblade: nothing of him goes into it: -0.456373529196867";
+  "chase: -0.167 m"; "windup: -0.141 m". Root causes: nothing gathered or put out the light, which the forest's elves get from `darkFolk.js`; the
+  hair went into the ground on one side; the coat reached the floor in a run and in the lunge. Retry: `gather` and `fade` in the Blade's own
+  moves; the hair turned to the low side and laid along the ground; the coat four units shorter, the lunge less deep. Outcome: pass.
+- 2026-12-26 09:10, 44, iteration 3, in the Court. The hall is dark and only eyes, brow and breast could be seen from above. Retry: a lit thread
+  along the hems and a wider groove of light in the blade. Outcome: the whole figure can be made out.
 
 ## Release
 

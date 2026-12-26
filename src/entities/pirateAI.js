@@ -8,11 +8,12 @@ import { buildCorsair } from './corsair.js';
 import { buildGunner } from './gunner.js';
 import { buildPirate } from './pirate.js';
 import { fallMan, poseMan } from './man.js';
+import { buildSunlessBlade } from './sunlessBlade.js';
 import { buildDrownedPirate } from './drownedPirate.js';
 import { buildFirstMate } from './firstMate.js';
 import { FEL_BOLT, felBoltMs } from '../data/orcWarband.js';
 import { GUNNER_SHOT } from '../data/pirateKing.js';
-import { buildDarkBlade, buildDarkHexer, buildShadowguard } from './darkElfModel.js';
+import { buildDarkHexer, buildShadowguard } from './darkElfModel.js';
 import { HEX_BOLT, NOCT } from '../data/darkPrince.js';
 import { EMBER, IRON_BOLT } from '../data/blackRock.js';
 import { buildDarkDwarfAxe, buildDarkDwarfBolt, buildSlagmaster } from './darkDwarfModel.js';
@@ -112,7 +113,7 @@ export const DEFS = {
   drownedpirate: { name: 'Drowned Deckhand', hp: 520, radius: 0.66, speed: 3.3, dmg: 7, gold: [110, 160], aggro: 15, build: buildDrownedPirate },
   gunner: { name: 'Blacktide Gunner', hp: 360, radius: 0.63, speed: 3.3, dmg: 7, gold: [100, 150], aggro: 16, build: buildGunner },
   firstmate: { name: 'First Mate Ironjaw', hp: 1500, radius: 0.85, speed: 3.4, dmg: 10, gold: [400, 600], aggro: 17, build: buildFirstMate },
-  darkelfblade: { name: 'Sunless Blade', hp: 480, radius: 0.65, speed: 3.7, dmg: 7, gold: [100, 150], aggro: 15, build: buildDarkBlade },
+  darkelfblade: { name: 'Sunless Blade', hp: 480, radius: 0.65, speed: 3.7, dmg: 7, gold: [100, 150], aggro: 15, build: buildSunlessBlade },
   darkelfhexer: { name: 'Sunless Hexer', hp: 390, radius: 0.63, speed: 3.3, dmg: 8, gold: [110, 160], aggro: 16, build: buildDarkHexer },
   shadowguard: { name: 'Vael, the Shadowguard', hp: 1700, radius: 0.85, speed: 3.5, dmg: 11, gold: [450, 650], aggro: 17, build: buildShadowguard },
   // The dark dwarfs of the Blackrock Delve (level 72 and up): slower than elves, and harder to put down.

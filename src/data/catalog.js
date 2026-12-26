@@ -961,7 +961,7 @@ export const MONSTERS = [
   },
   {
     id: 'darkelfblade', name: 'Sunless Blade', level: 68, temper: 'Disdainful', style: 'Melee', habitat: 'The Sunless Court, under the sea off Vinecrest, reached by the monster gate at the foot of the Drowned Stair in the bay at Vinecrest\'s north-west corner',
-    desc: 'A dark elf of the Court\'s guard: ash-grey skin, long white hair, eyes that burn violet, a midnight coat edged in silver and a pale curved blade. Sunless Blades are quicker than the corsairs of Blacktide Cove and cut across from the side. They hold the three halls on the way to the throne, four and five to a hall.',
+    desc: 'A duelist of the Court\'s guard: ash-grey skin, white hair bound in silver to the hips, eyes that burn violet, a silver crescent on the brow, a coat of midnight silk over laced black armour, half a cape and a long pale sabre. The free hand rests at the mouth of the scabbard. Sunless Blades are quicker than the corsairs of Blacktide Cove: they draw across from the side, thrust at the end of one long step, or cut straight down with both hands. They hold the three halls on the way to the throne, four and five to a hall.',
   },
   {
     id: 'darkelfhexer', name: 'Sunless Hexer', level: 70, temper: 'Cold', style: 'Ranged', habitat: 'The back of each hall of the Sunless Court',

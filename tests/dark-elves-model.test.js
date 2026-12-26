@@ -67,6 +67,7 @@ const LOOKS = {
   darkelfscout: { tris: [38000, 62000], tall: [2.2, 2.7], own: ['cloak', 'tail', 'skirts', 'capL', 'capR', 'earL', 'earR', 'jaw', 'sword'], lit: ['head', 'hip', 'capR', 'sword'] },
   darkelfrogue: { tris: [36000, 62000], tall: [2.1, 2.6], own: ['skirts', 'ends', 'capL', 'capR', 'earL', 'earR', 'sword', 'shield'], lit: ['head', 'hip', 'body', 'sword', 'shield'] },
   darkelfmage: { tris: [40000, 64000], tall: [2.2, 2.7], own: ['skirts', 'mane', 'capL', 'capR', 'earL', 'earR', 'jaw', 'hand', 'orb'], lit: ['head', 'hip', 'body', 'skirts', 'capL', 'capR', 'hand', 'orb'] },
+  darkelfblade: { tris: [38000, 70000], tall: [2.1, 2.5], own: ['skirts', 'cape', 'plait', 'scabbard', 'capL', 'capR', 'earL', 'earR', 'jaw', 'hand'], lit: ['head', 'body', 'hand'] },
 };
 
 test('each dark elf is a body of his own, carved once and lit by himself', () => {
@@ -224,6 +225,31 @@ test('his cloak and his hair stream behind him as he runs, and hang as he stands
   assert.ok(back('tail') > tail + 0.15, `and his hair: ${tail} to ${back('tail')}`);
 });
 
+test('the Sunless Blade draws from the scabbard across to the other side, thrusts at the end of a long step, and cuts straight down', () => {
+  const type = 'darkelfblade';
+  assert.equal(strokesOf(type), 3);
+  const [draw, thrust, chop] = [0, 1, 2].map((k) => blow(type, k));
+  assert.ok(draw.span(-0.3, -0.16, 'z')[0] < -0.3 && draw.span(-0.3, -0.16, 'x')[0] < -0.3, `back along the scabbard: ${draw.span(-0.3, -0.16, 'x')} ${draw.span(-0.3, -0.16, 'z')}`);
+  assert.ok(draw.span(-0.12, 0.1, 'z')[1] > 1.5 && draw.span(0, 0.25, 'x')[1] > 1.3, `and out across: ${draw.span(-0.12, 0.1, 'z')} ${draw.span(0, 0.25, 'x')}`);
+  assert.ok(thrust.span(-0.02, 0.12, 'z')[1] > 2.4, `the point goes through: ${thrust.span(-0.02, 0.12, 'z')}`);
+  assert.ok(chop.span(-0.4, -0.12, 'y')[1] > 2.4 && chop.span(0, 0.12, 'y')[0] < 1.1, `up over the head and down: ${chop.span(-0.4, -0.12, 'y')} ${chop.span(0, 0.12, 'y')}`);
+  // The free hand keeps the scabbard's mouth between fights, and goes to the hilt for the cut that needs two.
+  const m = elf(type, 'idle');
+  run(m, 1);
+  const { handL, scabbard } = m.model.parts;
+  assert.ok(at(handL).distanceTo(at(scabbard)) < 0.2, `at the scabbard: ${at(handL).distanceTo(at(scabbard))}`);
+  let far = 0;
+  const two = elf(type, 'chase');
+  run(two, 1);
+  let n = 2;
+  while (strokeOf({ type, serverId: 'm1', blow: { n } }, 3) !== 2) n++;
+  two.stateN = n;
+  two.applyServerAnimState('windup');
+  run(two, 0.4);
+  run(two, 0.15, { seen: ({ model: { parts: q } }) => { const v = q.hand.worldToLocal(at(q.handL)); far = Math.max(far, Math.hypot(v.x, v.z)); } });
+  assert.ok(far < 0.12, `both hands: ${far}`);
+});
+
 test('struck down he goes full length, what he held rings beside him, and the light goes out of him', () => {
   for (const [type] of Object.entries(LOOKS)) for (const side of [1, -1]) {
     const m = elf(type, 'chase');
@@ -236,7 +262,7 @@ test('struck down he goes full length, what he held rings beside him, and the li
     const low = new THREE.Box3().setFromObject(m.obj, true).min.y - m.y;
     assert.ok(low > -0.12, `${type}: nothing of him goes into it: ${low}`);
     for (const o of p.shards || []) assert.ok(at(o).y - m.y < 0.12, `his shards have dropped: ${at(o).y - m.y}`);
-    for (const held of [p.sword, p.shield, type === 'darkelfmage' && p.hand].filter(Boolean)) assert.ok(new THREE.Box3().setFromObject(held, true).max.y - m.y < 0.4, 'what he held lies flat');
+    for (const held of [p.sword, p.shield, !/scout|rogue/.test(type) && p.hand].filter(Boolean)) assert.ok(new THREE.Box3().setFromObject(held, true).max.y - m.y < 0.4, 'what he held lies flat');
     assert.ok(light(m) < 0.3, `${type}: ${light(m)}`);
   }
 });

@@ -55,7 +55,7 @@ test('no blade, axe or club is carried pointing at the ground: up and forward, i
 });
 
 test('nor in anything those with habits of their own do between fights, however long they stand about', () => {
-  for (const type of ['orcscout', 'darkelfscout', 'darkelfrogue', 'darkdwarfwarrior', 'pirate', 'corsair', 'gunner', 'drownedpirate', 'firstmate', 'pirateking', 'demonknight', 'holyknight', 'keepwarden', 'yetiking']) {
+  for (const type of ['orcscout', 'darkelfscout', 'darkelfrogue', 'darkdwarfwarrior', 'pirate', 'corsair', 'gunner', 'drownedpirate', 'firstmate', 'pirateking', 'darkelfblade', 'demonknight', 'holyknight', 'keepwarden', 'yetiking']) {
     for (const id of ['m1', 'm2', 'm3']) {
       const m = new Monster(field(), type, 0, 0);
       Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0, serverId: id, state: 'idle' });

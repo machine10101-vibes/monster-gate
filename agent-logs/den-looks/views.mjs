@@ -46,6 +46,16 @@ export default {
     deck: { at: [45, 43], turn: 0 },
     decklow: { at: [40, 42], cam: [[49, 8.2, 41], [45, 7, 33]] },
   },
+  sunlesscourt: {
+    arrive: { turn: 0, hud: true },
+    crew1: { at: [45, 200], turn: 0 },
+    crew1low: { at: [39, 196], cam: [[45.5, 3, 198], [42, 1.5, 190]] },
+    crew2: { at: [45, 153], turn: 0 },
+    crew2low: { at: [38, 142], cam: [[39, 3, 144], [33.5, 1.6, 139]] },
+    veils: { at: [45, 101], turn: 0 },
+    veilslow: { at: [47, 96], cam: [[49, 3.4, 97], [45, 2, 90]] },
+    throne: { at: [45, 60], turn: 0 },
+  },
   varkarn: {
     arrive: { turn: 0, hud: true },
     look: { cam: [[36, 9.6, 146], [36, 3, 126]] },

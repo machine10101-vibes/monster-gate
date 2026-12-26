@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import { S } from '../data/pirates.js';
-import { PAL_DARK_BLADE, PAL_DARK_HEXER, PAL_SHADOWGUARD, PAL_DARK_PRINCE } from '../data/darkPrince.js';
+import { PAL_DARK_HEXER, PAL_SHADOWGUARD, PAL_DARK_PRINCE } from '../data/darkPrince.js';
 import { hash3, shade, smoothstep } from '../engine/voxel.js';
 import { buildPirateRig } from './pirates.js';
 import { C, GLOW, carve, cell, ell, se, usePal } from './piratePaint.js';
 
 /**
- * The dark elves of the Sunless Court, dressed on the pirate's rig (src/entities/pirates.js) so they move as
- * swordsmen do: the hat comes off, and each gets pointed ears, eyes that burn violet and their own gear.
+ * The dark elves of the Sunless Court but for the Blades (src/entities/sunlessBlade.js), dressed on the pirate's rig
+ * (src/entities/pirates.js) so they move as swordsmen do: the hat comes off, and each gets pointed ears, eyes that burn
+ * violet and their own gear.
  *
- * Sunless Blade     ashen skin, long white hair, an indigo coat faced in black and a silver-white sabre.
  * Sunless Hexer     plum robes under a deep hood, a knot of shadow turning in the left hand.
  * The Shadowguard   half as tall again, in black edged with dull silver: a crested helm, a swept pauldron on the
  *                   sword shoulder and a sabre to match.
@@ -17,7 +17,6 @@ import { C, GLOW, carve, cell, ell, se, usePal } from './piratePaint.js';
  *                   violet stone, white hair to the waist, swept pauldrons, a long cape lined in violet, a sabre of
  *                   black glass with a burning edge and a black sun held in the left hand.
  */
-export const buildDarkBlade = () => court('eb', PAL_DARK_BLADE, bladeExtras, 'blade');
 export const buildDarkHexer = () => court('eh', PAL_DARK_HEXER, hexerExtras, 'hexer');
 export const buildShadowguard = () => court('es', PAL_SHADOWGUARD, guardExtras, 'guard');
 export const buildDarkPrince = () => court('ep', PAL_DARK_PRINCE, princeExtras, 'prince');
@@ -35,7 +34,7 @@ function court(tag, pal, extras, rank) {
   const heavy = rank === 'guard' || rank === 'prince';
   const caster = rank === 'hexer';
   const edge = rank === 'prince' ? 0xeac18b : heavy ? 0x99a9ce : 0xbecae5;
-  const jewel = rank === 'blade' ? 0x68f6ea : caster ? 0xf487ff : rank === 'guard' ? 0x839bff : VIOLET;
+  const jewel = caster ? 0xf487ff : rank === 'guard' ? 0x839bff : VIOLET;
   return buildPirateRig(false, {
     tag, pal, extras,
     head: () => courtFace(jewel, rank),
@@ -374,11 +373,6 @@ function elfHead(parts, piece) {
   parts.knot.clear();
   parts.ears = hang(parts.head, piece, 'ears', paintEars);
   parts.eyes = hang(parts.head, piece, 'eyes', paintEyes);
-}
-
-function bladeExtras(parts, piece) {
-  elfHead(parts, piece);
-  parts.mane = hang(parts.head, piece, 'mane', () => paintMane(14));
 }
 
 function hexerExtras(parts, piece) {
