@@ -23,13 +23,38 @@ the ones each painter or sculptor already made.
 - `src/entities/trophySeat.js`: finds the voxel of a face by the index the mesher recorded.
 - `src/ui/catalog.js`: menu pictures of single pieces use the same path as the worn piece.
 - Capes, quivers, shields, books and necklaces last meshed are kept and copied (12 at most, `pieceFor`).
-- Weapons and bosses still go through `meshGear` and are not changed.
+- `src/entities/grand/suitRig.js`: the eleven bosses who wear a suit from the catalogue wear it as hunters do now.
+- Weapons, and bosses with bodies of their own, still go through `meshGear` and are not changed.
+- Along a flat side or a straight edge of a sculpt one long face stands for many (`joined`): the shape is the same.
 
-## Tests
+## Measurements
 
-- New `tests/armor-surface.test.js` (7).
+| | main | this branch |
+|---|---|---|
+| all 418 cards, triangles on average | 115,500 | 116,400 |
+| build a hunter in steel, with shield, with cape (third build) | 281 / 285 / 316 ms | 273 / 252 / 266 ms |
+| the heaviest suited boss (maskedcount; the test allows 470,000) | 456,000 | 469,000 |
+
+A pixel of armour costs more to draw than before, since it reads its painting; from afar (a cell smaller than a pixel) it
+reads only an average. This was drawn with a software renderer, so frame rate on a real graphics card is NOT measured.
+
+## Tests and checks
+
+- New `tests/armor-surface.test.js` (9).
 - `tests/armor-fit.test.js`, `tests/quiver.test.js`: armour keeps its vertex colours as painted (sRGB bytes), so the
   helpers that count colours convert them to light first. What they assert is unchanged.
+- `tests/grand-gear.test.js`: "no sleeve shows through the bracers" measures along the sides of every face, not only at
+  its corners.
+- `npm test`: 4014 tests, 4012 pass, 2 fail (failure 12); those two pass since their measurement was corrected, with the
+  other 15 of that check. The whole suite was not run again after that change, which touches that test file only.
+- `npm run build` passes. `node server/scripts/smoke.mjs` passes. No persistence code was touched.
+- `npm run test:shaders` SKIPPED itself: it needs Chrome at a fixed path and puppeteer. In its place all 418 cards, 11
+  bosses and the running game were drawn in Chromium with no shader or page error.
+- In the running game (guest, Chromium): character screen, standing, running, attack, evade, hurt flash, stealth, portrait
+  and bag, close up and from the play camera. 13 changes of suit left the counts of geometries and textures as they were.
+- All 418 cards were looked at beside their old pictures.
+- Not checked by hand: two hunters online together (they are built by the same code), the forge and trade windows (their
+  pictures come from the same `snapshot` as the cards).
 
 ## Failures
 
@@ -53,3 +78,20 @@ All on 2026-12-26, task "armour visuals".
    range too narrow) and one built the low-detail figure. The range one led to the `plump` correction in 7.
 9. `tests/armor-fit.test.js` "a set that paints no belt is worn with the brown belt the class wears" (`platinum`). Cause:
    the test read the new sRGB colours as linear. Fixed in the helper.
+10. First full run, stopped at 3460 tests with 3 failures, all real:
+    - `glow-nan-guard`: `src/entities/armorShader.js:149: pow((c + 0.055) / 1.055, ...)`. Fixed with `max(..., 0.0)`.
+    - `grand-bosses`: starwright `483082 triangles`, maskedcount `487042 triangles`, over 470,000. Cause: bosses wear the
+      hunters' suits, and rounded edges were cut cell by cell. Loosening what counts as flat was tried at five settings and
+      saved too little. Retry: one long face along a straight edge. Fixed; capes went from 115,000 to 52,000.
+11. Found while looking into 10: `suitRig.js` gave every part of a boss its own plain material, which would have read the
+    new colours wrongly and washed them out. No test covered it. Fixed, with a test.
+12. Second full run, 2 failures in `grand-gear`: farshotset `the sleeve stands 1.1 out of the bracer`, vaneset `0.1`.
+    Cause: the test looked at corners only, and a long face has none in its middle. Fixed in the test.
+13. Dark specks on the edge of the Wolf Cape. Cause: on a slope leaning equally to two sides, each pixel picked one by
+    rounding error. Fixed: a face's own side wins a tie, and the painting is read just inside the surface.
+14. The picture script failed once with `net::ERR_UNSAFE_PORT` (a port browsers refuse). Scratch tool only; run again.
+
+## Release status
+
+On `claude/keen-carson-jbv6v4`. Not merged, not published. The cards on the checklist are marked done with a note that says
+so.
