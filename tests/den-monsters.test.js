@@ -62,7 +62,7 @@ test('Grandiose, Morrowgaunt, Bellwarden and their packs keep every joint the ga
   const m = model('morrowgaunt').parts;
   all(m.head, m.jaw, m.legs.flatMap((L) => [L.u, L.l]));
   const h = model('gloamhound').parts;
-  all(h.head, h.jaw, h.legs.flatMap((L) => [L.u, L.l]));
+  all(h.head, h.jaw, h.neck, h.loin, h.rump, h.lamp, h.chain, h.pall, h.tail, h.legs);
   const b = model('bellwarden').parts;
   all(b.body, b.shell, b.bell, b.head, b.claws.flatMap((c) => [c.a, c.h, c.f]), b.legs.flatMap((L) => [L.u, L.l]));
   assert.deepEqual([m.legs.length, h.legs.length, b.legs.length, b.claws.length], [4, 4, 6, 2]);

@@ -1,8 +1,10 @@
 import * as morrowgaunt from './morrowgauntAI.js';
-import * as gloamhound from './gloamhoundAI.js';
-import { buildMorrowgaunt, buildGloamhound } from './morrowgauntModel.js';
+import * as gloamhoundAI from './gloamhoundAI.js';
+import { animate as runHound, buildGloamhound, dead as fallHound } from './gloamhound.js';
+import { buildMorrowgaunt } from './morrowgauntModel.js';
 
 /** The Antlered Barrow: Morrowgaunt, the Barrow Stag, and the Gloamhounds that run the passage grave to it. */
+const gloamhound = { ...gloamhoundAI, animate: runHound, dead: fallHound };
 const BY_TYPE = { morrowgaunt, gloamhound };
 
 export const TYPES = new Set(['morrowgaunt', 'gloamhound']);

@@ -772,7 +772,7 @@ export const MONSTERS = [
   },
   {
     id: 'gloamhound', name: 'Gloamhound', level: 170, temper: 'Ravenous', style: 'Pack Hunter', habitat: 'The passage grave of the Antlered Barrow, under Wyndmere Moor in the north-east of the Falenstine Marches: take the monster gate on the moor there',
-    desc: 'A gaunt hound of smoke and bone with a ribcage full of green fire, little lanterns for eyes and the broken chain of a burial collar dragging from its neck. They lie up in packs in the wide hollows of the barrow. The first to see a hunter throws its head back and howls, and the whole pack comes. They snap up close and crouch and pounce from a few lengths off. They do not leave the barrow.',
+    desc: 'A great running hound, buried with its master and still up: black hide drawn tight over bare bone, a skull for a face, and green fire burning in its ribs, its eyes and the end of its tail. It wears what it was buried in, a bronze collar with a grave lantern under the throat and the chain it has since broken, and a rag of its master\'s pall. They lie up in packs in the wide hollows of the barrow. The first to see a hunter throws its head back and howls, and the whole pack comes. They crouch and pounce, bite and wrench, and crack the broken chain like a whip. They do not leave the barrow.',
   },
   {
     id: 'morrowgaunt', name: 'Morrowgaunt, the Barrow Stag', level: 360, temper: 'Mournful', style: 'Juggernaut', habitat: 'The Antlered Barrow, a burial chamber under Wyndmere Moor in the north-east of the Falenstine Marches, reached through the monster gate on the moor',

@@ -7,9 +7,9 @@ import { both, carveForm, ell, formKind, hoop, horn, lathe, lerp, links, lock, p
 import { MORROW as C } from '../data/morrowgaunt.js';
 
 /**
- * Morrowgaunt, the Barrow Stag, and the Gloamhounds that run before it, carved with src/entities/giantForm.js. +z is
+ * Morrowgaunt, the Barrow Stag, carved with src/entities/giantForm.js. +z is
  * forward, +y is up, x > 0 is the creature's left. A design unit is S metres; the game scales the whole model up
- * (MORROW_SCALE, GLOAMHOUND_SCALE).
+ * (MORROW_SCALE).
  *
  * Morrowgaunt is a stag as tall as a house that has been a long time in the ground. Peat-black hide hangs on it in long
  * locks, rotted through on the flanks so that the ribs stand bare and the grave-fire inside them shows; its face is a
@@ -19,9 +19,8 @@ import { MORROW as C } from '../data/morrowgaunt.js';
  * own, so they swing and stream as it moves; the fire that runs out along the tines when it is enraged is shown only then.
  */
 const S = 0.05;
-/** How much bigger than their models they are drawn. */
+/** How much bigger than its model it is drawn. */
 export const MORROW_SCALE = 2;
-export const GLOAMHOUND_SCALE = 1.15;
 
 /* ------------------------------------------------------------ colours, dark to light ------------------------------------------------------------ */
 
@@ -513,189 +512,4 @@ export function buildMorrowgaunt() {
     bodyY: g.body.position.y,
   };
   return { root, mat, parts, tris: morrowKind.tris };
-}
-
-/* ------------------------------------------------------------ Gloamhound ------------------------------------------------------------ */
-
-const HLEGS = [
-  { id: 'FL', s: 1, front: true, hip: [4.2, 20, 12], knee: [4.6, 10, 13.5] },
-  { id: 'FR', s: -1, front: true, hip: [-4.2, 20, 12], knee: [-4.6, 10, 13.5] },
-  { id: 'BL', s: 1, front: false, hip: [4.4, 21, -12], knee: [4.8, 9, -15] },
-  { id: 'BR', s: -1, front: false, hip: [-4.4, 21, -12], knee: [-4.8, 9, -15] },
-];
-const HK = 2.1;
-
-/**
- * A Gloamhound: a gaunt moor hound, black as peat and longer in the leg than any living dog. The hide is gone from its
- * ribs and grave-fire burns between them; its muzzle is bare bone, its hackles stand like thorns, it wears a chieftain's
- * bronze collar with a lantern under the throat and a rag of pall over the shoulders, and its tail burns away at the end.
- */
-function hBody() {
-  const gap = (y, z) => Math.sqrt(((y - 20.2) / 4.3) ** 2 + ((z - 3.6) / 6.4) ** 2) - 1 + (vnoise(y * 0.7, z * 0.7, 5, 601) - 0.5) * 0.3;
-  const hulk = ell('hide', [0, 21, 1], [5.4, 6.2, 13.4]);
-  const shapes = [
-    { tag: 'hide', hard: false, d: (x, y, z) => Math.max(hulk.d(x, y, z), -gap(y, z) * 4.4) },
-    ell('hide', [0, 21.6, 11.6], [5, 6.2, 5]),
-    path('hide', [[0, 22, -5], [0, 22.4, -13]], 4, 4.4),
-    path('hide', [[0, 22.4, 12], [0, 25, 17]], 4.6, 3.6),
-    ell('fire', [0, 20, 3.6], [2, 3.5, 4.8]),
-    path('bone', [[0, 15.4, 11.6], [0, 14.7, 4], [0, 16, -3]], 0.95, 0.7, { hard: true }),
-    // The collar, its studs, and the lantern under the throat.
-    hoop('collar', [0, 23.8, 14.6], 4.9, 0.8, 'z', { h: 1.5, sq: 1.04 }),
-    ...lantern([0, 18.2, 18.4], 0.44).filter((s) => s.tag !== 'roof'),
-    lathe('bronze', [0, 17.9, 18.4], [[0, 0.3], [0.7, 1.6], [1.1, 1.7]], 'y'),
-  ];
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2 + 0.2;
-    if (Math.sin(a) > -0.86) shapes.push(horn('bronze', [Math.cos(a) * 5.4, 23.8 + Math.sin(a) * 5.4, 14.7], [Math.cos(a), Math.sin(a), 0], 1.8, 0.75));
-  }
-  // Backbone and hackles.
-  for (let i = 0; i < 11; i++) {
-    const z = -14 + i * 2.5;
-    shapes.push(horn('bone', [0, 26.4 + (z > 6 ? (z - 6) * 0.16 : 0), z], [0, 1, -0.5], z > 2 ? 2.9 : 1.9, 0.85));
-  }
-  let n = 700;
-  for (const s of [1, -1]) {
-    for (let i = 0; i < 5; i++) {
-      const z = -1.4 + i * 2.5;
-      shapes.push(path('bone', [[s * 1, 26, z + 0.4], [s * 4.2, 24.8, z + 0.2], [s * 5.4, 21, z - 0.4], [s * 4.7, 17.4, z + 0.2], [s * 1.8, 15.2, z + 1.2]], 0.68, 0.5, { hard: true }));
-    }
-    shapes.push(ell('hide', [s * 3.4, 21, 11.4], [2.6, 5.4, 4]), ell('hide', [s * 3.2, 21, -11.6], [2.9, 5, 4.6]), ell('bone', [s * 3.7, 25.6, -10.8], [1.4, 1, 2.3], { hard: true, rot: [0, 0, s * -0.4] }), ell('bone', [s * 5.6, 23.4, 11], [0.8, 3, 1.7], { hard: true, rot: [0.4, 0, 0] }));
-    for (let i = 0; i < 7; i++) shapes.push(lock([s * (1.4 + (i % 2)), 27 - Math.abs(i - 4) * 0.1, 3 + i * 1.8], 4.4 + h1(n, 602) * 1.6, 0.85, s * 2.6, -3.4, n++));
-    for (let i = 0; i < 9; i++) shapes.push(lock([s * 2.8, 16.6 + (Math.abs(i - 4) > 2 ? 1.2 : 0), -10 + i * 2.7], 3 + h1(n, 603) * 3, 0.95, s * 0.3, -0.8, n++));
-    // The rag of pall, tied over the shoulders.
-    shapes.push(web('pall', [s * 0.4, 28, 12.6], [s * 6.6, 16.8 + h1(s + 2, 604) * 2, 8.4], [s * 0.4, 27.4, 5.6], [s * 6.4, 18.6, 1.6], 0.42, { dip: 0.24 }));
-  }
-  return carveForm({
-    K: HK, pivot: [0, 20, 0], box: [-9, 9, 8, 32, -20, 21.5], shapes, blend: 1.3, core: HIDE[0], paint: (q) => {
-      if (q.d > 0) return 0;
-      const { x, y, z, tag } = q;
-      if (tag === 'hide') return hide(q, gap(y, z) < 0.14 && Math.abs(x) > 2 ? 0.26 : 0.04);
-      if (tag === 'fire') return FIRE[vnoise(x * 0.6, y * 0.6, z * 0.6, 605) > 0.52 ? 2 : 1];
-      if (tag === 'flame') return FIRE[2];
-      if (tag === 'collar') return frac((Math.atan2(x, y - 23.8) / Math.PI) * 9) < 0.2 ? BRONZE[0] : bronze(q, 0.1);
-      if (tag === 'pall') {
-        const { t, edge } = q.shape.at(x, y, z);
-        if (t > 0.4 && vnoise(y * 0.8, z * 0.8, x > 0 ? 1 : 4, 606) > 0.72) return 0;
-        return edge < 0.6 ? LINEN[0] : Math.abs(edge - 1.7) < 0.36 ? BRONZE[2] : linen(q, -0.24);
-      }
-      return dressing(q);
-    },
-  });
-}
-
-function hTail() {
-  return carveForm({
-    K: HK, pivot: [0, 24, -14], box: [-4, 4, 11, 28, -37, -11], blend: 0.8, core: HIDE[0],
-    shapes: [
-      path('hide', [[0, 24, -14], [0, 23.4, -19], [0, 20.6, -24]], 1.9, 1),
-      ...[0, 1, 2, 3, 4, 5].map((i) => lock([0, 23.4 - i * 0.5, -16 - i * 1.5], 3.6 + h1(i, 611), 0.9, (i % 2 ? 1 : -1) * 0.8, -2.4, i + 760)),
-      ...[[0, 0, 1], [0.9, 0.8, 0.7], [-0.9, 0.5, 0.75], [0, -0.9, 0.66]].map(([x, y, k]) => path('fire', [[x * 0.4, 20.8 + y * 0.4, -23.4], [x, 18.8 + y * 1.4, -23.4 - 5 * k], [x * 1.4, 18.4 + y * 2.2, -23.4 - 11.6 * k]], 1.15 * k + 0.1, 0.25, { hard: true })),
-    ],
-    paint: (q) => (q.d > 0 ? 0 : dressing(q)),
-  });
-}
-
-function hHead() {
-  const shapes = [
-    ell('skull', [0, 26.6, 19.6], [3.4, 3.3, 4]),
-    path('skull', [[0, 25.9, 22], [0, 24.9, 26.4], [0, 24.1, 30.8]], 2.7, 1.55, { flat: 0.95 }),
-    path('skull', [[0, 28.6, 21.4], [0, 26.8, 26], [0, 25.4, 30.8]], 0.9, 0.6),
-    ell('pit', [0, 24.6, 32.1], [1, 0.95, 0.9], { hard: true }),
-  ];
-  for (const s of [1, -1]) {
-    shapes.push(
-      path('bone', [[s * 3.2, 26, 18.6], [s * 3.6, 24.9, 22], [s * 2.3, 24, 25.4]], 0.85, 0.5, { hard: true }),
-      hoop('bone', [s * 2.5, 27, 23], 1.55, 0.52, 'x'), ell('pit', [s * 2.2, 27, 23.1], [1, 1.3, 1.4], { hard: true }), ell('spark', [s * 2.8, 27, 23.3], [0.72, 0.8, 0.9], { hard: true }),
-      path('fire', [[s * 3.1, 27.6, 23], [s * 3.9, 29, 21], [s * 4.4, 30, 18.6]], 0.6, 0.22, { hard: true }),
-      // Tall torn ears.
-      web('ear', [s * 1.5, 29, 19.2], [s * 3.4, 33.2, 14.2], [s * 3.5, 27.6, 17], [s * 4.8, 31.2, 12.6], 0.42, { dip: 0.16 }),
-      path('hair', [[s * 1.6, 29, 19.2], [s * 2.6, 31.6, 16.8], [s * 3.5, 33.6, 13.6]], 0.62, 0.3, { hard: true }),
-    );
-    for (let i = 0; i < 6; i++) shapes.push(path('tooth', [[s * (1.85 - i * 0.1), 23.4 - i * 0.05, 24.6 + i * 1.15], [s * (1.95 - i * 0.1), i === 4 ? 20.4 : 22.1, 24.8 + i * 1.15]], i === 4 ? 0.62 : 0.45, 0.2, { hard: true }));
-    for (let i = 0; i < 4; i++) shapes.push(lock([s * (2.6 + (i % 2) * 0.5), 26.4 - i * 0.7, 17.8 - i * 0.4], 4.4 + h1(i, 621), 0.9, s * 0.7, -1.4, i + 780));
-  }
-  return carveForm({
-    K: 2.4, pivot: [0, 25, 16], box: [-6.5, 6.5, 18, 38, 11, 34], shapes, blend: 1, core: HIDE[0], paint: (q) => {
-      if (q.d > 0) return 0;
-      const { x, y, z, tag } = q;
-      if (tag === 'skull') return z < 20.6 + vnoise(x, y, 1, 622) * 1.6 ? hide(q, 0.08) : bone(q, 0.06);
-      if (tag === 'ear') return q.shape.at(x, y, z).edge < 0.5 ? HIDE[4] : HIDE[1];
-      if (tag === 'tooth') return BONE[5];
-      return dressing(q);
-    },
-  });
-}
-function hJaw() {
-  return carveForm({
-    K: 2.4, pivot: [0, 23.2, 20.5], box: [-3.6, 3.6, 15.5, 25.5, 18, 32], blend: 0.6, core: HIDE[0],
-    shapes: [
-      ...both((s) => [
-        path('bone', [[s * 2.3, 23.8, 20], [s * 1.9, 22.3, 23.4], [s * 0.9, 21.8, 29.6]], 0.95, 0.72, { hard: true }),
-        ...[0, 1, 2, 3, 4].map((i) => path('tooth', [[s * (1.6 - i * 0.14), 22.6, 24 + i * 1.3], [s * (1.7 - i * 0.14), i === 4 ? 24.4 : 23.7, 24 + i * 1.3]], 0.42, 0.2, { hard: true })),
-      ]),
-      ell('bone', [0, 21.7, 29.4], [1.1, 0.8, 1.1], { hard: true }),
-      path('tongue', [[0, 22.6, 22], [0, 22.6, 27.4]], 0.75, 0.5, { hard: true, flat: 1.5 }),
-      path('fire', [[0.3, 21.2, 29], [0.6, 19, 29.2], [0.3, 16.4, 28.8]], 0.45, 0.22, { hard: true }),
-    ],
-    paint: (q) => (q.d > 0 ? 0 : q.tag === 'tooth' ? BONE[5] : q.tag === 'tongue' ? FIRE[0] : q.tag === 'bone' ? bone(q, 0.02) : dressing(q)),
-  });
-}
-
-function hThigh({ s, front, hip, knee }, i) {
-  const line = [[hip[0], hip[1] + 1, hip[2]], [hip[0] + s * 0.4, (hip[1] + knee[1]) / 2 + 1, front ? hip[2] - 0.6 : hip[2] + 2.6], knee];
-  const shapes = [path('hide', line, front ? 3 : 3.8, 1.15), ell('bone', knee, [1.5, 1.6, 1.6], { hard: true })];
-  for (let k = 0; k < 4; k++) shapes.push(lock([hip[0] + s * 0.8, hip[1] - 3 - k * 1.2, hip[2] - (front ? 1.8 : 0.6) + (k % 2)], 3.4 + h1(k + i * 5, 631), 0.85, s * 0.3, -1.4, k + i * 5 + 800));
-  if (!front) shapes.push(path('bone', [[knee[0], knee[1] + 0.6, knee[2] - 0.8], [knee[0], knee[1] + 3, knee[2] - 1.8]], 0.75, 0.4, { hard: true }));
-  return carveForm({
-    K: HK, pivot: hip, box: [Math.min(0, s * 10), Math.max(0, s * 10), knee[1] - 2.5, hip[1] + 6, Math.min(hip[2], knee[2]) - 6, Math.max(hip[2], knee[2]) + 7], shapes, blend: 1, core: HIDE[0],
-    paint: (q) => (q.d > 0 ? 0 : q.tag === 'hide' ? (q.y < knee[1] + 2.4 + vnoise(q.x, q.z, i, 632) * 1.6 ? bone(q, -0.04) : hide(q, 0.04)) : dressing(q)),
-  });
-}
-function hShin({ s, front, knee }, i) {
-  const fx = knee[0];
-  const fz = front ? knee[2] + 0.4 : knee[2] + 2.4;
-  const shapes = [
-    path('cannon', [knee, [fx, 2.8, fz]], 1.1, 0.95, { hard: true }), path('sinew', [[fx, knee[1] - 1, knee[2] - 1.2], [fx, 3.4, fz - 1.1]], 0.42, 0.4, { hard: true }),
-    hoop('bronze', [fx, 4.2, fz - 0.1], 1.35, 0.5, 'y', { h: 1.7 }), ell('hide', [fx, 1.6, fz + 1.1], [2, 1.5, 2.3]),
-  ];
-  for (const d of [-1, 0, 1]) shapes.push(ell('hide', [fx + d * 1.15, 1.2, fz + 2.6 - Math.abs(d) * 0.4], [0.85, 0.95, 1.2]), path('claw', [[fx + d * 1.2, 1.2, fz + 3.4 - Math.abs(d) * 0.4], [fx + d * 1.45, 1, fz + 4.7 - Math.abs(d) * 0.4], [fx + d * 1.5, 0.3, fz + 5.6 - Math.abs(d) * 0.4]], 0.62, 0.22, { hard: true }));
-  return carveForm({
-    K: HK, pivot: knee, box: [fx - 3.4, fx + 3.4, 0, knee[1] + 2, Math.min(knee[2], fz) - 3, fz + 7], shapes, blend: 0.6, core: HIDE[0], shell: 0.45, paint: (q) => {
-      if (q.tag === 'cannon') {
-        const wind = frac((q.y + Math.atan2(q.x - fx, q.z - fz) * 0.4) / 2.6);
-        if (q.y > 5 && q.y < knee[1] - 1.4 && wind < 0.5 && i % 2 === 0) return wind > 0.4 ? LINEN[0] : linen(q, -0.08);
-        return q.d > 0 ? 0 : bone(q);
-      }
-      if (q.d > 0) return 0;
-      if (q.tag === 'sinew') return HIDE[3];
-      return q.tag === 'claw' ? bronze(q, 0.1) : dressing(q);
-    },
-  });
-}
-
-const HOUND_SPEC = [
-  { id: 'body', parent: null, pivot: [0, 20, 0], make: hBody },
-  { id: 'head', parent: 'body', pivot: [0, 25, 16], make: hHead },
-  { id: 'jaw', parent: 'head', pivot: [0, 23.2, 20.5], make: hJaw },
-  { id: 'tail', parent: 'body', pivot: [0, 24, -14], make: hTail },
-  ...HLEGS.flatMap((L, i) => [
-    { id: `${L.id}u`, parent: 'body', pivot: L.hip, make: () => hThigh(L, i) },
-    { id: `${L.id}l`, parent: `${L.id}u`, pivot: L.knee, make: () => hShin(L, i) },
-  ]),
-];
-
-let houndKind = null;
-export function buildGloamhound() {
-  if (!houndKind) houndKind = formKind(HOUND_SPEC, S);
-  const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
-  const { root, groups: g } = instantiate(houndKind, mat, fireMat);
-  const parts = {
-    body: g.body,
-    head: g.head,
-    jaw: g.jaw,
-    tail: g.tail,
-    legs: HLEGS.map((L) => ({ u: g[`${L.id}u`], l: g[`${L.id}l`], side: L.s, front: L.front })),
-  };
-  return { root, mat, parts, tris: houndKind.tris };
 }

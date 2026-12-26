@@ -1,7 +1,6 @@
 import { clamp } from '../engine/voxel.js';
 import { MORROW } from '../data/morrowgaunt.js';
-import { TAU, turn, strike, angDiff, stateClock, ease3, packmates } from './beastMove.js';
-import { monsterEvents } from './monsterDice.js';
+import { TAU, turn, strike, angDiff, packmates } from './beastMove.js';
 
 /**
  * Gloamhound: the gaunt spectral hounds that run the passage grave of the Antlered Barrow ahead of
@@ -173,100 +172,4 @@ export function think(m, dt, c) {
   }
   go('chase');
   return [0, 0];
-}
-
-export function animate(m, dt, ctx) {
-  const p = m.model.parts;
-  const st = m.state;
-  const bt = stateClock(m, dt);
-  const t = ctx.t || 0;
-  const spd = (ctx.spd || 0) / (m.baseScale || 1);
-  const leap = st === 'pounce' ? clamp(bt / DUR.pounce, 0, 1) : -1;
-  const crouch = st === 'pouncewind' ? ease3(clamp(bt / DUR.pouncewind, 0, 1)) : 0;
-  const howling = st === 'howl' ? clamp(bt / DUR.howl, 0, 1) : -1;
-  const biting = st === 'bitewind' || st === 'bite';
-  const walk = leap >= 0 ? 0 : clamp(spd / 1.5, 0, 1);
-  const run = spd > 3;
-  m.step = (m.step || 0) + dt * (run ? 4 + spd * 1.6 : 2 + spd * 3);
-  const k = Math.min(1, dt * 14);
-  const ap = (o, key, v) => {
-    o[key] += (v - o[key]) * k;
-  };
-
-  // Legs: a loping trot, a bounding run, gathered under for the crouch and flung out in the leap.
-  p.legs.forEach((L) => {
-    const off = run ? (L.front ? (L.side > 0 ? 0.1 : 0) : L.side > 0 ? 0.6 : 0.5) : L.front ? (L.side > 0 ? 0 : 0.5) : L.side > 0 ? 0.5 : 0;
-    const ph = m.step + off * TAU;
-    let ux = Math.sin(ph) * (run ? 0.7 : 0.45) * walk * (L.front ? -1 : 1);
-    let lx = Math.max(0, Math.cos(ph)) * (L.front ? 0.8 : -0.7) * walk;
-    ux += crouch * (L.front ? -0.4 : 0.6);
-    lx += crouch * (L.front ? 0.7 : -0.8);
-    if (leap >= 0) {
-      const s = Math.sin(leap * Math.PI);
-      ux = (L.front ? -1.1 : 0.9) * s;
-      lx = (L.front ? 0.2 : -0.2) * s;
-    }
-    ap(L.u.rotation, 'x', ux);
-    ap(L.l.rotation, 'x', lx);
-  });
-
-  // Head and jaw: low and forward on the hunt, thrown back for the howl, snapping for the bite.
-  let headX = 0.15 + Math.sin(t * 2) * 0.04;
-  let jaw = 0.08 + Math.max(0, Math.sin(t * 3.1)) * 0.06;
-  if (crouch) {
-    headX = 0.3 * crouch;
-    jaw = 0.3 * crouch;
-  }
-  if (leap >= 0) {
-    headX = -0.2;
-    jaw = 0.6 * (1 - leap);
-  }
-  if (biting) {
-    const b = st === 'bitewind' ? clamp(bt / DUR.bitewind, 0, 1) : 1 - clamp(bt / DUR.bite, 0, 1);
-    headX = -0.15 * b + 0.25 * (1 - b);
-    jaw = 0.7 * b;
-  }
-  if (howling >= 0) {
-    const h = Math.sin(clamp(howling * 1.2, 0, 1) * Math.PI * 0.5) * (howling > 0.85 ? (1 - howling) / 0.15 : 1);
-    headX = -0.9 * h;
-    jaw = 0.45 * h;
-  }
-  ap(p.head.rotation, 'x', headX);
-  ap(p.jaw.rotation, 'x', jaw);
-  p.head.rotation.y = (ctx.lookSm || 0) * 0.3 * (crouch || leap >= 0 ? 0 : 1);
-  ap(p.body.rotation, 'x', crouch * 0.12 - (leap >= 0 ? Math.sin(leap * Math.PI) * 0.25 : 0) - (howling >= 0 ? 0.12 : 0));
-  p.body.rotation.z = Math.sin(m.step) * 0.03 * walk;
-  p.tail.rotation.y = Math.sin(t * 5 + m.step) * 0.3;
-  p.tail.rotation.x = run || leap >= 0 ? 0.4 : -0.1;
-
-  try {
-    // A thin trail of mist off its flanks.
-    for (const { R } of monsterEvents(m, 'mist', 6)) if (R() < (2 + walk * 4) / 6) m.game.fx.burst(m.x, m.y + 1.2, m.z, [MORROW.mist, 0x7aa898], 1, 0.3, 0.2, 0.9, -0.3, 0.2);
-  } catch { /* node tests stub fx */ }
-  if (crouch) {
-    const pulse = 0.04 + Math.sin(bt * 30) * 0.03;
-    m.model.mat.emissive.setRGB(pulse * 0.2, pulse, pulse * 0.5);
-  }
-  const bob = Math.abs(Math.sin(m.step)) * 0.04 * walk;
-  const arc = leap >= 0 ? Math.sin(leap * Math.PI) * 0.9 : 0;
-  return { rootY: bob + arc - crouch * 0.08, rootX: 0 };
-}
-
-export function dead(m, dt, c) {
-  const { u, ease, side, bs, dissolve } = c;
-  const o = m.obj;
-  const p = m.model.parts;
-  // It yelps, its legs buckle, and it drops onto its side; the fire in its ribs gutters out.
-  const k = ease(clamp(u / 0.45, 0, 1));
-  o.rotation.set(0, m.yaw, side * Math.PI * 0.48 * k);
-  o.position.set(m.x, m.y + k * 0.25 * bs, m.z);
-  p.legs.forEach((L, i) => {
-    L.u.rotation.x = (L.front ? -0.4 : 0.4) * k + Math.exp(-Math.max(0, u - 0.45) * 4) * Math.sin(u * 26 + i) * 0.15;
-    L.l.rotation.x = (L.front ? 0.5 : -0.5) * k;
-  });
-  p.head.rotation.x = -0.2 * k;
-  p.jaw.rotation.x = 0.35 * k;
-  const k2 = dissolve(0.9, 0.55, FX.death, 4);
-  o.scale.setScalar(bs * (1 - k2 * k2));
-  void dt;
 }
