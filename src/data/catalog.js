@@ -712,7 +712,7 @@ export const MONSTERS = [
   },
   {
     id: 'darkelfmage', name: 'Dark Elf Mage', level: 8, temper: 'Cunning', style: 'Ranged', habitat: 'Emberjaw Camp in Casindora',
-    desc: 'A silver-haired spellcaster with a crescent staff. Step sideways when the violet light gathers in the open palm.',
+    desc: 'A crowned spellcaster in a robe of lit runes, three splinters of violet crystal circling slowly. When they rush inward a bolt is coming, from the raised palm or from the head of the staff: step sideways as they burst apart.',
   },
   {
     id: 'darkdwarfwarrior', name: 'Dark Dwarf Warrior', level: 8, temper: 'Mean', style: 'Melee', habitat: 'Ashfang and Sandtusk camps in Casindora',

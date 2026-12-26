@@ -129,6 +129,23 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
   which now looks at both weapons of whoever has two. That found the Keep Warden's hammer a hair short of the owner's rule (forward
   0.40) in two of his habits; both are put right.
 
+## 28. Dark Elf Mage
+
+- Body: `src/entities/darkElfMageForm.js` over the shared elf, 51,850 triangles with his shards. A branching gold crown, silver hair to
+  the waist, a bare face with lit eyes, a velvet mantle with a standing collar, a horned skull on one shoulder and raw crystal
+  growing from the other, wide lined sleeves, a robe to the ground with a panel of lit runes, a book and a scroll at his belt, and a
+  tall staff whose crystal sits in two gold and two silver claws. Three splinters of the same crystal go slowly round him.
+- Movement: `src/entities/darkElfMage.js`. Upright, in short steps, the staff beside him. World 1 picks one of two casts: the
+  bolt gathers over his raised palm and is flung, or over the staff held high in both hands and is loosed as it comes down level. The
+  shards rush in to the light as it gathers and burst out as it goes. Left alone he turns a shard over his palm, bows his head to the
+  staff, or writes in the air. World 1's shot, its damage and its timing are as they were.
+- Death: down on his knees and over on his face; the staff falls from his hand and the shards drop where they were and bounce.
+- Shared: a skirt can be a `long` robe (`drape.js`): it goes over the knee and the ankle of each leg, hangs straight down from a knee
+  that is ahead, and gathers on the floor in a crouch (`gatherRobe`). For the other robed ones on the list.
+- He is off the warband's rig; the bestiary's words tell his casts apart. The old elf bodies in `darkRaiders.js` go when the last
+  of the three dark dwarves there is rebuilt.
+- Tests: `dark-elves-model` (8 tests now); he is in `monster-steps` and `monster-same-view`.
+
 ## Checks
 
 - 2026-12-26 00:37, after 21: `snow-yeti-model`, `monster-steps`, `monster-same-view`, `monster-blows`, `limb-joints`,
@@ -151,6 +168,10 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 - 2026-12-26 02:10, after 27: `dark-elves-model`, `orc-warband`, `weapon-grips`, `keep-warden-model`, `monster-steps`,
   `monster-same-view`: 119 pass, 0 fail; `monster-blows`, `limb-joints`, `server-anim`, `catalog*`, `strike*`, `blow*`, `admin-content`,
   `daggers`, `monster-dice`, `orc-warlock`: all pass, 0 fail.
+
+- 2026-12-26 02:20, after 28: `dark-elves-model`, `orc-warband`, `weapon-grips`, `keep-warden-model`, `monster-blows`, `limb-joints`,
+  `server-anim`, `monster-dice`, `monster-steps`, `monster-same-view`: 297 pass, 0 fail; `catalog*`, `strike*`, `blow*`,
+  `admin-content`, `daggers`, `orc-warlock`, `demon*`, `holy*`: 41 pass, 0 fail.
 
 ## Failures and retries
 
@@ -198,7 +219,15 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
   the middle of the mask; the crown too high; `monsters.js` sets the root's turn itself each frame; the scarf hung toward the
   ground under him; the left arm stopped short of the middle; the test asked a man on his back for flat knees. Retry: all put
   right, the spin handed over as `m.spun`. Outcome: all pass.
+- 2026-12-26 02:05, 28, first film: his knees and feet came through the robe as he walked, and its hem went 0.09 to 0.18 m under the
+  ground in a crouch. Root cause: skirts sway with the thigh only and keep their length. Outcome: `long` robes in `drape.js`.
+- 2026-12-26 02:07, 28: "SyntaxError: Identifier '_p' has already been declared" in `fighterMoves.js`. Root cause: a new name already
+  taken further down. Outcome: renamed; the film from before it was thrown away.
+- 2026-12-26 02:09, 28: the shards ended 0.36 m under the ground in his death. Root cause: they hang on the model, which turns as he
+  goes over. Outcome: they fall in the ground's space and are put back into the model's.
+- 2026-12-26 02:14, 28: "nothing of him goes into it: -0.461" for the light he throws, out of sight and left where it was; it goes
+  with his hips now. Then "-0.124" for the crystal on his shoulder: it follows the arm less as he lies.
 
 ## Release
 
-Not released yet: three more to go.
+Not released yet: two more to go.

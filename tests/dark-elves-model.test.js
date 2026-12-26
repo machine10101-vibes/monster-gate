@@ -41,7 +41,7 @@ const meshes = (root) => {
 const light = (m) => m.model.fire.color.g;
 const at = (o) => o.getWorldPosition(V());
 /** The point of what he holds. */
-const point = (m, node = m.model.parts.sword) => node.localToWorld(V(0, m.model.edge[1], 0));
+const point = (m, node = m.model.parts.sword || m.model.parts.hand) => node.localToWorld(V(0, m.model.edge[1], 0));
 /** One of his blows, from its first moment: where the point of his weapon goes, by `s` seconds from the landing. */
 function blow(type, kind, node) {
   let n = 2;
@@ -66,6 +66,7 @@ function blow(type, kind, node) {
 const LOOKS = {
   darkelfscout: { tris: [38000, 62000], tall: [2.2, 2.7], own: ['cloak', 'tail', 'skirts', 'capL', 'capR', 'earL', 'earR', 'jaw', 'sword'], lit: ['head', 'hip', 'capR', 'sword'] },
   darkelfrogue: { tris: [36000, 62000], tall: [2.1, 2.6], own: ['skirts', 'ends', 'capL', 'capR', 'earL', 'earR', 'sword', 'shield'], lit: ['head', 'hip', 'body', 'sword', 'shield'] },
+  darkelfmage: { tris: [40000, 64000], tall: [2.2, 2.7], own: ['skirts', 'mane', 'capL', 'capR', 'earL', 'earR', 'jaw', 'hand', 'orb'], lit: ['head', 'hip', 'body', 'skirts', 'capL', 'capR', 'hand', 'orb'] },
 };
 
 test('each dark elf is a body of his own, carved once and lit by himself', () => {
@@ -135,6 +136,83 @@ test('the ends of the Rogue\'s scarf hang down his back, and fly straight out be
   assert.ok(far > 0.4, `it streams: ${far}`);
 });
 
+/** One of the Mage's two casts, by World 1's clock: `seen(m, s)` each frame, s seconds from the light going. */
+function cast(kind, seen) {
+  let n = 2;
+  while (strokeOf({ type: 'darkelfmage', serverId: 'm1', blow: { n } }, 2) !== kind) n++;
+  const m = elf('darkelfmage', 'chase');
+  run(m, 1);
+  let s = -0.8;
+  m.stateN = n;
+  m.applyServerAnimState('windup');
+  run(m, 0.8, { seen: () => seen(m, (s += DT)) });
+  m.stateN++;
+  m.applyServerAnimState('attack');
+  assert.equal(m.state, 'cast');
+  run(m, 0.35, { seen: () => seen(m, (s += DT)) });
+  return m;
+}
+test('the Mage throws from his open hand or from the head of his staff; his three shards run in to the light and burst from it', () => {
+  assert.equal(strokesOf('darkelfmage'), 2);
+  for (const kind of [0, 1]) {
+    let [big, near, far, low] = [0, 9, 0, 9];
+    const m = cast(kind, ({ model: { parts: p, edge } }, s) => {
+      const orb = at(p.orb);
+      if (s > -0.16 && s < -0.02) {
+        assert.ok(p.orb.visible);
+        big = Math.max(big, p.orb.scale.x);
+        const from = kind ? p.hand.localToWorld(V(0, edge[1] - 0.24, 0)) : p.handL.localToWorld(V(0, -0.1, 0));
+        near = Math.min(near, from.distanceTo(orb));
+        for (const o of p.shards) assert.ok(at(o).distanceTo(orb) < 0.4, `stroke ${kind}: a shard is ${at(o).distanceTo(orb)} m from it`);
+      }
+      if (s > 0.03) assert.equal(p.orb.visible, false, 'then it has left him');
+      if (s > 0.08) far = Math.max(far, ...p.shards.map((o) => Math.hypot(at(o).x - m0(p).x, at(o).z - m0(p).z)));
+      if (kind && s > 0.03 && s < 0.12) low = Math.min(low, p.hand.localToWorld(V(0, edge[1], 0)).y);
+    });
+    assert.ok(big > 0.9, `it gathers: ${big}`);
+    assert.ok(near < (kind ? 0.25 : 0.3), `stroke ${kind}: it is ${near} m from what he throws it with`);
+    assert.ok(far > 1.05, `the shards fly out: ${far}`);
+    if (kind) assert.ok(low < 1.9, `the staff has come down level: ${low}`);
+    assert.ok(m.model.parts.shards.length === 3);
+  }
+});
+const m0 = (p) => at(p.hip);
+
+test('the Mage\'s robe goes over his knees and never under the ground, walking or casting', () => {
+  const m = elf('darkelfmage', 'chase');
+  const { parts: p, fighter: F, walk: W } = m.model;
+  const robe = F.drapes.find((d) => d.long);
+  assert.ok(robe);
+  run(m, 1, { speed: 2.6 });
+  const g = robe.mesh.geometry;
+  const [pos, bend] = [g.getAttribute('position'), g.morphAttributes.position];
+  const v = V();
+  /** How far ahead of the hips the front of the robe is, at a height and to one side. */
+  const front = (x, y) => {
+    let z = -9;
+    for (let i = 0; i < pos.count; i++) {
+      if (Math.abs(pos.getX(i) - x) > 0.03 || Math.abs(pos.getY(i) - y) > 0.03) continue;
+      v.fromBufferAttribute(pos, i);
+      bend.forEach((b, k) => { v.z += b.getZ(i) * robe.mesh.morphTargetInfluences[k]; });
+      z = Math.max(z, v.z);
+    }
+    return z;
+  };
+  let most = 0;
+  run(m, 0.8, { speed: 2.6, seen: () => {
+    for (const L of W.legs) {
+      const knee = V(0, -0.52, 0).applyQuaternion(L.hip.quaternion);
+      most = Math.max(most, knee.z);
+      if (knee.z > 0.1) assert.ok(front(L.hip.position.x, -0.52) > knee.z + 0.06, `his knee is ${knee.z} ahead and his robe ${front(L.hip.position.x, -0.52)}`);
+    }
+  } });
+  assert.ok(most > 0.15, `he does stride out: ${most}`);
+  let low = 9;
+  for (const kind of [0, 1]) cast(kind, ({ model: { parts: q } }) => { low = Math.min(low, new THREE.Box3().setFromObject(q.skirts, true).min.y); });
+  assert.ok(low > -0.05, `its hem stays on the ground: ${low}`);
+  assert.ok(p.skirts);
+});
+
 test('his cloak and his hair stream behind him as he runs, and hang as he stands', () => {
   const m = elf('darkelfscout', 'idle');
   run(m, 2);
@@ -157,7 +235,8 @@ test('struck down he goes full length, what he held rings beside him, and the li
     for (const k of ['head', 'body', 'hip', 'kneeL', 'kneeR']) assert.ok(at(p[k]).y - m.y < (type === 'darkelfrogue' && k.startsWith('knee') ? 0.75 : 0.6), `${type}: his ${k} is on the ground (${at(p[k]).y - m.y})`);
     const low = new THREE.Box3().setFromObject(m.obj, true).min.y - m.y;
     assert.ok(low > -0.12, `${type}: nothing of him goes into it: ${low}`);
-    for (const held of [p.sword, p.shield].filter(Boolean)) assert.ok(new THREE.Box3().setFromObject(held, true).max.y - m.y < 0.4, 'what he held lies flat');
+    for (const o of p.shards || []) assert.ok(at(o).y - m.y < 0.12, `his shards have dropped: ${at(o).y - m.y}`);
+    for (const held of [p.sword, p.shield, type === 'darkelfmage' && p.hand].filter(Boolean)) assert.ok(new THREE.Box3().setFromObject(held, true).max.y - m.y < 0.4, 'what he held lies flat');
     assert.ok(light(m) < 0.3, `${type}: ${light(m)}`);
   }
 });

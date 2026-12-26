@@ -1,5 +1,6 @@
 import { soon } from './beastMoves.js';
 import { blowTime, strokeOf } from './blow.js';
+import { buildDarkElfMage } from './darkElfMage.js';
 import { buildDarkElfRogue } from './darkElfRogue.js';
 import { buildDarkElfScout } from './darkElfScout.js';
 import { gather, lit } from './elfRig.js';
@@ -11,7 +12,7 @@ import { strokesOf } from './serverAnim.js';
  * over the elf of src/entities/elfForm.js and move the way any man does (src/entities/man.js); each has a file of its own
  * for what it does with that (src/entities/darkElfScout.js and the rest).
  */
-export const ELVES = { darkelfscout: buildDarkElfScout, darkelfrogue: buildDarkElfRogue };
+export const ELVES = { darkelfscout: buildDarkElfScout, darkelfrogue: buildDarkElfRogue, darkelfmage: buildDarkElfMage };
 export const isDarkElf = (type) => type in ELVES;
 
 /** One of them this frame, on World 1 and in solo play alike: which blow it is comes from dice that every screen shares. */

@@ -22,6 +22,8 @@ export function buildElf(form, { at, extra, edge = null, ...look }) {
   lit(model, 0.9);
   return model;
 }
+/** Seconds on World 1's clock, a little apart for each of them: the same on every screen, whatever state he is in. */
+export const clock = (m) => (m.t || 0) + (m.phase || 0);
 /** How brightly what is lit on him burns: 1 is as it is painted. */
 export function lit(model, k) {
   model.fire.color.setRGB(k, k, k);
@@ -31,13 +33,13 @@ export function gather(m, dt, s, wind) {
   const up = s == null ? 0 : s < 0 ? ramp(-wind, -0.05, s) : 1 - ramp(0, 0.45, s);
   const to = (/^(idle|wander)$/.test(m.state || 'idle') ? 0.78 : 0.95) + 0.85 * up;
   m.fire = lerp(m.fire ?? to, to, soon(dt, up ? 16 : 4));
-  lit(m.model, m.fire * (1 + 0.07 * Math.sin(m.t * 2.3)));
+  lit(m.model, m.fire * (1 + 0.07 * Math.sin(clock(m) * 2.3)));
 }
 
 /** What hangs from him this frame: his hair and his cloak, and the pieces on his shoulders that go half way with his arms. Returns the drift of them. */
 export function trappings(m, dt, C, { cloak = null, tail = null } = {}) {
   const p = m.model.parts;
-  const [fb, lr] = drift(m, C, C.t ?? m.t);
+  const [fb, lr] = drift(m, C, clock(m));
   const lean = p.hip.rotation.x + p.body.rotation.x;
   if (p.cloak) swing(m, 'cloak', p.cloak, dt, { x: max(-0.95, min(0.7, -lean * 0.9 + max(0, fb) * 0.9 + 0.03)), z: max(-0.4, min(0.4, lr * 0.8 - (p.hip.rotation.z + p.body.rotation.z) * 0.9)), stiff: 50, damp: 7, ...cloak });
   if (p.tail) swing(m, 'tail', p.tail, dt, { x: fb * 0.9 - (p.head.rotation.x + lean) * 0.55, z: lr * 1.5 - p.head.rotation.z, stiff: 58, damp: 5, ...tail });
@@ -57,7 +59,7 @@ export function leap(m, up, { tuck = 0.18, spin = 0 } = {}) {
 /** A long strip hung in links from him: each follows the one before it, a little later, and flaps as he goes. `rest`: how each hangs. */
 export function stream(m, key, links, dt, { back = 0, side = 0, least = -9, rest = [], flap = 0, at = 0 } = {}) {
   links.forEach((o, i) => {
-    const beat = Math.sin(m.t * (4 + 6 * min(1, flap)) + at - i * 1.15) * (0.03 + 0.16 * flap);
+    const beat = Math.sin(clock(m) * (flap > 0.3 ? 9 : 4) + at - i * 1.15) * (0.03 + 0.16 * flap);
     const x = i ? back * 0.12 + beat : max(least, back + beat);
     swing(m, `${key}${i}`, o, dt, { x, z: (i ? 0.3 : 1) * side + beat * 0.5, stiff: 60 - i * 14, damp: 6 - i, rest: [rest[i] || 0, 0, 0] });
   });

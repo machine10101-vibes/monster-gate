@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { carriage, clamp, lerp, ramp, smooth, soon, spring } from './beastMoves.js';
-import { stirDrape } from './drape.js';
+import { gatherRobe, stirDrape } from './drape.js';
 import { giveFeet, poseFoot, settleFeet } from './footfall.js';
 import { strokeAt } from './strokes.js';
 
@@ -150,8 +150,9 @@ export function holdOn(m, { down = 0, two = 0 }) {
 }
 
 const _at = new THREE.Vector3();
+const _way = new THREE.Matrix4();
 /** The way from `o` up to the model itself, as a matrix in `out`. */
-function placeOf(o, root, out) {
+export function placeOf(o, root, out) {
   o.updateMatrix();
   out.copy(o.matrix);
   for (let g = o.parent; g && g !== root; g = g.parent) {
@@ -411,8 +412,9 @@ function hangCloth(m, dt) {
     const e = _e.setFromQuaternion(L.hip.quaternion, 'ZXY');
     return clamp(Math.tan(clamp(-e.x, -0.9, 0.9)), -0.6, 0.6);
   });
+  const limbs = F.side0 < 0 ? W.legs : [W.legs[1], W.legs[0]];
   for (const d of F.drapes) stirDrape(d, dt, {
-    fwd: -0.045 * v - B.sag.x * 0.5, side: -0.05 * across - B.G.sway * 1.6 + (B.w || 0) * 0.02, open: min(0.3, abs(m.yawRate || 0) * 0.05) + 0.03 * C.run,
+    limbs, fwd: (-0.045 * v - B.sag.x * 0.5) * (d.long ? 0.3 : 1), side: -0.05 * across - B.G.sway * 1.6 + (B.w || 0) * 0.02, open: min(0.3, abs(m.yawRate || 0) * 0.05) + 0.03 * C.run + (d.long ? 0.7 * gatherRobe(d, placeOf(d.mesh.parent, m.obj, _way)) : 0),
     legs: F.side0 < 0 ? legs : [legs[1], legs[0]],
     wave: [0.012 + 0.03 * C.pace, t * 1.7 + C.a],
   });
@@ -480,7 +482,8 @@ export function fallFighter(m, dt, u, side, { way = 1, flat = 0.3, knees = 0.36,
       liftClear(m.obj, arm, low.map((v) => v.clone().applyEuler(elbow.rotation).add(elbow.position)), 0.01);
     }
   }
-  for (const d of F.drapes) stirDrape(d, dt, { fwd: way * -0.12 * sin(min(1, over) * PI), open: 0.08 * over });
+  const limbs = F.side0 < 0 ? W.legs : [W.legs[1], W.legs[0]];
+  for (const d of F.drapes) stirDrape(d, dt, { limbs, fwd: way * -0.12 * sin(min(1, over) * PI), open: 0.08 * over + (d.long ? 0.7 * gatherRobe(d, placeOf(d.mesh.parent, m.obj, _way)) : 0) });
   D.over = over;
   return { over, give, limp };
 }

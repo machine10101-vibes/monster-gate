@@ -52,7 +52,7 @@ export function buildMan(form, look) {
   const model = { root, mat, parts, body, fire };
   model.joints = { legs: [{ foot: parts.footL }, { foot: parts.footR }], hands: [{ g: parts.handL, grip: false }, { g: parts.handR, grip: true }] };
   const cloth = [];
-  parts.skirts?.traverse((o) => { if (o.isMesh) cloth.push(drape(o, { top: (look.skirtTop ?? -1.5) * U, legs: [-B.leg[0] * U, B.leg[0] * U], stiff: 74, damp: 7, ...look.hem })); });
+  parts.skirts?.traverse((o) => { if (o.isMesh) cloth.push(drape(o, { top: (look.skirtTop ?? -1.5) * U, legs: [-B.leg[0] * U, B.leg[0] * U], stiff: 74, damp: 7, ...look.hem, long: look.hem?.long ? { thigh: B.thigh * U, shin: B.shin * U } : null })); });
   for (const [k, o] of Object.entries(look.cloths || {})) parts[k].traverse((n) => { if (n.isMesh) cloth.push(drape(n, { legs: [-B.leg[0] * U, B.leg[0] * U], ...o, top: o.top * U })); });
   makeFighter(model, {
     weapon: look.held ? { node: parts.hand, off: Math.PI / 2, roll: 'y', way: 1, grip: 0.4, wrist: true, ...look.weapon } : null,
