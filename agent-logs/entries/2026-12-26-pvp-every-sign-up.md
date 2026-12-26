@@ -40,7 +40,9 @@ One new record inside a hunter's PvP record: which lessons they have learned (`p
 
 ## Checks
 
-CHECKS_HERE
+- `npm test`, 530 files, four batches side by side, on the final code together with `main` up to #960: 4,263 passed, 0 failed. It took ten and a half minutes; one file, `tests/staff-casts.test.js`, takes about three of them.
+- `npm run build`, `node server/scripts/smoke.mjs`: passed on the final code. `npm run test:persistence`: 62 passed.
+- The core game in a real browser: walking, evading, striking, falling and coming back, and Mira's quest in the village. Passed.
 - New tests: `server/tests/pvp-standins.test.js` (12), `server/tests/pvp-lessons.test.js` (9), `tests/coliseum-lessons.test.js` (9), one in `server/tests/pvp-rejoin.test.js` (a lesson outlives a lost connection).
 - Real browsers on a local World 1, a desktop and a phone on its side (pictures in `agent-logs/pvp-sign-ups/`):
   - two hunters alone on the 2v2 list: the countdown, the offer, and one match with a champion each, the same on both screens; results +16 and -16, champions no points;
@@ -49,6 +51,7 @@ CHECKS_HERE
   - lessons while on the 1v1 list: the place is kept and champions do not call meanwhile;
   - a call that comes in during a lesson lies clear of the lesson's card, the ring and the buttons;
   - a new page on the World 1 from before the round, and a page from before on the new World 1: sign-up and matches work both ways.
+  - on the code together with `main`'s change to taps (#960): a tap still marks the opponent on the sand, on both screens.
 - No errors in the console in any of these.
 - Not checked: real players against each other, a real phone, how long a beginner takes over the lessons.
 
@@ -64,4 +67,4 @@ CHECKS_HERE
 
 ## Release
 
-RELEASE_HERE
+Not released yet: waiting for the owner's word to merge, publish the site and redeploy World 1.
