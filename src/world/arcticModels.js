@@ -202,12 +202,12 @@ export function buildFrostFlower(seed) {
 /* ---------------------------------- ice --------------------------------- */
 
 /** Tones along a blade of ice: deep blue at the root, clear in the middle, white at the edge. */
-function iceTone(t, k = 0) {
+export function iceTone(t, k = 0) {
   return t < 0.5 ? mix(ICE_CUT.lo, ICE_CUT.mid, Math.min(1, t * 2 + (k % 3) * 0.12)) : mix(ICE_CUT.mid, ICE_CUT.hi, (t - 0.5) * 2);
 }
 
 /** A blade of ice: `lit` ones hold light in their upper end. */
-function iceBlade(S, G, at, dir, len, r, seed, lit = false, bands = 3) {
+export function iceBlade(S, G, at, dir, len, r, seed, lit = false, bands = 3) {
   const T = S.crystal(at, dir, len, r, iceTone, { seed, bands, tip: 0xeefaff });
   // A thin inner edge, white with air, runs up one face.
   const l = Math.hypot(dir[0], dir[1], dir[2]);

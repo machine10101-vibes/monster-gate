@@ -89,6 +89,9 @@ const DENS = {
       buildReels: [[1], [2]], buildPew: [[1], [2], [3]], buildAltar: [[]], buildOrgan: [[]], buildThrone: [[]], buildStake: [[1], [2]],
     },
   },
+  iceProps: {
+    pieces: { buildIcePillar: [[1], [2]], buildIcicleFringe: [[1], [2], [3]], buildIceThrone: [[]], buildFrostBrazier: [[]], buildFrozenBlock: [[1], [2]], buildIceFall: [[1], [2], [3]] },
+  },
   loomProps: {
     pieces: {
       buildRootPillar: [[1], [2], [3]], buildWoundPillar: [[1], [2], [1, 9], [2, 7]], buildRootWall: [[1], [2], [3], [4]], buildWeb: [[1], [2], [3], [4]],

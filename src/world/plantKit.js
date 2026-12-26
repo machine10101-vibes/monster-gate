@@ -237,9 +237,9 @@ export class Sprout {
       const q = turn + ((k + 0.5) / sides) * Math.PI * 2;
       const n = [0, 1, 2].map((i) => u[i] * Math.cos(q) + v[i] * Math.sin(q));
       const facet = k % 2 ? 0.88 : 1.06;
-      this.quad(A[j], A[k], B[k], B[j], n, color, [foot * facet, foot * facet, facet, facet]);
+      this.quad(A[k], A[j], B[j], B[k], n, color, [foot * facet, foot * facet, facet, facet]);
       const nt = norm([0, 1, 2].map((i) => n[i] * 0.8 + f[i] * 0.6));
-      this.tip(B[j], B[k], T, nt, color, c1, facet);
+      this.tip(B[k], B[j], T, nt, color, c1, facet);
     }
     return T;
   }

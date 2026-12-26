@@ -64,6 +64,13 @@ the dens. Branch `claude/gifted-ptolemy-eb2tua`. Not released yet.
   one set of pieces before, 227,702 now. Root pillars, silk falls, looms, combs, skeps, idols, the nine curtains as pleated torn silk;
   its rock comes from `buildLoomShoulder`. Floors and walls redrawn in `loomdeep.js`: sagging webs, combs, tiles, rugs with woven
   borders. Layout, colliders, wards and lights untouched. The entrance draws 450,295 triangles where it drew 563,005. Seen with the curtains shut only.
+- **The Frozen Throne** (6 cards): its columns, icicle fringes, throne, cold-fire braziers and hunters locked in clear ice rebuilt in
+  `iceProps.js`, with a new `buildIceFall` for the three frozen falls. `iceLand.js` draws the glacier: walls in beds of blue, white and
+  silted ice that break in facets, wind-worked snow, clear ice and split slate underfoot, the frozen lake with a true shore, and light
+  at the bottom of the crevasses. It is built on first entry and has a cold light of its own. Heights, ways, colliders, lights, posts and
+  the spawn compared with the old den: no difference in 9,600 cells.
+- **Shared fix, `prism` in `plantKit.js`:** its faces were wound inward, and the materials draw front faces only, so every thorn, dry stalk,
+  barnacle and glowing crystal tip cut with it showed its far inner side. Turned outward. Never released.
 
 ## Checks
 
@@ -83,7 +90,8 @@ Each commit was built, smoke-checked and tested as an exact copy of what was sta
 | `e685fbed`, `e1019310` | passed | passed | 159 passed, 0 failed |
 | `af9fcc70` | passed | passed | 923 passed, 0 failed |
 | `156f35a0` | passed | passed | 163 passed, 0 failed |
-| Loomdeep | passed | passed | 158 passed, 0 failed |
+| `fdc78989` | passed | passed | 158 passed, 0 failed |
+| The Frozen Throne and the prism fix | passed | passed | 324 passed, 0 failed |
 
 Every piece and den was looked at beside the game as it was before this work. The Last Sheaf draws 453,467 triangles where it drew
 501,616 at the hall's door, and between 5% fewer and 7% more in four other views before the corn was thinned.
@@ -138,6 +146,14 @@ Still to run before a release: the whole test suite and the browser core loop on
 - 2026-12-26, the Budge Nest's land, iteration 1. Error: `tests/den-looks.test.js`, 2 failed: `its stone has its markings`, and the new
   floor test, `ground under 1221, 809: undefined`. Causes: the first looked for the old skin; the second found the springs' trenches
   through the summit, a fault as old as the den. Outcome: the first asks for the eased ground, the springs stop where a hunter may stand.
+- 2026-12-26, the Frozen Throne's pieces, iteration 1. Error: positions held `NaN`. Cause: `go(a, b)` called without its third
+  argument. Outcome: fixed.
+- 2026-12-26, the Frozen Throne's pieces, iteration 2. Error: `buildIcePillar(1) glow: 204 faces are lit from behind`. First guess (the
+  glowing cracks) was wrong: turning them changed nothing. Cause: `prism` in `plantKit.js` wound all its faces inward, and
+  `joinery.test.js` let every cut off that check, not only the leaves. Retry: the winding is turned and the test now holds every cut but
+  leaves and blooms to it. Outcome: fixed; of 1,077 pieces built with a plain seed, only two leafy ones have faces lit from both sides.
+- 2026-12-26, comparing the Frozen Throne with the old one, iteration 1. Error: the first "same" was about Darksycle's den. Cause: the
+  copied script's den name was replaced on the wrong line. Retry: name put right, real ice models handed in. Outcome: no difference.
 
 Proposed improvement (needs approval): a line in the art notes that eased or bent grid cells must be cut along the diagonal that
 keeps both halves facing out, since this fault has now come up three times.

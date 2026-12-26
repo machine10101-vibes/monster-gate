@@ -265,7 +265,8 @@ export function skinMesh(geo, body, uniforms, name, far = 76, head = '') {
  * and of each batch only the copies in sight), `one` for a piece on its own, `flush` when all are in.
  */
 export function propYard(world, group, { ox, oz, name }) {
-  const matOf = (kind) => (kind === 'glow' ? world.mats.glow : kind === 'window' ? world.mats.window : world.mats.solid);
+  /** What a part is drawn with: the world's own, or one it brings along (`mat`: clear ice). */
+  const matOf = ({ kind, mat }) => mat ?? (kind === 'glow' ? world.mats.glow : kind === 'window' ? world.mats.window : world.mats.solid);
   const batches = new Map();
   const e = new THREE.Euler(0, 0, 0, 'YXZ');
   const q = new THREE.Quaternion();
@@ -275,7 +276,7 @@ export function propYard(world, group, { ox, oz, name }) {
   /** A model's meshes in a group of their own, for what moves. */
   const model = (parts) => {
     const g = new THREE.Group();
-    for (const p of parts) if (p.geo) g.add(new THREE.Mesh(p.geo, matOf(p.kind)));
+    for (const p of parts) if (p.geo) g.add(new THREE.Mesh(p.geo, matOf(p)));
     return g;
   };
   return {
@@ -297,7 +298,7 @@ export function propYard(world, group, { ox, oz, name }) {
     flush() {
       for (const [parts, at] of batches) {
         const meshes = parts.filter((p) => p.geo).map((p) => {
-          const mesh = new THREE.InstancedMesh(p.geo, matOf(p.kind), at.length);
+          const mesh = new THREE.InstancedMesh(p.geo, matOf(p), at.length);
           at.forEach((m, k) => mesh.setMatrixAt(k, m));
           mesh.computeBoundingSphere();
           mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

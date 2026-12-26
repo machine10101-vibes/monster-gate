@@ -38,7 +38,8 @@ test('every cut a joiner knows gives each corner its skin', () => {
     const K = new Joiner(2);
     K.in([3, 0, 0], 0.5, () => cut(K));
     const [{ geo }] = pieces(K);
-    sound(geo, name, true, true);
+    // Leaves take the light of the sky on both sides; whatever is cut must face outward, or it is drawn inside out.
+    sound(geo, name, true, name === 'leaf' || name === 'bloom');
     assert.ok(geo.boundingBox.min.x > 1.5, `${name} is not where its frame puts it`);
   }
 });
