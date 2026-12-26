@@ -1,5 +1,6 @@
 // Two hunters on a local World 1 stand in the Frozen Throne while the guild master halves and then lowers its overall
-// level: both screens have to show the same new level and health at once, and a kill pays the new level's XP.
+// level: both screens have to show the same new level and health at once, a kill pays the new level's XP, and the
+// Frozen Throne's gear the hunters wear has the new level's stats on both screens and on World 1.
 // Run: node agent-logs/instance-levels/check.mjs   (OUT=dir for the picture; PORT=vite port)
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -13,6 +14,7 @@ const { startWorld } = await import(`${ROOT}/server/tests/lib/helpers.js`);
 const { openPersistence } = await import(`${ROOT}/server/store.js`);
 const { createMonsters } = await import(`${ROOT}/server/content.js`);
 const { inIceDen } = await import(`${ROOT}/src/data/iceDen.js`);
+const { GEAR } = await import(`${ROOT}/src/data/catalog.js`);
 const { killXp } = await import(`${ROOT}/src/data/skillXp.js`);
 
 let row = { version: 1, data: {} };
@@ -96,6 +98,16 @@ const levels = async (want) => {
   });
   return [pass, got[0]];
 };
+// The Yeti King's axe and one of his relics, worn by both.
+const axe = GEAR.find((g) => g.monster === 'yetiking' && g.type === 'weapon' && !g.instance);
+const relic = GEAR.find((g) => g.instance === 'ice' && g.bonus?.hp);
+const worn = (h) => h.page.evaluate(() => { const g = window.__game; g.balanceChanged(); return { dmg: g.progress.weaponItem.dmg, bonusHp: g.progress.gearBonus.hp, maxHp: g.player.maxHp }; });
+const world = () => ({ dmg: axe.item.dmg, bonusHp: relic.bonus.hp });
+const gearIs = async (want) => {
+  let got = [];
+  const pass = await until(async () => { got = await Promise.all([ann, bea].map(worn)); return got.every((g) => g.dmg === want.dmg && g.bonusHp === want.bonusHp); });
+  return [pass, got];
+};
 let ann; let bea;
 try {
   [ann, bea] = await Promise.all([openHunter('ann', 'Annice', 'warrior'), openHunter('bea', 'Beaice', 'warrior')]);
@@ -115,10 +127,18 @@ try {
   const [first, was] = await levels((m) => (m === king ? 300 : 150));
   ok('both stand among the built-in monsters', first, was);
 
+  for (const h of [ann, bea]) await h.page.evaluate(({ axe, slot, relic }) => { const d = window.__game.progress.data; d.weapon = axe; d.armor = { [slot]: relic }; }, { axe: axe.id, slot: relic.slot, relic: relic.id });
+  const gearWas = world();
+  const [wore, gear1] = await gearIs(gearWas);
+  ok("both wear the king's axe and a relic of his", wore, { World1: gearWas, screens: gear1 });
+
   const save = async (level) => { row = { version: row.version + 1, data: { instances: { ice: { level } } } }; await srv.world.syncStatOverrides(); calm(); };
   await save(60);
   const [moved, now] = await levels((m) => (m === king ? 60 : 30));
   ok('level 60 is saved: both screens show it, the same', moved && now[king.id].maxHp < was[king.id].maxHp && now[king.id].armor < was[king.id].armor, now);
+  const gearNow = world();
+  const [follows, gear2] = await gearIs(gearNow);
+  ok('the gear from there went down on both screens and on World 1 alike', follows && gearNow.dmg < gearWas.dmg && gearNow.bonusHp < gearWas.bonusHp && gear2[0].maxHp < gear1[0].maxHp, { World1: gearNow, screens: gear2 });
   ok('the bestiary follows', await until(() => bea.page.evaluate(async () => (await import('/src/data/instances.js')).bestiaryTuning('yetiking')?.level === 60)));
   await bea.page.evaluate((id) => { const g = window.__game; g.targeting.select('monster', g.monsters.find((e) => e.serverId === id)); }, king.id);
   const frame = () => bea.page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => !e.children.length && /^Lv \d+/.test((e.textContent || '').trim())).map((e) => e.textContent.trim()));
@@ -137,6 +157,7 @@ try {
   await save(300);
   const [back] = await levels((m) => (m === king ? 300 : 150)).then(async (r) => (r[0] ? r : [(await seen(bea))[king.id]?.level === 300, r[1]]));
   ok('and back to its own level', back && king.maxHp === was[king.id].maxHp);
+  ok('and the gear too', (await gearIs(gearWas))[0], world());
   for (const h of [ann, bea]) {
     const errs = await h.page.evaluate(() => window.__errs);
     ok(`${h.name}: no refusals or page errors`, !errs.length && !h.logs.some((l) => l.startsWith('PAGEERROR')), { errs, logs: h.logs.filter((l) => l.startsWith('PAGEERROR')).slice(0, 3) });
