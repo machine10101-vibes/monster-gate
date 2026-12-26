@@ -60,10 +60,11 @@ export const MEADOWS = {
   glassroad: { kinds: ['lantana', 'daisy'], cover: 0.3 },
   deepwell: { kinds: ['lantana', 'daisy'], cover: 0.4 },
   sunspill: { kinds: ['daisy', 'goldenrod'], cover: 0.3 },
+  falenstine: { kinds: ['poppy', 'daisy', 'cornflower', 'buttercup'], cover: 0.36, shade: 0.4, wide: true },
 };
 
 /** Drawn colour of each flower over grass, as a share of the turf's own (linear light, against the grass sheet's mean). */
-const BLOOM = {
+export const BLOOM = {
   poppy: [1.75, 0.62, 0.62],
   daisy: [1.75, 1.36, 1.9],
   buttercup: [1.95, 1.32, 0.42],
@@ -78,6 +79,10 @@ const BLOOM = {
   lantana: [1.95, 0.92, 0.42],
   gentian: [0.6, 0.76, 1.95],
   moonstar: [1.3, 1.3, 1.95],
+  kingcup: [1.95, 1.3, 0.36],
+  cottongrass: [1.6, 1.4, 1.8],
+  edelweiss: [1.6, 1.4, 1.85],
+  verbena: [1.8, 0.7, 1.7],
 };
 
 /** How deep into a land its own drifts start, in cells: at the border both lands' flowers thin out. */
@@ -92,7 +97,8 @@ export function bloomAt(land, wx, wz) {
   if (!def) return null;
   const lx = wx - land.x0;
   const lz = wz - land.z0;
-  const rim = smoothstep(0, MARGIN, Math.min(lx, lz, W - 1 - lx, W - 1 - lz));
+  // A country of many lands with one set of flowers (`wide`) keeps its drifts whole across its own borders.
+  const rim = def.wide ? 1 : smoothstep(0, MARGIN, Math.min(lx, lz, W - 1 - lx, W - 1 - lz));
   if (rim <= 0) return null;
   const u = wx * 0.82 + wz * 0.57;
   const v = wz * 0.82 - wx * 0.57;
@@ -145,7 +151,7 @@ export function duneAt(wx, wz) {
 }
 
 /** Wind ridges in the snow, closer set than dunes and blown another way. */
-function sastrugiAt(wx, wz) {
+export function sastrugiAt(wx, wz) {
   const sway = valueNoise(wx * 0.045, wz * 0.045, 6211) * 16 + valueNoise(wx * 0.16, wz * 0.16, 6213) * 3;
   const t = (wx * 0.88 - wz * 0.47 + sway) / 8.5;
   const f = t - Math.floor(t);

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLOW } from './piratePaint.js';
 
 /**
- * The wings of the great dragons (the Darksycle Dragon and Volcanum). The arm, the forearm and the hand are carved bones on joints; the four long fingers and
+ * The wings of the great dragons (src/entities/dragonBody.js). The arm, the forearm and the hand are carved bones on joints; the four long fingers and
  * the skin between them are drawn afresh each frame from where those joints are, so a wing opens like a fan and closes
  * like one: the skin pulls tight on the way down, bellies with the air, and hangs in folds when it is shut.
  *

@@ -915,7 +915,7 @@ export const MONSTERS = [
   },
   {
     id: 'sandworm', name: 'Sand Spine Worm', level: 125, temper: 'Ravenous', style: 'Burrowing Ambusher', habitat: 'The desert oasis south of Southford, tiles 74, 75, 84 and 85',
-    desc: 'A colossal ringed worm of mottled tan hide banded in dark brown, its whole head one round gaping maw: a red ribbed throat, three rings of inward-raking fangs and a fat tongue. Curved horn-tusks sprout from iron-grey sockets along its body. It hunts under the sand with only its horn tips showing, then bursts up beneath you. Reared, it slams its maw down in a line, spins its horns in a wide circle and blasts scouring sand; from below it drives a chain of sand geysers at you. Watch the ground tremble.',
+    desc: 'A colossal ringed worm of mottled tan hide banded in dark brown, its whole head a maw: five hooked jaws that flare open on a red ribbed throat, rings of inward-raking fangs and a fat tongue. Curved horn-tusks sprout from iron-grey sockets along its body. It hunts under the sand with only its horn tips showing, then bursts up beneath you. Reared, it slams its maw down in a line, spins its horns in a wide circle and blasts scouring sand; from below it drives a chain of sand geysers at you. Watch the ground tremble.',
   },
   {
     id: 'oasiscroc', name: 'Oasis Crocodile', level: 80, temper: 'Vicious', style: 'Ambush Predator', habitat: 'The waterline of the Oasis pool south of Southford',

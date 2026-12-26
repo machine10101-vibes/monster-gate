@@ -9,7 +9,7 @@ const serverContent = readFileSync(new URL('../server/content.js', import.meta.u
 test('the server attack becomes each World 1 type\'s own attack animation', () => {
   assert.equal(serverAnimState('boar', 'attack'), 'charge');
   assert.equal(serverAnimState('wraith', 'attack'), 'bite');
-  assert.equal(serverAnimState('budgedragon', 'attack'), 'bite');
+  assert.equal(serverAnimState('lavabudgedragon', 'attack'), 'bite');
   for (const k of ['demonknight', 'holyknight', 'keepwarden']) {
     assert.equal(serverAnimState(k, 'windup'), 'wind');
     assert.equal(serverAnimState(k, 'attack'), 'strike');

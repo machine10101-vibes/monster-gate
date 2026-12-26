@@ -59,6 +59,7 @@ function chillPaths(plan, layer, w, d) {
       if (layer[j] !== LAYER.PATH && layer[j] !== LAYER.DIRT && layer[j] !== LAYER.GRAVEL) continue;
       let cold = 0;
       let n = 0;
+      let verge = 0;
       for (let dz = -3; dz <= 3; dz++)
         for (let dx = -3; dx <= 3; dx++) {
           const xx = x + dx;
@@ -66,12 +67,14 @@ function chillPaths(plan, layer, w, d) {
           if (xx < 0 || zz < 0 || xx >= w || zz >= d) continue;
           n++;
           const l = layer[zz * w + xx];
+          if (l !== LAYER.PATH) verge++;
           if (l === LAYER.SNOW || l === LAYER.FROST || l === LAYER.ICE) cold++;
         }
       const k = clamp((cold / n - 0.12) / 0.34, 0, 1);
-      if (!k) continue;
-      if (layer[j] === LAYER.PATH && k > 0.5) {
-        // Deep in snow country a road is trodden snow, not earth.
+      const trodden = layer[j] === LAYER.PATH && (k > 0.5 || (verge > 2 && cold / verge > 0.7));
+      if (!k && !trodden) continue;
+      if (trodden) {
+        // Deep in snow country a road is trodden snow, not earth, however broad it is.
         const g = plan[j * 4] * 0.35 + plan[j * 4 + 1] * 0.45 + plan[j * 4 + 2] * 0.2;
         packed.push(j);
         for (let c = 0; c < 3; c++) plan[j * 4 + c] = clamp(Math.round(g * [0.98, 1.02, 1.08][c]), 0, 255);
@@ -81,6 +84,34 @@ function chillPaths(plan, layer, w, d) {
     }
   }
   for (const j of packed) layer[j] = LAYER.PACKED;
+  // Where a road widens or two meet, its middle is too far from the drifts to see them: it is packed from its sides in.
+  for (let round = 0; packed.length && round < 4; round++) {
+    const more = [];
+    for (let z = 0; z < d; z++) {
+      for (let x = 0; x < w; x++) {
+        const j = z * w + x;
+        if (layer[j] !== LAYER.PATH) continue;
+        let near = 0;
+        let warm = 0;
+        for (let dz = -2; dz <= 2; dz++)
+          for (let dx = -2; dx <= 2; dx++) {
+            const xx = x + dx;
+            const zz = z + dz;
+            if (xx < 0 || zz < 0 || xx >= w || zz >= d) continue;
+            const l = layer[zz * w + xx];
+            if (l === LAYER.PACKED || l === LAYER.SNOW || l === LAYER.FROST || l === LAYER.ICE) near++;
+            else if (l !== LAYER.PATH) warm++;
+          }
+        if (near > 3 && warm < 3) more.push(j);
+      }
+    }
+    if (!more.length) break;
+    for (const j of more) {
+      const g = plan[j * 4] * 0.35 + plan[j * 4 + 1] * 0.45 + plan[j * 4 + 2] * 0.2;
+      for (let c = 0; c < 3; c++) plan[j * 4 + c] = clamp(Math.round(g * [0.98, 1.02, 1.08][c]), 0, 255);
+      layer[j] = LAYER.PACKED;
+    }
+  }
 }
 
 export function landTextures(data, width, depth, beyond = null, smooth = !!data.smooth) {
@@ -190,6 +221,7 @@ uniform sampler2D uState;
 uniform vec4 uPlanAt;
 varying vec4 vFace;
 varying vec2 vPlanPos;
+varying vec3 vLie;
 vec3 gGlow = vec3(0.0);
 
 bool isLayer(float l, float k){ return abs(l - k) < 0.5; }
@@ -209,14 +241,35 @@ float rankOf(float l){
 
 float wob(vec2 p){ return gdNoise(p) - 0.5; }
 
+/**
+ * The build of a rock face, over the sheet's own cracks: beds of different hardness lying a little aslant, each with
+ * a lit lip and a dark undercut, cleft from above. Without it a tall face is one small sheet over and over.
+ */
+vec3 crag(vec2 p){
+  p = (floor(p * 16.0) + 0.5) / 16.0;
+  float y = p.y + p.x * 0.07 + wob(vec2(p.x * 0.11, p.y * 0.05) + 13.0) * 2.6 + wob(p * vec2(0.7, 0.3) + 29.0) * 0.5;
+  float bed = floor(y / 1.9);
+  float up = fract(y / 1.9);
+  float hard = gdHash(vec2(bed, 7.0));
+  float s = 0.82 + hard * 0.34;
+  s *= mix(1.0, 0.56, (1.0 - smoothstep(0.0, 0.16, up)) * step(0.3, gdHash(vec2(bed, 3.0))));
+  s *= 1.0 + 0.2 * smoothstep(0.86, 0.95, up);
+  float cleft = abs(wob(vec2(p.x * 0.34 + wob(p * 0.5) * 0.8, p.y * 0.05 + bed * 0.21) + 61.0));
+  s *= mix(0.5, 1.0, smoothstep(0.004, 0.045, cleft));
+  return mix(vec3(1.05, 1.0, 0.93), vec3(0.95, 1.0, 1.06), gdNoise(vec2(p.x * 0.09, bed * 0.8) + 5.0)) * s;
+}
+
 vec3 groundTop(vec3 wp, vec3 fn, vec3 shadeIn){
   // Pattern coordinates: laid flat from above, or up the slope where the ground is too steep for that.
-  vec2 c = wp.xz;
-  if (abs(fn.y) < 0.6) c = vec2(abs(fn.x) > abs(fn.z) ? wp.z : wp.x, -wp.y);
-  vec2 uv = c / ${SHEET_SPAN.toFixed(1)};
-  vec2 gx = dFdx(uv);
-  vec2 gy = dFdy(uv);
+  vec2 upright = vec2(abs(fn.x) > abs(fn.z) ? wp.z : wp.x, -wp.y);
   vec2 q = (floor(wp.xz * 16.0 + 0.001) + 0.5) / 16.0;
+  // Rolling ground goes over into a cliff along a broken line, not at the edge of a triangle.
+  bool face = vFace.y < 0.5 && abs(fn.y) < 0.64 + wob(vec2(upright.x, wp.y) * 0.9 + 17.0) * 0.16;
+  vec2 uv = (face ? upright : wp.xz) / ${SHEET_SPAN.toFixed(1)};
+  vec2 gx = (face ? dFdx(upright) : dFdx(wp.xz)) / ${SHEET_SPAN.toFixed(1)};
+  vec2 gy = (face ? dFdy(upright) : dFdy(wp.xz)) / ${SHEET_SPAN.toFixed(1)};
+  // Grounds meet on a face as they do on the flat, not in streaks drawn down it.
+  if (face) q += vec2(wob(vec2(upright.x, wp.y) * 0.8 + 71.0), wob(vec2(upright.x, wp.y) * 0.8 + 83.0)) * 3.2;
   float px = max(length(dFdx(wp.xz)), length(dFdy(wp.xz))) * 16.0;
   float fine = clamp(1.6 - px * 0.6, 0.0, 1.0);
   float mid = clamp(2.2 - px * 0.25, 0.0, 1.0);
@@ -323,8 +376,48 @@ vec3 groundTop(vec3 wp, vec3 fn, vec3 shadeIn){
   float grit = gdHash(floor(wp.xz * 16.0 + 0.001));
   vec3 grey = vec3(dot(tint, vec3(0.3, 0.45, 0.25)));
 
+  // Rock breaks into a face sooner than loose ground does.
+  if (!face && vFace.y < 0.5 && abs(fn.y) < 0.8 + wob(vec2(upright.x, wp.y) * 0.9 + 17.0) * 0.14 && (isLayer(layer, ${L.STONE}) || isLayer(layer, ${L.DARK}) || isLayer(layer, ${L.MOSS}))) {
+    face = true;
+    uv = upright / ${SHEET_SPAN.toFixed(1)};
+    gx = dFdx(upright) / ${SHEET_SPAN.toFixed(1)};
+    gy = dFdy(upright) / ${SHEET_SPAN.toFixed(1)};
+  }
+  if (face) {
+    // Too steep to lie on: what the ground is made of shows, in the sheets the walls are drawn with. Laid out flat
+    // and stood on end, bare stone was a wall of cracked paving.
+    float ledge = gdNoise(vec2(upright.x * 0.42, wp.y * 1.5) + 47.0) + wob(vec2(upright.x, wp.y) * 2.6 + 5.0) * 0.35;
+    float under = ${L.CLIFF};
+    if (isLayer(layer, ${L.SAND})) under = ${L.SANDSTONE};
+    else if (isLayer(layer, ${L.ICE})) under = ${L.ICEWALL};
+    else if (isLayer(layer, ${L.BASALT}) || isLayer(layer, ${L.ASH})) under = ${L.COLUMNS};
+    else if (isLayer(layer, ${L.DIRT}) || isLayer(layer, ${L.PATH}) || isLayer(layer, ${L.GRAVEL}) || isLayer(layer, ${L.FARMLAND})) under = ${L.EARTH};
+    else if (isLayer(layer, ${L.LAVA}) || isLayer(layer, ${L.CINDER}) || isLayer(layer, ${L.SNOW}) || laid(layer)) under = layer;
+    // Snow, frost and turf keep the ledges.
+    bool clings = isLayer(layer, ${L.SNOW}) || isLayer(layer, ${L.FROST}) || isLayer(layer, ${L.GRASS});
+    if (!clings || ledge < 0.6) {
+      if (clings && !isLayer(under, layer)) tint = mix(grey, tint, 0.25);
+      if (!isLayer(under, layer)) {
+        tex = textureGrad(uSheets, vec3(uv, under), gx, gy);
+        layer = under;
+        if (isLayer(under, ${L.CLIFF})) tex.rgb *= crag(vec2(upright.x, wp.y));
+        else tex.rgb *= 1.0 + (gdNoise(vec2(upright.x * 0.13, wp.y * 0.4) + 3.0) - 0.5) * 0.3;
+        if (isLayer(under, ${L.ICEWALL})) {
+          // Cleft from above like rock, lighter where it is thin, with snow lying along the ledges.
+          tex.rgb *= mix(vec3(1.0), crag(vec2(upright.x, wp.y)), 0.55);
+          if (ledge > 0.66) {
+            tex = textureGrad(uSheets, vec3(uv, ${L.SNOW}), gx, gy);
+            tint = vec3(1.16, 1.18, 1.14);
+            layer = ${L.SNOW};
+          }
+        }
+        if (isLayer(under, ${L.CLIFF}) && ledge > 0.72) tex.rgb = mix(tex.rgb, vec3(0.10, 0.20, 0.05) * step(tint.b, tint.g * 1.02) + tex.rgb * step(tint.g * 1.02, tint.b), 0.4);
+      }
+    }
+  }
+
   bool turf = isLayer(layer, ${L.GRASS});
-  if (turf) {
+  if (turf && !face) {
     // Silt along the water's edge.
     float bank = st.r + wob(q * 1.9 + 13.0) * 0.34 + wob(q * 6.1 + 3.0) * 0.16 - (tex.a - 0.5) * 0.2;
     // Leaf litter under the trees, thickest in the heart of the wood.
@@ -453,7 +546,8 @@ vec3 groundWall(vec3 wp, vec3 shadeIn){
       tex = textureGrad(uSheets, vec3(uv, ${L.SNOW}), gx, gy);
       tint = shadeIn;
     }
-    tex.rgb *= 1.0 + (gdNoise(vec2(along, wp.y) * vec2(0.13, 0.4) + 3.0) - 0.5) * 0.3;
+    if (isLayer(layer, ${L.CLIFF})) tex.rgb *= mix(vec3(1.0), crag(vec2(along, wp.y)), smoothstep(1.5, 4.0, tall));
+    else tex.rgb *= 1.0 + (gdNoise(vec2(along, wp.y) * vec2(0.13, 0.4) + 3.0) - 0.5) * 0.3;
   }
   // Shade gathers at the foot.
   shade *= mix(0.72, 1.0, smoothstep(0.0, 0.7, tall - down));
@@ -466,7 +560,11 @@ vec3 groundWall(vec3 wp, vec3 shadeIn){
 
 vec3 groundColour(vec3 wp, vec3 shadeIn){
   if (vFace.y > 1.5) return groundWall(wp, shadeIn);
-  return groundTop(wp, normalize(cross(dFdx(wp), dFdy(wp))), shadeIn);
+  // Rolling land carries the lie of the ground at each corner: steepness read from the triangle itself jumped from
+  // one to the next, and drew a cliff in shards.
+  vec3 lie = normalize(vLie);
+  if (lie.y > 0.999) lie = normalize(cross(dFdx(wp), dFdy(wp)));
+  return groundTop(wp, lie, shadeIn);
 }
 `;
 
@@ -479,10 +577,12 @@ function groundPatch(uniforms) {
 attribute vec4 aFace;
 attribute vec4 aShift;
 varying vec4 vFace;
-varying vec2 vPlanPos;`)
+varying vec2 vPlanPos;
+varying vec3 vLie;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vFace = aFace;
-vPlanPos = position.xz - aShift.xy * 0.5;`);
+vPlanPos = position.xz - aShift.xy * 0.5;
+vLie = normal;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${GROUND_NOISE_GLSL}${GROUND_GLSL}`)
       .replace('#include <map_fragment>', '')

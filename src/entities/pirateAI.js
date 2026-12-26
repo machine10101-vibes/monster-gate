@@ -2,7 +2,10 @@ import { kneeLift } from './limbJoints.js';
 import * as THREE from 'three';
 import { clamp } from '../engine/voxel.js';
 import { PIRATE_TIMES, CURSED_TIMES, S } from '../data/pirates.js';
-import { buildPirate, buildCursedPirate, GUARD, HIP_Y, LEVELLED, STAFF_PITCH } from './pirates.js';
+import { GUARD, HIP_Y, LEVELLED, STAFF_PITCH } from './pirates.js';
+import { buildCursedPirate } from './cursedPirate.js';
+import { buildPirate } from './pirate.js';
+import { fallMan, poseMan } from './man.js';
 import { buildCorsair, buildDrownedPirate, buildGunner, buildFirstMate } from './pirateKingModel.js';
 import { FEL_BOLT, felBoltMs } from '../data/orcWarband.js';
 import { GUNNER_SHOT } from '../data/pirateKing.js';
@@ -1056,6 +1059,51 @@ function grasp(p, w) {
 /* ------------------------------------------------------------------ */
 /* Animation                                                            */
 /* ------------------------------------------------------------------ */
+/** A pirate's windup shows warm; a dark elf's shows violet; a dark dwarf's the orange of the forge. */
+function warmed(m, t) {
+  const k = 0.17 + Math.sin(t * 30) * 0.06;
+  if (ELVES.has(m.type)) m.model.mat.emissive.setRGB(k * 0.62, k * 0.2, k);
+  else if (DEMONS.has(m.type)) m.model.mat.emissive.setRGB(k * 0.72, k * 0.08, k * 0.1);
+  else if (ENTOMBED.has(m.type)) m.model.mat.emissive.setRGB(k * 0.56, k * 0.4, k * 0.09);
+  else if (ORRERY.has(m.type)) m.model.mat.emissive.setRGB(k * 0.2, k * 0.36, k * 0.66);
+  else if (CASTLE.has(m.type)) m.model.mat.emissive.setRGB(k * 0.72, k * 0.05, k * 0.09);
+  else if (DWARFS.has(m.type) || CINDERKIN.has(m.type)) m.model.mat.emissive.setRGB(k * 1.1, k * 0.42, 0.0);
+  else if (m.type === 'stoneseer') m.model.mat.emissive.setRGB(k, k * 0.7, 0.05);
+  else m.model.mat.emissive.setRGB(k, 0.1, 0.0);
+}
+
+/** What the curse sheds: wisps off him as he hunts, light off his blade, and a glow in him as he winds up or rages. */
+function cursedLight(m, st, t, rage) {
+  if (st === 'chase' || STRIKE_STATES.has(st)) {
+    const g = m.game;
+    for (const { R } of monsterEvents(m, 'wisps', 8)) {
+      if (R() >= (6 * rage) / 8) continue;
+      const a = R() * TAU;
+      g.fx.emit(m.x + Math.cos(a) * 0.5, m.y + 0.3 + R() * 1.5, m.z + Math.sin(a) * 0.5, 0, 0.8, 0, ghostOf(m)[(R() * 3) | 0], 0.07, 0.7, -0.3);
+    }
+  }
+  for (const { R } of monsterEvents(m, 'blade', 30, STRIKE_STATES.has(st) && st !== 'strikeG' && m._at < 0.18)) ghostBlade(m, glowOf(m), 0.22, 0.42);
+  // The curse shows through as it stirs and as he winds up: grave green, or deep-water blue for the drowned.
+  const deep = m.type === 'drownedpirate';
+  if (m.flash <= 0 && rage > 1) {
+    const k = 0.16 + Math.sin(t * 6) * 0.04;
+    m.model.mat.emissive.setRGB(0.04, deep ? k * 0.7 : k, deep ? k : 0.07);
+  }
+  if (st.startsWith('wind') && m.flash <= 0) {
+    const k = 0.13 + Math.sin(t * 30) * 0.05;
+    m.model.mat.emissive.setRGB(0.03, deep ? k * 0.7 : k, deep ? k : 0.06);
+  }
+}
+
+/** Solo, he goes on from the first cut to a second and a third: which one he is in, the seconds from its landing, its windup. */
+function cutOf(m, st) {
+  const link = (s) => cursedDur(m, s);
+  if (st === 'linkC1' || st === 'linkC2') return [st === 'linkC1' ? 'back' : 'chop', Math.min(-1e-4, m._at - link(st)), link(st)];
+  if (st === 'strikeC2' || st === 'strikeC3') return [st === 'strikeC2' ? 'back' : 'chop', m._at, link('linkC1')];
+  if (st === 'recover' && /C[23]$/.test(m.lastStrike)) return [m.lastStrike === 'strikeC2' ? 'back' : 'chop', cursedDur(m, m.lastStrike) + m._at, 0.2];
+  return null;
+}
+
 export function animate(m, dt, ctx) {
   const p = m.model.parts;
   const undead = isCursed(m);
@@ -1082,6 +1130,15 @@ export function animate(m, dt, ctx) {
   const strikeDur = undead ? cursedDur(m, m.atk === 'smash' ? 'strikeG' : 'strikeC1') : pirateDur(STRIKE_OF[m.atk] || 'strikeO');
   const windDur = told ? told.wind : dur && st.startsWith('wind') ? dur : 0.55;
   const s = told ? blowTime(m) : st.startsWith('wind') ? Math.min(-1e-4, m._at - windDur) : st === 'recover' ? strikeDur + m._at : m._at;
+  if (m.model.kind) {
+    // Those carved anew go on planted feet, by their own stances and strokes (src/entities/man.js).
+    const on = undead && !told && cutOf(m, st);
+    if (on) poseMan(m, dt, { t, hk, look: lookSm, s: on[1], wind: on[2], blow: on[0] });
+    else poseMan(m, dt, { t, hk, look: lookSm, s: IN_BLOW.has(st) ? s : null, wind: windDur, blow: m.atk || 'overhead' });
+    if (undead) cursedLight(m, st, t, rage);
+    else if (st.startsWith('wind') && m.flash <= 0) warmed(m, t);
+    return { rootY: 0, rootX: 0, rootZ: 0 };
+  }
   let T = undead ? cursedTarget(m, st, s, windDur, u) : pirateTarget(m, st, s, windDur);
   const attacking = !!T;
   if (!T) {
@@ -1152,37 +1209,8 @@ export function animate(m, dt, ctx) {
     p.body.rotation.z += Math.sin(t * 46) * rattle;
     p.head.rotation.z = Math.sin(t * 52) * rattle * 2.2;
     p.hip.position.x = Math.sin(t * 61) * rattle * 0.3;
-    if (st === 'chase' || STRIKE_STATES.has(st)) {
-      const g = m.game;
-      for (const { R } of monsterEvents(m, 'wisps', 8)) {
-        if (R() >= (6 * rage) / 8) continue;
-        const a = R() * TAU;
-        g.fx.emit(m.x + Math.cos(a) * 0.5, m.y + 0.3 + R() * 1.5, m.z + Math.sin(a) * 0.5, 0, 0.8, 0, ghostOf(m)[(R() * 3) | 0], 0.07, 0.7, -0.3);
-      }
-    }
-    for (const { R } of monsterEvents(m, 'blade', 30, STRIKE_STATES.has(st) && st !== 'strikeG' && m._at < 0.18)) ghostBlade(m, glowOf(m), 0.22, 0.42);
-    // The curse shows through as it stirs and as he winds up: grave green, or deep-water blue for the drowned.
-    const deep = m.type === 'drownedpirate';
-    if (m.flash <= 0 && rage > 1) {
-      const k = 0.16 + Math.sin(t * 6) * 0.04;
-      m.model.mat.emissive.setRGB(0.04, deep ? k * 0.7 : k, deep ? k : 0.07);
-    }
-    if (st.startsWith('wind') && m.flash <= 0) {
-      const k = 0.13 + Math.sin(t * 30) * 0.05;
-      m.model.mat.emissive.setRGB(0.03, deep ? k * 0.7 : k, deep ? k : 0.06);
-    }
-  } else if (st.startsWith('wind') && m.flash <= 0) {
-    // A pirate's windup shows warm; a dark elf's shows violet; a dark dwarf's the orange of the forge.
-    const k = 0.17 + Math.sin(t * 30) * 0.06;
-    if (ELVES.has(m.type)) m.model.mat.emissive.setRGB(k * 0.62, k * 0.2, k);
-    else if (DEMONS.has(m.type)) m.model.mat.emissive.setRGB(k * 0.72, k * 0.08, k * 0.1);
-    else if (ENTOMBED.has(m.type)) m.model.mat.emissive.setRGB(k * 0.56, k * 0.4, k * 0.09);
-    else if (ORRERY.has(m.type)) m.model.mat.emissive.setRGB(k * 0.2, k * 0.36, k * 0.66);
-    else if (CASTLE.has(m.type)) m.model.mat.emissive.setRGB(k * 0.72, k * 0.05, k * 0.09);
-    else if (DWARFS.has(m.type) || CINDERKIN.has(m.type)) m.model.mat.emissive.setRGB(k * 1.1, k * 0.42, 0.0);
-    else if (m.type === 'stoneseer') m.model.mat.emissive.setRGB(k, k * 0.7, 0.05);
-    else m.model.mat.emissive.setRGB(k, 0.1, 0.0);
-  }
+    cursedLight(m, st, t, rage);
+  } else if (st.startsWith('wind') && m.flash <= 0) warmed(m, t);
 
   const bob = Math.abs(Math.sin(c)) * (undead ? 0.03 : 0.04) * gait;
   const dash = st === 'dash' ? 0.12 : 0;
@@ -1227,6 +1255,40 @@ export function dead(m, dt, c) {
   const g = m.game;
   const p = m.model.parts;
 
+  if (m.model.kind?.apart) {
+    // Dead already: the curse lets go of him, and his bones fall where they will.
+    o.position.set(m.x, m.y, m.z);
+    o.rotation.set(0, m.yaw, 0);
+    o.scale.setScalar(c.bs);
+    const F = m.model.kind.apart(m, dt, c.u, m.deadSide || 1, (b, v) => {
+      if (v > 1.6) g.fx.dust(m.x + b.o.position.x * Math.cos(m.yaw) + b.o.position.z * Math.sin(m.yaw), m.y, m.z + b.o.position.z * Math.cos(m.yaw) - b.o.position.x * Math.sin(m.yaw), 1, 0.5, 0xd9cfb4);
+    });
+    for (const { R } of monsterEvents(m, 'souls', 60, c.u > 0.12 && c.u < 0.6)) g.fx.emit(m.x + (R() - 0.5) * 0.4, m.y + 0.8 + R() * 0.9, m.z + (R() - 0.5) * 0.4, (R() - 0.5) * 0.6, 1.8 + R(), (R() - 0.5) * 0.6, ghostOf(m)[(R() * 3) | 0], 0.1, 0.8, -0.8);
+    if (!fl.land && c.u > 0.8) {
+      fl.land = true;
+      shock(g, m.x, m.y, m.z, glowOf(m), 1.5);
+      scatter(g, m.x, m.y + 0.3, m.z, BONES, 14, 2.8, 0.09, 0.8, 8, 2.5);
+      g.shake(0.2);
+    }
+    const k2 = c.dissolve(1.9, 0.65, FX[m.type].death, 5);
+    for (const b of F.all) if (b.free) b.o.scale.setScalar(1 - k2 * k2);
+    for (const { R } of monsterEvents(m, 'rise', 22, k2 > 0.2 && k2 < 1)) g.fx.emit(m.x + (R() - 0.5) * 1.6, m.y + 0.3, m.z + (R() - 0.5) * 1.6, 0, 2.2 + R() * 2, 0, ghostOf(m)[(R() * 3) | 0], 0.14, 1.0, -0.8);
+    return;
+  }
+  if (m.model.kind) {
+    fallMan(m, dt, c.u, m.deadSide || 1);
+    o.position.set(m.x, m.y, m.z);
+    o.rotation.set(0, m.yaw, 0);
+    if (!fl.land && c.u > (m.model.kind.fall?.down ?? 0.78)) {
+      fl.land = true;
+      shock(g, m.x, m.y, m.z, 0xd9c9a0, 1.6);
+      if (!isCursed(m)) scatter(g, m.x, m.y + 0.5, m.z, [0xd4b050, 0xffd23f, 0xffffff], 10, 3.2, 0.1, 0.8, 8, 2.5);
+      g.shake(0.2);
+    }
+    const k2 = c.dissolve(1.35, 0.6, FX[m.type].death, 3);
+    o.scale.setScalar(c.bs * (1 - k2 * k2));
+    return;
+  }
   if (!isCursed(m)) {
     const k = c.ease(clamp(c.u / 0.7, 0, 1));
     const step = clamp(c.u / 0.25, 0, 1);

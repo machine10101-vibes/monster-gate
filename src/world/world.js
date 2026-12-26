@@ -44,7 +44,7 @@ import { attachInstanceLife } from './instanceLife.js';
 import { buildFishingVillage, reserveFishingPiers } from './fishingVillage.js';
 import { blendWoodEdges } from './woodEdge.js';
 import { characterGround } from './landCharacter.js';
-import { dressLands, sowMeadows } from './landDress.js';
+import { dressLands, layFalenstineWays, sowMeadows } from './landDress.js';
 import { buildLandModels } from './landModels.js';
 import { dressShores } from './shoreLife.js';
 import { buildFishingCharterDen } from './fishingCharterDen.js';
@@ -775,6 +775,7 @@ export class World {
     this.placeCampGate(this.castleSangrave, CAS_DENS.sangrave, 'sangrave-gate', 0xff3048);
     this.placeCampGate(this.hollowmere, CAS_DENS.hollowmere, 'hollowmere-gate', 0xff3a44);
     this.placeCampGate(this.loomdeep, CAS_DENS.loomdeep, 'loomdeep-gate', 0xc8a8ff);
+    this.falenstineWays = layFalenstineWays(this);
     // Every den's decor and moving air, in its own theme (built the first time the den is shown).
     this.instanceLife = attachInstanceLife(this);
     this.groundCover = new GroundCover(this);

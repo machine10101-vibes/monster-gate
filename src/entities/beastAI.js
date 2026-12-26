@@ -1,4 +1,4 @@
-import { buildBengalTiger, buildBattleRaptor, buildTyrantRex } from './jungleBeasts.js';
+import { buildTiger, buildBattleRaptor, buildTyrantRex } from './jungleBeasts.js';
 import * as tiger from './tigerAI.js';
 import * as raptor from './raptorAI.js';
 import * as trex from './trexAI.js';
@@ -12,7 +12,7 @@ const BY_TYPE = { tiger, raptor, trex };
 
 export const TYPES = new Set(['tiger', 'raptor', 'trex']);
 export const DEFS = {
-  tiger: { name: 'Bengal Tiger', hp: 120, radius: 0.9, speed: 4.4, dmg: 5, gold: [30, 50], aggro: 16, build: buildBengalTiger },
+  tiger: { name: 'Bengal Tiger', hp: 120, radius: 0.9, speed: 4.4, dmg: 5, gold: [30, 50], aggro: 16, build: buildTiger },
   raptor: { name: 'Battle Raptor', hp: 90, radius: 0.75, speed: 4.8, dmg: 4, gold: [25, 45], aggro: 16, build: buildBattleRaptor },
   trex: { name: 'Tyrant Rex', hp: 1800, radius: 2.6, speed: 3.6, dmg: 11, gold: [500, 800], aggro: 24, build: buildTyrantRex },
 };

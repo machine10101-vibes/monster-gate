@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { WING_HIGH, WING_OPEN, WING_SHUT, drapeWing, holdWing, wingBetween } from './dragonSail.js';
-import { blowTime, worldBlow } from './blow.js';
+import { blowIn, blowTime, worldBlow } from './blow.js';
 import { strokeAt } from './strokes.js';
 import { dragonStroke } from './dragonBlow.js';
 
 /**
- * How the great dragons move: the Darksycle Dragon (src/entities/darksycle.js) and Volcanum (src/entities/volcanum.js).
- * Each brings his `frame`, the measure of his skeleton, and his `ways`, what is his own in how he goes about it; see WAYS.
+ * How the great dragons move: the Darksycle Dragon (src/entities/darksycle.js), Volcanum (src/entities/volcanum.js) and
+ * the Giant Budge Dragon (src/entities/giantBudge.js). Each brings his `frame`, the measure of his skeleton, and his `ways`, what is his own in how he goes about it; see WAYS.
  *
  * `poseDragon` decides how he holds himself this frame: the back, the neck, the tail and the wings. A pose is a
  * handful of numbers (STAND) that everything else is written over: his walk, his flight, each of his blows. Afterwards
@@ -79,19 +79,31 @@ export const WAYS = {
   stand: STAND, blows: BLOWS, how: HOW,
   // How fast he breathes, how long his stride is, how far his weight rolls from foot to foot.
   breath: 1.45, stride: 1, sway: 1,
+  // How much of a stride each foot spends on the ground, walking and running.
+  stay: [0.68, 0.58],
+  // How high he picks his feet up.
+  lifts: 1,
+  // How far the last bone of a leg left behind him tips forward (up) or straightens out after its foot, fore and hind.
+  trail: [0.85, 0.7],
+  // How far his tail goes up when he is struck: for one who stands low, whose tail would go through the floor as he is knocked back.
+  wince: 0,
   // At a hunter: how low he goes, how his neck is drawn back and thrown out, how high and how open his wings are held and how they are worked.
   hunt: { y: 0.8, coil: 0.3, reach: 0.24, high: 0.9, fold: 0, beat: 0.44, rate: 2.8 },
+  // Where his feet are carried as he spins on them.
+  spun: { fy: -15.2, fz: 0.5, hy: -14.6, hz: 1.5 },
   // The beat of his wings in the air, and climbing.
   fly: 5.6, climb: 7.4,
   // How far he stretches his neck out ahead of him up there.
   soar: 0,
   // His own attacks, when no World 1 drives him: [the stroke, how long he winds it up], and how much quicker in a rage.
   own: {}, fury: 1.25,
+  // The stroke for each attack World 1 has a name for, when it has attacks of its own (src/entities/blow.js): { name: stroke }.
+  named: null,
   // While he breathes on them: laid over the pose.
   pour: () => ({ reach: 0.5, up: -0.1, jaw: 0.75, fold: 0, high: 0.8 }),
   // `wakes(m, game)` what he does the moment he first sees a hunter.
   wakes: null,
-  // `light(m, p, { breath, gather, t, dt })` the light in him, `out(p, flick, dim)` the same as it goes out.
+  // `light(m, p, { breath, gather, strain, t, dt })` the light in him (`strain` is how far a blow is wound up), `out(p, flick, dim)` the same as it goes out.
   light() {}, out() {},
   // `seen(m, { gather, aloft })` what is in the air about him, `tread(m, foot, run)` a foot coming down.
   seen() {}, tread: (m, F, run) => m.game?.fx?.dust?.(F.x, F.y + 0.05, F.z, 1, 0.5 + run * 0.35),
@@ -99,6 +111,17 @@ export const WAYS = {
 
 /** The blow he is in: { kind, s (seconds from the moment it lands), wind }, or null. */
 function blowOf(m, D, W) {
+  if (W.named) {
+    const b = worldBlow(m);
+    if (b) return W.named[b.name] ? { kind: W.named[b.name], s: blowTime(m), wind: b.wind } : null;
+    // No World 1: the same attack, read off the state it is in.
+    const now = blowIn(m.type, m.state, m.enraged);
+    if (now) D.own = now;
+    else if (m.state !== 'recover') D.own = null;
+    if (!D.own) return null;
+    const { name, wind, strike } = D.own;
+    return { kind: W.named[name], s: !now ? strike + m.t : now.phase === 'wind' ? min(-1e-4, m.t - wind) : m.t, wind };
+  }
   const kind = dragonStroke(m);
   if (kind) return { kind, s: blowTime(m), wind: m.blow.wind };
   // Only what he wound up himself is followed through: World 1 has him recover from other things too.
@@ -278,6 +301,7 @@ export function poseDragon(m, dt, t) {
     P.coil += 0.4 * hk;
     P.jaw = max(P.jaw, 0.55 * hk);
     P.up -= 0.22 * hk;
+    P.tail += W.wince * hk;
     P.lift += 0.25 * hk;
   }
   P.up += (m.kick || 0) * 0.16;
@@ -299,10 +323,14 @@ export function poseDragon(m, dt, t) {
   let spin = 0;
   let whip = 0;
   let gather = 0;
+  let strain = 0;
+  let fan = 0;
+  let stroke = 0;
   if (blow) {
     const { kind, s, wind } = blow;
     const share = strokeAt(s, wind, W.how[kind]);
     const [coil, end] = W.blows[kind];
+    strain = s < 0 ? clamp(1 + s / wind, 0, 1) : max(0, 1 - s * 3);
     for (const n of NAMES) {
       const from = coil[n] ?? stand[n];
       const to = end[n] ?? stand[n];
@@ -323,10 +351,17 @@ export function poseDragon(m, dt, t) {
       whip = wound * ((1 - smooth(clamp(u * 3, 0, 1))) * 0.14 - sin(clamp(u * 1.2, 0, 1) * PI) * 0.17 + (s > 0.16 ? sin(clamp((s - 0.16) / 0.5, 0, 1) * PI) * 0.12 : 0));
       // He goes round on his feet: they are picked up and carried with him.
       P.fore = P.hind = sin(clamp((s + 0.24) / 0.44, 0, 1) * PI) ** 0.5;
-      Object.assign(P, { fy: -15.2, fz: 0.5, hy: -14.6, hz: 1.5 });
+      Object.assign(P, W.spun);
     } else if (kind === 'slam' && s < -0.05) {
       // Pawing the air.
       P.fz += sin(s * 13) * 1.6;
+    }
+    if (kind === 'gust') {
+      // Beat after beat of the wings, the first of them down as the wind of it lands; and each rocks him back.
+      fan = step(-0.24, -0.1, s) * (1 - step(0.5, 0.82, s));
+      stroke = PI * 1.5 + (s * TAU) / 0.25;
+      P.lean += fan * cos(stroke) * 0.035;
+      P.y += fan * sin(stroke) * -0.5;
     }
     gather = kind === 'spit' ? clamp(1 + s / wind, 0, 1) * (s < 0 ? 1 : max(0, 1 - s * 5)) : 0;
     Object.assign(D.from, P);
@@ -366,18 +401,20 @@ export function poseDragon(m, dt, t) {
   p.ribs.scale.set(1 + breath * 0.012, 1 + breath * 0.014, 1);
 
   /* The wings. */
-  const up = 0.5 + 0.5 * cos(w - 0.15);
+  const beating = fan > 0 ? stroke : w;
+  const up = 0.5 + 0.5 * cos(beating - 0.15);
   const give = up * up * (3 - 2 * up);
-  const late = 0.5 + 0.5 * cos(w - 0.65);
+  const late = 0.5 + 0.5 * cos(beating - 0.65);
   const tip = late * late * (3 - 2 * late);
-  const b = D.flap;
+  const b = lerp(D.flap, 1, fan);
   const shut = clamp(P.fold + b * give * 0.2 * (1 - P.fold), 0, 1);
   // A fan is closed before it is put away: the fingers come together before the arm is down.
   const s = wingBetween(W.open || WING_OPEN, W.shut || WING_SHUT, shut, D.shape);
   s.spread = clamp(1 - shut * 1.12, 0, 1) * (1 - b * give * 0.18);
   if (P.high > 0) wingBetween(s, W.high || WING_HIGH, clamp(P.high, 0, 1), s);
-  s.raise += P.lift + b * (0.12 + 0.78 * sin(w)) * (1 - shut * 0.55);
-  s.sweep -= b * cos(w) * 0.13;
+  s.raise += P.lift + b * (0.12 + 0.78 * sin(beating)) * (1 - shut * 0.55);
+  // Thrown forward on the way down, when it is the wind of them he means.
+  s.sweep -= b * cos(beating) * 0.13 + fan * (0.24 - 0.34 * sin(beating));
   s.roll += b * (1 - shut) * (0.24 - 0.5 * give);
   s.bend -= 0.72 * b * (give * 0.95 - (1 - give) * 0.24);
   s.tip -= b * (tip * 0.95 - (1 - tip) * 0.24);
@@ -387,7 +424,7 @@ export function poseDragon(m, dt, t) {
 
   /* The light in him: it breathes with him and swells as he gathers. */
   D.gather += (gather - D.gather) * ease(gather > D.gather ? 12 : 5);
-  W.light(m, p, { breath, gather: D.gather, t, dt });
+  W.light(m, p, { breath, gather: D.gather, strain, t, dt });
   W.seen(m, { gather, aloft, t });
   return spin;
 }
@@ -455,7 +492,7 @@ export function settleDragon(m, dt) {
   const yaw = o.rotation.y;
   const [vx, vz] = [m.avx || 0, m.avz || 0];
   const going = D.speed > 0.14 && !m.dead;
-  const stay = lerp(0.68, 0.58, D.run);
+  const stay = lerp(W.stay[0], W.stay[1], D.run);
   const rate = max(D.rate, 0.3);
   // Dead, his legs have gone out from under him to either side.
   const sprawl = m.dead ? D.sprawl || 0 : 0;
@@ -466,7 +503,9 @@ export function settleDragon(m, dt) {
     return [o.position.x + hx * cos(a) + hz * sin(a) + vx * lead, o.position.z - hx * sin(a) + hz * cos(a) + vz * lead];
   };
   const reared = clamp(p.reared.rotation.x, 0, 1);
-  const carried = (i) => clamp(i < 2 ? max(P.fore, reared) : P.hind, 0, 1);
+  // Thrown out to all four sides in a leap (src/entities/bossSpecialPoses.js).
+  const thrown = clamp(p.splay.rotation.x, 0, 1);
+  const carried = (i) => clamp(max(thrown, i < 2 ? max(P.fore, reared) : P.hind), 0, 1);
   const lift = (F, secs) => Object.assign(F, { u: 0, secs, fx: F.x, fy: F.y, fz: F.z });
 
   /* Which feet leave the ground. */
@@ -528,7 +567,7 @@ export function settleDragon(m, dt) {
       const g = groundAt(m, F.x, F.z);
       swing = sin(F.u * PI);
       arc = sin(F.u ** 0.8 * PI);
-      F.y = lerp(F.fy, g, e) + arc * (going ? 0.4 + 0.16 * D.run : 0.24) * big;
+      F.y = lerp(F.fy, g, e) + arc * (going ? 0.4 + 0.16 * D.run : 0.24) * big * W.lifts;
       if (F.u >= 1) {
         F.y = g;
         if (going && !m.dead) W.tread(m, F, D.run);
@@ -541,7 +580,7 @@ export function settleDragon(m, dt) {
     let [x, y, z] = [_v.x, _v.y, _v.z];
     const behind = clamp(-z / 16, -0.6, 1);
     // The heel rises as the leg is left behind, folds as it swings through, and comes down toes first.
-    let heel = front ? 0.14 + max(0, behind) * 0.85 - swing * 0.95 * (1 - F.u * 0.75) : 0.3 + max(0, behind) * 0.7 + swing * 0.5 * (1 - F.u);
+    let heel = front ? 0.14 + max(0, behind) * W.trail[0] - swing * 0.95 * (1 - F.u * 0.75) : 0.3 + max(0, behind) * W.trail[1] + swing * 0.5 * (1 - F.u);
     // Left behind, he rolls up onto its toes, and pushes off from them.
     const roll = max(0, behind - 0.25) * 0.5;
     let flat = roll + (F.u < 1 ? arc * (1.15 - 1.75 * F.u) : 0);
@@ -558,9 +597,10 @@ export function settleDragon(m, dt) {
       const side = i % 2 ? 1 : -1;
       const rear = front && reared > P.fore;
       const paw = front ? sin((D.beat || 0) * 1.1 + i * 2) * 0.35 : 0;
-      x = lerp(x, side * (front ? 0.3 : 0.5), c);
-      y = lerp(y, front ? (rear ? -11 : P.fy) + paw : P.hy, c);
-      z = lerp(z, front ? (rear ? 6.5 : P.fz) : P.hz, c);
+      const flung = thrown >= c;
+      x = lerp(x, side * (flung ? 8.5 : front ? 0.3 : 0.5), c);
+      y = lerp(y, flung ? -5.5 : front ? (rear ? -11 : P.fy) + paw : P.hy, c);
+      z = lerp(z, flung ? (front ? 9 : -9.5) : front ? (rear ? 6.5 : P.fz) : P.hz, c);
       // Carried, the last bone and the toes hang back; reaching for the ground, they open.
       const open = clamp((front ? -P.fy - 9 : -P.hy - 9.5) / 6, 0, 1);
       heel = lerp(heel, front ? lerp(-0.75, 0.1, rear ? 0.35 : open) : lerp(1.15, 0.3, open), c);

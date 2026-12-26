@@ -1,11 +1,13 @@
+import * as THREE from 'three';
 import { TILE } from '../engine/materials.js';
 import { W, ZONE } from '../world/terrain.js';
 import { clamp } from '../engine/voxel.js';
-import { TAU, angDiff, turn, stateClock, ease3 } from './beastMove.js';
+import { TAU, angDiff, turn } from './beastMove.js';
 import { scatter, spray as burstOut } from './impactFx.js';
 
 /**
- * Sand Spine Worm: a level 125 dune predator.
+ * Sand Spine Worm: a level 125 dune predator, as it hunts on the landing tour. (World 1 drives its own; the body and how
+ * it moves for both are in src/entities/sandworm.js.)
  *
  * It travels under the sand. Only the tips of its horns break the surface,
  * dragging a wake. When it has the hunter it surfaces and fights reared up, the
@@ -22,9 +24,9 @@ import { scatter, spray as burstOut } from './impactFx.js';
  */
 const COL = [0xe6c67c, 0xd2ae62, 0x8f6a45, 0xf2e4c6];
 const SAND = [0xe6c67c, 0xd9b98a, 0xc29e6e, 0xb8915f];
-const WIND = new Set(['eruptwind', 'slamwind', 'sweepwind', 'spewwind']);
-const BUSY = new Set([...WIND, 'erupt', 'slam', 'sweep', 'spew', 'rupture', 'dive']);
-const BURIED = new Set(['idle', 'wander', 'burrow', 'eruptwind', 'rupture']);
+const WIND = new Set(['eruptwind', 'bitewind', 'slamwind', 'sweepwind', 'spewwind']);
+const BUSY = new Set([...WIND, 'erupt', 'bite', 'slam', 'sweep', 'spew', 'rupture', 'dive']);
+export const BURIED = new Set(['idle', 'wander', 'burrow', 'eruptwind', 'rupture']);
 
 export const FX = {
   spark: [0xf2e4c6, 0xe6c67c, 0xffffff],
@@ -47,8 +49,8 @@ export const FX = {
 export const busy = (m) => BUSY.has(m.state);
 export const holdsWarn = (m) => WIND.has(m.state);
 
-const DUR = { eruptwind: 0.95, erupt: 0.7, slamwind: 0.85, slam: 0.65, sweepwind: 0.7, sweep: 0.7, spewwind: 0.65, spew: 1.5, rupture: 2.1, dive: 0.8 };
-const rageOf = (m) => (m.enraged ? 1.3 : 1);
+export const DUR = { eruptwind: 0.95, erupt: 0.7, slamwind: 0.85, slam: 0.65, sweepwind: 0.7, sweep: 0.7, spewwind: 0.65, spew: 1.5, rupture: 2.1, dive: 0.8 };
+export const rageOf = (m) => (m.enraged ? 1.3 : 1);
 const dur = (m, s) => (WIND.has(s) ? DUR[s] / rageOf(m) : DUR[s]);
 
 const ERUPT_R = 3.8;
@@ -98,6 +100,8 @@ function smash(m, c, x, z, r, dmg, knock, arc = Math.PI) {
 
 /** Roughly where the maw is while reared, in world space. */
 function mawPos(m) {
+  const head = m.model?.parts?.head;
+  if (head) return head.localToWorld(new THREE.Vector3(0, 0, 0.55));
   return { x: m.x + Math.sin(m.yaw) * 2.4, y: m.y + 4.6, z: m.z + Math.cos(m.yaw) * 2.4 };
 }
 
@@ -390,142 +394,4 @@ export function think(m, dt, c) {
 
   done('burrow');
   return [0, 0];
-}
-
-/* ------------------------------------------------------------------ */
-/* animation                                                           */
-/* ------------------------------------------------------------------ */
-
-const SINK_BURIED = -1.12;
-const SINK_UP = -0.42;
-
-/** The reared fighting stance, plus per-move key poses. b1 lifts, n1 bends, head pitches the maw. */
-const POSE = {
-  reared: { b1: -1.3, n1: -0.12, head: 0.95, jaw: 0.16 },
-  slamwind: { b1: -1.55, n1: -0.35, head: 0.2, jaw: 0.55 },
-  slam: { b1: -0.2, n1: 0.3, head: 0.5, jaw: 0.02 },
-  sweepwind: { b1: -1.0, n1: 0.05, head: 0.7, jaw: 0.3 },
-  sweep: { b1: -0.85, n1: 0.15, head: 0.6, jaw: 0.35 },
-  spewwind: { b1: -1.45, n1: -0.35, head: 0.35, jaw: 0.6 },
-  spew: { b1: -1.15, n1: -0.05, head: 1.0, jaw: 0.75 },
-};
-
-export function animate(m, dt, ctx) {
-  void ctx;
-  const p = m.model.parts;
-  const st = m.state;
-  const t = stateClock(m, dt);
-  const k = Math.min(1, dt * 9);
-  m.wave = (m.wave || 0) + dt * (st === 'burrow' ? 8 : st === 'rupture' ? 13 : 3.5);
-  const buried = BURIED.has(st);
-
-  // The buried half always undulates; the front joins in only underground.
-  p.back.forEach((seg, i) => {
-    const w = Math.sin(m.wave - (i + 2) * 0.8);
-    seg.rotation.y += (w * (buried ? 0.32 : 0.14) - seg.rotation.y) * k;
-    seg.rotation.z = Math.sin(m.wave * 0.5 - i) * 0.05;
-  });
-
-  let sink = SINK_BURIED;
-  let pose;
-  if (buried) {
-    sink = st === 'eruptwind' ? SINK_BURIED - 0.25 + Math.sin(t * 40) * 0.02 : SINK_BURIED + Math.sin(m.wave * 0.5) * 0.03;
-    const w = Math.sin(m.wave);
-    pose = { b1: 0, n1: 0, head: st === 'eruptwind' ? -0.25 : 0.05, jaw: 0.05 };
-    p.front.rotation.y += (w * 0.25 - p.front.rotation.y) * k;
-    p.neck.rotation.y += (Math.sin(m.wave + 0.8) * 0.3 - p.neck.rotation.y) * k;
-  } else if (st === 'erupt') {
-    // Bursts straight up, maw to the sky, then folds forward over the hole.
-    const u = clamp(t / 0.32, 0, 1);
-    const e = ease3(u);
-    const v = ease3(clamp((t - 0.36) / 0.34, 0, 1));
-    sink = SINK_BURIED - 0.4 + (SINK_UP - SINK_BURIED + 0.4) * e + Math.sin(u * Math.PI) * 0.2;
-    pose = { b1: -1.55 * e + 0.25 * v, n1: -0.25 * e + 0.13 * v, head: -0.2 * e + 1.15 * v, jaw: 0.9 * Math.sin(clamp(t / 0.6, 0, 1) * Math.PI) + 0.16 * v };
-    snap(p, pose);
-    level(p);
-    return { rootY: sink, rootX: 0 };
-  } else if (st === 'dive') {
-    const u = ease3(clamp(t / DUR.dive, 0, 1));
-    sink = SINK_UP + (SINK_BURIED - 0.55 - SINK_UP) * u;
-    pose = { b1: -1.3 + 1.2 * u, n1: -0.12 + 0.4 * u, head: 0.95 + 0.2 * u, jaw: 0.16 - 0.12 * u };
-  } else if (st === 'slam') {
-    const u = ease3(clamp(t / 0.22, 0, 1));
-    const back = ease3(clamp((t - 0.4) / 0.25, 0, 1));
-    sink = SINK_UP;
-    const a = POSE.slamwind;
-    const b = POSE.slam;
-    const c = POSE.reared;
-    pose = {};
-    for (const key of ['b1', 'n1', 'head', 'jaw']) pose[key] = a[key] + (b[key] - a[key]) * u + (c[key] - b[key]) * back;
-    snap(p, pose);
-    level(p);
-    p.front.rotation.y = 0;
-    return { rootY: sink, rootX: 0 };
-  } else {
-    sink = SINK_UP;
-    pose = { ...(POSE[st] || POSE.reared) };
-    const wk = WIND.has(st) ? clamp(t / 0.3, 0, 1) : 1;
-    if (st === 'reared') {
-      pose.b1 += Math.sin(t * 1.4) * 0.05;
-      pose.head += Math.sin(t * 1.9) * 0.06;
-      pose.jaw += (Math.sin(t * 2.3) * 0.5 + 0.5) * 0.12;
-    }
-    if (WIND.has(st)) {
-      // Wind-ups tremble and the hide heats with warning.
-      pose.b1 += Math.sin(t * 34) * 0.025 * wk;
-      const hot = 0.15 + Math.sin(t * 22) * 0.08;
-      m.model.mat.emissive.setRGB(hot, hot * 0.6, 0.02);
-    }
-    if (st === 'spew') pose.head += Math.sin(t * 30) * 0.03;
-    const coil = st === 'sweepwind' ? -0.95 : st === 'sweep' ? 1.0 : Math.sin(t * 1.1) * 0.1;
-    p.front.rotation.y += (coil - p.front.rotation.y) * (st === 'sweep' ? Math.min(1, dt * 13) : k);
-    p.neck.rotation.y += ((st === 'sweep' ? 0.35 : st === 'sweepwind' ? -0.3 : 0) - p.neck.rotation.y) * k;
-  }
-
-  p.front.rotation.x += (pose.b1 - p.front.rotation.x) * k;
-  p.neck.rotation.x += (pose.n1 - p.neck.rotation.x) * k;
-  p.head.rotation.x += (pose.head - p.head.rotation.x) * k;
-  p.jaw.rotation.x += (pose.jaw - p.jaw.rotation.x) * Math.min(1, dt * 14);
-  level(p);
-  m._sink = typeof m._sink === 'number' ? m._sink + (sink - m._sink) * Math.min(1, dt * 7) : sink;
-  return { rootY: m._sink, rootX: 0 };
-}
-
-/**
- * The segment behind the reared front carries on down into the hole at the same
- * slope; the one after it bends back level, so the rest of the body runs flat
- * under the dune.
- */
-function level(p) {
-  p.back[0].rotation.x = 0;
-  p.back[1].rotation.x = -p.front.rotation.x * 0.9;
-}
-
-function snap(p, pose) {
-  p.front.rotation.x = pose.b1;
-  p.neck.rotation.x = pose.n1;
-  p.head.rotation.x = pose.head;
-  p.jaw.rotation.x = pose.jaw;
-}
-
-export function dead(m, dt, c) {
-  const { u, ease, side, bs, dissolve } = c;
-  const o = m.obj;
-  const p = m.model.parts;
-  // Topples forward out of its stance and slumps across the sand.
-  const k = ease(clamp(u / 0.5, 0, 1));
-  o.rotation.set(0, m.yaw, side * 0.25 * k);
-  o.position.set(m.x, m.y, m.z);
-  p.front.rotation.x += (0.05 - p.front.rotation.x) * k * 0.2;
-  p.neck.rotation.x += (0.15 - p.neck.rotation.x) * k * 0.2;
-  p.head.rotation.x += (0.35 - p.head.rotation.x) * k * 0.2;
-  p.jaw.rotation.x = 0.6 * k;
-  level(p);
-  p.back.forEach((seg, i) => {
-    seg.rotation.y = side * 0.18 * k * Math.sin(i);
-  });
-  m.model.root.position.y = SINK_UP + (-0.75 - SINK_UP) * k;
-  const k2 = dissolve(1.05, 0.6, FX.death, 4);
-  o.scale.setScalar(bs * (1 - k2 * k2));
-  void dt;
 }

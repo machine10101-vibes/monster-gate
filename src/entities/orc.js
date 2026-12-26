@@ -548,6 +548,44 @@ function paintHead({ ears = true, hair = true, paint = true, hoop = true, fel = 
   return H;
 }
 
+/**
+ * A finished head taken apart, so that he can open his mouth and turn his ears: the jaw, with the tusks and the lower teeth
+ * that stand in it, and each ear with what hangs from it. Returns [name, piece, pivot in units from the neck] of each.
+ */
+function openFace(H) {
+  const hy = (y) => y + HY;
+  const lip = Math.round(hy(5) * K);
+  const hinge = HZ - 1;
+  const skin = new Set([...SKIN_NOW, 0x7c5140, 0x95654f]);
+  const ivory = new Set([...IVORY, ...BRASS]);
+  const jaw = like(H);
+  const ears = [like(H), like(H)];
+  for (let z = 0; z < H.sz; z++)
+    for (let y = 0; y < H.sy; y++)
+      for (let x = 0; x < H.sx; x++) {
+        if (!H.has(x, y, z)) continue;
+        const [ox, uy, uz] = [(x + 0.5) / K - HX, (y + 0.5) / K - HY, (z + 0.5) / K];
+        const far = Math.abs(ox);
+        const c = H.get(x, y, z) & 0xffffff;
+        const tusk = far > 4.3 && far < 9.4 && uz > HZ + 5.4 && uy < 11 && ivory.has(c);
+        const ear = far > 7.2 && uy > 8.2 && uz > HZ - 2.5 && uz < HZ + 0.5 && (skin.has(c) || (uy < 12 && far > 7.6 && ivory.has(c)));
+        const into = tusk || (uz > hinge && (y < lip || (y === lip && far < 4.4 && c === IVORY[1]))) ? jaw : ear ? ears[ox < 0 ? 0 : 1] : null;
+        if (!into) continue;
+        into.set(x, y, z, H.get(x, y, z));
+        H.clear(x, y, z);
+      }
+  // Behind the lips it is dark, with a tongue lying in it.
+  for (let z = 0; z < H.sz; z++)
+    for (let x = 0; x < H.sx; x++) {
+      const far = Math.abs((x + 0.5) / K - HX);
+      const uz = (z + 0.5) / K;
+      if (far < 5.4 && uz > hinge && H.has(x, lip, z)) H.set(x, lip, z, MOUTH);
+      if (far < 5.2 && jaw.has(x, lip - 1, z) && jaw.has(x, lip - 1, z + 1)) jaw.set(x, lip - 1, z, far < 2.6 && uz > hinge + 1 ? 0x6a2320 : MOUTH);
+      if (far < 5.4 && uz > hinge - 1 && uz < hinge + 0.2) for (let y = vx(hy(1)); y < lip; y++) if (H.has(x, y, z)) H.set(x, y, z, MOUTH);
+    }
+  return [['chin', jaw, [0, 5.4, -1]], ['earL', ears[0], [-7, 10.4, -1.2]], ['earR', ears[1], [7, 10.4, -1.2]]];
+}
+
 /* -------------------------------- arms -------------------------------- */
 const ARM = { x: 16, y: 29, z: 16, elbow: 16 };
 
@@ -1090,6 +1128,8 @@ function paintLockArm(side) {
 function paintLockLeg(side, seed) {
   const L = bareLeg(newModel(32, 36, 42));
   const { x: CX, z: CZ } = LEG;
+  // Dark breeches under the robe, down to the wraps.
+  for (let y = Math.round(11.4 * K); y < L.sy; y++) for (let z = 0; z < L.sz; z++) for (let x = 0; x < L.sx; x++) if (L.has(x, y, z)) L.set(x, y, z, robeC(x, y, z, 0.8));
   wrap(L, 3, 11.4, 0.9, (x, y, z) => {
     if (z > (CZ + 6.4) * K) return null;
     const band = Math.floor(((y + 0.5) / K + ((x + 0.5) / K) * 0.45) / 1.3) % 2;
@@ -1233,9 +1273,9 @@ export const GRIP = {
 
 /** What each orc is painted from: its skin, its parts, and what its right fist holds. */
 const KINDS = {
-  scout: { skin: SKIN, torso: paintTorso, head: () => paintHead(), skirt: [paintSkirt, KY, KZ], arm: paintArm, leg: paintLeg, hand: ['scoutHand', paintBlade, BLADE, GRIP.scout] },
-  warrior: { skin: SKIN_WAR, torso: paintWarTorso, head: paintWarHead, skirt: [paintWarSkirt, KY, KZ], arm: paintWarArm, leg: paintWarLeg, hand: ['orcHand', paintAxe, AXE, GRIP.warrior] },
-  warlock: { skin: SKIN_LOCK, torso: paintLockTorso, head: paintLockHead, skirt: [paintRobe, RKY, RKZ], arm: paintLockArm, leg: paintLockLeg, hand: ['orcHand', paintStaff, STAFF, GRIP.warlock], orb: true },
+  scout: { skin: SKIN, face: true, torso: paintTorso, head: () => paintHead(), skirt: [paintSkirt, KY, KZ], arm: paintArm, leg: paintLeg, hand: ['scoutHand', paintBlade, BLADE, GRIP.scout] },
+  warrior: { skin: SKIN_WAR, face: true, torso: paintWarTorso, head: paintWarHead, skirt: [paintWarSkirt, KY, KZ], arm: paintWarArm, leg: paintWarLeg, hand: ['orcHand', paintAxe, AXE, GRIP.warrior] },
+  warlock: { skin: SKIN_LOCK, face: true, torso: paintLockTorso, head: paintLockHead, skirt: [paintRobe, RKY, RKZ], arm: paintLockArm, leg: paintLockLeg, hand: ['orcHand', paintStaff, STAFF, GRIP.warlock], orb: true },
 };
 const TEMPLATES = {};
 
@@ -1267,7 +1307,17 @@ function assemble(o) {
   const headG = new THREE.Group();
   headG.name = 'head';
   headG.position.set(0, 23.4 * U, 1.6 * U);
-  headG.add(mesh(o.head(), HX, o.headPivot ?? HY, HZ, mat));
+  const headM = o.head();
+  // The orcs' own mouths and ears move.
+  for (const [name, piece, [x, y, z]] of o.face ? openFace(headM) : []) {
+    if (!piece.data.some((v) => v)) continue;
+    const g = new THREE.Group();
+    g.name = name;
+    g.position.set(x * U, y * U, z * U);
+    g.add(mesh(piece, HX + x, HY + y, HZ + z, mat));
+    headG.add(g);
+  }
+  headG.add(mesh(headM, HX, o.headPivot ?? HY, HZ, mat));
   upper.add(headG);
 
   const cloth = new THREE.Group();
@@ -1368,6 +1418,8 @@ function rigged(kind, src = template(kind)) {
       // The one-handed blades (the scouts' one, the rogue's two), turned at the wrist as they are swung.
       blades: [named.elbowR, named.elbowL].map((e) => e.getObjectByName('scoutHand') || e.getObjectByName('dagger')).filter(Boolean),
       orb: named.castOrb || null,
+      chin: named.chin || null,
+      ears: [named.earL, named.earR].filter(Boolean),
       ...(named.gun ? { gun: named.gun, muzzle: named.muzzle } : {}),
     },
   };

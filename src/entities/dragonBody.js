@@ -4,8 +4,9 @@ import { drapeWing, hangWings } from './dragonSail.js';
 import { settleDragon, standDragon } from './dragonMoves.js';
 
 /**
- * The skeleton the great dragons share: the Darksycle Dragon and Volcanum, each of whom brings his own carved pieces and
- * the measure of his bones (`frame`: src/entities/darksycleForm.js, src/entities/volcanumForm.js). A back in two parts, a
+ * The skeleton the great dragons share: the Darksycle Dragon, Volcanum and the Giant Budge Dragon, each of whom brings
+ * his own carved pieces and the measure of his bones (`frame`: src/entities/darksycleForm.js, src/entities/volcanumForm.js,
+ * src/entities/giantBudgeForm.js). A back in two parts, a
  * neck of five bones, a tail of eight, four legs of four and two wings of three with skin drawn between their fingers
  * (src/entities/dragonSail.js). How it moves is in src/entities/dragonMoves.js.
  *
@@ -112,8 +113,9 @@ export function buildDragon({ form: { geos }, frame, ways, hide, sail, flue = []
   const parts = {
     body, bodyG, chest, ribs, neck: necks[0], necks, head, jaw, legs, knees, hocks, paws, tail, wing,
     wings: wing.map((w) => w.shoulder), wingsOuter: wing.map((w) => w.elbow), wingJoints: wing.map((w) => [w.elbow, w.wrist]),
-    // Turned by his signature attack (src/entities/bossSpecialPoses.js): how far his front feet are off the ground.
-    reared: new THREE.Object3D(), glowMats: [lit, ...flues, ...(hem ? [hem] : [])], flue: flues, hem, mats: [mat, sail],
+    // Turned by his signature attack (src/entities/bossSpecialPoses.js): how far his front feet are off the ground, and
+    // how far all four are flung out from him.
+    reared: new THREE.Object3D(), splay: new THREE.Object3D(), glowMats: [lit, ...flues, ...(hem ? [hem] : [])], flue: flues, hem, mats: [mat, sail],
   };
   const model = { root, mat, parts, kin: { frame, ways }, settle: settleDragon };
   standDragon(model);

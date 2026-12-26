@@ -127,11 +127,10 @@ function strikersOf(m) {
   }
   for (const l of listOf(p.fore)) add(l.l, 'claw');
   for (const c of listOf(p.claws)) add(c.f || (c.isObject3D ? c : null), 'claw');
-  if ((m.type === 'darksycledragon' || m.type === 'volcanum') && p.knees) for (const k of (p.paws || p.knees).slice(0, 2)) add(k, 'claw');
+  if (m.model.kin && p.knees) for (const k of (p.paws || p.knees).slice(0, 2)) add(k, 'claw');
   if (p.sting) add(p.sting, 'tail');
   else if (Array.isArray(p.tail) && p.tail.length > 1) add(p.tail[p.tail.length - 1], 'tail');
   if (p.fluke) add(p.fluke, 'tail');
-  if (m.type === 'sandworm') add(p.head, 'claw');
   return out;
 }
 
@@ -443,7 +442,7 @@ export function tickStrike(m, dt) {
       b.ground = true;
       breakGround(g, low.now.x, m.y, low.now.z, clamp(bs * 0.75, 0.6, 3), soilOf(m.type));
     }
-    if (!b.ground && !LIGHT.test(act) && !m.running && !(b.lunge > 4) && fast && s > -0.05 && s < Math.min(b.strike, 0.42) && fast.kind !== 'tail' && fast.now.y - m.y < 0.1 * tall && fast.was.y > fast.now.y - 1e-3 && fast.pace > 1.2) {
+    if (!b.ground && !(LIGHT.test(act) && !m.model.fighter) && !m.running && !(b.lunge > 4) && fast && s > -0.05 && s < Math.min(b.strike, 0.42) && fast.kind !== 'tail' && fast.now.y - m.y < 0.1 * tall && fast.was.y > fast.now.y - 1e-3 && fast.pace > 1.2) {
       b.ground = true;
       const heavy = clamp(bs * (fast.kind === 'blade' ? 0.62 : 0.5) - 0.12, 0.3, 2.6);
       breakGround(g, fast.now.x, m.y, fast.now.z, heavy, soilOf(m.type));

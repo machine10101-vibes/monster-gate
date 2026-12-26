@@ -1,10 +1,10 @@
 /**
- * The Darksycle Dragon (or, with TYPE=volcanum, Volcanum) in a studio: stills from a few sides, and moving pictures of each thing it does. The game's own
+ * The Darksycle Dragon (or, with TYPE=volcanum or giantbudgedragon, one of the others) in a studio: stills from a few sides, and moving pictures of each thing it does. The game's own
  * monster runs its own animation; only the ground, the light and the camera are the studio's.
  *
  *   node agent-logs/darksycle-dragon/studio.mjs [out-dir]
  *
- * SHOTS=hero,side,back,face,orc,walk,chase,turn,idle,flight,bite,lash,slam,breath,roar,special,hurt,death picks some of them. ROOT shoots
+ * SHOTS=hero,side,back,face,orc,walk,chase,turn,idle,flight,bite,lash,slam,breath,roar,special,sweep,gust,quake,hurt,death picks some of them. ROOT shoots
  * another checkout, SIZE is a picture's width, FPS the frames a second of the moving ones (each lands in a folder of its
  * own as numbered pictures; ffmpeg makes them a film), WIDE how much more than usual the camera takes in.
  */
@@ -37,6 +37,7 @@ try {
     const THREE = await import(three);
     const { Monster } = await import('/src/entities/monsters.js');
     const { noteBlow, strokeOf } = await import('/src/entities/blow.js');
+    const { GIANT_BUDGE_SKILLS } = await import('/src/data/giantBudge.js');
     const canvas = document.createElement('canvas');
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
     renderer.toneMapping = THREE.AgXToneMapping;
@@ -146,6 +147,12 @@ try {
       m.state = st === 'attack' ? 'windup' : st;
       if (m.told !== st) { m.told = st; if (st === 'attack') m.stateN++; noteBlow(m, st, 0); if (was !== m.state) m.t = 0; }
     };
+    /** One of the Giant Budge Dragon's own attacks, as World 1 says it. */
+    const own = (skill) => (m, s) => {
+      const { wind, strike } = GIANT_BUDGE_SKILLS[skill];
+      const st = s < 0.5 ? 'chase' : s < 0.5 + wind ? `${skill}wind` : s < 0.5 + wind + strike ? skill : s < 1.1 + wind + strike ? 'recover' : 'chase';
+      if (m.told !== st) { m.told = st; m.applyServerAnimState(st); }
+    };
     const fly = (m, s, dt) => {
       const was = m.state;
       m.state = s < 0.7 ? 'chase' : s < 1.6 ? 'ascend' : s < 4.4 ? 'air' : s < 5 ? 'descend' : 'recover';
@@ -169,11 +176,15 @@ try {
       slam: [2.6, blow(2), [[0, 3.2, 0], 5.8, 0.9, 0.14]],
       // His signature attack, as World 1 says it: wound up, struck, over.
       special: [4, (m, s) => {
-        const its = TYPE === 'volcanum' ? 'lavaspouts' : 'crystalcage';
-        const st = s < 0.4 ? 'chase' : s < 1.6 ? `${its}wind` : s < 3.2 ? its : 'recover';
+        const its = { volcanum: 'lavaspouts', giantbudgedragon: 'bellyflop' }[TYPE] || 'crystalcage';
+        const st = s < 0.4 ? 'chase' : s < (its === 'bellyflop' ? 1.5 : 1.6) ? `${its}wind` : s < 3.2 ? its : 'recover';
         m.serverSp = [0, 0, 0, 0, 7, 1];
         if (m.told !== st) { m.told = st; m.applyServerAnimState(st); }
       }, [[0, 3, 0], 5.8, 0.9, 0.14]],
+      // The Giant Budge Dragon's own: her tail swept right round, the wind of her wings, and all of her weight.
+      sweep: [2.6, own('sweep'), [[0, 2.7, 0], 6.2, 0.9, 0.36]],
+      gust: [2.8, own('gust'), [[0, 3.2, 0], 5.8, 0.9, 0.14]],
+      quake: [3, own('slam'), [[0, 3.2, 0], 5.8, 0.9, 0.14]],
       // Volcanum's own: the fire he pours out when no World 1 drives him, and what he does when he first sees a hunter.
       breath: [3.6, (m, s) => {
         const was = m.state;

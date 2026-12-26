@@ -18,7 +18,7 @@ const BITERS = new Set(['wraith', 'budgedragon', 'lavabudgedragon', 'darkelfscou
  * (strokeOf in src/entities/blow.js); the body is shown that much ahead, so that it bites as the blow lands.
  */
 /** The same for those with a single stroke that take longer to bring it down than most. */
-const LEADS = { wraith: 0, demonknight: 0.05, holyknight: 0.05, keepwarden: 0.05, darkdwarfcannoneer: 0, darkdwarfhunter: 0 };
+const LEADS = { wraith: 0, orcwarlock: 0, demonknight: 0.05, holyknight: 0.05, keepwarden: 0.05, darkdwarfcannoneer: 0, darkdwarfhunter: 0 };
 
 const O = ['windO', 'strikeO'];
 const S = ['windS', 'strikeS'];
@@ -28,14 +28,20 @@ const BITE = ['bitewind', 'bite', 0.1];
 /** How the lesser creatures of the Starfall Orrery and Castle Sangrave go about it (src/data/grandBosses.js GRAND_MOBS). */
 const HOW = { side: [S, L, O], overhead: [O, S], four: [POUNCE, BITE], many: [BITE, POUNCE] };
 const GRAND = Object.fromEntries(Object.entries(GRAND_MOBS).filter(([, g]) => !g.thrower).map(([type, g]) => [type, HOW[g.stroke] || HOW[g.rig]]));
+/** One that keeps the blow's own time through every stroke of it (src/entities/fighterMoves.js). */
+const TIMED = ['windup', 'bite', 0];
+/** The dragons read the blow for themselves (src/entities/dragonBlow.js). */
+const DRAGON = [['windup', 'windup', 0], ['windup', 'windup', 0], ['windup', 'windup', 0]];
 const STROKES = {
+  orcscout: [TIMED, TIMED, TIMED], orcwarrior: [TIMED, TIMED],
   pirate: [O, S, L], corsair: [S, L, O], firstmate: [O, S], cursedpirate: [['windC', 'strikeC1'], ['windG', 'strikeG']], drownedpirate: [['windG', 'strikeG'], ['windC', 'strikeC1']],
   // The beasts: jaws, claws and the whole weight of them, each as it hunts.
-  darksycledragon: [['windup', 'windup', 0], ['windup', 'windup', 0], ['windup', 'windup', 0]], volcanum: [['windup', 'windup', 0], ['windup', 'windup', 0], ['windup', 'windup', 0]],
+  darksycledragon: DRAGON, volcanum: DRAGON, budgedragon: [TIMED, TIMED, TIMED],
   trex: [['bitewind', 'bite', 0.13], ['stompwind', 'stomp', 0.14], ['tailwind', 'tail', 0.26]],
-  timberwolf: [['snapwind', 'snap', 0.1], ['lungewind', 'lunge', 0.24]], giantsnowwolf: [['snapwind', 'snap', 0.1], ['lungewind', 'lunge', 0.24]],
-  oasiscroc: [['bitewind', 'bite', 0.12], ['lungewind', 'lunge', 0.24]], sandworm: [['slamwind', 'slam', 0.2], ['sweepwind', 'sweep', 0.16]],
-  scorpion: [['stingwind', 'sting', 0.14], ['windup', 'snap', 0.12]], tiger: [['swipewind', 'swipe1', 0.08], ['windup', 'leap', 0.32], ['swipewind', 'swipe3', 0.36]],
+  timberwolf: [['snapwind', 'snap', 0.1], ['lungewind', 'lunge', 0.24], ['snapwind', 'snap', 0.12]], giantsnowwolf: [['snapwind', 'snap', 0.1], ['lungewind', 'lunge', 0.24]],
+  grizzly: [['maulwind', 'maul', 0.13], ['maulwind', 'maul', 0.12], ['maulwind', 'maul', 0.1]],
+  oasiscroc: [['bitewind', 'bite', 0.12], ['lungewind', 'lunge', 0.2], ['bitewind', 'bite', 0.12]], sandworm: [['bitewind', 'bite', 0.12], ['slamwind', 'slam', 0.2], ['sweepwind', 'sweep', 0.16]],
+  scorpion: [['stingwind', 'sting', 0.12], ['windup', 'snap', 0.1], ['windup', 'snap', 0.12]], tiger: [['swipewind', 'swipe1', 0.08], ['windup', 'leap', 0.32], ['swipewind', 'swipe3', 0.36]],
   raptor: [['bitewind', 'bite', 0.09], ['windup', 'leap', 0.26]], bogling: [['bitewind', 'bite', 0.1], ['slamwind', 'slam', 0.18]],
   gloamhound: [['pouncewind', 'pounce', 0.28], ['bitewind', 'bite', 0.1]], sickleraptor: [['pouncewind', 'pounce', 0.2]],
   darkelfblade: [S, L, O], shadowguard: [O, S], darkdwarfaxe: [S, O], slagmaster: [O, S], cyclopsbrute: [S, O], herdmaster: [O, S], cinderthrall: [S, O], furnacewarden: [O, S], hellbrute: [S, O], chainwarden: [O, S], tombjackal: [S, L, O],
