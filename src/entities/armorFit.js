@@ -218,6 +218,16 @@ const LEG_BARE = new Fit({
   inner: { at: 3, k: [[0, 0.94], [5, 0.84], [10, 0.96], [15, 0.86], [19, 0.98], [22, 1.14], [25, 1.44], [28, 1.52], [29.5, 1.38], [31, 1], [35, 0.5]] },
 });
 
+/** The same leg under a robe, which hides the round of the thigh: held in, so the cloth hangs clear of it. */
+const LEG_ROBED = new Fit({
+  ...LEG_SHAPE,
+  hw: 3.5, hd: 3.5, proud: [[4, 1], [6, 0.6]],
+  out: [[0, 0.96], [3.5, 0.92], [5, 0.78], [8, 0.9], [10.5, 0.97], [13.5, 0.82], [15.5, 0.82], [19, 0.93], [21, 0.9], [23, 0.84], [28, 0.8], [30.5, 0.6], [32, 0.4], [35, 0.3]],
+  front: [[0, 1], [3.5, 0.96], [5.5, 0.8], [9, 0.88], [13, 0.86], [15.5, 0.97], [17.5, 0.94], [20, 0.94], [22.5, 0.86], [28, 0.8], [30.5, 0.6], [33, 0.35], [35, 0.3]],
+  back: [[0, 0.97], [3.5, 0.9], [5, 0.74], [8, 1], [10.5, 1.14], [13, 0.92], [15, 0.78], [18, 0.9], [22.5, 0.95], [28, 0.95], [31, 0.7], [33, 0.4], [35, 0.3]],
+  inner: { at: 3, k: [[0, 0.94], [5, 0.84], [10, 0.96], [15, 0.86], [19, 0.98], [22, 1.14], [25, 1.44], [28, 1.52], [29.5, 1.38], [31, 1], [35, 0.5]] },
+});
+
 /** Helm: in to the skull at the sides, a rounded back, the brow and the crown domed, the jaw drawn in. Rows from the chin. */
 const HEAD = new Fit({
   cx: 10, cz: 10, hw: 7, hd: 7, p: 2.5, rows: [-6, 30, 12],
@@ -489,11 +499,11 @@ export function fitArm(A, before, B, side, map, bareHand, plain = false) {
   }, { flip: side < 0 });
 }
 
-export function fitLeg(L, before, B, side, map, bare = false) {
+export function fitLeg(L, before, B, side, map, bare = '') {
   tieLoose(L, before);
   const E = fineArmor(L, changed(L, before));
   const row = rowMap(map);
-  return layOut(`leg ${side}${bare ? ' bare' : ''}`, bare ? LEG_BARE : LEG, B, E, (q, w) => {
+  return layOut(`leg ${side} ${bare}`, { cloth: LEG_BARE, robe: LEG_ROBED }[bare] ?? LEG, B, E, (q, w) => {
     w[0] = q[0];
     w[1] = row(q[1]);
     w[2] = q[2];
@@ -638,9 +648,11 @@ export function fitCasque(group) {
 /**
  * Close a joint. The piece above a joint row gets a rounded end below it, and the piece below one above it, both drawn
  * from the ring of armour at the joint, so a bent knee or elbow shows a round joint and not two square ends.
- * `slim` thins the lower one, for a wrist that goes into a bare fist. `R` is the whole limb; the piece keeps rows y0..y1 and is given caps at those of its ends that `caps` names.
+ * `slim` thins the lower one, for a wrist that goes into a bare fist. `R` is the whole limb; the piece keeps rows y0..y1
+ * and is given caps at those of its ends that `caps` names. `hand` is the limb with its bare hand sculpted (`M`) and the
+ * wrist's row (`y`).
  */
-export function limbPiece(R, y0, y1, caps, axis, slim = 1) {
+export function limbPiece(R, y0, y1, caps, axis, slim = 1, hand = null) {
   const { sx, sy, sz, data } = R;
   const P = new VoxelModel(sx, sy, sz);
   const lay = sx;
@@ -651,6 +663,9 @@ export function limbPiece(R, y0, y1, caps, axis, slim = 1) {
     // Sampled from the piece's own last row, so a joint shows what the armour there is made of.
     const from = end === 'top' ? y1 - 1 : y0;
     const dir = end === 'top' ? 1 : -1;
+    // At the wrist it lies well inside the hand, whose surface is not the block's.
+    const wrist = hand && (end === 'top' ? y1 : y0) === hand.y;
+    const over = wrist ? hand.M.data : data;
     for (let k = 1; k <= REACH; k++) {
       const y = from + dir * k;
       if (y < 0 || y >= sy) break;
@@ -665,7 +680,8 @@ export function limbPiece(R, y0, y1, caps, axis, slim = 1) {
           if (!v || v & GLOW) continue;
           // Only where the neighbour covers it while the limb is straight: a wide cuff does not come out through the fist.
           const i = x + lay * (y + sy * z);
-          if (!(data[i] && x > 0 && x < sx - 1 && z > 0 && z < sz - 1 && data[i - 1] && data[i + 1] && data[i - lay * sy] && data[i + lay * sy])) continue;
+          if (!(over[i] && x > 0 && x < sx - 1 && z > 0 && z < sz - 1 && over[i - 1] && over[i + 1] && over[i - lay * sy] && over[i + lay * sy])) continue;
+          if (wrist && !(x > 1 && x < sx - 2 && z > 1 && z < sz - 2 && over[i - 2] && over[i + 2] && over[i - 2 * lay * sy] && over[i + 2 * lay * sy] && over[i + 1 + lay * sy] && over[i + 1 - lay * sy] && over[i - 1 + lay * sy] && over[i - 1 - lay * sy])) continue;
           P.data[x + lay * (y + sy * z)] = v;
         }
     }

@@ -1,4 +1,5 @@
 import { VoxelModel, hash3, jitter, shade } from '../engine/voxel.js';
+import { GEAR_BIT } from './gearDetail.js';
 
 /**
  * The "real" Hunter body: human proportions (a smaller head, long legs, arms
@@ -147,7 +148,10 @@ export function realTorso(T, ty, c, seed, armored, block = false) {
         if (y < 1 && seat) T.set(x, ty(y), z, shade(J(c.pants, x, y, z, seed, 0.07), (y + z) % 3 === 0 ? 0.91 : 1));
         else if (y < 0) {
           // The hem: split at the front, ragged along its edge.
-          if (z > 9 && Math.abs(x + 0.5 - 13) < (mage ? 1 + -y * 0.25 : 1)) continue;
+          const split = z > 9 && Math.abs(x + 0.5 - 13) < (mage ? 1 + -y * 0.25 : 1);
+          // A robe is worn over another: where it parts, the one under it shows a step back.
+          if (split && block && mage && z < 12) T.set(x, ty(y), z, shade(cloth(x, y, z), 0.6));
+          if (split) continue;
           if (y === hem && !block && hash3(x, 1, z, seed + 31) > 0.55) continue;
           T.set(x, ty(y), z, shade(cloth(x, y, z), 0.86));
         } else T.set(x, ty(y), z, cloth(x, y, z));
@@ -250,7 +254,7 @@ export function realTorso(T, ty, c, seed, armored, block = false) {
         }
       }
     }
-    for (let dy = -2; dy <= 2; dy++)
+    if (!block) for (let dy = -2; dy <= 2; dy++)
       for (let dx = -2; dx <= 1; dx++) {
         const d = Math.abs(dx + 0.5) + Math.abs(dy);
         if (d > 2.6) continue;
@@ -274,7 +278,7 @@ export function realTorso(T, ty, c, seed, armored, block = false) {
     for (let z = 2; z < 16; z++)
       for (let x = 3; x < 23; x++) {
         if (!inside(x, z, hw, hd)) continue;
-        if (y < 17 && T.has(x, ty(y), z)) continue;
+        if (y < 17 && (T.has(x, ty(y), z) || (block && Math.abs(z + 0.5 - 9) < 4))) continue;
         T.set(x, ty(y), z, shade(J(cowl, x, y, z, seed, 0.08), (y + ((x + z) >> 1)) % 3 === 0 ? 0.84 : 1));
       }
   }
@@ -282,6 +286,50 @@ export function realTorso(T, ty, c, seed, armored, block = false) {
   if (!folk) for (let y = 13; y < 16; y++) for (let x = 13 - (y - 12); x < 13 + (y - 12); x++) T.set(x, ty(y), 13, shade(J(cowl, x, y, 13, seed, 0.08), y === 13 ? 0.85 : 1));
   for (let y = 19; y < 25; y++)
     for (let z = 6; z < 12; z++) for (let x = 10; x < 16; x++) if (inside(x, z, 2.6, 2.6)) T.set(x, ty(y), z, shade(J(c.skin, x, y, z, seed + 1, 0.05), 0.88));
+  return cowl;
+}
+
+/**
+ * What is too fine for the block the trunk is painted as, drawn on the fitted trunk `R` (two voxels to one, body row 0
+ * at `oy`): the cowl's top edge turned over in a level roll round the neck, and a warrior's diamond plate.
+ */
+export function trimTorso(R, oy, c, cowl, seed, armored) {
+  const at = (x, y, z) => (R.inside(x, y, z) ? R.data[R.idx(x, y, z)] : 0);
+  if (c.kit !== 'folk') {
+    // The neck, measured above the cowl.
+    const up = (oy + 22) * 2;
+    let [rx, front, back] = [0, 0, 0];
+    for (let x = 0; x < R.sx; x++) if (at(x, up, 18)) rx = Math.max(rx, Math.abs(x + 0.5 - 26));
+    for (let z = 0; z < R.sz; z++) if (at(26, up, z)) { front = Math.max(front, z + 0.5 - 18); back = Math.max(back, 18 - z - 0.5); }
+    if (rx && front && back) {
+      const y0 = (oy + 19) * 2;
+      const roll = [2.3, 2.6, 2.3, 1.5];
+      for (let y = y0; y < up; y++)
+        for (let z = 0; z < R.sz; z++)
+          for (let x = 0; x < R.sx; x++) {
+            const v = at(x, y, z);
+            if (v & GEAR_BIT) continue;
+            const dx = Math.abs(x + 0.5 - 26);
+            const dz = z + 0.5 - 18;
+            const wide = (k) => Math.hypot(dx / (rx + 0.5 + k), dz / ((dz > 0 ? front : back) + 0.5 + k)) <= 1;
+            const k = roll[y - y0];
+            if (wide(0)) { if (v && k === undefined) R.set(x, y, z, shade(J(c.skin, x >> 1, y >> 1, z >> 1, seed + 1, 0.05), 0.88)); }
+            else if (k !== undefined && wide(k)) R.set(x, y, z, shade(J(cowl, x >> 1, y >> 1, z >> 1, seed, 0.08), y - y0 === 2 ? 1.18 : 1));
+            else if (v && y > y0 + 1) R.data[R.idx(x, y, z)] = 0;
+          }
+    }
+  }
+  if (!armored && (c.kit || 'warrior') === 'warrior') {
+    const cy = (oy + 10) * 2 + 1;
+    let z0 = R.sz - 3;
+    while (z0 > 0 && !at(26, cy, z0)) z0--;
+    for (let dy = -5; dy <= 5; dy++)
+      for (let dx = -5; dx < 5; dx++) {
+        const d = Math.abs(dx + 0.5) + Math.abs(dy);
+        if (d > 5.6) continue;
+        for (let z = z0 - 2; z <= z0 + (d > 4.6 ? 1 : 2); z++) if (z > z0 || !at(26 + dx, cy + dy, z)) R.set(26 + dx, cy + dy, z, d > 2.6 ? J(c.metal, dx, dy, 1, seed, 0.05) : 0x25252b);
+      }
+  }
 }
 
 /** Arm: a plated shoulder, a short sleeve, bare skin at the elbow and a banded bracer down to the fist. */
