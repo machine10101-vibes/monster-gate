@@ -1,277 +1,281 @@
-import { VoxelModel, clamp, hash3 } from '../engine/voxel.js';
 import { vnoise } from '../data/denPlans.js';
-import { GLOW } from '../entities/piratePaint.js';
-import { both, carveForm, ell, hoop, lathe, path, slab, toneAt, vnoise as grain } from '../entities/giantForm.js';
-import { cast, castVoxels } from './denStone.js';
+import { AMBER, BARE, GILT, GLASS, GREEN, IRON, JOINT, LEAD, LINE, RUST, SEA, SKIN, TAU, TOLD, TRIM, VERDI, WEED, WET, along, apex, band, bell, both, clip, cross, crust, curve, cut, drift, glazing, go, gothic, gothicPath, hash3, lerp3, mix, moss, pair, pane, pick, roundAt, roundel, shade, shaft, shipLamp, starfish, strand, sub, taper, tuft, unit, weed } from './drownedKit.js';
+import { archRing, block, lash, loft, ngon, rect, rubble } from './dwarfKit.js';
+import { figure, kite, sword } from './furnish.js';
+import { anchor, coil, lobsterPot, mesh } from './quayKit.js';
 
 /**
- * The drowned church under Wreckers Strand and what the sea has carried into it, as voxel models: the piers, windows,
- * tombs, saints, bells and organ of the Sunken Belfry (src/world/bellwardenDen.js), and the boats, nets and anchors
- * that went down off the shore above. Shaped by seed alone. What grows on them is in src/world/seaProps.js.
+ * The drowned church under Wreckers Strand and what the sea has carried into it: the piers, windows, tombs, saints, bells
+ * and organ of the Sunken Belfry (src/world/bellwardenDen.js), and the boats, nets and anchors that went down off the shore
+ * above. Shaped by seed alone. What they share is in src/world/drownedKit.js, what grows on them in src/world/seaProps.js.
  */
-
-const lit = (c) => c | GLOW;
-const frac = (v) => v - Math.floor(v);
-
-/** Sea-worn ashlar, dark to light; barnacles; weed; bronze gone green; old iron; oak; rope and canvas; gilding. */
-const STONE = [0x1f2b2c, 0x36474a, 0x506564, 0x6d837d, 0x8fa299, 0xb6c3b4, 0xdce2d2];
-const BARNACLE = [0x9a917c, 0xc6bea8, 0xe8e0cc];
-const WEED = [0x1c3a22, 0x2f5a30, 0x4d7a36, 0x7a9c44];
-const VERDI = [0x14403a, 0x24685a, 0x3a907c, 0x5cb89e, 0x9ae0c6];
-const BRONZE = [0x3a2210, 0x6a4422, 0x9a6a34, 0xc8944c, 0xf0c478];
-const IRON = [0x181a1c, 0x2e3032, 0x4a4a4a, 0x6c6a66];
-const RUST = [0x4a2414, 0x7a3e20, 0xa65c30];
-const OAK = [0x1e1610, 0x34261a, 0x503a28, 0x6e5238, 0x8c6c4c];
-const ROPE = [0x4a3c26, 0x7a6442, 0xa88e62];
-const SAIL = [0x5a5648, 0x8a8470, 0xb4ad94, 0xd6d0b8];
-const GOLD = [0x5e3f10, 0x90661c, 0xc4922e, 0xeabb48, 0xffe594];
-const WAX = [0xa8a088, 0xd6d0b4, 0xf2ecd4];
-const LAMP = [0x1fae90, 0x46f0c0, 0xd4fff2].map(lit);
-const FLAME = [0xff9430, 0xffe6a8].map(lit);
-/** The church's glass, by what it is a picture of: the deep, the shallows, the sun, a coat, a shadow, a sail. */
-const GLASS = { deep: lit(0x1c50d8), blue: lit(0x3f8cff), green: lit(0x22d49a), gold: lit(0xffb63c), red: lit(0xf03a58), violet: lit(0x8a4cf0), pale: lit(0xdcfff4) };
-const LEAD = 0x141a1c;
-
-/** Stone the tide has stood in: weed at its foot, a crust of barnacles at `line`, green runs down it, pale where it is scoured. */
-function worn(q, seed, more = 0, line = -1e9) {
-  const n = grain(q.x * 0.2, q.y * 0.2, q.z * 0.2, seed);
-  const h = hash3(Math.floor(q.x), Math.floor(q.y), Math.floor(q.z), seed + 1);
-  const at = q.y - line + (n - 0.5) * 10;
-  if (at < 0 && h > 0.45) return WEED[h > 0.9 ? 2 : h > 0.68 ? 1 : 0];
-  if (at < 5 && h > 0.7) return BARNACLE[Math.floor(h * 97) % 3];
-  if (q.ny > 0.7 && n > 0.52) return WEED[h > 0.6 ? 2 : 1];
-  return toneAt(STONE, 0.46 + q.ny * 0.18 + q.nz * 0.05 - q.crease * 0.28 + (n - 0.5) * 0.34 + (h > 0.92 ? -0.12 : 0) + more);
-}
-/** Bronze under the sea: green all over, the metal itself where it has been struck or rubbed. */
-function verdigris(q, more = 0, bare = 0) {
-  const n = grain(q.x * 0.34, q.y * 0.34, q.z * 0.34, 61);
-  if (n + bare > 0.8) return toneAt(BRONZE, 0.56 + q.ny * 0.3 + more);
-  return toneAt(VERDI, 0.46 + q.ny * 0.28 + more - q.crease * 0.3 + (n - 0.4) * 0.5);
-}
-const oak = (q, seed, more = 0) => toneAt(OAK, 0.5 + q.ny * 0.24 - q.crease * 0.24 + (grain(q.x * 0.24, q.y * 0.8, q.z * 0.8, seed) - 0.5) * 0.5 + more);
-const iron = (q, more = 0) => (grain(q.x * 0.5, q.y * 0.5, q.z * 0.5, 67) > 0.58 ? toneAt(RUST, 0.4 + q.ny * 0.4 + more) : toneAt(IRON, 0.44 + q.ny * 0.4 + more));
-/** Paints the small tags the carved pieces share. */
-function common(q, seed) {
-  if (q.tag === 'lamp') return LAMP[q.ny > 0.2 ? 2 : q.ny > -0.4 ? 1 : 0];
-  if (q.tag === 'flame') return FLAME[q.ny > 0.3 ? 1 : 0];
-  if (q.tag === 'iron') return iron(q);
-  if (q.tag === 'bronze') return verdigris(q);
-  if (q.tag === 'gold') return toneAt(GOLD, 0.52 + q.ny * 0.36 - q.crease * 0.2 + (hash3(Math.floor(q.x), Math.floor(q.y), Math.floor(q.z), 71) - 0.5) * 0.2);
-  if (q.tag === 'rope') return toneAt(ROPE, 0.5 + q.ny * 0.24 + (frac((q.x + q.y + q.z) * 0.5) < 0.35 ? -0.3 : 0.1));
-  if (q.tag === 'wax') return toneAt(WAX, 0.6 + q.ny * 0.3);
-  if (q.tag === 'weed') return WEED[Math.floor(hash3(Math.floor(q.x), Math.floor(q.y), Math.floor(q.z), 73) * 3.4)];
-  if (q.tag === 'crust') return BARNACLE[Math.floor(hash3(Math.floor(q.x), Math.floor(q.y), Math.floor(q.z), 74) * 3)];
-  if (q.tag === 'oak') return oak(q, seed);
-  return 0;
-}
-
-/**
- * Masonry in voxels: which block a point of a wall lies in, and its colour, each block one tone, dark in the joints.
- * `y` up it, `u` along it; courses `h` high of blocks `w` long.
- */
-function ashlar(u, y, seed, { h = 6, w = 12, line = -99, more = 0 } = {}) {
-  const row = Math.floor(y / h);
-  const off = (row & 1) * (w / 2) + Math.floor(hash3(row, 1, 2, seed) * 3);
-  const col = Math.floor((u + off) / w);
-  const n = hash3(row, col, 3, seed);
-  if (y - row * h < 1 || u + off - col * w < 1) return STONE[1];
-  const c = hash3(Math.floor(u), Math.floor(y), 7, seed);
-  if (y < line + n * 5 && c > 0.5) return WEED[c > 0.86 ? 2 : c > 0.7 ? 1 : 0];
-  if (y < line + 7 && c > 0.8) return BARNACLE[Math.floor(c * 90) % 3];
-  // Green runs down from the joints.
-  if (vnoise(u * 0.24, y * 0.05, seed + 5) > 0.68 && c > 0.3) return WEED[c > 0.75 ? 1 : 0];
-  return toneAt(STONE, 0.42 + n * 0.26 + more);
-}
-/** Half the width of a pointed arch of half-width `R` at height `y` over its springing, struck from `k` times that radius; -1 above its point. */
-const pointed = (R, y, k = 1.7) => {
-  if (y <= 0) return R;
-  const r = R * k;
-  return y >= Math.sqrt(r * r - (r - R) ** 2) ? -1 : Math.sqrt(r * r - y * y) - (r - R);
-};
-const apex = (R, k = 1.7) => Math.sqrt((R * k) ** 2 - (R * k - R) ** 2);
 
 /* ------------------------------------------------------------ windows ------------------------------------------------------------ */
 
-/** What the lights of the windows tell of, eleven panes across: a bell, a fish, a ship, a crab, a star, an anchor. */
-const TALES = {
-  bell: ['.....g.....', '....ggg....', '...gGGgg...', '...gGGgg...', '...gGGgg...', '..ggGGggg..', '..ggGGggg..', '..ggggggg..', '.gggggggGg.', 'ggggggggggg', '....rrr....'],
-  fish: ['...........', '....bbb....', '..bbPPbb..b', '.bbPPPPbbbb', 'bkbPPPPPbb.', 'bbbPPPPPbb.', '.bbPPPPbbbb', '..bbPPbb..b', '....bbb....', '...........', '.g..g..g..g'],
-  ship: ['.....r.....', '.....krr...', '..PPPk.....', '.PPPPkPP...', '.PPPPkPPP..', 'PPPPPkPPPP.', 'PPPPPkPPPPP', '.....k.....', 'ggggggggggg', '.ggggggggg.', 'bbPbbPbbPbb'],
-  crab: ['rr.......rr', 'r.rr...rr.r', 'rrr.....rrr', '.r..r.r..r.', '..rrrrrrr..', '.rrPrrrPrr.', 'rrrrrrrrrrr', '.rrrrrrrrr.', 'r..rrrrr..r', '.rr.r.r.rr.', '...........'],
-  star: ['.....P.....', '.....P.....', '..g..P..g..', '...g.P.g...', '....PPP....', 'PPPPPPPPPPP', '....PPP....', '...g.P.g...', '..g..P..g..', '.....P.....', '.....P.....'],
-  anchor: ['....ggg....', '....g.g....', '....ggg....', '.....g.....', '..ggggggg..', '.....g.....', '.....g.....', 'g....g....g', 'gg...g...gg', '.ggg.g.ggg.', '...ggggg...'],
-};
-const PANE = { g: GLASS.gold, G: GLASS.pale, r: GLASS.red, b: GLASS.blue, P: GLASS.pale, k: LEAD };
-/** A light of glass: a border of set squares, tales in roundels, small diamonds between. (u, v) from the foot of its middle; half its width `R`. */
-function glass(u, v, R, tall, tales, seed) {
-  const side = R - Math.abs(u);
-  if (side < 1) return LEAD;
-  if (side < 3) return Math.floor(v / 3) & 1 ? GLASS.red : v % 3 < 1 ? LEAD : GLASS.gold;
-  if (side < 4) return LEAD;
-  const each = tall / tales.length;
-  const k = clamp(Math.floor(v / each), 0, tales.length - 1);
-  const dv = v - (k + 0.5) * each;
-  const r = Math.hypot(u, dv);
-  if (r < 7.6) {
-    const row = TALES[tales[k]][clamp(Math.floor(5.5 - dv), 0, 10)];
-    return PANE[row[clamp(Math.floor(u + 5.5), 0, 10)]] ?? (Math.floor(dv + u) & 3 ? GLASS.deep : GLASS.violet);
+/**
+ * A torn wall of laid stone, from x0 to x1 and z0 to z1: `edge(a, b)` is half the way through it between those two heights (0
+ * for none), `top(x)` how high it still stands, `trim` a convex outline its stones are cut to over `free`. With `back` it is
+ * seen from behind too.
+ */
+function laid(K, { x0, x1, h, z0, z1, row, long, edge, top, trim = null, free = () => 1e9, back = false, seed = 1 }) {
+  const n = Math.round(h / row);
+  const old = [K.stuff, K.grain];
+  K.of(SKIN.STONE, 'x');
+  for (let r = 0; r < n; r++) {
+    const [y0, y1] = [(r * h) / n, ((r + 1) * h) / n];
+    const w = edge(y0, y1);
+    for (const [a, b] of w > 0 ? [[x0, -w], [w, x1]] : [[x0, x1]]) {
+      const stones = [];
+      for (let x = a, k = 0; x < b - 1e-4; k++) {
+        let e = x + long * (k === 0 && r % 2 ? 0.55 : 0.76 + hash3(r, k + Math.round(a), seed, 861) * 0.48);
+        if (e > b - long * 0.42) e = b;
+        const m = (x + e) / 2;
+        let P = (y0 + y1) / 2 < top(m) ? [[x, y0], [e, y0], [e, y1], [x, y1]] : null;
+        if (P && trim && y1 > free(m)) P = clip(P, trim);
+        stones.push({ P, c: shade(mix(pick(SEA, r * 40 + k + Math.round(a), seed), 0x4f6d50, Math.max(0, 0.6 - y0 * 0.16)), 0.92), p: z1 + hash3(r, k, seed, 862) * 0.05 });
+        x = e;
+      }
+      stones.forEach(({ P, c, p }, k) => {
+        if (!P) return;
+        K.next();
+        const m = P.reduce((s, q) => [s[0] + q[0] / P.length, s[1] + q[1] / P.length], [0, 0]);
+        const rims = P.map(() => -1);
+        K.face(P.map(([x, y]) => [x, y, p]), [0, 0, 1], c, { rims });
+        if (back) K.face(P.map(([x, y]) => [x, y, z0]), [0, 0, -1], c, { rims });
+        P.forEach((u, i) => {
+          const v = P[(i + 1) % P.length];
+          const f = [(u[0] + v[0]) / 2 - m[0], (u[1] + v[1]) / 2 - m[1], 0];
+          // Its bed, and an end that has a neighbour, are never seen.
+          if (Math.abs(u[1] - y0) + Math.abs(v[1] - y0) < 1e-3 && r) return;
+          if (Math.abs(u[0] - v[0]) < 1e-3 && stones[k + Math.sign(f[0])]?.P) return;
+          if (Math.abs(u[1] - y1) + Math.abs(v[1] - y1) < 1e-3 && top(m[0]) > y1 + row && y1 < h - row && edge(y1, y1 + row) <= w + 0.3) return;
+          K.face([[...u, z0], [...v, z0], [...v, p], [...u, p]], f, shade(c, 1.04), { rims: [1, 0, 1, 0] });
+        });
+      });
+    }
   }
-  if (r < 8.6) return LEAD;
-  const a = Math.floor((u + v) / 4);
-  const b = Math.floor((u - v) / 4);
-  if ((u + v) % 4 === 0 || (((u - v) % 4) + 4) % 4 === 0) return LEAD;
-  const n = hash3(a, b, 3, seed);
-  return n > 0.8 ? GLASS.pale : n > 0.55 ? GLASS.green : n > 0.3 ? GLASS.blue : GLASS.deep;
+  [K.stuff, K.grain] = old;
 }
 
 /** Where a lancet's glass is, for the light that falls through it: [metres up, half its width]. */
 export const LANCET = { y: 5.4, half: 1.75 };
+
 /** Tall lancet windows in the wall of the nave, two lights under a pierced head, in a stepped and moulded reveal. Faces +z. */
 export function buildLancet(seed = 1) {
-  const S = 0.125;
-  const W = 48;
-  const H = 88;
-  const T = 9;
-  const M = new VoxelModel(W, H, T);
-  const names = Object.keys(TALES);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const u = x - W / 2 + 0.5;
-    const far = Math.abs(u);
-    const outer = pointed(21, y - 46, 1.6);
-    const mid = pointed(18, y - 46, 1.6);
-    const inner = pointed(15.4, y - 46, 1.6);
-    if (y < 8) {
-      // The sill, sloped to throw the wet off, on a row of small corbels.
-      if (y > 3 && far < 23) for (let z = 0; z < 12 - (8 - y) && z < T; z++) M.set(x, y, z, ashlar(x, y, seed, { h: 4, w: 10, line: 4 }));
-      else if (y <= 3 && far < 22 && Math.floor(x / 4) % 2 === 0) for (let z = 0; z < 4 + y; z++) M.set(x, y, z, STONE[2 + (y & 1)]);
-      continue;
-    }
-    if (far > outer) continue;
-    if (far > mid) {
-      const cut = y > 46 && Math.floor(Math.atan2(y - 46, u) * 14) % 2 === 0;
-      for (let z = 0; z < T - (cut ? 1 : 0); z++) M.set(x, y, z, y < 46 ? ashlar(z + x, y, seed, { h: 5, w: 40, line: 14, more: 0.1 }) : toneAt(STONE, cut ? 0.4 : 0.74));
-      continue;
-    }
-    if (far > inner) {
-      for (let z = 0; z < T - 3; z++) M.set(x, y, z, toneAt(STONE, (y % 13 === 0 ? 0.3 : 0.52) + (far > inner + 1.4 ? 0.12 : 0)));
-      continue;
-    }
-    // Two lights, each pointed, and a wheel of six in the head over them.
-    const w = far - 7.7;
-    const light = pointed(6.7, y - 40, 1.5);
-    const wheel = Math.hypot(u, y - 60);
-    const bar = (z1, c) => {
-      for (let z = 0; z < z1; z++) M.set(x, y, z, c);
-    };
-    if (y < 51 && Math.abs(w) < light) {
-      // A few of them broken out, dark behind.
-      const gone = vnoise(x * 0.2, y * 0.2, seed + 3) > 0.74;
-      const k = u < 0 ? 0 : 1;
-      if (y % 11 === 8) bar(3, IRON[2]);
-      else if (!gone) bar(2, glass(Math.floor(w), y - 8, 7, 36, [names[(seed * 2 + k) % 6], names[(seed * 2 + k + 3) % 6]], seed + k));
-      else bar(1, 0x0b1416);
-    } else if (wheel < 6.6) {
-      const a = Math.atan2(y - 60, u);
-      const spoke = Math.abs(Math.sin(a * 3)) < 0.2 && wheel > 2.4;
-      if (spoke) bar(4, STONE[4]);
-      else bar(2, wheel < 1.2 ? GLASS.pale : wheel < 2.6 ? GLASS.gold : wheel < 3.4 ? LEAD : Math.floor(a * 3 / Math.PI + 9) & 1 ? GLASS.red : GLASS.violet);
-    } else if (wheel < 8 || Math.abs(w) < light + 1.6 || far < 1.6) bar(5, toneAt(STONE, 0.62));
-    else bar(2, y > 50 ? GLASS.deep : STONE[2]);
+  const [K, G, done] = pair(seed);
+  const S = SKIN.STONE;
+  // The sill, sloped to throw the wet off, on a row of small corbels.
+  K.of(S);
+  for (let k = 0; k < 4; k++) {
+    const [a, b] = [-2.87 + k * 1.435 + 0.006, -2.87 + (k + 1) * 1.435 - 0.006];
+    K.next();
+    const c = shade(pick(SEA, k, seed), 1.04);
+    K.hexa([[a, 0.42, -0.1], [a, 0.42, 0.72], [a, 0.62, 0.92], [a, 1.04, -0.1], [b, 0.42, -0.1], [b, 0.42, 0.72], [b, 0.62, 0.92], [b, 1.04, -0.1]], c, { skip: 'd' });
   }
-  return castVoxels(M, S, W / 2, 0, 1);
+  for (let k = 0; k < 6; k++) {
+    const x = -2.4 + k * 0.96;
+    K.next();
+    K.hexa([[x - 0.17, 0, -0.1], [x - 0.17, 0, 0.12], [x - 0.17, 0.42, 0.6], [x - 0.17, 0.42, -0.1], [x + 0.17, 0, -0.1], [x + 0.17, 0, 0.12], [x + 0.17, 0.42, 0.6], [x + 0.17, 0.42, -0.1]], pick(SEA, k + 9, seed), { skip: 'cd' });
+  }
+  // Two orders of the reveal: cut blocks with a tooth on every other one, then a shaft that runs up into a roll.
+  const reveal = [[2.24, 0.385, 1.0], [1.92, 0.33, 0.5]].map(([R, w, z]) => [gothicPath(R, 5.75, 1.6, { jamb: 6, n: 8, y0: 0.8 }), w, z]);
+  for (const [k, [P, w, z]] of reveal.entries()) {
+    const at = archRing(K, P, w, k ? 0.05 : -0.12, z, k ? SEA.map((c) => shade(c, 0.9)) : SEA.map((c) => shade(c, 1.12)), { proud: k ? 0 : 0.03 });
+    if (!k) at.forEach(({ at: [x, y] }, i) => {
+      if (y < 5.7 || i % 2) return;
+      const c = [x, y, 1.16];
+      const q = [[-0.13, -0.13], [0.13, -0.13], [0.13, 0.13], [-0.13, 0.13]].map(([a, b]) => [x + a, y + b, 1.0]);
+      K.next();
+      q.forEach((p, j) => K.face([p, q[(j + 1) % 4], c], sub(lerp3(p, q[(j + 1) % 4], 0.5), [x, y, 0.95]), TRIM, { stuff: S }));
+    });
+  }
+  for (const s of [-1, 1]) shaft(K, s * 2.1, 0.62, 0.9, 5.78, 0.12, TRIM, { rings: 1, sides: 9 });
+  K.line(gothicPath(2.1, 5.75, 1.6, { jamb: 1, n: 8, y0: 5.7 }).map(([x, y]) => [x, y, 0.62]), 0.11, (t) => shade(TRIM, 0.92 + (Math.floor(t * 18) % 2) * 0.1), { sides: 7, stuff: S });
+  // Glass in the head between the two lights and the wheel over them.
+  K.of(SKIN.IRON).face(gothicPath(1.93, 5.75, 1.6, { jamb: 1, n: 7, y0: 0.9 }).map(([x, y]) => [x, y, 0.1]), [0, 0, 1], 0x3b4a4a, { stuff: S });
+  const lost = (x, y) => vnoise(x * 1.6 + 9, y * 1.6, seed + 3) > 0.74;
+  glazing(K, G, gothicPath(1.86, 5.75, 1.6, { jamb: 1, n: 7, y0: 5.74 }), 0.105, { edge: 0, back: false, seed: seed + 7, tones: ['deep', 'deep', 'blue', 'violet'] });
+  for (const s of [-1, 1]) {
+    const i = (seed * 2 + (s > 0 ? 1 : 0)) % 6;
+    const P = gothicPath(0.8, 5.0, 1.5, { jamb: 1, n: 5, y0: 0.98 }).map(([x, y]) => [x + s * 0.96, y]);
+    glazing(K, G, P, 0.14, { seed: seed * 2 + s, gone: lost, tales: [[TOLD[i], s * 0.96, 2.36, 0.58], [TOLD[(i + 3) % 6], s * 0.96, 4.4, 0.58]] });
+    archRing(K, gothicPath(0.78, 5.0, 1.5, { jamb: 4, n: 5, y0: 0.98 }), 0.16, 0.1, 0.46, SEA.map((c) => shade(c, 1.1)), { cx: s * 0.96 });
+    for (const y of [2.98 + 0.1, 5.1]) K.rod([s * 0.96 - 0.8, y, 0.2], [s * 0.96 + 0.8, y, 0.2], 0.024, IRON, { sides: 4, stuff: SKIN.IRON, ends: '' });
+  }
+  shaft(K, 0, 0.42, 0.95, 5.06, 0.09, TRIM, { sides: 7, from: 0, to: 0.5 });
+  // The wheel: six petals round a sun.
+  const c = [0, 7.42];
+  const on = (r, a) => [Math.cos(a) * r, c[1] + Math.sin(a) * r];
+  K.disc([0, c[1], 0.13], 'z', 0.86, LEAD, { sides: 18, stuff: SKIN.IRON });
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * TAU;
+    const tone = k % 2 ? GLASS.red : GLASS.violet;
+    pane(G, [on(0.36, a - 0.4), on(0.84, a - 0.42), on(0.86, a), on(0.36, a)], 0.15, tone);
+    pane(G, [on(0.36, a), on(0.86, a), on(0.84, a + 0.42), on(0.36, a + 0.4)], 0.15, shade(tone, 0.86));
+    pane(G, [on(0.17, a - 0.5), on(0.33, a - 0.5), on(0.33, a + 0.5), on(0.17, a + 0.5)], 0.15, GLASS.gold, 0.014);
+    K.bar([...on(0.34, a + 0.524), 0.36], [...on(0.86, a + 0.524), 0.36], 0.08, 0.18, TRIM, { stuff: S, up: [0, 0, 1], skip: 'nfd' });
+  }
+  pane(G, Array.from({ length: 8 }, (_, k) => on(0.14, (k / 8) * TAU)), 0.15, GLASS.pale, 0);
+  K.turn([0, c[1], 0.1], 'z', [[1.02, 0], [1.02, 0.38, SEA[1]], [0.94, 0.44, TRIM], [0.84, 0.36, TRIM], [0.84, 0.03, SEA[3]]], { sides: 20, stuff: S });
+  K.of();
+  weed(K, [-1.6, 0.98, 0.66], { n: 7, len: 0.8, w: 0.12, wide: 1.6, seed });
+  weed(K, [1.7, 0.98, 0.66], { n: 5, len: 0.6, w: 0.12, wide: 1.1, seed: seed + 5 });
+  weed(K, [2.1, 5.9, 0.98], { n: 3, len: 1.3, w: 0.13, wide: 0.4, seed: seed + 6 });
+  for (const [x, a] of [[-1.7, 0.6], [1.2, 0.8], [2.4, 0.3]]) moss(K, [x, 0.78, 0.6], [a, 0.2], seed + Math.round(x * 3), 0.1);
+  crust(K, (a, b) => [[-2.6 + a * 5.2, 0.48 + b * 0.12, 0.76 + b * 0.12], [0, -0.4, 1]], 10, 0.06, seed);
+  return done();
 }
 
 /** The great east window: metres to the middle of its rose, its radius, half the opening and its height, for the light in it. */
 export const EAST = { y: 10.35, r: 4.2, half: 6.6, top: 16.2 };
+
 /**
  * The great window at the church's east end: a wheel of coloured glass in the head of a pointed arch, and under it the
  * four tall lights the sea came in by, broken out to stumps with the glass still in their corners. Faces +z.
  */
 export function buildEastWindow(seed = 1) {
-  const S = 0.15;
-  const W = 200;
-  const H = 126;
-  const T = 12;
-  const M = new VoxelModel(W, H, T);
-  const R = 44;
-  const spring = 34;
-  const cy = 69;
-  const names = ['fish', 'bell', 'ship', 'crab'];
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const u = x - W / 2 + 0.5;
-    const far = Math.abs(u);
-    const at = (k) => pointed(R + k, y - spring, 1.55);
-    const fill = (z0, z1, c) => {
-      for (let z = z0; z < z1; z++) M.set(x, y, z, c);
-    };
-    if (far > at(12)) {
-      // The wall round it, its top torn away, stepped back from the arch; buttress shafts up it.
-      const top = 118 - (far / 100) ** 2 * 52 + (vnoise(x * 0.09, 3, seed) - 0.5) * 30 + (vnoise(x * 0.4, 5, seed) - 0.5) * 8;
-      if (y > top) continue;
-      const shaft = [66, 88].some((s) => Math.abs(far - s) < 4);
-      const deep = shaft ? 11 : 7;
-      const blind = !shaft && far > 71 && far < 83 && y > 22 && far - 77 < pointed(5.4, y - 52, 1.5) && 77 - far < pointed(5.4, y - 52, 1.5);
-      fill(0, blind ? 4 : deep, blind ? STONE[1] : ashlar(x, y, seed, { h: 8, w: 15, line: 12, more: shaft ? 0.1 : -0.04 }));
-      continue;
-    }
-    if (far > at(0)) {
-      // Four orders of moulding, the outer two carved.
-      const k = far > at(9) ? 0 : far > at(6) ? 1 : far > at(3) ? 2 : 3;
-      const a = y > spring ? Math.atan2(y - spring, far + 24) * 46 : y * 0.55;
-      const cut = k === 0 ? Math.floor(a) % 3 === 0 : k === 2 ? Math.floor(a * 1.4) % 2 === 0 : false;
-      const c = y < 16 && hash3(x, y, 9, seed) > 0.5 ? WEED[1] : toneAt(STONE, [0.62, 0.42, 0.7, 0.54][k] + (cut ? -0.2 : 0.06) + (hash3(x >> 2, y >> 2, 4, seed) - 0.5) * 0.1);
-      fill(0, T - k * 2 - (cut ? 1 : 0), c);
-      continue;
-    }
-    const wheel = Math.hypot(u, y - cy);
-    const a = Math.atan2(y - cy, u);
-    const stone = (deep = 6) => fill(2, 2 + deep, toneAt(STONE, 0.6 + (hash3(x >> 1, y >> 1, 5, seed) - 0.5) * 0.14));
-    if (wheel < 28) {
-      // The rose: an eye, twelve petals, twenty-four small lights round them.
-      const p = (a / (Math.PI * 2)) * 12 + 0.5;
-      const q = Math.abs(frac(p) - 0.5) * 2;
-      const pet = Math.floor(p + 24) % 12;
-      const o = (a / (Math.PI * 2)) * 24;
-      if (wheel > 26.2) stone(8);
-      else if (wheel > 20) {
-        const dot = Math.hypot((frac(o) - 0.5) * wheel * 0.2618, wheel - 23.1);
-        if (dot < 2.2) fill(3, 4, Math.floor(o + 24) % 2 ? GLASS.gold : GLASS.red);
-        else stone(5);
-      } else if (wheel > 7) {
-        const wide = Math.min(1, (wheel - 7) / 8) * 0.86 * (wheel > 16 ? Math.sqrt(Math.max(0, 1 - ((wheel - 16) / 4) ** 2)) : 1);
-        // Two petals are gone, and the sky is in them.
-        if (q > wide) stone(6);
-        else if (pet === 7 || (pet === 8 && wheel > 13)) continue;
-        else if (q > wide - 0.18) fill(3, 4, LEAD);
-        else fill(3, 4, wheel > 15.5 ? GLASS.pale : wheel % 4 < 1 ? LEAD : pet % 3 === 0 ? GLASS.green : pet % 3 === 1 ? GLASS.blue : GLASS.violet);
-      } else if (wheel > 5.6) stone(7);
-      else {
-        const row = TALES.bell[clamp(Math.floor(5.5 - (y - cy)), 0, 10)];
-        fill(3, 4, PANE[row[clamp(Math.floor(u + 5.5), 0, 10)]] ?? GLASS.deep);
+  const [K, G, done] = pair(seed);
+  const S = SKIN.STONE;
+  const { y: Y, half: R } = EAST;
+  const spring = 5.1;
+  const arch = (r, jamb = 7, n = 11) => gothicPath(r, spring, 1.55, { jamb, n });
+  // The wall round it, its top torn away.
+  const top = (x) => 17.7 - (Math.abs(x) / 15) ** 2 * 7.8 + (vnoise(x * 0.6 + 40, 3, seed) - 0.5) * 4.5 + (vnoise(x * 2.7 + 90, 5, seed) - 0.5) * 1.2;
+  laid(K, { x0: -15, x1: 15, h: 18.9, z0: -0.6, z1: 0.42, row: 0.86, long: 1.6, top, seed, edge: (y0, y1) => Math.max(0, gothic(R + 1.2, y1 - spring, 1.55)) });
+  // Buttresses up it with sloped set-offs, and a blind lancet between each pair.
+  for (const s of [-1, 1]) {
+    for (const [x, h] of [[9.9, 13.2], [13.2, 9.6]]) {
+      let y = 0;
+      for (let k = 0; y < h; k++) {
+        const d = 1.06 - Math.floor((y / h) * 3) * 0.16;
+        const y1 = Math.min(h, y + 0.92 + hash3(k, x, seed, 855) * 0.3);
+        K.box(s * x - 0.58, y + 0.006, 0.4, s * x + 0.58, y1 - 0.006, d, shade(mix(pick(SEA, k + x, seed), 0x4f6d50, Math.max(0, 0.55 - y * 0.16)), 1.06), { stuff: S, skip: 'zyY' });
+        const next = 1.06 - Math.floor((y1 / h) * 3) * 0.16;
+        if (next < d || y1 >= h) K.hexa([[s * x - 0.64, y1 - 0.02, 0.4], [s * x - 0.64, y1 - 0.02, d + 0.06], [s * x - 0.6, y1 + 0.34, next - 0.02], [s * x - 0.6, y1 + 0.34, 0.4], [s * x + 0.64, y1 - 0.02, 0.4], [s * x + 0.64, y1 - 0.02, d + 0.06], [s * x + 0.6, y1 + 0.34, next - 0.02], [s * x + 0.6, y1 + 0.34, 0.4]], TRIM, { stuff: S, skip: 'd' });
+        y = y1;
       }
-      continue;
     }
-    // Under the rose, the four lights: mullions snapped off short, some hanging from above.
-    const which = Math.floor((u + R) / 22);
-    const w = u + R - which * 22 - 11;
-    const bar = Math.abs(w) > 9.2;
-    const stump = [0, 21, 11, 27, 0][Math.round((u + R) / 22)] + vnoise(x * 0.6, 2, seed) * 5;
-    const hang = [0, 9, 4, 12, 0][Math.round((u + R) / 22)] + vnoise(x * 0.6, 8, seed) * 4;
-    const roof = 42 - Math.abs(u) * 0.12;
-    if (y > roof + 5) {
-      if (at(0) - far < 3 || wheel < 30) stone(5);
-      else if (vnoise(x * 0.2, y * 0.2, seed) > 0.42) fill(3, 4, (x + y) % 5 === 0 ? LEAD : hash3(Math.floor((x + y) / 5), Math.floor((x - y + 300) / 5), 1, seed) > 0.5 ? GLASS.green : GLASS.deep);
-      continue;
+    const P = gothicPath(0.72, 7.8, 1.5, { jamb: 4, n: 4, y0: 3.3 });
+    K.face(P.map(([x, y]) => [x + s * 11.55, y, 0.56]), [0, 0, 1], 0x33464a, { stuff: S });
+    archRing(K, P, 0.26, 0.4, 0.8, SEA.map((c) => shade(c, 1.12)), { cx: s * 11.55 });
+    shaft(K, s * 11.55, 0.6, 3.3, 7.9, 0.1, TRIM, { sides: 7, rings: 1, from: 0, to: 0.5 });
+    K.box(s * 11.55 - 1.0, 3.0, 0.4, s * 11.55 + 1.0, 3.3, 0.92, TRIM, { stuff: S, skip: 'z', keep: true });
+  }
+  // Four orders of moulding, each set back from the last: teeth on the outer, rolls on the next, a shaft in every angle.
+  [[1.35, 1.2, 1.1], [0.9, 0.9, 0.9], [0.45, 0.6, 1.08], [0, 0.3, 0.94]].forEach(([r, z, up], k) => {
+    const at = archRing(K, arch(R + r), 0.45, k === 3 ? -0.6 : z - 0.32, z, SEA.map((c) => shade(c, up)), { proud: k === 2 ? 0.05 : 0 });
+    if (k === 0) at.forEach(({ at: [x, y] }, i) => {
+      if (y < spring || i % 2) return;
+      const q = [[-0.2, -0.2], [0.2, -0.2], [0.2, 0.2], [-0.2, 0.2]].map(([a, b]) => [x + a, y + b, z]);
+      K.next();
+      q.forEach((p, j) => K.face([p, q[(j + 1) % 4], [x, y, z + 0.2]], sub(lerp3(p, q[(j + 1) % 4], 0.5), [x, y, z - 0.1]), TRIM, { stuff: S }));
+    });
+    if (k === 1 || k === 3) K.line(arch(R + r + 0.42, 1, 11).filter(([, y]) => y >= spring).map(([x, y]) => [x, y, z + 0.02]), 0.12, (t) => shade(TRIM, 0.92 + (Math.floor(t * 24) % 2) * 0.1), { sides: 6, stuff: S });
+    if (k < 3) for (const s of [-1, 1]) shaft(K, s * (R + r - 0.02), z - 0.18, 0, spring + 0.1, 0.17, TRIM, { rings: 1, sides: 8 });
+  });
+  // The rose: rim, a ring of twenty-four small lights, twelve petals, an eye.
+  const on = (r, a) => [Math.cos(a) * r, Y + Math.sin(a) * r];
+  K.turn([0, Y, -0.3], 'z', [[4.5, 0], [4.5, 0.75, SEA[1]], [4.32, 1.0, TRIM], [4.05, 1.05, TRIM], [3.94, 0.8, SEA[0]], [3.94, 0.72, SEA[3]], [2.98, 0.72, SEA[1]], [2.98, 0, SEA[3]]], { sides: 36, stuff: S });
+  for (let k = 0; k < 24; k++) {
+    const [x, y] = on(3.47, ((k + 0.5) / 24) * TAU);
+    K.turn([x, y, 0.42], 'z', [[0.44, 0], [0.42, 0.12, TRIM], [0.33, 0.1, TRIM], [0.31, 0, SEA[3]]], { sides: 9, stuff: S });
+    pane(G, Array.from({ length: 9 }, (_, i) => [x + Math.cos((i / 9) * TAU) * 0.31, y + Math.sin((i / 9) * TAU) * 0.31]), 0.45, k % 2 ? GLASS.gold : GLASS.red, 0);
+  }
+  // Half the width of a petal `r` out from the middle.
+  const PETAL = [[1.05, 0.02], [1.2, 0.09], [1.6, 0.24], [2.0, 0.4], [2.35, 0.5], [2.65, 0.47], [2.88, 0.3], [2.98, 0.02]];
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * TAU;
+    const side = (i, s) => {
+      const [r, w] = PETAL[i];
+      return on(Math.hypot(r, w), a + s * Math.atan2(w, r));
+    };
+    const next = (i, s) => {
+      const [r, w] = PETAL[i];
+      return on(Math.hypot(r, w), a + TAU / 12 + s * Math.atan2(w, r));
+    };
+    // The stone between this petal and the next, with the sides that are seen through them.
+    K.next();
+    for (let i = 0; i < PETAL.length - 1; i++) {
+      const [p, q, u, v] = [side(i, 1), side(i + 1, 1), next(i + 1, -1), next(i, -1)];
+      K.face([[...p, 0.56], [...v, 0.56], [...u, 0.56], [...q, 0.56]], [0, 0, 1], shade(SEA[k % 4], 1.1), { stuff: S });
+      const mid = on((PETAL[i][0] + PETAL[i + 1][0]) / 2, a);
+      for (const [m, n, c] of [[p, q, mid], [v, u, on((PETAL[i][0] + PETAL[i + 1][0]) / 2, a + TAU / 12)]]) K.face([[...m, 0.56], [...n, 0.56], [...n, -0.2], [...m, -0.2]], [c[0] - (m[0] + n[0]) / 2, c[1] - (m[1] + n[1]) / 2, 0], SEA[3], { stuff: S });
     }
-    if (bar && (y < stump || y > roof - hang)) stone(6);
-    else if (y > roof - 1.6 && Math.abs(w) < 9.3 && y < roof + 5) stone(5);
-    else if (!bar) {
-      const shard = 9.2 - Math.abs(w);
-      const grip = vnoise(y * 0.22 + which * 9, w > 0 ? 1 : 5, seed) * 6 - 1.4;
-      if ((shard < grip && (y < stump + 6 || y > roof - hang - 7)) || y > roof - 2 - vnoise(x * 0.5, 4, seed) * 5) fill(3, 4, glass(Math.floor(w), y, 10, 44, [names[which % 4]], seed));
+    const ring = [...PETAL.map((_, i) => side(i, 1)), ...PETAL.map((_, i) => side(PETAL.length - 1 - i, -1))];
+    K.line([...ring, ring[0]].map(([x, y]) => [x, y, 0.57]), 0.06, TRIM, { sides: 4, stuff: S, ends: false });
+    // Two petals are gone, and the sky is in them.
+    if (k === 7) continue;
+    const tone = [GLASS.green, GLASS.blue, GLASS.violet][k % 3];
+    for (let i = 0; i < PETAL.length - 1; i++) {
+      if (k === 8 && i > 2) continue;
+      const m = [on(PETAL[i][0], a), on(PETAL[i + 1][0], a)];
+      for (const s of [-1, 1]) {
+        const P = [m[0], side(i, s), side(i + 1, s), m[1]];
+        K.face(P.map((p) => [...p, -0.03]), [0, 0, 1], LEAD, { stuff: SKIN.IRON });
+        pane(G, P, -0.01, i > 4 ? GLASS.pale : shade(tone, (s > 0 ? 1 : 0.84) * (i % 2 ? 1 : 0.9)), 0.022);
+      }
     }
   }
-  return castVoxels(M, S, W / 2, 0, 4);
+  K.turn([0, Y, -0.2], 'z', [[1.12, 0.76], [1.12, 0.94, SEA[1]], [1.0, 1.0, TRIM], [0.86, 0.9, TRIM], [0.84, 0.3, SEA[3]]], { sides: 20, stuff: S });
+  roundel(K, G, 'bell', 0, Y, 0.86, 0.12);
+  // The spandrels beside it, half their diamonds still in the leads, and the stone that edges them.
+  archRing(K, arch(R - 0.42, 3, 11), 0.42, -0.3, 0.45, SEA.map((c) => shade(c, 0.96)), {});
+  const head = arch(R - 0.42, 1, 10);
+  for (let j = 0; j < 22; j++) for (let i = -10; i <= 10; i++) {
+    const [x, y] = [(i + (j % 2) / 2) * 0.62, 6.9 + j * 0.42];
+    const P = clip([[x - 0.31, y], [x, y - 0.42], [x + 0.31, y], [x, y + 0.42]], head);
+    if (!P || Math.hypot(x, y - Y) < 4.7 || vnoise(x * 1.3 + 30, y * 1.3, seed) < 0.4) continue;
+    K.face(P.map((p) => [...p, -0.03]), [0, 0, 1], LEAD, { stuff: SKIN.IRON });
+    pane(G, P, -0.01, shade(hash3(i, j, 1, seed) > 0.5 ? GLASS.green : GLASS.deep, 0.84 + hash3(i, j, 2, seed) * 0.24), 0.035);
+  }
+  // Under it the four lights: a transom, mullions snapped off short with their other ends still hanging, glass in the corners.
+  for (let k = 0; k < 4; k++) {
+    const [a, b] = [-R + k * 3.3, -R + (k + 1) * 3.3];
+    const y = 6.24 - (k === 0 || k === 3 ? 0.36 : 0);
+    K.box(a, y, -0.3, b, y + 0.86, 0.45, SEA[k], { stuff: S, skip: 'zxX', keep: true });
+    K.bar([a, y + 0.06, 0.48], [b, y + 0.06, 0.48], 0.14, 0.14, TRIM, { stuff: S, skip: 'nf' });
+    K.bar([a, y + 0.84, 0.48], [b, y + 0.84, 0.48], 0.18, 0.12, TRIM, { stuff: S, skip: 'nf' });
+    // What is left of its pointed head: a cusp in each corner.
+    for (const [x, s] of [[a, 1], [b, -1]]) {
+      const w = 0.7 + hash3(k, s, 3, seed) * 0.6;
+      cut(K, [[0.2, 0], [w, 0], [0.5, -0.36], [0.2, -0.9]], (p, q, d) => [x + s * p, y + q, d], -0.2, 0.3, shade(SEA[1], 1.08), { stuff: S });
+      // Glass the leads still hold in its corners.
+      for (const [high, P] of [[1, [[0.24, y], [0.24, y - 1.0 - hash3(k, s, 4, seed) * 1.3], [0.7 + w * 0.9, y]]], [0, [[0.24, 0.1], [0.6 + w * 0.4, 0.1], [0.24, 0.8 + hash3(k, s, 5, seed) * 1.6]]]]) {
+        const Q = P.map(([p, q]) => [x + s * p, q]);
+        const field = s > 0 ? Q : Q.reverse();
+        for (let j = 0; j < 14; j++) for (let i = 0; i < 6; i++) {
+          const [px, py] = [x + s * (0.1 + (i + (j % 2) / 2) * 0.4), high ? y - j * 0.27 : 0.1 + j * 0.27];
+          const D = clip([[px - 0.2, py], [px, py - 0.27], [px + 0.2, py], [px, py + 0.27]], field);
+          if (!D) continue;
+          K.face(D.map((p) => [...p, -0.03]), [0, 0, 1], LEAD, { stuff: SKIN.IRON });
+          pane(G, D, -0.01, i ? [GLASS.blue, GLASS.green, GLASS.deep, GLASS.violet][Math.floor(hash3(k * 9 + i, j, s + high * 3, seed) * 4)] : j % 2 ? GLASS.gold : GLASS.red, 0.026);
+        }
+      }
+    }
+    if (!k) continue;
+    const [up, down] = [[3.15, 1.65, 4.05][k - 1], [1.35, 0.6, 1.8][k - 1]];
+    const broken = (h, z, seedling) => ngon(8, 0.3, h, { rz: 0.46, x: a, z: 0.12, spin: 0.5 }).map(([p, q, w], i) => [p, q + z * hash3(i, k, seedling, 856) * 0.7, w]);
+    loft(K, [ngon(8, 0.36, 0, { rz: 0.52, x: a, z: 0.12, spin: 0.5 }), ngon(8, 0.3, 0.3, { rz: 0.46, x: a, z: 0.12, spin: 0.5 }), ngon(8, 0.3, up * 0.55, { rz: 0.46, x: a, z: 0.12, spin: 0.5 }), broken(up, 1, 1)], (q, j) => shade(SEA[(q + k) % 4], j % 2 ? 1.1 : 0.98), { stuff: S });
+    loft(K, [broken(y - down, -1, 2), ngon(8, 0.3, y + 0.1, { rz: 0.46, x: a, z: 0.12, spin: 0.5 })], (q, j) => shade(SEA[k], j % 2 ? 1.1 : 0.98), { stuff: S, ends: 'a' });
+    crust(K, roundAt([a, 0, 0.12], 0.36, 0.3, up * 0.6, 0, Math.PI), 7, 0.07, seed + k);
+    tuft(K, [a, 0, 0.5], { n: 6, len: 0.7, w: 0.12, seed: seed + k, from: 0, to: 3.14 });
+  }
+  // Weed in the joints of the wall, thickest where the tide stood.
+  for (let k = 0; k < 40; k++) {
+    const s = k % 2 ? 1 : -1;
+    const x = s * (8.8 + hash3(k, seed, 3, 857) * 6);
+    const y = k < 22 ? 0.8 + hash3(k, seed, 4, 857) * 2.4 : Math.min(top(x) - 0.4, 4 + hash3(k, seed, 4, 857) * 9);
+    const on = [9.9, 13.2].some((b) => Math.abs(Math.abs(x) - b) < 0.62) ? 1.08 : 0.5;
+    if (Math.abs(Math.abs(x) - 11.55) < 1.1 && y > 3) continue;
+    weed(K, [x, y, on], { n: k < 22 ? 7 : 4, len: k < 22 ? 0.9 : 1.6, w: 0.17, wide: k < 22 ? 1.2 : 0.6, seed: seed * 5 + k });
+  }
+  for (let k = 0; k < 14; k++) {
+    const x = (k - 6.5) * 2.1;
+    if (Math.abs(x) > R + 1.4) tuft(K, [x, 0, 0.62], { n: 5, len: 0.8, w: 0.13, seed: seed + k, from: 0.1, to: 3.04 });
+    const [px, py] = [x * 0.98, Math.abs(x) > 7 ? 4 + hash3(k, seed, 1, 857) * 5 : 7.05];
+    weed(K, [px, py, 0.62], { n: 5, len: 0.9 + hash3(k, seed, 2, 857) * 1.2, w: 0.14, wide: 0.8, seed: seed * 3 + k });
+  }
+  return done();
 }
 
 /* ------------------------------------------------------------ the church ------------------------------------------------------------ */
@@ -281,804 +285,1272 @@ export function buildEastWindow(seed = 1) {
  * head the leaves it was carved with and the ribs that sprang from them. `ribs`: [angle, metres still standing].
  */
 export function buildPier(seed = 1, tall = 62, ribs = [[0, 5], [1.57, 3], [3.14, 2], [4.71, 3]], broken = false) {
-  const S = 0.125;
-  const reach = 46;
-  const N = reach * 2;
-  const H = tall + 46;
-  const M = new VoxelModel(N, H, N);
-  const c = reach;
-  const paint = (x, y, z, r, more) => {
-    const n = hash3(x, y, z, seed);
-    const low = 18 + (vnoise(x * 0.3, z * 0.3, seed) - 0.5) * 12;
-    if (y < low - 6 && n > 0.56) return WEED[n > 0.9 ? 2 : n > 0.74 ? 1 : 0];
-    if (y < low && n > 0.6) return BARNACLE[Math.floor(n * 97) % 3];
-    const drum = Math.floor(y / 9);
-    return toneAt(STONE, 0.48 + (hash3(drum, Math.floor(Math.atan2(z - c, x - c) * 1.3), 2, seed) - 0.5) * 0.2 + ((z - c) / Math.max(1, r)) * 0.08 + more);
+  const [K, , done] = pair(seed);
+  const U = 0.125;
+  const top = tall * U;
+  const r = (a, b = 0) => hash3(a, b, seed, 850);
+  /** Stone, greener the nearer it is to the floor. */
+  const stone = (k, y, up = 1) => shade(mix(pick(SEA, k, seed), 0x4f6d50, Math.max(0, 0.75 - y * 0.26)), up);
+  // The base: three steps of an eight-sided plinth, and the roll its shafts stand on.
+  const oct = (R, y) => ngon(8, R / Math.cos(Math.PI / 8), y, { spin: 0.5 });
+  loft(K, [oct(1.83, 0), oct(1.83, 0.42), oct(1.76, 0.5), oct(1.66, 0.52), oct(1.66, 0.74), oct(1.58, 0.8), oct(1.56, 0.82)], (k, j) => stone(j + k, k * 0.1, k === 1 || k === 4 ? 1.16 : 1), { ends: 'b' });
+  K.turn([0, 0.82, 0], 'y', [[1.54, 0], [1.6, 0.08, TRIM], [1.6, 0.18, TRIM], [1.46, 0.26, TRIM], [1.42, 0.31, SEA[0]]], { sides: 24, stuff: SKIN.STONE });
+  // Core and shafts, drum on drum; the last ones of a broken pier end each at its own height.
+  const y0 = 1.13;
+  const end = broken ? top - 2.2 : top;
+  K.turn([0, y0, 0], 'y', [[1.1, 0], [1.1, end - y0, (j) => shade(SEA[3], 0.72 + (j % 3) * 0.05)]], { sides: 16, stuff: SKIN.STONE, smooth: false });
+  const lay = (a, b) => {
+    const n = Math.max(1, Math.round((b - a) / 0.92));
+    return Array.from({ length: n }, (_, k) => [a + ((b - a) * k) / n + 0.006, a + ((b - a) * (k + 1)) / n - 0.006]);
   };
-  for (let y = 0; y < tall + 9; y++) {
-    const base = y < 9;
-    const cap = y >= tall;
-    if (broken && y > tall - 10) break;
-    const band = !base && !cap && (y - 9) % 22 > 19;
-    for (let z = c - 16; z < c + 16; z++) for (let x = c - 16; x < c + 16; x++) {
-      const dx = x + 0.5 - c;
-      const dz = z + 0.5 - c;
-      const d = Math.hypot(dx, dz);
-      const a = Math.atan2(dz, dx);
-      if (base) {
-        const oct = Math.max(Math.abs(dx), Math.abs(dz), (Math.abs(dx) + Math.abs(dz)) * 0.72);
-        const r = y < 4 ? 14.6 : y < 6 ? 13.4 : 12.6;
-        if (oct < r) M.set(x, y, z, paint(x, y, z, r, y === 3 || y === 5 ? 0.16 : -0.04));
-        continue;
-      }
-      if (cap) {
-        // Leaves curling out under a many-sided slab.
-        const k = y - tall;
-        const leaf = Math.abs(Math.cos(a * 6 + (k > 3 ? 0.5 : 0)));
-        const r = k > 6 ? 14.4 : 10.4 + k * 0.62 + leaf * (k % 4 === 3 ? 2.2 : 0.8);
-        if (d < r) M.set(x, y, z, paint(x, y, z, r, k > 6 ? 0.18 : leaf > 0.75 ? 0.24 : -0.14));
-        continue;
-      }
-      const s = Math.round(a / (Math.PI / 4)) * (Math.PI / 4);
-      const shaft = Math.hypot(dx - Math.cos(s) * 9.6, dz - Math.sin(s) * 9.6);
-      if (broken && y > tall - 18 && vnoise(x * 0.2, z * 0.2, seed + 4) * 14 < y - (tall - 18)) continue;
-      if (band && d < 12.6) M.set(x, y, z, paint(x, y, z, 12, y % 22 === 7 ? 0.1 : 0.22));
-      else if (shaft < 2.9) M.set(x, y, z, paint(x, y, z, 12, 0.14));
-      else if (d < 8.8) M.set(x, y, z, paint(x, y, z, 9, -0.16));
+  const bands = [3.5, 6.25].filter((y) => y < end - 0.4);
+  const stops = [y0, ...bands.flatMap((y) => [y, y + 0.375]), end];
+  for (let s = 0; s < 8; s++) {
+    const a = (s / 8) * TAU;
+    const c = [Math.cos(a) * 1.2, 0, Math.sin(a) * 1.2];
+    const o = { sides: 7, stuff: SKIN.STONE, from: s / 8 - 0.34, to: s / 8 + 0.34 };
+    for (let q = 0; q < stops.length; q += 2) for (const [p, y] of lay(stops[q], stops[q + 1])) K.turn([c[0], p, c[2]], 'y', [[0.36, 0], [0.36, y - p, stone(s * 7 + Math.round(p * 5), p)]], o);
+    if (broken) {
+      const h = 0.25 + r(s, 1) * 0.95;
+      loft(K, [ngon(8, 0.36, end, { x: c[0], z: c[2] }), ngon(8, 0.35, end + h, { x: c[0], z: c[2] }).map(([x, y, z], k) => [x, y + (r(s * 9 + k, 2) - 0.5) * 0.34 - (c[0] * x + c[2] * z) * 0.05, z])], stone(s + 60, end));
     }
   }
+  if (broken) loft(K, [ngon(10, 1.1, end - 0.05), ngon(10, 1.0, end + 0.5).map(([x, y, z], k) => [x, y + (r(k, 3) - 0.3) * 0.7, z]), ngon(10, 0.4, end + 0.75, { x: 0.2 })], (k, j) => shade(SEA[(j + k) % 4], 0.84));
+  // Rings of stone that bind them.
+  for (const y of bands) K.turn([0, y, 0], 'y', [[1.46, 0], [1.6, 0.05, SEA[1]], [1.6, 0.13, TRIM], [1.52, 0.17, SEA[0]], [1.52, 0.22, SEA[0]], [1.6, 0.26, SEA[1]], [1.6, 0.34, TRIM], [1.46, 0.385, SEA[2]]], { sides: 20, stuff: SKIN.STONE });
+  if (!broken) {
+    // The capital: two tiers of leaves that curl over under an eight-sided slab.
+    K.turn([0, top, 0], 'y', [[1.5, -0.1], [1.6, -0.03, TRIM], [1.5, 0.05, TRIM], [1.26, 0.1, SEA[3]], [1.3, 0.5, SEA[3]], [1.55, 0.86, SEA[3]]], { sides: 20, stuff: SKIN.STONE });
+    for (let k = 0; k < 28; k++) {
+      const up = k >= 14;
+      const a = ((k + (up ? 0.5 : 0)) / 14) * TAU;
+      const f = [Math.cos(a), 0, Math.sin(a)];
+      const p = (R, y) => [f[0] * R, top + y, f[2] * R];
+      const h = up ? 0.34 : 0.04;
+      strand(K, [p(1.3, h), p(1.36, h + 0.2), p(1.5, h + 0.38), p(1.72, h + 0.45), p(1.78, h + 0.34), p(1.68, h + 0.27)], 0.5, up ? TRIM : shade(TRIM, 0.9), go(f, [0, 1, 0], -0.35), { back: false, stuff: SKIN.STONE, tip: 0.5 });
+      strand(K, [p(1.5, h + 0.38), p(1.72, h + 0.455), p(1.785, h + 0.34)], 0.36, shade(TRIM, 1.06), go(f, [0, 1, 0], 1.2), { back: false, stuff: SKIN.STONE, tip: 0.6 });
+    }
+    loft(K, [oct(1.66, top + 0.86), oct(1.8, top + 0.94), oct(1.8, top + 1.06), oct(1.74, top + 1.125)], (k, j) => shade(TRIM, 0.96 + ((j + k) % 3) * 0.05), { ends: 'b' });
+  }
+  // The ribs: moulded stones, each with its joint, as far along their arch as they still stand.
   if (!broken) for (const [a, metres] of ribs) {
-    const long = metres / S;
-    const dx = Math.cos(a);
-    const dz = Math.sin(a);
-    for (let k = 0; k <= long; k++) {
-      // Up and outward along the arch it was part of, ragged where it ends.
-      const out = 9 + 34 * (1 - Math.cos((k / 62) * 1.45));
-      const up = tall + 8 + 40 * Math.sin((k / 62) * 1.45);
-      const left = (long - k) * 0.7;
-      for (let w = -4; w <= 4; w++) for (let h = -5; h <= 5; h++) {
-        const wide = h < -2 ? 4 - (-2 - h) : 4;
-        if (Math.abs(w) > wide || h > left - vnoise(w * 0.5 + 9, k * 0.3, seed) * 4) continue;
-        const px = c + dx * (out + h * 0.5) - dz * w;
-        const pz = c + dz * (out + h * 0.5) + dx * w;
-        const joint = k % 9 === 0;
-        M.set(px, up + h, pz, joint ? STONE[1] : toneAt(STONE, 0.5 + (Math.abs(w) < 2 && h < -3 ? 0.2 : 0) + (hash3(k >> 3, 1, 2, seed) - 0.5) * 0.18));
+    const [f, s] = [[Math.cos(a), 0, Math.sin(a)], [-Math.sin(a), 0, Math.cos(a)]];
+    const at = (k) => {
+      const q = (k / 62) * 1.45;
+      const n = unit([Math.cos(q) * 0.5 + 0.5, Math.sin(q), 0]);
+      return { p: go(go([0, 0, 0], f, (9 + 34 * (1 - Math.cos(q))) * U), [0, 1, 0], top + (8 + 40 * Math.sin(q)) * U), n: go(go([0, 0, 0], f, -Math.sin(q) * 0.86), [0, 1, 0], Math.max(0.5, Math.cos(q))) };
+    };
+    // Its section: a flat back, sides that draw in, a roll along the edge that is seen from below.
+    const cut4 = [[0.5, 0.55], [0.5, 0.05], [0.4, -0.1], [0.4, -0.3], [0.22, -0.42], [0.13, -0.62], [-0.13, -0.62], [-0.22, -0.42], [-0.4, -0.3], [-0.4, -0.1], [-0.5, 0.05], [-0.5, 0.55]];
+    const long = metres / U;
+    const n = Math.max(1, Math.round(long / 8));
+    for (let k = 0; k < n; k++) {
+      const ring = (q, last) => {
+        const { p, n: up } = at(q);
+        const g = unit(up);
+        const t = unit(cross(s, g));
+        return cut4.map(([w, h], i) => go(go(go(p, s, w), g, h), t, last ? (r(i + k * 13, Math.round(a * 10) + 4) - 0.5) * 0.5 - h * 0.3 : 0));
+      };
+      const e = (long * (k + 1)) / n;
+      loft(K, [ring((long * k) / n + 0.1, false), ring(e - 0.1, k === n - 1)], (q, j) => shade(pick(SEA, k + Math.round(a * 7), seed), [1, 0.94, 0.86, 1, 0.9, 1.14, 1.14, 1.14, 0.9, 1, 0.86, 0.94][j]), { ends: k === n - 1 ? 'b' : '', sharp: 0.7 });
+      if (hash3(k, Math.round(a * 9), seed, 851) > 0.35) {
+        const { p } = at((long * (k + 0.5)) / n);
+        const w = hash3(k, Math.round(a * 9), seed, 852) > 0.5 ? 1 : -1;
+        weed(K, go(go(p, s, w * 0.42), [0, 1, 0], -0.1), { n: 4, len: 0.9 + r(k, 6) * 0.9, w: 0.13, wide: 0.5, side: f, out: go([0, 0, 0], s, w), seed: seed * 7 + k + Math.round(a * 10), back: true });
       }
     }
-    // Weed hangs from it.
-    for (let j = 0; j < 3; j++) {
-      const k = 8 + j * 9 + Math.floor(hash3(j, 5, Math.floor(a * 9), seed) * 6);
-      if (k > long - 2) continue;
-      const out = 9 + 34 * (1 - Math.cos((k / 62) * 1.45));
-      const up = tall + 2 + 40 * Math.sin((k / 62) * 1.45);
-      for (let d = 0; d < 9 + hash3(j, 6, 1, seed) * 14; d++) M.set(c + dx * out + Math.sin(d * 0.5 + j) * 0.9, up - d, c + dz * out, WEED[1 + (d % 3 === 0 ? 1 : 0)]);
-    }
   }
-  return castVoxels(M, S, c, 0, c);
+  // What the tide left: weed round the foot of it, barnacles at its waist.
+  for (let k = 0; k < 8; k++) {
+    const a = ((k + r(k, 7) * 0.6) / 8) * TAU;
+    tuft(K, [Math.cos(a) * 1.72, 0.5 * (k % 2), Math.sin(a) * 1.72], { n: 6, len: 0.6 + r(k, 8) * 0.5, w: 0.13, seed: seed * 9 + k, from: a - 1.3, to: a + 1.3 });
+    moss(K, [Math.cos(a + 0.3) * 1.62, 0.8, Math.sin(a + 0.3) * 1.62], [0.3 + r(k, 12) * 0.2, 0.26], seed * 5 + k, 0.1);
+    weed(K, [Math.cos(a + 0.36) * 1.66, 0.8, Math.sin(a + 0.36) * 1.66], { n: 5, len: 0.6, w: 0.14, wide: 0.7, side: [-Math.sin(a + 0.36), 0, Math.cos(a + 0.36)], out: [Math.cos(a + 0.36), 0, Math.sin(a + 0.36)], off: 0.1, seed: seed * 17 + k });
+    const b = (Math.round(r(k, 9) * 7) / 8) * TAU;
+    crust(K, (u, v) => {
+      const q = b + (u - 0.5) * 1.9;
+      const n = [Math.cos(q), 0.1, Math.sin(q)];
+      return [[Math.cos(b) * 1.2 + n[0] * 0.355, 1.2 + (u + v) * 0.6 * (0.5 + r(k, 10)), Math.sin(b) * 1.2 + n[2] * 0.355], n];
+    }, broken ? 6 : 5, 0.07, seed * 11 + k);
+    weed(K, [Math.cos(b + 0.39) * 1.34, 2.3 + r(k, 11) * 0.8, Math.sin(b + 0.39) * 1.34], { n: 3, len: 0.7, w: 0.12, wide: 0.2, side: [-Math.sin(b + 0.39), 0, Math.cos(b + 0.39)], out: [Math.cos(b + 0.39), 0, Math.sin(b + 0.39)], off: 0.06, seed: seed * 13 + k });
+  }
+  return done();
 }
 
 /** The door of the church, at the end of the tunnel: a pointed arch in stepped orders, a saint on each side, its gable broken. `half` the opening, metres. */
 export function buildPortal(half, seed = 1) {
-  const S = 0.14;
-  const R = Math.round(half / S);
-  const W = (R + 30) * 2;
-  const spring = 26;
-  const H = Math.ceil(spring + apex(R + 12, 1.2) + 34);
-  const T = 16;
-  const M = new VoxelModel(W, H, T);
-  const c = W / 2;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const u = x - c + 0.5;
-    const far = Math.abs(u);
-    const at = (k) => pointed(R + k, y - spring, 1.2);
-    if (far <= at(0)) continue;
-    const fill = (z0, z1, col) => {
-      for (let z = z0; z < z1; z++) M.set(x, y, z, col);
-    };
-    if (far <= at(12)) {
-      const k = far > at(9) ? 0 : far > at(6) ? 1 : far > at(3) ? 2 : 3;
-      const a = y > spring ? Math.atan2(y - spring, far) * (R + 6) * 0.36 : y * 0.36;
-      const cut = k === 0 || k === 2 ? Math.floor(a) % 2 === 0 : Math.floor(a * 0.5) % 4 === 0;
-      const col = y < 10 && hash3(x, y, 9, seed) > 0.42 ? WEED[hash3(x, y, 8, seed) > 0.7 ? 1 : 0] : y < 15 && hash3(x, y, 9, seed) > 0.72 ? BARNACLE[x % 3] : toneAt(STONE, [0.66, 0.44, 0.72, 0.5][k] + (cut ? -0.18 : 0.06));
-      fill(k * 1.5 + (cut ? 1 : 0), T - k * 1.5 - (cut ? 1 : 0), col);
-      continue;
-    }
-    // The gable over it, steep, torn off down one side; crockets up its edge.
-    const slope = H - 6 - far * 1.18 - (u > 0 ? Math.max(0, vnoise(x * 0.1, 2, seed) * 26 - 6) : 0);
-    const wall = 44 + vnoise(x * 0.12, 7, seed) * 20;
-    const crocket = Math.floor(far / 6) % 2 === 0 && y < slope + 4;
-    if (y > Math.max(slope, wall) && !crocket) continue;
-    const edge = y > slope - 3 && y > wall;
-    fill(3, T - 3, edge ? toneAt(STONE, 0.74) : ashlar(x, y, seed, { h: 7, w: 13, line: 9 }));
+  const [K, G, done] = pair(seed);
+  const S = SKIN.STONE;
+  const spring = 3.64;
+  const arch = (r, jamb = 5, n = 10) => gothicPath(half + r, spring, 1.2, { jamb, n });
+  const peak = spring + apex(half + 1.68, 1.2);
+  const [H, out] = [peak + 4.7, half + 4.2];
+  const slope = (x) => H - 0.8 - Math.abs(x) * 1.18 - (x > 0 ? Math.max(0, vnoise(x * 0.72 + 30, 2, seed) * 3.7 - 0.8) : 0);
+  const wall = (x) => 6.0 + vnoise(x * 0.86 + 50, 7, seed) * 2.8;
+  laid(K, {
+    x0: -out, x1: out, h: H, z0: -0.7, z1: 0.66, row: 0.95, long: 1.75, seed, back: true,
+    edge: (y0, y1) => Math.max(0, gothic(half + 1.1, y1 - spring, 1.2)),
+    top: (x) => Math.max(slope(x) + 0.6, wall(x)), trim: [[-(H - 0.8) / 1.18, 0], [(H - 0.8) / 1.18, 0], [0, H - 0.8]], free: wall,
+  });
+  // Seen from both sides: the orders, the wheel and the weed are there front and back.
+  for (const back of [0, 1]) K.in([0, 0, 0], back * Math.PI, () => {
+    const m = back ? -1 : 1;
+    [[1.26, 1.12, 1.12], [0.84, 0.91, 0.88], [0.42, 0.7, 1.08], [0, 0.49, 0.94]].forEach(([r, z, up], k) => {
+      const at = archRing(K, arch(r), 0.42, k % 3 ? z - 0.24 : 0, z, SEA.map((c) => shade(c, up)), { proud: k === 2 ? 0.05 : 0 });
+      if (!k) at.forEach(({ at: [x, y] }, i) => {
+        if (y < spring || i % 2) return;
+        const q = [[-0.17, -0.17], [0.17, -0.17], [0.17, 0.17], [-0.17, 0.17]].map(([a, b]) => [x + a, y + b, z]);
+        K.next();
+        q.forEach((p, j) => K.face([p, q[(j + 1) % 4], [x, y, z + 0.17]], sub(lerp3(p, q[(j + 1) % 4], 0.5), [x, y, z - 0.1]), TRIM, { stuff: S }));
+      });
+      if (k === 1 || k === 3) K.line(arch(r + 0.39, 1, 10).filter(([, y]) => y >= spring).map(([x, y]) => [x, y, z + 0.02]), 0.11, (t) => shade(TRIM, 0.92 + (Math.floor(t * 20) % 2) * 0.1), { sides: 6, stuff: S });
+      if (k < 3) for (const s of [-1, 1]) shaft(K, s * (half + r - 0.02), z - 0.12, 0, spring + 0.1, 0.15, TRIM, { rings: 1, sides: 8 });
+    });
     // A small wheel of glass in the gable.
-    const wheel = Math.hypot(u, y - (spring + apex(R + 12, 1.2) + 10));
-    if (wheel < 7) {
-      const p = Math.abs(Math.sin(Math.atan2(y - (spring + apex(R + 12, 1.2) + 10), u) * 3));
-      for (const z of [2, T - 3]) M.set(x, y, z, wheel > 5.6 || (p < 0.24 && wheel > 2) ? STONE[5] : wheel < 1.6 ? GLASS.pale : wheel < 2.6 ? LEAD : GLASS.green);
+    const c = [0, peak + 1.4, 0.72];
+    K.turn(c, 'z', [[1.12, 0], [1.12, 0.16, SEA[1]], [1.0, 0.24, TRIM], [0.86, 0.16, TRIM], [0.84, 0.02, SEA[3]]], { sides: 18, stuff: S });
+    K.disc([0, c[1], 0.735], 'z', 0.88, LEAD, { sides: 18, stuff: SKIN.IRON });
+    G.in([0, 0, 0], back * Math.PI, () => {
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * TAU;
+        const on = (r, q) => [Math.cos(q) * r, c[1] + Math.sin(q) * r];
+        for (const s of [-1, 1]) pane(G, [on(0.36, a), on(0.84, a), on(0.84, a + s * 0.42), on(0.36, a + s * 0.4)], 0.75, shade(GLASS.green, s > 0 ? 1 : 0.8));
+        pane(G, [on(0.18, a - 0.5), on(0.33, a - 0.5), on(0.33, a + 0.5), on(0.18, a + 0.5)], 0.75, GLASS.blue, 0.014);
+        K.bar([...on(0.34, a + 0.524), 0.86], [...on(0.86, a + 0.524), 0.86], 0.08, 0.14, TRIM, { stuff: S, up: [0, 0, 1], skip: 'nfd' });
+      }
+      pane(G, Array.from({ length: 8 }, (_, k) => [Math.cos((k / 8) * TAU) * 0.15, c[1] + Math.sin((k / 8) * TAU) * 0.15]), 0.75, GLASS.pale, 0);
+    });
+    for (let k = 0; k < 5; k++) {
+      const x = (k - 2) * (half * 0.5) + 0.4;
+      const y = slope(x * m);
+      if (y > peak - 1 || Math.abs(x) > half + 1.9) weed(K, [x, Math.abs(x) > half + 1.9 ? wall(x * m) - 0.6 : peak + 0.6 - Math.abs(x) * 0.7, Math.abs(x) > half + 1.9 ? 0.76 : 1.16], { n: 5, len: 1.4, w: 0.14, wide: 0.9, seed: seed * 7 + k + back * 9 });
     }
+    for (const s of [-1, 1]) {
+      weed(K, [s * (half + 3.4), wall(s * m * (half + 3.4)) - 0.5, 0.76], { n: 6, len: 1.8, w: 0.15, wide: 1.2, seed: seed + s * 3 + back });
+      crust(K, (a, b) => [[s * (half + 0.2 + a * 1.4), 0.5 + b * 1.1, 1.13], [0, 0, 1]], 9, 0.07, seed + s + back * 5);
+      for (let k = 0; k < 4; k++) tuft(K, [s * (half + 0.4 + k * 1.1), 0, k ? 0.9 : 1.2], { n: 5, len: 0.7, w: 0.12, seed: seed * 5 + k + s * 4 + back * 9, from: 0.1, to: 3.04 });
+    }
+  });
+  // The gable's coping with its crockets, whole down one side and torn off the other.
+  const [foot, tip] = [[-(H - 0.8 - wall(-half - 2)) / 1.18, wall(-half - 2), 0], [0, H - 0.8, 0]];
+  const n = 7;
+  for (let k = 0; k < n + 2; k++) {
+    const down = k >= n;
+    const [a, b] = down ? [lerp3([-foot[0], foot[1], 0], tip, 1 - (k - n) / n), lerp3([-foot[0], foot[1], 0], tip, 1 - (k - n + 1) / n)].map(([x, y, z]) => [x, y, z]) : [lerp3(foot, tip, k / n), lerp3(foot, tip, (k + 1) / n)];
+    if (down && slope(b[0]) < b[1] - 0.7) break;
+    K.bar(lerp3(a, b, 0.01), lerp3(a, b, 0.99), 1.6, 0.3, shade(TRIM, 0.94 + (k % 3) * 0.05), { stuff: S, up: [down ? 0.76 : -0.76, 0.64, 0] });
+    const m = go(lerp3(a, b, 0.5), [down ? 0.76 : -0.76, 0.64, 0], 0.16);
+    // A bud on each length of it, front and back.
+    for (const z of [-0.52, 0.52]) K.turn([m[0], m[1], z], [down ? 0.6 : -0.6, 0.8, 0], [[0.13, 0], [0.09, 0.1, TRIM], [0.24, 0.24, TRIM], [0.26, 0.32, TRIM], [0.1, 0.4, TRIM], [0, 0.5, TRIM]], { sides: 6, stuff: S });
   }
-  const saints = both((s) => robed([s * (R + 21) * S / 0.12, 2, 11], seed + (s > 0 ? 1 : 0), s > 0 ? 'net' : 'lamp'));
-  const form = carveForm({ K: 1, box: [-(R + 34) * S / 0.12, (R + 34) * S / 0.12, 0, 46, 0, 24], shapes: saints, blend: 1, core: STONE[1], paint: (q) => common(q, seed) || robes(q, seed) });
-  return [...castVoxels(M, S, c, 0, T / 2), ...cast(form, 0.12)];
+  K.turn([0, H - 0.86, 0], 'y', [[0.36, 0], [0.3, 0.3, TRIM], [0.42, 0.42, TRIM], [0.2, 0.56, TRIM], [0.24, 0.8, SEA[1]], [0.1, 0.86, SEA[1]]], { sides: 8, stuff: S });
+  for (const s of [-1, 1]) both(K, G, [s * (half + 2.94), 0, 1.36], 0, () => effigy(K, G, 4.4, s > 0 ? 'net' : 'lamp', seed + (s > 0 ? 1 : 0)));
+  return done();
 }
 
-/** A robed saint as shapes, its feet at `p`, thirty-six high: hands folded on a sword, or holding a net, a lamp or a bell. */
-function robed(p, seed, bears) {
-  const at = (x, y, z) => [p[0] + x, p[1] + y, p[2] + z];
-  const out = [
-    slab('plinth', at(0, 0, 0), [7, 2, 6], 0.6),
-    path('robe', [at(0, 3, 0), at(0, 14, -0.4), at(0, 24, 0)], 5.6, 4, { flat: 1.1 }),
-    path('robe', [at(0, 24, 0), at(0, 28.4, -0.4)], 4.6, 3, { flat: 1.2 }),
-    ell('face', at(0, 32, 1.1), [2.1, 2.8, 2.1]), path('hood', [at(0, 28.6, -0.6), at(0, 32, -1), at(0, 35.4, -0.8)], 3.1, 2.3),
-    hoop('halo', at(0, 33, -2.6), 5.2, 0.62, 'z', { hard: true }),
-    ...both((s) => [
-      path('sleeve', [at(s * 4.6, 25.6, 0), at(s * 5.6, 19, 1.8), at(s * 2, 17.6, 5)], 2.5, 2.1),
-      ell('hand', at(s * 1.3, 17.8, 5.6), [1.3, 1.3, 1.3], { hard: true }),
-      path('fold', [at(s * 3.4, 16, 3.6), at(s * 4, 3, 5)], 1.5, 2),
-    ]),
-    path('fold', [at(0, 16, 4.4), at(0, 3, 6)], 1.4, 2.2),
-  ];
-  if (bears === 'sword') out.push(slab('iron', at(0, 10, 6.8), [0.9, 7.6, 0.5], 0.3), slab('gold', at(0, 18, 6.8), [3.4, 0.7, 0.8], 0.3), ell('gold', at(0, 21.2, 6.8), 1.1, { hard: true }));
-  if (bears === 'lamp') out.push(ell('lamp', at(0, 21.4, 6.4), [1.7, 2.2, 1.7], { hard: true }), slab('bronze', at(0, 18.8, 6.4), [2.2, 0.6, 2.2], 0.3), slab('bronze', at(0, 24, 6.4), [2, 0.6, 2], 0.3));
-  if (bears === 'bell') out.push(lathe('bronze', at(0, 22.6, 6.4), BELL_LINE.map(([v, r]) => [v * 0.44, r * 0.44])));
-  if (bears === 'net') out.push(path('rope', [at(-3, 18, 6), at(-1, 13, 7.4), at(1, 9, 7.2)], 2.2, 1.2, { hard: true }), ell('bronze', at(1, 8, 7.4), [1.4, 0.8, 0.8], { hard: true }));
-  return out;
-}
-/** What a robed saint is painted: sea-worn stone, its folds dark, its halo gilded still. */
-function robes(q, seed) {
-  if (q.tag === 'halo') return toneAt(GOLD, 0.42 + q.nz * 0.3 + (hash3(Math.floor(q.x), Math.floor(q.y), 1, seed) - 0.5) * 0.4);
-  if (q.tag === 'face') {
-    const eye = q.nz > 0.4 && frac(q.y * 0.5) < 0.24;
-    return worn(q, seed, eye ? -0.3 : 0.26);
+/** A robed saint in worn stone, `h` tall from its plinth to its hood, facing +z: `bears` a sword, a bell, a net or a lamp. */
+function effigy(K, G, h, bears, seed) {
+  const u = h / 36;
+  const [stone, fold, pale] = [pick(SEA, 1, seed), shade(pick(SEA, 1, seed), 0.8), shade(TRIM, 1.02)];
+  const p = (x, y, z) => [x * u, y * u, z * u];
+  loft(K, [ngon(8, 7.4 * u, 0, { spin: 0.5 }), ngon(8, 7.4 * u, 1.2 * u, { spin: 0.5 }), ngon(8, 6.6 * u, 1.8 * u, { spin: 0.5 }), ngon(8, 6.6 * u, 2.6 * u, { spin: 0.5 })], (k, j) => shade(pick(SEA, j + k, seed + 3), k ? 1.1 : 0.94));
+  // The robe, in folds that open toward its hem.
+  const N = 18;
+  const ring = ([rx, rz, y, deep, z = 0]) => Array.from({ length: N }, (_, k) => {
+    const a = (k / N) * TAU;
+    const q = 1 + (k % 2 ? -deep : deep * 0.4) + Math.sin(k * 2.7 + seed) * deep * 0.3;
+    return p(Math.cos(a) * rx * q, y + (y < 3.4 ? Math.sin(k * 1.9 + seed) * 0.12 : 0), Math.sin(a) * rz * q + z);
+  });
+  loft(K, [[5.9, 5.3, 2.6, 0.16, 0.3], [5.3, 4.6, 9, 0.14], [4.6, 3.7, 17, 0.1], [4.7, 3.4, 23, 0.06], [4.3, 3.0, 26.6, 0.03], [2.3, 2.0, 29, 0]].map(ring), (k, j) => (j % 2 ? stone : fold), { ends: '', sharp: 0.96 });
+  // A mantle over its shoulders, open in front, and the hood it runs up into.
+  const open = { from: 0.37, to: 1.13, stuff: SKIN.STONE, sides: 14 };
+  K.turn(p(0, 0, -0.2), 'y', [[7.2, 3.2], [6.7, 12, (j) => (j % 2 ? stone : fold)], [6.4, 21, (j) => (j % 2 ? stone : shade(fold, 1.06))], [5.3, 26.4, stone], [3.1, 29, stone], [3.0, 32, shade(stone, 1.04)], [2.4, 34.8, shade(stone, 1.04)], [0.9, 36, shade(stone, 1.06)]].map(([a, b, c]) => [a * u, b * u, c]), { ...open, squash: 0.8 });
+  // The face in it: brow, nose, closed eyes, a grave mouth.
+  K.orb(p(0, 31.9, 0.7), [2.0 * u, 2.75 * u, 2.0 * u], pale, { rows: 7, sides: 10, stuff: SKIN.STONE });
+  K.of(SKIN.STONE);
+  K.bar(p(0, 32.6, 2.55), p(0, 31.2, 3.05), 0.62 * u, 0.5 * u, shade(pale, 1.05));
+  for (const s of [-1, 1]) {
+    K.bar(p(s * 0.3, 32.75, 2.62), p(s * 1.4, 32.65, 2.15), 0.34 * u, 0.36 * u, pale);
+    K.bar(p(s * 0.45, 32.2, 2.66), p(s * 1.15, 32.15, 2.32), 0.16 * u, 0.24 * u, shade(stone, 0.5));
   }
-  if (q.tag === 'hood') return worn(q, seed, -0.06);
-  return worn(q, seed, (Math.sin(q.x * 2.1 + q.y * 0.12) < -0.4 ? -0.16 : 0.08) + (q.tag === 'fold' ? 0.08 : 0), q.tag === 'plinth' ? 1 : 6);
+  K.bar(p(-0.6, 30.3, 2.5), p(0.6, 30.3, 2.5), 0.24 * u, 0.2 * u, shade(stone, 0.55));
+  K.of();
+  // The halo, gilded still, with its rays.
+  K.turn(p(0, 32.6, -2.7), 'z', [[4.7, 0], [5.6, 0, GILT], [5.6, 0.5, GILT], [4.7, 0.5, GILT], [4.7, 0, shade(GILT, 0.7)]].map(([a, b, c]) => [a * u, b * u, c]), { sides: 18, stuff: SKIN.BRASS });
+  for (let k = 0; k < 12; k++) {
+    const a = ((k + 0.5) / 12) * TAU;
+    const q = (b, R) => p(Math.cos(b) * R, 32.6 + Math.sin(b) * R, -2.3);
+    K.next();
+    K.face([q(a - 0.12, 4.7), q(a + 0.12, 4.7), q(a, 3.2)], [0, 0, 1], shade(GILT, 0.9 + (k % 2) * 0.16), { stuff: SKIN.BRASS });
+  }
+  // Wide sleeves, and hands closed on what it bears.
+  for (const s of [-1, 1]) {
+    K.line([p(s * 4.2, 26, 0), p(s * 5.7, 21.5, 0.8), p(s * 4.9, 18.2, 3.1), p(s * 2.2, 17.8, 4.9)], (t) => (2.0 + Math.sin(t * 3) * 0.5) * u, (t, j) => (j % 2 ? stone : fold), { sides: 8, stuff: SKIN.STONE });
+    strand(K, [p(s * 3.4, 17.6, 4.9), p(s * 3.9, 14.6, 4.7), p(s * 4.1, 11.6, 4.9)], 2.9 * u, fold, [s * 0.4, 0, 1], { stuff: SKIN.STONE, tip: 0.5 });
+    K.orb(p(s * 1.1, 17.9, 5.7), [1.1 * u, 1.25 * u, 1.1 * u], pale, { rows: 5, sides: 7, stuff: SKIN.STONE });
+  }
+  if (bears === 'sword') K.in(p(0, 20.6, 6.7), { roll: Math.PI }, () => sword(K, { len: 17.4 * u, blade: mix(IRON, 0x8fa39c, 0.5), hilt: GILT, grip: 0x3a2c22, wide: 1.7 * u }));
+  if (bears === 'lamp') both(K, G, [0, 0, 0], 0, () => shipLamp(K, G, p(0, 24.6, 6.6), 6.6 * u, GREEN));
+  if (bears === 'bell') {
+    K.rod(p(-2.2, 18.2, 6.6), p(2.2, 18.2, 6.6), 0.4 * u, WET[0], { sides: 6, stuff: SKIN.WOOD });
+    bell(K, p(0, 17, 6.6), 0.42 * u, { seed });
+  }
+  if (bears === 'net') {
+    // A net gathered in its hands, the catch still in it.
+    const at = (a, b) => {
+      const R = [0.5, 1.6, 2.5, 2.2, 0.2][b];
+      return p(Math.cos((a / 7) * TAU) * R, 18.6 - b * 2.5, 6.8 + Math.sin((a / 7) * TAU) * R * 0.7);
+    };
+    for (let k = 0; k < 7; k++) for (const s of [0, 1]) K.line([0, 1, 2, 3, 4].map((b) => at(k + (s ? 1 : -1) * (b % 2) * 0.5, b)), 0.16 * u, LINE, { sides: 3, ends: false });
+    for (let k = 0; k < 4; k++) K.orb(p([0.4, -0.7, 0.2, -0.2][k], 15 - k * 1.7, 6.9 + (k % 2) * 0.4), [1.5 * u, 0.7 * u, 0.6 * u], [0x8fb0a8, 0xa8b8a0][k % 2], { rows: 4, sides: 6, stuff: SKIN.BARE });
+  }
+  crust(K, (a, b) => {
+    const q = 0.4 + a * 2.4;
+    return [p(Math.cos(q) * 5.7, 3 + b * 5, Math.sin(q) * 5.0), [Math.cos(q), 0.1, Math.sin(q)]];
+  }, 14, 0.6 * u, seed);
+  weed(K, p(4.6, 25, 2.6), { n: 4, len: 9 * u, w: 1.0 * u, wide: 3 * u, out: [0.5, 0, 0.9], seed });
+  weed(K, p(-4.4, 14, 4.2), { n: 3, len: 7 * u, w: 1.0 * u, wide: 2.6 * u, out: [-0.4, 0, 0.9], seed: seed + 5 });
 }
+
 /** A saint for a niche of the nave, five metres tall, in its canopy of tracery. Its back to -z. */
 export function buildSaint(seed = 1) {
-  const bears = ['sword', 'bell', 'net', 'lamp'][seed % 4];
-  const shapes = [
-    slab('niche', [0, 24, -7.4], [10.6, 24, 1.8], 0.6),
-    ...both((s) => [
-      path('shaft', [[s * 10, 0, -4], [s * 10, 40, -4]], 1.5, 1.3, { hard: true }),
-      slab('niche', [s * 10, 1, -3.6], [2.6, 1.8, 2.8], 0.5), slab('niche', [s * 10, 40.6, -3.6], [2.4, 1.2, 2.6], 0.5),
-      path('shaft', [[s * 10, 41, -3.6], [s * 7.4, 47, -3.6], [0, 53, -3.6]], 1.8, 1.5, { hard: true }),
-      path('shaft', [[s * 10, 41, -3.6], [s * 10, 50, -4], [s * 10, 54, -4]], 1.3, 0.3, { hard: true }),
-    ]),
-    path('shaft', [[0, 52, -3.6], [0, 59, -4]], 1.6, 0.4, { hard: true }), ell('gold', [0, 60, -4], 1.3, { hard: true }),
-    ell('niche', [0, 47, -6.4], [8, 6, 1.6]),
-    ...robed([0, 3, -0.4], seed, bears),
-  ];
-  const form = carveForm({
-    K: 1.05, box: [-14, 14, -1, 62, -10, 9], shapes, blend: 1, core: STONE[1],
-    paint(q) {
-      const c = common(q, seed);
-      if (c) return c;
-      if (q.tag === 'niche') return worn(q, seed, frac(q.y * 0.17) < 0.12 ? -0.24 : -0.1, 5);
-      if (q.tag === 'shaft') return worn(q, seed, frac(q.y * 0.1) < 0.1 ? -0.1 : 0.16, 5);
-      return robes(q, seed);
-    },
-  });
-  return cast(form, 0.102);
+  const [K, G, done] = pair(seed);
+  // The niche behind it, laid up in courses.
+  K.box(-1.14, 0, -0.95, 1.14, 0.3, 0.42, SEA[3], { stuff: SKIN.STONE, skip: 'z' });
+  K.stones([-1.0, 0.3, -0.6], [2.0, 0, 0], [0, 4.0, 0], SEA.map((c) => shade(c, 0.8)), { row: 0.5, long: 0.8, out: 0.02, mortar: JOINT, seed });
+  for (const s of [-1, 1]) K.stones(s > 0 ? [1.02, 0.3, -0.6] : [-1.02, 0.3, -0.95], [0, 0, s * -0.35], [0, 3.9, 0], SEA, { row: 0.5, long: 0.5, out: 0.02, mortar: JOINT, seed });
+  // Shafts at its sides, pinnacles on them, a gable over it with a pierced head.
+  const head = gothicPath(0.86, 3.9, 1.25, { jamb: 1, n: 5, y0: 3.86 });
+  archRing(K, head, 0.2, -0.9, -0.3, SEA.map((c) => shade(c, 1.12)), {});
+  K.face([[-0.86, 3.86, -0.62], [0.86, 3.86, -0.62], [0, 4.98, -0.62]], [0, 0, 1], shade(SEA[3], 0.62), { stuff: SKIN.STONE });
+  for (const s of [-1, 1]) {
+    shaft(K, s * 1.02, -0.4, 0.3, 4.22, 0.14, TRIM, { rings: 1 });
+    K.turn([s * 1.02, 4.22, -0.42], 'y', [[0.24, 0], [0.24, 0.42, SEA[1]], [0.3, 0.46, TRIM], [0.3, 0.52, TRIM], [0, 1.34, SEA[2]]], { sides: 4, spin: 0.125, smooth: false, stuff: SKIN.STONE });
+    // The gable's edge, with its crockets.
+    const [a, b] = [[s * 1.12, 4.3, -0.5], [0, 5.52, -0.5]];
+    K.bar(a, b, 0.44, 0.16, TRIM, { stuff: SKIN.STONE, up: [s * 0.7, 0.7, 0] });
+    for (let k = 1; k < 4; k++) K.orb(go(lerp3(a, b, k / 4), [s * 0.7, 0.7, 0], 0.13), [0.09, 0.11, 0.12], shade(TRIM, 1.05), { rows: 4, sides: 6, stuff: SKIN.STONE });
+    K.face([[s * 0.98, 4.35, -0.44], [s * 0.35, 4.72, -0.44], [0, 5.42, -0.44]], [0, 0, 1], SEA[1], { stuff: SKIN.STONE });
+  }
+  K.turn([0, 5.46, -0.48], 'y', [[0.17, 0], [0.13, 0.12, TRIM], [0.24, 0.24, TRIM], [0.08, 0.34, TRIM], [0.05, 0.56, TRIM]], { sides: 6, stuff: SKIN.STONE });
+  K.orb([0, 6.1, -0.48], 0.12, GILT, { rows: 5, sides: 8, stuff: SKIN.BRASS });
+  both(K, G, [0, 0.3, 0.04], 0, () => effigy(K, G, 3.7, ['sword', 'bell', 'net', 'lamp'][seed % 4], seed));
+  for (const [x, z] of [[-0.95, 0.2], [0.98, 0.24], [0.5, -0.4]]) moss(K, [x, 0.3, z], [0.26, 0.2], seed + Math.round(x * 9), 0.08);
+  tuft(K, [-1.0, 0.28, 0.2], { n: 6, len: 0.6, w: 0.1, seed });
+  tuft(K, [0.96, 0.28, 0.3], { n: 5, len: 0.45, w: 0.1, seed: seed + 3 });
+  weed(K, [0.1, 0.3, 0.43], { n: 9, len: 0.34, w: 0.12, wide: 2.1, seed: seed + 2, off: 0.01 });
+  weed(K, [-0.95, 4.2, -0.24], { n: 3, len: 0.9, w: 0.1, wide: 0.2, seed: seed + 8 });
+  return done();
 }
 
 /** A chest tomb, a knight in stone on its lid with a hound at the feet, blind arches down its side. Along x, its good side to +z. */
 export function buildTomb(seed = 1) {
-  const shapes = [
-    slab('step', [0, 1.4, 0], [25, 1.8, 13], 0.5), slab('chest', [0, 8.6, 0], [21, 6, 9.4], 0.5), slab('lid', [0, 15.4, 0], [23, 1.6, 11], 0.6),
-    // The knight, head to -x: helm on a cushion, hands together, legs crossed, shield at the side.
-    slab('cushion', [-15.6, 18, 0], [3.4, 1.4, 5], 1), ell('mail', [-14.6, 20.4, 0], [3, 2.7, 2.6]), ell('face', [-14.4, 21.8, 0], [1.8, 1.5, 1.6]),
-    ell('coat', [-7, 19.6, 0], [6.4, 3, 4.4]), ell('coat', [1, 19, 0], [6.6, 2.5, 4.2]),
-    ...both((s) => [
-      path('mail', [[-9.4, 20, s * 4.2], [-5, 20.6, s * 4.6], [-6.4, 23, s * 0.9]], 1.5, 1.1), ell('hand', [-7, 23.6, s * 0.7], [2, 1.1, 0.8], { rot: [0, 0, 0.4] }),
-      path('mail', [[5, 18.8, s * 2], [11, 18.8, s * 2.1], [16, 18.6, s * 1.7]], 1.9, 1.5), ell('mail', [17, 20, s * 1.8], [1.2, 2.2, 1.3]),
-    ]),
-    ell('hound', [19.4, 18.6, 0], [2, 2, 4]), ell('hound', [19.6, 20, 4], [1.6, 1.6, 1.8]),
-    slab('shield', [-3, 19.6, 6.6], [4.6, 4, 0.9], 0.5, { rot: [0.5, 0, 0] }), slab('iron', [2, 17.8, -5.4], [11, 0.7, 0.8], 0.3), slab('gold', [-7, 17.8, -5.4], [0.7, 0.8, 3], 0.3),
-    ell('crust', [16 - (seed % 3) * 14, 17.6, 8], [4.4, 1.6, 3]), ell('weed', [-20, 10, 9], [3.4, 5.4, 1.6]),
-  ];
-  const form = carveForm({
-    K: 1.1, box: [-27, 27, -1, 26, -15, 15], shapes, blend: 1, core: STONE[1],
-    paint(q) {
-      const c = common(q, seed);
-      if (c) return c;
-      if (q.tag === 'chest' && Math.abs(q.nz) > 0.7) {
-        const u = frac((q.x + 21) / 7) * 7 - 3.5;
-        const v = q.y - 3;
-        if (Math.abs(u) < pointed(2.5, v - 5.4, 1.4)) return Math.hypot(u, v - 4) < 1.4 ? (Math.floor((q.x + 21) / 7) % 2 ? GOLD[2] : VERDI[3]) : STONE[1];
-        return worn(q, seed, 0.12, 3);
-      }
-      if (q.tag === 'coat') return Math.abs(q.z) < 0.7 || Math.abs(q.x + 6) < 0.7 ? toneAt(STONE, 0.86) : worn(q, seed, 0.02);
-      if (q.tag === 'mail') return worn(q, seed, frac(q.x * 0.8 + q.z * 0.8) < 0.4 ? -0.1 : 0.14);
-      if (q.tag === 'shield') return Math.abs(q.x + 3) < 0.8 || Math.abs(q.y - 20) < 0.7 ? GOLD[2] : toneAt([0x3a1c1c, 0x6a2a28, 0x8c3c34], 0.5 + q.ny * 0.3);
-      return worn(q, seed, q.tag === 'lid' ? 0.12 : 0.04, 4);
-    },
+  const [K, , done] = pair(seed);
+  const S = SKIN.STONE;
+  block(K, -2.62, 0, -1.36, 2.62, 0.2, 1.36, SEA[3], { b: 0.05 });
+  block(K, -2.42, 0.2, -1.18, 2.42, 0.36, 1.18, SEA[0], { b: 0.06 });
+  // The chest: a slab of dark stone, and before it an arcade with a painted shield in each bay.
+  K.box(-2.14, 0.36, -0.92, 2.14, 1.44, 0.92, shade(SEA[3], 0.6), { stuff: S, skip: 'yY' });
+  const bays = (n, half, frame) => K.in(...frame, () => {
+    for (let k = 0; k < n; k++) {
+      const x = (k - (n - 1) / 2) * half * 2;
+      const P = gothicPath(half * 0.7, 0.98, 1.3, { jamb: 1, n: 3, y0: 0.44 });
+      archRing(K, P, half * 0.18, -0.05, 0.05, TRIM, { cx: x });
+      K.face([[x - half, 1.38, 0.01], [x, 1.38, 0.01], [x, 1.02 + apex(half * 0.88, 1.3), 0.01], [x - half * 0.6, 1.2, 0.01], [x - half, 1.0, 0.01]], [0, 0, 1], SEA[1], { stuff: S });
+      K.face([[x + half, 1.38, 0.01], [x, 1.38, 0.01], [x, 1.02 + apex(half * 0.88, 1.3), 0.01], [x + half * 0.6, 1.2, 0.01], [x + half, 1.0, 0.01]], [0, 0, 1], SEA[1], { stuff: S });
+      const c = [GILT, VERDI[2], 0x8c3c34][(k + seed) % 3];
+      cut(K, [[-0.17, 0.17], [0.17, 0.17], [0.17, -0.02], [0.1, -0.16], [0, -0.25], [-0.1, -0.16], [-0.17, -0.02]], (a, b, d) => [x + a, 0.86 + b, d], -0.04, 0.02, c, { stuff: SKIN.BRASS, back: false });
+      cut(K, [[-0.03, 0.17], [0.03, 0.17], [0.03, -0.22], [-0.03, -0.22]], (a, b, d) => [x + a, 0.86 + b, d], 0.02, 0.03, (k + seed) % 3 ? TRIM : 0x8c3c34, { stuff: S, back: false, sides: false });
+    }
+    for (let k = 0; k <= n; k++) shaft(K, (k - n / 2) * half * 2, 0.03, 0.36, 1.42, 0.05, TRIM, { sides: 6, from: 0, to: 0.5 });
   });
-  return cast(form, 0.105);
+  bays(6, 0.355, [[0, 0, 0.93], 0]);
+  bays(6, 0.355, [[0, 0, -0.93], Math.PI]);
+  bays(2, 0.45, [[-2.15, 0, 0], -Math.PI / 2]);
+  bays(2, 0.45, [[2.15, 0, 0], Math.PI / 2]);
+  // The lid, with a hollow under its edge.
+  loft(K, [rect(4.4, 1.96, 1.42), rect(4.72, 2.22, 1.54), rect(4.84, 2.32, 1.56), rect(4.84, 2.32, 1.7), rect(4.72, 2.2, 1.76)], (k) => (k === 2 ? TRIM : SEA[1]), { stuff: S });
+  // The knight, head to -x on a cushion, hands together.
+  K.in([-1.66, 1.76, 0], 0, () => {
+    loft(K, [rect(0.6, 0.94, 0, 0.08), rect(0.74, 1.06, 0.1, 0.1), rect(0.6, 0.92, 0.2, 0.1)], shade(TRIM, 0.94), { stuff: S });
+    for (const [x, z] of [[-0.36, -0.52], [0.36, -0.52], [-0.36, 0.52], [0.36, 0.52]]) K.orb([x, 0.08, z], 0.07, GILT, { rows: 4, sides: 6, stuff: SKIN.BRASS });
+  });
+  K.in([1.66, 2.06, 0], { yaw: Math.PI / 2, pitch: -Math.PI / 2 }, () => {
+    figure(K, { h: 3.42, skin: SEA[2], cloth: SEA[1], hands: [[-0.035, 1.2, 0.3], [0.035, 1.2, 0.3]], helm: shade(TRIM, 0.92), belt: GILT, wide: 1.04 });
+    // His surcoat's cross.
+    K.of(S);
+    K.face([[-0.06, 1.95, 0.262], [0.06, 1.95, 0.262], [0.08, 2.72, 0.33], [-0.08, 2.72, 0.33]], [0, 0, 1], TRIM);
+    K.face([[-0.27, 2.4, 0.27], [0.27, 2.4, 0.27], [0.27, 2.54, 0.285], [-0.27, 2.54, 0.285]], [0, 0, 1], TRIM);
+    K.of();
+  });
+  K.in([-0.4, 1.94, 0.86], { pitch: -0.95, roll: 0.12 }, () => kite(K, { w: 0.84, h: 1.05, paint: 0x7a302c, rim: GILT, badge: null }));
+  K.in([-0.98, 1.83, -0.62], { roll: -Math.PI / 2 }, () => K.in([0, 0, 0], Math.PI / 2, () => sword(K, { len: 2.3, blade: mix(IRON, 0x9aaaa4, 0.45), hilt: GILT, grip: 0x3a2c22, wide: 0.15 })));
+  // The hound, its nose on its paws.
+  const h = shade(SEA[2], 1.02);
+  K.orb([2.06, 1.94, -0.12], [0.22, 0.2, 0.42], h, { rows: 6, sides: 9, stuff: S });
+  K.orb([2.06, 1.98, 0.4], [0.15, 0.15, 0.19], shade(h, 1.06), { rows: 5, sides: 8, stuff: S });
+  K.bar([2.06, 1.95, 0.5], [2.06, 1.88, 0.76], 0.13, 0.12, h, { stuff: S, to: [0.7, 0.7] });
+  for (const s of [-1, 1]) {
+    cut(K, [[0, 0], [0.13, -0.04], [0.1, -0.2], [0.02, -0.16]], (a, b, d) => [2.06 + s * (0.13 + d), 2.06 + b, 0.3 + a], 0, 0.035, shade(h, 0.82), { stuff: S });
+    K.bar([2.06 + s * 0.13, 1.81, 0.3], [2.06 + s * 0.12, 1.81, 0.8], 0.09, 0.09, h, { stuff: S });
+  }
+  K.line([[2.06, 1.9, -0.5], [2.2, 1.84, -0.66], [2.28, 1.82, -0.44]], 0.045, h, { sides: 5, stuff: S });
+  crust(K, (a, b) => [[1.7 - (seed % 3) * 1.3 + a * 0.9, 1.76, 0.62 + b * 0.46], [0, 1, 0.1]], 9, 0.06, seed);
+  crust(K, (a, b) => [[-2.3 + a * 4.6, 0.2, 1.22 + b * 0.12], [0, 1, 0.2]], 10, 0.05, seed + 1);
+  weed(K, [-2.0, 1.78, 1.17], { n: 6, len: 1.1, w: 0.12, wide: 0.7, seed });
+  weed(K, [1.4, 1.78, 1.17], { n: 4, len: 0.6, w: 0.1, wide: 0.5, seed: seed + 4 });
+  weed(K, [0.6, 1.78, -1.17], { n: 4, len: 0.8, w: 0.1, wide: 0.6, side: [-1, 0, 0], out: [0, 0, -1], seed: seed + 6 });
+  for (const [x, y, z, a, b] of [[-2.2, 1.76, 0.86, 0.34, 0.24], [1.5, 1.76, -0.9, 0.5, 0.2], [1.2, 1.76, 0.96, 0.4, 0.15], [-1.5, 0.2, 1.24, 0.6, 0.12], [1.1, 0.2, 1.24, 0.8, 0.12], [2.5, 0.2, 0.3, 0.12, 0.7], [-2.5, 0.2, -0.4, 0.12, 0.6], [-0.4, 0.2, -1.24, 0.9, 0.12]]) moss(K, [x, y, z], [a, b], seed + Math.round(x * 9), 0.06);
+  for (const x of [-1.9, -0.6, 0.8, 2.0]) tuft(K, [x + (hash3(Math.round(x * 5), seed, 1, 854) - 0.5) * 0.6, 0.1, 1.38], { n: 5, len: 0.42, w: 0.1, seed: seed + Math.round(x * 5), from: 0.2, to: 2.9 });
+  return done();
 }
 
 /** The organ: ranks of pipes in a carved case, green with the sea, its keys under weed. Ten metres tall, its back to -z. */
 export function buildOrgan(seed = 1) {
-  const S = 0.13;
-  const W = 76;
-  const H = 82;
-  const T = 26;
-  const M = new VoxelModel(W, H, T);
-  const wood = (x, y, z, more = 0) => {
-    const n = hash3(x, y >> 2, z, seed);
-    if (y < 14 && n > 0.74) return BARNACLE[Math.floor(n * 90) % 3];
-    return toneAt(OAK, 0.42 + (hash3(x >> 1, y >> 3, z >> 1, seed) - 0.5) * 0.4 + more);
-  };
-  // The case: a console between two towers of drawers and panels.
-  M.box(4, 0, 2, W - 4, 26, 15, (x, y, z) => {
-    const panel = (x % 11 > 1 && x % 11 < 10 && y % 12 > 2 && y % 12 < 11 && z > 13) || y % 13 === 0;
-    return wood(x, y, z, panel ? -0.22 : 0.06);
-  });
-  M.box(24, 9, 15, 52, 12, 23, (x, y, z) => (y === 11 && z > 17 ? (x % 3 === 0 ? 0x1a1614 : 0xd8d0b8) : wood(x, y, z, 0.1)));
-  M.box(24, 12, 15, 52, 15, 20, (x, y, z) => (y === 14 && z > 17 ? (x % 3 === 1 ? 0x1a1614 : 0xc8c0a8) : wood(x, y, z)));
-  for (const x of [25, 50]) M.box(x, 0, 20, x + 2, 9, 22, (px, y, z) => wood(px, y, z));
-  M.box(28, 0, 23, 48, 6, 26, (x, y, z) => (y < 5 && x > 29 && x < 46 ? null : wood(x, y, z, 0.12)));
-  M.box(2, 26, 1, W - 2, 29, 17, (x, y, z) => (y === 27 && x % 4 < 2 && z > 15 ? GOLD[2] : wood(x, y, z, 0.16)));
-  // Pipes in five towers and four flats, the mouths a dark slot with a gilded lip.
-  const pipe = (x, z, r, y0, tall) => {
-    for (let y = y0; y < y0 + tall; y++) {
-      const foot = y < y0 + 6;
-      const rr = foot ? r * (0.35 + ((y - y0) / 6) * 0.65) : r;
-      for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
-        const d = Math.hypot(dx, dz);
-        if (d > rr + 0.2) continue;
-        const mouth = dz > 0 && y > y0 + 6 && y < y0 + 9 && Math.abs(dx) < r * 0.7;
-        const n = grain((x + dx) * 0.3, y * 0.12, z * 0.3, seed);
-        M.set(x + dx, y, z + dz, mouth ? 0x0c1212 : y === y0 + 9 && dz > 0 ? GOLD[3] : n > 0.66 ? toneAt(BRONZE, 0.66 + dx * 0.08) : toneAt(VERDI, 0.5 + dx * 0.1 + (n - 0.4) * 0.5 + (y > y0 + tall - 2 ? 0.2 : 0)));
-      }
+  const [K, , done] = pair(seed);
+  const W = SKIN.WOOD;
+  const oak = (k, up = 1) => shade(pick(WET, k, seed), up * (0.94 + hash3(k, seed, 1, 858) * 0.14));
+  // The case: a frame of stiles and rails, a pointed panel let into every bay.
+  K.box(-4.36, 0, -0.1, 4.36, 3.38, 1.56, shade(WET[1], 0.8), { stuff: W, skip: 'zyY' });
+  const front = (n, x0, x1, y0, y1, frame, k0) => K.in(...frame, () => {
+    const w = (x1 - x0) / n;
+    for (let k = 0; k < n; k++) {
+      const [x, h] = [x0 + (k + 0.5) * w, y1 - y0];
+      archRing(K, gothicPath(w * 0.34, y0 + h * 0.52, 1.3, { jamb: 1, n: 3, y0: y0 + 0.12 }), 0.07, 0, 0.09, oak(k + k0, 1.24), { cx: x, stuff: W });
+      cut(K, [[x - w * 0.3, y0 + 0.12], [x + w * 0.3, y0 + 0.12], [x + w * 0.3, y0 + h * 0.52], [x, y0 + h * 0.74], [x - w * 0.3, y0 + h * 0.52]], (a, b, d) => [a, b, d], 0, 0.03, oak(k + k0 + 9, 0.9), { back: false, sides: false });
+      for (const s of [-1, 1]) K.orb([x + s * w * 0.27, y1 - 0.2, 0.05], [0.075, 0.075, 0.04], GILT, { rows: 4, sides: 6, stuff: SKIN.BRASS });
     }
-  };
-  const towers = [[38, 46, 3], [10, 38, 3], [66, 38, 3], [24, 30, 2], [52, 30, 2]];
-  for (const [tx, tall, r] of towers) for (let k = -1; k <= 1; k++) {
-    const fell = hash3(tx, k + 3, 1, seed) > 0.86;
-    pipe(tx + k * (r * 2 + 0.4), 10 + (k === 0 ? 3 : 0), r - 0.2, 29, tall - Math.abs(k) * 5 - (fell ? 14 : 0));
+    for (let k = 0; k <= n; k++) K.box(x0 + k * w - 0.07, y0, 0, x0 + k * w + 0.07, y1, 0.13, oak(k + k0 + 20, 1.1), { stuff: W, skip: 'zyY' });
+    for (const y of [y0, y1 - 0.1]) K.box(x0 - 0.07, y, 0, x1 + 0.07, y + 0.12, 0.16, oak(k0 + 30, 1.16), { stuff: W, skip: 'z', keep: true });
+  });
+  for (const s of [-1, 1]) {
+    const [a, b] = s < 0 ? [-4.36, -1.9] : [1.9, 4.36];
+    front(3, a, b, 0.1, 1.66, [[0, 0, 1.56], 0], 40 + s);
+    front(3, a, b, 1.74, 3.3, [[0, 0, 1.56], 0], 80 + s);
+    front(2, -0.8, 0.8, 0.1, 1.66, [[s * 4.36, 0, 0.74], (s * Math.PI) / 2], 120 + s);
+    front(2, -0.8, 0.8, 1.74, 3.3, [[s * 4.36, 0, 0.74], (s * Math.PI) / 2], 160 + s);
   }
-  for (const [x0, x1, a, b] of [[17, 19, 20, 24], [29, 31, 27, 32], [45, 48, 32, 27], [59, 61, 24, 20]]) for (let x = x0; x <= x1; x += 2) pipe(x, 8, 1, 29, a + ((x - x0) / Math.max(1, x1 - x0)) * (b - a));
-  // Carved heads over the towers.
-  for (const [tx, tall] of towers) for (let y = 0; y < 7; y++) for (let x = -8; x <= 8; x++) if (Math.abs(x) < 8 - y * 1.1) for (let z = 6; z < 15; z++) if (z < 14 || (x + y) % 3) M.set(tx + x, 29 + tall - 3 + y, z, y === 0 || Math.abs(x) > 6.4 - y * 1.1 ? GOLD[1 + ((x + y) & 1)] : wood(tx + x, y, z, 0.1));
-  // Weed over one shoulder.
-  for (let k = 0; k < 26; k++) for (let d = 0; d < 8 + hash3(k, 1, 1, seed) * 24; d++) M.set(4 + k + Math.sin(d * 0.4 + k) * 0.8, 29 - d, 17 + (k % 2), WEED[(d + k) % 4 === 0 ? 2 : 1]);
-  return castVoxels(M, S, W / 2, 0, 2);
+  front(4, -1.82, 1.82, 2.2, 3.3, [[0, 0, 1.56], 0], 200);
+  // The console: two rows of keys under a music desk, stops at each side, a board of pedals and the bench.
+  for (const [y, z, k] of [[1.17, 2.72, 0], [1.56, 2.32, 1]]) {
+    K.box(-1.82, y, 1.6, 1.82, y + 0.28, z, oak(210 + k, 1.05), { stuff: W, skip: 'z', keep: true });
+    for (const s of [-1, 1]) K.box(s * 1.72 - 0.1, y + 0.28, 1.6, s * 1.72 + 0.1, y + 0.46, z, oak(212 + k, 1.14), { stuff: W, skip: 'zy', keep: true });
+    for (let i = 0; i < 24; i++) {
+      const [a, b] = [-1.6 + i * 0.1333, -1.6 + (i + 1) * 0.1333 - 0.008];
+      const down = hash3(i, k, seed, 859) > 0.86 ? 0.03 : 0;
+      K.box(a, y + 0.28 - down, z - 0.42, b, y + 0.34 - down, z - 0.03, shade(0xd9d3bd, 0.9 + hash3(i, k, 2, 859) * 0.14), { stuff: SKIN.BONE, skip: 'yz' });
+      if ([1, 2, 4, 5, 6].includes(i % 7)) K.box(a - 0.035, y + 0.33, z - 0.42, a + 0.035, y + 0.38, z - 0.18, 0x231d1a, { stuff: W, skip: 'yz' });
+    }
+  }
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 6; k++) K.turn([s * (1.3 + (k % 2) * 0.22), 2.02, 1.62 + Math.floor(k / 2) * 0.17], 'y', [[0.03, 0], [0.03, 0.08, oak(3)], [0.055, 0.1, 0xd9d3bd, SKIN.BONE], [0.04, 0.14, 0xd9d3bd, SKIN.BONE]], { sides: 6, stuff: W });
+    K.turn([s * 1.62, 0, 2.6], 'y', [[0.12, 0], [0.12, 0.12, oak(5)], [0.06, 0.2, oak(5)], [0.1, 0.55, oak(6)], [0.06, 0.92, oak(5)], [0.12, 1.02, oak(5)], [0.12, 1.17, oak(5)]], { sides: 8, stuff: W });
+    K.box(s * 1.18 - 0.07, 0, 2.76, s * 1.18 + 0.07, 0.68, 3.08, oak(220 + s), { stuff: W, skip: 'yY' });
+  }
+  K.boards([-1.34, 0.77, 3.13], [2.68, 0, 0], [0, 0, -0.42], 2, 0.08, (k) => oak(230 + k, 1.12), { skip: '' });
+  for (let i = 0; i < 13; i++) K.box(-1.3 + i * 0.2, 0.08, 1.7, -1.3 + i * 0.2 + 0.11, 0.14, 2.62, oak(240 + i, i % 2 ? 0.7 : 1.1), { stuff: W, skip: 'yz' });
+  K.in([0, 1.96, 1.72], { pitch: -0.24 }, () => K.boards([-0.6, 0, 0], [1.2, 0, 0], [0, 0.62, 0], 3, 0.04, (k) => oak(250 + k, 1.1), {}));
+  // The great cornice between case and pipes.
+  loft(K, [rect(8.86, 1.8, 3.36, 0, 0, 0.72), rect(9.1, 1.92, 3.46, 0, 0, 0.78), rect(9.1, 1.92, 3.56, 0, 0, 0.78), rect(9.32, 2.04, 3.64, 0, 0, 0.84), rect(9.32, 2.04, 3.77, 0, 0, 0.84)], (k, j) => (k === 1 ? GILT : oak(260 + j, 1.12)), { stuff: W, skip: (k, j) => j === 0 });
+  for (let i = 0; i < 30; i++) K.box(-4.46 + i * 0.3, 3.46, 1.74, -4.46 + i * 0.3 + 0.14, 3.57, 1.83, shade(GILT, 0.92 + (i % 3) * 0.08), { stuff: SKIN.BRASS, skip: 'z', keep: true });
+  // Pipes: a foot drawn to a point, a dark mouth under a gilded lip, a rim at the top; the metal bare where weed has rubbed it.
+  const pipe = (x, z, r, tall, k) => {
+    const y = 3.77;
+    const foot = 0.78;
+    const tone = VERDI[Math.floor(hash3(k, seed, 1, 860) * 4)];
+    const bare = (at) => (j) => (hash3(j, k * 5 + at, seed, 863) > 0.7 ? mix(tone, BARE, 0.7) : shade(tone, 0.94 + hash3(j, k, at, 863) * 0.12));
+    const lean = (hash3(k, seed, 3, 860) - 0.5) * 0.02;
+    K.in([x, y, z], { roll: lean }, () => {
+      const sides = r > 0.2 ? 12 : 8;
+      K.turn([0, 0, 0], 'y', [[r * 0.32, 0], [r, foot, tone], [r, tall * 0.4, bare(1)], [r, tall * 0.56, bare(2)], [r, tall * 0.8, bare(3)], [r, tall - r * 0.5, tone], [r * 1.1, tall - r * 0.4, shade(tone, 1.2)], [r * 1.1, tall, shade(tone, 1.2)], [r * 0.9, tall, shade(tone, 1.1)], [r * 0.86, tall - r * 0.6, 0x0d1c1a]], { sides, stuff: SKIN.BRASS });
+      const [w, m, f] = [r * 0.56, foot + 0.1, r + 0.02];
+      K.next();
+      K.of(SKIN.BRASS);
+      K.face([[-w, m, f], [w, m, f], [w, m + r * 0.55, f], [-w, m + r * 0.55, f]], [0, 0, 1], 0x0b1211);
+      K.face([[-w, m + r * 0.55, f], [w, m + r * 0.55, f], [0, m + r * 2, f + 0.01]], [0, 0, 1], GILT);
+      K.face([[-w, m, f], [w, m, f], [w * 0.5, m - r * 0.8, r * 0.78 + 0.03], [-w * 0.5, m - r * 0.8, r * 0.78 + 0.03]], [0, -0.3, 1], shade(GILT, 0.86));
+      for (const s of [-1, 1]) K.bar([s * w, m, f], [s * w, m + r * 0.56, f], r * 0.12, r * 0.24, shade(tone, 1.2), { skip: 'nf', up: [0, 0, 1] });
+      K.of();
+    });
+  };
+  const towers = [[0, 5.98, 0.37], [-3.64, 4.94, 0.37], [3.64, 4.94, 0.37], [-1.82, 3.9, 0.24], [1.82, 3.9, 0.24]];
+  towers.forEach(([x, tall, r], t) => {
+    for (let k = -1; k <= 1; k++) {
+      const fell = hash3(Math.round(x / 0.13) + 38, k + 3, 1, seed) > 0.86;
+      pipe(x + k * (r * 2 + 0.05), k ? 1.06 : 1.4, r, tall - Math.abs(k) * 0.65 - (fell ? 1.8 : 0), t * 3 + k + 1);
+    }
+    // Its gabled head, carved and gilded, on brackets at its sides.
+    const [y, w] = [3.77 + tall - 0.42, r * 3 + 0.12];
+    for (const s of [-1, 1]) {
+      K.box(x + s * w - 0.07, 3.77, 0.62, x + s * w + 0.07, y + 0.1, 0.8, oak(270 + t * 2 + s, 1.06), { stuff: W, skip: 'yY' });
+      K.bar([x + s * (w + 0.1), y + 0.1, 1.2], [x, y + 0.92, 1.2], 0.98, 0.12, shade(GILT, 0.92), { stuff: SKIN.BRASS, up: [s * 0.6, 0.8, 0] });
+      for (let k = 1; k < 3; k++) K.orb([x + s * (w + 0.1) * (1 - k / 3), y + 0.18 + (k / 3) * 0.82, 1.62], [0.075, 0.1, 0.09], GILT, { rows: 4, sides: 6, stuff: SKIN.BRASS });
+    }
+    cut(K, [[-w, 0], [w, 0], [0, 0.8]], (a, b, d) => [x + a, y + 0.08 + b, d], 0.8, 1.56, oak(280 + t, 0.92), { back: false, sides: false });
+    for (const [q, h] of [[0, 0.3], [-0.42, 0.16], [0.42, 0.16]]) K.turn([x + q * w, y + 0.1 + h, 1.55], 'z', [[0.17, 0], [0.17, 0.05, GILT], [0.1, 0.06, GILT], [0.09, 0.02, oak(285)]], { sides: 8, stuff: SKIN.BRASS });
+    K.box(x - w - 0.12, y, 0.72, x + w + 0.12, y + 0.14, 1.66, shade(GILT, 0.98), { stuff: SKIN.BRASS, skip: 'z', keep: true });
+    K.turn([x, y + 0.94, 1.2], 'y', [[0.08, 0], [0.13, 0.08, GILT], [0.05, 0.16, GILT], [0, 0.42 * (tall > 5 ? 0.8 : 1), GILT]], { sides: 6, stuff: SKIN.BRASS });
+  });
+  [[-2.73, 2.6, 3.12], [-0.98, 3.5, 4.16], [0.98, 4.16, 3.5], [2.73, 3.12, 2.6]].forEach(([x, a, b], t) => {
+    for (let k = 0; k < 3; k++) pipe(x + (k - 1) * 0.25 + (Math.abs(x) < 1 ? Math.sign(x) * 0.32 : 0), 0.96, 0.105, a + (b - a) * (k / 2), 20 + t * 3 + k);
+  });
+  // Weed over one shoulder of it, and over the keys.
+  weed(K, [-2.9, 3.78, 1.88], { n: 16, len: 2.3, w: 0.16, wide: 3.0, seed });
+  weed(K, [3.2, 3.78, 1.88], { n: 5, len: 0.8, w: 0.13, wide: 1.2, seed: seed + 1 });
+  weed(K, [-0.9, 1.52, 2.74], { n: 6, len: 0.7, w: 0.12, wide: 1.1, seed: seed + 2 });
+  weed(K, [-3.64, 9.1, 1.5], { n: 3, len: 1.6, w: 0.12, wide: 0.7, seed: seed + 3, off: 0.2 });
+  for (const [x, z, a] of [[-3.4, 1.5, 0.7], [-2.2, 1.64, 0.5], [2.9, 1.6, 0.4]]) moss(K, [x, 3.77, z], [a, 0.2], seed + Math.round(x), 0.1);
+  crust(K, (a, b) => [[(a < 0.5 ? -4.3 : 1.95) + (a % 0.5) * 4.8, 0.06 + b * b * 1.1, 1.7], [0, 0, 1]], 34, 0.055, seed);
+  for (const x of [-4.2, -2.8, 2.3, 3.9]) tuft(K, [x, 0, 1.72], { n: 5, len: 0.6, w: 0.11, seed: seed + Math.round(x), from: 0.2, to: 2.9 });
+  return done();
 }
 
-/** A pew, its carved ends still up, its back stove in, sunk at one end. Along x, one sits facing -z. */
+/** A pew of black oak, carved ends, some of its back stove in, one end sunk in the silt: 4.8 m along x, facing -z. */
 export function buildPew(seed = 1) {
-  const L = 42;
-  const M = new VoxelModel(L, 22, 14);
+  const [K, , done] = pair(seed);
   const tilt = seed % 2 ? 1 : -1;
-  const at = (x) => Math.round((x / L - 0.5) * 3 * tilt + 1.5);
-  const wood = (x, y, z, more = 0) => {
-    const n = hash3(x, y, z, seed);
-    if (y < 5 && n > 0.72) return BARNACLE[Math.floor(n * 90) % 3];
-    return toneAt(OAK, 0.5 + more + (hash3(x >> 3, y, z >> 1, seed) - 0.5) * 0.4);
-  };
-  for (let x = 0; x < L; x++) {
-    const d = at(x);
-    const end = x < 3 || x >= L - 3;
-    if (end) {
-      // A carved end: a shoulder, and the finial of leaves over it.
-      for (let z = 1; z < 13; z++) for (let y = 0; y < 21; y++) {
-        const tall = z > 8 ? 15 - (z - 10) ** 2 * 0.1 : 10 - (z < 3 ? 3 - z : 0);
-        const knob = Math.hypot(z - 10.5, y - 17.4) < 2.7;
-        if (y < tall || knob) M.set(x, y + d, z, wood(x, y, z, knob ? 0.3 : (y === 7 || z === 6) ? -0.2 : 0.08));
+  const oak = (k) => shade(pick(WET, k, seed), 0.94 + hash3(k, seed, 2, 840) * 0.16);
+  K.in([0, 0.06, 0], { roll: 0.072 * tilt }, () => {
+    K.boards([-2.14, 0.8, 0.34], [4.28, 0, 0], [0, 0, -0.86], 3, 0.06, oak, { warp: 0.008, skip: 'nf' });
+    K.bar([-2.14, 0.69, -0.47], [2.14, 0.69, -0.47], 0.05, 0.14, oak(4), { stuff: SKIN.WOOD, skip: 'nf' });
+    for (const x of [-0.72, 0.72]) cut(K, [[-0.44, 0], [0.32, 0], [0.32, 0.72], [-0.36, 0.72]], (z, y, d) => [x + d, y, z], -0.04, 0.04, shade(oak(7), 0.8), { back: true });
+    // The back: upright boards in a frame, stove in where the middle was.
+    const gone = (x) => x > -0.52 - hash3(seed, 1, 1, 841) * 0.3 && x < 0.5 + hash3(seed, 2, 1, 841) * 0.6;
+    for (let k = 0; k < 20; k++) {
+      const x = -2.1 + k * 0.21;
+      const [a, b] = [0.86, gone(x + 0.1) ? 0.96 + hash3(k, seed, 3, 841) * 0.42 : 1.56];
+      const slant = gone(x + 0.1) ? (hash3(k, seed, 4, 841) - 0.5) * 0.24 : 0;
+      cut(K, [[x + 0.006, a], [x + 0.204, a], [x + 0.204, b + slant], [x + 0.006, b - slant]], (p, q, d) => [p, q, d], 0.38, 0.42, oak(k + 10));
+    }
+    let run = null;
+    for (let k = 0; k <= 20; k++) {
+      const x = -2.1 + k * 0.21;
+      if (k < 20 && !gone(x + 0.1)) run ??= x;
+      else if (run != null) {
+        K.bar([run - 0.03, 1.6, 0.41], [x + 0.03, 1.6, 0.41], 0.16, 0.11, shade(oak(k + 40), 1.16), { stuff: SKIN.WOOD });
+        K.bar([run, 0.93, 0.35], [x, 0.93, 0.35], 0.03, 0.12, oak(k + 50), { stuff: SKIN.WOOD, skip: 'nf' });
+        run = null;
       }
-      continue;
     }
-    for (let z = 2; z < 10; z++) M.set(x, 6 + d, z, wood(x, 6, z, z === 2 ? 0.2 : 0));
-    if (x % 13 === 6) for (let y = 0; y < 6; y++) for (let z = 3; z < 9; z += 5) M.set(x, y + d, z, wood(x, y, z, -0.2));
-    const gone = x > 15 && x < 28 && vnoise(x * 0.5, 3, seed) > 0.24;
-    for (let y = 7; y < (gone ? 8 + vnoise(x * 0.9, 5, seed) * 4 : 15); y++) {
-      const slat = (y - 7) % 4 === 3;
-      M.set(x, y + d, 10, wood(x, y, 10, slat ? -0.25 : 0.04));
-      if (y === 14) M.set(x, y + d, 11, wood(x, y, 11, 0.24));
+    // Its ends: a shoulder in front, the back's height behind, a poppy head carved over it.
+    for (const s of [-1, 1]) {
+      const at = (z, y, d) => [s * (2.14 + d), y, z];
+      const c = oak(60 + s);
+      for (const P of [[[-0.66, 0], [0.66, 0], [0.66, 0.98], [-0.58, 0.98], [-0.66, 0.9]], [[0.1, 0.98], [0.66, 0.98], [0.66, 1.62], [0.56, 1.76], [0.3, 1.76], [0.2, 1.5]]]) cut(K, P, at, 0, 0.2, c);
+      cut(K, [[-0.5, 0.14], [0.5, 0.14], [0.5, 0.84], [0, 0.96], [-0.5, 0.84]], at, 0.2, 0.225, shade(c, 0.8), { back: false });
+      for (const z of [-0.25, 0.25]) cut(K, [[z - 0.2, 0.2], [z + 0.2, 0.2], [z + 0.2, 0.6], [z, 0.8], [z - 0.2, 0.6]], at, 0.225, 0.25, shade(c, 1.12), { back: false });
+      K.turn(at(0.42, 1.74, 0.1), 'y', [[0.1, 0], [0.15, 0.04, c], [0.07, 0.1, c]], { sides: 8, stuff: SKIN.WOOD });
+      for (const [z, y, r, h, lean] of [[0, 0.1, 0.12, 0.4, 0], [-0.13, 0.08, 0.1, 0.24, -0.9], [0.13, 0.08, 0.1, 0.24, 0.9]]) {
+        const [cs, sn] = [Math.cos(lean), Math.sin(lean)];
+        cut(K, [[-r * 0.4, 0], [r * 0.4, 0], [r, h * 0.45], [0, h], [-r, h * 0.45]], (a, b, d) => at(0.42 + z + a * cs + b * sn, 1.74 + y - a * sn + b * cs, d), 0.05, 0.15, shade(c, 1.2));
+      }
+      crust(K, (a, b) => [at(-0.55 + a * 1.1, 0.06 + b * b * 0.5, 0.2), [s, 0, 0]], 6, 0.045, seed * 3 + s);
     }
+  });
+  // Weed the tide left over the back of it.
+  for (let k = 0; k < 4; k++) {
+    const x = [-1.75, -1.15, 1.35, 1.85][k] + (hash3(k, seed, 5, 841) - 0.5) * 0.3;
+    const y = 0.06 + x * 0.072 * tilt;
+    for (const z of [1, -1]) weed(K, [x, 1.68 + y, 0.41 + z * 0.08], { n: 3, len: 0.5 + hash3(k, seed, 6, 841) * 0.4, wide: 0.24, out: [0, 0, z], seed: seed * 9 + k * 2 + z, back: false });
   }
-  for (let k = 0; k < 9; k++) for (let y = 0; y < 5 + hash3(k, 2, 2, seed) * 5; y++) M.set(5 + k * 3.6, 14 + at(5 + k * 3.6) - y, 12, WEED[1 + ((y + k) % 3 === 0 ? 1 : 0)]);
-  return castVoxels(M, 0.115, L / 2, 1, 7);
+  return done();
 }
 
-/** The altar, up its three steps: a gilded triptych of the bell going down, a cloth of weed, candles that burn green. Faces +z, 9.4 m wide. */
+/** The altar, up its three steps: a gilded triptych of the bell going down, a cloth of weed, candles that burn green. Faces +z, 9.7 m wide. */
 export function buildAltar(seed = 1) {
-  const S = 0.125;
-  const W = 78;
-  const H = 62;
-  const T = 38;
-  const M = new VoxelModel(W, H, T);
-  const c = W / 2;
-  const stone = (x, y, z, more = 0) => {
-    const n = hash3(x, y, z, seed);
-    if (y < 5 && n > 0.62) return n > 0.86 ? BARNACLE[Math.floor(n * 97) % 3] : WEED[n > 0.76 ? 1 : 0];
-    return toneAt(STONE, 0.52 + more + (hash3(x >> 3, y >> 2, z >> 3, seed) - 0.5) * 0.16);
-  };
-  for (let k = 0; k < 3; k++) M.box(k * 5, k * 3, 0, W - k * 5, k * 3 + 3, T - k * 5, (x, y, z) => stone(x, y, z, y % 3 === 2 ? 0.16 : -0.06));
-  // The table, its front carved with a row of arches, a cross of gold in the middle one.
-  M.box(16, 9, 8, W - 16, 21, 21, (x, y, z) => {
-    if (z > 19) {
-      const u = ((x - 16) % 9) - 4.5 + 0.5;
-      if (Math.abs(u) < pointed(3.2, y - 15, 1.4)) {
-        const bell = Math.abs(x - c + 0.5) < 5 && (Math.abs(u) < 1 || Math.abs(y - 15) < 1);
-        return bell ? GOLD[3] : z > 20 ? null : STONE[1];
-      }
-    }
-    return stone(x, y, z, 0.1);
-  });
-  M.box(14, 21, 7, W - 14, 23, 23, (x, y, z) => stone(x, y, z, 0.3));
-  M.box(26, 14, 21, 52, 23, 23, (x, y, z) => (y === 14 || x === 26 || x === 51 ? GOLD[2] : z === 22 ? toneAt([0x3a1220, 0x6a1c34, 0x8c2c46], 0.5 + Math.sin(x * 0.9) * 0.3) : null));
-  // The triptych: three pointed panels in gilded frames.
-  for (const [px, R, base, spring] of [[c, 12, 23, 40], [c - 21, 8, 23, 34], [c + 21, 8, 23, 34]]) {
-    for (let y = base; y < H; y++) for (let x = Math.floor(px - R - 2); x < px + R + 2; x++) {
-      const u = x + 0.5 - px;
-      const out = pointed(R + 1.6, y - spring, 1.5);
-      const inn = pointed(R - 1, y - spring, 1.5);
-      if (Math.abs(u) > out) continue;
-      const frame = Math.abs(u) > inn || y < base + 2;
-      if (frame) {
-        for (let z = 5; z < 10; z++) M.set(x, y, z, GOLD[1 + ((x + y * 2) % 5 === 0 ? 2 : hash3(x, y, z, seed) > 0.6 ? 2 : 1)]);
-        continue;
-      }
-      let col;
-      const v = y - base;
-      if (px === c) {
-        // The bell, going down through the water, and the light over it.
-        const bell = v > 9 && v < 23 && Math.abs(u) < 2.6 + Math.max(0, 23 - v) ** 1.3 * 0.12;
-        const ring = Math.abs(Math.hypot(u, v - 14) - 10) < 0.7;
-        col = bell ? (v < 11 ? GOLD[4] : toneAt(GOLD, 0.46 + u * 0.06)) : ring ? GLASS.pale : v > 24 ? 0xe8c878 : toneAt([0x0c2a4a, 0x1a5070, 0x3a8a90], v / 28);
-      } else {
-        const wave = v < 9 + Math.sin(u * 0.9) * 1.4;
-        const sun = Math.hypot(u, v - 18) < 3;
-        const boat = Math.abs(v - 10) < 1.4 && Math.abs(u) < 4 - (11 - v);
-        const mast = Math.abs(u) < 0.8 && v > 10 && v < 16;
-        col = boat || mast ? OAK[1] : sun ? GOLD[4] : wave ? toneAt([0x12405a, 0x2a7a8a, 0x8ac8c0], 0.2 + hash3(x, y, 1, seed) * 0.6) : 0x8c3a3a;
-      }
-      for (let z = 5; z < 7; z++) M.set(x, y, z, col & 0xffffff, (col & GLOW) !== 0);
+  const [K, G, done] = pair(seed);
+  const S = SKIN.STONE;
+  for (let k = 0; k < 3; k++) {
+    const [w, z, y] = [4.875 - k * 0.625, 2.5 - k * 0.625, k * 0.375];
+    // Each step is laid in lengths with a worn lip over a hollow.
+    for (let i = 0; i < 6; i++) {
+      const [a, b] = [-w + (i * w) / 3, -w + ((i + 1) * w) / 3];
+      const c = shade(mix(pick(SEA, i + k * 7, seed), 0x56745a, k ? 0.1 : 0.34), 1.02);
+      K.hexa([[a + 0.006, y, -2.25], [a + 0.006, y, z - 0.07], [a + 0.006, y + 0.24, z - 0.07], [a + 0.006, y + 0.24, -2.25], [b - 0.006, y, -2.25], [b - 0.006, y, z - 0.07], [b - 0.006, y + 0.24, z - 0.07], [b - 0.006, y + 0.24, -2.25]], shade(c, 0.86), { stuff: S, skip: `ac${i ? 'n' : ''}${i < 5 ? 'f' : ''}d` });
+      K.hexa([[a + 0.006, y + 0.24, -2.25], [a + 0.006, y + 0.24, z], [a + 0.006, y + 0.375, z - 0.02], [a + 0.006, y + 0.375, -2.25], [b - 0.006, y + 0.24, -2.25], [b - 0.006, y + 0.24, z], [b - 0.006, y + 0.375, z - 0.02], [b - 0.006, y + 0.375, -2.25]], shade(c, 1.1), { stuff: S, skip: `d${i ? 'n' : ''}${i < 5 ? 'f' : ''}` });
     }
   }
-  // Candles on the table and down the steps.
-  const candle = (x, z, y, tall) => {
-    for (let k = 0; k < tall; k++) for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) M.set(x + dx, y + k, z + dz, WAX[k > tall - 2 ? 2 : k & 1]);
-    M.set(x, y + tall, z, 0xd4fff2, true);
-    M.set(x, y + tall + 1, z, 0x46f0c0, true);
-    M.set(x + 1, y + tall, z, 0x46f0c0, true);
-  };
-  for (const [x, z, tall] of [[18, 17, 8], [22, 19, 5], [56, 18, 7], [60, 16, 9], [20, 13, 6]]) candle(x, z, 23, tall);
-  for (let k = 0; k < 12; k++) {
-    const x = 6 + k * 5.6 + hash3(k, 1, 1, seed) * 2;
-    if (x > 27 && x < 49) continue;
-    candle(Math.floor(x), T - 8 - (k % 3) * 3, 6 - (k % 3 === 0 ? 3 : 0), 3 + Math.floor(hash3(k, 2, 1, seed) * 5));
-  }
-  return castVoxels(M, S, c, 0, 18);
-}
-
-/** The iron crown that hung over the nave, come down on its chain and lying on its edge, some of its candles still burning. */
-export function buildChandelier(seed = 1) {
-  const n = 12;
-  const shapes = [hoop('iron', [0, 3, 0], 22, 1.5, 'y', { h: 2.2, hard: true }), hoop('iron', [0, 9, 0], 12.6, 1.1, 'y', { hard: true }), hoop('gold', [0, 5.6, 0], 22.4, 0.7, 'y', { hard: true }), ell('iron', [0, 13.4, 0], [3, 3, 3], { hard: true })];
+  // The table: a carved front of small arches under a thick slab.
+  K.box(-2.87, 1.125, -1.24, 2.87, 2.5, 0.2, shade(SEA[3], 0.72), { stuff: S, skip: 'yY' });
   for (let k = 0; k < 6; k++) {
-    const a = (k / 6) * Math.PI * 2;
-    shapes.push(path('iron', [[Math.cos(a) * 21, 3, Math.sin(a) * 21], [Math.cos(a) * 12.6, 9, Math.sin(a) * 12.6], [0, 14, 0]], 0.9, 0.9, { hard: true }));
+    const x = -2.4 + k * 0.96;
+    const P = gothicPath(0.36, 1.86, 1.4, { jamb: 2, n: 4, y0: 1.2 });
+    archRing(K, P, 0.13, 0.16, 0.36, SEA.map((c) => shade(c, 1.12)), { cx: x });
+    for (const s of [-1, 1]) K.face([[x + s * 0.48, 2.5, 0.27], [x, 2.5, 0.27], [x, 2.36, 0.27], [x + s * 0.3, 2.16, 0.27], [x + s * 0.48, 1.86, 0.27]], [0, 0, 1], SEA[k % 4], { stuff: S });
   }
-  for (let k = 0; k < n; k++) {
-    const a = ((k + 0.5) / n) * Math.PI * 2;
-    const x = Math.cos(a) * 22;
-    const z = Math.sin(a) * 22;
-    if (hash3(k, 3, 1, seed) < 0.2) continue;
-    shapes.push(slab('bronze', [x, 6.2, z], [2, 0.7, 2], 0.4), path('wax', [[x, 6.6, z], [x, 10 + (k % 3), z]], 1.05, 1, { hard: true }));
-    if (k % 3) shapes.push(path('lamp', [[x, 11.4 + (k % 3), z], [x, 14 + (k % 3), z]], 1, 0.3, { hard: true }));
+  for (let k = 0; k < 7; k++) shaft(K, -2.88 + k * 0.96, 0.33, 1.125, 2.5, 0.08, TRIM, { sides: 7, from: 0, to: 0.5 });
+  loft(K, [rect(5.8, 1.62, 2.48, 0, 0, -0.44), rect(6.25, 2.0, 2.62, 0, 0, -0.38), rect(6.25, 2.0, 2.82, 0, 0, -0.38), rect(6.17, 1.92, 2.875, 0, 0, -0.38)], (k) => shade(TRIM, k === 1 ? 1.06 : 0.94), { stuff: S });
+  // A cloth of dark red over it, gold along its hem.
+  const fold = (i, y) => 0.68 + Math.sin(i * 1.9) * 0.035 * (3 - y) + (3 - y) * 0.02;
+  K.cloth(14, 6, (i, j) => {
+    const x = -1.62 + i * 0.2314;
+    return j === 0 ? [x, 2.89, -0.2] : j === 1 ? [x, 2.895, 0.6] : [x, 2.86 - (j - 2) * 0.27, fold(i, 2.86 - (j - 2) * 0.27)];
+  }, (i, j) => (j === 5 || i === 0 || i === 13 ? GILT : i % 2 ? 0x7a2038 : 0x8c2a42), { out: [0, 0, 1], thin: 0, seams: true });
+  for (const [a, b] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) K.face([[a * 0.03 - b * 0.03, 2.3 + b * 0.03 + a * 0.03, 0.77], [a * 0.03 + b * 0.03, 2.3 + b * 0.03 - a * 0.03, 0.77], [a * 0.27 + b * 0.12, 2.3 + b * 0.27 - a * 0.12, 0.77], [a * 0.27 - b * 0.12, 2.3 + b * 0.27 + a * 0.12, 0.77]], [0, 0, 1], GILT, { stuff: SKIN.CLOTH, rims: [0, 1, 1, 1] });
+  for (let i = 0; i < 15; i++) K.rod([-1.62 + i * 0.2314, 1.79, 0.72], [-1.62 + i * 0.2314, 1.66, 0.73], [0.02, 0.035], GILT, { sides: 4, stuff: SKIN.ROPE, ends: '' });
+  // The triptych: three painted panels under pointed heads, in frames of gilded wood.
+  const field = (P, z, bandsOf) => {
+    for (const [y0, y1, c] of bandsOf) {
+      const Q = clip([[-3, y0], [3, y0], [3, y1], [-3, y1]], P);
+      if (Q) K.face(Q.map(([x, y]) => [x, y, z]), [0, 0, 1], c, { stuff: SKIN.PLASTER });
+    }
+  };
+  const paint = (P, z, c, stuff = SKIN.PLASTER) => K.face(P.map(([x, y]) => [x, y, z]), [0, 0, 1], c, { stuff });
+  const wave = (x0, x1, y, h, z, c, n = 6) => {
+    for (let k = 0; k < n; k++) {
+      const [a, b] = [x0 + ((x1 - x0) * k) / n, x0 + ((x1 - x0) * (k + 1)) / n];
+      paint([[a, y], [b, y], [(a + b) / 2 + 0.05, y + h]], z, k % 2 ? c : shade(c, 1.12));
+    }
+  };
+  for (const [x, R, spring] of [[0, 1.5, 5.0], [-2.625, 1.0, 4.25], [2.625, 1.0, 4.25]]) K.in([x, 0, 0], x ? -Math.sign(x) * 0.14 : 0, () => {
+    const P = gothicPath(R - 0.1, spring, 1.5, { jamb: 1, n: 6, y0: 3.08 });
+    const high = spring + apex(R - 0.1, 1.5);
+    K.of(SKIN.WOOD).box(-R, 2.875, -1.62, R, 3.12, -0.98, shade(GILT, 0.86), { stuff: SKIN.BRASS, skip: 'z' });
+    archRing(K, gothicPath(R - 0.13, spring, 1.5, { jamb: 4, n: 7, y0: 3.08 }), 0.3, -1.6, -1.0, [GILT, shade(GILT, 0.88), shade(GILT, 1.08)], { stuff: SKIN.BRASS });
+    K.line(gothicPath(R + 0.02, spring, 1.5, { jamb: 1, n: 7, y0: 3.1 }).map(([a, b]) => [a, b, -0.98]), 0.05, shade(GILT, 1.12), { sides: 5, stuff: SKIN.BRASS });
+    // Leaves up its head and a flower at the point.
+    const out = gothicPath(R + 0.17, spring, 1.5, { jamb: 1, n: 6, y0: spring - 0.1 });
+    out.forEach(([a, b], k) => {
+      if (k && k < out.length - 1 && k !== (out.length - 1) / 2) K.orb([a + Math.sign(a) * 0.05, b + 0.05, -1.25], [0.1, 0.12, 0.1], GILT, { rows: 4, sides: 6, stuff: SKIN.BRASS });
+    });
+    K.turn([0, spring + apex(R + 0.17, 1.5) - 0.06, -1.25], 'y', [[0.1, 0], [0.18, 0.12, GILT], [0.08, 0.2, GILT], [0.14, 0.3, GILT], [0, 0.42, GILT]], { sides: 7, stuff: SKIN.BRASS });
+    if (!x) {
+      // The bell going down through the water, light falling on it, rings going out from it.
+      field(P, -1.34, [[3, 3.5, 0x0c2a4a], [3.5, 3.95, 0x12395c], [3.95, 4.45, 0x1a5070], [4.45, 4.95, 0x2a6d82], [4.95, 5.4, 0x3a8a90], [5.4, high, 0xe8c878]]);
+      for (const [a, b] of [[-0.7, -0.2], [-0.12, 0.16], [0.3, 0.8]]) paint(clip([[a * 0.3, 5.4], [b * 0.3, 5.4], [b * 1.5, 3.1], [a * 1.5, 3.1]].reverse(), P) ?? [[0, 5.4], [0.1, 5.4], [0.05, 5.3]], -1.33, 0x3d8a96);
+      wave(-1.2, 1.2, 5.36, 0.14, -1.325, 0x9adccc, 7);
+      for (const [r, c] of [[1.02, 0x9fe6da], [0.76, 0x6fc4c4]]) K.turn([0, 4.4, -1.325], 'z', [[r + 0.05, 0], [r + 0.04, 0.02, c], [r - 0.04, 0.02, c]], { sides: 22, stuff: SKIN.PLASTER });
+      K.in([0, 5.02, -1.3], { roll: 0.16 }, () => {
+        const c = [0xf0c24e, 0xd8a03a, 0xffdf86];
+        paint([[-0.16, 0], [-0.34, -0.3], [0, -0.3], [0, 0]], 0.01, c[0]);
+        paint([[0.16, 0], [0, 0], [0, -0.3], [0.34, -0.3]], 0.01, c[1]);
+        paint([[-0.34, -0.33], [-0.42, -0.84], [0, -0.84], [0, -0.33]], 0.01, c[0]);
+        paint([[0.34, -0.33], [0, -0.33], [0, -0.84], [0.42, -0.84]], 0.01, c[1]);
+        paint([[-0.42, -0.87], [-0.64, -1.14], [0, -1.14], [0, -0.87]], 0.01, c[2]);
+        paint([[0.42, -0.87], [0, -0.87], [0, -1.14], [0.64, -1.14]], 0.01, c[0]);
+        K.orb([0.02, -1.22, 0.02], [0.11, 0.1, 0.04], 0x6b4a1c, { rows: 4, sides: 7, stuff: SKIN.BRASS });
+      });
+    } else {
+      // At its sides a boat under a low sun, going out and coming home.
+      field(P, -1.34, [[3, 4.1, 0x1a5a6c], [4.1, 4.6, 0xb0583a], [4.6, 5.0, 0x96413a], [5.0, high, 0x6e2f3c]]);
+      paint(Array.from({ length: 12 }, (_, k) => [Math.cos((k / 12) * TAU) * 0.33 - x * 0.1, 4.62 + Math.sin((k / 12) * TAU) * 0.33]), -1.33, 0xffd76a);
+      for (const [y, c] of [[4.02, 0x2a8a96], [3.6, 0x216e80], [3.2, 0x8ac8c0]]) wave(-0.84, 0.84, y, 0.16, -1.32 + (4.02 - y) * 0.02, c);
+      K.in([x > 0 ? 0.06 : -0.1, 0, 0], 0, () => {
+        paint([[-0.44, 4.34], [-0.28, 4.08], [0.3, 4.08], [0.46, 4.34]], -1.305, 0x3a2416);
+        paint([[-0.025, 4.34], [0.025, 4.34], [0.02, 5.1], [-0.02, 5.1]], -1.305, 0x3a2416);
+        paint([[0.05, 5.04], [0.05, 4.42], [x > 0 ? 0.42 : 0.36, 4.42]], -1.305, 0xe8dcc0);
+      });
+    }
+  });
+  // Candles on the table and down the steps, and the wax of all the others.
+  for (const [x, z, h] of [[-2.55, -0.02, 1.0], [-2.1, 0.2, 0.62], [2.2, 0.1, 0.88], [2.68, -0.14, 1.12], [-2.3, -0.5, 0.75]]) {
+    K.turn([x, 2.875, z], 'y', [[0.15, 0], [0.17, 0.05, GILT], [0.07, 0.12, GILT], [0.16, 0.2, GILT], [0.12, 0.2, GILT]], { sides: 8, stuff: SKIN.BRASS });
+    taper(K, G, [x, 3.05, z], h, 0.1, GREEN, { size: 0.32, seed: Math.round(x * 7) });
   }
-  for (let k = 0; k < 9; k++) shapes.push(hoop('iron', [2 + k * 3, 15.6 - k * 1.5 + Math.sin(k) * 0.6, 3 + k * 2.2], 1.7, 0.55, k % 2 ? 'x' : 'y', { hard: true }));
-  shapes.push(path('weed', [[-16, 8, 14], [-17, 2, 17]], 1.6, 0.8), path('weed', [[8, 8, -20], [9, 1, -22]], 1.4, 0.6));
-  const form = carveForm({ K: 1.05, box: [-26, 31, -1, 19, -26, 26], shapes, blend: 0.6, core: IRON[1], paint: (q) => common(q, seed) || worn(q, seed) });
-  return cast(form, 0.1);
+  for (let k = 0; k < 12; k++) {
+    const x = -4.1 + k * 0.7 + hash3(k, 1, 1, seed) * 0.25;
+    if (Math.abs(x) < 1.35) continue;
+    const step = k % 3 === 0 ? 0 : 1;
+    if (Math.abs(x) > (step ? 4.1 : 4.7)) continue;
+    taper(K, G, [x, step ? 0.75 : 0.375, step ? 1.55 : 2.18], 0.36 + hash3(k, 2, 1, seed) * 0.6, 0.1 + hash3(k, 3, 1, seed) * 0.03, hash3(k, 4, 1, seed) > 0.14 ? GREEN : null, { size: 0.3, seed: k });
+  }
+  for (const [x, y, z, a, b] of [[-3.9, 0.375, 1.9, 0.5, 0.2], [4.3, 0.375, 1.2, 0.3, 0.6], [3.1, 0.75, 1.5, 0.5, 0.2], [-3.4, 0.75, 0.8, 0.3, 0.5], [-4.4, 0.375, 0.2, 0.3, 0.7]]) moss(K, [x, y, z], [a, b], seed + Math.round(x), 0.07);
+  weed(K, [-2.6, 2.86, 0.63], { n: 7, len: 0.9, w: 0.12, wide: 1.0, seed });
+  weed(K, [2.5, 2.86, 0.63], { n: 5, len: 1.2, w: 0.12, wide: 0.7, seed: seed + 3 });
+  weed(K, [-3.8, 0.36, 2.5], { n: 8, len: 0.34, w: 0.13, wide: 2.0, seed: seed + 5 });
+  weed(K, [2.9, 0.36, 2.5], { n: 9, len: 0.34, w: 0.13, wide: 2.6, seed: seed + 7 });
+  crust(K, (a, b) => [[-4.7 + a * 9.4, 0.05 + b * 0.16, 2.44], [0, 0, 1]], 18, 0.06, seed);
+  for (const x of [-4.5, -2.4, 1.2, 4.4]) tuft(K, [x, 0, 2.5], { n: 5, len: 0.45, w: 0.1, seed: seed + Math.round(x * 3), from: 0.2, to: 2.9 });
+  return done();
 }
 
-/** Blocks of the vault come down: ashlar, a length of moulded rib, a carved boss with a face on it. */
-export function buildRubble(seed = 1) {
-  const r = (k) => hash3(k, 7, 3, seed) - 0.5;
-  const shapes = [];
-  for (let k = 0; k < 8; k++) {
-    const a = k * 0.82 + r(k);
-    const d = 3 + hash3(k, 2, 2, seed) * 11;
-    const h = [3 + hash3(k, 3, 1, seed) * 3.4, 2.4 + hash3(k, 4, 1, seed) * 2, 2.6 + hash3(k, 5, 1, seed) * 2];
-    shapes.push(slab('block', [Math.cos(a) * d, h[1] * 0.7 + (d < 6 ? 3.4 : 0), Math.sin(a) * d], h, 0.7, { rot: [r(k + 20) * 0.9, r(k + 30) * 3, r(k + 40) * 0.8] }));
+/** Candles in a crown of iron, come down with its chain: 4.6 m, some of them still lit, and green. */
+export function buildChandelier(seed = 1) {
+  const [K, G, done] = pair(seed);
+  const at = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
+  band(K, [0, 0.2, 0], 2.2, 0.14, 0.24, IRON, { sides: 36 });
+  band(K, [0, 0.36, 0], 2.25, 0.08, 0.05, GILT, { sides: 36, stuff: SKIN.BRASS });
+  band(K, [0, 0.82, 0], 1.26, 0.12, 0.16, IRON, { sides: 24 });
+  // A cresting of points round the great ring, gilded once.
+  for (let k = 0; k < 36; k++) {
+    const a = ((k + 0.5) / 36) * TAU;
+    if (hash3(k, seed, 1, 842) < 0.12) continue;
+    const o = [Math.cos(a), 0, Math.sin(a)];
+    const P = [at(a - 0.05, 2.27, 0.43), at(a + 0.05, 2.27, 0.43), at(a, 2.3, 0.62)];
+    K.face(P, o, k % 2 ? GILT : shade(GILT, 0.84), { stuff: SKIN.BRASS });
+    K.face(P, go([0, 0, 0], o, -1), shade(GILT, 0.6), { stuff: SKIN.BRASS });
   }
-  shapes.push(path('rib', [[-15, 1.6, 7], [-4, 3.6, 10], [9, 2, 12]], 2.2, 2, { hard: true }), path('rib', [[-15, 3.4, 7], [-4, 5.4, 10], [9, 3.8, 12]], 1, 0.9, { hard: true }));
-  if (seed % 2) shapes.push(ell('boss', [7, 5, 8], [4, 4, 3], { hard: true }));
-  shapes.push(ell('weed', [-6, 1, -9], [5, 1.4, 4]), ell('crust', [10, 1.4, -4], [4, 1.5, 3]));
-  const form = carveForm({
-    K: 1, box: [-20, 20, -1, 14, -18, 18], shapes, blend: 0.8, core: STONE[1],
-    paint(q) {
-      const c = common(q, seed);
-      if (c) return c;
-      if (q.tag === 'boss') return Math.hypot(Math.abs(q.x - 7) - 1.5, q.y - 5.8) < 0.8 ? STONE[0] : Math.hypot(q.x - 7, q.y - 3.6) < 0.9 ? STONE[0] : worn(q, seed, 0.2);
-      return worn(q, seed, q.tag === 'rib' ? 0.14 : 0, 2);
-    },
-  });
-  return cast(form, 0.125);
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * TAU;
+    K.line([at(a, 2.12, 0.36), at(a, 1.8, 0.66), at(a, 1.26, 0.9), at(a, 0.7, 1.16), at(a, 0.1, 1.38)], 0.06, k % 2 ? IRON : mix(IRON, RUST, 0.4), { sides: 6, stuff: SKIN.IRON });
+    K.turn(at(a, 1.26, 0.8), 'y', [[0.12, 0], [0.15, 0.06, GILT, SKIN.BRASS], [0.15, 0.16, GILT, SKIN.BRASS], [0.07, 0.24, GILT, SKIN.BRASS]], { sides: 7 });
+    // A twisted stay from ring to ring.
+    K.rod(at(a + 0.26, 2.16, 0.42), at(a, 1.3, 0.86), 0.025, RUST, { sides: 4, stuff: SKIN.IRON, ends: '' });
+    K.rod(at(a - 0.26, 2.16, 0.42), at(a, 1.3, 0.86), 0.025, RUST, { sides: 4, stuff: SKIN.IRON, ends: '' });
+  }
+  K.orb([0, 1.34, 0], 0.26, mix(IRON, RUST, 0.25), { rows: 7, sides: 12, stuff: SKIN.IRON });
+  band(K, [0, 1.29, 0], 0.27, 0.06, 0.09, GILT, { sides: 12, stuff: SKIN.BRASS });
+  for (let k = 0; k < 12; k++) {
+    const a = ((k + 0.5) / 12) * TAU;
+    const lost = hash3(k, 3, 1, seed) < 0.2;
+    const [x, y, z] = at(a, 2.2, 0.44);
+    K.turn([x, y, z], 'y', [[0.05, 0], [0.05, 0.1, VERDI[3], SKIN.BRASS], [0.2, 0.15, VERDI[1], SKIN.BRASS], [0.23, 0.2, BARE, SKIN.BRASS], [0.19, 0.2, BARE, SKIN.BRASS], [0, 0.17, VERDI[3], SKIN.BRASS]], { sides: 10 });
+    if (lost) K.rod([x, y + 0.16, z], [x, y + 0.32, z], [0.025, 0.006], IRON, { sides: 4, stuff: SKIN.IRON, ends: '' });
+    else taper(K, G, [x, y + 0.17, z], 0.4 + (k % 3) * 0.1, 0.095, k % 3 ? GREEN : null, { size: 0.32, seed: k });
+  }
+  // The chain it hung by, run out from the crown of it over the floor.
+  K.chain(Array.from({ length: 9 }, (_, k) => [0.2 + k * 0.3, Math.max(0.1, 1.62 - k * 0.19 + Math.sin(k) * 0.05), 0.3 + k * 0.22]), 0.34, mix(IRON, RUST, 0.35));
+  weed(K, [-1.6, 0.46, 1.62], { n: 5, len: 0.4, wide: 0.6, side: [0.7, 0, 0.7], out: [-0.7, 0, 0.7], seed: 3, back: true });
+  weed(K, [0.8, 0.46, -2.14], { n: 4, len: 0.4, wide: 0.5, out: [0.3, 0, -0.95], seed: 5, back: true });
+  crust(K, (a) => [at(1.9 + a * 1.4, 2.28, 0.32), [Math.cos(1.9 + a * 1.4), 0.2, Math.sin(1.9 + a * 1.4)]], 9, 0.05, seed);
+  return done();
 }
 
 /* ------------------------------------------------------------ bells ------------------------------------------------------------ */
 
-/** The line of a bell, [down from its crown, radius], 14 high: a domed shoulder, a straight waist, a lip that flares. */
-const BELL_LINE = [[0, 1.6], [0.6, 3], [1.8, 4], [3.4, 4.4], [7.4, 4.9], [10, 5.7], [12, 6.9], [13.4, 7.9], [14, 7.7]];
-/** A bell as shapes, hung by its crown at `p`, `k` its size. */
-const bellShapes = ([x, y, z], k = 1) => [
-  lathe('bronze', [x, y, z], BELL_LINE.map(([v, r]) => [v * k, r * k]), 'y', { wall: 1.3 * k }),
-  hoop('rim', [x, y - 12.7 * k, z], 7.3 * k, 0.8 * k, 'y', { hard: true }), hoop('rim', [x, y - 4 * k, z], 4.5 * k, 0.5 * k, 'y', { hard: true }),
-  hoop('bronze', [x, y + 1 * k, z], 1.6 * k, 0.6 * k, 'z', { hard: true }),
-  path('clapper', [[x, y - 8 * k, z], [x, y - 13.6 * k, z]], 0.6 * k, 0.8 * k, { hard: true }), ell('clapper', [x, y - 14.8 * k, z], [1.5 * k, 1.7 * k, 1.5 * k], { hard: true }),
-];
-const bellPaint = (q) => (q.tag === 'rim' ? verdigris(q, 0.16, 0.24) : q.tag === 'clapper' ? iron(q, 0.1) : 0);
-
-/** Small bells hung on driftwood by whoever still prays down here: three on a frame, rags of net, a green candle under them. 3.4 m tall. */
-export function buildBellFrame(seed = 1) {
-  const r = (k) => (hash3(k, 7, 3, seed) - 0.5) * 2;
-  const shapes = [
-    path('oak', [[-16, -1, 0], [-14.6, 14, r(1)], [-13.4, 31, r(2)]], 2, 1.5), path('oak', [[16, -1, 0], [14.4, 13, r(3)], [13.8, 30, r(4)]], 2, 1.4),
-    path('oak', [[-18, 27, 0], [0, 29.6 + r(5), 0], [19, 27.4, 0]], 1.6, 1.3),
-    ...both((s) => [path('oak', [[s * 14.4, 12, 0], [s * 17, 5, 5], [s * 18, -1, 7]], 1.3, 1.1), hoop('rope', [s * 13.8, 28, 0], 2.3, 0.7, 'x', { hard: true }), ell('stone', [s * 16.4, 0.6, 1], [5, 2.6, 4.4])]),
-    ...bellShapes([-8, 25, 0], 0.62), ...bellShapes([1, 24, 0], 0.9), ...bellShapes([9.4, 25.4, 0], 0.5),
-    ...[-8, 1, 9.4].map((x) => path('rope', [[x, 29, 0], [x, 25.4, 0]], 0.6, 0.6, { hard: true })),
-    path('wax', [[-3, 0, 4], [-3, 4, 4]], 1.2, 1.1, { hard: true }), path('flame', [[-3, 4.6, 4], [-3, 7, 4]], 0.9, 0.3, { hard: true }),
-    path('wax', [[4, 0, 3], [4, 2.6, 3]], 1.2, 1.1, { hard: true }), path('flame', [[4, 3.2, 3], [4, 5.4, 3]], 0.9, 0.3, { hard: true }),
-  ];
-  for (let k = 0; k < 7; k++) shapes.push(path('weed', [[-17 + k * 5.4, 28, 1.4], [-17 + k * 5.4 + r(k), 24 - hash3(k, 1, 1, seed) * 10, 1.6]], 0.8, 0.4, { hard: true }));
-  const form = carveForm({ K: 1.15, box: [-22, 22, -1, 33, -7, 10], shapes, blend: 1, core: OAK[0], paint: (q) => common(q, seed) || bellPaint(q) || worn(q, seed, 0, 1) });
-  return cast(form, 0.108);
+/** Blocks of the vault come down: ashlar, a length of moulded rib, a carved boss with a face in leaves. */
+export function buildRubble(seed = 1) {
+  const [K, , done] = pair(seed);
+  const r = (k) => hash3(k, 7, 3, seed) - 0.5;
+  const S = SKIN.STONE;
+  for (let k = 0; k < 12; k++) {
+    const a = k * 0.82 + r(k);
+    const d = k > 8 ? 0.3 + r(k) * 0.4 : (5 + hash3(k, 2, 2, seed) * 9) * 0.125;
+    const [w, h, l] = [0.32 + hash3(k, 3, 1, seed) * 0.32, 0.22 + hash3(k, 4, 1, seed) * 0.16, 0.26 + hash3(k, 5, 1, seed) * 0.16];
+    K.in([Math.cos(a) * d, h * 0.8 + (k > 8 ? 0.36 + (k - 9) * 0.14 : 0), Math.sin(a) * d], { pitch: r(k + 20) * 0.8, yaw: r(k + 30) * 3, roll: r(k + 40) * 0.8 }, () => {
+      // Squared once: one corner is broken off, or the edge still has its moulding.
+      const c = shade(pick(SEA, k, seed), 0.84 + hash3(k, 6, 1, seed) * 0.32);
+      const b = 0.04;
+      const P = (x, z, y) => [[-x + b, -z], [x - b, -z], [x, -z + b], [x, z - b - (k % 3 ? 0 : l * 0.7)], [x - b - (k % 3 ? 0 : w * 0.8), z], [-x + b, z], [-x, z - b], [-x, -z + b]].map(([p, q]) => [p, y, q]);
+      loft(K, [P(w - b, l - b, -h), P(w, l, -h + b), ...(k % 3 === 1 ? [P(w, l, h * 0.2), P(w - 0.1, l - 0.1, h * 0.36), P(w - 0.1, l - 0.1, h * 0.55), P(w, l, h * 0.7)] : []), P(w, l, h - b), P(w - b, l - b, h)], (q, j) => shade(c, 0.94 + ((q + j) % 3) * 0.05), { ends: 'ab', stuff: S });
+    });
+  }
+  // The rib: three moulded lengths of it, end to end as they fell.
+  const line = [[-1.88, 0.28, 0.88], [-0.95, 0.5, 1.1], [-0.86, 0.52, 1.12], [0.1, 0.52, 1.36], [0.22, 0.46, 1.36], [1.14, 0.3, 1.54]];
+  const prof = [[-0.27, -0.24], [0.27, -0.24], [0.27, 0.02], [0.17, 0.08], [0.17, 0.16], [0.09, 0.3], [-0.09, 0.3], [-0.17, 0.16], [-0.17, 0.08], [-0.27, 0.02]];
+  for (let k = 0; k < 6; k += 2) {
+    const [A, B] = [line[k], line[k + 1]];
+    const s = unit(cross(sub(B, A), [0, 1, 0]));
+    const up = cross(s, unit(sub(B, A)));
+    const ring = (p, q) => prof.map(([x, y], i) => go(go(go(p, s, x), up, y), unit(sub(B, A)), q * (hash3(i, k, seed, 853) - 0.5) * 0.24));
+    loft(K, [ring(A, 1), ring(B, 1)], (q, j) => shade(k % 4 ? SEA[1] : TRIM, [0.7, 0.96, 0.84, 1, 0.94, 1.1, 0.94, 1, 0.84, 0.96][j]), { ends: 'ab', stuff: S, sharp: 0.75 });
+  }
+  if (seed % 2) K.in([0.88, 0.66, 1.02], { pitch: -0.5, yaw: 0.25 }, () => {
+    // A green man: a face with leaves growing from it, on the round of the boss.
+    K.turn([0, 0, -0.3], 'z', [[0.4, 0], [0.56, 0.1, SEA[0]], [0.56, 0.24, TRIM], [0.44, 0.3, SEA[1]], [0, 0.3, SEA[3]]], { sides: 14, stuff: S });
+    K.orb([0, 0, 0], [0.26, 0.33, 0.2], TRIM, { rows: 7, sides: 10, stuff: S });
+    for (let k = 0; k < 11; k++) {
+      const a = (k / 11) * TAU + 0.28;
+      const f = [Math.cos(a), Math.sin(a), 0];
+      const q = (R, z) => [f[0] * R, f[1] * R, z];
+      strand(K, [q(0.24, 0.06), q(0.36, 0.14), q(0.5, 0.12), q(0.6, 0.0)], 0.24, k % 2 ? SEA[2] : SEA[1], go(f, [0, 0, 1], 2), { back: false, stuff: S });
+    }
+    K.of(S);
+    K.bar([0, 0.07, 0.17], [0, -0.07, 0.235], 0.08, 0.07, shade(TRIM, 1.05));
+    for (const s of [-1, 1]) {
+      K.bar([s * 0.03, 0.1, 0.185], [s * 0.18, 0.13, 0.13], 0.05, 0.05, TRIM);
+      K.orb([s * 0.095, 0.045, 0.165], 0.036, 0x33413f, { rows: 4, sides: 6 });
+    }
+    K.bar([-0.09, -0.14, 0.17], [0.09, -0.14, 0.17], 0.05, 0.04, 0x33413f);
+    K.of();
+  });
+  rubble(K, [0, 0, 0], [1.8, 1.5], 9, 0.16, SEA, seed);
+  crust(K, (a, b) => [[1.0 + a * 0.5, 0.12 + b * 0.2, -0.5 + b * 0.5], [0.5, 0.8, 0]], 7, 0.06, seed);
+  for (let k = 0; k < 7; k++) {
+    const [x, z] = [(hash3(k, 8, 1, seed) - 0.5) * 3.2, (hash3(k, 9, 1, seed) - 0.5) * 2.6];
+    tuft(K, [x, 0.05 + Math.max(0, 0.5 - Math.hypot(x, z) * 0.3), z], { n: 5, len: 0.5, w: 0.11, seed: seed * 3 + k });
+  }
+  for (let k = 0; k < 4; k++) moss(K, [(hash3(k, 10, 1, seed) - 0.5) * 3, 0, (hash3(k, 11, 1, seed) - 0.5) * 3], [0.5, 0.4], seed + k, 0.16);
+  return done();
 }
+
+/* ------------------------------------------------------------ bells ------------------------------------------------------------ */
+
+/** Small bells hung on driftwood by whoever still prays down here: three on a frame, rags of weed, candles under them. 3.4 m tall. */
+export function buildBellFrame(seed = 1) {
+  const [K, G, done] = pair(seed);
+  const r = (k) => hash3(k, 7, 3, seed) - 0.5;
+  for (const s of [-1, 1]) {
+    drift(K, [[s * 1.74, -0.1, 0], [s * 1.62, 0.9, r(s + 1) * 0.12], [s * 1.55, 1.8, r(s + 4) * 0.2], [s * 1.46, 3.36, r(s + 7) * 0.16]], 0.2, 0.14, WET[s > 0 ? 2 : 0]);
+    drift(K, [[s * 1.95, -0.08, 0.74], [s * 1.83, 0.6, 0.5], [s * 1.56, 1.34, 0.08]], 0.12, 0.1, WET[1]);
+    lash(K, [s * 1.49, 2.98, 0], [-s * 0.05, 1, 0], 0.17, 3, { color: LINE, thick: 0.035 });
+    lash(K, [s * 1.58, 1.3, 0.04], [s * 0.1, 1, -0.1], 0.19, 2, { color: LINE, thick: 0.03 });
+    rubble(K, [s * 1.76, 0, 0.12], 0.34, 7, 0.19, SEA, seed + s);
+    crust(K, roundAt([s * 1.7, 0, 0], 0.19, 0.2, 0.8), 8, 0.045, seed * 5 + s);
+  }
+  drift(K, [[-1.98, 2.94, 0], [-0.9, 3.12, 0.03], [0, 3.2 + r(5) * 0.2, 0], [1, 3.1, -0.02], [2.08, 2.96, 0]], 0.17, 0.13, WET[2]);
+  for (const [x, y, k, i] of [[-0.86, 2.72, 0.62, 0], [0.11, 2.62, 0.9, 1], [1.01, 2.76, 0.5, 2]]) {
+    const s = 0.108 * k;
+    bell(K, [x, y, 0], s, { sides: i === 1 ? 16 : 12, fine: i === 1, seed: seed * 3 + i });
+    // Its loops slung on the beam by turns of rope.
+    lash(K, [x, 3.14, 0.01], [1, 0, 0], 0.17, 3, { color: LINE, thick: 0.03 });
+    for (const d of [-0.05, 0.05]) K.line([[x + d, 3.0, 0.1], [x + d * 0.6, y + s * 1.9, 0.04]], 0.028, LINE, { sides: 4, ends: false });
+  }
+  taper(K, G, [-0.32, 0, 0.43], 0.43, 0.11, AMBER, { size: 0.26, seed });
+  taper(K, G, [0.43, 0, 0.32], 0.28, 0.11, AMBER, { size: 0.24, seed: seed + 1 });
+  taper(K, G, [0.06, 0, 0.6], 0.14, 0.09, null, { seed: seed + 2 });
+  for (let k = 0; k < 7; k++) weed(K, [-1.74 + k * 0.58, 3.02 + (k > 1 && k < 5 ? 0.08 : 0), 0.13], { n: 2, len: 0.4 + hash3(k, 1, 1, seed) * 0.7, w: 0.08, wide: 0.12, seed: seed * 11 + k, back: true });
+  tuft(K, [-1.36, 0, 0.3], { n: 5, len: 0.4, seed });
+  tuft(K, [1.44, 0, 0.36], { n: 5, len: 0.5, seed: seed + 4 });
+  starfish(K, [-1.5, 0.2, 0.52], [0, 1, 0.3], 0.13, 0xd06a3c, seed);
+  return done();
+}
+
+/** The letters round a bell, each a few straight strokes in a cell 0.6 wide and one high. */
+const LETTERS = {
+  V: [[-0.3, 1, 0, 0], [0, 0, 0.3, 1]], O: [[-0.28, 0.2, -0.28, 0.8], [-0.28, 0.8, 0, 1], [0, 1, 0.28, 0.8], [0.28, 0.8, 0.28, 0.2], [0.28, 0.2, 0, 0], [0, 0, -0.28, 0.2]],
+  X: [[-0.3, 0, 0.3, 1], [-0.3, 1, 0.3, 0]], M: [[-0.32, 0, -0.28, 1], [-0.28, 1, 0, 0.4], [0, 0.4, 0.28, 1], [0.28, 1, 0.32, 0]], A: [[-0.3, 0, 0, 1], [0, 1, 0.3, 0], [-0.17, 0.38, 0.17, 0.38]],
+  R: [[-0.26, 0, -0.26, 1], [-0.26, 1, 0.24, 0.8], [0.24, 0.8, -0.26, 0.5], [-0.06, 0.55, 0.28, 0]], I: [[0, 0, 0, 1]], S: [[0.26, 0.9, -0.22, 0.8], [-0.22, 0.8, 0.22, 0.3], [0.22, 0.3, -0.26, 0.08]], '+': [[-0.24, 0.5, 0.24, 0.5], [0, 0.2, 0, 0.8]],
+};
 
 /** A great bell, fallen: on its side in the silt, cracked up from the lip, its clapper out like a tongue. 3 m. */
 export function buildFallenBell(seed = 1) {
-  const shapes = [
-    lathe('bronze', [-13, 13, 0], BELL_LINE.map(([v, r]) => [v * 2, r * 1.86]), 'x', { wall: 2 }),
-    hoop('rim', [12.4, 13, 0], 13.8, 1.5, 'x', { hard: true }), hoop('rim', [-5, 13, 0], 8.6, 0.8, 'x', { hard: true }), hoop('rim', [5, 13, 0], 10.2, 0.8, 'x', { hard: true }),
-    ...both((s) => hoop('bronze', [-15.4, 13, s * 2.2], 2.8, 1.1, 'z', { hard: true })),
-    path('clapper', [[-6, 13, 0], [8, 8, 1.4], [17, 3.6, 3]], 1.2, 1.3, { hard: true }), ell('clapper', [18.6, 3, 3.2], [3, 2.8, 2.8], { hard: true }),
-    ell('sand', [0, -0.4, 0], [24, 2.6, 17]), ell('weed', [-6, 24, 1], [6, 2, 5]), ell('crust', [2, 3, 11], [6, 3, 3]),
-  ];
-  const form = carveForm({
-    K: 1.05, box: [-26, 26, -1, 28, -18, 18], shapes, blend: 0.8, core: VERDI[0],
-    paint(q) {
-      const c = q.tag === 'bronze' ? 0 : common(q, seed);
-      if (c) return c;
-      if (q.tag === 'sand') return toneAt([0x4e5a4a, 0x76806a, 0x9aa088], 0.4 + (hash3(Math.floor(q.x), 1, Math.floor(q.z), seed) - 0.5) * 0.7 + q.ny * 0.2);
-      if (q.tag === 'bronze') {
-        if (q.x > -8 && q.ny * (q.y - 13) + q.nz * q.z < 0) return 0x0e2420;
-        // The crack, and a line of letters round the waist.
-        if (q.z > 0 && q.x > -2 && Math.abs(q.y - 15 - Math.sin(q.x * 0.9) * 1.4 - q.x * 0.24) < 0.8) return 0x0a1414;
-        if (q.x > -5.6 && q.x < -2.4 && hash3(Math.floor(q.x), Math.floor(Math.atan2(q.z, q.y - 13) * 9), 2, seed) > 0.5) return GOLD[2];
-        return verdigris(q, 0, 0.06);
-      }
-      return bellPaint(q) || worn(q, seed);
-    },
+  const [K, , done] = pair(seed);
+  const s = 0.223;
+  const [x0, y0, tall] = [-1.56, 1.56, 0.24 / 0.223];
+  const B = bell(K, [x0, y0, 0], s, { axis: [-1, 0, 0], sides: 28, fine: true, deep: true, tongue: false, crown: false, tall, seed });
+  /** A place on it: `v` of its fourteen parts down from the crown, `a` round it from the top toward +z, `h` off it. */
+  const on = (v, a, h = 0) => {
+    const r = B.r(v) + h;
+    return [x0 + v * s * tall, y0 + Math.cos(a) * r, Math.sin(a) * r];
+  };
+  const way = (a) => [0, Math.cos(a), Math.sin(a)];
+  // The crack: a black mouth that narrows as it climbs from the lip, bright bronze along its edges.
+  const line = [[13.7, 0.98, 0.075], [12.2, 1.1, 0.06], [10.9, 1.0, 0.055], [9.4, 1.2, 0.045], [8.4, 1.1, 0.036], [6.8, 1.27, 0.024], [5.8, 1.2, 0]];
+  K.of(SKIN.BRASS);
+  for (let k = 0; k < line.length - 1; k++) for (const [w, h, c] of [[1.7, 0.05, BARE], [1, 0.058, 0x0a1614]]) {
+    const [[v0, a0, w0], [v1, a1, w1]] = [line[k], line[k + 1]];
+    K.face([on(v0, a0 - w0 * w, h), on(v0, a0 + w0 * w, h), on(v1, a1 + w1 * w + 0.004, h), on(v1, a1 - w1 * w - 0.004, h)], way((a0 + a1) / 2), c);
+  }
+  // Letters round its waist, cast proud and gilded.
+  const text = '+VOX+MARIS+VOX+MARIS';
+  [...text].forEach((ch, i) => {
+    const a = -1.75 + (i / text.length) * 4.6;
+    if (Math.abs(a - 1.22) < 0.1) return;
+    for (const [p0, q0, p1, q1] of LETTERS[ch]) {
+      const d = unit([p1 - p0, q1 - q0, 0]);
+      const at = (p, q, e) => on(6.9 - (q + d[0] * e) * 1.9, a - (p - d[1] * e) * 0.3, 0.03);
+      K.next();
+      K.face([at(p0, q0, 0.07), at(p1, q1, 0.07), at(p1, q1, -0.07), at(p0, q0, -0.07)], way(a), GILT);
+    }
   });
-  return cast(form, 0.12);
+  K.of();
+  // The loops of its crown, and a stub of the beam it hung from still bolted in them.
+  for (const z of [-0.26, 0.26]) K.line([0, 0.2, 0.5, 0.8, 1].map((t) => [x0 + 0.08 - Math.sin(t * Math.PI) * 0.62, y0 + 0.34 - t * 0.68, z * (1 + Math.sin(t * Math.PI) * 0.3)]), 0.12, VERDI[2], { sides: 7, stuff: SKIN.BRASS, ends: false });
+  K.bar([-1.98, y0 + 0.02, -0.72], [-2.0, y0 - 0.04, 0.66], 0.26, 0.26, WET[0], { stuff: SKIN.WOOD, up: [0, 1, 0] });
+  for (const z of [-0.52, 0.48]) K.box(-2.14, y0 - 0.17, z - 0.06, -1.84, y0 + 0.17, z + 0.06, IRON, { stuff: SKIN.IRON, keep: true });
+  // The clapper.
+  K.line([[-0.7, 1.54, 0], [0.3, 1.3, 0.06], [0.98, 0.95, 0.16], [2.0, 0.46, 0.36]], (t) => 0.1 + t * 0.05, mix(IRON, RUST, 0.4), { sides: 7, stuff: SKIN.IRON });
+  K.orb([2.22, 0.38, 0.4], [0.36, 0.33, 0.33], mix(IRON, RUST, 0.2), { rows: 7, sides: 10, stuff: SKIN.IRON });
+  // The silt it lies in, and what has settled on it.
+  K.of(SKIN.EARTH);
+  K.mound(0, 0, [2.85, 2.0], 0.42, [0x6d7665, 0x7c8571, 0x8c947e], { seed, rings: 4, sides: 22, rough: 0.2 });
+  K.of();
+  rubble(K, [0.2, 0.1, 0.2], [2.5, 1.7], 13, 0.16, SEA, seed + 2);
+  for (let k = 0; k < 6; k++) {
+    const v = 3.4 + k * 1.05;
+    const p = on(v, 0.08 + (k % 2) * 0.2, 0.03);
+    const pts = [0, 0.22, 0.5, 0.8].map((t) => on(v + Math.sin(k + t * 3) * 0.3, 0.08 + (k % 2) * 0.2 + t * (0.8 + hash3(k, seed, 1, 843) * 0.7), 0.04 + t * 0.02));
+    strand(K, pts, 0.17, pick(WEED, k, seed), way(0.5), { back: false });
+    strand(K, [0, 0.3, 0.7].map((t) => on(v + 0.4, -t * 0.9, 0.04)), 0.14, pick(WEED, k + 9, seed), way(-0.4), { back: false });
+    if (k % 2) strand(K, [p, on(v + 1, 0.4, 0.05), on(v + 1.7, 0.9, 0.05)], 0.12, pick(WEED, k + 20, seed), way(0.5), { back: false });
+  }
+  crust(K, (a, b) => [on(5.5 + a * 7, 1.5 + b * 0.55, 0), way(1.5 + b * 0.55)], 26, 0.075, seed);
+  crust(K, (a, b) => [on(9 + a * 4, -1.0 - b * 0.7, 0), way(-1.0 - b * 0.7)], 12, 0.07, seed + 1);
+  tuft(K, [-1.1, 0.2, 1.3], { n: 7, len: 0.6, seed });
+  tuft(K, [1.2, 0.1, -1.6], { n: 6, len: 0.55, seed: seed + 3 });
+  starfish(K, on(11.2, 0.42, 0.05), way(0.42), 0.2, 0xd8703a, 0.4);
+  return done();
 }
 
 /* ------------------------------------------------------------ the boats ------------------------------------------------------------ */
 
 /** A fishing boat run aground, over on her side: lapped planks and her painted top strake, ribs bare where the sea has been in, mast down across her with its rag of sail and net. About 7 m along x. */
 export function buildWreck(seed = 1) {
-  const S = 0.13;
-  const L = 56;
-  const T = 34;
-  const M = new VoxelModel(L, 44, T);
-  const zc = T / 2;
-  const heel = 0.36;
-  const put = (x, y, z, c, glow = false) => {
-    // Heeled over about her keel.
-    const dz = z - zc;
-    M.set(x, 3 + y * Math.cos(heel) + dz * Math.sin(heel) * 0.9 + 4, zc + dz * Math.cos(heel) - y * Math.sin(heel) + 5, c, glow);
+  const [K, , done] = pair(seed);
+  const W = SKIN.WOOD;
+  const paint = [0x35697d, 0x8f3d31, 0x44795a][seed % 3];
+  const rnd = (a, b = 0) => hash3(a, b, seed, 870);
+  // Her shape: half her width and the height of a point `v` of the way from keel to rail, at x.
+  const at = (x, v, s, out = 0) => {
+    const t = (x + 3.64) / 7.15;
+    const beam = 1.48 * Math.sin(Math.min(1, 0.2 + t * 0.94) * Math.PI) ** 0.55;
+    const keel = Math.max(0, t - 0.7) ** 2 * 7.8;
+    const rail = 1.95 + (t - 0.4) ** 2 * 2.1;
+    return [x, keel + (rail - keel) * v, s * (Math.max(0.05, beam * Math.sqrt(Math.min(1, v * 1.3 + 0.03))) + out)];
   };
-  const paintJob = [[0x24485a, 0x34687a], [0x6a2a24, 0x8c3c30], [0x2e5a40, 0x447a54]][seed % 3];
-  for (let x2 = 0; x2 < L * 2; x2++) {
-    const x = x2 / 2;
-    const t = x / (L - 1);
-    const beam = 11.4 * Math.sin(clamp(0.2 + t * 0.94, 0, 1) * Math.PI) ** 0.55 * (t < 0.06 ? 0.9 : 1);
-    const keel = Math.max(0, t - 0.7) ** 2 * 60;
-    const rail = 15 + (t - 0.4) ** 2 * 16;
-    for (let j = 0; j <= 36; j++) {
-      const v = j / 36;
-      const y = keel + (rail - keel) * v;
-      const wide = beam * Math.sqrt(clamp(v * 1.3 + 0.03, 0, 1));
-      const lap = frac(v * 6);
-      for (const s of [-1, 1]) {
-        const hole = s < 0 ? vnoise(x * 0.14, v * 2.4 + 3, seed) > 0.66 && v > 0.16 : vnoise(x * 0.12, v * 2 + 9, seed) > 0.8;
-        const rib = x % 7 < 1.2 && v > 0.08;
-        if (rib) for (let k = 1; k < 3; k++) put(x, y, zc + s * (wide - k), OAK[1]);
-        if (hole || (x < 1.5 && s > 0)) continue;
-        const strake = Math.floor(v * 6);
-        const n = hash3(x >> 3, strake, s + 2, seed);
-        let c = toneAt(OAK, 0.4 + n * 0.4 + (lap > 0.84 ? -0.3 : 0));
-        if (strake >= 5) c = paintJob[n > 0.5 ? 1 : 0];
-        const h = hash3(Math.floor(x), j, s + 2, seed + 1);
-        if (v < 0.4 && h > 0.66) c = h > 0.86 ? BARNACLE[Math.floor(h * 97) % 3] : WEED[h > 0.76 ? 1 : 0];
-        put(x, y, zc + s * (wide + (lap < 0.3 ? 0.6 : 0)), c);
-        if (j === 36) put(x, y + 1, zc + s * wide, OAK[4]);
-      }
+  const X = [-3.64, -3.1, -2.5, -1.9, -1.3, -0.7, -0.1, 0.5, 1.1, 1.7, 2.3, 2.8, 3.2, 3.48];
+  K.in([0, 0.13, 0.65], { pitch: -0.36 }, () => {
+    const N = 6;
+    // Is there still planking here? The seaward side is the worse for it.
+    const gone = (i, k, s) => k < N - 1 && k > 0 && (s < 0 ? vnoise(X[i] * 1.1 + 9, k * 0.62 + 3, seed) > 0.53 : vnoise(X[i] * 1.0 + 9, k * 0.5 + 9, seed) > 0.62);
+    for (const s of [-1, 1]) for (let k = 0; k < N; k++) for (let i = 0; i < X.length - 1; i++) {
+      if (gone(i, k, s)) continue;
+      const [v0, v1] = [k / N, (k + 1) / N];
+      // Each strake laps over the one below; where the next length is missing its end is broken off short.
+      const rag = (j, e) => (j >= 0 && j < X.length - 1 && gone(j, k, s) ? e * (0.1 + rnd(i, k * 3 + s) * 0.3) : 0);
+      const [a, b] = [X[i] + rag(i - 1, -1), X[i + 1] + rag(i + 1, 1)];
+      const P = [at(a, v0, s, 0.05), at(b, v0, s, 0.05), at(b, v1, s, 0.005), at(a, v1, s, 0.005)];
+      const Q = P.map((p, q) => at(p[0], q < 2 ? v0 : v1, s, -0.035));
+      const run = Math.floor((i + k * 2) / 4);
+      let c = shade(pick(WET, run * 7 + k + (s > 0 ? 50 : 0), seed), 0.98 + rnd(run, k + 20) * 0.22);
+      if (k === N - 1) c = shade(mix(paint, WET[2], rnd(i, s + 30) > 0.78 ? 0.6 : 0.08), 0.94 + rnd(run, 31) * 0.14);
+      else if (k < 2) c = mix(c, 0x4d6040, 0.34);
+      const out = sub(lerp3(P[0], P[2], 0.5), [lerp3(P[0], P[2], 0.5)[0], 1.3, 0]);
+      K.next();
+      K.of(W, 'x');
+      K.face(P, out, c, { rims: [1, rag(i + 1, 1) ? 1 : 0, 0, rag(i - 1, -1) ? 1 : 0] });
+      K.face(Q, go([0, 0, 0], out, -1), shade(c, k === N - 1 ? 0.7 : 0.74), { rims: [-1, 0, -1, 0] });
+      K.face([P[0], P[1], Q[1], Q[0]], [0, -1, 0], shade(c, 0.6));
+      if (rag(i + 1, 1)) K.face([P[1], P[2], Q[2], Q[1]], [1, 0, 0], shade(c, 1.2), { stuff: SKIN.END, grain: [0, 1, 0] });
+      if (rag(i - 1, -1)) K.face([P[0], P[3], Q[3], Q[0]], [-1, 0, 0], shade(c, 1.2), { stuff: SKIN.END, grain: [0, 1, 0] });
     }
-    for (let k = -1; k <= 1; k++) put(x, keel - 1, zc + k * 0.5, OAK[0]);
-    if (x < 1.5) for (let z = -beam; z <= beam; z += 0.5) for (let y = 2; y < rail; y++) if (Math.abs(z) < beam * Math.sqrt(y / rail)) put(x, y, zc + z, toneAt(OAK, y % 5 === 0 ? 0.2 : 0.5));
-  }
-  // Thwarts across her, and the stem post standing up at the bow.
-  for (const x of [16, 28, 40]) for (let z = -9; z <= 9; z += 0.5) for (let k = 0; k < 2; k++) put(x + k, 11, zc + z, OAK[3]);
-  for (let k = 0; k < 24; k++) for (let w = 0; w < 2; w++) put(L - 3 + Math.sin(k * 0.1) * 1.6, k, zc + w - 1, OAK[k % 6 === 0 ? 1 : 3]);
-  // Settled a hand's breadth into the ground.
-  const hull = castVoxels(M, S, L / 2, 6, zc);
-  const gear = carveForm({
-    K: 1, box: [-30, 34, -1, 34, -24, 28], blend: 0.8, core: OAK[0],
-    shapes: [
-      path('oak', [[-8, 11, -4], [6, 17, 6], [22, 21, 16], [30, 22, 20]], 1.7, 1.1), path('oak', [[4, 23, -2], [16, 17, 20]], 1, 0.8, { hard: true }),
-      slab('sail', [9, 12, 14], [8, 9, 0.9], 0.5, { rot: [-0.5, 0.36, 0.1] }), slab('sail', [21, 11, 20], [5, 7, 0.9], 0.5, { rot: [-0.34, 0.5, -0.12] }),
-      ...[0, 1, 2, 3, 4].map((k) => path('net', [[-14 + k * 3, 12, 8], [-15 + k * 3.4, 5.6, 15], [-16 + k * 4, 0, 19]], 0.6, 0.6, { hard: true })),
-      ...[0, 1, 2, 3].map((k) => path('net', [[-15, 10.6 - k * 3, 9 + k * 2.6], [1, 9.8 - k * 3, 9 + k * 2.8]], 0.5, 0.5, { hard: true })),
-      ...[0, 1, 2].map((k) => ell('float', [-12 + k * 6, 1.4, 19 + (k % 2)], [1.6, 1.6, 1.6], { hard: true })),
-    ],
-    paint(q) {
-      if (q.tag === 'sail') return grain(q.x * 0.24, q.y * 0.24, 3, seed) > 0.66 || (q.y < 6 && grain(q.x * 0.6, 2, 2, seed) > 0.5) ? 0 : toneAt(SAIL, 0.32 + (frac(q.x * 0.2) < 0.16 ? -0.24 : 0) + Math.sin(q.x * 0.9 + q.y * 0.1) * 0.14 + grain(q.x * 0.2, q.y * 0.2, 7, seed) * 0.2);
-      if (q.tag === 'net') return ROPE[1];
-      if (q.tag === 'float') return toneAt([0x2a6a5a, 0x46a08a, 0x9ae0c6], 0.5 + q.ny * 0.4);
-      return common(q, seed);
-    },
+    K.of();
+    // Rail, rubbing strake, keel, stem.
+    for (const s of [-1, 1]) for (let i = 0; i < X.length - 1; i++) {
+      K.bar(at(X[i], 1.02, s, -0.02), at(X[i + 1], 1.02, s, -0.02), 0.17, 0.09, shade(WET[2], 1.16 + (i % 3) * 0.05), { stuff: W, skip: 'nf' });
+      K.bar(at(X[i], 5 / 6, s, 0.05), at(X[i + 1], 5 / 6, s, 0.05), 0.06, 0.08, shade(paint, 0.62), { stuff: W, skip: 'nf' });
+    }
+    for (let i = 0; i < X.length - 1; i++) K.bar(go(at(X[i], 0, 0), [0, 1, 0], -0.08), go(at(X[i + 1], 0, 0), [0, 1, 0], -0.08), 0.14, 0.2, WET[1], { stuff: W, skip: 'nf' });
+    K.line([[3.3, 0.6, 0], [3.5, 1.2, 0], [3.58, 2.1, 0], [3.56, 3.0, 0]], (t) => 0.13 - t * 0.02, (t, j) => (j % 2 ? WET[0] : WET[3]), { sides: 6, stuff: W });
+    band(K, [3.57, 2.52, 0], 0.13, 0.03, 0.08, RUST, { sides: 8 });
+    // Ribs, fitted inside her skin.
+    for (let k = 0; k < 8; k++) for (const s of [-1, 1]) K.line([0.05, 0.22, 0.42, 0.66, 1].map((v) => at(-3.2 + k * 0.84, v, s, -0.09)), 0.055, shade(WET[3], 0.96 + rnd(k, 40) * 0.2), { sides: 4, stuff: W });
+    // Her flat stern, with the irons a rudder hung on.
+    for (let k = 0; k < 5; k++) {
+      const [a, b] = [k / 5, (k + 1) / 5 - 0.012];
+      const P = [at(-3.64, a, -1), at(-3.64, a, 1), at(-3.64, b, 1), at(-3.64, b, -1)];
+      K.next();
+      for (const s of [-1, 1]) K.face(P.map(([x, y, z]) => [x + s * 0.03, y, z]), [s, 0, 0], shade(k === 4 ? paint : pick(WET, k, seed), s > 0 ? 0.7 : 1), { stuff: W, grain: [0, 0, 1], rims: [1, 1, 1, 1] });
+    }
+    for (const y of [0.55, 1.35]) K.box(-3.8, y, -0.05, -3.6, y + 0.1, 0.05, RUST, { stuff: SKIN.IRON, keep: true });
+    // Thwarts across her and boards along her bottom.
+    for (const [x, c] of [[-1.56, 0], [0, 1], [1.56, 2]]) K.boards([x, 1.44, 1.16], [0, 0, -2.32], [0.3, 0, 0], 2, 0.06, (k) => shade(WET[(c + k) % 4], 1.12), { warp: 0.01 });
+    K.boards([-2.8, 0.34, 0.42], [3.6, 0, 0], [0, 0, -0.84], 4, 0.04, (k) => shade(WET[k], 0.9), { ragged: 0.9, both: false });
+    for (let k = 0; k < 2; k++) crust(K, (a, b) => [at(-2.6 + a * 5.2, 0.1 + b * 0.4, 1, 0.05), [0, -0.5, 1]], 13, 0.055, seed * 3 + k);
+    for (let k = 0; k < 8; k++) weed(K, at(-2.9 + k * 0.72, 0.36 + rnd(k, 50) * 0.3, 1, 0.05), { n: 3, len: 0.5 + rnd(k, 51) * 0.3, w: 0.1, wide: 0.4, out: [0, -0.2, 1], seed: seed * 7 + k });
   });
-  return [...hull, ...cast(gear, S)];
+  // The mast down across her, and its yard with the last of a sail on it.
+  drift(K, [[-1.04, 1.5, -0.52], [0.78, 2.24, 0.78], [2.4, 2.64, 1.76], [3.86, 2.84, 2.52]], 0.17, 0.1, WET[2]);
+  for (const t of [0.3, 0.62]) band(K, lerp3([-1.04, 1.5, -0.52], [3.86, 2.84, 2.52], t), 0.15, 0.03, 0.1, RUST, { sides: 8, axis: unit([4.9, 1.34, 3.04]) });
+  const [y0, y1] = [[-0.35, 2.42, 1.42], [3.95, 2.68, 2.86]];
+  drift(K, [y0, lerp3(y0, y1, 0.5), y1], 0.09, 0.07, WET[0]);
+  lash(K, [3.5, 2.7, 2.6], unit(sub(y1, y0)), 0.17, 4, { color: LINE, thick: 0.03 });
+  const [nu, nv] = [11, 6];
+  K.cloth(nu, nv, (i, j) => {
+    const [u, v] = [i / nu, j / nv];
+    const p = lerp3(lerp3(y0, y1, 0.16), lerp3(y0, y1, 0.97), u);
+    const fold = Math.sin(i * 1.7 + v * 1.4) * 0.13 * (0.3 + v);
+    const drop = 1.9 + Math.sin(u * 5 + seed) * 0.34;
+    return [p[0] - 0.32 * fold, Math.max(0.05 + 0.03 * (i % 2), p[1] - v * drop), p[2] + 0.95 * fold + v * v * 0.24];
+  }, (i, j) => (j > 1 && vnoise(i * 0.55 + 3, j * 0.7, seed + 11) > 0.62 ? null : shade((i % 4 === 1 ? 0x9a5a44 : 0xc2baa0), 0.84 + rnd(i, 60) * 0.16)), { out: [-0.3, 0, 0.95], thin: 0.012, seams: true });
+  for (let k = 0; k < 5; k++) {
+    const p = lerp3(y0, y1, 0.2 + k * 0.18);
+    lash(K, p, unit(sub(y1, y0)), 0.095, 1, { color: LINE, thick: 0.028 });
+  }
+  // The net run out over her side, floats along its foot.
+  mesh(K, (u, v) => {
+    const x = -1.9 + u * 2.1 - v * 0.28 + u * v * 0.3;
+    const w = Math.sin(v * Math.PI * 0.5);
+    return [x + Math.sin(v * 5 + u * 4) * 0.03, 1.62 - v * 1.5 - Math.sin(u * 7) * 0.04 * v, 1.06 + w * 1.45 + Math.sin(u * 6 + v * 3) * 0.05];
+  }, [2.1, 2.3], 0x857a56, { cell: 0.34, r: 0.018, floats: null });
+  for (let k = 0; k < 3; k++) {
+    const c = [-1.56 + k * 0.78, 0.2, 2.5 + (k % 2) * 0.13];
+    K.orb(c, 0.2, [0x3f9c86, 0x57b7a4, 0x2f8478][k], { rows: 7, sides: 10, stuff: SKIN.ICE });
+    for (let q = 0; q < 3; q++) K.line(Array.from({ length: 7 }, (_, i) => [c[0] + Math.sin((i / 6) * Math.PI) * Math.cos(q * 2.09) * 0.21, c[1] + Math.cos((i / 6) * Math.PI) * 0.21, c[2] + Math.sin((i / 6) * Math.PI) * Math.sin(q * 2.09) * 0.21]), 0.014, LINE, { sides: 3, ends: false });
+  }
+  K.in([-2.7, 0.03, 1.95], 0.4, () => K.boards([-0.7, 0.05, 0.1], [1.4, 0, 0], [0, 0, -0.2], 1, 0.05, WET[2], { ragged: 0.3 }));
+  for (const [x, z] of [[-2.9, 1.2], [0.6, 1.5], [2.1, 1.0], [-1.0, -1.1]]) tuft(K, [x, 0, z], { n: 5, len: 0.5, w: 0.1, seed: seed + Math.round(x * 3) });
+  return done();
 }
 
 /**
  * The bow of a great ship, come in through the wall of the church: her planking and two wales, the beak under her
  * bowsprit, the drowned lady she was named for holding up a lamp, an anchor still at the cathead. She comes out along +z,
- * 11 m of her, her keel at the floor.
+ * her keel at the floor.
  */
 export function buildProw(seed = 1) {
-  const S = 0.15;
-  const LZ = 74;
-  const W = 60;
-  const H = 74;
-  const M = new VoxelModel(W, H, LZ);
-  const c = W / 2;
-  for (let z2 = 0; z2 < 124; z2++) {
-    const z = z2 / 2;
-    const t = z / 62;
-    const keel = 4 + t ** 3 * 22;
-    const rail = 46 + t ** 2 * 9;
-    for (let j = 0; j <= 110; j++) {
-      const v = j / 110;
-      const y = keel + (rail - keel) * v;
-      const full = 26 * Math.sqrt(clamp(1 - t ** (1.7 + v * 1.4), 0, 1));
-      const wide = full * Math.sin(clamp(v * 1.5 + 0.1, 0, 1) * Math.PI * 0.5) * (1 - Math.max(0, v - 0.72) * 0.34);
-      const strake = Math.floor(v * 15);
-      const lap = frac(v * 15);
-      const wale = Math.abs(v - 0.52) < 0.03 || Math.abs(v - 0.74) < 0.026;
-      for (const s of [-1, 1]) {
-        const n = hash3((z + strake * 5) >> 4, strake, s + 2, seed);
-        const hole = vnoise(z * 0.1, v * 5 + s * 9, seed) > 0.77 && v > 0.12 && v < 0.7 && t < 0.86;
-        const rib = z % 8 < 1.6;
-        if (rib) for (let k = 1; k < 4; k++) M.set(c + s * (wide - k), y, z, OAK[1]);
-        if (hole && !wale) continue;
-        const h = hash3(Math.floor(z), j, s + 2, seed + 1);
-        let col = toneAt(OAK, 0.32 + n * 0.36 + (lap > 0.8 ? -0.28 : 0));
-        if (wale) col = v > 0.6 ? GOLD[1 + (Math.floor(z / 3) & 1)] : OAK[0];
-        else if (v > 0.76) col = toneAt([0x123038, 0x1f4c54, 0x2f6a6c], 0.3 + n * 0.6 + (lap > 0.8 ? -0.3 : 0));
-        if (v < 0.42 && h > 0.6 + v * 0.6) col = h > 0.88 ? BARNACLE[Math.floor(h * 97) % 3] : WEED[h > 0.78 ? 1 : 0];
-        for (let k = 0; k < 2; k++) M.set(c + s * (wide - k + (wale ? 1 : 0)), y, z, col);
-        if (j === 110) for (let k = 0; k < 3; k++) M.set(c + s * (wide - k), y + 1, z, OAK[3]);
-        // A row of gunports, their lids up.
-        if (Math.abs(v - 0.63) < 0.045 && z % 18 > 6 && z % 18 < 12 && t < 0.7) for (let k = 0; k < 2; k++) M.set(c + s * (wide - k), y, z, 0x0a0e10);
+  const [K, G, done] = pair(seed);
+  const W = SKIN.WOOD;
+  const rnd = (a, b = 0) => hash3(a, b, seed, 871);
+  const at = (z, v, s, out = 0) => {
+    const t = Math.min(1, z / 9.3);
+    const keel = t ** 3 * 3.3;
+    const full = 3.9 * Math.sqrt(Math.max(0, 1 - t ** (1.7 + v * 1.4)));
+    const wide = full * Math.sin(Math.min(1, v * 1.5 + 0.1) * Math.PI * 0.5) * (1 - Math.max(0, v - 0.72) * 0.34);
+    return [s * (wide + out), keel + (6.3 + 1.35 * t * t - keel) * v, z + out * t * t * 0.7];
+  };
+  const Z = [0, 0.9, 1.8, 2.7, 3.6, 4.5, 5.4, 6.3, 7.1, 7.8, 8.4, 8.85, 9.15, 9.3];
+  const N = 14;
+  const TEAL = [0x2c6468, 0x357278, 0x25565c];
+  const port = (i, k) => k === 9 && (i === 1 || i === 4 || i === 7);
+  const gone = (i, k, s) => k > 1 && k < 9 && k !== 7 && i < 11 && vnoise(Z[i] * 0.72 + 4, k * 0.36 + s * 9 + 20, seed) > 0.71;
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < N; k++) for (let i = 0; i < Z.length - 1; i++) {
+      const [v0, v1] = [k / N, (k + 1) / N];
+      const q = (z, v, o) => at(z, v, s, o);
+      const mid = at((Z[i] + Z[i + 1]) / 2, (v0 + v1) / 2, s);
+      const out = go(sub(mid, [0, mid[1] + (0.5 - Math.min(0.5, v0)) * 1.6, mid[2] - (i / 13) * 2]), [0, 0, 1], 0.1);
+      if (gone(i, k, s) || port(i, k)) {
+        // Through the hole: the dark of her hold.
+        K.next();
+        K.face([q(Z[i], v0, -0.42), q(Z[i + 1], v0, -0.42), q(Z[i + 1], v1, -0.42), q(Z[i], v1, -0.42)], out, port(i, k) ? 0x0c0d0e : 0x1b1511, { stuff: W, grain: [0, 0, 1] });
+        continue;
       }
-      // Her deck, inside.
-      if (j === 84) for (let x = -wide + 1; x < wide - 1; x++) if (vnoise(x * 0.2, z * 0.2, seed) < 0.72) M.set(c + x, y, z, toneAt(OAK, 0.6 + (Math.floor(x) % 3 === 0 ? -0.24 : 0)));
+      const rag = (j, e) => (j >= 0 && j < Z.length - 1 && gone(j, k, s) ? e * (0.12 + rnd(i * 20 + k, s) * 0.4) : 0);
+      const [a, b] = [Z[i] + rag(i - 1, -1), Z[i + 1] + rag(i + 1, 1)];
+      const run = Math.floor((i + k * 3) / 4);
+      let c = shade(pick(WET, run * 9 + k + (s > 0 ? 70 : 0), seed), 0.9 + rnd(run, k + 20) * 0.24);
+      if (k > 10) c = shade(TEAL[(run + k) % 3], 0.92 + rnd(run, k + 40) * 0.2);
+      else if (k < 5) c = mix(c, 0x46603e, 0.42 - k * 0.07);
+      const P = [q(a, v0, 0.035), q(b, v0, 0.035), q(b, v1, 0), q(a, v1, 0)];
+      K.next();
+      K.of(W, 'z');
+      K.face(P, out, c, { rims: [-1, (i + k * 2) % 4 === 3 ? -1 : 0, -1, (i + k * 2) % 4 === 0 ? -1 : 0] });
+      for (const [e, z] of [[1, b], [-1, a]]) if (rag(i + e, 1)) K.face([q(z, v0, 0.035), q(z, v1, 0), q(z, v1, -0.14), q(z, v0, -0.11)], [0, 0, e], shade(c, 1.24), { stuff: SKIN.END, grain: [0, 1, 0] });
+      if (gone(i, k + 1, s)) K.face([P[3], P[2], q(b, v1, -0.14), q(a, v1, -0.14)], [0, 1, 0], shade(c, 1.1));
+      if (gone(i, k - 1, s)) K.face([P[0], P[1], q(b, v0, -0.12), q(a, v0, -0.12)], [0, -1, 0], shade(c, 0.6));
+      if (k > 10) K.face([q(a, v0, -0.1), q(b, v0, -0.1), q(b, v1, -0.12), q(a, v1, -0.12)], go([0, 0, 0], out, -1), shade(WET[k % 4], 0.86), { rims: [-1, 0, -1, 0] });
     }
+    K.of();
+    // Frames, seen where her planks are gone.
+    for (let i = 0; i < 9; i++) K.line([0.12, 0.3, 0.46, 0.64].map((v) => at(0.45 + i * 0.9, v, s, -0.22)), 0.13, shade(WET[1], 0.9 + rnd(i, 60) * 0.2), { sides: 4, stuff: W, ends: false });
+    // The wales, one of black oak and one carved and gilded, and her rail.
+    for (let i = 0; i < Z.length - 1; i++) {
+      K.bar(at(Z[i], 0.52, s, 0.06), at(Z[i + 1], 0.52, s, 0.06), 0.2, 0.36, shade(WET[1], 0.76), { stuff: W, skip: 'nfc' });
+      K.bar(at(Z[i], 0.745, s, 0.05), at(Z[i + 1], 0.745, s, 0.05), 0.18, 0.26, GILT, { stuff: SKIN.BRASS, skip: 'nf' });
+      K.bar(at(Z[i], 1.01, s, -0.06), at(Z[i + 1], 1.01, s, -0.06), 0.36, 0.14, shade(WET[2], 1.14), { stuff: W, skip: 'nf' });
+      if (i < 10) for (let q = 0; q < 2; q++) {
+        const p = at(Z[i] + 0.22 + q * 0.44, 0.745, s, 0.16);
+        K.turn(p, unit([s, 0, i * 0.05]), [[0.1, 0], [0.09, 0.03, shade(GILT, 1.14)], [0, 0.06, shade(GILT, 1.2)]], { sides: 6, stuff: SKIN.BRASS });
+      }
+    }
+    // Ports with their lids up.
+    for (const i of [1, 4, 7]) {
+      const [a, b] = [Z[i] + 0.04, Z[i + 1] - 0.04];
+      const [p, q, u, v] = [at(a, 9 / N, s, 0.06), at(b, 9 / N, s, 0.06), at(b, 10 / N, s, 0.06), at(a, 10 / N, s, 0.06)];
+      for (const [m, n] of [[p, q], [q, u], [v, p]]) K.bar(m, n, 0.12, 0.12, shade(WET[2], 0.9), { stuff: W });
+      const lift = (w) => [w[0] + s * 0.5, w[1] + 0.2, w[2]];
+      K.next();
+      K.of(W, 'z');
+      K.face([v, u, lift(u), lift(v)], [s * 0.2, 1, 0], TEAL[0], { rims: [1, 1, 1, 1] });
+      K.face([v, u, lift(u), lift(v)].map(([x, y, z]) => [x, y - 0.06, z]), [0, -1, 0], 0x7a2c26, { rims: [1, 1, 1, 1] });
+      K.face([lift(v), lift(u), go(lift(u), [0, 1, 0], -0.06), go(lift(v), [0, 1, 0], -0.06)], [s, 0, 0], shade(TEAL[0], 1.2));
+      K.of();
+    }
+    crust(K, (a, b) => {
+      const p = at(a * 8, 0.08 + b * 0.3, s, 0.04);
+      return [p, [s, -0.5, 0.2]];
+    }, 34, 0.085, seed + s);
+    for (let k = 0; k < 13; k++) {
+      const z = 0.4 + rnd(k, 70 + s) * 7.6;
+      weed(K, at(z, k < 8 ? 0.36 + rnd(k, 72 + s) * 0.12 : 0.74, s, 0.12), { n: 4, len: 0.8 + rnd(k, 74 + s) * 0.8, w: 0.14, wide: 0.7, side: [0, 0, 1], out: [s, -0.15, 0.1], seed: seed * 5 + k + s * 40 });
+    }
+    // Head rails sweeping in under the bowsprit, the cathead, a stay.
+    K.line([[s * 1.35, 6.45, 8.7], [s * 0.95, 6.2, 9.4], [s * 0.5, 6.12, 10.0], [s * 0.08, 6.25, 10.65]], (t) => 0.17 - t * 0.05, (t, j) => shade(GILT, j % 2 ? 0.9 : 1.05), { sides: 6, stuff: SKIN.BRASS });
+    K.line([[s * 1.2, 5.6, 8.75], [s * 0.7, 5.45, 9.4], [s * 0.1, 5.6, 10.1]], (t) => 0.13 - t * 0.04, shade(GILT, 0.8), { sides: 6, stuff: SKIN.BRASS });
+    for (let k = 0; k < 3; k++) K.bar([s * (1.15 - k * 0.36), 6.3 - k * 0.04, 9.05 + k * 0.42], [s * (1.0 - k * 0.32), 5.52, 9.0 + k * 0.38], 0.1, 0.1, WET[2], { stuff: W });
+    K.bar([s * 1.8, 7.35, 7.5], [s * 3.1, 7.5, 8.45], 0.36, 0.4, WET[0], { stuff: W, to: [0.86, 0.86] });
+    K.disc([s * 3.115, 7.5, 8.465], unit([s * 1.3, 0.15, 0.95]), 0.13, GILT, { sides: 8, stuff: SKIN.BRASS });
+    K.line([[s * 2.1, 7.5, 6.6], [s * 1.3, 7.75, 8.6], [s * 0.6, 8.3, 10.8], [0, 9.2, 13.2]], 0.05, LINE, { sides: 4, ends: false });
   }
-  const hull = castVoxels(M, S, c, 4, 0);
-  const Y = (y) => y - 4;
-  const shapes = [
-    // Stem, beak, bowsprit.
-    path('oak', [[0, 2, 46], [0, 12, 57], [0, 26, 62.6], [0, 42, 64], [0, 52, 63]], 2.6, 2.4), path('gilt', [[0, 40, 63], [0, 45, 71], [0, 52, 76]], 2.6, 1.4),
-    path('oak', [[0, 52, 50], [0, 60, 72], [0, 67, 92]], 2.4, 1.5), ...[74, 82].map((z) => hoop('rope', [0, 60.6 + (z - 74) * 0.36, z], 2.7, 0.8, 'z', { hard: true })),
-    ...both((s) => [path('gilt', [[s * 9, 47, 58], [s * 4, 45, 66], [0, 45, 71]], 1.3, 0.9, { hard: true }), path('oak', [[s * 12, 53, 50], [s * 20, 54, 56]], 1.5, 1.3), path('rope', [[s * 14, 54, 44], [s * 5, 58, 68], [0, 65, 88]], 0.55, 0.45, { hard: true })]),
-    // The lady under it.
-    ell('skin', [0, 50, 79], [2.3, 2.9, 2.4]), path('hair', [[0, 52, 78], [0, 50, 74.6], [0, 42, 72]], 2.6, 2.4), ell('gown', [0, 43, 77], [3.7, 4.2, 3.2]), path('gown', [[0, 41, 76.4], [0, 34, 73.6], [0, 25, 68]], 3.7, 2.2),
-    path('skin', [[3, 45, 78], [5.4, 46, 82], [3, 50.6, 85.6]], 1.3, 1), path('skin', [[-3, 45, 78], [-5, 40, 79], [-1.4, 38.6, 80.6]], 1.3, 1), ell('lamp', [2.8, 53.4, 86], [1.8, 2.3, 1.8], { hard: true }), slab('bronze', [2.8, 50.9, 86], [2.1, 0.5, 2.1], 0.3), slab('bronze', [2.8, 56, 86], [1.8, 0.5, 1.8], 0.3),
-    hoop('gold', [0, 53.2, 78.6], 2.5, 0.6, 'y', { hard: true }),
-    // The anchor at her side, on its chain.
-    path('iron', [[21, 52, 57], [21, 30, 58]], 1.3, 1.3, { hard: true }), path('iron', [[13, 34, 60], [16, 28.4, 58.6], [21, 26.6, 58], [26, 28.4, 57.4], [29, 34, 56]], 1.7, 1, { hard: true }), slab('oak', [21, 49, 57.2], [1.2, 1.2, 7], 0.5), hoop('iron', [21, 54, 57], 2, 0.7, 'x', { hard: true }),
-    ...[0, 1, 2, 3, 4].map((k) => path('weed', [[-16 + k * 2.4, 46, 58 - k * 0.6], [-16.6 + k * 2.4, 34 - (k % 3) * 5, 58 - k * 0.6]], 1, 0.5, { hard: true })),
-  ].map((s) => ({ ...s, d: (x, y, z) => s.d(x, y + 4, z), along: s.along && ((x, y, z) => s.along(x, y + 4, z)) }));
-  const form = carveForm({
-    K: 1, box: [-23, 32, Y(0), Y(70), 42, 94], shapes, blend: 0.9, core: OAK[0], pivot: [0, 0, 0],
-    paint(q) {
-      const c0 = common(q, seed);
-      if (c0) return c0;
-      if (q.tag === 'gilt') return toneAt(GOLD, 0.4 + q.ny * 0.3 + (frac(q.z * 0.3) < 0.3 ? -0.2 : 0.1));
-      if (q.tag === 'skin') return toneAt([0x7a7060, 0xa89c84, 0xd4c8aa, 0xf0e8d0], 0.6 + q.ny * 0.24 - q.crease * 0.2);
-      if (q.tag === 'hair') return toneAt([0x3a2010, 0x6a3c1c, 0x9a6230], 0.5 + q.ny * 0.2 + Math.sin(q.x * 2.4) * 0.24);
-      if (q.tag === 'gown') return Math.abs(q.y - 34.6) < 0.8 ? GOLD[3] : toneAt([0x0f3c48, 0x1c6670, 0x38989a, 0x86d4c8], 0.44 + q.ny * 0.2 + Math.sin(q.x * 2.2) * 0.2);
-      return oak(q, seed);
-    },
+  // Her deck, some of its boards gone.
+  for (let i = 0; i < Z.length - 2; i++) for (let k = 0; k < 9; k++) {
+    if (vnoise(k * 0.5 + 3, Z[i] * 0.7, seed + 2) > 0.7) continue;
+    const [a, b] = [at(Z[i], 0.765, 1, -0.12), at(Z[i + 1], 0.765, 1, -0.12)];
+    const u = (q) => (q / 9) * 2 - 1;
+    K.next();
+    K.face([[a[0] * u(k), a[1], a[2]], [a[0] * u(k + 1), a[1], a[2]], [b[0] * u(k + 1), b[1], b[2]], [b[0] * u(k), b[1], b[2]]], [0, 1, 0], shade(pick(WET, k * 5 + (i >> 1), seed), 1.1), { stuff: W, grain: [0, 0, 1], rims: [0, -1, 0, -1] });
+  }
+  // Stem, beak and bowsprit.
+  K.line([[0, -0.3, 6.6], [0, 0.35, 7.8], [0, 1.3, 8.72], [0, 3.3, 9.45], [0, 5.7, 9.62], [0, 7.3, 9.45]], (t) => 0.34 - t * 0.04, (t, j) => shade(WET[j % 2 ? 0 : 3], 0.92), { sides: 7, stuff: W });
+  for (let k = 0; k < 4; k++) band(K, lerp3([0, 1.9, 9.02], [0, 5.0, 9.58], k / 3), 0.35, 0.03, 0.1, RUST, { sides: 9 });
+  K.line([[0, 5.2, 9.6], [0, 5.7, 10.3], [0, 6.2, 10.9], [0, 7.1, 11.3]], (t) => 0.36 - t * 0.18, (t, j) => shade(GILT, j % 2 ? 0.84 : 1.04), { sides: 7, stuff: SKIN.BRASS });
+  drift(K, [[0, 7.2, 7.5], [0, 8.35, 10.7], [0, 9.42, 13.75]], 0.35, 0.21, WET[2]);
+  for (const t of [0.42, 0.56, 0.86]) lash(K, lerp3([0, 7.2, 7.5], [0, 9.42, 13.75], t), unit([0, 2.22, 6.25]), 0.33 - t * 0.08, 4, { color: LINE, thick: 0.055 });
+  K.line(Array.from({ length: 6 }, (_, k) => [0, 8.05 - Math.sin((k / 5) * Math.PI) * 0.1 - k * 0.42, 10 - k * 0.1]), 0.05, LINE, { sides: 4, ends: false });
+  // The lady under it: hair and gown streaming back along the beak, a lamp held up before her.
+  const skin = 0xe0d4b8;
+  const gown = [0x2f8488, 0x3b9a9a, 0x266c74];
+  const N2 = 14;
+  const ring = (y, z, rx, rz, tilt, deep) => Array.from({ length: N2 }, (_, k) => {
+    const a = (k / N2) * TAU;
+    const q = 1 + (k % 2 ? -deep : deep * 0.4);
+    return [Math.cos(a) * rx * q, y + Math.sin(a) * tilt, z + Math.sin(a) * rz * q];
   });
-  return [...hull, ...cast(form, S)];
+  loft(K, [ring(3.1, 10.05, 0.34, 0.3, 0.2, 0.2), ring(3.8, 10.5, 0.52, 0.46, 0.2, 0.16), ring(4.6, 11.0, 0.52, 0.46, 0.16, 0.12), ring(5.2, 11.35, 0.4, 0.34, 0.1, 0.06), ring(5.42, 11.45, 0.36, 0.3, 0.08, 0.02)], (k, j) => shade(gown[(j + k) % 2], j % 2 ? 1.1 : 0.84), { stuff: SKIN.CLOTH, ends: 'a', sharp: 0.96 });
+  loft(K, [ring(5.4, 11.45, 0.38, 0.32, 0.08, 0), ring(5.8, 11.62, 0.5, 0.42, 0.06, 0), ring(6.14, 11.68, 0.46, 0.36, 0.04, 0), ring(6.36, 11.66, 0.2, 0.18, 0, 0)], (k, j) => (k === 2 ? skin : shade(gown[1], j % 2 ? 1.06 : 0.94)), { stuff: SKIN.CLOTH, sharp: 0.9 });
+  K.line(ring(5.42, 11.45, 0.4, 0.34, 0.08, 0).concat([ring(5.42, 11.45, 0.4, 0.34, 0.08, 0)[0]]), 0.055, GILT, { sides: 4, stuff: SKIN.BRASS, ends: false });
+  K.rod([0, 6.32, 11.68], [0, 6.62, 11.78], 0.13, skin, { sides: 8, stuff: W, ends: '' });
+  K.orb([0, 6.9, 11.86], [0.28, 0.37, 0.3], skin, { rows: 8, sides: 12, stuff: W });
+  K.of(W);
+  K.bar([0, 6.98, 12.12], [0, 6.84, 12.2], 0.075, 0.06, shade(skin, 1.05));
+  for (const s of [-1, 1]) {
+    K.bar([s * 0.05, 7.02, 12.14], [s * 0.18, 7.0, 12.06], 0.05, 0.04, 0x6a3c1c);
+    K.orb([s * 0.105, 6.93, 12.115], [0.045, 0.028, 0.03], 0x29434a, { rows: 4, sides: 6 });
+  }
+  K.bar([-0.07, 6.72, 12.13], [0.07, 6.72, 12.13], 0.04, 0.035, 0xa85a4c);
+  K.of();
+  for (let k = 0; k < 9; k++) {
+    const a = Math.PI + ((k - 4) / 4) * 1.75;
+    const o = [Math.sin(a), 0, Math.cos(a)];
+    K.line([[o[0] * 0.05, 7.24, 11.8], [o[0] * 0.3, 7.04, 11.84 + o[2] * 0.27], [o[0] * 0.36, 6.6, 11.72 + o[2] * 0.24], [o[0] * 0.44, 5.9, 11.4 + o[2] * 0.2], [o[0] * 0.4 + Math.sin(k) * 0.1, 5.2, 10.9 + o[2] * 0.1]], (t) => 0.115 - t * 0.06, shade(k % 2 ? 0x8a5228 : 0x74421f, 1), { sides: 5, stuff: SKIN.ROPE });
+  }
+  K.turn([0, 7.1, 11.84], [0, 1, -0.22], [[0.31, 0], [0.33, 0.03, GILT], [0.33, 0.1, GILT], [0.3, 0.12, GILT]], { sides: 12, stuff: SKIN.BRASS });
+  for (let k = 0; k < 5; k++) K.orb([Math.sin((k - 2) * 0.5) * 0.33, 7.24 + (k === 2 ? 0.06 : 0), 11.8 + Math.cos((k - 2) * 0.5) * 0.33], 0.05, GILT, { rows: 4, sides: 6, stuff: SKIN.BRASS });
+  const arm = (pts) => {
+    K.line(pts, (t) => 0.13 - t * 0.045, skin, { sides: 7, stuff: W });
+    K.orb(pts[pts.length - 1], 0.1, skin, { rows: 5, sides: 7, stuff: W });
+    K.orb(pts[0], 0.17, gown[0], { rows: 5, sides: 8, stuff: SKIN.CLOTH });
+  };
+  arm([[0.44, 6.12, 11.68], [0.8, 6.26, 12.22], [0.46, 6.98, 12.82]]);
+  arm([[-0.44, 6.12, 11.68], [-0.74, 5.54, 11.86], [-0.2, 5.62, 12.1]]);
+  shipLamp(K, G, [0.42, 7.98, 12.9], 0.98, GREEN);
+  K.line([[0.45, 7.0, 12.86], [0.62, 7.4, 12.9], [0.42, 7.98, 12.9]], 0.025, VERDI[1], { sides: 4, stuff: SKIN.BRASS });
+  // The anchor at her side, hung from the cathead by its ring.
+  K.in([3.15, 6.5, 8.55], { yaw: 0.16, size: 3.3 }, () => anchor(K, 0, 0, 0));
+  K.chain([[3.06, 7.3, 8.42], [3.12, 6.95, 8.5], [3.15, 6.62, 8.55]], 0.3, mix(IRON, RUST, 0.4));
+  weed(K, [3.15, 6.0, 8.68], { n: 4, len: 1.3, w: 0.12, wide: 0.6, seed, back: true });
+  return done();
 }
 
 /** Half the frames of a boat turned over the way, keel up: the ribs she had, a few planks, her lantern still lit and swinging under it. `half`, metres. */
 export function buildKeelArch(half, seed = 1) {
-  const u = 0.125;
-  const U = half / u;
+  const [K, G, done] = pair(seed);
+  const W = SKIN.WOOD;
   const r = (k) => (hash3(k, 7, 3, seed) - 0.5) * 2;
-  const rib = (s, z, cut = 1) => {
-    const pts = [[s * (U + 1), -3, z], [s * (U + 3.4), 14, z], [s * (U + 0.6), 29, z], [s * U * 0.72, 42, z], [s * U * 0.36, 50, z], [0, 54, z]];
-    return pts.slice(0, Math.max(3, Math.round(pts.length * cut)));
-  };
-  const shapes = [
-    ...both((s) => [path('frame', rib(s, 0), 2.7, 2.1), path('frame', rib(s, -11, s > 0 ? 1 : 0.68), 2.4, 1.9), path('frame', rib(s, 11, s > 0 ? 0.68 : 1), 2.4, 1.8)]),
-    path('frame', [[0, 56.4, -17], [0, 57, 0], [0, 55.6, 17]], 3, 2.6),
-    ...both((s) => ell('stone', [s * (U + 3), 0, 0], [6, 3.4, 12])),
-  ];
-  // Planks across them, on the outside, with their gaps.
-  for (const s of [-1, 1]) for (let k = 0; k < 7; k++) {
-    if (hash3(k, s + 2, 4, seed) < 0.3) continue;
-    const t = 0.24 + k * 0.1;
+  const rib = (s, z) => curve([[s * (half + 0.12), -0.36, z], [s * (half + 0.42), 1.75, z], [s * (half + 0.08), 3.62, z], [s * half * 0.72, 5.25, z], [s * half * 0.36, 6.25, z], [0, 6.75, z]], 2);
+  for (const [z, w] of [[0, 0.56], [-1.375, 0.48], [1.375, 0.48]]) for (const s of [-1, 1]) {
+    const whole = rib(s, z);
+    // Fore and aft frames have each lost the head of one side.
+    const pts = z * s > 0 || !z ? whole : whole.slice(0, 7);
+    for (let k = 0; k < pts.length - 1; k++) {
+      const c = shade(pick(WET, (k >> 1) + Math.round(z * 3) + s * 9, seed), 0.92 + hash3(k, s + 2, Math.round(z * 2) + 5, seed) * 0.2);
+      K.bar(pts[k], pts[k + 1], w * 0.86, w, k < 3 ? mix(c, 0x4d6040, 0.3) : c, { stuff: W, up: [s, 0.6, 0], skip: k === pts.length - 2 ? 'n' : 'nf', end: 0x8a6a48 });
+      if (k % 2 === 1 && k < 9) for (const e of [-1, 1]) K.turn(go(pts[k], [0, 0, e], w * 0.43), [0, 0, e], [[0.07, 0], [0.06, 0.05, 0x8a6a48, SKIN.END], [0, 0.055, 0x8a6a48, SKIN.END]], { sides: 6 });
+    }
+  }
+  // The keel along the top of them, its scarf pinned, and a stringer down each side.
+  K.bar([0, 7.02, -2.15], [0, 7.12, 0.1], 0.66, 0.66, WET[0], { stuff: W });
+  K.bar([0, 7.12, 0.02], [0, 6.96, 2.15], 0.6, 0.62, WET[2], { stuff: W });
+  for (const z of [-0.26, 0.26]) K.box(-0.36, 6.76, z - 0.07, 0.36, 7.48, z + 0.07, mix(IRON, RUST, 0.6), { stuff: SKIN.IRON, keep: true });
+  for (const s of [-1, 1]) {
     const pts = rib(s, 0);
-    const f = t * (pts.length - 1);
-    const i = Math.min(pts.length - 2, Math.floor(f));
-    const p = pts[i].map((v, a) => v + (pts[i + 1][a] - v) * (f - i));
-    const lean = Math.atan2(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
-    const z0 = -13 + hash3(k, s + 2, 5, seed) * 9;
-    const z1 = 14 - hash3(k, s + 2, 6, seed) * 10;
-    shapes.push(slab('plank', [p[0] + s * 2.6 * Math.cos(lean), p[1] + 2.6 * Math.abs(Math.sin(lean)), (z0 + z1) / 2], [0.8, 2.7, (z1 - z0) / 2], 0.3, { rot: [0, 0, -lean] }));
+    for (let k = 0; k < 7; k++) {
+      if (hash3(k, s + 2, 4, seed) < 0.3) continue;
+      const f = (0.24 + k * 0.1) * (pts.length - 1);
+      const i = Math.min(pts.length - 2, Math.floor(f));
+      const p = lerp3(pts[i], pts[i + 1], f - i);
+      const d = unit(sub(pts[i + 1], pts[i]));
+      const n = [s * Math.abs(d[1]), Math.abs(d[0]), 0];
+      const [z0, z1] = [-1.62 + hash3(k, s + 2, 5, seed) * 1.12, 1.75 - hash3(k, s + 2, 6, seed) * 1.25];
+      const o = go(go(p, n, 0.36), d, -0.3);
+      K.boards([o[0], o[1], z0], [0, 0, z1 - z0], go([0, 0, 0], d, 0.6), 2, 0.09, (q) => shade(pick(WET, k * 3 + q + s, seed), 1.1), { ragged: 0.5, warp: 0.02 });
+    }
+    rubble(K, [s * (half + 0.36), 0, 0], [0.55, 1.35], 12, 0.36, SEA, seed + s);
+    crust(K, (a, b) => [[s * (half + 0.02), 0.3 + b * 0.9, -1.375 + Math.round(a * 2) * 1.375 + (a * 7 % 1 - 0.5) * 0.3], [-s, 0, 0]], 16, 0.06, seed + s);
+    crust(K, (a, b) => [[s * (half + 0.2 + a * 0.36), 0.3 + b * 1.1, 1.625], [0, 0, 1]], 9, 0.06, seed + s + 4);
+    for (const z of [-1.4, 0, 1.5]) tuft(K, [s * (half - 0.05), 0, z], { n: 6, len: 0.6, w: 0.12, seed: seed + Math.round(z) + s * 3 });
   }
-  // The lantern on its chain, a float or two, a net let down on one side.
-  for (let k = 0; k < 5; k++) shapes.push(hoop('iron', [0, 52 - k * 2.4, 0], 1.1, 0.45, k % 2 ? 'x' : 'z', { hard: true }));
-  shapes.push(ell('bronze', [0, 39.4, 0], [3.2, 1.6, 3.2], { hard: true }), ell('flame', [0, 34.6, 0], [2.4, 3.4, 2.4], { hard: true }), ell('bronze', [0, 30.4, 0], [3.2, 1.3, 3.2], { hard: true }));
-  for (let k = 0; k < 4; k++) shapes.push(path('bronze', [[Math.cos(k * 1.571 + 0.785) * 2.9, 39, Math.sin(k * 1.571 + 0.785) * 2.9], [Math.cos(k * 1.571 + 0.785) * 2.9, 30.6, Math.sin(k * 1.571 + 0.785) * 2.9]], 0.5, 0.5, { hard: true }));
+  // Her lantern on its chain.
+  K.chain([[0, 6.8, 0], [0, 6.0, 0], [0, 5.24, 0]], 0.3, mix(IRON, RUST, 0.3));
+  shipLamp(K, G, [0, 5.26, 0], 1.62);
+  // A net let down on one side, weed on all of it.
   const side = seed % 2 ? 1 : -1;
-  for (let k = 0; k < 6; k++) shapes.push(path('rope', [[side * U * (0.44 + k * 0.08), 48 - k * 2.4, 3], [side * (U * (0.5 + k * 0.08) + r(k)), 30 - k * 1.2, 5]], 0.55, 0.5, { hard: true }));
-  for (let k = 0; k < 4; k++) shapes.push(path('rope', [[side * U * 0.44, 44 - k * 4.4, 3.6], [side * U * 0.92, 36 - k * 4, 4.4]], 0.5, 0.5, { hard: true }));
-  for (let k = 0; k < 7; k++) {
-    const x = r(k + 40) * U * 0.8;
-    shapes.push(path('weed', [[x, 46 - Math.abs(x) * 0.2, r(k) * 9], [x + r(k + 9), 38 - Math.abs(x) * 0.2 - hash3(k, 4, 1, seed) * 8, r(k) * 9]], 1, 0.4, { hard: true }));
+  mesh(K, (u, v) => {
+    const x = half * (0.4 + u * 0.46);
+    return [side * (x + v * 0.14 * Math.sin(u * 5 + seed)), 6.1 - u * 1.62 - v * (1.5 + Math.sin(u * Math.PI) * 0.7), 0.42 + v * 0.22 + Math.sin(u * 8 + v * 3) * 0.06];
+  }, [2.7, 2.0], 0x857a56, { cell: 0.36, r: 0.02, floats: 'foot' });
+  for (let k = 0; k < 9; k++) {
+    const x = r(k + 40) * half * 0.8;
+    const z = [-1.375, 0, 1.375][k % 3];
+    weed(K, [x, 6.35 - Math.abs(x) * 0.2 - (Math.abs(x) / half) ** 2 * 1.2, z + 0.24], { n: 4, len: 0.9 + hash3(k, 4, 1, seed) * 0.9, w: 0.12, wide: 0.4, seed: seed * 5 + k, back: true });
   }
-  const form = carveForm({
-    K: 0.95, box: [-(U + 11), U + 11, -1, 62, -19, 19], shapes, blend: 1.3, core: OAK[0],
-    paint(q) {
-      const c = common(q, seed);
-      if (c) return c;
-      if (q.tag === 'stone') return worn(q, seed, -0.1, 2);
-      const h = hash3(Math.floor(q.x), Math.floor(q.y), Math.floor(q.z), seed);
-      if (q.y < 9 && h > 0.6) return h > 0.84 ? BARNACLE[Math.floor(h * 97) % 3] : WEED[1];
-      return oak(q, seed, (q.tag === 'plank' ? 0.1 : -0.04) + (frac(q.z * 0.18) < 0.06 ? -0.2 : 0));
-    },
-  });
-  return cast(form, u);
+  return done();
 }
 
 /** The jawbones of a whale, stood on end and lashed at the top, a bell hung between them. `half`, metres. */
 export function buildJawArch(half, seed = 1) {
-  const u = 0.125;
-  const U = half / u;
-  const BONE = [0x5e5644, 0x8e846a, 0xb8ae90, 0xdcd4b6, 0xf4eed6];
-  const jaw = (s) => [[s * (U + 1), -4, 0], [s * (U + 5), 14, 0], [s * (U + 2.6), 32, 0], [s * U * 0.7, 50, 0], [s * U * 0.26, 60, 0], [-s * 3, 65, 0]];
-  const shapes = [
-    ...both((s) => [
-      path('bone', jaw(s), 4.8, 2.1), ell('bone', [s * (U + 2.4), 2, 0], [6, 7, 5.4]), ell('bone', [s * (U + 7.6), 16, 0], [2.6, 7, 2.4]),
-      ell('stone', [s * (U + 2), -0.6, 1], [9, 4, 8]), ell('crust', [s * (U + 3), 8, 4.6], [3, 4.4, 1.6]),
-    ]),
-    ...[0, 1, 2, 3].map((k) => hoop('rope', [0, 58.6 + k * 1.5, 0], 5.2, 0.9, 'y', { sq: 1.6, hard: true })),
-    path('rope', [[0, 60, 0], [0, 50, 0]], 0.7, 0.7, { hard: true }),
-    ...bellShapes([0, 48.6, 0], 0.92), ell('lamp', [0, 33.4, 0], [1.3, 1.5, 1.3], { hard: true }),
-  ];
-  for (let k = 0; k < 6; k++) {
-    const s = k % 2 ? 1 : -1;
-    const x = s * U * (0.3 + (k >> 1) * 0.2);
-    shapes.push(path('weed', [[x, 58 - Math.abs(x) * 0.26, 1], [x + 1, 48 - Math.abs(x) * 0.3 - hash3(k, 1, 4, seed) * 9, 2]], 1, 0.4, { hard: true }));
+  const [K, G, done] = pair(seed);
+  const B = SKIN.BONE;
+  const [old, pale] = [0xb5aa8a, 0xddd4b8];
+  for (const s of [-1, 1]) {
+    const pts = curve([[s * (half + 0.12), -0.45, 0], [s * (half + 0.62), 1.75, 0], [s * (half + 0.32), 4.0, 0], [s * half * 0.7, 6.25, 0], [s * half * 0.26, 7.5, 0], [-s * 0.38, 8.12, 0]], 3);
+    // One long bone: thick at the hinge, a ridge down its outer edge, drawn out thin where the two are bound.
+    const N = 10;
+    const rings = pts.map((p, k) => {
+      const d = unit(sub(pts[Math.min(pts.length - 1, k + 1)], pts[Math.max(0, k - 1)]));
+      const n = unit([d[1], -d[0], 0]);
+      const t = k / (pts.length - 1);
+      const R = 0.62 - t * 0.35 + Math.exp(-((t - 0.02) ** 2) * 240) * 0.1;
+      return Array.from({ length: N }, (_, j) => {
+        const a = (j / N) * TAU;
+        const q = R * (1 + (j === 0 ? 0.16 : j === 5 ? -0.1 : 0) + (hash3(k, j, s + 2, 872) - 0.5) * 0.06);
+        return go(go(p, go([0, 0, 0], n, s), Math.cos(a) * q * 1.06), [0, 0, 1], Math.sin(a) * q * 0.88);
+      });
+    });
+    loft(K, rings, (k, j) => shade(mix(old, pale, Math.min(1, k * 0.09 + (j % 3) * 0.12)), k < 2 ? 0.84 : 0.94 + hash3(k, j, seed, 873) * 0.1), { stuff: B, ends: 'b', sharp: 0.6 });
+    // The hinge and the horn of bone over it.
+    K.orb([s * (half + 0.34), 0.28, 0], [0.74, 0.8, 0.66], old, { rows: 7, sides: 12, stuff: B });
+    loft(K, [[0.36, 0.24, 1.0, 0.5], [0.34, 0.22, 1.7, 0.86], [0.24, 0.16, 2.3, 1.04], [0.1, 0.08, 2.86, 1.12]].map(([a, b, y, x]) => ngon(8, a, y, { rz: b, x: s * (half + x) })), (k, j) => shade(pale, 0.86 + ((j + k) % 3) * 0.07), { stuff: B });
+    rubble(K, [s * (half + 0.3), 0, 0.12], [0.85, 0.8], 11, 0.4, SEA, seed + s);
+    crust(K, (a, b) => {
+      const q = 0.5 + a * 2.2;
+      return [[s * (half + 0.36) + Math.cos(q) * 0.6, 0.7 + b * 1.1, Math.sin(q) * 0.53], [Math.cos(q), 0, Math.sin(q)]];
+    }, 20, 0.075, seed + s);
+    for (const [x, z] of [[-0.5, 0.7], [0.8, 0.5], [0.4, -0.8]]) tuft(K, [s * (half + 0.3) + x, 0, z], { n: 6, len: 0.6, w: 0.12, seed: seed + Math.round(x * 9) + s });
+    // What the sailors who raised it cut in the bone: a wave down its length, a fish, a cross, a boat.
+    const on = (t, a, h = 0.012) => {
+      const f = t * (pts.length - 1);
+      const i = Math.min(pts.length - 2, Math.floor(f));
+      const p = lerp3(pts[i], pts[i + 1], f - i);
+      const d = unit(sub(pts[i + 1], pts[i]));
+      const R = (0.62 - t * 0.35) * 0.9;
+      return go(go(p, [s * d[1], -s * d[0], 0], a), [0, 0, 1], Math.sqrt(Math.max(0.01, R * R - a * a * 0.72)) + h);
+    };
+    const mark = (P) => K.line(P.map(([t, a]) => on(t, a)), 0.022, 0x5b4c36, { sides: 3, stuff: SKIN.BARE, ends: false });
+    mark(Array.from({ length: 15 }, (_, k) => [0.3 + k * 0.03, Math.sin(k * 1.57) * 0.1 + 0.16]));
+    mark([[0.32, -0.12], [0.35, -0.02], [0.39, -0.08], [0.41, -0.18], [0.39, -0.26], [0.35, -0.22], [0.32, -0.12], [0.3, -0.03]]);
+    mark([[0.32, -0.12], [0.3, -0.2]]);
+    mark([[0.47, -0.12], [0.55, -0.12]]);
+    mark([[0.52, -0.02], [0.52, -0.22]]);
+    mark([[0.61, -0.02], [0.6, -0.12], [0.61, -0.22]]);
+    mark([[0.605, -0.12], [0.67, -0.12], [0.62, -0.02]]);
   }
-  const form = carveForm({
-    K: 0.95, box: [-(U + 14), U + 14, -1, 70, -11, 12], shapes, blend: 2, core: BONE[1],
-    paint(q) {
-      const c = common(q, seed) || bellPaint(q);
-      if (c) return c;
-      if (q.tag === 'stone') return worn(q, seed, -0.1, 2);
-      const n = grain(q.x * 0.24, q.y * 0.24, q.z * 0.24, seed);
-      const h = hash3(Math.floor(q.x), Math.floor(q.y), Math.floor(q.z), seed);
-      if (q.y < 12 && h > 0.62) return h > 0.86 ? BARNACLE[2] : WEED[h > 0.74 ? 1 : 0];
-      // The cut marks of the sailors who raised it: a wave, a fish, a cross.
-      if (q.nz > 0.6 && q.y > 18 && q.y < 46 && Math.abs(Math.sin(q.y * 0.9) * 1.6 - (Math.abs(q.x) - U - 1.4 + Math.max(0, q.y - 32) * 0.55)) < 0.5) return BONE[0];
-      return toneAt(BONE, 0.6 + q.ny * 0.2 - q.crease * 0.3 + (n - 0.5) * 0.44);
-    },
-  });
-  return cast(form, u);
+  // The lashing at its head, and the bell on its rope.
+  for (let k = 0; k < 5; k++) K.turn([0, 7.36 + k * 0.17, 0], [0.04 * (k % 2 ? 1 : -1), 1, 0], [[0.62, -0.08], [0.74, -0.03, LINE], [0.74, 0.04, shade(LINE, 1.1)], [0.62, 0.08, LINE]], { sides: 14, stuff: SKIN.ROPE, squash: 0.62 });
+  for (const s of [-1, 1]) K.line([[s * 0.5, 7.2, 0.3], [0, 7.6, 0.5], [-s * 0.5, 8.1, 0.3]], 0.055, LINE, { sides: 5 });
+  K.line([[0, 7.4, 0], [0, 6.24, 0]], 0.06, (t, j) => shade(LINE, j % 2 ? 1 : 0.86), { sides: 6, ends: false });
+  K.line([[0.16, 7.3, 0.36], [0.26, 6.7, 0.42], [0.2, 6.3, 0.4]], 0.035, LINE, { sides: 4 });
+  bell(K, [0, 6.08, 0], 0.115, { sides: 18, fine: true, tongue: false, seed });
+  // A green light where its tongue was.
+  K.rod([0, 4.7, 0], [0, 4.36, 0], 0.045, VERDI[3], { sides: 5, stuff: SKIN.BRASS, ends: '' });
+  K.turn([0, 4.0, 0], 'y', [[0, -0.06], [0.1, -0.03, VERDI[1]], [0.13, 0.04, VERDI[2]]], { sides: 8, stuff: SKIN.BRASS });
+  K.turn([0, 4.3, 0], 'y', [[0.14, 0], [0.12, 0.06, VERDI[2]], [0, 0.1, VERDI[1]]], { sides: 8, stuff: SKIN.BRASS });
+  G.orb([0, 4.18, 0], [0.15, 0.17, 0.15], GREEN[1], { rows: 6, sides: 9 });
+  for (let k = 0; k < 8; k++) {
+    const s = k % 2 ? 1 : -1;
+    const x = s * half * (0.24 + (k >> 1) * 0.18);
+    weed(K, [x, 7.42 - Math.abs(x) * 0.26 - (Math.abs(x) / half) ** 2 * 0.9, 0.22], { n: 4, len: 1.0 + hash3(k, 1, 4, seed) * 1.0, w: 0.13, wide: 0.4, seed: seed * 7 + k, back: true });
+  }
+  return done();
 }
 
 /* ------------------------------------------------------------ what the fishermen left ------------------------------------------------------------ */
 
-/** Where a storm lamp's light is, metres up. */
 export const STORM_Y = 2.72;
-/** A ship's lantern on a driftwood post, burning green, a coil of rope and a float at its foot. */
+
+/** A ship's lantern on a driftwood post, a coil of rope and a crust of shells at its foot. */
 export function buildStormLamp(seed = 1) {
-  const r = (k) => (hash3(k, 7, 3, seed) - 0.5) * 2;
-  const shapes = [
-    path('oak', [[-3, -1, 0], [-2.2 + r(1), 12, r(2)], [-3 + r(3), 25, 0], [-3.4, 33, 0]], 1.7, 1.2), path('oak', [[-3.4, 31, 0], [0.6, 32.4, 0], [4.4, 31.6, 0]], 1, 0.8, { hard: true }), path('oak', [[-2.8, 25, 0], [0.6, 31.4, 0]], 0.7, 0.6, { hard: true }),
-    hoop('iron', [3.4, 30.4, 0], 0.9, 0.4, 'z', { hard: true }), ell('bronze', [3.4, 28.6, 0], [2.5, 1.2, 2.5], { hard: true }), ell('flame', [3.4, 25, 0], [1.9, 2.8, 1.9], { hard: true }), ell('bronze', [3.4, 21.6, 0], [2.6, 1, 2.6], { hard: true }),
-    ...[0, 1, 2, 3].map((k) => path('bronze', [[3.4 + Math.cos(k * 1.571 + 0.785) * 2.3, 28.4, Math.sin(k * 1.571 + 0.785) * 2.3], [3.4 + Math.cos(k * 1.571 + 0.785) * 2.3, 21.8, Math.sin(k * 1.571 + 0.785) * 2.3]], 0.42, 0.42, { hard: true })),
-    ell('stone', [-2.6, 0, 0.4], [4.8, 2.2, 4.2]), hoop('rope', [3, 0.8, 2.4], 2.6, 0.9, 'y', { hard: true }), hoop('rope', [3, 2.2, 2.4], 2.3, 0.8, 'y', { hard: true }),
-    ...[0, 1, 2].map((k) => hoop('rope', [-2.6, 15 + k * 1.3, 0], 1.9, 0.6, 'y', { hard: true })),
-    ell('crust', [-3.6, 4, 1], [2, 3, 1.8]), path('weed', [[-2, 16, 1.8], [-1.6, 9 + r(5), 2.4]], 1, 0.4, { hard: true }),
-  ];
-  const form = carveForm({ K: 1.25, box: [-9, 8, -1, 35, -5, 7], shapes, blend: 0.9, core: OAK[0], paint: (q) => common(q, seed) || worn(q, seed, 0, 1) });
-  return cast(form, 0.106);
+  const [K, G, done] = pair(seed);
+  const r = (k) => hash3(k, 7, 3, seed) - 0.5;
+  const post = [[-0.32, -0.1, 0], [-0.24 + r(1) * 0.16, 1.27, r(2) * 0.16], [-0.31 + r(3) * 0.1, 2.6, 0], [-0.36, 3.56, 0]];
+  drift(K, post, 0.18, 0.12, WET[seed % 2 ? 2 : 0]);
+  drift(K, [[-0.5, 3.24, 0], [0.06, 3.42, 0], [0.52, 3.36, 0]], 0.1, 0.075, WET[1]);
+  drift(K, [[-0.3, 2.6, 0], [0.08, 3.34, 0]], 0.07, 0.06, WET[1]);
+  lash(K, [-0.35, 3.3, 0], [0, 1, 0], 0.14, 3, { color: LINE, thick: 0.032 });
+  lash(K, [-0.29, 1.72, 0], [0, 1, 0], 0.165, 4, { color: LINE, thick: 0.034 });
+  K.line([[-0.29, 1.66, 0.18], [-0.24, 1.4, 0.22], [-0.27, 1.2, 0.2]], 0.026, LINE, { sides: 4 });
+  shipLamp(K, G, [0.36, 3.12, 0], 0.88);
+  K.line([[0.36, 3.42, 0.02], [0.39, 3.3, 0], [0.36, 3.12, 0]], 0.022, IRON, { sides: 4, stuff: SKIN.IRON });
+  rubble(K, [-0.28, 0, 0.04], [0.36, 0.32], 8, 0.21, SEA, seed);
+  coil(K, 0.32, 0, 0.25, 0.32, { layers: 3 });
+  crust(K, roundAt([-0.31, 0, 0], 0.18, 0.2, 0.95), 12, 0.045, seed);
+  weed(K, [-0.24, 1.66, 0.17], { n: 4, len: 0.75, wide: 0.24, seed, back: true });
+  tuft(K, [-0.52, 0.05, 0.3], { n: 5, len: 0.42, seed });
+  return done();
 }
 
-/** Lobster pots in a heap, a coil of line, a glass float or two that has a light in it. */
+/** Lobster pots in a heap, a coil of line, and glass floats in their nets with a light in them. */
 export function buildPots(seed = 1) {
-  const S = 34;
-  const M = new VoxelModel(S, 24, S);
-  const pot = (cx, y0, cz, along) => {
-    for (let k = -7; k <= 7; k++) for (let a = 0; a <= 20; a++) {
-      const g = (a / 20) * Math.PI;
-      const w = Math.cos(g) * 5;
-      const h = Math.sin(g) * 6;
-      const hoopAt = k % 7 === 0;
-      const slat = a % 4 === 0;
-      if (!hoopAt && !slat && hash3(k, a, cx, seed) > 0.24) continue;
-      const c = hoopAt ? OAK[2] : slat ? OAK[3 + ((k + a) % 5 === 0 ? 1 : 0)] : ROPE[1];
-      if (along) M.set(cx + k, y0 + h, cz + w, c);
-      else M.set(cx + w, y0 + h, cz + k, c);
-    }
-    for (let k = -7; k <= 7; k++) for (let w = -5; w <= 5; w++) if (w % 3 === 0 || k % 7 === 0) M.set(along ? cx + k : cx + w, y0, along ? cz + w : cz + k, OAK[1]);
-  };
-  pot(11, 0, 11, true);
-  pot(22, 0, 20, false);
-  if (seed % 3) pot(13, 7, 13, false);
-  if (seed % 2) pot(10, 0, 24, true);
-  for (const [x, z, r, c] of [[25, 8, 3, 0], [28, 13, 2, 1]]) for (let y = 0; y < r * 2 + 1; y++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if (Math.hypot(dx, y - r, dz) <= r + 0.2) M.set(x + dx, y, z + dz, c ? 0x3fd8b0 : 0x46b8f0, y > r);
-  for (let k = 0; k < 90; k++) M.set(24 + Math.cos(k * 0.42) * (4.6 - k * 0.01), (k / 24) | 0, 28 + Math.sin(k * 0.42) * (4.6 - k * 0.01), ROPE[(k >> 1) % 3]);
-  return castVoxels(M, 0.1, S / 2, 0, S / 2);
+  const [K, G, done] = pair(seed);
+  const lay = (x, y, z, yaw, k) => K.in([x, y, z], { yaw, size: 1.62 }, () => lobsterPot(K, 0, 0, 0, 0.88, seed + k, 'x'));
+  lay(-0.6, 0, -0.6, 0.06, 1);
+  lay(0.5, 0, 0.3, 1.62, 2);
+  if (seed % 3) lay(-0.35, 0.66, -0.45, 1.3, 3);
+  if (seed % 2) lay(-0.7, 0, 0.7, -0.1, 4);
+  for (const [x, z, r, c] of [[0.8, -0.9, 0.3, 0x46b8f0], [1.1, -0.4, 0.2, 0x3fd8b0]]) {
+    G.orb([x, r, z], r * 0.93, shade(c, 0.72), { rows: 8, sides: 10, to: 0.5 });
+    G.orb([x, r, z], r * 0.93, c, { rows: 8, sides: 10, from: 0.5 });
+    // Its net: strands from pole to pole and three rounds of them.
+    for (let k = 0; k < 5; k++) K.line(Array.from({ length: 7 }, (_, i) => {
+      const [p, a] = [(i / 6) * Math.PI, (k / 5) * TAU + (i / 6) * 0.9];
+      return [x + Math.sin(p) * Math.cos(a) * r, r + Math.cos(p) * r, z + Math.sin(p) * Math.sin(a) * r];
+    }), r * 0.06, LINE, { sides: 3, ends: false });
+    band(K, [x, r, z], r * 0.98, r * 0.1, r * 0.07, LINE, { sides: 10, stuff: SKIN.ROPE });
+    K.orb([x, r * 2, z], r * 0.16, LINE, { rows: 3, sides: 6, stuff: SKIN.ROPE });
+  }
+  coil(K, 0.7, 0, 1.1, 0.46, { layers: 3 });
+  K.line([[0.86, 0.05, 0.62], [0.7, 0.05, 0.2], [0.95, 0.04, -0.1], [1.06, 0.34, -0.38]], 0.03, LINE, { sides: 4 });
+  tuft(K, [-1.2, 0, 0.1], { n: 5, len: 0.4, seed });
+  starfish(K, [0.15, 0.02, -0.95], [0, 1, 0], 0.15, 0xc85c44, seed);
+  crust(K, (a, b) => [[-1.15 + a * 1.1, 0.05, -1.05 + b * 0.05], [0, 0.4, -1]], 6, 0.04, seed);
+  return done();
 }
 
-/** Nets hung to dry along the rock, two poles and a rope, floats down the edge. Its back to -z, 4.4 m wide. */
+/** Nets hung to dry along the rock, two poles and a rope, floats down the edge. Its back to -z, 4.2 m wide. */
 export function buildNetRack(seed = 1) {
-  const W = 40;
-  const H = 32;
-  const M = new VoxelModel(W, H, 9);
-  for (const x of [3, W - 5]) for (let y = 0; y < H; y++) for (let k = 0; k < 4; k++) M.set(x + (k & 1) + Math.sin(y * 0.1 + seed) * 0.7, y, 2 + (k >> 1), toneAt(OAK, 0.4 + hash3(x, y >> 2, k, seed) * 0.4));
-  const top = (x) => H - 4 - Math.sin(((x - 4) / (W - 8)) * Math.PI) * 5;
-  for (let x = 4; x < W - 4; x++) {
-    M.set(x, top(x), 4, ROPE[x % 3]);
-    const long = 13 + vnoise(x * 0.16, 2, seed) * 14;
-    for (let d = 0; d < long; d++) {
-      const z = 4 + Math.sin(x * 0.42 + d * 0.06) * 1.6 + d * 0.05;
-      const y = top(x) - d;
-      if ((x + d) % 4 === 0 || (x - d + 80) % 4 === 0) M.set(x, y, z, hash3(x, d, 1, seed) > 0.9 ? WEED[2] : ROPE[hash3(x, d, 2, seed) > 0.5 ? 1 : 0]);
-      else if (hash3(x, d, 3, seed) > 0.985) M.set(x, y, z, 0xf0a070);
-    }
-    if (x % 7 === 0) for (let k = 0; k < 8; k++) M.set(x + (k & 1), top(x) - long - (k >> 2), 5 + ((k >> 1) & 1), [0xd8703a, 0x3a9a80, 0xe8dcc0][(x / 7) % 3 | 0]);
+  const [K, , done] = pair(seed);
+  for (const [x, k] of [[-1.88, 0], [1.72, 1]]) {
+    drift(K, [[x, 0, 0], [x + 0.07 * Math.sin(seed), 1.6, 0.02], [x + 0.05 * Math.sin(seed + 3), 3.56, 0]], 0.13, 0.09, WET[k * 2]);
+    lash(K, [x + 0.04, 3.1, 0], [0, 1, 0], 0.11, 3, { color: LINE, thick: 0.03 });
+    rubble(K, [x, 0, 0.12], [0.24, 0.1], 5, 0.15, SEA, seed + k, { from: 0, to: 0.5 });
   }
-  return castVoxels(M, 0.112, W / 2, 0, 3);
+  const top = (u) => 3.08 - Math.sin(u * Math.PI) * 0.52;
+  K.line(along([0, 0, 0], [1, 0, 0], 8).map(([u]) => [-1.86 + u * 3.6, top(u) + 0.02, 0.07]), 0.034, LINE, { sides: 5, ends: false });
+  // It is drawn up at one side, and lies out from the rock at its foot.
+  const at = (u, v) => {
+    const long = 1.75 + 0.75 * Math.sin(u * 4.2 + seed * 1.9);
+    return [-1.78 + u * 3.44 + Math.sin(v * 3 + u * 5) * 0.04, top(u) - v * long, 0.1 + Math.sin(u * 11 + v * 2.4) * 0.07 * (0.4 + v) + v * 0.16];
+  };
+  mesh(K, at, [3.44, 2.1], seed % 2 ? 0x6f7f5c : 0x7d7250, { cell: 0.38, r: 0.019, floats: null });
+  for (let k = 0; k < 6; k++) {
+    const p = at((k + 0.5) / 6, 1);
+    K.orb([p[0], p[1] - 0.09, p[2] + 0.02], [0.1, 0.09, 0.1], [0xd8703a, 0x3a9a80, 0xe8dcc0][k % 3], { rows: 5, sides: 8, stuff: SKIN.WOOD });
+  }
+  for (let k = 0; k < 5; k++) weed(K, at(0.1 + k * 0.2, 0.1 + hash3(k, seed, 1, 844) * 0.5), { n: 2, len: 0.45, w: 0.08, wide: 0.12, seed: seed * 5 + k, back: false });
+  starfish(K, go(at(0.36, 0.5), [0, 0, 1], 0.03), [0, 0.1, 1], 0.13, 0xe08a5c, seed);
+  return done();
 }
 
 /** A great iron anchor, fluke down, its chain run out over the stones. 3.6 m. */
 export function buildAnchor(seed = 1) {
-  const shapes = [
-    path('iron', [[-6, 1, 0], [2, 18, 0], [6, 30, 0]], 1.8, 1.4), hoop('iron', [7.2, 33, 0], 2.6, 0.9, 'z', { hard: true }), slab('oak', [5.2, 26.6, 0], [1.6, 1.6, 9], 0.6, { rot: [0, 0, -0.4] }),
-    path('iron', [[-14, 13, 0], [-13, 6, 0], [-6, 1, 0], [3, 0.6, 0], [9, 5, 0]], 1.3, 1.5), slab('iron', [-14.4, 13.4, 0], [1.6, 3.6, 3], 0.6, { rot: [0, 0, 0.4] }), slab('iron', [9.6, 6, 0], [1.4, 3.4, 3], 0.6, { rot: [0, 0, -0.7] }),
-    ell('stone', [0, -0.4, 0], [15, 2.6, 8]), ell('crust', [-4, 4, 1.6], [3, 3, 1.4]), path('weed', [[4, 22, 1], [5, 12, 2]], 1.2, 0.5, { hard: true }),
-  ];
-  for (let k = 0; k < 12; k++) shapes.push(hoop('iron', [9 + k * 0.7 + Math.sin(k) * 1.4, Math.max(1.6, 31 - k * 5), 2 + Math.max(0, k - 5) * 2.2], 1.6, 0.6, k % 2 ? 'x' : 'z', { hard: true }));
-  const form = carveForm({ K: 1.05, box: [-20, 22, -1, 37, -11, 18], shapes, blend: 0.8, core: IRON[0], paint: (q) => common(q, seed) || worn(q, seed, -0.1, 1) });
-  return cast(form, 0.1);
+  const [K, , done] = pair(seed);
+  const metal = mix(IRON, RUST, 0.45);
+  const I = SKIN.IRON;
+  const shank = unit([1.2, 2.9, 0]);
+  const at = (t) => go([-0.6, 0.12, 0], shank, t);
+  K.next();
+  K.of(I);
+  K.bar(at(0), at(3.14), 0.26, 0.3, metal, { to: [0.66, 0.66], stuff: I, up: [1, -0.4, 0] });
+  // Its ring, through the eye of it.
+  K.line(Array.from({ length: 13 }, (_, k) => go(go(at(3.32), shank, Math.cos((k / 12) * TAU) * 0.27), [shank[1], -shank[0], 0], Math.sin((k / 12) * TAU) * 0.27)), 0.055, mix(IRON, RUST, 0.2), { sides: 6, stuff: I, ends: false });
+  // The stock: two halves of oak hooped together across the shank.
+  for (const s of [-1, 1]) K.bar(go(at(2.72), [0, 0, 1], 0), go(at(2.72), [0, 0, s], 0.98), 0.26, 0.26, WET[s > 0 ? 0 : 2], { to: [0.62, 0.62], stuff: SKIN.WOOD, up: shank, skip: 'n' });
+  for (const z of [-0.62, -0.26, 0.26, 0.62]) K.in(at(2.72), { roll: -0.393 }, () => K.turn([0, 0, z - 0.035], 'z', [[0.17 - Math.abs(z) * 0.06, 0], [0.195 - Math.abs(z) * 0.06, 0, IRON, I], [0.195 - Math.abs(z) * 0.06, 0.07, IRON, I], [0.17 - Math.abs(z) * 0.06, 0.07, IRON, I]], { sides: 4, spin: 0.125, smooth: false }));
+  // Arms and flukes.
+  const arm = [[-1.42, 1.34, 0], [-1.28, 0.78, 0], [-0.98, 0.36, 0], [-0.58, 0.14, 0], [-0.1, 0.06, 0], [0.42, 0.2, 0], [0.92, 0.56, 0]];
+  K.line(arm, (t) => 0.17 - Math.abs(t - 0.5) * 0.14, metal, { sides: 6, stuff: I });
+  for (const [p, f, o] of [[[-1.36, 1.1, 0], unit([-0.2, 1, 0]), [1, 0.2, 0]], [[0.72, 0.44, 0], unit([0.75, 0.62, 0]), [-0.62, 0.75, 0]]]) {
+    const q = (a, b, d) => go(go(go(p, f, b), [0, 0, 1], a), o, 0.06 + d);
+    cut(K, [[-0.1, -0.34], [0.1, -0.34], [0.3, 0.02], [0, 0.46], [-0.3, 0.02]], q, 0, 0.06, IRON, { stuff: I });
+  }
+  const pts = Array.from({ length: 13 }, (_, k) => [0.86 + k * 0.085 + Math.sin(k) * 0.1, Math.max(0.09, 3.0 - k * 0.52), 0.1 + Math.max(0, k - 5) * 0.2]);
+  K.chain(pts, 0.32, mix(IRON, RUST, 0.6));
+  rubble(K, [-0.05, 0, 0], [1.0, 0.5], 12, 0.26, SEA, seed);
+  crust(K, (a, b) => [[-0.52 + b * 0.3, 0.3 + b * 0.75, 0.15], [-0.2, 0, 1]], 11, 0.055, seed);
+  crust(K, (a) => [[-1.2 + a * 0.5, 0.75 - a * 0.42, 0.1], [0, 0.2, 1]], 6, 0.05, seed + 3);
+  weed(K, [0.36, 2.44, 0.12], { n: 4, len: 0.95, wide: 0.2, seed, back: true });
+  weed(K, [0.52, 2.62, 0.7], { n: 3, len: 0.6, wide: 0.1, side: [0, 0, 1], out: [1, 0, 0], seed: seed + 1, back: true });
+  tuft(K, [-0.2, 0, 0.62], { n: 6, len: 0.5, seed });
+  return done();
 }
 
 /** A candle set afloat on a bit of planking, for somebody. */
 export function buildVotive(seed = 1) {
-  const M = new VoxelModel(10, 8, 8);
-  for (let x = 0; x < 10; x++) for (let z = 1 + (seed % 2); z < 7; z++) if (hash3(x, z, 1, seed) > (x === 0 || x === 9 ? 0.5 : 0.04)) M.set(x, 0, z, toneAt(OAK, 0.4 + hash3(x >> 2, z >> 1, 2, seed) * 0.5));
-  const tall = 2 + (seed % 3);
-  for (let y = 1; y <= tall; y++) for (let x = 4; x < 7; x++) for (let z = 3; z < 6; z++) if (y < tall || (x + z) % 2 === 0 || x === 5) M.set(x, y, z, WAX[(x + y) % 3]);
-  M.set(5, tall + 1, 4, 0xd4fff2, true);
-  M.set(5, tall + 2, 4, 0x46f0c0, true);
-  if (seed === 2) for (const [x, z] of [[1, 2], [2, 5]]) M.set(x, 1, z, 0xf0a0b0);
-  return castVoxels(M, 0.085, 5, 0, 4);
+  const [K, G, done] = pair(seed);
+  K.boards([-0.41, 0.085, 0.25], [0.82, 0, 0], [0, 0, -0.5], 3, 0.06, (k) => shade(pick(WET, k, seed), 1.1), { ragged: 0.14, both: false, warp: 0.012 });
+  taper(K, G, [0.02, 0.08, 0], 0.16 + (seed % 3) * 0.08, 0.075, GREEN, { size: 0.22, sides: 6, seed });
+  if (seed === 2) for (const [x, z, a] of [[-0.27, 0.14, 0.4], [-0.2, -0.13, 2.1], [0.25, 0.1, 4]]) strand(K, [0, 0.05, 0.1].map((t) => [x + Math.cos(a) * t, 0.098 + t * 0.3, z + Math.sin(a) * t]), 0.09, 0xf0a0b4, [0, 1, 0], { back: false });
+  return done();
 }

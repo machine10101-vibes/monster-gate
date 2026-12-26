@@ -541,28 +541,31 @@ function openSea(time) {
       varying vec2 vUv; uniform float uTime;
       ${NOISE_GLSL}
       void main(){
-        vec2 q = floor(vUv * vec2(170.0, 128.0)) / vec2(170.0, 128.0);
-        vec2 m = vec2((q.x - 0.5) * 17.0, q.y * 15.0);
+        vec2 m = vec2((vUv.x - 0.5) * 17.0, vUv.y * 15.0);
         float horizon = 3.1;
-        vec3 col;
         float sun = length(m - vec2(-2.4, 5.2));
-        if (m.y > horizon) {
-          col = mix(vec3(0.62, 0.78, 0.8), vec3(0.13, 0.32, 0.46), smoothstep(horizon, 15.0, m.y));
-          float cloud = vn(vec2(m.x * 0.34 + uTime * 0.03, m.y * 1.1)) * 0.65 + vn(vec2(m.x * 0.9 + uTime * 0.05, m.y * 2.4)) * 0.35;
-          col = mix(col, vec3(0.86, 0.86, 0.78), smoothstep(0.52, 0.72, cloud) * 0.7);
-          col += vec3(0.7, 0.5, 0.26) * smoothstep(5.4, 0.0, sun) * 0.7 + vec3(0.9, 0.8, 0.5) * smoothstep(0.9, 0.75, sun);
-          // Stacks of rock standing off the shore.
-          float stack = max(smoothstep(0.9, 0.8, abs(m.x - 4.2)) * step(m.y, 6.4 + vn(vec2(m.x * 3.0, 1.0)) * 1.6), smoothstep(0.6, 0.5, abs(m.x + 6.0)) * step(m.y, 4.9 + vn(vec2(m.x * 4.0, 2.0))));
-          col = mix(col, vec3(0.11, 0.2, 0.24), stack);
-        } else {
-          float near = 1.0 - m.y / horizon;
-          float row = pow(max(near, 0.0), 1.7) * 9.0 - uTime * 0.5;
-          float swell = fract(row + vn(vec2(m.x * 0.4, floor(row))) * 0.6);
-          col = mix(vec3(0.24, 0.5, 0.52), vec3(0.03, 0.2, 0.24), near) + vec3(0.1, 0.22, 0.2) * smoothstep(0.5, 1.0, swell);
-          float crest = step(0.86, swell) * step(0.42, vn(vec2(m.x * 1.6, floor(row) * 3.0)));
-          col = mix(col, vec3(0.86, 0.95, 0.94), crest * 0.8);
-          col += vec3(0.9, 0.72, 0.4) * step(0.72, vn(vec2(m.x * 3.0, m.y * 9.0 - uTime))) * smoothstep(1.7, 0.0, abs(m.x + 2.4)) * (1.0 - near * 0.6);
-        }
+        vec3 sky = mix(vec3(0.62, 0.78, 0.8), vec3(0.13, 0.32, 0.46), smoothstep(horizon, 15.0, m.y));
+        float cloud = vn(vec2(m.x * 0.34 + uTime * 0.03, m.y * 1.1)) * 0.56 + vn(vec2(m.x * 0.9 + uTime * 0.05, m.y * 2.4)) * 0.3 + vn(vec2(m.x * 2.4 + uTime * 0.07, m.y * 5.6)) * 0.14;
+        sky = mix(sky, vec3(0.86, 0.86, 0.78), smoothstep(0.5, 0.74, cloud) * 0.7);
+        sky += vec3(0.7, 0.5, 0.26) * smoothstep(5.4, 0.0, sun) * 0.7 + vec3(0.9, 0.8, 0.5) * smoothstep(0.86, 0.78, sun);
+        // Stacks of rock standing off the shore, broader at the foot, lit on the side of the sun.
+        vec2 rock = vec2(m.x - 4.2, m.x + 6.0);
+        vec2 crown = vec2(6.4 + vn(vec2(m.x * 3.0, 1.0)) * 1.6, 4.9 + vn(vec2(m.x * 4.0, 2.0)) * 1.2);
+        vec2 wide = vec2(0.86, 0.56) + (crown - m.y) * 0.07 + (vn(vec2(m.y * 2.6, m.x * 0.6)) - 0.5) * 0.3;
+        vec2 stack = smoothstep(wide + 0.04, wide - 0.04, abs(rock)) * smoothstep(crown + 0.05, crown - 0.05, vec2(m.y));
+        float beds = 0.75 + 0.5 * vn(vec2(m.x * 0.7, m.y * 4.4));
+        sky = mix(sky, vec3(0.11, 0.2, 0.24) * beds, max(stack.x, stack.y));
+        sky += vec3(0.16, 0.13, 0.08) * (stack.x * smoothstep(0.1, -0.9, rock.x) + stack.y * smoothstep(-0.2, 0.6, rock.y));
+        // The swell running in, its crests breaking, the sun's road across it.
+        float near = 1.0 - min(m.y / horizon, 1.0);
+        float row = pow(near, 1.7) * 9.0 - uTime * 0.5 + vn(vec2(m.x * 0.4, near * 5.0)) * 0.9;
+        float swell = fract(row);
+        float rise = swell * smoothstep(1.0, 0.94, swell);
+        float broken = vn(vec2(m.x * 1.6, floor(row) * 3.0)) * 0.7 + vn(vec2(m.x * 6.0, row * 3.0)) * 0.3;
+        vec3 sea = mix(vec3(0.24, 0.5, 0.52), vec3(0.03, 0.2, 0.24), near) + vec3(0.1, 0.22, 0.2) * rise;
+        sea = mix(sea, vec3(0.86, 0.95, 0.94), smoothstep(0.78, 0.9, rise) * smoothstep(0.42, 0.56, broken) * 0.8);
+        sea += vec3(0.9, 0.72, 0.4) * smoothstep(0.62, 0.8, vn(vec2(m.x * 3.0, m.y * 9.0 - uTime))) * smoothstep(1.7, 0.0, abs(m.x + 2.4)) * (1.0 - near * 0.6);
+        vec3 col = mix(sea, sky, smoothstep(horizon - 0.02, horizon + 0.02, m.y));
         gl_FragColor = vec4(col * col * 0.42, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -731,13 +734,14 @@ function buildSkin({ cave, H, time }) {
           float up = fract(L / 0.52);
           float grain = vn(vec2(way * 1.3 + board * 7.0, up * 5.0));
           vec3 wood = mix(vec3(0.075, 0.05, 0.032), vec3(0.2, 0.145, 0.095), h21(vec2(board, 8.0)) * 0.7 + grain * 0.3);
-          wood = mix(wood, vec3(0.045, 0.1, 0.05), step(0.62, vn(vec2(way * 1.1, board * 0.7 + 60.0))) * 0.7);
+          wood = mix(wood, vec3(0.045, 0.1, 0.05), smoothstep(0.54, 0.7, vn(vec2(way * 1.1, board * 0.7 + 60.0))) * 0.7);
           float gap = step(0.13, up) * step(0.05, reachOut - side);
           float nail = smoothstep(0.075, 0.05, length(vec2(side - 1.2, (up - 0.55) * 0.52)));
           dark = 0.94;
           col = wood * gap * (1.0 - 0.7 * nail);
         } else {
-          dark = 0.34 * step(0.6, vn(p * 2.1)) * step(0.4, vn(p * 0.6)) + 0.3 * smoothstep(1.0, 0.0, side - reachOut) * gone;
+          // Hollows where the sand has stayed wet.
+          dark = 0.3 * smoothstep(0.5, 0.74, vn(p * 1.1) * 0.7 + vn(p * 3.7) * 0.3) * smoothstep(0.34, 0.56, vn(p * 0.6)) + 0.3 * smoothstep(1.0, 0.0, side - reachOut) * gone;
           // Ripples the tide has left in the sand.
           dark += 0.2 * smoothstep(0.25, 0.0, abs(fract(p.y * 1.4 + vn(p * 0.5) * 3.0) - 0.5) - 0.2);
         }
@@ -751,7 +755,7 @@ function buildSkin({ cave, H, time }) {
         float veins = web(p * 0.95, uTime * 0.5);
         col += vec3(0.02, 0.62, 0.5) * wash * (veins * 1.1 + spark * 0.8 + 0.1) * smoothstep(5.0, 1.0, side);
         if (vW.y < ${(POOL - 0.1).toFixed(2)}) {
-          dark = 0.24 * step(0.55, vn(p * 1.3));
+          dark = 0.24 * smoothstep(0.46, 0.68, vn(p * 1.3));
           col = vec3(0.12, 0.52, 0.48) * web(p * 0.8, uTime * 1.2) * 0.8;
         }
       }
@@ -792,9 +796,9 @@ function buildSkin({ cave, H, time }) {
         float yy = y + vn(vec2(p.x * 0.2, 3.0)) * 1.8 + vn(vec2(p.x * 1.1, 8.0)) * 0.3;
         float bed = floor(yy / 0.62);
         float up = fract(yy / 0.62);
-        dark = 0.36 * h21(vec2(bed, 5.0)) + 0.42 * step(up, 0.12 + 0.16 * h21(vec2(bed, 2.0))) * step(0.25, vn(vec2(p.x * 0.8, bed)));
-        col += vec3(0.04, 0.085, 0.085) * step(0.84, up) * step(0.4, vn(vec2(p.x * 0.9, bed + 20.0)));
-        float thread = smoothstep(0.8, 0.95, vn(vec2(p.x * 3.1, floor(p.x) * 7.0))) * step(0.45, vn(vec2(p.x * 2.0, p.y * 1.4 + uTime * 1.6)));
+        dark = 0.36 * h21(vec2(bed, 5.0)) + 0.42 * smoothstep(0.04, -0.04, up - 0.12 - 0.16 * h21(vec2(bed, 2.0))) * smoothstep(0.2, 0.34, vn(vec2(p.x * 0.8, bed)));
+        col += vec3(0.04, 0.085, 0.085) * smoothstep(0.8, 0.92, up) * smoothstep(0.36, 0.5, vn(vec2(p.x * 0.9, bed + 20.0)));
+        float thread = smoothstep(0.8, 0.95, vn(vec2(p.x * 3.1, floor(p.x) * 7.0))) * smoothstep(0.38, 0.54, vn(vec2(p.x * 2.0, p.y * 1.4 + uTime * 1.6)));
         col += vec3(0.08, 0.2, 0.2) * thread;
         float tide = y - 0.7 - vn(vec2(p.x * 0.6, 4.0)) * 0.6;
         float crust = smoothstep(0.42, 0.1, abs(tide)) * smoothstep(0.44, 0.58, vn(p * 5.0) * 0.6 + vn(p * 11.0) * 0.4);
@@ -803,7 +807,7 @@ function buildSkin({ cave, H, time }) {
         dark = max(dark, 0.4 * smoothstep(0.1, -0.5, tide));
         col += vec3(0.07, 0.4, 0.38) * web(vec2(p.x, y * 1.3) * 0.8, uTime * 1.2) * smoothstep(6.0, 0.0, y) * 0.75;
       }
-    } else dark = 0.28 * step(0.62, vn(p * 1.9)) * step(0.5, vn(p * 0.4 + 30.0));
+    } else dark = 0.28 * smoothstep(0.54, 0.7, vn(p * 1.9)) * smoothstep(0.42, 0.58, vn(p * 0.4 + 30.0));
     if (kind > 0.5 && nave < 0.5) {
       // Seams of something living in the rock, that brighten and fade together.
       vec2 q = p + vec2(vn(p * 0.7), vn(p * 0.7 + 9.0)) * 1.5;

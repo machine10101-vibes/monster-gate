@@ -30,6 +30,25 @@ const DENS = {
       buildSandHeap: [[1], [2]], buildSandOutcrop: [[1], [2], [3]], buildDryRoots: [[1], [2]], buildBurrowMouth: [[1, true], [2]], buildTuskArch: [[4.5, 1]],
     },
   },
+  belfryProps: {
+    pieces: {
+      buildWreck: [[1], [2], [3]],
+      buildPier: [[1, 62, [[0, 5.6], [1.571, 4.4], [3.142, 2.6], [4.712, 1.6]]], [2, 46, [], true], [3, 62, [[0, 3.4], [1.571, 2.2], [3.142, 3.6], [4.712, 5]]], [4, 34, [], true], [5, 62, [[0, 6.2], [1.571, 1.6], [3.142, 2], [4.712, 3.4]]]],
+      buildPew: [[1], [2], [3]], buildLancet: [[1], [2], [3], [4], [5], [6]], buildSaint: [[1], [2], [3], [4]], buildEastWindow: [[1]], buildAltar: [[1]],
+      buildOrgan: [[1]], buildProw: [[1]], buildTomb: [[1], [2]], buildRubble: [[1], [2], [3]], buildFallenBell: [[1]], buildChandelier: [[1]],
+      buildVotive: [[1], [2], [3]], buildStormLamp: [[1], [2]], buildBellFrame: [[1], [2]], buildPots: [[1], [2], [3]], buildAnchor: [[1]], buildNetRack: [[1], [2]],
+      buildKeelArch: [[4.6, 1], [5.4, 2], [6.2, 3]], buildJawArch: [[4.6, 1], [5.4, 2]], buildPortal: [[5.6, 1], [6.4, 2]],
+    },
+  },
+  barrowProps: {
+    pieces: {
+      buildTrilithon: [[3.8, 1], [4.6, 2], [5.6, 3]], buildStandingStone: [[1, 30], [2, 36], [3, 33], [4, 28], [5, 34], [11, 52], [12, 58], [13, 46]],
+      buildRingStone: [[1], [2], [3]], buildFallenStone: [[1], [2]], buildBarrowGuardian: [[1], [2]], buildKingBier: [[1], [2]], buildBoneNiche: [[1], [2], [3]],
+      buildGraveShip: [[1]], buildStagTotem: [[1], [2]], buildSkullHeap: [[1], [2], [3]], buildCandleStone: [[1], [2], [3]], buildHoundBed: [[1], [2]],
+      buildGraveSwords: [[1], [2], [3]], buildGraveMound: [[1], [2], [7]], buildBarrowOutcrop: [[1], [2], [3], [4], [5]], buildBarrowRoots: [[1], [2], [3]],
+      buildHerdRibs: [[1]], buildShroud: [[1], [2], [3]], buildCairnThrone: [[]],
+    },
+  },
 };
 
 for (const [file, { pieces, loose }] of Object.entries(DENS)) {
