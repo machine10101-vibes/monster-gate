@@ -89,6 +89,20 @@ const DENS = {
       buildReels: [[1], [2]], buildPew: [[1], [2], [3]], buildAltar: [[]], buildOrgan: [[]], buildThrone: [[]], buildStake: [[1], [2]],
     },
   },
+  loomProps: {
+    pieces: {
+      buildRootPillar: [[1], [2], [3]], buildWoundPillar: [[1], [2], [1, 9], [2, 7]], buildRootWall: [[1], [2], [3], [4]], buildWeb: [[1], [2], [3], [4]],
+      buildCocoon: [[1], [2], [3], [4]], buildHungBundles: [[1], [2], [3]], buildEggs: [[1], [2], [3]], buildShrooms: [[1], [2], [3], [4], [5], [6], [6, 2.6]],
+      buildFern: [[1], [2], [3]], buildLint: [[1], [2], [3], [4]], buildTempleBlocks: [[1], [2], [3]], buildIdol: [[1], [2]], buildSilkLamp: [[1], [2]],
+      buildAmber: [[1], [2], [3], [4]], buildAmberTeeth: [[1], [2], [3]], buildShell: [[1], [2]], buildReapedGrass: [[1], [2], [3]], buildStook: [[1], [2]],
+      buildScythes: [[1], [2]], buildRopePost: [[3], [6], [9]], buildAnchor: [[1], [2]], buildSkep: [[1], [2, 1.2], [3, 0.8]], buildComb: [[1], [2], [3]],
+      buildHoneyTable: [[1]], buildPaperNest: [[1], [2], [3]], buildPaperComb: [[1], [2]], buildMoonstone: [[1], [2], [3]], buildPupae: [[1], [2], [3]],
+      buildLily: [[1], [2]], buildMoult: [[1], [2, 1.4], [3, 0.7]], buildRemains: [[1], [2], [3]], buildLarderJars: [[1], [2], [3]], buildTangle: [[1], [2], [3]],
+      buildSilkArch: [[1], [2]], buildCell: [[1], [2], [3]], buildHammock: [[1], [2]], buildWheel: [[]], buildSpindles: [[1], [2], [3], [4]], buildVats: [[1], [2], [3]],
+      buildBales: [[1], [2], [3]], buildGateRoot: [[1], [2]], buildSpiderSign: [[]], buildCurtain: [[1, 12.8], [2, 12.8]], buildLoom: [[]], buildWellHead: [[]],
+      buildPrayerPost: [[1], [2], [3]], buildSilkFall: [[1], [2], [3]], buildLoomShoulder: [[1], [2], [3]],
+    },
+  },
   orreryProps: {
     pieces: {
       buildAnchor: [[]], buildArm: [[2], [3.1], [4.3]], buildAxis: [[]], buildBentRing: [[4.6, 1], [3.4, 3]], buildBollard: [[9], [6]], buildBridge: [[9], [1]], buildBrink: [[1, 9], [2, 9], [3, 9], [4, 9]],

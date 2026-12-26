@@ -4,7 +4,6 @@ import { hash3 } from '../engine/voxel.js';
 import { vnoise } from '../data/denPlans.js';
 import { LOOMDEEP, LOOMDEEP_KIT } from '../data/greatKits.js';
 import { lin, mirrored, mistSheet, pourSheet, roomLight as lit, shelvesAt } from './denCraft.js';
-import { outcrop } from './denStone.js';
 import { buildWardedDen } from './wardedDen.js';
 import * as P from './loomProps.js';
 
@@ -47,7 +46,6 @@ const MOOD_LOOM = lit(0x1e0e36, 0x080312, 0xe8d8fc, 0x7a58ac, 0xffe8c0, { near: 
 /* ------------------------------------------------------------ what stands where ------------------------------------------------------------ */
 
 const many = (n, make) => Array.from({ length: n }, (_, k) => make(k + 1));
-const rockAt = (x, y, z, seed, t = 0.5) => [0x2e2840, 0x3a3350, 0x4a4264, 0x5c547a][Math.max(0, Math.min(3, Math.floor(vnoise((x + z) * 0.2, y * 0.3, seed) * 2.4 + t * 1.6)))];
 /** Every model of the deep, each made the first time something asks for it. */
 const RECIPES = {
   root: () => many(3, (s) => P.buildRootPillar(s)), wound: () => many(2, (s) => P.buildWoundPillar(s)), wallroot: () => many(4, (s) => P.buildRootWall(s)), web: () => many(4, (s) => P.buildWeb(s)), cocoon: () => many(4, (s) => P.buildCocoon(s)), hung: () => many(3, P.buildHungBundles), fall: () => many(3, P.buildSilkFall),
@@ -56,7 +54,7 @@ const RECIPES = {
   anchor: () => many(2, (s) => P.buildAnchor(s)), skep: () => [P.buildSkep(1), P.buildSkep(2, 1.2), P.buildSkep(3, 0.8)], comb: () => many(3, (s) => P.buildComb(s)), table: () => [P.buildHoneyTable(1)], nest: () => many(3, (s) => P.buildPaperNest(s)), paper: () => many(2, P.buildPaperComb),
   moon: () => many(3, (s) => P.buildMoonstone(s)), pupae: () => many(3, P.buildPupae), lily: () => many(2, P.buildLily), moult: () => [P.buildMoult(1), P.buildMoult(2, 1.4), P.buildMoult(3, 0.7)], bones: () => many(3, P.buildRemains), jars: () => many(3, P.buildLarderJars),
   tangle: () => many(3, (s) => P.buildTangle(s)), arch: () => many(2, P.buildSilkArch), cell: () => many(3, P.buildCell), hammock: () => many(2, P.buildHammock), wheel: () => [P.buildWheel()], spindle: () => many(4, P.buildSpindles), vats: () => many(3, P.buildVats), bales: () => many(3, P.buildBales),
-  gate: () => many(2, P.buildGateRoot), sign: () => [P.buildSpiderSign()], rock: () => many(3, (s) => outcrop(s, { rock: rockAt, glow: 0x7a4ac0, glowHi: 0xc8a8ff, cover: 0x46406a })),
+  gate: () => many(2, P.buildGateRoot), sign: () => [P.buildSpiderSign()], rock: () => many(3, P.buildLoomShoulder),
 };
 const made = {};
 const M = new Proxy({}, { get: (_, key) => (made[key] ||= RECIPES[key]()) });
@@ -339,17 +337,29 @@ const FLOORS = {
   span: [TILE.SAND, C.silk, C.silk2], apiary: [TILE.SAND, C.wax, C.wax2], combs: [TILE.SAND, C.paper, C.paper2], grotto: [TILE.STONE, C.blue, C.blue2], moults: [TILE.SAND, C.rock3, C.silk], larder: [TILE.STONE, C.dark, C.rock2], tangle: [TILE.DIRT, C.vine, C.mould],
   cloister: [TILE.SAND, C.tile, C.jade], cells: [TILE.SAND, C.tile, C.silk], spindles: [TILE.SAND, C.tile, C.cloth], loom: [TILE.SAND, C.cloth, C.tile], way: [TILE.DIRT, C.rock2, C.rock3],
 };
+/** A drop of the deep itself: one of its hollows, less the island and the ropes over it. */
+const dropAt = (x, z) => V.hollows.some(([kind, hx, hz, r]) => kind === 5 && Math.hypot(x - hx, z - hz) < r) && !V.islands.some(([ix, iz, r]) => Math.hypot(x - ix, z - iz) < r)
+  && !V.bridges.some(([hw, ...line]) => line.some(([bx, bz], k) => {
+    if (!k) return false;
+    const [ax, az] = line[k - 1];
+    const t = clamp01(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2));
+    return Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t) < hw;
+  }));
 function paint({ x, z, open, foot, wet, hedge, kind, up, n, patch }) {
   if (wet === 5) return { tile: TILE.OBSIDIAN, rgb: C.black, gain: 0 };
   if (wet) return { tile: TILE.GRAVEL, rgb: wet === 2 ? C.bed : C.pool, gain: 0.7 };
-  if (hedge) return { tile: TILE.SAND, rgb: mix3(C.silk, C.silk2, n), gain: 1.1 };
+  if (hedge) return { tile: TILE.ASH, rgb: mix3(C.silk, C.silk2, n), gain: 1.1 };
   if (!open) {
     const rgb = mix3([C.rock, C.rock2, C.rock3][Math.floor(vnoise(x * 0.11, z * 0.11, 82) * 2.99)], C.silk, clamp01(patch * 2 - 1.1) * (up < 4 ? 0.8 : 0.4));
     return { tile: n > 0.5 ? TILE.DARK_STONE : TILE.STONE, rgb: rgb.map((c) => c * (0.88 + n * 0.12)), gain: 1.25 };
   }
-  const [tile, a, b] = FLOORS[kind];
+  const [ground, a, b] = FLOORS[kind];
   let rgb = mix3(a, b, clamp01(patch * 1.8 - 0.4));
   if (foot) rgb = mix3(rgb, C.silk, 0.4);
+  // The rock goes down in columns under the brink of a drop, out of the light.
+  const brink = [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([dx, dz]) => dropAt(x + 0.5 + dx, z + 0.5 + dz));
+  if (brink) rgb = rgb.map((c) => c * 0.4);
+  const tile = brink ? TILE.ASH : ground;
   return { tile, rgb: rgb.map((c) => c * (0.88 + n * 0.12)), gain: 1.3 };
 }
 
@@ -359,16 +369,28 @@ const far = (id) => {
 };
 const HEAD = `
   float box(vec2 p, vec2 c, vec2 h){ return max(abs(p.x - c.x) - h.x, abs(p.y - c.y) - h.y); }
-  // A spider's web about nothing: n rays, rounds every g, each sagging between its rays.
-  float spun(vec2 v, float n, float g, float w){ float d = length(v); float a = atan(v.y, v.x) / 6.28318 * n; float k = a - floor(a + 0.5);
-    float s = d * (1.0 - 0.14 * cos(k * 3.14159)); return max(step(abs(k) * 6.28318 / n * d, w), step(abs(fract(s / g) - 0.5) * g, w)); }
-  // Webs strewn over a face, no two alike, in squares of s.
+  /** Uneven ground, light and dark running into one another. */
+  float soft(vec2 p){ return vn(p) * 0.6 + vn(p * 2.3 + 7.0) * 0.28 + vn(p * 5.1 + 3.0) * 0.12; }
+  float among(float lo, float hi, float x){ return smoothstep(lo, hi, x); }
+  // A spider's web about nothing: n rays, rounds every g, each hanging in toward the middle between its rays.
+  float spun(vec2 v, float n, float g, float w){ float d = length(v); float a = atan(v.y, v.x) / 6.28318 * n; float k = abs(a - floor(a + 0.5)); float u = k * 2.0;
+    float s = d / (1.0 - 0.17 * u * (2.0 - u)); return max(step(k * 6.28318 / n * d, w), step(abs(fract(s / g) - 0.5) * g, w * 0.7) * step(g * 0.5, d)); }
+  // Webs strewn over a face, no two alike, in squares of s; each has lost a piece.
   float webs(vec2 p, float s, float most){ vec2 c = floor(p / s); float id = h21(c + 0.7); if (id > most) return 0.0;
-    vec2 v = p - (c + 0.5 + (vec2(h21(c + 3.0), h21(c + 7.0)) - 0.5) * 0.3) * s; float r = s * (0.3 + id / most * 0.18);
-    return step(length(v), r) * step(0.24, vn(p * 1.3 + id * 9.0)) * spun(v, 9.0 + floor(h21(c + 5.0) * 6.0), 0.44, 0.05); }
-  // The weavers' band: hems, lozenges and what lies between them. v runs 0 to 1 across it.
-  vec3 weave(float u, float v){ float e = abs(v - 0.5); float d = abs(fract(u) - 0.5) * 2.0 + e * 1.5;
-    return e > 0.42 ? vec3(0.62, 0.4, 0.08) : d < 0.36 ? vec3(0.8, 0.52, 0.12) : d < 0.58 ? vec3(0.42, 0.34, 0.6) : d < 1.0 ? vec3(0.13, 0.035, 0.24) : vec3(0.03, 0.17, 0.13); }
+    vec2 v = p - (c + 0.5 + (vec2(h21(c + 3.0), h21(c + 7.0)) - 0.5) * 0.3) * s; float r = s * (0.28 + id / most * 0.18); float turn = h21(c + 9.0) * 6.28318;
+    v = vec2(v.x * cos(turn) - v.y * sin(turn), v.x * sin(turn) + v.y * cos(turn));
+    return smoothstep(r, r * 0.86, length(v)) * among(0.26, 0.4, vn(p * 0.9 + id * 9.0)) * spun(v, 11.0 + floor(h21(c + 5.0) * 5.0), 0.3, 0.017); }
+  // Single threads lying as they fell, s to the metre.
+  float strands(vec2 p, float s){ vec2 q = p + (vec2(vn(p * 0.4), vn(p * 0.4 + 9.0)) - 0.5) * 2.6; float w = 0.011 * s;
+    float a = step(abs(fract((q.x * 0.9 + q.y * 0.4) * s) - 0.5), w) * among(0.5, 0.64, vn(q * 0.6 + 3.0)); float b = step(abs(fract((q.y * 0.9 - q.x * 0.3) * s * 0.8) - 0.5), w * 0.8) * among(0.54, 0.68, vn(q * 0.6 + 17.0));
+    return max(a, b); }
+  // Points of light, s squares to the metre, one in so many of them lit; each breathes in its own time.
+  float spores(vec2 p, float s, float most){ vec2 q = p * s; vec2 c = floor(q); float id = h21(c); if (id > most) return 0.0;
+    float d = length(fract(q) - 0.5 - (vec2(h21(c + 3.0), h21(c + 7.0)) - 0.5) * 0.5); return (smoothstep(0.13, 0.05, d) + 0.3 * smoothstep(0.26, 0.0, d)) * (0.55 + 0.45 * sin(uTime * 1.1 + h21(c + 5.0) * 40.0)); }
+  // The weavers' band: hems, lozenges in their rings, teeth between them, all of it ribbed. v runs 0 to 1 across it.
+  vec3 weave(float u, float v){ float e = abs(v - 0.5); float f = abs(fract(u) - 0.5) * 2.0; float d = f + e * 1.5; float t = (1.0 - f) * 0.9 + (0.41 - e) * 2.0;
+    vec3 c = e > 0.46 ? vec3(0.2, 0.05, 0.3) : e > 0.41 ? vec3(0.62, 0.4, 0.08) : d < 0.14 ? vec3(0.13, 0.035, 0.24) : d < 0.38 ? vec3(0.8, 0.52, 0.12) : d < 0.46 ? vec3(0.13, 0.035, 0.24) : d < 0.6 ? vec3(0.42, 0.34, 0.6) : t < 0.34 ? vec3(0.62, 0.4, 0.08) : d > 1.06 ? vec3(0.03, 0.17, 0.13) : vec3(0.13, 0.035, 0.24);
+    return c * (0.84 + 0.16 * step(0.5, fract(v * 14.0))); }
   // Six-sided cells: how near the wall of one, and which it is.
   vec2 cells(vec2 p, float s){ vec2 r = vec2(1.0, 1.732) * s; vec2 h = r * 0.5; vec2 a = mod(p, r) - h; vec2 b = mod(p - h, r) - h; vec2 g = dot(a, a) < dot(b, b) ? a : b; vec2 id = p - g;
     vec2 q = abs(g); return vec2(max(q.x, q.x * 0.5 + q.y * 0.866) / (s * 0.5), h21(floor(id * 4.0 + 0.5))); }`;
@@ -381,69 +403,97 @@ const SKIN = `
   if (kind > 0.5 && kind < 1.5) {
     float below = smoothstep(0.0, -9.0, p.y);
     if (maze < 1.0) {
-      // Silk walls: sheet over sheet, and shapes in it.
-      float run = vn(vec2(p.x * 2.6 + sin(p.y * 1.3) * 0.5, p.y * 0.5)); dark = 0.26 * step(run, 0.42) + 0.2 * step(vn(p * 0.8), 0.4);
-      float w = webs(p + vec2(0.0, 0.8), 3.0, 0.8); dark = max(dark, 0.4 * w); col += thread * w; vec2 c = vec2(floor(p.x / 5.0), 0.0); vec2 v = vec2(fract(p.x / 5.0) - 0.5, (p.y - 1.3) / 5.0);
-      if (h21(c + 2.0) > 0.7 && length(v * vec2(2.4, 1.0)) < 0.19) dark = max(dark, 0.55 * step(0.3, vn(p * vec2(1.0, 5.0))));
+      // Silk walls: sheet over sheet drawn round them on the slant, and what has been put by behind it.
+      float lie = p.y * 0.9 + p.x * 0.1 + sin(p.x * 0.55) * 0.3 + (vn(p * 0.45) - 0.5) * 1.5; float f = fract(lie);
+      dark = 0.3 * smoothstep(0.2, 0.0, f) + 0.08 * soft(p * vec2(0.6, 1.6)) + 0.1 * step(abs(fract(lie * 6.0 + vn(p * 1.4)) - 0.5), 0.07); col += thread * (0.4 * smoothstep(0.7, 1.0, f) + 0.2);
+      float hung = floor(p.x / 5.0); vec2 v = vec2(fract(p.x / 5.0) - 0.5, (p.y - 1.35) / 5.0); float body = length(v * vec2(2.5 + v.y * 2.0, 1.0));
+      if (h21(vec2(hung, 2.0)) > 0.6) { float in_ = smoothstep(0.21, 0.15, body); dark = max(dark, in_ * (0.42 + 0.16 * step(0.5, fract(p.y * 3.2 + p.x * 0.9 + vn(p) * 0.6)))); }
+      float w = webs(p + vec2(0.0, 0.8), 3.0, 0.6); dark = max(dark, 0.3 * w); col += thread * w * 1.3 + thread * strands(p, 1.1) * 0.8;
+      float hem = smoothstep(0.5, 0.0, p.y); dark = max(dark, 0.3 * hem);
     } else {
-      float bed = p.y + (vn(p * 0.3) - 0.5) * 2.4; dark = max(0.44 * step(abs(fract(bed / 1.5) - 0.5), 0.045), 0.3 * step(0.6, vn(vec2(p.x * 0.5, bed * 1.2))));
+      float bed = p.y + (vn(p * 0.3) - 0.5) * 2.4; float f = fract(bed / 1.5); dark = 0.4 * smoothstep(0.07, 0.0, abs(f - 0.5)) + 0.24 * among(0.42, 0.8, soft(vec2(p.x * 0.4, bed * 1.1)));
       if (min(waxen, paper) < 3.0 && p.y > 0.4) {
-        vec2 h = cells(p, waxen < paper ? 0.52 : 0.4); float on = smoothstep(0.42, 0.56, vn(p * 0.24 + 5.0));
-        if (on > 0.5) { dark = h.x > 0.8 ? 0.1 : 0.7; vec3 full = waxen < paper ? vec3(0.62, 0.3, 0.03) : vec3(0.2, 0.17, 0.1); col += h.x > 0.8 ? full * 0.3 * (0.4 + heat) : full * step(0.55, h.y) * (0.6 + 0.4 * sin(uTime * 0.6 + h.y * 30.0)); }
-      } else if (amber < 3.0) { float v = abs(vn(p * 0.34 + 2.0) - 0.5); dark = max(dark, step(v, 0.05) * 0.9); col += mix(vec3(0.5, 0.17, 0.01), vec3(1.0, 0.5, 0.08), vn(p * 1.4)) * step(v, 0.034) * (0.6 + 0.25 * sin(uTime * 0.5 + p.x)); }
-      else if (moon < 3.0) { float g = step(0.93, h21(floor(p * 3.4))); col += vec3(0.2, 0.36, 0.7) * g * (0.5 + 0.5 * sin(uTime * 1.4 + h21(floor(p * 3.4) + 4.0) * 40.0)); }
-      if (min(sister, loom) < 2.0 && p.y > 1.7 && p.y < 5.6) {
-        // Hung with their own work, band over band, and worn through.
-        float hang = step(0.34, vn(vec2(floor(p.x / 3.4) * 7.1, 3.0))) * step(abs(fract(p.x / 3.4) - 0.5), 0.44) * step(1.7 + vn(vec2(p.x * 2.0, 1.0)) * 1.1, p.y);
-        if (hang > 0.5) { dark = 0.96; float b = fract(p.y / 0.98); col = weave(p.x / 0.98 + floor(p.y / 0.98) * 0.5, b) * (0.24 + heat * 0.5) * (0.75 + 0.25 * step(0.5, fract(p.x * 5.0))); }
+        // Comb grown over the rock, the walls of its cells catching what light there is.
+        vec2 h = cells(p, waxen < paper ? 0.52 : 0.4); float on = among(0.42, 0.54, vn(p * 0.24 + 5.0)); float pit = smoothstep(0.84, 0.68, h.x); vec3 full = waxen < paper ? vec3(0.62, 0.3, 0.03) : vec3(0.2, 0.17, 0.1);
+        dark = mix(dark, mix(0.12, 0.74, pit), on); col += on * mix(full * 0.34 * (0.4 + heat), full * step(0.6, h.y) * (0.5 + 0.3 * smoothstep(0.6, 0.0, h.x) + 0.14 * sin(uTime * 0.6 + h.y * 30.0)), pit);
+      } else if (amber < 3.0) { float v = abs(vn(p * 0.34 + 2.0) - 0.5) / (0.6 + vn(p * 0.8) * 0.9); dark = max(dark, 0.8 * smoothstep(0.052, 0.03, v)); col += mix(vec3(0.5, 0.17, 0.01), vec3(1.0, 0.5, 0.08), smoothstep(0.03, 0.0, v)) * smoothstep(0.036, 0.018, v) * (0.6 + 0.2 * sin(uTime * 0.5 + p.x)); }
+      else if (moon < 3.0) { col += vec3(0.2, 0.36, 0.7) * spores(p, 1.6, 0.16) + vec3(0.04, 0.08, 0.18) * web(p * 0.6, uTime * 0.4) * smoothstep(4.5, 0.0, p.y); }
+      if (min(sister, loom) < 2.0 && p.y > 1.4 && p.y < 5.6) {
+        // Hung with their own work, band over band, in folds and frayed at the foot.
+        float panel = floor(p.x / 3.4); float x = fract(p.x / 3.4) - 0.5; float fray = 1.7 + vn(vec2(panel, 1.0)) * 1.1 - 0.3 * step(0.4, fract(p.x * 6.0)) * vn(vec2(floor(p.x * 6.0), 4.0));
+        float hang = step(0.34, h21(vec2(panel * 7.1, 3.0))) * step(abs(x), 0.44) * step(fray, p.y); float fold = 0.72 + 0.28 * sin(p.x * 5.6 + sin(p.y * 0.7));
+        dark = mix(dark, 0.96, hang); col = mix(col, weave(p.x / 0.98 + floor(p.y / 0.98) * 0.5, fract(p.y / 0.98)) * (0.24 + heat * 0.5) * fold, hang);
       }
-      float w = webs(p + vec2(1.0, 0.4), 4.2, 0.46); dark = max(dark, 0.3 * w); col += thread * w * 0.8;
-      float drape = step(0.62, vn(vec2(p.x * 1.9, p.y * 0.12 + 3.0))) * step(0.5, vn(vec2(p.x * 7.0, p.y * 0.4))) * smoothstep(0.4, 2.2, p.y); dark = max(dark, 0.22 * drape); col += thread * drape * 0.5;
-      float foot = smoothstep(1.2, 0.0, p.y + vn(vec2(p.x * 0.7, 2.0)) * 0.8) * step(0.0, p.y); col += thread * foot * (0.3 + 0.5 * step(0.5, vn(p * 4.0)));
+      float w = webs(p + vec2(1.0, 0.4), 4.2, 0.46); dark = max(dark, 0.2 * w); col += thread * w;
+      // Old silk hanging down it, and heaped along its foot.
+      float drape = among(0.52, 0.74, vn(vec2(p.x * 1.4, p.y * 0.1 + 3.0))) * among(0.3, 0.7, vn(vec2(p.x * 9.0, p.y * 0.3))) * smoothstep(0.2, 2.6, p.y); dark = max(dark, 0.14 * drape); col += thread * drape * 0.5;
+      float foot = smoothstep(1.1, 0.1, p.y + vn(vec2(p.x * 0.7, 2.0)) * 0.9) * step(0.0, p.y); col += thread * foot * (0.3 + 0.4 * soft(p * vec2(1.0, 2.4)));
+      if (p.y < 0.0) col += thread * among(0.5, 0.8, vn(vec2(p.x * 2.6, p.y * 0.14))) * smoothstep(-4.5, 0.0, p.y) * 0.9;
     }
     dark = mix(dark, 1.0, below); col *= 1.0 - below;
   } else if (kind > 1.5) {
     if (maze < 0.5) {
       // The top of a silk wall: threads laid along and across it, thick as felt.
-      vec2 q = L + vec2(vn(L * 0.7), vn(L * 0.7 + 9.0)) * 0.8; float t = step(0.62, vn(q * vec2(9.0, 0.8))) + step(0.64, vn(q * vec2(0.8, 9.0) + 4.0)); dark = 0.24 * step(vn(q * vec2(7.0, 0.9) + 2.0), 0.36); col += thread * t * 0.55;
-    } else dark = 0.3 * step(0.62, vn(L * 1.1)) + 0.2 * step(0.6, vn(L * 4.0));
-    float w = webs(L, maze < 0.5 ? 3.4 : 4.6, maze < 0.5 ? 0.6 : 0.4); dark = max(dark, 0.3 * w); col += thread * w * 0.8;
+      vec2 q = L + vec2(vn(L * 0.7), vn(L * 0.7 + 9.0)) * 0.8; float t = among(0.5, 0.8, vn(q * vec2(9.0, 0.8))) + among(0.52, 0.8, vn(q * vec2(0.8, 9.0) + 4.0)); dark = 0.26 * among(0.44, 0.76, soft(q * 0.8)); col += thread * (t * 0.5 + strands(L, 1.2) * 0.5);
+    } else dark = 0.34 * among(0.4, 0.76, soft(L * 0.7));
+    float w = webs(L, maze < 0.5 ? 3.4 : 4.6, maze < 0.5 ? 0.5 : 0.4); dark = max(dark, 0.2 * w); col += thread * w;
   } else {
-    float wear = vn(L * 0.32); float earthy = min(min(${far('rootway')}, ${far('sporebed')}), min(${far('reapinghall')}, moon)); float spill = min(${far('larder')}, ${far('moulthall')});
+    float wear = vn(L * 0.32); float ground = min(min(loom, waxen), min(sister, min(amber, span))) < 1.0 ? soft(L * 0.5) : 0.0; float earthy = min(min(${far('rootway')}, ${far('sporebed')}), min(${far('reapinghall')}, moon)); float spill = min(${far('larder')}, ${far('moulthall')});
     if (loom < 1.0) {
       // The rug before the Loom: rounds of her bands about the sign, and the threads she feels everyone's feet through.
       vec2 v = L - vec2(${(RING.x - V.ox).toFixed(1)}, ${(RING.z - V.oz).toFixed(1)}); float r = length(v); float a = atan(v.x, -v.y);
-      dark = 0.3 * step(0.55, h21(floor(L / 1.4))) + 0.3 * step(0.46, max(abs(fract(L.x / 1.4) - 0.5), abs(fract(L.y / 1.4) - 0.5)));
-      float b = floor(r / 2.7); float f = fract(r / 2.7); float worn = step(0.24, vn(L * 0.5 + 8.0));
-      if (r < 21.6 && r > 5.4 && worn > 0.5) { dark = 0.97; float turns = floor((b + 0.5) * 2.7 * 6.28318 / 2.2 + 0.5);
-        col = (mod(b, 2.0) < 0.5 ? weave(a / 6.28318 * turns, f) : mix(vec3(0.1, 0.03, 0.19), vec3(0.17, 0.06, 0.3), step(0.5, fract(a / 6.28318 * turns * 3.0 + r)))) * (0.42 + heat * 0.7) * (0.8 + 0.2 * step(0.5, fract(r * 5.0))); }
-      float w = spun(v, 16.0, 2.7, 0.07); float beat = smoothstep(0.86, 1.0, sin(r * 0.42 - uTime * 1.7)); 
-      if (r < 24.0 && w > 0.5) { dark = max(dark, 0.6); col += mix(vec3(0.24, 0.17, 0.42), vec3(1.0, 0.74, 0.34), beat) * (0.3 + beat * 0.8); }
-      if (r < 5.2) { dark = 0.96; col = vec3(0.05, 0.012, 0.1); vec2 q = vec2(abs(v.x), v.y); float body = min(length((q - vec2(0.0, 1.0)) * vec2(1.0, 0.76)) - 1.1, length(q + vec2(0.0, 0.9)) - 0.72);
-        float leg = 9.0; for (int i = 0; i < 4; i++) { float t = -0.95 + float(i) * 0.62; vec2 e = vec2(cos(t), sin(t)); vec2 k = vec2(2.5, 0.2) * vec2(e.x, 1.0) + vec2(0.0, e.y * 1.7); vec2 pa = q - vec2(0.3, -0.3); vec2 ba = k - vec2(0.3, -0.3); leg = min(leg, length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)));
-          vec2 m = vec2(e.x * 3.7 + 0.4, e.y * 3.9); pa = q - k; ba = m - k; leg = min(leg, length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0))); }
-        if (min(body, leg - 0.17) < 0.0 || abs(r - 4.9) < 0.14) col = vec3(0.95, 0.62, 0.2) * (0.5 + 0.35 * sin(uTime * 0.8)); }
+      vec2 g = abs(fract(L / 1.4) - 0.5); dark = 0.2 * h21(floor(L / 1.4)) + 0.12 * ground + 0.34 * step(0.474, max(g.x, g.y));
+      float b = floor(r / 2.7); float f = fract(r / 2.7); float worn = among(0.2, 0.25, vn(L * 0.5 + 8.0) * 0.8 + vn(L * 3.0) * 0.2) * step(r, 21.6);
+      if (r > 5.4) { float turns = floor((b + 0.5) * 2.7 * 6.28318 / 2.2 + 0.5); float u = a / 6.28318 * turns;
+        vec3 plain = mix(vec3(0.1, 0.03, 0.19), vec3(0.17, 0.06, 0.3), step(0.5, fract(u * 3.0 + r))) + vec3(0.3, 0.19, 0.04) * step(abs(abs(f - 0.5) - 0.4), 0.018) + vec3(0.34, 0.22, 0.05) * step(length(vec2((fract(u * 1.5) - 0.5) * 1.5, f - 0.5)), 0.075);
+        vec3 rug = (mod(b, 2.0) < 0.5 ? weave(u, f) : plain) * (0.42 + heat * 0.7) * (0.86 + 0.14 * step(0.5, fract(r * 7.0))) * (0.8 + 0.3 * wear); dark = mix(dark, 0.97, worn); col = mix(col, rug, worn); }
+      float w = spun(v, 16.0, 2.7, 0.045); float beat = smoothstep(0.86, 1.0, sin(r * 0.42 - uTime * 1.7));
+      float felt = w * step(r, 24.0); dark = max(dark, 0.6 * felt); col += mix(vec3(0.24, 0.17, 0.42), vec3(1.0, 0.74, 0.34), beat) * (0.3 + beat * 0.8) * felt;
+      if (r < 5.4) { dark = 0.96; vec2 q = vec2(abs(v.x), v.y); float back = length((q - vec2(0.0, 1.05)) * vec2(1.0, 0.76)); float head = length(q + vec2(0.0, 0.85)); float body = min(back - 1.1, head - 0.66);
+        float leg = 9.0; for (int i = 0; i < 4; i++) { float t = -0.95 + float(i) * 0.62; vec2 e = vec2(cos(t), sin(t)); vec2 k = vec2(2.5, 0.2) * vec2(e.x, 1.0) + vec2(0.0, e.y * 1.7); vec2 pa = q - vec2(0.3, -0.3); vec2 ba = k - vec2(0.3, -0.3); float n = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); leg = min(leg, length(pa - ba * n) - 0.17 + n * 0.04);
+          vec2 m = vec2(e.x * 3.7 + 0.4, e.y * 3.9); pa = q - k; ba = m - k; n = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); leg = min(leg, length(pa - ba * n) - 0.14 + n * 0.1); leg = min(leg, length(q - k) - 0.2); }
+        // Worked in gold on a dark ground, the thread of it running one way on her back and another down her legs.
+        vec3 gold = vec3(0.95, 0.62, 0.2) * (0.5 + 0.14 * sin(uTime * 0.8)); float line = 0.76 + 0.24 * step(0.5, fract((back < 1.1 ? back * 7.0 : head < 0.66 ? head * 7.0 : (q.x + q.y) * 6.0)));
+        col = vec3(0.05, 0.012, 0.1) * (0.8 + 0.2 * step(0.5, fract(r * 7.0))); float sd = min(body, leg); col = mix(col, vec3(0.2, 0.08, 0.32), step(sd, 0.12)); col = mix(col, gold * line, step(sd, 0.0));
+        float mark = length((q - vec2(0.0, 1.05)) * vec2(1.0, 0.7)); col = mix(col, vec3(0.62, 0.4, 0.95) * (0.7 + 0.3 * sin(uTime * 0.8)), step(mark, 0.42)); col = mix(col, vec3(0.1, 0.03, 0.19), step(abs(mark - 0.5), 0.05)); col = mix(col, gold, step(abs(r - 4.95), 0.05) + step(abs(r - 5.2), 0.09)); }
     } else if (span < 1.0) {
-      vec2 v = L - vec2(165.0, 260.0); float r = length(v); dark = 0.24 * step(0.6, vn(L * 2.0));
-      if (r < 18.4) { float w = spun(v, 20.0, 1.5, 0.08); float b = abs(r - 12.0) < 1.0 ? 1.0 : 0.0; dark = max(0.3 + 0.2 * step(vn(L * 1.2), 0.4), 0.6 * w); col += vec3(0.25, 0.22, 0.38) * w * (0.5 + heat);
-        if (b > 0.5) { dark = 0.96; col = weave(atan(v.y, v.x) / 6.28318 * 34.0, (r - 11.0) * 0.5) * (0.36 + heat * 0.6); } col += vec3(0.5, 0.4, 0.9) * w * smoothstep(0.9, 1.0, sin(r * 0.6 - uTime * 2.0)) * 0.5; }
-      else { float along = step(0.5, fract(L.x * 1.6 + L.y * 0.9)); dark = max(dark, 0.3 * along * step(way, 3.0)); col += thread * webs(L, 3.4, 0.6); }
+      // The floor of web in the middle of the drop: felted underfoot, rays and rounds on it, her band about it.
+      vec2 v = L - vec2(165.0, 260.0); float r = length(v); dark = 0.18 * among(0.36, 0.8, soft(L * 0.8)); col += thread * strands(L, 1.4) * 0.7;
+      if (r < 18.4) { float w = spun(v, 24.0, 1.1, 0.042); float b = step(abs(r - 12.0), 1.0); dark = max(0.24 + 0.24 * ground, 0.4 * w); col += vec3(0.3, 0.27, 0.44) * w * (0.5 + heat);
+        dark = mix(dark, 0.96, b); col = mix(col, weave(atan(v.y, v.x) / 6.28318 * 34.0, (r - 11.0) * 0.5) * (0.36 + heat * 0.6) * (0.8 + 0.3 * wear), b); col += vec3(0.5, 0.4, 0.9) * w * smoothstep(0.9, 1.0, sin(r * 0.6 - uTime * 2.0)) * 0.5; }
+      else { float along = among(0.4, 0.7, vn(vec2(L.x * 0.5 + L.y * 0.3, (L.y - L.x * 0.6) * 3.0))); dark = max(dark, 0.24 * along); col += thread * webs(L, 3.4, 0.6); }
+      col += thread * smoothstep(1.4, 0.0, way) * 0.4;
     } else if (waxen < 1.0) {
-      vec2 h = cells(L, 1.5); dark = h.x > 0.86 ? 0.0 : 0.3 + 0.36 * step(h.y, 0.5); col += h.x > 0.86 ? vec3(0.12, 0.07, 0.015) * (0.5 + heat) : vec3(0.72, 0.34, 0.03) * step(0.8, h.y) * (0.34 + 0.1 * sin(uTime * 0.7 + h.y * 50.0)) * smoothstep(0.9, 0.3, h.x);
+      // Comb laid for a floor: some of it empty, some capped, some full to the brim.
+      vec2 h = cells(L, 1.3); float on = among(0.26, 0.34, vn(L * 0.2 + 3.0) * 0.86 + vn(L * 2.0) * 0.14); float pit = smoothstep(0.9, 0.8, h.x); float bowl = smoothstep(0.86, 0.3, h.x); vec3 wall = vec3(0.12, 0.07, 0.015) * (0.5 + heat);
+      float shut = step(0.44, h.y) * step(h.y, 0.8); float full = step(0.8, h.y); dark = mix(0.24 * ground, pit * mix(0.62 - 0.16 * bowl, 0.2 + 0.12 * smoothstep(0.5, 0.0, h.x), shut), on);
+      col += on * mix(wall * smoothstep(0.88, 0.98, h.x), full * vec3(0.72, 0.34, 0.03) * (0.2 + 0.2 * bowl + 0.06 * sin(uTime * 0.7 + h.y * 50.0)), pit) + wall * 0.7 * shut * on * smoothstep(0.62, 0.7, h.x) * smoothstep(0.8, 0.72, h.x);
     } else if (paper < 1.0) {
-      float w = L.y * 0.6 + sin(L.x * 0.35) * 0.9 + vn(L * 0.4) * 2.0; dark = max(0.5 * step(fract(w), 0.09), 0.26 * step(0.5, fract(w * 0.5))); vec2 h = cells(L, 0.7); float on = step(0.6, vn(L * 0.2 + 4.0)); if (on > 0.5) dark = h.x > 0.8 ? 0.0 : 0.74;
+      // Paper, leaf over leaf, each leaf's edge standing off the one below; cells where it has been built on.
+      float w = L.y * 0.6 + sin(L.x * 0.35) * 0.9 + vn(L * 0.4) * 2.0 + vn(L * 2.2) * 0.12; float f = fract(w); dark = 0.42 * smoothstep(0.2, 0.0, f) * smoothstep(0.0, max(fwidth(w), 0.0001) * 1.6, f) + 0.1 * h21(vec2(floor(w), 1.0)) + 0.14 * among(0.4, 0.8, vn(vec2(w * 7.0, L.x * 0.4))); col += vec3(0.05, 0.045, 0.035) * smoothstep(0.9, 1.0, f) * (0.5 + heat);
+      vec2 h = cells(L, 0.7); float on = among(0.6, 0.66, vn(L * 0.2 + 4.0) * 0.88 + vn(L * 1.6) * 0.12); dark = mix(dark, 0.08 + 0.68 * smoothstep(0.86, 0.72, h.x) - 0.14 * step(0.7, h.y), on); col += on * vec3(0.3, 0.2, 0.06) * step(0.93, h.y) * smoothstep(0.7, 0.2, h.x);
     } else if (amber < 1.0) {
-      float v = abs(vn(L * 0.26 + 6.0) - 0.5); dark = max(0.34 * step(0.6, vn(L * 0.9)), 0.95 * step(v, 0.036)); col += mix(vec3(0.6, 0.2, 0.01), vec3(1.0, 0.56, 0.1), vn(L * 1.2 + uTime * 0.1)) * step(v, 0.025) * 0.75;
+      // Resin that ran in the cracks and set, thick here and thin there.
+      float v = abs(vn(L * 0.26 + 6.0) - 0.5) / (0.5 + vn(L * 0.7 + 3.0) * 1.1); dark = max(0.28 * among(0.4, 0.76, ground), 0.8 * smoothstep(0.04, 0.024, v)); col += mix(vec3(0.6, 0.2, 0.01), vec3(1.0, 0.56, 0.1), smoothstep(0.024, 0.0, v) * (0.5 + 0.5 * vn(L * 1.2 + uTime * 0.1))) * smoothstep(0.028, 0.014, v) * 0.75 + vec3(0.12, 0.04, 0.0) * smoothstep(0.12, 0.02, v);
+      float drip = spores(L, 0.7, 0.2); col += vec3(0.5, 0.2, 0.02) * drip * 0.4;
     } else if (sister < 1.0) {
-      vec2 g = abs(fract(L / 2.4) - 0.5); float lz = g.x + g.y; vec2 c = floor(L / 2.4); dark = max(0.5 * step(0.475, max(g.x, g.y)), 0.44 * step(lz, 0.3) * step(0.3, h21(c))); col += vec3(0.02, 0.09, 0.07) * step(abs(lz - 0.34), 0.03) * (0.6 + heat);
-      vec2 v = L - vec2(165.0, 108.0); float r = length(v); if (r < 9.0 && wear < 0.8) { dark = 0.96; col = (r > 7.0 ? weave(atan(v.y, v.x) / 6.28318 * 22.0, (r - 7.0) * 0.5) : r > 4.6 ? vec3(0.1, 0.03, 0.19) : weave(r * 0.7 + 0.2, fract(atan(v.y, v.x) / 6.28318 * 12.0))) * (0.38 + heat * 0.66); }
-      float w = webs(L + 1.3, 4.0, 0.3); dark = max(dark, 0.4 * w); col += thread * w;
+      vec2 g = abs(fract(L / 2.4) - 0.5); float lz = g.x + g.y; vec2 c = floor(L / 2.4); dark = max(0.4 * step(0.486, max(g.x, g.y)), 0.4 * step(lz, 0.27) * step(0.3, h21(c))) + 0.16 * among(0.44, 0.8, ground) + 0.06 * h21(c + 4.0); col += vec3(0.02, 0.09, 0.07) * step(abs(lz - 0.32), 0.018) * (0.6 + heat) + vec3(0.12, 0.08, 0.02) * step(lz, 0.07) * step(0.3, h21(c)) * (0.5 + heat);
+      vec2 v = L - vec2(165.0, 108.0); float r = length(v); float on = step(r, 9.0) * among(0.78, 0.72, wear * 0.9 + vn(L * 3.0) * 0.1); float a = atan(v.y, v.x) / 6.28318;
+      if (r < 9.0) { vec3 rug = r > 7.0 ? weave(a * 22.0, (r - 7.0) * 0.5) : r > 4.6 ? vec3(0.1, 0.03, 0.19) + vec3(0.3, 0.19, 0.04) * (step(abs(r - 5.8), 0.03) + step(length(vec2((fract(a * 24.0) - 0.5) * 1.5, r - 5.8)), 0.17)) : weave(r * 0.7 + 0.2, fract(a * 12.0)); dark = mix(dark, 0.96, on); col = mix(col, rug * (0.38 + heat * 0.66) * (0.86 + 0.14 * step(0.5, fract(r * 7.0))), on); }
+      float w = webs(L + 1.3, 4.0, 0.3); dark = max(dark, 0.2 * w); col += thread * w;
     } else if (earthy < 1.0) {
-      dark = 0.3 * step(0.62, vn(L * 1.7)) + 0.24 * step(0.62, vn(L * 5.0)); float s = step(0.955, h21(floor(L * 4.0))); col += (moon < 1.0 ? vec3(0.24, 0.4, 0.8) : vec3(0.1, 0.4, 0.36)) * s * (0.4 + 0.4 * sin(uTime + h21(floor(L * 4.0) + 2.0) * 30.0));
-      float r = abs(vn(L * 0.3 + 20.0) - 0.5); dark = max(dark, 0.4 * step(r, 0.03)); col += thread * webs(L, 5.0, 0.3) * 0.7;
+      // Loam, or the Grotto's blue stone: damp in its hollows, roots under it, and here and there something that shines.
+      float damp = soft(L * 0.75); dark = 0.36 * among(0.42, 0.78, damp) + 0.08 * vn(L * 7.0); col += (moon < 1.0 ? vec3(0.2, 0.36, 0.8) : vec3(0.08, 0.4, 0.34)) * spores(L, 1.7, 0.1);
+      float r = abs(vn(L * 0.3 + 20.0) - 0.5) / (0.6 + vn(L * 0.6) * 0.8); if (moon > 1.0) { dark = max(dark, 0.5 * smoothstep(0.036, 0.02, r)); col += vec3(0.05, 0.036, 0.024) * smoothstep(0.014, 0.0, r) * (0.5 + heat); } else col += vec3(0.05, 0.1, 0.22) * web(L * 0.6, uTime * 0.4) * 0.6;
+      col += thread * (webs(L, 5.0, 0.3) + strands(L, 0.6) * 0.5) * 0.7;
     } else {
-      float w = webs(L, maze < 0.5 ? 3.0 : 4.0, 0.66); dark = max((maze < 0.5 ? 0.42 : 0.0) + 0.2 * step(0.6, vn(L * 2.2)) + 0.14 * step(0.6, vn(L * 6.0)), 0.36 * w); col += thread * w * (maze < 0.5 ? 1.3 : 1.0);
-      float lie = vn(L * 0.4 + 40.0); if (spill < 0.0 && lie > 0.7) { dark = max(dark, 0.7); col += vec3(0.34, 0.15, 0.02) * (0.4 + 0.6 * web(L * 0.7, uTime * 0.5)) * (0.5 + heat); }
+      // Silk trodden into the floor, threads on it, a web wherever nobody has walked.
+      float w = webs(L, maze < 0.5 ? 3.0 : 4.0, 0.5); dark = max((maze < 0.5 ? 0.3 : 0.0) + 0.17 * among(0.36, 0.8, soft(L * 0.8)), 0.2 * w); col += thread * (w * (maze < 0.5 ? 1.4 : 1.1) + strands(L, 1.1) * 0.7);
+      if (spill < 0.0) {
+        // What has run out of the jars and the husks, a skin on it and its edge drying.
+        float lie = vn(L * 0.4 + 40.0) * 0.94 + vn(L * 1.9) * 0.06; float wet = among(0.655, 0.685, lie); dark = mix(dark, 0.72, wet);
+        col = mix(col, vec3(0.34, 0.15, 0.02) * (0.3 + 0.6 * web(L * 0.7, uTime * 0.5)) * (0.5 + heat), wet) + vec3(0.3, 0.16, 0.04) * wet * smoothstep(0.71, 0.685, lie) * (0.3 + heat * 0.6);
+      }
     }
   }
 `;

@@ -60,6 +60,10 @@ the dens. Branch `claude/gifted-ptolemy-eb2tua`. Not released yet.
   veined marble, a gold-leaf sun, tiles, boards, carpets worn through as threads. Layout, colliders and lights are untouched. The entrance draws
   316,334 triangles where it drew 402,007. Its floor shader took a quarter to a half longer per frame on the software renderer: to be
   looked at on a weak graphics card.
+- **Loomdeep** (49 cards): 48 builders in `loomProps.js` with their shared silk, webs and bands in `loomKit.js`; 395,050 triangles over
+  one set of pieces before, 227,702 now. Root pillars, silk falls, looms, combs, skeps, idols, the nine curtains as pleated torn silk;
+  its rock comes from `buildLoomShoulder`. Floors and walls redrawn in `loomdeep.js`: sagging webs, combs, tiles, rugs with woven
+  borders. Layout, colliders, wards and lights untouched. The entrance draws 450,295 triangles where it drew 563,005. Seen with the curtains shut only.
 
 ## Checks
 
@@ -78,7 +82,8 @@ Each commit was built, smoke-checked and tested as an exact copy of what was sta
 | `53316a51` | passed | passed | 152 passed, 0 failed |
 | `e685fbed`, `e1019310` | passed | passed | 159 passed, 0 failed |
 | `af9fcc70` | passed | passed | 923 passed, 0 failed |
-| Castle Hollowmere | passed | passed | 163 passed, 0 failed |
+| `156f35a0` | passed | passed | 163 passed, 0 failed |
+| Loomdeep | passed | passed | 158 passed, 0 failed |
 
 Every piece and den was looked at beside the game as it was before this work. The Last Sheaf draws 453,467 triangles where it drew
 501,616 at the hall's door, and between 5% fewer and 7% more in four other views before the corn was thinned.
