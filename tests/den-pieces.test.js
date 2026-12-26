@@ -250,6 +250,23 @@ const DENS = {
       doorway: [['dawnthrone', 9, 9], ['hellthrone', 9, 9]],
     },
   },
+  tombProps: {
+    pieces: {
+      buildPaintedPillar: [[1, 8], [2, 8], [3, 8], [4, 11], [5, 11], [6, 8], [7, 8]], buildPilaster: [[1], [2], [3]], buildFalseDoor: [[1], [2]], buildHanging: [[1], [2], [3], [4]],
+      buildKing: [[1], [2], [3], [4]], buildJackalShrine: [[1]], buildCoffin: [[1], [2], [3], [4, false], [5, false]], buildJars: [[1], [2], [0, 2], [1, 2], [2, 2], [3, 2]], buildCouch: [[1]],
+      buildLinenFrame: [[1], [2]], buildSunBowl: [[1], [2, true]], buildObelisk: [[1, 7], [2, 10], [3, 10]], buildAmphorae: [[1], [2], [3], [4]], buildHoard: [[1, 1.5], [2, 1.3], [3, 1.8]],
+      buildScale: [[]], buildGreatScarab: [[1]], buildDrift: [[1], [2, 2.6], [3, 2.4], [4, 3]], buildSherds: [[1], [2], [3]], buildSandSpout: [[1]], buildPylon: [[1], [2]], buildWingedSun: [[]],
+      buildDoorSlab: [[8.5, 6.6], [8.9, 6.6]], buildDais: [[]], buildBuriedSphinx: [[]],
+    },
+  },
+  hellProps: {
+    pieces: {
+      buildPitOutcrop: [[1], [2], [3], [4], [5]], buildFangs: [[1], [2, 5.4, 7], [3, 3.2, 5], [5, 7.4, 7], [6, 5.4, 6], [7, 9, 7]], buildGiantRib: [[1, 10], [2, 11.5], [3, 13], [6, 11]],
+      buildSkullHeap: [[1], [2, 1.2], [3, 1.8], [4]], buildLitter: [[1], [2], [3]], buildHellBowl: [[1], [2, true]], buildPitPillar: [[1, 7], [2, 8.4]], buildHellCage: [[1], [2]], buildCell: [[1], [2]],
+      buildIronRack: [[1]], buildHellChains: [[1], [2], [3]], buildStandard: [[1], [2]], buildTrophyHorn: [[1], [2], [3], [4]], buildPyre: [[1]], buildFirefall: [[1]], buildJaw: [[1, 7], [2, 7]],
+      buildGateTusk: [[1, -1], [1]], buildGateMask: [[]], buildPitThrone: [[]], buildSealShard: [[1], [2], [3], [4], [5]], buildFangRim: [[1], [2]], buildRift: [[1]],
+    },
+  },
 };
 
 for (const [file, { pieces, loose }] of Object.entries(DENS)) {

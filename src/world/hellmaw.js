@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { TILE } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
-import { HELL, HELLMAW, PIT, PIT_THRONE, PIT_TYRANT_RING } from '../data/pitTyrant.js';
-import { lin, poolSheet, pourSheet } from './denCraft.js';
+import { HELL, HELLMAW, PIT, PIT_THRONE } from '../data/pitTyrant.js';
+import { poolSheet, pourSheet } from './denCraft.js';
+import { MASK_EYE } from './hellKit.js';
+import { buildHellLand } from './hellLand.js';
 import { buildWardedDen } from './wardedDen.js';
 import {
   buildCell, buildFangRim, buildFangs, buildFirefall, buildGateMask, buildGateTusk, buildGiantRib, buildHellBowl, buildHellCage, buildHellChains,
@@ -254,106 +255,40 @@ function walls(h, s) {
   else if (s.n > 0.4 && s.n < 0.48 && s.room(s.x, s.z, 3.4)) h.put(m.fangs[2], s.x + s.nx * 0.2, s.base - 0.1, s.z + s.nz * 0.2, s.v * 6, 0.5 + s.v * 0.4);
 }
 
-/* ------------------------------------------------------------ the stone ------------------------------------------------------------ */
+/* ------------------------------------------------------------ the jaws ------------------------------------------------------------ */
 
-const C = Object.fromEntries(Object.entries({
-  floor: 0x5c484c, pale: 0x7c6664, trod: 0x82706c, char: 0x6e6266, bone: 0x9c886e, plum: 0x58446a, seal: 0x604a4e, burnt: 0x3e2228,
-  a: 0x5c484c, b: 0x745c5c, c: 0x4c3a42, d: 0x826260,
-}).map(([k, v]) => [k, lin(v)]));
-const BEDS = [C.a, C.b, C.c, C.d];
-const mix3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
-
-/** Black rock worn smooth by hooves; bone dust in the nave, char round the pyre; the walls in torn beds. */
-function paint({ x, z, open, foot, wet, kind, up, way, n, patch }) {
-  if (wet) return { tile: TILE.BASALT, rgb: C.burnt, gain: 1 };
-  if (!open) {
-    const k = (0.8 + n * 0.12) * (1 + clamp01((up - 4) / 12) * 0.25);
-    return { tile: n > 0.5 ? TILE.DARK_STONE : TILE.STONE, rgb: BEDS[Math.floor((x * 0.4 + z * 0.8) % 4)].map((c) => c * k), gain: 1.25 };
-  }
-  let tile = TILE.DARK_STONE;
-  let rgb = mix3(C.floor, C.pale, clamp01(patch * 1.5 - 0.35));
-  if (kind === 'nave' && patch + n * 0.2 > 0.5) {
-    tile = TILE.ASH;
-    rgb = mix3(rgb, C.bone, clamp01((patch + n * 0.2 - 0.5) * 5) * 0.7);
-  } else if (kind === 'pyre') {
-    tile = TILE.ASH;
-    rgb = mix3(rgb, C.char, 0.7);
-  } else if (kind === 'reliquary') rgb = mix3(C.plum, C.floor, patch * 0.7);
-  else if (kind === 'throne') {
-    const d = Math.hypot(x + 0.5 - PIT_THRONE.x, z + 0.5 - PIT_THRONE.z);
-    rgb = mix3(C.seal, C.pale, clamp01(patch * 1.3 - 0.3));
-    if (d < 13) rgb = mix3(rgb, C.burnt, clamp01((13 - d) / 5));
-  }
-  rgb = mix3(rgb, C.trod, 0.5 * Math.max(0, 1 - way / 3));
-  if (foot) rgb = mix3(rgb, C.burnt, 0.6);
-  return { tile, rgb: rgb.map((c) => c * (0.86 + n * 0.1)), gain: 1.35 };
+/** Flat faces from [x, y, z, k] points, `k` how brightly each is lit. */
+function lit(points, idx) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(points.flatMap(([x, y, z]) => [x, y, z]), 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(points.flatMap(([, , , k]) => [k, k, k]), 3));
+  geo.setIndex(idx);
+  return geo;
 }
-
-/** Over the stone: veins with the fire going through them at every beat, courses of skulls let into the walls, and the mark in the throne's floor. */
-const SKIN = `
-  // The heart of the Pit: two beats and a rest, running out along whatever carries it.
-  float far = length(vW.xz - uSeal) * 0.05;
-  float b1 = fract(uTime * 0.42 - far);
-  float beat = 0.42 + 0.58 * max(exp(-b1 * 7.0), exp(-abs(b1 - 0.2) * 11.0) * 0.8);
-  float alive = smoothstep(0.4, 0.7, vn(vW.xz * 0.08 + 31.0) * 0.7 + vn(vW.xz * 0.28) * 0.3 + heat * 0.22);
-  if (kind > 0.5 && kind < 1.5) {
-    // Torn beds of rock, ribbed like the inside of a throat.
-    float bed = vn(vec2(p.x * 0.22, p.y * 1.5)) * 0.6 + vn(vec2(p.x * 0.9, p.y * 4.0)) * 0.4;
-    dark = 0.3 * smoothstep(0.42, 0.6, bed) + 0.34 * step(abs(fract(p.y * 0.62 + vn(vec2(p.x * 0.3, 4.0)) * 1.3) - 0.5), 0.055);
-    // A course of niches, a skull in each.
-    float shelf = step(0.5, vn(vec2(p.x * 0.075 + 3.0, 9.0)));
-    float row = floor((p.y - 0.95) / 0.95);
-    vec2 g = vec2(fract(p.x / 0.92) - 0.5, fract((p.y - 0.95) / 0.95) - 0.5) * vec2(0.92, 0.95);
-    float id = h21(vec2(floor(p.x / 0.92), row));
-    if (shelf > 0.5 && row >= 0.0 && row < 2.0 && id > 0.16) {
-      float niche = step(abs(g.x), 0.36) * step(length(vec2(g.x, max(g.y - 0.04, 0.0))), 0.36) * step(-0.38, g.y);
-      if (niche > 0.5) {
-        dark = 0.92;
-        float bowlish = step(length((g - vec2(0.0, 0.04)) * vec2(1.0, 0.95)), 0.235); float jaw = step(abs(g.x), 0.13) * step(-0.3, g.y) * step(g.y, -0.1);
-        float eyes = step(abs(abs(g.x) - 0.1), 0.05) * step(abs(g.y - 0.0), 0.05); float nose = step(abs(g.x), 0.025) * step(abs(g.y + 0.1), 0.04);
-        float gaps = step(0.5, fract(g.x * 14.0)) * step(g.y, -0.2);
-        if (max(bowlish, jaw) > 0.5) { dark = 1.0;
-          vec3 bone = vec3(0.34, 0.24, 0.16) * (0.6 + 0.5 * smoothstep(-0.3, 0.3, g.y)) * (0.45 + heat * 0.7);
-          col = max(eyes, max(nose, gaps)) > 0.5 ? (eyes > 0.5 && id > 0.72 ? vec3(1.0, 0.05, 0.07) * beat : vec3(0.02, 0.004, 0.006)) : bone; }
+/** What burns in the eyes of the mask over a gate, a finger's breadth before them. */
+const eyeShape = () => lit(
+  [-1, 1].flatMap((s) => [[...MASK_EYE.mid, 1.4], ...MASK_EYE.rim.map((p, k) => [...p, k > 3 ? 1.1 : 0.8])].map(([x, y, z, k]) => [s * (x + (x - MASK_EYE.mid[0]) * 0.05), y + (y - MASK_EYE.mid[1]) * 0.08, z + 0.03, k])),
+  [0, 7].flatMap((base) => Array.from({ length: 6 }, (_, k) => (base ? [base, base + 1 + k, base + 1 + ((k + 1) % 6)] : [base, base + 1 + ((k + 1) % 6), base + 1 + k])).flat()),
+);
+/** The split a jaw comes up by, `w` long and `d` across: torn edges burnt dark, the fire patchy between them. */
+function splitShape(w, d) {
+  const points = [];
+  const idx = [];
+  const n = 30;
+  for (let k = 0; k <= n; k++) {
+    const end = Math.min(1, k / 2.5, (n - k) / 2.5);
+    for (const [j, z] of [-0.5, -0.3, 0, 0.3, 0.5].entries()) {
+      const r = hash3(k, j, 7, 31);
+      const rim = j % 4 === 0;
+      points.push([(k / n - 0.5) * w, rim ? 0.02 : 0.03, z * d * (0.3 + 0.7 * end) * (0.82 + r * 0.36), rim ? 0.16 : (j === 2 ? 0.75 : 0.4) + r * 0.5]);
+      if (k && j) {
+        const b = (k - 1) * 5 + j;
+        idx.push(b - 1, b, b + 5, b - 1, b + 5, b + 4);
       }
     }
-    // Veins up the wall from its foot.
-    float v = abs(vn(vec2(p.x * 0.55 + vn(p * 0.9) * 1.2, p.y * 0.3)) - 0.5);
-    float vein = smoothstep(0.045, 0.0, v) * smoothstep(6.0, 0.0, p.y) * alive * beat;
-    float foot = smoothstep(0.8, 0.0, p.y) * step(0.52, vn(vec2(p.x * 1.1, 2.0)) + vn(p * 3.0) * 0.24 - p.y * 0.4) * (0.4 + 0.6 * beat);
-    float k = max(vein, foot);
-    if (k > 0.05) { col = mix(vec3(0.4, 0.01, 0.025), vec3(1.0, 0.16, 0.14), k) * k; dark = max(dark, k); }
-  } else if (kind < 0.5) {
-    vec2 q = p + vec2(vn(p * 0.5), vn(p * 0.5 + 7.0)) * 1.1;
-    // Slabs of it, split where something came up from under.
-    vec2 a = plates(q * 0.34);
-    dark = max(0.44 * step(a.x, 0.05), 0.22 * a.y);
-    dark = max(dark, 0.26 * step(abs(vn(p * 1.5 + a.y * 9.0) - 0.5), 0.02));
-    // Veins that branch: wide ones, and the small ones that leave them.
-    float v1 = abs(vn(q * 0.19 + 4.0) - 0.5); float v2 = abs(vn(q * 0.62 + 11.0) - 0.5);
-    float big = smoothstep(0.022, 0.0, v1); float small = smoothstep(0.03, 0.0, v2) * smoothstep(0.16, 0.03, v1) * 0.7;
-    float k = max(big, small) * alive * beat;
-    float seam = max(big, small) * alive;
-    // Before the throne the mark of the Pit is cut in the floor, a ring of its letters round it.
-    vec2 e = (vW.xz - uSeal); vec2 m = vec2(abs(e.x), -e.y) / 6.4;
-    float r = length(e); float ang = atan(e.y, e.x);
-    if (r < 22.0) {
-      float mark = max(step(abs(length(m) - 1.0), 0.055), max(step(m.x, 0.05) * step(-1.55, m.y) * step(m.y, 0.3), step(abs(m.y - 0.3 - m.x * 0.9), 0.075) * step(m.x, 0.62)));
-      float ring = max(step(abs(r - 12.6), 0.22), max(step(abs(r - 15.6), 0.2), step(abs(r - 16.4), 0.08)));
-      float cell = floor(ang * 9.0); vec2 gl = vec2(fract(ang * 9.0) - 0.5, (r - 14.1) / 2.2);
-      float glyph = step(abs(gl.x), 0.3) * step(abs(gl.y), 0.42) * max(step(abs(gl.x - (h21(vec2(cell, 1.0)) - 0.5) * 0.4), 0.06), step(abs(gl.y - (h21(vec2(cell, 2.0)) - 0.5) * 0.7), 0.09));
-      float cut = max(mark, max(ring, glyph * 0.8));
-      seam = max(seam * smoothstep(10.0, 17.0, r), cut); k = max(k * smoothstep(10.0, 17.0, r), cut * (0.5 + 0.6 * beat));
-    }
-    k = min(k, 1.0);
-    col = (k > 0.72 ? vec3(1.0, 0.36, 0.28) : k > 0.38 ? vec3(0.95, 0.05, 0.075) : vec3(0.42, 0.008, 0.024)) * smoothstep(0.05, 0.2, k);
-    col += vec3(0.3, 0.012, 0.022) * smoothstep(0.2, 0.0, v1) * alive * beat * 0.24;
-    dark = max(dark, seam);
-  } else dark = 0.3 * step(0.58, vn(p * 1.6)) * step(0.4, vn(p * 0.4 + 30.0));
-`;
-
-/* ------------------------------------------------------------ the jaws ------------------------------------------------------------ */
+  }
+  return lit(points, idx);
+}
 
 /** One jaw: a tusk either side of the way, the Tyrant's own face chained between them, and two rows of fangs shut across it. */
 function ward(h, w, y) {
@@ -389,14 +324,10 @@ function ward(h, w, y) {
   mask.position.set(0, 8.4, -0.3);
   mask.rotation.y = Math.PI;
   arch.add(mask);
-  const lit = new THREE.MeshBasicMaterial({ color: FIRE, fog: false, toneMapped: false });
-  const eyes = [-1, 1].map((side) => {
-    const e = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.2, 0.1), lit);
-    e.position.set(side * 0.52, 8.6, -1.32);
-    e.rotation.z = side * -0.3;
-    arch.add(e);
-    return e;
-  });
+  const eye = new THREE.Mesh(eyeShape(), new THREE.MeshBasicMaterial({ color: FIRE, vertexColors: true, fog: false, toneMapped: false }));
+  eye.position.copy(mask.position);
+  eye.rotation.y = Math.PI;
+  arch.add(eye);
   // Two rows, a stride apart, hooked over each other. They go down one after the other into the split they came up by.
   const rows = [0, 1].map((k) => {
     const row = h.model(m.jaw[k]);
@@ -406,8 +337,8 @@ function ward(h, w, y) {
     frame.add(row);
     return row;
   });
-  const split = new THREE.Mesh(new THREE.BoxGeometry(w.half * 2 - 0.4, 0.08, 1.7), new THREE.MeshBasicMaterial({ color: HELL.fireDeep, fog: false, toneMapped: false }));
-  split.position.y = 0.03;
+  const split = new THREE.Mesh(splitShape(w.half * 2 - 0.4, 1.9), new THREE.MeshBasicMaterial({ color: HELL.fireDeep, vertexColors: true, fog: false, toneMapped: false }));
+  split.position.y = 0.05;
   frame.add(split);
   h.group.add(frame, arch);
   h.halo(w.x - h.OX, y + 1.4, w.z - h.OZ, w.half * 1.2, FIRE, 0.2, 0.25);
@@ -415,7 +346,7 @@ function ward(h, w, y) {
   const hot = new THREE.Color(HELL.fireDeep);
   return {
     frame,
-    eye: eyes[0],
+    eye,
     arch,
     top: 9.6,
     /** `shut` 1 the fangs up across the way, 0 gone down into the floor. */
@@ -439,8 +370,7 @@ export function buildHellmaw(world, buildCasDen) {
     moodBoss: MOOD_TYRANT,
     dress,
     walls,
-    paint,
-    skin: { body: SKIN, uniforms: { uSeal: { value: new THREE.Vector2(PIT_TYRANT_RING.x, PIT_TYRANT_RING.z) } } },
+    land: buildHellLand,
     ward,
     fire: { ramp: 'hell', color: GLOW, spark: 0xff5a48 },
     seat: { x: PIT_THRONE.x, z: PIT_THRONE.z, hw: 10, hd: 8 },

@@ -92,6 +92,12 @@ the dens. Branch `claude/gifted-ptolemy-eb2tua`. Not released yet.
   along a smooth shore; the court in black glass and silver under the phases of the moon; both keeps' walls, columns and thrones cut
   as stone. Props, colliders, lights, guards and wards stand where they stood. In 18 views beside the old game the court draws 32 to
   58% fewer triangles, the halls 40 to 60% fewer, the cove between 15% fewer (the beach) and 56% more (its side caves).
+- **The Riddle Tomb and Hellmaw** (48 cards, `tombStone.js`, `tombGoods.js`, `tombLand.js`, `hellBones.js`, `hellWork.js`, `hellLand.js`):
+  painted pillars, coffins, shrines and hoards over flagstones, drifted sand and walls painted with a procession; horned iron, cells,
+  pyres and the Pit's own throne in eased beds of black rock split by fire. In 16 views beside the old game the tomb draws 43 to 69%
+  fewer triangles, Hellmaw between the same and 41% more. All 353 colliders stand where they stood. The mist and the halo over the tomb's
+  moon pool were cut off by its water; they are laid over it now.
+- **`wardedDen.js`** takes a den's own ground and walls (`land`) in place of its painted cells.
 - **Still pools** (`poolSheet`): water no longer shows its light as thin scribbled lines, its rings stay whole, and it runs on under an
   eased bank instead of ending in steps.
 - **Shared fix, `prism` in `plantKit.js`:** its faces were wound inward, and the materials draw front faces only, so every thorn, dry stalk,
@@ -120,7 +126,8 @@ Each commit was built, smoke-checked and tested as an exact copy of what was sta
 | `5f7d7575` | passed | passed | 468 passed, 0 failed |
 | `4e773b02` | passed | passed | 216 passed, 0 failed |
 | `18661223` | passed | passed | 221 passed, 0 failed |
-| Cove, court and throne halls | passed | passed | 264 passed, 0 failed |
+| `b671aa20` | passed | passed | 264 passed, 0 failed |
+| Riddle Tomb and Hellmaw | passed | passed | 213 passed, 0 failed |
 
 Every piece and den was looked at beside the game as it was before this work. The Last Sheaf draws 453,467 triangles where it drew
 501,616 at the hall's door, and between 5% fewer and 7% more in four other views before the corn was thinned.
@@ -202,6 +209,9 @@ Still to run before a release: the whole test suite and the browser core loop on
   edge. Causes: a sheet wound the wrong way; a bar's height runs along its `up`. Outcome: both turned.
 - 2026-12-26, the Blackrock Delve, iteration 1. Error: `tests/blackrock-delve.test.js`, 1 failed: `its halls are cut, not grown`. Cause:
   it looked for the old name of the call that builds the throne. Outcome: it asks for the new one.
+- 2026-12-26, Hellmaw, iteration 1. The drawn rock stood up to 1.5 m over the height the camera is told, so the camera could end up in
+  stone. Cause: the heights of its shelves were rounded to the nearest, up as well as down. Outcome: rounded down; of 6,933 open cells
+  641 now put the camera in rock, where 1,013 did in the old game.
 
 Proposed improvement (needs approval): a line in the art notes that eased or bent grid cells must be cut along the diagonal that
 keeps both halves facing out, since this fault has now come up three times.

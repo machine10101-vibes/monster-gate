@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { TILE } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
-import { GREAT_SPHINX_RING, RIDDLETOMB, SPHINX_DAIS, SUN, TOMB } from '../data/greatSphinx.js';
-import { lightShafts, lin, mistSheet, pourSheet } from './denCraft.js';
+import { RIDDLETOMB, SPHINX_DAIS, SUN, TOMB } from '../data/greatSphinx.js';
+import { lightShafts, mistSheet, pourSheet } from './denCraft.js';
+import { buildTombLand } from './tombLand.js';
 import { buildWardedDen } from './wardedDen.js';
 import {
   buildAmphorae, buildCoffin, buildCouch, buildDais, buildDoorSlab, buildDrift, buildFalseDoor, buildGreatScarab, buildHanging, buildHoard, buildJackalShrine,
@@ -244,8 +244,8 @@ function dress(h) {
   const y = h.sample(R.mirror.x, R.mirror.z + 9);
   const at = [h.OX + R.mirror.x, y, h.OZ + R.mirror.z];
   h.group.add(lightShafts([at[0] + 3, y + 26, at[2] - 8], [at[0], y - 0.4, at[2] + 1], [[1.6, 5, 0], [0.8, 2.4, 2.6], [0.6, 1.8, -3.2]], MOON, 0.24, h.time, 'riddletomb-moon'));
-  h.group.add(mistSheet({ x: at[0], y: y + 0.2, z: at[2], w: 22, d: 22 }, { from: 0x24405c, to: 0x8cb8d8, k: 0.3 }, h.time, 'riddletomb-mist'));
-  h.halo(R.mirror.x, y + 1.4, R.mirror.z, 9, MOON, 0.2, 0.05);
+  h.group.add(mistSheet({ x: at[0] - 11, y: y + 0.2, z: at[2] - 11.5, w: 22, d: 22 }, { from: 0x24405c, to: 0x8cb8d8, k: 0.3 }, h.time, 'riddletomb-mist'));
+  h.halo(R.mirror.x, y + 6, R.mirror.z, 9, MOON, 0.2, 0.05);
   h.lamp(R.mirror.x, 3, R.mirror.z + 6, MOON, 14, 1.2);
 }
 
@@ -302,131 +302,23 @@ function rise({ x, z, cavern }, foot, shelf) {
   return foot + shelf * up;
 }
 
-/* ------------------------------------------------------------ the stone ------------------------------------------------------------ */
-
-const C = Object.fromEntries(Object.entries({
-  floor: 0xa88860, pale: 0xc4a678, trod: 0xb89c72, sand: 0xdcb87c, green: 0x7c8c72, dark: 0x6c5a4c, gold: 0xc09848, edge: 0x7a5c3a, wet: 0x3a4450, moon: 0x7c8890,
-  a: 0xb08a58, b: 0xbc9866, c: 0xa47e50, d: 0xc4a272,
-}).map(([k, v]) => [k, lin(v)]));
-const BEDS = [C.a, C.b, C.c, C.d];
-const mix3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
-
-/** Sandstone laid by rule, the dune come in over it in drifts; the jars' room green with copper, the pool's stone wet. */
-function paint({ x, z, open, foot, wet, kind, up, way, n, patch }) {
-  if (wet) return { tile: TILE.STONE, rgb: C.wet, gain: 1 };
-  if (!open) {
-    const k = (0.62 + n * 0.08) * (1 + clamp01((up - 4) / 12) * 0.2);
-    return { tile: TILE.SAND, rgb: BEDS[(Math.floor(x / 3) + Math.floor(z / 3) * 3) % 4].map((c) => c * k), gain: 1.2 };
-  }
-  let tile = TILE.SAND;
-  let rgb = mix3(C.floor, C.pale, clamp01(patch * 1.4 - 0.3));
-  if (kind === 'jars') rgb = mix3(rgb, C.green, 0.45);
-  else if (kind === 'treasury') rgb = mix3(rgb, C.gold, 0.5);
-  else if (kind === 'linen') rgb = mix3(rgb, C.pale, 0.5);
-  else if (kind === 'mirror') rgb = mix3(rgb, C.moon, 0.7);
-  else if (kind === 'sanctum') rgb = mix3(C.dark, C.floor, clamp01(0.35 + patch * 0.8));
-  const drift = clamp01((patch + n * 0.16 - (kind === 'sanctum' ? 0.72 : 0.6)) * 6);
-  rgb = mix3(rgb, C.sand, drift * 0.8);
-  rgb = mix3(rgb, C.trod, 0.4 * Math.max(0, 1 - way / 3));
-  if (foot) rgb = mix3(rgb, C.edge, 0.5);
-  return { tile, rgb: rgb.map((c) => c * (0.7 + n * 0.07)), gain: 1.25 };
-}
-
-/** Over the stone: the courses and the paintings on the walls, the flags underfoot, the painted way, and the sun in the Sanctum's floor. */
-const SKIN = `
-  float gone = smoothstep(0.6, 0.72, vn(p * 0.5 + 13.0) * 0.6 + vn(p * 1.7) * 0.4);
-  float lit = 0.26 + heat * 0.62;
-  vec3 GOLDC = vec3(0.74, 0.42, 0.06); vec3 LAPIS = vec3(0.02, 0.055, 0.34); vec3 TURQ = vec3(0.02, 0.4, 0.36); vec3 CARN = vec3(0.5, 0.07, 0.025); vec3 LINEN = vec3(0.72, 0.62, 0.42); vec3 SOOT = vec3(0.012, 0.01, 0.016);
-  if (kind > 0.5 && kind < 1.5) {
-    // Blocks, each course breaking the joints of the one under it.
-    float row = floor(p.y / 0.8); float at = p.x / 1.7 + mod(row, 2.0) * 0.5;
-    float tone = h21(vec2(floor(at), row));
-    dark = max(0.2 * tone, 0.46 * max(step(fract(p.y / 0.8), 0.12), step(fract(at), 0.06)));
-    vec3 ink = vec3(0.0); float a = 0.0;
-    if (p.y < 0.5) { ink = SOOT * 2.0; a = 0.8; }
-    else if (p.y < 0.7) { ink = GOLDC; a = 1.0; }
-    else if (p.y < 0.95) { ink = mod(floor(p.x / 0.4), 3.0) < 1.0 ? LAPIS : mod(floor(p.x / 0.4), 3.0) < 2.0 ? TURQ : CARN; a = step(0.12, fract(p.x / 0.4)); }
-    else {
-      // Two registers, the upper one larger: people of the river walking to the far end of the hall, letters between them.
-      float up = step(3.7, p.y); float s = up > 0.5 ? 1.35 : 1.0; float base = up > 0.5 ? 4.0 : 1.15;
-      vec2 g = vec2(mod(p.x, 1.6 * s) - 0.8 * s, p.y - base) / s; float id = h21(vec2(floor(p.x / (1.6 * s)), 3.0 + up * 5.0));
-      g = g;
-      if (g.y >= 0.0 && g.y < 2.3 && id < 0.6) {
-        float beast = step(0.34, id);
-        float hd = step(length(g - vec2(0.0, 1.7)), 0.18);
-        if (beast > 0.5) hd = max(hd, max(step(abs(g.x - 0.22), 0.13) * step(abs(g.y - 1.66), 0.06), step(abs(g.x + 0.1), 0.06) * step(abs(g.y - 1.94), 0.13)));
-        float wig = step(abs(g.x + 0.1), 0.1) * step(abs(g.y - 1.62), 0.22);
-        float sun = step(length(g - vec2(0.0, 2.1)), 0.17) * step(0.46, id);
-        float chest = step(1.0, g.y) * step(g.y, 1.46) * step(abs(g.x), 0.1 + (g.y - 1.0) * 0.44);
-        float kilt = step(0.55, g.y) * step(g.y, 1.0) * step(-0.16, g.x) * step(g.x, 0.16 + (1.0 - g.y) * 0.4);
-        float legs = step(g.y, 0.55) * max(step(abs(g.x + 0.12), 0.06), step(abs(g.x - 0.14 - (0.55 - g.y) * 0.24), 0.06));
-        float arm = step(abs(g.y - 1.3), 0.05) * step(0.1, g.x) * step(g.x, 0.5);
-        float staff = step(abs(g.x - 0.5), 0.05) * step(g.y, 1.9);
-        vec3 skin = beast > 0.5 ? SOOT : id < 0.17 ? CARN * 0.8 : vec3(0.34, 0.16, 0.05);
-        if (staff > 0.5) { ink = GOLDC; a = 1.0; }
-        if (max(chest, max(legs, arm)) > 0.5) { ink = id < 0.17 || beast > 0.5 ? CARN * 0.7 : vec3(0.34, 0.16, 0.05); a = 1.0; }
-        if (chest > 0.5 && g.y > 1.3) { ink = TURQ; a = 1.0; }
-        if (kilt > 0.5) { ink = LINEN; a = 1.0; }
-        if (hd > 0.5) { ink = skin; a = 1.0; }
-        if (wig > 0.5) { ink = beast > 0.5 ? LAPIS : SOOT; a = 1.0; }
-        if (sun > 0.5) { ink = mix(CARN, GOLDC, 0.4) * 1.3; a = 1.0; }
-      } else if (g.y >= 0.0 && g.y < 2.2) {
-        vec2 c = vec2(p.x / 0.5, (p.y - base) / 0.6); vec2 px = floor(fract(c) * vec2(5.0, 6.0)) - vec2(2.0, 0.0);
-        float on = step(0.6, h21(floor(c) * 7.3 + vec2(abs(px.x), px.y) * 1.7)) * step(px.y, 4.5);
-        if (abs(px.x) > 1.5) { ink = CARN * 0.6; a = step(1.5, px.x) * 0.6; } else { ink = h21(floor(c)) > 0.7 ? CARN : LAPIS; a = on; }
-      }
-      // The bands that rule them off.
-      float b = up > 0.5 ? p.y - 7.3 : p.y - 3.45;
-      if (abs(b) < 0.06 || abs(b - 0.4) < 0.06) { ink = GOLDC; a = 1.0; }
-      else if (b > 0.0 && b < 0.36) { float z = abs(fract(p.x / 0.5) - 0.5) * 0.72; ink = b > z ? TURQ : LAPIS; a = 1.0; }
-      if (p.y > 7.8) a = 0.0;
-    }
-    a *= 1.0 - gone;
-    // A little of the gold still shines.
-    col = ink * lit * a + GOLDC * 0.1 * a * step(0.3, ink.r) * step(0.985, h21(p + floor(uTime * 1.5)));
-    dark = max(dark, a);
-    dark = max(dark, 0.4 * smoothstep(0.6, 0.0, p.y) * (1.0 - a));
-  } else if (kind < 0.5) {
-    // Flags, squared.
-    vec2 f = vW.xz / 1.5; vec2 e = fract(f); float tone = h21(floor(f));
-    dark = max(0.17 * tone, 0.42 * step(min(e.x, e.y), 0.07));
-    dark = max(dark, 0.3 * step(abs(vn(p * 1.2 + tone * 9.0) - 0.5), 0.016) * step(0.6, tone));
-    float sand = smoothstep(0.5, 0.7, vn(p * 0.21 + 3.0) * 0.7 + vn(p * 0.8) * 0.3);
-    vec3 ink = vec3(0.0); float a = 0.0; float glow = 0.0;
-    vec2 d = (vW.xz - uSun); float r = length(d);
-    float near = 1.0 - smoothstep(21.0, 24.0, max(abs(d.x), abs(d.y)));
-    // The painted way: gold, then lapis and carnelian by turns, then gold.
-    if (near < 0.5) {
-      if ((way > 1.9 && way < 2.05) || (way > 2.55 && way < 2.7)) { ink = GOLDC; a = 1.0; }
-      else if (way >= 2.05 && way <= 2.55) { float k = mod(floor((vW.x + vW.z) / 0.8), 3.0); ink = k < 1.0 ? CARN : k < 2.0 ? LAPIS : TURQ; a = 1.0; }
-      a *= 0.86;
-    } else {
-      // The sun in the Sanctum's floor, her eye in the middle of it.
-      float ang = atan(d.y, d.x); float day = 0.55 + 0.45 * sin(uTime * 0.7 - r * 0.34);
-      vec2 y = d / 4.4; float ay = abs(y.y); float lid = abs(ay - 0.46 * (1.0 - y.x * y.x));
-      float ey = max(step(length(y), 0.27), max(step(lid, 0.045) * step(abs(y.x), 1.0), step(abs(-y.y - 0.72 + y.x * y.x * 0.22), 0.045) * step(abs(y.x), 0.95)));
-      ey = max(ey, step(abs(y.x - 0.16 + (y.y - 0.4) * 0.1), 0.045) * step(0.36, y.y) * step(y.y, 1.0));
-      if (r < 5.4) { ink = LAPIS * 0.8; a = 1.0; if (ey > 0.5) { ink = GOLDC; glow = 1.0; } }
-      else if (r < 5.9) { ink = GOLDC; a = 1.0; glow = 0.5; }
-      else if (r < 9.6) { float k = abs(fract(ang * 2.546) - 0.5) * 2.0; float ray = step((r - 5.9) / 3.7, k); ink = ray > 0.5 ? GOLDC * 0.8 : CARN * 0.7; a = 0.92; }
-      else if (r < 10.0) { ink = GOLDC; a = 1.0; glow = 0.5; }
-      else if (r < 12.6) { float n = 44.0; float c = floor(ang * n / 6.2832); vec2 px = floor(vec2(fract(ang * n / 6.2832) * 6.0, (r - 10.0) / 2.6 * 7.0)) - vec2(2.0, 0.0);
-        float on = step(0.5, h21(vec2(c, 2.0) + vec2(abs(px.x), px.y) * 1.7)) * step(abs(px.x), 1.5) * step(0.5, px.y) * step(px.y, 5.5); ink = on > 0.5 ? GOLDC : LAPIS * 0.55; a = 0.94; glow = on * 0.7; }
-      else if (r < 13.0) { ink = GOLDC; a = 1.0; glow = 0.5; }
-      else if (r < 13.8) { float k = mod(floor(ang * 11.46), 3.0); ink = k < 1.0 ? CARN : k < 2.0 ? TURQ : LAPIS; a = 0.9; }
-      else if (abs(max(abs(d.x), abs(d.y)) - 18.6) < 0.2 || abs(max(abs(d.x), abs(d.y)) - 19.8) < 0.12) { ink = GOLDC; a = 0.9; }
-      glow *= day;
-    }
-    a *= 1.0 - max(gone * 0.9, sand);
-    col = ink * lit * a + vec3(1.0, 0.62, 0.16) * glow * a * 0.55;
-    dark = max(dark * (1.0 - sand * 0.7), a * 0.94);
-  } else dark = 0.34 * max(step(fract(vW.x / 1.7), 0.07), step(fract(vW.z / 1.7), 0.07));
-`;
-
 /* ------------------------------------------------------------ the doors ------------------------------------------------------------ */
 
 let slab = null;
+
+/** The sun over a door, a shallow boss facing -z, brightest in the middle; the door's own state gives it its colour. */
+function sunFace() {
+  const geo = new THREE.RingGeometry(0, 0.62, 32, 4).rotateY(Math.PI);
+  const pos = geo.attributes.position;
+  const shade = [];
+  for (let i = 0; i < pos.count; i++) {
+    const r = Math.hypot(pos.getX(i), pos.getY(i)) / 0.62;
+    pos.setZ(i, -0.06 * (1 - r * r));
+    shade.push(...Array(3).fill(1.25 - 0.5 * r * r));
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3));
+  return geo;
+}
 
 /** One door: a pylon on either hand, the winged sun over them, the slab with her eye in it below. */
 function ward(h, w, y) {
@@ -461,7 +353,7 @@ function ward(h, w, y) {
   const lintel = h.model(m.lintel[0]);
   lintel.position.set(0, 7.9, 0);
   arch.add(lintel);
-  const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.1, 12).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, fog: false, toneMapped: false }));
+  const eye = new THREE.Mesh(sunFace(), new THREE.MeshBasicMaterial({ color: GOLD, vertexColors: true, fog: false, toneMapped: false }));
   eye.position.set(0, 7.9, -0.64);
   arch.add(eye);
   const door = h.model(slab.parts);
@@ -495,9 +387,8 @@ export function buildRiddleTomb(world, buildCasDen) {
     moodBoss: MOOD_SPHINX,
     dress,
     walls,
-    paint,
     rise,
-    skin: { body: SKIN, uniforms: { uSun: { value: new THREE.Vector2(GREAT_SPHINX_RING.x, GREAT_SPHINX_RING.z) } } },
+    land: buildTombLand,
     ward,
     seat: { x: SPHINX_DAIS.x, z: SPHINX_DAIS.z, hw: 12, hd: 7 },
     words: {
