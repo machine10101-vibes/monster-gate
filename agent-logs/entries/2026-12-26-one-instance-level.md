@@ -38,4 +38,11 @@
 Proposed improvement (needs approval, nothing changed): in AGENTS.md, ask for a grep of `tests/` for the names of functions being changed, not only for pinned lists of content. Two of these failures were tests that pin a function's text or shape.
 
 ## Release
-Not released. Waiting for the owner. Publishing needs the site (GitHub Pages) and World 1 (Render), because `src/data` changed. No Supabase function or migration changed.
+Released 2026-12-26 at the owner's word ("Yes merge and publish and add release note").
+
+- #950 squash-merged as `44b14ebe`. Its merge is exactly the code the full suite ran on. PR checks `test-and-build` and `verify` passed.
+- Website: Pages run 51907030079 passed. `monstergate.online/version.json` answered build `6c14d5e` afterwards, which holds this change and #948 (Group Finder calls), merged in between by another session.
+- World 1: production verification run 51907030040 passed for `44b14ebe`. Render deploy `dep-dcnlvdkipgvc73d06ovg` live at 06:35 UTC; `/healthz` answers build `6c14d5ee5158`. It ran `df88b692` before, so this deploy also brought #946, #947 and #948 to World 1.
+- With #948 in: instance level, Group Finder, Balance and Content tests run again on `6c14d5ee`, 91 pass, 0 failures. The full suite was not run here on that commit.
+- Supabase: nothing to deploy, no function or migration changed.
+- Not checked: the live Instances page and live gear numbers from a signed-in account.
