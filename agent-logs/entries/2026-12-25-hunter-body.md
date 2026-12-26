@@ -209,9 +209,10 @@ races' or monsters' bodies (only `hd` + `real` hunters take the new path); the l
 
 ## Checks before the release
 
-- 2026-12-26, on the branch with main (`48f09ee6`'s parent line, six commits) merged in: the whole suite 3,910 pass, 0 fail;
+- 2026-12-26, on the branch with main as of `737ada27` merged in: the whole suite 3,910 pass, 0 fail;
   `npm run build` built; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok;
-  `node tests/quest-check.mjs` exit 0. Main's new commits touch none of the hunter's files.
+  `node tests/quest-check.mjs` exit 0. Main's new commits touch none of the hunter's files; the one that came after
+  (`48f09ee6`) is a release note alone.
 
 ## Release status
 
