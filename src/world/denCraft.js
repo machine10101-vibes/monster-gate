@@ -918,7 +918,7 @@ export function pourSheet(falls, kind, time, name, light = null) {
  * every shore, and it throws back the light `litAt(x, z)` ([r, g, b], linear) that falls on it. `P` is { shallow, deep,
  * crest } as hex colours. `drips` opens rings on it where water falls from the roof; `foam` is how white its shores are.
  */
-export function seaSheet(cells, P, litAt, time, name, { drips = false, foam = 1 } = {}) {
+export function seaSheet(cells, P, litAt, time, name, { drips = false, foam = 1, shore = null } = {}) {
   const wet = new Map(cells.map((c) => [`${c.x},${c.z}`, c]));
   const memo = new Map();
   const corner = (x, z) => {
@@ -926,6 +926,7 @@ export function seaSheet(cells, P, litAt, time, name, { drips = false, foam = 1 
     if (memo.has(key)) return memo.get(key);
     let near = 5;
     for (let dz = -5; dz < 5; dz++) for (let dx = -5; dx < 5; dx++) if (!wet.has(`${x + dx},${z + dz}`)) near = Math.min(near, Math.hypot(Math.max(0, dx > 0 ? dx : -dx - 1), Math.max(0, dz > 0 ? dz : -dz - 1)));
+    if (shore) near = Math.min(near, shore(x, z));
     let deep = 0;
     let n = 0;
     for (const [dx, dz] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) {

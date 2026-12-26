@@ -1,15 +1,13 @@
 import * as THREE from 'three';
 import { worldSeconds } from './worldClock.js';
-import { TILE } from '../engine/materials.js';
-import { buildTerrainMeshes } from './terrain.js';
 import { placeRuneGate } from './runeGate.js';
 import { archLine, stepAside } from './denSight.js';
 import { noise, vnoise } from '../data/denPlans.js';
 import { TIDE_DEN as V, onTideGround, trailDistance, tideGuardPosts } from '../data/tideDen.js';
 import {
-  DEN_LAND, archAcross, haloField, lampField, lightShafts, lin, mistSheet, moodBlend, moteField, paintMap, paintStone, pourSheet, propYard,
-  reachOf, seaSheet, shelvesAt, skinGeometry, skinMesh, spacing, wallSpots,
+  archAcross, haloField, lampField, lightShafts, mistSheet, moodBlend, moteField, paintMap, pourSheet, propYard, reachOf, seaSheet, shelvesAt, spacing, wallSpots,
 } from './denCraft.js';
+import { buildTideLand, offCauseway } from './tideLand.js';
 import {
   buildAnemoneBed, buildBrainCoral, buildDripstone, buildGiantClam, buildKelp, buildNautilus, buildSeaCrystal, buildSeaFan, buildSeaOutcrop, buildSeaStack,
   buildShellLitter, buildStaghorn, buildTubeSponge, buildWeedFall, buildWrack,
@@ -226,14 +224,18 @@ export function buildTideDen(world) {
     if (made) return made;
     const time = { value: 0 };
     const litAt = lampField(lamps, W, D);
-    group.add(buildLand(world, { open, cave, H, litAt, offWall, reefAt }));
-    group.add(buildSkin({ open, cave, H, time }));
+    // (Under the causeway lies the bed it was laid on; the game is told of its floor.)
+    const bed = H.map((h, i) => (open[i] ? WATER - 1.3 + noise(i % W, Math.floor(i / W), 43) * 0.12 : h));
+    const land = buildTideLand({ H: bed, cave, litAt, reefAt, time });
+    group.add(...land.meshes);
     const cells = [];
     for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
       const i = z * W + x;
-      if (cave[i] && !open[i] && H[i] < WATER) cells.push({ x: OX + x, y: WATER, z: OZ + z, deep: Math.min(1, (WATER - H[i] - 0.1) / 2.4) });
+      // (The water runs in under the edge of the causeway.)
+      const under = [[0, 0], [1, 0], [0, 1], [1, 1]].every(([a, b]) => offCauseway(x + a, z + b) < 0);
+      if (cave[i] && !under && bed[i] < WATER) cells.push({ x: OX + x, y: WATER, z: OZ + z, deep: Math.min(1, (WATER - bed[i] - 0.1) / 2.4) });
     }
-    group.add(seaSheet(cells, { shallow: 0x1f7c84, deep: 0x04222f, crest: 0x7adfe6 }, (x, z) => litAt(x - OX, z - OZ), time, 'tide-water'));
+    group.add(seaSheet(cells, { shallow: 0x1f7c84, deep: 0x04222f, crest: 0x7adfe6 }, (x, z) => litAt(x - OX, z - OZ), time, 'tide-water', { shore: (x, z) => offCauseway(x - OX, z - OZ) }));
 
     const yard = propYard(world, group, { ox: OX, oz: OZ, name: 'tide' });
     const lampPost = [buildSerpentLamp(1), buildSerpentLamp(3)];
@@ -259,16 +261,13 @@ export function buildTideDen(world) {
     const head = buildDragonSpout(1);
     for (const s of spouts) yard.put(head, s.x, WATER - 1, s.z, s.yaw);
 
-    // The kerb of the causeway, stone by stone, with its gaps.
+    // The kerb of the causeway, stone by stone round its bends, with its gaps.
     const kerbs = [1, 2, 3, 4].map((s) => buildKerb(s));
-    for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
-      if (!onTrail(x, z)) continue;
-      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        if (onTrail(x + dx, z + dz) || z > 166) continue;
-        const n = noise(x * 3 + dx, z * 3 + dz, 154);
-        if (n < 0.1) continue;
-        yard.put(kerbs[n > 0.84 ? 3 : n > 0.7 ? 2 : n > 0.4 ? 1 : 0], x + 0.5 + dx * 0.62, FLOOR - 0.3 - (n > 0.7 ? 0.05 : 0), z + 0.5 + dz * 0.62, Math.atan2(dx, dz));
-      }
+    for (const { x, z, nx, nz } of land.kerb) {
+      if (z > 166) continue;
+      const n = noise(Math.round(x * 16), Math.round(z * 16), 154);
+      if (n < 0.1) continue;
+      yard.put(kerbs[n > 0.84 ? 3 : n > 0.7 ? 2 : n > 0.4 ? 1 : 0], x - nx * 0.18, FLOOR - 0.3 - (n > 0.7 ? 0.05 : 0), z - nz * 0.18, Math.atan2(nx, nz));
     }
 
     // What grows.
@@ -427,152 +426,6 @@ export function buildTideDen(world) {
       }
     },
   };
-}
-
-/** Colours the bed, the causeway and the rock are painted in, as linear light. */
-const SAND = [lin(0x9db8a4), lin(0x5f9490), lin(0x1f4a54)];
-const PAVE = { worn: lin(0xa8b8b0), old: lin(0x748c8c), moss: lin(0x4e7a5c), foot: lin(0x46605f) };
-const BEDS = [lin(0x2c444c), lin(0x3b5a62), lin(0x223840), lin(0x4a6c72), lin(0x30505a), lin(0x567a7c)];
-const mix3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-
-/** The causeway of fitted stone, the sand and weed under the water, and wet rock in beds. */
-function buildLand(world, { open, cave, H, litAt, offWall, reefAt }) {
-  const flat = new Float32Array(W * D);
-  const land = { H, zone: new Uint8Array(W * D), top: new Uint8Array(W * D), tint: new Float32Array(W * D * 3), pathMask: flat, slope: flat, forest: flat };
-  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
-    const i = z * W + x;
-    const n = noise(x, z, 67);
-    const shed = litAt(x + 0.5, z + 0.5);
-    if (open[i]) {
-      const patch = vnoise(x * 0.22, z * 0.22, 73) * 0.7 + vnoise(x * 0.6, z * 0.6, 74) * 0.3;
-      const line = trailDistance(OX + x + 0.5, OZ + z + 0.5);
-      const base = mix3(patch > 0.66 ? PAVE.moss : PAVE.old, PAVE.worn, Math.max(0, 0.9 - line / 3.2));
-      paintStone(land, i, patch > 0.66 && line > 1.6 ? TILE.MOSS_STONE : TILE.STONE, base.map((c) => c * (0.78 + n * 0.12)), shed, 0.6);
-    } else if (cave[i]) {
-      const deep = Math.max(0, Math.min(1, (WATER - H[i]) / 2.4));
-      const base = deep < 0.35 ? mix3(SAND[0], SAND[1], deep / 0.35) : mix3(SAND[1], SAND[2], (deep - 0.35) / 0.65);
-      const reef = reefAt(x, z) > 0.6;
-      paintStone(land, i, reef || offWall[i] < 3 ? TILE.MOSS_STONE : TILE.SAND, base.map((c) => c * (0.8 + n * 0.2)), shed, 0.5);
-    } else {
-      const bed = Math.floor(H[i] / SHELF + vnoise(x * 0.1, z * 0.1, 76) * 2.4);
-      const base = mix3(BEDS[((bed % 6) + 6) % 6], BEDS[(((bed + 1) % 6) + 6) % 6], vnoise(x * 0.3, z * 0.3, 81));
-      const k = (0.86 + n * 0.12) * (1 + Math.max(0, Math.min(1, (H[i] - 6) / 10)) * 0.3);
-      const moss = vnoise(x * 0.2, z * 0.2, 83) > 0.62;
-      paintStone(land, i, moss ? TILE.MOSS_STONE : bed % 2 ? TILE.STONE : TILE.DARK_STONE, (moss ? mix3(base, PAVE.moss, 0.5) : base).map((c) => c * k), shed, 1);
-    }
-  }
-  return buildTerrainMeshes(land, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ, ...DEN_LAND });
-}
-
-/**
- * The skin of the grotto: the causeway's fitted slabs and the wave inlaid down both its edges, along which a light runs
- * to the platform; the mosaic of the dragon there; rock in beds with the tide's crust on it; and the net of light the
- * water throws over all of it.
- */
-function buildSkin({ open, cave, H, time }) {
-  const lens = [0];
-  for (let k = 1; k < V.path.length; k++) lens.push(lens[k - 1] + Math.hypot(V.path[k][0] - V.path[k - 1][0], V.path[k][1] - V.path[k - 1][1]));
-  const all = lens[lens.length - 1];
-  /** How far along the trail a point is, 0 at the gate, 1 at the platform. */
-  const along = (x, z) => {
-    let best = Infinity;
-    let at = 0;
-    for (let k = 0; k < V.path.length - 1; k++) {
-      const [ax, az] = V.path[k];
-      const dx = V.path[k + 1][0] - ax;
-      const dz = V.path[k + 1][1] - az;
-      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-      const far = Math.hypot(x - ax - dx * t, z - az - dz * t);
-      if (far < best) {
-        best = far;
-        at = lens[k] + (lens[k + 1] - lens[k]) * t;
-      }
-    }
-    return at / all;
-  };
-  const geo = skinGeometry({ open, reach: reachOf(cave, W, D), H, W, D, ox: OX, oz: OZ, heat: along, way: (x, z) => trailDistance(OX + x, OZ + z), baseOf: () => 0 });
-  return skinMesh(geo, `
-    vec2 m = (vW.xz - uPlat);
-    float r = length(m);
-    if (kind < 0.5) {
-      // Slabs fitted by hand, each its own tone, wet in the hollows.
-      vec2 s = plates(p * 0.58);
-      dark = 0.6 * smoothstep(0.075, 0.02, s.x) + 0.24 * h21(vec2(s.y * 90.0, 3.0));
-      float wet = smoothstep(0.56, 0.72, vn(p * 0.4 + 20.0));
-      dark = max(dark, 0.42 * wet);
-      col += vec3(0.05, 0.2, 0.22) * web(p * 1.1, uTime) * (0.25 + wet);
-      if (r > 9.4) {
-        // The wave, inlaid down both edges, and the light that runs along it.
-        float L = heat * ${all.toFixed(1)};
-        float line = way - 1.92;
-        float strip = smoothstep(0.34, 0.3, abs(line));
-        float wave = smoothstep(0.075, 0.045, abs(line - sin(L * 2.1) * 0.15)) * strip;
-        float edge = smoothstep(0.03, 0.01, abs(abs(line) - 0.31));
-        float run = 0.0;
-        for (int k = 0; k < 3; k++) { float at = fract(uTime / 21.0 + float(k) / 3.0) * 1.1; run += smoothstep(0.075, 0.0, at - heat) * step(heat, at); }
-        dark = mix(dark, 0.72, strip * 0.75);
-        col += vec3(0.08, 0.5, 0.56) * (wave * (0.45 + 2.2 * run) + edge * (0.12 + 0.5 * run));
-      } else {
-        // The dragon of the pool, coiled three times about itself in blue glass and gold.
-        float a = atan(m.y, m.x);
-        float turn = a / 6.2832;
-        vec2 t = floor(vW.xz * 7.0);
-        float bit = 0.72 + 0.42 * h21(t);
-        float grout = step(0.12, fract(vW.x * 7.0)) * step(0.12, fract(vW.z * 7.0));
-        vec3 field = mix(vec3(0.012, 0.045, 0.075), vec3(0.03, 0.12, 0.16), smoothstep(0.35, 0.7, vn(m * 0.7 + 9.0)));
-        // The water it lies in: ripples drawn as rings.
-        field += vec3(0.02, 0.12, 0.13) * smoothstep(0.16, 0.0, abs(fract(r * 1.1 + 0.12 * sin(a * 9.0)) - 0.5));
-        float coil = (r - 1.1) / 2.05 - turn;
-        float body = fract(coil);
-        float on = step(1.3, r) * step(r, 7.2);
-        float fat = 0.3 * smoothstep(7.4, 5.2, r) * smoothstep(0.9, 2.6, r) + 0.06;
-        float hide = smoothstep(fat, fat - 0.05, abs(body - 0.5)) * on;
-        float scale = fract(a * r * 0.62 + floor(r * 3.0) * 0.5);
-        vec3 blue = mix(vec3(0.03, 0.24, 0.42), vec3(0.12, 0.62, 0.72), step(0.5, scale)) + vec3(0.5, 0.36, 0.08) * smoothstep(0.06, 0.02, abs(abs(body - 0.5) - fat + 0.03));
-        vec3 tile = mix(field, blue, hide);
-        // Gold and shell round the rim, cut with the same wave.
-        float rim = smoothstep(7.5, 7.6, r) * smoothstep(8.8, 8.7, r);
-        float curl = smoothstep(0.2, 0.12, abs(r - 8.15 - 0.34 * sin(a * 18.0)));
-        tile = mix(tile, mix(vec3(0.03, 0.09, 0.1), vec3(0.62, 0.44, 0.12), curl), rim);
-        tile = mix(tile, vec3(0.5, 0.52, 0.46), smoothstep(0.09, 0.05, min(abs(r - 7.55), abs(r - 8.75))));
-        float pulse = smoothstep(1.3, 0.0, abs(r - fract(uTime / 9.0) * 12.0)) ;
-        dark = 0.94;
-        col = tile * bit * mix(0.35, 1.0, grout) * (1.15 + 1.1 * pulse) + vec3(0.03, 0.14, 0.16) * web(p * 0.9, uTime);
-        // Its eye.
-        col += vec3(0.4, 0.95, 1.0) * smoothstep(0.42, 0.3, length(m - vec2(0.55, 0.35))) * (0.8 + 0.4 * sin(uTime * 1.3));
-      }
-    } else if (vW.y < ${(WATER - 0.02).toFixed(2)}) {
-      // Under the water: light in a net over the sand, finer the shallower it lies.
-      float deep = clamp((${WATER.toFixed(2)} - vW.y) / 2.4, 0.0, 1.0);
-      col += vec3(0.16, 0.6, 0.58) * web(p * 0.75, uTime * 1.2) * mix(0.9, 0.16, deep);
-      dark = 0.3 * smoothstep(0.5, 0.8, vn(p * 1.3)) + 0.2 * deep;
-    } else {
-      float y = kind < 1.5 ? p.y + vn(vec2(p.x * 0.2, 3.0)) * 1.8 + vn(vec2(p.x * 1.1, 8.0)) * 0.3 : vW.y;
-      if (kind < 1.5) {
-        // The rock lies in beds, a dark seam between them and a wet lip on each.
-        float bed = floor(y / 0.66);
-        float up = fract(y / 0.66);
-        dark = 0.34 * h21(vec2(bed, 5.0)) + 0.4 * step(up, 0.12 + 0.16 * h21(vec2(bed, 2.0))) * step(0.25, vn(vec2(p.x * 0.8, bed)));
-        col += vec3(0.04, 0.09, 0.1) * step(0.84, up) * step(0.4, vn(vec2(p.x * 0.9, bed + 20.0)));
-        // Water running down it in threads.
-        float thread = smoothstep(0.8, 0.95, vn(vec2(p.x * 3.1, floor(p.x) * 7.0))) * step(0.45, vn(vec2(p.x * 2.0, p.y * 1.4 + uTime * 1.6)));
-        col += vec3(0.08, 0.2, 0.22) * thread;
-        // The tide's crust: a pale line of barnacles, and weed hanging under it.
-        float tide = vW.y - 1.25 - vn(vec2(p.x * 0.6, 4.0)) * 0.5;
-        float crust = smoothstep(0.45, 0.1, abs(tide)) * smoothstep(0.44, 0.58, vn(p * 5.0) * 0.6 + vn(p * 11.0) * 0.4);
-        dark = mix(dark, 0.85, crust * 0.8);
-        col += vec3(0.4, 0.42, 0.34) * crust * 0.8;
-        dark = max(dark, 0.4 * smoothstep(0.1, -0.5, tide));
-        // Light thrown up off the water dances on it, fading with height.
-        col += vec3(0.09, 0.46, 0.5) * web(vec2(p.x, p.y * 1.3) * 0.8, uTime * 1.2) * smoothstep(8.5, 1.0, vW.y) * 0.85;
-      } else dark = 0.26 * step(0.62, vn(p * 1.9)) * step(0.5, vn(p * 0.4 + 30.0));
-      // Seams of something living, that brighten and fade together.
-      vec2 q = p + vec2(vn(p * 0.7), vn(p * 0.7 + 9.0)) * 1.5;
-      float off = abs(vn(q * 0.34 + 3.1) * 0.7 + vn(q * 0.9 + 7.0) * 0.3 - 0.5);
-      float where = smoothstep(0.56, 0.72, vn(p * 0.13 + 40.0 + kind * 11.0));
-      col += vec3(0.05, 0.75, 0.68) * (smoothstep(0.02, 0.008, off) * 0.9 + smoothstep(0.09, 0.0, off) * 0.12) * where * (0.55 + 0.45 * sin(uTime * 0.7 + p.x * 0.3));
-    }
-  `, { uTime: time, uPlat: { value: new THREE.Vector2(V.platform.x, V.platform.z) } }, 'tide-skin', 84);
 }
 
 function paintTideMap(open, cave) {

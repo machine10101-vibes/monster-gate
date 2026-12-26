@@ -56,6 +56,22 @@ const DENS = {
       buildHornSkull: [[1], [2]], buildBonePile: [[1], [2]], buildGreatRib: [[1], [2]],
     },
   },
+  seaProps: {
+    loose: /Kelp|WeedFall|Wrack/,
+    pieces: {
+      buildSeaStack: [[1], [2, 31], [3, 21]], buildSeaOutcrop: [[1], [2], [3], [4], [5], [6]], buildSeaCrystal: [[1], [2, { n: 7, tall: 21 }], [3, { n: 5, tall: 31 }]],
+      buildWeedFall: [[1], [2], [3]], buildDripstone: [[1], [2]], buildStaghorn: [[1, 0], [2, 1], [3, 2], [4, 3], [5, 0, 30]], buildSeaFan: [[1, 1], [2, 0], [3, 3], [4, 2]],
+      buildTubeSponge: [[1, 3], [2, 2], [3, 1]], buildBrainCoral: [[1], [2, 0], [3, 1]], buildAnemoneBed: [[1, 0], [2, 1], [3, 3], [4, 2]], buildKelp: [[1], [2, 46], [3, 58]],
+      buildWrack: [[1], [2]], buildGiantClam: [[1], [2]], buildNautilus: [[1], [2]], buildShellLitter: [[1], [2], [3], [4]],
+    },
+  },
+  tideProps: {
+    pieces: {
+      buildDragonArch: [[5.2, 1], [5.6, 2], [6, 3]], buildDragonSpout: [[1]], buildSerpentLamp: [[1], [3]], buildKerb: [[1], [2], [3], [4]],
+      buildTideColumn: [[1, 52], [2, 40, true], [3, 26, true]], buildFallenColumn: [[1]], buildTideStone: [[1], [2]], buildFallenKing: [[1]],
+      buildKingsTrident: [[1]], buildTideHeart: [[]], buildSunkenHoard: [[1], [2]],
+    },
+  },
   castleProps: {
     pieces: {
       buildPier: [[1, 2, 2, 6.8], [1, 3, 2, 7.4], [1, 3, 3, 8.6], [5, 3, 2, 2.9, { lit: false }], [6, 2.8, 2.8, 8.6, { ribs: 0.7 }]], buildPlinth: [[2, 2], [2.8, 2.8]],

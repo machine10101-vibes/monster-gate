@@ -33,6 +33,14 @@ the dens. Branch `claude/gifted-ptolemy-eb2tua`. Not released yet.
   drawing: a mown lawn and flagged path, woven carpets with thorns and crescents, loose straw with shadows, bone paving with
   knuckles. No piece has more triangles than before (176 kinds: 457,746 before, 298,848 now); layout, lights and colliders as they were.
 
+- **The Drowned Grotto and what grows in the sea** (28 cards): 12 pieces in `tideProps.js` (dragon arches and spouts, serpent lamps,
+  fluted columns, the fallen king and his trident, the Tide's Heart, hoards) and 15 in `seaProps.js` (corals, fans, sponges, anemones,
+  kelp, crystals, stacks), with the hand tools of `tideKit.js`. The land is one eased skin (`tideLand.js`): the causeway follows a
+  smooth outline that covers every cell a hunter may stand on, its kerb is laid round that edge, the wave inlaid along it has rounded
+  bends, the platform's dragon is cut in tiles, and the water's foam follows the same edge. Heights, ways, colliders, lights, posts and
+  where each prop stands are the same as before (0 of 13,600 heights differ). The entrance draws 1,062,719 triangles in 153 calls
+  where it drew 1,347,889 in 171. The charter's ship and sea came with the passes on built things and on water.
+
 ## Checks
 
 Each commit was built, smoke-checked and tested as an exact copy of what was staged.
@@ -46,7 +54,8 @@ Each commit was built, smoke-checked and tested as an exact copy of what was sta
 | `be2b1d43` | passed | passed | 166 passed, 0 failed |
 | `68b36616`, `2be79fb2` | passed | passed | 155 passed, 0 failed |
 | `be53a427` | passed | passed | 105 passed, 0 failed |
-| Castle Sangrave | passed | passed | 231 passed, 0 failed |
+| `4f468149` | passed | passed | 231 passed, 0 failed |
+| The Drowned Grotto | passed | passed | 152 passed, 0 failed |
 
 Every piece and den was looked at beside the game as it was before this work. The Last Sheaf draws 453,467 triangles where it drew
 501,616 at the hall's door, and between 5% fewer and 7% more in four other views before the corn was thinned.
@@ -84,6 +93,16 @@ Still to run before a release: the whole test suite and the browser core loop on
   pow() base is guarded against negative values`, three lines (`bellwardenDen.js:561`, `gorgeLand.js:52`, `throneFloor.js:381`).
   Cause: none of the three could go below nought, but the test wants the guard written; it was not in the sets run for those commits.
   Retry: guarded; every test that reads the whole source is now part of each commit's set. Outcome: passes.
+
+- 2026-12-26, the Drowned Grotto's pieces, iterations 1 to 3. A clam's mantle and the kerbs came out dark. Cause: two shells wound the
+  wrong way. Sponge throats stood out of leaning pipes. Cause: the throat was set upright. The arch's scales read as a twisted rope.
+  Cause: they were painted corner by corner. Outcome: turned; the throat follows the lean; the necks have their own scaled shell.
+- 2026-12-26, the Drowned Grotto's floor, iteration 1. The mosaic's joints shone and its stones were dark. Cause: the edge test for the
+  joints was the wrong way round. Outcome: fixed, and the same in the causeway's side.
+- 2026-12-26, the Drowned Grotto, staged run 1. Error: `tests/den-looks.test.js`, 2 failed: `its stone has its markings`, `The Drowned
+  Grotto has the land's own ground`. Cause: both looked for the old floor and the skin laid over it, now one eased land. Outcome: the
+  first asks for the causeway, the second keeps to the two dens it still holds for, and a new test checks that stone lies under every
+  cell a hunter may stand on, level with the floor the game knows, with no face folded over.
 
 Proposed improvement (needs approval): a line in the art notes that eased or bent grid cells must be cut along the diagonal that
 keeps both halves facing out, since this fault has now come up three times.
