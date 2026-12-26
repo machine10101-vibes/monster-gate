@@ -1,6 +1,9 @@
 import * as THREE from 'three';
-import { VoxelModel, RNG, hash3, mix } from '../engine/voxel.js';
-import { bundle, cyl, blob, J, buildCrystal, buildRock, buildMushroom, buildOrcBones, buildPot } from './models.js';
+import { RNG, hash3 } from '../engine/voxel.js';
+import { buildCrystal, buildRock, buildMushroom, buildOrcBones, buildPot } from './models.js';
+import {
+  buildBat, buildCandles, buildCoinHeap, buildCoral, buildFish, buildGull, buildJelly, buildPebbles, buildShells, buildStalagmite,
+} from './denLifeProps.js';
 import { worldSeconds, CLOUD_WRAP_S } from './worldClock.js';
 import { buildSculptedRock } from './rockSculpt.js';
 
@@ -300,164 +303,9 @@ export const INSTANCE_THEMES = {
 /* Models                                                              */
 /* ------------------------------------------------------------------ */
 
-/** A stone spire, sometimes with a smaller one or two at its foot, shading from `lo` at the base to `hi` at the tip. */
-export function buildStalagmite(seed, lo, hi) {
-  const rng = new RNG(seed * 7 + 3);
-  const M = new VoxelModel(12, 26, 12);
-  const spires = rng.int(1, 3);
-  for (let s = 0; s < spires; s++) {
-    const cx = 6 + (s ? rng.range(-3, 3) : 0);
-    const cz = 6 + (s ? rng.range(-3, 3) : 0);
-    const h = s ? rng.int(7, 13) : rng.int(15, 25);
-    const r0 = s ? rng.range(1.3, 1.9) : rng.range(2.4, 3.3);
-    for (let y = 0; y < h; y++) {
-      const t = y / h;
-      const r = Math.max(0.55, r0 * Math.pow(1 - t, 0.85));
-      cyl(M, cx, cz, y, y + 1, r, (x, yy, z) => J(mix(lo, hi, t * 0.75 + hash3(x >> 1, yy >> 2, z >> 1, seed) * 0.25), x, yy, z, seed, 0.05));
-    }
-  }
-  return bundle([[M, 0.08, 6, 0, 6]]);
-}
-
-/** A low heap of gold coins with a few gems, for a boss's hoard. */
-export function buildCoinHeap(seed) {
-  const M = new VoxelModel(20, 9, 20);
-  blob(M, 10, 0.5, 10, 8, 4.2, 8, (x, y, z) => {
-    if (hash3(x, y, z, seed) > 0.94) return 0xfff3b8;
-    return J(mix(0xb8801a, 0xffd23f, hash3(x, y, z, seed + 1)), x, y, z, seed, 0.05);
-  }, seed, 0.55);
-  const gems = [0xff3b5c, 0x3bd1ff, 0x5cff7a, 0xb86bff];
-  const rng = new RNG(seed + 9);
-  for (let i = 0; i < 5; i++) {
-    const x = rng.int(5, 14);
-    const z = rng.int(5, 14);
-    let y = 8;
-    while (y > 0 && !M.has(x, y - 1, z)) y--;
-    M.set(x, y, z, gems[i % gems.length], true);
-  }
-  return bundle([[M, 0.09, 10, 0, 10]]);
-}
-
-/** A few loose stones. */
-function buildPebbles(seed, lo, hi) {
-  const M = new VoxelModel(16, 5, 16);
-  const rng = new RNG(seed * 5 + 1);
-  for (let i = 0; i < 5; i++) {
-    const r = rng.range(1, 2.4);
-    blob(M, rng.range(3, 13), 0.4, rng.range(3, 13), r, r * 0.7, r, (x, y, z) => J(mix(lo, hi, 0.3 + hash3(x, y, z, seed) * 0.5), x, y, z, seed, 0.06), seed + i, 0.4);
-  }
-  return bundle([[M, 0.07, 8, 0, 8]]);
-}
-
-/** Stubby candles of different heights, lit. */
-function buildCandles(seed) {
-  const M = new VoxelModel(10, 10, 10);
-  const rng = new RNG(seed * 11 + 4);
-  for (let i = 0; i < 4; i++) {
-    const x = rng.int(1, 8);
-    const z = rng.int(1, 8);
-    const h = rng.int(2, 6);
-    M.box(x, 0, z, x + 1, h, z + 1, (xx, y, zz) => J(0xeee4c8, xx, y, zz, seed, 0.04));
-    M.set(x, h, z, i % 2 ? 0xffd27a : 0xffb347, true);
-  }
-  return bundle([[M, 0.07, 5, 0, 5]]);
-}
-
 /** A rock with glowing cracks: cooling lava, its black crust broken into blocks. */
 export function buildMagmaRock(seed) {
   return buildSculptedRock({ seed, shape: ['slab', 'boulder', 'rubble'][Math.abs(seed | 0) % 3], w: 0.96, d: 0.96, h: 0.48, vox: 0.0625, look: 'magma' });
-}
-
-/** Branching coral, pink, orange or sea-green. */
-function buildCoral(seed) {
-  const M = new VoxelModel(12, 16, 12);
-  const rng = new RNG(seed * 13 + 2);
-  const base = [0xff6f91, 0xff9a4a, 0x4fd8b0][seed % 3];
-  const tip = [0xffc0d0, 0xffd49a, 0xb8ffe8][seed % 3];
-  for (let b = 0; b < 4; b++) {
-    let x = 6;
-    let z = 6;
-    const h = rng.int(7, 14);
-    for (let y = 0; y < h; y++) {
-      if (y > 2 && rng.chance(0.35)) x += rng.int(-1, 1);
-      if (y > 2 && rng.chance(0.35)) z += rng.int(-1, 1);
-      M.set(x, y, z, mix(base, tip, y / h), y === h - 1);
-    }
-  }
-  return bundle([[M, 0.08, 6, 0, 6]]);
-}
-
-/** Shells and a starfish on the sand. */
-function buildShells(seed) {
-  const M = new VoxelModel(14, 4, 14);
-  const rng = new RNG(seed * 3 + 8);
-  for (let i = 0; i < 4; i++) {
-    const x = rng.int(2, 11);
-    const z = rng.int(2, 11);
-    const c = [0xf6e6d0, 0xffc8b0, 0xe8d8ff][i % 3];
-    M.box(x, 0, z, x + 2, 1, z + 2, c);
-    M.set(x, 1, z, mix(c, 0xffffff, 0.4));
-  }
-  const sx = rng.int(4, 9);
-  const sz = rng.int(4, 9);
-  for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) M.set(sx + dx, 0, sz + dz, 0xff7a4a);
-  return bundle([[M, 0.07, 7, 0, 7]]);
-}
-
-/** A cave bat, wings spread along x, nose to +z, red eyes. */
-function buildBat() {
-  const M = new VoxelModel(15, 5, 8);
-  const fur = (x, y, z) => J(0x2c2432, x, y, z, 5, 0.06);
-  M.box(6, 1, 2, 9, 4, 6, fur);
-  M.box(6, 2, 6, 9, 4, 7, fur);
-  M.set(6, 4, 6, 0x2c2432);
-  M.set(8, 4, 6, 0x2c2432);
-  M.set(6, 3, 7, 0xff3b3b, true);
-  M.set(8, 3, 7, 0xff3b3b, true);
-  for (let i = 0; i < 6; i++) {
-    const z0 = 2 + Math.floor(i / 2);
-    const z1 = 6 - Math.floor(i / 3);
-    for (const x of [5 - i, 9 + i]) for (let z = z0; z < z1; z++) M.set(x, 3, z, i === 5 ? 0x1a141e : J(0x463a4e, x, 3, z, 6, 0.05));
-  }
-  return bundle([[M, 0.05, 7.5, 0, 4]]);
-}
-
-/** A gull gliding, wings along x, beak to +z. */
-function buildGull() {
-  const M = new VoxelModel(21, 4, 10);
-  M.box(9, 1, 1, 12, 3, 8, 0xf4f4f0);
-  M.box(9, 2, 8, 12, 4, 9, 0xf4f4f0);
-  M.set(10, 2, 9, 0xff9a2a);
-  M.set(10, 3, 8, 0x202020);
-  M.box(9, 1, 0, 12, 2, 1, 0xd8d8d8);
-  for (let i = 0; i < 9; i++) {
-    const c = i > 6 ? 0x2a2a2a : 0xb8bec4;
-    for (const x of [8 - i, 12 + i]) for (let z = 3; z < 6 - (i > 5 ? 1 : 0); z++) M.set(x, 2, z, c);
-  }
-  return bundle([[M, 0.06, 10.5, 0, 5]]);
-}
-
-/** A glowing jellyfish: a soft dome and trailing threads. */
-function buildJelly(seed) {
-  const M = new VoxelModel(11, 10, 11);
-  const [lo, hi] = [[0xff6fd8, 0xffc8f0], [0x4fe8d8, 0xc8fff6], [0x8f8bff, 0xd8d6ff]][seed % 3];
-  blob(M, 5.5, 6, 5.5, 4.4, 3.2, 4.4, (x, y) => (y < 6 ? null : mix(lo, hi, (y - 6) / 3)), seed, 0.15, true);
-  for (const [x, z] of [[3, 3], [7, 3], [5, 5], [3, 7], [7, 7], [5, 2], [5, 8]]) {
-    const h = 2 + ((x * 7 + z * 3 + seed) % 3);
-    for (let y = 6 - h; y < 6; y++) M.set(x + ((y + seed) % 2), y, z, mix(lo, 0x202040, 0.35), true);
-  }
-  return bundle([[M, 0.075, 5.5, 6, 5.5]]);
-}
-
-/** A silver fish, nose to +z. */
-function buildFish() {
-  const M = new VoxelModel(3, 3, 10);
-  M.box(0, 0, 2, 3, 3, 8, (x, y, z) => (y === 2 ? 0x4a6f8f : J(0xc8d4dc, x, y, z, 2, 0.05)));
-  M.box(1, 1, 8, 2, 2, 9, 0xc8d4dc);
-  M.set(0, 2, 7, 0x101010);
-  M.set(2, 2, 7, 0x101010);
-  M.box(1, 0, 0, 2, 3, 2, 0x6a8fa8);
-  return bundle([[M, 0.07, 1.5, 1.5, 5]]);
 }
 
 const CREATURES = { bat: () => [buildBat()], gull: () => [buildGull()], jelly: () => [buildJelly(0), buildJelly(1), buildJelly(2)], fish: () => [buildFish()] };

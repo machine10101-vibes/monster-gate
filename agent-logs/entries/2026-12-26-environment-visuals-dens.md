@@ -75,6 +75,8 @@ the dens. Branch `claude/gifted-ptolemy-eb2tua`. Not released yet.
   it; it now has an alcove, drawn only: heights, ways, blocks, lights and posts are the same as before, compared cell by cell.
 - **Mushrooms** (`mushrooms.js`): the small and the giant ones, in the caves, the woods and the dens, are round-capped with gills,
   skirts and warts; they were stacked cubes. `models.js` hands them on under their old names.
+- **What every den shares** (`denLifeProps.js`, 6 cards): stalagmites, loose stones, candles, coral, shells and the boss's gold, and the
+  bats, gulls, jellyfish and fish that move in the air and the water. Where they stand and how they move is as it was.
 - **Shared fix, `prism` in `plantKit.js`:** its faces were wound inward, and the materials draw front faces only, so every thorn, dry stalk,
   barnacle and glowing crystal tip cut with it showed its far inner side. Turned outward. Never released.
 
@@ -98,7 +100,8 @@ Each commit was built, smoke-checked and tested as an exact copy of what was sta
 | `156f35a0` | passed | passed | 163 passed, 0 failed |
 | `fdc78989` | passed | passed | 158 passed, 0 failed |
 | `d0acdea6` | passed | passed | 324 passed, 0 failed |
-| Velthra's Briarheart Hollow and the mushrooms | passed | passed | 468 passed, 0 failed |
+| `5f7d7575` | passed | passed | 468 passed, 0 failed |
+| What every den shares | passed | passed | 216 passed, 0 failed |
 
 Every piece and den was looked at beside the game as it was before this work. The Last Sheaf draws 453,467 triangles where it drew
 501,616 at the hall's door, and between 5% fewer and 7% more in four other views before the corn was thinned.

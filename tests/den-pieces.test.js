@@ -89,6 +89,13 @@ const DENS = {
       buildReels: [[1], [2]], buildPew: [[1], [2], [3]], buildAltar: [[]], buildOrgan: [[]], buildThrone: [[]], buildStake: [[1], [2]],
     },
   },
+  denLifeProps: {
+    pieces: {
+      buildStalagmite: [[1, 0x3a3a40, 0x8a8a94], [2, 0x3a3a40, 0x8a8a94], [3, 0x3a3a40, 0x8a8a94]], buildPebbles: [[1, 0x3a3a40, 0x8a8a94], [2, 0x3a3a40, 0x8a8a94]],
+      buildCandles: [[1], [2]], buildCoral: [[0], [1], [2]], buildShells: [[1], [2]], buildCoinHeap: [[1], [2]], buildBat: [[]], buildGull: [[]],
+      buildJelly: [[0], [1], [2]], buildFish: [[]],
+    },
+  },
   velthraProps: {
     pieces: {
       buildRootArch: [[1], [2]], buildVaultRib: [[1], [2]], buildRootColumn: [[1, 2.2], [2, 1.9]], buildWallRoot: [[1, 4.6], [2, 5.6], [3, 6.6]],
