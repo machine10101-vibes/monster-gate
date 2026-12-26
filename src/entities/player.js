@@ -868,7 +868,8 @@ export class Player {
       return true;
     }
     if (item.kind === 'light' || item.kind === 'none') return false;
-    if (item.kind === 'ranged' && !item.proj && !item.spell) {
+    // The Colosseum gives an archer their arrows: a match costs nobody their own, and no quiver runs dry in one.
+    if (item.kind === 'ranged' && !item.proj && !item.spell && !this.game.mmo?.pvpMatchId) {
       if (!this.game.progress.hasArrow()) {
         this.game.hud.toast(this.game.progress.data.armor.quiver ? 'The quiver is empty' : 'Equip a quiver of arrows', 1400);
         return false;
@@ -881,7 +882,6 @@ export class Player {
       if (!combat.ready(item)) { combat.early(item); return false; }
       const met = this.game.mmo.pvpAttackNearest(combat.reach(item));
       if (!met && item.kind === 'ranged') return this.tellNoFoe();
-      if (item.kind === 'ranged' && !item.proj && !item.spell && !this.game.progress.drawArrow()) return false;
       // Which of the weapon's three it is, World 1 and this screen count alike. A blade may swing at air, but not its finisher.
       const plain = item.kind === 'melee' && this.comboT > 0 ? (this.combo + 1) % 3 : 0;
       this.beginAttack(item, item.kind === 'ranged' ? 0 : !combat.on ? plain : met ? combat.chain.step : combat.swungAir(), false);
@@ -1569,7 +1569,7 @@ export class Player {
         g.spawnProjectile({ owner: 'player', ...this.shotOf(it, f), dmg, pierce, crit: aimed });
         g.audio.release(weaponFamily(it, it.held || this.heldKind));
       } else {
-        // In the Colosseum the arrow was drawn when World 1 was told of the shot.
+        // In the Colosseum the arrow is not the hunter's own.
         const arena = !!g.mmo?.pvpMatchId;
         const arrow = arena || g.progress.drawArrow();
         if (!arrow) return;

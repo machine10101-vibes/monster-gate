@@ -192,6 +192,7 @@
 /* ---------- practice ---------- */
 .col-champ { width: 22px; height: 22px; image-rendering: pixelated; }
 .col-lone { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; margin-top: 12px; padding: 10px 14px; font-size: 14px; text-align: left; color: #cfc6b4; background: linear-gradient(90deg, rgba(237, 200, 116, 0.13), rgba(237, 200, 116, 0.03)); border: 1px solid var(--col-line); border-radius: 9px; cursor: pointer; }
+.col-lone[data-new] { margin: 0 0 12px; }
 .col-lone span { flex: 1; }
 .col-lone b { color: #fff1c4; }
 .col-lone em { padding: 6px 13px; font-weight: 700; font-style: normal; color: #201402; background: linear-gradient(180deg, #ffe9a6, #d9a63f); border-radius: 6px; }
@@ -763,6 +764,45 @@ body.in-coliseum :is(.cast, .tbtn).over-cap { opacity: 0.32; filter: grayscale(1
 .col-terms button:hover, .col-terms button:focus-visible { border-color: var(--col-gold-hi); outline: none; box-shadow: 0 0 0 1px var(--col-gold), 0 0 20px rgba(237, 200, 116, 0.2); }
 
 /* ---------- smaller screens ---------- */
+/* Ulfgar's lessons: the list on the page about fighting, and the card under the clock while one is on. */
+.col-school { margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid var(--col-line); }
+.col-master { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 15px; }
+.col-master .col-face { width: 64px; border-radius: 8px; }
+.col-master h4 { margin: 0 0 4px; font-size: 17px; color: #fff1c4; }
+.col-master p { margin: 0 !important; font-size: 14px; line-height: 1.4; color: #cfc6b4; }
+.col-lessons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin: 13px 0 0; padding: 0; list-style: none; }
+.col-lessons :is(button, div) { display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 10px; align-content: center; align-items: center; box-sizing: border-box; width: 100%; height: 100%; padding: 9px 11px; text-align: left; color: #cfc6b4; background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(237, 200, 116, 0.22); border-radius: 8px; }
+.col-lessons button { cursor: pointer; }
+.col-lessons button:not(:disabled):hover { border-color: var(--col-gold); }
+.col-lessons button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.col-lessons button:disabled { cursor: default; opacity: 0.6; }
+.col-lessons .col-ic { grid-row: 1 / span 2; width: 26px; height: 26px; }
+.col-lessons b { font-size: 14px; line-height: 1.25; color: #fff; }
+.col-lessons small { font-size: 12.5px; color: #a59c8c; }
+.col-lessons .done :is(button, div) { background: rgba(143, 231, 156, 0.08); border-color: rgba(143, 231, 156, 0.36); }
+.col-lessons .done small { color: #8fe79c; }
+.col-lessons.still { max-width: 760px; margin: 4px auto 16px; }
+.col-coach { position: absolute; left: 50%; display: none; box-sizing: border-box; width: min(470px, calc(100vw - 24px)); padding: 10px 15px 9px; pointer-events: auto; background: rgba(12, 9, 18, 0.92); border: 1px solid rgba(237, 200, 116, 0.55); border-radius: 9px; transform: translateX(-50%); }
+.fighting > .col-coach.on { display: block; }
+.col-coach .top { display: flex; align-items: center; gap: 10px; }
+.col-coach .top .col-ic { flex: none; width: 24px; height: 24px; }
+.col-coach .top b { flex: 1; font-size: 16px; color: #fff1c4; }
+.col-coach .pips { display: flex; gap: 5px; }
+.col-coach .pips i { width: 13px; height: 13px; box-sizing: border-box; border: 2px solid rgba(237, 200, 116, 0.6); border-radius: 50%; }
+.col-coach .pips i.on { background: #8fe79c; border-color: #8fe79c; box-shadow: 0 0 8px rgba(143, 231, 156, 0.7); }
+.col-coach p { min-height: 42px; margin: 6px 0 4px !important; font-size: 15px; line-height: 1.4; color: #fff; }
+.col-coach .foot { display: flex; align-items: center; justify-content: space-between; }
+.col-coach .foot small { font-size: 12.5px; color: #a59c8c; }
+.col-coach .foot button { min-height: 24px; }
+.col-coach .foot button:disabled { visibility: hidden; }
+.col-coach.missed { border-color: #ff9b6b; }
+.col-coach.missed p { color: #ffcfb5; }
+.col-coach.learned { border-color: #8fe79c; }
+.col-coach.learned .top b { color: #b9f5c2; }
+.col-offer .with { margin: -8px 0 13px !important; line-height: 1.4; }
+.col-offer .with[hidden] { display: none; }
+.col-offer .col-row { flex-wrap: wrap; }
+
 @media (max-width: 1100px) {
   /* No room for both: the hunter's own health is in the bars, so their own frame makes way for them. */
   body.in-coliseum #hunter-frame { display: none; }
@@ -775,6 +815,10 @@ body.in-coliseum :is(.cast, .tbtn).over-cap { opacity: 0.32; filter: grayscale(1
   .col-titles { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 620px) {
+  .col-lessons { grid-template-columns: 1fr 1fr; }
+  .col-master { grid-template-columns: 48px minmax(0, 1fr); }
+  .col-master .col-face { width: 48px; }
+  .col-master .col-btn { grid-column: 1 / -1; }
   .col-card { padding: 14px 13px 12px; }
   .col-head { flex-direction: column; align-items: flex-start; gap: 12px; padding-right: 40px; }
   .col-head h2 { font-size: 14px; }
@@ -891,6 +935,24 @@ body.in-coliseum :is(.cast, .tbtn).over-cap { opacity: 0.32; filter: grayscale(1
   .col-boons > div { gap: 5px; padding: 2px 7px 5px 4px; }
   .col-boons .col-ic { width: 18px; height: 18px; }
   .col-boons b, .col-boons small { font-size: 12px; }
+  .col-school { margin-bottom: 9px; padding-bottom: 9px; }
+  .col-master { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; }
+  .col-master .col-face { width: 40px; }
+  .col-master h4 { margin: 0 0 2px; font-size: 14px; }
+  .col-master p { font-size: 12.5px; line-height: 1.3; }
+  .col-lessons { gap: 6px; margin-top: 8px; }
+  .col-lessons :is(button, div) { grid-template-columns: 20px minmax(0, 1fr); column-gap: 7px; min-height: 40px; padding: 4px 8px; }
+  .col-lessons .col-ic { width: 20px; height: 20px; }
+  .col-lessons b { font-size: 12.5px; line-height: 1.15; }
+  .col-lessons small { font-size: 12px; line-height: 1.15; }
+  .col-lessons.still { margin: 0 0 6px; }
+  .col-coach { width: min(390px, 48vw); padding: 5px 11px; }
+  .col-coach .top b { font-size: 13.5px; }
+  .col-coach .top .col-ic { width: 18px; height: 18px; }
+  .col-coach .pips i { width: 10px; height: 10px; }
+  .col-coach p { min-height: 34px; margin: 2px 0 !important; font-size: 12.5px; line-height: 1.35; }
+  .col-coach .foot button { min-height: 28px; padding: 0 6px; }
+  .col-offer .with { margin: -4px 0 8px !important; }
   .col-shrine { min-width: 0; padding: 4px 11px 5px 8px; }
   .col-shrine .col-ic { width: 22px; height: 22px; }
   .col-shrine b { font-size: 13px; }
@@ -986,7 +1048,7 @@ body.in-coliseum :is(.cast, .tbtn).over-cap { opacity: 0.32; filter: grayscale(1
 }
 /* A phone held upright is asked to turn: the battle waits behind that. */
 @media (orientation: portrait) and (max-width: 699px) {
-  body.touch #coliseum-ui :is(.col-hud, .col-feed, .col-foot, .col-count, .col-arrows, .col-shout, .col-low, .col-shrine, .col-boons, .col-arms, .col-winds) { display: none; }
+  body.touch #coliseum-ui :is(.col-hud, .col-feed, .col-foot, .col-count, .col-arrows, .col-shout, .col-low, .col-shrine, .col-boons, .col-arms, .col-winds, .col-coach) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .col-strip { animation: none; transform: translateY(-1000%); }

@@ -63,7 +63,7 @@ export function battlesHtml(recent, now) {
     const against = b.foes.length ? ` against ${esc(list(b.foes))}` : '';
     const beside = b.mates.length ? `, with ${esc(list(b.mates))}` : '';
     return `<li class="${b.won ? 'win' : 'loss'}"><img src="${picture(a.id)}" alt="" loading="lazy"><b class="verdict">${verdict}</b>
-      <div><b>${b.cup ? 'The Cup' : b.friendly ? 'Duel' : esc(b.mode)}${against}</b><small>${esc(a.name)}${beside} · ${mmss(b.ms)}</small></div>
+      <div><b>${b.cup ? 'The Cup' : b.friendly ? 'Duel' : esc(b.mode)}${against}</b><small>${esc(a.name)}${beside} · ${mmss(b.ms)}${b.champions ? ' · Champions stood in' : ''}</small></div>
       <div class="sums"><b class="${b.friendly ? '' : b.points >= 0 ? 'up' : 'down'}">${b.cup ? 'No points' : b.friendly ? 'Friendly' : `${b.points >= 0 ? '+' : ''}${b.points} points`}</b><small>${b.kills} ${b.kills === 1 ? 'kill' : 'kills'} · ${num(b.dealt)} damage</small></div>
       <time>${ago(now - b.at)}</time></li>`;
   }).join('')}</ol>`;

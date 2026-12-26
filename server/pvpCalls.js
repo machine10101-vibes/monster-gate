@@ -139,7 +139,8 @@ export function createPvpCalls(world, hall) {
     return call(mode, tier);
   }
   function prefs(session, msg) {
-    session.pvpPrefs = { calls: msg?.calls !== false, duels: msg?.duels !== false, watched: msg?.watched !== false };
+    session.pvpPrefs = { calls: msg?.calls !== false, duels: msg?.duels !== false, watched: msg?.watched !== false, fill: msg?.fill !== false };
+    hall.changed?.(session);
     return true;
   }
 

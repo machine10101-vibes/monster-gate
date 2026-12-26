@@ -3,6 +3,7 @@ import { ARENA_STATES, SHRINE_POWERS } from '../data/arenaSkills.js';
 import { GUARD } from '../data/arenaBlows.js';
 import { clock, el, esc, put } from './coliseumBits.js';
 import { powerColor, powerIcon, stateIcon } from './coliseumIcons.js';
+import { mountCoach } from './coliseumLessons.js';
 
 /** How long a call-out stays up. */
 const SHOUT_MS = 2300;
@@ -49,7 +50,7 @@ export function spread(pins, wide, gap = 8, line = 58) {
  * awake, the calls when somebody falls, what the hunter is under and for how long, the red edge when the hunter is
  * close to it, and the evade button's wait on a touch screen.
  */
-export function mountBattle(root, coliseum) {
+export function mountBattle(root, coliseum, press) {
   const low = el('col-low');
   const arrows = el('col-arrows');
   const shout = el('col-shout');
@@ -61,6 +62,7 @@ export function mountBattle(root, coliseum) {
   const [three, held] = arms.children;
   const winds = el('col-winds');
   root.append(low, arrows, shrine, boons, arms, winds, shout);
+  const coach = mountCoach(root, coliseum, press);
   /** A ring over whoever has a finisher coming at the hunter: it closes as the blow comes, and turns gold when a guard raised then would be perfect. */
   const closing = new Map();
   /** Over the name and the bar of health that stand above everybody's head. */
@@ -208,6 +210,7 @@ export function mountBattle(root, coliseum) {
         floor = arms.classList.contains('on') ? arms.getBoundingClientRect().top - POINTER_FOOT : Infinity;
         boons.style.setProperty('--under', `${Math.round(root.querySelector('.col-team.t0').getBoundingClientRect().bottom)}px`);
       }
+      top = coach.paint(on, top);
       low.classList.toggle('on', on && !m.result && !!me && !me.out && me.hp > 0 && me.hp / (me.maxHp || 1) < 0.3);
       // The shrine that stirs, under the clock: whose it is to take, and how long there is.
       const wake = on ? coliseum.shrineAt() : null;

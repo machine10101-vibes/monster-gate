@@ -37,6 +37,9 @@ const RING_STEPS = 30;
 /** What a blow was, for the line that tells of a fall: a skill's name, or what was left burning. */
 const hitName = (msg) => arenaSkill(msg.skill)?.name || (msg.dot === 'burn' ? 'Flames' : msg.dot === 'poison' ? 'Poison' : msg.dot === 'bleed' ? 'Bleeding' : msg.pet ? 'Companion' : msg.thorns ? 'Thorns' : msg.sudden ? 'Sudden death' : '');
 
+/** When champions step in for a hunter on a list, on this page's clock; null when they are not to, or World 1 does not say. */
+const fillAt = (msg) => (Number.isFinite(msg.fill_in) ? clock() + msg.fill_in : null);
+
 /**
  * A hunter's side of the Colosseum: the sign-up list, the ready check and the match, as World 1 tells them
  * (server/pvp.js), and what those look like in the world. The panels are drawn from this by src/ui/coliseum.js.
@@ -101,7 +104,7 @@ export class Coliseum {
 
   onQueue(msg) {
     if (msg.status === 'queued') {
-      this.queue = { mode: msg.mode, tier: msg.tier ?? null, size: msg.party_size || 1, since: clock() - (msg.waited_ms || 0), waiting: this.queue?.waiting || 0, needed: Number(msg.mode?.[0]) * 2 || 2, note: msg.message || '' };
+      this.queue = { mode: msg.mode, tier: msg.tier ?? null, size: msg.party_size || 1, since: clock() - (msg.waited_ms || 0), waiting: this.queue?.waiting || 0, needed: Number(msg.mode?.[0]) * 2 || 2, note: msg.message || '', fillAt: fillAt(msg) };
       this.notice = '';
       this.offer = null;
     } else {
@@ -113,7 +116,7 @@ export class Coliseum {
   }
 
   onWaiting(msg) {
-    if (this.queue?.mode === msg.mode) Object.assign(this.queue, { waiting: msg.waiting | 0, needed: msg.needed | 0 });
+    if (this.queue?.mode === msg.mode) Object.assign(this.queue, { waiting: msg.waiting | 0, needed: msg.needed | 0, fillAt: fillAt(msg) });
     this.changed();
   }
 
@@ -225,7 +228,7 @@ export class Coliseum {
 
   onFound(msg) {
     const span = Number(msg.expires_in) || 20000;
-    this.offer = { id: msg.proposal_id, mode: msg.mode, practice: msg.practice || null, required: msg.required || Number(msg.mode?.[0]) * 2 || 2, accepted: 0, answered: !!msg.answered, until: clock() + span, span };
+    this.offer = { id: msg.proposal_id, mode: msg.mode, practice: msg.practice || null, champions: msg.champions | 0, required: msg.required || Number(msg.mode?.[0]) * 2 || 2, accepted: 0, answered: !!msg.answered, until: clock() + span, span };
     this.game?.audio?.horn?.();
     this.changed();
   }
@@ -371,11 +374,12 @@ export class Coliseum {
       me: this.mmo.you?.id, id: msg.match_id, mode: msg.mode, team: msg.team, arena: msg.arena, name: msg.arena_name || plan.name, plan, fighters,
       // A battle in the vale is a match with five works to hold: nobody is out of it for good, and no sudden death ends it.
       field: msg.field ? this.vale.begin(msg) : null,
-      startsAt: t + (Number(msg.starts_in) || 0) - (Number(msg.ran_for) || 0), suddenAt: msg.field ? Infinity : t + (Number(msg.sudden_in) || 240000), begun: false, sudden: false, count: 0, feed: [], fellAt: 0, result: null,
+      startsAt: t + (Number(msg.starts_in) || 0) - (Number(msg.ran_for) || 0), suddenAt: msg.field || msg.lesson ? Infinity : t + (Number(msg.sudden_in) || 240000), begun: false, sudden: false, count: 0, feed: [], fellAt: 0, result: null,
       friendly: !!msg.friendly, practice: msg.practice || null, gauntlet: msg.gauntlet || null, skills: !!msg.skills,
       // World 1 settles a blow when it lands, and knows a guard: one from before that does not say so.
       craft: !!msg.craft,
       // Levels and gear set aside, with the level skills are taken up to; and the round of the Cup it is, if any.
+      lesson: msg.lesson ? this.lessonOf(msg.lesson) : null,
       even: !!msg.even, cap: msg.even ? msg.skill_cap || null : null, cup: msg.cup || null, falls: 0, streaks: new Map(), shout: null, watch: null, shrine: null,
       // Only looking on: `team` is null, and `watch` whom the picture stays with (null for all of them).
       watching: !!msg.watching, kind: msg.kind || null, watchers: msg.watchers | 0,
@@ -601,6 +605,20 @@ export class Coliseum {
   /** A finisher sets out: { id, target, ms }. */
   onWind(msg) {
     if (this.match && msg.match_id === this.match.id && this.fighter(msg.id)) this.combat.onWind(msg);
+  }
+  /** The lesson that is on (src/data/lessons.js), as World 1 tells it: { id, n, of, so, goal, state, count, miss }. */
+  lessonOf(msg, was = null) {
+    return { id: msg.id, afar: !!msg.afar, n: msg.n | 0, of: msg.of | 0, so: msg.so | 0, goal: msg.goal | 0, state: msg.state || 'on', miss: msg.miss || (msg.count || !was || was.id !== msg.id ? null : was.miss), missAt: msg.miss ? clock() : was?.missAt || 0 };
+  }
+  onLesson(msg) {
+    const m = this.match;
+    if (this.mmo.you && Array.isArray(msg.done)) this.mmo.you.pvp_lessons = { done: msg.done };
+    if (!m || msg.match_id !== m.id) return;
+    m.lesson = this.lessonOf(msg, m.lesson);
+    const audio = this.game?.audio;
+    if (msg.state === 'done') { audio?.tone?.(660, 0.16, 'triangle', 0.13); audio?.tone?.(880, 0.16, 'triangle', 0.13, 0, 0.12); audio?.tone?.(1320, 0.34, 'triangle', 0.13, 0, 0.24); this.game?.world?.colosseum?.roar?.(0.6); }
+    else if (msg.count) audio?.tone?.(880, 0.14, 'triangle', 0.12, 60);
+    this.changed();
   }
   onPush(msg) {
     if (this.match && msg.match_id === this.match.id) this.combat.onPush(msg);

@@ -178,6 +178,8 @@ export function createStrikes(rules) {
   return {
     attack, tick, stop, swinging, opening, open, parried,
     begin: (match) => Object.assign(match, { swings: [], chains: new Map() }),
+    /** The next strike is their finisher, if what they hold has one. */
+    prime: (match, session) => { const way = weaponWay(weaponOf(session)); if (way.hits) match.chains.set(session.id, { at: now() - way.gaps[1], step: 1, gap: way.gaps[1], way }); },
     /** The next strike is the first of three again. */
     unchain: (match, id) => { const c = match.chains.get(id); if (c) c.step = -1; },
   };

@@ -42,7 +42,7 @@ const facing = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
  * match's own (server/pvp.js), so they are refused what a hunter would be.
  *
  * `rules` also has: now, random, skills (server/pvpSkills.js), guard (server/pvpGuard.js), standing(match, team), teamOf(match, id), over(match),
- * tell(match, type, data), itemOf(session) and dirty(session).
+ * tell(match, type, data), itemOf(session), dirty(session) and prime(match, session), which makes their next blow a finisher.
  */
 export function createBrain(rules) {
   const { now, random, skills, guard, standing, teamOf, over, tell } = rules;
@@ -136,6 +136,7 @@ export function createBrain(rules) {
 
   /** Word of a skill on its way (server/pvpSkills.js): whoever sees it coming rolls out from under it, if they are quick. */
   function heard(match, by, a, targets, at) {
+    if (drilling(match)) return;
     const t = now();
     for (const c of standing(match, 1 - teamOf(match, by.id))) {
       const m = c.mind;
@@ -154,6 +155,7 @@ export function createBrain(rules) {
    * blow only by good guess. They hold their guard up to it, at the last moment if they are good, or roll.
    */
   function swung(match, by, target, ms, finish) {
+    if (drilling(match)) return;
     const c = target;
     const m = c.mind;
     // In the middle of a swing of their own there is still time to be ready for a finisher, but not for anything quicker.
@@ -501,7 +503,7 @@ export function createBrain(rules) {
       m.hurtAt = m.woundedAt = t;
       m.fury = Math.min(100, m.fury + ARENA_FURY.hurt);
       // Struck by somebody close: now and then they roll clear, or past them.
-      if (!m.flight && random() < c.skill.evade * 0.22) m.rollAt ??= t + c.skill.react * 0.5;
+      if (!m.flight && !drilling(match) && random() < c.skill.evade * 0.22) m.rollAt ??= t + c.skill.react * 0.5;
     }
     m.hp = c.hp;
     if (c.pvpDead) {
@@ -581,6 +583,11 @@ export function createBrain(rules) {
     }
 
     const seen = foe && sees(match, c, foe);
+    if (drilling(match)) {
+      drill(match, c, foe, d, seen, t, dt);
+      pose(match, c, t);
+      return;
+    }
     if (mindGuard(match, c, foe, d, t)) {
       walk(match, c, foe, foes, seen, t, dt);
       if (foe) c.yaw = facing(c, foe);
@@ -604,6 +611,34 @@ export function createBrain(rules) {
     if (t - m.hushAt > 1000) return false;
     m.castAt = Math.min(m.castAt, t);
     return true;
+  }
+
+  /* ------------------------------------------------ a lesson ------------------------------------------------ */
+
+  /** Whether they are giving a lesson (server/pvpLessons.js) rather than fighting: no guard, no evading, no skills. */
+  const drilling = (match) => !!match.lesson && (match.lesson.on.drill !== 'bout' || match.lesson.state !== 'on' || now() < match.lesson.restTill);
+  /** What is the lesson's: they stand and are struck, or come close and strike, at a beat a beginner can follow. */
+  function drill(match, c, foe, d, seen, t, dt) {
+    const m = c.mind;
+    const { on, state, restTill } = match.lesson;
+    m.rollAt = m.guardAt = null;
+    if (guard.up(match, c.id)) guard.lower(match, c.id);
+    const strikes = foe && state === 'on' && (on.drill === 'blows' || on.drill === 'finishers');
+    if (!strikes || t < restTill) {
+      m.strikeAt = Math.max(m.strikeAt, t + 500);
+      // Out of the way of a hunter who wants room for a bow, but never so far that they have to be looked for.
+      const [x, z] = foe && (d > 11 || !seen) ? toward(match, c, foe.x, foe.z, t) : [0, 0];
+      go(match, c, foe, d, x, z, 0.8, dt);
+      return;
+    }
+    const near = seen && d <= m.range;
+    if (near && t >= m.strikeAt && m.state === 'idle') {
+      if (on.drill === 'finishers') rules.prime(match, c);
+      strike(match, c, foe, t);
+      m.strikeAt = t + (on.drill === 'finishers' ? 2600 : gapOf(m.arm, match.chains.get(c.id)?.step || 0) * 1.45);
+    }
+    const [x, z] = d > m.range - 0.6 || !seen ? toward(match, c, foe.x, foe.z, t) : [0, 0];
+    go(match, c, foe, d, x, z, 0.85, dt);
   }
 
   function strike(match, c, foe, t) {
@@ -679,6 +714,11 @@ export function createBrain(rules) {
       z = -Math.sin(a) * m.side + Math.cos(a) * out;
       share = 0.34;
     }
+    go(match, c, foe, d, x, z, share, dt);
+  }
+  /** A moment's step in a direction, at a share of their pace, as a hunter's own feet would take it. */
+  function go(match, c, foe, d, x, z, share, dt) {
+    const m = c.mind;
     // Nobody stands in anybody.
     for (const p of [...standing(match, 0), ...standing(match, 1)]) {
       const k = far(p, c);
