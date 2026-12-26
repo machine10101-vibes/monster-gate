@@ -73,6 +73,23 @@ after pictures sent to the owner. They go live once all ten are done.
   backward, all of a piece.
 - `standing` in `hellguard.js` is the upright fire that the Hellcaster and Malgrath share. The Hellcaster lifts his fist as he bows over the coal: the
   butt of his staff met the floor and the staff tipped over.
+
+## 55. The Shadow King (`src/entities/shadowKingForm.js`, `shadowKing.js`)
+
+- Body: 93442 triangles (82384 before); there is one in the hall, as tall as he was. Black iron with nobody in it: a masked helm with two slits of light, and
+  behind it, clear of it, a black sun of nine rays, which is his crown; a wing of five iron feathers on either shoulder, feathers at the elbows, hips and
+  knees; the hands of a dead man clasped round his breast from behind, with cold light between them; where his waist should be, a twist of dark that
+  turns; skirts and a cloak that end in wisps, with the eclipse on the cloak; the old king's broken gold crown on a chain at his hip. Duskreaver as it was.
+- Movement: he fights with the sword at arm's length, by his cheek with its point at them, and his other hand open: it goes down to the floor and up for the
+  Grasp and the Blade Storm, and what lies under the floor comes up with it. The Reaping goes right round him; the Execution is the length of him and the sword;
+  for the Shadowstep he goes down on his fingertips and is where the point is; the Dread and the Nightfall go into the floor; for the Eclipse he shuts
+  like a fist and is flung open. The wings lift as a blow gathers and beat down with it, the sun swells, the dark in him turns faster. Left alone he
+  looks at you like a crow, in jerks, head on one side (the sun stays upright); looks into his hand; lays it on the old crown; shakes his wings out.
+  Damage, timing, reach and size are as they were.
+- Death: the light flares, gutters and goes out, and the armour comes down where it stood, a piece at a time; the old crown rolls out last.
+- He was the last on the knights' old rig: `src/entities/knights.js` and `throneLordModels.js` are gone, and with them the old poses in `knightAI.js`, his row in
+  `limbJoints.js`, the old Demon Knight's sword and shield in `knightWeapons.js`, and the helpers of `knightKit.js` that nothing else used. The studio of the
+  throne instances (`agent-logs/throne-instances/models.mjs`, `hall.mjs`) builds the new ones.
 - `throneGuards.js` had no users left and is gone, and so is the way of dying in `throneAI.js` that only the old Malgrath had. The Shadow King is the same to the last
   corner (compared by hash). The codex speaks of Malgrath as he is now.
 - Tests: `hell-guards-model` (4 more); he is in `weapon-grips` (both blades up and forward as he comes on), `monster-steps` and `monster-same-view`.
@@ -153,11 +170,31 @@ after pictures sent to the owner. They go live once all ten are done.
   2.765248713582659". Root causes: the Fang was level as he ran; a limit set from his running height, which is bent. Retry: the Fang tipped up; limits set from what
   the films show. Outcome: 66/66, 59/59, 57/57, 3/3.
 
+- 2026-12-26 16:44, 55, iteration 1, films. In the Dread and the Nightfall the sword lay along the floor; dead, his skirts stood up like a tent. Root cause: a
+  weapon may go into the floor only as far as it is told, and he was told 0.3 m; the skirts stayed on his hips. Retry: 1.2 m; the skirts and the old crown fall by
+  themselves. The first edit of the three did not save, as its text did not match. Outcome: both right.
+- 2026-12-26 16:46, 55, iteration 2, his tests. Exact errors: "before him, over the floor: -4.641264942556692,6.478231052037409
+  0.08467428090472229,5.329319543447323"; "down 4.317709903134474 and up 4.318778225454284"; "the armL lies on the floor: 0.25119271940196364 1.628880814381314".
+  Root causes: the two ends of the Reaping were fitted with the arm bent two different ways, so the sword dipped between them; the test did not say where the
+  Blade Storm was aimed; his arms fell bent and lay on their elbows. Retry: the first end fitted again from the second; the test says it; the arms fall
+  straight. Outcome: 7 of 8.
+- 2026-12-26 16:47, 55, iteration 2, tracing the fall. The sword jumped up 0.7 m as he let go of it. Root cause: its point was under the floor as it hung. Retry: he
+  lowers it till the point is just over the floor. Outcome: it drops.
+- 2026-12-26 16:48, 55, iteration 3, the four test groups. Exact errors: "the hip lies on the floor: -0.5604349513020399 0.8633313269032319"; "shadowking chase: up
+  0.25, forward 0.96"; "orcwarrior front foot -0.5748724266600789"; "windup: -0.176 m". Root causes: his belt lay on the feathers that hang from it; he ran with
+  the blade a hair too low; I had put the Orc Warrior in the test in place of the King, and an orc's foot is not posed by that code alone; his cloak
+  went through the floor when he crouched. Retry: the belt falls on its back; the guard a little higher; the test keeps to the types that are left; the
+  cloak gathers on the floor. Outcome: 74/74, 59/59, 58/58, 3/3.
+- 2026-12-26 16:51, 55, iteration 4, final pictures. In the codex he was tiny and off centre; no test saw it. Root cause: to measure his cloak I computed its
+  outline a second time, and three.js then counts every way the cloth can bend. Retry: the outline the cloth kit had taken; a test that no bend swells his
+  outline. Outcome: he fills the frame; the same four groups pass.
+
 ## Checks
 
 - 52, 2026-12-26 15:44: four groups 58/58, 59/59, 55/55, 6/6; `npm run build` passes. The full suite and the smoke check are due with the ten.
 - 53, 2026-12-26 16:04: four groups 62/62, 59/59, 56/56, 6/6; `npm run build` passes; photographed in the hall, no console errors.
 - 54, 2026-12-26 16:28: four groups 66/66, 59/59, 57/57, 3/3; `npm run build` passes; photographed in the hall, no console errors.
+- 55, 2026-12-26 16:54: four groups 74/74, 59/59, 58/58, 3/3; `npm run build` passes; photographed in the hall, no console errors.
 
 ## Release
 

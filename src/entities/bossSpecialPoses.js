@@ -4,6 +4,7 @@ import { ROLL_MID } from './sobekar.js';
 import { BROADSIDE } from './pirateKing.js';
 import { WALTZ } from './sunlessPrince.js';
 import { HEAVEN } from './juggernaut.js';
+import { BLADE_STORM } from './shadowKing.js';
 import * as WYRM from './grand/specials/sunwyrm.js';
 import * as LORD from './grand/specials/undyinglord.js';
 
@@ -26,6 +27,7 @@ export const RIG = {
   pirateking: BROADSIDE,
   darkprince: WALTZ,
   holyjuggernaut: HEAVEN,
+  shadowking: BLADE_STORM,
   // Wound round with the hammer behind him, thrown underhand; he waits with his hand out, and it comes back to it.
   blackrockking: () => {
     const coil = K({ lean: 0.3, twist: 1.15, rx: 0.75, rz: 0.4, re: -0.25, rb: 2.4, lx: -1.0, lz: 0.2, le: -0.6, ll: 0.7, lr: -0.75, kl: 0.4, kr: 0.8, crouch: 0.36, hx: 0.05 });

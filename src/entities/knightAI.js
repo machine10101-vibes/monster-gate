@@ -1,7 +1,6 @@
-import { kneeLift } from './limbJoints.js';
 import * as THREE from 'three';
 import { clamp } from '../engine/voxel.js';
-import { monsterEvents, monsterJitter } from './monsterDice.js';
+import { monsterEvents } from './monsterDice.js';
 import { DAWN_GUARDS } from '../data/throneLords.js';
 import { FEL_BOLT } from '../data/orcWarband.js';
 import { scatter, shock, spray } from './impactFx.js';
@@ -46,8 +45,6 @@ const TIMES = {
 export const knightRage = (m) => (m.enraged || (m.puppet && m.hp < m.maxHp * 0.5) ? 1.3 : 1);
 export const knightDur = (m, state) => {
   const d = (TIMES[m.atk] || TIMES.smash)[state] || 0.5;
-  // World 1 gives every melee windup the same time (server/world.js); the throne's knights are posed to it.
-  if (state === 'wind' && m.puppet && m.model?.poses && m.atk !== 'bolt') return 0.55;
   return state === 'wind' && m.atk !== 'bolt' ? d / knightRage(m) : d;
 };
 
@@ -299,32 +296,6 @@ export function knightThink(m, dt, c) {
 /* ---------------------------------------------------------------- */
 /* Poses                                                             */
 /* ---------------------------------------------------------------- */
-const lerpA = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u);
-const ease = (t) => t * t * (3 - 2 * t);
-const HOLY_POSES = {
-  guard: { pos: [0.3, 0.4, 0.62], dir: [-0.8, 0.52, 0.3] },
-  raise: { pos: [0.05, 0.95, 0.05], dir: [-0.12, 1, -0.3] },
-  slam: { pos: [0.0, 0.5, 0.35], dir: [0.04, -0.5, 1] },
-  pillar: { pos: [0.0, 1.05, 0.2], dir: [0, 1, 0.05] },
-};
-const DEMON_POSES = {
-  guard: { pos: [-0.66, 0.2, 0.74], dir: [-0.12, 1, 0.12] },
-  back: { pos: [-0.85, 0.75, -0.1], dir: [-0.85, 0.6, -0.6] },
-  swept: { pos: [0.35, 0.4, 0.95], dir: [0.95, 0.15, 0.55] },
-  raise: { pos: [-0.35, 0.9, 0.2], dir: [-0.1, 1, -0.2] },
-  plunge: { pos: [-0.1, 0.35, 0.9], dir: [0, -0.35, 1] },
-  hip: { pos: [-0.8, 0.45, 0.3], dir: [-0.5, 0.5, -0.8] },
-};
-/** A guard with its own weapon brings its own poses (`model.poses`) for those it holds differently. */
-const posesOf = (m, base) => (m.model.poses ? (m.model.posesFull ||= { ...base, ...m.model.poses }) : base);
-const mix = (P, a, b, u) => {
-  const e = ease(clamp(u, 0, 1));
-  return { pos: lerpA(P[a].pos, P[b].pos, e), dir: lerpA(P[a].dir, P[b].dir, e), face: [0, 0, 1] };
-};
-
-const _v = new THREE.Vector3();
-void _v;
-
 /** Smoke off the shoulders of the dark ones, and motes of light round the bright; the Keep Warden has each on its own side. */
 function aura(m, holy) {
   const both = m.type === 'keepwarden';
@@ -340,12 +311,13 @@ function aura(m, holy) {
   }
 }
 
+const HEAD_V = new THREE.Vector3();
 const IN_BLOW = new Set(['wind', 'strike', 'dash', 'recover']);
 /**
- * Those carved anew (src/entities/demonKnight.js) go on planted feet, by their own stances and strokes. World 1 has one
+ * They go on planted feet, each by the stances and strokes of his own file (src/entities/demonKnight.js and the like). World 1 has one
  * plain attack for them, and dice every screen shares say which of their strokes it is this time.
  */
-function animateAnew(m, dt, { t, hk, lookSm }) {
+export function animateKnight(m, dt, { t, hk, lookSm }) {
   const st = m.state === 'dead' ? 'idle' : m.state;
   const K = m.model.kind;
   const told = worldBlow(m);
@@ -427,140 +399,3 @@ export function deadKnight(m, dt, { u, side, bs, dissolve }) {
   const k2 = dissolve(2.5, 0.8, both ? [0x3a3a42, 0xff5a1a, 0xffffff, 0x9ad8ff] : [0x3a3a42, 0x1a1214, 0xff5a1a, 0xff8a2a], 5);
   for (const b of F.all) if (b.free) b.o.scale.setScalar(Math.max(0.001, 1 - k2 * k2));
 }
-
-export function animateKnight(m, dt, ctx) {
-  if (m.model.kind) return animateAnew(m, dt, ctx);
-  const { spd, t, hk, spawnS } = ctx;
-  const p = m.model.parts;
-  const holy = HOLY_ORDER.has(m.type);
-  const gait = Math.min(1, spd / 2.6);
-  m.gaitC = (m.gaitC || 0) + dt * (2.8 + spd * 1.7);
-  const c = m.gaitC;
-  const lk = Math.min(1, dt * 12);
-  const stepL = Math.sin(c) * 0.55 * gait;
-  const stepR = Math.sin(c + Math.PI) * 0.55 * gait;
-
-  const st = m.state === 'dead' ? 'idle' : m.state;
-  const atk = m.atk || 'smash';
-  const dur = (s) => (st === s ? knightDur(m, s) : 1);
-  const u = clamp(m.t / (st === 'wind' ? dur('wind') : st === 'strike' ? dur('strike') : st === 'dash' ? dur('dash') : st === 'recover' ? dur('recover') : 1), 0, 1);
-  // Weight into every blow: the knees bend and the body drops as the weapon lands.
-  let crouch = 0;
-  if (st === 'strike') crouch = Math.sin(Math.min(1, u * 1.6) * Math.PI * 0.5) * (1 - Math.max(0, u - 0.6) * 1.5);
-  else if (st === 'recover') crouch = Math.max(0, 1 - u * 2) * 0.6;
-  else if (st === 'wind') crouch = 0.2 * u;
-  p.legL.rotation.x += (stepL - crouch * 0.62 - p.legL.rotation.x) * lk;
-  p.legR.rotation.x += (stepR - crouch * 0.38 - p.legR.rotation.x) * lk;
-  p.kneeL.rotation.x += (kneeLift(c) * 0.8 * gait + crouch * 1.05 - p.kneeL.rotation.x) * lk;
-  p.kneeR.rotation.x += (kneeLift(c + Math.PI) * 0.8 * gait + crouch * 0.95 - p.kneeR.rotation.x) * lk;
-  let lean = 0.04 + gait * 0.05;
-  let twist = 0;
-  let pose;
-  let shieldZ = 0;
-  let shieldRot = 0.22;
-  const sway = Math.sin(t * 1.7) * 0.012;
-  const HP = holy ? posesOf(m, HOLY_POSES) : null;
-  const DP = holy ? null : posesOf(m, DEMON_POSES);
-  if (holy) {
-    if (st === 'wind') {
-      pose = mix(HP, 'guard', atk === 'smite' || atk === 'bolt' ? 'pillar' : 'raise', u);
-      lean = -0.12 * u;
-    } else if (st === 'strike') {
-      const from = atk === 'smite' || atk === 'bolt' ? 'pillar' : 'raise';
-      pose = mix(HP, from, atk === 'bolt' ? 'cast' : 'slam', Math.min(1, u * 4));
-      lean = -0.12 + (atk === 'bolt' ? 0.36 : 0.55) * Math.min(1, u * 4);
-    } else if (st === 'recover') {
-      pose = mix(HP, atk === 'bolt' ? 'cast' : 'slam', 'guard', u);
-      lean = 0.38 * (1 - u);
-    } else {
-      pose = { pos: HP.guard.pos.map((v, i) => v + (i === 1 ? Math.sin(t * 1.6) * 0.012 : 0)), dir: HP.guard.dir, face: [0, 0, 1] };
-    }
-    p.body.userData.pose = pose;
-    m.model.holdHammer(pose);
-  } else {
-    if (st === 'wind') {
-      if (atk === 'cleave') {
-        pose = mix(DP, 'guard', 'back', u);
-        twist = 0.6 * u;
-      } else if (atk === 'rush') {
-        pose = mix(DP, 'guard', 'hip', u);
-        shieldZ = 0.18 * u;
-        lean = 0.25 * u;
-      } else if (atk === 'bolt') {
-        // A caster's staff stays planted: the fire is thrown from the open hand.
-        pose = mix(DP, 'guard', 'guard', 0);
-        lean = -0.08 * u;
-        twist = 0.45 * u;
-      } else {
-        pose = mix(DP, 'guard', 'raise', u);
-        lean = -0.1 * u;
-      }
-    } else if (st === 'strike') {
-      if (atk === 'cleave') {
-        pose = mix(DP, 'back', 'swept', Math.min(1, u * 3.5));
-        twist = 0.6 - 1.3 * Math.min(1, u * 3.5);
-      } else if (atk === 'bolt') {
-        pose = mix(DP, 'guard', 'guard', 0);
-        lean = 0.24 * Math.min(1, u * 4);
-        twist = 0.45 - 0.95 * Math.min(1, u * 4);
-      } else {
-        pose = mix(DP, 'raise', 'plunge', Math.min(1, u * 4));
-        lean = -0.1 + 0.5 * Math.min(1, u * 4);
-      }
-    } else if (st === 'dash') {
-      pose = mix(DP, 'guard', 'hip', 1);
-      shieldZ = 0.32;
-      lean = 0.32;
-    } else if (st === 'recover') {
-      const from = atk === 'cleave' ? 'swept' : atk === 'rush' ? 'hip' : atk === 'bolt' ? 'guard' : 'plunge';
-      pose = mix(DP, from, 'guard', u);
-      twist = atk === 'cleave' ? -0.7 * (1 - u) : 0;
-      lean = 0.2 * (1 - u);
-    } else {
-      pose = { pos: DP.guard.pos.map((v, i) => v + (i === 1 ? Math.sin(t * 1.4) * 0.01 : 0)), dir: DP.guard.dir, face: [0, 0, 1] };
-    }
-    m.model.holdGear(pose);
-    p.shield.position.z += (0.5 + shieldZ - p.shield.position.z) * lk;
-    p.shield.rotation.y += (shieldRot - p.shield.rotation.y) * lk;
-  }
-  p.body.rotation.x += (lean + sway - p.body.rotation.x) * Math.min(1, dt * 9);
-  p.body.rotation.y += (twist - p.body.rotation.y) * Math.min(1, dt * 14);
-  p.body.rotation.z = Math.sin(c) * 0.03 * gait;
-  p.head.rotation.y += (ctx.lookSm * 0.6 - p.head.rotation.y - p.body.rotation.y * 0.5) * Math.min(1, dt * 8);
-  p.head.rotation.x += ((st === 'chase' ? 0.04 : -0.06) - p.head.rotation.x) * lk;
-  p.cloth.rotation.x = Math.sin(c * 2) * 0.05 * gait + Math.sin(t * 2) * 0.02;
-  if (p.cape) p.cape.rotation.x = 0.06 + gait * 0.2 + Math.sin(t * 1.6) * 0.04 + Math.sin(c * 2) * 0.05 * gait;
-  void hk;
-  void spawnS;
-
-  aura(m, holy);
-  // Glowing emblems, eyes and runes pulse; they blaze while charging a blow.
-  if (!m.glowMats) {
-    m.glowMats = [];
-    m.model.root.traverse((o) => {
-      if (o.isMesh && o.material?.isMeshBasicMaterial && !o.material.userData.own && !m.glowMats.includes(o.material)) m.glowMats.push(o.material);
-    });
-  }
-  const charging = st === 'wind' || st === 'strike';
-  // The flicker follows World 1's clock with shared dice, so it flickers alike on every screen.
-  const flicker = monsterJitter(m, 'glow', 20);
-  const pulse = holy ? 0.78 + 0.22 * (0.5 + 0.5 * Math.sin(t * 2.1)) : 0.72 + 0.18 * Math.abs(Math.sin(t * 7.3)) + 0.1 * flicker();
-  const level = charging ? 0.92 + flicker() * 0.08 : Math.min(1, pulse + (m.enraged ? 0.12 : 0));
-  for (const mat of m.glowMats) mat.color.setScalar(level);
-
-  // Power gathers at the weapon's head on the wind-up: light for the hammer, embers for the blade.
-  if (st === 'wind' && p.weapon) {
-    const g = m.game;
-    const head = (m.model.focus || p.weapon).localToWorld(HEAD_V.set(0, 0, m.model.headAt ?? (holy ? 1.7 : 1.6)));
-    g.vfx.glowNow(head.x, head.y, head.z, holy ? 0x9fd0ff : 0xff3a1a, 0.6 + u * 1.8, 0.85);
-    for (const { R } of monsterEvents(m, 'gather', 30)) {
-      if (R() >= u) continue;
-      const col = holy ? GOLD : HELL;
-      g.fx.emit(head.x + (R() - 0.5) * 0.5, head.y + (R() - 0.5) * 0.5, head.z + (R() - 0.5) * 0.5, (R() - 0.5) * 1.2, holy ? 0.8 : 1.4, (R() - 0.5) * 1.2, col[(R() * col.length) | 0], 0.09, 0.45, holy ? -0.5 : -1.5);
-    }
-  }
-
-  return { rootY: Math.abs(Math.sin(c)) * 0.04 * gait - crouch * 0.12, rootX: 0 };
-}
-
-const HEAD_V = new THREE.Vector3();

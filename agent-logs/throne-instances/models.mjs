@@ -9,13 +9,12 @@ import { ROOT, stage } from './stage.mjs';
 
 const OUT = process.argv[2] || `${ROOT}agent-logs/throne-instances/shots`;
 mkdirSync(OUT, { recursive: true });
-const MODS = ['/src/data/throneLords.js', '/src/entities/dawnMarshal.js', '/src/entities/hellguard.js', '/src/entities/hellcaster.js', '/src/entities/hellMarshal.js', '/src/entities/juggernaut.js', '/src/engine/materials.js', '/src/engine/voxel.js', '/src/entities/knightKit.js', '/src/entities/knights.js', '/src/entities/limbJoints.js', '/src/entities/mobFamilies.js', '/src/entities/monsters.js', '/src/entities/orc.js', '/src/entities/throneLordModels.js', '/src/entities/weaponsThrone.js'];
+const MODS = ['/src/data/throneLords.js', '/src/entities/dawnMarshal.js', '/src/entities/hellguard.js', '/src/entities/hellcaster.js', '/src/entities/hellMarshal.js', '/src/entities/juggernaut.js', '/src/engine/materials.js', '/src/engine/voxel.js', '/src/entities/demonKnight.js', '/src/entities/holyKnight.js', '/src/entities/humanoid.js', '/src/entities/limbJoints.js', '/src/entities/mobFamilies.js', '/src/entities/monsters.js', '/src/entities/orc.js', '/src/entities/shadowKing.js', '/src/entities/weaponsThrone.js'];
 const { page, close } = await stage(MODS, OUT, `only=${process.env.ONLY || 'dawn,hell'}&tw=${process.env.TW || ''}`);
 try {
   const sheets = await page.evaluate(async () => {
     const { KIT } = window;
     const THREE = KIT.three;
-    const KN = KIT['/src/entities/knights.js'];
     const ONLY = new URLSearchParams(location.search).get('only').split(',');
     const TW = Number(new URLSearchParams(location.search).get("tw")) || 380;
     const TH = Math.round(TW * 1.21);
@@ -63,7 +62,7 @@ try {
     if (ONLY.includes('dawn')) out.dawn = sheet([turn('Ser Aurelion', KIT['/src/entities/dawnMarshal.js'].buildDawnMarshal().root)]);
     if (ONLY.includes('hell')) out.hell = sheet([turn('Throneguard', KIT['/src/entities/hellguard.js'].buildHellguard().root), turn('Hellcaster', KIT['/src/entities/hellcaster.js'].buildHellcaster().root), turn('Malgrath', KIT['/src/entities/hellMarshal.js'].buildHellMarshal().root)]);
     if (ONLY.includes('lords')) {
-      const T = KIT['/src/entities/throneLordModels.js'];
+      const T = KIT['/src/entities/shadowKing.js'];
       out.lords = sheet([turn('Holy Juggernaut', KIT['/src/entities/juggernaut.js'].buildHolyJuggernaut().root, { h: 4.6, headAt: 0.8 }), turn('Shadow King', T.buildShadowKing().root, { h: 4.8, headAt: 0.8 })]);
     }
     if (ONLY.includes('posesdawn') || ONLY.includes('poseshell') || ONLY.includes('juggernaut') || ONLY.includes('king') || ONLY.includes('close') || ONLY.includes('deaths')) {
@@ -149,17 +148,11 @@ try {
     }
     if (ONLY.includes('weapons')) {
       const W = KIT['/src/entities/weaponsThrone.js'];
-      const { meshVoxels } = KIT['/src/engine/voxel.js'];
-      const { toonMaterial } = KIT['/src/engine/materials.js'];
-      const { AtlasBaker } = KIT['/src/entities/knightKit.js'];
+      const { meshGear } = KIT['/src/entities/humanoid.js'];
       const row = (label, fn) => {
-        const b = new AtlasBaker();
-        const r = fn();
-        const p = b.add(r.M, 0.0075, r.ox, r.oy, r.oz);
-        const map = b.bake(THREE);
         const g = new THREE.Group();
         const spin = new THREE.Group();
-        for (const [geo, mat] of [[p.solid, toonMaterial({ map })], [p.glow, new THREE.MeshBasicMaterial({ vertexColors: true })]]) if (geo) spin.add(new THREE.Mesh(geo, mat));
+        spin.add(meshGear({ size: 0.0075, ...fn() }, new THREE.MeshLambertMaterial({ vertexColors: true })));
         spin.rotation.x = -Math.PI / 2;
         g.add(spin);
         const box = new THREE.Box3().setFromObject(g);
@@ -173,7 +166,7 @@ try {
     }
     if (ONLY.includes('orc')) {
       const { buildOrcWarrior } = KIT['/src/entities/orc.js'];
-      out.orc = sheet([turn('Orc Warrior', buildOrcWarrior().root, { h: 2.6 }), turn('Holy Knight', KN.buildHolyKnight().root), turn('Demon Knight', KN.buildDemonKnight().root)]);
+      out.orc = sheet([turn('Orc Warrior', buildOrcWarrior().root, { h: 2.6 }), turn('Holy Knight', KIT['/src/entities/holyKnight.js'].buildHolyKnight().root), turn('Demon Knight', KIT['/src/entities/demonKnight.js'].buildDemonKnight().root)]);
     }
     return out;
   });
