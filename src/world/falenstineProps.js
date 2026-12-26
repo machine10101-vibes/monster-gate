@@ -287,7 +287,7 @@ export function buildPortal() {
   const [w, h, z] = [8, 11.2, 0.36];
   const f = new Wall([-w / 2, 0, z], [1, 0, 0], w);
   ashlar(K, f, 0, 10, { row: 0.62, long: 1.3, seed: 3 });
-  K.box(-w / 2, 0, -0.4, w / 2, 10, z - 0.01, STONE[1], { stuff: SKIN.STONE, skip: 'c' });
+  K.box(-w / 2, 0, -0.4, w / 2, 10, z - 0.01, STONE[1], { stuff: SKIN.STONE, skip: 'ca' });
   corbels(K, f, 10, { step: 0.72, out: 0.3, h: 0.4 });
   course(K, f, 9.98, { h: 0.34, out: 0.38, ends: false });
   battlement(K, new Wall(f.at(0.1, 0, 0.34), f.u, w - 0.2), 10.3, { h: 0.9, w: 0.95, gap: 0.62, thick: 0.6 });

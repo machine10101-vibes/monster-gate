@@ -267,6 +267,13 @@ const DENS = {
       buildGateTusk: [[1, -1], [1]], buildGateMask: [[]], buildPitThrone: [[]], buildSealShard: [[1], [2], [3], [4], [5]], buildFangRim: [[1], [2]], buildRift: [[1]],
     },
   },
+  falenstineHangings: {
+    pieces: {
+      buildWallLight: [[1], [2]], buildTapestry: [[0], [1], [2], [3]], buildPortrait: Array.from({ length: 16 }, (_, k) => [k + 1]), buildMirror: [[1], [2]], buildTrophy: [[0], [1], [2]],
+      buildArmsRack: [[0], [1], [2]], buildRoyalArms: [[]], buildPanRail: [[]], buildPegRail: [[0], [1]], buildBookWall: [[1], [2], [3]], buildStrongNiche: [[0], [1], [2], [3]], buildStarDial: [[]],
+      buildWarMap: [[]], buildHouseShields: [[]], buildDrapes: [[0x6a2a90], [0x24487a]],
+    },
+  },
 };
 
 for (const [file, { pieces, loose }] of Object.entries(DENS)) {

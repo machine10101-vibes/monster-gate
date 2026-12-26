@@ -1,12 +1,10 @@
 import { buildFishCrates, buildMooringLine, buildNetRack, buildPotStack, buildRopeCoil, buildRowboat } from './windwardModels.js';
-import { addWoodFire } from './woodFire.js';
 import * as THREE from 'three';
-import { TILE } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
-import { buildTerrainMeshes, ZONE, WATER_Y } from './terrain.js';
-import { noise } from './volcanoDen.js';
+import { WATER_Y } from './terrain.js';
 import { CRATE_SCALE, buildStorageCrate as makeStorageCrate } from './storageCrate.js';
-import { buildFalenstineModels, buildFloorShell } from './falenstineModels.js';
+import { buildFalenstineModels } from './falenstineModels.js';
+import { dressRooms } from './falenstineRooms.js';
 import { SMITHY_SIZE, placeSmithy } from './smithy.js';
 import {
   CASTLE_FLOORS, CELL, FALENSTINE as V, FALENSTINE_BUILDINGS, FALENSTINE_FURNITURE, FALENSTINE_STALLS, FALENSTINE_WARPS, KEEP,
@@ -19,7 +17,6 @@ import { casindoraTownModels } from './casindoraTownModels.js';
 import { SEWER_STAIR } from '../data/casindoraDens.js';
 
 const pick = (arr, n) => (arr && arr.length ? arr[n % arr.length] : null);
-const QUARTER = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
 const FACE_ROT = { S: 0, E: Math.PI / 2, N: Math.PI, W: -Math.PI / 2 };
 const BLOCKING = new Set([CELL.WALL, CELL.BUILDING, CELL.PROP]);
 
@@ -399,96 +396,27 @@ const KOZ = KEEP.oz;
 export function buildFalenstineKeep(world) {
   const plan = planKeep();
   const { cls } = plan;
-  const M = buildFalenstineModels();
   const N = KW * KD;
   const H = new Float32Array(N);
-  const zone = new Uint8Array(N);
-  const top = new Uint8Array(N);
-  const tint = new Float32Array(N * 3);
   const walk = new Uint8Array(N);
-  for (let z = 0; z < KD; z++) {
-    for (let x = 0; x < KW; x++) {
-      const i = z * KW + x;
-      const c = cls[z * plan.W + KEEP.lx0 + x];
-      const gx = KEEP.lx0 + x;
-      const n = noise(gx, z, 6);
-      let h = 0.9;
-      let tile = TILE.DARK_STONE;
-      let r = 0.6;
-      let g = 0.6;
-      let b = 0.66;
-      if (c === CELL.FLOOR || c === CELL.PROP) {
-        h = V.ground;
-        // Swept flags, pale and blue-grey by turns, four paces to a square.
-        tile = TILE.FLAGSTONE;
-        const pale = ((gx >> 2) + (z >> 2)) % 2;
-        r = (pale ? 0.98 : 0.52) + n * 0.08;
-        g = (pale ? 0.95 : 0.57) + n * 0.08;
-        b = (pale ? 0.9 : 0.7) + n * 0.08;
-        walk[i] = c === CELL.FLOOR ? 1 : 0;
-      } else if (c === CELL.INWALL) {
-        h = V.ground;
-        tile = TILE.STONE;
-        r = 1;
-        g = 1;
-        b = 1;
-      }
-      H[i] = h;
-      zone[i] = ZONE.FIELD;
-      top[i] = tile;
-      tint[i * 3] = r;
-      tint[i * 3 + 1] = g;
-      tint[i * 3 + 2] = b;
-    }
+  for (let z = 0; z < KD; z++) for (let x = 0; x < KW; x++) {
+    const c = cls[z * plan.W + KEEP.lx0 + x];
+    H[z * KW + x] = c === CELL.FLOOR || c === CELL.PROP || c === CELL.INWALL ? V.ground : 0.9;
+    walk[z * KW + x] = c === CELL.FLOOR ? 1 : 0;
   }
-  const data = { H, zone, top, tint, pathMask: new Float32Array(N), slope: new Float32Array(N), forest: new Float32Array(N) };
-  const land = buildTerrainMeshes(data, world.mats.terrain, { width: KW, depth: KD, ox: KOX, oz: KOZ });
   const group = new THREE.Group();
   group.name = 'falenstine-keep';
-  group.add(land);
   group.visible = false;
-  const put0 = putter(group, world.mats);
-  const put = (parts, lx, y, lz, rot = 0, scale = 1) => put0(parts, KEEP.ox + lx, y, KEEP.oz + lz, rot, scale);
   const lights = [];
   const light = (lx, y, lz, color = 0xffc866) => lights.push({ x: KEEP.ox + lx, y, z: KEEP.oz + lz, color });
-  const m = world.models;
-
-  for (const f of CASTLE_FLOORS) {
-    put(buildFloorShell(plan, f, 0, 0, 0.5), f.x0, V.ground, f.z0, 0);
-    for (let k = 0; k < 4; k++) {
-      light(f.hall.x0 + 20, 5, f.z0 + 14 + k * 17);
-      light(302, 5, f.z0 + 20 + (k % 2) * 36);
-      light(378, 5, f.z0 + 20 + (k % 2) * 36);
-    }
-  }
-  const furn = {
-    table: (f) => M.table(f.len, f.c),
-    banner: (f) => M.banner(f.c),
-    hearth: () => M.hearth(),
-    shelf: () => M.shelf(),
-    throne: () => M.throne(),
-    bed: (f) => M.bed(f.c),
-    treasure: () => M.treasure(),
-    telescope: () => M.telescope(),
-    altar: () => M.altar(),
-    chest: () => m.chest,
-    barrel: () => pick(m.barrel, 0),
-    cauldron: () => m.cauldron,
-  };
-  for (const f of FALENSTINE_FURNITURE) {
-    if (f.x < 276) continue;
-    const parts = furn[f.kind]?.(f);
-    if (!parts) continue;
-    const rot = f.kind === 'table' ? ((f.rot || 0) % 2 ? Math.PI / 2 : 0) : QUARTER[f.rot || 0];
-    const prop = put(parts, f.x, V.ground + (f.kind === 'banner' ? 2.2 : 0), f.z, rot);
-    if (f.kind === 'hearth') addWoodFire(prop, world.mats, 0, 0.2, 0.37, 0, 2.05);
+  for (const f of CASTLE_FLOORS) for (let k = 0; k < 4; k++) {
+    light(f.hall.x0 + 20, 5, f.z0 + 14 + k * 17);
+    light(302, 5, f.z0 + 20 + (k % 2) * 36);
+    light(378, 5, f.z0 + 20 + (k % 2) * 36);
   }
   const warps = FALENSTINE_WARPS.filter((w) => w.from === 'keep');
-  for (const wp of warps) {
-    if (wp.id === 'f1-up' || wp.id === 'f2-up') put(M.stairs(), wp.x, V.ground, wp.z - 2.4, 0);
-    else if (wp.id === 'f2-down' || wp.id === 'f3-down') put(M.stairs(), wp.x, V.ground, wp.z + 2.4, Math.PI);
-    else if (wp.id === 'castle-out') put(M.portal(), wp.x, V.ground, wp.z + 1.6, Math.PI);
-  }
+  /** The rooms as they are seen (falenstineRooms.js), built when someone first goes in. */
+  let rooms = null;
 
   const folk = falenstineFolk().filter((p) => p.floor > 0);
   world.npcSpots ||= {};
@@ -525,6 +453,13 @@ export function buildFalenstineKeep(world) {
     cool: 0,
     respawn: 0,
     hinted: false,
+    prepare() {
+      rooms ||= dressRooms({ world, group, plan, M: buildFalenstineModels() });
+    },
+    /** Candles, fires and the light of the room the hunter is in. Called every frame while the castle is on screen. */
+    update(dt, at = null, game = null) {
+      if (group.visible) rooms?.update(dt, at, game);
+    },
     heightAt(x, z) {
       const lx = Math.floor(x - KOX);
       const lz = Math.floor(z - KOZ);

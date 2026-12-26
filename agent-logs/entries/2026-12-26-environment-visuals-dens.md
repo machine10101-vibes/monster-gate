@@ -103,6 +103,18 @@ the dens. Branch `claude/gifted-ptolemy-eb2tua`. Not released yet.
 - **Shared fix, `prism` in `plantKit.js`:** its faces were wound inward, and the materials draw front faces only, so every thorn, dry stalk,
   barnacle and glowing crystal tip cut with it showed its far inner side. Turned outward. Never released.
 
+### Castle Falenstine
+
+- Fifteen rooms that shared one grey floor and one grey wall now each have their own: pale flags and a red runner in the Great Hall,
+  brick in the kitchens, plum and white marble with a crowned runner in the Throne Room, a sunburst in the ballroom, stained glass in
+  the chapel, brass-laid plates in the treasury, the heavens in the observatory and a map to walk on in the war room.
+- Walls of ashlar, brick, timber, marble, oak panelling and painted stars, with windows, buttresses, corbels and beam ends above.
+- What hangs on them is new: candles, tapestries, portraits, mirrors, trophies, arms racks, pans, books, niches of gold, a star dial, a
+  war map, shields and drapes. The banners moved from the open floor onto the walls.
+- Stairs run up under an arch and down into a lit well. Each room has its own light, dust and halos.
+- Only the hunter's storey is drawn, and the outer side the camera looks in through is left out. The rooms are built on first entry.
+- The plan, the heights, the doorways, the lights, the ways out and the castle's folk are as they were.
+
 ## Checks
 
 Each commit was built, smoke-checked and tested as an exact copy of what was staged.
@@ -127,7 +139,8 @@ Each commit was built, smoke-checked and tested as an exact copy of what was sta
 | `4e773b02` | passed | passed | 216 passed, 0 failed |
 | `18661223` | passed | passed | 221 passed, 0 failed |
 | `b671aa20` | passed | passed | 264 passed, 0 failed |
-| Riddle Tomb and Hellmaw | passed | passed | 213 passed, 0 failed |
+| `d4a3cad6` | passed | passed | 213 passed, 0 failed |
+| Castle Falenstine | passed | passed | 226 passed, 0 failed |
 
 Every piece and den was looked at beside the game as it was before this work. The Last Sheaf draws 453,467 triangles where it drew
 501,616 at the hall's door, and between 5% fewer and 7% more in four other views before the corn was thinned.
@@ -212,6 +225,9 @@ Still to run before a release: the whole test suite and the browser core loop on
 - 2026-12-26, Hellmaw, iteration 1. The drawn rock stood up to 1.5 m over the height the camera is told, so the camera could end up in
   stone. Cause: the heights of its shelves were rounded to the nearest, up as well as down. Outcome: rounded down; of 6,933 open cells
   641 now put the camera in rock, where 1,013 did in the old game.
+- 2026-12-26, Castle Falenstine, iteration 1. Rooms had the wrong walls and the tall outer wall was open to black where the low walls
+  between rooms met it. Causes: a room was asked for by the wrong kind of coordinate; nothing was built above those ends. Outcome: put
+  right, buttresses carry on up to the roof, and a test holds every room, lamp and hanging to the plan's walls.
 
 Proposed improvement (needs approval): a line in the art notes that eased or bent grid cells must be cut along the diagonal that
 keeps both halves facing out, since this fault has now come up three times.
