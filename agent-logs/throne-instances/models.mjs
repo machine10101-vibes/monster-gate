@@ -61,7 +61,7 @@ try {
       [`${label} head`, root, 0.4, { ...o, look: o.headAt || 0.78, zoom: 3 }],
     ];
     const out = {};
-    if (ONLY.includes('dawn')) out.dawn = sheet([turn('Lightbearer', G.buildLightbearer().root), turn('Ser Aurelion', G.buildDawnMarshal().root)]);
+    if (ONLY.includes('dawn')) out.dawn = sheet([turn('Ser Aurelion', G.buildDawnMarshal().root)]);
     if (ONLY.includes('hell')) out.hell = sheet([turn('Throneguard', G.buildHellThroneguard().root), turn('Hellcaster', G.buildHellcaster().root), turn('Malgrath', G.buildHellMarshal().root)]);
     if (ONLY.includes('lords')) {
       const T = KIT['/src/entities/throneLordModels.js'];

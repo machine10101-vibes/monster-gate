@@ -8,7 +8,7 @@ const BLADES = ['orcscout', 'darkelfscout', 'darkelfrogue', 'darkdwarfwarrior', 
 const GUARDED = ['demonknight', 'holyknight', 'holythroneguard', 'keepwarden', 'pirate', 'corsair', 'cursedpirate', 'drownedpirate', 'gunner', 'firstmate', 'pirateking', 'darkelfblade', 'shadowguard', 'darkprince',
   'darkdwarfaxe', 'slagmaster', 'cyclopsbrute', 'cinderthrall', 'furnacewarden'];
 const SHOULDERED = ['blackrockking', 'cyclopsking', 'magmalord'];
-const STAVES = ['herdmaster', 'stoneseer', 'flamecaller'];
+const STAVES = ['herdmaster', 'stoneseer', 'flamecaller', 'holylightbearer'];
 
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
 const field = () => ({

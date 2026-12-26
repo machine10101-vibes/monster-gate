@@ -3,8 +3,9 @@ import { clamp } from '../engine/voxel.js';
 import { FEL_BOLT, felBoltMs } from '../data/orcWarband.js';
 import { DAWN, DAWN_GUARDS, HELL_BOLT, LIGHT_BOLT, THRONE_CASTERS, THRONE_GUARDS } from '../data/throneLords.js';
 import { KNIGHT_BUSY, animateKnight, deadKnight, knightDur, knightHoldsWarn, knightThink } from './knightAI.js';
+import { buildLightbearer } from './lightbearer.js';
 import { buildThroneguard } from './throneguard.js';
-import { buildDawnMarshal, buildHellMarshal, buildHellThroneguard, buildHellcaster, buildLightbearer } from './throneGuards.js';
+import { buildDawnMarshal, buildHellMarshal, buildHellThroneguard, buildHellcaster } from './throneGuards.js';
 import { gust, scatter, shock, spray } from './impactFx.js';
 import { soilOf } from './strikeFx.js';
 
@@ -15,7 +16,7 @@ import { soilOf } from './strikeFx.js';
  * Dawnspire who have been given bodies of their own):
  *
  *   Throneguard   a sun-headed glaive (dawn), a greatsword and shield (hell)
- *   Lightbearer   stands off, lifts the Daystar and throws a bolt of light down a marked line
+ *   Lightbearer   stands off, lifts the sun on a staff and throws a bolt of light down a marked line
  *   Hellcaster    stands off and throws the burning coal from its open hand down a marked line
  *   Ser Aurelion, the Dawn Marshal, and Malgrath, the Hell Marshal, hold the last hall before the throne
  *
@@ -57,7 +58,7 @@ const guardFx = (side, plateY) => ({
 });
 export const FX = {
   holythroneguard: { ...guardFx(dawnFx, 4.1), deathDur: 3.5 },
-  holylightbearer: guardFx(dawnFx, 4.0),
+  holylightbearer: { ...guardFx(dawnFx, 4.0), deathDur: 3.5 },
   dawnmarshal: guardFx(dawnFx, 5.1),
   demonthroneguard: guardFx(hellFx, 4.1),
   demonhellcaster: guardFx(hellFx, 4.0),
@@ -86,7 +87,7 @@ function throwBolt(m, ax, ay, az, looksOnly) {
   const from = m.model?.focus || m.model?.parts?.weapon;
   if (from) {
     from.updateWorldMatrix(true, false);
-    from.localToWorld(at.set(0, 0, m.model.headAt || 1));
+    from.localToWorld(at.set(0, 0, m.model.headAt ?? 1));
   }
   const dist = Math.hypot(ax - m.x, az - m.z);
   m.shotAt = [ax, ay, az];

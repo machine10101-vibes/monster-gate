@@ -50,6 +50,7 @@ const WALKERS = [
   ['shadowguard', 1, 3.5, 0.1, ['wander']],
   ['darkprince', 1.2, 3.4, 0.1, ['wander']],
   ['holythroneguard', 1, 3.3, 0.1, ['wander']],
+  ['holylightbearer', 1, 3.0, 0.1, ['wander']],
 ];
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
 const field = (heightAt) => ({

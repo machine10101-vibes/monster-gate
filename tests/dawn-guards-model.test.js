@@ -135,3 +135,80 @@ test('struck down he grounds the glaive and stands to attention while the light 
     for (const k of ['head', 'body', 'hip', 'hand']) assert.ok(new THREE.Box3().setFromObject(p[k], true).min.y > -0.15 && at(p[k]).y - m.y < 1, `his ${k} lies on the ground`);
   }
 });
+
+/* ------------------------------------------------------------ the Lightbearer ------------------------------------------------------------ */
+
+const sunSize = (m) => m.model.parts.sun.scale.x;
+const box = (o) => new THREE.Box3().setFromObject(o, true);
+
+test('the Lightbearer is a robed figure with a halo of its own, a sun in the rings of the staff and a light over the open hand', () => {
+  const a = MONSTER_BUILDERS.holylightbearer();
+  const b = MONSTER_BUILDERS.holylightbearer();
+  const tris = meshes(a.root).reduce((n, m) => n + m.geometry.index.count / 3, 0);
+  assert.ok(tris > 60000 && tris < 95000, `triangles ${tris}`);
+  a.root.updateMatrixWorld(true);
+  const p = a.parts;
+  assert.ok(box(p.skirts).min.y > 0 && box(p.skirts).min.y < 0.2, `the robe comes to the ground: ${box(p.skirts).min.y}`);
+  assert.ok(at(p.halo).z < at(p.head).z - 0.2 && Math.abs(at(p.halo).y - box(p.head).getCenter(V()).y) < 0.35, 'the halo stands behind the hood');
+  assert.ok(at(p.mote).distanceTo(at(p.handL)) < 0.45 && at(p.mote).y > at(p.handL).y, 'the light floats over the left hand');
+  assert.ok(at(p.sun).y > box(p.head).max.y - 0.3, 'and the sun is as high as the head');
+  assert.ok(box(p.hand).min.y > 0.02, 'the staff is off the ground');
+  for (const o of [p.sun, p.mote]) assert.ok(meshes(o).every((m) => m.material === a.sunFire), 'lit by their own fire');
+  assert.notEqual(a.sunFire, b.sunFire);
+  assert.notEqual(a.fire, b.fire);
+  assert.ok(!JOINT_TYPES.includes('holylightbearer'));
+});
+
+test('to throw, the light in the hand goes up into the sun, the sun swells high over the hood, and it leaves from the middle of it', () => {
+  const type = 'holylightbearer';
+  assert.equal(strokesOf(type), 1);
+  assert.equal(serverAnimState(type, 'windup'), 'wind');
+  const m = guard(type, 'chase');
+  const p = m.model.parts;
+  run(m, 1);
+  const [size, high] = [sunSize(m), at(p.sun).y];
+  m.stateN = 4;
+  m.applyServerAnimState('windup');
+  run(m, 0.3);
+  assert.ok(p.mote.visible && at(p.mote).y > at(p.handL).y + 0.3, 'it leaves the hand');
+  let [most, top] = [0, 0];
+  run(m, 0.46, () => { most = Math.max(most, sunSize(m)); top = Math.max(top, at(p.sun).y); });
+  assert.ok(most > size * 1.35, `the sun swells: ${size} to ${most}`);
+  assert.ok(top > high + 0.5, `held up high: ${high} to ${top}`);
+  assert.ok(at(p.mote).distanceTo(at(p.sun)) < 0.2 || !p.mote.visible, 'and has taken the light in');
+  let shot = null;
+  m.game.spawnProjectile = (s) => { shot = { ...s, sun: at(p.sun) }; };
+  m.serverAim = [m.x, 1, m.z + 8];
+  m.stateN++;
+  m.applyServerAnimState('attack');
+  assert.ok(shot && shot.kind === 'lightbolt' && V(shot.x, shot.y, shot.z).distanceTo(shot.sun) < 0.05, 'the bolt starts in the sun');
+  run(m, 0.12);
+  assert.ok(at(p.sun).z > 1.7 && at(p.sun).y < high, `the staff is levelled down the line: ${at(p.sun).toArray()}`);
+  assert.ok(sunSize(m) < size * 0.6 && !p.mote.visible, 'and there is little left of the sun');
+  run(m, 0.2);
+  m.stateN++;
+  m.applyServerAnimState('chase');
+  run(m, 2.4);
+  assert.ok(sunSize(m) > size * 0.85 && p.mote.visible, 'it kindles again');
+});
+
+test('struck down the Lightbearer kneels and looks up as the sun goes home, and lies with the halo and the staff on the floor', () => {
+  for (const side of [1, -1]) {
+    const m = guard('holylightbearer', 'chase');
+    run(m, 0.5);
+    slay(m, side);
+    const p = m.model.parts;
+    const [high, hip] = [at(p.sun).y, at(p.hip).y];
+    run(m, 0.95);
+    assert.ok(p.sun.visible && at(p.sun).y > high + 0.3, `the sun rises: ${high} to ${at(p.sun).y}`);
+    assert.ok(at(p.hip).y < hip - 0.3, `on their knees: ${hip} to ${at(p.hip).y}`);
+    assert.ok(V(0, 0, 1).transformDirection(p.head.matrixWorld).y > 0.2, 'looking up after it');
+    run(m, 1.7);
+    assert.ok(!p.sun.visible && !p.mote.visible, 'it is gone');
+    assert.ok(light(m) < 0.4, `and the light in them with it: ${light(m)}`);
+    for (const k of ['head', 'body', 'hip', 'hand', 'halo']) assert.ok(box(p[k]).min.y > -0.15 && at(p[k]).y - m.y < 1, `the ${k} lies on the ground: ${box(p[k]).min.y}`);
+    assert.ok(box(p.halo).max.y < 0.4, `the halo lies flat: ${box(p.halo).max.y}`);
+    for (const o of p.ribbons) assert.ok(box(o).min.y > -0.1, `the ribbons lie along the floor: ${box(o).min.y}`);
+    assert.equal(p.hand.parent, m.obj);
+  }
+});

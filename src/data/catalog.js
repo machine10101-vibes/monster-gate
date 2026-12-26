@@ -851,7 +851,7 @@ export const MONSTERS = [
   },
   {
     id: 'holylightbearer', name: 'Holy Knight Lightbearer', level: 36, temper: 'Patient', style: 'Ranged', habitat: 'The back of each hall of the Throne of Dawnspire',
-    desc: 'A knight in a white hood with a halo of gold behind it and a sun burning on the end of a staff. Lightbearers stand behind the Throneguard and will not close: they mark a line down the floor, let the light gather, and send a bolt along it. A step off the line and it goes past.',
+    desc: 'A priest among the knights, in ivory robes and a mantle of white feathers. In the hood is a mask of gold with light in its eyes, a halo turns behind it, and a sun burns inside the rings of the staff. Lightbearers stand behind the Throneguard and will not close: they mark a line down the floor, give the staff the small light they carry in their other hand, and when the sun has swollen they level it and send a bolt along the line. A step off the line and it goes past.',
   },
   {
     id: 'dawnmarshal', name: 'Ser Aurelion, the Dawn Marshal', level: 55, temper: 'Steadfast', style: 'Melee', habitat: 'The Chapel of Oaths, the last hall before the Dawn Throne in Dawnspire',

@@ -141,6 +141,22 @@ after pictures sent to the owner. They go live once all ten are done.
 - Tests: `dawn-guards-model` (4, new): body and light, his two holds, the three blows, his death. He is in `monster-steps`, `monster-same-view` and
   both lists of `weapon-grips`.
 
+## 49. Holy Knight Lightbearer (`src/entities/lightbearerForm.js`, `lightbearer.js`)
+
+- Body: 89 thousand triangles. No longer a throneguard in a hood: robed, not armoured. Ivory robes over blue to the floor, their hem banded in
+  gold and blue with beams rising out of it, a mantle of white feathers edged with gold, wide sleeves, a sun on the back. In the hood is a gold
+  mask, its lit eyes half shut and a line of blue glass under each. A halo with rays and blue stones stands behind it. The staff ends in a crescent
+  with two rings turning round a small sun, two ribbons under it. A mote of light floats over the open left hand.
+- Movement: a short gliding step under the robe. To throw, the mote leaves the hand and goes into the sun, the staff goes up over the hood and the
+  sun swells; then the staff is levelled and the bolt leaves from the middle of the sun, on World 1's clock. What is left is a spark, and it
+  kindles again. Three habits when left alone. Rings, sun, mote, halo and ribbons are never quite still.
+- Death: they kneel and let the staff go; the sun leaves its rings and climbs out of sight, and the mask looks up after it. Then they lie down. The
+  halo drops and settles, the ribbons lie along the floor, the light in the mask goes out.
+- Shared: a knight may go without tassets, a long robe may be given room over the knees, and a head may be aimed from the model's own `headAt`
+  even when that is 0. Damage, timing and size on World 1 are as they were. The old kit is gone; the Daystar is now the Marshal's alone.
+- Tests: `dawn-guards-model` (3 more): body and lights, the throw, the death. In `monster-steps`, `monster-same-view` and the staves of
+  `weapon-grips`. The codex speaks of the Lightbearer as they are now.
+
 ## Checks
 
 - 41: `blacktide-crew-model` 7/7; `weapon-grips`, `limb-joints`, `monster-steps`, `monster-same-view` all pass; `pirate-cove`, `instance-levels`,
@@ -164,6 +180,10 @@ after pictures sent to the owner. They go live once all ten are done.
 - 48: `dawn-guards-model` 4/4; `weapon-grips` 6/6; `throne-halls`, `limb-joints` and the server's `throne-crew` 33/33; `monster-same-view` 51/51;
   `holy-knight-model`, `keep-warden-model`, `orc-warband`, `quest-integrity`, `server-anim`, `throne-halls` 51/51; his of `monster-steps` 3/3; build
   and World 1 smoke ok. Photographed in the first hall of the Throne of Dawnspire, no console errors.
+- 49: `dawn-guards-model` 7/7; `weapon-grips`, `holy-knight-model`, `orc-warband`, `quest-integrity`, `server-anim` 34/34; `throne-halls`,
+  `limb-joints`, `keep-warden-model` and the server's `throne-crew` 37/37; `monster-same-view` 52/52; `dark-elves-model` 13/13; `monster-steps` for
+  the Lightbearer 3/3 and for the other robed casters 6/6; build and World 1 smoke ok. Photographed in the first hall of the Throne of Dawnspire, no
+  console errors.
 
 ## Failures and retries
 
@@ -239,6 +259,21 @@ after pictures sent to the owner. They go live once all ten are done.
   head lies on the ground". Root causes: my limit took in the wind-up as well as the thrust; his cape (0.44 m), the tail of his crest and
   his head went into the floor as he lay on them. Retry: the limit set to what tells a thrust from a sweep; the cape and coat pressed flat
   under him as he goes over, the tail laid along his back, his chin on his chest, and he lies on what he wears. Outcome: 4/4.
+- 2026-12-26 10:57, 49, iteration 1, first pictures. The beams on the hem were blotches, the sun on the back broke up over the folds, the mask was
+  fierce, the staff's sun dull, and the staff stood before the mask. Root causes: beams narrower than a voxel; folds under the painted sun; bars
+  cut in the cheeks. Retry: 22 broad beams, the folds flattened there, half-shut eyes and glass tears, a brighter sun, the staff held out to the
+  side. Outcome: reads right.
+- 2026-12-26 10:58, 49, iteration 1, films. One arm stood up like a fin where they lay, and thighs, knees and boots came through the robe in a walk.
+  Root causes: the hanging sleeves pushed the arms up off the floor; a knight's stride under a robe. Retry: the arms turned so that the sleeves
+  lie out to the sides; a stride of 0.6, less lift, thinner legs, room over the knees. Outcome: right in the films.
+- 2026-12-26 11:01, 49, iteration 1, tests. Exact errors: "the light floats over the left hand"; "held up high: 3.3212379642925587 to
+  3.4047901542912955"; "on their knees: 1.432111477126931 to 1.2245444212533056". Root causes: as built the open hand was not yet turned; the test
+  looked after the staff had begun to come down; the fall went on past the kneeling before the sun had gone. Retry: the hand turned as built; the
+  highest point measured; they stay on their knees until it is gone. Outcome: pass, once the last limit was set to what kneeling is (0.3 m lower).
+- 2026-12-26 11:03, 49, iteration 2, `monster-steps`. Exact error: "it lies 10.59 m high". Root cause: the sun, out of sight, went on rising, and is
+  measured with the body. Retry: once gone it is put down by the staff. Outcome: 3/3. The ribbons, 0.32 m into the floor, now lie along it.
+- 2026-12-26 11:09, 49, checks. No failure of the game: a file pattern that matched nothing made `node --test` start the whole suite, which was
+  stopped after 280 s. Retry: the file by name. Outcome: `dark-elves-model` 13/13.
 
 ## Release
 

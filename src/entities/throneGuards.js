@@ -2,7 +2,7 @@
  * The knights who keep the two thrones (src/data/throneLords.js), sculpted from the armour of the keeps' own watch
  * (src/entities/knights.js) and dressed for the hall they stand in.
  *
- *   Dawnspire   the Lightbearer, hooded, a halo behind the helm, with a sun on a staff; Ser Aurelion, gilded and crowned, with the Daystar
+ *   Dawnspire   Ser Aurelion, gilded and crowned, with the Daystar
  *   Hellspire   the Throneguard under a bull's horns and a blood-red cape; the Hellcaster in a cowl with the
  *               Hellbrand in one hand and a coal of hellfire over the other; Malgrath, ram-horned, his plate cracked
  *               with fire and a skull on either shoulder
@@ -189,19 +189,6 @@ const demonCape = (o = {}) => holyCape({
 let kits = {};
 const kitOf = (id, make) => (kits[id] = kits[id] || make());
 
-const lightbearerKit = () => kitOf('holylightbearer', () => bakeKit((add, limb, gear) => ({
-  head: add(holyHead({
-    comb: false, wings: false,
-    dress: (H, CX, CZ) => {
-      cowl(H, CX, CZ - 1, { y0: 3, y1: 34, rx: 13, rz: 13, open: 9, peak: 2, paint: (x, y, z) => azure(x, y, z, 3), edge: (x, y, z) => gold(x, y, z, 74) });
-      halo(H, CX, 23, 3.4, 15, { long: 7 });
-    },
-  }), 24, 5, 21),
-  cloth: add(holyTabard({ cloth: HOLY.plate }), 27, 31, 3),
-  cape: add(cloaked({ badge: sunBadge(44, 6), edgeC: (x, y, z) => azure(x, y, z, 4) }), 46, CAPE_H + 3, 9),
-  weapon: gear(daystarVoxels(true)),
-})));
-
 const dawnMarshalKit = () => kitOf('dawnmarshal', () => bakeKit((add, limb, gear) => ({
   torso: add(gild(holyTorso(), (t) => t === 6 || t === 8 || t === 3), 32, H_OY, 20),
   head: add(gild(holyHead({
@@ -339,7 +326,6 @@ const DIMS = { upperArm: 18 * S, foreArm: 20 * S };
 
 /** How a holy guard holds a long weapon: `hi` and `lo` are the grips up the haft, in the weapon's own metres. */
 export const DAWN_HOLD = {
-  holylightbearer: { pos: [0.1, -0.16, 0.68], dir: [-0.44, 1, 0.14], face: [0, 0, 1], hi: 0.62, lo: 0.02, scale: 1.6, headAt: 2.46, cast: { pos: [0.16, 0.12, 0.98], dir: [-0.16, 0.7, 1] } },
   dawnmarshal: { pos: [0.32, 0.2, 0.64], dir: [-0.72, 0.66, 0.3], face: [0, 0, 1], hi: 0.62, lo: 0.04, scale: 1.85, headAt: 2.85 },
 };
 
@@ -359,7 +345,6 @@ function dawnGuard(type, kit) {
     raise: { pos: [0.24, 0.66, 0.5], dir: [-0.24, 1, -0.5] },
     slam: { pos: [0.08, 0.24, 0.66], dir: [0.02, -0.1, 1] },
     pillar: { pos: [0.16, 0.5, 0.66], dir: [-0.16, 1, 0.02] },
-    ...(H.cast ? { cast: H.cast } : {}),
   };
   rig.headAt = H.headAt;
   rig.holdHammer = (p = H) => {
@@ -451,7 +436,6 @@ function hellGuard(type, kit) {
   return rig;
 }
 
-export const buildLightbearer = () => dawnGuard('holylightbearer', lightbearerKit());
 export const buildDawnMarshal = () => dawnGuard('dawnmarshal', dawnMarshalKit());
 export const buildHellThroneguard = () => hellGuard('demonthroneguard', hellguardKit());
 export const buildHellcaster = () => hellGuard('demonhellcaster', hellcasterKit());

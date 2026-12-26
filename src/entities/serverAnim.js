@@ -18,7 +18,7 @@ const BITERS = new Set(['wraith', 'budgedragon', 'lavabudgedragon', 'darkelfscou
  * (strokeOf in src/entities/blow.js); the body is shown that much ahead, so that it bites as the blow lands.
  */
 /** The same for those with a single stroke that take longer to bring it down than most. */
-const LEADS = { wraith: 0, orcwarlock: 0, demonknight: 0.05, holyknight: 0.05, holythroneguard: 0.05, keepwarden: 0.05 };
+const LEADS = { wraith: 0, orcwarlock: 0, demonknight: 0.05, holyknight: 0.05, holythroneguard: 0.05, holylightbearer: 0, keepwarden: 0.05 };
 
 const O = ['windO', 'strikeO'];
 const S = ['windS', 'strikeS'];
@@ -40,6 +40,7 @@ const STROKES = {
   holyknight: [KNIGHTLY, KNIGHTLY, KNIGHTLY],
   keepwarden: [KNIGHTLY, KNIGHTLY, KNIGHTLY],
   holythroneguard: [KNIGHTLY, KNIGHTLY, KNIGHTLY],
+  holylightbearer: [KNIGHTLY],
   orcscout: [TIMED, TIMED, TIMED], orcwarrior: [TIMED, TIMED], darkelfscout: [TIMED, TIMED, TIMED], darkelfrogue: [TIMED, TIMED, TIMED], darkelfmage: [THROWN, THROWN], darkdwarfwarrior: [TIMED, TIMED, TIMED], darkdwarfcannoneer: [THROWN, THROWN], darkdwarfhunter: [THROWN, THROWN],
   pirate: [O, S, L], corsair: [S, L, O], firstmate: [O, S, L], cursedpirate: [['windC', 'strikeC1'], ['windG', 'strikeG']], drownedpirate: [['windG', 'strikeG'], ['windC', 'strikeC1']],
   // The beasts: jaws, claws and the whole weight of them, each as it hunts.

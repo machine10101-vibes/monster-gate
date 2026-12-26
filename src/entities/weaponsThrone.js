@@ -4,10 +4,10 @@
  *
  *   Dawnbreaker       the Holy Juggernaut's maul: a block of white marble cut like a cathedral, a rose window of blue
  *                     glass in either side, a gold sun on each striking face and battlements along the top
- *   Daystar           Ser Aurelion's staff: a sun of gold rays round a burning star (the Lightbearers carry it too)
+ *   Daystar           Ser Aurelion's staff: a sun of gold rays round a burning star
  *   Duskreaver        the Shadow King's greatsword: black glass split down its length by a rift of violet light
  *   Malgrath's Fang   the Hell Marshal's dagger, cut from a demon's horn
- *   the Dawn Glaive and the Hellbrand arm the throneguards of Dawnspire and the Hellcasters
+ *   the Hellbrand arms the Hellcasters
  *
  * Conventions match the knights' own weapons (src/entities/knightWeapons.js): the grip at the origin, the weapon
  * along +z, a blade flat in the x-z plane, a maul's striking bar along x. They are carved at half the usual voxel.
@@ -148,8 +148,7 @@ export function dawnbreakerVoxels() {
   return { ...c.done(), size: FINE };
 }
 
-/** `small` is the Lightbearers' own: the same staff without the ribbons. */
-export function daystarVoxels(small = false) {
+export function daystarVoxels() {
   const c = dense(-50, 49, -14, 13, -46, 252);
   boundGrip(c, -14, 62, 4.6, AZURE.cloth[0], AZURE.cloth[3], HOLY.gold, 1);
   rod(c, 62, 160, (4), (x, y, z) => (z % 14 === 0 ? goldLo(x, y, z, 13) : marble(x, y, z)));
@@ -202,15 +201,13 @@ export function daystarVoxels(small = false) {
         const on = r < 7.4 || (reach < 19 && axis < 5.2 * (1 - reach / 19)) || (r < 15 && diag < 3.4 * (1 - r / 15));
         if (on) c.set(x, y, z, r < 5 ? 0xffffff : r < 9.5 ? HOLY.glowCore : 0xffe9a0, true);
       }
-  if (!small) {
-    // Two blue ribbons with gold ends, blown to one side.
-    for (const s of [-1, 1])
-      for (let k = 0; k < 46; k++) {
-        const x = s * (7 + Math.sin(k * 0.12 + s) * 3 + k * 0.12);
-        const y = Math.round(Math.sin(k * 0.19) * 3);
-        for (let q = 0; q < 6; q++) for (let h = 0; h < 2; h++) c.set(x + q * s, y + h, 152 - k, k > 41 ? gold(q, h, k, 19) : q === 0 || q === 5 ? goldLo(q, h, k, 19) : azure(q, k, h, 3));
-      }
-  }
+  // Two blue ribbons with gold ends, blown to one side.
+  for (const s of [-1, 1])
+    for (let k = 0; k < 46; k++) {
+      const x = s * (7 + Math.sin(k * 0.12 + s) * 3 + k * 0.12);
+      const y = Math.round(Math.sin(k * 0.19) * 3);
+      for (let q = 0; q < 6; q++) for (let h = 0; h < 2; h++) c.set(x + q * s, y + h, 152 - k, k > 41 ? gold(q, h, k, 19) : q === 0 || q === 5 ? goldLo(q, h, k, 19) : azure(q, k, h, 3));
+    }
   return { ...c.done(), size: FINE };
 }
 
