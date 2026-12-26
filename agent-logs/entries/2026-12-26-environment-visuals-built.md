@@ -28,6 +28,17 @@ light. Passes 1-3 (plants, rocks, ground and water) are in earlier entries of th
   still export them under the same names.
 - Jungle, tribe and elves: `ruinProps.js`, `corsairProps.js`, `tribeKit.js`, `elvenKit.js`. The skulls on the skull totems
   now face the way the totem is placed.
+- The coliseums themselves (`src/world/arenas/`): stands, lords' boxes and back walls (`stands.js`), corner towers
+  (`towers.js`), gatehouses and awnings (`gates.js`), braziers (`lamps.js`), shrines and their four signs
+  (`shrineStone.js`). `themes.js` only holds data now, and the voxel carver they shared (`carve.js`) is gone.
+- Their floors are painted 40 pixels to the metre in place of 16. A quick coat goes down at once, in half the time the old
+  floor took, and `floorWorker.js` lays the fine one (and the horizon) beside the game. The painters are free of three
+  (`floorPaint.js`, `skylinePaint.js`, `pigment.js`), so the worker is 29 KB. Pits have built sides, the water, clouds,
+  moon and stars are smooth, the walls and banners are painted finer.
+- Falenstine (`falenstineHalls.js`, `falenstineProps.js`, `falenstineKit.js`), the Exchange (`exchangeModels.js`), the
+  smithies (`smithyHall.js`), both stables (`stableKit.js`, `ridingHall.js`, `ridingInterior.js`, `ridingYard.js`), the
+  storage crate, the hunter's fire, the placed Monster Gate (`runeGateModel.js`) and the sign-up board (`signupBoard.js`).
+- `joinery.js`: every tiled roof has dark boards under it.
 - Gilantre, the vault, roadside, camps, leather shop and weaver: `gilantreKit.js`, `vaultKit.js`, `roadsideKit.js`.
 
 ## Checks
@@ -40,6 +51,11 @@ light. Passes 1-3 (plants, rocks, ground and water) are in earlier entries of th
 - 2026-12-26, stage 5 (Casindora, harbours, jungle, tribe, elves, Gilantre, camps): build pass, smoke pass, 400 tests pass,
   0 fail in the 41 files that touch them, on the exact tree committed. Every piece looked over beside its old self. The
   whole suite and the browser core loop are still to run for this pass.
+- 2026-12-26, stage 6a (the coliseums' own stone, floors and shrines): build pass, smoke pass, 325 tests pass, 0 fail, on
+  the exact tree committed. All five looked over in the running game under their own skies, two pairs of shrines burning.
+- 2026-12-26, stage 6b (Falenstine and the town pieces): build pass, smoke pass, 982 tests pass, 0 fail in the 105 files
+  that touch them, on the exact tree committed. Town, castle, castle rooms, market, stable and board looked over in the
+  running game.
 
 ## Failures
 
@@ -66,6 +82,21 @@ light. Passes 1-3 (plants, rocks, ground and water) are in earlier entries of th
 - 2026-12-26 07:30 UTC, task pass 4, iteration 3. Approach: `tests/windward-fleet.test.js` with the rebuilt boats. Error: `not
   averaged down` (16,062 and 13,764 corners where 20,000 were asked). Root cause: the count stood for one square per voxel
   face; faces of one plank are now drawn as one. Retry: ask for 12,000. Outcome: passes; the boats keep every plank.
+- 2026-12-26 07:50 UTC, task pass 4, iteration 4. Approach: a drum of the crucible's tower with its centre given as two
+  numbers. Error: `computeBoundingSphere: Computed radius is NaN`. Root cause: the third number was undefined. Retry: give
+  all three. Outcome: fixed.
+- 2026-12-26 08:00 UTC, task pass 4, iteration 4. Approach: removing the unused block size `V`. Error: `'./arenas/pieces.js'
+  does not provide an export named 'V'` in the build and seven test files. Root cause: `battlefield.js` still spaced its
+  rail posts and flags by it. Retry: the two lengths in metres there. Outcome: fixed.
+- 2026-12-26 08:00 UTC, task pass 4, iteration 4. Approach: round sparks over the shrines. Error: `every GLSL pow() base is
+  guarded`: `shrine.js:109: pow(1.0 - d, ...)`. Root cause: no `max()` round the base. Retry: guarded. Outcome: fixed.
+- 2026-12-26 08:10 UTC, task pass 4, iteration 4. Approach: the lightning sign as two many-cornered faces a side. Error:
+  `sign of haste: 2 faces are lit from behind`. Root cause: drawn in from its edge, the outline is no longer convex.
+  Retry: four faces. Outcome: fixed.
+- 2026-12-26 09:20 UTC, task pass 4, iteration 5. Approach: Falenstine's new keep in the running game. Error: none thrown;
+  stones stood in front of the window glass, and daylight showed between roof tiles. Root cause: a stone's depth varied
+  past the depth of the glass; nothing lay under the tiles. Retry: a cap on the stones, boards under every tiled slope.
+  Outcome: fixed, looked over again, roof tested.
 
 Improvement proposed (needs approval before any rule changes): three of these failures were a number that is none in a skin.
 Put every new builder through `sound()` in `tests/joinery.test.js` before the first picture of it is taken.
