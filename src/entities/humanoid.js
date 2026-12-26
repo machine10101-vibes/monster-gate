@@ -10,6 +10,7 @@ import { quiverLook } from './quivers.js';
 import { gearDetail, markGear, GEAR_BIT } from './gearDetail.js';
 import { greedyMesh } from './greedyMesh.js';
 import { fineMesh, gearMaterial } from './gearMesh.js';
+import { remaster } from './weaponRemaster.js';
 import { density, finishArmor, fitArm, fitCasque, fitHelm, fitLeg, fitTorso, limbPiece, partingRow, sculptGauntlet, laySmooth, smoothField, softenNormals, underTone } from './armorFit.js';
 import { PaintStack, armorMaterial, armorMeshes, meshSculpt, wornGeometry } from './armorSurface.js';
 import { cropped, recut } from './armorRecut.js';
@@ -232,7 +233,11 @@ const GEAR_HD_LIMIT = 20000;
  */
 export function meshGear(r, mat, size = r.size) {
   // Sculpts from forgeKit.js are drawn at the fine grain to begin with and shaded by their own surface.
-  if (r.fine) return fineMesh(r, mat, size);
+  if (r.fine) {
+    const out = fineMesh(r, mat, size);
+    if (r.M.hot) keepHot(out);
+    return out;
+  }
   // Dense, opaque lava channels can share faces and hide the solid geometry underneath.
   const mesh = r.greedy ? greedyMesh : meshFrom;
   let seed = 0;
@@ -245,9 +250,10 @@ export function meshGear(r, mat, size = r.size) {
   // The very largest sculpts are already dense with fine parts; doubling them costs more than it shows.
   const out = solid > GEAR_HD_LIMIT ? mesh(r.M, r.ox, r.oy, r.oz, mat, size) : mesh(gearDetail(refine(r.M), { seed: seed & 1023 }), r.ox * 2, r.oy * 2, r.oz * 2, mat, size / 2);
   // Fire and burning eyes keep their own colour (see `hot` in weaponsMagma.js).
-  if (r.M.hot) out.traverse((o) => { if (o.isMesh && o.material?.isMeshBasicMaterial) o.material.toneMapped = false; });
+  if (r.M.hot) keepHot(out);
   return out;
 }
+const keepHot = (g) => g.traverse((o) => { if (o.isMesh && o.material?.isMeshBasicMaterial) o.material.toneMapped = false; });
 
 /**
  * Mesh a sculpted piece of armour ({ M, ox, oy, oz, size }): a shield, a book, a cape, a ring, the plates of a fine suit.
@@ -1404,45 +1410,20 @@ function buildHeldPotion(kind, mat) {
 export function buildHeld(kind) {
   if (heldCache[kind]) return cloneHeld(heldCache[kind]);
   const themed = buildWeaponVoxels(kind);
-  const mat = themed?.fine ? gearMaterial() : toonMaterial({ vertexColors: true });
   if (themed) {
-    const g = meshGear(themed, mat);
+    const g = meshGear({ ...(themed.fine ? themed : remaster(themed)), held: true }, gearMaterial());
     if (themed.bowString) addBowString(g, themed.bowString);
     heldCache[kind] = g;
     return cloneHeld(g);
   }
   if (POTION_HELD.has(kind)) {
-    const g = buildHeldPotion(kind, mat);
+    const g = buildHeldPotion(kind, toonMaterial({ vertexColors: true }));
     heldCache[kind] = g;
     return cloneHeld(g);
   }
-  const M = new VoxelModel(16, 16, 56);
-  const cx = 8;
-  const cy = 8;
-  const set = (x, y, z, c, glow = false) => M.set(cx + x, cy + y, z, c, glow);
-  const wood = (x, y, z) => J(0x7a4e2c, x, y, z, 2, 0.08);
-  if (kind === 'torch') {
-    for (let z = 0; z < 24; z++) for (let x = 0; x <= 1; x++) for (let y = 0; y <= 1; y++) set(x - 1, y - 1, z, wood(x, y, z));
-    for (let z = 22; z < 26; z++) for (let x = -2; x <= 1; x++) for (let y = -2; y <= 1; y++) set(x, y, z, 0x3e4046);
-    for (let z = 26; z < 31; z++) for (let x = -1; x <= 0; x++) for (let y = -1; y <= 0; y++) set(x, y, z, z < 29 ? 0xff7a1a : 0xffcf4a, true);
-    set(0, 0, 31, 0xfff1b0, true);
-  } else if (kind === 'smithhammer') {
-    // A smith's cross-peen hammer: a leather-wrapped ash handle and a dark steel head, its face worn bright.
-    for (let z = -2; z < 14; z++) for (let x = -1; x <= 0; x++) for (let y = -1; y <= 0; y++) set(x, y, z, z < 5 ? J(0x5a3a22, x, y, z, 3, 0.1) : wood(x, y, z));
-    for (let x = -1; x <= 0; x++) for (let y = -1; y <= 0; y++) set(x, y, -3, 0x3a2416);
-    for (let z = 13; z < 18; z++) for (let x = -4; x <= 5; x++) for (let y = -2; y <= 1; y++) {
-      const peen = x >= 3 && (z === 13 || z === 17);
-      if (peen) continue;
-      const face = x <= -4;
-      set(x, y, z, face ? J(0xd6dce4, x, y, z, 4, 0.04) : J(0x4a4e56, x, y, z, 5, 0.08));
-    }
-    for (let z = 14; z < 17; z++) for (let y = -2; y <= 1; y++) set(6, y, z, J(0x6a707a, 6, y, z, 6, 0.06));
-  } else if (kind === 'stone') {
-    for (let z = 2; z < 9; z++) for (let x = -3; x <= 2; x++) for (let y = -3; y <= 2; y++) if (Math.hypot(x + 0.5, y + 0.5, z - 5.5) < 3.8) set(x, y, z, J(0x8d939a, x, y, z, 7, 0.1));
-  }
-  const g = meshFrom(M, cx, cy, 0, mat);
-  heldCache[kind] = g;
-  return cloneHeld(g);
+  // A kind nothing draws: an empty hand.
+  heldCache[kind] = new THREE.Group();
+  return cloneHeld(heldCache[kind]);
 }
 
 export { clamp, mix };

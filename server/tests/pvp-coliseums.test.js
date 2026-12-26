@@ -4,6 +4,7 @@ import { createPvpRuntime } from '../pvp.js';
 import { nextMatch } from '../pvpTeams.js';
 import { ARENAS, ARENA_CENTRE as C, SUDDEN_DEATH_MS, arenaById } from '../../src/data/arenas.js';
 import { POINTS_WIN_FLOOR, matchPoints, rankProgress } from '../../src/data/combatPoints.js';
+import { land } from './lib/strikes.js';
 
 /** The Colosseum on its own, with a clock and dice the test holds. */
 function hall({ names = ['ann', 'bea'], parties = [], arena = 0, countdownMs = 0, hit = 0, points = {} } = {}) {
@@ -26,7 +27,7 @@ function hall({ names = ['ann', 'bea'], parties = [], arena = 0, countdownMs = 0
   w.last = (id, type) => w.got(id, type).at(-1);
   w.accept = (...ids) => { for (const id of ids) w.pvp.confirm(w.p(id), w.last(id, 'pvp_match_found').proposal_id, true); };
   w.put = (id, x, z) => Object.assign(w.p(id), { x: C.x + x, z: C.z + z });
-  w.strike = (a, b) => { w.t += 1000; return w.pvp.attack(w.p(a), b); };
+  w.strike = (a, b) => { w.t += 1000; return land(w, w.p(a), b); };
   /** Two hunters side by side in the open; b struck until down. */
   w.fell = (a, b) => { w.put(a, 1, 14); w.put(b, -1, 14); w.p(b).hp = 1; return w.strike(a, b); };
   w.match = () => [...w.pvp.matches.values()][0];
@@ -72,7 +73,7 @@ test('nobody moves or strikes before the gates open', () => {
   const open = { x: ann.x, y: 2.2, z: ann.z - 1, yaw: 1 };
   assert.equal(w.pvp.step(ann, open), null);
   assert.equal(open.z, ann.z - 1);
-  assert.ok(w.pvp.attack(ann, 'bea').damage > 0);
+  assert.ok(land(w, ann, 'bea').damage > 0);
 });
 
 test('World 1 keeps hunters out of the stone, the lava and the stands', () => {

@@ -144,7 +144,7 @@ test('forge and equipped hammer IDs resolve to distinct one- and two-hand silhou
   const { GEAR } = await import('../src/data/catalog.js');
   const singles = GEAR.filter(g => g.wtype === 'hammer' && !g.starter && !g.instance);
   const monsters = new Map();
-  let metalShape;
+  const metals = [];
   const metalPalettes = new Set();
   for (const single of singles) {
     const heavy = GEAR.find(g => g.wtype === 'twohammer' && g.monster === single.monster && g.metal === single.metal);
@@ -162,9 +162,14 @@ test('forge and equipped hammer IDs resolve to distinct one- and two-hand silhou
     const outline = hammerOutline(singleModel);
     assertDifferentHammers(outline, hammerOutline(model(heavy.held)), single.id);
     if (single.metal) {
-      metalShape ??= singleModel.M;
-      assert.deepEqual([singleModel.M.sx, singleModel.M.sy, singleModel.M.sz], [metalShape.sx, metalShape.sy, metalShape.sz]);
-      assert.ok(singleModel.M.data.every((cell, i) => Boolean(cell) === Boolean(metalShape.data[i])), single.id);
+      // Each metal is a hammer of its own, not one shape in nine colours, and all are gripped and reach alike.
+      const box = singleModel.M.data.map(Boolean).join('');
+      const reach = (singleModel.M.sz - singleModel.oz) * singleModel.size;
+      for (const other of metals) {
+        assert.notEqual(box, other.box, `${single.id} and ${other.id} share a shape`);
+        assert.ok(Math.abs(reach - other.reach) < 0.2, `${single.id} reaches ${reach.toFixed(2)} m, ${other.id} ${other.reach.toFixed(2)} m`);
+      }
+      metals.push({ id: single.id, box, reach });
       const palette = [...new Set(singleModel.M.data)].sort((a,b) => a-b).join(',');
       assert.ok(!metalPalettes.has(palette), single.id);
       metalPalettes.add(palette);

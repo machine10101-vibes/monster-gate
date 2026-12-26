@@ -11,12 +11,23 @@ const length = (kind) => new THREE.Box3().setFromObject(buildHeld(kind)).getSize
 
 test('every pickaxe is drawn a little bigger than its sculpt; other tools keep their size', () => {
   assert.ok(PICK_SCALE > 1 && PICK_SCALE <= 1.3, 'slightly bigger, not a different tool');
+  // Tools are sculpted at a finer grain than WEAPON_SIZE (forgeKit.js), so it is their reach from the hand that is held to:
+  // 69 sculpt units of a pick, made bigger; 67 to 77 of the axes, as they are.
+  const reachOf = (kind) => {
+    const v = buildWeaponVoxels(kind);
+    assert.ok(v.size < WEAPON_SIZE, `${kind} is drawn at the fine grain`);
+    const box = new THREE.Box3().setFromObject(buildHeld(kind));
+    return box.max.z;
+  };
   for (const kind of ['pick', ...METALS.map((m) => `${m.id}pickaxe`)]) {
-    assert.equal(buildWeaponVoxels(kind).size, WEAPON_SIZE * PICK_SCALE, kind);
+    const reach = reachOf(kind);
+    assert.ok(Math.abs(reach - 69 * WEAPON_SIZE * PICK_SCALE) < 0.06, `${kind} reaches ${reach.toFixed(2)} m`);
   }
-  for (const kind of ['axe', 'ironhatchet', 'ironhammer']) {
-    assert.equal(buildWeaponVoxels(kind).size, WEAPON_SIZE, kind);
+  for (const [kind, units] of [['axe', 77], ...METALS.map((m) => [`${m.id}hatchet`, 67])]) {
+    const reach = reachOf(kind);
+    assert.ok(Math.abs(reach - units * WEAPON_SIZE) < 0.1, `${kind} reaches ${reach.toFixed(2)} m`);
   }
+  assert.equal(buildWeaponVoxels('ironhammer').size, WEAPON_SIZE, 'ironhammer');
   // The sword is sculpted at a finer grain (forgeKit.js) but is as long as it was: about 1.3 m from the hand.
   const sword = buildWeaponVoxels('ironsword');
   const reach = (sword.M.sz - sword.oz) * sword.size;
@@ -24,7 +35,7 @@ test('every pickaxe is drawn a little bigger than its sculpt; other tools keep t
 });
 
 test('in the hand the pickaxe is longer by the same factor, grip still at the hand', () => {
-  // The iron pickaxe shares the hatchet's haft length at sculpt size (-8..68 against -6..66), so it now clearly outreaches it.
+  // The iron pickaxe's haft is about the hatchet's length at sculpt size, so made bigger it clearly outreaches it.
   const pick = length('ironpickaxe');
   const hatchet = length('ironhatchet');
   assert.ok(pick > hatchet * 1.15, `pickaxe ${pick.toFixed(3)} m vs hatchet ${hatchet.toFixed(3)} m`);

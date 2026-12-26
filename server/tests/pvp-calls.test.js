@@ -6,6 +6,7 @@ import { ARENAS, ARENA_CENTRE as C } from '../../src/data/arenas.js';
 import { BATTLES_KEPT, normalizePvpLog, recordPvpBattle } from '../../src/data/pvpLog.js';
 import { openPersistence } from '../store.js';
 import { hello, once, open, startWorld } from './lib/helpers.js';
+import { land } from './lib/strikes.js';
 
 /** Getting a fight, and what is kept of it: challenges, calls to arms, going again, the last battles and the standings. */
 function hall({ names = ['ann', 'bea', 'cal'], parties = [], rows = [], blocked = [] } = {}) {
@@ -36,7 +37,7 @@ function hall({ names = ['ann', 'bea', 'cal'], parties = [], rows = [], blocked 
     Object.assign(w.p(a), { x: C.x + 1, z: C.z + 14 });
     Object.assign(w.p(b), { x: C.x - 1, z: C.z + 14, hp: 1 });
     w.t += 1000;
-    return w.pvp.attack(w.p(a), b);
+    return land(w, w.p(a), b);
   };
   w.duel = (a, b) => {
     w.pvp.calls.challenge(w.p(a), b);

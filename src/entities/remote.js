@@ -422,6 +422,12 @@ export class RemoteHunter {
         b.game.audio.portal();
       },
     });
+    // World 1 told of their guard ahead of their pose (Coliseum.onGuard).
+    if (this.guardTold) {
+      b.shielding = this.guardTold.up;
+      this.guardTold.left -= dt;
+      if (!(this.guardTold.left > 0)) this.guardTold = null;
+    }
     // A swing told for a figure that counts as fallen never started: there is no weapon to pose with.
     if (b.state === 'attack' && !b.attackItem) b.state = 'idle';
     // The roll's rush of air (Player.tryRoll) and the cry of a fall (Game.onPlayerDeath), as their screen plays them.

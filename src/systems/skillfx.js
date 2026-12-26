@@ -2923,6 +2923,11 @@ export function statusFx(game, mon, dt) {
     v.glow(px, py, pz, 0x6dce4a, R(0.5, 0.9), R(0.5, 0.9), { vy: R(0.4, 1), gain: 0.8 });
     v.spark(px, py, pz, 0, R(0.6, 1.2), 0, 0xb8ff7a, 0.06, 0.8, -0.5, 0.2);
   });
+  // Somebody a blade's finisher has opened up (in the Colosseum): bright red sparks that fall.
+  if (mon.bleedT > 0) D.each(actorEvents(mon, (ev.bleed ||= {}), 13, 'bleed', v.density), () => {
+    const a = R(0, TAU);
+    v.spark(mon.x + Math.cos(a) * r * 0.5, cy + R(h * 0.35, h * 0.75), mon.z + Math.sin(a) * r * 0.5, Math.cos(a) * 0.7, R(0.2, 0.9), Math.sin(a) * 0.7, D.roll() < 0.4 ? 0xff9a8a : 0xe0323c, 0.075, 0.55, 7, 0.2);
+  });
   if (mon.slowT > 0) D.each(actorEvents(mon, ev.slow, 12, 'slow', v.density), () => {
     const a = R(0, TAU);
     const px = mon.x + Math.cos(a) * r * R(0.4, 1);
