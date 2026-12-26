@@ -206,3 +206,18 @@ nods (each screen runs the idle from the same seed but its own clock).
 
 Not checked: production World 1 (nothing in `server/` or `src/data` changed, so there is nothing to deploy); other
 races' or monsters' bodies (only `hd` + `real` hunters take the new path); the look on a phone-sized screen.
+
+## Checks before the release
+
+- 2026-12-26, on the branch with main (`48f09ee6`'s parent line, six commits) merged in: the whole suite 3,910 pass, 0 fail;
+  `npm run build` built; `npm run test:persistence` 62 pass, 0 fail; `node server/scripts/smoke.mjs` ok;
+  `node tests/quest-check.mjs` exit 0. Main's new commits touch none of the hunter's files.
+
+## Release status
+
+- Pull request 936, checks passed (test-and-build, verify), squash merged as `184157b737b34e96ee61926ca24fb1e5896149c0` at
+  01:12 UTC on 26 December 2026.
+- Build and publish GitHub Pages: success (01:13 UTC). The published build (`gh-pages` `d6c35be6`) holds the new hunter
+  code (`bareSqueeze` is in its `assets/hen-*.js`). World 1 production verification: success (01:24 UTC).
+- No World 1 deploy: nothing in `server/` or `src/data` changed. No edge function or migration.
+- Not looked at: the live site in a browser from here (its domain is not one this container may reach).
