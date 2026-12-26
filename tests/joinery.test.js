@@ -163,3 +163,18 @@ test('every set piece of the coliseums is whole, lit from outside and the same f
     });
   });
 });
+
+test('the towns, camps, shores and roads of both continents are built of whole, lit parts', async () => {
+  const of = (file) => import(`../src/world/${file}.js`);
+  const leafy = /mill|garden|planter|ruin|idol|altar|arch|wreck|crop|house|stone|fountain|hut|moonwell|elven|scare|hay/i;
+  const check = (name, made) => {
+    const list = (Array.isArray(made) ? made : [made]).flat(3).flatMap((m) => m?.parts ?? m).filter((p) => p?.geo);
+    assert.ok(list.length, `${name} draws nothing`);
+    for (const p of list) sound(p.geo, `${name} ${p.kind}`, p.kind === 'solid', leafy.test(name));
+  };
+  for (const [name, parts] of Object.entries((await of('gilantre')).cityModels())) check(`gilantre ${name}`, parts);
+  for (const [file, build] of [['tribeModels', 'buildTribeModels'], ['elvenModels', 'buildElvenModels']]) for (const [name, made] of Object.entries((await of(file))[build]({ setLod: (_, make) => make() }))) check(name, made);
+  for (const file of ['ruinProps', 'corsairProps', 'casindoraTownModels', 'weaverCorner', 'leatherShop']) {
+    for (const [name, build] of Object.entries(await of(file))) if (/^build/.test(name) && !/(Models|Shop|Corner|HideFrame|Boulders|Rowboat)$/.test(name)) check(name, build(1));
+  }
+});

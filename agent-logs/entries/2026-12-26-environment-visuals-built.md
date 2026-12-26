@@ -23,6 +23,12 @@ light. Passes 1-3 (plants, rocks, ground and water) are in earlier entries of th
   measure as the obstacle it stands for; the crowd, the dead of Gravehollow, their pennants and the flagstaffs
   (`folk.js`); the coffin, stones, roses, embers, candles, ferns and trees (`litter.js`). A seat in the crowd takes about
   390 triangles, a set piece a third of what it did.
+- Casindora and the harbours: `dwarfHold.js`, `mineKit.js`, `casindoraWay.js`, `cyclopsCamp.js`, `casindoraHouses.js`,
+  `coveMouth.js`, `quayKit.js`, `galleon.js`, `galleonWreck.js`, `shoreShack.js` hold the rebuilt pieces; the old files
+  still export them under the same names.
+- Jungle, tribe and elves: `ruinProps.js`, `corsairProps.js`, `tribeKit.js`, `elvenKit.js`. The skulls on the skull totems
+  now face the way the totem is placed.
+- Gilantre, the vault, roadside, camps, leather shop and weaver: `gilantreKit.js`, `vaultKit.js`, `roadsideKit.js`.
 
 ## Checks
 
@@ -30,7 +36,10 @@ light. Passes 1-3 (plants, rocks, ground and water) are in earlier entries of th
 - 2026-12-26, stage 2 (vale and war gear): build pass, smoke pass, 46 related tests pass, 0 fail.
 - 2026-12-26, stage 3 (castles): build pass, smoke pass, 65 related tests pass, 0 fail.
 - 2026-12-26, stage 4 (arenas): build pass, smoke pass, 108 related tests pass, 0 fail, on the exact tree committed. All
-  five coliseums looked over in the running game. The whole suite and the browser core loop are still to run for this pass.
+  five coliseums looked over in the running game.
+- 2026-12-26, stage 5 (Casindora, harbours, jungle, tribe, elves, Gilantre, camps): build pass, smoke pass, 400 tests pass,
+  0 fail in the 41 files that touch them, on the exact tree committed. Every piece looked over beside its old self. The
+  whole suite and the browser core loop are still to run for this pass.
 
 ## Failures
 
@@ -54,6 +63,9 @@ light. Passes 1-3 (plants, rocks, ground and water) are in earlier entries of th
 - 2026-12-26 07:05 UTC, task pass 4, iteration 2. Approach: uneven round shapes turned about an axis given as a list. Error:
   none thrown; skulls came out wide instead of deep. Root cause: `turn()` compared the axis by identity, so width and depth
   changed places. Retry: compare by value. Outcome: fixed.
+- 2026-12-26 07:30 UTC, task pass 4, iteration 3. Approach: `tests/windward-fleet.test.js` with the rebuilt boats. Error: `not
+  averaged down` (16,062 and 13,764 corners where 20,000 were asked). Root cause: the count stood for one square per voxel
+  face; faces of one plank are now drawn as one. Retry: ask for 12,000. Outcome: passes; the boats keep every plank.
 
 Improvement proposed (needs approval before any rule changes): three of these failures were a number that is none in a skin.
 Put every new builder through `sound()` in `tests/joinery.test.js` before the first picture of it is taken.

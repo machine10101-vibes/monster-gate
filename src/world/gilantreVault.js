@@ -1,21 +1,18 @@
 import * as THREE from 'three';
-import { VoxelModel, hash3, jitter } from '../engine/voxel.js';
-import { bundle } from './models.js';
 import { CRATE_SCALE, buildStorageCrate } from './storageCrate.js';
+import { buildVaultFooting, buildVaultHall } from './vaultKit.js';
 
-const J = (c) => c;
+export { buildVaultFooting, buildVaultHall };
 
 /** The strongroom's footprint in voxels (0.1 units at scale 1): 6.4 wide, 5.2 deep, walls 3 tall. */
 const FW = 64;
 const FD = 52;
 const WH = 30;
 const MG = 6;
-const X0 = MG, X1 = MG + FW - 1, Z0 = MG, Z1 = MG + FD - 1;
+const X0 = MG;
 const CX = MG + FW / 2, CZ = MG + FD / 2;
-/** The doorway, in voxels across the front wall. */
-const DOOR = { x0: CX - 11, x1: CX + 10, top: 24 };
 /** The keeper's counter, in voxels: a stone bench across the left half, the keeper behind it. */
-const COUNTER = { x0: X0 + 3, x1: CX - 6, z0: CZ - 6, z1: CZ - 3, top: 10 };
+const COUNTER = { x0: X0 + 3, x1: CX - 6, z0: CZ - 6, z1: CZ - 3 };
 
 export const VAULT_SIZE = { w: FW / 10, d: FD / 10, wall: WH / 10, doorHalf: 1.05, wallThick: 0.3 };
 /** Local spots (units at scale 1, +z is the door side). */
@@ -26,153 +23,6 @@ export const VAULT_SPOTS = {
 };
 /** Gilantre's vault: north-west of the plaza, between the town hall and the fountain, its door facing east. */
 export const GILANTRE_VAULT = { x: 418.6, z: 126.4, rot: Math.PI / 2 };
-
-/** A voxel model whose box() and carve() take in their last coordinate, as this file names them (VoxelModel's stop short of it). */
-function blocks(w, h, d) {
-  const model = new VoxelModel(w, h, d);
-  return {
-    model,
-    box: (x0, y0, z0, x1, y1, z1, color, glow) => model.box(x0, y0, z0, x1 + 1, y1 + 1, z1 + 1, color, glow),
-    carve: (x0, y0, z0, x1, y1, z1) => model.carve(x0, y0, z0, x1 + 1, y1 + 1, z1 + 1),
-  };
-}
-
-/**
- * A stone strongroom a hunter can walk into: ashlar walls with iron bands, barred windows, an iron-framed door under
- * a gold key, shelves of lock boxes and the keeper's counter inside. The walls and floor are one model and the slate
- * roof another, so the roof can be lifted off while someone is inside. Faces local +Z. Returns { body, roof }.
- */
-export function buildVaultHall(seed = 31, scale = 1) {
-  const stone = (x, y, z) => J(((x >> 2) + (y >> 1) + (z >> 2)) % 2 ? 0x9a958c : 0x86817a, x, y, z, seed, 0.06);
-  const plinth = (x, y, z) => J(0x5e5a55, x, y, z, seed + 1, 0.06);
-  const quoin = (x, y, z) => J((y >> 2) % 2 ? 0xc2bcae : 0xb0aa9c, x, y, z, seed + 2, 0.04);
-  const iron = (x, y, z) => J(0x3c4048, x, y, z, seed + 5, 0.05);
-  const gold = (x, y, z) => J(0xe6b73c, x, y, z, seed + 7, 0.05);
-  const dark = (x, y, z) => J(0x3a2415, x, y, z, seed + 6, 0.05);
-  const slate = (x, y, z) => J((x + (y % 2 ? 2 : 0)) % 4 === 0 ? 0x3e4552 : 0x4a5160, x, y, z, seed + 4, 0.05);
-  const flag = (x, y, z) => J(((x >> 3) + (z >> 3)) % 2 ? 0x77736c : 0x8c877e, x, y, z, seed + 3, 0.05);
-
-  const B = blocks(FW + MG * 2, WH + 4, FD + MG * 2 + 4);
-  // A flagstone floor, and a worn step outside the door.
-  B.box(X0, 0, Z0, X1, 1, Z1, flag);
-  B.box(DOOR.x0 - 2, 0, Z1 + 1, DOOR.x1 + 2, 0, Z1 + 4, plinth);
-
-  const wall = (x0, z0, x1, z1) => {
-    B.box(x0, 1, z0, x1, 5, z1, plinth);
-    B.box(x0, 6, z0, x1, WH, z1, stone);
-    for (const y of [9, WH - 2]) B.box(x0, y, z0, x1, y, z1, iron);
-  };
-  wall(X0, Z0, X1, Z0 + 2);
-  wall(X0, Z1 - 2, X1, Z1);
-  wall(X0, Z0, X0 + 2, Z1);
-  wall(X1 - 2, Z0, X1, Z1);
-  // Pale quoins at the corners, standing a voxel proud.
-  for (const [x, z] of [[X0 - 1, Z0 - 1], [X1 - 2, Z0 - 1], [X0 - 1, Z1 - 2], [X1 - 2, Z1 - 2]]) B.box(x, 1, z, x + 3, WH, z + 3, quoin);
-
-  // The doorway: an iron frame, the two iron-studded leaves swung open against the inside of the front wall.
-  B.carve(DOOR.x0, 1, Z1 - 2, DOOR.x1, DOOR.top, Z1);
-  B.box(DOOR.x0 - 2, 1, Z1 - 3, DOOR.x0 - 1, DOOR.top + 2, Z1 + 1, iron);
-  B.box(DOOR.x1 + 1, 1, Z1 - 3, DOOR.x1 + 2, DOOR.top + 2, Z1 + 1, iron);
-  B.box(DOOR.x0 - 2, DOOR.top + 1, Z1 - 3, DOOR.x1 + 2, DOOR.top + 2, Z1 + 1, iron);
-  const leaf = (x0, x1) => {
-    B.box(x0, 1, Z1 - 4, x1, DOOR.top - 1, Z1 - 4, dark);
-    for (let y = 4; y < DOOR.top - 1; y += 6) B.box(x0, y, Z1 - 5, x1, y, Z1 - 5, iron);
-  };
-  leaf(DOOR.x0 - 12, DOOR.x0 - 3);
-  leaf(DOOR.x1 + 3, DOOR.x1 + 12);
-  // The sign over the door: a gold key on a dark board.
-  B.box(CX - 8, DOOR.top + 3, Z1 + 1, CX + 7, WH - 3, Z1 + 1, dark);
-  B.box(CX - 6, DOOR.top + 4, Z1 + 2, CX - 3, DOOR.top + 4, Z1 + 2, gold);
-  B.box(CX - 6, DOOR.top + 4, Z1 + 2, CX - 6, DOOR.top + 1 + 4, Z1 + 2, gold);
-  B.box(CX - 3, DOOR.top + 4, Z1 + 2, CX - 3, DOOR.top + 1 + 4, Z1 + 2, gold);
-  B.box(CX - 6, DOOR.top + 1 + 4, Z1 + 2, CX - 3, DOOR.top + 1 + 4, Z1 + 2, gold);
-  B.box(CX - 2, DOOR.top + 4, Z1 + 2, CX + 5, DOOR.top + 4, Z1 + 2, gold);
-  B.box(CX + 2, DOOR.top + 3, Z1 + 2, CX + 2, DOOR.top + 3, Z1 + 2, gold);
-  B.box(CX + 4, DOOR.top + 3, Z1 + 2, CX + 5, DOOR.top + 3, Z1 + 2, gold);
-
-  // Narrow barred windows high in the side walls and either side of the door.
-  const win = (x0, z0, x1, z1) => {
-    B.carve(x0, 13, z0, x1, 21, z1);
-    const alongX = x1 - x0 > z1 - z0;
-    if (alongX) {
-      for (let x = x0 + 1; x < x1; x += 2) B.box(x, 13, z0 + 1, x, 21, z0 + 1, iron);
-      B.box(x0 - 1, 12, z0, x1 + 1, 12, z1, quoin);
-    } else {
-      for (let z = z0 + 1; z < z1; z += 2) B.box(x0 + 1, 13, z, x0 + 1, 21, z, iron);
-      B.box(x0, 12, z0 - 1, x1, 12, z1 + 1, quoin);
-    }
-  };
-  win(X0 + 7, Z1 - 2, X0 + 13, Z1);
-  win(X1 - 13, Z1 - 2, X1 - 7, Z1);
-  win(X0, CZ - 4, X0 + 2, CZ + 4);
-  win(X1 - 2, CZ - 4, X1, CZ + 4);
-
-  // Shelves of lock boxes on the back wall and down the right side, each with a gold hasp.
-  const boxes = (x0, z0, x1, z1, alongX) => {
-    for (const y of [1, 9, 17]) {
-      B.box(x0, y + 6, z0, x1, y + 6, z1, dark);
-      const len = alongX ? x1 - x0 : z1 - z0;
-      for (let i = 0; i + 4 <= len; i += 6) {
-        const tint = [0x6a4328, 0x4a5160, 0x7a2a2a, 0x2f5a46][(i / 6 + y) % 4];
-        const col = (x, yy, z) => J(tint, x, yy, z, seed + i + y, 0.05);
-        if (alongX) {
-          B.box(x0 + i, y, z0, x0 + i + 4, y + 4, z1, col);
-          B.box(x0 + i + 2, y + 2, z1 + 1, x0 + i + 2, y + 2, z1 + 1, gold);
-        } else {
-          B.box(x0, y, z0 + i, x1, y + 4, z0 + i + 4, col);
-          B.box(x0 - 1, y + 2, z0 + i + 2, x0 - 1, y + 2, z0 + i + 2, gold);
-        }
-      }
-    }
-  };
-  boxes(X0 + 3, Z0 + 3, X1 - 3, Z0 + 5, true);
-  boxes(X1 - 5, Z0 + 9, X1 - 3, CZ - 6, false);
-
-  // The keeper's counter: stone, with a ledger, a pen and a pair of scales on top.
-  B.box(COUNTER.x0, 1, COUNTER.z0, COUNTER.x1, COUNTER.top - 1, COUNTER.z1, quoin);
-  B.box(COUNTER.x0 - 1, COUNTER.top, COUNTER.z0 - 1, COUNTER.x1 + 1, COUNTER.top, COUNTER.z1 + 1, dark);
-  B.box(COUNTER.x0 + 3, COUNTER.top + 1, COUNTER.z0, COUNTER.x0 + 8, COUNTER.top + 1, COUNTER.z1, 0xefe2c8);
-  B.box(COUNTER.x0 + 5, COUNTER.top + 1, COUNTER.z0 + 1, COUNTER.x0 + 5, COUNTER.top + 1, COUNTER.z1 - 1, 0x2a2420);
-  B.box(COUNTER.x1 - 5, COUNTER.top + 1, CZ - 5, COUNTER.x1 - 5, COUNTER.top + 6, CZ - 5, gold);
-  B.box(COUNTER.x1 - 8, COUNTER.top + 6, CZ - 5, COUNTER.x1 - 2, COUNTER.top + 6, CZ - 5, gold);
-  for (const x of [COUNTER.x1 - 8, COUNTER.x1 - 2]) B.box(x - 1, COUNTER.top + 3, CZ - 6, x + 1, COUNTER.top + 3, CZ - 4, gold);
-  // A wall lamp either side of the keeper.
-  for (const x of [X0 + 3, CX - 2]) B.box(x, 18, Z0 + 3, x + 1, 20, Z0 + 3, 0xffd27a, true);
-
-  // The roof: a steep hipped slate cap with a dark eave and a gold finial.
-  const R = blocks(FW + MG * 2, 34, FD + MG * 2 + 4);
-  const layers = 9;
-  for (let i = 0; i < layers; i++) {
-    const y = i * 2;
-    R.box(X0 - 3 + i * 3, y, Z0 - 3 + i * 3, X1 + 3 - i * 3, y + 1, Z1 + 3 - i * 3, slate);
-  }
-  R.box(X0 - 3, 0, Z0 - 3, X1 + 3, 0, Z1 + 3, (x, y, z) => (x <= X0 - 2 || x >= X1 + 2 || z <= Z0 - 2 || z >= Z1 + 2 ? dark(x, y, z) : slate(x, y, z)));
-  R.box(CX - 1, layers * 2, CZ - 1, CX, layers * 2 + 4, CZ, gold);
-  R.box(CX - 2, layers * 2 + 5, CZ - 2, CX + 1, layers * 2 + 6, CZ + 1, gold);
-
-  const size = 0.1 * scale;
-  return {
-    body: bundle([[B.model, size, CX, 0, CZ]]),
-    roof: bundle([[R.model, size, CX, 0, CZ]]),
-  };
-}
-
-/**
- * Stone courses under a vault whose floor stands above lower ground on one side: `drop` units deep, under the walls
- * and the doorstep. Its top is at y 0, where the hall's floor begins; where the ground is high it is simply buried.
- */
-export function buildVaultFooting(drop, seed = 31, scale = 1) {
-  const rows = Math.max(1, Math.round((drop / scale) * 10));
-  const course = (x, y, z) => J((((x + (y >> 1) * 3) >> 3) + ((z + (y >> 1) * 3) >> 3)) % 2 ? 0x5e5a55 : 0x6d6862, x, y, z, seed + 1, 0.07);
-  const F = blocks(FW + MG * 2, rows, FD + MG * 2 + 4);
-  const top = rows - 1;
-  F.box(X0 - 1, 0, Z0 - 1, X1 + 1, top, Z0 + 2, course);
-  F.box(X0 - 1, 0, Z1 - 2, X1 + 1, top, Z1 + 1, course);
-  F.box(X0 - 1, 0, Z0, X0 + 2, top, Z1, course);
-  F.box(X1 - 2, 0, Z0, X1 + 1, top, Z1, course);
-  F.box(DOOR.x0 - 2, 0, Z1 + 1, DOOR.x1 + 2, top, Z1 + 4, course);
-  return bundle([[F.model, 0.1 * scale, CX, rows, CZ]]);
-}
 
 const meshes = (world, parts, parent) => {
   for (const p of parts) {

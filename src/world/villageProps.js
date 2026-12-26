@@ -1,4 +1,4 @@
-import { hash3, mix, shade } from '../engine/voxel.js';
+import { hash3, shade } from '../engine/voxel.js';
 import { Joiner, SKIN, pieces } from './joinery.js';
 import { cross, go, lerp3, sub, unit } from './cutKit.js';
 import { barrel, bucket, crate, flame, heap, lantern, pot, sack, sag, wheel, IRON_C, IRON_DARK, BRASS_C, OAK, OAK_DARK, ROPE_C } from './furnish.js';
@@ -662,7 +662,6 @@ export function buildGate(seed = 3) {
     K.of();
     for (let k = 0; k < 5; k++) rune(G, (a, b, d) => [c + a, 1.08 + k * 0.73 + b, 0.756 + d], 0.55, k + (s > 0 ? 2 : 0), k % 2 ? glow : 0xd9a4ff, { w: 0.2 });
     // A stone beast's head on each capital: brow, snout, horns, two eyes.
-    K.in([c, 4.2, 0.78], 0, () => 0);
     // Offerings bowl.
     K.in([c - s * 1.25, 0, 0.95], 0, () => {
       K.turn([0, 0, 0], 'y', [[0.26, 0], [0.24, 0.1, 0x5a5f6d], [0.12, 0.16, 0x5a5f6d], [0.12, 0.4, 0x646977], [0.34, 0.62, 0x6e7382], [0.36, 0.7, 0x7a7f8e], [0.29, 0.7, 0x7a7f8e], [0.2, 0.6, 0x3a3d46]], { sides: 10, stuff: SKIN.STONE });
@@ -751,8 +750,6 @@ export function buildWaygate(seed = 11) {
     for (let k = 0; k < 4; k++) K.box(m - 0.13, Yv(30.5) + k * 0.05, z1 + 0.09, m + 0.13, Yv(30.5) + k * 0.05 + 0.022, z1 + 0.096, 0x2a1c16, { stuff: SKIN.DARK });
     // A conduit down the outer side.
     const s = x0 < 20 ? -1 : 1;
-    const x = X(x0 < 20 ? 8 : 48);
-    void x;
     for (const z of [Z(8), Z(12)]) {
       const e = (s < 0 ? a : b) + s * 0.035;
       K.rod([e, Yv(3), z], [e, Yv(38), z], 0.045, 0xc46a3a, { sides: 7, stuff: SKIN.BRASS, ends: '' });
@@ -841,9 +838,6 @@ export function buildWindmill(seed = 2) {
   // A lit window on the stage below the sails, one more on the side.
   K.box(-0.5, 4.75, 0.98, 0.5, 5.75, 1.08, 0x7a4e2c, { stuff: SKIN.WOOD, skip: '' });
   windowSet(K, W, new Wall([-0.5, 0, 1.08], [1, 0, 0], 1), 0.25, 5.0, 0.5, 0.5, { trim: 0.08, seed, sill: true, deep: 0.03 });
-  const side = 2.3;
-  const w2 = new Wall([Math.cos(side) * 1.36 - Math.sin(side) * -0.3, 0, Math.sin(side) * 1.36 + Math.cos(side) * -0.3].map((v, i) => (i === 1 ? 0 : v)), [Math.sin(side) * 1, 0, -Math.cos(side)], 0.6);
-  void w2;
   // The cap: courses of red tile on a cone, a ridge ball and a vane.
   const tile = [0xa84a32, 0xb9553a, 0x93402c, 0xc66443];
   const rows = 7;
