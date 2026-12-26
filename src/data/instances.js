@@ -27,7 +27,8 @@ import { GRAND_BOSSES, GRAND_MOBS } from './grandBosses.js';
  * inside moves by the same ratio, so the guards stay as far below the boss as they were. Their health and blows
  * follow the curves the built-in instances already lie on, so an instance moved to a level feels like one made for it.
  * World 1 applies it to each monster by where its home is (server/content.js), not to its type: the same beasts
- * elsewhere in the world, or in another instance, keep their own level.
+ * elsewhere in the world, or in another instance, keep their own level. The gear that comes from the instance moves
+ * with it too (src/data/instanceGear.js).
  *
  * `own`: the monsters found nowhere else, whose bestiary page therefore shows the instance's level.
  */
@@ -70,6 +71,8 @@ export const INSTANCES = [
 const BY_ID = new Map(INSTANCES.map((i) => [i.id, i]));
 const OWNER = new Map(INSTANCES.flatMap((i) => i.own.map((type) => [type, i])));
 export const instanceById = (id) => BY_ID.get(id) || null;
+/** The one instance a monster type lives in, or null when it lives in several places or in the open world. */
+export const instanceOfMonster = (type) => OWNER.get(type) || null;
 /** The instance a world position is inside, or null. */
 export const instanceAt = (x, z) => INSTANCES.find((i) => i.contains(x, z)) || null;
 
@@ -99,6 +102,9 @@ export function setInstanceLevels(levels) {
 /** An instance's overall level: the guild master's, else its boss's own. */
 export const instanceLevel = (inst) => set[inst.id] || monsterLevel(inst.boss);
 
+/** How far the guild master moved an instance: its level over its boss's own. 1 when it was not moved. */
+export const instanceRatio = (inst) => instanceLevel(inst) / monsterLevel(inst.boss);
+
 function tuning(inst, type) {
   const to = inst && set[inst.id];
   const top = to ? monsterLevel(inst.boss) : 0;
@@ -111,11 +117,9 @@ export const instanceTuning = (type, x, z) => (Object.keys(set).length ? tuning(
 /** The same for a monster's bestiary page: only one that lives in a single instance follows that instance's level. */
 export const bestiaryTuning = (type) => tuning(OWNER.get(type), type);
 
-/** A gate's hint with its "level N" moved by the same ratio as the instance behind it (a hunter's highest is 99). */
-export function instanceHint(hint, spawn) {
-  const inst = hint && spawn && Object.keys(set).length ? instanceAt(spawn.x, spawn.z) : null;
+/** A gate's hint with its "level N" saying the level the guild master set for the instance behind it (a hunter's highest is 99). */
+export const instanceHint = (hint, spawn) => (hint && spawn && Object.keys(set).length ? hintOf(instanceAt(spawn.x, spawn.z), hint) : hint);
+export function hintOf(inst, hint) {
   const to = inst && set[inst.id];
-  if (!to) return hint;
-  const ratio = to / monsterLevel(inst.boss);
-  return hint.replace(/\blevel (\d+)/, (all, n) => (ratio === 1 ? all : `level ${Math.min(99, Math.max(1, Math.round(n * ratio)))}`));
+  return to && hint ? hint.replace(/\blevel \d+/, `level ${Math.min(99, to)}`) : hint;
 }

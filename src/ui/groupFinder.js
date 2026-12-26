@@ -137,13 +137,27 @@ export function mountFinder(game) {
       finder.choose({ instances: has.includes(inst.id) ? has.filter((id) => id !== inst.id) : [...has, inst.id] });
     });
     paintMonsterPortrait(row.querySelector('.gf-face'), inst.boss);
-    const em = row.querySelector('em');
-    em.textContent = `Level ${inst.level}`;
-    em.classList.toggle('hard', !inst.suits);
-    if (!inst.suits) em.title = 'Well above your level';
-    list.append(row);
     return { ...inst, row, words: `${inst.name} ${inst.land} ${inst.boss}`.toLowerCase() };
   });
+  /** The levels as they are now, the easiest first: the guild master may set another while this is open. */
+  let told = '';
+  function sortRows() {
+    const now = ladder(finder.level);
+    const say = now.map((i) => `${i.id}${i.level}${i.suits}`).join();
+    if (say === told) return;
+    told = say;
+    const place = new Map(now.map((i, n) => [i.id, n]));
+    rows.sort((a, b) => place.get(a.id) - place.get(b.id));
+    rows.forEach((r, n) => {
+      const { level, suits } = now[n];
+      Object.assign(r, { level, suits });
+      const em = r.row.querySelector('em');
+      em.textContent = `Level ${level}`;
+      em.classList.toggle('hard', !suits);
+      em.title = suits ? '' : 'Well above your level';
+      list.append(r.row);
+    });
+  }
   const none = el('mg-social-empty', 'No instance matches that.', 'p');
   const shown = () => rows.filter((r) => (only === 'all' || (only === 'suits' ? r.suits : r.land === only)) && r.words.includes(search));
 
@@ -204,6 +218,7 @@ export function mountFinder(game) {
       b.classList.toggle('on', only === id);
       b.setAttribute('aria-pressed', String(only === id));
     }
+    sortRows();
     const seen = new Set(shown());
     none.hidden = seen.size > 0;
     for (const r of rows) {
