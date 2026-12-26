@@ -30,6 +30,7 @@ Nothing in a hunter's save is new or changed. No migration. The queue is not kep
 ## Checks
 
 - `npm test`, in three parts at once: 3,882 passed, 0 failed (1,347 + 1,189 + 1,346). The step to one side on arrival was written while it ran; its test and the rest of `tests/group-finder.test.js` were run again after it: 12 passed.
+- Then #936, #937 and #938 came to main and were merged in; the build, the smoke check and all of `npm test` were run again on everything together: 3,929 passed, 0 failed (897 + 1,108 + 983 + 941). The browser check below was run before that merge and not after it.
 - `npm run build` and `node server/scripts/smoke.mjs`: passed. `npm run test:persistence` was not run: nothing that is saved was touched.
 - New tests: `server/tests/group-finder.test.js` (24, every function of the queue; one plays 40 runs of 500 random acts by 14 hunters and checks after each that nobody is in two places, in a role or an instance they did not choose, or left behind), `server/tests/group-finder-world.test.js` (6, over real connections: four hunters queue and stand in the same den; World 1 lets a hunter arrive in each of the 29), `tests/group-finder.test.js` (12).
 - Real browsers on a local World 1, `agent-logs/group-finder/check.mjs` (pictures beside it): Ann on a computer and Bea on a phone queue by hand, answer, and arrive in the Budge Nest as one party, seeing each other and its monsters; from there the two queue for a full group, Bea takes the role check on the phone, two stand-ins fill it, and all go to the Titan's Fold on the other continent; Ann walks out. No refusals, no page errors.
@@ -43,6 +44,7 @@ Nothing in a hunter's save is new or changed. No migration. The queue is not kep
 - Iteration 3, timing: 59 ms a pass with 40 hunters and nobody to heal, enough to be felt by all. Groups that cannot be filled are now ruled out first: 3 ms.
 - Browser check, runs 1 to 5: faults of the check itself (started before the browsers were in; counted the role cards of a hidden window; read a monster's place by the wrong name; stand-ins without a heartbeat were dropped after 30 s; a party left over from the run before). Run 6 passed.
 - Seen in the pictures: the group arrived on one spot, one hunter inside the other. They now stand side by side; in a real browser each of the 29 dens has room for all four, and the way out is far enough behind them.
+- Merging main: conflicts in `server/world.js` and `agent-logs/pvp-coliseums/match.mjs` (the Colosseum Cup and the finder added lines in the same places). Both sides kept.
 
 ## Release
 
