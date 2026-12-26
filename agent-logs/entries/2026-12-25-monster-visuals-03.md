@@ -44,12 +44,32 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 - Tests: `demon-knight-model` (new, 4 tests); he walks in `monster-steps`, and is in `monster-same-view` and `weapon-grips`;
   `limb-joints` checks the planted foot of the old knights on the Demon Throneguard instead.
 
+## 23. Holy Knight
+
+- Body: `src/entities/holyKnightForm.js`, 81,988 triangles (it was 35,192), as tall as he was. White plate edged in gold with
+  crosses of blue light let into it: a closed helm with a comb, a crown and two great golden horns, a breastplate with the
+  cross on it, round shoulder caps with a guard beside the neck, diamonds on his knees, a blue tabard, a long blue cape with a
+  white cross, and a stone hammer banded in gold with runes and a cross cut into its sides.
+- `src/entities/knightRig.js` holds what the two knights share (joints for the caps and thigh plates, the heavy tread, going
+  down on a knee), and `joinKnight` in `plateForm.js` puts a knight's pieces together, so the Keep Warden can use both sets.
+- Movement: `src/entities/holyKnight.js`. The hammer is held by the middle of its haft in both fists, standing, walking and
+  chasing, and through the blows. World 1 picks one of three by the blow's number: down from over his head, a level sweep, and
+  an upswing from beside his knee. The landing tour's smite holds it up to the sky. The cape hangs from a joint of its own and
+  streams behind him; the light in his crosses climbs as a blow gathers.
+- Death: he plants the hammer on its head and kneels at it, the light goes up out of him, and he falls on his face with the
+  cape over him, then goes in motes of light.
+- Off the knights' list in `limbJoints.js`; the Keep Warden and the throne guards keep the old movement for now.
+- Tests: `holy-knight-model` (new, 4 tests); he walks in `monster-steps`, and is in `monster-same-view` and `weapon-grips`.
+
 ## Checks
 
 - 2026-12-26 00:37, after 21: `snow-yeti-model`, `monster-steps`, `monster-same-view`, `monster-blows`, `limb-joints`,
   `ice-den`, `frozen-throne-art`, `weapon-rig`: 249 pass, 0 fail.
 - 2026-12-26 01:00, after 22: `demon-knight-model`, `monster-steps`, `monster-same-view`, `monster-blows`, `limb-joints`,
   `weapon-grips`, `server-anim`, `monster-dice`, `pirate-cove`, `mg-slice`, `mg-sys`, `throne-halls`, `daggers`: all pass. The whole suite, build and smoke run once the ten are done.
+- 2026-12-26 01:12, after 23: `holy-knight-model`, `demon-knight-model`, `monster-steps`, `monster-same-view`,
+  `monster-blows`, `limb-joints`, `weapon-grips`, `server-anim`, `monster-dice`, `pirate-cove`, `mg-slice`, `mg-sys`,
+  `throne-halls`, `daggers`: all pass, 0 fail.
 
 ## Failures and retries
 
@@ -67,7 +87,13 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
   7.8 s: up 0.76, forward 0.40"; and a knee 0.37 m up as he kneels. Root causes: his sword leaned out to the side as he ran, not
   forward; one habit held it across him; his back foot was bent so that he knelt on his toes. Retry: the hold turned in, the
   habit's sword lowered to the front, the foot laid on its instep. Outcome: all pass.
+- 2026-12-26 01:03, Holy Knight, iteration 1. His new tests. Exact errors: "idle: his left hand is 0.2687009642420102 m from the
+  haft"; "holyknight m1 at 13.0 s: up 0.90, forward 0.39"; and parts of him up to 0.45 m under the floor as he falls. Root causes:
+  the fist that carries the hammer was so far out to the side that the other arm could not reach the haft; one habit stood the
+  hammer up straight; and he was lifted clear of the floor by how deep he lay before he was let down, not after. Retry: a
+  search over the arm's angles for a hold both hands reach, for standing, chasing and each drawn-back blow; the habit's
+  hammer tipped forward; the lift measured last. Outcome: all pass; nothing of him goes more than 0.05 m under the floor.
 
 ## Release
 
-Not released yet: eight more to go.
+Not released yet: seven more to go.

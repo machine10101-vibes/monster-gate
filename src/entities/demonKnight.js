@@ -1,9 +1,8 @@
-import { clamp, lerp, ramp, smooth, soon, under } from './beastMoves.js';
+import { clamp, ramp, smooth, soon } from './beastMoves.js';
 import { fallApart } from './boneFall.js';
 import { DEMON_AT, demonKnightForm } from './demonKnightForm.js';
-import { buildMan, drift, stance, swing } from './man.js';
+import { buildKnight, kneeling, plates, stance } from './knightRig.js';
 import { monsterDice } from './monsterDice.js';
-import { KNIGHT_BONES, KNIGHT_U } from './plateForm.js';
 
 /**
  * How the Demon Knight goes about it (his body is src/entities/demonKnightForm.js, the way any man moves
@@ -11,8 +10,7 @@ import { KNIGHT_BONES, KNIGHT_U } from './plateForm.js';
  * shoulder, and everything that hangs on him swings and settles after each step. There is nothing in the suit but fire:
  * struck down he goes to one knee, it burns out of him, and the plates come down where he knelt.
  */
-const { sin, abs, max, min, PI } = Math;
-const U = KNIGHT_U;
+const { sin, abs, PI } = Math;
 
 const CALM = stance({ lean: 0.03, twist: 0.12, turn: 0.06, crouch: 0.025, rx: -0.02, rz: 0.42, re: -1.15, rb: -0.88, ra: 0.24, lx: -0.12, ly: 0.35, lz: 0.34, le: -1.15, sy: -0.42, sp: 0.02, x0: -0.05, z0: 0.08, x1: 0.06, z1: -0.08, hx: 0.04 });
 const UP = stance({ lean: 0.16, twist: 0.42, turn: 0.26, crouch: 0.1, rx: -0.25, rz: 0.58, re: -1.15, rb: -0.68, ra: 0.06, lx: -0.7, ly: 0.55, lz: 0.2, le: -1.0, sy: -0.12, sp: 0.04, x0: -0.04, z0: 0.22, x1: 0.07, z1: -0.2, hx: 0.03 }, CALM);
@@ -58,16 +56,7 @@ export const DEMON_KIND = {
   stagger: stance({ lean: -0.26, twist: -0.3, turn: -0.1, crouch: 0.13, rx: -0.5, rz: 0.75, re: -0.8, rb: -0.7, ra: 0.4, lx: -0.9, ly: 0.4, lz: 0.4, le: -0.8, sy: 0.1, z0: 0.2, z1: -0.34, hx: 0.25 }, CALM),
   beat: { breaths: 1.3, every: 4.2 },
   each(m, dt, C, s, wind) {
-    const p = m.model.parts;
-    const [fb, lr] = drift(m, C, m.t);
-    // The caps of his shoulders go half way with his arms, and jump on their straps with each step.
-    const jolt = C.pace * max(0, sin(C.a * 2)) ** 3 * 0.05 + clamp((m.fighting?.sag.v || 0) * 0.02, -0.08, 0.08);
-    for (const [cap, arm, k] of [[p.capL, p.armL, 1], [p.capR, p.armR, -1]]) {
-      cap.quaternion.identity().slerp(arm.quaternion, 0.42);
-      cap.rotateZ(k * jolt);
-    }
-    // The plates over his thighs are pushed up by them, and fall back.
-    for (const [key, plate, leg] of [['tasL', p.tasL, p.legL], ['tasR', p.tasR, p.legR]]) swing(m, key, plate, dt, { x: min(0.1, leg.rotation.x * 0.9) - 0.03 + max(0, fb) * 0.2, z: leg.rotation.z * 0.6 + lr * 0.2, stiff: 260, damp: 17 });
+    plates(m, dt, C);
     burn(m, dt, s, wind);
   },
   /** The fire goes out of him, and there was nothing else in there. */
@@ -77,8 +66,7 @@ export const DEMON_KIND = {
     const D = (m.comes ||= (() => {
       const r = () => R() - 0.5;
       const rigid = (o, at, v, spin, lie, more) => ({ o, at, v, spin, lie, bounce: 0.2, ...more });
-      const pose = (o) => [o, o.quaternion.clone()];
-      return { y: p.hip.position.y, z: p.hip.position.z, from: [p.hip, p.body, p.head, p.armL, p.elbowL, p.armR, p.elbowR, p.hand, p.legL, p.kneeL, p.footL, p.legR, p.kneeR, p.footR].map(pose), list: [
+      return [
         rigid(p.hand, 0.9, [1.1 + r() * 0.3, 0.9, 0.7], [1.2, 1.6, -1.6], 'flat', { bounce: 0.3 }),
         rigid(p.shield, 0.86, [-1.2 + r() * 0.3, 0.9, 0.6], [-2.4, 0.5, 0.8], 'flat', { bounce: 0.24 }),
         rigid(p.capL, 1, [-2.1 + r() * 0.4, 2.1, r()], [0.8, r(), 5.4], 'top'), rigid(p.capR, 1.0, [2.1, 2.3, -0.5 + r()], [-0.8, r(), -5.2], 'top'),
@@ -90,24 +78,15 @@ export const DEMON_KIND = {
         rigid(p.footL, 1.16, [-0.4, 0.2, 0.6], [0.5, 0, 1], 'top'), rigid(p.kneeL, 1.16, [-0.7, 0.4, 0.7], [1.4, 0, 1], 'long'), rigid(p.legL, 1.18, [-0.8, 0.4, 0.3], [-1.6, 1, 1], 'long'),
         rigid(p.footR, 1.17, [0.5, 0.2, -0.5], [0.4, 0.3, 0], 'top'), rigid(p.kneeR, 1.17, [0.7, 0.3, -0.3], [1.2, 0, -1], 'long'), rigid(p.legR, 1.2, [0.8, 0.4, 0], [-1.6, -1, -1], 'long'),
         rigid(p.hip, 1.2, [0, 0, 0.3], [2, 0.4, 0], 'flat', { bounce: 0.1 }),
-      ] };
+      ];
     })());
-    if (u < 1.22) kneel(m, D, u);
+    if (u < 1.22) kneel(m, u);
     // The fire leaps out of every split in him, and is gone.
     const out = u < 0.85 ? 1 + 1.6 * smooth(u / 0.85) : 2.6 * (1 - ramp(0.85, 1.25, u));
     light(m, out * (0.85 + 0.15 * sin(u * 43) * sin(u * 29)));
-    return fallApart(m, u, D.list, onHit);
+    return fallApart(m, u, D, onHit);
   },
 };
-
-/** Each foot as it comes down, like a dropped anvil. */
-function tread(m, L) {
-  const g = m.game;
-  if (!g?.fx?.dust || m.model.walk.speed < 1) return;
-  g.fx.dust(L.x, L.y, L.z, 2, 0.9, 0x7a706a);
-  const P = g.player?.pos;
-  if (P && Math.hypot(P.x - m.x, P.z - m.z) < 10) g.shake?.(0.03);
-}
 
 /** His fire: low as he stands, higher as he comes on, and it blazes as a blow gathers. Shared, as all he does is. */
 function burn(m, dt, s, wind) {
@@ -124,46 +103,18 @@ function light(m, k) {
   m.model.fire.color.setRGB(a ** 0.7, a, a ** 1.25);
 }
 
-const _to = [];
 /** One knee down, the sword's point on the ground before him, his head going down on his chest. */
-function kneel(m, D, u) {
-  const p = m.model.parts;
-  const k = smooth(clamp(u / 0.5, 0, 1));
+function kneel(m, u) {
   const bow = ramp(0.45, 1, u);
   const shake = u > 0.5 ? sin(u * 61) * 0.012 * bow : 0;
-  const T = m.model.fighter.H;
-  _to.length = 0;
-  _to.push([0.1, 0, 0], [0.22 + 0.32 * bow + shake, 0.12, 0], [0.25 + 0.45 * bow, 0.1, shake * 2], [-0.3, 0.3, -0.45], [-1.15 + 0.2 * bow, 0, 0], [-0.75, 0, 0.25], [-0.55, 0, 0], [PI / 2 + 0.75 + 0.35 * bow, 0, 0], [-1.52, 0, -0.1], [1.45, 0, 0], [0, 0, 0], [0.04, 0, 0.1], [1.62, 0, 0], [1.05, 0, 0]);
-  D.from.forEach(([o, q], i) => {
-    if (o.parent === m.obj) return;
-    o.rotation.set(..._to[i]);
-    o.quaternion.slerpQuaternions(q, o.quaternion.clone(), i > 7 ? k : smooth(clamp(k * 1.1 - 0.05, 0, 1)));
+  kneeling(m, u, {
+    body: [0.22 + 0.32 * bow + shake, 0.12, 0], head: [0.25 + 0.45 * bow, 0.1, shake * 2],
+    armL: [-0.3, 0.3, -0.45], elbowL: [-1.15 + 0.2 * bow, 0, 0], armR: [-0.75, 0, 0.25], elbowR: [-0.55, 0, 0], hand: [PI / 2 + 0.75 + 0.35 * bow, 0, 0],
   });
-  // His weight goes down until something of him is on the ground.
-  p.hip.position.z = lerp(D.z, D.z - T * 0.12, k);
-  p.hip.position.y = D.y * lerp(1, 0.42, k);
-  p.hip.position.y += under(m.obj, (D.balls ||= balls(p)));
-  // The cloth heaps up under him.
-  p.skirts.scale.y = 1 - 0.4 * k;
 }
-const balls = (p) => [...[p.kneeL, p.kneeR].map((g) => [g, 0, 0.6 * U, 0.6 * U, 3.7 * U]), ...[p.footL, p.footR].flatMap((g) => [[g, 0, -2.3 * U, -1.6 * U, 0.5 * U], [g, 0, -2 * U, 5.4 * U, 0.6 * U]])];
 
 export function buildDemonKnight() {
-  const model = buildMan(demonKnightForm(), {
-    kind: DEMON_KIND, unit: KNIGHT_U, bones: KNIGHT_BONES, fists: true, burns: true, held: 'sword', shield: 'shield', skirts: 'skirts', skirtTop: -2.5,
-    weapon: { grip: 0 }, hem: { stiff: 52, damp: 6 },
-    extra(p, hang) {
-      const at = ([x, y, z], s) => [x * s, y, z];
-      for (const [s, k] of [[-1, 'L'], [1, 'R']]) {
-        p[`cap${k}`] = hang(p.body, at(DEMON_AT.pauldron, s), `pauldron${k}`);
-        p[`tas${k}`] = hang(p.hip, at(DEMON_AT.tasset, s), `tasset${k}`);
-      }
-    },
-  });
+  const model = buildKnight(demonKnightForm(), { kind: DEMON_KIND, burns: true, held: 'sword', shield: 'shield', at: DEMON_AT, edge: [3.5, 32] });
   model.fire.color.setRGB(0.8, 0.72, 0.66);
-  model.walk.tread = tread;
-  // Where the edge of his sword begins and ends, up from his fist, in metres.
-  model.edge = [3.5 * U, 32 * U];
-  model.parts.strikers = [{ node: model.parts.hand, kind: 'blade' }];
   return model;
 }

@@ -9,7 +9,7 @@ import { clamp, spring } from './beastMoves.js';
  * `drape(mesh, { top, legs, stiff })` once; `stirDrape(d, dt, { fwd, side, open, legs, wave })` a frame. The bends are
  * worked out once for a sculpt and shared by every copy of it.
  */
-const { abs, atan2, cos, exp, hypot, max, sin } = Math;
+const { abs, atan2, cos, exp, hypot, max, min, sin } = Math;
 const BENT = new WeakSet();
 
 /**
@@ -37,8 +37,8 @@ const bends = (legs, wide) => {
   ];
 };
 
-/** `top`: the height, in the mesh's own space, above which it does not move; `legs`: how far out to the side each leg is. */
-export function drape(mesh, { top = 0, legs = [-0.2, 0.2], wide = abs(legs[1] - legs[0]) * 0.5, stiff = 70, damp = 7 } = {}) {
+/** `top`: the height, in the mesh's own space, above which it does not move; `legs`: how far out to the side each leg is; `behind`: it hangs behind them, and only a leg going back moves it. */
+export function drape(mesh, { top = 0, legs = [-0.2, 0.2], wide = abs(legs[1] - legs[0]) * 0.5, stiff = 70, damp = 7, behind = false } = {}) {
   const g = mesh.geometry;
   if (!BENT.has(g)) {
     BENT.add(g);
@@ -60,7 +60,7 @@ export function drape(mesh, { top = 0, legs = [-0.2, 0.2], wide = abs(legs[1] - 
     g.morphTargetsRelative = true;
   }
   mesh.updateMorphTargets();
-  return { mesh, stiff, damp, fwd: { x: 0, v: 0 }, side: { x: 0, v: 0 }, open: { x: 0, v: 0 }, legs: [{ x: 0, v: 0 }, { x: 0, v: 0 }] };
+  return { mesh, stiff, damp, behind, fwd: { x: 0, v: 0 }, side: { x: 0, v: 0 }, open: { x: 0, v: 0 }, legs: [{ x: 0, v: 0 }, { x: 0, v: 0 }] };
 }
 
 /** `fwd`, `side`: how far the hem is dragged, by its length; `open`: how far it stands out; `legs`: how far each thigh is ahead; `wave`: [how high, how far round]. */
@@ -73,5 +73,5 @@ export function stirDrape(d, dt, { fwd = 0, side = 0, open = 0, legs = [0, 0], w
   w[2] = clamp(spring(d.open, open, d.stiff, d.damp, dt), -0.12, far);
   w[3] = wave[0] * cos(wave[1]);
   w[4] = wave[0] * sin(wave[1]);
-  for (const i of [0, 1]) w[5 + i] = clamp(spring(d.legs[i], legs[i], d.stiff * 3.2, d.damp * 2.6, dt), -far, far);
+  for (const i of [0, 1]) w[5 + i] = clamp(spring(d.legs[i], d.behind ? min(0, legs[i]) : legs[i], d.stiff * 3.2, d.damp * 2.6, dt), -far, far);
 }

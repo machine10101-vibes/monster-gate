@@ -121,6 +121,32 @@ function takeHold(F, w) {
   p.elbowL.rotation.x += (bend - p.elbowL.rotation.x) * w;
 }
 
+/**
+ * For one who is struck down and still has hold of his weapon: `down` how far it has been turned to stand on its head
+ * before him, `two` how far his free hand has hold of it.
+ */
+export function holdOn(m, { down = 0, two = 0 }) {
+  const { fighter: F, root } = m.model;
+  const { node, way = 1 } = F.weapon;
+  if (node.parent === m.obj) return;
+  if (down > 0) {
+    placeOf(node.parent, root, _g.m);
+    _g.q.setFromRotationMatrix(_m.extractRotation(_g.m)).invert().multiply(_g.r.setFromAxisAngle(_g.v.set(1, 0, 0), way > 0 ? PI : 0));
+    node.quaternion.slerp(_g.q, down);
+    // It stands on the ground, and slides through his fist as he goes down beside it.
+    node.position.copy(F.weapon.at);
+    node.updateMatrix();
+    const e = _g.m.elements;
+    let low = Infinity;
+    for (const at of F.weapon.tips) {
+      _g.v.copy(at).applyMatrix4(node.matrix);
+      low = min(low, e[1] * _g.v.x + e[5] * _g.v.y + e[9] * _g.v.z + e[13]);
+    }
+    node.position.addScaledVector(_g.v.set(e[1], e[5], e[9]), (0.01 - low) * smooth(down) ** 3);
+  }
+  takeHold(F, two);
+}
+
 const _at = new THREE.Vector3();
 /** The way from `o` up to the model itself, as a matrix in `out`. */
 function placeOf(o, root, out) {

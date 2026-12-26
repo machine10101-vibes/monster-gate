@@ -1,7 +1,7 @@
-import { carveForm, clamp01, ell, horn, joinForms, less, loft, pair, path, ramp01, slab, toneAt, vnoise } from './giantForm.js';
+import { clamp01, ell, horn, less, loft, pair, path, ramp01, slab, toneAt, vnoise } from './giantForm.js';
 import { cloth, foreArm, hide, lit, shin, thigh, trunk, upperArm, worked } from './manForm.js';
 import { GLOW } from './piratePaint.js';
-import { crackAt, edged, gauntlet, keeled, KNIGHT_U, lapped, mail, plate, solid, steel, teeth } from './plateForm.js';
+import { crackAt, edged, gauntlet, joinKnight, keeled, lapped, mail, plate, solid, steel, teeth } from './plateForm.js';
 
 /**
  * The Demon Knight, carved in pieces over the kit's man: a suit of black iron edged in burnt copper with nothing in it but
@@ -40,7 +40,7 @@ const SPLIT = [
 
 const BREAST = loft('iron', 'y', [[2.4, 0, 0, 6.1, 4.8, 4.4], [5.2, 0, 0, 7.1, 5.8, 4.9], [8.6, 0, 0, 8.1, 6.4, 5.4], [11.4, 0, -0.1, 7.9, 5.7, 5.4], [13.6, 0, -0.3, 6.2, 4.3, 4.6], [15.2, 0, -0.4, 4.2, 3.2, 3.6]]);
 
-const chest = () => carveForm({
+const chest = () => ({
   K, box: [-9.4, 9.4, -3.4, 20, -9.6, 8.4], blend: 1.2, core: IRON[0], skin: 1.5,
   shapes: [
     ...trunk('mail', 1.08, 1.06),
@@ -82,7 +82,7 @@ const chest = () => carveForm({
 const pauldron = () => {
   const dome = ell('iron', [1.5, 0.1, 0], [5.4, 4.9, 5.4]);
   const low = ell('iron', [2, -2.2, 0], [5, 4.6, 5]);
-  return carveForm({
+  return ({
     K, box: [-5, 10.4, -7.4, 12, -7, 7], blend: 0.4, core: IRON[0],
     shapes: [
       solid('iron', worked(dome, (x, y, z) => 0.55 * max(0, 1 - abs(z + 0.1) / 1.5)), 0.6, (x, y, z) => max(-1.5 - y + abs(z) * 0.28 - max(0, x - 3) * 0.2, (-3.2 - x) * 0.9)),
@@ -93,7 +93,7 @@ const pauldron = () => {
   });
 };
 
-const upper = (side) => () => carveForm({
+const upper = (side) => () => ({
   K, box: [-4.6, 4.6, -10.4, 3.4, -4.4, 4.4], blend: 1.2, core: IRON[0],
   shapes: [
     ...upperArm('mail', side, 1.12),
@@ -102,7 +102,7 @@ const upper = (side) => () => carveForm({
   paint: (q) => (q.d > 0 ? 0 : q.tag === 'mail' ? mail(MAIL, q) : edge(q, 0.45)),
 });
 
-const lower = (side) => () => carveForm({
+const lower = (side) => () => ({
   K, box: [-6.4, 6.4, -9.8, 4.2, -7.6, 4.6], blend: 0.9, core: IRON[0],
   shapes: [
     ...foreArm('mail', 1.12),
@@ -115,7 +115,7 @@ const lower = (side) => () => carveForm({
   paint: (q) => (q.d > 0 ? 0 : q.tag === 'spike' ? spike(q) : q.tag === 'mail' ? mail(MAIL, q) : edge(q, 0.45)),
 });
 
-const hand = (side) => () => carveForm({
+const hand = (side) => () => ({
   K: FINE, box: [-4.6, 4.6, -2.8, 4, -3.4, 3.4], blend: 0.5, core: IRON[0], shapes: gauntlet(side, 1.3, 1.5),
   paint(q) {
     if (q.d > 0) return 0;
@@ -126,7 +126,7 @@ const hand = (side) => () => carveForm({
   },
 });
 
-const hips = () => carveForm({
+const hips = () => ({
   K, box: [-8, 8, -5.6, 3.8, -7, 7.4], blend: 1.1, core: IRON[0],
   shapes: [
     loft('mail', 'y', [[-5.2, 0, 0, 5.4, 3.2, 3.6], [-2, 0, 0, 6, 3.8, 4], [1, 0, 0, 5.6, 3.9, 3.8], [3.6, 0, 0, 5.2, 3.8, 3.5]]),
@@ -157,7 +157,7 @@ const hips = () => carveForm({
 /** One of the two plates that hang over his thighs, for the left (+x). */
 const tasset = () => {
   const on = loft('iron', 'y', [[-9.4, 0, -0.6, 3.3, 3.9, 4], [-5, 0, -0.4, 3.8, 4.3, 4.4], [0, 0, 0, 4, 4.2, 4.4], [1.6, 0, 0, 3.8, 3.9, 4.2]]);
-  return carveForm({
+  return ({
     K, box: [-5, 6, -10.6, 2, -5.4, 5.4], blend: 0.3, core: IRON[0],
     shapes: [
       // The lower lame under the upper one: open to the inside and behind.
@@ -174,7 +174,7 @@ const skirts = () => {
   const torn = (x, s) => 1.9 * vnoise(x * 0.8 + s, 3, 0, 8) + 2.6 * max(0, sin(x * 1.7 + s)) ** 3;
   const front = { tag: 'front', hard: true, d: (x, y, z) => max(abs(z - 4.5 + y * 0.055 - 0.3 * cos(x * 1.5)) - 0.36, abs(x) - 2.5 - y * -0.045, y - 1, -17.6 + torn(x, 2) - y) };
   const back = { tag: 'back', hard: true, d: (x, y, z) => max(abs(z + 4.5 - y * 0.075 - 0.35 * cos(x * 1.25)) - 0.36, abs(x) - 4.4 + y * 0.03, y - 1, -18.6 + torn(x, 5) - y) };
-  return carveForm({
+  return ({
     K, box: [-6, 6, -18.8, 1, -7.6, 7], blend: 0.2, core: RED[1], shapes: [front, back],
     paint(q) {
       if (q.d > 0) return 0;
@@ -194,7 +194,7 @@ const skirts = () => {
   });
 };
 
-const cuisse = (side) => () => carveForm({
+const cuisse = (side) => () => ({
   K, box: [-4.6, 4.6, -13.4, 3, -4.4, 5], blend: 1, core: IRON[0],
   shapes: [
     ...thigh('mail', side, 1.08),
@@ -203,7 +203,7 @@ const cuisse = (side) => () => carveForm({
   paint: (q) => (q.d > 0 ? 0 : q.tag === 'mail' ? mail(MAIL, q) : edge(q, 0.45)),
 });
 
-const greave = (side) => () => carveForm({
+const greave = (side) => () => ({
   K, box: [-5.4, 5.4, -11.4, 5.4, -5.2, 8.2], blend: 0.8, core: IRON[0],
   shapes: [
     ...shin('mail', 1.12),
@@ -217,7 +217,7 @@ const greave = (side) => () => carveForm({
   paint: (q) => (q.d > 0 ? 0 : q.tag === 'spike' ? spike(q) : q.tag === 'mail' ? mail(MAIL, q) : edge(q, 0.45)),
 });
 
-const sabaton = (side) => () => carveForm({
+const sabaton = (side) => () => ({
   K, box: [-3.8, 3.8, -2.8, 3.2, -4.2, 8.6], blend: 0.7, core: IRON[0],
   shapes: [
     lapped(loft('iron', 'z', [[-2.9, 0, -0.8, 1.5, 1.9, 1.8], [-1.4, 0, -0.5, 2.2, 2.6, 2.2], [1, side * 0.1, -0.8, 2.4, 2.2, 1.9], [3.6, side * 0.2, -1.2, 2.5, 1.5, 1.5], [5.2, side * 0.2, -1.6, 1.9, 0.8, 1.1]], { hard: true }), 1.75, 0.35, { axis: 'z', from: 5.2, dip: 0.24 }),
@@ -241,7 +241,7 @@ const slit = (x, y) => max(abs(y - 3.95 - (abs(x) - 1.7) * 0.42) / (1.02 - abs(a
 const helm = () => {
   const skull = loft('iron', 'y', [[-0.9, 0, -0.1, 3.5, 3.8, 3.9], [1.5, 0, 0, 3.9, 4.4, 4.2], [4, 0, 0, 4.1, 4.7, 4.5], [6.6, 0, -0.1, 3.9, 4.3, 4.4], [8.6, 0, -0.2, 2.7, 3, 3.2], [9.7, 0, -0.3, 1, 1.2, 1.4]]);
   const crown = [[0, 8.2, 1.35], [0.62, 5, 1], [1.2, 6.6, 1.2], [1.85, 5, 1], [2.5, 4.6, 0.95]];
-  return carveForm({
+  return ({
     K: FINE, box: [-7.4, 7.4, -3.4, 16.6, -8.2, 8.4], blend: 0.7, core: IRON[0], skin: 2.4,
     shapes: [
       less(keeled(skull, 0.45, 1.3, true), ell('hollow', [0, -2.4, 0], [3, 2.6, 3.2])),
@@ -296,7 +296,7 @@ const shield = () => {
   for (const [x, up, len] of [[0.9, 1, 2.4], [2.5, 1, 3.4], [4.1, 1, 2.4], [1.7, -1, 2.6], [3.4, -1, 2.9]]) fangs.push(pair(path('fang', [on(x, -6.6 + x * x * 0.05 + up * 2.7, 0.9), on(x * 0.96, -6.6 + x * x * 0.05 + up * (2.7 - len), 1.25)], 0.85, 0.2, { hard: true })));
   const rim = [];
   for (const [y, len, up] of [[6.5, 2.6, 0.7], [2.2, 2.4, 0.35], [-2.4, 2.4, 0], [-6.6, 2.2, -0.4]]) rim.push(pair(horn('spike', on(wideAt(y) - 0.3, y, 0), [1, up, 0.1], len, 0.85, [0, up * 0.4, 0])));
-  return carveForm({
+  return ({
     K: 2.1, box: [-12.4, 12.4, -18.6, 18.6, -5.2, 4.6], pivot: [0, 0, -2.2], blend: 0.8, core: IRON[0], skin: 1.6,
     shapes: [
       board('board', -0.5, 0.35, 0.6), board('rim', -0.75, 0.85, 0, 1.15),
@@ -354,7 +354,7 @@ const sword = () => {
     return max(abs(x) - thick, (abs(z) - w) * 0.8, Y0 - y, y - L);
   } };
   const run = (y) => 0.32 * sin(y * 0.62) + 0.2 * sin(y * 1.7 + 1);
-  return carveForm({
+  return ({
     K: 2.6, box: [-2.6, 2.6, -7.4, 33.2, -7.6, 7.6], blend: 0.4, core: IRON[0], skin: 0.9,
     shapes: [
       blade,
@@ -390,12 +390,12 @@ const sword = () => {
 /** Where the pieces that are his own hang. */
 export const DEMON_AT = { pauldron: [8.6, 12.2, -0.1], tasset: [4.6, -0.4, 0.5] };
 
+/** Every piece of him, as it is before it is carved: the Keep Warden (src/entities/keepWardenForm.js) is half made of them. */
+export const DEMON_PIECES = {
+  chest, hips, skirts, head: helm, pauldron, tasset, arm: upper, fore: lower, hand, thigh: cuisse, shin: greave, foot: sabaton, sword, shield,
+};
+
 let form = null;
 export function demonKnightForm() {
-  return (form ||= joinForms([], KNIGHT_U, [
-    ['chest', chest], ['hips', hips], ['skirts', skirts], ['head', helm], ['pauldronR', pauldron, { twin: 'pauldronL' }], ['tassetR', tasset, { twin: 'tassetL' }],
-    ['armR', upper(1)], ['armL', upper(-1)], ['foreR', lower(1)], ['foreL', lower(-1)], ['handR', hand(1)], ['handL', hand(-1)],
-    ['thighR', cuisse(1)], ['thighL', cuisse(-1)], ['shinR', greave(1)], ['shinL', greave(-1)], ['footR', sabaton(1)], ['footL', sabaton(-1)],
-    ['sword', sword], ['shield', shield],
-  ]));
+  return (form ||= joinKnight(DEMON_PIECES, ['chest', 'hips', 'skirts', 'head', 'sword', 'shield']));
 }

@@ -367,7 +367,10 @@ function animateAnew(m, dt, { t, hk, lookSm }) {
   return { rootY: 0, rootX: 0, level: true };
 }
 
-/** Struck down: the Demon Knight's suit comes apart, and he is gone in ash and embers. */
+/**
+ * Struck down: the Demon Knight's suit comes apart, and he is gone in ash and embers; the Holy Knight falls whole, and goes
+ * in motes of light.
+ */
 export function deadKnight(m, dt, { u, side, bs, dissolve }) {
   const { game: g, obj: o } = m;
   const fl = (m.deadFlags ||= {});
@@ -375,9 +378,25 @@ export function deadKnight(m, dt, { u, side, bs, dissolve }) {
   o.position.set(m.x, m.y, m.z);
   o.rotation.set(0, m.yaw, 0);
   o.scale.setScalar(bs);
-  const F = m.model.kind.apart(m, dt, u, side, ({ o: b }, v) => {
-    if (v > 1.4) g.fx.dust(m.x + (b.position.x * cy + b.position.z * sy) * bs, m.y, m.z + (b.position.z * cy - b.position.x * sy) * bs, 2, 0.8, 0x4a4040);
-  });
+  const K = m.model.kind;
+  const onHit = ({ o: b }, v) => {
+    if (v > 1.4) g.fx.dust(m.x + (b.position.x * cy + b.position.z * sy) * bs, m.y, m.z + (b.position.z * cy - b.position.x * sy) * bs, 2, 0.8, K.apart ? 0x4a4040 : 0xb8b0a0);
+  };
+  if (!K.apart) {
+    K.die(m, dt, u, side, onHit);
+    // The light goes up out of him as he kneels.
+    for (const { R } of monsterEvents(m, 'leaving', 70, u > 0.2 && u < 1.5)) g.fx.emit(m.x + (R() - 0.5) * 1.1, m.y + 0.6 + R() * 1.6, m.z + (R() - 0.5) * 1.1, (R() - 0.5) * 0.4, 2 + R() * 2.6, (R() - 0.5) * 0.4, [0xf4fcff, 0x9ad8ff, 0xffe89a][(R() * 3) | 0], 0.12, 1.1, -1);
+    for (const [at, size] of [[0.4, 0.2], [1.85, 0.3]]) {
+      if (u < at || fl[at]) continue;
+      fl[at] = true;
+      g.fx.shockwave(m.x, m.y, m.z, 0xb8b0a0, 2);
+      g.shake(size);
+    }
+    const gone = dissolve(2.7, 0.8, [0xffffff, 0xffe89a, 0x9ad8ff, 0xf5f6f8], 5);
+    if (gone > 0) o.scale.setScalar(bs * Math.max(0.001, 1 - gone * gone));
+    return;
+  }
+  const F = K.apart(m, dt, u, side, onHit);
   // It burns out of him upward as he kneels.
   for (const { R } of monsterEvents(m, 'burning', 90, u > 0.15 && u < 1.15)) g.fx.emit(m.x + (R() - 0.5) * 0.9, m.y + 1 + R() * 1.6, m.z + (R() - 0.5) * 0.9, (R() - 0.5) * 0.8, 2.2 + R() * 2.4, (R() - 0.5) * 0.8, HELL[(R() * 3) | 0], 0.16, 0.7, -1.2);
   if (!fl.land && u > 0.42) {

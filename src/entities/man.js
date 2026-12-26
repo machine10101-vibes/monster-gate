@@ -11,7 +11,7 @@ import { BONES, MAN_U } from './manForm.js';
  *
  * `buildMan(form, look)`: `form` has the pieces hips, chest, head, armL/R, foreL/R, handL/R, thighL/R, shinL/R, footL/R, and
  * maybe a jaw; `look`: { held: the piece in his fist, shield: the piece on his other arm, skirts: the piece that bends with
- * his legs, bones: any that differ, unit: how many metres one of the form's units is, extra(parts, joint): whatever else
+ * his legs, bones: any that differ, unit: how many metres one of the form's units is, cloths: { part: how it drapes } for other cloth on him, extra(parts, joint): whatever else
  * hangs on him, burns: his glowing parts are lit on their own (`model.fire`), kind: how he goes about it (below) }.
  *
  * A kind: { calm, up, run: his stance about his business, hunting, and at a run; habits; blows: { name: [coil, end, how] };
@@ -53,6 +53,7 @@ export function buildMan(form, look) {
   model.joints = { legs: [{ foot: parts.footL }, { foot: parts.footR }], hands: [{ g: parts.handL, grip: false }, { g: parts.handR, grip: true }] };
   const cloth = [];
   parts.skirts?.traverse((o) => { if (o.isMesh) cloth.push(drape(o, { top: (look.skirtTop ?? -1.5) * U, legs: [-B.leg[0] * U, B.leg[0] * U], stiff: 74, damp: 7, ...look.hem })); });
+  for (const [k, o] of Object.entries(look.cloths || {})) parts[k].traverse((n) => { if (n.isMesh) cloth.push(drape(n, { legs: [-B.leg[0] * U, B.leg[0] * U], ...o, top: o.top * U })); });
   makeFighter(model, {
     weapon: look.held ? { node: parts.hand, off: Math.PI / 2, roll: 'y', way: 1, grip: 0.4, wrist: true, ...look.weapon } : null,
     shield: parts.shield, jaw: parts.jaw, hip, drapes: cloth, wide: 0.03, lift: 0.17, stride: 1, ...look.gait,

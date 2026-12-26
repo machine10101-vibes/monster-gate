@@ -5,8 +5,8 @@ import * as THREE from 'three';
  * turns over onto the side it lies on. It goes by fixed steps from the moment of death, so it falls the same way on every screen.
  *
  * `pieces`: [{ o: the joint, at: seconds from the death until it lets go, v: [x, y, z] m/s, spin: [x, y, z] rad/s, lie:
- * 'long' (its y axis ends level: a limb), 'flat' (its z axis ends upright: a coat, ribs), 'top' (its y axis does: a hat) or
- * 'roll' (as it comes: a skull, r its size), bounce }], in the model's own metres, those further out on the body before what they hang from.
+ * 'long' (its y axis ends level: a limb), 'flat' (its z axis ends upright: a coat, ribs), 'top' (its y axis does: a hat), 'side' (its x axis does: a
+ * hammer) or 'roll' (as it comes: a skull, r its size), bounce }], in the model's own metres, those further out on the body before what they hang from.
  */
 const STEP = 1 / 120;
 const G = 13;
@@ -41,7 +41,7 @@ function layDown(q, lie) {
     Y.set(X.x, 0, X.z);
     if (Y.lengthSq() < 0.01) Y.set(1, 0, 0.4);
   } else {
-    X.set(0, lie === 'top' ? 1 : 0, lie === 'top' ? 0 : 1).applyQuaternion(q);
+    X.set(lie === 'side' ? 1 : 0, lie === 'top' ? 1 : 0, lie === 'flat' ? 1 : 0).applyQuaternion(q);
     Y.set(0, X.y < 0 ? -1 : 1, 0);
   }
   return _r.setFromUnitVectors(X, Y.normalize());

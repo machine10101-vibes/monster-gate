@@ -1,4 +1,4 @@
-import { horn, loft, toneAt } from './giantForm.js';
+import { carveForm, horn, joinForms, loft, toneAt } from './giantForm.js';
 import { cut, fist, lit, sheet, worked } from './manForm.js';
 
 /**
@@ -74,3 +74,21 @@ export const gauntlet = (side, r = 1.3, spikes = 0) => [
   cut(sheet(loft('cuff', 'y', [[0.9, 0, 0, 1.75, 1.8, 1.8], [2.4, 0, 0, 2.1, 2.2, 2.2], [3.8, 0, 0, 2.7, 2.8, 2.9]]), 0.42), (x, y) => max(0.9 - y, y - 3.7)),
   ...(spikes ? [-1.1, 0, 1.1].map((z) => horn('spike', [side * 1.35 * r, -0.55 * r, z * r], [side, -0.05, z * 0.18], spikes, 0.62)) : []),
 ];
+
+/** A cross whose arms widen toward their ends, `r` from its middle to each: below zero inside it. */
+export const cross = (u, v, r) => {
+  const [a, b] = [abs(u), abs(v)];
+  return Math.min(max(a - 0.2 * r - 0.24 * b, b - r), max(b - 0.2 * r - 0.24 * a, a - r));
+};
+
+/**
+ * A knight's pieces carved and put together. `once`: the pieces there is one of; the rest are made for either side
+ * (`arm(side)`), but the shoulder caps and the plates over the thighs, which are carved for his left and turned over.
+ */
+export function joinKnight(P, once) {
+  const cut = (f) => () => carveForm(f());
+  const list = once.map((k) => [k, cut(P[k])]);
+  for (const k of ['pauldron', 'tasset']) list.push([`${k}R`, cut(P[k]), { twin: `${k}L` }]);
+  for (const k of ['arm', 'fore', 'hand', 'thigh', 'shin', 'foot']) for (const s of [1, -1]) list.push([`${k}${s > 0 ? 'R' : 'L'}`, cut(P[k](s))]);
+  return joinForms([], KNIGHT_U, list);
+}

@@ -209,7 +209,7 @@ const PIRATE_RIG = ['corsair', 'drownedpirate', 'gunner', 'firstmate', 'pirateki
 /** Two hands on one haft: the fists hang on the hands themselves and turn with it, so no wrist is cut. */
 const HAFTED = ['springwinder', 'castlehalberd'];
 const ORC_RIG = ['orcscout', 'orcwarrior', 'orcwarlock', 'darkelfscout', 'darkelfmage', 'darkelfrogue', 'darkdwarfcannoneer', 'darkdwarfhunter', 'darkdwarfwarrior'];
-const KNIGHT_RIG = ['holyknight', 'keepwarden', ...THRONE_GUARDS, ...THRONE_LORDS];
+const KNIGHT_RIG = ['keepwarden', ...THRONE_GUARDS, ...THRONE_LORDS];
 /** Their left hands hold something aimed: the wrist stays firm. */
 const AIMED = new Set(['gunner', 'pirateking', 'darkprince', 'darkdwarfbolt', 'darkelfrogue', 'darkdwarfcannoneer', 'darkdwarfhunter']);
 
