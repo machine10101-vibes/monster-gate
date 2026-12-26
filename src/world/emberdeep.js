@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { TILE } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
 import { CRUCIBLE, DEEP, EMBERDEEP, MAGMA } from '../data/magmaLord.js';
-import { NOISE_GLSL, lin, poolSheet, pourSheet } from './denCraft.js';
+import { NOISE_GLSL, SHAPE_GLSL, lin, poolSheet, pourSheet } from './denCraft.js';
 import { buildWardedDen } from './wardedDen.js';
+import { buildShoreCrust } from './craterProps.js';
 import {
   buildAnvil, buildAshHeap, buildBasalt, buildBrazier, buildBrimstone, buildChains, buildCharredRibs, buildCinders, buildCrucible,
   buildEmberOutcrop, buildGibbet, buildGlassTree, buildMonolith, buildObsidian, buildPoolRim, buildSlagChute, buildSmokers, buildVent,
@@ -53,6 +54,7 @@ const makeModels = () => ({
   chains: [1, 2, 3].map((s) => buildChains(s)),
   cinders: [1, 2, 3].map((s) => buildCinders(s)),
   outcrops: [1, 2, 3, 4, 5, 6].map((s) => buildEmberOutcrop(s)),
+  crusts: [1, 2, 3].map((s) => buildShoreCrust(s)),
   horn: [buildWardHorn(1)],
   skull: [buildWardSkull(1)],
 });
@@ -219,7 +221,31 @@ function dress(h) {
     const d = room.r * (0.25 + hash3(k, room.z, 3, 8) * 0.6);
     h.stand({ ...room, r: d }, a, 0, 0.6, (lx, y, lz, yaw) => h.put(next(m.cinders), lx, y + 0.01, lz, yaw + k, 1 + (k % 3) * 0.3), { solid: 0, gap: 0 });
   }
+  shores(h);
   h.group.add(pourSheet(pours, 'lava', h.time, 'emberdeep-slag'), poolSheet(pools, 'lava', h.time, 'emberdeep-pools'));
+}
+
+/** Crust heaped along the shores of the burning pool and the sea, where the fire has splashed and set. */
+function shores(h) {
+  const m = M();
+  const at = [];
+  for (let z = 1; z < V.d - 1; z++) for (let x = 1; x < V.w - 1; x++) {
+    if (!h.isOpen(x, z) || h.wetAt(x, z)) continue;
+    // Which way the fire lies, from all of it within three metres.
+    let [nx, nz, close] = [0, 0, 9];
+    for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) if (h.wetAt(x + dx, z + dz)) {
+      const d = Math.hypot(dx, dz);
+      close = Math.min(close, d);
+      nx += dx / d;
+      nz += dz / d;
+    }
+    const n = Math.hypot(nx, nz);
+    if (close > 1 || n < 0.5) continue;
+    const [lx, lz] = [x + 0.5 + (nx / n) * 0.75, z + 0.5 + (nz / n) * 0.75];
+    if (at.some(([ox, oz]) => Math.hypot(ox - lx, oz - lz) < 2)) continue;
+    at.push([lx, lz]);
+    h.put(m.crusts[at.length % 3], lx, h.sample(x + 0.5, z + 0.5) - 0.16, lz, Math.atan2(-nx, -nz), 0.82 + hash3(x, z, 1, 912) * 0.24);
+  }
 }
 
 /** The Crucible and the seven split stones round the back of it. Nobody walks through either. */
@@ -297,6 +323,20 @@ function paint({ x, z, open, foot, wet, kind, up, way, n, patch }) {
   return { tile, rgb: rgb.map((c) => c * (0.86 + n * 0.1)), gain: 1.35 };
 }
 
+const MARKS_GLSL = `
+  ${SHAPE_GLSL}
+  float bent(vec2 q, vec2 a, vec2 b, vec2 c){ return min(seg(q, a, b), seg(q, b, c)); }
+  /** The cinderkin's marks, the same six as on their standing stones: how far q is from the nearest stroke of one. */
+  float mark(vec2 q, float id){
+    if (id < 1.0) return min(seg(q, vec2(-1.0, 1.0), vec2(-1.0)), bent(q, vec2(-1.0, 0.9), vec2(1.0, 0.1), vec2(-1.0, -0.2)));
+    if (id < 2.0) return min(seg(q, vec2(0.0, 1.1), vec2(0.0, -1.1)), min(bent(q, vec2(-1.0, 0.5), vec2(0.0), vec2(1.0, 0.5)), seg(q, vec2(-0.8, -0.9), vec2(0.8, -0.9))));
+    if (id < 3.0) return min(bent(q, vec2(-1.0), vec2(0.0, 1.0), vec2(1.0, -1.0)), seg(q, vec2(-0.5, -0.2), vec2(0.5, -0.2)));
+    if (id < 4.0) return min(bent(q, vec2(-1.0, 1.0), vec2(1.0), vec2(-1.0)), seg(q, vec2(-1.0), vec2(1.0, -1.0)));
+    if (id < 5.0) return min(min(bent(q, vec2(-1.0, 1.0), vec2(-1.0, -0.4), vec2(0.0, -1.1)), bent(q, vec2(0.0, -1.1), vec2(1.0, -0.4), vec2(1.0))), seg(q, vec2(0.0, 0.8), vec2(0.0)));
+    return min(bent(q, vec2(1.0), vec2(-0.8, 0.3), vec2(0.8, -0.3)), seg(q, vec2(0.8, -0.3), vec2(-1.0)));
+  }
+`;
+
 /** Over the stone: the fire showing between the floor's plates, columns standing in the walls, and the Heart's rings. */
 const SKIN = `
   // How hot a place is: breath by breath, further where the lamps are.
@@ -321,22 +361,35 @@ const SKIN = `
     vec2 a = plates(q * 0.46);
     float seam = smoothstep(0.1, 0.0, a.x);
     dark = max(0.5 * step(a.x, 0.07), 0.24 * a.y);
-    dark = max(dark, 0.3 * step(abs(vn(p * 1.4 + a.y * 9.0) - 0.5), 0.02));
+    // Hair cracks across a plate, each soon lost.
+    dark = max(dark, 0.34 * step(abs(vn(p * 1.4 + a.y * 9.0) - 0.5), 0.014) * smoothstep(0.5, 0.66, vn(p * 0.8 + a.y * 31.0)));
     float run = 0.55 + 0.45 * vn(q * 0.9 + vec2(uTime * 0.16, -uTime * 0.11));
     float k = seam * alive * run * breath;
-    // Round the Crucible the floor is cut in rings and channels, and the fire runs out along them.
+    // Round the Crucible the floor is cut in rings and channels, and the fire runs out along them past a ring of marks.
     vec2 e = (vW.xz - uHeart); e.y *= 1.12;
     float r = length(e); float ang = atan(e.y, e.x);
+    aa = max(length(dFdx(e)), length(dFdy(e))) * 0.8;
     if (r < 33.0 && e.y > -4.0) {
-      float cut = max(step(abs(r - 11.0), 0.2), max(step(abs(r - 19.0), 0.24), step(abs(r - 20.0), 0.09)));
-      float rays = 0.0;
-      for (int i = 0; i < 5; i++) { float at = i == 0 ? 0.5 : i == 1 ? 1.1 : i == 2 ? 1.5708 : i == 3 ? 2.0416 : 2.6416; rays = max(rays, step(abs(ang - at) * r, 0.34) * step(5.0, r) * step(r, 19.0)); }
-      float glyph = step(abs(r - 15.0), 0.9) * step(0.5, h21(floor(vec2(ang * 14.0, r * 1.7)))) * step(0.3, fract(ang * 14.0)) * step(abs(fract(ang * 3.5) - 0.5), 0.3) * 0.75;
-      float flow = 0.62 + 0.38 * sin(r * 1.1 - uTime * 2.2 + vn(e * 0.5) * 3.0);
-      k = max(k, max(max(cut, rays), glyph) * flow * smoothstep(33.0, 24.0, r));
-      dark = max(dark, max(cut, rays));
+      float sway = (vn(e * 0.9) - 0.5) * 0.24 + (vn(e * 3.1) - 0.5) * 0.08;
+      float cut = min(abs(r - 11.0 + sway * 0.6) - 0.2, min(abs(r - 19.0 + sway * 0.6) - 0.24, abs(r - 20.0) - 0.07));
+      float id = floor(ang / 6.2832 * 30.0);
+      float room = 1.0;
+      for (int i = 0; i < 5; i++) {
+        float at = i == 0 ? 0.5 : i == 1 ? 1.1 : i == 2 ? 1.5708 : i == 3 ? 2.0416 : 2.6416;
+        cut = min(cut, max(abs((ang - at) * r + sway) - 0.42 + r * 0.008, max(5.0 - r, r - 19.0)));
+        room *= step(1.3, abs((id + 0.5) / 30.0 * 6.2832 - at) * 15.0);
+      }
+      float rune = 9.0;
+      if (abs(r - 15.0) < 1.3 && room > 0.5) rune = mark(vec2((id + 0.5 - ang / 6.2832 * 30.0) * 6.2832 * r / 30.0, 15.0 - r) / 0.62, floor(h21(vec2(id, 9.0)) * 6.0)) * 0.62 - 0.085;
+      float flow = 0.68 + 0.32 * sin(r * 1.1 - uTime * 2.2 + vn(e * 0.5) * 3.0);
+      float lit = smoothstep(33.0, 24.0, r);
+      k = max(k, max(within(cut) * (0.8 + 0.2 * smoothstep(0.0, -0.2, cut)), within(rune) * 0.66) * flow * lit);
+      // The stone is burnt black along every cut.
+      dark = max(dark, 0.8 * max(within(cut - 0.13), within(rune - 0.08)));
+      col += vec3(0.3, 0.045, 0.006) * smoothstep(0.9, 0.0, cut) * flow * lit * 0.3;
     }
-    col = (k > 0.66 ? vec3(1.0, 0.52, 0.12) : k > 0.36 ? vec3(0.95, 0.17, 0.016) : vec3(0.42, 0.035, 0.004)) * smoothstep(0.06, 0.2, k);
+    vec3 fire = mix(mix(vec3(0.42, 0.035, 0.004), vec3(0.95, 0.17, 0.016), smoothstep(0.24, 0.46, k)), vec3(1.0, 0.52, 0.12), smoothstep(0.54, 0.78, k));
+    col += fire * smoothstep(0.06, 0.2, k);
     col += vec3(0.34, 0.05, 0.006) * smoothstep(0.42, 0.0, a.x) * alive * 0.24 * breath;
     dark = max(dark, smoothstep(0.06, 0.3, k));
   } else dark = 0.3 * step(0.58, vn(p * 1.6)) * step(0.4, vn(p * 0.4 + 30.0));
@@ -364,10 +417,12 @@ function curtain(span, tall, time) {
         float top = tongue * uShut;
         float lick = vn(vec2(p.x * 1.6 + vn(vec2(p.y * 0.8 - t, 3.0)), p.y * 0.9 - t * 1.5)) * 0.6 + vn(vec2(p.x * 3.6, p.y * 2.0 - t * 2.4)) * 0.4;
         float f = (top - y) * 2.4 + (lick - 0.5) * 1.5;
-        if (f < 0.12 || y > top + 0.12) discard;
+        float edge = smoothstep(0.08, 0.2, f) * smoothstep(top + 0.13, top + 0.08, y);
+        if (edge < 0.01) discard;
         float heat = clamp(f * 0.52 + (1.0 - y) * 0.34 + (lick - 0.5) * 0.7, 0.0, 1.0);
-        vec3 col = heat > 0.82 ? vec3(1.0, 0.86, 0.42) : heat > 0.6 ? vec3(1.0, 0.46, 0.05) : heat > 0.36 ? vec3(1.0, 0.16, 0.012) : vec3(0.5, 0.03, 0.0);
-        gl_FragColor = vec4(col, heat > 0.6 ? 0.96 : heat > 0.36 ? 0.86 : 0.62);
+        vec3 col = mix(vec3(0.5, 0.03, 0.0), vec3(1.0, 0.16, 0.012), smoothstep(0.28, 0.42, heat));
+        col = mix(mix(col, vec3(1.0, 0.46, 0.05), smoothstep(0.52, 0.66, heat)), vec3(1.0, 0.86, 0.42), smoothstep(0.74, 0.9, heat));
+        gl_FragColor = vec4(col, mix(0.62, 0.96, smoothstep(0.3, 0.64, heat)) * edge);
         #include <colorspace_fragment>
       }`,
   });
@@ -379,6 +434,25 @@ function curtain(span, tall, time) {
     g.add(sheet);
   }
   return { g, mat };
+}
+
+/** The trench the curtain burns out of, `span` long: a strip with broken edges, `wide` its half width. */
+function trenchStrip(span, wide, y) {
+  const n = Math.round(span * 2.2);
+  const at = [];
+  for (let k = 0; k <= n; k++) for (const s of [-1, 1]) at.push((k / n - 0.5) * span, y, s * wide * (0.82 + hash3(k, s + 1, 3, 911) * 0.36) * (k % n ? 1 : 0.4));
+  const index = [];
+  for (let k = 0; k < n; k++) index.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 2, k * 2 + 1, k * 2 + 3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  geo.setIndex(index);
+  return geo;
+}
+
+/** The skull's two eyes, gone out: a lid of cold cinder over each socket. It looks toward -z. */
+function coldEyes() {
+  const socket = [[0.17, -0.02], [0.49, 0.15], [0.88, 0.24], [0.86, -0.05], [0.61, -0.28], [0.31, -0.23]];
+  return new THREE.ShapeGeometry([-1, 1].map((s) => new THREE.Shape(socket.map(([x, y]) => new THREE.Vector2(s * x, y))))).rotateY(Math.PI);
 }
 
 /** One curtain of fire: a horn of basalt either side of the way, a skull chained between their points, the wall of flame below. */
@@ -416,8 +490,8 @@ function ward(h, w, y) {
   const skull = h.model(m.skull[0]);
   skull.position.set(0, 8.7, -0.2);
   arch.add(skull);
-  const eye = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.3, 0.12), new THREE.MeshBasicMaterial({ color: FIRE, fog: false, toneMapped: false }));
-  eye.position.set(0, 8.95, -1.62);
+  const eye = new THREE.Mesh(coldEyes(), new THREE.MeshBasicMaterial({ color: FIRE, fog: false, toneMapped: false }));
+  eye.position.set(0, 8.7, -1.1);
   arch.add(eye);
   for (const side of [-1, 1]) {
     const chain = h.model(m.chains[1]);
@@ -428,9 +502,9 @@ function ward(h, w, y) {
   const { g, mat } = curtain(span + 0.6, 6.6, h.time);
   frame.add(g);
   // The trench it burns out of stays, cooling, when the curtain is gone.
-  const trench = new THREE.Mesh(new THREE.BoxGeometry(span + 0.4, 0.08, 1.3), new THREE.MeshBasicMaterial({ color: MAGMA.fireDeep, fog: false, toneMapped: false }));
-  trench.position.y = 0.03;
-  frame.add(trench);
+  const trench = new THREE.Mesh(trenchStrip(span + 0.4, 0.62, 0.075), new THREE.MeshBasicMaterial({ color: MAGMA.fireDeep, fog: false, toneMapped: false }));
+  const lip = new THREE.Mesh(trenchStrip(span + 0.8, 0.88, 0.06), new THREE.MeshBasicMaterial({ color: 0x120a09 }));
+  frame.add(lip, trench);
   h.group.add(frame, arch);
   h.halo(w.x - h.OX, y + 3, w.z - h.OZ, span * 0.8, FIRE, 0.16, 0.3);
   const cold = new THREE.Color(0x2a100a);
@@ -444,6 +518,7 @@ function ward(h, w, y) {
     set(shut) {
       g.visible = shut > 0.03;
       mat.uniforms.uShut.value = shut;
+      eye.visible = shut < 0.5;
       trench.material.color.copy(cold).lerp(hot, shut);
     },
   };
@@ -459,7 +534,7 @@ export function buildEmberdeep(world, buildCasDen) {
     dress,
     walls,
     paint,
-    skin: { body: SKIN, uniforms: { uHeart: { value: new THREE.Vector2(V.ox + CRUCIBLE.x, V.oz + CRUCIBLE.z) } } },
+    skin: { head: MARKS_GLSL, body: SKIN, uniforms: { uHeart: { value: new THREE.Vector2(V.ox + CRUCIBLE.x, V.oz + CRUCIBLE.z) } } },
     ward,
     seat: { x: CRUCIBLE.x, z: CRUCIBLE.z, hw: 10, hd: 8 },
     words: {

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { TILE } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
 import { FOLD, KING_SEAT, OGRE, TITAN_FOLD } from '../data/cyclopsKing.js';
-import { lin } from './denCraft.js';
+import { SHAPE_GLSL, lin } from './denCraft.js';
 import { buildWardedDen } from './wardedDen.js';
 import {
   buildBoneHeap, buildBoulder, buildBoulderHeap, buildButcherBlock, buildCauldron, buildCreepers, buildEyeStone, buildFirePit,
@@ -27,7 +27,6 @@ import {
 const V = TITAN_FOLD;
 const EYE = OGRE.eye;
 const FIRE = 0xff9444;
-const N = -Math.PI / 2;
 const HEARTH = { x: KING_SEAT.x, z: KING_SEAT.z + 8.5 };
 
 /** The caves at dusk, seen by their fires, and the King's cave, lit by his hearth. */
@@ -249,7 +248,7 @@ function paint({ x, z, open, foot, wet, kind, up, way, n, patch }) {
   if (!open) {
     const bed = Math.floor(up / 1.25 + patch * 2);
     const k = (0.84 + n * 0.1) * (1 + clamp01((up - 4) / 12) * 0.25);
-    return { tile: bed % 3 === 1 ? TILE.GRAVEL : TILE.STONE, rgb: mix3(BEDS[((bed % 6) + 6) % 6], BEDS[(((bed + 1) % 6) + 6) % 6], n * 0.6).map((c) => c * k), gain: 1.1 };
+    return { tile: TILE.STONE, rgb: mix3(BEDS[((bed % 6) + 6) % 6], BEDS[(((bed + 1) % 6) + 6) % 6], n * 0.6).map((c) => c * k), gain: 1.1 };
   }
   let tile = patch > 0.8 ? TILE.DIRT : TILE.PATH;
   let rgb = mix3(C.earth, C.pale, clamp01(patch * 1.4 - 0.3));
@@ -277,6 +276,19 @@ function paint({ x, z, open, foot, wet, kind, up, way, n, patch }) {
   return { tile, rgb: rgb.map((c) => c * (0.82 + n * 0.08)), gain: 1.25 };
 }
 
+const STRAW_GLSL = `
+  ${SHAPE_GLSL}
+  /** One stalk to a cell, lying as it fell, in so many cells of all: the stalk, its shadow, and how pale it is. */
+  vec3 straw(vec2 q, float many){
+    vec2 g = floor(q); vec2 f = fract(q) - 0.5;
+    float a = h21(g) * 6.2832; float half_ = 0.16 + 0.24 * h21(g + 3.1);
+    f -= (vec2(h21(g + 5.7), h21(g + 8.3)) - 0.5) * (0.92 - half_ * 2.0);
+    vec2 s = turned(a) * f; s.x += (s.y * s.y - 0.03) * (h21(g + 1.9) - 0.5) * 1.6;
+    float here = step(h21(g + 11.3), many) * smoothstep(1.2, 0.5, fwidth(q.x) + fwidth(q.y));
+    return vec3(step(abs(s.x), 0.021) * step(abs(s.y), half_), step(abs(s.x + 0.045), 0.03) * step(abs(s.y), half_), h21(g + 2.2)) * vec3(here, here, 1.0);
+  }
+`;
+
 /** Over the stone: firelight that moves, beds and lichen in the rock, cracked earth, the hearth's slabs, and the eye on the Rockery's floor. */
 const SKIN = `
   float flick = 0.6 + 0.4 * vn(vec2(uTime * 3.1 + floor(vW.x / 7.0) * 3.7, floor(vW.z / 7.0) * 2.3));
@@ -303,33 +315,46 @@ const SKIN = `
       dark = max(0.62 * step(a.x, 0.055), 0.3 * a.y);
       col += vec3(0.05, 0.04, 0.03) * step(0.055, a.x) * step(a.x, 0.1) * step(0.4, a.y);
       float crack = abs(vn(p * 0.9 + a.y * 30.0) - 0.5);
-      dark = max(dark, 0.45 * step(crack, 0.018) * step(0.55, a.y));
+      dark = max(dark, 0.45 * step(crack, 0.016) * step(0.4, a.y) * smoothstep(0.48, 0.62, vn(p * 0.7 + a.y * 21.0)));
     } else {
       // Earth trodden hard and dried in plates.
       vec2 a = plates(p * 0.75 + vec2(vn(p * 0.9), vn(p * 0.9 + 4.0)) * 0.5);
       float dry = smoothstep(0.44, 0.62, vn(p * 0.15 + 33.0));
       dark = max(0.42 * step(a.x, 0.06) * dry, 0.14 * a.y * dry);
-      dark = max(dark, 0.2 * step(0.72, vn(p * 1.7)));
-      // Straw trodden into the Fold's floor, stalk by stalk.
-      vec2 q = (vW.xz - uFold); vec2 g = floor(p * 1.6); float t = h21(g) * 3.14; vec2 f = fract(p * 1.6) - 0.5;
-      vec2 s = vec2(f.x * cos(t) + f.y * sin(t), f.y * cos(t) - f.x * sin(t));
-      float stalk = step(abs(s.x), 0.05) * step(abs(s.y), 0.42) * step(length(q), 17.0) * step(0.42, vn(p * 0.3 + 5.0));
-      col += vec3(0.32, 0.21, 0.075) * stalk * (0.5 + 0.5 * heat);
-      dark = max(dark * (1.0 - stalk), 0.3 * step(abs(s.x + 0.09), 0.05) * step(abs(s.y), 0.42) * step(length(q), 17.0) * step(0.4, vn(p * 0.3 + 5.0)));
+      dark = max(dark, 0.2 * smoothstep(0.6, 0.84, vn(p * 1.7)));
+      // Straw trodden into the Fold's floor, thick in one place and thin in the next.
+      float deep = smoothstep(18.0, 12.0, length(vW.xz - uFold)) * smoothstep(0.3, 0.6, vn(p * 0.3 + 5.0));
+      if (deep > 0.0) {
+        vec3 s = straw(p * 1.5, deep);
+        vec3 t = straw(p.yx * 2.1 + 40.0, deep * 0.85);
+        if (t.x > s.x) s = t;
+        dark = max(dark * (1.0 - s.x), 0.3 * max(s.y, t.y) * (1.0 - s.x));
+        col += mix(vec3(0.2, 0.125, 0.045), vec3(0.36, 0.25, 0.095), s.z) * s.x * (0.5 + 0.5 * heat);
+      }
     }
     // The eye the giants have painted across the Rockery's floor, scuffed by their feet.
     vec2 e = (vW.xz - uRock);
-    float lid = abs(e.x) / 8.4 + pow(abs(e.y) / 4.7, 1.5);
-    float r = length(e);
-    float worn = step(0.36, vn(e * 0.8 + 3.0) * 0.6 + vn(e * 2.4) * 0.4);
-    float iris = step(r, 3.3) * worn;
-    float slit = step(abs(e.x) + abs(e.y) * 0.24, 0.72) * worn;
-    float line = max(step(abs(lid - 0.94), 0.06), step(abs(r - 3.6), 0.24)) * worn;
-    float ray = step(1.12, lid) * step(lid, 1.55) * step(abs(fract(atan(e.y * 1.7, e.x) / 6.2832 * 20.0) - 0.5), 0.13) * worn;
-    vec3 paint = mix(iris * mix(vec3(0.62, 0.3, 0.035), vec3(0.42, 0.09, 0.018), step(2.2, r)), vec3(0.56, 0.44, 0.31), max(line, ray));
-    dark = max(dark, 0.7 * max(iris, max(line, ray)));
-    dark = max(dark, 0.86 * slit);
-    col += paint * (1.0 - slit) * (0.4 + heat * 0.5);
+    if (abs(e.x) < 13.0 && abs(e.y) < 9.0) {
+      aa = max(length(dFdx(e)), length(dFdy(e))) * 0.8;
+      float worn = vn(e * 0.8 + 3.0) * 0.5 + vn(e * 2.4) * 0.3 + vn(e * 8.0) * 0.2;
+      float on = smoothstep(0.32, 0.48, worn) * (0.72 + 0.28 * smoothstep(0.4, 0.7, worn));
+      float brush = (vn(e * 1.7 + 9.0) - 0.5) * 0.16;
+      float r = length(e) + brush;
+      // Two arcs that meet at the corners, and a slit of the same make stood on end.
+      float lid = max(length(e - vec2(0.0, 5.0)), length(e + vec2(0.0, 5.0))) - 9.6 + brush;
+      float slit = within(max(length(e - vec2(5.6, 0.0)), length(e + vec2(5.6, 0.0))) - 6.35 + brush * 0.4);
+      vec2 g = vec2(e.x, e.y * 1.7);
+      float past = (lid - 0.7) / 2.1;
+      float rays = within(max(abs(ray(atan(g.y, g.x), length(g), 20.0, 0.0)) - 0.4 * (1.0 - past * 0.75), abs(past - 0.5) * 2.1 - 1.05));
+      float pale = max(within(abs(lid) - 0.24), max(line(r, 3.55, 0.24), rays));
+      float iris = within(r - 3.31);
+      vec3 paint = mix(iris * mix(vec3(0.62, 0.3, 0.035), vec3(0.42, 0.09, 0.018), smoothstep(1.7, 2.5, r)), vec3(0.56, 0.44, 0.31), pale);
+      // Strokes of the brush, out from the middle.
+      paint *= 0.84 + 0.3 * vn(vec2(atan(e.y, e.x) * 14.0, r * 0.7));
+      dark = max(dark, 0.7 * max(iris, pale) * on);
+      col += paint * on * (1.0 - slit) * (0.4 + heat * 0.5) * (1.0 + 0.5 * pale);
+      dark = max(dark, 0.86 * slit * (0.8 + 0.2 * on));
+    }
   } else dark = 0.24 * step(0.6, vn(p * 1.8)) * step(0.45, vn(p * 0.4 + 30.0));
 `;
 
@@ -361,10 +386,11 @@ function ward(h, w, y) {
   const wheel = h.model(buildRolledStone(R));
   wheel.name = 'titanfold-rolled-stone';
   wheel.position.y = R - 0.1;
-  // The light in the eye: it goes out when the last giant falls.
-  const eye = new THREE.Mesh(new THREE.CircleGeometry(R * 0.12, 6), new THREE.MeshBasicMaterial({ color: EYE, fog: false, toneMapped: false, transparent: true, opacity: 0.35, depthWrite: false }));
-  eye.scale.x = 0.6;
-  eye.position.z = -1.12;
+  // The light in the eye, round the slit of it: it goes out when the last giant falls.
+  const iris = new THREE.Shape().absarc(0, 0, R * 0.27, 0, Math.PI * 2);
+  iris.holes.push(new THREE.Path().absellipse(0, 0, R * 0.05, R * 0.245, 0, Math.PI * 2, true));
+  const eye = new THREE.Mesh(new THREE.ShapeGeometry(iris, 20), new THREE.MeshBasicMaterial({ color: EYE, fog: false, toneMapped: false, transparent: true, opacity: 0.2, depthWrite: false }));
+  eye.position.z = -1.06;
   eye.rotation.y = Math.PI;
   wheel.add(eye);
   frame.add(wheel);
@@ -378,6 +404,7 @@ function ward(h, w, y) {
       const d = (1 - shut) * travel;
       wheel.position.x = d;
       wheel.rotation.z = -d / R;
+      eye.material.opacity = 0.2 + (1 - shut) * 0.55;
     },
   };
 }
@@ -396,7 +423,7 @@ export function buildTitanFold(world, buildCasDen) {
     dress,
     walls,
     paint,
-    skin: { body: SKIN, uniforms: { uFold: middle('fold'), uRock: middle('rockery'), uHall: middle('hearth') } },
+    skin: { head: STRAW_GLSL, body: SKIN, uniforms: { uFold: middle('fold'), uRock: middle('rockery'), uHall: middle('hearth') } },
     ward,
     seat: { x: KING_SEAT.x, z: KING_SEAT.z + 5, hw: 9, hd: 14 },
     words: {
