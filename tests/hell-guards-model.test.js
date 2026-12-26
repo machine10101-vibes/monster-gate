@@ -224,3 +224,88 @@ test('struck down every fire on him roars up and goes out, and the robes fall in
     for (const k of ['head', 'body', 'hip', 'hand', 'coal']) assert.ok(box(p[k]).min.y > -0.15 && at(p[k]).y - m.y < 1, `the ${k} lies on the ground: ${box(p[k]).min.y}`);
   }
 });
+
+/* --------------------------------------------------------------- Malgrath --------------------------------------------------------------- */
+
+const MARSHAL = 'hellmarshal';
+const U = 0.0615;
+const tip = (m) => m.model.parts.hand.localToWorld(V(0, 44 * U, 0));
+/** The point of the Fang, whose blade is below his fist and curved to the front. */
+const point = (m) => m.model.parts.shield.localToWorld(V(0, -17.5 * U, 7 * U));
+const brow = (m) => m.model.parts.head.localToWorld(V(0, 8 * U, 5 * U));
+
+test('Malgrath is a ram in black iron under a burning crown, in a mask of the man he was, with the Fang at his belt', () => {
+  const a = MONSTER_BUILDERS[MARSHAL]();
+  const b = MONSTER_BUILDERS[MARSHAL]();
+  assert.ok(tris(a.root) > 90000 && tris(a.root) < 130000, `triangles ${tris(a.root)}`);
+  a.root.updateMatrixWorld(true);
+  const p = a.parts;
+  assert.ok(box(p.face).max.z > box(p.capR).getCenter(V()).z && box(p.face).min.y > 1.8, 'the mask is before his face, its beard on his breast');
+  assert.equal(p.crowns.filter((o) => o.visible).length, 1, 'one flame of the three at a time');
+  assert.ok(box(p.crown).max.y > 3.6 && box(p.crown).max.y > at(p.head).y + 1, `the fire stands over the crown: ${box(p.crown).max.y}`);
+  assert.ok(meshes(p.crown).every((m) => m.material === a.fire), 'and is his own');
+  assert.ok(p.worn.visible && !p.shield.visible, 'the Fang is at his belt');
+  assert.ok(at(p.handL).distanceTo(at(p.worn)) < 0.16, `his hand is on the hilt of it: ${at(p.handL).distanceTo(at(p.worn))}`);
+  assert.notEqual(a.fire, b.fire);
+  assert.ok(!JOINT_TYPES.includes(MARSHAL));
+});
+
+test('he draws the Fang when somebody comes for him, and puts it back when they have gone', () => {
+  const m = guard(MARSHAL);
+  const p = m.model.parts;
+  run(m, 1);
+  assert.ok(p.worn.visible && !p.shield.visible);
+  const calm = p.crown.scale.y;
+  m.applyServerAnimState('chase');
+  let jump = 0;
+  let was = null;
+  run(m, 1.2, () => {
+    // It goes from the belt to his hand where the one is over the other.
+    if (was === false && p.shield.visible) jump = at(p.shield).distanceTo(at(p.worn));
+    was = p.shield.visible;
+  });
+  assert.ok(p.shield.visible && !p.worn.visible, 'it is in his hand');
+  assert.ok(jump > 0 && jump < 0.4, `out of the sheath: ${jump}`);
+  assert.ok(point(m).z > at(p.shield).z + 0.6 && point(m).y > at(p.shield).y, `its point is toward them: ${point(m).toArray()}`);
+  assert.ok(p.crown.scale.y > calm * 1.1, 'his crown burns higher');
+  m.applyServerAnimState('idle');
+  run(m, 1.5);
+  assert.ok(p.worn.visible && !p.shield.visible, 'and it is back at his belt');
+});
+
+test('Malgrath has three blows: the waved sword from over his head, sword and Fang shut from either side, and his brow', () => {
+  assert.equal(strokesOf(MARSHAL), 3);
+  let top = 0;
+  const cleave = blow(MARSHAL, 0, (m) => { top = Math.max(top, tip(m).y); });
+  assert.ok(top > 4.4 * 1.3 && tip(cleave).y < top - 4 && tip(cleave).z > 2.5, `down from over his head: ${top} to ${tip(cleave).toArray()}`);
+  let wide = 0;
+  const reap = blow(MARSHAL, 1, (m) => { wide = Math.max(wide, tip(m).x - point(m).x); });
+  assert.ok(wide > 5 && tip(reap).x < point(reap).x && tip(reap).z > 1 && point(reap).z > 1, `they cross before him: ${wide}, ${tip(reap).x} and ${point(reap).x}`);
+  let back = 9;
+  const butt = blow(MARSHAL, 2, (m) => { back = Math.min(back, brow(m).z); });
+  assert.ok(brow(butt).z - back > 1.8 && brow(butt).z > 1.8, `his brow comes from ${back} to ${brow(butt).z}`);
+  assert.ok(tip(butt).z < at(butt.model.parts.hand).z, 'his sword is out of the way of it');
+});
+
+test('struck down he will not kneel: he stands up again, the fire goes out, his face falls off, and he goes over backward', () => {
+  for (const side of [1, -1]) {
+    const m = guard(MARSHAL, 'chase');
+    run(m, 1);
+    const p = m.model.parts;
+    const [tall, fire] = [at(p.head).y, p.crown.scale.y];
+    slay(m, side);
+    let low = 9;
+    run(m, 0.5, () => { low = Math.min(low, at(p.head).y); });
+    assert.ok(low < tall - 0.25, `his legs give: ${tall} to ${low}`);
+    run(m, 0.42);
+    assert.ok(at(p.head).y > tall && light(m) > 1.4 && p.crown.scale.y > fire * 1.6, `he stands up again and blazes: ${at(p.head).y}, ${light(m)}, ${p.crown.scale.y}`);
+    run(m, 0.36);
+    assert.ok(at(p.head).y > tall && light(m) < 0.05 && !p.crown.visible, 'and is out, still on his feet');
+    assert.equal(p.face.parent, m.obj, 'the face has come off him');
+    run(m, 1.1);
+    assert.ok(box(p.body).max.y < 2.3 && at(p.head).z < -2, `he lies on his back behind where he stood: ${box(p.body).max.y}, ${at(p.head).z}`);
+    assert.ok(V(0, 0, 1).transformDirection(p.body.matrixWorld).y > 0.9, 'face up');
+    assert.ok(V(0, 0, 1).transformDirection(p.face.matrixWorld).y > 0.9 && at(p.face).z > 0, 'and so does the mask, at his feet');
+    for (const k of ['head', 'body', 'hip', 'hand', 'shield', 'face', 'cape', 'elbowL', 'elbowR']) assert.ok(box(p[k]).min.y > -0.3 && at(p[k]).y - m.y < 1.1, `the ${k} lies on the ground: ${box(p[k]).min.y}, ${at(p[k]).y}`);
+  }
+});

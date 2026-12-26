@@ -5,7 +5,7 @@ import { Monster, MONSTER_BUILDERS } from '../src/entities/monsters.js';
 
 // Every two-legged enemy that carries a weapon in its right hand, by how it holds it between blows.
 const BLADES = ['orcscout', 'darkelfscout', 'darkelfrogue', 'darkdwarfwarrior', 'yetiking'];
-const GUARDED = ['demonknight', 'demonthroneguard', 'holyknight', 'holythroneguard', 'keepwarden', 'pirate', 'corsair', 'cursedpirate', 'drownedpirate', 'gunner', 'firstmate', 'pirateking', 'darkelfblade', 'shadowguard', 'darkprince',
+const GUARDED = ['demonknight', 'demonthroneguard', 'hellmarshal', 'holyknight', 'holythroneguard', 'keepwarden', 'pirate', 'corsair', 'cursedpirate', 'drownedpirate', 'gunner', 'firstmate', 'pirateking', 'darkelfblade', 'shadowguard', 'darkprince',
   'darkdwarfaxe', 'slagmaster', 'cyclopsbrute', 'cinderthrall', 'furnacewarden'];
 const SHOULDERED = ['blackrockking', 'cyclopsking', 'magmalord'];
 const STAVES = ['herdmaster', 'stoneseer', 'flamecaller', 'holylightbearer', 'demonhellcaster'];
@@ -24,7 +24,7 @@ function weapons({ parts, root, fighter }) {
   const way = (o, x, y, z) => new THREE.Vector3(x, y, z).transformDirection(o.matrixWorld);
   // One whose fist turns only as far as a wrist goes: the weapon itself, not the fist round it.
   // (The Pirate King lays his other weapon, a blunderbuss, back on his shoulder: `muzzle` looks after that.)
-  if (fighter?.weapon?.wrist) return [fighter.weapon, fighter.second].filter((w) => w && !(parts.cape && w.node === parts.gun)).map((w) => way(w.node, 0, w.way ?? 1, 0));
+  if (fighter?.weapon?.wrist) return [fighter.weapon, fighter.second].filter((w) => w && w.node.visible && !(parts.cape && w.node === parts.gun)).map((w) => way(w.node, 0, w.way ?? 1, 0));
   return parts.blades?.length ? parts.blades.map((b) => way(b, 0, -1, 0)) : [way(parts.handR, 0, 0, 1)];
 }
 
@@ -48,7 +48,8 @@ function eachHold(type, check) {
 test('no blade, axe or club is carried pointing at the ground: up and forward, in guard', () => {
   for (const type of [...BLADES, ...GUARDED]) {
     eachHold(type, (ways, at) => {
-      assert.equal(ways.length, ['darkelfrogue', 'keepwarden', 'gunner'].includes(type) ? 2 : 1, at);
+      // Malgrath wears his other blade at his belt until somebody comes for him.
+      assert.equal(ways.length, ['darkelfrogue', 'keepwarden', 'gunner'].includes(type) || at === 'hellmarshal chase' ? 2 : 1, at);
       for (const w of ways) assert.ok(w.y > 0.25 && w.z > 0.4, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
     });
   }

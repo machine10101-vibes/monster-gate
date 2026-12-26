@@ -7,7 +7,7 @@ import { ROOT, stage } from './stage.mjs';
 
 const OUT = process.argv[2] || `${ROOT}agent-logs/throne-instances/shots`;
 mkdirSync(OUT, { recursive: true });
-const MODS = ['/src/data/throneHalls.js', '/src/engine/materials.js', '/src/world/throneHall.js', '/src/world/throneProps.js', '/src/world/holyCastle.js', '/src/world/demonFortress.js', '/src/world/volcanicModels.js', '/src/entities/throneLordModels.js', '/src/entities/throneGuards.js'];
+const MODS = ['/src/data/throneHalls.js', '/src/engine/materials.js', '/src/world/throneHall.js', '/src/world/throneProps.js', '/src/world/holyCastle.js', '/src/world/demonFortress.js', '/src/world/volcanicModels.js', '/src/entities/throneLordModels.js'];
 const { page, close } = await stage(MODS, OUT, `only=${process.env.ONLY || 'dawn,hell'}&views=${process.env.VIEWS || ''}&w=${process.env.W || 960}`);
 try {
   const shots = await page.evaluate(async () => {

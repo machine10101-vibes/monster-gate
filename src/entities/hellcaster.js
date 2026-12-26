@@ -3,8 +3,7 @@ import { clamp, lerp, ramp, smooth, soon, under } from './beastMoves.js';
 import { fallApart } from './boneFall.js';
 import { stirDrape } from './drape.js';
 import { placeOf } from './fighterMoves.js';
-import { flicker } from './hellForm.js';
-import { burn, light } from './hellguard.js';
+import { burn, light, standing } from './hellguard.js';
 import { CASTER_AT, CASTER_BONES, hellcasterForm } from './hellcasterForm.js';
 import { buildKnight, plates, stance } from './knightRig.js';
 import { swing } from './man.js';
@@ -34,7 +33,7 @@ export const HELLCASTER_KIND = {
     // He holds the coal up before the skull and mutters at it; he lifts the brand and looks along the hall by it; he bows over the fire, rocking.
     (C) => ({ lx: -0.95, ly: 0.35, lz: 0.12, le: -1.5 + 0.05 * sin(C.into * 5), hx: 0.12 + 0.05 * sin(C.into * 19), hy: -0.24, lean: 0.24 }),
     (C) => { const k = clamp(1.7 * sin(C.into * 6.3), -1, 1); const l = sin(C.into * PI); return { rx: 0.26 - 0.5 * l, hy: 0.6 * k, twist: 0.06 + 0.2 * k, hx: -0.14, lean: 0.12 }; },
-    (C) => { const k = smooth(min(1, 1.6 * sin(C.into * PI))); return { lean: 0.2 + (0.24 + 0.07 * sin(C.into * 17)) * k, hx: 0.24 * k, lx: -0.35 - 0.2 * k, ly: 0.2 + 0.35 * k, le: -1.3 - 0.2 * k }; },
+    (C) => { const k = smooth(min(1, 1.6 * sin(C.into * PI))); return { lean: 0.2 + (0.24 + 0.07 * sin(C.into * 17)) * k, hx: 0.24 * k, lx: -0.35 - 0.2 * k, ly: 0.2 + 0.35 * k, le: -1.3 - 0.2 * k, re: CALM.re - 0.3 * k }; },
   ],
   blows: {
     bolt: [
@@ -113,30 +112,14 @@ const bulk = (p) => [
 ];
 
 const _m = new THREE.Matrix4();
-const _q = new THREE.Quaternion();
 const _to = new THREE.Vector3();
 const _at = new THREE.Vector3();
 
-/** The fires that stand on him: on the staff, and between his horns. They stand up straight however he moves, and lean back from the way they go. */
+/** The fires that stand on him: on the staff, and between his horns. */
 function flames(m, dt, sizes) {
-  const { parts: p, root } = m.model;
-  const t = (m.t || 0) + (m.phase || 0);
-  [['brands', 'brand', 0], ['wicks', 'wick', 0.37]].forEach(([key, name, off], i) => {
-    const o = p[name];
-    flicker(p[key], t + off);
-    placeOf(o.parent, root, _m);
-    _at.setFromMatrixPosition(_m);
-    const was = ((m.flameAt ||= [])[i] ||= _at.clone());
-    const v = _to.copy(_at).sub(was).multiplyScalar(dt > 0 ? 1 / dt : 0);
-    was.copy(_at);
-    const pace = m.model.walk?.speed || 0;
-    swing(m, `flame${i}`, o, dt, { x: clamp(-v.z * 0.2 - pace * 0.09, -1, 1), z: clamp(v.x * 0.2, -1, 1), stiff: 90, damp: 9 });
-    _q.setFromRotationMatrix(_m.extractRotation(_m)).invert();
-    o.quaternion.premultiply(_q);
-    const k = sizes[i];
-    o.visible = k > 0.05;
-    o.scale.set(max(0.05, sqrt(k)) * (1 + 0.05 * sin(t * 23 + i)), max(0.05, k) * (1 + 0.08 * sin(t * 17 + 2 * i)), max(0.05, sqrt(k)));
-  });
+  const { parts: p } = m.model;
+  standing(m, dt, 'flame0', p.brand, p.brands, sizes[0]);
+  standing(m, dt, 'flame1', p.wick, p.wicks, sizes[1], 0.37);
 }
 
 /** The coal over his hand and every fire on him, in the model's own metres. */

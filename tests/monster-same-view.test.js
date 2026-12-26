@@ -8,7 +8,7 @@ import { screen } from './support/monsterScreen.js';
  * dice of its own, find it standing the same way and doing the same thing of its own accord (src/entities/monsterDice.js).
  */
 const TYPES = ['chicken', 'slime', 'voidslime', 'boar', 'wraith', 'budgedragon', 'lavabudgedragon', 'orcscout', 'orcwarrior', 'orcwarlock', 'pirate',
-  'cursedpirate', 'cow', 'tiger', 'raptor', 'sickleraptor', 'trex', 'timberwolf', 'giantsnowwolf', 'grizzly', 'scorpion', 'oasiscroc', 'sandworm', 'snowyeti', 'demonknight', 'holyknight', 'holythroneguard', 'holylightbearer', 'dawnmarshal', 'demonthroneguard', 'demonhellcaster', 'holyjuggernaut', 'keepwarden', 'lesserdemon', 'darkelfscout', 'darkelfrogue', 'darkelfmage', 'darkdwarfwarrior', 'darkdwarfcannoneer', 'darkdwarfhunter', 'greaterdemon', 'yetiking',
+  'cursedpirate', 'cow', 'tiger', 'raptor', 'sickleraptor', 'trex', 'timberwolf', 'giantsnowwolf', 'grizzly', 'scorpion', 'oasiscroc', 'sandworm', 'snowyeti', 'demonknight', 'holyknight', 'holythroneguard', 'holylightbearer', 'dawnmarshal', 'demonthroneguard', 'demonhellcaster', 'hellmarshal', 'holyjuggernaut', 'keepwarden', 'lesserdemon', 'darkelfscout', 'darkelfrogue', 'darkelfmage', 'darkdwarfwarrior', 'darkdwarfcannoneer', 'darkdwarfhunter', 'greaterdemon', 'yetiking',
   'darksycledragon', 'volcanum', 'giantbudgedragon', 'grandiose', 'sobekar', 'corsair', 'gunner', 'drownedpirate', 'firstmate', 'pirateking', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkprince'];
 const DT = 1 / 30;
 const places = (m) => {

@@ -24,8 +24,6 @@ const TAU = Math.PI * 2;
 
 /** The blue of Dawnspire's banners and glass. */
 export const AZURE = { cloth: [0x2f62be, 0x2a58ae, 0x3a6ec8, 0x244c9a, 0x4478d2], glass: 0x4f9cff, glassHi: 0xbfe2ff, glassLo: 0x1c4ab0 };
-/** The dried-blood red of Hellspire's. */
-export const GORE = { cloth: [0x6a1410, 0x5a0f0d, 0x7c1c16, 0x480b0a, 0x8a241a], edge: 0x2a0806 };
 
 const gold = (x, y, z, s = 0) => (((x + y + z) & 3) === 0 ? J(HOLY.goldHi, x, y, z, 60 + s, 0.03) : J(HOLY.gold, x, y, z, 61 + s, 0.04));
 const goldLo = (x, y, z, s = 0) => J(HOLY.goldLo, x, y, z, 62 + s, 0.05);

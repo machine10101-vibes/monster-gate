@@ -874,8 +874,8 @@ export const MONSTERS = [
   },
   {
     id: 'hellmarshal', name: 'Malgrath, the Hell Marshal', level: 62, temper: 'Furious', style: 'Melee', habitat: 'The War Forge, the last hall before the Shadow Throne in Hellspire',
-    desc: 'The Shadow King\'s marshal, a head taller than his knights: a ram\'s horns, a crown of iron with hellfire standing in it, a skull on either shoulder, plate cracked through with fire, and a demon\'s own horn at his belt for a dagger. Malgrath holds the forge with his company, and the last ward stays shut while any of them stand.',
-    lore: 'Malgrath broke the horn off the last demon that would not kneel, and has worn it since so that the others remember. He was a man, once. He remembers that too, and it does not help.',
+    desc: 'The Shadow King\'s marshal, a head taller than his knights: a ram\'s horns, a crown of iron with hellfire standing in it, a demon\'s skull biting into either shoulder, and plate that has split over the fire and been stapled shut. Under the crown is a mask of pale iron in the likeness of a man. He fights with a waved sword in one hand and in the other the Fang, a demon\'s own horn that he wears at his belt until somebody comes for him, and he butts as a ram does. Malgrath holds the forge with his company, and the last ward stays shut while any of them stand.',
+    lore: 'Malgrath broke the horn off the last demon that would not kneel, and has worn it since so that the others remember. He was a man, once. He had his own face beaten out in iron while he still knew it. He has never knelt either, and it is said that he will not when it ends.',
   },
   {
     id: 'shadowking', name: 'The Shadow King', level: 95, temper: 'Unfathomable', style: 'Duelist', habitat: 'The Shadow Throne, at the far end of the Throne of Hellspire inside the obsidian fortress on tile 14',

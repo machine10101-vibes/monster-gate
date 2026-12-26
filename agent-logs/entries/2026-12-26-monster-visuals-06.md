@@ -41,7 +41,7 @@ after pictures sent to the owner. They go live once all ten are done.
 
 ## 53. The Demon Knight Hellcaster (`src/entities/hellcasterForm.js`, `hellcaster.js`)
 
-- Body: 91552 triangles (77710 before); there are three or four in a hall. The priest of the furnaces, no longer a knight in a hood: a goat's skull in a
+- Body: 91734 triangles (77710 before); there are three or four in a hall. The priest of the furnaces, no longer a knight in a hood: a goat's skull in a
   blood-red cowl, fire deep in its sockets, two ringed horns grown up through the cloth and a flame in an iron cup between them; robes in rags that
   smoulder along their hems, a strip with three marks burnt in it, a bull's head on his breast, branding irons and a chained book at his belt, three
   tallow candles on either shoulder, a cape in two tails with holes burnt in it. The sleeve of his left arm has burnt away and that hand is red hot
@@ -57,6 +57,25 @@ after pictures sent to the owner. They go live once all ten are done.
   to the last corner (compared by hash). The codex speaks of him as he is now.
 - Tests: `hell-guards-model` (4 more); he is in `weapon-grips` (staves), `monster-steps` and `monster-same-view`. `limb-joints` takes the Shadow King
   for its example of the old rig in his place.
+
+## 54. Malgrath, the Hell Marshal (`src/entities/hellMarshalForm.js`, `hellMarshal.js`)
+
+- Body: 117396 triangles (88346 before); there is one in the hall. The ram to the Throneguard's bull: ridged horns that curl round before his face, a
+  crown of iron spires with hellfire standing in it, a demon's skull with sawn-off horns biting into either shoulder, black plate that has split over
+  the fire and been stapled shut, a brown fleece, ram's horns at the elbows and knees, a buckle of a ram's skull, three horns on a chain, a black cape
+  with the red skull. Under the crown is a death mask of pale iron, beard and all: the man he was. A waved sword with fire down the middle, and
+  the Fang, a demon's horn made into a blade, sheathed at his belt. The shield is gone.
+- Movement: very straight at his ease, his hand on the hilt of the Fang; he draws it when somebody comes for him and sheathes it when they have gone.
+  Three blows for World 1's one attack: the sword from over his head, sword and Fang shut from either side, and his brow, as a ram butts. In the
+  tour he charges horns down and drives the sword into the floor. The fire in the crown leaps as each blow gathers. Left alone he sends his company
+  down the hall with a fling of his arm, looks down at the Fang, or rolls his neck under the horns. Damage, timing, reach and size are as they were.
+- Death: he will not kneel. His legs give and he stands up again; the crown goes up twice as high and out; the mask falls off him; he goes over
+  backward, all of a piece.
+- `standing` in `hellguard.js` is the upright fire that the Hellcaster and Malgrath share. The Hellcaster lifts his fist as he bows over the coal: the
+  butt of his staff met the floor and the staff tipped over.
+- `throneGuards.js` had no users left and is gone, and so is the way of dying in `throneAI.js` that only the old Malgrath had. The Shadow King is the same to the last
+  corner (compared by hash). The codex speaks of Malgrath as he is now.
+- Tests: `hell-guards-model` (4 more); he is in `weapon-grips` (both blades up and forward as he comes on), `monster-steps` and `monster-same-view`.
 
 ## Failures and retries
 
@@ -116,10 +135,29 @@ after pictures sent to the owner. They go live once all ten are done.
   down; his cape and the irons at his belt went into the floor as he fell in. Retry: the test names the crust and takes the highest the coal gets; the
   chest lies flat, the belt goes flat with the robes, and the cape settles on them. Outcome: 62/62, 59/59, 56/56, 6/6.
 
+- 2026-12-26 16:13, 54, iteration 1, first pictures. The ram's horns stood over the crown and hid it, the mark on the cape shouted, the fire in the
+  sword was pale as bone, and the mask was a muddle. Root cause: horns drawn from the top of his head; bright reds and yellows over broad areas; too
+  many features in a face ten voxels wide. Retry: horns out and forward, darker reds and fire, a plainer and larger mask. Outcome: crown and face read.
+- 2026-12-26 16:17, 54, iteration 1, pictures. His beard was a bunch of grapes. Root cause: every curl of it was a ball. Retry: five ringlets with two bands.
+  Outcome: a beard beaten out of iron.
+- 2026-12-26 16:20, 54, iteration 2, the four test groups. Exact error: "cd: /tmp/.../580993542216/scratchpad/four: No such file or directory". Root cause: a
+  replacement in the script changed the number in the folder's name too. Retry: only the name of the monster. Outcome: they ran.
+- 2026-12-26 16:20, 54, iteration 2, the four test groups. Exact errors: "the fire stands over the crown: 3.778401328498968"; "his legs give: 3.0628105850630902 to
+  3.0308272558455434"; "hellmarshal as built 2 !== 1"; "attack: -0.118 m"; "it lies at -0.257 m"; "demonhellcaster idle: up 0.90". Root causes: a limit of mine
+  set too high; he hardly sank; the Fang at his belt was counted as if in his hand; skirts nearly to the floor; his cape swung down through it as he fell;
+  the Hellcaster's staff tipped as he bowed, which shows only at some of the phases a monster is given by chance. Retry: he sinks almost to a knee;
+  shorter skirts; the cape lies flat; a blade that is not in the hand is not counted; the Hellcaster's fist lifts. Outcome: 64/66, 59/59, 57/57, 3/3.
+- 2026-12-26 16:23, 54, iteration 2, measuring the staff. Exact error: "ReferenceError: by is not defined". Root cause: a variable left out of my script. Retry: put in.
+  Outcome: measured; at its least it stands 0.95 upright over 50 seconds (0.87 before).
+- 2026-12-26 16:25, 54, iteration 3, the four test groups. Exact errors: "hellmarshal chase: up 0.16, forward 0.98"; "his legs give: 3.0628105850630902 to
+  2.765248713582659". Root causes: the Fang was level as he ran; a limit set from his running height, which is bent. Retry: the Fang tipped up; limits set from what
+  the films show. Outcome: 66/66, 59/59, 57/57, 3/3.
+
 ## Checks
 
 - 52, 2026-12-26 15:44: four groups 58/58, 59/59, 55/55, 6/6; `npm run build` passes. The full suite and the smoke check are due with the ten.
 - 53, 2026-12-26 16:04: four groups 62/62, 59/59, 56/56, 6/6; `npm run build` passes; photographed in the hall, no console errors.
+- 54, 2026-12-26 16:28: four groups 66/66, 59/59, 57/57, 3/3; `npm run build` passes; photographed in the hall, no console errors.
 
 ## Release
 

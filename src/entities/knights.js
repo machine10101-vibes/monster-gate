@@ -1175,7 +1175,7 @@ function aimHammer(dir, face) {
   return new THREE.Quaternion().setFromAxisAngle(d, ang).multiply(q);
 }
 
-/** What the knights of the thrones and their lords are carved with (src/entities/throneGuards.js, throneLordModels.js). */
+/** What the Shadow King is carved with (src/entities/throneLordModels.js). */
 export {
   Sculpt, DECO, K, N, CAPE_H, H_OY, D_OY,
   sel, cyl, trim, tiers, band, lineS, spk, tub, qspike, shard, flatHorn, fringe, emblem, shadeAll, surfD, putD,

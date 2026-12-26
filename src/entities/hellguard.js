@@ -1,7 +1,9 @@
+import * as THREE from 'three';
 import { clamp, lerp, ramp, smooth, soon, under } from './beastMoves.js';
 import { fallApart } from './boneFall.js';
 import { stirDrape } from './drape.js';
-import { HELL_BONES } from './hellForm.js';
+import { placeOf } from './fighterMoves.js';
+import { flicker, HELL_BONES } from './hellForm.js';
 import { HELLGUARD_AT, hellguardForm } from './hellguardForm.js';
 import { buildKnight, plates, stance } from './knightRig.js';
 import { swing } from './man.js';
@@ -13,7 +15,7 @@ import { KNIGHT_U } from './plateForm.js';
  * him, paws the ground and tosses his horns; he comes on at a charge with his head down; and he hews from far behind him,
  * comes up with the blade from the floor, or sweeps the shield aside and puts his horns into you.
  */
-const { sin, abs, max, PI, exp } = Math;
+const { sin, abs, max, PI, exp, sqrt } = Math;
 const U = KNIGHT_U;
 
 const CALM = stance({ lean: 0.08, twist: 0.1, turn: 0.05, crouch: 0.03, rx: -0.05, rz: 0.45, re: -0.28, rb: -0.61, ra: 0.8, lx: 0.05, ly: 0.3, lz: 0.42, le: -0.95, sy: -0.55, sp: 0.02, x0: -0.09, z0: 0.1, x1: 0.1, z1: -0.08, hx: 0.02, ry: -1.01, rr: -0.31 });
@@ -135,6 +137,32 @@ export function burn(m, dt, s, wind) {
 export function light(m, k) {
   const a = clamp(k, 0, 1.9);
   m.model.fire.color.setRGB(a ** 0.7, a, a ** 1.25);
+}
+
+const _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _at = new THREE.Vector3();
+const _v = new THREE.Vector3();
+/**
+ * A fire that stands on one of them at the joint `o`, drawn as one of `three` flames by turns, `size` times as tall as it was carved. It stands up
+ * straight however he moves, and leans back from the way it goes. `off`: how far its flicker is from another's.
+ */
+export function standing(m, dt, key, o, three, size, off = 0) {
+  const { root } = m.model;
+  const t = (m.t || 0) + (m.phase || 0);
+  flicker(three, t + off);
+  placeOf(o.parent, root, _m);
+  _at.setFromMatrixPosition(_m);
+  const was = ((m.flameAt ||= {})[key] ||= _at.clone());
+  const v = _v.copy(_at).sub(was).multiplyScalar(dt > 0 ? 1 / dt : 0);
+  was.copy(_at);
+  const pace = m.model.walk?.speed || 0;
+  swing(m, key, o, dt, { x: clamp(-v.z * 0.2 - pace * 0.09, -1, 1), z: clamp(v.x * 0.2, -1, 1), stiff: 90, damp: 9 });
+  _q.setFromRotationMatrix(_m.extractRotation(_m)).invert();
+  o.quaternion.premultiply(_q);
+  o.visible = size > 0.05;
+  const i = off ? 1 : 0;
+  o.scale.set(max(0.05, sqrt(size)) * (1 + 0.05 * sin(t * 23 + i)), max(0.05, size) * (1 + 0.08 * sin(t * 17 + 2 * i)), max(0.05, sqrt(size)));
 }
 
 export function buildHellguard() {
