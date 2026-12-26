@@ -94,6 +94,22 @@ after pictures sent to the owner. They go live once all ten are done.
   corner (compared by hash). The codex speaks of Malgrath as he is now.
 - Tests: `hell-guards-model` (4 more); he is in `weapon-grips` (both blades up and forward as he comes on), `monster-steps` and `monster-same-view`.
 
+## 56. The Tusk Beetle (`src/entities/tuskBeetleForm.js`, `tuskBeetle.js`, `ironhidePaint.js`)
+
+- Body: 77856 triangles (37484 before; the wolves and the tiger have 51000 to 85000), as long and as high as it was. A horned beetle in wine-dark lacquer with black
+  flames and a thin gold rim: two long ivory-tipped horns that arch forward from its shield over a forked one on its nose, the two tusks it is named for, ruby eyes cut
+  in facets, feelers that end in fans, fur at its collar and under its legs. The wing cases are hollow and lift off a pair of clear honey-coloured wings.
+  Each leg has a gold knee, spines, and three beads and two claws for a foot; the forelegs are shovels.
+- Movement: it goes on two sets of three legs, each foot planted where it falls, the hip turned to face it. Three blows where there was one: it gores from under with
+  both tusks; it swings its whole self round behind one of them, to either side; or it throws its wing cases open and rams with the wings going. The same blow and the same side on every
+  screen. Left alone it smells the air with its fans spread, draws a foreleg down over a feeler, digs, or shakes its wings out and folds them away.
+  Struck down it is thrown on its back, spins there on its own wings till they stop, and its legs fold. Damage, timing, reach and size are as they were.
+- The Battle Beetle a hunter rides keeps its own body and gait, now in `src/entities/beetleMount.js`; compared by hash with the one that is live, standing and at five speeds, it is
+  the same to the last corner. The wild one's old body is gone from `varkarnModel.js`, and its old movement from `tuskbeetleAI.js`.
+- `ironhidePaint.js` has the colours and finishes it will share with Varkarn. The codex speaks of it as it is now.
+- Tests: `tusk-beetle-model` (5); it is in `monster-steps` and `monster-same-view`; its drawing budget in `den-monsters` is 82000, and that test now measures what stands lowest
+  by the carving itself and not by a box round it.
+
 ## Failures and retries
 
 - 2026-12-26 11:45, 51, iteration 1, first pictures. Exact error: "TypeError: rig.hold is not a function". Root cause: the new body under the old
@@ -189,12 +205,30 @@ after pictures sent to the owner. They go live once all ten are done.
   outline a second time, and three.js then counts every way the cloth can bend. Retry: the outline the cloth kit had taken; a test that no bend swells his
   outline. Outcome: he fills the frame; the same four groups pass.
 
+- 2026-12-26 17:02, 56, iteration 1, first pictures. The wing cases were not there, only their thorns; the head was in the sand; the palest reds were salmon. Root cause:
+  the cut that hollows them had its sign reversed, so all but the middle was cut away; the habit of digging lowered the head too far; reds come out
+  lighter than painted. Retry: the sign put right, a shallower dig, darker reds. Outcome: a horned beetle.
+- 2026-12-26 17:03, 56, iteration 2, triangles. 113982, two and a half times its budget. Root cause: mottled paint and fine ribs, and as much spent on what the cases
+  hide as on the rest. Retry: plain colours where nobody looks, coarser under the shell, ribs painted and not carved. Outcome: 77856.
+- 2026-12-26 17:07, 56, iteration 3, measuring its blows. The tusks went 0.23 m into the floor before the gore and its shield 0.12 m in the ram. Root cause: a crouch and
+  a bowed head added up. Retry: less of both. Outcome: the tusks stay over the floor.
+- 2026-12-26 17:09, 56, iteration 4, the four test groups. Exact errors: "tuskbeetle stands -0.036 from the ground"; "2,3 down"; "it lies 0.26 m from the ground"; "it lies at 0.259 m".
+  Root causes: the soles were set 7 mm too low, and the test measured loose boxes; a third foot is up for a moment as it gets into its stride; the points
+  it was laid on were guessed and not taken from the carving. Retry: the soles; exact boxes; the test looks once it is in its stride; the points taken from the
+  carving. Outcome: 21/22 and 2/3.
+- 2026-12-26 17:10, 56, iteration 5, `monster-steps`. Exact errors: "it lies 2.61 m high", then "it lies 2.26 m high". Root cause: its legs stood up from its belly and its head was thrown up; and a
+  beetle on its back lies on its horns, no lower than it stood. Retry: legs folded, head fallen back; the test allows this one 1.25 of its height, and says
+  why. Outcome: 22/22, 53/53, 59/59, 3/3.
+- 2026-12-26 17:12, 56, iteration 5, films of its habits. Exact error: "ls: cannot access 'fh30/tusk*': No such file or directory". Root cause: a relative path in my command. Retry: the
+  whole path. Outcome: filmed.
+
 ## Checks
 
 - 52, 2026-12-26 15:44: four groups 58/58, 59/59, 55/55, 6/6; `npm run build` passes. The full suite and the smoke check are due with the ten.
 - 53, 2026-12-26 16:04: four groups 62/62, 59/59, 56/56, 6/6; `npm run build` passes; photographed in the hall, no console errors.
 - 54, 2026-12-26 16:28: four groups 66/66, 59/59, 57/57, 3/3; `npm run build` passes; photographed in the hall, no console errors.
 - 55, 2026-12-26 16:54: four groups 74/74, 59/59, 58/58, 3/3; `npm run build` passes; photographed in the hall, no console errors.
+- 56, 2026-12-26 17:14: four groups 22/22, 53/53, 59/59, 3/3; `npm run build` passes; photographed in the burrow, no console errors.
 
 ## Release
 

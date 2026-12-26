@@ -4,13 +4,12 @@ import { toonMaterial } from '../engine/materials.js';
 import { instantiate } from './beastKit.js';
 import { GLOW } from './piratePaint.js';
 import { both, carveForm, ell, formKind, hoop, horn, lock, path, sleeves, toneAt, vnoise } from './giantForm.js';
-import { battleBeetleForm } from './battleBeetleForm.js';
 import { VARK as C } from '../data/varkarn.js';
 
 /**
- * Varkarn the Unbreakable and the Tusk Beetles that guard its hollow, carved with src/entities/giantForm.js. +z is
- * forward, +y is up, x > 0 is the creature's left. A design unit is S metres; the game scales the whole model up
- * (VARKARN_SCALE, TUSKBEETLE_SCALE).
+ * Varkarn the Unbreakable, carved with src/entities/giantForm.js. +z is forward, +y is up, x > 0 is the creature's left. A design
+ * unit is S metres; the game scales the whole model up (VARKARN_SCALE). The Tusk Beetles that guard its hollow are
+ * src/entities/tuskBeetle.js.
  *
  * Varkarn is a mammoth fused with a beetle lord: a domed carapace of overlapping maroon plates edged in old
  * gold, rows of ivory horn spikes down its back, an armoured elephant skull with ruby compound eyes ringed in
@@ -18,9 +17,8 @@ import { VARK as C } from '../data/varkarn.js';
  * legs. The living crystal vein it was born in glows in the seams between its plates and grows out through them.
  */
 const S = 0.05;
-/** How much bigger than their models they are drawn. */
+/** How much bigger than his model he is drawn. */
 export const VARKARN_SCALE = 2;
-export const TUSKBEETLE_SCALE = 1.3;
 
 /* ------------------------------------------------------------ colours, dark to light ------------------------------------------------------------ */
 
@@ -402,160 +400,4 @@ export function buildVarkarn() {
     bodyY: g.body.position.y,
   };
   return { root, mat, parts, tris: varkarnKind.tris };
-}
-
-/* ------------------------------------------------------------ Tusk Beetle ------------------------------------------------------------ */
-
-const BK = 1.5;
-const BLEGS = [
-  { id: 'L1', s: 1, z: 12, dz: 4 },
-  { id: 'R1', s: -1, z: 12, dz: 4 },
-  { id: 'L2', s: 1, z: 2, dz: 0 },
-  { id: 'R2', s: -1, z: 2, dz: 0 },
-  { id: 'L3', s: 1, z: -9, dz: -5 },
-  { id: 'R3', s: -1, z: -9, dz: -5 },
-];
-const CASE = { c: [0, 13.5, -6], r: [11.6, 9.6, 16.6] };
-
-/** The wing cases: two ridged shells meeting on a raised seam, in three lapped bands. */
-function wingCases() {
-  const base = ell('case', CASE.c, CASE.r);
-  return {
-    tag: 'case',
-    hard: true,
-    d(x, y, z) {
-      const f = frac((z + 24.4) / 7);
-      const a = Math.atan2(Math.abs(x) / CASE.r[0], (y - CASE.c[1]) / CASE.r[1]);
-      let lift = 0.9 * (1 - f) ** 1.4 - 0.1 + 0.32 * Math.abs(Math.sin(a * 9));
-      lift += 0.7 * Math.max(0, 1 - Math.abs(x) * 0.9);
-      if (y < 10.9) lift += 0.5;
-      return Math.max(base.d(x, y, z) - lift, 9.2 - y);
-    },
-  };
-}
-
-function bBody() {
-  const shapes = [
-    ell('hide', [0, 10, -4], [9, 5.4, 15]), ell('hide', [0, 10, 10], [8, 5.4, 7]), wingCases(),
-    ell('thorax', [0, 13.4, 11], [10.4, 8.7, 7.4], { hard: true }), hoop('rim', [0, 12.6, 5.6], 9.2, 0.9, 'z', { sq: 0.88 }), hoop('rim', [0, 12.6, 16], 7.4, 0.85, 'z', { sq: 0.9 }),
-    path('keel', [[0, 21.4, 5], [0, 22.6, 11], [0, 18.6, 17.4]], 1.1, 0.8, { hard: true }),
-  ];
-  for (const [z, len] of [[-16, 4.8], [-9, 6.4], [-2, 7], [4.5, 5.4]]) shapes.push(horn('horn', [0, 13.5 + 9.6 * Math.sqrt(Math.max(0, 1 - ((z + 6) / 16.6) ** 2)) - 0.6, z], [0, 1, -0.2], len, 1.8, [0, 0, -len * 0.5]));
-  let n = 500;
-  for (const s of [1, -1]) {
-    shapes.push(horn('horn', [s * 7.5, 18, 11], [s * 0.8, 0.7, -0.1], 7.4, 1.9, [0, 1, -3]), horn('horn', [s * 9.6, 14.6, 12], [s, 0.2, 0.2], 4.4, 1.4, [0, 1, -1]));
-    // Points of amber set in the shell.
-    for (const [a, z, r] of [[0.78, -14.6, 1.5], [0.86, -7.6, 1.8], [0.84, -0.8, 1.6]]) {
-      const k = Math.sqrt(1 - ((z + 6) / 16.6) ** 2);
-      shapes.push(ell('spot', [s * Math.sin(a) * 11.9 * k, 13.5 + Math.cos(a) * 9.9 * k, z], [r, r, r], { hard: true }));
-    }
-    for (let z = -17; z <= 13; z += 2.9) shapes.push(lock([s * (8.8 - Math.abs(z + 2) * 0.13), 10.4, z], 4.6 + h1(n, 441) * 2.4, 1.35, s * 0.9, -1, n++));
-  }
-  return carveForm({
-    K: BK, pivot: [0, 10, 0], box: [-20, 20, 2, 32, -26, 21], shapes, blend: 1, core: PLATE[0], paint: (q) => {
-      if (q.d > 0) return 0;
-      const { x, y, z, tag } = q;
-      if (tag === 'case') {
-        const f = frac((z + 24.4) / 7);
-        if (Math.abs(x) < 0.85) return GOLD[4];
-        if (y < 10.7) return gold(q, 0.06);
-        if (f < 0.15) return f < 0.06 ? GOLD[5] : gold(q);
-        if (f > 0.91) return vnoise(x * 0.4, y * 0.4, z * 0.2, 442) > 0.56 ? AMBER[1] : PLATE[0];
-        const a = Math.atan2(Math.abs(x) / CASE.r[0], (y - CASE.c[1]) / CASE.r[1]);
-        return toneAt(PLATE, 0.36 + q.ny * 0.26 + (Math.abs(Math.sin(a * 9)) < 0.34 ? -0.2 : 0.04) + (0.5 - f) * 0.14);
-      }
-      if (tag === 'spot') return AMBER[q.ny > 0.75 ? 2 : 1];
-      if (tag === 'thorax') {
-        if (y < 9.8) return y < 8.6 ? hide(q) : gold(q);
-        const r = Math.hypot(Math.abs(x) - 5, (z - 11) * 1.1);
-        return Math.abs(r - 2.9) < 0.42 ? GOLD[3] : r < 0.9 ? AMBER[1] : chitin(q, r * 0.6, 0.05);
-      }
-      if (tag === 'rim' || tag === 'keel') return y < 8 ? hide(q) : gold(q, 0.06);
-      if (tag === 'horn') return ivory(q, 5, 0.2);
-      if (tag === 'lock') return locks(q, q.shape.along(x, y, z));
-      return hide(q);
-    },
-  });
-}
-
-function bHead() {
-  const eye = [6, 12.8, 21.6];
-  const shapes = [
-    ell('skull', [0, 11.2, 19.5], [6.7, 5.5, 5.8]), ell('skull', [0, 9.6, 23], [4.6, 3.6, 3.6]),
-    path('horn', [[0, 14.4, 20.5], [0, 19, 25], [0, 23.4, 26.6], [0, 28, 25]], 2.5, 0.3, { hard: true }),
-    path('keel', [[0, 16.8, 16], [0, 16.4, 20.6], [0, 12.8, 25.6], [0, 8.6, 26.9]], 1, 0.8, { hard: true }),
-  ];
-  for (const s of [1, -1]) {
-    shapes.push(ell('ring', [s * 5.2, 12.7, 21.2], [2.7, 3.1, 3.1], { hard: true }), ell('eye', [s * eye[0], eye[1], eye[2]], [2.3, 2.4, 2.5], { hard: true }), ell('ring', [s * 3.9, 9, 23.2], [2.5, 2.5, 2.4], { hard: true }));
-    // The two forward tusks its kind is named for, mandibles between them, and feelers that end in a fan.
-    shapes.push(path('tusk', [[s * 3.8, 9, 23], [s * 7.8, 6.8, 30.5], [s * 6.8, 8.4, 37], [s * 3.6, 13.2, 42]], 2.4, 0.3, { hard: true, pow: 1.2 }));
-    shapes.push(path('jaw', [[s * 2, 7.4, 24.4], [s * 3.2, 6.2, 27.6], [s * 0.9, 5.8, 29.6]], 1.1, 0.35, { hard: true }));
-    shapes.push(path('horn', [[s * 5.4, 14.4, 18.4], [s * 8.4, 16.8, 17], [s * 10, 20, 14.8]], 1.5, 0.3, { hard: true }));
-    shapes.push(path('feeler', [[s * 3.4, 14.6, 23.4], [s * 6.6, 17.6, 27], [s * 10.4, 18.6, 28.6]], 0.55, 0.5, { hard: true }));
-    for (const i of [-1, 0, 1]) shapes.push(path('fan', [[s * 10.2, 18.6, 28.6], [s * 12.6, 19 + i * 1.3, 29.6 + i * 0.9]], 0.55, 0.5, { hard: true }));
-  }
-  [-3, -1, 1, 3].forEach((x, i) => shapes.push(lock([x, 7.4, 20.6], 4.4 + h1(i, 443) * 1.6, 1.3, 0, 0.8, i + 600)));
-  return carveForm({
-    K: BK + 0.15, pivot: [0, 11.5, 15.5], box: [-15, 15, 1, 30, 12.6, 44], shapes, blend: 1, core: PLATE[0], paint: (q) => {
-      if (q.d > 0) return 0;
-      const { x, y, z, tag } = q;
-      if (tag === 'horn') return ivory(q, 7, 0.16);
-      if (tag === 'tusk') return Math.abs(q.shape.along(x, y, z) - 0.42) < 0.03 ? gold(q) : ivory(q, 13, 0.12);
-      if (tag === 'jaw') return toneAt(HIDE, 0.6 + q.ny * 0.4);
-      if (tag === 'eye') return facets(q, Math.sign(x) * 3, eye[1], eye[2] - 2.4, 0.95);
-      if (tag === 'ring' || tag === 'keel') return gold(q, 0.04);
-      if (tag === 'feeler') return frac(q.shape.along(x, y, z) * 6) < 0.3 ? GOLD[3] : PLATE[1];
-      if (tag === 'fan') return PLATE[4];
-      if (tag === 'lock') return locks(q, q.shape.along(x, y, z));
-      const f = frac((z - 13) / 3.6);
-      return y < 8 ? hide(q) : f < 0.16 && z > 15 ? gold(q) : chitin(q, f * 2, 0.06);
-    },
-  });
-}
-
-function bThigh({ s, z, dz }) {
-  const knee = [s * 16, 13.5, z + dz];
-  const mid = [s * 11.6, 12.6, z + dz * 0.45];
-  return carveForm({
-    K: BK, pivot: [s * 7.5, 9, z], box: [Math.min(s * 4, s * 20), Math.max(s * 4, s * 20), 5, 19, Math.min(z, z + dz) - 5, Math.max(z, z + dz) + 5], blend: 0.6, core: PLATE[0],
-    shapes: [sleeves('sleeve', [[s * 7, 8.8, z], mid, knee], 2.5, 1.9, 3, 0.8), hoop('cuff', knee, 1.9, 0.75, 'x', { h: 1.2 }), ell('plate', knee, 2.3, { hard: true }), horn('horn', [s * 13, 14.4, z + dz * 0.6], [s * 0.2, 1, 0], 2.8, 0.9), horn('horn', knee, [s * 0.5, 1, 0], 4.2, 1.1)],
-    paint: platePaint,
-  });
-}
-function bShin({ s, z, dz }) {
-  const knee = [s * 16, 13.5, z + dz];
-  const foot = [s * 20, 2, z + dz * 1.9];
-  const at = (t) => knee.map((v, i) => v + (foot[i] - v) * t);
-  const shapes = [sleeves('sleeve', [at(0.02), at(1)], 1.9, 1.2, 3, 0.7), ell('plate', at(1), [1.7, 1.4, 1.7], { hard: true })];
-  for (const t of [0.4, 0.68]) shapes.push(horn('horn', at(t), [s, 0.1, 0], 2.8, 0.75));
-  for (const k of [-1, 0, 1]) shapes.push(path('claw', [[foot[0], 2, foot[2]], [foot[0] + s * (k ? 0.7 : 1.4), 1.7, foot[2] + k * 1.7 + 1.1], [foot[0] + s * (k ? 0.9 : 1.9), 0.4, foot[2] + k * 2.6 + 2.2]], 1.05, 0.3, { hard: true }));
-  return carveForm({ K: BK, pivot: knee, box: [Math.min(s * 12, s * 25), Math.max(s * 12, s * 25), 0, 17, Math.min(knee[2], foot[2]) - 4, Math.max(knee[2], foot[2]) + 7], blend: 0.5, core: PLATE[0], shapes, paint: platePaint });
-}
-
-const BEETLE_SPEC = [
-  { id: 'body', parent: null, pivot: [0, 10, 0], make: bBody },
-  { id: 'head', parent: 'body', pivot: [0, 11.5, 15.5], make: bHead },
-  ...BLEGS.flatMap((L) => [
-    { id: `${L.id}u`, parent: 'body', pivot: [L.s * 7.5, 9, L.z], make: () => bThigh(L) },
-    { id: `${L.id}l`, parent: `${L.id}u`, pivot: [L.s * 16, 13.5, L.z + L.dz], make: () => bShin(L) },
-  ]),
-];
-
-const beetles = new Map();
-/** The beetle's geometry, built once: `mounted` is the saddled one a hunter rides (battleBeetleForm.js), on the same joints. */
-export function tuskBeetleKind(mounted = false) {
-  if (!beetles.has(mounted)) beetles.set(mounted, mounted ? battleBeetleForm(BEETLE_SPEC, S, BLEGS) : formKind(BEETLE_SPEC, S));
-  return beetles.get(mounted);
-}
-
-export function buildTuskBeetle(mounted = false) {
-  const beetleKind = tuskBeetleKind(mounted);
-  const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
-  const { root, groups: g } = instantiate(beetleKind, mat, veinMat);
-  const parts = {
-    body: g.body,
-    head: g.head,
-    legs: BLEGS.map((L, i) => ({ u: g[`${L.id}u`], l: g[`${L.id}l`], side: L.s, row: i >> 1 })),
-  };
-  return { root, mat, parts, tris: beetleKind.tris };
 }

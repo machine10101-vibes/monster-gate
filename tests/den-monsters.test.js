@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { MONSTER_BUILDERS } from '../src/entities/monsters.js';
-import { tuskBeetleKind } from '../src/entities/varkarnModel.js';
+import { beetleMountKind } from '../src/entities/beetleMount.js';
 import { BELLWARDEN_POINTS, SCUTTLER_SHELLS, buildBellwarden, buildShellscuttler } from '../src/entities/bellwardenModel.js';
 import { carveForm, ell } from '../src/entities/giantForm.js';
 
@@ -11,7 +11,7 @@ import { carveForm, ell } from '../src/entities/giantForm.js';
 const COST = {
   cyclopsbrute: 72, cyclopshurler: 58, herdmaster: 125, stoneseer: 75, cyclopsking: 175,
   cinderthrall: 65, embercaster: 60, furnacewarden: 105, flamecaller: 88, magmalord: 170,
-  tuskbeetle: 45, varkarn: 178,
+  tuskbeetle: 82, varkarn: 178,
   grandiose: 155, morrowgaunt: 130, gloamhound: 48, bellwarden: 165, shellscuttler: 34,
 };
 const BEASTS = ['varkarn', 'tuskbeetle', 'grandiose', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler'];
@@ -47,12 +47,11 @@ test('Varkarn and the beetles keep the joints the game walks and strikes with', 
   assert.equal(v.legs.length, 6);
   const b = model('tuskbeetle').parts;
   assert.equal(b.legs.length, 6);
-  for (const L of [...v.legs, ...b.legs]) assert.ok(meshes(L.u).length && meshes(L.l).length);
-  // The one a hunter rides is the same beetle under a saddle: every joint in the same place.
-  const [wild, ridden] = [tuskBeetleKind(false), tuskBeetleKind(true)];
-  assert.deepEqual(ridden.spec.map((p) => [p.id, p.parent, p.pivot]), wild.spec.map((p) => [p.id, p.parent, p.pivot]));
-  // Carved finer, with its tack on, and still under a riding horse (about 127,000).
-  assert.ok(ridden.tris > wild.tris && ridden.tris < 100000, `the battle beetle: ${ridden.tris} triangles`);
+  for (const L of v.legs) assert.ok(meshes(L.u).length && meshes(L.l).length);
+  for (const o of [b.head, b.chest, b.belly, ...b.legs, ...b.tusks, ...b.cases, ...b.wings, ...b.feelers]) assert.ok(meshes(o).length);
+  // The one a hunter rides has a body of its own, with its tack on, and still costs less than a riding horse (about 127,000).
+  const ridden = beetleMountKind();
+  assert.ok(ridden.tris > 50000 && ridden.tris < 100000, `the battle beetle: ${ridden.tris} triangles`);
 });
 
 test('Grandiose, Morrowgaunt, Bellwarden and their packs keep every joint the game moves them by', () => {
@@ -95,7 +94,7 @@ test('their feet reach the ground and nothing hangs below it', () => {
     const { root, parts } = model(type);
     root.updateMatrixWorld(true);
     // The boulder a boss throws is out of sight until it is called for.
-    const low = Math.min(...meshes(root).filter((m) => !(parts.boulder && meshes(parts.boulder).includes(m))).map((m) => new THREE.Box3().setFromObject(m).min.y));
+    const low = Math.min(...meshes(root).filter((m) => !(parts.boulder && meshes(parts.boulder).includes(m))).map((m) => new THREE.Box3().setFromObject(m, true).min.y));
     assert.ok(Math.abs(low) < 0.01, `${type} stands ${low.toFixed(3)} from the ground`);
   }
 });

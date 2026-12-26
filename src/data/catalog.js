@@ -764,7 +764,7 @@ export const MONSTERS = [
   },
   {
     id: 'tuskbeetle', name: 'Tusk Beetle', level: 160, temper: 'Stubborn', style: 'Charger', habitat: 'The burrow of the Ironhide Hollow, under the dunes south of the Oasis: take the monster gate on the sand there',
-    desc: 'A beetle the size of an ox in maroon chitin rimmed with gold, with two ivory tusks under its jaw and ruby compound eyes. They nest in the wide hollows of the burrow that leads to Varkarn. They lower their heads and charge, gore with the tusks up close, and turn their shells to a blow. They do not leave the burrow.',
+    desc: 'A beetle the size of an ox in wine-dark lacquer rimmed with gold: two long horns that arch over a forked one, two ivory tusks under its jaw, and ruby compound eyes. They nest in the wide hollows of the burrow that leads to Varkarn. They gore from under with the tusks, hook sideways with one of them, or throw their wing cases open and ram with their wings roaring. They do not leave the burrow.',
   },
   {
     id: 'varkarn', name: 'Varkarn the Unbreakable', level: 340, temper: 'Immovable', style: 'Juggernaut', habitat: 'The Ironhide Hollow, a fallen vault under the dunes south of the Oasis, reached through the monster gate on the sand there',

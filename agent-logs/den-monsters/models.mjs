@@ -39,13 +39,15 @@ try {
     const CK = await import('/src/data/cyclopsKing.js');
     const ML = await import('/src/data/magmaLord.js');
     const VM = await import('/src/entities/varkarnModel.js');
+    const { TUSKBEETLE_SCALE } = await import('/src/entities/tuskBeetle.js');
+    const { buildBeetleMount } = await import('/src/entities/beetleMount.js');
     const MM = await import('/src/entities/morrowgauntModel.js');
     const BM = await import('/src/entities/bellwardenModel.js');
     const { TIDE_DEN } = await import('/src/data/tideDen.js');
     const SCALE = {
       cyclopsbrute: CK.CYCLOPS_BRUTE_SCALE, cyclopshurler: CK.CYCLOPS_HURLER_SCALE, herdmaster: CK.HERDMASTER_SCALE, stoneseer: CK.STONESEER_SCALE, cyclopsking: CK.CYCLOPS_KING_SCALE,
       cinderthrall: ML.CINDER_THRALL_SCALE, embercaster: ML.EMBER_CASTER_SCALE, furnacewarden: ML.FURNACE_WARDEN_SCALE, flamecaller: ML.FLAMECALLER_SCALE, magmalord: ML.MAGMA_LORD_SCALE,
-      varkarn: VM.VARKARN_SCALE, tuskbeetle: VM.TUSKBEETLE_SCALE, battlebeetle: 1,
+      varkarn: VM.VARKARN_SCALE, tuskbeetle: TUSKBEETLE_SCALE, battlebeetle: 1,
       grandiose: TIDE_DEN.scale, morrowgaunt: MM.MORROW_SCALE, gloamhound: MM.GLOAMHOUND_SCALE, bellwarden: BM.BELLWARDEN_SCALE, shellscuttler: BM.SHELLSCUTTLER_SCALE,
       budgedragon: 1, lavabudgedragon: 1.45, giantbudgedragon: 2.7, volcanum: 2.7,
     };
@@ -69,8 +71,8 @@ try {
     const sink = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : sink), apply: () => sink });
     const STUB = { fx: sink, vfx: sink, audio: sink, world: sink, shake() {}, player: null };
     const stand = (type, pose, x = 0) => {
-      // The battle beetle a hunter rides: the same beetle, saddled.
-      const model = type === 'battlebeetle' ? VM.buildTuskBeetle(true) : MONSTER_BUILDERS[type]();
+      // The battle beetle a hunter rides.
+      const model = type === 'battlebeetle' ? buildBeetleMount() : MONSTER_BUILDERS[type]();
       const obj = new THREE.Group();
       obj.add(model.root);
       const bs = SCALE[type] || 1;
