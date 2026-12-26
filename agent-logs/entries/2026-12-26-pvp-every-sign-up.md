@@ -4,7 +4,7 @@
 
 ## Why
 
-- World 1's saves (totals only, read on 2026-12-26): 11 characters, 5 of them saved within the week, and not one match for Combat Points won or lost, ever. Hunters sign up, nobody else is on the list, and they give up. The ladder, the ranks and the standings were out of reach for everybody.
+- World 1's saves (totals only, read on 2026-12-26): 11 characters, 5 of them saved within the week, and not one match for Combat Points won or lost, ever. With so few about, whoever signs up finds nobody else on the list. The ladder, the ranks and the standings were out of reach for everybody.
 - Round eight made the fighting richer, with threes, guards and openings, and told of it on a page of rules. Nothing let a hunter try them one at a time.
 
 ## What changed
@@ -34,3 +34,34 @@
 
 World 1 decides all of it (`server/pvp.js`, `server/pvpTeams.js`, `server/pvpLessons.js`, `server/pvpBrain.js`; the numbers are in `src/data/standIns.js` and `src/data/lessons.js`). It tells a page that it knows this (`pvp_fill`, `pvp_lessons` on joining). A page that meets a World 1 from before shows neither, and a page from before gets matches with champions as any other, so the site and World 1 need not change over at the same moment.
 
+## Saves
+
+One new record inside a hunter's PvP record: which lessons they have learned (`pvp.lessons`, written on its own like the Gauntlet's and the Cup's). Hunters without it count as having learned none. Nothing else in a save is new or changed, no inventory is touched, no migration, no Supabase function changed.
+
+## Checks
+
+CHECKS_HERE
+- New tests: `server/tests/pvp-standins.test.js` (12), `server/tests/pvp-lessons.test.js` (9), `tests/coliseum-lessons.test.js` (9), one in `server/tests/pvp-rejoin.test.js` (a lesson outlives a lost connection).
+- Real browsers on a local World 1, a desktop and a phone on its side (pictures in `agent-logs/pvp-sign-ups/`):
+  - two hunters alone on the 2v2 list: the countdown, the offer, and one match with a champion each, the same on both screens; results +16 and -16, champions no points;
+  - one hunter alone on the 1v1 list: "Wait for hunters" keeps the place and champions do not ask again; signed up anew, a match with a champion; walking out of it is a loss at once (1,000 to 984) and My battles says "Champions stood in";
+  - all eight lessons, played through by a script that presses the hunter's keys, in 2:55, with the title; on the phone, with a bow, as far as the bout;
+  - lessons while on the 1v1 list: the place is kept and champions do not call meanwhile;
+  - a call that comes in during a lesson lies clear of the lesson's card, the ring and the buttons;
+  - a new page on the World 1 from before the round, and a page from before on the new World 1: sign-up and matches work both ways.
+- No errors in the console in any of these.
+- Not checked: real players against each other, a real phone, how long a beginner takes over the lessons.
+
+## Failures and retries
+
+- 2026-12-26, the last lesson with a bow, iteration 1. Result: about 109 seconds to wear Ulfgar down. Cause: he yielded at 40% of his health however the bout went. Retry: he yields 15% sooner after each time the hunter goes down.
+- 2026-12-26, a lesson with a bow, iteration 1. Result: the archer stopped shooting. Cause: the match had spent their arrows and the quiver was empty. Retry: shots on the sand cost none; the quiver still held 99 after the lessons.
+- 2026-12-26, `tests/coliseum-lessons.test.js`, iteration 1. Error: `document is not defined`. Cause: the results draw a portrait. Retry: the test has a stand-in for the page; passed.
+- 2026-12-26, class skills lesson, iteration 1. Result: it never came off. Cause: the check's hunters had learned no skills. Retry: with skills, passed. A hunter without any is not given that lesson.
+- 2026-12-26 16:04 to 16:10 UTC, pictures. A call lay over the lesson's card on the phone. With that moved, the card itself was seen to cover the ring that gives a finisher away, on both screens, and three lessons tell the hunter to watch that ring. The card now stands at the side, under the hunter's own health.
+- 2026-12-26, `server/tests/pvp-rejoin.test.js`, new test, iteration 1. Error: expected `threes`, got `bout`. Cause: the test had the order wrong, the lessons go on from the one asked for. Retry: corrected; passed.
+- 2026-12-26 16:14 UTC, whole suite: stopped by me when `main` had moved on (#960), merged and started afresh.
+
+## Release
+
+RELEASE_HERE
