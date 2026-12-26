@@ -1,5 +1,6 @@
 import { K } from './pirateAI.js';
 import { COIL } from './dragonMoves.js';
+import { ROLL_MID } from './sobekar.js';
 import * as WYRM from './grand/specials/sunwyrm.js';
 import * as LORD from './grand/specials/undyinglord.js';
 
@@ -173,25 +174,13 @@ export const BODY = {
     root.y += k([-1.35, 0], [-1, 0.3], [-0.42, -5.6, 'in'], [0, -6, 'lin'], [0.36, 3.4, 'out'], [0.48, 3.4], [0.75, 0.2, 'in'], [0.92, -0.8, 'out'], [1.8, 0]);
     root.x += k([-1.35, 0], [-0.95, -0.12], [-0.6, 0.42], [-0.2, 0.1], [0.08, -0.75], [0.36, -0.42], [0.75, 0.14, 'in'], [1.3, 0]);
   },
-  // Over on his flank, jaws working, and round and round down the length of the basin.
-  sobekar: ({ s, k, add, root, p }) => {
-    const down = k([-1.1, 0], [-0.35, 0.55], [0, 0.7], [0.14, 1], [0.86, 1], [1.12, 0.45], [1.7, 0]);
+  // Down on his belly, and round and round down the length of the basin. How he holds himself is in his own poses
+  // (src/entities/sobekar.js): this only turns him, about the middle of himself and not about his feet.
+  sobekar: ({ k, root }) => {
     const turn = TAU * 2 * k([0.02, 0], [0.88, 1, 'lin'], [9, 1]);
-    // He turns about the middle of himself, not about his feet.
-    const mid = 1.55;
     root.z += turn;
-    root.side += mid * sin(turn);
-    root.y += mid * (1 - cos(turn)) - 0.95 * down;
-    root.x += 0.3 * down;
-    add(p.neck[0], 'x', 0.15 * down);
-    add(p.head, 'x', -0.42 * down);
-    add(p.jaw, 'x', k([-1.1, 0], [-0.4, 0.55], [0.05, 0.95], [0.86, 0.35 + 0.25 * sin(s * 30)], [1.3, 0]));
-    for (const a of p.arms) add(a.up, 'x', 0.8 * down);
-    p.legs.forEach((l, i) => {
-      add(l.up, 'x', (0.75 + (s > 0 && s < 0.9 ? sin(s * 20 + i * PI) * 0.35 : 0)) * k([-0.05, 0], [0.14, 1], [0.8, 1], [1.05, 0]));
-      add(l.shin, 'x', -0.4 * k([-0.05, 0], [0.14, 1], [0.8, 1], [1.05, 0]));
-    });
-    p.tail.forEach((g, i) => add(g, 'y', s > 0 && s < 1 ? sin(s * 17 - i * 0.8) * 0.13 * (1 + i * 0.25) : 0));
+    root.side += ROLL_MID * sin(turn);
+    root.y += ROLL_MID * (1 - cos(turn));
   },
   // She sits up and opens her wings to the sun; each half of the wheel falls as they beat.
   greatsphinx: ({ s, k, add, root, p }) => {

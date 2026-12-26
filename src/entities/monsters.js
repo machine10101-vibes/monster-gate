@@ -44,7 +44,7 @@ import { quagmawState } from './quagmawAI.js';
 import { QUAGMAW_SCALE, BOGLING_SCALE } from './quagmawModel.js';
 import { grimthreshState } from './grimthreshAI.js';
 import { sobekarState } from './sobekarAI.js';
-import { SOBEKAR_SCALE } from './sobekarModel.js';
+import { SOBEKAR_SCALE } from './sobekarForm.js';
 import { SICKLERAPTOR_SCALE } from './sickleRaptorForm.js';
 import { PIRATE_KING_SCALE, CORSAIR_SCALE, DROWNED_SCALE, GUNNER_SCALE, FIRST_MATE_SCALE } from '../data/pirateKing.js';
 import { DARK_PRINCE_SCALE, DARK_BLADE_SCALE, DARK_HEXER_SCALE, SHADOWGUARD_SCALE } from '../data/darkPrince.js';

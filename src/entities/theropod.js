@@ -124,9 +124,10 @@ export const REST = { low: 0, pitch: 0, twist: 0, roll: 0, fwd: 0, shift: 0, arc
 
 /**
  * Struck down: its legs go from under it, it pitches onto its breast and over on its side, kicking, its tail coming down
- * last. `over` seconds to fall, `lie` how high the middle of it lies and `hop` how far it is thrown up on the way, in units. Returns how far that is off the ground.
+ * last. `over` seconds to fall, `lie` how high the middle of it lies and `hop` how far it is thrown up on the way, in units; `sag` how
+ * far its tail comes down to the ground, and `gather` how far the leg that is under it is drawn in. Returns how far its middle is off the ground.
  */
-export function fallTheropod(m, dt, u, side, { over: secs = 0.6, lie = 4.4, out = 11, hop = 5 } = {}) {
+export function fallTheropod(m, dt, u, side, { over: secs = 0.6, lie = 4.4, out = 11, hop = 5, sag = 1, gather = 0 } = {}) {
   const { root, parts: p, walk: W, U, F } = m.model;
   const f = falling(u, secs);
   const k = soon(dt, 9 / secs);
@@ -148,17 +149,17 @@ export function fallTheropod(m, dt, u, side, { over: secs = 0.6, lie = 4.4, out 
   p.jaw.rotation.x += (lerp(0.95, 0.42, f.limp) - p.jaw.rotation.x) * k;
   p.tail.forEach((s, i) => {
     const flick = Math.exp(-max(0, u - secs) * 2.6) * sin(u * 9 - i * 0.9) * 0.12 * over;
-    ease(s, lerp(0.16, 0.04 - 0.03 * i, f.limp) + flick * 0.4, side * (0.07 + 0.02 * i) * f.limp + flick, 0, k);
+    ease(s, lerp(0.16, 0.04 - 0.03 * i, f.limp) + flick * 0.4, side * (0.07 + 0.02 * i) * sag * f.limp + flick, 0, k);
   });
   p.arms.forEach((arm, i) => (m.model.holdArm || holdArm)(arm, 0.5 * (1 - f.limp) + 0.15, (i ? 1 : -1) === side ? 0.1 : 0.34 * f.limp, sin(u * 15 + i * 2) * 0.2 * f.kick, k));
   W.legs.forEach((L, i) => {
     // They fold under it where they stand, until it is over on its side.
     if (over < 0.22) return poseFoot(m.model, i);
     const kick = sin((u * 11) / secs + i * 2.6) * f.kick * 0.5;
-    const under = (i ? -1 : 1) === side ? 1 : 0;
+    const upper = (i ? -1 : 1) === side ? 1 : 0;
     const tuck = 1 - ramp(0.7, 1, over);
-    ease(L.hip, -0.75 + 0.4 * under + kick * (1 - tuck) - 0.4 * tuck, 0, 0, k);
-    ease(L.knee, 1.15 - 0.3 * under + max(0, -kick) * 0.8 + 0.8 * tuck, 0, 0, k);
+    ease(L.hip, -0.75 + 0.4 * upper + kick * (1 - tuck) - 0.4 * tuck, 0, (1 - upper) * side * gather, k);
+    ease(L.knee, 1.15 - 0.3 * upper + max(0, -kick) * 0.8 + 0.8 * tuck, 0, 0, k);
     ease(L.foot, -0.65 - 0.2 * tuck, 0, 0, k);
     ease(L.toes, 0.55, 0, 0, k);
   });

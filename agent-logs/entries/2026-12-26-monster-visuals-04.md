@@ -111,6 +111,20 @@ after pictures sent to the owner. They go live once all ten are done.
 - The Battle Raptor a hunter rides was built from the old body: its joints and gait moved to `raptorMount.js` unchanged (worst difference
   from before 1.1e-16).
 
+## 38. Sobekar (`src/entities/sobekarForm.js`, `sobekar.js`)
+
+- Body: carved again as a river spinosaur. A long narrow head with a rosette of fangs at the end of the snout, a hard brow over a slit yellow
+  eye and an orange crest; river green barred in black over a tan belly, a flushed throat, two rows of dark scutes down his back; long arms
+  with a great hooked claw on each hand. 106,126 triangles, 8.3 m tall and 20.5 m long.
+- A living sail: nineteen spines with the skin drawn between them, five eyes painted on it whole across the spines. It opens when he is
+  roused, folds as he rushes and rolls, leans into a turn, and glows as before when he rages. The paddle of his tail and its keel are made the same way.
+- Movement: his feet are planted; his arms bend so that the claws rest on the ground and never go through it; the neck sways and the throat
+  fills. He noses along the water, scents, and shows his sail. He cries out at first sight of someone.
+- A pose of his own for each blow World 1 gives him: snap, rake, tail sweep, rush, torrent, quake, roar, and the death roll, in which he
+  now turns over on the floor and not half under it. World 1 deals the same blows at the same times.
+- Struck down he rears, topples on his side and lies there with the sail laid along the ground.
+- His portrait is taken from the side of his face, near enough to fill the frame (`src/ui/catalog.js`, `parts.bustYaw`).
+
 ## Checks
 
 - 2026-12-26 03:20, Dark Dwarf Hunter: `dark-dwarves-model`, `orc-warband`, `dwarf-visuals`, `dark-elf-art`, `limb-joints`, `server-anim`,
@@ -141,6 +155,13 @@ after pictures sent to the owner. They go live once all ten are done.
   `mount-gear`, `token-mounts`, `limb-joints`, `budge-model`, `weapon-grips`, `den-*`, `instance-life`, `landing*`, `admin-content`,
   `server-anim`, the other `monster-*` 365 pass; 0 fail. Pictures beside an orc, in the codex and as a portrait, and films of every blow,
   habit, being struck and its death, looked at. Its teeth were made smaller after those runs. Not looked at inside the den itself.
+- 2026-12-26 06:10, the whole suite with the Sickleclaw Raptor in it (commit 518be5ab): 4,071 tests pass, 0 fail.
+- 2026-12-26 06:20, Sobekar: `sobekar-*`, `boss-specials`, `battle-raptor`, `sickle-raptor-model` 70 pass; `monster-steps` and
+  `monster-same-view` for every beast on the same rig (Sobekar, the T-Rex, the raptors) 16 pass; `admin-content`, `server-anim`, `limb-joints`,
+  `instance-life`, `landing-showcase`, `landing-guard`, `den*` 121 pass; 0 fail. Pictures beside an orc, in the codex and as a portrait, and
+  films of every blow, the death roll and his death, looked at.
+- 2026-12-26 06:26, looked at in the game itself, in their dens (guest hunt, `agent-logs/den-looks/look.mjs`, which now knows Sobekar's): the
+  raptors at their nests, Sobekar in the flooded basin, Grandiose in the grotto. No console errors.
 
 ## Failures and retries
 
@@ -229,6 +250,18 @@ after pictures sent to the owner. They go live once all ten are done.
   hop, and read the angle. Outcome: pass.
 - 2026-12-26 05:54, 37, iteration 2. Exact error: "it lies at -0.360 m". Root cause: the feathers under it as it lies on its side went through
   the floor. Retry: a feather that would is bent along it. Outcome: pass, no tip lower than 0.02 m under the floor.
+- 2026-12-26 06:00, 38, iteration 1, first run. His head vanished: its joint was not a number. Root cause: a shake read the time of a blow
+  when there was no blow. Retry: 0 when there is none; a test now checks that every joint is a number. Outcome: fixed.
+- 2026-12-26 06:00, 38, iteration 1, his tests. Exact errors: "come down 7.0 m ahead, 1.3 m off the ground"; "he turns over -0.0 times";
+  "the sail -2.21 m off the floor". Root causes: measured a frame before the blow landed; the test read the wrong joint for the roll; dead, the
+  sail stood straight out into the floor. Retry: measured as it lands, the right joint, fins are bent along the ground. Outcome: pass.
+- 2026-12-26 06:02, 38, iteration 2, `monster-steps`. Exact errors: "wander: -1.390 m"; "it lies at -1.664 m"; "it lies at -0.548 m". Root
+  causes: his snout went through the floor as he nosed the water; dead, tail, arm and leg under him went through it, and the rig drew in the
+  leg on top and not the one under him. Retry: a gentler stoop, the tail droops less, the right leg is drawn in. Outcome: pass, all of
+  him above the ground.
+- 2026-12-26 06:05, 38, iteration 1, first pictures: squat, a low sail, brows like ears, eyes on the sail broken at each spine. Root causes:
+  short legs; short spines; the brow plates stood up; each spine was painted on its own and the skin dipped too far between them. Retry: 3
+  units taller on longer legs, taller spines, brows laid flat, plain spines over whole painted eyes. Outcome: reads right.
 
 ## Release
 

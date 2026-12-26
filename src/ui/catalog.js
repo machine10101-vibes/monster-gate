@@ -114,7 +114,8 @@ export function buildSubject(spec, silhouette) {
     tilt.add(built.root);
     if (spec.kind === 'monsterPortrait') {
       bustHead = built.parts?.bust || built.head || built.headG || built.parts?.head || null;
-      yaw = 0.15;
+      // A long-jawed beast is taken from the side of its face, near enough that the face fills the picture.
+      yaw = built.parts?.bustYaw ?? 0.15;
       pitch = 0.06;
     } else yaw = spec.id === 'wraith' ? 0.35 : 0.65;
   } else if (spec.kind === 'material') {
@@ -343,7 +344,8 @@ export function buildSubject(spec, silhouette) {
   tilt.position.sub(c);
   spin.updateMatrixWorld(true);
   const sphere = new THREE.Box3().setFromObject(spin).getBoundingSphere(new THREE.Sphere());
-  if (isPortrait) sphere.radius = Math.max(size.x, size.y, size.z) * (bust === box ? 0.61 : 0.76);
+  const across = yaw > 0.5 ? size.z * Math.sin(yaw) + size.x * Math.cos(yaw) : size.z;
+  if (isPortrait) sphere.radius = Math.max(size.x, size.y, across) * (bust === box ? 0.61 : yaw > 0.5 ? 0.54 : 0.76);
 
   if (silhouette) {
     const mat = silhouetteMat();

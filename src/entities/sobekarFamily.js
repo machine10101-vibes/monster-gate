@@ -1,6 +1,6 @@
 import * as sobekar from './sobekarAI.js';
 import * as sickleraptor from './sickleRaptorAI.js';
-import { buildSobekar } from './sobekarModel.js';
+import { buildSobekar } from './sobekar.js';
 import { buildSickleclaw } from './sickleRaptor.js';
 
 /** The Primeval Basin: Sobekar, the River King, and the Sickleclaw Raptors that nest along the gorge above him. */

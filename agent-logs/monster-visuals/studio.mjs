@@ -6,7 +6,8 @@
  *   TYPES=chicken,boar SHOTS=hero,walk,blow0 node agent-logs/monster-visuals/studio.mjs OUT_DIR
  *
  * Stills: hero side back front face top orc codex portrait card (the checklist's picture, 360 px on a clear ground).
- * Films: idle stroll walk run turn blow0 blow1 blow2 blow3 hurt death, special (a boss's own attack), or any World 1 state as `state:NAME` (chicken:
+ * Films: idle stroll walk run turn blow0 blow1 blow2 blow3 hurt death, special (a boss's own attack), one of the attacks World 1 gives a boss as `skill:NAME`
+ * (sobekar: skill:snap), or any World 1 state as `state:NAME` (chicken:
  * state:peck, state:flee). `probe` prints how far any part goes under the floor and how far a standing foot slides.
  * SIZE a still's width, CELL a film frame's, COLS and N the sheet's columns and frames, WIDE how much more than usual the
  * camera takes in, ANG and RISE the camera's place, STATE what a still finds it doing (idle), ROOT another checkout. SECS is how long a film lasts and AFTER how
@@ -40,7 +41,7 @@ try {
     const three = (await (await fetch('/src/entities/pirates.js')).text()).match(/from "([^"]*three\.js[^"]*)"/)[1];
     const THREE = await import(three);
     const { Monster } = await import('/src/entities/monsters.js');
-    const { strokeOf } = await import('/src/entities/blow.js');
+    const { blowIn, strokeOf } = await import('/src/entities/blow.js');
     const { strokesOf } = await import('/src/entities/serverAnim.js');
     const { BOSS_SPECIALS } = await import('/src/data/bossSpecials.js');
     const { FAMILY_BY_TYPE } = await import('/src/entities/mobFamilies.js').catch(() => ({}));
@@ -245,6 +246,17 @@ try {
         if (at >= -sp.wind) m.serverSp ||= [m.x, m.z, m.yaw, m.x, m.z + 8, 1];
         tell(m, at < -sp.wind ? 'chase' : at < 0 ? `${sp.name}wind` : at < sp.strike ? sp.name : at < sp.strike + 1.2 ? 'recover' : 'chase');
       }, 1.1, 0.12, 1.5];
+      if (name.startsWith('skill:')) {
+        const n = name.slice(6);
+        const b = blowIn(type, n);
+        return [0.3 + b.wind + b.strike + 1.2, (m, s, dt) => {
+          const at = s - 0.3 - b.wind;
+          tell(m, at < -b.wind ? 'chase' : at < 0 ? `${n}wind` : at < b.strike ? n : at < b.strike + 0.8 ? 'recover' : 'chase');
+          // World 1 carries it forward as it strikes.
+          const secs = b.strike * 0.85;
+          if (b.lunge && at > 0 && at < secs) m.z += (b.lunge * dt) / secs;
+        }, 1.1, 0.12, 1.5];
+      }
       if (name.startsWith('state:')) {
         const st = name.slice(6);
         const pace = { flee: 3.6 }[st] || 0;
