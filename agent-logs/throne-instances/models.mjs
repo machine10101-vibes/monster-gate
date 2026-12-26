@@ -61,7 +61,7 @@ try {
       [`${label} head`, root, 0.4, { ...o, look: o.headAt || 0.78, zoom: 3 }],
     ];
     const out = {};
-    if (ONLY.includes('dawn')) out.dawn = sheet([turn('Throneguard', G.buildHolyThroneguard().root), turn('Lightbearer', G.buildLightbearer().root), turn('Ser Aurelion', G.buildDawnMarshal().root)]);
+    if (ONLY.includes('dawn')) out.dawn = sheet([turn('Lightbearer', G.buildLightbearer().root), turn('Ser Aurelion', G.buildDawnMarshal().root)]);
     if (ONLY.includes('hell')) out.hell = sheet([turn('Throneguard', G.buildHellThroneguard().root), turn('Hellcaster', G.buildHellcaster().root), turn('Malgrath', G.buildHellMarshal().root)]);
     if (ONLY.includes('lords')) {
       const T = KIT['/src/entities/throneLordModels.js'];
@@ -169,7 +169,7 @@ try {
         const o = { h: len * 1.15, look: 0.5 };
         return [[label, g, 0, o], [`${label} 3/4`, g, 0.8, o], [`${label} side`, g, Math.PI / 2, o], [`${label} head`, g, 0.5, { ...o, look: 0.78, zoom: 2.6 }], [`${label} grip`, g, 0.5, { ...o, look: 0.2, zoom: 2.6 }]];
       };
-      out.weapons = sheet([row('Dawnbreaker', W.dawnbreakerVoxels), row('Daystar', W.daystarVoxels), row('Glaive', W.dawnGlaiveVoxels)]);
+      out.weapons = sheet([row('Dawnbreaker', W.dawnbreakerVoxels), row('Daystar', W.daystarVoxels)]);
       out.weapons2 = sheet([row('Nightfall', W.nightfallVoxels), row('Fang', W.malgrathFangVoxels), row('Hellbrand', W.hellbrandVoxels)]);
     }
     if (ONLY.includes('orc')) {

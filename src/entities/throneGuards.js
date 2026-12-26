@@ -2,8 +2,7 @@
  * The knights who keep the two thrones (src/data/throneLords.js), sculpted from the armour of the keeps' own watch
  * (src/entities/knights.js) and dressed for the hall they stand in.
  *
- *   Dawnspire   the Throneguard in Dawnspire's blue with a horsehair crest and the Dawn Glaive; the Lightbearer,
- *               hooded, a halo behind the helm, with a sun on a staff; Ser Aurelion, gilded and crowned, with the Daystar
+ *   Dawnspire   the Lightbearer, hooded, a halo behind the helm, with a sun on a staff; Ser Aurelion, gilded and crowned, with the Daystar
  *   Hellspire   the Throneguard under a bull's horns and a blood-red cape; the Hellcaster in a cowl with the
  *               Hellbrand in one hand and a coal of hellfire over the other; Malgrath, ram-horned, his plate cracked
  *               with fire and a skull on either shoulder
@@ -16,7 +15,7 @@ import { DEMON, HOLY } from '../data/knights.js';
 import { gripRoll } from './weaponModels.js';
 import { vnoise } from './monsterKit.js';
 import { J, pick, topY } from './knightKit.js';
-import { AZURE, GORE, dawnGlaiveVoxels, daystarVoxels, hellbrandVoxels, malgrathFangVoxels } from './weaponsThrone.js';
+import { AZURE, GORE, daystarVoxels, hellbrandVoxels, malgrathFangVoxels } from './weaponsThrone.js';
 import {
   DECO, DEMON_RIG, HOLY_RIG, K, N, S,
   aimHammer, assemble, bakeKit, band, demonArm, demonHead, demonKnightKit, demonSkirt, demonTorso, gold, goldLo, goldTip, gripPoint,
@@ -43,17 +42,6 @@ export const sunBadge = (cy, r = 7) => (dx, y, t, vx, vy) => {
   const off = Math.abs(a - Math.round(a)) * 2;
   const long = Math.round(a) % 2 ? r * 1.75 : r * 2.25;
   return d < long && off < 0.72 * (1 - (d - r) / (long - r)) + 0.08 ? gold(vx, vy, 0, 92) : undefined;
-};
-/** A gold cross with flared arms, for a throneguard's cape. */
-const crossBadge = (cy) => (dx, y, t, vx, vy) => {
-  const dy = y - cy;
-  const ax = Math.abs(dx);
-  const ay = Math.abs(dy);
-  const long = dy < 0 ? 15 : 10;
-  const arm = Math.min(ax < 1.5 + ay * 0.13 && ay < long ? 0 : 1, ay < 1.5 + ax * 0.13 && ax < 10 ? 0 : 1);
-  if (arm) return undefined;
-  const rim = !(ax < 0.7 + ay * 0.13 && ay < long - 1) && !(ay < 0.7 + ax * 0.13 && ax < 9);
-  return rim ? goldLo(vx, vy, 0, 93) : gold(vx, vy, 0, 94);
 };
 /** A horned skull burnt into a red cape in black. */
 const skullBadge = (cy) => (dx, y, t, vx, vy) => {
@@ -200,13 +188,6 @@ const demonCape = (o = {}) => holyCape({
 
 let kits = {};
 const kitOf = (id, make) => (kits[id] = kits[id] || make());
-
-const throneguardKit = () => kitOf('holythroneguard', () => bakeKit((add, limb, gear) => ({
-  head: add(holyHead({ comb: false, wings: false, dress: plume }), 24, 5, 21),
-  cloth: add(holyTabard({ cloth: AZURE.cloth }), 27, 31, 3),
-  cape: add(cloaked({ cloth: AZURE.cloth, badge: crossBadge(44) }), 46, CAPE_H + 3, 9),
-  weapon: gear(dawnGlaiveVoxels()),
-})));
 
 const lightbearerKit = () => kitOf('holylightbearer', () => bakeKit((add, limb, gear) => ({
   head: add(holyHead({
@@ -358,7 +339,6 @@ const DIMS = { upperArm: 18 * S, foreArm: 20 * S };
 
 /** How a holy guard holds a long weapon: `hi` and `lo` are the grips up the haft, in the weapon's own metres. */
 export const DAWN_HOLD = {
-  holythroneguard: { pos: [0.42, -0.1, 0.62], dir: [-0.34, 1, 0.16], face: [0, 0, 1], hi: 0.72, lo: 0.06, scale: 1.75, headAt: 2.3 },
   holylightbearer: { pos: [0.1, -0.16, 0.68], dir: [-0.44, 1, 0.14], face: [0, 0, 1], hi: 0.62, lo: 0.02, scale: 1.6, headAt: 2.46, cast: { pos: [0.16, 0.12, 0.98], dir: [-0.16, 0.7, 1] } },
   dawnmarshal: { pos: [0.32, 0.2, 0.64], dir: [-0.72, 0.66, 0.3], face: [0, 0, 1], hi: 0.62, lo: 0.04, scale: 1.85, headAt: 2.85 },
 };
@@ -471,7 +451,6 @@ function hellGuard(type, kit) {
   return rig;
 }
 
-export const buildHolyThroneguard = () => dawnGuard('holythroneguard', throneguardKit());
 export const buildLightbearer = () => dawnGuard('holylightbearer', lightbearerKit());
 export const buildDawnMarshal = () => dawnGuard('dawnmarshal', dawnMarshalKit());
 export const buildHellThroneguard = () => hellGuard('demonthroneguard', hellguardKit());

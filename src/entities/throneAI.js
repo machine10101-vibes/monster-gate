@@ -2,15 +2,17 @@ import * as THREE from 'three';
 import { clamp } from '../engine/voxel.js';
 import { FEL_BOLT, felBoltMs } from '../data/orcWarband.js';
 import { DAWN, DAWN_GUARDS, HELL_BOLT, LIGHT_BOLT, THRONE_CASTERS, THRONE_GUARDS } from '../data/throneLords.js';
-import { KNIGHT_BUSY, animateKnight, knightDur, knightHoldsWarn, knightThink } from './knightAI.js';
-import { buildDawnMarshal, buildHellMarshal, buildHellThroneguard, buildHellcaster, buildHolyThroneguard, buildLightbearer } from './throneGuards.js';
+import { KNIGHT_BUSY, animateKnight, deadKnight, knightDur, knightHoldsWarn, knightThink } from './knightAI.js';
+import { buildThroneguard } from './throneguard.js';
+import { buildDawnMarshal, buildHellMarshal, buildHellThroneguard, buildHellcaster, buildLightbearer } from './throneGuards.js';
 import { gust, scatter, shock, spray } from './impactFx.js';
 import { soilOf } from './strikeFx.js';
 
 /**
  * The knights sworn to the two thrones (src/data/throneHalls.js): Dawnspire's before the Holy Juggernaut, Hellspire's
  * before the Shadow King. They are the Holy Knight and the Demon Knight's own order, and fight as those do
- * (src/entities/knightAI.js), each with the weapon it carries (src/entities/throneGuards.js):
+ * (src/entities/knightAI.js), each with the weapon it carries (src/entities/throneGuards.js, and dawnForm.js for those of
+ * Dawnspire who have been given bodies of their own):
  *
  *   Throneguard   a sun-headed glaive (dawn), a greatsword and shield (hell)
  *   Lightbearer   stands off, lifts the Daystar and throws a bolt of light down a marked line
@@ -29,7 +31,7 @@ const FIRE = [0xff3a1a, 0xff8a2a, 0xffd27a, 0x3a0a08];
 export const TYPES = new Set(THRONE_GUARDS);
 
 export const DEFS = {
-  holythroneguard: { name: 'Holy Knight Throneguard', hp: 400, radius: 1.08, speed: 3.3, dmg: 5, gold: [95, 145], aggro: 15, build: buildHolyThroneguard },
+  holythroneguard: { name: 'Holy Knight Throneguard', hp: 400, radius: 1.08, speed: 3.3, dmg: 5, gold: [95, 145], aggro: 15, build: buildThroneguard },
   holylightbearer: { name: 'Holy Knight Lightbearer', hp: 320, radius: 1.0, speed: 3.0, dmg: 6, gold: [95, 145], aggro: 16, build: buildLightbearer },
   dawnmarshal: { name: 'Ser Aurelion, the Dawn Marshal', hp: 1050, radius: 1.3, speed: 3.3, dmg: 8, gold: [260, 380], aggro: 17, build: buildDawnMarshal },
   demonthroneguard: { name: 'Demon Knight Throneguard', hp: 440, radius: 1.08, speed: 3.4, dmg: 6, gold: [100, 150], aggro: 15, build: buildHellThroneguard },
@@ -54,7 +56,7 @@ const guardFx = (side, plateY) => ({
   accelFn: (m) => (m.state === 'dash' ? 30 : 10),
 });
 export const FX = {
-  holythroneguard: guardFx(dawnFx, 4.1),
+  holythroneguard: { ...guardFx(dawnFx, 4.1), deathDur: 3.5 },
   holylightbearer: guardFx(dawnFx, 4.0),
   dawnmarshal: guardFx(dawnFx, 5.1),
   demonthroneguard: guardFx(hellFx, 4.1),
@@ -198,7 +200,9 @@ export function animate(m, dt, ctx) {
 }
 
 /** A knight goes down on its back in its armour, and the light or the fire goes out of it. */
-export function dead(m, dt, { u, dissolve, ease, bs, fl }) {
+export function dead(m, dt, { u, side, dissolve, ease, bs, fl }) {
+  // Those carved anew die in their own way (src/entities/throneguard.js).
+  if (m.model.kind) return void deadKnight(m, dt, { u, side, bs, dissolve });
   const p = m.model.parts;
   const g = m.game;
   const light = holy(m);

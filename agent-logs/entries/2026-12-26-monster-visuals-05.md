@@ -123,6 +123,24 @@ after pictures sent to the owner. They go live once all ten are done.
 - Tests: 2 more in `dark-elves-model` (the three cuts; the sun over his palm, in the lance, the eclipse and nightfall); he is in the others there, in
   `monster-steps`, `monster-same-view`, and among those whose habits `weapon-grips` watches.
 
+## 48. Holy Knight Throneguard (`src/entities/throneguardForm.js`, `throneguard.js`)
+
+- Body: 98 thousand triangles (33 thousand before). White plate cut like feathers, each edged with gold: two rows on either shoulder and on
+  either hip, three long feathers standing up behind each shoulder, two at each elbow and heel, three at each temple. A sun on his breast, one on
+  the front of his coat and a great one on his blue cape, which ends in two points. A tall crest of blue horsehair with a tail to his waist.
+  The glaive is a white crescent with a sun burning in its eye, a hook behind, blue lacquer down the haft and a tassel under the blade.
+- Shared: `src/entities/dawnForm.js` holds what the rest of Dawnspire's throne will wear too: the cut and paint of the feathers, the sun, the
+  blue cloth, the horsehair. The Holy Knight's paints are exported for it.
+- Movement: he stands at attention, heels together, the glaive in one fist; he takes it in both and goes low to fight. Three blows, on World 1's
+  clock and the same on every screen: round from far behind his shoulder, the thrust with a long step behind it, and over his head and
+  down. The sun in the blade blazes as each gathers. Left alone he knocks the butt on the floor, looks along the hall, or puts his fist to
+  his heart and bows. In solo play he holds the sun up over his head for the light he calls down.
+- Death: he grounds the glaive and stands to attention with his fist on his heart while the light goes out of him, then falls straight back like
+  a tree; the glaive topples after him.
+- Damage, timing and size on World 1 are as they were. His old kit and the old glaive's sculpt are gone. The codex speaks of him as he is now.
+- Tests: `dawn-guards-model` (4, new): body and light, his two holds, the three blows, his death. He is in `monster-steps`, `monster-same-view` and
+  both lists of `weapon-grips`.
+
 ## Checks
 
 - 41: `blacktide-crew-model` 7/7; `weapon-grips`, `limb-joints`, `monster-steps`, `monster-same-view` all pass; `pirate-cove`, `instance-levels`,
@@ -143,6 +161,9 @@ after pictures sent to the owner. They go live once all ten are done.
 - 47: `dark-elves-model`, `weapon-grips`, `monster-same-view`, `sunless-court`, `limb-joints`, `orc-warband`, `boss-specials`, `quest-integrity`,
   `court-delve-drops`, `blacktide-crew-model`, `instance-levels` and the server's `court-crew` 179/179; the Prince's of `monster-steps` 3/3; build
   and World 1 smoke ok. Photographed before his throne, no console errors.
+- 48: `dawn-guards-model` 4/4; `weapon-grips` 6/6; `throne-halls`, `limb-joints` and the server's `throne-crew` 33/33; `monster-same-view` 51/51;
+  `holy-knight-model`, `keep-warden-model`, `orc-warband`, `quest-integrity`, `server-anim`, `throne-halls` 51/51; his of `monster-steps` 3/3; build
+  and World 1 smoke ok. Photographed in the first hall of the Throne of Dawnspire, no console errors.
 
 ## Failures and retries
 
@@ -207,6 +228,17 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-26 08:50, 47, iteration 2, `monster-steps`. Exact errors: "darkprince: it runs: a planted foot slides at 1.28 m/s"; "chase: -0.103 m".
   Root causes: a stride too long for legs almost straight; the coat's hem behind him. Retry: the stride 0.97 for 1.08 and a deeper run; the coat one
   unit shorter. Outcome: 3/3.
+- 2026-12-26 10:43, 48, iteration 1, first pictures. The feathers were striped black, their gold broke into dashes, the sun in the glaive was dull
+  brown, his eyes were dark and the glaive stood before his face. Root causes: barbs and rims narrower than a voxel; a ramp that began in
+  brown; the eyes were painted on a part that the helm covers. Retry: broader feathers without barbs, a clean white, a brighter sun, eyes on
+  both parts, the glaive turned edge on. Outcome: reads right from every side.
+- 2026-12-26 10:44, 48, iteration 1, fitting his arms. The left hand could not reach the haft in the sweep and the thrust (0.09 m off), and the
+  thrust gathered out of sight behind him. Root causes: the hand might not slide nearer than 0.42 m; the point was held back, not forward.
+  Retry: it slides to 0.17 m; the thrust gathers level at his hip. Outcome: at most 0.06 m off in those two, and the blade is seen throughout.
+- 2026-12-26 10:46, 48, iteration 1, his tests. Exact errors: "straight out before him: {"side":[-1.03,0.53],"far":3.17,"low":1.63,"high":2.2}"; "his
+  head lies on the ground". Root causes: my limit took in the wind-up as well as the thrust; his cape (0.44 m), the tail of his crest and
+  his head went into the floor as he lay on them. Retry: the limit set to what tells a thrust from a sweep; the cape and coat pressed flat
+  under him as he goes over, the tail laid along his back, his chin on his chest, and he lies on what he wears. Outcome: 4/4.
 
 ## Release
 

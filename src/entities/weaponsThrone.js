@@ -214,45 +214,6 @@ export function daystarVoxels(small = false) {
   return { ...c.done(), size: FINE };
 }
 
-/** The throneguards' glaive: a broad white blade with a gold back, a sun cut through it, and a spear's point above. */
-export function dawnGlaiveVoxels() {
-  const c = dense(-40, 58, -12, 11, -66, 250);
-  boundGrip(c, -46, 134, 4.8, AZURE.cloth[1], AZURE.cloth[3], HOLY.goldLo, 2);
-  for (const [z0, z1] of [[-50, -45], [36, 40], [86, 90], [130, 142]]) ring4(c, z0, z1, 6.4, (z0 >> 1) & 7);
-  blockSpike(c, 0, 0, -50, 0, 0, -1, 14, 4, (x, y, z) => gold(x, y, z, 20));
-  // The blade: a crescent on the +x side, waisted at the haft.
-  const ZC = 176;
-  for (let z = 134; z < 222; z++) {
-    const t = (z - ZC) / 42;
-    const out = 46 * Math.sqrt(Math.max(0, 1 - t * t * 0.86)) + (t > 0 ? 6 * t : 0);
-    const inn = -7 + Math.max(0, Math.abs(t) - 0.5) * 34;
-    if (Math.abs(t) > 1.04) continue;
-    for (let x = Math.floor(inn); x < out; x++) {
-      const ed = out - x;
-      const h = ed < 3 ? 1 : ed < 7 ? 2 : ed < 14 ? 3 : 5;
-      const hole = Math.hypot(x - 17, z - ZC) < 8.5;
-      if (hole) continue;
-      const rim = Math.hypot(x - 17, z - ZC) < 11;
-      for (let y = -h; y < h; y++) c.set(x, y, z, ed < 2 ? 0xf6f8fc : ed < 5 ? HOLY.plate[0] : rim || x < inn + 2.5 || (ed > 14 && ed < 16) ? gold(x, y, z, 21) : marble(x, y, z, ed < 10 ? 1.04 : 0.94));
-    }
-  }
-  for (let z = ZC - 5; z < ZC + 5; z++) for (let x = 12; x < 22; x++) if (Math.abs(x + 0.5 - 17) + Math.abs(z + 0.5 - ZC) < 5.4) for (let y = -2; y < 2; y++) c.set(x, y, z, Math.abs(x + 0.5 - 17) + Math.abs(z + 0.5 - ZC) < 3 ? HOLY.glowCore : HOLY.glowHi, true);
-  for (let k = 9; k > 5; k--) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let y = -1; y < 1; y++) for (let q = -1; q < 1; q++) c.set(17 + a * k + (a ? 0 : q), y, ZC + b * k + (b ? 0 : q), goldLo(k, y, q, 22));
-  // The back: a hooked fluke of gold.
-  for (let k = 0; k <= 30; k++) {
-    const t = k / 30;
-    const r = 6 * (1 - t) + 0.8;
-    for (let z = -r; z < r; z++) for (let y = -Math.max(1, r * 0.5); y < Math.max(1, r * 0.5); y++) c.set(-5 - t * 26, y, ZC + 2 - t * t * 16 + z, t > 0.8 ? HOLY.goldHi : gold(k, y | 0, z | 0, 23));
-  }
-  // The spear's point.
-  for (let z = 140; z < 246; z++) {
-    const t = (z - 196) / 50;
-    const w = z < 196 ? 6 : 8.5 * (1 - t) ** 0.8 + 0.5;
-    for (let x = -Math.ceil(w); x < w; x++) for (let y = -Math.ceil(w * 0.55); y < w * 0.55; y++) if (Math.abs(x + 0.5) / w + Math.abs(y + 0.5) / (w * 0.6) < 1.15) c.set(x, y, z, z < 196 ? gold(x, y, z, 24) : Math.abs(x + 0.5) > w - 1.6 ? 0xf6f8fc : marble(x, y, z));
-  }
-  return { ...c.done(), size: FINE };
-}
-
 /* ------------------------------------------------------------------ Hellspire */
 
 const glassC = [0x15121c, 0x1c1826, 0x120f18, 0x242032, 0x0d0b12];

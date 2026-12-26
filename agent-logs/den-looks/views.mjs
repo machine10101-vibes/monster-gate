@@ -202,6 +202,12 @@ export default {
     throneLow: { at: [150, 54], cam: [[164, 13, 66], [148, 8, 22]] },
     gate: { at: [150, 324], turn: 0 },
   },
+  dawnthrone: {
+    ranks: { at: [50, 206], turn: 0 },
+    ranksLow: { at: [50, 218], cam: [[54, 5.5, 211], [49, 2.4, 193]] },
+    marshal: { at: [50, 94], turn: 0 },
+    marshalLow: { at: [50, 112], cam: [[55, 6, 97], [50, 2.6, 82]] },
+  },
   loomdeep: {
     arrive: { turn: 0, hud: true },
     top: { cam: [[165, 340, 216], [165, 0, 215]], open: true },

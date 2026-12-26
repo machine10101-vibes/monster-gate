@@ -846,7 +846,7 @@ export const MONSTERS = [
   },
   {
     id: 'holythroneguard', name: 'Holy Knight Throneguard', level: 34, temper: 'Righteous', style: 'Melee', habitat: 'The Throne of Dawnspire, the halls inside the white castle on tile 23, reached by the monster gate in its courtyard',
-    desc: 'A Holy Knight of the inner guard: white and gold plate over Dawnspire blue, a crest of blue horsehair, and a glaive with a sun cut through its blade. Throneguards stand in ranks down each hall and hold it together. They draw the glaive well back and bring it across. The ward out of a hall stays shut while any of its company stand.',
+    desc: 'A Holy Knight of the inner guard: white plate cut like feathers and edged with gold, a sun on the breast and another on the blue cape, and a tall crest of blue horsehair. The glaive has a sun burning in its blade, and it blazes as a blow gathers. Throneguards stand in ranks down each hall and hold it together. They bring the glaive round from far behind the shoulder, run a hunter through with its point, or heave it over and down. The ward out of a hall stays shut while any of its company stand.',
     lore: 'The knights on the walls are chosen for their arms. The Throneguard are chosen for having been offered something once, and having said no.',
   },
   {

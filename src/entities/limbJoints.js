@@ -209,7 +209,8 @@ const PIRATE_RIG = ['darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'blackrockkin
 /** Two hands on one haft: the fists hang on the hands themselves and turn with it, so no wrist is cut. */
 const HAFTED = ['springwinder', 'castlehalberd'];
 const ORC_RIG = ['orcscout', 'orcwarrior', 'orcwarlock'];
-const KNIGHT_RIG = [...THRONE_GUARDS, ...THRONE_LORDS];
+/** Those of the two thrones who have not been carved anew, each with joints of its own. */
+const KNIGHT_RIG = [...THRONE_GUARDS, ...THRONE_LORDS].filter((t) => !['holythroneguard'].includes(t));
 /** Their left hands hold something aimed: the wrist stays firm. */
 const AIMED = new Set(['darkdwarfbolt']);
 
