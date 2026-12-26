@@ -38,6 +38,8 @@ import { FORGED_WILDS } from './forgedWilds.js';
 import { FORGED_HAMMERS } from './forgedHammers.js';
 import { FORGED_MACES } from './forgedMaces.js';
 import { FORGED_DAGGERS } from './forgedDaggers.js';
+import { FISHING_GEAR } from './fishingGear.js';
+import { FORGED_TOOLS, pickaxe, plainPick } from './forgedTools.js';
 import { FORGED_METAL_DAGGERS } from './forgedDaggersMetal.js';
 import { FORGED_RARES } from './forgedRares.js';
 import { FORGED_PIT, fiendmaskShield } from './forgedPit.js';
@@ -68,7 +70,7 @@ import { eclipseHeartVoxels, oathStarVoxels } from './throneTrinkets.js';
 export const WEAPON_SIZE = 0.015;
 /** Pickaxes are drawn a little larger than their voxel sculpt (head, haft and grip alike), so they read in the hand. */
 export const PICK_SCALE = 1.2;
-const bigPick = (v) => ({ ...v, size: WEAPON_SIZE * PICK_SCALE });
+const bigPick = (v) => ({ ...v, size: v.size * PICK_SCALE });
 
 const J = (c, x, y, z, s = 0, a = 0.04) => jitter(c, a, hash3(x, y, z, s));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -611,189 +613,6 @@ function ironHammer() {
   return metalHammer(THEMES.iron);
 }
 
-function ironAxe() {
-  const T = THEMES.iron;
-  const c = ctx();
-  haft(c, T, -6, 70, 2, T.wood, 0);
-  wrapRod(c, T, -6, 18, 2.2);
-  ringAt(c, 18, 2.2, T.guard, 1);
-  rod(c, 52, 62, 3.2, (x, y, z) => J(T.dark, x, y, z, 37, 0.05));
-  for (let z = 50; z <= 76; z++) {
-    const t = (z - 50) / 26;
-    const ext = Math.round(4 + Math.sin(Math.min(1, t * 1.1) * Math.PI * 0.62) * 11);
-    const bev = z > 70 ? 1 : 2;
-    for (let y = -ext; y < ext; y++) {
-      const edgeCol = Math.abs(y + 0.5) > ext - 3;
-      for (let x = -1; x <= 0; x++) {
-        if (z > 58 && Math.abs(y + 0.5) < 3 && x === 0) continue;
-        c.set(x, y, z, edgeCol ? J(T.edge, x, y, z, 38, 0.02) : J(shade(T.blade, x < 0 ? 0.92 : 1.04), x, y, z, 39, 0.04));
-      }
-      void bev;
-    }
-  }
-  for (let z = 50; z <= 56; z++) for (let y = -3; y < 3; y++) c.set(-2, y, z, J(T.dark, y, z, 0, 40, 0.04));
-  return c.done();
-}
-
-function ironPick() {
-  const T = THEMES.iron;
-  const c = ctx();
-  haft(c, T, -6, 66, 2, T.wood, 0);
-  wrapRod(c, T, -6, 16, 2.2);
-  ringAt(c, 16, 2.2, T.guard, 1);
-  rod(c, 58, 66, 3.2, (x, y, z) => J(T.dark, x, y, z, 41, 0.05));
-  for (let y = -20; y < 20; y++) {
-    const a = Math.abs(y + 0.5) / 20;
-    const zc = 62 - Math.round(a * a * 9);
-    const th = Math.max(1, Math.round(3.4 * (1 - a * 0.85)));
-    for (let q = 0; q < th; q++) for (let x = -1; x <= 0; x++) c.set(x, y, zc + q - Math.floor(th / 2), a > 0.8 ? J(T.edge, y, q, 0, 42, 0.02) : J(shade(T.blade, x < 0 ? 0.92 : 1.04), x, y, q, 43, 0.04));
-  }
-  return c.done();
-}
-
-/**
- * A smithed hatchet in a metal's colours: a short ash haft with a leather grip and a metal butt cap, a socketed eye,
- * and a bearded head whose cutting edge flares downward. Higher metals add a band up the haft (Steel up), a riveted
- * cheek (Mithril up), a bright edge inlay (Titanium up) and a glowing seam (Rune and Dragonite).
- */
-function metalHatchet(T, rank = 0) {
-  const c = ctx();
-  haft(c, T, -6, 66, 2, T.wood, 0);
-  wrapRod(c, T, -6, 16, 2.2);
-  ringAt(c, 16, 2.3, T.guard, 1);
-  ringAt(c, -6, 2.4, T.guard, 1);
-  if (rank >= 2) ringAt(c, 36, 2.2, T.guard, 1);
-  // The eye the haft passes through.
-  rod(c, 51, 65, 3.4, (x, y, z) => (z === 51 || z === 64 ? J(T.guard, x, y, z, 44, 0.04) : J(T.dark, x, y, z, 41, 0.05)));
-  const glow = rank >= 7;
-  // The head runs out to one side (+y); toward the edge it flares and its beard drops well below the eye.
-  for (let y = 2; y <= 22; y++) {
-    const t = (y - 2) / 20;
-    const top = 62 + Math.round(t * 4);
-    const bottom = 54 - Math.round(Math.pow(t, 1.5) * 15);
-    for (let z = bottom; z <= top; z++) {
-      const edge = y >= 21;
-      for (let x = -1; x <= 0; x++) {
-        let col = edge ? J(T.edge, x, y, z, 38, 0.02) : J(shade(T.blade, x < 0 ? 0.9 : 1.05), x, y, z, 39, 0.04);
-        if (rank >= 5 && y === 20) col = J(T.edge, x, y, z, 45, 0.03);
-        const seam = glow && x === 0 && y >= 6 && y <= 17 && z === Math.round((bottom + top) / 2);
-        if (seam) col = T.glow;
-        c.set(x, y, z, col, seam);
-      }
-    }
-  }
-  // A short poll behind the eye balances the head.
-  for (let y = -5; y <= -2; y++) for (let z = 54; z <= 62; z++) for (let x = -1; x <= 0; x++) c.set(x, y, z, J(T.dark, x, y, z, 40, 0.04));
-  if (rank >= 3) {
-    for (const side of [-2, 1]) for (const [y, z] of [[5, 55], [5, 61], [11, 52], [11, 62]]) c.set(side, y, z, J(T.guard, y, z, side, 46, 0.03));
-  }
-  return c.done();
-}
-
-/**
- * A smithed pickaxe in a metal's colours: an ash haft with a leather grip and metal bands, a socketed collar, and a
- * curved head with a long spike on one side and a flat chisel on the other. The higher metals grow more: Mithril up
- * gets a riveted cheek plate, Titanium up an edge inlay, and Rune and Dragonite a glowing seam down the head.
- */
-function metalPick(T, rank = 0) {
-  const c = ctx();
-  haft(c, T, -8, 66, 2, T.wood, 0);
-  wrapRod(c, T, -8, 18, 2.2);
-  ringAt(c, 18, 2.3, T.guard, 1);
-  ringAt(c, -8, 2.4, T.guard, 1);
-  if (rank >= 2) ringAt(c, 40, 2.2, T.guard, 1);
-  // The collar the head sits in.
-  rod(c, 56, 68, 3.4, (x, y, z) => (z === 56 || z === 67 ? J(T.guard, x, y, z, 44, 0.04) : J(T.dark, x, y, z, 41, 0.05)));
-  const glow = rank >= 7;
-  for (let y = -22; y < 22; y++) {
-    const spike = y >= 0;
-    const a = Math.abs(y + 0.5) / 22;
-    const zc = 62 - Math.round(a * a * (spike ? 11 : 6));
-    // Spike side tapers to a point; chisel side stays broad and ends flat.
-    const th = spike ? Math.max(1, Math.round(4.2 * (1 - a * 0.9))) : Math.max(2, Math.round(4.2 * (1 - a * 0.35)));
-    const wide = spike ? (a > 0.6 ? 0 : 1) : 1;
-    for (let q = 0; q < th; q++) {
-      for (let x = -1 - wide; x <= wide; x++) {
-        const tip = a > 0.86;
-        let col = tip ? J(T.edge, y, q, x, 42, 0.02) : J(shade(T.blade, x < 0 ? 0.9 : 1.06), x, y, q, 43, 0.04);
-        if (rank >= 5 && q === 0 && !tip) col = J(T.edge, x, y, q, 45, 0.03);
-        if (glow && x === 0 && q === Math.floor(th / 2) && a < 0.8) col = T.glow;
-        c.set(x, y, zc + q - Math.floor(th / 2), col, glow && x === 0 && q === Math.floor(th / 2) && a < 0.8);
-      }
-    }
-  }
-  if (rank >= 3) {
-    // Riveted cheek plates either side of the collar.
-    for (const side of [-3, 2]) for (let y = -4; y <= 4; y++) for (let z = 58; z <= 66; z++) {
-      const rivet = (y === -3 || y === 3) && (z === 59 || z === 65);
-      c.set(side, y, z, rivet ? J(T.guardHi, side, y, z, 46, 0.03) : J(T.guard, side, y, z, 47, 0.05));
-    }
-  }
-  return c.done();
-}
-
-function fishingPole() {
-  const T = THEMES.iron;
-  const c = ctx();
-  rod(c, -10, 20, 2.4, (x, y, z) => J(z % 6 < 3 ? 0xc79a62 : 0xb58852, x, y, z, 50, 0.05));
-  wrapRod(c, T, 21, 30, 2.3, 0xd23a3a, 0x8f2323);
-  ringAt(c, 20, 2.4, T.guard, 2);
-  ball(c, 3.4, 0, 14, 3.4, (x, y, z, d) => (d > 0.78 ? J(0x4a4e58, x, y, z, 51, 0.05) : J(0xb8bcc6, x, y, z, 52, 0.05)), false, 0.6, 1);
-  for (let z = 12; z <= 17; z++) c.set(2, -2, z, 0x4a4e58);
-  c.set(5, 0, 14, 0x2f3238);
-  c.set(6, 0, 14, 0xc9a24a);
-  for (let z = 30; z <= 128; z++) {
-    const t = (z - 30) / 98;
-    const r = Math.max(0.9, 2.1 * (1 - t * 0.7));
-    const bend = Math.round(t * t * 5);
-    for (let y = -2; y < 2; y++) for (let x = -2; x < 2; x++) {
-      if (Math.hypot(x + 0.5, y + 0.5) > r) continue;
-      c.set(x, y + bend, z, J(z % 14 < 7 ? 0xd9b177 : 0xc9a066, x, y, z, 53, 0.04));
-    }
-    if (z % 20 === 8 && z < 120) {
-      const gy = Math.round(t * t * 5) + 2;
-      c.set(0, gy, z, 0xc9ccd4);
-      c.set(-1, gy, z, 0xc9ccd4);
-      c.set(0, gy + 1, z, 0xc9ccd4);
-    }
-  }
-  c.set(0, 5 + 1, 129, 0xffffff);
-  c.set(-1, 5 + 1, 129, 0xc9ccd4);
-  ball(c, 0, 0, -12, 2.6, (x, y, z) => J(0x6b4325, x, y, z, 54, 0.06));
-  return c.done();
-}
-
-function fishingNet() {
-  const T = THEMES.iron;
-  const c = ctx();
-  haft(c, T, -10, 64, 2.2, 0x8a5a30, 0);
-  wrapRod(c, T, 8, 24, 2.4, 0x6b4a2c, 0x4a3220);
-  ringAt(c, 52, 2.3, T.guard, 3);
-  const cz = 82;
-  const R = 17;
-  for (let a = 0; a < 140; a++) {
-    const ang = (a / 140) * Math.PI * 2;
-    const x = Math.cos(ang) * R;
-    const z = cz + Math.sin(ang) * R;
-    for (let dy = 0; dy <= 1; dy++) c.set(Math.round(x), dy, Math.round(z), J(0xb58852, a, dy, 0, 55, 0.05));
-  }
-  for (let t = 0; t < 14; t++) c.set(0, 0, 64 + t, J(0x8a5a30, t, 0, 0, 56, 0.05));
-  for (let y = 0; y > -15; y--) {
-    const rr = R * Math.sqrt(Math.max(0, 1 - (y / -15) ** 2)) ;
-    for (let x = -R; x <= R; x++)
-      for (let z = -R; z <= R; z++) {
-        const d = Math.hypot(x + 0.5, z + 0.5);
-        if (d > rr || d < rr - 1.2) continue;
-        const lat = ((x + z + y * 3) & 3) === 0 || ((x - z + y * 3) & 3) === 0;
-        if (!lat) continue;
-        c.set(x, y - 1, cz + z, J(0xe6d9b0, x, y, z, 57, 0.05));
-      }
-  }
-  c.set(3, -6, cz + 2, 0xff7a4a);
-  c.set(2, -6, cz + 2, 0xff9a6a);
-  return c.done();
-}
-
 function scythe(T = THEMES.dark, o = {}) {
   const c = ctx();
   haft(c, T, -14, 88, 2, T.wrapLo, 0);
@@ -1185,109 +1004,6 @@ function crossbow(T, style, after = null) {
   return model;
 }
 
-function carvingKnife() {
-  const c = ctx();
-  for (let z = 0; z < 14; z++)
-    for (let x = -2; x <= 1; x++)
-      for (let y = -2; y <= 1; y++) c.set(x, y, z, z < 2 ? 0x3c444c : 0x6a4328);
-  for (let x = -4; x <= 3; x++) for (let y = -1; y <= 0; y++) c.set(x, y, 14, 0x9aa3ab);
-  for (let z = 15; z < 36; z++) {
-    const w = z > 30 ? 0 : 1;
-    for (let x = -w; x <= w; x++) c.set(x, 0, z, z > 28 ? 0xffffff : 0xd5dde4);
-    if (z < 32) c.set(0, -1, z, 0x8d969e);
-  }
-  return c.done();
-}
-
-/** Sheep shears: a sprung steel bow in the fist and two long blades lying one over the other, a little open. */
-function sheepShears() {
-  const c = ctx();
-  // The spring: one band of steel bent round at the heel.
-  for (let a = 0; a <= 24; a++) {
-    const t = Math.PI * (0.5 + (a / 24));
-    const x = Math.round(Math.sin(t + Math.PI / 2) * 5);
-    const z = Math.round(-4 + Math.cos(t + Math.PI / 2) * -5);
-    for (let y = -1; y <= 1; y++) c.set(a % 2 ? x : Math.max(-5, Math.min(5, x)), y, Math.min(0, z), 0x7d858e);
-  }
-  // Two arms wrapped in leather where the hand squeezes.
-  for (let z = -3; z < 15; z++) {
-    const spread = 5 - Math.round(Math.max(0, z) * 0.16);
-    for (const s of [-1, 1]) for (let y = -1; y <= 1; y++) for (let k = 0; k < 2; k++) c.set(s * (spread - k), y, z, z >= 1 && z < 12 ? (z % 3 ? 0x8a4a34 : 0x6a3426) : 0x9aa2ab);
-  }
-  // The blades: broad at the root, ground to a point, one above the other.
-  for (let z = 15; z < 40; z++) {
-    const u = (z - 15) / 25;
-    const wide = Math.max(1, Math.round(5 * (1 - u * u)));
-    const open = Math.round(3 * (1 - u) + 1);
-    for (const s of [-1, 1]) for (let k = 0; k < wide; k++) {
-      const x = s * (open - k);
-      c.set(x, s > 0 ? 0 : -1, z, k === wide - 1 ? 0xffffff : k === 0 ? 0x8f98a2 : 0xcfd7de);
-    }
-  }
-  return c.done();
-}
-
-function tinderbox() {
-  const c = ctx();
-  for (let z = 0; z < 12; z++)
-    for (let x = -4; x <= 3; x++)
-      for (let y = -3; y <= 2; y++) {
-        const shell = x === -4 || x === 3 || y === -3 || y === 2 || z === 0 || z === 11;
-        const lid = y >= 1;
-        c.set(x, y, z, shell ? (lid ? 0xb7bcc4 : 0x8d939c) : lid ? 0xd23a32 : 0x6a4030);
-      }
-  for (let z = 4; z <= 8; z++) c.set(-1, 3, z, 0x2c3038);
-  c.set(0, 3, 6, 0xe8e4dc);
-  c.set(1, 3, 7, 0xffe08a);
-  return c.done();
-}
-
-
-function largeFishingNet() {
-  const c = ctx();
-  haft(c, THEMES.iron, -12, 76, 2.7, 0x765036, 0);
-  const cz = 95, R = 24;
-  for (let a = 0; a < 180; a++) {
-    const ang = a * Math.PI * 2 / 180;
-    c.set(Math.round(Math.cos(ang) * R), 0, cz + Math.round(Math.sin(ang) * R), 0xaab7b5);
-  }
-  for (let y = -1; y >= -24; y--) {
-    const r = Math.round(R * Math.sqrt(Math.max(0, 1 - (y / 25) ** 2)));
-    for (let x = -r; x <= r; x += 4) for (let z = -r; z <= r; z += 4)
-      if (x * x + z * z <= r * r) c.set(x, y, cz + z, 0x9ec5be);
-  }
-  return c.done();
-}
-
-function fishingPot(crab = false) {
-  const c = ctx();
-  const width = crab ? 19 : 15, height = crab ? 20 : 17;
-  for (let z = -width; z <= width; z += 2) for (let x = -width; x <= width; x += 2) {
-    const edge = Math.abs(x) === width || Math.abs(z) === width;
-    if (edge) for (let y = 0; y <= height; y += 2) c.set(x, y, z, y % 6 ? 0x78543b : 0x9a7450);
-    if (Math.abs(x) <= width - 5 && Math.abs(z) <= width - 5) c.set(x, 0, z, 0x6c5038);
-    if (edge) c.set(x, height, z, 0x9a7450);
-  }
-  for (let y = height; y <= height + 6; y++) for (const x of [-3, 3]) c.set(x, y, 0, 0x697984);
-  return c.done();
-}
-
-function heavyFishingReel(ocean = false) {
-  const c = ctx(), length = ocean ? 130 : 112;
-  rod(c, -16, length, ocean ? 3.8 : 3.1, (x, y, z) => J(
-    z < 24 ? 0x67462d : ocean ? 0x587d8a : 0x9c854e, x, y, z, 170, 0.04));
-  wrapRod(c, THEMES.iron, -10, 20, 3.5, 0x303a46, 0x5e636c);
-  for (let a = 0; a < 48; a++) {
-    const angle = a * Math.PI / 24;
-    for (const x of [3, 8]) c.set(x, Math.round(Math.sin(angle) * 7),
-      18 + Math.round(Math.cos(angle) * 7), ocean ? 0xc8d4dc : 0xc5a677);
-  }
-  for (let z = 19; z < 55; z += 8) ringAt(c, z, 3.5, 0xc8d4dc, 1);
-  for (let z = 55; z < length; z += 13) c.set(0, 4, z, 0xd6dde2);
-  c.set(0, 3, length + 1, 0xe8eff2);
-  return c.done();
-}
-
 /* ------------------------------ registry ---------------------------- */
 
 const KIT = { ctx, rod, ball, orb, ringAt, wrapRod, haft, pathRod, spike, blade, leaf, crossguard, pommelAt, sword, scythe, bow, crossbow, spearShaft: spear, WEAPON_SIZE, THEMES };
@@ -1296,28 +1012,16 @@ const BUILDERS = {
   ...SWORDS,
   ...jungleWeapons(KIT),
   ...BOWS,
-  axe: ironAxe,
-  knife: carvingKnife,
   ...Object.fromEntries(METALS.flatMap((m) => {
     const T = THEMES[m.id] || THEMES.iron;
     return [
       [`${m.id}greatsword`, () => metalGreatsword(KIT, m)],
       [`${m.id}hammer`, () => forgedMaul(KIT, m)],
-      [`${m.id}pickaxe`, () => bigPick(metalPick(T, m.rank))],
-      [`${m.id}hatchet`, () => metalHatchet(T, m.rank)],
+      [`${m.id}pickaxe`, () => bigPick(pickaxe(m.id))],
     ];
   })),
   ...FORGED_METALS,
-  pick: () => bigPick(ironPick()),
-  fishrod: fishingPole,
-  fishnet: fishingNet,
-  large_net: largeFishingNet,
-  lobster_pot: () => fishingPot(false),
-  crab_pot: () => fishingPot(true),
-  large_reel: () => heavyFishingReel(false),
-  ocean_reel: () => heavyFishingReel(true),
-  tinder: tinderbox,
-  shears: sheepShears,
+  pick: () => bigPick(plainPick()),
   hammer: ironHammer,
   tome: fieldTome,
   crossbow: () => crossbow(THEMES.iron, 'iron'),
@@ -1378,6 +1082,8 @@ const BUILDERS = {
   ...FORGED_MACES,
   ...FORGED_DAGGERS,
   ...FORGED_METAL_DAGGERS,
+  ...FORGED_TOOLS,
+  ...FISHING_GEAR,
   ...FORGED_RARES,
   // The Hellmaw's and the Tomb of Riddles' forged gear and what their bosses drop whole.
   ...FORGED_PIT,

@@ -387,9 +387,23 @@ export function headVoxels(metal) {
 /* Finished arrow                                                      */
 /* ------------------------------------------------------------------ */
 
-const ARROW_WOOD = { lo: 0xa87a42, mid: 0xc9995a, hi: 0xe2bd84 };
 const COCK = 0xd8361e;
 const HEN = 0xf6eedb;
+/**
+ * How each metal's arrow is dressed: the wood of its shaft, the bars across its hen feathers, the thread it is bound
+ * with, and the painted cresting, bands of [colour, width]. The cock feather is red on every one of them.
+ */
+const DRESS = {
+  copper: { wood: [0xa87a42, 0xc9995a, 0xe2bd84], bar: 0xb39a78, thread: [0xf0e2c0, 0xa3875c], crest: [[COCK, 4], [0x24160c, 1], [0xe8b23a, 4], [0x24160c, 1], [COCK, 4]] },
+  iron: { wood: [0x9a7244, 0xbc915a, 0xd8b480], bar: 0x7c7468, thread: [0xe4dcc8, 0x7c7060], crest: [[0x4c545e, 4], [0xd8dee4, 1], [0x4c545e, 2], [0xd8dee4, 1], [0x4c545e, 4]] },
+  steel: { wood: [0x6c4a2c, 0x8a6440, 0xac8458], bar: 0x6d8096, thread: [0xdfe6ee, 0x6a7c90], crest: [[0x33465c, 3], [0xe2edf8, 1], [0x9c2a32, 5], [0xe2edf8, 1], [0x33465c, 3]] },
+  mithril: { wood: [0xc4a478, 0xdcc094, 0xf0dcb8], bar: 0x86b6e4, thread: [0xf2faff, 0x6a9cd0], crest: [[0x2e5c96, 2], [0xf2faff, 1], [0x86b6e4, 6], [0xf2faff, 1], [0x2e5c96, 2]] },
+  adamite: { wood: [0x5a4028, 0x785838, 0x9a784e], bar: 0x4e9c62, thread: [0xd8ecd4, 0x4e8a5a], crest: [[0x164826, 4], [0x5cb870, 2], [0x164826, 2], [0x5cb870, 2], [0x164826, 4]] },
+  titanium: { wood: [0x2e343c, 0x424a54, 0x606a76], bar: 0x5c6a7a, thread: [0xffffff, 0x8a96a4], crest: [[0xe4ebf2, 3], [0x2c9cf4, 1], [0x2b343e, 5], [0x2c9cf4, 1], [0xe4ebf2, 3]] },
+  platinum: { wood: [0xc8b088, 0xe0cca6, 0xf4e6c8], bar: 0xd8b04a, thread: [0xffe9a8, 0xb8892e], crest: [[0xffdc84, 2], [0x2a5cae, 4], [0xffdc84, 2], [0x2a5cae, 4], [0xffdc84, 2]] },
+  rune: { wood: [0x3e2c44, 0x583f60, 0x7a5c82], bar: 0x8a6ce0, thread: [0xdccfff, 0x6a48c8], crest: [[0x3c2676, 3], [0x12ccff, 1, 1], [0x6a48c8, 6], [0x12ccff, 1, 1], [0x3c2676, 3]] },
+  dragonite: { wood: [0x2c1814, 0x44261e, 0x6a3c2c], bar: 0x8a2a1c, thread: [0xffc85a, 0xa8401c], crest: [[0x2e0906, 3], [0xff8a24, 1, 1], [0xa82a1c, 6], [0xff8a24, 1, 1], [0x2e0906, 3]] },
+};
 
 /**
  * A finished arrow of one metal: a slim grained shaft, a horn nock, three barred vanes (the red cock feather
@@ -397,42 +411,48 @@ const HEN = 0xf6eedb;
  * metal's own arrowhead with a sinew binding behind it.
  */
 export function arrowVoxels(metal) {
-  const L = 164;
-  const M = new VoxelModel(L + 4, 29, 24);
-  const cy = 14;
-  const cz = 12;
-  const r = 2.35;
-  const headAt = L - 41;
-  const res = 1.28;
-  // The cross-section is walked once per step along the arrow: shaft, then anything raised on it.
-  const vane0 = 9;
-  const vane1 = 48;
+  const L = 256;
+  const M = new VoxelModel(L + 4, 45, 36);
+  const cy = 22;
+  const cz = 18;
+  const r = 3.55;
+  const res = 2;
+  const headAt = L - HEAD.tip * res;
+  const look = DRESS[metal.id] || DRESS.iron;
+  const [woodLo, woodMid, woodHi] = look.wood;
+  const vane0 = 14;
+  const vane1 = 76;
+  const crest0 = 88;
+  const crest = look.crest.flatMap(([c, w, glow]) => Array.from({ length: Math.round(w * 1.5) }, () => [c, glow]));
   // A parabolic cut: steep at the nock end, a long low run forward.
   const cut = (x) => {
     const t = (x - vane0) / (vane1 - vane0);
-    return t < 0 || t > 1 ? 0 : 9.4 * smoothstep(0, 0.2, t) * (1 - t ** 1.7) ** 0.8;
+    return t < 0 || t > 1 ? 0 : 14.6 * smoothstep(0, 0.2, t) * (1 - t ** 1.7) ** 0.8;
   };
-  for (let x = 1; x < headAt + 4; x++) {
-    const nock = x < 7;
-    const bound = (x >= 7 && x < 10) || (x >= vane1 - 1 && x < vane1 + 4) || (x >= headAt - 5 && x < headAt);
-    const ring = x >= 55 && x < 66 ? [COCK, COCK, COCK, 0x24160c, 0xe8b23a, 0xe8b23a, 0xe8b23a, 0x24160c, COCK, COCK, COCK][x - 55] : null;
+  // The cross-section is walked once per step along the arrow: shaft, then anything raised on it.
+  for (let x = 1; x < headAt + 6; x++) {
+    const nock = x < 11;
+    const bound = (x >= 11 && x < 16) || (x >= vane1 - 2 && x < vane1 + 6) || (x >= headAt - 9 && x < headAt);
+    const ring = crest[x - crest0] || null;
+    const lip = ring && (x === crest0 || x === crest0 + crest.length - 1);
     for (let y = 0; y < M.sy; y++)
       for (let z = 0; z < M.sz; z++) {
         const dy = y + 0.5 - cy;
         const dz = z + 0.5 - cz;
         const d = Math.hypot(dy, dz);
-        const lit = 0.9 + 0.2 * Math.max(-1, Math.min(1, dy / r));
-        if (d <= r + (nock || bound ? 0.6 : ring ? 0.35 : 0)) {
-          if (x < 5 && Math.abs(dz) < 1.05) continue;
+        const lit = 0.94 + 0.12 * Math.max(-1, Math.min(1, dy / r));
+        if (d <= r + (nock ? 0.9 : bound ? (x % 2 ? 0.95 : 0.55) : ring ? (lip ? 0.3 : 0.6) : 0)) {
+          if (x < 8 && Math.abs(dz) < 1.5) continue;
           let c;
-          if (nock) c = x < 6 ? mix(0x2a2a30, 0x6a625a, dy > 0 ? 0.4 : 0.1) : 0xd9c9a4;
-          else if (bound) c = tone(x % 2 ? 0xf0e2c0 : 0xa3875c, lit);
-          else if (ring !== null) c = tone(ring, lit);
+          if (nock) c = x < 9 ? mix(0x2a2a30, 0x6a625a, dy > 0 ? 0.4 : 0.1) : 0xd9c9a4;
+          else if (bound) c = tone(look.thread[(x + Math.round((Math.atan2(dy, dz) / Math.PI) * 1.4 + 2)) & 1], lit);
+          else if (ring) c = ring[1] ? ring[0] : tone(ring[0], lit);
           else {
-            const grain = hash3(Math.floor(x / 11), Math.floor((Math.atan2(dy, dz) + Math.PI) * 1.6), 0, 81);
-            c = tone(grain > 0.78 ? ARROW_WOOD.lo : dy > 0.8 ? ARROW_WOOD.hi : ARROW_WOOD.mid, lit);
+            const a = Math.atan2(dy, dz) + Math.PI;
+            const grain = hash3(Math.floor((x + Math.floor(a * 2.2) * 9) / 17), Math.floor(a * 2.2), 0, 81);
+            c = tone(grain > 0.76 ? woodLo : grain > 0.42 ? woodMid : woodHi, lit);
           }
-          M.set(x, y, z, c);
+          M.set(x, y, z, c, !!ring?.[1]);
           continue;
         }
         for (let i = 0; i < 3; i++) {
@@ -443,17 +463,19 @@ export function arrowVoxels(metal) {
           // Barbs lean back toward the nock, so the vane at `out` belongs to the barb rooted a little ahead of it.
           const b = x + out * 0.8;
           const h = cut(x) + r;
-          if (out > h || off > (i ? 0.72 : 0.6)) continue;
-          if (out > h * 0.55 && (Math.floor(b) === 24 + i * 5 || Math.floor(b) === 38 - i * 3)) continue;
+          // The quill lies along the shaft, thicker than the vane that stands on it.
+          const quill = out < r + 1.4;
+          if (out > h || off > (quill ? 1.3 : i ? 0.86 : 0.75)) continue;
+          if (out > h * 0.5 && (Math.floor(b) === 37 + i * 8 || Math.floor(b) === 60 - i * 5)) continue;
           const groove = Math.floor(b) % 3 === 0;
-          const wave = frac(b / 12);
-          const base = i ? mix(HEN, 0xb39a78, wave > 0.55 ? 0.6 : 0) : mix(COCK, 0x7a1410, wave > 0.55 ? 0.6 : 0);
-          M.set(x, y, z, tone(out > h - 1.1 ? mix(base, 0xffffff, 0.25) : base, (groove ? 0.84 : 1) * (i ? 0.98 : 1.04)));
+          const wave = frac(b / 19);
+          const base = quill ? (i ? 0xead6a8 : 0xc8705a) : i ? mix(HEN, look.bar, wave > 0.55 ? 0.72 : 0) : mix(COCK, 0x7a1410, wave > 0.55 ? 0.6 : 0);
+          M.set(x, y, z, tone(out > h - 1.4 ? mix(base, 0xffffff, 0.25) : base, (groove && !quill ? 0.84 : 1) * (i ? 0.98 : 1.04)));
           break;
         }
       }
   }
-  forgeHead(M, headAt, cy, cz, res, metal, false);
-  trimLoose(M, 80, cy, cz);
-  return [M, 0.0101, L / 2, cy, cz];
+  forgeHead(M, headAt, cy, cz, res, metal);
+  trimLoose(M, 124, cy, cz);
+  return [M, 0.00647, L / 2, cy, cz, headAt];
 }
