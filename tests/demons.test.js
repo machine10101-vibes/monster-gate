@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FAMILY_BY_TYPE } from '../src/entities/mobFamilies.js';
 import { TYPES, DEFS, FX, DEMON_KIND, think, animate, clawSide, hangChain, busy, holdsWarn } from '../src/entities/demonAI.js';
-import { buildLesserDemon, buildGreaterDemon, DEMON, DEMON_LEG, DEMON_UNIT, CHAIN_SEG, CHAIN_SEGS, GREATER_DEMON_SCALE } from '../src/entities/demonModel.js';
+import { buildGreaterDemon, DEMON, DEMON_LEG, DEMON_UNIT, CHAIN_SEG, CHAIN_SEGS, GREATER_DEMON_SCALE } from '../src/entities/demonModel.js';
 import { chainEnd } from '../src/entities/beastMove.js';
 import { serverAnimState } from '../src/entities/serverAnim.js';
 import { buildMaterialModel } from '../src/entities/gearModels.js';
@@ -99,8 +99,9 @@ test('demon parts exist with models and the flat merchant price', () => {
   }
 });
 
-test('the models are rigged as a body with two jointed arms and legs, a jaw, and a five-length chain on each wrist', () => {
-  for (const [build, which] of [[buildLesserDemon, 'lesser'], [buildGreaterDemon, 'greater']]) {
+// The Lesser Demon's own body and ways are in tests/lesser-demon-model.test.js.
+test('the Greater is rigged as a body with two jointed arms and legs, a jaw, and a five-length chain on each wrist', () => {
+  for (const [build, which] of [[buildGreaterDemon, 'greater']]) {
     const d = build();
     for (const k of ['body', 'chest', 'head', 'jaw']) assert.ok(d.parts[k], k);
     assert.equal(d.parts.cloth.length, 2);
@@ -119,9 +120,8 @@ test('the models are rigged as a body with two jointed arms and legs, a jaw, and
     // Every spawn shares the one sculpt.
     assert.equal(build().tris, d.tris);
   }
-  assert.ok(buildGreaterDemon().tris > buildLesserDemon().tris, 'the Greater carries horns, spurs and thicker chain');
-  // The skin is red: more red than green and blue together, in every tone of both.
-  for (const P of [DEMON.lesser, DEMON.greater]) for (const c of P.skin) assert.ok((c >> 16) > ((c >> 8) & 255) + (c & 255), c.toString(16));
+  // The skin is red: more red than green and blue together, in every tone.
+  for (const c of DEMON.greater.skin) assert.ok((c >> 16) > ((c >> 8) & 255) + (c & 255), c.toString(16));
   assert.ok(Math.abs(chainEnd(DEMON_LEG, [0, 0, 0])[0]) < 1e-9, 'the sole is on the ground');
   // The chain is longer than the wrist is high, so some of it always drags.
   assert.ok(CHAIN_SEG * CHAIN_SEGS > 29.6 + 6);
@@ -170,8 +170,8 @@ function chainHeights(m, arm) {
   return out;
 }
 
-test('the chains hang from the wrists and drag on the ground, standing and walking, on both demons', () => {
-  for (const type of BOTH) {
+test('the chains hang from the wrists and drag on the ground, standing and walking', () => {
+  for (const type of ['greaterdemon']) {
     const { m } = demon(type, { serverAuthoritative: true, stateN: 4 });
     for (const [state, spd] of [['idle', 0], ['wander', 1.2], ['chase', DEFS[type].speed]]) {
       m.state = state;
@@ -191,7 +191,7 @@ test('the chains hang from the wrists and drag on the ground, standing and walki
 });
 
 test('a chain lifts off the ground link by link as the wrist rises', () => {
-  const { m } = demon('lesserdemon');
+  const { m } = demon('greaterdemon');
   const arm = m.model.parts.arms[0];
   run(m, 1);
   const low = [...m._chain[1]];
@@ -213,32 +213,6 @@ test('driven by World 1 the Lesser Demon rakes with alternating hands, the same 
   assert.equal(clawSide({ ...s, stateN: 44, state: 'clawwind' }), -first);
   assert.equal(clawSide({ ...s, stateN: 48, state: 'clawwind' }), first);
   assert.equal(clawSide({ clawN: 1, state: 'clawwind' }), -clawSide({ clawN: 2, state: 'clawwind' }));
-
-  const { m, calls } = demon('lesserdemon', { serverAuthoritative: true, stateN: 6 });
-  run(m, 0.5);
-  m.state = 'chase';
-  m.stateN = 7;
-  run(m, 0.2, { spd: 3.6 });
-  assert.ok(calls.tones > 0, 'it shrieks as it starts after a hunter');
-  m.state = serverAnimState('lesserdemon', 'windup');
-  m.stateN = 8;
-  assert.ok(busy(m) && holdsWarn(m));
-  run(m, 0.45);
-  const side = clawSide(m);
-  const [strikeArm, otherArm] = side > 0 ? m.model.parts.arms : [...m.model.parts.arms].reverse();
-  assert.ok(strikeArm.up.rotation.x < -1.8, `the striking hand is drawn back over the shoulder (${strikeArm.up.rotation.x})`);
-  assert.ok(otherArm.up.rotation.x > strikeArm.up.rotation.x + 1, 'the other hand stays low');
-  assert.ok(m.model.mat.emissive.r > 0.1, 'its skin burns as a warning');
-  m.state = serverAnimState('lesserdemon', 'attack');
-  m.stateN = 9;
-  assert.equal(clawSide(m), side);
-  run(m, 0.3);
-  assert.ok(strikeArm.up.rotation.x > -0.9, `the hand has come down (${strikeArm.up.rotation.x})`);
-  assert.equal(calls.dust, 1, 'one blow, one scuff of ash');
-  m.state = 'recover';
-  m.stateN = 10;
-  run(m, 1.2);
-  assert.ok(Math.abs(m.model.parts.chest.rotation.y) < 0.05, 'squared up again');
 });
 
 test('driven by World 1 the Greater Demon lifts both arms and smites the ground once', () => {

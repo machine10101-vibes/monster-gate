@@ -80,6 +80,23 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 - Off the knights' list in `limbJoints.js`. Nothing in the game uses the old Demon Knight's body now but the throne guards' parts.
 - Tests: `keep-warden-model` (new, 4 tests); he walks in `monster-steps`, and is in `monster-same-view` and `weapon-grips`.
 
+## 25. Lesser Demon
+
+- Body: `src/entities/lesserDemonForm.js`, 33,964 triangles (59,620 before). Starved and long-armed: red hide over its ribs,
+  burnt to soot at the hands, the shins and the end of the tail with embers in the cracks, a mark burnt into its breast, bone
+  spurs down its spine, ridged horns swept back with the right one broken off, a torn ear, an iron ring in the other, two long
+  fangs, hocked legs on three clawed toes, a barbed tail, a rag of sacking. Its shackles are riveted, with hot runes in them.
+- Movement: `src/entities/lesserDemon.js`. Bent over on its toes about its business, bent right down at a run. World 1 picks
+  one of three blows, from either hand by turns: a rake down over the shoulder, both hands across, or the chain swung round its
+  head and brought down. It shrieks with its arms wide as it catches sight of a hunter. Left alone it sniffs the smoke,
+  wrenches at a shackle, or hones its claws on the rock. The fire in it breathes, flares as it draws back and goes out in death.
+- Its chains are real ones: `src/entities/chainHang.js` hangs each from its shackle as a run of points that fall, swing, lie on
+  the ground and are dragged. The shackles slip toward the elbow with an arm up. The Greater Demon can have the same.
+- Death: flung back, its legs fold, it goes over on its side and curls up, and burns away.
+- The Greater Demon still has the old body until its turn; `demonAI.js` sends each to its own. The bestiary's words follow.
+- Tests: `lesser-demon-model` (new, 8 tests); it walks in `monster-steps` and is in `monster-same-view`; the old rig's tests in
+  `demons` now hold the Greater alone.
+
 ## Checks
 
 - 2026-12-26 00:37, after 21: `snow-yeti-model`, `monster-steps`, `monster-same-view`, `monster-blows`, `limb-joints`,
@@ -92,6 +109,8 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 - 2026-12-26 01:26, after 24: `keep-warden-model`, `weapon-grips`, `monster-same-view`, `limb-joints`, `holy-knight-model`,
   `demon-knight-model`, `monster-steps`, `monster-blows`, `server-anim`, `monster-dice`, `mg-slice`, `mg-sys`, `throne-halls`,
   `daggers`, `rare-procs`, `pirate-cove`: 340 pass, 0 fail.
+- 2026-12-26 01:47, after 25: `lesser-demon-model`, `demons`: 18 pass, 0 fail; all `monster-*`, `server-anim`, `catalog*`,
+  `snow-yeti-model`, `strike*`, `blow*`, `admin-content`, `material-models`: 287 pass, 0 fail.
 
 ## Failures and retries
 
@@ -121,7 +140,14 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
   on a shoulder cap that had already come off it; and nothing kept the hammer up in the kneel. Retry: the habit's hammer tipped
   forward, a half measured anew by its carving when something comes off it, its arm folded in, and the hammer kept off the
   ground. Outcome: all pass. (The test world's ground is at 0.1 m, so its heights are now measured from there.)
+- 2026-12-26 01:40, Lesser Demon, iteration 1. Films, then its new tests. What was wrong: at a run its chains swung up past its
+  shoulders; dead, it lay propped 0.35 m up on one hand; its hand stopped 0.35 m short of the shackle it wrenches at. Root causes: the
+  links did not rub on each other, so a swing never died down; the arm it falls on pointed into the ground; the grip was
+  guessed. Retry: friction from link to link and a smaller swing of the arms; the arm laid along the ground; a search for the
+  arm's angles (0.02 m off now). Exact test errors: "chase 1.5: its end drags: 144 of 240", "its skin burns as a warning", "gone: 1".
+  Root cause: the tests asked for the wrong things (at speed the end trails in the air, the glow is stored in linear light, and
+  a body with loot on it stays). Retry: the tests put right. Outcome: all pass.
 
 ## Release
 
-Not released yet: six more to go.
+Not released yet: five more to go.
