@@ -56,6 +56,11 @@ light. Passes 1-3 (plants, rocks, ground and water) are in earlier entries of th
 - 2026-12-26, stage 6b (Falenstine and the town pieces): build pass, smoke pass, 982 tests pass, 0 fail in the 105 files
   that touch them, on the exact tree committed. Town, castle, castle rooms, market, stable and board looked over in the
   running game.
+- 2026-12-26, whole suite on the frozen commit `b98f8dbd`: 3,954 tests pass, 0 fail, 0 skipped.
+- 2026-12-26, browser core loop on the same commit: move, attack, evade, a quest given and moved on, a town talked in, two
+  dens walked into; no page errors.
+- 2026-12-26, stage 7 (shores, cliff lips, lines between grounds): build pass, smoke pass, 513 tests pass, 0 fail in the
+  63 files that touch the ground and coast, on the exact tree committed. Beaches of both continents looked over.
 
 ## Failures
 
@@ -97,6 +102,13 @@ light. Passes 1-3 (plants, rocks, ground and water) are in earlier entries of th
   stones stood in front of the window glass, and daylight showed between roof tiles. Root cause: a stone's depth varied
   past the depth of the glass; nothing lay under the tiles. Retry: a cap on the stones, boards under every tiled slope.
   Outcome: fixed, looked over again, roof tested.
+- 2026-12-26 08:21 UTC, task pass 4, iteration 5. Approach: refresh the frozen copy with `rsync` before the full run. Error:
+  `rsync: command not found`; the run started on old code. Root cause: the tool is not in this container and the script
+  did not stop at the failure. Retry: `git archive` of the commit into a new folder, compared with the tree before the run.
+  Outcome: fixed; the numbers above are from that run.
+- 2026-12-26 08:50 UTC, task pass 4, iteration 5. Approach: a gentler wander for shorelines. Error: none thrown; beaches
+  that shelve half a unit a cell were still drawn in teeth. Root cause: where the waterline and a step under it share a
+  corner, `relaxLedges` followed whichever came first. Retry: the waterline goes first. Outcome: fixed, tested.
 
 Improvement proposed (needs approval before any rule changes): three of these failures were a number that is none in a skin.
 Put every new builder through `sound()` in `tests/joinery.test.js` before the first picture of it is taken.
