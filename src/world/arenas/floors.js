@@ -1,7 +1,7 @@
-import { fbm, hash2 } from '../../engine/voxel.js';
+import { fbm, hash2 } from '../../engine/dice.js';
 import { crestOf } from './crests.js';
-import { field } from './floor.js';
-import { blend, clamp, dim, lean, plates, rgb, TAU, worn } from './paint.js';
+import { field } from './floorPaint.js';
+import { blend, clamp, dim, lean, plates, rgb, TAU, worn } from './pigment.js';
 
 /**
  * The five floors, pixel by pixel. Each is a function of its arena that measures what it needs once and gives back
@@ -14,7 +14,6 @@ const ringAt = (d, at, wide) => Math.abs(d - at) < wide / 2;
 const partOf = (a, n, turn = 0) => { const k = (a / TAU) * n + turn + n * 2; const i = Math.floor(k); return [i % n, k - i]; };
 /** Metres to the nearer side of that part, at distance d. */
 const sideOf = (f, d, n) => (Math.min(f, 1 - f) * d * TAU) / n;
-const rayAt = (a, d, n, wide, turn = 0) => sideOf(partOf(a, n, turn)[1], d, n) < wide / 2;
 /** Grass a pixel wide and a few high, dark at the root and bright at the tip. */
 function blades(px, pz, seed) {
   const long = 4 + Math.floor(hash2(px, Math.floor(pz / 9), seed) * 5);

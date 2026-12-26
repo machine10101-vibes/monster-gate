@@ -178,3 +178,21 @@ test('the towns, camps, shores and roads of both continents are built of whole, 
     for (const [name, build] of Object.entries(await of(file))) if (/^build/.test(name) && !/(Models|Shop|Corner|HideFrame|Boulders|Rowboat)$/.test(name)) check(name, build(1));
   }
 });
+
+test('the stands, towers, gates, lamps and shrines of the coliseums are whole and lit from outside', async () => {
+  const A = (file) => import(`../src/world/arenas/${file}.js`);
+  const [{ buildBay }, { buildTower }, { gateFront, awning }, { THEMES }, { shrineRound, shrineSign }, { BAYS }] = await Promise.all(['stands', 'towers', 'gates', 'themes', 'shrineStone', 'shell'].map(A));
+  for (const [id, T] of Object.entries(THEMES)) {
+    const made = { tower: () => buildTower(id), lamp: () => T.post().parts(), gate: () => gateFront(id, 0xff5a48).parts(), awning: () => awning(T.cloth).parts(), shrine: () => shrineRound(id) };
+    for (const kind of new Set(BAYS)) made[`bay ${kind}`] = () => buildBay(id, kind, T.cloth);
+    for (const [name, build] of Object.entries(made)) {
+      const [parts, twin] = [build(), build()];
+      assert.ok(parts.length, `${id} ${name}`);
+      parts.forEach((p, i) => {
+        sound(p.geo, `${id} ${name} ${p.kind}`, p.kind === 'solid', id === 'verdant');
+        assert.deepEqual(p.geo.attributes.position.array, twin[i].geo.attributes.position.array, `${id} ${name} is not the same twice`);
+      });
+    }
+  }
+  for (const power of ['might', 'ward', 'haste', 'mend']) for (const p of shrineSign(power, 0x5ab8ff)) sound(p.geo, `sign of ${power}`, false);
+});

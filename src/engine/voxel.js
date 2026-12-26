@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, hash2 } from './dice.js';
+import { clamp, fbm, hash2, lerp, smoothstep, valueNoise } from './dice.js';
 
 export class RNG {
   constructor(seed = 1) {
@@ -25,45 +25,10 @@ export class RNG {
   }
 }
 
-export { hash2, clamp };
+export { clamp, fbm, hash2, lerp, smoothstep, valueNoise };
 
 export function hash3(x, y, z, seed = 0) {
   return hash2(x + Math.imul(z | 0, 7919), y, seed + (z | 0) * 31);
-}
-
-export function smoothstep(a, b, x) {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-}
-
-export const lerp = (a, b, t) => a + (b - a) * t;
-
-export function valueNoise(x, y, seed = 0) {
-  const xi = Math.floor(x);
-  const yi = Math.floor(y);
-  const xf = x - xi;
-  const yf = y - yi;
-  const u = xf * xf * (3 - 2 * xf);
-  const v = yf * yf * (3 - 2 * yf);
-  const a = hash2(xi, yi, seed);
-  const b = hash2(xi + 1, yi, seed);
-  const c = hash2(xi, yi + 1, seed);
-  const d = hash2(xi + 1, yi + 1, seed);
-  return lerp(lerp(a, b, u), lerp(c, d, u), v);
-}
-
-export function fbm(x, y, seed = 0, oct = 4) {
-  let amp = 0.5;
-  let f = 1;
-  let sum = 0;
-  let norm = 0;
-  for (let i = 0; i < oct; i++) {
-    sum += valueNoise(x * f, y * f, seed + i * 17) * amp;
-    norm += amp;
-    amp *= 0.5;
-    f *= 2;
-  }
-  return sum / norm;
 }
 
 const _c = new THREE.Color();

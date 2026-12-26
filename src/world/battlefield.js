@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { fbm, hash2, mix, shade, valueNoise } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
 import { fireField, haloField, moteField, poolSheet, smokeField } from './denCraft.js';
-import { V } from './arenas/pieces.js';
 import { GLASS, buildBeacon, buildBoiler, buildCampBanner, buildCart, buildCrates, buildGatepier, buildHeadframe, buildHearth, buildKiln, buildRubble, buildSaltheap, buildShards, buildStack, buildStakes, buildStandardPole, buildTent, buildTuft, buildValePine, buildValeRock, buildValeWall } from './valeModels.js';
 import { skyDome } from './arenas/arena.js';
 import { CAMPS, COMPANIES, FIELD, FIELD_CENTRE, FIELD_HALF, FIELD_SPAN, MOAT, STANDARD_REACH, WAYS, WAY_NODES, WORKS, fieldGround, fieldRise } from '../data/battlefield.js';
@@ -360,7 +359,7 @@ export function buildVale(world, time, weather = 'clear') {
     const seed = 1 + (k % 5);
     if (o.piece === 'palisade') {
       const r = (o.r0 + o.r1) / 2;
-      const count = Math.max(1, Math.round(((o.a1 - o.a0) * r) / (8 * V)));
+      const count = Math.max(1, Math.round(((o.a1 - o.a0) * r) / 1.28));
       for (let i = 0; i < count; i++) {
         const a = o.a0 + ((i + 0.5) / count) * (o.a1 - o.a0);
         spots.stakes.push([o.x + Math.cos(a) * r, o.z + Math.sin(a) * r, -(a + Math.PI / 2), 1, -0.05]);
@@ -457,7 +456,7 @@ export function buildVale(world, time, weather = 'clear') {
     place(group, mats, pole, w.x, w.z, k === 2 ? Math.PI / 4 : 0);
     const cloth = clothMesh(time);
     cloth.material.uniforms.uSeed.value = k * 1.7;
-    cloth.position.set(CX + w.x, yAt(w.x, w.z) + 44 * V, CZ + w.z + (k === 2 ? 0 : 0.14));
+    cloth.position.set(CX + w.x, yAt(w.x, w.z) + 7.04, CZ + w.z + (k === 2 ? 0 : 0.14));
     cloth.rotation.y = k === 2 ? Math.PI / 4 : 0;
     const ring = reachRing();
     ring.position.set(CX + w.x, yAt(w.x, w.z) + 0.06, CZ + w.z);

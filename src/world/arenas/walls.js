@@ -1,6 +1,6 @@
-import { fbm, hash2 } from '../../engine/voxel.js';
+import { fbm, hash2, valueNoise } from '../../engine/dice.js';
 import { crestOf, eagle, lion } from './crests.js';
-import { blend, clamp, courses, dim, lean, plates, rgb, TAU, worn } from './paint.js';
+import { blend, clamp, courses, dim, lean, plates, rgb, TAU, worn } from './pigment.js';
 
 /**
  * The face of the wall round the sand in each coliseum, carved in paint: one length of it, asked at u metres from its
@@ -11,6 +11,25 @@ import { blend, clamp, courses, dim, lean, plates, rgb, TAU, worn } from './pain
 export const WALL = { w: 10.6, h: 2.55, foot: 0.45 };
 /** How far u is from the middle of its bay of `n` metres, and which bay. */
 const every = (u, n) => { const k = Math.floor(u / n + 0.5); return [u - k * n, k + 100]; };
+/** Metres from u to the middle of the nearest of a row of things `n` metres apart. */
+const nigh = (u, n) => Math.abs(u - Math.round(u / n) * n);
+/** Leaves overlapping, `size` metres each: how far in from its edge this is, which leaf, and how far up it. */
+function leaves(u, v, size, seed) {
+  let best = [-1, 0, 0];
+  for (const lay of [0, 1, 2]) {
+    const [a, b] = [u / size + lay * 0.37, v / size + lay * 0.61];
+    const [i, j] = [Math.floor(a), Math.floor(b)];
+    const id = hash2(i, j * 3 + lay, seed);
+    const t = (id - 0.5) * 2.2;
+    const [x, y] = [a - i - 0.5, b - j - 0.5];
+    const [p, q] = [x * Math.cos(t) - y * Math.sin(t), x * Math.sin(t) + y * Math.cos(t)];
+    // Pointed at both ends, broadest a little above the middle, and hanging down.
+    const s = (q + 0.62) / 1.24;
+    const e = s > 0 && s < 1 ? 0.36 * Math.sin(s ** 0.8 * Math.PI) - Math.abs(p) : -1;
+    if (e > 0 && lay + e > best[0]) best = [lay + e, id, s, Math.abs(p)];
+  }
+  return best;
+}
 /** Everything is darkest up under the coping and down in the corner of the plinth. */
 const lit = (out, v) => { out.c = dim(out.c, 0.66 + 0.34 * Math.min(1, (WALL.h - v) / 0.42) * (0.75 + 0.25 * Math.min(1, v / 0.3))); return out; };
 
@@ -18,7 +37,7 @@ const lit = (out, v) => { out.c = dim(out.c, 0.66 + 0.34 * Math.min(1, (WALL.h -
 function grand(u, v) {
   const [du, k] = every(u, 1.76);
   const off = Math.abs(du);
-  const chip = hash2(Math.floor(u * 8), Math.floor(v * 8), 41);
+  const chip = valueNoise(u * 9, v * 9, 41);
   const stone = (hex, h = 0) => ({ c: dim(rgb(hex), 0.96 + chip * 0.07), h });
   if (v > 2.12) {
     // The frieze: laurel leaves, two and two, between fillets of gold.
@@ -58,7 +77,7 @@ function grand(u, v) {
 }
 
 /** Riveted plate over black brick: ribs, gratings with the furnace behind them, a hazard band along the foot. */
-function crucible(u, v, i, j) {
+function crucible(u, v) {
   const [du, k] = every(u, 1.33);
   const off = Math.abs(du);
   const rust = fbm(u * 1.6, v * 2.2, 42, 3);
@@ -74,8 +93,8 @@ function crucible(u, v, i, j) {
     const e = Math.min(0.5 - off, v - 0.52, 2.12 - v);
     if (e < 0) return plate(0x484550, 0.02);
     if (e < 0.08) return { c: rgb(0x7c7a84), h: worn(e, 0.05, 0.06) };
-    const bar = i % 4 === 0 || j % 7 === 0;
-    if (bar) return { c: rgb(0x2c2930), h: 0.02 };
+    const bar = Math.max(0.024 - nigh(u, 0.15), 0.028 - nigh(v - 0.04, 0.34));
+    if (bar > 0) return { c: dim(rgb(0x3a3640), 0.8 + bar * 14), h: Math.sqrt(bar / 0.028) * 0.02 };
     const heat = clamp(1.25 - (v - 0.5) / 1.5 + (fbm(u * 4, v * 3, 43, 2) - 0.5) * 0.9);
     return { c: rgb(0x2a120a), h: 0, e: blend([70, 14, 4], heat > 0.75 ? [255, 206, 96] : [232, 96, 18], heat * 1.1) };
   }
@@ -114,15 +133,22 @@ function frostfang(u, v) {
 }
 
 /** A serpent the whole way round, cut in green stone, its feathers in jade and gold; the jungle coming over the top of it. */
-function verdant(u, v, i, j) {
+function verdant(u, v) {
   const vine = fbm(u * 0.8 + 3, 2, 51, 3) * 2.6 - 0.62;
-  if (WALL.h - v < vine && hash2(i, j >> 1, 52) > 0.24) {
-    const flower = hash2(i >> 1, j >> 1, 53) > 0.985;
-    return { c: flower ? rgb([0xff8ab8, 0xffdc5a, 0xffffff][i % 3]) : dim(blend(rgb(0x2a6a30), rgb(0x86bc4e), hash2(i, j, 54)), 0.8 + clamp((v - WALL.h + vine) * 0.7) * 0.4), h: 0.08 + hash2(i, j, 55) * 0.05 };
+  const over = vine - (WALL.h - v);
+  if (over > 0) {
+    const [e, leaf, s, off] = leaves(u, v, 0.17, 52);
+    // Thin at its hem, with the stone showing between the last of them.
+    if (e >= 0 && (over > 0.2 || leaf > 0.75 - over * 3)) {
+      const flower = leaf > 0.965 && over > 0.1;
+      const c = flower ? rgb([0xff8ab8, 0xffdc5a, 0xffffff][Math.floor(leaf * 9973) % 3]) : blend(rgb(0x2f7434), rgb(0x8cc052), leaf);
+      return { c: dim(c, (0.72 + (Math.floor(e) / 2) * 0.3 + s * 0.14) * (off < 0.02 ? 1.16 : 1)), h: 0.05 + Math.floor(e) * 0.022 + (e % 1) * 0.05 };
+    }
+    if (over > 0.2) return { c: rgb(0x1d3d20), h: 0.02 };
   }
   const [e, id, x, y] = courses(u, v, 0.95, 0.42, 56);
   const moss = fbm(u * 1.8, v * 1.8, 57, 3) + (0.5 - v) * 0.16;
-  const block = (hex, h) => (moss > 0.6 ? { c: dim(blend(rgb(0x4e7d33), rgb(0x86b552), hash2(i, j, 58)), 0.94), h: h + 0.02 } : { c: dim(rgb(hex), 0.9 + id * 0.18), h });
+  const block = (hex, h) => (moss > 0.6 ? { c: dim(blend(rgb(0x4e7d33), rgb(0x86b552), valueNoise(u * 26, v * 26, 58)), 0.94), h: h + 0.02 } : { c: dim(rgb(hex), 0.9 + id * 0.18), h });
   if (v < 0.42 || v > 2.12) {
     // Steps and spirals above and below.
     const [du] = every(u, 0.62);
@@ -145,10 +171,10 @@ function verdant(u, v, i, j) {
 }
 
 /** Pointed niches cut in the slate, somebody in every one of them; bones stacked in the spaces left. */
-function gravehollow(u, v, i, j) {
+function gravehollow(u, v) {
   const [du, k] = every(u, 1.33);
   const off = Math.abs(du);
-  const slate = (hex, h) => ({ c: dim(rgb(hex), 0.94 + hash2(i >> 1, j >> 1, 61) * 0.12), h });
+  const slate = (hex, h) => ({ c: dim(rgb(hex), 0.93 + valueNoise(u * 11, v * 11, 61) * 0.14), h });
   if (v > 2.28 || v < 0.24) return slate(0x7c7890, v > 2.28 ? 0.06 : 0.05);
   const spring = 1.42;
   const arch = (w) => (v < spring ? w - off : w - Math.hypot(off + w * 0.55, (v - spring) * 1.0) / 1.55 * 1.0 - (v - spring) * 0.2);
@@ -189,11 +215,11 @@ function gravehollow(u, v, i, j) {
 }
 
 const FACES = { grand, crucible, frostfang, verdant, gravehollow };
-export const wallAt = (id) => (u, v, i, j) => lit(FACES[id](u, v, i, j), v);
+export const wallAt = (id) => (u, v) => lit(FACES[id](u, v), v);
 
 /* ---------------------------------------------------- cloth ---------------------------------------------------- */
 
-export const BANNER = { w: 1.8, h: 2.75, per: 22 };
+export const BANNER = { w: 1.8, h: 2.75, per: 52 };
 const CROWN = (u, v) => {
   const x = Math.abs(u);
   if (v > -0.42 && v < -0.2 && x < 0.62) return Math.abs((x * 5) % 1 - 0.5) < 0.2 && Math.abs(v + 0.31) < 0.06 ? 3 : 1;
@@ -212,9 +238,9 @@ export function clothAt(hex, beast) {
     if (v < foot || x > w / 2 - 0.03) return null;
     const fold = Math.sin(u * 7.5 + 0.8 + Math.sin(v * 1.3) * 0.5) * 0.035 * (0.45 + 0.55 * (1 - v / h));
     // A fringe along the foot, thread by thread.
-    if (v < foot + 0.12) return Math.floor(u * 22 + 99) % 2 ? null : { c: gold(0.82), h: fold };
+    if (v < foot + 0.12) { const strand = nigh(u, 0.055); return v < foot + 0.1 && strand > 0.021 ? null : { c: gold(v > foot + 0.1 ? 0.66 : 0.9 - strand * 8), h: fold }; }
     const e = Math.min(w / 2 - 0.03 - x, (v - foot - 0.12) * 0.85, h - v);
-    if (e < 0.075) return { c: gold(Math.floor((u + v) * 22 + 99) % 2 ? 1 : 0.8), h: fold + 0.01 };
+    if (e < 0.075) return { c: gold(0.8 + 0.24 * Math.min(1, nigh(u + v, 0.07) / 0.02)), h: fold + 0.012 * Math.min(1, nigh(u + v, 0.07) / 0.02) };
     if (e < 0.12) return { c: dim(rgb(hex), 0.5), h: fold };
     if (e < 0.155) return { c: gold(0.86), h: fold };
     const mark = beast(u / 0.68, (v - 1.68) / 0.68);

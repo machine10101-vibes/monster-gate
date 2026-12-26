@@ -1,4 +1,3 @@
-import { partsOf as cut } from './carve.js';
 import * as crucible from './pieces/crucible.js';
 import * as frostfang from './pieces/frostfang.js';
 import * as grand from './pieces/grand.js';
@@ -11,13 +10,6 @@ import * as verdant from './pieces/verdant.js';
  * sees is what they walk into: `r` for round ones, `hw` and `hd` for boxes (long along x), its foot at y 0 and its
  * middle at the origin.
  */
-
-export { BASALT, ICE, MOSSROCK, SANDSTONE, SLATE, SNOW } from './stone.js';
-
-/** One voxel of the walls and shrines, in metres, where a model does not say. */
-export const V = 0.16;
-
-export const partsOf = (M, size = V, ...at) => cut(M, size, ...at);
 
 const CARVED = { ...grand, ...crucible, ...frostfang, ...verdant, ...gravehollow };
 /** Pits are cut in the floor and filled there (src/world/arenas/arena.js). */

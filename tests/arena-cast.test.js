@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { shrineSign } from '../src/world/arenas/shrineStone.js';
 import { ARENAS, ARENA_CENTRE as C, arenaBlocked } from '../src/data/arenas.js';
 import { ARENA_SKILLS, ARENA_STATES, SHRINE_IDS, SHRINE_POWERS, SHRINE_REACH, arenaSkill, lasts } from '../src/data/arenaSkills.js';
 import { SKILLS } from '../src/data/skills.js';
@@ -197,8 +198,7 @@ test('every shrine lies on open ground a hunter can stand on, and every state an
   }
   const icons = src('ui/coliseumIcons.js');
   for (const k of [...Object.keys(ARENA_STATES)]) assert.match(icons, new RegExp(`\\b${k}: \\[`), k);
-  const signs = src('world/arenas/shrine.js');
-  for (const k of SHRINE_IDS) { assert.match(signs, new RegExp(`\\b${k}: \\['`), k); assert.ok(SHRINE_POWERS[k].line); }
+  for (const k of SHRINE_IDS) { assert.ok(shrineSign(k, SHRINE_POWERS[k].color).some((p) => p.kind === 'glow'), k); assert.ok(SHRINE_POWERS[k].line); }
 });
 
 test('skills are shown in the arena, and the board says so', () => {

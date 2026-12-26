@@ -1,11 +1,9 @@
 import * as THREE from 'three';
-import { VoxelModel, hash3, jitter, shade } from '../../engine/voxel.js';
+import { hash3 } from '../../engine/voxel.js';
 import { ARENA_CENTRE } from '../../data/arenas.js';
 import { SHRINE_IDS, SHRINE_POWERS, SHRINE_REACH } from '../../data/arenaSkills.js';
-import { ironAt } from '../demonFortress.js';
-import { goldAt } from '../holyCastle.js';
 import { NOISE_GLSL } from '../denCraft.js';
-import { BASALT, ICE, MOSSROCK, SANDSTONE, SLATE, partsOf } from './pieces.js';
+import { shrineRound, shrineSign } from './shrineStone.js';
 
 /**
  * The two power shrines of a coliseum: a low round of the ground's own stone that hunters walk over, with a channel cut
@@ -14,75 +12,13 @@ import { BASALT, ICE, MOSSROCK, SANDSTONE, SLATE, partsOf } from './pieces.js';
  */
 
 const { x: CX, y: FLOOR, z: CZ } = ARENA_CENTRE;
-const V = 0.1;
-/** The round lies this far into the floor, so a hunter's feet stay on top of it. */
+/** The round is this high, and lies this far into the floor, so a hunter's feet stay on top of it. */
+const HIGH = 0.1;
 const SUNK = 0.05;
-const TOP = FLOOR + V - SUNK;
+const TOP = FLOOR + HIGH - SUNK;
 /** Where the sign hangs once it is awake, over the heads of whoever stands beneath. */
 const HANGS = 2.75;
 const TAU = Math.PI * 2;
-const pickOf = (pal, seed, k = 0.04) => (x, y, z) => jitter(pal[Math.floor(hash3(x, y, z, seed) * pal.length)], k, hash3(x, y, z, seed + 1));
-const STONE = { grand: SANDSTONE, crucible: BASALT, frostfang: ICE, verdant: MOSSROCK, gravehollow: SLATE };
-const JADE = [0x3fae94, 0x358f7c, 0x56c8ac];
-const TRIM = {
-  grand: (x, y, z) => goldAt(x, y, z, 41), crucible: (x, y, z) => ironAt(x, y, z, 42), frostfang: pickOf([0xf2f7fc, 0xe4eef8, 0xfafdff], 43, 0.02),
-  verdant: pickOf(JADE, 44, 0.05), gravehollow: pickOf([0xd8d0b8, 0xc4bca4, 0xe6dfca], 45, 0.04),
-};
-
-/** The signs, as they are read from in front: `#` the power's colour, `+` its bright heart, `o` its dark edge. */
-const SIGNS = {
-  might: ['.......#.......', '......+##......', '......+##......', '......+##......', '......+##......', '......+##......', '......+##......', '......+##......', '......+##......', '..#...+##...#..', '..###########..', '..o#########o..', '......ooo......', '......o#o......', '......ooo......', '.....#####.....', '......###......'],
-  ward: ['#############', '#+++++#+++++#', '#+###+++###+#', '#+###+++###+#', '#+###+++###+#', '#+++++++++++#', '#+++++++++++#', '#+###+++###+#', '##+##+++##+##', '.#+##+++##+#.', '.##+#+++#+##.', '..##+++++##..', '...##+++##...', '....#####....', '......#......'],
-  haste: ['.......####..', '......####...', '.....####....', '....+###.....', '...+###......', '..+########..', '..+++#####...', '......###....', '.....+##.....', '....+##......', '....+#.......', '...+#........', '...+.........'],
-  mend: ['.............', '..###...###..', '.#++##.#####.', '#++##########', '#+###########', '#+###########', '#############', '.###########.', '..#########..', '...#######...', '....#####....', '.....###.....', '......#......'],
-};
-
-const lift = (hex, k) => { const c = new THREE.Color(hex).lerp(new THREE.Color(0xffffff), k); return c.getHex(); };
-
-function signParts(id) {
-  const rows = SIGNS[id];
-  const w = rows[0].length;
-  const M = new VoxelModel(w, rows.length, 4);
-  const color = SHRINE_POWERS[id].color;
-  const tone = { '#': color, '+': lift(color, 0.5), o: shade(color, 0.55) };
-  rows.forEach((row, r) => [...row].forEach((ch, x) => {
-    if (!tone[ch]) return;
-    const y = rows.length - 1 - r;
-    for (let z = 0; z < 4; z++) M.set(x, y, z, z === 1 || z === 2 ? shade(color, 0.6) : tone[ch], true);
-  }));
-  return partsOf(M, 0.105, w / 2, rows.length / 2, 2);
-}
-
-/** The round itself: flags in rings, a kerb, and four low claws of the ground's trim that mark it when it is dark. */
-function round(arenaId) {
-  const R = 17;
-  const n = R * 2 + 2;
-  const M = new VoxelModel(n, 7, n);
-  const c = n / 2;
-  const stone = pickOf(STONE[arenaId], 141, 0.05);
-  const trim = TRIM[arenaId];
-  for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
-    const dx = x + 0.5 - c, dz = z + 0.5 - c;
-    const d = Math.hypot(dx, dz);
-    if (d > R) continue;
-    const a = (Math.atan2(dz, dx) / TAU + 1) % 1;
-    const ring = d < 5.2 ? 0 : d < 11 ? 1 : 2;
-    const cut = ring && ((a * (ring === 1 ? 8 : 16) + 0.5) % 1) < 0.9 / ((d / 5) * 2.4);
-    const col = d > R - 1.6 ? trim(x, 0, z) : shade(stone(x, ring, z), cut || (d > 4.6 && d < 5.4) ? 0.52 : ring === 1 ? 1.06 : 0.86);
-    M.set(x, 0, z, col);
-  }
-  for (let k = 0; k < 4; k++) {
-    const a = (k + 0.5) * (TAU / 4);
-    for (let q = 0; q < 6; q++) {
-      const x = Math.round(c - 0.5 + Math.cos(a) * (R - 1.2 - q * 0.35));
-      const z = Math.round(c - 0.5 + Math.sin(a) * (R - 1.2 - q * 0.35));
-      const wide = q < 3 ? 1 : 0;
-      M.box(x - wide, q ? q : 1, z - wide, x + 1 + wide, q + 1, z + 1 + wide, trim);
-    }
-  }
-  return partsOf(M, V, c, 0, c, 6);
-}
-
 const vertex = 'varying vec3 vP; varying vec3 vW; void main(){ vP = position; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }';
 
 /** One shrine: `set` tells it what it does, `tick` moves it. */
@@ -91,7 +27,7 @@ function shrineAt(world, spot, arenaId, signs, time) {
   group.name = 'coliseum-shrine';
   const X = CX + spot.x;
   const Z = CZ + spot.z;
-  for (const p of round(arenaId)) {
+  for (const p of shrineRound(arenaId)) {
     const m = new THREE.Mesh(p.geo, world.mats[p.kind] || world.mats.solid);
     m.position.set(X, FLOOR - SUNK, Z);
     m.receiveShadow = true;
@@ -106,12 +42,14 @@ function shrineAt(world, spot, arenaId, signs, time) {
       varying vec3 vP; uniform float uTime; uniform vec3 uColor; uniform float uGlow; uniform float uFull; uniform float uBurst;
       ${NOISE_GLSL}
       void main(){
-        vec2 p = (floor(vP.xz * 16.0) + 0.5) / 16.0;
+        vec2 p = vP.xz;
         float d = length(p); float a = atan(p.x, -p.y) / 6.2832; a = fract(a + 1.0);
-        float ring = step(abs(d - 1.36), 0.075) * step(a, uFull);
-        float faint = step(abs(d - 1.36), 0.04) * 0.2;
-        float spoke = step(abs(fract(a * 8.0) - 0.5), 0.05 / max(d, 0.2)) * step(0.56, d) * step(d, 1.2) * smoothstep(0.0, 0.3, uFull - (d - 0.5) * 0.4);
-        float heart = step(abs(d - 0.5), 0.06);
+        // The light in a channel: hot along its middle, gone at its sides.
+        float ring = smoothstep(0.1, 0.03, abs(d - 1.355)) * step(a, uFull);
+        float faint = smoothstep(0.08, 0.0, abs(d - 1.355)) * 0.24;
+        float off = (0.5 - abs(fract(a * 8.0) - 0.5)) * d * 0.7854;
+        float spoke = smoothstep(0.045, 0.008, off) * smoothstep(0.52, 0.58, d) * smoothstep(1.3, 1.22, d) * smoothstep(0.0, 0.3, uFull - (d - 0.5) * 0.4);
+        float heart = smoothstep(0.09, 0.02, abs(d - 0.5));
         float pulse = 0.78 + 0.22 * sin(uTime * 4.0 - d * 5.0);
         float pool = pow(max(0.0, 1.0 - d / 3.4), 2.0) * 0.34 * (0.85 + 0.3 * vn(p * 3.0 + uTime * 0.7));
         float k = (ring * 1.5 + faint + spoke * 0.65 + heart * 0.85) * pulse * uGlow + pool * uGlow;
@@ -132,7 +70,8 @@ function shrineAt(world, spot, arenaId, signs, time) {
       varying vec2 vU; varying float vF; uniform float uTime; uniform vec3 uColor; uniform float uGlow; uniform float uBurst;
       ${NOISE_GLSL}
       void main(){
-        vec2 p = floor(vec2(vU.x * 34.0, vU.y * 60.0));
+        // The same on either side of its seam, so none is seen.
+        vec2 p = vec2(abs(vU.x - 0.5) * 34.0, vU.y * 60.0);
         float streak = vn(vec2(p.x * 0.9, p.y * 0.07 - uTime * 1.6)) * 0.7 + vn(vec2(p.x * 2.3, p.y * 0.16 - uTime * 2.7)) * 0.5;
         float up = pow(max(0.0, 1.0 - vU.y), 1.7);
         float b = step(uBurst, 1.0) * (1.0 - uBurst);
@@ -167,7 +106,7 @@ function shrineAt(world, spot, arenaId, signs, time) {
         gl_PointSize = max(1.0, aMove.w * 640.0 / -mv.z); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `
       varying float vA; varying float vH; uniform vec3 uColor;
-      void main(){ vec2 c = gl_PointCoord - 0.5; if (abs(c.x) + abs(c.y) > 0.5) discard; gl_FragColor = vec4(mix(uColor, vec3(1.0), vH * 0.6) * vA, 1.0);
+      void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; float k = pow(max(1.0 - d, 0.0), 1.6) * 1.7; gl_FragColor = vec4(mix(uColor, vec3(1.0), clamp(vH * 0.4 + k * 0.4, 0.0, 1.0)) * vA * k, 1.0);
         #include <colorspace_fragment>
       }`,
   }));
@@ -241,7 +180,7 @@ function shrineAt(world, spot, arenaId, signs, time) {
 
 /** Both shrines of a ground. `tell(at, power, state, secs)` passes on what World 1 says; no arguments puts both out. */
 export function buildShrines(world, arena, time) {
-  const signs = Object.fromEntries(SHRINE_IDS.map((id) => [id, signParts(id)]));
+  const signs = Object.fromEntries(SHRINE_IDS.map((id) => [id, shrineSign(id, SHRINE_POWERS[id].color)]));
   const both = arena.shrines.map((spot) => shrineAt(world, spot, arena.id, signs, time));
   const group = new THREE.Group();
   group.name = 'coliseum-shrines';

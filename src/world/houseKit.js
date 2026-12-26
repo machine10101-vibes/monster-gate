@@ -495,7 +495,14 @@ export function buildHouse(opts) {
   for (const [s, l, y] of lights) windowSet(K, G, s, l, y, 1, 1.125, { shutters, flowers, seed: seed * 7 + Math.round(l * 8) });
   door(K, front, doorL, base, dw, dh, { pair: bigDoor, seed });
   steps(K, front, doorL - 0.35, doorL + dw + 0.35, { color: shade(footing[1], 0.98) });
-  if (sign) signBoard(K, front, w / 2, base + dh + 0.5, sign, FONT, { out: 0.13 + signOut / 8 });
+  if (sign) {
+    // A sign wider than the gable where it hangs would run behind the roof's end boards: it is carried out in front of them on arms.
+    const y = base + dh + 0.5;
+    const half = [...sign].reduce((n, ch) => n + (FONT[ch] ? FONT[ch][0].length : 2) + 1, -1) * 0.0625 + 0.43;
+    const clear = half > reach(y + 1.5) ? eave + 0.1 : 0;
+    signBoard(K, front, w / 2, y, sign, FONT, { out: Math.max(0.13 + signOut / 8, clear) });
+    if (clear) for (const e of [-1, 1]) K.bar(front.at(w / 2 + e * (half - 0.7), y - 0.16, -0.05), front.at(w / 2 + e * (half - 0.7), y - 0.16, clear + 0.14), 0.12, 0.12, 0x3a2415, { stuff: SKIN.WOOD });
+  }
   if (stack) {
     const x = Math.floor(w * 2) / 8 + 0.375;
     const z = -d / 2 + 1;
