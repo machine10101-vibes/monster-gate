@@ -37,7 +37,7 @@ export const KING_KIND = {
   habits: [
     // He strokes his beard, looking over his hall; he turns his axe over to see its edges; he beats his breast; he scratches his belly.
     (C, t) => { const k = 0.5 + 0.5 * sin(t * 2.2); return { lx: -0.28 + 0.2 * k, ly: 1.09, lz: 0.9, le: -1.71 + 0.14 * k, hx: 0.04 - 0.06 * k, hy: 0.4 * sin(t * 0.7), lean: -0.06 }; },
-    (C) => ({ rx: -0.9, rz: 0.1, re: -1.25, rb: -1.25, rr: 0.9 * sin(C.into * 9), hx: 0.02, hy: -0.35, lx: -0.1, lz: 0.4, le: -0.6 }),
+    (C) => ({ rx: -0.9, rz: 0.1, re: -1.25, rb: -0.95, rr: 0.9 * sin(C.into * 9), hx: 0.02, hy: -0.35, lx: -0.1, lz: 0.4, le: -0.6 }),
     (C, t) => { const k = max(0, sin(t * 7.4)); return { lean: -0.1, hx: -0.3, jaw: 0.45, lx: 0.11 - 0.3 * k, ly: 0.89 - 0.24 * k, lz: 0.9, le: -1.98 + 0.36 * k }; },
     (C, t) => ({ lean: -0.08, hx: 0.24, hy: 0.24, lx: 0.26, ly: 1.03 + 0.08 * sin(t * 6), lz: 0.9, le: -1.35 + 0.1 * sin(t * 12), jaw: 0.08 }),
   ],

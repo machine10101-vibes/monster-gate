@@ -93,6 +93,9 @@ after pictures sent to the owner. They go live once all ten are done.
   `limb-joints`, `boss-specials`, `landing*`, `catalog*`, `admin-content` 325 pass, 0 fail; before the last tuning, `server/tests/boss-specials`
   and `weapon-rig` passed too. The whole suite has not been run with him in it yet. Pictures beside an orc, in the codex and as a portrait,
   and films of every blow, habit, the special and the tour's moves, looked at.
+- The whole suite with the Yeti King in it (commit 34959daf): 4,051 tests, 4,050 pass, 1 fail (`weapon-grips`, below). After the repair
+  `weapon-grips` passes, and his axe never points less than 0.45 forward in six kings watched for 90 s each. The whole suite has not been
+  run again since.
 
 ## Failures and retries
 
@@ -148,6 +151,10 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-26 04:38, 35, iteration 2, tests. Exact errors: "it turns: a planted foot slides at 0.67 m/s" (Snow Yeti); "it lies at -0.655 m";
   "c.marks is not iterable". Root causes: the new rule for turning was too strict and hurried the Snow Yeti's feet; he still lay too low;
   the test made up the special by hand. Retry: the rule eased, he lies higher, the test has World 1 begin it. Outcome: all pass.
+- 2026-12-26, 35, iteration 3, the whole suite. Exact error: "yetiking idle: up 0.94, forward 0.35" (`weapon-grips`, the rule that a carried
+  weapon points up and forward). Root cause: as he turns his axe over to look at its edges he drew it back against his chest; the test
+  meets that habit only by chance, so it had passed before. Retry: he holds it further from him in that habit, and he is in the test that
+  watches the idle habits for 45 s. Outcome: passes.
 
 ## Release
 
