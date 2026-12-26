@@ -411,3 +411,22 @@ test('the far sea keeps out from under a Casindora tile that is built, and comes
   sea.userData.under(3, 4, false);
   assert.ok(at(...mid(3, 4)) > 0.2);
 });
+
+test('a beach that shelves half a unit a cell has a shore without teeth', async () => {
+  const { relaxLedges } = await import('../src/world/relax.js');
+  const W = 144;
+  for (const [a, b] of [[1, 2], [1, 1], [2, 3], [1, 4]]) {
+    const long = Math.hypot(a, b);
+    const H = Float32Array.from({ length: W * W }, (_, i) => Math.max(-0.5, Math.min(1, Math.round((((a * ((i % W) - 70) + b * (Math.floor(i / W) - 70)) / long) * 0.35) * 2) / 2)));
+    const shift = relaxLedges({ H, zone: new Uint8Array(W * W), top: new Uint8Array(W * W) });
+    const wet = (x, z) => H[z * W + x] < 0.3;
+    const off = [];
+    for (let z = 20; z < 124; z++) for (let x = 20; x < 124; x++) {
+      const n = wet(x - 1, z - 1) + wet(x, z - 1) + wet(x - 1, z) + wet(x, z);
+      if (n && n < 4) off.push((a * (x + shift[(z * (W + 1) + x) * 2]) + b * (z + shift[(z * (W + 1) + x) * 2 + 1])) / long);
+    }
+    const mean = off.reduce((p, q) => p + q, 0) / off.length;
+    assert.ok(off.length > 100);
+    assert.ok(Math.max(...off.map((v) => Math.abs(v - mean))) < 0.36, `the shore along ${a}:${b} strays from its line`);
+  }
+});

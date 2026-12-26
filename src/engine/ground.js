@@ -255,7 +255,6 @@ float wob(vec2 p){ return gdNoise(p) - 0.5; }
  * a lit lip and a dark undercut, cleft from above. Without it a tall face is one small sheet over and over.
  */
 vec3 crag(vec2 p){
-  p = (floor(p * ${FINE}) + 0.5) / ${FINE};
   float y = p.y + p.x * 0.07 + wob(vec2(p.x * 0.11, p.y * 0.05) + 13.0) * 2.6 + wob(p * vec2(0.7, 0.3) + 29.0) * 0.5;
   float bed = floor(y / 1.9);
   float up = fract(y / 1.9);
@@ -271,7 +270,7 @@ vec3 crag(vec2 p){
 vec3 groundTop(vec3 wp, vec3 fn, vec3 shadeIn){
   // Pattern coordinates: laid flat from above, or up the slope where the ground is too steep for that.
   vec2 upright = vec2(abs(fn.x) > abs(fn.z) ? wp.z : wp.x, -wp.y);
-  vec2 q = (floor(wp.xz * ${FINE} + 0.001) + 0.5) / ${FINE};
+  vec2 q = wp.xz;
   // Rolling ground goes over into a cliff along a broken line, not at the edge of a triangle.
   bool face = vFace.y < 0.5 && abs(fn.y) < 0.64 + wob(vec2(upright.x, wp.y) * 0.9 + 17.0) * 0.16;
   vec2 uv = (face ? upright : wp.xz) / ${SHEET_SPAN.toFixed(1)};
@@ -311,7 +310,7 @@ vec3 groundTop(vec3 wp, vec3 fn, vec3 shadeIn){
     } else {
       // Where grounds meet: weigh the four cells round this texel, along a line that noise bends.
       vec2 bend = vec2(wob(q * 1.3 + 3.1), wob(q * 1.3 + 41.7)) * 0.62 + vec2(wob(q * 4.7 + 9.2), wob(q * 4.7 + 77.3)) * 0.3;
-      vec2 s = lp + (q - wp.xz) + bend - 0.5;
+      vec2 s = lp + bend - 0.5;
       ivec2 ib = ivec2(floor(s));
       vec2 f = fract(s);
       vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
@@ -380,7 +379,7 @@ vec3 groundTop(vec3 wp, vec3 fn, vec3 shadeIn){
     }
   }
 
-  float patchN = gdNoise(floor(wp.xz * 4.0) / 4.0 * 0.62 + 37.0);
+  float patchN = gdNoise(wp.xz * 0.62 + 37.0) * 0.8 + gdNoise(wp.xz * 2.3 + 11.0) * 0.2;
   float broad = gdNoise(wp.xz * 0.085 + 71.0) * 0.65 + gdNoise(wp.xz * 0.23 + 5.0) * 0.35;
   float grit = gdHash(floor(wp.xz * ${FINE} + 0.001));
   vec3 grey = vec3(dot(tint, vec3(0.3, 0.45, 0.25)));
@@ -452,7 +451,7 @@ vec3 groundTop(vec3 wp, vec3 fn, vec3 shadeIn){
     vec3 lush = col * vec3(0.78, 0.92, 0.88);
     col = mix(col, sunny, smoothstep(0.54, 0.78, broad) * 0.6);
     col = mix(col, lush, smoothstep(0.46, 0.22, broad) * 0.65);
-    col *= 1.0 + (floor(patchN * 5.0) / 4.0 - 0.5) * 0.12 * mid;
+    col *= 1.0 + (patchN - 0.5) * 0.15 * mid;
     if (bloom > 0.5 && fine > 0.0) {
       // Small flowers in the turf, each on its own half-unit plot: five petals round a heart, a shade under them.
       vec2 plot = floor(wp.xz * 2.0);
@@ -473,16 +472,16 @@ vec3 groundTop(vec3 wp, vec3 fn, vec3 shadeIn){
   } else if (isLayer(layer, ${L.SAND})) {
     // Wind ripples, kept off the wet strand.
     float rip = sin((wp.x * 0.55 + wp.z * 1.9) * 3.2 + gdNoise(wp.xz * 0.4) * 5.0);
-    col *= 1.0 + floor(rip * 1.5 + 0.5) * 0.034 * mid * (1.0 - smoothstep(0.3, 0.7, st.r));
-    col *= 1.0 + (floor(patchN * 4.0) / 3.0 - 0.5) * 0.07 * mid;
+    col *= 1.0 + rip * 0.042 * mid * (1.0 - smoothstep(0.3, 0.7, st.r));
+    col *= 1.0 + (patchN - 0.5) * 0.09 * mid;
     col = mix(col, col * vec3(0.93, 0.90, 0.84), smoothstep(0.52, 0.25, broad) * 0.5);
   } else if (isLayer(layer, ${L.SNOW}) || isLayer(layer, ${L.FROST})) {
     col = mix(col, col * vec3(0.84, 0.90, 1.0), smoothstep(0.52, 0.22, broad) * 0.7);
-    col *= 1.0 + (floor(patchN * 4.0) / 3.0 - 0.5) * 0.06 * mid;
+    col *= 1.0 + (patchN - 0.5) * 0.08 * mid;
     col += step(grit, 0.012) * 0.12 * fine;
   } else {
     col *= 1.0 + (broad - 0.5) * 0.16;
-    col *= 1.0 + (floor(patchN * 4.0) / 3.0 - 0.5) * 0.08 * mid;
+    col *= 1.0 + (patchN - 0.5) * 0.1 * mid;
   }
 
   if (dust > 0.01) {
@@ -531,7 +530,7 @@ vec3 groundWall(vec3 wp, vec3 shadeIn){
   vec2 uv = vec2(along, -wp.y) / ${SHEET_SPAN.toFixed(1)};
   vec2 gx = dFdx(uv);
   vec2 gy = dFdy(uv);
-  vec2 q = (floor(vec2(along, wp.y) * ${FINE}) + 0.5) / ${FINE};
+  vec2 q = vec2(along, wp.y);
   float layer = vFace.x;
   vec3 tint = shadeIn;
   vec3 stone = mix(vec3(dot(shadeIn, vec3(0.34, 0.33, 0.33))), shadeIn, 0.3);
@@ -540,8 +539,11 @@ vec3 groundWall(vec3 wp, vec3 shadeIn){
   if (hang > 0.5) {
     float cover = hang < 1.5 ? ${L.GRASS} : hang < 2.5 ? ${L.SNOW} : ${L.SAND};
     // A low step is the same ground turning down. A tall one shows what it is made of under a ragged fringe.
-    float fringe = 0.42 + wob(vec2(q.x * 0.8, 3.0)) * 0.7 + wob(vec2(q.x * 3.1, 9.0)) * 0.36 + (gdHash(vec2(floor(q.x * 16.0), 5.0)) - 0.5) * 0.24 + (gdHash(vec2(floor(q.x * ${FINE}), 8.0)) - 0.5) * 0.12;
-    float foot = 0.16 + wob(vec2(q.x * 1.1, 21.0)) * 0.3 + (gdHash(vec2(floor(q.x * 16.0), 11.0)) - 0.5) * 0.18;
+    // Tongues of it hang down, long and short by turns, each coming to a soft point.
+    float tongue = abs(fract(q.x * 1.7 + wob(vec2(q.x * 0.9, 41.0)) * 1.4) - 0.5) * 2.0;
+    float drip = abs(fract(q.x * 4.3 + wob(vec2(q.x * 2.1, 57.0)) * 1.1) - 0.5) * 2.0;
+    float fringe = 0.36 + wob(vec2(q.x * 0.8, 3.0)) * 0.7 + tongue * tongue * (0.12 + gdNoise(vec2(q.x * 0.6, 15.0)) * 0.42) + drip * drip * 0.13;
+    float foot = 0.16 + wob(vec2(q.x * 1.1, 21.0)) * 0.3 + wob(vec2(q.x * 5.3, 11.0)) * 0.2;
     float bare = smoothstep(1.15, 1.6, tall);
     lip = bare < 0.5 || down < fringe || (hang < 1.5 && tall - down < foot);
     if (lip) {
