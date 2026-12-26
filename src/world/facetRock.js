@@ -1,5 +1,5 @@
 import { hash3, mix, shade } from '../engine/voxel.js';
-import { Sprout } from './plantKit.js';
+import { Sprout, lin } from './plantKit.js';
 
 /**
  * Cut stone: the crags rockSculpt.js lays out, built as the solids they are instead of stairs of cubes.
@@ -146,6 +146,7 @@ const inside = (p, poly, n, slack = 0) => {
  *   bed, run  height of its courses and length of its blocks;  dip  how its beds slope
  *   wear    depth of the bevels;  chips  corners broken off per crag;  foot  height of the stained foot
  *   cover   { tones, from, amount, thick, spill, low }  what lies on it, on faces looking up more than `from`
+ *   moss    { tones, from, amount, r, low, tufts, blades }  cushions of it that crowd into patches there
  *   crack   { n, color, glow, len }  dark or glowing cracks;  spots  { n, tones, r }  lichen
  *   after   (ctx) => more dressing
  * Returns parts, as `bundle` does.
@@ -210,6 +211,7 @@ export function cutStone(crags, look, seed, size) {
   if (look.crack) cracks(ctx, look.crack);
   if (look.spots) spots(ctx, look.spots);
   if (look.cover) cover(ctx, look.cover);
+  if (look.moss) cushions(ctx, look.moss);
   look.after?.(ctx);
   return [S.part(), ...(G.empty ? [] : [G.part('glow')])];
 }
@@ -344,6 +346,77 @@ export function cover({ S, open, seed, size, clear }, { tones, from = 0.5, amoun
           const l = blades.len * (0.7 + hash3(k, b.row, seed + b.col, 445) * 0.6);
           S.leaf({ at: [m[0] + Math.cos(a) * 0.02, m[1] + lift * 0.8, m[2] + Math.sin(a) * 0.02], yaw: a, up: 1.15, down: 0.2, len: l, w: [l * 0.2, l * 0.24, l * 0.12], color: (q) => mix(blades.lo, blades.hi, q), dark: 0.75 });
         }
+      }
+    }
+  }
+}
+
+/** Smooth noise over the ground, 0..1, its hills a metre across. */
+function drift(x, z, seed) {
+  const [i, j] = [Math.floor(x), Math.floor(z)];
+  const [u, v] = [x - i, z - j].map((t) => t * t * (3 - 2 * t));
+  const at = (a, b) => hash3(i + a, j + b, seed, 446);
+  return (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v;
+}
+
+/**
+ * Moss: low cushions about `r` across that crowd into patches on the faces that look up, big in the middle of a patch and
+ * crumbs at its edge, sagging over the lip of the rock where they reach it. `amount` is how much of such a face they take.
+ */
+export function cushions({ S, open, seed, size, clear }, { tones, from = 0.45, amount = 0.5, r = 0.08, low = 0, tufts = 0, blades = null }) {
+  const wide = Math.max(size * 0.42, r * 3.2);
+  let k = 0;
+  for (const { f, s } of open) {
+    if (f.n[1] < from) continue;
+    const t = norm(cross([0.2, 1, 0.1], f.n));
+    const b = cross(f.n, t);
+    const m = middle(f.poly);
+    const span = (v) => Math.max(...f.poly.map((p) => Math.abs(dot(along(p, m, -1), v))));
+    const edges = f.poly.map((p, i) => ({ p, out: norm(cross(along(f.poly[(i + 1) % f.poly.length], p, -1), f.n)) }));
+    const up = norm([f.n[0], f.n[1] + 0.35, f.n[2]]);
+    const step = r * 1.36;
+    const [nu, nv] = [Math.ceil(span(t) / step), Math.ceil(span(b) / step)];
+    for (let j = -nv; j <= nv; j++) for (let i = -nu; i <= nu; i++) {
+      k++;
+      const [h0, h1, h2] = [1, 2, 3].map((q) => hash3(k, q, seed, 447));
+      const c = along(along(m, t, (i + (j & 1) * 0.5 + (h0 - 0.5) * 0.7) * step), b, (j + (h1 - 0.5) * 0.7) * step);
+      if (c[1] < low || !inside(c, f.poly, f.n) || clear(c, s.ci) < 0) continue;
+      const lush = amount + (f.n[1] - from) * 0.3 - drift(c[0] / wide + 40, c[2] / wide + 40, seed) * 0.8 - h2 * 0.2;
+      if (lush < 0.03) continue;
+      const R = r * (0.62 + Math.min(1, lush * 3) * 0.62 + h0 * 0.16);
+      const high = R * (0.34 + h1 * 0.2);
+      const n = R > r * 1.05 ? 6 : 5;
+      // Its green runs on from one cushion into the next, lighter where the patch is thick.
+      const g = Math.min(0.999, clamp01(lush * 1.6) * 0.75 + h2 * 0.25) * (tones.length - 1);
+      const tone = shade(mix(tones[Math.floor(g)], tones[Math.floor(g) + 1], g % 1), 0.96 + h1 * 0.08);
+      const shut = 0.72 + 0.28 * clamp01(clear(c, s.ci) / 0.12);
+      const [first, light] = [S.p.length / 3, lin(tone)];
+      const put = (p, dir, v) => {
+        S.p.push(...p);
+        S.n.push(...norm(dir));
+        S.c.push(light[0] * v * shut, light[1] * v * shut, light[2] * v * shut);
+      };
+      put(along(c, up, high), up, 1.08);
+      for (const [q, y, v, lean] of [[0.62, 0.74, 0.96, 0.55], [1, -0.08, 0.6, 1.25]]) for (let a = 0; a < n; a++) {
+        const w = (a / n) * 6.283 + h0 * 6;
+        const rad = along(along([0, 0, 0], t, Math.cos(w)), b, Math.sin(w));
+        const p = along(along(c, rad, R * q * (0.84 + hash3(k, a, seed, 448) * 0.32)), up, high * y);
+        // What reaches past the lip of the rock sags over it.
+        for (const e of edges) {
+          const over = dot(along(p, e.p, -1), e.out);
+          if (over <= 0) continue;
+          for (let x = 0; x < 3; x++) p[x] -= e.out[x] * over * 0.55;
+          p[1] -= over * 0.85;
+        }
+        put(p, along(up, rad, lean), v);
+      }
+      for (let a = 0; a < n; a++) {
+        const d = (a + 1) % n;
+        S.i.push(first, first + 1 + a, first + 1 + d, first + 1 + a, first + 1 + n + a, first + 1 + n + d, first + 1 + a, first + 1 + n + d, first + 1 + d);
+      }
+      if (blades && lush > 0.16 && h1 < tufts * 0.2) for (let q = 0; q < 4; q++) {
+        const l = blades.len * (0.7 + hash3(k, q, seed, 449) * 0.6);
+        S.leaf({ at: along(c, up, high * 0.8), yaw: q * 1.7 + h0 * 6, up: 1.15, down: 0.2, len: l, w: [l * 0.2, l * 0.24, l * 0.12], color: (g) => mix(blades.lo, blades.hi, g), dark: 0.75 });
       }
     }
   }

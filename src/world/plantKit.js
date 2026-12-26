@@ -15,7 +15,7 @@ export const PX = 0.0625;
 
 const linear = new THREE.Color();
 const lins = new Map();
-const lin = (hex) => {
+export const lin = (hex) => {
   let v = lins.get(hex);
   if (!v) {
     linear.setHex(hex);

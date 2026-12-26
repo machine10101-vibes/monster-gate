@@ -1,4 +1,4 @@
-import { hash3, shade } from '../engine/voxel.js';
+import { hash3 } from '../engine/voxel.js';
 import { facesFor, spotOn } from './facetRock.js';
 import { cragPlanes } from './rockSculpt.js';
 import { addCutLook, cutRock } from './rockLooks.js';
@@ -12,7 +12,7 @@ const GREEN = [0x3f8434, 0x50983e, 0x66ae48, 0x84c456];
 /** The brow: dry shore stone in thick beds, moss over its top and hanging in the mouth. */
 addCutLook('cove-brow', () => ({
   pal: (row) => BEDS[((row % 3) + 3) % 3], tints: [0x7c7a6e, 0x4e5e70], strong: 1.4, dip: [0.05, 0.03], crack: { n: 5, color: 0x23282c }, foot: 0.7, floor: -3,
-  cover: { tones: GREEN, from: 0.3, amount: 0.72, thick: 0.05, spill: 0.2, tufts: 0.35, blades: { len: 0.24, lo: 0x2f8a40, hi: 0x86d060 }, edge: shade(GREEN[0], 0.9) },
+  moss: { tones: GREEN, from: 0.3, amount: 0.72, r: 0.15, tufts: 0.35, blades: { len: 0.24, lo: 0x2f8a40, hi: 0x86d060 } },
 }));
 /** The stones wedged under it. */
 addCutLook('cove-wedge', () => ({ pal: DRY, tints: [0x7c7a6e, 0x4e5e70], strong: 1.3, crack: { n: 2, color: 0x23282c }, foot: 0.7, floor: -3 }));
@@ -23,7 +23,7 @@ const WET = { lo: 0x262c32, mid: 0x3a4248, hi: 0x525c62, dust: 0x24302a };
 addCutLook('cove-jamb', () => ({
   // Row 0 is also what bevels are painted with, at any height; as a course it lies under the sand.
   pal: (row) => (row && row < 6 ? WET : row === 6 ? { lo: 0x7c8280, mid: 0x989c96, hi: 0xb4b6ae } : BEDS[Math.abs(row) % 3]), tints: [0x7c7a6e, 0x4e5e70], strong: 1.4, dip: [0.03, 0.02], bed: 0.56, crack: { n: 5, color: 0x1e2226, len: 0.24 }, foot: 0.8,
-  cover: { tones: GREEN, from: 0.5, amount: 0.6, thick: 0.05, spill: 0.16, low: 9, edge: shade(GREEN[0], 0.9) },
+  moss: { tones: GREEN, from: 0.5, amount: 0.6, r: 0.14, low: 9 },
   after: (c) => {
     const list = facesFor(c, (f) => f.n[1] < 0.8 && f.n[1] > -0.2);
     for (let k = 0; k < 90 && list.length; k++) {

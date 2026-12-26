@@ -15,7 +15,7 @@ const bandsOf = (list, base = null) => list.map((b) => {
 const SAND_BANDS = bandsOf([0xc98a52, 0xd9a468, 0xb8733f, 0xe0b47c], 0xd8b56a);
 const BUTTE_BANDS = bandsOf([0xc98a52, 0xb8733f, 0xd9a468, 0xa8643a, 0xe0b47c, 0x96583a]);
 
-const MOSS = (greens, o = {}) => ({ tones: greens, from: 0.45, amount: 0.5, thick: 0.04, spill: 0.09, tufts: 0.3, blades: { len: 0.16, lo: greens[0], hi: greens[greens.length - 1] }, edge: shade(greens[0], 0.92), ...o });
+const MOSS = (greens, o = {}) => ({ tones: greens, from: 0.45, amount: 0.5, r: 0.088, tufts: 0.3, blades: { len: 0.13, lo: greens[0], hi: greens[greens.length - 1] }, ...o });
 
 /** The sea's marks on a shore rock: barnacles below the tide line, weed let down from it. */
 function tide(ctx) {
@@ -51,7 +51,7 @@ const LOOKS = {
   grey: () => ({
     pal: { lo: 0x646a72, mid: 0x8b9198, hi: 0xb3b8bc, dust: 0x66685a }, tints: [0xa49a86, 0x76828e], strong: 1.5,
     crack: { n: 2, color: 0x4a4e54 }, spots: { n: 6 },
-    cover: MOSS([0x47883a, 0x559a42, 0x68ac4c], { amount: 0.42, low: 0.12 }), after: (c) => footGrowth(c, { n: 4 }),
+    moss: MOSS([0x47883a, 0x559a42, 0x68ac4c], { amount: 0.42, low: 0.12 }), after: (c) => footGrowth(c, { n: 4 }),
   }),
   /** Desert sandstone: bare, banded in warm beds. */
   sand: ({ seed }) => ({
@@ -95,12 +95,12 @@ const LOOKS = {
   /** Jungle stone: green-grey and half swallowed by moss, ferns rooted in it. */
   jungle: () => ({
     pal: { lo: 0x545f50, mid: 0x778672, hi: 0x98a690, dust: 0x3f4a34 }, tints: [0x929e8a, 0x687666], strong: 1.4, crack: { n: 2, color: 0x363e34 },
-    cover: MOSS([0x3f8434, 0x50983e, 0x66ae48, 0x84c456], { from: 0.2, amount: 0.8, thick: 0.05, spill: 0.16, tufts: 0.4, blades: { len: 0.24, lo: 0x2f8a40, hi: 0x86d060 } }), after: (c) => footGrowth(c, { n: 5, len: 0.32, lo: 0x2f8a40, hi: 0x86d060 }),
+    moss: MOSS([0x3f8434, 0x50983e, 0x66ae48, 0x84c456], { from: 0.2, amount: 0.8, r: 0.12, tufts: 0.4, blades: { len: 0.24, lo: 0x2f8a40, hi: 0x86d060 } }), after: (c) => footGrowth(c, { n: 5, len: 0.32, lo: 0x2f8a40, hi: 0x86d060 }),
   }),
   /** A pond's edge: cool grey, wet at the waterline, moss on top. */
-  pond: () => ({ pal: { lo: 0x4d545c, mid: 0x707780, hi: 0x959ca4, dust: 0x33383b }, tints: [0x82806e, 0x5e6c7a], foot: 0.16, spots: { n: 3 }, cover: MOSS([0x47883a, 0x559a42, 0x6cb050], { amount: 0.55 }) }),
+  pond: () => ({ pal: { lo: 0x4d545c, mid: 0x707780, hi: 0x959ca4, dust: 0x33383b }, tints: [0x82806e, 0x5e6c7a], foot: 0.16, spots: { n: 3 }, moss: MOSS([0x47883a, 0x559a42, 0x6cb050], { amount: 0.55 }) }),
   /** The jungle basin's boulders: brown-grey, black and wet where they stand in the water, furred with moss. */
-  basin: () => ({ pal: { lo: 0x544f43, mid: 0x777262, hi: 0x979080, dust: 0x2a322e }, tints: [0x8a836c, 0x625f56], foot: 0.4, crack: { n: 3, color: 0x33302a }, cover: MOSS([0x2a5e2a, 0x3a7c34, 0x55a240, 0x86c24e], { amount: 0.62, thick: 0.09, spill: 0.3 }) }),
+  basin: () => ({ pal: { lo: 0x544f43, mid: 0x777262, hi: 0x979080, dust: 0x2a322e }, tints: [0x8a836c, 0x625f56], foot: 0.4, crack: { n: 3, color: 0x33302a }, moss: MOSS([0x2a5e2a, 0x3a7c34, 0x55a240, 0x86c24e], { amount: 0.62, r: 0.125 }) }),
   /** Cooling lava: a black crust broken into blocks, glowing in every crack. */
   magma: () => ({ pal: { lo: 0x1c1512, mid: 0x35251f, hi: 0x584238, dust: 0x1a1210 }, strong: 1.4, crack: embers(14, 0.5, 0.024) }),
   /** The cyclopes' boulders: big plain grey-brown stone. */
@@ -149,6 +149,7 @@ export function cutRock({ seed = 1, shape = 'boulder', w = 1, d = 1, h = 0.7, vo
     bed: 0.19 * k, run: 0.4 * k, chips: shape === 'columns' ? 0 : 1, foot: Math.min(0.5, 0.2 * k), floor: -0.09 * k, ...L, wear: 0.03 * k * (L.wear || 1),
   };
   if (L.cover) scaled.cover = { ...L.cover, thick: L.cover.thick * k, spill: (L.cover.spill || 0) * k, lap: (L.cover.lap ?? 0.02) * k };
+  if (L.moss) scaled.moss = { ...L.moss, r: L.moss.r * k };
   if (L.crack) scaled.crack = { ...L.crack, w: (L.crack.w || 0.026) * k };
   return cutStone(crags, scaled, seed, size);
 }
