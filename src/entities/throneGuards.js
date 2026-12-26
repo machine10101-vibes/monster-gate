@@ -1,11 +1,10 @@
 /**
  * The knights who keep the throne of Hellspire (src/data/throneLords.js), sculpted from the armour of the keeps' own watch
  * (src/entities/knights.js) and dressed for the hall they stand in. (Dawnspire's have bodies of their own:
- * throneguard.js, lightbearer.js and dawnMarshal.js.)
+ * throneguard.js, lightbearer.js and dawnMarshal.js. So has Hellspire's Throneguard: hellguard.js.)
  *
- *   Hellspire   the Throneguard under a bull's horns and a blood-red cape; the Hellcaster in a cowl with the
- *               Hellbrand in one hand and a coal of hellfire over the other; Malgrath, ram-horned, his plate cracked
- *               with fire and a skull on either shoulder
+ *   Hellspire   the Hellcaster in a cowl with the Hellbrand in one hand and a coal of hellfire over the other;
+ *               Malgrath, ram-horned, his plate cracked with fire and a skull on either shoulder
  *
  * Only the pieces that differ are carved here. The rest are the old knights' own, baked once and shared.
  */
@@ -150,19 +149,6 @@ const demonCape = (o = {}) => holyCape({
 
 let kits = {};
 const kitOf = (id, make) => (kits[id] = kits[id] || make());
-
-const bull = (H, CX, CZ) => {
-  for (const s of [-1, 1]) {
-    bullHorn(H, [[CX + s * 8, 20, CZ - 1], [CX + s * 16, 22, CZ - 1], [CX + s * 22, 29, CZ + 1], [CX + s * 22.5, 39, CZ + 4], [CX + s * 18, 48, CZ + 6]], 3.6, undefined, undefined, 1);
-    for (let k = 0; k < 3; k++) qspike(H, CX + s * (3 + k * 2.6), 27 - k, CZ - 3, s * 0.3, 1, -0.5, 8 - k * 1.6, 1.1, spikeC(960 + k));
-  }
-  qspike(H, CX, 26, CZ + 4, 0, 1, 0.1, 12, 1.5, spikeC(965));
-};
-const hellguardKit = () => kitOf('demonthroneguard', () => bakeKit((add) => ({
-  head: add(demonHead({ crown: false, dress: bull }), 28, 5, 24),
-  cloth: add(demonSkirt({ cloth: GORE.cloth, trimC: GORE.edge, tipC: 0x2a0806 }), 32, 43, 8),
-  cape: add(demonCape({ badge: skullBadge(45) }), 46, CAPE_H + 3, 9),
-})));
 
 /** The coal of hellfire that turns over a Hellcaster's open hand. */
 function hellcoal() {
@@ -342,6 +328,5 @@ function hellGuard(type, kit) {
   return rig;
 }
 
-export const buildHellThroneguard = () => hellGuard('demonthroneguard', hellguardKit());
 export const buildHellcaster = () => hellGuard('demonhellcaster', hellcasterKit());
 export const buildHellMarshal = () => hellGuard('hellmarshal', hellMarshalKit());

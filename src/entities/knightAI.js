@@ -385,19 +385,21 @@ export function deadKnight(m, dt, { u, side, bs, dissolve }) {
   o.scale.setScalar(bs);
   const K = m.model.kind;
   const onHit = ({ o: b }, v) => {
-    if (v > 1.4) g.fx.dust(m.x + (b.position.x * cy + b.position.z * sy) * bs, m.y, m.z + (b.position.z * cy - b.position.x * sy) * bs, 2, 0.8, K.apart ? 0x4a4040 : 0xb8b0a0);
+    if (v > 1.4) g.fx.dust(m.x + (b.position.x * cy + b.position.z * sy) * bs, m.y, m.z + (b.position.z * cy - b.position.x * sy) * bs, 2, 0.8, HOLY_ORDER.has(m.type) ? 0xb8b0a0 : 0x4a4040);
   };
   if (!K.apart) {
     K.die(m, dt, u, side, onHit);
-    // The light goes up out of him as he kneels.
-    for (const { R } of monsterEvents(m, 'leaving', 70, u > 0.2 && u < 1.5)) g.fx.emit(m.x + (R() - 0.5) * 1.1, m.y + 0.6 + R() * 1.6, m.z + (R() - 0.5) * 1.1, (R() - 0.5) * 0.4, 2 + R() * 2.6, (R() - 0.5) * 0.4, LEAVING[(R() * 3) | 0], 0.12, 1.1, -1);
+    const holy = HOLY_ORDER.has(m.type);
+    const cols = holy ? LEAVING : HELL;
+    // The light, or the fire, goes up out of him as he kneels.
+    for (const { R } of monsterEvents(m, 'leaving', 70, u > 0.2 && u < 1.5)) g.fx.emit(m.x + (R() - 0.5) * 1.1, m.y + 0.6 + R() * 1.6, m.z + (R() - 0.5) * 1.1, (R() - 0.5) * 0.4, 2 + R() * 2.6, (R() - 0.5) * 0.4, cols[(R() * 3) | 0], 0.12, 1.1, -1);
     for (const [at, size] of [[0.4, 0.2], [1.85, 0.3]]) {
       if (u < at || fl[at]) continue;
       fl[at] = true;
-      g.fx.shockwave(m.x, m.y, m.z, 0xb8b0a0, 2);
+      g.fx.shockwave(m.x, m.y, m.z, holy ? 0xb8b0a0 : 0x6a5a58, 2);
       g.shake(size);
     }
-    const gone = dissolve(2.7, 0.8, [0xffffff, 0xffe89a, 0x9ad8ff, 0xf5f6f8], 5);
+    const gone = dissolve(2.7, 0.8, holy ? [0xffffff, 0xffe89a, 0x9ad8ff, 0xf5f6f8] : [0xff3a1a, 0xff8a2a, 0x3a0a08, 0x1a1214], 5);
     if (gone > 0) o.scale.setScalar(bs * Math.max(0.001, 1 - gone * gone));
     return;
   }

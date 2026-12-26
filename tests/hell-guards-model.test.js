@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import * as THREE from 'three';
+import { JOINT_TYPES } from '../src/entities/limbJoints.js';
+import { Monster, MONSTER_BUILDERS } from '../src/entities/monsters.js';
+import { serverAnimState, strokesOf } from '../src/entities/serverAnim.js';
+import { strokeOf } from '../src/entities/blow.js';
+
+// The knights of the Throne of Hellspire who have bodies of their own.
+const DT = 1 / 60;
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
+/** One of them as World 1 drives him, with nothing round him but flat ground and a hunter. */
+function guard(type, state = 'idle') {
+  const m = new Monster({
+    scene: new THREE.Scene(), monsters: [], fx: quiet(), vfx: quiet(), audio: quiet(), hud: quiet(), time: 0,
+    shake() {}, punch() {}, slowmo() {}, spawnProjectile() {}, screenOf: () => [0, 0, false],
+    world: { heightAt: () => 0, isWater: () => false, resolve: () => false, playable: () => true, clampToZone: (x, z) => [x, z], realm: 'over', canStep: () => true },
+    player: { pos: { x: 0, y: 0, z: 9 }, dead: false },
+  }, type, 0, 0);
+  Object.assign(m, { spawnT: 0, yaw: 0, vyaw: 0, prevYaw: 0, phase: 0, serverAuthoritative: true, serverId: 'm1', stateN: 1 });
+  m.applyServerAnimState(state);
+  return m;
+}
+function run(m, secs, seen = () => {}) {
+  for (let s = 0; s < secs - 1e-6; s += DT) {
+    if (m.dead) m.deadAnim(DT);
+    else {
+      m.t += DT;
+      m.animate(DT, 9);
+    }
+    m.obj.updateMatrixWorld(true);
+    seen(m);
+  }
+}
+const meshes = (root) => {
+  const out = [];
+  root.traverse((o) => o.isMesh && out.push(o));
+  return out;
+};
+const head = (m) => m.model.parts.hand.localToWorld(V(0, (m.model.edge[0] + m.model.edge[1]) / 2, 0));
+const light = (m) => m.model.fire.color.g;
+const at = (o) => o.getWorldPosition(V());
+const slay = (m, side) => Object.assign(m, { dead: true, deadT: 0, deadFlags: {}, deadSide: side, hvy: 0, loot: [1] });
+const box = (o) => new THREE.Box3().setFromObject(o, true);
+const tris = (o) => meshes(o).reduce((n, m) => n + m.geometry.index.count / 3, 0);
+/** Which of a type's strokes falls to its nth blow, and the first blow after the second that is stroke `kind`. */
+const nth = (type, kind) => {
+  let n = 2;
+  while (strokeOf({ type, serverId: 'm1', blow: { n } }, strokesOf(type)) !== kind) n++;
+  return n;
+};
+/** He hunts, then strikes stroke `kind` as World 1 tells it; `seen` is called on every frame of it. */
+function blow(type, kind, seen) {
+  const m = guard(type, 'chase');
+  run(m, 1);
+  const before = light(m);
+  m.stateN = nth(type, kind);
+  m.applyServerAnimState('windup');
+  assert.equal(m.state, serverAnimState(type, 'windup', kind));
+  run(m, 0.55, seen);
+  assert.ok(light(m) > before + 0.3, `he burns higher: ${before} to ${light(m)}`);
+  m.stateN++;
+  m.applyServerAnimState('attack');
+  run(m, 0.3, seen);
+  return m;
+}
+
+/* ------------------------------------------------------------ the Throneguard ------------------------------------------------------------ */
+
+const GUARD = 'demonthroneguard';
+/** The tips of his two horns. */
+const horns = (m) => [-1, 1].map((s) => m.model.parts.head.localToWorld(V(s * 10.5 * 0.0615, 19.2 * 0.0615, 5 * 0.0615)));
+
+test('the Throneguard of Hellspire is a bull in iron with a furnace in him, a cape, and a skull on his shield', () => {
+  const a = MONSTER_BUILDERS[GUARD]();
+  const b = MONSTER_BUILDERS[GUARD]();
+  // Eleven of them hold the halls.
+  assert.ok(tris(a.root) > 70000 && tris(a.root) < 108000, `triangles ${tris(a.root)}`);
+  a.root.updateMatrixWorld(true);
+  assert.ok(box(a.root).max.y > 3.4 && box(a.root).max.y < 3.9, `as tall as he was, horns and all: ${box(a.root).max.y}`);
+  const [l, r] = horns({ model: a });
+  assert.ok(l.distanceTo(r) > 1.2, 'horns as broad as his shoulders');
+  for (const k of ['cape', 'skirts', 'shield', 'sword', 'capL', 'capR', 'tasL', 'tasR']) assert.ok(a.parts[k], k);
+  for (const k of ['head', 'body', 'hand', 'shield']) assert.ok(meshes(a.parts[k]).some((m) => m.material === a.fire), `fire in his ${k}`);
+  assert.notEqual(a.fire, b.fire, 'each burns by himself');
+  assert.notEqual(a.mat, b.mat, 'and is lit by himself when struck');
+  assert.ok(!JOINT_TYPES.includes(GUARD), 'his wrists and ankles are his own');
+});
+
+test('he stands with the edge of his cleaver before him, and paws the ground', () => {
+  const m = guard(GUARD);
+  run(m, 2);
+  const node = m.model.fighter.weapon.node;
+  let [back, up] = [9, 0];
+  run(m, 40, () => {
+    const edge = V(0, 0, 1).transformDirection(node.matrixWorld);
+    assert.ok(edge.z > 0.3 && edge.y < 0, `the edge is to the front, and down: ${edge.toArray()}`);
+    const f = at(m.model.parts.footR);
+    [back, up] = [Math.min(back, f.z), Math.max(up, f.y)];
+  });
+  const f = at(m.model.parts.footR);
+  assert.ok(back < f.z - 0.12 || up > f.y + 0.05, `his hoof goes back and forth: ${back} of ${f.z}, ${up} of ${f.y}`);
+});
+
+test('three blows: he hews from far behind him right across, comes up with the blade from the floor, and tosses his horns', () => {
+  assert.equal(strokesOf(GUARD), 3);
+  const watch = (f) => {
+    const o = { x: [9, -9], y: [9, -9], z: [9, -9] };
+    return [o, (m) => { for (const p of [f(m)].flat()) for (const k of 'xyz') o[k] = [Math.min(o[k][0], p[k]), Math.max(o[k][1], p[k])]; }];
+  };
+  const [hew, a] = watch(head);
+  blow(GUARD, 0, a);
+  assert.ok(hew.x[1] > 1.5 && hew.x[0] < -0.8 && hew.z[0] < -1 && hew.z[1] > 1.8 && hew.y[0] > 0.8, `right round him, level: ${JSON.stringify(hew)}`);
+  const [rise, b] = watch(head);
+  blow(GUARD, 1, b);
+  assert.ok(rise.y[0] < 0.9 && rise.y[1] > 3.3 && rise.z[1] > 1.6, `from low to over his shoulder: ${JSON.stringify(rise)}`);
+  const [gore, c] = watch(horns);
+  const m = blow(GUARD, 2, c);
+  assert.ok(gore.y[0] < 2.8 && gore.y[1] > gore.y[0] + 0.7 && gore.z[1] > 1.6, `his horns go down, forward and up: ${JSON.stringify(gore)}`);
+  assert.ok(at(m.model.parts.shield).x < -0.9, `the shield is out of the way: ${at(m.model.parts.shield).x}`);
+});
+
+test('struck down his fire roars up and goes out as he kneels, and he goes over on his face', () => {
+  for (const side of [1, -1]) {
+    const m = guard(GUARD, 'chase');
+    run(m, 0.5);
+    slay(m, side);
+    const p = m.model.parts;
+    run(m, 0.4);
+    assert.ok(light(m) > 1.5, `the fire leaps up: ${light(m)}`);
+    run(m, 0.5);
+    for (const k of ['L', 'R']) assert.ok(at(p[`knee${k}`]).y < 0.5 && at(p[`foot${k}`]).z < at(p[`knee${k}`]).z - 0.4, `he is on his knees: ${at(p[`knee${k}`]).toArray()}`);
+    assert.ok(horns(m).every((h) => h.z > 0.9), 'his horns sink before him');
+    run(m, 1.4);
+    assert.ok(light(m) < 0.05, `it is out: ${light(m)}`);
+    for (const k of ['shield', 'hand', 'head']) assert.equal(p[k].parent, m.obj, `the ${k} has come off him`);
+    for (const k of ['body', 'armL', 'legR', 'capR', 'cape']) assert.notEqual(p[k].parent, m.obj, `his ${k} is still on him`);
+    assert.ok(at(p.capL).z > at(p.footL).z + 1.5, 'he fell forward');
+    for (const k of ['head', 'body', 'hip', 'hand', 'shield']) assert.ok(box(p[k]).min.y > -0.15 && at(p[k]).y - m.y < 1, `his ${k} lies on the ground: ${box(p[k]).min.y}, ${at(p[k]).y}`);
+  }
+});

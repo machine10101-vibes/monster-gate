@@ -22,6 +22,23 @@ after pictures sent to the owner. They go live once all ten are done.
   A staff planted beside one who kneels is now set down exactly, whatever his size (`throneguard.js`). The codex speaks of him as he is now.
 - Tests: `holy-juggernaut-model` (6, new); he is in `monster-steps` and `monster-same-view`, and in `boss-specials` by his own poses.
 
+## 52. The Demon Knight Throneguard (`src/entities/hellguardForm.js`, `hellguard.js`; `hellForm.js` is Hellspire's shared kit)
+
+- Body: 102580 triangles (65916 before); there are eleven in the halls, no more than four or five in one. A bull in black iron: a bull's helm with
+  ringed horns, a ring in the nose, fire in the eyes and a mane; a furnace behind iron ribs in his breastplate; two tusks on either
+  shoulder; saw-edged vambraces; hooves shod in iron; a torn tabard, and a horned skull burnt into a blood-red cape. A bull's skull is bolted
+  to his shield, and his cleaver is sawn along the back, its edge glowing. As tall as he was.
+- Movement: he stands square with the edge of the cleaver before him, paws the ground, tosses his horns and looks along the hall; he runs low behind
+  shield and horns. Three blows where he had one: a hew right across from far behind him, a rip upward from the floor, and a toss of
+  the horns with the shield thrown wide. His charge and his hellfire have poses of their own. The fire in him draws like a bellows and roars as a
+  blow gathers. Damage, timing and size are as they were.
+- Death: the fire roars up and goes out as he drops to both knees and his horns sink; shield and cleaver fall, he goes over on his face, and the helm
+  breaks off and rolls. What rises from him is fire, not Dawnspire's light (`knightAI.js`).
+- The old builder is gone from `throneGuards.js`; the Hellcaster, Malgrath and the Shadow King are the same to the last corner (compared by hash).
+  The codex speaks of him as he is now.
+- Tests: `hell-guards-model` (4, new); he is in `weapon-grips`, `monster-steps` and `monster-same-view`. `limb-joints` takes the Hellcaster for its example
+  of the old rig in his place.
+
 ## Failures and retries
 
 - 2026-12-26 11:45, 51, iteration 1, first pictures. Exact error: "TypeError: rig.hold is not a function". Root cause: the new body under the old
@@ -45,6 +62,26 @@ after pictures sent to the owner. They go live once all ten are done.
   skirts gather to the height of his hips. Outcome: pass.
 - 2026-12-26 12:04, 51, iteration 5, `monster-steps`. Exact error: "it lies 6.40 m high". Root cause: the maul stayed standing beside him. Retry: his fist
   opens at the end and it goes over. Outcome: pass.
+
+- 2026-12-26 15:37, 52, iteration 1, first pictures. The fire in his breast could not be seen, the red rims were coral and everywhere, his face was
+  sunk between his shoulders. Root cause: gaps between the ribs under a voxel wide; reds come out lighter than painted; the neck too low. Retry: three
+  thinner ribs over a deeper hole, darker red and bright iron on most rims, the neck up and forward. Outcome: all three read.
+- 2026-12-26 15:38, 52, iteration 1, the fitted poses. Two gathering poses were written into the blows that follow them. Root cause: the fitting tool needs
+  the name of a pose that is shared. Retry: named, and fitted again. Outcome: every pose within 6 cm of its mark.
+- 2026-12-26 15:39, 52, iteration 1, films. He turned his back in the hew. Root cause: his waist and hips both turned too far. Retry: a quarter less of
+  each. Outcome: he hews across with his face to the front.
+- 2026-12-26 15:40, 52, iteration 2, his tests. Exact errors: "he is on his knees: 1.399793511391274 to 1.7297500000000001"; "it lies at -0.216 m";
+  "his horns go down, forward and up". Root causes: the height of his hips was added twice, so he knelt in the air; his hands went into the floor
+  as he fell; my limit on the horns was 7 cm too low. Retry: added once; his arms lie along the floor; the limit 2.8 m. Outcome: the first still failed.
+- 2026-12-26 15:41, 52, iteration 3, his tests. Exact error: "he is on his knees: 1.399793511391274 to 1.141100158588888". Root cause: the test
+  measured his hips, which drop little on legs so short; his knees were on the floor. Retry: the test measures knees and feet. Outcome: pass.
+- 2026-12-26 15:42, 52, iteration 4, `weapon-grips`. Exact error: "demonthroneguard as built: up -0.54, forward 0.81". Root cause: he stood with the
+  point of the cleaver low and ran with it behind him, and a blade is carried up and forward here. Retry: both holds changed to the rule.
+  Outcome: 58/58 in that group.
+
+## Checks
+
+- 52, 2026-12-26 15:44: four groups 58/58, 59/59, 55/55, 6/6; `npm run build` passes. The full suite and the smoke check are due with the ten.
 
 ## Release
 

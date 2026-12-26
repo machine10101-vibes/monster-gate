@@ -49,7 +49,7 @@ test('a cut limb keeps its outline: nothing is lost at the wrist or the ankle', 
 });
 
 test('the planted foot lies flat however the leg is bent, and the body rides on it', () => {
-  for (const type of ['palefootman', 'demonthroneguard', 'cyclopsking']) {
+  for (const type of ['palefootman', 'demonhellcaster', 'cyclopsking']) {
     const mod = MONSTER_BUILDERS[type]();
     const p = mod.parts;
     p.legL.rotation.x = -0.4;

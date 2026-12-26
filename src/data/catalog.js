@@ -865,7 +865,7 @@ export const MONSTERS = [
   },
   {
     id: 'demonthroneguard', name: 'Demon Knight Throneguard', level: 40, temper: 'Merciless', style: 'Melee', habitat: 'The Throne of Hellspire, the halls inside the obsidian fortress on tile 14, reached by the monster gate in its courtyard',
-    desc: 'A Demon Knight of the inner guard: jagged black plate, a bull\'s horns on the helm, a blood-red cape with a skull burnt into it, a serrated sword and a spiked shield. Throneguards stand in ranks down each hall and hold it together. They draw the sword well back and hew across. The ward out of a hall stays shut while any of its company stand.',
+    desc: 'A Demon Knight of the inner guard, a head taller than the knights on the walls: black iron plate beaten into a bull, with great ringed horns, a ring through the nose and hooves shod in iron. A furnace burns behind the ribs of his breastplate. A bull\'s skull is bolted to his shield, and a horned skull is burnt into his blood-red cape. His cleaver is sawn along the back and its edge glows. He hews right across, rips upward from the floor, or drops the shield aside and tosses his horns, and the furnace roars before every blow. Throneguards stand in ranks down each hall and hold it together. The ward out of a hall stays shut while any of its company stand.',
     lore: 'A Demon Knight who breaks and runs is sent to the walls. One who does not is sent inside, and is not seen on the walls again.',
   },
   {

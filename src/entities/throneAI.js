@@ -6,7 +6,8 @@ import { KNIGHT_BUSY, animateKnight, deadKnight, knightDur, knightHoldsWarn, kni
 import { buildLightbearer } from './lightbearer.js';
 import { buildThroneguard } from './throneguard.js';
 import { buildDawnMarshal } from './dawnMarshal.js';
-import { buildHellMarshal, buildHellThroneguard, buildHellcaster } from './throneGuards.js';
+import { buildHellguard } from './hellguard.js';
+import { buildHellMarshal, buildHellcaster } from './throneGuards.js';
 import { gust, scatter, shock, spray } from './impactFx.js';
 import { soilOf } from './strikeFx.js';
 
@@ -36,7 +37,7 @@ export const DEFS = {
   holythroneguard: { name: 'Holy Knight Throneguard', hp: 400, radius: 1.08, speed: 3.3, dmg: 5, gold: [95, 145], aggro: 15, build: buildThroneguard },
   holylightbearer: { name: 'Holy Knight Lightbearer', hp: 320, radius: 1.0, speed: 3.0, dmg: 6, gold: [95, 145], aggro: 16, build: buildLightbearer },
   dawnmarshal: { name: 'Ser Aurelion, the Dawn Marshal', hp: 1050, radius: 1.3, speed: 3.3, dmg: 8, gold: [260, 380], aggro: 17, build: buildDawnMarshal },
-  demonthroneguard: { name: 'Demon Knight Throneguard', hp: 440, radius: 1.08, speed: 3.4, dmg: 6, gold: [100, 150], aggro: 15, build: buildHellThroneguard },
+  demonthroneguard: { name: 'Demon Knight Throneguard', hp: 440, radius: 1.08, speed: 3.4, dmg: 6, gold: [100, 150], aggro: 15, build: buildHellguard },
   demonhellcaster: { name: 'Demon Knight Hellcaster', hp: 350, radius: 1.0, speed: 3.0, dmg: 6, gold: [100, 150], aggro: 16, build: buildHellcaster },
   hellmarshal: { name: 'Malgrath, the Hell Marshal', hp: 1150, radius: 1.3, speed: 3.4, dmg: 8, gold: [280, 400], aggro: 17, build: buildHellMarshal },
 };
@@ -61,7 +62,7 @@ export const FX = {
   holythroneguard: { ...guardFx(dawnFx, 4.1), deathDur: 3.5 },
   holylightbearer: { ...guardFx(dawnFx, 4.0), deathDur: 3.5 },
   dawnmarshal: { ...guardFx(dawnFx, 5.1), deathDur: 3.5 },
-  demonthroneguard: guardFx(hellFx, 4.1),
+  demonthroneguard: { ...guardFx(hellFx, 4.1), deathDur: 3.5 },
   demonhellcaster: guardFx(hellFx, 4.0),
   hellmarshal: guardFx(hellFx, 5.1),
 };
