@@ -1,15 +1,14 @@
 import { clamp, ramp, smooth, soon } from './beastMoves.js';
-import { fallApart } from './boneFall.js';
+import { comeApart } from './boneMan.js';
 import { CURSED, cursedPirateForm } from './cursedPirateForm.js';
 import { buildMan, drift, stance, swing } from './man.js';
-import { monsterDice } from './monsterDice.js';
 
 /**
  * How the Cursed Pirate goes about it (his body is src/entities/cursedPirateForm.js, the way any man moves
  * src/entities/man.js): bones that the curse drags along by the shoulders, a stump that he swings stiff and stamps down, a
  * skull that rattles and a jaw that will not stay shut. Struck down, he comes apart.
  */
-const { sin, cos, abs, max, min, floor } = Math;
+const { sin, abs, max, min, floor } = Math;
 
 const CALM = stance({ lean: 0.1, twist: 0.1, turn: 0.06, crouch: 0.02, roll: 0.05, rx: 0.02, rz: 0.24, re: -0.95, rb: -0.42, ra: 0.1, lx: 0.02, lz: 0.2, le: -0.5, x0: -0.04, z0: 0.06, x1: 0.06, z1: -0.06, hx: 0.1, hz: -0.1 });
 const UP = stance({ lean: 0.24, twist: 0.34, turn: 0.2, crouch: 0.07, roll: 0, rx: -0.55, rz: 0.42, re: -1.0, rb: -0.68, ra: 0.12, lx: -1.05, ly: 0, lz: 0.28, le: -0.6, lw: -0.5, x0: -0.04, z0: 0.18, x1: 0.06, z1: -0.18, hx: 0.02, hz: 0.06 }, CALM);
@@ -75,52 +74,28 @@ export const CURSED_KIND = {
   /** The curse goes out of him from the ground up: his knees go, and he falls in on himself, the skull last. */
   apart(m, dt, u, side, onHit) {
     const p = m.model.parts;
-    const R = m.boneFall ? null : monsterDice(m, 'apart');
-    const D = (m.comes ||= (() => {
-      const r = () => R() - 0.5;
-      const rigid = (o, at, v, spin, lie, more) => ({ o, at, v, spin, lie, ...more });
-      return { y: p.hip.position.y, x: p.body.rotation.x, long: -p.kneeL.position.y - p.footL.position.y, legs: [[p.legL, p.kneeL, p.footL], [p.legR, p.kneeR, p.footR]].map((o) => ({ o, x: o.map((j) => j.rotation.x) })), list: [
-        rigid(p.hand, 0.16, [0.7 + r() * 0.4, 1.4, 0.5], [2, 1, -3], 'flat', { bounce: 0.36 }),
-        rigid(p.handL, 0.3, [-0.7, 0.8, 0.5 + r() * 0.5], [4 * r(), 5, 6], 'flat'),
-        rigid(p.elbowL, 0.3, [-0.6 + r() * 0.3, 0.4, 0.5], [3, 2 * r(), 3], 'long'),
-        rigid(p.armL, 0.36, [-0.8, 0.5, -0.2 + r() * 0.4], [2, r(), 4], 'long'),
-        rigid(p.elbowR, 0.4, [0.6 + r() * 0.3, 0.4, 0.5], [3, 2 * r(), -3], 'long'),
-        rigid(p.armR, 0.44, [0.8, 0.5, r() * 0.4], [2, r(), -4], 'long'),
-        rigid(p.hat, 0.5, [side * 0.5 + r() * 0.3, 1.5, -0.8], [-3.5, 1, side * -1], 'top', { bounce: 0.15 }),
-        rigid(p.jaw, 0.62, [side * 0.3, 1.2, 1], [6, 2, 1], 'top', { bounce: 0.4 }),
-        rigid(p.head, 0.6, [side * 0.75 + r() * 0.3, 1.7, 0.85], [5, 0.6, side * -2.4], 'roll', { bounce: 0.42, r: 0.15 }),
-        rigid(p.footL, 0.34, [-0.4, 0.2, 0.2], [1, 0, 2], 'top'), rigid(p.kneeL, 0.34, [-0.6, 0.3, 0.7], [1.6, 0, 1.4], 'long', { bounce: 0.42 }),
-        rigid(p.legL, 0.42, [-0.5, 0.2, 0.3], [-2, 1, 1], 'long'),
-        rigid(p.footR, 0.48, [0.3, 0.1, 0.5], [0.6, 0.4, 0], 'top'), rigid(p.kneeR, 0.48, [0.45, 0.2, 0.2], [1.5, 0, -1], 'long'),
-        rigid(p.legR, 0.52, [0.5, 0.2, 0], [-2, -1, -1], 'long'),
-        rigid(p.body, 0.52, [r() * 0.3, 0.2, 0.25], [2.4, 0, side * -0.5], 'flat', { bounce: 0.12 }),
-        rigid(p.hip, 0.54, [0, 0, -0.1], [-1.2, 0.4, 0], 'flat', { bounce: 0.12 }),
-      ] };
-    })());
-    // Up to then he sinks, arms dropping, and looks at what is happening to him.
-    const k = ramp(0, 0.55, u);
-    if (u < 0.56) {
-      const f = soon(dt, 12);
-      const sink = 0.34 * k * k;
-      if (!m.boneFall?.all.at(-1).free) p.hip.position.y = D.y - sink;
-      // What still holds of his legs folds under him, so that he sinks onto his feet and not into the ground.
-      D.legs.forEach(({ o: [leg, knee, foot], x }) => {
-        const bend = Math.acos(max(-1, cos(x[1] / 2) - sink / D.long));
-        const more = bend - abs(x[1] / 2);
-        if (leg.parent === p.hip) leg.rotation.x = x[0] - more;
-        if (knee.parent === leg) knee.rotation.x = x[1] + 2 * more;
-        if (foot.parent === knee) foot.rotation.x = x[2] - more;
-      });
-      if (!m.boneFall?.all.at(-2).free) p.body.rotation.x += (D.x + 0.1 + 0.35 * k - p.body.rotation.x) * f;
-      if (u < 0.6) { p.head.rotation.x += (0.5 - p.head.rotation.x) * f; p.jaw.rotation.x += (0.5 - p.jaw.rotation.x) * f; }
-      p.head.rotation.z = sin(u * 60) * 0.06;
-      if (u < 0.3) p.armL.rotation.x += (-0.9 - p.armL.rotation.x) * f;
-    }
+    const F = comeApart(m, dt, u, (piece, r) => [
+      piece(p.hand, 0.16, [0.7 + r() * 0.4, 1.4, 0.5], [2, 1, -3], 'flat', { bounce: 0.36 }),
+      piece(p.handL, 0.3, [-0.7, 0.8, 0.5 + r() * 0.5], [4 * r(), 5, 6], 'flat'),
+      piece(p.elbowL, 0.3, [-0.6 + r() * 0.3, 0.4, 0.5], [3, 2 * r(), 3], 'long'),
+      piece(p.armL, 0.36, [-0.8, 0.5, -0.2 + r() * 0.4], [2, r(), 4], 'long'),
+      piece(p.elbowR, 0.4, [0.6 + r() * 0.3, 0.4, 0.5], [3, 2 * r(), -3], 'long'),
+      piece(p.armR, 0.44, [0.8, 0.5, r() * 0.4], [2, r(), -4], 'long'),
+      piece(p.hat, 0.5, [side * 0.5 + r() * 0.3, 1.5, -0.8], [-3.5, 1, side * -1], 'top', { bounce: 0.15 }),
+      piece(p.jaw, 0.62, [side * 0.3, 1.2, 1], [6, 2, 1], 'top', { bounce: 0.4 }),
+      piece(p.head, 0.6, [side * 0.75 + r() * 0.3, 1.7, 0.85], [5, 0.6, side * -2.4], 'roll', { bounce: 0.42, r: 0.15 }),
+      piece(p.footL, 0.34, [-0.4, 0.2, 0.2], [1, 0, 2], 'top'), piece(p.kneeL, 0.34, [-0.6, 0.3, 0.7], [1.6, 0, 1.4], 'long', { bounce: 0.42 }),
+      piece(p.legL, 0.42, [-0.5, 0.2, 0.3], [-2, 1, 1], 'long'),
+      piece(p.footR, 0.48, [0.3, 0.1, 0.5], [0.6, 0.4, 0], 'top'), piece(p.kneeR, 0.48, [0.45, 0.2, 0.2], [1.5, 0, -1], 'long'),
+      piece(p.legR, 0.52, [0.5, 0.2, 0], [-2, -1, -1], 'long'),
+      piece(p.body, 0.52, [r() * 0.3, 0.2, 0.25], [2.4, 0, side * -0.5], 'flat', { bounce: 0.12 }),
+      piece(p.hip, 0.54, [0, 0, -0.1], [-1.2, 0.4, 0], 'flat', { bounce: 0.12 }),
+    ], onHit);
     // The fire in him leaps and is gone.
     const out = u < 0.3 ? 1 + 1.2 * smooth(u / 0.3) : max(0.001, 2.2 * (1 - ramp(0.3, 0.65, u)));
     p.heart.scale.set(min(1.5, out), out, min(1.5, out));
     p.eyes.scale.setScalar(max(0.001, 1 - ramp(1.2, 1.7, u)) * (0.9 + 0.1 * sin(floor(u * 30) * 7.7)));
-    return fallApart(m, u, D.list, onHit);
+    return F;
   },
 };
 

@@ -8,7 +8,8 @@ import { cornersOf } from './fighterMoves.js';
  * `pieces`: [{ o: the joint, at: seconds from the death until it lets go, v: [x, y, z] m/s, spin: [x, y, z] rad/s, lie:
  * 'long' (its y axis ends level: a limb), 'flat' (its z axis ends upright: a coat, ribs), 'top' (its y axis does: a hat), 'side' (its x axis does: a
  * hammer) or 'roll' (as it comes: a skull, r its size), bounce }], in the model's own metres, those further out on the body before what they hang from,
- * unless they are to go down with it and come off it there. `big`: it is many pieces in one, and touches the ground where it is carved to.
+ * unless they are to go down with it and come off it there. `big`: it is many pieces in one, and touches the ground where it is carved to; `soft`:
+ * what hangs on it that gives way, and does not hold it up.
  */
 const STEP = 1 / 120;
 const G = 13;
@@ -20,12 +21,12 @@ const _m = new THREE.Matrix4();
 const _b = new THREE.Box3();
 
 /** The points of a piece that can touch the ground: the corners of each of its meshes' boxes, from its joint. */
-function hull(o) {
+function hull(o, soft = []) {
   const out = [];
   o.updateWorldMatrix(true, true);
   const inv = new THREE.Matrix4().copy(o.matrixWorld).invert();
   o.traverse((c) => {
-    if (!c.isMesh) return;
+    if (!c.isMesh || soft.some((g) => within(c, g))) return;
     if (!c.geometry.boundingBox) c.geometry.computeBoundingBox();
     _b.copy(c.geometry.boundingBox);
     _m.multiplyMatrices(inv, c.matrixWorld);
@@ -67,9 +68,9 @@ export function fallApart(m, u, pieces, onHit = null) {
         o.updateWorldMatrix(true, true);
         const from = F.all.find((q) => q.free && q !== p && within(p.o, q.o));
         o.attach(p.o);
-        p.hull = p.big ? cornersOf(p.o, [], 7) : hull(p.o);
+        p.hull = p.big ? cornersOf(p.o, [], 7) : hull(p.o, p.soft);
         // What it came off, already lying there, settles again without it.
-        if (from) Object.assign(from, { hull: from.big ? cornersOf(from.o, [], 7) : hull(from.o), still: false, down: 0 });
+        if (from) Object.assign(from, { hull: from.big ? cornersOf(from.o, [], 7) : hull(from.o, from.soft), still: false, down: 0 });
         [p.vel, p.w] = [new THREE.Vector3(...(p.v || [0, 0, 0])), new THREE.Vector3(...(p.spin || [0, 0, 0]))];
       }
       if (p.still) continue;
@@ -111,4 +112,24 @@ export function fallApart(m, u, pieces, onHit = null) {
     }
   }
   return F;
+}
+
+/** Bends what hangs loose (`soft` above: hair, a cap's end) up from its joint until it lies along the ground and not in it. */
+export function layAlong(m, o) {
+  const pts = (o.userData.ends ||= cornersOf(o, [], 7));
+  const low = new THREE.Vector3();
+  o.parent.updateWorldMatrix(true, false);
+  o.parent.getWorldQuaternion(_r);
+  const inv = _r.clone().invert();
+  for (let i = 0; i < 48; i++) {
+    o.updateWorldMatrix(false, false);
+    low.y = Infinity;
+    for (const q of pts) if (X.copy(q).applyMatrix4(o.matrixWorld).y < low.y) low.copy(X);
+    if (low.y > m.obj.position.y - 0.02) return;
+    // Turned in the upright plane its lowest end is in, that end goes up.
+    low.sub(Y.setFromMatrixPosition(o.matrixWorld));
+    X.set(-low.z, 0, low.x);
+    if (X.lengthSq() < 1e-5) X.set(1, 0, 0);
+    o.quaternion.premultiply(_q.setFromAxisAngle(X.normalize().applyQuaternion(inv), 0.05));
+  }
 }

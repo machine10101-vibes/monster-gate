@@ -952,7 +952,7 @@ export const MONSTERS = [
   },
   {
     id: 'drownedpirate', name: 'Drowned Deckhand', level: 70, temper: 'Vengeful', style: 'Melee', habitat: 'The flooded grotto of Blacktide Cove, around the wreck of the Sovereign Tide',
-    desc: 'A skeleton in sea-rotted green, its brass gone to verdigris, with a cold blue light where its eyes were. The hands who went down with the Sovereign Tide and never left her. They stand watch on the black sand around the wreck and hit like the tide coming in.',
+    desc: 'A common sailor drowned with the Sovereign Tide, down to his bones: a rotten striped jersey, a knitted cap, kelp for hair and beard, coral growing on one shoulder, a cold blue light where his eyes were and another in the green lantern at his belt. He swings the ship\'s small anchor in both hands, down out of the air or right round him, and the chain follows it. These hands never left her: they stand watch on the black sand around the wreck and hit like the tide coming in.',
   },
   {
     id: 'pirateking', name: 'Captain Blacktide, the Pirate King', level: 140, temper: 'Tyrannical', style: 'Duelist', habitat: 'The deck of the Sovereign Tide, wrecked in the grotto at the far end of Blacktide Cove under Blacktide Rock',

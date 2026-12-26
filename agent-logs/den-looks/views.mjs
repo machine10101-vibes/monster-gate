@@ -39,6 +39,8 @@ export default {
     crew1low: { at: [44, 207], cam: [[36, 3.4, 206], [32, 1.2, 193]] },
     crew2: { at: [58, 172], turn: 0 },
     crew2low: { at: [50, 172], cam: [[60, 4, 170], [63, 1, 156]] },
+    shore: { at: [45, 76], turn: 0 },
+    shorelow: { at: [36, 80], cam: [[43.4, 2.2, 74.6], [41, 1.3, 70.4]] },
   },
   varkarn: {
     arrive: { turn: 0, hud: true },

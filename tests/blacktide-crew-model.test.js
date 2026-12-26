@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import { strokeOf } from '../src/entities/blow.js';
+import { KEDGE } from '../src/entities/drownedPirateForm.js';
 import { loading, rammed } from '../src/entities/gunner.js';
 import { BORE, MUZZLE, ROD } from '../src/entities/gunnerForm.js';
 import { JOINT_TYPES } from '../src/entities/limbJoints.js';
@@ -62,6 +63,7 @@ function blow(type, kind, seen, { wind = 0.55, after = 0.35 } = {}) {
 const LOOKS = {
   corsair: { tris: [28000, 60000], tall: [1.85, 2.2], own: ['skirts', 'sash', 'knot', 'scabbard', 'jaw', 'hand'] },
   gunner: { tris: [28000, 65000], tall: [2, 2.35], own: ['skirts', 'sash', 'hat', 'queue', 'horn', 'gun', 'shield', 'hand'] },
+  drownedpirate: { tris: [40000, 75000], tall: [1.85, 2.2], own: ['skirts', 'mane', 'hankL', 'hankR', 'beard', 'tassel', 'lantern', 'lamp', 'eyes', 'jaw', 'hand'] },
 };
 
 test('each of the crew is a body of his own, carved once, standing on the ground', () => {
@@ -95,6 +97,60 @@ test('the Corsair draws his scimitar back across his chest, and the cut comes ro
   assert.ok(side(-0.12, 0.1, 'y')[0] > 0.7 && side(-0.12, 0.1, 'y')[1] < 1.9, `flat: ${side(-0.12, 0.1, 'y')}`);
   assert.ok(lunge(-0.02, 0.15, 'z')[1] > 2.1, `the point goes through him: ${lunge(-0.02, 0.15, 'z')}`);
   assert.ok(chop(-0.35, -0.1, 'y')[1] > 2.2 && chop(0, 0.12, 'y')[0] < 0.8, `over his shoulder and down: ${chop(-0.35, -0.1, 'y')} ${chop(0, 0.12, 'y')}`);
+});
+
+test('the Deckhand has both hands on the anchor in all he does, brings it down into the ground before him or right round, and its chain comes after', () => {
+  const type = 'drownedpirate';
+  assert.equal(strokesOf(type), 2);
+  /** How far his left fist is from the shank. */
+  const off = (m) => {
+    const { hand: anchor, handL } = m.model.parts;
+    const at = anchor.worldToLocal(handL.getWorldPosition(V()));
+    assert.ok(at.y > (KEDGE.ring + 1) * MAN_U && at.y < 0, `below the other one: ${at.y}`);
+    return Math.hypot(at.x, at.z);
+  };
+  const m = hand(type, 'chase');
+  run(m, 1.5, (o) => { if (o.t > 0.7) assert.ok(off(o) < 0.1, `on guard: ${off(o)}`); });
+  const follow = (kind) => {
+    const track = [];
+    blow(type, kind, (o, s) => {
+      if (s > -0.4 && s < 0.3) assert.ok(off(o) < 0.12, `blow ${kind} at ${s.toFixed(2)}: ${off(o)}`);
+      const { links } = o.model.parts;
+      track.push([s, o.model.parts.hand.localToWorld(V(0, KEDGE.crown * MAN_U, 0)), links.at(-1).getWorldPosition(V()), new THREE.Box3().setFromObject(o.model.parts.hand, true).min.y]);
+    });
+    return track;
+  };
+  const between = (track, from, to) => track.filter(([s]) => s >= from && s <= to);
+  const smash = follow(0);
+  assert.ok(Math.max(...between(smash, -0.45, -0.1).map(([, p]) => p.y)) > 2.2, 'up over his head');
+  const landed = between(smash, 0, 0.12);
+  assert.ok(Math.min(...landed.map((e) => e[3])) < 0.12, 'a fluke of it bites the ground');
+  assert.ok(Math.max(...landed.map(([, p]) => p.z)) > 1.2, 'before him');
+  assert.ok(Math.max(...smash.map((e) => e[2].y)) > 1.2, 'the end of the chain is thrown up');
+  const round = follow(1);
+  const x = (from, to) => between(round, from, to).map(([, p]) => p.x);
+  assert.ok(Math.max(...x(-0.4, -0.12)) > 0.7 && Math.min(...x(0, 0.25)) < -0.5, `from one side to the other: ${Math.max(...x(-0.4, -0.12))} ${Math.min(...x(0, 0.25))}`);
+  for (const [s, p] of between(round, -0.12, 0.12)) assert.ok(p.y > 0.6 && p.y < 1.7, `at the height of a man's ribs at ${s.toFixed(2)}: ${p.y}`);
+});
+
+test('and comes apart when he is struck down: the anchor first, all of him on the ground, the lantern last to go out', () => {
+  const m = hand('drownedpirate', 'chase');
+  run(m, 0.6);
+  Object.assign(m, { dead: true, state: 'dead', deadT: 0, t: 0 });
+  run(m, 0.3);
+  const { parts: p } = m.model;
+  assert.equal(p.hand.parent, m.obj, 'the anchor has gone');
+  assert.notEqual(p.head.parent, m.obj, 'his head is still on');
+  run(m, 1.1);
+  assert.ok(p.eyes.scale.x < 0.1 && p.lamp.scale.x > 0.7, `eyes ${p.eyes.scale.x}, lamp ${p.lamp.scale.x}`);
+  for (const k of ['hand', 'body', 'hip', 'armL', 'armR', 'kneeL', 'kneeR', 'lantern']) {
+    const [low, high] = ['min', 'max'].map((e) => new THREE.Box3().setFromObject(p[k], true)[e].y - m.obj.position.y);
+    assert.ok(low > -0.05 && low < 0.08 && high < 0.85, `${k}: ${low} to ${high}`);
+  }
+  const skull = new THREE.Box3().setFromObject(meshes(p.head)[0], true);
+  assert.ok(Math.abs(skull.min.y - m.obj.position.y) < 0.12, `his skull lies on the ground: ${skull.min.y - m.obj.position.y}`);
+  run(m, 0.6);
+  assert.ok(p.lamp.scale.x < 0.1);
 });
 
 const SHOT = { wind: 0.8, after: 1.5 };
@@ -157,7 +213,7 @@ test('then he loads it: the rammer goes down the barrel in line with it, twice, 
 });
 
 test('struck down, each lies on the ground with what he carried beside him', () => {
-  for (const type of Object.keys(LOOKS)) {
+  for (const type of ['corsair', 'gunner']) {
     const m = hand(type, 'chase');
     run(m, 0.6);
     m.dead = true;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { S } from '../data/pirates.js';
-import { PAL_KING, PAL_DROWNED, PAL_MATE } from '../data/pirateKing.js';
+import { PAL_KING, PAL_MATE } from '../data/pirateKing.js';
 import { hash3, shade, smoothstep } from '../engine/voxel.js';
 import { buildPirateRig } from './pirates.js';
 import { C, carve, cell, se, usePal } from './piratePaint.js';
@@ -8,14 +8,12 @@ import { C, carve, cell, se, usePal } from './piratePaint.js';
 /**
  * The crew of Blacktide Cove, dressed on the pirate's rig (src/entities/pirates.js) so they move as pirates do.
  *
- * Drowned Deckhand    a skeleton in sea-rotted green, its brass gone to verdigris.
  * First Mate Ironjaw  half as tall again as a deckhand, in a sea-blue greatcoat: a riveted iron jaw, a spiked
  *                     steel pauldron on the sword shoulder and a cutlass to match his size.
  * The Pirate King     a head and a half taller, in a crimson greatcoat heavy with gold: a great black beard in two
  *                     braids, a tall plume in his hat, gold epaulettes, a tattered black cape lined in crimson,
  *                     and a brass blunderbuss in his left hand.
  */
-export const buildDrownedPirate = () => buildPirateRig(true, { tag: 'd', pal: PAL_DROWNED });
 export const buildFirstMate = () => buildPirateRig(false, { tag: 'm', pal: PAL_MATE, extras: mateExtras });
 export const buildPirateKing = () => buildPirateRig(false, { tag: 'k', pal: PAL_KING, extras: kingExtras });
 
