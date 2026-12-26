@@ -13,3 +13,13 @@
 
 ## Failures
 - 2026-12-26, iteration 1, browser check at 480x300. Exact error: "FAIL fish_lake_0: the click shows its text" with no plate text, for every hole. Root cause not pinned down: the clicks picked the right hole, and the tiny window crowds the HUD over the middle of the screen, where labels are hidden. Retry reason: a normal 1000x640 window, and report why a label is hidden. Outcome: all 14 checks passed.
+- 2026-12-26, iteration 2, full `npm test`. Exact error: `tests/cooking-window.test.js` "The input did not match the regular expression /t\.kind === 'fire'\) return 'Campfire..." (4010/4011). Root cause: the edit to `label()` dropped the campfire line's condition. Retry reason: condition put back, test untouched. Outcome: 4011/4011.
+- 2026-12-26, iteration 3, full `npm test` stopped at 570 s (exit 124). Root cause: the time limit set on the command. Retry reason: run in the background without that limit. Outcome: passed.
+
+## Checks
+- `npm run build` ok; `npm test` 4011/4011 (includes the server tests); smoke ok; quest-check exit 0.
+- The browser check ran before the campfire line was put back; that line does not touch fishing.
+- Not checked: a real phone or iPad, live World 1.
+
+## Release status
+- On branch `claude/fishing-spot-info-1798260430`. Not merged, not published. No `server/`, `src/data` or `supabase/functions/` changes.
