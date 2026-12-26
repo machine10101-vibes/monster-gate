@@ -150,7 +150,7 @@ try {
   const xp = () => ['strengthXp', 'attackXp', 'defenseXp', 'staminaXp', 'agilityXp', 'spiritXp'].reduce((n, k) => n + (p[k] || 0), 0);
   post.hp = 1;
   const before = xp();
-  const dead = await until(async () => { await ann.page.evaluate((id) => { const g = window.__game; const m = g.monsters.find((e) => e.serverId === id); if (m && !m.dead) g.strikeMonster(m, 20, 0, 1, 0, false, 'melee'); }, post.id); await sleep(700); return post.hp <= 0; });
+  const dead = await until(async () => { await ann.page.evaluate((id) => { const g = window.__game; const m = g.monsters.find((e) => e.serverId === id); if (m && !m.dead) g.strikeMonster(m, 20, 0, 1, 0, false, 'melee'); }, post.id); return until(() => post.hp <= 0, 4000); });
   await until(() => xp() - before >= killXp(30) - 2, 4000);
   ok("the kill pays a level 30 monster's XP", dead && Math.abs(xp() - before - killXp(30)) <= 2, { got: xp() - before, want: killXp(30), at150: killXp(150), dead, ann: { hp: p.hp, zone: p.zone, x: p.x, z: p.z }, wolf: { hp: post.hp, x: post.x, z: post.z, zone: post.zone, aggro: post.aggro } });
 

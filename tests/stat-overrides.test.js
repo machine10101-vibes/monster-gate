@@ -172,9 +172,9 @@ test('the guild master can make the current numbers the new defaults; overrides 
   assert.doesNotMatch(bal, /· original /);
 });
 
-test('the balance list shows each monster at its current level (edit, else default, else built-in) and runs lowest to highest', () => {
+test('the balance list shows each monster at its current level (its instance's, else edit, default or built-in) and runs lowest to highest', () => {
   const bal = src('../src/admin/balance.js');
-  assert.match(bal, /const levelOf = \(c\) => Number\(rowDraft\('monsters', c\.id\)\.level \?\? rowDefault\('monsters', c\.id\)\.level \?\? c\.base\.level\)/);
+  assert.match(bal, /const levelOf = \(c\) => c\.at\?\.level \|\| Number\(rowDraft\('monsters', c\.id\)\.level \?\? rowDefault\('monsters', c\.id\)\.level \?\? c\.base\.level\)/);
   assert.match(bal, /if \(ui\.section === 'monsters'\) list\.sort\(\(a, b\) => levelOf\(a\) - levelOf\(b\)/);
   assert.match(bal, /<small>\$\{esc\(subOf\(c\)\)\}<\/small>/, 'the list card');
   assert.match(bal, /\$\{esc\(card\.id\)\} · \$\{esc\(subOf\(card\)\)\}/, 'the detail header');
