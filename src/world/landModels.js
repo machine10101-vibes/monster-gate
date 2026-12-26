@@ -11,7 +11,7 @@ export { buildCropRow, buildDryWall, buildEmberPost, buildHayRoll, buildIdolSton
  * fields, the walls and waymarks along its roads, the crags on its bare rock, and what the wind and the fire leave in
  * the desert, the snow and the ash.
  *
- * Flowers stand in hundreds, so they are made of long boxes (a stem is one box, not nine voxels) and leaves. What people
+ * Flowers stand in hundreds, so a stem is one long box, and their heads are leaves, buds and bells of a few faces each. What people
  * have sown and raised (crops, bales, walls, waymarks) is in roadsideKit.js.
  */
 
@@ -92,17 +92,17 @@ export function buildFlowerClump(kind, seed) {
         const t = q / 5;
         const y = from + (top - from) * t;
         const w = PX * (2.5 - t * 1.6);
-        B.add(x + lx * (0.4 + t * 0.6), z + lz * (0.4 + t * 0.6), y, y + ((top - from) / 5) * 0.86, w, w, q % 2 ? next : head, { yaw: yaw + q * 0.785, foot: q < 3 ? 1.18 : 0.86 });
+        B.bud([x + lx * (0.4 + t * 0.6), y, z + lz * (0.4 + t * 0.6)], [lx, h, lz], (top - from) * (q === 4 ? 0.36 : 0.27), w * 0.62, q % 2 ? next : head, { sides: q < 3 ? 5 : 4, turn: yaw + q * 0.63, foot: 0.62 });
       }
       B.leaf({ at: [x, h * 0.2, z], yaw: la + 2.6, up: 0.6, down: -0.2, len: 0.17, w: [PX * 1.4, PX * 0.9], color: F.leaf });
     } else if (F.form === 'bells') {
       // Foxglove: bells down one side of the stem, open below and closing to buds at the tip.
-      for (let q = 0; q < 6; q++) {
-        const t = q / 6;
+      for (let q = 0; q < 5; q++) {
+        const t = q / 5;
         const y = h * (0.4 + t * 0.58);
         const s = PX * (1.75 - t * 0.95);
         const side = yaw + (q % 2 ? 0.75 : -0.75);
-        B.add(x + lx * t + Math.cos(side) * s * 0.75, z + lz * t + Math.sin(side) * s * 0.75, y - s * 0.7, y + s * 0.55, s, s, q % 3 ? head : next, { yaw: -side, lx: -Math.cos(side) * s * 0.4, lz: -Math.sin(side) * s * 0.4, foot: 1.25 });
+        B.bell([x + lx * t + Math.cos(side) * PX * 0.3, y + s * 0.5, z + lz * t + Math.sin(side) * PX * 0.3], [Math.cos(side), -0.85, Math.sin(side)], s * 1.6, s * 0.56, q % 3 ? head : next, { turn: q, flare: 1.3 });
       }
       B.add(hx, hz, h - 0.01, h + PX * 1.1, PX * 0.6, PX * 0.6, mix(head, F.leaf, 0.5), o);
       B.leaf({ at: [x, 0, z], yaw: la + 2.3, up: 0.7, down: -0.25, len: 0.26, w: [PX * 1.8, PX * 2, PX * 1.1], color: (t) => shade(F.leaf, 0.82 + t * 0.24) });
@@ -118,9 +118,9 @@ export function buildFlowerClump(kind, seed) {
       for (let q = 0; q < 3; q++) {
         const t = q / 3;
         const y = h * (0.38 + t * 0.6);
-        B.add(x + lx * t, z + lz * t, y, y + h * 0.17, PX * (1.55 - t * 0.6), PX * (1.55 - t * 0.6), q === 2 ? F.heart : q ? next : head, { yaw: yaw + q * 0.785, foot: 0.78 });
+        B.bud([x + lx * t, y, z + lz * t], [lx, h, lz], h * 0.24, PX * (0.95 - t * 0.35), q === 2 ? F.heart : q ? next : head, { sides: 4, turn: yaw + q * 0.63 });
       }
-      B.add(hx + PX, hz, h * 0.5, h * 0.8, PX * 0.8, PX * 0.8, head, { yaw, lx: PX * 0.5, foot: 0.75, cap: false });
+      B.bud([hx + PX * 0.6, h * 0.45, hz], [0.35, 1, 0], h * 0.36, PX * 0.6, head, { sides: 3, turn: yaw, foot: 0.7 });
     } else if (F.form === 'nod') {
       // The stem nods and the bells hang along one side of it, flared at the mouth.
       const dx = Math.cos(yaw);
@@ -129,9 +129,9 @@ export function buildFlowerClump(kind, seed) {
       for (let q = 0; q < 3; q++) {
         const px = hx + dx * PX * (0.5 + q * 0.85);
         const pz = hz + dz * PX * (0.5 + q * 0.85);
-        const y = h - PX * (0.1 + q * q * 0.35);
+        const y = h + PX * (0.2 - q * q * 0.35);
         const c = F.head[(k + q) % F.head.length];
-        B.add(px, pz, y - PX * 1.7, y, PX * 1.35, PX * 1.35, c, { yaw: yaw + q * 0.4, foot: 1.16 });
+        B.bell([px, y, pz], [dx * 0.3, -1, dz * 0.3], PX * 1.9, PX * 0.72, c, { turn: q * 0.6 + k });
       }
     } else if (F.form === 'star') {
       // Ramsons: a loose ball of six-pointed white stars, seen as a ring and one on top.
@@ -146,13 +146,10 @@ export function buildFlowerClump(kind, seed) {
       B.add(hx, hz, h - PX * 0.5, h + PX * 1.1, PX * 1.5, PX * 1.5, head, { yaw, lx: PX * 0.7, foot: 0.86 });
       for (let q = 0; q < 3; q++) B.leaf({ at: [hx, h + PX * 0.3, hz], yaw: 0.5 + (q - 1) * 0.8, up: 0.25, down: -1.0, len: PX * 3, w: [PX * 1.3, PX * 0.8], color: (t) => shade(q % 2 ? head : F.heart, 0.94 + t * 0.06), dark: 0.88 });
     } else {
-      // A dome of small florets, each on its own side of the stem, the youngest in the middle.
-      for (let q = 0; q < 3; q++) {
-        const fa = yaw + q * 2.094;
-        const c = q % 2 ? head : next;
-        B.add(hx + Math.cos(fa) * PX * 0.95, hz + Math.sin(fa) * PX * 0.95, h - PX * 0.45, h + PX * (0.6 + (q % 2) * 0.25), PX * 1.5, PX * 1.4, c, { yaw: fa + 0.4, foot: 0.7 });
-      }
-      B.add(hx, hz, h, h + PX * 1.15, PX * 1.25, PX * 1.25, F.heart, { yaw: yaw + 0.8, foot: 0.85 });
+      // A round head of small florets, the youngest in the middle.
+      const r = PX * (1.45 + (k % 3) * 0.2);
+      B.globe(hx, h - PX * 0.5, hz, r, r * 1.35, [head, next], { turn: yaw });
+      B.bud([hx, h - PX * 0.5 + r * 1.1, hz], [0, 1, 0], PX * 0.8, PX * 0.6, F.heart, { sides: 3, turn: yaw, foot: 0.95 });
     }
   }
   return [B.part()];

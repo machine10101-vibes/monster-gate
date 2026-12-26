@@ -3,16 +3,16 @@ import * as THREE from 'three';
 import { fbm, hash2, mix, shade, smoothstep, valueNoise } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
 import { withSkins } from '../engine/skins.js';
+import { easedGround } from './campGround.js';
 import { lantern as hung } from './furnish.js';
 import { tuft } from './gilantreKit.js';
 import { Joiner, SKIN, pieces } from './joinery.js';
-import { J } from './models.js';
 import { cushion, moss } from './roadsideKit.js';
 import { buildSculptedRock } from './rockSculpt.js';
 import { rune } from './villageProps.js';
 
 /**
- * The land and set pieces of the character camp: a sculpted voxel clearing with a
+ * The land and set pieces of the character camp: an eased clearing with a
  * cliff, a waterfall and a pond, a far mountain range, wind-blown grass, and the
  * detailed props (fire ring, braziers, rune stones, bedrolls) that dress it.
  * Everything here is local to the camp's origin and never touches the game world.
@@ -79,11 +79,6 @@ function rawHeight(x, z) {
   return h;
 }
 
-const GRASS = [0x4c8a3a, 0x5a9a42, 0x67aa4a, 0x427c34];
-const DIRT = [0x7a5c3c, 0x6e5236, 0x826444];
-const SLAB = [0x6c6862, 0x5c5a5f, 0x756e66, 0x525056, 0x646168];
-const ROCK = [0x6a6e78, 0x5a5e68, 0x7a7e86, 0x4f525c];
-
 /** Irregular paving: which stone a point is on, and how near its edge. */
 function paving(x, z, size, seed) {
   const gx = Math.floor(x / size);
@@ -105,159 +100,38 @@ function paving(x, z, size, seed) {
   return { id, edge: d2 - d1 };
 }
 
-/**
- * What the ground is made of at a point: { kind, color, lift }.
- * kind: 'grass' | 'dirt' | 'slab' | 'rock' | 'sand' | 'bed'. `lift` raises slabs a little.
- */
+/** What the ground is made of at a point: { kind }, one of 'grass' | 'dirt' | 'slab' | 'rock' | 'sand' | 'bed'. */
 export function campSurface(x, z, h) {
   const r = Math.hypot(x, z);
   const n1 = fbm(x * 0.16, z * 0.16, 3, 3);
-  const n2 = hash2(Math.floor(x * 3.3), Math.floor(z * 3.3), 8);
-  const cm = cliffMask(x, z);
-  if (cm > 0.5) {
-    if (x > FALLS.x0 && x < FALLS.x1) return { kind: 'bed', color: mix(0x2c5a6e, 0x3d7486, n2), lift: 0 };
-    const mossy = n1 > 0.52 && n2 > 0.3;
-    return { kind: mossy ? 'grass' : 'rock', color: mossy ? J(GRASS[3], x * 9, 1, z * 9, 2, 0.08) : shade(ROCK[Math.floor(n2 * 4)], 0.9 + n1 * 0.3), lift: 0 };
+  if (cliffMask(x, z) > 0.5) {
+    if (x > FALLS.x0 && x < FALLS.x1) return { kind: 'bed' };
+    return { kind: n1 > 0.52 && hash2(Math.floor(x * 3.3), Math.floor(z * 3.3), 8) > 0.3 ? 'grass' : 'rock' };
   }
   const pd = Math.hypot(x - POND.x, z - POND.z);
-  if (h < POND.level + 0.06 && pd < POND.r + 3) return { kind: 'bed', color: mix(0x2f5560, 0x47705f, n2), lift: 0 };
-  if (h < POND.level + 0.42 && pd < POND.r + 3.4) return { kind: 'sand', color: shade(mix(0x9a8a5e, 0x7d7350, n1), 0.92 + n2 * 0.16), lift: 0 };
+  if (h < POND.level + 0.06 && pd < POND.r + 3) return { kind: 'bed' };
+  if (h < POND.level + 0.42 && pd < POND.r + 3.4) return { kind: 'sand' };
 
   // Flagstones: a ring round the fire, and the way that widens into the gate court.
   const half = wayHalf(z);
   const ragged = (valueNoise(x * 1.3, z * 1.3, 21) - 0.5) * 1.1;
   const onRing = r > 2.5 && r < 4.5 + ragged * 0.5;
-  const onWay = half && Math.abs(x) < half + ragged;
-  if (onRing || onWay) {
+  if (onRing || (half && Math.abs(x) < half + ragged)) {
     const p = paving(x, z, onRing ? 1.25 : 1.7, 4);
-    const missing = p.id < (onRing ? 0.1 : 0.16);
-    if (!missing) {
-      if (p.edge < 0.16) return { kind: 'dirt', color: n2 > 0.72 ? shade(GRASS[3], 0.9) : shade(0x4a3c2e, 0.9 + n2 * 0.2), lift: 0 };
-      const tone = SLAB[Math.floor(p.id * 977) % SLAB.length];
-      const worn = hash2(Math.floor(x * 3.3), Math.floor(z * 3.3), 12);
-      return { kind: 'slab', color: shade(tone, 0.86 + worn * 0.07 + (p.edge < 0.22 ? -0.06 : 0)), lift: 0.06 + ((p.id * 13) % 1) * 0.04 };
-    }
+    if (p.id >= (onRing ? 0.1 : 0.16)) return { kind: p.edge < 0.16 ? 'dirt' : 'slab' };
   }
-  // Trodden earth round the fire, scorched at the hearth.
+  // Trodden earth round the fire and beside the way.
   const dirtEdge = 7.7 + (fbm(x * 0.5, z * 0.5, 6, 3) - 0.5) * 2.6;
-  if (r < dirtEdge || (half && Math.abs(x) < half + 1.2 + ragged)) {
-    if (r < 1.9) return { kind: 'dirt', color: shade(0x3a302c, 0.85 + n2 * 0.3), lift: 0 };
-    let c = DIRT[Math.floor(n2 * 3)];
-    if (r < 4.9) c = mix(c, 0x6c5038, 0.55);
-    if (n2 > 0.955) c = 0x8a847c; // pebbles
-    if (r > dirtEdge - 0.7 && n2 > 0.55) c = shade(GRASS[0], 0.92);
-    return { kind: 'dirt', color: shade(c, 0.95 + n1 * 0.1), lift: 0 };
-  }
+  if (r < dirtEdge || (half && Math.abs(x) < half + 1.2 + ragged)) return { kind: 'dirt' };
   // Steep banks show stone.
-  if (h > 5.2 && n1 > 0.5) return { kind: 'rock', color: shade(ROCK[Math.floor(n2 * 4)], 0.95 + n1 * 0.2), lift: 0 };
-  let g = mix(GRASS[0], GRASS[2], smoothstep(0.3, 0.7, n1));
-  if (fbm(x * 0.05 + 9, z * 0.05, 14, 2) > 0.58) g = mix(g, GRASS[3], 0.6);
-  if (n2 > 0.86) g = shade(g, 1.13);
-  else if (n2 < 0.14) g = shade(g, 0.88);
-  if (hash2(Math.floor(x * 3.3), Math.floor(z * 3.3), 19) > 0.985) g = [0xf2e6a0, 0xf0a8c8, 0xffffff][Math.floor(n2 * 3)]; // wildflowers
-  return { kind: 'grass', color: g, lift: 0 };
+  return { kind: h > 5.2 && n1 > 0.5 ? 'rock' : 'grass' };
 }
 
 const QUAD_C = new THREE.Color();
 
-function pushQuad(out, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx, ny, nz, color, f = 1) {
-  const base = out.p.length / 3;
-  out.p.push(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz);
-  // Hex colours are sRGB; vertex colours are read as linear.
-  QUAD_C.setHex(color);
-  const r = QUAD_C.r * f;
-  const g = QUAD_C.g * f;
-  const b = QUAD_C.b * f;
-  for (let i = 0; i < 4; i++) {
-    out.n.push(nx, ny, nz);
-    out.c.push(r, g, b);
-  }
-  out.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
-}
-
-function finish(out) {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(out.p, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(out.n, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(out.c, 3));
-  g.setIndex(out.p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(out.i, 1) : new THREE.Uint16BufferAttribute(out.i, 1));
-  g.computeBoundingSphere();
-  return g;
-}
-
-/**
- * A stepped voxel heightfield: one column per cell, tops shaded by what stands above them,
- * sides drawn wherever a neighbour is lower. `sample(x, z)` gives { h, color, side }.
- */
-function columns(cell, minX, maxX, minZ, maxZ, inside, sample, floor) {
-  const nx = Math.ceil((maxX - minX) / cell);
-  const nz = Math.ceil((maxZ - minZ) / cell);
-  const H = new Float32Array(nx * nz).fill(NaN);
-  const C = new Int32Array(nx * nz);
-  const S = new Int32Array(nx * nz);
-  const T = new Int32Array(nx * nz);
-  for (let j = 0; j < nz; j++)
-    for (let i = 0; i < nx; i++) {
-      const x = minX + (i + 0.5) * cell;
-      const z = minZ + (j + 0.5) * cell;
-      if (!inside(x, z)) continue;
-      const s = sample(x, z);
-      H[i + j * nx] = s.h;
-      C[i + j * nx] = s.color;
-      S[i + j * nx] = s.side;
-      T[i + j * nx] = s.tall ?? s.side;
-    }
-  const out = { p: [], n: [], c: [], i: [] };
-  const at = (i, j) => (i < 0 || j < 0 || i >= nx || j >= nz ? NaN : H[i + j * nx]);
-  const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  for (let j = 0; j < nz; j++)
-    for (let i = 0; i < nx; i++) {
-      const h = H[i + j * nx];
-      if (Number.isNaN(h)) continue;
-      const x0 = minX + i * cell;
-      const z0 = minZ + j * cell;
-      const x1 = x0 + cell;
-      const z1 = z0 + cell;
-      // Contact shade: a taller neighbour darkens this top.
-      let over = 0;
-      for (const [di, dj] of SIDES) {
-        const nh = at(i + di, j + dj);
-        if (!Number.isNaN(nh) && nh > h + 0.04) over += Math.min(1, (nh - h) * 1.6);
-      }
-      pushQuad(out, x0, h, z0, x0, h, z1, x1, h, z1, x1, h, z0, 0, 1, 0, C[i + j * nx], 1 - Math.min(0.32, over * 0.13));
-      for (const [di, dj] of SIDES) {
-        let nh = at(i + di, j + dj);
-        if (Number.isNaN(nh)) nh = floor;
-        if (nh >= h - 0.001) continue;
-        // A long drop shows what the bank is made of, not the turf on top of it.
-        const sc = h - nh > 0.75 ? T[i + j * nx] : S[i + j * nx];
-        const f = di ? 0.8 : 0.9;
-        if (di === 1) pushQuad(out, x1, h, z0, x1, h, z1, x1, nh, z1, x1, nh, z0, 1, 0, 0, sc, f);
-        else if (di === -1) pushQuad(out, x0, h, z1, x0, h, z0, x0, nh, z0, x0, nh, z1, -1, 0, 0, sc, f);
-        else if (dj === 1) pushQuad(out, x0, h, z1, x0, nh, z1, x1, nh, z1, x1, h, z1, 0, 0, 1, sc, f);
-        else pushQuad(out, x1, h, z0, x1, nh, z0, x0, nh, z0, x0, h, z0, 0, 0, -1, sc, f);
-      }
-    }
-  return finish(out);
-}
-
-const SIDE_OF = { grass: 0x5c4630, dirt: 0x5c4630, slab: 0x4c4a50, rock: 0x565a64, sand: 0x6e6446, bed: 0x2a4852 };
-
-/** The clearing itself, as one mesh of small voxel columns. */
+/** The clearing itself, with a corner every `cell` metres. The stage round the fire is dead level. */
 export function buildCampTerrain(cell = 0.3) {
-  const R = CAMP_RADIUS;
-  const step = 0.1;
-  return columns(cell, -R, R, -R, R, (x, z) => x * x + z * z < R * R, (x, z) => {
-    let h = campHeight(x, z);
-    const s = campSurface(x, z, h);
-    h = Math.abs(h) < 0.05 ? 0 : Math.round(h / step) * step;
-    let side = SIDE_OF[s.kind];
-    if (s.kind === 'grass') side = shade(GRASS[3], 0.78 + hash2(Math.floor(x * 2), Math.floor(z * 2), 6) * 0.12);
-    const stone = shade(ROCK[Math.floor(hash2(Math.floor(x * 1.5), Math.floor(z * 1.5), 3) * 4)], 0.86);
-    if (s.kind === 'rock') side = stone;
-    const onCliff = cliffMask(x, z) > 0.02;
-    return { h: h + s.lift, color: s.color, side: onCliff ? stone : side, tall: onCliff || s.kind === 'rock' ? stone : s.kind === 'grass' || s.kind === 'dirt' ? shade(0x5c4630, 0.9) : side };
-  }, -2.5);
+  return easedGround({ R: CAMP_RADIUS, cell, height: campHeight, surface: campSurface });
 }
 
 /** Height of the far range at (x, z); 0 inside the clearing. */
@@ -283,37 +157,6 @@ export function peakMaterial() {
   };
   mat.customProgramCacheKey = () => 'campPeaks';
   return withSkins(mat);
-}
-
-/**
- * The clearing's ground, with a voxel grain of its own: each column top is broken into finger-width cells of
- * slightly different tone, flecked with grit, so the large steps read as earth and worn stone instead of flat tiles.
- * It fades out with distance, where the cells would only shimmer.
- */
-export function groundMaterial() {
-  const mat = toonMaterial({ vertexColors: true });
-  mat.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vCampP;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCampP = position;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
-varying vec3 vCampP;
-float campHash(vec3 p){ p = fract(p * vec3(0.1031, 0.1130, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-{
-  vec3 q = vCampP + 64.0;
-  float fine = campHash(floor(q * 16.0 + 0.01));
-  float blot = campHash(floor(q * 5.0 + 0.01) + 17.0);
-  float near = 1.0 - smoothstep(9.0, 30.0, length(vViewPosition));
-  float grain = (fine - 0.5) * 0.26 + (blot - 0.5) * 0.16;
-  if (fine > 0.965) grain += 0.22;
-  if (fine < 0.05) grain -= 0.2;
-  diffuseColor.rgb *= 1.0 + grain * near;
-}`);
-  };
-  mat.customProgramCacheKey = () => 'campGround';
-  return mat;
 }
 
 /**
@@ -389,35 +232,36 @@ export function buildCampPeaks(cell = 2) {
 /* Grass that moves in the wind                                        */
 /* ------------------------------------------------------------------ */
 
+/** A clump of seven blades, each one tapering to a point as it bends over, dark at the root and pale at the tip. */
 function bladeGeometry() {
-  // Three leaning blades of stacked voxels, darker at the root.
-  const out = { p: [], n: [], c: [], i: [] };
-  const blade = (bx, bz, hgt, leanX, leanZ, w) => {
-    const segs = 2;
-    for (let s = 0; s < segs; s++) {
-      const y0 = (hgt * s) / segs;
-      const y1 = (hgt * (s + 1)) / segs;
-      const k0 = s / segs;
-      const ww = w * (1 - k0 * 0.55);
-      const ox = bx + leanX * k0 * k0;
-      const oz = bz + leanZ * k0 * k0;
-      const f = 0.62 + 0.38 * ((s + 1) / segs);
-      const col = 0xffffff;
-      const x0 = ox - ww;
-      const x1 = ox + ww;
-      const z0 = oz - ww;
-      const z1 = oz + ww;
-      pushQuad(out, x0, y1, z1, x0, y0, z1, x1, y0, z1, x1, y1, z1, 0, 0, 1, col, f);
-      pushQuad(out, x1, y1, z0, x1, y0, z0, x0, y0, z0, x0, y1, z0, 0, 0, -1, col, f);
-      pushQuad(out, x1, y1, z1, x1, y0, z1, x1, y0, z0, x1, y1, z0, 1, 0, 0, col, f * 0.9);
-      pushQuad(out, x0, y1, z0, x0, y0, z0, x0, y0, z1, x0, y1, z1, -1, 0, 0, col, f * 0.9);
-      if (s === segs - 1) pushQuad(out, x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0, 0, 1, 0, col, 1.08);
+  const [p, n, c, idx] = [[], [], [], []];
+  const cuts = [[0, 0.62], [0.4, 0.8], [0.76, 0.98], [1, 1.12]];
+  for (let k = 0; k < 7; k++) {
+    const turn = k * 2.4 + hash2(k, 3, 61) * 0.7;
+    const [dx, dz] = [Math.cos(turn), Math.sin(turn)];
+    const [out, tall, lean, wide] = [0.03 + hash2(k, 1, 61) * 0.09, 0.27 + hash2(k, 2, 61) * 0.24, 0.07 + hash2(k, 4, 61) * 0.15, 0.017 + hash2(k, 5, 61) * 0.011];
+    const base = p.length / 3;
+    for (const [t, tone] of cuts) {
+      const r = out + lean * t * t;
+      const y = tall * (t - 0.22 * t * t);
+      const w = wide * (1 - t * t);
+      for (const side of t < 1 ? [-1, 1] : [0]) {
+        p.push(dx * r - dz * w * side, y, dz * r + dx * w * side);
+        // Lit like the turf they grow from, with a little of each side of their own.
+        const m = Math.hypot(dx * 0.4 - dz * side * 0.35, 1, dz * 0.4 + dx * side * 0.35);
+        n.push((dx * 0.4 - dz * side * 0.35) / m, 1 / m, (dz * 0.4 + dx * side * 0.35) / m);
+        c.push(tone, tone, tone);
+      }
     }
-  };
-  blade(0, 0, 0.46, 0.1, 0.02, 0.036);
-  blade(0.11, 0.06, 0.32, -0.05, 0.08, 0.032);
-  blade(-0.09, -0.07, 0.38, -0.08, -0.04, 0.032);
-  return finish(out);
+    for (const s of [0, 2]) idx.push(base + s, base + s + 1, base + s + 3, base + s, base + s + 3, base + s + 2);
+    idx.push(base + 4, base + 5, base + 6);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  g.setIndex(idx);
+  return g;
 }
 
 /** Wind for an instanced toon material: tips sway, roots stay put. */
@@ -438,7 +282,8 @@ function windMaterial(uniforms) {
 }
 #endif`);
   };
-  mat.customProgramCacheKey = () => 'campWind';
+  mat.customProgramCacheKey = () => 'campWind2';
+  mat.side = THREE.DoubleSide;
   return mat;
 }
 
@@ -460,7 +305,7 @@ export function buildCampGrass(count, rand, uniforms) {
     const h = campHeight(x, z);
     if (campSurface(x, z, h).kind !== 'grass') continue;
     const s = 0.8 + rand() * 1.0;
-    m.compose(new THREE.Vector3(x, Math.round(h * 10) / 10, z), q.setFromAxisAngle(up, rand() * 6.28), new THREE.Vector3(s, s * (0.8 + rand() * 0.7), s));
+    m.compose(new THREE.Vector3(x, h - 0.02, z), q.setFromAxisAngle(up, rand() * 6.28), new THREE.Vector3(s, s * (0.8 + rand() * 0.7), s));
     mesh.setMatrixAt(n, m);
     mesh.setColorAt(n, col.setHex(tones[Math.floor(rand() * tones.length)]));
     n++;

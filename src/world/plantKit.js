@@ -244,6 +244,61 @@ export class Sprout {
     return T;
   }
 
+  /** A round bud or floret: `prism` widest at its middle, `r` at the waist, with a tip only a little paler than its sides. */
+  bud(at, dir, len, r, color, { sides = 5, turn = 0, foot = 0.74 } = {}) {
+    return this.prism(at, dir, len, r * 0.66, color, { sides, shoulder: 0.52, neck: 1.5, turn, tip: shade(color, 1.1), foot });
+  }
+
+  /** A bell hung by its crown at `at` with its mouth along `dir`: `r` wide at the waist, its lobes flared and pointed. */
+  bell(at, dir, len, r, color, { sides = 4, turn = 0, flare = 1.5 } = {}) {
+    const f = norm(dir);
+    const a = Math.abs(f[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+    const u = norm([f[1] * a[2] - f[2] * a[1], f[2] * a[0] - f[0] * a[2], f[0] * a[1] - f[1] * a[0]]);
+    const v = [f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0]];
+    const point = (k, d, rr) => {
+      const q = turn + (k / sides) * Math.PI * 2;
+      return [0, 1, 2].map((i) => at[i] + f[i] * d + (u[i] * Math.cos(q) + v[i] * Math.sin(q)) * rr);
+    };
+    const crown = [];
+    for (let k = 0; k < sides; k++) {
+      const [A, B] = [point(k, 0, r * 0.6), point(k + 1, 0, r * 0.6)];
+      const [C, D] = [point(k, len * 0.66, r), point(k + 1, len * 0.66, r)];
+      const q = turn + ((k + 0.5) / sides) * Math.PI * 2;
+      const n = [0, 1, 2].map((i) => u[i] * Math.cos(q) + v[i] * Math.sin(q));
+      const facet = k % 2 ? 0.9 : 1.06;
+      // Wound from the mouth up, as `prism` is from its root.
+      this.quad(D, C, A, B, n, color, [facet, facet, facet * 0.8, facet * 0.8]);
+      this.tip(C, D, point(k + 0.5, len, r * flare), norm(n.map((c, i) => c + f[i] * -0.3)), color, shade(color, 1.22), facet);
+      crown.push(A);
+    }
+    this.poly(crown.reverse(), f.map((c) => -c), color, crown.map(() => 0.84));
+    return this;
+  }
+
+  /** A round head of small florets: `r` wide and `h` high over (x, y, z), its facets in turn the one colour and the other. */
+  globe(x, y, z, r, h, colors, { sides = 6, turn = 0 } = {}) {
+    const ring = (k, half, rr, yy) => {
+      const q = turn + ((k + half) / sides) * Math.PI * 2;
+      return [x + Math.cos(q) * rr, y + h * yy, z + Math.sin(q) * rr];
+    };
+    const top = [x, y + h, z];
+    const face = (a, b, c, n, low, tone) => {
+      const m = [0, 1, 2].map((i) => (a[i] + b[i] + c[i]) / 3);
+      this.tri(a, b, c, norm([(m[0] - x) / r, ((m[1] - y) / h - 0.42) * 1.5, (m[2] - z) / r]), colors[n % colors.length], [low * tone, low * tone, tone]);
+    };
+    for (let k = 0; k < sides; k++) {
+      const [a, b] = [ring(k, 0, r * 0.5, 0), ring(k + 1, 0, r * 0.5, 0)];
+      const [c, d] = [ring(k, 0.5, r, 0.4), ring(k + 1, 0.5, r, 0.4)];
+      const [e, f] = [ring(k + 1, 0, r * 0.7, 0.8), ring(k + 2, 0, r * 0.7, 0.8)];
+      face(b, a, c, k, 0.62, 0.86);
+      face(c, d, b, k + 1, 0.9, 0.8);
+      face(d, c, e, k, 0.86, 1.06);
+      face(e, f, d, k + 1, 1, 0.94);
+      face(f, e, top, k, 0.96, 1.14);
+    }
+    return this;
+  }
+
   get empty() {
     return this.p.length === 0;
   }

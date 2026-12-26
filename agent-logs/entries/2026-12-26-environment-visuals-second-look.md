@@ -17,6 +17,12 @@ pieces: moss on the rocks, and every tree, bush, stump, log and lily pad still d
   cushions, ferns and bracket fungus; the pads are ribbed, notched and turned up at the rim, with a lily of three rings of petals.
 - **Where a hunter stands to chop** (`chopStand.js`): bark was only felt for between 0.5 and 1.1 m up and through 1.5 m of wood, so in the
   thickest trunks a buried axe head went unnoticed. It is now felt for down to the ground and through the whole trunk.
+- **The hunter camp's ground** (new `src/world/campGround.js`; `campScenery.js`, `camp.js`, `campMark.js`): the character screen stood on
+  square steps, each a flat colour. It is now one eased skin over the same heights, painted to the pixel: turf that lies with the land, trodden
+  earth with pebbles pressed into it, whole flagstones with moss in their joints, soot round the fire, sand and a wet bed at the pond, and
+  layered rock on the cliff. Its grass is tapered blades in place of stacked boxes. The rune circle under a hunter has clean edges.
+- **Flowers** (`landModels.js`, `plantKit.js`): bluebells, foxgloves, heather, lupins, thrift, lantana and verbena had little boxes for heads. They now
+  have flared bells with pointed lobes, buds, and round heads of small florets, within the same limit of 560 triangles a clump.
 
 ## Cost
 
@@ -34,6 +40,13 @@ Triangles of one shape, old and new: pine 1,892 and 1,793; bush 1,382 and 1,444;
   leaves without a skin. Outcome: joined into one, which also saves a draw.
 - 2026-12-26, photographing the running game. The page did not finish loading and the camera script gave up after five minutes. Cause:
   unknown; the module server answered and the page was idle. Retry: started again. Outcome: loaded in 42 seconds.
+- 2026-12-26, hunter camp, iterations 1 to 4. Error: `tests/camp-scenery.test.js`, first `pos.count > 20000` (it counted the corners of the old
+  square columns), then `no step at -10, -31.6`, `no step at -9.4, -31.5`, `no step at -10.0, -29.8` and `no step at -22.6, -19.6`. Cause: the new check
+  forbade steep ground, but the cliff, the banks beside the gate and the pond's bowl are steep by design; each retry only moved the area it
+  looked at. Outcome: it now asks what was meant, that the ground is one skin with shared corners and is level under the hunters.
+- 2026-12-26, flowers, iteration 1. Error: `tests/land-character.test.js`, `/flowers/foxglove/0: 730` (560 allowed), and the bells' lobes faced inward.
+  Cause: five-sided bells, and one face wound the wrong way. Outcome: four-sided bells and one round head in place of four lumps; 495 to 558
+  triangles, every face outward.
 
 ## Checks
 
@@ -42,7 +55,8 @@ Each commit's exact files were built, smoke-tested and tested apart from the wor
 | Commit | Build | Smoke | Tests |
 | --- | --- | --- | --- |
 | `fde88693` | passed | passed | 305 passed, 0 failed |
-| Trees | passed | passed | 405 passed, 0 failed |
+| `ec12d002` (trees) | passed | passed | 405 passed, 0 failed |
+| `5399d935` (with the latest `main` merged in) | passed | passed | whole suite: 4,362 passed, 0 failed |
 
 - Looked at in the running game: an oak wood, a snowy land, the jungle, a beach, the ash road, the desert, a river wood and Silverleaf.
 - Persistence is not touched, so its tests were not run.

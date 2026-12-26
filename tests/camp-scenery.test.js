@@ -39,8 +39,13 @@ test('a cliff stands over a pond that holds water', () => {
 test('camp terrain and peaks build into solid, finite geometry', () => {
   const land = buildCampTerrain(0.6);
   const pos = land.attributes.position;
-  assert.ok(pos.count > 20000);
+  assert.ok(pos.count > 8000);
   assert.equal(land.attributes.color.count, pos.count);
+  assert.equal(land.attributes.aLand.count, pos.count);
+  // One skin whose corners are shared (about two faces to a corner), not a tile and its walls for every square, and
+  // dead level under the hunters.
+  assert.ok(land.index.count / 3 > pos.count * 1.8, 'the ground is one skin');
+  for (let i = 0; i < pos.count; i++) if (Math.hypot(pos.getX(i), pos.getZ(i)) < 10) assert.ok(Math.abs(pos.getY(i)) < 1e-6);
   for (let i = 0; i < pos.count; i += 97) {
     assert.ok(Number.isFinite(pos.getY(i)));
     assert.ok(Math.hypot(pos.getX(i), pos.getZ(i)) <= CAMP_RADIUS + 1);
