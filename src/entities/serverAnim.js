@@ -18,7 +18,7 @@ const BITERS = new Set(['wraith', 'budgedragon', 'lavabudgedragon', 'darkelfscou
  * (strokeOf in src/entities/blow.js); the body is shown that much ahead, so that it bites as the blow lands.
  */
 /** The same for those with a single stroke that take longer to bring it down than most. */
-const LEADS = { wraith: 0, orcwarlock: 0, demonknight: 0.05, holyknight: 0.05, holythroneguard: 0.05, holylightbearer: 0, dawnmarshal: 0.05, keepwarden: 0.05 };
+const LEADS = { wraith: 0, orcwarlock: 0, demonknight: 0.05, holyknight: 0.05, holythroneguard: 0.05, holylightbearer: 0, demonthroneguard: 0.05, demonhellcaster: 0, hellmarshal: 0, dawnmarshal: 0.05, keepwarden: 0.05 };
 
 const O = ['windO', 'strikeO'];
 const S = ['windS', 'strikeS'];
@@ -42,6 +42,9 @@ const STROKES = {
   holythroneguard: [KNIGHTLY, KNIGHTLY, KNIGHTLY],
   holylightbearer: [KNIGHTLY],
   dawnmarshal: [KNIGHTLY, KNIGHTLY, KNIGHTLY],
+  demonthroneguard: [KNIGHTLY, KNIGHTLY, KNIGHTLY],
+  demonhellcaster: [KNIGHTLY],
+  hellmarshal: [KNIGHTLY, KNIGHTLY, KNIGHTLY],
   orcscout: [TIMED, TIMED, TIMED], orcwarrior: [TIMED, TIMED], darkelfscout: [TIMED, TIMED, TIMED], darkelfrogue: [TIMED, TIMED, TIMED], darkelfmage: [THROWN, THROWN], darkdwarfwarrior: [TIMED, TIMED, TIMED], darkdwarfcannoneer: [THROWN, THROWN], darkdwarfhunter: [THROWN, THROWN],
   pirate: [O, S, L], corsair: [S, L, O], firstmate: [O, S, L], cursedpirate: [['windC', 'strikeC1'], ['windG', 'strikeG']], drownedpirate: [['windG', 'strikeG'], ['windC', 'strikeC1']],
   // The beasts: jaws, claws and the whole weight of them, each as it hunts.
@@ -55,9 +58,14 @@ const STROKES = {
   grandiose: [['bitewind', 'bite', 0], ['bitewind', 'bite', 0], ['bitewind', 'bite', 0], ['bitewind', 'bite', 0]], // his jaws, his crown, all of him, the lake out of his throat
   grizzly: [['maulwind', 'maul', 0.13], ['maulwind', 'maul', 0.12], ['maulwind', 'maul', 0.1]],
   oasiscroc: [['bitewind', 'bite', 0.12], ['lungewind', 'lunge', 0.2], ['bitewind', 'bite', 0.12]], sandworm: [['bitewind', 'bite', 0.12], ['slamwind', 'slam', 0.2], ['sweepwind', 'sweep', 0.16]],
-  scorpion: [['stingwind', 'sting', 0.12], ['windup', 'snap', 0.1], ['windup', 'snap', 0.12]], tiger: [['swipewind', 'swipe1', 0.08], ['windup', 'leap', 0.32], ['swipewind', 'swipe3', 0.36]],
+  scorpion: [['stingwind', 'sting', 0.12], ['windup', 'snap', 0.1], ['windup', 'snap', 0.12]],
+  // The Tusk Beetle gores, hooks with one tusk, or rams with its wings going.
+  tuskbeetle: [['tuskwind', 'tusk', 0.12], ['tuskwind', 'tusk', 0.12], ['tuskwind', 'tusk', 0.12]],
+  // The Shellscuttler snaps, claps, or ducks into its shell and shoots out of it.
+  shellscuttler: [['pinchwind', 'pinch', 0.12], ['pinchwind', 'pinch', 0.12], ['pinchwind', 'pinch', 0.1]],
+  tiger: [['swipewind', 'swipe1', 0.08], ['windup', 'leap', 0.32], ['swipewind', 'swipe3', 0.36]],
   raptor: [['bitewind', 'bite', 0.09], ['windup', 'leap', 0.26]], bogling: [['bitewind', 'bite', 0.1], ['slamwind', 'slam', 0.18]],
-  gloamhound: [['pouncewind', 'pounce', 0.28], ['bitewind', 'bite', 0.1]], sickleraptor: [['pouncewind', 'pounce', 0.2], ['pouncewind', 'pounce', 0.2], ['pouncewind', 'pounce', 0.2]], // both feet, one foot, its jaws
+  gloamhound: [['pouncewind', 'pounce', 0.28], ['bitewind', 'bite', 0.1], ['lashwind', 'lash', 0.1]], sickleraptor: [['pouncewind', 'pounce', 0.2], ['pouncewind', 'pounce', 0.2], ['pouncewind', 'pounce', 0.2]], // both feet, one foot, its jaws
   darkelfblade: [S, L, O], shadowguard: [O, S], darkdwarfaxe: [S, O], slagmaster: [O, S], cyclopsbrute: [S, O], herdmaster: [O, S], cinderthrall: [S, O], furnacewarden: [O, S], hellbrute: [S, O], chainwarden: [O, S], tombjackal: [S, L, O],
   courtthrall: [S, O], gravehusk: [S, O], hiveguard: [S, L, O],
   ...GRAND,

@@ -6,17 +6,19 @@ import { KNIGHT_BUSY, animateKnight, deadKnight, knightDur, knightHoldsWarn, kni
 import { buildLightbearer } from './lightbearer.js';
 import { buildThroneguard } from './throneguard.js';
 import { buildDawnMarshal } from './dawnMarshal.js';
-import { buildHellMarshal, buildHellThroneguard, buildHellcaster } from './throneGuards.js';
-import { gust, scatter, shock, spray } from './impactFx.js';
+import { buildHellguard } from './hellguard.js';
+import { buildHellcaster } from './hellcaster.js';
+import { buildHellMarshal } from './hellMarshal.js';
+import { gust, scatter, spray } from './impactFx.js';
 import { soilOf } from './strikeFx.js';
 
 /**
  * The knights sworn to the two thrones (src/data/throneHalls.js): Dawnspire's before the Holy Juggernaut, Hellspire's
  * before the Shadow King. They are the Holy Knight and the Demon Knight's own order, and fight as those do
- * (src/entities/knightAI.js), each with the weapon it carries (src/entities/throneGuards.js for Hellspire's; those of Dawnspire
- * have bodies of their own, throneguard.js, lightbearer.js and dawnMarshal.js):
+ * (src/entities/knightAI.js), each with a body, a weapon and moves of its own (throneguard.js, lightbearer.js and dawnMarshal.js
+ * for Dawnspire; hellguard.js, hellcaster.js and hellMarshal.js for Hellspire):
  *
- *   Throneguard   a sun-headed glaive (dawn), a greatsword and shield (hell)
+ *   Throneguard   a sun-headed glaive (dawn), a cleaver, a shield and horns (hell)
  *   Lightbearer   stands off, lifts the sun on a staff and throws a bolt of light down a marked line
  *   Hellcaster    stands off and throws the burning coal from its open hand down a marked line
  *   Ser Aurelion, the Dawn Marshal, and Malgrath, the Hell Marshal, hold the last hall before the throne
@@ -36,7 +38,7 @@ export const DEFS = {
   holythroneguard: { name: 'Holy Knight Throneguard', hp: 400, radius: 1.08, speed: 3.3, dmg: 5, gold: [95, 145], aggro: 15, build: buildThroneguard },
   holylightbearer: { name: 'Holy Knight Lightbearer', hp: 320, radius: 1.0, speed: 3.0, dmg: 6, gold: [95, 145], aggro: 16, build: buildLightbearer },
   dawnmarshal: { name: 'Ser Aurelion, the Dawn Marshal', hp: 1050, radius: 1.3, speed: 3.3, dmg: 8, gold: [260, 380], aggro: 17, build: buildDawnMarshal },
-  demonthroneguard: { name: 'Demon Knight Throneguard', hp: 440, radius: 1.08, speed: 3.4, dmg: 6, gold: [100, 150], aggro: 15, build: buildHellThroneguard },
+  demonthroneguard: { name: 'Demon Knight Throneguard', hp: 440, radius: 1.08, speed: 3.4, dmg: 6, gold: [100, 150], aggro: 15, build: buildHellguard },
   demonhellcaster: { name: 'Demon Knight Hellcaster', hp: 350, radius: 1.0, speed: 3.0, dmg: 6, gold: [100, 150], aggro: 16, build: buildHellcaster },
   hellmarshal: { name: 'Malgrath, the Hell Marshal', hp: 1150, radius: 1.3, speed: 3.4, dmg: 8, gold: [280, 400], aggro: 17, build: buildHellMarshal },
 };
@@ -61,9 +63,9 @@ export const FX = {
   holythroneguard: { ...guardFx(dawnFx, 4.1), deathDur: 3.5 },
   holylightbearer: { ...guardFx(dawnFx, 4.0), deathDur: 3.5 },
   dawnmarshal: { ...guardFx(dawnFx, 5.1), deathDur: 3.5 },
-  demonthroneguard: guardFx(hellFx, 4.1),
-  demonhellcaster: guardFx(hellFx, 4.0),
-  hellmarshal: guardFx(hellFx, 5.1),
+  demonthroneguard: { ...guardFx(hellFx, 4.1), deathDur: 3.5 },
+  demonhellcaster: { ...guardFx(hellFx, 4.0), deathDur: 3.5 },
+  hellmarshal: { ...guardFx(hellFx, 5.1), deathDur: 3.5 },
 };
 
 export const busy = (m) => KNIGHT_BUSY.has(m.state);
@@ -201,38 +203,7 @@ export function animate(m, dt, ctx) {
   return animateKnight(m, dt, ctx);
 }
 
-/** A knight goes down on its back in its armour, and the light or the fire goes out of it. */
-export function dead(m, dt, { u, side, dissolve, ease, bs, fl }) {
-  // Those carved anew die in their own way (src/entities/throneguard.js).
-  if (m.model.kind) return void deadKnight(m, dt, { u, side, bs, dissolve });
-  const p = m.model.parts;
-  const g = m.game;
-  const light = holy(m);
-  const k = ease(clamp(u / 0.6, 0, 1));
-  const bn = u > 0.6 ? Math.exp(-(u - 0.6) * 7) * Math.sin((u - 0.6) * 24) * 0.04 : 0;
-  const o = m.obj;
-  o.position.set(m.x, m.y, m.z);
-  o.rotation.set(0, m.yaw, 0);
-  m.model.root.rotation.x = -1.35 * k + bn;
-  m.model.root.position.y = 0.22 * k;
-  p.legL.rotation.x = -0.5 * k;
-  p.legR.rotation.x = 0.3 * k;
-  p.kneeL.rotation.x = 0.7 * k;
-  p.kneeR.rotation.x = 0.2 * k;
-  p.head.rotation.x = 0.5 * k;
-  // The weapon slides down across it as the hands let go; a caster's coal goes out.
-  if (m.model.coal) m.model.coal.scale.setScalar(Math.max(0.001, 1 - u * 3));
-  const from = m.model.poses?.guard;
-  if (from) {
-    const laid = { pos: [from.pos[0] * (1 - k * 0.5), from.pos[1] - 0.14 * k, from.pos[2] - 0.08 * k], dir: [from.dir[0] - 0.5 * k, from.dir[1], from.dir[2] * (1 - k)], face: [0, 0, 1] };
-    (m.model.holdHammer || m.model.holdGear)(laid);
-  }
-  if (!fl.land && u > 0.58) {
-    fl.land = true;
-    shock(g, m.x, m.y, m.z, light ? 0xfff0d0 : 0x6a5a58, 3 * bs);
-    spray(g, m.x, m.y + 0.3, m.z, light ? DAWN.blue : 0xff3a1a, 20, 5, 0.12, 0.5);
-    g.shake(0.3);
-  }
-  const k2 = dissolve(1.2, 0.9, FX[m.type].death, 5);
-  o.scale.setScalar(bs * (1 - k2 * k2));
+/** Each dies in a way of its own (`die` in src/entities/throneguard.js and the rest). */
+export function dead(m, dt, { u, side, dissolve, bs }) {
+  deadKnight(m, dt, { u, side, bs, dissolve });
 }

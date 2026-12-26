@@ -3,6 +3,8 @@ import { COIL } from './dragonMoves.js';
 import { ROLL_MID } from './sobekar.js';
 import { BROADSIDE } from './pirateKing.js';
 import { WALTZ } from './sunlessPrince.js';
+import { HEAVEN } from './juggernaut.js';
+import { BLADE_STORM } from './shadowKing.js';
 import * as WYRM from './grand/specials/sunwyrm.js';
 import * as LORD from './grand/specials/undyinglord.js';
 
@@ -24,6 +26,8 @@ export const RIG = {
   ...(LORD.rig && { undyinglord: LORD.rig }),
   pirateking: BROADSIDE,
   darkprince: WALTZ,
+  holyjuggernaut: HEAVEN,
+  shadowking: BLADE_STORM,
   // Wound round with the hammer behind him, thrown underhand; he waits with his hand out, and it comes back to it.
   blackrockking: () => {
     const coil = K({ lean: 0.3, twist: 1.15, rx: 0.75, rz: 0.4, re: -0.25, rb: 2.4, lx: -1.0, lz: 0.2, le: -0.6, ll: 0.7, lr: -0.75, kl: 0.4, kr: 0.8, crouch: 0.36, hx: 0.05 });
@@ -187,47 +191,19 @@ export const BODY = {
     add(p.neck, 'x', -0.25 * up);
     add(p.head, 'x', -0.12 * up);
   },
-  // Every spine on end; shaking; then one great buck, and they fly.
-  varkarn: ({ s, k, add, root, p }) => {
-    const brace = k([-1.1, 0], [-0.4, 1], [-0.08, 1], [0.06, 0, 'in']);
-    const shake = k([-0.8, 0], [-0.3, 1], [0, 1], [0.12, 0]);
-    root.y -= 0.16 * brace;
-    root.x += k([-1.1, 0], [-0.3, 0.13], [-0.05, 0.15], [0.12, -0.34, 'out'], [0.4, 0.04, 'in'], [0.8, 0]);
-    root.y += k([-0.05, 0], [0.14, 0.55, 'out'], [0.38, -0.08, 'in'], [0.8, 0]);
-    add(p.body, 'z', shake * sin(s * 62) * 0.075);
-    add(p.head, 'x', 0.4 * brace + k([0, 0], [0.16, -0.55, 'out'], [0.6, -0.3], [1.3, 0]));
-    p.trunk.forEach((g, i) => {
-      add(g, 'x', 0.14 * brace - 0.4 * k([0, 0], [0.2 + i * 0.02, 1, 'out'], [0.9, 0.7], [1.5, 0]));
-      add(g, 'z', shake * sin(s * 40 - i) * 0.12);
-    });
-    p.legs.forEach((L) => {
-      add(L.u, 'x', L.row === 0 ? -0.5 * k([-0.03, 0], [0.14, 1, 'out'], [0.38, 0, 'in']) : 0);
-      add(L.l, 'x', L.row === 0 ? 0.8 * k([-0.03, 0], [0.14, 1, 'out'], [0.38, 0, 'in']) : 0);
-    });
+  // He crouches, shakes his spines loose and bucks them off: src/entities/varkarn.js has all of it but how hard he shakes.
+  varkarn: ({ s, k, add, p }) => {
+    const shake = k([-0.8, 0], [-0.2, 1], [-0.04, 1.4], [0.06, 0]) + k([0.3, 0], [0.4, 0.5], [0.8, 0]);
+    add(p.body, 'z', 0.035 * shake * sin(s * 44));
+    add(p.head, 'z', -0.05 * shake * sin(s * 44 - 0.6));
+    add(p.tail, 'z', 0.3 * shake * sin(s * 44 - 1.2));
   },
-  // It rears and calls them; it lands, and tosses its crown at each lane as its stag goes by.
-  morrowgaunt: ({ s, k, add, root, p }) => {
-    const rear = k([-1.2, 0], [-0.4, 1], [-0.12, 1.05], [0.05, 0, 'in']);
-    root.x -= 0.46 * rear;
-    root.y += 0.62 * rear;
-    p.legs.forEach((L) => {
-      add(L.u, 'x', L.front ? (-0.85 + sin(s * 9 + L.side) * 0.14) * rear : 0.44 * rear);
-      add(L.l, 'x', L.front ? 1.3 * rear : -0.25 * rear);
-    });
-    let toss = 0;
-    let way = 0;
-    [0, 1, -1].forEach((side, i) => {
-      const at = 0.2 + i * 0.38;
-      const u = Math.min(1, max(0, (s - at + 0.14) / 0.36));
-      const t = sin(u * PI);
-      toss += t;
-      way += t * side;
-    });
-    add(p.neck, 'x', -0.5 * rear + 0.5 * toss);
-    add(p.head, 'x', -0.35 * rear + 0.3 * toss);
-    add(p.head, 'y', way * 0.4);
-    add(p.neck, 'y', way * 0.25);
-    add(p.jaw, 'x', k([-1, 0], [-0.4, 0.6], [0, 0.6], [0.1, 0.2], [1.2, 0]));
+  // He rears and calls them, and tosses his crown at each as it goes by: src/entities/morrowgaunt.js has all of it but how he quakes as he calls.
+  morrowgaunt: ({ s, k, add, p }) => {
+    const call = k([-0.7, 0], [-0.4, 0.8], [-0.1, 1.2], [0.05, 0]);
+    add(p.body, 'z', 0.02 * call * sin(s * 40));
+    add(p.head, 'z', -0.05 * call * sin(s * 40 - 0.7));
+    add(p.tail, 'z', 0.3 * call * sin(s * 40 - 1.4));
   },
   // The bell swings right over; both claws come down for the near ring, and again for the far one.
   bellwarden: ({ s, k, add, root, p }) => {

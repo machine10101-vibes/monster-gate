@@ -9,7 +9,8 @@ const MAX_GHOSTS = 5;
 const MAX_PART = 50000;
 const alive = new WeakMap();
 
-function ghostMaterial(color, hot) {
+/** What such a figure is drawn with: `uA` is how much of it there is, `uAge` 0 to 1 how far it has come apart. */
+export function ghostMaterial(color, hot) {
   return new THREE.ShaderMaterial({
     transparent: true,
     premultipliedAlpha: true,

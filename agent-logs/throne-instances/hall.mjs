@@ -7,7 +7,7 @@ import { ROOT, stage } from './stage.mjs';
 
 const OUT = process.argv[2] || `${ROOT}agent-logs/throne-instances/shots`;
 mkdirSync(OUT, { recursive: true });
-const MODS = ['/src/data/throneHalls.js', '/src/engine/materials.js', '/src/world/throneHall.js', '/src/world/throneProps.js', '/src/world/holyCastle.js', '/src/world/demonFortress.js', '/src/world/volcanicModels.js', '/src/entities/throneLordModels.js', '/src/entities/throneGuards.js'];
+const MODS = ['/src/data/throneHalls.js', '/src/engine/materials.js', '/src/world/throneHall.js', '/src/world/throneProps.js', '/src/world/holyCastle.js', '/src/world/demonFortress.js', '/src/world/volcanicModels.js'];
 const { page, close } = await stage(MODS, OUT, `only=${process.env.ONLY || 'dawn,hell'}&views=${process.env.VIEWS || ''}&w=${process.env.W || 960}`);
 try {
   const shots = await page.evaluate(async () => {
@@ -58,8 +58,6 @@ try {
       scene.add(sun, sun.target);
       const torches = [0, 1, 2].map(() => new THREE.PointLight(0xffffff, 0, 9, 1.6));
       scene.add(...torches);
-      const lord = KIT['/src/entities/throneLordModels.js'];
-      void lord;
       const cam = new THREE.PerspectiveCamera(42, WW / HH, 0.1, 400);
       const shoot = (name, lx, lz, { yaw = Math.PI * 0.08, pitch = 0.92, dist = 20, look = 1.3 } = {}) => {
         if (VIEWS && !VIEWS.some((v) => name.includes(v))) return;

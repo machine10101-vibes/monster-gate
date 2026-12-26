@@ -13,20 +13,20 @@ const { abs, atan2, floor, hypot, max, min, sin, cos, PI } = Math;
 const K = 2.2;
 const FINE = 2.8;
 
-const IRON = [0x050507, 0x0c0c10, 0x15151b, 0x202029, 0x2f2f3b, 0x454556, 0x676779, 0x9a9aac];
-const COPPER = [0x120706, 0x24100c, 0x3d1c13, 0x5a2d1c, 0x7e462c, 0xb0744c];
-const MAIL = [0x050506, 0x0d0d10, 0x18181d, 0x25252c, 0x363640];
-const RED = [0x1a0406, 0x30070a, 0x4c0c0f, 0x6b1414, 0x8c211b];
-const HIDE = [0x120a08, 0x20120d, 0x341d14, 0x4a2b1d];
-const FIRE = [0x7a0a04, 0xc81a06, 0xff4210, 0xff8a26, 0xffd070, 0xfff4c8].map((c) => c | GLOW);
+export const IRON = [0x050507, 0x0c0c10, 0x15151b, 0x202029, 0x2f2f3b, 0x454556, 0x676779, 0x9a9aac];
+export const COPPER = [0x120706, 0x24100c, 0x3d1c13, 0x5a2d1c, 0x7e462c, 0xb0744c];
+export const MAIL = [0x050506, 0x0d0d10, 0x18181d, 0x25252c, 0x363640];
+export const RED = [0x1a0406, 0x30070a, 0x4c0c0f, 0x6b1414, 0x8c211b];
+export const HIDE = [0x120a08, 0x20120d, 0x341d14, 0x4a2b1d];
+export const FIRE = [0x7a0a04, 0xc81a06, 0xff4210, 0xff8a26, 0xffd070, 0xfff4c8].map((c) => c | GLOW);
 
-const iron = (q, more = 0) => steel(IRON, q, more + (vnoise(q.x * 1.9, q.y * 1.9, q.z * 1.9, 17) > 0.72 ? -0.1 : 0));
+export const iron = (q, more = 0) => steel(IRON, q, more + (vnoise(q.x * 1.9, q.y * 1.9, q.z * 1.9, 17) > 0.72 ? -0.1 : 0));
 const copper = (q, more = 0) => steel(COPPER, q, more + 0.06);
 const edge = (q, w) => edged(q, iron, copper, w);
 /** A spike: black at its root and worn bright at the point. */
-const spike = (q) => (q.d > 0 ? 0 : steel(IRON, q, -0.1 + 0.42 * q.shape.along(q.x, q.y, q.z) ** 1.5));
+export const spike = (q) => (q.d > 0 ? 0 : steel(IRON, q, -0.1 + 0.42 * q.shape.along(q.x, q.y, q.z) ** 1.5));
 /** Fire seen through a split, `k` 0 at its heart and 1 at its lip. */
-const fire = (k, more = 0) => FIRE[max(0, min(5, floor((1 - k) * 5.6 + more)))];
+export const fire = (k, more = 0) => FIRE[max(0, min(5, floor((1 - k) * 5.6 + more)))];
 
 /** Where the breastplate has split, over his heart. */
 const SPLIT = [
