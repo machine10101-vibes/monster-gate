@@ -98,7 +98,7 @@ function strikersOf(m) {
   // A body may say for itself what it strikes with.
   if (p.strikers) return p.strikers;
   const out = [];
-  const add = (node, kind) => node?.isObject3D && out.push({ node, kind });
+  const add = (node, kind) => node?.isObject3D && !out.some((s) => s.node === node) && out.push({ node, kind });
   // A body that says itself what it strikes with (src/entities/greatBossAI.js).
   if (p.strikers) {
     for (const s of p.strikers) add(s.node, s.kind);

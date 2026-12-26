@@ -61,8 +61,9 @@ import { volcanumThink } from './volcanumAI.js';
 import { buildOrcScout, buildOrcWarrior, buildOrcWarlock, BLADE_GUARD, GRIP } from './orc.js';
 import { FEL_BOLT, felBoltMs } from '../data/orcWarband.js';
 import { buildSnowYeti, buildYetiKing } from './yeti.js';
-import { buildHolyKnight, buildDemonKnight } from './knights.js';
-import { knightThink, animateKnight, knightHoldsWarn, KNIGHT_BUSY } from './knightAI.js';
+import { buildHolyKnight, buildDemonKnight as buildOldDemon } from './knights.js';
+import { buildDemonKnight } from './demonKnight.js';
+import { knightThink, animateKnight, deadKnight, knightHoldsWarn, KNIGHT_BUSY } from './knightAI.js';
 import { KNIGHT_TYPES } from '../data/knights.js';
 import { THRONE_SCALE } from '../data/throneLords.js';
 import { GREAT_BOSSES, isGreatBoss } from '../data/greatBosses.js';
@@ -229,7 +230,7 @@ function easeOutBack(x) {
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
 }
 
-const DEATH_DUR = { slime: 0.95, voidslime: 1, boar: 1.3, wraith: 1.55, budgedragon: 2, lavabudgedragon: 2.0, giantbudgedragon: 2.6, darksycledragon: 2.6, volcanum: 2.6, darkelfmage: 1.35, darkdwarfwarrior: 1.4, darkelfrogue: 1.25, darkdwarfhunter: 1.35, darkelfscout: 1.25, darkdwarfcannoneer: 1.35, orcscout: 1.95, orcwarrior: 2.1, orcwarlock: 1.95, snowyeti: 2.3, yetiking: 2.9, demonknight: 2.2, holyknight: 2.2, chicken: 1 };
+const DEATH_DUR = { slime: 0.95, voidslime: 1, boar: 1.3, wraith: 1.55, budgedragon: 2, lavabudgedragon: 2.0, giantbudgedragon: 2.6, darksycledragon: 2.6, volcanum: 2.6, darkelfmage: 1.35, darkdwarfwarrior: 1.4, darkelfrogue: 1.25, darkdwarfhunter: 1.35, darkelfscout: 1.25, darkdwarfcannoneer: 1.35, orcscout: 1.95, orcwarrior: 2.1, orcwarlock: 1.95, snowyeti: 2.3, yetiking: 2.9, demonknight: 3.3, holyknight: 2.2, chicken: 1 };
 const TELE_COL = { boar: 0xff5a3a, budgedragon: 0xff7a2a, lavabudgedragon: 0xff4a10, giantbudgedragon: 0xff6a2a, darksycledragon: 0xb25cff, volcanum: 0xff5a12, wraith: 0xc27bff, darkelfmage: 0xc584ff, darkdwarfwarrior: 0xff7934, darkelfrogue: 0xe099ff, darkdwarfhunter: 0x9cfc8a, darkelfscout: 0x50ffda, darkdwarfcannoneer: 0xff9526, orcscout: 0xc45a2a, orcwarrior: 0xd0402a, orcwarlock: 0x5ee82c, snowyeti: 0x7fd0ff, yetiking: 0x7fd0ff, demonknight: 0xff3a1a, holyknight: 0x6fb8ff };
 
 const DRAGON_HOVER = 1.0;
@@ -264,7 +265,7 @@ export const DEFS = {
   yetiking: { name: 'Ravenous Snow Yeti King', hp: 2600, radius: 3.6, speed: 3.0, dmg: 12, gold: [800, 1200], aggro: 30, build: buildYetiKing },
   demonknight: { name: 'Demon Knight', hp: 320, radius: 1.05, speed: 3.1, dmg: 5, gold: [90, 140], aggro: 14, build: buildDemonKnight },
   holyknight: { name: 'Holy Knight', hp: 300, radius: 1.05, speed: 3.0, dmg: 5, gold: [90, 140], aggro: 14, build: buildHolyKnight },
-  keepwarden: { name: 'Keep Warden', hp: 420, radius: 1.12, speed: 3.05, dmg: 7, gold: [110, 160], aggro: 16, build: buildDemonKnight },
+  keepwarden: { name: 'Keep Warden', hp: 420, radius: 1.12, speed: 3.05, dmg: 7, gold: [110, 160], aggro: 16, build: buildOldDemon },
   darkelfscout: { name: 'Dark Elf Scout', hp: 58, radius: 0.52, speed: 3.8, dmg: 5, gold: [5, 11], aggro: 13, build: buildDarkElfScout },
   darkelfmage: { name: 'Dark Elf Mage', hp: 62, radius: 0.55, speed: 2.6, dmg: 8, gold: [7, 14], aggro: 14, build: buildDarkElfMage },
   darkdwarfwarrior: { name: 'Dark Dwarf Warrior', hp: 98, radius: 0.74, speed: 2.45, dmg: 8, gold: [7, 14], aggro: 12, build: buildDarkDwarfWarrior },
@@ -1926,6 +1927,7 @@ export class Monster {
     } else if (knight) {
       const r = animateKnight(this, dt, { spd, t, hk, spawnS, dist, lookSm: this.lookSm });
       rootY = r.rootY;
+      if (r.level) rootX = rootZ = 0;
       o.scale.setScalar(spawnS * this.baseScale);
     } else if (yeti) {
       const r = (this.type === 'snowyeti' ? animateSnowYeti : animateYeti)(this, dt, { spd, t, hk, spawnS, dist, lookSm: this.lookSm });
@@ -2331,6 +2333,8 @@ export class Monster {
       o.scale.setScalar(bs * (1 - k2 * k2));
     } else if (FAMILY_BY_TYPE.has(this.type)) {
       FAMILY_BY_TYPE.get(this.type).dead(this, dt, { u, dissolve, ease, side, bs, fl, floor });
+    } else if (KNIGHT_TYPES.has(this.type) && m.kind) {
+      deadKnight(this, dt, { u, side, bs, dissolve });
     } else if (KNIGHT_TYPES.has(this.type)) {
       const p = m.parts;
       const demon = this.type === 'demonknight';

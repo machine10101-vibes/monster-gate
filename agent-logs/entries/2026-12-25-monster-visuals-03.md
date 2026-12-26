@@ -24,10 +24,32 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 - Tests: `snow-yeti-model` rewritten for the new body and movement (5 tests); it walks in `monster-steps` and is in
   `monster-same-view`; `limb-joints` keeps the claw and planted foot checks on the King.
 
+## 22. Demon Knight
+
+- Body: `src/entities/demonKnightForm.js`, 86,944 triangles (it was 60,724), as tall as he was. A suit of black iron edged in
+  burnt copper with nothing in it but fire: a crown of iron blades, lit eyes under a frown, a breastplate split over the
+  heart, horned shoulder caps on joints of their own, plates that swing over the thighs, a torn red cloth, a shield beaten into
+  a demon's face, and a sword sawn down both edges with its middle cracked open.
+- `src/entities/plateForm.js` holds what any knight in plate shares: his bones and size, plates, lames, rims, mail, cracks and
+  gauntlets. `buildMan` takes a unit (`unit`), a shield (`shield`, kept facing where he means it to by `fighterMoves.js`) and a
+  fire of his own (`burns`).
+- Movement: `src/entities/demonKnight.js` on the kit's man. He comes on behind the shield on planted feet. World 1 picks one of
+  three blows by the blow's number: a cut across, a hew from over his head and a ram with the shield. The landing tour's rush and
+  hellfire have poses on the same keys. His fire burns low as he stands and climbs as a blow gathers; sparks run off the blade.
+- Death: onto one knee, the fire blazes and goes out, and the empty suit comes apart (`boneFall.js`) and turns to ash.
+- `knightAI.js` sends a knight with a `kind` to the new movement; the Holy Knight, the Keep Warden and the throne guards keep the
+  old one. Off the knights' list in `limbJoints.js`.
+- Put right on the way: a fighter whose sword and hand are the same joint left two trails on top of each other (`strikeFx.js`),
+  and a piece already on the ground as it let go never toppled over (`boneFall.js`).
+- Tests: `demon-knight-model` (new, 4 tests); he walks in `monster-steps`, and is in `monster-same-view` and `weapon-grips`;
+  `limb-joints` checks the planted foot of the old knights on the Demon Throneguard instead.
+
 ## Checks
 
 - 2026-12-26 00:37, after 21: `snow-yeti-model`, `monster-steps`, `monster-same-view`, `monster-blows`, `limb-joints`,
-  `ice-den`, `frozen-throne-art`, `weapon-rig`: 249 pass, 0 fail. The whole suite, build and smoke run once the ten are done.
+  `ice-den`, `frozen-throne-art`, `weapon-rig`: 249 pass, 0 fail.
+- 2026-12-26 01:00, after 22: `demon-knight-model`, `monster-steps`, `monster-same-view`, `monster-blows`, `limb-joints`,
+  `weapon-grips`, `server-anim`, `monster-dice`, `pirate-cove`, `mg-slice`, `mg-sys`, `throne-halls`, `daggers`: all pass. The whole suite, build and smoke run once the ten are done.
 
 ## Failures and retries
 
@@ -41,7 +63,11 @@ blow, for being hurt and for dying, and before and after pictures sent to the ow
 - 2026-12-25 17:00, release of the second ten. Attempt: start the World 1 deploy. Exact error: "an approval request was still
   unanswered". Root cause: the session was restarted while the request waited. Retry: asked again on 2026-12-26 00:36 with the
   same service. Outcome: the deploy ran.
+- 2026-12-26 00:48, Demon Knight, iteration 1. Exact errors: "demonknight chase: up 0.95, forward 0.18"; "demonknight m1 at
+  7.8 s: up 0.76, forward 0.40"; and a knee 0.37 m up as he kneels. Root causes: his sword leaned out to the side as he ran, not
+  forward; one habit held it across him; his back foot was bent so that he knelt on his toes. Retry: the hold turned in, the
+  habit's sword lowered to the front, the foot laid on its instep. Outcome: all pass.
 
 ## Release
 
-Not released yet: nine more to go.
+Not released yet: eight more to go.

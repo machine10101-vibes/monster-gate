@@ -21,15 +21,15 @@ const { sin, cos, min, max, abs, PI, floor } = Math;
  * hips. side, fwd, crouch: where the hips are, by the length of the leg. rx, ry, rz, re: the weapon's arm (rx back, rz out)
  * and its elbow; rb: how the weapon points (0 level before it, up below 0, down above it, however he leans), ra how far out to the side, rr its roll. lx, ly, lz, le, lw:
  * the free arm, its elbow and its wrist. two: how far the free hand has hold of the weapon. hx, hy, hz: the head, from
- * level. f0, f1: the feet, [x, z] from where they rest, by the length of the leg; u0, u1: how high they are held. jaw: open.
+ * level. sy, sp, sr: which way the shield faces, from straight ahead. f0, f1: the feet, [x, z] from where they rest, by the length of the leg; u0, u1: how high they are held. jaw: open.
  */
 export const STAND = {
   lean: 0.05, twist: 0, roll: 0, tip: 0, turn: 0, side: 0, fwd: 0, crouch: 0.035,
   rx: -0.3, ry: 0, rz: 0.1, re: -0.9, rb: -1.2, rr: 0, ra: 0, lx: 0.05, ly: 0, lz: 0.1, le: -0.3, lw: 0, two: 0,
-  hx: 0, hy: 0, hz: 0, x0: 0, z0: 0, x1: 0, z1: 0, u0: 0, u1: 0, jaw: 0,
+  hx: 0, hy: 0, hz: 0, sy: 0, sp: 0, sr: 0, x0: 0, z0: 0, x1: 0, z1: 0, u0: 0, u1: 0, jaw: 0,
 };
 const KEYS = Object.keys(STAND);
-const PART = { hx: 'head', hy: 'head', hz: 'head', jaw: 'head', re: 'fore', le: 'fore', lw: 'fore', rb: 'blade', rr: 'blade', ra: 'blade' };
+const PART = { hx: 'head', hy: 'head', hz: 'head', jaw: 'head', re: 'fore', le: 'fore', lw: 'fore', rb: 'blade', rr: 'blade', ra: 'blade', sy: 'fore', sp: 'fore', sr: 'fore' };
 for (const k of ['rx', 'ry', 'rz', 'lx', 'ly', 'lz', 'two']) PART[k] = 'arm';
 for (const k of ['lean', 'twist', 'roll', 'crouch']) PART[k] = 'body';
 /** The feet and the hips go first. */
@@ -55,7 +55,7 @@ export function strokePose(stand, [coil, end, how = {}], s, wind) {
  * Gives a finished two-legged model its feet and its fighter's rig. `weapon`: { node, off (what is added to the wrist so that
  * rb 0 is level), roll ('y' or 'z', the way it lies in the hand), grip (where along it the free hand takes hold, in metres) }.
  */
-export function makeFighter(model, { weapon = null, drapes = [], jaw = null, ears = [], hip = null, handL = null, wide = 0, lift = 0.16, soft = 0.02, stride = 1.02, swing = 1 } = {}) {
+export function makeFighter(model, { weapon = null, shield = null, drapes = [], jaw = null, ears = [], hip = null, handL = null, wide = 0, lift = 0.16, soft = 0.02, stride = 1.02, swing = 1 } = {}) {
   const p = model.parts;
   const J = model.joints;
   const legs = ['L', 'R'].map((s, i) => ({ hip: p[`leg${s}`], knee: p[`knee${s}`], foot: J.legs[i].foot, bend: 1 }));
@@ -63,7 +63,7 @@ export function makeFighter(model, { weapon = null, drapes = [], jaw = null, ear
   const base = hip || p.hip || p.body.parent;
   const { walk: W } = model;
   model.fighter = {
-    p, base, at: base.position.clone(), H: W.hipHigh, side0: Math.sign(W.legs[0].rest.x) || 1, weapon, drapes, jaw, ears, swing, wide,
+    p, base, at: base.position.clone(), H: W.hipHigh, side0: Math.sign(W.legs[0].rest.x) || 1, weapon, shield, drapes, jaw, ears, swing, wide,
     handL: handL || J.hands.find((h) => !h.grip)?.g || null, handR: J.hands.find((h) => h.grip)?.g || null,
     upper: -p.elbowL.position.y, fore: 0,
   };
@@ -88,6 +88,8 @@ export function makeFighter(model, { weapon = null, drapes = [], jaw = null, ear
 
 const _g = { a: new THREE.Vector3(), d: new THREE.Vector3(), v: new THREE.Vector3(), w: new THREE.Vector3(), m: new THREE.Matrix4(), q: new THREE.Quaternion(), r: new THREE.Quaternion() };
 const ONE = new THREE.Quaternion();
+const _m = new THREE.Matrix4();
+const _f = new THREE.Euler();
 
 /** The free hand on the haft the other one holds, `w` of the way, or as near to its place there as the arm reaches. */
 function takeHold(F, w) {
@@ -341,6 +343,12 @@ export function poseFighter(m, dt, T, { t, hk = 0, look = 0, rate = 11, calm = 1
     // The fist turns with what it holds, as far as a wrist goes.
     if (F.weapon.wrist && F.handR) F.handR.rotation.set(clamp(node.rotation.x - off, -0.75, 0.75), node.rotation.y * 0.5, clamp(node.rotation.z, -0.5, 0.5), 'XZY');
     takeHold(F, smooth(held));
+  }
+  if (F.shield) {
+    // It faces the way he means it to, however the arm behind it is bent, and swings a little with his shoulders.
+    placeOf(F.shield.parent, m.model.root, _g.m);
+    _g.q.setFromRotationMatrix(_m.extractRotation(_g.m)).invert();
+    F.shield.quaternion.copy(_g.q).multiply(_g.r.setFromEuler(_f.set(sp.sp + lean * 0.25 - gl * 0.12, sp.sy + (twist - sp.twist) * 0.6, sp.sr + roll * 0.5, 'YXZ')));
   }
   if (F.handL) {
     const hang = clamp(-(lean + p.armL.rotation.x + p.elbowL.rotation.x) * 0.3, -0.35, 0.5);

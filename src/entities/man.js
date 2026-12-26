@@ -10,8 +10,9 @@ import { BONES, MAN_U } from './manForm.js';
  * fighter's of src/entities/fighterMoves.js).
  *
  * `buildMan(form, look)`: `form` has the pieces hips, chest, head, armL/R, foreL/R, handL/R, thighL/R, shinL/R, footL/R, and
- * maybe a jaw; `look`: { held: the piece in his fist, skirts: the piece that bends with his legs, bones: any that differ,
- * extra(parts, joint): whatever else hangs on him, kind: how he goes about it (below), scale }.
+ * maybe a jaw; `look`: { held: the piece in his fist, shield: the piece on his other arm, skirts: the piece that bends with
+ * his legs, bones: any that differ, unit: how many metres one of the form's units is, extra(parts, joint): whatever else
+ * hangs on him, burns: his glowing parts are lit on their own (`model.fire`), kind: how he goes about it (below) }.
  *
  * A kind: { calm, up, run: his stance about his business, hunting, and at a run; habits; blows: { name: [coil, end, how] };
  * stagger; beat; fall; loose: [{ part, axis... }] what swings after him; each(m, dt, C, S): anything of his own }.
@@ -20,10 +21,11 @@ const { sin, max, min } = Math;
 
 export function buildMan(form, look) {
   const B = { ...BONES, ...look.bones };
-  const U = MAN_U * (look.scale || 1);
-  const { mat, joint } = hangForm(form, 1);
+  const U = look.unit || MAN_U;
+  const fire = look.burns ? new THREE.MeshBasicMaterial({ vertexColors: true }) : undefined;
+  const { mat, joint } = hangForm(form, 1, undefined, fire);
   // Joints are given in units; the carved pieces are in metres already.
-  const hang = (parent, [x, y, z], id) => joint(parent, [x * MAN_U, y * MAN_U, z * MAN_U], id);
+  const hang = (parent, [x, y, z], id) => joint(parent, [x * U, y * U, z * U], id);
   const root = new THREE.Group();
   const hip = hang(root, [0, B.hip, 0], 'hips');
   const body = hang(hip, [0, B.waist, 0], 'chest');
@@ -44,18 +46,18 @@ export function buildMan(form, look) {
   parts.hand = hang(parts.elbowR, [0, -B.grip, 0], look.held || null);
   parts.hand.name = 'hand';
   parts.sword = parts.hand;
+  if (look.shield) parts.shield = hang(parts.elbowL, [0, -B.grip, 0], look.shield);
   if (look.skirts) parts.skirts = hang(hip, look.skirtsAt || [0, 0, 0], look.skirts);
   look.extra?.(parts, hang);
-  const model = { root, mat, parts, body };
+  const model = { root, mat, parts, body, fire };
   model.joints = { legs: [{ foot: parts.footL }, { foot: parts.footR }], hands: [{ g: parts.handL, grip: false }, { g: parts.handR, grip: true }] };
   const cloth = [];
-  parts.skirts?.traverse((o) => { if (o.isMesh) cloth.push(drape(o, { top: (look.skirtTop ?? -1.5) * MAN_U, legs: [-B.leg[0] * MAN_U, B.leg[0] * MAN_U], stiff: 74, damp: 7, ...look.hem })); });
+  parts.skirts?.traverse((o) => { if (o.isMesh) cloth.push(drape(o, { top: (look.skirtTop ?? -1.5) * U, legs: [-B.leg[0] * U, B.leg[0] * U], stiff: 74, damp: 7, ...look.hem })); });
   makeFighter(model, {
     weapon: look.held ? { node: parts.hand, off: Math.PI / 2, roll: 'y', way: 1, grip: 0.4, wrist: true, ...look.weapon } : null,
-    jaw: parts.jaw, hip, drapes: cloth, wide: 0.03, lift: 0.17, stride: 1, ...look.gait,
+    shield: parts.shield, jaw: parts.jaw, hip, drapes: cloth, wide: 0.03, lift: 0.17, stride: 1, ...look.gait,
   });
   model.kind = look.kind;
-  if (U !== MAN_U) model.root.scale.setScalar(look.scale);
   const still = { model, t: 0, phase: 0, state: 'stand', baseScale: 1, avx: 0, avz: 0, yaw: 0 };
   poseFighter(still, 1, look.kind.calm, { t: 0, rate: 60 });
   return model;

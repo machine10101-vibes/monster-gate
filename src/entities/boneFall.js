@@ -81,6 +81,8 @@ export function fallApart(m, u, pieces, onHit = null) {
           p.w.multiplyScalar(0.55);
           p.hit = true;
         } else if (p.vel.y < 0) {
+          // One already on the ground when it lets go topples over all the same.
+          p.hit = true;
           p.vel.y = 0;
           p.vel.x *= p.lie === 'roll' ? 0.985 : 0.93;
           p.vel.z *= p.lie === 'roll' ? 0.985 : 0.93;
