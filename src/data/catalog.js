@@ -781,7 +781,7 @@ export const MONSTERS = [
   },
   {
     id: 'shellscuttler', name: 'Shellscuttler', level: 180, temper: 'Skittish', style: 'Skirmisher', habitat: 'The tide tunnel of the Sunken Belfry, in a sea cave under Wreckers Strand on the east coast of Casindora: take the monster gate on the strand south of Gullhaven',
-    desc: 'A dog-sized hermit crab in coral red and bone white that lives in whatever the sea brought down: a ship\'s lantern still burning, an old diving helmet, a clay jar. They stand in packs in the grottos along the tunnel to the drowned church and come at a hunter sideways. Close in they rear and pinch with both claws; further off they spit a gob of glowing brine down a line. They do not leave the cave.',
+    desc: 'A hermit crab as big as a mastiff, crimson and bone white, with amber eyes on stalks that look two ways at once. It lives in whatever the sea brought down: a ship\'s stern lantern still burning, a diver\'s copper helmet, a wine jar with an octopus painted on it. They stand in packs in the grottos along the tunnel to the drowned church and come at a hunter sideways, eyes front. Close in, one snaps with its great crusher, rears and claps both claws together, or ducks into its shell and shoots out of it claws first. Struck, it flinches into its shell. They do not leave the cave.',
   },
   {
     id: 'bellwarden', name: 'Bellwarden, the Drowned Belfry', level: 380, temper: 'Brooding', style: 'Juggernaut', habitat: 'The Sunken Belfry, a drowned church in a sea cave under Wreckers Strand, reached through the monster gate on the strand south of Gullhaven',

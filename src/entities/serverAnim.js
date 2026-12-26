@@ -61,6 +61,8 @@ const STROKES = {
   scorpion: [['stingwind', 'sting', 0.12], ['windup', 'snap', 0.1], ['windup', 'snap', 0.12]],
   // The Tusk Beetle gores, hooks with one tusk, or rams with its wings going.
   tuskbeetle: [['tuskwind', 'tusk', 0.12], ['tuskwind', 'tusk', 0.12], ['tuskwind', 'tusk', 0.12]],
+  // The Shellscuttler snaps, claps, or ducks into its shell and shoots out of it.
+  shellscuttler: [['pinchwind', 'pinch', 0.12], ['pinchwind', 'pinch', 0.12], ['pinchwind', 'pinch', 0.1]],
   tiger: [['swipewind', 'swipe1', 0.08], ['windup', 'leap', 0.32], ['swipewind', 'swipe3', 0.36]],
   raptor: [['bitewind', 'bite', 0.09], ['windup', 'leap', 0.26]], bogling: [['bitewind', 'bite', 0.1], ['slamwind', 'slam', 0.18]],
   gloamhound: [['pouncewind', 'pounce', 0.28], ['bitewind', 'bite', 0.1], ['lashwind', 'lash', 0.1]], sickleraptor: [['pouncewind', 'pounce', 0.2], ['pouncewind', 'pounce', 0.2], ['pouncewind', 'pounce', 0.2]], // both feet, one foot, its jaws

@@ -160,6 +160,23 @@ after pictures sent to the owner. They go live once all ten are done.
 - The studio (`agent-logs/monster-visuals/studio.mjs`): `HP=0.4` films a boss that rages; his charge and his sweep carry him as World 1 does.
 - Tests: `morrowgaunt-model` (8); he is in `monster-steps` and `monster-same-view`; `den-monsters` looks at his new joints.
 
+## 60. The Shellscuttler (`src/entities/shellscuttlerForm.js`, `shellscuttler.js`, `belfryPaint.js`)
+
+- Body: 28100 to 30300 triangles by its shell (the budget is 34000). A hermit crab in polished crimson and bone with violet skin at the joints: a great warted crusher, a long pair of shears with
+  a saw's edge, six stilt legs that end in nails, whips of feelers, and amber eyes under slanted lids on banded stalks. It lives in a ship's stern lantern that still burns, a diver's copper
+  helmet with the light behind its bars, or a wine jar with an octopus painted on it and a bite out of the lip; from each trails a broken chain, an air hose, or a net float on a rope.
+- Which shell goes by the number at the end of its name on World 1, so every hunter sees the same one on the same crab. Before, it went by the order in which each screen built them.
+- Movement: it turns its side to where it is going and scuttles there three nails and three, eyes on the hunter, and squares up to strike. World 1's count of its blows decides which: it snaps
+  with the crusher; rears and claps both claws down; or ducks into its shell and shoots out claws first. Struck, it flinches into its shell. Alone it hides and peeps out, wipes an eye with the
+  shears, eats off the floor or hitches up its shell; each eye looks about for itself. Struck down it goes over with its shell, its legs draw in and its light goes out.
+- It is drawn at 1.25 and no longer 1.15 times its model, whose body is slighter; with its legs out it takes up as much room as before. Damage, timing, reach and the circle it stands in are
+  as they were.
+- `footfall.js`: `aside`, for one whose body is turned away from where it is going. No other monster has it, and none goes differently for it.
+- The old crab is gone from `bellwardenModel.js`, its poses from `shellscuttlerAI.js`. `belfryPaint.js` has the colours and the barnacles, weed, starfish and coral that Bellwarden (61) will share.
+- The studio: `ID=crab_2` gives a monster its World 1 name, for one whose looks go by it.
+- Tests: `shellscuttler-model` (6); it is in `monster-steps` and `monster-same-view`; `den-monsters` looks at its new joints.
+- Pull request #761 (open, not mine) details the old crab in `bellwardenModel.js`; that part of it has nothing left to change.
+
 ## Failures and retries
 
 - 2026-12-26 11:45, 51, iteration 1, first pictures. Exact error: "TypeError: rig.hold is not a function". Root cause: the new body under the old
@@ -318,6 +335,22 @@ after pictures sent to the owner. They go live once all ten are done.
   crown as he begins to go over. Outcome: 16/16 with `den-monsters`.
 - 2026-12-26 18:34, 59, iteration 4, the four test groups. Exact error: "morrowgaunt has something out in the world". Root cause: the first ghost was left only after 4.6 m. Retry, 18:37: one is
   left where he springs from. Outcome: 46/46 in the three files that look at it.
+- 2026-12-26 18:50, 60, iteration 1, first pictures. The eyes were shut, it lay low with its soft body bare, the helmet's bars hid the glass. Root causes: the lid was cut on the wrong side; the
+  shell sat too far back. Retry, 18:51: all three changed. Outcome: right in the pictures.
+- 2026-12-26 18:52, 60, iteration 1, films. The third blow was the first again. Root cause: `serverAnim.js` did not say that it has three strokes, and the studio asks there. Retry, 18:52: it does.
+  Outcome: three blows.
+- 2026-12-26 18:54, 60, iteration 2, its tests. Exact errors: "shellscuttler_0: blow 2 goes -0.26 m into the floor"; "shellscuttler_0 goes -0.21 m into the floor as it hides". Root causes: the
+  shears pointed down as it shut its door with them, and the legs were not folded tight. Retry, 18:54: drawn up as it goes in, folded tighter. Outcome: down to 0.14 m; the feet are set after the
+  pose, so holding it off the floor in the pose did not help, and the glass float hung 0.14 m into the floor. Retry, 18:55: held off the floor last of all, the float tied in shorter. Outcome: 0.03 m.
+- 2026-12-26 18:55, 60, iteration 2, its tests. Exact error: "draws -0.30,-0.25,-0.54 m into its shell". Root cause: the test measured how far it leans back in the world, not how far it goes
+  into its shell. Retry: it measures that. Outcome: 6/6.
+- 2026-12-26 18:57, 60, iteration 3, `monster-steps`. Exact error: "it walks: a planted foot slides at 1.34 m/s", then "it runs: a planted foot slides at 4.08 m/s". Root cause: the turn that puts
+  its side forward is inside the model, and `footfall.js` set the feet as if it were not turned, so the front legs were stretched out straight. Retry, 18:58: longer shins, a shorter stride (cured the
+  walk alone); 18:59: `aside`. Outcome: no slide.
+- 2026-12-26 19:05, 60, iteration 4, the four test groups, after a wider stance and a bigger crusher. Exact errors: "blow 0 goes -0.10 m into the floor"; "it turns: a planted foot slides at
+  1.07 m/s"; "idle: -0.101 m"; and all crabs without a name had the same shell. Root causes: the crusher and the feeding shears came too low, and the helmet's back edge rocked down; the hind legs
+  could not reach in a turn; three times a whole number is always the same out of three. Retry, 19:08: claws higher, sooner steps (did nothing for the turn); 19:09: hind legs less far out, the shell
+  rocks back less, a shallower crouch, another sum. Outcome: 668/668.
 
 ## Checks
 
@@ -331,6 +364,8 @@ after pictures sent to the owner. They go live once all ten are done.
   with its own clock 6/6 at twelve times.
 - 59, 2026-12-26 18:37: four groups 205/205 (every monster's model test), 218/219, 62/62, 160/160; the one that failed passes with the change above (46/46 in the three files it touches);
   `npm run build` passes; photographed in the barrow, no console errors.
+- 60, 2026-12-26 19:12: four groups 211/211 (every monster's model test), 231/231, 63/63, 163/163 (every monster's walk, as `footfall.js` changed); `npm run build` passes; photographed in the
+  belfry and the grotto, no console errors.
 
 ## Release
 

@@ -60,6 +60,7 @@ const WALKERS = [
   ['shadowking', 1.2, 3.4, 0.1, ['wander']],
   // (Dead on its back it is propped on its horns, its legs folded over it: a little higher than it stood.)
   ['tuskbeetle', 1.2, 4, 0.1, ['wander'], 1.25],
+  ['shellscuttler', 1.4, 4.2, 0.1, ['wander'], 1.3],
   ['varkarn', 1.2, 3.5, 0.25, ['wander'], 1.05],
   ['morrowgaunt', 1.2, 3.4, 0.2, ['wander']],
 ];

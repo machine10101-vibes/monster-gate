@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { MONSTER_BUILDERS } from '../src/entities/monsters.js';
 import { beetleMountKind } from '../src/entities/beetleMount.js';
-import { BELLWARDEN_POINTS, SCUTTLER_SHELLS, buildBellwarden, buildShellscuttler } from '../src/entities/bellwardenModel.js';
+import { BELLWARDEN_POINTS, buildBellwarden } from '../src/entities/bellwardenModel.js';
+import { buildShellscuttler } from '../src/entities/shellscuttler.js';
+import { SCUTTLER_SHELLS } from '../src/entities/shellscuttlerForm.js';
 import { carveForm, ell } from '../src/entities/giantForm.js';
 
 /** The guards, champions and bosses of the rebuilt instances, and what each may cost to draw, in thousands of triangles. */
@@ -70,12 +72,10 @@ test('Grandiose, Morrowgaunt, Bellwarden and their packs keep every joint the ga
   assert.ok(model('bellwarden').glow !== buildBellwarden().glow);
   for (const shell of SCUTTLER_SHELLS) {
     const s = buildShellscuttler(shell);
-    all(s.parts.body, s.parts.shell, s.parts.head, s.parts.claws.flatMap((c) => [c.a, c.f]), s.parts.legs.flatMap((L) => [L.u, L.l]));
+    all(s.parts.body, s.parts.home, s.parts.chest, s.parts.head, s.parts.eyes, s.parts.arms.flatMap((a) => [a.arm, a.hand, a.finger]), s.walk.legs.flatMap((L) => [L.hip, L.knee, L.foot]), s.parts.trail);
     assert.equal(s.parts.shellKind, shell);
     assert.ok(tris(s.root) < COST.shellscuttler * 1000, shell);
   }
-  // Without one named, each takes the next of the three.
-  assert.equal(new Set([0, 1, 2].map(() => buildShellscuttler().parts.shellKind)).size, 3);
 });
 
 test("Bellwarden's effects start where the bell, the spire and the claws are", () => {

@@ -12,7 +12,8 @@
  * SIZE a still's width, CELL a film frame's, COLS and N the sheet's columns and frames, WIDE how much more than usual the
  * camera takes in, ANG and RISE the camera's place, STATE what a still finds it doing (idle), ROOT another checkout. SECS is how long a film lasts and AFTER how
  * long it has been at it when the film begins (for habits that come round only now and then). WATER=0.6 floods the floor to that height
- * and puts the stone three metres down, for what swims; an orc then stands on a block. HP=0.4 has it hurt that far, for a boss that rages.
+ * and puts the stone three metres down, for what swims; an orc then stands on a block. HP=0.4 has it hurt that far, for a boss that rages. ID=crab_2 is its name on World 1,
+ * for one whose looks go by its name.
  */
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -23,7 +24,7 @@ const ROOT = (env.ROOT || fileURLToPath(new URL('../..', import.meta.url))).repl
 const OUT = process.argv[2] || `${ROOT}agent-logs/monster-visuals/shots`;
 const TYPES = (env.TYPES || 'chicken').split(',');
 const SHOTS = (env.SHOTS || 'hero,side,back,orc').split(',');
-const opts = { SIZE: +(env.SIZE || 700), CELL: +(env.CELL || 300), COLS: +(env.COLS || 6), N: +(env.N || 12), WIDE: +(env.WIDE || 1), FRAMES: +(env.FRAMES || 0), FPS: +(env.FPS || 14), SECS: +(env.SECS || 0), AFTER: +(env.AFTER || 0), STATE: env.STATE || 'idle', WATER: env.WATER ? +env.WATER : null, ANG: env.ANG ? +env.ANG : null, RISE: env.RISE ? +env.RISE : null, HP: env.HP ? +env.HP : 1 };
+const opts = { SIZE: +(env.SIZE || 700), CELL: +(env.CELL || 300), COLS: +(env.COLS || 6), N: +(env.N || 12), WIDE: +(env.WIDE || 1), FRAMES: +(env.FRAMES || 0), FPS: +(env.FPS || 14), SECS: +(env.SECS || 0), AFTER: +(env.AFTER || 0), STATE: env.STATE || 'idle', WATER: env.WATER ? +env.WATER : null, ANG: env.ANG ? +env.ANG : null, RISE: env.RISE ? +env.RISE : null, HP: env.HP ? +env.HP : 1 , ID: env.ID || 'studio'};
 mkdirSync(OUT, { recursive: true });
 const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
 const { createServer } = await import(`${ROOT}node_modules/vite/dist/node/index.js`);
@@ -37,7 +38,7 @@ try {
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) console.error('console:', m.text().slice(0, 400)); else if (m.text().startsWith('#')) console.log(m.text()); });
   await page.route((u) => /supabase\.co$|kleverscan|onrender/.test(u.hostname), (r) => r.fulfill({ status: 503, body: '' }));
   await page.goto(`http://127.0.0.1:${port}/src/data/varkarn.js`);
-  await page.evaluate(async ({ SIZE, CELL, COLS, N, WIDE, FPS, SECS, AFTER, STATE, ANG, RISE, WATER, HP }) => {
+  await page.evaluate(async ({ SIZE, CELL, COLS, N, WIDE, FPS, SECS, AFTER, STATE, ANG, RISE, WATER, HP, ID }) => {
     const three = (await (await fetch('/src/entities/pirates.js')).text()).match(/from "([^"]*three\.js[^"]*)"/)[1];
     const THREE = await import(three);
     const { Monster } = await import('/src/entities/monsters.js');
@@ -97,7 +98,7 @@ try {
     };
     const spawn = (type) => {
       const m = new Monster(game, type, 0, 0);
-      Object.assign(m, { spawnT: 0, yaw: 0, vyaw: 0, prevYaw: 0, phase: 0, serverAuthoritative: true, serverId: 'studio', stateN: 1, hp: m.maxHp * HP });
+      Object.assign(m, { spawnT: 0, yaw: 0, vyaw: 0, prevYaw: 0, phase: 0, serverAuthoritative: true, serverId: ID, stateN: 1, hp: m.maxHp * HP });
       m.obj.traverse((o) => { if (o.isMesh) o.receiveShadow = true; });
       return m;
     };
