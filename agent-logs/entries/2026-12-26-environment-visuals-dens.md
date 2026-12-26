@@ -26,6 +26,12 @@ the dens. Branch `claude/gifted-ptolemy-eb2tua`. Not released yet.
   inside square rock pillars and the side falls were buried in the cliff. Now the ribs stand free and the falls break over a shelf.
   What the game is told (heights, ways, water, lights, posts, colliders) was compared with the old den cell by cell: the same.
   The moss and the data sheets the fen and the gorge share moved into `easedLand.js`.
+- **Castle Sangrave** (87 cards): every piece rebuilt with the joinery, by the part of the castle it stands in
+  (`castleStone`, `castleGarden`, `castleWalls`, `castleHall`, `castleChapel`, `castleGaol`, `castleKitchen`, `castleStable`,
+  `castleLibrary`, shared parts in `castleKit`; `castleProps.js` still gives all the names). Ashlar piers and arches with their
+  joints, leaded lancets and a rose window, laid tables, books, armour, hedges and briars in single leaves and roses. The floor's
+  drawing: a mown lawn and flagged path, woven carpets with thorns and crescents, loose straw with shadows, bone paving with
+  knuckles. No piece has more triangles than before (176 kinds: 457,746 before, 298,848 now); layout, lights and colliders as they were.
 
 ## Checks
 
@@ -39,7 +45,8 @@ Each commit was built, smoke-checked and tested as an exact copy of what was sta
 | `dc9c0afe` | passed | passed | 148 passed, 0 failed |
 | `be2b1d43` | passed | passed | 166 passed, 0 failed |
 | `68b36616`, `2be79fb2` | passed | passed | 155 passed, 0 failed |
-| the Primeval Basin | passed | passed | 105 passed, 0 failed |
+| `be53a427` | passed | passed | 105 passed, 0 failed |
+| Castle Sangrave | passed | passed | 231 passed, 0 failed |
 
 Every piece and den was looked at beside the game as it was before this work. The Last Sheaf draws 453,467 triangles where it drew
 501,616 at the hall's door, and between 5% fewer and 7% more in four other views before the corn was thinned.
@@ -73,6 +80,10 @@ Still to run before a release: the whole test suite and the browser core loop on
   Outcome: the boulder's builder stays in `sobekarDen.js`, where it was.
 - 2026-12-26, the Primeval Basin's shore, iterations 1 and 2. Sand met earth in square steps. Cause: the mask was held apart by which
   cells were flooded. Outcome: the mask goes by distance alone; no steps.
+- 2026-12-26, floors of the belfry, the basin and the throne keeps, iteration 1. Error: `tests/glow-nan-guard.test.js`, `every GLSL
+  pow() base is guarded against negative values`, three lines (`bellwardenDen.js:561`, `gorgeLand.js:52`, `throneFloor.js:381`).
+  Cause: none of the three could go below nought, but the test wants the guard written; it was not in the sets run for those commits.
+  Retry: guarded; every test that reads the whole source is now part of each commit's set. Outcome: passes.
 
 Proposed improvement (needs approval): a line in the art notes that eased or bent grid cells must be cut along the diagonal that
 keeps both halves facing out, since this fault has now come up three times.

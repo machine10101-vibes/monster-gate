@@ -378,7 +378,7 @@ export function throneFloor({ V, holy, room, glowAt, time }) {
         vec3 stone_ = floorOf(vFloor, far_.x, far_.y, floorGlow);
         // The stone darkens where it meets a wall, and takes the colour of the lamps.
         stone_ *= (0.72 + 0.28 * min(1.0, far_.x / 1.4)) * (${holy ? '0.82 + lamp_ * 0.26' : '1.3 + lamp_ * 1.25'});
-        diffuseColor.rgb *= pow(min(stone_, vec3(1.0)), vec3(2.2));`)
+        diffuseColor.rgb *= pow(clamp(stone_, 0.0, 1.0), vec3(2.2));`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += floorGlow;');
   };
   mat.customProgramCacheKey = () => `throne-floor-${V.kind}`;

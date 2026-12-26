@@ -558,7 +558,7 @@ function openSea(time) {
         sky += vec3(0.16, 0.13, 0.08) * (stack.x * smoothstep(0.1, -0.9, rock.x) + stack.y * smoothstep(-0.2, 0.6, rock.y));
         // The swell running in, its crests breaking, the sun's road across it.
         float near = 1.0 - min(m.y / horizon, 1.0);
-        float row = pow(near, 1.7) * 9.0 - uTime * 0.5 + vn(vec2(m.x * 0.4, near * 5.0)) * 0.9;
+        float row = pow(max(near, 0.0), 1.7) * 9.0 - uTime * 0.5 + vn(vec2(m.x * 0.4, near * 5.0)) * 0.9;
         float swell = fract(row);
         float rise = swell * smoothstep(1.0, 0.94, swell);
         float broken = vn(vec2(m.x * 1.6, floor(row) * 3.0)) * 0.7 + vn(vec2(m.x * 6.0, row * 3.0)) * 0.3;

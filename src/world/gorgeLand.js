@@ -49,7 +49,7 @@ const HEAD = `
   vec3 litter(vec2 p, float per, float cover, float seed){
     vec2 g = p * per + seed; vec2 id = floor(g); float luck = h21(id + 3.0 + seed); float a = luck * 47.0;
     vec2 o = fract(g) - 0.5 - (vec2(h21(id + 7.0), h21(id + 9.0)) - 0.5) * 0.3; o = mat2(cos(a), sin(a), -sin(a), cos(a)) * o / per;
-    float l = (0.3 + 0.14 * h21(id + 5.0)) / per; float t = clamp(o.x / l * 0.5 + 0.5, 0.0, 1.0); float w = l * 0.42 * sin(3.1416 * pow(t, 0.8));
+    float l = (0.3 + 0.14 * h21(id + 5.0)) / per; float t = clamp(o.x / l * 0.5 + 0.5, 0.0, 1.0); float w = l * 0.42 * sin(3.1416 * pow(max(t, 0.0), 0.8));
     float d = max(abs(o.y) - w, abs(o.x) - l); float on = step(1.0 - cover, h21(id + 11.0 + seed));
     float rib = 1.0 - 0.3 * within(abs(o.y) - 0.004);
     return vec3(within(d) * on * rib, luck, smoothstep(0.03, 0.0, d) * on); }`;

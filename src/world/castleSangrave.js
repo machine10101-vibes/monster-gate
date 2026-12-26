@@ -3,7 +3,7 @@ import { TILE } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
 import { CAS_DENS, planDen } from '../data/casindoraDens.js';
 import { SANGRAVE } from '../data/grandBosses.js';
-import { lightShafts, lin, mistSheet, pourSheet } from './denCraft.js';
+import { SHAPE_GLSL, lightShafts, lin, mistSheet, pourSheet } from './denCraft.js';
 import { buildWardedDen } from './wardedDen.js';
 import * as B from './castleProps.js';
 
@@ -28,7 +28,6 @@ const HEARTH = 0xff8a40;
 const MOON = 0x90b4ff;
 const PALE = 0xb8d0ff;
 const ROSE = 0xff5a78;
-const TAU = Math.PI * 2;
 
 /** Candlelight on dark stone; the last hall the colour of wine held up to a candle. */
 const MOOD = { fog: 0x1e1622, bg: 0x08060b, near: 26, far: 90, sky: 0xe6e0f4, ground: 0x7a6250, hemi: 1.3, sun: 0xffe2bc, sunI: 0.9 };
@@ -724,9 +723,25 @@ function paint({ x, z, open, foot, wet, kind, up, way, n, patch, block }) {
   return { tile, rgb: rgb.map((c) => c * (0.94 + n * 0.08)), gain: 1.25 };
 }
 
+const HEAD = `
+  ${SHAPE_GLSL}
+  /** What has fallen on a floor, one thing no longer than \`room\` to a square of \`s\` metres, in \`many\` of all squares: metres from its middle, turned as it lies, and its number (above 1 where there is none). */
+  vec3 fallen(vec2 q, float s, float many, float room){ vec2 g = floor(q / s); float id = h21(g + 3.7);
+    vec2 f = (fract(q / s) - 0.5) * s - (vec2(h21(g + 5.7), h21(g + 8.3)) - 0.5) * (s - room);
+    return vec3(turned(h21(g) * 6.2832) * f, id < many ? id / many : 2.0); }
+  /** A petal off the hedges lying cupped on the ground: how much of it is here, how its cup is lit, and its shadow. */
+  vec3 petal(vec2 q, float many){ vec3 f = fallen(q, 0.42, many, 0.26); if (f.z > 1.0) return vec3(0.0);
+    float d = length(f.xy * vec2(1.0, 1.15 + 3.0 * f.x)) - 0.09 + 0.03 * smoothstep(0.035, 0.0, abs(f.y)) * smoothstep(0.0, -0.08, f.x);
+    return vec3(within(d), 0.55 + 0.75 * smoothstep(-0.07, 0.07, f.y + f.x * 0.3), smoothstep(0.05, -0.02, d - 0.01)); }
+  /** A carpet's pile: trodden here and there, and its threads from close to. */
+  float pile(vec2 q){ return (0.8 + 0.34 * vn(q * 0.8 + 3.0)) * (0.9 + 0.2 * vn(q * vec2(7.0, 2.4))) * (0.62 + 0.5 * weave(q, 15.0)); }
+  /** The house's crescent, \`r\` across its half, lying open to +y. */
+  float crescent(vec2 v, float r){ return within(max(length(v) - r, r * 0.86 - length(v - vec2(0.0, r * 0.42)))); }
+`;
+
 /** Drawn over it: every hall's own floor, true to the half metre, and the courses and bond of the walls. */
 const SKIN = `
-  vec2 L = vW.xz - uO;
+  vec2 L = vW.xz - uO; aa = max(fwidth(L.x), fwidth(L.y));
   #define IN(x0, x1, z0, z1) (L.x > x0 && L.x < x1 && L.y > z0 && L.y < z1)
   // The lines of a bond: courses h high of blocks w long, every other one set half over.
   #define BOND(q, w, h) (max(step(fract((q).y / (h)), 0.09 / (h)), step(fract((q).x / (w) + 0.5 * mod(floor((q).y / (h)), 2.0)), 0.08 / (w))))
@@ -760,9 +775,9 @@ const SKIN = `
       if (cx > 29.0 && cx < 29.4 || cz > 20.0 && cz < 20.4) dark = max(dark, 0.7);
       if (cx < 2.6) {
         dark = 1.0; float edge = step(2.1, cx) * step(cx, 2.35); float knot = step(abs(fract(q.y / 2.0) - 0.5) * 2.0 + cx, 0.8);
-        col = max(edge, knot) > 0.5 ? vec3(0.5, 0.3, 0.1) : vec3(0.42, 0.03, 0.055) * (0.8 + 0.4 * worn);
-        col *= 0.55 + heat * 0.5;
-      } else if (cz < 2.2 && cx > 2.6) { dark = 1.0; col = (step(1.75, cz) * step(cz, 1.95) > 0.5 ? vec3(0.44, 0.26, 0.08) : vec3(0.34, 0.024, 0.045)) * (0.6 + heat * 0.5); }
+        col = max(edge, knot) > 0.5 ? vec3(0.5, 0.3, 0.1) : vec3(0.42, 0.03, 0.055);
+        col *= pile(q) * (0.58 + heat * 0.52);
+      } else if (cz < 2.2 && cx > 2.6) { dark = 1.0; col = (step(1.75, cz) * step(cz, 1.95) > 0.5 ? vec3(0.44, 0.26, 0.08) : vec3(0.34, 0.024, 0.045)) * pile(q.yx) * (0.63 + heat * 0.52); }
     } else if (IN(122.0, 178.0, 28.0, 76.0)) {
       // Black marble inlaid with silver, the runner, and the house's crescent in the middle of the Lord's ground.
       vec2 c = q - vec2(150.0, 54.0); float r = length(c); float cx = abs(c.x);
@@ -777,11 +792,13 @@ const SKIN = `
       float thorn = step(abs(r - 9.2), 0.12) + step(abs(r - 9.2 - 0.5 * step(0.5, fract(a * 5.0))), 0.08) * step(abs(r - 9.2), 0.6);
       if (cx < 2.6 && r > 9.8) {
         float edge = step(2.1, cx) * step(cx, 2.35);
-        dark = 1.0; col = (edge > 0.5 ? vec3(0.3, 0.27, 0.27) : vec3(0.3, 0.012, 0.03) * (0.8 + 0.4 * worn)) * (0.6 + heat * 0.5);
+        // Silver at its hems, thorns inside them, and a crescent worked in darker silk at every third metre.
+        float thorns = within(max(abs(cx - 1.86) - 0.1 * (1.0 - fract(q.y * 1.6)), abs(fract(q.y * 1.6) - 0.5) - 0.46)); float sign = crescent(vec2(c.x, (0.5 - fract(q.y / 3.0)) * 3.0), 0.72);
+        dark = 1.0; col = (edge > 0.5 ? vec3(0.3, 0.27, 0.27) : mix(vec3(0.32, 0.013, 0.032), vec3(0.13, 0.004, 0.014), max(thorns, sign))) * pile(q) * (0.63 + heat * 0.52);
       } else {
         float k = min(1.0, silver + ray * 0.7 + thorn);
         if (k > 0.0) { dark = 1.0; col = vec3(0.4, 0.38, 0.42) * (0.55 + heat * 0.5) * k; }
-        if (moon > 0.5) { dark = 1.0; col = vec3(0.42, 0.015, 0.04) * (0.75 + 0.25 * sin(uTime * 0.8 - r * 0.4)); }
+        if (moon > 0.5) { dark = 1.0; col = vec3(0.42, 0.015, 0.04) * (0.75 + 0.25 * sin(uTime * 0.8 - r * 0.4)) * (0.84 + 0.34 * vn(q * 1.4 + vec2(vn(q * 1.1 + uTime * 0.06) * 2.0, uTime * 0.05))); }
       }
     } else if (IN(142.0, 158.0, 6.0, 22.0)) {
       vec2 c = q - vec2(150.0, 13.0); float r = length(c); float a = atan(c.y, c.x);
@@ -793,21 +810,30 @@ const SKIN = `
       vec2 s = vec2(q.x + q.y, q.x - q.y) * 0.7071;
       dark = 0.36 * step(min(fract(s.x / 1.3), fract(s.y / 1.3)), 0.07) + 0.22 * mod(floor(s.x / 1.3) + floor(s.y / 1.3), 2.0);
       float cz = abs(q.y - 238.0);
-      if (cz < 2.0 && q.x > 48.0) { dark = 1.0; col = (step(1.5, cz) * step(cz, 1.75) > 0.5 ? vec3(0.44, 0.27, 0.09) : abs(cz - 1.2) < 0.1 || (cz < 0.7 && abs(fract(q.x / 3.0) - 0.5) * 3.0 + cz < 0.7) ? vec3(0.42, 0.08, 0.13) : vec3(0.3, 0.02, 0.075)) * (0.65 + heat * 0.5); }
-      float bay = (q.x - 53.0) / 5.4; float pane = abs(fract(bay + 0.5) - 0.5) * 5.4 + (q.y - 223.0) * 0.0;
+      if (cz < 2.0 && q.x > 48.0) { dark = 1.0; col = (step(1.5, cz) * step(cz, 1.75) > 0.5 ? vec3(0.44, 0.27, 0.09) : abs(cz - 1.2) < 0.1 || (cz < 0.7 && abs(fract(q.x / 3.0) - 0.5) * 3.0 + cz < 0.7) ? vec3(0.42, 0.08, 0.13) : vec3(0.3, 0.02, 0.075)) * pile(q.yx) * (0.68 + heat * 0.52); }
+      float bay = (q.x - 53.0) / 5.4; float pane = abs(fract(bay + 0.5) - 0.5) * 5.4;
       if (q.y > 222.0 && q.y < 228.5 && pane < 1.0 - max(0.0, (q.y - 227.0) * 0.6) && fract(q.y / 1.1) > 0.1 && abs(pane) > 0.07) col += (mod(floor(bay + 0.5) + floor(q.y / 1.1), 2.0) > 0.5 ? vec3(0.2, 0.02, 0.05) : vec3(0.06, 0.05, 0.24)) * 0.8;
     } else if (IN(120.0, 180.0, 202.0, 262.0)) {
-      vec2 c = abs(q - vec2(150.0, 232.0)); float r = max(c.x, c.y);
+      vec2 c = abs(q - vec2(150.0, 232.0)); float r = max(c.x, c.y); float fall = 0.11;
       if (r < 13.5) {
-        float round = length(q - vec2(150.0, 232.0));
-        // Mown in stripes, blades of it catching the light.
-        dark = 0.2 * step(0.5, fract((q.x + q.y) / 4.0));
-        vec2 g = q * 2.4; float id = h21(floor(g)); vec2 f2 = fract(g) - 0.5; float blade = step(abs(f2.x - (id - 0.5) * 0.4 - f2.y * (id - 0.5)), 0.09) * step(abs(f2.y), 0.4);
-        dark = max(dark, 0.34 * blade * step(id, 0.5)); col = vec3(0.04, 0.09, 0.055) * blade * step(0.6, id) * (0.6 + heat);
-        if (abs(round - 9.6) < 0.5 || (min(c.x, c.y) < 0.8 && round > 9.6)) { dark = 0.5 * step(min(fract(q.x * 1.1), fract(q.y * 1.1)), 0.12); col = vec3(0.07, 0.075, 0.1) * (0.5 + heat); }
-        // What has dropped off the hedges.
-        if (h21(floor(q * 5.0) / 5.0) > 0.988) { dark = 0.8; col = vec3(0.36, 0.01, 0.04); }
-      } else { dark = 0.22 * step(0.55, vn(q * 2.6)); if (h21(floor(q * 5.0) / 5.0) > 0.982) { dark = 0.8; col = vec3(0.32, 0.012, 0.04); } }
+        float round = length(q - vec2(150.0, 232.0)); fall = 0.07;
+        // Turf, mown in stripes that lie one way and then the other, and the blades of it that catch the light.
+        float turf = vn(q * 0.8) * 0.45 + vn(q * 2.7) * 0.33 + vn(q * vec2(9.0, 4.0)) * 0.22;
+        dark = 0.26 * smoothstep(0.47, 0.53, abs(fract((q.x + q.y) / 4.0) - 0.5) * 2.0) + 0.2 * smoothstep(0.62, 0.36, turf);
+        col = vec3(0.035, 0.075, 0.035) * smoothstep(0.5, 0.75, turf) * (0.5 + heat);
+        float fine = clamp(1.5 - aa * 40.0, 0.0, 1.0);
+        for (int k = 0; k < 3; k++) {
+          vec3 f = fallen(q + float(k) * 7.13, 0.2, 0.75, 0.16); float blade = within(max(abs(f.x + f.y * f.y * 3.0) - 0.011 * (1.0 - f.y * 9.0), abs(f.y) - 0.09)) * step(f.z, 1.0) * fine;
+          if (k == 0) dark = max(dark, 0.42 * blade); else col += vec3(0.045, 0.1, 0.045) * blade * (0.5 + 0.5 * f.z) * (0.5 + heat);
+        }
+        if (abs(round - 9.6) < 0.5 || (min(c.x, c.y) < 0.8 && round > 9.6)) {
+          // A path of small flags, the grass grown up between them.
+          float luck; float flag = 1.0 - setts(q, 0.8, luck); float moss = smoothstep(0.55, 0.72, vn(q * 2.1 + 40.0));
+          flag *= 1.0 - 0.7 * moss; dark = mix(dark, 0.95, flag); col = mix(col, vec3(0.5, 0.51, 0.58) * (0.8 + 0.35 * luck) * (0.86 + 0.28 * vn(q * 5.0)) * (0.55 + heat * 0.6), flag);
+        }
+      } else dark = 0.24 * smoothstep(0.35, 0.75, vn(q * 1.3) * 0.6 + vn(q * 3.4) * 0.4);
+      // What has dropped off the hedges.
+      vec3 rose = petal(q, fall); dark = max(dark, 0.45 * rose.z); dark = mix(dark, 1.0, rose.x); col = mix(col, vec3(0.62, 0.03, 0.09) * rose.y * (0.6 + heat * 0.6), rose.x);
     } else if (IN(204.0, 252.0, 140.0, 184.0) || IN(264.0, 286.0, 151.0, 173.0)) {
       // Oak blocks laid herringbone.
       float w = 0.6; vec2 s = q; float col1 = floor(s.x / (w * 2.0)); float slope = mod(col1, 2.0) > 0.5 ? 1.0 : -1.0;
@@ -816,34 +842,43 @@ const SKIN = `
       if (IN(208.0, 248.0, 157.5, 166.5)) {
         // A carpet somebody chose.
         vec2 e = min(q - vec2(208.0, 157.5), vec2(248.0, 166.5) - q); float m = min(e.x, e.y); vec2 g = abs(fract(q / 3.0) - 0.5);
-        dark = 1.0; col = (m < 0.3 ? vec3(0.4, 0.26, 0.1) : m < 0.9 ? vec3(0.05, 0.14, 0.16) : g.x + g.y < 0.2 ? vec3(0.45, 0.3, 0.12) : g.x + g.y < 0.4 ? vec3(0.08, 0.18, 0.18) : vec3(0.32, 0.045, 0.06)) * (0.6 + heat * 0.6);
+        dark = 1.0; col = (m < 0.3 ? vec3(0.4, 0.26, 0.1) : m < 0.9 ? vec3(0.05, 0.14, 0.16) : g.x + g.y < 0.2 ? vec3(0.45, 0.3, 0.12) : g.x + g.y < 0.4 ? vec3(0.08, 0.18, 0.18) : vec3(0.32, 0.045, 0.06)) * pile(q.yx) * (0.63 + heat * 0.62);
       }
     } else if (IN(200.0, 244.0, 288.0, 324.0)) {
       dark = 0.42 * step(min(fract(q.x), fract(q.y)), 0.1) + 0.12 * step(0.7, h21(floor(q)));
       // Two gutters to the pit, a grating at every fourth yard, and what a mop has left.
-      float gy = abs(abs(q.y - 306.0) - 6.5); if (gy < 0.35 && q.x < 239.0) { dark = 0.85; col = vec3(0.13, 0.01, 0.018) * (0.7 + 0.5 * step(0.5, vn(q * vec2(0.6, 3.0) - vec2(uTime * 0.25, 0.0)))); }
+      float gy = abs(abs(q.y - 306.0) - 6.5); if (gy < 0.35 && q.x < 239.0) { dark = 0.85; col = vec3(0.13, 0.01, 0.018) * (0.7 + 0.5 * smoothstep(0.4, 0.6, vn(q * vec2(0.6, 3.0) - vec2(uTime * 0.25, 0.0)))); }
       vec2 gr = vec2(abs(fract(q.x / 8.0) - 0.5) * 8.0, gy); if (max(gr.x, gr.y) < 0.8) { dark = 0.95; col = max(gr.x, gr.y) > 0.62 || fract(q.x * 3.0) < 0.4 ? vec3(0.05, 0.055, 0.065) : vec3(0.0); }
-      float mop = vn(q * 0.3 + 20.0); if (mop > 0.7) { dark = max(dark, 0.3); col += vec3(0.035, 0.004, 0.008) * step(0.45, vn(q * vec2(0.7, 3.4))); }
+      float mop = smoothstep(0.6, 0.78, vn(q * 0.3 + 20.0)); dark = max(dark, 0.3 * mop); col += vec3(0.035, 0.004, 0.008) * mop * smoothstep(0.35, 0.6, vn(q * vec2(0.7, 3.4)));
       vec2 rc = q - vec2(220.0, 306.0); if (abs(length(rc) - 12.6) < 0.18) dark = max(dark, 0.5);
     } else if (IN(258.0, 280.0, 295.0, 317.0)) dark = 0.44 * BOND(q, 0.8, 0.4);
     else if (IN(56.0, 100.0, 288.0, 324.0) || IN(20.0, 42.0, 295.0, 317.0)) {
       // Setts, and straw trodden into them: thick at the walls, worn through where they run.
       vec2 a = plates(q * 1.15); dark = max(0.46 * step(a.x, 0.07), 0.26 * a.y);
-      float deep = vn(q * 0.24 + 5.0) * 0.75 + vn(q * 0.8) * 0.35;
-      for (int k = 0; k < 2; k++) {
-        vec2 g = q * 1.5 + float(k) * 0.47; float id = h21(floor(g) + float(k) * 7.0); vec2 f = fract(g) - 0.5; float t = id * 6.2832;
-        if (id < deep * 1.5 - 0.25 && abs(f.x * cos(t) + f.y * sin(t)) < 0.075 && length(f) < 0.48) { dark = 0.9; col = (fract(id * 7.0) > 0.5 ? vec3(0.56, 0.4, 0.15) : vec3(0.38, 0.26, 0.09)) * (0.6 + heat * 0.6); }
+      float deep = vn(q * 0.24 + 5.0) * 0.75 + vn(q * 0.8) * 0.35; float mat = smoothstep(0.5, 0.95, deep);
+      col = vec3(0.13, 0.09, 0.032) * mat * (0.4 + 0.8 * vn(q * vec2(6.0, 2.2))) * (0.5 + heat * 0.6); dark = max(dark, 0.4 * mat);
+      for (int k = 0; k < 4; k++) {
+        vec3 f = fallen(turned(float(k) * 0.8) * q + float(k) * 3.7, 0.52, clamp(deep * 1.7 - 0.35, 0.04, 1.0), 0.46); if (f.z > 1.0) continue;
+        f.x += (f.y * f.y - 0.02) * (f.z - 0.5) * 1.4; float half_ = 0.14 + 0.09 * fract(f.z * 9.0);
+        dark = max(dark, 0.4 * within(max(abs(f.x + 0.03) - 0.03, abs(f.y) - half_))); float stalk = within(max(abs(f.x) - 0.017, abs(f.y) - half_));
+        dark = mix(dark, 1.0, stalk); col = mix(col, mix(vec3(0.5, 0.33, 0.11), vec3(0.95, 0.72, 0.34), fract(f.z * 7.0)) * (0.55 + heat * 0.6), stalk);
       }
-      if (deep > 0.72) dark = max(dark, 0.3 * step(0.5, vn(q * 2.0)));
     } else if (IN(14.0, 34.0, 228.0, 248.0)) {
       // Laid with the ends of long bones.
-      vec2 g = fract(q / 0.7 + vec2(0.5 * mod(floor(q.y / 0.7), 2.0), 0.0)) - 0.5; dark = 0.5 * step(0.42, length(g)) + 0.4 * step(length(g), 0.12);
+      vec2 b = q / 0.62 + vec2(0.5 * mod(floor(q.y / 0.62), 2.0), 0.0); vec2 f = (fract(b) - 0.5) * 0.62; vec2 id = floor(b); vec2 g = turned(h21(id) * 6.2832) * f;
+      // Two knuckles to an end, a groove between them, each its own size and its own brown; earth in between.
+      float big = 0.88 + 0.16 * h21(id + 2.0); vec2 lobe = vec2(length(g - vec2(0.11, 0.0) * big) - 0.18 * big, length(g + vec2(0.13, 0.02) * big) - 0.155 * big);
+      float near2 = clamp(0.5 + (lobe.y - lobe.x) / 0.16, 0.0, 1.0); float end = mix(lobe.y, lobe.x, near2) - 0.08 * near2 * (1.0 - near2); float on = within(end);
+      float lit = smoothstep(-0.2, 0.2, dot(f, vec2(-0.6, -0.8))); float groove = smoothstep(0.045, 0.0, abs(g.x)) * smoothstep(-0.02, -0.08, end);
+      dark = mix(0.56 + 0.2 * vn(q * 5.0), 0.05 + 0.3 * h21(id + 4.0) + 0.3 * (1.0 - lit) + 0.4 * groove + 0.3 * smoothstep(-0.05, 0.0, end), on);
+      col = vec3(0.075, 0.062, 0.042) * on * lit * smoothstep(0.0, -0.09, end) * (0.4 + heat * 0.6);
     } else if (length(L - vec2(150.0, 106.0)) < 19.5 && L.y > 87.0) {
       vec2 c = q - vec2(150.0, 106.0); float r = length(c); float a = atan(c.y, c.x);
       float ring = floor(r / 1.8); float n = max(6.0, ring * 6.0);
-      dark = 0.42 * max(step(fract(r / 1.8), 0.06), step(fract((a / 6.2832 + 0.5) * n + ring * 0.37) * r * 6.2832 / n, 0.1));
+      dark = 0.42 * max(step(fract(r / 1.8), 0.06), step(fract((a / 6.2832 + 0.5) * n + h21(vec2(ring, 3.0))) * r * 6.2832 / n, 0.1));
       // The hours, cut round where the great bell hangs.
-      if (r > 10.8 && r < 12.6) { float seg = fract((a / 6.2832 + 0.5) * 12.0) - 0.5; dark = max(dark, 0.75 * step(abs(seg), 0.02 + 0.035 * step(0.5, mod(floor((a / 6.2832 + 0.5) * 12.0), 3.0) < 0.5 ? 1.0 : 0.0) * step(abs(r - 11.7), 0.6))); }
+      float hour = fract((a / 6.2832 + 0.5) * 12.0 + 0.5) - 0.5; float third = step(mod(floor((a / 6.2832 + 0.5) * 12.0 + 0.5), 3.0), 0.5);
+      dark = max(dark, 0.75 * within((abs(hour) * r * 0.5236 / mix(0.1, 0.3, third) + abs(r - 11.7) / mix(0.7, 0.95, third) - 1.0) * 0.1));
       if (length(c) < 2.6) { dark = max(dark, 0.55 * step(1.9, length(c))); }
     } else if (IN(131.0, 169.0, 339.0, 377.0)) {
       dark = 0.42 * BOND(q, 2.0, 1.2) + 0.16 * step(0.6, h21(floor(vec2(q.x / 2.0 + 0.5 * mod(floor(q.y / 1.2), 2.0), q.y / 1.2))));
@@ -852,7 +887,7 @@ const SKIN = `
       else if (abs(r - 11.9) < 0.1 || abs(r - 13.3) < 0.1) { dark = 0.7; col = vec3(0.12, 0.115, 0.13); }
     } else if (IN(205.0, 255.0, 220.0, 256.0) || IN(266.0, 286.0, 228.0, 248.0)) {
       dark = 0.5 * BOND(q, 1.6, 1.0) + 0.2 * step(0.55, h21(floor(vec2(q.x / 1.6 + 0.5 * mod(floor(q.y), 2.0), q.y))));
-      float wetf = smoothstep(0.55, 0.7, vn(q * 0.4 + 9.0)); dark = max(dark, wetf * 0.5); col = vec3(0.02, 0.05, 0.045) * wetf * step(0.6, vn(q * 1.6 + uTime * 0.03));
+      float wetf = smoothstep(0.55, 0.7, vn(q * 0.4 + 9.0)); dark = max(dark, wetf * 0.5); col = vec3(0.02, 0.05, 0.045) * wetf * smoothstep(0.5, 0.7, vn(q * 1.6 + uTime * 0.03));
       // A drain down the middle of it, and the headsman's ground ruled off.
       if (L.x < 255.0) {
         float gy = abs(q.y - 238.0); if (gy < 0.45) { dark = 0.95; col = gy > 0.3 || fract(q.x * 2.2) < 0.4 ? vec3(0.05, 0.05, 0.052) : vec3(0.05, 0.004, 0.008); }
@@ -862,7 +897,7 @@ const SKIN = `
       }
     } else {
       dark = 0.4 * BOND(q, 1.6, 1.0) + 0.16 * step(0.6, h21(floor(vec2(q.x / 1.6 + 0.5 * mod(floor(q.y), 2.0), q.y))));
-      if (way < 1.2 && !IN(124.0, 176.0, 278.0, 322.0)) { dark = 0.9; col = (way > 0.9 ? vec3(0.36, 0.21, 0.07) : vec3(0.32, 0.022, 0.045) * worn) * (0.65 + heat * 0.6); }
+      if (way < 1.2 && !IN(124.0, 176.0, 278.0, 322.0)) { dark = 0.9; col = (way > 0.9 ? vec3(0.36, 0.21, 0.07) : vec3(0.32, 0.022, 0.045) * (0.4 + 0.6 * worn)) * pile(q) * (0.68 + heat * 0.62); }
     }
   } else if (kind < 1.5) {
     // A string of it standing proud, stones here and there of a darker bed, and damp up from the foot.
@@ -947,7 +982,7 @@ export function buildCastleSangrave(world, buildCasDen) {
     paint,
     rise,
     tick,
-    skin: { body: SKIN, uniforms: { uO: { value: new THREE.Vector2(V.ox, V.oz) } } },
+    skin: { head: HEAD, body: SKIN, uniforms: { uO: { value: new THREE.Vector2(V.ox, V.oz) } } },
     ward,
     seat: { x: font.x, z: font.z, hw: 8, hd: 8 },
     words: {
