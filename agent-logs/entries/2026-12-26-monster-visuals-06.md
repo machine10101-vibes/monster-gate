@@ -143,6 +143,23 @@ after pictures sent to the owner. They go live once all ten are done.
 - `wolfRig.js` takes a kind's own names for its blows, own joints and own fire. The Timber Wolf and the Giant Snow Wolf pass their tests with it.
 - Tests: `gloamhound-model` (6); it is in `monster-steps` and `monster-same-view`; `den-monsters` looks at its new joints.
 
+## 59. Morrowgaunt, the Barrow Stag (`src/entities/morrowgauntForm.js`, `morrowgaunt.js`)
+
+- Body: 124910 triangles in 56 pieces (his budget is 130000), the size he was. A bare skull on a shaggy black neck; great palmed antlers, brown and mossy at the root and pale at the
+  points, a grave candle at every fork, four bronze lanterns and torn shrouds hanging from them; the hide torn from his flanks, so that the ribs stand open on the fire inside; the king's
+  bronze torc and sun disc, his pall over the loins, the stump of his spear in the back; bone legs in grave linen on cracked bronze hooves.
+- Movement: on planted hooves (`footfall.js`). Sweep: he drops his crown and mows with it from one side to the other, either way, as World 1's count of his blows has it. Stamp: up on his
+  hind legs, striking at the air, and down with both hooves. Charge: he paws, lowers his crown and gallops; a ghost of cold light is left where he springs from and every 4.6 m. Toll: he
+  shakes his crown so that the lanterns ring. Bellow: head low, jaws wide. The Pale Hunt: he rears and calls, and tosses his crown at each stag as it goes by. Below half his health every
+  point of the crown is alight. Lanterns and shrouds swing by themselves. Alone he bells, grazes, listens, thrashes the ground with his antlers or shakes himself. Struck down he goes to
+  his knees, folds his hind legs as a deer does and rolls over on his side, one antler holding up his head, and his fire goes out. Damage, timing, reach and size are as they were.
+- The ghosts were white where several stood behind one another. They are drawn as the hunters' after-images are (`engine/afterimage.js`, `ghostMaterial`), and go with him when he is
+  taken off the screen.
+- `footfall.js`: one that turns on the spot steps when a foot is twisted nearly as far as an ankle goes, and takes the foot across from it along if that is half as far. Every walker passes.
+- `morrowgauntModel.js` and the poses in `morrowgauntAI.js` are gone. The green light of his special is a third of what it was, as it dyed his black hide. The codex speaks of him as he is now.
+- The studio (`agent-logs/monster-visuals/studio.mjs`): `HP=0.4` films a boss that rages; his charge and his sweep carry him as World 1 does.
+- Tests: `morrowgaunt-model` (8); he is in `monster-steps` and `monster-same-view`; `den-monsters` looks at his new joints.
+
 ## Failures and retries
 
 - 2026-12-26 11:45, 51, iteration 1, first pictures. Exact error: "TypeError: rig.hold is not a function". Root cause: the new body under the old
@@ -282,6 +299,26 @@ after pictures sent to the owner. They go live once all ten are done.
   goes by World 1's clock, and the test ran on the real one, so it depended on the time of day whether the hound stood still. Retry: the test has its own clock, which goes on with the
   frames, and watches a whole minute. From now on the commit runs only if the tests pass. Outcome: 6/6 at twelve different times, with this ten's other model tests (61/61 each time).
 
+- 2026-12-26 18:20, 59, iteration 1, first pictures. The fire in his ribs was a white blur, the bronze was all verdigris, his hooves were mint green lumps, moss hid the points of his crown and
+  the pall could not be seen. Root cause: six ribs with gaps too narrow; the hound's fire has white in it, and he is five times as big; the pall hung inside his thighs. Retry, 18:21: five
+  ribs, fire without the white, bronze with little green, thinner cracks, moss only along the beam, the pall outside. Outcome: all of it reads.
+- 2026-12-26 18:22, 59, iteration 1, films. In the special he reared far too high and was dyed green; in the charge he flashed white. Root causes: the old pose of the special was laid over the
+  new one, and its light is bright on black hide; the ghosts add up where they stand behind one another (the old one did the same). Retry, 18:23 to 18:29: the old pose is gone but for a
+  shudder, a third of the light, the ghosts above. Outcome: right in the films.
+- 2026-12-26 18:25, 59, iteration 2, the fall measured. His legs went 2.4 m into the floor as he rolled over and lay 0.9 m in it. Root cause: his hind shins folded straight down and not
+  forward under him, and nothing kept the legs over the floor. Retry, 18:26 and 18:27: folded as a deer folds them, the folded legs bear him up, a leg is lifted till it lies on the floor.
+  Outcome: legs and body on the floor.
+- 2026-12-26 18:27, 59, iteration 2, films. Lying dead, his neck spun round. Root cause: each frame propped up the crown from where the last frame had left it. Retry, 18:28: a lying pose
+  searched for once and eased into. Outcome: his head rests on one antler.
+- 2026-12-26 18:29, 59, iteration 3, `monster-steps`. Exact errors: "it turns on the spot: a planted foot slides at 0.80 m/s"; "it lies at -0.241 m". Root causes: a foot stepped only when it
+  was left behind, not when it was twisted, and the two feet across from each other went one at a time; the lying pose did not count his skull. Two retries did nothing for the
+  first (sooner steps for a walk, 18:30; twisted feet step, 18:31). Retry, 18:32: the change to `footfall.js` above; the pose with skull and jaw in it. Outcome: 156/156.
+- 2026-12-26 18:33, 59, iteration 4, his tests. Exact errors: "a joint has something on it"; "his muzzle goes from 1.7 to 9.1 m"; "his head comes to rest: 19.8 m/s". Root causes: the test took
+  the pairs of shrouds for joints; my limit was lower than his crown lets him graze; the crown hit the floor as he landed and was flung up. Retry, 18:34: the pairs opened; 2 m; he turns his
+  crown as he begins to go over. Outcome: 16/16 with `den-monsters`.
+- 2026-12-26 18:34, 59, iteration 4, the four test groups. Exact error: "morrowgaunt has something out in the world". Root cause: the first ghost was left only after 4.6 m. Retry, 18:37: one is
+  left where he springs from. Outcome: 46/46 in the three files that look at it.
+
 ## Checks
 
 - 52, 2026-12-26 15:44: four groups 58/58, 59/59, 55/55, 6/6; `npm run build` passes. The full suite and the smoke check are due with the ten.
@@ -292,6 +329,8 @@ after pictures sent to the owner. They go live once all ten are done.
 - 57, 2026-12-26 17:42: four groups 29/29, 233/233, 60/60, 154/154 (every monster's walk, as `footfall.js` changed); `npm run build` passes; photographed in his vault.
 - 58, 2026-12-26 18:06: four groups 35/35, 213/213, 61/61, 157/157, and `limb-joints` passes; `npm run build` passes; photographed in the barrow. 18:10: `gloamhound-model`
   with its own clock 6/6 at twelve times.
+- 59, 2026-12-26 18:37: four groups 205/205 (every monster's model test), 218/219, 62/62, 160/160; the one that failed passes with the change above (46/46 in the three files it touches);
+  `npm run build` passes; photographed in the barrow, no console errors.
 
 ## Release
 

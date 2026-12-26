@@ -59,7 +59,7 @@ const AIRBORNE = /leap|jump|pounce|^air|ascend|descend|fly|dive|vault|lunge/i;
  * `wide` on a leg is how far out to its side it can be put, in radians, and `gallops` the paces between which a trot turns
  * into a gallop (speed squared over the length of the leg and the pull of the ground). `give` is how readily the body comes
  * down for a foot that is out of reach: 1, or less for one so low that it would be on the ground. `round` is how far
- * it may turn, in radians, while a foot stands: less for one so long that its hind feet swing wide.
+ * it may turn, in radians, while a foot stands: less for one so long that its hind feet swing wide, or with long feet.
  *
  * A pose that has one of the legs in hand itself (a stamp, a buck) says so with `held` on it, 0 to 1.
  */
@@ -316,12 +316,15 @@ export function settleFeet(m, dt) {
   } else if (!up) {
     // Standing, it moves a foot only when it has been left behind: the worst first, and with four the one across from it.
     let worst = null;
+    // (One twisted nearly as far as an ankle goes has been left behind too, wherever it is.)
+    const most = max(0.2, W.round - 0.3);
+    for (const L of legs) if (cos(L.yaw - yaw) < cos(most)) L.off = max(L.off, slack * 1.01);
     for (const L of legs) if (L.off > slack && (!worst || L.off > worst.off)) worst = L;
     if (worst) {
       const quick = busy ? 0.11 : (0.24 + 0.04 * min(3, reach)) / (1 + 0.55 * abs(m.yawRate || 0));
       pick(worst, quick);
       const across = legs.length === 4 ? legs[3 - legs.indexOf(worst)] : null;
-      if (across && across.off > slack) pick(across, quick * 1.15);
+      if (across && (across.off > slack || cos(across.yaw - yaw) < cos(most * 0.5))) pick(across, quick * 1.15);
       // With more than four, all of its set that are out of place.
       const beat = W.beats[0][legs.indexOf(worst)] >= 0.5;
       if (legs.length > 4) legs.forEach((L, i) => L !== worst && W.beats[0][i] >= 0.5 === beat && L.off > slack * 0.5 && pick(L, quick * (1 + 0.08 * (i >> 1))));

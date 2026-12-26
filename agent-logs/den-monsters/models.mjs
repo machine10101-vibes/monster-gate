@@ -41,7 +41,7 @@ try {
     const { VARKARN_SCALE } = await import('/src/entities/varkarn.js');
     const { TUSKBEETLE_SCALE } = await import('/src/entities/tuskBeetle.js');
     const { buildBeetleMount } = await import('/src/entities/beetleMount.js');
-    const MM = await import('/src/entities/morrowgauntModel.js');
+    const MM = await import('/src/entities/morrowgaunt.js');
     const { GLOAMHOUND_SCALE } = await import('/src/entities/gloamhound.js');
     const BM = await import('/src/entities/bellwardenModel.js');
     const { TIDE_DEN } = await import('/src/data/tideDen.js');

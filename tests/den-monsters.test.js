@@ -60,7 +60,7 @@ test('Grandiose, Morrowgaunt, Bellwarden and their packs keep every joint the ga
   assert.ok(g.segs.length >= 5);
   all(g.segs, g.head, g.jaw);
   const m = model('morrowgaunt').parts;
-  all(m.head, m.jaw, m.legs.flatMap((L) => [L.u, L.l]));
+  all(m.body, m.rump, m.neck, m.nape, m.head, m.jaw, m.ears, m.antlers, m.blaze, m.disc, m.pall, m.tail, m.lanterns, m.shrouds.flat(), m.legs);
   const h = model('gloamhound').parts;
   all(h.head, h.jaw, h.neck, h.loin, h.rump, h.lamp, h.chain, h.pall, h.tail, h.legs);
   const b = model('bellwarden').parts;
@@ -100,7 +100,7 @@ test('their feet reach the ground and nothing hangs below it', () => {
 });
 
 test('every player sees the same monster: nothing in them is thrown by dice', () => {
-  for (const f of ['giantForm', 'giantBody', 'cyclopsModel', 'cinderModel', 'varkarnForm', 'varkarn', 'giantModel', 'grandioseModel', 'grandioseForm', 'grandioseMoves', 'finSail', 'morrowgauntModel', 'bellwardenModel']) {
+  for (const f of ['giantForm', 'giantBody', 'cyclopsModel', 'cinderModel', 'varkarnForm', 'varkarn', 'giantModel', 'grandioseModel', 'grandioseForm', 'grandioseMoves', 'finSail', 'morrowgauntForm', 'morrowgaunt', 'bellwardenModel']) {
     assert.doesNotMatch(readFileSync(new URL(`../src/entities/${f}.js`, import.meta.url), 'utf8'), /Math\.random|Date\.now|performance\.now/, f);
   }
   const make = () => carveForm({ K: 1.5, box: [-6, 6, -6, 6, -6, 6], shapes: [ell('a', [0, 0, 0], [4, 5, 3]), ell('b', [2, 2, 0], [2, 2, 2])], paint: (q) => (q.d > 0 ? 0 : 0x804020 + Math.round(q.ny * 8)) });

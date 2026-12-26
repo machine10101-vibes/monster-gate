@@ -198,29 +198,12 @@ export const BODY = {
     add(p.head, 'z', -0.05 * shake * sin(s * 44 - 0.6));
     add(p.tail, 'z', 0.3 * shake * sin(s * 44 - 1.2));
   },
-  // It rears and calls them; it lands, and tosses its crown at each lane as its stag goes by.
-  morrowgaunt: ({ s, k, add, root, p }) => {
-    const rear = k([-1.2, 0], [-0.4, 1], [-0.12, 1.05], [0.05, 0, 'in']);
-    root.x -= 0.46 * rear;
-    root.y += 0.62 * rear;
-    p.legs.forEach((L) => {
-      add(L.u, 'x', L.front ? (-0.85 + sin(s * 9 + L.side) * 0.14) * rear : 0.44 * rear);
-      add(L.l, 'x', L.front ? 1.3 * rear : -0.25 * rear);
-    });
-    let toss = 0;
-    let way = 0;
-    [0, 1, -1].forEach((side, i) => {
-      const at = 0.2 + i * 0.38;
-      const u = Math.min(1, max(0, (s - at + 0.14) / 0.36));
-      const t = sin(u * PI);
-      toss += t;
-      way += t * side;
-    });
-    add(p.neck, 'x', -0.5 * rear + 0.5 * toss);
-    add(p.head, 'x', -0.35 * rear + 0.3 * toss);
-    add(p.head, 'y', way * 0.4);
-    add(p.neck, 'y', way * 0.25);
-    add(p.jaw, 'x', k([-1, 0], [-0.4, 0.6], [0, 0.6], [0.1, 0.2], [1.2, 0]));
+  // He rears and calls them, and tosses his crown at each as it goes by: src/entities/morrowgaunt.js has all of it but how he quakes as he calls.
+  morrowgaunt: ({ s, k, add, p }) => {
+    const call = k([-0.7, 0], [-0.4, 0.8], [-0.1, 1.2], [0.05, 0]);
+    add(p.body, 'z', 0.02 * call * sin(s * 40));
+    add(p.head, 'z', -0.05 * call * sin(s * 40 - 0.7));
+    add(p.tail, 'z', 0.3 * call * sin(s * 40 - 1.4));
   },
   // The bell swings right over; both claws come down for the near ring, and again for the far one.
   bellwarden: ({ s, k, add, root, p }) => {
