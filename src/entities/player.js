@@ -25,6 +25,7 @@ import { FootSteps } from './hunterSteps.js';
 import { READY_ELBOW, RELAXED_ELBOW, standingCrouch, swingElbowFloor, swingExtension, supportReach } from './hunterElbows.js';
 import { IdleLife } from './hunterIdle.js';
 import { agilitySpeed, mitigatedDamage } from '../data/combatStats.js';
+import { EVEN_LEVEL } from '../data/evenFooting.js';
 import { scaleHeal } from '../data/healing.js';
 import { chainAttack, landPunch, staminaDeny, swingBufferReady } from '../systems/huntFeel.js';
 import { LEGEND_SWORDS } from '../data/legendSwords.js';
@@ -1032,7 +1033,8 @@ export class Player {
     let speed = 0;
     const moveDir = new THREE.Vector3();
     // Agility, and enchantments of swiftness (src/systems/enchanting.js keeps g.enchantState fresh).
-    const agi = agilitySpeed(g.progress.level('agility')) * (1 + (g.enchantState?.mods?.speed || 0));
+    // On even footing everybody runs as fast as everybody else (src/data/evenFooting.js).
+    const agi = g.evenFooting ? agilitySpeed(EVEN_LEVEL) : agilitySpeed(g.progress.level('agility')) * (1 + (g.enchantState?.mods?.speed || 0));
     switch (this.state) {
       case 'roll': {
         const t = this.stateT / this.stateDur;

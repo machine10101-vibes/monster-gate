@@ -1,3 +1,4 @@
+import { maySkill } from '../data/evenFooting.js';
 import { arenaResolve, arenaSight } from '../data/arenas.js';
 import { AHEAD, ARENA_FURY, ARENA_SPIRIT_PER_S, ARENA_STATES, CAST_GAP_MS, SEEN_WITHIN, arenaSkill, lasts } from '../data/arenaSkills.js';
 import { SKILLS } from '../data/skills.js';
@@ -210,6 +211,7 @@ export class ArenaCaster {
     if (!a || !p || !m || !this.view || m.result || !m.begun || !g.progress.hasSkill(id)) return false;
     // A World 1 from before skills were let into the arena settles none.
     if (!m.skills) return this.no('Skills are disabled in the Colosseum');
+    if (!maySkill(a, m.cap)) return this.no(`Even footing: no skills above level ${m.cap}`);
     if (p.dead || p.state === 'roll' || p.state === 'stagger') return false;
     const wait = Math.max((p.cds[id] || 0) * 1000, this.castAt + CAST_GAP_MS - clock(), 0);
     if (wait > 0) {

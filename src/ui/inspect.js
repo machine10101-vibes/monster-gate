@@ -171,7 +171,7 @@ export function mountInspect(body, game, data) {
       b.textContent = 'Challenge to a duel';
       b.onclick = () => {
         game.hud.closePanel();
-        game.mmo.challengePvp(data.id);
+        game.mmo.coliseum.askDuel(data.id, data.name);
       };
       box.appendChild(b);
     }

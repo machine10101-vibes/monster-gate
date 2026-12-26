@@ -1777,11 +1777,14 @@ export class HUD {
       const max = skill?.cd || 1;
       const frac = cd > 0 ? Math.min(1, cd / max) : 0;
       const title = skill ? `${skill.name} (${keys[i]})` : `${fallback[i]} (${keys[i]})`;
+      // On even footing a skill above the match's level stays out of it (coliseum.css).
+      const over = !!skill && !!game.mmo?.coliseum?.overCap(skill.id);
       const cast = casts[i];
       if (cast) {
         cast.classList.toggle('skill-locked', locked);
         paintCanvas(cast.querySelector('canvas'), skill, i);
         cast.classList.toggle('on', !!skill);
+        cast.classList.toggle('over-cap', over);
         cast.classList.toggle('cd', frac > 0);
         cast.style.setProperty('--cd', String(frac));
         // Counted down in the Colosseum (src/ui/coliseum.css).
@@ -1802,6 +1805,7 @@ export class HUD {
         }
         paintCanvas(cv, skill, i);
         touch.classList.toggle('has-skill', !!skill);
+        touch.classList.toggle('over-cap', over);
         touch.classList.toggle('cd', frac > 0);
         touch.style.setProperty('--cd', String(frac));
         touch.dataset.left = cd > 0 ? Math.ceil(cd) : '';

@@ -7,6 +7,8 @@ import { ArenaCaster } from './arenaCast.js';
 import { FIELD } from '../data/battlefield.js';
 import { RUN_KEPT_MS } from '../data/gauntlet.js';
 import { ValeBattle } from './valeBattle.js';
+import { roundName } from '../data/cup.js';
+import { maySkill } from '../data/evenFooting.js';
 
 const REMOTE = 'wv:';
 const clock = () => (globalThis.performance?.now ? globalThis.performance.now() : Date.now());
@@ -66,6 +68,11 @@ export class Coliseum {
     this.standings = {};
     /** The Gauntlet as World 1 last told it: { week, endsAt, record, run: { won, ms, until } | null } (src/data/gauntlet.js). */
     this.gauntlet = null;
+    /** The Cup as World 1 last told it (server/pvpCup.js), with its clocks as times of this page; a word that one is coming: { name, n, until }; and what the last word brought: titles earned, a call missed. */
+    this.cup = null;
+    this.cupSoon = null;
+    /** Somebody this hunter is about to challenge, until they have said on what terms: { id, name }. */
+    this.duelAsk = null;
     /** The connection went in the middle of a match: { until }, for as long as World 1 keeps the hunter's place. */
     this.lost = null;
     this.ui = null;
@@ -114,6 +121,7 @@ export class Coliseum {
   onStatus(msg) {
     this.traffic = { waiting: msg.waiting || {}, fighting: msg.fighting || {} };
     if (msg.gauntlet) this.keepGauntlet(msg.gauntlet);
+    if (msg.cup) this.keepCup(msg.cup);
     this.live = msg.live || [];
     this.changed();
   }
@@ -135,6 +143,85 @@ export class Coliseum {
     if (this.game?.voyage) { this.game.hud?.toast?.('Finish your crossing first', 1800); return false; }
     return this.mmo.sendPvp('pvp_gauntlet', fresh ? { fresh: true } : {});
   }
+  /* ------------------------------------------------ the Cup ------------------------------------------------ */
+
+  keepCup(c) {
+    const t = clock();
+    const was = this.cup;
+    if (this.mmo.you && c.record) this.mmo.you.pvp_cup = c.record;
+    this.cup = {
+      beginsAt: t + (Number(c.begins_in) || 0), every: Number(c.every) || 0, signed: c.signed | 0, names: c.names || [], in: !!c.in, record: c.record || null, last: c.last || null,
+      call: c.call_ms ? { until: t + c.call_ms, span: Number(c.call_span) || c.call_ms } : null, you: c.you ?? null,
+      on: c.on ? { ...c.on, rounds: (c.on.rounds || []).map((ties) => ties.map(([a, b, w, ms, match]) => ({ a, b, w, at: ms === null || ms === undefined ? null : t + ms, match }))) } : null,
+    };
+    if (this.cup.call && !was?.call) this.game?.audio?.horn?.();
+    if (this.cup.in || this.cup.on) this.cupSoon = null;
+  }
+  onCup(msg) {
+    this.keepCup(msg);
+    // The titles a won Cup brought are worn from its results. World 1's word of them comes just before the results do.
+    const m = this.match?.cup ? this.match : null;
+    if (msg.titles?.length && m) (m.result || m).titles = msg.titles;
+    if (msg.missed) this.game?.hud?.toast?.('The Cup began without you. You did not answer the call.', 3600);
+    this.game?.syncPvpRank?.();
+    this.changed();
+  }
+  onCupSoon(msg) {
+    if ((this.match && !this.match.practice) || this.offer || this.challenged || this.game?.firstRun?.active) return;
+    this.cupSoon = { name: msg.name || 'A hunter', n: msg.n | 0, until: clock() + Math.min(CALL_SHOWN_MS * 2, Number(msg.in_ms) || CALL_SHOWN_MS), beginsAt: clock() + (Number(msg.in_ms) || 0) };
+    this.game?.audio?.drum?.(2);
+    this.changed();
+  }
+  dropCupSoon() { this.cupSoon = null; this.changed(); }
+  /** Everybody hears who won it. Whoever is in the final reads it in the results. */
+  onCupWon(msg) {
+    if (msg.you || this.match) return;
+    this.game?.hud?.toast?.(`${msg.name} has won the Colosseum Cup.`, 3600);
+  }
+  /** Put this hunter's name down for the next Cup, or answer its call, or take the name off again. */
+  enterCup() {
+    this.dropCupSoon();
+    return this.mmo.sendPvp('pvp_cup', { do: 'enter' });
+  }
+  readyCup() {
+    if (this.game?.voyage) { this.game.hud?.toast?.('Finish your crossing first', 1800); return false; }
+    return this.mmo.sendPvp('pvp_cup', { do: 'ready' });
+  }
+  leaveCup() { return this.mmo.sendPvp('pvp_cup', { do: 'leave' }); }
+  /** This hunter's own way through the bracket: { place, tie, round, foe, out } with the tie they are in or wait for. */
+  cupPath() {
+    const c = this.cup;
+    if (!c?.on || c.you === null) return null;
+    const { places, rounds, size } = c.on;
+    const mine = (x) => x.a === c.you || x.b === c.you;
+    for (let r = rounds.length - 1; r >= 0; r--) {
+      const tie = rounds[r].find(mine);
+      if (!tie) continue;
+      const foe = tie.a === c.you ? tie.b : tie.a;
+      const won = tie.w === c.you;
+      return { tie, r, round: roundName(size, r), foe: (foe >= 0 && foe !== null && places[foe]) || null, won, out: !!places[c.you].out, champion: won && r === rounds.length - 1 };
+    }
+    return null;
+  }
+
+  /* ------------------------------------------------ asking for a duel ------------------------------------------------ */
+
+  /** Challenge a hunter: on what terms is asked first, if this World 1 knows any but one. */
+  askDuel(id, name) {
+    if (!this.mmo.pvpCup) return this.mmo.challengePvp(id);
+    this.duelAsk = { id, name: name || 'this hunter' };
+    this.mmo.mountPvpBoard?.();
+    this.changed();
+    return true;
+  }
+  /** Even footing, their own strength, or (null) not at all. */
+  sendDuel(even) {
+    const to = this.duelAsk;
+    this.duelAsk = null;
+    this.changed();
+    return !!to && even !== null && this.mmo.challengePvp(to.id, even);
+  }
+
   wearTitle(id) { return this.mmo.sendPvp('pvp_title', { title: id || null }); }
 
   onFound(msg) {
@@ -168,7 +255,7 @@ export class Coliseum {
   onChallenged(msg) {
     if (msg.status === 'open') {
       const span = Number(msg.expires_in) || 30000;
-      this.challenged = { id: msg.id, from: msg.from || {}, until: clock() + span, span };
+      this.challenged = { id: msg.id, from: msg.from || {}, even: !!msg.even, until: clock() + span, span };
       this.call = null;
       this.game?.audio?.horn?.();
     } else if (this.challenged?.id === msg.id) this.challenged = null;
@@ -273,6 +360,8 @@ export class Coliseum {
     this.call = null;
     this.challenged = null;
     this.challenging = null;
+    this.duelAsk = null;
+    this.cupSoon = null;
     this.notice = '';
     this.resultsHidden = false;
     this.evadedAt = -Infinity;
@@ -284,7 +373,9 @@ export class Coliseum {
       // A battle in the vale is a match with five works to hold: nobody is out of it for good, and no sudden death ends it.
       field: msg.field ? this.vale.begin(msg) : null,
       startsAt: t + (Number(msg.starts_in) || 0) - (Number(msg.ran_for) || 0), suddenAt: msg.field ? Infinity : t + (Number(msg.sudden_in) || 240000), begun: false, sudden: false, count: 0, feed: [], fellAt: 0, result: null,
-      friendly: !!msg.friendly, practice: msg.practice || null, gauntlet: msg.gauntlet || null, skills: !!msg.skills, falls: 0, streaks: new Map(), shout: null, watch: null, shrine: null,
+      friendly: !!msg.friendly, practice: msg.practice || null, gauntlet: msg.gauntlet || null, skills: !!msg.skills,
+      // Levels and gear set aside, with the level skills are taken up to; and the round of the Cup it is, if any.
+      even: !!msg.even, cap: msg.even ? msg.skill_cap || null : null, cup: msg.cup || null, falls: 0, streaks: new Map(), shout: null, watch: null, shrine: null,
       // Only looking on: `team` is null, and `watch` whom the picture stays with (null for all of them).
       watching: !!msg.watching, kind: msg.kind || null, watchers: msg.watchers | 0,
     };
@@ -322,6 +413,12 @@ export class Coliseum {
   /** From the gate to the result, for as long as the hunter stands. */
   get inBattle() { return !!this.match && !this.match.watching && !this.match.result && !this.fighter(this.me)?.out; }
   fighter(id) { return this.match?.fighters.get(id) || null; }
+
+  /** Whether a skill is above what the match's even footing allows (src/data/evenFooting.js). */
+  overCap(skill) {
+    const a = this.match?.cap ? arenaSkill(skill) : null;
+    return !!a && !maySkill(a, this.match.cap);
+  }
 
   /** Where a fighter stands as this screen shows them: { x, y, z }, or null. */
   whereIs(id) {
@@ -520,7 +617,7 @@ export class Coliseum {
     const run = msg.gauntlet;
     if (run && this.mmo.you) this.mmo.you.pvp_gauntlet = run.record;
     if (run && this.gauntlet) Object.assign(this.gauntlet, { record: run.record, run: run.over ? null : { won: run.won, ms: run.ms, until: clock() + RUN_KEPT_MS } });
-    m.result = { ...msg, won: m.watching ? null : msg.winner === m.team && !mine?.left, mine, at: clock(), exitAt: clock() + (Number(msg.exit_in) || 90000) };
+    m.result = { ...(m.titles ? { titles: m.titles } : {}), ...msg, won: m.watching ? null : msg.winner === m.team && !mine?.left, mine, at: clock(), exitAt: clock() + (Number(msg.exit_in) || 90000) };
     this.resultsHidden = false;
     this.fireworks(msg.winner);
     const g = this.game;
@@ -553,6 +650,10 @@ export class Coliseum {
     this.call = null;
     this.challenged = null;
     this.challenging = null;
+    this.duelAsk = null;
+    this.cupSoon = null;
+    // World 1 says again how the Cup stands when they are back.
+    this.cup = null;
     if (!this.match) { this.changed(); return; }
     // Nobody keeps a place in the stands.
     if (back && this.mmo.pvpSeatMs && !this.match.result && !this.match.watching) {

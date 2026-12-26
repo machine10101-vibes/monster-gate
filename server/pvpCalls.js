@@ -14,7 +14,7 @@ const CALL_GAP_MS = 45_000;
 
 /**
  * Getting a fight outside the lists: a hunter may challenge another to a friendly duel, which moves no points and no
- * record, and hunters who are free are told when somebody is waiting for an opponent. What a hunter does not want to
+ * record, with their own strength or on even footing (src/data/evenFooting.js), and hunters who are free are told when somebody is waiting for an opponent. What a hunter does not want to
  * hear they turn off (`pvp_prefs`).
  */
 export function createPvpCalls(world, hall) {
@@ -46,11 +46,12 @@ export function createPvpCalls(world, hall) {
     if (busy(p)) return self ? 'Finish what you are doing first.' : `${p.name} is in the middle of something.`;
     if (p.pvpProposalId) return self ? 'Answer the match you were offered first.' : `${p.name} is about to enter a match.`;
     if (p.pvpQueued && hall.partyQueued(p.id)) return self ? 'Your party is on the list. Leave it first.' : `${p.name} is signed up with their party.`;
+    if (hall.inCup?.(p)) return self ? 'You are still in the Cup.' : `${p.name} is in the Cup.`;
     if (!fit(p)) return self ? 'Get back on your feet first.' : `${p.name} has fallen.`;
     return null;
   };
 
-  function challenge(session, ref) {
+  function challenge(session, ref, { even = false } = {}) {
     if (!session.userId || session.guest) throw new ProtocolError('auth', 'Sign in to challenge another hunter.');
     const name = String(ref || '').toLowerCase();
     const target = world.players.get(String(ref || '')) || [...world.players.values()].find((p) => p.name?.toLowerCase() === name);
@@ -67,13 +68,14 @@ export function createPvpCalls(world, hall) {
     if (t < (declined.get(`${session.id}>${target.id}`) || 0)) throw new ProtocolError('pvp_challenge', `${target.name} said not now. Give them a minute.`);
     // Whoever has just been challenged by the hunter they are challenging has the answer: yes.
     const mutual = [...challenges.values()].find((c) => c.from === target.id && c.to === session.id);
+    if (mutual && mutual.even !== (even === true)) throw new ProtocolError('pvp_challenge', `${target.name} has challenged you ${mutual.even ? 'on even footing' : 'with your own strength'}. Answer that first.`);
     if (mutual) return answer(session, mutual.id, true);
     if ([...challenges.values()].some((c) => c.to === target.id)) throw new ProtocolError('pvp_challenge', `${target.name} already has a challenge to answer.`);
     for (const c of of(session.id)) if (c.from === session.id) drop(c, 'cancelled');
-    const c = { id: randomBytes(9).toString('hex'), from: session.id, to: target.id, fromName: session.name, toName: target.name, expiresAt: now() + CHALLENGE_MS };
+    const c = { id: randomBytes(9).toString('hex'), from: session.id, to: target.id, fromName: session.name, toName: target.name, even: even === true, expiresAt: now() + CHALLENGE_MS };
     challenges.set(c.id, c);
-    send(session, 'pvp_challenge', { id: c.id, status: 'sent', name: target.name, expires_in: CHALLENGE_MS });
-    send(target, 'pvp_challenged', { id: c.id, status: 'open', from: { id: session.id, name: session.name, level: level(session), cls: session.classId || null, rating: Number(session.pvpRating) || 1000 }, expires_in: CHALLENGE_MS });
+    send(session, 'pvp_challenge', { id: c.id, status: 'sent', name: target.name, even: c.even, expires_in: CHALLENGE_MS });
+    send(target, 'pvp_challenged', { id: c.id, status: 'open', even: c.even, from: { id: session.id, name: session.name, level: level(session), cls: session.classId || null, rating: Number(session.pvpRating) || 1000 }, expires_in: CHALLENGE_MS });
     return true;
   }
 
@@ -98,7 +100,7 @@ export function createPvpCalls(world, hall) {
     }
     send(from, 'pvp_challenge', { id: c.id, status: 'accepted', name: c.toName });
     send(session, 'pvp_challenged', { id: c.id, status: 'gone' });
-    begin('1v1', [from], [session], { friendly: true });
+    begin('1v1', [from], [session], { friendly: true, even: c.even });
     return true;
   }
 
