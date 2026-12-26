@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { TILE } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
 import { HOLLOWMERE, HOLLOWMERE_KIT } from '../data/greatKits.js';
-import { lin, mirrored, mistSheet, pourSheet, roomLight as lit } from './denCraft.js';
+import { SHAPE_GLSL, lin, mirrored, mistSheet, pourSheet, roomLight as lit } from './denCraft.js';
 import { buildWardedDen } from './wardedDen.js';
 import * as P from './hollowmereProps.js';
 
@@ -418,25 +418,25 @@ function rise({ x, z, cavern }, foot, shelf) {
 }
 
 const C = Object.fromEntries(Object.entries({
-  wall: 0x5c6474, wall2: 0x4c5464, wall3: 0x6e7686, moss: 0x44583e, damp: 0x38424c, flag: 0x6a6e78, flag2: 0x7c808a, trod: 0x8a8c90, earth: 0x4c4236, grass: 0x44523a, gravel: 0x6e6a62, straw: 0x7c6844, cobble: 0x5a626c,
+  wall: 0x5c6474, wall2: 0x4c5464, wall3: 0x6e7686, moss: 0x44583e, damp: 0x38424c, flag: 0x6a6e78, flag2: 0x7c808a, earth: 0x4c4236, grass: 0x44523a, gravel: 0x6e6a62, straw: 0x7c6844, cobble: 0x5a626c,
   marble: 0xb4aca8, wood: 0x6e4a30, wood2: 0x7e5638, tile: 0x9a9690, sicktile: 0x8e9c8c, bath: 0xa89690, jet: 0x3a3640, hedge: 0x26402a, hedge2: 0x34543a, blood: 0x5a1c22, black: 0x040406, bed: 0x1c2a2e, bonedust: 0x8a806c,
 }).map(([k, v]) => [k, lin(v)]));
 const mix3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
-/** The floor of each kind of room: its tile, its stone from dark to light, and how much the way through it is worn. */
+/** The floor of each kind of room: what is under it (sand, the plainest, wherever SKIN draws the stones), and its colour from dark to light. */
 const FLOORS = {
-  gatehouse: [TILE.COBBLE, C.cobble, C.flag2], causeway: [TILE.COBBLE, C.cobble, C.flag2], lychyard: [TILE.DIRT, C.grass, C.earth], crypt: [TILE.STONE, C.bonedust, C.flag], maze: [TILE.GRAVEL, C.gravel, C.earth],
+  gatehouse: [TILE.COBBLE, C.cobble, C.flag2], causeway: [TILE.COBBLE, C.cobble, C.flag2], lychyard: [TILE.DIRT, C.grass, C.earth], crypt: [TILE.SAND, C.bonedust, C.flag], maze: [TILE.GRAVEL, C.gravel, C.earth],
   kennels: [TILE.DIRT, C.earth, C.straw], gallows: [TILE.GRAVEL, C.gravel, C.earth], hall: [TILE.SAND, C.marble, C.flag2], gallery: [TILE.DIRT, C.wood, C.wood2], library: [TILE.DIRT, C.wood, C.wood2], baths: [TILE.SAND, C.bath, C.marble],
-  parapet: [TILE.STONE, C.wall3, C.flag], ward: [TILE.SAND, C.sicktile, C.tile], armory: [TILE.STONE, C.flag, C.wall2], infirmary: [TILE.SAND, C.sicktile, C.tile], stitchery: [TILE.SAND, C.tile, C.sicktile], chapel: [TILE.SAND, C.marble, C.tile], throne: [TILE.STONE, C.jet, C.wall2], way: [TILE.STONE, C.flag, C.flag2],
+  parapet: [TILE.SAND, C.wall3, C.flag], ward: [TILE.SAND, C.sicktile, C.tile], armory: [TILE.SAND, C.flag, C.wall2], infirmary: [TILE.SAND, C.sicktile, C.tile], stitchery: [TILE.SAND, C.tile, C.sicktile], chapel: [TILE.SAND, C.marble, C.tile], throne: [TILE.SAND, C.jet, C.wall2], way: [TILE.SAND, C.flag, C.flag2],
 };
 function paint({ x, z, open, foot, wet, hedge, kind, up, way, n, patch }) {
   if (wet === 5) return { tile: TILE.OBSIDIAN, rgb: C.black, gain: 0 };
   if (wet) return { tile: TILE.GRAVEL, rgb: wet === 2 ? C.blood : C.bed, gain: 0.7 };
-  if (hedge) return { tile: TILE.MOSS_STONE, rgb: mix3(C.hedge, C.hedge2, n), gain: 1.1 };
+  if (hedge) return { tile: TILE.MOSS_STONE, rgb: mix3(C.hedge, C.hedge2, n).map((c) => c * 0.45), gain: 0.7 };
   if (!open) {
     const k = 0.86 + n * 0.12;
     const rgb = [C.wall, C.wall2, C.wall3][Math.floor(((x * 0.31 + z * 0.17) % 3 + 3) % 3)];
-    return { tile: n > 0.5 ? TILE.BRICK : TILE.STONE, rgb: mix3(rgb, C.moss, clamp01(patch * 1.6 - 0.9) * (up < 4 ? 1 : 0.5)).map((c) => c * k), gain: 1.25 };
+    return { tile: TILE.BRICK, rgb: mix3(rgb, C.moss, clamp01(patch * 1.6 - 0.9) * (up < 4 ? 1 : 0.5)).map((c) => c * k), gain: 1.25 };
   }
   const [tile, a, b] = FLOORS[kind];
   let rgb = mix3(a, b, clamp01(patch * 1.7 - 0.4));
@@ -453,94 +453,151 @@ const rect = (id) => {
   const [hw, hd] = r.box ?? [r.r * 1.12, r.r * 1.12];
   return `box(L, vec2(${r.x.toFixed(1)}, ${r.z.toFixed(1)}), vec2(${hw.toFixed(1)}, ${hd.toFixed(1)}))`;
 };
-const HEAD = `
+const HEAD = `${SHAPE_GLSL}
+  const vec3 GILT = vec3(0.36, 0.2, 0.05);
   float box(vec2 p, vec2 c, vec2 h){ return max(abs(p.x - c.x) - h.x, abs(p.y - c.y) - h.y); }
-  // The Duke's sun: a ring and nine rays round nothing.
+  // The Duke's sun, by the distance from its edge: a ring and nine rays round nothing.
   float sun(vec2 v, float r){ float d = length(v) / r; float a = atan(v.x, -v.y) / 0.69813; float k = abs(a - floor(a + 0.5));
-    return max(step(abs(d - 0.62), 0.1), step(0.72, d) * step(k, (1.12 - d) * 0.62)); }`;
+    return r * min(abs(d - 0.62) - 0.1, max((k - (1.1 - d) * 0.6) * 0.69813 * d, 0.7 - d)); }
+  // Stones in courses, each row pushed along by a share of \`shift\`: metres in from the edge, the stone's own number, and 1 on the edges that
+  // look to the light, -1 on those that look from it. \`f\` is where on the stone this is, from its middle.
+  vec3 laid(vec2 q, vec2 s, float shift, out vec2 f){ float row = floor(q.y / s.y); float x = q.x / s.x + shift * h21(vec2(row, 4.0));
+    f = (vec2(fract(x), fract(q.y / s.y)) - 0.5) * s; vec2 w = abs(f) - s * 0.5; vec2 k = w + 0.05;
+    return vec3(0.05 - length(max(k, 0.0)) - min(max(k.x, k.y), 0.0), h21(vec2(floor(x), row) + 2.0), w.x > w.y ? -sign(f.x) : -sign(f.y)); }
+  // What is thinner than a pixel is drawn that much fainter.
+  float fine(float w){ return clamp(w * 2.0 / aa, 0.0, 1.0); }
+  // The joint round a stone, \`w\` metres to its side, and its arris: lit on one hand, in shade on the other.
+  void joint(vec3 s, vec2 q, float w, float lit, inout float dark, inout vec3 col){
+    float e = s.x + (vn(q * 5.0) - 0.5) * w * 1.6; float rim = within(abs(e - w - 0.026) - 0.018) * fine(0.03);
+    dark = max(dark, 0.72 * within(e - w) * mix(0.5, 1.0, fine(w * 2.0))); dark = max(dark, 0.34 * rim * max(-s.z, 0.0)); col += vec3(0.075, 0.074, 0.07) * rim * max(s.z, 0.0) * lit; }
+  // A crack from side to side of one stone in five.
+  float crack(vec2 f, float id){ if (id < 0.8) return 0.0; float a = id * 91.0; float u = dot(f, vec2(-sin(a), cos(a)));
+    float d = dot(f, vec2(cos(a), sin(a))) + (vn(vec2(u * 2.6, id * 50.0)) - 0.5) * 0.5 + (vn(vec2(u * 12.0, id * 90.0)) - 0.5) * 0.09;
+    return within(abs(d) - 0.007 - 0.012 * vn(vec2(u * 7.0, id * 9.0))) * fine(0.02); }
+  // Veins in marble, every slab off another part of the block.
+  float vein(vec2 q, float id){ q = turned(id * 6.3) * q + id * 40.0; float s = q.x * 0.36 + q.y * 0.8 + vn(q * 1.1) * 1.3 + vn(q * 4.3) * 0.3;
+    return smoothstep(0.1, 0.0, abs(fract(s) - 0.5)) * vn(q * 1.7 + 7.0) + 0.6 * smoothstep(0.05, 0.0, abs(fract(s * 1.7 + 0.3) - 0.5)) * vn(q * 2.6); }
+  // Straws, blades or leaves lying as they fell, \`n\` to the metre, \`l\` and \`w\` half as long and as broad: how much of one is here, and its own number.
+  vec2 litter(vec2 q, float n, float l, float w){ vec2 g = q * n; vec2 i = floor(g); float id = h21(i + n); vec2 f = turned(id * 57.0) * (fract(g) - 0.5 - (vec2(h21(i + 3.1), h21(i + 8.7)) - 0.5) * 0.3);
+    return vec2(within((abs(f.y + f.x * f.x * 0.3) - w * (1.0 - f.x * f.x / (l * l))) / n) * fine(w / n), id); }`;
 /** Over the stone: courses and arcading on the walls, leaf and rose on the maze's, and each room's own floor. */
 const SKIN = `
   vec2 L = vW.xz - vec2(${V.ox.toFixed(1)}, ${V.oz.toFixed(1)});
+  vec2 on = kind > 0.5 && kind < 1.5 ? p : L; aa = max(length(dFdx(on)), length(dFdy(on))) + 1e-5;
   float maze = ${rect('maze')};
-  float wet = smoothstep(0.35, 0.75, vn(L * 0.13 + 3.0));
+  vec2 f;
   if (maze < 0.6 && kind > 0.5) {
-    // Hedge: leaves in clumps, black between them, and a rose or two open.
-    vec2 q = (kind > 1.5 ? L : p); float t = uTime * 0.6;
-    float leaf = vn(q * 5.6 + vec2(sin(t + q.y) * 0.1, 0.0)) * 0.6 + h21(q * 9.0) * 0.4; float clump = vn(q * 0.8 + 7.0);
-    dark = 0.3 + 0.5 * step(leaf, 0.42) + 0.24 * smoothstep(0.6, 0.3, clump);
-    vec2 c = floor(q / 0.8); vec2 f = fract(q / 0.8) - 0.5; float id = h21(c + 3.0);
-    float d = length(f + (vec2(h21(c), h21(c + 9.0)) - 0.5) * 0.5);
-    if (id > 0.74 && d < 0.24) { dark = 1.0; col = (d < 0.1 ? vec3(0.42, 0.01, 0.03) : vec3(0.16, 0.004, 0.014)) * (0.7 + heat) * (step(0.3, fract(atan(f.y, f.x) * 1.6 + d * 9.0)) * 0.5 + 0.5); }
-    else if (leaf > 0.68) col = vec3(0.022, 0.05, 0.024) * (0.5 + heat);
+    // Hedge: small leaves over smaller ones, the dark between, and a rose or two open.
+    vec2 q = on + vec2(sin(uTime * 0.6 + on.y * 2.0) * 0.012, 0.0); float far = fine(0.1);
+    vec2 under = plates(q * 7.3); vec2 over = plates(q * 4.6 + 9.0); float clump = vn(q * 0.9 + 7.0) * 0.6 + vn(q * 2.7) * 0.4; float top = kind > 1.5 ? 1.0 : 0.62 + 0.2 * smoothstep(0.0, 2.4, p.y);
+    vec3 leaf = mix(vec3(0.012, 0.03, 0.016), vec3(0.028, 0.066, 0.026), under.y) * mix(0.7, 0.3 + smoothstep(0.02, 0.3, under.x), far);
+    float on2 = step(0.45, over.y) * smoothstep(0.05, 0.12, over.x); leaf = mix(leaf, mix(vec3(0.03, 0.074, 0.03), vec3(0.066, 0.122, 0.05), over.y * 2.0 - 1.0) * (0.55 + 0.6 * smoothstep(0.1, 0.5, over.x)), on2 * far + 0.3 * (1.0 - far));
+    dark = 0.94; col = leaf * smoothstep(0.05, 0.7, clump) * 2.1 * top * (0.85 + heat);
+    vec2 c = floor(q / 1.1); float id = h21(c + 3.0); vec2 v = (fract(q / 1.1) - 0.5 - (vec2(h21(c), h21(c + 9.0)) - 0.5) * 0.5) * 1.1; float d = length(v); float a = atan(v.y, v.x);
+    if (id > 0.8 && d < 0.2) { float r = 0.13 + id * 0.05; float lobe = r * (0.92 + 0.08 * cos(a * 5.0 + id * 40.0)); float fold = 0.5 + 0.5 * cos(a * 3.0 - d / r * 9.0 + id * 20.0);
+      float open = within(d - lobe); col = mix(col, mix(vec3(0.05, 0.002, 0.008), vec3(0.34, 0.012, 0.035), fold * smoothstep(0.0, 0.7, d / r) * 0.8 + 0.1) * (0.7 + heat), open); dark = mix(dark, 1.0, open); }
   } else if (kind > 0.5 && kind < 1.5) {
-    float below = smoothstep(0.0, -9.0, p.y);
-    // Ashlar, a string course, and a blind arcade under it in the great rooms.
-    float row = floor(p.y / 0.62); float bx = p.x / 1.24 + mod(row, 2.0) * 0.5;
-    float joint = max(step(fract(p.y / 0.62), 0.1), step(fract(bx), 0.055));
-    float cut = h21(vec2(floor(bx), row));
-    dark = max(joint * 0.6, 0.24 * step(0.7, cut)) * 0.9;
-    float great = step(min(${rect('hall')}, min(${rect('chapel')}, ${rect('throne')})), 1.5);
-    float cornice = max(step(abs(p.y - 4.9), 0.12), step(abs(p.y - 9.2), 0.16));
-    dark = mix(dark, 0.0, cornice); col += vec3(0.05, 0.052, 0.06) * cornice * (0.5 + heat); dark = max(dark, 0.6 * step(abs(p.y - 4.72), 0.05));
-    if (p.y > 0.6 && p.y < 4.7) {
-      vec2 g = vec2(abs(fract(p.x / 2.0) - 0.5) * 2.0, p.y - 0.6); float sp = 2.2; float R = 1.3;
-      float in1 = g.y < sp ? g.x - 0.8 : length(vec2(g.x + R - 0.8, g.y - sp)) - R; 
-      float inside = step(in1, 0.0); float rim = step(abs(in1 - 0.05), 0.06);
-      dark = max(dark, inside * mix(0.18, 0.5, great)); dark = max(dark, rim * 0.5); col += vec3(0.04, 0.042, 0.05) * step(abs(in1 - 0.13), 0.035) * (0.4 + heat);
+    float below = smoothstep(0.0, -9.0, p.y); float lit = 0.55 + heat;
+    // The stones are the land's own; over them the years, in streaks and in patches.
+    dark = 0.3 * smoothstep(0.35, 0.8, vn(p * vec2(1.7, 0.4) + 3.0) * 0.6 + vn(p * vec2(5.0, 1.1)) * 0.4) + 0.14 * vn(p * 0.6 + 9.0);
+    float great = min(${rect('hall')}, min(${rect('chapel')}, ${rect('throne')})) < 1.5 ? 1.0 : 0.0;
+    if (great > 0.5 && p.y > 0.5 && p.y < 4.72) {
+      // A blind arcade: shafts two metres apart, a moulding over each pair, the stone behind them in shade.
+      vec2 g = vec2((fract(p.x / 2.0) - 0.5) * 2.0, p.y - 0.6); float side = abs(g.x); float in1 = g.y < 2.2 ? side - 0.78 : length(vec2(side + 0.5, g.y - 2.2)) - 1.28;
+      float deep = within(in1); dark = mix(dark, 0.42 + 0.3 * smoothstep(-0.34, 0.0, in1) * (g.x < 0.0 || g.y > 2.2 ? 1.0 : 0.35) + dark * 0.3, deep); col *= 1.0 - deep * 0.7;
+      for (int k = 0; k < 2; k++) { float m = in1 - 0.05 - float(k) * 0.1; float roll = clamp(1.0 - m * m / 0.0016, 0.0, 1.0); float face = 0.5 - m * 11.0 * (g.x < 0.0 ? -1.0 : 1.0); dark = mix(dark, 0.62 - 0.6 * clamp(face, 0.0, 1.0), step(0.02, roll)); col += vec3(0.05, 0.05, 0.054) * roll * clamp(face, 0.0, 1.0) * lit; }
+      float cap = within(abs(g.y - 2.2) - 0.07) * within(abs(side - 0.88) - 0.14); dark = mix(dark, 0.1, cap); col += vec3(0.05, 0.05, 0.056) * cap * smoothstep(2.13, 2.27, g.y) * lit;
     }
+    // Two string courses, rounded above and undercut below.
+    for (int k = 0; k < 2; k++) { float y = (p.y - (k == 0 ? 4.92 : 9.2)) / 0.15; float band = within((abs(y) - 1.0) * 0.15); dark = mix(dark, 0.5 - 0.5 * smoothstep(-1.0, 0.4, y), band); col = mix(col, vec3(0.07, 0.071, 0.078) * smoothstep(-0.2, 0.9, y) * lit, band); dark = max(dark, 0.62 * within((abs(y + 1.35) - 0.35) * 0.15)); }
     // Where the lake stood, and where it still comes down.
-    float tide = smoothstep(1.7, 0.2, p.y + vn(vec2(p.x * 0.6, 1.0)) * 0.9) * step(0.0, p.y); float run = smoothstep(0.66, 0.8, vn(vec2(p.x * 1.6, 5.0))) * step(0.36, vn(vec2(p.x * 4.0, p.y * 0.5 - uTime * 0.7)));
-    dark = max(dark, tide * 0.36); col += vec3(0.008, 0.03, 0.016) * tide * step(0.5, vn(p * 3.2)) * (0.6 + heat);
-    dark = max(dark, run * 0.4 * wet); col += vec3(0.03, 0.06, 0.07) * run * wet * step(0.72, vn(vec2(p.x * 5.0, p.y * 1.4 - uTime * 2.2)));
+    if (p.y < 1.8) { float fur = vn(p * 3.1); float tide = smoothstep(1.7, 0.2, p.y + vn(vec2(p.x * 0.6, 1.0)) * 0.7 + fur * 0.3) * smoothstep(-0.1, 0.0, p.y); dark = max(dark, tide * 0.4); col += vec3(0.012, 0.034, 0.014) * tide * smoothstep(0.4, 0.75, fur * 0.7 + vn(p * 9.0) * 0.3) * lit; }
+    float run = smoothstep(0.62, 0.82, vn(vec2(p.x * 1.6, 5.0))) * smoothstep(0.35, 0.75, vn(L * 0.13 + 3.0));
+    if (run > 0.0) { dark = max(dark, run * (0.3 + 0.2 * vn(vec2(p.x * 5.0, p.y * 0.6 - uTime * 0.7)))); col += vec3(0.03, 0.055, 0.065) * run * smoothstep(0.66, 0.86, vn(vec2(p.x * 7.0, p.y * 1.4 - uTime * 2.2))); }
     dark = mix(dark, 1.0, below); col *= 1.0 - below;
-  } else if (kind > 1.5) dark = max(0.5 * step(fract(L.x / 1.4 + floor(L.y / 0.9) * 0.5), 0.05), 0.5 * step(fract(L.y / 0.9), 0.08)) + 0.24 * step(0.6, vn(L * 1.2));
-  else {
+  } else if (kind > 1.5) {
+    dark = 0.2 + 0.24 * smoothstep(0.3, 0.8, vn(L * 0.8) * 0.6 + vn(L * 3.0) * 0.4);
+    col += vec3(0.01, 0.024, 0.01) * smoothstep(0.55, 0.8, vn(L * 0.9 + 4.0) * 0.7 + vn(L * 5.0) * 0.3) * (0.5 + heat);
+  } else {
     float hall = ${rect('hall')}; float chapel = ${rect('chapel')}; float throne = ${rect('throne')}; float wood = min(${rect('gallery')}, ${rect('library')});
-    float tiled = min(min(${rect('baths')}, ${rect('infirmary')}), min(${rect('cloister')}, ${rect('stitchery')}));
-    float soil = min(min(${rect('lychyard')}, ${rect('kennels')}), min(${rect('gallows')}, maze));
-    float wear = vn(L * 0.32); float carpet = 9.0; vec3 cloth = vec3(0.17, 0.006, 0.016);
+    float baths = ${rect('baths')}; float stitch = ${rect('stitchery')}; float tiled = min(min(baths, stitch), min(${rect('infirmary')}, ${rect('cloister')}));
+    float yard = ${rect('lychyard')}; float pens = ${rect('kennels')}; float soil = min(min(yard, pens), min(${rect('gallows')}, maze)); float cobbled = min(${rect('door')}, ${rect('causeway')});
+    float carpet = 9.0; vec3 cloth = vec3(0.17, 0.006, 0.016); float lit = 0.5 + heat; float grime = vn(L * 0.5 + 3.0) * 0.6 + vn(L * 2.1) * 0.4;
     if (throne < 1.0) {
-      // Jet laid in great squares, gold in the joints, and the sun cut in the middle of it.
+      // Jet in great slabs with gold run into the joints, and the sun cut in the middle of it.
       vec2 v = L - vec2(${HOLLOWMERE_KIT.ring.x - V.ox}.0, ${(HOLLOWMERE_KIT.ring.z - V.oz).toFixed(1)}); float r = length(v);
-      vec2 g = abs(fract(L / 3.0) - 0.5); float seam = step(0.475, max(g.x, g.y));
-      dark = max(0.7 * seam, 0.3 * step(0.55, h21(floor(L / 3.0)))); col += vec3(0.2, 0.11, 0.03) * seam * step(0.4, wear) * (0.4 + heat);
-      float mark = max(sun(v, 17.0), max(step(abs(r - 19.4), 0.16), step(abs(r - 6.4), 0.12)));
-      float beat = 0.6 + 0.4 * sin(uTime * 0.8 - r * 0.5);
-      if (mark > 0.5 && vn(L * 1.4) > 0.22) { dark = 0.95; col = mix(vec3(0.5, 0.07, 0.012), vec3(1.0, 0.42, 0.1), beat * smoothstep(19.0, 4.0, r)) * (0.35 + 0.65 * beat); }
-      if (r < 6.2) { dark = 0.97; float rim = smoothstep(4.6, 6.2, r + (vn(L * 1.1 + uTime * 0.2) - 0.5) * 1.6); col = vec3(0.9, 0.24, 0.04) * rim * rim * 0.8; }
-      carpet = L.y > 60.0 ? abs(L.x - 150.0) - 2.3 : 9.0;
+      vec3 s = laid(L, vec2(3.0), 0.0, f); float vn1 = vein(f, s.y); dark = 0.2 + 0.36 * s.y + 0.16 * grime; col += vec3(0.05, 0.046, 0.06) * vn1 * lit; dark = max(dark, 0.7 * crack(f * 0.7, s.y));
+      dark = max(dark, 0.8 * within(s.x - 0.055)); col += GILT * within(s.x - 0.034) * smoothstep(0.3, 0.55, grime) * (0.3 + heat) * 0.8;
+      // It is let in with old gold, ruled across, and what burns under the floor shows at its edges and through its cracks.
+      float m = min(sun(v, 17.0), min(abs(r - 19.4) - 0.16, abs(r - 6.4) - 0.14)); float beat = 0.62 + 0.38 * sin(uTime * 0.8 - r * 0.5); float gilt = within(m);
+      vec3 ember = mix(vec3(0.6, 0.08, 0.012), vec3(1.0, 0.44, 0.1), beat * smoothstep(19.0, 5.0, r));
+      if (gilt > 0.0) { vec2 b = plates(v * 0.62 + 3.0); float split = smoothstep(0.075, 0.0, b.x + (vn(L * 6.0) - 0.5) * 0.04) * smoothstep(0.3, 0.7, vn(L * 0.5 + 21.0)); float rule = 0.8 + 0.2 * smoothstep(0.2, 0.5, abs(fract(r * 3.0) - 0.5)) * fine(0.06);
+        dark = mix(dark, 0.95, gilt); col = mix(col, GILT * (0.55 + 0.45 * b.y) * rule * (0.55 + heat * 0.8) * smoothstep(0.02, -0.16, m), gilt); col += ember * gilt * split * beat * 0.9; }
+      col += ember * (within(abs(m) - 0.022) * 0.75 + 0.22 * smoothstep(0.7, 0.0, abs(m))) * (0.35 + 0.65 * beat);
+      if (r < 6.3) { // Nothing at all, and its corona licking in over the edge of it.
+        float a = atan(v.y, v.x); float lick = vn(vec2(a * 5.0, r * 0.7 - uTime * 0.5)) * 0.6 + vn(vec2(a * 14.0, r * 1.6 - uTime * 0.9)) * 0.4; float rim = smoothstep(3.6 + lick * 1.6, 6.3, r);
+        dark = 0.98; col = mix(vec3(0.5, 0.05, 0.01), vec3(1.0, 0.42, 0.1), rim) * rim * rim * smoothstep(0.25, 0.7, lick) * 0.75; }
+      carpet = max(abs(L.x - 150.0) - 2.3, 60.0 - L.y);
     } else if (min(hall, chapel) < 0.0) {
-      // Chequered marble, cracked across; one long carpet and one across it.
-      vec2 c = floor(L / 1.8); vec2 g = abs(fract(L / 1.8) - 0.5); float black = mod(c.x + c.y, 2.0);
-      dark = max(black * 0.72, 0.6 * step(0.465, max(g.x, g.y))); dark = max(dark, 0.5 * step(abs(vn(L * 0.5 + h21(c) * 2.0) - 0.5), 0.012));
-      if (hall < 0.0) { vec2 v = L - vec2(150.0, 194.0); carpet = min(abs(L.x - 150.0) - 2.6, abs(L.y - 200.0) - 1.9);
-        if (length(v) < 9.0) { carpet = 9.0; dark = max(dark, 0.6 * step(length(v), 8.6)); float m = sun(v, 8.0); if (m > 0.5) { dark = 0.9; col = vec3(0.42, 0.24, 0.06) * (0.4 + heat); } } }
+      // Chequered marble, veined and here and there cracked; one long carpet and one across it.
+      vec2 c = floor(L / 1.8); float black = mod(c.x + c.y, 2.0); vec3 s = laid(L, vec2(1.8), 0.0, f); float vn1 = vein(f, s.y);
+      dark = mix(0.1 + 0.2 * s.y * grime + 0.3 * vn1, 0.84 - 0.1 * s.y, black); col += vec3(0.075, 0.07, 0.068) * vn1 * black * lit; float split = crack(f * 0.8, s.y); dark = max(dark, 0.62 * split * (1.0 - black * 0.4)); col += vec3(0.05) * split * black * lit;
+      joint(s, L, 0.014, lit, dark, col);
+      if (hall < 0.0) { vec2 v = L - vec2(150.0, 194.0); float r = length(v); carpet = max(min(abs(L.x - 150.0) - 2.6, abs(L.y - 200.0) - 1.9), 9.1 - r);
+        if (r < 9.0) { // The sun in gold leaf on black marble, trodden thin along the way through it.
+          float m = min(sun(v, 8.0), abs(r - 8.6) - 0.09); float ground = within(r - 8.6); dark = mix(dark, max(dark, 0.8), ground); float leaf = within(m) * (1.0 - 0.8 * smoothstep(0.6, 0.74, vn(L * 0.9 + 31.0) * 0.6 + vn(L * 4.0) * 0.25 + smoothstep(2.4, 0.0, abs(v.x)) * 0.12));
+          float rule = 0.78 + 0.22 * smoothstep(0.1, 0.4, abs(fract(atan(v.y, v.x) * 14.0) - 0.5)) * fine(0.1); dark = mix(dark, 0.92, leaf); col = mix(col, GILT * rule * (0.72 + 0.5 * vn(L * 1.3)) * (0.5 + heat * 0.9), leaf);
+          col += GILT * 0.9 * within(abs(m + 0.05) - 0.022) * fine(0.022) * lit; dark = max(dark, 0.9 * within(abs(m - 0.03) - 0.025)); } }
       else { cloth = vec3(0.06, 0.012, 0.13); carpet = abs(L.x - 150.0) - 2.0;
-        // The colours of the glass, lying across the floor and moving as the lake does.
-        vec2 w = vec2(L.x + (L.y - 88.0) * 0.12, L.y); float beam = step(abs(fract(w.x / 8.0) - 0.5), 0.16) * smoothstep(34.0, 4.0, L.y - 88.0);
-        float pane = h21(floor(vec2(w.x * 1.6, w.y * 0.8))); col += mix(vec3(0.22, 0.05, 0.4), vec3(0.05, 0.12, 0.4), pane) * beam * (0.45 + 0.3 * vn(L * 0.7 + uTime * 0.3)); }
+        // The colours of the glass, lying across the floor in their lozenges and moving as the lake does.
+        vec2 w = vec2(L.x + (L.y - 88.0) * 0.12, L.y); float beam = smoothstep(0.17, 0.12, abs(fract(w.x / 8.0) - 0.5)) * smoothstep(34.0, 4.0, L.y - 88.0);
+        vec2 g = vec2(w.x * 1.3 + w.y * 0.7, w.x * 1.3 - w.y * 0.7); vec2 e = abs(fract(g) - 0.5); float pane = h21(floor(g)); beam *= 1.0 - 0.7 * smoothstep(0.42, 0.47, max(e.x, e.y));
+        col += mix(vec3(0.17, 0.04, 0.3), mix(vec3(0.04, 0.1, 0.32), vec3(0.24, 0.05, 0.13), step(0.8, pane)), step(0.45, pane)) * beam * (0.5 + 0.5 * pane) * (0.5 + 0.35 * vn(L * 0.7 + uTime * 0.3)) * (1.0 - black * 0.5); }
     } else if (wood < 0.0) {
-      float board = floor(L.x / 0.42); float len = fract(L.y / 3.2 + h21(vec2(board, 1.0)));
-      dark = max(0.6 * step(fract(L.x / 0.42), 0.09), max(0.6 * step(len, 0.018), 0.3 * step(0.6, h21(vec2(board, floor(L.y / 3.2 + h21(vec2(board, 1.0))))))));
-      dark = max(dark, 0.24 * step(0.62, vn(vec2(L.x * 6.0, L.y * 0.7)))); carpet = L.y > 178.0 ? abs(L.x - 101.0) - 2.2 : max(abs(L.x - 101.0) - 3.4, abs(L.y - 156.0) - 5.0);
+      // Oak boards, pegged at their ends.
+      float n = floor(L.x / 0.42); vec2 q = vec2(L.x, L.y + h21(vec2(n, 1.0)) * 3.2); vec3 s = laid(q, vec2(0.42, 3.2), 0.0, f); float id = h21(vec2(n, floor(q.y / 3.2)));
+      float grain = vn(vec2(L.x * 26.0, L.y * 1.3 + id * 40.0)) * 0.6 + vn(vec2(L.x * 9.0 + vn(L * 0.9) * 2.0, L.y * 0.5 + id * 9.0)) * 0.4;
+      dark = 0.34 * id * id + 0.26 * smoothstep(0.4, 0.8, grain) + 0.12 * grime; joint(vec3(s.xy, s.z), L, 0.011, lit * 0.7, dark, col); dark = max(dark, 0.75 * within(length(vec2(abs(f.x) - 0.12, abs(f.y) - 1.5)) - 0.018) * fine(0.018));
+      carpet = L.y > 178.0 ? abs(L.x - 101.0) - 2.2 : max(abs(L.x - 101.0) - 3.4, abs(L.y - 156.0) - 5.0);
     } else if (tiled < 0.0) {
-      vec2 c = floor(L / 0.8); vec2 g = abs(fract(L / 0.8) - 0.5); float seam = step(0.44, max(g.x, g.y));
-      dark = max(0.5 * seam, 0.34 * step(0.86, h21(c))); float gone = step(0.78, vn(L * 0.42 + 5.0)); dark = max(dark, 0.55 * gone * step(0.4, h21(c + 2.0)));
-      float bath = step(${rect('baths')}, 0.0); float red = max(bath, step(${rect('stitchery')}, 0.0)) * smoothstep(0.52, 0.7, vn(L * 0.24 + 11.0));
-      if (seam > 0.5) col += vec3(0.4, 0.006, 0.02) * red * (0.5 + 0.5 * vn(L * 1.2 - uTime * 0.4));
-      if (bath > 0.5 && mod(c.x + c.y, 4.0) < 0.5) { dark = max(dark, 0.6); col += vec3(0.05, 0.003, 0.008); }
+      float bath = baths < 0.0 ? 1.0 : 0.0; vec3 s; vec2 q = stitch < 0.0 ? turned(0.7854) * L : L; vec2 c = floor(q / 0.6);
+      if (bath > 0.5) {
+        // Eight-sided marble, with a small red stone where four of them meet.
+        vec2 g = q / 0.96; vec2 e = abs(fract(g) - 0.5); float cut = e.x + e.y - 0.74; f = (fract(g) - 0.5) * 0.96; c = floor(g); if (cut > 0.0) c = floor(g + 0.5) + 60.0;
+        s = vec3((cut > 0.0 ? cut * 0.707 : min(0.5 - max(e.x, e.y), -cut * 0.707)) * 0.96, h21(c), e.x > e.y ? -sign(f.x) : -sign(f.y)); dark = 0.18 * s.y + 0.24 * vein(f, s.y);
+        if (cut > 0.0) { dark = 0.86; col += vec3(0.13, 0.008, 0.014) * (0.6 + 0.7 * s.y) * lit; }
+      } else { s = laid(q, vec2(0.6), 0.0, f); s.y = h21(c); dark = 0.2 * s.y * s.y + (s.y > 0.93 ? 0.22 : 0.0) + 0.3 * crack(f, h21(c + 7.0)); }
+      dark += 0.16 * smoothstep(0.45, 0.8, grime); joint(s, q, 0.012, lit, dark, col);
+      // Some have gone from their bed, and some have lost a corner.
+      float worn = vn(c * 0.33 + 5.0); float gone = worn > 0.8 && h21(c + 2.0) > 0.4 ? within(-s.x) : worn > 0.66 && h21(c + 4.0) > 0.72 ? within(0.5 * s.x + 0.12 - dot(f, normalize(vec2(h21(c) - 0.5, h21(c + 6.0) - 0.5))) + (vn(L * 9.0) - 0.5) * 0.06) : 0.0;
+      if (gone > 0.0) { dark = mix(dark, 0.6 + 0.12 * vn(L * 3.0) + 0.12 * vn(L * 13.0) + 0.16 * smoothstep(0.1, 0.0, s.x), gone); col *= 1.0 - gone * 0.7; }
+      // What the drains no longer take stands in the joints.
+      if ((bath > 0.5 || stitch < 0.0) && s.x < 0.16) { float red = max(bath, 0.8) * smoothstep(0.46, 0.72, vn(L * 0.24 + 11.0) * 0.75 + vn(L * 1.1) * 0.25); col += vec3(0.2, 0.006, 0.014) * red * within(s.x - 0.026) * (0.45 + 0.4 * vn(L * 1.2 - uTime * 0.4)) * fine(0.03); dark = max(dark, 0.3 * red * smoothstep(0.16, 0.0, s.x)); }
     } else if (soil < 0.0) {
-      dark = 0.3 * step(0.62, vn(L * 1.9)) + 0.24 * step(0.6, vn(L * 5.0));
-      // Puddles with whatever light there is lying in them.
-      float lie = vn(L * 0.42 + 40.0) * 0.8 + vn(L * 1.7) * 0.2; float pud = smoothstep(0.68, 0.72, lie); dark = max(dark, 0.6 * pud); col += vec3(0.05, 0.085, 0.1) * (pud * (0.35 + 0.8 * web(L * 0.8, uTime)) + smoothstep(0.03, 0.0, abs(lie - 0.69))) * (0.6 + heat);
+      float lumps = vn(L * 1.3) * 0.5 + vn(L * 3.7) * 0.3 + vn(L * 9.0) * 0.2; dark = 0.42 * smoothstep(0.62, 0.3, lumps);
+      // What lies on it: straw in the pens, grass and dead leaf about the graves, leaf and petal in the maze.
+      vec4 lay = pens < 0.0 ? vec4(0.8, 0.56, 0.22, 0.8) : yard < 0.0 ? vec4(0.1, 0.15, 0.055, 0.6) : vec4(0.17, 0.1, 0.045, 0.34); vec2 size = pens < 0.0 ? vec2(0.5, 0.04) : yard < 0.0 ? vec2(0.42, 0.055) : vec2(0.28, 0.11);
+      for (int k = 0; k < 3; k++) { float n = 2.3 + float(k) * 0.7; vec2 b = litter(turned(float(k) * 1.1 + 0.4) * L + float(k) * 5.0, n, size.x, size.y); float here = b.x * step(b.y, lay.w * smoothstep(0.3, 0.6, vn(L * 0.45 + 17.0 * float(k)) * 0.7 + 0.2)); 
+        dark = mix(dark, 0.8, here); col = mix(col, (maze < 0.0 && b.y < 0.09 ? vec3(0.3, 0.012, 0.035) : lay.rgb * (0.5 + fract(b.y * 17.0))) * lit * 0.8, here); }
+      // Puddles with whatever light there is lying in them, and wet ground about them.
+      float lie = vn(L * 0.42 + 40.0) * 0.74 + vn(L * 1.7) * 0.18 + vn(L * 5.5) * 0.08; float pud = smoothstep(0.69, 0.715, lie); dark = max(dark, 0.5 * smoothstep(0.56, 0.7, lie)); dark = mix(dark, 0.78, pud); if (pud > 0.0) col = mix(col, vec3(0.03, 0.05, 0.056) * (0.6 + heat) * (0.5 + 0.9 * vn(L * 0.6 + vec2(uTime * 0.05, 3.0))) + vec3(0.05, 0.08, 0.09) * web(L * 0.8, uTime) * 0.4 * lit, pud);
+      if (abs(lie - 0.703) < 0.012) col += vec3(0.05, 0.07, 0.075) * smoothstep(0.012, 0.0, abs(lie - 0.703)) * smoothstep(0.4, 0.7, vn(L * 1.9 + 8.0)) * lit;
     } else {
-      float row = floor(L.y / 1.1); float bx = L.x / 1.6 + h21(vec2(row, 4.0)); vec2 g = vec2(fract(bx), fract(L.y / 1.1));
-      dark = max(0.52 * step(min(g.x * 1.6, g.y * 1.1), 0.09), 0.24 * step(0.62, h21(vec2(floor(bx), row))));
-      dark = max(dark, 0.4 * step(abs(vn(L * 0.7 + 2.0) - 0.5), 0.014)); float pud = smoothstep(0.72, 0.8, vn(L * 0.3 + 9.0)); dark = max(dark, 0.6 * pud); col += vec3(0.02, 0.05, 0.065) * pud * web(L * 0.7, uTime);
+      float lie = vn(L * 0.3 + 9.0) * 0.78 + vn(L * 1.9) * 0.16 + vn(L * 6.0) * 0.06; float pud = smoothstep(0.69, 0.76, lie);
+      if (cobbled > 0.0) {
+        // Flags, worn and settled each its own way, moss in their joints.
+        vec3 s = laid(L, vec2(1.6, 1.1), 1.0, f); dark = 0.3 * s.y * s.y + 0.18 * grime + 0.1 * vn(L * 8.0) + 0.08 * smoothstep(0.3, 0.0, s.x); dark = max(dark, 0.6 * crack(f, s.y)); joint(s, L, 0.02, lit, dark, col);
+        if (s.x < 0.14) col += vec3(0.014, 0.036, 0.012) * within(s.x - 0.03 - 0.09 * vn(L * 4.0)) * smoothstep(0.45, 0.65, vn(L * 0.4 + 2.0)) * lit;
+      } else dark = 0.2 * smoothstep(0.4, 0.8, grime);
+      dark = max(dark, 0.46 * smoothstep(0.58, 0.72, lie)); dark = max(dark, 0.62 * pud); if (pud > 0.0) col += (vec3(0.012, 0.024, 0.03) + vec3(0.03, 0.055, 0.065) * web(L * 0.7, uTime) * 0.6) * pud * lit;
     }
-    if (carpet < 0.0 && wear < 0.8) {
-      dark = 0.96; float hem = step(-0.34, carpet) * step(carpet, -0.14); vec2 k = abs(fract(L / 1.3) - 0.5);
-      col = mix(cloth * (0.7 + 0.5 * vn(L * 7.0)), vec3(0.34, 0.2, 0.05), max(hem, step(abs(k.x + k.y - 0.34), 0.04) * 0.6)) * (0.42 + heat * 1.3);
+    // The carpets: a border, a trellis with a small sun in every space of it, and a weave that is through to the floor where most have trodden.
+    if (carpet < 0.12) {
+      float thread = weave(L, 11.0); float bare = smoothstep(0.58, 0.8, vn(L * 0.32) * 0.72 + vn(L * 1.4 + 5.0) * 0.2 + vn(L * 6.0) * 0.08); float here = within(carpet + (vn(L * 11.0) - 0.5) * 0.05) * clamp(1.0 - bare * (1.75 - thread), 0.0, 1.0);
+      vec2 k = fract(L / 1.3) - 0.5; float field = within(carpet + 0.62); float gold = max(within(abs(carpet + 0.2) - 0.045), within(abs(carpet + 0.62) - 0.014)); gold = max(gold, within(abs(carpet + 0.41) - 0.1 * abs(fract((L.x + L.y) * 1.6) - 0.5) * 2.0) * 0.8);
+      gold = max(gold, field * max(within((abs(abs(k.x) + abs(k.y) - 0.5) - 0.013) * 1.3), within(sun(k * 1.3, 0.2)))); 
+      vec3 c = mix(cloth * (0.66 + 0.5 * vn(L * 1.1)) * mix(0.75, 1.0, field), GILT * 0.85, gold) * (0.7 + 0.42 * thread) * (0.42 + heat * 1.3);
+      dark = max(dark, 0.45 * smoothstep(0.12, 0.0, carpet)); dark = mix(dark, 0.97, here); col = mix(col, c, here);
     }
   }
 `;

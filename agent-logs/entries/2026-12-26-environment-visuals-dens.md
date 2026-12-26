@@ -54,6 +54,12 @@ the dens. Branch `claude/gifted-ptolemy-eb2tua`. Not released yet.
   where it drew 993,544 in 102.
   An old fault was mended on the way: the two springs behind the nest had cut a trench 9 m deep through ground that hunters walk on
   (37 cells). They now fall from the crag's crest into pools at its foot, and a test holds that ground lies under every walkable cell.
+- **Castle Hollowmere** (55 cards): 62 builders, now in six files by room (`hollowmereStone`, `Graves`, `Yards`, `Hall`, `Wings`,
+  `Chapel`) with their shared parts in `hollowmereKit.js`; `hollowmereProps.js` hands on the same names. 381,358 triangles over one set
+  of pieces before, 210,888 now. The floors and walls are redrawn in `hollowmere.js`: one set of flags where two lay over each other,
+  veined marble, a gold-leaf sun, tiles, boards, carpets worn through as threads. Layout, colliders and lights are untouched. The entrance draws
+  316,334 triangles where it drew 402,007. Its floor shader took a quarter to a half longer per frame on the software renderer: to be
+  looked at on a weak graphics card.
 
 ## Checks
 
@@ -71,7 +77,8 @@ Each commit was built, smoke-checked and tested as an exact copy of what was sta
 | `4f468149` | passed | passed | 231 passed, 0 failed |
 | `53316a51` | passed | passed | 152 passed, 0 failed |
 | `e685fbed`, `e1019310` | passed | passed | 159 passed, 0 failed |
-| Budge Nest | passed | passed | 923 passed, 0 failed |
+| `af9fcc70` | passed | passed | 923 passed, 0 failed |
+| Castle Hollowmere | passed | passed | 163 passed, 0 failed |
 
 Every piece and den was looked at beside the game as it was before this work. The Last Sheaf draws 453,467 triangles where it drew
 501,616 at the hall's door, and between 5% fewer and 7% more in four other views before the corn was thinned.

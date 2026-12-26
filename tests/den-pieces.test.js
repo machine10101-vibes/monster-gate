@@ -73,6 +73,22 @@ const DENS = {
       buildAlpineFlowers: [[1, 0], [2, 1], [3, 2], [4, 0], [5, 1]], buildFarPeak: [[1], [2], [3]],
     },
   },
+  hollowmereProps: {
+    pieces: {
+      buildPillar: [[1], [2], [3, 9, 3.4], [4, 9, 1.8], [5, 9, 5]], buildButtress: [[1], [2], [3]], buildWindow: [[0], [1], [2]], buildBanner: [[1], [2], [3], [4]],
+      buildCandles: [[1], [2], [3]], buildSconce: [[]], buildFallenWheel: [[1], [2]], buildRubble: [[1, 1.3], [2, 1.6], [3, 1.9], [2, 1.4]], buildScraps: [[1], [2], [3]],
+      buildGateTower: [[1], [2]], buildKeystone: [[]], buildPortcullis: [[6.7, 6], [8.7, 6]], buildBridgePier: [[1, 4], [2, 4], [1, 6], [2, 6], [3, 6]],
+      buildHeadstone: [[1], [2], [3], [4], [5], [6], [7], [8], [9], [10]], buildStatue: [[1], [2]], buildLampPost: [[]], buildMausoleum: [[1], [2]],
+      buildTomb: [[1], [2]], buildBoneShelf: [[1], [2], [3]], buildDeadTree: [[1, 6], [2, 7], [3, 8]], buildRailing: [[1], [2], [3]], buildOpenGrave: [[1], [2]],
+      buildCoach: [[]], buildWreck: [[1], [2]], buildReeds: [[1], [2], [3]], buildRoseBush: [[1, 0.7], [2, 0.7], [3, 0.7]], buildTopiary: [[0], [1], [2]],
+      buildFountain: [[]], buildStall: [[1], [2], [3]], buildFeeder: [[1], [2]], buildGallows: [[]], buildGibbet: [[1], [2], [3]], buildBlock: [[1], [2]],
+      buildPillory: [[]], buildFeastTable: [[1], [2], [3]], buildChair: [[]], buildHearth: [[]], buildPortrait: [[1], [2], [3], [4], [5], [6], [7], [8]],
+      buildMirror: [[1], [2]], buildBookcase: [[1], [2], [3], [4]], buildLectern: [[]], buildBookPile: [[1], [2], [3]], buildOrrery: [[]], buildBath: [[1], [2]],
+      buildSpout: [[]], buildUrns: [[1], [2]], buildBattlement: [[1], [2]], buildBallista: [[]], buildWeaponRack: [[1], [2], [3]], buildArmorStand: [[1], [2]],
+      buildForge: [[]], buildSickbed: [[1], [2]], buildScreen: [[1], [2]], buildBench: [[1], [2], [3]], buildStitchTable: [[1], [2]], buildHookRail: [[1], [2], [3]],
+      buildReels: [[1], [2]], buildPew: [[1], [2], [3]], buildAltar: [[]], buildOrgan: [[]], buildThrone: [[]], buildStake: [[1], [2]],
+    },
+  },
   orreryProps: {
     pieces: {
       buildAnchor: [[]], buildArm: [[2], [3.1], [4.3]], buildAxis: [[]], buildBentRing: [[4.6, 1], [3.4, 3]], buildBollard: [[9], [6]], buildBridge: [[9], [1]], buildBrink: [[1, 9], [2, 9], [3, 9], [4, 9]],
