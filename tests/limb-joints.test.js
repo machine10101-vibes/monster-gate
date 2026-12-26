@@ -49,7 +49,7 @@ test('a cut limb keeps its outline: nothing is lost at the wrist or the ankle', 
 });
 
 test('the planted foot lies flat however the leg is bent, and the body rides on it', () => {
-  for (const type of ['darkdwarfwarrior', 'corsair', 'demonknight', 'snowyeti', 'cyclopsking']) {
+  for (const type of ['darkdwarfwarrior', 'corsair', 'demonknight', 'yetiking', 'cyclopsking']) {
     const mod = MONSTER_BUILDERS[type]();
     const p = mod.parts;
     p.legL.rotation.x = -0.4;
@@ -74,8 +74,8 @@ test('a free hand hangs toward the ground as the forearm comes forward', () => {
   assert.ok(hand.g.rotation.x > 0.3, `hand ${hand.g.rotation.x}`);
 });
 
-test("the yetis' claws hang below the hand instead of standing out in front of it", () => {
-  for (const type of ['snowyeti', 'yetiking']) {
+test("the Yeti King's claws hang below the hand instead of standing out in front of it", () => {
+  for (const type of ['yetiking']) {
     const mod = model(type);
     const wrist = mod.parts.wristL;
     const box = new THREE.Box3();

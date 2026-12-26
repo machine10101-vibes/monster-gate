@@ -39,6 +39,7 @@ const STROKES = {
   darksycledragon: DRAGON, volcanum: DRAGON, budgedragon: [TIMED, TIMED, TIMED],
   trex: [['bitewind', 'bite', 0.13], ['stompwind', 'stomp', 0.14], ['tailwind', 'tail', 0.26]],
   timberwolf: [['snapwind', 'snap', 0.1], ['lungewind', 'lunge', 0.24], ['snapwind', 'snap', 0.12]], giantsnowwolf: [['snapwind', 'snap', 0.1], ['lungewind', 'lunge', 0.24]],
+  snowyeti: [['rakewind', 'rake1', 0.14], ['rakewind', 'rake1', 0.13], ['rakewind', 'rake1', 0.14]],
   grizzly: [['maulwind', 'maul', 0.13], ['maulwind', 'maul', 0.12], ['maulwind', 'maul', 0.1]],
   oasiscroc: [['bitewind', 'bite', 0.12], ['lungewind', 'lunge', 0.2], ['bitewind', 'bite', 0.12]], sandworm: [['bitewind', 'bite', 0.12], ['slamwind', 'slam', 0.2], ['sweepwind', 'sweep', 0.16]],
   scorpion: [['stingwind', 'sting', 0.12], ['windup', 'snap', 0.1], ['windup', 'snap', 0.12]], tiger: [['swipewind', 'swipe1', 0.08], ['windup', 'leap', 0.32], ['swipewind', 'swipe3', 0.36]],
@@ -62,9 +63,9 @@ export function serverAnimState(type, state, stroke = 0) {
   // The Orc Warlock's strike is a thrown fel bolt: it gathers the fire (windup) and throws it (cast).
   if (type === 'orcwarlock' || type === 'darkelfmage' || type === 'darkdwarfcannoneer' || type === 'darkdwarfhunter') return s === 'attack' ? 'cast' : s;
   if (type === 'darksycledragon' || type === 'volcanum') return s === 'attack' ? 'windup' : s;
-  // The Frozen Throne: the wolves snap, the Yeti King rakes with his axe hand, and a Snow Yeti with its claws.
+  // The Frozen Throne: the wolves snap, the Yeti King rakes with his axe hand.
   if (type === 'giantsnowwolf') return s === 'windup' ? 'snapwind' : s === 'attack' ? 'snap' : s === 'chase' ? 'circle' : s;
-  if (type === 'yetiking' || type === 'snowyeti') return s === 'windup' ? 'rakewind' : s === 'attack' ? 'rake1' : s;
+  if (type === 'yetiking') return s === 'windup' ? 'rakewind' : s === 'attack' ? 'rake1' : s;
   // The Budge Nest: the server sends the Giant's own attack states; a plain windup/attack plays the slam.
   if (type === 'giantbudgedragon') return s === 'windup' ? 'slamwind' : s === 'attack' ? 'slam' : s;
   // The Ironhide Hollow: the server sends Varkarn's own attack states; a plain windup/attack plays the gore.

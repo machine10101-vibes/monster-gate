@@ -68,6 +68,7 @@ import { THRONE_SCALE } from '../data/throneLords.js';
 import { GREAT_BOSSES, isGreatBoss } from '../data/greatBosses.js';
 import { GREAT_MOBS } from '../data/greatMobs.js';
 import { yetiThink, animateYeti, yetiHoldsWarn, YETI_BUSY, YETI_WIND } from './yetiAI.js';
+import { animateSnowYeti, deadSnowYeti } from './snowYeti.js';
 import { FAMILY_DEFS, FAMILY_BY_TYPE, familyFx } from './mobFamilies.js';
 import { clamp, lerp, RNG } from '../engine/voxel.js';
 import { bendWing } from './dragonWing.js';
@@ -1927,9 +1928,10 @@ export class Monster {
       rootY = r.rootY;
       o.scale.setScalar(spawnS * this.baseScale);
     } else if (yeti) {
-      const r = animateYeti(this, dt, { spd, t, hk, spawnS, dist, lookSm: this.lookSm });
+      const r = (this.type === 'snowyeti' ? animateSnowYeti : animateYeti)(this, dt, { spd, t, hk, spawnS, dist, lookSm: this.lookSm });
       rootY = r.rootY;
-      rootX += r.rootX;
+      rootX += r.rootX || 0;
+      if (r.level) rootX = rootZ = 0;
     } else if (m.fighter) {
       poseOrc(this, dt, { t, hk, look: this.lookSm });
       rootX = rootZ = 0;
@@ -2288,6 +2290,8 @@ export class Monster {
       }
       const k2 = dissolve(0.85, 0.45, [0xc9967a, 0xffffff, 0x9bd06a]);
       o.scale.setScalar(bs * (1 - k2 * k2));
+    } else if (this.type === 'snowyeti') {
+      deadSnowYeti(this, dt, { u, side, bs, dissolve });
     } else if (isYeti(this.type)) {
       const p = m.parts;
       const k = ease(clamp(u / 0.75, 0, 1));
