@@ -54,7 +54,7 @@ const STROKES = {
   oasiscroc: [['bitewind', 'bite', 0.12], ['lungewind', 'lunge', 0.2], ['bitewind', 'bite', 0.12]], sandworm: [['bitewind', 'bite', 0.12], ['slamwind', 'slam', 0.2], ['sweepwind', 'sweep', 0.16]],
   scorpion: [['stingwind', 'sting', 0.12], ['windup', 'snap', 0.1], ['windup', 'snap', 0.12]], tiger: [['swipewind', 'swipe1', 0.08], ['windup', 'leap', 0.32], ['swipewind', 'swipe3', 0.36]],
   raptor: [['bitewind', 'bite', 0.09], ['windup', 'leap', 0.26]], bogling: [['bitewind', 'bite', 0.1], ['slamwind', 'slam', 0.18]],
-  gloamhound: [['pouncewind', 'pounce', 0.28], ['bitewind', 'bite', 0.1]], sickleraptor: [['pouncewind', 'pounce', 0.2]],
+  gloamhound: [['pouncewind', 'pounce', 0.28], ['bitewind', 'bite', 0.1]], sickleraptor: [['pouncewind', 'pounce', 0.2], ['pouncewind', 'pounce', 0.2], ['pouncewind', 'pounce', 0.2]], // both feet, one foot, its jaws
   darkelfblade: [S, L, O], shadowguard: [O, S], darkdwarfaxe: [S, O], slagmaster: [O, S], cyclopsbrute: [S, O], herdmaster: [O, S], cinderthrall: [S, O], furnacewarden: [O, S], hellbrute: [S, O], chainwarden: [O, S], tombjackal: [S, L, O],
   courtthrall: [S, O], gravehusk: [S, O], hiveguard: [S, L, O],
   ...GRAND,

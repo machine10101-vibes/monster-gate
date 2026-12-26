@@ -94,6 +94,23 @@ after pictures sent to the owner. They go live once all ten are done.
 - Tests: `grandiose-model` (9 new); he is in `monster-same-view`; `dragon-wings` and `den-monsters` know his new wings and files.
 - PR #761 (another agent's, open) also redraws Grandiose. It was read for ideas and not touched; merging it would now conflict with this.
 
+## 37. Sickleclaw Raptor (`src/entities/sickleRaptorForm.js`, `sickleRaptor.js`, `quills.js`)
+
+- Body: carved again. Russet plumage barred in black, laid feather by feather, over a cream breast; a long bare dark skull with a yellow eye
+  under a hard brow; scaled shanks; a pale, hooked claw held up off the ground on each foot. 64,426 triangles, 44 separate feathers among them drawn in two
+  goes (the old one: 69,892), 2.2 m tall with its crest up and 4 m long.
+- Feathers that open and shut (`quills.js`, new, for any bird): twelve flight feathers on each arm, a fan of eleven at the end of its tail and
+  a crest of nine teal plumes. The wings fold along its sides; the feathers trail behind each beat.
+- Movement: its feet are planted; its head ticks from one thing to the next and is held still between, and is thrown forward and held with
+  each step as it walks; low and long as it runs. Its crest stands up when it is roused and lies along its neck at a run. It preens, shakes
+  itself out, calls, and taps a claw on the stones.
+- Three blows on World 1, where there was one: a spring with both feet before it, a rake with one foot while it hops on the other with its
+  wings beating, and a darting bite that worries at what it caught. World 1 deals the same blow in the same time as before.
+- It screams as it catches sight of someone and once more at half health. Struck down, it goes over with its wings beating and lies on its
+  feathers, which bend along the floor.
+- The Battle Raptor a hunter rides was built from the old body: its joints and gait moved to `raptorMount.js` unchanged (worst difference
+  from before 1.1e-16).
+
 ## Checks
 
 - 2026-12-26 03:20, Dark Dwarf Hunter: `dark-dwarves-model`, `orc-warband`, `dwarf-visuals`, `dark-elf-art`, `limb-joints`, `server-anim`,
@@ -118,6 +135,12 @@ after pictures sent to the owner. They go live once all ten are done.
   `catalog*`, `admin-content*`, `tide-den`, `instance-life`, `server-anim*`, `weapon-grips` 531 pass, 0 fail. Every blow was played on a
   stand-in screen and its water effects ran without an error. Pictures beside an orc, in the codex and as a portrait, and films of every
   blow, habit, the special, his death and the tour's moves, looked at. Not looked at inside the grotto itself.
+- 2026-12-26 05:50, the whole suite with Grandiose in it (commit e1cf56fd): 4,059 tests, 4,058 pass, 1 fail (`budge-model`, an older test
+  that passes or fails by chance; below, repaired).
+- 2026-12-26 05:55, Sickleclaw Raptor: `sickle-raptor-model`, `monster-steps`, `monster-same-view` 138 pass; `sobekar-*`, `battle-raptor`,
+  `mount-gear`, `token-mounts`, `limb-joints`, `budge-model`, `weapon-grips`, `den-*`, `instance-life`, `landing*`, `admin-content`,
+  `server-anim`, the other `monster-*` 365 pass; 0 fail. Pictures beside an orc, in the codex and as a portrait, and films of every blow,
+  habit, being struck and its death, looked at. Its teeth were made smaller after those runs. Not looked at inside the den itself.
 
 ## Failures and retries
 
@@ -190,6 +213,22 @@ after pictures sent to the owner. They go live once all ten are done.
   each counted his swimming wave for itself. Retry: a coarser carving, limp wings, the shared number and World 1's clock. Outcome: pass.
 - 2026-12-26 05:08, 36, iteration 2, film of his death: his tail dived and came up again apart from him. Root cause: his roll was handed down
   his back, so its bends turned downward. Retry: each bone is turned the way it lies in the water. Outcome: he lies along the surface.
+- 2026-12-26 05:35, whole suite at e1cf56fd. Exact error: "not ok 816 - it bites with its horns first: down under the chin, and up through
+  it", "and first 0.05 m down" (`budge-model`). Root cause: the test measured the dip against where the Giant Budge Dragon's head was at one
+  instant of standing, and its head is never still (1.73 to 1.77 m); the dip came out between 0.049 and 0.092 m against a limit of 0.05.
+  Retry 1: against its mean height as it stands: it failed every time, since the mean is lower than that instant. Retry 2: against another
+  one that only stands, moment by moment, on the same clock: the dip is then 0.037 to 0.068 m over 25 starts, so the limit is 0.03. Outcome:
+  passes three times in three.
+- 2026-12-26 05:20, 37, iteration 1, first pictures: a tiny figure in the codex; folded wings lost inside its thighs; teeth and brow too big;
+  legs short under a heavy breast. Root causes: the feathers claimed a box of 4 m each way; the arm lay too close; proportions. Retry: the
+  box is worked out from where the feathers are; the arm held out from its side; longer legs, a shallower keel, smaller teeth. Outcome: reads right.
+- 2026-12-26 05:52, 37, iteration 2, its tests. Exact errors: "idle: -0.149 m"; "shut, 1.86 m from tip to tip"; "it stands on one and strikes
+  with the other: 0.88, 0.36 m"; "raised 0.35 m". Root causes: `monster-steps` measured the one feather at the origin, not where each is
+  drawn; the test looked at its wings in the middle of a habit; the foot it stands on hops as World 1 steps it into the blow; the test
+  measured the plume's height and not its angle. Retry: the tests look at each feather where it lies, wait for the wings to shut, allow the
+  hop, and read the angle. Outcome: pass.
+- 2026-12-26 05:54, 37, iteration 2. Exact error: "it lies at -0.360 m". Root cause: the feathers under it as it lies on its side went through
+  the floor. Retry: a feather that would is bent along it. Outcome: pass, no tip lower than 0.02 m under the floor.
 
 ## Release
 

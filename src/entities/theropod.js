@@ -14,7 +14,7 @@ import { ownPhase } from './monsterDice.js';
  */
 const { sin, max, min } = Math;
 
-export function buildTheropod(form, F, U, { stand = 1.6, wide = 1, feet = {} } = {}) {
+export function buildTheropod(form, F, U, { stand = 1.6, wide = 1, feet = {}, arm: hold = null } = {}) {
   const { mat, joint } = hangForm(form, U);
   const root = new THREE.Group();
   const at = ([x, y, z], side = 1) => [x * side, y, z];
@@ -49,7 +49,9 @@ export function buildTheropod(form, F, U, { stand = 1.6, wide = 1, feet = {} } =
     L.rest.set(L.rest.x * wide, (F.pad - F.toes[1]) * U, (stand - F.toes[2]) * U);
     poseFoot(model, i);
   });
-  arms.forEach((a) => holdArm(a, 0, 0, 0, 1));
+  // One whose arms are wings holds them in its own way.
+  if (hold) model.holdArm = hold;
+  arms.forEach((a) => (hold || holdArm)(a, 0, 0, 0, 1));
   jaw.rotation.x = 0.16;
   return model;
 }
@@ -110,7 +112,8 @@ export function carryTheropod(m, dt, C, v, { hit = false, stiff = 1 } = {}) {
   });
 
   const swing = sin(a) * 0.12 * pace;
-  p.arms.forEach((arm, i) => holdArm(arm, v.open, v.grab, (i ? -swing : swing) + C.breath * 0.03, soon(dt, hit ? 34 : 14)));
+  const hold = m.model.holdArm || holdArm;
+  p.arms.forEach((arm, i) => hold(arm, v.open, v.grab, (i ? -swing : swing) + C.breath * 0.03, soon(dt, hit ? 34 : 14)));
   W.legs.forEach((L, i) => {
     const s = i ? 'R' : 'L';
     poseFoot(m.model, i, v[`${s}x`] || 0, v[`${s}y`] || 0, v[`${s}z`] || 0, v[`${s}t`] || 0);
@@ -147,7 +150,7 @@ export function fallTheropod(m, dt, u, side, { over: secs = 0.6, lie = 4.4, out 
     const flick = Math.exp(-max(0, u - secs) * 2.6) * sin(u * 9 - i * 0.9) * 0.12 * over;
     ease(s, lerp(0.16, 0.04 - 0.03 * i, f.limp) + flick * 0.4, side * (0.07 + 0.02 * i) * f.limp + flick, 0, k);
   });
-  p.arms.forEach((arm, i) => holdArm(arm, 0.5 * (1 - f.limp) + 0.15, (i ? 1 : -1) === side ? 0.1 : 0.34 * f.limp, sin(u * 15 + i * 2) * 0.2 * f.kick, k));
+  p.arms.forEach((arm, i) => (m.model.holdArm || holdArm)(arm, 0.5 * (1 - f.limp) + 0.15, (i ? 1 : -1) === side ? 0.1 : 0.34 * f.limp, sin(u * 15 + i * 2) * 0.2 * f.kick, k));
   W.legs.forEach((L, i) => {
     // They fold under it where they stand, until it is over on its side.
     if (over < 0.22) return poseFoot(m.model, i);

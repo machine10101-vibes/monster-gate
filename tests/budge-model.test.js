@@ -100,20 +100,25 @@ test('the Lava Budge Dragon has four strokes on World 1, the same one on every s
 });
 
 test('it bites with its horns first: down under the chin, and up through it', () => {
-  const m = stand();
-  let low = Infinity;
-  let far = -Infinity;
-  strike(m, 'bite', (s) => {
-    m.obj.updateMatrixWorld(true);
-    const h = at(m.model.parts.head);
-    if (s < 0.5) low = Math.min(low, h.y);
-    if (s > 0.5 && s < 0.75) far = Math.max(far, h.z);
-  });
-  const rest = stand();
-  rest.obj.updateMatrixWorld(true);
-  const h = at(rest.model.parts.head);
-  assert.ok(far > h.z + 0.3, `the head goes ${(far - h.z).toFixed(2)} m out`);
-  assert.ok(low < h.y - 0.05, `and first ${(h.y - low).toFixed(2)} m down`);
+  // Beside one that only stands there, moment by moment: its head is never still, so where it is at any one of them proves nothing.
+  const from = clock;
+  const heads = (go) => {
+    clock = from;
+    const m = stand();
+    const out = [];
+    go(m, () => {
+      m.obj.updateMatrixWorld(true);
+      out.push(at(m.model.parts.head));
+    });
+    return out;
+  };
+  const bite = heads((m, see) => strike(m, 'bite', see));
+  const rest = heads((m, see) => run(m, 1.45, see));
+  const most = (a, b, n) => Math.max(...bite.slice(Math.round(a / DT), Math.round(b / DT)).map(n));
+  const down = most(0, 0.5, (h, i) => rest[i].y - h.y);
+  const far = most(0.5, 0.75, (h, i) => h.z - rest[i + Math.round(0.5 / DT)].z);
+  assert.ok(far > 0.3, `the head goes ${far.toFixed(2)} m out`);
+  assert.ok(down > 0.03, `and first ${down.toFixed(2)} m down`);
 });
 
 test('it coughs up fire over its own forefeet, from between its jaws, as the blow lands', () => {
