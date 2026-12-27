@@ -1,0 +1,9 @@
+<script>
+{const read=p=>{const e=document.getElementById('f:'+p);return e&&JSON.parse(e.textContent)};
+const pics=read('pictures'),made=new Map;
+window.PIC=p=>{if(!pics[p])return '';if(!made.has(p))made.set(p,'data:image/webp;base64,'+pics[p]);return made.get(p)};
+window.fetch=async p=>{const d=read(p);return {ok:!!d,json:async()=>d}};
+const all=read('progress'),docs=c=>(all[c]||[]).map(d=>({id:d.id,data:()=>d.data}));
+const col=c=>({limit:()=>col(c),onSnapshot:f=>{const d=docs(c);setTimeout(()=>f({docs:d,empty:!d.length,metadata:{fromCache:false}}));return()=>{}}});
+window.claude={use:async()=>({collection:col,doc:()=>({set:async()=>{throw {code:'invalid_argument'}}})})};}
+</script>
