@@ -14,7 +14,7 @@ instead", "Because that's an actual gate".
   (about 200 KB) are fetched when the hunt begins.
 - What is said on the way in (the instance's name, its note, whose it is, the group) waits until the Gate is open.
 - Nobody walks or strikes blind while it is up, and World 1 keeps whoever has just come in unnoticed and unhurt for 4 s, or
-  until they strike: in 8 of the 29 instances something stands close enough to notice a hunter at the entrance.
+  until they strike (not again within 15 s): in 8 of the 29 instances something stands close enough to notice a hunter at the entrance.
 - Not changed: crossing to the other continent, the fishing charter's voyage, doors inside Falenstine's castle, and signing
   in while inside an instance (the game's own loading page has just been shown).
 
@@ -24,9 +24,21 @@ New pages on the World 1 of before show the Gate too, without the 4 s; old pages
 
 Nothing is written or read differently. No migration.
 
+## Checks
+
+- New: `tests/gate-load.test.js` (2), one more in `server/tests/den-copies.test.js` (9 of 9), `tests/on-entry.test.js` brought up to date.
+- `npm test`: 4,857 of 4,859, the two mended since (below); build, server smoke and the browser core-loop smoke passed.
+- Real browsers on a local World 1, a computer and a simulated phone: in by the gate, a second time, and as a group of the
+  Group Finder; no page errors. On that machine, without a graphics card, 4.3 s the first time and 2.7 s the second.
+- Not checked: a real phone, a real graphics card.
+
+Pictures: `agent-logs/gate-loading/`.
+
 ## Failures and retries (2026-12-27)
 
 - Gate, 1: Group Finder tests. "roles count: the tank takes less" failed. Cause: the test strikes a hunter who has just
   arrived, who is now unhurt. The test ends that time first. Passed.
 - Gate, 2: pictures. "not here yet". Cause: asked before the browsers were in. Asked again. Passed.
+- Gate, 3: `npm test`. 2 of 4,859 failed, both in `ceiling-spikes.test.js`: the spikes fell on hunters who had just
+  arrived. The tests end that time first. Passed.
 

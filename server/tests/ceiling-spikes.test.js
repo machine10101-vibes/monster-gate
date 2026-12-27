@@ -33,6 +33,8 @@ async function chamber(type = 'volcanum') {
   srv.world.social.bringTogether([ann.id, bea.id], ann.id);
   const step = (ms) => {
     for (let k = 0; k < ms; k += 100) {
+      // They have been in there for a while: nobody is spared for having just come in.
+      ann.arrivingUntil = bea.arrivingUntil = 0;
       clock += 100;
       srv.world.tickCeilingSpikes(clock);
     }

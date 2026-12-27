@@ -100,6 +100,7 @@ import { FEL_BOLT, felBoltMs, felBoltStrikes } from '../src/data/orcWarband.js';
 const GUARD_CLAIM_MS = 1500;
 /** Whoever comes into an instance is left alone this long, or until they strike: the Gate is still before their eyes. */
 const ARRIVE_MS = 4000;
+const ARRIVE_AGAIN_MS = 15_000;
 /** A dodge roll's invulnerable span (Player.tryRoll: invuln 0.38 s), the least time between rolls, and a stamina cap. */
 const ROLL_INVULN_MS = 380;
 const ROLL_GAP_MS = 420;
@@ -1360,7 +1361,11 @@ export class World {
   tellCopy(session, why = '') {
     const copy = this.dens.of(session.id);
     // Their screen still shows the Gate (src/ui/entering.js): nothing in there notices or hurts them until they can see it.
-    session.arrivingUntil = copy && !why ? this.now() + ARRIVE_MS : 0;
+    // Not again and again, or stepping in and out would be a way never to be hurt.
+    if (copy && !why && !(this.now() - session.arrivedAt < ARRIVE_AGAIN_MS)) {
+      session.arrivedAt = this.now();
+      session.arrivingUntil = session.arrivedAt + ARRIVE_MS;
+    }
     if (copy) this._send(session.ws, 'den_copy', { instance: copy.inst.id, party: !!this.social.parties?.partyOf?.(session.id) || !!copy.run, ...(why ? { why } : {}) });
   }
 

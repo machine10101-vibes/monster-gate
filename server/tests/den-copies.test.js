@@ -231,5 +231,8 @@ test('whoever has just come in is left alone while the Gate is before their eyes
     ann.send('attack', { monster_id: near.id, combo: 0, attack_id: 1 });
     await until(() => !(s.arrivingUntil > w.now()));
     await until(() => s.hp < 500);
+    await ann.out();
+    await ann.go('volcano');
+    assert.ok(!(s.arrivingUntil > w.now()), 'not again right after');
   } finally { await w.srv.close?.(); }
 });
