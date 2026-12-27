@@ -1,5 +1,5 @@
 import { VoxelModel, clamp, hash3, mix, shade } from '../engine/voxel.js';
-import { J, bundle } from './models.js';
+import { J, buildStall, bundle } from './models.js';
 import { SKIN, pieces, trio } from './dwarfKit.js';
 import * as Q from './quayKit.js';
 
@@ -1091,3 +1091,43 @@ export const buildNetRack = Q.netRack;
 
 /** A coil of mooring rope with a pair of cork floats. */
 export const buildRopeCoil = Q.ropeCoil;
+
+/** Half the width and half the depth of the fishing supplies stall's plank footing. */
+export const TACKLE_STALL = { hw: 2.2, hd: 1.5 };
+
+/**
+ * Windward Haven's fishing supplies stall, facing +z on a plank footing half a metre deep: poles stood at the corner, a
+ * net hung at the back, reels, rope and a crab pot on the counter, lobster pots stacked at the side.
+ */
+export function buildTackleStall(seed = 1) {
+  const [K, G] = trio(seed + 45);
+  const { hw, hd } = TACKLE_STALL;
+  const top = 1.24;
+  K.boards([-hw, -0.12, hd], [hw * 2, 0, 0], [0, 0, -hd * 2], 10, 0.12, (k) => shade([0x9a7448, 0x8c683e, 0xa67e50][k % 3], 0.94 + hash3(k, seed, 1, 861) * 0.12), { ragged: 0.03 });
+  for (const z of [-hd + 0.12, 0, hd - 0.12]) K.bar([-hw + 0.04, -0.2, z], [hw - 0.04, -0.2, z], 0.12, 0.14, 0x5a4228, { stuff: SKIN.WOOD });
+  for (const x of [-hw + 0.14, 0, hw - 0.14]) for (const z of [-hd + 0.12, hd - 0.12]) K.bar([x, -0.7, z], [x, -0.12, z], 0.18, 0.18, 0x4e3822, { up: [0, 0, 1], stuff: SKIN.WOOD });
+  Q.netSheet(K, [-1.55, 2.5, -1.12], [1.55, 2.5, -1.12], 1.5, seed, 0x3f7a60);
+  // Poles against the left post, tips over the awning's edge: rod, cork grip and reel.
+  for (const [x, tx, z, c] of [[-1.98, -2.08, 1.34, 0xb08a52], [-2.08, -2.16, 1.12, 0x8a5a2e], [-1.96, -2.22, 0.9, 0xc49a5a]]) {
+    const at = (t) => [x + (tx - x) * t, 2.7 * t, z - 0.25 * t];
+    K.rod(at(0), at(0.3), 0.034, 0xc9a877, { sides: 7, stuff: SKIN.WOOD });
+    K.rod(at(0.3), at(1), 0.02, c, { sides: 6, stuff: SKIN.WOOD });
+    const r = at(0.32);
+    K.turn([r[0] - 0.05, r[1], r[2] + 0.07], 'x', [[0, 0], [0.085, 0, IRON], [0.085, 0.02, IRON], [0.05, 0.025, 0xe8dcc0, SKIN.ROPE], [0.05, 0.08, 0xe8dcc0, SKIN.ROPE], [0.085, 0.085, IRON], [0.085, 0.1, IRON], [0, 0.1, IRON]], { sides: 10, stuff: SKIN.IRON });
+  }
+  // On the counter: two reels of line standing on their rims, a coil of rope and a crab pot.
+  for (const [x, r, c] of [[-1.3, 0.17, 0xe8dcc0], [-0.78, 0.23, 0x4f8fb0]]) {
+    K.turn([x - 0.13, top + r + 0.05, 0.76], 'x', [[0, 0], [r + 0.05, 0, IRON], [r + 0.05, 0.035, IRON], [r, 0.04, c, SKIN.ROPE], [r, 0.22, c, SKIN.ROPE], [r + 0.05, 0.225, IRON], [r + 0.05, 0.26, IRON], [0, 0.26, IRON]], { sides: 14, stuff: SKIN.IRON });
+  }
+  Q.coil(K, -0.08, top, 0.76, 0.26);
+  Q.lobsterPot(K, 0.95, top, 0.76, 0.85, seed + 2, 'x');
+  // The board on the counter's front: a white fish on blue.
+  K.box(-0.86, 0.26, 1.14, 0.86, 1.02, 1.2, 0x2f5f6e, { stuff: SKIN.WOOD });
+  K.orb([-0.08, 0.64, 1.2], [0.44, 0.2, 0.05], 0xf2e9d0, { rows: 6, sides: 14, stuff: SKIN.WOOD });
+  K.hexa([[0.28, 0.6, 1.19], [0.62, 0.42, 1.19], [0.62, 0.86, 1.19], [0.28, 0.68, 1.19], [0.28, 0.6, 1.23], [0.62, 0.42, 1.23], [0.62, 0.86, 1.23], [0.28, 0.68, 1.23]], 0xf2e9d0, { stuff: SKIN.WOOD });
+  K.orb([-0.34, 0.69, 1.235], [0.035, 0.035, 0.02], 0x22303a, { rows: 4, sides: 8, stuff: SKIN.DARK });
+  Q.lobsterPot(K, 2.0, 0, -0.62, 0.8, seed + 3, 'z');
+  Q.lobsterPot(K, 2.0, 0, 0.3, 0.8, seed + 4, 'z');
+  Q.lobsterPot(K, 2.0, 0.41, -0.16, 0.8, seed + 5, 'z');
+  return Q.weld(pieces(K, G), buildStall(seed, [0x2f6f86, 0xf2ead3], 'bare'));
+}

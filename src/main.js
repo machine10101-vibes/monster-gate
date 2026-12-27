@@ -5606,6 +5606,14 @@ class Game {
     return best;
   }
 
+  /** The person F would speak to from here, or null: nobody in range, or a thing to gather stands nearer. */
+  talkTarget() {
+    const npc = this.nearestTalkNpc();
+    if (!npc) return null;
+    const p = this.player.pos;
+    return !this.gather || this.gather.yieldsTo(Math.hypot(p.x - npc.x, p.z - npc.z)) ? npc : null;
+  }
+
   openWaygate() {
     this.hud.openPanel('waygate', this);
     this.hud.panelId = 'waygate';
@@ -5643,7 +5651,7 @@ class Game {
         return;
       }
     }
-    if (!this.talkNpc && this.gather.interact()) return;
+    if (!this.talkNpc && !(npcNear && this.gather.yieldsTo(nd)) && this.gather.interact()) return;
     if (!this.talkNpc && !npcNear) {
       const body = this.nearestBody(BODY_RANGE);
       if (body) {
@@ -5733,6 +5741,10 @@ class Game {
     }
     if (near.def.service === 'stablemaster' && !script) {
       this.openRidingStable(near);
+      return;
+    }
+    if (near.def.service === 'tackle' && !script) {
+      this.openTackleShop(near);
       return;
     }
     if (near.def.service === 'enchanter' && !script) {
@@ -5988,6 +6000,14 @@ class Game {
     this.refreshMountStock();
   }
 
+  /** The fishing supplies stall at Windward Haven: every tool a fish needs, for gold. */
+  openTackleShop(npc) {
+    if (this.player?.dead) return;
+    this.tackleSeller = { x: npc.x, z: npc.z };
+    this.hud.openPanel('tackleShop', this, { npcName: npc.name });
+    this.audio.select?.();
+  }
+
   /**
    * How many of each token warhorse the stable can still sell, asked of the server for the panel (signed-in email
    * accounts only: nobody else can pay in crypto). The panel repaints when the answer comes.
@@ -6204,6 +6224,8 @@ class Game {
     this.hud.setMountButton?.(!!this.progress?.activeMount || !!this.progress?.mounts?.owned?.length, !!P.mountKind);
     const sm = this.stableMaster;
     if (sm && this.hud.panelOpen && this.hud.panelId === 'ridingStable' && Number.isFinite(sm.x) && Math.hypot(P.pos.x - sm.x, P.pos.z - sm.z) > 5) this.hud.closePanel();
+    const ts = this.tackleSeller;
+    if (ts && this.hud.panelOpen && this.hud.panelId === 'tackleShop' && Math.hypot(P.pos.x - ts.x, P.pos.z - ts.z) > 5) this.hud.closePanel();
     const kind = this.progress?.activeMount;
     if (kind && !horseReady(kind) && this.horseWarm !== kind) {
       this.horseWarm = kind;

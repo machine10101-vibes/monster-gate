@@ -1,0 +1,10 @@
+PASS  the keeper's plate says what F does "Marlo Finch\nFishing Supplies\nF · buy fishing tools"
+PASS  F opens Fishing Supplies with every tool [["fishnet","Buy 15g",false],["fishrod","Buy 30g",false],["ocean_reel","Buy 250g",false],["large_reel","Buy 300g",false],["lobster_pot","Buy 400g",false],["crab_pot","Buy 550g",false],["large_net","Buy 700g",false]]
+PASS  two bought: gold and tools agree here and in World 1 {"gold":300,"rows":["fishnet:Buy 15g","fishrod:Buy 30g","ocean_reel:Buy 250g","large_reel:Owned off","lobster_pot:Owned off","crab_pot:Buy 550g off","large_net:Buy 700g off"],"world":300,"tools":{"lobster_pot":true,"large_reel":true}}
+PASS  they are in the Tools tab ["tome","lobster_pot","large_reel"]
+PASS  Captain Mera books a charter 
+PASS  aboard, 75 gold poorer {"x":1477,"z":-715,"realm":"cave","den":true,"gold":925,"voyage":null,"panel":null,"dialog":"Captain MeraCaptain Mera can take you to the Windward fishing grounds for 75 gold. The return trip is free. Book a place?Tap or press F to continue","talk":null}
+PASS  the Tome carries a hunter off the boat, in World 1 too {"s":{"x":72,"z":73,"realm":"over","den":true,"gold":925,"voyage":null,"panel":null,"dialog":"Captain MeraCaptain Mera can take you to the Windward fishing grounds for 75 gold. The return trip is free. Book a place?Tap or press F to continue","talk":null},"world":[72,73,"3"]}
+PASS  no page errors []
+all passed
+exit 0

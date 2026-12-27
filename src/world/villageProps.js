@@ -539,8 +539,8 @@ export function buildStall(seed, awning = [0xc8402f, 0xf2ead3], goods = 'apple')
       for (let k = 0; k < 9; k++) K.chunk([((k % 3) - 1) * 0.17, 0.09 + (k % 2) * 0.03, (Math.floor(k / 3) - 1) * 0.16], [0.09, 0.07, 0.08], [0x6e7680, 0x8a5f42, 0x7a828a][k % 3], { n: 7, seed: k, stuff: SKIN.STONE });
     });
     tray(1.38, 0.55, [0xc9a24a, 0xd8dee6]);
-  } else {
-    // Fish on ice.
+  } else if (goods !== 'bare') {
+    // Fish on ice. ('bare': the counter is left clear for the caller's own goods.)
     tray(0, 3.1, [], (a, b) => {
       for (let k = 0; k < 34; k++) K.chunk([(hash3(k, 1, seed, 679) - 0.5) * (a * 2 - 0.16), 0.08, (hash3(k, 2, seed, 679) - 0.5) * (b * 2 - 0.14)], [0.1, 0.06, 0.08], [0xd8ecf6, 0xc4e0f0, 0xeaf6fc][k % 3], { n: 6, seed: k, stuff: SKIN.ICE });
       for (let k = 0; k < 7; k++) {
@@ -556,7 +556,7 @@ export function buildStall(seed, awning = [0xc8402f, 0xf2ead3], goods = 'apple')
   }
   // A hanging board of chalked prices, a scale's worth of clutter behind.
   K.in([X - 0.1, 0, -0.62], 0.4, () => barrel(K, { r: 0.24, h: 0.6 }));
-  K.in([-X + 0.2, 0, -0.55], 0, () => sack(K, { r: 0.24, h: 0.52, open: APPLE[seed % 4], seed }));
+  if (goods !== 'bare') K.in([-X + 0.2, 0, -0.55], 0, () => sack(K, { r: 0.24, h: 0.52, open: APPLE[seed % 4], seed }));
   K.in([0, 2.36, 1.14], 0, () => {
     K.boards([-0.32, -0.36, 0], [0.64, 0, 0], [0, 0.3, 0], 2, 0.03, 0x4a3524);
     for (const s of [-1, 1]) K.line([[s * 0.24, -0.06, -0.015], [s * 0.24, 0.16, -0.05]], 0.012, ROPE_C, { sides: 4 });
