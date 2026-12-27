@@ -46,7 +46,6 @@ export function createGroupFinder(hooks) {
   const locks = new Map();
   let seq = 0;
   let steppedAt = -Infinity;
-  let board = '';
 
   const keyOf = (session) => session?.userId || session?.id || '';
   const ticketOf = (id) => onTicket.get(id) || null;
@@ -132,7 +131,7 @@ export function createGroupFinder(hooks) {
   /** What about a waiting hunter's state is worth telling them again for: everything but the clocks. */
   const seenOf = ({ waited, quick_in: q, fill_in: f, ...rest }) => JSON.stringify([rest, q == null ? null : now() + q, f == null ? null : f > 0 && now() + f]);
 
-  /** The board: who waits where, how many hunt there already, and whether the boss is up. */
+  /** The board: who waits where, and how many hunt there already. */
   function boardOf() {
     const line = waiting();
     const all = hooks.everyone?.() || [];
@@ -141,19 +140,24 @@ export function createGroupFinder(hooks) {
       hunters: members.length,
       // A hunter who offers more than one role is counted under each.
       roles: Object.fromEntries(FINDER_ROLES.map((r) => [r, members.filter((m) => m.roles.includes(r)).length])),
-      rows: FINDER_INSTANCES.map((i) => {
-        const boss = bossOf(i);
-        return [i.id, idsOf(line.filter((t) => t.instances.includes(i.id))).length, all.filter((s) => inside(s, i)).length, boss ? (boss.up ? 1 : 0) : -1, boss && !boss.up ? boss.backAt || 0 : 0];
-      }),
+      rows: FINDER_INSTANCES.map((i) => [i.id, idsOf(line.filter((t) => t.instances.includes(i.id))).length, all.filter((s) => inside(s, i)).length]),
     };
   }
-  function showBoard(sessions) {
+  /** The board for each of these hunters, with whether the bosses are up for them (each party has its own). `news`: only where something has changed. */
+  function showBoard(sessions, news = false) {
     const at = now();
     const { rows, ...rest } = boardOf();
-    // The time a boss is back is told as how long that is, since a screen's clock is its own.
-    const data = { ...rest, rows: rows.map(([id, w, n, up, backAt]) => [id, w, n, up, backAt ? Math.max(0, backAt - at) : 0]) };
-    for (const session of sessions) send(session, 'finder_board', data);
-    return JSON.stringify([rest, rows]);
+    for (const session of sessions) {
+      const own = rows.map((row) => {
+        const boss = bossOf(finderInstance(row[0]), session);
+        return [...row, boss ? (boss.up ? 1 : 0) : -1, boss && !boss.up ? boss.backAt || 0 : 0];
+      });
+      const key = JSON.stringify([rest, own]);
+      if (news && session.finderBoard === key) continue;
+      session.finderBoard = key;
+      // The time a boss is back is told as how long that is, since a screen's clock is its own.
+      send(session, 'finder_board', { ...rest, rows: own.map(([id, w, n, up, backAt]) => [id, w, n, up, backAt ? Math.max(0, backAt - at) : 0]) });
+    }
   }
   function watch(session, on) {
     session.finderWatch = on === true;
@@ -294,9 +298,14 @@ export function createGroupFinder(hooks) {
 
   /* ---------- groups ---------- */
 
-  /** Instances whose boss is up first, and by chance among those, so no one den is given every group. */
+  /** By chance, so no one den is given every group; last those whose boss is down for everybody who waits for it. */
   function order(ids) {
-    const rank = new Map(ids.map((id) => [id, (bossOf(finderInstance(id))?.up === false ? 1 : 0) + random() * 0.5]));
+    const line = waiting();
+    const spent = (id) => {
+      const them = idsOf(line.filter((t) => t.instances.includes(id))).map(live).filter(Boolean);
+      return them.length > 0 && them.every((s) => bossOf(finderInstance(id), s)?.up === false);
+    };
+    const rank = new Map(ids.map((id) => [id, (spent(id) ? 1 : 0) + random() * 0.5]));
     return [...ids].sort((a, b) => rank.get(a) - rank.get(b));
   }
 
@@ -440,7 +449,7 @@ export function createGroupFinder(hooks) {
     const within = reach(levelOf(session));
     const own = { members: [session, ...mates].map((s) => ({ id: s.id, roles: rolesFor(s.classId) })) };
     const rest = own.members.slice(1);
-    const rank = (id) => (bossOf(finderInstance(id))?.up === false ? 0 : 1000) + within.get(id);
+    const rank = (id) => (bossOf(finderInstance(id), session)?.up === false ? 0 : 1000) + within.get(id);
     const open = [...at].filter(([id, members]) => within.has(id) && members.length + own.members.length <= FINDER_SIZE && !apart(own, { members }))
       .map(([id, members]) => ({ id, members, roles: own.members[0].roles.filter((r) => !full || seatsAll([...members, { id: session.id, roles: [r] }, ...rest])) }))
       .filter((o) => o.roles.length)
@@ -527,10 +536,7 @@ export function createGroupFinder(hooks) {
     callOut();
     if (tickets.size) refresh();
     const watchers = (hooks.everyone?.() || []).filter((s) => s.finderWatch);
-    if (watchers.length) {
-      const { rows, ...rest } = boardOf();
-      if (JSON.stringify([rest, rows]) !== board) board = showBoard(watchers);
-    }
+    if (watchers.length) showBoard(watchers, true);
   }
 
   return {

@@ -48,7 +48,7 @@ test('what a group fells stays down while it is on its way, and comes back once 
   } finally { await w.srv.close(); }
 });
 
-test('with other hunters in there the instance is as it always is', async () => {
+test('hunters who walk in alone have it to themselves, and are nothing to the group in there', async () => {
   const w = await start(['ann', 'bea']);
   const [ann, bea] = w.all;
   try {
@@ -59,9 +59,11 @@ test('with other hunters in there the instance is as it always is', async () => 
     bea.send('move', { x, y: 0, z, yaw: 0, move: 0, zone: 'cave' });
     await until(() => run.lookedAt && bea.session().zone === 'cave');
     await pass(w, 1500);
-    await until(() => run.alone === false);
-    await pass(w, (foe.respawn || 30) * 1000 + 31_000);
-    await until(() => !foe.dead);
+    assert.equal(run.alone, true);
+    const own = w.srv.world.dens.of(bea.id);
+    assert.ok(own && own !== run.den && own.monsters.every((m) => !m.dead));
+    await pass(w, (foe.respawn || 30) * 1000 + 5000);
+    assert.ok(foe.dead, 'the way of the group stays clear');
   } finally { await w.srv.close(); }
 });
 

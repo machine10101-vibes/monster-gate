@@ -74,7 +74,7 @@ export function createDenChampions(hooks) {
     const c = makeChampion(CHAMPIONS.find((x) => x.id === id), measure, 'even', HEARTY[role]);
     const item = hooks.itemOf(c);
     const arm = weaponWay(item);
-    Object.assign(c, { role, zone: 'cave', runId: run.id });
+    Object.assign(c, { role, zone: 'cave', runId: run.id, denCopy: run.den?.id || null });
     c.mind = {
       item, arm, might: mightOf(role, item, arm, statOf(c, 'strength'), measure), ranged: item.kind === 'ranged', pace: RUN * agilitySpeed(statOf(c, 'agility')), state: 'idle', since: now(), span: 0, combo: 0, swings: 0, casts: 0, vx: 0, vz: 0,
       foe: null, blow: null, strikeAt: 0, castAt: now() + 2500, healAt: 0, way: null, wayAt: -Infinity, wayTo: null, lostAt: 0, flee: null, fleeAt: 0, rolledAt: -Infinity, flight: null, hurtAt: -Infinity, side: random() < 0.5 ? 1 : -1, upAt: 0,

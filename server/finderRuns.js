@@ -80,14 +80,17 @@ export function createFinderRuns(hooks) {
   function begin({ instance, sessions, roles, champions: places = [], partyId = null, made = false, fill = places.length > 0, wanted = [] }) {
     for (const s of sessions) leave(s, true);
     const spot = finderInstance(instance);
-    const mine = monsters().filter((m) => spot.instance.contains(m.homeX ?? m.x, m.homeZ ?? m.z) && !m.passive);
+    // They have the instance to themselves (server/denCopies.js).
+    const den = hooks.reserve?.(instance, sessions) || null;
+    const mine = (den ? den.monsters : monsters().filter((m) => spot.instance.contains(m.homeX ?? m.x, m.homeZ ?? m.z))).filter((m) => !m.passive);
     const run = {
-      id: `fr_${(++seq).toString(36)}`, place: instance, at: now(), endedAt: null, gate: { x: spot.x, z: spot.z }, partyId, made, fill, wanted, monsters: mine, goal: goalOf(spot, mine), felled: 0, down: new Set(), passed: new Map(),
+      id: `fr_${(++seq).toString(36)}`, place: instance, at: now(), endedAt: null, gate: { x: spot.x, z: spot.z }, partyId, made, fill, wanted, den, monsters: mine, goal: goalOf(spot, mine), felled: 0, down: new Set(), passed: new Map(),
       people: [], champions: [], roles: new Map(), stats: new Map(), orders: 'follow', toldAt: 0, told: new Map(),
       foes: [], hunters: [], standing: [], focus: new Map(), anchor: null, leader: null, next: null, nextAt: 0, entered: false,
       camp: { x: spot.x, z: spot.z }, target: null, marked: null, alone: false, stirredAt: 0, helping: new Map(), rests: new Map(), weak: null,
       own: 0, outs: new Map(), barred: new Set(), top: Math.max(0, ...sessions.map(hooks.levelOf)), onward: null,
     };
+    if (den) den.run = run;
     const wards = DEN_WARDS[instance] || [];
     run.shutWards = [];
     run.wards = wards;
@@ -185,6 +188,7 @@ export function createFinderRuns(hooks) {
     if (silent) for (const p of run.people) { run.roles.delete(p.id); byId.delete(p.id); }
     else for (const p of [...run.people]) part(run, p);
     for (const c of [...run.champions]) dismiss(run, c);
+    if (run.den) hooks.release?.(run.den, run);
     runs.delete(run.id);
   }
 
@@ -375,16 +379,13 @@ export function createFinderRuns(hooks) {
 
   /* ---------- going on together ---------- */
 
-  const bossUp = (id) => {
-    const at = finderInstance(id);
-    const of = monsters().filter((m) => m.type === at.boss && at.instance.contains(m.homeX ?? m.x, m.homeZ ?? m.z));
-    return of.length !== 1 || alive(of[0]);
-  };
+  /** Whether the boss there is up for these hunters: each party has its own. */
+  const bossUp = (run, id) => hooks.outlook?.(finderInstance(id), present(run))?.up !== false;
   /** Where a group could go next: what they queued for and what suits the lowest of them, bosses that are up first, and the hardest of those. */
   function ahead(run) {
     const low = Math.min(...present(run).map(hooks.levelOf), 99);
     return ladder(low).filter((i) => i.suits && i.id !== run.place)
-      .map((i) => ({ id: i.id, rank: (bossUp(i.id) ? 1000 : 0) + (run.wanted.includes(i.id) ? 500 : 0) + (i.level <= low + 3 ? 200 + i.level : 100 - i.level) }))
+      .map((i) => ({ id: i.id, rank: (bossUp(run, i.id) ? 1000 : 0) + (run.wanted.includes(i.id) ? 500 : 0) + (i.level <= low + 3 ? 200 + i.level : 100 - i.level) }))
       .sort((a, b) => b.rank - a.rank).slice(0, ONWARD).map((i) => i.id);
   }
   /** Those who could be asked: not whoever is down, in the Colosseum, or in line for another group already. */
@@ -458,7 +459,7 @@ export function createFinderRuns(hooks) {
     // Nobody of any other group is in there, and somebody of this one has stirred there lately.
     if (t >= (run.lookedAt || 0)) {
       run.lookedAt = t + 1000;
-      const within = hooks.everyone().filter((s) => !s.gone && s.zone === 'cave' && inside(run, s));
+      const within = hooks.everyone().filter((s) => !s.gone && s.zone === 'cave' && inside(run, s) && (!run.den || (s.denCopy || null) === run.den.id));
       for (const s of within) if (runOf(s.id) === run) run.stirredAt = Math.max(run.stirredAt, s.lastInput ?? t);
       run.alone = t - run.stirredAt < HOLD_IDLE_MS && within.every((s) => runOf(s.id) === run);
     }

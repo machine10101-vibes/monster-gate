@@ -62,7 +62,7 @@ test('without roles a monster goes for the nearest; with them, for whoever gave 
 
 /* ---------- on World 1 ---------- */
 
-test('one hunter signs up and has a group: three champions, seen by everybody, with a tank to lead on', async () => {
+test('one hunter signs up and has a group: three champions, seen by nobody else, with a tank to lead on', async () => {
   const w = await start(['ann', 'cal']);
   const { srv, all: [ann, bob] } = w;
   try {
@@ -80,15 +80,16 @@ test('one hunter signs up and has a group: three champions, seen by everybody, w
     assert.equal(ann.enter.group.filter((g) => g.champion).length, 3);
     assert.equal(ann.run.orders, 'lead');
     await w.arrive(ann);
-    // Somebody who only happens to be there sees them as well.
+    // Somebody who walks in alone has the instance to themselves, and sees nobody.
     bob.enter = ann.enter;
     await w.arrive(bob);
     const ids = ann.run.members.filter((m) => m.champion).map((m) => m.id);
-    await until(() => [ann, bob].every((h) => ids.every((id) => h.seen.get(id))));
-    for (const id of ids) assert.equal(ann.seen.get(id).name, bob.seen.get(id).name);
+    await until(() => ids.every((id) => ann.seen.get(id)));
+    assert.notEqual(ann.session().denCopy, bob.session().denCopy);
+    assert.ok(!ids.some((id) => bob.seen.has(id)));
     assert.equal(srv.world.runs.runOf(bob.id), null);
     ann.send('finder_leave');
-    await until(() => ann.over && ids.every((id) => !ann.seen.has(id) && !bob.seen.has(id)));
+    await until(() => ann.over && ids.every((id) => !ann.seen.has(id)));
     assert.equal(srv.world.runs.runs.size, 0);
     assert.deepEqual([...ann.errors, ...bob.errors], []);
   } finally { await srv.close(); }

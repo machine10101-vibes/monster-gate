@@ -358,6 +358,8 @@ export function activityPlace(entity) {
   if (zone === 'rift') return `rift:${entity.riftRunId || ''}`;
   if (zone.startsWith('colosseum')) return zone;
   if (zone === 'cave') {
+    // Each party's own copy of an instance is a place of its own.
+    if (entity.denCopy) return `copy:${entity.denCopy}`;
     const x = entity.x;
     const z = entity.z;
     if (inFishingCharter(x, z)) return 'charter';

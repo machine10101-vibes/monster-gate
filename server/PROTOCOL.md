@@ -327,6 +327,20 @@ AOI patch. Nearby hunters (≤ 32 units) are considered at 15 Hz; the outer ring
 
 `t` echoes the ping; `world_ms` is the world clock when the server answered (the client halves out the round trip).
 
+### den_copy
+
+```json
+{ "v": 1, "type": "den_copy", "instance": "ice", "party": false }
+```
+
+Every instance (src/data/instances.js) is there once for each party, and once for each hunter who has none; a group of the
+Group Finder counts as a party. Sent on coming into one, after the snapshot. `party`: whether the hunter shares it with a
+party. `why`: `joined` when they were inside already and have been put with their party, `parted` when they have left it
+and go on in a copy of their own, as the shared one stood. A snapshot comes first in both cases. Monsters and rocks of a
+second copy have ids of their own, the usual one with a mark behind it (`yetiking_0@d7`); clients send those back as they
+got them, and never see anything of another copy: no hunters, monsters, dropped items, fires or chat of the place. A copy
+is kept while anything in it is still to come back, and three minutes after the last hunter left at the least.
+
 ### ceiling_spikes
 
 ```json
@@ -505,7 +519,7 @@ Shared XP and loot (`loot_roll` / `loot_result`, 8% bonus per extra member in-zo
 | Server → client | |
 | --- | --- |
 | `finder_state` | All there is to know, each time and on joining: `status` (`idle`, `roles`, `queued`, `ready`), `roles`, `instances`, `full`, `party[]`; `lock_ms` when idle; `check_id`, `expires_in` for roles; `waited`, `paused`, `told` (how many hunters were sent a call for them), `best`, `quick_in` when queued; `proposal_id`, `instance`, `role`, `slots[]`, `expires_in` when ready. May carry a `notice`. Times are durations in ms. Hunters outside the party are not named in `slots`. |
-| `finder_board` | `hunters`, `roles{}`, `rows[]` of `[instance, waiting, inside, boss (1 up, 0 down, -1 none), back in ms]`. |
+| `finder_board` | `hunters`, `roles{}`, `rows[]` of `[instance, waiting, inside, boss (1 up, 0 down, -1 none), back in ms]`. The boss is the one this hunter would find: each party has its own (`den_copy`). |
 | `finder_enter` | `instance`, `name`, `role`, `x`, `z`, `there` (already inside: stay), `group[]`. The hunters are one party by now, and each game puts its own hunter at `x`, `z`. |
 | `finder_call` | Others are looking for a group this hunter could join: `call_id`, `instances[]` (the first is the one to name), `full`, `waiting`, `needed`, `roles[]` they could take, `party` (the hunter leads one, which would come too). Answered with an ordinary `finder_queue`. With `over: true`, the one of that `call_id` has gone or is full. |
 

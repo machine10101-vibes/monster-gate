@@ -128,7 +128,7 @@ test('a party of two queues through World 1: the role check, the wait, and a thi
   } finally { await srv.close(); }
 });
 
-test('the board follows the boss of a den as it falls and rises, and the hunters who wait', async () => {
+test('the board follows the hunters who wait, and the boss of a den as it falls and rises for whoever fought it', async () => {
   const { srv, all: [ann, bea], skip } = await start(['ann', 'bea']);
   try {
     ann.send('finder_watch', { on: true });
@@ -136,11 +136,17 @@ test('the board follows the boss of a den as it falls and rises, and the hunters
     const row = (id) => ann.board.rows.find((r) => r[0] === id);
     assert.deepEqual(row('budge'), ['budge', 0, 0, 1, 0]);
     assert.equal(row('sewers')[3], -1, 'no single monster rules the sewers');
-    const boss = srv.world.monsters.find((m) => m.type === 'giantbudgedragon' && finderInstance('budge').instance.contains(m.homeX, m.homeZ));
+    const { x, z } = finderInstance('budge');
+    ann.send('move', { x, y: 0, z, yaw: 0, move: 0, zone: 'cave' });
+    await until(() => srv.world.dens.of(ann.id));
+    const boss = srv.world.dens.of(ann.id).monsters.find((m) => m.type === 'giantbudgedragon');
     Object.assign(boss, { dead: true, hp: 0, respawnAt: Date.now() + 60_000 });
     bea.send('finder_queue', { roles: ['dps'], instances: ['budge'] });
     await until(() => row('budge')[1] === 1 && row('budge')[3] === 0);
     assert.ok(row('budge')[4] > 50_000 && row('budge')[4] <= 60_000);
+    bea.send('finder_watch', { on: true });
+    await until(() => bea.board);
+    assert.equal(bea.board.rows.find((r) => r[0] === 'budge')[3], 1, 'nobody has fought it where Bea would go');
     skip(61_000);
     await until(() => row('budge')[3] === 1);
   } finally { await srv.close(); }
