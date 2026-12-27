@@ -382,7 +382,7 @@ export function createGroupFinder(hooks) {
     for (const t of offer.tickets) take(t);
     const { id, name, x, z } = finderInstance(offer.instance);
     if (offer.join) runs.join(offer.join, sessions, offer.roles);
-    else runs?.begin({ instance: id, sessions, roles: offer.roles, champions: offer.champions, partyId: partyOf(ids[0])?.id || null, made: offer.tickets.length > 1 });
+    else runs?.begin({ instance: id, sessions, roles: offer.roles, champions: offer.champions, partyId: partyOf(ids[0])?.id || null, made: offer.tickets.length > 1, fill: offer.tickets.some((t) => t.fill), wanted: [...new Set(offer.tickets.flatMap((t) => t.instances))] });
     const group = [
       ...[...going, ...sessions].map((o) => ({ id: o.id, name: o.name, role: offer.roles[o.id], cls: o.classId || null })),
       ...offer.champions.map((c) => ({ name: c.name, role: c.role, cls: c.cls, champion: true })),
@@ -534,7 +534,7 @@ export function createGroupFinder(hooks) {
   }
 
   return {
-    enqueue, role, confirm, cancel, watch, tick, stateOf, tickets, proposals, locks,
+    enqueue, role, confirm, cancel, watch, tick, stateOf, ticketOf, tickets, proposals, locks,
     /** A hunter has come into the world: their screen starts from what World 1 knows. */
     resume: (session) => {
       runs?.resume(session);
@@ -548,6 +548,8 @@ export function createGroupFinder(hooks) {
       else if (msg.type === 'finder_cancel') cancel(session);
       else if (msg.type === 'finder_watch') watch(session, msg.on);
       else if (msg.type === 'finder_calls') session.finderMute = msg.on === false;
+      else if (msg.type === 'finder_about') void hooks.board?.about(session, String(msg.instance || ''));
+      else if (msg.type === 'finder_records') void hooks.board?.records(session);
       else if (runs) runs.handle(session, msg);
     },
   };

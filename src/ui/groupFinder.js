@@ -3,6 +3,7 @@ import { questById } from '../data/quests.js';
 import { CALL_SHOWN_MS } from '../systems/groupFinder.js';
 import { className, clock, el, esc, mmss, put, text } from './coliseumBits.js';
 import { button, icon, plural } from './finderBits.js';
+import { guidePage, recordLine, recordsPage } from './finderGuide.js';
 import { mountRun, runPanel } from './finderRun.js';
 import { paintMonsterPortrait } from './hunterPortrait.js';
 
@@ -159,12 +160,16 @@ export function mountFinder(game) {
   list.setAttribute('role', 'group');
   list.setAttribute('aria-label', 'Instances');
   const rows = ladder(finder.level).map((inst) => {
-    const row = button('gf-row', `<i class="gf-face"></i><span class="gf-what"><b>${esc(inst.name)}</b><small><em></em><span data-boss></span><span class="gf-quest" hidden>For your quest</span></small></span><span class="gf-busy" data-busy></span><i class="gf-tick"></i>`, () => {
+    const row = button('gf-row', `<i class="gf-face"></i><span class="gf-what"><b>${esc(inst.name)}</b><small><em></em><span data-boss></span><span class="gf-quest" hidden>For your quest</span><span class="gf-mark" data-mark></span></small></span><span class="gf-busy" data-busy></span><i class="gf-tick"></i>`, () => {
       const has = finder.chosen().instances;
       finder.choose({ instances: has.includes(inst.id) ? has.filter((id) => id !== inst.id) : [...has, inst.id] });
     });
     paintMonsterPortrait(row.querySelector('.gf-face'), inst.boss);
-    return { ...inst, row, words: `${inst.name} ${inst.land} ${inst.boss}`.toLowerCase() };
+    const cell = el('gf-cell');
+    const guide = button('gf-info', 'Guide', () => open(pages.guide, inst.id));
+    guide.setAttribute('aria-label', `Guide to ${inst.name}`);
+    cell.append(row, guide);
+    return { ...inst, row, cell, guide, words: `${inst.name} ${inst.land} ${inst.boss}`.toLowerCase() };
   });
   /** The levels as they are now, the easiest first: the guild master may set another while this is open. */
   let told = '';
@@ -182,7 +187,7 @@ export function mountFinder(game) {
       em.textContent = `Level ${level}+`;
       em.classList.toggle('hard', !suits);
       em.title = `For hunters of level ${level} and up${suits ? '' : ', well above yours'}`;
-      list.append(r.row);
+      list.append(r.cell);
     });
   }
   const none = el('mg-social-empty', 'No instance matches that.', 'p');
@@ -196,12 +201,29 @@ export function mountFinder(game) {
   hears.querySelector('input').addEventListener('change', (e) => finder.hear(e.target.checked));
   form.append(party, el('mg-social-h', 'Your role'), roles.row, hint, el('mg-social-h', 'Your group'), kinds, kindLine, el('mg-social-h', 'Instances'), tools, el('gf-bar'), list, none, hears, foot);
   const tally = el('gf-tally', '', 'span');
-  form.querySelector('.gf-bar').append(tally, every);
+  const board = button('gf-link', 'Most cleared', () => open(pages.records));
+  form.querySelector('.gf-bar').append(tally, board, every);
+  /* the pages that take the place of the choices: an instance, and who has cleared the most */
+  let page = null;
+  let from = 0;
+  const scroller = () => { let n = root.parentElement; while (n && !(n.scrollHeight > n.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(n).overflowY))) n = n.parentElement; return n; };
+  function open(next, id) {
+    const box = scroller();
+    if (next && !page) from = box?.scrollTop || 0;
+    const was = page;
+    page = next;
+    next?.show(id);
+    paint();
+    if (box) box.scrollTop = next ? 0 : from;
+    if (next) next.root.querySelector('h3').focus({ preventScroll: true });
+    else if (was === pages.guide) rows.find((r) => r.id === was.id)?.guide.focus({ preventScroll: true });
+  }
+  const pages = { guide: guidePage(finder, () => open(null)), records: recordsPage(finder, () => open(null)) };
   const closed = el('mg-social-note', 'The Group Finder is not open on this server yet. It comes with the next update of World 1.', 'p');
-  root.append(closed, notice, group.root, now, form);
+  root.append(closed, notice, group.root, now, pages.guide.root, pages.records.root, form);
 
   function paint() {
-    const { state, board } = finder;
+    const { state, board: live } = finder;
     const t = clock();
     closed.hidden = finder.available;
     const idle = state.status === 'idle';
@@ -210,7 +232,14 @@ export function mountFinder(game) {
     group.root.hidden = !finder.available || !run || !idle;
     if (!group.root.hidden) group.paint(run, t);
     now.hidden = !finder.available || idle;
-    form.hidden = !finder.available || !idle || (!!run && !run.done);
+    const choosing = finder.available && idle && !(run && !run.done);
+    // Queued, or in a group: there is nothing left to choose, and whoever comes back finds the list.
+    if (!choosing) page = null;
+    form.hidden = !choosing || !!page;
+    for (const p of Object.values(pages)) p.root.hidden = p !== page;
+    page?.paint();
+    if (page) group.root.hidden = true;
+    board.hidden = !finder.keeps;
     notice.hidden = !finder.available || !finder.notice || t - finder.notice.at > 20_000;
     if (!notice.hidden) {
       text(notice, finder.notice.text);
@@ -270,20 +299,22 @@ export function mountFinder(game) {
     none.hidden = seen.size > 0;
     for (const r of rows) {
       const on = pick.instances.includes(r.id);
-      r.row.hidden = !seen.has(r);
+      r.cell.hidden = !seen.has(r);
+      r.guide.hidden = !finder.keeps;
+      text(r.row.querySelector('[data-mark]'), recordLine(finder.groups.dens[r.id], true));
       r.row.classList.toggle('on', on);
       r.row.setAttribute('aria-pressed', String(on));
-      const live = board?.rows.get(r.id);
-      const back = live?.backAt ? live.backAt - t : 0;
+      const there = live?.rows.get(r.id);
+      const back = there?.backAt ? there.backAt - t : 0;
       const boss = r.row.querySelector('[data-boss]');
-      text(boss, !live || live.boss === null ? '' : live.boss || back <= 0 ? 'Boss is up' : `Boss back in ${mmss(back)}`);
-      boss.className = live?.boss ? 'up' : '';
-      put(r.row.querySelector('[data-busy]'), [live?.waiting ? `<b>${live.waiting} waiting</b>` : '', live?.inside ? `<small>${live.inside} inside</small>` : ''].join(''));
+      text(boss, !there || there.boss === null ? '' : there.boss || back <= 0 ? 'Boss is up' : `Boss back in ${mmss(back)}`);
+      boss.className = there?.boss ? 'up' : '';
+      put(r.row.querySelector('[data-busy]'), [there?.waiting ? `<b>${there.waiting} waiting</b>` : '', there?.inside ? `<small>${there.inside} inside</small>` : ''].join(''));
     }
     const all = seen.size > 0 && [...seen].every((r) => pick.instances.includes(r.id));
     text(every, all ? 'Clear these' : 'Choose all of these');
     every.hidden = !seen.size;
-    text(tally, board ? (board.hunters ? `${plural(board.hunters, 'hunter')} in the queue` : 'Nobody in the queue yet') : '');
+    text(tally, live ? (live.hunters ? `${plural(live.hunters, 'hunter')} in the queue` : 'Nobody in the queue yet') : '');
     const lock = Math.ceil((state.lockUntil - t) / 1000);
     const n = pick.instances.length;
     text(count, lock > 0 ? `You can queue again in ${lock} s` : finder.follows ? 'Only the party leader can queue' : n ? `${pick.roles.map((r) => FINDER_ROLE_LABEL[r]).join(' or ')} · ${plural(n, 'instance')}` : 'Choose at least one instance');

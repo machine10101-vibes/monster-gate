@@ -1,3 +1,4 @@
+import { normalizeGroups } from '../data/finderRecord.js';
 import { FINDER_ROLE_LABEL, cleanInstances, cleanRoles, finderInstance, firstRole, ladder } from '../data/groupFinder.js';
 import { enterCave, restoreOverworld } from '../world/cave.js';
 
@@ -29,6 +30,11 @@ export class GroupFinder {
     /** Whether the World 1 this hunter is in has a Group Finder at all, and whether it has champions to fill groups with. */
     this.available = false;
     this.champions = false;
+    /** Whether it keeps what hunters clear, tells of an instance, and lets a group go on together (server/finderBoard.js). */
+    this.keeps = false;
+    /** What this hunter has cleared with groups (src/data/finderRecord.js); the instance last asked about, and the board, as World 1 told them. */
+    this.groups = normalizeGroups(null);
+    this.about = this.records = null;
     /** The group this hunter is in an instance with, as World 1 last told it (server/finderRuns.js), or null. */
     this.run = null;
     /** What everybody did, once the work is done, until the hunter has read it. */
@@ -99,6 +105,15 @@ export class GroupFinder {
   leaveRun() { return this.send('finder_leave'); }
   order(orders) { return this.send('finder_orders', { orders }); }
   goBack() { return this.send('finder_return'); }
+  /** Where the hunter wants to go on to with the group; a hunter the group should do without; champions for the empty places. */
+  goOn(id) { return this.send('finder_next', { instance: id }); }
+  sendOut(id) { return this.send('finder_out', { id }); }
+  callChampions() { return this.send('finder_champions'); }
+  askAbout(id) {
+    if (this.about?.instance !== id) this.about = null;
+    return this.keeps && this.send('finder_about', { instance: id });
+  }
+  askRecords() { return this.keeps && this.send('finder_records'); }
   /** A hunter who fell in the instance their group is still in stands up again inside its gate, not in the village: that instance, or null. */
   get wakesAt() {
     const place = this.run && !this.run.done && finderInstance(this.run.instance);
@@ -171,6 +186,9 @@ export class GroupFinder {
   onWelcome(msg) {
     this.available = msg.group_finder === true && !msg.you?.guest;
     this.champions = this.available && msg.finder_runs === true;
+    this.keeps = this.available && msg.finder_records === true;
+    this.groups = normalizeGroups(msg.you?.finder_groups);
+    this.about = this.records = null;
     this.run = null;
     this.state = { status: 'idle' };
     this.call = null;
@@ -198,6 +216,10 @@ export class GroupFinder {
     } else if (msg.type === 'finder_call') this.onCall(msg);
     else if (msg.type === 'finder_enter') this.enter(msg);
     else if (msg.type === 'finder_run') this.onRun(msg);
+    else if (msg.type === 'finder_about' || msg.type === 'finder_records') {
+      this[msg.type.slice(7)] = msg;
+      this.changed();
+    }
     else return false;
     return true;
   }
@@ -230,14 +252,29 @@ export class GroupFinder {
     if (msg.notice) this.game?.hud?.toast?.(msg.notice, 3000);
     if (msg.over) this.run = null;
     else {
-      this.run = { ...msg, startedAt: t - (msg.elapsed || 0), bossAt: msg.boss_in == null ? 0 : t + msg.boss_in };
+      this.run = { ...msg, startedAt: t - (msg.elapsed || 0), bossAt: msg.boss_in == null ? 0 : t + msg.boss_in, onwardAt: msg.onward_in == null ? 0 : t + msg.onward_in };
       if (was?.run_id !== msg.run_id) this.report = null;
+      else this.hearVotes(was, msg);
       if (msg.done && (was?.run_id !== msg.run_id || !was.done)) {
-        this.report = { run_id: msg.run_id, instance: msg.instance, took: msg.took, sheet: msg.sheet || [], felled: msg.felled, at: t };
+        this.report = { run_id: msg.run_id, instance: msg.instance, took: msg.took, sheet: msg.sheet || [], felled: msg.felled, mark: msg.mark || null, at: t };
+        this.credit(msg);
         this.game?.audio?.quest?.();
       } else if (msg.done && this.report?.run_id === msg.run_id) this.report.sheet = msg.sheet || [];
     }
     this.changed();
+  }
+  /** What World 1 has just put on this hunter's record. */
+  credit({ instance, mark }) {
+    if (!mark) return;
+    const [, best = 0, fair = 0] = this.groups.dens[instance] || [];
+    this.groups = normalizeGroups({ n: this.groups.n + 1, dens: { ...this.groups.dens, [instance]: [mark.n, best && mark.ms ? Math.min(best, mark.ms) : best || mark.ms, fair] } });
+  }
+  /** Somebody wants to do without one of the group: the others are asked, and the one it is about is not told. */
+  hearVotes(was, msg) {
+    for (const m of msg.members) {
+      const before = was.members.find((o) => o.id === m.id)?.out || 0;
+      if (!m.you && (m.out || 0) > before && !m.out_you) this.game?.hud?.toast?.(`Somebody wants to send ${m.name} out of the group. Vote in the Group Finder.`, 4200);
+    }
   }
   refused(message) {
     this.say(message || 'The Group Finder turned that down.', 'out');

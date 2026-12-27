@@ -1,6 +1,7 @@
 import { inFishingCharter } from '../../src/data/fishingCharter.js';
 import { normalizePvpLog } from '../../src/data/pvpLog.js';
 import { normalizeGauntlet } from '../../src/data/gauntlet.js';
+import { normalizeGroups } from '../../src/data/finderRecord.js';
 import { normalizeCup } from '../../src/data/cup.js';
 import { normalizeLessons } from '../../src/data/lessons.js';
 import { normalizeFieldRecord } from '../../src/data/battlefield.js';
@@ -91,7 +92,7 @@ export function blankState(name = 'Hunter', look = DEFAULT_LOOK) {
     seen: {},
     kills: {},
     crafted: { knife: true },
-    pvp: { rating: 1000, wins: 0, losses: 0, log: normalizePvpLog(null), field: normalizeFieldRecord(null), gauntlet: normalizeGauntlet(null), cup: normalizeCup(null), lessons: normalizeLessons(null) },
+    pvp: { rating: 1000, wins: 0, losses: 0, log: normalizePvpLog(null), field: normalizeFieldRecord(null), gauntlet: normalizeGauntlet(null), cup: normalizeCup(null), lessons: normalizeLessons(null), groups: normalizeGroups(null) },
     portals: [],
     journal: { quests: {}, activity: [], challengeNew: 0 },
     hunter: {
@@ -116,7 +117,7 @@ export function mergeState(base, patch) {
   const src = base && typeof base === 'object' ? base : {};
   const next = { ...src, ...patch };
   // armor is not merged: World 1 always writes the whole set worn, so a slot taken off must clear.
-  // pvp is merged a level down: the Colosseum writes its points, the vale, the Gauntlet, the Cup and the lessons their records, none the others'.
+  // pvp is merged a level down: the Colosseum writes its points, the vale, the Gauntlet, the Cup, the lessons and the Group Finder their records, none the others'.
   for (const key of ['hunter', 'xp', 'goods', 'materials', 'stock', 'kills', 'seen', 'crafted', 'look', 'pvp']) {
     if (patch?.[key] && typeof patch[key] === 'object' && !Array.isArray(patch[key]) && src[key] && typeof src[key] === 'object') {
       next[key] = { ...src[key], ...patch[key] };
@@ -184,7 +185,7 @@ export function sanitizeState(raw, { importMode = false } = {}) {
     seen: normalizeSeen(hunt.seen, kills),
     kills,
     crafted,
-  pvp: importMode ? { rating: 1000, wins: 0, losses: 0, log: normalizePvpLog(null), field: normalizeFieldRecord(null), gauntlet: normalizeGauntlet(null), cup: normalizeCup(null), lessons: normalizeLessons(null) } : {
+  pvp: importMode ? { rating: 1000, wins: 0, losses: 0, log: normalizePvpLog(null), field: normalizeFieldRecord(null), gauntlet: normalizeGauntlet(null), cup: normalizeCup(null), lessons: normalizeLessons(null), groups: normalizeGroups(null) } : {
     rating: clampInt(hunt.pvp?.rating, 100, 3000, 1000),
     wins: clampInt(hunt.pvp?.wins, 0, 100000, 0),
     losses: clampInt(hunt.pvp?.losses, 0, 100000, 0),
@@ -198,6 +199,8 @@ export function sanitizeState(raw, { importMode = false } = {}) {
     cup: normalizeCup(hunt.pvp?.cup),
     // Which of Ulfgar's lessons are learned (src/data/lessons.js).
     lessons: normalizeLessons(hunt.pvp?.lessons),
+    // Instances cleared with a group of the Group Finder, and how quickly (src/data/finderRecord.js).
+    groups: normalizeGroups(hunt.pvp?.groups),
   },
   portals: normalizePortals(hunt.portals),
     journal,

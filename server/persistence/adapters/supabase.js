@@ -66,6 +66,14 @@ export function createSupabaseAdapter({ url, serviceRoleKey, client } = {}) {
       return [...rows.values()].map((row) => ({ key: row.user_id, name: row.name, cls: row.cls || null, pvp: row.pvp || {} }));
     },
 
+    /** Hunters who have cleared instances with a group of the Group Finder, the most first. */
+    async finderRecords(limit = 300) {
+      const { data, error } = await db.from('characters').select('user_id, name, groups:state->pvp->groups, cls:state->skills->>classId')
+        .is('retired_at', null).gt('state->pvp->groups->n', 0).order('state->pvp->groups->n', { ascending: false }).limit(limit);
+      if (error) throw wrap(error);
+      return (data || []).map((row) => ({ key: row.user_id, name: row.name, cls: row.cls || null, groups: row.groups || {} }));
+    },
+
     /** The guild master's balance overrides ({ data, version }), or null when none were ever saved. */
     async loadStatOverrides() {
       const { data, error } = await db.from('stat_overrides').select('data, version').eq('id', 1).maybeSingle();

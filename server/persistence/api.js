@@ -76,6 +76,10 @@ export function createPersistence(options = {}) {
       return typeof adapter.loadStatOverrides === 'function' ? adapter.loadStatOverrides() : null;
     },
 
+    /** Hunters who have cleared instances with a group, the most first: [{ key, name, cls, groups }] (src/data/finderRecord.js). */
+    async finderRecords(limit = 300) {
+      return typeof adapter.finderRecords === 'function' ? adapter.finderRecords(limit) : [];
+    },
     /** Hunters who have fought in the Colosseum, best first: [{ key, name, cls, pvp }]. Empty when the adapter keeps none. */
     async pvpStandings(limit = 200, week = '') {
       return typeof adapter.pvpStandings === 'function' ? adapter.pvpStandings(limit, week) : [];
