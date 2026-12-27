@@ -3,8 +3,9 @@
  * the frame under their own health with the instance, the boss and everybody in the group; the way back in when they are
  * outside; and what everybody did once the boss has fallen.
  */
-import { FINDER_ROLES, FINDER_ROLE_LABEL, FINDER_SIZE, finderInstance, finderLevel, votesOut } from '../data/groupFinder.js';
+import { FINDER_ROLES, FINDER_ROLE_LABEL, FINDER_SIZE, HELP_REACH, ROLE_SKILLS, finderInstance, finderLevel, votesOut } from '../data/groupFinder.js';
 import { monsterById } from '../data/catalog.js';
+import { keyLabel } from '../engine/keybinds.js';
 import { button, icon, plural } from './finderBits.js';
 import { bossTip } from './finderGuide.js';
 import { className, clock, el, esc, mmss, num, put, text } from './coliseumBits.js';
@@ -21,9 +22,11 @@ const share = (n, of) => Math.max(0, Math.min(1, n / (of || 1)));
 /** What stands under somebody's health: only what the group needs to know. */
 export function memberLine(m) {
   if (m.away) return 'Lost connection';
+  if (m.hp <= 0 && m.help) return m.help.done > 0 ? `${m.help.by} helps them up` : `${m.help.by} is on the way`;
   if (m.hp <= 0) return m.up_in ? `Down, back in ${m.up_in} s` : 'Down';
   if (!m.here) return 'Not in the instance';
   if (m.idle) return 'Standing idle';
+  if (m.on && m.role !== 'tank') return `${plural(m.on, 'foe')} on them`;
   return `${FINDER_ROLE_LABEL[m.role]} · ${m.champion ? 'champion' : `level ${m.level}`}`;
 }
 /** How far the group has come. */
@@ -92,7 +95,7 @@ function onwardRow(finder) {
 function memberRows(finder, list) {
   const rows = new Map();
   const make = (m) => {
-    const row = button('gf-mate', `<span class="hunter-portrait"></span>${icon(m.role)}<span class="gf-mate-what"><b></b><span class="mg-hp" role="meter" aria-label="Health"><i></i></span><small></small></span>`, () => {
+    const row = button('gf-mate', `<span class="hunter-portrait"></span>${icon(m.role)}<span class="gf-mate-what"><b></b><span class="mg-hp" role="meter" aria-label="Health"><i></i></span><small></small></span><em class="gf-on-them"></em>`, () => {
       const g = finder.game;
       const figure = g?.remotes?.get?.(`wv:${m.id}`);
       if (figure) g.targeting?.select('hunter', figure);
@@ -115,6 +118,8 @@ function memberRows(finder, list) {
       const hp = share(m.hp, m.max_hp);
       row.classList.toggle('down', m.hp <= 0 || !!m.away);
       row.classList.toggle('low', hp > 0 && hp < 0.35);
+      row.classList.toggle('hunted', !!m.on && m.role !== 'tank' && m.hp > 0);
+      text(row.querySelector('.gf-on-them'), m.on && m.hp > 0 ? String(m.on) : '');
       row.title = `Target ${m.name}, ${FINDER_ROLE_LABEL[m.role].toLowerCase()}`;
       text(row.querySelector('b'), m.name);
       text(row.querySelector('small'), memberLine(m));
@@ -127,6 +132,53 @@ function memberRows(finder, list) {
         if (figure) row.dataset.seen = '1';
       }
     });
+  };
+}
+
+/** Whether what this role can do would help just now. */
+export function roleWanted(run, role) {
+  const others = run.members.filter((m) => m.here && !m.away);
+  if (role === 'tank') return others.some((m) => m.role !== 'tank' && m.hp > 0 && m.on);
+  if (role === 'healer') return others.some((m) => m.hp <= 0) || others.filter((m) => m.hp < m.max_hp * 0.6).length > 0;
+  return !!run.boss?.fighting;
+}
+/** The skill of the hunter's role: beside their own five on a computer, among the round ones on a phone. Returns { paint(run, t) }. */
+function roleButton(finder) {
+  const make = (cls, home) => {
+    const b = button(cls, '<span class="gf-role-face"></span><em></em><kbd></kbd>', () => {});
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); finder.useRole(); });
+    b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) finder.useRole(); } });
+    b.hidden = true;
+    document.getElementById(home)?.append(b);
+    return b;
+  };
+  const all = [make('gf-role-skill', 'cast-buttons'), make('gf-role-skill touch', 'touch-btns')];
+  let shown = '';
+  return {
+    paint(run, t) {
+      const { role } = finder;
+      const me = role && run.members.find((m) => m.you);
+      const off = !role || !me.here;
+      const skill = ROLE_SKILLS[role];
+      const left = Math.max(0, finder.skillAt - t);
+      const key = keyLabel(finder.game?.input?.binds?.keysFor?.('role')?.[0] || '');
+      for (const b of all) {
+        b.hidden = off;
+        if (off) continue;
+        if (shown !== role) {
+          b.dataset.role = role;
+          b.querySelector('.gf-role-face').innerHTML = icon(role);
+        }
+        b.title = `${skill.name}: ${skill.line}`;
+        b.setAttribute('aria-label', `${skill.name}${left ? `, ready in ${Math.ceil(left / 1000)} seconds` : ''}`);
+        b.style.setProperty('--left', `${((left / skill.rest) * 360).toFixed(0)}deg`);
+        text(b.querySelector('em'), left ? String(Math.ceil(left / 1000)) : '');
+        text(b.querySelector('kbd'), key);
+        b.classList.toggle('rests', left > 0);
+        b.classList.toggle('want', !left && me.hp > 0 && roleWanted(run, role));
+      }
+      if (!off) shown = role;
+    },
   };
 }
 
@@ -154,7 +206,7 @@ function runActions(finder) {
 
 /** The group in the Group Finder's own tab, in place of the choices. */
 export function runPanel(finder) {
-  const root = el('gf-run-panel', `<div class="gf-run-head"><i class="gf-face big"></i><div><small data-kind></small><b data-name></b><p data-goal></p></div></div><div class="gf-slots"></div><p class="gf-run-note" data-note></p>`);
+  const root = el('gf-run-panel', `<div class="gf-run-head"><i class="gf-face big"></i><div><small data-kind></small><b data-name></b><p data-goal></p></div></div><div class="gf-slots"></div><p class="gf-run-note" data-skill></p><p class="gf-run-note" data-note></p>`);
   const orders = runActions(finder);
   const acts = el('gf-acts');
   const back = button('mg-btn', 'Return to your group', () => finder.goBack());
@@ -189,6 +241,8 @@ export function runPanel(finder) {
       text(root.querySelector('[data-name]'), place.name);
       text(root.querySelector('[data-goal]'), `${goalLine(run, t)}${run.done ? ` in ${mmss(run.took)}` : ''} · ${run.felled} felled`);
       put(root.querySelector('.gf-slots'), run.members.map((m) => `<div class="gf-slot${m.you ? ' you' : ''}${m.hp > 0 && !m.away ? ' ready' : ''}">${icon(m.role)}<b>${m.you ? 'You' : esc(m.name)}</b><small>${esc(memberLine(m))}</small>${outButton(run, m)}</div>`).join(''));
+      const skill = ROLE_SKILLS[finder.role];
+      text(root.querySelector('[data-skill]'), skill ? `${skill.name}: ${skill.line} ${finder.skillHint(finder.role)}` : '');
       text(root.querySelector('[data-note]'), run.done ? (run.onward ? 'Stay and loot first if you like: your group waits for you to choose.' : 'Choose where to go next below, or stay and loot.') : run.open ? 'Hunters who queue for this instance can take a champion\'s place.' : '');
       orders.paint(run);
       onward.paint(run, t);
@@ -250,13 +304,37 @@ export function mountRun(finder, over) {
   pin.hidden = true;
   const tip = el('gf-tip', '<i class="gf-face"></i><div><b></b><span></span></div>');
   tip.setAttribute('role', 'status');
-  over.append(pin, tip, mark);
+  /* over whoever of the group has fallen: where they lie, and how far they are up again */
+  const fallen = el('gf-pin gf-lift', `${icon('healer')}<span></span><i></i>`);
+  fallen.hidden = true;
+  const skill = roleButton(finder);
+  over.append(pin, fallen, tip, mark);
   const foeOf = (id) => finder.game?.monsters?.find((m) => !m.dead && String(m.serverId) === String(id)) || null;
   let following = false;
   /** With the screen's own beat, for as long as there is a mark. */
   function follow() {
     const foe = finder.run?.target ? foeOf(finder.run.target) : null;
-    following = !!finder.run?.target;
+    const down = lying(finder.run);
+    following = !!finder.run?.target || !!down;
+    point(pin, foe, 'Attack this');
+    point(fallen, down?.at, down && (down.m.help?.done > 0 ? `${down.m.name} is getting up` : down.near ? 'Stay beside them' : `Help ${down.m.name} up`));
+    if (down) fallen.style.setProperty('--done', String(down.m.help?.done || 0));
+    if (following) requestAnimationFrame(follow);
+  }
+  /** Whoever of the others lies nearest, or null. */
+  function lying(run) {
+    const p = finder.game?.player;
+    if (!finder.skills || !run || run.done || !p || p.dead) return null;
+    let best = null;
+    for (const m of run.members) {
+      const at = !m.you && m.here && !m.away && m.hp <= 0 && finder.figure(m.id);
+      const d = at && Math.hypot(at.x - p.pos.x, at.z - p.pos.z);
+      if (at && d < 60 && (!best || d < best.d)) best = { m, at, d, near: d <= HELP_REACH };
+    }
+    return best;
+  }
+  /** A sign over something in the world, or as far that way as the screen goes. */
+  function point(sign, foe, what) {
     let seen = false;
     const p = finder.game?.player?.pos;
     if (foe && p) {
@@ -270,11 +348,10 @@ export function mountRun(finder, over) {
       // Out of sight: as far that way as the screen goes, with how far it is.
       for (let k = Math.min(d, 20); !at && k > 1; k -= 0.5) at = spot(p.x + ((foe.x - p.x) / d) * k, p.y + 1, p.z + ((foe.z - p.z) / d) * k);
       seen = !!at;
-      if (at) pin.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1])}px) translate(-50%, -100%)`;
-      text(pin.querySelector('span'), away ? `Attack this, ${Math.round(d)} m` : 'Attack this');
+      if (at) sign.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1])}px) translate(-50%, -100%)`;
+      text(sign.querySelector('span'), away ? `${what}, ${Math.round(d)} m` : what);
     }
-    pin.hidden = !seen || !!finder.game?.hud?.panelOpen;
-    if (following) requestAnimationFrame(follow);
+    sign.hidden = !seen || !!finder.game?.hud?.panelOpen;
   }
   /** Under the frame of the hunter's own target, whatever screen it is on. */
   function paintMark(run) {
@@ -335,7 +412,8 @@ export function mountRun(finder, over) {
         orders.paint(run);
       }
       paintMark(run);
-      if (run?.target && !following) follow();
+      skill.paint(run, t);
+      if ((run?.target || lying(run)) && !following) follow();
       paintTip(run, t);
 
       const me = run?.members.find((m) => m.you);

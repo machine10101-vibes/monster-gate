@@ -1154,6 +1154,7 @@ body.touch #top-right {
 .dmg.mana {
   color: #7ee7ff;
 }
+.dmg.blue { color: #9cc4ff; }
 .dmg.gold {
   color: #ffe27a;
   font-size: 10px;

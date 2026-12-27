@@ -69,6 +69,8 @@ export function createCombatLoot({
   patronOf = () => null,
   sharersOf = () => 0,
   onHit = () => {},
+  /** How many times over a blow of theirs counts with that monster. */
+  weightOf = () => 1,
 }) {
   const cooldowns = new Map();
   const rolls = new Map();
@@ -356,6 +358,8 @@ export function createCombatLoot({
 
   async function landHit(player, monster, damage, crit, critKnown) {
     if (!(monster.damageByPlayer instanceof Map)) monster.damageByPlayer = new Map();
+    const weight = weightOf(player, monster);
+    if (weight !== 1) damage = Math.round(damage * weight);
     const dealt = Math.min(monster.hp, damage);
     monster.damageByPlayer.set(player.id, (monster.damageByPlayer.get(player.id) || 0) + dealt);
     monster.hp = Math.max(0, monster.hp - damage);

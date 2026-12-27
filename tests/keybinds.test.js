@@ -56,11 +56,11 @@ test('only changes from the defaults are saved, and saved keys win on load', () 
   const binds = defaultBindings();
   writeBindings(binds, store);
   assert.equal(store.getItem(KEYBINDS_STORAGE_KEY), null);
-  assignKey(binds, 'moveForward', 1, 'KeyO');
+  assignKey(binds, 'moveForward', 1, 'F8');
   writeBindings(binds, store);
-  assert.deepEqual(JSON.parse(store.getItem(KEYBINDS_STORAGE_KEY)), { moveForward: ['KeyW', 'KeyO'] });
+  assert.deepEqual(JSON.parse(store.getItem(KEYBINDS_STORAGE_KEY)), { moveForward: ['KeyW', 'F8'] });
   const loaded = readBindings(store);
-  assert.deepEqual(loaded.moveForward, ['KeyW', 'KeyO']);
+  assert.deepEqual(loaded.moveForward, ['KeyW', 'F8']);
   assert.deepEqual(loaded.attack, ['KeyJ', 'Enter']);
   // A saved key that collides with another command's default takes it over.
   const clash = readBindings(memoryStore({ [KEYBINDS_STORAGE_KEY]: JSON.stringify({ evade: ['KeyJ', null] }) }));

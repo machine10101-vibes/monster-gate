@@ -28,6 +28,7 @@ export const BIND_ACTIONS = [
   { id: 'attack', label: 'Attack', group: 'Combat', keys: ['KeyJ', 'Enter'] },
   { id: 'shield', label: 'Raise shield', group: 'Combat', keys: ['ShiftLeft', 'ShiftRight'], hold: true },
   { id: 'talk', label: 'Talk, mine, fish or chop', group: 'Combat', keys: ['KeyF', null] },
+  { id: 'role', label: 'Role skill, in a group', group: 'Combat', keys: ['KeyO', null] },
   ...SKILL_SLOTS.map(({ key, action }) => ({ id: action, label: SKILL_NAMES[action] || action, group: 'Skills', keys: ['Key' + key, null] })),
   ...Array.from({ length: 10 }, (_, i) => ({
     id: 'slot' + (i + 1),

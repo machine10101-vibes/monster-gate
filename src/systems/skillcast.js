@@ -15,6 +15,7 @@ import { actorEvents, clockEvents } from '../engine/sparkDice.js';
 import { zoneGround } from '../engine/sigil.js';
 import { diceBox } from '../engine/diceBox.js';
 import { callElemental, clearElementals, elementalSkill, elementalStatus, tickElementals } from './elementals.js';
+import { HEAL_REACH } from './targeting.js';
 
 /** What a hunter's skills have standing in the world: pet, elemental, clouds, arcs. */
 export { world as skillWorld };
@@ -1310,7 +1311,7 @@ function twoHanding(game) {
 
 /** A heal on the targeted hunter (when one is in reach), otherwise on the caster. Returns true when it went to the hunter. */
 function healTargeted(game, amount) {
-  const who = game.targeting?.healTarget();
+  const who = game.targeting?.healTarget() || game.mmo?.finder?.worstOff?.(HEAL_REACH);
   if (!who || !game.mmo?.healHunter) return false;
   // Sized for the hunter being healed, and held to what World 1 lets one heal mend.
   const maxHp = who.maxHp || who.remote?.maxHp || 20;

@@ -23,7 +23,7 @@ import { createGroupFinder } from './groupFinder.js';
 import { createFinderRuns } from './finderRuns.js';
 import { createFinderBoard } from './finderBoard.js';
 import { groupsAfter, normalizeGroups } from '../src/data/finderRecord.js';
-import { provoke, targetFor } from './threat.js';
+import { challenge, provoke, targetFor } from './threat.js';
 import { normalizePvpLog } from '../src/data/pvpLog.js';
 import { normalizeFieldRecord } from '../src/data/battlefield.js';
 import { normalizeGauntlet } from '../src/data/gauntlet.js';
@@ -443,6 +443,7 @@ export class World {
       heldDown: (monster) => !!this.runs?.holdsDown(monster),
       patronOf: (champion, monster) => this.runs.patron(champion, monster),
       sharersOf: (hunter, monster) => this.runs.sharers(hunter, monster),
+      weightOf: (by, monster) => this.runs?.weightOf(by.id, monster) || 1,
       onHit: (by, monster, dealt, felled) => {
         if (monster.zone === 'cave') provoke(monster, by.id, Math.max(1, dealt), this.runs.roleOf(by.id), this.now());
         this.runs.dealt(by, monster, dealt, felled);
@@ -533,6 +534,7 @@ export class World {
       itemOf: worldCombatItem,
       dirty: (c) => this.dirty.add(c.id),
       provoke: (monster, by, amount, role) => provoke(monster, by, amount, role, this.now()),
+      challenge: (monster, by, ms) => challenge(monster, by, this.now(), ms),
       danger: (monster, x, z) => this.dangerAt(monster, x, z),
       show: (c, type, frame) => {
         for (const p of this.players.values()) if (!p.gone && inAoi(p, c, this.aoi)) this._send(p.ws, type, frame);
@@ -1185,6 +1187,8 @@ export class World {
       finder_records: true,
       /** ... and lets its hunters mark a foe for the whole group. */
       finder_marks: true,
+      /** ... and has a skill for each role, and hunters who help each other up. */
+      finder_roles: true,
       pvp_seat_ms: this.pvp.seatMs,
       world_ms: this.now(),
       resources: this.resourceEdits,
