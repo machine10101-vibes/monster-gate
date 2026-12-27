@@ -112,3 +112,7 @@ light. Passes 1-3 (plants, rocks, ground and water) are in earlier entries of th
 
 Improvement proposed (needs approval before any rule changes): three of these failures were a number that is none in a skin.
 Put every new builder through `sound()` in `tests/joinery.test.js` before the first picture of it is taken.
+
+## Release
+
+Live since 2026-12-27 with #966 (`ad5c427a`). The release is written up in `2026-12-26-environment-visuals-second-look.md`.

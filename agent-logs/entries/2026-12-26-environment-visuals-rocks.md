@@ -3,7 +3,7 @@
 - Task: work down the "Environment and terrain visuals checklist" (1,153 cards). This pass covers its 67 rock, ice, ore
   and shore cards. Pass 1 (86 plant cards) is in `2026-12-26-environment-visuals-plants.md`.
 - Branch: `claude/gifted-ptolemy-eb2tua`
-- Release status: not released. The 67 cards are claimed as "doing" on the checklist; they are marked done once live.
+- Release status: live since 2026-12-27; the 67 cards are marked done on the checklist.
 
 ## What changed
 
@@ -54,3 +54,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-26 03:52 and 03:54 | 1 | Swapped in new arctic, then volcanic builders | `SyntaxError: Identifier 'BONE' has already been declared` (twice) | Both files already had a `BONE` palette | Named the shared one `BONES` | Passed |
 | 2026-12-26 04:01 | 1 | Nearest tests on the new rocks | `not ok 61 - desert cacti, scrub and buttes are whole models` | The test counted voxel corners (over 2,500); a butte cut from whole faces has fewer | Test now measures that a butte stands over 4 m tall and 3.8 m wide and still has over 1,500 vertices | Passed |
+
+## Release
+
+Live since 2026-12-27 with #966 (`ad5c427a`). The release is written up in `2026-12-26-environment-visuals-second-look.md`.

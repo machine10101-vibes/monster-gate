@@ -62,4 +62,4 @@ weather and sky cards.
 
 ## Release
 
-Not released. Committed on the working branch; the cards stay "doing" until it is live.
+Live since 2026-12-27 with #966 (`ad5c427a`). The release is written up in `2026-12-26-environment-visuals-second-look.md`.
