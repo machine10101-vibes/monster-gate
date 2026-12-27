@@ -28,6 +28,19 @@ after pictures sent to the owner. They go live once all ten are done.
 - The old builder, head and brand are gone from `cinderModel.js` and `giantModel.js`.
 - Tests: new `flamecaller-model` (9); she is in `monster-steps`, `monster-same-view` and the no-dice list of `den-monsters`.
 
+## 83. Kharzul, the Magma Lord (`src/entities/magmaLordForm.js`, `magmaLord.js`)
+
+- Body: 110354 triangles in 57 meshes (budget 170000), in place of an upright man in a horned helmet and a skirt. A volcano that got up: the cone of it on his back with fire in the crater and a stream of lava down it, forearms and shoulders of basalt columns, three bent ribs a side with his heart behind them, a face of pale stone in two halves over a burning
+  skull, a beard of dripped stone, cooled lava hanging in ropes from his belt, a maul of cracked obsidian.
+- Movement: his heart beats, on World 1's clock, and the light is in his arms a moment after. His footprints burn. From half his strength on the face splits and hangs open. Each of the six attacks has a way of its own: the maul from over his horns, the flat sweep, down the hall left shoulder first with the maul dragging, the ball torn out of the floor and
+  thrown, the butt of the maul driven into the ground in both hands, the ribs thrown wide. Core Burst: held in, burst, the maul after it.
+- Alone: eats a coal out of his own heart, presses a crack in his chest shut, coughs up a gout from the crater, and lays his palm on the floor and holds his heart still to listen, until something answers.
+- Death: it all comes up in him; the maul falls, he goes on his knees, the face comes off him, and he folds up over his fists with the crater uppermost: a small mountain, which gives one last gout and goes out.
+- Damage, timing, reach and marked areas are as they were. New codex text: World 1 has to be deployed with the ten. His name hangs at 11.2 m (was 10.4). The orange he was tinted with as he wound up is much weaker: it hid the rock, and he has fire of his own now.
+- The old builder is gone: of `cinderModel.js` only the tongue of fire and the shard are left, for the demons and two others that use them.
+- Tests: new `magma-lord-model` (14); he is in `monster-steps`, `monster-same-view` and the no-dice list of `den-monsters`; `limb-joints` tries Malzagoth where it tried him, as his ankles are his own now. In `monster-steps` he may dip 0.3 m (Urgoth 0.25), and the rush and the eruption are not on his row: begun without their windups they dip 0.33 m and 0.43 m.
+  `magma-lord-model` plays both as World 1 sends them, windup first, with a limit of 0.4 m.
+
 ## Failures and retries
 
 - 2026-12-27 16:20, 81, iteration 1, first pictures: the iron as pale as the old one's, a long apron that hid his short legs, the vents and shoulders all alight, no eyes to be seen. Root causes: the iron's ramp began too light; heat the same all over. Retry: longer legs, blacker iron, a short apron, calmer vents, slit eyes. Outcome: reads at once.
@@ -44,11 +57,20 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-27 16:55, 82, iteration 4: `weapon-grips` failed, "flamecaller idle: up 0.90", as she bends to draw her line, and "up 1.00, forward 0.01" in the list of those who carry a blade in guard, where I had put her by mistake. Retry: the line begins with the brand nearer upright; she is out of that list. Outcome: 61/61 for that group.
 - 2026-12-27 16:55 to 17:00, 82, iteration 5: the slung sun left from 2 m to her side. Root cause: the two ends of the sling were solved each by itself, and the way between them doubled back on itself. Retry: the whole swing solved as one path. Outcome: one arc, cost 14.96 to 1.38; the sun leaves from before her.
 - 2026-12-27 17:01 to 17:03, 82, iteration 6, final pictures: a muddy face, and the brand across it. Retry: a polished, paler face, dark lips, the brand further out to her right. Outcome: reads at once; 9/9.
+- 2026-12-27 17:20 to 17:22, 83, iteration 1, first pictures: columns that looked like planks, a turban over a muddled face, ribs grown together over the heart, a left hand like a carrot. Root causes: a warm brown ramp, thick columns with nothing between them, shapes too close to stay apart at that grain. Retry: blue-black stone, thinner columns with the melt showing, slimmer
+  ribs, a plainer face, a bigger hand. Outcome: reads at once.
+- 2026-12-27 17:27 to 17:31, 83, iteration 2, his films: all of him orange as he winds up or rages. Root cause: the tint every area boss gets, made for a dark body. Retry: a third of it, then a tenth. His brow with a sign cut in it looked like a third eye. Retry: a plain brow. Outcome: clear.
+- 2026-12-27 17:34, 83, iteration 3, his own tests 8 of 14, `monster-steps` 2 of 4: "the butt of it at 1.16" m off the floor; "the coal from 4.19 m off his heart to 3.95 m off his mouth"; "his hand is -0.91 off it", the floor; "chase: -0.342 m"; "it lies at -0.606 m"; "he is on his knees: 2.95 of 3.59". Root causes: ends of blows solved each by itself; the lowest
+  bed of his shins too wide; a kneel with his toes under him; and one of the tests counted the second knock of his heart as a beat. Retry: the eruption solved as one path (cost 11.58 to 0.84), the arms fitted by where the hand itself is, narrower shins, his insteps down, and the test put right. Outcome: 12 of 14.
+- 2026-12-27 17:37 to 17:40, 83, iteration 4: "surge: -0.461 m, his legR at 0.70". Tried: shorter and higher strides (no change there), the foot rolling further out on its toes (no change: the fighters' kit sets that itself; taken out again), more skid (no change). Root cause: his feet were still held in the air by the pose after he had stopped. Retry: let go at 0.38 s.
+  Then the same at the start of it, from a back foot too far back, and "meteor: -1.010 m", his hand in the floor. Retry: both poses fitted again. Outcome: 14/14.
+- 2026-12-27 17:47 to 17:53, 83, iteration 5, in his den: arms nearly black. Root cause: blue stone gives nothing back in red light. Retry: lighter and warmer; that was chalk by day; half way. Outcome: reads in both. Also a before-and-after sheet with the old one drawn smaller than the new one, by the width of my own pictures: both taken again at one width.
 
 ## Checks
 
 - 81, 2026-12-27, from 16:33 to 16:39: groups 261/261, 61/61, 112/112, 677/677; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Emberdeep, idle and coming on, with no console errors but the two refused outside requests. After that only the height of his name was changed.
 - 82, 2026-12-27, from 17:06 to 17:12: groups 273/273, 61/61, 113/113, 677/677; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Emberdeep, idle and throwing, with no console errors but the two refused outside requests.
+- 83, 2026-12-27, from 17:40 to 17:57: groups 328/328, 61/61, 114/114, 677/677; after the last change of colour and of the height of his name the five files nearest to him again, 351/351; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Heart of the Mountain, coming on and winding up, with no console errors but the two refused outside requests.
 
 ## Release
 

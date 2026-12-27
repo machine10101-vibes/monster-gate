@@ -9,7 +9,7 @@ import { bossKit, denKit } from './areaBoss.js';
 
 export const EMBERDEEP = CAS_DENS.emberdeep;
 
-/** The cinderkin are sculpted on the swordsman's skeleton (src/entities/giantModel.js); each stands this large. */
+/** How large each of the cinderkin stands (their bodies are src/entities/cinderThrallForm.js and the rest of that kin). */
 export const CINDER_THRALL_SCALE = 2.0;
 export const EMBER_CASTER_SCALE = 1.85;
 export const FURNACE_WARDEN_SCALE = 2.9;

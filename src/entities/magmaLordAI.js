@@ -1,6 +1,9 @@
-import { MAGMA, MAGMA_LORD, MAGMA_LORD_COOLDOWN, MAGMA_LORD_RAGE, MAGMA_LORD_RING, MAGMA_LORD_SCALE, inEmberdeep } from '../data/magmaLord.js';
+import { MAGMA, MAGMA_LORD, MAGMA_LORD_COOLDOWN, MAGMA_LORD_RAGE, MAGMA_LORD_RING, MAGMA_LORD_SCALE, MAGMA_LORD_SKILLS, inEmberdeep } from '../data/magmaLord.js';
 import { makeAreaBoss } from './areaBossAI.js';
-import { buildMagmaLord } from './giantModel.js';
+import { soon } from './beastMoves.js';
+import { rigPose } from './bossSpecials.js';
+import { buildMagmaLord, lordTrack, subside } from './magmaLord.js';
+import { poseMan } from './man.js';
 
 /**
  * Kharzul, the Magma Lord, before his crucible at the end of the Emberdeep. He keeps to the middle of his hall
@@ -23,7 +26,7 @@ const boss = makeAreaBoss({
     spark: [MAGMA.white, MAGMA.fire, 0xffffff],
     burst: [MAGMA.crust, MAGMA.fire, MAGMA.fireHi],
     death: [MAGMA.crustDeep, MAGMA.crustHi, MAGMA.fire, MAGMA.fireHi, MAGMA.white],
-    plateY: 10.4,
+    plateY: 11.2,
     deathDur: 3.4,
     rageText: 'The Mountain Burns!',
   },
@@ -34,17 +37,23 @@ const boss = makeAreaBoss({
   cooldown: MAGMA_LORD_COOLDOWN,
   rage: MAGMA_LORD_RAGE,
   roles: { maulfall: 'slam', lavasweep: 'sweep', surge: 'rush', meteor: 'throw', eruption: 'stomp', firestorm: 'fan' },
-  pal: { tele: MAGMA.fire, glow: FIRE, debris: SLAG, dust: MAGMA.ash, arc: { color: MAGMA.fire, hot: MAGMA.fireHi }, scorch: 0x160804, flare: [1.4, 0.5, 0] },
-  live(m, { g, enraged, bodyPoint, t }) {
-    // He burns: embers climb off his shoulders and his horns all the time, and thicker once the mountain burns.
-    const k = MAGMA_LORD_SCALE;
-    const n = enraged ? 3 : 1;
-    if (Math.sin(t * 37) < 0.2) return;
-    for (let i = 0; i < n; i++) {
-      const side = Math.random() < 0.5 ? -1 : 1;
-      const at = Math.random() < 0.6 ? bodyPoint(m, 0, 1.52 * k, side * 0.42 * k) : bodyPoint(m, 0, 1.95 * k, side * 0.16 * k);
-      g.fx.emit(at.x + (Math.random() - 0.5) * 0.8, at.y, at.z + (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.6, 1.6 + Math.random() * 1.6, (Math.random() - 0.5) * 0.6, FIRE[(Math.random() * 4) | 0], 0.11, 0.7, -0.8);
-    }
+  pal: { tele: MAGMA.fire, glow: FIRE, debris: SLAG, dust: MAGMA.ash, arc: { color: MAGMA.fire, hot: MAGMA.fireHi }, scorch: 0x160804, flare: [0.1, 0.03, 0.01] },
+  body: {
+    pose(p, { dt, t, ctx, atk, s, windS }, m) {
+      // He covers the length of the hall faster than legs like his can: his feet skid, and go on skidding as he stops.
+      const W = m.model.walk;
+      W.give = atk === 'surge' ? 0.3 : W.give + (1 - W.give) * soon(dt, 5);
+      m.throwTo = MAGMA_LORD_SKILLS.meteor.off / (m.baseScale || MAGMA_LORD_SCALE);
+      poseMan(m, dt, { t, hk: ctx.hk, look: ctx.lookSm, s: atk ? s : null, wind: windS, blow: atk, track: (stand) => rigPose(m, stand) || (atk && lordTrack(stand, s, windS, atk)) });
+      return { rootY: 0, level: true };
+    },
+    dead(m, dt, c) {
+      const o = m.obj;
+      o.position.set(m.x, m.y, m.z);
+      o.rotation.set(0, m.yaw, 0);
+      subside(m, dt, c.u, m.deadSide || 1);
+      m.model.mat.emissive.setRGB(0, 0, 0);
+    },
   },
 });
 

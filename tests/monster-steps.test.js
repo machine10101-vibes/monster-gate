@@ -62,6 +62,8 @@ const WALKERS = [
   ['furnacewarden', 1.1, 3.3, 0.1, ['wander']],
   ['flamecaller', 0.9, 3.0, 0.1, ['wander']],
   ['cyclopsking', 1.1, 3.1, 0.25, ['wander', 'clubfall', 'clubsweep', 'charge', 'stomp']],
+  // (A stride of his is two metres long, and the tip of a stone toe scuffs the floor as he swings it through.)
+  ['magmalord', 1.1, 3.1, 0.3, ['wander', 'maulfall', 'lavasweep', 'firestorm']],
   ['blackrockking', 1, 3, 0.15, ['wander', 'hammerfall', 'sweep', 'rush', 'quake']],
   ['holythroneguard', 1, 3.3, 0.1, ['wander']],
   ['holylightbearer', 1, 3.0, 0.1, ['wander']],
