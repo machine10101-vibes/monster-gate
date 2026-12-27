@@ -47,7 +47,7 @@ Every fall was mended by a champion. Twelve instances with the hunter ten levels
 - Real browsers on a local World 1, a computer as tank and a simulated phone as healer, in the Budge Nest: the three skills from the key and from the button, with their countdowns; helping up by a hunter and by a champion; the fallen hunter's card; the counts in the frame. No button outside a group. No page errors.
 - Old and new versions together in browsers, both ways: queue, ready check, a group of four, a fall and standing up at the resting place; no button, no page errors.
 - `npm run test:persistence`: 62 of 62. `npm run build`, `node server/scripts/smoke.mjs` and the browser smoke of the core loop (attack, a fall and coming back, village, quest): passed.
-- `npm test`: 4,726 of 4,726 before the last wording and layout changes; run again on the finished code, result to follow.
+- `npm test`: 4,741 of 4,741, on the finished code with #992 merged in. The build, the server smoke and the browser smoke were run again on it too and passed.
 - Not checked: a signed-in group on the live site, a real phone, and the skills in the later instances' fights in a browser.
 
 Pictures, in `agent-logs/group-finder/`: `four-help-up.jpg`, `four-challenge.jpg`, `four-phone-circle.jpg`, `four-phone-fallen.jpg` (its line now begins "Your group can help you up"), `four-phone-weak-spot.jpg`. The gold DEBUG plate belongs to the test page.
