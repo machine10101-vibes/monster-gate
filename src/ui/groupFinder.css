@@ -45,7 +45,7 @@
 .gf-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .gf-row { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 6px 10px 6px 6px; }
 .gf-face { flex: none; display: grid; place-items: center; width: 46px; height: 46px; overflow: hidden; background: radial-gradient(circle at 50% 35%, #3b3345, #100d16); border: 1px solid rgba(237, 200, 116, 0.4); border-radius: 5px; }
-.gf-face canvas { width: 100%; height: 100%; }
+.gf-face :is(canvas, img) { width: 100%; height: 100%; }
 .gf-what { flex: 1; min-width: 0; }
 .gf-what b { display: block; overflow: hidden; font-size: 14.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .gf-what small { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 12.5px; color: #b3a995; }
