@@ -19,6 +19,7 @@ import { HEX_BOLT, NOCT } from '../data/darkPrince.js';
 import { EMBER, IRON_BOLT } from '../data/blackRock.js';
 import { buildArbalest } from './arbalest.js';
 import { buildSlagmaster } from './slagmaster.js';
+import { buildCinderThrall } from './cinderThrall.js';
 import { buildCyclopsBrute } from './cyclopsBrute.js';
 import { buildCyclopsHurler } from './cyclopsHurler.js';
 import { buildHerdmaster } from './herdmaster.js';
@@ -29,7 +30,7 @@ import { EMBER_BOLT, MAGMA } from '../data/magmaLord.js';
 import { HELL, HELL_BOLT } from '../data/pitTyrant.js';
 import { SUN, TOMB_BOLT } from '../data/greatSphinx.js';
 import { BLOOD, BLOOD_BOLT, BRASS, GRAND_MOBS, STAR_BOLT } from '../data/grandBosses.js';
-import { buildBrassSentinel, buildCastleHalberd, buildChainWarden, buildCinderThrall, buildEmbalmer, buildEmberCaster, buildFlamecaller, buildFurnaceWarden, buildHellcaller, buildPaleFootman, buildRavager, buildRedHandmaid, buildSpringwinder, buildStarReader, buildSunVizier, buildTombJackal } from './giantModel.js';
+import { buildBrassSentinel, buildCastleHalberd, buildChainWarden, buildEmbalmer, buildEmberCaster, buildFlamecaller, buildFurnaceWarden, buildHellcaller, buildPaleFootman, buildRavager, buildRedHandmaid, buildSpringwinder, buildStarReader, buildSunVizier, buildTombJackal } from './giantModel.js';
 import { BROOD, COURT, COURT_BOLT, GREAT_CASTERS, GREAT_MOBS } from '../data/greatMobs.js';
 import { BROOD_RIGS } from './broodModel.js';
 import { COURT_RIGS } from './courtModel.js';
@@ -60,7 +61,7 @@ import { scatter, shock, spray } from './impactFx.js';
  * the First Mate, and the Sunless Hexer as a gunner whose shot is a bolt of shadow thrown from the left hand.
  *
  * The giants of the Titan's Fold and the cinderkin of the Emberdeep fight on it too (src/entities/giantModel.js):
- * the One-Eyed Brute and the Cinder Thrall as corsairs, Brakk the Herdmaster (src/entities/herdmaster.js) and Skorr the Furnace Warden as the
+ * the One-Eyed Brute and the Cinder Thrall (a body of its own, src/entities/cinderThrall.js) as corsairs, Brakk the Herdmaster (src/entities/herdmaster.js) and Skorr the Furnace Warden as the
  * First Mate, and the One-Eyed Hurler (a body of his own, src/entities/cyclopsHurler.js), Mogra the Stone-Seer (hers, src/entities/stoneSeer.js), the Ember Caster and Ashara the Flamecaller as gunners
  * whose shot is a boulder or a bolt of fire thrown from the hand. So do the demons of Hellmaw and the dead guard of
  * the Tomb of Riddles: the Ravager and the Tomb Jackal as corsairs, Krazhul the Chain-Warden as the First Mate, and the
@@ -457,7 +458,8 @@ function pirateThink(m, dt, c) {
     if (m.cd <= 0 && !P.dead) {
       const r = Math.random();
       if (dist < 3.2) beginPirate(m, m.lastAtk === 'overhead' && r < 0.6 ? 'side' : r < 0.58 ? 'overhead' : 'side', P, dist);
-      else if (dist > 4 && dist < 9 && r < 0.7) beginPirate(m, 'lunge', P, dist);
+      // (One with no lunge of its own, as on World 1, walks up to them.)
+      else if (dist > 4 && dist < 9 && r < 0.7 && (!m.model.kind || m.model.kind.blows.lunge)) beginPirate(m, 'lunge', P, dist);
       else m.cd = 0.25;
     }
   } else if (PIRATE_WIND.has(st)) {
@@ -1264,23 +1266,24 @@ export function dead(m, dt, c) {
   const p = m.model.parts;
 
   if (m.model.kind?.apart) {
-    // Dead already: the curse lets go of him, and his bones fall where they will.
+    // Dead already: the curse lets go of him, and his bones fall where they will. (One that was never bones says itself what comes out of it, and when.)
+    const { souls = ghostOf(m), glow = glowOf(m), bits = BONES, dust = 0xd9cfb4, falls = [0.12, 0.6, 0.8], gone = 1.9 } = m.model.kind;
     o.position.set(m.x, m.y, m.z);
     o.rotation.set(0, m.yaw, 0);
     o.scale.setScalar(c.bs);
     const F = m.model.kind.apart(m, dt, c.u, m.deadSide || 1, (b, v) => {
-      if (v > 1.6) g.fx.dust(m.x + b.o.position.x * Math.cos(m.yaw) + b.o.position.z * Math.sin(m.yaw), m.y, m.z + b.o.position.z * Math.cos(m.yaw) - b.o.position.x * Math.sin(m.yaw), 1, 0.5, 0xd9cfb4);
+      if (v > 1.6) g.fx.dust(m.x + b.o.position.x * Math.cos(m.yaw) + b.o.position.z * Math.sin(m.yaw), m.y, m.z + b.o.position.z * Math.cos(m.yaw) - b.o.position.x * Math.sin(m.yaw), 1, 0.5, dust);
     });
-    for (const { R } of monsterEvents(m, 'souls', 60, c.u > 0.12 && c.u < 0.6)) g.fx.emit(m.x + (R() - 0.5) * 0.4, m.y + 0.8 + R() * 0.9, m.z + (R() - 0.5) * 0.4, (R() - 0.5) * 0.6, 1.8 + R(), (R() - 0.5) * 0.6, ghostOf(m)[(R() * 3) | 0], 0.1, 0.8, -0.8);
-    if (!fl.land && c.u > 0.8) {
+    for (const { R } of monsterEvents(m, 'souls', 60, c.u > falls[0] && c.u < falls[1])) g.fx.emit(m.x + (R() - 0.5) * 0.4, m.y + 0.8 + R() * 0.9, m.z + (R() - 0.5) * 0.4, (R() - 0.5) * 0.6, 1.8 + R(), (R() - 0.5) * 0.6, souls[(R() * 3) | 0], 0.1, 0.8, -0.8);
+    if (!fl.land && c.u > (falls[2] ?? falls[1])) {
       fl.land = true;
-      shock(g, m.x, m.y, m.z, glowOf(m), 1.5);
-      scatter(g, m.x, m.y + 0.3, m.z, BONES, 14, 2.8, 0.09, 0.8, 8, 2.5);
+      shock(g, m.x, m.y, m.z, glow, 1.5);
+      scatter(g, m.x, m.y + 0.3, m.z, bits, 14, 2.8, 0.09, 0.8, 8, 2.5);
       g.shake(0.2);
     }
-    const k2 = c.dissolve(1.9, 0.65, FX[m.type].death, 5);
+    const k2 = c.dissolve(gone, 0.65, FX[m.type].death, 5);
     for (const b of F.all) if (b.free) b.o.scale.setScalar(1 - k2 * k2);
-    for (const { R } of monsterEvents(m, 'rise', 22, k2 > 0.2 && k2 < 1)) g.fx.emit(m.x + (R() - 0.5) * 1.6, m.y + 0.3, m.z + (R() - 0.5) * 1.6, 0, 2.2 + R() * 2, 0, ghostOf(m)[(R() * 3) | 0], 0.14, 1.0, -0.8);
+    for (const { R } of monsterEvents(m, 'rise', 22, k2 > 0.2 && k2 < 1)) g.fx.emit(m.x + (R() - 0.5) * 1.6, m.y + 0.3, m.z + (R() - 0.5) * 1.6, 0, 2.2 + R() * 2, 0, souls[(R() * 3) | 0], 0.14, 1.0, -0.8);
     return;
   }
   if (m.model.kind) {

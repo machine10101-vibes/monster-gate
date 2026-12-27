@@ -25,7 +25,6 @@ const DEEP = 0x9c1e04 | GLOW;
 const CHAR = 0x0a0709;
 
 const BUILD = {
-  thrall: { W: 11.4, D: 7, belly: 0, arm: 4.3, leg: 4.9, shoulderX: 15.6, legX: 5.8, neck: 3.9, K: 1.45 },
   caster: { W: 9.4, D: 5.9, belly: 0, arm: 3.4, leg: 4, shoulderX: 13.5, legX: 5, neck: 3.2, K: 1.45 },
   warden: { W: 13.8, D: 8.8, belly: 0.7, arm: 5.5, leg: 6.3, shoulderX: 19, legX: 7.2, neck: 5, K: 1.55 },
   caller: { W: 9.2, D: 5.9, belly: 0, arm: 3.4, leg: 4.1, shoulderX: 13.5, legX: 5, neck: 3, K: 1.55 },
@@ -124,23 +123,6 @@ function skullPaint(q, ramp) {
   if (z > 0 && y > 9.6 && Math.abs(x - 1.8 - Math.sin(y * 1.3) * 0.7) < 0.34) return DEEP;
   return toneAt(ramp, 0.5 + q.ny * 0.26 + q.nz * 0.08 - q.crease * 0.34 + (vnoise(x * 0.4, y * 0.4, z * 0.4, 321) - 0.5) * 0.4);
 }
-
-const thrallHead = (K) => carveForm({
-  K, box: [-13, 13, -4, 27, -14, 11], blend: 0.9, shell: 1, core: BASALT[1],
-  shapes: [
-    ...skullForm(),
-    ell('hood', [0, 9.8, -3.4], [7.2, 6.8, 6.4]),
-    // Splinters of its crust stand back from the crown, fire between them.
-    ...[-2, -1, 0, 1, 2].map((i) => shard('spine', [i * 2.6, 13.4 - Math.abs(i) * 1.1, -2.6], [i * 0.17, 0.72, -0.62], 8 - Math.abs(i) * 1.5, 1.7)),
-    tongue(-2, 13, -3, 9, 2.1, -1.4, -4, 1), tongue(2, 13, -3.4, 11, 2.2, 1.2, -5, 2), tongue(0, 11, -6.4, 8, 2.2, 0, -5, 3),
-  ],
-  paint: (q) => {
-    if (q.tag === 'flame') return blaze(q);
-    if (q.tag === 'spine') return q.d > 0 ? 0 : toneAt(BASALT, 0.3 + q.shape.along(q.x, q.y, q.z) * 0.4 + q.ny * 0.2);
-    if (q.tag === 'hood') return rock(q, FINE, BASALT, 0.42);
-    return skullPaint(q, SKULL);
-  },
-});
 
 const casterHead = (K) => carveForm({
   K, box: [-13, 13, -4, 33, -13, 11], blend: 0.9, shell: 0, core: SKULL[0],
@@ -268,30 +250,6 @@ const COARSE = plates(5.4, 335, 1.15);
 const BROAD = plates(6.6, 339, 1.2);
 
 /* ------------------------------------------------------------ what they carry ------------------------------------------------------------ */
-
-/** A fist grown into a blade of obsidian (the edge toward +z), chipped along it, with fire still in the fuller. */
-const paintBlade = (K, L) => carveAt(K, [-4, 4, -7, L + 3, -5, 10], (x, y, z) => {
-  const t = clamp01(y / L);
-  if (y < 5) {
-    // The crust of the hand runs up over the root of it.
-    const lump = 3.3 - Math.max(0, y) * 0.34 + (vnoise(x * 0.7, y * 0.7, z * 0.7, 341) - 0.5) * 1.6;
-    if (y > -5 && Math.hypot(x, z - 0.4) < lump) return Math.hypot(x, z - 0.4) < lump - 0.9 || vnoise(x, y, z, 342) > 0.68 ? RED : toneAt(BASALT, 0.3 + vnoise(x * 0.6, y * 0.6, z * 0.6, 343) * 0.5);
-  }
-  if (y < 0 || y > L) return 0;
-  const chip = (hash3(Math.floor(y / 2.3), 0, 0, 344) - 0.4) * 1.7;
-  const edge = 2.4 + 5.2 * Math.sin(Math.min(1, t * 1.2 + 0.08) * Math.PI) ** 0.7 * (1 - t * 0.3) - (t > 0.9 ? (t - 0.9) * 26 : 0) + chip * (t < 0.92 ? 1 : 0);
-  const back = -2.4 + t * 2.4;
-  if (z > edge || z < back) return 0;
-  const f = (z - back) / (edge - back);
-  const thick = 1.9 * (1 - t * 0.45) * (f < 0.3 ? 0.55 + f * 1.5 : 1.25 * (1 - f) + 0.16);
-  const ax = Math.abs(x);
-  if (ax > thick) return 0;
-  if (Math.abs(f - 0.3) < 0.09 && t < 0.8) return ax > thick - 0.85 ? molten(0.8 - t * 0.8) : 0;
-  if (edge - z < 0.9) return GLASS[4];
-  // Flaked faces.
-  const flake = Math.floor(y / 3.1 + z * 0.35);
-  return toneAt(GLASS, 0.2 + hash3(flake, Math.floor(z / 2.4), 0, 345) * 0.62);
-});
 
 /** A ball of fire under a hand: a white heart, bands of fire winding round it, and licks thrown off it. */
 function paintOrb(K, r, sun = false) {
@@ -493,31 +451,6 @@ function kindle(parts, piece, key, head, { at = COARSE, ramp = BASALT, wear = ()
   });
   parts.flames = [];
   return B;
-}
-
-export function thrallExtras(parts, piece) {
-  const B = kindle(parts, piece, 'thrall', thrallHead, {
-    gap: 0.44,
-    extra: (part, k) => {
-      if (part === 'upperArm') return [shard('shard', [k * 2.4, 2, 0], [k * 0.62, 0.78, 0], 10, 2.2), shard('shard', [k * 3, 1, 2.6], [k * 0.72, 0.5, 0.48], 7.4, 1.8), shard('shard', [k * 3, 1, -2.8], [k * 0.6, 0.6, -0.52], 8, 1.9)];
-      if (part === 'foreArm') return [shard('shard', [k * 1.6, -1.6, -2], [k * 0.3, 0.62, -0.72], 6, 1.5), shard('shard', [k * 2, -6, -1.4], [k * 0.5, 0.5, -0.7], 4.6, 1.2)];
-      if (part === 'shin') return [shard('shard', [0, 0.4, 2.6], [0, 0.6, 0.8], 4.4, 1.7)];
-      if (part === 'torso') return both((s) => [shard('shard', [s * 4, 20, -5], [s * 0.36, 0.62, -0.7], 7, 1.7), shard('shard', [s * 3, 12.6, -5.6], [s * 0.26, 0.46, -0.84], 5, 1.4)]);
-      return [];
-    },
-    wear: (part, k, q, b) => {
-      // Its ribs stand out over the furnace in its chest.
-      if (part !== 'torso' || q.nz < 0.25 || q.y < 5.6 || q.y > 19.6 || Math.abs(q.x) > b.W * 0.7 || q.tag === 'shard') return 0;
-      const ax = Math.abs(q.x);
-      if (ax < 1.25) return q.d > 1.1 ? -1 : toneAt(SKULL, 0.42 + (((q.y % 2.4) + 2.4) % 2.4 < 0.5 ? -0.24 : 0.1));
-      const u = (((q.y + ax * 0.46) % 2.9) + 2.9) % 2.9;
-      if (u < 1.35) return q.d > 1.1 * Math.sin((u / 1.35) * Math.PI) ? -1 : toneAt(SKULL, 0.3 + (u > 0.8 ? 0.3 : 0) - ax * 0.02);
-      return q.d > -0.5 ? -1 : molten(0.98 - Math.hypot(q.x, q.y - 13) * 0.075);
-    },
-  });
-  // Rags of cooled crust hang at its hips.
-  hangSkirt(parts, piece, 'rags', { len: 14, flare: 1.8, layers: [{ out: 0, thick: 1.2, hem: ragged(14, 11, 9, 371), folds: 7, deep: 0.4, paint: (p) => (p.hem < 1 ? RED : p.hem < 2 ? DEEP : toneAt(BASALT, 0.34 + p.fold * 0.2 + (hash3(Math.floor(p.a * 7), Math.floor(p.h / 3), 0, 372) - 0.5) * 0.3)) }] });
-  parts.sword.add(piece('blade', () => paintBlade(B.K + 0.2, 30)));
 }
 
 export function casterExtras(parts, piece) {

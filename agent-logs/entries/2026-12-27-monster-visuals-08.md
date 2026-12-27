@@ -100,6 +100,19 @@ after pictures sent to the owner. They go live once all ten are done.
 - Damage, timing and reach are as they were. The gaze now leaves from where his eye is. New codex text. The last of the old cyclopes is out of `giantModel.js`, and `cyclopsModel.js` is gone.
 - Tests: `cyclops-king-model` 12 (new); he is in `monster-steps`, `monster-same-view` and the no-dice list of `den-monsters`; `limb-joints` tries the shared giant's shape on Vulkarr in his stead.
 
+## 79. Cinder Thrall (`src/entities/cinderForm.js`, `cinderThrallForm.js`, `cinderThrall.js`)
+
+- Body: 61888 triangles (was 56307; budget 65000). It was a thin man in purple armour. Now it is a slave the mountain took: a hunched hulk of black basalt crust with thin cracks of fire, six-sided columns of stone standing out of its back with flames between them, its heart burning behind bare ribs, a scorched skull under a hood of crust, an iron collar with its broken chain, a boulder for one fist with the shackle still in it, and the other arm run into a blade of black glass.
+- `cinderForm.js` holds the rock, columns, glass, burnt bone and fire that the rest of the Emberdeep will use too.
+- Fire: it beats like a heart, low while it stands, higher as it hunts, white as it strikes; the flames on its back climb with it.
+- Attacks: the glass laid out behind it and swept round; or both arms lifted and brought down, and the floor jumps where they land.
+- Alone: it hones the glass on its stone fist, goes out cold and catches again with a flare, pulls at its collar in jerks, coughs up fire. Struck, it covers its heart.
+- Dead: the fire goes out of it, it lifts one hand and sets as stone, stands so for a moment, and falls to pieces; its eyes and heart go last. The shared falling-to-pieces in `pirateAI.js` showed a green ghost for everyone; each kind may now say what comes out of it.
+- The glass is carried up and forward, in guard, as the rule in `weapon-grips` asks. My first idea, dragging it, broke that rule and is gone.
+- A gap found on the way: in a hunt of your own, off World 1, the Shadowguard, the Slagmaster, the Brute, Brakk and the Thrall could begin a lunge that they have no pose for. World 1 never has them lunge. Now they do not there either; the Corsair and the others that have one still do.
+- Damage, timing and reach are as they were. New codex text. The old Thrall is out of `giantModel.js`, `cinderModel.js` and `limbJoints.js`.
+- Tests: `cinderkin-model` 7 (new); it is in `monster-steps`, `monster-same-view`, the no-dice list of `den-monsters`, and the hour of standing about in `weapon-grips`.
+
 ## Failures and retries
 
 - 2026-12-27 06:24, 71, iteration 1, measured. In the fall his hip went 0.09 m into the floor, and his habits showed at the wrong times. Root causes: laid down as thin as a man; the habits' timing was written in seconds where the kit counts from 0 to 1, and a habit
@@ -159,6 +172,13 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-27 10:23, 78, iteration 3, his own tests 6 of 12: the left hand 0.228 off the oak in the overhead blow; "clubsweep: -1.125 m, his elbowR at 0.00"; the butt of the oak 1.45 m under the floor; head tilt in the charge 0.673 (wanted 0.75); the eye at the gaze 2.376 (wanted 2.4); his head lying at 2.859 (wanted 2.6). Root causes: I had searched the strokes at half the game's frame rate with no limit on the butt of the oak; two hands behind that head are out of reach of his short arms; the last two were guesses. Retry: searched again at the game's rate with the butt limited; the overhead blow goes up in one hand; his head lower in the charge; the two guesses set to what he is (2.2 and 3).
 - 2026-12-27 10:29, 78, iteration 4: "his left hand is 1.3008042269240105 off the trunk", "charge: -0.281 m, his legR at 0.70", "nothing of him goes into it: -1.4358725699265693". Root causes: the test still wanted two hands on the way up; the running foot dips 0.28 m at this size; lying dead, the arrows went into the floor, the haunch hung on too long, and his legs stood in the air. Retry: the test follows the blow as it now is (the free hand out over the mark, then both on the oak), the limit for the floor is 0.3 m for this one monster of 9.7 m; the arrows are a piece of their own and break off under him, the haunch falls before he sits, the legs come down. Outcome: 11 of 12.
 - 2026-12-27 10:30, 78, iteration 5: "nothing of him goes into it: -0.31638413611878113". Root cause: his arms still lay under the floor. Retry: they come out further to the side, and the ox hide is thinner under him. Outcome: 93/93 and 249/249.
+- 2026-12-27 10:45, 79, iteration 1, first carving: "TypeError: f is not a function". Root cause: a piece made for one side is an object, not a function, and I called it twice. Retry: carved straight from it. Outcome: carved.
+- 2026-12-27 10:46, 79, iteration 2, first pictures. Red covered most of the crust, its hood hid its face, the columns looked like logs, 67108 triangles. Root causes: the baked band beside each crack as wide as the crack; heat the same all over; the head too low. Retry: thinner, darker bands, larger plates, the head raised, a brow and dark sockets, a coarser grid. Outcome: black rock with thin fire, 61.9 thousand triangles.
+- 2026-12-27 10:49, 79, iteration 3, solving the overhead blow: the glass turned over against the floor for a frame. Root cause: the wrist could turn as far as it liked. Retry: the wrist limited, a jump counted against it. Outcome: it lies still.
+- 2026-12-27 10:53, 79, films: "ReferenceError: ramp01 is not defined". Root cause: a missing import. Retry: added. Outcome: drawn.
+- 2026-12-27 10:56, 79, iteration 4, the shared tests, 323 of 327: "stands -0.011 from the ground"; "attack: -0.120 m"; "idle: up 0.19, forward 0.90"; "at 6.3 s: up 0.25". Root causes: the feet a grid step too deep; the stone fist driven into the floor by the overhead blow; the blade a little low as it breathes. Before that run the blade was dragged behind it, which the rule on carried weapons does not allow; I read the rule at 10:54 and changed the carry. Retry: feet squared, fist and blade higher. Outcome: three of the four pass.
+- 2026-12-27 10:59, 79, iteration 5, its own tests, 3 of 6: "its crown is 3.8557 m up", "1.10 to 1.13" (the flare), "head lies at 0.145". Root causes: a guess of mine; the test did not strike it; the head rolled on the box round its columns and not on itself. Retry: limit set from it, the test strikes it, the head falls by its true corners. Outcome: 6/6.
+- 2026-12-27 11:01, 79, iteration 6: "attack: -0.103 m" (the fist again; limit 0.1). Retry: 0.04 higher still. Outcome: 229/229.
 
 ## Checks
 
@@ -171,6 +191,7 @@ after pictures sent to the owner. They go live once all ten are done.
 - 76, 2026-12-27 09:32: groups 232 (one failing, the lamb, above), 61/61, 107/107, 665/665; after the retry his own 14/14, and 207/207 and 102/102 at 09:37 (every monster's walk, same view, den monsters, grips); `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Titan's Fold, idle and coming on, with no console errors but the two refused outside requests.
 - 77, 2026-12-27 10:00: groups 241 (one failing, the rising stone, above), 61/61, 108/108, 665/665; after the retries, 10:04: 310/310 (the cyclopes, every monster's walk, same view); 62/62 at 10:07 (den monsters, dens, their gear, grips); `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Titan's Fold, idle and winding up to throw, with no console errors but the two refused outside requests.
 - 78, 2026-12-27: 93/93 and 249/249 at 10:30 (his own, same view, every monster's walk, the cyclopes, den monsters); from 10:35 the groups 244/244, 61/61, 109/109, 667/667; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Titan's Fold, idle and winding up, with no console errors but the two refused outside requests.
+- 79, 2026-12-27: its own 7/7 at 11:06; the lunge test fails without the change ("shadowguard: lunge") and passes with it; from 11:07 to 11:11 the groups 247/247, 61/61, 110/110, 668/668; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Emberdeep, idle and winding up, with no console errors but the two refused outside requests.
 
 ## Release
 

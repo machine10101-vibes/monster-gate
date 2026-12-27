@@ -1020,7 +1020,7 @@ export const MONSTERS = [
   },
   {
     id: 'cinderthrall', name: 'Cinder Thrall', level: 92, temper: 'Mindless', style: 'Melee', habitat: 'The Emberdeep, the fire halls under the caldera, reached by the monster gate on the west side of Cindereye Camp on the caldera rim of Casindora',
-    desc: 'A man-shape of black crust over molten rock, twice a hunter\'s height, with fire showing through every crack and a fist grown into a blade of obsidian. Thralls walk straight at whatever is not burning and cut across it. They hold the three halls on the way to the heart of the mountain.',
+    desc: 'A slave the mountain took: twice a hunter\'s height, black crust over molten rock, a scorched skull under a hood of it, pipes of basalt standing out of its back and its heart burning behind bare ribs. The iron collar is still on its neck. One fist is a boulder with the shackle set in it; the other arm has run into a blade of black glass. Thralls walk straight at whatever is not burning, cut across it or bring both arms down on it. Left alone one hones the glass, pulls at the collar, or goes out cold and catches again. Killed, it sets where it stands, one hand lifted, and falls to pieces.',
   },
   {
     id: 'embercaster', name: 'Ember Caster', level: 94, temper: 'Patient', style: 'Ranged', habitat: 'The back of each hall of the Emberdeep',
