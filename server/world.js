@@ -440,6 +440,7 @@ export class World {
       persist: this.persist,
       now: this.now,
       damageFor: (player, combo) => this.blowOf(player, combo),
+      heldDown: (monster) => !!this.runs?.holdsDown(monster),
       patronOf: (champion, monster) => this.runs.patron(champion, monster),
       sharersOf: (hunter, monster) => this.runs.sharers(hunter, monster),
       onHit: (by, monster, dealt, felled) => {
@@ -513,6 +514,7 @@ export class World {
       now: () => this.now(),
       send: (session, type, data) => send(session.ws, type, data),
       live: (id) => this.players.get(id),
+      everyone: () => [...this.players.values()],
       monsters: () => this.monsters,
       random: opts.finderRandom,
       busy: finderBusy,
@@ -1181,6 +1183,8 @@ export class World {
       finder_runs: true,
       /** ... keeps what they have cleared, tells of an instance beforehand, and lets a group go on together (server/finderBoard.js). */
       finder_records: true,
+      /** ... and lets its hunters mark a foe for the whole group. */
+      finder_marks: true,
       pvp_seat_ms: this.pvp.seatMs,
       world_ms: this.now(),
       resources: this.resourceEdits,
@@ -1628,7 +1632,9 @@ export class World {
       next.zone = 'cave';
       session.charterOnDeck = true;
     }
-    const result = applyMove(session, next, this.now());
+    // A hunter who fell stands up again where their group rests.
+    const toRest = session.hp <= 0 && next.hp > 0 && this.runs.restsAt(session, next.x, next.z);
+    const result = applyMove(session, next, this.now(), toRest);
     if (result.teleport) {
       // Steps sent before their screen heard that they are in the Colosseum, or home from it.
       if (this.now() - (session.pvpPlacedAt ?? -Infinity) < 5000) return;
@@ -1651,13 +1657,13 @@ export class World {
     Object.assign(session, result.pose);
     this.noteRoll(session, prevAct, session.act);
     // A fainted hunter stays down. The only raise the server accepts is standing up at a
-    // portal or the Oakhollow return, which is how the client respawns. Potions still raise
+    // portal, the Oakhollow return or where their group rests, which is how the client respawns. Potions still raise
     // a living hunter, and a fresh monster hit still cannot be overwritten upward.
     const reported = next.hp;
     const rising = reported != null && reported > (session.hp ?? 0);
     const freshHit = this.now() - (session.lastMonsterHitAt || 0) < 1200 && rising;
     const defeated = (session.hp ?? 1) <= 0;
-    const stoodUp = defeated && rising && isPortalLanding(result.pose.x, result.pose.z);
+    const stoodUp = defeated && rising && (isPortalLanding(result.pose.x, result.pose.z) || toRest);
     if (!session.pvpMatchId && reported != null && !freshHit && !(defeated && rising && !stoodUp)) session.hp = reported;
     // The sand has its own count of health (on even footing it is not even the hunter's own): nothing told meanwhile changes it.
     if (next.maxHp != null && !session.pvpMatchId) session.maxHp = next.maxHp;

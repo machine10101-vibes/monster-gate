@@ -40,7 +40,9 @@ export function bodyOf(geo) {
 const leavesOf = (geo) => (geo.userData.leaves ||= share(geo, geo.userData.core, geo.index.count - geo.userData.core));
 
 export class LeafRing {
-  constructor() {
+  /** `made` is told of each mesh of leaves the ring makes. */
+  constructor(made = null) {
+    this.made = made;
     this.rows = new Set();
     /** Where the ring was last filled: { x, z, r }. */
     this.at = null;
@@ -99,6 +101,7 @@ export class LeafRing {
         leaves.boundingSphere = new THREE.Sphere();
         // Under the bodies' own mesh, so it is parked, brought back and taken away with them.
         row.mesh.add(leaves);
+        this.made?.(leaves);
       }
       leaves.setMatrixAt(n++, m4.fromArray(src, o));
     }

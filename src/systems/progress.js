@@ -1,6 +1,6 @@
 import { emptySkillSlots, SKILL_SLOTS } from '../data/skillSlots.js';
 import { CARVING_XP } from '../data/skillXp.js';
-import { ARMOR_SLOTS, GEAR, MATERIALS, SETS, corePieces, dropsOf, gearById, isMountGear, isToolGear } from '../data/catalog.js';
+import { ARMOR_SLOTS, CORE_SLOTS, GEAR, MATERIALS, SETS, corePieces, dropsOf, gearById, isMountGear, isToolGear } from '../data/catalog.js';
 import { CLASSES, SKILLS, TIER_POINTS, attrDef, weaponDef } from '../data/skills.js';
 import { blankSkills, holdsSkill, normalizeSkillState, pathPoints, skillPointsEarned, talentSpent, tierOpen } from '../data/talents.js';
 import { PETS, normalizePets } from '../data/pets.js';
@@ -539,7 +539,10 @@ export class Progress {
   }
 
   get activeSets() {
-    return SETS.filter((s) => this.setComplete(s.id));
+    // The skills ask for this several times a frame. Only a set with a piece on the hunter can be complete, so only
+    // those are looked through for the rest of their pieces.
+    const worn = new Set(CORE_SLOTS.map((slot) => this.data.armor[slot] && gearById(this.data.armor[slot])?.set));
+    return SETS.filter((s) => worn.has(s.id) && this.setComplete(s.id));
   }
 
   /** Worn pieces that carry a stat of their own (spell books). */

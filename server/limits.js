@@ -70,7 +70,7 @@ export function createLimiter(now = () => Date.now()) {
  * Clamp a requested pose to the last accepted one.
  * Returns { pose, clamped, teleport }.
  */
-export function applyMove(prev, next, nowMs) {
+export function applyMove(prev, next, nowMs, landing = false) {
   const dt = prev.movedAt ? Math.max(0.05, Math.min(2, (nowMs - prev.movedAt) / 1000)) : 0.1;
   const dx = next.x - prev.x;
   const dz = next.z - prev.z;
@@ -98,8 +98,8 @@ export function applyMove(prev, next, nowMs) {
       teleport: false,
     };
   }
-  if (dist > TELEPORT_MAX) {
-    if (!isPortalLanding(next.x, next.z)) {
+  if (dist > TELEPORT_MAX || landing) {
+    if (!landing && !isPortalLanding(next.x, next.z)) {
       return { pose: { ...prev }, clamped: false, teleport: true };
     }
     return {

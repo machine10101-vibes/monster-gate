@@ -73,12 +73,17 @@ export function goThrough(game, den, cover = showEntering, painted = afterPaint)
   w.entering = den;
   painted(() => {
     w.entering = null;
+    const show = () => painted(uncover);
     try {
       // World 1 may have moved the hunter while the page went up.
       if (w.realm === 'over') enterCave(game, den);
-    } finally {
-      painted(uncover);
+    } catch (err) {
+      show();
+      throw err;
     }
+    // The page stays until the graphics card has made what the instance is drawn with, but the hunt goes on behind it.
+    if (game.prepareLook) game.prepareLook(3000).then(show, show);
+    else show();
   });
 }
 

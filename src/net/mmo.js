@@ -1184,11 +1184,20 @@ export class MmoClient {
     const nodes = this.entities?.nodes || [];
     const world = this.game?.world;
     if (!nodes.length || !world) return;
+    // An ore rock matches by its own ore (`home`): while it is a silver or gold deposit its `type` is not its own.
+    const kindOf = (n) => n.home || n.type;
+    // World 1 sends the few nodes near the hunter, and the world holds hundreds: look those few up, by id and by kind.
+    const byId = new Map();
+    const byKind = new Map();
+    for (const entry of nodes) {
+      if (!byId.has(entry.id)) byId.set(entry.id, entry);
+      if (String(entry.id).startsWith('wt:')) continue;
+      if (!byKind.has(kindOf(entry))) byKind.set(kindOf(entry), []);
+      byKind.get(kindOf(entry)).push(entry);
+    }
     for (const local of [...(world.rockNodes || []), ...(world.treeNodes || []), ...(world.fishSpots || []), ...(world.sheepNodes || [])]) {
-      // An ore rock matches by its own ore (`home`): while it is a silver or gold deposit its `type` is not its own.
-      const kindOf = (n) => n.home || n.type;
-      const remote = nodes.find((entry) => entry.id === local.serverId)
-        || nodes.find((entry) => kindOf(entry) === kindOf(local) && !String(entry.id).startsWith('wt:') && Math.hypot((entry.x || 0) - local.x, (entry.z || 0) - local.z) < 1.5);
+      const remote = byId.get(local.serverId)
+        || byKind.get(kindOf(local))?.find((entry) => Math.hypot((entry.x || 0) - local.x, (entry.z || 0) - local.z) < 1.5);
       if (!remote) continue;
       local.serverId = remote.id;
       // World 1 grew this rock back as a silver or gold deposit, or back as its own ore: redraw it.
