@@ -1,5 +1,5 @@
 import { VoxelModel, clamp, hash3, mix, shade } from '../engine/voxel.js';
-import { J, bundle, cyl } from './models.js';
+import { J, buildStall, bundle, cyl } from './models.js';
 
 /**
  * The coast's boats and piers. Rowboats (afloat, beached or turned keel-up) and pier lengths are shared by every
@@ -1427,6 +1427,44 @@ export function buildFishCrates(seed = 1) {
   R.post(0.6, 0.4, 0.24, 0.3, 0.1, 0x4f8fb0);
   R.post(0.6, 0.4, 0.12, 0.16, 0.16, iron(seed));
   return bundle([R.entry()]);
+}
+
+/** Half the width and half the depth of the fishing supplies stall's plank footing. */
+export const TACKLE_STALL = { hw: 2.2, hd: 1.5 };
+
+/**
+ * Windward Haven's fishing supplies stall, facing +z on a plank footing half a metre deep: poles stood at the corner, a
+ * net hung behind the keeper, reels, rope and a crab pot on the counter, lobster pots stacked at the side.
+ */
+export function buildTackleStall(seed = 1) {
+  const R = new Rig(0.0625, -2.3, -0.6, -1.6, 2.3, 3.3, 1.7);
+  const { hw, hd } = TACKLE_STALL;
+  R.fill(-hw, hw, -0.14, 0, -hd, hd, (x, y, z) => J(shade(0x8f6c45, 0.9 + 0.2 * hash3(0, 0, z >> 2, seed)), x >> 2, y, z, seed, 0.07));
+  for (const x of [-hw + 0.1, 0, hw - 0.1]) for (const z of [-hd + 0.1, hd - 0.1]) R.fill(x - 0.1, x + 0.1, -0.6, -0.14, z - 0.1, z + 0.1, wood(0x5a4228, seed));
+  netSheet(R, -1.6, 2.35, -1.05, 1.6, 2.35, -1.05, 1.5, seed, 0x3f6f5a);
+  // Poles against the left post, tips over the awning's edge.
+  for (const [x, tx, z, c] of [[-2.05, -1.98, 1.3, 0xb08a52], [-2.08, -2.1, 1.12, 0x8a5a2e], [-2.02, -2.16, 0.94, 0xc49a5a]]) {
+    R.line(x, 0, z, tx, 2.5, z - 0.25, c);
+    R.ball(x, 0.62, z - 0.04, 0.09, 0.09, 0.09, 0x3e424a);
+  }
+  // On the counter: two reels of line, a coil of rope and a crab pot.
+  for (const [x, r, c] of [[-1.2, 0.17, 0xe8dcc0], [-0.72, 0.23, 0x4f8fb0]]) {
+    R.post(x, 0.72, 1.24, 1.3, r + 0.06, iron(seed));
+    R.post(x, 0.72, 1.3, 1.5, r, c);
+    R.post(x, 0.72, 1.5, 1.56, r + 0.06, iron(seed));
+  }
+  coil(R, -0.05, 1.24, 0.72, 0.28, seed);
+  lobsterPot(R, 1.05, 1.24, 0.72, 0.85, seed + 2, 'x');
+  // The board on the counter's front: a white fish on blue.
+  R.fill(-0.85, 0.85, 0.3, 1.0, 1.12, 1.2, 0x2f5f6e);
+  R.ball(-0.08, 0.65, 1.22, 0.42, 0.2, 0.06, 0xf2e9d0);
+  for (let i = 0; i < 4; i++) R.fill(0.32 + i * 0.07, 0.4 + i * 0.07, 0.6 - i * 0.05, 0.7 + i * 0.05, 1.19, 1.27, 0xf2e9d0);
+  R.fill(-0.36, -0.28, 0.68, 0.74, 1.25, 1.33, 0x22303a);
+  lobsterPot(R, 1.98, 0, -0.55, 0.8, seed + 3, 'z');
+  lobsterPot(R, 1.98, 0, 0.4, 0.8, seed + 4, 'z');
+  lobsterPot(R, 1.98, 0.42, -0.08, 0.8, seed + 5, 'z');
+  const stall = buildStall(seed, [0x2f6f86, 0xf2ead3], 'bare');
+  return [...bundle([R.entry()]), ...stall];
 }
 
 /** A rack with nets hung out to dry and marker buoys leant against it. Long axis on x. */

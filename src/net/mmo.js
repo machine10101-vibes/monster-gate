@@ -975,7 +975,7 @@ export class MmoClient {
     }
     if (msg.type === 'social_result') {
       const pending=this.pendingSocial.get(String(msg.request_id||''));
-      if(pending){clearTimeout(pending.timer);this.pendingSocial.delete(String(msg.request_id));pending.resolve({ok:!!msg.ok,pending:!!msg.pending,code:msg.code||'',message:msg.message||''});}
+      if(pending){clearTimeout(pending.timer);this.pendingSocial.delete(String(msg.request_id));pending.resolve({ok:!!msg.ok,pending:!!msg.pending,code:msg.code||'',message:msg.message||'',...(Number.isFinite(msg.paid)?{paid:msg.paid}:{})});}
       return;
     }
     if (msg.type === TYPES.pong) {

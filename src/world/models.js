@@ -1214,7 +1214,8 @@ export function buildStall(seed, awning = [0xc8402f, 0xf2ead3], goods = 'apple')
     if (y > 9) return J(0x9a6b3d, x, y, z, seed, 0.06);
     return wood(x, y, z);
   });
-  for (let x = 6; x < 34; x++) {
+  // 'bare': the counter is left clear for the caller's own goods.
+  if (goods !== 'bare') for (let x = 6; x < 34; x++) {
     for (let z = 19; z < 24; z++) {
       const k = Math.floor((x - 6) / 4);
       if (goods === 'potion') {

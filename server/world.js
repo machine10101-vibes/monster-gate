@@ -37,6 +37,7 @@ import { healCap } from '../src/data/healing.js';
 import { harmlessPay, killXp } from '../src/data/skillXp.js';
 import { evadeFromUpgrades, normalizeUpgrades, rollDepositType } from '../src/data/preciousMetals.js';
 import { isPortalLanding, setPlacedPortals, TOWN_RETURN } from '../src/data/portals.js';
+import { TACKLE_SHOP, tacklePrice } from '../src/data/fishingTackle.js';
 import { CLASSES, SKILLS } from '../src/data/skills.js';
 import { skillPointsEarned } from '../src/data/talents.js';
 import { COMBAT_STATS, armorReduction, hunterLevel, mitigatedDamage, monsterHitDamage, normalizeFocus, strengthMultiplier } from '../src/data/combatStats.js';
@@ -781,6 +782,14 @@ export class World {
           send(session.ws, 'social_result', { request_id: String(msg.request_id || ''), ok: false, message: err.message });
         }
       }
+      else if (msg.type === 'tackle_buy') {
+        try {
+          const paid = await this.tackleBuy(session, msg);
+          send(session.ws, 'social_result', { request_id: String(msg.request_id || ''), ok: true, paid });
+        } catch (err) {
+          send(session.ws, 'social_result', { request_id: String(msg.request_id || ''), ok: false, message: err.message });
+        }
+      }
       else if (msg.type === TYPES.gather) {
         try { await this.gather(session, msg); }
         catch (err) {
@@ -1482,6 +1491,7 @@ export class World {
     if (this.zoneIsFull(zone, session.id)) throw new ProtocolError('charter', 'The destination is full. Try again shortly.');
     const pose = { ...destination, y: returning ? CHARTER.shoreY : CHARTER.deckY,
       yaw: session.yaw, hp: session.hp, realm: returning ? 'over' : 'cave', charter: !returning };
+    session.charterOnDeck = false;
     session.charterBusy = true;
     try {
       await this.persist.charterTravel(session.charId || session.userId, pose, returning ? 0 : CHARTER.fare);
@@ -1494,6 +1504,25 @@ export class World {
     }
   }
 
+  /** The fishing supplies stall at Windward Haven sells a tool: World 1 takes the gold and records the tool in one save. */
+  async tackleBuy(session, msg) {
+    if (session.guest || !session.userId || !this.persist?.buyTool) throw new ProtocolError('auth', 'Sign in to buy fishing tools in World 1.');
+    const tool = String(msg.tool || '');
+    const price = tacklePrice(tool);
+    if (price === null) throw new ProtocolError('tackle', 'The stall does not sell that.');
+    if (session.tackleBusy || session.charterBusy || session.riftRunId || session.pvpMatchId || session.hp <= 0) throw new ProtocolError('tackle', 'You cannot buy that right now.');
+    if (session.charterActive || Math.hypot(session.x - TACKLE_SHOP.x, session.z - TACKLE_SHOP.z) > TACKLE_SHOP.reach) {
+      throw new ProtocolError('tackle', `Speak to ${TACKLE_SHOP.keeper} at Windward Haven to buy that.`);
+    }
+    session.tackleBusy = true;
+    try {
+      // In line behind the purse updates sent just before it, so gold earned a moment ago counts.
+      return await this.market.serial(() => this.persist.buyTool(session.charId || session.userId, tool, price));
+    } finally {
+      session.tackleBusy = false;
+    }
+  }
+
   move(session, msg) {
     if (session.charterBusy || this.now() < (session.charterArriveAt || 0)) return;
     if (session.pvpMatchId && session.pvpDead) { session.move = 0; return; }
@@ -1502,11 +1531,18 @@ export class World {
       return;
     }
     const next = readMove(msg);
-    if (inFishingCharter(next.x, next.z) !== Boolean(session.charterActive)) {
+    const aboard = inFishingCharter(next.x, next.z);
+    // The Teleportation Tome, and standing up in Oakhollow after a faint, carry a hunter off the boat. Only one whose
+    // own screen has shown them on deck: steps sent from the docks before the crossing ended are not a way back.
+    const ashore = !aboard && session.charterActive && session.charterOnDeck && isPortalLanding(next.x, next.z);
+    if (aboard !== Boolean(session.charterActive) && !ashore) {
       send(session.ws, errorFrame('charter', 'Use Captain Mera to travel between the harbor and the fishing grounds.'));
       return;
     }
-    if (session.charterActive) next.zone = 'cave';
+    if (aboard) {
+      next.zone = 'cave';
+      session.charterOnDeck = true;
+    }
     const result = applyMove(session, next, this.now());
     if (result.teleport) {
       // Steps sent before their screen heard that they are in the Colosseum, or home from it.
@@ -1544,6 +1580,7 @@ export class World {
     else if (!next.zone || next.zone === 'Oakhollow' || next.zone === prevZone) {
       session.zone = zoneAt(session.x, session.z, session.zone === 'cave' ? 'cave' : 'over');
     }
+    if (ashore) session.zone = zoneAt(session.x, session.z, 'over');
     if (session.zone !== prevZone && this.zoneIsFull(session.zone, session.id)) {
       this.rejectZoneFull(session, session.zone);
       session.x = prevX;
@@ -1552,6 +1589,10 @@ export class World {
       session.yaw = prevYaw;
       session.zone = prevZone;
       return;
+    }
+    if (ashore) {
+      session.charterActive = false;
+      session.charterOnDeck = false;
     }
     if (this.now() - (session.appearanceCheckedAt || 0) >= 5000) void this.refreshAppearance(session);
     this.dirty.add(session.id);

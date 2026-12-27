@@ -177,6 +177,21 @@ export class Gathering {
     return best && this.targetOf(best.kind, best.n);
   }
 
+  /**
+   * True when a person `d` metres off answers F before the work in reach does: they stand nearer than the fishing
+   * hole, rock or tree. Aboard the charter every spot of deck beside Captain Mera is in reach of a hole, so without
+   * this F could only fish there and nobody could sail home. Work under way, or a thing the hunter clicked, keeps F.
+   */
+  yieldsTo(d) {
+    if (this.session) return false;
+    const t = this.near || this.findTarget();
+    if (!t) return true;
+    const n = t.node || t.fire;
+    if (this.picked && this.picked.node === n) return false;
+    const P = this.game.player.pos;
+    return d < (staysOnSpot(t.kind) ? Math.hypot(n.standX - P.x, n.standZ - P.z) : Math.hypot(n.x - P.x, n.z - P.z));
+  }
+
   /** How far the hunter is from working this, or null when it is out of reach or not ready. */
   reachOf(kind, n) {
     const P = this.game.player.pos;
@@ -396,7 +411,7 @@ export class Gathering {
           ? 'Ask Mira in Oak Hallow for your first small net.'
           : want === 'fishrod'
           ? 'You need a fishing pole. Pip in the Oakhollow square has a spare.'
-          : `You need a ${available?.toolName || 'fishing tool'}. Follow the Tide Ledger to unlock it.`, 2500);
+          : `You need a ${available?.toolName || 'fishing tool'}. Marlo Finch sells one at Windward Haven, or follow the Tide Ledger.`, 2800);
         return false;
       }
       spec = { kind: t.kind, node: s, fish, go: { x: s.standX, z: s.standZ }, face: Math.atan2(s.x - s.standX, s.z - s.standZ) };

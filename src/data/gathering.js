@@ -644,13 +644,13 @@ export const QUEST_TOOLS = [...FISHING_QUEST_TOOLS, ...KIT_TOOLS, ...TRADE_TOOLS
 
 export const TOOLS = [
   { id: 'pickaxe', held: 'pick', name: 'Iron Pickaxe', desc: 'Mining starter tool. Better pickaxes shorten the time between ore-chance strikes.' },
-  { id: 'fishrod', held: 'fishrod', name: 'Fishing Pole', desc: 'Used at pole spots and ice fishing holes to land trout, salmon, pike, sturgeon, tuna, stingray and tiger shark.' },
-  { id: 'fishnet', held: 'fishnet', name: 'Small Net', desc: 'Used at net spots on the dock and the river to scoop shrimp and pike minnow.' },
+  { id: 'fishrod', held: 'fishrod', name: 'Fishing Pole', desc: 'Used at pole spots and ice fishing holes to land trout, salmon, pike and stingray.' },
+  { id: 'fishnet', held: 'fishnet', name: 'Small Net', desc: 'Used at net spots on the dock and the river to scoop shrimp, bait fish and pike minnow.' },
   { id: 'large_net', held: 'large_net', name: 'Large Net', desc: 'A reinforced net for jellyfish and sea turtles in offshore waters.' },
   { id: 'lobster_pot', held: 'lobster_pot', name: 'Lobster Pot', desc: 'A baited trap for lobsters on reef seabeds.' },
   { id: 'crab_pot', held: 'crab_pot', name: 'Crab Pot', desc: 'A heavy trap for king crabs on cold seabeds.' },
-  { id: 'large_reel', held: 'large_reel', name: 'Large Fishing Reel', desc: 'A strong reel for grouper and giant eel on reefs.' },
-  { id: 'ocean_reel', held: 'ocean_reel', name: 'Ocean Fishing Reel', desc: 'A deep water reel for giant squid on offshore charters.' },
+  { id: 'large_reel', held: 'large_reel', name: 'Large Fishing Reel', desc: 'A strong reel for grouper, sturgeon and giant eel.' },
+  { id: 'ocean_reel', held: 'ocean_reel', name: 'Ocean Fishing Reel', desc: 'A deep water reel for tuna, tiger shark and the giant squid of the offshore charters.' },
   { id: 'shears', held: 'shears', name: 'Wool Shears', desc: 'Sprung steel shears for taking the fleece off a sheep. The sheep keeps the rest.' },
   { id: 'tinderbox', held: 'tinder', name: 'Tinderbox', desc: 'Lights a campfire from logs in the bag.' },
 ];
