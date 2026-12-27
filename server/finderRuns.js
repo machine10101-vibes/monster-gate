@@ -163,6 +163,8 @@ export function createFinderRuns(hooks) {
     tell(run, true, quiet || run.endedAt ? '' : `${person.name} left your group.${came.length ? ` ${came.join(' and ')} ${came.length > 1 ? 'take' : 'takes'} the place.` : ''}`);
   }
   function end(run, silent = false) {
+    // Nobody is called in for hunters who part because it is over.
+    run.fill = false;
     if (silent) for (const p of run.people) { run.roles.delete(p.id); byId.delete(p.id); }
     else for (const p of [...run.people]) part(run, p);
     for (const c of [...run.champions]) dismiss(run, c);

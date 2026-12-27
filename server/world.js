@@ -519,8 +519,8 @@ export class World {
       levelOf: (s) => hunterLevel((stat) => levelForXp(s[`${stat}Xp`] || 0, stat)),
       partyOf: (id) => this.social.parties.partyOf(id),
       formParty: (ids, leader) => this.social.bringTogether(ids, leader),
-      /** An instance cleared goes on a hunter's record at once. */
       queued: (s) => !!this.finder.ticketOf(s.id),
+      /** An instance cleared goes on a hunter's record at once. */
       record: (s, instance, time) => {
         const { groups, mark } = groupsAfter(s.finderGroups, instance, time);
         s.finderGroups = groups;
