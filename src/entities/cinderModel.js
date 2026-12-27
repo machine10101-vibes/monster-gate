@@ -12,7 +12,6 @@ import { graspForm, hang, hangSkirt, ragged, rebody } from './giantBody.js';
 /* ------------------------------------------------------------ colours, dark to light ------------------------------------------------------------ */
 
 const BASALT = [0x14101a, 0x221d26, 0x332c35, 0x474049, 0x5f5761, 0x7d747d];
-const SLAG = [0x1a1413, 0x2b2220, 0x3f3330, 0x554642, 0x6e5d57, 0x8b7871];
 const IRON = [0x1d1f24, 0x30333a, 0x474b53, 0x636871, 0x868c96];
 const GLASS = [0x0c0812, 0x181020, 0x281c36, 0x40305a, 0x6f5a98];
 const ASH = [0x2a2628, 0x3d383a, 0x534d4f, 0x6b6466, 0x857d7e];
@@ -24,7 +23,6 @@ const DEEP = 0x9c1e04 | GLOW;
 const CHAR = 0x0a0709;
 
 const BUILD = {
-  warden: { W: 13.8, D: 8.8, belly: 0.7, arm: 5.5, leg: 6.3, shoulderX: 19, legX: 7.2, neck: 5, K: 1.55 },
   caller: { W: 9.2, D: 5.9, belly: 0, arm: 3.4, leg: 4.1, shoulderX: 13.5, legX: 5, neck: 3, K: 1.55 },
   lord: { W: 14.4, D: 9, belly: 0, arm: 5.8, leg: 6.5, shoulderX: 20, legX: 7.6, neck: 5.2, K: 1.65 },
 };
@@ -97,40 +95,6 @@ function heatOf(B, part, q) {
 }
 
 /* ------------------------------------------------------------ heads ------------------------------------------------------------ */
-
-/** Skorr's helm: a furnace door for a face, riveted, a chimney standing on the crown of it. */
-const wardenHead = (K) => carveForm({
-  K, box: [-12, 12, -5, 30, -12, 12], blend: 0.8, shell: 0.9, core: IRON[0],
-  shapes: [
-    ell('helm', [0, 7.6, -0.6], [7.6, 8.4, 7.8]),
-    ell('helm', [0, 10, -0.8], [7.2, 6.4, 7.4]),
-    slab('jaw', [0, 1, 2.6], [5.9, 3.4, 5.6], 1.6, { hard: false }),
-    path('rim', [[-6.3, 9.8, 4], [-3.6, 10.6, 6.9], [0, 10.9, 7.8], [3.6, 10.6, 6.9], [6.3, 9.8, 4]], 1.15, 1.15, { hard: true }),
-    path('stack', [[0, 13, -3.6], [0, 22, -4.4]], 2.6, 2.6, { hard: true }),
-    hoop('collar', [0, 21, -4.3], 2.7, 0.85),
-    hoop('collar', [0, 15.6, -3.8], 2.7, 0.7),
-    tongue(0, 20.4, -4.4, 8.4, 2, 0.8, -1.6, 1), tongue(-0.8, 20.4, -4.8, 5.4, 1.5, -1.2, -1, 2),
-    ...both((k) => shard('horn', [k * 6.6, 9, -0.6], [k * 0.8, 0.5, 0.16], 8.4, 1.9)),
-    ...[-2, -1, 0, 1, 2].map((i) => path('bar', [[i * 1.95, 8.8, 7.2 - Math.abs(i) * 0.5], [i * 1.95, 4, 8.4 - Math.abs(i) * 0.4], [i * 1.75, -0.8, 7.9 - Math.abs(i) * 0.4]], 0.55, 0.55, { hard: true })),
-    path('bar', [[-4.6, 4.6, 7.4], [0, 4.6, 8.7], [4.6, 4.6, 7.4]], 0.6, 0.6, { hard: true }),
-  ],
-  paint: (q) => {
-    const { x, y, z, d, tag } = q;
-    if (tag === 'flame') return blaze(q);
-    if (d > 0) return 0;
-    if (tag === 'horn') return ((q.shape.along(x, y, z) * 9) % 1) < 0.24 ? IRON[0] : iron(q, 0.08);
-    if (tag === 'stack') return y > 21.4 && Math.hypot(x, z + 4.4) < 1.9 ? HOT : iron(q, -0.12);
-    if (tag === 'bar') return iron(q, y > 7 || y < 0 ? 0 : 0.12);
-    if (tag === 'collar' || tag === 'rim') return (Math.floor((Math.atan2(x, z + (tag === 'collar' ? 4 : 0)) + 9) * 5.5) % 3 === 0 && Math.abs(q.ny) < 0.8) ? IRON[4] : iron(q, 0.12);
-    // The fire inside, seen between the bars, with two hotter coals in it for eyes.
-    if (z > 4.4 && Math.abs(x) < 5 && y > -1 && y < 9) return Math.hypot(Math.abs(x) - 2.6, y - 7) < 1.3 ? WHITE : molten(0.42 + (4 - y) * 0.04 + vnoise(x * 0.6, y * 0.6, 0, 322) * 0.4);
-    // Riveted plates, with a seam over the crown.
-    if (Math.abs(x) < 0.4 && y > 11) return IRON[0];
-    if (Math.abs(y - 9.4) < 0.4 && z < 4) return IRON[0];
-    if (Math.abs(y - 10.6) < 0.5 && Math.floor((Math.atan2(x, z) + 9) * 5) % 2) return IRON[4];
-    return iron(q);
-  },
-});
 
 /** Ashara's: a face of dark glass, burning eyes, a crown of glass blades, and hair that is fire. */
 const callerHead = (K) => carveForm({
@@ -415,61 +379,6 @@ function kindle(parts, piece, key, head, { at = COARSE, ramp = BASALT, wear = ()
   });
   parts.flames = [];
   return B;
-}
-
-export function wardenExtras(parts, piece) {
-  const banded = (part, k, q) => {
-    // Bands of iron riveted round him, holding the slag together.
-    const at = part === 'torso' ? [20.6] : part === 'upperArm' ? [-9.4] : part === 'foreArm' ? [-3, -9.4] : part === 'thigh' ? [-14] : [-6.4, -14.6];
-    if (q.tag === 'finger' || q.tag === 'thumb' || q.tag === 'toe' || q.tag === 'hand') return 0;
-    for (const y of at) {
-      const e = Math.abs(q.y - y);
-      if (e < 1.35) return q.d > 1.25 ? -1 : e < 0.55 && ((Math.atan2(q.x, q.z) * 5) % 1.5 + 1.5) % 1.5 < 0.6 ? IRON[4] : e > 0.95 ? IRON[1] : iron(q, 0.06);
-    }
-    return 0;
-  };
-  const B = kindle(parts, piece, 'warden', wardenHead, { ramp: SLAG, at: BROAD, wear: banded });
-  parts.head.scale.setScalar(1.12);
-  // The furnace itself: a door in his belly, its bars, and the fire behind them.
-  hang(parts.body, piece, 'door', () => carveForm({
-    K: B.K, box: [-8, 8, -8, 8, -2, 4], core: CHAR, shapes: [
-      ell('fire', [0, 0, -0.8], [5.6, 5.6, 1.6], { hard: true }), hoop('ring', [0, 0, 0.2], 6, 1.15, 'z'), ...[-2, -1, 0, 1, 2].map((i) => path('bar', [[i * 2.1, -5.2 + Math.abs(i) * 0.7, 0.9], [i * 2.1, 0, 1.8], [i * 2.1, 5.2 - Math.abs(i) * 0.7, 0.9]], 0.52, 0.52, { hard: true })),
-      path('bar', [[-5.6, 0, 1], [0, 0, 2.2], [5.6, 0, 1]], 0.6, 0.6, { hard: true }), slab('hinge', [6.4, 3, 0.4], [1.3, 1, 1], 0.4), slab('hinge', [6.4, -3, 0.4], [1.3, 1, 1], 0.4),
-    ],
-    paint: (q) => (q.d > 0 ? 0 : q.tag === 'fire' ? molten(0.98 - Math.hypot(q.x, q.y + 1.4) * 0.09 + (vnoise(q.x * 0.5, q.y * 0.5, 0, 374) - 0.5) * 0.3) : q.tag === 'ring' && Math.floor((Math.atan2(q.x, q.y) + 9) * 3.2) % 2 && q.nz > 0.5 ? IRON[4] : iron(q, 0.1)),
-  }), 0, 12.4, B.D * 1.06);
-  // Two stacks out of his back, and an anvil riveted over each shoulder.
-  hang(parts.body, piece, 'stacks', () => carveForm({
-    K: B.K, box: [-12, 12, 8, 50, -(B.D + 10), -(B.D - 5)], core: CHAR,
-    shapes: both((k) => [path('stack', [[k * 5.4, 12, -(B.D * 0.72)], [k * 6, 24, -(B.D + 1.6)], [k * 7, 36, -(B.D + 2.6)]], 2.5, 2.3, { hard: true }), hoop('lip', [k * 7, 36, -(B.D + 2.6)], 2.4, 0.95), hoop('lip', [k * 6.2, 26, -(B.D + 1.8)], 2.4, 0.75), tongue(k * 7, 35, -(B.D + 2.6), 11, 2, k * 1.4, -2, k + 2), tongue(k * 6.6, 35, -(B.D + 2.2), 7, 1.5, -k, -1, k + 5)]),
-    paint: (q) => (q.tag === 'flame' ? blaze(q) : q.d > 0 ? 0 : q.tag === 'lip' ? iron(q, 0.16) : vnoise(q.x * 0.5, q.y * 0.3, q.z * 0.5, 375) > 0.7 ? 0x5a2c1a : iron(q, -0.1)),
-  }));
-  for (const k of [-1, 1]) {
-    const g = hang(parts.body, piece, `anvil${k}`, () => carveForm({
-      K: B.K, box: [-13, 13, -6, 7, -7, 7], shell: 0, blend: 0.8, core: IRON[0],
-      shapes: [slab('top', [k * 0.4, 3, 0], [6.4, 1.8, 4.2], 0.7), slab('waist', [0, 0.4, 0], [4, 2.2, 3.2], 0.8, { hard: false }), slab('foot', [0, -2.4, 0], [5.6, 1.6, 4.8], 0.8), path('horn', [[k * 5.4, 3, 0], [k * 9, 3.4, 0], [k * 12, 4.6, 0]], 1.75, 0.3, { hard: true })],
-      paint: (q) => (q.d > 0 ? 0 : q.tag === 'top' && q.ny > 0.6 ? (Math.abs(q.x - k * 2) < 2.4 && Math.abs(q.z) < 2 && vnoise(q.x * 0.6, 0, q.z * 0.6, 376) > 0.45 ? RED : IRON[4]) : q.tag === 'foot' && Math.abs(q.y + 2.4) < 0.5 && Math.floor((q.x + 30) / 1.4) % 3 === 0 ? IRON[4] : iron(q)),
-    }), k * (B.shoulderX - 0.6), 27, 0);
-    g.rotation.z = -k * 0.3;
-    if (k > 0) parts.pauldron = g;
-    else parts.pauldronL = g;
-  }
-  for (const elbow of [parts.elbowL, parts.elbowR]) hang(elbow, piece, 'cuff', () => paintCuff(B.K, B.arm * 0.82, 5, 3.4, true), 0, -6.4, 0);
-  // An apron of iron scales over a singed hide.
-  hangSkirt(parts, piece, 'apron', {
-    len: 22, flare: 2.8, open: 0, layers: [
-      { out: 0.7, thick: 1, hem: (a) => (Math.abs(a) < 1 ? 17.5 - Math.abs(a) * 5 : 8.4), paint: (p) => {
-        const row = Math.floor(p.h / 3);
-        const u = (((p.a * 9 + (row % 2) * 0.5) % 1.15) + 1.15) % 1.15;
-        const v = (((p.h % 3) + 3) % 3) / 3;
-        if (p.h < 0.8) return IRON[4];
-        if (v > 0.62 + (1 - Math.abs(u / 1.15 - 0.5) * 2) * 0.36) return IRON[0];
-        return Math.abs(u - 0.57) < 0.12 && v < 0.3 ? IRON[4] : toneAt(IRON, 0.62 - v * 0.34 + (hash3(row, Math.floor((p.a * 9 + (row % 2) * 0.5) / 1.15), 0, 377) - 0.5) * 0.3);
-      } },
-      { out: -0.6, thick: 1.2, hem: ragged(22, 13, 5, 378), folds: 9, deep: 0.5, paint: (p) => (p.hem < 0.8 ? RED : p.hem < 1.8 ? CHAR : toneAt([0x24170f, 0x372418, 0x4c3222, 0x62432e], 0.5 + p.fold * 0.24)) },
-    ],
-  });
-  parts.sword.add(piece('maul', () => paintMaul(B.K, 34, 6, false)));
 }
 
 export function flamecallerExtras(parts, piece) {

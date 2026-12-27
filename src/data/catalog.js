@@ -1028,7 +1028,7 @@ export const MONSTERS = [
   },
   {
     id: 'furnacewarden', name: 'Skorr, the Furnace Warden', level: 135, temper: 'Furious', style: 'Melee', habitat: 'The Slag Falls, the second hall of the Emberdeep',
-    desc: 'A giant of cooled slag banded in black iron, nearly three times a hunter\'s height: shoulders like anvils with fire standing on them, a grate for a face with the furnace showing through it, and a maul that is a block of basalt on a beam. Skorr brings the maul over his head and down. The curtain of fire on the way out of the Slag Falls burns while he or any of his hall stand.',
+    desc: 'A walking furnace nearly three times a hunter\'s height: a barrel of cooled slag held together by black iron hoops, an anvil on each shoulder with fire standing on it, a grate for a face and a chimney for a crown. The door in his belly rattles on its latch as he comes. His maul is seven columns of basalt strapped to a beam. Skorr brings it over his head with both hands, and the door flies open where it lands, or swings it round at the height of a hunter. Left alone he opens the door to look at his fire, knocks the columns tight with his fist, blows out his flues or stamps. When he is beaten the hoops go one after another. The curtain of fire on the way out of the Slag Falls burns while he or any of his hall stand.',
     lore: 'The cyclops smiths of Cindereye say the Furnace Warden was the first thing the mountain made when it woke, to keep the fire in. He has never been seen to leave the falls.',
   },
   {
