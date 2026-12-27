@@ -293,4 +293,7 @@ after pictures sent to the owner. They go live once all ten are done.
 
 ## Release
 
-Not released yet.
+- Pull request #985, squash-merged at `18947d5d`, 2026-12-27 06:47 UTC; all its checks passed. "Build and publish GitHub Pages" and "World 1 production verification" passed on that commit.
+- World 1 deployed by hand at 07:24 UTC (Render `dep-dcobqhuc6qcc73fn5j60`), live 07:27 at `46c89e28`, which also holds #982 of another session; `/healthz` answers with that build. Nobody was on it.
+- The ten are marked done on the owner's checklist, with their new pictures.
+- Not touched: #761 (the owner's, open), whose Bellwarden part edits `bellwardenModel.js`, which is gone; and #862.
