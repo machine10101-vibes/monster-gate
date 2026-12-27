@@ -134,6 +134,9 @@ export function mountFinder(game) {
     return [id, b];
   });
 
+  // A phone on its side has room for the names alone: there the chosen one is explained in a line below them.
+  const kindLine = el('gf-kind-line', '', 'p');
+
   const tools = el('gf-tools');
   const find = el('wg-input mg-input', '', 'input');
   Object.assign(find, { type: 'search', placeholder: 'Find an instance or boss' });
@@ -191,7 +194,7 @@ export function mountFinder(game) {
   foot.append(count, go);
   const hears = el('gf-hears', '<input type="checkbox"> Tell me when hunters are looking for a group', 'label');
   hears.querySelector('input').addEventListener('change', (e) => finder.hear(e.target.checked));
-  form.append(party, el('mg-social-h', 'Your role'), roles.row, hint, el('mg-social-h', 'Your group'), kinds, el('mg-social-h', 'Instances'), tools, el('gf-bar'), list, none, hears, foot);
+  form.append(party, el('mg-social-h', 'Your role'), roles.row, hint, el('mg-social-h', 'Your group'), kinds, kindLine, el('mg-social-h', 'Instances'), tools, el('gf-bar'), list, none, hears, foot);
   const tally = el('gf-tally', '', 'span');
   form.querySelector('.gf-bar').append(tally, every);
   const closed = el('mg-social-note', 'The Group Finder is not open on this server yet. It comes with the next update of World 1.', 'p');
@@ -249,6 +252,7 @@ export function mountFinder(game) {
       b.classList.toggle('on', pick.kind === id);
       b.setAttribute('aria-pressed', String(pick.kind === id));
     }
+    text(kindLine, KINDS.find(([id]) => id === pick.kind)?.[2] || '');
     const wanted = questBosses(game.journal);
     for (const r of rows) {
       r.quest = wanted.has(r.boss);

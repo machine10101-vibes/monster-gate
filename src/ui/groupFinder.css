@@ -22,6 +22,7 @@
 .gf-roles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .gf-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .gf .gf-hint { font-size: 13px; color: #b3a995; }
+.gf .gf-kind-line { display: none; }
 :is(.gf-role, .gf-kind, .gf-row) { font-family: inherit; text-align: left; color: #ece6da; background: rgba(8, 7, 12, 0.5); border: 1px solid var(--gf-line); border-radius: 6px; cursor: pointer; transition: border-color 0.12s, background 0.12s; }
 :is(.gf-role, .gf-kind, .gf-row):hover:not(:disabled) { border-color: var(--mg-gold); }
 :is(.gf-role, .gf-kind, .gf-row, .gf-chip, .gf-link, .gf-pill button):focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
@@ -230,6 +231,16 @@ body.touch .gf-mate:not(.down) small { display: none; }
 body.touch .gf-order { min-height: 34px; }
 /* A phone on its side: everything in one look. */
 @media (max-height: 480px) {
+  /* The instances are what one came for: only names above them, without headings. */
+  .gf-form { gap: 6px; }
+  .gf-form .mg-social-h { display: none; }
+  .gf .gf-kind-line { display: block; font-size: 13px; color: #b3a995; }
+  .gf-role { min-height: 44px; padding: 4px 10px; }
+  .gf-role:not(:disabled) small, .gf .gf-hint { display: none; }
+  .gf-kind { min-height: 40px; padding: 4px 12px; }
+  .gf-kind small { display: none; }
+  .gf-foot { bottom: -8px; padding: 6px 4px 8px; }
+  .gf-go { min-height: 40px; }
   /* Faces side by side with the bar under each; a tap on the name brings the orders. */
   #hud #run-frame, body.touch #hud #run-frame { width: min(196px, calc(60vw - 24px)); padding: 3px 6px 5px; }
   #run-frame .gf-run-top { min-height: 24px; font-size: 12.5px; }

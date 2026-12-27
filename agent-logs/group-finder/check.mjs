@@ -66,7 +66,7 @@ assert.deepEqual((await page('ann', 'return g.social.snapshot().party.members.ma
 await until('the monsters of the den', () => page('ann', "return g.monsters.filter((m) => m.serverId && Math.hypot(m.x - 1232, m.z - 920) < 90).length > 0"));
 await shot('ann', 'arrived', 1280, 720);
 step('both stand in the Budge Nest as one party, and see each other and the den\'s monsters');
-await until('both see their group', async () => (await page('ann', "return document.getElementById('run-frame').innerText")).includes('Bea') && !(await page('bea', "return document.getElementById('run-frame').hidden")));
+await until('both see their group', async () => (await page('ann', "return document.getElementById('run-frame').textContent")).includes('Bea') && !(await page('bea', "return document.getElementById('run-frame').hidden")));
 // The boss falls (one blow short of it, World 1 strikes the last), and both read what everybody did.
 await world("const run = [...srv.world.runs.runs.values()][0]; const boss = run.monsters.find((m) => m.type === run.goal.type); boss.hp = 0; boss.state = 'dead'; srv.world.runs.dealt(session('ann'), boss, 1, true); return 1");
 for (const who of ['ann', 'bea']) await until(`${who} reads the report`, () => page(who, "return document.querySelector('.gf-report')?.classList.contains('on')"));
