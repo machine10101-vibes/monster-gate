@@ -23,3 +23,19 @@
 - Close-up photos on the world map are only made of the continent that is loaded; the other shows its flat picture.
 - The code and the shared models of both continents are still downloaded and made at load.
 - `server/` and what it reads of `src/data` are unchanged.
+
+## Checks
+
+- `npm run build`: ok. `node server/scripts/smoke.mjs`: ok.
+- Whole test suite in four parts on the first commit of this pull request: seven tests failed (below); each passes after its fix. The pull request's own run covers the merged commit.
+- New: `tests/continent-loading.test.js` (10), one more in `tests/placed-portals.test.js`.
+- In a browser, main against this branch with Noreldin first and with Casindora first: the same colliders, trees, ore, fishing spots, lights, gates, portals, people, props, meshes and ground on both continents, and the finished world map the same to the pixel.
+- Building the world in the software test browser, not under identical load: 53 s both (main), 36 s Noreldin alone, 20 s Casindora alone. No real phone or graphics card measured.
+- Two hunters on a local World 1 (`agent-logs/pvp-coliseums/match.mjs`, frozen copy): login on Noreldin and on Casindora with only that continent made; Falenstine by ship and by portal; login on Noreldin when the device last saw Casindora (held behind the page, then on the ground). Both met on the same quay and saw each other.
+- Not checked: a real phone, a real graphics card, the live site in a browser, walking out of an instance onto the other continent in a browser (tested without one).
+
+## Failures
+
+- 2026-12-27, iteration 1, `npm test`: "the client builds the spots with their server ids", "full map and minimap both use the world terrain raster", "the game loop steps only while WorldHold allows it", "one faulty monster ...", "the Northern Jungle keeps out ...". Root cause: they read the source for lines that moved or were reworded. Outcome: they read the new ones, with the same rule kept (one gated step, faults caught); passed.
+- 2026-12-27, iteration 1, `npm test`: "added rocks, trees and fishing spots ...", "Cannot read properties of undefined (reading 'has')". Root cause: `World.hasGround` needed the list of made continents. Outcome: a world without one has all its ground; passed.
+- 2026-12-27, iteration 1, `npm test`: "placed portals go up ...". Root cause: the test's world had made no continent, so its portal waited for ground. Outcome: the test's world has Noreldin; a waiting portal has its own test; passed.
