@@ -1,7 +1,7 @@
 import { hash3 } from '../engine/voxel.js';
 import { GLOW } from './piratePaint.js';
 import { both, carveForm, clamp01, ell, hoop, path, shine, slab, toneAt, vnoise } from './giantForm.js';
-import { carveAt, graspForm, hang, hangSkirt, leather, ragged, rebody, shag } from './giantBody.js';
+import { carveAt, hang, hangSkirt, leather, ragged, rebody, shag } from './giantBody.js';
 
 /**
  * The one-eyed giants of the Titan's Fold, carved on the bodies of src/entities/giantBody.js. Lengths are in the
@@ -20,21 +20,17 @@ const ROCK = [0x39322b, 0x51473d, 0x6a5e52, 0x857869, 0xa19584];
 const HIDE = [0x2a1b10, 0x432d1b, 0x5e4127, 0x7a5736, 0x977148];
 const FLEECE = [0x86775d, 0xb0a182, 0xd0c4a4, 0xe8dfc4, 0xf8f2e0];
 const RUSSET = [0x3c1c0e, 0x5e2f16, 0x7e4420, 0xa05e30];
-const GREY = [0x5d574f, 0x817a70, 0xa59d91, 0xc7bfb2, 0xe2dccf];
-const ROBE = [0x26221f, 0x37322e, 0x4a443e, 0x605850, 0x786f65];
 const CLAY = 0xeee6d2;
 const EYE = 0xffc83a;
 const EYE_HI = 0xfff2b0;
 const EYE_DEEP = 0xd8741a;
 
 const SKIN = {
-  seer: [0x45443f, 0x5f5e59, 0x7a7872, 0x94918b, 0xaeaaa3, 0xc8c4bb],
   king: [0x492f1f, 0x66452e, 0x845d3d, 0x9f754e, 0xb78e64, 0xcda87d],
 };
 
 /** `K` is how finely each is carved: the larger it stands, the finer, so a voxel is about as big on all of them. */
 const BUILD = {
-  seer: { W: 11.2, D: 7, belly: 0, arm: 4, leg: 5, shoulderX: 15.6, legX: 6, neck: 4.1, K: 1.6 },
   king: { W: 14.4, D: 9.4, belly: 1.1, arm: 5.8, leg: 6.8, shoulderX: 19.5, legX: 7.6, neck: 5.8, K: 1.75 },
 };
 
@@ -277,41 +273,6 @@ function paintClub(K, len, r, { iron = false, roots = false } = {}) {
   });
 }
 
-/** Mogra's staff: a splinter of standing stone held in the roots of a dead ash, cut with the eye. */
-function paintStoneStaff(K) {
-  const L = 44;
-  const shapes = [
-    path('haft', [[0, -9, 0], [0.3, 12, 0.3], [-0.3, 28, -0.2], [0, L, 0]], 1.25, 1.5),
-    ell('stone', [0, L + 6.6, 0], [2.4, 9.6, 3.7], { hard: true }),
-    ...[0, 1, 2, 3].map((i) => {
-      const a = (i / 4) * Math.PI * 2 + 0.4;
-      return path('claw', [[Math.sin(a) * 0.8, L - 4, Math.cos(a) * 0.8], [Math.sin(a) * 2.9, L - 0.5, Math.cos(a) * 3.6], [Math.sin(a) * 2.7, L + 4.6, Math.cos(a) * 3.9], [Math.sin(a) * 1.6, L + 7.4, Math.cos(a) * 2.8]], 1.05, 0.4);
-    }),
-    ...both((k) => path('cord', [[k * 1.2, L - 3, -1], [k * 1.9, L - 8, -1.4], [k * 1.5, L - 12, -1.2]], 0.34, 0.34, { hard: true })),
-    ...both((k) => ell('charm', [k * 1.5, L - 13.4, -1.2], [0.9, 1.5, 0.9], { hard: true })),
-  ];
-  return carveForm({
-    K, box: [-5, 5, -11, L + 17, -6, 6], shapes, shell: 0.4, blend: 0.8, core: ROCK[1], paint: (q) => {
-      const { x, y, z, d, tag } = q;
-      if (tag === 'stone') {
-        if (d > 0) return 0;
-        const r = Math.hypot(y - L - 6.4, z * 0.9);
-        if (Math.abs(q.nx) > 0.5) {
-          if (r < 0.75) return EYE_HI | GLOW;
-          if (r > 1.35 && r < 2.35) return EYE | GLOW;
-          // Rays cut round the eye.
-          if (r > 2.9 && r < 4.6 && Math.abs(Math.sin(Math.atan2(y - L - 6.4, z) * 4)) < 0.24) return EYE_DEEP | GLOW;
-        }
-        return toneAt(ROCK, 0.5 + q.ny * 0.25 + (vnoise(x * 0.4, y * 0.4, z * 0.4, 55) - 0.5) * 0.7);
-      }
-      if (tag === 'charm') return d > 0 ? 0 : toneAt(BONE, 0.6 + q.ny * 0.3);
-      if (tag === 'cord') return d > 0 ? 0 : HIDE[3];
-      if (y > -5.4 && y < 8) return d > 0.4 ? 0 : gripWrap(y, Math.atan2(x, z), ROBE);
-      return d > 0 ? 0 : toneAt(BARK, 0.55 + vnoise(Math.atan2(x, z) * 2, y * 0.25, 0, 56) * 0.5 - q.crease * 0.3);
-    },
-  });
-}
-
 /** A boulder, faceted and lichened; `eye` cuts a burning eye in its face (the Stone-Seer's seeing-stone). `net` slings it in rope. */
 function paintRock(K, r, { eye = false, net = false, seed = 85 } = {}) {
   const shapes = [ell('rock', [0, 0, 0], [r, r * 0.88, r * 0.96])];
@@ -442,106 +403,6 @@ function dress(parts, piece, key, { head, headK = 0.25, worn, skinOpts = {}, ...
   });
   parts.eyes = parts.head;
   return B;
-}
-
-export function seerExtras(parts, piece) {
-  const rune = (x, y) => {
-    // Marks cut in her skin that burn: short strokes, up, across and slant.
-    const i = Math.floor(y / 3.2);
-    const fy = (((y % 3.2) + 3.2) % 3.2) - 1.6;
-    const kind = Math.floor(hash3(i, 0, 0, 36) * 4);
-    return Math.abs(fy) < 1.15 && (kind === 0 ? Math.abs(x) < 0.32 : kind === 1 ? Math.abs(Math.abs(x) - 0.8) < 0.3 : kind === 2 ? Math.abs(x - fy * 0.7) < 0.32 : Math.abs(x) < 0.32 || (Math.abs(fy) < 0.32 && Math.abs(x) < 1.1));
-  };
-  const B = dress(parts, piece, 'seer', {
-    hands: [graspForm(BUILD.seer.arm, -1, 3.5, 4.4)],
-    head: {
-      tusks: 2.2,
-      lid: 0.5,
-      headK: 0.3,
-      iris: 0xffe08a,
-      box: [-14, 14, -15, 25, -13, 12],
-      form: [
-        // A crown of standing stones, grown out of her skull, the tallest behind.
-        ...[-2, -1, 0, 1, 2].map((i) => slab('stone', [i * 3.3, 15.4 + (2 - Math.abs(i)) * 1.5, -3.4 - (2 - Math.abs(i)) * 0.9], [1.35, 3.6 + (2 - Math.abs(i)) * 1.35, 0.95], 0.7, { rot: [0.16, 0, -i * 0.17] })),
-        ...both((k) => path('hair', [[k * 5.2, 11.4, 0.4], [k * 7.6, 6, 3], [k * 6.8, -2, 5.6], [k * 6.2, -9, 6.6], [k * 6, -13.4, 6.4]], 1.9, 1.1)),
-        path('locks', [[0, 12, -6], [0, 4, -8.4], [0, -8, -8.6]], 4.2, 2, { flat: 1.4 }),
-      ],
-      wear: (q) => {
-        const { x, y, z, d, tag } = q;
-        if (tag === 'stone') {
-          if (d > 0) return -1;
-          if (q.nz > 0.6 && Math.abs(x) < 1.3 && rune(x, y - 1)) return EYE | GLOW;
-          return toneAt(ROCK, 0.55 + q.ny * 0.25 + (vnoise(x * 0.5, y * 0.5, z * 0.5, 37) - 0.5) * 0.6);
-        }
-        if (tag === 'hair') {
-          const t = q.shape.along(x, y, z);
-          if (d > 0) return -1;
-          for (const r of [0.42, 0.7, 0.93]) if (Math.abs(t - r) < 0.035) return toneAt(COPPER, 0.6 + q.nz * 0.2);
-          return braid(GREY, t, x - Math.sign(x) * 6.6, 13);
-        }
-        if (tag === 'locks') return d > 0 ? -1 : strands(GREY, x * 1.1, y, 42);
-        // A band of beads across the brow.
-        if (tag === 'skull' && Math.abs(y - 13) < 0.8 && d < 0.8) return ((Math.atan2(x, z) * 7) % 1.7 + 1.7) % 1.7 < 1.1 ? (z > 5 && Math.abs(x) < 0.9 ? EYE | GLOW : BONE[3]) : HIDE[1];
-        return 0;
-      },
-      // Her eye is ringed in white clay, and white runs down from it.
-      mark: (q) => {
-        const r = Math.hypot(q.x, q.y - EY);
-        if (q.z < 2 || q.tag === 'nose' || q.tag === 'nostril' || q.tag === 'lip') return 0;
-        if (r > 3.6 && r < 5.2 && hash3(Math.floor(q.x * 1.4), Math.floor(q.y * 1.4), 0, 38) > 0.16) return CLAY;
-        return q.y < 4 && [-3.6, -1.9, 1.9, 3.6].some((c) => Math.abs(q.x - c) < 0.4) && q.y > -2.4 ? CLAY : 0;
-      },
-    },
-    worn: (part, k, q) => {
-      if (part === 'torso') {
-        const w = belt(q, 1, 4.6, 1.1, ROBE, COPPER);
-        if (w) return w;
-        // A binding across the breast, crossed at the back.
-        if (q.y > 15 && q.y < 21.4) {
-          const f = (((q.y + q.x * 0.24) % 1.7) + 1.7) % 1.7;
-          if (q.d < 0.9) return f < 0.4 ? ROBE[0] : toneAt(ROBE, 0.45 + f * 0.24 + q.ny * 0.2);
-          return 0;
-        }
-        if (q.d <= 0 && q.nz > 0.3 && q.y > 5 && q.y < 14.6 && rune(q.x, q.y)) return EYE_DEEP | GLOW;
-      }
-      if (part === 'foreArm' && q.tag !== 'finger' && q.tag !== 'thumb' && q.tag !== 'hand') {
-        const w = wound(q, -10.6, -6, BONE, 1.5, 0.7);
-        if (w) return w;
-      }
-      if (part === 'upperArm') {
-        // Bands of white clay round the arm, and a line of marks between them.
-        if (q.d <= 0 && (Math.abs(q.y + 4) < 0.6 || Math.abs(q.y + 9.8) < 0.6)) return CLAY;
-        if (q.d <= 0 && q.nx * k > 0.5 && q.y < -4.6 && q.y > -9.2 && rune(q.z, q.y)) return EYE_DEEP | GLOW;
-      }
-      return part === 'shin' ? wound(q, -17.6, -9, ROBE, 2) : 0;
-    },
-  });
-  parts.head.scale.setScalar(1.1);
-  hangSkirt(parts, piece, 'robe', {
-    len: 31, flare: 3.6, open: 1.2, layers: [
-      { out: 0.7, thick: 0.9, hem: (a) => (Math.abs(a) < 0.5 ? 25 - Math.abs(a) * 8 : 0), paint: (p) => (p.hem < 1.1 || Math.abs(p.a) > 0.42 ? CLAY : rune(p.a * 9, p.h) ? EYE | GLOW : toneAt(ROBE, 0.22 + (hash3(Math.floor(p.a * 9), Math.floor(p.h / 4), 0, 101) - 0.5) * 0.3)) },
-      { out: -0.7, thick: 1.2, hem: ragged(30, 19, 3.4, 102), folds: 13, deep: 0.9, paint: (p) => (Math.abs(p.hem - 3.4) < 0.6 ? CLAY : p.hem < 0.9 ? ROBE[0] : toneAt(ROBE, 0.48 + p.fold * 0.34 - p.t * 0.12)) },
-    ],
-  });
-  // Tusks and knucklebones round her neck, and slabs of the Rockery's own stone over her shoulders.
-  parts.collar = hang(parts.body, piece, 'collar', () => paintCollar(B.K, 6.6, 7), 0, 25.4, 0.4);
-  for (const k of [-1, 1]) {
-    hang(parts.body, piece, `slab${k}`, () => carveForm({
-      K: B.K, box: [-8, 8, -5, 9, -6, 6], core: ROCK[1], blend: 0.6, shell: 0.3,
-      shapes: [slab('stone', [k * 0.6, 0, 0], [4.8, 1.7, 4.4], 1, { rot: [0, 0, -k * 0.42] }), slab('stone', [k * 2.6, 3, -1.4], [1.5, 4.4, 1.3], 0.7, { rot: [0.16, 0, -k * 0.36] }), slab('stone', [k * 4.6, 1.6, 1.2], [1.2, 3.2, 1.2], 0.6, { rot: [-0.1, 0, -k * 0.6] })],
-      paint: (q) => {
-        if (q.d > 0.3 || (q.d > 0 && !(q.ny > 0.5 && vnoise(q.x * 0.6, 0, q.z * 0.6, 39) > 0.5))) return 0;
-        if (q.d > 0) return 0x5d6640;
-        return q.nz > 0.6 && rune(q.x - k * 2, q.y) ? EYE | GLOW : toneAt(ROCK, 0.52 + q.ny * 0.28 + (vnoise(q.x * 0.4, q.y * 0.4, q.z * 0.4, 40) - 0.5) * 0.6);
-      },
-    }), k * (B.shoulderX - 2.6), 24.6, 0);
-  }
-  parts.sword.add(piece('stonestaff', () => paintStoneStaff(B.K)));
-  parts.staff = 20;
-  // The seeing-stone turns over her open left hand; she sends it down the line she has marked.
-  parts.gun = hang(parts.handL, piece, 'seeingstone', () => paintRock(B.K, 3.5, { eye: true, seed: 99 }), 0, -4.4, 0.5);
-  parts.orb = parts.gun;
-  parts.gun.userData.muzzle = [0, 0, 0];
 }
 
 /** A collar of knucklebones; tusks taken from lesser kings hang from it down the chest, the longest in the middle. */

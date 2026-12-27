@@ -356,8 +356,10 @@ export function poseFighter(m, dt, T, { t, hk = 0, look = 0, rate = 11, calm = 1
     return spring(B.arm[i], mine * sw * lerp(0.42, 0.8, run) - sag * 0.8 - jolt * 0.7, 190, 20, dt);
   });
   const held = clamp(sp.two, 0, 1);
-  p.armL.rotation.set(sp.lx + gl * (1 - held), sp.ly, -(sp.lz + 0.035 * breath + 0.05 * run * pace) - jolt * 0.3 - roll * 0.35);
-  p.elbowL.rotation.set(min(0, sp.le - sw * lerp(0.12, 0.7, run) - max(0, -gl) * 0.35 * (1 - held)), 0, 0);
+  // (`F.offers`: how much of its swing the free arm keeps, for one that holds something out on its palm.)
+  const loose = F.offers ?? 1;
+  p.armL.rotation.set(sp.lx + gl * (1 - held) * loose, sp.ly, -(sp.lz + 0.035 * breath + 0.05 * run * pace) - jolt * 0.3 - roll * 0.35);
+  p.elbowL.rotation.set(min(0, sp.le - (sw * lerp(0.12, 0.7, run) + max(0, -gl) * 0.35 * (1 - held)) * loose), 0, 0);
   const carry = F.carry ?? (F.weapon ? lerp(0.26, 0.34, run) : 1);
   p.armR.rotation.set(sp.rx + gr * carry, sp.ry, sp.rz + 0.035 * breath + jolt * 0.25 - roll * 0.35);
   p.elbowR.rotation.set(min(0, sp.re - max(0, -gr) * 0.2 * carry), 0, 0);

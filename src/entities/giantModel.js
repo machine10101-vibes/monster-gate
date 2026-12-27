@@ -7,12 +7,11 @@ import * as BLOOD from './grand/mobs/castleGuard.js';
 import { rigOf } from './giantRig.js';
 
 /**
- * The giants of the Titan's Fold, the cinderkin of the Emberdeep, the demons of Hellmaw and the dead guard of the Tomb
+ * The King of the Titan's Fold, the cinderkin of the Emberdeep, the demons of Hellmaw and the dead guard of the Tomb
  * of Riddles. They stand on the swordsman's skeleton (src/entities/pirates.js), so they walk, wind up and strike as
  * fighting men do, but nothing of the swordsman is left on it: every piece is a body of its own, carved in
  * src/entities/cyclopsModel.js, cinderModel.js, hellModel.js and tombModel.js.
  *
- * Mogra, the Stone-Seer   grey as rock, her eye ringed in white clay, a staff of standing stone and a seeing-stone.
  * Urgoth, the Cyclops King  twice his giants' size: a crown beaten out of shields, tusks banded in copper, one
  *                         burning eye and a whole oak for a club.
  *
@@ -32,7 +31,6 @@ import { rigOf } from './giantRig.js';
  * The Embalmer            wound in his own bandages, a gold mask with a smile painted on it, a censer in his left hand.
  * Horemkhu, the Sun-Vizier  a falcon in white linen, gold wings folded down his back, the sun on his brow and in his hand.
  */
-export const buildStoneSeer = rigOf('ss', FOLD.seerExtras);
 export const buildCyclopsKing = rigOf('ck', FOLD.kingExtras);
 export const buildCinderThrall = rigOf('ct', DEEP.thrallExtras);
 export const buildEmberCaster = rigOf('ec', DEEP.casterExtras);

@@ -56,6 +56,7 @@ const WALKERS = [
   ['cyclopsbrute', 1, 3.3, 0.1, ['wander']],
   ['cyclopshurler', 1, 3.0, 0.1, ['wander']],
   ['herdmaster', 1.1, 3.4, 0.1, ['wander']],
+  ['stoneseer', 0.9, 3.0, 0.1, ['wander']],
   ['blackrockking', 1, 3, 0.15, ['wander', 'hammerfall', 'sweep', 'rush', 'quake']],
   ['holythroneguard', 1, 3.3, 0.1, ['wander']],
   ['holylightbearer', 1, 3.0, 0.1, ['wander']],
@@ -116,11 +117,13 @@ function run(m, seconds, { speed = 0, turn = 0, state = null, each = null } = {}
     each?.();
   }
 }
+/** (What is on its way up out of the ground says so: Mogra's next stone.) */
+const rising = (n) => !!n && (n.userData.rises || rising(n.parent));
 function lowest(o) {
   const v = V();
   let low = Infinity;
   o.traverseVisible((n) => {
-    const p = n.isMesh && n.geometry.attributes.position;
+    const p = n.isMesh && !rising(n) && n.geometry.attributes.position;
     // Feathers are one piece drawn over and over.
     if (n.isInstancedMesh) {
       const one = new THREE.Matrix4();

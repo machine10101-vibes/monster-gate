@@ -22,13 +22,14 @@ import { buildSlagmaster } from './slagmaster.js';
 import { buildCyclopsBrute } from './cyclopsBrute.js';
 import { buildCyclopsHurler } from './cyclopsHurler.js';
 import { buildHerdmaster } from './herdmaster.js';
+import { buildStoneSeer } from './stoneSeer.js';
 import { buildIronbreaker } from './ironbreaker.js';
 import { HURLED_ROCK, OGRE } from '../data/cyclopsKing.js';
 import { EMBER_BOLT, MAGMA } from '../data/magmaLord.js';
 import { HELL, HELL_BOLT } from '../data/pitTyrant.js';
 import { SUN, TOMB_BOLT } from '../data/greatSphinx.js';
 import { BLOOD, BLOOD_BOLT, BRASS, GRAND_MOBS, STAR_BOLT } from '../data/grandBosses.js';
-import { buildBrassSentinel, buildCastleHalberd, buildChainWarden, buildCinderThrall, buildEmbalmer, buildEmberCaster, buildFlamecaller, buildFurnaceWarden, buildHellcaller, buildPaleFootman, buildRavager, buildRedHandmaid, buildSpringwinder, buildStarReader, buildStoneSeer, buildSunVizier, buildTombJackal } from './giantModel.js';
+import { buildBrassSentinel, buildCastleHalberd, buildChainWarden, buildCinderThrall, buildEmbalmer, buildEmberCaster, buildFlamecaller, buildFurnaceWarden, buildHellcaller, buildPaleFootman, buildRavager, buildRedHandmaid, buildSpringwinder, buildStarReader, buildSunVizier, buildTombJackal } from './giantModel.js';
 import { BROOD, COURT, COURT_BOLT, GREAT_CASTERS, GREAT_MOBS } from '../data/greatMobs.js';
 import { BROOD_RIGS } from './broodModel.js';
 import { COURT_RIGS } from './courtModel.js';
@@ -60,7 +61,7 @@ import { scatter, shock, spray } from './impactFx.js';
  *
  * The giants of the Titan's Fold and the cinderkin of the Emberdeep fight on it too (src/entities/giantModel.js):
  * the One-Eyed Brute and the Cinder Thrall as corsairs, Brakk the Herdmaster (src/entities/herdmaster.js) and Skorr the Furnace Warden as the
- * First Mate, and the One-Eyed Hurler (a body of his own, src/entities/cyclopsHurler.js), Mogra the Stone-Seer, the Ember Caster and Ashara the Flamecaller as gunners
+ * First Mate, and the One-Eyed Hurler (a body of his own, src/entities/cyclopsHurler.js), Mogra the Stone-Seer (hers, src/entities/stoneSeer.js), the Ember Caster and Ashara the Flamecaller as gunners
  * whose shot is a boulder or a bolt of fire thrown from the hand. So do the demons of Hellmaw and the dead guard of
  * the Tomb of Riddles: the Ravager and the Tomb Jackal as corsairs, Krazhul the Chain-Warden as the First Mate, and the
  * Hellcaller, the Embalmer and Horemkhu the Sun-Vizier as gunners. The guards of the two great instances
@@ -197,7 +198,7 @@ const DUST_FX = { spark: [0xf2e6cc, OGRE.dust, 0xffffff], tele: 0xffb347 };
 FX.cyclopsbrute = { ...FX.pirate, ...DUST_FX, burst: [OGRE.skin, OGRE.hide, OGRE.bone], death: [OGRE.skinDeep, OGRE.hide, OGRE.bone, 0xffffff], plateY: 4.75, heavy: true };
 FX.cyclopshurler = { ...FX.pirate, ...DUST_FX, burst: [OGRE.skin, OGRE.rock, OGRE.bone], death: [OGRE.skinDeep, OGRE.rock, OGRE.bone, 0xffffff], plateY: 4.45, heavy: true };
 FX.herdmaster = { ...FX.pirate, ...DUST_FX, burst: [OGRE.skin, OGRE.bone, 0xf0e8d0], death: [OGRE.skinDeep, OGRE.bone, 0xf0e8d0, 0xffffff], plateY: 6.3, heavy: true };
-FX.stoneseer = { ...FX.pirate, spark: [OGRE.eyeHi, OGRE.eye, 0xffffff], burst: [OGRE.rock, OGRE.rockHi, OGRE.eye], death: [OGRE.rockDeep, OGRE.rock, OGRE.eye, 0xffffff], tele: OGRE.eye, plateY: 5.8, heavy: true };
+FX.stoneseer = { ...FX.pirate, spark: [OGRE.eyeHi, OGRE.eye, 0xffffff], burst: [OGRE.rock, OGRE.rockHi, OGRE.eye], death: [OGRE.rockDeep, OGRE.rock, OGRE.eye, 0xffffff], tele: OGRE.eye, plateY: 6.35, heavy: true };
 const FIRE_FX = { spark: [MAGMA.white, MAGMA.fire, 0xffffff], tele: MAGMA.fire };
 FX.cinderthrall = { ...FX.pirate, ...FIRE_FX, burst: [MAGMA.crust, MAGMA.crustHi, MAGMA.fire], death: [MAGMA.crustDeep, MAGMA.crustHi, MAGMA.fire, MAGMA.fireHi], plateY: 4.1, heavy: true };
 FX.embercaster = { ...FX.pirate, ...FIRE_FX, burst: [MAGMA.crust, MAGMA.fire, MAGMA.fireHi], death: [MAGMA.crustDeep, MAGMA.fire, MAGMA.fireHi, MAGMA.white], plateY: 4.25, heavy: true };

@@ -1010,7 +1010,7 @@ export const MONSTERS = [
   },
   {
     id: 'stoneseer', name: 'Mogra, the Stone-Seer', level: 130, temper: 'Cold', style: 'Ranged', habitat: "The Rockery, the last cave before the King's Hearth in the Titan's Fold",
-    desc: 'The King\'s seer, grey as the rock she reads: her one eye painted round in white clay, a collar of knucklebones, a staff of standing stone in her right hand and a boulder cut with a burning eye turning over her left. Mogra does not close. She marks a line and sends the stone down it, and it hits like a falling wall.',
+    desc: 'The King\'s seer, older than his crown and going back to rock: stones stand in a ring out of her bent back as they stand on a hill, there is moss on her shoulders and a crown of five stones on her head. Her own eye is white and all but blind. She sees by the boulder that floats over her left palm, with an eye cut in it that burns, turns and shuts, and by three knucklebones that go round it; she walks bent over a staff with a standing stone in the head of it. Mogra does not close. She marks a line and pushes the stone down it from her palm, or lifts it over her head and brings it down with her staff, and then holds her hand out over the floor until the floor gives her another. The stone on the way out of the Rockery stays shut while she or any of her cave stand.',
     lore: 'A Stone-Seer reads what will happen in how a thrown knucklebone lands. Mogra threw for Urgoth the night he took the mesa\'s caves, and has not thrown for him since. The camp above says that is because she did not like what she saw.',
   },
   {

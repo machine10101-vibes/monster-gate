@@ -77,6 +77,18 @@ after pictures sent to the owner. They go live once all ten are done.
 - A fighter who carries a weapon may now say how far the arm that holds it swings as he walks (`carry` in `fighterMoves.js`); all others are as they were.
 - Tests: `cyclops-model` 14 (4 new: the crook stays planted, both blows and the haul, the lamb alive and dead, hurt); he is in `monster-steps`, `monster-same-view` and the no-dice list of `den-monsters`.
 
+## 77. Mogra, the Stone-Seer (`src/entities/stoneSeerForm.js`, `stoneSeer.js`)
+
+- Body: 66990 triangles (budget 75000). She was a grey body in a kilt whose staff covered her face. Now an old seer going back to rock: bent double, a ring of seven standing stones grown out of her back, moss on her shoulders, five stones for a crown, clay round an eye that is white and all but blind, two banded plaits, a collar of knucklebones,
+  a robe black with soot with a burning eye and a tally down the front of it, and a staff with a standing stone held in its roots.
+- What she sees by floats over her left palm: a mossy boulder with an eye cut in it that burns, turns, blinks and shuts. Three knucklebones go round it. Hunting, it is the stone that looks at whoever is hunted.
+- Movement: she walks by the staff, planted, as Brakk does by his crook (`plantedStaff.js`). Two throws: pushed from beside her shoulder, or lifted over her head and brought down as the staff strikes the floor. What flies is that very stone, eye and all (`hurledStone.js`). Then she holds her hand out over the floor and the next breaks up through it, its eye shut until it is up.
+- Alone: she casts the knucklebones on the floor, bends and reads them; holds the stone up to her eye, and it turns round and looks back; sends it up to look all round while her own eye is shut; leans her ear to the staff.
+- Struck, she puts her hand over her eye and the stone sinks. Dead, she goes down on her face and the ring of stones stands up on her back as it would on a hill; the stone rolls away and its eye goes out.
+- Damage, timing and reach are as they were. New codex text. The old Mogra is out of `cyclopsModel.js` and `giantModel.js`; on World 1 both her throws are told apart (`serverAnim.js`).
+- A fighter may now say how much of its swing his free arm keeps (`offers` in `fighterMoves.js`), for one that holds something out on its palm; all others are as they were.
+- Tests: `cyclops-model` 20 (6 new: the stone over her palm, its look, both throws, the next out of the floor, what she does alone, hurt and dead; the planted staff is now tried on both); she is in `monster-steps`, `monster-same-view` and the no-dice list of `den-monsters`. `monster-steps` leaves out what says that it is rising out of the ground.
+
 ## Failures and retries
 
 - 2026-12-27 06:24, 71, iteration 1, measured. In the fall his hip went 0.09 m into the floor, and his habits showed at the wrong times. Root causes: laid down as thin as a man; the habits' timing was written in seconds where the kit counts from 0 to 1, and a habit
@@ -124,6 +136,14 @@ after pictures sent to the owner. They go live once all ten are done.
   limits set from him, measured from the moment of the blow, the lamb lies higher. Outcome: 13 of 14.
 - 2026-12-27 09:26, 76, taking the old Brakk out of `cyclopsModel.js` by script: `crownForm`, which the King wears, went with him. Seen in the script's own list before anything was run. Root cause: it did not count a name after three dots as a use. Retry: the file put back, the script mended. Outcome: only his own five pieces went.
 - 2026-12-27 09:32, 76, his tests: "it ran 4.87 m from his head and came back to 3.68". Root cause: he falls to one side or to the other, and the lamb came back to one place. Retry: it goes to where his head lies. Outcome: 14/14.
+- 2026-12-27 09:43, 77, iteration 1, first pictures. The marks on her robe glowed like writing on a sign, the robe was as grey as her skin, the staff stood before her face, the ring on her back was hidden by her head. Retry: one burning eye and a red panel, a black robe, longer stones set higher, the staff further out. Outcome: each reads by itself.
+- 2026-12-27 09:43 to 09:48, 77, the stance solver ran for 280 seconds and did nothing. Root cause: a stray `cat` in my command waited for input. Retry: stopped, run again without it. Outcome: solved.
+- 2026-12-27 09:51, 77, pictures: "does not provide an export named 'STONE_SEER_SCALE'". Root cause: the name is STONESEER_SCALE. Retry: put right. Outcome: drawn.
+- 2026-12-27 09:52, 77, iteration 2, her tests, 14 of 20: the stone 0.26 m over her hand at a run; "3 times in six seconds" and the staff sliding 0.43 m; the lifted throw leaving 1.74 m to her left; the next stone breaking the floor before her palm was over it; her hand 1.29 m from her eye. Root causes: the arm that offers the stone swung as an empty one does;
+  the staff could not lean as far as her stride is long; nothing brought the stone in; the times were too short; the pose was aimed at a guess. Retry: `offers`, a longer lean, the stone comes in before her as it goes, a later second stone, the hand aimed at the eye itself. Outcome: 19 of 20.
+- 2026-12-27 09:54 to 09:55, 77, iteration 3: "drawn back beside her first: 1.59", then "it leaves from before her: 1.10". Root causes: her palm faced forward from the start, so the stone was never behind it; then it turned too late. Retry: the palm tilts back and goes over in the stroke, the arm no later than the shoulders. Traced over the whole throw. Outcome: from 0.5 m to 2.1 m before her.
+- 2026-12-27 10:00, 77, iteration 4, the shared tests: "attack: -1.046 m" (through the floor). Root cause: the next stone does come through the floor. Retry: it says so while it rises, and the test leaves that out, and nothing else. Outcome: passes.
+- 2026-12-27 10:01 to 10:03, 77, iteration 5: "it lies at 0.121 m", then 0.129 when I lowered her. Root cause: the lowest point was her stone; she herself lay 0.1 m over the floor, held up by nothing. Retry: every piece measured, and she lies on her head and her robe. Then "-0.127 m": the cloth as drawn hangs lower than its bare shape. Retry: 0.03 m higher. Outcome: 310/310.
 
 ## Checks
 
@@ -134,6 +154,7 @@ after pictures sent to the owner. They go live once all ten are done.
 - 74, 2026-12-27 08:38: groups 218 (one failing, above), 61/61, 105 (one failing, above), 665/665; after the retry: 6/6 (his own), his walk 3/3, 84/84 (den monsters and dens), 48/48 (grips, same view); `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Titan's Fold, idle and coming on, with no console errors but the two refused outside requests.
 - 75, 2026-12-27, before 09:06: groups 225 (one failing, a guess in his own test, above), 61/61, 106/106, 665/665; after the retry his own 10/10; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Titan's Fold, idle and winding up to throw, with no console errors but the two refused outside requests.
 - 76, 2026-12-27 09:32: groups 232 (one failing, the lamb, above), 61/61, 107/107, 665/665; after the retry his own 14/14, and 207/207 and 102/102 at 09:37 (every monster's walk, same view, den monsters, grips); `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Titan's Fold, idle and coming on, with no console errors but the two refused outside requests.
+- 77, 2026-12-27 10:00: groups 241 (one failing, the rising stone, above), 61/61, 108/108, 665/665; after the retries, 10:04: 310/310 (the cyclopes, every monster's walk, same view); 62/62 at 10:07 (den monsters, dens, their gear, grips); `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Titan's Fold, idle and winding up to throw, with no console errors but the two refused outside requests.
 
 ## Release
 
