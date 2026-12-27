@@ -5,6 +5,10 @@
  * only the leader kicks or promotes, the oldest remaining member is
  * promoted when the leader leaves or disconnects, and a party is
  * cleaned up when fewer than two members remain.
+ *
+ * A hunter whose connection drops keeps their seat for AWAY_TTL_MS, shown
+ * offline to the others, and is back in the party when they reconnect. Only
+ * when that time runs out are they taken out as if they had left.
  */
 
 import { ProtocolError, cleanName } from './protocol.js';
@@ -12,18 +16,22 @@ import { SocialError } from './friends.js';
 
 export const MAX_PARTY = 4;
 export const INVITE_TTL_MS = 60_000;
+/** How long a seat is kept for a hunter whose connection dropped. */
+export const AWAY_TTL_MS = 120_000;
 
 function newId(prefix, seq) {
   return `${prefix}${seq.toString(36)}`;
 }
 
-export function createPartyStore({ now = () => Date.now(), max = MAX_PARTY, ttl = INVITE_TTL_MS } = {}) {
+export function createPartyStore({ now = () => Date.now(), max = MAX_PARTY, ttl = INVITE_TTL_MS, awayTtl = AWAY_TTL_MS } = {}) {
   /** @type {Map<string, { id: string, leader: string, loot: string, loot_turn: number, members: Array<{ id: string, joinedAt: number }> }>} */
   const parties = new Map();
   const byMember = new Map();
   /** @type {Map<string, { invite_id: string, from: string, to: string, partyId: string | null, expires_at: number }>} */
   const invites = new Map();
   const incoming = new Map();
+  /** Member id -> { until, seen }: when the seat kept for them lapses (their connection dropped), and how they looked. */
+  const away = new Map();
   let seq = 0;
 
   function expire() {
@@ -59,7 +67,10 @@ export function createPartyStore({ now = () => Date.now(), max = MAX_PARTY, ttl 
   }
 
   function disband(party) {
-    for (const m of party.members) byMember.delete(m.id);
+    for (const m of party.members) {
+      byMember.delete(m.id);
+      away.delete(m.id);
+    }
     parties.delete(party.id);
     for (const [id, inv] of [...invites.entries()]) {
       if (inv.partyId === party.id) dropInvite(inv);
@@ -70,6 +81,7 @@ export function createPartyStore({ now = () => Date.now(), max = MAX_PARTY, ttl 
     const leftover = party.members.map((m) => m.id);
     party.members = party.members.filter((m) => m.id !== sessionId);
     byMember.delete(sessionId);
+    away.delete(sessionId);
     if (party.members.length < 2) {
       disband(party);
       return { disbanded: true, party: null, leftover };
@@ -205,6 +217,48 @@ export function createPartyStore({ now = () => Date.now(), max = MAX_PARTY, ttl 
       return removeMember(party, session.id);
     },
 
+    /** The hunter's connection dropped: keep their seat for a while. Gives their party, or null when they have none. */
+    markAway(session) {
+      const party = partyOf(session.id);
+      if (!party) return null;
+      // Who they are is kept with the seat, so the others still see their name and face, marked offline.
+      away.set(session.id, {
+        until: now() + awayTtl,
+        seen: {
+          userId: session.userId || '',
+          name: session.name,
+          hp: session.hp,
+          maxHp: session.maxHp,
+          look: session.look ?? null,
+          armor: session.armor?.helm ? { helm: session.armor.helm } : null,
+        },
+      });
+      return party;
+    },
+
+    /** The hunter is in the world again: the seat is theirs once more. */
+    markBack(session) {
+      return away.delete(session.id);
+    },
+
+    isAway(id) {
+      return away.has(id);
+    },
+
+    /** Take out every hunter whose kept seat has lapsed. Gives one result per hunter, as `leave` does. */
+    expireAway() {
+      if (!away.size) return [];
+      const t = now();
+      const out = [];
+      for (const [id, { until }] of [...away.entries()]) {
+        if (t < until) continue;
+        away.delete(id);
+        const party = partyOf(id);
+        if (party) out.push(removeMember(party, id));
+      }
+      return out;
+    },
+
     kick(leader, targetId) {
       const party = partyOf(leader.id);
       if (!party) throw new SocialError('not_in_party', 'You are not in a party.');
@@ -233,15 +287,17 @@ export function createPartyStore({ now = () => Date.now(), max = MAX_PARTY, ttl 
         loot_turn: party.loot_turn || 0,
         members: party.members.map((m) => {
           const live = resolveMember(m.id);
+          // A hunter whose seat is kept is shown as they last were, offline.
+          const who = live || away.get(m.id)?.seen || null;
           return {
             id: m.id,
-            user_id: live?.userId || live?.user_id || '',
-            name: cleanName(live?.name || 'Hunter'),
-            hp: live?.hp ?? 20,
-            max_hp: live?.maxHp ?? live?.max_hp ?? 20,
+            user_id: who?.userId || who?.user_id || '',
+            name: cleanName(who?.name || 'Hunter'),
+            hp: who?.hp ?? 20,
+            max_hp: who?.maxHp ?? who?.max_hp ?? 20,
             spirit_ratio: live?.partySpiritRatio ?? null,
-            look: live?.look ?? null,
-            armor: live?.armor?.helm ? { helm: live.armor.helm } : {},
+            look: who?.look ?? null,
+            armor: who?.armor?.helm ? { helm: who.armor.helm } : {},
             zone: live?.zone || '',
             x: Number.isFinite(live?.x) ? live.x : null,
             z: Number.isFinite(live?.z) ? live.z : null,

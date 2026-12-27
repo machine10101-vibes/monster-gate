@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { keepPainted } from './graphicsLoss.js';
 import { sparkDice } from './sparkDice.js';
 import { seedHash } from '../world/ambientClock.js';
 import { Sigils } from './sigil.js';
@@ -63,7 +64,7 @@ function pixelGlowTexture() {
     }
   }
   ctx.putImageData(img, 0, 0);
-  const tex = new THREE.CanvasTexture(cv);
+  const tex = keepPainted(new THREE.CanvasTexture(cv), img);
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearFilter;
   tex.generateMipmaps = false;

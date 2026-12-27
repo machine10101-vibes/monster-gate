@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { encode } from '../protocol.js';
 import { FRIENDS_CAP, WELCOME_FEATURES } from '../friends.js';
+import { AWAY_TTL_MS } from '../party.js';
 import { PersistErrorCodes } from '../persistence/index.js';
 import { openPersistence } from '../store.js';
 import { ANN, BEA, CAL, collect, hello, open, startWorld, waitUntil } from './lib/helpers.js';
@@ -329,10 +330,18 @@ test('leader leave or disconnect promotes the oldest remaining member', async (t
   clock.advance(300);
   await waitUntil(() => latest(a.msgs, 'party_state')?.party?.members?.length === 3);
 
+  // A dropped connection keeps the seat (server/tests/party-seat.test.js); the lead passes on when it lapses.
   a.ws.close();
+  await waitUntil(() => latest(b.msgs, 'party_state')?.party?.members?.find((m) => m.id === a.welcome.you.id)?.online === false);
+  assert.equal(latest(b.msgs, 'party_state').party.leader, a.welcome.you.id);
+  clock.advance(AWAY_TTL_MS + 1);
+  srv.world.social.tick();
   await waitUntil(() => latest(b.msgs, 'party_state')?.party?.leader === b.welcome.you.id && latest(b.msgs, 'party_state')?.party?.members?.length === 2);
 
   b.ws.close();
+  await waitUntil(() => latest(c.msgs, 'party_state')?.party?.members?.find((m) => m.id === b.welcome.you.id)?.online === false);
+  clock.advance(AWAY_TTL_MS + 1);
+  srv.world.social.tick();
   await waitUntil(() => latest(c.msgs, 'party_state')?.party == null);
 
   c.ws.close();
