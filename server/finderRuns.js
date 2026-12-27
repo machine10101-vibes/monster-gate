@@ -15,7 +15,7 @@ import {
 import { FAIR_ABOVE, OWN_SHARE } from '../src/data/finderRecord.js';
 import { ProtocolError } from './protocol.js';
 import { castChampions, createDenChampions } from './finderChampions.js';
-import { denFloor, nearestByWay, nearestSquare } from './denPaths.js';
+import { canStand, denFloor, nearestByWay, nearestSquare } from './denPaths.js';
 import { DEN_WARDS, throughWard } from './denWards.js';
 
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -32,6 +32,17 @@ const PASSED_MS = 45_000;
 /** A leading champion waits for whoever is further off than this, or in worse health than that. */
 const WAIT_FAR = 17;
 const WAIT_HP = 0.5;
+
+/** What a group has felled stays down while it is on its way, for so long at most from when it set out. */
+const HOLD_MS = 90 * 60_000;
+/** ... and while one of them has stirred in there within this long: a look at the bag or a lost connection is no reason to lose the way behind them. */
+const HOLD_IDLE_MS = 180_000;
+/** Once nothing holds them down any more they come back one by one over this long, not all at once. */
+const BACK_MS = 30_000;
+
+/** The group's resting place moves on with it in steps of this many metres, to where no foe stands nearer than that. */
+const CAMP_MOVES = 8;
+const CAMP_CLEAR = 13;
 
 /** What an instance asks of a group: its boss, or where no single monster rules it, so many of the kind that does. */
 function goalOf(place, monsters) {
@@ -69,6 +80,7 @@ export function createFinderRuns(hooks) {
       id: `fr_${(++seq).toString(36)}`, place: instance, at: now(), endedAt: null, gate: { x: spot.x, z: spot.z }, partyId, made, fill, wanted, monsters: mine, goal: goalOf(spot, mine), felled: 0, down: new Set(), passed: new Map(),
       people: [], champions: [], roles: new Map(), stats: new Map(), orders: 'follow', toldAt: 0, told: new Map(),
       foes: [], hunters: [], standing: [], focus: new Map(), anchor: null, leader: null, next: null, nextAt: 0, entered: false,
+      camp: { x: spot.x, z: spot.z }, target: null, marked: null, alone: false, stirredAt: 0,
       own: 0, outs: new Map(), barred: new Set(), top: Math.max(0, ...sessions.map(hooks.levelOf)), onward: null,
     };
     const wards = DEN_WARDS[instance] || [];
@@ -214,6 +226,19 @@ export function createFinderRuns(hooks) {
       p.mark = hooks.record?.(s, run.place, { ms: own && p.whole ? run.endedAt - run.at : null, fair: run.top <= finderLevel(run.place) + FAIR_ABOVE }) || null;
     }
   }
+  /**
+   * Whether a monster that is due back stays down: a group felled it on its way in, is still at it, and has the instance to
+   * itself. Other hunters who are in there find it as it always is.
+   */
+  function holdsDown(monster) {
+    const t = now();
+    for (const run of runs.values()) {
+      if (run.endedAt || !run.down.has(monster.id) || monster.type === run.goal.type || t - run.at > HOLD_MS || !run.alone) continue;
+      monster.respawnAt = t + random() * BACK_MS;
+      return true;
+    }
+    return false;
+  }
   /** Somebody outside a group fells its boss before their eyes: that was the work all the same. */
   function gone(monster, by) {
     for (const run of runs.values()) if (runOf(by.id) !== run && monster.type === run.goal.type && run.goal.need === 1 && present(run).some((s) => far(s, monster) < PART)) fell(run, monster);
@@ -335,6 +360,13 @@ export function createFinderRuns(hooks) {
   function look(run, t) {
     const ids = run.roles;
     run.hunters = present(run).filter((s) => s.hp > 0 && s.zone === 'cave' && inside(run, s));
+    // Nobody of any other group is in there, and somebody of this one has stirred there lately.
+    if (t >= (run.lookedAt || 0)) {
+      run.lookedAt = t + 1000;
+      const within = hooks.everyone().filter((s) => !s.gone && s.zone === 'cave' && inside(run, s));
+      for (const s of within) if (runOf(s.id) === run) run.stirredAt = Math.max(run.stirredAt, s.lastInput ?? t);
+      run.alone = t - run.stirredAt < HOLD_IDLE_MS && within.every((s) => runOf(s.id) === run);
+    }
     const up = run.champions.filter((c) => c.hp > 0);
     run.standing = [...run.hunters, ...up];
     const stirred = run.hunters.some((s) => t - (s.lastInput ?? t) < IDLE_MS);
@@ -347,7 +379,14 @@ export function createFinderRuns(hooks) {
     const guide = run.hunters.find((s) => run.roles.get(s.id) === 'tank') || run.hunters[0] || null;
     run.anchor = run.leader && run.hunters.some((s) => far(s, run.leader) < WAIT_FAR * 1.6) ? run.leader : guide;
     run.middle = run.foes[0] || null;
+    // Champions go for the marked foe once a hunter is near it, and not for a group that only stands about.
+    const target = run.target && run.monsters.find((m) => m.id === run.target && alive(m));
+    if (!target) run.target = null;
+    run.marked = target && stirred && run.hunters.some((s) => far(s, target) < 32) ? target : null;
+    rest(run);
     run.shutWards = run.wards.filter((w) => run.monsters.some((m) => alive(m) && w.crews.includes(m.crew)));
+    // Whatever has turned on them is seen to before they go on, though it forgets them for a while: else a leader goes to and fro between it and the next.
+    if (run.foes.length) run.loose = run.foes[0].id;
     if (!run.leader || run.foes.length || !stirred) { run.next = null; return; }
     const ready = run.hunters.every((s) => far(s, run.leader) < WAIT_FAR && s.hp > (s.maxHp || 20) * WAIT_HP) && up.length === run.champions.length && up.every((c) => c.hp > c.maxHp * 0.65);
     if (!ready || run.endedAt) { run.next = null; return; }
@@ -362,8 +401,23 @@ export function createFinderRuns(hooks) {
     if (t < run.nextAt) return;
     run.nextAt = t + 900;
     for (const [id, at] of run.passed) if (t - at > PASSED_MS) run.passed.delete(id);
-    run.next = nextFoe(run, run.leader);
+    const loose = !run.passed.has(run.loose) && run.monsters.find((m) => m.id === run.loose && alive(m) && far(m, run.leader) < 32);
+    run.next = loose || nextFoe(run, run.leader);
     run.nearest = null;
+  }
+
+  /** Where the group last stood in peace: whoever falls stands up again there, not all the way back at the gate. */
+  function rest(run) {
+    const by = run.leader || run.anchor;
+    if (!by || run.foes.length || run.endedAt || Math.hypot(by.x - run.camp.x, by.z - run.camp.z) < CAMP_MOVES) return;
+    if (!canStand(denFloor(run.place), by.x, by.z) || run.monsters.some((m) => alive(m) && far(m, by) < CAMP_CLEAR)) return;
+    run.campBefore = run.camp;
+    run.camp = { x: Math.round(by.x * 10) / 10, z: Math.round(by.z * 10) / 10 };
+  }
+  /** Whether somebody of a group stands where it rests, or rested just before: their screen may not have heard of the new place yet. */
+  function restsAt(session, x, z) {
+    const run = runOf(session.id);
+    return !!run && !run.endedAt && [run.camp, run.campBefore].some((c) => c && Math.hypot(c.x - x, c.z - z) < 4);
   }
 
   /** Where a leading champion goes next: the nearest foe by the way there. Those that have come back since the group felled them are left be, while there are others. */
@@ -431,6 +485,7 @@ export function createFinderRuns(hooks) {
     ].sort((a, b) => FINDER_ROLES.indexOf(a.role) - FINDER_ROLES.indexOf(b.role));
     return {
       run_id: run.id, instance: run.place, orders: run.orders, open: run.champions.length > 0 && !run.endedAt, members,
+      ...(run.target ? { target: run.target } : {}), camp: [run.camp.x, run.camp.z],
       goal: { ...run.goal }, felled: run.felled, fighting: run.foes.length > 0, left: guards.filter(alive).length,
       boss: boss ? { up: alive(boss), hp: Math.max(0, boss.hp), max_hp: boss.maxHp, fighting: alive(boss) && run.foes.includes(boss) } : null,
       // The next ward that is shut, and how many still hold it.
@@ -503,6 +558,14 @@ export function createFinderRuns(hooks) {
       run.orders = msg.orders;
       run.next = null;
       tell(run, true, `${session.name}: ${msg.orders === 'lead' ? 'lead on' : 'stay with us'}.`);
+    } else if (msg.type === 'finder_mark') {
+      if (run.endedAt) return;
+      const foe = run.monsters.find((m) => m.id === String(msg.monster_id || '') && alive(m));
+      if (!foe) throw new ProtocolError('finder', 'Choose one of the foes in here first.');
+      // The same one again takes the mark off.
+      run.target = run.target === foe.id ? null : foe.id;
+      run.marked = null;
+      tell(run, true);
     } else if (msg.type === 'finder_next') choose(run, session, String(msg.instance || ''));
     else if (msg.type === 'finder_out') voteOut(run, session, String(msg.id || ''));
     else if (msg.type === 'finder_champions') {
@@ -518,7 +581,7 @@ export function createFinderRuns(hooks) {
   }
 
   return {
-    begin, join, staying, leave, openings, fits, tick, handle, resume, runOf, roleOf, dealt, hurt, mended, gone, patron, sharers, runs, tell,
+    begin, join, holdsDown, restsAt, staying, leave, openings, fits, tick, handle, resume, runOf, roleOf, dealt, hurt, mended, gone, patron, sharers, runs, tell,
     cast,
     champion: (id) => runOf(id)?.champions.find((c) => c.id === id) || null,
     /** Every champion there is, and those that are on their feet. */

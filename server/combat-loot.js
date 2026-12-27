@@ -62,6 +62,8 @@ export function createCombatLoot({
   shootsArrows = (player) => !!player.held?.includes('bow'),
   arrowRandom = Math.random,
   broadcast = () => {},
+  // Whether a monster that is due back is held down a while longer (a group of the finder is on its way through).
+  heldDown = () => false,
   // Champions of the Group Finder (server/finderRuns.js): the hunter one of them fells a monster for (null: nobody), how
   // many have a share beside a hunter, and word of every blow that lands.
   patronOf = () => null,
@@ -535,7 +537,7 @@ export function createCombatLoot({
       }
       const crews = new Map();
       for (const monster of monsters) {
-        if (monster.dead && monster.respawnAt && now() >= monster.respawnAt && crewReady(monster, crews)) {
+        if (monster.dead && monster.respawnAt && now() >= monster.respawnAt && !heldDown(monster) && crewReady(monster, crews)) {
           monster.hp = monster.maxHp;
           monster.dead = false;
           monster.controllerId = null;

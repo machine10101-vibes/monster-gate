@@ -6,11 +6,16 @@
 import { FINDER_ROLES, FINDER_ROLE_LABEL, FINDER_SIZE, finderInstance, finderLevel, votesOut } from '../data/groupFinder.js';
 import { monsterById } from '../data/catalog.js';
 import { button, icon, plural } from './finderBits.js';
+import { bossTip } from './finderGuide.js';
 import { className, clock, el, esc, mmss, num, put, text } from './coliseumBits.js';
 import { paintHunterPortrait, paintMonsterPortrait } from './hunterPortrait.js';
 
 /** What a boss is called in a line that has little room: the name without the title after it. */
 const bossName = (type) => (monsterById(type)?.name || 'The boss').split(',')[0];
+/** What to know about a boss is shown to whoever has cleared its instance fewer times than this, from so near, for so long. */
+const TIP_CLEARS = 3;
+const TIP_NEAR = 24;
+const TIP_MS = 9000;
 const share = (n, of) => Math.max(0, Math.min(1, n / (of || 1)));
 
 /** What stands under somebody's health: only what the group needs to know. */
@@ -216,6 +221,9 @@ export function mountRun(finder, over) {
     leave.textContent = 'Tap again to leave';
     setTimeout(() => { delete leave.dataset.sure; leave.textContent = 'Leave the group'; }, 3000);
   });
+  // One press, and the foe this hunter has targeted is the one everybody goes for.
+  const mark = button('gf-mark-it', `${icon('mark')}<span></span>`, () => finder.markTarget());
+  mark.hidden = true;
   const foot = el('gf-run-foot');
   foot.append(orders.row, leave);
   frame.append(foot);
@@ -237,6 +245,72 @@ export function mountRun(finder, over) {
   report.querySelector('.gf-acts').append(next, button('mg-btn quiet', 'Close', () => finder.read()));
   over.append(back, report);
 
+  /* the group's mark, over the foe's head, and what to know about the boss as it is met */
+  const pin = el('gf-pin', `${icon('mark')}<span>Attack this</span>`);
+  pin.hidden = true;
+  const tip = el('gf-tip', '<i class="gf-face"></i><div><b></b><span></span></div>');
+  tip.setAttribute('role', 'status');
+  over.append(pin, tip, mark);
+  const foeOf = (id) => finder.game?.monsters?.find((m) => !m.dead && String(m.serverId) === String(id)) || null;
+  let following = false;
+  /** With the screen's own beat, for as long as there is a mark. */
+  function follow() {
+    const foe = finder.run?.target ? foeOf(finder.run.target) : null;
+    following = !!finder.run?.target;
+    let seen = false;
+    const p = finder.game?.player?.pos;
+    if (foe && p) {
+      const d = Math.hypot(foe.x - p.x, foe.z - p.z);
+      const spot = (x, y, z) => {
+        const [sx, sy, on] = finder.game.screenOf(x, y, z, true);
+        return on && sx > 50 && sx < innerWidth - 50 && sy > 64 && sy < innerHeight - 90 ? [sx, sy] : null;
+      };
+      let at = spot(foe.x, (foe.y || 0) + (foe.height || 1.6) + 0.5, foe.z);
+      const away = !at;
+      // Out of sight: as far that way as the screen goes, with how far it is.
+      for (let k = Math.min(d, 20); !at && k > 1; k -= 0.5) at = spot(p.x + ((foe.x - p.x) / d) * k, p.y + 1, p.z + ((foe.z - p.z) / d) * k);
+      seen = !!at;
+      if (at) pin.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1])}px) translate(-50%, -100%)`;
+      text(pin.querySelector('span'), away ? `Attack this, ${Math.round(d)} m` : 'Attack this');
+    }
+    pin.hidden = !seen || !!finder.game?.hud?.panelOpen;
+    if (following) requestAnimationFrame(follow);
+  }
+  /** Under the frame of the hunter's own target, whatever screen it is on. */
+  function paintMark(run) {
+    const g = finder.game;
+    const mine = g?.targeting?.monster;
+    const by = mine?.serverId && document.getElementById('target-frame');
+    const can = !!run && !run.done && finder.marks && !!by && !by.hidden && !g.hud?.panelOpen && finderInstance(run.instance).instance.contains(mine.x, mine.z);
+    mark.hidden = !can;
+    if (!can) return;
+    const r = by.getBoundingClientRect();
+    mark.style.left = `${Math.round(r.left)}px`;
+    mark.style.top = `${Math.round(r.bottom + 6)}px`;
+    text(mark.querySelector('span'), String(mine.serverId) === run.target ? 'Take the mark off' : 'Mark for the group');
+  }
+  let told = null;
+  let tipUntil = 0;
+  function paintTip(run, t) {
+    const g = finder.game;
+    if (run && !run.done && told !== run.run_id && (finder.groups.dens[run.instance]?.[0] || 0) < TIP_CLEARS) {
+      const place = finderInstance(run.instance);
+      const p = g?.player?.pos;
+      const boss = p && run.members.some((m) => m.you && m.here) && g.monsters?.find((m) => !m.dead && m.type === place.boss && place.instance.contains(m.x, m.z));
+      if (boss && (run.boss?.fighting || Math.hypot(boss.x - p.x, boss.z - p.z) < TIP_NEAR)) {
+        told = run.run_id;
+        const known = bossTip(place.boss);
+        if (known) {
+          tipUntil = t + TIP_MS;
+          paintMonsterPortrait(tip.querySelector('.gf-face'), place.boss);
+          text(tip.querySelector('b'), known.title ? `${bossName(place.boss)}: ${known.title}` : bossName(place.boss));
+          text(tip.querySelector('span'), known.line);
+        }
+      }
+    }
+    tip.classList.toggle('on', !!run && !run.done && t < tipUntil && !g?.hud?.panelOpen && !g?.player?.dead);
+  }
+
   let outSince = 0;
   let shown = '';
   return {
@@ -251,7 +325,7 @@ export function mountRun(finder, over) {
         text(frame.querySelector('[data-time]'), mmss(run.done ? run.took : t - run.startedAt));
         text(frame.querySelector('[data-goal]'), goalLine(run, t));
         frame.querySelector('[data-left]').title = run.ward ? 'The next ward opens when those who guard it have fallen' : '';
-        text(frame.querySelector('[data-left]'), run.done ? '' : run.ward ? `Ward: ${run.ward} left` : `${plural(run.left, 'foe')} left`);
+        text(frame.querySelector('[data-left]'), run.done ? '' : run.ward ? `Ward: ${run.ward} left` : run.left ? `${plural(run.left, 'foe')} left` : run.goal?.need > 1 ? '' : 'Boss only');
         const fight = !!run.boss?.fighting;
         frame.querySelector('.gf-boss').classList.toggle('fight', fight);
         const bar = run.goal.need > 1 ? share(run.goal.done, run.goal.need) : run.boss ? share(run.boss.hp, run.boss.max_hp) : 0;
@@ -260,6 +334,9 @@ export function mountRun(finder, over) {
         mates(run.members);
         orders.paint(run);
       }
+      paintMark(run);
+      if (run?.target && !following) follow();
+      paintTip(run, t);
 
       const me = run?.members.find((m) => m.you);
       const outside = !!run && !run.done && !me.here && !g?.player?.dead && !document.body.classList.contains('fainted');
