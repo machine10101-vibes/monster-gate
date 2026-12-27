@@ -9,7 +9,6 @@ import { rigOf } from './giantRig.js';
  * (src/entities/pirates.js), so they walk, wind up and strike as fighting men do, but nothing of the swordsman is left
  * on it: every piece is a body of its own, carved in src/entities/hellModel.js and tombModel.js.
  *
- * Hellmaw Ravager         all shoulders, horns that sweep forward, plates of black iron bolted on, a cleaver like a door.
  * Hellcaller              thin, in a cowl of its own skin, a burning skull on a chain in its left hand.
  * Krazhul, the Chain-Warden  muzzled in iron, his arms wound in chain, a coat of keys and a hooked glaive.
  * Malzagoth, the Pit Tyrant  six horns with hellfire between them, wings, a tail, and a great sword split by fire.
@@ -18,7 +17,6 @@ import { rigOf } from './giantRig.js';
  * The Embalmer            wound in his own bandages, a gold mask with a smile painted on it, a censer in his left hand.
  * Horemkhu, the Sun-Vizier  a falcon in white linen, gold wings folded down his back, the sun on his brow and in his hand.
  */
-export const buildRavager = rigOf('hb', HELL.ravagerExtras);
 export const buildHellcaller = rigOf('hc', HELL.hellcallerExtras);
 export const buildChainWarden = rigOf('kw', HELL.chainWardenExtras);
 export const buildPitTyrant = rigOf('pt', HELL.pitTyrantExtras);

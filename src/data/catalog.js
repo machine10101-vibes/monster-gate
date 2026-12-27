@@ -1063,7 +1063,7 @@ export const MONSTERS = [
   },
   {
     id: 'hellbrute', name: 'Hellmaw Ravager', level: 102, temper: 'Savage', style: 'Melee', habitat: 'The Hellmaw under the ash country of Casindora, reached by the monster gate in the Broken Seal, off the Emberjaw Trail',
-    desc: 'A demon twice a hunter\'s height, all shoulders: blood-red hide with old brands burned into it, black horns that sweep forward, a jaw of tusks, plates of black iron bolted on over the scars, and a cleaver as long as a door. A Ravager walks at you, hauls the cleaver back, and takes the ground in front of it.',
+    desc: 'A demon twice a hunter\'s height and nearly as wide, all shoulders and hump, with quills that stand up when it hunts and a boss of horn grown across its brow. It has two mouths. The one in its belly is the bigger, a hand\'s breadth of tooth to every tooth of the other, and the fire of the pit burns behind them. It carries an iron leaf off the gate of the Obsidian Works, hinges and all, ground down along one side into a cleaver, and the helmets of the dwarfs who hung it dangle from its belt. A Ravager hews across, chops down with its claws driven into the floor beside the blade, or throws its arms wide and comes at you belly first. Left alone it feeds the belly a helmet, whets the cleaver on its bracer, lets the tongue lick the edge, and slaps the belly when it talks back. When it dies the belly is the last of it to know.',
     lore: 'They were let out first because they were nearest the door. The dwarfs of the Obsidian Works counted eleven before they stopped counting and started running.',
   },
   {

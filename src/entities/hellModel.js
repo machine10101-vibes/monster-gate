@@ -3,7 +3,7 @@ import { hash3 } from '../engine/voxel.js';
 import { GLOW } from './piratePaint.js';
 import { shard, tongue } from './cinderModel.js';
 import { both, carveForm, clamp01, ell, hoop, links, path, plates, ramp01, shine, slab, toneAt, vnoise, web } from './giantForm.js';
-import { carveAt, graspForm, hang, hangSkirt, hoofForm, leather, ragged, rebody } from './giantBody.js';
+import { graspForm, hang, hangSkirt, hoofForm, leather, ragged, rebody } from './giantBody.js';
 
 /**
  * The demons of the Hellmaw, carved on the bodies of src/entities/giantBody.js: hoofed, clawed and horned, in hide the
@@ -35,7 +35,6 @@ const SKIN = {
 
 /** `K` is how finely each is carved: the larger it stands, the finer, so a voxel is about as big on all of them. */
 const BUILD = {
-  brute: { W: 14, D: 8.8, belly: 0.3, arm: 5.7, leg: 5.6, shoulderX: 19, legX: 6.8, neck: 5.6, K: 1.45 },
   caller: { W: 9, D: 5.8, belly: 0, arm: 3.2, leg: 4.1, shoulderX: 13, legX: 5, neck: 3, K: 1.45 },
   warden: { W: 13.4, D: 8.6, belly: 0.5, arm: 5.3, leg: 6, shoulderX: 18.4, legX: 7, neck: 5, K: 1.6 },
   tyrant: { W: 15, D: 9.2, belly: 0, arm: 6.1, leg: 6.9, shoulderX: 20.6, legX: 7.8, neck: 5.6, K: 1.65 },
@@ -158,45 +157,6 @@ const paintSkullPiece = (K, r, ramp = BONE, opts = {}) => carveForm({
 });
 
 /* ------------------------------------------------------------ heads ------------------------------------------------------------ */
-
-/** The Ravager's: a battering ram with teeth. Horns that sweep forward past the snout, and a jaw of tusks. */
-const bruteHead = (K) => carveForm({
-  K, box: [-17, 17, -6, 24, -12, 21], blend: 1.1, shell: 0.8, core: SKIN.brute[0],
-  shapes: [
-    ell('skull', [0, 8.8, -0.4], [6.7, 6.2, 7.2]),
-    ell('snout', [0, 5.2, 5.8], [4.5, 3.4, 4.6]),
-    ell('nose', [0, 7.2, 9.4], [2.7, 1.5, 1.6]),
-    path('brow', [[-6.2, 10.4, 3.2], [-3, 10.2, 7.2], [0, 9.2, 8.4], [3, 10.2, 7.2], [6.2, 10.4, 3.2]], 1.6, 1.6),
-    path('jaw', [[-6, 3.4, -1], [-5, -0.6, 4.2], [0, -1.6, 9], [5, -0.6, 4.2], [6, 3.4, -1]], 2.7, 2.7),
-    ...both((k) => [
-      path('horn', [[k * 5.2, 12.6, -0.6], [k * 11, 13.8, -3], [k * 14.6, 13, 2.4], [k * 13.2, 13, 10], [k * 9.8, 16, 17]], 3.1, 0.3, { hard: true, pow: 1.1 }),
-      path('tusk', [[k * 3.7, -0.2, 8], [k * 5.4, 3, 9.8], [k * 5.2, 7.4, 9.6]], 1.4, 0.25, { hard: true }),
-      path('tusk', [[k * 5.4, 0.6, 4], [k * 7.2, 3, 4.4], [k * 7, 5.6, 4.2]], 1.05, 0.22, { hard: true }),
-      path('ear', [[k * 6, 8.8, -1.4], [k * 9, 9.4, -4.6], [k * 11, 10.8, -6.8]], 1.7, 0.3, { flat: 0.6 }),
-      ell('cheek', [k * 4.6, 5, 3], [2.2, 2, 3]),
-    ]),
-    ...[0, 1, 2, 3].map((i) => shard('spur', [0, 14 - i * i * 0.5, 2 - i * 3], [0, 0.72, -0.62], 6 - i * 0.4, 1.4)),
-  ],
-  paint: (q) => {
-    const { x, y, z, d, tag } = q;
-    if (tag === 'horn') return keratin(q, 15);
-    if (tag === 'spur') return keratin(q, 5);
-    if (tag === 'tusk') return d > 0 ? 0 : toneAt(BONE, 0.3 + q.shape.along(x, y, z) * 0.7);
-    // An iron strap riveted over the snout, with the ring he was led by.
-    if (z > 1 && y > 3 && Math.abs(z - 5.6) < 1.1 && tag !== 'jaw' && tag !== 'brow') return d > 0.7 ? 0 : Math.abs(z - 5.6) > 0.7 ? IRON[4] : iron(q, 0.06);
-    if (d > 0) return 0;
-    const ax = Math.abs(x);
-    if (z > 4) {
-      const e = Math.hypot((ax - 3.3) * 0.72, y - 8.4 - (ax - 3.3) * 0.3);
-      if (e < 1.05) return e < 0.5 ? WHITE : FIRE;
-      if (e < 1.6) return SKIN.brute[0];
-      if (tag === 'nose' && Math.hypot(ax - 1.2, y - 6.9) < 0.62 && z > 9) return RED;
-      // The mouth, and the teeth in it.
-      if (y > 0.7 && y < 3.4 && ax < 5) return Math.floor((x + 30.5) / 1.3) % 2 && (y > 2.4 || y < 1.6) ? toneAt(BONE, 0.8) : y > 1.5 && y < 2.5 ? FIRE : CHAR;
-    }
-    return flesh(SKIN.brute, q, (tag === 'nose' ? -0.2 : 0) - (z < -1 ? 0.14 : 0) + (tag === 'brow' ? 0.08 : 0));
-  },
-});
 
 /** The Caller's: a skull's grin in a torn cowl of its own skin, and horns that curl back over it. */
 const callerHead = (K) => carveForm({
@@ -345,34 +305,6 @@ const wrap = (y, a, ramp = RAG) => {
   const f = (((y / 1.7 + a / (Math.PI * 2)) % 1) + 1) % 1;
   return f < 0.25 ? ramp[0] : toneAt(ramp, 0.35 + f * 0.45);
 };
-
-/** The Ravager's cleaver: a door of black iron with a hole in its corner, ground bright along one edge. */
-const paintCleaver = (K) => carveAt(K, [-3, 3, -11, 42, -6, 13], (x, y, z) => {
-  const ax = Math.abs(x);
-  if (y < 8) {
-    const r = Math.hypot(x, z);
-    if (y < -8.2) return r < 2.2 - Math.abs(y + 9.4) * 0.5 ? toneAt(IRON, 0.5 + x * 0.1) : 0;
-    return r < 1.45 ? wrap(y, Math.atan2(x, z)) : 0;
-  }
-  if (y < 10.4) return ax < 1.9 && z > -3.6 && z < 5 ? (Math.abs(y - 9.2) < 0.5 ? IRON[5] : IRON[2]) : 0;
-  const t = (y - 10.4) / 30;
-  // Broad and nearly square, sagging toward the point, its edge notched.
-  const back = -3.4 - Math.sin(Math.min(1, t * 1.1) * Math.PI) * 0.8;
-  const notch = Math.max(0, 1.5 - Math.abs(((y * 0.9 + hash3(Math.floor(y / 7.3), 0, 0, 411) * 5) % 7.3) - 3.6)) * 1.2;
-  const edge = 7.4 + t * 3.6 - notch;
-  const top = 40.4 - (z < 0 ? 0 : 0) - Math.max(0, -z - 0.5) * 0.9;
-  if (y > top || z < back || z > edge) return 0;
-  if (Math.hypot(y - 35.4, z - 0.4) < 1.7) return 0;
-  const e = edge - z;
-  const thick = e < 3 ? 0.35 + e * 0.3 : 1.3;
-  if (ax > thick) return 0;
-  if (e < 1.2) return IRON[5];
-  if (e < 3) return toneAt(IRON, 0.62 + (hash3(Math.floor(y / 1.4), 0, 0, 412) - 0.5) * 0.3);
-  if (Math.hypot(y - 35.4, z - 0.4) < 2.6 || z < back + 0.8) return IRON[4];
-  // The mark of the pit, let into the flat, and what it has been used for.
-  if (pitMark(z - 1.6, y - 22, 3)) return ax > thick - 0.8 ? RED : DEEP;
-  return vnoise(y * 0.35, z * 0.35, x > 0 ? 1 : 2, 413) > 0.66 ? 0x4a1218 : toneAt(IRON, 0.32 + (vnoise(y * 0.6, z * 0.6, 0, 414) - 0.5) * 0.5);
-});
 
 /** Krazhul's glaive: a long curved blade on an iron haft, a hook on the back of it for pulling. */
 function paintGlaive(K) {
@@ -529,44 +461,6 @@ function demon(parts, piece, key, { head, worn = () => 0, skinOpts = {}, extra =
 }
 
 /* ------------------------------------------------------------ the four of them ------------------------------------------------------------ */
-
-export function ravagerExtras(parts, piece) {
-  const B = demon(parts, piece, 'brute', {
-    head: bruteHead,
-    skinOpts: { brand: [-5.6, 17, 2.9] },
-    extra: (part, k) => {
-      if (part === 'torso') return [0, 1, 2, 3, 4].map((i) => shard('spur', [0, 7 + i * 4, -(7.4 + Math.sin(i * 0.8) * 1)], [0, 0.42, -0.9], 4 + i * 0.7, 1.5));
-      if (part === 'upperArm' && k < 0) return [shard('spur', [k * 4, 3, 0], [k * 0.7, 0.72, 0], 6, 1.7), shard('spur', [k * 3.4, 2.4, 3.4], [k * 0.56, 0.66, 0.5], 4.6, 1.4), shard('spur', [k * 3.4, 2.4, -3.4], [k * 0.56, 0.66, -0.5], 4.6, 1.4)];
-      return [];
-    },
-    worn: (part, k, q) => {
-      const { x, y, z } = q;
-      if (part === 'torso') {
-        const b = ring(q, 0.4, 5.4, 1.5);
-        if (b) return b;
-        // Plates bolted on over the worst of the scars, one on the chest and two down the back.
-        if (q.nz > 0.1 && x > 0) return plate(q, x - 6, y - 17 + x * 0.12, 5, 4.6);
-        if (q.nz < -0.1) return plate(q, x + 5, y - 18, 4.4, 4.4) || plate(q, x - 5, y - 11, 4, 3.6);
-      }
-      if (part === 'upperArm' && k > 0) return ring(q, -11, -7.4);
-      if (part === 'foreArm' && q.tag !== 'finger' && q.tag !== 'thumb' && q.tag !== 'claw' && q.tag !== 'spur') return k > 0 ? ring(q, -4.4, -1.6) || ring(q, -9.8, -7) : wrapped(q, -10.4, -1.2);
-      if (part === 'thigh' && k < 0 && q.nz > 0) return plate(q, x - k * 1.2, y + 9.4, 4, 5);
-      if (part === 'shin' && q.nz > 0.1) return plate(q, x, y + 5, 3.2, 4.4);
-      return 0;
-    },
-  });
-  parts.head.scale.setScalar(1.06);
-  hangSkirt(parts, piece, 'rags', {
-    len: 21, flare: 2.4, layers: [
-      { out: 0.4, thick: 1, hem: ragged(15, 9, 7, 421), folds: 7, deep: 0.5, paint: (p) => (p.h > 2 && p.h < 5 && Math.floor(p.a * 8) % 2 ? IRON[4] : p.h > 1.4 && p.h < 5.6 && Math.floor(p.a * 8) % 2 ? IRON[1] : leather(HIDE, p.a * 9, p.h, Math.min(p.hem, 2))) },
-      { out: -0.8, thick: 1.1, hem: ragged(21, 13, 7, 422), folds: 11, deep: 0.5, paint: tatter(RAG, 423) },
-    ],
-  });
-  hang(parts.body, piece, 'buckle', () => paintSkullPiece(B.K, 3, BONE, { horns: 0.8 }), 0, 3, B.D + 0.4);
-  // One shoulder of iron; the other has only its own spurs.
-  parts.pauldron = hang(parts.body, piece, 'spaulder', () => paintSpaulder(B.K, 1, 6.6, { spikes: 3 }), B.shoulderX - 0.4, 23.6, 0);
-  parts.sword.add(piece('cleaver', () => paintCleaver(B.K)));
-}
 
 export function hellcallerExtras(parts, piece) {
   const B = demon(parts, piece, 'caller', {

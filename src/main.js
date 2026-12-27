@@ -4318,7 +4318,10 @@ class Game {
         continue;
       }
       c.obj.visible = (c.realm || 'over') === here;
-      if (!c.obj.visible || !P) continue;
+      if (!c.obj.visible) continue;
+      // It can be searched before its last act is over: that goes on to its end, and then it lies still.
+      if (c.deadT < (c.lasts || 0)) c.deadAnim(dt);
+      if (!P) continue;
       // A small gold glint marks a body that still has loot on it.
       // Its glints go by World 1's clock, at the same moments on every screen that shows the body.
       const glints = clockEvents((c.glintEv = c.glintEv || {}), 0.6, `glint:${Math.round(c.x * 2)}:${Math.round(c.z * 2)}`);

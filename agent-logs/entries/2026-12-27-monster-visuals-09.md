@@ -41,6 +41,20 @@ after pictures sent to the owner. They go live once all ten are done.
 - Tests: new `magma-lord-model` (14); he is in `monster-steps`, `monster-same-view` and the no-dice list of `den-monsters`; `limb-joints` tries Malzagoth where it tried him, as his ankles are his own now. In `monster-steps` he may dip 0.3 m (Urgoth 0.25), and the rush and the eruption are not on his row: begun without their windups they dip 0.33 m and 0.43 m.
   `magma-lord-model` plays both as World 1 sends them, windup first, with a limit of 0.4 m.
 
+## 84. The Hellmaw Ravager (`src/entities/ravagerForm.js`, `ravager.js`, `pitForm.js`)
+
+- Body: 78098 triangles in 31 meshes (budget 86000), in place of an upright red ogre with a cleaver. All hump and shoulder, its head hung before them under a boss of split horn, a mane of quills, one arm strapped with a hinge and the other three claws in a banded bracer. A second mouth across the belly with the fire of the pit behind its teeth and a tongue of five joints.
+  The cleaver is an iron leaf off the gate of the Obsidian Works, with its hinges, keyhole and knocker, ground sharp along one side. Dwarf helmets hang from the belt.
+- Movement: the belly opens and shuts by itself, wider as it hunts, and slaps with each step; the tongue swings and never goes into the floor; the quills rise as it hunts and as it is struck; the ring of the knocker hangs straight down. Three blows where there were two looks for one: it hews across with a snap of the belly after it, chops one-handed with the claws of the
+  other hand driven into the floor, and goes belly first with both arms wide.
+- Alone: feeds the belly a helmet, whets the cleaver on its bracer, slaps the belly when it talks back, lets the tongue lick the edge.
+- Death: over on its back with its knees up; the belly gapes, gives its fire back and falls shut last.
+- Damage, timing and reach are as they were. New codex text: World 1 has to be deployed with the ten. Its name hangs at 4.7 m (was 5.1).
+- `pitForm.js` holds the hides, horn, teeth and iron the other demons of the Hellmaw are to share. The old builder is gone.
+- Shared changes, for every fighter on two legs: (1) `offFloor` leaves a weapon at the best turn it found when no turn clears the floor; before, it could swing it 90 degrees for a frame. (2) The arms of one that is down are let go once they rest, so they no longer tremble (up to 8 cm a frame, measured). (3) A dead body stays until its last act is over. Bodies went after 1.7 s, and those
+  with loot froze then, while the ends of the Cinder Thrall, the Ember Caster, Skorr, Ashara and this one run to between 2.5 and 3.4 s, and all of the others faded 0.25 s too late to be seen whole. Loot can still be taken after 1.7 s, as before; the body plays on to its end where it lies. (4) `reachTo` moved from Skorr's file to `fighterMoves.js`.
+- Tests: new `ravager-model` (8); a new one in `corpse-loot` that tries the end of every such fighter; it is in `den-monsters`, `monster-steps` (dip 0.15), `monster-same-view` and `weapon-grips`.
+
 ## Failures and retries
 
 - 2026-12-27 16:20, 81, iteration 1, first pictures: the iron as pale as the old one's, a long apron that hid his short legs, the vents and shoulders all alight, no eyes to be seen. Root causes: the iron's ramp began too light; heat the same all over. Retry: longer legs, blacker iron, a short apron, calmer vents, slit eyes. Outcome: reads at once.
@@ -65,12 +79,21 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-27 17:37 to 17:40, 83, iteration 4: "surge: -0.461 m, his legR at 0.70". Tried: shorter and higher strides (no change there), the foot rolling further out on its toes (no change: the fighters' kit sets that itself; taken out again), more skid (no change). Root cause: his feet were still held in the air by the pose after he had stopped. Retry: let go at 0.38 s.
   Then the same at the start of it, from a back foot too far back, and "meteor: -1.010 m", his hand in the floor. Retry: both poses fitted again. Outcome: 14/14.
 - 2026-12-27 17:47 to 17:53, 83, iteration 5, in his den: arms nearly black. Root cause: blue stone gives nothing back in red light. Retry: lighter and warmer; that was chalk by day; half way. Outcome: reads in both. Also a before-and-after sheet with the old one drawn smaller than the new one, by the width of my own pictures: both taken again at one width.
+- 2026-12-27 18:06, 84, iteration 1, first pictures: a bright red ogre whose belly mouth did not read, quills with glowing roots. Retry: darker hide, thicker lips, bigger teeth, a boss of horn. Outcome: reads at once.
+- 2026-12-27 18:07 to 18:14, 84, iteration 2, its films: the cleaver before the mouth in the lunge; both hands on the haft only with an arm through the belly (0.56 deep); the hips and the belt to be seen inside the open mouth. Retry: the right arm wide; one hand, and the other in the floor (cost 0.26); the hips cut lower and the kilt tucked in, a floor to the mouth. Outcome: clear.
+- 2026-12-27 18:15 to 18:18, 84, iteration 3, its habits: the lick and the whetting were hidden by the cleaver. Retry: a hold under the lip, edge up. Then the throat ran out through its back, a glowing hole seen from behind. Retry: shorter. Outcome: closed, and a test looks for it.
+- 2026-12-27 18:19 to 18:22, 84, iteration 4, its own tests, 4 of 8: among them "down before it, edge first: 2.58 ...  -0.13"; "body lies at -0.717". Root causes: the cleaver whipped 2 m under the floor for one frame (`offFloor`, above); the quills went through the floor. Retry: the shared fix, the landing solved again, the quills pressed flat. Outcome: 7 of 8.
+- 2026-12-27 18:22 to 18:25, 84, iteration 5, its death: an arm and both legs stiff in the air. Tried: nine settings of the arms. Root cause: made for a man's flat back, not a hump. Retry: legs and arms of its own, by the side it rolls to; and the trembling found on the way (above). Outcome: at rest.
+- 2026-12-27 18:27, 84: "Cannot read properties of undefined (reading 'length')" building another demon. Root cause: I had taken out a skin (`SKIN.brute`) that it still wears in one place. Retry: put back. Outcome: passes.
+- 2026-12-27 18:34 to 18:45, 84, iteration 6, `monster-steps` and `den-monsters`: "stands -0.034 from the ground"; "chase: -0.196 m"; "it lies 3.73 m high"; "windup: -0.137 m". Root causes: soles, claws and shin hair carved too long; the tongue in the floor as it breaks into a run; its horns up as it lay face up. Retry: shorter, the free arm bends and the tongue lifts before the
+  floor, its head thrown back. Struck from a stand without a windup the point of the cleaver still passes 0.12 m under the floor for a frame, so its row allows 0.15. Outcome: 247/247.
 
 ## Checks
 
 - 81, 2026-12-27, from 16:33 to 16:39: groups 261/261, 61/61, 112/112, 677/677; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Emberdeep, idle and coming on, with no console errors but the two refused outside requests. After that only the height of his name was changed.
 - 82, 2026-12-27, from 17:06 to 17:12: groups 273/273, 61/61, 113/113, 677/677; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Emberdeep, idle and throwing, with no console errors but the two refused outside requests.
 - 83, 2026-12-27, from 17:40 to 17:57: groups 328/328, 61/61, 114/114, 677/677; after the last change of colour and of the height of his name the five files nearest to him again, 351/351; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Heart of the Mountain, coming on and winding up, with no console errors but the two refused outside requests.
+- 84, 2026-12-27, from 18:28 to 18:50: groups 344/345 (the windup above, then the two files again 247/247), 61/61, 115/115, 679/679; its own, Skorr's, the grips and the loot tests again after the last change, 29/29; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Hellmaw, idle and coming on, with no console errors but the two refused outside requests.
 
 ## Release
 

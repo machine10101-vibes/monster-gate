@@ -3,7 +3,7 @@ import { MAGMA } from '../data/magmaLord.js';
 import { clamp, lerp, ramp, smooth, soon, spring } from './beastMoves.js';
 import { fallApart } from './boneFall.js';
 import { clock } from './elfRig.js';
-import { placeOf } from './fighterMoves.js';
+import { placeOf, reachTo } from './fighterMoves.js';
 import { CIN_U, DOOR_Z, FLUE_AT, FLUE_TOP, HANDLE_AT, WARDEN_AT, WARDEN_BONES, furnaceWardenForm } from './furnaceWardenForm.js';
 import { buildMan, stance } from './man.js';
 import { monsterDice, monsterEvents } from './monsterDice.js';
@@ -14,7 +14,7 @@ import { monsterDice, monsterEvents } from './monsterDice.js';
  * and blows out his flues; when he brings the maul down the door flies open and lets the fire out over whoever is before him. The hoops
  * are all that hold him together, and when he is beaten they go one after another.
  */
-const { sin, cos, max, min, abs, hypot, PI } = Math;
+const { sin, cos, max, min, hypot } = Math;
 const U = CIN_U;
 const [HEAD_AT, REACH, THICK] = WARDEN_AT.maul;
 
@@ -79,25 +79,12 @@ const habitOf = (m, n) => (m.fighting?.one === WARDEN_KIND.habits[n] ? min(1, m.
 /* ------------------------------------------------------------ his free hand ------------------------------------------------------------ */
 
 const _a = new Vector3();
-const _d = new Vector3();
 const _e = new Vector3();
 const _q = new Quaternion();
 const _r = new Quaternion();
 const _m = new Matrix4();
-/** Puts the middle of his left fist at `at` (in the space of his chest, metres), `w` of the way, his elbow turned out by `out`. */
-function reachTo({ parts: p, fighter: F }, at, w, out) {
-  if (!(w > 0.002)) return;
-  const { upper } = F;
-  const fore = F.fore + 3 * U;
-  _d.copy(at).sub(p.armL.position);
-  const far = clamp(_d.length(), abs(upper - fore) + 0.02, (upper + fore) * 0.985);
-  const bend = -Math.acos(clamp((far * far - upper * upper - fore * fore) / (2 * upper * fore), -1, 1));
-  _d.normalize();
-  _e.set(0, -upper - fore * cos(bend), -fore * sin(bend)).normalize();
-  _q.setFromUnitVectors(_e, _d).premultiply(_r.setFromAxisAngle(_d, out));
-  p.armL.quaternion.slerp(_q, w);
-  p.elbowL.rotation.x += (bend - p.elbowL.rotation.x) * w;
-}
+/** How far past his wrist the middle of his fist is. */
+const KNUCKLES = 3 * U;
 const Y = new Vector3(0, 1, 0);
 /** The handle of the door as it stands open by `o`, in the space of his chest. */
 const handle = (o, out) => out.fromArray(HANDLE_AT).applyAxisAngle(Y, -o).add(_e.fromArray(WARDEN_AT.door)).multiplyScalar(U);
@@ -111,14 +98,14 @@ function tends(m, dt, C) {
   const p = model.parts;
   const u = C.into;
   const door = habitOf(m, 0) * minds.hold(u);
-  if (door > 0) reachTo(model, handle(m.door?.x || 0, _a), smooth(door), 0.5);
+  if (door > 0) reachTo(model, handle(m.door?.x || 0, _a), smooth(door), 0.5, KNUCKLES);
   const beats = habitOf(m, 1);
   if (beats > 0) {
     // His fist comes down on the maul from his own side of it.
     placeOf(p.hand, p.body, _m);
     _a.set(0, HEAD_AT * U, 0).applyMatrix4(_m);
     _a.addScaledVector(OVER_IT, (THICK + 3.2 + 7 * knock(u)) * U);
-    reachTo(model, _a, smooth(beats) * ramp(0.14, 0.28, u) * (1 - ramp(0.72, 0.86, u)), 0.7);
+    reachTo(model, _a, smooth(beats) * ramp(0.14, 0.28, u) * (1 - ramp(0.72, 0.86, u)), 0.7, KNUCKLES);
   }
 }
 
