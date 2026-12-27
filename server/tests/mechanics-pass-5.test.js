@@ -29,12 +29,20 @@ test('zone chat stays inside one den', async () => {
     const wb = await hello(b, 'bea', { name: 'Bea' });
     const ann = srv.world.players.get(wa.you.id);
     const bea = srv.world.players.get(wb.you.id);
+    // Every party has a copy of a den to itself (server/denCopies.js), and so has a hunter in none: only two of one party share one.
+    a.send(encode('party_invite', { id: wb.you.id }));
+    await waitUntil(() => bm.some((m) => m.type === 'party_invite'));
+    b.send(encode('party_accept', { invite_id: bm.find((m) => m.type === 'party_invite').invite_id }));
+    await waitUntil(() => srv.world.social.parties.partyOf(bea.id));
     Object.assign(ann, { x: VOLCANO_DEN.ox + 16, z: VOLCANO_DEN.oz + 20, zone: 'cave', hp: 20 });
     Object.assign(bea, { x: MORROW_DEN.ox + 16, z: MORROW_DEN.oz + 20, zone: 'cave', hp: 20 });
+    // (The copies are given out as the world ticks.)
+    await waitUntil(() => srv.world.dens.of(ann.id) && srv.world.dens.of(bea.id));
     a.send(encode('chat', { channel: 'zone', text: 'In the volcano' }));
     await waitUntil(() => am.some((m) => m.type === 'chat' && m.text === 'In the volcano'));
     assert.equal(bm.some((m) => m.text === 'In the volcano'), false);
     Object.assign(bea, { x: ann.x + 2, z: ann.z, zone: 'cave' });
+    await waitUntil(() => srv.world.dens.of(bea.id) === srv.world.dens.of(ann.id));
     a.send(encode('chat', { channel: 'zone', text: 'Same den' }));
     await waitUntil(() => bm.some((m) => m.type === 'chat' && m.text === 'Same den'));
   } finally {
