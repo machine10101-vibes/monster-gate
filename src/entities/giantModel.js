@@ -11,7 +11,6 @@ import { rigOf } from './giantRig.js';
  * fighting men do, but nothing of the swordsman is left on it: every piece is a body of its own, carved in
  * src/entities/cinderModel.js, hellModel.js and tombModel.js.
  *
- * Ember Caster            thinner, its head an open flame, a ball of fire in its left hand.
  * Skorr, the Furnace Warden  slag banded in iron, a grate for a face, fire on its shoulders and a basalt maul.
  * Ashara, the Flamecaller  robed in hanging ash under a crown of flame, a brand of black glass and a white sun.
  * Kharzul, the Magma Lord  a colossus of living fire bound in bands of black rock: a basalt mask, horns of flame,
@@ -26,7 +25,6 @@ import { rigOf } from './giantRig.js';
  * The Embalmer            wound in his own bandages, a gold mask with a smile painted on it, a censer in his left hand.
  * Horemkhu, the Sun-Vizier  a falcon in white linen, gold wings folded down his back, the sun on his brow and in his hand.
  */
-export const buildEmberCaster = rigOf('ec', DEEP.casterExtras);
 export const buildFurnaceWarden = rigOf('fw', DEEP.wardenExtras);
 export const buildFlamecaller = rigOf('fc', DEEP.flamecallerExtras);
 export const buildMagmaLord = rigOf('ml', DEEP.lordExtras);

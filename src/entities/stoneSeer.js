@@ -7,7 +7,7 @@ import { buildCyclops, close, dangle, hangings, watch } from './cyclopsRig.js';
 import { clock, fade } from './elfRig.js';
 import { placeOf } from './fighterMoves.js';
 import { stance, swing } from './man.js';
-import { monsterEvents } from './monsterDice.js';
+import { openPalm } from './openPalm.js';
 import { giveStaff, walkStaff } from './plantedStaff.js';
 import { BUTT, SEER_AT, SEER_BONES, STONE_R, stoneSeerForm } from './stoneSeerForm.js';
 
@@ -106,13 +106,9 @@ export const SEER_KIND = {
 /** How far over she has gone to the habit `n`, 0 to 1. */
 const habitOf = (m, n) => (m.fighting?.one === SEER_KIND.habits[n] ? min(1, m.fighting.habit || 0) : 0);
 const _v = new Vector3();
-const _n = new Vector3();
 const _f = new Vector3();
-const _z = new Vector3();
 const _m = new Matrix4();
-const _b = new Matrix4();
 const _q = new Quaternion();
-const _p = new Quaternion();
 
 /** Her plaits hang plumb from the sides of her head, however she bends; and what is tied to the staff swings. */
 function drapes(m, dt, fb, lr) {
@@ -125,22 +121,6 @@ function drapes(m, dt, fb, lr) {
 
 /** How far over her palm the middle of the stone is. */
 const HOVER = 6.8 * U;
-/** Turns her left hand so that the palm faces the way her stance says (`turn`, `aside`), and gives where that is over it, in the model. */
-function offers(model, turn, aside, out) {
-  const { parts: p, root } = model;
-  _n.set(sin(aside) * sin(turn), cos(turn), cos(aside) * sin(turn));
-  placeOf(p.elbowL, root, _m);
-  _q.setFromRotationMatrix(_b.extractRotation(_m));
-  // The fingers go on from the forearm, and up where the palm is pushed out before it.
-  _f.set(0, -1, 0).applyQuaternion(_q);
-  _f.y += 1.7 * max(0, _f.dot(_n));
-  _f.addScaledVector(_n, -_f.dot(_n)).normalize().negate();
-  _z.crossVectors(_n, _f);
-  _p.setFromRotationMatrix(_b.makeBasis(_n, _f, _z));
-  p.handL.quaternion.copy(_q.invert()).multiply(_p);
-  out.copy(p.handL.position).applyMatrix4(_m).addScaledVector(_f, -2.6 * U);
-  return _n;
-}
 
 /** Where the next stone comes up through the floor, and where the bones fall as she reads them, in metres of the model. */
 const BREAKS = [-0.24, -STONE_R * U, 0.78];
@@ -154,7 +134,7 @@ function floats(m, dt, C, s, { reads = 0, peers = 0, sends = 0, reeling = false 
   const { sp } = m.fighting;
   const S = (m.sees ||= { at: null, v: [0, 1, 2].map(() => ({ x: 0, v: 0 })), look: [0, 0], open: 1 });
   const t = clock(m);
-  const n = offers(m.model, sp.sp, sp.sy, _v);
+  const n = openPalm(m.model, -1, sp.sp, sp.sy, 2.6 * U, _v);
   const hunting = !!m.state && !/idle|wander|stand/.test(m.state);
   _v.addScaledVector(n, HOVER * (1 + sp.sr));
   _v.y += 0.02 * sin(t * 1.7) * (hunting ? 0.5 : 1);

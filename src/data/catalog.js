@@ -1024,7 +1024,7 @@ export const MONSTERS = [
   },
   {
     id: 'embercaster', name: 'Ember Caster', level: 94, temper: 'Patient', style: 'Ranged', habitat: 'The back of each hall of the Emberdeep',
-    desc: 'A thinner cinderkin whose head is an open flame and whose left hand holds a ball of fire it never puts down. Casters stand behind the Thralls and will not close: they mark a line down the floor, let the fire gather, and throw it. A step off the line and it goes past.',
+    desc: 'A tall, thin cinderkin in the robe it burned in, the hems still creeping with embers. It has an iron fire basket for a head, and the face is in the fire. Over its left hand floats a ball of that same fire. Casters stand behind the Thralls and will not close: they mark a line down the floor, then sling the ball overarm or press it small between both hands and let it go. A step off the line and it goes past, and they have to reach up between the bars for another. Left alone one feeds the ball, tosses it over its head, or shields its flame when it gutters. Killed, it goes up like paper.',
   },
   {
     id: 'furnacewarden', name: 'Skorr, the Furnace Warden', level: 135, temper: 'Furious', style: 'Melee', habitat: 'The Slag Falls, the second hall of the Emberdeep',

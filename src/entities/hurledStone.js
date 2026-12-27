@@ -1,12 +1,14 @@
-import { MeshBasicMaterial } from 'three';
+import { Group, MeshBasicMaterial, Vector3 } from 'three';
 import { CYCLOPS_HURLER_SCALE, STONESEER_SCALE } from '../data/cyclopsKing.js';
+import { EMBER_CASTER_SCALE } from '../data/magmaLord.js';
 import { CYC_U } from './cyclopsForm.js';
 import { cyclopsHurlerForm } from './cyclopsHurlerForm.js';
+import { emberCasterForm } from './emberCasterForm.js';
 import { hangForm } from './formRig.js';
 import { SEER_AT, stoneSeerForm } from './stoneSeerForm.js';
 
 const rigs = {};
-/** What the cyclopes throw, in the air: the very stone that was in the hand, as big as it was there, turning over as it flies (`turnBolt`). */
+/** What is thrown at a hunter, in the air: the very thing that was in the hand, as big as it was there. A stone turns over as it flies (`turnBolt`). */
 const STONES = {
   boulder(g) {
     const stone = (rigs.boulder ||= hangForm(cyclopsHurlerForm(), 1)).joint(g, [0, 0, 0], 'rock');
@@ -24,7 +26,21 @@ const STONES = {
     stone.scale.setScalar(STONESEER_SCALE);
     return stone;
   },
+  // The Ember Caster's fire: the ball turns, and its flames stream out behind.
+  ember(g, { vx = 0, vy = 0, vz = 1 }) {
+    if (!rigs.ember) rigs.ember = hangForm(emberCasterForm(), 1, undefined, new MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+    const all = new Group();
+    g.add(all);
+    all.scale.setScalar(EMBER_CASTER_SCALE);
+    all.quaternion.setFromUnitVectors(UP, BACK.set(-vx, -vy, -vz).normalize());
+    const licks = rigs.ember.joint(all, [0, 0, 0], 'licks');
+    licks.name = 'licks';
+    licks.scale.set(1, 1.5, 1);
+    return rigs.ember.joint(all, [0, 0, 0], 'orb');
+  },
 };
-export function hurledStone(g, whose) {
-  STONES[whose](g).name = 'tumbler';
+const UP = new Vector3(0, 1, 0);
+const BACK = new Vector3();
+export function hurledStone(g, whose, o = {}) {
+  STONES[whose](g, o).name = 'tumbler';
 }

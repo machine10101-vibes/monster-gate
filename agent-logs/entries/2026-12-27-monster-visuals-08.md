@@ -111,7 +111,17 @@ after pictures sent to the owner. They go live once all ten are done.
 - The glass is carried up and forward, in guard, as the rule in `weapon-grips` asks. My first idea, dragging it, broke that rule and is gone.
 - A gap found on the way: in a hunt of your own, off World 1, the Shadowguard, the Slagmaster, the Brute, Brakk and the Thrall could begin a lunge that they have no pose for. World 1 never has them lunge. Now they do not there either; the Corsair and the others that have one still do.
 - Damage, timing and reach are as they were. New codex text. The old Thrall is out of `giantModel.js`, `cinderModel.js` and `limbJoints.js`.
-- Tests: `cinderkin-model` 7 (new); it is in `monster-steps`, `monster-same-view`, the no-dice list of `den-monsters`, and the hour of standing about in `weapon-grips`.
+- Tests: `cinderkin-model` 7 (new); it is in `monster-steps`, `monster-same-view`, the no-dice list of `den-monsters`, and the long stand between fights in `weapon-grips`.
+
+## 80. Ember Caster (`src/entities/emberCasterForm.js`, `emberCaster.js`, `openPalm.js`)
+
+- Body: 55478 triangles (budget 60000). It was a thin man in purple armour with a skull and a flame behind it. Now it is a tall thin thing in the ash robe it burned in, its hems still creeping with embers: an iron fire basket for a head with the face in the fire inside it, a mantle of burnt flakes, ribs with fire behind them, a stole with the marks of the deep, a pot of coals on a chain belt, white-hot fingertips.
+- Its fire: the ball over its left hand is the fire out of its own head, and goes where the hand goes, on a spring, its flames left behind it. The flames of its head stand up whatever the head does, stream back as it runs, and go over from a blow. It smoulders and burns by two separate fires, so that one can go out before the other.
+- Attacks: the ball slung overarm; or pressed small and white between both hands, sparks drawn into it, and let go. What flies is that very ball, turning, its flames behind it (`hurledStone.js`). Then it reaches up between the bars into its own head for the next, and burns the lower until it has got over that.
+- Alone: it feeds the ball a pinch of its own fire, tosses it over its head from hand to hand, looks into it, and cups both hands round its flame when that gutters. Struck, it puts an arm before the flame.
+- Dead: the ball drops and bursts on the floor, and it goes up like paper; the robe falls in on nothing, and the basket rolls away with the last of the face still in it.
+- Damage, timing and reach are as they were. New codex text; its name stands higher, over the flames. How a palm is held under something is now in `openPalm.js`, shared with Mogra. The old Caster is out of `giantModel.js`, `cinderModel.js` and `limbJoints.js`.
+- Tests: `cinderkin-model` 9 more (16); it is in `monster-steps`, `monster-same-view` and the no-dice list of `den-monsters`.
 
 ## Failures and retries
 
@@ -179,6 +189,13 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-27 10:56, 79, iteration 4, the shared tests, 323 of 327: "stands -0.011 from the ground"; "attack: -0.120 m"; "idle: up 0.19, forward 0.90"; "at 6.3 s: up 0.25". Root causes: the feet a grid step too deep; the stone fist driven into the floor by the overhead blow; the blade a little low as it breathes. Before that run the blade was dragged behind it, which the rule on carried weapons does not allow; I read the rule at 10:54 and changed the carry. Retry: feet squared, fist and blade higher. Outcome: three of the four pass.
 - 2026-12-27 10:59, 79, iteration 5, its own tests, 3 of 6: "its crown is 3.8557 m up", "1.10 to 1.13" (the flare), "head lies at 0.145". Root causes: a guess of mine; the test did not strike it; the head rolled on the box round its columns and not on itself. Retry: limit set from it, the test strikes it, the head falls by its true corners. Outcome: 6/6.
 - 2026-12-27 11:01, 79, iteration 6: "attack: -0.103 m" (the fist again; limit 0.1). Retry: 0.04 higher still. Outcome: 229/229.
+- 2026-12-27 11:29, 80, iteration 1, first pictures: shoulders and sleeves mostly orange, the face's eyes a red noise, the robe a cool grey, the flames small. Root causes: the burning edge as wide as the small flakes it was on; marks thinner than two voxels. Retry: larger flakes that burn only at the tip, dark sleeves, bigger solid eyes, warmer ash, taller flames. Outcome: it reads at once.
+- 2026-12-27 11:31, 80, iteration 2, solving the sling: the ball came round the side. Root cause: nothing kept the arm from it. Retry: limits on the arm. Outcome: over the shoulder.
+- 2026-12-27 11:34, 80, iteration 3, close pictures: white where its eyes should be. Root cause: the flames came down behind the face and showed through the eyes. Retry: no flame below the rim in front. Outcome: dark eyes in a burning face.
+- 2026-12-27 11:36, 80, iteration 4, its tests, 9 of 15: "0.27 m from its head, -0.64 from its body"; "it leaves from before it: ... 0.41"; "over its head, not through it"; "what is left of the robe is 1.38 m high"; "embercaster: shot"; one on what its face is drawn with. Root causes: the boxes measured held its arms and flames too; an overarm throw does leave over the head; a thrower's blow is called `shot`, so it does not belong in the lunge test;
+  the ball did skim the basket, and the heap was too high. Retry: each piece measured by itself, the ball goes over 0.1 m further out, the heap lower. Outcome: 15/15 at 11:38.
+- 2026-12-27 11:38, 80, iteration 5, seen in its films: its thighs came through the robe as it walked. Found by colouring the legs, and measured with rays from nine sides. Root causes: the thigh went up 64 degrees, too high a step for it; the robe narrow at the hips and pushed out too little. Retry: a shorter stride, a wider robe, thinner thighs. Outcome: about one ray in a hundred at a run, and a test for it.
+- 2026-12-27 11:59, 80, iteration 6, the shared tests: "embercaster stands -0.084 from the ground". Root cause: the pinch of fire, out of sight until it is wanted, waited at the floor. Retry: it waits in the ball. Outcome: passes.
 
 ## Checks
 
@@ -192,6 +209,7 @@ after pictures sent to the owner. They go live once all ten are done.
 - 77, 2026-12-27 10:00: groups 241 (one failing, the rising stone, above), 61/61, 108/108, 665/665; after the retries, 10:04: 310/310 (the cyclopes, every monster's walk, same view); 62/62 at 10:07 (den monsters, dens, their gear, grips); `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Titan's Fold, idle and winding up to throw, with no console errors but the two refused outside requests.
 - 78, 2026-12-27: 93/93 and 249/249 at 10:30 (his own, same view, every monster's walk, the cyclopes, den monsters); from 10:35 the groups 244/244, 61/61, 109/109, 667/667; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Titan's Fold, idle and winding up, with no console errors but the two refused outside requests.
 - 79, 2026-12-27: its own 7/7 at 11:06; the lunge test fails without the change ("shadowguard: lunge") and passes with it; from 11:07 to 11:11 the groups 247/247, 61/61, 110/110, 668/668; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Emberdeep, idle and winding up, with no console errors but the two refused outside requests.
+- 80, 2026-12-27, from 11:55 to 11:59: groups 250/250, 61/61, 111 (one failing, the pinch of fire, above), 677/677; after the retry 99/99 (den monsters, same view) and 60/60 (its own, the dens); `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Emberdeep, idle and winding up, with no console errors but the two refused outside requests.
 
 ## Release
 
