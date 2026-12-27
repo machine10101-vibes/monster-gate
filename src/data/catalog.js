@@ -1073,7 +1073,7 @@ export const MONSTERS = [
   },
   {
     id: 'chainwarden', name: 'Krazhul, the Chain-Warden', level: 150, temper: 'Cruel', style: 'Melee', habitat: 'The Warden\'s Gaol, the last hall before the Pit Throne in the Hellmaw',
-    desc: 'The Tyrant\'s gaoler, three times a hunter\'s height: an iron muzzle riveted over his face, a coat of keys and shackles, chains wound round both arms and dragging behind him, and a glaive with a hook on the back of it for pulling. Krazhul brings it over his head and down. The jaw on the way out of the Gaol stays shut while he or any of his host stand.',
+    desc: 'The Tyrant\'s gaoler, three times a hunter\'s height, in a coat of keys and shackles, with chains wound round both arms and dragging behind him. He is never off duty: on his left arm he carries a cell, door, bars and the stones it was pulled out of the wall with, and there is somebody in it. His own face is shut in an iron muzzle with a lock on the front as big as a plate, and round his neck hangs a key that glows the same red. Krazhul brings the glaive over his head and straight down, reaches out past you and hauls you in by the hook on the back of it, or lifts the cell and brings it down on you, prisoner and all. Left alone he tries the key in the door of the cell, shakes the cell until it is quiet, prises at the muzzle with the hook, and calls for silence with the butt of the glaive. The jaw on the way out of the Gaol stays shut while he or any of his host stand. He would only have had to hang his head.',
     lore: 'He has a key for every cage in the Hellmaw and one that fits nothing down there. He was wearing that one when the Seal was made, and he has been looking for its lock for nine hundred years.',
   },
   {

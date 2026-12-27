@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clamp, smooth } from './beastMoves.js';
 
 /**
  * Chains that hang from whatever moves: each a run of points that fall, swing on after what holds them, come to rest on
@@ -6,8 +7,9 @@ import * as THREE from 'three';
  *
  * `giveChains(model, [{ from, at, joints, length }])`: `from` is the joint the chain is fastened to, `at` where on it (in
  * the model's metres), `joints` one group for each length (they are hung on the model's root) and `length` how long each
- * is. `hangChains(m, dt)` goes last in the frame, once the body is where it will be drawn; `pull` on a chain,
- * { x, y, z, w }, draws it out straight that way in the world, `w` 0 to 1 hard.
+ * is; `over`: how far what is on the end of it reaches past its last length, if it is a broad thing. `hangChains(m, dt)` goes
+ * last in the frame, once the body is where it will be drawn; `pull` on a chain, { x, y, z, w }, draws it out straight that
+ * way in the world, `w` 0 to 1 hard.
  */
 const { min, max, hypot, sin, cos, ceil } = Math;
 const _a = new THREE.Vector3();
@@ -26,7 +28,7 @@ const SETTLE = 0.3;
 export function giveChains(model, chains) {
   model.chains = chains.map((c) => {
     for (const j of c.joints) model.root.add(j);
-    return { thick: 0.03, pull: { x: 0, y: 0, z: 0, w: 0 }, p: null, was: null, size: 1, end: new THREE.Vector3(), ...c };
+    return { thick: 0.03, over: 0, pull: { x: 0, y: 0, z: 0, w: 0 }, p: null, was: null, size: 1, end: new THREE.Vector3(), ...c };
   });
 }
 
@@ -82,6 +84,8 @@ export function hangChains(m, dt) {
     const h = min(dt, 0.1) / steps;
     const [sx, sy, sz] = [C.end.x, C.end.y, C.end.z];
     const lows = C.joints.map((_, i) => ground(p[i * 3 + 3], p[i * 3 + 5]) + C.thick * k);
+    // What is on the end of it is clear of the ground too, however steeply it hangs.
+    const [flat, last] = [lows[n - 1], n * 3];
     const keep = Math.exp(-DRAG * h);
     const rub = 1 - Math.exp(-RUB * h);
     for (let s = 1; s <= steps; s++) {
@@ -122,6 +126,7 @@ export function hangChains(m, dt) {
           p[a + 1] += dy * off * 0.5;
           p[a + 2] += dz * off * 0.5;
         }
+        if (C.over && i === n) lows[n - 1] = flat + C.over * k * clamp((p[last - 2] - p[last + 1]) / len, 0, 1);
         if (p[b + 1] < lows[i - 1]) p[b + 1] = lows[i - 1];
       }
       // What lies on the ground stays where it lies until it is dragged.
@@ -150,6 +155,13 @@ export function hangChains(m, dt) {
       else _q.premultiply(_r.setFromUnitVectors(_w.copy(DOWN).applyQuaternion(_q), _d));
       J.quaternion.copy(_q);
       if (i % 2) J.quaternion.multiply(QUARTER);
+      // A broad thing on the end of it (its breadth along x, and the same both sides) falls flat as it comes to lie down.
+      if (C.over && i === n - 1) {
+        _w.set(1, 0, 0).applyQuaternion(J.quaternion);
+        const [side, up] = [_w.y, _d.z * _w.x - _d.x * _w.z];
+        const roll = -Math.atan(side / (Math.abs(up) > 1e-4 ? up : 1e-4));
+        J.quaternion.premultiply(_r.setFromAxisAngle(_d, roll * smooth(clamp((hypot(_d.x, _d.z) - 0.25) / 0.35, 0, 1))));
+      }
     });
   }
 }

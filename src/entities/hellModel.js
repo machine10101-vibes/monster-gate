@@ -3,7 +3,7 @@ import { hash3 } from '../engine/voxel.js';
 import { GLOW } from './piratePaint.js';
 import { shard, tongue } from './cinderModel.js';
 import { both, carveForm, clamp01, ell, hoop, links, path, plates, ramp01, shine, slab, toneAt, vnoise, web } from './giantForm.js';
-import { hang, hangSkirt, hoofForm, leather, ragged, rebody } from './giantBody.js';
+import { hang, hangSkirt, hoofForm, ragged, rebody } from './giantBody.js';
 
 /**
  * The demons of the Hellmaw, carved on the bodies of src/entities/giantBody.js: hoofed, clawed and horned, in hide the
@@ -16,9 +16,7 @@ import { hang, hangSkirt, hoofForm, leather, ragged, rebody } from './giantBody.
 const HORN = [0x0d0a0e, 0x1a1519, 0x2a2328, 0x41363a, 0x62534f, 0x8d7a6c];
 const IRON = [0x121116, 0x1f1d24, 0x312e38, 0x494552, 0x6a6575, 0x958f9e];
 const BONE = [0x4c3a2a, 0x7a6248, 0xa88e6a, 0xcdb68e, 0xe8d8b4];
-const HIDE = [0x1b1012, 0x2b181b, 0x3e2326, 0x563235, 0x704649];
 const RAG = [0x1c0a0e, 0x300f15, 0x48161d, 0x632028, 0x803038];
-const BRASS = [0x4a2c12, 0x74481c, 0xa06a2a, 0xcb9440, 0xecc474];
 const WHITE = 0xffe6da | GLOW;
 const HOT = 0xff8a72 | GLOW;
 const FIRE = 0xff3040 | GLOW;
@@ -28,13 +26,11 @@ const CHAR = 0x0b0608;
 
 const SKIN = {
   brute: [0x35090d, 0x561116, 0x791b1c, 0x9b2b25, 0xbd4334, 0xda6448],
-  warden: [0x240e13, 0x3e171d, 0x5a2329, 0x783236, 0x964845, 0xb26558],
   tyrant: [0x29060b, 0x480b12, 0x6b121a, 0x8f1e20, 0xb4342a, 0xd6573c],
 };
 
 /** `K` is how finely each is carved: the larger it stands, the finer, so a voxel is about as big on all of them. */
 const BUILD = {
-  warden: { W: 13.4, D: 8.6, belly: 0.5, arm: 5.3, leg: 6, shoulderX: 18.4, legX: 7, neck: 5, K: 1.6 },
   tyrant: { W: 15, D: 9.2, belly: 0, arm: 6.1, leg: 6.9, shoulderX: 20.6, legX: 7.8, neck: 5.6, K: 1.65 },
 };
 
@@ -79,22 +75,6 @@ function ring(q, y0, y1, th = 1.2, more = 0) {
   const a = ((Math.atan2(q.x, q.z) * 4.4) % 1.6 + 1.6) % 1.6;
   return Math.abs(q.y - (y0 + y1) / 2) < 0.6 && a < 0.7 ? IRON[5] : iron(q, more);
 }
-/** A chain wound round a limb: links lying one way and standing the other. */
-function wrapped(q, y0, y1, pitch = 3.2) {
-  if (q.y < y0 || q.y > y1 || q.d > 1.3) return 0;
-  const a = Math.atan2(q.x, q.z) / (Math.PI * 2);
-  const run = q.y / pitch + a;
-  const f = (((run % 1) + 1) % 1) - 0.5;
-  if (Math.abs(f) > 0.34) return 0;
-  const n = (((a + Math.floor(run)) * 9) % 2 + 2) % 2;
-  if (n < 1) {
-    // A link lying flat: a ring with a hole in it.
-    const h = Math.hypot(f * 2.6, (n - 0.5) * 1.7);
-    return h > 0.86 || (h < 0.34 && q.d > 0.1) ? 0 : q.d > 0.95 ? 0 : toneAt(IRON, 0.66 + q.ny * 0.3);
-  }
-  return Math.abs(f) < 0.13 ? toneAt(IRON, 0.8 + q.ny * 0.2) : 0;
-}
-
 /** Bare demon's hide, wherever nothing is worn over it: claws, hooves, ribs, scars, and the brand burned into it. */
 function hide(ramp, part, k, q, { ribs = 0.16, brand = null } = {}) {
   const { x, y, z, d, tag } = q;
@@ -156,53 +136,6 @@ const paintSkullPiece = (K, r, ramp = BONE, opts = {}) => carveForm({
 
 /* ------------------------------------------------------------ heads ------------------------------------------------------------ */
 
-/** Krazhul's: horns sawn short and capped, and an iron muzzle riveted over everything under the eyes. */
-const wardenHead = (K) => carveForm({
-  K, box: [-15, 15, -6, 25, -14, 13], blend: 1, shell: 0.9, core: SKIN.warden[0],
-  shapes: [
-    ell('skull', [0, 9.2, -0.6], [6.4, 6.6, 7]),
-    ell('jaw', [0, 2.8, 2], [5.4, 4.4, 5.2]),
-    path('brow', [[-5.8, 10.8, 3], [-3, 10.8, 6], [0, 9.8, 6.8], [3, 10.8, 6], [5.8, 10.8, 3]], 1.4, 1.4),
-    // The muzzle: a bucket of iron with bars across the mouth, strapped round the back of the skull.
-    ell('muzzle', [0, 3.2, 5], [5.5, 5, 5], { hard: true }),
-    hoop('strap', [0, 6.2, -0.6], 6.6, 0.75, 'y', { h: 1.5, sq: 1.08 }),
-    path('strap', [[0, 7.6, 8], [0, 12, 7], [0, 15.8, 2.4], [0, 15.6, -3.4], [0, 11, -7.4], [0, 6, -7.8]], 0.9, 0.9, { hard: true, flat: 1.5 }),
-    ...[-1.5, -0.5, 0.5, 1.5].map((i) => path('bar', [[i * 1.9, 5.6, 9.8 - Math.abs(i) * 0.7], [i * 1.9, 0.6, 9.9 - Math.abs(i) * 0.7]], 0.6, 0.6, { hard: true })),
-    ...both((k) => [
-      path('stump', [[k * 4.6, 13.4, 0.6], [k * 8.4, 17, 0.6]], 2.6, 2.3, { hard: true }),
-      path('horn', [[k * 5.8, 11, -3], [k * 10.4, 13.4, -7], [k * 12.6, 11, -11], [k * 11.4, 6, -12.4]], 2.3, 0.3, { hard: true }),
-      ell('cap', [k * 9, 17.6, 0.6], [2.5, 2.2, 2.5], { hard: true }),
-      hoop('ring', [k * 7.2, 3.6, -1], 1.5, 0.42, 'x'),
-    ]),
-  ],
-  paint: (q) => {
-    const { x, y, z, d, tag } = q;
-    if (tag === 'horn') return keratin(q, 12);
-    if (tag === 'stump') return keratin(q, 4);
-    if (tag === 'cap') return d > 0 ? 0 : Math.abs(y - 17) < 0.4 ? IRON[0] : iron(q, 0.16);
-    if (tag === 'ring' || tag === 'bar') return d > 0 ? 0 : iron(q, 0.22);
-    if (tag === 'strap') return d > 0 ? 0 : (((y + x + 60) % 3) < 1.1 ? IRON[5] : iron(q, 0.04));
-    const ax = Math.abs(x);
-    if (tag === 'muzzle') {
-      if (d > 0) return 0;
-      // Red breath between the bars; a rim with rivets along the top.
-      if (z > 6.4 && y > 0.4 && y < 5.4 && ax < 3.6) return burn(0.5 + (vnoise(x * 0.6, y * 0.6, 0, 406) - 0.5) * 0.6);
-      if (y > 6.6) return Math.floor((Math.atan2(x, z) + 9) * 6) % 2 ? IRON[5] : IRON[3];
-      return Math.abs(y - 0) < 0.35 ? IRON[0] : iron(q);
-    }
-    if (d > 0) return 0;
-    if (z > 3) {
-      const e = Math.hypot((ax - 2.9) * 0.62, y - 9.2 + (ax - 2.9) * -0.16);
-      if (e < 0.5) return WHITE;
-      if (e < 0.95) return HOT;
-      if (e < 1.5) return CHAR;
-      // A brand over the brow.
-      if (y > 11.6 && Math.abs(Math.abs(x) - (y - 11.6) * 0.8) < 0.45 && y < 14.4) return DEEP;
-    }
-    return flesh(SKIN.warden, q, tag === 'brow' ? 0.1 : 0);
-  },
-});
-
 /** The Tyrant's: a war mask of flesh, a beard of spines, and six horns for a crown with hellfire standing between them. */
 const tyrantHead = (K) => carveForm({
   K, box: [-25, 25, -12, 45, -15, 14], blend: 1.05, shell: 0.9, core: SKIN.tyrant[0],
@@ -260,35 +193,6 @@ const wrap = (y, a, ramp = RAG) => {
   const f = (((y / 1.7 + a / (Math.PI * 2)) % 1) + 1) % 1;
   return f < 0.25 ? ramp[0] : toneAt(ramp, 0.35 + f * 0.45);
 };
-
-/** Krazhul's glaive: a long curved blade on an iron haft, a hook on the back of it for pulling. */
-function paintGlaive(K) {
-  const L = 44;
-  return carveForm({
-    K, box: [-5, 5, -18, L + 27, -14, 13], shell: 0.5, blend: 0.7, core: IRON[1],
-    shapes: [
-      path('haft', [[0, -16, 0], [0, 10, 0], [0, L, 0]], 1.3, 1.45),
-      ...[12, 26, L - 3].map((y) => hoop('collar', [0, y, 0], 1.4, 0.85, 'y', { h: 1.5 })),
-      path('blade', [[0, L - 1, 0.6], [0, L + 8, 3.6], [0, L + 16, 4.4], [0, L + 25, 0.4]], 3.6, 0.6, { hard: true, flat: 0.3 }),
-      path('hook', [[0, L + 3, -1], [0, L + 7.6, -5], [0, L + 6.4, -10], [0, L + 1.4, -11.6], [0, L - 2.4, -9.4]], 1.9, 0.35, { hard: true, flat: 0.62 }),
-      shard('hook', [0, -15, 0], [0, -1, 0], 3, 1.4),
-      ...links('link', [0, L - 4, -1.4], [0, L - 13, -2.4], 0, 0.85),
-    ],
-    paint: (q) => {
-      const { x, y, z, d, tag } = q;
-      if (tag === 'collar' || tag === 'link') return d > 0 ? 0 : iron(q, 0.2);
-      if (tag === 'blade') {
-        if (d > 0) return 0;
-        const m = 0.6 + (y < L + 8 ? ((y - L + 1) / 9) * 3 : y < L + 16 ? 3 + ((y - L - 8) / 8) * 0.8 : 4.4 - ((y - L - 16) / 9) * 4);
-        if (z > m + 1.4) return IRON[5];
-        return Math.abs(z - m + 0.6) < 0.5 && y < L + 19 ? (Math.abs(x) > 0.5 ? FIRE : HOT) : iron(q, z > m ? 0.16 : -0.06);
-      }
-      if (tag === 'hook') return d > 0 ? 0 : q.shape.along(x, y, z) > 0.8 ? IRON[5] : iron(q, 0.08);
-      if (y > -6 && y < 9) return d > 0.4 ? 0 : wrap(y, Math.atan2(x, z), HIDE);
-      return d > 0 ? 0 : iron(q, -0.12);
-    },
-  });
-}
 
 /**
  * The Tyrant's great sword: a slab of black iron as wide as a man, hellfire running down a channel in the middle, one
@@ -416,77 +320,6 @@ function demon(parts, piece, key, { head, worn = () => 0, skinOpts = {}, extra =
 }
 
 /* ------------------------------------------------------------ the two of them ------------------------------------------------------------ */
-
-export function chainWardenExtras(parts, piece) {
-  const B = demon(parts, piece, 'warden', {
-    head: wardenHead,
-    extra: (part, k) => (part === 'upperArm' && k > 0 ? [shard('spur', [k * 3.4, 2.6, 0], [k * 0.7, 0.72, 0], 6.4, 1.6), shard('spur', [k * 3, 2, -3], [k * 0.5, 0.7, -0.5], 5, 1.4)] : []),
-    worn: (part, k, q, b) => {
-      const { x, y, z } = q;
-      if (part === 'torso') {
-        const w = ring(q, 0.2, 5, 1.5);
-        if (w) return w;
-        if (q.tag === 'neck' || y > 24) return 0;
-        // A gaoler's coat, buttoned with shackles, a chain slung across it each way.
-        for (const m of [-1, 1]) {
-          const off = (y - (15 + m * x * 0.66)) * 0.84;
-          if (Math.abs(off) < 1.15) {
-            const n = (((x * 1.24 * m) % 3) + 3) % 3;
-            const lie = Math.hypot(off * 0.95, (n - 1.5) * 1.1);
-            if (n < 3 && lie < 1.1 && (lie > 0.42 || q.d < 0.6)) return q.d > 1.55 ? -1 : toneAt(IRON, 0.7 + q.ny * 0.3);
-          }
-        }
-        if (q.d > 0.9) return 0;
-        if (q.nz > 0.3 && Math.abs(x) < 0.5) return HIDE[0];
-        return leather(HIDE, x * 1.4 + z, y, 2) + 0;
-      }
-      if (part === 'upperArm') return q.tag === 'spur' ? 0 : k < 0 ? (y > -9 ? (q.d > 0.8 ? 0 : leather(HIDE, Math.atan2(x, z) * 5, y, y + 9)) : 0) : wrapped(q, -11.6, -3.4);
-      if (part === 'foreArm' && q.tag !== 'finger' && q.tag !== 'thumb' && q.tag !== 'claw' && q.tag !== 'spur') return wrapped(q, -8, -0.6) || ring(q, -11.4, -8.6, 1.4, 0.1);
-      if (part === 'shin') return ring(q, -12.6, -9.8, 1.4, 0.1) || (q.nz > 0 ? plate(q, x, y + 3.6, 3.3, 4.4) : 0);
-      return 0;
-    },
-  });
-  parts.head.scale.setScalar(1.1);
-  // The long skirts of the coat, hung all over with other people's keys and shackles.
-  hangSkirt(parts, piece, 'coat', {
-    len: 33, flare: 4, open: 2.2, layers: [
-      { out: 1.2, thick: 1.1, hem: (a) => (Math.abs(a) > 0.36 && hash3(Math.floor(a * 6 + 40), 0, 0, 441) > 0.24 ? 9 + hash3(Math.floor(a * 6 + 40), 1, 0, 441) * 13 : 0), paint: (p) => {
-        // A key on every nail: a ring for a bow, a shank, and two teeth at the foot of it.
-        const u = ((((p.a * 6 + 40) % 1) + 1) % 1 - 0.5) * 3.4;
-        const v = p.hem;
-        const metal = hash3(Math.floor(p.a * 6 + 40), 2, 0, 441) > 0.5 ? BRASS : IRON;
-        if (p.h < 1.4) return IRON[1];
-        if (v > 7.6 && v < 10.6) return Math.abs(Math.hypot(u, v - 9.1) - 1) < 0.5 ? metal[4] : 0;
-        if (v < 7.8) return Math.abs(u) < 0.42 || (u > 0 && u < 1.4 && (v < 0.9 || (v > 1.7 && v < 2.6))) ? metal[3] : 0;
-        return Math.abs(u) < 0.34 ? IRON[3] : 0;
-      } },
-      { out: 0, thick: 1.1, hem: ragged(33, 13, 5, 442), folds: 9, deep: 0.8, paint: (p) => (p.hem > 1.4 && p.hem < 2.4 ? HIDE[0] : toneAt(HIDE, 0.46 + p.fold * 0.26 - p.t * 0.12 + (p.hem < 1.4 ? 0.2 : 0))) },
-    ],
-  });
-  hang(parts.body, piece, 'buckle', () => paintSkullPiece(B.K, 3, IRON, { horns: 0 }), 0, 2.8, B.D + 0.8);
-  parts.pauldronL = hang(parts.body, piece, 'spaulder', () => paintSpaulder(B.K, -1, 6.2, { spikes: 5 }), -(B.shoulderX - 0.4), 23.4, 0);
-  // A cage at his hip with somebody still in it.
-  hang(parts.body, piece, 'cage', () => carveForm({
-    K: B.K, box: [-5, 5, -14, 7, -5, 5], blend: 0.6, core: CHAR,
-    shapes: [
-      hoop('bar', [0, 0, 0], 3.4, 0.6), hoop('bar', [0, -9.4, 0], 3.4, 0.6), hoop('bar', [0, -4.7, 0], 3.7, 0.45), ell('bar', [0, 2.4, 0], [1.4, 0.9, 1.4], { hard: true }), ell('bar', [0, -10.2, 0], [3.3, 0.7, 3.3], { hard: true }),
-      ...Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * Math.PI * 2; const p = (o, y) => [Math.sin(a) * o, y, Math.cos(a) * o]; return path('bar', [p(0.8, 2.4), p(3.4, 0), p(3.8, -4.8), p(3.4, -9.4)], 0.42, 0.42, { hard: true }); }),
-      ...skullShapes([0, -5.6, 0.2], 2.1, { horns: 0 }), tongue(0, -5, -0.4, 5, 1.4, 0, 0, 1), ...links('link', [0, 3, 0], [0, 6.4, 0], 0, 0.8),
-    ],
-    paint: (q) => (q.tag === 'flame' ? blaze(q) : q.tag === 'cranium' || q.tag === 'muzzle' ? skullPaint(q, [0, -5.6, 0.2], 2.1, BONE) : q.d > 0 ? 0 : iron(q, 0.14)),
-  }), -(B.W * 0.96), -2.4, 1.6);
-  // Chains hang off his back and drag, a shackle open at the end of each.
-  parts.cape = hang(parts.body, piece, 'chains', () => carveForm({
-    K: 1.35, box: [-15, 15, -44, 4, -(B.D + 11), -2], core: IRON[0],
-    shapes: [
-      hoop('ring', [0, 0, -(B.D - 0.6)], 3.4, 0.9, 'z'),
-      ...[[-9, -34, 0], [-3.4, -40, 1.6], [3, -36, 0.8], [8.6, -41, 0]].flatMap(([x, y, s]) => [...links('link', [x * 0.32, -1, -B.D], [x, y, -(B.D + 5 + s)], 0, 1.15), hoop('ring', [x, y - 2.4, -(B.D + 5 + s)], 1.9, 0.6, 'z')]),
-    ],
-    paint: (q) => (q.d > 0 ? 0 : iron(q, q.tag === 'ring' ? 0.2 : 0.1)),
-  }), 0, 20, 0);
-  parts.sword.add(piece('glaive', () => paintGlaive(B.K)));
-  parts.staff = 20;
-}
 
 /* ------------------------------------------------------------ the Tyrant ------------------------------------------------------------ */
 

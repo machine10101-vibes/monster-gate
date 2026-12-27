@@ -67,6 +67,7 @@ const WALKERS = [
   // (Struck from a stand, with no windup, the point of its cleaver goes by 0.12 m under the floor for a frame.)
   ['hellbrute', 1.1, 3.5, 0.15, ['wander']],
   ['hellcaller', 0.9, 3.0, 0.1, ['wander']],
+  ['chainwarden', 1.1, 3.4, 0.15, ['wander']],
   ['blackrockking', 1, 3, 0.15, ['wander', 'hammerfall', 'sweep', 'rush', 'quake']],
   ['holythroneguard', 1, 3.3, 0.1, ['wander']],
   ['holylightbearer', 1, 3.0, 0.1, ['wander']],

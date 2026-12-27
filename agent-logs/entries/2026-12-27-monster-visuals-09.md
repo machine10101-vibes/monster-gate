@@ -67,6 +67,17 @@ after pictures sent to the owner. They go live once all ten are done.
 - Shared: `reachTo` can send the right hand too; in `boneFall.js` a piece fitted to its carving (`big`) can now leave out what hangs loose on it (`soft`).
 - Tests: new `hellcaller-model` (8); it is in `den-monsters`, `monster-steps` (dip 0.1) and `monster-same-view`.
 
+## 86. Krazhul, the Chain-Warden (`src/entities/chainWardenForm.js`, `chainWarden.js`)
+
+- Body: 90282 triangles in 52 meshes (budget 105000; the old one 90006 in 25), in place of a big red man wound in chains. The gaoler of the pit: an iron muzzle with a lock on the front of it, a coat hung all over with the keys and shackles of whoever is in there, a cage on his left arm for a shield with somebody still in it, a glaive with a hook on its back, and two chains that drag on the floor behind him. The key to his own muzzle hangs on his neck, and he cannot see it there.
+- Movement: the chains, the keys and the cage swing by their own weight and drag on the ground. Whoever is in the cage looks out, ducks before each blow and cheers when he is hurt. Three blows where there were two: the glaive straight down; the hook out past you and home again; and the cage, up over his head and down.
+- Alone: tries a key in the lock of the cage; shakes the cage until it is quiet; prises at his muzzle with the hook; thumps the butt of the glaive on the floor for silence.
+- Death: on his knees; the cage falls open and the one in it comes out to watch; he hangs his head, and so the key on his neck finds the lock on his face. The muzzle flies off with the key in it, he shouts nine hundred years of fire and goes down on his face, and the prisoner goes up and away.
+- Damage, timing and reach are as they were. New codex text (World 1 has to be deployed with the ten).
+- The old builder and its colours are gone from `giantModel.js` and `hellModel.js`.
+- Shared: in `chainHang.js` something broad on the end of a chain (`over`) keeps clear of the floor and falls flat as it comes to lie down. Chains without it are as they were.
+- Tests: new `chainwarden-model` (8); he is in `den-monsters`, `monster-steps` (dip 0.15) and `monster-same-view`.
+
 ## Failures and retries
 
 - 2026-12-27 16:20, 81, iteration 1, first pictures: the iron as pale as the old one's, a long apron that hid his short legs, the vents and shoulders all alight, no eyes to be seen. Root causes: the iron's ramp began too light; heat the same all over. Retry: longer legs, blacker iron, a short apron, calmer vents, slit eyes. Outcome: reads at once.
@@ -105,6 +116,13 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-27 19:07 to 19:09, 85, iteration 4, its own tests, 4 of 8: "-0.402 m from its head"; "before its face, not in it"; "it lies on the floor away from its horns: 0.159"; and one bound of mine too tight. Root causes: the fallen heads rested on the corners of their boxes and on their flames (the shared `soft`, above); 0.1 m of it was only the test's floor, which counts as shallow water; its legs lay 0.3 m up. Retry: the shared fix, legs of its own, boxes no longer used to measure round things. Outcome: 7 of 8.
 - 2026-12-27 19:09 to 19:17, 85, iteration 5, the wider groups: "a planted foot slides at 0.56 m/s"; "stands -0.168 from the ground"; "0.578 m from its head". Root causes: steps lifted too high (0.36); a link of chain out of sight was left at its feet; its head turns to the one in its hand at a run. Tried for the last: arm further out, twice (no change). Retry: 0.24; the link put with the others; the head is kept a cheek's breadth off. Outcome: all pass.
 - 2026-12-27 19:18 to 19:25, 85, photos in the Hellmaw with pieces of it missing. Root cause: the camera stood in the rock; asked what lies between, the scene names the rock at the bad spots and nothing but the Hellcaller at a clear one. Retry: another of them, in the open. Outcome: whole, idle and throwing.
+- 2026-12-27 19:42 to 19:50, 86, iteration 1, first pictures: iron too pale and busy, chains that hid his arms, a muddled keyhole, nobody to be seen in the cage. Retry: darker iron, fewer and bigger links, a plain keyhole, dark bars and a pale face with bigger eyes behind them. Outcome: reads at once.
+- 2026-12-27 19:43 to 19:45, 86, iteration 2, his stances: the butt of the glaive 5.7 units off the floor; the hook the wrong way round in the haul. Root causes: a haft too short for his arm; the way the hook faces was no part of what I solved for. Retry: a longer haft, and the hook's own direction in the cost. Outcome: the butt rests on the floor, the hook catches.
+- 2026-12-27 19:48 to 19:50, 86, iteration 3, the key habit: the cage went along with the arm that was to stay still, and the bit of the key pointed away from the lock. Retry: the cage keeps its place while he works at it; the key is laid by where its bow and the lock are. Outcome: in the lock.
+- 2026-12-27 19:51 to 19:52, 86, iteration 4, his death: he fell on his own muzzle, his legs 3.7 units in the air, his fist 0.3 under the floor. Retry: the muzzle thrown further, hips and hands set again. Outcome: lies at rest.
+- 2026-12-27 19:53 to 19:54, 86, iteration 5, his own tests, 4 of 8, then 6 of 8: "the key hangs 0.069 m under it"; "out 3.54 m, and home to 4.89"; "down before him ... 0.042, 1.079". Root causes: two blows numbered the wrong way round in the test, two bounds of mine too tight, a haul that did not reach out far enough. Retry: the test put right, the haul leaned further out and further back. Outcome: 8/8.
+- 2026-12-27 19:55 to 20:06, 86, photos in the Hellmaw: first the old model (I had not said which copy of the game to show), then a key hanging in the air at the lock when he was called away from it, then other demons and the rock in the way. Retry: the key drops as he turns from it; photos from the open side, the others taken out for the one of his end. Outcome: clear.
+- 2026-12-27 20:11 to 20:16, 86, iteration 6, `monster-steps`: "windup: -0.182 m". Tried: the end of the chain kept higher the steeper it hangs (no change). Root cause: the shackle on the end of it, as wide as it is long, lay on its edge as he turned. Retry: it falls flat (shared, above). Outcome: nothing under the floor in any state.
 
 ## Checks
 
@@ -113,6 +131,7 @@ after pictures sent to the owner. They go live once all ten are done.
 - 83, 2026-12-27, from 17:40 to 17:57: groups 328/328, 61/61, 114/114, 677/677; after the last change of colour and of the height of his name the five files nearest to him again, 351/351; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Heart of the Mountain, coming on and winding up, with no console errors but the two refused outside requests.
 - 84, 2026-12-27, from 18:28 to 18:50: groups 344/345 (the windup above, then the two files again 247/247), 61/61, 115/115, 679/679; its own, Skorr's, the grips and the loot tests again after the last change, 29/29; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Hellmaw, idle and coming on, with no console errors but the two refused outside requests.
 - 85, 2026-12-27, from 19:25 to 19:32, after the last change: groups 356/356, 61/61, 116/116, 681/681; `npm run build` passes; seen beside an orc and in the Hellmaw, idle and throwing, with no console errors but the two refused outside requests. Seen in the codex and the portrait.
+- 86, 2026-12-27, from 20:08 to 20:18: groups 366/367 (the shackle above), 61/61, 117/117, 687/687; after the shared change to the chains his own, `monster-steps`, and the tests of everyone else who drags a chain, the grips, the dens and the same view again, 270/270 and 159/159; `npm run build` passes; seen beside an orc and in the Hellmaw, idle, striking and at his end, with no console errors but the two refused outside requests. Seen in the codex and the portrait.
 
 ## Release
 
