@@ -33,6 +33,21 @@ after pictures sent to the owner. They go live once all ten are done.
 - `briarPaint.js` is for Velthra too. The old Thornling is out of `velthraModel.js`.
 - Tests: `thornling-model` (6, new); it is in `monster-steps`, `monster-same-view` and `den-monsters`. `agent-logs/den-looks` can photograph the Briarheart Hollow.
 
+## 63. Velthra, the Briar Queen (`src/entities/velthraForm.js`, `velthra.js`)
+
+- Body: 178084 triangles (the budget is 180000), 51 pieces; there is one of her. A mantis of elm and bramble: a mask of pale horn with amber eyes under a crown of six crimson roses and a coronet of thorns, a collar of leaves,
+  a throat of lapped sleeves over a heart of sap, two serrated scythes of blackthorn, a belly woven of canes with the seeds of her brood glowing through it under plates of bark, a train of roots,
+  and four long legs that end in roots. Under the veined leaves on her back are folded two fans of petals with an eye on each. Six more roses on her are in bud.
+- Movement: she stalks on two feet or more, rocking, with her face held still on the hunter. Each of World 1's six attacks and the Crossing Scythes has its own poses: the scythes cut across in turn, three times and
+  five in her rage, each as it lands; one driven home at the full stretch of her body; both raised over her crown and plunged into the ground while the briars run; her head thrown back, and her wings
+  beating the pollen off her crown; up on her wings and down on both scythes; shut like a bud, and flung open; and the special with both great eyes open behind her. Struck, she recoils with her arms up.
+  Below half health every bud on her opens and turns blood red, and her wings stand open. Alone she cleans a scythe in her jaws, sways as a branch does, shows her wings, bends round to her brood, or puts
+  her face to the ground.
+- Death: she rears with her wings open, her forelegs go and she comes down over them, her legs draw in as a dead insect's do, the seeds gutter out and she withers.
+- Damage, timing, reach and marked ground are as they were. Her codex entry (`src/data/catalog.js`) tells of the seeds and the wings.
+- `velthraAI.js` has her solo brain and what bursts out round her; how she is posed is no longer in it. `velthraModel.js` is gone.
+- Tests: `velthra-model` (12, new); she is in `monster-steps`, `monster-same-view` and `den-monsters`.
+
 ## Failures and retries
 
 - 2026-12-27 01:11, 61, iteration 1, `shellscuttler-model` after its legs were moved to `crabLegs.js`. Exact error: "cos is not defined" (5 of 6). Root cause: a name still used was
@@ -62,6 +77,15 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-27 01:49 to 01:53, 62, iteration 3, its tests. Exact errors: "a petal is 0.14 m up"; "it goes -0.14 m into the floor"; "it is 1.31 m high". Root causes: the test took the ground to be at 0, and a body
   never lies lower than the water (0.1 m); falling petals turned with the body they fell from; one feeler still stood. Retry: measured from where it lies; the petals turn by the level of the
   ground; the feelers droop further. Outcome: 6/6.
+- 2026-12-27 02:03, 63, before pictures. Exact error: "page.evaluate: TypeError: Cannot read properties of null (reading 'wind')". Root cause: the films were asked for with spaces between them, and the studio takes commas.
+  Retry: commas. Outcome: filmed.
+- 2026-12-27 02:15 to 02:23, 63, iteration 1, pictures. The angry roses were coral, and the calm ones pink where the codex says blood-red. Root cause: the game's tone mapping lightens red. Retry: much darker dyes. Outcome: crimson, and
+  blood red.
+- 2026-12-27 02:18, 63, iteration 1, her tests. Exact errors: "a scythe is folded in front of her"; "she rises from 7.4 to 8.0 m"; "she puts her face near the ground". Root causes: the test's own limits, and it wound the angry
+  queen up for as long as a calm one, which World 1 does not. Retry: her own shorter windup. Outcome: 12/12.
+- 2026-12-27 02:21, 63, iteration 2, the four test groups. Exact error: "Expected values to be strictly equal: 'scents' !== 'cleans'", in one run of two. Root cause: a new monster begins at a random moment of its first three
+  seconds, so two in one test were compared at different times; the game itself goes by World 1's clock. Retry: the test starts both at 0, and so does Bellwarden's, which had the same fault. Outcome: 12/12
+  three times over, 9/9.
 
 ## Checks
 
@@ -69,6 +93,8 @@ after pictures sent to the owner. They go live once all ten are done.
   enraged, and its den photographed with no console errors. The full suite and the smoke check are due with the ten.
 - 62, 2026-12-27 01:59: four groups 218/218 (every monster's model test), 232/232, 65/65, 169/169 (every monster's walk); `npm run build` passes; no foot slides at 0.8 to 4.2 m/s, straight or turning; seen beside an orc,
   in the codex and the portrait, and in the Briarheart Hollow with no console errors.
+- 63, 2026-12-27 02:21: four groups 239/240 (the test above; 12/12 once put right), 232/232, 66/66, 172/172 (every monster's walk); after the last colours and the codex text, her own, the den's, the codex's and the budgets' tests 51/51;
+  `npm run build` passes; no foot slides at 1.2 to 4.2 m/s, straight or turning; seen beside an orc, in the codex and the portrait, enraged, and in the Briarheart Hollow with no console errors.
 
 ## Release
 

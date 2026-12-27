@@ -211,29 +211,11 @@ export const BODY = {
     add(p.shell, 'z', 0.03 * jar * sin(s * 46));
     p.kelp.forEach((g, i) => add(g, 'x', 0.16 * jar * sin(s * 30 + i)));
   },
-  // Wings wide, both scythes behind her; the right crosses, and then the left.
-  velthra: ({ s, k, add, root, p }) => {
-    const [A, B] = p.arms;
-    const wind = k([-1, 0], [-0.4, 1], [-0.1, 1]);
-    const cut = [k([-0.1, 0], [0.03, 1, 'in'], [0.3, 1], [0.8, 0]), k([0.28, 0], [0.42, 1, 'in'], [0.75, 1], [1.2, 0])];
-    [[A, cut[0], k([-0.1, 1], [0.03, 0, 'in'])], [B, cut[1], k([0.28, 1], [0.42, 0, 'in'])]].forEach(([arm, c, held]) => {
-      const h = wind * (s < 0.5 ? held : 0);
-      add(arm.a, 'x', -1.15 * h + 0.3 * c);
-      add(arm.a, 'z', arm.side * (0.85 * h - 0.55 * c));
-      add(arm.b, 'x', -0.35 * h + 0.15 * c);
-      add(arm.c, 'x', -1.5 * h - 0.15 * c);
-    });
-    add(p.chest, 'x', k([-1, 0], [-0.4, -0.3], [-0.1, -0.32], [0.03, 0.2, 'in'], [0.28, 0.05], [0.42, 0.26, 'in'], [1.2, 0]));
-    add(p.chest, 'y', A.side * k([-1, 0], [-0.3, 0.3], [0.04, -0.4, 'in'], [0.26, -0.35], [0.43, 0.45, 'in'], [0.7, 0.4], [1.2, 0]));
-    add(p.head, 'x', k([-1, 0], [-0.4, 0.2], [0.03, -0.15], [1.2, 0]));
-    const wing = k([-1, 0], [-0.4, 1], [0.6, 0.9], [1.2, 0]);
-    for (const W of p.wings) {
-      add(W.g, 'z', W.side * (0.9 + sin(s * 55) * 0.07) * wing);
-      add(W.g, 'y', -W.side * 0.85 * wing);
-      add(W.g, 'x', -0.35 * wing);
-    }
-    root.y += k([-1, 0], [-0.3, 0.18], [0.03, -0.06, 'in'], [0.27, 0.05], [0.42, -0.08, 'in'], [1, 0]);
-    root.x += k([-0.1, 0], [0.04, 0.12, 'in'], [0.28, 0.02], [0.43, 0.14, 'in'], [1, 0]);
+  // Wings wide, both scythes behind her; the right crosses, and then the left: src/entities/velthra.js has all of it but how she jars as they land.
+  velthra: ({ s, k, add, p }) => {
+    const jar = k([-0.01, 0], [0.02, 1], [0.25, 0], [0.4, 0], [0.42, 1], [0.8, 0]);
+    add(p.head, 'z', 0.05 * jar * sin(s * 52));
+    p.feelers.forEach((f, i) => add(f, 'x', 0.2 * jar * sin(s * 34 + i)));
   },
   // Up on its haunches with both wings over its back; one sweep of them for the volley.
   skyrend: ({ s, k, add, root, p }) => {

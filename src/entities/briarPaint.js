@@ -21,6 +21,8 @@ export const ROSES = {
   blush: [0x7a2a3e, 0xb05468, 0xd68a90, 0xecbcb4, 0xfae6d8],
   dusk: [0x22082e, 0x3e1450, 0x602674, 0x884498, 0xc088c4],
 };
+/** The Queen's own, which a red light makes blood of (src/entities/velthra.js). */
+export const QUEEN = [0x480418, 0x7a0c2c, 0xaa2046, 0xd24a68, 0xf09aa2];
 export const SAP = [0x8a3606, 0xcc5e0a, 0xff9a1c, 0xffc85a, 0xfff0bc].map((c) => c | GLOW);
 
 export const frac = (v) => v - Math.floor(v);
@@ -65,3 +67,68 @@ export const leafOn = (p, to, wide = 1.2) => {
     return (Math.sqrt(a * a + b * b + e * e) - wide * Math.sin(Math.PI * Math.min(0.96, 0.14 + t * 0.84)) ** 0.8) * 0.5;
   } };
 };
+
+/** The same, flat the way `n` faces: a leaf that stands up, or hangs. */
+export const leafBy = (p, to, wide, n) => {
+  const s = path('leaf', [p, p.map((v, i) => (v + to[i]) / 2), to], 0.4, 0.3, { hard: true });
+  const { along } = s;
+  const l = Math.hypot(...n) || 1;
+  const [nx, ny, nz] = n.map((v) => v / l);
+  const [vx, vy, vz] = to.map((v, i) => v - p[i]);
+  return { ...s, d: (x, y, z) => {
+    const t = along(x, y, z);
+    const [a, b, c] = [x - p[0] - vx * t, y - p[1] - vy * t, z - p[2] - vz * t];
+    const k = a * nx + b * ny + c * nz;
+    return (Math.sqrt(a * a + b * b + c * c + k * k * 6) - wide * Math.sin(Math.PI * Math.min(0.96, 0.14 + t * 0.84)) ** 0.8) * 0.5;
+  } };
+};
+
+/* A rose's petals from the outside in: how many, how far round from the last ring's, how wide it is at the foot and at the lip, how high the lip stands,
+   and how much it rolls over. */
+const WHORLS = [[5, 0, 0.3, 1.02, 0.5, 0.5], [5, 0.63, 0.24, 0.7, 0.74, 0.24], [4, 0.2, 0.18, 0.42, 0.86, 0.06]];
+/** An open rose standing at `p` along `d`, `r` from its middle to the lip of its outer petals. `at(x, y, z)`: { ring, lip (how far inside the lip), h, turn }. */
+export function rose(tag, p, d, r) {
+  const l = Math.hypot(...d) || 1;
+  const w = d.map((v) => v / l);
+  const u = Math.abs(w[1]) > 0.8 ? [1, 0, 0] : [w[2], 0, -w[0]];
+  const k = u[0] * w[0] + u[1] * w[1] + u[2] * w[2];
+  u.forEach((v, i) => { u[i] = v - k * w[i]; });
+  const n = Math.hypot(...u);
+  u.forEach((v, i) => { u[i] = v / n; });
+  const v2 = [w[1] * u[2] - w[2] * u[1], w[2] * u[0] - w[0] * u[2], w[0] * u[1] - w[1] * u[0]];
+  const out = { ring: 0, lip: 0, h: 0, turn: 0, d: 0 };
+  const find = (x, y, z) => {
+    const [a, b, c] = [(x - p[0]) / r, (y - p[1]) / r, (z - p[2]) / r];
+    const h = a * w[0] + b * w[1] + c * w[2];
+    const e = a * u[0] + b * u[1] + c * u[2];
+    const f = a * v2[0] + b * v2[1] + c * v2[2];
+    const far = Math.sqrt(e * e + f * f);
+    const turn = Math.atan2(e, f);
+    out.h = h;
+    out.turn = turn;
+    // The bud in the middle of it.
+    out.d = Math.sqrt(e * e * 1.4 + f * f * 1.4 + (h - 0.6) ** 2 * 0.7) - 0.27;
+    out.ring = 3;
+    out.lip = 1;
+    for (let i = 0; i < 3; i++) {
+      const [many, by, foot, wide, high, rolls] = WHORLS[i];
+      const leafy = Math.abs(Math.cos(((turn + by) * many) / 2)) ** 0.7;
+      const lip = high * (0.72 + 0.28 * leafy);
+      const t = Math.min(1, Math.max(0, h / high));
+      const at = foot + (wide - foot) * (t ** 0.62) * (0.88 + 0.12 * leafy) + rolls * Math.max(0, t - 0.8) * 0.5;
+      const m = Math.max((Math.abs(far - at) - 0.085) * 0.72, h - lip, -h);
+      if (m < out.d) Object.assign(out, { d: m, ring: i, lip: (lip - h) / high });
+    }
+    return out;
+  };
+  return { tag, hard: true, d: (x, y, z) => find(x, y, z).d * r, at: find };
+}
+/** Paints it, from the folds, which are dark, to the lips. */
+export function petals(q, ramp) {
+  if (q.d > 0) return 0;
+  const { ring, lip, h, turn } = q.shape.at(q.x, q.y, q.z);
+  if (ring === 3) return ramp[tri(turn / (Math.PI * 2) + h * 1.7) < 0.3 ? 0 : h > 0.72 ? 3 : 2];
+  if (lip < 0.11) return ramp[4];
+  const fold = q.ny < -0.2 ? 1 : 0;
+  return ramp[Math.max(0, (lip < 0.44 ? 3 : lip < 0.74 ? 2 : 1) - fold - (ring === 2 && lip > 0.3 ? 1 : 0))];
+}

@@ -40,7 +40,7 @@ import { bellwardenState } from './bellwardenAI.js';
 import { BELLWARDEN_SCALE } from './bellwarden.js';
 import { SHELLSCUTTLER_SCALE } from './shellscuttler.js';
 import { velthraState } from './velthraAI.js';
-import { VELTHRA_SCALE } from './velthraModel.js';
+import { VELTHRA_SCALE } from './velthra.js';
 import { THORNLING_SCALE } from './thornling.js';
 import { skyrendState } from './skyrendAI.js';
 import { SKYREND_SCALE, STORMFLEDGLING_SCALE } from './skyrendModel.js';

@@ -21,7 +21,7 @@ const crab = () => {
     player: { pos: { x: 0, y: 0, z: 9 }, dead: false },
   };
   const m = new Monster(game, 'bellwarden', 0, 0);
-  return Object.assign(m, { spawnT: 0, yaw: 0, vyaw: 0, prevYaw: 0, phase: 0, serverAuthoritative: true, serverId: 'bellwarden_1', stateN: 1 });
+  return Object.assign(m, { spawnT: 0, t: 0, yaw: 0, vyaw: 0, prevYaw: 0, phase: 0, serverAuthoritative: true, serverId: 'bellwarden_1', stateN: 1 });
 };
 const DT = 1 / 60;
 function told(m, state, seconds, each, speed = 0) {
