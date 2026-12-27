@@ -208,6 +208,15 @@ export default {
     light: { at: [50, 192], cam: [[51.5, 5.2, 187], [47.4, 3.4, 178.5]] },
     marshal: { at: [50, 94], turn: 0 },
     marshalLow: { at: [50, 112], cam: [[55, 6, 97], [50, 2.6, 82]] },
+    lordLow: { at: [50, 70], cam: [[56, 6, 61], [50, 3.8, 45]] },
+  },
+  hellthrone: {
+    ranks: { at: [50, 212], turn: 0 },
+    ranksLow: { at: [50, 214], cam: [[54, 5.5, 208], [49.5, 2.2, 190]] },
+    caster: { at: [50, 188], cam: [[53, 5, 181], [50, 2.8, 172]] },
+    marshal: { at: [50, 106], turn: 0 },
+    marshalLow: { at: [50, 112], cam: [[55, 6, 97], [50, 2.6, 82]] },
+    lordLow: { at: [50, 60], cam: [[56, 6, 48], [50, 3.8, 30]] },
   },
   loomdeep: {
     arrive: { turn: 0, hud: true },

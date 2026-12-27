@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { ghostMaterial } from '../engine/afterimage.js';
 import { clamp } from '../engine/voxel.js';
 import { MORROW, MORROW_COOLDOWN, MORROW_LUNGE, MORROW_RAGE, MORROW_SKILLS, MORROW_STATES, morrowSkillHits, pickMorrowSkill, tollCentre } from '../data/morrowgaunt.js';
 import { MORROW_DEN, inMorrowDen } from '../data/morrowgauntDen.js';
-import { TAU, angDiff, ease3 } from './beastMove.js';
-import { monsterDice, monsterEvents } from './monsterDice.js';
+import { TAU, angDiff } from './beastMove.js';
+import { monsterDice } from './monsterDice.js';
 import { crater, gust, rupture, scatter, shock, upheaval } from './impactFx.js';
 import { soilOf } from './strikeFx.js';
 
@@ -76,43 +77,50 @@ function clearAhead(m) {
   m.aheadSlot = null;
 }
 
-/** A ghost stag: a pale green after-image of its body, left behind as it charges, fading as it drifts. */
-function ghostStag(m) {
+/** A ghost stag: a figure of cold light left standing where he was as he charges, which comes apart as it drifts back. */
+export function ghostStag(m) {
   const g = m.game;
-  if (!g?.scene || !m.model?.root || !THREE.Object3D) return;
+  if (!g?.scene || !m.obj?.traverseVisible) return;
   m.ghosts ||= [];
-  if (m.ghosts.length > 7) return;
-  const mat = new THREE.MeshBasicMaterial({ color: 0x5affa8, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending });
-  const copy = m.obj.clone(true);
-  copy.traverse((o) => {
-    if (o.isMesh) o.material = mat;
+  if (m.ghosts.length > 4) return;
+  const mat = ghostMaterial(0x1f9c78, 0xbfffe0);
+  const copy = new THREE.Group();
+  m.obj.updateWorldMatrix(true, true);
+  m.obj.traverseVisible((o) => {
+    if (!o.isMesh) return;
+    const part = new THREE.Mesh(o.geometry, mat);
+    part.matrixAutoUpdate = false;
+    part.matrix.copy(o.matrixWorld);
+    // After the light behind it, which its own depth would otherwise cut a hole in.
+    part.renderOrder = 10;
+    copy.add(part);
   });
   g.scene.add(copy);
-  m.ghosts.push({ obj: copy, mat, t: 0, life: 0.9, vx: -Math.sin(m.yaw) * 1.5, vz: -Math.cos(m.yaw) * 1.5 });
+  m.ghosts.push({ obj: copy, mat, t: 0, life: 0.95, vx: -Math.sin(m.yaw) * 1.5, vz: -Math.cos(m.yaw) * 1.5 });
 }
+
+const bury = (gh) => {
+  gh.obj.parent?.remove(gh.obj);
+  gh.mat.dispose();
+};
 
 /** Off this screen in the middle of a charge: the ghosts behind him go with him. */
 export function gone(m) {
-  for (const gh of m.ghosts || []) gh.obj.parent?.remove(gh.obj);
+  for (const gh of m.ghosts || []) bury(gh);
   m.ghosts = null;
 }
 
-function tickGhosts(m, dt) {
+export function tickGhosts(m, dt) {
   if (!m.ghosts?.length) return;
   for (const gh of m.ghosts) {
     gh.t += dt;
-    const k = gh.t / gh.life;
-    gh.mat.opacity = 0.32 * (1 - k) * (1 - k);
-    gh.obj.position.x += gh.vx * dt;
-    gh.obj.position.z += gh.vz * dt;
-    gh.obj.position.y += dt * 0.6;
+    const k = Math.min(1, gh.t / gh.life);
+    gh.mat.uniforms.uA.value = 0.62 * (1 - k * k) * Math.min(1, gh.t * 12);
+    gh.mat.uniforms.uAge.value = k;
+    gh.obj.position.set(gh.vx * gh.t, gh.t * 0.6, gh.vz * gh.t);
+    if (k >= 1) bury(gh);
   }
-  const done = m.ghosts.filter((gh) => gh.t >= gh.life);
-  for (const gh of done) {
-    gh.obj.parent?.remove(gh.obj);
-    gh.mat.dispose();
-  }
-  if (done.length) m.ghosts = m.ghosts.filter((gh) => gh.t < gh.life);
+  m.ghosts = m.ghosts.filter((gh) => gh.t < gh.life);
 }
 
 /** What the attack looks and sounds like as it lands. */
@@ -347,327 +355,3 @@ export function morrowThink(m, dt, { g, P, dist, sees, toP }) {
 }
 
 export const think = morrowThink;
-
-// ------------------------------------------------------------------------------------------------ poses
-
-const approach = (o, key, v, k) => {
-  o[key] += (v - o[key]) * k;
-};
-/** How far behind the root its hind hooves stand (model units): it rears about them, not about its middle. */
-const HIND_Z = 1.25;
-
-/**
- * The eerie gait: each hoof hangs in the air at the top of its step before it comes down, so the stag seems to
- * place every foot. `ph` is the leg's phase; returns [swing -1..1, lift 0..1].
- */
-function stalk(ph) {
-  const u = ((ph / TAU) % 1 + 1) % 1;
-  if (u < 0.62) return [1 - (u / 0.62) * 2, 0];
-  const v = (u - 0.62) / 0.38;
-  // Lift fast, hang, then reach forward and drop.
-  const hang = v < 0.25 ? v / 0.25 : v < 0.65 ? 1 : 1 - (v - 0.65) / 0.35;
-  const swing = -1 + 2 * ease3(clamp((v - 0.15) / 0.75, 0, 1));
-  return [swing, hang];
-}
-
-export function animate(m, dt, ctx) {
-  const p = m.model.parts;
-  const st = m.state;
-  const t = ctx.t || 0;
-  const wind = MORROW_STATES.has(st) && st.endsWith('wind') ? st.slice(0, -4) : null;
-  const hit = !wind && MORROW_SKILLS[st] ? st : null;
-  const enraged = m.hp < m.maxHp / 2;
-  const rage = enraged ? MORROW_RAGE : 1;
-  const wk = wind ? clamp(m.t / (MORROW_SKILLS[wind].wind / rage), 0, 1) : 0;
-  const sk = hit ? clamp(m.t / MORROW_SKILLS[hit].strike, 0, 1) : 0;
-  const we = ease3(wk);
-  const scale = m.baseScale || 1;
-  const spd = (ctx.spd || 0) / scale;
-  const charging = hit === 'charge';
-  const gallop = charging || (enraged && spd > 1.2);
-  const walk = charging ? 1.4 : clamp(spd / 0.5, 0, 1);
-  m.step = (m.step || 0) + dt * (charging ? 13 : gallop ? 8 + spd * 1.5 : 1 + clamp(spd, 0, 3) * 2.6);
-  const k = Math.min(1, dt * 8);
-  const kf = Math.min(1, dt * 20);
-  tickGhosts(m, dt);
-
-  // Pose targets, in radians and model units.
-  let neckX = Math.sin(t * 0.7) * 0.03 + walk * 0.05 * Math.sin(m.step * 2);
-  let headX = Math.sin(t * 0.55 + 1) * 0.04;
-  let headY = (ctx.lookSm || 0) * 0.3 + Math.sin(t * 0.37) * 0.06;
-  let headZ = Math.sin(t * 0.45) * 0.03;
-  let jaw = 0.04 + Math.max(0, Math.sin(t * 0.8)) * 0.04;
-  let bodyX = 0;
-  let rootX = 0;
-  let rootY = Math.sin(t * 1.1) * 0.02;
-  let rear = 0;
-  let crouch = 0;
-  let paw = 0;
-  let shake = 0;
-  let fast = k;
-  let swingAmp = 1;
-
-  if (wind === 'sweep') {
-    // It drops its crown low and draws it back across to one side.
-    neckX = 0.42 * we;
-    headX = 0.25 * we;
-    headY = -0.95 * we;
-    headZ = 0.25 * we;
-    crouch = 0.25 * we;
-  } else if (hit === 'sweep') {
-    const a = ease3(clamp(sk / 0.45, 0, 1));
-    const back = ease3(clamp((sk - 0.7) / 0.3, 0, 1));
-    neckX = 0.42 - 0.1 * a - 0.2 * back;
-    headX = 0.25;
-    headY = -0.95 + 1.9 * a - 0.95 * back;
-    headZ = 0.25 - 0.5 * a + 0.25 * back;
-    crouch = 0.25 * (1 - back);
-    fast = kf;
-    swingAmp = 2.4;
-  } else if (wind === 'stamp') {
-    rear = we;
-    neckX = -0.35 * we;
-    headX = -0.25 * we;
-    jaw = 0.1 + 0.25 * we;
-  } else if (hit === 'stamp') {
-    // It drops fast, hits at a third of the strike and shudders.
-    const d = clamp(sk / 0.3, 0, 1);
-    rear = 1 - d * d;
-    const settle = sk > 0.3 ? Math.exp(-(sk - 0.3) * 8) * Math.sin((sk - 0.3) * 30) : 0;
-    rootX = 0.06 * (d >= 1 ? 1 : 0) * Math.exp(-(sk - 0.3) * 5) + settle * 0.03;
-    rootY = -0.12 * (d >= 1 ? Math.exp(-(sk - 0.3) * 6) : 0);
-    neckX = -0.35 + 0.75 * d;
-    headX = -0.25 + 0.4 * d;
-    jaw = 0.3 * (1 - d) + 0.1;
-    fast = kf;
-    swingAmp = 2.6;
-  } else if (wind === 'charge') {
-    // Antlers lowered like a lance, a forehoof scraping the earth.
-    neckX = 0.55 * we;
-    headX = 0.45 * we;
-    crouch = 0.35 * we;
-    paw = we;
-  } else if (hit === 'charge') {
-    neckX = 0.5;
-    headX = 0.4;
-    rootX = 0.06 + Math.sin(m.step * 2) * 0.03;
-    rootY = Math.abs(Math.sin(m.step)) * 0.16;
-    fast = kf;
-    swingAmp = 2;
-    if (monsterEvents(m, 'ghost', 16).length) ghostStag(m);
-  } else if (wind === 'toll') {
-    // Head thrown up, the crown shaken so every lantern on it swings and flares.
-    neckX = -0.45 * we;
-    headX = -0.3 * we;
-    shake = we;
-    jaw = 0.12;
-  } else if (hit === 'toll') {
-    const d = ease3(clamp(sk / 0.25, 0, 1));
-    neckX = -0.45 + 0.85 * d;
-    headX = -0.3 + 0.55 * d;
-    shake = 1 - d;
-    fast = kf;
-    swingAmp = 3;
-  } else if (wind === 'bellow') {
-    // It draws back, the chest swelling, the jaw slowly falling open.
-    neckX = -0.55 * we;
-    headX = -0.5 * we;
-    bodyX = -0.12 * we;
-    rear = 0.16 * we;
-    jaw = 0.1 + 0.45 * we;
-    crouch = 0.12 * we;
-  } else if (hit === 'bellow') {
-    // The whole neck is thrown forward behind it, and shakes with the sound until the breath runs out.
-    const thrust = ease3(clamp(sk / 0.16, 0, 1)) * (1 - ease3(clamp((sk - 0.8) / 0.2, 0, 1)));
-    neckX = -0.55 + 1.2 * thrust + 0.4 * clamp((sk - 0.8) / 0.2, 0, 1);
-    headX = -0.5 + 0.35 * thrust + Math.sin(sk * 58) * 0.05 * thrust;
-    headZ = Math.sin(sk * 47) * 0.05 * thrust;
-    jaw = 0.3 + 0.65 * thrust;
-    bodyX = 0.1 * thrust;
-    crouch = 0.3 * thrust;
-    swingAmp = 2.2;
-    fast = kf;
-    for (const { R } of monsterEvents(m, 'crownmist', 30)) {
-      try {
-        const g = m.game;
-        const hx = m.x + Math.sin(m.yaw) * 5.6 * scale / 2;
-        const hz = m.z + Math.cos(m.yaw) * 5.6 * scale / 2;
-        scatter(g, hx, m.y + 7, hz, [MIST, GREEN, 0xffffff], 3, 6, 0.2, 0.7, -0.5, 0.2);
-      } catch { /* node tests stub fx */ }
-    }
-  } else if (st === 'recover') {
-    neckX = 0.2;
-    headX = 0.1;
-    jaw = 0.12;
-  }
-
-  const rearA = -0.5 * rear;
-  if (rear > 0) {
-    rootX += rearA;
-    rootY += HIND_Z * Math.sin(-rearA) * 0.55 + 0.1 * rear;
-  }
-
-  // Neck, head and jaw.
-  approach(p.neck.rotation, 'x', neckX, fast);
-  approach(p.head.rotation, 'x', headX, fast);
-  approach(p.head.rotation, 'y', headY, fast);
-  approach(p.head.rotation, 'z', headZ + shake * Math.sin(m.t * 38) * 0.16, shake ? kf : fast);
-  approach(p.jaw.rotation, 'x', jaw, fast);
-  approach(p.body.rotation, 'x', bodyX, k);
-  p.body.rotation.z = Math.sin(m.step) * 0.02 * Math.min(1, walk);
-  approach(p.body.position, 'y', p.bodyY - crouch * 0.12, fast);
-  p.tail.rotation.y = Math.sin(t * 1.3) * 0.2;
-  p.tail.rotation.x = hit || wind ? -0.4 : Math.sin(t * 0.8) * 0.1;
-
-  // The lanterns swing on their chains, lagging the head; the shrouds stream behind.
-  const hv = (p.head.rotation.y - (m.prevHeadY ?? p.head.rotation.y)) / Math.max(dt, 1e-3);
-  m.prevHeadY = p.head.rotation.y;
-  m.lanternSwing = (m.lanternSwing || 0) * Math.exp(-dt * 1.2) + clamp(hv, -6, 6) * dt * 0.6 + shake * Math.sin(m.t * 30) * dt * 3;
-  p.lanterns.forEach((L, i) => {
-    const ph = i * 1.7;
-    approach(L.rotation, 'z', Math.sin(t * 1.6 + ph) * 0.12 * swingAmp + m.lanternSwing * (i % 2 ? 1 : -1) * 0.4 - p.head.rotation.z, kf);
-    approach(L.rotation, 'x', Math.cos(t * 1.3 + ph) * 0.1 * swingAmp - p.head.rotation.x - p.neck.rotation.x + (charging ? 0.5 : 0), kf);
-  });
-  p.shrouds.forEach((S, i) => {
-    const flow = (charging ? 0.9 : 0.15) + walk * 0.2;
-    approach(S.rotation, 'x', -flow - p.head.rotation.x * 0.8 - p.neck.rotation.x * 0.8 + Math.sin(t * 2.3 + i * 1.9) * 0.08 * (1 + walk), k);
-    approach(S.rotation, 'z', Math.sin(t * 1.7 + i) * 0.1 + Math.sin(t * 5.1 + i * 2.3) * 0.04 * flow * 3, k);
-  });
-
-  // Legs: the stalking walk, a bounding gallop when it charges, rearing, and pawing before a charge.
-  p.legs.forEach((L) => {
-    // Lateral sequence: left hind, left fore, right hind, right fore.
-    const order = L.front ? (L.side > 0 ? 0.25 : 0.75) : L.side > 0 ? 0 : 0.5;
-    let ux = 0;
-    let lx = 0;
-    if (gallop) {
-      const off = L.front ? (L.side > 0 ? 0.15 : 0) : L.side > 0 ? 0.55 : 0.45;
-      const ph = m.step + off * TAU;
-      const sw = Math.sin(ph);
-      const lift = Math.max(0, Math.cos(ph));
-      ux = (L.front ? -0.55 : 0.5) * sw * walk;
-      lx = (L.front ? 0.9 : -0.7) * lift * walk;
-    } else {
-      const [swing, lift] = stalk(m.step + order * TAU);
-      ux = -swing * 0.3 * walk - lift * (L.front ? 0.35 : -0.15) * walk;
-      lx = lift * (L.front ? 0.85 : -0.75) * walk;
-    }
-    ux += crouch * (L.front ? -0.35 : 0.45);
-    lx += crouch * (L.front ? 0.5 : -0.4);
-    if (rear > 0) {
-      if (L.front) {
-        // Forehooves lifted and folded, striking at the air.
-        ux = ux * (1 - rear) + (-0.85 + Math.sin(t * 8 + L.side) * 0.12) * rear;
-        lx = lx * (1 - rear) + 1.3 * rear;
-      } else {
-        ux = ux * (1 - rear) - rearA * 0.95 * rear;
-        lx = lx * (1 - rear) - 0.25 * rear;
-      }
-    }
-    if (paw > 0 && L.front && L.side > 0) {
-      const s = Math.sin(m.t * 11);
-      ux += (-0.35 + s * 0.3) * paw;
-      lx += (0.55 + s * 0.35) * paw;
-    }
-    approach(L.u.rotation, 'x', ux, fast);
-    approach(L.l.rotation, 'x', lx, fast);
-  });
-
-  try {
-    const g = m.game;
-    // Mist pours off it, all the time; heavier when it moves.
-    for (const { R } of monsterEvents(m, 'mist', 16)) {
-      if (R() >= (6 + walk * 10) / 16) continue;
-      const a = R() * TAU;
-      const r = 1.4 + R() * 1.8;
-      scatter(g, m.x + Math.cos(a) * r, m.y + 0.4 + R() * 2, m.z + Math.sin(a) * r, [MIST, 0xb8d8cc, 0x7aa898], 1, 0.4, 0.42, 1.8, -0.3, 0.25);
-    }
-    // Hoofbeats throw up peat when it charges.
-    for (const { R } of monsterEvents(m, 'peat', 30, charging)) g.fx.dust(m.x - Math.sin(m.yaw) * 2 + (R() - 0.5) * 4, m.y, m.z - Math.cos(m.yaw) * 2 + (R() - 0.5) * 4, 2, 1.6, PEAT);
-    // Spirit fire rises off the ribs, and off the burning crown once it is enraged.
-    for (const { R } of monsterEvents(m, 'ribfire', 18)) {
-      if (!enraged && R() >= 5 / 18) continue;
-      const s = R() < 0.5 ? 1 : -1;
-      const fx = Math.sin(m.yaw);
-      const fz = Math.cos(m.yaw);
-      const side = 1.2 * scale;
-      scatter(g, m.x + fz * side * s + fx * 0.6, m.y + 5.6, m.z - fx * side * s + fz * 0.6, [GREEN, PALE, MORROW.fireLo], 1, 0.6, 0.15, 0.7, -2, 0.6);
-    }
-    for (const { R } of monsterEvents(m, 'crownfire', 14, enraged)) {
-      const s = R() < 0.5 ? 1 : -1;
-      const fx = Math.sin(m.yaw);
-      const fz = Math.cos(m.yaw);
-      const out = (1.2 + R() * 3) * scale * 0.6;
-      scatter(g, m.x + fz * out * s + fx * 2.2, m.y + 11 + R() * 3, m.z - fx * out * s + fz * 2.2, [GREEN, PALE, 0xffffff], 1, 0.8, 0.18, 0.6, -3, 0.8);
-    }
-  } catch { /* node tests stub fx */ }
-
-  // Enraged: the antlers burn. The fire in its seams flares as it winds up.
-  if (p.blaze) p.blaze.visible = enraged && !m.dead;
-  if (wind) {
-    // Kept faint: on the peat-black hide any more reads as a green beast rather than a black one.
-    const pulse = 0.012 + Math.sin(m.t * 22) * 0.008 + wk * 0.02;
-    m.model.mat.emissive.setRGB(pulse * 0.3, pulse, pulse * 0.6);
-  } else if (enraged) {
-    const pulse = 0.008 + Math.sin(t * 6) * 0.004;
-    m.model.mat.emissive.setRGB(pulse * 0.3, pulse, pulse * 0.6);
-  }
-  return { rootY, rootX };
-}
-
-export function dead(m, dt, c) {
-  const { u, ease, side, bs, dissolve } = c;
-  const o = m.obj;
-  const p = m.model.parts;
-  const root = m.model.root;
-  tickGhosts(m, dt);
-  if (p.blaze) p.blaze.visible = u < 1.2;
-  // It staggers, the forelegs fold, it goes down on its knees, then over onto its flank, and the crown comes to
-  // rest on the floor. The fire pours out of its ribs as it dissolves.
-  const k1 = ease(clamp(u / 1.2, 0, 1));
-  const k2 = ease(clamp((u - 0.9) / 1.3, 0, 1));
-  const k3 = ease(clamp((u - 1.9) / 1.0, 0, 1));
-  const tremor = Math.sin(u * 30) * 0.01 * (1 - k3) * Math.min(1, u * 3);
-  o.position.set(m.x, m.y, m.z);
-  o.rotation.set(0, m.yaw, side * 0.75 * k3 + tremor);
-  root.rotation.set(0.18 * k1 - 0.14 * k2, 0, 0);
-  root.position.y = -(0.9 * k1 + 0.7 * k2) + 0.35 * k3;
-  p.legs.forEach((L) => {
-    const kk = L.front ? k1 : k2;
-    L.u.rotation.x = (L.front ? -0.4 : 0.9) * kk;
-    L.l.rotation.x = (L.front ? 1.9 : -1.6) * kk;
-  });
-  p.neck.rotation.x = 0.3 * k1 - 0.1 * k3;
-  p.head.rotation.x = 0.25 * k1 + 0.2 * k3;
-  p.head.rotation.y = -side * 0.4 * k3;
-  p.jaw.rotation.x = 0.35 * k2;
-  p.lanterns.forEach((L, i) => {
-    L.rotation.z = Math.sin(u * 3 + i) * 0.5 * (1 - k3) + side * 0.6 * k3;
-  });
-  const fl = c.fl || {};
-  if (!fl.kneel && u > 1.1) {
-    fl.kneel = true;
-    try {
-      m.game.fx.shockwave(m.x, m.y, m.z, PEAT, 5);
-      m.game.shake(0.5);
-    } catch { /* node tests stub fx */ }
-  }
-  if (!fl.land && u > 2.6) {
-    fl.land = true;
-    try {
-      const g = m.game;
-      shock(g, m.x, m.y, m.z, PEAT, 8);
-      scatter(g, m.x, m.y + 1.2, m.z, [PEAT, MORROW.bone, GREEN, PALE], 36, 8, 0.2, 1.1, 6, 3);
-      g.vfx?.ring?.(m.x, m.y + 0.15, m.z, { color: GREEN, r0: 1, r1: 11, life: 0.8, thick: 0.3, gain: 1 });
-      g.shake(0.8);
-      g.punch?.(0.4);
-    } catch { /* node tests stub fx */ }
-  }
-  for (const { R } of monsterEvents(m, 'soul', 30, u > 1.5)) {
-    try {
-      m.game.fx.burst(m.x + (R() - 0.5) * 3, m.y + 2 + R() * 3, m.z + (R() - 0.5) * 3, [GREEN, PALE, MIST], 2, 1.4, 0.2, 1, -3, 1);
-    } catch { /* node tests stub fx */ }
-  }
-  const k4 = dissolve(3.1, 1.1, FX.death, 9);
-  o.scale.setScalar(bs * (1 - k4 * k4));
-}
