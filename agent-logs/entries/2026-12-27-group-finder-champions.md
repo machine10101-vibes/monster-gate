@@ -52,6 +52,7 @@
 - `agent-logs/group-finder/check.mjs`, brought up to date, passes: two hunters as a quick group, a full group of four across the sea, notices to free hunters.
 - A page from before this change on the new World 1, and this page on a World 1 from before it: both queue, are offered a group and go in, without an error. The new page offers no champions there.
 - `npm test` on the final code: 4,381 tests, all passed. `npm run test:persistence`: 62 passed (nothing there is changed). `npm run build`: done. `node server/scripts/smoke.mjs`: passed. Browser smoke of the core loop (start, move, evade, attack, falling and standing up): passed.
+- With `main` as of #967 merged in (all environment pieces redrawn, the charter): the floors still match, `npm test` 4,489 of 4,489, build, server smoke and the browser smoke again.
 - Not checked: a signed-in group on the live site, and a real phone (the phone is a browser made to act as one).
 - Pictures: `agent-logs/group-finder/champions-*.jpg`.
 
