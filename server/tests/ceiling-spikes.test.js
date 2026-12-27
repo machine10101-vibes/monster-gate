@@ -29,8 +29,12 @@ async function chamber(type = 'volcanum') {
   const wb = await hello(b, 'bea', { name: 'Bea' });
   const ann = srv.world.players.get(wa.you.id);
   const bea = srv.world.players.get(wb.you.id);
+  // One party: hunters who are not would each have the den to themselves (server/denCopies.js).
+  srv.world.social.bringTogether([ann.id, bea.id], ann.id);
   const step = (ms) => {
     for (let k = 0; k < ms; k += 100) {
+      // They have been in there for a while: nobody is spared for having just come in.
+      ann.arrivingUntil = bea.arrivingUntil = 0;
       clock += 100;
       srv.world.tickCeilingSpikes(clock);
     }

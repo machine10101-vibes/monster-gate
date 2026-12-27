@@ -22,9 +22,11 @@ import { appliedStatVersion } from '../data/statOverrides.js';
 import { Coliseum } from '../systems/coliseum.js';
 import { mountColiseum } from '../ui/coliseum.js';
 import { GroupFinder } from '../systems/groupFinder.js';
+import { gateUp, onceInside } from '../ui/entering.js';
 import { mountFinderOverlay } from '../ui/groupFinder.js';
 import { readPvpPrefs } from '../systems/pvpPrefs.js';
 import { PVP_LEVEL } from '../data/pvpTiers.js';
+import { instanceById } from '../data/instances.js';
 
 export { PROTOCOL, TYPES, HELLO_CAPS, encode, parseFrame, parseWorldFlags, resolveWorldUrl };
 
@@ -141,6 +143,18 @@ export function joinRefusalOf(msg) {
 function toast(game, text, ms = 3200) {
   game?.hud?.toast?.(text, ms);
 }
+
+/** What a hunter is told of the instance they are in, and of being put into another copy of it. */
+export function denCopyLine(msg) {
+  const name = instanceById(msg?.instance)?.name;
+  if (!name) return '';
+  if (msg.why === 'joined') return `You are with your party in ${name} now.`;
+  if (msg.why === 'parted') return `You are on your own in ${name} now.`;
+  return msg.party ? `${name}: only your party is in here with you.` : `${name}: you have it to yourself. Only your party can join you.`;
+}
+
+/** The post a monster of World 1 stands at, whichever copy of an instance it is in: "yetiking_0@d7" is "yetiking_0". */
+const postOf = (id) => String(id).split('@')[0];
 
 /** The point and strength a `monster_hit` knocks back from (a ceiling spike), or null. */
 export function knockFrom(msg) {
@@ -923,6 +937,16 @@ export class MmoClient {
       this.game?.marketNotice?.(msg);
       return;
     }
+    if (msg.type === 'den_copy') {
+      // Whose the instance is that they have come into: every party has it to itself (server/denCopies.js).
+      const text = denCopyLine(msg);
+      // A group of the Group Finder has just been told who is with them.
+      if (!text || (this.finder?.run && !msg.why)) return;
+      // On the way in the instance has its own word first.
+      if (gateUp()) onceInside(() => setTimeout(() => this.game?.world?.realm === 'cave' && toast(this.game, text, 4200), 3400));
+      else toast(this.game, text, 4200);
+      return;
+    }
     if (msg.type === 'balance') {
       // The guild master saved new balance (gear stats, requirements, monsters): fetch it now, not at the next check.
       if (Number(msg.version) !== appliedStatVersion()) void refreshStatOverrides();
@@ -1269,6 +1293,19 @@ export class MmoClient {
     if (!available.length) {
       this.dropLocalOnlyMonsters();
       return;
+    }
+    // The same post in another copy of the instance (server/denCopies.js): the model on this screen is the new one's.
+    const listed = new Set(allEntries.map((entry) => entry.id));
+    const spare = new Map();
+    for (const monster of this.game.monsters) if (monster.serverId && monster.realm === 'cave' && !monster.dead && !listed.has(monster.serverId)) spare.set(postOf(monster.serverId), monster);
+    if (spare.size) for (const entry of available) {
+      const local = entry.zone === 'cave' && spare.get(postOf(entry.id));
+      if (!local || local.type !== entry.type || this.game.monsters.some((monster) => monster.serverId === entry.id)) continue;
+      local.serverId = entry.id;
+      local.lastServerHitId = undefined;
+      // It takes its new place and health without a blow or a number over its head.
+      local.hp = Number(entry.hp);
+      local.applyServerState?.(entry);
     }
     const used = new Set((this.game.monsters || []).map((monster) => monster.serverId).filter(Boolean));
     for (const entry of available) {

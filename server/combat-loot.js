@@ -1,4 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
+import { sameCopy } from './protocol.js';
 import { checkClientHit, BUDGET_WINDOW_MS } from './damageCheck.js';
 import { normalizeFocus, splitWhole } from '../src/data/combatStats.js';
 import { isArrow, recoverArrows, tallyArrow } from '../src/data/arrowRecovery.js';
@@ -31,12 +32,12 @@ const CREW_STALE_MS = 240000;
 const HEAVY = new Set([...GREAT_TYPES, ...GREAT_MOB_TYPES, ...GRAND_HEAVY, 'budgedragon', 'giantbudgedragon', 'varkarn', 'tuskbeetle', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'velthra', 'thornling', 'skyrend', 'stormfledgling', 'quagmaw', 'bogling', 'grimthresh', 'strawling', 'sobekar', 'sickleraptor', 'pirateking', 'drownedpirate', 'firstmate', 'darkprince', 'shadowguard', 'blackrockking', 'slagmaster', 'cyclopsking', 'herdmaster', 'stoneseer', 'cyclopsbrute', 'cyclopshurler', 'magmalord', 'furnacewarden', 'flamecaller', 'cinderthrall', 'embercaster', 'lavabudgedragon', 'darksycledragon', 'volcanum', 'snowyeti', 'yetiking', 'giantsnowwolf', 'demonknight', 'holyknight', 'keepwarden', ...THRONE_GUARDS, ...THRONE_LORDS, 'trex', 'sandworm', 'pittyrant', 'chainwarden', 'hellbrute', 'hellcaller', 'greatsphinx', 'sunvizier', 'embalmer']);
 
 function distance(a, b) { return Math.hypot((a.x || 0) - (b.x || 0), (a.z || 0) - (b.z || 0)); }
-function orderedMembers(party, players, zone, runId = null) {
+function orderedMembers(party, players, zone, runId = null, by = null) {
   return (party?.members || [])
     .slice().sort((a, b) => a.joinedAt - b.joinedAt)
     .map((m) => players.get(m.id)).filter((p) => p && p.userId && !p.guest && !p.gone && !(p.hp <= 0)
       && (!areaIsolated(zone) && !areaIsolated(p.zone) || p.zone === zone)
-      && (String(zone) !== 'rift' || p.riftRunId === runId));
+      && (String(zone) !== 'rift' || p.riftRunId === runId) && (!by || sameCopy(p, by)));
 }
 
 /**
@@ -69,6 +70,8 @@ export function createCombatLoot({
   patronOf = () => null,
   sharersOf = () => 0,
   onHit = () => {},
+  /** How many times over a blow of theirs counts with that monster. */
+  weightOf = () => 1,
 }) {
   const cooldowns = new Map();
   const rolls = new Map();
@@ -88,7 +91,7 @@ export function createCombatLoot({
   function partyFor(player) { return parties?.partyOf?.(player.id) || null; }
   function recipients(player) {
     const party = partyFor(player);
-    const all = orderedMembers(party, players, player.zone, player.riftRunId)
+    const all = orderedMembers(party, players, player.zone, player.riftRunId, player)
       .filter((member) => distance(member, player) <= 40);
     return all.length ? all : (player?.gone || player?.hp <= 0 ? [] : [player]);
   }
@@ -102,7 +105,7 @@ export function createCombatLoot({
       const player = players.get(playerId);
       if (!player?.userId || amount <= best) continue;
       if ((areaIsolated(player.zone) || areaIsolated(monster.zone)) && player.zone !== monster.zone) continue;
-      if (monster.zone === 'rift' && player.riftRunId !== monster.riftRunId) continue;
+      if ((monster.zone === 'rift' && player.riftRunId !== monster.riftRunId) || !sameCopy(player, monster)) continue;
       winner = player;
       best = amount;
     }
@@ -172,7 +175,7 @@ export function createCombatLoot({
   function openCorpse(monster, owners, party, items) {
     const corpse = {
       id: randomUUID(), monsterId: monster.id, type: monster.type, name: monster.name || monster.type,
-      zone: monster.zone, riftRunId: monster.riftRunId || null, x: monster.x, y: monster.y, z: monster.z, partyId: party?.id || null,
+      zone: monster.zone, riftRunId: monster.riftRunId || null, denCopy: monster.denCopy || null, x: monster.x, y: monster.y, z: monster.z, partyId: party?.id || null,
       owners: [...new Set(owners.map((o) => o.id))],
       audience: [...new Set([...owners.map((o) => o.id), ...items.map((it) => it.to).filter(Boolean)])], items, expiresAt: now() + CORPSE_TTL_MS,
     };
@@ -193,7 +196,7 @@ export function createCombatLoot({
   function startRoll(corpse, item, rewardId) {
     const party = corpse.partyId ? parties?.get?.(corpse.partyId) : null;
     if (!party) return false;
-    const members = orderedMembers(party, players, corpse.zone, corpse.riftRunId).filter((m) => distance(m, corpse) <= 40);
+    const members = orderedMembers(party, players, corpse.zone, corpse.riftRunId, corpse).filter((m) => distance(m, corpse) <= 40);
     if (members.length < 2) return false;
     const roll = {
       id: randomUUID(), rewardId, item: { kind: item.kind, id: item.id, amount: item.amount }, partyId: party.id,
@@ -213,16 +216,17 @@ export function createCombatLoot({
   function crewReady(monster, asked) {
     if (!monster.crew) return true;
     // Judged once per crew per pass: the first of them to stand up must not hold the rest of them down.
-    if (asked.has(monster.crew)) return asked.get(monster.crew);
+    const key = `${monster.crew}@${monster.denCopy || ''}`;
+    if (asked.has(key)) return asked.get(key);
     let last = 0;
     let standing = false;
     for (const m of monsters) {
-      if (m.crew !== monster.crew) continue;
+      if (m.crew !== monster.crew || !sameCopy(m, monster)) continue;
       if (m.dead) last = Math.max(last, m.respawnAt || 0);
       else standing = true;
     }
     const ready = now() >= last + (standing ? CREW_STALE_MS : 0);
-    asked.set(monster.crew, ready);
+    asked.set(key, ready);
     return ready;
   }
 
@@ -356,6 +360,8 @@ export function createCombatLoot({
 
   async function landHit(player, monster, damage, crit, critKnown) {
     if (!(monster.damageByPlayer instanceof Map)) monster.damageByPlayer = new Map();
+    const weight = weightOf(player, monster);
+    if (weight !== 1) damage = Math.round(damage * weight);
     const dealt = Math.min(monster.hp, damage);
     monster.damageByPlayer.set(player.id, (monster.damageByPlayer.get(player.id) || 0) + dealt);
     monster.hp = Math.max(0, monster.hp - damage);
@@ -394,7 +400,7 @@ export function createCombatLoot({
       // actual world-space distance for overworld combat.
       const playerIsolated = areaIsolated(player.zone);
       const monsterIsolated = areaIsolated(monster.zone);
-      if ((playerIsolated || monsterIsolated) && monster.zone !== player.zone) {
+      if (((playerIsolated || monsterIsolated) && monster.zone !== player.zone) || !sameCopy(player, monster)) {
         throw new Error('Monster is in another area.');
       }
       if (monster.zone === 'rift' && player.riftRunId !== monster.riftRunId) {
@@ -435,7 +441,7 @@ export function createCombatLoot({
       const monster = monsters.find((m) => m.id === String(monsterId));
       if (!monster || monster.dead || monster.hp <= 0) return false;
       if ((areaIsolated(player.zone) || areaIsolated(monster.zone)) && monster.zone !== player.zone) return false;
-      if (monster.zone === 'rift' && player.riftRunId !== monster.riftRunId) return false;
+      if ((monster.zone === 'rift' && player.riftRunId !== monster.riftRunId) || !sameCopy(player, monster)) return false;
       if (distance(player, monster) > ARROW_RANGE) return false;
       const time = now();
       const b = (player.arrowBudget ||= { left: ARROW_BURST, at: time });

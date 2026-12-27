@@ -7,7 +7,7 @@ import { CLASSES } from '../src/data/skills.js';
 import { GroupFinder, arrival } from '../src/systems/groupFinder.js';
 import { questById } from '../src/data/quests.js';
 import { bossTip, dropsIn, fastestHtml, recordLine, recordsHtml } from '../src/ui/finderGuide.js';
-import { goalLine, markLine, memberLine, sheetRows } from '../src/ui/finderRun.js';
+import { goalLine, markLine, memberLine, roleWanted, sheetRows } from '../src/ui/finderRun.js';
 import { callLine, gateNear, levels, questBosses, waitLine } from '../src/ui/groupFinder.js';
 import { workMs } from './support/work.js';
 
@@ -308,6 +308,55 @@ test('the hunter marks the monster they have targeted, where World 1 knows of ma
   assert.equal(finder.marks, false);
   finder.onWelcome({ group_finder: true, finder_runs: true, finder_marks: true });
   assert.equal(finder.marks, true);
+});
+
+test('a healer\'s prayer goes to whoever is worst off, and a role skill to World 1 with the foe that is targeted', () => {
+  const { finder, frames } = client();
+  const at = (x) => ({ x, y: 0, z: 0 });
+  Object.assign(finder.game, { player: { pos: at(0), hp: 90, maxHp: 100 }, remotes: new Map([['wv:c_ulfgar_1', { id: 'wv:c_ulfgar_1', ...at(5) }], ['wv:p_2', { id: 'wv:p_2', ...at(30) }]]), targeting: { monster: { serverId: 'm_7' } } });
+  const [ulfgar, me] = RUN.members;
+  const bea = { id: 'p_2', name: 'Bea', role: 'dps', here: true, hp: 1, max_hp: 9, level: 50 };
+  finder.onFrame({ ...RUN, members: [ulfgar, { ...me, role: 'healer' }, bea] });
+  assert.deepEqual([finder.role, finder.worstOff(24), finder.useRole()], [null, null, false], 'a World 1 of before knows nothing of it');
+  finder.onWelcome({ group_finder: true, finder_runs: true, finder_roles: true });
+  finder.onFrame({ ...RUN, members: [ulfgar, { ...me, role: 'healer' }, bea] });
+  assert.equal(finder.worstOff(24).id, 'wv:c_ulfgar_1', 'Bea is worse off, but out of reach');
+  finder.game.player.hp = 20;
+  assert.equal(finder.worstOff(24), null, 'the healer needs it most');
+  finder.useRole();
+  assert.deepEqual(frames.at(-1), { type: 'finder_role_skill', monster_id: 'm_7' });
+  finder.onFrame({ ...RUN, skill_in: 20_000, members: [ulfgar, { ...me, role: 'healer' }] });
+  assert.equal(finder.useRole(), false, 'it rests');
+  finder.onFrame({ ...RUN, members: [ulfgar, { ...me, role: 'dps' }] });
+  assert.equal(finder.worstOff(24), null, 'only a healer looks after the others');
+});
+
+test('helped up: the hunter stands where they lie, and only then World 1 is told so', () => {
+  const { finder, frames } = client();
+  const up = [];
+  Object.assign(finder.game, { player: { pos: { x: 0, y: 0, z: 0 }, dead: false, hp: 0, maxHp: 100 }, helpedUp: (hp) => up.push(hp) });
+  finder.onWelcome({ group_finder: true, finder_runs: true, finder_roles: true });
+  const n = frames.length;
+  finder.onFrame({ type: 'finder_up', by: 'Bea', hp: 40 });
+  assert.deepEqual([up, frames.length], [[], n], 'up already');
+  finder.game.player.dead = true;
+  const [ulfgar, me] = RUN.members;
+  finder.onFrame({ ...RUN, members: [ulfgar, { ...me, hp: 0, help: { by: 'Ulfgar', done: 0.3 } }] });
+  assert.deepEqual([finder.helpers, finder.rescue.by], [true, 'Ulfgar']);
+  finder.onFrame({ type: 'finder_up', by: 'Bea', hp: 4000 });
+  assert.deepEqual([up, frames.at(-1)], [[100], { type: 'finder_stand' }]);
+});
+
+test('the frame says who is hunted, who helps whom, and when a role skill is worth using', () => {
+  const m = { role: 'dps', here: true, hp: 10, max_hp: 20, champion: true };
+  assert.equal(memberLine({ ...m, on: 2 }), '2 foes on them');
+  assert.equal(memberLine({ ...m, role: 'tank', on: 2 }), 'Tank · champion');
+  assert.equal(memberLine({ ...m, hp: 0, help: { by: 'Bea', done: 0 } }), 'Bea is on the way');
+  assert.equal(memberLine({ ...m, hp: 0, help: { by: 'Bea', done: 0.4 } }), 'Bea helps them up');
+  const run = (...members) => ({ members, boss: { fighting: false } });
+  assert.deepEqual([roleWanted(run(m), 'tank'), roleWanted(run({ ...m, on: 1 }), 'tank'), roleWanted(run({ ...m, role: 'tank', on: 1 }), 'tank')], [false, true, false]);
+  assert.deepEqual([roleWanted(run({ ...m, hp: 19 }), 'healer'), roleWanted(run(m), 'healer'), roleWanted(run({ ...m, hp: 0 }), 'healer')], [false, true, true]);
+  assert.deepEqual([roleWanted(run(m), 'dps'), roleWanted({ members: [], boss: { fighting: true } }, 'dps')], [false, true]);
 });
 
 test('a vote to send somebody out is told to the others, not to the one it is about, and not to who has voted', () => {

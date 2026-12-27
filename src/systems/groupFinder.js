@@ -1,6 +1,9 @@
 import { normalizeGroups } from '../data/finderRecord.js';
-import { FINDER_ROLE_LABEL, cleanInstances, cleanRoles, finderInstance, firstRole, ladder } from '../data/groupFinder.js';
-import { enterCave, restoreOverworld } from '../world/cave.js';
+import { FINDER_ROLE_LABEL, ROLE_SKILLS, cleanInstances, cleanRoles, finderInstance, firstRole, ladder } from '../data/groupFinder.js';
+import { keyLabel } from '../engine/keybinds.js';
+import { playFinderSkill } from './finderFx.js';
+import { onceInside } from '../ui/entering.js';
+import { enterCave, goThrough, restoreOverworld } from '../world/cave.js';
 
 const clock = () => (globalThis.performance?.now ? globalThis.performance.now() : Date.now());
 const KEPT = 'mg-group-finder';
@@ -34,6 +37,9 @@ export class GroupFinder {
     this.keeps = false;
     /** Whether it lets a group mark a foe for everybody. */
     this.marks = false;
+    /** Whether it has a skill for each role, and hunters who help each other up; and when this hunter's own is ready again. */
+    this.skills = false;
+    this.skillAt = 0;
     /** What this hunter has cleared with groups (src/data/finderRecord.js); the instance last asked about, and the board, as World 1 told them. */
     this.groups = normalizeGroups(null);
     this.about = this.records = null;
@@ -114,6 +120,51 @@ export class GroupFinder {
   markTarget() {
     const id = this.game?.targeting?.monster?.serverId;
     return !!id && this.send('finder_mark', { monster_id: String(id) });
+  }
+  /** Where the skill of a role is, in a few words, with its name unless that has just been said. */
+  skillHint(role, named = true) {
+    const input = this.game?.input;
+    const key = keyLabel(input?.binds?.keysFor?.('role')?.[0] || '');
+    const name = named ? (ROLE_SKILLS[role] || ROLE_SKILLS.dps).name : 'it';
+    if (input?.touch) return `Tap the button with your role's mark for ${name}.`;
+    return key ? `Press ${key} for ${name}.` : named ? `${name} is beside your skills.` : 'It is beside your skills.';
+  }
+  /** What this hunter does in the group they are in, or null. */
+  get role() { return (this.skills && this.run && !this.run.done && this.run.members.find((m) => m.you)?.role) || null; }
+  /** The skill of that role (ROLE_SKILLS): a damage dealer's is for the foe they have targeted. */
+  useRole() {
+    if (!this.role || this.game?.player?.dead || clock() < this.skillAt) return false;
+    const id = this.game?.targeting?.monster?.serverId;
+    return this.send('finder_role_skill', id ? { monster_id: String(id) } : {});
+  }
+  /** A hunter or a champion on this screen, by the id World 1 has for them. */
+  figure(id) {
+    if (id === this.mmo.you?.id) { const p = this.game?.player; return p ? { x: p.pos.x, y: p.pos.y, z: p.pos.z } : null; }
+    return this.game?.remotes?.get?.(`wv:${id}`) || null;
+  }
+  /** Whom a healer's prayer goes to when they have targeted nobody: whoever of the group in reach is worst off, or null when that is the healer. */
+  worstOff(reach) {
+    const p = this.game?.player;
+    if (this.role !== 'healer' || !p) return null;
+    let least = Math.min(0.95, p.hp / (p.maxHp || 1));
+    let who = null;
+    for (const m of this.run.members) {
+      const figure = !m.you && m.hp > 0 && this.figure(m.id);
+      const hp = m.hp / (m.max_hp || 1);
+      if (figure && hp < least && Math.hypot(figure.x - p.pos.x, figure.z - p.pos.z) <= reach) { least = hp; who = figure; }
+    }
+    return who;
+  }
+  /** Whether others of the group are on their feet in there, who could help this hunter up; and who is at it: { by, done }. */
+  get helpers() { return this.skills && !!this.run && !this.run.done && this.run.members.some((m) => !m.you && m.hp > 0 && m.here && !m.away); }
+  get rescue() { return (this.skills && this.run?.members.find((m) => m.you)?.help) || null; }
+  /** Somebody has got this hunter up. World 1 has them standing once their own screen says that they do. */
+  onUp(msg) {
+    const p = this.game?.player;
+    if (!p?.dead) return;
+    this.game.helpedUp(Math.max(1, Math.min(p.maxHp, Number(msg.hp) || 1)));
+    this.send('finder_stand');
+    this.game.hud?.toast?.(`${String(msg.by || 'Your group').slice(0, 24)} got you back on your feet`, 2200);
   }
   callChampions() { return this.send('finder_champions'); }
   askAbout(id) {
@@ -198,6 +249,8 @@ export class GroupFinder {
     this.champions = this.available && msg.finder_runs === true;
     this.keeps = this.available && msg.finder_records === true;
     this.marks = this.available && msg.finder_marks === true;
+    this.skills = this.available && msg.finder_roles === true;
+    this.skillAt = 0;
     this.groups = normalizeGroups(msg.you?.finder_groups);
     this.about = this.records = null;
     this.run = null;
@@ -227,6 +280,8 @@ export class GroupFinder {
     } else if (msg.type === 'finder_call') this.onCall(msg);
     else if (msg.type === 'finder_enter') this.enter(msg);
     else if (msg.type === 'finder_run') this.onRun(msg);
+    else if (msg.type === 'finder_up') this.onUp(msg);
+    else if (msg.type === 'finder_skill') playFinderSkill(this.game, msg, (id) => this.figure(id));
     else if (msg.type === 'finder_about' || msg.type === 'finder_records') {
       this[msg.type.slice(7)] = msg;
       this.changed();
@@ -264,6 +319,7 @@ export class GroupFinder {
     if (msg.over) this.run = null;
     else {
       this.run = { ...msg, startedAt: t - (msg.elapsed || 0), bossAt: msg.boss_in == null ? 0 : t + msg.boss_in, onwardAt: msg.onward_in == null ? 0 : t + msg.onward_in };
+      this.skillAt = msg.skill_in ? t + msg.skill_in : 0;
       if (was?.run_id !== msg.run_id) this.report = null;
       else this.hearVotes(was, msg);
       if (msg.done && (was?.run_id !== msg.run_id || !was.done)) {
@@ -299,9 +355,17 @@ export class GroupFinder {
     if (!g?.player || !place) return;
     g.hud?.closePanel?.();
     const others = (msg.group || []).filter((m) => !m.you).map((m) => m.name);
-    if (!msg.there) {
-      const den = g.world.dens.find((d) => d.contains(msg.x, msg.z));
-      if (!den) return;
+    const say = () => {
+      if (msg.again) g.hud?.toast?.('Back with your group.', 2400);
+      else g.hud?.toast?.(`${place.name}. You are ${{ tank: 'the tank', healer: 'the healer' }[msg.role] || `on ${FINDER_ROLE_LABEL.dps.toLowerCase()}`}. With you: ${others.join(', ')}.${this.skills ? ` ${this.skillHint(msg.role)}` : ''}`, 6400);
+    };
+    if (msg.there) {
+      say();
+      return;
+    }
+    const den = g.world.dens.find((d) => d.contains(msg.x, msg.z));
+    if (!den) return;
+    const step = () => {
       g.gather?.cancel?.();
       if (g.world.realm !== 'over') restoreOverworld(g);
       enterCave(g, den);
@@ -319,8 +383,9 @@ export class GroupFinder {
       p.warpAt = Date.now();
       p.warpSeq = (p.warpSeq || 0) + 1;
       p.arriveFx?.();
-    }
-    if (msg.again) g.hud?.toast?.('Back with your group.', 2400);
-    else g.hud?.toast?.(`${place.name}. You are ${{ tank: 'the tank', healer: 'the healer' }[msg.role] || `on ${FINDER_ROLE_LABEL.dps.toLowerCase()}`}. With you: ${others.join(', ')}.`, 5200);
+      onceInside(say);
+    };
+    // World 1 has them inside already, so they go in whatever this screen last showed.
+    goThrough(g, den, undefined, undefined, step, () => true);
   }
 }

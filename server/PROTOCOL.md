@@ -327,6 +327,20 @@ AOI patch. Nearby hunters (≤ 32 units) are considered at 15 Hz; the outer ring
 
 `t` echoes the ping; `world_ms` is the world clock when the server answered (the client halves out the round trip).
 
+### den_copy
+
+```json
+{ "v": 1, "type": "den_copy", "instance": "ice", "party": false }
+```
+
+Every instance (src/data/instances.js) is there once for each party, and once for each hunter who has none; a group of the
+Group Finder counts as a party. Sent on coming into one, after the snapshot. `party`: whether the hunter shares it with a
+party. `why`: `joined` when they were inside already and have been put with their party, `parted` when they have left it
+and go on in a copy of their own, as the shared one stood. A snapshot comes first in both cases. Monsters and rocks of a
+second copy have ids of their own, the usual one with a mark behind it (`yetiking_0@d7`); clients send those back as they
+got them, and never see anything of another copy: no hunters, monsters, dropped items, fires or chat of the place. A copy
+is kept while anything in it is still to come back, and three minutes after the last hunter left at the least.
+
 ### ceiling_spikes
 
 ```json
@@ -505,11 +519,13 @@ Shared XP and loot (`loot_roll` / `loot_result`, 8% bonus per extra member in-zo
 | Server → client | |
 | --- | --- |
 | `finder_state` | All there is to know, each time and on joining: `status` (`idle`, `roles`, `queued`, `ready`), `roles`, `instances`, `full`, `party[]`; `lock_ms` when idle; `check_id`, `expires_in` for roles; `waited`, `paused`, `told` (how many hunters were sent a call for them), `best`, `quick_in` when queued; `proposal_id`, `instance`, `role`, `slots[]`, `expires_in` when ready. May carry a `notice`. Times are durations in ms. Hunters outside the party are not named in `slots`. |
-| `finder_board` | `hunters`, `roles{}`, `rows[]` of `[instance, waiting, inside, boss (1 up, 0 down, -1 none), back in ms]`. |
+| `finder_board` | `hunters`, `roles{}`, `rows[]` of `[instance, waiting, inside, boss (1 up, 0 down, -1 none), back in ms]`. The boss is the one this hunter would find: each party has its own (`den_copy`). |
 | `finder_enter` | `instance`, `name`, `role`, `x`, `z`, `there` (already inside: stay), `group[]`. The hunters are one party by now, and each game puts its own hunter at `x`, `z`. |
 | `finder_call` | Others are looking for a group this hunter could join: `call_id`, `instances[]` (the first is the one to name), `full`, `waiting`, `needed`, `roles[]` they could take, `party` (the hunter leads one, which would come too). Answered with an ordinary `finder_queue`. With `over: true`, the one of that `call_id` has gone or is full. |
 
 A group under way: the server sends `finder_run` with how it stands (members, `felled`, `left`, `boss`, `orders`, `target`: the monster id the group has marked, `camp`: `[x, z]` where whoever falls stands up again), and `over: true` when it is gone. `finder_mark` `{ monster_id }` marks a foe in the instance for everybody, champions too; the same one again takes the mark off. A server that knows of marks says `finder_marks: true` in its welcome.
+
+Each role has a skill for the group (`ROLE_SKILLS` in `src/data/groupFinder.js`): `finder_role_skill` `{ monster_id? }` uses it, `skill_in` in `finder_run` is how long it rests (ms). Everybody near gets `finder_skill` `{ caster_id, role, ids[], x, y, z, ms? }` to draw it: `ids` are the foes, or whoever was mended; `role: "up"` is somebody getting up. Whoever stands within 2.6 m of a fallen member for 3 s gets them up; champions go to a fallen hunter by themselves. A hunter is sent `finder_up` `{ by, hp }`, and stands on World 1 once their client answers `finder_stand`, however late; a client that does not answer gets up where the group rests, as before. Members carry `on` (how many foes are after them) and `help` `{ by, done }`. A server that knows of this says `finder_roles: true` in its welcome.
 
 What a group has felled stays down while the group is on its way (90 minutes at most, and 3 minutes without anybody of it stirring in there) and nobody from outside the group is in the instance. The boss is never held down. Afterwards they come back one by one within 30 s.
 
