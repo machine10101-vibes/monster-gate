@@ -411,7 +411,7 @@ export function mountFinderOverlay(finder) {
   /** At the gate of an instance the queue for it is one press away. */
   function paintNear() {
     const g = finder.game;
-    const at = finder.available && finder.state.status === 'idle' && !finder.run && !finder.call && !finder.follows && g?.started && !g.hud?.panelOpen && g.world?.realm === 'over' && !finder.mmo.coliseum?.match && !finder.mmo.coliseum?.queue ? gateNear(g.player?.pos) : null;
+    const at = finder.available && finder.state.status === 'idle' && !finder.run && !finder.call && !finder.follows && g?.started && !g.hud?.panelOpen && !g.targeting?.current && g.world?.realm === 'over' && !finder.mmo.coliseum?.match && !finder.mmo.coliseum?.queue ? gateNear(g.player?.pos) : null;
     near.classList.toggle('on', !!at);
     if (!at) return;
     const as = finder.chosen().roles.map((r) => FINDER_ROLE_LABEL[r].toLowerCase()).join(' or ');
