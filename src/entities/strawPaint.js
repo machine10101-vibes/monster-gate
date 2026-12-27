@@ -4,7 +4,8 @@ import { GLOW } from './piratePaint.js';
 /**
  * What the Last Sheaf is made of, for the carving kit: threshed straw bound in twine, sackcloth, cast-off coats and their
  * patches, old felt, weathered wood, rusted iron, and the embers that burn in all of it. The Strawling
- * (src/entities/strawlingForm.js) is made of it. The dyes are dark: the game's light lifts them.
+ * (src/entities/strawlingForm.js) and Grimthresh (src/entities/grimthreshForm.js) are made of it. The dyes are dark: the
+ * game's light lifts them.
  */
 const { sin, cos, abs, floor, max, hypot } = Math;
 
@@ -19,6 +20,12 @@ export const FELT = [0x0a0705, 0x140e0a, 0x20170f, 0x2e2117, 0x3e2e20, 0x4e3b2a]
 export const WOOD = [0x120e0a, 0x221b14, 0x352b21, 0x4a3e31, 0x605243, 0x776857];
 export const RUST = [0x170a05, 0x2c1308, 0x47200d, 0x633014, 0x7c441f];
 export const EDGE = [0x3a3a3c, 0x5f6062, 0x8b8c8d, 0xb4b4b2];
+/** Oiled canvas gone grey-brown, withies woven or bound, the rind of a gourd and its stalk, and cloth that was green. */
+export const OILED = [0x0b0907, 0x17120d, 0x241c14, 0x33291e, 0x44372a, 0x564736];
+export const WITHY = [0x120803, 0x231107, 0x38200e, 0x503016, 0x6a4320, 0x85592e];
+export const GOURD = [0x210a02, 0x401603, 0x662606, 0x8c3a08, 0xae4f0c, 0xc66716];
+export const STALK = [0x10150a, 0x1e2610, 0x303a18, 0x485224, 0x646a34];
+export const GREEN = [0x0c120c, 0x162016, 0x213021, 0x2e402d, 0x3e523b];
 export const BONE = [0x4a4030, 0x7a6c54, 0xa89878, 0xcabb9a];
 export const CROW = [0x060606, 0x0c0b0b, 0x151415, 0x222126, 0x34343c];
 /** Coals, from a dull one to a flame. */
@@ -46,6 +53,8 @@ export function woodC(q, more = 0, run = 'y') {
   const g = vnoise(a * 2.2, b * 2.2, c * 0.16, 61);
   return toneAt(WOOD, lit(q, more + (g - 0.5) * 0.5 + (g < 0.24 ? -0.16 : 0)));
 }
+/** Withies, each with its own tone, lying along `run`. */
+export const withyC = (q, more = 0, run = 'y') => strawC(q, more, run, WITHY);
 export const rustC = (q, more = 0) => toneAt(RUST, lit(q, more + (vnoise(q.x * 1.2, q.y * 1.2, q.z * 1.2, 71) - 0.5) * 0.4, { base: 0.5, top: 0.28 }));
 /** A coal: `heat` 0 to 1. Its light is its own. */
 export const emberC = (q, heat = 0.5) => toneAt(EMBER, clamp01(heat + (vnoise(q.x * 1.5, q.y * 1.5, q.z * 1.5, 83) - 0.5) * 0.7)) | GLOW;

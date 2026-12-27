@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 import { ramp, soon } from './beastMoves.js';
 import { fallApart } from './boneFall.js';
 import { monsterDice } from './monsterDice.js';
@@ -39,4 +40,19 @@ export function comeApart(m, dt, u, pieces, onHit) {
     if (u < 0.3) p.armL.rotation.x += (-0.9 - p.armL.rotation.x) * f;
   }
   return fallApart(m, u, D.list, onHit);
+}
+
+const _v = new Vector3();
+/** Cloth with nothing left in it: `o`, lying on its front or its back, sinks to `s` of its height, and `more` metres. */
+export function settleFlat(o, s, k, more = 0) {
+  if (!(k > 0)) return;
+  o.updateWorldMatrix(true, false);
+  const up = _v.set(0, 0, 1).transformDirection(o.matrixWorld).y > 0 ? 1 : -1;
+  for (const c of o.children) {
+    if (!c.isMesh) continue;
+    if (!c.geometry.boundingBox) c.geometry.computeBoundingBox();
+    const { min: a, max: b } = c.geometry.boundingBox;
+    c.scale.z = 1 - (1 - s) * k;
+    c.position.z = (up > 0 ? a.z : b.z) * (1 - c.scale.z) - up * more * k;
+  }
 }

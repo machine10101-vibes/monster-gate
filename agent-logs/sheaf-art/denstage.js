@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { buildAtlas, patchTerrainGlow, patchHide, toonMaterial } from '/src/engine/materials.js';
 import { buildGrimthreshDen } from '/src/world/grimthreshDen.js';
 import { GRIMTHRESH_DEN as V } from '/src/data/grimthreshDen.js';
-import { buildGrimthresh, GRIMTHRESH_SCALE } from '/src/entities/grimthreshModel.js';
+import { buildGrimthresh, GRIMTHRESH_SCALE } from '/src/entities/grimthresh.js';
 import { buildStrawling, STRAWLING_SCALE } from '/src/entities/strawling.js';
 import { MONSTER_BUILDERS } from '/src/entities/monsters.js';
 

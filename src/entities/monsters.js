@@ -60,7 +60,7 @@ import { CINDER_THRALL_SCALE, EMBER_CASTER_SCALE, FLAMECALLER_SCALE, FURNACE_WAR
 import { CHAIN_WARDEN_SCALE, HELL_BRUTE_SCALE, HELL_CALLER_SCALE, PIT_TYRANT_SCALE } from '../data/pitTyrant.js';
 import { GRAND_BOSSES, GRAND_MOBS, GRAND_SCALE } from '../data/grandBosses.js';
 import { EMBALMER_SCALE, GREAT_SPHINX_SCALE, SUN_VIZIER_SCALE, TOMB_JACKAL_SCALE } from '../data/greatSphinx.js';
-import { GRIMTHRESH_SCALE } from './grimthreshModel.js';
+import { GRIMTHRESH_SCALE } from './grimthresh.js';
 import { STRAWLING_SCALE } from './strawling.js';
 import { buildDarksycleDragon } from './darksycle.js';
 import { fallDragon, poseDragon } from './dragonMoves.js';

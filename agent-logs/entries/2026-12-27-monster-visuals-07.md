@@ -114,6 +114,21 @@ after pictures sent to the owner. They go live once all ten are done.
 - `strawPaint.js` holds the straw, sackcloth, twine, worn cloth, wood and rust for it and for Grimthresh. The old body (in `grimthreshModel.js`) and the old poses are gone. World 1's four blows each have a pose of their own (`serverAnim.js`).
 - Tests: `strawling-model` (9, new); it is in `monster-steps`, `monster-same-view` and `den-monsters`; `sheaf-art` moves it through every state. `den-looks` has views of the Last Sheaf.
 
+## 69. Grimthresh, the Wicker Harvester (`src/entities/grimthreshForm.js`, `grimthresh.js`)
+
+- Body: 123038 triangles in 58 pieces. A ragged giant of woven withies in place of a pale doll in a blue coat: a carved gourd lit from inside under a wide crooked hat with a band, buckle and crow feathers, a barrel of a wicker cage with the fire
+  roaring behind its bars, a shoulder cape of straw, a long torn coat of patched dark canvas with red lining, patched breeches, bundled sticks for hands and feet, sickles and tines grown through the shoulders and arms, and a burning bale tied on
+  his back. His scythe has a real snath with two grips and a long hooked blade; a flail on a chain hangs from his other wrist, and his crows are black now, not blue.
+- Movement: he stalks bent over his scythe like an old reaper, with the lantern, chain, crows and coat each going their own way. Each of his seven attacks has a body behind it: he turns on one foot and pushes with the other to reap all the way
+  round (twice when enraged), chops over his hat until the blade is in the ground, whirls the flail overhead and lashes along the strip, sends the crows down their lane with a throw of the arm, pulls the bale off his back and hurls it so that it
+  lands as the mark goes off, drives the scythe in to raise the sheaves, and folds up over his fire before it bursts out. The flail is a real rope: it swings, drags along the ground and is thrown to where each lash lands.
+- Alone: he tends his fire, calls a crow to his hand, sags in his seams, or mows a slow stroke. Harvest Moon throws the scythe and he takes it back.
+- Death: he goes down on one knee with his weight on the scythe, the fire bursts him, and hat, head, cage, arms, legs, bale and scythe come down apart over a heap of straw, his coat goes flat, and the crows fly off.
+- Damage, timing, reach and marks on the ground are as they were (`grimthreshAI.js` keeps his brain, the marks and what flies). The bale used to be made at the moment it struck; now it is seen to fly there first. The codex said he brings his fist
+  down; it tells of the scythe and the chained flail now. The old body and poses are gone.
+- `makeFighter` takes `round` (how far a body may turn over a standing foot); `settleFlat` moved from the Strawling to `boneMan.js` for both.
+- Tests: `grimthresh-model` (13, new); he is in `monster-steps`, `monster-same-view` and `den-monsters`; `sheaf-art` and `boss-specials` know his new parts and the bale's flight.
+
 ## Failures and retries
 
 - 2026-12-27 01:11, 61, iteration 1, `shellscuttler-model` after its legs were moved to `crabLegs.js`. Exact error: "cos is not defined" (5 of 6). Root cause: a name still used was
@@ -218,6 +233,19 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-27 04:58, 68, iteration 5, the four test groups. Exact errors: "strawling: a part of it is 10.56 m from where the other screen has it (it is 4.6 m)"; "shellscuttler_2 goes -0.06 m into the floor as it hides". Root causes: one who came by just
   after a fight saw the crow on its bar while the other still saw it gone; the crab's test let the machine's clock run beside its own frames (at the game's pace it is never more than 0.041 m, at 450 moments). Retry: the crow is back within
   4.2 s; the crab's test has its own clock, as the later ones do. Outcome: all pass. (Older model tests still use the machine's clock; none of them has failed for it.)
+- 2026-12-27 05:10, 69, iteration 1, films of the old attacks. Exact error: "page.evaluate: TypeError: undefined is not iterable (cannot read property Symbol(Symbol.iterator))". Root cause: `skill:` stood before the first attack's name only. Retry: before
+  each. Outcome: all filmed.
+- 2026-12-27 05:24, 69, iteration 1, the overhead chop did not come down where its mark is. Root cause: the free hand was asked to hold the shaft behind the other fist, where that arm does not reach. Retry: it holds further up the shaft. Outcome: the blade
+  lands on the line.
+- 2026-12-27 05:30 to 05:35, 69, iteration 2, the attacks' tests, 3 of 180 failed. Exact errors: "Cannot read properties of undefined (reading 'forEach')" (twice); "grimthresh has something out in the world". Root causes: the shared special still moved the
+  old body's parts; the test looked for the bale after it had landed, for it now flies before the strike. Retry: a small entry for the new body; the test looks while it flies. Outcome: 31/31.
+- 2026-12-27 05:34 to 05:41, 69, iteration 3, seen in the films. The flail's lashes hung in the air, the flail jumped as he first appeared, the empty coat sank 0.87 m into the floor, and the scythe he kneels on stood 0.44 m up. Exact error on the way:
+  "ReferenceError: _v is not defined". Root causes: a chain of two links too short; the rope measured by his full size while he was still growing; an uneven scale on a joint that the fall takes as even; the hand stayed where it held the shaft; a vector left
+  behind as `settleFlat` moved. Retry: three links that give a little when thrown, the real size, the scale on the cloth itself, the hand slides up. Outcome: nothing more than 0.04 m into the floor but the driven blade and, 0.08 m at worst, the flail he drags.
+- 2026-12-27 05:41 to 05:46, 69, iteration 4, the four test groups, 3 failed. Exact errors: "grimthresh stands -0.020 from the ground"; "it turns on the spot: a planted foot slides at 1.04 m/s"; "it lies 30.75 m high". Root causes: feet tilted as built until his first
+  frame; so big that his foot was twisted as far as an ankle goes before his next step; the crows that had flown off were still counted far up. Retry: flat feet as built, a step sooner (`round` 0.92, which `makeFighter` first did not pass on), the crows come
+  home once hidden. Outcome: all pass.
+- 2026-12-27 05:47, 69, iteration 5, beside an orc: the blade hung across his face. Retry: turned out to his side. Outcome: his face is clear from the front and three quarters.
 
 ## Checks
 
@@ -236,6 +264,8 @@ after pictures sent to the owner. They go live once all ten are done.
 - 67, 2026-12-27 04:27: four groups 277/277 (every monster's model test), 239/239, 70/70, 184/184 (every monster's walk); `npm run build` passes; seen beside an orc, in the codex and the portrait, enraged, with her head coming off and
   growing again, and in the Drowned Fen with no console errors.
 - 68, 2026-12-27 05:09: four groups 287/287 (every monster's model test), 255/255, 71/71, 187/187 (every monster's walk); `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Last Sheaf with no
+  console errors.
+- 69, 2026-12-27 05:53: four groups 301/301 (every monster's model test), 255/255, 72/72, 190/190 (every monster's walk); `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Last Sheaf with no
   console errors.
 
 ## Release

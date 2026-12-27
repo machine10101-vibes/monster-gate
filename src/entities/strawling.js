@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GRIM } from '../data/grimthresh.js';
 import { STRAW_AT, STRAW_BONES, STRAW_U, strawlingForm } from './strawlingForm.js';
-import { comeApart } from './boneMan.js';
+import { comeApart, settleFlat } from './boneMan.js';
 import { blowTime, strokeOf, worldBlow } from './blow.js';
 import { clamp, glance, lerp, poseAt, ramp, smooth, soon, spring } from './beastMoves.js';
 import { leap } from './elfRig.js';
@@ -355,20 +355,6 @@ const piecesOf = (m, side) => {
     piece(p.body, 0.54, [0.15 * side, 0, 0.35], [1.3, 0, -0.4 * side], 'flat', { big: true, bounce: 0.08 }), piece(p.hip, 0.58, [0, 0, 0.1], [0.9, 0, 0.3 * side], 'flat', { bounce: 0.05 }),
   ];
 };
-
-/** Cloth with nothing left in it: `o`, lying on its front or its back, sinks to `s` of its height, and `more` metres. */
-function settleFlat(o, s, k, more = 0) {
-  if (!(k > 0)) return;
-  o.updateWorldMatrix(true, false);
-  const up = _v.set(0, 0, 1).transformDirection(o.matrixWorld).y > 0 ? 1 : -1;
-  for (const c of o.children) {
-    if (!c.isMesh) continue;
-    if (!c.geometry.boundingBox) c.geometry.computeBoundingBox();
-    const { min: a, max: b } = c.geometry.boundingBox;
-    c.scale.z = 1 - (1 - s) * k;
-    c.position.z = (up > 0 ? a.z : b.z) * (1 - c.scale.z) - up * more * k;
-  }
-}
 
 export function dead(m, dt, { u, side, bs, dissolve }) {
   const o = m.obj;

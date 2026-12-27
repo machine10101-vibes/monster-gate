@@ -421,8 +421,8 @@ const heap = () => {
   };
 };
 
-/* A crow, sitting: its feet are at the origin and it looks along z. */
-const crow = () => ({
+/* A crow, sitting: its feet are at the origin and it looks along z. (Those that nest in Grimthresh are of the same brood.) */
+export const crow = () => ({
   K: 2.2, box: [-2.4, 2.4, -0.4, 7, -6.4, 5], blend: 0.9, core: CROW[0], skin: 1.1,
   shapes: [
     ell('down', [0, 2.6, -0.3], [1.6, 1.7, 2.7], { rot: [-0.5, 0, 0] }), ell('down', [0, 4.7, 1.5], [1.15, 1.2, 1.4]), path('down', [[0, 3.4, 0.7], [0, 4.6, 1.3]], 1.2, 1),
@@ -438,7 +438,7 @@ const crow = () => ({
   },
 });
 /** Its wing, open, out along x: three rows of feathers, the last ones fingered. */
-const wing = () => ({
+export const wing = () => ({
   K: 2.2, box: [-0.6, 9.6, -0.8, 0.8, -5, 1.8], blend: 0.2, core: CROW[0], skin: 1,
   shapes: [
     path('arm', [[0, 0, 0], [3.4, 0, 0.9], [6.4, 0, 0.4]], 0.62, 0.45, { hard: true }),

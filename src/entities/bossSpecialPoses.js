@@ -228,22 +228,9 @@ export const BODY = {
     const jar = k([-0.01, 0], [0.04, 1], [0.4, 0], [0.45, 0], [0.49, 1], [0.86, 0], [0.9, 0], [0.94, 1], [1.4, 0]);
     p.lamps.forEach((g, i) => add(g, 'x', 0.2 * jar * sin(s * 30 + i)));
   },
-  // The scythe goes back behind him; he spins with the throw; and turns after it, one hand out, till it is his again.
-  grimthresh: ({ s, k, add, root, p }) => {
-    const coil = k([-1.2, 0], [-0.4, 1], [-0.12, 1.05], [0.02, 0, 'in']);
-    add(p.body, 'y', k([-1.2, 0], [-0.4, -0.75], [-0.12, -0.8], [0.12, 1.5, 'in'], [1.4, TAU], [9, TAU]));
-    root.y -= 0.35 * coil + 0.12 * k([0, 0], [0.2, 1], [1.3, 1], [1.7, 0]);
-    add(p.chest, 'x', 0.1 * coil + 0.12 * k([0, 0], [0.12, 1], [1.4, 0]));
-    p.arms.forEach((A) => {
-      const right = A === p.arms[1];
-      add(A.a, 'x', right ? 0.4 * coil - 1.45 * k([-0.05, 0], [0.1, 1, 'in'], [1.45, 1], [1.8, 0]) : -0.4 * coil - 0.5 * k([0, 0], [0.15, 1], [1.4, 1], [1.8, 0]));
-      add(A.a, 'z', A.side * (0.55 * coil + (right ? 0.15 : 0.9) * k([0, 0], [0.15, 1], [1.4, 1], [1.8, 0])));
-    });
-    add(p.scythe, 'z', 2.1 * coil);
-    p.legs.forEach((L) => {
-      add(L.u, 'x', -0.35 * coil);
-      add(L.l, 'x', 0.6 * coil);
-    });
-    add(p.head, 'z', -0.1 * coil);
+  // He turns once round himself with the scythe, lets it go, and has it back: src/entities/grimthresh.js has all of it but how the thatch on his shoulders jumps at each.
+  grimthresh: ({ s, k, add, p }) => {
+    const jar = k([-0.01, 0], [0.06, 0], [0.1, 1], [0.6, 0], [1.48, 0], [1.52, 1], [2.1, 0]);
+    p.pads.forEach((g, i) => add(g, 'z', 0.12 * jar * sin(s * 32 + i)));
   },
 };
