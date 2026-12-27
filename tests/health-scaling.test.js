@@ -42,7 +42,7 @@ test('heals from another hunter and other hunters\' health bars fit the larger h
   assert.equal(healCap(468), 281);
   assert.equal(MAX_HUNTER_HP, SERVER_MAX_HP);
   assert.equal(MAX_HUNTER_HP, SAVE_MAX_HP);
-  assert.match(src('../server/world.js'), /Math\.min\(healCap\(target\.maxHp\), Math\.round\(Number\(msg\.amount\)/);
+  assert.match(src('../server/world.js'), /Math\.min\(healCap\(target\.maxHp\), Math\.round\(\(Number\(msg\.amount\) \|\| 0\) \* \(1 \+ this\.runs\.mendOf\(session\.id\)\)\)\)/, 'a group healer mends more, and never past the cap');
   assert.doesNotMatch(src('../server/world.js'), /HEAL_MAX/);
   assert.match(src('../src/main.js'), /Math\.min\(healCap\(p\.maxHp\), Math\.round\(Number\(msg\?\.amount\)/);
   assert.match(src('../src/net/worldView.js'), /maxHp: clampNum\(raw\.max_hp \?\? raw\.maxHp, 1, MAX_HUNTER_HP, 20\)/);

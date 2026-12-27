@@ -2399,7 +2399,7 @@ export class World {
 
   /** Everybody a monster may strike: hunters, and the champions of Group Finder groups. */
   fighters() {
-    return [...this.players.values(), ...this.runs.fighters()];
+    return [...this.players.values(), ...(this.runs?.fighters() || [])];
   }
 
   /** Keep shared monsters alive when their controlling browser pauses or closes. */
