@@ -78,6 +78,17 @@ after pictures sent to the owner. They go live once all ten are done.
 - Shared: in `chainHang.js` something broad on the end of a chain (`over`) keeps clear of the floor and falls flat as it comes to lie down. Chains without it are as they were.
 - Tests: new `chainwarden-model` (8); he is in `den-monsters`, `monster-steps` (dip 0.15) and `monster-same-view`.
 
+## 87. Malzagoth, the Pit Tyrant (`src/entities/pitTyrantForm.js`, `pitTyrant.js`)
+
+- Body: 146766 triangles in 57 meshes (budget 170000; the old one 165204 in 45), in place of a tall man in shoulder plates with small wings on his back. A demon with a beast's head, horns, hooves and claws, a crown of spikes with the fire between them, wings that open and shut like a dragon's, a tail of six joints, and a great sword with fire down the middle. Round his neck he wears the Seal he broke, in five pieces, and the last of it on his belt.
+- Movement: the letters of the Seal light one after another through every windup, and the last is lit as he strikes. The wings are shut as he goes about his hall, up as he hunts, thrown wide to stamp, laid back to rush and beaten to leap. Six blows and Hellfall, each with poses of its own; the brimstone gathers over his palm and is thrown to the mark.
+- Alone: follows the letter on his belt round with a claw until it burns him; shakes his wings out; takes fire from his crown and whets the sword with it; leans on the sword and yawns.
+- Death: on one knee, on both, and the fire between his horns goes out (as the quest's journal has it). The Seal comes off his neck and lies down round him, the floor opens, and he is dragged under in three pulls, one claw on the edge. It slides shut, the stone off his belt drops in as the lid, and it does not quite close: his sword stands in the crack. That stays as long as somebody has yet to search him.
+- Damage, timing and reach are as they were. New codex text (World 1 has to be deployed with the ten). His name is drawn a little higher, over his horns.
+- The old builder is gone: `hellModel.js` was the last of the old demons and is removed; he is out of the pirates' rig in `limbJoints.js`.
+- Shared: the fire and arm helpers he has in common with the Magma Lord are in `bossFire.js`; an area boss says how long his body stays (`body.gone` in `areaBossAI.js`), 2.4 s if he does not.
+- Tests: new `pit-tyrant-model` (15); he is in `den-monsters`, `monster-steps` (dip 0.3; how he falls is in his own) and `monster-same-view`; `limb-joints` looks at the brass sentinel where it looked at him.
+
 ## Failures and retries
 
 - 2026-12-27 16:20, 81, iteration 1, first pictures: the iron as pale as the old one's, a long apron that hid his short legs, the vents and shoulders all alight, no eyes to be seen. Root causes: the iron's ramp began too light; heat the same all over. Retry: longer legs, blacker iron, a short apron, calmer vents, slit eyes. Outcome: reads at once.
@@ -123,6 +134,12 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-27 19:53 to 19:54, 86, iteration 5, his own tests, 4 of 8, then 6 of 8: "the key hangs 0.069 m under it"; "out 3.54 m, and home to 4.89"; "down before him ... 0.042, 1.079". Root causes: two blows numbered the wrong way round in the test, two bounds of mine too tight, a haul that did not reach out far enough. Retry: the test put right, the haul leaned further out and further back. Outcome: 8/8.
 - 2026-12-27 19:55 to 20:06, 86, photos in the Hellmaw: first the old model (I had not said which copy of the game to show), then a key hanging in the air at the lock when he was called away from it, then other demons and the rock in the way. Retry: the key drops as he turns from it; photos from the open side, the others taken out for the one of his end. Outcome: clear.
 - 2026-12-27 20:11 to 20:16, 86, iteration 6, `monster-steps`: "windup: -0.182 m". Tried: the end of the chain kept higher the steeper it hangs (no change). Root cause: the shackle on the end of it, as wide as it is long, lay on its edge as he turned. Retry: it falls flat (shared, above). Outcome: nothing under the floor in any state.
+- 2026-12-27 20:24 to 20:26, 87, iteration 1, his body: too squat, the collar over his face, the cloth brown, the wings standing out. Retry: longer legs, a bigger head set forward, the Seal open in front, the wings folded, a finer grain. Outcome: reads as him from every side.
+- 2026-12-27 20:32 to 20:36, 87, iteration 2, his stances: the coil for the sweep turned the wrong way, and several solved ones held the blade flat or pointing forward. Root cause: a sign of mine, and no price in the solver on where the edge faces. Retry: solved again from other starts with that price. Outcome: in use, seen from two sides.
+- 2026-12-27 20:36, 87, a film command run from the wrong folder: "Cannot find module". Retry: a script that goes to the right one first. Outcome: runs.
+- 2026-12-27 20:39 to 20:41, 87, iteration 3, reading the Seal: his hand was inside the stone; brought from in front, his wrist folded back on itself and showed its open end. Root cause: he was following the letters at his own left shoulder with his left hand, which no arm does. Retry: he reads the one on his belt, the wrist found by a search over where it can stand. Outcome: a claw on the letter, the wrist bent under 1.5 radians.
+- 2026-12-27 20:43 to 20:45, 87, iteration 4, his own tests, 9 of 15, then 12, then 15: "wingrush: -0.505 m, his skirts at -0.10"; "3.505 after 3.448" (he rose as he was dragged down); the rest were bounds of mine too tight, a list of materials taken for one, and the wrong part looked at. Root causes: nothing gathered up the cloth as he got down; the height he kneels at was measured after his legs had already gone. Retry: the cloth lies in folds; the height is measured before they go. Outcome: 15/15.
+- 2026-12-27 20:53 to 20:58, 87, a photo in the Hellmaw with the camera inside the rock. Retry: closer in. Outcome: clear.
 
 ## Checks
 
@@ -132,6 +149,7 @@ after pictures sent to the owner. They go live once all ten are done.
 - 84, 2026-12-27, from 18:28 to 18:50: groups 344/345 (the windup above, then the two files again 247/247), 61/61, 115/115, 679/679; its own, Skorr's, the grips and the loot tests again after the last change, 29/29; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Hellmaw, idle and coming on, with no console errors but the two refused outside requests.
 - 85, 2026-12-27, from 19:25 to 19:32, after the last change: groups 356/356, 61/61, 116/116, 681/681; `npm run build` passes; seen beside an orc and in the Hellmaw, idle and throwing, with no console errors but the two refused outside requests. Seen in the codex and the portrait.
 - 86, 2026-12-27, from 20:08 to 20:18: groups 366/367 (the shackle above), 61/61, 117/117, 687/687; after the shared change to the chains his own, `monster-steps`, and the tests of everyone else who drags a chain, the grips, the dens and the same view again, 270/270 and 159/159; `npm run build` passes; seen beside an orc and in the Hellmaw, idle, striking and at his end, with no console errors but the two refused outside requests. Seen in the codex and the portrait.
+- 87, 2026-12-27, from 20:45 to 20:58: groups 384/384, 61/61, 118/118, 687/687; `npm run build` passes; seen beside an orc, in the codex and the portrait, and on the Pit Throne's floor, idle, stamping and at his end, with no console errors but the two refused outside requests.
 
 ## Release
 

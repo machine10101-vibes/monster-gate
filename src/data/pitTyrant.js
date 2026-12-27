@@ -9,7 +9,7 @@ import { bossKit, denKit } from './areaBoss.js';
 
 export const HELLMAW = CAS_DENS.hellmaw;
 
-/** The demons are sculpted on the swordsman's skeleton (src/entities/hellModel.js); each stands this large. */
+/** Each of the demons stands this large. */
 export const HELL_BRUTE_SCALE = 2.15;
 export const HELL_CALLER_SCALE = 1.9;
 export const CHAIN_WARDEN_SCALE = 3.0;

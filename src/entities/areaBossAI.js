@@ -828,7 +828,7 @@ export function makeAreaBoss(cfg) {
     if (cfg.body) {
       dropMarks(m);
       cfg.body.dead(m, dt, c, { safe, sfx, bodyPoint, fl });
-      const k3 = c.dissolve(2.4, 0.9, BOSS_FX.death, 7);
+      const k3 = c.dissolve(cfg.body.gone ?? 2.4, 0.9, BOSS_FX.death, 7);
       o.scale.setScalar(c.bs * (1 - k3 * k3));
       return;
     }

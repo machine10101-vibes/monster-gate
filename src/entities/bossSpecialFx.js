@@ -662,7 +662,7 @@ export const SHOWS = {
   },
 
   pittyrant: {
-    color: 0xff3a24, flare: [0.42, 0.04, 0.03], plate: 13,
+    color: 0xff3a24, flare: [0.12, 0.012, 0.01], plate: 13,
     tick(c) {
       const { g, m, b } = c;
       once(c, 'up', 0.04, () => {

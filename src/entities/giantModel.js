@@ -1,21 +1,17 @@
-import * as HELL from './hellModel.js';
 import * as TOMB from './tombModel.js';
 import * as BRASS from './grand/mobs/orreryGuard.js';
 import * as BLOOD from './grand/mobs/castleGuard.js';
 import { rigOf } from './giantRig.js';
 
 /**
- * The demons of Hellmaw and the dead guard of the Tomb of Riddles. They stand on the swordsman's skeleton
- * (src/entities/pirates.js), so they walk, wind up and strike as fighting men do, but nothing of the swordsman is left
- * on it: every piece is a body of its own, carved in src/entities/hellModel.js and tombModel.js.
- *
- * Malzagoth, the Pit Tyrant  six horns with hellfire between them, wings, a tail, and a great sword split by fire.
+ * The dead guard of the Tomb of Riddles. They stand on the swordsman's skeleton (src/entities/pirates.js), so they walk,
+ * wind up and strike as fighting men do, but nothing of the swordsman is left on it: every piece is a body of its own,
+ * carved in src/entities/tombModel.js.
  *
  * Tomb Jackal             black and lean, a broad gold collar over a pleated kilt, a bronze khopesh held low.
  * The Embalmer            wound in his own bandages, a gold mask with a smile painted on it, a censer in his left hand.
  * Horemkhu, the Sun-Vizier  a falcon in white linen, gold wings folded down his back, the sun on his brow and in his hand.
  */
-export const buildPitTyrant = rigOf('pt', HELL.pitTyrantExtras);
 export const buildTombJackal = rigOf('tj', TOMB.jackalExtras);
 export const buildEmbalmer = rigOf('em', TOMB.embalmerExtras);
 export const buildSunVizier = rigOf('sv', TOMB.vizierExtras);

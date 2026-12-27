@@ -1,7 +1,8 @@
-import { Euler, Matrix4, MeshBasicMaterial, Quaternion, Vector3 } from 'three';
+import { Matrix4, MeshBasicMaterial, Vector3 } from 'three';
 import { MAGMA } from '../data/magmaLord.js';
 import { clamp, lerp, ramp, smooth, soon, spring, under } from './beastMoves.js';
 import { fallApart } from './boneFall.js';
+import { flares, lights, plants, turned } from './bossFire.js';
 import { stirDrape } from './drape.js';
 import { clock } from './elfRig.js';
 import { dropHeld, placeOf, strokePose } from './fighterMoves.js';
@@ -18,7 +19,7 @@ import { carryBlock, heave, mix, strides } from './tornBlock.js';
  * half his strength on the face he wears cannot hold it: it splits, and what is behind it looks out. When he is beaten he goes down on
  * his hands and is a mountain again, a small one, and goes out.
  */
-const { sin, cos, max, min, hypot, floor, PI } = Math;
+const { sin, cos, max, min, floor, PI } = Math;
 const U = CIN_U;
 const [HEAD_AT, REACH, THICK] = LORD_AT.maul;
 
@@ -123,7 +124,6 @@ const core = (m) => (m.special && !m.special.broken ? m.special.s : null);
 
 /* ------------------------------------------------------------ the fire in him ------------------------------------------------------------ */
 
-const lights = (mat, k, hot = 0) => mat.color.setRGB(k, k * (1 + 0.1 * hot), k * (1 + 0.35 * hot));
 /** One beat of a heart: two knocks, the second the softer. `u`: how far round from the last. */
 const knock = (u) => { const a = u - floor(u); const b = u - 0.24 - floor(u - 0.24); return Math.exp(-a * 9) + 0.6 * Math.exp(-b * 9); };
 
@@ -183,20 +183,8 @@ function opens(m, dt, C, s, wind, blow) {
   spring(B.vent, 0.8 + 0.3 * B.rage + 0.25 * lands + 0.9 * cough + erupts + 1.2 * min(1, storm + blown) - 0.5 * shut, 160, 14, dt);
 }
 
-const _q = new Quaternion();
-const _r = new Quaternion();
-const _e = new Euler();
 const _m = new Matrix4();
 const _v = new Vector3();
-/** Fire stands upright on whatever it stands on, and trails behind him as he goes. */
-function flares(m, o, high, wide, q, T) {
-  placeOf(o.parent, m.model.root, _m);
-  _q.setFromRotationMatrix(_m.extractRotation(_m)).invert();
-  const v = min(4, hypot(m.avx || 0, m.avz || 0));
-  o.quaternion.copy(_q).multiply(_r.setFromEuler(_e.set(-0.13 * v + 0.05 * sin(T * 3.3 + q), 0.4 * sin(T * 0.8 + q), 0.05 * sin(T * 2.6 + q * 2))));
-  const lick = 1 + 0.1 * sin(T * 11 + q) * sin(T * 4.7 + q * 2) + 0.07 * sin(T * 17 + q);
-  o.scale.set(wide, max(0.03, high * lick), wide);
-}
 function upright(m) {
   const p = m.model.parts;
   const B = bodyOf(m);
@@ -309,7 +297,6 @@ function sheds(m, C, s, wind, blow, rush) {
 
 /* ------------------------------------------------------------ the end of him ------------------------------------------------------------ */
 
-const turned = (x, y = 0, z = 0) => new Quaternion().setFromEuler(new Euler(x, y, z));
 /** The joints of him as he strains, as he is on his knees, and as he lies: folded up over them on his fists, the crater of him uppermost. */
 const ENDS = {
   base: [turned(-0.06), turned(0.06), turned(0.24)],
@@ -323,21 +310,6 @@ const ENDS = {
 };
 /** When he strains, is on his knees, and is down; when the face comes off him; and the last of the mountain. */
 const DOWN = { strain: 0.4, kneel: 0.96, fold: [1.1, 1.72], face: 0.98, last: 1.86 };
-const D1 = new Vector3();
-const D2 = new Vector3();
-const _x = new Vector3();
-/** Puts his wrist at `at` (in the space of his chest, metres), `w` of the way, his elbow turned out by `out`. */
-function plants({ fighter: { upper, fore } }, arm, elbow, at, w, out) {
-  D1.copy(at).sub(arm.position);
-  const far = clamp(D1.length(), Math.abs(upper - fore) + 0.02, (upper + fore) * 0.985);
-  const bend = -Math.acos(clamp((far * far - upper * upper - fore * fore) / (2 * upper * fore), -1, 1));
-  D1.normalize();
-  D2.set(0, -upper - fore * cos(bend), -fore * sin(bend)).normalize();
-  _q.setFromUnitVectors(D2, D1).premultiply(_r.setFromAxisAngle(D1, out));
-  arm.quaternion.slerp(_q, w);
-  elbow.quaternion.slerp(_r.setFromAxisAngle(_x.set(1, 0, 0), bend), w);
-}
-
 /** He goes back to being a mountain: `u` seconds from his death. */
 export function subside(m, dt, u, side = 1) {
   const { root, parts: p, walk: W, fighter: F, mat, fire, ember, forge } = m.model;

@@ -277,7 +277,7 @@ export const shoulders = (parts, piece, B, make, { y = 24, out = 0.4, sides = [-
 };
 
 /**
- * One wing in two pieces, as the Pit Tyrant's (src/entities/hellModel.js): the arm hangs from the shoulder blade, the
+ * One wing in two pieces: the arm hangs from the shoulder blade, the
  * hand from the wrist, and four fingers hold the sail. `sail(q, w)` paints the web from where on it a point lies.
  */
 export const WRIST = [18, 19, -2];

@@ -13,7 +13,7 @@ import { carveForm, ell } from '../src/entities/giantForm.js';
 const COST = {
   cyclopsbrute: 72, cyclopshurler: 58, herdmaster: 125, stoneseer: 75, cyclopsking: 175,
   cinderthrall: 65, embercaster: 60, furnacewarden: 105, flamecaller: 88, magmalord: 170,
-  hellbrute: 86, hellcaller: 60, chainwarden: 105,
+  hellbrute: 86, hellcaller: 60, chainwarden: 105, pittyrant: 170,
   tuskbeetle: 82, varkarn: 178,
   grandiose: 155, morrowgaunt: 130, gloamhound: 48, bellwarden: 165, shellscuttler: 34, thornling: 38, velthra: 180, stormfledgling: 60, skyrend: 185, bogling: 50, quagmaw: 180, strawling: 48, grimthresh: 130,
 };
@@ -40,7 +40,7 @@ test('the giants keep every joint and prop their strokes move', () => {
     for (const k of ['armL', 'armR', 'legL', 'legR', 'head']) assert.ok(meshes(parts[k]).length, `${type}'s ${k} is empty`);
   }
   assert.ok(meshes(model('cyclopshurler').parts.bag).length, 'the hurler has no stone in hand');
-  for (const type of ['cyclopsking', 'magmalord']) assert.ok(meshes(model(type).parts.boulder).length, `${type} has nothing to throw`);
+  for (const type of ['cyclopsking', 'magmalord', 'pittyrant']) assert.ok(meshes(model(type).parts.boulder).length, `${type} has nothing to throw`);
   for (const type of ['cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller']) assert.ok(model(type).parts.gun.userData.muzzle, `${type} has nowhere to cast from`);
 });
 
