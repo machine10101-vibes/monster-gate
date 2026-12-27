@@ -2,7 +2,7 @@
 
 Task: after the five passes over the environment and terrain checklist, go back over what still fell short beside the newer
 pieces: moss on the rocks, and every tree, bush, stump, log and lily pad still drawn as stacks of cubes. Branch
-`claude/gifted-ptolemy-eb2tua`. Not released yet.
+`claude/gifted-ptolemy-eb2tua`. Live since 2026-12-27.
 
 ## What was done
 

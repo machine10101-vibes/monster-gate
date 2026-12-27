@@ -1,7 +1,7 @@
 # Environment visuals, pass 5: the dens
 
 Task: go down the environment and terrain checklist (1,153 cards) and visually improve every piece. Pass 5 is the 596 cards of
-the dens. Branch `claude/gifted-ptolemy-eb2tua`. Not released yet.
+the dens. Branch `claude/gifted-ptolemy-eb2tua`. Live since 2026-12-27.
 
 ## What was done
 

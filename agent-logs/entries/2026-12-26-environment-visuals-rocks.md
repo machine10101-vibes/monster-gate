@@ -3,7 +3,7 @@
 - Task: work down the "Environment and terrain visuals checklist" (1,153 cards). This pass covers its 67 rock, ice, ore
   and shore cards. Pass 1 (86 plant cards) is in `2026-12-26-environment-visuals-plants.md`.
 - Branch: `claude/gifted-ptolemy-eb2tua`
-- Release status: not released. The 67 cards are claimed as "doing" on the checklist; they are marked done once live.
+- Release status: live since 2026-12-27; the 67 cards are marked done on the checklist.
 
 ## What changed
 
