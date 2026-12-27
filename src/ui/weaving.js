@@ -6,9 +6,10 @@ import { bonusText, flushThumbs, renderThumb, spinViewer } from './catalog.js';
 import { SPIN_STEP_MS, WEAVE_STEP_MS } from '../systems/craftWork.js';
 import { smithingDurationMs } from './smithingQueue.js';
 import { button, el, esc, goodChip, reqPill, tabRow } from './craft.js';
+import { bySet, firstSets, setLine } from './craftSets.js';
 
-const TAILOR_SHOWS = [['can', 'All I can sew'], ['ready', 'Ready to sew'], ['new', 'Not made yet'], ['all', 'Everything']];
-const TAILOR_KINDS = [['all', 'Everything'], ['cloth', 'Cloth'], ['fur', 'Fur'], ['monster', 'Monster robes'], ['cape', 'Capes and cloaks'], ['helm', 'Hats'], ['arms', 'Gloves']];
+const TAILOR_SHOWS = [['all', 'Everything'], ['can', 'All I can sew'], ['ready', 'Ready to sew'], ['new', 'Not made yet']];
+const TAILOR_KINDS = [['all', 'Everything'], ['monster', 'Monster cloth sets'], ['cloth', 'Cloth'], ['fur', 'Fur'], ['cape', 'Capes and cloaks'], ['helm', 'Hats'], ['arms', 'Gloves']];
 /** Everything sewn at the loom: the trainer's robes and furs, and the cloth sets made from monster parts. */
 const LOOM = GEAR.filter(isLoomwork);
 /** The filter a piece falls under: the kind of its pattern ('cloth' or 'fur'), or 'monster'. */
@@ -44,10 +45,11 @@ export function viewBox(spec, keep) {
  * - Spin: fleece into wool, one skein to the fleece.
  * - Weave: wool into cloth, and pelts with wool into fur.
  * - Tailor: robes, hats, gloves, cloaks and fur capes, each from a pattern the trainer has taught, and the cloth sets
- *   mages wear that are made from monster parts, which need the parts and cloth but no pattern.
+ *   mages wear that are made from monster parts, which need the parts and cloth but no pattern. Every set is listed from
+ *   the start, the ones above the hunter's level locked.
  */
 export function mountWeaving(body, game) {
-  const view = (game._weaveView ||= { tab: 'spin', spin: null, weave: null, kind: 'all', show: 'can', pick: null, limit: PAGE });
+  const view = (game._weaveView ||= { tab: 'spin', spin: null, weave: null, kind: 'all', show: 'all', pick: null, limit: PAGE });
   view.limit ||= PAGE;
   let stopView = null;
   let cancelQueue = null;
@@ -72,7 +74,7 @@ export function mountWeaving(body, game) {
     root.appendChild(tabRow([
       ['spin', 'Spin', spins ? 'Fleece ready to spin' : 'Fleece into wool'],
       ['weave', 'Weave', weaves ? `${weaves} ready to weave` : 'Cloth and fur'],
-      ['tailor', 'Tailor', ready ? `${ready} ready to sew` : 'Robes, hats and capes'],
+      ['tailor', 'Tailor', ready ? `${ready} ready to sew` : 'Monster cloth, robes, capes'],
     ], view.tab, (id) => {
       view.tab = id;
       game.audio?.select?.();
@@ -239,20 +241,24 @@ export function mountWeaving(body, game) {
 
     const inKind = (g) => view.kind === 'all' || g.slot === view.kind || kindOf(g) === view.kind;
     const scope = LOOM.filter(inKind);
-    const rank = (g) => ({ ready: 0, '': 1, done: 2, worn: 2, locked: 3 }[status(pr, g).cls]);
     const list = scope
-      .filter((g) => (view.show === 'all' ? true : view.show === 'ready' ? status(pr, g).cls === 'ready' : view.show === 'new' ? pr.smithKnown(g) && !pr.crafted(g.id) : pr.smithKnown(g)))
-      .sort((a, b) => rank(a) - rank(b) || (b.reqSmith | 0) - (a.reqSmith | 0));
+      .filter((g) => (view.show === 'all' ? true : view.show === 'ready' ? status(pr, g).cls === 'ready' : view.show === 'new' ? pr.smithKnown(g) && !pr.crafted(g.id) : pr.smithKnown(g)));
+    const sets = bySet(list, (g) => status(pr, g).cls);
+    const { shown, left: rest } = firstSets(sets, view.limit);
     const hidden = view.show === 'all' ? [] : scope.filter((g) => !pr.smithKnown(g));
     const next = hidden.reduce((m, g) => Math.min(m, g.reqSmith | 0), Infinity);
-    const pick = list.find((g) => g.id === view.pick) || list[0];
+    const pick = list.find((g) => g.id === view.pick) || sets[0]?.pieces.find((g) => status(pr, g).cls === 'ready') || sets[0]?.pieces[0];
     view.pick = pick?.id || null;
 
     const main = el('div', 'cf-main');
     const left = el('div', 'cf-listcol');
     left.appendChild(el('div', 'cf-count', list.length ? `${list.length} piece${list.length === 1 ? '' : 's'}` : ''));
     const grid = el('div', 'cf-grid cf-bows');
-    for (const g of list.slice(0, view.limit)) {
+    for (const g of shown.flatMap((s) => [s, ...s.pieces])) {
+      if (g.pieces) {
+        grid.appendChild(el('div', 'cf-set-head', `<b>${esc(g.title)}</b><small>${esc(setLine(g, 'Weaving'))}</small>`));
+        continue;
+      }
       const s = status(pr, g);
       const card = el('button', `cf-card ${s.cls}${g.id === pick?.id ? ' sel' : ''}`);
       card.type = 'button';
@@ -272,8 +278,8 @@ export function mountWeaving(body, game) {
       };
       grid.appendChild(card);
     }
-    if (list.length > view.limit) {
-      grid.appendChild(button(`Show ${Math.min(PAGE, list.length - view.limit)} more`, { cls: 'cf-showmore', onClick: () => { view.limit += PAGE; paint(); } }));
+    if (rest > 0) {
+      grid.appendChild(button(`Show more (${rest} left)`, { cls: 'cf-showmore', onClick: () => { view.limit += PAGE; paint(); } }));
     }
     if (hidden.length) {
       const more = el('div', 'cf-card locked cf-more');
@@ -286,7 +292,7 @@ export function mountWeaving(body, game) {
     if (!list.length) {
       const d = el('div', 'cf-empty');
       d.appendChild(el('p', null, scope.some((g) => pr.smithKnown(g)) ? 'Nothing matches the filters.' : Number.isFinite(next) ? `The first of these opens at Weaving ${next}. Spin and weave to raise it.` : 'Nothing here.'));
-      d.appendChild(button('Clear filters', { onClick: () => { Object.assign(view, { kind: 'all', show: 'can', limit: PAGE }); paint(); } }));
+      d.appendChild(button('Clear filters', { onClick: () => { Object.assign(view, { kind: 'all', show: 'all', limit: PAGE }); paint(); } }));
       left.appendChild(d);
     }
     left.appendChild(grid);

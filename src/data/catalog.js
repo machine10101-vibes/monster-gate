@@ -2180,7 +2180,7 @@ GEAR.push(
     desc: 'Varkarn\'s back, worn on yours: rows of maroon chitin plate lapped down the spine, every one edged in old gold, under a deep ruff of mammoth fur. A seam of the living vein burns down the middle and horn spikes stand along the shoulders.',
   },
 );
-// Capes, forged from monster hides (data/capes.js).
+// Capes, made from monster hides at the Leatherworking menu (data/capes.js).
 GEAR.push(...CAPE_GEAR.map((g) => ({ ...g })));
 // Robes, cloaks and furs, tailored at the Weaving menu from cloth and cured fur (data/weaving.js).
 GEAR.push(...WOVEN_GEAR.map((g) => ({ ...g })));
@@ -2704,7 +2704,11 @@ export function monsterBarCount(g) {
  * piece takes bars. The cloth set, worn by mages, is sewn at the loom: it takes cloth in place of the bars. So the
  * `reqSmith` of a leather piece is a Leatherworking level and of a cloth piece a Weaving level (src/data/bowyer.js
  * craftSkillOf), and each pays experience in its own craft.
+ *
+ * Whatever else is cut from hide goes to the bench as well: the capes, and the Cyclops King's Herdking Hide. That set is
+ * a warrior's, but it is stitched from giant's hide. Its shield is a slab of stone and stays at the forge.
  */
+export const HIDE_CRAFTED = ['cychelm', 'cycchest', 'cycarms', 'cyclegs', 'cycboots', ...CAPE_GEAR.map((g) => g.id)];
 const partsOnly = (recipe) => Object.fromEntries(Object.entries(recipe).filter(([id]) => !/_bar$/.test(id)));
 for (const s of SETS) {
   if ((s.tier !== 'leather' && s.tier !== 'cloth') || s.monster === TANNER || s.monster === WEAVER) continue;
@@ -2721,6 +2725,12 @@ for (const s of SETS) {
       g.forgeXp = robeXp(g, lowest);
     }
   }
+}
+for (const g of GEAR) {
+  if (!HIDE_CRAFTED.includes(g.id)) continue;
+  g.light = true;
+  g.recipe = { ...partsOnly(g.recipe), ...lightRecipe(g, g.reqSmith) };
+  g.forgeXp = lightXp(g, g.reqSmith);
 }
 
 /** The bars a piece of monster gear takes, { bar id: count }; null for smithed gear, woven clothes, leatherwork and anything not forged. */
