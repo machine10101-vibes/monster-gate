@@ -69,4 +69,11 @@
 
 ## Release
 
-- Not merged or published yet: waits for the owner's word. It needs the site and World 1. There is no migration and no Supabase function.
+- 2026-12-27: asked for by the owner ("Yes merge publish and deploy"). PR #969. Its checks passed on `1bb83cf0` (`verify`, `test-and-build`, `verify-xp-persistence`).
+- 04:06 UTC, first try at the merge refused: "Base branch was modified. Review and try the merge again." (HTTP 405). Cause: #970 (one line in the Shellscuttler's model, and its test) was merged in the same moment. Retry: both together built and passed 296 tests of what they touch. Squash-merged as `a3dab6d9` at 04:07 UTC.
+- Site: published at 04:08 UTC (Pages run 52054712228). The live game's code was fetched at 04:13 UTC and holds "Always a group", "Hunters only", "Lead on" and "Stay with me".
+- World 1: Render is set to deploy by itself on a merge, but no deploy had started four minutes later, so it was started by hand at 04:11 UTC (`dep-dco8vv5ckfvc73fv6cj0`). Live at 04:13 UTC; `/healthz` shows build `a3dab6d979fe`, and the log up to 04:28 UTC holds no error.
+- World 1 production verification passed on the merge commit (run 52054712165, done 04:28 UTC).
+- No migration and no Supabase function belongs to this change.
+- Not checked on the live site: a signed-in group.
+- 04:29 UTC, this note's own pull request (#974), iteration 1: `tests (part 2 of 3)` failed on "forty hunters, half of them waiting, are gone through quickly" with "167 ms" (limit 150). The finder is no slower than before the change (31 ms by the clock, old and new, on an idle machine). Cause: the test read a clock on the wall while other test files ran on the same machine; since #972 others run beside it. With 14 busy programs next to it, it failed here 7 times out of 8, at 156 to 214 ms. Retry: it counts processor time now (`tests/support/work.js`), with the same limit, and so does the test of a hundred hunters. 65 to 68 ms idle, 66 to 74 ms with the 14 programs, 12 passes out of 12.
