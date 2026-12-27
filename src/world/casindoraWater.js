@@ -1,6 +1,7 @@
-import { SURFACE_GLSL, waterSky, SKY_WATER_GLSL, FALL_GLSL } from './waterDetail.js';
+import { FALL_DETAIL_GLSL, FOAM_GLSL, SURFACE_GLSL, plungeMaterial, waterSky, SKY_WATER_GLSL } from './waterDetail.js';
 import * as THREE from 'three';
 import { profileAt } from './casindoraTerrain.js';
+import { fleckMap } from './flecks.js';
 import { shiftAt } from './relax.js';
 import { shoreField, waterSheet } from './shoreField.js';
 import { CAS_ORIGIN, CAS_TILE, CAS_COLS, CAS_ROWS } from '../data/casindora.js';
@@ -58,6 +59,7 @@ function riverMaterial(base) {
       varying vec4 vFlow;
       varying vec3 vWorld;
       ${SURFACE_GLSL}
+      ${FOAM_GLSL}
       ${SKY_WATER_GLSL}
       void main() {
         // Keep phase continuous over changes in slope. Speed adds whitewater
@@ -69,15 +71,20 @@ function riverMaterial(base) {
         float detail = 1.0 - smoothstep(10.0,48.0,distance(cameraPosition,vWorld));
         vec2 flow = vec2(across*4.6,along*.56);
         vec3 r = waterRipple(flow,uTime*.38,detail);
+        // The same small detail as the sea's, drawn out along the current and carried down it.
+        vec2 bedAt = vec2(across*2.6, along);
+        vec2 small = texture2D(uWaterDetail, bedAt*vec2(.19,.075)).rg*2.0 - 1.0 + (texture2D(uWaterDetail, bedAt*vec2(.37,.16) + vec2(.3,-uTime*.05)).rg*2.0 - 1.0)*.6;
+        r.yz = r.yz*.62 + small*1.5;
+        r.x += (small.x+small.y)*.10;
         float eddy = waterField(flow*vec2(3.8,1.2) + r.yz*.23).x;
         vec3 col = mix(uShallow, uDeep, smoothstep(.04,.87,edge));
-        col += vec3(.08,.17,.12)*waterLace(flow+r.yz*.07,uTime*.55)*(1.0-edge)*detail;
+        col += vec3(.08,.17,.12)*lightNet(vWorld.xz+r.yz*.09,uTime)*(1.0-edge)*detail;
         col = waterLight(col,vWorld,r,.086+.06*fast,detail,1.0);
         // Past its mouth a river has no banks to break on, and it thins away into the water it runs into.
         float bed = smoothstep(.55,1.0,vFlow.w);
         float fringe = (1.0 - smoothstep(.01,.19,edge + (r.x-.5)*.13))*smoothstep(1.0,2.0,vFlow.w);
-        float white = smoothstep(.66,.92,eddy)*(.05+.73*fast)*detail;
-        float bank = fringe*smoothstep(.16,.64,eddy+.24-edge);
+        float white = foamLace(bedAt*vec2(.40,.16), smoothstep(.46,.90,eddy)*(.16+.80*fast))*(.35+.65*detail);
+        float bank = foamLace(bedAt*vec2(.52,.29), fringe*(.42+.7*eddy));
         col = mix(col,uFoam*(1.0-.78*uWaterNight),max(white,bank*.87));
         // Clear at the banks, where the bed shows through, and closed over midstream.
         gl_FragColor = vec4(col*uLight, max(mix(smoothstep(.0,.7,edge),.62 + .36*smoothstep(.05,.62,edge),bed), max(white,bank))*smoothstep(.0,.85,vFlow.w));
@@ -102,28 +109,30 @@ function fallMaterial() {
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {}]),
     vertexShader: `
       #include <fog_pars_vertex>
-      varying vec2 vUv;
-      void main(){ vUv = uv; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;
+      attribute vec2 aSpan;
+      varying vec2 vUv; varying vec2 vSpan;
+      void main(){ vUv = uv; vSpan = aSpan; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
     fragmentShader: `
       #include <common>
       #include <fog_pars_fragment>
-      uniform float uTime; varying vec2 vUv;
-      ${SURFACE_GLSL}
-      ${FALL_GLSL}
+      uniform float uTime; uniform float uWaterNight; varying vec2 vUv; varying vec2 vSpan;
+      ${FOAM_GLSL}
+      ${FALL_DETAIL_GLSL}
       void main(){
-        gl_FragColor = fallingSheet(vUv, uTime, vec3(.065,.34,.48));
+        gl_FragColor = fallingRopes(vUv, uTime, vec3(.065,.34,.48), vSpan);
+        gl_FragColor.rgb *= 1.0-.66*uWaterNight;
         #include <colorspace_fragment>
         #include <fog_fragment>
       }`,
   });
-  fallMat.uniforms.uTime = uTime;
+  Object.assign(fallMat.uniforms, waterSky, { uTime });
   return fallMat;
 }
 
 function mistMaterial() {
-  if (!mistMat) mistMat = new THREE.PointsMaterial({ color: 0xeaf7ff, size: 0.6, transparent: true, opacity: 0.5, depthWrite: false });
+  if (!mistMat) mistMat = new THREE.PointsMaterial({ color: 0xeaf7ff, map: fleckMap('puff'), size: 1.15, transparent: true, opacity: 0.42, depthWrite: false });
   return mistMat;
 }
 
@@ -293,6 +302,7 @@ export function buildTileFalls(plan, cx, cz) {
     const segs = 10;
     const pos = [];
     const uv = [];
+    const span = [];
     const idx = [];
     // Across the river, and the way it flows.
     const ax = -f.dz;
@@ -304,6 +314,7 @@ export function buildTileFalls(plan, cx, cz) {
       for (const sx of [-1, -0.5, 0, 0.5, 1]) {
         pos.push(wx(f.x + ax * sx * half + f.dx * out), y, wz(f.z + az * sx * half + f.dz * out));
         uv.push((sx + 1) / 2, 1 - t);
+        span.push(half * 2, drop);
       }
     }
     for (let r = 0; r < segs; r++)
@@ -314,6 +325,7 @@ export function buildTileFalls(plan, cx, cz) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('aSpan', new THREE.Float32BufferAttribute(span, 2));
     geo.setIndex(idx);
     geo.computeBoundingSphere();
     const sheet = new THREE.Mesh(geo, fallMaterial());
@@ -321,10 +333,10 @@ export function buildTileFalls(plan, cx, cz) {
     group.add(sheet);
     const footX = f.x + f.dx * (Math.min(2.2, 0.6 + drop * 0.18) + 0.8);
     const footZ = f.z + f.dz * (Math.min(2.2, 0.6 + drop * 0.18) + 0.8);
-    const foam = new THREE.Mesh(new THREE.CircleGeometry(1, 18), new THREE.MeshBasicMaterial({ color: 0xf4fbff, transparent: true, opacity: 0.75, depthWrite: false }));
+    const foam = new THREE.Mesh(new THREE.CircleGeometry(1, 18), plungeMaterial(uTime));
     foam.rotation.x = -Math.PI / 2;
     foam.position.set(wx(footX), f.bottom + 0.08, wz(footZ));
-    foam.scale.set(half + 1.4, half + 1.4, 1);
+    foam.scale.set(half + 2.2, half + 2.2, 1);
     foam.renderOrder = 3;
     group.add(foam);
     const COUNT = Math.round(24 + drop * 6);
@@ -354,23 +366,46 @@ export function buildTileFalls(plan, cx, cz) {
   return group;
 }
 
-/** One quiet sea under the whole continent and a margin round it, for the tiles that are not built. */
+/** The far sea lies this high, and drops to this under a tile that is built. */
+const FAR_SEA = 0.24;
+const SUNK_SEA = -3.6;
+
+/**
+ * One quiet sea under the whole continent and a margin round it, for the tiles that are not built. A built tile has
+ * water of its own: `userData.under(cx, cz, true)` drops the far sea out of its way there, or it showed as blue
+ * scraps wherever a river's bank dips below the sea's level beside the water.
+ */
 export function buildFarSea(waterMat) {
   const M = 4;
-  const x0 = CAS_ORIGIN.x - M * T;
-  const z0 = CAS_ORIGIN.z - M * T;
-  const x1 = CAS_ORIGIN.x + (CAS_COLS + M) * T;
-  const z1 = CAS_ORIGIN.z + (CAS_ROWS + M) * T;
+  const cols = CAS_COLS + M * 2;
+  const rows = CAS_ROWS + M * 2;
+  const pos = [];
+  const idx = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = CAS_ORIGIN.x + (c - M) * T;
+      const z = CAS_ORIGIN.z + (r - M) * T;
+      const base = pos.length / 3;
+      pos.push(x, FAR_SEA, z, x, FAR_SEA, z + T, x + T, FAR_SEA, z + T, x + T, FAR_SEA, z);
+      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  }
+  const n = pos.length / 3;
   const geo = new THREE.BufferGeometry();
-  const y = 0.24;
-  geo.setAttribute('position', new THREE.Float32BufferAttribute([x0, y, z0, x0, y, z1, x1, y, z1, x1, y, z0], 3));
-  geo.setAttribute('aDepth', new THREE.Float32BufferAttribute([3, 3, 3, 3], 1));
-  geo.setAttribute('aShore', new THREE.Float32BufferAttribute([8, 8, 8, 8], 1));
-  geo.setIndex([0, 1, 2, 0, 2, 3]);
+  const at = new THREE.Float32BufferAttribute(pos, 3);
+  geo.setAttribute('position', at);
+  geo.setAttribute('aDepth', new THREE.Float32BufferAttribute(new Float32Array(n).fill(3), 1));
+  geo.setAttribute('aShore', new THREE.Float32BufferAttribute(new Float32Array(n).fill(8), 1));
+  geo.setIndex(idx);
   geo.computeBoundingSphere();
   const mesh = new THREE.Mesh(geo, waterMat);
   mesh.name = 'cas-far-sea';
   mesh.renderOrder = 1;
+  mesh.userData.under = (cx, cz, built) => {
+    const first = ((cz + M) * cols + cx + M) * 4;
+    for (let k = 0; k < 4; k++) at.setY(first + k, built ? SUNK_SEA : FAR_SEA);
+    at.needsUpdate = true;
+  };
   return mesh;
 }
 

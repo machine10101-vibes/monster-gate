@@ -97,7 +97,8 @@ for (const [name, build] of [['the Ironhide Hollow', buildVarkarnDen], ["the Tit
     assert.ok(den.group.children.length > 60, `${den.group.children.length} pieces once a hunter goes in`);
     const drawn = [];
     den.group.traverse((o) => drawn.push(o.name));
-    assert.ok(drawn.includes(`${den.kind}-skin`), 'its stone has its markings');
+    // (The floor and rock of the grotto and of the Budge Nest are one eased land with their markings drawn on it: tideLand.js, nestLand.js.)
+    assert.ok(drawn.some((n) => n.startsWith(`${den.kind}-${{ tide: 'causeway', budge: 'ground' }[den.kind] ?? 'skin'}`)), 'its stone has its markings');
     assert.ok(drawn.some((n) => n.startsWith(`${den.kind}-prop-`)), 'and its props are set out');
   });
 
@@ -222,28 +223,72 @@ test('what the dens leave out of the drawing is always off the picture or past t
   }
 });
 
-test('the sea and barrow dens keep the colour painted on every cell: the marble of the drowned church stays chequered', () => {
-  // The game marks its terrain material, and marked ground is blended from cell to cell (src/engine/ground.js).
+test('the barrow and the drowned church lie on the same ground as the land outside, and the marble of the drowned church stays chequered', () => {
+  // The game marks its terrain material: marked ground is drawn by the ground shader (src/engine/ground.js), which blends a
+  // cell into the next. What must stay sharp, the church's black slabs beside its white, is laid by the den's own skin.
   const mat = new THREE.MeshBasicMaterial();
   mat.userData.ground = true;
-  for (const build of [buildTideDen, buildMorrowDen, buildBellwardenDen]) {
+  for (const build of [buildMorrowDen, buildBellwardenDen]) {
     const world = { group: new THREE.Group(), mats: { terrain: mat, glow: new THREE.MeshBasicMaterial(), window: new THREE.MeshBasicMaterial(), solid: new THREE.MeshBasicMaterial() }, models: {}, circle() {} };
     const den = build(world, buildCasDen);
     den.prepare();
-    const shade = new Map();
+    let ground = 0;
+    let skin = '';
     den.group.traverse((o) => {
-      assert.notEqual(o.material?.name, 'ground', `${den.name} is drawn by the shader that blends its cells`);
-      if (o.material !== mat) return;
-      const { position: p, normal: n, color: c } = o.geometry.attributes;
-      for (let i = 0; i < p.count; i += 4) if (n.getY(i) > 0.9) shade.set(`${Math.floor((p.getX(i) + p.getX(i + 2)) / 2)},${Math.floor((p.getZ(i) + p.getZ(i + 2)) / 2)}`, c.getY(i));
+      if (o.material?.name === 'ground') ground++;
+      if (/-skin$/.test(o.name)) skin += o.material.fragmentShader;
     });
-    assert.ok(new Set(shade.values()).size > 500, `${den.name}: its floor and rock have their own colours`);
-    if (build !== buildBellwardenDen) continue;
-    // Slabs two paces across, left of the aisle and clear of the walls.
-    const [x0, z0] = [Math.round(den.nest.x) - 12, Math.round(den.nest.z)];
-    for (let i = 0; i < 4; i++) {
-      const [a, b] = [shade.get(`${x0 + i * 2},${z0}`), shade.get(`${x0 + i * 2 + 2},${z0}`)];
-      assert.ok(Math.max(a, b) > Math.min(a, b) * 2, `slab ${i}: ${a} beside ${b}`);
-    }
+    assert.ok(ground > 0, `${den.name} has the land's own ground`);
+    assert.ok(skin, `${den.name} has a skin of its own over it`);
+    if (build === buildBellwardenDen) assert.match(skin, /mod\(slab\.x \+ slab\.y, 2\.0\)/, 'black slabs and white by turns');
   }
+});
+
+test("the grotto's causeway lies under every step a hunter can take, level with the floor the game knows, and faces up", () => {
+  const { den } = enter(buildTideDen);
+  const way = den.group.getObjectByName('tide-causeway').geometry;
+  const P = way.attributes.position;
+  const I = way.index;
+  const cover = new Map();
+  for (let k = 0; k < I.count; k += 3) {
+    const [a, b, c] = [0, 1, 2].map((q) => [P.getX(I.getX(k + q)), P.getY(I.getX(k + q)), P.getZ(I.getX(k + q))]);
+    const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+    assert.ok(up > -1e-6, `face ${k / 3} is not folded over`);
+    for (const v of [a, b, c]) assert.ok(Math.abs(v[1] - den.heightAt(den.spawn.x, den.spawn.z)) < 0.06, 'level with the floor');
+    const cell = `${Math.floor((a[0] + b[0] + c[0]) / 3)},${Math.floor((a[2] + b[2] + c[2]) / 3)}`;
+    cover.set(cell, (cover.get(cell) ?? 0) + up / 2);
+  }
+  let stood = 0;
+  for (let z = den.origin.z; z < den.origin.z + den.d; z++) for (let x = den.origin.x; x < den.origin.x + den.w; x++) {
+    if (!den.walkable(x + 0.5, z + 0.5)) continue;
+    stood++;
+    assert.ok((cover.get(`${x},${z}`) ?? 0) > 0.97, `stone under ${x}, ${z}: ${cover.get(`${x},${z}`)}`);
+  }
+  assert.ok(stood > 800, `${stood} cells`);
+});
+
+test("the Budge Nest's ground lies under every step up the mountain, close to the height a hunter stands at, and faces up", () => {
+  const { den } = enter(buildBudgeNest);
+  const cover = new Map();
+  den.group.traverse((o) => {
+    if (!/^budge-ground/.test(o.name)) return;
+    const P = o.geometry.attributes.position;
+    const I = o.geometry.index;
+    for (let k = 0; k < I.count; k += 3) {
+      const [a, b, c] = [0, 1, 2].map((q) => [P.getX(I.getX(k + q)), P.getY(I.getX(k + q)), P.getZ(I.getX(k + q))]);
+      const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+      assert.ok(up > -1e-6, `face ${k / 3} is not folded over`);
+      const [x, z] = [(a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3];
+      if ([a, b, c].some((v) => Math.abs(v[1] - den.heightAt(x, z)) > 0.35)) continue;
+      const cell = `${Math.floor(x)},${Math.floor(z)}`;
+      cover.set(cell, (cover.get(cell) ?? 0) + up / 2);
+    }
+  });
+  let stood = 0;
+  for (let z = den.origin.z; z < den.origin.z + den.d; z++) for (let x = den.origin.x; x < den.origin.x + den.w; x++) {
+    if (!den.walkable(x + 0.5, z + 0.5)) continue;
+    stood++;
+    assert.ok((cover.get(`${x},${z}`) ?? 0) > 0.6, `ground under ${x}, ${z}: ${cover.get(`${x},${z}`)}`);
+  }
+  assert.ok(stood > 800, `${stood} cells`);
 });

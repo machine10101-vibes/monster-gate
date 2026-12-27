@@ -1,13 +1,16 @@
 import * as THREE from 'three';
-import { VoxelModel, hash2, hash3, jitter } from '../../engine/voxel.js';
+import { hash2 } from '../../engine/voxel.js';
 import { ARENA_CENTRE } from '../../data/arenas.js';
+import { buildIceFloe } from '../arcticModels.js';
 import { fireField, haloField, lightShafts, lin, mistSheet, moteField, NOISE_GLSL, poolSheet, smokeField } from '../denCraft.js';
-import { clump, tube } from '../jungleModels.js';
 import { buildFittings } from './fittings.js';
-import { nearest, paintFloor, PIT_DEEP, pitWalls } from './floor.js';
+import { paintFloor, PIT_DEEP, pitSides } from './floor.js';
+import { nearest } from './floorPaint.js';
 import { LAMP_TOP } from './lamps.js';
-import { buildPiece, ICE, partsOf, SLATE, SUNK } from './pieces.js';
-import { paintSkyline, SKYLINE } from './skyline.js';
+import { candles, canopy, coffin, ember, pebble, rose, undergrowth } from './litter.js';
+import { buildPiece, SUNK } from './pieces.js';
+import { paintSkyline } from './skyline.js';
+import { SKYLINE } from './skylinePaint.js';
 import { buildShrines } from './shrine.js';
 import { bayAt, BAYS, buildCrowd, buildFlags, buildStands, jointAt, SIDES } from './shell.js';
 import { THEMES } from './themes.js';
@@ -34,7 +37,7 @@ function waterPane(o, { deep, pale, glint, name }, time) {
       varying vec3 vW; uniform float uTime;
       ${NOISE_GLSL}
       void main(){
-        vec2 p = floor(vW.xz * 16.0) / 16.0;
+        vec2 p = vW.xz;
         float d = length(p - vec2(${(CX + o.x).toFixed(2)}, ${(CZ + o.z).toFixed(2)})) / ${o.r.toFixed(2)};
         vec3 col = mix(${v3(deep)}, ${v3(pale)}, smoothstep(0.35, 1.05, d + (vn(p * 1.3 + uTime * 0.08) - 0.5) * 0.35));
         col += ${v3(glint)} * web(p * 1.1, uTime) * 0.55;
@@ -50,36 +53,14 @@ function waterPane(o, { deep, pale, glint, name }, time) {
   return m;
 }
 
-/** What lies in an open grave: a coffin with its lid pushed off from inside. */
-function coffin() {
-  const M = new VoxelModel(16, 12, 25);
-  const wood = (x, y, z) => jitter([0x4a3324, 0x3c291d, 0x57402e][(x >> 1) % 3], 0.05, hash3(x, y, z, 3));
-  M.box(0, 0, 0, 16, 1, 25, (x, y, z) => jitter(0x3a2c22, 0.12, hash3(x, y, z, 4)));
-  const half = (z) => (z < 7 ? 2.6 + z * 0.32 : 4.8 - (z - 7) * 0.11);
-  for (let z = 1; z < 22; z++) for (let x = 0; x < 16; x++) {
-    const d = Math.abs(x + 0.5 - 7);
-    if (d > half(z)) continue;
-    const rim = d > half(z) - 1.1 || z === 1 || z === 21;
-    if (rim) M.box(x, 1, z, x + 1, 5, z + 1, wood);
-    else M.box(x, 1, z, x + 1, 2, z + 1, 0x6affc4, true);
-  }
-  for (let z = 3; z < 23; z++) for (let x = 0; x < 9; x++) if (Math.abs(x + 0.5 - 4.5) <= half(z - 2) - 0.4) M.set(x + 7 + (z >> 3), 5 + (x > 4 ? 0 : 1), z, wood(x, 9, z));
-  M.box(12, 6, 8, 13, 7, 14, SLATE[4]);
-  M.box(11, 6, 10, 15, 7, 11, SLATE[4]);
-  return partsOf(M, 0.16, 8, 0, 12.5);
-}
-
 /** Pack ice adrift in the open water. */
 function floes(o, group, mats) {
-  const pal = [ICE[3], 0xf4fbff, 0xe0f2fc];
   for (let k = 0; k < 5; k++) {
     const a = (k / 5) * TAU + o.x;
-    const M = new VoxelModel(9, 3, 9);
-    const r = 2.2 + hash2(k, Math.round(o.x), 7) * 2;
-    for (let z = 0; z < 9; z++) for (let x = 0; x < 9; x++) if (Math.hypot(x - 4, (z - 4) * 1.2) < r + hash2(x, z, k) * 0.9) { M.set(x, 0, z, ICE[0]); M.set(x, 1, z, jitter(pal[(x + z) % 3], 0.03, hash2(x, z, 8))); }
-    for (const p of partsOf(M, 0.14)) {
+    const far = o.r * (0.45 + (k % 2) * 0.28);
+    for (const p of buildIceFloe(k + Math.round(o.x) + 20, 2.8 + hash2(k, Math.round(o.x), 7) * 1.9)) {
       const m = new THREE.Mesh(p.geo, mats.solid);
-      m.position.set(CX + o.x + Math.cos(a) * o.r * (0.45 + (k % 2) * 0.28), FLOOR - 0.33, CZ + o.z + Math.sin(a) * o.r * (0.45 + (k % 2) * 0.28));
+      m.position.set(CX + o.x + Math.cos(a) * far, FLOOR - PIT_DEEP.icewater, CZ + o.z + Math.sin(a) * far);
       m.rotation.y = a * 1.7;
       group.add(m);
     }
@@ -164,46 +145,6 @@ function rimSpots(n, seed, keepGate = 3.4, r = 19.35) {
   return out;
 }
 
-const pebble = (pal, seed) => {
-  const M = new VoxelModel(6, 3, 6);
-  for (let z = 0; z < 6; z++) for (let x = 0; x < 6; x++) for (let y = 0; y < 3; y++) if (Math.hypot(x - 2.5, y * 1.6, z - 2.5) < 1.6 + hash3(x, y, z, seed) * 1.2) M.set(x, y, z, jitter(pal[(x + z + seed) % pal.length], 0.06, hash3(x, y, z, seed)));
-  return partsOf(M, 0.1);
-};
-
-/** A big old tree seen over the top of the stands: a stout bole and heaped leaves. */
-function canopy(seed) {
-  const M = new VoxelModel(24, 32, 24);
-  const bark = (x, y, z) => jitter(0x5c4430, 0.1, hash3(x, y >> 1, z, seed));
-  tube(M, [12, 0, 12], [12 + seed * 0.7, 10, 11], [11, 21, 12 + seed * 0.7], 2.2, 1.2, bark);
-  const pal = [[0x1f5f34, 0x2c7a3c, 0x44984a, 0x74b84e], [0x1c5a44, 0x267454, 0x3a9464, 0x62b474], [0x33672c, 0x4a8434, 0x6ca03e, 0x9cc452]][seed % 3];
-  for (let k = 0; k < 6; k++) {
-    const a = k * 1.05 + seed;
-    clump(M, 12 + Math.cos(a) * (k ? 5.3 : 0), 21.7 + (k % 3) * 2.5, 12 + Math.sin(a) * (k ? 5.3 : 0), 6, 3.9, 6, pal, seed * 10 + k, 0.35);
-  }
-  return partsOf(M, 0.48, 12, 0, 12, 14);
-}
-
-/** A fern: fronds arching out of one root, light at their tips. */
-function fern(seed, wide = 0) {
-  const n = 26;
-  const M = new VoxelModel(n, 14, n);
-  const pal = seed % 2 ? [0x2b7d3a, 0x3d9845, 0x6cba50] : [0x1f6c42, 0x2f8a50, 0x58b060];
-  const fronds = wide ? 6 : 9;
-  for (let k = 0; k < fronds; k++) {
-    const a = (k / fronds) * TAU + seed;
-    const long = 8 + hash2(k, 1, seed) * 4;
-    for (let q = 0; q < long; q++) {
-      const t = q / long;
-      const x = n / 2 + Math.cos(a) * q;
-      const z = n / 2 + Math.sin(a) * q;
-      const y = Math.sin(t * 2.5) * (wide ? 9 : 6.5);
-      const half = wide ? Math.sin(Math.min(1, t * 1.15) * Math.PI) * 2.1 : q % 2 ? (1 - t) * 2.6 : 0.4;
-      for (let w = -Math.round(half); w <= Math.round(half); w++) M.set(Math.round(x - Math.sin(a) * w), Math.round(y - Math.abs(w) * 0.3), Math.round(z + Math.cos(a) * w), w === 0 && wide ? pal[2] : pal[Math.min(2, Math.floor(t * 2.6 + (Math.abs(w) > 1 ? 0.5 : 0)))]);
-    }
-  }
-  return partsOf(M, 0.09, n / 2, 0, n / 2, 4);
-}
-
 function dressing(arena, T, group, world, ground, mats = world.mats) {
   const J = world.models?.jungle;
   const A = world.models?.arctic;
@@ -225,18 +166,10 @@ function dressing(arena, T, group, world, ground, mats = world.mats) {
   if (arena.id === 'grand') {
     sets.push(...spread([pebble([0xd8bd86, 0xb8945c, 0xe6d2a4], 1), pebble([0xc4a468, 0x9a7c4c], 2)], [...free(46, 201, 0.4), ...rimSpots(40, 202)]));
     // Roses thrown down for the last champion.
-    const rose = new VoxelModel(5, 2, 5);
-    for (const [x, z] of [[2, 1], [1, 2], [2, 2], [3, 2], [2, 3]]) rose.set(x, 0, z, 0xd8324a);
-    rose.set(2, 1, 2, 0xff5a70);
-    rose.set(4, 0, 4, 0x3f8a3a);
-    sets.push(...spread([partsOf(rose, 0.08)], free(30, 203, 0.3, 2.4, 6)));
+    sets.push(...spread([rose()], free(30, 203, 0.3, 2.4, 6), 0.8));
   } else if (arena.id === 'crucible') {
     sets.push(...spread([pebble([0x4a444c, 0x2c2930], 3), pebble([0x38343c, 0x5a545e], 4)], [...free(52, 211, 0.5, 9), ...rimSpots(46, 212)], 1.2));
-    const ember = new VoxelModel(3, 1, 3);
-    ember.set(1, 0, 1, 0xffb236, true);
-    ember.set(0, 0, 1, 0xff6a1a, true);
-    ember.set(1, 0, 2, 0xff4a14, true);
-    sets.push(...spread([partsOf(ember, 0.07)], free(60, 213, 0.2, 8.2, 13)));
+    sets.push(...spread([ember()], free(60, 213, 0.2, 8.2, 13)));
     if (Vc?.rocks) sets.push(...spread(Vc.rocks, rimSpots(16, 214), 0.32));
   } else if (arena.id === 'frostfang') {
     if (A) {
@@ -246,9 +179,9 @@ function dressing(arena, T, group, world, ground, mats = world.mats) {
     }
     sets.push(...spread([pebble([0xf4fbff, 0xd8ecf8], 5)], free(40, 223, 0.4), 0.9));
   } else if (arena.id === 'verdant' && J) {
-    const ferns = [fern(1), fern(2), fern(3)];
+    const ferns = [undergrowth(1), undergrowth(2), undergrowth(3)];
     sets.push(...spread(ferns, rimSpots(64, 231, 3.6, 19.45), 1.05));
-    sets.push(...spread([fern(4, 1), fern(5, 1)], rimSpots(26, 232, 4, 19.6), 1.25));
+    sets.push(...spread([undergrowth(4, true), undergrowth(5, true)], rimSpots(26, 232, 4, 19.6), 1.25));
     sets.push(...spread([...(J.orchids || []), ...(J.heliconia || [])], rimSpots(18, 233, 4, 19.4), 0.5));
     // Growth at the foot of the walls and the tree, where nobody can stand anyway.
     const foot = [];
@@ -271,9 +204,7 @@ function dressing(arena, T, group, world, ground, mats = world.mats) {
   } else if (arena.id === 'gravehollow') {
     if (Vc?.skulls) sets.push(...spread(Vc.skulls, rimSpots(16, 241, 4), 0.5));
     sets.push(...spread([pebble([0x5a5868, 0x44424f], 6)], [...free(40, 242, 0.4), ...rimSpots(24, 243)]));
-    const candle = new VoxelModel(5, 5, 4);
-    for (const [x, z, h] of [[0, 1, 2], [2, 0, 4], [4, 2, 1], [2, 3, 1]]) { candle.box(x, 0, z, x + 1, h, z + 1, 0xe8dcc0); candle.set(x, h, z, 0x9affdc, true); }
-    sets.push(...spread([partsOf(candle, 0.11)], rimSpots(34, 244, 3.4, 19.25)));
+    sets.push(...spread([candles()], rimSpots(34, 244, 3.4, 19.25)));
   }
   scatter(group, mats, sets);
 }
@@ -301,22 +232,24 @@ export function skyDome(D, time, id = null) {
         vec3 col = mix(uLow, uTop, pow(max(h, 0.0), 0.55));
         vec2 turn = vec2(atan(d.z, d.x), asin(clamp(d.y, -1.0, 1.0))) / 6.2831853;
         ${D.stars ? `
-        vec2 g = floor(vec2(atan(d.z, d.x) * cos(floor(d.y * 12.0) / 12.0 * 1.3), asin(d.y)) * 210.0); float s = h21(g);
-        col += vec3(0.85, 0.92, 1.0) * step(0.991, s) * (0.4 + 0.6 * sin(uTime * (1.0 + s * 3.0) + s * 90.0) * 0.5 + 0.3) * smoothstep(0.05, 0.4, h);` : ''}
+        vec2 g = vec2(atan(d.z, d.x) * cos(floor(d.y * 12.0) / 12.0 * 1.3), asin(d.y)) * 210.0; float s = h21(floor(g));
+        float prick = smoothstep(0.42, 0.08, length(fract(g) - 0.5) * (1.6 - (s - 0.991) * 70.0));
+        col += vec3(0.85, 0.92, 1.0) * step(0.991, s) * prick * (0.6 + 0.6 * sin(uTime * (1.0 + s * 3.0) + s * 90.0) * 0.5 + 0.4) * smoothstep(0.05, 0.4, h);` : ''}
         ${D.cloud ? `
-        // Heaped up in blocks, white on top and grey beneath, going slowly round.
-        vec2 c = floor(turn * 512.0 + vec2(uTime * 0.22, 0.0));
-        float n = heap(c); float cover = 0.575 - 0.05 * smoothstep(50.0, 20.0, c.y);
-        float puff = step(cover, n) * smoothstep(118.0, 84.0, c.y) * smoothstep(2.0, 14.0, c.y);
+        // Heaped up, white on top and grey beneath, going slowly round; frayed where they end.
+        vec2 c = turn * 512.0 + vec2(uTime * 0.22, 0.0);
+        float n = heap(c) + (ring(c / 3.2 + 5.0, 160.0) - 0.5) * 0.07 + (ring(c / 1.28 + 9.0, 400.0) - 0.5) * 0.035; float cover = 0.575 - 0.05 * smoothstep(50.0, 20.0, c.y);
+        float puff = smoothstep(cover - 0.012, cover + 0.03, n) * smoothstep(118.0, 84.0, c.y) * smoothstep(2.0, 14.0, c.y);
         float top = clamp((n - heap(c + vec2(-1.0, 3.0))) * 9.0 + 0.5, 0.0, 1.0); float deep = smoothstep(cover, cover + 0.12, n);
-        vec3 body = mix(mix(uLow, uCloud, 0.45) * 0.86, uCloud, floor((top * 0.7 + 0.3 * (1.0 - deep)) * 4.0 + 0.5) / 4.0);
+        vec3 body = mix(mix(uLow, uCloud, 0.45) * 0.86, uCloud, smoothstep(0.0, 1.0, top * 0.7 + 0.3 * (1.0 - deep)));
         col = mix(col, body, puff * ${Number(D.cloud).toFixed(2)} * (0.72 + 0.28 * deep));` : ''}
         ${D.moon ? `
-        float m = length(d - normalize(vec3(-0.5, 0.42, -0.7)));
-        vec2 crater = floor(d.xy * 70.0) / 70.0;
-        float sea = smoothstep(0.45, 0.62, vn(crater * 26.0));
+        vec3 to = d - normalize(vec3(-0.5, 0.42, -0.7));
+        float m = length(to);
+        float sea = smoothstep(0.42, 0.66, vn(d.xy * 26.0) * 0.7 + vn(d.xy * 70.0 + 3.0) * 0.3);
+        float ball = sqrt(max(0.0, 1.0 - m * m / 0.0072));
         col += vec3(0.16, 0.25, 0.42) * exp(-m * 6.5);
-        col = mix(col, mix(vec3(0.62, 0.68, 0.74), vec3(0.4, 0.46, 0.56), sea), step(length(floor((d - normalize(vec3(-0.5, 0.42, -0.7))) * 110.0) / 110.0), 0.085));` : ''}
+        col = mix(col, mix(vec3(0.62, 0.68, 0.74), vec3(0.4, 0.46, 0.56), sea) * (0.72 + 0.34 * ball), smoothstep(0.0862, 0.0838, m));` : ''}
         ${D.aurora ? `
         for (int k = 0; k < 3; k++) { float f = float(k);
           float at = 0.34 + f * 0.17 + 0.09 * sin(d.x * (3.0 + f) + uTime * 0.12 + f * 2.0) + 0.05 * sin(d.x * 9.0 - uTime * 0.2 + f);
@@ -325,7 +258,7 @@ export function skyDome(D, time, id = null) {
           col += mix(vec3(0.06, 0.9, 0.5), vec3(0.4, 0.2, 0.9), clamp(band * 5.0 + f * 0.18, 0.0, 1.0)) * curtain * 0.62; }` : ''}
         ${id ? `
         vec4 line = texture2D(uLine, vec2(turn.x, turn.y * ${(SKYLINE.w / SKYLINE.h).toFixed(4)}));
-        if (turn.y > 0.0 && turn.y < ${(SKYLINE.h / SKYLINE.w).toFixed(4)}) col = mix(col, line.rgb, step(0.5, line.a));` : ''}
+        if (turn.y > 0.0 && turn.y < ${(SKYLINE.h / SKYLINE.w).toFixed(4)}) col = mix(col, line.rgb, smoothstep(0.3, 0.7, line.a));` : ''}
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -429,8 +362,7 @@ export function buildArena(world, arena, time, cheer, cut = null) {
   }
   const floor = paintFloor(arena, T, lamps);
   group.add(floor.mesh);
-  const walls = pitWalls(floor);
-  if (walls) group.add(walls);
+  if (floor.pits.length) place(group, world.mats, pitSides(floor.pits), 0, 0.012, 0);
   fillPits(arena, group, world, time);
   arena.obstacles.forEach((o, k) => {
     if (SUNK.includes(o.piece)) return;
@@ -446,19 +378,22 @@ export function buildArena(world, arena, time, cheer, cut = null) {
   const crowd = buildCrowd(T, group, time, cheer, cut);
   buildFlags(T, group, time, cut);
   const flames = [fireField(fires, time, 'coliseum-fires', T.fire), haloField(halos, time, 'coliseum-halos')];
+  const sky = skyDome(T.dome, time, arena.id);
   if (cut) for (const f of flames) cut.vanish(f.children[0].material, 'aAt.xyz');
-  group.add(...flames, moteField(motes, time, 'coliseum-motes'), skyDome(T.dome, time, arena.id));
+  group.add(...flames, moteField(motes, time, 'coliseum-motes'), sky);
   if (T.chimneys) group.add(smokeField(Array.from({ length: SIDES }, (_, k) => { const at = jointAt(k, 8.8); return { x: at.x, y: FLOOR + 15, z: at.z, r: 0.8, n: 7, rise: 9, size: 3.4, speed: 0.09 }; }), T.chimneys, time, 'coliseum-smoke'));
   if (T.snow) group.add(snowfall(time));
   if (T.mist) group.add(mistSheet({ x: CX - 21, y: FLOOR + 0.35, z: CZ - 21, w: 42, d: 42 }, T.mist, time, 'coliseum-mist'));
   if (T.shafts) group.add(lightShafts([CX + 11, FLOOR + 24, CZ - 8], [CX - 3, FLOOR, CZ + 3], [[1.2, 3, 0], [0.8, 2, 7], [0.9, 2.4, -8]], T.shafts, 0.09, time, 'coliseum-light'));
   const shrines = buildShrines(world, arena, time);
   group.add(shrines.group);
-  return { id: arena.id, group, lights, mood: T.mood, crowd, shrines };
+  const callOff = floor.finish(sky.material.uniforms.uLine);
+  return { id: arena.id, group, lights, mood: T.mood, crowd, shrines, callOff };
 }
 
 /** Frees everything a coliseum made for itself; what it borrowed (the world's own models and materials) stays. */
 export function dropArena(world, built, cut = null) {
+  built.callOff?.();
   const shared = new Set(Object.values(world.mats));
   const borrowed = new Set();
   for (const set of [world.models?.jungle, world.models?.arctic, world.models?.volcanic, world.models]) for (const list of Object.values(set || {})) for (const parts of Array.isArray(list) ? list : []) for (const p of Array.isArray(parts) ? parts : [parts]) if (p?.geo) borrowed.add(p.geo);

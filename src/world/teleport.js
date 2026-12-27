@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { toonMaterial } from '../engine/materials.js';
+import { withSkins } from '../engine/skins.js';
 import { buildWaygate } from './models.js';
 import { PORTALS, placedPortals } from '../data/portals.js';
 
@@ -67,7 +68,7 @@ function archShape() {
 function portalKit(world) {
   if (world.teleportKit) return world.teleportKit;
   const built = buildWaygate();
-  const solidMat = toonMaterial({ vertexColors: true });
+  const solidMat = withSkins(toonMaterial({ vertexColors: true }));
   const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
   const curtainMat = new THREE.ShaderMaterial({
     transparent: true,

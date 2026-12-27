@@ -108,7 +108,7 @@ test('a tool is handed over only once World 1 has sold it', async () => {
 
 test('the stall is built inside its footing', () => {
   const parts = buildTackleStall(8);
-  assert.ok(parts.length > 1);
+  assert.ok(parts.length && parts.every((p) => p.geo.attributes.position.count > 0));
   for (const p of parts) {
     p.geo.computeBoundingBox();
     const b = p.geo.boundingBox;

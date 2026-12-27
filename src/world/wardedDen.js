@@ -36,6 +36,9 @@ const LIP = 2.6;
  *                       wet, kind, up, way, n, patch }, and in a den with things built on its floor `block` (which kind
  *                       of thing, or null), `deck` (on a way over a drop) and `brink` (beside one)
  *   skin                { body, uniforms, head }: what the den draws over its stone (see skinMesh)
+ *   land(ground)        in place of `paint` and `skin`, for a den whose ground and walls are meshes of its own: gives those
+ *                       meshes. `ground`: { H, P, near, time, lampAt }: the heights of the cells, the plan, the floor nearest
+ *                       each, World 1's clock, and the light that falls at (x, z)
  *   ward(h, w, y)       -> { eye?, arch?, top?, set(shut 0..1, seconds) }: what shuts one way, `w.mouth` metres down it
  *                       from its hall; `arch`, `top` metres high, hides when it is in the camera's way
  *   seat                { x, z, hw, hd }, local cells: the shared decor keeps off it
@@ -180,6 +183,57 @@ export function buildWardedDen(world, buildCasDen, cfg) {
       },
     };
 
+    /** The land in cells of the world's own stone, painted with the light of every lamp in it, under a skin of markings. */
+    function layStone(shedAt) {
+      const flat = new Float32Array(W * D);
+      const land = { H, zone: new Uint8Array(W * D), top: new Uint8Array(W * D), tint: new Float32Array(W * D * 3), pathMask: flat, slope: flat, forest: flat };
+      for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
+        const i = z * W + x;
+        const open = P.open[i] === 1;
+        const foot = open && !(isOpen(x - 1, z) && isOpen(x + 1, z) && isOpen(x, z - 1) && isOpen(x, z + 1));
+        const cell = cfg.paint({
+          x, z, open, foot, wet: P.wet[i], hedge: P.hedge[i] === 1, kind: P.room[i] ? V.rooms[P.room[i] - 1].dressed : 'way', up: H[i] - near[i],
+          way: open ? way(x + 0.5, z + 0.5) : 99, n: noise(x, z, 64), patch: vnoise(x * 0.17, z * 0.17, 65) * 0.7 + vnoise(x * 0.45, z * 0.45, 66) * 0.3,
+          ...(grand && {
+            block: P.block[i] ? V.blockKinds[P.block[i] - 1] : null,
+            deck: P.deck[i] === 1,
+            brink: open && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => wetAt(x + dx, z + dz) === 2),
+          }),
+        });
+        if (P.wet[i] === 1 || P.wet[i] === 2) land.zone[i] = 4;
+        paintStone(land, i, cell.tile, cell.rgb, shedAt(x + 0.5, z + 0.5), cell.gain ?? 1);
+      }
+      group.add(buildTerrainMeshes(land, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ, ...DEN_LAND }));
+      const memo = new Map();
+      const heat = (x, z) => {
+        const key = z * (W + 1) + x;
+        if (!memo.has(key)) {
+          const s = shedAt(x, z);
+          memo.set(key, Math.min(1.6, s[0] * 0.8 + s[1] * 0.4));
+        }
+        return memo.get(key);
+      };
+      // Laid in tiles, so that what is off the picture costs nothing.
+      const skin = {
+        open: P.open, reach: reachOf(P.open, W, D), H, W, D, ox: OX, oz: OZ, heat, way: (x, z) => Math.min(9, way(x, z)), deep: 6, baseOf: (i) => near[i],
+        drop: P.wet.includes(5) ? (i) => P.wet[i] === 5 : null,
+        ...(grand && { skip: (i) => P.wet[i] === 2 || P.wet[i] === 4, floor: (i) => P.block[i] > 0 && H[i] - near[i] < 0.5 }),
+      };
+      const cut = grand ? 60 : W * D > 40000 ? 72 : Math.max(W, D);
+      let first = null;
+      for (let z = 0; z < D; z += cut) for (let x = 0; x < W; x += cut) {
+        const geo = skinGeometry({ ...skin, part: [x, z, x + cut, z + cut] });
+        if (!geo.index.count) continue;
+        if (!first) group.add((first = skinMesh(geo, cfg.skin.body, { uTime: time, ...cfg.skin.uniforms }, `${V.kind}-skin`, 84, cfg.skin.head)));
+        else {
+          const more = new THREE.Mesh(geo, first.material);
+          more.name = first.name;
+          more.renderOrder = first.renderOrder;
+          group.add(more);
+        }
+      }
+    }
+
     /** How far before a ward the way opens out into its hall, wide enough for a post either side of its mouth. */
     const mouthOf = (w) => {
       const open = (d, side) => isOpen(Math.floor(w.x - OX - w.nx * d - w.nz * side * 5.8), Math.floor(w.z - OZ - w.nz * d + w.nx * side * 5.8));
@@ -212,53 +266,8 @@ export function buildWardedDen(world, buildCasDen, cfg) {
 
     /* the land, painted with the light of every lamp in it */
     const shedAt = lampField(lamps, W, D);
-    const flat = new Float32Array(W * D);
-    const land = { H, zone: new Uint8Array(W * D), top: new Uint8Array(W * D), tint: new Float32Array(W * D * 3), pathMask: flat, slope: flat, forest: flat };
-    for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
-      const i = z * W + x;
-      const open = P.open[i] === 1;
-      const foot = open && !(isOpen(x - 1, z) && isOpen(x + 1, z) && isOpen(x, z - 1) && isOpen(x, z + 1));
-      const cell = cfg.paint({
-        x, z, open, foot, wet: P.wet[i], hedge: P.hedge[i] === 1, kind: P.room[i] ? V.rooms[P.room[i] - 1].dressed : 'way', up: H[i] - near[i],
-        way: open ? way(x + 0.5, z + 0.5) : 99, n: noise(x, z, 64), patch: vnoise(x * 0.17, z * 0.17, 65) * 0.7 + vnoise(x * 0.45, z * 0.45, 66) * 0.3,
-        ...(grand && {
-          block: P.block[i] ? V.blockKinds[P.block[i] - 1] : null,
-          deck: P.deck[i] === 1,
-          brink: open && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => wetAt(x + dx, z + dz) === 2),
-        }),
-      });
-      if (P.wet[i] === 1 || P.wet[i] === 2) land.zone[i] = 4;
-      paintStone(land, i, cell.tile, cell.rgb, shedAt(x + 0.5, z + 0.5), cell.gain ?? 1);
-    }
-    group.add(buildTerrainMeshes(land, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ, ...DEN_LAND }));
-    const memo = new Map();
-    const heat = (x, z) => {
-      const key = z * (W + 1) + x;
-      if (!memo.has(key)) {
-        const s = shedAt(x, z);
-        memo.set(key, Math.min(1.6, s[0] * 0.8 + s[1] * 0.4));
-      }
-      return memo.get(key);
-    };
-    // Laid in tiles, so that what is off the picture costs nothing.
-    const skin = {
-      open: P.open, reach: reachOf(P.open, W, D), H, W, D, ox: OX, oz: OZ, heat, way: (x, z) => Math.min(9, way(x, z)), deep: 6, baseOf: (i) => near[i],
-      drop: P.wet.includes(5) ? (i) => P.wet[i] === 5 : null,
-      ...(grand && { skip: (i) => P.wet[i] === 2 || P.wet[i] === 4, floor: (i) => P.block[i] > 0 && H[i] - near[i] < 0.5 }),
-    };
-    const cut = grand ? 60 : W * D > 40000 ? 72 : Math.max(W, D);
-    let first = null;
-    for (let z = 0; z < D; z += cut) for (let x = 0; x < W; x += cut) {
-      const geo = skinGeometry({ ...skin, part: [x, z, x + cut, z + cut] });
-      if (!geo.index.count) continue;
-      if (!first) group.add((first = skinMesh(geo, cfg.skin.body, { uTime: time, ...cfg.skin.uniforms }, `${V.kind}-skin`, 84, cfg.skin.head)));
-      else {
-        const more = new THREE.Mesh(geo, first.material);
-        more.name = first.name;
-        more.renderOrder = first.renderOrder;
-        group.add(more);
-      }
-    }
+    if (cfg.land) group.add(...cfg.land({ H, P, near, time, lampAt: shedAt }));
+    else layStone(shedAt);
     for (const [ramp, list] of Object.entries(fires)) group.add(fireField(list, time, `${V.kind}-fires`, ramp));
     if (halos.length) group.add(haloField(halos, time, `${V.kind}-halos`));
     if (motes.length) group.add(moteField(motes, time, `${V.kind}-sparks`));

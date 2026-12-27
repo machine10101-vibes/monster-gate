@@ -30,6 +30,8 @@
 - 2026-12-27, iteration 2, picture. The stall was not drawn. Root cause: its own cleared ground (`clearGateGrounds`) took it out, collider too. Fix: `markGateDressing`, with a test. Outcome: drawn and solid.
 - 2026-12-27, iteration 3, full tests. Exact error: "not ok 229 - game code avoids Object.hasOwn and bare crypto.randomUUID, which older iPhones lack". Root cause: `Object.hasOwn` in `fishingTackle.js`. Outcome: replaced, passed.
 - 2026-12-27, iteration 3, full tests in three parts at once: "not ok 94 - forty hunters, half of them waiting, are gone through quickly", and all three parts cut off at 580 s (exit 124). Root cause: three suites on four cores starved each other. Outcome: that file passed alone; the suite was run again on its own.
+- 2026-12-27 02:57 UTC, merge, iteration 1. Error: PR #967 "mergeable_state: dirty" after #966 redrew every model. Cause: both changed `models.js` and `windwardModels.js`. Fix: #966's files taken whole, and the stall made again with its kit (`quayKit.js`, `villageProps.js` `buildStall` 'bare'). One assertion counted several meshes; the new kit welds them into one, so it asks for a mesh with something in it.
+- 2026-12-27 02:59 UTC, shop browser check after the merge, iteration 1: exit 124 with no line printed. Cause: run beside the tests and a build, the software-drawn game (51 s to load alone) starved. Retry: alone. Outcome: all passed.
 
 ## Release
 - Not merged. It needs the client and World 1 (`server/`, `src/data`) together. No Supabase change.
