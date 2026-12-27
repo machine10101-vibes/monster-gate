@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { S } from '../data/pirates.js';
-import { PAL_SLAGMASTER, PAL_BLACK_ROCK } from '../data/blackRock.js';
+import { PAL_BLACK_ROCK } from '../data/blackRock.js';
 import { hash3, shade, smoothstep } from '../engine/voxel.js';
 import { buildPirateRig, HIP_Y, ARM_X } from './pirates.js';
 import { C, DETAIL, GLOW, carve, cell, ell, paintHead, se, usePal } from './piratePaint.js';
@@ -10,13 +10,11 @@ import { C, DETAIL, GLOW, carve, cell, ell, paintHead, se, usePal } from './pira
  * fighting men do, cut down and broadened into dwarfs: legs three fifths as long, a barrel of a chest, thick arms
  * and a big head. Each has ashen skin, eyes like coals, a beard to the belt and its own iron.
  *
- * The Slagmaster          half as big again: a forge mask with a burning slit, spiked shoulders, a beard like
- *                         forge fire and a two-bladed axe whose edges glow.
  * King Black Rock         twice a dwarf's size: a black helm under a crown of gold spikes, a coal-black beard
  *                         ringed in gold, a blood-dark mantle with an ash-grey collar, and a warhammer as tall as
  *                         he is, its head cut with burning runes.
  *
- * The Blackrock Ironbreaker and Arbalest have bodies of their own (src/entities/ironbreaker.js, arbalest.js).
+ * The Blackrock Ironbreaker, the Arbalest and the Slagmaster have bodies of their own (src/entities/ironbreaker.js, arbalest.js, slagmaster.js).
  */
 // Supply the fitted pieces to the rig before it meshes and caches them.
 function delve(tag, pal, helm, extras) {
@@ -31,7 +29,6 @@ function delve(tag, pal, helm, extras) {
   });
 }
 
-export const buildSlagmaster = () => delve('ds', PAL_SLAGMASTER, 'mask', slagExtras);
 export const buildBlackRock = () => delve('dk', PAL_BLACK_ROCK, 'crown', kingExtras);
 
 /** How a dwarf differs from a man: the leg's length, the breadth of everything, the height of chest and arm. */
@@ -278,44 +275,6 @@ function paintPauldron(side, spike = false, black = false) {
 }
 
 /**
- * The Slagmaster's axe, carved where the cutlass is (the haft up the blade's line, an edge toward +z and another
- * behind), both edges alight.
- */
-function paintAxe() {
-  usePal(false);
-  const HEAD = 26;
-  return carve([-3, 3, -10, 36, -12, 12], (ux, uy, uz, x, y, z) => {
-    const ax = Math.abs(ux);
-    const az = Math.abs(uz);
-    const boss = Math.hypot(uy - HEAD, uz);
-    if (boss < 3.1 && ax < 2.6) return boss < 1.6 ? EMBER | GLOW : C.gold(x, y, z);
-    if (ax < 1.65 && Math.abs(uz) < 1.65 && [8, 15, 21].some(h => Math.abs(uy - h) < 0.85)) return C.gold(x, y, z);
-    // The blade: narrow at the socket, flaring to a long edge, its lower corner drawn down into a beard.
-    if (az >= 1 && az <= 10.5) {
-      const k = (az - 1) / 9.5;
-      const up = 2.2 + k * 4.6;
-      const down = 2.2 + k * 7.4;
-      const edge = 10.5 - Math.max(0, Math.abs(uy - HEAD + 1.2) - 2.5) ** 1.6 * 0.16;
-      if (uy <= HEAD + up && uy >= HEAD - down && az <= edge && ax < 1.25 - k * 0.7) {
-        if (az > edge - 1.3) return (az > edge - 0.6 ? EMBER_HI : EMBER) | GLOW;
-        if (Math.abs(Math.abs(uy - HEAD) - (az - 3) * 0.68) < 0.68 && k < 0.85) return C.goldDark(x, y, z);
-        return tone(IRON, x, y, z, 62);
-      }
-    }
-    // The socket and a cap above it.
-    if (uy >= HEAD - 3.2 && uy < HEAD + 3.2 && ax < 1.6 && Math.abs(uz) < 1.7) return C.gold(x, y, z);
-    if (uy >= HEAD + 3.2 && uy < HEAD + 5 && ax < 1 && Math.abs(uz) < 1) return C.goldDark(x, y, z);
-    // The haft, bound in leather where it is held, with an iron shoe.
-    if (uy >= -8 && uy < HEAD - 3.2 && ax < 1 && Math.abs(uz) < 1.05) {
-      if (uy < -6.4) return tone(IRON, x, y, z, 64);
-      if (uy >= -4.5 && uy < 7.5) return Math.floor((uy + 5) / 1.5) % 2 ? shade(C.leather(x, y, z), 1.25) : C.leatherDark(x, y, z);
-      return tone(WOOD, x, y, z, 65);
-    }
-    return 0;
-  });
-}
-
-/**
  * King Black Rock's warhammer, carved where the cutlass is: a long iron-bound haft, a head like an anvil with two
  * square faces (toward +z and -z), runes of fire cut round it and a spike on top.
  */
@@ -501,15 +460,6 @@ function dwarfHead(parts, piece, helm) {
   parts.knot.clear();
   parts.eyes = hang(parts.head, piece, 'eyes', paintEyes);
   parts.helm = hang(parts.head, piece, 'helm-' + helm, () => paintHelm(helm));
-}
-
-function slagExtras(parts, piece) {
-  parts.beard = hang(parts.head, piece, 'beard-fire', () => paintBeard(15, false, true));
-  parts.pauldron = hang(parts.armR, piece, 'pauldron-s', () => paintPauldron(1, true), 0, 1.2, 0);
-  parts.pauldronL = hang(parts.armL, piece, 'pauldron-s-1', () => paintPauldron(-1, true), 0, 1.2, 0);
-  parts.sword.clear();
-  parts.sword.add(piece('axe-twin', () => paintAxe()));
-  parts.sword.scale.setScalar(1.15);
 }
 
 function kingExtras(parts, piece) {

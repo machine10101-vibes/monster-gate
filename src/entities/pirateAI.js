@@ -18,7 +18,7 @@ import { buildSunlessHexer } from './sunlessHexer.js';
 import { HEX_BOLT, NOCT } from '../data/darkPrince.js';
 import { EMBER, IRON_BOLT } from '../data/blackRock.js';
 import { buildArbalest } from './arbalest.js';
-import { buildSlagmaster } from './darkDwarfModel.js';
+import { buildSlagmaster } from './slagmaster.js';
 import { buildIronbreaker } from './ironbreaker.js';
 import { HURLED_ROCK, OGRE } from '../data/cyclopsKing.js';
 import { EMBER_BOLT, MAGMA } from '../data/magmaLord.js';

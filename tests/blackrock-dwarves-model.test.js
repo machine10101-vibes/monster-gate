@@ -61,6 +61,7 @@ function blow(type, kind, seen, { wind = 0.55, fx } = {}) {
 const LOOKS = {
   darkdwarfaxe: { tris: [55000, 85000], tall: [1.95, 2.45], wide: 0.75, own: ['skirts', 'beard', 'capL', 'capR', 'jaw', 'hand'], lit: ['head', 'body', 'beard', 'capL', 'hand'] },
   darkdwarfbolt: { tris: [60000, 92000], tall: [1.6, 2.1], wide: 0.75, own: ['skirts', 'beard', 'capL', 'capR', 'jaw', 'hand', 'gun', 'muzzle', 'pavise', 'crank', 'bolt', 'stringL', 'stringR'], lit: ['head', 'hip', 'hand', 'bolt', 'pavise'], opts: { wind: 0.8 } },
+  slagmaster: { tris: [55000, 90000], tall: [1.95, 2.45], wide: 0.85, own: ['skirts', 'beard', 'capL', 'capR', 'jaw', 'hand', 'crucible'], lit: ['head', 'jaw', 'beard', 'body', 'hand', 'crucible', 'armR', 'elbowR'] },
 };
 
 test('each dwarf of the Delve is a body of his own, carved once and lit by himself, half as broad as he is tall', () => {
@@ -181,7 +182,45 @@ test('the Arbalest shoots from his shoulder or squats to it, and winds the bow u
   assert.ok(held[0] > held[1] + 0.25, `the second is lower: ${held}`);
 });
 
-test('the shield on his back covers him from his neck to his knees, and stays off the floor whatever he does', () => {
+test('Gorrim’s right arm is iron with fire in its joints; his left is his own', () => {
+  const { parts: p, fire } = MONSTER_BUILDERS.slagmaster();
+  const lit = (o) => meshes(o).some((m) => m.material === fire);
+  assert.ok(lit(p.armR) && lit(p.elbowR) && lit(p.capR), 'it glows');
+  assert.ok(!lit(p.armL) && !lit(p.capL), 'the other does not');
+});
+
+test('Gorrim brings his axe down with both hands or throws it across him, and the slag leaps out of the pot on his back', () => {
+  const type = 'slagmaster';
+  assert.equal(strokesOf(type), 2);
+  const head = (o) => o.model.parts.hand.localToWorld(V(0, (o.model.edge[0] + o.model.edge[1]) / 2, 0));
+  const off = (m) => { const F = m.model.fighter; const q = F.weapon.node.worldToLocal(at(F.handL)); return Math.hypot(q.x, q.z); };
+  for (const kind of [0, 1]) {
+    const thrown = [];
+    const fx = new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : (...a) => { if (k === 'burst') thrown.push(a); return { mesh: new THREE.Object3D() }; }) });
+    const track = [];
+    let pot = null;
+    const m = blow(type, kind, (o, s) => {
+      track.push([s, head(o), light(o), new THREE.Box3().setFromObject(o.model.parts.hand, true).min.y]);
+      if (!pot && thrown.length) pot = at(o.model.parts.crucible);
+      if (!kind && s > -0.2 && s < 0.25) assert.ok(off(o) < 0.12, `at ${s.toFixed(2)} his left hand is ${off(o)} m off the haft`);
+    }, { fx });
+    const span = (from, to, k) => { const v = track.filter(([s]) => s >= from && s <= to).map(([, p]) => p[k]); return [Math.min(...v), Math.max(...v)]; };
+    assert.ok(Math.max(...track.map(([, , g]) => g)) > track[0][2] + 0.2, `blow ${kind}: it all blazes as he gathers`);
+    const low = Math.min(...track.map(([, , , y]) => y));
+    if (!kind) {
+      assert.ok(span(-0.3, -0.05, 'y')[1] > m.obj.scale.y * 1.9 && span(0, 0.15, 'z')[1] > 1.6, `from over him to the ground before him: ${span(-0.3, -0.05, 'y')} ${span(0, 0.15, 'z')}`);
+      assert.ok(low < 0.06 && low > -0.05, `the axe bites the floor: ${low}`);
+    } else {
+      assert.ok(span(-0.3, -0.05, 'x')[1] > 1 && span(0, 0.2, 'x')[0] < -0.5, `from his right to his left: ${span(-0.3, -0.05, 'x')} ${span(0, 0.2, 'x')}`);
+      assert.ok(low > 0.2, `and nowhere near the floor: ${low}`);
+    }
+    assert.equal(thrown.length, kind ? 1 : 2, `blow ${kind}: ${thrown.length} bursts`);
+    assert.ok(V(...thrown[0]).distanceTo(pot) < 0.95 && thrown[0][1] > pot.y, `the slag comes out of the top of the pot: ${thrown[0].slice(0, 3)} against ${pot.toArray()}`);
+    if (!kind) assert.ok(thrown[1][1] < 0.3 && thrown[1][2] > 1.2, `the sparks out of the ground before him: ${thrown[1].slice(0, 3)}`);
+  }
+});
+
+test('the shield on the Arbalest’s back covers him from his neck to his knees, and stays off the floor whatever he does', () => {
   const { parts: p, root } = MONSTER_BUILDERS.darkdwarfbolt();
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(p.pavise, true);
@@ -214,7 +253,7 @@ test('struck down he goes full length, what he held rings beside him, and the li
     Object.assign(m, { dead: true, deadT: 0, deadFlags: {}, deadSide: side, hvy: 0, loot: [1] });
     run(m, 1.9);
     const p = m.model.parts;
-    for (const k of ['head', 'body', 'hip', 'kneeL', 'kneeR']) assert.ok(at(p[k]).y - m.y < 0.75, `${type}: his ${k} is on the ground (${at(p[k]).y - m.y})`);
+    for (const k of ['head', 'body', 'hip', 'kneeL', 'kneeR']) assert.ok(at(p[k]).y - m.y < 0.65 * m.baseScale, `${type}: his ${k} is on the ground (${at(p[k]).y - m.y})`);
     const low = new THREE.Box3().setFromObject(m.obj, true).min.y - m.y;
     assert.ok(low > -0.12, `${type}: nothing of him goes into it: ${low}`);
     const top = new THREE.Box3().setFromObject(p.hand, true).max.y - m.y;

@@ -90,16 +90,6 @@ const PAL_DARK_DWARF = {
   rope: [0x2a2c30, 0x4a4c52, 0x74767c],
 };
 
-/** The Slagmaster: a smith's black apron-plate, a beard the colour of forge fire. */
-export const PAL_SLAGMASTER = {
-  ...PAL_DARK_DWARF,
-  navy: [0x141212, 0x1a1717, 0x201d1d, 0x272323, 0x2e2a2a],
-  navyDark: [0x090808, 0x0d0c0c, 0x121010],
-  gold: [0x80592a, 0x9a6c30, 0xb48038, 0xd09a48],
-  hair: [0xb8401a, 0xd65a1e, 0xf07a28],
-  red: [0xd0621c, 0xe87a24, 0xff962e, 0xffb648],
-};
-
 /** King Black Rock: black plate chased with gold, a blood-dark mantle, a beard as black as his name. */
 export const PAL_BLACK_ROCK = {
   ...PAL_DARK_DWARF,

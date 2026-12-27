@@ -987,8 +987,8 @@ export const MONSTERS = [
   },
   {
     id: 'slagmaster', name: 'Gorrim, the Slagmaster', level: 115, temper: 'Furious', style: 'Melee', habitat: 'The Underforge, the last hall before the throne of the Blackrock Delve',
-    desc: 'The master of the King\'s forges, half as big again as his smiths: an iron mask, a beard bound in hot rings, a spiked pauldron and an axe with two heads, both glowing. Gorrim stands among the anvils of the Underforge with his garrison, and the last iron gate stays down while any of them stand.',
-    lore: 'Gorrim made the three gates of the Delve and the hammer the King carries. He is said to have quenched the hammer in the Slag Pit and to have gone in after it when it slipped. The mask is what he made afterwards.',
+    desc: 'The master of the King\'s forges, half as big again as his smiths: a horned iron mask with fire behind the slit, three red braids bound in hot rings, a right arm cast in iron, a crucible of live slag on his back and an axe with two heads, both glowing. He brings it down with both hands or throws it across him at the end of the iron arm, and the slag leaps out of the pot behind him. Gorrim stands among the anvils of the Underforge with his garrison, and the last iron gate stays down while any of them stand.',
+    lore: 'Gorrim made the three gates of the Delve and the hammer the King carries. He is said to have quenched the hammer in the Slag Pit and to have gone in after it when it slipped. The mask and the arm are what he made afterwards.',
   },
   {
     id: 'blackrockking', name: 'Black Rock, the Dark Dwarf King', level: 180, temper: 'Implacable', style: 'Breaker', habitat: 'The Black Throne, at the far end of the Blackrock Delve under Mount Durnhal',

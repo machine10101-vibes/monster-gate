@@ -52,6 +52,7 @@ const WALKERS = [
   ['darkprince', 1.2, 3.4, 0.1, ['wander']],
   ['darkdwarfaxe', 0.95, 3.2, 0.1, ['wander', 'dash']],
   ['darkdwarfbolt', 0.95, 3.0, 0.1, ['wander']],
+  ['slagmaster', 0.95, 3.1, 0.1, ['wander']],
   ['holythroneguard', 1, 3.3, 0.1, ['wander']],
   ['holylightbearer', 1, 3.0, 0.1, ['wander']],
   ['dawnmarshal', 1, 3.3, 0.1, ['wander']],
