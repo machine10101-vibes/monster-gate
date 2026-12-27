@@ -376,4 +376,13 @@ after pictures sent to the owner. They go live once all ten are done.
 
 ## Release
 
-Not released yet.
+- Approval: the owner's standing word for this list, "merge and publish after every 10".
+- On the branch with main merged in, at `6c9f06b6`: the whole suite 4,361 pass, 0 fail; `npm run build` and `node server/scripts/smoke.mjs` ok.
+- PR #963: `test-and-build` and `verify` passed (Supabase Preview skipped, no migration). Squash-merged as `9dcbd6b9`, 2026-12-27 01:26 UTC.
+- Site: "Build and publish GitHub Pages" succeeded at 01:27 UTC. "World 1 production verification" succeeded at 01:43 UTC.
+- World 1: deployed on Render because `src/data` changed (`dep-dco6jnt6e07s739r94v0`, asked for at 01:29 UTC); live by 01:32 UTC, `/healthz` ok
+  with build `9dcbd6b9bc12`.
+- No migration and no edge function in this release.
+- The owner's checklist: all ten marked done, with their new pictures.
+- Left alone: PR #761 (Grandiose's grotto) and PR #862 (Blacktide Cove and its crew) are other people's work, still open, and overlap with
+  monsters rebuilt in this list.
