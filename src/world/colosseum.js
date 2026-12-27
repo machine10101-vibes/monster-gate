@@ -1,4 +1,5 @@
 import { VALE_QUARTERMASTERS } from '../data/valeGoods.js';
+import { keepPainted } from '../engine/graphicsLoss.js';
 import * as THREE from 'three';
 import { ARENA_CENTRE, ARENAS, arenaBlocked, arenaById, arenaInside, arenaResolve, obstacleDistance } from '../data/arenas.js';
 import { FIELD, FIELD_CENTRE, FIELD_SPAN } from '../data/battlefield.js';
@@ -38,7 +39,7 @@ function paintBoard() {
   ctx.fillText('GLASSFALL VALE', 512, 384);
   ctx.font = 'bold 38px Georgia';
   ctx.fillText('5v5   ·   10v10', 512, 444);
-  const texture = new THREE.CanvasTexture(canvas);
+  const texture = keepPainted(new THREE.CanvasTexture(canvas));
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
   return texture;

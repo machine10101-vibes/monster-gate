@@ -1,0 +1,22 @@
+== 1. Party through a dropped connection
+bea accepts: "[\"Ann:true\",\"Bea:true\"]"
+ann sees, while bea is away: "{\"leader\":\"u_1111\",\"members\":[\"Ann:true\",\"Bea:false\"]}"
+server timeline (ms): "[[51,\"Ann parties=1 beaAway=true\"],[13138,\"Ann+Bea parties=1 beaAway=false\"]]"
+ann after: "{\"leader\":\"u_1111\",\"members\":[\"Ann:true\",\"Bea:true\"]}"
+bea after: "{\"status\":\"online\",\"leader\":\"u_1111\",\"members\":[\"Ann:true\",\"Bea:true\"]}"
+== 2. Party after World 1 forgets it (what a restart does), both reconnect
+server forgets: "{\"partiesOnServer\":0}"
+server after both are back: "{\"players\":\"Ann+Bea\",\"parties\":1}"
+ann: "{\"leader\":\"u_1111\",\"id\":\"pty_3\",\"members\":[\"Ann:true\",\"Bea:true\"]}"
+bea: "{\"leader\":\"u_1111\",\"id\":\"pty_3\",\"members\":[\"Ann:true\",\"Bea:true\"]}"
+== 3. Graphics lost and given back (the browser's graphics process is killed)
+map picture kept whole on ann: "{\"base\":true,\"whole\":false,\"casDone\":false}"
+ann before: {"lost": false, "slots": "188,0,0,0,0,0,128,0,0,132,0,0,0,0", "portraits": "5697,5052", "skills": "64,0,90,0,0,64,90,0,0,0", "minimapHud": "22496", "minimapSrcAtHunter": 4096, "tiles": "68:68", "worldTextures": "1024x512:262144 540x1080:198734", "losses": 0} | repaint null
+bea before: {"lost": false, "slots": "202,0,0,0,0,0,128,0,0,132,0,0,0,0", "portraits": "5052,5697", "skills": "0,0,0,0,0,0,0,0,0,0", "minimapHud": "22496", "minimapSrcAtHunter": 4096, "tiles": "68:68", "worldTextures": "1024x512:262144 540x1080:198734", "losses": 0} | repaint null
+1 s after: main view lost on ann = "true"
+ann after:  {"lost": false, "slots": "188,0,0,0,0,0,128,0,0,132,0,0,0,0", "portraits": "5697,5052", "skills": "64,0,90,0,0,64,90,0,0,0", "minimapHud": "22496", "minimapSrcAtHunter": 4096, "tiles": "68:68", "worldTextures": "1024x512:262144 540x1080:198734", "losses": 1} | repaint {"why": "thumbs", "kept": 5, "hotbar": 14, "hud": 2, "maps": true, "panel": "", "hotbarMs": 1298, "hudMs": 3110, "mapsMs": 120, "repaintMs": 4531}
+bea after:  {"lost": false, "slots": "202,0,0,0,0,0,128,0,0,132,0,0,0,0", "portraits": "5052,5697", "skills": "0,0,0,0,0,0,0,0,0,0", "minimapHud": "22496", "minimapSrcAtHunter": 4096, "tiles": "68:68", "worldTextures": "1024x512:262144 540x1080:198734", "losses": 1} | repaint {"why": "thumbs-late", "kept": 5, "hotbar": 14, "hud": 2, "maps": true, "panel": "", "hotbarMs": 1146, "hudMs": 426, "mapsMs": 216, "repaintMs": 1788}
+passes: ann "4" bea "4"
+report lines in World 1's log:
+[client-error] {"note":"gl-lost","n":1,"up":433,"hidden":false,"geo":861,"tex":14,"calls":1199,"tris":11672672,"restored":true,"ms":1513,"why":"thumbs","kept":5,"hotbar":14,"hud":2,"maps":true,"panel":"","hotbarMs":1298,"hudMs":3110,"mapsMs":120,"repaintMs":4531,"realm":"over","zone":"Oakhollow","size":"480x270","dpr":1,"mem":16,"heap":2661,"gpu":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)","keptCanvases":5,"build":"dev",
+party still: "[\"Ann:true\",\"Bea:true\"]"

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { graphicsRestored, onGraphicsRestored, watchCanvas } from '../engine/graphicsLoss.js';
 import { PATTERNS, WEAVER, WOVEN_SETS, isLoomwork, isWovenGear, wovenOf } from '../data/weaving.js';
 import { LEATHER_SETS, TANNER, isLeatherGear, isLeatherwork } from '../data/leather.js';
 import { STALKERS, stalkerBlurb } from '../data/rogueSets.js';
@@ -381,11 +382,7 @@ function disposeSubject(s) {
 
 class Stage {
   constructor() {
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.AgXToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
-    this.renderer.setClearColor(0x000000, 0);
+    this.makeRenderer();
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(28, 1, 0.05, 200);
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x8a96ad, 1.25));
@@ -397,9 +394,77 @@ class Stage {
     this.cache = new Map();
     this.queue = [];
     this.pumping = false;
+    // When the browser loses its graphics, every picture kept here is wiped (engine/graphicsLoss.js): forget them
+    // before anything is painted from them again.
+    onGraphicsRestored(() => this.cache.clear(), 0);
+  }
+
+  /**
+   * The renderer the pictures are drawn with. A browser that has lost this renderer's graphics and given them back
+   * can go on handing out blank copies of its canvas, though the picture is drawn on it (Chromium, after its
+   * graphics process restarts: drawImage, toDataURL and createImageBitmap all come back empty, readPixels does
+   * not). So a renderer that has lost its graphics is spent, and a new one is made for the next picture (draw).
+   */
+  makeRenderer() {
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.AgXToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.setClearColor(0x000000, 0);
+    renderer.domElement.addEventListener('webglcontextlost', () => {
+      if (this.renderer !== renderer) return;
+      this.spent = true;
+      this.lostAt = performance.now();
+    });
+    // Its graphics coming back is when the game paints its pictures again.
+    watchCanvas(renderer.domElement, 'thumbs');
+    this.renderer = renderer;
+    this.spent = false;
+    return renderer;
+  }
+
+  /** Swap a spent renderer for a new one, once its graphics are back (or have stayed away too long to wait for). */
+  renew() {
+    const now = performance.now();
+    if (this.lost() && now - this.lostAt < 3000) return;
+    // Where the browser will not give a new one either, do not ask at every picture.
+    if (now - (this.renewAt || -1e9) < 1000) return;
+    this.renewAt = now;
+    const old = this.renderer;
+    this.makeRenderer();
+    try {
+      old.dispose();
+      old.forceContextLoss();
+    } catch {
+      /* it is gone already */
+    }
+  }
+
+  /**
+   * A picture was drawn without graphics, so it is blank. The browser saying the graphics are back has everything
+   * painted again; where it never says so, ask anyway, a few times, by when renew() gives up waiting and makes a
+   * new renderer.
+   */
+  askAgain() {
+    if (this.asking || (this.asked || 0) >= 5) return;
+    this.asked = (this.asked || 0) + 1;
+    this.asking = setTimeout(() => {
+      this.asking = 0;
+      graphicsRestored('thumbs-late');
+    }, 3500);
+  }
+
+  /** This renderer has no graphics just now: whatever it draws is blank, and must not be kept as a picture. */
+  lost() {
+    try {
+      return !!this.renderer.getContext()?.isContextLost?.();
+    } catch {
+      return false;
+    }
   }
 
   draw(subject, yaw, ctx, w, h) {
+    if (this.spent) this.renew();
     const r = this.renderer;
     if (r.domElement.width !== w || r.domElement.height !== h) r.setSize(w, h, false);
     const cam = this.camera;
@@ -417,6 +482,8 @@ class Stage {
     this.scene.remove(subject.spin);
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.drawImage(r.domElement, 0, 0, ctx.canvas.width, ctx.canvas.height);
+    if (this.lost()) this.askAgain();
+    else this.asked = 0;
   }
 
   thumb(spec, silhouette, px = 192) {
@@ -442,7 +509,7 @@ class Stage {
       src.height = 192;
       this.draw(subject, subject.yaw, src.getContext('2d'), 192, 192);
       disposeSubject(subject);
-      this.cache.set(key, src);
+      if (!this.lost()) this.cache.set(key, src);
     }
     const cv = document.createElement('canvas');
     cv.width = px;
@@ -471,7 +538,7 @@ class Stage {
         tmp.height = 192;
         this.draw(subject, subject.yaw, tmp.getContext('2d'), 192, 192);
         disposeSubject(subject);
-        this.cache.set(job.key, tmp);
+        if (!this.lost()) this.cache.set(job.key, tmp);
         src = tmp;
       }
       if (job.ctx) {

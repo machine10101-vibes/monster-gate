@@ -965,7 +965,8 @@ export class World {
       // Tell the older socket why it is being closed, so it waits for the hunter instead of reconnecting and
       // kicking this one in turn (two tabs or devices on one account used to bounce each other forever).
       send(existing.ws, errorFrame('replaced', 'Your hunter signed in from another tab or device.'));
-      await this.drop(existing, true);
+      // The same hunter is about to stand here again on the new connection, so their party seat is kept.
+      await this.drop(existing, true, true);
     }
 
     const queued = this.joinQueue.entry(ident.userId);
@@ -1179,7 +1180,7 @@ export class World {
       });
     }
     this.dirty.add(session.id);
-    await this.social.onJoin(session);
+    await this.social.onJoin(session, { claim: hello.party });
     if (!session.gone && !ident.guest) this.finder.resume(session);
   }
 
@@ -2358,7 +2359,11 @@ export class World {
     await this.persist?.flushAll?.();
   }
 
-  drop(session, closeSocket = false) {
+  /**
+   * Take a hunter out of the world. `keepSeat`: they may be back in a moment (a dropped connection, or the same
+   * account signing in again), so their party keeps their seat; false when they left or were sent away for idling.
+   */
+  drop(session, closeSocket = false, keepSeat = !closeSocket) {
     if (session.gone) return;
     this.conns.remove(session);
     if (session.queued) {
@@ -2380,7 +2385,7 @@ export class World {
       this.players.delete(session.id);
       if (this.byUser.get(session.userId) === session) this.byUser.delete(session.userId);
       this.dirty.delete(session.id);
-      this.social.onLeave(session);
+      this.social.onLeave(session, { keepSeat });
       this.pvp?.disconnect?.(session);
       for (const monster of this.monsters) if (monster.controllerId === session.id) monster.controllerId = null;
       if (session.riftRunId && session.riftReturnPose) {
@@ -3187,7 +3192,8 @@ export class World {
     this.joinQueue.expire(t);
     for (const p of [...this.players.values()]) {
       if (t - p.last > IDLE_MS) {
-        this.drop(p, true);
+        // A connection that went silent (a phone asleep, a lost network), not a hunter who chose to go.
+        this.drop(p, true, true);
         continue;
       }
       const idle = this.joinQueue.idleAction(p, t);
@@ -3221,7 +3227,8 @@ export class World {
     }
     for (const [token, at] of this.replaced) if (t - at > REPLACED_MS) this.replaced.delete(token);
 
-    this.social.parties.expire();
+    if (this.social.tick) this.social.tick();
+    else this.social.parties.expire();
     this.combatLoot.tick().catch((err) => console.warn('combatLoot.tick', err?.message || err));
     this.runs.tick(t);
     this.tickUncontrolledMonsters(t);
