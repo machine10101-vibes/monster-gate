@@ -30,7 +30,7 @@ export function normalizeGroups(raw) {
 const quicker = (a, b) => (a && b ? Math.min(a, b) : a || b);
 /**
  * The record after one more instance. `ms` null: cleared, but the time does not count (they came late, or others did the
- * work). Returns { groups, mark: what the hunter is told of it: { n, was, first, best } }.
+ * work). Returns { groups, mark: what the hunter is told of it: { n, was, ms, first, best } }.
  */
 export function groupsAfter(raw, id, { ms = null, fair = false } = {}) {
   const groups = normalizeGroups(raw);
@@ -38,7 +38,7 @@ export function groupsAfter(raw, id, { ms = null, fair = false } = {}) {
   const time = ms ? whole(ms, LONGEST) : 0;
   groups.dens[id] = [Math.min(MOST, n + 1), quicker(best, time), quicker(ranked, fair ? time : 0)];
   groups.n = Math.min(MOST, groups.n + 1);
-  return { groups, mark: { n: n + 1, was: best, first: !n, best: !!time && !!best && time < best } };
+  return { groups, mark: { n: n + 1, was: best, ms: time, first: !n, best: !!time && !!best && time < best } };
 }
 
 /** How many different instances a hunter has cleared. */

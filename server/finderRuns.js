@@ -301,7 +301,11 @@ export function createFinderRuns(hooks) {
     const behind = run.people.map((p) => live(p.id)).filter((s) => s && !going.includes(s));
     // The old group is over first: whoever stays behind must hear nothing more of it.
     end(run, true);
-    for (const s of behind) send(s, 'finder_run', { over: true, run_id: run.id, notice: `Your group went on to ${spot.name}.` });
+    for (const s of behind) {
+      send(s, 'finder_run', { over: true, run_id: run.id, notice: `Your group went on to ${spot.name}.` });
+      // Out of the party the finder made for them, too: or they could not queue without the others.
+      if (made) hooks.leaveParty(s);
+    }
     const next = begin({ instance, sessions: going, roles, champions: company, partyId, made, fill, wanted });
     const group = [...going.map((s) => ({ id: s.id, name: s.name, role: roles[s.id], cls: s.classId || null })), ...company.map((c) => ({ name: c.name, role: c.role, cls: c.cls, champion: true }))];
     for (const s of going) send(s, 'finder_enter', { instance, name: spot.name, role: roles[s.id], x: spot.x, z: spot.z, there: inside(next, s), group: group.map(({ id, ...o }) => ({ ...o, you: id === s.id })) });

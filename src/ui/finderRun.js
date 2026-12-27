@@ -3,13 +3,14 @@
  * the frame under their own health with the instance, the boss and everybody in the group; the way back in when they are
  * outside; and what everybody did once the boss has fallen.
  */
-import { FINDER_ROLES, FINDER_ROLE_LABEL, finderInstance, finderLevel } from '../data/groupFinder.js';
+import { FINDER_ROLES, FINDER_ROLE_LABEL, FINDER_SIZE, finderInstance, finderLevel, votesOut } from '../data/groupFinder.js';
 import { monsterById } from '../data/catalog.js';
 import { button, icon, plural } from './finderBits.js';
 import { className, clock, el, esc, mmss, num, put, text } from './coliseumBits.js';
 import { paintHunterPortrait, paintMonsterPortrait } from './hunterPortrait.js';
 
-const bossName = (type) => monsterById(type)?.name || 'The boss';
+/** What a boss is called in a line that has little room: the name without the title after it. */
+const bossName = (type) => (monsterById(type)?.name || 'The boss').split(',')[0];
 const share = (n, of) => Math.max(0, Math.min(1, n / (of || 1)));
 
 /** What stands under somebody's health: only what the group needs to know. */
@@ -17,6 +18,7 @@ export function memberLine(m) {
   if (m.away) return 'Lost connection';
   if (m.hp <= 0) return m.up_in ? `Down, back in ${m.up_in} s` : 'Down';
   if (!m.here) return 'Not in the instance';
+  if (m.idle) return 'Standing idle';
   return `${FINDER_ROLE_LABEL[m.role]} · ${m.champion ? 'champion' : `level ${m.level}`}`;
 }
 /** How far the group has come. */
@@ -36,6 +38,49 @@ export function sheetRows(sheet) {
   const best = { dealt: most(sheet, 'dealt'), mended: most(sheet, 'mended'), taken: most(sheet, 'taken') };
   const cell = (s, of) => `<td class="${best[of] === s ? 'best' : ''}">${num(s[of])}</td>`;
   return `<thead><tr><th></th><th>Damage</th><th>Healing</th><th>Taken</th><th>Falls</th></tr></thead><tbody>${sheet.map((s) => `<tr class="${s.you ? 'you' : ''}"><th scope="row">${icon(s.role)}<span><b>${s.you ? 'You' : esc(s.name)}</b><small>${s.champion ? 'Champion' : className(s.cls)}</small></span><i class="gf-dealt" style="--w:${(share(s.dealt, top) * 100).toFixed(1)}%"></i></th>${cell(s, 'dealt')}${cell(s, 'mended')}${cell(s, 'taken')}<td>${s.falls || '–'}</td></tr>`).join('')}</tbody>`;
+}
+
+/** What the hunter is told of their own record, or of why there is none this time. */
+export function markLine(mark, took) {
+  if (!mark) return '';
+  if (!mark.ms) return 'Cleared, without a time: you joined late, or others wore the boss down.';
+  if (mark.first) return 'Your first time through. That is the time to beat.';
+  if (mark.best) return `Your best yet, ${mmss(Math.max(1000, mark.was - took))} quicker than before.`;
+  return `Cleared ${plural(mark.n, 'time')}. Your best is ${mmss(mark.was)}.`;
+}
+/** Where the group could go next, one press for each. Returns { root, paint(run, t) }: hidden while there is nowhere to go. */
+function onwardRow(finder) {
+  const root = el('gf-onward', '<h4 data-head></h4><div class="gf-next"></div>');
+  let shown = '';
+  return {
+    root,
+    paint(run, t) {
+      const { onward } = run || {};
+      root.hidden = !run?.done || !onward;
+      if (root.hidden) return;
+      const hunters = run.members.filter((m) => !m.champion).length;
+      const left = Math.max(0, Math.ceil((run.onwardAt - t) / 1000));
+      text(root.querySelector('[data-head]'), run.onwardAt ? `${onward.you ? 'Waiting for the others' : 'Your group is choosing'} · leaves in ${left} s` : hunters > 1 ? 'Go on together: where to?' : 'Go on with your champions');
+      const key = `${run.run_id}${onward.options}`;
+      const row = root.querySelector('.gf-next');
+      if (shown !== key) {
+        shown = key;
+        row.replaceChildren(...onward.options.map((id) => {
+          const place = finderInstance(id);
+          const b = button('gf-on', `<i class="gf-face"></i><span><b>${esc(place.name)}</b><small></small></span>`, () => finder.goOn(id));
+          b.dataset.id = id;
+          paintMonsterPortrait(b.querySelector('.gf-face'), place.boss);
+          return b;
+        }));
+      }
+      for (const b of row.children) {
+        const names = onward.votes[b.dataset.id] || [];
+        b.classList.toggle('on', onward.you === b.dataset.id);
+        b.setAttribute('aria-pressed', String(onward.you === b.dataset.id));
+        text(b.querySelector('small'), names.length ? names.join(', ') : `Level ${finderLevel(b.dataset.id)}+`);
+      }
+    },
+  };
 }
 
 /** A row of the frame for each of the group, kept from one frame to the next so that a tap is never lost under the finger. */
@@ -109,8 +154,26 @@ export function runPanel(finder) {
   const acts = el('gf-acts');
   const back = button('mg-btn', 'Return to your group', () => finder.goBack());
   const leave = button('mg-btn quiet', 'Leave the group', () => finder.leaveRun());
-  acts.append(back, leave);
-  root.append(orders.row, acts);
+  const call = button('mg-btn', 'Call champions', () => finder.callChampions());
+  acts.append(back, call, leave);
+  const onward = onwardRow(finder);
+  root.append(onward.root, orders.row, acts);
+  // Asked twice, like leaving: the second press within three seconds is the vote.
+  let sure = null;
+  root.querySelector('.gf-slots').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-out]');
+    if (!b) return;
+    if (sure?.id === b.dataset.out && clock() < sure.until) { finder.sendOut(sure.id); sure = null; } else sure = { id: b.dataset.out, until: clock() + 3000 };
+    finder.changed();
+  });
+  /** The way to do without a hunter who is no help, where the group may. */
+  const outButton = (run, m) => {
+    if (!finder.keeps || run.done || m.you || m.champion) return '';
+    const need = votesOut(run.members.filter((o) => !o.champion).length - 1, m.away || !m.here || m.idle);
+    if (!need) return '';
+    if (m.out_you) return `<small class="gf-voted">${m.out} of ${need} votes</small>`;
+    return `<button type="button" class="gf-link" data-out="${esc(m.id)}">${sure?.id === m.id && clock() < sure.until ? 'Tap again' : m.out ? `Vote out (${m.out} of ${need})` : need > 1 ? 'Vote out' : 'Send out'}</button>`;
+  };
   return {
     root,
     paint(run, t) {
@@ -120,10 +183,12 @@ export function runPanel(finder) {
       text(root.querySelector('[data-kind]'), run.done ? 'Your group is done here' : `Your group · ${mmss(t - run.startedAt)}`);
       text(root.querySelector('[data-name]'), place.name);
       text(root.querySelector('[data-goal]'), `${goalLine(run, t)}${run.done ? ` in ${mmss(run.took)}` : ''} · ${run.felled} felled`);
-      put(root.querySelector('.gf-slots'), run.members.map((m) => `<div class="gf-slot${m.you ? ' you' : ''}${m.hp > 0 && !m.away ? ' ready' : ''}">${icon(m.role)}<b>${m.you ? 'You' : esc(m.name)}</b><small>${esc(memberLine(m))}</small></div>`).join(''));
-      text(root.querySelector('[data-note]'), run.done ? 'Choose where to go next below, or stay and loot.' : run.open ? 'Hunters who queue for this instance can take a champion\'s place.' : '');
+      put(root.querySelector('.gf-slots'), run.members.map((m) => `<div class="gf-slot${m.you ? ' you' : ''}${m.hp > 0 && !m.away ? ' ready' : ''}">${icon(m.role)}<b>${m.you ? 'You' : esc(m.name)}</b><small>${esc(memberLine(m))}</small>${outButton(run, m)}</div>`).join(''));
+      text(root.querySelector('[data-note]'), run.done ? (run.onward ? 'Stay and loot first if you like: your group waits for you to choose.' : 'Choose where to go next below, or stay and loot.') : run.open ? 'Hunters who queue for this instance can take a champion\'s place.' : '');
       orders.paint(run);
+      onward.paint(run, t);
       back.hidden = !!me?.here || run.done;
+      call.hidden = !finder.keeps || run.done || run.members.length >= FINDER_SIZE;
     },
   };
 }
@@ -163,10 +228,12 @@ export function mountRun(finder, over) {
   back.append(button('mg-btn', 'Return', () => finder.goBack()), button('mg-btn quiet', 'Leave group', () => finder.leaveRun()));
 
   /* the report */
-  const report = el('gf-report', '<div class="gf-report-head"><i class="gf-face big"></i><div><small>Instance cleared</small><h2></h2><p data-line></p></div></div><div class="gf-sheet"><table></table></div><p data-loot></p><p data-lead></p><div class="gf-acts"></div>');
+  const report = el('gf-report', '<div class="gf-report-head"><i class="gf-face big"></i><div><small>Instance cleared</small><h2></h2><p data-line></p><p class="gf-best" data-mark></p></div></div><div class="gf-sheet"><table></table></div><p data-loot></p><p data-lead></p><div class="gf-acts"></div>');
   report.setAttribute('role', 'dialog');
   report.setAttribute('aria-label', 'What your group did');
   const next = button('mg-btn', 'Find the next group', () => { if (finder.queue()) finder.read(); });
+  const onward = onwardRow(finder);
+  report.querySelector('.gf-acts').before(onward.root);
   report.querySelector('.gf-acts').append(next, button('mg-btn quiet', 'Close', () => finder.read()));
   over.append(back, report);
 
@@ -183,7 +250,8 @@ export function mountRun(finder, over) {
         text(frame.querySelector('[data-name]'), place.name);
         text(frame.querySelector('[data-time]'), mmss(run.done ? run.took : t - run.startedAt));
         text(frame.querySelector('[data-goal]'), goalLine(run, t));
-        text(frame.querySelector('[data-left]'), run.done ? '' : `${plural(run.left, 'foe')} left`);
+        frame.querySelector('[data-left]').title = run.ward ? 'The next ward opens when those who guard it have fallen' : '';
+        text(frame.querySelector('[data-left]'), run.done ? '' : run.ward ? `Ward: ${run.ward} left` : `${plural(run.left, 'foe')} left`);
         const fight = !!run.boss?.fighting;
         frame.querySelector('.gf-boss').classList.toggle('fight', fight);
         const bar = run.goal.need > 1 ? share(run.goal.done, run.goal.need) : run.boss ? share(run.boss.hp, run.boss.max_hp) : 0;
@@ -216,9 +284,15 @@ export function mountRun(finder, over) {
           report.querySelector('table').innerHTML = sheetRows([...done.sheet].sort((a, b) => FINDER_ROLES.indexOf(a.role) - FINDER_ROLES.indexOf(b.role)));
           text(report.querySelector('[data-loot]'), 'Loot what you felled before you go: your group stays together for five minutes.');
         }
+        const { mark } = done;
+        text(report.querySelector('[data-mark]'), markLine(mark, done.took));
+        report.querySelector('[data-mark]').classList.toggle('new', !!mark?.best || !!(mark?.first && mark.ms));
+        onward.paint(run, t);
+        // Where the group can go on as it is, that comes first, and finding another is the quiet way.
+        next.classList.toggle('quiet', !onward.root.hidden);
         next.hidden = finder.follows;
         const leader = finder.follows && finder.party.members.find((m) => m.id === finder.party.leader);
-        text(report.querySelector('[data-lead]'), leader ? `${leader.name} leads your party and queues it for the next one.` : '');
+        text(report.querySelector('[data-lead]'), leader && onward.root.hidden ? `${leader.name} leads your party and queues it for the next one.` : '');
       }
     },
   };

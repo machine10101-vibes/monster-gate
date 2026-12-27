@@ -29,9 +29,9 @@ async function fell(w, run, by, { share = 1 } = {}) {
 
 test('a record: how often and how quickly, and only what is one', () => {
   let { groups, mark } = groupsAfter(null, 'budge', { ms: 90_000, fair: true });
-  assert.deepEqual([groups, mark], [{ n: 1, dens: { budge: [1, 90_000, 90_000] } }, { n: 1, was: 0, first: true, best: false }]);
+  assert.deepEqual([groups, mark], [{ n: 1, dens: { budge: [1, 90_000, 90_000] } }, { n: 1, was: 0, ms: 90_000, first: true, best: false }]);
   ({ groups, mark } = groupsAfter(groups, 'budge', { ms: 60_000, fair: false }));
-  assert.deepEqual([groups.dens.budge, mark], [[2, 60_000, 90_000], { n: 2, was: 90_000, first: false, best: true }], 'too high for the standings: their own best all the same');
+  assert.deepEqual([groups.dens.budge, mark], [[2, 60_000, 90_000], { n: 2, was: 90_000, ms: 60_000, first: false, best: true }], 'too high for the standings: their own best all the same');
   ({ groups, mark } = groupsAfter(groups, 'budge'));
   assert.deepEqual([groups.dens.budge, mark.best], [[3, 60_000, 90_000], false], 'cleared, without a time');
   ({ groups } = groupsAfter(groups, 'sewers', { ms: 50_000, fair: true }));
@@ -133,6 +133,9 @@ test('who has not answered is left behind after a while, and told', async () => 
     assert.ok(bea.notices.some((n) => /went on to/.test(n)));
     const next = srv.world.runs.runOf(ann.id);
     assert.deepEqual([next.people.length, next.champions.length, srv.world.runs.runOf(bea.id)], [1, 3, null], 'a champion for the place Bea had');
+    await until(() => !(bea.party?.members.length > 1));
+    w.queue(bea, ['dps']);
+    await until(() => bea.state.status === 'queued');
   } finally { await srv.close(); }
 });
 
