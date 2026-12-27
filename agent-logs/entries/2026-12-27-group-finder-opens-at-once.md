@@ -29,7 +29,7 @@ Nothing is written or read differently. No migration.
 ## Checks
 
 - Real browser on a local World 1: the times above, all 29 pictures shown, no page errors.
-- `npm test`, with #994 merged in: 4,845 of 4,846; the one is told of below. After its fix that test and the faces' own passed; the whole suite is under way again, result to follow.
+- `npm test`, with #994 merged in: 4,845 of 4,846; the one is told of below. After its fix, on the finished code: 4,846 of 4,846.
 - `npm run build`, `node server/scripts/smoke.mjs` and the browser smoke of the core loop: passed.
 - #994 remade ten monsters while this was under way: the script made those ten pictures anew and no other.
 - Not checked: the time on the owner's own device.
