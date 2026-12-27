@@ -510,7 +510,7 @@ function plotLand({ cellOpen, open, lava, shore, H, lamps }) {
       const bed = Math.floor(land.H[j] / 1.5 + vnoise(x * 0.09, z * 0.09, 76) * 2.6);
       const base = mix3(BEDS[((bed % 8) + 8) % 8], BEDS[(((bed + 1) % 8) + 8) % 8], vnoise(x * 0.3, z * 0.3, 81));
       const k = (0.8 + n * 0.14) * (1 + clamp01((land.H[j] - 9) / 16) * 0.3);
-      paintStone(land, j, bed % 3 === 0 ? TILE.STONE : bed % 3 === 1 ? TILE.DARK_STONE : TILE.GRAVEL, base.map((c) => c * k), shed, 1.25);
+      paintStone(land, j, TILE.DARK_STONE, base.map((c) => c * k), shed, 1.25);
       continue;
     }
     land.open[j] = 1;
@@ -521,20 +521,15 @@ function plotLand({ cellOpen, open, lava, shore, H, lamps }) {
     }
     const patch = vnoise(x * 0.16, z * 0.16, 11) * 0.7 + vnoise(x * 0.45, z * 0.45, 12) * 0.3;
     const foot = !cellOpen(x - 1, z) || !cellOpen(x + 1, z) || !cellOpen(x, z - 1) || !cellOpen(x, z + 1);
-    let tile = TILE.DARK_STONE;
+    // One crust all over, with no joints of its own: the skin over it (buildSkin) draws where it split. Ash lies in its hollows, cinders on its swells.
     let base = mix3(C.floor, C.pale, clamp01(patch * 1.5 - 0.35));
-    if (patch < 0.34) {
-      tile = TILE.ASH;
-      base = mix3(base, C.ash, 0.6);
-    } else if (patch > 0.64) {
-      tile = TILE.GRAVEL;
-      base = mix3(base, C.cinder, 0.7);
-    }
+    base = mix3(base, C.ash, 0.6 * clamp01((0.4 - patch) * 6));
+    base = mix3(base, C.cinder, 0.6 * clamp01((patch - 0.56) * 6));
     base = mix3(base, C.trod, 0.6 * Math.max(0, 1 - wayDist(V.path, x + 0.5, z + 0.5) / 3));
     base = mix3(base, C.nest, 0.7 * clamp01(1.4 - Math.hypot(x + 0.5 - NEST.x, z + 0.5 - NEST.z) / 6));
     if (foot) base = mix3(base, C.coal, 0.5);
     base = mix3(base, C.burnt, warm * 0.75);
-    paintStone(land, j, tile, base.map((c) => c * (0.86 + n * 0.12)), shed, 1.25);
+    paintStone(land, j, TILE.ASH, base.map((c) => c * (0.88 + n * 0.08)), shed, 1.25);
   }
   land.at = (x, z) => (x < -SIDE || z < -NORTH || x >= W + SIDE || z >= D ? null : land.H[(z + NORTH) * LW + x + SIDE]);
   land.heat = (x, z) => {
@@ -588,14 +583,15 @@ function buildSkin(land, time) {
       // Beds of scoria and ash, wavering, a dark joint under each and a pale lip over it.
       float y = p.y + vn(vec2(p.x * 0.16, 3.0)) * 2.4 + vn(vec2(p.x * 0.9, 8.0)) * 0.36;
       float bed = floor(y / 0.86); float up = fract(y / 0.86);
-      dark = 0.34 * h21(vec2(bed, 5.0)) + 0.42 * step(up, 0.14 + 0.14 * h21(vec2(bed, 2.0)));
-      col += vec3(0.09, 0.045, 0.03) * step(0.86, up) * step(0.4, vn(vec2(p.x * 0.9, bed + 20.0)));
+      float deep = 0.05 + 0.13 * h21(vec2(bed, 2.0)) * vn(vec2(p.x * 0.7, bed + 9.0));
+      dark = 0.3 * h21(vec2(bed, 5.0)) + 0.34 * smoothstep(deep + 0.05, deep - 0.02, up) + 0.16 * smoothstep(0.55, 0.0, up);
+      col += vec3(0.09, 0.045, 0.03) * smoothstep(0.8, 0.95, up) * smoothstep(0.3, 0.6, vn(vec2(p.x * 0.9, bed + 20.0)));
       // Where the rock cooled slowly it stands in columns.
       float stand = smoothstep(0.52, 0.6, vn(vec2(p.x * 0.11, 41.0)));
-      float w = 0.8; float id = floor(p.x / w); float u = fract(p.x / w); float tone = h21(vec2(id, 3.0));
-      dark = mix(dark, max(0.36 * tone + 0.52 * step(min(u, 1.0 - u), 0.08), 0.55 * step(fract((p.y + tone * 3.0) / (1.3 + tone)), 0.09)), stand);
+      float w = 0.8; float px = p.x + (vn(vec2(p.x * 0.7, p.y * 0.45)) - 0.5) * 0.7; float id = floor(px / w); float u = fract(px / w); float tone = h21(vec2(id, 3.0));
+      dark = mix(dark, max(0.3 * tone + 0.42 * smoothstep(0.09, 0.02, min(u, 1.0 - u)), 0.24 * smoothstep(0.07, 0.0, fract((p.y + tone * 3.0) / (1.3 + tone) + vn(p * 1.7) * 0.06))), stand);
       // Bubbles in the scoria.
-      dark = max(dark, 0.5 * step(0.8, vn(p * 3.1)) * (1.0 - stand));
+      dark = max(dark, 0.4 * smoothstep(0.78, 0.86, vn(p * 3.1)) * (1.0 - stand));
       // Fire in the joints low down, and threads of it running down out of the crater wall.
       float foot = smoothstep(1.6, 0.0, p.y - 1.6) * step(0.56, vn(vec2(p.x * 0.8, 2.0)) + vn(p * 2.6) * 0.2);
       float bend = p.x + (vn(vec2(p.y * 0.7, floor(p.x / 2.6))) - 0.5) * 1.1;
@@ -615,13 +611,18 @@ function buildSkin(land, time) {
       col += vec3(0.07, 0.05, 0.045) * roped * smoothstep(0.32, 0.1, fold);
       dark = max(dark, 0.2 * a.y);
       // Glowing fissures: between the tongues, and in a finer net where the ground is hot.
-      float seam = smoothstep(0.075, 0.0, a.x);
+      float alive = smoothstep(0.44, 0.7, vn(vW.xz * 0.08 + 21.0) * 0.72 + heat * 0.5);
+      float seamHot = max(alive, heat);
+      float seam = smoothstep(0.055, 0.0, a.x);
       vec2 b = plates(q * 0.9 + 13.0);
       float fine = smoothstep(0.13, 0.0, b.x) * smoothstep(0.25, 0.75, heat + (vn(p * 0.5) - 0.5) * 0.5);
-      dark = max(dark, max(0.62 * step(a.x, 0.06), 0.5 * step(b.x, 0.09) * step(0.2, heat)));
-      float alive = smoothstep(0.44, 0.7, vn(vW.xz * 0.08 + 21.0) * 0.72 + heat * 0.5);
+      // Cold, a split is a thin black line, its lips worn pale; it gapes where the fire is still in it.
+      float gape = 0.012 + 0.016 * vn(q * 2.3) + 0.03 * seamHot;
+      dark = max(dark, max(0.6 * smoothstep(gape + 0.012, gape, a.x), 0.45 * smoothstep(0.1, 0.05, b.x) * smoothstep(0.15, 0.4, heat)));
+      dark = max(dark, 0.22 * smoothstep(0.1, 0.0, a.x));
+      col += vec3(0.05, 0.036, 0.03) * smoothstep(gape + 0.012, gape + 0.03, a.x) * smoothstep(0.1, 0.05, a.x);
       float flow = 0.5 + 0.5 * vn(q * 0.9 + vec2(uTime * 0.18, -uTime * 0.12));
-      float k = max(seam * max(alive, heat), fine) * flow * breath * 1.2;
+      float k = max(seam * seamHot, fine) * flow * breath * 1.2;
       // The scrape of the nest: gouges from his claws, the fire showing in them.
       vec2 n = vW.xz - uNest; float r = length(n);
       float claw = 0.0;
@@ -631,10 +632,10 @@ function buildSkin(land, time) {
       dark = max(dark, claw);
       dark = max(dark, 0.4 * smoothstep(0.8, 0.0, abs(r - 5.6)) * vn(p * 1.3));
       col += (k > 0.62 ? vec3(1.0, 0.56, 0.14) : k > 0.34 ? vec3(0.98, 0.2, 0.018) : vec3(0.45, 0.04, 0.004)) * smoothstep(0.07, 0.22, k);
-      col += vec3(0.4, 0.07, 0.008) * smoothstep(0.4, 0.0, a.x) * max(alive, heat) * 0.26 * breath;
+      col += vec3(0.4, 0.07, 0.008) * smoothstep(0.4, 0.0, a.x) * seamHot * 0.26 * breath;
       col += vec3(0.3, 0.06, 0.008) * heat * heat * 0.5 * breath;
       dark = max(dark, smoothstep(0.07, 0.3, k));
-    } else dark = 0.34 * step(0.56, vn(p * 1.5)) * step(0.4, vn(p * 0.4 + 30.0));
+    } else dark = 0.34 * smoothstep(0.46, 0.7, vn(p * 1.5)) * smoothstep(0.32, 0.5, vn(p * 0.4 + 30.0));
   `, { uTime: time, uNest: { value: new THREE.Vector2(V.nest.x, V.nest.z) } }, 'volcano-skin', 96);
 }
 

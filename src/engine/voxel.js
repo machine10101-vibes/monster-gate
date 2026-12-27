@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clamp, fbm, hash2, lerp, smoothstep, valueNoise } from './dice.js';
 
 export class RNG {
   constructor(seed = 1) {
@@ -24,51 +25,10 @@ export class RNG {
   }
 }
 
-export function hash2(x, y, seed = 0) {
-  let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(seed | 0, 2147483647);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  h ^= h >>> 16;
-  return (h >>> 0) / 4294967296;
-}
+export { clamp, fbm, hash2, lerp, smoothstep, valueNoise };
 
 export function hash3(x, y, z, seed = 0) {
   return hash2(x + Math.imul(z | 0, 7919), y, seed + (z | 0) * 31);
-}
-
-export function smoothstep(a, b, x) {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-}
-
-export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-export const lerp = (a, b, t) => a + (b - a) * t;
-
-export function valueNoise(x, y, seed = 0) {
-  const xi = Math.floor(x);
-  const yi = Math.floor(y);
-  const xf = x - xi;
-  const yf = y - yi;
-  const u = xf * xf * (3 - 2 * xf);
-  const v = yf * yf * (3 - 2 * yf);
-  const a = hash2(xi, yi, seed);
-  const b = hash2(xi + 1, yi, seed);
-  const c = hash2(xi, yi + 1, seed);
-  const d = hash2(xi + 1, yi + 1, seed);
-  return lerp(lerp(a, b, u), lerp(c, d, u), v);
-}
-
-export function fbm(x, y, seed = 0, oct = 4) {
-  let amp = 0.5;
-  let f = 1;
-  let sum = 0;
-  let norm = 0;
-  for (let i = 0; i < oct; i++) {
-    sum += valueNoise(x * f, y * f, seed + i * 17) * amp;
-    norm += amp;
-    amp *= 0.5;
-    f *= 2;
-  }
-  return sum / norm;
 }
 
 const _c = new THREE.Color();
@@ -127,6 +87,23 @@ export class VoxelModel {
     this.sy = sy;
     this.sz = sz;
     this.data = new Int32Array(sx * sy * sz);
+    /** What each voxel is made of and which way its grain runs, where a model says so (see `of`). */
+    this.skin = null;
+    this.grain = null;
+    this.stuff = 0;
+    this.run = 0;
+  }
+
+  /**
+   * What the voxels set from here on are made of (SKIN in skins.js), and the axis their grain runs along: 'x', 'y' or
+   * 'z'. `of()` goes back to telling it from their colour.
+   */
+  of(stuff = null, along = null) {
+    this.stuff = stuff === null ? 0 : stuff + 1;
+    this.run = along ? 'xyz'.indexOf(along) + 1 : 0;
+    if (this.stuff) this.skin ||= new Uint8Array(this.data.length);
+    if (this.run) this.grain ||= new Uint8Array(this.data.length);
+    return this;
   }
 
   idx(x, y, z) {
@@ -142,7 +119,10 @@ export class VoxelModel {
     y |= 0;
     z |= 0;
     if (!this.inside(x, y, z)) return;
-    this.data[this.idx(x, y, z)] = (color & 0xffffff) | SOLID | (glow === 2 ? GLOW | WIN : glow ? GLOW : 0);
+    const k = this.idx(x, y, z);
+    this.data[k] = (color & 0xffffff) | SOLID | (glow === 2 ? GLOW | WIN : glow ? GLOW : 0);
+    if (this.skin) this.skin[k] = this.stuff;
+    if (this.grain) this.grain[k] = this.run;
   }
 
   clear(x, y, z) {
@@ -338,6 +318,9 @@ export class GeometryBatch {
     this.u = [];
     this.i = [];
     this.hasUV = false;
+    /** What the pieces are made of (skins.js), kept once one of them says so. */
+    this.s = null;
+    this.r = null;
   }
 
   add(geo, matrix, tint = null) {
@@ -346,6 +329,11 @@ export class GeometryBatch {
     const nor = geo.attributes.normal;
     const col = geo.attributes.color;
     const base = this.p.length / 3;
+    const skin = geo.attributes.aSkin;
+    if (skin && !this.s) {
+      this.s = new Array(base * 3).fill(0);
+      this.r = new Array(base * 4).fill(1);
+    }
     const v = new THREE.Vector3();
     const nm = new THREE.Matrix3().getNormalMatrix(matrix);
     const nv = new THREE.Vector3();
@@ -356,6 +344,18 @@ export class GeometryBatch {
       this.n.push(nv.x, nv.y, nv.z);
       if (tint) this.c.push(col.getX(k) * tint[0], col.getY(k) * tint[1], col.getZ(k) * tint[2]);
       else this.c.push(col.getX(k), col.getY(k), col.getZ(k));
+    }
+    if (skin) {
+      const rim = geo.attributes.aRim;
+      for (let k = 0; k < pos.count; k++) {
+        this.s.push(skin.getX(k), skin.getY(k), skin.getZ(k));
+        this.r.push(rim.getX(k), rim.getY(k), rim.getZ(k), rim.getW(k));
+      }
+    } else if (this.s) {
+      for (let k = 0; k < pos.count; k++) {
+        this.s.push(0, 0, 0);
+        this.r.push(1, 1, 1, 1);
+      }
     }
     const idx = geo.index;
     for (let k = 0; k < idx.count; k++) this.i.push(base + idx.getX(k));
@@ -370,6 +370,10 @@ export class GeometryBatch {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    if (this.s) {
+      g.setAttribute('aSkin', new THREE.Float32BufferAttribute(this.s, 3));
+      g.setAttribute('aRim', new THREE.BufferAttribute(Int16Array.from(this.r, (v) => Math.round(v * 32767)), 4, true));
+    }
     g.setIndex(this.p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1));
     g.computeBoundingSphere();
     g.computeBoundingBox();

@@ -1,10 +1,31 @@
 import * as THREE from 'three';
+import { order } from '../engine/paintShop.js';
+import { SHEET_PX } from '../engine/slate.js';
+
+let detail = null;
+/** The water's fine detail, one sheet that repeats (src/engine/bakes.js): wavelets, foam lace and the net of light. */
+export function waterDetail() {
+  if (detail) return detail;
+  const data = new Uint8Array(SHEET_PX * SHEET_PX * 4).fill(128);
+  detail = new THREE.DataTexture(data, SHEET_PX, SHEET_PX, THREE.RGBAFormat);
+  detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
+  detail.magFilter = THREE.LinearFilter;
+  detail.minFilter = THREE.LinearMipmapLinearFilter;
+  detail.generateMipmaps = true;
+  detail.anisotropy = 4;
+  order({ kind: 'water' }, (bytes) => {
+    data.set(bytes);
+    detail.needsUpdate = true;
+  });
+  return detail;
+}
 
 // Match the active sky without a reflection camera or an extra scene pass.
 export const waterSky = {
   uWaterSun: { value: new THREE.Vector3(.35, .8, .42).normalize() },
   uWaterHorizon: { value: new THREE.Color(0xcfe9ff) },
   uWaterNight: { value: 0 },
+  uWaterDetail: { value: waterDetail() },
 };
 
 // Compact value noise with analytic gradients. Each octave gives both the
@@ -46,6 +67,31 @@ vec3 poolDetail(vec3 base, vec2 p, float t, vec3 tint, float clarity) {
 }
 `;
 
+// The baked sheet, laid over the water at a few scales. Far off its mipmaps smooth it away by themselves.
+export const FOAM_GLSL = `
+uniform sampler2D uWaterDetail;
+// How the wavelets lean at p: two trains of them crossing.
+vec2 wavelets(vec2 p, float t) {
+  vec2 a = texture2D(uWaterDetail, p*.118 + vec2(.017,-.031)*t).rg;
+  vec2 b = texture2D(uWaterDetail, vec2(p.y,-p.x)*.241 + vec2(-.049,.022)*t).rg;
+  return (a*2.0-1.0)*.62 + vec2(-(b.y*2.0-1.0), b.x*2.0-1.0)*.38;
+}
+// Foam that covers "cover" of the water at p: a lace of bubbles that closes up as there is more of it.
+float foamLace(vec2 p, float cover) {
+  float web = texture2D(uWaterDetail, p).b;
+  float froth = texture2D(uWaterDetail, p.yx*2.7 + .37).b;
+  float lace = web*.50 + froth*.44 + web*froth*.30;
+  float mark = 1.0 - clamp(cover,0.0,1.0)*.92;
+  return smoothstep(mark - .05, mark + .24, lace) * smoothstep(0.0, .10, cover);
+}
+// The net of light on a shallow bed: two nets sliding over one another.
+float lightNet(vec2 p, float t) {
+  float a = texture2D(uWaterDetail, p*.135 + vec2(.019,.012)*t).a;
+  float b = texture2D(uWaterDetail, p.yx*.171 + vec2(-.015,.021)*t).a;
+  return min(a,b)*1.5 + a*b*.6;
+}
+`;
+
 export const SKY_WATER_GLSL = `
 uniform vec3 uWaterSun;
 uniform vec3 uWaterHorizon;
@@ -82,3 +128,70 @@ vec4 fallingSheet(vec2 uv, float t, vec3 tint) {
   return vec4(mix(col,vec3(.98,1.0,1.0),froth),edge*(.5+.41*white+.09*froth));
 }
 `;
+
+// The falls that share the baked sheet: ropes of water with gaps of blue between, that break up on the way down.
+export const FALL_DETAIL_GLSL = `
+vec4 fallingRopes(vec2 uv, float t, vec3 tint, vec2 span) {
+  float drop = clamp(1.0-uv.y,0.0,1.0);
+  float travel = sqrt(drop+.055)*span.y;
+  float x = uv.x*span.x;
+  float sway = texture2D(uWaterDetail, vec2(x*.05,travel*.04-t*.11)).r - .5;
+  vec2 q = vec2(x + sway*.5*drop, travel);
+  float rope = texture2D(uWaterDetail, vec2(q.x*.21,q.y*.030-t*.155)).b;
+  float cord = texture2D(uWaterDetail, vec2(q.x*.52+.31,q.y*.062-t*.31)).b;
+  float bits = texture2D(uWaterDetail, vec2(q.x*.37+.7,q.y*.21-t*.72)).b;
+  float body = texture2D(uWaterDetail, vec2(q.x*.085,q.y*.017-t*.075)).r;
+  float white = smoothstep(.34,.80,rope*.50+cord*.42+body*.30-.16+.20*drop);
+  float froth = smoothstep(.55,1.0,drop+bits*.42-.16);
+  float lipGlow = (1.0 - smoothstep(.0, .16, drop));
+  float edge = smoothstep(0.0,.55,min(x,span.x-x)+.5*(cord-.62));
+  vec3 col = mix(tint*(.8+.7*body), vec3(.86,.95,1.0), white*.9);
+  col = mix(col, tint*1.9+vec3(.05,.10,.10), lipGlow*.6);
+  col = mix(col, vec3(.97,1.0,1.0), froth*.9);
+  return vec4(col, edge*clamp(.62+.34*white+.2*froth,0.0,1.0));
+}
+// Where falling water lands: churned white under the fall, with rings of foam running out from it and thinning.
+vec4 plunge(vec2 p, vec2 world, float t) {
+  float r = length(p);
+  float ring = .5+.5*sin(r*13.0 - t*3.1 + texture2D(uWaterDetail, world*.07).r*5.0);
+  float cover = (1.0 - smoothstep(.12, 1.0, r))*(.55+.45*ring) + (1.0 - smoothstep(.0, .52, r))*.75;
+  vec2 dir = p/max(r,.001);
+  float lace = foamLace(world*.36 - dir*t*.075, cover);
+  float boil = texture2D(uWaterDetail, world*.33 + vec2(.13,-.17)*t).b;
+  vec3 col = mix(vec3(.70,.87,.94), vec3(1.0), smoothstep(.25,.8,boil+cover*.35));
+  return vec4(col, lace*(1.0 - smoothstep(.72, 1.0, r))*.94);
+}
+`;
+
+const plunges = new Map();
+/** The churned water at the foot of a fall, for a flat disc: `clock` is the fall's own time uniform. */
+export function plungeMaterial(clock) {
+  if (plunges.has(clock)) return plunges.get(clock);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    fog: true,
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {}]),
+    vertexShader: `
+      #include <fog_pars_vertex>
+      varying vec2 vAt; varying vec2 vWorld;
+      void main(){ vAt = uv*2.0-1.0; vWorld = (modelMatrix*vec4(position,1.0)).xz; vec4 mvPosition = modelViewMatrix*vec4(position,1.0); gl_Position = projectionMatrix*mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `
+      #include <common>
+      #include <fog_pars_fragment>
+      uniform float uTime; uniform float uWaterNight; varying vec2 vAt; varying vec2 vWorld;
+      ${FOAM_GLSL}
+      ${FALL_DETAIL_GLSL}
+      void main(){
+        gl_FragColor = plunge(vAt, vWorld, uTime);
+        gl_FragColor.rgb *= 1.0-.68*uWaterNight;
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+  });
+  Object.assign(mat.uniforms, waterSky, { uTime: clock });
+  plunges.set(clock, mat);
+  return mat;
+}

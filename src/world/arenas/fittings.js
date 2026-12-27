@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { toonMaterial } from '../../engine/materials.js';
 import { ARENA_CENTRE } from '../../data/arenas.js';
+import { Joiner, pieces, SKIN } from '../joinery.js';
 import { awning, gateFront } from './gates.js';
 import { sheet } from './paint.js';
 import { BANNER, DECK, deckAt, lordCloth, PASSAGE, passageAt, teamCloth, WALL, wallAt } from './walls.js';
@@ -34,6 +35,16 @@ function strip(x0, x1) {
   const { position, uv } = geo.attributes;
   for (let k = 0; k < uv.count; k++) uv.setX(k, position.getX(k) / WALL.w + 0.5);
   return geo;
+}
+
+/** What a banner hangs from: a turned pole with a point at each end, and the rings it is laced by. */
+function rod() {
+  const K = new Joiner(61);
+  const half = BANNER.w / 2;
+  K.of(SKIN.BRASS);
+  for (const s of [-1, 1]) K.turn([0, 0, 0], 'x', [[0.036, 0], [0.036, s * (half + 0.02)], [0.062, s * (half + 0.03)], [0.062, s * (half + 0.07)], [0.034, s * (half + 0.085)], [0.072, s * (half + 0.15)], [0.05, s * (half + 0.2)], [0.004, s * (half + 0.32)]], { sides: 9, stuff: SKIN.BRASS, color: 0xd8a53c });
+  for (let k = 0; k < 7; k++) K.turn([-half + 0.12 + (k * (BANNER.w - 0.24)) / 6, 0, 0], 'x', [[0.05, -0.022], [0.058, 0], [0.05, 0.022]], { sides: 8, stuff: SKIN.BRASS, color: 0xf0cc68 });
+  return pieces(K)[0].geo;
 }
 
 /** Cloth that stirs: still at the rod, most at the foot, every banner in its own time. */
@@ -80,8 +91,7 @@ export function buildFittings(id, T, BAYS, bayAt, group, mats, time, cut = null)
     kind === `cloth${team}` ? [-3.1, 0, 3.1].map((x) => ({ at, x, y: 3.42, z: -0.36 }))
       : kind === `gate${team}` ? [-2.88, 2.88].map((x) => ({ at, x, y: 5.3, z: -0.62, s: 0.62 })) : [])));
   hung(lordCloth(T.cloth), bays.filter(({ kind }) => kind === 'box').map(({ at }) => ({ at, y: 3.2, z: -0.62, s: 0.98 })));
-  const rod = new THREE.BoxGeometry(BANNER.w + 0.22, 0.1, 0.1);
-  add(many(rod, whole(toonMaterial({ color: 0xd8a53c })), rods, 'coliseum-rod'));
+  add(many(rod(), whole(toonMaterial({ vertexColors: true })), rods, 'coliseum-rod'));
 
   // Each gate its own front, its eyes in its team's light, and a deck to look down on.
   const carved = (parts, spots, name) => { for (const p of parts) add(many(p.geo, mats[p.kind] || mats.solid, spots, name), p.kind === 'solid').castShadow = p.kind === 'solid'; };

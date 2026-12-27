@@ -1,10 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { ARENAS, ARENA_IDS } from '../src/data/arenas.js';
+import { pitSides } from '../src/world/arenas/floor.js';
+import { coat, nearest, SPAN } from '../src/world/arenas/floorPaint.js';
+import * as FLOORS from '../src/world/arenas/floors.js';
 import { gateFront } from '../src/world/arenas/gates.js';
 import { LAMP_TOP } from '../src/world/arenas/lamps.js';
 import { buildPiece, SUNK } from '../src/world/arenas/pieces.js';
-import { SKYLINE, skylineAt } from '../src/world/arenas/skyline.js';
+import { SKYLINE, skylineAt } from '../src/world/arenas/skylinePaint.js';
 import { THEMES } from '../src/world/arenas/themes.js';
 import { BANNER, clothAt, WALL, wallAt } from '../src/world/arenas/walls.js';
 import { eagle, lion } from '../src/world/arenas/crests.js';
@@ -58,7 +63,7 @@ test('the wall, the banners and the horizon are painted all over, in colours a s
   const good = ({ c, e }, where) => [c, e].filter(Boolean).forEach((x) => assert.ok(x.length === 3 && x.every((v) => v >= 0 && v < 420), `${where}: ${x}`));
   for (const id of ARENA_IDS) {
     const wall = wallAt(id);
-    for (let i = 0; i < 160; i += 3) for (let j = 0; j < 40; j++) good(wall((i + 0.5) / 16 - WALL.w / 2, (j + 0.5) / 16, i, j), `${id}'s wall at ${i},${j}`);
+    for (let i = 0; i < 160; i += 3) for (let j = 0; j < 40; j++) good(wall((i + 0.5) / 16 - WALL.w / 2, (j + 0.5) / 16), `${id}'s wall at ${i},${j}`);
     const sky = skylineAt(id);
     let peak = 0;
     for (let i = 0; i < SKYLINE.w; i += 7) {
@@ -75,4 +80,39 @@ test('the wall, the banners and the horizon are painted all over, in colours a s
     for (let v = 0; v < BANNER.h; v += 0.05) for (let u = -BANNER.w / 2; u < BANNER.w / 2; u += 0.05) { const p = cloth(u, v); if (p) { good(p, 'a banner'); there++; if (p.c[1] > 120) gold++; } }
     assert.ok(there > 1200 && gold > 200, `${there} of it cloth, ${gold} of that gold`);
   }
+});
+
+test('a floor is painted out to the wall, open only over its pits, and the same coarse and fine', () => {
+  for (const arena of ARENAS) {
+    const paint = (per) => coat({ arena, lamps: [], sun: THEMES[arena.id].mood.dir, per }, FLOORS[arena.id]);
+    const [per, a] = [4, paint(4)];
+    const n = SPAN * per;
+    assert.deepEqual(a, paint(4), `${arena.id} is not the same twice`);
+    const pits = arena.obstacles.filter((o) => o.kind === 'pit');
+    const mean = (bytes, m) => { let [sum, count] = [0, 0]; for (let k = 0; k < m * m; k++) if (bytes[k * 4 + 3] > 250) { sum += bytes[k * 4 + 1]; count++; } return sum / count; };
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const [x, z] = [(i + 0.5) / per - SPAN / 2, (j + 0.5) / per - SPAN / 2];
+      if (Math.hypot(x, z) > 20) continue;
+      const d = nearest(pits, x, z);
+      const there = a[(j * n + i) * 4 + 3];
+      if (d > 0.3) assert.equal(there, 255, `${arena.id} has a hole at ${x},${z}`);
+      if (d < -0.6) assert.equal(there, 0, `${arena.id} has floor over its pit at ${x},${z}`);
+    }
+    assert.ok(Math.abs(mean(a, n) - mean(paint(8), SPAN * 8)) < 6, `${arena.id} changes tone when the fine coat goes on`);
+    for (const p of pits.length ? pitSides(pits) : []) assert.ok(p.geo.attributes.position.array.every(Number.isFinite), `${arena.id}'s pits`);
+  }
+});
+
+test('the worker that lays the floors needs nothing from the 3D library', () => {
+  const seen = new Set();
+  const walk = (file) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    for (const [, from] of readFileSync(file, 'utf8').matchAll(/^(?:import|export) .*from '([^']+)'/gm)) {
+      assert.notEqual(from, 'three', `${file} pulls in three`);
+      if (from.startsWith('.')) walk(resolve(dirname(file), from));
+    }
+  };
+  walk(resolve('src/world/arenas/floorWorker.js'));
+  assert.ok(seen.size > 5);
 });

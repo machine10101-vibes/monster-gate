@@ -250,8 +250,8 @@ export const FALENSTINE_FURNITURE = [
   // Floor 1: the Great Hall, kitchens, guardroom, servants' hall, armory.
   { kind: 'table', x: 329, z: 54, rot: 1, len: 36, c: 0xf0e6cc, block: [2, 18] },
   { kind: 'table', x: 351, z: 54, rot: 1, len: 36, c: 0xf0e6cc, block: [2, 18] },
-  { kind: 'banner', x: 321.2, z: 40, rot: 1, c: 0x1f3a5f }, { kind: 'banner', x: 321.2, z: 56, rot: 1, c: 0xb02a2a }, { kind: 'banner', x: 321.2, z: 72, rot: 1, c: 0x1f3a5f },
-  { kind: 'banner', x: 358.8, z: 40, rot: 3, c: 0x1f3a5f }, { kind: 'banner', x: 358.8, z: 56, rot: 3, c: 0xb02a2a }, { kind: 'banner', x: 358.8, z: 72, rot: 3, c: 0x1f3a5f },
+  { kind: 'banner', x: 320.1, z: 34.75, rot: 1, c: 0x1f3a5f }, { kind: 'banner', x: 320.1, z: 60, rot: 1, c: 0xb02a2a }, { kind: 'banner', x: 320.1, z: 85.25, rot: 1, c: 0x1f3a5f },
+  { kind: 'banner', x: 359.9, z: 34.75, rot: 3, c: 0x1f3a5f }, { kind: 'banner', x: 359.9, z: 60, rot: 3, c: 0xb02a2a }, { kind: 'banner', x: 359.9, z: 85.25, rot: 3, c: 0x1f3a5f },
   { kind: 'hearth', x: 283.5, z: 38, rot: 1, block: [1.5, 3.5] },
   { kind: 'table', x: 302, z: 46, rot: 0, len: 10, c: 0xe8dcc0, block: [5, 2] },
   { kind: 'cauldron', x: 296, z: 28, rot: 0, block: [1.2, 1.2] },
@@ -263,8 +263,8 @@ export const FALENSTINE_FURNITURE = [
   { kind: 'shelf', x: 378, z: 63.5, rot: 0, block: [3, 1] },
   // Floor 2: the Throne Room, council chamber, library, ballroom, chapel.
   { kind: 'throne', x: 340, z: 118, rot: 2, block: [7, 3] },
-  { kind: 'banner', x: 321.2, z: 134, rot: 1, c: 0x6a1e8a }, { kind: 'banner', x: 321.2, z: 154, rot: 1, c: 0x1f3a5f }, { kind: 'banner', x: 321.2, z: 174, rot: 1, c: 0x6a1e8a },
-  { kind: 'banner', x: 358.8, z: 134, rot: 3, c: 0x6a1e8a }, { kind: 'banner', x: 358.8, z: 154, rot: 3, c: 0x1f3a5f }, { kind: 'banner', x: 358.8, z: 174, rot: 3, c: 0x6a1e8a },
+  { kind: 'banner', x: 320.1, z: 124.75, rot: 1, c: 0x6a1e8a }, { kind: 'banner', x: 320.1, z: 150, rot: 1, c: 0x1f3a5f }, { kind: 'banner', x: 320.1, z: 175.25, rot: 1, c: 0x6a1e8a },
+  { kind: 'banner', x: 359.9, z: 124.75, rot: 3, c: 0x6a1e8a }, { kind: 'banner', x: 359.9, z: 150, rot: 3, c: 0x1f3a5f }, { kind: 'banner', x: 359.9, z: 175.25, rot: 3, c: 0x6a1e8a },
   { kind: 'table', x: 302, z: 140, rot: 0, len: 20, c: 0x6a2a2a, block: [10, 2] },
   { kind: 'shelf', x: 290, z: 153.5, rot: 0, block: [3, 1] }, { kind: 'shelf', x: 298, z: 153.5, rot: 0, block: [3, 1] }, { kind: 'shelf', x: 306, z: 153.5, rot: 0, block: [3, 1] },
   { kind: 'shelf', x: 290, z: 184.5, rot: 2, block: [3, 1] }, { kind: 'shelf', x: 298, z: 184.5, rot: 2, block: [3, 1] }, { kind: 'shelf', x: 306, z: 184.5, rot: 2, block: [3, 1] },
@@ -280,8 +280,8 @@ export const FALENSTINE_FURNITURE = [
   { kind: 'telescope', x: 388, z: 212, rot: 0, block: [2, 2] },
   { kind: 'table', x: 378, z: 232, rot: 0, len: 12, c: 0x2a3a6a, block: [6, 2] },
   { kind: 'table', x: 378, z: 252, rot: 0, len: 16, c: 0x6a8a5a, block: [8, 2] },
-  { kind: 'banner', x: 321.2, z: 214, rot: 1, c: 0xe6b73c }, { kind: 'banner', x: 321.2, z: 238, rot: 1, c: 0xe6b73c }, { kind: 'banner', x: 321.2, z: 262, rot: 1, c: 0xe6b73c },
-  { kind: 'banner', x: 358.8, z: 214, rot: 3, c: 0xe6b73c }, { kind: 'banner', x: 358.8, z: 238, rot: 3, c: 0xe6b73c }, { kind: 'banner', x: 358.8, z: 262, rot: 3, c: 0xe6b73c },
+  { kind: 'banner', x: 320.1, z: 214.75, rot: 1, c: 0xe6b73c }, { kind: 'banner', x: 320.1, z: 240, rot: 1, c: 0xe6b73c }, { kind: 'banner', x: 320.1, z: 265.25, rot: 1, c: 0xe6b73c },
+  { kind: 'banner', x: 359.9, z: 214.75, rot: 3, c: 0xe6b73c }, { kind: 'banner', x: 359.9, z: 240, rot: 3, c: 0xe6b73c }, { kind: 'banner', x: 359.9, z: 265.25, rot: 3, c: 0xe6b73c },
 ];
 
 /* ------------------------------------- the plan ------------------------------------- */
