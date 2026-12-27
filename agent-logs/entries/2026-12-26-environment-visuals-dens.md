@@ -231,3 +231,7 @@ Still to run before a release: the whole test suite and the browser core loop on
 
 Proposed improvement (needs approval): a line in the art notes that eased or bent grid cells must be cut along the diagonal that
 keeps both halves facing out, since this fault has now come up three times.
+
+## Release
+
+Live since 2026-12-27 with #966 (`ad5c427a`). The release is written up in `2026-12-26-environment-visuals-second-look.md`.

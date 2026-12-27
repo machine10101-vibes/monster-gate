@@ -54,4 +54,4 @@ the whole scene, with about a quarter fewer draw calls.
 
 ## Release
 
-Not released. Committed to the feature branch. The cards on the checklist stay at "being worked on" until this is live.
+Live since 2026-12-27 with #966 (`ad5c427a`). The release is written up in `2026-12-26-environment-visuals-second-look.md`.

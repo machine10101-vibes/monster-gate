@@ -75,4 +75,19 @@ Each commit's exact files were built, smoke-tested and tested apart from the wor
 
 ## Release
 
-Not released. Committed to the feature branch.
+All five passes and the second look are live since 2026-12-27.
+
+- Pull request #966, squash-merged at 02:47 UTC as `ad5c427a`. Its checks `test-and-build`, `verify` and `verify-xp-persistence` passed.
+- Pages: run 52046413361 passed and GitHub's rollout ended at 02:49 UTC. The live site serves the files of the tested build under the same names, and
+  opens in a browser with no page errors and no missing files. The first look, a minute too early, still found the build before; it was repeated.
+- World 1: verification run 52046413330 on `main` passed. `src/data/falenstine.js` changed (wall banners moved, which World 1 does not read), so it was
+  deployed on Render, `dep-dco7rc4s728c7389c0m0`, live at 02:55 UTC. `/healthz` answers with build `ad5c427accf8`. The restart waited until
+  nobody was online.
+- No migration and no edge function.
+- The checklist page shows all 1,153 cards as done, with an after-picture and a note each.
+
+Not measured: frame rate on phones and tablets.
+
+Seen on the way: the test step of `test-and-build` took 24 min 44 s of the 25 minutes it is allowed (#963: 23 min 53 s; others 16 to 18). The slowest tests are
+those of the skills, armour and weapons, four of them 87 to 159 s each. Proposed improvement (needs approval): split that step in parallel parts
+with `--test-shard`, before a slow runner fails a good pull request.
