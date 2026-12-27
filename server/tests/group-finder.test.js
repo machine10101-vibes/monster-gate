@@ -4,6 +4,7 @@ import { createGroupFinder } from '../groupFinder.js';
 import { createPartyStore } from '../party.js';
 import { setInstanceLevels } from '../../src/data/instances.js';
 import { FINDER_INSTANCES, LOCK_MS, QUICK_WAIT_MS, READY_MS, ROLES_MS, seatsAll } from '../../src/data/groupFinder.js';
+import { workMs } from '../../tests/support/work.js';
 
 /** The finder and the real party store, with a clock that is turned by hand and screens that only keep what they are told. */
 function world({ random = () => 0 } = {}) {
@@ -624,9 +625,7 @@ test('forty hunters, half of them waiting, are gone through quickly', () => {
   const ids = FINDER_INSTANCES.map((i) => i.id);
   for (let i = 0; i < 20; i++) w.queue(w.add(`q${i}`, { level: 99 }), i % 2 ? ['dps'] : ['tank'], ids, true);
   for (let i = 0; i < 20; i++) w.add(`f${i}`, { level: 99 });
-  const t = performance.now();
-  w.pass(1000);
-  const took = performance.now() - t;
+  const took = workMs(() => w.pass(1000));
   assert.ok(took < 150, `${Math.round(took)} ms`);
   assert.ok(calls(w.people.get('f0'))[0].roles.includes('healer'));
 });

@@ -76,3 +76,4 @@
 - World 1 production verification passed on the merge commit (run 52054712165, done 04:28 UTC).
 - No migration and no Supabase function belongs to this change.
 - Not checked on the live site: a signed-in group.
+- 04:29 UTC, this note's own pull request (#974), iteration 1: `tests (part 2 of 3)` failed on "forty hunters, half of them waiting, are gone through quickly" with "167 ms" (limit 150). The finder is no slower than before the change (31 ms by the clock, old and new, on an idle machine). Cause: the test read a clock on the wall while other test files ran on the same machine; since #972 others run beside it. With 14 busy programs next to it, it failed here 7 times out of 8, at 156 to 214 ms. Retry: it counts processor time now (`tests/support/work.js`), with the same limit, and so does the test of a hundred hunters. 65 to 68 ms idle, 66 to 74 ms with the 14 programs, 12 passes out of 12.

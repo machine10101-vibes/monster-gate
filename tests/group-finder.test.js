@@ -8,6 +8,7 @@ import { GroupFinder, arrival } from '../src/systems/groupFinder.js';
 import { questById } from '../src/data/quests.js';
 import { goalLine, memberLine, sheetRows } from '../src/ui/finderRun.js';
 import { callLine, gateNear, levels, questBosses, waitLine } from '../src/ui/groupFinder.js';
+import { workMs } from './support/work.js';
 
 const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const solo = (id, roles, instances, queuedAt = 0, full = true) => ({ id, members: [{ id, roles }], instances, full, queuedAt });
@@ -42,9 +43,8 @@ test('the longest waiting is served first, and only with hunters who chose the s
 test('a hundred waiting hunters are gone through in no time, even when no group can be made', () => {
   const ids = FINDER_INSTANCES.map((i) => i.id);
   const line = Array.from({ length: 100 }, (_, i) => solo(`h${i}`, i % 2 ? ['dps'] : ['tank', 'dps'], ids, i));
-  const t = performance.now();
-  assert.equal(matchGroup(line), null, 'nobody heals');
-  assert.ok(performance.now() - t < 100, `${Math.round(performance.now() - t)} ms`);
+  const took = workMs(() => assert.equal(matchGroup(line), null, 'nobody heals'));
+  assert.ok(took < 100, `${Math.round(took)} ms`);
 });
 
 test('the list runs from easy to hard, and marks what is within reach', () => {
