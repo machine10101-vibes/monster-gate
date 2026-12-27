@@ -103,7 +103,7 @@ export function loadGameMap(onProgress) {
       const quality = defaultQuality();
       const scene = new THREE.Scene();
       const world = new World(quality);
-      await world.build((p, text) => listeners.forEach((fn) => fn(p, text)));
+      await world.build((p, text) => listeners.forEach((fn) => fn(p, text)), { both: true });
       scene.add(world.group);
       for (const den of world.dens || []) scene.add(den.group);
       const sky = new Sky(scene, quality);

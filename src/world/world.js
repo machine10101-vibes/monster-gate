@@ -20,12 +20,13 @@ import {
   rolledHeight,
 } from './terrain.js';
 import { STARTER, TILES, originOf, tileAt } from './tiles.js';
-import { CASINDORA_TX0, continentById } from './continents.js';
+import { CASINDORA_TX0, continentAt, continentById } from './continents.js';
+import { FAR_MAPS, farPicture, farTiles } from './farMap.js';
 import { framePlaymapCanvas, paintMapDecks, rasterPlaymap } from './playmap.js';
 import { openSouthPass, generateSouthford, dressSouthford, SOUTH_Z, CAVE_MOUTH } from './southford.js';
 import { openSouthfordDesert } from './desert.js';
 import { buildDesertModels } from './desertProps.js';
-import { openRingPasses, openValeSides, generateRing, sampleLands, dressRing } from './ring.js';
+import { openRingPasses, openValeSides, ringLands, sampleLands, dressRing } from './ring.js';
 import { enrichWorld } from './enrich.js';
 import { buildCave } from './cave.js';
 import { buildVolcanoDen } from './volcanoDen.js';
@@ -85,7 +86,7 @@ import { clearGateGrounds, markGateDressing } from './gateClearing.js';
 import { buildKeepModels } from './keeps.js';
 import { placeTeleportPortals } from './teleport.js';
 import { placeRuneGate } from './runeGate.js';
-import { FISH_SPOTS, WOOD_GROVES, buildGatherSites, registerCharterSpots, registerWindwardSpots } from './gatherSite.js';
+import { FISH_SPOTS, WOOD_GROVES, buildCasindoraFishing, buildGatherSites, registerCharterSpots, registerWindwardSpots } from './gatherSite.js';
 import { seedHash, spotSeed } from './ambientClock.js';
 import { blendLandBorders, drawnCell, drawnData } from './landBlend.js';
 import { wearGround } from './wearGround.js';
@@ -102,7 +103,18 @@ const LEDGE_DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7071, 0.7071], [-0.7071
 const CH = 16;
 export const MAP_PX = 1;
 const GRASS_MAP = [105, 175, 75];
-const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+/** The next frame, or a moment later where the page is out of sight and draws none. */
+const nextFrame = () => new Promise((r) => {
+  const timer = setTimeout(r, 250);
+  requestAnimationFrame(() => {
+    clearTimeout(timer);
+    r();
+  });
+});
+/** What belongs to the continent being made and is put away between its steps (World.within). */
+const PART_KEYS = ['making', 'lands', 'instances', 'batches', 'rng', 'treeLog', 'treeKeep', 'buildGroundY'];
+/** Lists each continent fills for itself, joined to the world's when it is whole. */
+const PART_LISTS = ['lightSpots', 'treeDots', 'rockNodes', 'treeNodes', 'fishSpots', 'sheepNodes', 'extraFolk', 'townsfolk', 'farms', 'farmMarks', 'docks', 'mapRoofs'];
 const _sphereC = new THREE.Vector3();
 const _sphereE = new THREE.Vector3();
 
@@ -148,6 +160,10 @@ export class World {
     this.instanceProps = true;
     this.rng = new RNG(20260711);
     this.realm = 'over';
+    /** The continents that are made, and those asked for (id -> promise). */
+    this.raised = new Set();
+    this.raises = new Map();
+    this.lastRaise = Promise.resolve();
   }
 
   /* ------------------------------ queries ------------------------------ */
@@ -607,8 +623,11 @@ export class World {
   }
 
   /* ------------------------------- build ------------------------------- */
-  async build(progress = () => {}) {
-    const q = this.quality;
+  /**
+   * Make the world with one continent in it: `first`, the one the hunter is on. The other waits until somebody goes
+   * there (raise). `both` makes the two at once, for the guild master's map.
+   */
+  async build(progress = () => {}, { first = 'noreldin', both = false } = {}) {
     groundSheets();
     waterDetail();
     cloudPlan();
@@ -617,29 +636,7 @@ export class World {
     await nextFrame();
     this.tiles = TILES;
     this.activeTile = STARTER;
-    this.data = generateTile(STARTER);
-    if (!this.data) throw new Error('The Oakhollow tile failed to generate');
-    openSouthPass(this.data);
-    openRingPasses(this.data);
-    const northEdge = new Float32Array(W);
-    for (let x = 0; x < W; x++) northEdge[x] = this.data.H[(W - 1) * W + x];
-    this.south = generateSouthford(northEdge);
-    openValeSides(this.south);
-    openSouthfordDesert(this.south);
-    const southTile = TILES.find((t) => t.kind === 'southford');
-    this.lands = [
-      { role: 'oak', x0: 0, z0: 0, data: this.data, tileId: STARTER.id, rim: {} },
-      { role: 'south', x0: 0, z0: SOUTH_Z, data: this.south, tileId: southTile.id, banner: ['River Vale', 'Southford'], shade: 0, rim: { s: true } },
-      ...generateRing(this.data, this.south),
-      // Falenstine, on Casindora's south coast: four more tiles in the open world.
-      ...generateFalenstineLands(),
-    ];
-    // Tile borders: each land's ground shades into its neighbour's, so the lands read as one country.
-    const fields = layFields(this.lands);
-    weatherRock(this.lands);
-    // Each land's own ground: flower drifts, dunes, wind-cut snow, embers in the ash, crops in the strips.
-    this.landGround = characterGround(this.lands);
-    blendLandBorders(this.lands);
+    this.lands = [];
     const atlas = buildAtlas();
     this.atlas = atlas;
     this.mats = {
@@ -655,24 +652,128 @@ export class World {
     withSkins(this.mats.cover, { relief });
     this.mats.solid.side = THREE.FrontSide;
 
-    progress(0.12, 'Raising the mountains');
-    await nextFrame();
-    for (const land of this.lands) {
+    // The rest of Casindora: built around the hunter once they travel there (see casindoraStream.js).
+    this.casindora = new CasindoraStream(this);
+    await this.raise(first, { progress, slice: 250 });
+    if (both) await this.raise(first === 'casindora' ? 'noreldin' : 'casindora', { progress, slice: 250 });
+    // The ground, the clouds and the water's detail have been painting beside all this.
+    await painted();
+    progress(1, 'Ready');
+  }
+
+  /** True when the ground at (x, z) of the open world has been made, or is being made this moment. */
+  hasGround(x) {
+    const id = continentAt(x);
+    return this.raised.has(id) || this.making === id;
+  }
+
+  /**
+   * Make a continent: its ground, water, woods, towns and gates. Each one is made from its own data alone, so it comes
+   * out the same whichever is made first and whether the other is there or not. It is made in steps, giving the page
+   * back every `slice` milliseconds, and joins the world only once it is whole: until then nothing outside sees it.
+   */
+  raise(id, { progress = () => {}, slice = 0 } = {}) {
+    const known = this.raises.get(id);
+    if (known) return known;
+    const job = this.lastRaise.catch(() => {}).then(() => this.makeContinent(id, progress, slice));
+    this.lastRaise = job;
+    this.raises.set(id, job);
+    return job;
+  }
+
+  async makeContinent(id, progress, slice) {
+    const part = Object.fromEntries(PART_KEYS.map((key) => [key, undefined]));
+    Object.assign(part, { making: id, lands: [], instances: new Map(), batches: new Map(), rng: new RNG(20260711) });
+    for (const key of PART_LISTS) if (Array.isArray(this[key])) part[key] = [];
+    const steps = id === 'casindora' ? this.casindoraSteps() : this.noreldinSteps();
+    /** How far the making has come, 0 to 1, for the page that waits on it. */
+    this.raisedPart = 0;
+    let since = performance.now();
+    for (;;) {
+      const step = this.within(part, () => steps.next());
+      if (step.done) break;
+      if (step.value) progress(...step.value);
+      this.raisedPart = Math.min(1, Math.max(step.value?.[0] || 0, this.raisedPart + 0.002));
+      if (!step.value && performance.now() - since < (typeof slice === 'function' ? slice() : slice)) continue;
+      await nextFrame();
+      since = performance.now();
+    }
+    // Noreldin's lands stay first in the list, whichever was made first.
+    this.lands = id === 'noreldin' ? [...part.lands, ...this.lands] : [...this.lands.filter((l) => l.kind !== 'casindora'), ...part.lands, ...this.lands.filter((l) => l.kind === 'casindora')];
+    for (const key of PART_LISTS) if (part[key]) this[key] = [...(this[key] || []), ...part[key]];
+    this.raised.add(id);
+    this.raisedPart = 0;
+    this.detailAt = null;
+    if (this.minimapCanvas) this.addToMap(part.lands);
+    else this.buildMinimap();
+  }
+
+  /** Run one step of a continent's making with that continent's own lands, props and lists in place of the world's. */
+  within(part, step) {
+    const held = {};
+    for (const key of [...PART_KEYS, ...PART_LISTS]) {
+      held[key] = this[key];
+      this[key] = part[key];
+    }
+    try {
+      return step();
+    } finally {
+      for (const key of Object.keys(held)) {
+        part[key] = this[key];
+        this[key] = held[key];
+      }
+    }
+  }
+
+  /** The meshes of the ground, one land at a time. */
+  *raiseGround() {
+    const lands = this.lands;
+    for (const land of lands) {
       const mesh = buildTerrainMeshes(drawnData(land), this.mats.terrain, {
         ox: land.x0,
         oz: land.z0,
         smooth: !!land.data.smooth || !!land.desert,
         feather: true,
         shift: (land.shift = relaxLedges(land.data, { ox: land.x0, oz: land.z0, smooth: !!land.data.smooth || !!land.desert })),
-        outside: (x, z) => sampleLands(this.lands, land.x0 + x, land.z0 + z),
-        beyond: (x, z) => drawnCell(this.lands, land.x0 + x, land.z0 + z),
+        outside: (x, z) => sampleLands(lands, land.x0 + x, land.z0 + z),
+        beyond: (x, z) => drawnCell(lands, land.x0 + x, land.z0 + z),
         waterAt: (x, z) => (inFallsLake(land.x0 + x + 0.5, land.z0 + z + 0.5) ? TIDE_FALLS.lake.surface : WATER_SURFACE),
       });
       this.group.add(mesh);
       land.shoreAt = mesh.userData.shoreAt;
       if (land.role === 'oak') this.terrain = mesh;
       if (land.role === 'south') this.southTerrain = mesh;
+      yield;
     }
+  }
+
+  /** Noreldin, a step at a time (raise). */
+  *noreldinSteps() {
+    this.data = generateTile(STARTER);
+    if (!this.data) throw new Error('The Oakhollow tile failed to generate');
+    openSouthPass(this.data);
+    openRingPasses(this.data);
+    const northEdge = new Float32Array(W);
+    for (let x = 0; x < W; x++) northEdge[x] = this.data.H[(W - 1) * W + x];
+    this.south = generateSouthford(northEdge);
+    openValeSides(this.south);
+    openSouthfordDesert(this.south);
+    const southTile = TILES.find((t) => t.kind === 'southford');
+    this.lands = [
+      { role: 'oak', x0: 0, z0: 0, data: this.data, tileId: STARTER.id, rim: {} },
+      { role: 'south', x0: 0, z0: SOUTH_Z, data: this.south, tileId: southTile.id, banner: ['River Vale', 'Southford'], shade: 0, rim: { s: true } },
+      ...(yield* ringLands(this.data, this.south)),
+    ];
+    // Tile borders: each land's ground shades into its neighbour's, so the lands read as one country.
+    const fields = layFields(this.lands);
+    weatherRock(this.lands);
+    // Each land's own ground: flower drifts, dunes, wind-cut snow, embers in the ash, crops in the strips.
+    this.landGround = characterGround(this.lands);
+    yield;
+    blendLandBorders(this.lands);
+
+    yield [0.12, 'Raising the mountains'];
+    yield* this.raiseGround();
     this.buildWater();
     if (this.lands?.some((l) => l.kind === 'lagoon')) {
       // Mirrormere Falls: the gorge lake's own water and the waterfall pouring into it.
@@ -681,30 +782,30 @@ export class World {
       this.group.add(this.falls.group);
     }
     this.buildLavaGlow();
+    yield;
 
-    progress(0.3, 'Growing the fairy forest');
-    await nextFrame();
-    this.makeModels();
+    yield [0.3, 'Growing the fairy forest'];
+    if (!this.models) this.makeModels();
 
-    progress(0.5, 'Building the village');
-    await nextFrame();
+    yield [0.5, 'Building the village'];
     this.buildTown();
     this.buildGate();
     this.buildFarm();
     this.buildWindmill();
     buildGatherSites(this);
 
-    progress(0.65, 'Scattering flowers and mushrooms');
-    await nextFrame();
+    yield [0.65, 'Scattering flowers and mushrooms'];
     this.treeLog = [];
     this.scatterTrees();
-    await nextFrame();
+    yield;
     this.scatterCover();
     this.scatterBiomeDetail();
     placeTeleportPortals(this);
     reserveFishingPiers(this);
     dressSouthford(this);
+    yield;
     dressRing(this);
+    yield;
     this.placeRuneGates();
     // Walls and waymarks along the roads, crags on the bare rock, crops, dunes, drifts and embers: before the woods
     // are filled in, so the trees grow round them.
@@ -715,7 +816,9 @@ export class World {
       console.warn('MG land dressing skipped', e);
     }
     // Every tile to Oakhollow's fullness, each in its own biome. Runs last so it only fills free ground.
+    yield;
     enrichWorld(this);
+    yield;
     plantFields(this, fields);
     // Willows by the water, acacias on the dry plains, frostwillows in the wastes, emberwood by the lava...
     try {
@@ -726,8 +829,128 @@ export class World {
       console.warn('MG woodland planting skipped', e);
     }
     this.treeKeep = false;
+    yield;
     buildFishingVillage(this);
     registerWindwardSpots(this);
+    yield;
+    this.layInstances();
+    // The charter sails from Windward Haven, so its captain and its fishing spots come with this shore.
+    registerCharterFolk(this);
+    registerCharterSpots(this);
+    this.placeGrottoGate();
+    this.placeIronhideGate();
+    this.placeBasinGate();
+    this.placeCoveGate();
+    this.placeSunlessGate();
+    this.placeThroneGates();
+    this.colosseumBoard = buildColosseumSignUpBoard(this);
+
+    yield [0.85, 'Painting the final touches'];
+    // Last of all, with everything built: the woods cross the lines between the lands.
+    try {
+      this.woodEdges = blendWoodEdges(this);
+    } catch (e) {
+      console.warn('MG wood edges skipped', e);
+    }
+    this.treeLog = null;
+    yield;
+    // And the water's edge: reeds, lilies and stones on fresh water, the tide's leavings on the beaches.
+    try {
+      this.shoreLife = dressShores(this);
+    } catch (e) {
+      console.warn('MG shore life skipped', e);
+    }
+    yield;
+    // The meadows' flowers go into whatever ground is still open.
+    try {
+      this.landDress.flowers = sowMeadows(this);
+    } catch (e) {
+      console.warn('MG meadows skipped', e);
+    }
+    yield;
+    this.finalize();
+  }
+
+  /**
+   * Falenstine's country on Casindora's south coast, a step at a time (raise). The rest of that continent is made
+   * round the hunter as they walk it (casindoraStream.js).
+   */
+  *casindoraSteps() {
+    this.lands = generateFalenstineLands();
+    yield;
+    weatherRock(this.lands);
+    characterGround(this.lands);
+    blendLandBorders(this.lands);
+
+    yield [0.12, 'Raising the mountains'];
+    yield* this.raiseGround();
+    this.buildWater();
+    this.buildLavaGlow();
+
+    yield [0.3, 'Growing the fairy forest'];
+    if (!this.models) this.makeModels();
+    this.treeLog = [];
+    buildCasindoraFishing(this);
+    placeTeleportPortals(this);
+    yield;
+    // Walls and waymarks along the roads, crags on the bare rock, crops: before the woods, so the trees grow round them.
+    try {
+      dressLands(this);
+    } catch (e) {
+      console.warn('MG land dressing skipped', e);
+    }
+    try {
+      this.treeKeep = true;
+      plantWoodlands(this);
+    } catch (e) {
+      console.warn('MG woodland planting skipped', e);
+    }
+    this.treeKeep = false;
+    yield;
+    this.layInstances();
+
+    yield [0.5, 'Building the royal city'];
+    this.falenstine = dressFalenstine(this);
+    yield;
+    this.placeBriarheartGate();
+    this.placeFenGate();
+    this.placeBarrowGate();
+    this.placeBelfryGate();
+    this.placeAerieGate();
+    this.placeSheafGate();
+    yield;
+    this.placeDelveGate();
+    this.placeCampGate(this.titanFold, CAS_DENS.titanfold, 'titanfold-gate', 0xffc83a);
+    this.placeCampGate(this.emberdeep, CAS_DENS.emberdeep, 'emberdeep-gate', 0xff6a12);
+    this.placeCampGate(this.hellmaw, CAS_DENS.hellmaw, 'hellmaw-gate', 0xff2a3c);
+    this.placeCampGate(this.riddleTomb, CAS_DENS.riddletomb, 'riddletomb-gate', 0xffc84a);
+    this.placeCampGate(this.starfallOrrery, CAS_DENS.orrery, 'orrery-gate', 0xffd27a);
+    this.placeCampGate(this.castleSangrave, CAS_DENS.sangrave, 'sangrave-gate', 0xff3048);
+    this.placeCampGate(this.hollowmere, CAS_DENS.hollowmere, 'hollowmere-gate', 0xff3a44);
+    this.placeCampGate(this.loomdeep, CAS_DENS.loomdeep, 'loomdeep-gate', 0xc8a8ff);
+    yield;
+    this.falenstineWays = layFalenstineWays(this);
+
+    yield [0.85, 'Painting the final touches'];
+    try {
+      dressShores(this);
+    } catch (e) {
+      console.warn('MG shore life skipped', e);
+    }
+    yield;
+    try {
+      sowMeadows(this);
+    } catch (e) {
+      console.warn('MG meadows skipped', e);
+    }
+    this.treeLog = null;
+    yield;
+    this.finalize();
+  }
+
+  /** The instances, the coliseum and the ground cover: the world's own, whichever continent is made first. */
+  layInstances() {
+    if (this.cave) return;
     // Every instance is only its card until a hunter goes in: its land, props, lights and map are made then (onEntry.js).
     this.cave = onEntry(this, DEN_CARDS.darksycle, buildCave);
     this.volcano = onEntry(this, DEN_CARDS.volcano, buildVolcanoDen);
@@ -770,32 +993,7 @@ export class World {
     // The mine's ore are World 1 nodes: registered now so node states reach them before anyone goes down.
     cas.mine.registerNodes();
     this.fishingCharter = onEntry(this, DEN_CARDS.charter, buildFishingCharterDen);
-    registerCharterFolk(this);
-    registerCharterSpots(this);
-    this.placeGrottoGate();
-    this.placeIronhideGate();
-    this.placeBasinGate();
-    this.placeCoveGate();
-    this.placeSunlessGate();
-    this.placeThroneGates();
-    this.falenstine = dressFalenstine(this);
-    this.placeBriarheartGate();
-    this.placeFenGate();
     this.falenstineKeep = buildFalenstineKeep(this);
-    this.placeBarrowGate();
-    this.placeBelfryGate();
-    this.placeAerieGate();
-    this.placeSheafGate();
-    this.placeDelveGate();
-    this.placeCampGate(this.titanFold, CAS_DENS.titanfold, 'titanfold-gate', 0xffc83a);
-    this.placeCampGate(this.emberdeep, CAS_DENS.emberdeep, 'emberdeep-gate', 0xff6a12);
-    this.placeCampGate(this.hellmaw, CAS_DENS.hellmaw, 'hellmaw-gate', 0xff2a3c);
-    this.placeCampGate(this.riddleTomb, CAS_DENS.riddletomb, 'riddletomb-gate', 0xffc84a);
-    this.placeCampGate(this.starfallOrrery, CAS_DENS.orrery, 'orrery-gate', 0xffd27a);
-    this.placeCampGate(this.castleSangrave, CAS_DENS.sangrave, 'sangrave-gate', 0xff3048);
-    this.placeCampGate(this.hollowmere, CAS_DENS.hollowmere, 'hollowmere-gate', 0xff3a44);
-    this.placeCampGate(this.loomdeep, CAS_DENS.loomdeep, 'loomdeep-gate', 0xc8a8ff);
-    this.falenstineWays = layFalenstineWays(this);
     // Every den's decor and moving air, in its own theme (built the first time the den is shown).
     this.instanceLife = attachInstanceLife(this);
     this.groundCover = new GroundCover(this);
@@ -804,36 +1002,6 @@ export class World {
     this.den = this.cave;
     this.rift = onEntry(this, RIFT_CARD, buildRift);
     this.colosseum = buildColosseum(this);
-    this.colosseumBoard = buildColosseumSignUpBoard(this);
-
-    progress(0.85, 'Painting the final touches');
-    await nextFrame();
-    // Last of all, with everything built: the woods cross the lines between the lands.
-    try {
-      this.woodEdges = blendWoodEdges(this);
-    } catch (e) {
-      console.warn('MG wood edges skipped', e);
-    }
-    this.treeLog = null;
-    // And the water's edge: reeds, lilies and stones on fresh water, the tide's leavings on the beaches.
-    try {
-      this.shoreLife = dressShores(this);
-    } catch (e) {
-      console.warn('MG shore life skipped', e);
-    }
-    // The meadows' flowers go into whatever ground is still open.
-    try {
-      this.landDress.flowers = sowMeadows(this);
-    } catch (e) {
-      console.warn('MG meadows skipped', e);
-    }
-    this.finalize();
-    this.buildMinimap();
-    // The rest of Casindora: built around the hunter once they travel there (see casindoraStream.js).
-    this.casindora = new CasindoraStream(this);
-    // The ground, the clouds and the water's detail have been painting beside all this.
-    await painted();
-    progress(1, 'Ready');
   }
 
   makeModels() {
@@ -918,7 +1086,9 @@ export class World {
   }
 
   /* -------------------------------- water -------------------------------- */
-  buildWater() {
+  /** The water's material, one for every sheet of it on both continents. */
+  makeWaterMat() {
+    if (this.waterMat) return this.waterMat;
     const mat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: true,
@@ -1032,6 +1202,11 @@ export class World {
     mat.uniforms.uCloudAmt = cloudShadowUniforms.uCloudAmt;
     mat.uniforms.uCloudDark = cloudShadowUniforms.uCloudDark;
     mat.uniforms.uCloudForce = cloudShadowUniforms.uCloudForce;
+    return mat;
+  }
+
+  buildWater() {
+    const mat = this.makeWaterMat();
     const seen = new Set();
     const moved = [0, 0];
     // Cells past a land's own edge are read from the land next door, so the shore foam does not
@@ -1133,7 +1308,7 @@ export class World {
       this.group.add(mesh);
     }
     // Open sea on the unbuilt ocean tiles, so the water runs on past the coasts instead of ending at the last tile.
-    if (this.lands) {
+    if (this.making !== 'casindora') {
       const pos = [];
       const depth = [];
       const shore = [];
@@ -1199,7 +1374,7 @@ export class World {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.setAttribute('phase', new THREE.Float32BufferAttribute(phase, 1));
-    this.lavaHaloMat = new THREE.ShaderMaterial({
+    this.lavaHaloMat ||= new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -1357,7 +1532,7 @@ export class World {
     this.buildStorageCrate();
     this.buildSmithy();
 
-    this.npcSpots = {
+    Object.assign((this.npcSpots ||= {}), {
       guild: { x: GUILD.x - 1.4, z: GUILD.z + 3.5 },
       smith: { x: this.smithy.smith.x, z: this.smithy.smith.z },
       alchemist: { x: 73.4, z: 83.6 },
@@ -1372,7 +1547,7 @@ export class World {
       ...buildWeaverCorner(this),
       // The Leatherman Trainer, in the yard of his shop on the west side.
       ...buildLeatherShop(this),
-    };
+    });
   }
 
   buildStorageCrate() {
@@ -1880,7 +2055,7 @@ export class World {
   finalize() {
     // Nothing stands in a gate's arch or its way in: trees, rocks or a stray camp from an earlier pass.
     this.gateCleared = clearGateGrounds(this);
-    this.chunkMeshes = [];
+    this.chunkMeshes ||= [];
     for (const [, b] of this.batches) {
       for (const kind of ['solid', 'cover', 'glow', 'window']) {
         if (b[kind].empty) continue;
@@ -1917,7 +2092,7 @@ export class World {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('phase', new THREE.BufferAttribute(phase, 1));
-    this.haloMat = new THREE.ShaderMaterial({
+    this.haloMat ||= new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -1965,39 +2140,34 @@ export class World {
     return c;
   }
 
-  /**
-   * Paint the map: every land's own picture (tileCanvas), then the whole world's (minimapCanvas). `again`: after
-   * the browser wiped them (repaintMaps), onto the same canvas, from the ground as it was worked out the first time.
-   */
-  buildMinimap(again = false) {
-    this.tileCanvas = {};
-    let minX = 0;
-    let minZ = 0;
-    let maxX = W;
-    let maxZ = W;
-    for (const land of this.lands) {
-      const c = this.paintLandCanvas(drawnData(land));
-      this.tileCanvas[land.tileId] = c;
-      minX = Math.min(minX, land.x0);
-      minZ = Math.min(minZ, land.z0);
-      maxX = Math.max(maxX, land.x0 + W);
-      maxZ = Math.max(maxZ, land.z0 + W);
-    }
+  /** Paint each of these lands' own picture (tileCanvas), with the trees, roofs, piers and marks that stand on it. */
+  paintLands(lands) {
+    for (const land of lands) this.tileCanvas[land.tileId] = this.paintLandCanvas(drawnData(land));
+    const on = (p) => lands.find((l) => p.x >= l.x0 && p.z >= l.z0 && p.x < l.x0 + W && p.z < l.z0 + W);
     for (const t of this.treeDots) {
-      const land = this.landAt(t.x, t.z);
+      const land = on(t);
       const canvas = land && this.tileCanvas[land.tileId];
       if (!canvas) continue;
       const ctx = canvas.getContext('2d');
       ctx.fillStyle = 'rgba(20,70,30,0.9)';
       ctx.fillRect(Math.floor(t.x - land.x0), Math.floor(t.z - land.z0), 1, 1);
     }
-    paintMapDecks(this.tileCanvas, this.lands, this.mapRoofs || []);
+    paintMapDecks(this.tileCanvas, lands, this.mapRoofs || []);
     const bridge = this.forestBridge;
-    paintMapDecks(this.tileCanvas, this.lands, [
+    paintMapDecks(this.tileCanvas, lands, [
       bridge && { x0: bridge.x - bridge.halfX, x1: bridge.x + bridge.halfX, z0: bridge.z - bridge.halfZ, z1: bridge.z + bridge.halfZ },
       this.dock && { x0: this.dock.x0, x1: this.dock.x1, z0: this.dock.z - this.dock.hw, z1: this.dock.z + this.dock.hw },
       ...(this.docks || []),
     ]);
+    for (const p of this.teleports || []) {
+      const land = on(p);
+      const canvas = land && this.tileCanvas[land.tileId];
+      if (!canvas) continue;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#5aa8d4';
+      ctx.fillRect(Math.floor(p.x - land.x0) - 1, Math.floor(p.z - land.z0) - 1, 3, 3);
+    }
+    if (!lands.some((l) => l.role === 'oak')) return;
     const oak = this.tileCanvas[STARTER.id];
     const octx = oak.getContext('2d');
     const woodInk = { birch: '#7db24a', oak: '#3f9f47', maple: '#c45a28' };
@@ -2008,14 +2178,6 @@ export class World {
     if (this.waygate) {
       octx.fillStyle = '#7ef6ff';
       octx.fillRect(Math.floor(this.waygate.x) - 2, Math.floor(this.waygate.z) - 2, 4, 4);
-    }
-    for (const p of this.teleports || []) {
-      const land = this.landAt(p.x, p.z);
-      const canvas = land && this.tileCanvas[land.tileId];
-      if (!canvas) continue;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#5aa8d4';
-      ctx.fillRect(Math.floor(p.x - land.x0) - 1, Math.floor(p.z - land.z0) - 1, 3, 3);
     }
     octx.fillStyle = '#6a3d86';
     octx.fillRect(70, 84, 2, 2);
@@ -2037,6 +2199,30 @@ export class World {
     const sctx = south.getContext('2d');
     sctx.fillStyle = '#b25cff';
     sctx.fillRect(CAVE_MOUTH.x - 2, CAVE_MOUTH.z - SOUTH_Z - 2, 5, 5);
+  }
+
+  /** A continent has joined the world: its lands' own pictures, and the map itself if it does not show it yet. */
+  addToMap(lands) {
+    this.paintLands(lands);
+    if (this.farShown?.has(lands[0]?.kind === 'falenstine' ? 'casindora' : 'noreldin')) return;
+    clearTimeout(this.casMapJob);
+    this.casMapJob = null;
+    this.buildMinimap();
+  }
+
+  /**
+   * Paint the map: every land's own picture (tileCanvas), then the whole world's (minimapCanvas). `again`: after
+   * the browser wiped them (repaintMaps), onto the same canvas, from the ground as it was worked out the first time.
+   * A continent that is not made is drawn from its kept picture (showFar).
+   */
+  buildMinimap(again = false) {
+    this.tileCanvas = {};
+    this.farShown = new Set();
+    this.paintLands(this.lands);
+    let minX = 0;
+    let minZ = 0;
+    let maxX = W;
+    let maxZ = W;
     for (const tile of TILES) {
       const o = originOf(tile);
       minX = Math.min(minX, o.x);
@@ -2073,17 +2259,26 @@ export class World {
     const outline = { x0: casX0, z0: casZ0, seaX0: norMaxX - 14, minX, minZ, maxZ, px, tile: W };
     if (kept) mctx.putImageData(this.mapBase, 0, 0);
     else {
-      const rgba = rasterPlaymap({
-        width: mw,
+      // Only Noreldin and the sea beside it are worked out here: east of that the far continent's outline covers it all.
+      const rw = Math.min(mw, Math.round((outline.seaX0 - minX + 400) * px));
+      const made = !this.raised.size || this.raised.has('noreldin');
+      if (!made) {
+        mctx.fillStyle = 'rgb(21,69,112)';
+        mctx.fillRect(0, 0, mw, mh);
+      }
+      const rgba = made && rasterPlaymap({
+        width: rw,
         height: mh,
         minX,
         minZ,
         scale: px,
         tileCanvas: this.tileCanvas,
       });
-      const img = mctx.createImageData(mw, mh);
-      img.data.set(rgba);
-      mctx.putImageData(img, 0, 0);
+      if (rgba) {
+        const img = mctx.createImageData(rw, mh);
+        img.data.set(rgba);
+        mctx.putImageData(img, 0, 0);
+      }
       if (cas) {
         paintContinentOutline(mctx, cas, outline);
         framePlaymapCanvas(mctx, (outline.seaX0 - minX) * px);
@@ -2108,6 +2303,40 @@ export class World {
     if (cas && !(kept && this.mapBaseWhole)) {
       this.casMapDone = false;
       this.paintCasindoraMap(cas, outline);
+    }
+    void this.showFar();
+  }
+
+  /**
+   * The continents that are not made, on the map all the same: each from its picture, taken from the finished map
+   * (scripts/far-map.mjs), with the picture of each of its lands cut out of it.
+   */
+  async showFar() {
+    const map = this.minimapCanvas;
+    for (const [id, far] of Object.entries(FAR_MAPS)) {
+      if (this.raised.has(id)) continue;
+      let pic;
+      try {
+        pic = await farPicture(id);
+      } catch {
+        continue;
+      }
+      // The map was painted afresh, or the hunter got there, while the picture came.
+      if (map !== this.minimapCanvas || this.raised.has(id)) continue;
+      const o = this.minimapOrigin;
+      const px = this.minimapScale;
+      const ctx = map.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(pic, (far.x - o.x) * px, (far.z - o.z) * px, far.w * px, far.h * px);
+      for (const [tileId, x0, z0] of farTiles(id)) {
+        const c = document.createElement('canvas');
+        c.width = W;
+        c.height = W;
+        c.getContext('2d').drawImage(pic, x0 - far.x, z0 - far.z, W, W, 0, 0, W, W);
+        this.tileCanvas[tileId] = c;
+      }
+      this.farShown.add(id);
+      this.keepMapBase(map, this.casMapDone !== false);
     }
   }
 
@@ -2243,6 +2472,7 @@ export class World {
       framePlaymapCanvas(ctx, (outline.seaX0 - o.x) * px);
       this.casMapDone = true;
       this.keepMapBase(map, true);
+      void this.showFar();
     };
     const slice = () => {
       const until = performance.now() + 7;
@@ -2288,6 +2518,7 @@ export class World {
       for (const mat of gate.ringMats) mat.uniforms.uTime.value = t;
       const beat = 0.5 + 0.5 * Math.sin(t * 2.4);
       for (const site of this.teleports) {
+        if (!site.light) continue;
         site.light.intensity = 1.4 + beat * 1.1;
         site.light.color.setHex(beat > 0.72 ? 0xffffff : 0xd6f3ff);
       }

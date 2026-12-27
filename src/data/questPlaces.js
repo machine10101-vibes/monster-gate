@@ -27,6 +27,7 @@ import { PIRATE_COVE } from './pirateCove.js';
 import { SUNLESS_COURT } from './sunlessCourt.js';
 import { DAWN_THRONE, HELL_THRONE } from './throneHalls.js';
 import { PORTALS } from './portals.js';
+import { withFarPlaces } from './farPlaces.js';
 
 export const placeSlug = (name) => String(name).toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
@@ -125,7 +126,8 @@ export const QUEST_PLACES = Object.freeze(places);
 export const WORLD_PLACE_IDS = ['smithy', 'forge', 'hellspire', 'dawnspire', 'warfield', 'coliseum', 'westwood', 'markoak', 'reed'];
 
 /** Every visit spot for the journal: the static places plus the ones the built world knows. */
-export function questSpots(world) {
+export function questSpots(made) {
+  const world = withFarPlaces(made);
   const gilan = world?.gilantre;
   return {
     ...QUEST_PLACES,

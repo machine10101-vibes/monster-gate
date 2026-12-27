@@ -1,3 +1,4 @@
+import { continentAt } from './continents.js';
 import { darksycleGuardPosts } from '../data/darksycleDen.js';
 import { buildDarksycleDen } from './darksycleDen.js';
 import { instanceHint } from '../data/instances.js';
@@ -151,6 +152,11 @@ export function leaveCave(game) {
   const w = game.world;
   const den = w.den;
   const P = game.player.pos;
+  // Out onto a continent that is not made yet: it is made first, with the hunter still inside (crossing.js).
+  if (game.crossing && !game.crossing.ready(continentAt(den.outside.x))) {
+    game.crossing.go(den.outside.x, () => leaveCave(game));
+    return;
+  }
   restoreOverworld(game);
   const o = den.outside;
   P.set(o.x, w.heightAt(o.x, o.z), o.z);

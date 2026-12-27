@@ -2321,6 +2321,8 @@ export class Spawner {
 
   populate(nearOnly = false) {
     const w = this.game.world;
+    // All of these stand on Noreldin.
+    if (w.raised && !w.raised.has('noreldin')) return;
     const spots = [
       ['slime', 60, 40], ['slime', 84, 44], ['voidslime', 68, 28], ['wraith', 78, 29],
       ['boar', 52, 44], ['boar', 94, 48], ['slime', 118, 60], ['slime', 44, 70], ['slime', 76, 102],

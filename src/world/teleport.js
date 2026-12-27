@@ -141,8 +141,15 @@ function buildPortalSite(world, spec) {
 /** Light-blue and white waystones. Same arch as the hunter waygate, with a pale plasma curtain. */
 export function placeTeleportPortals(world) {
   portalKit(world);
-  world.teleports = PORTALS.map((spec) => buildPortalSite(world, spec));
+  world.teleports ||= PORTALS.map((spec) => siteOf(world, spec));
+  world.teleports = world.teleports.map((site) => (site.group ? site : siteOf(world, site)));
   syncPlacedPortals(world, placedPortals());
+}
+
+/** A portal's arch, or, on a continent that is not made yet, only where it stands: enough for the travel list and the maps. */
+function siteOf(world, spec) {
+  if (!world.hasGround || world.hasGround(spec.x)) return buildPortalSite(world, spec);
+  return { ...spec, y: 0, group: null, light: null, colliders: [] };
 }
 
 /**
@@ -164,9 +171,9 @@ export function syncPlacedPortals(world, list) {
       want.delete(site.id);
       continue;
     }
-    site.group.removeFromParent();
+    site.group?.removeFromParent();
     for (const c of site.colliders || []) world.removeCollider?.(c);
   }
-  for (const spec of want.values()) keep.push(buildPortalSite(world, spec));
+  for (const spec of want.values()) keep.push(siteOf(world, spec));
   world.teleports = keep;
 }

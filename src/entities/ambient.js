@@ -91,7 +91,7 @@ export function graze(seed, cx, cz, ax, az, T, { period = 10, walk = 4, speed = 
 const ROAM_LEG = 12;
 const ROAM_SPEED = 1.15;
 
-const NPC_DEFS = [
+export const NPC_DEFS = [
   // Oakhollow's class trainers. Their ids are the plain otr_* ids the class quests name.
   { id: 'otr_warrior', name: 'Garrick Stonebrow', title: 'Warrior Trainer', spot: 'otr_warrior', service: 'trainer', trainerClass: 'warrior', yaw: -0.74, look: { skin: 0xd09a70, hair: 0x5a3a22, hairStyle: 'short', beard: true, tunic: 0x8a3428, sleeve: 0x5a4a3a, pants: 0x3a2e24, boots: 0x2a2018, bracer: true, metal: 0x8e9298, belt: true, seed: 430 }, lines: ['Every warrior in this valley learned to stand from me first. Brannoc in Gilantre teaches the rest.', 'Skills cost gold and a level to hold them. Bruises are free.'] },
   { id: 'otr_ranger', name: 'Wren Halloway', title: 'Ranger Trainer', spot: 'otr_ranger', service: 'trainer', trainerClass: 'ranger', yaw: 1.53, look: { skin: 0xe8c09a, hair: 0x3a2a1a, hairStyle: 'long', tunic: 0x4a6a34, sleeve: 0x6a5438, pants: 0x4a3a2c, boots: 0x3a2a1c, hat: 'hood', hatColor: 0x3a5a2a, belt: true, seed: 431, eye: 0x4a7a3a }, lines: ['The meadow is the best teacher a bow ever had. I am the second best.', 'Learn the wind here. Sela in Gilantre will teach you the beasts.'] },
@@ -499,12 +499,18 @@ export class Butterfly {
   }
 }
 
+/** The people, birds and butterflies of the open world. */
 export function createAmbient(game) {
-  const rng = new RNG(31337);
-  const npcs = NPC_DEFS.map((d) => new NPC(game, d));
-  const fowl = [];
-  const townsfolk = (game.world.townsfolk || []).map((p) => new NPC(game, p));
-  const farmers = (game.world.farms || []).map((farm) => new NPC(game, {
+  const ambient = { npcs: [], fowl: [], butterflies: [] };
+  fillAmbient(game, ambient);
+  return ambient;
+}
+
+/** Add whoever lives on a continent that has been made since the last time (World.raise). Nobody is made twice. */
+export function fillAmbient(game, ambient) {
+  const w = game.world;
+  const here = new Set(ambient.npcs.map((n) => n.def.id));
+  const farmers = (w.farms || []).map((farm) => ({
     id: farm.id,
     name: farm.farmer,
     title: 'Farmer',
@@ -514,7 +520,27 @@ export function createAmbient(game) {
     look: farm.look,
     lines: farm.lines,
   }));
-  const butterflies = [];
+  const folk = [
+    ...NPC_DEFS,
+    ...farmers,
+    ...(w.townsfolk || []),
+    // The Northern Jungle villages.
+    ...(w.tribe?.folk || []),
+    // The Gilantre Exchange: brokers, tenders and the crowd of hunters browsing the stalls.
+    ...(w.exchange?.folk || []),
+    // Folk other builders add to the overworld, such as Captain Merrow on the Pirate Shore pier.
+    ...(w.extraFolk || []),
+  ];
+  for (const def of folk) {
+    if (here.has(def.id) || !w.npcSpots?.[def.spot]) continue;
+    ambient.npcs.push(new NPC(game, def));
+  }
+  // Every butterfly there is flies on Noreldin.
+  if (!ambient.butterflies.length && (!w.raised || w.raised.has('noreldin'))) addButterflies(game, ambient.butterflies);
+}
+
+function addButterflies(game, butterflies) {
+  const rng = new RNG(31337);
   const colors = [0xffd23f, 0xff7aa8, 0x7fd0ff, 0xffffff, 0xff9a3a, 0xc27bff];
   for (let i = 0; i < 16; i++) {
     const x = rng.range(40, 110);
@@ -531,8 +557,6 @@ export function createAmbient(game) {
       butterflies.push(new Butterfly(game, 416 + rng.range(0, 32), 132 + rng.range(0, 24), colors[i % colors.length]));
     }
   }
-  // The Northern Jungle villages: their people, and butterflies over the gardens.
-  const tribeFolk = (game.world.tribe?.folk || []).map((p) => new NPC(game, p));
   for (const v of game.world.tribe?.villages || []) {
     for (let i = 0; i < 8; i++) {
       const a = rng.range(0, Math.PI * 2);
@@ -540,15 +564,10 @@ export function createAmbient(game) {
       butterflies.push(new Butterfly(game, v.x + Math.cos(a) * r, v.z + Math.sin(a) * r, colors[i % colors.length]));
     }
   }
-  // The Gilantre Exchange: brokers, tenders and the crowd of hunters browsing the stalls.
-  const exchangeFolk = (game.world.exchange?.folk || []).map((p) => new NPC(game, p));
   if (game.world.exchange) {
     const ex = game.world.exchange;
     for (let i = 0; i < 6; i++) butterflies.push(new Butterfly(game, ex.x + rng.range(-14, 14), ex.z + rng.range(-4, 16), colors[i % colors.length]));
   }
-  // Folk other builders add to the overworld, such as Captain Merrow on the Pirate Shore pier.
-  const extraFolk = (game.world.extraFolk || []).map((p) => new NPC(game, p));
-  return { npcs: npcs.concat(farmers, townsfolk, tribeFolk, exchangeFolk, extraFolk), fowl, butterflies };
 }
 
 /** Make the people of a realm the first time a hunter arrives (Falenstine's), and add them to the ambient crowd. */
