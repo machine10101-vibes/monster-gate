@@ -347,7 +347,7 @@ test('the game mounts its World 1 connection without a second fetch and without 
 test('the game loop steps only while WorldHold allows it, and the hold card has a way out', () => {
   assert.match(main, /this\.worldHold = new WorldHold\(this\);/);
   const loop = main.slice(main.indexOf('  loop(now) {'), main.indexOf('  step(dt, rawDt) {'));
-  assert.match(loop, /if \(!this\.worldHold\.sync\(\)\) this\.step\(dt, rawMs \/ 1000\);/);
+  assert.match(loop, /const held = this\.worldHold\.sync\(\);\s*(?:\/\/[^\n]*\s*)?if \(!this\.crossing\?\.sync\(\) && !held\) this\.step\(dt, rawMs \/ 1000\);/);
   assert.equal((loop.match(/this\.step\(/g) || []).length, 1, 'one call site, and it is gated');
   assert.match(loop, /this\.renderer\.render\(this\.scene, this\.camera\);/, 'the world is still drawn behind the card');
   assert.match(main, /leaveHeldHunt\(\) \{\s*if \(!this\.started\) return false;\s*this\.capacitySolo = false;\s*return this\.returnToCharacterSelect\(\);/);

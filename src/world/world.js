@@ -664,7 +664,7 @@ export class World {
   /** True when the ground at (x, z) of the open world has been made, or is being made this moment. */
   hasGround(x) {
     const id = continentAt(x);
-    return this.raised.has(id) || this.making === id;
+    return !this.raised || this.raised.has(id) || this.making === id;
   }
 
   /**

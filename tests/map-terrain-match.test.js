@@ -47,7 +47,8 @@ test('full map and minimap both use the world terrain raster', () => {
   const world = readFileSync(new URL('../src/world/world.js', import.meta.url), 'utf8');
   const hud = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8');
   assert.match(world, /rasterPlaymap\([\s\S]*tileCanvas: this\.tileCanvas/);
-  assert.match(world, /paintMapDecks\(this\.tileCanvas, this\.lands/);
+  assert.match(world, /this\.paintLands\(this\.lands\);/);
+  assert.match(world, /paintMapDecks\(this\.tileCanvas, lands/);
   assert.match(world, /this\.mapRoofs\.push\(/);
   assert.match(hud, /cave \? cave\.minimap : world\.minimapCanvas/);
   assert.match(hud, /game\.world\.minimapCanvas/);
