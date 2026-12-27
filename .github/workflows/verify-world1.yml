@@ -31,7 +31,7 @@ jobs:
       - name: Install persistence dependencies
         run: npm ci --prefix server/persistence
       - name: Run client and live server tests
-        run: test ${{ matrix.part }} != 2
+        run: node --test --test-shard=${{ matrix.part }}/3 tests/*.js server/tests/*.test.js
 
   # The check to wait for: passes only if every part above did, the persistence tests pass and the client builds.
   verify:

@@ -15,3 +15,4 @@
 
 ## Checks
 
+- On GitHub, with part 2 made to fail on purpose (`eafc5af0`, #972): `test-and-build` and `verify` both failed, and the other parts ran to their end.

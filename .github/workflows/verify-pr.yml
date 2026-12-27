@@ -36,7 +36,7 @@ jobs:
       - name: Run tests
         timeout-minutes: 25
         # The same files as `npm test`. Node takes its options only before the file names, so this is not `npm test -- --test-shard`.
-        run: test ${{ matrix.part }} != 2
+        run: node --test --test-shard=${{ matrix.part }}/3 tests/*.js server/tests/*.test.js
 
   # The check to wait for before a merge: passes only if every part above did, and the site builds.
   test-and-build:
