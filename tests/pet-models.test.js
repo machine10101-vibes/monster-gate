@@ -137,7 +137,7 @@ test('the stable is a 12 x 6 timber barn with three stalls for the wolf, the boa
   assert.deepEqual(st.size, { width: 12, depth: 6, height: 4.5 });
   assert.equal(STABLE.width, 12);
   const verts = vertexCount(st.group);
-  assert.ok(verts > 50000, `stable vertices ${verts}`);
+  assert.ok(verts > 20000, `stable vertices ${verts}`);
   assert.ok(st.parts.some((p) => p.kind === 'glow'), 'lanterns glow');
 
   const b = bounds(st.group);

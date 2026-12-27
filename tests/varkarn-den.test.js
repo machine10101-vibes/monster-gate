@@ -172,7 +172,7 @@ test('the gate stands on the sand west of the Oasis and the jump is accepted bot
   assert.ok(DEN_LANDINGS.some((l) => l.id === 'varkarn-out' && l.x === V.outer.landing.x && l.z === V.outer.landing.z));
   const w = src('../src/world/world.js');
   assert.match(w, /placeRuneGate\(this, \{ name: 'ironhide-gate', x: g\.x, z: g\.z, yaw: g\.yaw \}\)/);
-  assert.match(w, /this\.varkarnDen = buildVarkarnDen\(this\);/);
+  assert.match(w, /this\.varkarnDen = onEntry\(this, DEN_CARDS\.varkarn, buildVarkarnDen\);/);
   assert.match(src('../src/ui/hud.js'), /cave\.kind === 'varkarn'/);
 });
 

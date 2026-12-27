@@ -85,9 +85,11 @@ import {
   worldWsUrl,
 } from './net/worldPlay.js';
 import { BUILD_ID } from './ui/buildId.js';
+import { keptStats, onGraphicsRestored, watchPage } from './engine/graphicsLoss.js';
 import { cancelSmithingQueues, smithingDurationMs, startSmithingQueue } from './ui/smithingQueue.js';
 import { mountLoading } from './ui/boot.js';
 import {
+  GL_RESTORE_MS,
   armContextLost,
   defaultGlProbe,
   isWebGLFailure,
@@ -376,6 +378,9 @@ function fullscreenHelp() {
       : 'For true fullscreen on iPad: tap Share, then Add to Home Screen, and open Monster Gate from there.';
   return 'This browser would not go fullscreen. Try your browser menu, or press F11.';
 }
+
+/** The panels that hold painted pictures and can simply be opened again, after the browser wiped them (Game.repaintPictures). */
+const REPAINT_PANELS = ['bag', 'gear', 'forge', 'catalog', 'fletching', 'weaving', 'leatherworking', 'stats', 'map'];
 
 /** A one-off note about this device to the World 1 log (what fullscreen did, for example). */
 function sendClientNote(kind, data) {
@@ -667,6 +672,7 @@ class Game {
       this.glWatch = armContextLost(this.canvas, {
         onFail: () => showBootGlFail(),
       });
+      this.watchGraphics();
       return true;
     } catch {
       showBootGlFail();
@@ -3256,6 +3262,8 @@ class Game {
     p.heal(n);
     const got = Math.max(0, Math.round(p.hp - before));
     if (got > 0) this.hud.floatText(...this.screenOf(p.pos.x, p.pos.y + 2.2, p.pos.z), '+' + got, 'gold');
+    // A champion of the group mends as it goes (server/finderChampions.js): the number says enough.
+    if (msg.champion) return;
     this.hud.toast(`${String(msg.from_name || 'A hunter').slice(0, 24)} healed you`, 1400);
     this.audio.select();
   }
@@ -3377,6 +3385,136 @@ class Game {
     if (this.sel === slot && !item.bagRef) this.selectSlot(slot, true);
     this.saveItemHotbar();
     return true;
+  }
+
+  /**
+   * A browser can lose its graphics for a moment (its graphics process restarts, a phone takes the memory back).
+   * The 3D view comes back by itself, but every 2D picture is wiped: the hot bar's items, portraits, skill pictures
+   * and the minimap stayed blank until the page was loaded again. So when graphics come back they are all painted
+   * again (engine/graphicsLoss.js), and World 1's log is told what this device did, since what makes a device lose
+   * its graphics can only be found from the devices it happens on.
+   */
+  watchGraphics() {
+    if (this.graphicsWatch || !this.canvas?.addEventListener) return;
+    watchPage();
+    let lostAt = 0;
+    let stuck = 0;
+    this.graphicsLosses = 0;
+    this.canvas.addEventListener('webglcontextlost', () => {
+      if (lostAt) return;
+      lostAt = performance.now();
+      this.graphicsLosses++;
+      const info = this.renderer?.info;
+      this.graphicsLost = {
+        n: this.graphicsLosses,
+        up: Math.round(lostAt / 1000),
+        hidden: typeof document !== 'undefined' && document.visibilityState === 'hidden',
+        geo: info?.memory?.geometries ?? null,
+        tex: info?.memory?.textures ?? null,
+        calls: info?.render?.calls ?? null,
+        tris: info?.render?.triangles ?? null,
+      };
+      // Not back in good time: the "couldn't start 3D graphics" card is up by now (glFail.js). Say so.
+      stuck = setTimeout(() => {
+        stuck = 0;
+        this.reportGraphicsLoss({ restored: false, ms: Math.round(performance.now() - lostAt) });
+      }, GL_RESTORE_MS + 1500);
+    });
+    this.canvas.addEventListener('webglcontextrestored', () => {
+      if (!lostAt) return;
+      if (stuck) clearTimeout(stuck);
+      stuck = 0;
+      // Reported once the pictures are painted again, with how that went (repaintPictures).
+      this.graphicsBack = { restored: true, ms: Math.round(performance.now() - lostAt) };
+      lostAt = 0;
+    });
+    this.graphicsWatch = onGraphicsRestored((info) => this.repaintPictures(info), 10);
+  }
+
+  /** Paint again every picture the browser wiped when it lost its graphics. Gives what was done, for the report. */
+  repaintPictures(info = {}) {
+    const done = { why: info.why || '', kept: info.kept || 0, hotbar: 0, hud: 0, maps: false, panel: '' };
+    const step = (fn) => {
+      try {
+        return fn();
+      } catch (err) {
+        // One picture failing must not leave the rest blank.
+        console.warn('repaint', err);
+        return null;
+      }
+    };
+    const t0 = performance.now();
+    let t1 = t0;
+    /** How long each part took, for the report: a slow one freezes the game while it runs. */
+    const lap = () => {
+      const now = performance.now();
+      const ms = Math.round(now - t1);
+      t1 = now;
+      return ms;
+    };
+    if (this.hud && this.items) {
+      step(() => {
+        if (!this.hud.slots?.length) return;
+        this.hud.buildHotbar(this.items, (i) => this.onHotbar(i), (i) => this.hud.openPanel('bag', this, { assignSlot: i }));
+        this.itemsChanged();
+        done.hotbar = this.items.length;
+      });
+      done.hotbarMs = lap();
+      done.hud = step(() => this.hud.repaintPictures()) || 0;
+      done.hudMs = lap();
+      step(() => {
+        if (this.player) this.hud.updateSkillbar(this);
+      });
+      // The pet bar's skills are painted when it is made up: the skill pictures above cover them.
+      step(() => {
+        const open = this.hud.panelOpen ? this.hud.panelId : null;
+        if (open && REPAINT_PANELS.includes(open)) {
+          this.hud.openPanel(open, this);
+          done.panel = open;
+        }
+      });
+    }
+    // The maps are painted once, as the world is built: on the first pass only (a second would do the work twice).
+    lap();
+    if (info.pass === undefined || !String(info.why || '').endsWith('-again')) done.maps = !!step(() => this.world?.repaintMaps?.());
+    done.mapsMs = lap();
+    done.repaintMs = Math.round(performance.now() - t0);
+    this.lastRepaint = done;
+    const back = this.graphicsBack;
+    if (back) {
+      this.graphicsBack = null;
+      this.reportGraphicsLoss({ ...back, ...done });
+    }
+    return done;
+  }
+
+  /** One line to World 1's log about a loss of graphics on this device: the first three of a visit. */
+  reportGraphicsLoss(data) {
+    const lost = this.graphicsLost || {};
+    const n = lost.n || this.graphicsLosses || 1;
+    if (n > 3) return;
+    let gpu = '';
+    try {
+      const gl = this.renderer?.getContext?.();
+      const ext = gl && !gl.isContextLost() && gl.getExtension('WEBGL_debug_renderer_info');
+      if (ext) gpu = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '').slice(0, 120);
+    } catch {
+      /* a report must never break the game */
+    }
+    const heap = typeof performance !== 'undefined' && performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null;
+    sendClientNote(n === 1 ? 'gl-lost' : `gl-lost-${n}`, {
+      ...lost,
+      ...data,
+      realm: this.world?.realm || '',
+      zone: String(this.hud?.el?.area?.textContent || this.zone || '').slice(0, 40),
+      size: this.canvas ? `${this.canvas.width}x${this.canvas.height}` : '',
+      dpr: typeof devicePixelRatio === 'number' ? Math.round(devicePixelRatio * 100) / 100 : null,
+      mem: typeof navigator !== 'undefined' ? navigator.deviceMemory ?? null : null,
+      heap,
+      gpu,
+      keptCanvases: keptStats().count,
+      build: BUILD_ID,
+    });
   }
 
   /** The starter blade stands in for whatever weapon is actually equipped. */
@@ -4894,7 +5032,8 @@ class Game {
     }
     const rift = this.world.realm === 'rift' && this.net?.role === 'guest';
     const where = el.querySelector('.faint-where');
-    if (where) where.textContent = rift ? 'the rift camp' : 'Oakhollow';
+    const gate = this.mmo?.finder?.wakesAt;
+    if (where) where.textContent = rift ? 'the rift camp' : gate ? 'your group, at the gate' : 'Oakhollow';
     const num = el.querySelector('.faint-count');
     const fill = el.querySelector('.faint-bar i');
     const skip = el.querySelector('.faint-skip');
@@ -4943,6 +5082,14 @@ class Game {
       this.hud.setArea('Waygate Rift');
       this.snapCamera();
       this.hud.banner('Rift', 'Back on your feet', 2000);
+      return;
+    }
+    // A group of the Group Finder is still in there: up again inside the gate, and back to them.
+    const gate = this.mmo?.finder?.wakesAt;
+    if (gate) {
+      this.player.respawn(gate.x, gate.z);
+      this.snapCamera();
+      this.hud.banner(gate.name, 'Your group fights on', 2200);
       return;
     }
     if (this.world.realm === 'cave' || this.world.realm === 'rift') restoreOverworld(this);
@@ -5249,6 +5396,7 @@ class Game {
     w.group.visible = realm === 'over';
     w.hideDens();
     if (realm === 'cave') w.showDen(w.denAt(Number(pose?.x), Number(pose?.z)) || w.den);
+    if (realm === 'rift') w.rift?.prepare?.();
     if (w.rift) w.rift.group.visible = realm === 'rift';
     if (pose) {
       this.player.pos.set(Number(pose.x) || 72, Number(pose.y) || 3, Number(pose.z) || 72.5);
@@ -5606,6 +5754,14 @@ class Game {
     return best;
   }
 
+  /** The person F would speak to from here, or null: nobody in range, or a thing to gather stands nearer. */
+  talkTarget() {
+    const npc = this.nearestTalkNpc();
+    if (!npc) return null;
+    const p = this.player.pos;
+    return !this.gather || this.gather.yieldsTo(Math.hypot(p.x - npc.x, p.z - npc.z)) ? npc : null;
+  }
+
   openWaygate() {
     this.hud.openPanel('waygate', this);
     this.hud.panelId = 'waygate';
@@ -5643,7 +5799,7 @@ class Game {
         return;
       }
     }
-    if (!this.talkNpc && this.gather.interact()) return;
+    if (!this.talkNpc && !(npcNear && this.gather.yieldsTo(nd)) && this.gather.interact()) return;
     if (!this.talkNpc && !npcNear) {
       const body = this.nearestBody(BODY_RANGE);
       if (body) {
@@ -5733,6 +5889,10 @@ class Game {
     }
     if (near.def.service === 'stablemaster' && !script) {
       this.openRidingStable(near);
+      return;
+    }
+    if (near.def.service === 'tackle' && !script) {
+      this.openTackleShop(near);
       return;
     }
     if (near.def.service === 'enchanter' && !script) {
@@ -5988,6 +6148,14 @@ class Game {
     this.refreshMountStock();
   }
 
+  /** The fishing supplies stall at Windward Haven: every tool a fish needs, for gold. */
+  openTackleShop(npc) {
+    if (this.player?.dead) return;
+    this.tackleSeller = { x: npc.x, z: npc.z };
+    this.hud.openPanel('tackleShop', this, { npcName: npc.name });
+    this.audio.select?.();
+  }
+
   /**
    * How many of each token warhorse the stable can still sell, asked of the server for the panel (signed-in email
    * accounts only: nobody else can pay in crypto). The panel repaints when the answer comes.
@@ -6204,6 +6372,8 @@ class Game {
     this.hud.setMountButton?.(!!this.progress?.activeMount || !!this.progress?.mounts?.owned?.length, !!P.mountKind);
     const sm = this.stableMaster;
     if (sm && this.hud.panelOpen && this.hud.panelId === 'ridingStable' && Number.isFinite(sm.x) && Math.hypot(P.pos.x - sm.x, P.pos.z - sm.z) > 5) this.hud.closePanel();
+    const ts = this.tackleSeller;
+    if (ts && this.hud.panelOpen && this.hud.panelId === 'tackleShop' && Math.hypot(P.pos.x - ts.x, P.pos.z - ts.z) > 5) this.hud.closePanel();
     const kind = this.progress?.activeMount;
     if (kind && !horseReady(kind) && this.horseWarm !== kind) {
       this.horseWarm = kind;
@@ -7858,8 +8028,10 @@ class Game {
     this.syncViewDistance();
     if (!this.campParked) {
       const roofed = this.world.realm === 'cave' || this.world.realm === 'rift' || this.world.realm === 'colosseum';
-      this.snowfall.update(dt, t, this.camera.position, roofed ? 0 : this.chill);
-      this.ashfall.update(dt, t, this.camera.position, roofed ? 0 : this.ember);
+      // It falls round the hunter, between them and the camera, however far the camera is drawn back.
+      const air = this.camera.position.clone().lerp(this.cam.look, 0.6);
+      this.snowfall.update(dt, t, air, roofed ? 0 : this.chill);
+      this.ashfall.update(dt, t, air, roofed ? 0 : this.ember);
     }
     const camp = this.charSelect?.active ? this.charSelect.stage : null;
     const lights = camp ? camp.lightSpots : this.world.realm === 'cave' ? this.world.den.lights : this.world.realm === 'rift' ? this.world.rift.lights : this.world.realm === 'colosseum' ? this.world.colosseum.lights : this.world.lightSpots;

@@ -218,6 +218,25 @@ export function readCaps(raw) {
   return caps;
 }
 
+/**
+ * The party a reconnecting hunter says they were in: its id, its members' ids, its leader and its loot rule. Used
+ * only to put a party back together after World 1 restarted (server/social.js reunite), never to make a new one.
+ */
+export function readPartyClaim(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const id = typeof raw.id === 'string' ? raw.id.trim().slice(0, 32) : '';
+  const members = Array.isArray(raw.members)
+    ? [...new Set(raw.members.filter((m) => typeof m === 'string' && m).map((m) => m.slice(0, 64)))]
+    : [];
+  if (!id || members.length < 2 || members.length > 8) return null;
+  return {
+    id,
+    members,
+    leader: typeof raw.leader === 'string' ? raw.leader.slice(0, 64) : '',
+    loot: raw.loot === 'need_greed' ? 'need_greed' : 'round_robin',
+  };
+}
+
 export function readHello(msg) {
   if (msg.type !== TYPES.hello) throw new ProtocolError('protocol', 'Expected hello.');
   const token = typeof msg.token === 'string' ? msg.token.trim() : '';
@@ -231,6 +250,7 @@ export function readHello(msg) {
     armor: cleanArmor(msg.armor),
     zone: cleanZone(msg.zone),
     caps: readCaps(msg.caps),
+    party: readPartyClaim(msg.party),
   };
 }
 
@@ -412,13 +432,14 @@ export function quantizedPlayer(p) {
     sheath: p.sheath,
     zone: p.zone,
     hp: p.hp,
+    max_hp: p.maxHp,
     pvp_team: p.pvpTeam ?? null,
     pvp_dead: !!p.pvpDead,
     title: p.pvpField?.title || p.pvpTitle || null,
   };
 }
 
-const POSE_KEYS = ['name', 'x', 'y', 'z', 'yaw', 'move', 'anim', 'combo', 'attack_u', 'block', 'held', 'sheath', 'zone', 'hp', 'pvp_team', 'pvp_dead', 'title'];
+const POSE_KEYS = ['name', 'x', 'y', 'z', 'yaw', 'move', 'anim', 'combo', 'attack_u', 'block', 'held', 'sheath', 'zone', 'hp', 'max_hp', 'pvp_team', 'pvp_dead', 'title'];
 
 function sameLook(a, b) {
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);

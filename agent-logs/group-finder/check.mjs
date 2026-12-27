@@ -40,16 +40,16 @@ await Promise.all([open('ann'), open('bea')]);
 await until('the board', () => page('ann', 'return !!g.mmo.finder.board'));
 assert.deepEqual(await page('ann', "return [...document.querySelectorAll('.gf .gf-role')].map((n) => n.disabled)"), [false, true, false], 'a Warrior cannot heal');
 assert.equal(await page('ann', "return document.querySelectorAll('.gf-row').length"), 29);
-await page('ann', "const f = document.querySelector('.gf-tools input'); f.value = 'budge n'; f.dispatchEvent(new Event('input')); g.mmo.finder.choose({ instances: [], full: false }); return 1");
+await page('ann', "const f = document.querySelector('.gf-tools input'); f.value = 'budge n'; f.dispatchEvent(new Event('input')); g.mmo.finder.choose({ instances: [], kind: 'quick' }); return 1");
 assert.equal(await page('ann', "return document.querySelector('.gf-go').disabled"), true, 'nothing chosen, nothing to queue for');
 await press('ann', 'The Budge Nest');
 await shot('ann', 'panel-search', 1280, 720);
 await page('ann', "const f = document.querySelector('.gf-tools input'); f.value = ''; f.dispatchEvent(new Event('input')); return 1");
 await shot('ann', 'panel', 1280, 720);
 await shot('bea', 'phone-panel', 390, 844);
-await press('ann', 'Find a group');
-await page('bea', "g.mmo.finder.choose({ instances: ['budge', 'tide'], full: false }); return 1");
-await press('bea', 'Find a group');
+await press('ann', 'Join the queue');
+await page('bea', "g.mmo.finder.choose({ instances: ['budge', 'tide'], kind: 'quick' }); return 1");
+await press('bea', 'Join the queue');
 await until('both wait', async () => (await status('ann')) === 'queued' && (await status('bea')) === 'queued');
 await page('bea', 'g.hud.closePanel(); return 1');
 await Promise.all([shot('ann', 'waiting', 1280, 720), shot('bea', 'phone-pill', 844, 390)]);
@@ -66,10 +66,16 @@ assert.deepEqual((await page('ann', 'return g.social.snapshot().party.members.ma
 await until('the monsters of the den', () => page('ann', "return g.monsters.filter((m) => m.serverId && Math.hypot(m.x - 1232, m.z - 920) < 90).length > 0"));
 await shot('ann', 'arrived', 1280, 720);
 step('both stand in the Budge Nest as one party, and see each other and the den\'s monsters');
+await until('both see their group', async () => (await page('ann', "return document.getElementById('run-frame').textContent")).includes('Bea') && !(await page('bea', "return document.getElementById('run-frame').hidden")));
+// The boss falls (one blow short of it, World 1 strikes the last), and both read what everybody did.
+await world("const run = [...srv.world.runs.runs.values()][0]; const boss = run.monsters.find((m) => m.type === run.goal.type); boss.hp = 0; boss.state = 'dead'; srv.world.runs.dealt(session('ann'), boss, 1, true); return 1");
+for (const who of ['ann', 'bea']) await until(`${who} reads the report`, () => page(who, "return document.querySelector('.gf-report')?.classList.contains('on')"));
+await shot('ann', 'report', 1280, 720);
+for (const who of ['ann', 'bea']) await page(who, 'g.mmo.finder.read(); return 1');
 
 /* two: from inside one den, that party queues for a full group across the sea */
 await open('ann');
-await page('ann', "g.mmo.finder.choose({ instances: ['titanfold'], full: true }); return 1");
+await page('ann', "g.mmo.finder.choose({ instances: ['titanfold'], kind: 'full' }); return 1");
 await press('ann', 'Queue the party');
 await until('the role check on the phone', async () => (await status('bea')) === 'roles');
 await shot('bea', 'phone-roles', 390, 844);

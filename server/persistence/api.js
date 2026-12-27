@@ -24,14 +24,14 @@ export function createPersistence(options = {}) {
 
   const signals = [];
 
-  async function write(userId, patch, { importedAt, debitGold = 0 } = {}) {
+  async function write(userId, patch, { importedAt, debitGold = 0, debitFor = 'the charter' } = {}) {
     const id = requireUserId(userId);
     let lastError;
     for (let attempt = 0; attempt < 4; attempt++) {
       const current = await adapter.load(id);
       if (!current) throw new PersistenceError('not_found', 'Character not found.');
       const gold = Number(current.state?.gold) || 0;
-      if (gold < debitGold) throw new PersistenceError('insufficient_gold', 'You need more World 1 gold for the charter.');
+      if (gold < debitGold) throw new PersistenceError('insufficient_gold', `You need more World 1 gold for ${debitFor}.`);
       const { name: _ignoreName, ...rest } = patch && typeof patch === 'object' ? patch : {};
       void _ignoreName;
       const payload = debitGold ? { ...rest, gold: gold - debitGold } : rest;
@@ -76,6 +76,10 @@ export function createPersistence(options = {}) {
       return typeof adapter.loadStatOverrides === 'function' ? adapter.loadStatOverrides() : null;
     },
 
+    /** Hunters who have cleared instances with a group, the most first: [{ key, name, cls, groups }] (src/data/finderRecord.js). */
+    async finderRecords(limit = 300) {
+      return typeof adapter.finderRecords === 'function' ? adapter.finderRecords(limit) : [];
+    },
     /** Hunters who have fought in the Colosseum, best first: [{ key, name, cls, pvp }]. Empty when the adapter keeps none. */
     async pvpStandings(limit = 200, week = '') {
       return typeof adapter.pvpStandings === 'function' ? adapter.pvpStandings(limit, week) : [];
@@ -140,6 +144,21 @@ export function createPersistence(options = {}) {
       const id = requireUserId(userId);
       await queue.flush(id);
       return write(id, { hunter }, { debitGold: fare });
+    },
+
+    /**
+     * Sell a character a journal tool (the fishing supplies stall): the price and the tool go in one versioned write.
+     * Resolves to the gold taken, 0 when they already had it, so a reply lost on the way can safely be asked again.
+     */
+    async buyTool(userId, tool, price) {
+      const id = requireUserId(userId);
+      await queue.flush(id);
+      const has = (row) => row?.state?.journal?.ownedTools?.[tool] === true;
+      const current = await adapter.load(id);
+      if (has(current)) return 0;
+      const ownedTools = { ...(current?.state?.journal?.ownedTools || {}), [tool]: true };
+      await write(id, { journal: { ownedTools } }, { debitGold: price, debitFor: 'that' });
+      return price;
     },
 
     /**

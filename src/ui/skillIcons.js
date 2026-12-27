@@ -1417,10 +1417,22 @@ function ctx2(ctx, fn) {
   ctx.restore();
 }
 
+/** Which skill each canvas shows, or the function that paints it, to paint it again (repaintSkillArt). */
+const shown = new WeakMap();
+
+/** A canvas painted with more than a skill's art (an emblem over it, or a plain glyph): how to paint it again. */
+export function repaintWith(canvas, paint) {
+  if (canvas) shown.set(canvas, paint);
+}
+
 /** Paint a skill's icon. Returns false when the skill has no painted art. */
 export function paintSkillArt(canvas, skill) {
   const draw = skill && (ICONS[skill.id] || (skill.look && ICONS[skill.look[0]]));
-  if (!draw) return false;
+  if (!draw) {
+    shown.delete(canvas);
+    return false;
+  }
+  shown.set(canvas, skill);
   canvas.width = ICON_SIZE;
   canvas.height = ICON_SIZE;
   canvas.style.imageRendering = 'auto';
@@ -1433,6 +1445,22 @@ export function paintSkillArt(canvas, skill) {
   ctx.fillStyle = rad(ctx, C, C, 34, [[0.6, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.45)']]);
   ctx.fillRect(0, 0, ICON_SIZE, ICON_SIZE);
   return true;
+}
+
+/**
+ * Paint every skill picture on the page again, as it was: the browser wipes them when it loses its graphics for a
+ * moment (engine/graphicsLoss.js). Gives how many.
+ */
+export function repaintSkillArt(root = typeof document !== 'undefined' ? document : null) {
+  let n = 0;
+  for (const canvas of root?.querySelectorAll?.('canvas') || []) {
+    const how = shown.get(canvas);
+    if (typeof how === 'function') {
+      how();
+      n++;
+    } else if (how && paintSkillArt(canvas, how)) n++;
+  }
+  return n;
 }
 
 export const ICON_IDS = Object.keys(ICONS);

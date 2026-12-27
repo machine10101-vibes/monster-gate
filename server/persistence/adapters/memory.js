@@ -109,6 +109,12 @@ export function createMemoryAdapter(options = {}) {
         .map((row) => ({ key: row.user_id, name: row.name, cls: row.state?.skills?.classId || null, pvp: JSON.parse(JSON.stringify(row.state.pvp)) }));
     },
 
+    async finderRecords(limit = 300) {
+      return [...byUser.values()].filter((row) => !row.retired_at && (row.state?.pvp?.groups?.n | 0) > 0)
+        .sort((a, b) => b.state.pvp.groups.n - a.state.pvp.groups.n).slice(0, limit)
+        .map((row) => ({ key: row.user_id, name: row.name, cls: row.state?.skills?.classId || null, groups: JSON.parse(JSON.stringify(row.state.pvp.groups)) }));
+    },
+
     /** Tests can set the balance overrides here: { data, version }. */
     statOverrides: null,
     async loadStatOverrides() {

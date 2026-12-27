@@ -1,250 +1,237 @@
-import { hash3, jitter, shade } from '../../../engine/voxel.js';
-import { MARBLE } from '../../holyCastle.js';
-import { Block, grain } from '../carve.js';
-import { darkIron, gilt, oak, SANDSTONE, steel } from '../stone.js';
+import { hash3, shade } from '../../../engine/voxel.js';
+import { SKIN } from '../../joinery.js';
+import { go } from '../../cutKit.js';
+import { ROPE_C, column as shaft, figure, shield, sword } from '../../furnish.js';
+import { flat } from '../../falenstineKit.js';
+import { DARK_IRON, GILT, OAK, STEEL, TAU, acanthus, pieces, polar, polearm, rubble, trio } from '../pieceKit.js';
 
 /** What stands on the sand of the Grand Coliseum. */
 
-const TAU = Math.PI * 2;
-const marble = grain(MARBLE, 13, 3, 0.02);
-const sandstone = grain(SANDSTONE, 15, 3, 0.02);
-const crimson = grain([0xa82c22, 0x94241c, 0xbb382c], 23, 2, 0.03);
-const leather = grain([0x6b4022, 0x7a4c2a, 0x5a341b], 24, 2, 0.03);
+const MARBLE = [0xeceae4, 0xe1ded6, 0xf4f2ed];
+const SAND = [0xe6cc98, 0xdcc08a, 0xecd6a8, 0xd8ba84];
+const CRIMSON = 0xb03428;
+const AZURE = 0x2f5fb8;
+const CREAM = 0xe8d8b0;
+const BRONZE = 0xb9813c;
+const O = [0, 0, 0];
 
 /** A bronze gladiator, sword to the sky, on a drum of marble and gold with his victories carved round it. */
 export function champion({ r }) {
-  const B = new Block(4.2, 8.7, 4.2, 0.08);
-  const bronze = grain([0xb9813c, 0xa8722f, 0xc48c44, 0xb07836], 21, 3, 0.02);
-  const worn = grain([0x7a4f22, 0x6b441c, 0x84592a], 22, 2, 0.02);
+  const [K] = trio(3);
+  const n = 12;
+  const o = { sides: n * 2, stuff: SKIN.MARBLE, smooth: false };
   // Three broad steps, a carved drum, and a cornice with a run of dentils under it.
-  B.turned([[0, r], [0.24, r]], marble);
-  B.turned([[0.24, r - 0.1], [0.32, r - 0.1]], gilt);
-  B.turned([[0.32, r - 0.24], [0.5, r - 0.24]], marble);
-  const relief = (a, y) => {
-    // Twelve panels: a shield, then crossed swords, turn about.
-    const n = a * 12;
-    const u = ((n % 1) - 0.5) * 0.76;
-    const v = y - 0.93;
-    if (Math.abs(u) > 0.34) return 2;
-    if (Math.floor(n) % 2) return Math.abs(Math.abs(u) - Math.abs(v) * 0.72) < 0.055 && Math.abs(v) < 0.33 ? 1 : 0;
-    return Math.hypot(u, v) < 0.27 ? (Math.hypot(u, v) < 0.09 || Math.hypot(u, v) > 0.2 ? 1 : 3) : 0;
-  };
-  B.turned({ y0: 0.5, y1: 1.36, most: r - 0.3, r: (y, a) => (relief(a, y) ? r - 0.3 : r - 0.4) }, (i, j, k, a, d) => {
-    const m = relief(a, (j + 0.5) * B.v);
-    return d > 0.12 ? marble(i, j, k) : m === 1 ? gilt(i, j, k) : m === 3 ? crimson(i, j, k) : m === 2 ? marble(i, j, k) : shade(marble(i, j, k), 0.8);
-  });
-  B.turned({ y0: 1.36, y1: 1.44, most: r - 0.2, r: (y, a) => ((a * 48) % 1 < 0.55 ? r - 0.2 : r - 0.34) }, marble);
-  B.turned([[1.44, r - 0.12], [1.52, r - 0.12]], gilt);
-  B.turned([[1.52, r - 0.2], [1.68, r - 0.3]], marble);
-
-  // The man himself: weight on the back leg, shoulders open, everything two and a half times life.
-  const s = 2.45;
-  const P = (x, y, z) => [x * s, 1.66 + y * s, z * s];
-  const limb = (a, b, r0, r1, c) => B.limb(P(...a), P(...b), r0 * s, r1 * s, c);
-  const ball = (x, y, z, rx, ry, rz, c) => B.ball(...P(x, y, z), rx * s, ry * s, rz * s, c);
-  const legs = [[-0.12, -0.18, -0.12], [0.12, 0.2, 0.13]];
-  for (const [hip, foot, dz] of legs) {
-    const side = Math.sign(hip);
-    limb([hip, 0.92, 0], [side * 0.18, 0.52, dz * 0.7 + 0.05], 0.105, 0.075, bronze);
-    limb([side * 0.18, 0.5, dz * 0.7 + 0.04], [foot, 0.1, dz], 0.08, 0.052, bronze);
-    ball(side * 0.185, 0.36, dz * 0.8, 0.075, 0.12, 0.08, bronze);
-    // Greaves with a ridge down the shin, and a boot.
-    limb([side * 0.18, 0.5, dz * 0.7 + 0.09], [foot, 0.12, dz + 0.045], 0.06, 0.045, gilt);
-    limb([foot, 0.05, dz - 0.05], [foot * 1.1, 0.04, dz + 0.16], 0.055, 0.045, worn);
+  K.turn(O, 'y', [[r, 0], [r, 0.2, MARBLE[1]], [r - 0.04, 0.24, MARBLE[0]], [r - 0.12, 0.24, MARBLE[0]], [r - 0.12, 0.33, GILT, SKIN.BRASS], [r - 0.24, 0.33, GILT, SKIN.BRASS], [r - 0.24, 0.48, MARBLE[1]], [r - 0.28, 0.52, MARBLE[0]], [r - 0.62, 0.52, MARBLE[0]]], o);
+  const d = r - 0.42;
+  K.turn(O, 'y', [[d, 0.52], [d, 1.38, shade(MARBLE[1], 0.86)], [r - 0.36, 1.38, MARBLE[0]], [r - 0.32, 1.42, MARBLE[0]], [r - 0.32, 1.46, MARBLE[0]], [r - 0.16, 1.48, MARBLE[1]], [r - 0.12, 1.56, GILT, SKIN.BRASS], [r - 0.16, 1.6, MARBLE[0]], [r - 0.34, 1.7, MARBLE[0]], [0, 1.72, MARBLE[1]]], { ...o, sides: n, spin: 0.5 / n });
+  for (let k = 0; k < 48; k++) {
+    const a = ((k + 0.5) / 48) * TAU;
+    K.in(polar(a, r - 0.3, 1.38), -a, () => K.box(-0.03, 0, -0.045, 0.1, 0.085, 0.045, MARBLE[0], { stuff: SKIN.MARBLE, skip: 'n' }));
   }
-  ball(0, 0.96, 0, 0.17, 0.12, 0.13, bronze);
-  // The kilt: strips of leather shod in bronze, swinging with the step.
-  B.turned({ y0: P(0, 0.62, 0)[1], y1: P(0, 0.98, 0)[1], most: 0.3 * s, r: (y, a) => (0.19 + (0.98 - (y - 1.66) / s) * 0.2 - ((a * 20) % 1 < 0.2 ? 0.03 : 0)) * s }, (i, j, k, a) => ((a * 20) % 1 < 0.2 ? worn(i, j, k) : j * B.v < P(0, 0.67, 0)[1] ? gilt(i, j, k) : Math.floor(a * 20) % 2 ? bronze(i, j, k) : leather(i, j, k)), { from: 0.12 * s });
-  B.turned([[P(0, 0.96, 0)[1], 0.195 * s], [P(0, 1.03, 0)[1], 0.19 * s]], gilt);
-  // A muscled cuirass.
-  ball(0, 1.16, 0, 0.165, 0.18, 0.12, bronze);
-  ball(0, 1.36, 0.0, 0.215, 0.17, 0.14, bronze);
-  for (const x of [-0.085, 0.085]) { ball(x, 1.38, 0.09, 0.09, 0.065, 0.06, bronze); ball(x * 0.55, 1.17, 0.1, 0.04, 0.035, 0.035, bronze); ball(x * 0.55, 1.24, 0.1, 0.04, 0.03, 0.035, bronze); }
-  for (const x of [-1, 1]) for (let q = 0; q < 3; q++) ball(x * (0.235 + q * 0.018), 1.5 - q * 0.05, 0, 0.085 - q * 0.008, 0.05, 0.1, q === 1 ? bronze : gilt);
-  limb([0, 1.48, 0], [0, 1.6, 0.01], 0.06, 0.055, bronze);
-  // The cloak: folds falling from the shoulders to the calf, lifted a little by the wind.
-  B.fill(-0.26 * s, P(0, 0.2, 0)[1], -0.46 * s, 0.26 * s, P(0, 1.5, 0)[1], -0.06 * s, (x, y, z, i, j, k) => {
-    const h = (y - 1.66) / s;
-    const t = (1.5 - h) / 1.3;
-    const [u, w] = [x / s, z / s];
-    const wide = 0.2 + t * 0.055;
-    const face = -0.13 - t * 0.2 - Math.sin(u * 34 + t * 2.4) * 0.018 * (0.4 + t) - t * t * 0.03;
-    if (Math.abs(u) > wide || Math.abs(w - face) > 0.032) return null;
-    if (h < 0.24 + (Math.sin(u * 40) + 1) * 0.02) return null;
-    return Math.abs(u) > wide - 0.03 || h < 0.31 ? gilt(i, j, k) : shade(crimson(i, j, k), Math.sin(u * 34 + t * 2.4) > 0.2 ? 1.12 : 0.86);
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * TAU;
+    const w = 2 * d * Math.tan(Math.PI / n);
+    const f = flat(O, d * Math.cos(Math.PI / n), a, w);
+    // A pilaster at each corner of the drum, and a panel on every face: a shield, then crossed swords, turn about.
+    K.in(polar(a + TAU / n / 2, d + 0.01, 0.52), -(a + TAU / n / 2), () => K.box(-0.06, 0, -0.055, 0.07, 0.86, 0.055, MARBLE[2], { stuff: SKIN.MARBLE, skip: 'nf' }));
+    K.in(f.at(w / 2, 0.95, 0.03), Math.atan2(f.n[0], f.n[2]), () => {
+      if (k % 2) for (const s of [-1, 1]) K.in([s * 0.17, -0.27, s * 0.012], { roll: s * 0.58 }, () => sword(K, { len: 0.62, blade: GILT, hilt: GILT, grip: 0x8a6420, wide: 0.07 }));
+      else shield(K, { r: 0.28, paint: (q) => (q % 2 ? CRIMSON : 0x94241c), rim: GILT, boss: GILT, boards: 5, sides: 14 });
+    });
+  }
+  // The man himself, two and a half times life, his weight on the back leg.
+  K.in([0, 1.7, 0], 0, () => {
+    const h = 4.41;
+    const u = h / 1.8;
+    const S = (p) => [p[0] * u, p[1] * u, p[2] * u];
+    const M = SKIN.BRASS;
+    figure(K, { h, skin: BRONZE, cloth: BRONZE, stuff: M, hands: [[-0.36, 1.95, 0.07], [0.42, 1.2, 0.24]], hair: BRONZE, cape: CRIMSON, belt: GILT, wide: 1.12 });
+    // The cuirass: breast and belly raised in it, a gorget, pauldrons of three plates.
+    K.turn(O, 'y', [[0.19 * u, 0.98 * u], [0.205 * u, 1.12 * u, BRONZE], [0.27 * u, 1.34 * u, 0xc48c44], [0.21 * u, 1.45 * u, BRONZE], [0.09 * u, 1.5 * u, GILT]], { sides: 14, stuff: M, squash: 0.68 });
+    for (const s of [-1, 1]) {
+      K.orb(S([s * 0.09, 1.35, 0.13]), [0.1 * u, 0.07 * u, 0.06 * u], 0xc99650, { rows: 5, sides: 9, stuff: M });
+      for (const [y, w] of [[1.22, 0.05], [1.13, 0.048], [1.05, 0.044]]) K.orb(S([s * 0.052, y, 0.125]), [w * u, 0.04 * u, 0.035 * u], 0xc48c44, { rows: 4, sides: 7, stuff: M });
+      for (let q = 0; q < 3; q++) K.in(S([s * (0.255 + q * 0.028), 1.46 - q * 0.055, 0]), { roll: -s * (0.7 + q * 0.2) }, () => K.turn(O, 'y', [[0.125 * u - q * 0.02, -0.03 * u], [0.13 * u - q * 0.02, -0.02 * u, GILT], [0.1 * u, 0.045 * u, q % 2 ? BRONZE : GILT], [0, 0.062 * u, BRONZE]], { sides: 11, stuff: M }));
+      // Greaves with a ridge down the shin.
+      K.turn(S([s * 0.12, 0.08, 0.02]), 'y', [[0.066 * u, 0], [0.078 * u, 0.02 * u, GILT], [0.1 * u, 0.3 * u, GILT], [0.105 * u, 0.42 * u, GILT], [0.09 * u, 0.44 * u, GILT]], { sides: 9, stuff: M });
+      K.bar(S([s * 0.12, 0.1, 0.09]), S([s * 0.12, 0.52, 0.12]), 0.035 * u, 0.04 * u, 0xf0c45a, { stuff: M });
+    }
+    // The kilt: strips of leather shod in bronze, swinging with the step.
+    for (let k = 0; k < 16; k++) {
+      const a = ((k + 0.5) / 16) * TAU;
+      // None behind, where the cape hangs over them.
+      if (Math.sin(a) < -0.75) continue;
+      const p = (q, y) => S([Math.cos(a) * q, y, Math.sin(a) * q * 0.78]);
+      K.bar(p(0.195, 0.98), p(0.27, 0.64 + (k % 2) * 0.02), 0.085 * u, 0.018 * u, k % 2 ? 0x6b4022 : 0x7a4c2a, { up: [Math.cos(a), 0, Math.sin(a)], stuff: SKIN.LEATHER });
+      K.bar(p(0.262, 0.69), p(0.275, 0.62), 0.09 * u, 0.026 * u, GILT, { up: [Math.cos(a), 0, Math.sin(a)], stuff: M });
+    }
+    // The helm: a bowl with a brim, cheek plates, a slit for the eyes, horsehair from brow to nape.
+    K.turn(S([0, 1.52, 0.005]), 'y', [[0.1 * u, 0], [0.118 * u, 0.02 * u, BRONZE], [0.124 * u, 0.16 * u, BRONZE], [0.15 * u, 0.175 * u, GILT], [0.15 * u, 0.192 * u, GILT], [0.12 * u, 0.2 * u, BRONZE], [0.105 * u, 0.26 * u, BRONZE], [0.06 * u, 0.32 * u, BRONZE], [0, 0.335 * u, BRONZE]], { sides: 12, stuff: M });
+    K.box(...S([-0.078, 1.6, 0.108]), ...S([0.078, 1.632, 0.132]), 0x1c120a, { stuff: SKIN.DARK });
+    K.box(...S([-0.014, 1.5, 0.108]), ...S([0.014, 1.61, 0.13]), 0x1c120a, { stuff: SKIN.DARK });
+    const crest = (t, q) => { const a = -0.5 + t * 3.1; return S([0, 1.7 + Math.sin(a) * q, 0.01 + Math.cos(a) * q]); };
+    for (let k = 0; k < 13; k++) K.bar(crest(k / 12, 0.115), crest(k / 12, 0.235 + (k % 2) * 0.012), 0.05 * u, 0.055 * u, k % 2 ? CRIMSON : 0x94241c, { to: [0.7, 1.15], stuff: SKIN.STRAW, up: crest((k + 1) / 12, 1).map((v, i) => v - crest(k / 12, 1)[i]) });
+    K.line(Array.from({ length: 9 }, (_, k) => crest(k / 8, 0.13)), 0.018 * u, GILT, { sides: 5, stuff: M });
+    // The sword over him, the shield turned to whoever is coming.
+    K.in(S([-0.36, 1.86, 0.07]), { roll: -0.03, size: 1 }, () => sword(K, { len: 1.0 * u, blade: STEEL, hilt: GILT, grip: 0x5a341b, wide: 0.085 * u }));
+    K.in(S([0.47, 1.22, 0.29]), 0.4, () => shield(K, { r: 0.3 * u, paint: (q) => (q % 2 ? CRIMSON : 0x9c281e), rim: GILT, boss: GILT, boards: 8, sides: 22 }));
+    K.in(S([0.47, 1.22, 0.29]), 0.4, () => {
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * TAU;
+        K.next();
+        K.of(M).face([[Math.cos(a - 0.16) * 0.26, Math.sin(a - 0.16) * 0.26, 0.05], [Math.cos(a) * 0.62, Math.sin(a) * 0.62, 0.05], [Math.cos(a + 0.16) * 0.26, Math.sin(a + 0.16) * 0.26, 0.05]], [0, 0, 1], GILT, { rims: [1, 1, 0] });
+      }
+      K.of();
+    });
   });
-  // The helm: cheek plates, a slit for the eyes, a crest of horsehair from brow to nape.
-  ball(0, 1.72, 0.01, 0.105, 0.135, 0.125, bronze);
-  B.box(-0.1 * s, P(0, 1.6, 0)[1], 0.02 * s, 0.1 * s, P(0, 1.7, 0)[1], 0.115 * s, bronze);
-  B.box(-0.075 * s, P(0, 1.7, 0)[1], 0.1 * s, 0.075 * s, P(0, 1.735, 0)[1], 0.16 * s, 0x1c120a);
-  B.box(-0.017 * s, P(0, 1.6, 0)[1], 0.1 * s, 0.017 * s, P(0, 1.71, 0)[1], 0.16 * s, 0x1c120a);
-  B.box(-0.12 * s, P(0, 1.745, 0)[1], -0.12 * s, 0.12 * s, P(0, 1.775, 0)[1], 0.15 * s, (i, j, k) => (B.M.has(i, j, k) || (k > B.cz + 2 && B.M.has(i, j, k - 1)) ? gilt(i, j, k) : null));
-  B.fill(-0.04 * s, P(0, 1.6, 0)[1], -0.3 * s, 0.04 * s, P(0, 2.06, 0)[1], 0.2 * s, (x, y, z, i, j, k) => {
-    const [h, w] = [(y - 1.66) / s - 1.72, z / s - 0.005];
-    const d = Math.hypot(h, w * 0.95);
-    if (d < 0.115 || d > 0.225 + (hash3(i, j, k, 5) - 0.5) * 0.03 || h < -0.12 + Math.max(0, w) * 1.6) return null;
-    return d < 0.14 ? gilt(i, j, k) : crimson(i, j, k);
-  });
-  // Sword arm up, and the blade over it.
-  limb([-0.25, 1.48, 0], [-0.42, 1.66, 0.03], 0.066, 0.055, bronze);
-  limb([-0.42, 1.66, 0.03], [-0.36, 1.92, 0.07], 0.056, 0.042, bronze);
-  limb([-0.41, 1.7, 0.04], [-0.375, 1.86, 0.065], 0.058, 0.05, gilt);
-  ball(-0.36, 1.95, 0.07, 0.045, 0.045, 0.05, bronze);
-  limb([-0.37, 1.88, 0.07], [-0.355, 2.03, 0.07], 0.022, 0.022, leather);
-  B.box(-0.46 * s, P(0, 2.02, 0)[1], 0.04 * s, -0.25 * s, P(0, 2.06, 0)[1], 0.11 * s, gilt);
-  B.fill(-0.42 * s, P(0, 2.06, 0)[1], 0.03 * s, -0.28 * s, P(0, 2.86, 0)[1], 0.12 * s, (x, y, z, i, j, k) => {
-    const h = (y - 1.66) / s;
-    const half = 0.038 * Math.min(1, (2.84 - h) / 0.16);
-    const u = Math.abs(x / s + 0.352);
-    return u > half || Math.abs(z / s - 0.075) > 0.02 ? null : u < 0.014 ? 0xaeb8c6 : steel(i, j, k);
-  });
-  // The shield, turned to whoever is coming.
-  limb([0.25, 1.46, 0], [0.4, 1.27, 0.06], 0.066, 0.055, bronze);
-  limb([0.4, 1.27, 0.06], [0.42, 1.2, 0.24], 0.055, 0.045, bronze);
-  const [sx, sy, sz] = P(0.47, 1.24, 0.24);
-  B.beam(sx, sy, sz, 0.3 * s, 0.3 * s, 0.03 * s, [0, 0.62, 0], (i, j, k, p) => {
-    const d = Math.hypot(p[0], p[1]) / s;
-    if (d > 0.29) return null;
-    const a = Math.atan2(p[1], p[0]);
-    if (d > 0.25 || d < 0.06) return gilt(i, j, k);
-    return Math.abs(((a / TAU) * 8 + 8.5) % 1 - 0.5) < 0.16 * (1.3 - d * 4) ? gilt(i, j, k) : crimson(i, j, k);
-  });
-  return B;
+  return pieces(K);
 }
 
-const flutes = (n, deep) => (a) => ((a * n) % 1 < 0.3 ? deep : 0);
+/** Cloth wound round a shaft of radius r at height y, one end of it hanging in front. */
+function swag(K, r, y, color) {
+  K.turn([0, y, 0], 'y', [[r, -0.34], [r + 0.07, -0.28, shade(color, 0.86)], [r + 0.1, -0.12, color], [r + 0.06, -0.06, shade(color, 0.8)], [r + 0.11, 0.06, color], [r + 0.06, 0.14, shade(color, 0.82)], [r + 0.09, 0.26, color], [r, 0.34, color]], { sides: 18, stuff: SKIN.CLOTH });
+  K.cloth(4, 6, (i, j) => { const a = Math.PI / 2 + (i / 4 - 0.5) * 0.62; const q = r + 0.1 - j * 0.004 + (i % 2) * 0.035; return [Math.cos(a) * q, y - 0.1 - j * 0.2, Math.sin(a) * q]; }, (i, j) => (j === 5 ? GILT : shade(color, i % 2 ? 0.9 : 1.06)), { out: [0, 0, 1], thin: 0.02 });
+}
 
 /** A fluted column under a leafy capital, its wreath and its colours still on it from the last games. */
 export function column({ r }) {
-  const h = 6.7;
-  const B = new Block(r * 2 + 0.2, h, r * 2 + 0.2, 0.1);
-  const flute = flutes(16, 0.07);
-  B.box(-r, 0, -r, r, 0.28, r, (i, j, k) => (j === 2 ? shade(sandstone(i, j, k), 1.1) : sandstone(i, j, k)));
-  B.turned([[0.28, r - 0.02], [0.4, r + 0.02], [0.5, r - 0.06]], marble);
-  B.turned([[0.5, r - 0.14], [0.6, r - 0.14]], gilt);
-  const drumAt = (j) => j % 13;
-  B.turned({ y0: 0.6, y1: 5.5, most: r, r: (y, a) => r - 0.22 - (y - 0.6) * 0.017 - flute(a) }, (i, j, k, a) => {
-    const chip = hash3(i >> 1, j >> 1, k >> 1, 61) > 0.985;
-    return shade(sandstone(i, j, k), drumAt(j) === 0 ? 0.7 : chip ? 0.78 : flute(a) ? 0.84 : 0.94 + hash3(Math.floor(j / 13), 1, 1, 62) * 0.1);
-  });
-  // Cloth wound round the shaft, its end hanging, and a wreath of gilded laurel over it.
-  B.turned({ y0: 3.6, y1: 4.5, most: r, r: (y, a) => (Math.abs(y - 4.05 - Math.sin(a * TAU) * 0.18) < 0.3 ? r - 0.14 : 0) }, (i, j, k, a, d) => (d > 0.14 ? null : shade(crimson(i, j, k), (j + Math.round(a * 16)) % 3 ? 1 : 0.84)));
-  B.box(-0.16, 2.6, r - 0.24, 0.24, 3.75, r - 0.12, (i, j, k) => (j < 28 + (i % 3) ? null : j < 30 + (i % 3) ? gilt(i, j, k) : shade(crimson(i, j, k), i % 2 ? 1 : 0.86)));
-  B.turned({ y0: 4.4, y1: 4.75, most: r, r: (y, a) => r - 0.12 - (((a * 28 + (y > 4.57 ? 0.5 : 0)) % 1) < 0.4 ? 0.08 : 0) }, (i, j, k, a, d) => (d > 0.2 ? null : gilt(i, j, k)));
-  // The capital: two rows of leaves turning out at the tip, and a scroll at each corner.
-  B.turned([[5.4, r - 0.2], [5.5, r - 0.2]], gilt);
-  B.turned({ y0: 5.5, y1: 6.25, most: r, r: (y, a) => {
-    const t = (y - 5.5) / 0.75;
-    const low = t < 0.5;
-    const leaf = Math.abs((((a * 8 + (low ? 0 : 0.5)) % 1) - 0.5) * 2);
-    const tall = low ? t * 2 : t * 2 - 1;
-    return r - 0.34 + (leaf < 0.72 - tall * 0.3 ? 0.06 + tall ** 2 * 0.22 : 0) + t * 0.06;
-  } }, (i, j, k, a, d) => shade(sandstone(i, j, k), d > 0.1 ? 0.72 : 1.08));
-  for (const x of [-1, 1]) for (const z of [-1, 1]) B.ball(x * (r - 0.2), 6.16, z * (r - 0.2), 0.17, 0.17, 0.17, (i, j, k, d) => (d < 0.3 ? gilt(i, j, k) : marble(i, j, k)));
-  // The slab over it: its sides drawn in, a wreath of gold let into the top for whoever looks down.
-  const slab = (x, z) => { const u = Math.max(Math.abs(x), Math.abs(z)); const w = Math.min(Math.abs(x), Math.abs(z)); return u - (r - 0.13 * Math.cos((Math.min(1, w / r) * Math.PI) / 2)); };
-  B.fill(-r, 6.28, -r, r, 6.7, r, (x, y, z, i, j, k) => {
-    const e = slab(x, z);
-    if (e > 0) return null;
-    if (y < 6.4) return e > -0.12 ? gilt(i, j, k) : marble(i, j, k);
-    const d = Math.hypot(x, z);
-    if (y > 6.6 && e < -0.14) return d < 0.52 && d > 0.36 ? gilt(i, j, k) : d < 0.16 ? crimson(i, j, k) : shade(marble(i, j, k), d < 0.36 ? 0.92 : 0.84);
-    return shade(sandstone(i, j, k), y > 6.6 ? 1.12 : 1);
-  });
-  return B;
+  const [K] = trio(5);
+  const q = r / 1.35;
+  shaft(K, { r: q, h: 6.2, stone: SAND[0], flutes: 16, drums: 5, cap: false, stuff: SKIN.STONE });
+  K.turn(O, 'y', [[q * 1.05, 0.38], [q * 1.12, 0.4, GILT, SKIN.BRASS], [q * 1.12, 0.48, GILT, SKIN.BRASS], [q * 1.02, 0.5, GILT, SKIN.BRASS]], { sides: 24 });
+  swag(K, q * 0.93, 4.0, CRIMSON);
+  // A wreath of gilded laurel over the cloth.
+  for (let k = 0; k < 26; k++) {
+    const a = (k / 26) * TAU;
+    for (const s of [-1, 1]) {
+      K.next();
+      K.of(SKIN.BRASS).face([polar(a, q * 0.99, 4.5), polar(a + 0.15, q * 1.07, 4.5 + s * 0.04), polar(a + 0.23, q * 1.12, 4.5 + s * 0.2), polar(a + 0.06, q * 1.07, 4.5 + s * 0.13)], [Math.cos(a), 0.2, Math.sin(a)], k % 2 ? GILT : 0xf0c45a, { rims: [1, 1, 1, 1] });
+    }
+  }
+  K.of();
+  // The capital: two rows of leaves turning out at the tip, a scroll at each corner, a slab with its sides drawn in.
+  K.turn(O, 'y', [[q * 0.88, 5.3], [q * 0.98, 5.34, GILT, SKIN.BRASS], [q * 0.98, 5.44, GILT, SKIN.BRASS], [q * 0.8, 5.46, GILT, SKIN.BRASS], [q * 0.82, 6.0, SAND[1]], [r * 0.98, 6.3, SAND[0]]], { sides: 24, stuff: SKIN.STONE });
+  acanthus(K, 8, q * 0.84, 5.46, 0.44, SAND[2], { curl: 0.13, lean: 0.06 });
+  acanthus(K, 8, q * 0.84, 5.58, 0.66, SAND[0], { spin: 0.5, curl: 0.17, lean: 0.1 });
+  for (let k = 0; k < 4; k++) {
+    const a = ((k + 0.5) / 4) * TAU;
+    const p = polar(a, r * 1.12, 6.12);
+    K.turn(go(p, [-Math.sin(a), 0, Math.cos(a)], -0.11), [-Math.sin(a), 0, Math.cos(a)], [[0, -0.03], [0.05, 0, GILT, SKIN.BRASS], [0.17, 0, MARBLE[0]], [0.17, 0.22, MARBLE[1]], [0.05, 0.23, MARBLE[0]], [0, 0.26, GILT, SKIN.BRASS]], { sides: 10, stuff: SKIN.STONE });
+  }
+  const side = (y0, y1, w, color, stuff = SKIN.STONE) => {
+    // A square with its four sides curving in.
+    const pts = [];
+    for (let k = 0; k < 4; k++) for (let j = 0; j < 5; j++) {
+      const t = j / 5;
+      const a = (k + 0.5) * (TAU / 4);
+      const [p, e] = [polar(a, w * Math.SQRT2), polar(a + TAU / 4, w * Math.SQRT2)];
+      const m = go(go(O, p, 1 - t), e, t);
+      pts.push(go(m, m, -(Math.sin(t * Math.PI) * 0.12) / w));
+    }
+    K.next();
+    pts.forEach((p, k) => { const j = pts[(k + 1) % pts.length]; K.of(stuff).face([[p[0], y0, p[2]], [j[0], y0, j[2]], [j[0], y1, j[2]], [p[0], y1, p[2]]], p, color, { rims: [1, k % 5 === 4 ? 1 : 0, 1, k % 5 === 0 ? 1 : 0] }); });
+    for (const [y, s] of [[y1, 1], [y0, -1]]) pts.forEach((p, k) => { const j = pts[(k + 1) % pts.length]; K.face([[p[0], y, p[2]], [j[0], y, j[2]], [0, y, 0]], [0, s, 0], color, { rims: [1, 0, 0] }); });
+    K.of();
+  };
+  side(6.3, 6.42, r * 0.93, GILT, SKIN.BRASS);
+  side(6.42, 6.7, r, SAND[2]);
+  K.turn([0, 6.7, 0], 'y', [[0.34, 0], [0.36, 0.02, GILT, SKIN.BRASS], [0.52, 0.02, GILT, SKIN.BRASS], [0.54, 0, GILT, SKIN.BRASS]], { sides: 20, smooth: false });
+  K.disc([0, 6.705, 0], 'y', 0.15, CRIMSON, { sides: 10, stuff: SKIN.CLAY });
+  return pieces(K);
 }
 
 /** A column that came down: its foot still stands, broken on the slant, and pieces of the rest lie against it. */
 export function stump({ r }) {
-  const B = new Block(r * 2 + 0.2, 4, r * 2 + 0.2, 0.1);
-  const flute = flutes(16, 0.07);
-  B.box(-r + 0.05, 0, -r + 0.05, r - 0.05, 0.26, r - 0.05, sandstone);
-  B.turned([[0.26, r - 0.08], [0.38, r - 0.04], [0.46, r - 0.12]], marble);
-  B.fill(-r, 0.46, -r, r, 4, r, (x, y, z, i, j, k) => {
-    const a = (Math.atan2(z, x) / TAU + 1) % 1;
-    const d = Math.hypot(x, z);
-    if (d > r - 0.26 - flute(a)) return null;
-    // Broken where the grain gave way: a slope, with splinters of it left standing.
-    const top = 2.5 + x * 0.8 - z * 0.45 + (hash3(Math.floor(a * 16), Math.floor(d * 3), 0, 6) - 0.5) * 0.55 + (hash3(i, 0, k, 6) > 0.8 ? 0.1 : 0);
-    if (y > top) return null;
-    return shade(sandstone(i, j, k), y > top - 0.12 ? 1.16 : j % 13 === 5 ? 0.7 : flute(a) ? 0.84 : hash3(i >> 1, j >> 1, k >> 1, 61) > 0.98 ? 0.78 : 1);
-  });
-  // A drum of the shaft leaning on it, a corner of the capital, and what broke off.
-  B.beam(-0.55, 0.42, 0.6, 0.38, 0.38, 0.34, [0.35, 0.7, 0], (i, j, k, p) => (Math.hypot(p[0], p[1]) > 0.38 - flute((Math.atan2(p[1], p[0]) / TAU + 1) % 1) * 0.7 ? null : shade(sandstone(i, j, k), Math.abs(p[2]) > 0.28 ? 1.12 : 0.94)));
-  B.beam(0.52, 0.32, -0.62, 0.3, 0.2, 0.3, [0.3, 0.4, 0.5], (i, j, k, p) => (Math.abs(p[1]) > 0.12 ? gilt(i, j, k) : marble(i, j, k)));
-  for (let q = 0; q < 14; q++) {
-    const a = hash3(q, 1, 1, 7) * TAU;
-    const d = r - 0.12 - hash3(q, 2, 1, 7) * 0.24;
-    const w = 0.07 + hash3(q, 3, 1, 7) * 0.1;
-    B.beam(Math.cos(a) * d, w * 0.8 + 0.02, Math.sin(a) * d, w, w * 0.8, w, [q, q * 2, 0], (i, j, k) => (hash3(q, 4, 1, 7) > 0.6 ? marble(i, j, k) : sandstone(i, j, k)));
+  const [K] = trio(7);
+  const q = (r - 0.05) / 1.35;
+  const y0 = q * 0.55;
+  shaft(K, { r: q, h: y0 + 1, stone: SAND[0], flutes: 16, drums: 1, cap: false, stuff: SKIN.STONE });
+  // The slant of the break, with splinters of it left standing: heights are kept by the half flute, so no two faces part.
+  const n = 16;
+  const at = (k) => ((k % (n * 2)) / (n * 2)) * TAU;
+  const luck = (k, s) => hash3(k % (n * 2), s, 0, 6) - 0.5;
+  const top = (k) => 2.5 + Math.cos(at(k)) * 0.72 - Math.sin(at(k)) * 0.4 + luck(k >> 1, 0) * 0.42;
+  const core = (k) => 2.32 + Math.cos(at(k)) * 0.34 - Math.sin(at(k)) * 0.2 + luck(k, 1) * 0.3;
+  const p = (k, rr, y) => [Math.cos(at(k)) * q * rr, y, Math.sin(at(k)) * q * rr];
+  for (let j = 0; j < n * 2; j++) {
+    const [rs, re] = j % 2 ? [0.79, 0.88] : [0.88, 0.79];
+    const o = [Math.cos(at(j + 0.5)), 0, Math.sin(at(j + 0.5))];
+    const lit = (v) => (v > 0.8 ? 1.04 : 0.8);
+    if (j % 2 === 0) K.next();
+    K.of(SKIN.STONE).face([p(j, rs, y0 + 1), p(j + 1, re, y0 + 1), p(j + 1, re, top(j + 1)), p(j, rs, top(j))], o, SAND[0], { rims: [0, 0, 1, 0], tones: [lit(rs), lit(re), lit(re), lit(rs)] });
+    K.face([p(j, rs, top(j)), p(j + 1, re, top(j + 1)), p(j + 1, 0.5, core(j + 1)), p(j, 0.5, core(j))], [0, 1, 0], shade(SAND[2], 0.94 + luck(j, 3) * 0.14), { rims: [1, 0, 0, 0] });
+    K.face([p(j, 0.5, core(j)), p(j + 1, 0.5, core(j + 1)), [0, 2.36, 0]], [0, 1, 0], shade(SAND[2], 1 + luck(j, 4) * 0.1));
   }
-  return B;
+  K.of();
+  // A drum of the shaft leaning on it, a corner of the capital, and what broke off.
+  K.in([-0.5, 0.36, 0.6], { yaw: 0.7, pitch: 1.35 }, () => {
+    K.turn(O, 'y', Array.from({ length: 2 }, (_, k) => [0.36, k * 0.62 - 0.31, SAND[1]]), { sides: 16, smooth: false, stuff: SKIN.STONE });
+    for (const s of [-1, 1]) K.disc([0, s * 0.31, 0], [0, s, 0], 0.36, SAND[2], { sides: 16, stuff: SKIN.STONE });
+    for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU; K.box(Math.cos(a) * 0.355 - 0.02, -0.29, Math.sin(a) * 0.355 - 0.02, Math.cos(a) * 0.355 + 0.02, 0.29, Math.sin(a) * 0.355 + 0.02, SAND[3], { stuff: SKIN.STONE }); }
+  });
+  K.in([0.55, 0.3, -0.62], { yaw: 0.4, pitch: 0.4, roll: 0.5 }, () => {
+    K.box(-0.3, -0.18, -0.3, 0.3, 0.02, 0.3, MARBLE[1], { stuff: SKIN.STONE });
+    K.box(-0.33, 0.02, -0.33, 0.33, 0.12, 0.33, GILT, { stuff: SKIN.BRASS });
+    acanthus(K, 5, 0.2, -0.42, 0.26, SAND[2], { curl: 0.09, lean: 0.05 });
+  });
+  rubble(K, r - 0.04, 15, [...SAND, MARBLE[0]], { size: 0.14, seed: 7 });
+  return pieces(K);
+}
+
+/** A sandbag lying along x, tied at one end. */
+function sandbag(K, x, y, z, yaw, tone) {
+  K.in([x, y, z], { yaw, roll: Math.PI / 2 }, () => {
+    K.turn(O, 'y', [[0.06, -0.4], [0.15, -0.37, shade(tone, 0.88)], [0.2, -0.24, tone], [0.205, 0.1, shade(tone, 1.04)], [0.17, 0.3, tone], [0.06, 0.36, shade(tone, 0.84)]], { sides: 9, stuff: SKIN.CLOTH, squash: 0.78 });
+    K.turn(O, 'y', [[0.05, 0.35], [0.066, 0.36, ROPE_C, SKIN.ROPE], [0.05, 0.39, ROPE_C, SKIN.ROPE], [0.1, 0.44, shade(tone, 0.95)], [0, 0.42, shade(tone, 0.7)]], { sides: 7, stuff: SKIN.CLOTH });
+  });
 }
 
 /** Sharpened stakes crossed over a trunk and lashed, sandbags at their foot, a shield left hanging on either side. */
 export function barricade({ hw, hd }) {
-  const B = new Block(hw * 2 + 0.5, 1.9, hd * 2 + 0.7, 0.08);
-  const bark = (i, j, k) => shade(oak(i, j, k), (j * 3 + k) % 5 === 0 ? 0.74 : 0.95);
-  B.limb([-hw, 0.74, 0], [hw, 0.78, 0], 0.15, 0.14, (i, j, k, t) => (t === 0 || t === 1 ? 0xd8b888 : bark(i, j, k)));
+  const [K] = trio(9);
+  const bark = (k) => [0x6b4a2c, 0x7a5633, 0x5f4126][k % 3];
+  K.rod([-hw, 0.76, 0], [hw, 0.8, 0], [0.15, 0.135], 0x6b4a2c, { sides: 9, stuff: SKIN.BARK, ends: '' });
+  for (const s of [-1, 1]) K.disc([s * hw, 0.76 + (s + 1) * 0.02, 0], [s, 0, 0], s < 0 ? 0.15 : 0.135, 0xd8b888, { sides: 9, stuff: SKIN.END });
   const n = Math.round(hw * 4.6);
   for (let q = 0; q < n; q++) {
     const x = -hw + 0.2 + (q / (n - 1)) * (hw * 2 - 0.4);
     const s = q % 2 ? 1 : -1;
-    const tall = 1.4 + hash3(q, 1, 0, 3) * 0.3;
-    const tilt = (hash3(q, 2, 0, 3) - 0.5) * 0.14;
-    B.limb([x, 0.02, -s * (hd - 0.04)], [x + tilt, tall, s * (hd - 0.08)], 0.1, 0.085, (i, j, k, t) => (t > 0.84 ? (t > 0.94 ? 0xf0dcb4 : 0xd8b888) : bark(i, j, k)));
-    if (q % 2) B.box(x - 0.1, 0.56, -0.2, x + 0.1, 0.96, 0.2, (i, j, k) => (B.M.has(i, j, k) ? null : (j + i) % 3 ? 0xd2b980 : 0xb0935e));
+    const tall = 1.32 + hash3(q, 1, 0, 3) * 0.26;
+    const tilt = (hash3(q, 2, 0, 3) - 0.5) * 0.16;
+    const [a, b] = [[x, 0.02, -s * (hd - 0.05)], [x + tilt, tall, s * (hd - 0.12)]];
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    K.rod(a, b, [0.088, 0.078], bark(q), { sides: 7, stuff: SKIN.BARK, ends: '' });
+    // Sharpened with a knife: pale wood down to a point.
+    K.turn(b, d, [[0.08, -0.03], [0.074, 0, 0xc8a26c], [0, 0.24, 0xf0dcb4]], { sides: 6, stuff: SKIN.WOOD, smooth: false });
+    if (q % 2) for (const e of [-1, 1]) K.line(Array.from({ length: 9 }, (_, k) => { const t = (k / 8) * TAU; return [x + e * (Math.cos(t) * 0.06 + Math.sin(t * 2) * 0.02), 0.78 + Math.cos(t) * 0.18, Math.sin(t) * 0.18]; }), 0.022, ROPE_C, { sides: 4, stuff: SKIN.ROPE, ends: '' });
   }
-  // Sandbags, laid like bricks along both sides.
-  for (const s of [-1, 1]) for (let q = 0; q < 5; q++) {
-    const x = -hw + 0.42 + q * ((hw * 2 - 0.84) / 4) + s * 0.05;
-    const c = [0xc8ac78, 0xbb9d69, 0xd0b582][(q + (s > 0 ? 1 : 0)) % 3];
-    B.fill(x - 0.4, 0, s * 0.3 - 0.2, x + 0.4, 0.28, s * 0.3 + 0.2, (u, y, z, i, j, k) => {
-      const e = ((u - x) / 0.4) ** 4 + ((y - 0.13) / 0.15) ** 4 + ((z - s * 0.3) / 0.2) ** 4;
-      return e > 1 ? null : shade(c, Math.abs(u - x) > 0.31 ? 0.78 : 0.96 + hash3(i >> 1, j >> 1, k >> 1, 31) * 0.08);
-    });
-  }
-  for (const [x, z, c] of [[-hw * 0.5, 1, 0xa8281f], [hw * 0.5, -1, 0x2f5fb8]]) B.beam(x, 0.82, z * (hd - 0.08), 0.36, 0.36, 0.05, [z * -0.3, 0, 0], (i, j, k, p) => { const d = Math.hypot(p[0], p[1]); return d > 0.36 ? null : d > 0.28 || d < 0.09 ? steel(i, j, k) : jitter(p[1] > 0.02 ? 0xe8d8b0 : c, 0.03, hash3(i, j, k, 4)); });
-  return B;
+  for (const s of [-1, 1]) for (let q = 0; q < 5; q++) sandbag(K, -hw + 0.44 + q * ((hw * 2 - 0.88) / 4) + s * 0.05, 0.15, s * (hd - 0.2), (hash3(q, s, 0, 31) - 0.5) * 0.3, [0xc8ac78, 0xbb9d69, 0xd0b582][(q + (s > 0 ? 1 : 0)) % 3]);
+  for (const s of [-1, 1]) sandbag(K, -hw * 0.3 * s, 0.4, s * (hd - 0.26), 0.12, 0xc2a572);
+  for (const [x, z, c] of [[-hw * 0.5, 1, CRIMSON], [hw * 0.5, -1, AZURE]]) K.in([x, 0.86, z * (hd - 0.02)], { yaw: z > 0 ? 0 : Math.PI, pitch: -0.22 }, () => shield(K, { r: 0.37, paint: (k) => (k > 2 ? CREAM : c), rim: STEEL, boss: STEEL }));
+  return pieces(K);
 }
 
 /** Spears, swords, an axe and shields left out for whoever needs them. */
 export function rack({ hw, hd }) {
-  const B = new Block(hw * 2 + 0.3, 2.5, hd * 2 + 0.3, 0.08);
+  const [K] = trio(11);
   for (const x of [-hw + 0.08, hw - 0.08]) {
-    B.limb([x, 0, -hd + 0.06], [x, 1.42, 0], 0.075, 0.065, oak);
-    B.limb([x, 0, hd - 0.06], [x, 1.42, 0], 0.075, 0.065, oak);
-    B.ball(x, 1.46, 0, 0.12, 0.12, 0.12, gilt);
-    B.box(x - 0.05, 0.42, -hd + 0.2, x + 0.05, 0.52, hd - 0.2, oak);
+    for (const s of [-1, 1]) K.bar([x, 0, s * (hd - 0.06)], [x, 1.42, s * 0.03], 0.12, 0.13, OAK, { stuff: SKIN.WOOD, up: [0, 0, 1] });
+    K.box(x - 0.05, 0.3, -hd + 0.08, x + 0.05, 0.4, hd - 0.08, shade(OAK, 0.9), { stuff: SKIN.WOOD });
+    K.turn([x, 1.4, 0], 'y', [[0.09, 0], [0.1, 0.03, GILT], [0.06, 0.06, GILT], [0.11, 0.13, GILT], [0.09, 0.2, GILT], [0, 0.25, 0xf0c45a]], { sides: 9, stuff: SKIN.BRASS });
+    for (const y of [0.47, 1.35]) K.box(x - 0.075, y - 0.035, -0.11, x + 0.075, y + 0.035, 0.11, DARK_IRON, { stuff: SKIN.IRON });
   }
-  B.box(-hw + 0.1, 1.28, -0.08, hw - 0.1, 1.42, 0.08, (i, j, k) => shade(oak(i, j, k), i % 9 === 0 ? 0.75 : 1));
-  B.box(-hw + 0.1, 0.28, 0.02, hw - 0.1, 0.38, 0.28, oak);
+  K.box(-hw + 0.02, 1.28, -0.08, hw - 0.02, 1.42, 0.08, shade(OAK, 1.1), { stuff: SKIN.WOOD });
+  K.box(-hw + 0.1, 0.28, 0.02, hw - 0.1, 0.38, 0.28, shade(OAK, 0.92), { stuff: SKIN.WOOD });
   const n = 8;
+  const at = (q) => -hw + 0.34 + (q / (n - 1)) * (hw * 2 - 0.68);
   for (let q = 0; q < n; q++) {
-    const x = -hw + 0.34 + (q / (n - 1)) * (hw * 2 - 0.68);
+    const x = at(q);
+    // Pegs either side of what leans here.
+    for (const s of [-1, 1]) K.rod([x + s * 0.09, 1.35, 0.06], [x + s * 0.09, 1.38, 0.24], 0.016, shade(OAK, 0.8), { sides: 5, stuff: SKIN.WOOD });
     if (q === 2 || q === 5) continue;
-    if (q % 2) {
-      // A sword, point down.
-      B.limb([x, 0.4, 0.2], [x, 1.2, 0.12], 0.05, 0.05, (i, j, k, t) => (t < 0.04 ? null : steel(i, j, k)));
-      B.box(x - 0.17, 1.2, 0.06, x + 0.17, 1.28, 0.2, gilt);
-      B.limb([x, 1.28, 0.12], [x, 1.5, 0.1], 0.04, 0.04, leather);
-      B.ball(x, 1.55, 0.1, 0.07, 0.07, 0.07, gilt);
-    } else {
-      B.limb([x, 0.38, 0.22], [x + 0.03, 2.0, 0.02], 0.04, 0.04, oak);
-      if (q === 4) B.fill(x - 0.3, 1.7, -0.06, x + 0.3, 2.2, 0.1, (u, y, z, i, j, k) => { const dx = Math.abs(u - x - 0.03); return dx > 0.3 || Math.abs(y - 1.95) > 0.1 + dx * 0.45 || Math.abs(z - 0.02) > 0.045 ? null : dx > 0.22 ? 0xeef2f6 : steel(i, j, k); });
-      else B.fill(x - 0.12, 1.96, -0.06, x + 0.18, 2.42, 0.1, (u, y, z, i, j, k) => { const t = (y - 1.98) / 0.42; return t < 0 || Math.abs(u - x - 0.03) > 0.1 * Math.sin(Math.min(1, 0.3 + (1 - t) * 0.9) * 1.7) * (1 - t * 0.6) || Math.abs(z - 0.02) > 0.045 ? null : steel(i, j, k); });
-      B.box(x - 0.05, 1.62, -0.03, x + 0.11, 1.72, 0.1, crimson);
-    }
+    if (q % 2) K.in([x, 1.62, 0.13], { pitch: Math.PI - 0.06 }, () => sword(K, { len: 1.22, wide: 0.1, gem: q === 1 ? CRIMSON : AZURE }));
+    else polearm(K, [x, 0.36, 0.24], [x + 0.03, q === 4 ? 1.98 : 1.96, 0.08], { kind: q === 4 ? 'axe' : 'leaf', tie: q === 4 ? null : CRIMSON });
   }
-  for (const [q, c, d] of [[2, 0xa8281f, 0xe8d8b0], [5, 0x2f5fb8, 0xe8d8b0]]) {
-    const x = -hw + 0.34 + (q / (n - 1)) * (hw * 2 - 0.68);
-    B.beam(x, 0.78, 0.24, 0.4, 0.4, 0.045, [-0.18, 0, 0], (i, j, k, p) => {
-      const e = Math.hypot(p[0], p[1]);
-      if (e > 0.4) return null;
-      if (e > 0.33) return darkIron(i, j, k);
-      if (e < 0.1) return gilt(i, j, k);
-      return jitter((p[0] > 0) === (p[1] > 0) ? c : d, 0.03, hash3(i, j, k, 4));
-    });
-  }
-  return B;
+  for (const [q, c] of [[2, CRIMSON], [5, AZURE]]) K.in([at(q), 0.79, 0.27], { pitch: -0.18 }, () => shield(K, { r: 0.4, paint: (k) => (k % 2 ? CREAM : c), rim: DARK_IRON, boss: GILT, boards: 6 }));
+  return pieces(K);
 }

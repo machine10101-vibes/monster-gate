@@ -1,0 +1,10 @@
+PASS  Captain Mera books a charter 
+PASS  aboard, 75 gold poorer {"x":1477,"z":-715,"realm":"cave","den":true,"gold":925,"voyage":null,"panel":null,"dialog":"Captain MeraCaptain Mera can take you to the Windward fishing grounds for 75 gold. The return trip is free. Book a place?Tap or press F to continue","talk":null}
+PASS  first trip: her plate says F sails home "Captain Mera\nCharter Skipper\nF · sail home"
+PASS  first trip: F speaks to Captain Mera {"x":1476.4,"z":-709.8,"realm":"cave","den":true,"gold":925,"voyage":null,"panel":null,"dialog":"Captain Mera\n\nReady to sail back to Windward Haven? The return crossing is free.\n\nSail to Windward Haven\nNot yet\nChoose a reply","talk":"windwardReturn"}
+PASS  first trip: "Sail to" is offered 
+PASS  first trip: home at the docks on this screen and in World 1 {"home":{"x":680,"z":-478,"realm":"over","den":true,"gold":925,"voyage":null,"panel":null,"dialog":"Captain MeraReady to sail back to Windward Haven? The return crossing is free.Tap or press F to continue","talk":null},"world":[680,-478,"Coldridge"]}
+PASS  first trip: and World 1 follows their steps {"on":[673.4,-478],"world":[673.4077639922915,-478]}
+PASS  no page errors []
+all passed
+exit 0

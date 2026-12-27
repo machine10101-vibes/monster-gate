@@ -1,0 +1,532 @@
+/**
+ * Groups of the Group Finder on their way through an instance (server/groupFinder.js makes them): who is in one and in
+ * which role, the champions that fill its empty places (server/finderChampions.js), how far it has come, and what
+ * everybody did when its work is done. World 1 runs it. All that is saved of it is each hunter's record
+ * (src/data/finderRecord.js, `hooks.record`).
+ *
+ * A run goes on until the boss has fallen. A hunter is out of it when they leave the group, are voted out, or stay away
+ * too long; one whose connection was lost comes back to their place. While champions fill places, hunters who queue can
+ * take them, and in such a group a champion takes the place of a hunter who goes. Once the boss has fallen the group can
+ * choose another instance and go on there together.
+ */
+import {
+  FINDER_ROLES, FINDER_SIZE, IDLE_OUT_MS, ONWARD, ONWARD_MS, ROLE_EFFECTS, RUN_AWAY_MS, RUN_ORDERS, RUN_OUT_MS, RUN_OVER_MS, emptyPlaces, finderInstance, finderLevel, ladder, seatsAll, votesOut,
+} from '../src/data/groupFinder.js';
+import { FAIR_ABOVE, OWN_SHARE } from '../src/data/finderRecord.js';
+import { ProtocolError } from './protocol.js';
+import { castChampions, createDenChampions } from './finderChampions.js';
+import { denFloor, nearestByWay, nearestSquare } from './denPaths.js';
+import { DEN_WARDS, throughWard } from './denWards.js';
+
+const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+/** The screens are told how things stand this often, when it has changed. */
+const TELL_MS = 400;
+/** Champions fight beside hunters, not instead of them: none lifts a hand for a group that has not stirred this long. */
+const IDLE_MS = 75_000;
+/** How far from a champion a hunter may be and still have a part in what it fells. */
+const PART = 40;
+/** A leading champion that has not moved for this long gives up on where it was going. */
+const STUCK_MS = 9000;
+/** ... and tries it again after this long. */
+const PASSED_MS = 45_000;
+/** A leading champion waits for whoever is further off than this, or in worse health than that. */
+const WAIT_FAR = 17;
+const WAIT_HP = 0.5;
+
+/** What an instance asks of a group: its boss, or where no single monster rules it, so many of the kind that does. */
+function goalOf(place, monsters) {
+  const count = monsters.filter((m) => m.type === place.boss).length;
+  return { type: place.boss, need: count === 1 ? 1 : Math.min(12, Math.max(1, count)), done: 0 };
+}
+
+export function createFinderRuns(hooks) {
+  const { now, send, live, monsters } = hooks;
+  const random = hooks.random || Math.random;
+  const runs = new Map();
+  /** hunter or champion id -> its run */
+  const byId = new Map();
+  let seq = 0;
+  let last = 0;
+  const champions = createDenChampions({ ...hooks, random, mend: (c, who, amount) => mend(c, who, amount), fight: (c, monster, times) => hooks.fight(c, monster, times) });
+
+  const runOf = (id) => byId.get(id) || null;
+  const roleOf = (id) => runOf(id)?.roles.get(id) || null;
+  const keyOf = (s) => s.charId || s.userId || s.id;
+  const blank = () => ({ dealt: 0, mended: 0, taken: 0, falls: 0 });
+  const place = (run) => finderInstance(run.place);
+  const inside = (run, p) => place(run).instance.contains(p.x, p.z);
+  const present = (run) => run.people.map((p) => live(p.id)).filter((s) => s && !s.gone);
+
+  /**
+   * `made`: the finder brought these hunters together, so they part when they leave. `fill`: champions take empty places.
+   * `wanted`: the instances they queued for, which are the first they are asked about when they could go on.
+   */
+  function begin({ instance, sessions, roles, champions: places = [], partyId = null, made = false, fill = places.length > 0, wanted = [] }) {
+    for (const s of sessions) leave(s, true);
+    const spot = finderInstance(instance);
+    const mine = monsters().filter((m) => spot.instance.contains(m.homeX ?? m.x, m.homeZ ?? m.z) && !m.passive);
+    const run = {
+      id: `fr_${(++seq).toString(36)}`, place: instance, at: now(), endedAt: null, gate: { x: spot.x, z: spot.z }, partyId, made, fill, wanted, monsters: mine, goal: goalOf(spot, mine), felled: 0, down: new Set(), passed: new Map(),
+      people: [], champions: [], roles: new Map(), stats: new Map(), orders: 'follow', toldAt: 0, told: new Map(),
+      foes: [], hunters: [], standing: [], focus: new Map(), anchor: null, leader: null, next: null, nextAt: 0, entered: false,
+      own: 0, outs: new Map(), barred: new Set(), top: Math.max(0, ...sessions.map(hooks.levelOf)), onward: null,
+    };
+    const wards = DEN_WARDS[instance] || [];
+    run.shutWards = [];
+    run.wards = wards;
+    run.shut = (ax, az, bx, bz) => run.shutWards.some((w) => throughWard(w, ax, az, bx, bz));
+    runs.set(run.id, run);
+    for (const s of sessions) seatHunter(run, s, roles[s.id]);
+    // Whoever is there from the first step has a time; who comes later has only cleared it.
+    for (const p of run.people) p.whole = true;
+    for (const who of places) enlist(run, who, sessions);
+    // A champion that holds the front knows the way; hunters who have a tank of their own go first themselves.
+    if (run.champions.some((c) => c.role === 'tank')) run.orders = 'lead';
+    tell(run, true);
+    return run;
+  }
+  function seatHunter(run, s, role) {
+    run.people.push({ key: keyOf(s), id: s.id, name: s.name, cls: s.classId || null, role, awayAt: 0, outAt: 0 });
+    run.roles.set(s.id, role);
+    run.stats.set(keyOf(s), run.stats.get(keyOf(s)) || blank());
+    byId.set(s.id, run);
+  }
+  /** A champion joins the group, by its gate. */
+  function enlist(run, who, sessions) {
+    const c = champions.make(run, who, sessions);
+    run.champions.push(c);
+    run.roles.set(c.id, c.role);
+    run.stats.set(c.id, run.stats.get(c.id) || blank());
+    byId.set(c.id, run);
+    return c;
+  }
+  const cast = (places, instance) => castChampions(places, random, [...runs.values()].filter((r) => r.place === instance).flatMap((r) => r.champions.map((c) => c.champion)));
+  /** Champions for the places nobody holds, beside a hunter who is in there. Returns their names. */
+  function fillPlaces(run) {
+    const open = emptyPlaces(run.people.map((p) => ({ id: p.id, roles: [p.role] }))).slice(0);
+    for (const c of run.champions) { const i = open.indexOf(c.role); open.splice(i < 0 ? 0 : i, 1); }
+    const hunters = present(run);
+    if (!open.length || !hunters.length) return [];
+    const by = hunters.find((s) => s.hp > 0 && inside(run, s));
+    return cast(open.slice(0, FINDER_SIZE - run.people.length - run.champions.length), run.place).map((who) => {
+      const c = enlist(run, who, hunters);
+      if (by) champions.place(run, c, by.x, by.z);
+      return c.name;
+    });
+  }
+  const sheetOf = (run, who) => run.stats.get(who.champion ? who.id : keyOf(who));
+
+  /** The champion who makes room for a hunter in this role. */
+  const placeFor = (all, role) => all.find((c) => c.role === role) || all.at(-1);
+  /** The champions a group keeps when hunters in these roles have joined it. */
+  function staying(run, roles) {
+    let left = [...run.champions];
+    for (const role of roles) { const c = placeFor(left, role); left = left.filter((x) => x !== c); }
+    return left;
+  }
+  /** Hunters take the places of champions in a group under way. */
+  function join(run, sessions, roles) {
+    for (const s of sessions) {
+      leave(s, true);
+      const c = placeFor(run.champions, roles[s.id]);
+      if (c) dismiss(run, c);
+      seatHunter(run, s, roles[s.id]);
+      run.top = Math.max(run.top, hooks.levelOf(s));
+    }
+    if (run.orders === 'lead' && !run.champions.length) run.orders = 'follow';
+    tell(run, true, `${sessions.map((s) => s.name).join(' and ')} joined your group.`);
+  }
+  function dismiss(run, c) {
+    run.champions = run.champions.filter((x) => x !== c);
+    run.roles.delete(c.id);
+    byId.delete(c.id);
+  }
+
+  /** A hunter is out of their group. `quiet`: they have another to go to, or are told of it otherwise. */
+  function leave(session, quiet = false, why = '') {
+    const run = runOf(session.id);
+    if (!run) return false;
+    part(run, run.people.find((p) => p.id === session.id), why, quiet);
+    return true;
+  }
+  function part(run, person, why = '', quiet = false) {
+    run.people = run.people.filter((p) => p !== person);
+    run.roles.delete(person.id);
+    byId.delete(person.id);
+    const s = live(person.id);
+    if (s) send(s, 'finder_run', { over: true, run_id: run.id, ...(why && !quiet ? { notice: why } : {}) });
+    run.outs.delete(person.key);
+    for (const votes of run.outs.values()) votes.delete(person.key);
+    run.onward?.votes.delete(person.key);
+    if (!run.people.length) { end(run); return; }
+    const came = run.fill && !run.endedAt ? fillPlaces(run) : [];
+    tell(run, true, quiet || run.endedAt ? '' : `${person.name} left your group.${came.length ? ` ${came.join(' and ')} ${came.length > 1 ? 'take' : 'takes'} the place.` : ''}`);
+  }
+  function end(run, silent = false) {
+    // Nobody is called in for hunters who part because it is over.
+    run.fill = false;
+    if (silent) for (const p of run.people) { run.roles.delete(p.id); byId.delete(p.id); }
+    else for (const p of [...run.people]) part(run, p);
+    for (const c of [...run.champions]) dismiss(run, c);
+    runs.delete(run.id);
+  }
+
+  /** Groups under way with champions in them that hunters could take the places of: { run, instance, members, free }. */
+  function openings() {
+    return [...runs.values()].filter((r) => !r.endedAt && r.champions.length && present(r).length)
+      .map((run) => ({ run, instance: run.place, members: run.people.map((p) => ({ id: p.id, roles: [p.role] })), free: run.champions.length }));
+  }
+  const fits = (opening, members) => members.length <= opening.free && !members.some((m) => opening.run.barred.has(keyOf(live(m.id) || m))) && seatsAll([...opening.members, ...members]);
+
+  /* ---------- what happens in one ---------- */
+
+  /** A blow of a hunter's or a champion's has landed. */
+  function dealt(by, monster, amount, felled) {
+    const run = runOf(by.id);
+    if (!run) return;
+    sheetOf(run, by).dealt += amount;
+    if (monster.type === run.goal.type && run.monsters.includes(monster)) run.own += amount;
+    if (felled) fell(run, monster);
+  }
+  function fell(run, monster) {
+    if (run.endedAt || !run.monsters.includes(monster)) return;
+    run.felled += 1;
+    run.down.add(monster.id);
+    if (monster.type === run.goal.type) run.goal.done = Math.min(run.goal.need, run.goal.done + 1);
+    if (run.goal.done >= run.goal.need) {
+      run.endedAt = now();
+      // What everybody did to get it done: a scuffle afterwards does not count.
+      run.stats = new Map([...run.stats].map(([key, s]) => [key, { ...s }]));
+      run.final = run.stats;
+      run.stats = new Map([...run.stats].map(([key]) => [key, blank()]));
+      run.orders = 'follow';
+      credit(run, monster);
+      run.onward = { options: ahead(run), votes: new Map(), at: 0 };
+    }
+    tell(run, true);
+  }
+  /** The instance goes on the record of every hunter who is in it as its boss falls. */
+  function credit(run, boss) {
+    const own = run.goal.need > 1 || run.own >= (boss.maxHp || 0) * OWN_SHARE;
+    for (const p of run.people) {
+      const s = live(p.id);
+      if (!s || s.gone || !inside(run, s)) continue;
+      p.mark = hooks.record?.(s, run.place, { ms: own && p.whole ? run.endedAt - run.at : null, fair: run.top <= finderLevel(run.place) + FAIR_ABOVE }) || null;
+    }
+  }
+  /** Somebody outside a group fells its boss before their eyes: that was the work all the same. */
+  function gone(monster, by) {
+    for (const run of runs.values()) if (runOf(by.id) !== run && monster.type === run.goal.type && run.goal.need === 1 && present(run).some((s) => far(s, monster) < PART)) fell(run, monster);
+  }
+  function hurt(target, amount) {
+    const run = runOf(target.id);
+    if (!run) return;
+    const sheet = sheetOf(run, target);
+    sheet.taken += amount;
+    if (target.champion) { if (champions.hurt(target, now())) sheet.falls += 1; } else if (target.hp <= 0 && amount > 0) sheet.falls += 1;
+  }
+  /** Mending somebody, as a hunter of the same group or a champion does it: what they had room for is counted, and their foes hold it against the healer. */
+  function mended(by, target, amount) {
+    const run = runOf(by.id);
+    if (!run || runOf(target.id) !== run) return;
+    const got = Math.min(amount, Math.max(0, (target.maxHp || 20) - target.hp));
+    sheetOf(run, by).mended += got;
+    for (const m of run.foes) if (m.threat?.has(target.id)) hooks.provoke(m, by.id, got * 0.5, roleOf(by.id));
+  }
+  function mend(c, who, amount) {
+    mended(c, who, amount);
+    if (who.champion) who.hp = Math.min(who.maxHp, who.hp + amount);
+    else send(who, 'healed', { from_id: c.id, from_name: c.name, amount, champion: true });
+  }
+
+  /** The hunter a champion's kill is put down to: whoever of the group did most, of those near it. Null when nobody is. */
+  function patron(c, monster) {
+    const run = runOf(c.id);
+    if (!run) return null;
+    const near = present(run).filter((s) => s.hp > 0 && s.zone === c.zone && far(s, monster) <= PART);
+    return near.sort((a, b) => (monster.damageByPlayer?.get(b.id) || 0) - (monster.damageByPlayer?.get(a.id) || 0))[0] || null;
+  }
+  /** How many champions have a share in what a hunter's group fells there. */
+  const sharers = (hunter, monster) => runOf(hunter?.id)?.champions.filter((c) => far(c, monster) <= PART).length || 0;
+
+  /* ---------- the group as it goes ---------- */
+
+  const alive = (m) => !m.dead && m.hp > 0;
+
+  /* ---------- going on together ---------- */
+
+  const bossUp = (id) => {
+    const at = finderInstance(id);
+    const of = monsters().filter((m) => m.type === at.boss && at.instance.contains(m.homeX ?? m.x, m.homeZ ?? m.z));
+    return of.length !== 1 || alive(of[0]);
+  };
+  /** Where a group could go next: what they queued for and what suits the lowest of them, bosses that are up first, and the hardest of those. */
+  function ahead(run) {
+    const low = Math.min(...present(run).map(hooks.levelOf), 99);
+    return ladder(low).filter((i) => i.suits && i.id !== run.place)
+      .map((i) => ({ id: i.id, rank: (bossUp(i.id) ? 1000 : 0) + (run.wanted.includes(i.id) ? 500 : 0) + (i.level <= low + 3 ? 200 + i.level : 100 - i.level) }))
+      .sort((a, b) => b.rank - a.rank).slice(0, ONWARD).map((i) => i.id);
+  }
+  /** Those who could be asked: not whoever is down, in the Colosseum, or in line for another group already. */
+  const askable = (run) => present(run).filter((s) => s.hp > 0 && !hooks.busy(s) && !hooks.queued?.(s));
+  function choose(run, session, id) {
+    const { onward } = run;
+    if (!run.endedAt || !onward?.options.includes(id)) throw new ProtocolError('finder', 'Your group cannot go there now.');
+    if (session.hp <= 0 || hooks.busy(session)) throw new ProtocolError('finder', 'Get back on your feet first.');
+    if (hooks.queued?.(session)) throw new ProtocolError('finder', 'You are in the queue for another group. Leave it to go on with this one.');
+    onward.votes.set(keyOf(session), id);
+    onward.at ||= now() + ONWARD_MS;
+    if (askable(run).every((s) => onward.votes.has(keyOf(s)))) moveOn(run);
+    else tell(run, true);
+  }
+  /** Off to where most of them want to go, with the champions they had. Who has not said anything stays behind. */
+  function moveOn(run) {
+    const { votes } = run.onward;
+    const going = askable(run).filter((s) => votes.has(keyOf(s)));
+    if (!going.length) { run.onward.votes.clear(); run.onward.at = 0; tell(run, true); return; }
+    const count = new Map();
+    for (const s of going) { const id = votes.get(keyOf(s)); count.set(id, (count.get(id) || 0) + 1); }
+    // The first of them all to be named, where as many want one thing as another.
+    const instance = [...votes.values()].filter((id) => count.has(id)).sort((a, b) => count.get(b) - count.get(a))[0];
+    const roles = Object.fromEntries(going.map((s) => [s.id, run.roles.get(s.id)]));
+    const had = [...run.champions];
+    const places = run.fill ? emptyPlaces(going.map((s) => ({ id: s.id, roles: [roles[s.id]] }))) : [];
+    const taken = new Set([...runs.values()].filter((r) => r !== run && r.place === instance).flatMap((r) => r.champions.map((c) => c.champion)));
+    const kept = places.map((role) => {
+      const i = had.findIndex((c) => c.role === role && !taken.has(c.champion));
+      const [c] = i < 0 ? [] : had.splice(i, 1);
+      return c ? { id: c.champion, role, name: c.name, cls: c.classId } : null;
+    });
+    const fresh = castChampions(places.filter((_, i) => !kept[i]), random, [...taken, ...kept.filter(Boolean).map((c) => c.id)]);
+    const company = kept.map((c) => c || fresh.shift()).filter(Boolean);
+    const { made, fill, wanted, partyId } = run;
+    const spot = finderInstance(instance);
+    const behind = run.people.map((p) => live(p.id)).filter((s) => s && !going.includes(s));
+    // The old group is over first: whoever stays behind must hear nothing more of it.
+    end(run, true);
+    for (const s of behind) {
+      send(s, 'finder_run', { over: true, run_id: run.id, notice: `Your group went on to ${spot.name}.` });
+      // Out of the party the finder made for them, too: or they could not queue without the others.
+      if (made) hooks.leaveParty(s);
+    }
+    const next = begin({ instance, sessions: going, roles, champions: company, partyId, made, fill, wanted });
+    const group = [...going.map((s) => ({ id: s.id, name: s.name, role: roles[s.id], cls: s.classId || null })), ...company.map((c) => ({ name: c.name, role: c.role, cls: c.cls, champion: true }))];
+    for (const s of going) send(s, 'finder_enter', { instance, name: spot.name, role: roles[s.id], x: spot.x, z: spot.z, there: inside(next, s), group: group.map(({ id, ...o }) => ({ ...o, you: id === s.id })) });
+  }
+
+  /* ---------- hunters who are not there ---------- */
+
+  /** Whether a hunter is no help to their group: gone, somewhere else, or standing about. */
+  const absent = (run, p, t = now()) => { const s = live(p.id); return !s || s.gone || !inside(run, s) || t - (s.lastInput ?? t) > IDLE_OUT_MS; };
+  function voteOut(run, session, id) {
+    const who = run.people.find((p) => p.id === id && p.id !== session.id);
+    if (!who) throw new ProtocolError('finder', 'They are not in your group.');
+    const need = votesOut(run.people.length - 1, absent(run, who));
+    if (!need) throw new ProtocolError('finder', 'Between two hunters, only somebody who is away can be sent out.');
+    const votes = run.outs.get(who.key) || new Set();
+    run.outs.set(who.key, votes);
+    votes.add(keyOf(session));
+    if (votes.size < need) { tell(run, true); return; }
+    run.barred.add(who.key);
+    const s = live(who.id);
+    part(run, who, 'Your group sent you out.');
+    if (s && run.made) hooks.leaveParty(s);
+  }
+  function look(run, t) {
+    const ids = run.roles;
+    run.hunters = present(run).filter((s) => s.hp > 0 && s.zone === 'cave' && inside(run, s));
+    const up = run.champions.filter((c) => c.hp > 0);
+    run.standing = [...run.hunters, ...up];
+    const stirred = run.hunters.some((s) => t - (s.lastInput ?? t) < IDLE_MS);
+    run.foes = stirred ? run.monsters.filter((m) => alive(m) && ((m.targetId && ids.has(m.targetId)) || (m.threat?.size && [...m.threat.keys()].some((id) => ids.has(id)))) && run.standing.some((p) => far(p, m) < 32)) : [];
+    run.focus = new Map();
+    for (const m of run.foes) for (const p of run.standing) if (!p.champion && m.lastAttacker === p.id) run.focus.set(m.id, 1.5);
+    const tank = up.find((c) => c.role === 'tank');
+    for (const c of up) if (c === tank && c.mind.foe) run.focus.set(c.mind.foe, Math.max(run.focus.get(c.mind.foe) || 0, 1));
+    run.leader = run.orders === 'lead' && run.hunters.length ? tank || up[0] || null : null;
+    const guide = run.hunters.find((s) => run.roles.get(s.id) === 'tank') || run.hunters[0] || null;
+    run.anchor = run.leader && run.hunters.some((s) => far(s, run.leader) < WAIT_FAR * 1.6) ? run.leader : guide;
+    run.middle = run.foes[0] || null;
+    run.shutWards = run.wards.filter((w) => run.monsters.some((m) => alive(m) && w.crews.includes(m.crew)));
+    if (!run.leader || run.foes.length || !stirred) { run.next = null; return; }
+    const ready = run.hunters.every((s) => far(s, run.leader) < WAIT_FAR && s.hp > (s.maxHp || 20) * WAIT_HP) && up.length === run.champions.length && up.every((c) => c.hp > c.maxHp * 0.65);
+    if (!ready || run.endedAt) { run.next = null; return; }
+    if (run.next && alive(run.next)) {
+      // No nearer to it for a while: there is no getting at that one.
+      const d = far(run.next, run.leader);
+      if (!run.nearest || run.nearest.id !== run.next.id || d < run.nearest.d - 1 || far(run.nearest, run.leader) > 3) run.nearest = { id: run.next.id, d, x: run.leader.x, z: run.leader.z, at: t };
+      if (t - run.nearest.at < STUCK_MS) return;
+      run.passed.set(run.next.id, t);
+      run.next = null;
+    }
+    if (t < run.nextAt) return;
+    run.nextAt = t + 900;
+    for (const [id, at] of run.passed) if (t - at > PASSED_MS) run.passed.delete(id);
+    run.next = nextFoe(run, run.leader);
+    run.nearest = null;
+  }
+
+  /** Where a leading champion goes next: the nearest foe by the way there. Those that have come back since the group felled them are left be, while there are others. */
+  function nextFoe(run, c) {
+    const f = denFloor(run.place);
+    const near = run.monsters.filter(alive).map((m) => ({ m, d: far(m, c) })).sort((a, b) => a.d - b.d);
+    const fresh = near.filter(({ m }) => !run.down.has(m.id) && !run.passed.has(m.id));
+    // First whatever holds a ward shut, and the boss once the way is open; then anything else; then whoever has come back.
+    const holds = new Set(run.shutWards.flatMap((w) => w.crews));
+    for (const list of [fresh.filter(({ m }) => holds.has(m.crew) || m.type === run.goal.type), fresh, near.filter(({ m }) => run.down.has(m.id))]) {
+      const at = new Map();
+      for (const { m } of list) {
+        const k = nearestSquare(f, m.x, m.z, m.type === run.goal.type ? 26 : 3);
+        if (k >= 0 && !at.has(k)) at.set(k, m);
+      }
+      const k = nearestByWay(f, c.x, c.z, at, run.shut);
+      if (k >= 0) return at.get(k);
+    }
+    return null;
+  }
+
+  function tick(t = now()) {
+    const dt = Math.min(0.2, Math.max(0, (t - (last || t)) / 1000));
+    last = t;
+    for (const run of [...runs.values()]) {
+      for (const p of [...run.people]) {
+        const s = live(p.id);
+        if (!s || s.gone) p.awayAt ||= t;
+        else p.awayAt = 0;
+        const here = !!s && inside(run, s);
+        if (here) { p.outAt = 0; p.been = true; } else p.outAt ||= t;
+        if (p.awayAt && t - p.awayAt > RUN_AWAY_MS) part(run, p);
+        else if (!p.awayAt && t - p.outAt > (run.endedAt && p.been ? 15_000 : RUN_OUT_MS) && p.outAt) part(run, p, run.endedAt ? '' : 'You were away from your group too long.');
+      }
+      if (!runs.has(run.id)) continue;
+      if (run.endedAt && t - run.endedAt > RUN_OVER_MS) { end(run); continue; }
+      if (run.onward?.at && t >= run.onward.at) { moveOn(run); continue; }
+      look(run, t);
+      // With nobody of the group about, they wait where they are and mend.
+      for (const c of run.champions) {
+        // After a long tick they take their steps one by one all the same, or they would walk past every corner.
+        const steps = Math.max(1, Math.ceil(dt / 0.07));
+        for (let i = 0; i < steps; i++) champions.turn(run, c, t, dt / steps);
+        hooks.dirty(c);
+      }
+      if (t - run.toldAt >= TELL_MS) tell(run);
+    }
+  }
+
+  /* ---------- what the screens are told ---------- */
+
+  function view(run, id) {
+    const t = now();
+    const boss = run.goal.need === 1 ? run.monsters.find((m) => m.type === run.goal.type) : null;
+    const guards = run.monsters.filter((m) => m.type !== run.goal.type || run.goal.need > 1);
+    const me = run.people.find((p) => p.id === id);
+    const [ward] = run.shutWards;
+    const face = (who, extra) => ({ ...extra, hp: Math.max(0, Math.round(who?.hp ?? 0)), max_hp: Math.round(who?.maxHp || 20) });
+    const members = [
+      ...run.people.map((p) => {
+        const s = live(p.id);
+        return face(s, { id: p.id, name: p.name, cls: p.cls, role: p.role, you: p.id === id, ...(s ? { level: hooks.levelOf(s), here: inside(run, s), ...(t - (s.lastInput ?? t) > IDLE_OUT_MS ? { idle: true } : {}) } : { away: true, here: false }), ...(run.outs.get(p.key)?.size ? { out: run.outs.get(p.key).size, ...(run.outs.get(p.key).has(me?.key) ? { out_you: true } : {}) } : {}) });
+      }),
+      ...run.champions.map((c) => face(c, { id: c.id, name: c.name, title: c.title, cls: c.classId, role: c.role, champion: true, level: c.level, here: true, ...(c.hp <= 0 ? { up_in: Math.ceil(Math.max(0, c.mind.upAt - t) / 1000) } : {}) })),
+    ].sort((a, b) => FINDER_ROLES.indexOf(a.role) - FINDER_ROLES.indexOf(b.role));
+    return {
+      run_id: run.id, instance: run.place, orders: run.orders, open: run.champions.length > 0 && !run.endedAt, members,
+      goal: { ...run.goal }, felled: run.felled, fighting: run.foes.length > 0, left: guards.filter(alive).length,
+      boss: boss ? { up: alive(boss), hp: Math.max(0, boss.hp), max_hp: boss.maxHp, fighting: alive(boss) && run.foes.includes(boss) } : null,
+      // The next ward that is shut, and how many still hold it.
+      ...(ward && !run.endedAt ? { ward: run.monsters.filter((m) => alive(m) && ward.crews.includes(m.crew)).length } : {}),
+      ...(run.endedAt ? { done: true, took: run.endedAt - run.at, sheet: sheetsOf(run, id), ...(me?.mark ? { mark: me.mark } : {}), ...(run.onward?.options.length ? { onward: { options: run.onward.options, votes: Object.fromEntries(run.onward.options.map((o) => [o, run.people.filter((p) => run.onward.votes.get(p.key) === o).map((p) => p.name)])), you: run.onward.votes.get(me?.key) || null } } : {}) } : {}),
+    };
+  }
+  /** What everybody did, hunters and champions alike. */
+  const sheetsOf = (run, id) => [...run.people, ...run.champions].map((who) => {
+    const s = (run.final || run.stats).get(who.key || who.id) || blank();
+    return { name: who.name, cls: who.cls || who.classId, role: who.role, champion: !!who.champion, you: who.id === id, dealt: Math.round(s.dealt), mended: Math.round(s.mended), taken: Math.round(s.taken), falls: s.falls };
+  }).sort((a, b) => FINDER_ROLES.indexOf(a.role) - FINDER_ROLES.indexOf(b.role) || b.dealt - a.dealt);
+
+  /** The clock goes along, and does not count as something new. */
+  function tell(run, force = false, notice = '') {
+    run.toldAt = now();
+    const t = now();
+    for (const p of run.people) {
+      const s = live(p.id);
+      if (!s) continue;
+      const data = view(run, p.id);
+      const key = JSON.stringify(data);
+      if (!force && run.told.get(p.id) === key) continue;
+      run.told.set(p.id, key);
+      const boss = run.goal.need === 1 ? run.monsters.find((m) => m.type === run.goal.type) : null;
+      send(s, 'finder_run', { ...data, elapsed: (run.endedAt || t) - run.at, ...(boss && !alive(boss) && !run.endedAt ? { boss_in: Math.max(0, (boss.respawnAt || t) - t) } : {}), ...(run.onward?.at ? { onward_in: Math.max(0, run.onward.at - t) } : {}), ...(notice ? { notice } : {}) });
+    }
+  }
+
+  /** A hunter who was in a group comes back into the world: into their place, and their party. */
+  function resume(session) {
+    for (const run of runs.values()) {
+      const p = run.people.find((x) => x.key === keyOf(session));
+      if (!p) continue;
+      if (p.id !== session.id) {
+        byId.delete(p.id);
+        run.roles.delete(p.id);
+        p.id = session.id;
+        run.roles.set(p.id, p.role);
+        byId.set(p.id, run);
+      }
+      const away = p.awayAt;
+      p.awayAt = 0;
+      regroup(run);
+      tell(run, true, away ? `${p.name} is back.` : '');
+      return true;
+    }
+    return false;
+  }
+  /** The hunters of a group that was made by the finder are one party for as long as it lasts. */
+  function regroup(run) {
+    const here = present(run);
+    if (here.length < 2) return;
+    const parties = here.map((s) => hooks.partyOf(s.id));
+    if (parties.every((p) => p && p === parties[0])) return;
+    // Somebody has found a party of their own meanwhile: theirs to keep.
+    if (parties.some((p) => p && p.members.some((m) => runOf(m.id) !== run))) return;
+    try { run.partyId = hooks.formParty(here.map((s) => s.id), parties.find(Boolean)?.leader || here[0].id)?.id || run.partyId; } catch { /* They go on as they are. */ }
+  }
+
+  function handle(session, msg) {
+    const run = runOf(session.id);
+    if (!run) throw new ProtocolError('finder', 'You are not in a group.');
+    if (msg.type === 'finder_leave') {
+      const strangers = run.made;
+      leave(session);
+      if (strangers) hooks.leaveParty(session);
+    } else if (msg.type === 'finder_orders') {
+      if (!RUN_ORDERS.includes(msg.orders) || !run.champions.length || run.endedAt) return;
+      run.orders = msg.orders;
+      run.next = null;
+      tell(run, true, `${session.name}: ${msg.orders === 'lead' ? 'lead on' : 'stay with us'}.`);
+    } else if (msg.type === 'finder_next') choose(run, session, String(msg.instance || ''));
+    else if (msg.type === 'finder_out') voteOut(run, session, String(msg.id || ''));
+    else if (msg.type === 'finder_champions') {
+      if (run.endedAt || run.people.length + run.champions.length >= FINDER_SIZE) return;
+      run.fill = true;
+      const came = fillPlaces(run);
+      if (came.length) tell(run, true, `${session.name} called for champions: ${came.join(' and ')}.`);
+    } else if (msg.type === 'finder_return') {
+      if (session.hp <= 0 || hooks.busy(session)) throw new ProtocolError('finder', 'Get back on your feet first.');
+      const { id, name, x, z } = place(run);
+      send(session, 'finder_enter', { instance: id, name, role: run.roles.get(session.id), x, z, there: inside(run, session), again: true, group: [] });
+    }
+  }
+
+  return {
+    begin, join, staying, leave, openings, fits, tick, handle, resume, runOf, roleOf, dealt, hurt, mended, gone, patron, sharers, runs, tell,
+    cast,
+    champion: (id) => runOf(id)?.champions.find((c) => c.id === id) || null,
+    /** Every champion there is, and those that are on their feet. */
+    company: () => [...runs.values()].flatMap((r) => r.champions),
+    fighters: () => [...runs.values()].flatMap((r) => r.champions.filter((c) => c.hp > 0)),
+    /** Less from every blow for whoever holds the front. */
+    guardOf: (id) => ROLE_EFFECTS[roleOf(id)]?.guard || 0,
+    mendOf: (id) => ROLE_EFFECTS[roleOf(id)]?.mend || 0,
+    size: FINDER_SIZE, emptyPlaces,
+  };
+}

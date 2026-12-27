@@ -67,4 +67,9 @@ One new record inside a hunter's PvP record: which lessons they have learned (`p
 
 ## Release
 
-Not released yet: waiting for the owner's word to merge, publish the site and redeploy World 1.
+- 2026-12-26: asked for by the owner ("Merge and publish"). PR #962. Its checks passed on `2e0e478e` (`verify`, `test-and-build`, `verify-xp-persistence`). Squash-merged as `6e398bc4` at 16:55 UTC.
+- Site: published at 16:56 UTC (Pages run 51978708889). The live game's code was fetched at 00:59 UTC on 2026-12-27 and holds "Wait for hunters", the lessons page, "Champions stood in" and the title.
+- World 1 production verification passed on the merge commit (run 51978708861, done 17:20 UTC).
+- World 1: this session stood still for about eight hours between the merge and its deploy (its worker process was restarted). Until then the new page met the old World 1 and showed none of the new parts, as it is made to (checked before the merge). World 1 was deployed by hand (`dep-dco64lkipgvc73eebdsg`) with nobody online, live at 00:58 UTC on 2026-12-27. `/healthz` shows build `6e398bc48195`, and its log shows a clean start.
+- No migration and no Supabase function belongs to this change.
+- Not checked on the live site: a signed-in match or lesson.

@@ -13,8 +13,9 @@ import { placeRuneGate } from './runeGate.js';
 import {
   CLIFF, GATE_Z, POND,
   buildBedroll, buildBrazier, buildCampGrass, buildCampPeaks, buildCampTerrain, buildCampWater,
-  buildFireRing, buildLantern, buildLogBench, buildPondRock, buildRuneStone, campHeight, campSurface, groundMaterial, peakMaterial,
+  buildFireRing, buildLantern, buildLogBench, buildPondRock, buildRuneStone, campHeight, campSurface, peakMaterial,
 } from './campScenery.js';
+import { groundMaterial } from './campGround.js';
 
 const SPACING = 2.1;
 /** Where the new hunter stands while being made: in front of the fire, so the flames light them from behind. */
@@ -484,7 +485,7 @@ export class CampStage {
     const treeCount = phone ? 16 : 46;
     const plantCount = phone ? 20 : 70;
 
-    // The land: a sculpted voxel clearing, a far range behind it, and grass that moves in the wind.
+    // The land: the eased clearing, a far range behind it, and grass that moves in the wind.
     const ground = new THREE.Mesh(buildCampTerrain(phone ? 0.6 : 0.3), groundMaterial());
     ground.receiveShadow = this.shadows;
     this.group.add(ground);

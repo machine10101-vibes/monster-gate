@@ -1,4 +1,5 @@
 import { relicById } from '../data/instanceRelics.js';
+import { onGraphicsRestored } from '../engine/graphicsLoss.js';
 import { buildRelicModel } from '../entities/relicModels.js';
 import { LEGEND_SWORDS } from '../data/legendSwords.js';
 import { COURT_DELVE_ICONS } from './iconsCourtDelve.js';
@@ -729,6 +730,10 @@ ART.tome = [
 ];
 
 const cache = {};
+// The browser wipes these pictures when it loses its graphics for a moment: make them again when asked.
+onGraphicsRestored(() => {
+  for (const name of Object.keys(cache)) delete cache[name];
+}, 0);
 
 function draw(fn) {
   const g = Array.from({ length: 16 }, () => Array(16).fill('.'));

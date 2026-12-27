@@ -7,13 +7,15 @@
  *   checks     a party whose members are still choosing their roles
  *   queue      waiting
  *   proposals  offered a group, and saying whether they are ready
+ * A group that sets off is a run (server/finderRuns.js, `hooks.runs`), which also says what champions there are and which
+ * groups under way have a place for a hunter.
  * What a hunter's screen shows is told whole each time (`finder_state`), so a screen that missed one is right again
  * with the next, and one that reconnects is told everything on arrival (resume).
  */
 import { ProtocolError } from './protocol.js';
 import {
   FINDER_INSTANCES, FINDER_ROLES, FINDER_SIZE, FINDER_SLOTS, LOCK_MS, QUICK_WAIT_MS, READY_MS, ROLES_MS,
-  castRoles, cleanInstances, cleanRoles, finderInstance, ladder, matchGroup, rolesFor, seat, seatsAll,
+  castRoles, championsWait, cleanInstances, cleanRoles, fillGroup, finderInstance, ladder, matchGroup, rolesFor, seat, seatsAll,
 } from '../src/data/groupFinder.js';
 
 /** A hunter alone in the queue whose connection is lost keeps their place this long. */
@@ -34,10 +36,11 @@ export function createGroupFinder(hooks) {
   const bossOf = hooks.bossOf || (() => null);
   const taken = hooks.taken || (() => false);
   const random = hooks.random || Math.random;
+  const runs = hooks.runs || null;
   /** Every ticket by its id, and the ticket each hunter is on by theirs. */
   const tickets = new Map();
   const onTicket = new Map();
-  /** proposal id -> { id, instance, quick, tickets, roles: { hunter: role }, ready: Set, until } */
+  /** proposal id -> { id, instance, quick, tickets, roles: { hunter: role }, champions, join: the run they would join, ready: Set, until } */
   const proposals = new Map();
   /** account -> when they may queue again. */
   const locks = new Map();
@@ -90,7 +93,7 @@ export function createGroupFinder(hooks) {
       if (!best || seats.length > best.seated || (seats.length === best.seated && row.waiting > best.waiting)) best = { ...row, seated: seats.length };
     }
     const quick = soon.find((g) => g.quick && g.tickets.includes(ticket));
-    return { best, quick_in: quick ? Math.max(0, QUICK_WAIT_MS - (now() - Math.min(...quick.tickets.map((t) => t.queuedAt)))) : null };
+    return { best, ...(ticket.fill ? { fill_in: Math.max(0, championsWait(ticket) - (now() - ticket.queuedAt)) } : {}), quick_in: quick ? Math.max(0, QUICK_WAIT_MS - (now() - Math.min(...quick.tickets.map((t) => t.queuedAt)))) : null };
   }
 
   function stateOf(id, ahead = null) {
@@ -98,19 +101,22 @@ export function createGroupFinder(hooks) {
     const session = live(id);
     if (!ticket) return { status: 'idle', lock_ms: lockLeft(session) };
     const base = {
-      status: ticket.state, roles: memberOf(ticket, id).roles || [], instances: ticket.instances, full: ticket.full,
+      status: ticket.state, roles: memberOf(ticket, id).roles || [], instances: ticket.instances, full: ticket.full, fill: ticket.fill,
       party: ticket.members.map((m) => face(m, { roles: m.roles, you: m.id === id, leader: m.id === ticket.leader })),
     };
     if (ticket.state === 'roles') return { ...base, check_id: ticket.id, expires_in: Math.max(0, ticket.until - now()), span: ROLES_MS };
     if (ticket.state === 'queued') return { ...base, waited: now() - ticket.queuedAt, paused: !able(ticket), told: ticket.told.size, ...outlook(ticket, ahead || lineup()) };
     const offer = proposals.get(ticket.proposal);
     return {
-      ...base, proposal_id: offer.id, instance: offer.instance, quick: offer.quick, role: offer.roles[id], expires_in: Math.max(0, offer.until - now()), span: READY_MS,
+      ...base, proposal_id: offer.id, instance: offer.instance, quick: offer.quick, ...(offer.join ? { joining: true } : {}), role: offer.roles[id], expires_in: Math.max(0, offer.until - now()), span: READY_MS,
       slots: offer.tickets.flatMap((t) => t.members.map((m) => {
         // Who they are is told once everybody has agreed to go; until then only a hunter's own party is named.
         const { name, ...rest } = face(m, { role: offer.roles[m.id], ready: offer.ready.has(m.id), you: m.id === id });
         return t === ticket ? { name, ...rest } : rest;
-      })).sort((a, b) => FINDER_ROLES.indexOf(a.role) - FINDER_ROLES.indexOf(b.role)),
+      }))
+        .concat((offer.join?.people || []).map((p) => { const { name, ...rest } = face({ id: p.id, name: '' }, { role: p.role, ready: true, going: true }); return rest; }))
+        .concat((offer.join ? runs.staying(offer.join, idsOf(offer.tickets).map((who) => offer.roles[who])).map((c) => ({ name: c.name, cls: c.classId, role: c.role })) : offer.champions).map((c) => ({ name: c.name, cls: c.cls, role: c.role, ready: true, champion: true })))
+        .sort((a, b) => FINDER_ROLES.indexOf(a.role) - FINDER_ROLES.indexOf(b.role)),
     };
   }
 
@@ -124,7 +130,7 @@ export function createGroupFinder(hooks) {
     }
   }
   /** What about a waiting hunter's state is worth telling them again for: everything but the clocks. */
-  const seenOf = ({ waited, quick_in: q, ...rest }) => JSON.stringify([rest, q == null ? null : now() + q]);
+  const seenOf = ({ waited, quick_in: q, fill_in: f, ...rest }) => JSON.stringify([rest, q == null ? null : now() + q, f == null ? null : f > 0 && now() + f]);
 
   /** The board: who waits where, how many hunt there already, and whether the boss is up. */
   function boardOf() {
@@ -206,7 +212,7 @@ export function createGroupFinder(hooks) {
       if (left) refuse(`${id === session.id ? 'You' : mate.name} turned a group down. ${Math.ceil(left / 1000)} seconds until ${id === session.id ? 'you' : 'they'} can queue again.`, 'finder_lock');
     }
     const ticket = {
-      id: `fq_${(++seq).toString(36)}`, leader: session.id, instances, full: msg.full === true, partyId: party?.id || null,
+      id: `fq_${(++seq).toString(36)}`, leader: session.id, instances, full: msg.full === true, fill: !!runs && msg.fill === true && msg.full !== true, partyId: party?.id || null,
       members: ids.map((id) => ({ id, name: live(id).name, roles: id === session.id ? roles : null })),
       state: 'roles', queuedAt: now(), until: now() + ROLES_MS, proposal: null, told: new Set(),
     };
@@ -296,13 +302,30 @@ export function createGroupFinder(hooks) {
 
   function fill() {
     for (;;) {
-      const match = matchGroup(waiting().filter(able), { now: now(), apart, order });
+      const line = waiting().filter(able);
+      const match = matchGroup(line, { now: now(), apart, order }) || underway(line) || fillGroup(line, { now: now(), apart, order });
       if (!match) return;
-      const offer = { id: `fp_${(++seq).toString(36)}`, instance: match.instance, quick: match.quick, tickets: match.tickets, roles: castRoles(match.tickets.flatMap((t) => t.members)), ready: new Set(), until: now() + READY_MS };
+      const offer = {
+        id: `fp_${(++seq).toString(36)}`, instance: match.instance, quick: match.quick, tickets: match.tickets, roles: castRoles([...(match.join?.members || []), ...match.tickets.flatMap((t) => t.members)]),
+        champions: match.champions?.length && runs ? runs.cast(match.champions, match.instance) : [], join: match.join?.run || null, ready: new Set(), until: now() + READY_MS,
+      };
       proposals.set(offer.id, offer);
       for (const t of offer.tickets) Object.assign(t, { state: 'ready', proposal: offer.id });
       tell(idsOf(offer.tickets));
     }
+  }
+
+  /** A group on its way already with champions in the places these hunters could take, for whoever has waited longest; or null. */
+  function underway(line) {
+    const open = (runs?.openings() || []).filter((o) => ![...proposals.values()].some((p) => p.join === o.run));
+    if (!open.length) return null;
+    for (const ticket of line.filter((t) => !t.full).sort((a, b) => a.queuedAt - b.queuedAt)) {
+      const free = open.filter((o) => ticket.instances.includes(o.instance) && runs.fits(o, ticket.members) && !apart(ticket, o));
+      const instance = order([...new Set(free.map((o) => o.instance))])[0];
+      const join = free.find((o) => o.instance === instance);
+      if (join) return { instance, tickets: [ticket], quick: false, join };
+    }
+    return null;
   }
 
   /**
@@ -345,9 +368,10 @@ export function createGroupFinder(hooks) {
     const sessions = ids.map(live);
     // The longest standing party's leader goes on leading; else the tank does.
     const led = [...offer.tickets].sort((a, b) => b.members.length - a.members.length)[0];
-    const leader = led.partyId ? partyOf(led.members[0].id).leader : ids.find((id) => offer.roles[id] === 'tank') || ids[0];
+    const going = offer.join ? offer.join.people.map((p) => live(p.id)).filter(Boolean) : [];
+    const leader = going.length ? partyOf(going[0].id)?.leader || going[0].id : led.partyId ? partyOf(led.members[0].id).leader : ids.find((id) => offer.roles[id] === 'tank') || ids[0];
     try {
-      formParty(ids, leader);
+      if (ids.length + going.length > 1) formParty([...going.map((s) => s.id), ...ids], leader);
     } catch (err) {
       // Not back in line: the same group would only be offered, and fail, again.
       proposals.delete(offer.id);
@@ -357,16 +381,23 @@ export function createGroupFinder(hooks) {
     proposals.delete(offer.id);
     for (const t of offer.tickets) take(t);
     const { id, name, x, z } = finderInstance(offer.instance);
+    if (offer.join) runs.join(offer.join, sessions, offer.roles);
+    else runs?.begin({ instance: id, sessions, roles: offer.roles, champions: offer.champions, partyId: partyOf(ids[0])?.id || null, made: offer.tickets.length > 1, fill: offer.tickets.some((t) => t.fill), wanted: [...new Set(offer.tickets.flatMap((t) => t.instances))] });
+    const group = [
+      ...[...going, ...sessions].map((o) => ({ id: o.id, name: o.name, role: offer.roles[o.id], cls: o.classId || null })),
+      ...offer.champions.map((c) => ({ name: c.name, role: c.role, cls: c.cls, champion: true })),
+    ];
     for (const s of sessions) {
       // Whoever is inside already stays where they stand: the group comes to them.
-      send(s, 'finder_enter', { instance: id, name, role: offer.roles[s.id], x, z, there: inside(s, finderInstance(id)), group: sessions.map((o) => ({ name: o.name, role: offer.roles[o.id], cls: o.classId || null, you: o === s })) });
+      send(s, 'finder_enter', { instance: id, name, role: offer.roles[s.id], x, z, there: inside(s, finderInstance(id)), group: group.map(({ id: who, ...o }) => ({ ...o, you: who === s.id })) });
     }
     tell(ids);
   }
 
   /** Whether an offer can still go ahead; when it cannot, everybody is put back in line and told. */
   function standing(offer) {
-    if (offer.tickets.every((t) => (!t.partyId ? !partyOf(t.members[0].id) : samePartyAs(t)) && able(t))) return true;
+    const open = !offer.join || (runs.runs.has(offer.join.id) && !offer.join.endedAt && offer.join.champions.length >= idsOf(offer.tickets).length);
+    if (open && offer.tickets.every((t) => (!t.partyId ? !partyOf(t.members[0].id) : samePartyAs(t)) && able(t))) return true;
     release(offer, [], 'Somebody could not come after all. You keep your place at the front.');
     for (const t of offer.tickets) if (tickets.has(t.id)) reconcile(t);
     return false;
@@ -436,7 +467,7 @@ export function createGroupFinder(hooks) {
     let open = null;
     reaches.clear();
     for (const s of all) {
-      if (s.gone || s.guest || !s.userId || s.finderMute || s.finderWatch || ticketOf(s.id) || s.hp <= 0 || busy(s) || taken(s) || lockLeft(s) || t - (s.finderCalledAt ?? -CALL_GAP_MS) < CALL_GAP_MS) continue;
+      if (s.gone || s.guest || !s.userId || s.finderMute || s.finderWatch || ticketOf(s.id) || s.hp <= 0 || busy(s) || taken(s) || runs?.runOf(s.id) || lockLeft(s) || t - (s.finderCalledAt ?? -CALL_GAP_MS) < CALL_GAP_MS) continue;
       const party = partyOf(s.id);
       if (party && party.leader !== s.id) continue;
       const mates = (party?.members || []).filter((m) => m.id !== s.id).map((m) => live(m.id));
@@ -503,9 +534,12 @@ export function createGroupFinder(hooks) {
   }
 
   return {
-    enqueue, role, confirm, cancel, watch, tick, stateOf, tickets, proposals, locks,
+    enqueue, role, confirm, cancel, watch, tick, stateOf, ticketOf, tickets, proposals, locks,
     /** A hunter has come into the world: their screen starts from what World 1 knows. */
-    resume: (session) => tell([session.id]),
+    resume: (session) => {
+      runs?.resume(session);
+      tell([session.id]);
+    },
     handle(session, msg) {
       if (!session.limiter.allowFinder()) refuse('Slow down.');
       if (msg.type === 'finder_queue') enqueue(session, msg);
@@ -514,6 +548,9 @@ export function createGroupFinder(hooks) {
       else if (msg.type === 'finder_cancel') cancel(session);
       else if (msg.type === 'finder_watch') watch(session, msg.on);
       else if (msg.type === 'finder_calls') session.finderMute = msg.on === false;
+      else if (msg.type === 'finder_about') void hooks.board?.about(session, String(msg.instance || ''));
+      else if (msg.type === 'finder_records') void hooks.board?.records(session);
+      else if (runs) runs.handle(session, msg);
     },
   };
 }

@@ -2380,10 +2380,6 @@ export class Spawner {
         if (at) this.spawn('oasiscroc', at.x, at.z, false);
       }
     }
-    if (w.cave) {
-      const den = this.spawn('darksycledragon', w.cave.nest.x, w.cave.nest.z, false);
-      den.realm = 'cave';
-    }
   }
 
   /**

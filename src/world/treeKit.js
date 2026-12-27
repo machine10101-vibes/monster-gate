@@ -1,4 +1,5 @@
 import { VoxelModel, hash3, jitter, mix, shade, clamp } from '../engine/voxel.js';
+import { Sprout } from './plantKit.js';
 
 /**
  * Shared building blocks for the world's trees: a trunk that tapers and bends, boughs that fork off it,
@@ -11,6 +12,8 @@ import { VoxelModel, hash3, jitter, mix, shade, clamp } from '../engine/voxel.js
  */
 
 const flo = Math.floor;
+/** The mark a voxel that gives light carries (see voxel.js). */
+const GLOW = 1 << 25;
 
 /** A voxel grid covering [x0,x1] x [y0,y1] x [z0,z1] world units at `size` units a voxel. */
 export function layer(size, x0, x1, y0, y1, z0, z1) {
@@ -236,46 +239,164 @@ export function cap(L, col, where, { raise = false } = {}) {
 }
 
 /**
- * The boughs of a conifer: whorled tiers that leave the trunk high and droop to their tips, each tier
- * a star of separate boughs with gaps between them, so the trunk and the dark heart of the tree show
- * between the tiers. `tiers` is a list of `{ y, r, droop }` in world units; `col(x, y, z, k, e, top)`
- * colours a voxel of tier `k`, `e` running 0 at the trunk to 1 at the bough tips, `top` true on the
- * upper face of a bough.
+ * Leaves that stand out of a crown, so its edge is leaves and not cubes. Each lies on one of `masses` where it meets the
+ * air, takes the colour of the voxel it grows from (or `color`) and lifts it a little toward the sun, and hangs over the way leaves do.
+ * `per` is how many leaves to a square world unit of crown, `len` and `w` their size, `droop` how far they bow over.
+ * `keep(color)` refuses a voxel (snow, a light). A leaf costs four triangles, and needs no underside: the crown is behind it.
  */
-export function whorls(L, tiers, col, { cx = 0, cz = 0, seed = 1, lobes = 6, notch = 0.4, thick = 1.25, rag = 0.7 } = {}) {
+export function leafSprays(L, masses, { seed = 1, per = 6, len = 0.4, w = 0.23, droop = 1.25, bright = 1.1, keep = null, tip = 0.55, low = -0.55, color = null, out = new Sprout() } = {}) {
   const s = L.s;
   const m = L.m;
-  tiers.forEach((T, k) => {
-    const n = lobes + ((k + seed) % 2);
-    const phase = hash3(k, seed, 3, 77) * Math.PI * 2;
-    const y0 = vy(L, T.y - T.droop - s * 2);
-    const y1 = vy(L, T.y + s);
-    const x0 = vx(L, cx - T.r - s);
-    const x1 = vx(L, cx + T.r + s);
-    const z0 = vz(L, cz - T.r - s);
-    const z1 = vz(L, cz + T.r + s);
-    for (let z = z0; z <= z1; z++)
-      for (let x = x0; x <= x1; x++) {
-        const dx = wx(L, x) - cx;
-        const dz = wz(L, z) - cz;
-        const d = Math.hypot(dx, dz);
-        const ang = Math.atan2(dz, dx);
-        // Each bough of the whorl is its own length, so no two tiers make the same star.
-        const lobe = 0.5 + 0.5 * Math.cos(n * (ang - phase));
-        const which = flo(((ang - phase) / (Math.PI * 2)) * n + 0.5 + n * 4) % n;
-        const reach = T.r * (1 - notch + notch * lobe ** 0.7) * (0.86 + 0.2 * hash3(which, k, seed, 78)) + (hash3(x, k, z, seed + 79) - 0.5) * s * rag;
-        if (d > reach) continue;
-        const e = d / Math.max(reach, 1e-3);
-        const top = T.y - T.droop * (d / T.r) ** 1.5;
-        const th = s * (thick + (1 - e) * 0.7);
-        for (let y = y0; y <= y1; y++) {
-          const yy = wy(L, y);
-          if (yy > top + s * 0.5 || yy < top + s * 0.5 - th) continue;
-          const c = col(x, y, z, k, e, yy > top - s * 0.5);
-          if (c !== null && c !== undefined) m.set(x, y, z, c);
-        }
+  const list = masses.filter((M) => !M.core);
+  out.fine = true;
+  list.forEach((M, i) => {
+    const n = Math.round(per * M.rx * (M.rx + M.ry) * 3.2);
+    for (let k = 0; k < n; k++) {
+      const h1 = hash3(k, i, seed, 91);
+      const h2 = hash3(k, i, seed, 92);
+      const a = k * 2.399963 + h1 * 0.5 + i;
+      const v = 1 - ((k + 0.5) / n) * (1 - low);
+      const q = Math.sqrt(Math.max(0, 1 - v * v));
+      const ry = v < 0 ? M.ry * 0.62 : M.ry;
+      const dir = [Math.cos(a) * q, v, Math.sin(a) * q];
+      // Walk in from outside the mass to the first voxel of it.
+      let hit = 0;
+      let p = null;
+      for (let f = 1.16; f > 0.62; f -= 0.06) {
+        p = [M.c[0] + dir[0] * M.rx * f, M.c[1] + dir[1] * ry * f, M.c[2] + dir[2] * M.rx * f];
+        if (list.some((O) => O !== M && ((p[0] - O.c[0]) / O.rx) ** 2 + ((p[1] - O.c[1]) / O.ry) ** 2 + ((p[2] - O.c[2]) / O.rx) ** 2 < 0.8)) break;
+        hit = m.get(vx(L, p[0]), vy(L, p[1]), vz(L, p[2]));
+        if (hit) break;
       }
+      if (!hit || hit & GLOW || (keep && !keep(hit & 0xffffff))) continue;
+      const c = color ?? shade(hit & 0xffffff, bright * (0.93 + h2 * 0.16));
+      const up = v > 0 ? 0.3 + v * 0.32 : 0.3 + v * 0.6;
+      const l = len * (0.8 + h2 * 0.45);
+      const ww = w * (0.85 + h1 * 0.35);
+// A sprig: three leaves from one twig, the middle one longest.
+      for (let q = -1; q <= 1; q++) {
+        out.leaf({
+          at: [p[0] - dir[0] * s * 0.3, p[1], p[2] - dir[2] * s * 0.3], yaw: a + (h1 - 0.5) * 1.3 + q * 0.85, up: up + (q ? 0.12 - h1 * 0.4 : 0.1), down: up - droop, len: l * (q ? 0.78 : 1),
+          w: [ww * tip, ww], roll: (h2 - 0.5) * 0.7 + q * 0.35, color: shade(c, q ? 0.94 + h2 * 0.06 : 1.05), point: true,
+        });
+      }
+    }
   });
+  out.fine = false;
+  return out;
+}
+
+/**
+ * Leafy strands let down from the underside of a crown: a willow's curtain, moss, tendrils. Each is a thin stem that hangs
+ * a little crooked with leaves down both sides of it, facing out from the tree. `len(d)` gives its length in world units
+ * from how far out (0..1) it hangs, `col(t, h)` its colour from root to tip. `end(h, S, x, y, z)` may finish the tip.
+ */
+export function strands(L, rng, { count, rMin = 0, rMax, yMin, len, col, end = null, cx = 0, cz = 0, w = 0.07, leaf = 0.17, step = 0.2, out = new Sprout() } = {}) {
+  const m = L.m;
+  const used = [];
+  let placed = 0;
+  for (let tries = 0; tries < count * 14 && placed < count; tries++) {
+    const a = rng.range(0, Math.PI * 2);
+    const d = Math.sqrt(rng.next());
+    const h = rng.next();
+    const bend = rng.range(-0.05, 0.05);
+    const want = len(d);
+    const r = rMin + (rMax - rMin) * d;
+    const x = cx + Math.cos(a) * r;
+    const z = cz + Math.sin(a) * r;
+    if (used.some(([ux, uz]) => Math.hypot(ux - x, uz - z) < L.s * 0.95)) continue;
+    const gx = vx(L, x);
+    const gz = vz(L, z);
+    let y = 0;
+    while (y < m.sy && !m.has(gx, y, gz)) y++;
+    if (y >= m.sy || y < 1) continue;
+    let py = (y - L.oy) * L.s + L.s * 0.3;
+    const real = Math.min(want, py - yMin);
+    if (real < step * 1.2) continue;
+    used.push([x, z]);
+    placed++;
+    const n = Math.max(2, Math.round(real / step));
+    const dy = real / n;
+    let px = x;
+    let pz = z;
+    for (let k = 0; k < n; k++) {
+      const t = (k + 0.5) / n;
+      const c = col(t, h, a);
+      const off = Math.sin(t * 5 + h * 6) * bend;
+      const nx = x + Math.cos(a) * (0.06 * t + off) - Math.sin(a) * off;
+      const nz = z + Math.sin(a) * (0.06 * t + off) + Math.cos(a) * off;
+      const side = [-Math.sin(a), 0, Math.cos(a)];
+      const face = [Math.cos(a), 0.35, Math.sin(a)];
+      const q = (sx, sy, sz, ex, ey, ez, wide, tone) => {
+        const hw = wide / 2;
+        const A = [sx - side[0] * hw, sy, sz - side[2] * hw];
+        const B = [sx + side[0] * hw, sy, sz + side[2] * hw];
+        const C = [ex + side[0] * hw * 0.8, ey, ez + side[2] * hw * 0.8];
+        const D = [ex - side[0] * hw * 0.8, ey, ez - side[2] * hw * 0.8];
+        out.quad(A, B, C, D, face, c, [tone * 0.92, tone * 0.92, tone, tone]);
+        out.quad(A, D, C, B, [-face[0], 0.35, -face[2]], c, [tone * 0.7, tone * 0.72, tone * 0.72, tone * 0.7]);
+      };
+      q(px, py, pz, nx, py - dy, nz, w, 0.9);
+      const lw = leaf * (0.75 + 0.35 * Math.sin(Math.PI * Math.min(1, t + 0.15)));
+      const sg = (k + (h > 0.5 ? 1 : 0)) % 2 ? 1 : -1;
+      const ly = py - dy * 0.25;
+      q(px + side[0] * sg * lw * 0.5, ly, pz + side[2] * sg * lw * 0.5, nx + side[0] * sg * lw * 0.62, ly - dy * 0.95, nz + side[2] * sg * lw * 0.62, lw * 0.72, 1.08);
+      px = nx;
+      pz = nz;
+      py -= dy;
+    }
+    if (end) end(h, px, py, pz, a);
+  }
+  return out;
+}
+
+/**
+ * The fine end of a bare tree's branching: from each of `ends` (see `snag`) a few twigs that fork as they climb. `bud(p, k)`
+ * may finish a twig's point.
+ */
+export function twigs(ends, rng, { len = 0.62, r = 0.035, color, n = 3, fork = true, bud = null, out = new Sprout() } = {}) {
+  out.fine = true;
+  ends.forEach((E, i) => {
+    for (let k = 0; k < n; k++) {
+      const a = E.a + (k - (n - 1) / 2) * 1.0 + rng.range(-0.25, 0.25);
+      const up = E.up * rng.range(0.55, 1.15);
+      const l = len * rng.range(0.7, 1.15) * (k === (n - 1) >> 1 ? 1.15 : 0.85);
+      const c = shade(color, 0.92 + ((i + k) % 3) * 0.08);
+      const root = [E.p[0] - Math.cos(E.a) * 0.03, E.p[1] - 0.05, E.p[2] - Math.sin(E.a) * 0.03];
+      const tip = out.prism(root, [Math.cos(a), up, Math.sin(a)], l, r, c, { sides: 4, shoulder: 0.45, neck: 0.7, tip: c, foot: 0.85 });
+      if (bud) bud(tip, i * n + k);
+      if (!fork) continue;
+      const q = [0, 1, 2].map((j) => root[j] + (tip[j] - root[j]) * 0.48);
+      const b = a + (k % 2 ? 0.85 : -0.85);
+      const t2 = out.prism(q, [Math.cos(b), up * 1.1, Math.sin(b)], l * 0.5, r * 0.62, c, { sides: 3, shoulder: 0.3, tip: c, foot: 0.9 });
+      if (bud) bud(t2, i * n + k + 100);
+    }
+  });
+  out.fine = false;
+  return out;
+}
+
+/** Icicles let down from the underside of a crown: `count` of them between `rMin` and `rMax` out, in small runs of different lengths. */
+export function icicles(L, rng, { count, rMin, rMax, len = [0.18, 0.5], color = 0xcdeeff, out = new Sprout() }) {
+  let placed = 0;
+  for (let t = 0; t < count * 8 && placed < count; t++) {
+    const a = rng.range(0, Math.PI * 2);
+    const r = rMin + (rMax - rMin) * Math.sqrt(rng.next());
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    const gx = vx(L, x);
+    const gz = vz(L, z);
+    let y = 0;
+    while (y < L.m.sy && !L.m.has(gx, y, gz)) y++;
+    if (y >= L.m.sy) continue;
+    placed++;
+    const y0 = (y - L.oy) * L.s + 0.02;
+    for (let k = 0; k < 3; k++) {
+      const d = (k - 1) * 0.075;
+      out.prism([x - Math.sin(a) * d, y0, z + Math.cos(a) * d], [0, -1, 0], rng.range(len[0], len[1]) * (k === 1 ? 1 : 0.6), 0.035, color, { sides: 4, turn: a + k, shoulder: 0.15, neck: 0.9, tip: 0xffffff, foot: 0.86 });
+    }
+  }
+  return out;
 }
 
 /** A light-to-dark value for a leaf voxel: `v` is where it sits in its own mass (-1..1), `g` in the whole crown (0..1). */
@@ -491,6 +612,7 @@ export function snag(rng, o) {
     tube(L, [p, [p[0] + Math.cos(a) * rt * 0.3, H + rng.range(0.12, 0.5) * (o.splinter ?? 1), p[2] + Math.sin(a) * rt * 0.3]], (t) => Math.max(size * 0.5, rt * 0.55 * (1 - t)), o.bark);
   }
   const tips = [];
+  const ends = [];
   const n = o.limbs;
   const a0 = rng.range(0, Math.PI * 2);
   const lr = o.limbR ?? tr * 0.5;
@@ -507,6 +629,7 @@ export function snag(rng, o) {
     const r0 = lr * (1 - f * 0.35);
     tube(L, pts, (t) => Math.max(size * 0.5, r0 * (1 - t * 0.72)), o.bark);
     tips.push(tip);
+    ends.push({ p: tip, a, up: 1.15 });
     const twigs = o.twigs ?? 2;
     for (let k = 0; k < twigs; k++) {
       const side = k % 2 ? 1 : -1;
@@ -516,7 +639,8 @@ export function snag(rng, o) {
       const tt = [q[0] + Math.cos(ta) * tl, q[1] + tl * rng.range(0.7, 1.2), q[2] + Math.sin(ta) * tl];
       tube(L, curve(q, [q[0] + Math.cos(ta) * tl * 0.7, q[1] + tl * 0.2, q[2] + Math.sin(ta) * tl * 0.7], tt, 4), (t) => Math.max(size * 0.5, r0 * 0.5 * (1 - t)), o.bark);
       tips.push(tt);
+      ends.push({ p: tt, a: ta, up: 1.25 });
     }
   }
-  return { L, tips, stemAt, head };
+  return { L, tips, ends, stemAt, head };
 }

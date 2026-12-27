@@ -6,15 +6,16 @@ import { bonusText, flushThumbs, renderThumb } from './catalog.js';
 import { TAN_STEP_MS } from '../systems/craftWork.js';
 import { smithingDurationMs } from './smithingQueue.js';
 import { button, el, esc, goodChip, reqPill, tabRow } from './craft.js';
+import { bySet, firstSets, setLine } from './craftSets.js';
 import { craftHead, viewBox } from './weaving.js';
 
 const SKILL = 'leatherworking';
-const SHOWS = [['can', 'All I can craft'], ['ready', 'Ready to craft'], ['new', 'Not made yet'], ['all', 'Everything']];
-const KINDS = [['all', 'Every set'], ...CUT_LIST.map((c) => [c.id, `${c.role} (${c.name})`]), ['monster', 'Monster armor'], ['stalker', 'Monster armor, rogue (Stalker)']];
-/** Everything made at the bench: the trainer's Strider and Prowler sets, and the light sets made from monster parts. */
+const SHOWS = [['all', 'Everything'], ['can', 'All I can craft'], ['ready', 'Ready to craft'], ['new', 'Not made yet']];
+const KINDS = [['all', 'Every set'], ['monster', 'Monster leather sets'], ['stalker', 'Monster leather, rogue (Stalker)'], ['cape', 'Monster hide capes'], ...CUT_LIST.map((c) => [c.id, `${c.role} (${c.name})`])];
+/** Everything made at the bench: the trainer's Strider and Prowler sets, and the leather sets and hide capes made from monster parts. */
 const BENCH = GEAR.filter(isLeatherwork);
-/** The filter a piece falls under: the cut of its blueprint, a monster's slim rogue set ('stalker'), or 'monster'. */
-const kindOf = (g) => blueprintById(g.pattern)?.cut || (g.stalker ? 'stalker' : 'monster');
+/** The filter a piece falls under: the cut of its blueprint, a monster's slim rogue set ('stalker'), a hide 'cape', or 'monster'. */
+const kindOf = (g) => blueprintById(g.pattern)?.cut || (g.stalker ? 'stalker' : g.slot === 'cape' ? 'cape' : 'monster');
 /** How many cards to draw at a time; more come with "Show more". */
 const PAGE = 48;
 /** The trainer's name, wherever the menu sends a hunter to them. */
@@ -24,10 +25,11 @@ export const TANNER_NAME = 'Haldor Tawney';
  * The Leatherworking menu, opened from the Leatherworking tile in the Skill Tree or from the Leatherman Trainer. Two tabs:
  * - Tan: hides and skins off the hunt into leather, two hides to the piece.
  * - Craft: leather and metal plates into light armor. Strider armor for rangers and Prowler armor for rogues, each from a
- *   blueprint the trainer has taught, and the monster sets both classes wear, which need the monster's parts instead.
+ *   blueprint the trainer has taught, and the monsters' own leather sets and hide capes, which need the monster's parts
+ *   instead. Every set is listed from the start, the ones above the hunter's level locked.
  */
 export function mountLeatherworking(body, game) {
-  const view = (game._leatherView ||= { tab: 'tan', tan: null, kind: 'all', show: 'can', pick: null, limit: PAGE });
+  const view = (game._leatherView ||= { tab: 'tan', tan: null, kind: 'all', show: 'all', pick: null, limit: PAGE });
   let stopView = null;
   let cancelQueue = null;
   const keepView = (stop) => {
@@ -49,7 +51,7 @@ export function mountLeatherworking(body, game) {
     const ready = BENCH.filter((g) => !pr.crafted(g.id) && !pr.craftLock(g)).length;
     root.appendChild(tabRow([
       ['tan', 'Tan', tans ? `${tans} ready to tan` : 'Hides into leather'],
-      ['craft', 'Craft', ready ? `${ready} ready to craft` : 'Ranger and rogue armor'],
+      ['craft', 'Craft', ready ? `${ready} ready to craft` : 'Monster leather and more'],
     ], view.tab, (id) => {
       view.tab = id;
       game.audio?.select?.();
@@ -205,20 +207,24 @@ export function mountLeatherworking(body, game) {
     root.appendChild(bar);
 
     const scope = BENCH.filter((g) => view.kind === 'all' || kindOf(g) === view.kind);
-    const rank = (g) => ({ ready: 0, '': 1, done: 2, worn: 2, locked: 3 }[status(pr, g).cls]);
     const list = scope
-      .filter((g) => (view.show === 'all' ? true : view.show === 'ready' ? status(pr, g).cls === 'ready' : view.show === 'new' ? pr.smithKnown(g) && !pr.crafted(g.id) : pr.smithKnown(g)))
-      .sort((a, b) => rank(a) - rank(b) || (b.reqSmith | 0) - (a.reqSmith | 0));
+      .filter((g) => (view.show === 'all' ? true : view.show === 'ready' ? status(pr, g).cls === 'ready' : view.show === 'new' ? pr.smithKnown(g) && !pr.crafted(g.id) : pr.smithKnown(g)));
+    const sets = bySet(list, (g) => status(pr, g).cls);
+    const { shown, left: rest } = firstSets(sets, view.limit);
     const hidden = view.show === 'all' ? [] : scope.filter((g) => !pr.smithKnown(g));
     const next = hidden.reduce((m, g) => Math.min(m, g.reqSmith | 0), Infinity);
-    const pick = list.find((g) => g.id === view.pick) || list[0];
+    const pick = list.find((g) => g.id === view.pick) || sets[0]?.pieces.find((g) => status(pr, g).cls === 'ready') || sets[0]?.pieces[0];
     view.pick = pick?.id || null;
 
     const main = el('div', 'cf-main');
     const left = el('div', 'cf-listcol');
     left.appendChild(el('div', 'cf-count', list.length ? `${list.length} piece${list.length === 1 ? '' : 's'}` : ''));
     const grid = el('div', 'cf-grid cf-bows');
-    for (const g of list.slice(0, view.limit)) {
+    for (const g of shown.flatMap((s) => [s, ...s.pieces])) {
+      if (g.pieces) {
+        grid.appendChild(el('div', 'cf-set-head', `<b>${esc(g.title)}</b><small>${esc(setLine(g, 'Leatherworking'))}</small>`));
+        continue;
+      }
       const s = status(pr, g);
       const card = el('button', `cf-card ${s.cls}${g.id === pick?.id ? ' sel' : ''}`);
       card.type = 'button';
@@ -238,8 +244,8 @@ export function mountLeatherworking(body, game) {
       };
       grid.appendChild(card);
     }
-    if (list.length > view.limit) {
-      grid.appendChild(button(`Show ${Math.min(PAGE, list.length - view.limit)} more`, { cls: 'cf-showmore', onClick: () => { view.limit += PAGE; paint(); } }));
+    if (rest > 0) {
+      grid.appendChild(button(`Show more (${rest} left)`, { cls: 'cf-showmore', onClick: () => { view.limit += PAGE; paint(); } }));
     }
     if (hidden.length) {
       const more = el('div', 'cf-card locked cf-more');
@@ -252,7 +258,7 @@ export function mountLeatherworking(body, game) {
     if (!list.length) {
       const d = el('div', 'cf-empty');
       d.appendChild(el('p', null, scope.some((g) => pr.smithKnown(g)) ? 'Nothing matches the filters.' : Number.isFinite(next) ? `The first of these opens at Leatherworking ${next}. Tan hides to raise it.` : 'Nothing here.'));
-      d.appendChild(button('Clear filters', { onClick: () => { Object.assign(view, { kind: 'all', show: 'can', limit: PAGE }); paint(); } }));
+      d.appendChild(button('Clear filters', { onClick: () => { Object.assign(view, { kind: 'all', show: 'all', limit: PAGE }); paint(); } }));
       left.appendChild(d);
     }
     left.appendChild(grid);
@@ -269,7 +275,8 @@ export function mountLeatherworking(body, game) {
     info.appendChild(el('h3', null, esc(g.name)));
     const tags = el('div', 'cf-tags');
     tags.appendChild(el('span', 'cf-pill', esc(SLOT_LABEL[g.slot])));
-    tags.appendChild(el('span', 'cf-pill', p ? `${CUTS[p.cut].role} set` : g.stalker ? 'Rogue set' : 'Ranger and rogue set'));
+    const of = setById(g.set);
+    if (of) tags.appendChild(el('span', 'cf-pill', p ? `${CUTS[p.cut].role} set` : g.stalker ? 'Rogue set' : of.tier === 'metal' ? `${esc(of.role)} set` : 'Ranger and rogue set'));
     tags.appendChild(reqPill(`Leatherworking ${g.reqSmith}`, pr.level(SKILL) >= g.reqSmith));
     if (p) tags.appendChild(reqPill(`${p.name} blueprint`, pr.knowsPattern(p.id)));
     else tags.appendChild(el('span', 'cf-pill', `From ${esc(monsterById(g.monster)?.name || 'monsters')}`));

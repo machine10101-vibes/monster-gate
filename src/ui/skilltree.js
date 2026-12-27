@@ -4,7 +4,7 @@ import { trainerHint } from '../data/classTrainers.js';
 import { nextPointLevel } from '../data/talents.js';
 import { HUNTER_LEVEL_MAX } from '../data/mounts.js';
 import { resourceCost } from '../systems/skillcast.js';
-import { paintSkillArt } from './skillIcons.js';
+import { paintSkillArt, repaintWith } from './skillIcons.js';
 
 const SHAPES = {
   shield: [[5, 1, 6, 1], [3, 2, 10, 2], [3, 4, 10, 4], [4, 8, 8, 1], [5, 9, 6, 1], [6, 10, 4, 1], [7, 11, 2, 1]],
@@ -51,7 +51,10 @@ const ACCENT = {
 
 export function paintSkillIcon(canvas, shape, tint, skill = null) {
   // Class skills have their own painted art; attributes and masteries keep the glyph.
-  if (skill && paintSkillArt(canvas, skill)) {
+  const art = skill && paintSkillArt(canvas, skill);
+  // The whole icon is painted again, emblem or glyph included, when the browser has wiped it (engine/graphicsLoss.js).
+  repaintWith(canvas, () => paintSkillIcon(canvas, shape, tint, skill));
+  if (art) {
     // A skill that borrows another's art wears its own emblem in the corner, so the two never look alike.
     if (skill.look) paintEmblem(canvas, skill.look[1], skill.color, !!skill.choice);
     return;

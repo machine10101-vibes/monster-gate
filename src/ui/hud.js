@@ -1,8 +1,10 @@
 import { mountTrainer } from './trainer.js';
 import { mountRidingStable } from './ridingStable.js';
+import { mountTackleShop } from './tackleShop.js';
 import { mountMapDetail } from './mapDetail.js';
 import { SKILL_SLOTS, slotFallback, slotLabel, usesFury } from '../data/skillSlots.js';
-import { paintHunterPortrait, paintMonsterPortrait } from './hunterPortrait.js';
+import { paintHunterPortrait, paintMonsterPortrait, repaintPortraits } from './hunterPortrait.js';
+import { keepCanvas } from '../engine/graphicsLoss.js';
 import { MATERIALS } from '../data/catalog.js';
 import { iconCanvas, iconURL, uiIconURL } from './icons.js';
 import { gearById, GEAR, gearSalePrice } from '../data/catalog.js';
@@ -25,7 +27,7 @@ import { flushThumbs, renderThumb, renderThumbNow } from './catalog.js';
 import { mountSpellbook } from './spellbook.js';
 import { mountPvp } from './pvp.js';
 import { mountPet } from './pet.js';
-import { paintSkillArt } from './skillIcons.js';
+import { paintSkillArt, repaintSkillArt } from './skillIcons.js';
 import { mountPortalList, mountTeleport } from './teleport.js';
 import { mountCarve, mountSmithy } from './smithy.js';
 import { mountFletching } from './fletching.js';
@@ -250,6 +252,8 @@ function appSize() {
 export class HUD {
   constructor() {
     const $ = (id) => document.getElementById(id);
+    /** The den maps whose pixels are kept (drawMinimap). */
+    this.keptMaps = new WeakSet();
     this.el = {
       hud: $('hud'), stamina: $('stamina-fill'), hotbar: $('hotbar'),
       hunterFrame: $('hunter-frame'), hunterName: $('hunter-name'), hunterPortrait: $('hunter-portrait'),
@@ -459,6 +463,17 @@ export class HUD {
       s.b.classList.toggle('no-arena', it.kind !== 'melee' && it.kind !== 'ranged');
       s.cnt.textContent = it.count !== undefined ? it.count : '';
     });
+  }
+
+  /**
+   * Paint the HUD's pictures again: the browser wipes every one of them when it loses its graphics for a moment
+   * (engine/graphicsLoss.js). The hot bar is not done here: the game builds it, from the items it holds
+   * (Game.repaintPictures). Gives how many pictures were painted.
+   */
+  repaintPictures() {
+    // The skill bar paints a slot only when its skill changes: forget what each shows, so the next frame paints it.
+    for (const canvas of document.querySelectorAll('canvas[data-sid]')) delete canvas.dataset.sid;
+    return repaintPortraits() + repaintSkillArt();
   }
 
   updateHunter(player, name) {
@@ -840,6 +855,12 @@ export class HUD {
     const mapSrc = cave ? cave.minimap : world.minimapCanvas;
     // drawImage throws on a missing source, which stopped the whole frame; draw the blank backing instead.
     if (!mapSrc) return;
+    // A den's map is painted once. Its pixels are kept from the first time it is shown, to put back when the browser
+    // wipes it (engine/graphicsLoss.js); the open world's map is painted again instead (World.repaintMaps).
+    if (cave && !this.keptMaps.has(mapSrc)) {
+      this.keptMaps.add(mapSrc);
+      keepCanvas(mapSrc);
+    }
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(
       mapSrc,
@@ -961,7 +982,7 @@ export class HUD {
     this.el.panel.classList.toggle('map-open', name === 'map');
     this.el.panel.classList.toggle('labels-off', name === 'map' && !this.mapLabels);
     const card = this.el.panel.querySelector('.panel-card');
-    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'pvp' || name === 'pet' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'cooking' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade' || name === 'trainer' || name === 'ridingStable' || name === 'enchanting' || name === 'enchantTrainer' || name === 'weaving' || name === 'weaveTrainer' || name === 'leatherworking' || name === 'leatherTrainer' || name === 'options' || name === 'support';
+    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'pvp' || name === 'pet' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'cooking' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade' || name === 'trainer' || name === 'ridingStable' || name === 'tackleShop' || name === 'enchanting' || name === 'enchantTrainer' || name === 'weaving' || name === 'weaveTrainer' || name === 'leatherworking' || name === 'leatherTrainer' || name === 'options' || name === 'support';
     card?.classList.toggle('wide', wide);
     card?.classList.toggle('adventures', name === 'quest');
     card?.classList.toggle('game-menu', name === 'settings');
@@ -1379,6 +1400,9 @@ export class HUD {
       const st = options.stable || game.stableMaster || {};
       title.textContent = 'Riding Stable';
       this.cleanup = mountRidingStable(body, game, st);
+    } else if (name === 'tackleShop') {
+      title.textContent = 'Fishing Supplies';
+      this.cleanup = mountTackleShop(body, game, options);
     } else if (name === 'pvp') {
       title.textContent = 'PvP · Arena Standing';
       this.cleanup = mountPvp(body, game);

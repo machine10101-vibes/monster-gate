@@ -22,7 +22,11 @@ const CLOUD_GLSL = `
   float heap(vec2 p, float t){
     vec2 q = p * 0.03 + vec2(t * 0.012, t * 0.004);
     float a = vn(q) * 0.5 + vn(q * 2.1 + vec2(t * 0.01, 3.0)) * 0.3 + vn(q * 4.7 - vec2(t * 0.016, 1.0)) * 0.2;
-    return a; }`;
+    return a; }
+  /** One layer of round billows: which way its side leans at p (xy) and how high it stands there, 0 to 1 (z). */
+  vec3 billow(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); float all = 0.0; vec3 sum = vec3(0.0);
+    for (int z = -1; z <= 1; z++) for (int x = -1; x <= 1; x++) { vec2 c = vec2(float(x), float(z)); vec2 o = f - c - 0.2 - 0.6 * vec2(h21(i + c), h21(i + c + 19.7)); float d = dot(o, o); float w = exp(-7.0 * d) * (0.5 + h21(i + c + 7.0)); all += w; sum += w * vec3(o, exp(-1.6 * d)); }
+    return sum / max(all, 1e-5); }`;
 
 /**
  * A sea of cloud round (x, z) at height `y`: heaped and rolling near by, melting into the haze of the sky far off, so
@@ -60,16 +64,14 @@ export function cloudSea({ x, y, z }, { time, light, sun, fog }, name) {
       ${NOISE_GLSL}
       ${CLOUD_GLSL}
       void main(){
-        // In blocks like the clouds overhead: smaller ones close by.
-        float px = vFar < 60.0 ? 2.0 : 1.0;
-        vec2 p = floor(vW.xz * px) / px;
-        float h = heap(p, uTime) + (vn(p * 0.5 + uTime * 0.05) - 0.5) * 0.12;
+        // Heaped up in billows, small ones riding on great ones, lit from the sun's side and blue in the folds between them.
+        vec2 p = vW.xz + vec2(vn(vW.xz * 0.21 + 3.0), vn(vW.xz * 0.21 + 9.0)) * 3.0; vec2 drift = vec2(uTime * 0.16, uTime * 0.05);
+        vec3 big = billow((p + drift) * 0.085); vec3 mid = billow((p + drift * 1.3) * 0.24 + 7.0); vec3 small = billow((p + drift * 1.7) * 0.7 + 3.0);
+        float near = smoothstep(90.0, 30.0, vFar); float h = heap(vW.xz, uTime) * 0.9 + big.z * 0.34 + mid.z * 0.2 + small.z * 0.09 * near;
         float e = 1.6;
-        float gx = heap(p + vec2(e, 0.0), uTime) - heap(p - vec2(e, 0.0), uTime);
-        float gz = heap(p + vec2(0.0, e), uTime) - heap(p - vec2(0.0, e), uTime);
-        float lit = clamp(0.5 - (gx * uSun.x + gz * uSun.z) * 4.6 + (h - 0.5) * 1.5, 0.0, 1.0);
-        lit = floor(lit * 7.0 + 0.5) / 7.0;
-        vec3 col = mix(vec3(0.36, 0.44, 0.62), vec3(0.98, 0.98, 1.0), smoothstep(0.12, 0.86, lit)) * uLight;
+        vec2 lean = vec2(heap(vW.xz + vec2(e, 0.0), uTime) - heap(vW.xz - vec2(e, 0.0), uTime), heap(vW.xz + vec2(0.0, e), uTime) - heap(vW.xz - vec2(0.0, e), uTime)) * -4.0 + big.xy * 0.62 + mid.xy * 0.42 + small.xy * 0.24 * near;
+        float lit = clamp(0.12 + dot(lean, uSun.xz) * 1.1 + (h - 0.5) * 1.15, 0.0, 1.0);
+        vec3 col = mix(vec3(0.42, 0.52, 0.72), vec3(1.0, 0.99, 0.97), smoothstep(0.1, 0.8, lit)); col *= uLight;
         col = mix(col, uFog, smoothstep(46.0, 150.0, vFar));
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>

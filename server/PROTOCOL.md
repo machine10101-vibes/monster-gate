@@ -196,8 +196,10 @@ gold upgrade step on the armor worn, read from the account save). Shared ready /
 First message. The server closes the socket if it does not arrive within 5 seconds. Messages sent before a successful `hello` are rate-limited (2/s, burst 5). Excess is `error` `rate` and the socket is closed with 1008 (policy).
 
 ```json
-{ "v": 1, "type": "hello", "token": "<supabase access_token>", "resume": "<resumeToken, optional>", "name": "Hunter", "look": {}, "armor": {}, "zone": "Oakhollow", "caps": ["queue", "idle"] }
+{ "v": 1, "type": "hello", "token": "<supabase access_token>", "resume": "<resumeToken, optional>", "name": "Hunter", "look": {}, "armor": {}, "zone": "Oakhollow", "caps": ["queue", "idle"], "party": { "id": "pty_3", "leader": "u_…", "loot": "round_robin", "members": ["u_…", "u_…"] } }
 ```
+
+`party` is optional: the party the last `party_state` gave this client, sent on a reconnect. It is read only to put a party back together after the server restarted (see Party); 2 to 8 member ids, anything else is ignored.
 
 `look` is applied only when the server **creates** a new character. On a later join, `look`, `armor`, and `held` (from the saved `weapon` field) come from the loaded row. Client-sent `armor` / `held` / `look` are ignored. A `debug` or `unlock` flag on any frame is rejected (`error` `debug`) and the socket is closed if the hunter has not yet been welcomed.
 
@@ -365,7 +367,11 @@ Block: they cannot friend, invite, or whisper you; you do not see their world or
 
 ### party_invite / party_accept / party_decline / party_leave / party_kick / party_promote
 
-Parties are in-memory on the world server (not a save file). Max **4** including the leader. Invites expire after **60 seconds**. The target must be online. Invite by `name` uses the same rules as friends (empty or invalid `name` is `error` `name`, not "Hunter"). Only the leader may kick or promote. You cannot kick yourself (leave instead). A hunter may have one pending incoming party invite; a new invite from the same leader replaces the old one, and an invite from another leader returns `busy`. The party disbands when fewer than two members remain. If the leader leaves or disconnects, the oldest remaining member is promoted.
+Parties are in-memory on the world server (not a save file). Max **4** including the leader. Invites expire after **60 seconds**. The target must be online. Invite by `name` uses the same rules as friends (empty or invalid `name` is `error` `name`, not "Hunter"). Only the leader may kick or promote. You cannot kick yourself (leave instead). A hunter may have one pending incoming party invite; a new invite from the same leader replaces the old one, and an invite from another leader returns `busy`. The party disbands when fewer than two members remain. If the leader leaves, the oldest remaining member is promoted.
+
+A hunter whose connection drops (socket closed without `leave`, a connection gone silent, or the same account signing in again) keeps their seat for **120 seconds** (`AWAY_TTL_MS`, `server/party.js`). `party_state` goes on listing them, with `online: false`, their name and look as last seen, an empty `zone` and no position; a leader stays leader. When they are welcomed again inside that time they get `party_state` with the party and the others see `online: true`. When the time runs out they are taken out as if they had left (the oldest remaining member is promoted, the party disbands under two). Sending `leave`, being kicked, or being sent away for idling (`idle_kick`) gives the seat up at once.
+
+Parties do not outlive the server process, so each client names its party on `hello` (`party`, see Player). For the first **10 minutes** after World 1 starts (`REUNITE_MS`, `server/social.js`), hunters who are in the world, name the same party `id` and list each other in `members` are put back in one party, with the leader and loot rule they named (a new party id). Nobody is put in a party their own `hello` did not name, a hunter already in a party is left in it, and a hunter who then leaves or is kicked is not brought back.
 
 ```json
 { "v": 1, "type": "party_invite", "id": "u_…" }

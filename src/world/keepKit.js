@@ -1,6 +1,6 @@
 import { hash3, jitter, shade } from '../engine/voxel.js';
 
-/** Shared voxel helpers for the Hellspire fortress and the Dawnspire castle. One voxel is KS world units. */
+/** Shared voxel helpers for the throne halls and the arenas. One voxel is KS world units. */
 
 export const KS = 0.2;
 
@@ -41,20 +41,6 @@ export function cone(m, cx, cz, y0, h, r0, r1, color, glow = false) {
   }
 }
 
-/** Square pyramid. */
-export function pyramid(m, cx, cz, y0, h, hw, hd, color) {
-  for (let k = 0; k < h; k++) {
-    const t = k / h;
-    const w = Math.max(0.6, hw * (1 - t));
-    const d = Math.max(0.6, hd * (1 - t));
-    for (let z = Math.floor(cz - d); z < Math.ceil(cz + d); z++)
-      for (let x = Math.floor(cx - w); x < Math.ceil(cx + w); x++) {
-        if (x + 0.5 < cx - w || x + 0.5 > cx + w || z + 0.5 < cz - d || z + 0.5 > cz + d) continue;
-        m.set(x, y0 + k, z, typeof color === 'function' ? color(x, y0 + k, z, t) : color);
-      }
-  }
-}
-
 /** Ashlar blocks: courses `h` tall, blocks `w` long, staggered; mortar lines are darker. */
 export function masonry(pal, mortar, seed, w = 6, h = 3) {
   return (x, y, z) => {
@@ -77,15 +63,6 @@ export function archHalf(hw, y, rise) {
   return hw * (1 - t * t * 0.9) * Math.sqrt(1 - t * 0.55) * 1.0;
 }
 
-/** Carve a pointed-arch passage through the model along z. */
-export function carveArch(m, cx, y0, hw, spring, rise, z0, z1) {
-  for (let y = y0; y < y0 + spring + rise; y++) {
-    const half = y < y0 + spring ? hw : archHalf(hw, y - y0 - spring, rise);
-    if (half < 0) continue;
-    for (let x = Math.ceil(cx - half); x < Math.floor(cx + half); x++) for (let z = z0; z < z1; z++) m.clear(x, y, z);
-  }
-}
-
 /** A small stained slit or arched window facing +z, carved `depth` deep from z, then lit from behind. */
 export function windowZ(m, x, y, z, w, h, depth, glowColor, pointed = true) {
   for (let yy = 0; yy < h; yy++) {
@@ -96,8 +73,4 @@ export function windowZ(m, x, y, z, w, h, depth, glowColor, pointed = true) {
       m.set(x + xx, y + yy, z - depth, typeof glowColor === 'function' ? glowColor(xx, yy) : glowColor, 2);
     }
   }
-}
-
-export function flipHash(x, y, z, s) {
-  return hash3(x, y, z, s);
 }

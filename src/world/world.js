@@ -1,10 +1,15 @@
 import { addWoodFire } from './woodFire.js';
-import { SURFACE_GLSL, waterSky, SKY_WATER_GLSL } from './waterDetail.js';
+import { FOAM_GLSL, SURFACE_GLSL, waterDetail, waterSky, SKY_WATER_GLSL } from './waterDetail.js';
+import { cloudPlan } from './sky.js';
+import { groundSheets } from '../engine/groundSheet.js';
+import { painted } from '../engine/paintShop.js';
 import * as THREE from 'three';
 import { GeometryBatch, RNG, hash2, fbm, smoothstep, clamp } from '../engine/voxel.js';
 import { groundMaterial } from '../engine/ground.js';
+import { skinSheets, withSkins } from '../engine/skins.js';
 import { relaxLedges, shiftAt } from './relax.js';
 import { GroundCover } from './groundCover.js';
+import { LEAF_SHARE, LeafRing, bodyOf } from './leafRing.js';
 import { layFields, plantFields, weatherRock } from './groundLook.js';
 import { shoreField, waterSheet } from './shoreField.js';
 import { buildAtlas, toonMaterial, patchHide, patchTerrainGlow, TILE, CLOUD_SHADOW_GLSL, cloudShadowUniforms } from '../engine/materials.js';
@@ -47,11 +52,13 @@ import { characterGround } from './landCharacter.js';
 import { dressLands, layFalenstineWays, sowMeadows } from './landDress.js';
 import { buildLandModels } from './landModels.js';
 import { dressShores } from './shoreLife.js';
-import { buildFishingCharterDen } from './fishingCharterDen.js';
+import { buildFishingCharterDen, registerCharterFolk } from './fishingCharterDen.js';
+import { DEN_CARDS } from './denCards.js';
+import { onEntry } from './onEntry.js';
 import { TIDE_FALLS, inFallsLake, overLip, buildFallsLake, buildFalls } from './tideFalls.js';
 import { dressFalenstine, buildFalenstineKeep } from './falenstine.js';
 import { generateFalenstineLands } from './falenstineLand.js';
-import { buildRift } from './rift.js';
+import { RIFT_CARD, buildRift } from './rift.js';
 import { buildColosseum, buildColosseumSignUpBoard } from './colosseum.js';
 import * as M from './models.js';
 import { buildTree, buildWorldheart, tagTrees, NEW_TREE_TYPES } from './treeModels.js';
@@ -81,6 +88,7 @@ import { placeRuneGate } from './runeGate.js';
 import { FISH_SPOTS, WOOD_GROVES, buildGatherSites, registerCharterSpots, registerWindwardSpots } from './gatherSite.js';
 import { seedHash, spotSeed } from './ambientClock.js';
 import { blendLandBorders, drawnCell, drawnData } from './landBlend.js';
+import { wearGround } from './wearGround.js';
 import { blendFalenstineRaster, falenstineArea, falOverlayAlpha } from './falMapBlend.js';
 
 /** Landscape detail chunk size, and how far from the hunter it draws per graphics quality. */
@@ -133,6 +141,7 @@ export class World {
     this.animated = [];
     this.occupied = new Map();
     this.batches = new Map();
+    this.leafRing = new LeafRing();
     this.instances = new Map();
     // Baking every tree and palm into the chunk mesh is what runs an iPad out of
     // memory as the loading screen finishes. One shared copy, stamped by matrix.
@@ -600,6 +609,10 @@ export class World {
   /* ------------------------------- build ------------------------------- */
   async build(progress = () => {}) {
     const q = this.quality;
+    groundSheets();
+    waterDetail();
+    cloudPlan();
+    skinSheets();
     progress(0.1, 'Shaping the land');
     await nextFrame();
     this.tiles = TILES;
@@ -637,6 +650,9 @@ export class World {
       window: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
     };
     groundMaterial(this.mats.terrain);
+    const relief = this.quality?.id !== 'low';
+    withSkins(this.mats.solid, { relief });
+    withSkins(this.mats.cover, { relief });
     this.mats.solid.side = THREE.FrontSide;
 
     progress(0.12, 'Raising the mountains');
@@ -712,23 +728,24 @@ export class World {
     this.treeKeep = false;
     buildFishingVillage(this);
     registerWindwardSpots(this);
-    this.cave = buildCave(this);
-    this.volcano = buildVolcanoDen(this);
-    this.iceDen = buildIceDen(this);
-    this.budgeNest = buildBudgeNest(this);
-    this.varkarnDen = buildVarkarnDen(this);
-    this.morrowDen = buildMorrowDen(this);
-    this.bellwardenDen = buildBellwardenDen(this);
-    this.velthraDen = buildVelthraDen(this);
-    this.skyrendDen = buildSkyrendDen(this);
-    this.quagmawDen = buildQuagmawDen(this);
-    this.grimthreshDen = buildGrimthreshDen(this);
-    this.sobekarDen = buildSobekarDen(this);
-    this.pirateCove = buildPirateCove(this);
-    this.sunlessCourt = buildSunlessCourt(this);
-    // The two throne instances of the eternal war, inside Dawnspire and Hellspire: built the first time a hunter goes in.
-    this.throneDens = [buildDawnThrone(this), buildHellThrone(this)];
-    this.tideDen = buildTideDen(this);
+    // Every instance is only its card until a hunter goes in: its land, props, lights and map are made then (onEntry.js).
+    this.cave = onEntry(this, DEN_CARDS.darksycle, buildCave);
+    this.volcano = onEntry(this, DEN_CARDS.volcano, buildVolcanoDen);
+    this.iceDen = onEntry(this, DEN_CARDS.ice, buildIceDen);
+    this.budgeNest = onEntry(this, DEN_CARDS.budge, buildBudgeNest);
+    this.varkarnDen = onEntry(this, DEN_CARDS.varkarn, buildVarkarnDen);
+    this.morrowDen = onEntry(this, DEN_CARDS.morrowgaunt, buildMorrowDen);
+    this.bellwardenDen = onEntry(this, DEN_CARDS.bellwarden, buildBellwardenDen);
+    this.velthraDen = onEntry(this, DEN_CARDS.velthra, buildVelthraDen);
+    this.skyrendDen = onEntry(this, DEN_CARDS.skyrend, buildSkyrendDen);
+    this.quagmawDen = onEntry(this, DEN_CARDS.quagmaw, buildQuagmawDen);
+    this.grimthreshDen = onEntry(this, DEN_CARDS.grimthresh, buildGrimthreshDen);
+    this.sobekarDen = onEntry(this, DEN_CARDS.sobekar, buildSobekarDen);
+    this.pirateCove = onEntry(this, DEN_CARDS.piratecove, buildPirateCove);
+    this.sunlessCourt = onEntry(this, DEN_CARDS.sunlesscourt, buildSunlessCourt);
+    // The two throne instances of the eternal war, inside Dawnspire and Hellspire.
+    this.throneDens = [onEntry(this, DEN_CARDS.dawnthrone, buildDawnThrone), onEntry(this, DEN_CARDS.hellthrone, buildHellThrone)];
+    this.tideDen = onEntry(this, DEN_CARDS.tide, buildTideDen);
     // Casindora's underground instances: the Durnhal Deeps, the Falenstine Sewers, the Copperhold Deep Mine and
     // the Blackrock Delve, the two dens of giants under the cyclops camps (the Titan's Fold and the Emberdeep), the
     // Hellmaw under the Broken Seal, the Tomb of Riddles under the Buried Sphinx, and the four largest: the Starfall
@@ -748,9 +765,12 @@ export class World {
     this.hollowmere = cas.hollowmere;
     this.loomdeep = cas.loomdeep;
     this.casDens = [cas.deeps, cas.sewers, cas.mine, cas.blackrock, cas.titanfold, cas.emberdeep, cas.hellmaw, cas.riddletomb, cas.orrery, cas.sangrave, cas.hollowmere, cas.loomdeep];
+    // Theirs too are made on entry, so the gate covers the wait (cave.js, goThrough).
+    for (const den of this.casDens) den.opened = false;
     // The mine's ore are World 1 nodes: registered now so node states reach them before anyone goes down.
     cas.mine.registerNodes();
-    this.fishingCharter = buildFishingCharterDen(this);
+    this.fishingCharter = onEntry(this, DEN_CARDS.charter, buildFishingCharterDen);
+    registerCharterFolk(this);
     registerCharterSpots(this);
     this.placeGrottoGate();
     this.placeIronhideGate();
@@ -782,7 +802,7 @@ export class World {
     this.group.add(this.groundCover.group);
     // Both dens are the 'cave' realm; `den` is the one the hunter is in.
     this.den = this.cave;
-    this.rift = buildRift(this);
+    this.rift = onEntry(this, RIFT_CARD, buildRift);
     this.colosseum = buildColosseum(this);
     this.colosseumBoard = buildColosseumSignUpBoard(this);
 
@@ -811,6 +831,8 @@ export class World {
     this.buildMinimap();
     // The rest of Casindora: built around the hunter once they travel there (see casindoraStream.js).
     this.casindora = new CasindoraStream(this);
+    // The ground, the clouds and the water's detail have been painting beside all this.
+    await painted();
     progress(1, 'Ready');
   }
 
@@ -883,7 +905,7 @@ export class World {
       orcRack: M.buildOrcRack(1),
       orcHide: M.buildOrcHideFrame(1),
       orcBones: [1, 2].map((s) => M.buildOrcBones(s)),
-      tentFrost: M.buildTent(9, 0x9ec3e6, 0xf2ead3),
+      tentFrost: M.buildTent(9, 0x9ec3e6, 0xf2ead3, { snow: true }),
       arctic: tagArctic(buildArcticModels()),
       volcanic: tagVolcanic(buildVolcanicModels()),
       jungle: tagJungle(buildJungleModels()),
@@ -948,6 +970,7 @@ export class World {
         varying float vShore;
         ${CLOUD_SHADOW_GLSL}
         ${SURFACE_GLSL}
+        ${FOAM_GLSL}
         ${SKY_WATER_GLSL}
         void main() {
           vec2 p = vWorld.xz;
@@ -956,6 +979,9 @@ export class World {
           float offshore = smoothstep(0.25, 6.0, vShore);
           float macro = waterField(p*.061 + vec2(.012,-.019)*t).x;
           vec3 r = waterRipple(p,t,detail);
+          vec2 small = wavelets(p,t);
+          r.yz = r.yz*.62 + small*mix(1.35,2.3,offshore);
+          r.x += (small.x + small.y)*.10;
           // The line of the deep water wanders with the swell instead of following the bed's plan.
           float depthK = smoothstep(.04, 1.9, vDepth*(.72+.56*macro) + .24*offshore);
           vec3 col = mix(uShallow, uDeep, depthK);
@@ -963,21 +989,30 @@ export class World {
           col *= .86 + .25*macro;
           float shallows = (1.0 - smoothstep(.18,1.85,vDepth))*detail;
           if (shallows > .001) {
-            float caustic = waterLace(p*.83 + r.yz*.066,t*.85);
-            col += vec3(.13,.25,.19)*caustic*shallows;
+            float caustic = lightNet(p + r.yz*.10,t);
+            col += vec3(.15,.27,.20)*caustic*shallows;
           }
           float shadow = cloudShade(p,uCloudTime,uCloudAmt);
           col = waterLight(col,vWorld,r,mix(.067,.17,offshore)*(.48+.52*detail),detail,shadow);
           float foam = 0.0;
-          if (vShore < 2.25) {
-            float run = sin(t*1.65 + p.x*.71 + p.y * 1.7 + macro*3.2);
-            float d = vShore + run*.052 + (r.x-.5)*.31;
-            float lace = waterField(p*4.3 + r.yz*.28 + vec2(.33,-.28)*t).x;
-            float band = 1.0 - smoothstep(0.04, 0.48, d);
-            float wash = band*smoothstep(.21,.65,lace+.22-d*.63);
-            float crest = sin(d*5.1 + t*1.44 + r.x*2.4 + macro*3.0);
-            float roll = smoothstep(.72,.995,crest) * (1.0-smoothstep(.55,2.2,d));
-            foam = max(1.0-smoothstep(.025,.115,d), max(wash,roll*smoothstep(.34,.72,lace)*.65));
+          if (vShore < 3.4) {
+            // Small waves run in to the shore one after another: each has a bright front and leaves lace behind it.
+            float d = vShore + (r.x-.5)*.34 + (macro-.5)*.5;
+            float run = d*.62 + t*.21 + macro*1.7 + .12*sin(p.x*.71 + p.y*1.3);
+            float phase = fract(run);
+            float near = 1.0 - smoothstep(.35,2.9,d);
+            float front = smoothstep(.80,.97,phase)*(1.0-smoothstep(.985,1.0,phase));
+            float trail = pow(max(phase, 0.0), 2.6);
+            float edge = 1.0 - smoothstep(.0,.62,d + .10*sin(t*1.65 + p.x*.71 + p.y * 1.7 + macro*3.2));
+            float cover = max(edge*.76, near*(.40*trail + .50*front));
+            foam = max((1.0-smoothstep(.015,.075,d))*.9, foamLace(p*.31 + vec2(.011,-.007)*t + r.yz*.006, cover));
+          }
+          // Out at sea the wind tears a crest white here and there: a short streak that frays downwind.
+          float gust = smoothstep(.52,.80,macro)*smoothstep(5.0,8.0,vShore)*smoothstep(1.7,2.5,vDepth);
+          if (gust > .01) {
+            vec2 q = vec2(p.x*.8+p.y*.6, p.y*.8-p.x*.6);
+            float crest = smoothstep(.77,.97,waterField(q*vec2(1.25,.36) + vec2(-.36,.05)*t).x + small.x*.10);
+            foam = max(foam, foamLace(q*vec2(.42,.20) + vec2(-.10,.0)*t, crest*gust*.86)*.85);
           }
           col = mix(col,uFoam*(1.0-.78*uWaterNight),foam*.94);
           col *= uLight * mix(1.0,shadow,.42);
@@ -1721,8 +1756,9 @@ export class World {
     for (const b of this.instances.values()) {
       const mat = b.kind === 'solid' ? this.mats.solid : b.kind === 'cover' ? this.mats.cover : this.mats[b.kind];
       if (!mat || !b.matrices.length) continue;
-      const mesh = new THREE.InstancedMesh(b.geo, mat, b.matrices.length);
+      const mesh = new THREE.InstancedMesh(bodyOf(b.geo), mat, b.matrices.length);
       for (let i = 0; i < b.matrices.length; i++) mesh.setMatrixAt(i, b.matrices[i]);
+      wearGround(mesh, b.geo, this.lands);
       mesh.instanceMatrix.needsUpdate = true;
       mesh.castShadow = b.kind === 'solid';
       mesh.receiveShadow = b.kind === 'solid' || b.kind === 'cover';
@@ -1731,6 +1767,7 @@ export class World {
       b.mesh = mesh;
       this.group.add(mesh);
       this.chunkMeshes.push(mesh);
+      this.leafRing.add(mesh, b.geo);
       if (b.detail) {
         mesh.userData.detail = b.detail;
         mesh.visible = false;
@@ -1747,6 +1784,7 @@ export class World {
    */
   updateDetail(x, z, radius = this.detailRadius || DETAIL_RADIUS.high, force = false) {
     if (!force) this.groundCover?.follow(x, z);
+    this.leafRing.follow(x, z, radius * LEAF_SHARE);
     const list = this.detailMeshes;
     if (!list?.length) return;
     const at = this.detailAt;
@@ -1927,7 +1965,11 @@ export class World {
     return c;
   }
 
-  buildMinimap() {
+  /**
+   * Paint the map: every land's own picture (tileCanvas), then the whole world's (minimapCanvas). `again`: after
+   * the browser wiped them (repaintMaps), onto the same canvas, from the ground as it was worked out the first time.
+   */
+  buildMinimap(again = false) {
     this.tileCanvas = {};
     let minX = 0;
     let minZ = 0;
@@ -2013,42 +2055,96 @@ export class World {
       maxX = Math.max(maxX, casX0 + cas.cols * W);
       maxZ = Math.max(maxZ, casZ0 + cas.rows * W);
     }
-    const map = document.createElement('canvas');
     const px = MAP_PX;
-    map.width = (maxX - minX) * px;
-    map.height = (maxZ - minZ) * px;
+    const mw = (maxX - minX) * px;
+    const mh = (maxZ - minZ) * px;
+    // Working out the ground of the whole world and the far continent's coast takes seconds, so the finished picture
+    // is kept (mapBase): painting the map again then costs a fraction of a second, where a hunter in a fight would
+    // otherwise stand frozen.
+    const kept = again && this.minimapCanvas?.width === mw && this.minimapCanvas.height === mh
+      && this.mapBase?.width === mw && this.mapBase.height === mh;
+    const map = kept ? this.minimapCanvas : document.createElement('canvas');
+    if (!kept) {
+      map.width = mw;
+      map.height = mh;
+    }
     const mctx = map.getContext('2d');
     mctx.imageSmoothingEnabled = false;
-    const rgba = rasterPlaymap({
-      width: map.width,
-      height: map.height,
-      minX,
-      minZ,
-      scale: px,
-      tileCanvas: this.tileCanvas,
-    });
-    const img = mctx.createImageData(map.width, map.height);
-    img.data.set(rgba);
-    mctx.putImageData(img, 0, 0);
     const outline = { x0: casX0, z0: casZ0, seaX0: norMaxX - 14, minX, minZ, maxZ, px, tile: W };
-    if (cas) {
-      paintContinentOutline(mctx, cas, outline);
-      framePlaymapCanvas(mctx, (outline.seaX0 - minX) * px);
-    }
-    // Casindora's built tiles are not on Noreldin's grid, so the raster above leaves them blank: lay the sea and each
-    // painted land canvas straight onto the map at its own corner.
-    // Until the continent is painted (paintCasindoraMap), Falenstine shows faded at its edges, never as a square.
-    const falArea = falenstineArea(this.lands);
-    const falPic = this.falenstineMapOverlay(falArea);
-    if (falPic) {
-      mctx.imageSmoothingEnabled = true;
-      mctx.drawImage(falPic, (falArea.x0 - minX) * px, (falArea.z0 - minZ) * px, falPic.width * px, falPic.height * px);
-      mctx.imageSmoothingEnabled = false;
+    if (kept) mctx.putImageData(this.mapBase, 0, 0);
+    else {
+      const rgba = rasterPlaymap({
+        width: mw,
+        height: mh,
+        minX,
+        minZ,
+        scale: px,
+        tileCanvas: this.tileCanvas,
+      });
+      const img = mctx.createImageData(mw, mh);
+      img.data.set(rgba);
+      mctx.putImageData(img, 0, 0);
+      if (cas) {
+        paintContinentOutline(mctx, cas, outline);
+        framePlaymapCanvas(mctx, (outline.seaX0 - minX) * px);
+      }
+      // Casindora's built tiles are not on Noreldin's grid, so the raster above leaves them blank: lay the sea and each
+      // painted land canvas straight onto the map at its own corner.
+      // Until the continent is painted (paintCasindoraMap), Falenstine shows faded at its edges, never as a square.
+      const falArea = falenstineArea(this.lands);
+      const falPic = this.falenstineMapOverlay(falArea);
+      if (falPic) {
+        mctx.imageSmoothingEnabled = true;
+        mctx.drawImage(falPic, (falArea.x0 - minX) * px, (falArea.z0 - minZ) * px, falPic.width * px, falPic.height * px);
+        mctx.imageSmoothingEnabled = false;
+      }
+      this.mapBase = null;
+      this.keepMapBase(map, !cas);
     }
     this.minimapCanvas = map;
     this.minimapOrigin = { x: minX, z: minZ };
     this.minimapScale = px;
-    if (cas) this.paintCasindoraMap(cas, outline);
+    // The continent's own ground is painted after, over idle moments; the kept picture has it once that is done.
+    if (cas && !(kept && this.mapBaseWhole)) {
+      this.casMapDone = false;
+      this.paintCasindoraMap(cas, outline);
+    }
+  }
+
+  /**
+   * Keep the map's pixels as they are now, to put back when the browser wipes it (repaintMaps). `whole`: the far
+   * continent's ground is on it too. A picture with holes in it is not kept: the map was wiped while it was painted.
+   */
+  keepMapBase(map, whole) {
+    let image = null;
+    try {
+      image = map.getContext('2d').getImageData(0, 0, map.width, map.height);
+    } catch {
+      return false;
+    }
+    // The ground covers the whole map, so every pixel is solid.
+    const d = image?.data;
+    if (!d?.length) return false;
+    const step = Math.max(1, Math.floor(d.length / 4 / 997)) * 4;
+    for (let i = 3; i < d.length; i += step) if (d[i] !== 255) return false;
+    this.mapBase = image;
+    this.mapBaseWhole = !!whole;
+    return true;
+  }
+
+  /**
+   * Paint the minimap and the world map again, from the ground itself. The browser wipes them when it loses its
+   * graphics for a moment (engine/graphicsLoss.js), and they are otherwise painted once, as the world is built.
+   */
+  repaintMaps() {
+    if (typeof document === 'undefined' || !this.minimapCanvas) return false;
+    // The continent's painting is spread over idle moments: one that is under way would finish on the wiped map.
+    clearTimeout(this.casMapJob);
+    this.casMapJob = null;
+    this.buildMinimap(true);
+    // The tiles of Casindora built round the hunter were painted on as they arrived (casindoraStream.js).
+    for (const tile of this.casindora?.tiles?.values?.() || []) this.casindora.paintMap(tile);
+    return true;
   }
 
   /**
@@ -2146,6 +2242,7 @@ export class World {
       for (const [id, at] of this.casMapTiles || []) if (this.tileCanvas[id]) ctx.drawImage(this.tileCanvas[id], (at.x0 - o.x) * px, (at.z0 - o.z) * px, W * px, W * px);
       framePlaymapCanvas(ctx, (outline.seaX0 - o.x) * px);
       this.casMapDone = true;
+      this.keepMapBase(map, true);
     };
     const slice = () => {
       const until = performance.now() + 7;
@@ -2216,6 +2313,7 @@ export class World {
     this.hideDens();
     this.den = den || this.cave;
     this.den.prepare?.();
+    if (this.den.opened === false) this.den.opened = true;
     this.den.group.visible = true;
   }
 

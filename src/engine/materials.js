@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { keepPainted } from './graphicsLoss.js';
 import { RNG, hash2, shade, hex, mix, clamp } from './voxel.js';
 
 export const hideUniforms = {
@@ -586,7 +587,8 @@ export function buildAtlas() {
     return c;
   });
 
-  const tex = new THREE.CanvasTexture(canvas);
+  // The atlas is painted once: its pixels are kept, to put back when the browser wipes it (graphicsLoss.js).
+  const tex = keepPainted(new THREE.CanvasTexture(canvas));
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.magFilter = THREE.NearestFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;

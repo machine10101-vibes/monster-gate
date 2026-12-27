@@ -250,7 +250,9 @@ export class NPC {
     const [sx, sy, vis] = this.game.screenOf(this.x, this.y + this.height + 0.4, this.z, true);
     const mark = this.game.journal?.markFor?.(this.def.id) || '';
     const bang = mark ? `<i class="q-bang ${mark}" aria-hidden="true">!</i>` : '';
-    this.game.hud.plate(this.id, `${this.def.name}<small>${this.def.title}</small>${bang}`);
+    // Said only while F does reach them: beside a fishing hole that is nearer, F fishes.
+    const hint = this.near && this.def.prompt && this.game.talkTarget?.() === this ? `<small>F · ${this.def.prompt}</small>` : '';
+    this.game.hud.plate(this.id, `${this.def.name}<small>${this.def.title}</small>${hint}${bang}`);
     this.game.hud.placePlate(this.id, sx, sy, vis && d < 16, { dist: d });
   }
 

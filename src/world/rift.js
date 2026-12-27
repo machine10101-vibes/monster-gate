@@ -18,7 +18,18 @@ function sampleH(H, x, z) {
   return H[lz * RW + lx];
 }
 
-export function buildRift(world) {
+/** What is known of the rift before anybody goes in (see onEntry.js). */
+export const RIFT_CARD = {
+  origin: { x: OX, z: OZ },
+  w: RW,
+  d: RD,
+  spawn: { x: OX + (RW - 1) / 2, z: OZ + 30 },
+  arena: { x: OX + (RW - 1) / 2, z: OZ + (RD - 1) / 2 },
+  outside: { x: WAYGATE.x, z: WAYGATE.z + 3.2 },
+  contains: (x, z) => x >= OX && z >= OZ && x < OX + RW && z < OZ + RD,
+};
+
+export function buildRift(world, group = new THREE.Group()) {
   const H = new Float32Array(RW * RD);
   const zone = new Uint8Array(RW * RD);
   const top = new Uint8Array(RW * RD);
@@ -45,7 +56,6 @@ export function buildRift(world) {
   }
   const data = { H, zone, top, tint, pathMask, slope, forest };
   const land = buildTerrainMeshes(data, world.mats.terrain, { width: RW, depth: RD, ox: OX, oz: OZ });
-  const group = new THREE.Group();
   group.name = 'waygate-rift';
   group.add(land);
   group.visible = false;
@@ -61,21 +71,13 @@ export function buildRift(world) {
   const heightAt = (x, z) => sampleH(H, x, z);
 
   return {
+    ...RIFT_CARD,
     group,
-    origin: { x: OX, z: OZ },
-    w: RW,
-    d: RD,
     lights,
     minimap,
-    spawn: { x: OX + cx, z: OZ + 30 },
-    arena: { x: OX + cx, z: OZ + cz },
-    outside: { x: WAYGATE.x, z: WAYGATE.z + 3.2 },
     cool: 0,
     chest: null,
     heightAt,
-    contains(x, z) {
-      return x >= OX && z >= OZ && x < OX + RW && z < OZ + RD;
-    },
     walkable(x, z) {
       const h = heightAt(x, z);
       return h < FLOOR + 1.4 && h > 0.5;
@@ -184,6 +186,7 @@ export function enterRift(game, opts = {}) {
   w.returnPos = { x: game.player.pos.x, y: game.player.pos.y, z: game.player.pos.z };
   w.realm = 'rift';
   w.group.visible = false;
+  r.prepare?.();
   r.group.visible = true;
   r.cool = 1.2;
   game.riftRun = { party, scale, wave: 0, follow, looted: false, serverOwned };

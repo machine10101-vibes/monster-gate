@@ -6,6 +6,7 @@ import { placeRuneGate } from './runeGate.js';
 import { archLine, stepAside } from './denSight.js';
 import { noise, vnoise, segDist } from '../data/denPlans.js';
 import { MORROW_DEN as V } from '../data/morrowgauntDen.js';
+import { DEN_CARDS } from './denCards.js';
 import { MORROW as C } from '../data/morrowgaunt.js';
 import {
   DEN_LAND, archAcross, fireField, haloField, lampField, lightShafts, lin, mistSheet, moodBlend, moteField, paintMap, paintStone, propYard,
@@ -100,7 +101,7 @@ const LAIRS = [[39.4, 151.4], [26.4, 130.4], [29.6, 134.6], [54.4, 105.6], [50.8
  * and the dead kings laid up in cells on both sides of it, where Gloamhounds lie up; and at its end a round burial
  * chamber with a broken ring of stones, open to the moon, where Morrowgaunt waits before the throne of its own antlers.
  */
-export function buildMorrowDen(world) {
+export function buildMorrowDen(world, group = new THREE.Group()) {
   const { open, vault } = planMorrowDen();
   const cave = Uint8Array.from(open);
   for (let z = 4; z < D - 3; z++) for (let x = 3; x < W - 3; x++) {
@@ -121,7 +122,6 @@ export function buildMorrowDen(world) {
     else if (cave[i]) H[i] = FLOOR + (vault[i - 1] || vault[i + 1] || vault[i - W] || vault[i + W] ? 0 : 0.34 + (offWall[i] > 2 ? 0.2 : 0)) + n * 0.03;
     else H[i] = LOW + SHELF * shelvesAt(inside, x, z, { seed: 96, climb: vaulted ? 1.7 : 1.15 });
   }
-  const group = new THREE.Group();
   group.name = 'morrowgaunt-den';
   group.visible = false;
   const sample = (x, z) => {
@@ -311,28 +311,13 @@ export function buildMorrowDen(world) {
 
   let minimap = null;
   return {
-    kind: 'morrowgaunt',
-    name: V.name,
-    banner: V.banner,
+    ...DEN_CARDS.morrowgaunt,
     group,
-    origin: { x: OX, z: OZ },
-    w: W,
-    d: D,
     get minimap() {
       return (minimap ||= paintBarrowMap(open, vault));
     },
     lights,
     nest: { x: V.nest.x, z: V.nest.z },
-    spawn: { x: V.spawn.x, z: V.spawn.z },
-    exitZ: gateZ,
-    gateX,
-    outside: { x: V.outer.landing.x, y: 0, z: V.outer.landing.z },
-    outerGate: V.outer.gate,
-    /** Where a hunter is when they come back out, for the area banner. */
-    area: 'Wyndmere Moor',
-    areaBanner: ['The Monster Gate', 'Wyndmere Moor'],
-    hint: `The Antlered Barrow — the lair of Morrowgaunt, the Barrow Stag. For hunters of level ${V.level} and up. Walk into the gate to enter.`,
-    enterNote: 'Gloamhounds lie up along the passage grave. Morrowgaunt, the Barrow Stag, waits in the burial chamber at its end. Watch the ground and the lanterns in its antlers.',
     /** What stands where: the Gloamhounds along the passage, then Morrowgaunt in the chamber. */
     posts: [
       ...V.guards.map(([x, z]) => ({ type: 'gloamhound', x, z, delay: 30 })),
@@ -346,9 +331,6 @@ export function buildMorrowDen(world) {
       build();
     },
     heightAt: sample,
-    contains(x, z) {
-      return x >= OX && z >= OZ && x < OX + W && z < OZ + D;
-    },
     walkable(x, z) {
       const lx = Math.floor(x - OX);
       const lz = Math.floor(z - OZ);
@@ -406,7 +388,7 @@ function buildLand(world, { open, vault, cave, H, litAt }) {
       paintStone(land, i, turf ? TILE.MOSS_STONE : bed % 2 ? TILE.STONE : TILE.DARK_STONE, (turf ? mix3(base, EARTH.turf, 0.4) : base).map((c) => c * (0.86 + n * 0.12)), shed, 1.1);
     }
   }
-  return buildTerrainMeshes(land, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ, ...DEN_LAND, ownStone: true });
+  return buildTerrainMeshes(land, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ, ...DEN_LAND });
 }
 
 /**
@@ -428,14 +410,14 @@ function buildSkin({ cave, H, time }) {
   // Floor to the skin is all that is floor to the eye: the cells in the walls too.
   const geo = skinGeometry({ open: cave, reach: reachOf(cave, W, D), H, W, D, ox: OX, oz: OZ, heat: (x, z) => by(x, z).along, way: (x, z) => by(x, z).off, baseOf: () => FLOOR });
   return skinMesh(geo, `
-    vec2 m = floor((vW.xz - uHall) * 10.0) / 10.0;
+    vec2 m = (vW.xz - uHall);
     float r = length(m);
     if (kind < 0.5) {
       vec2 s = plates(p * 0.62);
       float seam = smoothstep(0.075, 0.02, s.x);
       if (r > ${(V.hall.r - 0.6).toFixed(1)}) {
         float paved = smoothstep(3.1, 2.4, abs(way) - vn(p * 0.5) * 1.2);
-        dark = (0.62 * seam + 0.26 * h21(vec2(s.y * 90.0, 3.0))) * paved + 0.3 * (1.0 - paved) * step(0.55, vn(p * 2.3));
+        dark = (0.62 * seam + 0.26 * h21(vec2(s.y * 90.0, 3.0))) * paved + 0.3 * (1.0 - paved) * smoothstep(0.46, 0.68, vn(p * 1.3) * 0.7 + vn(p * 4.1) * 0.3);
         // The plait: two strands crossing, a dark groove round them, and the light that runs along it out of the chamber.
         float L = heat * ${length.toFixed(1)};
         float a = sin(L * 1.25) * 0.34;
@@ -483,7 +465,7 @@ function buildSkin({ cave, H, time }) {
           cut = max(cut, smoothstep(0.13, 0.07, abs(o - 0.28 * sin(u * 1.5))) * step(12.4, u) * step(u, 20.2));
         }
         cut = max(cut, smoothstep(0.14, 0.07, abs(r - 23.2 - 0.3 * sin(spun * 6.2832 * 40.0))));
-        float worn = step(0.3, vn(p * 0.5 + 60.0));
+        float worn = smoothstep(0.24, 0.36, vn(p * 0.5 + 60.0));
         float ring = smoothstep(2.6, 0.0, abs(r - fract(uTime / 11.0) * 30.0));
         dark = mix(dark, 0.86, clamp(cut, 0.0, 1.0) * 0.9);
         col += (vec3(0.03, 0.62, 0.27) * (0.5 + 0.5 * beat) + vec3(0.12, 0.95, 0.44) * ring) * clamp(cut, 0.0, 1.0) * worn;
@@ -514,14 +496,14 @@ function buildSkin({ cave, H, time }) {
         float cell = floor((p.x + off) / 0.95);
         float u = fract((p.x + off) / 0.95) * 0.95;
         float gap = 0.06 + 0.05 * h21(vec2(cell, course));
-        dark = 0.34 * h21(vec2(cell, course + 7.0)) + 0.62 * max(step(v, 0.2), step(u, gap));
+        dark = 0.34 * h21(vec2(cell, course + 7.0)) + 0.62 * max(smoothstep(0.24, 0.15, v), smoothstep(gap + 0.02, gap - 0.03, u));
         // Moss and wet run down from the ledges.
         float moss = smoothstep(0.56, 0.7, vn(vec2(p.x * 0.7, p.y * 0.4 + 9.0)));
-        col += vec3(0.02, 0.055, 0.015) * moss * (1.0 - step(v, 0.2));
+        col += vec3(0.02, 0.055, 0.015) * moss * smoothstep(0.15, 0.24, v);
       }
     } else {
-      dark = 0.3 * step(0.6, vn(p * 1.9)) * step(0.45, vn(p * 0.4 + 30.0));
-      col += vec3(0.03, 0.05, 0.015) * step(0.66, vn(p * 2.6 + 4.0));
+      dark = 0.3 * smoothstep(0.52, 0.68, vn(p * 1.9)) * smoothstep(0.38, 0.54, vn(p * 0.4 + 30.0));
+      col += vec3(0.03, 0.05, 0.015) * smoothstep(0.58, 0.74, vn(p * 2.6 + 4.0));
     }
   `, { uTime: time, uHall: { value: new THREE.Vector2(V.hall.x, V.hall.z) } }, 'morrowgaunt-skin', 82);
 }
