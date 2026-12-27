@@ -2,7 +2,7 @@ import { Group, MeshBasicMaterial, Vector3 } from 'three';
 import { CYCLOPS_HURLER_SCALE, STONESEER_SCALE } from '../data/cyclopsKing.js';
 import { EMBER_CASTER_SCALE, FLAMECALLER_SCALE } from '../data/magmaLord.js';
 import { HELL_CALLER_SCALE } from '../data/pitTyrant.js';
-import { EMBALMER_SCALE } from '../data/greatSphinx.js';
+import { EMBALMER_SCALE, SUN_VIZIER_SCALE } from '../data/greatSphinx.js';
 import { CYC_U } from './cyclopsForm.js';
 import { cyclopsHurlerForm } from './cyclopsHurlerForm.js';
 import { embalmerForm } from './embalmerForm.js';
@@ -11,6 +11,7 @@ import { flamecallerForm } from './flamecallerForm.js';
 import { hangForm } from './formRig.js';
 import { CALLER_AT, CHAIN, CROWN, PIT_U, hellcallerForm } from './hellcallerForm.js';
 import { SEER_AT, stoneSeerForm } from './stoneSeerForm.js';
+import { vizierForm } from './sunVizierForm.js';
 import { TOMB_U } from './tombForm.js';
 
 const rigs = {};
@@ -88,6 +89,21 @@ const STONES = {
     swarm.name = 'swarm';
     all.add(swarm);
     SWARM.forEach(([r, turn, z, size]) => rigs.scarabs.joint(swarm, [Math.sin(turn) * r * TOMB_U, Math.cos(turn) * r * TOMB_U, z * TOMB_U], 'flier').scale.setScalar(size));
+    return null;
+  },
+  // From Horemkhu: noon, as long as a man is tall, with a ring of gold going round it (`turnBolt`).
+  noon(g, { vx = 0, vy = 0, vz = 1 }) {
+    if (!rigs.noon) rigs.noon = hangForm(vizierForm(), 1, undefined, new MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+    const all = new Group();
+    g.add(all);
+    all.scale.setScalar(SUN_VIZIER_SCALE);
+    all.rotation.set(-Math.atan2(vy, Math.hypot(vx, vz)), Math.atan2(vx, vz), 0, 'YXZ');
+    rigs.noon.joint(all, [0, 0, 0], 'spear');
+    const ring = new Group();
+    ring.name = 'roll';
+    ring.position.z = 5 * TOMB_U;
+    all.add(ring);
+    rigs.noon.joint(ring, [0, 0, 0], 'halo');
     return null;
   },
 };

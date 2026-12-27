@@ -1,16 +1,12 @@
-import * as TOMB from './tombModel.js';
 import * as BRASS from './grand/mobs/orreryGuard.js';
 import * as BLOOD from './grand/mobs/castleGuard.js';
 import { rigOf } from './giantRig.js';
 
 /**
- * The dead guard of the Tomb of Riddles. They stand on the swordsman's skeleton (src/entities/pirates.js), so they walk,
- * wind up and strike as fighting men do, but nothing of the swordsman is left on it: every piece is a body of its own,
- * carved in src/entities/tombModel.js. (The Tomb Jackal is in src/entities/tombJackal.js, the Embalmer in src/entities/embalmer.js.)
- *
- * Horemkhu, the Sun-Vizier  a falcon in white linen, gold wings folded down his back, the sun on his brow and in his hand.
+ * The guard of the Starfall Orrery and the household of Castle Sangrave. They stand on the swordsman's skeleton (src/entities/pirates.js), so they walk,
+ * wind up and strike as fighting men do, but nothing of the swordsman is left on it: every piece is a body of its own.
+ * (The dead of the Tomb of Riddles are in src/entities/tombJackal.js, embalmer.js and sunVizier.js.)
  */
-export const buildSunVizier = rigOf('sv', TOMB.vizierExtras);
 export const buildBrassSentinel = rigOf('bs', BRASS.sentinelExtras, true);
 export const buildStarReader = rigOf('sr', BRASS.readerExtras, true);
 export const buildSpringwinder = rigOf('sw', BRASS.winderExtras, true);

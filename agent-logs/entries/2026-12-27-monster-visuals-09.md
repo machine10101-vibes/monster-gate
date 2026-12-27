@@ -111,6 +111,19 @@ after pictures sent to the owner. They go live once all ten are done.
 - The old builder is gone from `tombModel.js`, and he is out of the pirates' rig in `limbJoints.js`. Only Horemkhu is still built there.
 - Tests: new `embalmer-model` (7); he is in `den-monsters`, `monster-steps` (dip 0.15), `monster-same-view` and `weapon-grips`.
 
+## 90. Horemkhu, the Sun-Vizier (`src/entities/sunVizierForm.js`, `sunVizier.js`)
+
+- Body: 78272 triangles in 34 meshes, every feather counted (budget 84000; the old one 91493 in 25), in place of a broad man with a small beak behind his own staff. A falcon in pleated white linen and a starred blue coat, with a dark, gilded skin, a round blue wig that lets his head turn, a wide collar of beads and the sun standing on his brow. In his left hand a scale: a feather in one pan, a heart in the other, a little ape on the beam that keeps the count.
+- His wings are wings: three bones each and thirty-two feathers, shut down his back, open to eight metres, or laid out on the floor. All the feathers of a kind are drawn at once.
+- Movement: the man in him never hurries, and the scale hangs plumb from his fist. The falcon in him cannot help itself: its head hangs back at every step and catches up all at once, and looks from one thing to the next in jerks.
+- Two throws where there was one, and before both he weighs you, and the pan goes down: the staff straight up and then brought level, and the noon leaves its head; or his wings come open, he bows, and it leaves the sun on his brow. World 1 shows both.
+- What flies is a spear of white light as long as a man is tall, with a ring of gold rays going round it (`noon` in `hurledStone.js`).
+- Alone: tears the heart out of the pan, throws it back and swallows it, and another one comes; preens a wing; opens both to the light; bobs his head to judge how far off a thing is and then looks at it upside down.
+- Death: the scale comes level for once and he lets go of it; down on his knees, then on his face, his wings out on either side of him; the sun drops off his brow, runs away on its rim, spins down like a coin and goes out. The feather lands last.
+- Damage, timing and reach are as they were. New codex text (World 1 has to be deployed with the ten).
+- The old builder is gone from `giantModel.js`, and what only he used from `tombModel.js` and `giantBody.js`; what the halls and the Sphinx take their gold and letters from stays there. He is out of the pirates' rig in `limbJoints.js`.
+- Tests: new `sun-vizier-model` (7); he is in `den-monsters`, `monster-steps` (dip 0.15), `monster-same-view` and `weapon-grips` (his staff upright); the four of the tomb's own files are now among those `den-monsters` keeps free of dice.
+
 ## Failures and retries
 
 - 2026-12-27 16:20, 81, iteration 1, first pictures: the iron as pale as the old one's, a long apron that hid his short legs, the vents and shoulders all alight, no eyes to be seen. Root causes: the iron's ramp began too light; heat the same all over. Retry: longer legs, blacker iron, a short apron, calmer vents, slit eyes. Outcome: reads at once.
@@ -176,6 +189,13 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-27 21:55 to 21:57, 89, iteration 4, his own tests, 4 of 7, then 5, then 6, then 7: "1 !== 2" throws; "it hangs at -0.758"; the rest were bounds of mine too tight. Root causes: World 1's list of strokes gave him one throw, so the second was never seen online; the censer swung up too far at a stroll. Retry: `embalmer: [P, P]` in `serverAnim.js`; less push and more damping. Outcome: 7/7.
 - 2026-12-27 21:58, 89, the film for the owner had the two throws under each other's names, since the numbers had changed with that list. Retry: the names put right before it was sent. Outcome: right.
 - 2026-12-27 22:02, 89, `den-monsters`, 'embalmer stands -0.010 from the ground'. Root cause: the scarabs kept hidden for his end were all at his feet, their bellies 0.0002 m further below the floor than the test allows. Retry: they have no size until they are out. Outcome: passes.
+- 2026-12-27 22:11, 90, the stance solver folded his arm tight to bring the staff level. Root cause: its end asked for too near him. Retry: further out. Outcome: in use.
+- 2026-12-27 22:12 to 22:14, 90, iteration 1, his body: shut, the wings were a few thin strips; the staff and its sun stood before his face; head and scale too small, the gold nearly cream, the eyes slits. Root causes: every feather hung from nearly one point; the fist too near his middle; the gold ramp starts too pale for this light. Retry: the shut bones run across his back, the fist further out, a bigger head and scale, a deeper gold of his own, ringed eyes. Outcome: reads from six sides and beside an orc.
+- 2026-12-27 22:14 to 22:16, 90, iteration 2, films of his end: the wings lay in the air on either side of him, then 0.10 m under the floor; his hem 0.39 m and his head 0.24 m under it. Root causes: a feather was kept level from wherever its root was; only his bill was kept off the floor, not his wig; the skirt was made shorter by a fixed share. Retry: each feather reaches down from its root to the floor; brow and wig counted; the skirt as long as there is room for. Outcome: nothing below the floor.
+- 2026-12-27 22:17 to 22:20, 90, iteration 3, his own tests, 2 of 6, then 5, then 5, then 7 of 7: the pans swung 46 degrees as he ran, which is not a scale hanging plumb; his head did not hang back enough to be seen ("for 0 of every 100 frames"); the rest were bounds of mine too tight, or the wrong point measured (his neck for his bill). Retry: less push on the pans and more damping; three times the hang-back. Outcome: 7/7 but for the one below.
+- 2026-12-27 22:20, 90, the codex picture had his eyes shut. Root cause: he blinks at the very start of his clock, and a picture is taken there. Retry: a still of him is lit with his eyes open, and a test for it. Outcome: open in the codex, the portrait and the card.
+- 2026-12-27 22:22, 90, two photos in the tomb with a pillar before the camera. Retry: from further back. Outcome: clear.
+- 2026-12-27 22:30, 90, his own test in the shared groups: "wander: it hangs at -0.9598", with my bound at -0.96. Root cause: the cord took half of every move of his fist, and I had loosened the bound to near what it gave and not run it again. Retry: the cord takes a little over a quarter of it and trails less at a run; the bound at a walk is tighter than before, and wider only for a run. Outcome: 7/7.
 
 ## Checks
 
@@ -188,6 +208,7 @@ after pictures sent to the owner. They go live once all ten are done.
 - 87, 2026-12-27, from 20:45 to 20:58: groups 384/384, 61/61, 118/118, 687/687; `npm run build` passes; seen beside an orc, in the codex and the portrait, and on the Pit Throne's floor, idle, stamping and at his end, with no console errors but the two refused outside requests.
 - 88, 2026-12-27, from 21:32 to 21:41: groups 405/405, 60/61 (Hellfall, above), 119/119, 687/687; after the tests' screens were put right the nine files that use them or are nearest to him, 274/274 and 132/132; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Tomb of Riddles, idle and fighting, with no console errors but the two refused outside requests.
 - 89, 2026-12-27, from 21:59 to 22:06: groups 415/415, 61/61, 118/119 (the hidden scarabs above; put right, then with his own again 127/127), 686/686; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Tomb of Riddles, idle and throwing, with no console errors but the two refused outside requests.
+- 90, 2026-12-27, from 22:22 to 22:34: groups 424/425 (the cord above; put right, then 7/7), 61/61, 121/121, 686/686; `monster-steps`, the dens, the same view and the grips again after it, 364/364; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Hall of Scales, coming on and throwing, with no console errors but the two refused outside requests.
 
 ## Release
 

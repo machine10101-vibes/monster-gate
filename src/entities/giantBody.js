@@ -66,22 +66,6 @@ export function fistForm(a, k) {
   return out;
 }
 
-/** An open hand curled over something round: a ball `R` across its middle, `drop` units under the wrist's end. */
-export function graspForm(a, k, R, drop) {
-  const u = a / 4.9;
-  const c = [0, -13.5 - drop, 0.5];
-  const out = [ell('hand', [0, -11.6, 0.2], [3.3 * u, 2 * u, 3.4 * u])];
-  const finger = (tag, az, reach, r) => {
-    const pts = [];
-    for (const th of [0.42, 0.85, 1.3, reach]) pts.push([c[0] + Math.sin(th) * Math.cos(az) * (R + r * 0.7), c[1] + Math.cos(th) * (R + r * 0.7), c[2] + Math.sin(th) * Math.sin(az) * (R + r * 0.7)]);
-    out.push(path(tag, [[0, -11.6, 0.2], ...pts], r * 1.1, r * 0.82));
-  };
-  const face = k > 0 ? 0 : Math.PI;
-  for (const d of [-0.86, -0.28, 0.3, 0.88]) finger('finger', face + d, 1.76, 1.16 * u);
-  finger('thumb', face + Math.PI - k * 0.5, 1.5, 1.24 * u);
-  return out;
-}
-
 export function foreArmForm(B, k, hand = fistForm(B.arm, k)) {
   const a = B.arm;
   return [

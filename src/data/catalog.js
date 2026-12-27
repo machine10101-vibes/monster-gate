@@ -1053,7 +1053,7 @@ export const MONSTERS = [
   },
   {
     id: 'sunvizier', name: 'Horemkhu, the Sun-Vizier', level: 145, temper: 'Serene', style: 'Ranged', habitat: 'The Hall of Scales, the last hall before the Sanctum in the Tomb of Riddles',
-    desc: 'Falcon-headed, in a robe of white linen and lapis with a sun disc standing on his brow and gold wings folded down his back, nearly three times a hunter\'s height. Horemkhu does not hurry. He raises a gold staff, marks a line, and a lance of noon light goes down it. The door out of the Hall of Scales stays shut while he or any of his watch stand.',
+    desc: 'Falcon-headed, in a robe of white linen and lapis with a sun disc standing on his brow and gold wings folded down his back, nearly three times a hunter\'s height. In his left hand hangs a scale, with a feather in one pan and a heart in the other. Horemkhu does not hurry: he weighs you first, and the pan goes down. Then he raises a gold staff, marks a line, and a lance of noon light goes down it; or his wings come open, he bows, and it comes from the sun on his brow. Left alone he bobs his head to judge how far off a thing is and turns it upside down to be sure, preens, opens his wings to the light, and eats the heart out of the pan. Another one comes. The door out of the Hall of Scales stays shut while he or any of his watch stand. When he falls he bows for the last time, and the sun drops off his brow and rolls away and goes out.',
     lore: 'He weighed the hearts. There is a feather on one side of his scale and he will tell you, if you ask, that nobody has ever come out lighter than it, and that he has stopped checking.',
   },
   {
