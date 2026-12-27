@@ -2,7 +2,7 @@ import { continentAt } from './continents.js';
 import { darksycleGuardPosts } from '../data/darksycleDen.js';
 import { buildDarksycleDen } from './darksycleDen.js';
 import { instanceHint } from '../data/instances.js';
-import { afterPaint, showEntering } from '../ui/entering.js';
+import { afterPaint, onceInside, showEntering } from '../ui/entering.js';
 
 /** The Darksycle den itself is built in src/world/darksycleDen.js; this file is how a hunter goes in and out of any den. */
 export { buildDarksycleDen as buildCave };
@@ -60,15 +60,11 @@ export function updateCaveTravel(game, dt) {
 }
 
 /**
- * Through a gate. An instance nobody here has been in is made now, behind a page with its name; one that is ready is
- * walked straight into.
+ * Into an instance, behind the Gate (src/ui/entering.js). One nobody here has been in is made meanwhile. `step` puts the
+ * hunter in; `may` says whether they are still to go once the Gate is up.
  */
-export function goThrough(game, den, cover = showEntering, painted = afterPaint) {
+export function goThrough(game, den, cover = showEntering, painted = afterPaint, step = () => enterCave(game, den), may = () => game.world.realm === 'over') {
   const w = game.world;
-  if (den.opened !== false) {
-    enterCave(game, den);
-    return;
-  }
   const uncover = cover(den.name);
   w.entering = den;
   painted(() => {
@@ -76,12 +72,13 @@ export function goThrough(game, den, cover = showEntering, painted = afterPaint)
     const show = () => painted(uncover);
     try {
       // World 1 may have moved the hunter while the page went up.
-      if (w.realm === 'over') enterCave(game, den);
+      if (may()) step();
+      uncover.made?.();
     } catch (err) {
       show();
       throw err;
     }
-    // The page stays until the graphics card has made what the instance is drawn with, but the hunt goes on behind it.
+    // The Gate stays until the graphics card has made what the instance is drawn with, but the hunt goes on behind it.
     if (game.prepareLook) game.prepareLook(3000).then(show, show);
     else show();
   });
@@ -124,8 +121,11 @@ export function enterCave(game, den = game.world.cave) {
   game.sky.indoors = !den.outdoor;
   game.snapCamera();
   game.hud.setArea(den.name);
-  game.hud.banner(den.banner[0], den.banner[1], 2600);
-  game.hud.toast(den.enterNote, 3200);
+  onceInside(() => {
+    if (w.realm !== 'cave' || (w.den && w.den !== den)) return;
+    game.hud.banner(den.banner[0], den.banner[1], 2600);
+    game.hud.toast(den.enterNote, 3200);
+  });
 }
 
 /** Put the overworld and the daylight sky back. Safe to call when already outside. */

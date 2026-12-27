@@ -211,3 +211,25 @@ test('every instance can be had by two hunters at once, each with everything in 
     }
   } finally { await w.srv.close(); }
 });
+
+test('whoever has just come in is left alone while the Gate is before their eyes, until they strike', async () => {
+  const w = await start(['Ann']);
+  const [ann] = w.all;
+  try {
+    // Something of the mine stands within sight of the way in.
+    await ann.go('volcano');
+    const s = ann.session();
+    s.maxHp = s.hp = 500;
+    assert.ok(s.arrivingUntil > w.now());
+    const near = ann.copy().monsters.filter((m) => m.type !== ann.copy().inst.boss).sort((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0];
+    const at = [near.x, near.z];
+    Object.assign(s, { x: near.x + 1.2, z: near.z, y: near.y });
+    await new Promise((r) => setTimeout(r, 400));
+    assert.deepEqual([near.x, near.z], at, 'it has not noticed them');
+    w.srv.world.hurtByMonster(near, s, 10, w.now());
+    assert.equal(s.hp, 500);
+    ann.send('attack', { monster_id: near.id, combo: 0, attack_id: 1 });
+    await until(() => !(s.arrivingUntil > w.now()));
+    await until(() => s.hp < 500);
+  } finally { await w.srv.close?.(); }
+});

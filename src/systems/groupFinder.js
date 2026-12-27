@@ -2,7 +2,8 @@ import { normalizeGroups } from '../data/finderRecord.js';
 import { FINDER_ROLE_LABEL, ROLE_SKILLS, cleanInstances, cleanRoles, finderInstance, firstRole, ladder } from '../data/groupFinder.js';
 import { keyLabel } from '../engine/keybinds.js';
 import { playFinderSkill } from './finderFx.js';
-import { enterCave, restoreOverworld } from '../world/cave.js';
+import { onceInside } from '../ui/entering.js';
+import { enterCave, goThrough, restoreOverworld } from '../world/cave.js';
 
 const clock = () => (globalThis.performance?.now ? globalThis.performance.now() : Date.now());
 const KEPT = 'mg-group-finder';
@@ -354,9 +355,17 @@ export class GroupFinder {
     if (!g?.player || !place) return;
     g.hud?.closePanel?.();
     const others = (msg.group || []).filter((m) => !m.you).map((m) => m.name);
-    if (!msg.there) {
-      const den = g.world.dens.find((d) => d.contains(msg.x, msg.z));
-      if (!den) return;
+    const say = () => {
+      if (msg.again) g.hud?.toast?.('Back with your group.', 2400);
+      else g.hud?.toast?.(`${place.name}. You are ${{ tank: 'the tank', healer: 'the healer' }[msg.role] || `on ${FINDER_ROLE_LABEL.dps.toLowerCase()}`}. With you: ${others.join(', ')}.${this.skills ? ` ${this.skillHint(msg.role)}` : ''}`, 6400);
+    };
+    if (msg.there) {
+      say();
+      return;
+    }
+    const den = g.world.dens.find((d) => d.contains(msg.x, msg.z));
+    if (!den) return;
+    const step = () => {
       g.gather?.cancel?.();
       if (g.world.realm !== 'over') restoreOverworld(g);
       enterCave(g, den);
@@ -374,8 +383,9 @@ export class GroupFinder {
       p.warpAt = Date.now();
       p.warpSeq = (p.warpSeq || 0) + 1;
       p.arriveFx?.();
-    }
-    if (msg.again) g.hud?.toast?.('Back with your group.', 2400);
-    else g.hud?.toast?.(`${place.name}. You are ${{ tank: 'the tank', healer: 'the healer' }[msg.role] || `on ${FINDER_ROLE_LABEL.dps.toLowerCase()}`}. With you: ${others.join(', ')}.${this.skills ? ` ${this.skillHint(msg.role)}` : ''}`, 6400);
+      onceInside(say);
+    };
+    // World 1 has them inside already, so they go in whatever this screen last showed.
+    goThrough(g, den, undefined, undefined, step, () => true);
   }
 }

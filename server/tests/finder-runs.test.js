@@ -127,7 +127,7 @@ test('roles count: the tank takes less, the healer mends more, and a champion ca
     const monster = run.monsters[0];
     const blow = (role) => {
       run.roles.set(session.id, role);
-      Object.assign(session, { hp: 200, maxHp: 200, rollUntil: 0 });
+      Object.assign(session, { hp: 200, maxHp: 200, rollUntil: 0, arrivingUntil: 0 });
       world.hurtByMonster(monster, session, 10, world.now());
       return 200 - session.hp;
     };

@@ -98,6 +98,8 @@ import { FEL_BOLT, felBoltMs, felBoltStrikes } from '../src/data/orcWarband.js';
 
 /** An armor guard is claimed this soon after the blow that fired it (claimGuard), and no more are banked than this. */
 const GUARD_CLAIM_MS = 1500;
+/** Whoever comes into an instance is left alone this long, or until they strike: the Gate is still before their eyes. */
+const ARRIVE_MS = 4000;
 /** A dodge roll's invulnerable span (Player.tryRoll: invuln 0.38 s), the least time between rolls, and a stamina cap. */
 const ROLL_INVULN_MS = 380;
 const ROLL_GAP_MS = 420;
@@ -1357,6 +1359,8 @@ export class World {
   /** Whose the instance is that a hunter has come into (`den_copy`), and why, if they were in there already. */
   tellCopy(session, why = '') {
     const copy = this.dens.of(session.id);
+    // Their screen still shows the Gate (src/ui/entering.js): nothing in there notices or hurts them until they can see it.
+    session.arrivingUntil = copy && !why ? this.now() + ARRIVE_MS : 0;
     if (copy) this._send(session.ws, 'den_copy', { instance: copy.inst.id, party: !!this.social.parties?.partyOf?.(session.id) || !!copy.run, ...(why ? { why } : {}) });
   }
 
@@ -2082,6 +2086,7 @@ export class World {
     if (!(limiter.allowCombat ? limiter.allowCombat() : limiter.allowMove())) throw new ProtocolError('rate', 'Slow down.');
     if (typeof msg.monster_id !== 'string' || msg.monster_id.length > 64) throw new ProtocolError('combat', 'Invalid monster.');
     if (this.now() - (session.appearanceCheckedAt || 0) >= 1500) await this.refreshAppearance(session);
+    session.arrivingUntil = 0;
     // A hit worked out by the client exactly as in solo play; server/damageCheck.js bounds it.
     const hit = msg.damage != null
       ? { damage: Number(msg.damage), kind: String(msg.kind || 'melee'), skill: typeof msg.skill === 'string' ? msg.skill : null, crit: msg.crit === true }
@@ -2563,7 +2568,7 @@ export class World {
         continue;
       }
       const target = targetFor(monster, fighters
-        .filter((player) => !player.gone && player.hp > 0 && !hiddenRogue(player) && inAoi(player, monster, monster.aggro || 12))
+        .filter((player) => !player.gone && player.hp > 0 && !hiddenRogue(player) && !(t < player.arrivingUntil) && inAoi(player, monster, monster.aggro || 12))
         .sort((a, b) => Math.hypot(a.x - monster.x, a.z - monster.z) - Math.hypot(b.x - monster.x, b.z - monster.z)), this.runs.roleOf, t);
       const previous = { x: monster.x, z: monster.z, state: monster.state, hp: monster.hp, yaw: monster.yaw || 0 };
       const dx = target ? target.x - monster.x : (monster.homeX ?? monster.x) - monster.x;
@@ -3232,6 +3237,7 @@ export class World {
     if (t < (target.phaseUntil || 0)) return;
     // Mid-roll: the blow passes through, as everyone saw it do.
     if (t < (target.rollUntil || 0)) return;
+    if (t < target.arrivingUntil) return;
     // Upgraded armor: 1% for each silver or gold step on the pieces worn that the blow misses outright.
     // Only armor the hunter meets the requirements of counts (server/gearGate.js).
     const armor = usableArmor(target);

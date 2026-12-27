@@ -22,6 +22,7 @@ import { appliedStatVersion } from '../data/statOverrides.js';
 import { Coliseum } from '../systems/coliseum.js';
 import { mountColiseum } from '../ui/coliseum.js';
 import { GroupFinder } from '../systems/groupFinder.js';
+import { gateUp, onceInside } from '../ui/entering.js';
 import { mountFinderOverlay } from '../ui/groupFinder.js';
 import { readPvpPrefs } from '../systems/pvpPrefs.js';
 import { PVP_LEVEL } from '../data/pvpTiers.js';
@@ -939,7 +940,11 @@ export class MmoClient {
     if (msg.type === 'den_copy') {
       // Whose the instance is that they have come into: every party has it to itself (server/denCopies.js).
       const text = denCopyLine(msg);
-      if (text) toast(this.game, text, 4200);
+      // A group of the Group Finder has just been told who is with them.
+      if (!text || (this.finder?.run && !msg.why)) return;
+      // On the way in the instance has its own word first.
+      if (gateUp()) onceInside(() => setTimeout(() => this.game?.world?.realm === 'cave' && toast(this.game, text, 4200), 3400));
+      else toast(this.game, text, 4200);
       return;
     }
     if (msg.type === 'balance') {
