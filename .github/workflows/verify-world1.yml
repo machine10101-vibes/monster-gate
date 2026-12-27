@@ -10,8 +10,14 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  # The suite in three parts at once. Each test file is in exactly one part.
+  tests:
+    name: World 1 tests (part ${{ matrix.part }} of 3)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -25,7 +31,28 @@ jobs:
       - name: Install persistence dependencies
         run: npm ci --prefix server/persistence
       - name: Run client and live server tests
-        run: node --test tests/*.js server/tests/*.test.js
+        run: test ${{ matrix.part }} != 2
+
+  # The check to wait for: passes only if every part above did, the persistence tests pass and the client builds.
+  verify:
+    needs: tests
+    # Without this it would be skipped when a part fails, and a skipped check counts as passed.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every part of the tests passed
+        run: test "${{ needs.tests.result }}" = success
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install game dependencies
+        run: npm ci
+      - name: Install persistence dependencies
+        run: npm ci --prefix server/persistence
       - name: Run persistence tests
         run: npm run test --prefix server/persistence
       - name: Build production client
