@@ -7,6 +7,7 @@ import { LEGEND_SWORDS } from '../data/legendSwords.js';
 import { GRAND_SLASHES } from '../entities/grand/wardrobe.js';
 import { COCK_FEATHER, aimArrow, buildArrowMesh } from './arrowMesh.js';
 import { GREAT_STYLES, greatBody, greatBurst, greatSwing } from './greatBolts.js';
+import { hurledStone } from '../entities/hurledStone.js';
 import { ghostLine, ghostRun, leaveGhost } from '../engine/afterimage.js';
 import { axeBolt, crescentBolt, fireBolt, hammerBolt, iceBolt, orbBolt, rockBolt, shieldBolt, tickBolts, turnBolt, zapBolt } from './boltArt.js';
 
@@ -334,9 +335,9 @@ const STYLES = {
   // The Blackrock Arbalest's quarrel: a streak of iron with a forge-hot head.
   ironbolt: { core: 0xffe8b0, c1: 0xff7a1a, size: 1.2, trail: [0x86888e, 0.42, 0.22], sparks: [0xffe8b0, 0xff7a1a, 0xffffff], rate: 40, coreSize: 0.16 },
   // A One-Eyed Hurler's boulder and the Stone-Seer's seeing-stone; an Ember Caster's fire and the Flamecaller's.
-  hurledrock: { core: 0x7c6e62, c1: 0x5e5248, size: 2.3, trail: [0xc8b08a, 0.34, 0.3], sparks: [0xc8b08a, 0x8c7e70, 0x5e5248], rate: 30, smoke: true, smokeCol: 0x6a5c4c, coreSize: 0.5, rock: 0x7c6e62 },
-  seeingstone: { core: 0x8c7e70, c1: 0xffc83a, size: 2.8, trail: [0xffc83a, 0.5, 0.3], sparks: [0xfff2b0, 0xffc83a, 0x8c7e70], rate: 46, smoke: true, smokeCol: 0x6a5c4c, light: 0xffc83a, coreSize: 0.6, rock: 0x8c7e70 },
-  emberbolt: { core: 0xfff4c8, c1: 0xff6a12, size: 2.3, trail: [0xff6a12, 0.5, 0.3], sparks: [0xffd66a, 0xff6a12, 0xc42a06], rate: 56, smoke: true, smokeCol: 0x1c1618, light: 0xff6a12, coreSize: 0.32, burns: true },
+  hurledrock: { core: 0x7c6e62, c1: 0x5e5248, size: 2.3, trail: [0xc8b08a, 0.34, 0.3], sparks: [0xc8b08a, 0x8c7e70, 0x5e5248], rate: 30, smoke: true, smokeCol: 0x6a5c4c, coreSize: 0.5, boulder: 'boulder' },
+  seeingstone: { core: 0x8c7e70, c1: 0xffc83a, size: 2.8, trail: [0xffc83a, 0.5, 0.3], sparks: [0xfff2b0, 0xffc83a, 0x8c7e70], rate: 46, smoke: true, smokeCol: 0x6a5c4c, light: 0xffc83a, coreSize: 0.6, boulder: 'seer' },
+  emberbolt: { core: 0xfff4c8, c1: 0xff6a12, size: 2.3, trail: [0xff6a12, 0.5, 0.3], sparks: [0xffd66a, 0xff6a12, 0xc42a06], rate: 56, smoke: true, smokeCol: 0x1c1618, light: 0xff6a12, coreSize: 0.32, burns: true, boulder: 'ember' },
   sunbolt: { core: 0xffffff, c1: 0xffd66a, size: 3.0, trail: [0xff8a1e, 0.62, 0.34], sparks: [0xfff4c8, 0xffd66a, 0xff6a12], rate: 70, smoke: true, smokeCol: 0x1c1618, light: 0xffb040, coreSize: 0.44, burns: true },
   // A Hellcaller's burning skull; the Embalmer's gold scarabs; the Sun-Vizier's spear of noon. Then the two that hunters
   // throw from what is forged of Malzagoth and Ankharet.
@@ -431,7 +432,8 @@ export function buildProjectileMesh(o) {
   if (st.body) greatBody(g, st.body);
   if (st.body && !st.coreSize) return g;
   const s = st.coreSize || 0.28;
-  if (st.rock) rockBolt(g, s, st.rock, st.c1 === 0xffc83a ? st.c1 : null);
+  if (st.boulder) hurledStone(g, st.boulder, o);
+  else if (st.rock) rockBolt(g, s, st.rock, st.c1 === 0xffc83a ? st.c1 : null);
   else if (st.shard || st.sparks === ICE) iceBolt(g, s, st.c1);
   else if (st.zap) zapBolt(g, s, st.core, st.c1);
   else if (st.sparks === FIRE || st.burns) fireBolt(g, s, st.core, st.c1);

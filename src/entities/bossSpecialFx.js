@@ -551,7 +551,7 @@ export const SHOWS = {
   },
 
   blackrockking: {
-    color: 0xff7a2a, flare: [0.36, 0.13, 0.02], plate: 6,
+    color: 0xff7a2a, flare: [0.12, 0.04, 0.004], plate: 6,
     tick(c) {
       const { g, m, b } = c;
       const held = m.model.parts.sword;

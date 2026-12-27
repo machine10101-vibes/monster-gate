@@ -1,7 +1,7 @@
 import { hash3 } from '../engine/voxel.js';
 import { GLOW } from './piratePaint.js';
 import { both, carveForm, clamp01, ell, hoop, path, plates, slab, toneAt, vnoise } from './giantForm.js';
-import { carveAt, graspForm, hang, hangSkirt, ragged, rebody } from './giantBody.js';
+import { graspForm, hang, hangSkirt, ragged, rebody } from './giantBody.js';
 
 /**
  * The cinderkin of the Emberdeep, carved on the bodies of src/entities/giantBody.js: plates of basalt that stand proud
@@ -16,7 +16,6 @@ const SLAG = [0x1a1413, 0x2b2220, 0x3f3330, 0x554642, 0x6e5d57, 0x8b7871];
 const IRON = [0x1d1f24, 0x30333a, 0x474b53, 0x636871, 0x868c96];
 const GLASS = [0x0c0812, 0x181020, 0x281c36, 0x40305a, 0x6f5a98];
 const ASH = [0x2a2628, 0x3d383a, 0x534d4f, 0x6b6466, 0x857d7e];
-const SKULL = [0x3a2c28, 0x5c4a42, 0x86725f, 0xae9a80, 0xcfbd9e];
 const WHITE = 0xfff4c8 | GLOW;
 const HOT = 0xffd05a | GLOW;
 const FIRE = 0xff8a1e | GLOW;
@@ -25,8 +24,6 @@ const DEEP = 0x9c1e04 | GLOW;
 const CHAR = 0x0a0709;
 
 const BUILD = {
-  thrall: { W: 11.4, D: 7, belly: 0, arm: 4.3, leg: 4.9, shoulderX: 15.6, legX: 5.8, neck: 3.9, K: 1.45 },
-  caster: { W: 9.4, D: 5.9, belly: 0, arm: 3.4, leg: 4, shoulderX: 13.5, legX: 5, neck: 3.2, K: 1.45 },
   warden: { W: 13.8, D: 8.8, belly: 0.7, arm: 5.5, leg: 6.3, shoulderX: 19, legX: 7.2, neck: 5, K: 1.55 },
   caller: { W: 9.2, D: 5.9, belly: 0, arm: 3.4, leg: 4.1, shoulderX: 13.5, legX: 5, neck: 3, K: 1.55 },
   lord: { W: 14.4, D: 9, belly: 0, arm: 5.8, leg: 6.5, shoulderX: 20, legX: 7.6, neck: 5.2, K: 1.65 },
@@ -100,57 +97,6 @@ function heatOf(B, part, q) {
 }
 
 /* ------------------------------------------------------------ heads ------------------------------------------------------------ */
-
-/** A burnt skull: sockets with coals in them, a split cheek and long teeth with fire behind. */
-const skullForm = () => [
-  ell('skull', [0, 9, -1], [6.3, 6.4, 6.9]),
-  ell('skull', [0, 11.2, -1.4], [5.9, 5.7, 6.4]),
-  ell('jaw', [0, 1.6, 1.7], [4.5, 2.6, 4.7]),
-  path('brow', [[-4.9, 9.2, 3.7], [-2.6, 9.7, 5.5], [0, 8.6, 6], [2.6, 9.7, 5.5], [4.9, 9.2, 3.7]], 1.25, 1.25),
-  ell('snout', [0, 4.9, 4.6], [2.6, 2.4, 2.6]),
-  ...both((k) => [ell('cheek', [k * 4.4, 5.2, 2.9], [2, 1.5, 2.7], { rot: [0, k * 0.4, k * 0.3] }), path('jawbone', [[k * 5, 5.4, -0.6], [k * 4.6, 1.6, 0.2], [k * 2.4, 0.2, 4.6]], 1.35, 1.2)]),
-];
-function skullPaint(q, ramp) {
-  if (q.d > 0) return 0;
-  const { x, y, z } = q;
-  const ax = Math.abs(x);
-  if (z > 1.5) {
-    const eye = Math.hypot((ax - 2.75) * 0.9, y - 7.1 + ax * 0.14);
-    if (eye < 1.75) return eye < 0.75 ? WHITE : eye < 1.2 ? HOT : RED;
-    if (y > 3.9 && y < 6 && ax < 1.3 && ax > 0.24 && z > 4) return CHAR;
-    if (y > 0.9 && y < 3.9 && ax < 4) return y > 2.2 && y < 2.8 ? FIRE : Math.floor((x + 20.4) / 1.18) % 2 ? toneAt(ramp, y > 2.5 ? 0.86 : 0.7) : RED;
-  }
-  // A crack down from the crown.
-  if (z > 0 && y > 9.6 && Math.abs(x - 1.8 - Math.sin(y * 1.3) * 0.7) < 0.34) return DEEP;
-  return toneAt(ramp, 0.5 + q.ny * 0.26 + q.nz * 0.08 - q.crease * 0.34 + (vnoise(x * 0.4, y * 0.4, z * 0.4, 321) - 0.5) * 0.4);
-}
-
-const thrallHead = (K) => carveForm({
-  K, box: [-13, 13, -4, 27, -14, 11], blend: 0.9, shell: 1, core: BASALT[1],
-  shapes: [
-    ...skullForm(),
-    ell('hood', [0, 9.8, -3.4], [7.2, 6.8, 6.4]),
-    // Splinters of its crust stand back from the crown, fire between them.
-    ...[-2, -1, 0, 1, 2].map((i) => shard('spine', [i * 2.6, 13.4 - Math.abs(i) * 1.1, -2.6], [i * 0.17, 0.72, -0.62], 8 - Math.abs(i) * 1.5, 1.7)),
-    tongue(-2, 13, -3, 9, 2.1, -1.4, -4, 1), tongue(2, 13, -3.4, 11, 2.2, 1.2, -5, 2), tongue(0, 11, -6.4, 8, 2.2, 0, -5, 3),
-  ],
-  paint: (q) => {
-    if (q.tag === 'flame') return blaze(q);
-    if (q.tag === 'spine') return q.d > 0 ? 0 : toneAt(BASALT, 0.3 + q.shape.along(q.x, q.y, q.z) * 0.4 + q.ny * 0.2);
-    if (q.tag === 'hood') return rock(q, FINE, BASALT, 0.42);
-    return skullPaint(q, SKULL);
-  },
-});
-
-const casterHead = (K) => carveForm({
-  K, box: [-13, 13, -4, 33, -13, 11], blend: 0.9, shell: 0, core: SKULL[0],
-  shapes: [
-    ...skullForm(),
-    tongue(0, 9, -3, 22, 4.6, 0.6, -3, 1), tongue(-4.6, 8, -2.4, 15, 3.2, -2.4, -2, 2), tongue(4.6, 8, -2.4, 16, 3.3, 2.6, -2.2, 3), tongue(-2.6, 12.4, 0.8, 11, 2.2, -1, -1, 4),
-    tongue(2.8, 12.4, 0.6, 12, 2.2, 1.2, -1.2, 5), tongue(-6, 3, -2, 9, 2, -2.2, -1, 6), tongue(6, 3, -2, 9, 2, 2.2, -1, 7), tongue(0, 4, -6, 14, 3.6, 0, -4, 8),
-  ],
-  paint: (q) => (q.tag === 'flame' ? blaze(q) : skullPaint(q, SKULL)),
-});
 
 /** Skorr's helm: a furnace door for a face, riveted, a chimney standing on the crown of it. */
 const wardenHead = (K) => carveForm({
@@ -268,30 +214,6 @@ const COARSE = plates(5.4, 335, 1.15);
 const BROAD = plates(6.6, 339, 1.2);
 
 /* ------------------------------------------------------------ what they carry ------------------------------------------------------------ */
-
-/** A fist grown into a blade of obsidian (the edge toward +z), chipped along it, with fire still in the fuller. */
-const paintBlade = (K, L) => carveAt(K, [-4, 4, -7, L + 3, -5, 10], (x, y, z) => {
-  const t = clamp01(y / L);
-  if (y < 5) {
-    // The crust of the hand runs up over the root of it.
-    const lump = 3.3 - Math.max(0, y) * 0.34 + (vnoise(x * 0.7, y * 0.7, z * 0.7, 341) - 0.5) * 1.6;
-    if (y > -5 && Math.hypot(x, z - 0.4) < lump) return Math.hypot(x, z - 0.4) < lump - 0.9 || vnoise(x, y, z, 342) > 0.68 ? RED : toneAt(BASALT, 0.3 + vnoise(x * 0.6, y * 0.6, z * 0.6, 343) * 0.5);
-  }
-  if (y < 0 || y > L) return 0;
-  const chip = (hash3(Math.floor(y / 2.3), 0, 0, 344) - 0.4) * 1.7;
-  const edge = 2.4 + 5.2 * Math.sin(Math.min(1, t * 1.2 + 0.08) * Math.PI) ** 0.7 * (1 - t * 0.3) - (t > 0.9 ? (t - 0.9) * 26 : 0) + chip * (t < 0.92 ? 1 : 0);
-  const back = -2.4 + t * 2.4;
-  if (z > edge || z < back) return 0;
-  const f = (z - back) / (edge - back);
-  const thick = 1.9 * (1 - t * 0.45) * (f < 0.3 ? 0.55 + f * 1.5 : 1.25 * (1 - f) + 0.16);
-  const ax = Math.abs(x);
-  if (ax > thick) return 0;
-  if (Math.abs(f - 0.3) < 0.09 && t < 0.8) return ax > thick - 0.85 ? molten(0.8 - t * 0.8) : 0;
-  if (edge - z < 0.9) return GLASS[4];
-  // Flaked faces.
-  const flake = Math.floor(y / 3.1 + z * 0.35);
-  return toneAt(GLASS, 0.2 + hash3(flake, Math.floor(z / 2.4), 0, 345) * 0.62);
-});
 
 /** A ball of fire under a hand: a white heart, bands of fire winding round it, and licks thrown off it. */
 function paintOrb(K, r, sun = false) {
@@ -493,62 +415,6 @@ function kindle(parts, piece, key, head, { at = COARSE, ramp = BASALT, wear = ()
   });
   parts.flames = [];
   return B;
-}
-
-export function thrallExtras(parts, piece) {
-  const B = kindle(parts, piece, 'thrall', thrallHead, {
-    gap: 0.44,
-    extra: (part, k) => {
-      if (part === 'upperArm') return [shard('shard', [k * 2.4, 2, 0], [k * 0.62, 0.78, 0], 10, 2.2), shard('shard', [k * 3, 1, 2.6], [k * 0.72, 0.5, 0.48], 7.4, 1.8), shard('shard', [k * 3, 1, -2.8], [k * 0.6, 0.6, -0.52], 8, 1.9)];
-      if (part === 'foreArm') return [shard('shard', [k * 1.6, -1.6, -2], [k * 0.3, 0.62, -0.72], 6, 1.5), shard('shard', [k * 2, -6, -1.4], [k * 0.5, 0.5, -0.7], 4.6, 1.2)];
-      if (part === 'shin') return [shard('shard', [0, 0.4, 2.6], [0, 0.6, 0.8], 4.4, 1.7)];
-      if (part === 'torso') return both((s) => [shard('shard', [s * 4, 20, -5], [s * 0.36, 0.62, -0.7], 7, 1.7), shard('shard', [s * 3, 12.6, -5.6], [s * 0.26, 0.46, -0.84], 5, 1.4)]);
-      return [];
-    },
-    wear: (part, k, q, b) => {
-      // Its ribs stand out over the furnace in its chest.
-      if (part !== 'torso' || q.nz < 0.25 || q.y < 5.6 || q.y > 19.6 || Math.abs(q.x) > b.W * 0.7 || q.tag === 'shard') return 0;
-      const ax = Math.abs(q.x);
-      if (ax < 1.25) return q.d > 1.1 ? -1 : toneAt(SKULL, 0.42 + (((q.y % 2.4) + 2.4) % 2.4 < 0.5 ? -0.24 : 0.1));
-      const u = (((q.y + ax * 0.46) % 2.9) + 2.9) % 2.9;
-      if (u < 1.35) return q.d > 1.1 * Math.sin((u / 1.35) * Math.PI) ? -1 : toneAt(SKULL, 0.3 + (u > 0.8 ? 0.3 : 0) - ax * 0.02);
-      return q.d > -0.5 ? -1 : molten(0.98 - Math.hypot(q.x, q.y - 13) * 0.075);
-    },
-  });
-  // Rags of cooled crust hang at its hips.
-  hangSkirt(parts, piece, 'rags', { len: 14, flare: 1.8, layers: [{ out: 0, thick: 1.2, hem: ragged(14, 11, 9, 371), folds: 7, deep: 0.4, paint: (p) => (p.hem < 1 ? RED : p.hem < 2 ? DEEP : toneAt(BASALT, 0.34 + p.fold * 0.2 + (hash3(Math.floor(p.a * 7), Math.floor(p.h / 3), 0, 372) - 0.5) * 0.3)) }] });
-  parts.sword.add(piece('blade', () => paintBlade(B.K + 0.2, 30)));
-}
-
-export function casterExtras(parts, piece) {
-  const B = kindle(parts, piece, 'caster', casterHead, {
-    at: FINE,
-    hands: [graspForm(BUILD.caster.arm, -1, 2.9, 3.8)],
-    extra: (part, k) => {
-      if (part === 'upperArm') return [shard('glass', [k * 2, 1.4, 0], [k * 0.7, 0.7, 0], 6.4, 1.5), shard('glass', [k * 1.8, 1, -2], [k * 0.5, 0.7, -0.5], 5, 1.3)];
-      if (part === 'foreArm' && k > 0) return [tongue(0, -13, 0, 8, 2, 1, -1, 1), tongue(-1, -14, 1, 6, 1.6, -1.4, 1, 2)];
-      return [];
-    },
-  });
-  parts.flames.push(parts.head);
-  // A tattered robe, burning at the hem, and a stole of ash with the deep's marks down it.
-  hangSkirt(parts, piece, 'robe', {
-    len: 30, flare: 3.4, open: 0.6, layers: [
-      { out: 0.6, thick: 0.9, hem: (a) => (Math.abs(a) < 0.46 ? 24 - Math.abs(a) * 9 : 0), paint: (p) => (p.hem < 1 ? HOT : Math.abs(p.a) > 0.38 ? ASH[4] : rune(p.a * 8, p.h, 5) ? FIRE : ASH[0]) },
-      { out: -0.7, thick: 1.2, hem: ragged(30, 15, 9, 373), folds: 11, deep: 0.8, paint: (p) => (p.hem < 0.9 ? HOT : p.hem < 1.9 ? FIRE : p.hem < 3 ? DEEP : toneAt(ASH, 0.42 + p.fold * 0.32 - p.t * 0.2)) },
-    ],
-  });
-  // Stones hang in the heat round its shoulders.
-  hang(parts.body, piece, 'halo', () => carveForm({
-    K: B.K, box: [-21, 21, 12, 36, -14, 10], shell: 0.7, blend: 0.6, core: CHAR,
-    shapes: [[-16.6, 27, -3, 2.2], [16.8, 29, -3.6, 1.9], [-11, 33, -7, 1.6], [11.6, 34, -7.4, 1.8], [18.6, 21, -5, 1.4], [-18.6, 20, -5.4, 1.5]].map(([x, y, z, r], i) => ell('stone', [x, y, z], [r, r * 1.35, r], { hard: true, rot: [i, 0, i * 0.7] })),
-    paint: (q) => rock(q, FINE, BASALT, 0.5, { rise: 0.6, gap: 0.3 }),
-  }));
-  // The ball of fire rides under its open left hand, where a gunner holds a pistol: the same arm throws it.
-  parts.gun = hang(parts.handL, piece, 'orb', () => paintOrb(B.K, 2.7), 0, -3.8, 0.5);
-  parts.orb = parts.gun;
-  parts.gun.userData.muzzle = [0, 0, 0];
-  parts.sword.visible = false;
 }
 
 export function wardenExtras(parts, piece) {

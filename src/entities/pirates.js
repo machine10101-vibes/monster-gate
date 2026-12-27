@@ -77,9 +77,6 @@ export const SHOULDERED = { rx: -0.55, rz: 0.22, re: -1.5, rb: -2.25 };
 /** A staff stands upright, held `parts.staff` voxels up its shaft. */
 export const STAFF_PITCH = -1.5;
 
-/** A crossbow is carried level before the body in the left hand. */
-export const LEVELLED = { lx: -0.4, lz: 0.02, le: -1.05 };
-
 /** The pose a model stands in before anything moves it: the codex, the landing page. */
 function standReady(parts) {
   const g = parts.shouldered ? SHOULDERED : GUARD;
@@ -88,10 +85,6 @@ function standReady(parts) {
   parts.elbowR.rotation.x = g.re;
   parts.handR.rotation.x = rb - g.rx - g.re;
   if (parts.staff) parts.sword.position.z = -parts.staff * S;
-  if (parts.levelled) {
-    parts.armL.rotation.set(LEVELLED.lx, 0, -LEVELLED.lz);
-    parts.elbowL.rotation.x = LEVELLED.le;
-  }
 }
 
 /**
@@ -220,7 +213,7 @@ function rig(undead, variant) {
     clothR: cloths[1],
   };
   variant?.extras?.(parts, (key, make) => piece(key + tag, make));
-  if (parts.sword.visible || parts.levelled) standReady(parts);
+  if (parts.sword.visible) standReady(parts);
 
   root.traverse((o) => {
     if (o.isMesh && o.material === templ) o.material = mat;

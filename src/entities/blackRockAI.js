@@ -1,15 +1,13 @@
-import { kneeLift } from './limbJoints.js';
 import { clamp } from '../engine/voxel.js';
 import { BLACK_ROCK_COOLDOWN, BLACK_ROCK_RAGE, BLACK_ROCK_RING, BLACK_ROCK_SCALE, BLACK_ROCK_SKILLS, BLACK_ROCK_STATES, EMBER, blackRockBlastAt, blackRockLines, blackRockSkillHits, inBlackDelve, pickBlackRockSkill } from '../data/blackRock.js';
-import { TAU, angDiff, ease3, stateClock } from './beastMove.js';
+import { TAU, angDiff, stateClock } from './beastMove.js';
 import { monsterEvents } from './monsterDice.js';
-import { buildBlackRock, DWARF } from './darkDwarfModel.js';
-import { S } from '../data/pirates.js';
-import { HIP_Y } from './pirates.js';
-import { K, easeIn, mixPose, poseRig } from './pirateAI.js';
+import { KING_KIND, buildBlackRock, kingTrack } from './blackRock.js';
+import { TORN } from './tornBlock.js';
+import { fallMan, poseMan } from './man.js';
 import { blowTime, worldBlow } from './blow.js';
 import { rigPose } from './bossSpecials.js';
-import { attackClock, howOf, swingPose } from './strokes.js';
+import { attackClock } from './strokes.js';
 import { crater, gust, rupture, scatter, shock, upheaval } from './impactFx.js';
 
 /** The floor of his hall: slag and forge stone, with fire under it. */
@@ -24,7 +22,7 @@ const FORGE = { chips: [0x3a3230, 0x554a44, 0x2a2422], dust: 0x6c625a, hot: EMBE
  * mountain wakes in him: windups are shorter and he can drive the hammer's spike into the floor so three cracks of
  * fire run out across the hall (fissures).
  *
- * He is a dwarf on the swordsman's rig (src/entities/darkDwarfModel.js), posed here with his own strokes. Solo,
+ * His body and the way he swings are in src/entities/blackRock.js. Solo,
  * `think` runs him and hurts the hunter. On World 1 the server runs him and hurts every hunter in the area; the
  * client only shows the windups and the strikes (`blackRockState`).
  */
@@ -394,164 +392,41 @@ export function think(m, dt, { g, P, dist, sees, toP }) {
 
 // ---------------------------------------------------------------------------------------------------- the body
 
-/** How he stands between attacks: the warhammer over his right shoulder, his left fist on his belt, chin down. */
-const STAND = K({ lean: 0.04, rx: -0.55, rz: 0.22, re: -1.5, rb: -2.25, lx: 0.2, lz: 0.42, le: -1.25, hx: 0.06 });
-
-/**
- * Each attack's poses, in the order they are passed through (the joints are named in src/entities/pirateAI.js):
- * [windup, stroke] for most; the boulder has three (tearing it out, overhead, thrown).
- */
-const POSES = {
-  // Both fists on the haft, the head far back over his crown; then down on the floor a stride ahead.
-  hammerfall: [
-    K({ lean: -0.34, rx: -2.85, rz: -0.2, re: -0.7, rb: -2.9, lx: -2.7, lz: -0.3, le: -0.9, ll: 0.25, lr: -0.2, kl: 0.25, crouch: 0.08, hx: -0.25 }),
-    K({ lean: 0.72, rx: -0.95, rz: -0.25, re: -0.2, rb: 0.95, lx: -0.9, lz: -0.3, le: -0.35, ll: 0.5, lr: -0.45, kl: 0.3, kr: 0.5, crouch: 0.3, hx: 0.3 }),
-  ],
-  // Wound round to his right with the hammer held out flat; then all the way across.
-  sweep: [
-    K({ lean: 0.14, twist: 1.2, rx: -1.0, rz: 1.15, re: -0.45, rb: -0.15, rr: -1.45, lx: -0.9, lz: -0.5, le: -1.1, ll: 0.3, lr: -0.3, kl: 0.3, crouch: 0.18 }),
-    K({ lean: 0.34, twist: -1.05, rx: -0.9, rz: 0.1, re: -0.2, rb: 0.3, rr: -1.45, lx: -0.5, lz: 0.9, le: -0.6, ll: -0.2, lr: 0.3, kr: 0.3, crouch: 0.18 }),
-  ],
-  // Head down, left shoulder forward, the hammer trailing; then running flat out.
-  rush: [
-    K({ lean: 0.5, twist: 0.45, rx: 0.5, rz: 0.2, re: -0.5, rb: 1.9, lx: -0.7, lz: -0.2, le: -1.7, ll: 0.6, lr: -0.6, kl: 0.5, kr: 0.9, crouch: 0.3, hx: 0.3 }),
-    K({ lean: 0.78, twist: 0.5, rx: 0.7, rz: 0.25, re: -0.4, rb: 2.1, lx: -0.9, lz: -0.3, le: -1.8, crouch: 0.22, hx: 0.35 }),
-  ],
-  // Down on one knee with his left hand in the floor; the block overhead; the arm thrown forward.
-  boulder: [
-    K({ lean: 0.75, twist: -0.3, rx: -0.4, rz: 0.3, re: -1.4, rb: -2.0, lx: -0.75, lz: 0.1, le: -0.15, ll: 0.7, lr: -0.4, kl: 0.9, kr: 1.3, crouch: 0.42, hx: 0.3 }),
-    K({ lean: -0.3, twist: -0.25, rx: -0.3, rz: 0.3, re: -1.3, rb: -2.0, lx: -2.95, lz: 0.1, le: -0.35, ll: 0.2, lr: -0.25, kl: 0.2, crouch: 0.08, hx: -0.3 }),
-    K({ lean: 0.45, twist: 0.5, rx: 0.1, rz: 0.3, re: -1.2, rb: -1.6, lx: -1.25, lz: 0.15, le: -0.1, ll: 0.5, lr: -0.5, kr: 0.5, crouch: 0.2, hx: 0.15 }),
-  ],
-  // The right boot comes up to his belt and the hammer with it; then down, with all his weight.
-  quake: [
-    K({ lean: -0.18, rx: -2.3, rz: 0.2, re: -1.0, rb: -2.4, lx: -1.3, lz: 0.7, le: -0.9, ll: 0.1, lr: -1.35, kr: 1.7, crouch: 0.02, hx: -0.15 }),
-    K({ lean: 0.4, rx: -0.5, rz: 0.3, re: -0.9, rb: 1.4, lx: -0.4, lz: 0.8, le: -0.8, ll: 0.35, lr: -0.25, kl: 0.4, kr: 0.5, crouch: 0.36, hx: 0.25 }),
-  ],
-  // Both fists high with the spike pointing at the floor; then driven in, down on his haunches.
-  fissures: [
-    K({ lean: -0.3, rx: -2.7, rz: -0.25, re: -0.9, rb: 1.5, lx: -2.6, lz: -0.3, le: -1.0, ll: 0.2, lr: -0.2, crouch: 0.04, hx: -0.3 }),
-    K({ lean: 0.5, rx: -1.0, rz: -0.22, re: -0.9, rb: 1.57, lx: -1.0, lz: -0.3, le: -1.0, ll: 0.5, lr: -0.4, kl: 0.3, kr: 0.3, crouch: 0.42, hx: 0.3 }),
-  ],
-};
-
-/** How each is swung (src/entities/strokes.js). */
-const KIND = { hammerfall: 'slam', sweep: 'sweep', rush: 'rush', quake: 'stomp', fissures: 'slam' };
-
 const safe = (fn) => {
   try {
     fn();
   } catch { /* node tests and the model viewer stub fx */ }
 };
-const lerp = (a, b, k) => a + (b - a) * k;
 
-/** When, through the boulder's windup, the block is out of the floor, and when it leaves his hand. */
-const TORN = 0.34;
-const THROWN = 0.64;
-
-/**
- * The block he throws, in his own frame (x to his left, y up, z ahead; one unit is one of his own, so a distance
- * on the floor is divided by his size). It comes up out of the floor by his left hand, is held overhead, and flies
- * to where the mark lies, landing as the windup ends.
- */
-function placeBoulder(m, p, wind, wk) {
-  const b = p.boulder;
-  if (!b) return;
-  if (wind !== 'boulder') {
-    b.visible = false;
-    return;
-  }
-  const bs = m.baseScale || SCALE;
-  const out = SK.boulder.off / bs;
-  b.visible = true;
-  const ground = [-0.42, -0.2, 0.62];
-  const high = [-0.36, 1.62, 0.1];
-  let at;
-  let size = 2.5;
-  if (wk < TORN) {
-    const k = ease3(wk / TORN);
-    at = [ground[0], lerp(ground[1], 0.2, k), ground[2]];
-    size *= 0.4 + 0.6 * k;
-  } else if (wk < THROWN) {
-    const k = ease3((wk - TORN) / (THROWN - TORN));
-    at = [lerp(ground[0], high[0], k), lerp(0.2, high[1], k), lerp(ground[2], high[2], k)];
-  } else {
-    const k = (wk - THROWN) / (1 - THROWN);
-    at = [lerp(high[0], 0, k), lerp(high[1], 0.3, k) + Math.sin(k * Math.PI) * 1.1, lerp(high[2], out, k)];
-  }
-  b.position.set(at[0], at[1], at[2]);
-  b.scale.setScalar(size);
-  b.rotation.set(wk * 7, wk * 3, wk * 5);
-}
-
-export function animate(m, dt, ctx) {
-  const p = m.model.parts;
-  const st = m.state === 'dead' ? 'idle' : m.state;
-  const { spd, t } = ctx;
-  const bt = stateClock(m, dt);
-  const g = m.game;
+/** The attack he is in, if any: { name, s: seconds from its landing (below zero in the windup), wind, up: how far through the windup }. */
+function attackOf(m, bt) {
+  const st = m.state;
+  const rage = raging(m) ? BLACK_ROCK_RAGE : 1;
   const wind = BLACK_ROCK_STATES.has(st) && st.endsWith('wind') ? st.slice(0, -4) : null;
   const hit = !wind && SK[st] ? st : null;
+  const name = wind || hit || (st === 'recover' && KING_KIND.blows[m.atk] ? m.atk : null);
+  if (!name) return null;
+  // His blow keeps World 1's time (src/entities/strokes.js): the hammer is on the floor as it lands.
+  const [s, windS] = attackClock(worldBlow(m), blowTime(m), { state: wind ? 'wind' : hit ? 'hit' : 'rest', bt, wind: SK[name].wind / rage, strike: SK[name].strike });
+  return { name, s, wind: windS, up: wind ? clamp(bt / (SK[name].wind / rage), 0, 1) : 0, hit };
+}
+
+export function animate(m, dt, { t, hk, lookSm }) {
+  const st = m.state === 'dead' ? 'idle' : m.state;
+  const bt = stateClock(m, dt);
+  const g = m.game;
+  const way = attackOf(m, bt);
+  const wind = way && st.endsWith('wind') ? way.name : null;
+  const hit = way?.hit;
+  const wk = way?.up || 0;
   const enraged = raging(m);
-  const rage = enraged ? BLACK_ROCK_RAGE : 1;
-  const wk = wind ? clamp(bt / (SK[wind].wind / rage), 0, 1) : 0;
-  const sk = hit ? clamp(bt / SK[hit].strike, 0, 1) : 0;
-  if (!wind && !hit && st !== 'recover') m.windAt = null;
+  if (!way) m.windAt = null;
   if (wind) placeMarks(m, wind);
   else if (m.sideMarks) dropMarks(m);
-
-  const stride = (spd || 0) / SCALE;
-  const gait = wind || (hit && hit !== 'rush') ? 0 : hit === 'rush' ? 1 : Math.min(1, stride / 1.3);
-  // A dwarf's legs go round quicker than a man's for the same ground.
-  m.gaitC = (m.gaitC || 0) + dt * (hit === 'rush' ? 15 : 2.6 + stride * 2.6);
-  const c = m.gaitC;
-
-  // His blow keeps World 1's time (src/entities/strokes.js): the hammer is on the floor as it lands.
-  const atk = wind || hit || (st === 'recover' && POSES[m.atk] ? m.atk : null);
-  const [at, windS] = atk ? attackClock(worldBlow(m), blowTime(m), { state: wind ? 'wind' : hit ? 'hit' : 'rest', bt, wind: SK[atk].wind / rage, strike: SK[atk].strike }) : [0, 1];
-  const special = rigPose(m, STAND);
-  let T;
-  if (special) T = special;
-  else if (wind === 'boulder') {
-    const [a, b, d] = POSES.boulder;
-    T = wk < TORN ? mixPose(STAND, a, ease3(Math.min(1, (wk / TORN) * 1.4))) : wk < THROWN ? mixPose(a, b, ease3((wk - TORN) / (THROWN - TORN))) : mixPose(b, d, easeIn((wk - THROWN) / (1 - THROWN)));
-  } else if (hit === 'boulder') T = POSES.boulder[2];
-  else if (atk === 'boulder') T = mixPose(POSES.boulder[2], STAND, ease3(clamp((bt - 0.12) / 0.5, 0, 1)));
-  else if (atk) T = swingPose(STAND, POSES[atk][0], POSES[atk][1], at, windS, howOf(KIND[atk], SK[atk].strike));
-  else T = { ...STAND };
-
-  if (!special && !wind && (!hit || hit === 'rush') && st !== 'recover') {
-    // The walk: short legs under a great weight, rolling from side to side, the hammer riding on his shoulder.
-    const sa = Math.sin(c) * 0.55 * gait;
-    const sb = Math.sin(c + Math.PI) * 0.55 * gait;
-    T = {
-      ...T,
-      lean: T.lean + gait * 0.06 + Math.sin(t * 1.2) * 0.012,
-      twist: T.twist + Math.sin(c) * 0.1 * gait,
-      roll: Math.sin(c) * 0.09 * gait,
-      rx: T.rx + sb * 0.08 + Math.sin(t * 1.2) * 0.01,
-      lx: T.lx - sa * (hit ? 0.1 : 0.3),
-      ll: sa,
-      lr: sb,
-      kl: kneeLift(c) * 0.825 * gait,
-      kr: kneeLift(c + Math.PI) * 0.825 * gait,
-    };
-  }
-  const sp = poseRig(m, T, dt, ctx, { gait, c, idle: st === 'idle', rate: special ? 45 : atk && atk !== 'boulder' ? 14 + 60 * clamp((at + windS) / 0.14, 0, 1) : hit ? 30 : wind ? 13 : 9 });
-  p.hip.rotation.y = 0;
-  // His crouch is a dwarf's: the hips sink only as far as his own legs fold (poseRig sinks them as a man's).
-  p.holder.position.y = -HIP_Y * S * (1 - DWARF.leg) + 0.82 * (1 - Math.cos(sp.crouch * 2.2)) * 0.55 * (1 - DWARF.leg);
-
-  // The left hand lies open along the forearm, and turns palm-up under the block.
-  p.handL.rotation.x += ((wind === 'boulder' && wk > TORN && wk < THROWN ? -1.2 : 0) - p.handL.rotation.x) * Math.min(1, dt * 10);
-  placeBoulder(m, p, wind, wk);
-
-  // The mantle hangs plumb however he leans, and streams back when he runs; his beard swings with his head.
-  const fly = hit === 'rush' ? 0.9 : hit === 'sweep' ? 0.4 * Math.sin(sk * Math.PI) : 0;
-  const capeX = clamp(0.05 - sp.lean * 0.9 + gait * 0.2 + fly + Math.sin(t * 1.5) * 0.02, -0.3, 1.25);
-  p.cape.rotation.x += (capeX - p.cape.rotation.x) * Math.min(1, dt * 7);
-  p.cape.rotation.z = Math.sin(c) * 0.05 * gait + Math.sin(t * 1.1) * 0.01;
-  p.beard.rotation.x = clamp(-sp.lean * 0.55 - (sp.hx || 0) * 0.5 + Math.sin(c * 2) * 0.03 * gait, -0.6, 0.4);
+  // He covers the length of the hall faster than legs like his can: his boots skid.
+  m.model.walk.give = way?.name === 'rush' ? 0.3 : 1;
+  m.throwTo = SK.boulder.off / (m.baseScale || SCALE);
+  poseMan(m, dt, { t, hk, look: lookSm, s: way ? way.s : null, wind: way?.wind, blow: way?.name, track: (stand) => rigPose(m, stand) || (way && kingTrack(stand, way.s, way.wind, way.name)) });
 
   if (g) {
     // Grit jumps off the floor where the hammerfall and the boulder will land; fire shows along the fissures.
@@ -604,57 +479,36 @@ export function animate(m, dt, ctx) {
     }
   }
 
-  // Windups flare like a forge through his iron; once the mountain wakes he smoulders between them.
+  // A windup shows through his iron like a forge through its door; once the mountain wakes he smoulders between them.
   if (m.flash <= 0) {
     if (wind) {
-      const k = 0.1 + wk * 0.12 + Math.sin(t * 30) * 0.04;
-      m.model.mat.emissive.setRGB(k * 1.3, k * 0.45, 0);
-    } else if (enraged) m.model.mat.emissive.setRGB(0.1 + Math.sin(t * 5) * 0.02, 0.03 + Math.sin(t * 5) * 0.008, 0);
+      const k = 0.03 + wk * 0.05 + Math.sin(t * 30) * 0.012;
+      m.model.mat.emissive.setRGB(k * 1.3, k * 0.42, 0);
+    } else if (enraged) m.model.mat.emissive.setRGB(0.026 + Math.sin(t * 5) * 0.008, 0.007 + Math.sin(t * 5) * 0.002, 0);
     else m.model.mat.emissive.setRGB(0, 0, 0);
   }
 
-  const bob = Math.abs(Math.sin(c)) * 0.05 * gait;
-  return { rootY: bob, rootX: hit === 'rush' ? 0.1 : 0 };
+  return { rootY: 0, level: true };
 }
 
-/** He goes down on his knees, the hammer falls from his hand and he pitches forward before his throne. */
+/** He stands his hammer on the floor and sinks behind it onto his knees; the fire goes out of him, the haft slips from his hands, and he falls like a wall. */
 export function dead(m, dt, c) {
   const o = m.obj;
-  const p = m.model.parts;
   const g = m.game;
   const fl = c.fl || m;
-  const k0 = c.ease(clamp(c.u / 0.7, 0, 1));
-  const k1 = c.ease(clamp((c.u - 0.8) / 0.8, 0, 1));
   dropMarks(m);
   o.position.set(m.x, m.y, m.z);
   o.rotation.set(0, m.yaw, 0);
-  p.hip.rotation.y = 0;
-  p.hip.position.y = HIP_Y * S;
-  p.holder.position.y = -HIP_Y * S * (1 - DWARF.leg) - 0.2 * k0 - 0.18 * k1;
-  m.model.root.rotation.x = 1.35 * k1 * k1;
-  m.model.root.position.y = 0.12 * k1;
-  p.body.rotation.set(0.25 * k0 - 0.1 * k1, 0, 0.06 * k0);
-  p.head.rotation.x = 0.5 * k0;
-  p.legL.rotation.x = -0.5 * k0 + 0.4 * k1;
-  p.legR.rotation.x = -0.4 * k0 + 0.4 * k1;
-  p.kneeL.rotation.x = 1.7 * k0 - 1.2 * k1;
-  p.kneeR.rotation.x = 1.6 * k0 - 1.1 * k1;
-  p.armR.rotation.set(-0.3 * k0, 0, 0.5 * k0 + 0.6 * k1);
-  p.armL.rotation.set(-0.2 * k0 - 1.2 * k1, 0, -(0.4 * k0 + 0.5 * k1));
-  p.elbowR.rotation.x = -0.3;
-  p.elbowL.rotation.x = -0.5;
-  p.handR.rotation.x = 1.2 * k0;
-  if (p.boulder) p.boulder.visible = false;
-  p.cape.rotation.x = 0.1 + 0.5 * k1;
+  fallMan(m, dt, c.u, m.deadSide || 1);
   m.model.mat.emissive.setRGB(0, 0, 0);
-  if (!fl.kingKnees && c.u > 0.6) {
+  if (!fl.kingKnees && c.u > KING_KIND.fall.knees - 0.1) {
     fl.kingKnees = true;
     safe(() => {
       g.fx.dust(m.x, m.y, m.z, 8, 2, EMBER.rockHi);
       sfx(g, 60, 0.4, 'square', 0.16, -25);
     });
   }
-  if (!fl.kingFell && c.u > 1.5) {
+  if (!fl.kingFell && c.u > KING_KIND.fall.down) {
     fl.kingFell = true;
     safe(() => {
       const at = bodyPoint(m, 2.2, 0);
