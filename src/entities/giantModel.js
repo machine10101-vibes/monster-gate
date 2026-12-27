@@ -12,7 +12,6 @@ import { rigOf } from './giantRig.js';
  * fighting men do, but nothing of the swordsman is left on it: every piece is a body of its own, carved in
  * src/entities/cyclopsModel.js, cinderModel.js, hellModel.js and tombModel.js.
  *
- * One-Eyed Hurler         leaner, a headband over its brow and a boulder always in its left hand.
  * Brakk, the Herdmaster   a ram's skull for a helm, a mantle of fleeces and an iron-hooked crook cut from an ash.
  * Mogra, the Stone-Seer   grey as rock, her eye ringed in white clay, a staff of standing stone and a seeing-stone.
  * Urgoth, the Cyclops King  twice his giants' size: a crown beaten out of shields, tusks banded in copper, one
@@ -34,7 +33,6 @@ import { rigOf } from './giantRig.js';
  * The Embalmer            wound in his own bandages, a gold mask with a smile painted on it, a censer in his left hand.
  * Horemkhu, the Sun-Vizier  a falcon in white linen, gold wings folded down his back, the sun on his brow and in his hand.
  */
-export const buildCyclopsHurler = rigOf('ch', FOLD.hurlerExtras);
 export const buildHerdmaster = rigOf('hm', FOLD.herdmasterExtras);
 export const buildStoneSeer = rigOf('ss', FOLD.seerExtras);
 export const buildCyclopsKing = rigOf('ck', FOLD.kingExtras);

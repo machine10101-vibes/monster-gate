@@ -75,7 +75,7 @@ const STROKES = {
   // The Bogling bites, shoots out its tongue, throws itself down on its belly, or spits.
   bogling: Array(4).fill(['bitewind', 'bite', 0]),
   gloamhound: [['pouncewind', 'pounce', 0.28], ['bitewind', 'bite', 0.1], ['lashwind', 'lash', 0.1]], sickleraptor: [['pouncewind', 'pounce', 0.2], ['pouncewind', 'pounce', 0.2], ['pouncewind', 'pounce', 0.2]], // both feet, one foot, its jaws
-  darkelfblade: [S, L, O], shadowguard: [O, S], darkdwarfaxe: [S, O, L], darkdwarfbolt: [P, P], slagmaster: [O, S], cyclopsbrute: [S, O], herdmaster: [O, S], cinderthrall: [S, O], furnacewarden: [O, S], hellbrute: [S, O], chainwarden: [O, S], tombjackal: [S, L, O],
+  darkelfblade: [S, L, O], shadowguard: [O, S], darkdwarfaxe: [S, O, L], darkdwarfbolt: [P, P], slagmaster: [O, S], cyclopsbrute: [S, O], cyclopshurler: [P, P], herdmaster: [O, S], cinderthrall: [S, O], furnacewarden: [O, S], hellbrute: [S, O], chainwarden: [O, S], tombjackal: [S, L, O],
   courtthrall: [S, O], gravehusk: [S, O], hiveguard: [S, L, O],
   ...GRAND,
 };
@@ -162,7 +162,7 @@ export function serverAnimState(type, state, stroke = 0) {
   // chop overhead, and the Hurler, the Stone-Seer, the Ember Caster and the Flamecaller mark a line and throw down
   // it. The bosses' own attack states come from the server; a plain windup/attack plays the first of them.
   if (type === 'cyclopsbrute' || type === 'cinderthrall') return s === 'windup' ? 'windS' : s === 'attack' ? 'strikeS' : s;
-  if (type === 'cyclopshurler' || type === 'stoneseer' || type === 'embercaster' || type === 'flamecaller') return s === 'windup' ? 'windP' : s === 'attack' ? 'strikeP' : s;
+  if (type === 'stoneseer' || type === 'embercaster' || type === 'flamecaller') return s === 'windup' ? 'windP' : s === 'attack' ? 'strikeP' : s;
   if (type === 'herdmaster' || type === 'furnacewarden') return s === 'windup' ? 'windO' : s === 'attack' ? 'strikeO' : s;
   if (type === 'cyclopsking') return s === 'windup' ? 'clubfallwind' : s === 'attack' ? 'clubfall' : s;
   if (type === 'magmalord') return s === 'windup' ? 'maulfallwind' : s === 'attack' ? 'maulfall' : s;

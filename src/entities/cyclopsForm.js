@@ -194,8 +194,8 @@ export const shaggy = (s, amp = 0.9, seed = 4) => worked(s, (x, y, z) => amp * (
 /** A limb wound round with a strip of hide, `pitch` from one turn to the next: how far proud of it a point's turn stands, 0 to 1. */
 export const turns = (q, pitch = 1.9) => { const v = q.y / pitch + around(q) / (2 * PI); return v - floor(v); };
 export const woundOn = (tag, s, y0, y1, th = 0.55, pitch = 1.9) => ({ tag, hard: true, d: (x, y, z) => { const v = y / pitch + atan2(x, z) / (2 * PI); return max(s.d(x, y, z) - th * (0.5 + 0.5 * (v - floor(v))), y0 - y, y - y1); } });
-/** A belt round him at `y`, `h` high either way; the way round him, by lengths of itself. */
-export const belt = (y = 0.4, h = 1.3, out = 0.6) => ({ tag: 'belt', hard: true, d: (x, yy, z) => max(abs(TRUNK.d(x, max(-1.8, yy), z) - out) - 0.6, abs(yy - y) - h) });
+/** A belt round him at `y`, `h` high either way, `out` from his `trunk`; the way round him, by lengths of itself. */
+export const belt = (y = 0.4, h = 1.3, out = 0.6, trunk = TRUNK) => ({ tag: 'belt', hard: true, d: (x, yy, z) => max(abs(trunk.d(x, max(-1.8, yy), z) - out) - 0.6, abs(yy - y) - h) });
 export const way = (q) => around(q) * 8;
 /** A skull no bigger than his fist, looking out along +z: a hunter's. */
 export const skullAt = ([cx, cy, cz], r) => { const e = ell('skull', [cx, cy, cz], [r, r * 1.02, r * 1.1], { hard: true }); const j = slab('skull', [cx, cy - r * 0.95, cz + r * 0.3], [r * 0.6, r * 0.42, r * 0.62], 0.3); return { ...e, d: (x, y, z) => min(e.d(x, y, z), j.d(x, y, z)), at: [cx, cy, cz, r] }; };

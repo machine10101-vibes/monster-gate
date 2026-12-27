@@ -53,6 +53,18 @@ after pictures sent to the owner. They go live once all ten are done.
 - Shared, for the other four cyclopes: `cyclopsForm.js` (hide, skull, eye, lid, jaw, limbs, belts, furs) and `cyclopsRig.js` (their rig, how the eye looks about). The dwarfs' joiner takes the size of its unit. The old Brute is out of `cyclopsModel.js` and `giantModel.js`.
 - Tests: new `cyclops-model` (6: his body, the eye, both blows, the floor and the leaves, hurt and death), for the other four as well as they come; `weapon-grips` watches his habits; he is in `monster-steps`, `monster-same-view` and the no-dice list of `den-monsters`.
 
+## 75. One-Eyed Hurler (`src/entities/cyclopsHurlerForm.js`, `cyclopsHurler.js`)
+
+- Body: about 56900 triangles (budget 58000). Leaner and paler than the Brute, bent into the straps of a creel woven of withies with four boulders in it, the two on top loose. His throwing arm is half as thick again as the other, bound to the elbow, with a red whorl on the shoulder; a red hand is printed on his chest;
+  a red headband with a flint in it, hair in ropes with bone beads, a red loincloth with a border of teeth, stone rings. The next stone is always in his right hand (the old one had none to be seen).
+- Movement: two throws. Over his head: the stone right back behind him, his left hand out at whoever it is for, his front foot off the ground, and all of him goes after it. Or flat, from low behind his knee, with his whole back. The stone leaves his hand as it is let go; then he feels over his shoulder into the creel and has the next
+  round before him 1.2 seconds after the throw, whatever World 1 has him do meanwhile. The creel knocks against his back and the loose stones jump as he treads.
+- The stone in the air is the one that was in his hand, as big as it was there (`hurledStone.js`), for every player.
+- Alone: he tosses the stone in his palm and catches it, twice; turns it about before his eye; shades the eye and looks along the horizon; hitches the creel higher.
+- Struck, he claps his free hand over the eye. Dead, he goes down on his face; the stone rolls out of his hand and the two loose ones out over his head.
+- Damage, timing and reach are as they were. New codex text (`src/data/catalog.js`). The old Hurler is out of `cyclopsModel.js` and `giantModel.js`.
+- Tests: `cyclops-model` 10 (4 new: both throws and the stone that flies, the next one out of the creel, the toss, hurt and death); he is in `monster-steps`, `monster-same-view` and the no-dice list of `den-monsters`.
+
 ## Failures and retries
 
 - 2026-12-27 06:24, 71, iteration 1, measured. In the fall his hip went 0.09 m into the floor, and his habits showed at the wrong times. Root causes: laid down as thin as a man; the habits' timing was written in seconds where the kit counts from 0 to 1, and a habit
@@ -80,6 +92,15 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-27, 74, iteration 3, his films: in guard the club stood across his face. Retry: carried lower and further out. Outcome: his face is clear, the club still up and forward.
 - 2026-12-27 08:31 to 08:39, 74, iteration 4, tests: "0 leaves"; "on his back: 0.84,0.53,-0.04"; "it lies at 0.123 m"; "cyclopsbrute stands -0.022 from the ground". Root causes: what falls off a monster goes by World 1's clock, which the test did not run with its frames; the test measured his head, which lolls;
   his legs were joined half a unit too low, and he lay a hand's breadth too high. Retry: the test drives the clock and measures his belly; the legs are joined higher and he lies lower. Outcome: all pass.
+- 2026-12-27, before 08:49, 75, iteration 1, first carving: "Cannot read properties of undefined (reading 'length')" in `toneAt`. Root cause: `ell()` keeps only the options it knows, so the number of each stone was lost. Retry: the number is added to the finished shape. Outcome: carved.
+- 2026-12-27, before 08:49, the picture tool: "page.goto: net::ERR_UNSAFE_PORT at http://127.0.0.1:6566/". Root cause: it takes a port at random from 4900 to 8899, and Chromium refuses a few of those. Retry: from 7000 up (`agent-logs/monster-visuals/studio.mjs`). Outcome: no more refused.
+- 2026-12-27 08:49 to 08:55, 75, iteration 2, measured. The first poses for the throws, solved one at a time, had the stone behind him at the moment it was let go ("SPAWN 0.57 3.48 -1.65"). Root causes: the trace gave him a shorter windup than he has (0.62 for 0.8 seconds), and the stroke ran to its end before the stone left. Retry: his own windup, a slower
+  stroke whose middle is the letting go, both throws searched over the whole swing. Outcome: the stone leaves 2 m before him, over his head or at his shoulder.
+- 2026-12-27 08:55, 75, his films: none were made ("cannot access 'fa/cyclopshurler-blow0'"). Root cause: the list was given with spaces where the script wants commas. Retry: commas. Outcome: all films.
+- 2026-12-27 08:56, 75, iteration 3, films: the creel vanished as he died and the stone stayed by his hand. Root cause: the shared fall passes no side, so the creel's angle was not a number. Retry: the side read from the monster itself, the stone thrown further out. Outcome: the creel stays on his back, the stones roll.
+- 2026-12-27 08:58, 75, iteration 4, his tests: "58164 triangles", "hurt, -0.39" (the lid), "0.987 m from it" (his hand from the eye). Root causes: the creel carved too finely; the eye was not told that he was struck; the pose solved for a guess at where the eye is. Retry: a coarser creel, the eye told, the hand aimed at the eye itself. Outcome: 8 of 10.
+- 2026-12-27, before 09:06, 75, iteration 5: "stands 3.83 m tall", "a stone on the floor: 0.232", then the creel "1.463 to 2.675". Root causes: the first and last were guesses in the test (his back is 1.4 m up as he lies); the stones rested on the corners of their boxes instead of on themselves. Retry: the stones measured by their own shape, the two limits set from him.
+  Outcome: 10/10.
 
 ## Checks
 
@@ -88,6 +109,7 @@ after pictures sent to the owner. They go live once all ten are done.
 - 72, 2026-12-27 07:41: groups 313/313, 240/240 after the third retry (239 before it), 75/75, 199/199; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Blackrock Delve, standing and winding up, with no console errors but the two refused outside requests.
 - 73, 2026-12-27 08:11: groups 209 (one failing, the hold above), 61/61, 104/104, 665/665 (every test that builds a monster or reads the catalogue, but those that draw one in a browser); after the last changes, 08:18: 219/219 and 127/127 (his own, every monster's walk, the Delve, the grips, the specials, the same view); `npm run build` passes; seen beside an orc, in the codex and the portrait, and in his throne room, standing, charging and tearing up the block, with no console errors but the two refused outside requests.
 - 74, 2026-12-27 08:38: groups 218 (one failing, above), 61/61, 105 (one failing, above), 665/665; after the retry: 6/6 (his own), his walk 3/3, 84/84 (den monsters and dens), 48/48 (grips, same view); `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Titan's Fold, idle and coming on, with no console errors but the two refused outside requests.
+- 75, 2026-12-27, before 09:06: groups 225 (one failing, a guess in his own test, above), 61/61, 106/106, 665/665; after the retry his own 10/10; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Titan's Fold, idle and winding up to throw, with no console errors but the two refused outside requests.
 
 ## Release
 

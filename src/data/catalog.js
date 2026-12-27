@@ -1001,7 +1001,7 @@ export const MONSTERS = [
   },
   {
     id: 'cyclopshurler', name: 'One-Eyed Hurler', level: 84, temper: 'Patient', style: 'Ranged', habitat: "The back of each cave of the Titan's Fold",
-    desc: 'A leaner cyclops with a sling-bag of boulders over one shoulder and a rock always in its hand. Hurlers stand behind the Brutes and will not close: one eye judges a throw very well, so they mark a line down the floor, take their time, and put a boulder along it. A step off the line and it goes past.',
+    desc: 'A leaner cyclops, pale as the dunes, bent under a creel of boulders with the next one already in his right hand. That arm is half as thick again as the other, bound to the elbow and painted with a red whorl; the red hand on his chest is his own. He stands behind the Brutes and will not close: one eye judges a throw very well, so he marks a line down the floor, winds himself up, and puts the stone along it over his head or flat from behind his knee. A step off the line and it goes past, and he has to feel over his shoulder for another. Left alone he tosses it and catches it, or turns it about before his eye to see how it will fly.',
   },
   {
     id: 'herdmaster', name: 'Brakk, the Herdmaster', level: 125, temper: 'Furious', style: 'Melee', habitat: "The Larder, the second cave of the Titan's Fold",

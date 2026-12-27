@@ -28,7 +28,8 @@ const opts = { SIZE: +(env.SIZE || 700), CELL: +(env.CELL || 300), COLS: +(env.C
 mkdirSync(OUT, { recursive: true });
 const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
 const { createServer } = await import(`${ROOT}node_modules/vite/dist/node/index.js`);
-const port = +(env.PORT || 4900 + Math.floor(Math.random() * 4000));
+// (From 7000 up: Chromium refuses a few below that, 5060, 6000, 6566 and 6665 to 6697 among them.)
+const port = +(env.PORT || 7000 + Math.floor(Math.random() * 2900));
 const vite = await createServer({ root: ROOT, configFile: `${ROOT}vite.config.js`, logLevel: 'error', cacheDir: `${env.TMPDIR || '/tmp'}/mg-studio-${port}`, server: { host: '127.0.0.1', port, strictPort: true, hmr: false, watch: null } });
 await vite.listen();
 const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });

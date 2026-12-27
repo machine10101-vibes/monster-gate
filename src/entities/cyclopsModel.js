@@ -24,13 +24,11 @@ const RUSSET = [0x3c1c0e, 0x5e2f16, 0x7e4420, 0xa05e30];
 const GREY = [0x5d574f, 0x817a70, 0xa59d91, 0xc7bfb2, 0xe2dccf];
 const ROBE = [0x26221f, 0x37322e, 0x4a443e, 0x605850, 0x786f65];
 const CLAY = 0xeee6d2;
-const RUST = 0x9c3a22;
 const EYE = 0xffc83a;
 const EYE_HI = 0xfff2b0;
 const EYE_DEEP = 0xd8741a;
 
 const SKIN = {
-  hurler: [0x50402c, 0x6c573c, 0x886f4d, 0xa28660, 0xba9e76, 0xd0b68d],
   herd: [0x552d1d, 0x75422b, 0x94583a, 0xae704b, 0xc48860, 0xd8a179],
   seer: [0x45443f, 0x5f5e59, 0x7a7872, 0x94918b, 0xaeaaa3, 0xc8c4bb],
   king: [0x492f1f, 0x66452e, 0x845d3d, 0x9f754e, 0xb78e64, 0xcda87d],
@@ -38,7 +36,6 @@ const SKIN = {
 
 /** `K` is how finely each is carved: the larger it stands, the finer, so a voxel is about as big on all of them. */
 const BUILD = {
-  hurler: { W: 11.6, D: 7.2, belly: 0.2, arm: 4.4, leg: 5.2, shoulderX: 16, legX: 6.2, neck: 4.4, K: 1.45 },
   herd: { W: 13.4, D: 8.6, belly: 0.8, arm: 5.2, leg: 6.1, shoulderX: 18.2, legX: 7, neck: 5.2, K: 1.6 },
   seer: { W: 11.2, D: 7, belly: 0, arm: 4, leg: 5, shoulderX: 15.6, legX: 6, neck: 4.1, K: 1.6 },
   king: { W: 14.4, D: 9.4, belly: 1.1, arm: 5.8, leg: 6.8, shoulderX: 19.5, legX: 7.6, neck: 5.8, K: 1.75 },
@@ -479,60 +476,6 @@ function dress(parts, piece, key, { head, headK = 0.25, worn, skinOpts = {}, ...
   });
   parts.eyes = parts.head;
   return B;
-}
-
-export function hurlerExtras(parts, piece) {
-  const B = dress(parts, piece, 'hurler', {
-    hands: [graspForm(BUILD.hurler.arm, -1, 3.2, 2.6)],
-    skinOpts: { scars: [[2, 20, 7, 15]] },
-    head: {
-      tusks: 2.4,
-      box: [-13, 13, -9, 19, -13, 12],
-      form: [
-        path('hair', [[-4.6, 11, -5], [-6, 5, -7.4], [-5.4, -3, -7.6]], 2.4, 0.9),
-        path('hair', [[0, 12, -6.6], [0, 5, -8.8], [0, -5, -8.8]], 3, 1),
-        path('hair', [[4.6, 11, -5], [6, 5, -7.4], [5.4, -3, -7.6]], 2.4, 0.9),
-        path('tail', [[2, 13.2, -7.4], [3.4, 10, -10], [3, 5.6, -10.6]], 0.8, 0.5, { hard: true }),
-      ],
-      wear: (q) => {
-        if (q.tag === 'hair') return q.d > 0 ? -1 : strands(HAIR, q.x + q.z * 0.4, q.y);
-        if (q.tag === 'tail') return q.d > 0 ? -1 : RUST;
-        // The headband: a strip of red cloth with a flint let into it.
-        if (q.tag !== 'eye' && q.y > 12.6 && q.y < 15) {
-          if (q.d > 0.85) return 0;
-          if (q.z > 4 && Math.hypot(q.x, q.y - 13.8) < 1) return ROCK[4];
-          return Math.min(q.y - 12.6, 15 - q.y) < 0.4 ? 0x5e1f14 : (hash3(Math.floor(Math.atan2(q.x, q.z) * 5), Math.floor(q.y), 0, 34) > 0.5 ? RUST : 0x84301c);
-        }
-        return 0;
-      },
-      // Two fingers of ash drawn down under the eye.
-      mark: (q) => q.z > 2 && q.y < 5.6 && q.y > 1.8 && Math.abs(Math.abs(q.x) - 3.9) < 1.1 && Math.abs(Math.abs(q.x) - 3.9) > 0.3 && q.tag !== 'nose' ? 0x3a322a : 0,
-    },
-    worn: (part, k, q) => {
-      if (part === 'torso') {
-        const b = belt(q, 1.2, 5, 1.1);
-        if (b) return b;
-        const off = q.y - (15.5 - q.x * 0.92);
-        const s = strap(q, off * 0.74, 1.9, q.x * 1.4, 1.1, HIDE, BONE);
-        if (s && q.y > 5) return s;
-      }
-      // The throwing arm is bound to the shoulder.
-      if (part === 'foreArm' && q.tag !== 'finger' && q.tag !== 'thumb') return wound(q, k < 0 ? -10.6 : -9.6, -1.6, k < 0 ? ROBE : HIDE);
-      if (part === 'upperArm' && k < 0) return wound(q, -12, -5, ROBE);
-      return part === 'shin' ? wound(q, -17.8, -3.6, HIDE, 2.3) : 0;
-    },
-  });
-  hangSkirt(parts, piece, 'kilt', {
-    len: 18, flare: 2.2, layers: [
-      { out: 0.6, thick: 1, hem: (a) => (Math.abs(a) < 0.62 ? 17 - Math.abs(a) * 6 : 5), folds: 0, paint: (p) => (p.hem < 1 || Math.abs(Math.abs(p.a) - 0.5) < 0.05 ? 0x5e1f14 : toneAt([0x5e1f14, 0x84301c, RUST, 0xb04c30], 0.5 + (hash3(Math.floor(p.a * 8), Math.floor(p.h / 3), 0, 95) - 0.5) * 0.5)) },
-      { out: -0.6, thick: 1.2, hem: ragged(17, 13, 5, 96), folds: 9, deep: 0.5, paint: paintKilt(HIDE, 97) },
-    ],
-  });
-  // A netted bag of boulders at the left hip, and the next one always in the left hand: the same arm throws it.
-  parts.bag = hang(parts.body, piece, 'bag', () => paintRock(B.K, 4.6, { net: true, seed: 95 }), 11.5, 0.5, -1.5);
-  parts.gun = hang(parts.handL, piece, 'rock', () => paintRock(B.K, 3.2), 0, -2.6, 0.5);
-  parts.gun.userData.muzzle = [0, 0, 0];
-  parts.sword.visible = false;
 }
 
 /** The horns of a ram, curled down past the jaw and forward again. */

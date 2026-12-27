@@ -54,6 +54,7 @@ const WALKERS = [
   ['darkdwarfbolt', 0.95, 3.0, 0.1, ['wander']],
   ['slagmaster', 0.95, 3.1, 0.1, ['wander']],
   ['cyclopsbrute', 1, 3.3, 0.1, ['wander']],
+  ['cyclopshurler', 1, 3.0, 0.1, ['wander']],
   ['blackrockking', 1, 3, 0.15, ['wander', 'hammerfall', 'sweep', 'rush', 'quake']],
   ['holythroneguard', 1, 3.3, 0.1, ['wander']],
   ['holylightbearer', 1, 3.0, 0.1, ['wander']],
