@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { craftSkillOf, madeAtForge } from '../src/data/bowyer.js';
-import { GEAR, SETS, forgeable, gearById, monsterBars, setById } from '../src/data/catalog.js';
+import { GEAR, HIDE_CRAFTED, SETS, forgeable, gearById, monsterBars, setById } from '../src/data/catalog.js';
 import { TANNER, isLeatherwork } from '../src/data/leather.js';
 import { STALKERS, STALKER_PIECES, STALKER_SET_IDS, stalkerBySet } from '../src/data/rogueSets.js';
 import { WEAVER, isLoomwork, isMonsterCloth } from '../src/data/weaving.js';
@@ -9,6 +10,7 @@ import { PAINTER_SETS, painterFor } from '../src/entities/armorSets.js';
 import { slimSculpt } from '../src/entities/armorStalker.js';
 import { buildTrophies, isRegalia } from '../src/entities/weaponModels.js';
 import { Progress } from '../src/systems/progress.js';
+import { bySet, firstSets, setLine } from '../src/ui/craftSets.js';
 
 const SLOTS = ['helm', 'chest', 'arms', 'legs', 'boots'];
 const names = (recipe) => Object.keys(recipe || {});
@@ -24,6 +26,7 @@ test('a monster\'s metal set is forged, its leather set is made at the leather t
     const want = { metal: 'smithing', leather: 'leatherworking', cloth: 'weaving' }[set.tier];
     if (!want) continue;
     for (const g of made(set)) {
+      if (set.tier === 'metal' && HIDE_CRAFTED.includes(g.id)) continue;
       assert.equal(craftSkillOf(g), want, `${g.id} of the ${set.tier} set ${set.id}`);
       assert.equal(madeAtForge(g), want === 'smithing', g.id);
       seen[want]++;
@@ -44,7 +47,7 @@ test('each craft has its own stuff in the recipe: bars at the forge, leather and
       assert.ok(!has(r, '_bar') && !has(r, '_plate') && !has(r, '_leather'), `${g.id} takes no bars, plates or leather`);
       assert.ok(isMonsterCloth(g) && isLoomwork(g) && !isLeatherwork(g), g.id);
       assert.equal(monsterBars(g), null, g.id);
-    } else if (set.tier === 'metal') {
+    } else if (set.tier === 'metal' && !HIDE_CRAFTED.includes(g.id)) {
       assert.ok(!has(r, '_leather') && !has(r, '_plate') && !has(r, '_cloth'), `${g.id} takes no leather, plates or cloth`);
     }
     assert.ok(names(r).some((k) => !/_(bar|plate|leather|cloth)$/.test(k)), `${g.id} still takes the monster's parts`);
@@ -140,4 +143,43 @@ test('a Stalker set is drawn as its monster\'s own set cut close: a painter for 
   }
   const [chest] = buildTrophies('brassbullset', 'chest');
   assert.equal(slimSculpt(chest.r, 'nowhere'), chest.r, 'a piece for a joint it does not know is left alone');
+});
+
+test('what is cut from hide is made at the leather table: the hide capes and the Herdking Hide, its stone shield aside', () => {
+  const capes = GEAR.filter((g) => g.slot === 'cape' && forgeable(g) && ![WEAVER, TANNER].includes(g.monster));
+  assert.deepEqual(capes.map((g) => g.id).sort(), ['budgecape', 'duskcape', 'tidecape', 'volcanumcape', 'wolfcape', 'yeticape']);
+  const herdking = GEAR.filter((g) => g.set === 'cyclopsset' && SLOTS.includes(g.slot));
+  assert.equal(herdking.length, 5);
+  for (const g of [...capes, ...herdking]) {
+    assert.equal(craftSkillOf(g), 'leatherworking', g.id);
+    assert.ok(has(g.recipe, '_leather') && has(g.recipe, '_plate') && !has(g.recipe, '_bar'), `${g.id} ${names(g.recipe)}`);
+    assert.ok(g.forgeXp > 0 && monsterBars(g) === null, g.id);
+  }
+  assert.equal(craftSkillOf(gearById('cycshield')), 'smithing');
+  assert.equal(gearById('wolfcape').reqSmith, 24, 'at the level it always had');
+});
+
+test('the leather and tailor menus list whole sets: what can be made first, then what is in reach, then what is to come', () => {
+  const list = GEAR.filter(isLeatherwork);
+  const p = new Progress();
+  p.loadRaw({});
+  const cls = (g) => (p.crafted(g.id) ? 'done' : p.craftLock(g) ? (p.smithKnown(g) ? '' : 'locked') : 'ready');
+  const sets = bySet(list, cls);
+  assert.equal(sets.reduce((n, s) => n + s.pieces.length, 0), list.length, 'a new hunter is shown every piece');
+  const tiger = sets.find((s) => s.key === 'tigerleather');
+  assert.deepEqual(tiger.pieces.map((g) => g.slot), SLOTS);
+  assert.match(setLine(tiger, 'Leatherworking'), /^\S.* · Leatherworking \d+ to \d+$/);
+  assert.equal(sets.find((s) => s.key === 'hidecapes').pieces.length, 6);
+  const locked = sets.filter((s) => s.rank === 2).map((s) => s.lo);
+  assert.deepEqual(locked, [...locked].sort((a, b) => a - b), 'the nearest level first');
+  const { shown, left } = firstSets(sets, 48);
+  const n = shown.reduce((m, s) => m + s.pieces.length, 0);
+  assert.ok(n >= 48 && n < 60 && left === list.length - n, 'a page is whole sets');
+  // Made sets go last and ready ones first.
+  const order = bySet(list, (g) => (g.set === 'tigerleather' ? 'done' : g.id === 'hellleatherhelm' ? 'ready' : 'locked')).map((s) => s.key);
+  assert.equal(order.at(-1), 'tigerleather');
+  assert.equal(order[0], 'hellleather');
+  // Both menus open on everything, so a set above the hunter's level is there, locked, and not hidden.
+  const src = (f) => readFileSync(new URL(`../src/ui/${f}.js`, import.meta.url), 'utf8');
+  for (const f of ['leatherworking', 'weaving']) assert.match(src(f), /kind: 'all', show: 'all', pick: null/, f);
 });

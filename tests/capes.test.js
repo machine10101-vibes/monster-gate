@@ -10,7 +10,7 @@ import { gearAppearance } from '../server/content.js';
 
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-test('capes are a slot of their own, forged from monster hides', () => {
+test('capes are a slot of their own, made from monster hides', () => {
   assert.ok(ARMOR_SLOTS.includes('cape'));
   assert.equal(SLOT_LABEL.cape, 'Cape');
   assert.ok(CAPE_GEAR.length >= 6);
@@ -19,7 +19,7 @@ test('capes are a slot of their own, forged from monster hides', () => {
     const g = gearById(c.id);
     assert.equal(g.slot, 'cape');
     assert.ok(CAPE_LOOK[c.id], `${c.id} has a look`);
-    assert.ok(forged.has(c.id), `${c.id} is forged at the monster forge`);
+    assert.ok(forged.has(c.id), `${c.id} is made from monster parts`);
     const model = buildCapeModel(c.id);
     assert.ok(model && model.M, `${c.id} has a model`);
   }
