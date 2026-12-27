@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lamp } from '../engine/lamps.js';
 import { toonMaterial } from '../engine/materials.js';
 import { withSkins } from '../engine/skins.js';
 import { buildWaygate } from './models.js';
@@ -123,7 +124,7 @@ function buildPortalSite(world, spec) {
     ring.renderOrder = 4;
     group.add(ring);
   });
-  const light = new THREE.PointLight(0xd6f3ff, 2.2, 11, 1.5);
+  const light = lamp(0xd6f3ff, 2.2, 11, 1.5);
   light.position.set(0, 1.7, 0.3);
   group.add(light);
   world.group.add(group);

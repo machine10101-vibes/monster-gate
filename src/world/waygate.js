@@ -1,5 +1,6 @@
 import { markGateDressing } from './gateClearing.js';
 import * as THREE from 'three';
+import { lamp } from '../engine/lamps.js';
 import { toonMaterial } from '../engine/materials.js';
 import { withSkins } from '../engine/skins.js';
 import { buildWaygate } from './models.js';
@@ -120,7 +121,7 @@ export function placeWaygate(world) {
     rings.push(ring);
   }
 
-  const light = new THREE.PointLight(0x8ef6ff, 2.4, 11, 1.5);
+  const light = lamp(0x8ef6ff, 2.4, 11, 1.5);
   light.position.set(0, 1.7, 0.3);
   group.add(light);
 

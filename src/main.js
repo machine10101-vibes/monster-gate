@@ -22,6 +22,9 @@ import * as THREE from 'three';
 import { World, DETAIL_RADIUS } from './world/world.js';
 import { SHADE_LAYER } from './world/copyCull.js';
 import { OPEN_GROUND_LOW, reachOf } from './engine/shadowReach.js';
+import { Lamps } from './engine/lamps.js';
+import { keep, prepare, watchShaders } from './engine/shaderWatch.js';
+import { Rehearsal } from './engine/rehearsal.js';
 import { Sky } from './world/sky.js';
 import { Snowfall } from './world/snowfall.js';
 import { Ashfall } from './world/ashfall.js';
@@ -640,33 +643,13 @@ class Game {
       this.renderer = r;
       r.debug.checkShaderErrors = true;
       const gl = r.getContext();
-      const shaderErrors = [];
-      const shaderStatus = [];
-      this.shaderErrors = shaderErrors;
+      const watch = watchShaders(gl);
       if (typeof window !== 'undefined') {
-        window.__mgShaderErrors = shaderErrors;
-        window.__mgShaderStatus = shaderStatus;
+        Object.defineProperty(window, '__mgShaderErrors', { configurable: true, get: () => watch.errors });
+        Object.defineProperty(window, '__mgShaderStatus', { configurable: true, get: () => watch.status });
       }
-      try {
-        if (gl && typeof gl.compileShader === 'function') {
-          const compile = gl.compileShader.bind(gl);
-          gl.compileShader = (shader) => {
-            compile(shader);
-            const ok = !!gl.getShaderParameter(shader, gl.COMPILE_STATUS);
-            shaderStatus.push({ kind: 'compile', ok });
-            if (!ok) shaderErrors.push({ kind: 'compile', log: gl.getShaderInfoLog(shader) });
-          };
-          const link = gl.linkProgram.bind(gl);
-          gl.linkProgram = (program) => {
-            link(program);
-            const ok = !!gl.getProgramParameter(program, gl.LINK_STATUS);
-            shaderStatus.push({ kind: 'link', ok });
-            if (!ok) shaderErrors.push({ kind: 'link', log: gl.getProgramInfoLog(program) });
-          };
-        }
-      } catch { /* some GL implementations freeze the context methods */ }
       r.debug.onShaderError = (ctx, program, vs, fs) => {
-        shaderErrors.push({
+        watch.report({
           kind: 'three',
           vsOk: ctx.getShaderParameter(vs, ctx.COMPILE_STATUS),
           fsOk: ctx.getShaderParameter(fs, ctx.COMPILE_STATUS),
@@ -781,15 +764,36 @@ class Game {
     const reach = reachOf(sun);
     const view = new THREE.Frustum();
     const seen = new THREE.Matrix4();
+    const lamps = new Lamps();
     sun.shadow.camera.layers.enable(SHADE_LAYER);
     this.scene.onBeforeRender = (renderer, scene, camera) => {
       view.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
+      lamps.follow(scene, view);
       // Only the open world's lowest ground is known; a den may lie at any height.
       reach.floor = this.world.realm === 'over' ? OPEN_GROUND_LOW : -Infinity;
       const shadows = renderer.shadowMap.enabled && sun.castShadow && sun.visible;
       if (shadows) sun.shadow.updateMatrices(sun, camera);
       if (this.world.group.visible) this.world.copies.follow(scene, camera, view, shadows ? reach : null);
     };
+  }
+
+  /** Get every skill's effects ready, a little per frame, while the hunter signs in. */
+  rehearse() {
+    try {
+      this.rehearsal = new Rehearsal(this);
+    } catch (err) {
+      // It is only a head start: a skill cast without it is made ready when it is first seen.
+      console.warn('skills were not rehearsed', err);
+    }
+  }
+
+  /** Have the graphics card make ready whatever the scene now holds, while a loading page is up. */
+  async prepareLook(patience) {
+    this.scene.updateMatrixWorld();
+    this.camera.updateMatrixWorld();
+    // The lamps as they will be: the materials are made for their number.
+    this.scene.onBeforeRender(this.renderer, this.scene, this.camera);
+    await prepare(this.renderer, [this.scene, ...(this.world.parked || []).map((row) => row.obj)], this.camera, this.scene, patience);
   }
 
   unparkWorld() {
@@ -903,10 +907,13 @@ class Game {
     }
     this.applyQuality();
     this.hideBrokenMeshes();
+    await this.prepareLook();
     progress(1, 'Ready');
 
     if (loadingScreen) await loadingScreen.dismiss();
     else document.getElementById('loading')?.classList.add('hidden');
+    // The landing page's frame shows the world and casts nothing.
+    if (!Showcase.embedded()) this.rehearse();
 
     // Klever can recreate its Android WebView during a physical rotation. Only
     // restore a hunt when Enter World was tapped moments earlier and the
@@ -7992,6 +7999,8 @@ class Game {
         }
       }
       if (this.started && performance.now() - this.runMarkAt > PLAY_RUN_REFRESH_MS) this.markRun('world');
+      if (this.rehearsal?.step()) this.rehearsal = null;
+      keep(this.renderer);
 
     } catch (err) {
       this.reportFault(err);

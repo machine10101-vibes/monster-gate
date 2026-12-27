@@ -1,6 +1,7 @@
 import { onEnchantHurt, phoenixRebirth } from '../systems/enchanting.js';
 import { ROLL_STAMINA, rollXp, runXp, staminaXp } from '../data/skillXp.js';
 import * as THREE from 'three';
+import { lamp } from '../engine/lamps.js';
 import { buildHumanoid, buildHeld, buildOffhand, syncCarriedWeapon, carriedGrip, POTION_HELD, S } from './humanoid.js';
 import { BOW_READY_PITCH, DUAL_KINDS, gripRoll, swingRoll, bendBowString } from './weaponModels.js';
 import { clamp, lerp } from '../engine/voxel.js';
@@ -191,7 +192,7 @@ export class Player {
     this.sipFrom = null;
     this.idleArm = 0;
     this.stow = null;
-    this.torchLight = new THREE.PointLight(0xffa850, 0, 10, 1.6);
+    this.torchLight = lamp(0xffa850, 0, 10, 1.6);
     this.torchLight.position.set(0, 1.6, 0.4);
     this.obj.add(this.torchLight);
     this.mv = new THREE.Vector3();

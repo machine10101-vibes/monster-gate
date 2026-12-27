@@ -42,7 +42,9 @@ export class Crossing {
    */
   prepare(id) {
     if (this.ready(id)) return Promise.resolve();
-    if (!this.jobs.has(id)) this.jobs.set(id, this.game.world.raise(id, { slice: () => (this.page ? 200 : 10) }).then(() => this.game.continentRaised?.(id)));
+    if (!this.jobs.has(id)) this.jobs.set(id, this.game.world.raise(id, { slice: () => (this.page ? 200 : 10) }).then(() => this.game.continentRaised?.(id))
+      // Its own kinds of surface are made ready before anyone sets foot on it.
+      .then(() => this.game.prepareLook?.()));
     return this.jobs.get(id);
   }
 

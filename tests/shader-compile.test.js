@@ -6,12 +6,14 @@ const src = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
 test('renderer records COMPILE_STATUS / LINK_STATUS instead of only grepping p.z', () => {
   const main = src('../src/main.js');
+  const watch = src('../src/engine/shaderWatch.js');
   const world = src('../src/world/world.js');
   const tool = src('../tools/shader-compile-test.mjs');
   assert.match(main, /checkShaderErrors = true/);
   assert.match(main, /onShaderError/);
-  assert.match(main, /getShaderParameter\(shader, gl\.COMPILE_STATUS\)/);
-  assert.match(main, /getProgramParameter\(program, gl\.LINK_STATUS\)/);
+  assert.match(watch, /getShaderParameter\(shader, gl\.COMPILE_STATUS\)/);
+  assert.match(watch, /getProgramParameter\(program, gl\.LINK_STATUS\)/);
+  assert.match(main, /watchShaders\(gl\)/);
   assert.match(main, /__mgShaderErrors/);
   assert.match(main, /__mgShaderStatus/);
   assert.match(world, /p\.y \* 1\.7/);
