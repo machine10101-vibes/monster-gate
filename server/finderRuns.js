@@ -88,11 +88,19 @@ export function createFinderRuns(hooks) {
   }
   const sheetOf = (run, who) => run.stats.get(who.champion ? who.id : keyOf(who));
 
+  /** The champion who makes room for a hunter in this role. */
+  const placeFor = (all, role) => all.find((c) => c.role === role) || all.at(-1);
+  /** The champions a group keeps when hunters in these roles have joined it. */
+  function staying(run, roles) {
+    let left = [...run.champions];
+    for (const role of roles) { const c = placeFor(left, role); left = left.filter((x) => x !== c); }
+    return left;
+  }
   /** Hunters take the places of champions in a group under way. */
   function join(run, sessions, roles) {
     for (const s of sessions) {
       leave(s, true);
-      const c = run.champions.find((x) => x.role === roles[s.id]) || run.champions.at(-1);
+      const c = placeFor(run.champions, roles[s.id]);
       if (c) dismiss(run, c);
       seatHunter(run, s, roles[s.id]);
     }
@@ -150,6 +158,10 @@ export function createFinderRuns(hooks) {
     if (monster.type === run.goal.type) run.goal.done = Math.min(run.goal.need, run.goal.done + 1);
     if (run.goal.done >= run.goal.need) {
       run.endedAt = now();
+      // What everybody did to get it done: a scuffle afterwards does not count.
+      run.stats = new Map([...run.stats].map(([key, s]) => [key, { ...s }]));
+      run.final = run.stats;
+      run.stats = new Map([...run.stats].map(([key]) => [key, blank()]));
       run.orders = 'follow';
     }
     tell(run, true);
@@ -288,14 +300,14 @@ export function createFinderRuns(hooks) {
     ].sort((a, b) => FINDER_ROLES.indexOf(a.role) - FINDER_ROLES.indexOf(b.role));
     return {
       run_id: run.id, instance: run.place, orders: run.orders, open: run.champions.length > 0 && !run.endedAt, members,
-      goal: { ...run.goal }, felled: run.felled, left: guards.filter(alive).length,
+      goal: { ...run.goal }, felled: run.felled, fighting: run.foes.length > 0, left: guards.filter(alive).length,
       boss: boss ? { up: alive(boss), hp: Math.max(0, boss.hp), max_hp: boss.maxHp, fighting: alive(boss) && run.foes.includes(boss) } : null,
       ...(run.endedAt ? { done: true, took: run.endedAt - run.at, sheet: sheetsOf(run, id) } : {}),
     };
   }
   /** What everybody did, hunters and champions alike. */
   const sheetsOf = (run, id) => [...run.people, ...run.champions].map((who) => {
-    const s = run.stats.get(who.key || who.id);
+    const s = (run.final || run.stats).get(who.key || who.id) || blank();
     return { name: who.name, cls: who.cls || who.classId, role: who.role, champion: !!who.champion, you: who.id === id, dealt: Math.round(s.dealt), mended: Math.round(s.mended), taken: Math.round(s.taken), falls: s.falls };
   }).sort((a, b) => FINDER_ROLES.indexOf(a.role) - FINDER_ROLES.indexOf(b.role) || b.dealt - a.dealt);
 
@@ -366,7 +378,7 @@ export function createFinderRuns(hooks) {
   }
 
   return {
-    begin, join, leave, openings, fits, tick, handle, resume, runOf, roleOf, dealt, hurt, mended, gone, patron, sharers, runs, tell,
+    begin, join, staying, leave, openings, fits, tick, handle, resume, runOf, roleOf, dealt, hurt, mended, gone, patron, sharers, runs, tell,
     cast: (places, instance) => castChampions(places, random, [...runs.values()].filter((r) => r.place === instance).flatMap((r) => r.champions.map((c) => c.champion))),
     champion: (id) => runOf(id)?.champions.find((c) => c.id === id) || null,
     /** Every champion there is, and those that are on their feet. */

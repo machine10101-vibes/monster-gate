@@ -65,10 +65,11 @@ export const rolesFor = (cls) => CLASS_ROLES[cls] || FINDER_ROLES;
 /** The role a hunter of this class is offered first. */
 export const firstRole = (cls) => ({ warrior: 'tank', paladin: 'healer' })[cls] || 'dps';
 
-/** Every instance a group can be taken to, with the spot just inside its gate. */
+/** Every instance a group can be taken to, with the spot just inside its gate, and the one just outside it (`out`). */
 export const FINDER_INSTANCES = INSTANCES.flatMap((i) => {
   const gate = DEN_LANDINGS.find((d) => d.id.endsWith('-in') && i.contains(d.x, d.z));
-  return gate ? [{ id: i.id, name: i.name, land: i.land, boss: i.boss, instance: i, x: gate.x, z: gate.z }] : [];
+  const out = gate && DEN_LANDINGS.find((d) => d.id === gate.id.replace(/-in$/, '-out'));
+  return gate ? [{ id: i.id, name: i.name, land: i.land, boss: i.boss, instance: i, x: gate.x, z: gate.z, out: out ? { x: out.x, z: out.z } : null }] : [];
 });
 const BY_ID = new Map(FINDER_INSTANCES.map((d) => [d.id, d]));
 export const finderInstance = (id) => BY_ID.get(id) || null;

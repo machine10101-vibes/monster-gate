@@ -115,7 +115,7 @@ export function createGroupFinder(hooks) {
         return t === ticket ? { name, ...rest } : rest;
       }))
         .concat((offer.join?.people || []).map((p) => { const { name, ...rest } = face({ id: p.id, name: '' }, { role: p.role, ready: true, going: true }); return rest; }))
-        .concat(offer.champions.map((c) => ({ name: c.name, cls: c.cls, role: c.role, ready: true, champion: true })))
+        .concat((offer.join ? runs.staying(offer.join, idsOf(offer.tickets).map((who) => offer.roles[who])).map((c) => ({ name: c.name, cls: c.classId, role: c.role })) : offer.champions).map((c) => ({ name: c.name, cls: c.cls, role: c.role, ready: true, champion: true })))
         .sort((a, b) => FINDER_ROLES.indexOf(a.role) - FINDER_ROLES.indexOf(b.role)),
     };
   }

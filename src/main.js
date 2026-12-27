@@ -3256,6 +3256,8 @@ class Game {
     p.heal(n);
     const got = Math.max(0, Math.round(p.hp - before));
     if (got > 0) this.hud.floatText(...this.screenOf(p.pos.x, p.pos.y + 2.2, p.pos.z), '+' + got, 'gold');
+    // A champion of the group mends as it goes (server/finderChampions.js): the number says enough.
+    if (msg.champion) return;
     this.hud.toast(`${String(msg.from_name || 'A hunter').slice(0, 24)} healed you`, 1400);
     this.audio.select();
   }
@@ -4894,7 +4896,8 @@ class Game {
     }
     const rift = this.world.realm === 'rift' && this.net?.role === 'guest';
     const where = el.querySelector('.faint-where');
-    if (where) where.textContent = rift ? 'the rift camp' : 'Oakhollow';
+    const gate = this.mmo?.finder?.wakesAt;
+    if (where) where.textContent = rift ? 'the rift camp' : gate ? 'your group, at the gate' : 'Oakhollow';
     const num = el.querySelector('.faint-count');
     const fill = el.querySelector('.faint-bar i');
     const skip = el.querySelector('.faint-skip');
@@ -4943,6 +4946,14 @@ class Game {
       this.hud.setArea('Waygate Rift');
       this.snapCamera();
       this.hud.banner('Rift', 'Back on your feet', 2000);
+      return;
+    }
+    // A group of the Group Finder is still in there: up again inside the gate, and back to them.
+    const gate = this.mmo?.finder?.wakesAt;
+    if (gate) {
+      this.player.respawn(gate.x, gate.z);
+      this.snapCamera();
+      this.hud.banner(gate.name, 'Your group fights on', 2200);
       return;
     }
     if (this.world.realm === 'cave' || this.world.realm === 'rift') restoreOverworld(this);

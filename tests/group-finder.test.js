@@ -5,7 +5,9 @@ import { FINDER_INSTANCES, cleanInstances, cleanRoles, finderInstance, finderLev
 import { INSTANCES, setInstanceLevels } from '../src/data/instances.js';
 import { CLASSES } from '../src/data/skills.js';
 import { GroupFinder, arrival } from '../src/systems/groupFinder.js';
-import { callLine, levels, waitLine } from '../src/ui/groupFinder.js';
+import { questById } from '../src/data/quests.js';
+import { goalLine, memberLine, sheetRows } from '../src/ui/finderRun.js';
+import { callLine, gateNear, levels, questBosses, waitLine } from '../src/ui/groupFinder.js';
 
 const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const solo = (id, roles, instances, queuedAt = 0, full = true) => ({ id, members: [{ id, roles }], instances, full, queuedAt });
@@ -85,9 +87,17 @@ function client({ cls = 'warrior', party = null, frames = [] } = {}) {
 
 test('a hunter sends only roles their class can fill, and what they chose last', () => {
   const { finder, frames } = client({ cls: 'ranger' });
-  finder.choose({ roles: ['tank'], instances: ['budge'], full: true });
+  finder.choose({ roles: ['tank'], instances: ['budge'], kind: 'full' });
   finder.queue();
-  assert.deepEqual(frames.at(-1), { type: 'finder_queue', roles: ['dps'], instances: ['budge'], full: true });
+  assert.deepEqual(frames.at(-1), { type: 'finder_queue', roles: ['dps'], instances: ['budge'], full: true, fill: false });
+  finder.choose({ kind: 'champions' });
+  finder.queue();
+  assert.deepEqual([frames.at(-1).full, frames.at(-1).fill], [false, false], 'a World 1 without champions is asked for a quick group');
+  finder.onWelcome({ group_finder: true, finder_runs: true });
+  finder.queue();
+  assert.deepEqual([frames.at(-1).full, frames.at(-1).fill], [false, true]);
+  finder.queueFor('tide');
+  assert.deepEqual([frames.at(-1).instances, finder.chosen().instances], [['tide'], ['budge']], 'at a gate one queues for that instance, and the choices stay');
 });
 
 test('a World 1 without a Group Finder is told apart, and a lost connection clears the screen until World 1 speaks again', () => {
@@ -120,6 +130,11 @@ test('a waiting hunter is told what is missing', () => {
   assert.match(waitLine(state({ best: { instance: 'budge', waiting: 2, tank: 1, healer: 0, dps: 1 } })), /still looking for a healer and 1 damage/);
   assert.match(waitLine(state({ full: false, quickAt: 9000, best: { instance: 'budge', waiting: 2 } }), 0), /2 hunters so far\. Leaves in 9 s/);
   assert.match(waitLine(state({ paused: true })), /place is kept/);
+  const fill = (more) => waitLine(state({ full: false, fill: true, fillAt: 8000, ...more }), 0);
+  assert.match(fill(), /Looking for hunters\. You leave in 8 s: champions take the empty places/);
+  assert.match(fill({ told: 3 }), /3 hunters have been told/);
+  assert.match(fill({ best: { instance: 'budge', waiting: 2 } }), /1 other hunter so far/);
+  assert.match(fill({ fillAt: 0 }), /about to leave/);
 });
 
 test('it is a tab of the Friends panel, not another button in the menu', () => {
@@ -133,11 +148,11 @@ const CALL = { type: 'finder_call', call_id: 'fq_1', instances: ['tide', 'budge'
 
 test('a call is shown until it is answered, taken back or old news, and joining queues for just that', () => {
   const { finder, frames } = client();
-  finder.choose({ roles: ['dps'], instances: ['orrery'], full: true });
+  finder.choose({ roles: ['dps'], instances: ['orrery'], kind: 'full' });
   finder.onFrame(CALL);
   assert.equal(finder.call.instances[0], 'tide', 'the one World 1 names first stays first');
   finder.joinCall();
-  assert.deepEqual(frames.at(-1), { type: 'finder_queue', roles: ['dps'], instances: ['tide', 'budge'], full: false });
+  assert.deepEqual(frames.at(-1), { type: 'finder_queue', roles: ['dps'], instances: ['tide', 'budge'], full: false, fill: false });
   assert.deepEqual([finder.call, finder.chosen().instances], [null, ['orrery']]);
   // They need a healer: a role not chosen in the panel is taken, for the notice has said so.
   const pal = client({ cls: 'paladin' });
@@ -183,4 +198,74 @@ test('a call says who is missing and where they are going', () => {
   assert.match(full.where, /^The Budge Nest, level \d+\+\.$/);
   assert.equal(full.more, 'One more and the group is full.');
   assert.equal(callLine({ ...CALL, full: true, roles: ['tank', 'dps'] }).title, 'A hunter needs a tank or damage');
+});
+
+const RUN = {
+  type: 'finder_run', run_id: 'fr_1', instance: 'budge', orders: 'lead', open: true, elapsed: 5000, felled: 2, left: 9,
+  goal: { type: 'giantbudgedragon', need: 1, done: 0 }, boss: { up: true, hp: 90, max_hp: 100, fighting: false },
+  members: [{ id: 'c_ulfgar_1', name: 'Ulfgar', title: 'the Wall', role: 'tank', champion: true, here: true, hp: 10, max_hp: 20, level: 60 }, { id: 'me', name: 'Ann', role: 'dps', you: true, here: true, hp: 20, max_hp: 20, level: 60 }],
+};
+
+test('a group under way is kept as World 1 tells it, and what everybody did is there to read once', () => {
+  const { finder, frames, said } = client();
+  finder.onWelcome({ group_finder: true, finder_runs: true });
+  finder.onFrame({ ...RUN, notice: 'Bea joined your group.' });
+  assert.equal(finder.run.run_id, 'fr_1');
+  assert.deepEqual(said, ['Bea joined your group.']);
+  assert.equal(finder.report, null);
+  finder.order('follow'); finder.goBack(); finder.leaveRun();
+  assert.deepEqual(frames.slice(-3), [{ type: 'finder_orders', orders: 'follow' }, { type: 'finder_return' }, { type: 'finder_leave' }]);
+  const sheet = [{ name: 'Ann', role: 'dps', you: true, dealt: 900, mended: 0, taken: 5, falls: 0 }];
+  finder.onFrame({ ...RUN, done: true, took: 60_000, sheet });
+  assert.equal(finder.report.sheet, sheet);
+  finder.read();
+  finder.onFrame({ ...RUN, done: true, took: 60_000, sheet });
+  assert.equal(finder.report, null, 'read is read');
+  finder.onFrame({ type: 'finder_run', over: true, run_id: 'fr_1' });
+  assert.equal(finder.run, null);
+  finder.onFrame(RUN);
+  finder.onDrop();
+  assert.equal(finder.run, null, 'until World 1 says so again');
+});
+
+test('a hunter who falls in the instance of their group stands up inside its gate, and nobody else does', () => {
+  const { finder } = client();
+  const inside = finderInstance('budge');
+  finder.game.world = { realm: 'cave' };
+  finder.game.player = { pos: { x: inside.x, z: inside.z } };
+  assert.equal(finder.wakesAt, null, 'without a group it is the village');
+  finder.onFrame(RUN);
+  assert.equal(finder.wakesAt.id, 'budge');
+  finder.game.player.pos = { x: 72, z: 73 };
+  assert.equal(finder.wakesAt, null);
+  finder.game.player.pos = { x: inside.x, z: inside.z };
+  finder.onFrame({ ...RUN, done: true, took: 1, sheet: [] });
+  assert.equal(finder.wakesAt, null);
+});
+
+test('the group in words: who is down, who is away, how far it has come', () => {
+  const m = (more) => memberLine({ ...RUN.members[0], ...more });
+  assert.equal(m(), 'Tank · champion');
+  assert.equal(memberLine(RUN.members[1]), 'Damage · level 60');
+  assert.equal(m({ hp: 0, up_in: 9 }), 'Down, back in 9 s');
+  assert.equal(m({ away: true }), 'Lost connection');
+  assert.equal(m({ here: false }), 'Not in the instance');
+  assert.equal(goalLine({ ...RUN }, 0), 'Giant Budge Dragon');
+  assert.equal(goalLine({ ...RUN, boss: { up: false }, bossAt: 65_000 }, 0), 'Boss back in 1:05');
+  assert.match(goalLine({ ...RUN, goal: { type: 'wraith', need: 4, done: 1 } }, 0), /: 1 of 4$/);
+  assert.equal(goalLine({ ...RUN, done: true }, 0), 'Cleared');
+  const rows = sheetRows([{ name: '<b>', role: 'dps', dealt: 10, mended: 0, taken: 3, falls: 1 }, { name: 'Ann', you: true, role: 'healer', dealt: 5, mended: 7, taken: 1, falls: 0 }]);
+  assert.match(rows, /&lt;b&gt;/);
+  assert.equal(rows.split('class="best"').length - 1, 3);
+});
+
+test('at the gate of an instance its queue is one press away, and a quest for its boss is marked', () => {
+  for (const i of FINDER_INSTANCES) assert.equal(gateNear(i.out)?.out && Math.hypot(gateNear(i.out).out.x - i.out.x, gateNear(i.out).out.z - i.out.z) < 9, true, i.id);
+  assert.equal(gateNear({ x: 72, z: 73 }), null);
+  assert.equal(gateNear(undefined), null);
+  const quest = questById('budgenest');
+  const step = quest.steps.findIndex((s) => s.id === 'nest-giant');
+  assert.deepEqual([...questBosses({ state: { quests: { budgenest: { started: true, step } } } })], ['giantbudgedragon']);
+  assert.equal(questBosses({ state: { quests: { budgenest: { started: true, done: true, step } } } }).size, 0);
+  assert.equal(questBosses(null).size, 0);
 });
