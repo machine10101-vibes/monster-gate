@@ -44,4 +44,11 @@ All times UTC on 27 December 2026; task: this one.
 
 ## Release
 
-Asked for by the owner on 27 December 2026: merge, publish and deploy once the checks pass. The site and World 1; no Supabase function and no migration. What happened is in the release note that follows.
+- 2026-12-27: asked for by the owner ("Merge publish and deploy once the checks pass"). PR #981; all its checks passed on `51f69c6a`. Squash-merged as `ffb03e08` at 05:49 UTC.
+- Site and World 1 verification: both runs passed on `ffb03e08` by 06:00 UTC (52064967181 and 52064967097).
+- World 1: started by hand on Render at 06:19 UTC (`dep-dcoas1avcj2c73fuip5g`), live at 06:21 UTC. Nobody was playing.
+- Not intended: that deploy took the newest main, `2807e4d5`, and so #980 (instances load nothing until a hunter enters them) with it. #980 had been merged at 06:06 UTC, in between; main was not looked at again just before the deploy was started. Its checks had passed, it was on the site already, and it changes nothing under `server/` or `src/data`. Its own World 1 verification was still running when the deploy began, and passed.
+- The two together, in real browsers on a local World 1 at `2807e4d5`: Ann and Bea queued, were taken into the Budge Nest with two champions, and Ann went on from there straight to Darksycle Cave, which her page had not loaded before. No page errors. Bea did not vote (the script asked her page too early) and stayed behind, as she should.
+- Live at 06:22 UTC: `/healthz` shows build `2807e4d5783c`, World 1's start is in the log without an error, and the game's code on the site holds the new board ("Most cleared").
+- No migration and no Supabase function belongs to this change.
+- Not checked on the live site: a signed-in group.
