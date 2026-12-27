@@ -74,7 +74,7 @@ export function createDenChampions(hooks) {
     const c = makeChampion(CHAMPIONS.find((x) => x.id === id), measure, 'even', HEARTY[role]);
     const item = hooks.itemOf(c);
     const arm = weaponWay(item);
-    Object.assign(c, { role, zone: 'cave', runId: run.id });
+    Object.assign(c, { role, zone: 'cave', runId: run.id, denCopy: run.den?.id || null });
     c.mind = {
       item, arm, might: mightOf(role, item, arm, statOf(c, 'strength'), measure), ranged: item.kind === 'ranged', pace: RUN * agilitySpeed(statOf(c, 'agility')), state: 'idle', since: now(), span: 0, combo: 0, swings: 0, casts: 0, vx: 0, vz: 0,
       foe: null, blow: null, strikeAt: 0, castAt: now() + 2500, healAt: 0, way: null, wayAt: -Infinity, wayTo: null, lostAt: 0, flee: null, fleeAt: 0, rolledAt: -Infinity, flight: null, hurtAt: -Infinity, side: random() < 0.5 ? 1 : -1, upAt: 0,
@@ -282,13 +282,17 @@ export function createDenChampions(hooks) {
     }
   }
 
+  /** Helped up where they lie. */
+  function raise(c, t) {
+    c.hp = Math.max(1, Math.round(c.maxHp * 0.5));
+    enter(c.mind, 'idle', t);
+    c.mind.blow = c.mind.foe = null;
+    c.mind.strikeAt = t + 900;
+    pose(c, t);
+  }
   /** Back on their feet, where the others are. */
   function rise(run, c, t) {
-    const m = c.mind;
-    c.hp = Math.max(1, Math.round(c.maxHp * 0.5));
-    enter(m, 'idle', t);
-    m.blow = m.foe = null;
-    m.strikeAt = t + 900;
+    raise(c, t);
     if (run.anchor && far(run.anchor, c) > 18) place(run, c, run.anchor.x, run.anchor.z);
   }
 
@@ -348,6 +352,16 @@ export function createDenChampions(hooks) {
 
     if (pray(run, c, t)) { go(null, 0); pose(c, t); return; }
 
+    // Somebody lies there: to them, and by them until they are up.
+    const down = hooks.helps?.(run, c);
+    if (down && m.state === 'idle') {
+      const d = far(down, c);
+      go(d > 1.6 ? toward(run, f, c, down.x, down.z, t) : null, 1.25);
+      if (d <= 1.6) c.yaw = Math.atan2(down.x - c.x, down.z - c.z);
+      pose(c, t);
+      return;
+    }
+
     const foe = pickFoe(run, c, run.marked && !run.foes.includes(run.marked) ? [...run.foes, run.marked] : run.foes) || (c === run.leader && run.next ? run.next : null);
     const anchor = run.anchor;
     // Lost, or the others are far off: there with them.
@@ -401,7 +415,7 @@ export function createDenChampions(hooks) {
   }
 
   return {
-    make, place, turn, pose,
+    make, place, turn, pose, raise,
     /** A blow has landed on one of them. */
     hurt(c, t) {
       c.mind.hurtAt = t;

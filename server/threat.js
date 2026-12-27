@@ -20,6 +20,12 @@ export function provoke(monster, by, amount, role, t) {
   monster.threatAt = t;
 }
 
+/** `by` has challenged it: it goes for them and nobody else for `ms`, and holds more against them than anybody after it. */
+export function challenge(monster, by, t, ms) {
+  provoke(monster, by, 0, 'tank', t);
+  monster.challenged = { by, until: t + ms };
+}
+
 /** Whom it goes for, of those `near` enough, nearest first. */
 export function targetFor(monster, near, roleOf, t) {
   if (!near.length) {
@@ -32,7 +38,9 @@ export function targetFor(monster, near, roleOf, t) {
     const of = (p) => monster.threat.get(p.id) || 0;
     const top = near.reduce((a, b) => (of(b) > of(a) ? b : a));
     const held = near.find((p) => p.id === monster.targetId);
-    if (of(top) > 0) pick = held && of(top) <= of(held) * SWITCH ? held : top;
+    const caller = t < (monster.challenged?.until || 0) && near.find((p) => p.id === monster.challenged.by);
+    if (caller) pick = caller;
+    else if (of(top) > 0) pick = held && of(top) <= of(held) * SWITCH ? held : top;
   }
   monster.targetId = pick.id;
   return pick;

@@ -8,10 +8,11 @@ import {
   AOI_FAR_HZ, AOI_NEAR, AOI_RADIUS, CLOSE_POLICY, CLOSE_TOO_LARGE,
   HELLO_MS, IDLE_MS, MAX_PAYLOAD, PRE_AUTH_BURST, PRE_AUTH_PER_SEC,
   PROTOCOL, RESUME_MS, SAVE_MS, TICK_HZ, TYPES,
-  encode, errorFrame, inAoi, monsterView, nodeView, parseMessage, parseZoneCap,
+  encode, errorFrame, inAoi, sameCopy, monsterView, nodeView, parseMessage, parseZoneCap,
   playerPatch, playerView, quantizedPlayer, readChat, readGather, readHello, readMove, visualOf,
   ProtocolError,
 } from './protocol.js';
+import { createDenCopies } from './denCopies.js';
 import { protocolCreateError } from './persistence/index.js';
 import { characterKey } from './persistence/ids.js';
 import { createSocialRuntime } from './social.js';
@@ -23,7 +24,7 @@ import { createGroupFinder } from './groupFinder.js';
 import { createFinderRuns } from './finderRuns.js';
 import { createFinderBoard } from './finderBoard.js';
 import { groupsAfter, normalizeGroups } from '../src/data/finderRecord.js';
-import { provoke, targetFor } from './threat.js';
+import { challenge, provoke, targetFor } from './threat.js';
 import { normalizePvpLog } from '../src/data/pvpLog.js';
 import { normalizeFieldRecord } from '../src/data/battlefield.js';
 import { normalizeGauntlet } from '../src/data/gauntlet.js';
@@ -172,6 +173,7 @@ const SPECIAL_LEASH = 30;
 /** The giants, cinderkin, demons, tomb guards and throne knights who stand off and throw down a marked line, as the Orc Warlock does. */
 const GIANT_SHOOTERS = new Set(['cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', ...THRONE_CASTERS, ...GREAT_CASTERS, ...GRAND_THROWERS]);
 import { BOSS_SPECIALS, SPECIAL_COOLDOWN, inMark, markFrom, specialIn, specialPath, specialWind } from '../src/data/bossSpecials.js';
+import { instanceAt } from '../src/data/instances.js';
 import { FISHING_CHARTER as CHARTER, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TIDE_DEN, inGrandiosePool, inTideDen, onTideGround } from '../src/data/tideDen.js';
 import { darksycleFloorAt, inDarksycleDen } from '../src/data/darksycleDen.js';
@@ -276,8 +278,21 @@ function sameActivityArea(a, b) {
   return true;
 }
 
+/** Hunters, monsters or rocks by the copy of an instance they are in (null: the world's own, and the open country). */
+function byCopy(list) {
+  const out = new Map();
+  for (const it of list) {
+    const key = it.denCopy || null;
+    if (out.has(key)) out.get(key).push(it);
+    else out.set(key, [it]);
+  }
+  return out;
+}
+
 /** Two hunters in the Rift share a place only when they are in the same run. */
 function sameRiftRun(a, b) {
+  // Nor is one party's copy of an instance another's (server/denCopies.js).
+  if (!sameCopy(a, b)) return false;
   const rift = (entity) => String(entity?.zone || '') === 'rift';
   if (!rift(a) && !rift(b)) return true;
   return rift(a) && rift(b) && !!a.riftRunId && a.riftRunId === b.riftRunId;
@@ -443,6 +458,7 @@ export class World {
       heldDown: (monster) => !!this.runs?.holdsDown(monster),
       patronOf: (champion, monster) => this.runs.patron(champion, monster),
       sharersOf: (hunter, monster) => this.runs.sharers(hunter, monster),
+      weightOf: (by, monster) => this.runs?.weightOf(by.id, monster) || 1,
       onHit: (by, monster, dealt, felled) => {
         if (monster.zone === 'cave') provoke(monster, by.id, Math.max(1, dealt), this.runs.roleOf(by.id), this.now());
         this.runs.dealt(by, monster, dealt, felled);
@@ -516,6 +532,9 @@ export class World {
       live: (id) => this.players.get(id),
       everyone: () => [...this.players.values()],
       monsters: () => this.monsters,
+      reserve: (instance, sessions) => this.dens.reserve(instance, sessions),
+      release: (copy, run) => this.dens.release(copy, run),
+      outlook: (inst, sessions) => this.dens.outlook(inst, sessions),
       random: opts.finderRandom,
       busy: finderBusy,
       levelOf: (s) => hunterLevel((stat) => levelForXp(s[`${stat}Xp`] || 0, stat)),
@@ -533,6 +552,7 @@ export class World {
       itemOf: worldCombatItem,
       dirty: (c) => this.dirty.add(c.id),
       provoke: (monster, by, amount, role) => provoke(monster, by, amount, role, this.now()),
+      challenge: (monster, by, ms) => challenge(monster, by, this.now(), ms),
       danger: (monster, x, z) => this.dangerAt(monster, x, z),
       show: (c, type, frame) => {
         for (const p of this.players.values()) if (!p.gone && inAoi(p, c, this.aoi)) this._send(p.ws, type, frame);
@@ -542,12 +562,42 @@ export class World {
         this.combatLoot.strike?.(c, monster, blow.damage * times, blow.crit)?.catch?.((err) => console.warn('champion strike', err?.message || err));
       },
     });
+    // Every party has the instances to itself.
+    this.dens = createDenCopies({
+      now: () => this.now(),
+      monsters: () => this.monsters,
+      nodes: () => this.nodes,
+      live: (id) => this.players.get(id),
+      partyOf: (id) => this.social.parties?.partyOf?.(id) || null,
+      runOf: (id) => this.runs.runOf(id),
+      lying: (copy, inst) => this.ground.liesIn(copy, inst),
+      add: ({ monsters, nodes }) => {
+        this.monsters.push(...monsters);
+        this.nodes.push(...nodes);
+        for (const n of nodes) this.byNode.set(n.id, n);
+      },
+      remove: ({ monsters, nodes }) => {
+        const gone = new Set([...monsters, ...nodes]);
+        // In place: the fights of the world (server/combat-loot.js) go by this very list.
+        let kept = 0;
+        for (const m of this.monsters) if (!gone.has(m)) this.monsters[kept++] = m;
+        this.monsters.length = kept;
+        this.nodes = this.nodes.filter((n) => !gone.has(n));
+        for (const n of nodes) this.byNode.delete(n.id);
+      },
+      moved: (session, copy, why) => {
+        this.letGo(session);
+        this.dirty.add(session.id);
+        this.sendSnapshot(session);
+        this.tellCopy(session, why);
+      },
+    });
     const finderBoard = createFinderBoard({
       now: () => this.now(),
       send: (session, type, data) => send(session.ws, type, data),
       saved: (n) => this.persist?.finderRecords?.(n) || [],
       everyone: () => this.players.values(),
-      monsters: () => this.monsters,
+      monsters: () => this.monsters.filter((m) => !m.denCopy),
     });
     this.finder = createGroupFinder({
       board: finderBoard,
@@ -565,7 +615,7 @@ export class World {
       taken: (s) => !!s.pvpQueued,
       inside: (s, inst) => inst.instance.contains(s.x, s.z),
       levelOf: (s) => hunterLevel((stat) => levelForXp(s[`${stat}Xp`] || 0, stat)),
-      bossOf: (inst) => this.instanceBoss(inst),
+      bossOf: (inst, session) => this.dens.outlook(inst, [session]),
       random: opts.finderRandom,
     });
     this.market = new WorldMarket(this, { chain: opts.cryptoChain });
@@ -639,13 +689,11 @@ export class World {
     const key = JSON.stringify(edits || { remove: [], add: [] });
     if (key === this.spawnKey) return;
     this.spawnKey = key;
-    // Which monster rules which instance is worked out anew (instanceBoss).
-    this.bosses = null;
     const drop = new Set(edits?.remove || []);
     const addIds = new Set((edits?.add || []).map((row) => row.id));
     for (let i = this.monsters.length - 1; i >= 0; i--) {
       const monster = this.monsters[i];
-      if (monster.riftRunId || monster.rift) continue;
+      if (monster.riftRunId || monster.rift || monster.denCopy) continue;
       if (drop.has(monster.id) || (monster.customSpawn && !addIds.has(monster.id))) this.monsters.splice(i, 1);
     }
     for (const add of edits?.add || []) {
@@ -653,6 +701,7 @@ export class World {
       const made = spawnCustom(add);
       if (made) this.monsters.push(made);
     }
+    this.dens.refresh();
   }
 
   /**
@@ -666,9 +715,10 @@ export class World {
     if (key === this.resourceKey) return false;
     this.resourceKey = key;
     const next = applyResourceEdits(this.baseNodes, clean).map((n) => this.byNode.get(n.id) || n);
-    const dynamic = this.nodes.filter((n) => n.dynamic);
+    const dynamic = this.nodes.filter((n) => n.dynamic || n.denCopy);
     this.nodes = [...next, ...dynamic];
     this.byNode = new Map(this.nodes.map((n) => [n.id, n]));
+    this.dens.refresh();
     // Only what World 1 could make is passed on, so a screen never draws a point the server will not let anyone use.
     const made = new Set(next.filter((n) => n.custom).map((n) => n.id));
     this.resourceEdits = { remove: clean.remove, add: clean.add.filter((row) => made.has(row.id)) };
@@ -726,12 +776,14 @@ export class World {
   zoneCount(zone, exceptId) {
     let n = 0;
     for (const p of this.players.values()) {
-      if (p.zone === zone && p.id !== exceptId) n++;
+      if (p.zone === zone && p.id !== exceptId && !this.dens.of(p.id)) n++;
     }
     return n;
   }
 
-  zoneIsFull(zone, exceptId) {
+  /** `at`: where they would stand. An instance is never full: each party has its own. */
+  zoneIsFull(zone, exceptId, at = null) {
+    if (zone === 'cave' && at && !inFishingCharter(at.x, at.z) && instanceAt(at.x, at.z)) return false;
     return this.zoneCap > 0 && this.zoneCount(zone, exceptId) >= this.zoneCap;
   }
 
@@ -1091,7 +1143,7 @@ export class World {
       Object.assign(pose, CHARTER.return, { y: CHARTER.shoreY, zone: CHARTER.village });
     }
     const spawnZone = session.charterActive ? 'cave' : pose.zone || zoneAt(pose.x, pose.z);
-    if (!slot && this.zoneIsFull(spawnZone, session.id)) {
+    if (!slot && this.zoneIsFull(spawnZone, session.id, pose)) {
       this.rejectZoneFull(session, spawnZone);
       session.ws.close();
       return;
@@ -1185,6 +1237,8 @@ export class World {
       finder_records: true,
       /** ... and lets its hunters mark a foe for the whole group. */
       finder_marks: true,
+      /** ... and has a skill for each role, and hunters who help each other up. */
+      finder_roles: true,
       pvp_seat_ms: this.pvp.seatMs,
       world_ms: this.now(),
       resources: this.resourceEdits,
@@ -1295,15 +1349,15 @@ export class World {
     return (monster.spikes?.falling || []).some((s) => underSpike(s, x, monster.y, z, monster.y));
   }
 
-  /** The boss of an instance: { up, backAt }, or null where no single monster rules (the sewers, the mine). */
-  instanceBoss({ id, boss, instance }) {
-    this.bosses ||= new Map();
-    if (!this.bosses.has(id)) {
-      const all = this.monsters.filter((m) => m.type === boss && instance.contains(m.homeX, m.homeZ));
-      this.bosses.set(id, all.length === 1 ? all[0] : null);
-    }
-    const monster = this.bosses.get(id);
-    return monster && { up: !monster.dead, backAt: monster.dead ? monster.respawnAt : 0 };
+  /** Whatever this hunter's game was moving is the world's again. */
+  letGo(session) {
+    for (const monster of this.monsters) if (monster.controllerId === session.id) monster.controllerId = null;
+  }
+
+  /** Whose the instance is that a hunter has come into (`den_copy`), and why, if they were in there already. */
+  tellCopy(session, why = '') {
+    const copy = this.dens.of(session.id);
+    if (copy) this._send(session.ws, 'den_copy', { instance: copy.inst.id, party: !!this.social.parties?.partyOf?.(session.id) || !!copy.run, ...(why ? { why } : {}) });
   }
 
   nearbyMonsters(session) {
@@ -1501,6 +1555,7 @@ export class World {
     this.fires.push({
       id: `fire${++this.fireSeq}`, owner: session.id, tree: tree.id, x, y, z, zone: session.zone,
       riftRunId: session.zone === 'rift' ? (session.riftRunId || null) : null,
+      denCopy: session.denCopy || null,
       rot: Number.isFinite(rot) ? ((rot % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) : 0,
       lit: now, until: now + burn * 1000,
     });
@@ -1672,7 +1727,7 @@ export class World {
       session.zone = zoneAt(session.x, session.z, session.zone === 'cave' ? 'cave' : 'over');
     }
     if (ashore) session.zone = zoneAt(session.x, session.z, 'over');
-    if (session.zone !== prevZone && this.zoneIsFull(session.zone, session.id)) {
+    if (session.zone !== prevZone && this.zoneIsFull(session.zone, session.id, session)) {
       this.rejectZoneFull(session, session.zone);
       session.x = prevX;
       session.y = prevY;
@@ -1689,7 +1744,7 @@ export class World {
     this.dirty.add(session.id);
     const zoneChanged = session.zone !== prevZone;
     if (zoneChanged) {
-      for (const monster of this.monsters) if (monster.controllerId === session.id) monster.controllerId = null;
+      this.letGo(session);
       this.sendSnapshot(session);
     }
     // Display-only party telemetry, excluded from skill costs and persistence.
@@ -1816,7 +1871,7 @@ export class World {
     if (!(limiter.allowCombat ? limiter.allowCombat() : limiter.allowMove())) return;
     const monster = this.monsters.find((m) => m.id === String(msg.monster_id || ''));
     if (!monster || monster.dead || monster.hp <= 0) return;
-    if (String(monster.zone) === 'rift' && session.riftRunId !== monster.riftRunId) return;
+    if (!sameCopy(session, monster) || (String(monster.zone) === 'rift' && session.riftRunId !== monster.riftRunId)) return;
     if (String(session.zone) === 'rift' && session.riftRunId !== monster.riftRunId) return;
     if (Math.hypot(monster.x - session.x, monster.z - session.z) > 34) return;
     const t = this.now();
@@ -2414,7 +2469,8 @@ export class World {
       this.dirty.delete(session.id);
       this.social.onLeave(session, { keepSeat });
       this.pvp?.disconnect?.(session);
-      for (const monster of this.monsters) if (monster.controllerId === session.id) monster.controllerId = null;
+      this.letGo(session);
+      this.dens.leave(session);
       if (session.riftRunId && session.riftReturnPose) {
         Object.assign(session, session.riftReturnPose);
         session.riftRunId = null;
@@ -2444,6 +2500,7 @@ export class World {
   }
 
   sendSnapshot(session) {
+    const came = this.dens.settle(session);
     if (!session.interest) session.interest = new Map();
     session.interest.clear();
     // A snapshot replaces the entire entity view; track its AOI membership for future crossings.
@@ -2463,6 +2520,7 @@ export class World {
       online: this.players.size,
       zone: session.zone,
     });
+    if (came) this.tellCopy(session);
   }
 
   /** Somebody left their party, or was put out of it: they are out of the group it went as. */
@@ -2470,18 +2528,21 @@ export class World {
     this.runs?.leave(session);
   }
 
-  /** Everybody a monster may strike: hunters, and the champions of Group Finder groups. */
-  fighters() {
-    return [...this.players.values(), ...(this.runs?.fighters() || [])];
+  /** Everybody a monster may strike: hunters, and the champions of Group Finder groups. `by`: only those where it is. */
+  fighters(by = null) {
+    const all = [...this.players.values(), ...(this.runs?.fighters() || [])];
+    return by ? all.filter((p) => sameCopy(p, by)) : all;
   }
 
   /** Keep shared monsters alive when their controlling browser pauses or closes. */
   tickUncontrolledMonsters(t) {
     // Monsters on the move this tick, spaced apart once all have stepped (server/monsterMotion.js).
     const moving = [];
-    const fighters = this.fighters();
+    const everyone = byCopy(this.fighters());
+    const sleeping = this.dens.sleeping();
     for (const monster of this.monsters) {
-      if (monster.dead || monster.hp <= 0) continue;
+      if (monster.dead || monster.hp <= 0 || sleeping.has(monster.denCopy)) continue;
+      const fighters = everyone.get(monster.denCopy || null) || [];
       // A fel bolt the warlock threw lands once it has flown (src/data/orcWarband.js).
       if (monster.felBolt && t >= monster.felBolt.at) this.landFelBolt(monster, t);
       const controller = this.players.get(monster.controllerId);
@@ -2822,7 +2883,7 @@ export class World {
     monster.mire = pools;
     if (!pools.length) return;
     monster.mireAt ||= new Map();
-    for (const p of this.fighters()) {
+    for (const p of this.fighters(monster)) {
       if (p.gone || p.hp <= 0) continue;
       if (Math.abs((p.y ?? monster.y) - monster.y) > 4 || !inQuagmawPool(pools, p.x, p.z)) continue;
       if (t < (monster.mireAt.get(p.id) || 0)) continue;
@@ -2900,7 +2961,7 @@ export class World {
       const due = cast.left.filter((mark) => mark.at <= s + 1e-6);
       if (due.length) {
         cast.left = cast.left.filter((mark) => !due.includes(mark));
-        for (const p of this.fighters()) {
+        for (const p of this.fighters(monster)) {
           if (p.gone || p.hp <= 0 || cast.hit.has(p.id) || Math.abs((p.y ?? monster.y) - monster.y) > 4) continue;
           const mark = due.find((k) => inMark(k, p.x, p.z));
           if (!mark) continue;
@@ -2960,7 +3021,7 @@ export class World {
       const skill = kit.skills[winding];
       monster.state = winding;
       monster.recoverAt = t + skill.strike * 1000;
-      for (const p of this.fighters()) {
+      for (const p of this.fighters(monster)) {
         if (p.gone || p.hp <= 0) continue;
         if (Math.abs((p.y ?? monster.y) - monster.y) > 4) continue;
         if (!kit.hits(winding, monster.x, monster.z, monster.skillYaw ?? monster.yaw, p.x, p.z)) continue;
@@ -3073,7 +3134,7 @@ export class World {
       for (const sp of [...S.falling]) {
         if (t < sp.hitAt) continue;
         S.falling.splice(S.falling.indexOf(sp), 1);
-        for (const p of this.fighters()) {
+        for (const p of this.fighters(monster)) {
           if (p.gone || p.hp <= 0 || !inAoi(p, monster, C.reach + 10)) continue;
           if (!underSpike(sp, p.x, p.y, p.z, den.floor)) continue;
           this.hurtByMonster(monster, p, C.dmg, t, { x: sp.x, z: sp.z, knock: C.knock });
@@ -3160,7 +3221,7 @@ export class World {
     const b = monster.felBolt;
     monster.felBolt = null;
     const p = this.players.get(b.id) || this.runs.champion(b.id);
-    if (!p || p.gone || p.hp <= 0) return;
+    if (!p || p.gone || p.hp <= 0 || !sameCopy(p, monster)) return;
     if (Number.isFinite(p.y) && Math.abs(p.y + 1 - b.ay) > 3) return;
     if (!felBoltStrikes(b.ox, b.oz, b.ax, b.az, p.x, p.z)) return;
     this.hurtByMonster(monster, p, monster.dmg, t);
@@ -3256,6 +3317,12 @@ export class World {
 
     if (this.social.tick) this.social.tick();
     else this.social.parties.expire();
+    for (const p of this.players.values()) if ((p.zone === 'cave' || this.dens.of(p.id)) && this.dens.settle(p)) {
+      this.letGo(p);
+      this.sendSnapshot(p);
+      this.tellCopy(p);
+    }
+    this.dens.tick(t);
     this.combatLoot.tick().catch((err) => console.warn('combatLoot.tick', err?.message || err));
     this.runs.tick(t);
     this.tickUncontrolledMonsters(t);
@@ -3278,6 +3345,9 @@ export class World {
 
     const online = this.players.size;
     const champions = this.runs.company();
+    // What stands in one party's copy of an instance is looked up for that party alone.
+    const monstersIn = byCopy(this.monsters);
+    const nodesIn = byCopy(this.nodes);
     for (const observer of this.players.values()) {
       if (!observer.interest) observer.interest = new Map();
       const upsert = [];
@@ -3311,13 +3381,13 @@ export class World {
       if (!observer.nodeInterest) observer.nodeInterest = new Set();
       // Reconcile visibility independently of dirty state: stationary monsters must appear
       // when a player enters range, and disappear when they leave it.
-      const visibleMonsters = this.monsters.filter((m) => inAoi(observer, m, this.aoi));
+      const visibleMonsters = (monstersIn.get(observer.denCopy || null) || []).filter((m) => inAoi(observer, m, this.aoi));
       const visibleMonsterIds = new Set(visibleMonsters.map((m) => m.id));
       const mon = visibleMonsters.filter((m) => !observer.monsterInterest.has(m.id) || this.dirtyMonsters.has(m.id)).map((m) => monsterView(m, this.now()));
       const monRemove = [...observer.monsterInterest].filter((id) => !visibleMonsterIds.has(id));
       observer.monsterInterest = visibleMonsterIds;
       if (mon.length || monRemove.length) entityDelta.monsters = { upsert: mon, remove: monRemove };
-      const visibleNodes = this.nodes.filter((n) => inAoi(observer, n, this.aoi));
+      const visibleNodes = (nodesIn.get(observer.denCopy || null) || []).filter((n) => inAoi(observer, n, this.aoi));
       const visibleNodeIds = new Set(visibleNodes.map((n) => n.id));
       const nodes = visibleNodes.filter((n) => !observer.nodeInterest.has(n.id) || this.dirtyNodes.has(n.id)).map(nodeView);
       const nodeRemove = [...observer.nodeInterest].filter((id) => !visibleNodeIds.has(id));

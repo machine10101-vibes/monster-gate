@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { createBucket } from './limits.js';
+import { sameCopy } from './protocol.js';
 import { vaultOf } from './market.js';
 import { marketCodeOf } from './persistence/market.js';
 import { TRADE, cleanOffer, emptyOffer, offerForStore, offerProblem } from '../src/data/trade.js';
@@ -78,7 +79,7 @@ export class WorldTrade {
     if (isolated(a?.zone) || isolated(b?.zone)) {
       if (a?.zone !== b?.zone) return false;
       if (String(a?.zone) === 'rift') return !!a.riftRunId && a.riftRunId === b.riftRunId;
-      return true;
+      return sameCopy(a, b);
     }
     return true;
   }

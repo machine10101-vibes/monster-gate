@@ -494,6 +494,9 @@ export function parseZoneCap(env = process.env, override) {
   return Math.floor(n);
 }
 
+/** Every party has its instances to itself, all on the same ground (server/denCopies.js). */
+export const sameCopy = (a, b) => (a?.denCopy || null) === (b?.denCopy || null);
+
 export function inAoi(observer, other, radius = AOI_RADIUS) {
   if (!observer || !other) return false;
   // Whoever watches a match in the Colosseum is seen by nobody (server/pvpWatch.js).
@@ -509,6 +512,7 @@ export function inAoi(observer, other, radius = AOI_RADIUS) {
   if ((observer.zone === 'rift') !== (other.zone === 'rift')) return false;
   // Every Rift run stands on the same coordinates. Sight, ground, and fires stay inside the run.
   if (observer.zone === 'rift' && other.zone === 'rift' && (!observer.riftRunId || observer.riftRunId !== other.riftRunId)) return false;
+  if (!sameCopy(observer, other)) return false;
   const dx = (other.x ?? 0) - (observer.x ?? 0);
   const dz = (other.z ?? 0) - (observer.z ?? 0);
   return Math.hypot(dx, dz) <= radius;

@@ -51,6 +51,22 @@ export const ROLE_LINE = {
   healer: 'Your heals on others are 25% stronger.',
   dps: 'Bring them down before they bring you down.',
 };
+/**
+ * What a hunter in a group can do for it, whatever their class: one skill for each role, with a rest after it (`rest`).
+ * World 1 does it (server/finderRuns.js); every foe or hunter within `reach` counts.
+ *   tank     every foe in the fight turns on them and stays with them for `lasts`
+ *   healer   everybody is mended by `share` of their health, and whoever has fallen is up again
+ *   dps      one foe takes `more` from every blow of the group for `lasts`
+ */
+export const ROLE_SKILLS = {
+  tank: { name: 'Challenge', reach: 16, lasts: 5000, rest: 20_000, line: 'Every foe that fights your group turns on you, and stays on you for 5 seconds.' },
+  healer: { name: 'Circle of Light', reach: 18, share: 0.25, rest: 35_000, line: 'Mends a quarter of everybody\'s health, and gets the fallen back on their feet.' },
+  dps: { name: 'Weak Spot', reach: 28, more: 0.15, lasts: 8000, rest: 30_000, line: 'Your group\'s blows do 15% more to one foe for 8 seconds.' },
+};
+/** Helping up somebody who has fallen: from how near, how long it takes, and with how much of their health they stand. */
+export const HELP_REACH = 2.6;
+export const HELP_MS = 3000;
+export const HELP_HP = 0.4;
 /** A group under way: how long a place is kept for a hunter whose connection is lost, and for one who has left the instance. */
 export const RUN_AWAY_MS = 180_000;
 export const RUN_OUT_MS = 600_000;

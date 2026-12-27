@@ -224,6 +224,8 @@ const FAINT_FALL_MS = 1600;
 const FAINT_FALL_GAME_S = 1.1;
 const FAINT_FALL_MAX_MS = 4000;
 const FAINT_COUNTDOWN_S = 10;
+/** ... and among the others of a Group Finder group, who can help them up. */
+const FAINT_GROUP_S = 20;
 const CLOUD_AUTOSAVE_MS = 30000;
 const CLOUD_PUSH_MIN_MS = 30000;
 /** A plain 409 (another save landed first) is merged and resent this many times before giving up. */
@@ -5097,13 +5099,22 @@ class Game {
     const num = el.querySelector('.faint-count');
     const fill = el.querySelector('.faint-bar i');
     const skip = el.querySelector('.faint-skip');
+    const help = el.querySelector('.faint-help');
     el.classList.remove('hidden');
     document.body.classList.add('fainted');
-    const end = Date.now() + FAINT_COUNTDOWN_S * 1000;
+    // The others of a group may get them up where they lie, so there is longer to wait for it.
+    const wait = (this.mmo?.finder?.helpers ? FAINT_GROUP_S : FAINT_COUNTDOWN_S) * 1000;
+    let end = Date.now() + wait;
     const tick = () => {
+      const rescue = this.mmo?.finder?.rescue || null;
+      if (rescue?.done > 0) end = Math.max(end, Date.now() + 3500);
       const left = Math.max(0, end - Date.now());
+      if (help) {
+        help.textContent = rescue ? (rescue.done > 0 ? `${rescue.by} is helping you up` : `${rescue.by} is coming to help you up`) : this.mmo?.finder?.helpers ? 'Your group can help you up where you are' : '';
+        help.classList.toggle('on', rescue?.done > 0);
+      }
       if (num) num.textContent = String(Math.ceil(left / 1000));
-      if (fill) fill.style.width = `${(left / (FAINT_COUNTDOWN_S * 1000)) * 100}%`;
+      if (fill) fill.style.width = `${(left / wait) * 100}%`;
       if (left <= 0) this.respawnPlayer();
     };
     if (skip) {
@@ -5129,6 +5140,14 @@ class Game {
     this.targeting?.stopFollow?.(true);
     this.targeting?.clear?.();
     this.targetFrame?.paint?.();
+  }
+
+  /** Helped up by somebody of the group, where the hunter lies. */
+  helpedUp(hp) {
+    const p = this.player;
+    this.clearFaint();
+    p.respawn(p.pos.x, p.pos.z);
+    p.hp = hp;
   }
 
   respawnPlayer() {
@@ -7562,6 +7581,7 @@ class Game {
       this.firstRun?.note('evade');
     }
     if (inp.take('mount') && !blocked) this.toggleMount();
+    if (inp.take('role') && !blocked) this.mmo?.finder?.useRole();
     SKILL_SLOTS.forEach(({ action }, slot) => {
       if (inp.take(action) && !blocked) this.castSlot(slot);
     });

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createBucket } from './limits.js';
-import { inAoi } from './protocol.js';
+import { inAoi, sameCopy } from './protocol.js';
 import { vaultOf } from './market.js';
 import { tradeable } from '../src/data/market.js';
 import { GROUND, cleanGroundDrop, groundPrivate } from '../src/data/groundItems.js';
@@ -101,7 +101,7 @@ export class WorldGround {
     const z = Math.round((Number(session.z) || 0) * 100) / 100;
     for (const it of this.items.values()) {
       if (!it.spill || it.owner !== owner || it.item !== id || it.kind !== kind || it.taking) continue;
-      if (!groundPrivate(it, now) || it.zone !== session.zone || Math.hypot(it.x - x, it.z - z) > 1.2) continue;
+      if (!groundPrivate(it, now) || it.zone !== session.zone || !sameCopy(it, session) || Math.hypot(it.x - x, it.z - z) > 1.2) continue;
       if (it.qty + qty > GROUND.maxQty) continue;
       it.qty += qty;
       it.spent = it.qty;
@@ -118,6 +118,7 @@ export class WorldGround {
       fx: x, fz: z,
       zone: session.zone,
       riftRunId: session.zone === 'rift' ? (session.riftRunId || null) : null,
+      denCopy: session.denCopy || null,
       owner,
       ownerRecord: String(session.charId || session.userId),
       byName: String(session.name || '').slice(0, 24),
@@ -160,6 +161,7 @@ export class WorldGround {
       fz: Math.round(session.z * 100) / 100,
       zone: session.zone,
       riftRunId: session.zone === 'rift' ? (session.riftRunId || null) : null,
+      denCopy: session.denCopy || null,
       owner,
       ownerRecord: session.guest || !session.userId ? null : String(session.charId || session.userId),
       byName: String(session.name || '').slice(0, 24),
@@ -242,6 +244,11 @@ export class WorldGround {
     this.remove(item, session);
     w.sendTo(session, 'ground_taken', { id: item.id, kind: item.kind, item: item.item, qty: item.qty });
     this.reply(session, msg, true, { ground_id: item.id });
+  }
+
+  /** Whether anything lies in a copy of an instance (server/denCopies.js). */
+  liesIn(copy, inst) {
+    return [...this.items.values()].some((it) => it.zone === 'cave' && (it.denCopy || null) === copy && inst.contains(it.x, it.z));
   }
 
   /** The stack leaves the world: everyone who saw it is told (and who took it, for the burst at their feet). */
