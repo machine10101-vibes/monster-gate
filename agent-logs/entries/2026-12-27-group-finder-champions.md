@@ -42,3 +42,30 @@
 ## How the champions find their way
 
 - `scripts/gen-den-floors.mjs` writes `server/den-floors.js`: where one can stand and how high, for all 29 instances, taken from the same code that builds them in the page. `tests/den-floors.test.js` builds them again and compares, so an instance that is changed without running the script fails the tests.
+
+## Checks
+
+- `tests/den-floors.test.js` (all 29 floors as the page builds them), `server/tests/finder-runs.test.js` (12 tests: champions fill the places, threat, guard and mending by role, splitting of rewards, joining a group under way, falling, leaving, coming back, results), `tests/group-finder.test.js` (20), `tests/mmo-client.test.js` (the heal's id).
+- One hunter with three champions, simulated on World 1 with the balance the game ships with: the Sewers at level 3 in 55 to 98 s, the Budge Nest at 5 in 94 s, the ice den at 55 in about 75 s, the Tide at 60 in about 100 s, Pirate Cove at 50 in 176 s, Blackrock at 65 in 215 s, Titan's Fold at 75 in 257 s, Hellmaw at 95 in 260 s, the Orrery at 95 in 890 s. The three great dens (Hollowmere, Sangrave, Loomdeep, some 90 monsters each) went on steadily and were not done after 16 minutes. The Budge Nest at level 1 was not done after 6 minutes, and the ice den at level 25 (meant for 55) wiped the group: too low is still too low.
+- World 1's time per tick with a group in an instance: 2.2 to 3.6 ms on average, 25 to 85 ms at worst.
+- Real browsers on a local World 1, Ann on a computer and Bea on a phone, each seeing the other and the same champions: queue, ready check, fight, results, next group; Bea joining Ann's group under way in a champion's place; falling and standing up at the gate; walking out and "Return"; a lost connection; leaving; a Paladin healing a champion (425 to 610 of 610); the notice at a gate.
+- `agent-logs/group-finder/check.mjs`, brought up to date, passes: two hunters as a quick group, a full group of four across the sea, notices to free hunters.
+- A page from before this change on the new World 1, and this page on a World 1 from before it: both queue, are offered a group and go in, without an error. The new page offers no champions there.
+- `npm test` on the final code: 4,381 tests, all passed. `npm run test:persistence`: 62 passed (nothing there is changed). `npm run build`: done. `node server/scripts/smoke.mjs`: passed. Browser smoke of the core loop (start, move, evade, attack, falling and standing up): passed.
+- Not checked: a signed-in group on the live site, and a real phone (the phone is a browser made to act as one).
+- Pictures: `agent-logs/group-finder/champions-*.jpg`.
+
+## Failures and retries
+
+- 2026-12-27, iteration 1, champions stopped in the Sewers, Tide, Blackrock, Pirate Cove and the great dens. Cause: the search for the way gave up too early, only four foes were looked at, and the ones that hold a ward shut were not put first. One search over the whole floor finds the next foe now, ward-holders and the boss first.
+- Same day, iteration 2, ticks of up to 219 ms. Cause: the same searches, run one by one on plain objects. Typed arrays and one search for all brought the worst to 85 ms.
+- Same day, iteration 3, champions caught on corners when ticks came slowly, and a boss passed over for good. Cause: steps too long for the corridor, and a foe once given up was never tried again. Long ticks are walked in short steps, and what was passed over is tried again after 45 s.
+- 2026-12-27 02:25 UTC, the browser harness stopped with "Cannot read properties of undefined (reading 'page')". Cause: a command sent before that hunter's page was open. It answers "not here yet" now.
+- 2026-12-27 02:31 UTC, a heal on a champion mended 0. Cause: the two older faults above. Fixed, and seen to work in the browser.
+- 2026-12-27 02:41 UTC, two versions tried at the same time: the second page never opened. Cause: both used the same cache of dependencies. Run one after the other they passed.
+- 2026-12-27 02:56 UTC, `npm test`: 5 of 4,381 failed. Two ran a boss on a stand-in for World 1 that had no groups (`fighters()` allows for that now), three pinned source text that this change reworded (Budge Nest, champions in the friends menu, the cap on heals) and were brought up to date.
+- 2026-12-27 03:00 UTC, the finder's browser check: "never happened: both see their group". Cause: the check read the visible text of a frame that shows only faces on a small screen. It reads the names themselves now.
+
+## Release
+
+- Not merged or published yet: waits for the owner's word. It needs the site and World 1. There is no migration and no Supabase function.
