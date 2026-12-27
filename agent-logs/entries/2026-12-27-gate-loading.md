@@ -44,4 +44,7 @@ Pictures: `agent-logs/gate-loading/`.
 
 ## Release
 
-On the branch `claude/nice-gates-cvllk8`, not merged, published or deployed. Needs the site and World 1.
+Merged in #997 as `b8ec4530` on 27 December 2026 with all its checks passed. "Build and publish GitHub Pages" and
+"World 1 production verification" passed on main; the site serves that build and the Gate's five pictures. World 1 was
+deployed on Render at 22:30 UTC and answered with build `b8ec45308e7a` by 22:33 UTC. Not looked at on the live site with a
+signed-in hunter.
