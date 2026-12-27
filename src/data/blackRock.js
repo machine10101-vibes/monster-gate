@@ -9,7 +9,7 @@ export const BLACK_DELVE = CAS_DENS.blackrock;
 const D = BLACK_DELVE;
 const room = (id) => D.rooms.find((r) => r.id === id);
 
-/** A dwarf is a pirate's rig cut down and broadened (src/entities/darkDwarfModel.js); each stands this large. */
+/** A dark dwarf's bones are src/entities/dwarfForm.js; each stands this large. */
 export const DARK_DWARF_SCALE = 1.15;
 export const SLAGMASTER_SCALE = 1.5;
 export const BLACK_ROCK_SCALE = 2.0;
@@ -61,47 +61,6 @@ export const inBlackDelve = (x, z) => x >= D.ox && z >= D.oz && x < D.ox + D.w &
 export const delvePosts = () => denPosts(D);
 
 /* ------------------------------------------------------------ palettes ------------------------------------------------------------ */
-
-const IRON = [0x3a3c42, 0x464850, 0x54565e, 0x64666e];
-const IRON_DARK = [0x24262a, 0x2c2e34];
-const BRONZE = [0x6a4a22, 0x80592a, 0x966a32, 0xb07e3c];
-const BRONZE_DARK = [0x46301a, 0x543a20];
-const ASH_SKIN = [0x8c8680, 0x98928c, 0xa49e98, 0xb0aaa4];
-const ASH_SHADE = [0x6c6862, 0x78746e];
-const ASH_BEARD = [0xbab6ae, 0xcecac2, 0xe2ded6];
-
-/** What the others start from: soot-black mail and plate, scorched bronze where a pirate wears brass, an ember sash. */
-const PAL_DARK_DWARF = {
-  navy: [0x1c1a1a, 0x232020, 0x2a2727, 0x322e2e, 0x3a3636],
-  navyDark: [0x0e0d0d, 0x131212, 0x181616],
-  gold: BRONZE,
-  goldDark: BRONZE_DARK,
-  leather: [0x1e1814, 0x28201a, 0x322820, 0x3c3026],
-  leatherDark: [0x100c0a, 0x18120e],
-  pants: [0x1a1818, 0x211e1e, 0x282424, 0x302b2b],
-  boot: [0x121010, 0x191616, 0x201c1c, 0x282323],
-  skin: ASH_SKIN,
-  skinShade: ASH_SHADE,
-  hair: ASH_BEARD,
-  shirt: [0x3a3c42, 0x44464c, 0x4e5056, 0x30323a],
-  red: [0xa83a14, 0xc24c18, 0xdc6220, 0xf07c2c],
-  hat: [0x24262a, 0x2c2e34, 0x34363c, 0x3e4046],
-  steel: IRON,
-  rope: [0x2a2c30, 0x4a4c52, 0x74767c],
-};
-
-/** King Black Rock: black plate chased with gold, a blood-dark mantle, a beard as black as his name. */
-export const PAL_BLACK_ROCK = {
-  ...PAL_DARK_DWARF,
-  navy: [0x121014, 0x17151a, 0x1d1a20, 0x242028, 0x2b2730],
-  navyDark: [0x08070a, 0x0c0b0e, 0x111014],
-  gold: [0xa07a28, 0xba9030, 0xd4a83c, 0xf0c450],
-  goldDark: [0x6a5018, 0x7e6020],
-  skin: [0x7e7872, 0x8a847e, 0x96908a, 0xa29c96],
-  skinShade: [0x5e5a56, 0x6a6662],
-  hair: [0x2c2a30, 0x38363c, 0x46444a],
-  red: [0x7a1410, 0x921a14, 0xac2018, 0xc8281e],
-};
 
 /** Colours for the dark dwarfs' effects: forge fire, the black of their stone and the iron of their gates. */
 export const EMBER = {

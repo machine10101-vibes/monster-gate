@@ -429,7 +429,7 @@ const _e = new THREE.Euler();
  * and lies as it lands with its arms flung out. `flat` is how thick it is lying down, by the length of its leg.
  * `pose`: what of him lies otherwise, or a function of how far over he is and the side that goes first.
  */
-export function fallFighter(m, dt, u, side, { way = 1, flat = 0.3, knees = 0.36, down = 0.78, pose = {} } = {}) {
+export function fallFighter(m, dt, u, side, { way = 1, flat = 0.3, knees = 0.36, down = 0.78, pose = {}, settle = null } = {}) {
   const { fighter: F, parts: p, root, walk: W } = m.model;
   const { H } = F;
   const D = (m.felled ||= { ...(m.fighting?.sp || STAND), bx: p.body.rotation.x, by: p.body.rotation.y, bz: p.body.rotation.z });
@@ -477,6 +477,8 @@ export function fallFighter(m, dt, u, side, { way = 1, flat = 0.3, knees = 0.36,
     go(L.knee, bent[1], 0, 0, q);
     go(L.foot, way > 0 ? 0.75 : 0.35, 0, 0, q);
   });
+  // One with a way of his own of going down on his knees and lying: his legs and how high he is, before his arms find the ground.
+  settle?.(m, dt, u, over);
   // Whatever is flung out comes to rest on the ground, not in it.
   if (over > 0.25) {
     root.updateMatrix();

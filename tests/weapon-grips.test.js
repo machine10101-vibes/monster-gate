@@ -101,6 +101,20 @@ test('the hammer kings carry their great weapons on the shoulder', () => {
   for (const type of SHOULDERED) eachHold(type, ([w], at) => assert.ok(w.y > 0.5 && w.z < 0, `${at}: up ${w.y.toFixed(2)}, back ${w.z.toFixed(2)}`));
 });
 
+test('nor does the King Under the Black Rock ever take his down, whatever else he does as he stands there', () => {
+  for (const id of ['m1', 'm2']) {
+    const m = new Monster(field(), 'blackrockking', 0, 0);
+    Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0, serverId: id, state: 'idle' });
+    for (let i = 1; i <= 60 * 50; i++) {
+      m.t = i / 60;
+      m.animate(1 / 60, 12);
+      if (i < 30 || i % 5) continue;
+      const [w] = weapons(m.model);
+      assert.ok(w.y > 0.5 && w.z < 0, `${id} at ${m.t.toFixed(1)} s: up ${w.y.toFixed(2)}, back ${w.z.toFixed(2)}`);
+    }
+  }
+});
+
 test('staffs stand upright, held by the shaft with the butt clear of the floor', () => {
   for (const type of STAVES) {
     eachHold(type, ([w], at) => assert.ok(w.y > 0.9, `${at}: up ${w.y.toFixed(2)}`));

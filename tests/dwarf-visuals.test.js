@@ -1,41 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Box3 } from 'three';
 import { blackrockPlate } from '../src/entities/armorBlackrock.js';
-import { buildBlackRock } from '../src/entities/darkDwarfModel.js';
-
-function geometry(root) {
-  const list = [];
-  root.traverse(o => { if (o.isMesh) list.push(o.geometry); });
-  return list;
-}
-
-test('the king shares geometry between spawns and keeps his weapon on its moving mount', () => {
-  for (const build of [buildBlackRock]) {
-    const { root, parts } = build();
-    const first = geometry(root);
-    const next = geometry(build().root);
-    assert.equal(first.length, next.length);
-    first.forEach((g, i) => assert.equal(g, next[i]));
-    const weapon = parts.gun ?? parts.sword ?? parts.hand;
-    assert.ok(geometry(weapon).length);
-    root.updateMatrixWorld(true);
-    const rest = new Box3().setFromObject(weapon);
-    const mount = parts.armR;
-    if (parts.muzzle) assert.equal(parts.muzzle.parent, weapon);
-    mount.rotation.x -= 1.1;
-    root.updateMatrixWorld(true);
-    assert.ok(rest.min.distanceTo(new Box3().setFromObject(weapon).min) > 0.04);
-  }
-});
-
-test('upgraded gear keeps the hidden boulder', () => {
-  const king = buildBlackRock().parts;
-  assert.equal(king.boulder.visible, false);
-  assert.equal(king.shouldered, true);
-  assert.equal(king.sword.parent, king.handR);
-  assert.equal(king.cape.parent, king.body);
-});
 
 test('the crown, enamel and guards fit the hunter grids, including mirrored limbs', () => {
   function grid(w, h, d, mirror = false) {

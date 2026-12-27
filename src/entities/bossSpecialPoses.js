@@ -3,6 +3,7 @@ import { COIL } from './dragonMoves.js';
 import { ROLL_MID } from './sobekar.js';
 import { BROADSIDE } from './pirateKing.js';
 import { WALTZ } from './sunlessPrince.js';
+import { HOMING } from './blackRock.js';
 import { HEAVEN } from './juggernaut.js';
 import { BLADE_STORM } from './shadowKing.js';
 import * as WYRM from './grand/specials/sunwyrm.js';
@@ -28,14 +29,7 @@ export const RIG = {
   darkprince: WALTZ,
   holyjuggernaut: HEAVEN,
   shadowking: BLADE_STORM,
-  // Wound round with the hammer behind him, thrown underhand; he waits with his hand out, and it comes back to it.
-  blackrockking: () => {
-    const coil = K({ lean: 0.3, twist: 1.15, rx: 0.75, rz: 0.4, re: -0.25, rb: 2.4, lx: -1.0, lz: 0.2, le: -0.6, ll: 0.7, lr: -0.75, kl: 0.4, kr: 0.8, crouch: 0.36, hx: 0.05 });
-    const thrown = K({ lean: 0.62, twist: -0.75, rx: -1.7, rz: 0.05, re: -0.05, rb: 0, lx: 0.7, lz: 0.6, le: -0.3, ll: 0.9, lr: -0.85, kl: 0.4, kr: 0.8, crouch: 0.3, hx: -0.1 });
-    const wait = K({ lean: 0.1, twist: -0.3, rx: -1.62, rz: 0.12, re: -0.25, rb: -0.5, lx: 0.2, lz: 0.6, le: -1.0, ll: 0.45, lr: -0.45, kl: 0.2, kr: 0.3, crouch: 0.14, hx: -0.05 });
-    const caught = K({ lean: -0.26, twist: 0.65, rx: -1.1, rz: 0.5, re: -1.3, rb: -1.9, lx: -0.6, lz: 0.7, le: -0.5, ll: 0.35, lr: -0.75, kl: 0.15, kr: 0.65, crouch: 0.24, hx: -0.1 });
-    return [[-1.1, null], [-0.5, coil], [-0.12, coil], [0.05, thrown, 'in'], [0.34, thrown], [0.6, wait], [1.28, wait], [1.42, caught, 'out'], [1.6, caught], [2.2, null]];
-  },
+  blackrockking: HOMING,
   // Right, left, both; and then with all of him.
   cyclopsking: () => {
     const right = K({ lean: -0.1, twist: 0.5, rx: -2.75, rz: 0.25, re: -0.7, rb: -2.6, lx: -0.5, lz: 0.6, le: -1.2, ll: 0.3, lr: -0.15, crouch: 0.08, hx: -0.15 });

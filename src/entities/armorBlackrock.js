@@ -4,7 +4,7 @@ import { hash3, jitter, shade } from '../engine/voxel.js';
  * Plate of the Dark Dwarf King (blackrockset): the harness of Black Rock, laid over the same body frame as the
  * other found plate. Thick black iron, every plate edged in gold, set with heartcoals (cut coals banded in gold
  * that burn ember-orange and never burn down) and cut with runes that burn the same colour. It echoes the King's
- * own model (darkDwarfModel.js): his crown of points with a burning stone at the front, his gold nasal and brow,
+ * own model (blackRockForm.js): his crown of points with a burning stone at the front, his gold nasal and brow,
  * his gold-rimmed black pauldrons and the runes of fire on his hammer.
  *
  *   helm   a squared great helm with a gold brow and nasal over a burning eye slit, under a crown of black iron
