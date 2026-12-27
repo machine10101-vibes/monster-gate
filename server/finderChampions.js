@@ -117,8 +117,10 @@ export function createDenChampions(hooks) {
       const d = far(o, c);
       if (o === c || d > 0.9) continue;
       const a = d > 0.01 ? Math.atan2(c.x - o.x, c.z - o.z) : m.side;
-      dx += Math.sin(a) * (0.9 - d) * dt * 5;
-      dz += Math.cos(a) * (0.9 - d) * dt * 5;
+      // A hunter who runs into them does not hold them up.
+      const push = (0.9 - d) * dt * (o.champion ? 5 : 2);
+      dx += Math.sin(a) * push;
+      dz += Math.cos(a) * push;
     }
     if (!dx && !dz) return;
     for (const [sx, sz] of [[dx, dz], [dx, 0], [0, dz]]) {
