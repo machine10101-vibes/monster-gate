@@ -1068,7 +1068,7 @@ export const MONSTERS = [
   },
   {
     id: 'hellcaller', name: 'Hellcaller', level: 104, temper: 'Gleeful', style: 'Ranged', habitat: 'The back of each hall of the Hellmaw',
-    desc: 'A thin demon in a torn hood of its own skin, ribs showing, horns curling back over its head and a skull on a chain in its left hand with hellfire burning in it. Callers stand behind the Ravagers and will not close: they mark a line on the floor, whisper to the skull, and throw it. A step off the line and it goes past, laughing.',
+    desc: 'The fool of the pit, on goat\'s legs. It has been out of its skin and come back in two colours of it: a hood, a collar cut in points and a cape, stitched up the seams, and open down the front over bare ribs with a heart alight behind them. Two great horns droop to either side of its grin like the ends of a jester\'s cap, and where that has bells it has heads: a hunter\'s, an orc\'s and a dwarf\'s, helmet and all. The one on the chain in its hand it whispers to. Then it whirls it over its horns and lets go, or bowls it along the floor like a skittle ball; it goes straight down the line marked for it, and a step off that is enough. Before it has done laughing there is another on the hook. Kill it and the heads roll off and go out one by one, and whoever was in them is let go.',
     lore: 'Every skull was somebody. The Callers know all their names and use them, which is how they get them to go so straight.',
   },
   {

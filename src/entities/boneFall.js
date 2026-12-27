@@ -68,9 +68,9 @@ export function fallApart(m, u, pieces, onHit = null) {
         o.updateWorldMatrix(true, true);
         const from = F.all.find((q) => q.free && q !== p && within(p.o, q.o));
         o.attach(p.o);
-        p.hull = p.big ? cornersOf(p.o, [], 7) : hull(p.o, p.soft);
+        p.hull = p.big ? cornersOf(p.o, p.soft, 7) : hull(p.o, p.soft);
         // What it came off, already lying there, settles again without it.
-        if (from) Object.assign(from, { hull: from.big ? cornersOf(from.o, [], 7) : hull(from.o, from.soft), still: false, down: 0 });
+        if (from) Object.assign(from, { hull: from.big ? cornersOf(from.o, from.soft, 7) : hull(from.o, from.soft), still: false, down: 0 });
         [p.vel, p.w] = [new THREE.Vector3(...(p.v || [0, 0, 0])), new THREE.Vector3(...(p.spin || [0, 0, 0]))];
       }
       if (p.still) continue;

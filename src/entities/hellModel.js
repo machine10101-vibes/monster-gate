@@ -3,7 +3,7 @@ import { hash3 } from '../engine/voxel.js';
 import { GLOW } from './piratePaint.js';
 import { shard, tongue } from './cinderModel.js';
 import { both, carveForm, clamp01, ell, hoop, links, path, plates, ramp01, shine, slab, toneAt, vnoise, web } from './giantForm.js';
-import { graspForm, hang, hangSkirt, hoofForm, leather, ragged, rebody } from './giantBody.js';
+import { hang, hangSkirt, hoofForm, leather, ragged, rebody } from './giantBody.js';
 
 /**
  * The demons of the Hellmaw, carved on the bodies of src/entities/giantBody.js: hoofed, clawed and horned, in hide the
@@ -28,14 +28,12 @@ const CHAR = 0x0b0608;
 
 const SKIN = {
   brute: [0x35090d, 0x561116, 0x791b1c, 0x9b2b25, 0xbd4334, 0xda6448],
-  caller: [0x38191b, 0x592a2a, 0x7b3e3a, 0x9b5850, 0xb8786a, 0xd29c88],
   warden: [0x240e13, 0x3e171d, 0x5a2329, 0x783236, 0x964845, 0xb26558],
   tyrant: [0x29060b, 0x480b12, 0x6b121a, 0x8f1e20, 0xb4342a, 0xd6573c],
 };
 
 /** `K` is how finely each is carved: the larger it stands, the finer, so a voxel is about as big on all of them. */
 const BUILD = {
-  caller: { W: 9, D: 5.8, belly: 0, arm: 3.2, leg: 4.1, shoulderX: 13, legX: 5, neck: 3, K: 1.45 },
   warden: { W: 13.4, D: 8.6, belly: 0.5, arm: 5.3, leg: 6, shoulderX: 18.4, legX: 7, neck: 5, K: 1.6 },
   tyrant: { W: 15, D: 9.2, belly: 0, arm: 6.1, leg: 6.9, shoulderX: 20.6, legX: 7.8, neck: 5.6, K: 1.65 },
 };
@@ -157,49 +155,6 @@ const paintSkullPiece = (K, r, ramp = BONE, opts = {}) => carveForm({
 });
 
 /* ------------------------------------------------------------ heads ------------------------------------------------------------ */
-
-/** The Caller's: a skull's grin in a torn cowl of its own skin, and horns that curl back over it. */
-const callerHead = (K) => carveForm({
-  K, box: [-13, 13, -9, 25, -17, 10], blend: 1, shell: 1.1, core: SKIN.caller[0],
-  shapes: [
-    ell('face', [0, 8, 0.4], [4.9, 6, 5.6]),
-    ell('face', [0, 2.4, 2.8], [3.3, 3.2, 3.4]),
-    path('brow', [[-4.2, 9.8, 3], [-2, 10, 5.2], [0, 9, 5.7], [2, 10, 5.2], [4.2, 9.8, 3]], 0.9, 0.9),
-    ...both((k) => [
-      ell('cheek', [k * 3.4, 5.4, 3.4], [1.4, 1.1, 1.8]),
-      path('horn', [[k * 3.8, 12.8, 0.6], [k * 6.6, 18.4, -1.6], [k * 8, 20.4, -8], [k * 8.6, 16, -13.4], [k * 9.4, 10.6, -13], [k * 10, 8.8, -9.4]], 2, 0.3, { hard: true }),
-      path('cowl', [[k * 5.4, 11.4, 1.2], [k * 6.3, 5.6, 1.6], [k * 6, -0.6, 1.4], [k * 5.4, -5.6, 3]], 1.35, 0.8),
-    ]),
-    ell('hood', [0, 9.8, -2.6], [6.6, 6.6, 6.2]),
-    ell('hood', [0, 2.6, -4], [6.2, 6.4, 4.6]),
-  ],
-  paint: (q) => {
-    const { x, y, z, d, tag } = q;
-    if (tag === 'horn') return keratin(q, 20);
-    const ax = Math.abs(x);
-    if (tag === 'hood' || tag === 'cowl') {
-      // The skin was cut in strips and pulled up; its edge is torn, and it has been stitched where it split.
-      if (d > 0.5) return 0;
-      if (tag === 'hood' && z > 3.4) return 0;
-      if (Math.abs(x + Math.sin(y * 0.9) * 0.5) < 0.42 && z < 0) return CHAR;
-      if (Math.abs(x) < 1.4 && z < 0 && ((y % 2) + 2) % 2 < 0.6) return BONE[2];
-      const fold = Math.sin(Math.atan2(x, z) * 9 + y * 0.2);
-      return toneAt(SKIN.brute, 0.3 + fold * 0.14 + q.ny * 0.22 - q.crease * 0.2);
-    }
-    if (d > 0) return 0;
-    if (z > 2) {
-      const e = Math.hypot((ax - 2.2) * 0.9, y - 7.5 + (ax - 2.2) * 0.2);
-      if (e < 0.75) return WHITE;
-      if (e < 1.15) return FIRE;
-      if (e < 1.9) return CHAR;
-      if (ax < 0.95 && ax > 0.18 && y > 4.6 && y < 6.4) return CHAR;
-      // A grin from ear to ear, turned up at the ends.
-      const lip = 2.4 + ax * ax * 0.13;
-      if (Math.abs(y - lip) < 1.3 && ax < 4) return Math.abs(y - lip) < 0.34 ? RED : Math.floor((x + 30.45) / 0.9) % 2 ? toneAt(BONE, 0.9) : CHAR;
-    }
-    return flesh(SKIN.caller, q, 0.06);
-  },
-});
 
 /** Krazhul's: horns sawn short and capped, and an iron muzzle riveted over everything under the eyes. */
 const wardenHead = (K) => carveForm({
@@ -460,57 +415,7 @@ function demon(parts, piece, key, { head, worn = () => 0, skinOpts = {}, extra =
   return B;
 }
 
-/* ------------------------------------------------------------ the four of them ------------------------------------------------------------ */
-
-export function hellcallerExtras(parts, piece) {
-  const B = demon(parts, piece, 'caller', {
-    head: callerHead,
-    hands: [undefined, graspForm(BUILD.caller.arm, 1, 2.4, 2.6)],
-    skinOpts: { ribs: 0.34 },
-    spurs: false,
-    extra: (part, k) => {
-      if (part === 'foreArm' && k > 0) return [-0.86, -0.28, 0.3, 0.88].map((d) => shard('claw', [k * Math.cos(d) * 2.6, -17.6, 0.5 + Math.sin(d) * 2.6], [-k * 0.1, -1, 0], 4.4, 0.8));
-      if (part === 'upperArm') return [shard('spur', [k * 1.4, 1.6, -0.6], [k * 0.7, 0.72, -0.1], 5.4, 1.2), shard('spur', [k * 1.2, 1.4, -2], [k * 0.44, 0.74, -0.5], 4, 1)];
-      if (part === 'torso') return [0, 1, 2, 3, 4, 5].map((i) => shard('spur', [0, 5 + i * 3.4, -5.4], [0, 0.2, -1], 3.4, 1));
-      return [];
-    },
-    worn: (part, k, q, b) => {
-      const { x, y, z } = q;
-      if (part === 'torso') {
-        // Its ribs show through, and what is between them is lit from inside.
-        const ax = Math.abs(x);
-        if (q.nz > 0.2 && y > 7 && y < 20.4 && ax < b.W * 0.72 && q.tag !== 'spur') {
-          if (ax < 1) return q.d > 0.7 ? -1 : toneAt(BONE, 0.5 + (((y % 2.4) + 2.4) % 2.4 < 0.5 ? -0.24 : 0.1));
-          const u = (((y + ax * 0.42) % 2.8) + 2.8) % 2.8;
-          if (u < 1.2) return q.d > 0.7 * Math.sin((u / 1.2) * Math.PI) ? -1 : toneAt(BONE, 0.3 + (u > 0.7 ? 0.3 : 0) - ax * 0.02);
-          return q.d > -0.4 ? -1 : burn(0.62 - Math.hypot(x, y - 14) * 0.07);
-        }
-        // Its own skin, pulled up into the cowl, lies over the shoulders.
-        if (y > 20.6 - Math.sin(Math.atan2(x, z) * 7) * 1.2) return q.d > 1 ? -1 : toneAt(SKIN.brute, 0.3 + Math.sin(Math.atan2(x, z) * 11) * 0.12 + q.ny * 0.2);
-        return ring(q, 0.6, 3.6, 1.1);
-      }
-      if (part === 'foreArm') return wrapped(q, -9.6, -4.6, 2.8);
-      return 0;
-    },
-  });
-  // Long rags with the brands of the pit down the front of them.
-  hangSkirt(parts, piece, 'robe', {
-    len: 32, flare: 3, open: 0.5, layers: [
-      { out: 0.7, thick: 0.9, hem: (a) => (Math.abs(a) < 0.5 ? 26 - Math.abs(a) * 9 : 0), paint: (p) => (p.hem < 0.9 || Math.abs(p.a) > 0.42 ? BRASS[1] : pitMark(p.a * 6.4, ((p.h + 1) % 7.4) - 3.7, 1.9) ? RED : RAG[1]) },
-      { out: -0.6, thick: 1.1, hem: ragged(32, 15, 13, 431), folds: 11, deep: 0.8, paint: (p) => (p.hem < 0.8 ? DEEP : tatter(RAG, 432)(p)) },
-    ],
-  });
-  hang(parts.body, piece, 'buckle', () => paintSkullPiece(B.K, 1.9, BONE, { horns: 0 }), 0, 2.4, B.D + 0.2);
-  // The skull on its chain: it hangs from the left fist, where a gunner holds a pistol, and the same arm throws it.
-  parts.gun = hang(parts.handL, piece, 'lantern', () => carveForm({
-    K: B.K + 0.2, box: [-8, 8, -6, 13, -7, 7], blend: 0.8, core: HOT & 0xffffff,
-    shapes: [...skullShapes([0, 0, 0], 3.1, { horns: 0 }), ...links('link', [0, 3.4, 0], [0, 11.4, 0], 0, 0.8), tongue(0, 1.6, -0.6, 8.4, 2.2, 0.8, -1.4, 1), tongue(-1.6, 1.4, -0.6, 6, 1.6, -1.6, -1, 2), tongue(1.8, 1.4, -0.4, 6.4, 1.6, 1.8, -0.8, 3), tongue(0, -1, -2.4, 6, 1.7, 0, -2.6, 4)],
-    paint: (q) => (q.tag === 'flame' ? blaze(q) : q.tag === 'link' ? (q.d > 0 ? 0 : iron(q, 0.2)) : skullPaint(q, [0, 0, 0], 3.1, BONE)),
-  }), 0.6, -11.2, 0);
-  parts.orb = parts.gun;
-  parts.gun.userData.muzzle = [0, 0, 0];
-  parts.sword.visible = false;
-}
+/* ------------------------------------------------------------ the two of them ------------------------------------------------------------ */
 
 export function chainWardenExtras(parts, piece) {
   const B = demon(parts, piece, 'warden', {

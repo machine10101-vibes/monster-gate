@@ -55,6 +55,18 @@ after pictures sent to the owner. They go live once all ten are done.
   with loot froze then, while the ends of the Cinder Thrall, the Ember Caster, Skorr, Ashara and this one run to between 2.5 and 3.4 s, and all of the others faded 0.25 s too late to be seen whole. Loot can still be taken after 1.7 s, as before; the body plays on to its end where it lies. (4) `reachTo` moved from Skorr's file to `fighterMoves.js`.
 - Tests: new `ravager-model` (8); a new one in `corpse-loot` that tries the end of every such fighter; it is in `den-monsters`, `monster-steps` (dip 0.15), `monster-same-view` and `weapon-grips`.
 
+## 85. The Hellcaller (`src/entities/hellcallerForm.js`, `hellcaller.js`)
+
+- Body: 51406 triangles in 41 meshes (budget 60000; the old one 39946 in 24), in place of an upright man in a red hood. The fool of the pit, on goat's legs, stooped in its own skin sewn in two colours: hood, collar cut in points, cape. Bare ribs with a heart alight behind them. Two great horns droop to either side like the ends of a jester's cap, with three heads for bells: a hunter's, an orc's and a dwarf's in its helmet. A fourth is on the chain in its hand.
+- Movement: every head on a chain swings by its own weight, trails as it runs and chatters as it laughs. The heart beats twice and rests, faster as it hunts. Hunting, it holds the head by its cheek and mutters to it, and beckons with the other hand. Two throws where there was one: it whirls the head twice round over its horns and lets go, or bowls it along the floor.
+  What flies is that very head, face first, with its fire and a link of its chain behind it. The next comes up on the empty hook in a puff of fire and it takes that.
+- Alone: talks with the head and both laugh; flicks the one on its left horn; dances; takes a deep bow.
+- Death: over on its back, laughing, its hooves in the air, then they drop; the four heads come off, roll away and go out one after another, and something white goes up out of each.
+- Damage, timing and reach are as they were. New codex text (World 1 has to be deployed with the ten).
+- The old builder, its head and its colours are gone from `giantModel.js` and `hellModel.js`.
+- Shared: `reachTo` can send the right hand too; in `boneFall.js` a piece fitted to its carving (`big`) can now leave out what hangs loose on it (`soft`).
+- Tests: new `hellcaller-model` (8); it is in `den-monsters`, `monster-steps` (dip 0.1) and `monster-same-view`.
+
 ## Failures and retries
 
 - 2026-12-27 16:20, 81, iteration 1, first pictures: the iron as pale as the old one's, a long apron that hid his short legs, the vents and shoulders all alight, no eyes to be seen. Root causes: the iron's ramp began too light; heat the same all over. Retry: longer legs, blacker iron, a short apron, calmer vents, slit eyes. Outcome: reads at once.
@@ -87,6 +99,12 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-27 18:27, 84: "Cannot read properties of undefined (reading 'length')" building another demon. Root cause: I had taken out a skin (`SKIN.brute`) that it still wears in one place. Retry: put back. Outcome: passes.
 - 2026-12-27 18:34 to 18:45, 84, iteration 6, `monster-steps` and `den-monsters`: "stands -0.034 from the ground"; "chase: -0.196 m"; "it lies 3.73 m high"; "windup: -0.137 m". Root causes: soles, claws and shin hair carved too long; the tongue in the floor as it breaks into a run; its horns up as it lay face up. Retry: shorter, the free arm bends and the tongue lifts before the
   floor, its head thrown back. Struck from a stand without a windup the point of the cleaver still passes 0.12 m under the floor for a frame, so its row allows 0.15. Outcome: 247/247.
+- 2026-12-27 19:00 to 19:02, 85, iteration 1, first pictures: the cape lay over its front, the beard hid its ribs. Root cause: the cape hung as cloth round the body, not behind it. Retry: `behind`, a shorter beard, knot and collar. Outcome: reads at once.
+- 2026-12-27 19:02 to 19:05, 85, iteration 2, its films: the forearm across its face as it takes the next head; the head it talks to before its own face; hooves that hardly left the floor in the dance. Root causes: the elbow turned the wrong way; a pose set by eye; hops too quick and too low for the smoothing. Retry: the elbow measured all the way round, the pose solved, five hops for seven and twice as high. Outcome: clear.
+- 2026-12-27 19:05 to 19:06, 85, iteration 3, its death: an arm and a horn up in the air. Retry: arms of their own by the side it rolls to, five settings measured. Outcome: at rest.
+- 2026-12-27 19:07 to 19:09, 85, iteration 4, its own tests, 4 of 8: "-0.402 m from its head"; "before its face, not in it"; "it lies on the floor away from its horns: 0.159"; and one bound of mine too tight. Root causes: the fallen heads rested on the corners of their boxes and on their flames (the shared `soft`, above); 0.1 m of it was only the test's floor, which counts as shallow water; its legs lay 0.3 m up. Retry: the shared fix, legs of its own, boxes no longer used to measure round things. Outcome: 7 of 8.
+- 2026-12-27 19:09 to 19:17, 85, iteration 5, the wider groups: "a planted foot slides at 0.56 m/s"; "stands -0.168 from the ground"; "0.578 m from its head". Root causes: steps lifted too high (0.36); a link of chain out of sight was left at its feet; its head turns to the one in its hand at a run. Tried for the last: arm further out, twice (no change). Retry: 0.24; the link put with the others; the head is kept a cheek's breadth off. Outcome: all pass.
+- 2026-12-27 19:18 to 19:25, 85, photos in the Hellmaw with pieces of it missing. Root cause: the camera stood in the rock; asked what lies between, the scene names the rock at the bad spots and nothing but the Hellcaller at a clear one. Retry: another of them, in the open. Outcome: whole, idle and throwing.
 
 ## Checks
 
@@ -94,6 +112,7 @@ after pictures sent to the owner. They go live once all ten are done.
 - 82, 2026-12-27, from 17:06 to 17:12: groups 273/273, 61/61, 113/113, 677/677; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Emberdeep, idle and throwing, with no console errors but the two refused outside requests.
 - 83, 2026-12-27, from 17:40 to 17:57: groups 328/328, 61/61, 114/114, 677/677; after the last change of colour and of the height of his name the five files nearest to him again, 351/351; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Heart of the Mountain, coming on and winding up, with no console errors but the two refused outside requests.
 - 84, 2026-12-27, from 18:28 to 18:50: groups 344/345 (the windup above, then the two files again 247/247), 61/61, 115/115, 679/679; its own, Skorr's, the grips and the loot tests again after the last change, 29/29; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Hellmaw, idle and coming on, with no console errors but the two refused outside requests.
+- 85, 2026-12-27, from 19:25 to 19:32, after the last change: groups 356/356, 61/61, 116/116, 681/681; `npm run build` passes; seen beside an orc and in the Hellmaw, idle and throwing, with no console errors but the two refused outside requests. Seen in the codex and the portrait.
 
 ## Release
 

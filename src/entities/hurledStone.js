@@ -1,11 +1,13 @@
 import { Group, MeshBasicMaterial, Vector3 } from 'three';
 import { CYCLOPS_HURLER_SCALE, STONESEER_SCALE } from '../data/cyclopsKing.js';
 import { EMBER_CASTER_SCALE, FLAMECALLER_SCALE } from '../data/magmaLord.js';
+import { HELL_CALLER_SCALE } from '../data/pitTyrant.js';
 import { CYC_U } from './cyclopsForm.js';
 import { cyclopsHurlerForm } from './cyclopsHurlerForm.js';
 import { emberCasterForm } from './emberCasterForm.js';
 import { flamecallerForm } from './flamecallerForm.js';
 import { hangForm } from './formRig.js';
+import { CALLER_AT, CHAIN, CROWN, PIT_U, hellcallerForm } from './hellcallerForm.js';
 import { SEER_AT, stoneSeerForm } from './stoneSeerForm.js';
 
 const rigs = {};
@@ -52,6 +54,25 @@ const STONES = {
     const ball = rigs.sun.joint(all, [0, 0, 0], 'sun');
     rigs.sun.joint(ball, [0, 0, 0], 'rays');
     return ball;
+  },
+  // The head the Hellcaller let go of, screaming, face first, with its fire and its chain after it.
+  skull(g, { vx = 0, vy = 0, vz = 1 }) {
+    if (!rigs.skull) rigs.skull = hangForm(hellcallerForm(), 1, undefined, new MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+    const all = new Group();
+    g.add(all);
+    all.scale.setScalar(HELL_CALLER_SCALE);
+    all.quaternion.setFromUnitVectors(UP, BACK.set(-vx, -vy, -vz).normalize());
+    const licks = rigs.skull.joint(all, [0, 0, 0], 'crown');
+    licks.name = 'licks';
+    licks.scale.set(1.2, 1.7, 1.2);
+    rigs.skull.joint(all, [0, (CROWN + CHAIN.link) * PIT_U, 0], 'link');
+    const face = new Group();
+    all.add(face);
+    // Its crown is behind it: it looks where it is going.
+    const head = rigs.skull.joint(face, [0, 0, 0], 'skull0');
+    head.rotation.x = 0.9;
+    rigs.skull.joint(head, CALLER_AT.chin.map((v) => v * PIT_U), 'chin0').rotation.x = 0.6;
+    return face;
   },
 };
 const UP = new Vector3(0, 1, 0);

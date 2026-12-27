@@ -125,19 +125,19 @@ function takeHold(F, w) {
   p.elbowL.rotation.x += (bend - p.elbowL.rotation.x) * w;
 }
 
-/** Puts the free hand at `at` (in the space of the chest, metres), `w` of the way: `palm` past its wrist, the elbow turned out by `out`. */
-export function reachTo({ parts: p, fighter: F }, at, w, out, palm = 0) {
+/** Puts the free hand (`k` 'R': the other) at `at` (in the space of the chest, metres), `w` of the way: `palm` past its wrist, the elbow turned out by `out`. */
+export function reachTo({ parts: p, fighter: F }, at, w, out, palm = 0, k = 'L') {
   if (!(w > 0.002)) return;
   const { upper } = F;
   const fore = F.fore + palm;
-  _g.d.copy(at).sub(p.armL.position);
+  _g.d.copy(at).sub(p[`arm${k}`].position);
   const far = clamp(_g.d.length(), abs(upper - fore) + 0.02, (upper + fore) * 0.985);
   const bend = -Math.acos(clamp((far * far - upper * upper - fore * fore) / (2 * upper * fore), -1, 1));
   _g.d.normalize();
   _g.w.set(0, -upper - fore * cos(bend), -fore * sin(bend)).normalize();
-  _g.q.setFromUnitVectors(_g.w, _g.d).premultiply(_g.r.setFromAxisAngle(_g.d, out));
-  p.armL.quaternion.slerp(_g.q, w);
-  p.elbowL.rotation.x += (bend - p.elbowL.rotation.x) * w;
+  _g.q.setFromUnitVectors(_g.w, _g.d).premultiply(_g.r.setFromAxisAngle(_g.d, k === 'L' ? out : -out));
+  p[`arm${k}`].quaternion.slerp(_g.q, w);
+  p[`elbow${k}`].rotation.x += (bend - p[`elbow${k}`].rotation.x) * w;
 }
 
 /**
