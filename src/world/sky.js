@@ -1,5 +1,6 @@
 import { waterSky } from './waterDetail.js';
 import * as THREE from 'three';
+import { lamp } from '../engine/lamps.js';
 import { GeometryBatch, clamp, smoothstep, lerp } from '../engine/voxel.js';
 import { cloudShadowUniforms } from '../engine/materials.js';
 import { order } from '../engine/paintShop.js';
@@ -87,7 +88,7 @@ export class Sky {
 
     this.torchLights = [];
     for (let i = 0; i < 3; i++) {
-      const l = new THREE.PointLight(0xffa850, 0, 9, 1.6);
+      const l = lamp(0xffa850, 0, 9, 1.6);
       scene.add(l);
       this.torchLights.push(l);
     }

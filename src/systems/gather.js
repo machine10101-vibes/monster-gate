@@ -1,5 +1,6 @@
 import { METALS, hatchetPower, pickaxePower } from '../data/metals.js';
 import * as THREE from 'three';
+import { lamp } from '../engine/lamps.js';
 import { FISH, GOODS, LEVEL_SKILLS, ROCKS, TREES, TREE_RARES, burnChance, burnXp, burntGoodId, chopChance, cookLevel, chopSwingTime, cookTime, fishChance, fishTickTime, isFishGood, lightChance, lightTime, mineChance, mineSwingTime, oreStrikeSucceeds, pickFish, treeByLog } from '../data/gathering.js';
 import { NEED_SHEARS, SHEEP, fleeceId, shearChance, shearSwingTime } from '../data/weaving.js';
 import { shearStand } from '../world/gatherSite.js';
@@ -1028,7 +1029,7 @@ export class Gathering {
     root.position.set(x, y, z);
     root.rotation.y = Number.isFinite(opts.rot) ? opts.rot : Math.random() * Math.PI * 2;
     g.scene.add(root);
-    const light = new THREE.PointLight(0xff7a22, 2.2, 8, 1.8);
+    const light = lamp(0xff7a22, 2.2, 8, 1.8);
     light.position.set(x, y + 0.62, z);
     g.scene.add(light);
     const age = Math.max(0, Number(opts.age) || 0);

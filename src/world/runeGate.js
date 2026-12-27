@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lamp } from '../engine/lamps.js';
 import { toonMaterial } from '../engine/materials.js';
 import { withSkins } from '../engine/skins.js';
 import { VOXEL_GLOW, VoxelModel, hash3, shade } from '../engine/voxel.js';
@@ -417,7 +418,7 @@ export function placeRuneGate(world, spec) {
   smoke.points.renderOrder = 5;
   group.add(smoke.points);
 
-  const light = new THREE.PointLight(0xff3a1a, 2.4, 12, 1.5);
+  const light = lamp(0xff3a1a, 2.4, 12, 1.5);
   light.position.set(0, 1.8, 1.2);
   group.add(light);
 

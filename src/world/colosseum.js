@@ -1,6 +1,7 @@
 import { VALE_QUARTERMASTERS } from '../data/valeGoods.js';
 import { keepPainted } from '../engine/graphicsLoss.js';
 import * as THREE from 'three';
+import { lamp } from '../engine/lamps.js';
 import { ARENA_CENTRE, ARENAS, arenaBlocked, arenaById, arenaInside, arenaResolve, obstacleDistance } from '../data/arenas.js';
 import { FIELD, FIELD_CENTRE, FIELD_SPAN } from '../data/battlefield.js';
 import { buildVale, valeHeight } from './battlefield.js';
@@ -65,9 +66,9 @@ function buildBoard(group, x, z, floor, yaw = 0, tilt = 0) {
   const board = new THREE.Mesh(new THREE.BoxGeometry(5.0, 3.15, 0.16), face);
   board.position.set(0, 2.85, 0);
   const frame = signupFrame({ x: BOARD_POST, y0: 1.275, y1: 4.425, deep: 0.08 });
-  const lamp = new THREE.PointLight(0xffc870, 8, 22, 2);
-  lamp.position.set(0, 3.4, 1.2);
-  root.add(board, ...frame, lamp);
+  const light = lamp(0xffc870, 8, 22, 2);
+  light.position.set(0, 3.4, 1.2);
+  root.add(board, ...frame, light);
   group.add(root);
   return root;
 }
