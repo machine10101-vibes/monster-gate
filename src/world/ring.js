@@ -1538,6 +1538,15 @@ function arcticPass(data, kind, cut) {
 }
 
 export function generateRing(oak, south) {
+  const making = ringLands(oak, south);
+  for (;;) {
+    const step = making.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** Every land round Oakhollow and Southford, giving way after each one (World.raise). Returns them all. */
+export function* ringLands(oak, south) {
   const order = ['northleas', 'brookside', 'eastleas', 'harefield', 'goldmead', 'longacre', 'hayfield', 'lagoon', 'sunken', 'canopy', 'tigerwood', 'pirateshore', 'shellbeach', 'snowfall', 'icewind', 'rimefang', 'glimmerfrost', 'ashroad', 'warfield', 'dawnspire', 'hellspire', 'cinderfall', 'sunspill', 'glassroad', 'deepwell', 'greenbowl', 'gilantreNw', 'gilantreNe', 'gilantreSw', 'gilantreSe', 'silverrunNorth', 'silverrunWest', 'silverrunEast', 'silverrunRiver', 'silverrunPeak', 'fernreach', 'mistvale', 'vinecrest', 'sunfeather', 'glacierbay', 'frostshore', 'seawind', ...NORTH_FOREST_KINDS, ...PENINSULA_KINDS];
   const made = {};
   const lands = [];
@@ -1615,6 +1624,7 @@ export function generateRing(oak, south) {
           ? (lx) => 0.35 * smoothstep(W - 34, W - 1, lx)
           : () => 0,
     });
+    yield;
   }
   // Goldmead is not frosted from its side as well. Snowfall already lets its snow thin out into meadow over its
   // own west quarter (arctic.js snowCoverAt); with snow laid on Goldmead's east edge too, the walk east went

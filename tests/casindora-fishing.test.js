@@ -120,7 +120,7 @@ test('the server makes a node for every Casindora spot and grants only that wate
 
 test('the client builds the spots with their server ids and keeps the banks clear of dressing', () => {
   const g = src('../src/world/gatherSite.js');
-  assert.match(g, /buildCasindoraFishing\(world\);/);
+  assert.match(src('../src/world/world.js'), /\*casindoraSteps\(\) \{[\s\S]*?buildCasindoraFishing\(this\);/, 'laid with the rest of the continent');
   assert.match(g, /serverId: f\.id/);
   // A Casindora lake or river spot must not reuse the Oakhollow dock rule ('lake') or Southford's ('river').
   assert.match(g, /`cas-\$\{f\.water\}`/);

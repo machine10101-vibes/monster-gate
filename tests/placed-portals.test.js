@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { World } from '../src/world/world.js';
-import { syncPlacedPortals } from '../src/world/teleport.js';
+import { placeTeleportPortals, syncPlacedPortals } from '../src/world/teleport.js';
 import { PORTALS, allPortals, isPortalId, portalById, setPlacedPortals } from '../src/data/portals.js';
 import { PLACED_PORTAL_ID } from '../supabase/functions/_shared/statBounds.js';
 import { Progress } from '../src/systems/progress.js';
@@ -14,6 +14,7 @@ const SKY = { id: 'tp_sky01', name: 'Sky Gate', place: 'On the ridge', x: 300, z
 function bareWorld() {
   const w = new World('high');
   w.heightAt = () => 2;
+  w.raised.add('noreldin');
   w.teleports = PORTALS.map((p) => ({ ...p }));
   return w;
 }
@@ -44,6 +45,28 @@ test('placed portals go up, move and come down on a running world, colliders and
     syncPlacedPortals(w, setPlacedPortals([]));
     assert.equal(w.teleports.length, PORTALS.length);
     assert.equal(blocked(w, pillar(moved).x, pillar(moved).z), false);
+  } finally {
+    setPlacedPortals([]);
+  }
+});
+
+test('a portal on the continent that is not made is listed, and its arch goes up when that continent is made', () => {
+  try {
+    const w = bareWorld();
+    const far = { ...SKY, x: 2300 };
+    syncPlacedPortals(w, setPlacedPortals([far]));
+    const waiting = w.teleports.find((t) => t.id === 'tp_sky01');
+    assert.deepEqual([waiting.x, waiting.name, waiting.group], [2300, 'Sky Gate', null]);
+    w.raised.add('casindora');
+    placeTeleportPortals(w);
+    const sites = w.teleports.filter((t) => t.id === 'tp_sky01');
+    assert.equal(sites.length, 1);
+    assert.ok(sites[0].group?.parent === w.group && blocked(w, 2300 + Math.cos(far.yaw) * 1.3, far.z - Math.sin(far.yaw) * 1.3));
+    // One taken away while it waits leaves nothing behind.
+    const other = bareWorld();
+    syncPlacedPortals(other, setPlacedPortals([far]));
+    syncPlacedPortals(other, setPlacedPortals([]));
+    assert.equal(other.teleports.length, PORTALS.length);
   } finally {
     setPlacedPortals([]);
   }
