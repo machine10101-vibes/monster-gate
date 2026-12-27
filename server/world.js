@@ -21,6 +21,8 @@ import { GEAR_REQ_STATS, meetsGear, usableArmor } from './gearGate.js';
 import { createPvpRuntime } from './pvp.js';
 import { createGroupFinder } from './groupFinder.js';
 import { createFinderRuns } from './finderRuns.js';
+import { createFinderBoard } from './finderBoard.js';
+import { groupsAfter, normalizeGroups } from '../src/data/finderRecord.js';
 import { provoke, targetFor } from './threat.js';
 import { normalizePvpLog } from '../src/data/pvpLog.js';
 import { normalizeFieldRecord } from '../src/data/battlefield.js';
@@ -517,6 +519,13 @@ export class World {
       levelOf: (s) => hunterLevel((stat) => levelForXp(s[`${stat}Xp`] || 0, stat)),
       partyOf: (id) => this.social.parties.partyOf(id),
       formParty: (ids, leader) => this.social.bringTogether(ids, leader),
+      /** An instance cleared goes on a hunter's record at once. */
+      record: (s, instance, time) => {
+        const { groups, mark } = groupsAfter(s.finderGroups, instance, time);
+        s.finderGroups = groups;
+        if (this.persist && s.userId && !s.guest) void this.persist.saveCharacter(s.charId || s.userId, { pvp: { groups } }, { immediate: true }).catch((err) => console.warn('group record save', err?.message || err));
+        return mark;
+      },
       leaveParty: (session) => { if (this.social.parties.partyOf(session.id)) void this.social.handle(session, { type: 'party_leave' }); },
       itemOf: worldCombatItem,
       dirty: (c) => this.dirty.add(c.id),
@@ -530,7 +539,15 @@ export class World {
         this.combatLoot.strike?.(c, monster, blow.damage * times, blow.crit)?.catch?.((err) => console.warn('champion strike', err?.message || err));
       },
     });
+    const finderBoard = createFinderBoard({
+      now: () => this.now(),
+      send: (session, type, data) => send(session.ws, type, data),
+      saved: (n) => this.persist?.finderRecords?.(n) || [],
+      everyone: () => this.players.values(),
+      monsters: () => this.monsters,
+    });
     this.finder = createGroupFinder({
+      board: finderBoard,
       runs: this.runs,
       now: () => this.now(),
       send: (session, type, data) => send(session.ws, type, data),
@@ -1105,6 +1122,7 @@ export class World {
       pvpGauntlet: normalizeGauntlet(row?.state?.pvp?.gauntlet),
       pvpCup: normalizeCup(row?.state?.pvp?.cup),
       pvpLessons: normalizeLessons(row?.state?.pvp?.lessons),
+      finderGroups: normalizeGroups(row?.state?.pvp?.groups),
       pvpTitle: titleEarned(row?.state?.pvp?.gauntlet?.title, row?.state?.pvp) ? row.state.pvp.gauntlet.title : null,
       riftClearAt: Number(row?.state?.riftClearAt) || 0,
       movedAt: 0,
@@ -1139,7 +1157,7 @@ export class World {
       resumeToken: token,
       resumed: !!slot,
       you: { id: session.id, name: session.name, guest: false, user_id: ident.userId,
-        pvp_rating: session.pvpRating, pvp_wins: session.pvpWins, pvp_losses: session.pvpLosses, pvp_log: session.pvpLog, pvp_field: session.pvpField, pvp_gauntlet: session.pvpGauntlet, pvp_cup: session.pvpCup, pvp_lessons: session.pvpLessons },
+        pvp_rating: session.pvpRating, pvp_wins: session.pvpWins, pvp_losses: session.pvpLosses, pvp_log: session.pvpLog, pvp_field: session.pvpField, pvp_gauntlet: session.pvpGauntlet, pvp_cup: session.pvpCup, pvp_lessons: session.pvpLessons, finder_groups: session.finderGroups },
       pose: { x: home.x, y: home.y, z: home.z, yaw: home.yaw, zone: home.zone },
       // The match they are still in: told of at once, after the snapshot (pvp_match_start).
       pvp_seat: seated ? session.pvpMatchId : null,
@@ -1159,6 +1177,8 @@ export class World {
       group_finder: true,
       /** Champions fill the empty places of a group, and World 1 follows it through its instance (server/finderRuns.js). */
       finder_runs: true,
+      /** ... keeps what they have cleared, tells of an instance beforehand, and lets a group go on together (server/finderBoard.js). */
+      finder_records: true,
       pvp_seat_ms: this.pvp.seatMs,
       world_ms: this.now(),
       resources: this.resourceEdits,

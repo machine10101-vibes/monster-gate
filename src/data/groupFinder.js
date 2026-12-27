@@ -56,6 +56,13 @@ export const RUN_AWAY_MS = 180_000;
 export const RUN_OUT_MS = 600_000;
 /** How long a group stays together once its work is done. */
 export const RUN_OVER_MS = 300_000;
+/** Going on together once the work is done: how many instances they are shown, and how long the others have after the first has chosen. */
+export const ONWARD = 3;
+export const ONWARD_MS = 20_000;
+/** A hunter who has done nothing for this long, has lost the connection or is somewhere else can be voted out by one alone. */
+export const IDLE_OUT_MS = 60_000;
+/** How many of the others it takes to vote a hunter out of a group: null when they cannot, being one against one. */
+export const votesOut = (others, absent) => (absent ? 1 : others >= 2 ? 2 : null);
 /** What a champion is told: to stay with the hunters, or to go on ahead. */
 export const RUN_ORDERS = ['follow', 'lead'];
 
