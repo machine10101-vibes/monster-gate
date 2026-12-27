@@ -315,9 +315,7 @@ export function poseFledgling(m, dt, { t, hk = 0, look = 0, dist = 0 }) {
       // (Its toes close only once they are clear of the ground.)
       const swing = L.u < 1 && !hit ? ramp(0.02, 0.14, L.foot.getWorldPosition(_v).y - m.obj.position.y - L.sole * m.obj.scale.y) : 0;
       B.grip[i] += (swing * 0.9 + v(`${n}g`) * L.held - B.grip[i]) * soon(dt, 34);
-      // They stay flat on the ground as its heel comes up off it, until the foot is well away.
-      const flat = max(0, L.roll || 0) * (L.u < 1 ? 1 - ramp(0.35, 0.7, L.u) : 1);
-      p.talons[i].rotation.set(max(-0.5, B.grip[i]) * 0.95 - flat, 0, 0);
+      p.talons[i].rotation.set(max(-0.5, B.grip[i]) * 0.95, 0, 0);
     } else {
       L.lean = -0.5 * B.low;
       poseFoot(m.model, i, 0, 0, roosts * 0.34, 0);

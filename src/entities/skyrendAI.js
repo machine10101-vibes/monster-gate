@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clamp } from '../engine/voxel.js';
 import { SKY, SKYREND_COOLDOWN, SKYREND_RAGE, SKYREND_SKILLS, SKYREND_STATES, pickSkyrendSkill, skyrendLeapTo, skyrendMarks, skyrendSkillHits } from '../data/skyrend.js';
 import { SKYREND_DEN, inSkyrendDen } from '../data/skyrendDen.js';
-import { TAU, angDiff, ease3, stateClock } from './beastMove.js';
+import { TAU, angDiff } from './beastMove.js';
 import { monsterDice, monsterEvents } from './monsterDice.js';
 import { sparkDice } from '../engine/sparkDice.js';
 import { crater, gust, later, rupture, scatter, shock, upheaval } from './impactFx.js';
@@ -51,7 +51,7 @@ export const busy = (m) => SKYREND_STATES.has(m.state);
 export const holdsWarn = (m) => SKYREND_STATES.has(m.state) && m.state.endsWith('wind');
 
 const rand = ([a, b]) => a + Math.random() * (b - a);
-const raging = (m) => m.enraged || m.hp < m.maxHp / 2;
+export const raging = (m) => m.enraged || m.hp < m.maxHp / 2;
 
 /** The ground it keeps to: the arena's ring in the aerie, or a ring round its post anywhere else. */
 function ringOf(m) {
@@ -110,7 +110,7 @@ function showMarks(m, skill, dur) {
   } catch { /* node tests stub fx */ }
 }
 
-function updateMarks(m, dt) {
+export function updateMarks(m, dt) {
   const q = m.marks;
   if (!q) return;
   q.t += dt;
@@ -128,7 +128,7 @@ function updateMarks(m, dt) {
   } catch { /* node tests stub fx */ }
 }
 
-function clearMarks(m) {
+export function clearMarks(m) {
   if (!m.marks) return;
   m.marks = null;
   try {
@@ -141,7 +141,7 @@ function clearMarks(m) {
   } catch { /* node tests stub fx */ }
 }
 
-function clearLeap(m) {
+export function clearLeap(m) {
   if (m.leapSlot) {
     try {
       m.game.fx.cancelTelegraph(m.leapSlot);
@@ -183,7 +183,7 @@ const wpos = (o, v = new THREE.Vector3()) => {
 };
 
 /** One cut of the rake: a talon sweep across the band ahead, from the left or the right; the last is its tail. */
-function rakeCut(m, k, last) {
+export function rakeCut(m, k, last) {
   const g = m.game;
   const s = SKYREND_SKILLS.rake;
   const side = k % 2 ? -1 : 1;
@@ -286,7 +286,7 @@ function strikeFx(m, skill) {
 }
 
 /** The pounce's landing: a crater of chalk and feathers, and a crack of thunder. */
-function landFx(m) {
+export function landFx(m) {
   const g = m.game;
   try {
     const at = m.leapTo || { x: m.x, z: m.z };
@@ -514,387 +514,53 @@ export function skyrendThink(m, dt, { g, P, dist, sees, toP }) {
 
 export const think = skyrendThink;
 
-// ------------------------------------------------------------------------------------------------ poses
+/* ------------------------------------------------------------ what is about it as it goes ------------------------------------------------------------ */
 
-const approach = (o, key, v, k) => {
-  o[key] += (v - o[key]) * k;
-};
+const LIGHT = 0xb8e4ff;
+const arc = (g, a, b, o) => g.vfx.bolt({ x: a.x, y: a.y, z: a.z }, b, { color: LIGHT, jag: 0.5, branches: 0, life: 0.13, ...o });
 
-/**
- * Sets a wing: `fold` 1 lies it along the flank, 0 spreads it; `flap` lifts it (radians, + up); `sweep` swings it
- * forward (+) or back; `lag` is how far the forearm and hand trail the beat.
- */
-function poseWing(W, fold, flap, sweep, k, lag = 0) {
-  const s = W.side;
-  approach(W.a.rotation, 'x', -1.72 * fold, k);
-  approach(W.a.rotation, 'y', s * (1.38 * fold - sweep), k);
-  approach(W.a.rotation, 'z', s * flap, k);
-  approach(W.b.rotation, 'y', s * 0.28 * fold, k);
-  approach(W.b.rotation, 'z', s * lag * 0.5, k);
-  approach(W.c.rotation, 'y', -s * 0.22 * fold, k);
-  approach(W.c.rotation, 'z', s * lag * 0.4, k);
-}
-
-export function animate(m, dt, ctx) {
-  const p = m.model.parts;
-  const st = m.state;
-  const t = ctx.t || 0;
-  const bt = stateClock(m, dt);
+/** The storm about it: `skill` and `s`, the blow it is striking and the seconds from its landing (less than 0 as it winds up for `wind`). */
+export function drifts(m, dt, skill, s, wind, rage) {
   const g = m.game;
-  const wind = SKYREND_STATES.has(st) && st.endsWith('wind') ? st.slice(0, -4) : null;
-  const hit = !wind && SKYREND_SKILLS[st] ? st : null;
-  const enraged = raging(m);
-  const rage = enraged ? SKYREND_RAGE : 1;
-  const wk = wind ? clamp(bt / (SKYREND_SKILLS[wind].wind / rage), 0, 1) : 0;
-  const sk = hit ? clamp(bt / SKYREND_SKILLS[hit].strike, 0, 1) : 0;
-  const we = ease3(wk);
-  const scale = m.baseScale || 1;
-  const spd = (ctx.spd || 0) / scale;
-  const walk = hit || wind ? 0 : clamp(spd / 0.5, 0, 1);
-  m.step = (m.step || 0) + dt * (1.6 + clamp(spd, 0, 3) * 3.4);
-  const k = Math.min(1, dt * 8);
-  const kf = Math.min(1, dt * 22);
-  if (!wind && !hit && m.leapSlot) clearLeap(m);
-  if (wind === 'storm' || wind === 'tempest') updateMarks(m, dt);
-  else if (m.marks && !(hit === 'storm' || hit === 'tempest')) clearMarks(m);
-
-  // Breathing, a slow weave of the neck, the head always on the hunter.
-  const breathe = Math.sin(t * 1.6);
-  let bodyX = breathe * 0.012;
-  let bodyZ = 0;
-  let neckX = Math.sin(t * 0.8) * 0.04;
-  let neckY = (ctx.lookSm || 0) * 0.25 + Math.sin(t * 0.6) * 0.05;
-  let headX = Math.sin(t * 1.1 + 1) * 0.05;
-  let headY = (ctx.lookSm || 0) * 0.35 - Math.sin(t * 0.6) * 0.04;
-  let headZ = Math.sin(t * 0.7) * 0.06;
-  let jaw = 0;
-  let rootY = Math.abs(Math.sin(m.step)) * 0.05 * walk + breathe * 0.02;
-  let rootX = 0;
-  let crouch = 0;
-  let rear = 0;
-  // The wings: folded, a little restless; flap/sweep/lag as in poseWing.
-  let fold = 1;
-  let flap = Math.sin(t * 0.9) * 0.03 + (enraged ? 0.08 : 0);
-  let sweep = 0;
-  let lag = 0;
-  // The eagle's legs: [upper, lower] about x for each side.
-  const fore = [[0, 0], [0, 0]];
-  let crest = enraged ? 0.45 + Math.sin(t * 6) * 0.15 : 0;
-  let tailLash = 0;
-  let fast = k;
-
-  if (wind === 'rake') {
-    // Up on its haunches, one foreleg drawn back with the talons spread, wings half open to hold it there.
-    rear = 0.42 * we;
-    neckX = -0.2 * we;
-    headX = 0.25 * we;
-    fore[0] = [-1.75 * we, 0.9 * we];
-    fore[1] = [-0.5 * we, 0.4 * we];
-    fold = 1 - 0.5 * we;
-    flap = 0.45 * we;
-    crest = Math.max(crest, 0.3 * we);
-  } else if (hit === 'rake') {
-    // The talons rake in turn, three times (five enraged); the last stroke is the tail.
-    const n = enraged ? 5 : 3;
-    const ph = sk * n;
-    const cutI = Math.min(n - 1, Math.floor(ph));
-    const f = ph - cutI;
-    const swipe = Math.sin(f * Math.PI);
-    const last = cutI === n - 1;
-    if (!last) {
-      // One foreleg comes down through the blow as the other is drawn up for the next.
-      const i = cutI % 2;
-      const cut = ease3(clamp(f / 0.45, 0, 1));
-      fore[i] = [-1.75 + 2.1 * cut, 0.9 - 0.95 * cut];
-      fore[1 - i] = cutI === n - 2 ? [-0.5 * (1 - f), 0.3 * (1 - f)] : [-0.35 - 1.4 * ease3(f), 0.2 + 0.7 * f];
-      rear = 0.42 - 0.14 * Math.sin(cut * Math.PI) - (cutI === n - 2 ? 0.28 * ease3(f) : 0);
-      bodyZ = (i ? -1 : 1) * 0.2 * swipe;
-      neckY = (i ? 1 : -1) * 0.3 * swipe;
-      neckX = 0.18 * swipe;
-      headX = 0.2;
-    } else {
-      // It wheels its hindquarters round and the tail lashes across.
-      bodyZ = 0.06 * swipe;
-      tailLash = Math.sin(f * Math.PI * 1.5) * 1.1;
-      rootX = 0;
-    }
-    fold = 0.5;
-    flap = 0.45 - 0.5 * swipe;
-    fast = kf;
-    if (g && (m.cuts || 0) < n && ph >= m.cuts) {
-      try {
-        rakeCut(m, m.cuts, m.cuts === n - 1);
-      } catch { /* node tests stub fx */ }
-      m.cuts = (m.cuts || 0) + 1;
-    }
-  } else if (wind === 'pounce') {
-    // A cat's crouch, haunches bunched, wings half open.
-    crouch = 0.7 * we;
-    bodyX = 0.1 * we;
-    fold = 1 - 0.55 * we;
-    flap = 0.35 * we;
-    tailLash = Math.sin(bt * 9) * 0.35 * we;
-    rootY -= 0.5 * we;
-    neckX = 0.2 * we;
-    headX = -0.25 * we;
-  } else if (hit === 'pounce') {
-    // Up on one great wing-beat, then the dive, talons first.
-    const air = Math.sin(clamp(sk / 0.7, 0, 1) * Math.PI);
-    rootY += air * 2.4 - (sk > 0.7 ? 0.4 * (1 - (sk - 0.7) / 0.3) : 0);
-    fold = sk < 0.7 ? 0 : 0.4 * ((sk - 0.7) / 0.3);
-    flap = sk < 0.25 ? -0.5 + 2.4 * (sk / 0.25) : sk < 0.7 ? 0.9 - 1.3 * ((sk - 0.25) / 0.45) : -0.4 + 0.5 * ((sk - 0.7) / 0.3);
-    lag = -flap * 0.6;
-    bodyX = sk < 0.4 ? -0.25 * air : 0.35 * air;
-    fore[0] = [-1.2 * air, 0.3];
-    fore[1] = [-1.2 * air, 0.3];
-    crouch = sk > 0.7 ? 0.6 * (1 - (sk - 0.7) / 0.3) : 0;
-    fast = kf;
-    if (!m.landed && sk >= 0.7) {
-      m.landed = true;
-      clearLeap(m);
-      if (g) landFx(m);
-    }
-  } else if (wind === 'gale') {
-    // It rears, wings thrown wide and back.
-    rear = 0.35 * we;
-    fold = 1 - we;
-    flap = 0.55 * we;
-    sweep = -0.45 * we;
-    lag = 0.3 * we;
-    fore[0] = [-0.6 * we, 0.8 * we];
-    fore[1] = [-0.6 * we, 0.8 * we];
-    headX = -0.2 * we;
-  } else if (hit === 'gale') {
-    // ...and brings them forward and down in one huge beat.
-    const d = ease3(clamp(sk / 0.25, 0, 1));
-    const back = ease3(clamp((sk - 0.6) / 0.4, 0, 1));
-    rear = 0.35 * (1 - d);
-    fold = back * 0.9;
-    flap = 0.55 - 1.0 * d + 0.45 * back;
-    sweep = -0.45 + 1.05 * d - 0.6 * back;
-    lag = 0.3 - 0.8 * d + 0.5 * back;
-    bodyX = 0.15 * d * (1 - back);
-    fast = kf;
-    for (const { R } of monsterEvents(m, 'galegrit', 80, g && sk < 0.6)) {
-      try {
-        const s = SKYREND_SKILLS.gale;
-        const fx = Math.sin(m.yaw);
-        const fz = Math.cos(m.yaw);
-        const across = (R() - 0.5) * s.w;
+  if (!g) return;
+  const p = m.model.parts;
+  const winds = s < 0 ? clamp(1 + s / Math.max(0.1, wind), 0, 1) : 0;
+  try {
+    if (skill === 'gale' && s >= -0.05 && s < 0.6) {
+      const K = SKYREND_SKILLS.gale;
+      const fx = Math.sin(m.yaw);
+      const fz = Math.cos(m.yaw);
+      for (const { R } of monsterEvents(m, 'galegrit', 80, g)) {
+        const across = (R() - 0.5) * K.w;
         g.fx.emit(m.x + fx * 3 + fz * across, m.y + 0.5 + R() * 2, m.z + fz * 3 - fx * across, fx * 16, 0.5, fz * 16, DUST[(R() * 3) | 0], 0.1, 0.6, 0);
-      } catch { /* node tests stub fx */ }
+      }
     }
-  } else if (wind === 'storm') {
-    // Head high, crest blazing, wings half open, the lightning gathering.
-    neckX = -0.35 * we;
-    headX = -0.3 * we;
-    crest = Math.max(crest, we);
-    fold = 1 - 0.5 * we;
-    flap = 0.45 * we;
-    jaw = 0.3 * we;
-    for (const { R } of monsterEvents(m, 'crestbolt', 40, !!g)) {
-      if (R() >= (10 + 30 * we) / 40) continue;
-      try {
+    // The storm gathers to its crest before it is let go.
+    const calls = skill === 'storm' || skill === 'tempest';
+    if (calls && s < 0) {
+      const far = skill === 'tempest' ? 6 : 4;
+      for (const { R } of monsterEvents(m, 'crestbolt', 40, g)) {
+        const [a, x, y, z] = [R(), R(), R(), R()];
+        if (a > 0.25 + 0.75 * winds) continue;
         const c = wpos(p.crestTip);
-        g.vfx.bolt({ x: c.x, y: c.y, z: c.z }, { x: c.x + (R() - 0.5) * 4, y: c.y + 3 + R() * 4, z: c.z + (R() - 0.5) * 4 }, { color: 0xb8e4ff, width: 0.12, jag: 0.5, seg: 6, branches: 0, life: 0.12 });
-      } catch { /* node tests stub fx */ }
+        arc(g, c, { x: c.x + (x - 0.5) * far, y: c.y + 3 + y * far, z: c.z + (z - 0.5) * far }, { width: skill === 'tempest' ? 0.16 : 0.12, seg: 6 });
+        if (skill !== 'tempest') continue;
+        const w = x * TAU;
+        g.fx.emit(m.x + Math.cos(w) * 10, m.y + 0.3, m.z + Math.sin(w) * 10, -Math.cos(w) * 4, 1, -Math.sin(w) * 4, CLOUD[(y * 4) | 0], 0.16, 0.8, 0);
+      }
     }
-  } else if (hit === 'storm') {
-    const d = ease3(clamp(sk / 0.2, 0, 1));
-    neckX = -0.35 + 0.55 * d;
-    headX = -0.3 + 0.45 * d;
-    jaw = 0.5 * (1 - sk);
-    crest = Math.max(crest, 1 - sk);
-    fold = 0.5 + 0.5 * sk;
-    flap = 0.45 * (1 - sk);
-    fast = kf;
-  } else if (wind === 'clap') {
-    // Wings raised high over its back, head thrown up to scream.
-    fold = 1 - we;
-    flap = 1.15 * we;
-    sweep = -0.15 * we;
-    lag = 0.4 * we;
-    neckX = -0.3 * we;
-    headX = -0.45 * we;
-    jaw = 0.25 * we;
-    crest = Math.max(crest, 0.6 * we);
-    crouch = 0.2 * we;
-  } else if (hit === 'clap') {
-    const d = ease3(clamp(sk / 0.18, 0, 1));
-    fold = 0;
-    flap = 1.15 + 0.35 * d - 1.2 * ease3(clamp((sk - 0.5) / 0.5, 0, 1));
-    sweep = -0.15 + 0.3 * d;
-    lag = 0.4 - 0.9 * d;
-    neckX = -0.3 + 0.2 * d;
-    headX = -0.45 + 0.15 * d;
-    jaw = 0.9 * (1 - sk * 0.7);
-    crest = Math.max(crest, 1 - sk);
-    rootY -= 0.15 * d;
-    fast = kf;
-  } else if (wind === 'tempest') {
-    // It rears onto its hind legs, wings flung wide, and the sky gathers over it.
-    rear = 0.6 * we;
-    fold = 1 - we;
-    flap = 0.35 * we + Math.sin(bt * 14) * 0.08 * we;
-    lag = 0.25 * we;
-    neckX = -0.4 * we;
-    headX = -0.35 * we;
-    jaw = 0.4 * we;
-    crest = 1;
-    fore[0] = [-1.3 * we, 1.1 * we];
-    fore[1] = [-1.1 * we, 1.2 * we];
-    for (const { R } of monsterEvents(m, 'stormcall', 40, g)) {
-      try {
-        const c = wpos(p.crestTip);
-        g.vfx.bolt({ x: c.x, y: c.y, z: c.z }, { x: c.x + (R() - 0.5) * 6, y: c.y + 5 + R() * 5, z: c.z + (R() - 0.5) * 6 }, { color: 0xb8e4ff, width: 0.16, jag: 0.55, seg: 7, branches: 1, life: 0.14 });
-        const a = R() * TAU;
-        g.fx.emit(m.x + Math.cos(a) * 10, m.y + 0.3, m.z + Math.sin(a) * 10, -Math.cos(a) * 4, 1, -Math.sin(a) * 4, CLOUD[(R() * 4) | 0], 0.16, 0.8, 0);
-      } catch { /* node tests stub fx */ }
-    }
-  } else if (hit === 'tempest') {
-    const d = ease3(clamp(sk / 0.25, 0, 1));
-    rear = 0.6 * (1 - d);
-    fold = d * 0.6;
-    flap = 0.35 - 0.6 * d;
-    neckX = -0.4 + 0.6 * d;
-    headX = -0.35 + 0.4 * d;
-    jaw = 0.6 * (1 - sk);
-    crest = 1 - sk * 0.5;
-    fore[0] = [-1.3 + 1.3 * d, 1.1 - 1.1 * d];
-    fore[1] = [-1.1 + 1.1 * d, 1.2 - 1.2 * d];
-    rootY -= 0.25 * d;
-    fast = kf;
-  } else if (st === 'recover') {
-    fold = 0.9;
-    flap = 0.1;
-  }
-
-  // Rearing pitches the body up about the hips.
-  const pitch = -rear + bodyX;
-  approach(p.body.rotation, 'x', pitch, fast);
-  approach(p.body.rotation, 'z', bodyZ + Math.sin(m.step) * 0.025 * walk, fast);
-  rootY += rear * 2.6;
-  approach(p.neck.rotation, 'x', neckX + rear * 0.3, fast);
-  approach(p.neck.rotation, 'y', neckY, k);
-  approach(p.head.rotation, 'x', headX + rear * 0.2, fast);
-  approach(p.head.rotation, 'y', headY, k);
-  approach(p.head.rotation, 'z', headZ, k);
-  approach(p.jaw.rotation, 'x', jaw * 0.55, kf);
-  // The mane streams and ripples in the wind, harder when it rages.
-  const gust = enraged ? 1.8 : 1;
-  approach(p.mane.rotation, 'x', Math.sin(t * 2.2) * 0.06 * gust - walk * 0.08, k);
-  approach(p.mane.rotation, 'z', Math.sin(t * 1.7 + 1) * 0.05 * gust, k);
-  approach(p.crest.rotation, 'x', -crest * 0.18 + Math.sin(t * 3) * 0.02, k);
-
-  // The wings.
-  p.wings.forEach((W) => poseWing(W, fold, flap, sweep, fast, lag));
-
-  // The tail swings like a lion's, and lashes in the rake.
-  p.tail.forEach((sg, i) => {
-    approach(sg.rotation, 'y', Math.sin(t * 1.4 - i * 0.8) * 0.1 * (1 + i * 0.6) + tailLash * (0.4 + i * 0.3), tailLash ? kf : k);
-    approach(sg.rotation, 'x', -0.12 + Math.sin(t * 0.9 - i * 0.6) * 0.05 + (hit === 'pounce' ? -0.25 : 0) + walk * 0.05, k);
-  });
-
-  // Four legs in a walk: diagonal pairs together. The eagle's legs strike in the rake and the pounce.
-  const ph = m.step;
-  p.fore.forEach((L, i) => {
-    const pair = i === 0 ? 0 : Math.PI;
-    const sw = Math.sin(ph + pair);
-    const lift = Math.max(0, Math.cos(ph + pair));
-    approach(L.u.rotation, 'x', -sw * 0.32 * walk + fore[i][0] + crouch * 0.35 - rear * 0.4, fast);
-    approach(L.l.rotation, 'x', lift * 0.45 * walk + fore[i][1] - crouch * 0.6, fast);
-  });
-  p.hind.forEach((L, i) => {
-    const pair = i === 0 ? Math.PI : 0;
-    const sw = Math.sin(ph + pair);
-    const lift = Math.max(0, Math.cos(ph + pair));
-    approach(L.u.rotation, 'x', sw * 0.3 * walk - crouch * 0.45 + rear * 0.6, fast);
-    approach(L.l.rotation, 'x', -lift * 0.4 * walk + crouch * 0.7 - rear * 0.2, fast);
-  });
-
-  // The crest: copper glowing white-hot before the lightning; when enraged it never goes out.
-  const cm = p.crestMat;
-  const em = m.model.mat.emissive;
-  const glow = clamp(crest, 0, 1);
-  cm.emissive.setRGB(Math.max(em.r, glow * 0.55), Math.max(em.g, glow * 0.75), Math.max(em.b, glow * 1.0));
-  if (wind) {
-    const pulse = 0.04 + Math.sin(bt * 24) * 0.02 + wk * 0.05;
-    m.model.mat.emissive.setRGB(pulse * 0.35, pulse * 0.6, pulse);
-  }
-  // Static crawls along the wings; storm cloud wraps it when it rages.
-  for (const { R } of monsterEvents(m, 'static', 4, !!g)) {
-    if (!enraged && R() >= 0.3) continue;
-    try {
+    // Static crawls out along its wings; the cloud wraps it when it rages.
+    for (const { R } of monsterEvents(m, 'static', 4, g)) {
+      if (!rage && R() >= 0.3) continue;
       const W = p.wings[(R() * 2) | 0];
-      const a = wpos(W.wrist);
       const b = wpos(W.tip, new THREE.Vector3());
-      g.vfx.bolt({ x: a.x, y: a.y, z: a.z }, { x: b.x, y: b.y, z: b.z }, { color: 0xb8e4ff, width: 0.1, jag: 0.4, seg: 7, branches: 0, life: 0.14 });
-    } catch { /* node tests stub fx */ }
-  }
-  for (const { R } of monsterEvents(m, 'cloud', 14, g && enraged)) {
-    try {
+      arc(g, wpos(W.wrist), { x: b.x, y: b.y, z: b.z }, { width: 0.1, jag: 0.4, seg: 7 });
+    }
+    for (const { R } of monsterEvents(m, 'cloud', 14, rage)) {
       const a = R() * TAU;
       const r = 3 + R() * 4;
       g.fx.emit(m.x + Math.cos(a) * r, m.y + 3 + R() * 6, m.z + Math.sin(a) * r, -Math.sin(a) * 2, 0.3, Math.cos(a) * 2, CLOUD[(R() * 4) | 0], 0.22, 1.4, -0.1);
-    } catch { /* node tests stub fx */ }
-  }
-  if (m.puppet && enraged && g?.player) strays(m, dt, g.player, false);
-  return { rootY, rootX };
-}
-
-export function dead(m, dt, c) {
-  const { u, ease, side, bs, dissolve } = c;
-  const o = m.obj;
-  const p = m.model.parts;
-  const root = m.model.root;
-  clearLeap(m);
-  clearMarks(m);
-  // It staggers, its legs give, and it crashes onto its side with one wing flung open; the storm goes out of it.
-  const k1 = ease(clamp(u / 1.1, 0, 1));
-  const k2 = ease(clamp((u - 0.8) / 1.1, 0, 1));
-  const tremor = Math.sin(u * 30) * 0.015 * (1 - k2) * Math.min(1, u * 3);
-  o.position.set(m.x, m.y, m.z);
-  o.rotation.set(0, m.yaw, side * 1.1 * k2 + tremor);
-  root.position.y = -0.6 * k1 + 0.9 * k2;
-  p.fore.forEach((L) => {
-    L.u.rotation.x = -0.5 * k1;
-    L.l.rotation.x = 0.9 * k1;
-  });
-  p.hind.forEach((L) => {
-    L.u.rotation.x = -0.4 * k1;
-    L.l.rotation.x = 0.8 * k1;
-  });
-  p.neck.rotation.x = 0.5 * k2 - 0.3 * (1 - k1) * Math.sin(u * 4);
-  p.head.rotation.x = 0.4 * k2;
-  p.head.rotation.z = -side * 0.5 * k2;
-  p.jaw.rotation.x = 0.35 * k1;
-  p.body.rotation.x = 0;
-  p.wings.forEach((W) => {
-    const up = W.side === side ? 0.6 : 0;
-    W.a.rotation.x = -1.72 * (1 - k2 * 0.7);
-    W.a.rotation.y = W.side * 1.38 * (1 - k2 * 0.8);
-    W.a.rotation.z = W.side * (-0.2 + up) * k2;
-  });
-  p.tail.forEach((sg, i) => {
-    sg.rotation.x = 0.12 * k1 * (i + 1);
-    sg.rotation.y = side * 0.15 * k2;
-  });
-  p.crestMat.emissive.setRGB(0, 0, 0);
-  const fl = c.fl || {};
-  if (!fl.land && u > 1.5) {
-    fl.land = true;
-    try {
-      const g = m.game;
-      shock(g, m.x, m.y, m.z, 0xd8d4c6, 8);
-      scatter(g, m.x, m.y + 3, m.z, [...FEATHERS, ...SPARKS], 60, 6, 0.16, 1.6, 2, 3);
-      for (let i = 0; i < 4; i++) {
-        const a = (i / 4) * TAU;
-        g.vfx.bolt({ x: m.x, y: m.y + 3, z: m.z }, { x: m.x + Math.cos(a) * 7, y: m.y + 0.2, z: m.z + Math.sin(a) * 7 }, { color: 0xb8e4ff, width: 0.2, jag: 0.5, branches: 1, life: 0.3 });
-      }
-      g.shake(0.65);
-      g.punch?.(0.4);
-    } catch { /* node tests stub fx */ }
-  }
-  const k3 = dissolve(2.6, 1.0, FX.death, 8);
-  o.scale.setScalar(bs * (1 - k3 * k3));
+    }
+  } catch { /* node tests stub fx */ }
+  if (m.puppet && rage && g.player) strays(m, dt, g.player, false);
 }

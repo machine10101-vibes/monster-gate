@@ -62,6 +62,20 @@ after pictures sent to the owner. They go live once all ten are done.
 - Tests: `stormfledgling-model` (6, new); it is in `monster-steps`, `monster-same-view` and `den-monsters`; `aerie-art` keeps its check of every state and loses the old chick's budget.
 - `agent-logs/den-looks/` can photograph the Thunderhold Aerie.
 
+## 65. Skyrend, the Tempest Gryphon (`src/entities/skyrendForm.js`, `skyrend.js`)
+
+- Body: 182936 triangles (the budget is 185000; the old one had 136980), 58 pieces. Eagle before: a hooked beak that opens on a red mouth, gold eyes under heavy brows with lids that shut, a storm-cloud mane, a breast of white
+  hackles in rows, scaled gold forelegs and great talons. Lion behind: a dappled, banded grey back half with paws and a tufted tail. Its wings are real ones now, with an upper arm, a forearm, a hand and six lots of
+  layered feathers that shut one under another along its side and fan out to 14 m, barred slate above and pale beneath, with lightning in the shafts of the longest. Its copper crest is a fan that opens and shuts, and heats by itself.
+- Movement: it walks like a lion with its head held level, and bounds when it is fast. It rakes with one foot and the other, and wheels, and its tail comes round (twice, or four times when it is angry); bunches itself and pounces,
+  talons first; beats a gale at you with the flat of its wings, twice; throws its beak to the sky and stamps for the lightning; claps its wings together over its back; stands up and crashes down for the tempest; and beats
+  three times for the Feather Volley. Struck, it starts back with its wings half open. Alone it preens, spreads its wings, screams at the sky, lies down, or stands every feather on end and shakes.
+- Death: it rears and beats its wings once, its forelegs give, and it lies on its side with one wing over it. The lightning gutters and its crest goes cold.
+- Damage, timing, reach and marked ground are as they were (`skyrendAI.js` keeps all of that). Its codex entry already told of it as it now is.
+- `footfall.js`: a leg may have `talons`, toes the pose itself opens and shuts, which are kept flat on the ground as the heel comes up. The Stormfledgling uses it too.
+- The old model, `skyrendModel.js`, is gone.
+- Tests: `skyrend-model` (12, new); it is in `monster-steps`, `monster-same-view` and `den-monsters`; `aerie-art` keeps its check of every state and loses the old model's budget.
+
 ## Failures and retries
 
 - 2026-12-27 01:11, 61, iteration 1, `shellscuttler-model` after its legs were moved to `crabLegs.js`. Exact error: "cos is not defined" (5 of 6). Root cause: a name still used was
@@ -114,6 +128,21 @@ after pictures sent to the owner. They go live once all ten are done.
   high; its toes tipped into the ground with its heel as a foot came up; and a new chick began by roosting, so the test took its height sitting for its height standing, and it got up too slowly. Retry: a
   slimmer shin, toes that stay flat, it is up in a moment, and preening comes first. Outcome: 3/3, and no more than 0.02 m under the ground from any of its habits.
 - 2026-12-27 02:46, 64, the codex and portrait. Its eyes were half shut. Root cause: they show it as it was carved, unposed. Retry: it is built with its eyes open. Outcome: open.
+- 2026-12-27 03:03, 65, iteration 1, first build. Exact error: "TypeError: Cannot assign to read only property 'id' of object '#<Group>'". Root cause: I gave each lot of feathers a name of its own under a word three.js keeps for itself.
+  Retry: another word. Outcome: built, with 61 pieces (fewer than 60 are allowed) and 213592 triangles.
+- 2026-12-27 03:03 to 03:08, 65, iterations 1 and 2, pictures. The beak was round, the stance a crouch, the shut wing a striped blanket; its crest went pink as it heated; dark squares showed under the wing and dark specks in the breast.
+  Root causes: feathers one voxel thick have one colour for both faces; blue light added to copper; the painted skin was too thin once the voxels were bigger. Retry: a new head, shorter legs, tapering feathers, thicker feathers and
+  skin, a crest that heats red, then orange, then white. Outcome: right, 58 pieces, 182936 triangles.
+- 2026-12-27 03:08, 65, iteration 2, measured. Its talons went 0.63 m into the floor as it stepped after a blow, its elbows 0.49 m in its crouch, a hind paw 0.31 m as it wheeled, its tail 0.36 m as it reared, and a forefoot slid at 1 m/s.
+  Root causes: its toes closed whatever room there was under them; it crouched too low; it wheeled about its breast, so its haunches swung away from its feet; the tail hung; its stride was as long as its leg. Retry: toes close
+  only as far as there is room, a higher crouch, it wheels about its haunches, the tail is carried, a shorter stride. Outcome: 0.18 m at most, for a moment.
+- 2026-12-27 03:10, 65, iteration 3, measured. Exact error: "SyntaxError: Identifier 'up' has already been declared". Root cause: a name used twice. Retry: another name. Outcome: nothing more than 0.06 m under the floor but for one toe
+  as it stamps.
+- 2026-12-27 03:12, 65, iteration 4, its tests. Exact errors: "1 down"; "cut 0 of 3 is the left one's (3.6, 3.3)"; "the ends of them are 5.9 m apart"; "it goes -0.09 m into the floor". Root causes: the test looked while it was still
+  setting off; the raking foot was asked further than it reaches and the other was held as far out; the wings stopped short of upright; a hind paw curled as it got up. Retry: the test waits; the poses put right; the paws
+  curl less. Outcome: 3 of the 4.
+- 2026-12-27 03:14 to 03:17, 65, iteration 5, the four test groups. Exact errors: "its tail comes round 1.3 m to its side"; "cut 0 of 5 is the left one's (3.0, 3.2)". Root causes: the tail was sent round against the turn of its
+  body; the test looked a moment after the cut. Retry: the other way; the test looks as it lands. Outcome: all pass.
 
 ## Checks
 
@@ -125,6 +154,8 @@ after pictures sent to the owner. They go live once all ten are done.
   `npm run build` passes; no foot slides at 1.2 to 4.2 m/s, straight or turning; seen beside an orc, in the codex and the portrait, enraged, and in the Briarheart Hollow with no console errors.
 - 64, 2026-12-27 02:52: four groups 247/247 (every monster's model test), 238/238, 67/67, 175/175 (every monster's walk); `npm run build` passes; seen beside an orc, in the codex and the portrait, and in
   the Thunderhold Aerie with no console errors.
+- 65, 2026-12-27 03:23: four groups 260/260 (every monster's model test), 237/237, 68/68, 178/178 (every monster's walk); `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Thunderhold
+  Aerie with no console errors.
 
 ## Release
 

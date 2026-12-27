@@ -14,9 +14,9 @@ const COST = {
   cyclopsbrute: 72, cyclopshurler: 58, herdmaster: 125, stoneseer: 75, cyclopsking: 175,
   cinderthrall: 65, embercaster: 60, furnacewarden: 105, flamecaller: 88, magmalord: 170,
   tuskbeetle: 82, varkarn: 178,
-  grandiose: 155, morrowgaunt: 130, gloamhound: 48, bellwarden: 165, shellscuttler: 34, thornling: 38, velthra: 180, stormfledgling: 60,
+  grandiose: 155, morrowgaunt: 130, gloamhound: 48, bellwarden: 165, shellscuttler: 34, thornling: 38, velthra: 180, stormfledgling: 60, skyrend: 185,
 };
-const BEASTS = ['varkarn', 'tuskbeetle', 'grandiose', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'thornling', 'velthra', 'stormfledgling'];
+const BEASTS = ['varkarn', 'tuskbeetle', 'grandiose', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'thornling', 'velthra', 'stormfledgling', 'skyrend'];
 const GIANTS = Object.keys(COST).filter((t) => !BEASTS.includes(t));
 const built = new Map();
 const model = (type) => built.get(type) || built.set(type, MONSTER_BUILDERS[type]()).get(type);
@@ -98,6 +98,14 @@ test('the Stormfledgling keeps every joint the game moves it by', () => {
   assert.deepEqual([walk.legs.length, p.wings.length, p.lids.length], [4, 2, 2]);
 });
 
+test('Skyrend keeps every joint the game moves it by', () => {
+  const { parts: p, walk } = model('skyrend');
+  const wings = p.wings.flatMap((w) => [w.a, w.b, w.c, w.lots]);
+  for (const o of [p.body, p.rump, p.ruff, p.neck, p.mane, p.head, p.jaw, p.lids, p.crest, p.tail, p.talons, p.paws, wings, walk.legs.flatMap((L) => [L.hip, L.knee, L.foot])].flat(3)) assert.ok(o?.isObject3D && meshes(o).length, 'a joint has something on it');
+  assert.deepEqual([walk.legs.length, p.wings.length, p.wings[0].lots.length, p.crest.length, p.tail.length], [4, 2, 6, 2, 3]);
+  for (const o of [p.crestTip, ...p.wings.flatMap((w) => [w.wrist, w.tip])]) assert.ok(o?.isObject3D, 'its lightning has somewhere to start');
+});
+
 test("Bellwarden's effects start where the bell, the spire and the claws are", () => {
   const { root, parts } = model('bellwarden');
   root.updateMatrixWorld(true);
@@ -120,7 +128,7 @@ test('their feet reach the ground and nothing hangs below it', () => {
 });
 
 test('every player sees the same monster: nothing in them is thrown by dice', () => {
-  for (const f of ['giantForm', 'giantBody', 'cyclopsModel', 'cinderModel', 'varkarnForm', 'varkarn', 'giantModel', 'grandioseModel', 'grandioseForm', 'grandioseMoves', 'finSail', 'morrowgauntForm', 'morrowgaunt', 'bellwardenForm', 'bellwarden', 'crabLegs', 'velthraForm', 'velthra', 'briarPaint', 'stormfledglingForm', 'stormfledgling', 'stormPaint']) {
+  for (const f of ['giantForm', 'giantBody', 'cyclopsModel', 'cinderModel', 'varkarnForm', 'varkarn', 'giantModel', 'grandioseModel', 'grandioseForm', 'grandioseMoves', 'finSail', 'morrowgauntForm', 'morrowgaunt', 'bellwardenForm', 'bellwarden', 'crabLegs', 'velthraForm', 'velthra', 'briarPaint', 'stormfledglingForm', 'stormfledgling', 'stormPaint', 'skyrendForm', 'skyrend']) {
     assert.doesNotMatch(readFileSync(new URL(`../src/entities/${f}.js`, import.meta.url), 'utf8'), /Math\.random|Date\.now|performance\.now/, f);
   }
   const make = () => carveForm({ K: 1.5, box: [-6, 6, -6, 6, -6, 6], shapes: [ell('a', [0, 0, 0], [4, 5, 3]), ell('b', [2, 2, 0], [2, 2, 2])], paint: (q) => (q.d > 0 ? 0 : 0x804020 + Math.round(q.ny * 8)) });

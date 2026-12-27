@@ -6,7 +6,8 @@ import { leafBy } from './briarPaint.js';
 /**
  * What the gryphons of the Thunderhold Aerie are made of: a chick's grey down, slate feathers with pale hems, a white
  * breast, a lion's fur the colour of ash with darker dapples, gold scales, claws like flint, and pin feathers still in
- * their copper sheaths with the storm's own light caught at the tips. For the Stormfledgling (src/entities/stormfledglingForm.js).
+ * their copper sheaths with the storm's own light caught at the tips. For the Stormfledgling (src/entities/stormfledglingForm.js)
+ * and for Skyrend (src/entities/skyrendForm.js).
  */
 const { abs, floor, max, sqrt } = Math;
 
@@ -32,17 +33,17 @@ export const flat = (q, ramp, more = 0, o) => (q.d > 0 ? 0 : toneAt(ramp, lit(q,
 /** Down in soft broken clumps, lying `run` back and `round` across. */
 export const down = (q, run, round, { ramp = DOWN, size = 2.7, wide = 1.8, lip = 0.8, more = 0, seed = 21 } = {}) => fur(q, run, round, { ramp, size, wide, lip, more: more + (vnoise(q.x * 0.7, q.y * 0.7, q.z * 0.7, 22) - 0.5) * 0.24, tip: 0.2, seed });
 /** Feathers in rows, each with a dark shaft and a pale hem, as a young bird's are. */
-export function plumes(q, run, round, { ramp = SLATE, size = 2.5, wide = 1.9, lip = 0.46, more = 0, seed = 23, hem = 0.3 } = {}) {
+export function plumes(q, run, round, { ramp = SLATE, size = 2.5, wide = 1.9, lip = 0.46, more = 0, seed = 23, hem = 0.3, light } = {}) {
   const f = feather(run / size, round / wide, seed);
   if (q.d > 0.06 + lip * f.at * (0.5 + 0.5 * f.mid)) return 0;
   const tone = f.at > 0.8 || (f.at > 0.5 && f.mid < 0.2) ? hem : f.at < 0.3 ? -0.14 : f.mid > 0.8 ? -0.1 : 0;
-  return toneAt(ramp, lit(q, more + tone + (f.id - 0.5) * 0.18));
+  return toneAt(ramp, lit(q, more + tone + (f.id - 0.5) * 0.18, light));
 }
 /** A lion cub's coat: short ash-grey fur, dappled where the dapples of the grown beast's bars will be. */
-export function ash(q, run, round, { more = 0, seed = 24, dapples = 1, size = 1.7, wide = 1, lip = 0.3 } = {}) {
-  const n = vnoise(run / 1.9, round / 1.7, 3, 25);
+export function ash(q, run, round, { more = 0, seed = 24, dapples = 1, size = 1.7, wide = 1, lip = 0.3, spots = 1, light } = {}) {
+  const n = vnoise(run / (1.9 * spots), round / (1.7 * spots), 3, 25);
   const ramp = n > 1 - 0.34 * dapples ? DAPPLE : ASH;
-  return fur(q, run, round, { ramp, size, wide, lip, more: more + (ramp === DAPPLE ? 0.1 : 0.02), tip: 0.12, seed });
+  return fur(q, run, round, { ramp, size, wide, lip, more: more + (ramp === DAPPLE ? 0.1 : 0.02), tip: 0.12, seed, light });
 }
 /** A lock of down standing off it: dark at the root, pale at the point. */
 export const tuftPaint = (q, ramp = DOWN, more = 0) => (q.d > 0 ? 0 : toneAt(ramp, clamp01(0.2 + q.shape.along(q.x, q.y, q.z) * 0.56 + q.ny * 0.2 - q.crease * 0.16 + more)));

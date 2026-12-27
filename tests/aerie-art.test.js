@@ -1,24 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildSkyrend, SKYREND_SCALE, WING } from '../src/entities/skyrendModel.js';
-import * as skyrend from '../src/entities/skyrendAI.js';
+import * as skyrend from '../src/entities/skyrend.js';
 import * as fledgling from '../src/entities/stormfledgling.js';
 import { SKYREND_SKILLS } from '../src/data/skyrend.js';
 import { SKYREND_DEN as V } from '../src/data/skyrendDen.js';
 import { planSkyrendDen } from '../src/world/skyrendDen.js';
-
-/** Counts what the model really draws: triangles and meshes (draw calls). */
-function cost(model) {
-  let tris = 0;
-  let meshes = 0;
-  model.root.traverse((o) => {
-    if (!o.isMesh) return;
-    meshes++;
-    tris += o.geometry.index.count / 3;
-  });
-  return { tris, meshes };
-}
 
 /** Plays each state for a while through the game's own animation code and checks every matrix stays finite. */
 function exercise(type, model, ai, states, scale, hp = 1) {
@@ -38,42 +25,7 @@ function exercise(type, model, ai, states, scale, hp = 1) {
   model.root.traverse((o) => assert.ok(o.matrixWorld.elements.every(Number.isFinite), `${type} dead`));
 }
 
-test('Skyrend builds within its triangle budget with every part its animation reads', () => {
-  const a = buildSkyrend();
-  const p = a.parts;
-  for (const k of ['body', 'neck', 'mane', 'head', 'jaw', 'crest', 'crestTip', 'crestMat']) assert.ok(p[k], k);
-  assert.equal(p.tail.length, 3);
-  assert.equal(p.wings.length, 2);
-  for (const w of p.wings) for (const k of ['a', 'b', 'c', 'wrist', 'tip']) assert.ok(w[k]?.isObject3D, `wing ${k}`);
-  assert.deepEqual(p.wings.map((w) => w.side), [1, -1]);
-  for (const legs of [p.fore, p.hind]) {
-    assert.equal(legs.length, 2);
-    for (const L of legs) assert.ok(L.u.isObject3D && L.l.isObject3D && Math.abs(L.side) === 1);
-  }
-  // The crest still has a material of its own, so it can be lit alone before a strike.
-  assert.ok(p.crest.children.some((c) => c.isMesh && c.material === p.crestMat));
-  assert.notEqual(p.crestMat, a.mat);
-  assert.equal(SKYREND_SCALE, 2);
-  assert.deepEqual(WING.shoulder, [13, 55, 14]);
-  const c = cost(a);
-  assert.equal(c.tris, a.tris);
-  // Before the art pass: 125,316 triangles in 32 meshes. After round 1: 135,852 in 33. After round 2: 136,980 in 35
-  // (the dark ends of the primaries became a part of each hand).
-  assert.ok(c.tris < 141000, `${c.tris} triangles`);
-  assert.ok(c.meshes <= 36, `${c.meshes} meshes`);
-  // Those ends wear the crest's material, so they charge with it before a strike and while it rages; and they are
-  // solid only (no second glow mesh).
-  for (const w of p.wings) {
-    const tips = w.c.children.filter((o) => o.isGroup && o.children.some((q) => q.isMesh));
-    assert.equal(tips.length, 1);
-    assert.deepEqual(tips[0].children.filter((q) => q.isMesh).map((q) => q.material === p.crestMat), [true]);
-  }
-  // Geometry is sculpted once and shared by every spawn.
-  const b = buildSkyrend();
-  const mesh = (m) => m.parts.head.children.find((o) => o.isMesh).geometry;
-  assert.equal(mesh(a), mesh(b));
-});
-
+const { buildSkyrend, SKYREND_SCALE } = skyrend;
 test('both stay whole through every state: idle, walk, each windup and strike, enraged, death', () => {
   const skills = Object.keys(SKYREND_SKILLS);
   const states = ['idle', 'chase', ...skills.flatMap((k) => [`${k}wind`, k])];

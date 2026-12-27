@@ -217,30 +217,11 @@ export const BODY = {
     add(p.head, 'z', 0.05 * jar * sin(s * 52));
     p.feelers.forEach((f, i) => add(f, 'x', 0.2 * jar * sin(s * 34 + i)));
   },
-  // Up on its haunches with both wings over its back; one sweep of them for the volley.
-  skyrend: ({ s, k, add, root, p }) => {
-    const open = k([-1.05, 0], [-0.5, 1], [0.85, 1], [1.5, 0]);
-    const flap = k([-1.05, 0], [-0.4, 1.05], [-0.08, 1.2], [0.1, -0.35, 'in'], [0.3, 0.75], [0.42, 0.8], [0.55, -0.25, 'in'], [1.4, 0]);
-    const sweep = k([-0.5, 0], [-0.1, -0.3], [0.1, 0.75, 'in'], [0.4, 0], [0.55, 0.5, 'in'], [1.2, 0]);
-    for (const W of p.wings) {
-      add(W.a, 'x', 1.72 * open);
-      add(W.a, 'y', -W.side * (1.38 * open + sweep));
-      add(W.a, 'z', W.side * flap);
-      add(W.b, 'y', -W.side * 0.28 * open);
-      add(W.b, 'z', W.side * flap * 0.35);
-      add(W.c, 'y', W.side * 0.22 * open);
-    }
-    const rear = k([-1.05, 0], [-0.4, 0.42], [-0.06, 0.46], [0.12, 0.12, 'in'], [0.4, 0.2], [0.6, 0, 'in']);
-    root.x -= 0.95 * rear;
-    root.y += 1.7 * rear;
-    p.fore.forEach((L, i) => {
-      add(L.u, 'x', -1.5 * rear);
-      add(L.l, 'x', 1.7 * rear);
-    });
-    p.hind.forEach((L) => add(L.u, 'x', 1.0 * rear));
-    add(p.neck, 'x', k([-1.05, 0], [-0.4, -0.05], [0.1, 0.35, 'in'], [1, 0]));
-    add(p.head, 'x', k([-1.05, 0], [-0.4, -0.25], [0.1, 0.1, 'in'], [1, 0]));
-    add(p.jaw, 'x', k([-0.7, 0], [-0.2, 0.5], [0.6, 0.45], [1, 0]));
+  // Three beats of its wings, and the feathers fly out of them: src/entities/skyrend.js has all of it but how its crest and its head shake as they go.
+  skyrend: ({ s, k, add, p }) => {
+    const jar = k([-0.01, 0], [0.04, 1], [0.24, 0], [0.26, 0], [0.3, 1], [0.5, 0], [0.52, 0], [0.56, 1], [0.8, 0]);
+    add(p.head, 'z', 0.04 * jar * sin(s * 50));
+    p.crest.forEach((c, i) => add(c, 'z', 0.08 * jar * sin(s * 44 + i)));
   },
   // One neck after another draws back and is thrown out behind its breath.
   quagmaw: ({ s, k, add, root, p }) => {

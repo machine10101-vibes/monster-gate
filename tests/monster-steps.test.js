@@ -67,6 +67,7 @@ const WALKERS = [
   ['thornling', 1.3, 4.2, 0.1, ['wander']],
   ['stormfledgling', 1.2, 4.4, 0.1, ['wander']],
   ['velthra', 1.2, 3.6, 0.15, ['wander', 'pollen']],
+  ['skyrend', 1.2, 3.6, 0.15, ['wander', 'gale']],
 ];
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
 const field = (heightAt) => ({

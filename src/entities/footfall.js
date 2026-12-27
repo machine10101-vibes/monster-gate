@@ -56,6 +56,9 @@ const AIRBORNE = /leap|jump|pounce|^air|ascend|descend|fly|dive|vault|lunge/i;
  * stay flat until they leave it; `hang` is how far they hang down as they are carried through (1 for a paw, less for long
  * toes that would catch on the ground). `heels` is false for what never comes down on its heel.
  *
+ * One whose toes the pose itself opens and shuts (an eagle's foot) has `talons`, a joint of the foot: they are kept flat
+ * on the ground as the heel comes up off it.
+ *
  * `wide` on a leg is how far out to its side it can be put, in radians, and `gallops` the paces between which a trot turns
  * into a gallop (speed squared over the length of the leg and the pull of the ground). `give` is how readily the body comes
  * down for a foot that is out of reach: 1, or less for one so low that it would be on the ground. `round` is how far
@@ -68,7 +71,7 @@ const AIRBORNE = /leap|jump|pounce|^air|ascend|descend|fly|dive|vault|lunge/i;
 export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, stay = [0.64, 0.36], beats = BEATS[legs.length] || inSets(legs.length), roll = 1, ball = 0.7, heels = true, hang = 1, tread = null, air = AIRBORNE, busy = BUSY, gallops = [2, 4], give = 1, round = 1.18, aside = false }) {
   model.root.updateMatrixWorld(true);
   const rootInv = new THREE.Matrix4().copy(model.root.matrixWorld).invert();
-  const all = legs.map(({ hip, knee, foot, toes = null, bend = 1, toe, heel, sole, wide = 0.8, swivel = null }) => {
+  const all = legs.map(({ hip, knee, foot, toes = null, talons = null, bend = 1, toe, heel, sole, wide = 0.8, swivel = null }) => {
     const box = new THREE.Box3();
     if (sole == null || toe == null) {
       _inv.copy(foot.matrixWorld).invert();
@@ -88,7 +91,7 @@ export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, sta
       // The bones as they were carved may lean: how far each is from straight down.
       upperLean: atan2(-knee.position.z, -knee.position.y), lowerLean: atan2(-foot.position.z, -foot.position.y),
       rest: at.clone(), sole: sole ?? -box.min.y, toe: toe ?? box.max.z * ball, heel: heel ?? -box.min.z * 0.7,
-      toes, ball: toes ? (sole ?? -box.min.y) + toes.position.y : 0, lean: 0, curl: 0,
+      toes, talons, ball: toes ? (sole ?? -box.min.y) + toes.position.y : 0, lean: 0, curl: 0,
       own: [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()],
       x: 0, y: 0, z: 0, yaw: 0, u: 1, secs: 0.3, fx: 0, fy: 0, fz: 0, fyaw: 0, turn: null, set: false, roll: 0, carried: 0, over: 0,
     };
@@ -433,6 +436,8 @@ export function settleFeet(m, dt) {
     const mine = _p.copy(_r).multiply(level);
     mine.premultiply(_qx.copy(h).multiply(L.knee.quaternion).invert());
     L.foot.quaternion.slerp(mine, hold);
+    // (Talons that the pose opens and shuts stay down as the heel comes up off them.)
+    if (L.talons) L.talons.rotation.x -= (L.roll + L.lean) * hold;
     if (L.toes) L.toes.quaternion.slerp(_qx.setFromEuler(_e.set(L.curl - L.roll * (L.u < 1 ? 1 - 0.6 * W.hang : 1) - L.lean, 0, 0, 'YXZ')), hold);
   }
 }
