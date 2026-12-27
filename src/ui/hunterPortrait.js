@@ -23,7 +23,7 @@ export function paintHunterPortrait(element, name, look, armor, kit = look?.cls)
 }
 
 /** Where the ready-made picture of a monster is, or null. The print in it changes with the model, so nobody keeps an old one. */
-export const faceUrl = (type) => (Object.hasOwn(FACES, type) ? `${(import.meta.env && import.meta.env.BASE_URL) || '/'}faces/${type}.webp?v=${FACES[type]}` : null);
+export const faceUrl = (type) => (Object.prototype.hasOwnProperty.call(FACES, type) ? `${(import.meta.env && import.meta.env.BASE_URL) || '/'}faces/${type}.webp?v=${FACES[type]}` : null);
 
 export function paintMonsterPortrait(element, type) {
   if (element.dataset.portrait === type) return;

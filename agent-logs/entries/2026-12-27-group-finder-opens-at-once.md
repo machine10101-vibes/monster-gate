@@ -29,12 +29,14 @@ Nothing is written or read differently. No migration.
 ## Checks
 
 - Real browser on a local World 1: the times above, all 29 pictures shown, no page errors.
-- `npm test`: under way, result to follow.
+- `npm test`, with #994 merged in: 4,845 of 4,846; the one is told of below. After its fix that test and the faces' own passed; the whole suite is under way again, result to follow.
+- `npm run build`, `node server/scripts/smoke.mjs` and the browser smoke of the core loop: passed.
+- #994 remade ten monsters while this was under way: the script made those ten pictures anew and no other.
 - Not checked: the time on the owner's own device.
 
 ## Failures
 
-None.
+- 27 December 2026, about 20:15 UTC, this task, iteration 1, `npm test`: `not ok 7 - game code avoids Object.hasOwn and bare crypto.randomUUID, which older iPhones lack`. Approach: look a face up in the list with `Object.hasOwn`. Root cause: iPhones before iOS 15.4 do not have it, and every monster's portrait would have failed there. Retry with `hasOwnProperty`: passed.
 
 ## Release
 
