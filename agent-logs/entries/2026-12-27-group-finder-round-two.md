@@ -22,7 +22,14 @@ One new part, `state.pvp.groups`, beside the Colosseum's records, where no page 
 
 ## Checks
 
-The whole of `npm test`, `npm run test:persistence`, the build, the smokes and the runs of old and new versions together are still to be finished; their results go here.
+- `npm test`: 4,530 of 4,530, with main as of `3665f2ba` merged in. After it came two small tidy-ups in `server/finderRuns.js` and `server/world.js` (an ending group calls no champions in; a comment moved); the finder's own tests ran again on them, 80 of 80. Main's next two commits bring log entries only.
+- `npm run test:persistence`: 62 of 62. `npm run build` and `node server/scripts/smoke.mjs`: passed.
+- Browser smoke of the core loop (move, attack, evade, fall, village, quest): passed.
+- Real browsers on a local World 1, Ann on a computer and Bea on a simulated phone: a run through Blacktide Cove with two champions, the vote and the way on to the Budge Nest, who stayed behind, the guide and the board, an idle hunter sent out, champions called. The monsters were thinned and the boss weakened for it, so no run at full strength was played.
+- The page as released on the new World 1, and the new page on World 1 as released: queue, ready check and setting off work, with no page errors. On the old World 1 the Guide and Most cleared buttons stay away. A finished result with the new fields was handed to the old page's handler without an error; its card was not looked at.
+- Not checked: a signed-in group on the live site, and a real phone.
+
+Pictures, in `agent-logs/group-finder/`: `two-list.jpg`, `two-phone-guide.jpg` (taken before "Fastest groups" became "Best times"), `two-phone-board.jpg`, `two-phone-report.jpg`, `two-controls.jpg`.
 
 ## Failures
 
@@ -37,4 +44,4 @@ All times UTC on 27 December 2026; task: this one.
 
 ## Release
 
-Not merged, published or deployed yet: that waits for the owner's word.
+Asked for by the owner on 27 December 2026: merge, publish and deploy once the checks pass. The site and World 1; no Supabase function and no migration. What happened is in the release note that follows.
