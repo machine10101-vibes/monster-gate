@@ -29,5 +29,5 @@ Released 2026-12-27 at the owner's word ("Yes merge and publish and add release 
 
 - #977 squash-merged as `67ff44d1`. All its checks passed, the suite in three parts for `test-and-build` and for `verify`.
 - Website: Pages run 52059990428 passed; `monstergate.online/version.json` answers build `67ff44d`.
-- World 1: Render deploy `dep-dco9n0uc6qcc73fh75ag` live at 05:03 UTC with nobody online; `/healthz` answers build `67ff44d1d4e7`. Production verification is run 52059990352: still running when this line was written.
+- World 1: Render deploy `dep-dco9n0uc6qcc73fh75ag` live at 05:03 UTC with nobody online; `/healthz` answers build `67ff44d1d4e7`. Production verification is run 52059990352: passed.
 - Supabase: nothing to deploy, no function or migration changed.
