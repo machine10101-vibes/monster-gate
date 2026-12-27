@@ -7,7 +7,9 @@ import { dressCasTile } from './casindoraDress.js';
 import { CAS_ORIGIN, CAS_TILE as T, CAS_COLS, CAS_ROWS, CAS_REGION, casindoraPlace, worldToCas } from '../data/casindora.js';
 import { CONTINENTS } from './continents.js';
 import { blendIntoDrawn, drawnCell, drawnData } from './landBlend.js';
+import { wearGround } from './wearGround.js';
 import { relaxLedges } from './relax.js';
+import { bodyOf } from './leafRing.js';
 
 /**
  * Casindora beyond Falenstine's country is built around the hunter as they travel: the tiles within reach are made
@@ -326,6 +328,7 @@ export class CasindoraStream {
     world.lands.push(land);
     this.group.add(group);
     this.tiles.set(info.key, tile);
+    this.farSea?.userData.under(info.cx, info.cz, true);
     const far = this.farMeshes.get(info.key);
     if (far) far.visible = false;
     this.paintMap(tile);
@@ -381,8 +384,9 @@ export class CasindoraStream {
     for (const b of tile.buckets.values()) {
       const mat = b.kind === 'solid' ? world.mats.solid : b.kind === 'cover' ? world.mats.cover : world.mats[b.kind];
       if (!mat || !b.matrices.length) continue;
-      const mesh = new THREE.InstancedMesh(b.geo, mat, b.matrices.length);
+      const mesh = new THREE.InstancedMesh(bodyOf(b.geo), mat, b.matrices.length);
       for (let i = 0; i < b.matrices.length; i++) mesh.setMatrixAt(i, b.matrices[i]);
+      wearGround(mesh, b.geo, world.lands);
       mesh.instanceMatrix.needsUpdate = true;
       mesh.castShadow = b.kind === 'solid';
       mesh.receiveShadow = b.kind === 'solid' || b.kind === 'cover';
@@ -391,6 +395,7 @@ export class CasindoraStream {
       mesh.userData.casProps = true;
       b.mesh = mesh;
       tile.group.add(mesh);
+      world.leafRing?.add(mesh, b.geo);
     }
   }
 
@@ -399,6 +404,7 @@ export class CasindoraStream {
     if (!tile) return;
     const world = this.world;
     this.tiles.delete(key);
+    this.farSea?.userData.under(tile.info.cx, tile.info.cz, false);
     const i = world.lands.indexOf(tile.land);
     if (i >= 0) world.lands.splice(i, 1);
     if (tile.jetties) {
@@ -433,6 +439,8 @@ export class CasindoraStream {
       }
       for (const [k, cell] of trees.grid) if (cell.some((n) => gone.has(n))) trees.grid.set(k, cell.filter((n) => !gone.has(n)));
     }
+    const own = new Set(tile.group.children);
+    world.leafRing?.drop((m) => own.has(m));
     tile.group.removeFromParent();
     tile.group.traverse((o) => {
       // The plan of this tile's ground goes with it; the ground sheets are shared and stay.

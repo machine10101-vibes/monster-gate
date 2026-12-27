@@ -1,5 +1,7 @@
 import { VoxelModel, clamp, hash3, mix, shade } from '../engine/voxel.js';
-import { J, bundle, cyl } from './models.js';
+import { J, bundle } from './models.js';
+import { SKIN, pieces, trio } from './dwarfKit.js';
+import * as Q from './quayKit.js';
 
 /**
  * The coast's boats and piers. Rowboats (afloat, beached or turned keel-up) and pier lengths are shared by every
@@ -7,22 +9,24 @@ import { J, bundle, cyl } from './models.js';
  * Windward Haven's own: planked fishing cutters (moored with the sail furled, or under sail for the
  * charter crossing), the long charter vessel that lies at the fishing grounds, pier pieces on weed-grown piles,
  * mooring lines and the quay's clutter (lobster pots, fish crates, a net rack, marker buoys).
+ * Hulls, decks and houses are planked in voxels; all that is round, bent or hung on them is drawn by quayKit.js.
  * Every builder works in metres from the model's own origin and returns a list of parts, like the other models.
  */
 
 const flo = Math.floor;
 const lerp = (a, b, t) => a + (b - a) * t;
 const pickC = (arr, x, y, z, s) => arr[flo(hash3(x, y, z, s) * arr.length) % arr.length];
-const ROPE = [0xd6c394, 0xb59f6e];
-/** A laid rope: strands winding round it, `k` voxels along and `row` across. */
-const LAY = [0xcfbb8a, 0xc6b17e, 0xb7a272];
-const lay = (k, row = 0) => LAY[(((k + row) % 3) + 3) % 3];
-const TAR = 0x3a2e24;
 const IRON = 0x33363d;
-const LAMP = 0xffc860;
 const WINDOW = 0xffc866;
 
-/** A voxel grid addressed in metres. The origin is the point that lands at (0, 0, 0) of the model. */
+/** What a paint is worth as one colour, and what it is painted on. */
+const toneOf = (c) => (typeof c === 'function' ? c.tone ?? 0x6a4526 : c);
+const TARRED = 0x4a3c2c;
+
+/**
+ * A voxel grid addressed in metres, with a joiner beside it for what is round or bent. The origin is the point that lands at
+ * (0, 0, 0) of the model.
+ */
 class Rig {
   constructor(s, x0, y0, z0, x1, y1, z1) {
     this.s = s;
@@ -30,6 +34,8 @@ class Rig {
     this.oy = Math.round(-y0 / s);
     this.oz = Math.round(-z0 / s);
     this.M = new VoxelModel(this.ox + Math.ceil(x1 / s) + 1, this.oy + Math.ceil(y1 / s) + 1, this.oz + Math.ceil(z1 / s) + 1);
+    [this.K, this.G] = trio(this.ox * 7 + this.oz);
+    this.K.foot = 1;
   }
 
   X(m) { return Math.round(this.ox + m / this.s); }
@@ -52,45 +58,38 @@ class Rig {
     this.M.carve(a, b, c, Math.max(a + 1, this.X(Math.max(x0, x1))), Math.max(b + 1, this.Y(Math.max(y0, y1))), Math.max(c + 1, this.Z(Math.max(z0, z1))));
   }
 
-  line(ax, ay, az, bx, by, bz, color, th = 1, glow = false) {
-    const f = (m, o) => o + m / this.s;
-    this.M.line(f(ax, this.ox), f(ay, this.oy), f(az, this.oz), f(bx, this.ox), f(by, this.oy), f(bz, this.oz), color, th, glow);
+  /** A straight line from a to b: rigging, an iron stay, or a timber `th` voxels thick. */
+  line(ax, ay, az, bx, by, bz, color, th = 1) {
+    const c = toneOf(color);
+    const [a, b] = [[ax, ay, az], [bx, by, bz]];
+    if (th > 1) this.K.bar(a, b, this.s * th * 0.86, this.s * th * 0.86, c, { up: Math.abs(by - ay) > Math.abs(bx - ax) + Math.abs(bz - az) ? [1, 0, 0] : [0, 1, 0], stuff: SKIN.WOOD });
+    else if (c === TARRED) this.K.line([a, b], Math.min(0.045, this.s * 0.3), c, { sides: 4, ends: false });
+    else this.K.rod(a, b, Math.min(0.055, this.s * 0.42), c, { sides: 6, stuff: c === IRON ? SKIN.IRON : SKIN.WOOD });
   }
 
-  /** A rope that sags between two points. */
-  rope(ax, ay, az, bx, by, bz, sag = 0, color = null, th = 1) {
-    const n = Math.max(2, Math.ceil(Math.hypot(bx - ax, by - ay, bz - az) / this.s) * 2);
-    for (let i = 0; i <= n; i++) {
-      const t = i / n;
-      const x = this.ox + lerp(ax, bx, t) / this.s, y = this.oy + (lerp(ay, by, t) - Math.sin(t * Math.PI) * sag) / this.s, z = this.oz + lerp(az, bz, t) / this.s;
-      for (let k = 0; k < th; k++) this.M.set(flo(x), flo(y) + k, flo(z), color ?? lay(i >> 1, k));
-    }
+  /** A rope that hangs `sag` between two points. */
+  rope(ax, ay, az, bx, by, bz, sag = 0, thick = false) {
+    Q.rope(this.K, [ax, ay, az], [bx, by, bz], sag, { r: thick ? 0.046 : 0.032 });
   }
 
   /** An upright round post: radius in metres. */
-  post(x, z, y0, y1, r, color, glow = false) {
-    cyl(this.M, this.ox + x / this.s, this.oz + z / this.s, this.Y(Math.min(y0, y1)), Math.max(this.Y(Math.min(y0, y1)) + 1, this.Y(Math.max(y0, y1))), r / this.s, color, glow);
+  post(x, z, y0, y1, r, color) {
+    const c = toneOf(color);
+    this.K.turn([x, Math.min(y0, y1), z], 'y', [[r, 0], [r, Math.abs(y1 - y0), c], [0, Math.abs(y1 - y0), c]], { sides: 10, grain: 'along', stuff: c === IRON ? SKIN.IRON : SKIN.WOOD });
   }
 
   /** A round spar lying along x. */
-  sparX(x0, x1, y, z, r, color) {
-    const cy = this.oy + y / this.s, cz = this.oz + z / this.s, R = r / this.s, k = Math.ceil(R) + 1;
-    for (let x = this.X(Math.min(x0, x1)); x < this.X(Math.max(x0, x1)); x++)
-      for (let dy = -k; dy <= k; dy++)
-        for (let dz = -k; dz <= k; dz++) {
-          const vy = flo(cy) + dy, vz = flo(cz) + dz;
-          if ((vy + 0.5 - cy) ** 2 + (vz + 0.5 - cz) ** 2 > R * R) continue;
-          const c = typeof color === 'function' ? color(x, vy, vz) : color;
-          if (c !== null && c !== undefined) this.M.set(x, vy, vz, c);
-        }
-  }
-
-  ball(x, y, z, rx, ry, rz, color, glow = false) {
-    this.M.ellipsoid(this.ox + x / this.s, this.oy + y / this.s, this.oz + z / this.s, rx / this.s, ry / this.s, rz / this.s, color, glow);
+  sparX(x0, x1, y, z, r) {
+    Q.spar(this.K, [Math.min(x0, x1), y, z], [Math.max(x0, x1), y, z], r);
   }
 
   entry() {
     return [this.M, this.s, this.ox, this.oy, this.oz];
+  }
+
+  /** All of it, as one mesh of each kind. */
+  parts() {
+    return Q.weld(bundle([this.entry()]), pieces(this.K, this.G));
   }
 }
 
@@ -220,74 +219,8 @@ function buildHull(cfg) {
 /* Fittings shared by the vessels                                      */
 /* ------------------------------------------------------------------ */
 
-const wood = (tone, seed) => (x, y, z) => J(pickC([tone, shade(tone, 0.9), shade(tone, 1.08)], x >> 1, y >> 2, z >> 1, seed), x, y, z, seed, 0.06);
-const iron = (seed) => (x, y, z) => J(IRON, x, y, z, seed, 0.08);
-
-function mast(R, x, z, y0, y1, r, seed) {
-  const n = R.Y(y1) - R.Y(y0);
-  for (let i = 0; i < n; i++) {
-    const t = i / n;
-    cyl(R.M, R.ox + x / R.s, R.oz + z / R.s, R.Y(y0) + i, R.Y(y0) + i + 1, Math.max(0.55, (r * (1 - 0.45 * t)) / R.s), (vx, vy, vz) => J(vy % 9 === 0 ? 0x4a3018 : 0x6a4526, vx, vy, vz, seed, 0.07));
-  }
-  // Iron hoops low on the mast and a truck on top.
-  for (const f of [0.06, 0.32]) R.post(x, z, lerp(y0, y1, f), lerp(y0, y1, f) + R.s, r + R.s * 0.6, iron(seed));
-  R.ball(x, y1 + R.s, z, R.s * 1.2, R.s * 1.2, R.s * 1.2, 0xc9a23a);
-}
-
-/** A sail rolled along its spar and tied down. */
-function furled(R, x0, x1, y, z, r, P, seed) {
-  const tie = R.n(0.62);
-  R.sparX(x0, x1, y, z, r, (vx, vy, vz) => {
-    if ((vx - R.X(x0)) % tie === flo(tie / 2)) return J(ROPE[1], vx, vy, vz, seed, 0.05);
-    const fold = hash3(vx >> 2, vy, vz, seed) > 0.55;
-    return J(fold ? P.sailLo : P.sail, vx, vy, vz, seed, 0.05);
-  });
-}
-
-/** A flat sail between corner points [x, y], bellied to one side. `seam` is the cloth width. */
-function sail(R, pts, belly, P, seed, zAt = 0) {
-  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  const inside = (px, py) => {
-    let hit = false;
-    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-      const [xi, yi] = pts[i], [xj, yj] = pts[j];
-      if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) hit = !hit;
-    }
-    return hit;
-  };
-  const cloth = R.n(0.7);
-  for (let vx = R.X(x0); vx <= R.X(x1); vx++)
-    for (let vy = R.Y(y0); vy <= R.Y(y1); vy++) {
-      const px = R.xm(vx), py = R.ym(vy);
-      if (!inside(px, py)) continue;
-      const tx = (px - x0) / (x1 - x0 || 1), ty = (py - y0) / (y1 - y0 || 1);
-      const zb = zAt + belly * Math.sin(Math.PI * clamp(tx, 0, 1));
-      const seamed = vx % cloth === 0;
-      const reef = Math.abs(ty - 0.2) < 0.012 || Math.abs(ty - 0.34) < 0.012;
-      const c = reef ? (vx % 3 === 0 ? ROPE[1] : P.sailLo) : seamed ? P.sailLo : mix(P.sail, P.sailLo, 0.35 * hash3(vx >> 2, vy >> 2, 0, seed));
-      R.M.set(vx, vy, R.Z(zb), J(c, vx, vy, 0, seed, 0.04));
-    }
-}
-
-/** A gull standing on `y`, looking along `face` (-1 or 1) of x. */
-function gull(R, x, y, z, face = 1) {
-  const s = R.s;
-  const f = (a, b, c, d, e, g, col) => R.fill(x + face * a, x + face * b, y + c, y + d, z + e, z + g, col);
-  for (const e of [-s, 0]) f(0, s, 0, s, e, e + s, 0xe0a03a);
-  f(-2 * s, 2 * s, s, 3 * s, -s, s, 0xf4f4f0);
-  f(-3 * s, s, 2 * s, 3 * s, -1.5 * s, 1.5 * s, 0x9aa6b0);
-  f(-4 * s, -3 * s, 2 * s, 3 * s, -s, s, 0x2a2d33);
-  f(s, 3 * s, 3 * s, 5 * s, -s, s, 0xf8f8f4);
-  f(3 * s, 4 * s, 3 * s, 4 * s, -s / 2, s / 2, 0xe8a83a);
-}
-
-/** An iron horn cleat on y, lying along x, with a line made fast on it. */
-function cleat(R, x, y, z, seed) {
-  const s = R.s;
-  R.fill(x - s, x + s, y, y + s, z - s / 2, z + s / 2, iron(seed));
-  R.fill(x - 2 * s, x + 2 * s, y + s, y + 2 * s, z - s / 2, z + s / 2, iron(seed + 1));
-}
+const wood = (tone, seed) => Object.assign((x, y, z) => J(pickC([tone, shade(tone, 0.9), shade(tone, 1.08)], x >> 1, y >> 2, z >> 1, seed), x, y, z, seed, 0.06), { tone });
+const iron = (seed) => Object.assign((x, y, z) => J(IRON, x, y, z, seed, 0.08), { tone: IRON });
 
 /** The low timber that edges a quay or pier, `y` up on its blocks, along x between a and b; `gaps` are left open. */
 function kerb(R, a, b, z, seed, gaps = []) {
@@ -319,124 +252,6 @@ function worn(tone, across, x, z, seed) {
   if (across > 0.8 && r > 0.93) return 0x5f6f3e;
   if (across > 0.72) return shade(tone, 0.88 + 0.08 * hash3(x >> 2, z, 1, seed));
   return across < 0.45 ? shade(mix(tone, 0xc0a47c, 0.16), 1.02) : tone;
-}
-
-/** A lantern: brass cage round a lit glass. */
-function lantern(R, x, y, z, size = 0.3) {
-  const a = size / 2;
-  R.fill(x - a, x + a, y, y + R.s, z - a, z + a, 0xc9a23a);
-  R.fill(x - a + R.s * 0.5, x + a - R.s * 0.5, y + R.s, y + size, z - a + R.s * 0.5, z + a - R.s * 0.5, LAMP, true);
-  R.fill(x - a, x + a, y + size, y + size + R.s, z - a, z + a, 0xc9a23a);
-  R.fill(x - R.s / 2, x + R.s / 2, y + size + R.s, y + size + R.s * 2, z - R.s / 2, z + R.s / 2, 0x8a6a2a);
-}
-
-/** An open fish crate: silver catch on crushed ice, rope handles. */
-function fishCrate(R, x, y, z, w, d, seed, full = true) {
-  const hgt = 0.36;
-  R.fill(x - w / 2, x + w / 2, y, y + hgt, z - d / 2, z + d / 2, (vx, vy, vz) => J((vy - R.Y(y)) % 2 ? 0x9a7446 : 0x86623a, vx, vy, vz, seed, 0.07));
-  R.cut(x - w / 2 + R.s, x + w / 2 - R.s, y + R.s * 2, y + hgt + R.s, z - d / 2 + R.s, z + d / 2 - R.s);
-  if (full) R.fill(x - w / 2 + R.s, x + w / 2 - R.s, y + R.s * 2, y + hgt - R.s, z - d / 2 + R.s, z + d / 2 - R.s, (vx, vy, vz) => {
-    const r = hash3(vx, vy, vz, seed);
-    return r > 0.62 ? 0xe8f0f4 : r > 0.3 ? 0x9fb6c4 : r > 0.12 ? 0x7f98a8 : 0x5a7486;
-  });
-}
-
-/** A lobster pot: a half-round cage of withies on a slatted base. */
-function lobsterPot(R, x, y, z, len, seed, along = 'x') {
-  const r = 0.26;
-  const n = R.n(len);
-  for (let i = 0; i < n; i++) {
-    const hoop = i === 0 || i === n - 1 || i % R.n(0.24) === 0;
-    for (let a = -R.n(r); a <= R.n(r); a++)
-      for (let b = 0; b <= R.n(r * 1.5); b++) {
-        const am = a * R.s, bm = b * R.s;
-        const d = Math.hypot(am / r, bm / (r * 1.5));
-        const shell = d <= 1.02 && d > 0.72;
-        const base = b === 0 && Math.abs(am) <= r;
-        if (!base && !(shell && (hoop || (a + b + i) % 2 === 0))) continue;
-        const c = base ? 0x6a4a2c : hoop ? 0x8a6a3a : J(0xb08a52, i, a, b, seed, 0.1);
-        const vx = along === 'x' ? R.X(x) + i - (n >> 1) : R.X(x) + a;
-        const vz = along === 'x' ? R.Z(z) + a : R.Z(z) + i - (n >> 1);
-        R.M.set(vx, R.Y(y) + b, vz, c);
-      }
-  }
-}
-
-/** A heap of net with its cork floats. */
-function netHeap(R, x, y, z, rx, ry, rz, seed, tone = 0x3f6f5a) {
-  R.ball(x, y, z, rx, ry, rz, (vx, vy, vz) => {
-    if (vy < R.Y(y)) return null;
-    const r = hash3(vx, vy, vz, seed);
-    if (r > 0.94) return 0xe07a2a;
-    if (r > 0.9) return 0xf2e9d0;
-    return (vx + vy + vz) % 2 ? J(tone, vx, vy, vz, seed, 0.12) : J(shade(tone, 0.72), vx, vy, vz, seed, 0.1);
-  });
-}
-
-/** A net hung up to dry: a sheet of mesh between two points, sagging, weighted with floats along its foot. */
-function netSheet(R, ax, ay, az, bx, by, bz, drop, seed, tone = 0x3f6f5a) {
-  const n = Math.ceil(Math.hypot(bx - ax, bz - az) / R.s);
-  for (let i = 0; i <= n; i++) {
-    const t = i / n;
-    const x = lerp(ax, bx, t), z = lerp(az, bz, t);
-    const top = lerp(ay, by, t) - Math.sin(t * Math.PI) * 0.25;
-    const len = drop * (0.55 + 0.45 * Math.sin(t * Math.PI)) * (0.85 + 0.3 * hash3(i >> 2, 0, 0, seed));
-    const rows = R.n(len);
-    for (let k = 0; k <= rows; k++) {
-      const vx = flo(R.ox + x / R.s), vy = flo(R.oy + top / R.s) - k, vz = flo(R.oz + z / R.s);
-      if (k === 0) R.M.set(vx, vy, vz, ROPE[(i >> 1) & 1]);
-      else if (k === rows && i % 4 === 0) R.M.set(vx, vy, vz, i % 8 ? 0xe07a2a : 0xf2e9d0);
-      else if ((i + k) % 2 === 0) R.M.set(vx, vy, vz, J(tone, i, k, 0, seed, 0.14));
-    }
-  }
-}
-
-/** A marker buoy lying on deck or standing: a float on a pole with a flag. */
-function markerBuoy(R, x, y, z, lean, flag, seed) {
-  const top = 1.7;
-  R.line(x, y, z, x + lean * top, y + top, z + lean * 0.4 * top, 0x5a4a34);
-  R.ball(x + lean * 0.5, y + 0.5, z + lean * 0.2, 0.17, 0.2, 0.17, (vx, vy) => (vy % 3 === 0 ? 0xf2f2ee : flag));
-  R.fill(x + lean * top, x + lean * top + 0.34, y + top - 0.28, y + top, z + lean * 0.4 * top, z + lean * 0.4 * top + R.s, J(flag, x * 10, 0, 0, seed, 0.05));
-}
-
-/** A rope fender hung over the side. */
-function fender(R, x, yTop, z, len = 0.6) {
-  R.post(x, z, yTop - len, yTop, 0.14, (vx, vy, vz) => J(vy % 3 === 0 ? 0x6a5a3a : 0xc4ae7a, vx, vy, vz, 4, 0.07));
-  R.line(x, yTop, z, x, yTop + 0.3, z, ROPE[1]);
-}
-
-/** A life ring on a wall that faces z. */
-function lifeRing(R, x, y, z) {
-  const r = 0.3;
-  for (let a = -R.n(r); a <= R.n(r); a++)
-    for (let b = -R.n(r); b <= R.n(r); b++) {
-      const d = Math.hypot(a, b) * R.s;
-      if (d > r + R.s * 0.3 || d < r - R.s * 1.3) continue;
-      const q = Math.atan2(b, a) / (Math.PI / 4);
-      R.M.set(R.X(x) + a, R.Y(y) + b, R.Z(z), Math.abs(q - Math.round(q)) < 0.3 && Math.round(q) % 2 ? 0xc0392b : 0xf2f2ee);
-    }
-}
-
-/** A coil of rope lying flat. */
-function coil(R, x, y, z, r, seed) {
-  for (let l = 0; l < 2; l++)
-    for (let a = 0; a < 64; a++) {
-      const ang = (a / 64) * Math.PI * 2;
-      for (const rr of [r - l * R.s, r - R.s * 1.4 - l * R.s]) {
-        if (rr < R.s) continue;
-        R.M.set(flo(R.ox + (x + Math.cos(ang) * rr) / R.s), R.Y(y) + l, flo(R.oz + (z + Math.sin(ang) * rr) / R.s), J(ROPE[(a >> 2) & 1], a, l, 0, seed, 0.06));
-      }
-    }
-}
-
-/** A small barrel standing on end. */
-function keg(R, x, y, z, r, hgt, seed) {
-  const n = R.n(hgt);
-  for (let i = 0; i < n; i++) {
-    const bulge = 1 - 0.16 * Math.abs((i + 0.5) / n - 0.5) * 2;
-    const hoop = i === 1 || i === n - 2;
-    cyl(R.M, R.ox + x / R.s, R.oz + z / R.s, R.Y(y) + i, R.Y(y) + i + 1, (r * bulge) / R.s, (vx, vy, vz) => (hoop ? J(IRON, vx, vy, vz, seed, 0.08) : J((vx + vz) % 2 ? 0x8a5a30 : 0x764a28, vx, vy, vz, seed, 0.07)));
-  }
 }
 
 /** A deckhouse with a planked wall, lit windows on every side, a door aft and an overhanging roof. */
@@ -480,26 +295,7 @@ function deckhouse(R, x0, x1, y0, hgt, hz, P, seed, o = {}) {
   const py = y0 + hgt + s * 2;
   R.post(x0 + len * 0.25, -hz * 0.5, py, py + 0.7, s * 0.75, 0x2c2f36);
   R.fill(x0 + len * 0.25 - s, x0 + len * 0.25 + s, py + 0.7, py + 0.7 + s, -hz * 0.5 - s, -hz * 0.5 + s, 0x1c1e22);
-  lantern(R, x1 - 0.2, py, hz * 0.55, Math.max(0.28, s * 2));
-}
-
-/** A windlass on its bitts, with the cable round the barrel. */
-function windlass(R, x, y, w, seed) {
-  for (const z of [-w / 2, w / 2 - R.s]) R.fill(x - R.s, x + R.s, y, y + 0.55, z, z + R.s, wood(0x5a3b22, seed));
-  const n = R.n(w);
-  for (let i = 1; i < n - 1; i++) {
-    const ropey = i > n * 0.3 && i < n * 0.7;
-    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) if (Math.hypot(a, b) <= 1.9) R.M.set(R.X(x) + a, R.Y(y + 0.34) + b, R.Z(-w / 2) + i, ropey ? ROPE[i & 1] : J(IRON, a, b, i, seed, 0.1));
-  }
-}
-
-/** An anchor hung under the bow rail, on the side `side`. */
-function anchor(R, x, y, z) {
-  const c = iron(3);
-  R.fill(x, x + R.s, y - 0.9, y, z, z + R.s, c);
-  R.fill(x - 0.3, x + 0.3 + R.s, y - 0.9, y - 0.9 + R.s, z, z + R.s, c);
-  for (const d of [-0.3, 0.3]) R.fill(x + d, x + d + R.s, y - 0.9, y - 0.62, z, z + R.s, c);
-  R.fill(x - 0.2, x + 0.2 + R.s, y - 0.12, y - 0.12 + R.s, z, z + R.s, wood(0x5a3b22, 3));
+  Q.lamp(R.K, R.G, x1 - 0.2, py, hz * 0.55, Math.max(0.28, s * 2));
 }
 
 /** A hatch over the hold: a coaming, a tarred cloth and battens. */
@@ -538,7 +334,7 @@ export function buildFishingCutter({ L = 12.5, B = 4, s = 0.125, deck = 0.85, sc
   // Rudder and its post under the counter; stem post and bowsprit.
   R.fill(-h - 0.42, -h + 0.05, -0.8 * Math.sqrt(k), deck - 0.1, -s / 2, s / 2, wood(0x5a3b22, seed));
   R.fill(-h - 0.12, -h + 0.05, deck - 0.1, deck + 0.75, -s / 2, s / 2, wood(0x5a3b22, seed));
-  R.sparX(h - 0.6, h + sprit, deck + 0.52 * Math.sqrt(k) + 0.6 * k, 0, Math.max(s * 0.9, 0.11), (x, y, z) => J(0x6a4526, x, y, z, seed, 0.07));
+  R.sparX(h - 0.6, h + sprit, deck + 0.52 * Math.sqrt(k) + 0.6 * k, 0, Math.max(s * 0.9, 0.11));
   const spritY = deck + 0.52 * Math.sqrt(k) + 0.6 * k;
   R.line(h + sprit - 0.1, spritY, 0, h * 0.94, 0.25, 0, IRON);
 
@@ -547,7 +343,7 @@ export function buildFishingCutter({ L = 12.5, B = 4, s = 0.125, deck = 0.85, sc
   const hz = Math.min(0.27 * B, hb(hx0) - 0.5);
   const hh = 1.9 * Math.pow(k, 0.35);
   deckhouse(R, hx0, hx1, deck, hh, hz, P, seed + 7);
-  lifeRing(R, (hx0 + hx1) / 2 - 0.1 * k, deck + hh * 0.26, hz);
+  Q.lifeRing(R.K, (hx0 + hx1) / 2 - 0.1 * k, deck + hh * 0.26, hz);
   // A name board on the other side.
   R.fill(hx0 + 0.3, hx1 - 0.3, deck + hh * 0.2, deck + hh * 0.34, -hz - s, -hz, (x, y, z) => ((x * 7 + y * 3) % 5 === 0 ? 0xf2e9d0 : shade(P.trim, 0.7)));
 
@@ -555,58 +351,57 @@ export function buildFishingCutter({ L = 12.5, B = 4, s = 0.125, deck = 0.85, sc
   const mx = 0.16 * h;
   const boomY = deck + hh + 0.75;
   const boomAft = -0.7 * h;
-  mast(R, mx, 0, deck, mastTop, Math.max(0.15, 0.17 * Math.sqrt(k)), seed + 9);
-  R.sparX(boomAft, mx - 0.1, boomY, 0, Math.max(s * 0.8, 0.09), (x, y, z) => J(0x6a4526, x, y, z, seed, 0.07));
+  Q.mast(R.K, mx, 0, deck, mastTop, Math.max(0.15, 0.17 * Math.sqrt(k)));
+  R.sparX(boomAft, mx - 0.1, boomY, 0, Math.max(s * 0.8, 0.09));
   // Crutch that carries the boom over the wheelhouse.
   R.fill(hx0 + 0.3, hx0 + 0.3 + s, deck + hh + s * 2, boomY - s, -s / 2, s / 2, wood(0x5a3b22, seed));
   const rope = 0x4a3c2c;
   if (sails === 'set') {
     const throat = [mx - 0.18, deck + 0.64 * L * 0.7], peak = [-0.36 * h, mastTop - 0.15];
     R.line(throat[0], throat[1], 0, peak[0], peak[1], 0, 0x6a4526, 1);
-    sail(R, [[mx - 0.2, boomY + 0.15], throat, peak, [boomAft + 0.15, boomY + 0.15]], 0.5 * k, P, seed + 11, 0.05);
-    sail(R, [[h + sprit - 0.2, spritY + 0.2], [mx + 0.25, mastTop - 0.9], [mx + 1.1 * k, deck + 1.5 * k]], -0.4 * k, P, seed + 12, -0.05);
+    Q.sail(R.K, [[mx - 0.2, boomY + 0.15], throat, peak, [boomAft + 0.15, boomY + 0.15]], 0.5 * k, P, 0.05);
+    Q.sail(R.K, [[h + sprit - 0.2, spritY + 0.2], [mx + 0.25, mastTop - 0.9], [mx + 1.1 * k, deck + 1.5 * k]], -0.4 * k, P, -0.05);
     // Pennant at the masthead, streaming aft.
-    for (let i = 0; i < R.n(1.5); i++) R.M.set(R.X(mx) - 2 - i, R.Y(mastTop + 0.35) + (i % 5 === 4 ? 1 : 0) - flo(i / 6), R.Z(0), i % 4 === 3 ? shade(P.pennant, 0.8) : P.pennant);
-    for (let i = 0; i < R.n(1.5); i++) R.M.set(R.X(mx) - 2 - i, R.Y(mastTop + 0.35) + 1 - flo(i / 6), R.Z(0), P.pennant);
+    Q.flag(R.K, mx - 0.1, mastTop + 0.42, 0, 1.6, 0.36, P.pennant, { fork: true, droop: 0.12 });
   } else {
-    furled(R, boomAft + 0.3, mx - 0.25, boomY + Math.max(0.2, s * 1.6), 0, Math.max(0.19, s * 1.5), P, seed + 11);
+    Q.furled(R.K, boomAft + 0.3, mx - 0.25, boomY + Math.max(0.2, s * 1.6), 0, Math.max(0.19, s * 1.5), P);
     // The gaff lowered on top of the roll, and the jib bundled at the stem head.
-    R.sparX(boomAft + 0.9, mx - 0.2, boomY + Math.max(0.46, s * 3.6), 0, Math.max(s * 0.6, 0.07), (x, y, z) => J(0x6a4526, x, y, z, seed, 0.07));
-    furled(R, h * 0.62, h + sprit * 0.5, spritY + 0.2, 0, Math.max(0.12, s * 1.1), P, seed + 12);
-    for (let i = 0; i < R.n(0.9); i++) R.M.set(R.X(mx) - 2 - flo(i * 0.5), R.Y(mastTop + 0.35) - flo(i * 0.8), R.Z(0), P.pennant);
+    R.sparX(boomAft + 0.9, mx - 0.2, boomY + Math.max(0.46, s * 3.6), 0, Math.max(s * 0.6, 0.07));
+    Q.furled(R.K, h * 0.62, h + sprit * 0.5, spritY + 0.2, 0, Math.max(0.12, s * 1.1), P);
+    Q.flag(R.K, mx - 0.06, mastTop + 0.42, 0, 0.95, 0.26, P.pennant, { fork: true, droop: 0.5 });
   }
   // Standing rigging: forestay, shrouds to both rails, a topping lift to the boom end.
   R.line(mx + 0.1, mastTop - 0.5, 0, h + sprit - 0.1, spritY + 0.12, 0, rope);
   for (const side of [-1, 1]) for (const dx of [-0.5 * k, 0.35 * k]) R.line(mx, mastTop * 0.8, 0, mx + dx, deck + 0.55, side * (hb(mx + dx) - s * 1.5), rope);
   R.line(mx - 0.1, mastTop - 0.3, 0, boomAft, boomY + (sails === 'set' ? 0.2 : 0.5), 0, rope);
   // Masthead lantern and the side lights on the wheelhouse.
-  lantern(R, mx + 0.3, mastTop * 0.62, 0, Math.max(0.24, s * 2));
+  Q.lamp(R.K, R.G, mx + 0.3, mastTop * 0.62, 0, Math.max(0.24, s * 2));
   R.fill(hx1 - 0.3, hx1 - 0.3 + s * 2, deck + hh * 0.84, deck + hh * 0.84 + s * 2, hz, hz + s, 0x4fe08a, true);
   R.fill(hx1 - 0.3, hx1 - 0.3 + s * 2, deck + hh * 0.84, deck + hh * 0.84 + s * 2, -hz - s, -hz, 0xff5a4a, true);
 
   // The hold's hatch, the windlass and the anchor.
   hatch(R, -0.2 * h, 0.02 * h, deck, 0.17 * B, seed + 13);
-  windlass(R, 0.86 * h, deck, Math.min(1.1 * k, hb(0.86 * h) * 1.4), seed + 14);
-  anchor(R, 0.8 * h, deck + 0.35, hb(0.8 * h) + s);
+  Q.windlass(R.K, 0.86 * h, deck, Math.min(1.1 * k, hb(0.86 * h) * 1.4));
+  Q.anchor(R.K, 0.8 * h, deck + 0.35, hb(0.8 * h) + s);
   // Deck gear: fish crates by the mast, pots, a net heap with its floats, a keg, coiled line.
-  fishCrate(R, 0.44 * h, deck, -0.2 * B, 1.0 * k, 0.8 * k, seed + 15);
-  fishCrate(R, 0.44 * h + 0.1, deck + 0.36, -0.2 * B + 0.05, 0.9 * k, 0.7 * k, seed + 16, false);
-  fishCrate(R, -0.15 * h, deck, 0.31 * B, 0.9 * k, 0.66 * k, seed + 17);
-  netHeap(R, -0.08 * h, deck, -0.3 * B, 0.75 * k, 0.5 * k, 0.45 * k, seed + 18);
-  keg(R, -0.32 * h, deck, -0.34 * B, 0.3, 0.8, seed + 19);
-  coil(R, 0.66 * h, deck, 0.1 * B, 0.36 * k, seed + 20);
-  lobsterPot(R, 0.3 * h, deck, 0.32 * B, 0.8, seed + 21);
+  Q.fishCrate(R.K, 0.44 * h, deck, -0.2 * B, 1.0 * k, 0.8 * k, seed + 15);
+  Q.fishCrate(R.K, 0.44 * h + 0.1, deck + 0.36, -0.2 * B + 0.05, 0.9 * k, 0.7 * k, seed + 16, false);
+  Q.fishCrate(R.K, -0.15 * h, deck, 0.31 * B, 0.9 * k, 0.66 * k, seed + 17);
+  Q.netHeap(R.K, -0.08 * h, deck, -0.3 * B, 0.75 * k, 0.5 * k, 0.45 * k, seed + 18);
+  Q.keg(R.K, -0.32 * h, deck, -0.34 * B, 0.3, 0.8, seed + 19);
+  Q.coil(R.K, 0.66 * h, deck, 0.1 * B, 0.36 * k);
+  Q.lobsterPot(R.K, 0.3 * h, deck, 0.32 * B, 0.8, seed + 21);
   if (sails !== 'set') {
-    lobsterPot(R, 0.3 * h + 0.1, deck + 0.42, 0.32 * B - 0.05, 0.8, seed + 22);
+    Q.lobsterPot(R.K, 0.3 * h + 0.1, deck + 0.42, 0.32 * B - 0.05, 0.8, seed + 22);
     // Marker buoys stowed against the wheelhouse, flags up.
-    markerBuoy(R, hx0 - 0.25, deck, -0.2 * B, -0.12, 0xe07a2a, seed);
-    markerBuoy(R, hx0 - 0.3, deck, 0.18 * B, -0.2, 0xc0392b, seed + 1);
+    Q.markerBuoy(R.K, hx0 - 0.25, deck, -0.2 * B, -0.12, 0xe07a2a);
+    Q.markerBuoy(R.K, hx0 - 0.3, deck, 0.18 * B, -0.2, 0xc0392b);
     // A net drying from the forestay.
-    if (net) netSheet(R, mx + 0.5, deck + 3.1 * k, 0, h * 0.82, deck + 1.5 * k, 0, 1.5 * k, seed + 23);
+    if (net) Q.netSheet(R.K, [mx + 0.5, deck + 3.1 * k, 0], [h * 0.82, deck + 1.5 * k, 0], 1.5 * k, seed + 23);
   }
   // Fenders along both sides, hung from the rail.
-  for (const fx of [-0.52, -0.18, 0.2]) for (const side of [-1, 1]) fender(R, fx * h, deck + 0.3, side * (hb(fx * h) + s * 1.6), 0.62);
-  return bundle([R.entry()]);
+  for (const fx of [-0.52, -0.18, 0.2]) for (const side of [-1, 1]) Q.fender(R.K, fx * h, deck + 0.3, side * (hb(fx * h) + s * 1.6), 0.62);
+  return R.parts();
 }
 
 const cutters = new Map();
@@ -665,10 +460,10 @@ function rowboatParts({ L = 4.2, B = 1.6, scheme = 'plain', seed = 5, upturned =
     }
     for (const side of [-1, 1]) {
       const z = side * (B / 2 + 0.3);
-      R.line(-h * 0.7, s * 1.5, z, h * 0.5, s * 1.5, z + side * 0.12, (x, y, zz) => J(0x9a6c3f, x, y, zz, seed, 0.06), 2);
+      R.line(-h * 0.7, s * 1.5, z, h * 0.5, s * 1.5, z + side * 0.12, 0x9a6c3f, 2);
       R.fill(h * 0.5, h * 0.5 + 0.55, 0, s * 2, z + side * 0.12 - 0.1, z + side * 0.12 + 0.1, (x, y, zz) => J(0xb88a58, x, y, zz, seed, 0.06));
     }
-    return bundle([R.entry()]);
+    return R.parts();
   }
   // Thwarts on their risers, stern sheets and a breasthook in the bow.
   const seatY = deck + 0.2 * k;
@@ -683,17 +478,16 @@ function rowboatParts({ L = 4.2, B = 1.6, scheme = 'plain', seed = 5, upturned =
   if (gear) {
     // Oars shipped along the thwarts, blades forward; the painter coiled in the bow; a bailer and a small anchor aft.
     for (const side of [-1, 1]) {
-      R.line(-0.72 * h, seatY + s * 2, side * 0.26, 0.62 * h, seatY + s * 3, side * 0.36, (x, y, z) => J(0xc8a878, x, y, z, seed, 0.05), 1);
+      R.line(-0.72 * h, seatY + s * 2, side * 0.26, 0.62 * h, seatY + s * 3, side * 0.36, 0xc8a878, 1);
       R.fill(0.42 * h, 0.42 * h + 0.5, seatY + s * 2, seatY + s * 3, side * 0.36 - 0.08, side * 0.36 + 0.08, (x, y, z) => J(0xb89460, x, y, z, seed, 0.05));
     }
-    coil(R, 0.58 * h, deck, 0, 0.2, seed + 2);
+    Q.coil(R.K, 0.58 * h, deck, 0, 0.2);
     R.rope(0.6 * h, deck + s, 0.1, 0.9 * h, sheer(0.9) - s * 2, 0, 0.02);
-    R.post(-0.5 * h, 0.22, deck, deck + 0.22, 0.12, wood(0x7a5632, seed));
-    R.post(-0.5 * h, 0.22, deck + 0.16, deck + 0.22, 0.07, 0x4f8fb0);
+    Q.pail(R.K, -0.5 * h, deck, 0.22, 0.12, 0.22, 0x4f8fb0);
     R.fill(-0.62 * h, -0.62 * h + s, deck, deck + 0.3, -0.3, -0.3 + s, IRON);
     R.fill(-0.62 * h - 0.14, -0.62 * h + 0.14 + s, deck, deck + s, -0.3, -0.3 + s, IRON);
   }
-  return bundle([R.entry()]);
+  return R.parts();
 }
 
 /** Windward's tenders are the same rowboat, with a hand net aboard. */
@@ -772,11 +566,11 @@ export function buildCharterVessel() {
       // Stairway of five treads against the bulkhead.
       for (let i = 0; i < 6; i++) D.fill(qx + i * 0.01, qx + 1.35 - i * 0.22, deck + i * 0.25, deck + i * 0.25 + 0.12, side * 3.3 - 0.55, side * 3.3 + 0.55, wood(0x8a6238, 44 + i));
       for (const e of [-0.55, 0.55 - f]) D.line(qx + 1.3, deck + 0.9, side * 3.3 + e, qx + 0.05, quarter + 0.9, side * 3.3 + e, 0x5a3b22);
-      lantern(D, qx + 0.3, deck + 1.02, side * 2.15, 0.26);
+      Q.lamp(D.K, D.G, qx + 0.3, deck + 1.02, side * 2.15, 0.26);
       D.fill(qx, qx + 0.3, deck + 0.98, deck + 1.02, side * 2.15 - 0.03, side * 2.15 + 0.03, IRON);
-      keg(D, qx + 0.5, deck, side * 4.3, 0.34, 0.85, 45);
+      Q.keg(D.K, qx + 0.5, deck, side * 4.3, 0.34, 0.85, 45);
     }
-    netHeap(D, qx + 0.6, deck, -2.0, 0.55, 0.45, 0.6, 80);
+    Q.netHeap(D.K, qx + 0.6, deck, -2.0, 0.55, 0.45, 0.6, 80);
     // Rail along the break of the quarterdeck.
     for (let z = -4.8; z <= 4.8; z += 0.8) if (Math.abs(Math.abs(z) - 3.3) > 0.6) D.fill(qx - 0.1, qx, quarter, quarter + 0.85, z, z + f, wood(0x6a4526, 46));
     for (const [a, b] of [[-4.8, -3.9], [-2.7, 2.7], [3.9, 4.9]]) D.fill(qx - 0.12, qx + f, quarter + 0.85, quarter + 0.98, a, b, wood(0x8a5a30, 46));
@@ -786,11 +580,7 @@ export function buildCharterVessel() {
     const D = fine(-h - 1.4, quarter, -4.6, qx - 0.3, quarter + 11.5, 4.6);
     const wx = qx - 2.2;
     D.fill(wx - 0.1, wx + 0.1, quarter, quarter + 0.75, -0.1, 0.1, wood(0x5a3b22, 47));
-    for (let a = 0; a < 48; a++) {
-      const ang = (a / 48) * Math.PI * 2;
-      D.M.set(D.X(wx) + 1, flo(D.oy + (quarter + 0.95 + Math.sin(ang) * 0.5) / f), flo(D.oz + (Math.cos(ang) * 0.5) / f), a % 6 === 0 ? 0xc9a23a : 0x7a4e2c);
-      if (a % 6 === 0) D.line(wx + f, quarter + 0.95, 0, wx + f, quarter + 0.95 + Math.sin(ang) * 0.66, Math.cos(ang) * 0.66, 0x8a5a30);
-    }
+    Q.helm(D.K, wx + 0.16, quarter + 0.95, 0, 0.66);
     D.fill(wx + 0.7, wx + 1.05, quarter, quarter + 0.8, -0.18, 0.18, wood(0x6a4526, 48));
     D.fill(wx + 0.74, wx + 1.0, quarter + 0.8, quarter + 0.95, -0.14, 0.14, 0xc9a23a);
     // Skylight.
@@ -798,18 +588,18 @@ export function buildCharterVessel() {
     D.fill(qx - 1.2, qx - 0.6, quarter + 0.3, quarter + 0.3 + f, -0.9, 0.9, (x, y, z) => (z % 4 === 0 ? 0x5a3b22 : WINDOW), 2);
     // Mizzen.
     const mz = -h + 2.6;
-    mast(D, mz, 0, quarter, quarter + 10.5, 0.2, 51);
-    D.sparX(-h - 1.2, mz - 0.1, quarter + 2.3, 0, 0.1, (x, y, z) => J(0x6a4526, x, y, z, 51, 0.07));
-    furled(D, -h - 0.9, mz - 0.3, quarter + 2.52, 0, 0.2, P, 52);
+    Q.mast(D.K, mz, 0, quarter, quarter + 10.5, 0.2);
+    D.sparX(-h - 1.2, mz - 0.1, quarter + 2.3, 0, 0.1);
+    Q.furled(D.K, -h - 0.9, mz - 0.3, quarter + 2.52, 0, 0.2, P);
     for (const side of [-1, 1]) for (const dx of [-0.7, 0.6]) D.line(mz, quarter + 8.4, 0, mz + dx, quarter + 0.9, side * 4.2, 0x4a3c2c);
     D.line(mz, quarter + 10.2, 0, -h - 1.1, quarter + 2.9, 0, 0x4a3c2c);
     for (const side of [-1, 1]) {
       D.fill(-h + 0.5, -h + 0.5 + f, quarter + 0.9, quarter + 1.9, side * 3.4, side * 3.4 + f, IRON);
-      lantern(D, -h + 0.5, quarter + 1.9, side * 3.4, 0.36);
+      Q.lamp(D.K, D.G, -h + 0.5, quarter + 1.9, side * 3.4, 0.36);
     }
     // Ensign on a staff at the taffrail.
     D.fill(-h + 0.2, -h + 0.2 + f, quarter + 0.9, quarter + 3.4, 0, f, 0x6a4526);
-    for (let i = 0; i < 12; i++) for (let j = 0; j < 7; j++) D.M.set(D.X(-h + 0.2) - 1 - i, D.Y(quarter + 3.3) - j - flo(i / 4), D.Z(0), j === 3 || i === 5 ? 0xf2e9d0 : P.pennant);
+    Q.flag(D.K, -h + 0.2, quarter + 3.4, 0.06, 1.5, 0.9, P.pennant, { cross: 0xf2e9d0, droop: 0.24 });
   }
   // The foredeck: bulkhead with a store door, pots stacked against it, a ladder, the windlass, anchors and bowsprit.
   {
@@ -821,33 +611,33 @@ export function buildCharterVessel() {
     for (let i = 0; i < 4; i++) D.fill(fx - 0.3, fx, deck + 0.22 + i * 0.25, deck + 0.3 + i * 0.25, -0.4, 0.4, wood(0x8a6238, 54));
     for (const e of [-0.4, 0.4 - f]) D.fill(fx - 0.3, fx - 0.3 + f, deck, fore + 0.9, e, e + f, wood(0x5a3b22, 54));
     // Lobster pots three high, crates of bait.
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 3 - i; j++) lobsterPot(D, fx - 0.5, deck + j * 0.42, -4.3 + i * 0.75 + j * 0.2, 0.9, 55 + i + j, 'x');
-    fishCrate(D, fx - 0.6, deck, -1.6, 0.9, 0.8, 57);
-    fishCrate(D, fx - 0.55, deck + 0.36, -1.55, 0.9, 0.8, 58, false);
-    keg(D, fx - 0.5, deck, 4.2, 0.34, 0.85, 59);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3 - i; j++) Q.lobsterPot(D.K, fx - 0.5, deck + j * 0.42, -4.3 + i * 0.75 + j * 0.2, 0.9, 55 + i + j, 'x');
+    Q.fishCrate(D.K, fx - 0.6, deck, -1.6, 0.9, 0.8, 57);
+    Q.fishCrate(D.K, fx - 0.55, deck + 0.36, -1.55, 0.9, 0.8, 58, false);
+    Q.keg(D.K, fx - 0.5, deck, 4.2, 0.34, 0.85, 59);
     for (let z = -4.8; z <= 4.8; z += 0.8) if (Math.abs(z) > 0.6) D.fill(fx, fx + 0.1, fore, fore + 0.8, z, z + f, wood(0x6a4526, 46));
     for (const [a, b] of [[-4.9, -0.5], [0.5, 4.9]]) D.fill(fx - f, fx + 0.12, fore + 0.8, fore + 0.92, a, b, wood(0x8a5a30, 46));
-    windlass(D, fx + 4.6, fore, 2.4, 60);
-    coil(D, fx + 2.4, fore, 2.2, 0.55, 61);
-    coil(D, fx + 2.6, fore, -2.3, 0.45, 62);
-    for (const side of [-1, 1]) anchor(D, fx + 6.2, fore + 0.7, side * (hb(fx + 6.2) + 0.06));
-    D.sparX(h - 2.4, h + 4.2, fore + 1.7, 0, 0.16, (x, y, z) => J(0x6a4526, x, y, z, 63, 0.07));
+    Q.windlass(D.K, fx + 4.6, fore, 2.4);
+    Q.coil(D.K, fx + 2.4, fore, 2.2, 0.55);
+    Q.coil(D.K, fx + 2.6, fore, -2.3, 0.45);
+    for (const side of [-1, 1]) Q.anchor(D.K, fx + 6.2, fore + 0.7, side * (hb(fx + 6.2) + 0.06));
+    D.sparX(h - 2.4, h + 4.2, fore + 1.7, 0, 0.16);
     D.line(h + 4.1, fore + 1.6, 0, h - 0.2, 0.5, 0, IRON);
-    furled(D, h - 0.6, h + 3.2, fore + 2.02, 0, 0.15, P, 64);
-    lantern(D, h - 1.2, fore + 1.95, 0, 0.3);
+    Q.furled(D.K, h - 0.6, h + 3.2, fore + 2.02, 0, 0.15, P);
+    Q.lamp(D.K, D.G, h - 1.2, fore + 1.95, 0, 0.3);
   }
   // Mainmast on the working deck, with its fife rail, boom, furled sail and rigging.
   {
     const mx = 9.2;
     const top = deck + 15;
     const D = fine(-3.4, deck, -5.3, h + 4.3, top + 0.8, 5.3);
-    mast(D, mx, 0, deck, top, 0.27, 65);
+    Q.mast(D.K, mx, 0, deck, top, 0.27);
     for (const [dx, dz] of [[-0.45, -0.45], [-0.45, 0.45], [0.45, -0.45], [0.45, 0.45]]) D.fill(mx + dx - 0.05, mx + dx + 0.05, deck, deck + 0.75, dz - 0.05, dz + 0.05, wood(0x5a3b22, 66));
     for (const dz of [-0.45, 0.45]) D.fill(mx - 0.5, mx + 0.5, deck + 0.7, deck + 0.8, dz - 0.06, dz + 0.06, wood(0x8a5a30, 66));
     for (const dx of [-0.45, 0.45]) D.fill(mx + dx - 0.06, mx + dx + 0.06, deck + 0.7, deck + 0.8, -0.5, 0.5, wood(0x8a5a30, 66));
-    D.sparX(-2.6, mx - 0.1, deck + 3.2, 0, 0.12, (x, y, z) => J(0x6a4526, x, y, z, 65, 0.07));
-    furled(D, -2.2, mx - 0.35, deck + 3.48, 0, 0.27, P, 67);
-    D.sparX(-0.8, mx - 0.3, deck + 3.84, 0, 0.08, (x, y, z) => J(0x6a4526, x, y, z, 65, 0.07));
+    D.sparX(-2.6, mx - 0.1, deck + 3.2, 0, 0.12);
+    Q.furled(D.K, -2.2, mx - 0.35, deck + 3.48, 0, 0.27, P);
+    D.sparX(-0.8, mx - 0.3, deck + 3.84, 0, 0.08);
     // Crosstrees and a crow's nest.
     D.fill(mx - 0.1, mx + 0.1, deck + 10.4, deck + 10.5, -1.5, 1.5, wood(0x5a3b22, 68));
     D.post(mx, 0, deck + 10.5, deck + 10.6, 0.7, wood(0x6a4526, 68));
@@ -865,54 +655,50 @@ export function buildCharterVessel() {
     D.line(mx + 0.1, top - 0.8, 0, h + 4.1, fore + 1.85, 0, rope);
     D.line(mx + 0.1, deck + 10.2, 0, h - 0.8, fore + 1.1, 0, rope);
     D.line(mx - 0.1, top - 0.4, 0, -2.6, deck + 3.7, 0, rope);
-    lantern(D, mx + 0.42, deck + 5.2, 0, 0.32);
-    for (let i = 0; i < 14; i++) for (let j = 0; j < 4 - flo(i / 5); j++) D.M.set(D.X(mx) - 2 - i, D.Y(top + 0.5) - j - flo(i / 7), D.Z(0), P.pennant);
+    Q.lamp(D.K, D.G, mx + 0.42, deck + 5.2, 0, 0.32);
+    Q.flag(D.K, mx - 0.12, top + 0.7, 0, 1.8, 0.45, P.pennant, { fork: true, droop: 0.2 });
   }
   // The hold's hatch amidships, with a catch laid out on it.
   {
     const D = fine(2, deck, -1.8, 6.4, deck + 1.4, 1.8);
     hatch(D, 2.4, 6.0, deck, 1.4, 69);
-    fishCrate(D, 3.3, deck + 0.42, -0.6, 1.0, 0.8, 70);
-    fishCrate(D, 3.4, deck + 0.42, 0.55, 1.0, 0.8, 71);
-    fishCrate(D, 4.8, deck + 0.42, 0.1, 1.0, 0.8, 72, false);
-    coil(D, 5.4, deck + 0.42, -0.8, 0.34, 73);
+    Q.fishCrate(D.K, 3.3, deck + 0.42, -0.6, 1.0, 0.8, 70);
+    Q.fishCrate(D.K, 3.4, deck + 0.42, 0.55, 1.0, 0.8, 71);
+    Q.fishCrate(D.K, 4.8, deck + 0.42, 0.1, 1.0, 0.8, 72, false);
+    Q.coil(D.K, 5.4, deck + 0.42, -0.8, 0.34);
   }
   // A stack of fish crates and a keg by the helm.
   {
     const D = fine(-7.4, deck, -1.3, -5.2, deck + 1.6, 1.3);
-    fishCrate(D, -6.7, deck, -0.5, 0.9, 0.8, 74);
-    fishCrate(D, -6.7, deck, 0.45, 0.9, 0.8, 75);
-    fishCrate(D, -6.65, deck + 0.36, -0.05, 0.9, 0.8, 76);
-    fishCrate(D, -6.6, deck + 0.72, -0.1, 0.9, 0.8, 77, false);
-    keg(D, -5.75, deck, 0.2, 0.32, 0.82, 78);
+    Q.fishCrate(D.K, -6.7, deck, -0.5, 0.9, 0.8, 74);
+    Q.fishCrate(D.K, -6.7, deck, 0.45, 0.9, 0.8, 75);
+    Q.fishCrate(D.K, -6.65, deck + 0.36, -0.05, 0.9, 0.8, 76);
+    Q.fishCrate(D.K, -6.6, deck + 0.72, -0.1, 0.9, 0.8, 77, false);
+    Q.keg(D.K, -5.75, deck, 0.2, 0.32, 0.82, 78);
   }
   // The net winch and, over the stern rail, the gallows with the trawl hung up to dry.
   {
     const D = fine(-16, deck, -5.2, -13.2, deck + 4.6, 5.2);
     for (const z of [-1.7, 1.7 - f]) D.fill(-15.2, -14.0, deck, deck + 1.0, z, z + f * 1.5, wood(0x5a3b22, 79));
-    for (let i = 0; i < 26; i++) for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) {
-      if (Math.hypot(a, b) > 4.2) continue;
-      const net = Math.hypot(a, b) > 2;
-      D.M.set(D.X(-14.6) + a, D.Y(deck + 0.75) + b, D.Z(-1.6) + i, net ? ((a + b + i) % 2 ? 0x3f6f5a : 0x2f5646) : J(IRON, a, b, i, 79, 0.1));
-    }
+    Q.netDrum(D.K, -14.6, deck + 0.75, -1.58, 1.58, 0.5);
     D.fill(-14.7, -14.5, deck + 0.7, deck + 0.82, -2.05, -1.7, IRON);
     D.fill(-14.7, -14.5, deck + 0.4, deck + 0.82, -2.1, -2.0, 0xc9a23a);
     // Nets drying along both rails, hung from the cap.
-    for (const side of [-1, 1]) netSheet(D, -15.8, deck + 1.05, side * 4.86, -13.4, deck + 1.05, side * 4.86, 0.8, 81 + side);
+    for (const side of [-1, 1]) Q.netSheet(D.K, [-15.8, deck + 1.05, side * 4.86], [-13.4, deck + 1.05, side * 4.86], 0.8, 81 + side);
   }
   // Marker buoys stood against the foredeck's bulkhead.
   {
     const D = fine(12.2, deck, 1.0, 13.5, deck + 2.2, 2.2);
-    markerBuoy(D, 13.2, deck, 1.3, -0.1, 0xe07a2a, 83);
-    markerBuoy(D, 13.25, deck, 1.7, -0.14, 0xe6b73c, 84);
-    markerBuoy(D, 13.2, deck, 2.0, -0.06, 0xc0392b, 85);
+    Q.markerBuoy(D.K, 13.2, deck, 1.3, -0.1, 0xe07a2a);
+    Q.markerBuoy(D.K, 13.25, deck, 1.7, -0.14, 0xe6b73c);
+    Q.markerBuoy(D.K, 13.2, deck, 2.0, -0.06, 0xc0392b);
   }
   // Along each rail: lanterns on the cap, rods stood ready in their racks, bait buckets and coiled lines.
   for (const side of [-1, 1]) {
     const D = fine(-16.2, deck, Math.min(side * 4.5, side * 5.5), 12.6, deck + 3.0, Math.max(side * 4.5, side * 5.5));
     for (const x of [-9, -1.5, 6]) {
       D.fill(x - f / 2, x + f / 2, deck + 1.0, deck + 1.7, side * 5.2 - f / 2, side * 5.2 + f / 2, IRON);
-      lantern(D, x, deck + 1.7, side * 5.2, 0.3);
+      Q.lamp(D.K, D.G, x, deck + 1.7, side * 5.2, 0.3);
     }
     for (let i = 0, x = -14.6; x < 11.5; x += 2.9, i++) {
       if (i % 2 === 0) {
@@ -922,12 +708,11 @@ export function buildCharterVessel() {
           D.line(x + dx, deck, side * 4.72, x + dx + 0.5 * Math.sign(dx), deck + 1.9, side * 4.98, 0x7a5632);
           D.fill(x + dx - f / 2, x + dx + f / 2, deck + 0.4, deck + 0.52, side * 4.7 - f, side * 4.7, 0xc9a23a);
         }
-        D.post(x + 0.95, side * 4.78, deck, deck + 0.3, 0.15, wood(0x7a5632, 91 + i));
-        D.post(x + 0.95, side * 4.78, deck + 0.24, deck + 0.3, 0.1, i % 4 ? 0x4f8fb0 : 0x9fb6c4);
-      } else coil(D, x, deck, side * 4.72, 0.24, 92 + i);
+        Q.pail(D.K, x + 0.95, deck, side * 4.78, 0.15, 0.3, i % 4 ? 0x4f8fb0 : 0x9fb6c4);
+      } else Q.coil(D.K, x, deck, side * 4.72, 0.24);
     }
   }
-  return bundle(rigs.map((r) => r.entry()));
+  return Q.weld(...rigs.map((r) => r.parts()));
 }
 
 /** Where the charter vessel's rail lanterns hang, in her own space: [x, y above the deck, z]. */
@@ -938,24 +723,6 @@ export const CHARTER_LAMPS = [-9, -1.5, 6].flatMap((x) => [[x, 1.85, -5.2], [x, 
 /* ------------------------------------------------------------------ */
 
 const PLANK = [0x9a6c3f, 0x8a5e35, 0xa5774a, 0x7f5530, 0xb08050];
-
-function pile(R, x, z, bottom, top, seed, waterline, wrap = false) {
-  const s = R.s;
-  for (let y = R.Y(bottom); y < R.Y(top); y++) {
-    const ym = R.ym(y) - waterline;
-    cyl(R.M, R.ox + x / s, R.oz + z / s, y, y + 1, (ym < -1.2 ? 0.27 : 0.23) / s, (vx, vy, vz) => {
-      const r = hash3(vx, vy, vz, seed);
-      if (ym < 0.12 && ym > -0.28) return J(r > 0.3 ? 0x3a7a44 : 0x2f5f3a, vx, vy, vz, seed, 0.12);
-      if (ym <= -0.28) return r > 0.84 ? (r > 0.93 ? 0xd2cfbe : 0xa09c8c) : J(mix(0x4a4a38, 0x3f5a42, hash3(vx, vy >> 2, vz, seed)), vx, vy, vz, seed, 0.1);
-      if (ym < 0.45) return J(mix(0x4a3a2a, 0x5a4a34, r), vx, vy, vz, seed, 0.08);
-      return J(mix(0x6a4a2c, 0x8a6238, hash3(vx >> 1, vy >> 3, vz >> 1, seed)), vx, vy, vz, seed, 0.07);
-    });
-  }
-  // End grain on top, and an iron band under it.
-  R.post(x, z, top, top + s, 0.2, (vx, vy, vz) => J(0xa5855a, vx, vy, vz, seed, 0.08));
-  R.post(x, z, top - 0.3, top - 0.3 + s, 0.27, iron(seed));
-  if (wrap) for (let k = 0; k < 3; k++) R.post(x, z, top - 0.62 + k * s, top - 0.62 + (k + 1) * s, 0.28, (vx, vy, vz) => J(lay(vx - vz, k), vx, vy, vz, seed, 0.06));
-}
 
 /**
  * One length of Windward's piers: 6 m of planked walkway on a pair of piles, long axis on x, the deck top at y 0
@@ -1002,31 +769,27 @@ export function buildPierPiece({ len = 6, wid = 4, drop = 3.9, waterline = -1.05
   const tall = (side) => 0.78 + 0.22 * hash3(side + 2, seed, 3, 5);
   const postTop = { '-1': tall(-1), 1: tall(1) };
   R.fill(px - 0.16, px + 0.16, -1.0, -0.62, -hz - 0.3, hz + 0.3, (x, y, z) => J(0x4f3220, x, y, z, seed + 8, 0.1));
-  for (const side of [-1, 1]) pile(R, px, side * (hz + 0.3), -drop, postTop[side], seed + 10 + side, waterline, true);
-  for (const dir of [-1, 1]) R.line(px, -1.1, dir * (hz + 0.15), px, -drop + 0.9, -dir * (hz + 0.15), (x, y, z) => J(0x4a3420, x, y, z, seed + 9, 0.1), 2);
+  for (const side of [-1, 1]) Q.pile(R.K, px, side * (hz + 0.3), -drop, postTop[side], waterline, true, seed + 10 + side);
+  for (const dir of [-1, 1]) R.line(px, -1.1, dir * (hz + 0.15), px, -drop + 0.9, -dir * (hz + 0.15), 0x4a3420, 2);
   // Knee braces along the pier from each pile up to the stringers, and a waler bolted low between the pair.
-  for (const side of [-1, 1]) for (const d of head ? [-1] : [-1, 1]) R.line(px, -1.5, side * (hz + 0.1), px + d * 1.1, -0.5, side * (hz + 0.02), (x, y, z) => J(0x55381f, x, y, z, seed + 9, 0.1), 2);
+  for (const side of [-1, 1]) for (const d of head ? [-1] : [-1, 1]) R.line(px, -1.5, side * (hz + 0.1), px + d * 1.1, -0.5, side * (hz + 0.02), 0x55381f, 2);
   // The kerb along each edge, left open where a ladder comes up and under the landward arch.
   for (const side of [-1, 1]) {
     const gaps = berth === side ? [[0.62, 1.48]] : [];
     if (shore) gaps.push([x0 - 1, x0 + 0.9]);
     kerb(R, x0, x1, side * (hz - 0.12), seed + 40 + side, gaps);
-    if (berth !== side && !shore) cleat(R, (hash3(side + 3, seed, 1, 8) - 0.5) * (len - 3), 0.2, side * (hz - 0.12), seed);
+    if (berth !== side && !shore) Q.cleat(R.K, (hash3(side + 3, seed, 1, 8) - 0.5) * (len - 3), 0.2, side * (hz - 0.12));
   }
-  if (bird && !lamp && !head) gull(R, px, postTop[bird] + s, bird * (hz + 0.3), seed % 2 ? 1 : -1);
+  if (bird && !lamp && !head) Q.gull(R.K, px, postTop[bird] + s, bird * (hz + 0.3), seed % 2 ? 1 : -1);
   // Rope rails from pile to pile (the piece ends half way between two bents).
   for (const side of [-1, 1]) {
     const on = rope[side < 0 ? 0 : 1] && berth !== side;
     if (!on || head) continue;
     const z = side * (hz + 0.3);
-    for (let x = X0; x < X1; x++) {
-      if (shore && R.xm(x) < x0 + 0.6) continue;
-      const t = Math.abs(R.xm(x)) / (len / 2);
-      for (const [yy, sagM] of [[0.62, 0.3], [0.3, 0.16]]) {
-        const y = R.Y(yy - Math.sin((t * Math.PI) / 2) * sagM);
-        M.set(x, y, R.Z(z), J(lay(x), x, y, 0, seed, 0.05));
-        if (yy > 0.5) M.set(x, y + 1, R.Z(z), J(lay(x, 1), x, y, 1, seed, 0.05));
-      }
+    const from = shore ? x0 + 0.6 : x0;
+    for (const [yy, drop, thick] of [[0.66, 0.3, 0.046], [0.35, 0.16, 0.034]]) {
+      const at = (x) => [x, yy - Math.sin((Math.abs(x) / (len / 2)) * (Math.PI / 2)) * drop, z];
+      for (const [a, b] of [[from, 0], [0, x1]]) Q.run(R.K, Array.from({ length: 6 }, (_, k) => at(a + ((b - a) * k) / 5)), thick);
     }
   }
   if (lamp) {
@@ -1035,19 +798,17 @@ export function buildPierPiece({ len = 6, wid = 4, drop = 3.9, waterline = -1.05
     R.fill(-0.05, 0.05, postTop[lamp], 2.6, z - 0.05, z + 0.05, wood(0x4f3220, seed + 23));
     R.fill(-0.05, 0.05, 2.5, 2.6, z - lamp * 0.4, z, wood(0x4f3220, seed + 23));
     R.fill(-s / 2, s / 2, 2.38, 2.5, z - lamp * 0.36, z - lamp * 0.36 + s, IRON);
-    lantern(R, 0, 2.0, z - lamp * 0.36 + s / 2, 0.3);
+    Q.lamp(R.K, R.G, 0, 2.0, z - lamp * 0.36 + s / 2, 0.3);
   }
   if (berth) {
     const z = berth * hz;
     // Bollards for the mooring lines, a ladder to the water, rope fenders.
     for (const bx of [-2.1, 2.1]) {
-      R.post(bx, z - berth * 0.3, 0, 0.42, 0.13, iron(seed + 20));
-      R.post(bx, z - berth * 0.3, 0.42, 0.5, 0.2, iron(seed + 20));
-      for (let k = 0; k < 2; k++) R.post(bx, z - berth * 0.3, 0.14 + k * s, 0.14 + (k + 1) * s, 0.19, (vx, vy, vz) => J(lay(vx - vz, k), vx, vy, vz, seed, 0.06));
+      Q.bitt(R.K, bx, z - berth * 0.3);
     }
     const lz = z + berth * 0.16;
     ladder(R, 1.0, waterline - 0.7, 0.75, lz, seed + 21);
-    for (const fxm of [-1.2, -0.3, 2.6]) fender(R, fxm, -0.15, z + berth * 0.26, 0.7);
+    for (const fxm of [-1.2, -0.3, 2.6]) Q.fender(R.K, fxm, -0.15, z + berth * 0.26, 0.7);
     // Where the berth meets a railed length, a stanchion takes the end of its ropes.
     tie.forEach((on, i) => {
       if (!on) return;
@@ -1059,25 +820,25 @@ export function buildPierPiece({ len = 6, wid = 4, drop = 3.9, waterline = -1.05
   if (head) {
     // The end beam, a rope across, and a lamp on each corner pile.
     R.fill(x1 - 0.12, x1 + 0.08, -0.5, -0.2, -hz, hz, (x, y, z) => J(0x7a4e2c, x, y, z, seed + 1, 0.07));
-    for (const [yy, sagM] of [[0.62, 0.2], [0.3, 0.1]]) R.rope(px, yy, -hz - 0.3, px, yy, hz + 0.3, sagM, null, yy > 0.5 ? 2 : 1);
+    for (const [yy, sagM] of [[0.62, 0.2], [0.3, 0.1]]) R.rope(px, yy, -hz - 0.3, px, yy, hz + 0.3, sagM, yy > 0.5);
     for (const side of [-1, 1]) {
       const z = side * (hz + 0.3);
       R.fill(px - 0.05, px + 0.05, postTop[side], 2.6, z - 0.05, z + 0.05, wood(0x4f3220, seed + 23));
       R.fill(px - 0.05, px + 0.05, 2.5, 2.6, z - side * 0.4, z, wood(0x4f3220, seed + 23));
       R.fill(px - s / 2, px + s / 2, 2.38, 2.5, z - side * 0.36, z - side * 0.36 + s, IRON);
-      lantern(R, px, 2.0, z - side * 0.36 + s / 2, 0.3);
-      R.rope(-len / 2, 0.32, z, px, 0.62, z, 0.12, null, 2);
+      Q.lamp(R.K, R.G, px, 2.0, z - side * 0.36 + s / 2, 0.3);
+      R.rope(-len / 2, 0.32, z, px, 0.62, z, 0.12, true);
       R.rope(-len / 2, 0.14, z, px, 0.3, z, 0.06);
       // Fenders over the end beam for boats that nose in.
-      fender(R, x1 + 0.14, -0.1, side * hz * 0.62, 0.75);
+      Q.fender(R.K, x1 + 0.14, -0.1, side * hz * 0.62, 0.75);
     }
     // A ladder down the end, a life ring on the lamp post, a kerb across.
     for (const e of [-0.24, 0.24]) R.fill(x1 + 0.06, x1 + 0.06 + s, waterline - 0.7, 0, e, e + s, wood(0x5a3b22, seed + 21));
     for (let y = waterline - 0.5; y < 0; y += 0.3) R.fill(x1 + 0.06, x1 + 0.06 + s, y, y + s, -0.24, 0.24 + s, wood(0x8a6238, seed + 22));
-    lifeRing(R, px - 0.02, 1.35, -hz - 0.3 + s * 1.2);
+    Q.lifeRing(R.K, px - 0.02, 1.35, -hz - 0.3 + s * 1.2);
     R.fill(x1 - 0.2, x1, 0, 0.2, -hz + 0.2, -0.5, wood(0x7d5733, seed + 41));
     R.fill(x1 - 0.2, x1, 0, 0.2, 0.5, hz - 0.2, wood(0x7d5733, seed + 42));
-    coil(R, x1 - 1.5, 0, -0.9, 0.4, seed + 24);
+    Q.coil(R.K, x1 - 1.5, 0, -0.9, 0.4);
   }
   if (shore) {
     // A lamp arch over the way onto the pier, hung with floats.
@@ -1086,12 +847,11 @@ export function buildPierPiece({ len = 6, wid = 4, drop = 3.9, waterline = -1.05
     for (const side of [-1, 1]) R.line(x0 + 0.58, 2.2, side * (hz + 0.2), x0 + 0.58, 2.84, side * (hz - 0.5), 0x4f3220);
     for (const z of [-1.0, 1.0]) {
       R.fill(x0 + 0.56, x0 + 0.56 + s, 2.6, 2.84, z, z + s, IRON);
-      lantern(R, x0 + 0.6, 2.2, z + s / 2, 0.3);
+      Q.lamp(R.K, R.G, x0 + 0.6, 2.2, z + s / 2, 0.3);
     }
     for (let i = 0; i < 5; i++) {
       const z = -0.5 + i * 0.25;
-      R.fill(x0 + 0.56, x0 + 0.56 + s, 2.55 - (i % 2) * 0.1, 2.84, z, z + s, ROPE[i & 1]);
-      R.ball(x0 + 0.6, 2.46 - (i % 2) * 0.1, z + s / 2, 0.1, 0.12, 0.1, i % 2 ? 0xe07a2a : 0x3f8fb0);
+      Q.float(R.K, x0 + 0.6, 2.86, 2.46 - (i % 2) * 0.1, z + s / 2, i % 2 ? 0xe07a2a : 0x3f8fb0);
     }
     // A painted board over the lintel, a fish on both faces.
     R.fill(x0 + 0.52, x0 + 0.64, 3.0, 3.7, -0.8, 0.8, (x, y, z) => J(shade(0x2f5f6e, (y - R.Y(3.0)) % 3 === 0 ? 0.84 : 1), x, y, z, seed + 27, 0.05));
@@ -1106,7 +866,7 @@ export function buildPierPiece({ len = 6, wid = 4, drop = 3.9, waterline = -1.05
     // The way on: a header beam and a tread down to the ground.
     R.fill(x0, x0 + 0.14, -0.5, -0.2, -hz, hz, wood(0x6a4424, seed + 29));
   }
-  return bundle([R.entry()]);
+  return R.parts();
 }
 
 /** Lamp positions of a pier piece in its own space (for the world's light spots). */
@@ -1161,12 +921,12 @@ export function buildPierStage({ size = 10, gate = 3.4, drop = 3.6, waterline = 
       const outer = px !== 0 || pz !== 0;
       const t = outer ? 0.8 + 0.2 * hash3(px + 9, pz + 9, 3, seed) : -0.65;
       tops[`${px},${pz}`] = t;
-      pile(R, px, pz, -drop, t, seed + 10 + Math.round(px + pz * 3), waterline, outer);
+      Q.pile(R.K, px, pz, -drop, t, waterline, outer, seed + 10 + Math.round(px + pz * 3));
     }
-    for (const dir of [-1, 1]) R.line(px, -1.1, dir * hs, px, -drop + 0.9, 0, (x, y, z) => J(0x4a3420, x, y, z, seed + 9, 0.1), 2);
+    for (const dir of [-1, 1]) R.line(px, -1.1, dir * hs, px, -drop + 0.9, 0, 0x4a3420, 2);
   }
   const rail = (ax, az, bx, bz) => {
-    for (const [yy, sagM] of [[0.62, 0.26], [0.3, 0.14]]) R.rope(ax, yy, az, bx, yy, bz, sagM, null, yy > 0.5 ? 2 : 1);
+    for (const [yy, sagM] of [[0.62, 0.26], [0.3, 0.14]]) R.rope(ax, yy, az, bx, yy, bz, sagM, yy > 0.5);
   };
   for (const side of [-1, 1]) {
     for (let i = 0; i < 2; i++) {
@@ -1188,19 +948,19 @@ export function buildPierStage({ size = 10, gate = 3.4, drop = 3.6, waterline = 
     R.fill(px - 0.05, px + 0.05, tops[`${px},${z}`], 2.6, z - 0.05, z + 0.05, wood(0x4f3220, seed + 23));
     R.fill(px - 0.4, px, 2.5, 2.6, z - 0.05, z + 0.05, wood(0x4f3220, seed + 23));
     R.fill(px - 0.36, px - 0.36 + s, 2.38, 2.5, z - s / 2, z + s / 2, IRON);
-    lantern(R, px - 0.36 + s / 2, 2.0, z, 0.3);
+    Q.lamp(R.K, R.G, px - 0.36 + s / 2, 2.0, z, 0.3);
   }
   // Kerbs, cleats, a life ring, fenders and a gull; braces from the piles to the planks.
   for (const side of [-1, 1]) {
     kerb(R, -hs, hs, side * (hs - 0.14), seed + 40 + side, side === gangway ? [[0.1, 1.65]] : []);
-    cleat(R, -2.4, 0.25, side * (hs - 0.14), seed);
-    cleat(R, 3.2, 0.25, side * (hs - 0.14), seed + 1);
-    for (const fx of [-3.4, 2.6]) fender(R, fx, -0.1, side * (hs + 0.24), 0.7);
-    for (const px of at) for (const d of [-1, 1]) if (Math.abs(px + d) < hs) R.line(px, -1.5, side * (hs + 0.1), px + d * 1.1, -0.5, side * hs, (x, y, z) => J(0x55381f, x, y, z, seed + 9, 0.1), 2);
+    Q.cleat(R.K, -2.4, 0.25, side * (hs - 0.14));
+    Q.cleat(R.K, 3.2, 0.25, side * (hs - 0.14));
+    for (const fx of [-3.4, 2.6]) Q.fender(R.K, fx, -0.1, side * (hs + 0.24), 0.7);
+    for (const px of at) for (const d of [-1, 1]) if (Math.abs(px + d) < hs) R.line(px, -1.5, side * (hs + 0.1), px + d * 1.1, -0.5, side * hs, 0x55381f, 2);
   }
   R.fill(hs - 0.25, hs, 0, 0.25, -hs + 0.3, hs - 0.3, wood(0x7d5733, seed + 41));
-  lifeRing(R, hs + 0.28, 1.35, -hs - 0.3 + s * 1.2);
-  gull(R, hs + 0.3, tops[`${hs + 0.3},0`] + s, 0, -1);
+  Q.lifeRing(R.K, hs + 0.28, 1.35, -hs - 0.3 + s * 1.2);
+  Q.gull(R.K, hs + 0.3, tops[`${hs + 0.3},0`] + s, 0, -1);
   // The gutting table: a catch laid out, a knife, a bucket under it.
   R.fill(-0.7, 0.7, 0.74, 0.82, -0.45, 0.45, wood(0x8a6238, seed + 30));
   for (const tx of [-0.62, 0.56]) for (const tz of [-0.38, 0.32]) R.fill(tx, tx + 0.08, 0, 0.74, tz, tz + 0.08, wood(0x5a3b22, seed + 30));
@@ -1210,13 +970,12 @@ export function buildPierStage({ size = 10, gate = 3.4, drop = 3.6, waterline = 
   }
   R.fill(0.3, 0.55, 0.82, 0.86, 0.22, 0.26, 0xc8ccd4);
   R.fill(0.55, 0.66, 0.82, 0.86, 0.22, 0.26, 0x4a3018);
-  R.post(0.1, 0.05, 0, 0.3, 0.15, wood(0x7a5632, seed));
-  R.post(0.1, 0.05, 0.24, 0.3, 0.1, 0x8a3a34);
+  Q.pail(R.K, 0.1, 0, 0.05, 0.15, 0.3, 0x8a3a34);
   // Landward corners: crates of the catch and a keg; rods in a rack, a coil and marker buoys.
-  fishCrate(R, -hs + 0.7, 0, -hs + 0.75, 0.9, 0.7, seed + 31);
-  fishCrate(R, -hs + 0.72, 0.36, -hs + 0.8, 0.9, 0.7, seed + 32, false);
-  fishCrate(R, -hs + 1.75, 0, -hs + 0.7, 0.9, 0.7, seed + 33);
-  keg(R, -hs + 0.6, 0, -hs + 1.75, 0.3, 0.8, seed + 34);
+  Q.fishCrate(R.K, -hs + 0.7, 0, -hs + 0.75, 0.9, 0.7, seed + 31);
+  Q.fishCrate(R.K, -hs + 0.72, 0.36, -hs + 0.8, 0.9, 0.7, seed + 32, false);
+  Q.fishCrate(R.K, -hs + 1.75, 0, -hs + 0.7, 0.9, 0.7, seed + 33);
+  Q.keg(R.K, -hs + 0.6, 0, -hs + 1.75, 0.3, 0.8, seed + 34);
   const rz = hs - 0.5;
   for (const rx of [-hs + 0.5, -hs + 1.9]) R.fill(rx, rx + 0.1, 0, 1.3, rz, rz + 0.1, wood(0x5a3b22, seed + 35));
   R.fill(-hs + 0.5, -hs + 2.0, 1.2, 1.3, rz, rz + 0.1, wood(0x7a5632, seed + 35));
@@ -1225,62 +984,21 @@ export function buildPierStage({ size = 10, gate = 3.4, drop = 3.6, waterline = 
     R.line(rx, 0, rz - 0.5, rx + 0.05, 2.3, rz + 0.05, i % 2 ? 0x8a6238 : 0x6a4a2c);
     R.fill(rx, rx + s, 0.5, 0.62, rz - 0.42, rz - 0.3, 0xc9a23a);
   }
-  coil(R, -hs + 2.6, 0, hs - 0.8, 0.4, seed + 36);
-  markerBuoy(R, -hs + 0.4, 0, hs - 1.6, 0.06, 0xe07a2a, seed);
-  lobsterPot(R, hs - 0.7, 0, 0, 0.85, seed + 37, 'z');
-  lobsterPot(R, hs - 0.7, 0.42, 0.1, 0.85, seed + 38, 'z');
-  return bundle([R.entry()]);
+  Q.coil(R.K, -hs + 2.6, 0, hs - 0.8, 0.4);
+  Q.markerBuoy(R.K, -hs + 0.4, 0, hs - 1.6, 0.06, 0xe07a2a);
+  Q.lobsterPot(R.K, hs - 0.7, 0, 0, 0.85, seed + 37, 'z');
+  Q.lobsterPot(R.K, hs - 0.7, 0.42, 0.1, 0.85, seed + 38, 'z');
+  return R.parts();
 }
 
 /** A mooring line: a rope along +x from the origin, `len` long, rising `rise` and sagging between. */
-export function buildMooringLine(len = 2, rise = 0, sag = 0.25) {
-  const R = new Rig(0.0625, -0.1, Math.min(0, rise) - sag - 0.1, -0.1, len + 0.1, Math.max(0, rise) + 0.2, 0.1);
-  R.rope(0, 0, 0, len, rise, 0, sag, null, 2);
-  return bundle([R.entry()]);
-}
+export const buildMooringLine = Q.mooringLine;
 
 /**
  * A gangplank from a quay up to a ship's rail: its foot at the origin, running `run` along +x and climbing `rise`.
  * Two stringers under cleated boards, stanchions with rope hand lines, a roller at the foot and hooks over the rail.
  */
-export function buildGangplank({ run = 5, rise = 2.3, wid = 1.1, seed = 1 } = {}) {
-  const s = 0.1;
-  const hz = wid / 2;
-  const R = new Rig(s, -0.4, -0.2, -hz - 0.3, run + 0.5, rise + 1.4, hz + 0.3);
-  const M = R.M;
-  const at = (xm) => 0.12 + rise * clamp(xm / run, 0, 1);
-  const n = R.n(run);
-  // A steep brow is a stair: its cleats come closer together.
-  const pitch = rise / run > 0.8 ? 3 : 4;
-  for (let i = 0; i < n; i++) {
-    const x = R.X(0) + i, y = R.Y(at(i * s)), y1 = R.Y(at((i + 1) * s));
-    for (let z = R.Z(-hz); z < R.Z(hz); z++) {
-      const edge = z === R.Z(-hz) || z === R.Z(hz) - 1;
-      const seam = (z - R.Z(-hz)) % 4 === 3;
-      for (let k = y; k <= Math.max(y, y1 - 1); k++) M.set(x, k, z, J(shade(edge ? 0x6a4424 : 0xa07848, seam ? 0.84 : 1), x, y, z, seed, 0.06));
-      if (edge) for (let k = 1; k <= 2; k++) M.set(x, y - k, z, J(0x5a3a24, x, y, z, seed, 0.08));
-      else if (i % pitch === 1) M.set(x, y + 1, z, J(0x6a4a28, x, y, z, seed + 1, 0.08));
-    }
-  }
-  const posts = Math.max(2, Math.round(Math.hypot(run, rise) / 1.5));
-  for (const side of [-1, 1]) {
-    const z = side * (hz + 0.05);
-    let last = null;
-    for (let i = 0; i <= posts; i++) {
-      const xm = 0.15 + ((run - 0.3) * i) / posts;
-      const y = at(xm);
-      R.fill(xm - s / 2, xm + s / 2, y - 0.1, y + 0.95, z - s / 2, z + s / 2, wood(0x5a3b22, seed + 2));
-      R.fill(xm - s / 2, xm + s / 2, y + 0.95, y + 1.05, z - s / 2, z + s / 2, 0xc9a23a);
-      if (last) for (const [h, sag] of [[0.9, 0.12], [0.5, 0.08]]) R.rope(last[0], last[1] + h, z, xm, y + h, z, sag);
-      last = [xm, y];
-    }
-    // The hooks that hold it over the ship's rail.
-    R.fill(run - 0.1, run + 0.35, rise + 0.02, rise + 0.12, side * (hz - 0.2) - s / 2, side * (hz - 0.2) + s / 2, iron(seed));
-    R.fill(run + 0.25, run + 0.35, rise - 0.2, rise + 0.12, side * (hz - 0.2) - s / 2, side * (hz - 0.2) + s / 2, iron(seed));
-  }
-  R.fill(-0.12, 0.08, 0, 0.16, -hz - 0.1, hz + 0.1, iron(seed + 3));
-  return bundle([R.entry()]);
-}
+export const buildGangplank = Q.gangplank;
 
 /* ------------------------------------------------------------------ */
 /* Stone quays                                                         */
@@ -1337,7 +1055,7 @@ export function buildQuayEdge({ len = 8, drop = 3, waterline = -1.05, steps = fa
   // A mooring ring hung from a staple.
   const rx = steps ? 1.5 : 0;
   R.fill(rx - 0.12, rx + 0.12, -0.62, -0.5, 0.08, 0.2, iron(seed + 2));
-  for (let a = 0; a < 24; a++) M.set(R.X(rx + Math.cos((a / 24) * (Math.PI * 2)) * 0.2), R.Y(-0.8 + Math.sin((a / 24) * (Math.PI * 2)) * 0.2), R.Z(0.16), J(0x5a4a3c, a, 0, 0, seed, 0.1));
+  Q.ring(R.K, rx, -0.8, 0.16, 0.2);
   if (steps) {
     for (const e of [-0.28, 0.28]) {
       R.fill(e - s / 2, e + s / 2, waterline - 0.8, 0.6, 0.22, 0.22 + s, iron(seed));
@@ -1346,111 +1064,30 @@ export function buildQuayEdge({ len = 8, drop = 3, waterline = -1.05, steps = fa
     }
     for (let y = waterline - 0.7; y < 0; y += 0.3) R.fill(-0.28, 0.28, y, y + s, 0.22, 0.22 + s, iron(seed + 1));
   }
-  return bundle([R.entry()]);
+  return R.parts();
 }
 
 /** A cast mooring bollard on a stone foot, rope turned round it. */
-export function buildBollard(seed = 1, turns = 3) {
-  const s = 0.0625;
-  const R = new Rig(s, -0.4, 0, -0.4, 0.4, 1, 0.4);
-  R.fill(-0.32, 0.32, 0, 0.1, -0.32, 0.32, (x, y, z) => J(0xb2ac9d, x, y, z, seed, 0.06));
-  R.post(0, 0, 0.1, 0.16, 0.27, iron(seed));
-  R.post(0, 0, 0.16, 0.6, 0.18, iron(seed));
-  R.post(0, 0, 0.6, 0.66, 0.24, iron(seed));
-  R.post(0, 0, 0.66, 0.74, 0.29, (x, y, z) => J(0x4a4d55, x, y, z, seed, 0.08));
-  R.post(0, 0, 0.74, 0.8, 0.2, (x, y, z) => J(0x6a6d75, x, y, z, seed, 0.08));
-  for (let k = 0; k < turns * 2; k++) R.post(0, 0, 0.2 + k * s, 0.2 + (k + 1) * s, 0.24, (x, y, z) => ((x - R.X(0)) ** 2 + (z - R.Z(0)) ** 2 < 8 ? null : J(lay(x - z, k), x, y, z, seed, 0.05)));
-  return bundle([R.entry()]);
-}
+export const buildBollard = Q.bollard;
 
 /**
  * A harbour crane: a timber post on a cobbled footing, braced, with a slung jib reaching out over the water on +z,
  * the hand winch behind it and a crate hanging in the falls.
  */
-export function buildHarborCrane(seed = 1) {
-  const s = 0.125;
-  const R = new Rig(s, -1.5, -1, -2.6, 1.5, 7.6, 5.4);
-  const beam = wood(0x6a4526, seed), dark = wood(0x5a3b22, seed + 1);
-  R.fill(-1.2, 1.2, 0, 0.3, -1.4, 1.2, (x, y, z) => J((x + z * 2) % 7 === 0 ? 0x8a8474 : COPING[flo(hash3(x >> 2, y, z >> 2, seed) * 4)], x, y, z, seed, 0.05));
-  R.fill(-0.22, 0.22, 0.3, 6.2, -0.22, 0.22, beam);
-  for (const y of [0.6, 2.2, 4.4, 5.8]) R.fill(-0.27, 0.27, y, y + s, -0.27, 0.27, iron(seed));
-  for (const e of [-1, 1]) {
-    R.line(e * 1.0, 0.3, 0, e * 0.15, 2.2, 0, dark, 2);
-    R.line(0, 0.3, -1.2, 0, 2.4, -0.15, dark, 2);
-  }
-  // The jib, its strut and the stays from the masthead.
-  for (const e of [-0.14, 0.14]) R.line(e, 4.4, 0, e, 6.2, 4.6, beam, 2);
-  R.line(0, 2.6, 0.2, 0, 5.2, 2.2, dark, 2);
-  R.rope(0, 6.3, 0, 0, 6.4, 4.5, 0.05);
-  R.rope(0, 6.2, 0, 0, 1.4, -1.9, 0.05);
-  R.post(0, 0, 6.2, 6.4, 0.32, iron(seed));
-  // Sheave at the jib's end, the falls, the hook and the load.
-  R.fill(-0.1, 0.1, 5.9, 6.2, 4.4, 4.7, iron(seed + 2));
-  R.line(0, 5.9, 4.6, 0, 2.6, 4.6, lay(1));
-  R.line(0, 5.8, 4.5, 0, 1.6, -1.2, lay(2));
-  R.fill(-0.06, 0.06, 2.4, 2.65, 4.5, 4.7, iron(seed));
-  for (const ex of [-0.45, 0.45]) for (const ez of [-0.45, 0.45]) R.line(0, 2.45, 4.6, ex, 1.75, 4.6 + ez, lay(0));
-  R.fill(-0.5, 0.5, 0.85, 1.75, 4.1, 5.1, (x, y, z) => {
-    const ex = x === R.X(-0.5) || x === R.X(0.5) - 1, ez = z === R.Z(4.1) || z === R.Z(5.1) - 1, ey = y === R.Y(0.85) || y === R.Y(1.75) - 1;
-    return J(ex + ez + ey > 1 ? 0x6a4424 : y % 3 === 0 ? 0x86623a : 0x9a7446, x, y, z, seed + 3, 0.06);
-  });
-  // The winch: two cheeks, a drum with its turns of rope, crank handles.
-  for (const e of [-0.6, 0.5]) R.fill(e, e + 0.12, 0.3, 1.5, -1.35, -0.95, dark);
-  R.sparX(-0.5, 0.5, 1.25, -1.15, 0.24, (x, y, z) => (x === R.X(-0.5) || x === R.X(0.5) - 1 ? 0x5a3b22 : lay(y - z, x)));
-  for (const e of [-1, 1]) {
-    R.fill(e * 0.62, e * 0.9, 1.2, 1.3, -1.2, -1.1, iron(seed));
-    R.fill(e * 0.86 - 0.05, e * 0.86 + 0.05, 1.25, 1.7, -1.2, -1.1, iron(seed));
-  }
-  return bundle([R.entry()]);
-}
+export const buildHarborCrane = Q.harborCrane;
 
 /* ------------------------------------------------------------------ */
 /* Quay clutter                                                        */
 /* ------------------------------------------------------------------ */
 
 /** A stack of lobster pots, three along the bottom. */
-export function buildPotStack(seed = 1) {
-  const R = new Rig(0.0625, -0.7, 0, -1.3, 0.7, 1.5, 1.3);
-  for (let i = 0; i < 3; i++) for (let j = 0; j < 3 - i; j++) lobsterPot(R, (hash3(i, j, 0, seed) - 0.5) * 0.12, i * 0.4, -0.62 + j * 0.62 + i * 0.31, 0.85, seed + i * 3 + j, 'x');
-  R.rope(0.3, 0.42, -0.9, 0.5, 0.02, -1.2, 0.05);
-  R.ball(0.5, 0.1, -1.2, 0.1, 0.1, 0.1, 0xe07a2a);
-  return bundle([R.entry()]);
-}
+export const buildPotStack = Q.potStack;
 
 /** Fish crates set down on the planks: two full of the catch, one empty on top, a bucket beside them. */
-export function buildFishCrates(seed = 1) {
-  const R = new Rig(0.0625, -0.9, 0, -0.9, 0.9, 1.2, 0.9);
-  fishCrate(R, -0.2, 0, -0.35, 0.9, 0.62, seed);
-  fishCrate(R, -0.15, 0, 0.36, 0.9, 0.62, seed + 1);
-  fishCrate(R, -0.12, 0.36, 0.05, 0.9, 0.62, seed + 2, seed % 2 === 0);
-  R.post(0.6, 0.4, 0, 0.3, 0.15, wood(0x7a5632, seed));
-  R.post(0.6, 0.4, 0.24, 0.3, 0.1, 0x4f8fb0);
-  R.post(0.6, 0.4, 0.12, 0.16, 0.16, iron(seed));
-  return bundle([R.entry()]);
-}
+export const buildFishCrates = Q.fishCrates;
 
 /** A rack with nets hung out to dry and marker buoys leant against it. Long axis on x. */
-export function buildNetRack(seed = 1) {
-  const R = new Rig(0.0625, -2.6, 0, -0.9, 2.6, 2.6, 0.9);
-  for (const x of [-2.2, 0, 2.2]) {
-    R.fill(x - 0.06, x + 0.06, 0, 2.1, -0.06, 0.06, wood(0x6a4a2c, seed));
-    for (const dz of [-0.6, 0.6]) R.line(x, 1.1, 0, x, 0, dz, 0x5a3b22);
-  }
-  R.fill(-2.4, 2.4, 2.04, 2.16, -0.05, 0.05, wood(0x7a5632, seed));
-  netSheet(R, -2.15, 2.05, 0.08, -0.1, 2.05, 0.08, 1.5, seed + 1, 0x3f6f5a);
-  netSheet(R, 0.15, 2.05, -0.08, 2.15, 2.05, -0.08, 1.3, seed + 2, 0x4a6a80);
-  markerBuoy(R, -1.3, 0, 0.5, 0.12, 0xe07a2a, seed);
-  markerBuoy(R, 1.2, 0, -0.5, -0.1, 0xc0392b, seed + 1);
-  netHeap(R, 0.9, 0, 0.5, 0.5, 0.3, 0.35, seed + 3);
-  return bundle([R.entry()]);
-}
+export const buildNetRack = Q.netRack;
 
 /** A coil of mooring rope with a pair of cork floats. */
-export function buildRopeCoil(seed = 1) {
-  const R = new Rig(0.0625, -0.6, 0, -0.6, 0.6, 0.5, 0.6);
-  coil(R, 0, 0, 0, 0.42, seed);
-  coil(R, 0.02, 0.12, 0.02, 0.34, seed + 1);
-  R.ball(0.35, 0.12, -0.3, 0.12, 0.12, 0.12, 0xe07a2a);
-  R.ball(0.42, 0.1, -0.1, 0.1, 0.1, 0.1, 0xf2e9d0);
-  return bundle([R.entry()]);
-}
+export const buildRopeCoil = Q.ropeCoil;

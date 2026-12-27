@@ -526,9 +526,8 @@ export function buildTerrainMeshes(data, material, opt = {}) {
     return outside == null ? -3 : outside;
   };
   // Ground drawn by the ground shader (src/engine/ground.js) carries what each face is; the land's plan goes to
-  // the shader as textures, so the tops need no colour of their own. A land with `ownStone` paints every cell itself,
-  // joints and moss and lamplight and all: the shader would blend its slabs into each other, so it is drawn cell by cell.
-  const ground = !!material.userData?.ground && !opt.ownStone;
+  // the shader as textures, so the tops need no colour of their own.
+  const ground = !!material.userData?.ground;
   // The bed under shallow water. The water over it is clear enough to see it (world.js), so it is drawn as far out
   // as it shows: down to BED_SHOWS under the surface, and a couple of cells from any bank however deep it is.
   const levelOf = opt.waterAt || ((x, z) => (data.water && data.water[z * width + x] > -90 ? data.water[z * width + x] : WATER_SURFACE));
@@ -997,13 +996,15 @@ export function buildTerrainMeshes(data, material, opt = {}) {
               }
             }
             if (!offTile && nh >= h) continue;
-            if (ground && !offTile && !border && !roll && !gap) continue;
+            // This holds in the row along a land's border too: walled there, each sloping cell had a board standing out of
+            // it, and a line of them marked every seam between two lands. The seam itself is closed by the skirts above.
+            if (ground && !offTile && !roll && !gap) continue;
             if (roll && !offTile && !cliffCell(nCellX, nCellZ)) continue;
             const nextWater = offTile || cliffCell(nCellX, nCellZ) || cliffCell(x, z);
             // Interior welded ramps stay skirt-less so the meadow reads smooth.
             // Tile-border cells still get a wall — those are the grazing
             // sky triangles at dist=36 / 1920x1200 (Brookside south edge).
-            if (!offTile && !border && !nextWater && edgeY[di][0] <= nh + 0.001 && edgeY[di][1] <= nh + 0.001) {
+            if (!offTile && (ground || !border) && !nextWater && edgeY[di][0] <= nh + 0.001 && edgeY[di][1] <= nh + 0.001) {
               if (gap) {
                 // A wedge that follows this cell's own welded edge, so the ramp still reads smooth.
                 const t = uvOf(sideTiles[0]);

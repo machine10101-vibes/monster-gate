@@ -19,7 +19,7 @@ import { W, WATER_SURFACE, ZONE } from './terrain.js';
 export const MAX_SHIFT = 0.42;
 /** A difference in height that counts as a ledge. */
 const LEDGE = 0.3;
-const ROUNDS = 4;
+const ROUNDS = 8;
 /** Laid stone, fields and walls keep their straight sides. */
 const SQUARE = new Set([TILE.COBBLE, TILE.BRICK, TILE.FLAGSTONE, TILE.FARMLAND, TILE.OBSIDIAN]);
 
@@ -54,7 +54,10 @@ export function relaxLedges(data, { width = W, depth = W, ox = 0, oz = 0, smooth
       if (!m) continue;
       if (m === 7 || m === 11 || m === 13 || m === 14 || m === 15) {
         // Where ledges meet, the corner goes with the two tallest: those are the bank the eye follows.
-        const drop = [Math.abs(H[nw] - H[ne]), Math.abs(H[ne] - H[se]), Math.abs(H[sw] - H[se]), Math.abs(H[nw] - H[sw])];
+        // The water's own edge goes before any step under it: on a beach that shelves half a unit a cell, the two
+        // took turns, and the shore was drawn in teeth.
+        const tall = (i, j) => Math.abs(H[i] - H[j]) + (cliff[i] !== cliff[j] ? 100 : 0);
+        const drop = [tall(nw, ne), tall(ne, se), tall(sw, se), tall(nw, sw)];
         const by = [0, 1, 2, 3].filter((k) => m & (1 << k)).sort((a, b) => drop[b] - drop[a] || a - b);
         m = (1 << by[0]) | (1 << by[1]);
       }
@@ -85,6 +88,9 @@ export function relaxLedges(data, { width = W, depth = W, ox = 0, oz = 0, smooth
     }
     [cur, next] = [next, cur];
   }
+  // The wander is long: at a wave of two or three cells every corner went its own way, and a shore that had just been
+  // drawn straight came out as the teeth of a saw.
+  const wave = (x, z, k) => (valueNoise(x * 0.11, z * 0.11, k) - 0.5) * 0.8 + (valueNoise(x * 0.23, z * 0.23, k + 4) - 0.5) * 0.2;
   for (const v of ends) {
     const m = links[v];
     if (m === 1 || m === 2 || m === 4 || m === 8) continue;
@@ -93,8 +99,8 @@ export function relaxLedges(data, { width = W, depth = W, ox = 0, oz = 0, smooth
     // A waterline wanders further than a ledge does.
     const c = v - Math.floor(v / vw);
     const wander = cliff[c] + cliff[c - 1] + cliff[c - width] + cliff[c - width - 1] ? 0.9 : 0.5;
-    cur[v * 2] = clamp(cur[v * 2] + (valueNoise(x * 0.37, z * 0.37, 811) - 0.5) * wander, -MAX_SHIFT, MAX_SHIFT);
-    cur[v * 2 + 1] = clamp(cur[v * 2 + 1] + (valueNoise(x * 0.37, z * 0.37, 812) - 0.5) * wander, -MAX_SHIFT, MAX_SHIFT);
+    cur[v * 2] = clamp(cur[v * 2] + wave(x, z, 811) * wander, -MAX_SHIFT, MAX_SHIFT);
+    cur[v * 2 + 1] = clamp(cur[v * 2 + 1] + wave(x, z, 812) * wander, -MAX_SHIFT, MAX_SHIFT);
   }
   return cur;
 }
