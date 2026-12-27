@@ -210,7 +210,11 @@ after pictures sent to the owner. They go live once all ten are done.
 - 78, 2026-12-27: 93/93 and 249/249 at 10:30 (his own, same view, every monster's walk, the cyclopes, den monsters); from 10:35 the groups 244/244, 61/61, 109/109, 667/667; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Titan's Fold, idle and winding up, with no console errors but the two refused outside requests.
 - 79, 2026-12-27: its own 7/7 at 11:06; the lunge test fails without the change ("shadowguard: lunge") and passes with it; from 11:07 to 11:11 the groups 247/247, 61/61, 110/110, 668/668; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Emberdeep, idle and winding up, with no console errors but the two refused outside requests.
 - 80, 2026-12-27, from 11:55 to 11:59: groups 250/250, 61/61, 111 (one failing, the pinch of fire, above), 677/677; after the retry 99/99 (den monsters, same view) and 60/60 (its own, the dens); `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Emberdeep, idle and winding up, with no console errors but the two refused outside requests.
+- The ten together, merged with main (`5be9368d`, no conflicts), at `fe94d70b`: the full suite 4,833 of 4,833, finished 2026-12-27 12:17; `npm run build` passes and `node server/scripts/smoke.mjs` ends "smoke ok", both 12:17.
 
 ## Release
 
-Not released yet.
+- Pull request #994, squash-merged at `abf68953`, 2026-12-27 12:18 UTC; all its checks passed. "Build and publish GitHub Pages" (12:19) and "World 1 production verification" (12:29) passed on that commit.
+- World 1 deployed by hand at 16:17 UTC (Render `dep-dcojk6n40ujc73c1ipqg`), answering `/healthz` with build `abf689532a39` by 16:19. Nobody was on it. It came four hours after the merge because the session was restarted in between; of `server/` and `src/data/` only the codex texts (`catalog.js`) and palettes nobody used any more (`blackRock.js`) had changed.
+- The ten are marked done on the owner's checklist, with their new pictures.
+- Not touched: #761 (the owner's, open), whose Bellwarden part edits `bellwardenModel.js`, which is gone; and #862.
