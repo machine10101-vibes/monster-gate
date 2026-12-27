@@ -120,12 +120,13 @@ export class GroupFinder {
     const id = this.game?.targeting?.monster?.serverId;
     return !!id && this.send('finder_mark', { monster_id: String(id) });
   }
-  /** Where the skill of a role is, in a few words. */
-  skillHint(role) {
+  /** Where the skill of a role is, in a few words, with its name unless that has just been said. */
+  skillHint(role, named = true) {
     const input = this.game?.input;
     const key = keyLabel(input?.binds?.keysFor?.('role')?.[0] || '');
-    const { name } = ROLE_SKILLS[role] || ROLE_SKILLS.dps;
-    return input?.touch ? `Tap the button with your role's mark for ${name}.` : key ? `Press ${key} for ${name}.` : `${name} is beside your skills.`;
+    const name = named ? (ROLE_SKILLS[role] || ROLE_SKILLS.dps).name : 'it';
+    if (input?.touch) return `Tap the button with your role's mark for ${name}.`;
+    return key ? `Press ${key} for ${name}.` : named ? `${name} is beside your skills.` : 'It is beside your skills.';
   }
   /** What this hunter does in the group they are in, or null. */
   get role() { return (this.skills && this.run && !this.run.done && this.run.members.find((m) => m.you)?.role) || null; }

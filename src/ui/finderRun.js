@@ -242,7 +242,7 @@ export function runPanel(finder) {
       text(root.querySelector('[data-goal]'), `${goalLine(run, t)}${run.done ? ` in ${mmss(run.took)}` : ''} · ${run.felled} felled`);
       put(root.querySelector('.gf-slots'), run.members.map((m) => `<div class="gf-slot${m.you ? ' you' : ''}${m.hp > 0 && !m.away ? ' ready' : ''}">${icon(m.role)}<b>${m.you ? 'You' : esc(m.name)}</b><small>${esc(memberLine(m))}</small>${outButton(run, m)}</div>`).join(''));
       const skill = ROLE_SKILLS[finder.role];
-      text(root.querySelector('[data-skill]'), skill ? `${skill.name}: ${skill.line} ${finder.skillHint(finder.role)}` : '');
+      text(root.querySelector('[data-skill]'), skill ? `${skill.name}: ${skill.line} ${finder.skillHint(finder.role, false)}` : '');
       text(root.querySelector('[data-note]'), run.done ? (run.onward ? 'Stay and loot first if you like: your group waits for you to choose.' : 'Choose where to go next below, or stay and loot.') : run.open ? 'Hunters who queue for this instance can take a champion\'s place.' : '');
       orders.paint(run);
       onward.paint(run, t);

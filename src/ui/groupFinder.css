@@ -208,7 +208,7 @@ body.photo-mode #run-frame, body.in-coliseum #run-frame { display: none !importa
 .gf-run-panel .gf-slot.ready { background: rgba(0, 0, 0, 0.35); border-color: #56604f; }
 .gf-run-panel .gf-orders { max-width: 340px; }
 .gf-run-panel .gf-order { min-height: 40px; font-size: 14px; }
-.gf-run-note { font-size: 13.5px; color: #b3a995; }
+.gf-run-note { text-align: center; font-size: 13.5px; color: #b3a995; }
 .gf-run-note:empty, .gf-mine:empty { display: none; }
 
 /* Outside, while the others are inside; and before the gate of an instance. */
@@ -239,7 +239,7 @@ body.touch .gf-mark-it { min-height: 40px; }
 #faint .faint-help.on { color: #9ff0b4; }
 
 /* How many foes are after somebody. */
-.gf-on-them { position: absolute; right: 5px; top: 5px; box-sizing: border-box; min-width: 18px; height: 18px; padding: 0 4px; font: 700 12px/18px var(--font-body); color: #d8cdb6; text-align: center; background: #2a2433; border-radius: 9px; }
+.gf-on-them { position: absolute; z-index: 1; right: 5px; top: 5px; box-sizing: border-box; min-width: 18px; height: 18px; padding: 0 4px; font: 700 12px/18px var(--font-body); color: #d8cdb6; text-align: center; background: #2a2433; border-radius: 9px; }
 .gf-on-them:empty { display: none; }
 .gf-mate.hunted { border-color: rgba(255, 110, 84, 0.75); }
 .gf-mate.hunted .gf-on-them { color: #fff; background: #b8321f; }
