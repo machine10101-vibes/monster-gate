@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Makes the Google Drive copies of the four visuals checklists: each live page as it is, with its data,
+"""Makes the Google Drive copies of the visuals checklists: each live page as it is, with its data,
 pictures and progress inside one HTML file (or a few, when one would be too big to upload).
 
-  python3 scripts/checklists/build.py <pages> <out> "<date>" [monsters armor weapons environment]
+  python3 scripts/checklists/build.py <pages> <out> "<date>" [monsters armor weapons materials environment]
 
 <pages>/<list>/ holds every file of the live page under its own path (index.html, *.json, img/...), and
 progress/<collection>.txt holds that page's progress, one JSON document a line, as db_list saves it.
@@ -16,6 +16,7 @@ LISTS={
  'monsters':('Monster visuals checklist','https://claude.ai/artifact/MQQ1y52h2bHY4SBLhNAoG8',['monsters'],1),
  'armor':('Armor visuals checklist','https://claude.ai/artifact/M5q6LPzoASvxM42GwAkmq2',['armor'],1),
  'weapons':('Weapon and tool visuals checklist','https://claude.ai/artifact/TAzX1QNBXjJ6bERSdAgZdW',['weapons'],1),
+ 'materials':('Material visuals checklist','https://claude.ai/artifact/B7ovMbwhUXG4BZfspjfRHT',['materials'],1),
  'environment':('Environment and terrain visuals checklist','https://claude.ai/artifact/XbpHtefptQbUKfCj71ijib',['environment','dens'],3),
 }
 SHIM=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'saved-page.html'),encoding='utf8').read()

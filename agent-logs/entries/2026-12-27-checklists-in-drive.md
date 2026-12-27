@@ -9,6 +9,9 @@
   stands in for the live database. The live pages' last step points here. Nothing the game or World 1 runs has changed.
 - `AGENTS.md`: a rule that every visual upgrade and new asset updates its checklist and the Drive copies. The owner approved it on 2026-12-27.
 - Live environment page: the small picture of the fishing supplies stall at the top was blank and now shows.
+- Later the same day, at the owner's word: the eight riding mounts are on the monster checklist (158 cards), and there is a fifth checklist, for
+  materials: https://claude.ai/artifact/B7ovMbwhUXG4BZfspjfRHT. It has 352 cards: 183 monster parts and 169 ores, bars, plates, logs, fish, cloth, hides, arrow
+  parts, essences, potions and others. The nine arrows stay on the weapon list. The other four pages link to it, and both lists are in Drive.
 
 ## Failures
 
