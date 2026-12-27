@@ -145,11 +145,11 @@ export const belt = (y = 0.4, h = 1.25, out = 0.55) => ({ tag: 'belt', hard: tru
 export const way = (q) => around(q) * 7;
 
 const carved = (f) => () => carveForm(f());
-/** All of him carved and joined: `P` each piece, `once` those there is one of, `twins` those carved for his left and turned over. */
-export function joinDwarf(P, once, twins = []) {
+/** All of him carved and joined: `P` each piece, `once` those there is one of, `twins` those carved for his left and turned over, `unit` the metres in one of its units. */
+export function joinDwarf(P, once, twins = [], unit = DWARF_U) {
   const list = once.map((k) => [k, carved(P[k])]);
   for (const k of twins) list.push([`${k}R`, carved(P[k]), { twin: `${k}L` }]);
   for (const k of ['arm', 'fore', 'thigh', 'shin', 'foot']) for (const s of [1, -1]) list.push([`${k}${s > 0 ? 'R' : 'L'}`, carved(P[k](s))]);
   list.push(['handR', carved(P.handR)], ['handL', carved(P.handL)]);
-  return joinForms([], DWARF_U, list);
+  return joinForms([], unit, list);
 }

@@ -107,6 +107,8 @@ function takeHold(F, w) {
     list.push(o);
   }
   _g.a.setFromMatrixPosition(_g.m).sub(p.armL.position);
+  // What it takes hold of may lie beside the haft: a crank, `beside` it in metres across and behind.
+  if (weapon.beside) _g.a.addScaledVector(_g.v.setFromMatrixColumn(_g.m, 0), weapon.beside[0]).addScaledVector(_g.v.setFromMatrixColumn(_g.m, 2), weapon.beside[1]);
   _g.d.setFromMatrixColumn(_g.m, weapon.roll === 'z' ? 2 : 1).normalize().multiplyScalar(weapon.way ?? 1);
   const far = (upper + fore) * 0.985;
   const mid = -_g.a.dot(_g.d);
@@ -354,9 +356,11 @@ export function poseFighter(m, dt, T, { t, hk = 0, look = 0, rate = 11, calm = 1
     return spring(B.arm[i], mine * sw * lerp(0.42, 0.8, run) - sag * 0.8 - jolt * 0.7, 190, 20, dt);
   });
   const held = clamp(sp.two, 0, 1);
-  p.armL.rotation.set(sp.lx + gl * (1 - held), sp.ly, -(sp.lz + 0.035 * breath + 0.05 * run * pace) - jolt * 0.3 - roll * 0.35);
-  p.elbowL.rotation.set(min(0, sp.le - sw * lerp(0.12, 0.7, run) - max(0, -gl) * 0.35 * (1 - held)), 0, 0);
-  const carry = F.weapon ? lerp(0.26, 0.34, run) : 1;
+  // (`F.offers`: how much of its swing the free arm keeps, for one that holds something out on its palm.)
+  const loose = F.offers ?? 1;
+  p.armL.rotation.set(sp.lx + gl * (1 - held) * loose, sp.ly, -(sp.lz + 0.035 * breath + 0.05 * run * pace) - jolt * 0.3 - roll * 0.35);
+  p.elbowL.rotation.set(min(0, sp.le - (sw * lerp(0.12, 0.7, run) + max(0, -gl) * 0.35 * (1 - held)) * loose), 0, 0);
+  const carry = F.carry ?? (F.weapon ? lerp(0.26, 0.34, run) : 1);
   p.armR.rotation.set(sp.rx + gr * carry, sp.ry, sp.rz + 0.035 * breath + jolt * 0.25 - roll * 0.35);
   p.elbowR.rotation.set(min(0, sp.re - max(0, -gr) * 0.2 * carry), 0, 0);
   if (F.weapon) {
@@ -427,7 +431,7 @@ const _e = new THREE.Euler();
  * and lies as it lands with its arms flung out. `flat` is how thick it is lying down, by the length of its leg.
  * `pose`: what of him lies otherwise, or a function of how far over he is and the side that goes first.
  */
-export function fallFighter(m, dt, u, side, { way = 1, flat = 0.3, knees = 0.36, down = 0.78, pose = {} } = {}) {
+export function fallFighter(m, dt, u, side, { way = 1, flat = 0.3, knees = 0.36, down = 0.78, pose = {}, settle = null } = {}) {
   const { fighter: F, parts: p, root, walk: W } = m.model;
   const { H } = F;
   const D = (m.felled ||= { ...(m.fighting?.sp || STAND), bx: p.body.rotation.x, by: p.body.rotation.y, bz: p.body.rotation.z });
@@ -475,6 +479,8 @@ export function fallFighter(m, dt, u, side, { way = 1, flat = 0.3, knees = 0.36,
     go(L.knee, bent[1], 0, 0, q);
     go(L.foot, way > 0 ? 0.75 : 0.35, 0, 0, q);
   });
+  // One with a way of his own of going down on his knees and lying: his legs and how high he is, before his arms find the ground.
+  settle?.(m, dt, u, over);
   // Whatever is flung out comes to rest on the ground, not in it.
   if (over > 0.25) {
     root.updateMatrix();

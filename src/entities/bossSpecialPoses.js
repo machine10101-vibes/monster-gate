@@ -3,6 +3,8 @@ import { COIL } from './dragonMoves.js';
 import { ROLL_MID } from './sobekar.js';
 import { BROADSIDE } from './pirateKing.js';
 import { WALTZ } from './sunlessPrince.js';
+import { HOMING } from './blackRock.js';
+import { TANTRUM } from './cyclopsKing.js';
 import { HEAVEN } from './juggernaut.js';
 import { BLADE_STORM } from './shadowKing.js';
 import * as WYRM from './grand/specials/sunwyrm.js';
@@ -28,23 +30,8 @@ export const RIG = {
   darkprince: WALTZ,
   holyjuggernaut: HEAVEN,
   shadowking: BLADE_STORM,
-  // Wound round with the hammer behind him, thrown underhand; he waits with his hand out, and it comes back to it.
-  blackrockking: () => {
-    const coil = K({ lean: 0.3, twist: 1.15, rx: 0.75, rz: 0.4, re: -0.25, rb: 2.4, lx: -1.0, lz: 0.2, le: -0.6, ll: 0.7, lr: -0.75, kl: 0.4, kr: 0.8, crouch: 0.36, hx: 0.05 });
-    const thrown = K({ lean: 0.62, twist: -0.75, rx: -1.7, rz: 0.05, re: -0.05, rb: 0, lx: 0.7, lz: 0.6, le: -0.3, ll: 0.9, lr: -0.85, kl: 0.4, kr: 0.8, crouch: 0.3, hx: -0.1 });
-    const wait = K({ lean: 0.1, twist: -0.3, rx: -1.62, rz: 0.12, re: -0.25, rb: -0.5, lx: 0.2, lz: 0.6, le: -1.0, ll: 0.45, lr: -0.45, kl: 0.2, kr: 0.3, crouch: 0.14, hx: -0.05 });
-    const caught = K({ lean: -0.26, twist: 0.65, rx: -1.1, rz: 0.5, re: -1.3, rb: -1.9, lx: -0.6, lz: 0.7, le: -0.5, ll: 0.35, lr: -0.75, kl: 0.15, kr: 0.65, crouch: 0.24, hx: -0.1 });
-    return [[-1.1, null], [-0.5, coil], [-0.12, coil], [0.05, thrown, 'in'], [0.34, thrown], [0.6, wait], [1.28, wait], [1.42, caught, 'out'], [1.6, caught], [2.2, null]];
-  },
-  // Right, left, both; and then with all of him.
-  cyclopsking: () => {
-    const right = K({ lean: -0.1, twist: 0.5, rx: -2.75, rz: 0.25, re: -0.7, rb: -2.6, lx: -0.5, lz: 0.6, le: -1.2, ll: 0.3, lr: -0.15, crouch: 0.08, hx: -0.15 });
-    const rightDown = K({ lean: 0.72, twist: -0.35, rx: -0.95, rz: 0.2, re: -0.12, rb: 0.9, lx: -2.2, lz: 0.5, le: -0.9, ll: 0.5, lr: -0.5, kl: 0.35, kr: 0.5, crouch: 0.34, hx: 0.1 });
-    const left = K({ lean: 0.72, twist: 0.4, rx: -2.2, rz: 0.4, re: -0.8, rb: -2.2, lx: -0.95, lz: -0.05, le: -0.1, ll: -0.35, lr: 0.45, kl: 0.5, kr: 0.35, crouch: 0.34, hx: 0.1 });
-    const both = K({ lean: -0.36, rx: -2.9, rz: -0.05, re: -0.55, rb: -2.8, lx: -2.9, lz: 0.05, le: -0.6, ll: 0.2, lr: -0.2, crouch: 0.02, hx: -0.45 });
-    const bothDown = K({ lean: 0.8, rx: -1.05, rz: 0.05, re: -0.1, rb: 0.85, lx: -1.0, lz: 0.1, le: -0.1, ll: 0.55, lr: -0.45, kl: 0.4, kr: 0.6, crouch: 0.4, hx: 0.2 });
-    return [[-1, null], [-0.5, right], [-0.14, right], [0.01, rightDown, 'in'], [0.16, rightDown], [0.36, left, 'in'], [0.46, left], [0.6, both], [0.72, bothDown, 'in'], [0.84, bothDown], [1.08, both], [1.18, both], [1.3, bothDown, 'in'], [1.85, bothDown], [2.6, null]];
-  },
+  blackrockking: HOMING,
+  cyclopsking: TANTRUM,
   // He holds himself in until he cannot; it bursts out of him; and he drives both fists down for the last of it.
   magmalord: () => {
     const hug = K({ lean: 0.62, rx: -0.95, rz: -0.5, re: -1.7, rb: -1.6, lx: -0.95, lz: -0.5, le: -1.8, ll: 0.3, lr: -0.3, kl: 0.4, kr: 0.4, crouch: 0.46, hx: 0.6 });

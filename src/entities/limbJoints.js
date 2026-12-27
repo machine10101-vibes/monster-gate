@@ -204,12 +204,10 @@ export function cutLimb(group, y, stops, carry = []) {
 }
 
 /* ------------------------------- the rigs ------------------------------- */
-const PIRATE_RIG = ['darkdwarfbolt', 'slagmaster', 'blackrockking', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cyclopsking', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'magmalord', 'hellbrute', 'hellcaller', 'chainwarden', 'pittyrant', 'tombjackal', 'embalmer', 'sunvizier', 'brasssentinel', 'starreader', 'palefootman', 'redhandmaid', ...GREAT_TYPES.filter((t) => GREAT_BOSSES[t].form === 'man'), ...Object.keys(GREAT_MOBS).filter((t) => GREAT_MOBS[t].kind !== 'crawler')];
+const PIRATE_RIG = ['furnacewarden', 'flamecaller', 'magmalord', 'hellbrute', 'hellcaller', 'chainwarden', 'pittyrant', 'tombjackal', 'embalmer', 'sunvizier', 'brasssentinel', 'starreader', 'palefootman', 'redhandmaid', ...GREAT_TYPES.filter((t) => GREAT_BOSSES[t].form === 'man'), ...Object.keys(GREAT_MOBS).filter((t) => GREAT_MOBS[t].kind !== 'crawler')];
 /** Two hands on one haft: the fists hang on the hands themselves and turn with it, so no wrist is cut. */
 const HAFTED = ['springwinder', 'castlehalberd'];
 const ORC_RIG = ['orcscout', 'orcwarrior', 'orcwarlock'];
-/** Their left hands hold something aimed: the wrist stays firm. */
-const AIMED = new Set(['darkdwarfbolt']);
 
 /**
  * Where each rig is cut. `ankle`, `wrist` and `knee` are how far down the shin, the forearm or the one-piece leg the
@@ -285,7 +283,6 @@ export function addJoints(type, model) {
       const elbow = p[`elbow${s}`];
       const held = p[`hand${s}`];
       const grip = s === 'R';
-      if (!grip && AIMED.has(type)) continue;
       // What a free hand carries (a stone, an orb of fire, a dead pirate's loose fingers) moves with it.
       const carry = grip ? [] : [held, p.fingersL, p.orb && p.orb.parent === elbow ? p.orb : null];
       const wrist = cutLimb(elbow, reach(elbow, stops) * rig.wrist, stops, carry);

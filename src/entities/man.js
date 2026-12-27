@@ -88,6 +88,7 @@ export function poseMan(m, dt, { t, hk = 0, look = 0, s = null, wind = 0.55, blo
   const C = poseFighter(m, dt, T, {
     t, hk, look, calm: hot || reeling || tracked ? 0 : 1, rate: reeling ? 16 : tracked ? 45 : hot ? 16 + 60 * min(1, max(0, (s + wind) / 0.14)) : 10, habits: O.habits, run: O.run, slouch: 0.08, ...O.beat,
   });
+  C.hk = hk;
   O.each?.(m, dt, C, hot ? s : null, wind, blow);
   return C;
 }
