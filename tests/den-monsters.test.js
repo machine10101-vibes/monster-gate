@@ -14,7 +14,7 @@ const COST = {
   cyclopsbrute: 72, cyclopshurler: 58, herdmaster: 125, stoneseer: 75, cyclopsking: 175,
   cinderthrall: 65, embercaster: 60, furnacewarden: 105, flamecaller: 88, magmalord: 170,
   tuskbeetle: 82, varkarn: 178,
-  grandiose: 155, morrowgaunt: 130, gloamhound: 48, bellwarden: 165, shellscuttler: 34, thornling: 38, velthra: 180, stormfledgling: 60, skyrend: 185, bogling: 50, quagmaw: 180,
+  grandiose: 155, morrowgaunt: 130, gloamhound: 48, bellwarden: 165, shellscuttler: 34, thornling: 38, velthra: 180, stormfledgling: 60, skyrend: 185, bogling: 50, quagmaw: 180, strawling: 48,
 };
 const BEASTS = ['varkarn', 'tuskbeetle', 'grandiose', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'thornling', 'velthra', 'stormfledgling', 'skyrend', 'bogling', 'quagmaw'];
 const GIANTS = Object.keys(COST).filter((t) => !BEASTS.includes(t));
@@ -125,6 +125,14 @@ test('Quagmaw keeps every joint the game moves her by, each head with its own li
   assert.ok(p.body.children.some((o) => o.material === p.ventMat), 'and her vents');
 });
 
+test('the Strawling keeps every joint the game moves it by, and what it is hung with', () => {
+  const { parts: p, walk, fire } = model('strawling');
+  for (const o of [p.jaw, p.hat, p.stake, p.wisp, p.heap, p.skirts, p.shield, p.crow, p.wings, walk.legs.flatMap((L) => [L.hip, L.knee, L.foot])].flat()) assert.ok(o?.isObject3D && meshes(o).length, 'a joint has something on it');
+  assert.deepEqual(p.strikers.map((s) => s.node), [p.hand, p.shield], 'it cuts with both sickles');
+  assert.ok(!p.heap.visible && !p.wisp.visible && p.crow.visible, 'what it is not using is put away');
+  for (const o of [p.body, p.head, p.wisp]) assert.ok(o.children.some((n) => n.material === fire), 'it burns');
+});
+
 test("Bellwarden's effects start where the bell, the spire and the claws are", () => {
   const { root, parts } = model('bellwarden');
   root.updateMatrixWorld(true);
@@ -147,7 +155,7 @@ test('their feet reach the ground and nothing hangs below it', () => {
 });
 
 test('every player sees the same monster: nothing in them is thrown by dice', () => {
-  for (const f of ['giantForm', 'giantBody', 'cyclopsModel', 'cinderModel', 'varkarnForm', 'varkarn', 'giantModel', 'grandioseModel', 'grandioseForm', 'grandioseMoves', 'finSail', 'morrowgauntForm', 'morrowgaunt', 'bellwardenForm', 'bellwarden', 'crabLegs', 'velthraForm', 'velthra', 'briarPaint', 'stormfledglingForm', 'stormfledgling', 'stormPaint', 'skyrendForm', 'skyrend', 'fenPaint', 'boglingForm', 'bogling', 'quagmawForm', 'quagmaw', 'lowBody']) {
+  for (const f of ['giantForm', 'giantBody', 'cyclopsModel', 'cinderModel', 'varkarnForm', 'varkarn', 'giantModel', 'grandioseModel', 'grandioseForm', 'grandioseMoves', 'finSail', 'morrowgauntForm', 'morrowgaunt', 'bellwardenForm', 'bellwarden', 'crabLegs', 'velthraForm', 'velthra', 'briarPaint', 'stormfledglingForm', 'stormfledgling', 'stormPaint', 'skyrendForm', 'skyrend', 'fenPaint', 'boglingForm', 'bogling', 'quagmawForm', 'quagmaw', 'lowBody', 'strawPaint', 'strawlingForm', 'strawling']) {
     assert.doesNotMatch(readFileSync(new URL(`../src/entities/${f}.js`, import.meta.url), 'utf8'), /Math\.random|Date\.now|performance\.now/, f);
   }
   const make = () => carveForm({ K: 1.5, box: [-6, 6, -6, 6, -6, 6], shapes: [ell('a', [0, 0, 0], [4, 5, 3]), ell('b', [2, 2, 0], [2, 2, 2])], paint: (q) => (q.d > 0 ? 0 : 0x804020 + Math.round(q.ny * 8)) });

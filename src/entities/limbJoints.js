@@ -219,7 +219,6 @@ const RIGS = {};
 for (const t of PIRATE_RIG) RIGS[t] = { ankle: 0.74, wrist: 0.62, plant: true };
 for (const t of HAFTED) RIGS[t] = { ankle: 0.74, plant: true };
 for (const t of ORC_RIG) RIGS[t] = { ankle: 0.7, wrist: 0.6, plant: true };
-RIGS.strawling = { knee: 0.45, ankle: 0.5, plant: true };
 RIGS.grimthresh = { ankle: 0.76 };
 export const JOINT_TYPES = Object.keys(RIGS);
 

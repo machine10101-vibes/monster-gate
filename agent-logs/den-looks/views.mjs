@@ -145,6 +145,13 @@ export default {
     boss: { at: [45, 60], cam: [[52, 9, 58], [45, 6, 34]] },
     throne: { at: [45, 56], turn: 0 },
   },
+  grimthresh: {
+    arrive: { turn: 0, hud: true },
+    floor: { at: [31, 146], cam: [[31.5, 5.4, 144], [28, 3, 135]] },
+    floorTwo: { at: [60, 121], cam: [[56, 5.6, 115.5], [60, 3, 108]] },
+    boss: { at: [45, 60], cam: [[54, 11, 58], [45, 8, 34]] },
+    throne: { at: [45, 54], turn: 0 },
+  },
   titanfold: warded(1),
   emberdeep: warded(-1),
   hellmaw: warded(-1),

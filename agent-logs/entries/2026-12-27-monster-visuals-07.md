@@ -101,6 +101,19 @@ after pictures sent to the owner. They go live once all ten are done.
 - `lowBody.js` holds how a low beast's feet are put and its tail laid out, for her and the Bogling. The old body (`quagmawModel.js`) and the old poses are gone.
 - Tests: `quagmaw-model` (9, new); she is in `monster-steps`, `monster-same-view` and `den-monsters`; `fen-art` moves her through every state.
 
+## 68. The Strawling (`src/entities/strawlingForm.js`, `strawling.js`, `strawPaint.js`)
+
+- Body: 45594 triangles in 30 pieces (the old one had 8856 in 7). A man-high scarecrow in place of a doll: a long sackcloth face with a stitched grin and two odd bone buttons, a crooked felt hat with a crow's feather and straw in its band, a torn red
+  coat with patches over a burst, stuffed shirt, homespun trousers tied with twine, one boot and one sheaf for a foot, straw out of every cuff and seam, and a fire burning in its chest behind its ribs. Rusted sickles grow out of its cuffs. The stake
+  and crossbar it was nailed to are still on its back, and a crow sits on the bar.
+- Movement: it stands as if nailed up, arms straight out and sickles hanging, dead still. It walks and runs like a puppet: elbows held out, what is below them swinging loose, its head rolling after the rest. It scissors with both sickles, whirls twice
+  round with its arms out, flops over from the hips, or tears a handful out of itself, lights it and dashes it down. Struck, its head flies about on its neck and its fire flares.
+- Alone: its head turns right round, an arm slips off the bar, it sags in its ropes, or something runs about inside it. The crow looks round, pecks, flies off its own way as soon as the Strawling wakes, and comes back when it stands still again.
+- Death: its strings are cut. It folds where it stands, comes apart into hat, head, arms, sickles, legs and stake over a heap of straw, its coat goes flat, and the fire goes out.
+- Damage, timing, reach and marks on the ground are as they were (`strawlingAI.js` keeps all of that; its fall is given 2.2 s instead of 1.4). Its codex entry already told of it as it now is.
+- `strawPaint.js` holds the straw, sackcloth, twine, worn cloth, wood and rust for it and for Grimthresh. The old body (in `grimthreshModel.js`) and the old poses are gone. World 1's four blows each have a pose of their own (`serverAnim.js`).
+- Tests: `strawling-model` (9, new); it is in `monster-steps`, `monster-same-view` and `den-monsters`; `sheaf-art` moves it through every state. `den-looks` has views of the Last Sheaf.
+
 ## Failures and retries
 
 - 2026-12-27 01:11, 61, iteration 1, `shellscuttler-model` after its legs were moved to `crabLegs.js`. Exact error: "cos is not defined" (5 of 6). Root cause: a name still used was
@@ -191,6 +204,20 @@ after pictures sent to the owner. They go live once all ten are done.
   more evenly. Outcome: 9/9.
 - 2026-12-27 04:18 to 04:22, 67, iteration 5, the four test groups. Exact errors: "quagmaw bitewind"; "bellwarden ... lunge: -0.158 m". Root causes: in `fen-art` she has no clock of her own, and her pose took that for a number; Bellwarden's own
   check depends on the moment a lunge begins (of 30 moments the worst is 0.162 m, the point of one nail, for a frame or two), and its limit was 0.15 m. Retry: no clock counts as 0; Bellwarden's limit is 0.18 m, with the reason beside it. Outcome: all pass.
+- 2026-12-27 04:35, 68, films of the old one. Exact error: "page.evaluate: TypeError: Cannot read properties of null (reading 'wind')". Root cause: only bosses have named skills to film. Retry: its states `slashwind` and `throwwind`. Outcome: filmed.
+- 2026-12-27 04:39, 68, iteration 1, first carving. Exact error: "ReferenceError: WOOD is not defined". Root cause: a missing import. Retry: added. Outcome: carved.
+- 2026-12-27 04:43, 68, iteration 1, films. Exact error: "page.evaluate: ReferenceError: cos is not defined". Root cause: I had dropped `cos` from the names taken from Math while the crow's flight used it. Retry: put back. Outcome: filmed. Seen in
+  them and put right: the mouth was lost in black, the crow was swung round with the whirl, the glow was pale, there was hardly any straw at its death, and loose straws broke up into dots.
+- 2026-12-27 04:47, 68, iteration 2, shared tests. Exact errors: "COAT_RED is not defined"; "it lies 9.29 m high". Root causes: Grimthresh used a colour that stood in the Strawling's part of the old file; the crow, once out of sight, was left hanging
+  where it had flown. Retry: the colour is back where he can use it; the crow is brought down when it is hidden. Outcome: pass.
+- 2026-12-27 04:49, 68, iteration 3, measured. A sickle went 0.36 m into the ground as it flopped, and the feet slid a little at a jog. Root causes: the blades pointed down at the end of the flop; its stride was longer than its legs. Retry: blades
+  turned forward and kept off the floor, a shorter stride. Outcome: nothing under the floor by more than 0.01 m alive, and no foot slides at five speeds.
+- 2026-12-27 04:51 to 04:54, 68, iteration 4, its tests. Exact errors: "it moved 0.18 m"; "its fire goes up 0.000"; "its hip lies at -0.16 m"; "its skirts lies at -0.74 m". Root causes: a habit had begun while the test looked for stillness; the test
+  told a hit in the wrong way; the shins and the coat's tails were still on the hips as they fell and went into the ground; the test's own measuring changed the box the coat is flattened by. Retry: the test waits for a quiet moment and
+  leaves the boxes alone; shins and tails come off by themselves and the empty coat goes flat. Outcome: 9/9.
+- 2026-12-27 04:58, 68, iteration 5, the four test groups. Exact errors: "strawling: a part of it is 10.56 m from where the other screen has it (it is 4.6 m)"; "shellscuttler_2 goes -0.06 m into the floor as it hides". Root causes: one who came by just
+  after a fight saw the crow on its bar while the other still saw it gone; the crab's test let the machine's clock run beside its own frames (at the game's pace it is never more than 0.041 m, at 450 moments). Retry: the crow is back within
+  4.2 s; the crab's test has its own clock, as the later ones do. Outcome: all pass. (Older model tests still use the machine's clock; none of them has failed for it.)
 
 ## Checks
 
@@ -208,6 +235,8 @@ after pictures sent to the owner. They go live once all ten are done.
   Fen with no console errors.
 - 67, 2026-12-27 04:27: four groups 277/277 (every monster's model test), 239/239, 70/70, 184/184 (every monster's walk); `npm run build` passes; seen beside an orc, in the codex and the portrait, enraged, with her head coming off and
   growing again, and in the Drowned Fen with no console errors.
+- 68, 2026-12-27 05:09: four groups 287/287 (every monster's model test), 255/255, 71/71, 187/187 (every monster's walk); `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Last Sheaf with no
+  console errors.
 
 ## Release
 

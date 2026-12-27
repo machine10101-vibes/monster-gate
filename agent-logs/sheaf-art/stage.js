@@ -2,12 +2,13 @@
 import * as THREE from 'three';
 import { MONSTER_BUILDERS } from '/src/entities/monsters.js';
 import { FAMILY_BY_TYPE } from '/src/entities/mobFamilies.js';
-import { GRIMTHRESH_SCALE, STRAWLING_SCALE, buildCrow } from '/src/entities/grimthreshModel.js';
+import { GRIMTHRESH_SCALE, buildCrow } from '/src/entities/grimthreshModel.js';
+import { STRAWLING_SCALE } from '/src/entities/strawling.js';
 import { GRIMTHRESH_SKILLS } from '/src/data/grimthresh.js';
 
 const SCALE = { grimthresh: GRIMTHRESH_SCALE, strawling: STRAWLING_SCALE, orcwarrior: 1.16 };
 /** How tall each stands, in metres, for framing. */
-const TALL = { grimthresh: 12.2, strawling: 1.75, orcwarrior: 2.5 };
+const TALL = { grimthresh: 12.2, strawling: 2.3, orcwarrior: 2.5 };
 
 export function metrics() {
   const out = {};

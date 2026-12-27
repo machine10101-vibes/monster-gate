@@ -1,15 +1,14 @@
 import { clamp } from '../engine/voxel.js';
 import { GRIM } from '../data/grimthresh.js';
-import { TAU, turn, strike, angDiff, stateClock, ease3, packmates } from './beastMove.js';
-import { monsterEvents } from './monsterDice.js';
+import { TAU, turn, strike, angDiff, packmates } from './beastMove.js';
 import { scatter } from './impactFx.js';
 
 /**
- * Strawling: child-sized scarecrows of straw and sackcloth, button-eyed, sickles for hands, that stand in packs on
- * the threshing floors of the Last Sheaf as still as any scarecrow in a field until a hunter comes near. Then the
- * whole pack jerks awake together. Close in they hop up and slash with both sickles (slash); a few lengths off they
- * pull a fistful of their own straw, set it alight from the ember behind their button eyes and throw it (throw).
- * Both are marked on the ground while they wind up.
+ * Strawling: scarecrows of straw and sackcloth, button-eyed, sickles for hands, that stand in packs on the threshing
+ * floors of the Last Sheaf as still as any scarecrow in a field until a hunter comes near. Then the whole pack jerks
+ * awake together. Close in they cut with both sickles (slash); a few lengths off they pull a fistful of their own
+ * straw, set it alight from the fire in their chests and throw it (throw). Both are marked on the ground while they
+ * wind up. How one looks and moves: src/entities/strawling.js.
  *
  * Solo, `think` runs them. On World 1 the server does, with its generic windup / attack states, which
  * serverAnim.js maps onto `slashwind` and `slash`.
@@ -30,7 +29,7 @@ export const FX = {
   knock: 2,
   stun: 0.12,
   plateY: 2.4,
-  deathDur: 1.4,
+  deathDur: 2.2,
   heavy: true,
 };
 
@@ -159,105 +158,4 @@ export function think(m, dt, c) {
   }
   go('chase');
   return [0, 0];
-}
-
-export function animate(m, dt, ctx) {
-  const p = m.model.parts;
-  const st = m.state;
-  const bt = stateClock(m, dt);
-  const t = ctx.t || 0;
-  const g = m.game;
-  const spd = (ctx.spd || 0) / (m.baseScale || 1);
-  const slash = st === 'slash' ? clamp(bt / DUR.slash, 0, 1) : 0;
-  const sw = st === 'slashwind' ? ease3(clamp(bt / DUR.slashwind, 0, 1)) : 0;
-  const tw = st === 'throwwind' ? ease3(clamp(bt / DUR.throwwind, 0, 1)) : 0;
-  const th = st === 'throw' ? clamp(bt / DUR.throw, 0, 1) : 0;
-  const walk = slash ? 1 : clamp(spd / 1.4, 0, 1);
-  m.step = (m.step || 0) + dt * (2.5 + clamp(spd, 0, 5) * 3.4);
-  const k = Math.min(1, dt * 16);
-  const ap = (o, key, v) => {
-    o[key] += (v - o[key]) * k;
-  };
-  const still = st === 'idle';
-
-  // Stiff legs that swing from the hip, like a puppet's.
-  p.legs.forEach((L) => {
-    const ph = m.step + (L.side > 0 ? 0 : Math.PI);
-    ap(L.g.rotation, 'x', Math.sin(ph) * 0.65 * walk - sw * 0.25);
-    ap(L.g.rotation, 'z', L.side * (0.05 + sw * 0.15));
-  });
-  // The sickles: out to the sides as it runs, crossed high for the slash, then scissored down.
-  let armX = [Math.sin(m.step) * 0.4 * walk, -Math.sin(m.step) * 0.4 * walk];
-  let armZ = [0.25 + walk * 0.2, 0.25 + walk * 0.2];
-  if (sw) {
-    armX = [-2.2 * sw, -2.2 * sw];
-    armZ = [-0.2 * sw, -0.2 * sw];
-  } else if (slash) {
-    const d = ease3(clamp(slash / 0.35, 0, 1));
-    armX = [-2.2 + 2.4 * d, -2.2 + 2.4 * d];
-    armZ = [-0.2 + 0.9 * d, -0.2 + 0.9 * d];
-  } else if (tw) {
-    // One arm cocked back with a burning wad in its sickle.
-    armX = [0.2, -2.6 * tw];
-    armZ = [0.3, 0.3 * tw];
-  } else if (th) {
-    const d = ease3(clamp(th / 0.3, 0, 1));
-    armX = [0.2, -2.6 + 2.0 * d];
-    armZ = [0.3, 0.3];
-  }
-  if (still) {
-    // At rest it stands like a scarecrow on its pole: arms out straight to the sides.
-    armX = [0, 0];
-    armZ = [1.35, 1.35];
-  }
-  p.arms.forEach((A, i) => {
-    ap(A.g.rotation, 'x', armX[i]);
-    ap(A.g.rotation, 'z', A.side * armZ[i]);
-  });
-  // The head lolls on its tied neck and jerks to look when it wakes.
-  ap(p.head.rotation, 'z', still ? 0.35 + Math.sin(t * 0.6 + m.x) * 0.05 : Math.sin(t * 5 + m.z) * 0.12);
-  p.head.rotation.y = still ? 0 : (ctx.lookSm || 0) * 0.4 + Math.sin(t * 7 + m.x) * 0.1 * (sw || slash ? 0 : 1);
-  ap(p.head.rotation, 'x', -0.2 * tw + (slash ? 0.25 : 0));
-  ap(p.body.rotation, 'x', (walk * 0.18 + sw * -0.15 + (slash ? 0.35 : 0) - tw * 0.2 + th * 0.3));
-  p.body.rotation.z = Math.sin(m.step) * 0.08 * walk;
-  ap(p.body.rotation, 'y', tw * 0.5 - th * 0.6);
-  // The ember behind its button eyes flares as it winds up; the wad in its sickle catches.
-  if (sw || tw) {
-    // Kept low and red: pale straw washes out to a ghostly white under a stronger, whiter glow.
-    const pulse = 0.05 + Math.sin(bt * 28) * 0.02 + (sw + tw) * 0.04;
-    m.model.mat.emissive.setRGB(pulse, pulse * 0.3, pulse * 0.05);
-  }
-  for (const { R } of monsterEvents(m, 'cinders', 30, g && tw > 0.3)) {
-    try {
-      const a = m.yaw;
-      const lx = Math.cos(a);
-      const lz = -Math.sin(a);
-      g.fx.emit(m.x - lx * 0.5, m.y + 2.4, m.z - lz * 0.5, 0, 1.2, 0, R() < 0.5 ? GRIM.flame : GRIM.ember, 0.1, 0.4, -1);
-    } catch { /* node tests stub fx */ }
-  }
-  const hop = Math.abs(Math.sin(m.step)) * 0.09 * Math.min(1, walk);
-  return { rootY: hop + sw * 0.05 + (slash ? Math.sin(slash * Math.PI) * 0.2 : 0), rootX: 0 };
-}
-
-export function dead(m, dt, c) {
-  const { u, ease, side, bs, dissolve } = c;
-  const o = m.obj;
-  const p = m.model.parts;
-  // It collapses like a scarecrow cut from its pole: knees out, arms limp, head flopping, and falls in a heap.
-  const k = ease(clamp(u / 0.5, 0, 1));
-  o.rotation.set(-0.2 * k, m.yaw, side * 1.35 * k);
-  o.position.set(m.x, m.y + Math.sin(k * Math.PI) * 0.2, m.z);
-  p.legs.forEach((L) => {
-    L.g.rotation.x = -0.6 * k;
-    L.g.rotation.z = L.side * 0.5 * k;
-  });
-  p.arms.forEach((A) => {
-    A.g.rotation.x = 0.2 * k;
-    A.g.rotation.z = A.side * (0.25 - 0.2 * k);
-  });
-  p.head.rotation.z = side * 0.9 * k;
-  p.head.rotation.x = 0.4 * k;
-  const k2 = dissolve(0.9, 0.5, FX.death, 4);
-  o.scale.setScalar(bs * (1 - k2 * k2));
-  void dt;
 }

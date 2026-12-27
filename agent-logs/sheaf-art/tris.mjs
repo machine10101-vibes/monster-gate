@@ -1,5 +1,6 @@
 // Triangle and mesh counts of the Last Sheaf's models, in node: node agent-logs/sheaf-art/tris.mjs
-import { buildGrimthresh, buildStrawling, buildCrow, buildBale } from '../../src/entities/grimthreshModel.js';
+import { buildGrimthresh, buildCrow, buildBale } from '../../src/entities/grimthreshModel.js';
+import { buildStrawling } from '../../src/entities/strawling.js';
 const count = (root) => {
   let meshes = 0;
   let tris = 0;

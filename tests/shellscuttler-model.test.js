@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { after, before, test } from 'node:test';
 import * as THREE from 'three';
 import { Monster } from '../src/entities/monsters.js';
 import { buildShellscuttler, shellOf } from '../src/entities/shellscuttler.js';
@@ -7,6 +7,11 @@ import { SCUTTLER_SHELLS } from '../src/entities/shellscuttlerForm.js';
 import { strokeOf } from '../src/entities/blow.js';
 
 /** The Shellscuttler's body (src/entities/shellscuttlerForm.js) and how it moves (src/entities/shellscuttler.js). */
+// (Time goes by with the frames and not with the machine the test runs on.)
+const real = Date.now;
+let clock = 1.7e12;
+before(() => { Date.now = () => clock; });
+after(() => { Date.now = real; });
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
 const crab = (serverId = 'shellscuttler_1', stateN = 1) => {
   const game = {
@@ -25,6 +30,7 @@ function told(m, state, seconds, each, speed = 0) {
     m.applyServerAnimState(state);
   }
   for (let i = 0; i < Math.round(seconds / DT); i++) {
+    clock += DT * 1000;
     m.z += speed * DT;
     m.t += DT;
     m.animate(DT, 9);

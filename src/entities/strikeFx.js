@@ -117,7 +117,6 @@ function strikersOf(m) {
   for (const a of listOf(p.arms)) {
     if (a.c) add(a.c, 'blade');
     else if (a.hand && m.type !== 'trex' && m.type !== 'raptor' && m.type !== 'sickleraptor') add(a.hand, 'claw');
-    else if (a.g && m.type === 'strawling') add(a.g, 'claw');
   }
   for (const l of listOf(p.legs)) {
     if (l.paw && l.front && quad) add(l.paw, 'claw');

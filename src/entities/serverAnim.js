@@ -67,6 +67,8 @@ const STROKES = {
   thornling: [['bitewind', 'bite', 0], ['bitewind', 'bite', 0], ['bitewind', 'bite', 0]],
   // The Stormfledgling pecks, rears and rakes, beats up a gust, or lets go of what is crackling in it.
   stormfledgling: Array(4).fill(['peckwind', 'peck', 0]),
+  // The Strawling scissors, whirls, flops over, or dashes a burning handful of itself.
+  strawling: Array(4).fill(['slashwind', 'slash', 0]),
   tiger: [['swipewind', 'swipe1', 0.08], ['windup', 'leap', 0.32], ['swipewind', 'swipe3', 0.36]],
   raptor: [['bitewind', 'bite', 0.09], ['windup', 'leap', 0.26]],
   // The Bogling bites, shoots out its tongue, throws itself down on its belly, or spits.

@@ -5,9 +5,9 @@ import { Rig, makeKind, instantiate } from './beastKit.js';
 import { GRIM as C } from '../data/grimthresh.js';
 
 /**
- * Grimthresh, the Wicker Harvester, and the Strawlings that wait in his cellars. Both are sculpted with the beast
- * kit: one voxel body cut at its joints. +z is forward, +y is up, x > 0 is the creature's left. Design unit = one
- * voxel of S; the game scales the whole model up (GRIMTHRESH_SCALE, STRAWLING_SCALE).
+ * Grimthresh, the Wicker Harvester, sculpted with the beast kit: one voxel body cut at its joints. +z is forward, +y is
+ * up, x > 0 is the creature's left. Design unit = one voxel of S; the game scales the whole model up (GRIMTHRESH_SCALE).
+ * (The Strawlings that wait in his cellars: src/entities/strawlingForm.js.)
  *
  * Grimthresh stands three storeys tall: legs of bound straw on splayed straw feet, hips of woven wicker, and a
  * ribcage that is a hollow wicker cage with a fire roaring inside it, seen through the open front of a farmer's long
@@ -19,7 +19,6 @@ import { GRIM as C } from '../data/grimthresh.js';
 const S = 0.05;
 /** How much bigger than their models they are drawn. */
 export const GRIMTHRESH_SCALE = 1.8;
-export const STRAWLING_SCALE = 0.95;
 
 const h = (x, y, z, s = 0) => hash3(Math.floor(x), Math.floor(y), Math.floor(z), s);
 const frac = (v) => v - Math.floor(v);
@@ -37,6 +36,7 @@ const TWINE_R = [0x4a3820, C.twineLo, C.twine, C.twineHi];
 const COAT_R = [0x10141b, 0x181f29, 0x232c38, 0x303d4a, 0x40515e, 0x566a78];
 const LINING_R = [0x2e100c, 0x4a1a14, 0x66261a];
 const PATCH_R = [0x5e2a1c, C.patch, C.patchHi, 0xb86a44];
+const COAT_RED = [0x3e1610, 0x5a2218, 0x7a3222, 0x96462e, 0xb25e3e];
 const MUSTARD_R = [0x7a5a14, 0xa8801e, 0xc8a030];
 const GREEN_R = [0x2a3626, C.patchGreen, 0x566a48];
 const HAT_R = [0x120c08, 0x20160e, 0x32241a, 0x483626, 0x5e4832];
@@ -924,201 +924,4 @@ export function buildBale() {
   }
   crowMat ||= toonMaterial({ vertexColors: true });
   return instantiate(baleKind, crowMat).root;
-}
-
-// ------------------------------------------------------------------------------------------------ Strawling
-
-const SLEGS = [
-  { id: 'L', s: 1 },
-  { id: 'R', s: -1 },
-];
-/** How many voxels the Strawling's head is carved in per design unit: the face is small, so it is cut finer than the body. */
-const SK = 1.25;
-const COAT_RED = [0x3e1610, 0x5a2218, 0x7a3222, 0x96462e, 0xb25e3e];
-const SHEAD = { c: [0, 27, 0.6], r: [5.3, 5.2, 4.9] };
-/** The front of the Strawling's sack head at (x, y). */
-const faceZ = (x, y) => SHEAD.c[2] + SHEAD.r[2] * Math.sqrt(Math.max(0, 1 - (x / SHEAD.r[0]) ** 2 - ((y - SHEAD.c[1]) / SHEAD.r[1]) ** 2));
-
-/**
- * A Strawling: a child-sized scarecrow of straw and sackcloth. Its head is a stuffed sack tied off at the neck, with
- * two mismatched bone buttons for eyes (an ember behind each), a patch over the brow and a grin sewn shut in black
- * twine; it wears a crooked scrap of a hat and a ragged barn-red coat over a sackcloth belly, straw bursting from
- * the collar, the cuffs and the knees, and has a sickle for each hand.
- */
-function sculptStrawling() {
-  const RB = new Rig(-15, -1, -11, 15, 26, 13, 1);
-  const RH = new Rig(-10, 20, -9, 10, 41, 10, SK);
-  let R = RB;
-  const sack = (x, y, z, lvl = 3.4) => ramp(SACK_R, lvl + (h(x / 3, y / 3, z / 3, 601) - 0.5) * 1.2);
-  const red = (x, y, z, fold = 0, lvl = 2) => ramp(COAT_RED, lvl + fold * 1.2 + (h(x / 3, y / 4, z / 3, 611) - 0.5) * 0.9);
-  R.own('body');
-  // A stake up through the middle, showing below the coat and behind the neck.
-  R.cap([0, 2, -1.8], [0, 24, -2.6], 0.9, 0.9, (x, y, z) => wood(x, y, z));
-  // The belly: a sack stuffed fat with straw, a seam of cross-stitches down it and a twine belt.
-  R.ell([0, 16, 0], [5.2, 6.6, 4.2], (x, y, z) => sack(x, y, z, 3 + (y - 16) * 0.18));
-  for (let y = 11.5; y < 20; y += 0.25) R.stamp([Math.sin(y * 3.2) * 0.45, y, 4], [0.34, 0.2, 2.4], C.stitch);
-  for (let y = 12; y < 20; y += 1.6) R.stamp([0, y, 4], [1, 0.3, 2.4], C.stitch);
-  // A patch sewn on the belly, stitched round in pale twine.
-  for (let y = 13; y <= 16.4; y += 0.33) for (let x = 1.6; x <= 4; x += 0.33) R.stamp([x, y, 3.4], [0.3, 0.3, 2.6], x < 1.9 || x > 3.7 || y < 13.3 || y > 16.1 ? (Math.floor((x + y) * 3) & 1 ? C.twineHi : C.stitch) : MUSTARD_R[1 + (Math.floor(x + y) & 1)]);
-  // The coat: barn red gone ragged, open down the front, a turned-up collar, its skirt in tatters round the knees.
-  R.ell([0, 16.6, -0.2], [6.3, 7, 5.2], (x, y, z, t, u) => {
-    if (u < 0.8) return null;
-    if (z > 1 && Math.abs(x) < 2.6 + (18 - y) * 0.12) return null;
-    if (y > 22.4) return null;
-    const a = Math.atan2(x, z);
-    const fold = Math.sin(a * 7 + y * 0.3);
-    if (z > 1 && Math.abs(x) < 3.5 + (18 - y) * 0.12) return COAT_RED[4];
-    return red(x, y, z, fold, 2 + (y > 20 ? 0.8 : 0));
-  });
-  for (let k = 0; k < 13; k++) {
-    const a = (k / 13) * Math.PI * 2 + 0.2;
-    if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a)) - Math.PI / 2) < 0.42) continue;
-    const len = 3 + h(k, 1, 1, 604) * 4;
-    const p0 = [Math.cos(a) * 5.6, 12, Math.sin(a) * 4.6 - 0.2];
-    const p1 = [Math.cos(a) * 7, 12 - len, Math.sin(a) * 5.8 - 0.2];
-    const tone = (k * 7) % 3;
-    R.cap(p0, p1, 1.3, 0.7, (x, y, z, t) => (t > 0.86 ? CHAR_R[2] : COAT_RED[clampi(tone + (t < 0.3 ? 1 : 0), 0, 4)]), [1, 1, 1]);
-  }
-  R.cap([-5.4, 12.6, 0], [5.4, 12.6, 0], 0.75, 0.75, (x, y, z) => twine(x, y, z, 2.6), [1, 1, 6.2]);
-  for (let a = 0; a < 6.3; a += 0.04) R.ell([Math.sin(a) * 6.3, 12.6 + Math.sin(a * 2) * 0.3, Math.cos(a) * 5.2 - 0.2], 0.6, () => (Math.floor(a * 12) & 1 ? TWINE_R[3] : TWINE_R[1]));
-  R.ell([-1.6, 12.4, 5], 1, () => TWINE_R[3]);
-  R.cap([-1.6, 12, 5.1], [-2.4, 8.6, 5.6], 0.5, 0.45, (x, y, z, t) => (t > 0.8 ? C.strawPale : C.twine));
-  // A patch on the back of the coat.
-  for (let y = 15; y <= 19; y += 0.33) for (let x = -3.4; x <= 0.4; x += 0.33) R.stamp([x, y, -4.6], [0.3, 0.3, 1.6], x < -3.1 || x > 0.1 || y < 15.3 || y > 18.7 ? (Math.floor((x + y) * 3) & 1 ? C.twineHi : C.stitch) : COAT_R[3 + (Math.floor(x * 0.7 + y) & 1)]);
-  // Straw bursting out of the collar in a ruff, and out from under the coat.
-  for (let k = 0; k < 9; k++) {
-    const a = (k / 9) * Math.PI * 2;
-    const p0 = [Math.cos(a) * 3, 21.6, Math.sin(a) * 2.6];
-    const l = 2.6 + h(k, 3, 1, 612) * 2;
-    R.cap(p0, [Math.cos(a) * (3 + l), 22 + h(k, 4, 1, 612) * 1.6, Math.sin(a) * (2.6 + l * 0.9)], 0.9, 0.6, (x, y, z, t) => STRAW_R[clampi(2 + (k % 3) + (t > 0.6 ? 1 : 0), 0, 5)]);
-  }
-  tuft(R, [0, 10, 0.6], [0, -1, 0.3], 6, 4.4, 41, 0.7);
-  R = RH;
-  R.own('head');
-  // A stuffed sack for a head, lumpy, tied off at the neck with a gathered frill of sacking below the twine.
-  R.ell(SHEAD.c, SHEAD.r, (x, y, z) => sack(x, y, z, 3.4 + (y - 27) * 0.3));
-  R.ell([2.6, 29.4, -1], [3.2, 2.6, 3.4], (x, y, z) => sack(x, y, z, 4.4));
-  R.ell([-3, 25, 0.4], [2.6, 2.4, 3.6], (x, y, z) => sack(x, y, z, 2.8));
-  R.ell([0, 22.2, 0.5], [2.7, 1, 2.5], (x, y, z) => twine(x, y, z, Math.floor(Math.atan2(z, x) * 5) & 1 ? 2.8 : 1.4));
-  // The seam of the sack, sewn up over the crown and down the back.
-  for (let a = -0.3; a < 3.5; a += 0.03) R.stamp([0.3, 27 + Math.sin(a) * 5.2, 0.6 + Math.cos(a) * 4.9], [0.36, 0.5, 0.5], Math.floor(a * 9) & 1 ? C.stitch : SACK_R[1]);
-  // A slate patch over the brow, stitched round.
-  for (let y = 28.6; y <= 31; y += 0.33) for (let x = -4; x <= -0.6; x += 0.33) R.stamp([x, y, faceZ(x, y)], [0.3, 0.3, 1.2], x < -3.7 || x > -0.9 || y > 30.7 || y < 28.9 ? (Math.floor((x + y) * 3) & 1 ? C.twineHi : C.stitch) : COAT_R[3 + (Math.floor(x + y * 0.6) & 1)]);
-  // Two mismatched bone buttons for eyes, sewn on with a cross of black thread, an ember alight behind the holes.
-  for (const [ex, ey, er] of [[-2.2, 27.4, 1.55], [2.3, 27.1, 1.25]]) {
-    const ez = faceZ(ex, ey);
-    // The ember behind each button lights the sacking round it: a coal-red ring a hunter can see from across a floor.
-    R.ell([ex, ey, ez + 0.1], [er + 0.45, er + 0.45, 0.7], () => 0xc8340a, true);
-    R.ell([ex, ey, ez + 0.5], [er, er, 0.7], (x, y) => (Math.hypot(x - ex, y - ey) > er - 0.5 ? C.buttonLo : y > ey + 0.3 ? 0xfaf2de : C.button));
-    for (const [hx, hy] of [[-0.42, 0], [0.42, 0]]) R.ell([ex + hx, ey + hy, ez + 0.9], [0.42, 0.42, 0.7], () => C.flameHi, true);
-    R.ell([ex - er * 0.45, ey + er * 0.5, ez + 1], [0.34, 0.34, 0.5], () => 0xffffff);
-  }
-  // The grin: sewn shut in black twine from cheek to cheek, a stitch across it every other voxel, turned up at the
-  // ends. Painted voxel by voxel on the front of the sack so the stitches stay one voxel wide.
-  const front = (x, y, col) => {
-    const gx = Math.floor(x * SK);
-    const gy = Math.floor(y * SK);
-    for (let gz = Math.ceil(10 * SK); gz >= 0; gz--)
-      if (R.has(gx, gy, gz)) {
-        R.tintG(gx, gy, gz, col);
-        return;
-      }
-  };
-  for (let i = -4; i <= 3; i++) {
-    const x = (i + 0.5) / SK;
-    const y = 24 + (x / 3) ** 2 * 1.6;
-    front(x, y, C.stitch);
-    if (i & 1) front(x, y + 1 / SK, SACK_R[1]);
-    else front(x, y - 1 / SK, SACK_R[5]);
-  }
-  // A stub of a nose: a knot of twine.
-  R.ell([0.2, 25.8, faceZ(0.2, 25.8) + 0.2], [0.6, 0.6, 0.6], () => TWINE_R[3]);
-  // Straw poking out at the ears and the neck.
-  tuft(R, [4.4, 26, -0.6], [1, 0.3, -0.2], 6, 3.6, 42, 0.55);
-  tuft(R, [-4.4, 25.5, -0.6], [-1, 0.2, -0.2], 6, 3.6, 43, 0.55);
-  // A scrap of a hat, pushed back on the sack: the torn brim turned up at the front so the face shows from above,
-  // its hem stitched in pale twine and a mustard patch sewn on it; a crooked crown with a red band and a crow feather.
-  for (let a = 0; a < Math.PI * 2; a += 0.03) {
-    const f = Math.max(0, Math.cos(a));
-    const edge = 7 - f * f * 1.2 - h(Math.floor(a * 3.2), 1, 1, 606) * 2.2 * (1 - f * 0.5);
-    const hem = (Math.floor(a * 9) & 1) === 0;
-    const patch = a > 1.9 && a < 2.8;
-    for (let r = 0; r <= edge; r += 0.4) {
-      const y = 31.2 - (r / 7) ** 2 * (1.6 * Math.sin(a) ** 2 + 1.4 * Math.max(0, -Math.cos(a)) - 1.5 * f) + r * Math.cos(a) * 0.16 + f * f * Math.max(0, (r - 3) / 4) ** 2 * 1.7;
-      R.ell([Math.sin(a) * r, y, 0.2 + Math.cos(a) * r], [0.5, 0.42, 0.5], () => {
-        if (r > edge - 0.9) return HAT_R[4];
-        if (hem && r > edge - 2.1 && r <= edge - 1.3) return C.twineHi;
-        if (patch && r > 3.6 && r < edge - 1.6) return a < 2 || a > 2.7 || r < 4.1 ? C.stitch : MUSTARD_R[1 + (Math.floor(r * 1.4) & 1)];
-        return ramp(HAT_R, 2 + (Math.floor(r / 1.6) & 1) + (h(Math.floor(a * 3), Math.floor(r / 1.6), 2, 607) > 0.6 ? 1 : 0));
-      });
-    }
-  }
-  for (let y = 0; y <= 8; y += 0.3) {
-    const t = y / 8;
-    const rr = lerp(3.9, 1.2, t ** 0.9);
-    R.ell([Math.sin(t * 2) * 1.6 * t, 31.4 + y - t ** 3 * 1.6, 0.2 - t * t * 4.4], [rr, 0.5, rr], (x, yy, z) => (y > 0.8 && y < 2.6 ? (y > 2.1 ? COAT_RED[4] : COAT_RED[2 + (Math.floor(Math.atan2(x, z) * 4) & 1)]) : ramp(HAT_R, 2.4 + Math.sin(Math.atan2(x, z) * 4 + y * 0.6) * 1.1 + (t > 0.85 ? 1 : 0))));
-  }
-  R.cap([-3.4, 32.4, 0.8], [-5.6, 38.6, -1.2], 0.9, 0.35, (x, y, z, t) => (t < 0.14 ? 0xd8d0c0 : t > 0.75 ? C.crowSheen : Math.floor(t * 9) & 1 ? C.crow : C.crowHi), [0.5, 1, 1]);
-  R = RB;
-  // Arms: straw in ragged red sleeves, bound at the wrist, ending in a sickle each.
-  for (const s of [-1, 1]) {
-    R.own(s > 0 ? 'AL' : 'AR');
-    const sh = [s * 4.6, 19.5, 0];
-    const wr = [s * 9.4, 12.6, 2.2];
-    R.cap(sh, wr, 1.5, 1.25, (x, y, z, t) => (frac(t * 4) < 0.16 ? twine(x, y, z) : strawC(x, z, y, 2.8, 8)));
-    R.cap(sh, lerp3(sh, wr, 0.66), 2.5, 2.1, (x, y, z, t, u) => {
-      if (u < 0.55) return null;
-      const strip = Math.floor(Math.atan2(z, y - 16) * 2.6);
-      if (t > 0.72 + h(strip, s, 1, 613) * 0.28) return null;
-      return red(x, y, z, Math.sin(t * 13), 2.2 + (t < 0.2 ? 0.8 : 0) - (t > 0.85 ? 1.2 : 0));
-    });
-    R.ell(sh, 2.8, (x, y, z, t, u) => (u < 0.6 ? null : red(x, y, z, 0, 3)));
-    R.ell(lerp3(sh, wr, 0.92), 1.7, (x, y, z) => twine(x, y, z, Math.floor(y * 1.6) & 1 ? 2.8 : 1.4));
-    tuft(R, lerp3(sh, wr, 0.7), [s * 0.5, -0.5, 0.5], 5, 3, 44 + s, 0.7);
-    sickle(R, [s * 9.4, 12.4, 2.8], [0, -0.3, 1], [s * 0.6, 0.6, 0], 0.72, 609 + s);
-  }
-  for (const L of SLEGS) {
-    const { s } = L;
-    R.own(`${L.id}leg`);
-    // Bundled straw legs: a sackcloth patch at the knee, twine ties, a splayed broom for a foot.
-    bound(R, [s * 2.3, 10.5, 0], [s * 2.9, 1.8, 0.6], 2.1, 1.7, 3, 11 + s, 2.6);
-    R.ell([s * 2.6, 6.4, 1.2], [1.6, 1.7, 1.3], (x, y, z, t, u) => (u > 0.72 ? ((Math.floor((x + y) * 2.4) & 1) ? C.stitch : C.twineHi) : sack(x, y, z, 2.6)));
-    R.ell([s * 2.9, 1.9, 0.6], [2, 1.2, 2], (x, y, z) => twine(x, y, z, 2.4));
-    for (let k = 0; k < 5; k++) {
-      const a = -1 + k * 0.5;
-      R.cap([s * 2.9, 1.6, 0.6], [s * 2.9 + Math.sin(a) * 3.2, 0.45, 0.6 + Math.cos(a) * 3.8], 0.85, 0.45, (x, y, z, t) => STRAW_R[clampi(2 + (k % 3) + (t > 0.7 ? 1 : 0), 0, 5)]);
-    }
-    for (let k = 0; k < 2; k++) R.cap([s * 2.9, 1.6, 0.6], [s * 2.9 + (k - 0.5) * 2, 0.45, -1.8], 0.8, 0.5, STRAW_R[1 + k]);
-  }
-  return { body: RB, head: RH };
-}
-
-const STRAWLING_SPEC = [
-  { id: 'body', parent: null, pivot: [0, 11, 0] },
-  { id: 'head', parent: 'body', pivot: [0, 22, 0] },
-  { id: 'AL', parent: 'body', pivot: [4.6, 19.5, 0] },
-  { id: 'AR', parent: 'body', pivot: [-4.6, 19.5, 0] },
-  { id: 'Lleg', parent: 'body', pivot: [2, 10.5, 0] },
-  { id: 'Rleg', parent: 'body', pivot: [-2, 10.5, 0] },
-];
-
-let strawKind = null;
-let strawHeadKind = null;
-export function buildStrawling() {
-  if (!strawKind) {
-    const rigs = sculptStrawling();
-    strawKind = makeKind(rigs.body, STRAWLING_SPEC, S, { greedy: true });
-    strawHeadKind = makeKind(rigs.head, [{ ...STRAWLING_SPEC[1], parent: null }], S, { greedy: true });
-  }
-  const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
-  const { root, groups: g } = instantiate(strawKind, mat);
-  // The head is cut from its own, finer block: its meshes hang on the body's head joint.
-  for (const mesh of [...instantiate(strawHeadKind, mat).groups.head.children]) g.head.add(mesh);
-  const parts = {
-    body: g.body,
-    head: g.head,
-    arms: [{ g: g.AL, side: 1 }, { g: g.AR, side: -1 }],
-    legs: SLEGS.map((L) => ({ g: g[`${L.id}leg`], side: L.s })),
-  };
-  return { root, mat, parts, tris: strawKind.tris + strawHeadKind.tris };
 }
