@@ -4,9 +4,10 @@ import { KING_AT, blackRockForm } from './blackRockForm.js';
 import { DWARF_U } from './dwarfForm.js';
 import { buildDwarf, hangings } from './dwarfRig.js';
 import { clock, lit } from './elfRig.js';
-import { holdOn, placeOf, strokePose } from './fighterMoves.js';
+import { holdOn, strokePose } from './fighterMoves.js';
 import { stance, swing } from './man.js';
 import { monsterEvents } from './monsterDice.js';
+import { carryBlock, heave, mix, strides } from './tornBlock.js';
 
 /**
  * How Black Rock goes about it (his body is src/entities/blackRockForm.js, what each attack does src/entities/blackRockAI.js).
@@ -15,7 +16,7 @@ import { monsterEvents } from './monsterDice.js';
  * fire in the seams of him burns low while he stands, draws together before a blow, and from half his strength on does not
  * go down again.
  */
-const { sin, cos, max, min, PI } = Math;
+const { sin, max, min, PI } = Math;
 const U = DWARF_U;
 
 const CALM = stance({ lean: 0, twist: 0.1, turn: 0.06, crouch: 0.02, rx: -0.4, ry: 0, rz: 0.3, re: -1.5, rb: -2.2, ra: 0.2, lx: 0.4, ly: 0.51, lz: 0.65, le: -1.32, x0: -0.1, z0: 0.08, x1: 0.1, z1: -0.08, hx: 0.02 });
@@ -36,7 +37,7 @@ const cast = stance({ lean: 0.46, tip: 0.16, twist: 0.72, turn: 0.36, crouch: 0.
 /** His fist to his beard, down the length of it; and to the plate over his heart. */
 const stroke = (u) => sin(clamp((u - 0.2) / 0.6, 0, 1) * PI * 4);
 const knock = (u) => max(0, sin(clamp((u - 0.28) / 0.44, 0, 1) * PI * 6)) ** 2;
-const heave = (u) => ramp(0.2, 0.36, u) * (1 - ramp(0.4, 0.5, u));
+const hoist = (u) => ramp(0.2, 0.36, u) * (1 - ramp(0.4, 0.5, u));
 
 export const KING_KIND = {
   calm: CALM, up: UP,
@@ -45,7 +46,7 @@ export const KING_KIND = {
     // He draws his beard through his fist; strikes his breast twice, so that it rings; heaves the hammer higher and the rock in it wakes; and looks slowly from one end of his hall to the other.
     (C) => ({ ...BEARD, lx: BEARD.lx + 0.16 * stroke(C.into), le: BEARD.le + 0.2 * stroke(C.into), hx: 0.12, hy: -0.12, hz: -0.06 }),
     (C) => ({ ...HEART, le: HEART.le + 0.34 * (1 - knock(C.into)), lean: -0.06, hx: -0.14, twist: 0 }),
-    (C) => ({ crouch: 0.02 + 0.07 * heave(C.into), lean: 0.12 * heave(C.into), hz: 0.12, hy: -0.3, hx: -0.04, ry: CALM.ry - 0.05 * heave(C.into), re: CALM.re - 0.1 * heave(C.into) }),
+    (C) => ({ crouch: 0.02 + 0.07 * hoist(C.into), lean: 0.12 * hoist(C.into), hz: 0.12, hy: -0.3, hx: -0.04, ry: CALM.ry - 0.05 * hoist(C.into), re: CALM.re - 0.1 * hoist(C.into) }),
     (C) => ({ hy: 0.7 * sin((C.into - 0.5) * 5), hx: -0.12, twist: 0.1 - 0.16 * sin((C.into - 0.5) * 5) }),
   ],
   blows: {
@@ -90,20 +91,9 @@ const dipped = stance({ lean: 0, twist: 0.26, turn: 0.06, crouch: 0.04, x0: -0.1
 /** When, after the blow, he pulls the spike out of the floor. */
 const PULLS = 0.62;
 
-/** When, through the boulder's windup, the block is out of the floor, over his head, and gone from his hand. */
-export const TORN = 0.34;
-const UPHELD = 0.6;
-const THROWN = 0.72;
-const keys = [[0, null], [0.2, tear], [TORN, tear], [UPHELD, high], [0.68, high], [0.84, cast, true], [1, cast]];
 /** What a stroke with only a top and an end to it cannot say: the three parts of the throw, and how he runs. For `track` of poseMan. */
 export function kingTrack(stand, s, wind, blow) {
-  if (blow === 'boulder' && s < 0) {
-    const k = clamp(1 + s / wind, 0, 1);
-    const i = max(1, keys.findIndex(([at]) => at >= k));
-    const [a, from] = keys[i - 1], [b, to, fast] = keys[i];
-    const u = clamp((k - a) / (b - a), 0, 1);
-    return mix(from || stand, to || stand, fast ? u * u : smooth(u));
-  }
+  if (blow === 'boulder' && s < 0) return heave(stand, [tear, high, cast], clamp(1 + s / wind, 0, 1));
   if (blow === 'fissures') {
     const [over, end] = KING_KIND.blows.fissures;
     if (s < -0.4 * wind) return along([stand, turned, dipped, over], (s + wind) / (0.6 * wind));
@@ -111,32 +101,21 @@ export function kingTrack(stand, s, wind, blow) {
   }
   if (blow === 'rush' && s > -0.06 && s < 0.56) {
     const T = strokePose(stand, KING_KIND.blows.rush, s, wind);
-    const on = ramp(-0.06, 0.02, s) * (1 - ramp(0.46, 0.56, s));
-    // At that speed no foot of his is on the floor long enough to be left there: his legs go as they go.
-    const a = STRIDES * s;
-    for (const [q, way] of [[0, 1], [1, -1]]) {
-      T[`z${q}`] = lerp(T[`z${q}`], 0.02 + 0.42 * way * cos(a), on);
-      T[`u${q}`] = 0.26 * max(0, -way * sin(a)) * on;
-    }
-    return T;
+    return strides(T, s, ramp(-0.06, 0.02, s) * (1 - ramp(0.46, 0.56, s)));
   }
   return null;
 }
-/** How fast his legs go round as he charges, in radians a second. */
-const STRIDES = 21;
 /** From stance to stance, evenly, at rest only at the ends of it. */
 const along = (list, u) => {
   const at = smooth(clamp(u, 0, 1)) * (list.length - 1);
   const i = min(list.length - 2, Math.floor(at));
   return mix(list[i], list[i + 1], at - i);
 };
-const mix = (a, b, k) => { const o = {}; for (const q in a) o[q] = lerp(a[q], b[q], k); return o; };
 
 const bodyOf = (m) => (m.king ||= { hot: 0.75, rage: 0, at: new THREE.Vector3() });
 const raging = (m) => m.enraged || m.hp < m.maxHp / 2;
 const habitOf = (m, n) => (m.fighting?.one === KING_KIND.habits[n] ? min(1, m.fighting.habit || 0) : 0);
 const FIRE = [0xffc46a, 0xff7a22, 0xc8420e];
-const _m = new THREE.Matrix4();
 const _v = new THREE.Vector3();
 
 function each(m, dt, C, s, wind, blow) {
@@ -146,7 +125,7 @@ function each(m, dt, C, s, wind, blow) {
   const calm = /^(idle|wander|stand)$/.test(m.state || 'idle');
   const gathered = s == null ? 0 : s < 0 ? ramp(-wind, -0.05, s) : 1 - ramp(0.1, 0.7, s);
   B.rage += ((raging(m) ? 1 : 0) - B.rage) * soon(dt, 1.4);
-  const to = (calm ? 0.72 : 0.86) + 0.34 * B.rage + 0.8 * gathered + 0.5 * habitOf(m, 2) * heave(C.into - 0.06);
+  const to = (calm ? 0.72 : 0.86) + 0.34 * B.rage + 0.8 * gathered + 0.5 * habitOf(m, 2) * hoist(C.into - 0.06);
   B.hot += (to - B.hot) * soon(dt, gathered ? 12 : 4);
   // It draws like a forge: in, and out, and faster when he is hurt.
   lit(m.model, B.hot * (1 + (0.06 + 0.1 * B.rage) * sin(t * lerp(1.7, 5.2, B.rage))));
@@ -158,34 +137,8 @@ function each(m, dt, C, s, wind, blow) {
   for (const L of m.model.walk.legs) L.held = rush;
   const round = s != null && blow === 'sweep' ? ramp(-0.12, 0.08, s) * (1 - ramp(0.2, 0.6, s)) : 0;
   swing(m, 'cape', p.cape, dt, { x: min(0.9 - lean, 0.03 - lean * 0.85 + max(0, fb) * 0.7 + 0.6 * rush + 0.3 * round), z: lr * 0.4 - 0.3 * round, stiff: 30, damp: 6 });
-  block(m, s, wind, blow);
+  carryBlock(m, s != null && s < 0 && blow === 'boulder' ? clamp(1 + s / wind, 0, 1) : null, B, { r: KING_AT.block * U, palm: 2.4 * U });
   work(m, C, s, wind, blow);
-}
-
-/** The block he throws: out of the floor under his left hand, over his head on the palm of it, and down the hall to where the mark lies. */
-function block(m, s, wind, blow) {
-  const { parts: p, root } = m.model;
-  const b = p.boulder;
-  const k = s != null && s < 0 && blow === 'boulder' ? clamp(1 + s / wind, 0, 1) : 1;
-  b.visible = k > 0.16 && k < 1;
-  if (!b.visible) return;
-  const B = bodyOf(m);
-  const size = 1.7 * lerp(0.5, 1, ramp(0.16, TORN, k));
-  const r = KING_AT.block * U * size;
-  if (k < THROWN) {
-    // His hand is on top of it until it is off the floor, and under it when it is over him.
-    _v.set(0, -2.4 * U, 0).applyMatrix4(placeOf(p.handL, root, _m));
-    const over = ramp(TORN, UPHELD - 0.04, k);
-    B.at.set(_v.x - 0.35 * r * sin(over * PI), max(lerp(-0.9 * r, 0.8 * r, ramp(0.16, TORN, k)) * (1 - over), _v.y + r * lerp(-0.8, 0.8, over)), _v.z + r * lerp(0.35, 0, over));
-    b.position.copy(B.at);
-  } else {
-    const u = (k - THROWN) / (1 - THROWN);
-    const out = m.throwTo ?? 6.5;
-    b.position.set(lerp(B.at.x, 0, u), lerp(B.at.y, 0.3, u) + sin(u * PI) * 0.9, lerp(B.at.z, out, u));
-  }
-  b.scale.setScalar(size);
-  const roll = k < TORN ? 0 : k < THROWN ? 0.7 * ramp(TORN, UPHELD, k) : 0.7 + (k - THROWN) * 22;
-  b.rotation.set(roll, 0.6 * roll, 0.2);
 }
 
 /** Sparks off him: from his breast as he strikes it, and out of the hammer as it gathers. */
