@@ -21,13 +21,14 @@ import { buildArbalest } from './arbalest.js';
 import { buildSlagmaster } from './slagmaster.js';
 import { buildCyclopsBrute } from './cyclopsBrute.js';
 import { buildCyclopsHurler } from './cyclopsHurler.js';
+import { buildHerdmaster } from './herdmaster.js';
 import { buildIronbreaker } from './ironbreaker.js';
 import { HURLED_ROCK, OGRE } from '../data/cyclopsKing.js';
 import { EMBER_BOLT, MAGMA } from '../data/magmaLord.js';
 import { HELL, HELL_BOLT } from '../data/pitTyrant.js';
 import { SUN, TOMB_BOLT } from '../data/greatSphinx.js';
 import { BLOOD, BLOOD_BOLT, BRASS, GRAND_MOBS, STAR_BOLT } from '../data/grandBosses.js';
-import { buildBrassSentinel, buildCastleHalberd, buildChainWarden, buildCinderThrall, buildEmbalmer, buildEmberCaster, buildFlamecaller, buildFurnaceWarden, buildHellcaller, buildHerdmaster, buildPaleFootman, buildRavager, buildRedHandmaid, buildSpringwinder, buildStarReader, buildStoneSeer, buildSunVizier, buildTombJackal } from './giantModel.js';
+import { buildBrassSentinel, buildCastleHalberd, buildChainWarden, buildCinderThrall, buildEmbalmer, buildEmberCaster, buildFlamecaller, buildFurnaceWarden, buildHellcaller, buildPaleFootman, buildRavager, buildRedHandmaid, buildSpringwinder, buildStarReader, buildStoneSeer, buildSunVizier, buildTombJackal } from './giantModel.js';
 import { BROOD, COURT, COURT_BOLT, GREAT_CASTERS, GREAT_MOBS } from '../data/greatMobs.js';
 import { BROOD_RIGS } from './broodModel.js';
 import { COURT_RIGS } from './courtModel.js';
@@ -58,7 +59,7 @@ import { scatter, shock, spray } from './impactFx.js';
  * the First Mate, and the Sunless Hexer as a gunner whose shot is a bolt of shadow thrown from the left hand.
  *
  * The giants of the Titan's Fold and the cinderkin of the Emberdeep fight on it too (src/entities/giantModel.js):
- * the One-Eyed Brute and the Cinder Thrall as corsairs, Brakk the Herdmaster and Skorr the Furnace Warden as the
+ * the One-Eyed Brute and the Cinder Thrall as corsairs, Brakk the Herdmaster (src/entities/herdmaster.js) and Skorr the Furnace Warden as the
  * First Mate, and the One-Eyed Hurler (a body of his own, src/entities/cyclopsHurler.js), Mogra the Stone-Seer, the Ember Caster and Ashara the Flamecaller as gunners
  * whose shot is a boulder or a bolt of fire thrown from the hand. So do the demons of Hellmaw and the dead guard of
  * the Tomb of Riddles: the Ravager and the Tomb Jackal as corsairs, Krazhul the Chain-Warden as the First Mate, and the

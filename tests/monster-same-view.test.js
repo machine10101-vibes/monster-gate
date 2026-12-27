@@ -9,7 +9,7 @@ import { screen } from './support/monsterScreen.js';
  */
 const TYPES = ['chicken', 'slime', 'voidslime', 'boar', 'wraith', 'budgedragon', 'lavabudgedragon', 'orcscout', 'orcwarrior', 'orcwarlock', 'pirate',
   'cursedpirate', 'cow', 'tiger', 'raptor', 'sickleraptor', 'trex', 'timberwolf', 'giantsnowwolf', 'gloamhound', 'shellscuttler', 'bellwarden', 'thornling', 'velthra', 'stormfledgling', 'skyrend', 'bogling', 'quagmaw', 'strawling', 'grimthresh', 'grizzly', 'scorpion', 'oasiscroc', 'sandworm', 'snowyeti', 'demonknight', 'holyknight', 'holythroneguard', 'holylightbearer', 'dawnmarshal', 'demonthroneguard', 'demonhellcaster', 'hellmarshal', 'holyjuggernaut', 'shadowking', 'tuskbeetle', 'varkarn', 'morrowgaunt', 'keepwarden', 'lesserdemon', 'darkelfscout', 'darkelfrogue', 'darkelfmage', 'darkdwarfwarrior', 'darkdwarfcannoneer', 'darkdwarfhunter', 'greaterdemon', 'yetiking',
-  'darksycledragon', 'volcanum', 'giantbudgedragon', 'grandiose', 'sobekar', 'corsair', 'gunner', 'drownedpirate', 'firstmate', 'pirateking', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkprince', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'blackrockking', 'cyclopsbrute', 'cyclopshurler'];
+  'darksycledragon', 'volcanum', 'giantbudgedragon', 'grandiose', 'sobekar', 'corsair', 'gunner', 'drownedpirate', 'firstmate', 'pirateking', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkprince', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'blackrockking', 'cyclopsbrute', 'cyclopshurler', 'herdmaster'];
 const DT = 1 / 30;
 const places = (m) => {
   const out = [];

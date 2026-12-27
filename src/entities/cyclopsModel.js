@@ -1,7 +1,7 @@
 import { hash3 } from '../engine/voxel.js';
 import { GLOW } from './piratePaint.js';
 import { both, carveForm, clamp01, ell, hoop, path, shine, slab, toneAt, vnoise } from './giantForm.js';
-import { carveAt, graspForm, hang, hangSkirt, leather, ragged, rebody, shag, wool } from './giantBody.js';
+import { carveAt, graspForm, hang, hangSkirt, leather, ragged, rebody, shag } from './giantBody.js';
 
 /**
  * The one-eyed giants of the Titan's Fold, carved on the bodies of src/entities/giantBody.js. Lengths are in the
@@ -19,7 +19,6 @@ const PELT = [0x17100c, 0x281d15, 0x3d2d21, 0x574232, 0x755c46];
 const ROCK = [0x39322b, 0x51473d, 0x6a5e52, 0x857869, 0xa19584];
 const HIDE = [0x2a1b10, 0x432d1b, 0x5e4127, 0x7a5736, 0x977148];
 const FLEECE = [0x86775d, 0xb0a182, 0xd0c4a4, 0xe8dfc4, 0xf8f2e0];
-const HAIR = [0x0d0a08, 0x1b1512, 0x2c221c, 0x423329];
 const RUSSET = [0x3c1c0e, 0x5e2f16, 0x7e4420, 0xa05e30];
 const GREY = [0x5d574f, 0x817a70, 0xa59d91, 0xc7bfb2, 0xe2dccf];
 const ROBE = [0x26221f, 0x37322e, 0x4a443e, 0x605850, 0x786f65];
@@ -29,14 +28,12 @@ const EYE_HI = 0xfff2b0;
 const EYE_DEEP = 0xd8741a;
 
 const SKIN = {
-  herd: [0x552d1d, 0x75422b, 0x94583a, 0xae704b, 0xc48860, 0xd8a179],
   seer: [0x45443f, 0x5f5e59, 0x7a7872, 0x94918b, 0xaeaaa3, 0xc8c4bb],
   king: [0x492f1f, 0x66452e, 0x845d3d, 0x9f754e, 0xb78e64, 0xcda87d],
 };
 
 /** `K` is how finely each is carved: the larger it stands, the finer, so a voxel is about as big on all of them. */
 const BUILD = {
-  herd: { W: 13.4, D: 8.6, belly: 0.8, arm: 5.2, leg: 6.1, shoulderX: 18.2, legX: 7, neck: 5.2, K: 1.6 },
   seer: { W: 11.2, D: 7, belly: 0, arm: 4, leg: 5, shoulderX: 15.6, legX: 6, neck: 4.1, K: 1.6 },
   king: { W: 14.4, D: 9.4, belly: 1.1, arm: 5.8, leg: 6.8, shoulderX: 19.5, legX: 7.6, neck: 5.8, K: 1.75 },
 };
@@ -280,33 +277,6 @@ function paintClub(K, len, r, { iron = false, roots = false } = {}) {
   });
 }
 
-/** Brakk's crook: a whole young ash, its head bent round into a hook shod with iron, hung with the herd's bells. */
-function paintCrook(K) {
-  const L = 52;
-  const shapes = [
-    path('haft', [[0, -9, 0], [0.3, 14, 0.2], [-0.2, 34, 0], [0, L, 0], [0, L + 4.4, 2.2], [0, L + 6.4, 6], [0, L + 4.8, 9.9], [0, L + 0.6, 11.6], [0, L - 3.2, 10.6]], 1.55, 1.15),
-    path('iron', [[0, L + 1.4, 11.5], [0, L - 2.6, 11.3], [0, L - 5.8, 8.6]], 1.6, 0.4, { hard: true }),
-    ...[0, 1, 2].map((i) => ell('bell', [0, L - 6 - i * 0.8 - (i === 1 ? 1.4 : 0), 1.9 + i * 1.9], [1.1, 1.5, 1.1], { hard: true })),
-    path('cord', [[0, L - 1, 0.6], [0, L - 3.6, 2.4], [0, L - 3.4, 5.6], [0, L - 1.6, 9.8]], 0.36, 0.36, { hard: true }),
-  ];
-  return carveForm({
-    K, box: [-4, 4, -11, L + 9, -4, 15], shapes, shell: 0.6, blend: 0.8, core: WOOD[1], paint: (q) => {
-      const { x, y, z, d, tag } = q;
-      if (tag === 'bell') return d > 0 ? 0 : y < L - 7.4 - (z > 3 && z < 5 ? 1.4 : 0) ? COPPER[1] : toneAt(COPPER, 0.5 + q.ny * 0.35 + q.nz * 0.1);
-      if (tag === 'cord') return d > 0 ? 0 : HIDE[3];
-      if (tag === 'iron') return d > 0 ? 0 : toneAt(IRON, 0.45 + q.ny * 0.25 + q.nz * 0.2);
-      const a = Math.atan2(x, z);
-      if (y < -7) return d > 0.5 ? 0 : toneAt(IRON, 0.5);
-      if (y > -5.4 && y < 9) return d > 0.4 ? 0 : gripWrap(y, a);
-      for (const b of [30, 44]) if (Math.abs(y - b) < 1.3 && z < 3) return d > 0.6 ? 0 : Math.abs(y - b) < 0.5 ? BONE[3] : BONE[1];
-      if (d > 0) return 0;
-      // Notches cut in the haft: one for every ram he has lost.
-      if (y > 16 && y < 28 && q.nz > 0.4 && Math.abs((y % 2) - 1) < 0.35) return WOOD[0];
-      return toneAt(WOOD, 0.45 + vnoise(a * 2, y * 0.18, 0, 54) * 0.5 - q.crease * 0.2);
-    },
-  });
-}
-
 /** Mogra's staff: a splinter of standing stone held in the roots of a dead ash, cut with the eye. */
 function paintStoneStaff(K) {
   const L = 44;
@@ -455,10 +425,6 @@ const paintKilt = (ramp, seed, stitch = true) => (p) => {
   }
   return toneAt(ramp, 0.4 + (patch - 0.5) * 0.4 + p.fold * 0.16 + (p.hem < 1 ? 0.25 : 0) - p.t * 0.06);
 };
-const paintWool = (p) => {
-  const l = wool(p.x, p.h, p.z, (p.e - 0.4) * 2.4, 1.6);
-  return l < 0 ? 0 : toneAt(FLEECE, l + 0.06);
-};
 
 function dress(parts, piece, key, { head, headK = 0.25, worn, skinOpts = {}, ...body }) {
   const B = BUILD[key];
@@ -476,100 +442,6 @@ function dress(parts, piece, key, { head, headK = 0.25, worn, skinOpts = {}, ...
   });
   parts.eyes = parts.head;
   return B;
-}
-
-/** The horns of a ram, curled down past the jaw and forward again. */
-const ramHorns = () => both((k) => {
-  const pts = [];
-  for (let i = 0; i <= 14; i++) {
-    const s = i / 14;
-    const a = -0.6 + s * 5;
-    const r = 5.4 * (1 - s * 0.36);
-    pts.push([k * (7.4 + s * 4.4), 11.4 + Math.cos(a) * r, -1.6 - Math.sin(a) * r]);
-  }
-  return path('horn', pts, 2.7, 0.5, { hard: true });
-});
-
-export function herdmasterExtras(parts, piece) {
-  const B = dress(parts, piece, 'herd', {
-    skinOpts: { hair: 0.7, scars: [[-7, 14, -2, 11], [4, 21, 9, 17], [1, 9.6, 6, 11]] },
-    head: {
-      tusks: 4,
-      lid: 0.3,
-      box: [-15, 15, -9, 21, -11, 13],
-      shell: 1.9,
-      form: [
-        ...ramHorns(),
-        ell('ram', [0, 14.4, 4.4], [3, 2, 4.8], { rot: [0.42, 0, 0] }),
-        ell('ram', [0, 15, -1], [6.6, 3.6, 6.8]),
-        ...both((k) => ell('beard', [k * 5, -1, 3], [2.6, 3.6, 3.2])),
-        ell('beard', [0, -3, 4.8], [3.8, 4.4, 2.9]),
-      ],
-      wear: (q) => {
-        const { x, y, z, d, tag } = q;
-        if (tag === 'horn') {
-          if (d > 0) return -1;
-          const t = q.shape.along(x, y, z);
-          return ((t * 26) % 1) < 0.34 ? BONE[0] : toneAt(BONE, 0.4 + t * 0.35 + q.ny * 0.14);
-        }
-        if (tag === 'beard') {
-          const l = wool(x, y, z, d, 1.4);
-          return l < 0 ? -1 : toneAt(GREY, l);
-        }
-        if (tag === 'ram' || (tag === 'skull' && y > 12.4)) {
-          if (d > 0.5) return -1;
-          // The dead ram's sockets and the seam down its nose.
-          if (Math.hypot(Math.abs(x) - 2.6, y - 14.4, z - 5.4) < 1.15) return 0x1a120c;
-          if (Math.abs(x) < 0.36 && z > 3) return BONE[0];
-          return toneAt(BONE, 0.62 + q.ny * 0.2 - q.crease * 0.4 + (vnoise(x * 0.5, y * 0.5, z * 0.5, 35) - 0.5) * 0.3);
-        }
-        return 0;
-      },
-    },
-    worn: (part, k, q) => {
-      if (part === 'torso') {
-        const w = belt(q, 0.6, 5.8, 1.5, HIDE, COPPER);
-        if (w) return w;
-        // Two broad straps crossed over the chest and the back, studded with copper.
-        for (const m of [-1, 1]) {
-          const s = strap(q, (q.y - (17.6 + m * q.x * 0.62)) * 0.85, 1.45, q.x * 1.3 * m, 0.95, HIDE, COPPER);
-          if (s && q.y > 5.8 && q.y < 26) return s;
-        }
-      }
-      if (part === 'foreArm' && q.tag !== 'finger' && q.tag !== 'thumb') return belt(q, -10.4, -4.2, 1, HIDE);
-      if (part === 'shin') {
-        if (q.y > -18 && q.y < -4.6 && q.tag !== 'toe') {
-          if (Math.abs(q.y + 8.4) < 0.7 || Math.abs(q.y + 13.4) < 0.7) return q.d < 1.1 ? HIDE[2] : 0;
-          const l = wool(q.x, q.y, q.z, q.d, 1.7);
-          return l < 0 ? 0 : toneAt(FLEECE, l);
-        }
-      }
-      return 0;
-    },
-  });
-  parts.head.scale.setScalar(1.12);
-  hang(parts.body, piece, 'boss', () => paintShieldPlate(B.K, 3.5), 0, 17.4, B.D + 0.9);
-  for (const elbow of [parts.elbowL, parts.elbowR]) hang(elbow, piece, 'bracer', () => paintSpikeRing(B.K, B.arm * 0.86, 5, 3, HIDE, BONE), 0, -7.4, 0);
-  hangSkirt(parts, piece, 'fleece', {
-    len: 21, flare: 3, layers: [
-      { out: 0.4, thick: 1.8, hem: ragged(15, 11, 4, 98), folds: 7, deep: 0.5, paint: paintWool },
-      { out: -1, thick: 1.2, hem: ragged(21, 15, 4, 99), folds: 11, deep: 0.5, paint: paintKilt(HIDE, 100) },
-    ],
-  });
-  parts.cape = hang(parts.body, piece, 'mantle', () => paintMantle(B, 22, (q) => {
-    const l = wool(q.x, q.y, q.z, q.d, 1.9);
-    return l < 0 ? 0 : toneAt(FLEECE, l + 0.04);
-  }, [], 2, 1.3), 0, 25.5, 0);
-  // The horn he calls the flock with, slung at his hip.
-  hang(parts.body, piece, 'horn', () => carveForm({
-    K: B.K, box: [-4, 4, -9, 4, -5, 5], core: BONE[0], shapes: [path('horn', [[0, 2, -3], [0, -3, -2.6], [0, -5.6, 0.6], [0, -4.4, 3.8]], 0.8, 2.3)], paint: (q) => {
-      if (q.d > 0) return 0;
-      const t = q.shape.along(q.x, q.y, q.z);
-      return t < 0.1 || t > 0.9 || Math.abs(t - 0.55) < 0.05 ? toneAt(COPPER, 0.6 + q.ny * 0.3) : toneAt(BONE, 0.7 - t * 0.5 + q.ny * 0.2);
-    },
-  }), -(B.W * 0.92), 1.5, 2.4);
-  parts.sword.add(piece('crook', () => paintCrook(B.K)));
-  parts.staff = 22;
 }
 
 export function seerExtras(parts, piece) {

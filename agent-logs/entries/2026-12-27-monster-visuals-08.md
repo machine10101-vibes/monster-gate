@@ -65,6 +65,18 @@ after pictures sent to the owner. They go live once all ten are done.
 - Damage, timing and reach are as they were. New codex text (`src/data/catalog.js`). The old Hurler is out of `cyclopsModel.js` and `giantModel.js`.
 - Tests: `cyclops-model` 10 (4 new: both throws and the stone that flies, the next one out of the creel, the toss, hurt and death); he is in `monster-steps`, `monster-same-view` and the no-dice list of `den-monsters`.
 
+## 76. Brakk, the Herdmaster (`src/entities/herdmasterForm.js`, `herdmaster.js`, `plantedStaff.js`)
+
+- Body: 122468 triangles (budget 125000). Broader than his Brutes and half a head higher: a ram's skull for a helm with its horns curled past his jaw, its fleece down his back with the forelegs knotted through a copper ring on his breast, a grey beard in three plaits, banded tusks and a nose ring, spiked bracers,
+  a kilt of fleece over strips of hide, a herd bell at his right hip, and at his left a pouch with a live lamb in it, forelegs over the rim. The wool is curls, not noise. The crook is a whole ash with an iron hook, two bells and a notch for every ram he has lost.
+- Movement: he walks by the crook. It stands where he set it down while he goes past it, slides through his fist, and is swung forward with his left foot (`plantedStaff.js`, made to be used again). Two blows, both with two hands, the crook run out through his fists for reach: over his head and into the floor before him, or level from his right to his left;
+  and what the hook has hold of he hauls in, ploughing the floor.
+- Alone: he scratches the lamb behind the ears; leans on the crook with a hand on his hip; knocks it on the floor twice so that the bells ring; calls the herd, to one side and to the other. The lamb looks about, looks up at him, and ducks into the pouch when he fights.
+- Struck, he puts his fist over his eye. Dead, he goes down on his face; the lamb jumps out of the pouch, runs off, stops, comes back and lies down by his head.
+- Damage, timing and reach are as they were. New codex text. The old Brakk is out of `cyclopsModel.js` and `giantModel.js`.
+- A fighter who carries a weapon may now say how far the arm that holds it swings as he walks (`carry` in `fighterMoves.js`); all others are as they were.
+- Tests: `cyclops-model` 14 (4 new: the crook stays planted, both blows and the haul, the lamb alive and dead, hurt); he is in `monster-steps`, `monster-same-view` and the no-dice list of `den-monsters`.
+
 ## Failures and retries
 
 - 2026-12-27 06:24, 71, iteration 1, measured. In the fall his hip went 0.09 m into the floor, and his habits showed at the wrong times. Root causes: laid down as thin as a man; the habits' timing was written in seconds where the kit counts from 0 to 1, and a habit
@@ -101,6 +113,17 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-27 08:58, 75, iteration 4, his tests: "58164 triangles", "hurt, -0.39" (the lid), "0.987 m from it" (his hand from the eye). Root causes: the creel carved too finely; the eye was not told that he was struck; the pose solved for a guess at where the eye is. Retry: a coarser creel, the eye told, the hand aimed at the eye itself. Outcome: 8 of 10.
 - 2026-12-27, before 09:06, 75, iteration 5: "stands 3.83 m tall", "a stone on the floor: 0.232", then the creel "1.463 to 2.675". Root causes: the first and last were guesses in the test (his back is 1.4 m up as he lies); the stones rested on the corners of their boxes instead of on themselves. Retry: the stones measured by their own shape, the two limits set from him.
   Outcome: 10/10.
+- 2026-12-27 09:10, 76, iteration 1, first carving: "TypeError: s.d is not a function", then "ReferenceError: x is not defined". Root causes: `cut` takes the shape first and I gave it a name; a side left out of the plaits. Retry: both put right. Outcome: carved.
+- 2026-12-27 09:13, 76, iteration 2, first pictures. The wool looked like bricks, the horns stood out as balls and posts, thin scars read as dotted noise. Root causes: wool from a product of waves; horns rooted outside the skull and more than a whole turn long; lines thinner than two voxels. Retry: curls from scattered cells, horns rooted in the skull and
+  shorter, no scars. Outcome: it reads as fleece and horn at the distance of play.
+- 2026-12-27 09:16, 76, iteration 3, solving the blows. The overhead one came out as a slanting chop with his left hand 0.33 m off the crook. Root cause: the poses did not say that both hands are on it. Retry: said so, and searched again over the whole swing. Outcome: within 0.05 m, and straight before him.
+- 2026-12-27 09:22, 76, iteration 4, measured. The foot of the crook went 0.12 m into the floor as he stood and 0.32 m as he ran; the lamb, his head and his skirt 0.2 to 0.3 m as he fell. Root causes: the crook was set by the floor before his feet were, which lets the whole of him down a little; the length to its foot was short by the iron on it; the lamb was
+  squashed with the pouch under him. Retry: the crook knows how far he is let down, the length put right, only the pouch itself goes flat, his head thrown back as he lands. Outcome: the crook within 0.03 m of the floor; in the fall nothing deeper than 0.13 m, for a moment.
+- 2026-12-27 09:23, 76, iteration 5, measured: the planted crook slid 0.27 m at a walk and 0.69 m at a run. Root cause: it was pulled toward him while it stood. Retry: a longer way it may lean, a slower pull. Outcome: 0.18 and 0.23 m, while he goes over three times as far.
+- 2026-12-27 09:25 to 09:26, 76, iteration 6, his tests, 11 of 14. "-0.029 m" (the crook's foot at a run), "hauled in from 4.18 m to 4.16" (the sweep), "his fist came to 0.897 m of its head". Root causes: all three were guesses in the tests; the second measured from after the hook had gone round. Then "it lies on the floor: -0.081": the lamb lay too low. Retry:
+  limits set from him, measured from the moment of the blow, the lamb lies higher. Outcome: 13 of 14.
+- 2026-12-27 09:26, 76, taking the old Brakk out of `cyclopsModel.js` by script: `crownForm`, which the King wears, went with him. Seen in the script's own list before anything was run. Root cause: it did not count a name after three dots as a use. Retry: the file put back, the script mended. Outcome: only his own five pieces went.
+- 2026-12-27 09:32, 76, his tests: "it ran 4.87 m from his head and came back to 3.68". Root cause: he falls to one side or to the other, and the lamb came back to one place. Retry: it goes to where his head lies. Outcome: 14/14.
 
 ## Checks
 
@@ -110,6 +133,7 @@ after pictures sent to the owner. They go live once all ten are done.
 - 73, 2026-12-27 08:11: groups 209 (one failing, the hold above), 61/61, 104/104, 665/665 (every test that builds a monster or reads the catalogue, but those that draw one in a browser); after the last changes, 08:18: 219/219 and 127/127 (his own, every monster's walk, the Delve, the grips, the specials, the same view); `npm run build` passes; seen beside an orc, in the codex and the portrait, and in his throne room, standing, charging and tearing up the block, with no console errors but the two refused outside requests.
 - 74, 2026-12-27 08:38: groups 218 (one failing, above), 61/61, 105 (one failing, above), 665/665; after the retry: 6/6 (his own), his walk 3/3, 84/84 (den monsters and dens), 48/48 (grips, same view); `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Titan's Fold, idle and coming on, with no console errors but the two refused outside requests.
 - 75, 2026-12-27, before 09:06: groups 225 (one failing, a guess in his own test, above), 61/61, 106/106, 665/665; after the retry his own 10/10; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Titan's Fold, idle and winding up to throw, with no console errors but the two refused outside requests.
+- 76, 2026-12-27 09:32: groups 232 (one failing, the lamb, above), 61/61, 107/107, 665/665; after the retry his own 14/14, and 207/207 and 102/102 at 09:37 (every monster's walk, same view, den monsters, grips); `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Titan's Fold, idle and coming on, with no console errors but the two refused outside requests.
 
 ## Release
 

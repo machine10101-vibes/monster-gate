@@ -1005,7 +1005,7 @@ export const MONSTERS = [
   },
   {
     id: 'herdmaster', name: 'Brakk, the Herdmaster', level: 125, temper: 'Furious', style: 'Melee', habitat: "The Larder, the second cave of the Titan's Fold",
-    desc: 'The keeper of the King\'s herd, a head taller than his Brutes: a ram\'s skull for a helm, its horns curling past his jaw, a mantle of fleeces, and a herding crook cut from a whole ash and shod with a hook of iron. Brakk brings the crook over his head and down. The stone on the way out of the Larder stays shut while he or any of his cave stand.',
+    desc: 'The keeper of the King\'s herd, a head taller than his Brutes and as broad again: the skull of the greatest ram he ever had for a helm, its horns curling past his jaw, its fleece down his back with the forelegs knotted on his breast, a grey beard in three plaits, and a crook cut from a whole ash with an iron hook on it and two bells. He walks by it, setting it down at every other step. In the pouch at his hip is this spring\'s lamb, which ducks when he fights. Brakk lets the crook run out through his fists and brings the iron down over his head, or lays it out level and sweeps it round; and what the hook has hold of, he hauls in. The stone on the way out of the Larder stays shut while he or any of his cave stand.',
     lore: 'Brakk counts the herd every night by touch, as the King\'s herdsmen always have. The count has been short since the giants came under the mesa, and nobody in the Fold will say aloud where the rest went.',
   },
   {

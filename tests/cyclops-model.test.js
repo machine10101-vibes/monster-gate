@@ -81,6 +81,7 @@ const span = (track, from, to, k) => {
 const LOOKS = {
   cyclopsbrute: { tris: [55000, 72000], tall: [3.8, 4.4], wide: 1.8, own: ['skirts', 'jaw', 'eye', 'lid', 'capL', 'trophy', 'hand'] },
   cyclopshurler: { tris: [45000, 58000], tall: [3.4, 3.9], wide: 1.6, own: ['skirts', 'jaw', 'eye', 'lid', 'bag', 'tails', 'rock'] },
+  herdmaster: { tris: [100000, 125000], tall: [5.6, 6.2], wide: 2.4, own: ['skirts', 'jaw', 'eye', 'lid', 'capL', 'pelt', 'beard', 'bell', 'pouch', 'lamb', 'crook', 'bells'] },
 };
 const TYPES = Object.keys(LOOKS);
 
@@ -282,4 +283,116 @@ test('struck, the Hurler covers his eye; dead, he goes down on his face and his 
     const low = box(d.model.root).min.y;
     assert.ok(low > -0.1, `${low} m`);
   }
+});
+
+/** The foot and the hook of Brakk's crook. */
+const foot = (m) => m.model.staff.rig.localToWorld(V(0, -m.model.staff.butt, 0));
+const hook = (m) => m.model.parts.crook.localToWorld(V(0, 1.03, 0.36));
+
+test('Brakk walks by his crook: it stands where he set it down while he goes past it, and is set down again before him', () => {
+  for (const [speed, state] of [[1.2, 'wander'], [3.4, 'chase']]) {
+    const m = giant('herdmaster', state);
+    run(m, 2, { speed });
+    const stands = [];
+    let on = null;
+    run(m, 6, { speed, seen: () => {
+      const f = foot(m);
+      assert.ok(f.y - m.y > -0.05, `${f.y - m.y} m`);
+      if (f.y - m.y > 0.04) on = null;
+      else {
+        if (!on) stands.push((on = { from: f, slid: 0, past: 0, t: 0 }));
+        on.slid = Math.max(on.slid, Math.hypot(f.x - on.from.x, f.z - on.from.z));
+        on.past = m.z - on.z0 || 0;
+        on.z0 ??= m.z;
+        on.t += DT;
+      }
+      assert.ok(at(m.model.parts.handR).distanceTo(m.model.parts.hand.localToWorld(V())) < 0.05, 'his fist is round it');
+      assert.ok(V(0, 1, 0).transformDirection(m.model.parts.hand.matrixWorld).y > 0.9, 'and it stands upright');
+    } });
+    const whole = stands.slice(1, -1);
+    assert.ok(whole.length >= 2, `${stands.length} times in six seconds`);
+    for (const q of whole) assert.ok(q.slid < 0.3 && q.past > q.slid * 3.5, `at ${speed} m/s it slid ${q.slid} m while he went ${q.past} m`);
+  }
+  const m = giant('herdmaster');
+  run(m, 2);
+  const from = foot(m);
+  let most = 0;
+  run(m, 2, { seen: () => { most = Math.max(most, foot(m).distanceTo(from)); } });
+  assert.ok(most < 0.12, `standing, it moved ${most} m`);
+});
+
+test('he brings the hook over his head into the floor before him and hauls it in, or lays it out and sweeps it round', () => {
+  const type = 'herdmaster';
+  assert.equal(strokesOf(type), 2);
+  const seen = { burst: [] };
+  const fx = new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : (...a) => { if (k === 'burst') seen.burst.push(a); return { mesh: new THREE.Object3D() }; }) });
+  for (const kind of [0, 1]) {
+    const track = [];
+    let bite = 9;
+    blow(type, kind, (m, s) => {
+      track.push([s, hook(m)]);
+      const F = m.model.fighter;
+      const q = F.weapon.node.worldToLocal(at(F.handL));
+      if (s > -0.3 && s < 0.3) assert.ok(Math.hypot(q.x, q.z) * 3 < 0.2, `at ${s.toFixed(2)} his left hand is ${Math.hypot(q.x, q.z) * 3} m off it`);
+      if (s > 0 && s < 0.3) bite = Math.min(bite, new THREE.Box3().setFromObject(m.model.parts.crook, true).min.y - m.y);
+    }, { fx, then: 0.3 });
+    const reach = span(track, 0, 0.14, 'z')[1];
+    assert.ok(reach > 4.4, `it reaches ${reach} m before him`);
+    if (kind === 0) {
+      assert.ok(span(track, -0.3, -0.1, 'y')[1] > 6.4, `up over him: ${span(track, -0.3, -0.1, 'y')}`);
+      assert.ok(Math.abs(bite) < 0.12, `and into the floor: ${bite}`);
+      assert.ok(Math.abs(track.find(([s]) => s > 0.08)[1].x) < 1, 'straight before him');
+      assert.equal(seen.burst.length, 1);
+      const [x, y, z] = seen.burst[0];
+      assert.ok(y < 0.5 && z > 4 && Math.abs(x) < 1, `the floor jumps there: ${x} ${y} ${z}`);
+    } else {
+      assert.ok(span(track, -0.3, -0.1, 'x')[1] > 3.5 && span(track, 0, 0.2, 'x')[0] < -2.4, `from his right to his left: ${span(track, -0.3, 0.2, 'x')}`);
+      const y = span(track, -0.08, 0.12, 'y');
+      assert.ok(y[0] > 0.6 && y[1] < 2.9, `at a hunter's height: ${y}`);
+    }
+    const near = (s) => { const p = track.find(([t]) => t > s)[1]; return Math.hypot(p.x, p.z); };
+    assert.ok(near(0.44) < near(0.05) - 0.5, `hauled in from ${near(0.05)} m to ${near(0.44)}`);
+  }
+});
+
+test('the lamb looks out of his pouch and is scratched behind the ears, ducks when he fights, and gets out from under him', () => {
+  const m = giant('herdmaster');
+  const p = m.model.parts;
+  const high = () => p.pouch.worldToLocal(at(p.lambHead)).y / 0.042;
+  run(m, 1);
+  assert.ok(high() > 2, `its head is ${high()} over the rim`);
+  let near = 9;
+  run(m, 100, { seen: () => { near = Math.min(near, at(p.handL).distanceTo(at(p.lambHead))); } });
+  assert.ok(near < 0.95, `his fist came to ${near} m of its head`);
+  let low = 9;
+  blow('herdmaster', 0, (o, s) => { if (s > -0.1) low = Math.min(low, o.model.parts.pouch.worldToLocal(at(o.model.parts.lambHead)).y / 0.042); });
+  assert.ok(low < 0, `down in it: ${low}`);
+  for (const side of [1, -1]) {
+    const d = giant('herdmaster', 'chase');
+    run(d, 1);
+    Object.assign(d, { dead: true, deadT: 0, deadFlags: {}, deadSide: side, hvy: 0, loot: [1] });
+    const q = d.model.parts;
+    let far = 0;
+    run(d, 5.5, { seen: () => { far = Math.max(far, at(q.lamb).distanceTo(at(q.head))); } });
+    const box = new THREE.Box3().setFromObject(q.lamb, true);
+    assert.ok(box.min.y - d.y > -0.04 && box.min.y - d.y < 0.1, `it lies on the floor: ${box.min.y - d.y}`);
+    const his = new THREE.Box3().setFromObject(q.head, true);
+    const gap = box.min.clone().max(his.min).sub(box.max.clone().min(his.max));
+    assert.ok(Math.max(gap.x, gap.z) < 0.4, `it lies ${gap.x}, ${gap.z} m from his head`);
+    assert.ok(at(q.lamb).distanceTo(at(q.head)) < far - 0.6, `it ran ${far} m from him and came back to ${at(q.lamb).distanceTo(at(q.head))}`);
+    assert.ok(V(0, 1, 0).transformDirection(q.lamb.matrixWorld).y > 0.95, 'the right way up');
+    assert.ok(Math.abs(q.lamb.getWorldScale(V()).x - 1.35 * 3) < 0.01, 'and the size it was');
+    assert.ok(V(0, 0, 1).transformDirection(q.body.matrixWorld).y < -0.75, 'he is on his face');
+    const lowest = new THREE.Box3().setFromObject(d.model.root, true).min.y - d.y;
+    assert.ok(lowest > -0.12, `${lowest} m`);
+  }
+});
+
+test('struck, Brakk covers his eye', () => {
+  const m = giant('herdmaster', 'chase');
+  run(m, 1);
+  m.stateN++;
+  m.applyServerAnimState('stagger');
+  run(m, 0.4);
+  assert.ok(at(m.model.parts.handL).distanceTo(at(m.model.parts.eye)) < 1.05, `${at(m.model.parts.handL).distanceTo(at(m.model.parts.eye))} m from it`);
 });
