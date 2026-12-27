@@ -20,4 +20,8 @@
 - 2026-12-27, looking for the cause, iterations 1 to 3. First thought to be the claw, then the air hose that trails from the helmet; measured, neither goes below the floor. The third measurement, of the whole model, found the body coming down.
 
 ## Release
-- Not merged. `src/entities` only: the site needs it, World 1 does not.
+- 2026-12-27: asked for by the owner ("merge and publish the crab fix"). The full suite 4,470/4,470 and the build passed on the branch; on PR #970 `test-and-build` and `verify` passed at the first run. Squash-merged as `843b78d8` at 04:06 UTC.
+- Site: published at 04:07 UTC (Pages run 52054549982). The live `monsters` file holds the change.
+- The World 1 production verification passed on the merge commit (run 52054549993, 04:31 UTC).
+- World 1 was not deployed: only `src/entities` changed, which it does not run. No migration and no Supabase function.
+- Not checked: by eye in the game.
