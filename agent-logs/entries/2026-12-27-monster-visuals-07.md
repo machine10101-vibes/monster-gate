@@ -288,6 +288,9 @@ after pictures sent to the owner. They go live once all ten are done.
 - 70, 2026-12-27 06:12: four groups 308/308 (every monster's model test), 240/240, 73/73, 193/193 (every monster's walk); `court-delve-drops` and the catalog's tests 10/10; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the
   Blackrock Delve, standing and charging, with no console errors but two refused outside requests.
 
+- The ten, merged with main at `2807e4d5` (one conflict, in `tests/sheaf-art.test.js`, resolved; no markers left), 2026-12-27 06:16 to 06:36: full suite 4,690 tests, 4,690 pass, 0 fail; `npm run build` passes;
+  `node server/scripts/smoke.mjs` ends in "smoke ok".
+
 ## Release
 
 Not released yet.
