@@ -4,7 +4,7 @@ import { noise, vnoise } from '../data/denPlans.js';
 import { DARKSYCLE_DEN as V, darksycleFloorAt, darksycleWayDist, inDarksycleHall, planDarksycleDen } from '../data/darksycleDen.js';
 import { buildDarksycleLand, buildDuskWater } from './darksycleLand.js';
 import { NOISE_GLSL, lampField, propYard } from './denCraft.js';
-import { CAVE_MOUTH, CAVE_OUTSIDE } from './southford.js';
+import { DEN_CARDS } from './denCards.js';
 import { placeRuneGate } from './runeGate.js';
 import { archLine, stepAside } from './denSight.js';
 import { worldSeconds } from './worldClock.js';
@@ -64,7 +64,7 @@ const CLAWS = [[47.6, 146.4, 0.4], [40.6, 109.4, 1.2], [72.6, 91.8, 0.2], [54.4,
 /** Horn arches over the way: the segment of the path each stands across, how far along it, and how high it is built. */
 const ARCHES = [[1, 0.1, 1], [2, 0.55, 1], [7, 0.5, 1.05], [11, 0.6, 1], [15, 0.55, 1.22]];
 
-export function buildDarksycleDen(world) {
+export function buildDarksycleDen(world, group = new THREE.Group()) {
   const { open } = planDarksycleDen();
   const cellOpen = (x, z) => x >= 0 && z >= 0 && x < W && z < D && open[z * W + x] === 1;
   const columnAt = (x, z) => V.columns.some(([px, pz, pr]) => Math.hypot(x + 0.5 - px, z + 0.5 - pz) < pr);
@@ -79,7 +79,6 @@ export function buildDarksycleDen(world) {
     }
   }
 
-  const group = new THREE.Group();
   group.name = 'darksycle-cave';
   group.visible = false;
 
@@ -181,28 +180,15 @@ export function buildDarksycleDen(world) {
 
   let minimap = null;
   return {
-    kind: 'darksycle',
-    name: 'Darksycle Den',
-    banner: ['Dragon Cave', 'Darksycle Den'],
-    enterNote: 'The cave winds down to the Darksycle Dragon\'s lair. Its brood of wraiths and void slimes waits in the hollows on the way. Walk back into the gate to leave.',
+    ...DEN_CARDS.darksycle,
     group,
-    origin: { x: OX, z: OZ },
-    w: W,
-    d: D,
     get minimap() {
       return (minimap ||= paintCaveMap(open, pool));
     },
     lights,
     nest: { x: OX + V.nest.x, z: OZ + V.nest.z },
-    spawn: { x: OX + V.spawn.x, z: OZ + V.spawn.z },
-    exitZ: gateZ,
-    gateX,
-    /** The cave runs north from its gate, so the camera starts behind the hunter, looking into it. */
-    northward: true,
     /** The hollows along the way, for the map. */
     rooms: V.hollows.map((h) => ({ name: h.name, x: OX + h.x, z: OZ + h.z, r: h.r })),
-    mouth: CAVE_MOUTH,
-    outside: { x: CAVE_OUTSIDE.x, y: 3, z: CAVE_OUTSIDE.z },
     cool: 0,
     respawn: 0,
     state: [],
@@ -211,9 +197,6 @@ export function buildDarksycleDen(world) {
       build();
     },
     heightAt: sample,
-    contains(x, z) {
-      return x >= OX && z >= OZ && x < OX + W && z < OZ + D;
-    },
     walkable(x, z) {
       const i = cell(x, z);
       return i >= 0 && open[i] === 1;

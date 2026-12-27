@@ -11,6 +11,7 @@ import {
 } from './skyrendProps.js';
 import { aerieMaterials, bedAt, buildAerieSkin, cliffDip, inTurn, layOf, marksOf } from './skyrendLand.js';
 import { SKYREND_DEN as V } from '../data/skyrendDen.js';
+import { DEN_CARDS } from './denCards.js';
 import { SKY } from '../data/skyrend.js';
 
 const W = V.w;
@@ -86,7 +87,7 @@ export function planSkyrendDen() {
  * chalk, scorched by lightning and lit by crackling copper rods, where Stormfledglings roost on ledges of bones,
  * climb north onto the cliff eyrie: an open-roofed arena under a churning storm. Skyrend waits before its nest.
  */
-export function buildSkyrendDen(world) {
+export function buildSkyrendDen(world, group = new THREE.Group()) {
   const { open, hall, pool } = planSkyrendDen();
   const H = new Float32Array(W * D);
   /** How high the rock stands to a shot or the camera, by cell, where the drawn ground is lower than that. */
@@ -160,7 +161,6 @@ export function buildSkyrendDen(world) {
       H[i] = h;
     }
   }
-  const group = new THREE.Group();
   group.name = 'skyrend-den';
   group.visible = false;
   // What the storm does to the light: one flash, where it came from (in the camera's frame), and World 1's time.
@@ -842,26 +842,11 @@ export function buildSkyrendDen(world) {
   const nearArena = (at) => !at || at.z < V.hall.z + V.hall.r + 30;
 
   return {
-    kind: 'skyrend',
-    name: V.name,
-    banner: V.banner,
+    ...DEN_CARDS.skyrend,
     group,
-    origin: { x: OX, z: OZ },
-    w: W,
-    d: D,
     minimap,
     lights,
     nest: { x: V.nest.x, z: V.nest.z },
-    spawn: { x: V.spawn.x, z: V.spawn.z },
-    exitZ: gateZ,
-    gateX,
-    outside: { x: V.outer.landing.x, y: 0, z: V.outer.landing.z },
-    outerGate: V.outer.gate,
-    /** Where a hunter is when they come back out, for the area banner. */
-    area: 'Highreach Downs',
-    areaBanner: ['Falenstine Marches', 'Highreach Downs'],
-    hint: `The Thunderhold Aerie — the lair of Skyrend, the Tempest Gryphon. For hunters of level ${V.level} and up. Walk into the gate to enter.`,
-    enterNote: 'Stormfledglings roost in the chalk. Skyrend, the Tempest Gryphon, waits on the cliff top. When its crest glows, watch the ground: the lightning lands where it is marked.',
     /** What stands where: the Stormfledglings along the chalk galleries, then Skyrend in the nest arena. */
     posts: [
       ...V.guards.map(([x, z]) => ({ type: 'stormfledgling', x, z, delay: 30 })),
@@ -877,9 +862,6 @@ export function buildSkyrendDen(world) {
       const lz = Math.floor(z - OZ);
       if (lx < 0 || lz < 0 || lx >= W || lz >= D) return WALL;
       return coverH.get(lz * W + lx) ?? H[lz * W + lx];
-    },
-    contains(x, z) {
-      return x >= OX && z >= OZ && x < OX + W && z < OZ + D;
     },
     walkable(x, z) {
       const lx = Math.floor(x - OX);

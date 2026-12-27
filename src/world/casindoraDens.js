@@ -137,6 +137,7 @@ export function buildCasDen(world, def, extra = null) {
     if (built) return;
     built = true;
     ensureGround();
+    for (const set of standing) set();
     if (extra?.build) {
       buildFluids();
       extra.build({ group, lights, sample, P, H, near });
@@ -184,26 +185,31 @@ export function buildCasDen(world, def, extra = null) {
   /* ------------------------------------------------------------ the Deep Mine's ore ------------------------------------------------------------ */
 
   const nodes = [];
+  /** Sets each ore rock in its place: done when the mine is built, so only its whereabouts are known before that. */
+  const standing = [];
   /** What stands on the floor already, in cells: { x, z, r }. */
   const taken = [];
   function buildOres() {
     if (def.kind !== CAS_DENS.mine.kind || nodes.length) return;
     const solidMat = (p) => (p.kind === 'solid' ? world.mats.solid : p.kind === 'glow' ? world.mats.glow : world.mats.window);
-    const toGroup = (parts) => {
-      const g = new THREE.Group();
+    const toGroup = (g, parts) => {
       for (const p of parts) g.add(new THREE.Mesh(p.geo, solidMat(p)));
-      return g;
     };
     for (const o of deepMineOres()) {
-      const gy = sample(o.x, o.z);
-      const full = toGroup(buildOreRock(o.type, 3 + o.i * 2, false));
-      const dead = toGroup(buildOreRock(o.type, 3 + o.i * 2, true));
+      const full = new THREE.Group();
+      const dead = new THREE.Group();
       const root = new THREE.Group();
-      root.position.set(o.x, gy, o.z);
+      root.position.set(o.x, 0, o.z);
       root.rotation.y = hash3(o.i, 1, 2, 77) * Math.PI * 2;
       dead.visible = false;
       root.add(full, dead);
       group.add(root);
+      standing.push(() => {
+        toGroup(full, buildOreRock(o.type, 3 + o.i * 2, false));
+        toGroup(dead, buildOreRock(o.type, 3 + o.i * 2, true));
+        root.position.y = sample(o.x, o.z);
+        world.circle(o.x, o.z, 0.78);
+      });
       const inward = Math.atan2(o.cz - o.z, o.cx - o.x);
       nodes.push({
         id: `${o.type}${o.i}`,
@@ -214,7 +220,9 @@ export function buildCasDen(world, def, extra = null) {
         shadow: false,
         x: o.x,
         z: o.z,
-        y: gy,
+        get y() {
+          return sample(o.x, o.z);
+        },
         standX: o.x + Math.cos(inward) * 1.45,
         standZ: o.z + Math.sin(inward) * 1.45,
         root,
@@ -225,7 +233,6 @@ export function buildCasDen(world, def, extra = null) {
         pop: 0,
         den: def.kind,
       });
-      world.circle(o.x, o.z, 0.78);
       taken.push({ x: o.x - OX, z: o.z - OZ, r: 1.6 });
     }
     world.rockNodes = [...(world.rockNodes || []), ...nodes];
@@ -295,7 +302,7 @@ export function buildCasDen(world, def, extra = null) {
     prepare() {
       build();
     },
-    /** The mine's ore nodes are registered at once, so World 1's node states reach them before anyone goes down. */
+    /** The mine's ore nodes are registered at once, without their rocks, so World 1's node states reach them before anyone goes down. */
     registerNodes() {
       buildOres();
     },

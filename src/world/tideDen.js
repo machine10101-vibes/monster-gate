@@ -4,6 +4,7 @@ import { placeRuneGate } from './runeGate.js';
 import { archLine, stepAside } from './denSight.js';
 import { noise, vnoise } from '../data/denPlans.js';
 import { TIDE_DEN as V, onTideGround, trailDistance, tideGuardPosts } from '../data/tideDen.js';
+import { DEN_CARDS } from './denCards.js';
 import {
   archAcross, haloField, lampField, lightShafts, mistSheet, moodBlend, moteField, paintMap, pourSheet, propYard, reachOf, seaSheet, shelvesAt, spacing, wallSpots,
 } from './denCraft.js';
@@ -98,7 +99,7 @@ const SHAFTS = [[51, 95], [23, 101]];
  * winds over dark water, under stone sea-dragons and past falls that pour from the lake above, to a round platform at
  * the far end. Grandiose lives in the pool beyond it.
  */
-export function buildTideDen(world) {
+export function buildTideDen(world, group = new THREE.Group()) {
   const open = planTideDen();
   const cave = planCavern(open);
   const inside = (x, z) => x >= 0 && z >= 0 && x < W && z < D && cave[z * W + x] === 1;
@@ -146,7 +147,6 @@ export function buildTideDen(world) {
       H[i] = h;
     }
   }
-  const group = new THREE.Group();
   group.name = 'tide-den';
   group.visible = false;
   const sample = (x, z) => {
@@ -367,28 +367,14 @@ export function buildTideDen(world) {
 
   let minimap = null;
   return {
-    kind: 'tide',
-    name: V.name,
-    banner: V.banner,
+    ...DEN_CARDS.tide,
     group,
-    origin: { x: OX, z: OZ },
-    w: W,
-    d: D,
     get minimap() {
       return (minimap ||= paintTideMap(open, cave));
     },
     lights,
-    spawn: { x: V.spawn.x, z: V.spawn.z },
     /** The platform where Grandiose is fought: the boss floor the den's decor keeps clear of (instanceLife.js). */
     lairFloor: { x: V.platform.x, z: V.platform.z },
-    exitZ: gateZ,
-    gateX,
-    outside: { x: V.outer.landing.x, y: 0, z: V.outer.landing.z },
-    outerGate: V.outer.gate,
-    area: 'Mirrormere Falls',
-    areaBanner: ['The Monster Gate', 'Mirrormere Falls'],
-    hint: `The Drowned Grotto — Grandiose's lair. For hunters of level ${V.level} and up. Walk into the gate to enter.`,
-    enterNote: 'Water on every side. Grandiose waits in the pool at the end of the trail.',
     posts: [
       ...tideGuardPosts().map(([x, z]) => ({ type: 'shellscuttler', x, z, delay: 30 })),
       { type: 'grandiose', x: V.lair.x, z: V.lair.z, delay: 120 },
@@ -401,9 +387,6 @@ export function buildTideDen(world) {
       build();
     },
     heightAt: sample,
-    contains(x, z) {
-      return x >= OX && z >= OZ && x < OX + W && z < OZ + D;
-    },
     walkable(x, z) {
       const lx = Math.floor(x - OX);
       const lz = Math.floor(z - OZ);

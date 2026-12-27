@@ -9,6 +9,7 @@ import { buildSunlessLand } from './sunlessLand.js';
 import { buildWardPylon, buildCourtColumn, buildColdBrazier, buildBlackWell, buildVeilArch, buildCourtBanner, buildSunlessThrone } from './sunlessProps.js';
 import { coveWardDepth, coveWardSide, coveWardStep } from '../data/pirateCove.js';
 import { SUNLESS_COURT as V, planSunlessCourt, sunlessCourtFloorAt, courtCrew, courtGuardId, inCourtHall } from '../data/sunlessCourt.js';
+import { DEN_CARDS } from './denCards.js';
 
 /**
  * The Sunless Court (src/data/sunlessCourt.js): the dark elves' hall under the sea off Vinecrest, and the Drowned
@@ -30,7 +31,7 @@ const NOISE_GLSL = `
   float vn(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }`;
 
-export function buildSunlessCourt(world) {
+export function buildSunlessCourt(world, group = new THREE.Group()) {
   const { open, hall } = planSunlessCourt();
   const H = new Float32Array(W * D);
   const throne = V.halls.find((h) => h.id === 'throne');
@@ -48,7 +49,6 @@ export function buildSunlessCourt(world) {
     const tall = z < 74 && inCourtHall({ x: throne.x, z: throne.z, r: throne.r + 12 }, x + 0.5, z + 0.5) ? 15 : WALL;
     H[i] = nearOpen(x, z, 2) ? tall : tall + 1.5 + vnoise(x * 0.3, z * 0.3, 72) * 3 + noise(x, z, 71) * 0.6;
   }
-  const group = new THREE.Group();
   group.name = 'sunless-court';
   group.visible = false;
 
@@ -293,26 +293,11 @@ export function buildSunlessCourt(world) {
   const minimap = paintCourtMap(open, hall);
 
   return {
-    kind: 'sunlesscourt',
-    name: V.name,
-    banner: V.banner,
+    ...DEN_CARDS.sunlesscourt,
     group,
-    origin: { x: OX, z: OZ },
-    w: W,
-    d: D,
     minimap,
     lights,
     nest: { x: V.nest.x, z: V.nest.z },
-    spawn: { x: V.spawn.x, z: V.spawn.z },
-    exitZ: gateZ,
-    gateX,
-    outside: { x: V.outer.landing.x, y: 0, z: V.outer.landing.z },
-    outerGate: V.outer.gate,
-    /** Where a hunter is when they come back out, for the area banner. */
-    area: 'Vinecrest',
-    areaBanner: ['The Monster Gate', 'Vinecrest'],
-    hint: `The Sunless Court — the hall of Prince Noctyr, the Dark Prince. For hunters of level ${V.level} and up. Walk into the gate to enter.`,
-    enterNote: 'Three halls of the Dark Prince\'s court lie ahead. A veil of shadow shuts the way out of each until every dark elf in that hall is down. The Prince waits before his throne beyond them.',
     /** What stands where: the companies along the way, then the Dark Prince before his throne. */
     posts: [
       ...V.guards.map(([type, x, z]) => ({ type, x, z, delay: V.crewRespawn })),
@@ -323,9 +308,6 @@ export function buildSunlessCourt(world) {
     respawn: 0,
     hinted: false,
     heightAt: sample,
-    contains(x, z) {
-      return x >= OX && z >= OZ && x < OX + W && z < OZ + D;
-    },
     walkable(x, z) {
       const i = cell(x, z);
       return i >= 0 && open[i] === 1;

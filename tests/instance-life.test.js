@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import * as THREE from 'three';
 import { buildCave } from '../src/world/cave.js';
+import { DEN_CARDS } from '../src/world/denCards.js';
 import { CLEAR, INSTANCE_THEMES, buildInstanceLayer, lifePose, planInstance } from '../src/world/instanceLife.js';
 import { DARKSYCLE_DEN, DARKSYCLE_NEST, darksycleFloorAt, darksycleGuardPosts } from '../src/data/darksycleDen.js';
 import { TIDE_DEN, inGrandiosePool, onTideGround, tideGuardPosts } from '../src/data/tideDen.js';
@@ -64,6 +65,7 @@ test('every instance has a theme: decor, a boss hoard where there is a boss, and
     for (const m of readFileSync(new URL(f, dir), 'utf8').matchAll(/^\s+kind: '([a-z]+)',$/gm)) kinds.add(m[1]);
   }
   for (const m of readFileSync(new URL('../src/data/casindoraDens.js', import.meta.url), 'utf8').matchAll(/kind: '([a-z]+)'/g)) kinds.add(m[1]);
+  for (const card of Object.values(DEN_CARDS)) if (card.kind) kinds.add(card.kind);
   kinds.add('falenstine');
   assert.ok(kinds.size >= 17, `found ${kinds.size} den kinds`);
   for (const k of kinds) {

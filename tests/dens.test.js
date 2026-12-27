@@ -97,7 +97,7 @@ test('World 1 accepts the jump through a den gate, in and out, and nothing else 
   // The den's layout lives in src/data/darksycleDen.js, shared with the server.
   assert.match(src('../src/world/darksycleDen.js'), /const OX = V\.ox;\s*const OZ = V\.oz;/);
   assert.deepEqual([DARKSYCLE_DEN.ox, DARKSYCLE_DEN.oz], [800, 800]);
-  assert.match(src('../src/world/darksycleDen.js'), /spawn: \{ x: OX \+ V\.spawn\.x, z: OZ \+ V\.spawn\.z \}/);
+  assert.match(src('../src/world/denCards.js'), /spawn: \{ x: D\.ox \+ D\.spawn\.x, z: D\.oz \+ D\.spawn\.z \}/);
   assert.deepEqual([DEN_LANDINGS[0].x, DEN_LANDINGS[0].z], [848, 962]);
   const now = 5000;
   for (const d of DEN_LANDINGS) {
@@ -146,9 +146,9 @@ test('Volcanum is stocked by the den, not on the overworld, and the gate takes t
   assert.match(mon, /fillVolcanum\(\) \{\}/);
   assert.doesNotMatch(mon, /this\.spawn\('volcanum', w\.volcanumLair/);
   const cave = src('../src/world/cave.js');
-  assert.match(cave, /if \(throughGate\(v\.outerGate, P\)\) \{\s*enterCave\(game, v\);/);
+  assert.match(cave, /if \(throughGate\(v\.outerGate, P\)\) \{\s*goThrough\(game, v\);/);
   const volc = src('../src/world/volcanoDen.js');
   assert.match(volc, /\{ type: 'volcanum', x: V\.nest\.x, z: V\.nest\.z, delay: 120 \}/);
   assert.match(volc, /\.\.\.V\.dragons\.map\(\(\[x, z\]\) => \(\{ type: 'lavabudgedragon'/);
-  assert.match(src('../src/world/world.js'), /this\.volcano = buildVolcanoDen\(this\);/);
+  assert.match(src('../src/world/world.js'), /this\.volcano = onEntry\(this, DEN_CARDS\.volcano, buildVolcanoDen\);/);
 });

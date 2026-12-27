@@ -232,7 +232,7 @@ test('the gate stands among the reeds of Saltmarch Hollow and the jump is accept
   assert.ok(DEN_LANDINGS.some((l) => l.id === 'quagmaw-in' && l.x === V.spawn.x && l.z === V.spawn.z));
   assert.ok(DEN_LANDINGS.some((l) => l.id === 'quagmaw-out' && l.x === V.outer.landing.x && l.z === V.outer.landing.z));
   const w = src('../src/world/world.js');
-  assert.match(w, /this\.quagmawDen = buildQuagmawDen\(this\);/);
+  assert.match(w, /this\.quagmawDen = onEntry\(this, DEN_CARDS\.quagmaw, buildQuagmawDen\);/);
   assert.match(w, /this\.placeFenGate\(\);/);
   assert.match(src('../src/world/quagmawDen.js'), /placeRuneGate\(world, \{ name: 'fen-gate', x: g\.x, z: g\.z, yaw: g\.yaw \}\)/);
   assert.match(src('../src/ui/hud.js'), /cave\.kind === 'quagmaw'/);

@@ -191,7 +191,7 @@ test('the gate stands under the great elm in Elmstead Wood and the jump is accep
   assert.ok(DEN_LANDINGS.some((l) => l.id === 'velthra-out' && l.x === V.outer.landing.x && l.z === V.outer.landing.z));
   const w = src('../src/world/world.js');
   assert.match(w, /placeRuneGate\(this, \{ name: 'briarheart-gate', x: g\.x, z: g\.z, yaw: g\.yaw \}\)/);
-  assert.match(w, /this\.velthraDen = buildVelthraDen\(this\);/);
+  assert.match(w, /this\.velthraDen = onEntry\(this, DEN_CARDS\.velthra, buildVelthraDen\);/);
   assert.match(src('../src/ui/hud.js'), /cave\.kind === 'velthra'/);
 });
 

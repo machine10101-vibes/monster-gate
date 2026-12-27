@@ -52,11 +52,13 @@ import { characterGround } from './landCharacter.js';
 import { dressLands, layFalenstineWays, sowMeadows } from './landDress.js';
 import { buildLandModels } from './landModels.js';
 import { dressShores } from './shoreLife.js';
-import { buildFishingCharterDen } from './fishingCharterDen.js';
+import { buildFishingCharterDen, registerCharterFolk } from './fishingCharterDen.js';
+import { DEN_CARDS } from './denCards.js';
+import { onEntry } from './onEntry.js';
 import { TIDE_FALLS, inFallsLake, overLip, buildFallsLake, buildFalls } from './tideFalls.js';
 import { dressFalenstine, buildFalenstineKeep } from './falenstine.js';
 import { generateFalenstineLands } from './falenstineLand.js';
-import { buildRift } from './rift.js';
+import { RIFT_CARD, buildRift } from './rift.js';
 import { buildColosseum, buildColosseumSignUpBoard } from './colosseum.js';
 import * as M from './models.js';
 import { buildTree, buildWorldheart, tagTrees, NEW_TREE_TYPES } from './treeModels.js';
@@ -726,23 +728,24 @@ export class World {
     this.treeKeep = false;
     buildFishingVillage(this);
     registerWindwardSpots(this);
-    this.cave = buildCave(this);
-    this.volcano = buildVolcanoDen(this);
-    this.iceDen = buildIceDen(this);
-    this.budgeNest = buildBudgeNest(this);
-    this.varkarnDen = buildVarkarnDen(this);
-    this.morrowDen = buildMorrowDen(this);
-    this.bellwardenDen = buildBellwardenDen(this);
-    this.velthraDen = buildVelthraDen(this);
-    this.skyrendDen = buildSkyrendDen(this);
-    this.quagmawDen = buildQuagmawDen(this);
-    this.grimthreshDen = buildGrimthreshDen(this);
-    this.sobekarDen = buildSobekarDen(this);
-    this.pirateCove = buildPirateCove(this);
-    this.sunlessCourt = buildSunlessCourt(this);
-    // The two throne instances of the eternal war, inside Dawnspire and Hellspire: built the first time a hunter goes in.
-    this.throneDens = [buildDawnThrone(this), buildHellThrone(this)];
-    this.tideDen = buildTideDen(this);
+    // Every instance is only its card until a hunter goes in: its land, props, lights and map are made then (onEntry.js).
+    this.cave = onEntry(this, DEN_CARDS.darksycle, buildCave);
+    this.volcano = onEntry(this, DEN_CARDS.volcano, buildVolcanoDen);
+    this.iceDen = onEntry(this, DEN_CARDS.ice, buildIceDen);
+    this.budgeNest = onEntry(this, DEN_CARDS.budge, buildBudgeNest);
+    this.varkarnDen = onEntry(this, DEN_CARDS.varkarn, buildVarkarnDen);
+    this.morrowDen = onEntry(this, DEN_CARDS.morrowgaunt, buildMorrowDen);
+    this.bellwardenDen = onEntry(this, DEN_CARDS.bellwarden, buildBellwardenDen);
+    this.velthraDen = onEntry(this, DEN_CARDS.velthra, buildVelthraDen);
+    this.skyrendDen = onEntry(this, DEN_CARDS.skyrend, buildSkyrendDen);
+    this.quagmawDen = onEntry(this, DEN_CARDS.quagmaw, buildQuagmawDen);
+    this.grimthreshDen = onEntry(this, DEN_CARDS.grimthresh, buildGrimthreshDen);
+    this.sobekarDen = onEntry(this, DEN_CARDS.sobekar, buildSobekarDen);
+    this.pirateCove = onEntry(this, DEN_CARDS.piratecove, buildPirateCove);
+    this.sunlessCourt = onEntry(this, DEN_CARDS.sunlesscourt, buildSunlessCourt);
+    // The two throne instances of the eternal war, inside Dawnspire and Hellspire.
+    this.throneDens = [onEntry(this, DEN_CARDS.dawnthrone, buildDawnThrone), onEntry(this, DEN_CARDS.hellthrone, buildHellThrone)];
+    this.tideDen = onEntry(this, DEN_CARDS.tide, buildTideDen);
     // Casindora's underground instances: the Durnhal Deeps, the Falenstine Sewers, the Copperhold Deep Mine and
     // the Blackrock Delve, the two dens of giants under the cyclops camps (the Titan's Fold and the Emberdeep), the
     // Hellmaw under the Broken Seal, the Tomb of Riddles under the Buried Sphinx, and the four largest: the Starfall
@@ -762,9 +765,12 @@ export class World {
     this.hollowmere = cas.hollowmere;
     this.loomdeep = cas.loomdeep;
     this.casDens = [cas.deeps, cas.sewers, cas.mine, cas.blackrock, cas.titanfold, cas.emberdeep, cas.hellmaw, cas.riddletomb, cas.orrery, cas.sangrave, cas.hollowmere, cas.loomdeep];
+    // Theirs too are made on entry, so the gate covers the wait (cave.js, goThrough).
+    for (const den of this.casDens) den.opened = false;
     // The mine's ore are World 1 nodes: registered now so node states reach them before anyone goes down.
     cas.mine.registerNodes();
-    this.fishingCharter = buildFishingCharterDen(this);
+    this.fishingCharter = onEntry(this, DEN_CARDS.charter, buildFishingCharterDen);
+    registerCharterFolk(this);
     registerCharterSpots(this);
     this.placeGrottoGate();
     this.placeIronhideGate();
@@ -796,7 +802,7 @@ export class World {
     this.group.add(this.groundCover.group);
     // Both dens are the 'cave' realm; `den` is the one the hunter is in.
     this.den = this.cave;
-    this.rift = buildRift(this);
+    this.rift = onEntry(this, RIFT_CARD, buildRift);
     this.colosseum = buildColosseum(this);
     this.colosseumBoard = buildColosseumSignUpBoard(this);
 
@@ -2307,6 +2313,7 @@ export class World {
     this.hideDens();
     this.den = den || this.cave;
     this.den.prepare?.();
+    if (this.den.opened === false) this.den.opened = true;
     this.den.group.visible = true;
   }
 

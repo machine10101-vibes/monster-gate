@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { FISHING_CHARTER as C, inFishingCharter } from '../data/fishingCharter.js';
+import { FISHING_CHARTER as C } from '../data/fishingCharter.js';
+import { DEN_CARDS } from './denCards.js';
+import { drawCharterSpots } from './gatherSite.js';
 import { CHARTER_LAMPS, CHARTER_VESSEL as V, buildCharterVessel } from './windwardModels.js';
 
 /** The vessel's own space (bow on +x) laid on the charter's deck: her bow points north, towards -z. */
@@ -35,9 +37,22 @@ function mapCanvas() {
   return canvas;
 }
 
+/** The skipper on the charter's deck, who sails a hunter home. She is one of the world's people, so she is known at once. */
+export function registerCharterFolk(world) {
+  world.npcSpots = world.npcSpots || {};
+  world.npcSpots.windwardReturn = { ...C.returnCaptain };
+  world.extraFolk = world.extraFolk || [];
+  world.extraFolk.push({
+    id: 'windwardReturn', spot: 'windwardReturn', name: 'Captain Mera',
+    title: 'Charter Skipper', service: 'voyage', voyage: 'fishing_return', prompt: 'sail home',
+    yaw: Math.PI,
+    look: { skin: 0xc68a66, hair: 0x363437, tunic: 0x315e73, sleeve: 0x5a808b, pants: 0x273d42, boots: 0x252d31, belt: true, seed: 89 },
+    lines: ['Ready for the return crossing? There is no charge to sail home.'],
+  });
+}
+
 /** Isolated, walkable charter deck surrounded by ocean. No land or cave walls. */
-export function buildFishingCharterDen(world) {
-  const group = new THREE.Group();
+export function buildFishingCharterDen(world, group = new THREE.Group()) {
   group.name = 'windward-fishing-charter';
   group.visible = false;
   // Open ocean with no shoreline. Share the world's clock, sky and cloud cover.
@@ -66,27 +81,15 @@ export function buildFishingCharterDen(world) {
   group.add(boat);
   const lights = CHARTER_LAMPS.map(([x, y, z]) => ({ x: MID_X + z, y: C.deckY + y, z: ORIGIN_Z - x, color: 0xffc766 }));
 
-  world.npcSpots = world.npcSpots || {};
-  world.npcSpots.windwardReturn = { ...C.returnCaptain };
-  world.extraFolk = world.extraFolk || [];
-  world.extraFolk.push({
-    id: 'windwardReturn', spot: 'windwardReturn', name: 'Captain Mera',
-    title: 'Charter Skipper', service: 'voyage', voyage: 'fishing_return', prompt: 'sail home',
-    yaw: Math.PI,
-    look: { skin: 0xc68a66, hair: 0x363437, tunic: 0x315e73, sleeve: 0x5a808b, pants: 0x273d42, boots: 0x252d31, belt: true, seed: 89 },
-    lines: ['Ready for the return crossing? There is no charge to sail home.'],
-  });
-
+  drawCharterSpots(world, group);
   let elapsed = 0;
   return {
-    name: C.name, origin: { x: C.ox, z: C.oz }, w: C.w, d: C.d, interior: true, banner: ['Windward Sea', C.name], area: C.village,
-    areaBanner: ['Windward Haven', C.village], enterNote: 'Cast from the charter vessel. Ask Captain Mera to return to Windward Haven.',
-    outdoor: true, group, minimap: mapCanvas(), lights,
-    spawn: C.spawn, outside: C.return, posts: [], state: [], cool: 0,
-    contains: inFishingCharter,
-    heightAt(x, z) {
-      return x > C.deck.x0 + 0.4 && x < C.deck.x1 - 0.4 && z > C.deck.z0 + 0.5 && z < C.deck.z1 - 0.5 ? C.deckY : C.bedY;
-    },
+    ...DEN_CARDS.charter,
+    group,
+    minimap: mapCanvas(),
+    lights,
+    state: [],
+    cool: 0,
     walkable(x, z) {
       if (!(x > C.deck.x0 + 0.4 && x < C.deck.x1 - 0.4 && z > C.deck.z0 + 0.5 && z < C.deck.z1 - 0.5)) return false;
       // Deck gear is solid: the hatch, the net winch, the crate stack and the mainmast.

@@ -12,6 +12,11 @@ const ctx = new Proxy({}, {
   set: (t, k, v) => { t[k] = v; return true; },
 });
 const one = (file, name) => async () => (await import(`../src/world/${file}.js`))[name];
+/** Casindora's great dens are given the builder they share. */
+const shared = (file, name) => async () => {
+  const [den, { buildCasDen }] = await Promise.all([import(`../src/world/${file}.js`), import('../src/world/casindoraDens.js')]);
+  return (world) => den[name](world, buildCasDen);
+};
 const cas = (id) => async () => {
   const [{ buildCasDen }, { CAS_DENS }] = await Promise.all([import('../src/world/casindoraDens.js'), import('../src/data/casindoraDens.js')]);
   return (world) => buildCasDen(world, CAS_DENS[id]);
@@ -24,16 +29,15 @@ const BUILD = {
   sunlesscourt: one('sunlessCourt', 'buildSunlessCourt'), tide: one('tideDen', 'buildTideDen'),
   dawnthrone: one('throneHall', 'buildDawnThrone'), hellthrone: one('throneHall', 'buildHellThrone'),
   deeps: cas('deeps'), sewers: cas('sewers'), mine: cas('mine'),
-  blackrock: one('blackrockDelve', 'buildBlackrockDelve'), titanfold: one('titanFold', 'buildTitanFold'), emberdeep: one('emberdeep', 'buildEmberdeep'),
-  hellmaw: one('hellmaw', 'buildHellmaw'), riddletomb: one('riddleTomb', 'buildRiddleTomb'), orrery: one('starfallOrrery', 'buildStarfallOrrery'),
-  sangrave: one('castleSangrave', 'buildCastleSangrave'), hollowmere: one('hollowmere', 'buildHollowmere'), loomdeep: one('loomdeep', 'buildLoomdeep'),
+  blackrock: shared('blackrockDelve', 'buildBlackrockDelve'), titanfold: shared('titanFold', 'buildTitanFold'), emberdeep: shared('emberdeep', 'buildEmberdeep'),
+  hellmaw: shared('hellmaw', 'buildHellmaw'), riddletomb: shared('riddleTomb', 'buildRiddleTomb'), orrery: shared('starfallOrrery', 'buildStarfallOrrery'),
+  sangrave: shared('castleSangrave', 'buildCastleSangrave'), hollowmere: shared('hollowmere', 'buildHollowmere'), loomdeep: shared('loomdeep', 'buildLoomdeep'),
 };
 
 /** The floor of one instance, gone over square by square. `dressed`: with everything in it that is only set out when a hunter goes in. */
 export async function denFloor(id, dressed = true) {
   const canvas = () => ({ width: 1, height: 1, style: {}, getContext: () => ctx, toDataURL: () => '' });
   globalThis.document ??= { createElement: canvas };
-  const { buildCasDen } = await import('../src/world/casindoraDens.js');
   const mat = new THREE.MeshBasicMaterial();
   const pines = [1, 2, 3, 4].map((k) => buildPine(k));
   // Whatever shelf of props a den asks for, there is something on it: what it looks like stops nobody.
@@ -45,7 +49,7 @@ export async function denFloor(id, dressed = true) {
     waterMat: mat, lightSpots: [], rockNodes: [], nodes: [], dens: [], lands: [],
     circle: (x, z, r) => circles.push([x, z, r]), box: (x, z, hw, hd) => boxes.push([x, z, hw, hd]), putAt() {}, putOnGround() {}, occupy() {}, heightAt: () => 0,
   };
-  const den = (await BUILD[id]())(world, buildCasDen);
+  const den = (await BUILD[id]())(world);
   if (dressed) den.prepare?.();
   const clear = (x, z, r) => !circles.some(([cx, cz, cr]) => Math.hypot(cx - x, cz - z) < cr + r)
     && !boxes.some(([bx, bz, hw, hd]) => Math.hypot(Math.max(0, Math.abs(bx - x) - hw), Math.max(0, Math.abs(bz - z) - hd)) < r);
