@@ -12,6 +12,9 @@
 - Later the same day, at the owner's word: the eight riding mounts are on the monster checklist (158 cards), and there is a fifth checklist, for
   materials: https://claude.ai/artifact/B7ovMbwhUXG4BZfspjfRHT. It has 352 cards: 183 monster parts and 169 ores, bars, plates, logs, fish, cloth, hides, arrow
   parts, essences, potions and others. The nine arrows stay on the weapon list. The other four pages link to it, and both lists are in Drive.
+- And a sixth, for icons, also at the owner's word: https://claude.ai/artifact/9WsJWrDxim74exbpTthn8Q. It has 387 cards for every icon that is drawn: skills and
+  talents, buttons, crests and signs, map marks, pointers and logos. Pictures of gear, monsters and materials in the menus are photographs of their models and
+  belong to the other lists. Fifteen skills have no painted art yet and say so on their cards.
 
 ## Failures
 
@@ -30,4 +33,8 @@
 
 ## Release
 
-- On the branch, not merged yet. The files in Drive and the live checklists do not wait for it.
+- Pull request #998, squash-merged on 2026-12-27 as `cbb1cf47`; `test-and-build` and `verify` had passed on `435eda50`.
+- Pages: run 52180117278 (build `b8ec4530`, which includes this change) was still going when this was written.
+- World 1: runs 52180105470 and 52180117285 were still going when this was written.
+- No World 1 deploy, migration or edge function for this change: it touches only `AGENTS.md`, `agent-logs/` and `scripts/checklists/`.
+- The icon list's line in the rule and the tool came with this note.
