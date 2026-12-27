@@ -55,6 +55,9 @@
 - 2026-12-27, iteration 3, graphics check. Probe 12 s after the kill found weapon and portraits blank on one screen, skill pictures unpainted on the other; 13 s later all were right. Root cause: the browser lost the new renderer's context a second time and gave it back later; each return triggers another repaint. Retry reason: also ask for a repaint 3.5 s after a picture is drawn without graphics, up to five times, in case the browser never says they are back. Outcome: final state right on both screens (4 passes each).
 - 2026-12-27, `npm test` in the foreground. Cut off at 600 s by the tool's limit. Retry reason: none needed, it went on in the background. Outcome: 4383 of 4383.
 
-## Release
+## Release: #976
 
-- Not yet merged. Filled in after the merge.
+- Merged as `3665f2ba` on 2026-12-27 at 05:02 UTC. Every check of the pull request passed on `ad7e750a`, `verify-xp-persistence` included.
+- GitHub Pages: run 52060238991 passed. World 1 production verification: run 52060239021 passed.
+- World 1: deploy `dep-dco9svfb9u1s73e914a0` of `3665f2ba` is live since 05:15 UTC.
+- Not checked live: monstergate.online and World 1 cannot be reached from the session that made this. Nobody has yet lost their graphics or their connection on the live game with this build as far as the log shows, so the `gl-lost` line is still to be read.
