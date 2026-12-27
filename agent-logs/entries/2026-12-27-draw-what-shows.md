@@ -34,3 +34,11 @@ Old and new way drawn at one frozen moment in a real browser (software drawing, 
 - The check before each picture costs about 1 ms in that browser.
 - New tests: `tests/draw-what-shows.test.js`, `tests/set-bonus.test.js` (all 165 sets, whole and with a piece missing, and mixed gear, against the plain meaning), and the lowest ground in `tests/land-character.test.js`.
 - Not measured: frames a second on a real phone or graphics card.
+
+## Release: #988
+
+- Merged as `eea18f09` on 2026-12-27 at 08:12 UTC, every check of the pull request green on `4e4491f1`, `verify-xp-persistence` included.
+- Pages run 52079691519: success (08:12 UTC). https://monstergate.online/version.json says `eea18f0`; the live game was opened in a browser and loads to its title without an error of its own.
+- World 1 production verification run 52079691508: still running when this was written.
+- No Render deploy: `server/` and what it reads of `src/data` did not change.
+- Not checked live: signing in and hunting on the live site, a real phone, a real graphics card.
