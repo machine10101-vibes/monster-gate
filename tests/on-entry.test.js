@@ -148,7 +148,7 @@ test('the fishing charter: her spots and her deck are known from the start, her 
   assert.equal(den.heightAt(x, z), FISHING_CHARTER.deckY);
 });
 
-test('the first time through a gate is covered while the instance is made; after that a hunter walks straight in', () => {
+test('every way through a gate is covered, and an instance is made only behind it', () => {
   const steps = [];
   const waiting = [];
   const vec = { x: 1, y: 2, z: 3, set() {} };
@@ -169,8 +169,10 @@ test('the first time through a gate is covered while the instance is made; after
   assert.equal(steps.at(-1), 'uncover');
   w.realm = 'over';
   goThrough(game, den, cover, painted);
-  assert.equal(steps.filter((s) => s.startsWith('cover')).length, 1);
-  assert.equal(w.realm, 'cave');
+  assert.deepEqual([steps.filter((s) => s.startsWith('cover')).length, w.realm], [2, 'over'], 'the Gate comes up for one that is ready too');
+  waiting.shift()();
+  waiting.shift()();
+  assert.deepEqual([w.realm, steps.at(-1)], ['cave', 'uncover']);
   // World 1 moved the hunter while the page went up: nothing is made, and the page still goes.
   den.opened = false;
   w.realm = 'over';

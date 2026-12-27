@@ -6,6 +6,7 @@ import '@fontsource/pixelify-sans/400.css';
 import '@fontsource/pixelify-sans/600.css';
 import './style.css';
 import './ui/theme.css';
+import { gateUp, readyGate } from './ui/entering.js';
 import './ui/skin.css';
 import './ui/glass.css';
 import './ui/charselect.css';
@@ -986,6 +987,7 @@ class Game {
       this.enterImmersive({ gesture: false, lock: false });
     }
     this.started = true;
+    readyGate();
     if (typeof window !== 'undefined') {
       window.__mgHuntStarted = true;
       if (window.__mgPendingBuild) this.offerBuildReload(window.__mgPendingBuild);
@@ -8012,6 +8014,11 @@ class Game {
     this.rawDt = rawDt;
     const t = this.time;
     this.input.update();
+    if (gateUp()) {
+      this.input.pressed.clear();
+      this.input.moveX = this.input.moveY = 0;
+      this.input.attackHeld = false;
+    }
     this.targeting?.steer(this.input);
     this.handleInput();
     if (this.firstRun?.active) this.firstRun.update(rawDt);
