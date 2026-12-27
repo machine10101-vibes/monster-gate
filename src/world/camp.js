@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lamp } from '../engine/lamps.js';
 import { buildHumanoid, buildHeld, buildOffhand, syncCarriedWeapon } from '../entities/humanoid.js';
 import { DUAL_KINDS, gripRoll } from '../entities/weaponModels.js';
 import { IdleLife } from '../entities/hunterIdle.js';
@@ -526,10 +527,10 @@ export class CampStage {
     const fire = addWoodFire(this.group, this.game.world.mats, 0, 0.09, 0, 0.5, 1.6);
     // The fire stands between the camera and the lineup: keep its flames below the hunters' faces.
     fire.children.at(-1).scale.setScalar(0.72);
-    this.keyLight = new THREE.PointLight(0xfff0dc, 2.2, 26, 1.2);
+    this.keyLight = lamp(0xfff0dc, 2.2, 26, 1.2);
     this.keyLight.position.set(2.5, 4.2, 10.5);
     this.group.add(this.keyLight);
-    this.fireLight = new THREE.PointLight(0xff8a30, 5.5, 26, 1.3);
+    this.fireLight = lamp(0xff8a30, 5.5, 26, 1.3);
     this.fireLight.position.set(0, 1.3, 0);
     this.group.add(this.fireLight);
 
@@ -677,11 +678,11 @@ export class CampStage {
     };
 
     // Light for faces: a warm key from the fire side and a cool rim from the moon behind.
-    const key = new THREE.PointLight(0xffd8ac, 5.2, 30, 1.1);
+    const key = lamp(0xffd8ac, 5.2, 30, 1.1);
     key.position.set(0.5, 3.1, 0);
     g.add(key);
     this.key = key;
-    const rim = new THREE.PointLight(0x7fa8ff, 2.6, 60, 0.9);
+    const rim = lamp(0x7fa8ff, 2.6, 60, 0.9);
     rim.position.set(-12, 11, -17);
     g.add(rim);
 

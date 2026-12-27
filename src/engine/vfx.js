@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lamp } from './lamps.js';
 import { keepPainted } from './graphicsLoss.js';
 import { sparkDice } from './sparkDice.js';
 import { seedHash } from '../world/ambientClock.js';
@@ -534,7 +535,7 @@ export class VFX {
     const nLights = this.density >= 0.8 ? FLASH_LIGHTS : 1;
     this.lights = [];
     for (let i = 0; i < nLights; i++) {
-      const light = new THREE.PointLight(0xffffff, 0, 14, 1.4);
+      const light = lamp(0xffffff, 0, 14, 1.4);
       this.scene.add(light);
       this.lights.push({ light, t: 0, max: 0.2, peak: 0 });
     }

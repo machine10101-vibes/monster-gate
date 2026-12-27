@@ -181,6 +181,24 @@ test('the first time through a gate is covered while the instance is made; after
   assert.deepEqual([w.realm, w.entering, steps.at(-1)], ['rift', null, 'uncover']);
 });
 
+test('the page stays up until the graphics card is ready for the instance, and goes even if that fails', async () => {
+  for (const fails of [false, true]) {
+    let ready;
+    let up = true;
+    const den = { name: 'Test Den', opened: false, spawn: { x: 0, z: 0 }, heightAt: () => 0, banner: ['', ''], group: { visible: false } };
+    const game = {
+      world: { realm: 'over', group: {}, showDen: () => { den.opened = true; } }, player: { pos: { x: 1, y: 2, z: 3, set() {} } }, cam: {}, sky: {}, monsters: [], snapCamera() {},
+      hud: { setArea() {}, banner() {}, toast() {} }, mmo: { online: true }, worldView: { status: 'online' },
+      prepareLook: () => new Promise((yes, no) => { ready = fails ? no : yes; }),
+    };
+    goThrough(game, den, () => () => { up = false; }, (then) => then());
+    assert.deepEqual([game.world.realm, up], ['cave', true]);
+    ready();
+    await new Promise((r) => setTimeout(r));
+    assert.equal(up, false);
+  }
+});
+
 test('the world makes no instance itself, and plants no instance monster in the open world', () => {
   const w = src('../src/world/world.js');
   for (const make of Object.values(MAKERS)) assert.ok(!w.includes(`${make.name}(this)`), make.name);
