@@ -396,6 +396,7 @@ export class CasindoraStream {
       mesh.userData.casProps = true;
       b.mesh = mesh;
       tile.group.add(mesh);
+      world.copies?.add(mesh);
       world.leafRing?.add(mesh, b.geo);
     }
   }
@@ -441,6 +442,8 @@ export class CasindoraStream {
       for (const [k, cell] of trees.grid) if (cell.some((n) => gone.has(n))) trees.grid.set(k, cell.filter((n) => !gone.has(n)));
     }
     const own = new Set(tile.group.children);
+    // The leaves of a mesh hang under it.
+    world.copies?.drop((m) => own.has(m) || own.has(m.parent));
     world.leafRing?.drop((m) => own.has(m));
     tile.group.removeFromParent();
     tile.group.traverse((o) => {
