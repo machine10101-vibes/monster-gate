@@ -23,6 +23,8 @@ const IDLE_MS = 75_000;
 const PART = 40;
 /** A leading champion that has not moved for this long gives up on where it was going. */
 const STUCK_MS = 9000;
+/** ... and tries it again after this long. */
+const PASSED_MS = 45_000;
 /** A leading champion waits for whoever is further off than this, or in worse health than that. */
 const WAIT_FAR = 17;
 const WAIT_HP = 0.5;
@@ -56,7 +58,7 @@ export function createFinderRuns(hooks) {
     const spot = finderInstance(instance);
     const mine = monsters().filter((m) => spot.instance.contains(m.homeX ?? m.x, m.homeZ ?? m.z) && !m.passive);
     const run = {
-      id: `fr_${(++seq).toString(36)}`, place: instance, at: now(), endedAt: null, gate: { x: spot.x, z: spot.z }, partyId, made, monsters: mine, goal: goalOf(spot, mine), felled: 0, down: new Set(), passed: new Set(),
+      id: `fr_${(++seq).toString(36)}`, place: instance, at: now(), endedAt: null, gate: { x: spot.x, z: spot.z }, partyId, made, monsters: mine, goal: goalOf(spot, mine), felled: 0, down: new Set(), passed: new Map(),
       people: [], champions: [], roles: new Map(), stats: new Map(), orders: 'follow', toldAt: 0, told: new Map(),
       foes: [], hunters: [], standing: [], focus: new Map(), anchor: null, leader: null, next: null, nextAt: 0, entered: false,
     };
@@ -214,12 +216,14 @@ export function createFinderRuns(hooks) {
       const d = far(run.next, run.leader);
       if (!run.nearest || run.nearest.id !== run.next.id || d < run.nearest.d - 1 || far(run.nearest, run.leader) > 3) run.nearest = { id: run.next.id, d, x: run.leader.x, z: run.leader.z, at: t };
       if (t - run.nearest.at < STUCK_MS) return;
-      run.passed.add(run.next.id);
+      run.passed.set(run.next.id, t);
       run.next = null;
     }
     if (t < run.nextAt) return;
     run.nextAt = t + 900;
+    for (const [id, at] of run.passed) if (t - at > PASSED_MS) run.passed.delete(id);
     run.next = nextFoe(run, run.leader);
+    run.nearest = null;
   }
 
   /** Where a leading champion goes next: the nearest foe by the way there. Those that have come back since the group felled them are left be, while there are others. */
@@ -259,7 +263,9 @@ export function createFinderRuns(hooks) {
       look(run, t);
       // With nobody of the group about, they wait where they are and mend.
       for (const c of run.champions) {
-        champions.turn(run, c, t, dt);
+        // After a long tick they take their steps one by one all the same, or they would walk past every corner.
+        const steps = Math.max(1, Math.ceil(dt / 0.07));
+        for (let i = 0; i < steps; i++) champions.turn(run, c, t, dt / steps);
         hooks.dirty(c);
       }
       if (t - run.toldAt >= TELL_MS) tell(run);

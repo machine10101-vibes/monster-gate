@@ -153,9 +153,12 @@ test('champions fight for the hunter: the nest is cleared, the boss falls, and e
   try {
     const run = await w.group(ann, ['dps']);
     const session = ann.session();
-    for (const m of run.monsters) { m.hp = Math.min(m.hp, 3); m.dmg = 0; }
     // They go on by themselves while the hunter keeps up with them.
-    const keepUp = setInterval(() => { if (run.leader) { Object.assign(session, { x: run.leader.x, z: run.leader.z, zone: 'cave', lastInput: srv.world.now(), hp: session.maxHp }); ann.send('ping'); } w.skip(170); }, 25);
+    const keepUp = setInterval(() => {
+      for (const m of run.monsters) if (!m.dead) m.hp = Math.min(m.hp, 3);
+      for (const c of run.champions) if (c.hp > 0) c.hp = c.maxHp;
+      session.hp = session.maxHp;
+      if (run.leader) { Object.assign(session, { x: run.leader.x, z: run.leader.z, zone: 'cave', lastInput: srv.world.now(), hp: session.maxHp }); ann.send('ping'); } w.skip(170); }, 25);
     try { await until(() => ann.run?.done, 40_000); } finally { clearInterval(keepUp); }
     assert.equal(ann.run.goal.done, 1);
     assert.ok(ann.run.felled > 1);
