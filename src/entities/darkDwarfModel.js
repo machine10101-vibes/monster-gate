@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { S } from '../data/pirates.js';
-import { PAL_DARK_DWARF, PAL_DARK_BOLT, PAL_SLAGMASTER, PAL_BLACK_ROCK } from '../data/blackRock.js';
+import { PAL_DARK_BOLT, PAL_SLAGMASTER, PAL_BLACK_ROCK } from '../data/blackRock.js';
 import { hash3, shade, smoothstep } from '../engine/voxel.js';
 import { buildPirateRig, HIP_Y, ARM_X } from './pirates.js';
 import { C, DETAIL, GLOW, carve, cell, ell, paintHead, se, usePal } from './piratePaint.js';
@@ -10,13 +10,14 @@ import { C, DETAIL, GLOW, carve, cell, ell, paintHead, se, usePal } from './pira
  * fighting men do, cut down and broadened into dwarfs: legs three fifths as long, a barrel of a chest, thick arms
  * and a big head. Each has ashen skin, eyes like coals, a beard to the belt and its own iron.
  *
- * Blackrock Ironbreaker   a horned iron cap, iron on both shoulders and a bearded axe.
  * Blackrock Arbalest      a leather hood bound in iron and a steel crossbow held in the left hand.
  * The Slagmaster          half as big again: a forge mask with a burning slit, spiked shoulders, a beard like
  *                         forge fire and a two-bladed axe whose edges glow.
  * King Black Rock         twice a dwarf's size: a black helm under a crown of gold spikes, a coal-black beard
  *                         ringed in gold, a blood-dark mantle with an ash-grey collar, and a warhammer as tall as
  *                         he is, its head cut with burning runes.
+ *
+ * The Blackrock Ironbreaker is a body of his own (src/entities/ironbreaker.js).
  */
 // Supply the fitted pieces to the rig before it meshes and caches them.
 function delve(tag, pal, helm, extras) {
@@ -31,7 +32,6 @@ function delve(tag, pal, helm, extras) {
   });
 }
 
-export const buildDarkDwarfAxe = () => delve('da', PAL_DARK_DWARF, 'horn', axeExtras);
 export const buildDarkDwarfBolt = () => delve('db', PAL_DARK_BOLT, 'hood', boltExtras);
 export const buildSlagmaster = () => delve('ds', PAL_SLAGMASTER, 'mask', slagExtras);
 export const buildBlackRock = () => delve('dk', PAL_BLACK_ROCK, 'crown', kingExtras);
@@ -166,7 +166,6 @@ function paintBeard(len, rings = false, burning = false) {
 
 /**
  * The helm, a shell over the crown of the head from the brow up.
- *   'horn'   an iron cap with a bronze brow band, a nasal, cheek guards and two short horns
  *   'hood'   a leather hood with an iron brow band
  *   'mask'   an iron cap and a forge mask over the whole face, slit for the eyes, with two tall horns
  *   'crown'  a black helm with a nasal and cheek guards, under a crown of gold spikes with a burning stone
@@ -211,7 +210,7 @@ function paintHelm(kind) {
     }
     // Cheek guards and the nasal.
     if (yr >= 2.6 && yr < 7.3 && ax >= 5.2 && dz > -3 && dz < 4.6 && skull(dx, yr, dz, 1.4) && !skull(dx, yr, dz, 0.1)) return metal(x, y, z);
-    if (kind !== 'mask' && ax < 0.9 && yr >= 4.4 && yr < 7.3 && dz >= 6 && dz < 7.5) return black ? C.gold(x, y, z) : tone(IRON_HI, x, y, z, 44);
+    if (black && ax < 0.9 && yr >= 4.4 && yr < 7.3 && dz >= 6 && dz < 7.5) return C.gold(x, y, z);
     if (kind === 'mask') {
       // The forge mask: a plate over the face with a slit for the eyes and three breathing slots.
       if (dz > 2 && yr >= 2.4 && yr < 7.3 && skull(dx, yr, dz, 1.4) && !skull(dx, yr, dz, 0.1)) {
@@ -221,14 +220,13 @@ function paintHelm(kind) {
       }
     }
     // Horns, out from the temples and up.
-    if (kind === 'horn' || kind === 'mask') {
-      const tall = kind === 'mask' ? 1.5 : 1;
+    if (kind === 'mask') {
       for (let k = 0; k <= 18; k++) {
         const s = k / 18;
-        const cx = 6.4 + 5.4 * Math.sin(s * 2.2) * (tall > 1 ? 1.15 : 1);
-        const cy = 9.6 + 7.1 * s ** 1.3 * tall;
+        const cx = 6.4 + 6.21 * Math.sin(s * 2.2);
+        const cy = 9.6 + 10.65 * s ** 1.3;
         const r = 2.2 * (1 - s) + 0.61;
-        if ((ax - cx) ** 2 + (yr - cy) ** 2 + dz * dz <= r * r) return s < 0.3 ? C.gold(x, y, z) : tall > 1 ? (s > 0.7 ? EMBER | GLOW : 0x847477) : s > 0.6 ? 0xffedca : 0xb58e68;
+        if ((ax - cx) ** 2 + (yr - cy) ** 2 + dz * dz <= r * r) return s < 0.3 ? C.gold(x, y, z) : s > 0.7 ? EMBER | GLOW : 0x847477;
       }
     }
     if (kind === 'crown') {
@@ -282,17 +280,17 @@ function paintPauldron(side, spike = false, black = false) {
 }
 
 /**
- * An axe, carved where the cutlass is (the haft up the blade's line, the edge toward +z). `twin` gives it a second
- * blade behind; `hot` lights the edges.
+ * The Slagmaster's axe, carved where the cutlass is (the haft up the blade's line, an edge toward +z and another
+ * behind), both edges alight.
  */
-function paintAxe(twin = false, hot = false) {
+function paintAxe() {
   usePal(false);
   const HEAD = 26;
   return carve([-3, 3, -10, 36, -12, 12], (ux, uy, uz, x, y, z) => {
     const ax = Math.abs(ux);
-    const az = twin ? Math.abs(uz) : uz;
+    const az = Math.abs(uz);
     const boss = Math.hypot(uy - HEAD, uz);
-    if (boss < 3.1 && ax < 2.6) return boss < 1.6 ? (hot ? EMBER | GLOW : 0xcadaef) : C.gold(x, y, z);
+    if (boss < 3.1 && ax < 2.6) return boss < 1.6 ? EMBER | GLOW : C.gold(x, y, z);
     if (ax < 1.65 && Math.abs(uz) < 1.65 && [8, 15, 21].some(h => Math.abs(uy - h) < 0.85)) return C.gold(x, y, z);
     // The blade: narrow at the socket, flaring to a long edge, its lower corner drawn down into a beard.
     if (az >= 1 && az <= 10.5) {
@@ -301,13 +299,11 @@ function paintAxe(twin = false, hot = false) {
       const down = 2.2 + k * 7.4;
       const edge = 10.5 - Math.max(0, Math.abs(uy - HEAD + 1.2) - 2.5) ** 1.6 * 0.16;
       if (uy <= HEAD + up && uy >= HEAD - down && az <= edge && ax < 1.25 - k * 0.7) {
-        if (az > edge - 1.3) return hot ? (az > edge - 0.6 ? EMBER_HI : EMBER) | GLOW : tone(IRON_HI, x, y, z, 61);
+        if (az > edge - 1.3) return (az > edge - 0.6 ? EMBER_HI : EMBER) | GLOW;
         if (Math.abs(Math.abs(uy - HEAD) - (az - 3) * 0.68) < 0.68 && k < 0.85) return C.goldDark(x, y, z);
         return tone(IRON, x, y, z, 62);
       }
     }
-    // A back-spike on a single axe.
-    if (!twin && uz < -1 && uz > -5.5 && ax < 0.9 && Math.abs(uy - HEAD) < 1.9 * (1 + (uz + 1) / 4.5)) return tone(IRON, x, y, z, 63);
     // The socket and a cap above it.
     if (uy >= HEAD - 3.2 && uy < HEAD + 3.2 && ax < 1.6 && Math.abs(uz) < 1.7) return C.gold(x, y, z);
     if (uy >= HEAD + 3.2 && uy < HEAD + 5 && ax < 1 && Math.abs(uz) < 1) return C.goldDark(x, y, z);
@@ -540,14 +536,6 @@ function dwarfHead(parts, piece, helm) {
   parts.helm = hang(parts.head, piece, 'helm-' + helm, () => paintHelm(helm));
 }
 
-function axeExtras(parts, piece) {
-  parts.beard = hang(parts.head, piece, 'beard', () => paintBeard(13));
-  parts.pauldron = hang(parts.armR, piece, 'pauldron', () => paintPauldron(1), 0, 1.2, 0);
-  parts.pauldronL = hang(parts.armL, piece, 'pauldron-1', () => paintPauldron(-1), 0, 1.2, 0);
-  parts.sword.clear();
-  parts.sword.add(piece('axe', () => paintAxe()));
-}
-
 function boltExtras(parts, piece) {
   parts.beard = hang(parts.head, piece, 'beard-short', () => paintBeard(9));
   // The crossbow lies along the left forearm, as the gunner's pistol does: the same arm comes up to loose it.
@@ -564,7 +552,7 @@ function slagExtras(parts, piece) {
   parts.pauldron = hang(parts.armR, piece, 'pauldron-s', () => paintPauldron(1, true), 0, 1.2, 0);
   parts.pauldronL = hang(parts.armL, piece, 'pauldron-s-1', () => paintPauldron(-1, true), 0, 1.2, 0);
   parts.sword.clear();
-  parts.sword.add(piece('axe-twin', () => paintAxe(true, true)));
+  parts.sword.add(piece('axe-twin', () => paintAxe()));
   parts.sword.scale.setScalar(1.15);
 }
 

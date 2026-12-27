@@ -70,8 +70,8 @@ const ASH_SKIN = [0x8c8680, 0x98928c, 0xa49e98, 0xb0aaa4];
 const ASH_SHADE = [0x6c6862, 0x78746e];
 const ASH_BEARD = [0xbab6ae, 0xcecac2, 0xe2ded6];
 
-/** A Blackrock Ironbreaker: soot-black mail and plate, scorched bronze where a pirate wears brass, an ember sash. */
-export const PAL_DARK_DWARF = {
+/** What the others start from: soot-black mail and plate, scorched bronze where a pirate wears brass, an ember sash. */
+const PAL_DARK_DWARF = {
   navy: [0x1c1a1a, 0x232020, 0x2a2727, 0x322e2e, 0x3a3636],
   navyDark: [0x0e0d0d, 0x131212, 0x181616],
   gold: BRONZE,

@@ -979,7 +979,7 @@ export const MONSTERS = [
   },
   {
     id: 'darkdwarfaxe', name: 'Blackrock Ironbreaker', level: 72, temper: 'Grim', style: 'Melee', habitat: 'The Blackrock Delve, under the south face of Mount Durnhal, reached by the monster gate at the Sundered Door beside the King\'s Road just below Durnhal Hold',
-    desc: 'A dark dwarf of the Delve\'s garrison: ash-grey skin, a beard black as coal, eyes like embers under a horned helm, black mail and a broad axe with a hot edge. Ironbreakers stand as high as a hunter\'s chest and hit like someone twice the size. They draw the axe well back and hew straight down. They hold the three halls on the way to the throne.',
+    desc: 'A dark dwarf of the Delve\'s garrison: ash-grey skin, a beard black as coal clasped with live embers, one horn left on the helm, blued plate and a broad axe still red from the forge. On the left shoulder sits a plate as big as a shield, with a mountain split by fire on it. Ironbreakers stand as high as a hunter\'s chest and hit like someone twice the size. They hew across from behind the plate, bring the axe straight down with both hands, or charge with the plate in front. They hold the three halls on the way to the throne.',
   },
   {
     id: 'darkdwarfbolt', name: 'Blackrock Arbalest', level: 74, temper: 'Patient', style: 'Ranged', habitat: 'The back of each hall of the Blackrock Delve',

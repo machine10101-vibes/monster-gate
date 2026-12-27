@@ -129,6 +129,18 @@ after pictures sent to the owner. They go live once all ten are done.
 - `makeFighter` takes `round` (how far a body may turn over a standing foot); `settleFlat` moved from the Strawling to `boneMan.js` for both.
 - Tests: `grimthresh-model` (13, new); he is in `monster-steps`, `monster-same-view` and `den-monsters`; `sheaf-art` and `boss-specials` know his new parts and the bale's flight.
 
+## 70. Blackrock Ironbreaker (`src/entities/ironbreakerForm.js`, `ironbreaker.js`)
+
+- Body: 70500 triangles in 27 pieces, in place of a stiff doll in pale steel with a white beard and a thin axe. A dwarf as broad as a door in blued plate rimmed with bronze over mail; on his left shoulder a bent plate as big as a shield, gouged and bolted,
+  with the Delve's mark on it (a black mountain split by fire); a cone of a helm with spectacles, one horn whole and the other broken off and capped; a coal-black beard to the belt held by three clasps with a live coal in each; a kilt of iron-shod
+  straps, a long apron with three chevrons, a hammer in his belt; and a broad bearded axe, still red to white along the edge from the forge.
+- Movement: he has the dwarf's own rig now, so his feet stay where he sets them and his weight goes over them. Three blows: across from behind the plate, wound right round; over his head with both hands and down into the floor, where it strikes
+  sparks; and a charge with the plate first, his chin behind it and the axe trailing. The edge blazes as he gathers himself. World 1 sends the charge as a third of his blows' looks; what it does and when is as it was.
+- Alone: he tries the edge with his thumb, pulls at his beard and grumbles, raps his breastplate, and stretches his back.
+- Death: his knees go, the axe drops and rings beside him, and he falls on his face under all that iron while the embers in him go out.
+- Damage, timing and reach are as they were. The codex tells of the plate, the one horn and the three blows. The old axe, horned cap and builder are gone from `darkDwarfModel.js`; the other three still use the rest of it.
+- Tests: `blackrock-dwarves-model` (7, new, for all four in time); he is in `monster-steps`, `monster-same-view` and the habits' part of `weapon-grips`.
+
 ## Failures and retries
 
 - 2026-12-27 01:11, 61, iteration 1, `shellscuttler-model` after its legs were moved to `crabLegs.js`. Exact error: "cos is not defined" (5 of 6). Root cause: a name still used was
@@ -246,6 +258,12 @@ after pictures sent to the owner. They go live once all ten are done.
   frame; so big that his foot was twisted as far as an ankle goes before his next step; the crows that had flown off were still counted far up. Retry: flat feet as built, a step sooner (`round` 0.92, which `makeFighter` first did not pass on), the crows come
   home once hidden. Outcome: all pass.
 - 2026-12-27 05:47, 69, iteration 5, beside an orc: the blade hung across his face. Retry: turned out to his side. Outcome: his face is clear from the front and three quarters.
+- 2026-12-27 06:03, 70, iteration 1, measured. In the fall his shoulder went 0.29 m into the floor and in the charge his kilt 0.25 m. Root causes: laid down as thin as a man; short legs in a man's stride with his hips tipped forward. Retry: thicker
+  lying down, a shorter stride with his hips level. Outcome: nothing deeper than 0.03 m in the charge, 0.11 m at the moment he lands on that plate, 0.09 m as he lies.
+- 2026-12-27 06:04, 70, iteration 2, read before it was run: `weapon-grips` wants a carried blade up and forward, and he held his axe back behind him. Retry: up beside him, edge to the front, in every stance between blows. Outcome: passes, his habits too.
+- 2026-12-27 06:05, 70, iteration 3, his new tests. Exact errors: "skullOf is not defined" (7 of 7); then 3 of 10: "and into the ground before him: 0.537...", "at -0.05 his left hand is 0.100... m off the haft", "nothing of him goes into it: -0.134...". Root causes:
+  an import taken out on the word of a script that misreads spread calls; the test looked at the middle of the axe's head, not its edge; a limit that left no room for one frame of the swing; the fall above. The axe also dipped 0.42 m through the floor
+  as his arm dropped. Retry: the import back; the test measures the lowest of the axe (within 0.05 m of the floor) and allows 0.12 m; he lets go of it sooner. Outcome: 7/7.
 
 ## Checks
 
@@ -267,6 +285,8 @@ after pictures sent to the owner. They go live once all ten are done.
   console errors.
 - 69, 2026-12-27 05:53: four groups 301/301 (every monster's model test), 255/255, 72/72, 190/190 (every monster's walk); `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Last Sheaf with no
   console errors.
+- 70, 2026-12-27 06:12: four groups 308/308 (every monster's model test), 240/240, 73/73, 193/193 (every monster's walk); `court-delve-drops` and the catalog's tests 10/10; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the
+  Blackrock Delve, standing and charging, with no console errors but two refused outside requests.
 
 ## Release
 
