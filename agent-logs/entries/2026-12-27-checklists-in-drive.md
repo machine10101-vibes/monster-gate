@@ -34,7 +34,7 @@
 ## Release
 
 - Pull request #998, squash-merged on 2026-12-27 as `cbb1cf47`; `test-and-build` and `verify` had passed on `435eda50`.
-- Pages: run 52180117278 (build `b8ec4530`, which includes this change) was still going when this was written.
-- World 1: runs 52180105470 and 52180117285 were still going when this was written.
+- Pages: run 52180117278 (build `b8ec4530`, which includes this change) passed; the live game page answers. The run for `cbb1cf47` itself was cancelled by the next merge.
+- World 1: verification runs 52180105470 (`cbb1cf47`) and 52180117285 (`b8ec4530`) passed.
 - No World 1 deploy, migration or edge function for this change: it touches only `AGENTS.md`, `agent-logs/` and `scripts/checklists/`.
 - The icon list's line in the rule and the tool came with this note.
