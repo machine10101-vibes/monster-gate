@@ -320,5 +320,5 @@ test('the guide in words: the great attack, what falls there and nowhere else, r
   const you = { place: 9, name: 'Ann', cls: 'warrior', me: true, ms: 99_000, dens: 1, n: 1 };
   assert.match(fastestHtml({ rows, you }), /&lt;i&gt;.*1:12.*class="me apart".*1:39/s);
   assert.match(recordsHtml({ rows, you: null }), /class="pts">4<small> of 29/);
-  assert.match(fastestHtml({ rows: [], you: null }), /No group has a time/);
+  assert.match(fastestHtml({ rows: [], you: null }), /Nobody has a time/);
 });

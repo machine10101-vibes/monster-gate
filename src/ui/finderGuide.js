@@ -6,6 +6,7 @@
 import { BOSS_SPECIALS } from '../data/bossSpecials.js';
 import { BOSS_TIPS } from '../data/bossTips.js';
 import { ALL_GEAR_DROPS, SLOT_LABEL, WEAPON_LABEL, gearById, monsterById } from '../data/catalog.js';
+import { FAIR_ABOVE } from '../data/finderRecord.js';
 import { FINDER_INSTANCES, finderInstance, finderLevel } from '../data/groupFinder.js';
 import { flushThumbs, renderThumb } from './catalog.js';
 import { className, el, esc, mmss, num, put, text } from './coliseumBits.js';
@@ -36,7 +37,7 @@ function ladderHtml(data, heads, cells) {
 }
 export function fastestHtml(data) {
   if (!data) return '<p class="gf-note">Asking World 1.</p>';
-  if (!data.rows.length) return '<p class="gf-note">No group has a time here yet. The first one tops the list.</p>';
+  if (!data.rows.length) return '<p class="gf-note">Nobody has a time here yet. The first one tops the list.</p>';
   return ladderHtml(data, ['Time'], (r) => `<td class="pts">${mmss(r.ms)}</td>`);
 }
 export function recordsHtml(data) {
@@ -49,7 +50,7 @@ export function recordsHtml(data) {
 export function guidePage(finder, close) {
   const root = el('gf-guide', `<div class="gf-guide-head"><i class="gf-face big"></i><div><small data-land></small><h3 tabindex="-1" data-name></h3><p data-boss></p><p class="gf-best" data-mine></p></div><div class="gf-guide-acts"></div></div>
     <section class="gf-tip"><h4 data-title></h4><p data-tip></p></section>
-    <div class="gf-guide-cols"><section><h4>Who lives there</h4><div class="gf-foes" data-foes></div></section><section><h4>Fastest groups</h4><div data-fast></div><p class="gf-note" data-fair></p></section></div>
+    <div class="gf-guide-cols"><section><h4>Who lives there</h4><div class="gf-foes" data-foes></div></section><section><h4>Best times</h4><div data-fast></div><p class="gf-note" data-fair></p></section></div>
     <section><h4>What the boss can leave you</h4><div class="gf-drops" data-drops></div></section>`);
   const back = button('gf-link gf-back-link', 'Back to all instances', close);
   root.prepend(back);
@@ -86,7 +87,7 @@ export function guidePage(finder, close) {
     let frames = 90;
     const pump = () => { flushThumbs(20); if (id === next && root.isConnected && --frames > 0) requestAnimationFrame(pump); };
     requestAnimationFrame(pump);
-    text($('fair'), `Times count while nobody in the group is more than 15 levels above ${finderLevel(id)}.`);
+    text($('fair'), finderLevel(id) + FAIR_ABOVE < 99 ? `Times count while nobody in the group is above level ${finderLevel(id) + FAIR_ABOVE}.` : '');
     finder.askAbout(id);
     paint();
   }
