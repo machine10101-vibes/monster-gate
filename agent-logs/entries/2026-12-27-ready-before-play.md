@@ -25,10 +25,19 @@
 - The rehearsal takes 0.7 s in all in Node, a few ms per frame; the longest single act (the first pet) took 0.2 s.
 - Matching 31 nodes with 212 of the world: 0.24 ms before (the search alone), 0.017 ms now (the whole update).
 - New tests: `tests/lamps.test.js`, `tests/shader-watch.test.js`, `tests/rehearsal.test.js`, `tests/node-lookup.test.js` (200 crowded random worlds against the old search). `tests/shader-compile.test.js` reads the same two questions to the card in their new file.
-- Whole suite: run by this pull request's own checks. Locally 2,885 client tests had passed and none had failed when it was put up, with the rest still running. `npm run build`: ok.
+- Whole suite on the merged code: every client test and all 664 server tests pass, run in parts; the pull request's own checks ran them again. `npm run build`: ok. `node server/scripts/smoke.mjs`: ok.
+- The last in-game check on `30493fa2`: 0 pixels different in town, at night and in a den but for the flames; The Antlered Barrow entered for the first time made 25 programs behind its page (3.6 s in the slow test browser) and none after; no shader error.
 - Not measured: the length of the stutters, on a real phone or graphics card or in the test browser, whose own frames are too slow and uneven to tell.
 
 ## Failures
 - 2026-12-27, iteration 1, the rehearsal in the browser: "Cannot redefine property: audio". Root cause: the stand-in game's sound cannot be replaced in place. Outcome: the stand-in is wrapped instead; the game had gone on without the rehearsal as meant.
 - 2026-12-27, iteration 2, the rehearsal in the browser: some skills still made programs in play. Root cause: three.js forgets a shader's source with its last material and numbers it anew. Outcome: one spare material of every source is kept.
 - 2026-12-27, a comparison by a campfire differed in 128,278 pixels. Root cause: the check lit the fire without a burn time, so its light was not a number, which spoiled the old picture; the game always gives one. Outcome: with a burn time, 0 pixels.
+
+## Release: #992
+
+- Merged as `50a66f5e` on 2026-12-27 at 08:57 UTC, every check of the pull request green on `30493fa2`, `verify-xp-persistence` included.
+- Pages run 52084682724: success (08:58 UTC). https://monstergate.online/version.json says `50a66f5`; the live game was opened in a browser on the new files and loads to its title without an error of its own.
+- World 1 production verification run 52084682728: still running when this was written.
+- No Render deploy: `server/` and what it reads of `src/data` did not change.
+- Not checked live: signing in and hunting on the live site, a real phone, a real graphics card.
