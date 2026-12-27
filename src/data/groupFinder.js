@@ -19,7 +19,9 @@ import { VELTHRA_DEN } from './velthraDen.js';
  * The Group Finder: hunters queue for instances, alone or as a party, and World 1 makes groups of them
  * (server/groupFinder.js). What both sides must agree on is here, with the matching itself.
  *
- * A party in the queue is one ticket, and is never split: { id, members: [{ id, roles }], instances, full, queuedAt }.
+ * A party in the queue is one ticket, and is never split: { id, members: [{ id, roles }], instances, full, fill, queuedAt }.
+ * `full` waits for four hunters in their places; `fill` lets champions (src/data/champions.js) take the places nobody
+ * has come for, so that every sign-up comes to a group; with neither, two hunters are enough.
  */
 export const FINDER_ROLES = ['tank', 'healer', 'dps'];
 export const FINDER_ROLE_LABEL = { tank: 'Tank', healer: 'Healer', dps: 'Damage' };
@@ -33,6 +35,29 @@ export const READY_MS = 40_000;
 export const ROLES_MS = 45_000;
 /** Turning a group down, or letting its ready check run out, keeps a hunter out of the queue this long. */
 export const LOCK_MS = 60_000;
+/** How long hunters wait for others before champions take the empty places: when nobody else was there to be told of the group, and when somebody was. */
+export const CHAMPIONS_ALONE_MS = 10_000;
+export const CHAMPIONS_MS = 30_000;
+export const championsWait = (ticket) => (ticket.told?.size ? CHAMPIONS_MS : CHAMPIONS_ALONE_MS);
+
+/**
+ * What a role does in an instance (server/finderRuns.js). A tank's blows weigh `threat` times as much with a monster,
+ * and one that is after somebody else turns to the tank who strikes it; a tank takes `guard` less from every blow. A
+ * healer's mending of others is `mend` stronger. Damage dealers bring their blows.
+ */
+export const ROLE_EFFECTS = { tank: { threat: 4, guard: 0.2 }, healer: { mend: 0.25 }, dps: {} };
+export const ROLE_LINE = {
+  tank: 'Monsters you strike turn on you. You take 20% less damage.',
+  healer: 'Your heals on others are 25% stronger.',
+  dps: 'Bring them down before they bring you down.',
+};
+/** A group under way: how long a place is kept for a hunter whose connection is lost, and for one who has left the instance. */
+export const RUN_AWAY_MS = 180_000;
+export const RUN_OUT_MS = 600_000;
+/** How long a group stays together once its work is done. */
+export const RUN_OVER_MS = 300_000;
+/** What a champion is told: to stay with the hunters, or to go on ahead. */
+export const RUN_ORDERS = ['follow', 'lead'];
 
 /** What a class can do for a group. Only a Paladin's prayers mend somebody else (src/systems/skillcast.js healTargeted). */
 const CLASS_ROLES = { warrior: ['tank', 'dps'], paladin: ['tank', 'healer', 'dps'], ranger: ['dps'], mage: ['dps'], rogue: ['dps'] };
@@ -116,6 +141,13 @@ export function castRoles(members) {
   return Object.fromEntries(members.map((m) => [m.id, seats[m.id] || m.roles[0] || 'dps']));
 }
 
+/** The places champions take beside these hunters, up to a full group: the tank's first, then the healer's. */
+export function emptyPlaces(members) {
+  const held = Object.values(seat(members));
+  const open = FINDER_ROLES.flatMap((role) => Array(FINDER_SLOTS[role] - held.filter((r) => r === role).length).fill(role));
+  return open.slice(0, Math.max(0, FINDER_SIZE - members.length));
+}
+
 /** Tickets of one make are tried only this many deep: the ones after would give the same groups to later comers. */
 const DEEP = 3;
 const makeOf = (t) => t.members.map((m) => FINDER_ROLES.filter((r) => m.roles.includes(r)).join('')).sort().join('|') + (t.full ? '!' : '');
@@ -168,8 +200,30 @@ export function matchGroup(tickets, { now = 0, apart = () => false, order = (ids
           const group = gather(anchor, pool, size, quick
             ? (picked) => size === FINDER_SIZE || (picked.length > 1 && (now === null || picked.some((t) => now - t.queuedAt >= QUICK_WAIT_MS)))
             : (picked) => seatsAll(everyone(picked)), apart);
-          if (group) return { instance, tickets: group, quick };
+          if (group) return { instance, tickets: group, quick, champions: group.some((t) => t.fill) ? emptyPlaces(everyone(group)) : [] };
         }
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * The next group that champions make up the number of, or null: whoever has waited long enough for hunters goes, with as
+ * many of those who wait as can be seated beside them.
+ */
+export function fillGroup(tickets, { now = 0, apart = () => false, order = (ids) => ids } = {}) {
+  const line = tickets.filter((t) => !t.full).sort((a, b) => a.queuedAt - b.queuedAt || String(a.id).localeCompare(String(b.id)));
+  const everyone = (picked) => picked.flatMap((t) => t.members);
+  for (const anchor of line) {
+    if (!anchor.fill || (now !== null && now - anchor.queuedAt < championsWait(anchor))) continue;
+    const places = order(anchor.instances);
+    for (let size = FINDER_SIZE; size >= anchor.members.length; size--) {
+      for (const instance of places) {
+        const pool = line.filter((t) => t !== anchor && t.instances.includes(instance)).slice(0, 12);
+        // A party that chose its roles badly goes as it is.
+        const group = size === anchor.members.length ? [anchor] : gather(anchor, pool, size, (picked) => seatsAll(everyone(picked)), apart);
+        if (group) return { instance, tickets: group, quick: true, champions: emptyPlaces(everyone(group)) };
       }
     }
   }

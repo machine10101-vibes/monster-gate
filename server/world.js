@@ -20,6 +20,8 @@ import { createCombatLoot } from './combat-loot.js';
 import { GEAR_REQ_STATS, meetsGear, usableArmor } from './gearGate.js';
 import { createPvpRuntime } from './pvp.js';
 import { createGroupFinder } from './groupFinder.js';
+import { createFinderRuns } from './finderRuns.js';
+import { provoke, targetFor } from './threat.js';
 import { normalizePvpLog } from '../src/data/pvpLog.js';
 import { normalizeFieldRecord } from '../src/data/battlefield.js';
 import { normalizeGauntlet } from '../src/data/gauntlet.js';
@@ -424,6 +426,7 @@ export class World {
     this.nodeRandom = opts.nodeRandom || Math.random;
     // The roll that turns a regrown ore rock into a silver or gold deposit (src/data/preciousMetals.js).
     this.depositRandom = opts.depositRandom || Math.random;
+    this.combatRandom = opts.combatRandom || Math.random;
     // The roll for a monster's blow missing a hunter whose armor carries silver or gold upgrades.
     this.evadeRandom = opts.evadeRandom || Math.random;
     this.specialRandom = opts.specialRandom || Math.random;
@@ -433,12 +436,13 @@ export class World {
       parties: { partyOf: (id) => this.social?.parties?.partyOf(id) || null, get: (id) => this.social?.parties?.parties?.get(id) || null },
       persist: this.persist,
       now: this.now,
-      damageFor: (player, combo) => {
-        const item = worldCombatItem(player);
-        const base = Number(item?.dmg) || 8;
-        const strength = strengthMultiplier(levelForXp(player.strengthXp || 0, 'strength'));
-        if (item?.kind === 'melee') return rollMeleeDamage(item, combo, { melee: strength }, opts.combatRandom || Math.random);
-        return { damage: Math.round(base * (0.9 + (opts.combatRandom || Math.random)() * 0.25)), crit: false };
+      damageFor: (player, combo) => this.blowOf(player, combo),
+      patronOf: (champion, monster) => this.runs.patron(champion, monster),
+      sharersOf: (hunter, monster) => this.runs.sharers(hunter, monster),
+      onHit: (by, monster, dealt, felled) => {
+        if (monster.zone === 'cave') provoke(monster, by.id, Math.max(1, dealt), this.runs.roleOf(by.id), this.now());
+        this.runs.dealt(by, monster, dealt, felled);
+        if (felled) this.runs.gone(monster, by);
       },
       cooldownFor: (player, previousCombo, combo) => {
         const item = worldCombatItem(player);
@@ -500,7 +504,33 @@ export class World {
       inviteTtl: opts.inviteTtl,
     });
     this.pvp = opts.pvp || createPvpRuntime(this, { random: opts.combatRandom, arenaRandom: opts.arenaRandom, shrineRandom: opts.shrineRandom, countdownMs: opts.pvpCountdownMs, levelOf: opts.pvpLevelOf, cup: opts.pvpCup });
+    // Groups of the Group Finder on their way through an instance, and the champions with them.
+    const finderBusy = (s) => !!(s.pvpMatchId || s.pvpProposalId || s.riftRunId || s.charterActive || s.charterBusy);
+    this.runs = createFinderRuns({
+      now: () => this.now(),
+      send: (session, type, data) => send(session.ws, type, data),
+      live: (id) => this.players.get(id),
+      monsters: () => this.monsters,
+      random: opts.finderRandom,
+      busy: finderBusy,
+      levelOf: (s) => hunterLevel((stat) => levelForXp(s[`${stat}Xp`] || 0, stat)),
+      partyOf: (id) => this.social.parties.partyOf(id),
+      formParty: (ids, leader) => this.social.bringTogether(ids, leader),
+      leaveParty: (session) => { if (this.social.parties.partyOf(session.id)) void this.social.handle(session, { type: 'party_leave' }); },
+      itemOf: worldCombatItem,
+      dirty: (c) => this.dirty.add(c.id),
+      provoke: (monster, by, amount, role) => provoke(monster, by, amount, role, this.now()),
+      danger: (monster, x, z) => this.dangerAt(monster, x, z),
+      show: (c, type, frame) => {
+        for (const p of this.players.values()) if (!p.gone && inAoi(p, c, this.aoi)) this._send(p.ws, type, frame);
+      },
+      fight: (c, monster, times) => {
+        const blow = this.blowOf(c, c.combo);
+        this.combatLoot.strike?.(c, monster, blow.damage * times, blow.crit)?.catch?.((err) => console.warn('champion strike', err?.message || err));
+      },
+    });
     this.finder = createGroupFinder({
+      runs: this.runs,
       now: () => this.now(),
       send: (session, type, data) => send(session.ws, type, data),
       live: (id) => this.players.get(id),
@@ -509,7 +539,7 @@ export class World {
       formParty: (ids, leader) => this.social.bringTogether(ids, leader),
       apart: (a, b) => this.social.unwelcome(a.userId, b.userId) || this.social.unwelcome(b.userId, a.userId),
       // In a match, the Rift or out at sea a hunter cannot be called away. They keep their place in the queue meanwhile.
-      busy: (s) => !!(s.pvpMatchId || s.pvpProposalId || s.riftRunId || s.charterActive || s.charterBusy),
+      busy: finderBusy,
       // Whoever is on the Colosseum's list has somewhere to go already, and is not told of groups that want hunters.
       taken: (s) => !!s.pvpQueued,
       inside: (s, inst) => inst.instance.contains(s.x, s.z),
@@ -1118,6 +1148,8 @@ export class World {
       pvp_fill: true,
       pvp_watch: true,
       group_finder: true,
+      /** Champions fill the empty places of a group, and World 1 follows it through its instance (server/finderRuns.js). */
+      finder_runs: true,
       pvp_seat_ms: this.pvp.seatMs,
       world_ms: this.now(),
       resources: this.resourceEdits,
@@ -1201,7 +1233,31 @@ export class World {
     }
     // The Colosseum's own champions (server/pvpChampions.js), and whoever stands in for a fighter who is away, are seen like anybody else in a match.
     if (session.pvpMatchId) out.push(...this.pvp.company(session));
+    for (const c of this.runs.company()) if (inAoi(session, c, this.aoi)) out.push(c);
     return out;
+  }
+
+  /** What a hunter's or a champion's plain blow comes to with the weapon they hold, before anything is taken off it. */
+  blowOf(player, combo) {
+    const item = worldCombatItem(player);
+    const base = Number(item?.dmg) || 8;
+    const strength = strengthMultiplier(levelForXp(player.strengthXp || 0, 'strength'));
+    if (item?.kind === 'melee') return rollMeleeDamage(item, combo, { melee: strength }, this.combatRandom);
+    return { damage: Math.round(base * (0.9 + this.combatRandom() * 0.25)), crit: false };
+  }
+
+  /** Whether what a monster is winding up to, or has begun, falls on a place. */
+  dangerAt(monster, x, z) {
+    const state = String(monster.state || '');
+    const sp = BOSS_SPECIALS[monster.type];
+    if (sp && monster.special && (state === `${sp.name}wind` || (state === sp.name && monster.special.left))) {
+      return (monster.special.left || sp.marks(monster.special)).some((k) => inMark(k, x, z));
+    }
+    if (monster.areaKit && state.endsWith('wind') && monster.areaKit.skills[state.slice(0, -4)]) {
+      return monster.areaKit.hits(state.slice(0, -4), monster.x, monster.z, monster.skillYaw ?? monster.yaw, x, z);
+    }
+    if (monster.mire?.length && inQuagmawPool(monster.mire, x, z)) return true;
+    return (monster.spikes?.falling || []).some((s) => underSpike(s, x, monster.y, z, monster.y));
   }
 
   /** The boss of an instance: { up, backAt }, or null where no single monster rules (the sewers, the mine). */
@@ -1457,16 +1513,23 @@ export class World {
   /** A heal cast on another hunter. The hunter being healed applies it to their own health; the server checks who, how far and how often. */
   healTarget(session, msg) {
     if (!session.authed || session.gone) return;
-    const target = this.players.get(String(msg.target_id || ''));
-    if (!target || target.gone || target.id === session.id || target.guest) return;
+    const target = this.players.get(String(msg.target_id || '')) || this.runs.champion(String(msg.target_id || ''));
+    if (!target || target.gone || target.id === session.id || target.guest || (target.champion && target.hp <= 0)) return;
     const now = this.now();
     if (now - (session.healAt || 0) < HEAL_GAP_MS) return;
     if (Math.hypot((target.x || 0) - (session.x || 0), (target.z || 0) - (session.z || 0)) > HEAL_RANGE) return;
     if (!sameActivityArea(session.zone, target.zone) || !sameRiftRun(session, target)) return;
     // In the Colosseum World 1 alone mends anybody (server/pvpSkills.js).
     if (session.pvpMatchId || target.pvpMatchId) return;
-    const amount = Math.max(1, Math.min(healCap(target.maxHp), Math.round(Number(msg.amount) || 0)));
+    // The healer of a group mends more (ROLE_EFFECTS in src/data/groupFinder.js).
+    const amount = Math.max(1, Math.min(healCap(target.maxHp), Math.round((Number(msg.amount) || 0) * (1 + this.runs.mendOf(session.id)))));
     session.healAt = now;
+    this.runs.mended(session, target, amount);
+    if (target.champion) {
+      target.hp = Math.min(target.maxHp, target.hp + amount);
+      this.dirty.add(target.id);
+      return;
+    }
     send(target.ws, 'healed', { from_id: session.id, from_name: session.name, amount });
   }
 
@@ -2329,10 +2392,21 @@ export class World {
     });
   }
 
+  /** Somebody left their party, or was put out of it: they are out of the group it went as. */
+  parted(session) {
+    this.runs?.leave(session);
+  }
+
+  /** Everybody a monster may strike: hunters, and the champions of Group Finder groups. */
+  fighters() {
+    return [...this.players.values(), ...this.runs.fighters()];
+  }
+
   /** Keep shared monsters alive when their controlling browser pauses or closes. */
   tickUncontrolledMonsters(t) {
     // Monsters on the move this tick, spaced apart once all have stepped (server/monsterMotion.js).
     const moving = [];
+    const fighters = this.fighters();
     for (const monster of this.monsters) {
       if (monster.dead || monster.hp <= 0) continue;
       // A fel bolt the warlock threw lands once it has flown (src/data/orcWarband.js).
@@ -2354,9 +2428,9 @@ export class World {
         if (monster.x !== before.x || monster.z !== before.z || (monster.type === 'cow' && monster.yaw !== before.yaw) || monster.state !== before.state || oldControllerId) this.dirtyMonsters.add(monster.id);
         continue;
       }
-      const target = [...this.players.values()]
+      const target = targetFor(monster, fighters
         .filter((player) => !player.gone && player.hp > 0 && !hiddenRogue(player) && inAoi(player, monster, monster.aggro || 12))
-        .sort((a, b) => Math.hypot(a.x - monster.x, a.z - monster.z) - Math.hypot(b.x - monster.x, b.z - monster.z))[0];
+        .sort((a, b) => Math.hypot(a.x - monster.x, a.z - monster.z) - Math.hypot(b.x - monster.x, b.z - monster.z)), this.runs.roleOf, t);
       const previous = { x: monster.x, z: monster.z, state: monster.state, hp: monster.hp, yaw: monster.yaw || 0 };
       const dx = target ? target.x - monster.x : (monster.homeX ?? monster.x) - monster.x;
       const dz = target ? target.z - monster.z : (monster.homeZ ?? monster.z) - monster.z;
@@ -2675,7 +2749,7 @@ export class World {
     monster.mire = pools;
     if (!pools.length) return;
     monster.mireAt ||= new Map();
-    for (const p of this.players.values()) {
+    for (const p of this.fighters()) {
       if (p.gone || p.hp <= 0) continue;
       if (Math.abs((p.y ?? monster.y) - monster.y) > 4 || !inQuagmawPool(pools, p.x, p.z)) continue;
       if (t < (monster.mireAt.get(p.id) || 0)) continue;
@@ -2753,7 +2827,7 @@ export class World {
       const due = cast.left.filter((mark) => mark.at <= s + 1e-6);
       if (due.length) {
         cast.left = cast.left.filter((mark) => !due.includes(mark));
-        for (const p of this.players.values()) {
+        for (const p of this.fighters()) {
           if (p.gone || p.hp <= 0 || cast.hit.has(p.id) || Math.abs((p.y ?? monster.y) - monster.y) > 4) continue;
           const mark = due.find((k) => inMark(k, p.x, p.z));
           if (!mark) continue;
@@ -2807,12 +2881,13 @@ export class World {
     const rage = monster.hp < monster.maxHp / 2;
     const state = monster.state || 'idle';
     const winding = state.endsWith('wind') && kit.skills[state.slice(0, -4)] ? state.slice(0, -4) : null;
+    monster.areaKit = kit;
     if (winding) {
       if (t < (monster.attackAt || 0)) return;
       const skill = kit.skills[winding];
       monster.state = winding;
       monster.recoverAt = t + skill.strike * 1000;
-      for (const p of this.players.values()) {
+      for (const p of this.fighters()) {
         if (p.gone || p.hp <= 0) continue;
         if (Math.abs((p.y ?? monster.y) - monster.y) > 4) continue;
         if (!kit.hits(winding, monster.x, monster.z, monster.skillYaw ?? monster.yaw, p.x, p.z)) continue;
@@ -2925,7 +3000,7 @@ export class World {
       for (const sp of [...S.falling]) {
         if (t < sp.hitAt) continue;
         S.falling.splice(S.falling.indexOf(sp), 1);
-        for (const p of this.players.values()) {
+        for (const p of this.fighters()) {
           if (p.gone || p.hp <= 0 || !inAoi(p, monster, C.reach + 10)) continue;
           if (!underSpike(sp, p.x, p.y, p.z, den.floor)) continue;
           this.hurtByMonster(monster, p, C.dmg, t, { x: sp.x, z: sp.z, knock: C.knock });
@@ -3011,7 +3086,7 @@ export class World {
   landFelBolt(monster, t) {
     const b = monster.felBolt;
     monster.felBolt = null;
-    const p = this.players.get(b.id);
+    const p = this.players.get(b.id) || this.runs.champion(b.id);
     if (!p || p.gone || p.hp <= 0) return;
     if (Number.isFinite(p.y) && Math.abs(p.y + 1 - b.ay) > 3) return;
     if (!felBoltStrikes(b.ox, b.oz, b.ax, b.az, p.x, p.z)) return;
@@ -3028,6 +3103,7 @@ export class World {
     const armor = usableArmor(target);
     const evade = evadeFromUpgrades(Object.values(armor), target.combatUpgrades, gearById);
     if (evade > 0 && this.evadeRandom() < evade) {
+      if (target.champion) return;
       this._send(target.ws, 'monster_hit', { monster_id: monster.id, damage: 0, hp: target.hp, evaded: true });
       return;
     }
@@ -3038,8 +3114,16 @@ export class World {
     const reduction = Math.min(0.72, armorReduction(armor, weapon) + barrier);
     // Every blow (ordinary, special, falling spike) grows with the monster's level (monsterHitDamage).
     const blow = monsterHitDamage(Math.max(1, damage || 2) * (monster?.blowMul || 1), monster?.level);
-    target.hp = Math.max(0, oldHp - mitigatedDamage(blow, levelForXp(target.defenseXp || 0, 'defense'), reduction));
+    // Whoever holds the front of a group takes less (ROLE_EFFECTS in src/data/groupFinder.js).
+    const guard = this.runs.guardOf(target.id);
+    const taken = mitigatedDamage(blow, levelForXp(target.defenseXp || 0, 'defense'), reduction);
+    target.hp = Math.max(0, oldHp - (guard ? Math.max(1, Math.round(taken * (1 - guard))) : taken));
     target.lastMonsterHitAt = t;
+    this.runs.hurt(target, oldHp - target.hp);
+    if (target.champion) {
+      this.dirty.add(target.id);
+      return;
+    }
     // Each blow earns the worn chance of each armor guard (claimGuard).
     if (target.liveVisual?.ench?.a?.length) {
       const guards = armorGuards(target.liveVisual.ench.a.map((id) => ENCHANT_BY_ID[id]).filter(Boolean));
@@ -3098,6 +3182,7 @@ export class World {
 
     this.social.parties.expire();
     this.combatLoot.tick().catch((err) => console.warn('combatLoot.tick', err?.message || err));
+    this.runs.tick(t);
     this.tickUncontrolledMonsters(t);
     this.tickCeilingSpikes(t);
     this.tickRiftRuns(t);
@@ -3117,11 +3202,12 @@ export class World {
     if (!dirtyPlayers && !hasEntityDelta && !farTick) return;
 
     const online = this.players.size;
+    const champions = this.runs.company();
     for (const observer of this.players.values()) {
       if (!observer.interest) observer.interest = new Map();
       const upsert = [];
       const remove = [];
-      const company = observer.pvpMatchId ? this.pvp.company(observer) : [];
+      const company = observer.pvpMatchId ? this.pvp.company(observer) : champions;
       // Champions go when their match does, without a word: whoever saw them is told here.
       for (const id of observer.company || []) if (!company.some((c) => c.id === id) && !this.players.has(id) && observer.interest.delete(id)) remove.push(id);
       observer.company = company.map((c) => c.id);
