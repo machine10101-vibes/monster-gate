@@ -88,6 +88,12 @@ All five passes and the second look are live since 2026-12-27.
 
 Not measured: frame rate on phones and tablets.
 
-Seen on the way: the test step of `test-and-build` took 24 min 44 s of the 25 minutes it is allowed (#963: 23 min 53 s; others 16 to 18). The slowest tests are
-those of the skills, armour and weapons, four of them 87 to 159 s each. Proposed improvement (needs approval): split that step in parallel parts
-with `--test-shard`, before a slow runner fails a good pull request.
+## A check that ran out of time
+
+- 2026-12-27 03:31 UTC, release note (#968), iteration 1. Error: `test-and-build`: `The action 'Run tests' has timed out after 25 minutes.` All 4,462 tests had
+  passed, 0 failed, in the same second. Root cause: the step runs close to its limit, and how long it takes goes by the runner. Tests that this work did
+  not touch took 1.5 times as long as on the quickest run of the day (3,549 s against 2,324 s added up). The step took 16 min and 18 min on quick runners,
+  23 min 53 s on #963 and 24 min 44 s on #966. The tests this work and #963 brought since add about 4 percent. Retry reason: nothing in the code is
+  at fault. Outcome: this note is only on `main` if the check passed on the next run.
+- Four tests of skills, armour and weapons are over a quarter of the whole time.
+- Proposed improvement (needs approval): split that step in parallel parts with `--test-shard`, before slow runners hold up more good pull requests.
