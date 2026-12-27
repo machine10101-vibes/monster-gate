@@ -48,8 +48,10 @@ Nothing is written that was not written before, and nothing that is there is rea
 
 - The finder's own new tests (`server/tests/finder-way.test.js`): 6 of 6.
 - Real browsers on a local World 1, a computer and a simulated phone: the mark on both screens, a fall and standing up at the resting place, the boss's tip, a run through the Budge Nest to its results. No page errors.
-- Still running at this commit, no result yet: the whole of `npm test`, `npm run build`, `npm run test:persistence`, `node server/scripts/smoke.mjs`, the browser smoke of the core loop.
-- Not done yet: old and new versions of page and World 1 together in browsers.
+- `npm test`: 4,708 of 4,708. `server/finderRuns.js` got its last change (a mark only near a hunter and while the group stirs) while this ran; all checks of #989 ran on the finished commit and passed.
+- `npm run test:persistence`: 62 of 62. `npm run build`, `node server/scripts/smoke.mjs` and the browser smoke of the core loop (move, attack, evade, village, quest): passed.
+- Old and new versions together in browsers: queue, ready check, a group of four and a fall work both ways, with no page errors. Neither shows a mark button, and with no resting place reached the hunter stood up at the gate.
+- Not checked: a signed-in group on the live site, and a real phone.
 
 Pictures, in `agent-logs/group-finder/`: `three-mark.jpg`, `three-phone-mark.jpg`, `three-phone-tip.jpg`. The gold DEBUG plate belongs to the test page. In `three-phone-tip.jpg` the tip was held open for the picture.
 
@@ -65,4 +67,9 @@ All times UTC on 27 December 2026, about when; task: this one.
 
 ## Release
 
-Not released. Waiting for the owner's word.
+- 2026-12-27: asked for by the owner ("Merge publish and deploy once the checks pass"). PR #989; all its checks passed on `2998abb8`. Squash-merged as `7e3e803b` at about 08:15 UTC.
+- #988 (only what shows is drawn) had been merged just before. On the two together the finder's own tests (87 of 87) and the browser smoke of the core loop passed before the deploy.
+- Site and World 1 verification: both runs passed on `7e3e803b` by 08:28 UTC.
+- World 1: started by hand on Render at 08:33 UTC (`dep-dcocqtuc6qcc73fq3sc0`), live at 08:36 UTC, build `b356a93e`. That is `7e3e803b` and the release note of #988 (#990), which was merged between the last look at main and the deploy; it changes no code. Nobody was playing.
+- `/healthz` shows the new build, World 1's start is in the log without an error, and the game's code on the site holds "Mark for the group".
+- No migration and no Supabase function belongs to this change.
