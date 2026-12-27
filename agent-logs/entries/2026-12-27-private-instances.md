@@ -74,4 +74,7 @@ a party now.
 
 ## Release
 
-On the branch `claude/nice-gates-cvllk8`, not merged, published or deployed. Needs the site and World 1.
+Merged in #996 as `2a7dd13c` on 27 December 2026 with all its checks passed, together with the private instances, round four and the Group
+Finder that opens at once. "Build and publish GitHub Pages" and "World 1 production verification" passed on main, and the
+site serves that build. World 1 was deployed on Render at 21:53 UTC and answered with build `2a7dd13c6693` by 21:55 UTC.
+Not looked at on the live site with a signed-in hunter.

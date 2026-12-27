@@ -27,7 +27,7 @@ Nothing is written or read differently. No migration.
 ## Checks
 
 - New: `tests/gate-load.test.js` (2), one more in `server/tests/den-copies.test.js` (9 of 9), `tests/on-entry.test.js` brought up to date.
-- `npm test`: 4,857 of 4,859, the two mended since (below); build, server smoke and the browser core-loop smoke passed.
+- `npm test`: 4,857 of 4,859, the two mended since (below), and all 679 server tests again after the last change to World 1; build, server smoke and the browser core-loop smoke passed.
 - Real browsers on a local World 1, a computer and a simulated phone: in by the gate, a second time, and as a group of the
   Group Finder; no page errors. On that machine, without a graphics card, 4.3 s the first time and 2.7 s the second.
 - Not checked: a real phone, a real graphics card.
@@ -42,3 +42,6 @@ Pictures: `agent-logs/gate-loading/`.
 - Gate, 3: `npm test`. 2 of 4,859 failed, both in `ceiling-spikes.test.js`: the spikes fell on hunters who had just
   arrived. The tests end that time first. Passed.
 
+## Release
+
+On the branch `claude/nice-gates-cvllk8`, not merged, published or deployed. Needs the site and World 1.
