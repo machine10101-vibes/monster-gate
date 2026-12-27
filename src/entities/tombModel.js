@@ -1,11 +1,11 @@
 import { hash3 } from '../engine/voxel.js';
 import { GLOW } from './piratePaint.js';
-import { both, carveForm, clamp01, ell, hoop, links, path, shine, slab, toneAt, vnoise } from './giantForm.js';
-import { graspForm, hang, hangSkirt, pawForm, ragged, rebody } from './giantBody.js';
+import { both, carveForm, clamp01, ell, hoop, links, path, shine, toneAt, vnoise } from './giantForm.js';
+import { graspForm, hang, hangSkirt, rebody } from './giantBody.js';
 
 /**
- * The dead guard of the Tomb of Riddles, carved on the bodies of src/entities/giantBody.js: a jackal in a gold collar,
- * a priest in his own bandages and the falcon who weighed the hearts. Gold, lapis, turquoise and carnelian, linen gone
+ * Two of the dead of the Tomb of Riddles, carved on the bodies of src/entities/giantBody.js: a priest in his own bandages
+ * and the falcon who weighed the hearts. (The Jackals of the guard are in src/entities/tombJackalForm.js.) Gold, lapis, turquoise and carnelian, linen gone
  * brown with resin, and eyes with a lamp behind them. Lengths are in the skeleton's units; +z is the way they face.
  */
 
@@ -25,11 +25,9 @@ const CEDAR = [0x2a1710, 0x43261a, 0x5e3826, 0x7c4e36, 0x9a6a4c];
 const WHITE = 0xfffbe6 | GLOW;
 const SUN = 0xffe07a | GLOW;
 const LAMP = 0xffb52a | GLOW;
-const EMBER = 0xd8701a | GLOW;
 const KOHL = 0x0e0c14;
 
 const BUILD = {
-  jackal: { W: 12, D: 6.9, belly: 0, arm: 4.3, leg: 5, shoulderX: 16, legX: 5.8, neck: 3.9, K: 1.45 },
   embalmer: { W: 9.8, D: 6.2, belly: 0, arm: 3.6, leg: 4.3, shoulderX: 13.8, legX: 5.2, neck: 3.2, K: 1.45 },
   vizier: { W: 12.2, D: 7.2, belly: 0, arm: 4.3, leg: 5.2, shoulderX: 16.6, legX: 6.2, neck: 4, K: 1.6 },
 };
@@ -124,52 +122,6 @@ export function scarabPaint(q, c, r) {
 
 /** A striped headcloth: two lappets down the front, a tail behind. Shapes. */
 const lappets = (long, r = 2.4) => both((k) => path('lappet', [[k * 5.6, 9, -0.6], [k * 6.6, 2, 0.6], [k * 6, -4, 4], [k * 5.2, -long, 6.4]], r, r * 0.86, { hard: true, flat: 1.15 }));
-
-const jackalHead = (K) => carveForm({
-  K, box: [-11, 11, -11, 32, -12, 18], blend: 1, shell: 0.6, core: FUR[0],
-  shapes: [
-    ell('skull', [0, 9, -0.6], [5.4, 5.6, 6.2]),
-    path('snout', [[0, 7.6, 3], [0, 5.6, 9], [0, 4.2, 14.4]], 3.9, 1.9),
-    path('jaw', [[0, 3.6, 2.4], [0, 2.4, 8], [0, 2, 12.4]], 2.8, 1.2),
-    ell('nose', [0, 5, 15.4], [1.5, 1.2, 1.2]),
-    path('brow', [[-4.4, 10.4, 2.4], [-1.8, 10, 5], [0, 9, 5.8], [1.8, 10, 5], [4.4, 10.4, 2.4]], 0.9, 0.9),
-    ...both((k) => [
-      path('ear', [[k * 3.4, 12.6, -1.6], [k * 4.8, 20, -2.2], [k * 5.6, 28.6, -2.6]], 2.9, 0.5, { flat: 0.72, hard: true }),
-      ell('cheek', [k * 3.6, 6.8, 2.4], [2, 2.4, 2.8]),
-      path('fang', [[k * 1.3, 3.8, 12.4], [k * 1.5, 1.6, 12.8]], 0.56, 0.2, { hard: true }),
-    ]),
-    ell('cloth', [0, 8.6, -3.6], [6.6, 7.4, 5]),
-    ell('cloth', [0, 0.6, -5], [5.8, 6.6, 3.6]),
-    ...lappets(8),
-    hoop('band', [0, 12.6, -1.6], 5.6, 0.85, 'y', { h: 1.4 }),
-    hoop('ring', [6.1, 16.4, -1.7], 1.5, 0.45, 'z'),
-  ],
-  paint: (q) => {
-    const { x, y, z, d, tag } = q;
-    if (d > 0) return 0;
-    const ax = Math.abs(x);
-    if (tag === 'band' || tag === 'ring') return gold(q, 0.1);
-    if (tag === 'fang') return LINEN[5];
-    if (tag === 'lappet' || tag === 'cloth') {
-      if (tag === 'lappet' && y < -5.8) return y < -7 ? GOLD[2] : GOLD[4];
-      const run = tag === 'lappet' ? y : y * 0.8 + z * 0.7;
-      return mod(run, 2.7) < 1.1 ? gold(q, 0.02) : toneAt(LAPIS, 0.4 + q.ny * 0.24 - q.crease * 0.2);
-    }
-    if (tag === 'ear') return q.nz > 0.35 && ax > 2.6 ? toneAt(CARN, 0.26 + (q.shape.along(x, y, z)) * 0.2) : lit(FUR, q);
-    if (z > 1) {
-      // Lamps for eyes, rimmed in gold paint drawn out toward the ear.
-      const u = ax - 3.1;
-      const v = y - 8.6 - u * 0.16;
-      const e = Math.abs(v) / (0.95 - Math.min(1, (u / 1.7) ** 2) * 0.7);
-      if (Math.abs(u) < 1.6 && e < 1.7 && z > 2.4) return e > 1 ? GOLD[4] : Math.abs(u) < 0.6 ? WHITE : SUN;
-      if (u > 1.4 && u < 3.6 && Math.abs(v) < 0.4) return GOLD[4];
-      if (tag === 'nose') return FUR[0];
-      if (z > 7 && Math.abs(y - 3.5 - (14 - z) * 0.06) < 0.42) return FUR[0];
-      if (ax < 0.5 && z > 5 && y > 5) return FUR[4];
-    }
-    return lit(FUR, q, 0.05);
-  },
-});
 
 /** The Embalmer's mask: gold, a king's calm face with kohl round the eyes, and a smile somebody painted on later. */
 const embalmerHead = (K) => carveForm({
@@ -271,31 +223,6 @@ const wrap = (y, a, ramp = LINEN) => {
   return f < 0.24 ? ramp[0] : toneAt(ramp, 0.3 + f * 0.4);
 };
 
-/** The Jackal's khopesh: bronze gone green, straight from the guard and then hooked round, bright along the outside. */
-const HOOK = [[0, 9, 0], [0, 19, -0.6], [0, 24, 3.6], [0, 31, 7.2], [0, 38, 5.4], [0, 43, 0], [0, 45, -3.6]];
-const paintKhopesh = (K) => carveForm({
-  K, box: [-4, 4, -11, 49, -8, 13], shell: 0.4, blend: 0.6, core: BRONZE[1],
-  shapes: [
-    path('grip', [[0, -8, 0], [0, 7, 0]], 1.35, 1.35), ell('knob', [0, -9, 0], [1.9, 1.6, 1.9], { hard: true }),
-    slab('guard', [0, 8, 0], [1.7, 1.1, 3.4], 0.6), hoop('knob', [0, 10.4, 0], 1.6, 0.7),
-    path('blade', HOOK, 2.7, 1.7, { hard: true, flat: 0.36 }),
-  ],
-  paint: (q) => {
-    const { x, y, z, d, tag } = q;
-    if (tag === 'grip') return d > 0.3 ? 0 : wrap(y, Math.atan2(x, z), RESIN);
-    if (d > 0) return 0;
-    if (tag === 'knob' || tag === 'guard') return gold(q, 0.04);
-    // The middle of the blade, to tell the outside of the hook from the inside.
-    let mz = 0;
-    for (let i = 0; i < HOOK.length - 1; i++) if (y >= HOOK[i][1] && y <= HOOK[i + 1][1]) mz = HOOK[i][2] + ((y - HOOK[i][1]) / (HOOK[i + 1][1] - HOOK[i][1])) * (HOOK[i + 1][2] - HOOK[i][2]);
-    if (y > 20 && z > mz + 1.1) return BRONZE[5];
-    if (y > 42) return BRONZE[5];
-    if (Math.abs(x) > 0.5 && y > 12 && y < 20 && glyph(z, y, 3)) return GOLD[3];
-    if (Math.abs(z - mz) < 0.34 && y > 20) return GOLD[2];
-    return toneAt(BRONZE, 0.42 + (vnoise(y * 0.3, z * 0.4, 0, 532) - 0.5) * 0.6);
-  },
-});
-
 /** Horemkhu's staff: gold from end to end, an ankh at its head with a small sun in the loop, wings spread under it. */
 const paintSunStaff = (K) => {
   const L = 46;
@@ -355,60 +282,6 @@ function bands(q, at, h = 1.3, stone = LAPIS, th = 1.1) {
   return 0;
 }
 const handTag = (q) => q.tag === 'finger' || q.tag === 'thumb' || q.tag === 'hand';
-
-export function jackalExtras(parts, piece) {
-  const B = entomb(parts, piece, 'jackal', {
-    head: jackalHead,
-    shin: pawForm,
-    extra: (part, k) => {
-      if (part !== 'foreArm') return [];
-      const u = BUILD.jackal.arm / 4.9;
-      return [0, 1, 2, 3].map((i) => path('claw', [[k * 3.2 * u, -14, (i - 1.5) * 2.05 * u], [k * 4 * u, -16.4, (i - 1.5) * 2.05 * u]], 0.72 * u, 0.2, { hard: true }));
-    },
-    bare: (part, k, q) => {
-      if (q.tag === 'claw' || (part === 'shin' && q.tag === 'toe' && q.nz > 0.8)) return GOLD[3];
-      if (part === 'torso' && Math.abs(q.nx) > 0.45 && q.y > 8 && q.y < 17 && Math.abs(mod(q.y + Math.abs(q.z) * 0.4, 2.6) - 1.3) < 0.38) return lit(FUR, q, -0.14);
-      return lit(FUR, q, 0.04);
-    },
-    worn: (part, k, q) => {
-      if (part === 'torso') {
-        const c = collar(q, 5, 11.4);
-        if (c) return c;
-        if (q.y > -0.6 && q.y < 3.6) return q.d > 1.2 ? -1 : q.y > 2.8 || q.y < 0.2 ? GOLD[4] : mod(Math.atan2(q.x, q.z) * 6, 2) < 1.2 ? toneAt(LAPIS, 0.6) : gold(q);
-        // Two straps up from the belt to a winged sun over the breastbone.
-        if (q.nz > 0 && q.y > 3 && q.y < 15 && Math.abs(Math.abs(q.x) - 2.2 - (q.y - 3) * 0.36) < 0.9) return q.d > 0.7 ? 0 : gold(q, -0.04);
-      }
-      if (part === 'thigh' && q.y > -13) return q.d > 0 ? 0 : LINEN[3];
-      if (part === 'upperArm') return bands(q, [-7.6], 1.7, TURQ);
-      if (part === 'foreArm' && !handTag(q) && q.tag !== 'claw') {
-        // Bracers of gold plate, ridged, lapis at both ends.
-        if (q.y < -10.8 || q.y > -3) return 0;
-        if (q.d > 0.95) return -1;
-        return q.y > -4 || q.y < -9.8 ? toneAt(LAPIS, 0.6) : mod(q.y, 1.5) < 0.42 ? GOLD[1] : gold(q, 0.04);
-      }
-      if (part === 'shin') return q.tag === 'leg' || q.tag === 'calf' || q.tag === 'knee' ? bands(q, [-10.6, -2], 1.5, CARN) : 0;
-      return 0;
-    },
-  });
-  // A pleated kilt of linen with a gold hem, and a stiff apron of lapis and gold down the front of it.
-  hangSkirt(parts, piece, 'kilt', {
-    len: 19, flare: 3.4, open: 0, layers: [
-      { out: 1, thick: 1, hem: (a) => (Math.abs(a) < 0.5 ? 20 - Math.abs(a) * 7 : 0), paint: (p) => {
-        const u = p.a * 9;
-        if (p.hem < 1.2 || Math.abs(p.a) > 0.4) return GOLD[4];
-        const row = mod(p.h, 3.2);
-        return row < 0.6 ? GOLD[1] : mod(u + Math.floor(p.h / 3.2) * 0.8, 1.6) < 0.4 ? GOLD[3] : toneAt([LAPIS, CARN, TURQ][mod(Math.floor(p.h / 3.2), 3)], 0.6);
-      } },
-      { out: -0.4, thick: 1.1, hem: (a) => 16.6 + Math.cos(a) * 1.4, folds: 26, deep: 0.3, paint: (p) => (p.hem < 1.4 ? (p.hem < 0.5 ? GOLD[2] : GOLD[4]) : pleat(LINEN, p.a * 4.1, p.t)) },
-    ],
-  });
-  // A brush of black tail, tipped with a gold cap.
-  parts.cape = hang(parts.body, piece, 'tail', () => carveForm({
-    K: B.K, box: [-4, 4, -27, 3, -13, 3], shell: 0.7, core: FUR[0], shapes: [path('tail', [[0, 0, 0], [0, -6, -5], [0, -14, -8], [0, -23, -8.6]], 1.7, 2.3), ell('cap', [0, -24.6, -8.6], [1.6, 1.7, 1.6], { hard: true })],
-    paint: (q) => (q.tag === 'cap' ? (q.d > 0 ? 0 : GOLD[4]) : q.d > 0.7 * hash3(Math.floor(q.x), Math.floor(q.y / 2.4), Math.floor(q.z), 541) ? 0 : lit(FUR, q, (hash3(Math.floor(Math.atan2(q.x, q.z + 7) * 5), Math.floor(q.y / 2.4), 0, 542) - 0.5) * 0.3)),
-  }), 0, 2, -(B.D * 0.86));
-  parts.sword.add(piece('khopesh', () => paintKhopesh(B.K + 0.15)));
-}
 
 export function embalmerExtras(parts, piece) {
   const B = entomb(parts, piece, 'embalmer', {

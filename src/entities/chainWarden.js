@@ -5,7 +5,7 @@ import { fallApart } from './boneFall.js';
 import { giveChains, hangChains } from './chainHang.js';
 import { CELL, DRAG, GAOLER_AT, GAOLER_BONES, GAOL_U, GLAIVE, RINGS_AT, chainWardenForm } from './chainWardenForm.js';
 import { clock } from './elfRig.js';
-import { dropHeld, placeOf, reachTo } from './fighterMoves.js';
+import { dropHeld, hangsBy, placeOf, reachTo } from './fighterMoves.js';
 import { stirDrape } from './drape.js';
 import { buildMan, drift, poseMan, stance, swing } from './man.js';
 import { monsterEvents } from './monsterDice.js';
@@ -324,12 +324,6 @@ function puts(o, pos, q) {
   o.parent.updateWorldMatrix(true, false);
   const k = o.parent.getWorldScale(_e).x;
   _m.compose(pos, q, _e.setScalar(k)).premultiply(_n.copy(o.parent.matrixWorld).invert()).decompose(o.position, o.quaternion, _e);
-}
-/** Whichever way he is, this hangs `down` (in the world). */
-function hangsBy(o, down, k) {
-  o.parent.updateWorldMatrix(true, false);
-  _q.setFromRotationMatrix(_m.extractRotation(o.parent.matrixWorld)).invert();
-  o.quaternion.slerp(_r.setFromUnitVectors(_e.set(0, -1, 0), _w.copy(down).applyQuaternion(_q).normalize()), k);
 }
 
 /** What he has kept in gets out, all of it: `u` seconds from his death. */

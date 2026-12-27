@@ -555,3 +555,10 @@ export function dropHeld(m, node, dt, u, { from = 0.2, to = [0.9, 0.4], turn = 0
   D.down = k >= 1;
 }
 const ONE_V = new THREE.Vector3(1, 1, 1);
+const _hang = new THREE.Quaternion();
+/** Whichever way its joint is, this hangs `down` (in the world), `k` of the way there. */
+export function hangsBy(o, down, k) {
+  o.parent.updateWorldMatrix(true, false);
+  _q.setFromRotationMatrix(_pi.extractRotation(o.parent.matrixWorld)).invert();
+  o.quaternion.slerp(_hang.setFromUnitVectors(_p.set(0, -1, 0), _at.copy(down).applyQuaternion(_q).normalize()), k);
+}

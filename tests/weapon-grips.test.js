@@ -6,7 +6,7 @@ import { Monster, MONSTER_BUILDERS } from '../src/entities/monsters.js';
 // Every two-legged enemy that carries a weapon in its right hand, by how it holds it between blows.
 const BLADES = ['orcscout', 'darkelfscout', 'darkelfrogue', 'darkdwarfwarrior', 'darkdwarfaxe', 'yetiking'];
 const GUARDED = ['demonknight', 'demonthroneguard', 'hellmarshal', 'shadowking', 'holyknight', 'holythroneguard', 'keepwarden', 'pirate', 'corsair', 'cursedpirate', 'drownedpirate', 'gunner', 'firstmate', 'pirateking', 'darkelfblade', 'shadowguard', 'darkprince',
-  'slagmaster', 'cyclopsbrute', 'cinderthrall', 'furnacewarden', 'hellbrute'];
+  'slagmaster', 'cyclopsbrute', 'cinderthrall', 'furnacewarden', 'hellbrute', 'tombjackal'];
 const SHOULDERED = ['blackrockking', 'cyclopsking', 'magmalord'];
 const STAVES = ['herdmaster', 'stoneseer', 'flamecaller', 'holylightbearer', 'demonhellcaster'];
 

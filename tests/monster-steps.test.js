@@ -70,6 +70,7 @@ const WALKERS = [
   ['chainwarden', 1.1, 3.4, 0.15, ['wander']],
   // (How he falls is in tests/pit-tyrant-model.test.js: the floor opens, and he does not lie on it.)
   ['pittyrant', 1.1, 3.2, 0.3, ['wander', 'hellcleave', 'reaping', 'hoofquake', 'hellbreath'], null],
+  ['tombjackal', 1.2, 3.9, 0.15, ['wander']],
   ['blackrockking', 1, 3, 0.15, ['wander', 'hammerfall', 'sweep', 'rush', 'quake']],
   ['holythroneguard', 1, 3.3, 0.1, ['wander']],
   ['holylightbearer', 1, 3.0, 0.1, ['wander']],

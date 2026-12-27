@@ -1043,7 +1043,7 @@ export const MONSTERS = [
   },
   {
     id: 'tombjackal', name: 'Tomb Jackal', level: 97, temper: 'Dutiful', style: 'Melee', habitat: 'The Tomb of Riddles under the southern dunes of Casindora, reached by the monster gate between the paws of the Buried Sphinx, south of the Sunwell Oasis',
-    desc: 'One of the tomb\'s dead guard, twice a hunter\'s height: a lean black body in a gold collar and a pleated kilt, a jackal\'s head with a gold ear-ring and eyes like lamps, and a khopesh of green bronze held low. A Jackal walks up, draws the hook of the blade back, and brings it across.',
+    desc: 'One of the tomb\'s dead guard, twice a hunter\'s height: a lean body black with resin in a gold collar and a pleated kilt, a jackal\'s mask with a gold ear-ring and eyes like lamps, and whatever was taken out of it in a jar at its belt. A Jackal carries its khopesh of green bronze upright, as if on parade. It walks up, sets its feet, and draws the hook of the blade right back to bring it flat across, or steps in with the point, or chops down with it on one knee.',
     lore: 'They were chosen for the guard while they were alive and thanked the ones who chose them. The masks are not masks any more.',
   },
   {
