@@ -1,8 +1,8 @@
 import { CHAMPIONS } from '../src/data/champions.js';
 import { FINDER_SIZE, ROLE_EFFECTS } from '../src/data/groupFinder.js';
 import { SHOT_RANGE } from '../src/data/arenaSkills.js';
-import { gapOf, weaponWay } from '../src/data/arenaBlows.js';
-import { agilitySpeed } from '../src/data/combatStats.js';
+import { WEAPON_WAYS, gapOf, weaponWay } from '../src/data/arenaBlows.js';
+import { agilitySpeed, strengthMultiplier } from '../src/data/combatStats.js';
 import { TIDE_DEN } from '../src/data/tideDen.js';
 import { levelForXp } from '../src/data/gathering.js';
 import { bodyOf } from './monsterMotion.js';
@@ -26,8 +26,18 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 /** Which champions take which place, best liked first. */
 const PLACES = { tank: ['ulfgar', 'hadric', 'brida'], healer: ['cassia', 'hadric'], dps: ['thessaly', 'fenwick', 'nix', 'jorund', 'saskia', 'torvald', 'brida'] };
-/** Against monsters they are plainer fighters than hunters: what their weapons' blows come to, by role. */
-const MIGHT = { tank: 0.38, healer: 0.38, dps: 0.62 };
+/**
+ * Against monsters they are plainer fighters than hunters. What each role deals, as a share of what a one-handed sword of
+ * the hunters' own weight would: the damage dealers the most and the healer the least, whatever weapon they carry.
+ */
+const MIGHT = { tank: 0.38, healer: 0.27, dps: 0.52 };
+const mean = (list) => list.reduce((n, v) => n + v, 0) / list.length;
+/** What a weapon comes to in a second of striking: a bow or a wand gains nothing by strength, and is slower or quicker than a sword. */
+const paceOf = (item, arm, strength) => (Number(item.dmg) || 8) * (item.kind === 'melee' ? strengthMultiplier(strength) * 1.17 : 1) / (arm.hits ? mean(arm.gaps) : arm.gap);
+export function mightOf(role, item, arm, strength, measure) {
+  const sword = (9 * measure.weapon * strengthMultiplier(measure.stats.strength) * 1.17) / mean(WEAPON_WAYS.onesword.gaps);
+  return clamp((MIGHT[role] * sword) / paceOf(item, arm, strength), 0.15, 4);
+}
 const HEARTY = { tank: 1.6, healer: 1.15, dps: 1 };
 /** How they stand up again: after this long, or a while longer where there is still fighting. */
 const DOWN_MS = 14_000;
@@ -60,12 +70,13 @@ export function createDenChampions(hooks) {
 
   /** A champion made up to the hunters' own measure, standing by the gate. */
   function make(run, { id, role }, hunters) {
-    const c = makeChampion(CHAMPIONS.find((x) => x.id === id), measureOf(hunters), 'even', HEARTY[role]);
+    const measure = measureOf(hunters);
+    const c = makeChampion(CHAMPIONS.find((x) => x.id === id), measure, 'even', HEARTY[role]);
     const item = hooks.itemOf(c);
     const arm = weaponWay(item);
     Object.assign(c, { role, zone: 'cave', runId: run.id });
     c.mind = {
-      item, arm, ranged: item.kind === 'ranged', pace: RUN * agilitySpeed(statOf(c, 'agility')), state: 'idle', since: now(), span: 0, combo: 0, swings: 0, casts: 0, vx: 0, vz: 0,
+      item, arm, might: mightOf(role, item, arm, statOf(c, 'strength'), measure), ranged: item.kind === 'ranged', pace: RUN * agilitySpeed(statOf(c, 'agility')), state: 'idle', since: now(), span: 0, combo: 0, swings: 0, casts: 0, vx: 0, vz: 0,
       foe: null, blow: null, strikeAt: 0, castAt: now() + 2500, healAt: 0, way: null, wayAt: -Infinity, wayTo: null, lostAt: 0, flee: null, fleeAt: 0, rolledAt: -Infinity, flight: null, hurtAt: -Infinity, side: random() < 0.5 ? 1 : -1, upAt: 0,
     };
     // What they may cast in here: the skills that are a blow and leave them standing where they are.
@@ -188,7 +199,8 @@ export function createDenChampions(hooks) {
     for (const f of foes) {
       const d = far(f, c);
       if (d > 34) continue;
-      let worth = d + (f.hp / f.maxHp) * 3 - (f.id === m.foe ? 4 : 0);
+      // What the hunters have marked comes first; only a tank still takes others off somebody before that.
+      let worth = d + (f.hp / f.maxHp) * 3 - (f.id === m.foe ? 4 : 0) - (f === run.marked ? (c.role === 'tank' ? 12 : 60) : 0);
       if (c.role === 'tank') worth -= f.targetId && f.targetId !== c.id && run.roles.get(f.targetId) !== 'tank' ? 14 : 0;
       else worth -= (run.focus.get(f.id) || 0) * 8;
       if (worth < least) { least = worth; best = f; }
@@ -265,7 +277,7 @@ export function createDenChampions(hooks) {
     let share = 1;
     for (const f of b.hit) {
       if (f.dead || f.hp <= 0 || (!b.shot && !b.fall && far(f, c) > reach + girth(f) + 1.6)) continue;
-      hooks.fight(c, f, b.times * share * MIGHT[c.role]);
+      hooks.fight(c, f, b.times * share * c.mind.might);
       share = b.fall || 1;
     }
   }
@@ -336,7 +348,7 @@ export function createDenChampions(hooks) {
 
     if (pray(run, c, t)) { go(null, 0); pose(c, t); return; }
 
-    const foe = pickFoe(run, c, run.foes) || (c === run.leader && run.next ? run.next : null);
+    const foe = pickFoe(run, c, run.marked && !run.foes.includes(run.marked) ? [...run.foes, run.marked] : run.foes) || (c === run.leader && run.next ? run.next : null);
     const anchor = run.anchor;
     // Lost, or the others are far off: there with them.
     if (anchor && anchor !== c && (far(anchor, c) > LOST || (m.lostAt && t - m.lostAt > 3500 && !foe))) { place(run, c, anchor.x, anchor.z); return; }
@@ -353,7 +365,10 @@ export function createDenChampions(hooks) {
         const at = ground(f, c, foe);
         way = at === foe || far(at, c) > 1 ? toward(run, f, c, at.x, at.z, t) : null;
         // Out of their way for good: somebody else's to deal with.
-        if (!way && m.lostAt && t - m.lostAt > 1500) m.foe = null;
+        if (!way && m.lostAt && t - m.lostAt > 1500) {
+          m.foe = null;
+          if (foe === run.marked) run.target = run.marked = null;
+        }
         if (m.state === 'attack' && !m.ranged) speed = 0.55;
       } else if (m.ranged && d < 6.5 && m.state === 'idle') {
         const [bx, bz] = [c.x + ((c.x - foe.x) / (d || 1)) * 3, c.z + ((c.z - foe.z) / (d || 1)) * 3];

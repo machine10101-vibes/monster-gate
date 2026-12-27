@@ -5086,7 +5086,7 @@ class Game {
     const rift = this.world.realm === 'rift' && this.net?.role === 'guest';
     const where = el.querySelector('.faint-where');
     const gate = this.mmo?.finder?.wakesAt;
-    if (where) where.textContent = rift ? 'the rift camp' : gate ? 'your group, at the gate' : 'Oakhollow';
+    if (where) where.textContent = rift ? 'the rift camp' : gate ? 'your group' : 'Oakhollow';
     const num = el.querySelector('.faint-count');
     const fill = el.querySelector('.faint-bar i');
     const skip = el.querySelector('.faint-skip');

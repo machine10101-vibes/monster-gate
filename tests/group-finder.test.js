@@ -229,14 +229,16 @@ test('a group under way is kept as World 1 tells it, and what everybody did is t
   assert.equal(finder.run, null, 'until World 1 says so again');
 });
 
-test('a hunter who falls in the instance of their group stands up inside its gate, and nobody else does', () => {
+test('a hunter who falls in the instance of their group stands up where the group last rested, and nobody else does', () => {
   const { finder } = client();
   const inside = finderInstance('budge');
   finder.game.world = { realm: 'cave' };
   finder.game.player = { pos: { x: inside.x, z: inside.z } };
   assert.equal(finder.wakesAt, null, 'without a group it is the village');
   finder.onFrame(RUN);
-  assert.equal(finder.wakesAt.id, 'budge');
+  assert.deepEqual([finder.wakesAt.x, finder.wakesAt.z], [inside.x, inside.z], 'a World 1 of before: inside the gate');
+  finder.onFrame({ ...RUN, camp: [inside.x + 20, inside.z + 4] });
+  assert.deepEqual(finder.wakesAt, { name: inside.name, x: inside.x + 20, z: inside.z + 4 });
   finder.game.player.pos = { x: 72, z: 73 };
   assert.equal(finder.wakesAt, null);
   finder.game.player.pos = { x: inside.x, z: inside.z };
@@ -293,6 +295,19 @@ test('what a hunter has cleared comes with the welcome and grows with every boss
   assert.equal(finder.groups.n, 3, 'counted once');
   finder.goOn('tide'); finder.sendOut('p_2'); finder.callChampions();
   assert.deepEqual(frames.slice(-3), [{ type: 'finder_next', instance: 'tide' }, { type: 'finder_out', id: 'p_2' }, { type: 'finder_champions' }]);
+});
+
+test('the hunter marks the monster they have targeted, where World 1 knows of marks', () => {
+  const { finder, frames } = client();
+  finder.onFrame(RUN);
+  finder.game.targeting = { monster: null };
+  assert.equal(finder.markTarget(), false, 'nothing targeted');
+  finder.game.targeting.monster = { serverId: 'm_7' };
+  finder.markTarget();
+  assert.deepEqual(frames.at(-1), { type: 'finder_mark', monster_id: 'm_7' });
+  assert.equal(finder.marks, false);
+  finder.onWelcome({ group_finder: true, finder_runs: true, finder_marks: true });
+  assert.equal(finder.marks, true);
 });
 
 test('a vote to send somebody out is told to the others, not to the one it is about, and not to who has voted', () => {

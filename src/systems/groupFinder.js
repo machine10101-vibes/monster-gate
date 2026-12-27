@@ -32,6 +32,8 @@ export class GroupFinder {
     this.champions = false;
     /** Whether it keeps what hunters clear, tells of an instance, and lets a group go on together (server/finderBoard.js). */
     this.keeps = false;
+    /** Whether it lets a group mark a foe for everybody. */
+    this.marks = false;
     /** What this hunter has cleared with groups (src/data/finderRecord.js); the instance last asked about, and the board, as World 1 told them. */
     this.groups = normalizeGroups(null);
     this.about = this.records = null;
@@ -108,17 +110,25 @@ export class GroupFinder {
   /** Where the hunter wants to go on to with the group; a hunter the group should do without; champions for the empty places. */
   goOn(id) { return this.send('finder_next', { instance: id }); }
   sendOut(id) { return this.send('finder_out', { id }); }
+  /** The foe this hunter has targeted becomes the whole group's; the same one again, and it is nobody's. */
+  markTarget() {
+    const id = this.game?.targeting?.monster?.serverId;
+    return !!id && this.send('finder_mark', { monster_id: String(id) });
+  }
   callChampions() { return this.send('finder_champions'); }
   askAbout(id) {
     if (this.about?.instance !== id) this.about = null;
     return this.keeps && this.send('finder_about', { instance: id });
   }
   askRecords() { return this.keeps && this.send('finder_records'); }
-  /** A hunter who fell in the instance their group is still in stands up again inside its gate, not in the village: that instance, or null. */
+  /**
+   * A hunter who fell in the instance their group is still in stands up again where the group last rested (on a World 1 of
+   * before, inside the gate), not in the village: { name, x, z }, or null.
+   */
   get wakesAt() {
     const place = this.run && !this.run.done && finderInstance(this.run.instance);
     const p = this.game?.player?.pos;
-    return place && p && this.game.world?.realm === 'cave' && place.instance.contains(p.x, p.z) ? place : null;
+    return place && p && this.game.world?.realm === 'cave' && place.instance.contains(p.x, p.z) ? { name: place.name, x: this.run.camp?.[0] ?? place.x, z: this.run.camp?.[1] ?? place.z } : null;
   }
   /** The report has been read. */
   read() {
@@ -187,6 +197,7 @@ export class GroupFinder {
     this.available = msg.group_finder === true && !msg.you?.guest;
     this.champions = this.available && msg.finder_runs === true;
     this.keeps = this.available && msg.finder_records === true;
+    this.marks = this.available && msg.finder_marks === true;
     this.groups = normalizeGroups(msg.you?.finder_groups);
     this.about = this.records = null;
     this.run = null;
