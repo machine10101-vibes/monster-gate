@@ -16,3 +16,13 @@
 ## Checks
 
 - On GitHub, with part 2 made to fail on purpose (`eafc5af0`, #972): `test-and-build` and `verify` both failed, and the other parts ran to their end.
+- `npm run build` and `node server/scripts/smoke.mjs`: passed.
+- On `eaa25990` (#972): `test-and-build` and `verify` passed. The parts ran 1,587, 1,512 and 1,372 tests, 4,471 together with 0 failed; the last undivided run on
+  `main` had 4,469, and this change adds 2. From start to the last check: 9 min 42 s.
+
+## Release
+
+- Pull request #972, squash-merged at 04:14 UTC on 2026-12-27 as `ecfe1179`.
+- Pages: run 52055412673 passed; the live site serves that build and opens with no page errors and no missing files.
+- World 1: verification run 52055412670 on `main` passed in 12 min 17 s, the first there in three parts. The slowest part took 11 min 34 s.
+- No World 1 deploy, migration or edge function: nothing the game or World 1 runs has changed.
