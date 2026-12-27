@@ -175,7 +175,9 @@ test('cloud shadows darken the ground and never cover the play view', () => {
   const terrain = src('src/world/terrain.js');
   const world = src('src/world/world.js');
   assert.match(sky, /fog:\s*false/);
-  assert.match(sky, /puffs \* hz/);
+  // The clouds are drawn in the sky itself, and fade into the haze at its foot.
+  assert.match(sky, /vec4 hit = heaps\(d, at, k\);/);
+  assert.match(sky, /col = mix\(col, cloud, smoothstep\(\.05, \.13, d\.y\)\)/);
   assert.match(sky, /cloudShadowUniforms\.uCloudTime/);
   assert.match(sky, /this\.clouds\.visible = false/);
   assert.doesNotMatch(sky, /CircleGeometry/);
@@ -212,7 +214,8 @@ test('water, lava and lamps get cheap glow without a bloom pass', () => {
   assert.doesNotMatch(world, /#include <tonemapping_pars_fragment>/);
   assert.doesNotMatch(src('src/world/sky.js'), /#include <tonemapping_pars_fragment>/);
   assert.match(world, /cornerDist/);
-  assert.match(world, /1\.0 - smoothstep\(0\.04, 0\.48, d\)/);
+  // The solid line of foam is less than a tenth of a cell wide; past it there is only lace.
+  assert.match(world, /1\.0-smoothstep\(\.015,\.075,d\)/);
   assert.match(world, /waterLight\(col,vWorld/);
   assert.match(world, /cloudShade\(p,uCloudTime,uCloudAmt\)/);
   assert.match(world, /WATER_SURFACE/);
@@ -481,7 +484,8 @@ test('pass 41 waterline sits under shore sand with a thin foam line', () => {
   const terrain = src('src/world/terrain.js');
   assert.match(terrain, /WATER_SURFACE = 0\.28/);
   assert.match(world, /WATER_SURFACE/);
-  assert.match(world, /1\.0 - smoothstep\(0\.04, 0\.48, d\)/);
+  // The solid line of foam is less than a tenth of a cell wide; past it there is only lace.
+  assert.match(world, /1\.0-smoothstep\(\.015,\.075,d\)/);
   assert.doesNotMatch(world, /smoothstep\(1\.15, 0\.10, d\)/);
   assert.match(jungle, /lerp\(ih, 0\.32/);
   assert.match(terrain, /nh < \(ground \? WATER_SURFACE - 0\.02 : WATER_Y \+ 0\.02\)/);

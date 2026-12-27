@@ -3262,6 +3262,8 @@ class Game {
     p.heal(n);
     const got = Math.max(0, Math.round(p.hp - before));
     if (got > 0) this.hud.floatText(...this.screenOf(p.pos.x, p.pos.y + 2.2, p.pos.z), '+' + got, 'gold');
+    // A champion of the group mends as it goes (server/finderChampions.js): the number says enough.
+    if (msg.champion) return;
     this.hud.toast(`${String(msg.from_name || 'A hunter').slice(0, 24)} healed you`, 1400);
     this.audio.select();
   }
@@ -5030,7 +5032,8 @@ class Game {
     }
     const rift = this.world.realm === 'rift' && this.net?.role === 'guest';
     const where = el.querySelector('.faint-where');
-    if (where) where.textContent = rift ? 'the rift camp' : 'Oakhollow';
+    const gate = this.mmo?.finder?.wakesAt;
+    if (where) where.textContent = rift ? 'the rift camp' : gate ? 'your group, at the gate' : 'Oakhollow';
     const num = el.querySelector('.faint-count');
     const fill = el.querySelector('.faint-bar i');
     const skip = el.querySelector('.faint-skip');
@@ -5079,6 +5082,14 @@ class Game {
       this.hud.setArea('Waygate Rift');
       this.snapCamera();
       this.hud.banner('Rift', 'Back on your feet', 2000);
+      return;
+    }
+    // A group of the Group Finder is still in there: up again inside the gate, and back to them.
+    const gate = this.mmo?.finder?.wakesAt;
+    if (gate) {
+      this.player.respawn(gate.x, gate.z);
+      this.snapCamera();
+      this.hud.banner(gate.name, 'Your group fights on', 2200);
       return;
     }
     if (this.world.realm === 'cave' || this.world.realm === 'rift') restoreOverworld(this);
@@ -5742,6 +5753,14 @@ class Game {
     return best;
   }
 
+  /** The person F would speak to from here, or null: nobody in range, or a thing to gather stands nearer. */
+  talkTarget() {
+    const npc = this.nearestTalkNpc();
+    if (!npc) return null;
+    const p = this.player.pos;
+    return !this.gather || this.gather.yieldsTo(Math.hypot(p.x - npc.x, p.z - npc.z)) ? npc : null;
+  }
+
   openWaygate() {
     this.hud.openPanel('waygate', this);
     this.hud.panelId = 'waygate';
@@ -5779,7 +5798,7 @@ class Game {
         return;
       }
     }
-    if (!this.talkNpc && this.gather.interact()) return;
+    if (!this.talkNpc && !(npcNear && this.gather.yieldsTo(nd)) && this.gather.interact()) return;
     if (!this.talkNpc && !npcNear) {
       const body = this.nearestBody(BODY_RANGE);
       if (body) {
@@ -5869,6 +5888,10 @@ class Game {
     }
     if (near.def.service === 'stablemaster' && !script) {
       this.openRidingStable(near);
+      return;
+    }
+    if (near.def.service === 'tackle' && !script) {
+      this.openTackleShop(near);
       return;
     }
     if (near.def.service === 'enchanter' && !script) {
@@ -6124,6 +6147,14 @@ class Game {
     this.refreshMountStock();
   }
 
+  /** The fishing supplies stall at Windward Haven: every tool a fish needs, for gold. */
+  openTackleShop(npc) {
+    if (this.player?.dead) return;
+    this.tackleSeller = { x: npc.x, z: npc.z };
+    this.hud.openPanel('tackleShop', this, { npcName: npc.name });
+    this.audio.select?.();
+  }
+
   /**
    * How many of each token warhorse the stable can still sell, asked of the server for the panel (signed-in email
    * accounts only: nobody else can pay in crypto). The panel repaints when the answer comes.
@@ -6340,6 +6371,8 @@ class Game {
     this.hud.setMountButton?.(!!this.progress?.activeMount || !!this.progress?.mounts?.owned?.length, !!P.mountKind);
     const sm = this.stableMaster;
     if (sm && this.hud.panelOpen && this.hud.panelId === 'ridingStable' && Number.isFinite(sm.x) && Math.hypot(P.pos.x - sm.x, P.pos.z - sm.z) > 5) this.hud.closePanel();
+    const ts = this.tackleSeller;
+    if (ts && this.hud.panelOpen && this.hud.panelId === 'tackleShop' && Math.hypot(P.pos.x - ts.x, P.pos.z - ts.z) > 5) this.hud.closePanel();
     const kind = this.progress?.activeMount;
     if (kind && !horseReady(kind) && this.horseWarm !== kind) {
       this.horseWarm = kind;
@@ -7994,8 +8027,10 @@ class Game {
     this.syncViewDistance();
     if (!this.campParked) {
       const roofed = this.world.realm === 'cave' || this.world.realm === 'rift' || this.world.realm === 'colosseum';
-      this.snowfall.update(dt, t, this.camera.position, roofed ? 0 : this.chill);
-      this.ashfall.update(dt, t, this.camera.position, roofed ? 0 : this.ember);
+      // It falls round the hunter, between them and the camera, however far the camera is drawn back.
+      const air = this.camera.position.clone().lerp(this.cam.look, 0.6);
+      this.snowfall.update(dt, t, air, roofed ? 0 : this.chill);
+      this.ashfall.update(dt, t, air, roofed ? 0 : this.ember);
     }
     const camp = this.charSelect?.active ? this.charSelect.stage : null;
     const lights = camp ? camp.lightSpots : this.world.realm === 'cave' ? this.world.den.lights : this.world.realm === 'rift' ? this.world.rift.lights : this.world.realm === 'colosseum' ? this.world.colosseum.lights : this.world.lightSpots;

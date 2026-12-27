@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { FISHING_CHARTER as C } from '../data/fishingCharter.js';
+import { TACKLE_SHOP } from '../data/fishingTackle.js';
+import { markGateDressing } from './gateClearing.js';
 import { VAULT_SIZE, placeVault, vaultKeeperSpot } from './gilantreVault.js';
 import { buildBarrel, buildHouse } from './models.js';
 import { WATER_Y } from './terrain.js';
-import { buildFishCrates, buildMooringLine, buildNetRack, buildPierPiece, buildPotStack, buildRopeCoil, buildSkiff, fishingCutter, pierLamps } from './windwardModels.js';
+import { TACKLE_STALL, buildFishCrates, buildMooringLine, buildNetRack, buildPierPiece, buildPotStack, buildRopeCoil, buildSkiff, buildTackleStall, fishingCutter, pierLamps } from './windwardModels.js';
 
 /** Windward Haven is tucked just behind Coldridge's eastern shore, on tile 19. */
 
@@ -60,6 +62,35 @@ function placeWindwardVault(world) {
     ],
   });
   return vault;
+}
+
+/**
+ * The fishing supplies stall, between the headland road and the strand, facing the road. The ground drops half a
+ * metre under it, so it stands on a plank footing level with the road. Its keeper stands out front at the corner: under
+ * the awning the game's high camera would never show them.
+ */
+export const STALL = { x: 664.5, z: -486.9, y: 2.5 };
+// Turned a quarter, so its depth lies along x. Its front lip meets the road's own level at x 663.
+const STALL_DECK = { x0: STALL.x - TACKLE_STALL.hd, x1: STALL.x + TACKLE_STALL.hd, z0: STALL.z - TACKLE_STALL.hw, z1: STALL.z + TACKLE_STALL.hw, y: STALL.y };
+
+function placeTackleStall(world) {
+  world.place(buildTackleStall(8), STALL.x, STALL.y, STALL.z, -Math.PI / 2, 1);
+  world.box(STALL.x, STALL.z, TACKLE_STALL.hd, TACKLE_STALL.hw);
+  world.occupy(STALL.x, STALL.z, 2.8);
+  world.lightSpots.push({ x: STALL.x - 0.8, y: STALL.y + 2, z: STALL.z, color: 0xffc766 });
+  // Trees and rocks are taken off its ground and the way to its counter; the stall itself stays.
+  markGateDressing(world, STALL.x, STALL.z);
+  (world.clearGrounds ||= []).push({ name: 'windward-tackle', x: STALL.x, z: STALL.z, y: STALL.y, yaw: -Math.PI / 2, r: 3 });
+  world.npcSpots[TACKLE_SHOP.npc] = { x: TACKLE_SHOP.x, z: TACKLE_SHOP.z };
+  world.extraFolk.push({
+    id: TACKLE_SHOP.npc, spot: TACKLE_SHOP.npc, name: TACKLE_SHOP.keeper, title: 'Fishing Supplies', service: 'tackle', prompt: 'buy fishing tools',
+    yaw: -Math.PI / 2,
+    look: { skin: 0xd9a47c, hair: 0x8a5a2e, hairStyle: 'short', beard: true, tunic: 0xc06a2c, sleeve: 0xe8dcc0, apron: 0x2f5f6e, pants: 0x3a3f44, boots: 0x2a2018, hat: 'cap', hatColor: 0x2f5f6e, belt: true, seed: 133 },
+    lines: [
+      'Nets, pots, poles and reels. If it swims, I sell what lands it.',
+      'Buy for the fish you can catch today. The rest will still be here when your hands are ready.',
+    ],
+  });
 }
 
 const pieces = new Map();
@@ -121,7 +152,7 @@ function layPier(world, dock, index) {
 export function reserveFishingPiers(world) {
   if (world.fishingPiers) return world.fishingPiers;
   const docks = PIERS.map(({ x0, x1, z0, z1, y }) => ({ x0, x1, z0, z1, y }));
-  world.docks = [...(world.docks || []), ...docks];
+  world.docks = [...(world.docks || []), ...docks, STALL_DECK];
   world.fishingPiers = docks;
   return docks;
 }
@@ -163,7 +194,7 @@ export function buildFishingVillage(world) {
   world.extraFolk = world.extraFolk || [];
   world.extraFolk.push({
     id: 'windwardCaptain', spot: 'windwardCaptain', name: 'Captain Mera',
-    title: 'Fishing Charter Captain', service: 'voyage', voyage: 'fishing_charter',
+    title: 'Fishing Charter Captain', service: 'voyage', voyage: 'fishing_charter', prompt: 'book a charter',
     yaw: Math.PI / 2,
     look: { skin: 0xc68a66, hair: 0x363437, tunic: 0x315e73, sleeve: 0x5a808b, pants: 0x273d42, boots: 0x252d31, belt: true, seed: 88 },
     lines: [
@@ -172,6 +203,7 @@ export function buildFishingVillage(world) {
     ],
   });
   const vault = placeWindwardVault(world);
+  placeTackleStall(world);
   world.group.add(group);
   world.fishingVillage = { name: C.village, docks, group, captain: C.captain, vault };
   return world.fishingVillage;

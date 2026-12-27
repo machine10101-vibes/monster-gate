@@ -1,26 +1,28 @@
-import { VoxelModel, shade } from '../engine/voxel.js';
-import { J } from './models.js';
+import { Joiner, SKIN, pieces } from './joinery.js';
+import { IRON_C, IRON_DARK, pennant, sack } from './furnish.js';
+import { windowSet } from './houseKit.js';
+import { Wall, ashlar, block, fourWalls, go, hash3, shade } from './falenstineKit.js';
 
 /**
- * The Oakhollow storage crate. Same voxel scale, timber, stone and teal shingles as the guild hall.
- * Body, lid and pennant are separate so the lid can hinge open and the cloth can move in the wind.
+ * The Oakhollow storage crate, built like the guild hall in small: a stone plinth, a timber frame with planks between,
+ * a shingled gable for a lid. Body, lid and pennant are separate so the lid can hinge open and the cloth can move in the wind.
  */
 
+/** The unit its hinge and pennant are measured in. */
 const SIZE = 0.0625;
-/** The crate is drawn at half the voxel model's size, in Oakhollow and at the Falenstine Vault alike. */
+/** The crate is drawn at half the model's size, in Oakhollow and at the Falenstine Vault alike. */
 export const CRATE_SCALE = 0.5;
 /** Where Oakhollow's crate stands: outside town, in front of the market stalls on the south road (their goods side). */
 export const OAK_CRATE = { x: 66.6, z: 89.6 };
-const SX = 46;
-const SY = 34;
-const SZ = 34;
-const BEAM = 0x3a2415;
-const PLANK = 0x93603a;
-const PLANK_LIT = 0x9a6a3c;
-const IRON = 0x3a3d44;
+const UP = [0, 1, 0];
+const BEAM = 0x4a2e1c;
+const PLANK = 0x9a6a3c;
 const GOLD = 0xe6b73c;
-const ROOF = [0x3f7d79, 0x4a8c86, 0x356b68, 0x59a19a, 0x8a4b38];
+const TEAL = 0x4a8c86;
+const ROOF = [0x3f7d79, 0x4a8c86, 0x356b68, 0x59a19a, 0x46847f, 0x3b7571, 0x8a4b38];
 const STONE = [0x8a8f96, 0x9aa0a6, 0x7c8288, 0xa6a39a];
+/** Half the crate across and through, to its planks; the sill, and the rim the lid comes down on. */
+const [HX, HZ, SILL, RIM] = [1.3125, 0.9375, 0.375, 1.75];
 
 const FONT = {
   S: ['.XXX.', 'X...X', 'X....', '.XXX.', '....X', 'X...X', '.XXX.'],
@@ -30,170 +32,161 @@ const FONT = {
   E: ['XXXXX', 'X....', 'X....', 'XXXX.', 'X....', 'X....', 'XXXXX'],
 };
 
-function partsOf(M, ox, oy, oz) {
-  const g = M.build(SIZE, ox, oy, oz);
-  const parts = [];
-  for (const kind of ['solid', 'glow', 'window']) if (g[kind]) parts.push({ geo: g[kind], kind });
-  return parts;
-}
-
-function stoneAt(x, y, z, seed) {
-  const row = Math.floor(y / 2);
-  const col = Math.floor((x + z + (row % 2) * 2) / 4);
-  return J(STONE[Math.abs(col * 7 + row) % 4], x, y, z, seed, 0.06);
-}
-
-function plankAt(x, y, z, seed, inner) {
-  if (y === 12 || y === 13 || y === 22 || y === 23) return J(IRON, x, y, z, seed, 0.05);
-  const row = Math.floor((y - 6) / 2);
-  let c = row % 2 ? PLANK_LIT : PLANK;
-  if ((x + z + row) % 9 === 0) c = shade(c, 0.78);
-  if (inner) c = shade(0x4a3018, 0.9);
-  return J(c, x, y, z, seed, 0.06);
-}
-
-/** Letters sit one voxel proud of the front wall. */
-function paintSign(M, seed) {
-  const word = 'STORE';
-  const bw = word.length * 6 + 4;
-  const bx0 = Math.floor((SX - bw) / 2);
-  const by0 = 14;
-  const fz = SZ - 1;
-  M.box(bx0 - 1, by0 - 1, fz - 2, bx0 + bw + 1, by0 + 11, fz + 1, (x, y, z) => J(y % 4 === 0 ? 0x4a2c16 : 0x5a3820, x, y, z, seed, 0.06));
-  M.box(bx0 - 2, by0 - 2, fz - 2, bx0 + bw + 2, by0 - 1, fz + 1, 0x2d1c10);
-  M.box(bx0 - 2, by0 + 11, fz - 2, bx0 + bw + 2, by0 + 12, fz + 1, 0x2d1c10);
-  M.box(bx0 - 2, by0 - 2, fz - 2, bx0 - 1, by0 + 12, fz + 1, 0x2d1c10);
-  M.box(bx0 + bw + 1, by0 - 2, fz - 2, bx0 + bw + 2, by0 + 12, fz + 1, 0x2d1c10);
-  word.split('').forEach((ch, i) => {
-    const g = FONT[ch];
-    for (let r = 0; r < 7; r++)
-      for (let c = 0; c < 5; c++)
-        if (g[r][c] === 'X') M.set(bx0 + 2 + i * 6 + c, by0 + 9 - r, fz, J(0xe7d3a3, c, r, i, seed, 0.05));
-  });
-}
-
-function sideWindow(M, seed, xFace, dir) {
-  const wx = 14;
-  const wy = 15;
-  const ww = 8;
-  const hh = 8;
-  for (let a = -1; a <= ww; a++) {
-    for (let b = -1; b <= hh; b++) {
-      const edge = a < 0 || a >= ww || b < 0 || b >= hh;
-      const x = xFace + dir * (edge ? 0 : -1);
-      const y = wy + b;
-      const z = wx + a;
-      if (edge) {
-        M.set(x, y, z, 0x2d1c10);
-        M.set(x + dir, y, z, 0x3a2415);
-      } else {
-        const mullion = a === 3 || a === 4 || b === 3 || b === 4;
-        M.set(x, y, z, mullion ? 0x2d1c10 : 0xffc866, mullion ? false : 2);
-      }
-    }
-  }
-  for (const lo of [-4, ww + 1]) {
-    for (let a = 0; a < 3; a++)
-      for (let b = -1; b <= hh; b++) {
-        const col = J(b % 3 === 0 ? shade(ROOF[0], 0.85) : ROOF[1], a, b, wx, seed, 0.06);
-        M.set(xFace + dir, wy + b, wx + lo + a, col);
-      }
-  }
-  for (let a = -1; a <= ww; a++) {
-    const fc = [0xff6f91, 0xffd23f, 0xffffff, 0xb678f0][Math.abs(a + 4) % 4];
-    M.set(xFace + dir, wy - 2, wx + a, J(0x6b4325, a, 0, wx, seed, 0.06));
-    M.set(xFace + dir * 2, wy - 1, wx + a, a % 2 ? fc : 0x3f9a4a);
-  }
-}
-
-function interior(M, seed) {
-  M.box(8, 6, 8, 18, 8, 16, (x, y, z) => J(y === 7 ? 0x3f7d79 : 0x2f6a66, x, y, z, seed, 0.05));
-  M.box(20, 6, 9, 28, 9, 14, (x, y, z) => J(y === 8 ? GOLD : shade(GOLD, 0.82), x, y, z, seed, 0.04));
-  M.box(30, 6, 10, 34, 12, 14, (x, y, z) => J(0x6a8f96, x, y, z, seed, 0.05));
-  M.box(31, 9, 11, 33, 11, 13, 0x5dffb0, true);
-  M.box(12, 6, 20, 22, 7, 28, (x, y, z) => J(0x5a3820, x, y, z, seed, 0.06));
-}
-
 export function buildStorageCrate(seed = 7) {
-  const body = new VoxelModel(SX, 44, SZ);
-  const ox = SX / 2;
-  const oz = SZ / 2;
-
-  body.box(0, 0, 0, SX, 4, SZ, (x, y, z) => stoneAt(x, y, z, seed));
-  body.box(1, 4, 1, SX - 1, 6, SZ - 1, (x, y, z) => J(BEAM, x, y, z, seed, 0.07));
-
-  const wall = (x0, z0, x1, z1, inner) => {
-    body.box(x0, 6, z0, x1, 27, z1, (x, y, z) => plankAt(x, y, z, seed, inner(x, z)));
-  };
-  wall(2, 2, SX - 2, 6, (_x, z) => z >= 4);
-  wall(2, SZ - 6, SX - 2, SZ - 2, (_x, z) => z < SZ - 5);
-  wall(2, 6, 6, SZ - 6, (x) => x >= 4);
-  wall(SX - 6, 6, SX - 2, SZ - 6, (x) => x < SX - 5);
-
-  for (const [x0, z0] of [[1, 1], [SX - 7, 1], [1, SZ - 7], [SX - 7, SZ - 7]]) {
-    body.box(x0, 4, z0, x0 + 6, 29, z0 + 6, (x, y, z) => J(y % 8 === 0 ? shade(BEAM, 1.15) : BEAM, x, y, z, seed, 0.07));
+  const [K, G, W, L, F] = [0, 1, 2, 3, 4].map((k) => new Joiner(seed + k * 7));
+  for (const J of [G, W]) {
+    J.foot = 1;
+    J.vary = 0;
   }
-  body.box(2, 26, 2, SX - 2, 28, SZ - 2, (x, y, z) => J(ROOF[(x + z) % 4], x, y, z, seed, 0.05));
-
-  for (const y of [12, 13, 22, 23]) {
-    for (let t = 4; t < SX - 4; t += 6) {
-      body.set(t, y, 2, GOLD);
-      body.set(t, y, SZ - 3, GOLD);
-      body.set(2, y, Math.min(SZ - 4, t), GOLD);
-      body.set(SX - 3, y, Math.min(SZ - 4, t), GOLD);
-    }
-  }
-
-  body.box(20, 8, SZ - 3, 26, 13, SZ, (x, y, z) => J(IRON, x, y, z, seed, 0.04));
-  body.box(22, 10, SZ - 1, 24, 12, SZ + 1, GOLD);
-  paintSign(body, seed);
-  sideWindow(body, seed, SX - 3, 1);
-  sideWindow(body, seed, 2, -1);
-  interior(body, seed);
-
-  const lid = new VoxelModel(SX + 4, 14, SZ + 6);
-  const lox = (SX + 4) / 2;
-  const loz = 3;
-  for (let x = 1; x < SX + 3; x++) {
-    for (let z = 1; z < SZ + 4; z++) {
-      const ridge = Math.abs(x - lox);
-      const h = Math.max(3, Math.round(9 - ridge * 0.28));
-      const edge = z < 3 || z > SZ + 1 || x < 3 || x > SX + 1;
-      for (let y = 0; y <= h; y++) {
-        let c;
-        if (y < 2 || edge) c = J(BEAM, x, y, z, seed, 0.06);
-        else {
-          const row = Math.floor(ridge / 3);
-          c = ROOF[row % ROOF.length];
-          if (Math.floor(ridge) % 3 === 0) c = shade(c, 0.75);
-          else if (Math.floor(ridge) % 3 === 2) c = shade(c, 1.12);
-          c = J(c, x, y, z, seed, 0.05);
-        }
-        lid.set(x, y, z, c);
-      }
-    }
-  }
-  lid.box(8, 0, 0, 14, 5, 4, IRON);
-  lid.box(SX - 8, 0, 0, SX - 2, 5, 4, IRON);
-  lid.box(lox - 2, 2, SZ + 2, lox + 2, 5, SZ + 5, GOLD);
-
-  const flag = new VoxelModel(18, 14, 3);
-  flag.box(0, 4, 0, 2, 12, 2, (x, y, z) => J(BEAM, x, y, z, seed, 0.05));
-  for (let y = 2; y < 12; y++) {
-    const droop = y < 4 ? 4 - y : 0;
-    const len = 14 - Math.floor((y - 2) / 3) - droop;
-    for (let x = 2; x < 2 + len; x++) {
-      const band = Math.floor(x / 3) % 2 === 0;
-      flag.set(x, y, 1, J(band ? 0xf4efe4 : 0xa8452f, x, y, 1, seed, 0.05));
-    }
-  }
-
+  box(K, G, W, seed);
+  lid(L, seed);
+  // The pennant's staff runs down into the lid.
+  F.rod([0.05, -0.14, 0], [0.05, 0.6, 0], 0.035, BEAM, { sides: 7, stuff: SKIN.WOOD });
+  F.orb([0.05, 0.63, 0], 0.055, GOLD, { rows: 4, sides: 7, stuff: SKIN.BRASS });
+  F.in([0.08, 0.57, 0], 0, () => pennant(F, { len: 0.9, h: 0.48, color: 0xf4efe4, trim: 0xa8452f, seed, nu: 9, wave: 0.05 }));
   return {
     size: SIZE,
-    body: partsOf(body, ox, 0, oz),
-    lid: partsOf(lid, lox, 0, loz),
-    flag: partsOf(flag, 0, 2, 1),
-    hinge: { x: 0, y: 28 * SIZE, z: (2 - oz) * SIZE },
+    body: pieces(K, G, W),
+    lid: pieces(L),
+    flag: pieces(F),
+    hinge: { x: 0, y: 28 * SIZE, z: -15 * SIZE },
     flagAt: { x: 0.55, y: 8 * SIZE, z: 22 * SIZE },
   };
+}
+
+function box(K, G, W, seed) {
+  // The plinth and the sill beam on it.
+  const base = fourWalls(HX * 2 + 0.2, HZ * 2 + 0.2);
+  Object.values(base).forEach((w, k) => ashlar(K, w, 0, 0.23, { row: 0.115, long: 0.34, tones: STONE, mortar: 0x55575a, seed: seed + k, out: 0.02, gap: 0.014 }));
+  K.box(-HX - 0.11, 0.2, -HZ - 0.11, HX + 0.11, 0.255, HZ + 0.11, 0x9aa0a6, { stuff: SKIN.STONE, skip: 'n' });
+  K.box(-HX - 0.05, 0.255, -HZ - 0.05, HX + 0.05, SILL, HZ + 0.05, BEAM, { stuff: SKIN.WOOD, skip: 'n' });
+  const sides = fourWalls(HX * 2, HZ * 2);
+  const inner = fourWalls(HX * 2 - 0.5, HZ * 2 - 0.5);
+  for (const [name, w] of Object.entries(sides)) {
+    const along = [w.u[0] * w.len, 0, w.u[2] * w.len];
+    K.boards(w.at(0, SILL, 0), along, [0, RIM - 0.06 - SILL, 0], 5, 0.03, (k) => shade(PLANK, [0.96, 1.05, 0.9, 1.02, 0.94][k]), { skip: 'cnf' });
+    // Two bands of iron, studded with brass.
+    for (const y of [0.75, 1.375]) {
+      block(K, w, 0, w.len, y, y + 0.125, 0, 0.03, IRON_C, { stuff: SKIN.IRON, skip: 'abd' });
+      const n = name === 'front' ? 0 : Math.round(w.len / 0.44);
+      for (let k = 1; k < n; k++) K.chunk(w.at((k / n) * w.len, y + 0.0625, 0.03), 0.032, GOLD, { n: 5, seed: k, stuff: SKIN.BRASS });
+    }
+    // Within: the back of the planks, down to the tray.
+    const i = inner[name];
+    const [a, b] = [i.at(i.len, 1.1, 0), i.at(0, 1.1, 0)];
+    K.boards(a, [b[0] - a[0], 0, b[2] - a[2]], [0, RIM - 1.1, 0], 3, 0.02, (k) => shade(0x6a4628, 0.85 + k * 0.1), { skip: 'cnf' });
+  }
+  // The corner posts, chamfered, each with an iron shoe.
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const [x, z] = [sx * (HX - 0.12), sz * (HZ - 0.12)];
+    K.in([x, SILL, z], 0, () => {
+      const [h, c, o] = [RIM - SILL - 0.06, 0.04, 0.185];
+      const ring = [[-o + c, -o], [o - c, -o], [o, -o + c], [o, o - c], [o - c, o], [-o + c, o], [-o, o - c], [-o, -o + c]];
+      K.next();
+      K.of(SKIN.WOOD, UP);
+      for (let k = 0; k < 8; k++) {
+        const [p, q] = [ring[k], ring[(k + 1) % 8]];
+        const n = [p[0] + q[0], 0, p[1] + q[1]];
+        // Only what stands outside the box is seen.
+        if (n[0] * sx < -0.01 && n[2] * sz < 0.2) continue;
+        if (n[2] * sz < -0.01 && n[0] * sx < 0.2) continue;
+        K.face([[p[0], 0, p[1]], [q[0], 0, q[1]], [q[0], h, q[1]], [p[0], h, p[1]]], n, shade(BEAM, k % 2 ? 1.25 : 1.1));
+      }
+      K.of();
+      K.box(-o - 0.015, 0, -o - 0.015, o + 0.015, 0.09, o + 0.015, IRON_DARK, { stuff: SKIN.IRON, skip: 'n' });
+    });
+  }
+  // The rim: four boards mitred round the mouth.
+  const [x0, z0, x1, z1] = [HX - 0.27, HZ - 0.27, HX + 0.075, HZ + 0.075];
+  const [O, I] = [[[-x1, z1], [x1, z1], [x1, -z1], [-x1, -z1]], [[-x0, z0], [x0, z0], [x0, -z0], [-x0, -z0]]];
+  for (let k = 0; k < 4; k++) {
+    const [a, b, c, d] = [O[k], O[(k + 1) % 4], I[(k + 1) % 4], I[k]];
+    const f = [b[0] - a[0], 0, b[1] - a[1]];
+    const n = [[0, 0, 1], [1, 0, 0], [0, 0, -1], [-1, 0, 0]][k];
+    K.next();
+    K.of(SKIN.WOOD, f);
+    const at = (p, y) => [p[0], y, p[1]];
+    K.face([at(a, RIM), at(b, RIM), at(c, RIM), at(d, RIM)], UP, shade(BEAM, 1.35), { rims: [1, -1, 1, -1] });
+    K.face([at(a, RIM - 0.08), at(b, RIM - 0.08), at(b, RIM), at(a, RIM)], n, shade(BEAM, 1.2));
+    K.face([at(a, RIM - 0.08), at(b, RIM - 0.08), at(c, RIM - 0.08), at(d, RIM - 0.08)], [0, -1, 0], shade(BEAM, 0.7));
+    K.face([at(d, RIM - 0.08), at(c, RIM - 0.08), at(c, RIM), at(d, RIM)], [-n[0], 0, -n[2]], shade(BEAM, 1));
+    K.of();
+  }
+  sign(K, sides.front);
+  // The lock: an iron plate, a brass boss, its keyhole.
+  const l = sides.front.len / 2;
+  block(K, sides.front, l - 0.19, l + 0.19, 0.44, 0.74, 0, 0.09, IRON_C, { stuff: SKIN.IRON });
+  K.turn(sides.front.at(l, 0.6, 0.09), [0, 0, 1], [[0.1, 0], [0.095, 0.03, GOLD], [0.05, 0.045, shade(GOLD, 1.1)], [0, 0.045, shade(GOLD, 0.8)]], { sides: 10, stuff: SKIN.BRASS });
+  K.box(-0.014, 0.55, HZ + 0.13, 0.014, 0.61, HZ + 0.139, 0x1c1410, { stuff: SKIN.DARK, skip: 'n' });
+  // A lit window with shutters and flowers in either side, laid out as a full-size one and drawn at half.
+  for (const w of [sides.right, sides.left]) {
+    const big = new Wall(go([0, 0, 0], w.o, 2), w.u, w.len * 2);
+    const at = { size: 0.5 };
+    const z = w === sides.right ? w.len - 1.25 : 0.75;
+    K.in([0, 0, 0], at, () => W.in([0, 0, 0], at, () => windowSet(K, W, big, z * 2, 1.93, 1, 0.92, { frame: BEAM, shutters: TEAL, flowers: true, glass: 0xffc866, seed: seed + 3, deep: -0.06 })));
+  }
+  goods(K, G, seed);
+}
+
+function sign(K, wall) {
+  const [w, y0, y1, d] = [2.06, 0.82, 1.56, 0.05];
+  const l = (wall.len - w) / 2;
+  K.boards(wall.at(l, y0, d + 0.03), [w, 0, 0], [0, y1 - y0, 0], 3, 0.05, (k) => shade(0x5a3820, 0.95 + (k % 2) * 0.1), { skip: 'cnf', warp: 0.002 });
+  for (const [a, b, c, e] of [[l - 0.07, l + w + 0.07, y0 - 0.07, y0], [l - 0.07, l + w + 0.07, y1, y1 + 0.07], [l - 0.07, l, y0, y1], [l + w, l + w + 0.07, y0, y1]]) block(K, wall, a, b, c, e, 0, 0.12, 0x2d1c10, { stuff: SKIN.WOOD, grain: b - a > 1 ? wall.u : UP });
+  const px = 0.0625;
+  const wide = (5 * 6 - 1) * px;
+  K.letters('STORE', FONT, wall.at((wall.len - wide) / 2, y0 + 0.155, d + 0.03), wall.u, UP, px, 0xf0dfb2, { deep: 0.03 });
+}
+
+/** What shows when the lid is up: a tray of folded cloth, gold, a lamp of green spirit, a sack and a rolled chart. */
+function goods(K, G, seed) {
+  const y = 1.12;
+  K.boards([-HX + 0.25, y, HZ - 0.25], [HX * 2 - 0.5, 0, 0], [0, 0, -HZ * 2 + 0.5], 5, 0.02, (k) => shade(0x5a3820, 0.9 + (k % 2) * 0.12), { skip: 'cnf' });
+  for (let k = 0; k < 4; k++) {
+    const e = k * 0.012;
+    K.box(-0.98 + e, y + k * 0.085, -0.6 + e, -0.42 - e, y + 0.08 + k * 0.085, -0.02 - e, [0x3f7d79, 0xa8452f, 0xe8dcc0, 0x59a19a][k], { stuff: SKIN.CLOTH, skip: k ? 'n' : '' });
+  }
+  for (let r = 0; r < 3; r++) for (let k = 0; k < 3 - r; k++) {
+    const [x, z] = [-0.22 + k * 0.2 + r * 0.1, -0.33];
+    const [a, b, h] = [0.085, 0.2, 0.09];
+    const o = y + r * h;
+    K.hexa([[x - a, o, z - b], [x + a, o, z - b], [x + a, o, z + b], [x - a, o, z + b], [x - a * 0.7, o + h, z - b * 0.88], [x + a * 0.7, o + h, z - b * 0.88], [x + a * 0.7, o + h, z + b * 0.88], [x - a * 0.7, o + h, z + b * 0.88]], shade(GOLD, 0.92 + hash3(r, k, seed, 730) * 0.14), { stuff: SKIN.BRASS, skip: 'n' });
+  }
+  for (const [r, h, yy] of [[0.13, 0.05, 0], [0.12, 0.05, 0.27]]) K.turn([0.72, y + yy, -0.34], 'y', [[r, 0], [r, h, 0x6a8f96], [0, h, 0x7da2a8]], { sides: 8, stuff: SKIN.IRON, smooth: false });
+  G.turn([0.72, y + 0.05, -0.34], 'y', [[0.07, 0], [0.095, 0.08, 0x5dffb0], [0.09, 0.16, 0x8dffcb], [0.06, 0.22, 0x5dffb0]], { sides: 8 });
+  for (let k = 0; k < 4; k++) K.rod([0.72 + Math.cos(k * 1.571 + 0.8) * 0.11, y + 0.04, -0.34 + Math.sin(k * 1.571 + 0.8) * 0.11], [0.72 + Math.cos(k * 1.571 + 0.8) * 0.11, y + 0.28, -0.34 + Math.sin(k * 1.571 + 0.8) * 0.11], 0.011, 0x6a8f96, { sides: 4, stuff: SKIN.IRON, ends: '' });
+  K.in([0.72, y, 0.32], 0.6, () => sack(K, { r: 0.24, h: 0.46, seed }));
+  K.rod([-0.92, y + 0.07, 0.4], [0.1, y + 0.07, 0.24], 0.065, 0xe8dcc0, { sides: 8, stuff: SKIN.CLOTH });
+  K.rod([-0.5, y + 0.07, 0.334], [-0.38, y + 0.07, 0.315], 0.07, 0xa8452f, { sides: 8, stuff: SKIN.CLOTH, ends: '' });
+}
+
+/** The lid, hung at its back edge: a frame, two shingled slopes, boarded gables, straps to the hinges, a brass hasp. */
+function lid(K, seed) {
+  const [x, z0, z1, e, top] = [1.5, -0.15, 2.18, 0.12, 0.54];
+  K.box(-x + 0.05, 0.005, z0 + 0.03, x - 0.05, 0.11, z1 - 0.03, BEAM, { stuff: SKIN.WOOD, skip: 'nf' });
+  // Its underside, seen when it stands open.
+  K.boards([-x + 0.05, 0.005, z0 + 0.03], [x * 2 - 0.1, 0, 0], [0, 0, z1 - z0 - 0.06], 7, 0.02, (k) => shade(0x7a5230, 0.9 + (k % 3) * 0.08), { skip: 'cnf' });
+  const o = { row: 0.21, wide: 0.28, thick: 0.035, stuff: SKIN.WOOD };
+  K.tiles([x, e, z1], [x, e, z0], [0, top - 0.02, z0], [0, top - 0.02, z1], ROOF, { ...o, seed });
+  K.tiles([-x, e, z0], [-x, e, z1], [0, top - 0.02, z1], [0, top - 0.02, z0], ROOF, { ...o, seed: seed + 1 });
+  K.bar([0, top, z0 - 0.03], [0, top, z1 + 0.05], 0.17, 0.09, 0x2f5f5c, { up: UP, stuff: SKIN.WOOD });
+  for (const [z, n] of [[z1 - 0.04, 1], [z0 + 0.04, -1]]) {
+    K.next();
+    K.of(SKIN.WOOD, [1, 0, 0]).face([[-x + 0.06, 0.1, z], [x - 0.06, 0.1, z], [0, top - 0.02, z]], [0, 0, n], PLANK);
+    K.of();
+    for (const s of [-1, 1]) K.bar([s * (x - 0.02), 0.085, z + n * 0.05], [0, top - 0.055, z + n * 0.05], 0.08, 0.1, BEAM, { up: UP, stuff: SKIN.WOOD });
+  }
+  for (const s of [-1, 1]) {
+    const w = 0.13;
+    const at = s * 0.98;
+    const h = (a) => e + ((x - Math.abs(a)) / x) * (top - e) + 0.03;
+    // The strap runs up from the hinge and over the shingles.
+    K.box(at - w, 0.0, z0 - 0.045, at + w, 0.13, z0 + 0.03, IRON_C, { stuff: SKIN.IRON });
+    K.rod([at - w - 0.03, 0.0, z0 - 0.05], [at + w + 0.03, 0.0, z0 - 0.05], 0.045, IRON_DARK, { sides: 7, stuff: SKIN.IRON });
+    K.hexa([[at - w, h(at - w) - 0.03, z0 - 0.045], [at + w, h(at + w) - 0.03, z0 - 0.045], [at + w, h(at + w) - 0.03, z0 + 0.62], [at - w, h(at - w) - 0.03, z0 + 0.62], [at - w, h(at - w) + 0.035, z0 - 0.045], [at + w, h(at + w) + 0.035, z0 - 0.045], [at + w, h(at + w) + 0.035, z0 + 0.62], [at - w, h(at - w) + 0.035, z0 + 0.62]], IRON_C, { stuff: SKIN.IRON });
+    K.box(at - w, 0.1, z0 - 0.045, at + w, h(at + s * w), z0 - 0.02, IRON_C, { stuff: SKIN.IRON });
+    for (const z of [0.12, 0.36]) K.orb([at, h(at) + 0.04, z], 0.035, GOLD, { rows: 3, sides: 6, stuff: SKIN.BRASS });
+  }
+  K.box(-0.15, -0.16, z1 - 0.02, 0.15, 0.2, z1 + 0.04, GOLD, { stuff: SKIN.BRASS });
+  K.orb([0, -0.02, z1 + 0.045], [0.07, 0.07, 0.035], shade(GOLD, 0.8), { rows: 4, sides: 8, stuff: SKIN.BRASS });
 }

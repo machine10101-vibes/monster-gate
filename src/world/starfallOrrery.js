@@ -3,6 +3,8 @@ import { TILE } from '../engine/materials.js';
 import { CAS_DENS, tunnelLine } from '../data/casindoraDens.js';
 import { ORRERY } from '../data/grandBosses.js';
 import { lightShafts, lin, pourSheet } from './denCraft.js';
+import { floorSkin } from './orreryFloorKit.js';
+import { LOOKS } from './orreryKit.js';
 import * as M from './orreryProps.js';
 import { buildWardedDen } from './wardedDen.js';
 
@@ -15,7 +17,6 @@ import { buildWardedDen } from './wardedDen.js';
 const V = CAS_DENS.orrery;
 const { w: W, d: D, ox: OX, oz: OZ } = V;
 const TAU = Math.PI * 2;
-const { T, L } = M;
 const LAMP = 0xffc060;
 const STAR = 0x9fd0ff;
 
@@ -33,16 +34,10 @@ const dice = (a, b = 0, c = 0) => mod(Math.sin(a * 127.1 + b * 311.7 + c * 74.7)
 /* ------------------------------------------------------------ whose hall it is ------------------------------------------------------------ */
 
 const HOUSES = V.rooms.slice(2, 11).map((r) => r.id);
-/** The looks: the nine Houses, then the machine's own halls, its works and the Sun Engine. */
+/** The LOOKS that are not one of the nine Houses': the machine's own halls, its works and the Sun Engine. */
 const HALLS = 9;
 const WORKS = 10;
 const SUN = 11;
-const LOOKS = [
-  ...M.HOUSE_LOOK,
-  { stone: T.night, trim: T.brass, enamel: T.blued, glow: L.lamp },
-  { stone: T.slate, trim: T.copper, enamel: T.green, glow: L.lamp },
-  { stone: T.night, trim: T.gold, enamel: T.violet, glow: L.sun },
-];
 /** For each look: its floor, the light laid on it, and the light of its lamps. */
 const FLOOR = [0x46548a, 0x6a4e44, 0x5a708e, 0x8e8a7c, 0x3e7a78, 0x4a6eac, 0x5a4a86, 0x8c6238, 0x666a80, 0x4c5a84, 0x5e5852, 0x5a5478];
 const SHINE = [0xffb850, 0xff7a34, 0xa8d8ff, 0xfff0c8, 0x4ce0cc, 0xb8d0ff, 0xb070ff, 0xffc040, 0xffd090, LAMP, 0xffb060, 0xffd070];
@@ -138,237 +133,31 @@ function rise({ x, z, cavern }, foot) {
 
 /* ------------------------------------------------------------ what is laid into the floors ------------------------------------------------------------ */
 
-/** Dots to the metre of the picture that the floors are laid after: one number for each, a colour of `inks`, 0 none. */
-const DOTS = 5;
-const PLAIN = 255;
-const SEAM = 254;
-/** Slabs a shade darker than the rest, two of them. */
-const DUSK = 252;
-const [BRASS, BRIGHT, ENAMEL, PALE, DEEP, GLEAM] = [0, 1, 2, 3, 4, 5];
-const inkOf = (look, c) => 1 + look * 6 + c;
-function inks() {
-  const data = new Float32Array(256 * 4);
-  LOOKS.forEach((P, k) => [P.trim.at(-2), P.trim.at(-1), P.enamel[1], P.stone.at(-1), FLOOR[k], SHINE[k]].forEach((hex, c) => data.set([...lin(hex).map((v) => (c === GLEAM ? v * 0.86 + 0.1 : c === DEEP ? v * 0.85 : v)), c === GLEAM ? 1 : 0], inkOf(k, c) * 4)));
-  const tex = new THREE.DataTexture(data, 256, 1, THREE.RGBAFormat, THREE.FloatType);
-  tex.needsUpdate = true;
-  return tex;
-}
-/** Whether (u, v) is on a clock's numeral `n` standing at (0, 0), `s` high. */
-const onRoman = (n, u, v, s) => M.romanStrokes(n).some(([x0, y0, x1, y1]) => {
-  const [px, py, dx, dy] = [u / s - x0, v / s - y0, x1 - x0, y1 - y0];
-  const k = Math.max(0, Math.min(1, (px * dx + py * dy) / (dx * dx + dy * dy || 1)));
-  return Math.hypot(px - dx * k, py - dy * k) < 0.075;
-});
-/** What lies in the middle ground of each House, between its sign (6 m) and the edge of its ring (13.4 m): r and a as on a clock face, u right, v up. */
-const FIELD = [
-  // Wings: rings that close in, as a moth does.
-  (r, a) => (Math.abs(mod(r - Math.abs(Math.sin(a * 2)) * 2.4, 2.4) - 0.2) < 0.17 ? BRASS : -1),
-  // Hoof and plough: furrows of copper out from the middle, still hot in places.
-  (r, a) => { const k = mod((a * 24) / TAU, 1); return Math.abs(k - 0.5) * r * 0.26 < 0.12 ? (dice(Math.floor((a * 24) / TAU), Math.floor(r / 2)) > 0.6 ? GLEAM : BRASS) : -1; },
-  // The figures she shoots at, star to star.
-  (r, a, u, v) => {
-    for (let k = 0; k < 9; k++) {
-      const at = (i) => { const t = (i / 9) * TAU + dice(i % 9, 2) * 0.4; const q = 8 + dice(i % 9, 5) * 4.2; return [Math.cos(t) * q, Math.sin(t) * q]; };
-      const [p, q] = [at(k), at(k + 1)];
-      const d = Math.hypot(u - p[0], v - p[1]);
-      if (Math.abs(u - p[0]) + Math.abs(v - p[1]) < 0.8 || (d < 1.7 && Math.min(Math.abs(u - p[0]), Math.abs(v - p[1])) < 0.12)) return GLEAM;
-      const [dx, dy] = [q[0] - p[0], q[1] - p[1]];
-      const t = Math.max(0, Math.min(1, ((u - p[0]) * dx + (v - p[1]) * dy) / (dx * dx + dy * dy)));
-      if (k % 4 !== 3 && Math.hypot(u - p[0] - dx * t, v - p[1] - dy * t) < 0.12) return PALE;
-    }
-    return -1;
-  },
-  // A seam down the middle, the sun's rays on one side of it and the moon's faces on the other.
-  (r, a, u, v) => {
-    if (Math.abs(u) < 0.2) return BRIGHT;
-    if (u < 0) return Math.abs(mod((a * 16) / TAU, 1) - 0.5) * r * 0.39 < 0.16 + (r - 6) * 0.03 ? BRASS : -1;
-    const k = Math.round((a * 16) / TAU);
-    const t = (k * TAU) / 16;
-    const [p, q] = [u - Math.cos(t) * 9.8, v - Math.sin(t) * 9.8];
-    return Math.hypot(p, q) < 1.2 && Math.abs(k) < 4 ? (p > (k / 4) * 1.2 ? PALE : DEEP) : -1;
-  },
-  // Waves, and the rings they make going out.
-  (r, a) => { const k = mod(r + Math.sin(a * 12) * 0.36, 1.8); return k < 0.24 ? PALE : k < 0.5 ? DEEP : -1; },
-  // A board of light and dark, every square of it the same weight.
-  (r, a) => { const n = Math.floor((r - 6) / 1.85); return mod(Math.floor((a * 24) / TAU) + n, 2) ? DEEP : -1; },
-  // A tail that goes once about the room, a joint at a time, and the point of it.
-  (r, a) => {
-    const t = mod(a - 1, TAU) / TAU;
-    const c = 12 - t * 4;
-    if (t > 0.94) return Math.abs(r - c) < (1 - t) * 18 ? GLEAM : -1;
-    return Math.abs(r - c) < 0.9 - t * 0.4 ? (mod(t * 26, 1) < 0.16 ? BRASS : DEEP) : -1;
-  },
-  // A mane.
-  (r, a) => { const k = Math.abs(mod((a * 18) / TAU, 1) - 0.5) * 2; const tip = 13 - (Math.floor((a * 18) / TAU) % 2 ? 2.6 : 0); const w = ((tip - r) / (tip - 6)) * 0.9; return k < w - 0.2 ? BRASS : k < w ? BRIGHT : -1; },
-  // Workings: circles struck from here and there, and sums.
-  (r, a, u, v) => {
-    for (let k = 0; k < 7; k++) {
-      const t = k * 0.94 + 0.3;
-      const [p, q] = [u - Math.cos(t) * 9.6, v - Math.sin(t) * 9.6];
-      const R = 1.2 + dice(k, 3) * 2;
-      const d = Math.hypot(p, q);
-      if (Math.abs(d - R) < 0.1 || (d < R && (Math.abs(p) < 0.08 || (k % 2 && Math.abs(q) < 0.08)))) return PALE;
-      if (d < 0.3) return GLEAM;
-    }
-    return mod(v, 0.8) < 0.24 && Math.abs(r - 10) < 2.4 && dice(Math.floor(u * 2.4), Math.floor(v / 0.8)) > 0.62 ? PALE : -1;
-  },
-];
-/** The floor of hall `r` at (dx, dz) from its middle: a colour of its look, or -1 for the stone, -2 for a seam in it. */
-function floorOf(r, dx, dz, edge) {
-  const [u, v] = [dx, -dz];
-  const q = Math.hypot(u, v);
-  const a = Math.atan2(v, u);
-  const rim = (1 - edge) * r.r;
-  if (rim < 0.9) return rim < 0.5 ? DEEP : BRASS;
-  const seam = (step, n) => {
-    const ring = Math.floor(q / step);
-    const m = q > 12 ? n : q > 5 ? Math.round(n * 0.66) : Math.round(n * 0.3);
-    const k = (a * m) / TAU + (ring % 2) * 0.5;
-    if (mod(q, step) < 0.2 || Math.abs(mod(k + 0.5, 1) - 0.5) * q * (TAU / m) < 0.1) return -2;
-    const t = dice(ring, mod(Math.floor(k), m), r.x);
-    return t > 0.78 ? -4 : t > 0.52 ? -3 : -1;
-  };
-  const house = HOUSES.indexOf(r.id);
-  if (house >= 0) {
-    if (q > 13.5) {
-      if (q < 13.7 || (q > 14.3 && q < 14.5)) return BRIGHT;
-      if (q < 14.3) return mod((a * 72) / TAU, 1) < 0.24 ? BRIGHT : DEEP;
-      return seam(2.2, 40);
-    }
-    if (q < 5.8) {
-      if (M.signOff(house, u / 4.2, v / 4.2) < 0.085) return GLEAM;
-      return q > 5.3 ? BRIGHT : q > 5.1 ? DEEP : ENAMEL;
-    }
-    const c = FIELD[house](q, a, u, v);
-    return c >= 0 ? c : seam(2.2, 28);
-  }
-  if (r.id === 'sun') {
-    // The sun itself, with the nine about it, each where its own House is.
-    if (Math.abs(q - 27) < 0.5) return Math.abs(q - 27) < 0.3 ? (mod((a * 144) / TAU, 1) < 0.3 ? DEEP : BRIGHT) : DEEP;
-    if (q > 27) return seam(2.2, 60);
-    for (let k = 0; k < 9; k++) {
-      const h = ROOMS[k + 2];
-      const t = Math.atan2(-(h.z - r.z), h.x - r.x);
-      const [p, w] = [u - Math.cos(t) * 21.4, v - Math.sin(t) * 21.4];
-      const d = Math.hypot(p, w);
-      if (d < 3.1) return d > 2.8 ? BRIGHT : M.signOff(k, p / 2, w / 2) < 0.12 ? GLEAM : ENAMEL;
-    }
-    if (Math.abs(q - 21.4) < 0.14) return BRASS;
-    if (q < 6.4) {
-      if (q > 5.9) return DEEP;
-      // Its face: calm, and asleep.
-      const eye = Math.abs(Math.hypot(Math.abs(u) - 2, v - 1.6) - 0.9) < 0.18 && v < 1.6;
-      const lip = Math.abs(Math.hypot(u, v + 0.6) - 2.2) < 0.2 && v < -1.7;
-      return eye || lip || (Math.abs(u) < 0.16 && v < 1 && v > -0.8) || (Math.abs(v + 0.8) < 0.14 && Math.abs(u) < 0.5) ? DEEP : q > 5.4 ? BRASS : GLEAM;
-    }
-    const k = (a * 18) / TAU;
-    const long = Math.floor(k) % 2 === 0;
-    const tip = long ? 17.4 : 12.6;
-    const bend = long ? 0 : Math.sin(q * 0.9) * 0.16;
-    const w = ((tip - q) / (tip - 6.4)) * 0.5;
-    const off = Math.abs(mod(k + bend, 1) - 0.5);
-    if (off < w) return off < w - 0.12 ? (long ? BRASS : BRIGHT) : DEEP;
-    return seam(2.2, 48);
-  }
-  if (r.id === 'vestibule') {
-    if (q > 3.4 && q < 3.8) return BRASS;
-    if (Math.abs(q - 11.4) < 0.16 || Math.abs(q - 7.6) < 0.16) return BRIGHT;
-    if (q > 7.6 && q < 11.4) {
-      const n = Math.round((Math.PI / 2 - a) / (TAU / 12));
-      const t = Math.PI / 2 - (n * TAU) / 12;
-      const [p, w] = [u - Math.cos(t) * 9.5, v - Math.sin(t) * 9.5];
-      if (onRoman(mod(n - 1, 12) + 1, p, w, 2)) return GLEAM;
-      return Math.hypot(p, w) < 1.6 ? DEEP : seam(2, 24);
-    }
-    if (q > 11.4 && q < 12.2) return mod((a * 60) / TAU + 0.5, 1) < 0.24 ? BRASS : -1;
-    return seam(2, 24);
-  }
-  if (r.id === 'escapement') {
-    // The sweep of the pendulum, marked off in beats, and a tooth for each round the wheel.
-    const t = Math.abs(mod((a * 15) / TAU, 1) - 0.5) * 2;
-    if (q > 4 && q < 6.2) return q < 4.3 ? BRIGHT : (q - 4.3) / 1.9 < 1 - t * 1.6 ? BRASS : -1;
-    if (Math.abs(q - 9.2) < 0.7) return Math.abs(q - 9.2) > 0.54 || mod((a * 60) / TAU, 1) < (Math.floor((a * 60) / TAU) % 5 ? 0.2 : 0.5) ? BRIGHT : -1;
-    return seam(2, 20);
-  }
-  if (r.id === 'mainspring') return mod(q - (a / TAU) * 1.6, 1.6) < 0.24 ? BRASS : -1;
-  if (r.id === 'shaft') {
-    // A star of eight points, where the light comes down.
-    const k = Math.abs(mod((a * 8) / TAU + 0.5, 1) - 0.5) * 2;
-    const tip = Math.round((a * 8) / TAU) % 2 ? 3.4 : 5.4;
-    return k < (1 - q / tip) * 0.9 ? (mod((a * 8) / TAU + 0.5, 1) < 0.5 ? GLEAM : BRASS) : Math.abs(q - 5.8) < 0.14 ? BRIGHT : seam(2, 16);
-  }
-  if (r.id.startsWith('gallery')) return q > 3.7 && q < 4.1 ? BRIGHT : seam(2, 18);
-  // The works: a wheel drawn out on the floor to cut others by.
-  const t = mod((a * 20) / TAU, 1) < 0.5 ? 6.2 : 5.6;
-  return Math.abs(q - t) < 0.14 || Math.abs(q - 4) < 0.1 || (q > 0.8 && q < 4 && Math.abs(mod((a * 5) / TAU, 1) - 0.5) * q < 0.1) ? BRASS : seam(2, 16);
-}
-/** A way's floor: a line of brass down either side of it and marks that point on, away from the way in. */
-function wayFloor(s, x, z) {
-  const along = (x - s.ax) * s.dx + (z - s.az) * s.dz;
-  const off = (x - s.ax) * s.dz - (z - s.az) * s.dx;
-  if (along < 0 || along > s.len) return -1;
-  const edge = s.hw - Math.abs(off);
-  if (edge < 0.8 && edge > 0.5) return BRASS;
-  if (edge < 0.5) return DEEP;
-  const k = mod(along + Math.abs(off) * 0.9, 5);
-  if (k < 0.3 && Math.abs(off) < 1.3) return BRIGHT;
-  if (mod(along, 2) < 0.2 || (Math.abs(off - (mod(along, 4) > 2 ? 0.9 : -0.9)) < 0.1)) return -2;
-  const t = dice(Math.floor(along / 2), off > (mod(along, 4) > 2 ? 0.9 : -0.9) ? 1 : 0, s.ax);
-  return t > 0.75 ? -4 : t > 0.5 ? -3 : -1;
-}
-function drawFloors(open, wet) {
-  const edge = cells().d;
-  const data = new Uint8Array(W * DOTS * D * DOTS);
-  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
-    // As far as the walls, which stand a little out from the last of the floor.
-    if (!open(x, z) && (wet(x, z) || edge[z * W + x] > 1.6)) continue;
-    const [cx, cz] = [x + 0.5, z + 0.5];
-    let room = null;
-    for (const r of ROOMS) if (Math.abs(cx - r.x) < r.r * 1.1 && Math.abs(cz - r.z) < r.r * 1.1 && (reach(r, cx - r.x, cz - r.z) - 1) * r.r < (open(x, z) ? 0.1 : 1.6)) { room = r; break; }
-    let run = null;
-    if (!room) {
-      let best = 99;
-      for (const s of RUNS) { const d = offRun(s, cx, cz); if (d < best) [best, run] = [d, s]; }
-      // Inside a House's way out of a gallery there is a bridge, with a floor of its own.
-      if (run.over) continue;
-    }
-    for (let j = 0; j < DOTS; j++) for (let i = 0; i < DOTS; i++) {
-      const [px, pz] = [x + (i + 0.5) / DOTS, z + (j + 0.5) / DOTS];
-      const far = room ? reach(room, px - room.x, pz - room.z) : 9;
-      // Where a way runs out of a hall its own floor begins, and not at a cell's edge.
-      const out = room && far > 1 ? RUNS.find((s) => (s.A === room || s.B === room) && offRun(s, px, pz) < s.hw) : run;
-      const c = out ? wayFloor(out, px, pz) : floorOf(room, px - room.x, pz - room.z, far);
-      data[(z * DOTS + j) * W * DOTS + x * DOTS + i] = c === -1 ? PLAIN : c === -2 ? SEAM : c < -2 ? DUSK + c + 4 : inkOf(out ? out.look : room.look, c);
-    }
-  }
-  const tex = new THREE.DataTexture(data, W * DOTS, D * DOTS, THREE.RedFormat, THREE.UnsignedByteType);
-  tex.unpackAlignment = 1;
-  tex.needsUpdate = true;
-  return tex;
-}
-const uPlan = { value: null };
-const uInks = { value: null };
+const FLOORS = floorSkin({ rooms: ROOMS, runs: RUNS, houses: HOUSES, W, D, inks: LOOKS.map((P, k) => [P.trim.at(-2), P.trim.at(-1), P.enamel[1], P.stone.at(-1), FLOOR[k], SHINE[k]]) });
+/** Whose floor lies in the cell (x, z), as far as the walls, which stand a little out from the last of it. */
+const cellOf = (open, wet) => (x, z) => {
+  if (!open(x, z) && (wet(x, z) || cells().d[z * W + x] > 1.6)) return null;
+  const [cx, cz] = [x + 0.5, z + 0.5];
+  const room = ROOMS.find((r) => Math.abs(cx - r.x) < r.r * 1.1 && Math.abs(cz - r.z) < r.r * 1.1 && (reach(r, cx - r.x, cz - r.z) - 1) * r.r < (open(x, z) ? 0.1 : 1.6));
+  // Where a way runs out of a hall its own floor begins.
+  let run = null;
+  let near = room ? 1 : 99;
+  for (const s of RUNS) if (!room || s.A === room || s.B === room) { const d = offRun(s, cx, cz) - (room ? s.hw : 0); if (d < near) [near, run] = [d, s]; }
+  // Inside a House's way out of a gallery there is a bridge, with a floor of its own.
+  return !room && (!run || run.over) ? null : { room, run };
+};
 
 /** Over the stone: what is laid into the floors, with the light that is on them; and on bare rock its courses. */
 const SKIN = `
-  float id = 0.0;
-  if (kind < 0.5 || kind > 1.5) {
-    vec2 at = floor((vW.xz - vec2(${OX.toFixed(1)}, ${OZ.toFixed(1)})) * ${DOTS.toFixed(1)});
-    id = floor(texture2D(uPlan, (at + 0.5) / vec2(${(W * DOTS).toFixed(1)}, ${(D * DOTS).toFixed(1)})).r * 255.0 + 0.5);
-    float n = h21(at);
-    if (id > 0.5 && id < 251.5) {
-      vec4 ink = texture2D(uInks, vec2((id + 0.5) / 256.0, 0.5));
-      float slow = 0.9 + 0.1 * sin(uTime * 0.9 + at.x * 0.02 + at.y * 0.03);
-      col = ink.rgb * mix(0.3 + heat * 0.62 + n * 0.05, (0.9 + n * 0.08) * slow, ink.a);
-      dark = 0.94;
-    } else if (id > 253.5) dark = 0.44 * step(id, 254.5);
-    else if (id > 251.5) dark = id > 252.5 ? 0.13 : 0.24;
-  }
+  if (kind < 0.5 || kind > 1.5) { floorAt(vW.xz - vec2(${OX.toFixed(1)}, ${OZ.toFixed(1)}), heat); col = laid; dark = over; }
   if (kind > 0.5 && kind < 1.5) {
-    dark = 0.34 * step(fract(p.y / 1.1), 0.1) + 0.26 * step(fract(p.x / 1.8 + 0.5 * step(0.5, fract(p.y / 2.2))), 0.06);
-  } else if (kind > 1.5 && id < 0.5) {
-    vec2 e = fract(vW.xz / 3.0);
-    dark = 0.3 * step(min(e.x, e.y), 0.05);
+    float row = floor(p.y / 1.1);
+    vec2 e = vec2(p.x / 1.8 + 0.5 * mod(row, 2.0), p.y / 1.1);
+    vec2 d = abs(fract(e + 0.5) - 0.5) * vec2(1.8, 1.1);
+    dark = max(0.5 * (1.0 - step(0.035, min(d.x, d.y))), 0.24 * h21(vec2(floor(e.x), row)));
+  } else if (kind > 1.5 && dark < 0.01) {
+    vec2 d = abs(fract(vW.xz / 3.0 + 0.5) - 0.5) * 3.0;
+    dark = 0.36 * (1.0 - step(0.05, min(d.x, d.y)));
   }`;
 
 const C = Object.fromEntries(Object.entries({ rock: 0x222842, brass: 0x7a5a2a, wet: 0x141c40, sunny: 0xa49c88, moony: 0x3c4c84 }).map(([k, v]) => [k, lin(v)]));
@@ -415,8 +204,7 @@ let movers = [];
 
 function dress(h) {
   movers = [];
-  uPlan.value = drawFloors(h.isOpen, h.wetAt);
-  uInks.value ||= inks();
+  FLOORS.draw(cellOf(h.isOpen, h.wetAt));
   const move = (parts, lx, y, lz, yaw, at, r = 52) => {
     const g = parts.isObject3D ? parts : h.model(parts);
     g.rotation.order = 'YXZ';
@@ -449,7 +237,8 @@ function dress(h) {
   h.hold(mx, mz, 5.6, 5.5);
   h.put(part('buildMainspring'), mx, my, mz);
   h.put(part('buildCrack'), mx + 0.4, my, mz + M.SPRING.R - 0.1);
-  move(M.buildRibbon(), mx, my, mz, 0, () => 0);
+  // Its outer end, run off past the last turn.
+  h.put(part('buildRibbon'), mx + Math.cos(0.2) * 5.46, my, mz + Math.sin(0.2) * 5.46, Math.PI / 2 - 0.2);
   h.shed(m.x, m.z, SHINE[SUN], 14, 0.9);
   h.halo(mx, my + 3.4, mz, 5, 0x9ab8ff, 0.16, 0.1);
   h.lamp(m.x + 0.4, 3.4, m.z + 4.6, LAMP, 7, 1);
@@ -873,7 +662,7 @@ function ward(h, w, y) {
   hoop.position.y = 5.4;
   hoop.scale.setScalar(((HINGE * wide + 1) / 5.1));
   arch.add(hoop);
-  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), new THREE.MeshBasicMaterial({ color: STAR, fog: false, toneMapped: false }));
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 14), new THREE.MeshBasicMaterial({ color: STAR, fog: false, toneMapped: false }));
   eye.position.set(0, 7.5, 0);
   arch.add(eye);
   h.group.add(frame, arch);
@@ -903,7 +692,7 @@ export function buildStarfallOrrery(world, buildCasDen) {
   const last = V.rooms.at(-1);
   return buildWardedDen(world, buildCasDen, {
     def: V, kit: ORRERY, mood: MOOD, moodBoss: MOOD_SUN, moods: MOODS, dress, walls() {}, paint, rise, ward,
-    skin: { body: SKIN, uniforms: { uPlan, uInks } },
+    skin: { body: SKIN, head: FLOORS.head, uniforms: FLOORS.uniforms },
     seat: { x: last.x, z: last.z, hw: 8, hd: 8 },
     words: {
       opens: 'The wheel turns, and the way is open',

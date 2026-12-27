@@ -6,6 +6,7 @@ import { shearStand } from '../world/gatherSite.js';
 import { animateCampfire, campfireFlame } from '../world/campfireFx.js';
 import { buildHunterFire, goodsMesh, poseFishingCatch } from '../world/gatherModels.js';
 import { toonMaterial } from '../engine/materials.js';
+import { withSkins } from '../engine/skins.js';
 import { WATER_Y, ZONE } from '../world/terrain.js';
 import { INVENTORY_FULL } from './stacks.js';
 import { noteLoot } from '../ui/lootFeed.js';
@@ -81,7 +82,7 @@ export class Gathering {
     this.flyers = [];
     this.fires = [];
     this.woodHinted = false;
-    this.mat = toonMaterial({ vertexColors: true });
+    this.mat = withSkins(toonMaterial({ vertexColors: true }));
     this.models = {};
 
     // The fishing line and float: the same drawing every other screen makes of this hunter's line (gatherFx.js).
@@ -175,6 +176,21 @@ export class Gathering {
       for (const s of w.fishSpots || []) consider(s.kind, s);
     }
     return best && this.targetOf(best.kind, best.n);
+  }
+
+  /**
+   * True when a person `d` metres off answers F before the work in reach does: they stand nearer than the fishing
+   * hole, rock or tree. Aboard the charter every spot of deck beside Captain Mera is in reach of a hole, so without
+   * this F could only fish there and nobody could sail home. Work under way, or a thing the hunter clicked, keeps F.
+   */
+  yieldsTo(d) {
+    if (this.session) return false;
+    const t = this.near || this.findTarget();
+    if (!t) return true;
+    const n = t.node || t.fire;
+    if (this.picked && this.picked.node === n) return false;
+    const P = this.game.player.pos;
+    return d < (staysOnSpot(t.kind) ? Math.hypot(n.standX - P.x, n.standZ - P.z) : Math.hypot(n.x - P.x, n.z - P.z));
   }
 
   /** How far the hunter is from working this, or null when it is out of reach or not ready. */
@@ -396,7 +412,7 @@ export class Gathering {
           ? 'Ask Mira in Oak Hallow for your first small net.'
           : want === 'fishrod'
           ? 'You need a fishing pole. Pip in the Oakhollow square has a spare.'
-          : `You need a ${available?.toolName || 'fishing tool'}. Follow the Tide Ledger to unlock it.`, 2500);
+          : `You need a ${available?.toolName || 'fishing tool'}. Marlo Finch sells one at Windward Haven, or follow the Tide Ledger.`, 2800);
         return false;
       }
       spec = { kind: t.kind, node: s, fish, go: { x: s.standX, z: s.standZ }, face: Math.atan2(s.x - s.standX, s.z - s.standZ) };

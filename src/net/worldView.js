@@ -1505,6 +1505,8 @@ export class WorldView {
 
   emitMove({ forLogout = false } = {}) {
     if (this.status !== STATUS.online || (this.game?.logoutPosePending && !forLogout)) return;
+    // On the charter's crossing World 1 has the hunter at the far shore already; the old shore's steps would be refused.
+    if (this.game?.voyage?.dest?.startsWith('fishing_') && !forLogout) return;
     const p = this.game?.player;
     if (!p?.pos) return;
     // On even footing the hunter shows other health than their own (src/data/evenFooting.js): that stays in the match.

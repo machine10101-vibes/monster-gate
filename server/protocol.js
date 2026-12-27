@@ -432,13 +432,14 @@ export function quantizedPlayer(p) {
     sheath: p.sheath,
     zone: p.zone,
     hp: p.hp,
+    max_hp: p.maxHp,
     pvp_team: p.pvpTeam ?? null,
     pvp_dead: !!p.pvpDead,
     title: p.pvpField?.title || p.pvpTitle || null,
   };
 }
 
-const POSE_KEYS = ['name', 'x', 'y', 'z', 'yaw', 'move', 'anim', 'combo', 'attack_u', 'block', 'held', 'sheath', 'zone', 'hp', 'pvp_team', 'pvp_dead', 'title'];
+const POSE_KEYS = ['name', 'x', 'y', 'z', 'yaw', 'move', 'anim', 'combo', 'attack_u', 'block', 'held', 'sheath', 'zone', 'hp', 'max_hp', 'pvp_team', 'pvp_dead', 'title'];
 
 function sameLook(a, b) {
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);

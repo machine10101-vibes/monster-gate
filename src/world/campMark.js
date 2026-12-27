@@ -16,7 +16,7 @@ void main(){
   vP = position.xy;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
-// Drawn on a voxel grid so the circle sits with the ground it is carved in.
+// Lines end within a pixel of the screen, as the joints of the paving they lie on do.
 const markFrag = `
 uniform float uTime;
 uniform float uOn;
@@ -24,10 +24,10 @@ uniform float uShade;
 uniform vec3 uColor;
 varying vec2 vP;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-float band(float v, float c, float w){ return step(abs(v - c), w); }
+float band(float v, float c, float w){ float d = abs(v - c); return clamp(0.5 + (w - d) / max(fwidth(v), 1e-4), 0.0, 1.0); }
 vec2 turned(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
 void main(){
-  vec2 p = (floor(vP * 40.0) + 0.5) / 40.0;
+  vec2 p = vP;
   float r = length(p);
   if (r > 1.28) discard;
   float a = atan(p.y, p.x);
@@ -69,8 +69,8 @@ export function buildMark(kit, shade = 0.3) {
   }));
   mark.name = 'camp-mark';
   mark.rotation.x = -Math.PI / 2;
-  // Above the highest paving stone.
-  mark.position.y = 0.115;
+  // Just clear of the paving.
+  mark.position.y = 0.03;
   mark.renderOrder = 1;
   return mark;
 }

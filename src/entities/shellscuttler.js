@@ -75,9 +75,10 @@ export function buildShellscuttler(kind = SCUTTLER_SHELLS[0]) {
       strikers: arms.map((a) => ({ node: a.finger, kind: 'claw' })),
     },
   };
+  // (give: its shell hangs low. Coming all the way down for a foot left behind in a lunge, it went into the floor.)
   giveFeet(model, {
     legs: legs.map((l) => ({ hip: l.hip, knee: l.knee, foot: l.foot, bend: 1, wide: 1.5, sole: S.sole * U, toe: 0.02, heel: 0.02 })),
-    lift: 0.42, soft: 0.02, stride: 0.78, stay: [0.64, 0.54], heels: false, roll: 0, busy: AT_IT, air: NEVER, aside: true, round: 0.9,
+    lift: 0.42, soft: 0.02, stride: 0.78, stay: [0.64, 0.54], heels: false, roll: 0, busy: AT_IT, air: NEVER, aside: true, round: 0.9, give: 0.4,
   });
   // Drawing its legs in or putting them out, whatever of it would be in the floor holds it off it.
   const tips = legs.flatMap((l) => [[l.toe, 0, -S.sole * U, 0.7 * U, 0], [l.toe, 0, -S.sole * U, 0, 0]]);

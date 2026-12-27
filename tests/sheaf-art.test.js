@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { buildGrimthresh, buildStrawling, buildCrow, buildBale, GRIMTHRESH_SCALE, STRAWLING_SCALE } from '../src/entities/grimthreshModel.js';
-import { planGrimthreshDen, sheafFloorAt, sheafWallDist, sheafLoftDist, sheafLoftAt, sheafDeck } from '../src/world/grimthreshDen.js';
+import { planGrimthreshDen } from '../src/world/grimthreshDen.js';
+import { sheafDeck, sheafGround, sheafLoftDist } from '../src/world/sheafFloor.js';
+import { buildLining, buildLoftFrame, buildOutriggers, sheafWallLines, sheafYard } from '../src/world/sheafWalls.js';
 import { GRIMTHRESH_DEN as V } from '../src/data/grimthreshDen.js';
 import { GRIMTHRESH_SKILLS } from '../src/data/grimthresh.js';
 import { FAMILY_BY_TYPE } from '../src/entities/mobFamilies.js';
@@ -11,7 +13,7 @@ import { FAMILY_BY_TYPE } from '../src/entities/mobFamilies.js';
 /**
  * The Last Sheaf's art pass: Grimthresh, his Strawlings, the crows and the thrown bale were re-sculpted and the den
  * re-dressed. These pin what the pass must not break: the parts the brains move, every pose staying finite, what
- * the models cost to draw, and the den's painted floor being the same picture on every screen.
+ * the models cost to draw, and the den's floor, loft and walls being whole and the same on every screen.
  */
 
 const count = (root) => {
@@ -114,62 +116,91 @@ test('the models are the same every time they are built', () => {
   assert.equal(sig(buildStrawling().root), sig(buildStrawling().root));
 });
 
-test('the laid floor is painted wherever the den is open, nowhere else, and the same every time', () => {
-  const plan = planGrimthreshDen();
-  const dist = sheafWallDist(plan.open);
-  let painted = 0;
-  for (let z = 0; z < V.d; z++)
-    for (let x = 0; x < V.w; x++) {
-      const c = sheafFloorAt(x + 0.37, z + 0.61, plan.open, plan.hall, dist);
-      if (!plan.open[z * V.w + x]) {
-        assert.equal(c, null, `no floor in the wall at ${x},${z}`);
-        continue;
-      }
-      painted++;
-      assert.ok(c.length === 3 && c.every((v) => Number.isFinite(v) && v >= 0 && v <= 255), `a colour at ${x},${z}`);
-      assert.deepEqual(sheafFloorAt(x + 0.37, z + 0.61, plan.open, plan.hall, dist), c);
-    }
-  assert.ok(painted > 2000);
-  assert.equal(sheafFloorAt(-1, 5, plan.open, plan.hall, dist), null);
-});
-
-test('the barn loft is painted on the wall tops beside the way, never on the floor, and the same every time', () => {
+/** The den's floor, loft and walls laid out bare, without a world to stand in. */
+function shell() {
   const plan = planGrimthreshDen();
   const loft = sheafLoftDist(plan.open);
-  let painted = 0;
-  let far = 0;
-  for (let z = 0; z < V.d; z++)
-    for (let x = 0; x < V.w; x++) {
-      const i = z * V.w + x;
-      const c = sheafLoftAt(x + 0.37, z + 0.61, plan.open, loft);
-      if (plan.open[i]) {
-        assert.equal(loft[i], 0, `no loft over the open floor at ${x},${z}`);
-        assert.equal(c, null, `the loft is not painted on the floor at ${x},${z}`);
-        continue;
-      }
-      if (!loft[i]) {
-        far++;
-        assert.equal(c, null, `no loft deep in the rock at ${x},${z}`);
-        continue;
-      }
-      painted++;
-      assert.ok(c.length === 3 && c.every((v) => Number.isFinite(v) && v >= 0 && v <= 255), `a colour at ${x},${z}`);
-      assert.deepEqual(sheafLoftAt(x + 0.37, z + 0.61, plan.open, loft), c);
-    }
-  assert.ok(painted > 1500, `${painted} loft cells`);
-  assert.ok(far > 0);
-  // The drawn deck is level across each bay and never below the wall it stands on.
   const H = new Float32Array(V.w * V.d);
   for (let i = 0; i < H.length; i++) H[i] = plan.open[i] ? V.floor : V.floor + V.wall + ((i * 7) % 5) * 0.3;
   const deck = sheafDeck(H, loft);
-  for (let i = 0; i < H.length; i++) if (loft[i]) assert.ok(deck[i] >= H[i], `the deck at cell ${i}`);
-  assert.deepEqual([...sheafDeck(H, loft)], [...deck]);
+  return { ...plan, loft, H, deck, ...sheafWallLines(plan.open) };
+}
+
+test('the floor is laid under every open cell, the loft over the walls beside the way and never over the floor', () => {
+  const { open, loft, H, deck, corner } = shell();
+  for (let i = 0; i < H.length; i++) {
+    if (open[i]) assert.equal(loft[i], 0, `no loft over the open cell ${i}`);
+    if (loft[i]) assert.ok(deck[i] >= H[i], `the deck is not below the wall at cell ${i}`);
+  }
+  assert.ok(loft.filter(Boolean).length > 1500);
+  // With the corners left where the grid has them, every face covers whole cells.
+  const plain = sheafGround(open, loft, deck, () => null);
+  const seen = new Uint8Array(V.w * V.d);
+  for (let q = 0; q < plain.idx.length; q += 6) {
+    const at = [0, 1, 2].map((k) => plain.pos.slice(plain.idx[q + k] * 3, plain.idx[q + k] * 3 + 3));
+    const kind = plain.lay[plain.idx[q] * 3];
+    if (kind === 2) continue;
+    const [lo, hi] = [Math.min, Math.max].map((end) => [0, 2].map((k) => end(...at.map((p) => p[k])) - (k ? V.oz : V.ox)));
+    for (let z = lo[1]; z < hi[1]; z++) for (let x = lo[0]; x < hi[0]; x++) {
+      const i = z * V.w + x;
+      assert.equal(kind, open[i] ? 0 : 1, `cell ${i} is floor or loft`);
+      if (kind) assert.ok(Math.abs(at[0][1] - deck[i]) < 0.1, `the deck's height at cell ${i}`);
+      seen[i]++;
+    }
+  }
+  for (let i = 0; i < seen.length; i++) assert.equal(seen[i], open[i] || loft[i] ? 1 : 0, `cell ${i} is covered once`);
+  // Eased to the walls' line it is the same sheet, nowhere pulled more than a stride out of place or folded over.
+  const eased = sheafGround(open, loft, deck, corner);
+  assert.deepEqual(eased, sheafGround(open, loft, deck, corner));
+  const square = sheafGround(open, loft, deck, (x, z) => corner(x, z) && [x, z]);
+  assert.equal(eased.pos.length, square.pos.length);
+  for (let k = 0; k < eased.pos.length; k++) assert.ok(Math.abs(eased.pos[k] - square.pos[k]) < 1, `corner ${k}`);
+  for (let t = 0; t < eased.idx.length; t += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => eased.idx[t + k] * 3);
+    if (eased.lay[a] === 2) continue;
+    const up = (eased.pos[b + 2] - eased.pos[a + 2]) * (eased.pos[c] - eased.pos[a]) - (eased.pos[b] - eased.pos[a]) * (eased.pos[c + 2] - eased.pos[a + 2]);
+    assert.ok(up > -1e-3, `face ${t / 3} is not folded over`);
+  }
+});
+
+test('the walls run in closed loops with the open ground on their left, and are built the same every time', () => {
+  const { open, hall, loft, deck, loops } = shell();
+  let edges = 0;
+  for (let i = 0; i < open.length; i++) if (open[i]) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const [x, z] = [(i % V.w) + dx, Math.floor(i / V.w) + dz];
+    if (x < 0 || z < 0 || x >= V.w || z >= V.d || !open[z * V.w + x]) edges++;
+  }
+  assert.equal(loops.reduce((n, l) => n + l.length, 0), edges, 'every edge of the open ground has its wall');
+  for (const loop of loops) loop.forEach((e, k) => {
+    assert.deepEqual(e.b, loop[(k + 1) % loop.length].a, 'one stretch ends where the next begins');
+    assert.ok(open[e.cell] && (e.back < 0 || !open[e.back]));
+  });
+  const built = () => {
+    const yard = sheafYard();
+    buildLining(yard, { loops, high: (e) => (e.back < 0 ? 9 : deck[e.back]), grand: (e) => hall[e.cell] === 1 });
+    buildLoftFrame(yard, { loft, deck });
+    buildOutriggers(yard, { ground: open, loft, deck });
+    return yard.finish([{ x: V.hall.x, y: V.floor + 3, z: V.hall.z, r: 9, k: 1 }]);
+  };
+  const [one, two] = [built(), built()];
+  let tris = 0;
+  one.forEach((g, k) => {
+    tris += g.index.count / 3;
+    for (const name of ['position', 'normal', 'color', 'aSkin', 'aRim', 'aGlow']) {
+      const [a, b] = [g.attributes[name].array, two[k].attributes[name].array];
+      assert.equal(a.length / g.attributes[name].itemSize, g.attributes.position.count, name);
+      assert.ok(a.every(Number.isFinite), `${name} is finite`);
+      assert.deepEqual(a, b, `${name} is the same each time`);
+    }
+  });
+  assert.ok(tris > 20000 && tris < 90000, `the walls and loft draw ${tris} triangles`);
 });
 
 test('the den keeps its ground, its lights and its costs in hand', () => {
-  const src = readFileSync(new URL('../src/world/grimthreshDen.js', import.meta.url), 'utf8');
+  const read = (name) => readFileSync(new URL(`../src/world/${name}.js`, import.meta.url), 'utf8');
+  const src = read('grimthreshDen');
   // Nothing in the build is rolled on the spot, and nothing is fetched.
-  assert.doesNotMatch(src, /Math\.random|TextureLoader|new THREE\.(Point|Spot|Directional)Light/);
+  for (const name of ['grimthreshDen', 'sheafFloor', 'sheafWalls', 'sheafProps', 'sheafKit']) assert.doesNotMatch(read(name), /Math\.random|TextureLoader|new THREE\.(Point|Spot|Directional)Light/);
   // The props are batched, not one mesh each.
   assert.match(src, /new THREE\.InstancedMesh\(/);
   // The art pass moved no collider: the same calls, in the same shapes, as before it.

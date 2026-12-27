@@ -114,6 +114,6 @@ test('after practice: again at once alone, or once the party has asked', () => {
 test('nobody takes a champion for a hunter: they are marked, and there is nobody to befriend or trade with', () => {
   const ui = src('ui/coliseum.js');
   assert.ok(ui.match(/championMark\(f\)/g).length >= 3, 'the opening, the bars and the results');
-  assert.match(src('social/ui.js'), /coliseum\?\.fighter\?\.\(player\.id\)\?\.champion\) return;/);
+  assert.match(src('social/ui.js'), /coliseum\?\.fighter\?\.\(player\.id\)\?\.champion \|\| game\?\.mmo\?\.finder\?\.isChampion\(player\.id\)\) return;/);
   assert.doesNotMatch(src('ui/coliseumPractice.js'), /Object\.hasOwn|randomUUID/);
 });

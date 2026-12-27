@@ -14,8 +14,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test-and-build:
+  # The suite in three parts at once. Each test file is in exactly one part.
+  tests:
+    name: tests (part ${{ matrix.part }} of 3)
     runs-on: ubuntu-latest
+    strategy:
+      # One part's failure does not stop the others: every failing test is seen in one run.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - name: Check out source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -28,6 +35,26 @@ jobs:
         run: npm ci
       - name: Run tests
         timeout-minutes: 25
-        run: npm test -- --test-force-exit
+        # The same files as `npm test`. Node takes its options only before the file names, so this is not `npm test -- --test-shard`.
+        run: node --test --test-shard=${{ matrix.part }}/3 tests/*.js server/tests/*.test.js
+
+  # The check to wait for before a merge: passes only if every part above did, and the site builds.
+  test-and-build:
+    needs: tests
+    # Without this it would be skipped when a part fails, and a skipped check counts as passed.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every part of the tests passed
+        run: test "${{ needs.tests.result }}" = success
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
       - name: Build production site
         run: env -u VITE_BASE npm run build

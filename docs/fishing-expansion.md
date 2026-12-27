@@ -15,3 +15,7 @@ Start with Mira in Oak Hallow. She gives the small net before the first objectiv
 | Giant squid | 72 | Ocean fishing reel | Deep trench |
 
 Windward Haven is the northeastern fishing village at Coldridge (map tile 19). Speak to Captain Mera beside the harbor. The cutter crossing costs 75 in-game gold, leads to a separate fishing area with seven stations, and has a free return from Captain Mera aboard the ship. World 1 validates the fare against the saved World 1 gold balance and stores the destination atomically with the payment. The client and World 1 need this release together.
+
+Aboard, F speaks to Captain Mera wherever a hunter stands nearer to her than to a fishing station's place; her plate then says "F · sail home". The Teleportation Tome also carries a hunter off the boat, and World 1 follows it.
+
+Marlo Finch's fishing supplies stall stands by the portal in Windward Haven and sells every fishing tool (`src/data/fishingTackle.js`): small net 15 gold, fishing pole 30, ocean reel 250, large reel 300, lobster pot 400, crab pot 550, large net 700. World 1 takes the price and records the tool in one save (`tackle_buy`). The Tide Ledger still gives the same tools for free. The client and World 1 need this release together.

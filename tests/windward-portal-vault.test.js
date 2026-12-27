@@ -3,8 +3,9 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import { portalSpotProblem } from '../src/admin/portals.js';
 import { FISHING_CHARTER as C } from '../src/data/fishingCharter.js';
+import { TACKLE_SHOP } from '../src/data/fishingTackle.js';
 import { PORTALS, TOME_TOWNS, arrivalOf, isPortalLanding, portalById } from '../src/data/portals.js';
-import { WINDWARD_VAULT, buildFishingVillage } from '../src/world/fishingVillage.js';
+import { STALL, WINDWARD_VAULT, buildFishingVillage } from '../src/world/fishingVillage.js';
 import { clearGateGrounds, gateZones, outsideZone } from '../src/world/gateClearing.js';
 import { VAULT_SIZE, buildVaultFooting, placeVault } from '../src/world/gilantreVault.js';
 import { openSouthfordDesert } from '../src/world/desert.js';
@@ -119,6 +120,34 @@ test('the Windward Vault stands by the docks: a hunter walks in to the crate, an
   assert.equal(keeper.service, 'storage');
   assert.ok(vault.inside(world.npcSpots.windwardVault.x, world.npcSpots.windwardVault.z), 'she stands behind the counter');
   assert.ok(Math.hypot(WINDWARD_VAULT.x - C.captain.x, WINDWARD_VAULT.z - C.captain.z) > 6, 'clear of Captain Mera');
+});
+
+test('the fishing supplies stall stands by the road: a hunter walks up to its keeper from the portal, the captain and the vault', () => {
+  const world = haven();
+  const seller = world.extraFolk.find((f) => f.id === TACKLE_SHOP.npc);
+  assert.equal(seller.service, 'tackle');
+  const at = world.npcSpots[TACKLE_SHOP.npc];
+  assert.deepEqual(at, { x: TACKLE_SHOP.x, z: TACKLE_SHOP.z });
+  const front = { x: 661, z: -485.6 };
+  assert.ok(!blocked(world, at.x, at.z), 'the keeper stands clear of the stall');
+  assert.ok(Math.hypot(front.x - at.x, front.z - at.z) < 3.4, 'the keeper is in talking range');
+  assert.equal(world.heightAt(at.x, at.z), world.heightAt(front.x, front.z), 'the keeper stands level with the road');
+  assert.equal(walk(world, arrivalOf(portalById('windward')), front), '');
+  assert.equal(walk(world, { x: C.captain.x, z: C.captain.z - 1.5 }, front), '');
+  assert.equal(walk(world, { x: 657, z: -480 }, front), '');
+  // Clearing its ground takes the boulder at its counter and leaves the stall and its collider.
+  const geo = new THREE.BoxGeometry(1, 1, 1);
+  const at3 = (x, z) => new THREE.Matrix4().makeTranslation(x, 2.5, z);
+  const bucket = { geo, matrices: [at3(STALL.x, STALL.z), at3(662, STALL.z)] };
+  world.instances = new Map([['props', bucket]]);
+  const taken = clearGateGrounds(world);
+  world.instances = new Map();
+  assert.deepEqual(taken.map((r) => r.x), [662]);
+  assert.ok(blocked(world, STALL.x, STALL.z), 'the stall is solid');
+  // Neighbours are left alone: whoever steps out of the portal is not in the keeper's range, nor in the captain's at the stall.
+  const out = arrivalOf(portalById('windward'));
+  assert.ok(Math.hypot(out.x - at.x, out.z - at.z) > 3.4);
+  assert.ok(Math.hypot(front.x - C.captain.x, front.z - C.captain.z) > 3.4);
 });
 
 test('a vault on level ground has no footing, and one on a slope has it under the floor only', () => {

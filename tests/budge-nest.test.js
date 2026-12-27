@@ -161,7 +161,7 @@ test('its three attacks hit everyone in their area at once, on the server and in
   for (const s of GIANT_BUDGE_STATES) assert.match(s, /^[a-z][a-z0-9_]{0,23}$/, 'a state the World 1 protocol carries');
   const server = src('../server/world.js');
   assert.match(server, /if \(monster\.type === 'giantbudgedragon'\) \{\s*this\.tickGiantBudge\(/);
-  assert.match(server, /for \(const p of this\.players\.values\(\)\) \{[\s\S]{0,200}kit\.hits\(winding,[\s\S]{0,120}this\.hurtByMonster\(monster, p, skill\.dmg, t\);/, 'every hunter in the area is hurt');
+  assert.match(server, /for \(const p of this\.fighters\(\)\) \{[\s\S]{0,200}kit\.hits\(winding,[\s\S]{0,120}this\.hurtByMonster\(monster, p, skill\.dmg, t\);/, 'every hunter in the area is hurt');
   assert.equal(serverAnimState('giantbudgedragon', 'sweepwind'), 'sweepwind');
   assert.equal(serverAnimState('giantbudgedragon', 'attack'), 'slam');
 });

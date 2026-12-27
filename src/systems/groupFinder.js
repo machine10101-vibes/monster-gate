@@ -1,4 +1,4 @@
-import { cleanInstances, cleanRoles, finderInstance, firstRole, ladder } from '../data/groupFinder.js';
+import { FINDER_ROLE_LABEL, cleanInstances, cleanRoles, finderInstance, firstRole, ladder } from '../data/groupFinder.js';
 import { enterCave, restoreOverworld } from '../world/cave.js';
 
 const clock = () => (globalThis.performance?.now ? globalThis.performance.now() : Date.now());
@@ -7,6 +7,9 @@ const KEPT = 'mg-group-finder';
 const CALLS = 'mg-finder-calls';
 /** How long the notice that somebody is looking for a group stays up. */
 export const CALL_SHOWN_MS = 15_000;
+
+/** The kinds of group there are to queue for, and what World 1 is asked for with each. */
+const KINDS = { champions: { full: false, fill: true }, quick: { full: false, fill: false }, full: { full: true, fill: false } };
 
 /** A step to one side of the others, who all arrive by the same gate, where the den has room for it. */
 export function arrival(den, { x, z, group = [] }) {
@@ -23,8 +26,13 @@ export function arrival(den, { x, z, group = [] }) {
 export class GroupFinder {
   constructor(mmo) {
     this.mmo = mmo;
-    /** Whether the World 1 this hunter is in has a Group Finder at all. */
+    /** Whether the World 1 this hunter is in has a Group Finder at all, and whether it has champions to fill groups with. */
     this.available = false;
+    this.champions = false;
+    /** The group this hunter is in an instance with, as World 1 last told it (server/finderRuns.js), or null. */
+    this.run = null;
+    /** What everybody did, once the work is done, until the hunter has read it. */
+    this.report = null;
     this.state = { status: 'idle' };
     /** { hunters, roles, rows: Map(id -> { waiting, inside, boss, backAt }) } */
     this.board = null;
@@ -57,13 +65,16 @@ export class GroupFinder {
     if (!this.choices) {
       let kept = null;
       try { kept = JSON.parse(localStorage.getItem(KEPT) || 'null'); } catch { /* nothing kept, or not readable */ }
-      this.choices = { roles: kept?.roles || [], full: kept?.full === true, instances: kept?.instances ? cleanInstances(kept.instances) : ladder(this.level).filter((i) => i.suits).map((i) => i.id) };
+      this.choices = { roles: kept?.roles || [], kind: KINDS[kept?.kind] ? kept.kind : kept?.full === true ? 'full' : 'champions', instances: kept?.instances ? cleanInstances(kept.instances) : ladder(this.level).filter((i) => i.suits).map((i) => i.id) };
     }
     const roles = cleanRoles(this.choices.roles, this.cls);
-    return { ...this.choices, roles: roles.length ? roles : [firstRole(this.cls)] };
+    const { instances } = this.choices;
+    // A World 1 of before knows no champions: the group that comes nearest is a quick one.
+    const kind = this.choices.kind === 'champions' && !this.champions ? 'quick' : this.choices.kind;
+    return { roles: roles.length ? roles : [firstRole(this.cls)], kind, instances };
   }
   choose(change) {
-    this.choices = { ...this.chosen(), ...change };
+    this.choices = { ...this.chosen(), kind: this.choices.kind, ...change };
     try { localStorage.setItem(KEPT, JSON.stringify(this.choices)); } catch { /* private mode: kept until the page closes */ }
     this.changed();
   }
@@ -75,10 +86,33 @@ export class GroupFinder {
     }
     return this.mmo.sendPvp(type, data);
   }
-  queue() { return this.send('finder_queue', this.chosen()); }
+  queue() {
+    const { roles, instances, kind } = this.chosen();
+    return this.send('finder_queue', { roles, instances, ...KINDS[kind] });
+  }
+  /** For one instance alone, at its gate. What is chosen in the panel stays as it was. */
+  queueFor(id) { return !!finderInstance(id) && this.send('finder_queue', { roles: this.chosen().roles, instances: [id], ...KINDS[this.chosen().kind] }); }
   cancel() { return this.send('finder_cancel'); }
   answerRoles(roles) { return this.send('finder_role', roles ? { check_id: this.state.check_id, roles } : { check_id: this.state.check_id, decline: true }); }
   answer(accept) { return this.send('finder_confirm', { proposal_id: this.state.proposal_id, accept }); }
+  /** In a group: out of it, what its champions are to do, and back in to it. */
+  leaveRun() { return this.send('finder_leave'); }
+  order(orders) { return this.send('finder_orders', { orders }); }
+  goBack() { return this.send('finder_return'); }
+  /** A hunter who fell in the instance their group is still in stands up again inside its gate, not in the village: that instance, or null. */
+  get wakesAt() {
+    const place = this.run && !this.run.done && finderInstance(this.run.instance);
+    const p = this.game?.player?.pos;
+    return place && p && this.game.world?.realm === 'cave' && place.instance.contains(p.x, p.z) ? place : null;
+  }
+  /** The report has been read. */
+  read() {
+    this.report = null;
+    this.changed();
+  }
+  /** Whether World 1 has this hunter down as one of the group's champions. */
+  isChampion(id) { return typeof id === 'string' && id.startsWith('c_'); }
+
   /** The board is only sent to those who look at it. */
   watch(on) {
     this.watching = Math.max(0, this.watching + (on ? 1 : -1));
@@ -126,7 +160,7 @@ export class GroupFinder {
     if (!call) return false;
     this.dropCall();
     const mine = this.chosen().roles.filter((r) => call.roles.includes(r));
-    return this.send('finder_queue', { roles: mine.length ? mine : call.roles, instances: call.instances, full: call.full });
+    return this.send('finder_queue', { roles: mine.length ? mine : call.roles, instances: call.instances, full: call.full, fill: !call.full && this.champions });
   }
 
   say(text, tone = '') {
@@ -136,6 +170,8 @@ export class GroupFinder {
 
   onWelcome(msg) {
     this.available = msg.group_finder === true && !msg.you?.guest;
+    this.champions = this.available && msg.finder_runs === true;
+    this.run = null;
     this.state = { status: 'idle' };
     this.call = null;
     if (this.available) this.send('finder_calls', { on: this.hears });
@@ -145,7 +181,7 @@ export class GroupFinder {
   /** World 1 keeps the place in the queue for a while; the state comes again with the next welcome. */
   onDrop() {
     this.state = { status: 'idle' };
-    this.board = this.call = null;
+    this.board = this.call = this.run = null;
     this.changed();
   }
 
@@ -161,6 +197,7 @@ export class GroupFinder {
       this.changed();
     } else if (msg.type === 'finder_call') this.onCall(msg);
     else if (msg.type === 'finder_enter') this.enter(msg);
+    else if (msg.type === 'finder_run') this.onRun(msg);
     else return false;
     return true;
   }
@@ -173,6 +210,7 @@ export class GroupFinder {
       since: t - (msg.waited || 0),
       until: t + (msg.expires_in || 0),
       quickAt: msg.quick_in == null ? null : t + msg.quick_in,
+      fillAt: msg.fill_in == null ? null : t + msg.fill_in,
       lockUntil: t + (msg.lock_ms || 0),
     };
     if (msg.status !== 'idle') this.call = null;
@@ -183,6 +221,22 @@ export class GroupFinder {
     } else if (fresh && msg.status !== 'idle') this.notice = null;
     if (fresh && msg.status === 'ready') this.game?.audio?.horn?.();
     else if (fresh && msg.status === 'roles' && !msg.roles?.length) this.game?.audio?.quest?.();
+    this.changed();
+  }
+  /** How the group stands. `over`: this hunter is out of it. */
+  onRun(msg) {
+    const t = clock();
+    const was = this.run;
+    if (msg.notice) this.game?.hud?.toast?.(msg.notice, 3000);
+    if (msg.over) this.run = null;
+    else {
+      this.run = { ...msg, startedAt: t - (msg.elapsed || 0), bossAt: msg.boss_in == null ? 0 : t + msg.boss_in };
+      if (was?.run_id !== msg.run_id) this.report = null;
+      if (msg.done && (was?.run_id !== msg.run_id || !was.done)) {
+        this.report = { run_id: msg.run_id, instance: msg.instance, took: msg.took, sheet: msg.sheet || [], felled: msg.felled, at: t };
+        this.game?.audio?.quest?.();
+      } else if (msg.done && this.report?.run_id === msg.run_id) this.report.sheet = msg.sheet || [];
+    }
     this.changed();
   }
   refused(message) {
@@ -196,7 +250,6 @@ export class GroupFinder {
     const place = finderInstance(msg.instance);
     if (!g?.player || !place) return;
     g.hud?.closePanel?.();
-    const role = { tank: 'the tank', healer: 'the healer', dps: 'a damage dealer' }[msg.role] || 'one of them';
     const others = (msg.group || []).filter((m) => !m.you).map((m) => m.name);
     if (!msg.there) {
       const den = g.world.dens.find((d) => d.contains(msg.x, msg.z));
@@ -219,6 +272,7 @@ export class GroupFinder {
       p.warpSeq = (p.warpSeq || 0) + 1;
       p.arriveFx?.();
     }
-    g.hud?.toast?.(`You are ${role}. With you: ${others.join(', ')}.`, 5200);
+    if (msg.again) g.hud?.toast?.('Back with your group.', 2400);
+    else g.hud?.toast?.(`${place.name}. You are ${{ tank: 'the tank', healer: 'the healer' }[msg.role] || `on ${FINDER_ROLE_LABEL.dps.toLowerCase()}`}. With you: ${others.join(', ')}.`, 5200);
   }
 }

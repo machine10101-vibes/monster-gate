@@ -370,15 +370,17 @@ export function mountSocialHud(game) {
     const party = snap?.party;
     const list = frame.querySelector('.mg-party-list');
     const actions = frame.querySelector('.mg-party-actions');
+    // A group of the Group Finder has a frame of its own (src/ui/finderRun.js), champions and all: here are the others.
+    const going = game.mmo?.finder?.run?.members || [];
     if (!party?.members?.length) {
       frame.hidden = true;
-      tintPlates(game, []);
+      tintPlates(game, going);
       return;
     }
     frame.hidden = false;
     const you = snap.self?.id;
     const leader = party.leader;
-    list.innerHTML = party.members.filter((m) => m.id !== you).map((m) => {
+    list.innerHTML = party.members.filter((m) => m.id !== you && !going.some((o) => o.id === m.id)).map((m) => {
       const hp = Math.max(0, Math.min(1, (m.hp ?? 20) / (m.max_hp || 20)));
       const spirit = typeof m.spirit_ratio === 'number' && Number.isFinite(m.spirit_ratio)
         ? Math.round(Math.max(0, Math.min(1, m.spirit_ratio)) * 100)
@@ -424,7 +426,7 @@ export function mountSocialHud(game) {
         actions.appendChild(kick);
       }
     }
-    tintPlates(game, party.members);
+    tintPlates(game, [...party.members, ...going]);
   };
 
   const paintInvite = (snap) => {
@@ -474,13 +476,22 @@ export function mountSocialHud(game) {
     paintInvite(snap);
   };
   const off = social?.subscribe?.(onSnap);
+  // Who is in the group, not how they fare: that has its own frame.
+  let who = '';
+  const offRun = game.mmo?.finder?.subscribe(() => {
+    const now = (game.mmo.finder.run?.members || []).map((m) => m.id).join();
+    if (now !== who) {
+      who = now;
+      paintParty(social?.snapshot?.());
+    } else if (now) tintPlates(game, [...(social?.snapshot?.()?.party?.members || []), ...game.mmo.finder.run.members]);
+  });
   onSnap(social?.snapshot?.());
 
   const openMenu = (who, ev) => {
     if (!who?.name) return;
     const player = { ...who, id: worldId(who.id) };
     // The Colosseum's champions are nobody to befriend, trade with or invite.
-    if (game?.mmo?.coliseum?.fighter?.(player.id)?.champion) return;
+    if (game?.mmo?.coliseum?.fighter?.(player.id)?.champion || game?.mmo?.finder?.isChampion(player.id)) return;
     const snap = social?.snapshot?.() || {};
     const offline = !social || snap.mode === 'offline';
     const caps = snap.caps || {};
@@ -600,6 +611,7 @@ export function mountSocialHud(game) {
 
   return () => {
     off?.();
+    offRun?.();
     clearInterval(inviteTimer);
     document.removeEventListener('pointerdown', onDoc, true);
     plates?.removeEventListener('pointerdown', onPlate);

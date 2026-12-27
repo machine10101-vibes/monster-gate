@@ -112,6 +112,29 @@ test('it snaps with its crusher, claps from a rear, or ducks into its shell and 
   }
 });
 
+test('however it shudders as it winds up, its shell stays off the floor as it lunges', () => {
+  // The shudder goes by World 1's clock, and decides which of its feet are left behind: about one snap in ninety has one so
+  // far back that the body comes down for it. So the clock is set here, over enough moments to meet some of those.
+  const real = Date.now;
+  let deepest = 9;
+  try {
+    for (let moment = 0; moment < 160; moment++) {
+      let ms = 1.7e12 + moment * 137.7;
+      Date.now = () => ms;
+      const m = about(0, 'shellscuttler_1');
+      const each = () => {
+        ms += DT * 1000;
+        if (m.crab.s > 0) deepest = Math.min(deepest, box(m.model.parts.home).min.y);
+      };
+      told(m, 'windup', 0.55, each);
+      told(m, 'attack', 0.15, each);
+    }
+  } finally {
+    Date.now = real;
+  }
+  assert.ok(deepest > -0.02, `its shell goes ${deepest.toFixed(3)} m`);
+});
+
 test('struck, it flinches into its shell; left alone it hides, and nothing of it goes into the floor', () => {
   for (const id of ['shellscuttler_0', 'shellscuttler_1', 'shellscuttler_2']) {
     const m = crab(id);

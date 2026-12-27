@@ -62,6 +62,11 @@ export function createCombatLoot({
   shootsArrows = (player) => !!player.held?.includes('bow'),
   arrowRandom = Math.random,
   broadcast = () => {},
+  // Champions of the Group Finder (server/finderRuns.js): the hunter one of them fells a monster for (null: nobody), how
+  // many have a share beside a hunter, and word of every blow that lands.
+  patronOf = () => null,
+  sharersOf = () => 0,
+  onHit = () => {},
 }) {
   const cooldowns = new Map();
   const rolls = new Map();
@@ -219,13 +224,19 @@ export function createCombatLoot({
     return ready;
   }
 
-  function leaveCorpse(monster, killer) {
+  function fall(monster) {
     monster.hp = 0;
     monster.dead = true;
     monster.controllerId = null;
     monster.lastMoveAt = 0;
     monster.respawnAt = monster.rift ? 0 : now() + Math.max(5, monster.respawn || 30) * 1000;
     monster.deathId = randomUUID();
+    monster.threat = null;
+  }
+
+  function leaveCorpse(monster, killer) {
+    fall(monster);
+    if (!killer) return [];
     const members = recipients(killer);
     const party = partyFor(killer);
     // Outside a party, the highest contributor owns the body. In a party every member near the kill
@@ -250,8 +261,10 @@ export function createCombatLoot({
     const deathId = monster.deathId;
     let killerIndex = living.findIndex((member) => member.id === killer?.id);
     if (killerIndex < 0) killerIndex = 0;
-    const xpShares = splitXp(xpFor(monster), living.length, { killerIndex }).shares;
-    const goldShares = splitGold(goldFor(monster), living.length, { killerIndex }).shares;
+    // Champions stand for the hunters whose places they took: they have their share of the XP and gold, and nobody gets it.
+    const heads = living.length + sharersOf(killer, monster);
+    const xpShares = splitXp(xpFor(monster), heads, { killerIndex }).shares;
+    const goldShares = splitGold(goldFor(monster), heads, { killerIndex }).shares;
     for (let i = 0; i < living.length; i++) {
       const member = living[i];
       const prefix = 'kill:' + monster.id + ':' + deathId;
@@ -352,15 +365,20 @@ export function createCombatLoot({
     const hitId = monster.hitSeq;
     const killed = hp === 0;
     // Clients need the corpse before the lethal frame, even if reward writes are slow.
-    const members = killed ? leaveCorpse(monster, player) : [];
+    onHit(player, monster, dealt, killed);
+    const killer = player.champion ? patronOf(player, monster) : player;
+    const members = killed ? leaveCorpse(monster, killer) : [];
     broadcast({ type: 'monster_state', id: monster.id, hp, alive: !killed,
       ...(killed ? { respawn_at: monster.respawnAt } : {}),
       damage: dealt, crit, hit_id: hitId, attacker_id: player.id });
-    if (killed) await payKillRewards(monster, members, player);
+    if (killed) await payKillRewards(monster, members, killer);
     return { monster_id: monster.id, damage: dealt, hp, killed, hit_id: hitId, ...(critKnown ? { crit } : {}) };
   }
 
   return {
+    /** A champion's blow, which World 1 has settled itself. */
+    strike: (champion, monster, damage, crit) => (monster.dead || monster.hp <= 0 ? null : landHit(champion, monster, Math.max(1, Math.min(MAX_DAMAGE, Math.round(damage))), crit, true)),
+
     async attack(player, monsterId, rawCombo = 0, attackId = null, hit = null) {
       const livePlayer = player?.id ? players.get(player.id) : null;
       if (!livePlayer?.userId || livePlayer !== player) throw new Error('Authenticated hunter required.');
