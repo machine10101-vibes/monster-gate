@@ -631,7 +631,7 @@ export const SHOWS = {
   },
 
   magmalord: {
-    color: 0xff5a12, flare: [0.6, 0.18, 0.01], plate: 11,
+    color: 0xff5a12, flare: [0.06, 0.02, 0], plate: 11,
     tick(c) {
       const { m, g } = c;
       const at = wpos(m.model.parts.body);
@@ -662,7 +662,7 @@ export const SHOWS = {
   },
 
   pittyrant: {
-    color: 0xff3a24, flare: [0.42, 0.04, 0.03], plate: 13,
+    color: 0xff3a24, flare: [0.12, 0.012, 0.01], plate: 13,
     tick(c) {
       const { g, m, b } = c;
       once(c, 'up', 0.04, () => {

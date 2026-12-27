@@ -2121,7 +2121,8 @@ export class Monster {
     m.root.position.z *= Math.max(0, 1 - dt * 12);
     m.root.rotation.y = angDiff(0, m.root.rotation.y) * Math.max(0, 1 - dt * 12);
     const u = this.deadT;
-    const dur = DEATH_DUR[this.type] || 0.6;
+    // `lasts`: how long its last act runs, for one that says so. With loot on it, it can be searched before that is over.
+    const dur = Math.max(DEATH_DUR[this.type] || 0.6, this.loot ? 0 : this.lasts || 0);
     const bs = this.baseScale;
     const w = g.world;
     const floor = Math.max(w.heightAt(this.x, this.z), WATER_Y - 0.25);

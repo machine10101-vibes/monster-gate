@@ -75,7 +75,7 @@ const STROKES = {
   // The Bogling bites, shoots out its tongue, throws itself down on its belly, or spits.
   bogling: Array(4).fill(['bitewind', 'bite', 0]),
   gloamhound: [['pouncewind', 'pounce', 0.28], ['bitewind', 'bite', 0.1], ['lashwind', 'lash', 0.1]], sickleraptor: [['pouncewind', 'pounce', 0.2], ['pouncewind', 'pounce', 0.2], ['pouncewind', 'pounce', 0.2]], // both feet, one foot, its jaws
-  darkelfblade: [S, L, O], shadowguard: [O, S], darkdwarfaxe: [S, O, L], darkdwarfbolt: [P, P], slagmaster: [O, S], cyclopsbrute: [S, O], cyclopshurler: [P, P], herdmaster: [O, S], stoneseer: [P, P], cinderthrall: [S, O], embercaster: [P, P], furnacewarden: [O, S], hellbrute: [S, O], chainwarden: [O, S], tombjackal: [S, L, O],
+  darkelfblade: [S, L, O], shadowguard: [O, S], darkdwarfaxe: [S, O, L], darkdwarfbolt: [P, P], slagmaster: [O, S], cyclopsbrute: [S, O], cyclopshurler: [P, P], herdmaster: [O, S], stoneseer: [P, P], cinderthrall: [S, O], embercaster: [P, P], flamecaller: [P, P], furnacewarden: [O, S], hellbrute: [S, O, L], hellcaller: [P, P], embalmer: [P, P], sunvizier: [P, P], chainwarden: [O, S, L], tombjackal: [S, L, O],
   courtthrall: [S, O], gravehusk: [S, O], hiveguard: [S, L, O],
   ...GRAND,
 };

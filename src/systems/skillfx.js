@@ -338,14 +338,14 @@ const STYLES = {
   hurledrock: { core: 0x7c6e62, c1: 0x5e5248, size: 2.3, trail: [0xc8b08a, 0.34, 0.3], sparks: [0xc8b08a, 0x8c7e70, 0x5e5248], rate: 30, smoke: true, smokeCol: 0x6a5c4c, coreSize: 0.5, boulder: 'boulder' },
   seeingstone: { core: 0x8c7e70, c1: 0xffc83a, size: 2.8, trail: [0xffc83a, 0.5, 0.3], sparks: [0xfff2b0, 0xffc83a, 0x8c7e70], rate: 46, smoke: true, smokeCol: 0x6a5c4c, light: 0xffc83a, coreSize: 0.6, boulder: 'seer' },
   emberbolt: { core: 0xfff4c8, c1: 0xff6a12, size: 2.3, trail: [0xff6a12, 0.5, 0.3], sparks: [0xffd66a, 0xff6a12, 0xc42a06], rate: 56, smoke: true, smokeCol: 0x1c1618, light: 0xff6a12, coreSize: 0.32, burns: true, boulder: 'ember' },
-  sunbolt: { core: 0xffffff, c1: 0xffd66a, size: 3.0, trail: [0xff8a1e, 0.62, 0.34], sparks: [0xfff4c8, 0xffd66a, 0xff6a12], rate: 70, smoke: true, smokeCol: 0x1c1618, light: 0xffb040, coreSize: 0.44, burns: true },
+  sunbolt: { core: 0xffffff, c1: 0xffd66a, size: 3.0, trail: [0xff8a1e, 0.62, 0.34], sparks: [0xfff4c8, 0xffd66a, 0xff6a12], rate: 70, smoke: true, smokeCol: 0x1c1618, light: 0xffb040, coreSize: 0.44, burns: true, boulder: 'sun' },
   // A Hellcaller's burning skull; the Embalmer's gold scarabs; the Sun-Vizier's spear of noon. Then the two that hunters
   // throw from what is forged of Malzagoth and Ankharet.
-  skullbolt: { core: 0xffe4d4, c1: 0xff2a3c, size: 2.4, trail: [0xff2a3c, 0.5, 0.32], sparks: [0xffa08a, 0xff2a3c, 0x9a0a1c], rate: 58, smoke: true, smokeCol: 0x1a1014, light: 0xff2a3c, coreSize: 0.36, burns: true },
+  skullbolt: { core: 0xffe4d4, c1: 0xff2a3c, size: 2.4, trail: [0xff2a3c, 0.5, 0.32], sparks: [0xffa08a, 0xff2a3c, 0x9a0a1c], rate: 58, smoke: true, smokeCol: 0x1a1014, light: 0xff2a3c, coreSize: 0.36, burns: true, boulder: 'skull' },
   bloodbolt: { core: 0xffe8ea, c1: 0xd8142e, size: 2.3, trail: [0xb0101c, 0.52, 0.34], sparks: [0xff6a72, 0xd8142e, 0x6a0616], rate: 58, light: 0xff2a3c, coreSize: 0.34 },
   mothbolt: { core: 0xffffff, c1: 0xb0d0ff, size: 2.4, trail: [0x9a8ae0, 0.5, 0.4], sparks: [0xf0f8ff, 0xb0d0ff, 0xa45aff], rate: 64, light: 0xb0d0ff, coreSize: 0.36 },
-  scarabbolt: { core: 0xfff0b0, c1: 0xffc84a, size: 1.9, trail: [0xe2a630, 0.46, 0.3], sparks: [0xfff0b0, 0xffc84a, 0x2ec4b4], rate: 62, light: 0xffc84a, coreSize: 0.28 },
-  noonlance: { core: 0xffffff, c1: 0xffe08a, size: 3.0, trail: [0xffc84a, 0.6, 0.36], sparks: [0xfffae0, 0xfff0b0, 0xffc84a], rate: 72, light: 0xffd87a, coreSize: 0.44 },
+  scarabbolt: { core: 0xfff0b0, c1: 0xffc84a, size: 1.9, trail: [0xe2a630, 0.46, 0.3], sparks: [0xfff0b0, 0xffc84a, 0x2ec4b4], rate: 62, light: 0xffc84a, coreSize: 0.28, boulder: 'scarabs' },
+  noonlance: { core: 0xffffff, c1: 0xffe08a, size: 3.0, trail: [0xffc84a, 0.6, 0.36], sparks: [0xfffae0, 0xfff0b0, 0xffc84a], rate: 72, light: 0xffd87a, coreSize: 0.2, boulder: 'noon' },
   pitbolt: { core: 0xffe4d4, c1: 0xff2a3c, size: 2.7, trail: [0xe01428, 0.6, 0.34], sparks: [0xffa08a, 0xff2a3c, 0x9a0a1c], rate: 68, smoke: true, smokeCol: 0x1a1014, light: 0xff3040, coreSize: 0.4, burns: true },
   sunlance: { core: 0xffffff, c1: 0xffd25a, size: 2.7, trail: [0xffc84a, 0.6, 0.34], sparks: [0xfffae0, 0xffc84a, 0x3664cc], rate: 66, light: 0xffd25a, coreSize: 0.38 },
   // The Starfall Orrery: the Star-Reader's falling star, then what hunters throw from its staves: a lit moth, a spark off

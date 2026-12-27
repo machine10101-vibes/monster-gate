@@ -6,9 +6,9 @@ import { Monster, MONSTER_BUILDERS } from '../src/entities/monsters.js';
 // Every two-legged enemy that carries a weapon in its right hand, by how it holds it between blows.
 const BLADES = ['orcscout', 'darkelfscout', 'darkelfrogue', 'darkdwarfwarrior', 'darkdwarfaxe', 'yetiking'];
 const GUARDED = ['demonknight', 'demonthroneguard', 'hellmarshal', 'shadowking', 'holyknight', 'holythroneguard', 'keepwarden', 'pirate', 'corsair', 'cursedpirate', 'drownedpirate', 'gunner', 'firstmate', 'pirateking', 'darkelfblade', 'shadowguard', 'darkprince',
-  'slagmaster', 'cyclopsbrute', 'cinderthrall', 'furnacewarden'];
+  'slagmaster', 'cyclopsbrute', 'cinderthrall', 'furnacewarden', 'hellbrute', 'tombjackal', 'embalmer'];
 const SHOULDERED = ['blackrockking', 'cyclopsking', 'magmalord'];
-const STAVES = ['herdmaster', 'stoneseer', 'flamecaller', 'holylightbearer', 'demonhellcaster'];
+const STAVES = ['herdmaster', 'stoneseer', 'flamecaller', 'holylightbearer', 'demonhellcaster', 'sunvizier'];
 
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
 const field = () => ({
@@ -68,7 +68,7 @@ test('no blade, axe or club is carried pointing at the ground: up and forward, i
 });
 
 test('nor in anything those with habits of their own do between fights, however long they stand about', () => {
-  for (const type of ['orcscout', 'darkelfscout', 'darkelfrogue', 'darkdwarfwarrior', 'darkdwarfaxe', 'slagmaster', 'cyclopsbrute', 'cinderthrall', 'pirate', 'corsair', 'gunner', 'drownedpirate', 'firstmate', 'pirateking', 'darkelfblade', 'shadowguard', 'darkprince', 'demonknight', 'holyknight', 'holythroneguard', 'keepwarden', 'yetiking']) {
+  for (const type of ['orcscout', 'darkelfscout', 'darkelfrogue', 'darkdwarfwarrior', 'darkdwarfaxe', 'slagmaster', 'cyclopsbrute', 'cinderthrall', 'furnacewarden', 'pirate', 'corsair', 'gunner', 'drownedpirate', 'firstmate', 'pirateking', 'darkelfblade', 'shadowguard', 'darkprince', 'demonknight', 'holyknight', 'holythroneguard', 'keepwarden', 'yetiking']) {
     for (const id of ['m1', 'm2', 'm3']) {
       const m = new Monster(field(), type, 0, 0);
       Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0, serverId: id, state: 'idle' });

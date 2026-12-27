@@ -21,6 +21,8 @@ import { buildArbalest } from './arbalest.js';
 import { buildSlagmaster } from './slagmaster.js';
 import { buildCinderThrall } from './cinderThrall.js';
 import { buildEmberCaster } from './emberCaster.js';
+import { buildFlamecaller } from './flamecaller.js';
+import { buildFurnaceWarden } from './furnaceWarden.js';
 import { buildCyclopsBrute } from './cyclopsBrute.js';
 import { buildCyclopsHurler } from './cyclopsHurler.js';
 import { buildHerdmaster } from './herdmaster.js';
@@ -31,7 +33,13 @@ import { EMBER_BOLT, MAGMA } from '../data/magmaLord.js';
 import { HELL, HELL_BOLT } from '../data/pitTyrant.js';
 import { SUN, TOMB_BOLT } from '../data/greatSphinx.js';
 import { BLOOD, BLOOD_BOLT, BRASS, GRAND_MOBS, STAR_BOLT } from '../data/grandBosses.js';
-import { buildBrassSentinel, buildCastleHalberd, buildChainWarden, buildEmbalmer, buildFlamecaller, buildFurnaceWarden, buildHellcaller, buildPaleFootman, buildRavager, buildRedHandmaid, buildSpringwinder, buildStarReader, buildSunVizier, buildTombJackal } from './giantModel.js';
+import { buildBrassSentinel, buildCastleHalberd, buildPaleFootman, buildRedHandmaid, buildSpringwinder, buildStarReader } from './giantModel.js';
+import { buildTombJackal } from './tombJackal.js';
+import { buildEmbalmer } from './embalmer.js';
+import { buildSunVizier } from './sunVizier.js';
+import { buildHellcaller } from './hellcaller.js';
+import { buildRavager } from './ravager.js';
+import { buildChainWarden } from './chainWarden.js';
 import { BROOD, COURT, COURT_BOLT, GREAT_CASTERS, GREAT_MOBS } from '../data/greatMobs.js';
 import { BROOD_RIGS } from './broodModel.js';
 import { COURT_RIGS } from './courtModel.js';
@@ -204,10 +212,10 @@ FX.stoneseer = { ...FX.pirate, spark: [OGRE.eyeHi, OGRE.eye, 0xffffff], burst: [
 const FIRE_FX = { spark: [MAGMA.white, MAGMA.fire, 0xffffff], tele: MAGMA.fire };
 FX.cinderthrall = { ...FX.pirate, ...FIRE_FX, burst: [MAGMA.crust, MAGMA.crustHi, MAGMA.fire], death: [MAGMA.crustDeep, MAGMA.crustHi, MAGMA.fire, MAGMA.fireHi], plateY: 4.1, heavy: true };
 FX.embercaster = { ...FX.pirate, ...FIRE_FX, burst: [MAGMA.crust, MAGMA.fire, MAGMA.fireHi], death: [MAGMA.crustDeep, MAGMA.fire, MAGMA.fireHi, MAGMA.white], plateY: 4.9, heavy: true };
-FX.furnacewarden = { ...FX.pirate, ...FIRE_FX, burst: [MAGMA.crust, 0x54565e, MAGMA.fire], death: [MAGMA.crustDeep, 0x54565e, MAGMA.fire, MAGMA.fireHi], plateY: 6.4, heavy: true };
-FX.flamecaller = { ...FX.pirate, ...FIRE_FX, burst: [MAGMA.ash, MAGMA.fire, MAGMA.white], death: [MAGMA.ash, MAGMA.fire, MAGMA.fireHi, MAGMA.white], plateY: 6.0, heavy: true };
+FX.furnacewarden = { ...FX.pirate, ...FIRE_FX, burst: [MAGMA.crust, 0x54565e, MAGMA.fire], death: [MAGMA.crustDeep, 0x54565e, MAGMA.fire, MAGMA.fireHi], plateY: 6.6, heavy: true };
+FX.flamecaller = { ...FX.pirate, ...FIRE_FX, burst: [MAGMA.ash, MAGMA.fire, MAGMA.white], death: [MAGMA.ash, MAGMA.fire, MAGMA.fireHi, MAGMA.white], plateY: 7.1, heavy: true };
 const HELL_FX = { spark: [HELL.white, HELL.fire, 0xffffff], tele: HELL.fire, heavy: true };
-FX.hellbrute = { ...FX.pirate, ...HELL_FX, burst: [HELL.hide, HELL.hideHi, HELL.fire], death: [HELL.hideDeep, HELL.hide, HELL.iron, HELL.fireHi], plateY: 5.1 };
+FX.hellbrute = { ...FX.pirate, ...HELL_FX, burst: [HELL.hide, HELL.hideHi, HELL.fire], death: [HELL.hideDeep, HELL.hide, HELL.iron, HELL.fireHi], plateY: 4.7 };
 FX.hellcaller = { ...FX.pirate, ...HELL_FX, burst: [HELL.hide, HELL.bone, HELL.fire], death: [HELL.hideDeep, HELL.bone, HELL.fire, HELL.fireHi], plateY: 4.9 };
 FX.chainwarden = { ...FX.pirate, ...HELL_FX, burst: [HELL.hide, HELL.ironHi, HELL.fire], death: [HELL.hideDeep, HELL.ironHi, HELL.fire, HELL.fireHi], plateY: 7.2 };
 const TOMB_FX = { spark: [SUN.white, SUN.sun, 0xffffff], tele: SUN.sun, heavy: true };
@@ -1269,6 +1277,7 @@ export function dead(m, dt, c) {
   if (m.model.kind?.apart) {
     // Dead already: the curse lets go of him, and his bones fall where they will. (One that was never bones says itself what comes out of it, and when.)
     const { souls = ghostOf(m), glow = glowOf(m), bits = BONES, dust = 0xd9cfb4, falls = [0.12, 0.6, 0.8], gone = 1.9 } = m.model.kind;
+    m.lasts = gone + 0.65;
     o.position.set(m.x, m.y, m.z);
     o.rotation.set(0, m.yaw, 0);
     o.scale.setScalar(c.bs);
@@ -1288,16 +1297,18 @@ export function dead(m, dt, c) {
     return;
   }
   if (m.model.kind) {
+    const { down = 0.78, gone = 1.35 } = m.model.kind.fall || {};
+    m.lasts = gone + 0.6;
     fallMan(m, dt, c.u, m.deadSide || 1);
     o.position.set(m.x, m.y, m.z);
     o.rotation.set(0, m.yaw, 0);
-    if (!fl.land && c.u > (m.model.kind.fall?.down ?? 0.78)) {
+    if (!fl.land && c.u > down) {
       fl.land = true;
       shock(g, m.x, m.y, m.z, 0xd9c9a0, 1.6);
       if (!isCursed(m)) scatter(g, m.x, m.y + 0.5, m.z, [0xd4b050, 0xffd23f, 0xffffff], 10, 3.2, 0.1, 0.8, 8, 2.5);
       g.shake(0.2);
     }
-    const k2 = c.dissolve(1.35, 0.6, FX[m.type].death, 3);
+    const k2 = c.dissolve(gone, 0.6, FX[m.type].death, 3);
     o.scale.setScalar(c.bs * (1 - k2 * k2));
     return;
   }

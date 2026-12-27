@@ -46,11 +46,14 @@ export function screen(type, seed) {
   const at = (T, fn) => {
     const [now, random] = [Date.now, Math.random];
     Date.now = () => T * 1000;
+    // Where World 1 has it is smoothed by the time since the last frame: this screen's, not the computer's.
+    Object.defineProperty(performance, 'now', { value: () => T * 1000, configurable: true, writable: true });
     Math.random = rnd;
     try {
       return fn();
     } finally {
       [Date.now, Math.random] = [now, random];
+      delete performance.now;
     }
   };
   // This screen's clock is World 1's.

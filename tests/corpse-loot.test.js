@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { Progress } from '../src/systems/progress.js';
+import * as THREE from 'three';
+import { Monster, MONSTER_BUILDERS } from '../src/entities/monsters.js';
+import { FX, TYPES } from '../src/entities/pirateAI.js';
 import { lootItemName } from '../src/ui/lootWindow.js';
 
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -37,6 +40,28 @@ test('a body with loot stays: nothing dissolves, and the body leaves the monster
   const main = src('../src/main.js');
   assert.match(main, /if \(m\.leaveBody && m\.loot\?\.items\?\.length\) this\.addCorpse\(m\);\s*else m\.dispose\(\);/);
   assert.match(main, /m\.loot = loot\.length && !m\.debugTank \? \{ items:/);
+});
+
+test('no last act is cut short: a body with nothing on it goes when it is over, and one with loot plays it out where it lies', () => {
+  const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
+  const dies = (type, loot) => {
+    const m = new Monster({
+      scene: new THREE.Scene(), monsters: [], fx: quiet(), vfx: quiet(), audio: quiet(), hud: quiet(), time: 0, shake() {}, punch() {}, slowmo() {}, spawnProjectile() {}, screenOf: () => [0, 0, false],
+      world: { heightAt: () => 0, isWater: () => false, resolve: () => false, playable: () => true, clampToZone: (x, z) => [x, z], realm: 'over', canStep: () => true }, player: { pos: { x: 0, y: 0, z: 9 }, dead: false },
+    }, type, 0, 0);
+    Object.assign(m, { spawnT: 0, serverAuthoritative: true, serverId: 'm1', dead: true, deadT: 0, deadFlags: {}, deadSide: 1, hvy: 0, loot });
+    for (let i = 0; i < 60 * 6 && !m.remove; i++) m.deadAnim(1 / 60);
+    return m;
+  };
+  const kinds = [...TYPES].filter((t) => MONSTER_BUILDERS[t]().kind);
+  assert.ok(kinds.length > 15, `${kinds.length} of them`);
+  for (const type of kinds) {
+    const bare = dies(type, null);
+    assert.ok(bare.remove && bare.deadT >= bare.lasts && bare.lasts > 1.9 && !bare.leaveBody, `${type} is cleared after ${bare.deadT} s, and its end takes ${bare.lasts}`);
+    const full = dies(type, { items: [{ i: 0 }] });
+    assert.ok(full.remove && full.leaveBody && full.deadT < FX[type].deathDur + 0.05, `${type} can be searched after ${full.deadT} s`);
+  }
+  assert.match(src('../src/main.js'), /if \(c\.deadT < \(c\.lasts \|\| 0\)\) c\.deadAnim\(dt\);/);
 });
 
 test('right-click opens a body\'s loot and otherwise still evades; F opens the nearest body', () => {

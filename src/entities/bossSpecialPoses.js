@@ -5,6 +5,8 @@ import { BROADSIDE } from './pirateKing.js';
 import { WALTZ } from './sunlessPrince.js';
 import { HOMING } from './blackRock.js';
 import { TANTRUM } from './cyclopsKing.js';
+import { CORE_BURST } from './magmaLord.js';
+import { HELLFALL } from './pitTyrant.js';
 import { HEAVEN } from './juggernaut.js';
 import { BLADE_STORM } from './shadowKing.js';
 import * as WYRM from './grand/specials/sunwyrm.js';
@@ -21,7 +23,7 @@ import * as LORD from './grand/specials/undyinglord.js';
  * y up, x pitch, z roll, spin, side.
  */
 const TAU = Math.PI * 2;
-const { sin, cos, max, PI } = Math;
+const { sin, cos, PI } = Math;
 
 /** [when, pose or null for the way he stands, ease]. */
 export const RIG = {
@@ -32,22 +34,9 @@ export const RIG = {
   shadowking: BLADE_STORM,
   blackrockking: HOMING,
   cyclopsking: TANTRUM,
-  // He holds himself in until he cannot; it bursts out of him; and he drives both fists down for the last of it.
-  magmalord: () => {
-    const hug = K({ lean: 0.62, rx: -0.95, rz: -0.5, re: -1.7, rb: -1.6, lx: -0.95, lz: -0.5, le: -1.8, ll: 0.3, lr: -0.3, kl: 0.4, kr: 0.4, crouch: 0.46, hx: 0.6 });
-    const burst = K({ lean: -0.46, rx: -0.9, rz: 1.45, re: -0.15, rb: -0.9, lx: -0.9, lz: 1.45, le: -0.15, ll: 0.35, lr: -0.35, crouch: 0.04, hx: -0.6 });
-    const high = K({ lean: -0.3, rx: -2.85, rz: 0.1, re: -0.6, rb: -2.6, lx: -2.85, lz: 0.1, le: -0.6, ll: 0.2, lr: -0.2, crouch: 0.03, hx: -0.4 });
-    const down = K({ lean: 0.78, rx: -1.0, rz: 0.1, re: -0.1, rb: 0.95, lx: -1.0, lz: 0.1, le: -0.1, ll: 0.6, lr: -0.4, kl: 0.5, kr: 0.6, crouch: 0.42, hx: 0.2 });
-    return [[-1.35, null], [-0.8, hug], [-0.07, hug], [0.05, burst, 'out'], [0.38, burst], [0.62, high], [0.7, high], [0.85, down, 'in'], [1.35, down], [2.1, null]];
-  },
+  magmalord: CORE_BURST,
   // Down on his haunches, up on his wings with the blade over his head, and down behind the point of it.
-  pittyrant: () => {
-    const crouch = K({ lean: 0.55, rx: 0.4, rz: 0.4, re: -0.5, rb: 1.6, lx: 0.4, lz: 0.6, le: -0.5, ll: 0.5, lr: -0.4, kl: 0.6, kr: 0.6, crouch: 0.55, hx: -0.25 });
-    const fly = K({ lean: 0.28, rx: -2.7, rz: 0.1, re: -0.5, rb: -2.4, lx: -2.5, lz: 0.15, le: -0.7, ll: 0.6, lr: 0.1, kl: 0.9, kr: 1.2, hx: 0.35 });
-    const stab = K({ lean: 0.62, rx: -1.3, rz: -0.15, re: -0.6, rb: 1.5, lx: -1.3, lz: -0.15, le: -0.75, ll: 0.3, lr: 0.5, kl: 0.5, kr: 0.9, hx: 0.3 });
-    const land = K({ lean: 0.62, rx: -0.9, rz: -0.18, re: -0.8, rb: 1.57, lx: -0.9, lz: -0.2, le: -0.95, ll: 0.75, lr: -0.4, kl: 0.6, kr: 0.6, crouch: 0.5, hx: 0.35 });
-    return [[-1.1, null], [-0.45, crouch], [-0.02, crouch], [0.14, fly, 'out'], [0.5, fly], [0.74, stab, 'in'], [0.85, land, 'in'], [1.45, land], [2.2, null]];
-  },
+  pittyrant: HELLFALL,
 };
 
 /** The arc of a leap that leaves the ground at `a`, is `h` up at the top, and lands at `b`. */
@@ -77,16 +66,8 @@ export const BODY = {
     const shake = s > -0.7 && s < 0 ? (s + 0.7) * 0.06 * sin(s * 95) : 0;
     add(p.body, 'z', shake);
   },
-  pittyrant: ({ s, k, add, root, p }) => {
-    root.y += leap(s, 0.02, 0.86, 1.7);
-    const open = k([-1, 0], [-0.4, 0.55], [-0.02, 0.8], [0.1, 1], [0.6, 1], [0.8, 0.45, 'in'], [1.2, 0.8], [2, 0]);
-    const beat = s > -0.1 && s < 0.6 ? sin((s + 0.1) * 26) * 0.55 : 0;
-    for (const w of p.wings) {
-      add(w.arm, 'y', -w.side * open * 0.8);
-      add(w.arm, 'z', w.side * (open * 0.25 + beat));
-      add(w.hand, 'z', w.side * (open * 0.95 + beat * 0.7));
-    }
-  },
+  // (His wings are his own: src/entities/pitTyrant.js.)
+  pittyrant: ({ s, root }) => { root.y += leap(s, 0.02, 0.86, 1.7); },
   // Down on her haunches with her tail twitching, up off the ground with all four feet flung out, and flat on her belly.
   giantbudgedragon: ({ s, k, add, shift, root, p }) => {
     root.y += k([0.02, 0], [0.42, 2.1, 'out'], [0.8, -0.4, 'in'], [0.93, -0.26, 'out'], [1.06, -0.4, 'in'], [1.42, -0.4], [1.95, 0]);

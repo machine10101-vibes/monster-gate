@@ -59,7 +59,20 @@ const WALKERS = [
   ['stoneseer', 0.9, 3.0, 0.1, ['wander']],
   ['cinderthrall', 1.1, 3.4, 0.1, ['wander']],
   ['embercaster', 0.9, 3.0, 0.1, ['wander']],
+  ['furnacewarden', 1.1, 3.3, 0.1, ['wander']],
+  ['flamecaller', 0.9, 3.0, 0.1, ['wander']],
   ['cyclopsking', 1.1, 3.1, 0.25, ['wander', 'clubfall', 'clubsweep', 'charge', 'stomp']],
+  // (A stride of his is two metres long, and the tip of a stone toe scuffs the floor as he swings it through.)
+  ['magmalord', 1.1, 3.1, 0.3, ['wander', 'maulfall', 'lavasweep', 'firestorm']],
+  // (Struck from a stand, with no windup, the point of its cleaver goes by 0.12 m under the floor for a frame.)
+  ['hellbrute', 1.1, 3.5, 0.15, ['wander']],
+  ['hellcaller', 0.9, 3.0, 0.1, ['wander']],
+  ['chainwarden', 1.1, 3.4, 0.15, ['wander']],
+  // (How he falls is in tests/pit-tyrant-model.test.js: the floor opens, and he does not lie on it.)
+  ['pittyrant', 1.1, 3.2, 0.3, ['wander', 'hellcleave', 'reaping', 'hoofquake', 'hellbreath'], null],
+  ['tombjackal', 1.2, 3.9, 0.15, ['wander']],
+  ['embalmer', 1.1, 3, 0.15, ['wander']],
+  ['sunvizier', 1.3, 3.1, 0.15, ['wander']],
   ['blackrockking', 1, 3, 0.15, ['wander', 'hammerfall', 'sweep', 'rush', 'quake']],
   ['holythroneguard', 1, 3.3, 0.1, ['wander']],
   ['holylightbearer', 1, 3.0, 0.1, ['wander']],
@@ -184,7 +197,7 @@ for (const [type, slow, fast, dip, states, lies = 0.85] of WALKERS) {
     }
   });
 
-  test(`${type}: it falls and lies on the ground, not in it`, () => {
+  if (lies) test(`${type}: it falls and lies on the ground, not in it`, () => {
     const m = stand(type);
     Object.assign(m, { dead: true, deadT: 0, deadFlags: {}, deadSide: 1, hvy: 0, loot: [1] });
     run(m, 2.4);

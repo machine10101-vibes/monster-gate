@@ -125,6 +125,21 @@ function takeHold(F, w) {
   p.elbowL.rotation.x += (bend - p.elbowL.rotation.x) * w;
 }
 
+/** Puts the free hand (`k` 'R': the other) at `at` (in the space of the chest, metres), `w` of the way: `palm` past its wrist, the elbow turned out by `out`. */
+export function reachTo({ parts: p, fighter: F }, at, w, out, palm = 0, k = 'L') {
+  if (!(w > 0.002)) return;
+  const { upper } = F;
+  const fore = F.fore + palm;
+  _g.d.copy(at).sub(p[`arm${k}`].position);
+  const far = clamp(_g.d.length(), abs(upper - fore) + 0.02, (upper + fore) * 0.985);
+  const bend = -Math.acos(clamp((far * far - upper * upper - fore * fore) / (2 * upper * fore), -1, 1));
+  _g.d.normalize();
+  _g.w.set(0, -upper - fore * cos(bend), -fore * sin(bend)).normalize();
+  _g.q.setFromUnitVectors(_g.w, _g.d).premultiply(_g.r.setFromAxisAngle(_g.d, k === 'L' ? out : -out));
+  p[`arm${k}`].quaternion.slerp(_g.q, w);
+  p[`elbow${k}`].rotation.x += (bend - p[`elbow${k}`].rotation.x) * w;
+}
+
 /**
  * For one who is struck down and still has hold of his weapon: `down` how far it has been turned to stand on its head
  * before him, `two` how far his free hand has hold of it.
@@ -167,7 +182,8 @@ export function placeOf(o, root, out) {
 
 /**
  * Keeps what it holds out of the ground: a staff slides up through the fist, anything else is turned up at the wrist, the
- * shorter way round. `sunk`: how deep in it the thing is driven, in metres of the model.
+ * shorter way round. A thing that lies flat along the floor may be clear at no turn: then it is left at the best of them.
+ * `sunk`: how deep in it the thing is driven, in metres of the model.
  */
 export function offFloor(m, weapon) {
   const { node, slide = 0, sunk = 0 } = weapon;
@@ -176,6 +192,7 @@ export function offFloor(m, weapon) {
   placeOf(node.parent, m.model.root, _g.m);
   const e = _g.m.elements;
   const high = (v) => e[1] * v.x + e[5] * v.y + e[9] * v.z + e[13];
+  let [best, turn] = [-Infinity, node.rotation.x];
   for (let i = 0; i < 40; i++) {
     node.updateMatrix();
     let low = Infinity;
@@ -185,6 +202,7 @@ export function offFloor(m, weapon) {
       if (y < low) { low = y; _at.copy(_g.v); }
     }
     if (low > floor) return;
+    if (low > best) [best, turn] = [low, node.rotation.x];
     if (slide && !i) {
       _g.w.set(0, 1, 0).applyQuaternion(node.quaternion);
       const up = e[1] * _g.w.x + e[5] * _g.w.y + e[9] * _g.w.z;
@@ -196,6 +214,7 @@ export function offFloor(m, weapon) {
     _at.sub(node.position);
     node.rotation.x += (e[5] * -_at.z + e[9] * _at.y >= 0 ? 1 : -1) * 0.04;
   }
+  node.rotation.x = turn;
 }
 
 /** The far corners of a thing, seen from `node`: what `skip` holds is left out. One in `step` of its points is looked at. */
@@ -461,10 +480,12 @@ export function fallFighter(m, dt, u, side, { way = 1, flat = 0.3, knees = 0.36,
   go(p.body, T.bx, T.by, 0);
   p.body.scale.set(1, 1, 1);
   go(p.head, T.hx, T.hy, side * 0.12 * over);
-  go(p.armR, ...T.armR);
-  go(p.armL, ...T.armL);
-  go(p.elbowR, T.er, 0, 0);
-  go(p.elbowL, T.el, 0, 0);
+  // Once they have come to rest on the ground nothing pulls at the arms any more, or they would tremble on it.
+  const pull = k * (1 - ramp(down * 1.3, down * 1.7, u));
+  go(p.armR, ...T.armR, pull);
+  go(p.armL, ...T.armL, pull);
+  go(p.elbowR, T.er, 0, 0, pull);
+  go(p.elbowL, T.el, 0, 0, pull);
   if (F.handL) go(F.handL, 0.25 * limp, 0, 0);
   if (F.jaw) F.jaw.rotation.x += (0.3 * (1 - limp * 0.5) - F.jaw.rotation.x) * k;
   for (const e of F.ears) go(e, 0, (Math.sign(e.position.x) || 1) * 0.3, 0);
@@ -534,3 +555,10 @@ export function dropHeld(m, node, dt, u, { from = 0.2, to = [0.9, 0.4], turn = 0
   D.down = k >= 1;
 }
 const ONE_V = new THREE.Vector3(1, 1, 1);
+const _hang = new THREE.Quaternion();
+/** Whichever way its joint is, this hangs `down` (in the world), `k` of the way there. */
+export function hangsBy(o, down, k) {
+  o.parent.updateWorldMatrix(true, false);
+  _q.setFromRotationMatrix(_pi.extractRotation(o.parent.matrixWorld)).invert();
+  o.quaternion.slerp(_hang.setFromUnitVectors(_p.set(0, -1, 0), _at.copy(down).applyQuaternion(_q).normalize()), k);
+}
