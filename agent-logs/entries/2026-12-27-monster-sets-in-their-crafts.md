@@ -19,10 +19,15 @@ None.
 ## Checks
 
 - `npm run build` and `node server/scripts/smoke.mjs`: passed.
-- The crafting, leather, weaving and cape tests: 35, none failed; two are new in `tests/three-crafts.test.js`. The full suite runs on the pull request.
+- The crafting, leather, weaving and cape tests: 35, none failed; two are new in `tests/three-crafts.test.js`. The full suite, each file on its own: 550 files, 4,494 tests, none failed.
 - `node agent-logs/three-crafts/menus.mjs` (the game's own menus in a real browser, computer and phone on its side): no problems. A brand-new hunter sees the monster sets in both menus; pictures `pc-new-*.jpg`, `phone-new-*.jpg` and `pc-capes.jpg` beside it.
 - Not checked: a real phone, a signed-in hunter on the live site.
 
 ## Release
 
-Not released. Waiting for the owner. Publishing needs the site and World 1 (Render), because `src/data` changed. No Supabase function or migration changed.
+Released 2026-12-27 at the owner's word ("Yes merge and publish and add release note").
+
+- #977 squash-merged as `67ff44d1`. All its checks passed, the suite in three parts for `test-and-build` and for `verify`.
+- Website: Pages run 52059990428 passed; `monstergate.online/version.json` answers build `67ff44d`.
+- World 1: Render deploy `dep-dco9n0uc6qcc73fh75ag` live at 05:03 UTC with nobody online; `/healthz` answers build `67ff44d1d4e7`. Production verification is run 52059990352: passed.
+- Supabase: nothing to deploy, no function or migration changed.
