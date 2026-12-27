@@ -515,6 +515,7 @@ export function createSocialRuntime(world, opts = {}) {
   function partyLeave(session) {
     const result = parties.leave(session);
     applyPartyChange(result, [session]);
+    world.parted?.(session);
   }
 
   function partyKick(session, msg) {
@@ -523,6 +524,7 @@ export function createSocialRuntime(world, opts = {}) {
     const live = sessionById(targetId);
     const result = parties.kick(session, targetId);
     applyPartyChange(result, live ? [live] : []);
+    if (live) world.parted?.(live);
   }
 
   function partyPromote(session, msg) {

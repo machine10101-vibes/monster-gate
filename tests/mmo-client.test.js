@@ -756,3 +756,12 @@ test('ore and coal used while World 1 is out of reach are read into the join sna
   assert.deepEqual(spend.goods, { iron_ore: 26, coal: 31 }, 'the waiting spend is still sent after the snapshot');
   client.dispose();
 });
+
+test('a heal on the hunter who is targeted goes to them, by the id World 1 knows', () => {
+  const sent = [];
+  const mmo = { ws: { readyState: 1, send: (s) => sent.push(parseFrame(s)) }, you: { guest: false } };
+  assert.equal(MmoClient.prototype.healHunter.call(mmo, 'wv:bea-1', 21.6), true, 'their figure on this screen');
+  assert.equal(MmoClient.prototype.healHunter.call(mmo, 'c_ulfgar_1', 30), true);
+  assert.deepEqual(sent.map((m) => [m.type, m.target_id, m.amount]), [['heal_target', 'bea-1', 22], ['heal_target', 'c_ulfgar_1', 30]]);
+  assert.equal(MmoClient.prototype.healHunter.call(mmo, null, 30), false);
+});
