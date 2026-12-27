@@ -1,6 +1,6 @@
 import { clamp } from '../engine/voxel.js';
 import { VEL } from '../data/velthra.js';
-import { TAU, turn, strike, angDiff, stateClock, ease3, packmates } from './beastMove.js';
+import { TAU, turn, strike, angDiff, packmates } from './beastMove.js';
 import { scatter } from './impactFx.js';
 
 /**
@@ -10,7 +10,7 @@ import { scatter } from './impactFx.js';
  * fan of thorns (volley). Both are marked on the ground while they wind up.
  *
  * Solo, `think` runs them. On World 1 the server does, with its generic windup / attack states, which
- * serverAnim.js maps onto `bitewind` and `bite`.
+ * serverAnim.js maps onto `bitewind` and `bite`. How it moves is in src/entities/thornling.js.
  */
 const COL = [VEL.roseHi, VEL.thornHi, VEL.sapHi];
 export const DUR = { bitewind: 0.45, bite: 0.3, spitwind: 0.7, spit: 0.35, recover: 0.55 };
@@ -153,71 +153,4 @@ export function think(m, dt, c) {
   }
   go('chase');
   return [0, 0];
-}
-
-export function animate(m, dt, ctx) {
-  const p = m.model.parts;
-  const st = m.state;
-  const bt = stateClock(m, dt);
-  const t = ctx.t || 0;
-  const spd = (ctx.spd || 0) / (m.baseScale || 1);
-  const bite = st === 'bite';
-  const bw = st === 'bitewind' ? ease3(clamp(bt / DUR.bitewind, 0, 1)) : 0;
-  const sw = st === 'spitwind' ? ease3(clamp(bt / DUR.spitwind, 0, 1)) : 0;
-  const spit = st === 'spit' ? clamp(bt / DUR.spit, 0, 1) : 0;
-  const walk = bite ? 1.2 : clamp(spd / 1.1, 0, 1);
-  m.step = (m.step || 0) + dt * (bite ? 26 : 3 + clamp(spd, 0, 5) * 5.2);
-  const k = Math.min(1, dt * 16);
-  const ap = (o, key, v) => {
-    o[key] += (v - o[key]) * k;
-  };
-
-  // Six twig legs in two tripods, quick and skittering.
-  p.legs.forEach((L) => {
-    const tripod = (L.row + (L.side > 0 ? 0 : 1)) % 2 === 0;
-    const ph = m.step + (tripod ? 0 : Math.PI);
-    const lift = Math.max(0, Math.cos(ph));
-    ap(L.u.rotation, 'y', L.side * (Math.sin(ph) * 0.45 * walk));
-    ap(L.u.rotation, 'z', L.side * (lift * 0.35 * walk - (bw + sw) * 0.2));
-    ap(L.l.rotation, 'z', L.side * (-lift * 0.2 * walk + (bw + sw) * 0.2));
-  });
-
-  // The head darts and snaps; for the volley the whole body rears and then jerks forward.
-  let headX = Math.sin(t * 3.1 + m.x) * 0.06;
-  if (bw) headX = -0.35 * bw;
-  if (bite) headX = -0.35 + 0.8 * ease3(clamp(bt / 0.12, 0, 1));
-  ap(p.head.rotation, 'x', headX);
-  p.head.rotation.y = (ctx.lookSm || 0) * 0.3 + Math.sin(t * 2.3 + m.z) * 0.12 * (bw || bite || sw ? 0 : 1);
-  ap(p.body.rotation, 'x', -0.35 * sw + (spit ? -0.35 + 0.55 * ease3(clamp(spit / 0.3, 0, 1)) : 0) + bw * 0.1);
-  p.body.rotation.z = Math.sin(m.step) * 0.05 * Math.min(1, walk);
-
-  // The seed at its heart glows hot as it winds up.
-  if (bw || sw) {
-    const pulse = 0.06 + Math.sin(bt * 30) * 0.03 + (bw + sw) * 0.05;
-    m.model.mat.emissive.setRGB(pulse, pulse * 0.35, pulse * 0.1);
-  }
-  const bob = Math.abs(Math.sin(m.step)) * 0.03 * Math.min(1, walk);
-  return { rootY: bob + sw * 0.08, rootX: 0 };
-}
-
-export function dead(m, dt, c) {
-  const { u, ease, side, bs, dissolve } = c;
-  const o = m.obj;
-  const p = m.model.parts;
-  // It flips over, its legs curl in like a dead spider's, and the seed's light goes out.
-  const k = ease(clamp(u / 0.45, 0, 1));
-  const hop = Math.sin(clamp(u / 0.45, 0, 1) * Math.PI) * 0.4;
-  o.rotation.set(0, m.yaw, side * Math.PI * 0.95 * k);
-  o.position.set(m.x, m.y + k * 0.7 * bs + hop, m.z);
-  const twitch = Math.exp(-Math.max(0, u - 0.45) * 3) * Math.sin(u * 30) * 0.2;
-  p.legs.forEach((L, i) => {
-    L.u.rotation.z = L.side * (-0.6 * k + twitch * (i % 2 ? 1 : -1));
-    L.l.rotation.z = L.side * 1.0 * k;
-    L.u.rotation.y = 0;
-  });
-  p.head.rotation.x = -0.3 * k;
-  p.body.rotation.x = 0;
-  const k2 = dissolve(0.9, 0.5, FX.death, 4);
-  o.scale.setScalar(bs * (1 - k2 * k2));
-  void dt;
 }

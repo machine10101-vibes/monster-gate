@@ -50,6 +50,7 @@ const WALKERS = [
   ['darkelfhexer', 0.95, 3.3, 0.1, ['wander']],
   ['shadowguard', 1, 3.5, 0.1, ['wander']],
   ['darkprince', 1.2, 3.4, 0.1, ['wander']],
+  ['darkdwarfaxe', 0.95, 3.2, 0.1, ['wander', 'dash']],
   ['holythroneguard', 1, 3.3, 0.1, ['wander']],
   ['holylightbearer', 1, 3.0, 0.1, ['wander']],
   ['dawnmarshal', 1, 3.3, 0.1, ['wander']],
@@ -63,6 +64,16 @@ const WALKERS = [
   ['shellscuttler', 1.4, 4.2, 0.1, ['wander'], 1.3],
   ['varkarn', 1.2, 3.5, 0.25, ['wander'], 1.05],
   ['morrowgaunt', 1.2, 3.4, 0.2, ['wander']],
+  // (The point of a nail is 0.16 m into the mud for a moment as it lunges, if it has a leg up as it begins.)
+  ['bellwarden', 1.2, 2.8, 0.18, ['wander', 'lunge']],
+  ['thornling', 1.3, 4.2, 0.1, ['wander']],
+  ['stormfledgling', 1.2, 4.4, 0.1, ['wander']],
+  ['velthra', 1.2, 3.6, 0.15, ['wander', 'pollen']],
+  ['skyrend', 1.2, 3.6, 0.15, ['wander', 'gale']],
+  ['bogling', 1.1, 3.8, 0.1, ['wander'], 1.3],
+  ['quagmaw', 1, 3.3, 0.15, ['wander']],
+  ['strawling', 1.1, 4.4, 0.1, ['wander']],
+  ['grimthresh', 1.2, 3.4, 0.15, ['wander']],
 ];
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
 const field = (heightAt) => ({

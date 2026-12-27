@@ -12,7 +12,7 @@
  * SIZE a still's width, CELL a film frame's, COLS and N the sheet's columns and frames, WIDE how much more than usual the
  * camera takes in, ANG and RISE the camera's place, STATE what a still finds it doing (idle), ROOT another checkout. SECS is how long a film lasts and AFTER how
  * long it has been at it when the film begins (for habits that come round only now and then). WATER=0.6 floods the floor to that height
- * and puts the stone three metres down, for what swims; an orc then stands on a block. HP=0.4 has it hurt that far, for a boss that rages. ID=crab_2 is its name on World 1,
+ * and puts the stone three metres down, for what swims; an orc then stands on a block. HP=0.4 has it hurt that far, for a boss that rages, and DROP=0.4 brings it down to that a second into the film. ID=crab_2 is its name on World 1,
  * for one whose looks go by its name.
  */
 import { createRequire } from 'node:module';
@@ -24,7 +24,7 @@ const ROOT = (env.ROOT || fileURLToPath(new URL('../..', import.meta.url))).repl
 const OUT = process.argv[2] || `${ROOT}agent-logs/monster-visuals/shots`;
 const TYPES = (env.TYPES || 'chicken').split(',');
 const SHOTS = (env.SHOTS || 'hero,side,back,orc').split(',');
-const opts = { SIZE: +(env.SIZE || 700), CELL: +(env.CELL || 300), COLS: +(env.COLS || 6), N: +(env.N || 12), WIDE: +(env.WIDE || 1), FRAMES: +(env.FRAMES || 0), FPS: +(env.FPS || 14), SECS: +(env.SECS || 0), AFTER: +(env.AFTER || 0), STATE: env.STATE || 'idle', WATER: env.WATER ? +env.WATER : null, ANG: env.ANG ? +env.ANG : null, RISE: env.RISE ? +env.RISE : null, HP: env.HP ? +env.HP : 1 , ID: env.ID || 'studio'};
+const opts = { SIZE: +(env.SIZE || 700), CELL: +(env.CELL || 300), COLS: +(env.COLS || 6), N: +(env.N || 12), WIDE: +(env.WIDE || 1), FRAMES: +(env.FRAMES || 0), FPS: +(env.FPS || 14), SECS: +(env.SECS || 0), AFTER: +(env.AFTER || 0), STATE: env.STATE || 'idle', WATER: env.WATER ? +env.WATER : null, ANG: env.ANG ? +env.ANG : null, RISE: env.RISE ? +env.RISE : null, HP: env.HP ? +env.HP : 1, DROP: +(env.DROP || 0), ID: env.ID || 'studio'};
 mkdirSync(OUT, { recursive: true });
 const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
 const { createServer } = await import(`${ROOT}node_modules/vite/dist/node/index.js`);
@@ -38,7 +38,7 @@ try {
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) console.error('console:', m.text().slice(0, 400)); else if (m.text().startsWith('#')) console.log(m.text()); });
   await page.route((u) => /supabase\.co$|kleverscan|onrender/.test(u.hostname), (r) => r.fulfill({ status: 503, body: '' }));
   await page.goto(`http://127.0.0.1:${port}/src/data/varkarn.js`);
-  await page.evaluate(async ({ SIZE, CELL, COLS, N, WIDE, FPS, SECS, AFTER, STATE, ANG, RISE, WATER, HP, ID }) => {
+  await page.evaluate(async ({ SIZE, CELL, COLS, N, WIDE, FPS, SECS, AFTER, STATE, ANG, RISE, WATER, HP, DROP, ID }) => {
     const three = (await (await fetch('/src/entities/pirates.js')).text()).match(/from "([^"]*three\.js[^"]*)"/)[1];
     const THREE = await import(three);
     const { Monster } = await import('/src/entities/monsters.js');
@@ -90,8 +90,11 @@ try {
     // No effects are drawn here: whatever one put in the scene is taken straight out again.
     const quiet = none();
     const vfx = new Proxy({}, { get: (_, k) => (k === 'add' ? (e) => void e?.dispose?.() : quiet[k]) });
+    // (A brain that keeps its own marks hangs them in `fx.scene`: a group nobody draws.)
+    const wings = new THREE.Group();
+    const fx = new Proxy({}, { get: (_, k) => (k === 'scene' ? wings : quiet[k]) });
     const game = {
-      scene, monsters: [], fx: none(), vfx, audio: none(), hud: none(), time: 0,
+      scene, monsters: [], fx, vfx, audio: none(), hud: none(), time: 0,
       shake() {}, punch() {}, slowmo() {}, onMonsterKilled() {}, spawnProjectile() {}, screenOf: () => [0, 0, false],
       world: { heightAt: () => 0, isWater: () => false, resolve: () => false, playable: () => true, clampToZone: (x, z) => [x, z], realm: 'over', canStep: () => true, landAt: () => null },
       player: { pos: { x: 0, y: 0, z: 30 }, dead: false },
@@ -284,6 +287,7 @@ try {
         const dt = Math.min(1 / 60, to - s);
         s += dt;
         act(m, s, dt);
+        if (DROP && s >= 1) m.hp = m.maxHp * DROP;
         const P = game.player.pos;
         if (m.dead) m.deadAnim(dt); else tick(m, dt, Math.hypot(P.x - m.x, P.z - m.z));
       }

@@ -1,7 +1,7 @@
 import * as bellwarden from './bellwardenAI.js';
 import * as scuttlerAI from './shellscuttlerAI.js';
 import * as scuttler from './shellscuttler.js';
-import { buildBellwarden } from './bellwardenModel.js';
+import { buildBellwarden } from './bellwarden.js';
 
 /** The Sunken Belfry: Bellwarden, the Drowned Belfry, and the Shellscuttlers that line the way to it. */
 const shellscuttler = { ...scuttlerAI, animate: scuttler.animate, dead: scuttler.dead };

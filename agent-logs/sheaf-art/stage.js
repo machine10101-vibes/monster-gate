@@ -2,12 +2,13 @@
 import * as THREE from 'three';
 import { MONSTER_BUILDERS } from '/src/entities/monsters.js';
 import { FAMILY_BY_TYPE } from '/src/entities/mobFamilies.js';
-import { GRIMTHRESH_SCALE, STRAWLING_SCALE, buildCrow } from '/src/entities/grimthreshModel.js';
+import { GRIMTHRESH_SCALE, buildGrimthresh } from '/src/entities/grimthresh.js';
+import { STRAWLING_SCALE } from '/src/entities/strawling.js';
 import { GRIMTHRESH_SKILLS } from '/src/data/grimthresh.js';
 
 const SCALE = { grimthresh: GRIMTHRESH_SCALE, strawling: STRAWLING_SCALE, orcwarrior: 1.16 };
 /** How tall each stands, in metres, for framing. */
-const TALL = { grimthresh: 12.2, strawling: 1.75, orcwarrior: 2.5 };
+const TALL = { grimthresh: 12.2, strawling: 2.3, orcwarrior: 2.5 };
 
 export function metrics() {
   const out = {};
@@ -50,12 +51,11 @@ export function sheets(only) {
   const pose = (type, state, at, hp = 1) => {
     if (type === 'crow' || type === 'crowfly') {
       // As big as the ones that perch on him and wheel round him.
-      const c = buildCrow(type === 'crowfly');
+      const { g } = buildGrimthresh().parts.crows[type === 'crowfly' ? 3 : 0];
       const o = new THREE.Group();
-      c.root.scale.setScalar(GRIMTHRESH_SCALE * 1.3);
-      c.root.position.y = type === 'crowfly' ? 1.2 : 0.35;
-      for (const w of c.wings) w.g.rotation.z = w.side * 0.35;
-      o.add(c.root);
+      g.scale.multiplyScalar(GRIMTHRESH_SCALE);
+      g.position.set(0, type === 'crowfly' ? 1.2 : 0.02, 0);
+      o.add(g);
       return o;
     }
     const model = MONSTER_BUILDERS[type]();

@@ -1,7 +1,6 @@
 import { clamp } from '../engine/voxel.js';
 import { SKY } from '../data/skyrend.js';
-import { TAU, turn, strike, angDiff, stateClock, ease3, packmates } from './beastMove.js';
-import { monsterEvents } from './monsterDice.js';
+import { TAU, turn, strike, angDiff, packmates } from './beastMove.js';
 import { scatter } from './impactFx.js';
 
 /**
@@ -185,92 +184,4 @@ export function think(m, dt, c) {
   }
   go('chase');
   return [0, 0];
-}
-
-export function animate(m, dt, ctx) {
-  const p = m.model.parts;
-  const st = m.state;
-  const bt = stateClock(m, dt);
-  const t = ctx.t || 0;
-  const g = m.game;
-  const spd = (ctx.spd || 0) / (m.baseScale || 1);
-  const peck = st === 'peck';
-  const pw = st === 'peckwind' ? ease3(clamp(bt / DUR.peckwind, 0, 1)) : 0;
-  const gw = st === 'gustwind' ? ease3(clamp(bt / DUR.gustwind, 0, 1)) : 0;
-  const gu = st === 'gust' ? clamp(bt / DUR.gust, 0, 1) : 0;
-  const sw = st === 'sparkwind' ? ease3(clamp(bt / DUR.sparkwind, 0, 1)) : 0;
-  const sp = st === 'spark' ? clamp(bt / DUR.spark, 0, 1) : 0;
-  const walk = clamp(spd / 1.1, 0, 1);
-  m.step = (m.step || 0) + dt * (4 + clamp(spd, 0, 5) * 3.4);
-  const k = Math.min(1, dt * 16);
-  const ap = (o, key, v) => {
-    o[key] += (v - o[key]) * k;
-  };
-
-  // It hops: all four legs tuck and kick together, the body bobbing.
-  const hop = Math.max(0, Math.sin(m.step));
-  p.legs.forEach((L) => {
-    const tuck = hop * 0.5 * walk;
-    ap(L.g.rotation, 'x', (L.fore ? -1 : 1) * tuck + (L.fore ? -0.3 : 0.2) * (pw + gw));
-  });
-
-  // The stubby wings flutter for balance, flare for the gust, and quiver as it charges a spark.
-  let flap = 0.15 + Math.sin(t * 5 + m.x) * 0.08 + walk * hop * 0.5;
-  if (gw) flap = 1.1 * gw;
-  if (gu) flap = 1.1 - 2 * ease3(clamp(gu / 0.3, 0, 1)) + Math.max(0, gu - 0.3) * 1.4;
-  if (sw) flap = 0.4 + Math.sin(bt * 50) * 0.25;
-  p.wings.forEach((W) => {
-    ap(W.g.rotation, 'z', W.side * flap);
-    ap(W.g.rotation, 'y', -W.side * (gw || gu ? 0.5 : 0.1));
-  });
-
-  // The head bobs like a bird's, and darts to peck; the beak gapes to screech.
-  let headX = Math.sin(t * 4 + m.z) * 0.08;
-  if (pw) headX = -0.5 * pw;
-  if (peck) headX = -0.5 + 1.1 * ease3(clamp(bt / 0.12, 0, 1));
-  if (sw) headX = -0.3 * sw;
-  if (sp) headX = 0.4 * (1 - sp);
-  ap(p.head.rotation, 'x', headX);
-  p.head.rotation.y = (ctx.lookSm || 0) * 0.3 + Math.sin(t * 2.7 + m.z) * 0.18 * (pw || peck || sw ? 0 : 1);
-  ap(p.jaw.rotation, 'x', peck || sp || sw ? 0.45 : pw ? 0.25 : 0);
-  ap(p.body.rotation, 'x', -0.25 * gw + (gu ? 0.2 : 0) - 0.2 * sw + pw * 0.15);
-  p.body.rotation.z = Math.sin(m.step * 0.5) * 0.06 * walk;
-  ap(p.tail.rotation, 'y', Math.sin(t * 6 + m.x) * 0.3);
-
-  // The pin feathers crackle as it winds up.
-  if (pw || gw || sw) {
-    const pulse = 0.05 + Math.sin(bt * 30) * 0.03 + (pw + gw + sw) * 0.05;
-    m.model.mat.emissive.setRGB(pulse * 0.35, pulse * 0.6, pulse);
-  }
-  for (const { R } of monsterEvents(m, 'crackle', 20, g && sw)) {
-    try {
-      g.fx.emit(m.x + (R() - 0.5) * 1.2, m.y + 1.6 + R() * 0.6, m.z + (R() - 0.5) * 1.2, 0, 1, 0, R() < 0.5 ? SKY.boltHi : SKY.bolt, 0.07, 0.25, 0);
-    } catch { /* node tests stub fx */ }
-  }
-  const bob = hop * 0.18 * walk;
-  return { rootY: bob + gw * 0.08, rootX: 0 };
-}
-
-export function dead(m, dt, c) {
-  const { u, ease, side, bs, dissolve } = c;
-  const o = m.obj;
-  const p = m.model.parts;
-  // It tumbles over in a puff of down, wings flopped open, legs in the air.
-  const k = ease(clamp(u / 0.45, 0, 1));
-  const hop = Math.sin(clamp(u / 0.45, 0, 1) * Math.PI) * 0.4;
-  o.rotation.set(0, m.yaw, side * Math.PI * 0.9 * k);
-  o.position.set(m.x, m.y + k * 0.8 * bs + hop, m.z);
-  const twitch = Math.exp(-Math.max(0, u - 0.45) * 3) * Math.sin(u * 30) * 0.2;
-  p.legs.forEach((L, i) => {
-    L.g.rotation.x = (L.fore ? -0.8 : 0.8) * k + twitch * (i % 2 ? 1 : -1);
-  });
-  p.wings.forEach((W) => {
-    W.g.rotation.z = W.side * 0.9 * k;
-  });
-  p.head.rotation.x = 0.4 * k;
-  p.jaw.rotation.x = 0.3 * k;
-  p.body.rotation.x = 0;
-  const k2 = dissolve(0.9, 0.5, FX.death, 4);
-  o.scale.setScalar(bs * (1 - k2 * k2));
-  void dt;
 }

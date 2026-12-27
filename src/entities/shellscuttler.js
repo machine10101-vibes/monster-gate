@@ -3,7 +3,8 @@ import { toonMaterial } from '../engine/materials.js';
 import { BELL } from '../data/bellwarden.js';
 import { SCUTTLER, SCUTTLER_SHELLS, homeForm, scuttlerForm } from './shellscuttlerForm.js';
 import { hangForm } from './formRig.js';
-import { giveFeet, poseFoot } from './footfall.js';
+import { giveFeet } from './footfall.js';
+import { crabLegs, ends, fold, plant, stoodAt } from './crabLegs.js';
 import { blowTime, strokeOf, worldBlow } from './blow.js';
 import { carriage, clamp, ease, glance, lerp, poseAt, ramp, soon, spring, under } from './beastMoves.js';
 import { looseChain, swingChain } from './looseChain.js';
@@ -24,10 +25,8 @@ import { DUR, FX } from './shellscuttlerAI.js';
 const U = 0.05;
 /** How much bigger than its model it is drawn. */
 export const SHELLSCUTTLER_SCALE = 1.25;
-const { sin, cos, max, min, PI, atan2, abs, floor, exp } = Math;
+const { sin, cos, max, min, PI, abs, floor, exp } = Math;
 const _v = new THREE.Vector3();
-const _m = new THREE.Matrix4();
-const _q = new THREE.Quaternion();
 const NEVER = { test: () => false };
 const AT_IT = /wind|pinch|spit|attack|recover/;
 
@@ -57,17 +56,7 @@ export function buildShellscuttler(kind = SCUTTLER_SHELLS[0]) {
     arm.rotation.order = hand.rotation.order = 'YXZ';
     return { arm, hand, finger, side: i ? -1 : 1 };
   });
-  const legs = S.legs.flatMap((l, i) => [1, -1].map((side) => {
-    const s = side > 0 ? 'L' : 'R';
-    // The hip turns to face the foot, the leg bends in the one plane beyond it, and the nail stands out along that.
-    const coxa = joint(chest, from(l.hip, S.chest).map((v, k) => (k ? v : v * side)));
-    coxa.rotation.y = side * l.out;
-    const hip = joint(coxa, [0, 0, 0], `thigh${s}${i}`);
-    const knee = joint(hip, [0, -l.upper, 0], `shin${s}${i}`);
-    const foot = joint(knee, [0, -l.lower, 0]);
-    const toe = joint(foot, [0, 0, 0], 'nail');
-    return { coxa, hip, knee, foot, toe, set: l, side, rest: [side * (l.hip[0] + sin(l.out) * l.stand), l.hip[2] + cos(l.out) * l.stand] };
-  }));
+  const legs = crabLegs(joint, chest, S);
   const model = {
     root, body, mat, tris: scuttlerForm().tris,
     parts: {
@@ -95,22 +84,6 @@ export function buildShellscuttler(kind = SCUTTLER_SHELLS[0]) {
   return model;
 }
 
-/** The furthest points of a piece, looked at from all round, in metres of the joint it hangs from: what it can lie on. */
-function ends(geos) {
-  const best = Array.from({ length: 42 }, (_, i) => {
-    const y = 1 - ((i + 0.5) / 42) * 2;
-    const r = Math.sqrt(1 - y * y);
-    return { d: [cos(i * 2.39996) * r, y, sin(i * 2.39996) * r], far: -1e9, at: null };
-  });
-  for (const g of geos) {
-    const p = g?.getAttribute('position');
-    for (let i = 0; i < (p?.count || 0); i++) for (const b of best) {
-      const far = p.getX(i) * b.d[0] + p.getY(i) * b.d[1] + p.getZ(i) * b.d[2];
-      if (far > b.far) Object.assign(b, { far, at: i, g: p });
-    }
-  }
-  return [...new Set(best.map((b) => b.at))].map((i) => [best[0].g.getX(i), best[0].g.getY(i), best[0].g.getZ(i)]);
-}
 const lies = {};
 /** Moves it into another of the three. */
 export function wearShell(model, kind) {
@@ -137,39 +110,8 @@ export function shellOf(m) {
   return SCUTTLER_SHELLS[n ? Number(n[1]) % 3 : floor(monsterDice(m, 'shell', 0)() * 3)];
 }
 
-/** The turning of all that `g` hangs from, up to the root. */
-function turned(g, out) {
-  out.identity();
-  for (let j = g; j.parent; j = j.parent) out.premultiply(j.quaternion);
-  return out;
-}
-/** Puts a nail (x, y, z) metres from where it rests: the hip turned to face it, and the nail upright. */
-function plant(model, i, x = 0, y = 0, z = 0, to = null) {
-  const L = model.walk.legs[i];
-  const hip = model.parts.hips[i];
-  _m.identity();
-  for (let j = hip.parent; j && j !== model.root; j = j.parent) {
-    j.updateMatrix();
-    _m.premultiply(j.matrix);
-  }
-  const [fx, fz] = to || [L.rest.x + x, L.rest.z + z];
-  _v.set(fx, L.rest.y + y, fz).applyMatrix4(_m.invert()).sub(hip.position);
-  hip.rotation.y = atan2(_v.x, _v.z);
-  poseFoot(model, i, x, y, z);
-  L.foot.quaternion.copy(turned(L.knee, _q).invert());
-  model.parts.toes[i].rotation.set(0, hip.rotation.y, 0);
-}
-/** A leg folded up against the shell, `k` 0 to 1 of the way there from how it is. */
-function fold(model, i, k) {
-  const L = model.walk.legs[i];
-  const hip = model.parts.hips[i];
-  const side = i & 1 ? -1 : 1;
-  hip.rotation.y = lerp(hip.rotation.y, side * [0.5, 0.95, 1.5][i >> 1], k);
-  const r = (g, x) => g.rotation.set(lerp(g.rotation.x, x, k), lerp(g.rotation.y, 0, k), lerp(g.rotation.z, 0, k));
-  r(L.hip, -1.75);
-  r(L.knee, 2.95);
-  r(L.foot, 0.5);
-}
+/** Its legs drawn up against its shell. */
+const DRAWN = [[0.5, 0.95, 1.5], [-1.75, 2.95, 0.5]];
 
 /* ------------------------------------------------------------ its blows ------------------------------------------------------------ */
 
@@ -388,18 +330,11 @@ export function poseScuttler(m, dt, { t, hk = 0, look = 0 }) {
   });
 
   /* Its legs. */
-  const o = m.obj;
-  const k = o ? o.scale.y || 1 : 1;
-  const face = o ? o.rotation.y + B.spun : 0;
+  const face = (m.obj?.rotation.y || 0) + B.spun;
   W.legs.forEach((L, i) => {
-    let to = null;
-    if (L.set && o) {
-      const [dx, dz] = [(L.x - o.position.x) / k, (L.z - o.position.z) / k];
-      to = [dx * cos(face) - dz * sin(face), dx * sin(face) + dz * cos(face)];
-    }
     L.held = tucked;
-    plant(m.model, i, 0, 0, 0, to);
-    if (tucked > 0.001) fold(m.model, i, tucked);
+    plant(m.model, i, 0, 0, 0, stoodAt(m, L, face));
+    if (tucked > 0.001) fold(m.model, i, tucked, ...DRAWN);
   });
 
   /* The light it lives by, and what trails from its shell. */

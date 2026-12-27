@@ -1,7 +1,7 @@
 import { clamp } from '../engine/voxel.js';
 import { VEL, VELTHRA_COOLDOWN, VELTHRA_RAGE, VELTHRA_SKILLS, VELTHRA_STATES, pickVelthraSkill, velthraLeapTo, velthraSkillHits } from '../data/velthra.js';
 import { VELTHRA_DEN, inVelthraDen } from '../data/velthraDen.js';
-import { TAU, angDiff, ease3, stateClock } from './beastMove.js';
+import { TAU, angDiff } from './beastMove.js';
 import { monsterDice, monsterEvents } from './monsterDice.js';
 import { crater, gust, later, rupture, scatter, shock, upheaval } from './impactFx.js';
 import { soilOf } from './strikeFx.js';
@@ -16,7 +16,7 @@ import { soilOf } from './strikeFx.js';
  * times instead of three, and every bloom on her can open at once and ring her with thorns (bloom).
  *
  * Solo, `velthraThink` runs her and hurts the hunter. On World 1 the server runs her and hurts every hunter in the
- * area; the client only shows the windups and the strikes (`velthraState`).
+ * area; the client only shows the windups and the strikes (`velthraState`). How she looks and moves is in src/entities/velthra.js.
  */
 const ROSE = 0xff3a5a;
 const POLLEN = [VEL.pollen, VEL.sapHi, 0xfff6c0, VEL.leafHi];
@@ -45,7 +45,7 @@ export const busy = (m) => VELTHRA_STATES.has(m.state);
 export const holdsWarn = (m) => VELTHRA_STATES.has(m.state) && m.state.endsWith('wind');
 
 const rand = ([a, b]) => a + Math.random() * (b - a);
-const raging = (m) => m.enraged || m.hp < m.maxHp / 2;
+export const raging = (m) => m.enraged || m.hp < m.maxHp / 2;
 
 /** The ground she keeps to: the hollow's ring in the den, or a ring round her post anywhere else. */
 function ringOf(m) {
@@ -64,7 +64,7 @@ function lungeTo(m, reach, ring) {
   return { x: m.x, z: m.z };
 }
 
-function clearLeap(m) {
+export function clearLeap(m) {
   if (m.leapSlot) {
     try {
       m.game.fx.cancelTelegraph(m.leapSlot);
@@ -91,7 +91,7 @@ function telegraph(m, skill, dur) {
 }
 
 /** One cut of the flurry: a blur of blackthorn across the band ahead of her, from the left or the right. */
-function cut(m, k) {
+export function cut(m, k) {
   const g = m.game;
   const s = VELTHRA_SKILLS.flurry;
   const side = k % 2 ? -1 : 1;
@@ -192,7 +192,7 @@ function strikeFx(m, skill) {
 }
 
 /** The leap's landing: a ring of torn earth and petals where she comes down. */
-function landFx(m) {
+export function landFx(m) {
   const g = m.game;
   try {
     const at = m.leapTo || { x: m.x, z: m.z };
@@ -361,302 +361,43 @@ export function velthraThink(m, dt, { g, P, dist, sees, toP }) {
 
 export const think = velthraThink;
 
-// ------------------------------------------------------------------------------------------------ poses
-
-const approach = (o, key, v, k) => {
-  o[key] += (v - o[key]) * k;
-};
-
-export function animate(m, dt, ctx) {
-  const p = m.model.parts;
-  const st = m.state;
-  const t = ctx.t || 0;
-  const bt = stateClock(m, dt);
+/** What drifts about her as she goes: `skill` and `s`, the blow she is striking and the seconds from its landing (less than 0 as she winds up for `wind`). */
+export function drifts(m, skill, s, wind, rage) {
   const g = m.game;
-  const wind = VELTHRA_STATES.has(st) && st.endsWith('wind') ? st.slice(0, -4) : null;
-  const hit = !wind && VELTHRA_SKILLS[st] ? st : null;
-  const enraged = raging(m);
-  const rage = enraged ? VELTHRA_RAGE : 1;
-  const wk = wind ? clamp(bt / (VELTHRA_SKILLS[wind].wind / rage), 0, 1) : 0;
-  const sk = hit ? clamp(bt / VELTHRA_SKILLS[hit].strike, 0, 1) : 0;
-  const we = ease3(wk);
-  const scale = m.baseScale || 1;
-  const spd = (ctx.spd || 0) / scale;
-  const walk = hit || wind ? 0 : clamp(spd / 0.5, 0, 1);
-  m.step = (m.step || 0) + dt * (1.4 + clamp(spd, 0, 3) * 3.6);
-  const k = Math.min(1, dt * 8);
-  const kf = Math.min(1, dt * 24);
-  if (!wind && !hit && m.leapSlot) clearLeap(m);
-
-  // A mantis that has seen its prey: she sways side to side, slow, never quite still.
-  const sway = Math.sin(t * 1.3) * 0.07;
-  let chestX = Math.sin(t * 0.9) * 0.03;
-  let chestY = sway * 0.6 + (ctx.lookSm || 0) * 0.25;
-  let chestZ = -sway * 0.5;
-  let headX = Math.sin(t * 1.1 + 1) * 0.05;
-  let headY = (ctx.lookSm || 0) * 0.3 - sway * 0.8;
-  let headZ = sway * 1.2;
-  let rootY = Math.abs(Math.sin(m.step)) * 0.04 * walk + Math.sin(t * 1.3) * 0.02;
-  let rootX = 0;
-  let crouch = 0;
-  let wing = 0; // 0 folded .. 1 flared
-  let crown = enraged ? 1.22 : 1;
-  // Arms: [coxa, femur, scythe] about x for each side, and a spread about z.
-  const arm = [[0.05, 0, 0], [0.05, 0, 0]];
-  const spread = [0, 0];
-  let fast = k;
-
-  if (wind === 'flurry') {
-    chestX = -0.18 * we;
-    for (const a of arm) a.splice(0, 3, -0.6 * we, -0.3 * we, -1.3 * we);
-    crouch = 0.3 * we;
-  } else if (hit === 'flurry') {
-    // Both scythes chop in turn, three times (five enraged).
-    const n = enraged ? 5 : 3;
-    const ph = sk * n;
-    chestX = 0.12;
-    arm.forEach((a, i) => {
-      const s = Math.max(0, Math.sin((ph + i * 0.5) * Math.PI));
-      a.splice(0, 3, -0.6 + 1.1 * s, -0.3 + 0.2 * s, -1.4 + 1.0 * s);
-    });
-    chestY = Math.sin(ph * Math.PI) * 0.18;
-    fast = kf;
-    if (g && (m.cuts || 0) < n && ph >= m.cuts) {
-      try {
-        cut(m, m.cuts);
-      } catch { /* node tests stub fx */ }
-      m.cuts = (m.cuts || 0) + 1;
-    }
-  } else if (wind === 'impale') {
-    // She rears back, the right scythe cocked.
-    chestX = -0.4 * we;
-    headX = 0.25 * we;
-    arm[1].splice(0, 3, -1.0 * we, -0.6 * we, -1.6 * we);
-    arm[0].splice(0, 3, -0.2 * we, 0, -0.3 * we);
-    rootX = -0.04 * we;
-  } else if (hit === 'impale') {
-    const a = ease3(clamp(sk / 0.3, 0, 1));
-    const back = ease3(clamp((sk - 0.65) / 0.35, 0, 1));
-    chestX = -0.4 + 0.85 * a - 0.45 * back;
-    headX = 0.25 - 0.1 * a;
-    arm[1].splice(0, 3, -1.0 - 0.45 * a + 1.45 * back, -0.6 + 0.9 * a - 0.3 * back, -1.6 - 0.5 * a + 2.1 * back);
-    rootX = 0.08 * a * (1 - back);
-    fast = kf;
-  } else if (wind === 'thorns') {
-    // Both scythes raised high over her crown.
-    chestX = -0.3 * we;
-    for (const a of arm) a.splice(0, 3, -1.4 * we, -0.5 * we, -1.9 * we);
-    wing = 0.25 * we;
-  } else if (hit === 'thorns') {
-    // ...and plunged into the ground ahead.
-    const d = ease3(clamp(sk / 0.22, 0, 1));
-    const up = ease3(clamp((sk - 0.7) / 0.3, 0, 1));
-    chestX = -0.3 + 0.75 * d - 0.45 * up;
-    for (const a of arm) a.splice(0, 3, -1.4 + 1.75 * d - 0.35 * up, -0.5 + 0.6 * d - 0.1 * up, -1.9 + 1.2 * d + 0.7 * up);
-    rootY -= 0.25 * d * (1 - up);
-    fast = kf;
-  } else if (wind === 'pollen') {
-    // Head thrown back, her crown swelling.
-    chestX = -0.22 * we;
-    headX = -0.45 * we;
-    crown *= 1 + 0.3 * we;
-    wing = 0.35 * we;
-    for (const a of arm) a.splice(0, 3, -0.2 * we, 0, -0.2 * we);
-  } else if (hit === 'pollen') {
-    chestX = -0.22 + 0.45 * ease3(clamp(sk / 0.2, 0, 1));
-    headX = -0.45 + 0.75 * ease3(clamp(sk / 0.2, 0, 1));
-    crown *= 1.3 - 0.3 * sk;
-    wing = 0.35 * (1 - sk);
+  const winds = s < 0 ? clamp(1 + s / Math.max(0.1, wind), 0, 1) : 0;
+  try {
     // The storm pours out of her crown for the whole strike.
-    for (const { R } of monsterEvents(m, 'storm', 90, g)) {
-      try {
-        const s = VELTHRA_SKILLS.pollen;
-        const fx = Math.sin(m.yaw);
-        const fz = Math.cos(m.yaw);
+    if (skill === 'pollen' && s >= 0 && s < VELTHRA_SKILLS.pollen.strike) {
+      const K = VELTHRA_SKILLS.pollen;
+      const fx = Math.sin(m.yaw);
+      const fz = Math.cos(m.yaw);
+      for (const { R } of monsterEvents(m, 'storm', 90, g)) {
         for (let i = 0; i < 3; i++) {
-          const across = (R() - 0.5) * s.w * 0.55;
+          const across = (R() - 0.5) * K.w * 0.55;
           const v = 6 + R() * 6;
-          g.fx.emit(m.x + fx * 2, m.y + 6.6, m.z + fz * 2, fx * v + fz * across, -1.6 - R() * 1.5, fz * v - fx * across, POLLEN[(R() * 4) | 0], 0.12 + R() * 0.1, 0.9 + R() * 0.4, 0);
+          g.fx.emit(m.x + fx * 4, m.y + 6.6, m.z + fz * 4, fx * v + fz * across, -1.6 - R() * 1.5, fz * v - fx * across, POLLEN[(R() * 4) | 0], 0.12 + R() * 0.1, 0.9 + R() * 0.4, 0);
         }
-      } catch { /* node tests stub fx */ }
+      }
     }
-  } else if (wind === 'leap') {
-    // A crouch, wings flaring wider and wider.
-    crouch = 0.6 * we;
-    wing = we;
-    chestX = 0.15 * we;
-    for (const a of arm) a.splice(0, 3, -0.3 * we, 0, -0.6 * we);
-    rootY -= 0.4 * we;
-    for (const { R } of monsterEvents(m, 'leapdrift', 30, g)) {
-      if (R() >= we) continue;
-      try {
-        g.fx.emit(m.x + (R() - 0.5) * 8, m.y + 4 + R() * 3, m.z + (R() - 0.5) * 8, 0, -1, 0, POLLEN[(R() * 4) | 0], 0.1, 0.6, 0);
-      } catch { /* node tests stub fx */ }
+    if (skill === 'leap' && s < 0) {
+      for (const { R } of monsterEvents(m, 'leapdrift', 30, g)) {
+        if (R() < winds) g.fx.emit(m.x + (R() - 0.5) * 8, m.y + 4 + R() * 3, m.z + (R() - 0.5) * 8, 0, -1, 0, POLLEN[(R() * 4) | 0], 0.1, 0.6, 0);
+      }
     }
-  } else if (hit === 'leap') {
-    // Up on one wing-beat, scythes spread, and down again.
-    const air = Math.sin(clamp(sk / 0.7, 0, 1) * Math.PI);
-    rootY += air * 1.9 - (sk > 0.7 ? 0.3 * (1 - (sk - 0.7) / 0.3) : 0);
-    wing = 1 - clamp((sk - 0.55) / 0.3, 0, 1) * 0.8;
-    chestX = -0.2 * air + (sk > 0.7 ? 0.25 : 0);
-    for (const a of arm) a.splice(0, 3, -1.0 * air + (sk > 0.7 ? 0.3 : 0), -0.4 * air, -1.5 * air - (sk > 0.7 ? 0.6 : 0));
-    crouch = sk > 0.7 ? 0.5 * (1 - (sk - 0.7) / 0.3) : 0;
-    fast = kf;
-    if (!m.landed && sk >= 0.7) {
-      m.landed = true;
-      clearLeap(m);
-      if (g) landFx(m);
-    }
-  } else if (wind === 'bloom') {
-    // Arms flung wide, wings open, every flower swelling.
-    chestX = -0.32 * we;
-    headX = -0.3 * we;
-    for (const a of arm) a.splice(0, 3, -0.8 * we, -0.2 * we, -1.2 * we);
-    spread[0] = 0.7 * we;
-    spread[1] = 0.7 * we;
-    wing = we;
-    crown *= 1 + 0.4 * we;
-    for (const { R } of monsterEvents(m, 'petalring', 40, g)) {
-      try {
+    // Petals come in to her from all round as she shuts herself up.
+    if (skill === 'bloom' && s < 0) {
+      for (const { R } of monsterEvents(m, 'petalring', 40, g)) {
         const a = R() * TAU;
         g.fx.emit(m.x + Math.cos(a) * 9, m.y + 0.3, m.z + Math.sin(a) * 9, -Math.cos(a) * 3, 1.5, -Math.sin(a) * 3, PETALS[(R() * 4) | 0], 0.12, 0.7, 0);
-      } catch { /* node tests stub fx */ }
+      }
     }
-  } else if (hit === 'bloom') {
-    const d = ease3(clamp(sk / 0.25, 0, 1));
-    chestX = -0.32 + 0.5 * d;
-    headX = -0.3 + 0.4 * d;
-    for (const a of arm) a.splice(0, 3, -0.8 + 0.9 * d, -0.2, -1.2 + 0.8 * d);
-    spread[0] = 0.7 * (1 - d);
-    spread[1] = 0.7 * (1 - d);
-    wing = 1 - d;
-    crown *= 1.4 - 0.4 * sk;
-    rootY -= 0.2 * d;
-    fast = kf;
-  } else if (st === 'recover') {
-    chestX = 0.06;
-    for (const a of arm) a.splice(0, 3, 0.1, 0, 0.1);
-  }
-
-  // The prothorax and the head: the sway, the strikes, a head that never stops tracking.
-  approach(p.chest.rotation, 'x', chestX, fast);
-  approach(p.chest.rotation, 'y', chestY, fast);
-  approach(p.chest.rotation, 'z', chestZ, k);
-  approach(p.head.rotation, 'x', headX, fast);
-  approach(p.head.rotation, 'y', headY, k);
-  approach(p.head.rotation, 'z', headZ, k);
-  // The forelimbs.
-  p.arms.forEach((A, i) => {
-    approach(A.a.rotation, 'x', arm[i][0], fast);
-    approach(A.b.rotation, 'x', arm[i][1], fast);
-    approach(A.c.rotation, 'x', arm[i][2], fast);
-    approach(A.a.rotation, 'z', A.side * spread[i], fast);
-  });
-  // The abdomen sways behind her; its tip drags its roots.
-  p.tail.forEach((sg, i) => {
-    approach(sg.rotation, 'y', Math.sin(t * 1.3 - i * 0.7) * 0.06 * (1 + i * 0.5), k);
-    approach(sg.rotation, 'x', Math.sin(t * 0.8 - i * 0.6) * 0.025 + (hit === 'leap' ? 0.12 : 0), k);
-  });
-  // The wings lift and spread to flare, and buzz in the air.
-  const buzz = hit === 'leap' ? Math.sin(t * 60) * 0.12 : wind === 'leap' ? Math.sin(t * 30) * 0.06 * wing : 0;
-  p.wings.forEach((W) => {
-    approach(W.g.rotation, 'z', W.side * (0.9 * wing + buzz), fast);
-    approach(W.g.rotation, 'y', -W.side * 0.85 * wing, fast);
-    approach(W.g.rotation, 'x', -0.35 * wing, fast);
-  });
-  // Four walking legs, diagonal pairs together; they bend when she crouches.
-  p.legs.forEach((L) => {
-    const pair = (L.row + (L.side > 0 ? 0 : 1)) % 2 === 0;
-    const ph = m.step + (pair ? 0 : Math.PI);
-    const lift = Math.max(0, Math.cos(ph));
-    approach(L.u.rotation, 'x', -Math.sin(ph) * 0.28 * walk, k);
-    approach(L.u.rotation, 'z', L.side * (lift * 0.2 * walk - crouch * 0.25), k);
-    approach(L.l.rotation, 'z', L.side * crouch * 0.3, k);
-  });
-  p.body.rotation.z = Math.sin(m.step) * 0.02 * walk + sway * 0.25;
-
-  // The crown: it swells in her attacks, and when she rages every flower bursts into blood-red bloom.
-  const cs = p.crown.scale.x + (crown - p.crown.scale.x) * k;
-  p.crown.scale.setScalar(cs);
-  const cm = p.crownMat;
-  const em = m.model.mat.emissive;
-  if (enraged) {
-    const pulse = 0.18 + Math.sin(t * 5) * 0.08;
-    cm.color.setRGB(1, 0.42, 0.42);
-    cm.emissive.setRGB(Math.max(em.r, pulse), em.g * 0.5, em.b * 0.5);
-  } else {
-    cm.color.setRGB(1, 1, 1);
-    cm.emissive.copy(em);
-  }
-  p.wingMat.emissive.copy(em);
-  if (wind) {
-    const pulse = 0.05 + Math.sin(bt * 24) * 0.025 + wk * 0.06;
-    m.model.mat.emissive.setRGB(pulse, pulse * 0.25, pulse * 0.12);
-  }
-  // Pollen drifts round her always; petals fall from her when she rages.
-  for (const { R } of monsterEvents(m, 'pollen', 10, !!g)) {
-    if (!enraged && R() >= 0.4) continue;
-    try {
+    // Pollen drifts round her always; petals fall from her when she rages.
+    for (const { R } of monsterEvents(m, 'pollen', 10, !!g)) {
+      if (!rage && R() >= 0.4) continue;
       const a = R() * TAU;
       const r = 1 + R() * 3;
-      const petal = enraged && R() < 0.6;
+      const petal = rage && R() < 0.6;
       g.fx.emit(m.x + Math.cos(a) * r, m.y + 6 + R() * 3, m.z + Math.sin(a) * r, (R() - 0.5) * 0.6, petal ? -0.8 : 0.2, (R() - 0.5) * 0.6, petal ? BLOOD[(R() * 4) | 0] : POLLEN[(R() * 4) | 0], petal ? 0.13 : 0.08, 1.6, petal ? 0.4 : -0.05);
-    } catch { /* node tests stub fx */ }
-  }
-  return { rootY, rootX };
-}
-
-export function dead(m, dt, c) {
-  const { u, ease, side, bs, dissolve } = c;
-  const o = m.obj;
-  const p = m.model.parts;
-  const root = m.model.root;
-  clearLeap(m);
-  // She folds: the legs buckle out, the prothorax topples forward, the scythes curl in like a dead mantis's,
-  // the wings droop, and her crown sheds its petals.
-  const k1 = ease(clamp(u / 1.2, 0, 1));
-  const k2 = ease(clamp((u - 0.9) / 1.2, 0, 1));
-  const tremor = Math.sin(u * 30) * 0.015 * (1 - k2) * Math.min(1, u * 3);
-  o.position.set(m.x, m.y, m.z);
-  o.rotation.set(0, m.yaw, side * 0.22 * k2 + tremor);
-  root.position.y = -0.9 * k1;
-  root.rotation.x = 0.08 * k2;
-  p.legs.forEach((L) => {
-    L.u.rotation.x *= Math.max(0, 1 - dt * 5);
-    L.u.rotation.z = L.side * -0.6 * k1;
-    L.l.rotation.z = L.side * 0.5 * k1;
-  });
-  p.chest.rotation.x = 0.85 * k2 - 0.25 * (1 - k1) * Math.sin(u * 4);
-  p.chest.rotation.y *= Math.max(0, 1 - dt * 4);
-  p.head.rotation.x = 0.4 * k2;
-  p.head.rotation.z = -side * 0.4 * k2;
-  p.arms.forEach((A) => {
-    A.a.rotation.x = 0.35 * k1;
-    A.b.rotation.x = 0.5 * k1;
-    A.c.rotation.x = 0.4 * k1;
-    A.a.rotation.z = 0;
-  });
-  p.wings.forEach((W) => {
-    W.g.rotation.z = -W.side * 0.35 * k2;
-    W.g.rotation.y = -W.side * 0.2 * k2;
-    W.g.rotation.x = 0;
-  });
-  p.tail.forEach((sg, i) => {
-    sg.rotation.x = 0.1 * k1 * (i + 1);
-    sg.rotation.y = side * 0.1 * k2;
-  });
-  p.crown.scale.setScalar(1 - 0.3 * k2);
-  const fl = c.fl || {};
-  if (!fl.land && u > 1.6) {
-    fl.land = true;
-    try {
-      const g = m.game;
-      shock(g, m.x, m.y, m.z, 0x6a4a2a, 7);
-      scatter(g, m.x, m.y + 3, m.z, [...PETALS, VEL.leaf, VEL.sap], 50, 5, 0.16, 1.6, 2, 3);
-      g.shake(0.6);
-      g.punch?.(0.4);
-    } catch { /* node tests stub fx */ }
-  }
-  const k3 = dissolve(2.6, 1.0, FX.death, 8);
-  o.scale.setScalar(bs * (1 - k3 * k3));
+    }
+  } catch { /* node tests stub fx */ }
 }

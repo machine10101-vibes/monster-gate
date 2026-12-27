@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { buildGrimthresh, buildStrawling, buildCrow, buildBale, GRIMTHRESH_SCALE, STRAWLING_SCALE } from '../src/entities/grimthreshModel.js';
+import { buildGrimthresh, GRIMTHRESH_SCALE } from '../src/entities/grimthresh.js';
+import { buildBale } from '../src/entities/grimthreshForm.js';
+import { buildStrawling, STRAWLING_SCALE } from '../src/entities/strawling.js';
 import { planGrimthreshDen } from '../src/world/grimthreshDen.js';
 import { sheafDeck, sheafGround, sheafLoftDist } from '../src/world/sheafFloor.js';
 import { buildLining, buildLoftFrame, buildOutriggers, sheafWallLines, sheafYard } from '../src/world/sheafWalls.js';
@@ -60,47 +62,25 @@ test('Grimthresh: every part his brain moves is there, and every pose is finite'
   const states = [['idle', 0.5], ['chase', 0.6], ['chase', 0.6, 0.3]];
   for (const k of skills) states.push([`${k}wind`, GRIMTHRESH_SKILLS[k].wind], [k, GRIMTHRESH_SKILLS[k].strike], ['recover', 0.3]);
   states.push(['stagger', 0.4], ['dead', 0.6]);
+  // (His joints and his cost: tests/den-monsters.test.js; how he moves: tests/grimthresh-model.test.js.)
   const { parts } = poseAll('grimthresh', buildGrimthresh, GRIMTHRESH_SCALE, states);
-  assert.equal(parts.wheel.length, 4, 'four crows wheel round him');
-  for (const k of ['body', 'chest', 'fire', 'bale', 'head', 'hat', 'scythe', 'flail']) assert.ok(parts[k]?.isObject3D, `parts.${k}`);
-  assert.equal(parts.coat.length, 3, 'three coat tails');
-  assert.equal(parts.arms.length, 2);
-  assert.equal(parts.legs.length, 2);
-  for (const a of parts.arms) assert.ok(a.a.isObject3D && a.b.isObject3D && Math.abs(a.side) === 1, 'an arm has two joints and a side');
-  for (const l of parts.legs) assert.ok(l.u.isObject3D && l.l.isObject3D && Math.abs(l.side) === 1, 'a leg has two joints and a side');
-  assert.ok(parts.perched.length >= 2, 'crows ride on him');
+  for (const k of ['body', 'fire', 'bale', 'head', 'hat', 'scythe', 'flail', 'armL', 'armR', 'legL', 'legR']) assert.ok(parts[k]?.isObject3D, `parts.${k}`);
   assert.equal(GRIMTHRESH_SCALE, 1.8);
 });
 
 test('Strawling: every part its brain moves is there, and every pose is finite', () => {
+  // (Its joints and its cost: tests/den-monsters.test.js; how it moves: tests/strawling-model.test.js.)
   const { parts } = poseAll('strawling', buildStrawling, STRAWLING_SCALE, [['idle', 0.5], ['chase', 0.6], ['slashwind', 0.4], ['slash', 0.2], ['throwwind', 0.5], ['throw', 0.2], ['recover', 0.3], ['stagger', 0.3], ['dead', 0.5]]);
   assert.ok(parts.body.isObject3D && parts.head.isObject3D);
-  assert.equal(parts.arms.length, 2);
-  assert.equal(parts.legs.length, 2);
-  for (const p of [...parts.arms, ...parts.legs]) assert.ok(p.g.isObject3D && Math.abs(p.side) === 1);
-  // The sharper head is carried by the head joint, so it nods and turns with it.
-  let onHead = 0;
-  parts.head.traverse((o) => { if (o.isMesh) onHead++; });
-  assert.ok(onHead >= 1, 'the head has its own mesh');
+  for (const k of ['armL', 'armR', 'elbowL', 'elbowR', 'legL', 'legR', 'kneeL', 'kneeR', 'jaw', 'hat', 'hand', 'shield', 'stake', 'crow']) assert.ok(parts[k]?.isObject3D, `parts.${k}`);
   assert.equal(STRAWLING_SCALE, 0.95);
 });
 
-test('the models stay inside their drawing budgets', () => {
-  // Before the art pass: Grimthresh 147,480 triangles in 45 meshes, a Strawling 6,584 in 7, the thrown bale 2,944,
-  // a perched crow 424 and a flying one 1,196. After round 1: 158,160 in 49, 8,798 in 7, 3,532, 424 and 1,196.
-  // Round 2 (the hat pushed back, the face turned up, the wreath, ribbons and tithe cloth; the Strawling's hat and
-  // eyes; the crows recoloured only) measures 159,842 in 49, 8,856 in 7, 3,532, 424 and 1,196: a little room on each.
-  const boss = count(buildGrimthresh().root);
-  assert.ok(boss.tris <= 165000, `Grimthresh draws ${boss.tris} triangles`);
-  assert.ok(boss.meshes <= 52, `Grimthresh is ${boss.meshes} meshes`);
-  const straw = count(buildStrawling().root);
-  assert.ok(straw.tris <= STRAWLING_BUDGET, `a Strawling draws ${straw.tris} triangles`);
-  assert.ok(straw.meshes <= 8, `a Strawling is ${straw.meshes} meshes`);
-  assert.ok(count(buildBale()).tris <= 3700, 'the thrown bale');
-  assert.ok(count(buildCrow(false).root).tris <= 450, 'a perched crow');
-  assert.ok(count(buildCrow(true).root).tris <= 1260, 'a flying crow');
+test('the bale he throws costs next to nothing to draw', () => {
+  // (Grimthresh and the Strawling were carved anew: tests/den-monsters.test.js has what each may cost.)
+  const { tris, meshes } = count(buildBale());
+  assert.ok(tris > 1000 && tris <= 9000 && meshes <= 2, `the thrown bale: ${tris} triangles in ${meshes}`);
 });
-const STRAWLING_BUDGET = 9200;
 
 test('the models are the same every time they are built', () => {
   const sig = (root) => {

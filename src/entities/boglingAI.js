@@ -1,6 +1,6 @@
 import { clamp } from '../engine/voxel.js';
 import { QUAG } from '../data/quagmaw.js';
-import { TAU, turn, strike, angDiff, stateClock, ease3, packmates } from './beastMove.js';
+import { TAU, turn, strike, angDiff, packmates } from './beastMove.js';
 import { scatter, shock } from './impactFx.js';
 
 /**
@@ -11,7 +11,7 @@ import { scatter, shock } from './impactFx.js';
  * while they wind up.
  *
  * Solo, `think` runs them. On World 1 the server does, with its generic windup / attack states, which
- * serverAnim.js maps onto `bitewind` and `bite`.
+ * serverAnim.js maps onto `bitewind` and `bite`. How it looks and moves is in src/entities/bogling.js.
  */
 const COL = [QUAG.toothHi, QUAG.muckHi, QUAG.wisp];
 const MUD = [QUAG.peat, QUAG.peatMid, QUAG.muckHi, QUAG.moss];
@@ -177,101 +177,4 @@ export function think(m, dt, c) {
   }
   go('chase');
   return [0, 0];
-}
-
-export function animate(m, dt, ctx) {
-  const p = m.model.parts;
-  const st = m.state;
-  const bt = stateClock(m, dt);
-  const t = ctx.t || 0;
-  const spd = (ctx.spd || 0) / (m.baseScale || 1);
-  const bite = st === 'bite';
-  const bw = st === 'bitewind' ? ease3(clamp(bt / DUR.bitewind, 0, 1)) : 0;
-  const lw = st === 'slamwind' ? ease3(clamp(bt / DUR.slamwind, 0, 1)) : 0;
-  const sw = st === 'spitwind' ? ease3(clamp(bt / DUR.spitwind, 0, 1)) : 0;
-  const slam = st === 'slam' ? clamp(bt / DUR.slam, 0, 1) : -1;
-  const spitK = st === 'spit' ? clamp(bt / DUR.spit, 0, 1) : 0;
-  const walk = bite ? 1.2 : clamp(spd / 1.1, 0, 1);
-  m.step = (m.step || 0) + dt * (bite ? 22 : 2.5 + clamp(spd, 0, 5) * 4.4);
-  const k = Math.min(1, dt * 16);
-  const ap = (o, key, v) => {
-    o[key] += (v - o[key]) * k;
-  };
-
-  // Four stubby legs in a newt's sprawling walk: diagonal pairs, the body swinging side to side.
-  p.legs.forEach((L) => {
-    const pair = (L.row + (L.side > 0 ? 0 : 1)) % 2 === 0;
-    const ph = m.step + (pair ? 0 : Math.PI);
-    const lift = Math.max(0, Math.cos(ph));
-    ap(L.u.rotation, 'y', L.side * Math.sin(ph) * 0.5 * walk);
-    ap(L.u.rotation, 'z', L.side * (lift * 0.3 * walk - lw * 0.35));
-    ap(L.l.rotation, 'z', L.side * (-lift * 0.2 * walk + lw * 0.3));
-  });
-  ap(p.body.rotation, 'y', Math.sin(m.step) * 0.18 * Math.min(1, walk));
-  ap(p.tail.rotation, 'y', -Math.sin(m.step) * 0.35 * Math.min(1, walk) + Math.sin(t * 2 + m.x) * 0.15);
-
-  // The head: it darts and snaps; for the spit it rears and jerks forward; for the slam the whole body rears up.
-  let headX = Math.sin(t * 2.6 + m.x) * 0.05;
-  let jaw = Math.max(0, Math.sin(t * 1.3 + m.z)) ** 8 * 0.3;
-  if (bw) {
-    headX = -0.35 * bw;
-    jaw = 0.6 * bw;
-  }
-  if (bite) {
-    const s = ease3(clamp(bt / 0.1, 0, 1));
-    headX = -0.35 + 0.7 * s;
-    jaw = 0.6 * (1 - s);
-  }
-  if (sw) {
-    headX = -0.4 * sw;
-    jaw = 0.25 * sw;
-  }
-  if (spitK) {
-    headX = -0.4 + 0.6 * ease3(clamp(spitK / 0.3, 0, 1));
-    jaw = 0.7 * (1 - spitK);
-  }
-  ap(p.head.rotation, 'x', headX);
-  ap(p.jaw.rotation, 'x', jaw);
-  p.head.rotation.y = (ctx.lookSm || 0) * 0.3 + Math.sin(t * 2.1 + m.z) * 0.1 * (bw || bite || sw || lw ? 0 : 1);
-  let bodyX = -0.25 * sw + bw * 0.08 - 0.5 * lw;
-  let rootY = Math.abs(Math.sin(m.step)) * 0.03 * Math.min(1, walk) + sw * 0.06 + lw * 0.35;
-  if (slam >= 0) {
-    // Up on its hind legs, then flat down on its belly.
-    const down = ease3(clamp(slam / 0.25, 0, 1));
-    bodyX = -0.5 + 0.6 * down - 0.1 * clamp((slam - 0.6) / 0.4, 0, 1);
-    rootY = 0.35 * (1 - down) - 0.08 * down * (1 - slam);
-  }
-  ap(p.body.rotation, 'x', bodyX);
-  // The lures sway and bob over its head, and glow hot as it winds up.
-  ap(p.lure.rotation, 'x', Math.sin(t * 1.9 + m.x) * 0.15 - headX * 0.4);
-  ap(p.lure.rotation, 'z', Math.sin(t * 1.3 + m.z) * 0.1);
-  if (bw || sw || lw) {
-    const pulse = 0.05 + Math.sin(bt * 26) * 0.025 + (bw + sw + lw) * 0.05;
-    m.model.mat.emissive.setRGB(pulse * 0.2, pulse * 0.4, pulse * 0.08);
-  }
-  return { rootY, rootX: 0 };
-}
-
-export function dead(m, dt, c) {
-  const { u, ease, side, bs, dissolve } = c;
-  const o = m.obj;
-  const p = m.model.parts;
-  // It rolls onto its back, legs paddling, and its lures go out.
-  const k = ease(clamp(u / 0.45, 0, 1));
-  const hop = Math.sin(clamp(u / 0.45, 0, 1) * Math.PI) * 0.35;
-  o.rotation.set(0, m.yaw, side * Math.PI * 0.95 * k);
-  o.position.set(m.x, m.y + k * 0.55 * bs + hop, m.z);
-  const paddle = Math.exp(-Math.max(0, u - 0.45) * 2.5) * Math.sin(u * 24) * 0.3;
-  p.legs.forEach((L, i) => {
-    L.u.rotation.z = L.side * (-0.5 * k + paddle * (i % 2 ? 1 : -1));
-    L.l.rotation.z = L.side * 0.7 * k;
-    L.u.rotation.y = 0;
-  });
-  p.head.rotation.x = -0.25 * k;
-  p.jaw.rotation.x = 0.4 * k;
-  p.lure.rotation.x = 0.6 * k;
-  p.body.rotation.x = 0;
-  const k2 = dissolve(0.9, 0.5, FX.death, 4);
-  o.scale.setScalar(bs * (1 - k2 * k2));
-  void dt;
 }

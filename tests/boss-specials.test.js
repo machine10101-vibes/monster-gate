@@ -160,7 +160,7 @@ test('a boss taken off the screen takes along what it had put in the world', () 
   // Quagmaw's pools of bog, Skyrend's storm marks, Grimthresh's bale in flight, Morrowgaunt's ghosts.
   const COUNT = (s) => { let n = 0; s.game.scene.traverseVisible((o) => { if (o.isMesh) n++; }); return n; };
   // Stopped at the moment each has it out: [type, attack, seconds into its windup, seconds into its strike].
-  for (const [type, skill, wind, strike] of [['quagmaw', 'spit', 1, 2.4], ['skyrend', 'storm', 0.6, 0], ['grimthresh', 'bale', 1, 0.2], ['morrowgaunt', 'charge', 1, 0.3]]) {
+  for (const [type, skill, wind, strike] of [['quagmaw', 'spit', 1, 2.4], ['skyrend', 'storm', 0.6, 0], ['grimthresh', 'bale', 0.8, 0], ['morrowgaunt', 'charge', 1, 0.3]]) {
     const s = screen(type, 3);
     const out = () => {
       s.m.obj.visible = false;

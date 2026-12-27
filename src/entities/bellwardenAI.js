@@ -1,8 +1,8 @@
 import { clamp } from '../engine/voxel.js';
 import { BELL, BELLWARDEN_COOLDOWN, BELLWARDEN_LUNGE, BELLWARDEN_RAGE, BELLWARDEN_SKILLS, BELLWARDEN_STATES, pickBellwardenSkill, bellwardenSkillHits } from '../data/bellwarden.js';
 import { BELLWARDEN_DEN, inBellwardenDen } from '../data/bellwardenDen.js';
-import { BELLWARDEN_POINTS } from './bellwardenModel.js';
-import { TAU, angDiff, ease3 } from './beastMove.js';
+import { BELLWARDEN_POINTS, FELL, fallWarden, poseWarden, raging } from './bellwarden.js';
+import { TAU, angDiff } from './beastMove.js';
 import { monsterDice, monsterEvents } from './monsterDice.js';
 import { crater, geyser, gust, later, scatter, shock, wave } from './impactFx.js';
 import { soilOf } from './strikeFx.js';
@@ -51,7 +51,6 @@ export const busy = (m) => BELLWARDEN_STATES.has(m.state);
 export const holdsWarn = (m) => BELLWARDEN_STATES.has(m.state) && m.state.endsWith('wind');
 
 const rand = ([a, b]) => a + Math.random() * (b - a);
-const raging = (m) => m.enraged || m.hp < m.maxHp / 2;
 
 /** The ground it keeps to: the nave's ring in the belfry, or a ring round its post anywhere else. */
 function ringOf(m) {
@@ -62,8 +61,9 @@ function ringOf(m) {
 /** A point of the model (BELLWARDEN_POINTS) in the world, as it stands. */
 function at(m, p) {
   const s = m.baseScale || 1;
-  const c = Math.cos(m.yaw);
-  const sn = Math.sin(m.yaw);
+  const yaw = m.yaw + (m.warden?.spun || 0);
+  const c = Math.cos(yaw);
+  const sn = Math.sin(yaw);
   return [m.x + (p[0] * c + p[2] * sn) * s, m.y + p[1] * s, m.z + (-p[0] * sn + p[2] * c) * s];
 }
 
@@ -373,11 +373,7 @@ export function bellwardenThink(m, dt, { g, P, dist, sees, toP }) {
 
 export const think = bellwardenThink;
 
-// ------------------------------------------------------------------------------------------------ poses
-
-const approach = (o, key, v, k) => {
-  o[key] += (v - o[key]) * k;
-};
+// ------------------------------------------------------------------------------------------------ what it looks like at it
 
 /** Water running off it, the windows' light, and (enraged) their blaze. Runs solo and on World 1. */
 function ambient(m, dt, t) {
@@ -420,242 +416,51 @@ function ambient(m, dt, t) {
 }
 
 export function animate(m, dt, ctx) {
-  const p = m.model.parts;
-  const st = m.state;
   const t = ctx.t || 0;
-  const wind = BELLWARDEN_STATES.has(st) && st.endsWith('wind') ? st.slice(0, -4) : null;
-  const hit = !wind && BELLWARDEN_SKILLS[st] ? st : null;
-  const rage = raging(m) ? BELLWARDEN_RAGE : 1;
-  const wk = wind ? clamp(m.t / (BELLWARDEN_SKILLS[wind].wind / rage), 0, 1) : 0;
-  const sk = hit ? clamp(m.t / BELLWARDEN_SKILLS[hit].strike, 0, 1) : 0;
-  const we = ease3(wk);
-  const scale = m.baseScale || 1;
-  const spd = (ctx.spd || 0) / scale;
-  const surging = hit === 'surge';
-  const lunging = st === 'lunge';
-  const walk = surging || lunging ? 1.5 : clamp(spd / 0.5, 0, 1.2);
-  m.step = (m.step || 0) + dt * (surging || lunging ? 16 : 1.4 + clamp(spd, 0, 3) * 4);
-  const k = Math.min(1, dt * 8);
-  const kf = Math.min(1, dt * 22);
+  const st = m.state;
   ambient(m, dt, t);
-
-  // Pose targets, in radians and model units. Claws: arm x (- raises), arm y (+ swings to its left),
-  // hand x, finger x (- opens).
-  let bodyX = Math.sin(t * 0.7) * 0.012;
-  let bodyYaw = 0;
-  let bodyZ = 0;
-  let shellX = Math.sin(t * 0.6) * 0.02;
-  let shellZ = Math.sin(t * 0.45) * 0.015 + Math.sin(m.step) * 0.03 * Math.min(1, walk);
-  let bell = Math.sin(t * 1.1) * 0.07 + Math.sin(m.step) * 0.08 * Math.min(1, walk);
-  let headX = Math.sin(t * 1.3) * 0.05;
-  let rootY = Math.abs(Math.sin(m.step)) * 0.06 * Math.min(1, walk) + Math.sin(t * 1.2) * 0.012;
-  let rootX = 0;
-  let tuck = 0; // legs drawn in under the tower
-  const idleSnap = Math.max(0, Math.sin(t * 0.9)) ** 8;
-  const claw = [
-    { ax: -0.05 + Math.sin(t * 0.8) * 0.04, ay: 0, hx: 0, fx: -0.25 * idleSnap },
-    { ax: -0.08 + Math.sin(t * 0.8 + 1.4) * 0.05, ay: 0, hx: 0, fx: -0.2 * Math.max(0, Math.sin(t * 1.1 + 2)) ** 8 },
-  ];
-  let fast = k;
-
-  if (wind === 'crush') {
-    claw[0] = { ax: -1.05 * we, ay: -0.15 * we, hx: -0.45 * we, fx: -0.55 * we };
-    bodyX = -0.1 * we;
-    shellX = -0.06 * we;
-    headX = -0.15 * we;
-  } else if (hit === 'crush') {
-    const a = ease3(clamp(sk / 0.25, 0, 1));
-    const back = ease3(clamp((sk - 0.55) / 0.45, 0, 1));
-    claw[0] = { ax: -1.05 + 1.45 * a - 0.4 * back, ay: -0.15 + 0.15 * a, hx: -0.45 + 0.65 * a - 0.2 * back, fx: -0.55 + 0.6 * a };
-    bodyX = -0.1 + 0.2 * a - 0.1 * back;
-    shellX = -0.06 + 0.1 * a - 0.04 * back;
-    rootY -= 0.08 * a * (1 - back);
-    fast = kf;
-  } else if (wind === 'sweep') {
-    claw[1] = { ax: -0.3 * we, ay: 1.0 * we, hx: -0.2 * we, fx: -0.6 * we };
-    bodyYaw = 0.45 * we;
-    shellZ = -0.05 * we;
-  } else if (hit === 'sweep') {
-    // One full turn, the cutting claw flung out level and wide open.
-    bodyYaw = 0.45 - (TAU + 0.45) * ease3(sk);
-    claw[1] = { ax: -0.35, ay: -0.75, hx: 0.1, fx: -0.6 };
-    claw[0] = { ax: -0.2, ay: 0.3, hx: 0, fx: 0 };
-    shellZ = 0.08;
-    fast = kf;
-  } else if (wind === 'toll') {
-    // It rears back on its legs and swings the bell, harder and harder.
-    bodyX = -0.18 * we;
-    shellX = -0.05 * we;
-    rootY += 0.25 * we;
-    bell = Math.sin(m.t * 9) * 0.55 * we;
-    claw[0] = { ax: -0.7 * we, ay: -0.2 * we, hx: -0.3 * we, fx: -0.4 * we };
-    claw[1] = { ax: -0.7 * we, ay: 0.2 * we, hx: -0.3 * we, fx: -0.4 * we };
-    headX = -0.25 * we;
-  } else if (hit === 'toll') {
-    const d = clamp(sk / 0.2, 0, 1);
-    bodyX = -0.18 + 0.28 * d - 0.1 * clamp((sk - 0.4) / 0.6, 0, 1);
-    shellX = -0.05 + 0.13 * d * (1 - sk);
-    rootY += 0.25 * (1 - d) - 0.12 * d * Math.exp(-sk * 4);
-    bell = Math.cos(sk * Math.PI * 5) * 0.75 * (1 - sk);
-    claw[0] = { ax: 0.25 * d, ay: 0, hx: 0.1, fx: 0 };
-    claw[1] = { ax: 0.25 * d, ay: 0, hx: 0.1, fx: 0 };
-    fast = kf;
-  } else if (wind === 'surge') {
-    // Crouched low behind both claws, brine boiling round its feet.
-    rootY -= 0.22 * we;
-    bodyX = 0.12 * we;
-    claw[0] = { ax: -0.25 * we, ay: -0.35 * we, hx: 0.2 * we, fx: 0 };
-    claw[1] = { ax: -0.25 * we, ay: 0.35 * we, hx: 0.2 * we, fx: 0 };
-    tuck = 0.3 * we;
-    for (const { R } of monsterEvents(m, 'boil', 40, !!m.game)) {
-      if (R() >= we) continue;
-      try {
-        const a = R() * TAU;
-        m.game.fx.emit(m.x + Math.cos(a) * 3.5, m.y + 0.2, m.z + Math.sin(a) * 3.5, Math.cos(a) * 1.5, 3 + R() * 3, Math.sin(a) * 1.5, R() < 0.5 ? FOAM : BRINE, 0.14, 0.6, 9);
-      } catch { /* node tests stub fx */ }
+  const { spin } = poseWarden(m, dt, { t, hk: ctx.hk, look: ctx.lookSm });
+  const wind = BELLWARDEN_STATES.has(st) && st.endsWith('wind') ? st.slice(0, -4) : null;
+  try {
+    // Brine boils round its feet as it makes ready to charge, and flies from them as it goes.
+    for (const { R } of monsterEvents(m, 'boil', 40, wind === 'surge')) {
+      const a = R() * TAU;
+      m.game.fx.emit(m.x + Math.cos(a) * 3.5, m.y + 0.2, m.z + Math.sin(a) * 3.5, Math.cos(a) * 1.5, 3 + R() * 3, Math.sin(a) * 1.5, R() < 0.5 ? FOAM : BRINE, 0.14, 0.6, 9);
     }
-  } else if (hit === 'surge') {
-    rootY = 0.15 + Math.abs(Math.sin(m.step)) * 0.12;
-    rootX = 0.08;
-    bodyX = 0.1;
-    claw[0] = { ax: -0.35, ay: -0.3, hx: 0.25, fx: -0.2 };
-    claw[1] = { ax: -0.35, ay: 0.3, hx: 0.25, fx: -0.2 };
-    fast = kf;
-    for (const { R } of monsterEvents(m, 'surgefoam', 40, !!m.game)) {
-      try {
-        m.game.fx.burst(m.x + (R() - 0.5) * 6, m.y + 0.3, m.z + (R() - 0.5) * 6, [FOAM, BRINE], 3, 4, 0.16, 0.6, 7, 4);
-      } catch { /* node tests stub fx */ }
-    }
-  } else if (wind === 'spray') {
-    // It draws in under the tower, claws folded over its face, and the windows swell with light.
-    tuck = 0.7 * we;
-    rootY -= 0.18 * we;
-    headX = 0.35 * we;
-    bodyZ = -0.18 * we;
-    claw[0] = { ax: -0.5 * we, ay: -0.55 * we, hx: 0.6 * we, fx: 0 };
-    claw[1] = { ax: -0.5 * we, ay: 0.55 * we, hx: 0.6 * we, fx: 0 };
-    shellX = -0.04 * we;
-  } else if (hit === 'spray') {
-    const a = ease3(clamp(sk / 0.2, 0, 1));
-    tuck = 0.7 * (1 - a);
-    headX = 0.35 - 0.6 * a;
-    bodyZ = -0.18 * (1 - a);
-    bodyX = -0.1 * a;
-    claw[0] = { ax: -0.5 + 0.3 * a, ay: -0.55 + 0.9 * a, hx: 0.6 - 0.6 * a, fx: -0.5 * a };
-    claw[1] = { ax: -0.5 + 0.3 * a, ay: 0.55 - 0.9 * a, hx: 0.6 - 0.6 * a, fx: -0.5 * a };
-    shellX = 0.05 * a;
-    fast = kf;
-  } else if (lunging) {
-    bodyX = 0.08;
-    rootX = 0.05;
-    claw[0].ax = -0.3;
-    claw[1].ax = -0.3;
-  } else if (st === 'recover') {
-    bodyX = 0.04;
-    if (m.tollT > 0) bell = Math.sin(t * 9) * 0.4 * m.tollT;
-  }
-
-  // Body and shell.
-  if (hit === 'sweep') p.body.rotation.y = bodyYaw;
-  else {
-    if (p.body.rotation.y < -Math.PI) p.body.rotation.y += TAU;
-    approach(p.body.rotation, 'y', bodyYaw, fast);
-  }
-  approach(p.body.rotation, 'x', bodyX, fast);
-  approach(p.body.position, 'z', p.bodyZ + bodyZ, fast);
-  p.body.rotation.z = Math.sin(m.step) * 0.02 * Math.min(1, walk);
-  approach(p.shell.rotation, 'x', shellX, fast);
-  approach(p.shell.rotation, 'z', shellZ, k);
-  approach(p.bell.rotation, 'x', bell, hit === 'toll' || wind === 'toll' ? kf : k);
-  approach(p.bell.rotation, 'z', Math.sin(t * 0.7) * 0.04, k);
-
-  // Head: the eye stalks swivel, the feelers twitch.
-  approach(p.head.rotation, 'x', headX, fast);
-  approach(p.head.rotation, 'y', (ctx.lookSm || 0) * 0.4 + Math.sin(t * 0.8) * 0.08, k);
-
-  // Claws.
-  p.claws.forEach((c, i) => {
-    const q = claw[i];
-    approach(c.a.rotation, 'x', q.ax, fast);
-    approach(c.a.rotation, 'y', q.ay + Math.sin(m.step + i * Math.PI) * 0.05 * Math.min(1, walk), fast);
-    approach(c.h.rotation, 'x', q.hx, fast);
-    approach(c.f.rotation, 'x', q.fx, fast);
-  });
-
-  // Legs: a heavy scuttle, the two sides out of step, each leg lifting and reaching as it swings.
-  p.legs.forEach((L) => {
-    const ph = m.step + L.row * 2.1 + (L.side > 0 ? 0 : Math.PI);
-    const lift = Math.max(0, Math.cos(ph));
-    approach(L.u.rotation, 'z', L.side * (lift * 0.3 * walk + tuck * 0.55), fast);
-    approach(L.u.rotation, 'y', L.side * (Math.sin(ph) * 0.2 * walk) * (1 - tuck), fast);
-    approach(L.l.rotation, 'z', L.side * (-lift * 0.28 * walk - tuck * 0.5), fast);
-  });
-
-  // Heavy footfalls: spray when it surges or lunges.
-  for (const { R } of monsterEvents(m, 'footfall', 25, surging || lunging)) {
-    try {
-      m.game.fx.dust(m.x + (R() - 0.5) * 6, m.y, m.z + (R() - 0.5) * 6, 2, 1.6, FOAM);
-    } catch { /* node tests stub fx */ }
-  }
-
+    for (const { R } of monsterEvents(m, 'surgefoam', 40, st === 'surge' || st === 'lunge')) m.game.fx.burst(m.x + (R() - 0.5) * 6, m.y + 0.3, m.z + (R() - 0.5) * 6, [FOAM, BRINE], 3, 4, 0.16, 0.6, 7, 4);
+  } catch { /* node tests stub fx */ }
   if (wind) {
-    const pulse = 0.03 + Math.sin(m.t * 24) * 0.02 + wk * 0.05;
+    const pulse = 0.03 + Math.sin(m.t * 24) * 0.02;
     m.model.mat.emissive.setRGB(pulse * 0.2, pulse, pulse * 0.8);
   }
-  return { rootY, rootX };
+  return { rootY: 0, level: true, spin };
 }
 
-export function dead(m, dt, c) {
-  const { u, ease, side, bs, dissolve } = c;
+export function dead(m, dt, { u, side, bs, dissolve, fl = {}, t = 0 }) {
   const o = m.obj;
-  const p = m.model.parts;
-  const root = m.model.root;
-  // The crab sags out of its doorway and its legs fold; then the whole tower keels over onto its side with a
-  // last stroke of the bell, and settles in the water.
-  const k1 = ease(clamp(u / 1.2, 0, 1));
-  const k2 = ease(clamp((u - 1.1) / 1.3, 0, 1));
   o.position.set(m.x, m.y, m.z);
-  o.rotation.set(0, m.yaw, side * 0.55 * k2 * k2);
-  root.rotation.set(0.04 * k1, 0, 0);
-  root.position.y = -0.6 * k1 - 0.3 * k2;
-  if (p.body.rotation.y < -Math.PI) p.body.rotation.y += TAU;
-  p.body.rotation.y *= Math.max(0, 1 - dt * 6);
-  p.body.position.z = p.bodyZ;
-  p.legs.forEach((L) => {
-    L.u.rotation.z = L.side * 0.9 * k1;
-    L.l.rotation.z = -L.side * 0.7 * k1;
-    L.u.rotation.y *= Math.max(0, 1 - dt * 5);
-  });
-  p.claws.forEach((cl) => {
-    cl.a.rotation.x = 0.4 * k1;
-    cl.h.rotation.x = 0.2 * k1;
-    cl.f.rotation.x = -0.3 * k1;
-  });
-  p.head.rotation.x = 0.5 * k1;
-  p.shell.rotation.x = -0.05 * k1;
-  p.bell.rotation.x = Math.sin(u * 6) * 0.5 * Math.exp(-u * 0.8);
-  if (m.model.glow) {
-    const g = Math.max(0.15, 0.9 * (1 - k2));
-    m.model.glow.color.setRGB(g, g, g);
-  }
-  const fl = c.fl || {};
-  if (!fl.toll && u > 0.2) {
-    fl.toll = true;
-    try {
-      bellNote(m.game, 1.3);
-    } catch { /* node tests stub fx */ }
-  }
-  if (!fl.land && u > 2.3) {
-    fl.land = true;
-    try {
-      const g = m.game;
-      shock(g, m.x, m.y, m.z, FOAM, 8);
-      scatter(g, m.x, m.y + 0.8, m.z, [FOAM, BRINE, STONE, BELL.coral, BELL.verdi], 40, 8, 0.2, 1.1, 8, 4);
+  o.rotation.set(0, m.yaw + (m.warden?.spun || 0), 0);
+  fallWarden(m, dt, u, side, t);
+  try {
+    const g = m.game;
+    if (!fl.sat && u > FELL.sits) {
+      fl.sat = true;
+      bellNote(g, 1);
+      scatter(g, m.x, m.y + 0.4, m.z, [FOAM, BRINE, STONE], 24, 6, 0.16, 0.8, 8, 3);
+      g.shake(0.4);
+    }
+    if (!fl.land && u > FELL.lands) {
+      fl.land = true;
+      // Along the whole length of it, away to the side it has gone down on.
+      const [dx, dz] = [-side * Math.cos(o.rotation.y), side * Math.sin(o.rotation.y)];
+      for (const far of [3, 6, 9]) scatter(g, m.x + dx * far, m.y + 0.8, m.z + dz * far, [FOAM, BRINE, STONE, BELL.coral, BELL.verdi], 18, 8, 0.2, 1.1, 8, 4);
+      shock(g, m.x + dx * 6, m.y, m.z + dz * 6, FOAM, 8);
+      bellNote(g, 1.3);
       tollRings(m, 9, 0.8);
       g.shake(0.75);
       g.punch?.(0.4);
-    } catch { /* node tests stub fx */ }
-  }
-  const k3 = dissolve(2.9, 1.0, FX.death, 8);
-  o.scale.setScalar(bs * (1 - k3 * k3));
+    }
+  } catch { /* node tests stub fx */ }
+  const k = dissolve(3, 0.9, FX.death, 8);
+  o.scale.setScalar(bs * (1 - k * k));
 }

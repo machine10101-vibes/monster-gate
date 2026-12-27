@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clamp } from '../engine/voxel.js';
 import { QUAG, QUAGMAW_COOLDOWN, QUAGMAW_MIRE, QUAGMAW_RAGE, QUAGMAW_SKILLS, QUAGMAW_STATES, inQuagmawPool, pickQuagmawSkill, quagmawEruptAt, quagmawPools, quagmawSkillHits } from '../data/quagmaw.js';
 import { QUAGMAW_DEN, inQuagmawDen } from '../data/quagmawDen.js';
-import { QUAGMAW_VENTS_M } from './quagmawModel.js';
+import { FELL, QUAGMAW_VENTS_M, SNAPS, fallQuagmaw, poseQuagmaw } from './quagmaw.js';
 import { TAU, angDiff, ease3, stateClock } from './beastMove.js';
 import { heldEvents, monsterDice, monsterEvents } from './monsterDice.js';
 import { blaze, geyser, gust, later, scatter, shock, wave } from './impactFx.js';
@@ -38,7 +38,7 @@ export const FX = {
   accelFn: (m) => (m.state === 'submerge' ? 40 : 6),
   knock: 0,
   stun: 0,
-  plateY: 9.5,
+  plateY: 10.6,
   deathDur: 3.8,
   heavy: true,
   rage: 0.5,
@@ -227,7 +227,7 @@ function mouthOf(m, kind) {
   if (!n) return { x: m.x, y: m.y + 7, z: m.z };
   try {
     n.head.updateWorldMatrix(true, false);
-    const reach = kind === 'gator' ? 22 : kind === 'toad' ? 12 : 18;
+    const reach = kind === 'gator' ? 23 : kind === 'toad' ? 13 : 19;
     n.head.localToWorld(tmp.set(0, -0.1, reach * 0.05));
     return { x: tmp.x, y: tmp.y, z: tmp.z };
   } catch {
@@ -551,18 +551,7 @@ export function quagmawThink(m, dt, { g, P, dist, sees, toP }) {
 
 export const think = quagmawThink;
 
-// ------------------------------------------------------------------------------------------------ poses
-
-const approach = (o, key, v, k) => {
-  o[key] += (v - o[key]) * k;
-};
-
-/** Per-neck character for the idle sway: each neck keeps its own rhythm. */
-const SWAY = {
-  gator: { f: 0.9, ph: 0, amp: 1 },
-  toad: { f: 1.25, ph: 2.1, amp: 0.8 },
-  eel: { f: 1.6, ph: 4.2, amp: 1.25 },
-};
+// ------------------------------------------------------------------------------------------------ what comes of her poses
 
 /** Ticks the decals: the gas cone's fill, the gobbets in flight, the pools bubbling and fading. */
 function tickDecals(m, dt, enraged) {
@@ -641,381 +630,167 @@ function lob(m, flight) {
   });
 }
 
-export function animate(m, dt, ctx) {
-  const p = m.model.parts;
-  const st = m.state;
-  const t = ctx.t || 0;
-  const bt = stateClock(m, dt);
+/** Bubbles boil up round her as she goes under, and where she will come up. */
+function sinkFx(m, wk) {
   const g = m.game;
-  const wind = QUAGMAW_STATES.has(st) && st.endsWith('wind') ? st.slice(0, -4) : null;
-  const hit = !wind && QUAGMAW_SKILLS[st] ? st : null;
-  const enraged = raging(m);
-  const rage = enraged ? QUAGMAW_RAGE : 1;
-  const windDur = wind ? QUAGMAW_SKILLS[wind].wind / rage : 1;
-  const wk = wind ? clamp(bt / windDur, 0, 1) : 0;
-  const sk = hit ? clamp(bt / QUAGMAW_SKILLS[hit].strike, 0, 1) : 0;
-  const we = ease3(wk);
-  const scale = m.baseScale || 1;
-  const spd = (ctx.spd || 0) / scale;
-  const walk = hit || wind ? 0 : clamp(spd / 0.5, 0, 1);
-  m.step = (m.step || 0) + dt * (1.1 + clamp(spd, 0, 3) * 3.2);
-  const k = Math.min(1, dt * 6);
-  const kf = Math.min(1, dt * 22);
-  if (g) safe(() => decals(m));
-  if (!wind && !hit && m.qd?.slots.length) clearSlots(m);
-
-  // A heavy beast settling in the mire: she breathes slow and deep, rolling a little with each step.
-  const breathe = Math.sin(t * 1.1) * 0.05;
-  let rootY = breathe + Math.abs(Math.sin(m.step)) * 0.06 * walk;
-  let rootX = 0;
-  let bodyX = Math.sin(t * 1.1 + 0.6) * 0.012;
-  let bodyY = 0;
-  let crouch = 0;
-  let fast = k;
-  const look = ctx.lookSm || 0;
-  // Each neck: total forward pitch (spread down its segments), turn at the base, sideways lean, head pitch, jaw.
-  const N = {
-    gator: { ax: 0, ay: look * 0.35, az: 0, hx: 0, jaw: 0, fast: false },
-    toad: { ax: 0, ay: look * 0.35, az: 0, hx: 0, jaw: 0, fast: false },
-    eel: { ax: 0, ay: look * 0.35, az: 0, hx: 0, jaw: 0, fast: false },
-  };
-  let sac = 1;
-  let vent = enraged ? 0.75 : 0.25;
-
-  if (wind === 'bite') {
-    // All three heads draw back, jaws gaping.
-    for (const kd of ORDER) {
-      N[kd].ax = -0.35 * we;
-      N[kd].hx = -0.25 * we;
-      N[kd].jaw = 0.55 * we;
-    }
-    bodyX = -0.06 * we;
-  } else if (hit === 'bite') {
-    // The heads snap in turn, gator, toad, eel; enraged, all three at once.
-    ORDER.forEach((kd, i) => {
-      const start = enraged ? 0 : i * 0.22;
-      const u = clamp((sk - start) / 0.34, 0, 1);
-      const out = Math.sin(u * Math.PI);
-      N[kd].ax = -0.35 + 1.05 * out;
-      N[kd].hx = -0.25 + 0.55 * out;
-      N[kd].jaw = u < 0.42 ? 0.55 + u * 0.6 : Math.max(0, 0.8 * (1 - (u - 0.42) / 0.12));
-      N[kd].fast = true;
-      if (g && u >= 0.5 && (m.snaps || 0) === i) {
-        m.snaps = i + 1;
-        safe(() => snap(m, kd, i));
+  for (const { R } of monsterEvents(m, 'sink', 40, g)) {
+    safe(() => {
+      const a = R() * TAU;
+      const r = R() * 5;
+      const x = m.x + Math.cos(a) * r;
+      const z = m.z + Math.sin(a) * r;
+      g.fx.emit(x, safeHeight(g, x, z) + 0.2, z, 0, 2 + R() * 2, 0, SPLASH[(R() * 4) | 0], 0.14, 0.5, 5);
+      const at = m.eruptTo;
+      if (at && R() < 0.6) {
+        const b = R() * TAU;
+        const rr = R() * QUAGMAW_SKILLS.submerge.r * wk;
+        g.fx.emit(at.x + Math.cos(b) * rr, safeHeight(g, at.x, at.z) + 0.2, at.z + Math.sin(b) * rr, 0, 1.5 + R() * 2, 0, WISP[(R() * 4) | 0], 0.12, 0.6, 3);
       }
     });
-    bodyX = 0.05 * Math.sin(sk * Math.PI);
-    fast = kf;
-  } else if (wind === 'spit') {
-    // The toad head rears back, its throat swelling, and lobs.
-    const tk = N.toad;
-    tk.ax = -0.5 * we + (wk > 0.45 ? 0.5 * ease3(clamp((wk - 0.45) / 0.15, 0, 1)) : 0);
-    tk.hx = -0.45 * we;
-    tk.jaw = wk > 0.42 ? 0.7 : 0.15 * we;
-    sac = 1 + 0.7 * we * (wk > 0.45 ? 0.4 : 1);
-    tk.fast = true;
-    N.gator.ay -= 0.25 * we;
-    N.eel.ay -= 0.2 * we;
-    if (g && !m.spat && wk >= 0.45) {
-      m.spat = true;
-      safe(() => lob(m, (1 - wk) * windDur));
+  }
+}
+
+/** The breath pouring out of the eel's jaw across the cone. */
+function breathFx(m, on, rage) {
+  const g = m.game;
+  const breath = monsterEvents(m, 'gas', 120, !!g && on);
+  if (!breath.length) return;
+  safe(() => {
+    const s = QUAGMAW_SKILLS.gas;
+    const at = mouthOf(m, 'eel');
+    for (const { R } of breath) {
+      const ang = m.yaw + (R() - 0.5) * s.a * 1.8;
+      const v = 8 + R() * 7;
+      const drop = (at.y - safeHeight(g, at.x, at.z) - 1) * (v / s.l);
+      const col = rage && R() < 0.4 ? FLAME[(R() * 4) | 0] : WISP[(R() * 4) | 0];
+      g.fx.emit(at.x, at.y, at.z, Math.sin(ang) * v, -drop, Math.cos(ang) * v, col, 0.18 + R() * 0.16, 0.9 + R() * 0.4, -0.4);
     }
-  } else if (hit === 'spit') {
-    const tk = N.toad;
-    tk.ax = 0.2 * (1 - sk);
-    tk.hx = 0.1;
-    tk.jaw = 0.5 * (1 - sk);
-    sac = 1.1 - 0.1 * sk;
-    fast = kf;
-  } else if (wind === 'sweep') {
-    // All three necks wound back to her right, low.
-    for (const kd of ORDER) {
-      N[kd].ay = -1 * we;
-      N[kd].ax = 0.25 * we;
-      N[kd].az = 0.2 * we;
-      N[kd].jaw = 0.3 * we;
+  });
+}
+
+/**
+ * Below half her health the gator's head comes off, and grows back: a stump that spurts wisp-gas, and then the head heaves out of
+ * it again, too big, and settles. One first seen when she is already raging has it back.
+ */
+function regrow(m, dt, gator) {
+  const g = m.game;
+  const r = (m.regrow ||= m.seenWhole ? { t: 0, fx: 0 } : { t: 9, fx: 2 });
+  r.t += dt;
+  const cut = r.t < 0.15 ? 1 - r.t / 0.15 : 0;
+  const grow = r.t < 1.1 ? 0 : clamp((r.t - 1.1) / 1.3, 0, 1);
+  const size = r.t < 0.15 ? cut : r.t < 1.1 ? 0.02 : grow < 1 ? 0.02 + ease3(grow) * 1.12 - Math.sin(grow * Math.PI) * 0.05 : 1.14 - 0.14 * clamp((r.t - 2.4) / 0.4, 0, 1);
+  gator.head.scale.setScalar(Math.max(0.02, size));
+  if (!g) return;
+  if (r.fx === 0 && r.t > 0.05) {
+    r.fx = 1;
+    safe(() => {
+      const at = mouthOf(m, 'gator');
+      scatter(g, at.x, at.y, at.z, [QUAG.hideLo, QUAG.mouth, QUAG.peat, QUAG.moss, QUAG.toothHi], 40, 7, 0.2, 1.1, 9, 3);
+      g.vfx.flash(at.x, at.y, at.z, QUAG.wisp, 3, 0.2);
+      g.audio.tone(90, 0.6, 'sawtooth', 0.16, -40);
+      g.shake(0.4);
+    });
+  }
+  for (const { R } of monsterEvents(m, 'gatorbreath', 30, r.t > 0.15 && r.t < 2.4)) {
+    safe(() => {
+      const at = mouthOf(m, 'gator');
+      g.fx.emit(at.x, at.y, at.z, (R() - 0.5) * 3, 2 + R() * 3, (R() - 0.5) * 3, r.t > 1.1 ? [QUAG.hideHi, QUAG.slick, QUAG.moss, QUAG.wisp][(R() * 4) | 0] : WISP[(R() * 4) | 0], 0.16, 0.6, 2);
+    });
+  }
+  if (r.fx === 1 && r.t > 2.4) {
+    r.fx = 2;
+    safe(() => {
+      const at = mouthOf(m, 'gator');
+      scatter(g, at.x, at.y, at.z, FLAME, 30, 6, 0.18, 0.8, 4, 2);
+      g.audio.tone(70, 1.1, 'sawtooth', 0.18, 50);
+      g.shake(0.5);
+    });
+  }
+}
+
+/** Her pose this frame (src/entities/quagmaw.js), and what comes of it. */
+export function animate(m, dt, { t = 0, hk = 0, lookSm = 0, dist = 12 } = {}) {
+  stateClock(m, dt);
+  const g = m.game;
+  const p = m.model.parts;
+  if (g) safe(() => decals(m));
+  const { rootY, hit, rage, vent: burst } = poseQuagmaw(m, dt, { t, hk, look: lookSm, dist });
+  const name = hit && !m.special ? hit.name : null;
+  const wk = name && hit.s < 0 ? clamp(1 + hit.s / Math.max(0.1, hit.wind), 0, 1) : 0;
+  if (!name && m.qd?.slots.length) clearSlots(m);
+  if (!rage) m.seenWhole = true;
+  else regrow(m, dt, p.necks[0]);
+
+  if (g && name === 'bite' && hit.s >= 0 && m.snaps != null) {
+    // The heads snap in turn, gator, toad, eel; enraged, all three at once.
+    const when = rage ? SNAPS.enraged : SNAPS.calm;
+    while (m.snaps < 3 && hit.s >= when[m.snaps]) {
+      const i = m.snaps++;
+      safe(() => snap(m, ORDER[i], i));
     }
-    bodyY = -0.2 * we;
-    crouch = 0.3 * we;
-  } else if (hit === 'sweep') {
-    // ...and swung across in one great arc.
-    const a = ease3(clamp(sk / 0.45, 0, 1));
-    const back = ease3(clamp((sk - 0.6) / 0.4, 0, 1));
-    for (const kd of ORDER) {
-      N[kd].ay = -1 + 2.2 * a - 1.2 * back;
-      N[kd].ax = 0.25 + 0.2 * Math.sin(a * Math.PI) - 0.45 * back;
-      N[kd].az = 0.2 - 0.5 * a + 0.3 * back;
-      N[kd].jaw = 0.3 + 0.3 * Math.sin(a * Math.PI);
-      N[kd].fast = true;
-    }
-    bodyY = -0.2 + 0.4 * a - 0.2 * back;
-    fast = kf;
-  } else if (wind === 'submerge') {
-    // She sinks into the mire, necks laid flat along the water, bubbles boiling up round her.
-    rootY -= 2.4 * we;
-    for (const kd of ORDER) {
-      N[kd].ax = 0.7 * we;
-      N[kd].hx = -0.5 * we;
-    }
-    crouch = 0.6 * we;
-    for (const { R } of monsterEvents(m, 'sink', 40, g)) {
-      safe(() => {
-        const a = R() * TAU;
-        const r = R() * 5;
-        const x = m.x + Math.cos(a) * r;
-        const z = m.z + Math.sin(a) * r;
-        g.fx.emit(x, safeHeight(g, x, z) + 0.2, z, 0, 2 + R() * 2, 0, SPLASH[(R() * 4) | 0], 0.14, 0.5, 5);
-        const at = m.eruptTo;
-        if (at && R() < 0.6) {
-          const b = R() * TAU;
-          const rr = R() * QUAGMAW_SKILLS.submerge.r * wk;
-          g.fx.emit(at.x + Math.cos(b) * rr, safeHeight(g, at.x, at.z) + 0.2, at.z + Math.sin(b) * rr, 0, 1.5 + R() * 2, 0, WISP[(R() * 4) | 0], 0.12, 0.6, 3);
-        }
-      });
-    }
-  } else if (hit === 'submerge') {
-    // ...and bursts up under the hunter, all three heads thrown high.
-    const up = ease3(clamp((sk - 0.12) / 0.3, 0, 1));
-    rootY -= 2.4 * (1 - up) - Math.sin(up * Math.PI) * 0.5;
-    for (const kd of ORDER) {
-      N[kd].ax = 0.7 - 1.2 * up + 0.5 * clamp((sk - 0.6) / 0.4, 0, 1);
-      N[kd].hx = -0.5 + 0.2 * up;
-      N[kd].jaw = 0.8 * Math.sin(up * Math.PI);
-      N[kd].fast = true;
-    }
-    fast = kf;
-    if (g && !m.erupted && sk >= 0.12) {
+  } else if (g && name === 'spit' && wk >= 0.45 && !m.spat) {
+    m.spat = true;
+    safe(() => lob(m, -hit.s));
+  } else if (name === 'submerge') {
+    if (wk) sinkFx(m, wk);
+    else if (g && !m.erupted && hit.s >= 0.12) {
       m.erupted = true;
       safe(() => eruptFx(m));
     }
-  } else if (wind === 'gas') {
-    // The eel head rears high and draws in, its lantern jaw gaping and glowing brighter.
-    const ek = N.eel;
-    ek.ax = -0.55 * we;
-    ek.hx = -0.3 * we;
-    ek.jaw = 0.9 * we;
-    ek.ay += 0.25 * we;
-    ek.fast = true;
-    vent = Math.max(vent, 0.5 + 0.5 * we);
-    for (const { R } of monsterEvents(m, 'gasbuild', 30, g)) {
-      if (R() >= we) continue;
+  } else if (name === 'gas') {
+    for (const { R } of monsterEvents(m, 'gasbuild', 30, g && wk > 0)) {
+      if (R() >= ease3(wk)) continue;
       safe(() => {
         const at = mouthOf(m, 'eel');
         g.fx.emit(at.x + (R() - 0.5) * 3, at.y + (R() - 0.5) * 2, at.z + (R() - 0.5) * 3, 0, 0, 0, WISP[(R() * 4) | 0], 0.1, 0.3, 0);
       });
     }
-  } else if (hit === 'gas') {
-    // ...and pours the breath out across the cone, sweeping a little side to side.
-    const ek = N.eel;
-    const a = ease3(clamp(sk / 0.2, 0, 1));
-    ek.ax = -0.55 + 0.85 * a;
-    ek.hx = -0.3 + 0.35 * a;
-    ek.jaw = 0.95;
-    ek.ay = look * 0.35 + 0.25 - 0.25 * a + Math.sin(sk * Math.PI * 3) * 0.25 * a;
-    ek.fast = true;
-    fast = kf;
-    vent = 1;
-    const breath = monsterEvents(m, 'gas', 120, !!g && sk < 0.85);
-    if (breath.length) {
-      safe(() => {
-        const s = QUAGMAW_SKILLS.gas;
-        const at = mouthOf(m, 'eel');
-        for (const { R } of breath) {
-          const ang = m.yaw + (R() - 0.5) * s.a * 1.8;
-          const v = 8 + R() * 7;
-          const gy = safeHeight(g, at.x, at.z);
-          const drop = (at.y - gy - 1) * (v / s.l);
-          const col = enraged && R() < 0.4 ? FLAME[(R() * 4) | 0] : WISP[(R() * 4) | 0];
-          g.fx.emit(at.x, at.y, at.z, Math.sin(ang) * v, -drop, Math.cos(ang) * v, col, 0.18 + R() * 0.16, 0.9 + R() * 0.4, -0.4);
-        }
-      });
-    }
-  } else if (wind === 'ignite') {
-    // Every neck thrown up and back, the vents roaring brighter and brighter.
-    for (const kd of ORDER) {
-      N[kd].ax = -0.5 * we;
-      N[kd].hx = -0.5 * we;
-      N[kd].jaw = 0.8 * we;
-      N[kd].az = (kd === 'toad' ? 0.25 : kd === 'eel' ? -0.25 : 0) * we;
-    }
-    crouch = 0.4 * we;
-    rootY -= 0.3 * we;
-    vent = 1 + we * 0.6;
-  } else if (hit === 'ignite') {
-    const d = ease3(clamp(sk / 0.2, 0, 1));
-    for (const kd of ORDER) {
-      N[kd].ax = -0.5 + 0.7 * d;
-      N[kd].hx = -0.5 + 0.4 * d;
-      N[kd].jaw = 0.8 * (1 - sk);
-      N[kd].az = (kd === 'toad' ? 0.25 : kd === 'eel' ? -0.25 : 0) * (1 - d);
-      N[kd].fast = true;
-    }
-    rootY -= 0.3 * (1 - d);
-    vent = 1.6 - 0.6 * sk;
-    fast = kf;
-  } else if (st === 'recover') {
-    for (const kd of ORDER) N[kd].ax = 0.08;
+    breathFx(m, hit.s >= 0 && hit.s < QUAGMAW_SKILLS.gas.strike * 0.85, rage);
   }
 
-  // ---------------------------------------------------------------- the necks, each with a life of its own
-  for (const n of p.necks) {
-    const sw = SWAY[n.kind];
-    const P = N[n.kind];
-    const kk = P.fast ? kf : k;
-    const idle = hit || wind ? 0.45 : 1;
-    n.segs.forEach((sg, j) => {
-      const w = 0.6 + j * 0.25;
-      // Secondary motion: a wave travels up the neck, each segment a little behind the one below it.
-      const wave = Math.sin(t * sw.f + sw.ph - j * 0.7) * 0.06 * sw.amp * idle * w;
-      const roll = Math.sin(t * sw.f * 0.73 + sw.ph * 1.7 - j * 0.6) * 0.07 * sw.amp * idle * w;
-      approach(sg.rotation, 'x', P.ax / 4 + wave + crouch * 0.05, kk);
-      approach(sg.rotation, 'z', roll + P.az / 4, kk);
-      approach(sg.rotation, 'y', (j === 0 ? P.ay * 0.6 : P.ay * 0.13) + Math.sin(t * sw.f * 0.5 + sw.ph + j) * 0.04 * idle, kk);
-    });
-    // The head keeps roughly level as the neck pitches, and twitches; the jaw works.
-    const twitch = Math.sin(t * 2.7 + sw.ph * 3) * 0.05 + (Math.sin(t * 0.37 + sw.ph) > 0.93 ? 0.15 : 0);
-    approach(n.head.rotation, 'x', -P.ax * 0.45 + P.hx + twitch * idle, kk);
-    approach(n.head.rotation, 'y', Math.sin(t * 1.3 + sw.ph) * 0.12 * idle, kk);
-    const chew = n.kind === 'gator' ? Math.max(0, Math.sin(t * 0.8 + 1)) ** 8 * 0.35 : n.kind === 'eel' ? 0.12 + Math.sin(t * 2.2) * 0.06 : Math.max(0, Math.sin(t * 1.4)) ** 6 * 0.2;
-    approach(n.jaw.rotation, 'x', P.jaw + chew * idle, kk);
-  }
-  // The toad's throat sac swells with venom before it spits (and when it croaks).
-  const toad = p.necks.find((n) => n.kind === 'toad');
-  if (toad) {
-    const croak = Math.max(0, Math.sin(t * 0.6)) ** 12 * 0.25;
-    const s = toad.jaw.scale.y + (sac + croak * (wind || hit ? 0 : 1) - toad.jaw.scale.y) * k;
-    toad.jaw.scale.set(1 + (s - 1) * 0.5, s, 1 + (s - 1) * 0.3);
-  }
-
-  // ---------------------------------------------------------------- enraged: the severed head grows back
-  if (enraged && !m.regrow) m.regrow = { t: 0, fx: 0 };
-  const gator = p.necks.find((n) => n.kind === 'gator');
-  if (m.regrow && gator) {
-    const r = m.regrow;
-    r.t += dt;
-    // Torn off at once, a stump that spurts wisp-gas, then the head heaves back out of it, too big, and settles.
-    const cut = r.t < 0.15 ? 1 - r.t / 0.15 : 0;
-    const grow = r.t < 1.1 ? 0 : clamp((r.t - 1.1) / 1.3, 0, 1);
-    const sc = r.t < 0.15 ? cut : r.t < 1.1 ? 0.02 : grow < 1 ? 0.02 + ease3(grow) * 1.12 - Math.sin(grow * Math.PI) * 0.05 : 1.14 - 0.14 * clamp((r.t - 2.4) / 0.4, 0, 1);
-    gator.head.scale.setScalar(Math.max(0.02, sc));
-    if (g && r.fx === 0 && r.t > 0.05) {
-      r.fx = 1;
-      safe(() => {
-        const at = mouthOf(m, 'gator');
-        scatter(g, at.x, at.y, at.z, [QUAG.hideLo, QUAG.mouth, QUAG.peat, QUAG.moss, QUAG.toothHi], 40, 7, 0.2, 1.1, 9, 3);
-        g.vfx.flash(at.x, at.y, at.z, QUAG.wisp, 3, 0.2);
-        g.audio.tone(90, 0.6, 'sawtooth', 0.16, -40);
-        g.shake(0.4);
-      });
-    }
-    for (const { R } of monsterEvents(m, 'gatorbreath', 30, g && r.t > 0.15 && r.t < 2.4)) {
-      safe(() => {
-        const at = mouthOf(m, 'gator');
-        const fire = r.t > 1.1;
-        g.fx.emit(at.x, at.y, at.z, (R() - 0.5) * 3, 2 + R() * 3, (R() - 0.5) * 3, fire ? [QUAG.hideHi, QUAG.slick, QUAG.moss, QUAG.wisp][(R() * 4) | 0] : WISP[(R() * 4) | 0], 0.16, 0.6, 2);
-      });
-    }
-    if (g && r.fx === 1 && r.t > 2.4) {
-      r.fx = 2;
-      safe(() => {
-        const at = mouthOf(m, 'gator');
-        scatter(g, at.x, at.y, at.z, FLAME, 30, 6, 0.18, 0.8, 4, 2);
-        g.audio.tone(70, 1.1, 'sawtooth', 0.18, 50);
-        g.shake(0.5);
-      });
-    }
-  }
-
-  // ---------------------------------------------------------------- body, tail, legs
-  approach(p.body.rotation, 'x', bodyX, fast);
-  approach(p.body.rotation, 'y', bodyY, fast);
-  p.body.rotation.z = Math.sin(m.step) * 0.025 * walk + Math.sin(t * 0.7) * 0.01;
-  p.tail.forEach((sg, i) => {
-    approach(sg.rotation, 'y', Math.sin(t * 0.9 - i * 0.8) * 0.09 * (1 + i * 0.5) + Math.sin(m.step) * 0.1 * walk - bodyY * 0.6, k);
-    approach(sg.rotation, 'x', Math.sin(t * 0.6 - i * 0.6) * 0.02 + (hit === 'submerge' || wind === 'submerge' ? -0.12 : 0), k);
-  });
-  // Four gator legs, diagonal pairs together; they splay when she crouches or sinks.
-  p.legs.forEach((L) => {
-    const pair = (L.row + (L.side > 0 ? 0 : 1)) % 2 === 0;
-    const ph = m.step + (pair ? 0 : Math.PI);
-    const lift = Math.max(0, Math.cos(ph));
-    approach(L.u.rotation, 'x', -Math.sin(ph) * 0.3 * walk, k);
-    approach(L.u.rotation, 'z', L.side * (lift * 0.18 * walk + crouch * 0.35), k);
-    approach(L.l.rotation, 'z', -L.side * crouch * 0.3, k);
-  });
-
-  // ---------------------------------------------------------------- the vents: wisp green, fire when she rages
-  const vm = p.ventMat;
-  if (vm) {
-    const flick = 0.85 + Math.sin(t * 13) * 0.08 + Math.sin(t * 29) * 0.06;
-    const target = enraged ? QUAG.flame : QUAG.wisp;
-    m._ventCol = m._ventCol || new THREE.Color(QUAG.wisp);
-    m._ventCol.lerp(new THREE.Color(target), Math.min(1, dt * 2));
-    vm.color.copy(m._ventCol).multiplyScalar(Math.min(1.6, (0.75 + vent * 0.35) * flick));
-  }
+  // The vents: wisp green, and fire when she rages.
+  const vent = Math.max(rage ? 0.75 : 0.25, burst, name === 'gas' ? 0.5 + 0.5 * wk : 0);
+  const flick = 0.85 + Math.sin(t * 13) * 0.08 + Math.sin(t * 29) * 0.06;
+  m._ventCol = m._ventCol || new THREE.Color(rage && !m.seenWhole ? QUAG.flame : QUAG.wisp);
+  m._ventCol.lerp(new THREE.Color(rage ? QUAG.flame : QUAG.wisp), Math.min(1, dt * 2));
+  p.ventMat.color.copy(m._ventCol).multiplyScalar(Math.min(1.6, (0.75 + vent * 0.35) * flick));
   for (const { R } of monsterEvents(m, 'vent', 20, !!g)) {
     if (R() >= (6 + vent * 14) / 20) continue;
     safe(() => {
       const i = (R() * QUAGMAW_VENTS_M.length) | 0;
       const v = ventAt(m, i, rootY);
-      const side = v.side;
+      const side = Math.abs(v.lx) > 1 && v.side;
       const c = Math.cos(m.yaw);
       const sn = Math.sin(m.yaw);
       const out = side ? [side * c * 1.2, side * -sn * 1.2] : [0, 0];
-      const fire = enraged && R() < 0.8;
+      const fire = rage && R() < 0.8;
       g.fx.emit(v.x, v.y, v.z, out[0] + (R() - 0.5) * 0.6, (fire ? 3 : 1.2) + R() * 1.5, out[1] + (R() - 0.5) * 0.6, fire ? FLAME[(R() * 4) | 0] : WISP[(R() * 4) | 0], fire ? 0.2 : 0.14, fire ? 0.7 : 1.2, fire ? -3 : -0.6);
     });
   }
-  if (wind) {
-    const pulse = 0.05 + Math.sin(bt * 22) * 0.025 + wk * 0.05;
-    if (enraged) m.model.mat.emissive.setRGB(pulse * 0.45, pulse * 0.18, pulse * 0.05);
+  if (wk) {
+    const pulse = 0.05 + Math.sin(t * 22) * 0.025 + wk * 0.05;
+    if (rage) m.model.mat.emissive.setRGB(pulse * 0.45, pulse * 0.18, pulse * 0.05);
     else m.model.mat.emissive.setRGB(pulse * 0.12, pulse * 0.4, pulse * 0.24);
   }
   // The fen's water itself catches the fire's light.
-  safe(() => g?.world?.quagmawDen?.setRage?.(enraged ? 0.6 + Math.sin(t * 3) * 0.2 : 0));
-  if (g) tickDecals(m, dt, enraged);
-  return { rootY, rootX };
+  safe(() => g?.world?.quagmawDen?.setRage?.(rage ? 0.6 + Math.sin(t * 3) * 0.2 : 0));
+  if (g) tickDecals(m, dt, rage);
+  // (Tipped as a whole, her tail would go into the ground.)
+  return { rootY, rootX: 0, level: true };
 }
 
 export function dead(m, dt, c) {
-  const { u, ease, side, bs, dissolve } = c;
+  const { u, side, bs, dissolve } = c;
   const o = m.obj;
-  const p = m.model.parts;
-  const root = m.model.root;
   clearDecals(m);
-  // She founders: the legs give, the body settles into the mire, and the three necks fall one after another and
-  // lie across the water, jaws hanging open; the light in her vents gutters out.
-  const k1 = ease(clamp(u / 1.2, 0, 1));
-  const k2 = ease(clamp((u - 0.8) / 1.4, 0, 1));
-  const tremor = Math.sin(u * 28) * 0.012 * (1 - k2) * Math.min(1, u * 3);
   o.position.set(m.x, m.y, m.z);
-  o.rotation.set(0, m.yaw, side * 0.12 * k2 + tremor);
-  root.position.y = -1.1 * k1;
-  p.legs.forEach((L) => {
-    L.u.rotation.x *= Math.max(0, 1 - dt * 5);
-    L.u.rotation.z = L.side * 0.6 * k1;
-    L.l.rotation.z = -L.side * 0.4 * k1;
-  });
-  p.necks.forEach((n, i) => {
-    const f = ease(clamp((u - 0.3 - i * 0.35) / 0.9, 0, 1));
-    const lean = n.kind === 'toad' ? 1 : n.kind === 'eel' ? -1 : side;
-    n.segs.forEach((sg, j) => {
-      sg.rotation.x = (0.38 + j * 0.05) * f;
-      sg.rotation.z = lean * 0.18 * f;
-      sg.rotation.y *= Math.max(0, 1 - dt * 4);
-    });
-    n.head.rotation.x = -0.3 * f;
-    n.jaw.rotation.x = 0.45 * f;
-    n.head.scale.setScalar(1);
-  });
-  p.tail.forEach((sg, i) => {
-    sg.rotation.x = 0.06 * k1 * (i + 1);
-    sg.rotation.y = side * 0.12 * k2;
-  });
-  if (p.ventMat) p.ventMat.color.setRGB(0.3 * (1 - k2) + 0.05, 0.9 * (1 - k2) + 0.05, 0.75 * (1 - k2) + 0.05);
+  o.rotation.set(0, m.yaw, 0);
+  fallQuagmaw(m, dt, u, side);
+  // The light in her vents gutters out.
+  const left = 1 - ease3(clamp((u - 0.8) / 1.4, 0, 1));
+  m.model.parts.ventMat.color.setRGB(0.3 * left + 0.05, 0.9 * left + 0.05, 0.75 * left + 0.05);
   const fl = c.fl || {};
-  if (!fl.land && u > 1.7) {
+  if (!fl.land && u > FELL) {
     fl.land = true;
     safe(() => {
       const g = m.game;
@@ -1029,6 +804,6 @@ export function dead(m, dt, c) {
       g.punch?.(0.4);
     });
   }
-  const k3 = dissolve(2.8, 1.0, FX.death, 8);
-  o.scale.setScalar(bs * (1 - k3 * k3));
+  const k = dissolve(2.8, 1.0, FX.death, 8);
+  o.scale.setScalar(bs * (1 - k * k));
 }

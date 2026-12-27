@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3 } from 'three';
 import { blackrockPlate } from '../src/entities/armorBlackrock.js';
-import { buildDarkDwarfAxe, buildDarkDwarfBolt, buildSlagmaster, buildBlackRock, CROSSBOW_MUZZLE } from '../src/entities/darkDwarfModel.js';
+import { buildDarkDwarfBolt, buildSlagmaster, buildBlackRock, CROSSBOW_MUZZLE } from '../src/entities/darkDwarfModel.js';
 
 function geometry(root) {
   const list = [];
@@ -10,8 +10,8 @@ function geometry(root) {
   return list;
 }
 
-test('the four dwarves share geometry between spawns and keep weapons on their moving mounts', () => {
-  for (const build of [buildDarkDwarfAxe, buildDarkDwarfBolt, buildSlagmaster, buildBlackRock]) {
+test('the three dwarves share geometry between spawns and keep weapons on their moving mounts', () => {
+  for (const build of [buildDarkDwarfBolt, buildSlagmaster, buildBlackRock]) {
     const { root, parts } = build();
     const first = geometry(root);
     const next = geometry(build().root);

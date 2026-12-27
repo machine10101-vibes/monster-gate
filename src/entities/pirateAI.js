@@ -17,7 +17,8 @@ import { buildSunlessGuard } from './sunlessGuard.js';
 import { buildSunlessHexer } from './sunlessHexer.js';
 import { HEX_BOLT, NOCT } from '../data/darkPrince.js';
 import { EMBER, IRON_BOLT } from '../data/blackRock.js';
-import { buildDarkDwarfAxe, buildDarkDwarfBolt, buildSlagmaster } from './darkDwarfModel.js';
+import { buildDarkDwarfBolt, buildSlagmaster } from './darkDwarfModel.js';
+import { buildIronbreaker } from './ironbreaker.js';
 import { HURLED_ROCK, OGRE } from '../data/cyclopsKing.js';
 import { EMBER_BOLT, MAGMA } from '../data/magmaLord.js';
 import { HELL, HELL_BOLT } from '../data/pitTyrant.js';
@@ -118,7 +119,7 @@ export const DEFS = {
   darkelfhexer: { name: 'Sunless Hexer', hp: 390, radius: 0.63, speed: 3.3, dmg: 8, gold: [110, 160], aggro: 16, build: buildSunlessHexer },
   shadowguard: { name: 'Vael, the Shadowguard', hp: 1700, radius: 0.85, speed: 3.5, dmg: 11, gold: [450, 650], aggro: 17, build: buildSunlessGuard },
   // The dark dwarfs of the Blackrock Delve (level 72 and up): slower than elves, and harder to put down.
-  darkdwarfaxe: { name: 'Blackrock Ironbreaker', hp: 560, radius: 0.7, speed: 3.2, dmg: 8, gold: [115, 170], aggro: 15, build: buildDarkDwarfAxe },
+  darkdwarfaxe: { name: 'Blackrock Ironbreaker', hp: 560, radius: 0.7, speed: 3.2, dmg: 8, gold: [115, 170], aggro: 15, build: buildIronbreaker },
   darkdwarfbolt: { name: 'Blackrock Arbalest', hp: 420, radius: 0.68, speed: 3.0, dmg: 9, gold: [125, 180], aggro: 16, build: buildDarkDwarfBolt },
   slagmaster: { name: 'Gorrim, the Slagmaster', hp: 1900, radius: 0.95, speed: 3.1, dmg: 12, gold: [500, 700], aggro: 17, build: buildSlagmaster },
   cyclopsbrute: { name: 'One-Eyed Brute', hp: 680, radius: 1.25, speed: 3.3, dmg: 9, gold: [140, 200], aggro: 16, build: buildCyclopsBrute },

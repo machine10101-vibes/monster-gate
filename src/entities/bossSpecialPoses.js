@@ -205,103 +205,32 @@ export const BODY = {
     add(p.head, 'z', -0.05 * call * sin(s * 40 - 0.7));
     add(p.tail, 'z', 0.3 * call * sin(s * 40 - 1.4));
   },
-  // The bell swings right over; both claws come down for the near ring, and again for the far one.
-  bellwarden: ({ s, k, add, root, p }) => {
-    const up = k([-1.2, 0], [-0.45, 1], [-0.12, 1.06], [0, -0.3, 'in'], [0.2, -0.2], [0.42, 1], [0.48, 1.05], [0.6, -0.35, 'in'], [0.95, -0.3], [1.5, 0]);
-    p.claws.forEach((c, i) => {
-      add(c.a, 'x', -1.05 * up);
-      add(c.a, 'y', (i ? 1 : -1) * 0.25 * up);
-      add(c.h, 'x', -0.4 * up);
-      add(c.f, 'x', -0.5 * max(0, up));
-    });
-    add(p.body, 'x', -0.16 * up);
-    add(p.shell, 'x', -0.08 * up);
-    root.y += 0.12 * max(0, up) - 0.1 * max(0, -up);
-    add(p.bell, 'x', k([-1.2, 0], [-0.7, 0.7], [-0.35, -0.9], [0, 1.15], [0.3, -1], [0.6, 1.1], [0.95, -0.7], [1.3, 0.4], [1.7, 0]));
-    add(p.head, 'x', -0.2 * up);
+  // It hammers the floor with both claws, twice, to its own bell: src/entities/bellwarden.js has all of it but how the tower shakes as they land.
+  bellwarden: ({ s, k, add, p }) => {
+    const jar = k([-0.01, 0], [0, 1], [0.3, 0], [0.59, 0], [0.6, 1], [1, 0]);
+    add(p.shell, 'z', 0.03 * jar * sin(s * 46));
+    p.kelp.forEach((g, i) => add(g, 'x', 0.16 * jar * sin(s * 30 + i)));
   },
-  // Wings wide, both scythes behind her; the right crosses, and then the left.
-  velthra: ({ s, k, add, root, p }) => {
-    const [A, B] = p.arms;
-    const wind = k([-1, 0], [-0.4, 1], [-0.1, 1]);
-    const cut = [k([-0.1, 0], [0.03, 1, 'in'], [0.3, 1], [0.8, 0]), k([0.28, 0], [0.42, 1, 'in'], [0.75, 1], [1.2, 0])];
-    [[A, cut[0], k([-0.1, 1], [0.03, 0, 'in'])], [B, cut[1], k([0.28, 1], [0.42, 0, 'in'])]].forEach(([arm, c, held]) => {
-      const h = wind * (s < 0.5 ? held : 0);
-      add(arm.a, 'x', -1.15 * h + 0.3 * c);
-      add(arm.a, 'z', arm.side * (0.85 * h - 0.55 * c));
-      add(arm.b, 'x', -0.35 * h + 0.15 * c);
-      add(arm.c, 'x', -1.5 * h - 0.15 * c);
-    });
-    add(p.chest, 'x', k([-1, 0], [-0.4, -0.3], [-0.1, -0.32], [0.03, 0.2, 'in'], [0.28, 0.05], [0.42, 0.26, 'in'], [1.2, 0]));
-    add(p.chest, 'y', A.side * k([-1, 0], [-0.3, 0.3], [0.04, -0.4, 'in'], [0.26, -0.35], [0.43, 0.45, 'in'], [0.7, 0.4], [1.2, 0]));
-    add(p.head, 'x', k([-1, 0], [-0.4, 0.2], [0.03, -0.15], [1.2, 0]));
-    const wing = k([-1, 0], [-0.4, 1], [0.6, 0.9], [1.2, 0]);
-    for (const W of p.wings) {
-      add(W.g, 'z', W.side * (0.9 + sin(s * 55) * 0.07) * wing);
-      add(W.g, 'y', -W.side * 0.85 * wing);
-      add(W.g, 'x', -0.35 * wing);
-    }
-    root.y += k([-1, 0], [-0.3, 0.18], [0.03, -0.06, 'in'], [0.27, 0.05], [0.42, -0.08, 'in'], [1, 0]);
-    root.x += k([-0.1, 0], [0.04, 0.12, 'in'], [0.28, 0.02], [0.43, 0.14, 'in'], [1, 0]);
+  // Wings wide, both scythes behind her; the right crosses, and then the left: src/entities/velthra.js has all of it but how she jars as they land.
+  velthra: ({ s, k, add, p }) => {
+    const jar = k([-0.01, 0], [0.02, 1], [0.25, 0], [0.4, 0], [0.42, 1], [0.8, 0]);
+    add(p.head, 'z', 0.05 * jar * sin(s * 52));
+    p.feelers.forEach((f, i) => add(f, 'x', 0.2 * jar * sin(s * 34 + i)));
   },
-  // Up on its haunches with both wings over its back; one sweep of them for the volley.
-  skyrend: ({ s, k, add, root, p }) => {
-    const open = k([-1.05, 0], [-0.5, 1], [0.85, 1], [1.5, 0]);
-    const flap = k([-1.05, 0], [-0.4, 1.05], [-0.08, 1.2], [0.1, -0.35, 'in'], [0.3, 0.75], [0.42, 0.8], [0.55, -0.25, 'in'], [1.4, 0]);
-    const sweep = k([-0.5, 0], [-0.1, -0.3], [0.1, 0.75, 'in'], [0.4, 0], [0.55, 0.5, 'in'], [1.2, 0]);
-    for (const W of p.wings) {
-      add(W.a, 'x', 1.72 * open);
-      add(W.a, 'y', -W.side * (1.38 * open + sweep));
-      add(W.a, 'z', W.side * flap);
-      add(W.b, 'y', -W.side * 0.28 * open);
-      add(W.b, 'z', W.side * flap * 0.35);
-      add(W.c, 'y', W.side * 0.22 * open);
-    }
-    const rear = k([-1.05, 0], [-0.4, 0.42], [-0.06, 0.46], [0.12, 0.12, 'in'], [0.4, 0.2], [0.6, 0, 'in']);
-    root.x -= 0.95 * rear;
-    root.y += 1.7 * rear;
-    p.fore.forEach((L, i) => {
-      add(L.u, 'x', -1.5 * rear);
-      add(L.l, 'x', 1.7 * rear);
-    });
-    p.hind.forEach((L) => add(L.u, 'x', 1.0 * rear));
-    add(p.neck, 'x', k([-1.05, 0], [-0.4, -0.05], [0.1, 0.35, 'in'], [1, 0]));
-    add(p.head, 'x', k([-1.05, 0], [-0.4, -0.25], [0.1, 0.1, 'in'], [1, 0]));
-    add(p.jaw, 'x', k([-0.7, 0], [-0.2, 0.5], [0.6, 0.45], [1, 0]));
+  // Three beats of its wings, and the feathers fly out of them: src/entities/skyrend.js has all of it but how its crest and its head shake as they go.
+  skyrend: ({ s, k, add, p }) => {
+    const jar = k([-0.01, 0], [0.04, 1], [0.24, 0], [0.26, 0], [0.3, 1], [0.5, 0], [0.52, 0], [0.56, 1], [0.8, 0]);
+    add(p.head, 'z', 0.04 * jar * sin(s * 50));
+    p.crest.forEach((c, i) => add(c, 'z', 0.08 * jar * sin(s * 44 + i)));
   },
-  // One neck after another draws back and is thrown out behind its breath.
-  quagmaw: ({ s, k, add, root, p }) => {
-    const turn = { eel: 0, toad: 1, gator: 2 };
-    for (const n of p.necks) {
-      const at = turn[n.kind] * 0.45;
-      const back = k([-1.15, 0], [-0.45, 1], [Math.max(-0.1, at - 0.14), 1.1], [at + 0.02, 0, 'in']);
-      const out = k([at - 0.1, 0], [at + 0.04, 1, 'in'], [at + 0.5, 1], [at + 0.95, 0]);
-      n.segs.forEach((g, j) => {
-        add(g, 'x', -0.17 * back + 0.13 * out + out * sin(s * 40 + j) * 0.01);
-        add(g, 'y', (j === 0 ? 0.3 : 0.05) * out * [1, -1, 0][turn[n.kind]] * -1);
-      });
-      add(n.head, 'x', 0.1 * back - 0.08 * out);
-      add(n.jaw, 'x', 0.3 * back + 0.75 * out);
-    }
-    add(p.body, 'x', k([-1.15, 0], [-0.4, -0.07], [0.05, 0.06, 'in'], [1.3, 0.05], [1.7, 0]));
-    root.y += k([-1.15, 0], [-0.4, 0.08], [0.05, -0.08], [1.7, 0]);
+  // One neck after another draws back and is thrown out behind its breath: src/entities/quagmaw.js has all of it but how the lanterns on her back jump at each.
+  quagmaw: ({ s, k, add, p }) => {
+    const jar = k([-0.01, 0], [0.04, 1], [0.4, 0], [0.45, 0], [0.49, 1], [0.86, 0], [0.9, 0], [0.94, 1], [1.4, 0]);
+    p.lamps.forEach((g, i) => add(g, 'x', 0.2 * jar * sin(s * 30 + i)));
   },
-  // The scythe goes back behind him; he spins with the throw; and turns after it, one hand out, till it is his again.
-  grimthresh: ({ s, k, add, root, p }) => {
-    const coil = k([-1.2, 0], [-0.4, 1], [-0.12, 1.05], [0.02, 0, 'in']);
-    add(p.body, 'y', k([-1.2, 0], [-0.4, -0.75], [-0.12, -0.8], [0.12, 1.5, 'in'], [1.4, TAU], [9, TAU]));
-    root.y -= 0.35 * coil + 0.12 * k([0, 0], [0.2, 1], [1.3, 1], [1.7, 0]);
-    add(p.chest, 'x', 0.1 * coil + 0.12 * k([0, 0], [0.12, 1], [1.4, 0]));
-    p.arms.forEach((A) => {
-      const right = A === p.arms[1];
-      add(A.a, 'x', right ? 0.4 * coil - 1.45 * k([-0.05, 0], [0.1, 1, 'in'], [1.45, 1], [1.8, 0]) : -0.4 * coil - 0.5 * k([0, 0], [0.15, 1], [1.4, 1], [1.8, 0]));
-      add(A.a, 'z', A.side * (0.55 * coil + (right ? 0.15 : 0.9) * k([0, 0], [0.15, 1], [1.4, 1], [1.8, 0])));
-    });
-    add(p.scythe, 'z', 2.1 * coil);
-    p.legs.forEach((L) => {
-      add(L.u, 'x', -0.35 * coil);
-      add(L.l, 'x', 0.6 * coil);
-    });
-    add(p.head, 'z', -0.1 * coil);
+  // He turns once round himself with the scythe, lets it go, and has it back: src/entities/grimthresh.js has all of it but how the thatch on his shoulders jumps at each.
+  grimthresh: ({ s, k, add, p }) => {
+    const jar = k([-0.01, 0], [0.06, 0], [0.1, 1], [0.6, 0], [1.48, 0], [1.52, 1], [2.1, 0]);
+    p.pads.forEach((g, i) => add(g, 'z', 0.12 * jar * sin(s * 32 + i)));
   },
 };
