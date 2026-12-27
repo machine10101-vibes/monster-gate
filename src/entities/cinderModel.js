@@ -1,7 +1,7 @@
 import { hash3 } from '../engine/voxel.js';
 import { GLOW } from './piratePaint.js';
 import { both, carveForm, clamp01, ell, hoop, path, plates, slab, toneAt, vnoise } from './giantForm.js';
-import { graspForm, hang, hangSkirt, ragged, rebody } from './giantBody.js';
+import { hang, hangSkirt, ragged, rebody } from './giantBody.js';
 
 /**
  * The cinderkin of the Emberdeep, carved on the bodies of src/entities/giantBody.js: plates of basalt that stand proud
@@ -23,7 +23,6 @@ const DEEP = 0x9c1e04 | GLOW;
 const CHAR = 0x0a0709;
 
 const BUILD = {
-  caller: { W: 9.2, D: 5.9, belly: 0, arm: 3.4, leg: 4.1, shoulderX: 13.5, legX: 5, neck: 3, K: 1.55 },
   lord: { W: 14.4, D: 9, belly: 0, arm: 5.8, leg: 6.5, shoulderX: 20, legX: 7.6, neck: 5.2, K: 1.65 },
 };
 
@@ -96,43 +95,6 @@ function heatOf(B, part, q) {
 
 /* ------------------------------------------------------------ heads ------------------------------------------------------------ */
 
-/** Ashara's: a face of dark glass, burning eyes, a crown of glass blades, and hair that is fire. */
-const callerHead = (K) => carveForm({
-  K, box: [-14, 14, -6, 32, -22, 10], blend: 1, shell: 0, core: BASALT[0],
-  shapes: [
-    ell('face', [0, 8.6, -0.4], [5.6, 6.5, 6.1]),
-    ell('face', [0, 2.6, 2.2], [3.7, 3.4, 3.8]),
-    ell('nose', [0, 5.6, 5.9], [0.85, 1.9, 1.1]),
-    path('lip', [[-1.9, 2.4, 5.4], [0, 2.7, 6.1], [1.9, 2.4, 5.4]], 0.6, 0.6),
-    ...both((k) => [ell('cheek', [k * 3.4, 5.2, 3.2], [1.9, 1.5, 2.1]), path('brow', [[k * 1, 8.9, 5.5], [k * 3, 9.8, 4.9], [k * 4.8, 10, 3]], 0.8, 0.5)]),
-    hoop('band', [0, 12, -0.8], 5.5, 0.95, 'y', { h: 1.3 }),
-    ...[-3, -2, -1, 0, 1, 2, 3].map((i) => {
-      const a = i * 0.42;
-      return shard('blade', [Math.sin(a) * 5.5, 12.2, Math.cos(a) * 5.5 - 0.8], [Math.sin(a) * 0.4, 0.95, Math.cos(a) * 0.16], 12.6 - Math.abs(i) * 1.7, 1.35);
-    }),
-    tongue(0, 12, -3.4, 15, 3.8, 0, -8, 1), tongue(-3.4, 11, -3, 11, 2.9, -3.4, -7, 2), tongue(3.4, 11, -3, 12, 2.9, 3.4, -7.4, 3),
-    ...[[-4, 1], [0, 2], [4, 3]].map(([x, s]) => path('flame', [[x, 12, -4.6], [x * 1.25, 7, -7.4 - (x ? 0 : 1)], [x * 1.2, 1, -8.4], [x * 1.5, -5, -9.4 - s]], 3.1, 0.4, { hard: true, pow: 1.2 })),
-  ],
-  paint: (q) => {
-    const { x, y, z, d, tag } = q;
-    if (tag === 'flame') return blaze(q, -0.04);
-    if (d > 0) return 0;
-    if (tag === 'blade') return Math.abs(q.shape.along(x, y, z) - 0.16) < 0.06 ? HOT : glass(q, 1);
-    if (tag === 'band') return Math.abs(y - 12) < 0.6 ? (Math.floor((Math.atan2(x, z) + 9) * 4) % 2 ? FIRE : RED) : toneAt(BASALT, 0.5 + q.ny * 0.4);
-    const ax = Math.abs(x);
-    if (z > 2.5) {
-      // Long eyes with no whites to them, dark-lidded, and a tear of fire run down from each.
-      const u = ax - 2.7;
-      const v = y - 7.7 - u * 0.2;
-      const lid = Math.abs(v) / (1.05 - Math.min(1, (u / 2) ** 2) * 0.8);
-      if (Math.abs(u) < 1.9 && lid < 1.7) return lid > 1 ? CHAR : Math.abs(u) < 0.62 ? WHITE : HOT;
-      if (ax > 2.4 && ax < 3.1 && y < 6.2 && y > 1.8) return y > 4.4 ? FIRE : RED;
-      if (tag === 'lip' && ax < 1.9 && y > 1.8 && y < 3.3) return y > 2.5 ? RED : DEEP;
-    }
-    return toneAt(BASALT, 0.6 + q.ny * 0.2 + q.nz * 0.12 - q.crease * 0.3 + (vnoise(x * 0.3, y * 0.3, z * 0.3, 323) - 0.5) * 0.3);
-  },
-});
-
 /** Kharzul's: a mask of basalt over white fire, horns of black glass as long as a man, and a beard that drips. */
 const lordHead = (K) => carveForm({
   K, box: [-23, 23, -11, 34, -14, 14], blend: 0.9, shell: 1.1, core: DEEP & 0xffffff,
@@ -179,27 +141,6 @@ const BROAD = plates(6.6, 339, 1.2);
 
 /* ------------------------------------------------------------ what they carry ------------------------------------------------------------ */
 
-/** A ball of fire under a hand: a white heart, bands of fire winding round it, and licks thrown off it. */
-function paintOrb(K, r, sun = false) {
-  const shapes = [ell('heart', [0, 0, 0], [r, r, r])];
-  const n = sun ? 9 : 5;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + 0.3;
-    const L = sun ? r * (i % 2 ? 0.75 : 1.2) : r * 0.95;
-    const at = (o, t) => [Math.cos(a + t) * o, Math.sin(a + t) * o, Math.sin(i * 2.1) * r * 0.3];
-    shapes.push(path('flame', [at(r * 0.7, 0), at(r + L * 0.45, 0.24), at(r + L, 0.62)], r * 0.36, 0.2, { hard: true }));
-  }
-  const m = r * 2.3 + 1;
-  return carveForm({
-    K, box: [-m, m, -m, m, -m, m], shapes, core: WHITE & 0xffffff, paint: (q) => {
-      if (q.tag === 'flame') return blaze(q, 0.16);
-      if (q.d > 0) return 0;
-      const w = Math.sin(Math.atan2(q.z, q.x) * 2 + q.y * 1.5) + (vnoise(q.x * 0.8, q.y * 0.8, q.z * 0.8, 351) - 0.5) * 1.3;
-      return w > 0.35 ? WHITE : w > -0.35 ? HOT : sun ? HOT : FIRE;
-    },
-  });
-}
-
 /**
  * A maul: a beam for a haft and a great block for a head. Skorr's is cast iron with a furnace in it; the Magma Lord's
  * is a lump of the mountain, split by fire and grown through with horns of black glass.
@@ -237,37 +178,6 @@ function paintMaul(K, len, hw, lord) {
       }
       if (d > 0) return 0;
       return lord ? (vnoise(x * 0.8, y * 0.3, z * 0.8, 352) > 0.66 ? RED : toneAt(BASALT, 0.35 + q.nz * 0.2)) : iron(q, -0.12);
-    },
-  });
-}
-
-/** Ashara's brand: a rod of glass, its head four claws closed round a flame that never goes out. */
-function paintBrand(K) {
-  const L = 40;
-  return carveForm({
-    K, box: [-7, 7, -11, L + 20, -7, 7], shell: 0.5, blend: 0.7, core: GLASS[0],
-    shapes: [
-      path('rod', [[0, -9, 0], [0.3, 12, 0.3], [-0.3, 28, -0.3], [0, L, 0]], 1.05, 1.25),
-      ell('knob', [0, L - 1, 0], [2.1, 1.7, 2.1], { hard: true }), ell('knob', [0, -9, 0], [1.6, 2.2, 1.6], { hard: true }), hoop('ring', [0, 26, 0], 1.3, 0.62), hoop('ring', [0, 11, 0], 1.2, 0.62),
-      ...[0, 1, 2, 3].map((i) => {
-        const a = (i / 4) * Math.PI * 2 + 0.4;
-        const p = (o, y) => [Math.sin(a) * o, y, Math.cos(a) * o];
-        return path('claw', [p(1.2, L - 1), p(4.2, L + 2.6), p(4.4, L + 7), p(2.6, L + 11.4)], 1.05, 0.25, { hard: true });
-      }),
-      tongue(0, L + 1.4, 0, 16, 2.7, 0.8, -1, 1), tongue(0.8, L + 2, -0.6, 10, 1.9, 1.6, 0.6, 2), tongue(-0.8, L + 2, 0.6, 11, 1.9, -1.4, 0.4, 3),
-    ],
-    paint: (q) => {
-      const { x, y, z, d, tag } = q;
-      if (tag === 'flame') return blaze(q);
-      if (tag === 'claw' || tag === 'knob') return glass(q, 5);
-      if (tag === 'ring') return d > 0 ? 0 : FIRE;
-      if (y > -5 && y < 8) {
-        const f = (((y / 1.6 + Math.atan2(x, z) / 6.283) % 1) + 1) % 1;
-        return d > 0.4 ? 0 : f < 0.25 ? ASH[0] : toneAt(ASH, 0.35 + f * 0.5);
-      }
-      if (d > 0) return 0;
-      // Fire winds up the rod.
-      return Math.abs((((y / 9 + Math.atan2(x, z) / 6.283) % 1) + 1) % 1 - 0.5) < 0.06 ? RED : glass(q, 6);
     },
   });
 }
@@ -379,61 +289,6 @@ function kindle(parts, piece, key, head, { at = COARSE, ramp = BASALT, wear = ()
   });
   parts.flames = [];
   return B;
-}
-
-export function flamecallerExtras(parts, piece) {
-  const B = kindle(parts, piece, 'caller', callerHead, {
-    at: FINE,
-    hands: [graspForm(BUILD.caller.arm, -1, 3.2, 4.8)],
-    wear: (part, k, q) => {
-      if (part === 'torso' && q.y > 6 && q.y < 22) {
-        // A bodice of glass scales, edged in fire.
-        const top = 19.4 + Math.cos(q.x * 0.5) * -1.1 + Math.abs(q.x) * 0.14;
-        if (q.y > top) return 0;
-        if (q.d > 0.9) return -1;
-        if (q.y > top - 0.9) return HOT;
-        const row = Math.floor(q.y / 1.9);
-        const u = (((Math.atan2(q.x, q.z) * 6.4 + (row % 2) * 0.5) % 1) + 1) % 1;
-        const v = (((q.y % 1.9) + 1.9) % 1.9) / 1.9;
-        return v < 0.34 - Math.abs(u - 0.5) * 0.3 ? GLASS[0] : toneAt(GLASS, 0.36 + v * 0.42 + q.ny * 0.2 + (hash3(row, Math.floor(Math.atan2(q.x, q.z) * 6.4 + (row % 2) * 0.5), 0, 379) - 0.5) * 0.3);
-      }
-      if (part === 'foreArm' && q.tag === 'arm' && (Math.abs(q.y + 9) < 0.7 || Math.abs(q.y + 6.4) < 0.7)) return q.d > 0.8 ? -1 : HOT;
-      return 0;
-    },
-  });
-  parts.head.scale.setScalar(1.1);
-  hang(parts.body, piece, 'gorget', () => paintCuff(B.K, B.neck + 2.2, 9, 4.4), 0, 25.6, 0);
-  hang(parts.body, piece, 'heart', () => paintHeart(B.K, 2.1), 0, 18.6, B.D + 0.7);
-  // A robe of hanging ash in long folds; its hem has never stopped burning.
-  const ash = (p) => (p.hem < 1 ? WHITE : p.hem < 2.1 ? HOT : p.hem < 3.6 + p.fold ? FIRE : p.hem < 5.4 + p.fold * 1.6 ? DEEP : toneAt(ASH, 0.44 + p.fold * 0.42 - p.t * 0.16));
-  hangSkirt(parts, piece, 'robe', {
-    len: 38, flare: 5, open: 1.1, layers: [
-      { out: 1, thick: 0.9, hem: (a) => (Math.abs(a) < 0.6 ? 30 - Math.abs(a) * 10 : 0), paint: (p) => (p.hem < 1.1 || Math.abs(p.a) > 0.5 ? HOT : rune(p.a * 9, p.h, 6) ? FIRE : toneAt(GLASS, 0.24 + (hash3(Math.floor(p.a * 7), Math.floor(p.h / 5), 0, 380) - 0.5) * 0.3)) },
-      { out: -0.8, thick: 1.2, hem: ragged(38, 17, 4, 381), folds: 15, deep: 1.1, paint: ash },
-    ],
-  });
-  // Her cloak is two wings of ash with fire along their edges.
-  parts.cape = hang(parts.body, piece, 'shawl', () => carveForm({
-    K: B.K, box: [-(B.shoulderX + 9), B.shoulderX + 9, -31, 10, -(B.D + 12), 6], shell: 0, blend: 1.4, core: ASH[0],
-    shapes: [
-      path('roll', [[B.shoulderX - 1, -2.4, 1], [B.shoulderX - 4, 0, -3], [0, 1.2, -5.4], [-B.shoulderX + 4, 0, -3], [-B.shoulderX + 1, -2.4, 1]], 2, 2),
-      ...[-3, -2, -1, 0, 1, 2, 3].map((i) => path('fold', [[i * 3.2, 0, -4.8], [i * 3.7, -12, -(B.D + 1.6)], [i * 4.4, -28 + Math.abs(i) * 2.2, -(B.D + 5 - Math.abs(i) * 0.5)]], 2.1, 1.5, { flat: 1.25 })),
-      ...both((k) => [tongue(k * (B.shoulderX - 1), -1, 0, 9, 2, k * 4, -3, k + 3), tongue(k * (B.shoulderX - 4), 0, -2, 8, 1.8, k * 2, -4, k + 7)]),
-    ],
-    paint: (q) => {
-      if (q.tag === 'flame') return blaze(q);
-      if (q.d > 0) return 0;
-      if (q.tag === 'roll') return toneAt(ASH, 0.6 + q.ny * 0.26 - q.crease * 0.3);
-      const t = q.shape.along(q.x, q.y, q.z);
-      return t > 0.985 ? WHITE : t > 0.95 ? HOT : t > 0.89 ? FIRE : t > 0.83 ? DEEP : toneAt(ASH, 0.52 - q.crease * 0.42 + q.ny * 0.2 - t * 0.1);
-    },
-  }), 0, 25.5, 0);
-  parts.sword.add(piece('brand', () => paintBrand(B.K)));
-  parts.staff = 18;
-  // The white sun turns over her open left hand; she sends its fire down the line she has marked.
-  parts.gun = hang(parts.handL, piece, 'sun', () => paintOrb(B.K, 3.1, true), 0, -4.8, 0.5);
-  parts.orb = parts.gun;
-  parts.gun.userData.muzzle = [0, 0, 0];
 }
 
 export function lordExtras(parts, piece) {

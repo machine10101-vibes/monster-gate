@@ -1033,7 +1033,7 @@ export const MONSTERS = [
   },
   {
     id: 'flamecaller', name: 'Ashara, the Flamecaller', level: 140, temper: 'Exultant', style: 'Ranged', habitat: 'The Brimstone Vault, the last hall before the heart of the mountain in the Emberdeep',
-    desc: 'Tall and narrow, robed in hanging ash with a crown of flame that never gutters, a brand of black glass in her right hand and a sun of white fire turning over her left. Ashara does not close. She marks a line and sends the fire down it, and it hits like a furnace door opening.',
+    desc: 'A tall, narrow queen of black glass, robed in hanging ash that burns at every hem. A flame stands on each of the seven blades of her crown, one for every note of her song. She carries a brand with four claws to it, and over her left palm a small white sun turns in its ring. Ashara does not close. She marks a line, then takes the sun up in the claws and slings it, or brings it to her lips and sings it away through the ring; and she has to tip the brand over her palm for another. Left alone she sings with her arms wide, lights the flame that has gone out with a fingertip, or draws a line of fire on the floor. When she dies the seven go out one by one, everything she wears burns away, and what stands there is dark glass, which breaks.',
     lore: 'Ashka the Fire-Watcher says she has heard the Flamecaller singing down the vents on still nights, and that the burning river runs faster when she does.',
   },
   {
