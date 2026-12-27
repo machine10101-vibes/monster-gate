@@ -418,6 +418,8 @@ const LOOK = {
   jaw: CALLER_AT.jaw, cloths: { cape: { top: -2, wide: 0.3, stiff: 34, damp: 5.2, behind: true } },
   gait: { stride: 0.82, lift: 0.24, swing: 0.7, wide: 0.02 },
   extra(p, hang) {
+    // What a portrait of it is of: its face, not all that hangs from its horns.
+    p.bust = p.head.children.filter((o) => o.isMesh)[1];
     p.heart = hang(p.body, CALLER_AT.heart, 'heart');
     p.cape = hang(p.body, CALLER_AT.cape, 'cape');
     p.fingersL = hang(p.handL, CALLER_AT.fingers, 'fingers');

@@ -428,6 +428,8 @@ const LOOK = {
   gait: { stride: 0.7, lift: 0.05, swing: 0.4, wide: 0.02 }, jaw: CALLER_AT.jaw,
   extra(p, hang) {
     const root = p.hip.parent;
+    // What a portrait of her is of: her face, not all of the fire on it.
+    p.bust = p.head.children.find((o) => o.isMesh);
     p.wicks = CALLER_AT.wicks.map((at) => hang(p.head, at, 'wick'));
     p.mane = hang(p.head, CALLER_AT.mane, 'mane');
     p.tress = hang(p.head, CALLER_AT.tress, 'tress');
