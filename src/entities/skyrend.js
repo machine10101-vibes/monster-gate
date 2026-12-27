@@ -119,24 +119,26 @@ export function buildSkyrend() {
 /* How each lot of feathers lies, and each bone of the wing, by the way it points: 0 straight back (the bones: straight out), in radians; shut, and open. */
 const BONES = [[1.8, 0.16], [-1.24, -0.12], [1.76, 0.1]];
 const LIE = { tert: [-0.2, 0.02], secA: [-0.12, -0.06], secB: [0.02, -0.17], priA: [0.04, -0.44], priB: [0.09, -0.82], priC: [0.14, -1.22] };
+const FOLDS = { bones: BONES, lie: LIE, roll: 1.2 };
 const SHUT = { open: 0, flap: 0, sweep: 0, att: 0, bow: 0, lag: 0 };
 /**
  * A wing: `open` 0 shut along its side to 1 stretched out; held `flap` up from the level, swung `sweep` forward, its front edge
  * turned down by `att` (less than 0, up: the flat of it to whoever is before it), its hand bent `bow` up from its arm, and the ends of its
- * feathers `lag` behind it.
+ * feathers `lag` behind it. `folds` is how it lies shut, for a wing that does not lie as this one does: its bones, its feathers, and `roll`,
+ * how far its flat is turned down from the level.
  */
-function wingAt(w, { open, flap, sweep, att, bow, lag }) {
+export function wingAt(w, { open, flap, sweep, att, bow, lag }, { bones, lie, roll } = FOLDS) {
   const s = w.side;
   const lifts = ramp(0, 0.62, open);
-  const [a, b, c] = BONES.map(([shut, wide]) => lerp(shut, wide, open));
+  const [a, b, c] = bones.map(([shut, wide]) => lerp(shut, wide, open));
   w.a.quaternion.setFromAxisAngle(Y, -s * lerp(0.07, sweep, lifts));
-  w.a.quaternion.multiply(_q.setFromAxisAngle(Z, s * lerp(-1.2 + flap * 0.2, flap, lifts)));
+  w.a.quaternion.multiply(_q.setFromAxisAngle(Z, s * lerp(flap * 0.2 - roll, flap, lifts)));
   w.a.quaternion.multiply(_q.setFromAxisAngle(X, att * lifts));
   w.a.quaternion.multiply(_q.setFromAxisAngle(Y, s * a));
   w.b.quaternion.setFromAxisAngle(Z, s * bow * 0.6 * lifts).multiply(_q.setFromAxisAngle(Y, s * (b - a)));
   w.c.quaternion.setFromAxisAngle(Z, s * bow * lifts).multiply(_q.setFromAxisAngle(Y, s * (c - b)));
   for (const l of w.lots) {
-    const [shut, wide] = LIE[l.lot];
+    const [shut, wide] = lie[l.lot];
     l.quaternion.setFromAxisAngle(Y, s * (lerp(shut, wide, open) - [a, b, c][l.on])).multiply(_q.setFromAxisAngle(X, lag * lifts * (l.on === 2 ? 1 : 0.5)));
   }
 }

@@ -73,6 +73,8 @@ const WALKERS = [
   ['tombjackal', 1.2, 3.9, 0.15, ['wander']],
   ['embalmer', 1.1, 3, 0.15, ['wander']],
   ['sunvizier', 1.3, 3.1, 0.15, ['wander']],
+  // (Up from where she lay and off at a run in the same breath, the toes of one hind foot scuff the floor. How she ends is in tests/great-sphinx.test.js.)
+  ['greatsphinx', 1.3, 3.4, 0.4, ['wander', 'pawfall', 'clawrend', 'sunstamp', 'sungaze'], null],
   ['blackrockking', 1, 3, 0.15, ['wander', 'hammerfall', 'sweep', 'rush', 'quake']],
   ['holythroneguard', 1, 3.3, 0.1, ['wander']],
   ['holylightbearer', 1, 3.0, 0.1, ['wander']],

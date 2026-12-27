@@ -48,7 +48,7 @@ export const FACES = {
   "grandiose": "d6d2d7c0",
   "gravehusk": "8e8a670c",
   "gravewright": "23af713f",
-  "greatsphinx": "e114c9a5",
+  "greatsphinx": "cbb2ea6d",
   "grimmaul": "34534347",
   "grimthresh": "18b995be",
   "gunner": "ac743536",

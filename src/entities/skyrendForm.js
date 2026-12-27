@@ -230,7 +230,7 @@ const crest = () => carveForm({
  * A feather from `a` to `b`, `wide` to each side of its shaft and flat the way `n` faces. `at(x, y, z)`: { t down it, c across it (-1 to 1), h
  * through it }. `slot` narrows the outer half of it on one side, as the longest of an eagle's are.
  */
-function vane(a, b, wide, { n = [0, 1, 0], tag = 'vane', thick = 0.62, slot = 0, square = 0.16, bow = 0 } = {}) {
+export function vane(a, b, wide, { n = [0, 1, 0], tag = 'vane', thick = 0.62, slot = 0, square = 0.16, bow = 0 } = {}) {
   const v = b.map((w, i) => w - a[i]);
   const L = hypot(...v);
   const u = v.map((w) => w / L);
