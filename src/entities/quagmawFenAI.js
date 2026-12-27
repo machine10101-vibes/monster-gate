@@ -1,7 +1,7 @@
 import * as quagmaw from './quagmawAI.js';
 import * as boglingAI from './boglingAI.js';
 import * as boglingLook from './bogling.js';
-import { buildQuagmaw } from './quagmawModel.js';
+import { buildQuagmaw } from './quagmaw.js';
 
 /** The Drowned Fen: Quagmaw, the Mire Hydra, and the Boglings that lie in the reeds along the boardwalk to her. */
 const bogling = { ...boglingAI, animate: boglingLook.animate, dead: boglingLook.dead };

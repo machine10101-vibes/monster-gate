@@ -223,22 +223,10 @@ export const BODY = {
     add(p.head, 'z', 0.04 * jar * sin(s * 50));
     p.crest.forEach((c, i) => add(c, 'z', 0.08 * jar * sin(s * 44 + i)));
   },
-  // One neck after another draws back and is thrown out behind its breath.
-  quagmaw: ({ s, k, add, root, p }) => {
-    const turn = { eel: 0, toad: 1, gator: 2 };
-    for (const n of p.necks) {
-      const at = turn[n.kind] * 0.45;
-      const back = k([-1.15, 0], [-0.45, 1], [Math.max(-0.1, at - 0.14), 1.1], [at + 0.02, 0, 'in']);
-      const out = k([at - 0.1, 0], [at + 0.04, 1, 'in'], [at + 0.5, 1], [at + 0.95, 0]);
-      n.segs.forEach((g, j) => {
-        add(g, 'x', -0.17 * back + 0.13 * out + out * sin(s * 40 + j) * 0.01);
-        add(g, 'y', (j === 0 ? 0.3 : 0.05) * out * [1, -1, 0][turn[n.kind]] * -1);
-      });
-      add(n.head, 'x', 0.1 * back - 0.08 * out);
-      add(n.jaw, 'x', 0.3 * back + 0.75 * out);
-    }
-    add(p.body, 'x', k([-1.15, 0], [-0.4, -0.07], [0.05, 0.06, 'in'], [1.3, 0.05], [1.7, 0]));
-    root.y += k([-1.15, 0], [-0.4, 0.08], [0.05, -0.08], [1.7, 0]);
+  // One neck after another draws back and is thrown out behind its breath: src/entities/quagmaw.js has all of it but how the lanterns on her back jump at each.
+  quagmaw: ({ s, k, add, p }) => {
+    const jar = k([-0.01, 0], [0.04, 1], [0.4, 0], [0.45, 0], [0.49, 1], [0.86, 0], [0.9, 0], [0.94, 1], [1.4, 0]);
+    p.lamps.forEach((g, i) => add(g, 'x', 0.2 * jar * sin(s * 30 + i)));
   },
   // The scythe goes back behind him; he spins with the throw; and turns after it, one hand out, till it is his again.
   grimthresh: ({ s, k, add, root, p }) => {

@@ -14,9 +14,9 @@ const COST = {
   cyclopsbrute: 72, cyclopshurler: 58, herdmaster: 125, stoneseer: 75, cyclopsking: 175,
   cinderthrall: 65, embercaster: 60, furnacewarden: 105, flamecaller: 88, magmalord: 170,
   tuskbeetle: 82, varkarn: 178,
-  grandiose: 155, morrowgaunt: 130, gloamhound: 48, bellwarden: 165, shellscuttler: 34, thornling: 38, velthra: 180, stormfledgling: 60, skyrend: 185, bogling: 50,
+  grandiose: 155, morrowgaunt: 130, gloamhound: 48, bellwarden: 165, shellscuttler: 34, thornling: 38, velthra: 180, stormfledgling: 60, skyrend: 185, bogling: 50, quagmaw: 180,
 };
-const BEASTS = ['varkarn', 'tuskbeetle', 'grandiose', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'thornling', 'velthra', 'stormfledgling', 'skyrend', 'bogling'];
+const BEASTS = ['varkarn', 'tuskbeetle', 'grandiose', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'thornling', 'velthra', 'stormfledgling', 'skyrend', 'bogling', 'quagmaw'];
 const GIANTS = Object.keys(COST).filter((t) => !BEASTS.includes(t));
 const built = new Map();
 const model = (type) => built.get(type) || built.set(type, MONSTER_BUILDERS[type]()).get(type);
@@ -112,6 +112,19 @@ test('the Bogling keeps every joint the game moves it by', () => {
   assert.deepEqual([walk.legs.length, p.eyes.length, p.gills.length, p.lures.length, p.tail.length], [4, 2, 2, 2, 4]);
 });
 
+test('Quagmaw keeps every joint the game moves her by, each head with its own light', () => {
+  const { parts: p, walk } = model('quagmaw');
+  for (const o of [p.body, p.rump, p.reeds, p.rushes, p.lamps, p.lids, p.pouch, p.tail, p.necks.flatMap((n) => [n.segs, n.head, n.jaw]), walk.legs.flatMap((L) => [L.hip, L.knee, L.foot])].flat(2)) assert.ok(o?.isObject3D && meshes(o).length, 'a joint has something on it');
+  assert.deepEqual([walk.legs.length, p.lids.length, p.lamps.length, p.tail.length], [4, 4, 2, 4]);
+  assert.deepEqual(p.necks.map((n) => n.kind), ['gator', 'toad', 'eel']);
+  for (const n of p.necks) {
+    assert.equal(n.segs.length, 4);
+    assert.ok(n.jaw.parent === n.head && n.head.parent === n.segs[3]);
+    assert.ok(n.head.children.some((o) => o.isMesh && o.material.isMeshBasicMaterial), `${n.kind} head glows`);
+  }
+  assert.ok(p.body.children.some((o) => o.material === p.ventMat), 'and her vents');
+});
+
 test("Bellwarden's effects start where the bell, the spire and the claws are", () => {
   const { root, parts } = model('bellwarden');
   root.updateMatrixWorld(true);
@@ -134,7 +147,7 @@ test('their feet reach the ground and nothing hangs below it', () => {
 });
 
 test('every player sees the same monster: nothing in them is thrown by dice', () => {
-  for (const f of ['giantForm', 'giantBody', 'cyclopsModel', 'cinderModel', 'varkarnForm', 'varkarn', 'giantModel', 'grandioseModel', 'grandioseForm', 'grandioseMoves', 'finSail', 'morrowgauntForm', 'morrowgaunt', 'bellwardenForm', 'bellwarden', 'crabLegs', 'velthraForm', 'velthra', 'briarPaint', 'stormfledglingForm', 'stormfledgling', 'stormPaint', 'skyrendForm', 'skyrend', 'fenPaint', 'boglingForm', 'bogling']) {
+  for (const f of ['giantForm', 'giantBody', 'cyclopsModel', 'cinderModel', 'varkarnForm', 'varkarn', 'giantModel', 'grandioseModel', 'grandioseForm', 'grandioseMoves', 'finSail', 'morrowgauntForm', 'morrowgaunt', 'bellwardenForm', 'bellwarden', 'crabLegs', 'velthraForm', 'velthra', 'briarPaint', 'stormfledglingForm', 'stormfledgling', 'stormPaint', 'skyrendForm', 'skyrend', 'fenPaint', 'boglingForm', 'bogling', 'quagmawForm', 'quagmaw', 'lowBody']) {
     assert.doesNotMatch(readFileSync(new URL(`../src/entities/${f}.js`, import.meta.url), 'utf8'), /Math\.random|Date\.now|performance\.now/, f);
   }
   const make = () => carveForm({ K: 1.5, box: [-6, 6, -6, 6, -6, 6], shapes: [ell('a', [0, 0, 0], [4, 5, 3]), ell('b', [2, 2, 0], [2, 2, 2])], paint: (q) => (q.d > 0 ? 0 : 0x804020 + Math.round(q.ny * 8)) });

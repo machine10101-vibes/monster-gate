@@ -1,21 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildQuagmaw, QUAGMAW_SCALE, QUAGMAW_VENTS, QUAGMAW_MOUTHS } from '../src/entities/quagmawModel.js';
+import { buildQuagmaw, QUAGMAW_SCALE, QUAGMAW_VENTS_M } from '../src/entities/quagmaw.js';
 import { buildBogling, BOGLING_SCALE } from '../src/entities/bogling.js';
 import * as fen from '../src/entities/quagmawFenAI.js';
 import { QUAGMAW_SKILLS } from '../src/data/quagmaw.js';
 import { QUAGMAW_DEN as V } from '../src/data/quagmawDen.js';
 import { planQuagmawDen } from '../src/world/quagmawDen.js';
 
-/** The Drowned Fen art pass: the Bogling and Quagmaw keep their rigs and their cost, and the fen keeps its floor. */
+/** The Drowned Fen art pass: the Bogling and Quagmaw move through all their states, and the fen keeps its floor. */
 
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
-const meshes = (root) => {
-  let n = 0;
-  root.traverse((o) => { if (o.isMesh) n++; });
-  return n;
-};
 const finite = (model, label) => {
   model.root.updateMatrixWorld(true);
   model.root.traverse((o) => assert.ok(o.matrixWorld.elements.every(Number.isFinite), label));
@@ -70,29 +65,12 @@ test('Quagmaw falls into the mire with a wave, a splash and a jolt, once, and th
   assert.deepEqual(seen.find(([n]) => n === 'rage'), ['rage', 0]);
 });
 
-test('Quagmaw keeps her rig and her cost, and moves through every state, calm and enraged', () => {
-  const q = buildQuagmaw();
-  // Before the art pass: 125,764 triangles in 47 meshes. After round 1: 133,200 in 46. After round 2: 134,296 in 46.
-  assert.ok(q.tris > 125764 && q.tris <= 138000, `quagmaw triangles ${q.tris}`);
-  assert.ok(meshes(q.root) <= 47, `quagmaw meshes ${meshes(q.root)}`);
-  const p = q.parts;
-  assert.ok(p.body.isObject3D && p.vents.isObject3D && p.ventMat.isMaterial);
-  assert.equal(p.tail.length, 3);
-  assert.equal(p.legs.length, 4);
-  assert.deepEqual(p.necks.map((n) => n.kind), ['gator', 'toad', 'eel']);
-  for (const n of p.necks) {
-    assert.equal(n.segs.length, 4);
-    assert.ok(n.head.isObject3D && n.jaw.isObject3D && n.jaw.parent === n.head && n.head.parent === n.segs[3]);
-    // Each head has eyes (or the eel's lit jaw) that glow.
-    assert.ok(n.head.children.some((o) => o.isMesh && o.material.isMeshBasicMaterial), `${n.kind} head glows`);
-  }
-  for (const c of p.vents.children) if (c.isMesh) assert.equal(c.material, p.ventMat);
+test('Quagmaw moves through every state, calm and enraged', () => {
+  // (Her joints and her cost: tests/den-monsters.test.js; how she moves: tests/quagmaw-model.test.js.)
   assert.equal(QUAGMAW_SCALE, 2);
-  // Where the effects come from has not moved.
-  assert.equal(QUAGMAW_VENTS.length, 12);
-  assert.deepEqual(QUAGMAW_MOUTHS.gator.map((v) => +v.toFixed(2)), [0, 7.5, 5.8]);
+  assert.equal(QUAGMAW_VENTS_M.length, 12);
   const states = ['idle', 'chase', ...Object.keys(QUAGMAW_SKILLS).flatMap((k) => [`${k}wind`, k]), 'recover'];
-  exercise('quagmaw', q, states);
+  exercise('quagmaw', buildQuagmaw(), states);
   exercise('quagmaw', buildQuagmaw(), states, 0.3);
 });
 
@@ -108,7 +86,6 @@ test('the fen is redressed without moving its floor, and takes its own light fro
   // Repeated props are instanced, and nothing in the builder rolls its own dice.
   assert.match(den, /new THREE\.InstancedMesh/);
   assert.doesNotMatch(den, /Math\.random/);
-  assert.doesNotMatch(src('../src/entities/quagmawModel.js'), /Math\.random/);
 });
 
 test('round 2: the banks, the water and the light are dressed without telling the game anything new', () => {

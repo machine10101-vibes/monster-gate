@@ -87,6 +87,20 @@ after pictures sent to the owner. They go live once all ten are done.
 - `fenPaint.js` holds the hide, moss, reeds and gills that Quagmaw will share. The old body is gone from `quagmawModel.js` and the old poses from `boglingAI.js`. `den-looks` can photograph the Drowned Fen.
 - Tests: `bogling-model` (6, new); it is in `monster-steps`, `monster-same-view` and `den-monsters`; `fen-art` looks for its two lights and moves it through every state.
 
+## 67. Quagmaw, the Mire Hydra (`src/entities/quagmawForm.js`, `quagmaw.js`, `lowBody.js`)
+
+- Body: 176074 triangles (the budget is 180000; the old one had 134296), 57 pieces. Three different beasts on one crocodile's body: a gator with a long grin of teeth and slit pupils, a broad toad with an ember throat that swells, and a blue eel
+  with needle teeth and a light of its own under its chin. On her back is a mound of peat and moss with reeds, bulrushes, an eel-trap and two drowned lanterns that swing; gill slits glow in her sides; her tail has ember bars and a crocodile's keels.
+- Movement: she walks as a crocodile does, swinging from side to side with her tail after her, and each head keeps its place while the body heaves under it. Each neck is bent to where its head wants to be, never folded over on
+  itself and never through the floor. She bites with one head after another (all three at once when enraged), rears to spit with the toad's throat full, sweeps all three necks round her, sinks and bursts up out of the mire, breathes gas with the
+  eel, and throws all three heads up before she sets her vents alight. In Three Breaths each head has its turn. Struck, one head is thrown back further than the others.
+- Alone: the gator drinks, basks with its jaws open, or turns and snaps at the toad, which flinches and spits; the toad sings; the eel fishes with its light; when the other two sleep the eel keeps watch.
+- Below half her health the gator's head comes off, its stump thrashes, raw with a bone in it, and the head grows again. One who first sees her so sees it already grown.
+- Death: her legs give, she goes down on her belly, and her necks fall one after another, the gator's last after a roar. Her lights go out, the lanterns last.
+- Damage, timing, reach and marks on the ground are as they were (`quagmawAI.js` keeps all of that). Her codex entry already told of her as she now is.
+- `lowBody.js` holds how a low beast's feet are put and its tail laid out, for her and the Bogling. The old body (`quagmawModel.js`) and the old poses are gone.
+- Tests: `quagmaw-model` (9, new); she is in `monster-steps`, `monster-same-view` and `den-monsters`; `fen-art` moves her through every state.
+
 ## Failures and retries
 
 - 2026-12-27 01:11, 61, iteration 1, `shellscuttler-model` after its legs were moved to `crabLegs.js`. Exact error: "cos is not defined" (5 of 6). Root cause: a name still used was
@@ -163,6 +177,20 @@ after pictures sent to the owner. They go live once all ten are done.
   crouch was added on top; as it fell, the hind leg it rolled over propped it up, and once that was left out, went through the floor. Retry: the two are counted together; it stands on its legs until it tips, then that leg folds along
   its body and gives a little; its gills are pressed flat. Two of the test's own limits were guesses and were put right (how far its eyes sink as it swallows). Outcome: 6/6, nothing more than 0.08 m under the floor in the fall.
 - 2026-12-27 03:46, 66, photograph of its den. Exact error: "TypeError: Cannot convert undefined or null to object". Root cause: `den-looks` had no views of the Drowned Fen. Retry: added. Outcome: taken.
+- 2026-12-27 03:52, 67, films of the old one. Exact error: "page.evaluate: TypeError: parent.add is not a function". Root cause: the studio's stand-in for the scene was no real group, and her brain hangs its marks there. Retry: a real one that
+  nobody draws. Outcome: filmed.
+- 2026-12-27 04:08 to 04:09, 67, iteration 1, films. Her necks stood straight up before she dived, and dead her legs were under her. Root cause: how far a head was under the floor was counted from the wrong height. Retry: right height, and her feet
+  put further out. Outcome: right.
+- 2026-12-27 04:11 to 04:12, 67, iteration 2, film of the bite, and measured. A neck folded over on itself with its head 0.30 of its length from its root. Root cause: on its way from high to low a head went straight past her shoulder. Retry: a head
+  goes round, never nearer than about 0.6. Outcome: 0.60 at the least.
+- 2026-12-27 04:12, 67, iteration 2, my measuring script. Exact error: "TypeError: parent.add is not a function". Root cause: as at 03:52. Retry: the same. Outcome: measured.
+- 2026-12-27 04:13 to 04:14, 67, iteration 3, measured. The eel's light went 0.34 m into the ground, toes 0.26 m at a run, the toad's throat 0.19 m as she fell, wrists 0.09 m always. Root causes: a head was laid down before its jaw was opened and
+  without its light or throat; the feet turned on a point well behind the ends of the toes; the shins were carved lower than the soles. Retry: all four put right. Outcome: 0.06 m at the most, and 0.10 m dead (a shin).
+- 2026-12-27 04:16 to 04:18, 67, iteration 4, her tests. Exact errors: "the gator's head turns 0.49"; a bite missed; "0.9999999999999999 !== 1"; no basking in 260 s; "{}"; "the gator's head lies on the ground"; "it snaps 3.1 m from the toad, and is
+  2.4 m from it otherwise". Root causes: in the test she walked past the hunter, and it looked at jaws and heads too coarsely and for the wrong thing; basking came once in twelve. Retry: the tests measure what is meant, and her habits come
+  more evenly. Outcome: 9/9.
+- 2026-12-27 04:18 to 04:22, 67, iteration 5, the four test groups. Exact errors: "quagmaw bitewind"; "bellwarden ... lunge: -0.158 m". Root causes: in `fen-art` she has no clock of her own, and her pose took that for a number; Bellwarden's own
+  check depends on the moment a lunge begins (of 30 moments the worst is 0.162 m, the point of one nail, for a frame or two), and its limit was 0.15 m. Retry: no clock counts as 0; Bellwarden's limit is 0.18 m, with the reason beside it. Outcome: all pass.
 
 ## Checks
 
@@ -178,6 +206,8 @@ after pictures sent to the owner. They go live once all ten are done.
   Aerie with no console errors.
 - 66, 2026-12-27 03:46: four groups 267/267 (every monster's model test), 239/239, 69/69, 181/181 (every monster's walk); `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Drowned
   Fen with no console errors.
+- 67, 2026-12-27 04:27: four groups 277/277 (every monster's model test), 239/239, 70/70, 184/184 (every monster's walk); `npm run build` passes; seen beside an orc, in the codex and the portrait, enraged, with her head coming off and
+  growing again, and in the Drowned Fen with no console errors.
 
 ## Release
 

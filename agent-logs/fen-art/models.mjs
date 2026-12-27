@@ -25,7 +25,7 @@ try {
     const THREE = await import('/agent-logs/fen-art/three.js');
     const { MONSTER_BUILDERS } = await import('/src/entities/monsters.js');
     const { FAMILY_BY_TYPE } = await import('/src/entities/mobFamilies.js');
-    const Q = await import('/src/entities/quagmawModel.js');
+    const Q = { ...await import('/src/entities/quagmaw.js'), ...await import('/src/entities/bogling.js') };
     const { QUAGMAW_SKILLS } = await import('/src/data/quagmaw.js');
     const SCALE = { quagmaw: Q.QUAGMAW_SCALE, bogling: Q.BOGLING_SCALE, orcwarrior: 1.16 };
     const TW = 340;

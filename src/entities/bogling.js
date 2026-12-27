@@ -3,8 +3,9 @@ import { toonMaterial } from '../engine/materials.js';
 import { QUAG } from '../data/quagmaw.js';
 import { BOGLING, boglingForm } from './boglingForm.js';
 import { hangForm } from './formRig.js';
-import { giveFeet, poseFoot } from './footfall.js';
+import { giveFeet } from './footfall.js';
 import { ends, stoodAt } from './crabLegs.js';
+import { layTail, put } from './lowBody.js';
 import { blowTime, strokeOf, worldBlow } from './blow.js';
 import { carriage, clamp, ease, falling, glance, lerp, poseAt, ramp, soon, spring, under } from './beastMoves.js';
 import { monsterDice, monsterEvents, monsterJitter, ownPhase } from './monsterDice.js';
@@ -22,17 +23,13 @@ import { DUR, FX } from './boglingAI.js';
 const U = 0.05;
 /** How much bigger than its model it is drawn. */
 export const BOGLING_SCALE = 1.35;
-const { sin, cos, max, min, abs, PI, asin, atan2, floor } = Math;
+const { sin, cos, max, min, abs, PI, floor } = Math;
 const TAU = PI * 2;
 const NEVER = { test: () => false };
 const ALWAYS = { test: () => true };
 const AT_IT = /wind|bite|slam|spit|attack|recover/;
 const S = BOGLING;
 const _v = new THREE.Vector3();
-const _q = new THREE.Quaternion();
-const _r = new THREE.Quaternion();
-const _m = new THREE.Matrix4();
-const _e = new THREE.Euler();
 
 /* ------------------------------------------------------------ how it hangs together ------------------------------------------------------------ */
 
@@ -93,34 +90,12 @@ export function buildBogling() {
   for (const l of lures) hangLure(l, 0, 0, 0);
   lickTo(model, 0);
   for (const o of looks) o.lid.rotation.x = LID.open;
-  layTail(model, {});
+  layTail(model, S, U);
   return model;
 }
 
 /** Its lids: turned back into its head, and down over its eyes. */
 const LID = { open: -1.25, shut: 0.9 };
-
-/** The turning of all that `g` hangs from, up to the root. */
-function turned(g, out) {
-  out.identity();
-  for (let j = g; j.parent; j = j.parent) out.premultiply(j.quaternion);
-  return out;
-}
-/** Puts a foot (x, y, z) metres from where it rests, tipped down by `tip` and otherwise flat to the ground, its hip turned to face it, or to face where it still stands, `to` [x, z]. */
-function put(model, i, x = 0, y = 0, z = 0, tip = 0, to = null) {
-  const L = model.walk.legs[i];
-  const hip = L.swivel;
-  _m.identity();
-  for (let j = hip.parent; j && j !== model.root; j = j.parent) {
-    j.updateMatrix();
-    _m.premultiply(j.matrix);
-  }
-  const [fx, fz] = to || [L.rest.x + x, L.rest.z + z];
-  _v.set(fx, L.rest.y + y, fz).applyMatrix4(_m.invert()).sub(hip.position);
-  hip.rotation.y = atan2(_v.x, _v.z);
-  poseFoot(model, i, x, y, z);
-  L.foot.quaternion.copy(turned(L.knee, _q).invert()).multiply(_r.setFromEuler(_e.set(tip, 0, 0)));
-}
 
 /** A light on its stalk: laid `back` (less than 0, thrown forward), swung `aside`, and hanging down from the end of the rod whatever that does. */
 function hangLure(l, back, aside, swing) {
@@ -138,22 +113,6 @@ function lickTo(model, out, down = 0, aside = 0) {
   tongue.rotation.set(down, aside, 0);
   tip.rotation.copy(tongue.rotation);
   tip.position.copy(tongue.position).add(_v.set(sin(aside) * cos(down), -sin(down), cos(aside) * cos(down)).multiplyScalar(out));
-}
-
-/** Lays its tail out behind it, from however high and at whatever slope the body holds the root of it: `up` lifts it clear, `free` 0 to 1 lets it trail, `down` is how far its legs have it down, `wave(i)` how far each link swings. */
-function layTail(model, { up = 0, free = 0, wave = null, k = 1, down = 0 }) {
-  const { body, rump, tail } = model.parts;
-  const [P, R] = [body.rotation.x, body.rotation.x + rump.rotation.x];
-  const high = (body.position.y - down) / U + (S.body[2] - S.rump[2]) * sin(P) + (S.rump[2] - S.tail[2]) * sin(R) - 0.5 * cos(R);
-  const spare = high - S.clear[0];
-  const at = (i) => S.clear[i] + spare * (1 - i / 4) ** 1.6 + up * (i / 4) ** 1.4;
-  let was = R;
-  tail.forEach((g, i) => {
-    const lie = asin(clamp((at(i + 1) - at(i)) / S.links[i], -0.9, 0.9));
-    const slope = lerp(lie, was * 0.8 + up * 0.04, free);
-    ease(g, slope - was, wave ? wave(i) : 0, 0, k);
-    was = slope;
-  });
 }
 
 /* ------------------------------------------------------------ its blows ------------------------------------------------------------ */
@@ -362,7 +321,7 @@ export function poseBogling(m, dt, { t, hk = 0, look = 0, dist = 0 }) {
 
   /* Its tail, swung after it. */
   const flick = dozes ? 0 : ramp(0.8, 0.97, sin(t * 0.7 + ownPhase(m) * 2)) * sin(t * 6);
-  layTail(m.model, {
+  layTail(m.model, S, U, {
     up: v('tail') + 0.8 * run * pace + 1.6 * B.jolt + 0.8 * fill, free: 0.5 * run * pace, down: stretched, k: soon(dt, hit ? 70 : 24),
     wave: (i) => pace * lerp(0.2, 0.26, run) * cos(lead - 0.7 - i * 0.75) * (0.8 + 0.2 * i) + sway * 0.5 + 0.05 * sin(t * 1.2 - i * 0.7) + dozes * 0.34 + flick * 0.1 * i + shiver(3 + i) * 0.3 + worry * 0.08 * i,
   });

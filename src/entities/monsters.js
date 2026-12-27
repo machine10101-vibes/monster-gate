@@ -46,7 +46,7 @@ import { skyrendState } from './skyrendAI.js';
 import { SKYREND_SCALE } from './skyrend.js';
 import { STORMFLEDGLING_SCALE } from './stormfledgling.js';
 import { quagmawState } from './quagmawAI.js';
-import { QUAGMAW_SCALE } from './quagmawModel.js';
+import { QUAGMAW_SCALE } from './quagmaw.js';
 import { BOGLING_SCALE } from './bogling.js';
 import { grimthreshState } from './grimthreshAI.js';
 import { sobekarState } from './sobekarAI.js';

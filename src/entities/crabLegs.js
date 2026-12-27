@@ -71,10 +71,11 @@ export function fold(model, i, k, outs, [thigh, shin, nail]) {
   r(L.foot, nail);
 }
 
-/** The furthest points of a piece, looked at from all round, in metres of the joint it hangs from: what it can lie on. */
-export function ends(geos) {
-  const best = Array.from({ length: 42 }, (_, i) => {
-    const y = 1 - ((i + 0.5) / 42) * 2;
+/** The furthest points of a piece, looked at from all round, in metres of the joint it hangs from: what it can lie on.
+ * (`n` ways, or only from as low as `top` down, for what is always the same way up.) */
+export function ends(geos, n = 42, top = 1) {
+  const best = Array.from({ length: n }, (_, i) => {
+    const y = top - ((i + 0.5) / n) * (top + 1);
     const r = sqrt(1 - y * y);
     return { d: [cos(i * 2.39996) * r, y, sin(i * 2.39996) * r], far: -1e9, at: null };
   });
