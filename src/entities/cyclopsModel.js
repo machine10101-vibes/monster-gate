@@ -30,7 +30,6 @@ const EYE_HI = 0xfff2b0;
 const EYE_DEEP = 0xd8741a;
 
 const SKIN = {
-  brute: [0x5b3b25, 0x7a5233, 0x986b43, 0xb18154, 0xc79869, 0xdbb083],
   hurler: [0x50402c, 0x6c573c, 0x886f4d, 0xa28660, 0xba9e76, 0xd0b68d],
   herd: [0x552d1d, 0x75422b, 0x94583a, 0xae704b, 0xc48860, 0xd8a179],
   seer: [0x45443f, 0x5f5e59, 0x7a7872, 0x94918b, 0xaeaaa3, 0xc8c4bb],
@@ -39,7 +38,6 @@ const SKIN = {
 
 /** `K` is how finely each is carved: the larger it stands, the finer, so a voxel is about as big on all of them. */
 const BUILD = {
-  brute: { W: 13.4, D: 8.6, belly: 1.05, arm: 5.1, leg: 6, shoulderX: 18, legX: 7, neck: 5.2, K: 1.45 },
   hurler: { W: 11.6, D: 7.2, belly: 0.2, arm: 4.4, leg: 5.2, shoulderX: 16, legX: 6.2, neck: 4.4, K: 1.45 },
   herd: { W: 13.4, D: 8.6, belly: 0.8, arm: 5.2, leg: 6.1, shoulderX: 18.2, legX: 7, neck: 5.2, K: 1.6 },
   seer: { W: 11.2, D: 7, belly: 0, arm: 4, leg: 5, shoulderX: 15.6, legX: 6, neck: 4.1, K: 1.6 },
@@ -481,61 +479,6 @@ function dress(parts, piece, key, { head, headK = 0.25, worn, skinOpts = {}, ...
   });
   parts.eyes = parts.head;
   return B;
-}
-
-export function bruteExtras(parts, piece) {
-  const B = dress(parts, piece, 'brute', {
-    skinOpts: { hair: 0.5, scars: [[-8, 21, -3.4, 14.6], [3, 12.4, 8.6, 10]] },
-    head: {
-      box: [-13, 13, -4, 23, -12, 12],
-      form: [
-        ell('hair', [0, 17.4, -1.8], [2.4, 2.8, 2.4]),
-        path('hair', [[0, 18.4, -2.4], [0, 19, -5.4], [0.4, 15, -8.6], [0.8, 10.4, -9.6]], 1.9, 0.7),
-        hoop('tie', [0, 15.4, -1.6], 1.7, 0.6),
-        path('pin', [[-4.6, 16.4, -1.4], [4.6, 17.4, -2]], 0.5, 0.42, { hard: true }),
-        hoop('ring', [8.7, 3.2, -0.8], 1.15, 0.36, 'x'),
-      ],
-      wear: (q) => {
-        if (q.tag === 'hair') return q.d > 0 ? -1 : strands(HAIR, Math.atan2(q.x, q.z + 3) * 4, q.y);
-        if (q.tag === 'tie') return q.d > 0 ? -1 : HIDE[3];
-        if (q.tag === 'pin') return q.d > 0 ? -1 : BONE[3];
-        if (q.tag === 'ring') return q.d > 0 ? -1 : COPPER[3];
-        return 0;
-      },
-      // Three days of stubble along the jaw.
-      mark: (q) => (q.tag === 'jaw' || q.tag === 'jowl' || q.tag === 'chin') && q.y < 1.4 && hash3(Math.floor(q.x * 1.2), Math.floor(q.y * 1.2), Math.floor(q.z * 1.2), 33) > 0.66 ? SKIN.brute[1] : 0,
-    },
-    worn: (part, k, q) => {
-      if (part === 'torso') {
-        const b = belt(q, 0.8, 5.6, 1.3, HIDE, BONE);
-        if (b) return b;
-        // One shoulder of a bear's skin, held across the chest by a strap.
-        const off = q.y - (13.5 + q.x * 0.72);
-        const s = strap(q, off * 0.8, 1.4, q.x * 1.4, 0.95, HIDE);
-        if (s && q.y > 5) return s;
-        if (off * 0.8 > 1.4 && q.x < -3 && q.y > 14 && q.y < 27) {
-          const l = shag(q.x * 1.3 + q.z, q.y, q.d, 1.7);
-          return l < 0 ? 0 : toneAt(PELT, l);
-        }
-      }
-      if (part === 'foreArm' && k > 0) return wound(q, -10, -2.4, HIDE);
-      if (part === 'foreArm' && (Math.abs(q.y + 9) < 0.8 || Math.abs(q.y + 7) < 0.8) && q.tag !== 'hand') return q.d > 0.7 ? 0 : ((Math.atan2(q.x, q.z) * 4) % 1.6 + 1.6) % 1.6 < 1.1 ? BONE[3] : HIDE[1];
-      if (part === 'upperArm' && k < 0 && q.y > -3.4) {
-        const l = shag(q.x * 1.3 + q.z, q.y, q.d, 1.7);
-        return l < 0 ? 0 : toneAt(PELT, l);
-      }
-      return part === 'shin' ? furBoot(q, -17.6, -5.2, PELT) : 0;
-    },
-  });
-  hangSkirt(parts, piece, 'kilt', {
-    len: 20, flare: 2.6, layers: [
-      { out: 0.5, thick: 1.1, hem: ragged(13.5, 11, 5, 91), folds: 9, deep: 0.5, paint: paintKilt(HIDE, 92) },
-      { out: -0.8, thick: 1.2, hem: ragged(20, 15, 4.5, 93), folds: 11, deep: 0.5, paint: (p) => toneAt(PELT, 0.45 + p.fold * 0.2 + (p.hem < 1.2 ? 0.25 : 0) + (hash3(Math.floor(p.a * 14), Math.floor(p.h / 3), 0, 94) - 0.5) * 0.4) },
-    ],
-  });
-  // Trophies at his belt.
-  hang(parts.body, piece, 'trophy', () => paintSkullBuckle(B.K, 2.5), -8.6, 0.6, B.D * 0.86);
-  parts.sword.add(piece('club', () => paintClub(B.K, 34, 4.4)));
 }
 
 export function hurlerExtras(parts, piece) {

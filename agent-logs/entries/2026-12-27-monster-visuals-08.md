@@ -41,6 +41,18 @@ after pictures sent to the owner. They go live once all ten are done.
 - Shared: a fall may have a `settle` of its own (`fighterMoves.js`), for one who kneels and lies in his own way. `darkDwarfModel.js` and the last of its palettes in `src/data/blackRock.js` are gone: nobody uses them now.
 - Tests: new `black-rock-model` (10: his body, each of the six attacks, the floor, his fire, his death); `weapon-grips` watches his habits; he is in `monster-steps` and `monster-same-view`. `dwarf-visuals` lost its two tests of the old builder.
 
+## 74. One-Eyed Brute (`src/entities/cyclopsBruteForm.js`, `cyclopsBrute.js`)
+
+- Body: about 71000 triangles (budget 72000). A sun-browned mountain of shoulders and belly on short bowed legs, his head hung forward of his shoulders: a bear's skin over the left one with the head still on it, a kilt of nine stitched skins over fleece, a hunter's helmet on a thong, tusks, one eyebrow, a scar,
+  a topknot with a bone through it. The club is a tree with the stubs of its branches, flints wedged and roped in, a splintered end, and one twig still in leaf.
+- The eye: it moves by itself. It goes to a thing before his head turns, looks down at whoever is near, narrows as he draws a blow and opens wide as it falls, blinks, shuts when he is struck, and droops half closed when he is dead, its fire out.
+- Movement: a heavy roll from foot to foot. He draws the tree right round behind him and brings it across at a hunter's height, or takes it in both hands, leans back and drops it on the floor before him, which jumps; it sheds leaves as it goes. Struck, he claps his fist over the eye.
+- Alone: he scratches his belly, grinds his fist into his shut eye, looks down the length of the club to see how straight it is, and yawns with both arms up.
+- Death: the club falls out of his hand and he goes over on his back.
+- Damage, timing and reach are as they were. New codex text (`src/data/catalog.js`).
+- Shared, for the other four cyclopes: `cyclopsForm.js` (hide, skull, eye, lid, jaw, limbs, belts, furs) and `cyclopsRig.js` (their rig, how the eye looks about). The dwarfs' joiner takes the size of its unit. The old Brute is out of `cyclopsModel.js` and `giantModel.js`.
+- Tests: new `cyclops-model` (6: his body, the eye, both blows, the floor and the leaves, hurt and death), for the other four as well as they come; `weapon-grips` watches his habits; he is in `monster-steps`, `monster-same-view` and the no-dice list of `den-monsters`.
+
 ## Failures and retries
 
 - 2026-12-27 06:24, 71, iteration 1, measured. In the fall his hip went 0.09 m into the floor, and his habits showed at the wrong times. Root causes: laid down as thin as a man; the habits' timing was written in seconds where the kit counts from 0 to 1, and a habit
@@ -62,6 +74,12 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-27 08:04, 73, iteration 4, his new tests, 7 of 11 passed: "0.0335 m off the floor" (sweep), "his legs pass one another 0 times" (charge), "boulder: -0.276 m, his skirts", "on his knees: 0.91 0.81" (death). Root causes: the first a guess in the test; in the charge the walk set his boots down and he slid with both of them out in front;
   he crouched instead of leaning to the block; the shared fall only bends the knees, and on legs this short that is a squat. Retry: his legs are the pose's own in the charge; he leans over the block; a kneel of his own that rests him on whatever of him is lowest. Outcome: 9 of 10.
 - 2026-12-27 08:11, 73, iteration 5: "he holds on to it: 0.53", then 0.45 (death). Root cause: the hammer stood at his side, and the hold was limited to the part of the haft he swings it by, which was over his head by then. Retry: the hammer before him, his hand lower down the haft. Outcome: 10/10.
+- 2026-12-27, 74, iteration 1, first carving: 4.59 m tall against the old 3.95, and 75000 triangles against a budget of 72000 (measured, not a failed test). Root cause: the topknot stood straight up; the kilt, chest and fleece were carved finer than they need be. Retry: the knot lower and swept back;
+  chest, hips and kilt a little coarser, no fleece where the kilt hides it. Outcome: 71200.
+- 2026-12-27, 74, iteration 2, first pictures: flints and helmet read as blue, the broken end of the club too bright, the tusks touched the eye. Root cause: neutral greys turn blue under this light. Retry: warm greys, a darker heartwood, shorter tusks. Outcome: as meant.
+- 2026-12-27, 74, iteration 3, his films: in guard the club stood across his face. Retry: carried lower and further out. Outcome: his face is clear, the club still up and forward.
+- 2026-12-27 08:31 to 08:39, 74, iteration 4, tests: "0 leaves"; "on his back: 0.84,0.53,-0.04"; "it lies at 0.123 m"; "cyclopsbrute stands -0.022 from the ground". Root causes: what falls off a monster goes by World 1's clock, which the test did not run with its frames; the test measured his head, which lolls;
+  his legs were joined half a unit too low, and he lay a hand's breadth too high. Retry: the test drives the clock and measures his belly; the legs are joined higher and he lies lower. Outcome: all pass.
 
 ## Checks
 
@@ -69,6 +87,7 @@ after pictures sent to the owner. They go live once all ten are done.
   and shooting, with no console errors but two refused outside requests. A wider run of every test that reads the catalogue was stopped unfinished at 06:49: it is part of the full suite, due with the ten.
 - 72, 2026-12-27 07:41: groups 313/313, 240/240 after the third retry (239 before it), 75/75, 199/199; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Blackrock Delve, standing and winding up, with no console errors but the two refused outside requests.
 - 73, 2026-12-27 08:11: groups 209 (one failing, the hold above), 61/61, 104/104, 665/665 (every test that builds a monster or reads the catalogue, but those that draw one in a browser); after the last changes, 08:18: 219/219 and 127/127 (his own, every monster's walk, the Delve, the grips, the specials, the same view); `npm run build` passes; seen beside an orc, in the codex and the portrait, and in his throne room, standing, charging and tearing up the block, with no console errors but the two refused outside requests.
+- 74, 2026-12-27 08:38: groups 218 (one failing, above), 61/61, 105 (one failing, above), 665/665; after the retry: 6/6 (his own), his walk 3/3, 84/84 (den monsters and dens), 48/48 (grips, same view); `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Titan's Fold, idle and coming on, with no console errors but the two refused outside requests.
 
 ## Release
 

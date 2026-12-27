@@ -997,7 +997,7 @@ export const MONSTERS = [
   },
   {
     id: 'cyclopsbrute', name: 'One-Eyed Brute', level: 82, temper: 'Brutish', style: 'Melee', habitat: "The Titan's Fold, the caves under Oneye Mesa on the dunes of Casindora, reached by the monster gate on the west side of the cyclops camp there",
-    desc: 'A cyclops of the King\'s herd, twice a hunter\'s height and four times the weight: sun-browned hide, a kilt of stitched skins, one amber eye under a brow like a lintel, and a club that was a tree last year. A Brute draws the club right back and brings it across. They hold the three caves on the way to the King.',
+    desc: 'A cyclops of the King\'s herd, twice a hunter\'s height and four times the weight: a sun-browned mountain of shoulders and belly on short bowed legs, a bear\'s skin over one shoulder with the head still on it, a kilt of nine stitched skins, a hunter\'s helmet swinging at his hip, and one amber eye under a brow like a lintel. It finds you before his head turns, and it narrows when he means it. His club was a tree last year and still puts out a leaf. He draws it right round behind him and brings it across, or takes it in both hands, leans back and drops it on whatever is there. Hurt him and he claps his fist over the eye: it is the only one he has. They hold the three caves on the way to the King.',
   },
   {
     id: 'cyclopshurler', name: 'One-Eyed Hurler', level: 84, temper: 'Patient', style: 'Ranged', habitat: "The back of each cave of the Titan's Fold",
