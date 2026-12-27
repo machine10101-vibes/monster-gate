@@ -534,7 +534,7 @@ export function createGroupFinder(hooks) {
   }
 
   return {
-    enqueue, role, confirm, cancel, watch, tick, stateOf, tickets, proposals, locks,
+    enqueue, role, confirm, cancel, watch, tick, stateOf, ticketOf, tickets, proposals, locks,
     /** A hunter has come into the world: their screen starts from what World 1 knows. */
     resume: (session) => {
       runs?.resume(session);

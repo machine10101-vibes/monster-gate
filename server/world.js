@@ -520,6 +520,7 @@ export class World {
       partyOf: (id) => this.social.parties.partyOf(id),
       formParty: (ids, leader) => this.social.bringTogether(ids, leader),
       /** An instance cleared goes on a hunter's record at once. */
+      queued: (s) => !!this.finder.ticketOf(s.id),
       record: (s, instance, time) => {
         const { groups, mark } = groupsAfter(s.finderGroups, instance, time);
         s.finderGroups = groups;

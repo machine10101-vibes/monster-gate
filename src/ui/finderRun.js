@@ -56,7 +56,7 @@ function onwardRow(finder) {
     root,
     paint(run, t) {
       const { onward } = run || {};
-      root.hidden = !run?.done || !onward;
+      root.hidden = !run?.done || !onward || finder.state.status !== 'idle';
       if (root.hidden) return;
       const hunters = run.members.filter((m) => !m.champion).length;
       const left = Math.max(0, Math.ceil((run.onwardAt - t) / 1000));

@@ -139,6 +139,27 @@ test('who has not answered is left behind after a while, and told', async () => 
   } finally { await srv.close(); }
 });
 
+test('who has queued for something else is not waited for, and not carried off', async () => {
+  const w = await pair();
+  const { srv, run, all: [ann, bea] } = w;
+  try {
+    await fell(w, run, ann);
+    await until(() => ann.run?.onward);
+    const [there] = ann.run.onward.options;
+    ann.send('finder_next', { instance: there });
+    await until(() => ann.run.onward.you === there);
+    // The two are a party now, so whoever leads it puts both of them in line.
+    w.queue(ann.party.leader === ann.id ? ann : bea, ['dps'], { instances: ['tide'], fill: false });
+    await until(() => ann.state.status !== 'idle');
+    w.skip(ONWARD_MS + 500);
+    await until(() => ann.run.onward && !ann.run.onward.you);
+    assert.equal(srv.world.runs.runOf(ann.id), run, 'nobody was left to go, so nobody went');
+    ann.send('finder_next', { instance: there });
+    await until(() => ann.errors.length);
+    assert.match(ann.errors.at(-1).message, /in the queue for another group/);
+  } finally { await srv.close(); }
+});
+
 test('a champion takes the place of a hunter who goes; a group of hunters alone is asked first', async () => {
   const w = await pair();
   const { srv, run, all: [ann, bea] } = w;

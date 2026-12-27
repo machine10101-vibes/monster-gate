@@ -265,12 +265,13 @@ export function createFinderRuns(hooks) {
       .map((i) => ({ id: i.id, rank: (bossUp(i.id) ? 1000 : 0) + (run.wanted.includes(i.id) ? 500 : 0) + (i.level <= low + 3 ? 200 + i.level : 100 - i.level) }))
       .sort((a, b) => b.rank - a.rank).slice(0, ONWARD).map((i) => i.id);
   }
-  /** Those who could be asked, and have not gone off already. */
-  const askable = (run) => present(run).filter((s) => s.hp > 0 && !hooks.busy(s));
+  /** Those who could be asked: not whoever is down, in the Colosseum, or in line for another group already. */
+  const askable = (run) => present(run).filter((s) => s.hp > 0 && !hooks.busy(s) && !hooks.queued?.(s));
   function choose(run, session, id) {
     const { onward } = run;
     if (!run.endedAt || !onward?.options.includes(id)) throw new ProtocolError('finder', 'Your group cannot go there now.');
     if (session.hp <= 0 || hooks.busy(session)) throw new ProtocolError('finder', 'Get back on your feet first.');
+    if (hooks.queued?.(session)) throw new ProtocolError('finder', 'You are in the queue for another group. Leave it to go on with this one.');
     onward.votes.set(keyOf(session), id);
     onward.at ||= now() + ONWARD_MS;
     if (askable(run).every((s) => onward.votes.has(keyOf(s)))) moveOn(run);
