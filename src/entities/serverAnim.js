@@ -68,7 +68,9 @@ const STROKES = {
   // The Stormfledgling pecks, rears and rakes, beats up a gust, or lets go of what is crackling in it.
   stormfledgling: Array(4).fill(['peckwind', 'peck', 0]),
   tiger: [['swipewind', 'swipe1', 0.08], ['windup', 'leap', 0.32], ['swipewind', 'swipe3', 0.36]],
-  raptor: [['bitewind', 'bite', 0.09], ['windup', 'leap', 0.26]], bogling: [['bitewind', 'bite', 0.1], ['slamwind', 'slam', 0.18]],
+  raptor: [['bitewind', 'bite', 0.09], ['windup', 'leap', 0.26]],
+  // The Bogling bites, shoots out its tongue, throws itself down on its belly, or spits.
+  bogling: Array(4).fill(['bitewind', 'bite', 0]),
   gloamhound: [['pouncewind', 'pounce', 0.28], ['bitewind', 'bite', 0.1], ['lashwind', 'lash', 0.1]], sickleraptor: [['pouncewind', 'pounce', 0.2], ['pouncewind', 'pounce', 0.2], ['pouncewind', 'pounce', 0.2]], // both feet, one foot, its jaws
   darkelfblade: [S, L, O], shadowguard: [O, S], darkdwarfaxe: [S, O], slagmaster: [O, S], cyclopsbrute: [S, O], herdmaster: [O, S], cinderthrall: [S, O], furnacewarden: [O, S], hellbrute: [S, O], chainwarden: [O, S], tombjackal: [S, L, O],
   courtthrall: [S, O], gravehusk: [S, O], hiveguard: [S, L, O],

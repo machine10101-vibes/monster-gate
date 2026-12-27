@@ -6,7 +6,7 @@ import { QUAG } from '../data/quagmaw.js';
 
 /**
  * The fen's shared colours (src/data/quagmaw.js, which the gear and the effects also use), with the living hide, the
- * belly, the peat and the moss lifted for these two models: the fen is dim, so they need a wider range from the dark
+ * belly, the peat and the moss lifted for her: the fen is dim, so she needs a wider range from the dark
  * of the back to the pale of the belly to read from the hunter's camera.
  */
 const C = {
@@ -47,9 +47,9 @@ const BELLY = {
 };
 
 /**
- * Quagmaw, the Mire Hydra, and the Boglings that lie in the reeds of the Drowned Fen. Both are sculpted with the
- * beast kit: one voxel body cut at its joints. +z is forward, +y is up, x > 0 is the creature's left. Design unit =
- * one voxel of S; the game scales the whole model up (QUAGMAW_SCALE, BOGLING_SCALE).
+ * Quagmaw, the Mire Hydra, sculpted with the beast kit: one voxel body cut at its joints. +z is forward, +y is up, x > 0
+ * is her left. Design unit = one voxel of S; the game scales the whole model up (QUAGMAW_SCALE). (Her Boglings are in
+ * src/entities/boglingForm.js.)
  *
  * Quagmaw is a hydra grown out of the bog itself: a low, broad mound of a body, peat-crusted along the flanks and
  * moss-slick on top, standing on four short gator legs, a heavy tail dragging behind. Reeds and cattails grow out
@@ -61,9 +61,8 @@ const BELLY = {
  * lantern hanging from its chin.
  */
 const S = 0.05;
-/** How much bigger than their models they are drawn. */
+/** How much bigger than her model she is drawn. */
 export const QUAGMAW_SCALE = 2;
-export const BOGLING_SCALE = 1.35;
 
 const h = (x, y, z, s = 0) => hash3(Math.floor(x), Math.floor(y), Math.floor(z), s);
 const pick = (arr, r) => arr[Math.min(arr.length - 1, Math.floor(r * arr.length))];
@@ -648,124 +647,3 @@ export const QUAGMAW_MOUTHS = Object.fromEntries(NECKS.map((N) => {
   return [N.kind, [x * S * QUAGMAW_SCALE, (y - 2) * S * QUAGMAW_SCALE, (z + reach) * S * QUAGMAW_SCALE]];
 }));
 export const QUAGMAW_VENTS_M = QUAGMAW_VENTS.map(([x, y, z]) => [x * S * QUAGMAW_SCALE, y * S * QUAGMAW_SCALE, z * S * QUAGMAW_SCALE]);
-
-// ---------------------------------------------------------------------------------------------- Bogling
-
-const BLEGS = [
-  { id: 'L1', s: 1, z: 5 },
-  { id: 'R1', s: -1, z: 5 },
-  { id: 'L2', s: 1, z: -5 },
-  { id: 'R2', s: -1, z: -5 },
-];
-
-/** The Bogling's own colours: a newt's warning stripe down a back of olive mud. */
-const NEWT = { stripe: 0xf8a024, stripeHi: 0xffdc64, dark: 0x18200f, olive: 0x52682a, oliveHi: 0x86a03c, mud: 0x5e4a2a, mudHi: 0x7c6640, toe: 0xe8a23a, spot: 0xf4e69a, spotHi: 0xfffbd0 };
-
-/** Mud and reed: the Bogling's caked back, in strata, with moss in patches. */
-const mud = (x, y, z, t, u) => {
-  if (u > 0.85 && h(x / 2.6, y / 2, z / 2.6, 201) > 0.76) return h(x, y, z, 202) > 0.5 ? C.mossHi : C.moss;
-  if (frac(y / 1.6 + Math.sin(x * 0.7 + z * 0.4) * 0.3) < 0.2) return NEWT.dark;
-  const n = h(x / 2, y / 2, z / 2, 204);
-  return jitter(n > 0.8 ? NEWT.oliveHi : n > 0.4 ? NEWT.olive : NEWT.mud, 0.05, h(x, y, z, 206));
-};
-/** The same back with the stripe: bright orange down the spine between two dark lines, broken into blotches. */
-/**
- * Either side of it, a row of pale cream blotches on the dark of the back (a fire-bellied newt's spots, worn on top):
- * the mark a pack is counted by from the hunter's camera, on brown boards and green mud alike.
- */
-const striped = (top) => (x, y, z, t, u) => {
-  const ax = Math.abs(x);
-  if (y > top && ax < 1.9) return frac(z / 3.4) < 0.2 ? NEWT.dark : ax < 0.9 && h(0, 0, z / 1.7, 207) > 0.4 ? NEWT.stripeHi : NEWT.stripe;
-  if (y > top - 0.6 && ax < 2.9) return NEWT.dark;
-  if (y > top - 2.1 && ax < 4.7 && u > 0.7) {
-    const blotch = frac(z / 3.4 + 0.5);
-    if (blotch < 0.56) return blotch > 0.14 && blotch < 0.42 && ax < 4.1 ? NEWT.spotHi : NEWT.spot;
-    return NEWT.dark;
-  }
-  return mud(x, y, z, t, u);
-};
-
-function sculptBogling() {
-  const R = new Rig(-16, -1, -26, 16, 26, 24, 1);
-  R.own('body');
-  // A squat, flat body: mud-caked on top with the stripe down it, the pale newt belly under it.
-  R.ell([0, 6, 0], [6.8, 4.6, 8.8], (x, y, z, t, u) => (y < 4 ? belly(x, y, z) : striped(8.6)(x, y, z, t, u)));
-  // A saw-edged crest down the spine, orange to its pale tips.
-  for (let k = 0; k < 5; k++) R.cap([0, 9.6, 5.4 - k * 2.8], [0, 12.6 - Math.abs(k - 1.5) * 0.5, 4 - k * 2.8], 1.3, 0.4, (x, y, z, t) => (t > 0.7 ? NEWT.stripeHi : t > 0.3 ? NEWT.stripe : NEWT.dark), [0.45, 1, 1]);
-  // Orange-gold flank spots, like a newt's warning colours.
-  for (let k = 0; k < 8; k++) for (const s of [1, -1]) R.ell([s * 6, 5.4 + (k % 2) * 1.4, -6 + k * 1.8], 0.9, k % 3 ? NEWT.stripe : NEWT.stripeHi);
-  // Reeds and a tuft of weed growing out of its back.
-  reeds(R, [1.6, 10, -3], 5, 9, 31);
-  weed(R, [3, 7, -4], 4, 2);
-  weed(R, [-3, 7, 2], 3, 4);
-
-  R.own('tail');
-  // A flat newt tail, the stripe running out along it under a ragged crest.
-  R.cap([0, 5.6, -7], [0, 3.2, -24], 3.4, 0.6, (x, y, z, t, u) => (y < 4 - t * 2 ? belly(x, y, z) : striped(6.6 - t * 3.4)(x, y, z, t, u)), [0.55, 1, 1]);
-  for (let k = 0; k < 5; k++) {
-    const t = k / 5;
-    R.cap([0, 7.8 - t * 3.4, -9 - k * 2.9], [0, 10.2 - t * 4.4, -10.6 - k * 2.9], 1.1 - t * 0.4, 0.3, (x, y, z, tt) => (tt > 0.6 ? NEWT.stripeHi : NEWT.stripe), [0.4, 1, 1]);
-  }
-
-  R.own('head');
-  // A broad, flat head, wider than its neck, with big lamp eyes on top and a wide pale-lipped mouth.
-  R.ell([0, 7, 11], [6, 3.3, 5.4], (x, y, z, t, u) => (Math.abs(y - 6) < 0.6 && z > 11.5 ? C.mouthLo : Math.abs(y - 6.9) < 0.5 && z > 11.5 ? C.bellyHi : striped(9.3)(x, y, z, t, u)));
-  for (const s of [1, -1]) {
-    R.ell([s * 3.4, 9.5, 12], 1.9, NEWT.dark);
-    R.ell([s * 3.8, 10.1, 12.8], 1.5, (x, y, z, t, u) => (u < 0.5 ? C.lanternHi : C.gatorEye), true);
-    R.cap([s * 4.7, 9.4, 13.9], [s * 4.7, 10.9, 13.9], 0.5, 0.5, C.pupil);
-    // Nostrils.
-    R.ell([s * 1.3, 8.2, 15.9], 0.5, NEWT.dark);
-  }
-  // The lure-antennae: two long stalks curving forward from the brow, each ending in a glowing bulb.
-  R.own('lure');
-  for (const s of [1, -1]) {
-    chain(R, [[s * 1.4, 9.6, 9], [s * 2.6, 15, 11.5], [s * 3.8, 17.6, 15.5], [s * 4, 15.8, 19]], [0.8, 0.6, 0.45, 0.35], (x, y, z, t) => (t > 0.7 ? NEWT.stripe : NEWT.oliveHi));
-    R.ell([s * 4, 14.6, 19.4], 1.8, (x, y, z, t, u) => (u < 0.55 ? C.lanternHi : s > 0 ? C.lantern : C.wisp), true);
-  }
-  R.own('jaw');
-  R.ell([0, 4.6, 11.4], [5.6, 1.7, 5], (x, y, z) => (y > 5.2 ? (Math.abs(x) < 1.8 && z < 14 ? C.tongue : C.mouth) : belly(x, y, z)));
-  for (let k = 0; k < 5; k++) for (const s of [1, -1]) R.cap([s * (4.2 - k * 0.55), 5.4, 9 + k * 1.5], [s * (4.2 - k * 0.55), 6.9, 9.2 + k * 1.5], 0.45, 0.15, tooth);
-  // Mud drooling from its lip.
-  R.cap([1.5, 3.6, 14.5], [1.8, 1.6, 15], 0.5, 0.35, NEWT.mudHi);
-
-  for (const L of BLEGS) {
-    const { s, z } = L;
-    const knee = [s * 9, 5.6, z + 1];
-    R.own(`${L.id}u`);
-    R.cap([s * 5, 5.4, z], knee, 1.9, 1.5, (x, y, zz, t, u) => mud(x, y, zz, t, u));
-    R.own(`${L.id}l`);
-    R.cap(knee, [s * 10, 1, z + 2], 1.4, 1.1, (x, y, zz, t) => (frac(t * 3) < 0.3 ? NEWT.dark : NEWT.oliveHi));
-    R.ell([s * 10.2, 0.6, z + 3], [2.2, 0.7, 2.4], NEWT.olive);
-    for (const dx of [-1, 0, 1]) R.cap([s * 10.2 + dx, 0.6, z + 4], [s * 10.2 + dx * 1.7, 0.4, z + 6], 0.5, 0.3, NEWT.toe);
-  }
-  return R;
-}
-
-const BOGLING_SPEC = [
-  { id: 'body', parent: null, pivot: [0, 6, 0] },
-  { id: 'tail', parent: 'body', pivot: [0, 5.6, -7] },
-  { id: 'head', parent: 'body', pivot: [0, 6.6, 7] },
-  { id: 'lure', parent: 'head', pivot: [0, 9.6, 9] },
-  { id: 'jaw', parent: 'head', pivot: [0, 5.6, 8] },
-  ...BLEGS.flatMap((L) => [
-    { id: `${L.id}u`, parent: 'body', pivot: [L.s * 5, 5.4, L.z] },
-    { id: `${L.id}l`, parent: `${L.id}u`, pivot: [L.s * 9, 5.6, L.z + 1] },
-  ]),
-];
-
-let boglingKind = null;
-export function buildBogling() {
-  if (!boglingKind) boglingKind = makeKind(sculptBogling(), BOGLING_SPEC, S, { cullGlow: true });
-  const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
-  const { root, groups: g } = instantiate(boglingKind, mat);
-  const parts = {
-    body: g.body,
-    head: g.head,
-    jaw: g.jaw,
-    lure: g.lure,
-    tail: g.tail,
-    legs: BLEGS.map((L, i) => ({ u: g[`${L.id}u`], l: g[`${L.id}l`], side: L.s, row: i >> 1 })),
-  };
-  return { root, mat, parts, tris: boglingKind.tris };
-}

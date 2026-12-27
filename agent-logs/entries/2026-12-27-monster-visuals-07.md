@@ -76,6 +76,17 @@ after pictures sent to the owner. They go live once all ten are done.
 - The old model, `skyrendModel.js`, is gone.
 - Tests: `skyrend-model` (12, new); it is in `monster-steps`, `monster-same-view` and `den-monsters`; `aerie-art` keeps its check of every state and loses the old model's budget.
 
+## 66. The Bogling (`src/entities/boglingForm.js`, `bogling.js`, `fenPaint.js`)
+
+- Body: 45900 triangles (the budget is 50000; the old one had 8508), 40 pieces. A squat newt with a toad's face: a wide lip of needle teeth, gold eyes with slit pupils and lids of their own on top of its head, red gills in fronds,
+  a warted mud-green back grown over with moss, reeds and bulrushes, an ember belly, webbed hands and feet with nails, a finned tail with a blue edge, a throat that swells, and its two lights, one amber and one teal, on jointed rods.
+- Movement: it walks with its belly low and its hips swinging, each foot set down and left there. It bites, shoots out its tongue and snaps it back, rears and flops down on its belly, and rears to spit with its throat full; it
+  swallows with its eyes. Alone it croaks, dangles its two lights to fish, snaps up a fly, dozes, or shakes itself.
+- Death: it buckles, rolls over on to its back, paddles, and goes limp with its tongue out; one light goes out and then the other.
+- Damage, timing and reach are as they were (`boglingAI.js` keeps all of that). Its codex entry already told of it as it now is.
+- `fenPaint.js` holds the hide, moss, reeds and gills that Quagmaw will share. The old body is gone from `quagmawModel.js` and the old poses from `boglingAI.js`. `den-looks` can photograph the Drowned Fen.
+- Tests: `bogling-model` (6, new); it is in `monster-steps`, `monster-same-view` and `den-monsters`; `fen-art` looks for its two lights and moves it through every state.
+
 ## Failures and retries
 
 - 2026-12-27 01:11, 61, iteration 1, `shellscuttler-model` after its legs were moved to `crabLegs.js`. Exact error: "cos is not defined" (5 of 6). Root cause: a name still used was
@@ -143,6 +154,15 @@ after pictures sent to the owner. They go live once all ten are done.
   curl less. Outcome: 3 of the 4.
 - 2026-12-27 03:14 to 03:17, 65, iteration 5, the four test groups. Exact errors: "its tail comes round 1.3 m to its side"; "cut 0 of 5 is the left one's (3.0, 3.2)". Root causes: the tail was sent round against the turn of its
   body; the test looked a moment after the cut. Retry: the other way; the test looks as it lands. Outcome: all pass.
+- 2026-12-27 03:33 to 03:35, 66, iteration 1, pictures. Its teeth were one white band, its eyes half sunk in its brow, and two strands of drool looked like tusks. Retry: fewer teeth above, the lower ones set back, dark gums, the eyes
+  raised, the drool gone, the gills cut into fronds. Outcome: right.
+- 2026-12-27 03:35 to 03:36, 66, iteration 2, measured. Its feet crept forward in a blow and its body sank up to 0.2 m. Root cause: the foot was posed where it already stood, which moved where it stood. Retry: posed from where it rests, and
+  only the turn of the hip looks at where it stands; longer arms. Outcome: slides are within the limit at 0.6 to 5 m/s (0.62 m/s at most).
+- 2026-12-27 03:37, 66, iteration 2, film of its fall. Its lights went 0.38 m into the ground and its legs stuck straight up. Retry: the lights are laid out along the ground early in the roll, and the legs fall slack. Outcome: right.
+- 2026-12-27 03:39 to 03:42, 66, iteration 3, its tests. Exact errors: "blow 0 goes -0.17 m into the floor"; "it is thrown 1.02 m up"; "it goes -0.42 m into the floor". Root causes: in a lunge the legs already lower the body to reach, and its
+  crouch was added on top; as it fell, the hind leg it rolled over propped it up, and once that was left out, went through the floor. Retry: the two are counted together; it stands on its legs until it tips, then that leg folds along
+  its body and gives a little; its gills are pressed flat. Two of the test's own limits were guesses and were put right (how far its eyes sink as it swallows). Outcome: 6/6, nothing more than 0.08 m under the floor in the fall.
+- 2026-12-27 03:46, 66, photograph of its den. Exact error: "TypeError: Cannot convert undefined or null to object". Root cause: `den-looks` had no views of the Drowned Fen. Retry: added. Outcome: taken.
 
 ## Checks
 
@@ -156,6 +176,8 @@ after pictures sent to the owner. They go live once all ten are done.
   the Thunderhold Aerie with no console errors.
 - 65, 2026-12-27 03:23: four groups 260/260 (every monster's model test), 237/237, 68/68, 178/178 (every monster's walk); `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Thunderhold
   Aerie with no console errors.
+- 66, 2026-12-27 03:46: four groups 267/267 (every monster's model test), 239/239, 69/69, 181/181 (every monster's walk); `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Drowned
+  Fen with no console errors.
 
 ## Release
 

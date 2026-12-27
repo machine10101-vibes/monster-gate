@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildQuagmaw, buildBogling, QUAGMAW_SCALE, BOGLING_SCALE, QUAGMAW_VENTS, QUAGMAW_MOUTHS } from '../src/entities/quagmawModel.js';
+import { buildQuagmaw, QUAGMAW_SCALE, QUAGMAW_VENTS, QUAGMAW_MOUTHS } from '../src/entities/quagmawModel.js';
+import { buildBogling, BOGLING_SCALE } from '../src/entities/bogling.js';
 import * as fen from '../src/entities/quagmawFenAI.js';
 import { QUAGMAW_SKILLS } from '../src/data/quagmaw.js';
 import { QUAGMAW_DEN as V } from '../src/data/quagmawDen.js';
@@ -36,17 +37,12 @@ function exercise(type, model, states, hp = 1) {
   finite(model, `${type} dead`);
 }
 
-test('the Bogling keeps its rig and its cost, and moves through every state', () => {
+test('the Bogling carries its two lights, and moves through every state', () => {
+  // (Its joints and its cost: tests/den-monsters.test.js; how it moves: tests/bogling-model.test.js.)
   const b = buildBogling();
-  // Before the art pass: 7,880 triangles in 15 meshes. After round 1 and round 2 alike: 8,276 in 15 (round 2 only
-  // repainted its back).
-  assert.ok(b.tris > 7880 && b.tris <= 8700, `bogling triangles ${b.tris}`);
-  assert.ok(meshes(b.root) <= 15, `bogling meshes ${meshes(b.root)}`);
-  for (const k of ['body', 'head', 'jaw', 'lure', 'tail']) assert.ok(b.parts[k]?.isObject3D, `bogling part ${k}`);
-  assert.equal(b.parts.legs.length, 4);
-  for (const L of b.parts.legs) assert.ok(L.u.isObject3D && L.l.isObject3D && Math.abs(L.side) === 1 && (L.row === 0 || L.row === 1));
-  // The lure and the eyes glow (their own unlit meshes), so a Bogling shows in the dark of the fen.
-  for (const k of ['head', 'lure']) assert.ok(b.parts[k].children.filter((o) => o.isMesh).length === 2, `${k} has a glowing part`);
+  // Its lights and its eyes glow, so a Bogling shows in the dark of the fen.
+  for (const l of b.parts.lures) assert.ok(l.lamp.children.some((o) => o.isMesh && o.material === b.parts.fire), 'a light');
+  for (const e of b.parts.eyes) assert.ok(e.children.some((o) => o.isMesh && o.material === b.parts.gold), 'an eye');
   assert.equal(BOGLING_SCALE, 1.35);
   exercise('bogling', b, ['idle', 'chase', 'bitewind', 'bite', 'slamwind', 'slam', 'spitwind', 'spit', 'recover']);
 });
