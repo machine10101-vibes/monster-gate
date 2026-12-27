@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3 } from 'three';
 import { blackrockPlate } from '../src/entities/armorBlackrock.js';
-import { buildDarkDwarfBolt, buildSlagmaster, buildBlackRock, CROSSBOW_MUZZLE } from '../src/entities/darkDwarfModel.js';
+import { buildSlagmaster, buildBlackRock } from '../src/entities/darkDwarfModel.js';
 
 function geometry(root) {
   const list = [];
@@ -10,8 +10,8 @@ function geometry(root) {
   return list;
 }
 
-test('the three dwarves share geometry between spawns and keep weapons on their moving mounts', () => {
-  for (const build of [buildDarkDwarfBolt, buildSlagmaster, buildBlackRock]) {
+test('the two dwarves share geometry between spawns and keep weapons on their moving mounts', () => {
+  for (const build of [buildSlagmaster, buildBlackRock]) {
     const { root, parts } = build();
     const first = geometry(root);
     const next = geometry(build().root);
@@ -21,7 +21,7 @@ test('the three dwarves share geometry between spawns and keep weapons on their 
     assert.ok(geometry(weapon).length);
     root.updateMatrixWorld(true);
     const rest = new Box3().setFromObject(weapon);
-    const mount = build === buildDarkDwarfBolt ? parts.armL : parts.armR;
+    const mount = parts.armR;
     if (parts.muzzle) assert.equal(parts.muzzle.parent, weapon);
     mount.rotation.x -= 1.1;
     root.updateMatrixWorld(true);
@@ -29,12 +29,7 @@ test('the three dwarves share geometry between spawns and keep weapons on their 
   }
 });
 
-test('upgraded gear keeps the bolt origin and the hidden boulder', () => {
-  const bolt = buildDarkDwarfBolt().parts;
-  assert.equal(bolt.gun.parent, bolt.handL);
-  assert.equal(bolt.sword.visible, false);
-  assert.equal(bolt.levelled, true);
-  assert.deepEqual(bolt.gun.userData.muzzle, CROSSBOW_MUZZLE);
+test('upgraded gear keeps the hidden boulder', () => {
   const king = buildBlackRock().parts;
   assert.equal(king.boulder.visible, false);
   assert.equal(king.shouldered, true);

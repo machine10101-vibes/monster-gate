@@ -983,7 +983,7 @@ export const MONSTERS = [
   },
   {
     id: 'darkdwarfbolt', name: 'Blackrock Arbalest', level: 74, temper: 'Patient', style: 'Ranged', habitat: 'The back of each hall of the Blackrock Delve',
-    desc: 'A dark dwarf in a soot-black hood with a heavy crossbow of black iron. Arbalests stand behind the Ironbreakers and will not close: they mark a line down the floor, take their time, and put an iron bolt along it. A step off the line and it goes past.',
+    desc: 'A dark dwarf in a soot-black cowl and a quilted coat, a disc of slagglass over his good eye, with a tall shield on his back and a crossbow of black iron as broad as he is. Arbalests stand behind the Ironbreakers and will not close: they mark a line down the floor, take their time, and put an iron bolt along it, from the shoulder or squatting behind the bow. A step off the line and it goes past. Then he has to wind the bow up again with the crank on its side, and that is the moment to reach him.',
   },
   {
     id: 'slagmaster', name: 'Gorrim, the Slagmaster', level: 115, temper: 'Furious', style: 'Melee', habitat: 'The Underforge, the last hall before the throne of the Blackrock Delve',

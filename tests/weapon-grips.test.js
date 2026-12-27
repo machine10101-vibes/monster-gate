@@ -113,8 +113,17 @@ test('staffs stand upright, held by the shaft with the butt clear of the floor',
   }
 });
 
-test('the arbalest carries his crossbow level', () => {
-  eachHold('darkdwarfbolt', () => {});
-  const { parts } = MONSTER_BUILDERS.darkdwarfbolt();
-  assert.ok(Math.abs(parts.armL.rotation.x + parts.elbowL.rotation.x + Math.PI / 2) < 0.2);
+test('the arbalest carries his crossbow level before him, the bow of it flat', () => {
+  eachHold('darkdwarfbolt', ([w], at) => assert.ok(Math.abs(w.y) < 0.25 && w.z > 0.7, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`));
+  const m = new Monster(field(), 'darkdwarfbolt', 0, 0);
+  Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0, serverId: 'm1', state: 'idle' });
+  for (let i = 1; i <= 60 * 45; i++) {
+    m.t = i / 60;
+    m.animate(1 / 60, 12);
+    if (i < 30 || i % 5) continue;
+    m.model.root.updateMatrixWorld(true);
+    const e = m.model.parts.gun.matrixWorld.elements;
+    const [up, across] = [e[5] / Math.hypot(e[4], e[5], e[6]), e[1] / Math.hypot(e[0], e[1], e[2])];
+    assert.ok(Math.abs(up) < 0.6 && Math.abs(across) < 0.35, `at ${m.t.toFixed(1)} s: up ${up.toFixed(2)}, across ${across.toFixed(2)}`);
+  }
 });

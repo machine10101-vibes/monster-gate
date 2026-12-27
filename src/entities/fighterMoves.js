@@ -107,6 +107,8 @@ function takeHold(F, w) {
     list.push(o);
   }
   _g.a.setFromMatrixPosition(_g.m).sub(p.armL.position);
+  // What it takes hold of may lie beside the haft: a crank, `beside` it in metres across and behind.
+  if (weapon.beside) _g.a.addScaledVector(_g.v.setFromMatrixColumn(_g.m, 0), weapon.beside[0]).addScaledVector(_g.v.setFromMatrixColumn(_g.m, 2), weapon.beside[1]);
   _g.d.setFromMatrixColumn(_g.m, weapon.roll === 'z' ? 2 : 1).normalize().multiplyScalar(weapon.way ?? 1);
   const far = (upper + fore) * 0.985;
   const mid = -_g.a.dot(_g.d);

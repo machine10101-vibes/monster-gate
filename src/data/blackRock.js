@@ -90,15 +90,6 @@ const PAL_DARK_DWARF = {
   rope: [0x2a2c30, 0x4a4c52, 0x74767c],
 };
 
-/** A Blackrock Arbalest: a brown hooded jack over mail, a quiver sash the colour of old blood. */
-export const PAL_DARK_BOLT = {
-  ...PAL_DARK_DWARF,
-  navy: [0x2a211a, 0x332820, 0x3c3026, 0x46382c, 0x504034],
-  navyDark: [0x16110c, 0x1c1610, 0x221b14],
-  red: [0x5c1a12, 0x702016, 0x84281c, 0x983022],
-  hair: [0x5a5650, 0x6a665e, 0x7c7870],
-};
-
 /** The Slagmaster: a smith's black apron-plate, a beard the colour of forge fire. */
 export const PAL_SLAGMASTER = {
   ...PAL_DARK_DWARF,

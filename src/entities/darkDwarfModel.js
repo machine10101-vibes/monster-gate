@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { S } from '../data/pirates.js';
-import { PAL_DARK_BOLT, PAL_SLAGMASTER, PAL_BLACK_ROCK } from '../data/blackRock.js';
+import { PAL_SLAGMASTER, PAL_BLACK_ROCK } from '../data/blackRock.js';
 import { hash3, shade, smoothstep } from '../engine/voxel.js';
 import { buildPirateRig, HIP_Y, ARM_X } from './pirates.js';
 import { C, DETAIL, GLOW, carve, cell, ell, paintHead, se, usePal } from './piratePaint.js';
@@ -10,14 +10,13 @@ import { C, DETAIL, GLOW, carve, cell, ell, paintHead, se, usePal } from './pira
  * fighting men do, cut down and broadened into dwarfs: legs three fifths as long, a barrel of a chest, thick arms
  * and a big head. Each has ashen skin, eyes like coals, a beard to the belt and its own iron.
  *
- * Blackrock Arbalest      a leather hood bound in iron and a steel crossbow held in the left hand.
  * The Slagmaster          half as big again: a forge mask with a burning slit, spiked shoulders, a beard like
  *                         forge fire and a two-bladed axe whose edges glow.
  * King Black Rock         twice a dwarf's size: a black helm under a crown of gold spikes, a coal-black beard
  *                         ringed in gold, a blood-dark mantle with an ash-grey collar, and a warhammer as tall as
  *                         he is, its head cut with burning runes.
  *
- * The Blackrock Ironbreaker is a body of his own (src/entities/ironbreaker.js).
+ * The Blackrock Ironbreaker and Arbalest have bodies of their own (src/entities/ironbreaker.js, arbalest.js).
  */
 // Supply the fitted pieces to the rig before it meshes and caches them.
 function delve(tag, pal, helm, extras) {
@@ -32,7 +31,6 @@ function delve(tag, pal, helm, extras) {
   });
 }
 
-export const buildDarkDwarfBolt = () => delve('db', PAL_DARK_BOLT, 'hood', boltExtras);
 export const buildSlagmaster = () => delve('ds', PAL_SLAGMASTER, 'mask', slagExtras);
 export const buildBlackRock = () => delve('dk', PAL_BLACK_ROCK, 'crown', kingExtras);
 
@@ -383,37 +381,6 @@ function paintWarhammer() {
 }
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
-/**
- * A steel crossbow, carved as the gunner's pistol is: +y runs out along the stock to the bow, the butt sits in the
- * fist. Its bolt lies in the groove with a head that glows from the forge.
- */
-export const CROSSBOW_MUZZLE = [0, 17, 1.6];
-function paintCrossbow() {
-  usePal(false);
-  return carve([-11, 11, -6, 20, -4, 4], (ux, uy, uz, x, y, z) => {
-    const ax = Math.abs(ux);
-    const cam = Math.hypot(ax - 8.9, uy - 10);
-    if (cam < 1.85 && Math.abs(uz) < 1.65) return cam < 0.79 ? 0x71e8c5 | GLOW : C.gold(x, y, z);
-    if (ax < 1.8 && Math.abs(uz) < 1.5 && Math.abs(uy - 8) < 4)
-      return ax > 1.1 ? C.gold(x, y, z) : uz < 1 ? tone(WOOD, x, y, z, 82) : 0x637784;
-    if (ax > 1 && ax < 9 && Math.abs(uy - 11.4 + ax * 0.18) < 0.61 && Math.abs(uz) < 0.9) return C.gold(x, y, z);
-    // The bow: a bar of steel across the end of the stock, its ends swept back.
-    const yc = 13.6 - (ax / 10) ** 2 * 4.6;
-    if (ax <= 10 && Math.abs(uy - yc) < 0.95 && Math.abs(uz) < 0.85) return ax > 8.8 ? C.gold(x, y, z) : tone(IRON_HI, x, y, z, 81);
-    // The string, drawn back to the nut.
-    if (ax <= 9.6 && Math.abs(uz - 0.6) < 0.4 && Math.abs(uy - (3.4 + ax * (5.6 / 9.6))) < 0.42) return 0xb8b4a8;
-    // The bolt in its groove.
-    if (ax < 0.5 && uz >= 1 && uz < 2 && uy >= 3.4 && uy < 17.6) return uy > 15 ? EMBER | GLOW : tone(WOOD, x, y, z, 82);
-    // The stock, with an iron stirrup at the nose.
-    if (ax < 1.15 && uz >= -1.7 && uz < 1 && uy >= -5 && uy < 15) return uy < -3.6 ? C.goldDark(x, y, z) : tone(WOOD, x, y, z, 83);
-    if (uy >= 14.4 && uy < 17.4 && Math.abs(uz) < 0.6 && ax < 2.2 && (ax > 1.3 || uy > 16.4)) return tone(IRON, x, y, z, 84);
-    // The lock and its trigger.
-    if (ax < 1.5 && uy >= 2.2 && uy < 4.4 && uz >= -0.4 && uz < 1.4) return tone(IRON, x, y, z, 85);
-    if (ax < 0.5 && uy >= 0.4 && uy < 2.6 && uz >= -3.2 && uz < -1.7) return tone(IRON, x, y, z, 86);
-    return 0;
-  });
-}
-
 /** The King's mantle: blood-dark wool to the knee with a hem of gold, under a collar of ash-grey fur. */
 function paintMantle() {
   usePal(false);
@@ -534,17 +501,6 @@ function dwarfHead(parts, piece, helm) {
   parts.knot.clear();
   parts.eyes = hang(parts.head, piece, 'eyes', paintEyes);
   parts.helm = hang(parts.head, piece, 'helm-' + helm, () => paintHelm(helm));
-}
-
-function boltExtras(parts, piece) {
-  parts.beard = hang(parts.head, piece, 'beard-short', () => paintBeard(9));
-  // The crossbow lies along the left forearm, as the gunner's pistol does: the same arm comes up to loose it.
-  parts.gun = hang(parts.handL, piece, 'crossbow', paintCrossbow, 0, -1, 0.5);
-  parts.gun.rotation.x = Math.PI;
-  parts.gun.userData.muzzle = CROSSBOW_MUZZLE;
-  // An arbalest carries no axe: the right hand is empty.
-  parts.sword.visible = false;
-  parts.levelled = true;
 }
 
 function slagExtras(parts, piece) {

@@ -60,6 +60,7 @@ function blow(type, kind, seen, { wind = 0.55, fx } = {}) {
 
 const LOOKS = {
   darkdwarfaxe: { tris: [55000, 85000], tall: [1.95, 2.45], wide: 0.75, own: ['skirts', 'beard', 'capL', 'capR', 'jaw', 'hand'], lit: ['head', 'body', 'beard', 'capL', 'hand'] },
+  darkdwarfbolt: { tris: [60000, 92000], tall: [1.6, 2.1], wide: 0.75, own: ['skirts', 'beard', 'capL', 'capR', 'jaw', 'hand', 'gun', 'muzzle', 'pavise', 'crank', 'bolt', 'stringL', 'stringR'], lit: ['head', 'hip', 'hand', 'bolt', 'pavise'], opts: { wind: 0.8 } },
 };
 
 test('each dwarf of the Delve is a body of his own, carved once and lit by himself, half as broad as he is tall', () => {
@@ -137,6 +138,62 @@ test('the axe strikes fire out of the ground, once, and a charge knocks it off t
   }
 });
 
+test('the Arbalest shoots from his shoulder or squats to it, and winds the bow up again with the crank on its side', () => {
+  const type = 'darkdwarfbolt';
+  assert.equal(strokesOf(type), 2);
+  const held = [];
+  for (const kind of [0, 1]) {
+    let aim = null;
+    const after = [];
+    const look = (m, s) => {
+      const { parts: p, fighter: F } = m.model;
+      const way = p.gun.localToWorld(V(0, 1, 0)).sub(at(p.gun));
+      const q = p.gun.worldToLocal(at(F.handL));
+      const ends = [p.stringL, p.stringR].map((o) => p.gun.worldToLocal(o.localToWorld(V(0, 10 * 0.044, 0))));
+      assert.ok(ends[0].distanceTo(ends[1]) < 0.01, `the two halves of the string meet: ${ends.map((v) => v.toArray())}`);
+      assert.ok(way.z > 0.6, `it is pointed at you, never at him: ${way.z}`);
+      if (s < -0.02) {
+        aim = [way, at(p.muzzle), at(p.gun).y];
+        assert.ok(p.bolt.visible && ends[0].y < 0.15, `drawn, with a quarrel on it: ${ends[0].y}`);
+        if (s > -0.3) assert.ok(Math.hypot(q.x, q.z) < 0.1 && q.y > 0.2, `shot ${kind} at ${s.toFixed(2)}: his left hand is under the stock: ${q.toArray()}`);
+      }
+      const grip = p.gun.worldToLocal(p.crank.localToWorld(V(-1.7 * 0.044, 2.5 * 0.044, 0)));
+      after.push([s, ends[0].y, q.distanceTo(grip), p.bolt.visible, p.crank.rotation.x]);
+    };
+    const m = blow(type, kind, look, { wind: 0.8 });
+    let s = 0.35;
+    m.stateN++;
+    m.applyServerAnimState('recover');
+    run(m, 0.9, { seen: (o) => look(o, (s += DT)) });
+    const [way, mouth, high] = aim;
+    assert.ok(Math.abs(way.y) < 0.15 && Math.abs(way.x) < 0.25, `shot ${kind}: level, and straight at you as it leaves: ${way.toArray()}`);
+    assert.ok(mouth.z > 1 && Math.abs(mouth.x) < 0.45, `shot ${kind}: the quarrel's point is out in front of him: ${mouth.toArray()}`);
+    const loosed = after.filter(([t]) => t > 0.05 && t < 0.28);
+    assert.ok(loosed.length > 8 && loosed.every(([, y, , bolt]) => y > 0.5 && !bolt), `shot ${kind}: the string leaps forward and the quarrel is gone`);
+    const wind = after.filter(([t]) => t > 0.48 && t < 1);
+    assert.ok(wind.length > 20 && wind.every(([, , off]) => off < 0.12), `shot ${kind}: his hand goes round with the crank: ${wind.map(([t, , off]) => `${t.toFixed(2)} ${off.toFixed(2)}`)}`);
+    assert.ok(wind.at(-1)[4] - wind[0][4] > 15, `shot ${kind}: more than twice round: ${wind.at(-1)[4] - wind[0][4]}`);
+    for (let i = 1; i < wind.length; i++) assert.ok(wind[i][1] <= wind[i - 1][1] + 0.02, `shot ${kind}: and the string comes back as it turns`);
+    const [, y, , bolt] = after.at(-1);
+    assert.ok(bolt && y < 0.15, `shot ${kind}: drawn again, another quarrel on it`);
+    held.push(high);
+  }
+  assert.ok(held[0] > held[1] + 0.25, `the second is lower: ${held}`);
+});
+
+test('the shield on his back covers him from his neck to his knees, and stays off the floor whatever he does', () => {
+  const { parts: p, root } = MONSTER_BUILDERS.darkdwarfbolt();
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(p.pavise, true);
+  const size = box.getSize(V());
+  assert.ok(size.y > 1 && size.x > 0.65, `${size.x} m by ${size.y} m`);
+  assert.ok(box.max.z < at(p.body).z, 'it is behind him');
+  let low = 9;
+  const seen = (m) => { low = Math.min(low, new THREE.Box3().setFromObject(m.model.parts.pavise).min.y); };
+  for (const kind of [0, 1]) blow('darkdwarfbolt', kind, seen, { wind: 0.8 });
+  assert.ok(low > 0.04, `${low} m off the floor`);
+});
+
 test('a beard hangs down over the breastplate and never goes into it', () => {
   for (const type of Object.keys(LOOKS)) {
     const m = dwarf(type, 'idle');
@@ -145,7 +202,7 @@ test('a beard hangs down over the breastplate and never goes into it', () => {
     run(m, 20, { seen });
     m.applyServerAnimState('chase');
     run(m, 2, { speed: 2.4, seen });
-    for (let kind = 0; kind < strokesOf(type); kind++) blow(type, kind, seen);
+    for (let kind = 0; kind < strokesOf(type); kind++) blow(type, kind, seen, LOOKS[type].opts);
     assert.ok(least > -0.05, `${type}: it swings ${-least} into his chest`);
   }
 });

@@ -2,7 +2,7 @@ import { kneeLift } from './limbJoints.js';
 import * as THREE from 'three';
 import { clamp } from '../engine/voxel.js';
 import { PIRATE_TIMES, CURSED_TIMES, S } from '../data/pirates.js';
-import { GUARD, HIP_Y, LEVELLED, STAFF_PITCH } from './pirates.js';
+import { GUARD, HIP_Y, STAFF_PITCH } from './pirates.js';
 import { buildCursedPirate } from './cursedPirate.js';
 import { buildCorsair } from './corsair.js';
 import { buildGunner } from './gunner.js';
@@ -17,7 +17,8 @@ import { buildSunlessGuard } from './sunlessGuard.js';
 import { buildSunlessHexer } from './sunlessHexer.js';
 import { HEX_BOLT, NOCT } from '../data/darkPrince.js';
 import { EMBER, IRON_BOLT } from '../data/blackRock.js';
-import { buildDarkDwarfBolt, buildSlagmaster } from './darkDwarfModel.js';
+import { buildArbalest } from './arbalest.js';
+import { buildSlagmaster } from './darkDwarfModel.js';
 import { buildIronbreaker } from './ironbreaker.js';
 import { HURLED_ROCK, OGRE } from '../data/cyclopsKing.js';
 import { EMBER_BOLT, MAGMA } from '../data/magmaLord.js';
@@ -29,7 +30,7 @@ import { BROOD, COURT, COURT_BOLT, GREAT_CASTERS, GREAT_MOBS } from '../data/gre
 import { BROOD_RIGS } from './broodModel.js';
 import { COURT_RIGS } from './courtModel.js';
 import { monsterDice, monsterEvents } from './monsterDice.js';
-import { blowTime, worldBlow } from './blow.js';
+import { blowTime, strokeOf, worldBlow } from './blow.js';
 import { castPose, swingPose } from './strokes.js';
 import { scatter, shock, spray } from './impactFx.js';
 
@@ -120,7 +121,7 @@ export const DEFS = {
   shadowguard: { name: 'Vael, the Shadowguard', hp: 1700, radius: 0.85, speed: 3.5, dmg: 11, gold: [450, 650], aggro: 17, build: buildSunlessGuard },
   // The dark dwarfs of the Blackrock Delve (level 72 and up): slower than elves, and harder to put down.
   darkdwarfaxe: { name: 'Blackrock Ironbreaker', hp: 560, radius: 0.7, speed: 3.2, dmg: 8, gold: [115, 170], aggro: 15, build: buildIronbreaker },
-  darkdwarfbolt: { name: 'Blackrock Arbalest', hp: 420, radius: 0.68, speed: 3.0, dmg: 9, gold: [125, 180], aggro: 16, build: buildDarkDwarfBolt },
+  darkdwarfbolt: { name: 'Blackrock Arbalest', hp: 420, radius: 0.68, speed: 3.0, dmg: 9, gold: [125, 180], aggro: 16, build: buildArbalest },
   slagmaster: { name: 'Gorrim, the Slagmaster', hp: 1900, radius: 0.95, speed: 3.1, dmg: 12, gold: [500, 700], aggro: 17, build: buildSlagmaster },
   cyclopsbrute: { name: 'One-Eyed Brute', hp: 680, radius: 1.25, speed: 3.3, dmg: 9, gold: [140, 200], aggro: 16, build: buildCyclopsBrute },
   cyclopshurler: { name: 'One-Eyed Hurler', hp: 520, radius: 1.1, speed: 3.0, dmg: 10, gold: [150, 210], aggro: 17, build: buildCyclopsHurler },
@@ -530,7 +531,9 @@ function firePistol(m, ax, ay, az, looksOnly) {
   const gun = m.model?.parts?.gun;
   const k = m.baseScale || 1;
   const at = new THREE.Vector3(m.x + Math.sin(m.yaw) * 1.1 * k, m.y + 1.55 * k, m.z + Math.cos(m.yaw) * 1.1 * k);
-  if (gun) {
+  const muzzle = m.model?.parts?.muzzle;
+  if (muzzle) muzzle.getWorldPosition(at);
+  else if (gun) {
     gun.updateWorldMatrix(true, false);
     const [mx, my, mz] = gun.userData.muzzle || [0, 17, -1.5];
     at.set(mx * S, my * S, mz * S).applyMatrix4(gun.matrixWorld);
@@ -1140,7 +1143,7 @@ export function animate(m, dt, ctx) {
     // Those carved anew go on planted feet, by their own stances and strokes (src/entities/man.js).
     const on = undead && !told && cutOf(m, st);
     if (on) poseMan(m, dt, { t, hk, look: lookSm, s: on[1], wind: on[2], blow: on[0] });
-    else poseMan(m, dt, { t, hk, look: lookSm, s: IN_BLOW.has(st) ? s : null, wind: windDur, blow: m.atk || 'overhead' });
+    else poseMan(m, dt, { t, hk, look: lookSm, s: IN_BLOW.has(st) ? s : null, wind: windDur, blow: m.model.kind.shots?.[strokeOf(m, m.model.kind.shots.length)] || m.atk || 'overhead' });
     if (undead) cursedLight(m, st, t, rage);
     else if (st.startsWith('wind') && m.flash <= 0) warmed(m, t);
     return { rootY: 0, rootX: 0, rootZ: 0 };
@@ -1180,11 +1183,6 @@ export function animate(m, dt, ctx) {
   if (p.guard && !attacking) {
     const stand = standOf(p);
     for (const k of ['rx', 'rz', 're', 'rb', 'rr', 'lx', 'lz', 'le']) T[k] += stand[k] - READY[k];
-  }
-  if (p.levelled) {
-    // A crossbow stays level: before the body between shots, and with a short kick as it looses.
-    if (!attacking) Object.assign(T, LEVELLED, { lx: LEVELLED.lx - Math.sin(c) * 0.05 * gait });
-    else if (st === 'strikeP') Object.assign(T, { lx: -1.62, le: -0.2 });
   }
   if (p.staff) {
     // A staff stands upright by the middle of its shaft, and is taken by the end only to strike with it.
