@@ -1,5 +1,4 @@
-import { buildTuskBeetle, tuskBeetleKind } from '../entities/varkarnModel.js';
-import { animate as animateBeetle } from '../entities/tuskbeetleAI.js';
+import { animateBeetleMount, beetleMountKind, buildBeetleMount } from '../entities/beetleMount.js';
 import { animateRaptorMount, buildRaptorMount, raptorMountKind } from '../entities/raptorMount.js';
 import * as THREE from 'three';
 import { clamp } from '../engine/voxel.js';
@@ -119,7 +118,7 @@ function carveOn(look) {
 
 /** The horse's geometry, built once per kind and shared by every horse of that kind. */
 export function horseKind(kind) {
-  if (kind === 'battlebeetle') return kinds.battlebeetle ??= tuskBeetleKind(true);
+  if (kind === 'battlebeetle') return kinds.battlebeetle ??= beetleMountKind();
   if (kind === 'battleraptor') return kinds.battleraptor ??= raptorMountKind();
   const look = lookOf(kind);
   while (!kinds[look.id]) carveOn(look);
@@ -157,8 +156,8 @@ export function buildHorseModel(kind = 'horse', opts = {}) {
   const k = horseKind(kind);
   if (kind === 'battleraptor' || kind === 'battlebeetle') {
     const beetle = kind === 'battlebeetle';
-    const m = beetle ? buildTuskBeetle(true) : buildRaptorMount();
-    m.animateMount = beetle ? animateBeetle : animateRaptorMount;
+    const m = beetle ? buildBeetleMount() : buildRaptorMount();
+    m.animateMount = beetle ? animateBeetleMount : animateRaptorMount;
     m.kind = kind;
     m.root.name = kind;
     m.scale = (beetle ? 1 : 1.19) * (opts.scale || 1);

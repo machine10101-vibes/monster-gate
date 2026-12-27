@@ -4,10 +4,10 @@ import { carveForm, carveEven, ell, path, hoop, slab, horn, lock, sleeves, pair,
 import { VARK as C } from '../data/varkarn.js';
 
 /**
- * The Battle Beetle: a Tusk Beetle (varkarnModel.js) broken to the saddle, on the wild one's joints and in its
- * proportions, carved finer. Its shell is polished like lacquer, broad deep reds with one bright glint, and gold is
- * kept to thin edges and inlay so each plate reads; ivory horns and tusks, ruby eyes, a fringe of fur below. It wears
- * a midnight cloth worked with suns, a tufted saddle with its irons, and a bridle set with a ruby.
+ * The Battle Beetle: a Tusk Beetle broken to the saddle, on the joints of src/entities/beetleMount.js. Its shell is polished like
+ * lacquer, broad deep reds with one bright glint, and gold is kept to thin edges and inlay so each plate reads; ivory horns
+ * and tusks, ruby eyes, a fringe of fur below. It wears a midnight cloth worked with suns, a tufted saddle with its irons, and
+ * a bridle set with a ruby.
  *
  * Design units are 5 cm; +z forward, +y up, x > 0 its left. Left limbs are carved, right ones mirrored.
  */
@@ -353,7 +353,7 @@ function shin({ z, dz }) {
 
 /* ------------------------------------------------------------ assembly ------------------------------------------------------------ */
 
-/** Carves the ridden beetle on the wild one's joints: `spec` and `legs` as varkarnModel.js lists them. */
+/** Carves the ridden beetle: `spec` and `legs` as src/entities/beetleMount.js lists them. */
 export function battleBeetleForm(spec, size, legs) {
   return joinForms(spec, size, [
     ['body', body()], ['body', saddle()], ['head', head()],

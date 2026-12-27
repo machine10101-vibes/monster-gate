@@ -844,7 +844,7 @@ export const SHOWS = {
   },
 
   morrowgaunt: {
-    color: 0x5fe0b0, flare: [0.03, 0.2, 0.14], plate: 13,
+    color: 0x5fe0b0, flare: [0.012, 0.07, 0.045], plate: 13,
     tick(c) {
       const { g, m } = c;
       gather(c, { x: m.x + sin(m.yaw) * 3, y: c.y + 8, z: m.z + cos(m.yaw) * 3 }, WISP, { rate: 40, r: 4, glow: 1.8 });

@@ -20,23 +20,29 @@ import { monsterEvents, ownPhase } from './monsterDice.js';
  *   low, stalk    how many units it goes down when it is flat to the ground, and how far down it goes as it stalks
  *   shiver, worry how fast it shakes its coat, and what it has hold of
  *   act(m, now)   whatever else it does on the frame: its breath, what it throws up
+ *   names, late   what the landing tour calls those two (`snap` and `lunge`, and whichever wolf), and how long after it
+ *                 sets off the second one lands
+ *   fire          the material of what glows on it, where that is not always as bright
+ *   more, drop    what hangs on it that no other wolf has: `more(joint, model)` to hang it, `drop(m, dt, fallen)` as it dies
  *
  * What it does with its body in a blow: low (0 standing, 1 flat to the ground), rear (up on its hind legs, in radians),
  * fwd (metres), twist (its chest turned to the left), roll, neck and head (nose down), tilt (its head on its side), jaw,
  * arch (its back humped), tail (up), worry (shaking what it has hold of), sit and lie; and where its paws go, in metres
- * from where they stand: L the left, R the right, H the hind ones, out to its left, up and forward, and `t` how far the
- * toes tip down.
+ * from where they stand: L the left, R the right, H the hind ones, K the left hind one alone, out to its left, up and
+ * forward, and `t` how far the toes tip down.
  */
 const U = 0.05;
 const { sin, cos, max, min, PI, floor, abs } = Math;
 const ALWAYS = { test: () => true };
 const NEVER = { test: () => false };
-const AT_IT = /wind|snap|howl|roar|recover/;
+const AT_IT = /wind|snap|bite|lash|howl|roar|recover/;
+const NAMES = [/snap/, /lunge/];
 
 export function buildWolf(kind) {
   const F = kind.frame;
   const form = kind.form();
-  const { mat, joint } = hangForm(form, U);
+  const flame = kind.fire?.();
+  const { mat, joint } = hangForm(form, U, undefined, flame);
   const root = new THREE.Group();
   const body = joint(root, [0, F.chest[1], F.chest[2]], 'chest');
   const loin = joint(body, F.loin, 'loin');
@@ -83,6 +89,8 @@ export function buildWolf(kind) {
     L.rest.set(L.rest.x * under[i][0], under[i][2] * U, under[i][1] * U);
     poseFoot(model, i);
   });
+  model.flame = flame;
+  kind.more?.(joint, model);
   /** How its legs are bent as it stands: what they start from as it falls. */
   model.stand = model.walk.legs.map((L) => [L.hip, L.knee, L.foot, L.toes].map((j) => j?.rotation.x || 0));
   return model;
@@ -93,9 +101,10 @@ function blowOf(m, B, K) {
   const s = blowTime(m);
   if (s == null) return null;
   if (worldBlow(m)) return { way: K.ways[strokeOf(m, K.ways.length)], s };
-  if (/snap|lunge/.test(m.state)) B.way = K.local[/lunge/.test(m.state) ? 1 : 0];
+  const [near, far] = K.names || NAMES;
+  if (near.test(m.state) || far.test(m.state)) B.way = K.local[far.test(m.state) ? 1 : 0];
   // On the landing tour it leaps from further off: the bite lands as it comes down.
-  return { way: B.way || K.local[0], s: m.state === 'lunge' ? m.t - 0.24 : s };
+  return { way: B.way || K.local[0], s: far.test(m.state) && !/wind/.test(m.state) ? m.t - (K.late || 0.24) : s };
 }
 
 /** A howl: up from nothing, held, and falling away; the same for every screen. */
@@ -215,7 +224,10 @@ export function poseWolf(m, dt, { t, hk = 0, look = 0, spd = 0, dist = 0 }) {
       poseFoot(m.model, i, v(`${n}x`), v(`${n}y`), v(`${n}z`) - sit * 0.02 + lie * (i ? 0.4 : 0.47), v(`${n}t`));
     } else {
       L.lean = -0.5 * low - max(sit, lie) * 0.9;
-      poseFoot(m.model, i, sit * (i & 1 ? -0.05 : 0.05), v('Hy'), v('Hz') + sit * 0.3 + lie * 0.34 + (i & 1 ? 0.05 : -0.02) * (flying ? 1 : 0), v('Ht'));
+      // The left one may be put to something of its own: scratching, `claws` of the time.
+      const own = i & 1 ? 0 : 1;
+      const at = own * v('claws') * sin(t * 44) * 0.07;
+      poseFoot(m.model, i, sit * (i & 1 ? -0.05 : 0.05) + own * v('Kx'), v('Hy') + own * v('Ky') + at, v('Hz') + sit * 0.3 + lie * 0.34 + (i & 1 ? 0.05 : -0.02) * (flying ? 1 : 0) + own * v('Kz') - at, v('Ht') + own * v('Kt'));
     }
   });
 
@@ -259,7 +271,7 @@ export function poseWolf(m, dt, { t, hk = 0, look = 0, spd = 0, dist = 0 }) {
     ease(s, lerp(K.hang[i], level[i], clamp(lift, 0, 1.3)) - (i ? 0 : pitch * 0.7 * (1 - sit) - sit * 0.5) + wave, wag * (0.5 + 0.3 * i) + beatT * [0.2, 0.5, 0.9][i] + shiver(3.2 + i) * 0.3, 0, soon(dt, 20));
   });
 
-  K.act?.(m, { B, C, hit, P, t, run, sing, shook, dist, calm });
+  K.act?.(m, { B, C, hit, P, t, dt, run, sing, shook, dist, calm });
   // What its feet throw up at a run, and what it scrapes loose as it gathers itself.
   const beat = floor((a / PI) * (gallop > 0.5 ? 1 : 2));
   if (beat !== B.beat) {
@@ -310,13 +322,14 @@ export function fallWolf(m, dt, u, side) {
     ease(L.foot, (fore ? 0.6 : -0.5) * D.limp + (fore ? 0.6 * down : -0.3 * down) + foot, 0, 0, k);
     if (L.toes) ease(L.toes, 0.5 * D.limp + toes, 0, 0, k);
   });
+  kind.drop?.(m, dt, { D, u, k, over, side });
   return over * kind.lies + 0.24 * Math.sqrt(max(0, sin(over * PI)));
 }
 
 /** What World 1 and the landing tour call (src/entities/forestAI.js): `warn` is how it glows as it winds up, `turns` what it goes to dust in. */
 export const driveWolf = ({ warn, turns, falls }) => ({
   animate(m, dt, { t, hk, spd, lookSm, dist }) {
-    if (m.stun > 0 && /^(snapwind|lungewind)$/.test(m.state) && !m.puppet) {
+    if (m.stun > 0 && /^(snap|lunge|bite|pounce)wind$/.test(m.state) && !m.puppet) {
       m.clearWarn?.();
       Object.assign(m, { state: 'recover', t: 0, cd: 0.6 });
     }

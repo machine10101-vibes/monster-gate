@@ -7,9 +7,9 @@ import { both, carveForm, ell, formKind, hoop, horn, lathe, links, path, slab, s
 import { BELL as C } from '../data/bellwarden.js';
 
 /**
- * Bellwarden, the Drowned Belfry, and the Shellscuttlers of its sea cave, carved with src/entities/giantForm.js. +z is
- * forward, +y is up, x > 0 is the creature's left. A design unit is S metres; the game scales the whole model up
- * (BELLWARDEN_SCALE, SHELLSCUTTLER_SCALE).
+ * Bellwarden, the Drowned Belfry, carved with src/entities/giantForm.js. +z is forward, +y is up, x > 0 is the creature's
+ * left. A design unit is S metres; the game scales the whole model up (BELLWARDEN_SCALE). The Shellscuttlers of its sea
+ * cave are in src/entities/shellscuttlerForm.js.
  *
  * Bellwarden is a hermit crab that has taken a sunken stone bell tower for its shell. The tower leans back over it: a
  * barnacled plinth, buttressed ashlar with leaded windows glowing sea-green, the dial of its drowned clock, an open
@@ -18,9 +18,8 @@ import { BELL as C } from '../data/bellwarden.js';
  * crab: coral-red armour edged in bone, one huge crusher claw (its left) and one long cutting claw (its right).
  */
 const S = 0.05;
-/** How much bigger than their models they are drawn. */
+/** How much bigger than its model it is drawn. */
 export const BELLWARDEN_SCALE = 1.8;
-export const SHELLSCUTTLER_SCALE = 1.15;
 
 /* ------------------------------------------------------------ colours, dark to light ------------------------------------------------------------ */
 
@@ -38,7 +37,6 @@ const IRON = [0x1e1e1e, C.iron, 0x56524e, 0x77706a];
 const TIMBER = [0x22160e, 0x3a2718, 0x553a24, 0x745334];
 const ROPE = [0x3c301e, C.ropeLo, C.rope, 0xb09a6c];
 const WAX = [0x9a8f6c, 0xcfc49a, 0xf0e8c8];
-const CLAY = [0x5a2a18, 0x84401f, 0xa65a32, 0xc8784a, 0xe39a68];
 const REEF = [[0x7a2440, 0xb83e62, 0xe8718a, 0xffb4b8], [0x3c2a78, 0x5e48ac, 0x8e78d8, 0xc6b8f8], [0x8a3c10, 0xc8641c, 0xf09a3a, 0xffd07a]];
 const SEA = [C.glowLo, C.glow, C.glowHi].map((c) => c | GLOW);
 const GLINT = C.eyeHi | GLOW;
@@ -603,198 +601,4 @@ export function buildBellwarden() {
     bodyZ: g.body.position.z,
   };
   return { root, mat, glow, parts, tris: bellwardenKind.tris };
-}
-
-/* ------------------------------------------------------------ Shellscuttler ------------------------------------------------------------ */
-
-const SLEGS = [
-  { id: 'L1', s: 1, z: 7, dz: 4 },
-  { id: 'R1', s: -1, z: 7, dz: 4 },
-  { id: 'L2', s: 1, z: 3, dz: 0 },
-  { id: 'R2', s: -1, z: 3, dz: 0 },
-  { id: 'L3', s: 1, z: -1, dz: -4 },
-  { id: 'R3', s: -1, z: -1, dz: -5 },
-];
-/** The three things the sea gave them to live in. */
-export const SCUTTLER_SHELLS = ['lantern', 'helmet', 'jar'];
-const SK = 2.2;
-const HOME = { K: 1.9, pivot: [0, 6, -3], blend: 0.6 };
-
-/** A ship's stern lantern: six glowing panes in a frame of brass, a crown to it and a ring to hang it by. */
-function lanternShell() {
-  const [y, z] = [12, -3];
-  const shapes = [
-    lathe('brass', [0, y - 4.6, z], [[0, 5.4], [0.6, 6.3], [1.8, 6.1], [2.6, 4.2], [3.4, 3]], 'y'),
-    lathe('pane', [0, y + 5, z], [[0, 4.9], [5, 5.1], [9.8, 4.7]], 'y'),
-    lathe('brass', [0, y + 9.8, z], [[0, 0.8], [1, 1.8], [1.8, 2.2], [2.4, 3], [3.8, 5.4], [4.6, 6.5], [5.4, 6.2]], 'y'),
-    lathe('brass', [0, y + 12, z], [[0, 0.7], [0.8, 1.5], [2.4, 1]], 'y'), hoop('brass', [0, y + 13.6, z], 1.9, 0.55, 'x'),
-    hoop('brass', [0, y + 0.4, z], 5.2, 0.5, 'y'),
-    barnacle([5, y - 3, z + 2.4], [0.9, 0, 0.4], 1.2), barnacle([4, y - 4.6, z + 4.2], [0.6, 0, 0.7], 0.9), barnacle([-3, y + 7.6, z - 2.4], [-0.3, 0.9, 0], 1), ...reef([-4.6, y + 5.6, z - 1], [-0.3, 1, 0], 3.6, 0, 2), ...kelp([-5.8, y + 4.6, z + 1], 8, 1.7, [0, 1], 0.8), ...kelp([2, y + 4.4, z - 6], 7, 1.6, [1, 0], -0.8),
-  ];
-  for (let i = 0; i < 6; i++) {
-    const a = (i * Math.PI) / 3 + Math.PI / 6;
-    shapes.push(path('brass', [[Math.sin(a) * 5.3, y + 5, z + Math.cos(a) * 5.3], [Math.sin(a) * 5.4, y - 5, z + Math.cos(a) * 5.4]], 0.62, 0.62, { hard: true }), ell('brass', [Math.sin(a) * 6, y + 5.2, z + Math.cos(a) * 6], 0.8, { hard: true }));
-  }
-  return carveForm({
-    ...HOME, box: [-9, 9, 3.4, 28.5, -13, 6], shapes, core: BRONZE[0], paint: (q) => {
-      if (q.d > 0) return 0;
-      if (q.tag === 'brass') return bronze(q, 0.12);
-      if (q.tag !== 'pane') return crab(q);
-      const a = Math.atan2(q.x, q.z - z);
-      return Math.abs(frac((a / Math.PI) * 3) - 0.5) < 0.05 ? 0x0f4a42 : SEA[Math.hypot(q.y - y + 1, Math.sin(a * 3) * 3) < 2.4 ? 2 : 1];
-    },
-  });
-}
-
-/** An old diving helmet: spun copper, barred portholes with the sea-light behind them, a bolted collar. */
-function helmetShell() {
-  const c = [0, 12.4, -3];
-  const ports = [[0, 0.6, 1, 2.7], [1, 0.4, 0, 2.4], [-1, 0.4, 0, 2.4], [0, 1.05, 0.55, 1.7]];
-  const shapes = [
-    ell('copper', c, [6.7, 7, 6.8], { hard: true }), lathe('copper', [0, 7.8, -3], [[0, 5.4], [0.8, 6.6], [1.7, 7.4], [2.8, 8], [3.4, 7.8]], 'y'), hoop('band', [0, 7, -3], 6.8, 0.6, 'y'),
-    path('band', [[0, 19, -8], [0, 20.4, -4], [0, 19, 0.4]], 0.9, 0.9, { hard: true }), path('band', [[3.4, 16.6, -8], [5.4, 14, -11], [4.6, 9, -11.6]], 1.2, 1.1, { hard: true }), hoop('band', [3.6, 16.2, -8.4], 1.4, 0.5, 'z'),
-    barnacle([-3.6, 17.8, -5.6], [-0.5, 0.8, -0.3], 1.4), barnacle([-5.4, 15.6, -5.6], [-0.8, 0.5, -0.3], 1), ...starfish([4.3, 17.2, -1.4], [0.8, -0.6, 0], [0, 0.2, 1], 2.8, 1), ...reef([-1.4, 18.8, -6], [-0.1, 1, -0.2], 3.8, 2, 3), ...kelp([-6.6, 12, -5], 7, 1.7, [0, 1], -0.8),
-  ];
-  for (const [x, y, z, r] of ports) {
-    const p = [c[0] + x * 6.3, c[1] + (y - 0.2) * 5.4 - 1, c[2] + z * 6.2];
-    if (z === 0.55) p[1] = c[1] + 5.2;
-    shapes.push(ell('port', p, [x ? 1 : r, r, x ? r : z === 1 ? 1 : 1.6], { hard: true }), hoop('band', [p[0] + x * 0.5, p[1], p[2] + z * 0.5], r, 0.72, x ? 'x' : 'z'));
-    for (const k of [-0.42, 0.42]) shapes.push(path('band', x ? [[p[0] + x * 1, p[1] - r, p[2] + k * r], [p[0] + x * 1, p[1] + r, p[2] + k * r]] : [[p[0] + k * r, p[1] - r, p[2] + z], [p[0] + k * r, p[1] + r, p[2] + z]], 0.3, 0.3, { hard: true }));
-  }
-  for (let i = 0; i < 10; i++) shapes.push(ell('band', [Math.sin(i * 0.628) * 7.5, 6.1, -3 + Math.cos(i * 0.628) * 7.5], 0.75, { hard: true }));
-  return carveForm({
-    ...HOME, box: [-10, 10, 3.4, 25, -14, 7], shapes, core: BRONZE[0], paint: (q) => {
-      if (q.d > 0) return 0;
-      if (q.tag === 'port') return SEA[vnoise(q.x, q.y, q.z, 781) > 0.62 ? 2 : 1];
-      if (q.tag === 'band') return toneAt(BRONZE, 0.66 + q.ny * 0.3 - q.crease * 0.2);
-      if (q.tag !== 'copper') return crab(q);
-      return vnoise(q.x * 0.3, q.y * 0.3, q.z * 0.3, 782) + q.ny * 0.1 > 0.6 ? verdigris(q) : toneAt(BRONZE, 0.46 + q.ny * 0.26 - (frac(q.y / 2.6) < 0.12 ? 0.14 : 0));
-    },
-  });
-}
-
-/** An amphora lying on its side, painted with waves: the crab comes out of its mouth. */
-function jarShell() {
-  const y = 11.4;
-  const shapes = [
-    lathe('clay', [0, y, -13.6], [[0, 1.6], [1, 2.4], [2.4, 4.2], [5, 6], [8, 6.8], [11, 6.7], [14, 5.6], [16.4, 4], [18.4, 3.6], [20, 3.7], [20.4, 4.9], [21.6, 4.9]], 'z'), hoop('lip', [0, y, 7.6], 4.4, 0.7, 'z'),
-    ...both((s) => path('lip', [[s * 3.8, y + 1.6, 5.6], [s * 7.6, y + 2.6, 4.6], [s * 8, y + 2, 0.4], [s * 6, y + 1.4, -2]], 0.95, 0.95, { hard: true })),
-    barnacle([3.4, y + 5.6, -8], [0.4, 0.9, 0], 1.4), barnacle([5, y + 4, -9.8], [0.7, 0.7, 0], 1), barnacle([-4.6, y + 4.8, -2], [-0.5, 0.8, 0], 1.1), ...reef([-1.6, y + 6.2, -7], [0, 1, 0], 4.6, 1, 1), ell('weed', [1.4, y + 5.9, -3.6], [2.8, 1.2, 2.6], { hard: true }), ...kelp([5.8, y + 4, -4], 8, 1.7, [0, 1], 1), ...starfish([-6.4, y + 1.4, -7], [0, 0.9, -0.2], [-0.2, 0, 1], 2.6, 0.3),
-  ];
-  return carveForm({
-    ...HOME, box: [-9.5, 9.5, 3.4, 25, -15, 9.4], shapes, core: CLAY[0], paint: (q) => {
-      if (q.d > 0) return 0;
-      const { x, z } = q;
-      if (q.tag === 'lip') return toneAt(CLAY, 0.66 + q.ny * 0.3);
-      if (q.tag !== 'clay') return crab(q);
-      const a = Math.atan2(x, q.y - y) / (Math.PI * 2);
-      const wave = Math.sin(a * Math.PI * 2 * 9) * 0.6;
-      // Bands of slip: a running wave between two lines at the belly, rays at the foot.
-      if (Math.abs(z + 5.6) < 2.6) return Math.abs(Math.abs(z + 5.6) - 2.3) < 0.4 || Math.abs(z + 5.6 - wave) < 0.6 ? 0x2a1c1c : CLAY[4];
-      if (z < -9.4 && frac(a * 14) < 0.3 * (1 + (z + 13) * 0.2)) return 0x2a1c1c;
-      if (Math.abs(z - 0.6) < 0.45) return 0x2a1c1c;
-      return toneAt(CLAY, 0.46 + q.ny * 0.24 + (vnoise(x * 0.3, q.y * 0.3, z * 0.3, 783) - 0.5) * 0.4);
-    },
-  });
-}
-
-function sBody() {
-  return carveForm({
-    K: SK, pivot: [0, 5.5, 3], box: [-8, 8, 1.4, 13, -7, 15], blend: 1, core: CORAL[0],
-    shapes: [
-      ell('back', [0, 6.4, 4], [5.4, 3.6, 5]), ell('shield', [0, 8, 5.6], [4.8, 2.9, 4.2], { hard: true }), sleeves('soft', [[0, 7, 1], [0, 8, -5]], 4.2, 3.6, 3, 0.5), horn('spine', [0, 9, 8.8], [0, 0.4, 1], 3.6, 1.05),
-      ...both((s) => [horn('spine', [s * 3.2, 9, 8], [s * 0.5, 0.5, 0.8], 2, 0.75), horn('spine', [s * 4.6, 8, 5.4], [s, 0.4, 0.2], 2.2, 0.75), ell('knob', [s * 1.8, 10.6, 5], 0.62, { hard: true }), ell('knob', [s * 2.8, 10, 7], 0.55, { hard: true })]),
-      ...both((s) => [0, 1].map((k) => path('bone', [[s * (0.8 + k * 1.2), 5.6, 8.6], [s * (1.2 + k * 1.3), 3.8, 10.2], [s * (0.5 + k), 2.4, 9.8]], 0.75, 0.35, { hard: true }))),
-    ],
-    paint: (q) => {
-      if (q.d > 0) return 0;
-      if (q.tag === 'back') return q.y < 5 ? bone(q) : armour(q);
-      if (q.tag === 'shield') return q.y < 7.3 ? BONE[3] : Math.abs(q.z - 4.8 - Math.abs(q.x) * 0.4) < 0.26 ? CORAL[1] : armour(q, 0.1);
-      return crab(q);
-    },
-  });
-}
-function sHead() {
-  const eyes = [1, -1].map((s) => [s * 2.6, 12.5, 9.3]);
-  return carveForm({
-    K: SK + 0.5, pivot: [0, 7.5, 8], box: [-8, 8, 6, 15, 6.6, 18], blend: 0.4, core: CORAL[0],
-    shapes: both((s) => [sleeves('sleeve', [[s * 1.6, 7.8, 8], [s * 2.5, 11.4, 9]], 0.95, 0.8, 2, 0.25), ell('eye', eyes[s > 0 ? 0 : 1], [1.35, 1.5, 1.35], { hard: true }), path('feeler', [[s * 0.8, 7.4, 9.6], [s * 2.6, 9.4, 13], [s * 5, 11, 15.6], [s * 7, 11.4, 17]], 0.5, 0.26, { hard: true })]),
-    paint: (q) => (q.d > 0 ? 0 : q.tag === 'eye' ? eyePaint(q, eyes[q.x > 0 ? 0 : 1], 1.4) : crab(q)),
-  });
-}
-const REACH = (big) => 18.5 * (0.85 + big * 0.12);
-function sClaw(s, big) {
-  const shapes = [
-    sleeves('sleeve', [[s * 4, 5.5, 8], [s * 6.2, 5.2, 11]], 1.6 * big, 1.4 * big, 2, 0.4), ell('palm', [s * 6, 5.6, 13], [2.3 * big, 2.5 * big, 3.1 * big]), path('talon', [[s * 5.9, 4.6, 14], [s * 5.7, 3.8, 16.4], [s * 5.3, 4.2, REACH(big)]], 1.35 * big, 0.36, { hard: true }), ell('joint', [s * 6, 6.6, 15], 1.05 * big, { hard: true }),
-    ...[0, 1, 2].map((i) => horn('spine', [s * 6.6, 5.6 + 2.3 * big, 11.6 + i * 1.3], [s * 0.2, 1, -0.3], 1.5 * big, 0.5 * big)), ...[0, 1, 2, 3].map((i) => ell('tooth', [s * 5.6, 4.9 + 0.1 * i, 15.6 + i * 0.75 * big], 0.42 * big, { hard: true })),
-  ];
-  if (big > 1) shapes.push(...[0, 1, 2, 3, 4].map((i) => ell('knob', [s * (8.4 - (i % 2) * 0.7), 6 + (i % 2) * 1.4, 11.2 + i * 0.95], 0.55, { hard: true })));
-  return carveForm({ K: SK, pivot: [s * 4, 5.5, 8], box: [...span(s * 2, s * 9.4, 1), 1.4, 12, 5.4, 20.6], shapes, blend: 0.7, core: CORAL[0], paint: (q) => (q.d > 0 ? 0 : q.tag === 'palm' ? (q.y < 4.4 ? bone(q) : armour(q, 0.06)) : crab(q)) });
-}
-const sFinger = (s, big) => carveForm({
-  K: SK, pivot: [s * 6, 6.6, 15], box: [...span(s * 4.4, s * 7.4, 1.4), 3.6, 11, 12.6, 20.6], blend: 0.4, core: CORAL[0], paint,
-  shapes: [path('talon', [[s * 6, 6.7, 15], [s * 5.9, 7.2, 16.8], [s * 5.5, 5.4, REACH(big)]], 1.2 * big, 0.34, { hard: true }), horn('spine', [s * 6, 7.4, 15.4], [0, 1, -0.3], 1.4 * big, 0.5)],
-});
-function sThigh({ s, z, dz }) {
-  const [hip, knee] = [[s * 4.2, 5.5, z], [s * 9.5, 9, z + dz]];
-  return carveForm({
-    K: SK, pivot: hip, box: [...span(hip[0], knee[0], 2.4), 3, 13, ...span(z, z + dz, 2.4)], blend: 0.4, core: CORAL[0], paint,
-    shapes: [sleeves('sleeve', [hip, knee], 1.5, 1.2, 2, 0.4), ell('bone', knee, 1.4, { hard: true }), horn('spine', [knee[0], knee[1] + 0.8, knee[2]], [s * 0.2, 1, 0], 2.4, 0.6), horn('spine', [(hip[0] + knee[0]) / 2, 8.2, z + dz / 2], [-s * 0.3, 1, 0], 1.7, 0.5)],
-  });
-}
-function sShin({ s, z, dz }) {
-  const [knee, foot] = [[s * 9.5, 9, z + dz], [s * 13.5, 0.2, z + dz * 1.7]];
-  const at = (t) => knee.map((v, k) => v + (foot[k] - v) * t);
-  return carveForm({
-    K: SK, pivot: knee, box: [...span(knee[0], foot[0], 2.4), 0, 11.4, ...span(knee[2], foot[2], 2.4)], blend: 0.4, core: CORAL[0], paint,
-    shapes: [sleeves('sleeve', [knee, at(0.42)], 1.25, 1.1, 1, 0.35), path('talon', [at(0.4), [at(0.72)[0] + s * 0.5, at(0.72)[1], at(0.72)[2]], foot], 1.15, 0.36, { hard: true }), ...[0.24, 0.5].map((t) => horn('spine', at(t), [s, 0.3, 0], 1.8, 0.45)), ...[0.35, 0.55, 0.7].map((t) => horn('bristle', at(t), [-s, -0.4, 0], 1.6, 0.3))],
-  });
-}
-
-const SHELLS = { lantern: lanternShell, helmet: helmetShell, jar: jarShell };
-const SCUTTLER_SPEC = [
-  { id: 'body', parent: null, pivot: [0, 5.5, 3], make: sBody },
-  { id: 'shell', parent: 'body', pivot: [0, 6, -3], make: (shell) => SHELLS[shell]() },
-  { id: 'head', parent: 'body', pivot: [0, 7.5, 8], make: sHead },
-  // The left claw is the bigger, as with every hermit crab.
-  ...[['L', 1, 1.3], ['R', -1, 0.9]].flatMap(([id, s, big]) => [
-    { id: `claw${id}`, parent: 'body', pivot: [s * 4, 5.5, 8], make: () => sClaw(s, big) },
-    { id: `claw${id}f`, parent: `claw${id}`, pivot: [s * 6, 6.6, 15], make: () => sFinger(s, big) },
-  ]),
-  ...SLEGS.flatMap((L) => [
-    { id: `${L.id}u`, parent: 'body', pivot: [L.s * 4.2, 5.5, L.z], make: () => sThigh(L) },
-    { id: `${L.id}l`, parent: `${L.id}u`, pivot: [L.s * 9.5, 9, L.z + L.dz], make: () => sShin(L) },
-  ]),
-];
-
-const scuttlerKinds = {};
-/** All three wear the same crab: only the shell is carved anew. */
-function scuttlerKind(shell) {
-  if (scuttlerKinds[shell]) return scuttlerKinds[shell];
-  const first = Object.values(scuttlerKinds)[0];
-  const kind = formKind(first ? SCUTTLER_SPEC.filter((p) => p.id === 'shell') : SCUTTLER_SPEC, S, (p) => p.make(shell));
-  if (first) {
-    const count = (g) => ['solid', 'glow'].reduce((n, k) => n + (g?.[k] ? g[k].index.count / 3 : 0), 0);
-    kind.spec = SCUTTLER_SPEC;
-    kind.tris = first.tris - count(first.geos.shell) + kind.tris;
-    kind.geos = { ...first.geos, ...kind.geos };
-  }
-  scuttlerKinds[shell] = kind;
-  return kind;
-}
-let nextShell = 0;
-/** A Shellscuttler; without a shell named, each one takes the next of the three in turn. */
-export function buildShellscuttler(shell = SCUTTLER_SHELLS[nextShell++ % SCUTTLER_SHELLS.length]) {
-  const kind = scuttlerKind(shell);
-  const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
-  const { root, groups: g } = instantiate(kind, mat, seaMat);
-  const parts = {
-    body: g.body,
-    shell: g.shell,
-    head: g.head,
-    claws: ['L', 'R'].map((s) => ({ a: g[`claw${s}`], f: g[`claw${s}f`], side: s === 'L' ? 1 : -1 })),
-    legs: SLEGS.map((L, i) => ({ u: g[`${L.id}u`], l: g[`${L.id}l`], side: L.s, row: i >> 1 })),
-    shellKind: shell,
-  };
-  return { root, mat, parts, tris: kind.tris };
 }

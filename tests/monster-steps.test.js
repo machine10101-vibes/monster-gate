@@ -22,6 +22,7 @@ const WALKERS = [
   ['sickleraptor', 1.2, 5, 0.09, ['wander', 'recover']],
   ['timberwolf', 1.5, 5, 0.12, ['howl', 'roar']],
   ['giantsnowwolf', 1.4, 4.6, 0.16, ['howl', 'roar', 'circle']],
+  ['gloamhound', 1.5, 5, 0.12, ['wander', 'howl', 'recover']],
   ['grizzly', 1.4, 4.2, 0.12, ['roar']],
   ['trex', 1.6, 5, 0.2, ['roam', 'roar']],
   ['scorpion', 1.4, 4.2, 0.1, ['wander']],
@@ -52,6 +53,16 @@ const WALKERS = [
   ['holythroneguard', 1, 3.3, 0.1, ['wander']],
   ['holylightbearer', 1, 3.0, 0.1, ['wander']],
   ['dawnmarshal', 1, 3.3, 0.1, ['wander']],
+  ['demonthroneguard', 1, 3.4, 0.1, ['wander']],
+  ['demonhellcaster', 1, 3.0, 0.1, ['wander']],
+  ['hellmarshal', 1, 3.4, 0.1, ['wander']],
+  ['holyjuggernaut', 1.2, 3.1, 0.2, ['wander']],
+  ['shadowking', 1.2, 3.4, 0.1, ['wander']],
+  // (Dead on its back it is propped on its horns, its legs folded over it: a little higher than it stood.)
+  ['tuskbeetle', 1.2, 4, 0.1, ['wander'], 1.25],
+  ['shellscuttler', 1.4, 4.2, 0.1, ['wander'], 1.3],
+  ['varkarn', 1.2, 3.5, 0.25, ['wander'], 1.05],
+  ['morrowgaunt', 1.2, 3.4, 0.2, ['wander']],
 ];
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
 const field = (heightAt) => ({
@@ -122,7 +133,7 @@ function watch(m) {
   return W;
 }
 
-for (const [type, slow, fast, dip, states] of WALKERS) {
+for (const [type, slow, fast, dip, states, lies = 0.85] of WALKERS) {
   test(`${type}: a foot that is down stays down, walking, running, turning and standing`, () => {
     for (const [what, seconds, how] of [['walks', 3, { speed: slow, state: 'chase' }], ['runs', 2, { speed: fast, state: 'chase' }], ['turns', 2.5, { speed: slow, turn: 1.4, state: 'chase' }], ['turns on the spot', 2, { turn: 2, state: 'idle' }]]) {
       const m = stand(type);
@@ -158,6 +169,6 @@ for (const [type, slow, fast, dip, states] of WALKERS) {
     const box = new THREE.Box3().setFromObject(m.obj, true);
     assert.ok(low > -dip - 0.04 && low < 0.12, `it lies at ${low.toFixed(3)} m`);
     // (What lies on its belly all day is no lower dead, on its back.)
-    assert.ok(box.max.y < Math.max(0.8, 0.85 * (m.standing ??= new THREE.Box3().setFromObject(stand(type).obj, true).max.y)), `it lies ${box.max.y.toFixed(2)} m high`);
+    assert.ok(box.max.y < Math.max(0.8, lies * (m.standing ??= new THREE.Box3().setFromObject(stand(type).obj, true).max.y)), `it lies ${box.max.y.toFixed(2)} m high`);
   });
 }

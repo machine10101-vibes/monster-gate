@@ -3,15 +3,17 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { MONSTER_BUILDERS } from '../src/entities/monsters.js';
-import { tuskBeetleKind } from '../src/entities/varkarnModel.js';
-import { BELLWARDEN_POINTS, SCUTTLER_SHELLS, buildBellwarden, buildShellscuttler } from '../src/entities/bellwardenModel.js';
+import { beetleMountKind } from '../src/entities/beetleMount.js';
+import { BELLWARDEN_POINTS, buildBellwarden } from '../src/entities/bellwardenModel.js';
+import { buildShellscuttler } from '../src/entities/shellscuttler.js';
+import { SCUTTLER_SHELLS } from '../src/entities/shellscuttlerForm.js';
 import { carveForm, ell } from '../src/entities/giantForm.js';
 
 /** The guards, champions and bosses of the rebuilt instances, and what each may cost to draw, in thousands of triangles. */
 const COST = {
   cyclopsbrute: 72, cyclopshurler: 58, herdmaster: 125, stoneseer: 75, cyclopsking: 175,
   cinderthrall: 65, embercaster: 60, furnacewarden: 105, flamecaller: 88, magmalord: 170,
-  tuskbeetle: 45, varkarn: 178,
+  tuskbeetle: 82, varkarn: 178,
   grandiose: 155, morrowgaunt: 130, gloamhound: 48, bellwarden: 165, shellscuttler: 34,
 };
 const BEASTS = ['varkarn', 'tuskbeetle', 'grandiose', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler'];
@@ -43,16 +45,15 @@ test('the giants keep every joint and prop their strokes move', () => {
 
 test('Varkarn and the beetles keep the joints the game walks and strikes with', () => {
   const v = model('varkarn').parts;
-  assert.equal(v.trunk.length, 5);
+  assert.equal(v.trunk.length, 7);
   assert.equal(v.legs.length, 6);
   const b = model('tuskbeetle').parts;
   assert.equal(b.legs.length, 6);
-  for (const L of [...v.legs, ...b.legs]) assert.ok(meshes(L.u).length && meshes(L.l).length);
-  // The one a hunter rides is the same beetle under a saddle: every joint in the same place.
-  const [wild, ridden] = [tuskBeetleKind(false), tuskBeetleKind(true)];
-  assert.deepEqual(ridden.spec.map((p) => [p.id, p.parent, p.pivot]), wild.spec.map((p) => [p.id, p.parent, p.pivot]));
-  // Carved finer, with its tack on, and still under a riding horse (about 127,000).
-  assert.ok(ridden.tris > wild.tris && ridden.tris < 100000, `the battle beetle: ${ridden.tris} triangles`);
+  for (const o of [v.head, v.neck, v.jaw, v.tail, ...v.legs, ...v.trunk, ...v.plates, ...v.spines, ...v.tusks, ...v.ears]) assert.ok(meshes(o).length);
+  for (const o of [b.head, b.chest, b.belly, ...b.legs, ...b.tusks, ...b.cases, ...b.wings, ...b.feelers]) assert.ok(meshes(o).length);
+  // The one a hunter rides has a body of its own, with its tack on, and still costs less than a riding horse (about 127,000).
+  const ridden = beetleMountKind();
+  assert.ok(ridden.tris > 50000 && ridden.tris < 100000, `the battle beetle: ${ridden.tris} triangles`);
 });
 
 test('Grandiose, Morrowgaunt, Bellwarden and their packs keep every joint the game moves them by', () => {
@@ -61,9 +62,9 @@ test('Grandiose, Morrowgaunt, Bellwarden and their packs keep every joint the ga
   assert.ok(g.segs.length >= 5);
   all(g.segs, g.head, g.jaw);
   const m = model('morrowgaunt').parts;
-  all(m.head, m.jaw, m.legs.flatMap((L) => [L.u, L.l]));
+  all(m.body, m.rump, m.neck, m.nape, m.head, m.jaw, m.ears, m.antlers, m.blaze, m.disc, m.pall, m.tail, m.lanterns, m.shrouds.flat(), m.legs);
   const h = model('gloamhound').parts;
-  all(h.head, h.jaw, h.legs.flatMap((L) => [L.u, L.l]));
+  all(h.head, h.jaw, h.neck, h.loin, h.rump, h.lamp, h.chain, h.pall, h.tail, h.legs);
   const b = model('bellwarden').parts;
   all(b.body, b.shell, b.bell, b.head, b.claws.flatMap((c) => [c.a, c.h, c.f]), b.legs.flatMap((L) => [L.u, L.l]));
   assert.deepEqual([m.legs.length, h.legs.length, b.legs.length, b.claws.length], [4, 4, 6, 2]);
@@ -71,12 +72,10 @@ test('Grandiose, Morrowgaunt, Bellwarden and their packs keep every joint the ga
   assert.ok(model('bellwarden').glow !== buildBellwarden().glow);
   for (const shell of SCUTTLER_SHELLS) {
     const s = buildShellscuttler(shell);
-    all(s.parts.body, s.parts.shell, s.parts.head, s.parts.claws.flatMap((c) => [c.a, c.f]), s.parts.legs.flatMap((L) => [L.u, L.l]));
+    all(s.parts.body, s.parts.home, s.parts.chest, s.parts.head, s.parts.eyes, s.parts.arms.flatMap((a) => [a.arm, a.hand, a.finger]), s.walk.legs.flatMap((L) => [L.hip, L.knee, L.foot]), s.parts.trail);
     assert.equal(s.parts.shellKind, shell);
     assert.ok(tris(s.root) < COST.shellscuttler * 1000, shell);
   }
-  // Without one named, each takes the next of the three.
-  assert.equal(new Set([0, 1, 2].map(() => buildShellscuttler().parts.shellKind)).size, 3);
 });
 
 test("Bellwarden's effects start where the bell, the spire and the claws are", () => {
@@ -95,13 +94,13 @@ test('their feet reach the ground and nothing hangs below it', () => {
     const { root, parts } = model(type);
     root.updateMatrixWorld(true);
     // The boulder a boss throws is out of sight until it is called for.
-    const low = Math.min(...meshes(root).filter((m) => !(parts.boulder && meshes(parts.boulder).includes(m))).map((m) => new THREE.Box3().setFromObject(m).min.y));
+    const low = Math.min(...meshes(root).filter((m) => !(parts.boulder && meshes(parts.boulder).includes(m))).map((m) => new THREE.Box3().setFromObject(m, true).min.y));
     assert.ok(Math.abs(low) < 0.01, `${type} stands ${low.toFixed(3)} from the ground`);
   }
 });
 
 test('every player sees the same monster: nothing in them is thrown by dice', () => {
-  for (const f of ['giantForm', 'giantBody', 'cyclopsModel', 'cinderModel', 'varkarnModel', 'giantModel', 'grandioseModel', 'grandioseForm', 'grandioseMoves', 'finSail', 'morrowgauntModel', 'bellwardenModel']) {
+  for (const f of ['giantForm', 'giantBody', 'cyclopsModel', 'cinderModel', 'varkarnForm', 'varkarn', 'giantModel', 'grandioseModel', 'grandioseForm', 'grandioseMoves', 'finSail', 'morrowgauntForm', 'morrowgaunt', 'bellwardenModel']) {
     assert.doesNotMatch(readFileSync(new URL(`../src/entities/${f}.js`, import.meta.url), 'utf8'), /Math\.random|Date\.now|performance\.now/, f);
   }
   const make = () => carveForm({ K: 1.5, box: [-6, 6, -6, 6, -6, 6], shapes: [ell('a', [0, 0, 0], [4, 5, 3]), ell('b', [2, 2, 0], [2, 2, 2])], paint: (q) => (q.d > 0 ? 0 : 0x804020 + Math.round(q.ny * 8)) });

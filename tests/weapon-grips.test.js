@@ -5,10 +5,10 @@ import { Monster, MONSTER_BUILDERS } from '../src/entities/monsters.js';
 
 // Every two-legged enemy that carries a weapon in its right hand, by how it holds it between blows.
 const BLADES = ['orcscout', 'darkelfscout', 'darkelfrogue', 'darkdwarfwarrior', 'yetiking'];
-const GUARDED = ['demonknight', 'holyknight', 'holythroneguard', 'keepwarden', 'pirate', 'corsair', 'cursedpirate', 'drownedpirate', 'gunner', 'firstmate', 'pirateking', 'darkelfblade', 'shadowguard', 'darkprince',
+const GUARDED = ['demonknight', 'demonthroneguard', 'hellmarshal', 'shadowking', 'holyknight', 'holythroneguard', 'keepwarden', 'pirate', 'corsair', 'cursedpirate', 'drownedpirate', 'gunner', 'firstmate', 'pirateking', 'darkelfblade', 'shadowguard', 'darkprince',
   'darkdwarfaxe', 'slagmaster', 'cyclopsbrute', 'cinderthrall', 'furnacewarden'];
 const SHOULDERED = ['blackrockking', 'cyclopsking', 'magmalord'];
-const STAVES = ['herdmaster', 'stoneseer', 'flamecaller', 'holylightbearer'];
+const STAVES = ['herdmaster', 'stoneseer', 'flamecaller', 'holylightbearer', 'demonhellcaster'];
 
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
 const field = () => ({
@@ -24,31 +24,44 @@ function weapons({ parts, root, fighter }) {
   const way = (o, x, y, z) => new THREE.Vector3(x, y, z).transformDirection(o.matrixWorld);
   // One whose fist turns only as far as a wrist goes: the weapon itself, not the fist round it.
   // (The Pirate King lays his other weapon, a blunderbuss, back on his shoulder: `muzzle` looks after that.)
-  if (fighter?.weapon?.wrist) return [fighter.weapon, fighter.second].filter((w) => w && !(parts.cape && w.node === parts.gun)).map((w) => way(w.node, 0, w.way ?? 1, 0));
+  if (fighter?.weapon?.wrist) return [fighter.weapon, fighter.second].filter((w) => w && w.node.visible && !(parts.cape && w.node === parts.gun)).map((w) => way(w.node, 0, w.way ?? 1, 0));
   return parts.blades?.length ? parts.blades.map((b) => way(b, 0, -1, 0)) : [way(parts.handR, 0, 0, 1)];
 }
 
-/** Checks the hold as built (the codex and the landing page draw that), standing, and through a full stride. */
+/**
+ * Checks the hold as built (the codex and the landing page draw that), standing, and through a full stride. How far
+ * into a breath they are goes by World 1's clock and by the number each is made with, so the test sets both, and looks at three.
+ */
 function eachHold(type, check) {
   check(weapons(MONSTER_BUILDERS[type]()), `${type} as built`);
-  const m = new Monster(field(), type, 0, 0);
-  m.spawnT = 0;
-  m.yaw = m.prevYaw = 0;
-  for (const [state, speed] of [['idle', 0], ['chase', 2.6]]) {
-    m.state = state;
-    for (let i = 1; i <= 90; i++) {
-      m.t = i / 60;
-      m.z += speed / 60;
-      m.animate(1 / 60, 12);
-      if (i > 30) check(weapons(m.model), `${type} ${state}`);
+  const real = Date.now;
+  try {
+    for (const [start, phase] of [[0, 9.1], [16900, 9.1], [27300, 4.7]]) {
+      let now = 1798286000000 + start;
+      Date.now = () => now;
+      const m = new Monster(field(), type, 0, 0);
+      Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0, phase, orbitDir: 1 });
+      for (const [state, speed] of [['idle', 0], ['chase', 2.6]]) {
+        m.state = state;
+        for (let i = 1; i <= 90; i++) {
+          now += 1000 / 60;
+          m.t = i / 60;
+          m.z += speed / 60;
+          m.animate(1 / 60, 12);
+          if (i > 30) check(weapons(m.model), `${type} ${state}`);
+        }
+      }
     }
+  } finally {
+    Date.now = real;
   }
 }
 
 test('no blade, axe or club is carried pointing at the ground: up and forward, in guard', () => {
   for (const type of [...BLADES, ...GUARDED]) {
     eachHold(type, (ways, at) => {
-      assert.equal(ways.length, ['darkelfrogue', 'keepwarden', 'gunner'].includes(type) ? 2 : 1, at);
+      // Malgrath wears his other blade at his belt until somebody comes for him.
+      assert.equal(ways.length, ['darkelfrogue', 'keepwarden', 'gunner'].includes(type) || at === 'hellmarshal chase' ? 2 : 1, at);
       for (const w of ways) assert.ok(w.y > 0.25 && w.z > 0.4, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
     });
   }
