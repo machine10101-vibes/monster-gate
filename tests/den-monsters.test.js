@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { MONSTER_BUILDERS } from '../src/entities/monsters.js';
 import { beetleMountKind } from '../src/entities/beetleMount.js';
-import { BELLWARDEN_POINTS, buildBellwarden } from '../src/entities/bellwardenModel.js';
+import { BELLWARDEN_POINTS, buildBellwarden } from '../src/entities/bellwarden.js';
 import { buildShellscuttler } from '../src/entities/shellscuttler.js';
 import { SCUTTLER_SHELLS } from '../src/entities/shellscuttlerForm.js';
 import { carveForm, ell } from '../src/entities/giantForm.js';
@@ -66,8 +66,8 @@ test('Grandiose, Morrowgaunt, Bellwarden and their packs keep every joint the ga
   const h = model('gloamhound').parts;
   all(h.head, h.jaw, h.neck, h.loin, h.rump, h.lamp, h.chain, h.pall, h.tail, h.legs);
   const b = model('bellwarden').parts;
-  all(b.body, b.shell, b.bell, b.head, b.claws.flatMap((c) => [c.a, c.h, c.f]), b.legs.flatMap((L) => [L.u, L.l]));
-  assert.deepEqual([m.legs.length, h.legs.length, b.legs.length, b.claws.length], [4, 4, 6, 2]);
+  all(b.body, b.shell, b.bell, b.clapper, b.chain, b.chest, b.head, b.eyes, b.arms.flatMap((a) => [a.arm, a.hand, a.finger]), model('bellwarden').walk.legs.flatMap((L) => [L.hip, L.knee, L.foot]));
+  assert.deepEqual([m.legs.length, h.legs.length, b.legs.length, b.arms.length], [4, 4, 6, 2]);
   // Its windows blaze when it is enraged, and no other monster's do with them.
   assert.ok(model('bellwarden').glow !== buildBellwarden().glow);
   for (const shell of SCUTTLER_SHELLS) {
@@ -85,7 +85,7 @@ test("Bellwarden's effects start where the bell, the spire and the claws are", (
   const p = Object.fromEntries(Object.entries(BELLWARDEN_POINTS).map(([k, v]) => [k, new THREE.Vector3(...v)]));
   assert.ok(box(parts.bell).expandByScalar(0.1).containsPoint(p.bell), 'the toll');
   for (const k of ['belfry', 'spire']) assert.ok(box(parts.shell).containsPoint(p[k]), k);
-  for (const [k, c] of [['crusher', parts.claws[0]], ['cutter', parts.claws[1]]]) assert.ok(box(c.h).expandByScalar(0.15).containsPoint(p[k]), k);
+  for (const [k, c] of [['crusher', parts.arms[0]], ['cutter', parts.arms[1]]]) assert.ok(box(c.hand).expandByScalar(0.15).containsPoint(p[k]), k);
 });
 
 test('their feet reach the ground and nothing hangs below it', () => {
@@ -100,7 +100,7 @@ test('their feet reach the ground and nothing hangs below it', () => {
 });
 
 test('every player sees the same monster: nothing in them is thrown by dice', () => {
-  for (const f of ['giantForm', 'giantBody', 'cyclopsModel', 'cinderModel', 'varkarnForm', 'varkarn', 'giantModel', 'grandioseModel', 'grandioseForm', 'grandioseMoves', 'finSail', 'morrowgauntForm', 'morrowgaunt', 'bellwardenModel']) {
+  for (const f of ['giantForm', 'giantBody', 'cyclopsModel', 'cinderModel', 'varkarnForm', 'varkarn', 'giantModel', 'grandioseModel', 'grandioseForm', 'grandioseMoves', 'finSail', 'morrowgauntForm', 'morrowgaunt', 'bellwardenForm', 'bellwarden', 'crabLegs']) {
     assert.doesNotMatch(readFileSync(new URL(`../src/entities/${f}.js`, import.meta.url), 'utf8'), /Math\.random|Date\.now|performance\.now/, f);
   }
   const make = () => carveForm({ K: 1.5, box: [-6, 6, -6, 6, -6, 6], shapes: [ell('a', [0, 0, 0], [4, 5, 3]), ell('b', [2, 2, 0], [2, 2, 2])], paint: (q) => (q.d > 0 ? 0 : 0x804020 + Math.round(q.ny * 8)) });

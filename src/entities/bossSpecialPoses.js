@@ -205,20 +205,11 @@ export const BODY = {
     add(p.head, 'z', -0.05 * call * sin(s * 40 - 0.7));
     add(p.tail, 'z', 0.3 * call * sin(s * 40 - 1.4));
   },
-  // The bell swings right over; both claws come down for the near ring, and again for the far one.
-  bellwarden: ({ s, k, add, root, p }) => {
-    const up = k([-1.2, 0], [-0.45, 1], [-0.12, 1.06], [0, -0.3, 'in'], [0.2, -0.2], [0.42, 1], [0.48, 1.05], [0.6, -0.35, 'in'], [0.95, -0.3], [1.5, 0]);
-    p.claws.forEach((c, i) => {
-      add(c.a, 'x', -1.05 * up);
-      add(c.a, 'y', (i ? 1 : -1) * 0.25 * up);
-      add(c.h, 'x', -0.4 * up);
-      add(c.f, 'x', -0.5 * max(0, up));
-    });
-    add(p.body, 'x', -0.16 * up);
-    add(p.shell, 'x', -0.08 * up);
-    root.y += 0.12 * max(0, up) - 0.1 * max(0, -up);
-    add(p.bell, 'x', k([-1.2, 0], [-0.7, 0.7], [-0.35, -0.9], [0, 1.15], [0.3, -1], [0.6, 1.1], [0.95, -0.7], [1.3, 0.4], [1.7, 0]));
-    add(p.head, 'x', -0.2 * up);
+  // It hammers the floor with both claws, twice, to its own bell: src/entities/bellwarden.js has all of it but how the tower shakes as they land.
+  bellwarden: ({ s, k, add, p }) => {
+    const jar = k([-0.01, 0], [0, 1], [0.3, 0], [0.59, 0], [0.6, 1], [1, 0]);
+    add(p.shell, 'z', 0.03 * jar * sin(s * 46));
+    p.kelp.forEach((g, i) => add(g, 'x', 0.16 * jar * sin(s * 30 + i)));
   },
   // Wings wide, both scythes behind her; the right crosses, and then the left.
   velthra: ({ s, k, add, root, p }) => {
