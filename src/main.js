@@ -20,6 +20,8 @@ import { placedPortals, setPlacedPortals, tomeTownOfNpc } from './data/portals.j
 import { syncPlacedPortals } from './world/teleport.js';
 import * as THREE from 'three';
 import { World, DETAIL_RADIUS } from './world/world.js';
+import { SHADE_LAYER } from './world/copyCull.js';
+import { OPEN_GROUND_LOW, reachOf } from './engine/shadowReach.js';
 import { Sky } from './world/sky.js';
 import { Snowfall } from './world/snowfall.js';
 import { Ashfall } from './world/ashfall.js';
@@ -771,6 +773,23 @@ class Game {
     };
   }
 
+  /** Before each picture of the world, for whichever camera takes it: leave out the props and shadows it cannot show. */
+  drawWhatShows() {
+    const sun = this.sky.sun;
+    const reach = reachOf(sun);
+    const view = new THREE.Frustum();
+    const seen = new THREE.Matrix4();
+    sun.shadow.camera.layers.enable(SHADE_LAYER);
+    this.scene.onBeforeRender = (renderer, scene, camera) => {
+      view.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
+      // Only the open world's lowest ground is known; a den may lie at any height.
+      reach.floor = this.world.realm === 'over' ? OPEN_GROUND_LOW : -Infinity;
+      const shadows = renderer.shadowMap.enabled && sun.castShadow && sun.visible;
+      if (shadows) sun.shadow.updateMatrices(sun, camera);
+      if (this.world.group.visible) this.world.copies.follow(scene, camera, view, shadows ? reach : null);
+    };
+  }
+
   unparkWorld() {
     const held = this.campParked;
     if (!held) return;
@@ -813,6 +832,7 @@ class Game {
     if (this.world.rift) this.scene.add(this.world.rift.group);
     if (this.world.colosseum) this.scene.add(this.world.colosseum.group);
     this.sky = new Sky(this.scene, this.quality);
+    this.drawWhatShows();
     this.sky.cloudShadowStrong = parseCloudShadowFlag(location.search, this);
     this.snowfall = new Snowfall(this.scene);
     this.ashfall = new Ashfall(this.scene);

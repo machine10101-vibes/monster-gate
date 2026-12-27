@@ -14,6 +14,7 @@ import { openSouthPass, generateSouthford, SOUTH_Z } from '../src/world/southfor
 import { openSouthfordDesert, OASIS } from '../src/world/desert.js';
 import { openRingPasses, openValeSides, generateRing } from '../src/world/ring.js';
 import { TILE } from '../src/engine/materials.js';
+import { OPEN_GROUND_LOW } from '../src/engine/shadowReach.js';
 
 const oak = generateTile(STARTER);
 openSouthPass(oak);
@@ -256,4 +257,8 @@ test('the game runs all of it, and says what it did', () => {
   assert.ok(at('characterGround(this.lands)') < at('blendLandBorders(this.lands)'), 'the ground is given its character before the borders are blended');
   assert.ok(at('dressLands(this)') < at('enrichWorld(this);'), 'the woods grow round walls and crags');
   assert.ok(at('sowMeadows(this)') < at('this.finalize();'));
+});
+
+test('no ground lies as low as the floor under which the open world drops no shadows', () => {
+  for (const l of lands) assert.ok(l.data.H.reduce((a, b) => Math.min(a, b)) > OPEN_GROUND_LOW + 2);
 });
