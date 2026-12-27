@@ -3,7 +3,7 @@ PASS  after signing in offshore: her plate says F sails home "Captain Mera\nChar
 PASS  after signing in offshore: F speaks to Captain Mera {"x":1476.4,"z":-709.8,"realm":"cave","den":true,"gold":0,"voyage":null,"panel":null,"dialog":"Captain Mera\n\nReady to sail back to Windward Haven? The return crossing is free.\n\nSail to Windward Haven\nNot yet\nChoose a reply","talk":"windwardReturn"}
 PASS  after signing in offshore: "Sail to" is offered 
 PASS  after signing in offshore: home at the docks on this screen and in World 1 {"home":{"x":680,"z":-478,"realm":"over","den":true,"gold":0,"voyage":null,"panel":null,"dialog":"Captain MeraReady to sail back to Windward Haven? The return crossing is free.Tap or press F to continue","talk":null},"world":[680,-478,"Coldridge"]}
-PASS  after signing in offshore: and World 1 follows their steps {"on":[673.6,-478],"world":[673.5789738662155,-478]}
+PASS  after signing in offshore: and World 1 follows their steps {"on":[673.5,-478],"world":[673.4687613960656,-478]}
 PASS  no page errors []
 all passed
 exit 0
