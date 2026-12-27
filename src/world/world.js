@@ -1927,7 +1927,11 @@ export class World {
     return c;
   }
 
-  buildMinimap() {
+  /**
+   * Paint the map: every land's own picture (tileCanvas), then the whole world's (minimapCanvas). `again`: after
+   * the browser wiped them (repaintMaps), onto the same canvas, from the ground as it was worked out the first time.
+   */
+  buildMinimap(again = false) {
     this.tileCanvas = {};
     let minX = 0;
     let minZ = 0;
@@ -2013,42 +2017,96 @@ export class World {
       maxX = Math.max(maxX, casX0 + cas.cols * W);
       maxZ = Math.max(maxZ, casZ0 + cas.rows * W);
     }
-    const map = document.createElement('canvas');
     const px = MAP_PX;
-    map.width = (maxX - minX) * px;
-    map.height = (maxZ - minZ) * px;
+    const mw = (maxX - minX) * px;
+    const mh = (maxZ - minZ) * px;
+    // Working out the ground of the whole world and the far continent's coast takes seconds, so the finished picture
+    // is kept (mapBase): painting the map again then costs a fraction of a second, where a hunter in a fight would
+    // otherwise stand frozen.
+    const kept = again && this.minimapCanvas?.width === mw && this.minimapCanvas.height === mh
+      && this.mapBase?.width === mw && this.mapBase.height === mh;
+    const map = kept ? this.minimapCanvas : document.createElement('canvas');
+    if (!kept) {
+      map.width = mw;
+      map.height = mh;
+    }
     const mctx = map.getContext('2d');
     mctx.imageSmoothingEnabled = false;
-    const rgba = rasterPlaymap({
-      width: map.width,
-      height: map.height,
-      minX,
-      minZ,
-      scale: px,
-      tileCanvas: this.tileCanvas,
-    });
-    const img = mctx.createImageData(map.width, map.height);
-    img.data.set(rgba);
-    mctx.putImageData(img, 0, 0);
     const outline = { x0: casX0, z0: casZ0, seaX0: norMaxX - 14, minX, minZ, maxZ, px, tile: W };
-    if (cas) {
-      paintContinentOutline(mctx, cas, outline);
-      framePlaymapCanvas(mctx, (outline.seaX0 - minX) * px);
-    }
-    // Casindora's built tiles are not on Noreldin's grid, so the raster above leaves them blank: lay the sea and each
-    // painted land canvas straight onto the map at its own corner.
-    // Until the continent is painted (paintCasindoraMap), Falenstine shows faded at its edges, never as a square.
-    const falArea = falenstineArea(this.lands);
-    const falPic = this.falenstineMapOverlay(falArea);
-    if (falPic) {
-      mctx.imageSmoothingEnabled = true;
-      mctx.drawImage(falPic, (falArea.x0 - minX) * px, (falArea.z0 - minZ) * px, falPic.width * px, falPic.height * px);
-      mctx.imageSmoothingEnabled = false;
+    if (kept) mctx.putImageData(this.mapBase, 0, 0);
+    else {
+      const rgba = rasterPlaymap({
+        width: mw,
+        height: mh,
+        minX,
+        minZ,
+        scale: px,
+        tileCanvas: this.tileCanvas,
+      });
+      const img = mctx.createImageData(mw, mh);
+      img.data.set(rgba);
+      mctx.putImageData(img, 0, 0);
+      if (cas) {
+        paintContinentOutline(mctx, cas, outline);
+        framePlaymapCanvas(mctx, (outline.seaX0 - minX) * px);
+      }
+      // Casindora's built tiles are not on Noreldin's grid, so the raster above leaves them blank: lay the sea and each
+      // painted land canvas straight onto the map at its own corner.
+      // Until the continent is painted (paintCasindoraMap), Falenstine shows faded at its edges, never as a square.
+      const falArea = falenstineArea(this.lands);
+      const falPic = this.falenstineMapOverlay(falArea);
+      if (falPic) {
+        mctx.imageSmoothingEnabled = true;
+        mctx.drawImage(falPic, (falArea.x0 - minX) * px, (falArea.z0 - minZ) * px, falPic.width * px, falPic.height * px);
+        mctx.imageSmoothingEnabled = false;
+      }
+      this.mapBase = null;
+      this.keepMapBase(map, !cas);
     }
     this.minimapCanvas = map;
     this.minimapOrigin = { x: minX, z: minZ };
     this.minimapScale = px;
-    if (cas) this.paintCasindoraMap(cas, outline);
+    // The continent's own ground is painted after, over idle moments; the kept picture has it once that is done.
+    if (cas && !(kept && this.mapBaseWhole)) {
+      this.casMapDone = false;
+      this.paintCasindoraMap(cas, outline);
+    }
+  }
+
+  /**
+   * Keep the map's pixels as they are now, to put back when the browser wipes it (repaintMaps). `whole`: the far
+   * continent's ground is on it too. A picture with holes in it is not kept: the map was wiped while it was painted.
+   */
+  keepMapBase(map, whole) {
+    let image = null;
+    try {
+      image = map.getContext('2d').getImageData(0, 0, map.width, map.height);
+    } catch {
+      return false;
+    }
+    // The ground covers the whole map, so every pixel is solid.
+    const d = image?.data;
+    if (!d?.length) return false;
+    const step = Math.max(1, Math.floor(d.length / 4 / 997)) * 4;
+    for (let i = 3; i < d.length; i += step) if (d[i] !== 255) return false;
+    this.mapBase = image;
+    this.mapBaseWhole = !!whole;
+    return true;
+  }
+
+  /**
+   * Paint the minimap and the world map again, from the ground itself. The browser wipes them when it loses its
+   * graphics for a moment (engine/graphicsLoss.js), and they are otherwise painted once, as the world is built.
+   */
+  repaintMaps() {
+    if (typeof document === 'undefined' || !this.minimapCanvas) return false;
+    // The continent's painting is spread over idle moments: one that is under way would finish on the wiped map.
+    clearTimeout(this.casMapJob);
+    this.casMapJob = null;
+    this.buildMinimap(true);
+    // The tiles of Casindora built round the hunter were painted on as they arrived (casindoraStream.js).
+    for (const tile of this.casindora?.tiles?.values?.() || []) this.casindora.paintMap(tile);
+    return true;
   }
 
   /**
@@ -2146,6 +2204,7 @@ export class World {
       for (const [id, at] of this.casMapTiles || []) if (this.tileCanvas[id]) ctx.drawImage(this.tileCanvas[id], (at.x0 - o.x) * px, (at.z0 - o.z) * px, W * px, W * px);
       framePlaymapCanvas(ctx, (outline.seaX0 - o.x) * px);
       this.casMapDone = true;
+      this.keepMapBase(map, true);
     };
     const slice = () => {
       const until = performance.now() + 7;

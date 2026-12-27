@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { keepPainted } from '../engine/graphicsLoss.js';
 import { RNG, VoxelModel, fbm, hash2, hash3, jitter, mix, shade, valueNoise } from '../engine/voxel.js';
 import { toonMaterial } from '../engine/materials.js';
 import { fireField, haloField, moteField, poolSheet, smokeField } from './denCraft.js';
@@ -571,7 +572,7 @@ function grainTexture() {
     img.data[(j * n + i) * 4 + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(canvas);
+  const t = keepPainted(new THREE.CanvasTexture(canvas), img);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.NearestFilter;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { keepPainted } from '../engine/graphicsLoss.js';
 import { TILE, toonMaterial } from '../engine/materials.js';
 import { hash2 } from '../engine/voxel.js';
 import { buildTerrainMeshes } from './terrain.js';
@@ -615,7 +616,7 @@ function paintedFloor({ V, holy, room, reach, glowAt, throne }) {
   }
   const texture = (pic) => {
     pic.ctx.putImageData(pic.img, 0, 0);
-    const t = new THREE.CanvasTexture(pic.c);
+    const t = keepPainted(new THREE.CanvasTexture(pic.c), pic.img);
     t.colorSpace = THREE.SRGBColorSpace;
     t.magFilter = THREE.NearestFilter;
     t.minFilter = THREE.LinearMipmapLinearFilter;

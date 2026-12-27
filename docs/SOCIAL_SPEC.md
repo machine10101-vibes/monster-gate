@@ -162,7 +162,9 @@ Online friends first is a client sort. Server may send any order.
 
 Leader invites. Target must be **online**. Invites expire after 60 s (`error` `expired` if answered late). A hunter may have one pending incoming party invite; a new one from the same leader replaces the old one.
 
-The inviter is leader. Party disbands when fewer than two members remain. If the leader leaves or disconnects, the oldest remaining member is promoted.
+The inviter is leader. Party disbands when fewer than two members remain. If the leader leaves, the oldest remaining member is promoted.
+
+A hunter whose connection drops keeps their seat for 120 s, shown with `online: false`, and is back in the party when they reconnect; a leader stays leader. After 120 s away they are taken out as if they had left. After a World 1 restart, hunters who were in a party together are put back in it as they reconnect (`server/PROTOCOL.md`, Party).
 
 ### Client → server
 

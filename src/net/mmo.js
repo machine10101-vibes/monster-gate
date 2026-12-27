@@ -40,6 +40,13 @@ function isAccountId(value) {
 
 const BACKOFF = [1000, 2000, 4000, 8000, 15000];
 
+/** The party World 1 last told this game of, as `hello` names it on a reconnect: null when there is none. */
+export function partyClaim(party) {
+  const members = (party?.members || []).map((m) => m?.id).filter((id) => typeof id === 'string' && id);
+  if (!party?.id || members.length < 2) return null;
+  return { id: String(party.id), leader: String(party.leader || ''), loot: party.loot === 'need_greed' ? 'need_greed' : 'round_robin', members };
+}
+
 /** The signed-in account's session with a current access token (refreshed near expiry). */
 async function defaultRefreshSession({ force = false } = {}) {
   if (typeof window === 'undefined' || typeof localStorage === 'undefined') return null;
@@ -545,6 +552,9 @@ export class MmoClient {
         caps: HELLO_CAPS,
       };
       if (this.resumeToken) payload.resume = this.resumeToken;
+      // World 1 forgets its parties when it restarts: name this hunter's, so it can be put back (server/social.js).
+      const claim = partyClaim(this.party);
+      if (claim) payload.party = claim;
       ws.send(encode(TYPES.hello, payload));
     };
     const onMessage = (ev) => { if (this.ws === ws) this.onFrame(ev?.data ?? ev); };

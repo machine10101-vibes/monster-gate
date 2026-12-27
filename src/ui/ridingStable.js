@@ -48,6 +48,17 @@ export function horsePortrait(kind, w = 320, h = 230) {
       rim.position.set(-5, 3, -4);
       scene.add(sun, rim);
       stage = { renderer, scene, camera: new THREE.PerspectiveCamera(24, w / h, 0.05, 60) };
+      // A renderer that has lost its graphics hands out blank pictures even once they are back (catalog.js Stage):
+      // it is let go, and the next portrait makes a new one.
+      renderer.domElement.addEventListener('webglcontextlost', () => {
+        if (stage?.renderer !== renderer) return;
+        stage = null;
+        try {
+          renderer.dispose();
+        } catch {
+          /* it is gone already */
+        }
+      });
     }
     const { renderer, scene, camera } = stage;
     renderer.setSize(w, h, false);
@@ -69,6 +80,8 @@ export function horsePortrait(kind, w = 320, h = 230) {
     stage?.scene.remove(horse.root);
     disposeHorseModel(horse);
   }
+  // Drawn while the browser had lost its graphics, it is blank: draw it again next time (engine/graphicsLoss.js).
+  if (!stage || stage.renderer.getContext()?.isContextLost?.()) return '';
   portraits.set(key, url);
   return url;
 }

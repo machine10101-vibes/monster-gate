@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { keepPainted } from '../../engine/graphicsLoss.js';
 import { hash2 } from '../../engine/voxel.js';
 
 /** What the painters of the coliseums' floors, walls and cloth share. Colours are [r, g, b] from 0 to 255. */
@@ -42,8 +43,10 @@ export function pixels(data, w, h) {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  c.getContext('2d').putImageData(new ImageData(data, w, h), 0, 0);
-  const t = new THREE.CanvasTexture(c);
+  const image = new ImageData(data, w, h);
+  c.getContext('2d').putImageData(image, 0, 0);
+  // The pixels are kept, to put back when the browser wipes the canvas (engine/graphicsLoss.js).
+  const t = keepPainted(new THREE.CanvasTexture(c), image);
   t.colorSpace = THREE.SRGBColorSpace;
   t.magFilter = THREE.NearestFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;

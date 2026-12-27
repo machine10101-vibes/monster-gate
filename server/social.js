@@ -19,6 +19,8 @@ export const SOCIAL_TYPES = new Set([
 ]);
 
 const BLOCK_CAP = 100;
+/** How long after World 1 starts a party it forgot can be put back together by its hunters (reunite). */
+export const REUNITE_MS = 10 * 60_000;
 
 export function createSocialRuntime(world, opts = {}) {
   const now = () => world.now();
@@ -35,6 +37,9 @@ export function createSocialRuntime(world, opts = {}) {
   const names = new Map();
   /** user_id -> last known { name, id } */
   const directory = new Map();
+  /** When this World 1 started, and what its reconnecting hunters say their parties were (reunite). */
+  const bootAt = now();
+  const claims = new Map();
 
   function sender(session, type, extra) {
     if (!session?.ws) return;
@@ -247,6 +252,13 @@ export function createSocialRuntime(world, opts = {}) {
   /** Push an updated party to members, and `party: null` to anyone who just left. */
   function applyPartyChange(result, also = []) {
     if (!result) return;
+    // Whoever is out of the party now is not to be brought back into it by what their game said earlier (reunite).
+    const kept = new Set(result.disbanded || !result.party ? [] : result.party.members.map((m) => m.id));
+    for (const id of result.leftover || []) {
+      if (kept.has(id)) continue;
+      claims.delete(id);
+      if (result.party?.reunitedFrom) (result.party.reunitedOut ||= new Set()).add(id);
+    }
     const extra = [];
     for (const id of result.leftover || []) {
       const live = sessionById(id);
@@ -285,7 +297,43 @@ export function createSocialRuntime(world, opts = {}) {
     if (used + extra > FRIENDS_CAP) throw new SocialError('full', 'That list is full.');
   }
 
-  async function onJoin(session) {
+  /**
+   * World 1 holds parties in memory, so a restart (every release is one) forgets them all. Each game says in its
+   * hello which party its hunter was in. When hunters who name the same party and each other are in the world
+   * again, that party is put back together, with its leader and loot rule. Nobody is put in a party unless their
+   * own game named it too, and only in the first minutes after the start.
+   */
+  function reunite(session, claim) {
+    if (!claim || now() - bootAt > REUNITE_MS) return null;
+    if (!claim.members.includes(session.id) || parties.partyOf(session.id)) return null;
+    claims.set(session.id, claim);
+    const free = (id) => {
+      const theirs = parties.partyOf(id);
+      return !theirs || theirs.reunitedFrom === claim.id;
+    };
+    const mates = claim.members.filter((id) => {
+      if (id === session.id || !sessionById(id) || !free(id)) return false;
+      const theirs = claims.get(id);
+      return !!theirs && theirs.id === claim.id && theirs.members.includes(session.id);
+    });
+    if (!mates.length) return null;
+    const ids = [session.id, ...mates];
+    const going = mates.map((id) => parties.partyOf(id)).find(Boolean) || null;
+    // Somebody who left it, or was kicked from it, since it was put back together stays out.
+    if (going?.reunitedOut?.has(session.id)) return null;
+    const leader = ids.includes(claim.leader) ? claim.leader : going?.leader || mates[0];
+    let party = null;
+    try {
+      party = parties.bring(ids, leader);
+    } catch {
+      return null;
+    }
+    if (!going) party.loot = claim.loot;
+    party.reunitedFrom = claim.id;
+    return party;
+  }
+
+  async function onJoin(session, { claim = null } = {}) {
     remember(session);
     session.maxHp = session.maxHp ?? 20;
     if (session.userId) {
@@ -297,7 +345,8 @@ export function createSocialRuntime(world, opts = {}) {
         console.warn('social onJoin', session.userId, err?.message || err);
       }
     }
-    const party = parties.partyOf(session.id);
+    parties.markBack(session);
+    const party = parties.partyOf(session.id) || reunite(session, claim);
     sender(session, 'party_state', { party: party ? partyPayload(party) : null });
     if (party) broadcastParty(party);
   }
@@ -332,10 +381,26 @@ export function createSocialRuntime(world, opts = {}) {
     broadcastParty(parties.bring(ids, leaderId));
   }
 
-  function onLeave(session) {
+  /**
+   * The hunter is out of the world. `keepSeat`: their connection dropped, so they may be back in a moment; their
+   * party keeps their seat and shows them offline (server/party.js). Otherwise they left, and leave the party too.
+   */
+  function onLeave(session, { keepSeat = false } = {}) {
     broadcastPresence(session, 'offline');
+    if (keepSeat) {
+      const party = parties.markAway(session);
+      if (party) broadcastParty(party);
+      return;
+    }
     const result = parties.leaveIfAny(session);
     if (result) applyPartyChange(result, [session]);
+  }
+
+  /** Once a tick: invitations nobody answered, and seats kept for hunters who never came back. */
+  function tick() {
+    parties.expire();
+    for (const result of parties.expireAway()) applyPartyChange(result);
+    if (claims.size && now() - bootAt > REUNITE_MS) claims.clear();
   }
 
   function sendResult(session,msg,ok,extra={}) {
@@ -605,6 +670,7 @@ export function createSocialRuntime(world, opts = {}) {
     onHp,
     onPose,
     onLeave,
+    tick,
     handle,
     whisper,
     hidesChat,

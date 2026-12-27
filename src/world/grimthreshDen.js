@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { keepPainted } from '../engine/graphicsLoss.js';
 import { ClockBits } from './ambientClock.js';
 import { worldSeconds } from './worldClock.js';
 import { TILE, toonMaterial, patchHide } from '../engine/materials.js';
@@ -1646,7 +1647,7 @@ function layFloor(ground, boarded, pools, H, loft) {
       img.data[o + 3] = 255;
     }
   ctx.putImageData(img, 0, 0);
-  const map = new THREE.CanvasTexture(canvas);
+  const map = keepPainted(new THREE.CanvasTexture(canvas), img);
   map.colorSpace = THREE.SRGBColorSpace;
   map.flipY = false;
   map.magFilter = THREE.NearestFilter;
@@ -1672,7 +1673,7 @@ function layFloor(ground, boarded, pools, H, loft) {
     lx.fillStyle = g;
     lx.fillRect(x - q.r * 2, z - q.r * 2, q.r * 4, q.r * 4);
   }
-  const light = new THREE.CanvasTexture(lc);
+  const light = keepPainted(new THREE.CanvasTexture(lc));
   light.flipY = false;
   const flicker = { value: 1 };
   const mat = toonMaterial({ map, alphaTest: 0.5 });
