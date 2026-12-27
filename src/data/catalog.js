@@ -1048,7 +1048,7 @@ export const MONSTERS = [
   },
   {
     id: 'embalmer', name: 'Embalmer', level: 99, temper: 'Patient', style: 'Ranged', habitat: 'The back of each hall of the Tomb of Riddles',
-    desc: 'A tomb priest wound in his own bandages, a gold mask with a painted smile over what is left of his face and a censer of black sand swinging from his hand. Embalmers stand behind the Jackals and will not close: they mark a line on the floor and send a swarm of gold scarabs down it. A step off the line and it goes past.',
+    desc: 'A tomb priest wound in his own bandages: a big gold face with a painted smile, a knot of bronze tools pushed through the linen behind it, a leopard\'s pelt, four jars on a rack on his back, and a slit in his side with a light in it. Gold scarabs live in there and walk about on his chest, and they are all that moves him. Embalmers stand behind the Jackals with a hook on a pole and a censer of black sand and will not close: they mark a line on the floor and send a swarm of the scarabs down it, flung out of the censer or straight out of the hole. A step off the line and it goes past. Left alone one swings the censer for the dead and bows to them, tries the hook up his own nose, lets a scarab walk round his wrist, and knocks the jars together until they stop rattling. Strike him down and the scarabs all leave, and the linen drops with nobody in it.',
     lore: 'They did the work on everyone else in the tomb and then, very carefully, on each other. The last one had to manage by himself, and it shows.',
   },
   {

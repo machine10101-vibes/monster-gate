@@ -13,7 +13,7 @@ import { carveForm, ell } from '../src/entities/giantForm.js';
 const COST = {
   cyclopsbrute: 72, cyclopshurler: 58, herdmaster: 125, stoneseer: 75, cyclopsking: 175,
   cinderthrall: 65, embercaster: 60, furnacewarden: 105, flamecaller: 88, magmalord: 170,
-  hellbrute: 86, hellcaller: 60, chainwarden: 105, pittyrant: 170, tombjackal: 48,
+  hellbrute: 86, hellcaller: 60, chainwarden: 105, pittyrant: 170, tombjackal: 48, embalmer: 46,
   tuskbeetle: 82, varkarn: 178,
   grandiose: 155, morrowgaunt: 130, gloamhound: 48, bellwarden: 165, shellscuttler: 34, thornling: 38, velthra: 180, stormfledgling: 60, skyrend: 185, bogling: 50, quagmaw: 180, strawling: 48, grimthresh: 130,
 };

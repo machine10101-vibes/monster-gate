@@ -9,7 +9,7 @@ import { bossKit, denKit } from './areaBoss.js';
 
 export const RIDDLETOMB = CAS_DENS.riddletomb;
 
-/** A Jackal is sculpted in src/entities/tombJackalForm.js, the other two of the guard in src/entities/tombModel.js; the Sphinx has a beast's body of her own. */
+/** A Jackal is sculpted in src/entities/tombJackalForm.js, an Embalmer in src/entities/embalmerForm.js, the Vizier in src/entities/tombModel.js; the Sphinx has a beast's body of her own. */
 export const TOMB_JACKAL_SCALE = 2.0;
 export const EMBALMER_SCALE = 1.85;
 export const SUN_VIZIER_SCALE = 2.7;

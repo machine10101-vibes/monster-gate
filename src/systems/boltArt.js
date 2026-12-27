@@ -328,7 +328,7 @@ export function axeBolt(g) {
   g.add(spin);
 }
 
-/** Turn what turns on a shot of this age: the splinters round a lance, the hoops round a spark, a tumbling stone. */
+/** Turn what turns on a shot of this age: the splinters round a lance, the hoops round a spark, a tumbling stone, a swarm. */
 export function turnBolt(m, age) {
   for (const c of m.children) {
     // A sculpted body (greatBolts.js) hangs on an arm of its own, so that several can go round together.
@@ -337,5 +337,10 @@ export function turnBolt(m, age) {
     else if (c.name === 'hoop') c.rotation.set(age * 11 + m.children.indexOf(c) * 1.9, age * 7, 0);
     else if (c.name === 'flip') c.rotation.x = age * 19;
     else if (c.name === 'tumbler') c.rotation.set(age * 7, age * 4, 0);
+    else if (c.name === 'swarm') {
+      c.rotation.z = age * 6;
+      // Each keeps its feet under it as they go round, and shakes with the beat of its wings.
+      c.children.forEach((o, i) => (o.rotation.z = 0.34 * Math.sin(age * 47 + i * 2.1) - age * 6));
+    }
   }
 }

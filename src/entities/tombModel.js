@@ -1,12 +1,12 @@
 import { hash3 } from '../engine/voxel.js';
 import { GLOW } from './piratePaint.js';
-import { both, carveForm, clamp01, ell, hoop, links, path, shine, toneAt, vnoise } from './giantForm.js';
+import { both, carveForm, clamp01, ell, hoop, path, shine, toneAt, vnoise } from './giantForm.js';
 import { graspForm, hang, hangSkirt, rebody } from './giantBody.js';
 
 /**
- * Two of the dead of the Tomb of Riddles, carved on the bodies of src/entities/giantBody.js: a priest in his own bandages
- * and the falcon who weighed the hearts. (The Jackals of the guard are in src/entities/tombJackalForm.js.) Gold, lapis, turquoise and carnelian, linen gone
- * brown with resin, and eyes with a lamp behind them. Lengths are in the skeleton's units; +z is the way they face.
+ * One of the dead of the Tomb of Riddles, carved on the bodies of src/entities/giantBody.js: the falcon who weighed the hearts.
+ * (The Jackals of the guard are in src/entities/tombJackalForm.js, the Embalmers in src/entities/embalmerForm.js.) Gold, lapis,
+ * turquoise and carnelian, and eyes with a lamp behind them. Lengths are in the skeleton's units; +z is the way they face.
  */
 
 /* ------------------------------------------------------------ colours, dark to light ------------------------------------------------------------ */
@@ -16,19 +16,15 @@ export const LAPIS = [0x0b1746, 0x142c74, 0x2044a2, 0x3664cc, 0x6692ea];
 export const TURQ = [0x0e5a54, 0x1c867c, 0x2cc0b0, 0x82ecde];
 export const CARN = [0x66180c, 0x9a2e18, 0xc84e2c, 0xec8656];
 export const LINEN = [0x6c5c40, 0x90805c, 0xb6a47c, 0xd6c8a0, 0xeee4c6, 0xfcf7e4];
-const RESIN = [0x3a2c1a, 0x5a4628, 0x7c6440, 0x9e8458, 0xbea476, 0xd8c498];
 const FUR = [0x0c0b11, 0x18161f, 0x262430, 0x383644, 0x504e5e, 0x726f80];
 const BROWN = [0x3e2616, 0x5c3a22, 0x7c5230, 0x9c6c42, 0xb98656, 0xd2a474];
 const PLUME = [0x4a2e16, 0x6e4822, 0x966832, 0xbc8a48, 0xdcb06c, 0xf2d8a0];
-const BRONZE = [0x18332c, 0x28524a, 0x3e7462, 0x64987c, 0x9cc49c, 0xdcecc0];
-const CEDAR = [0x2a1710, 0x43261a, 0x5e3826, 0x7c4e36, 0x9a6a4c];
 const WHITE = 0xfffbe6 | GLOW;
 const SUN = 0xffe07a | GLOW;
 const LAMP = 0xffb52a | GLOW;
 const KOHL = 0x0e0c14;
 
 const BUILD = {
-  embalmer: { W: 9.8, D: 6.2, belly: 0, arm: 3.6, leg: 4.3, shoulderX: 13.8, legX: 5.2, neck: 3.2, K: 1.45 },
   vizier: { W: 12.2, D: 7.2, belly: 0, arm: 4.3, leg: 5.2, shoulderX: 16.6, legX: 6.2, neck: 4, K: 1.6 },
 };
 
@@ -56,21 +52,6 @@ export function collarTone(r, a, more = 0) {
 
 /** Pleated linen: `u` round the body in pleats, `t` down it. */
 const pleat = (ramp, u, t, more = 0) => toneAt(ramp, 0.62 + Math.sin(u * Math.PI * 2) * 0.24 - t * 0.12 + more);
-
-/** Strips of linen wound round a limb, lapped, coming loose in places over what is dry and black beneath. */
-function bandage(q, ramp = RESIN, pitch = 2.1, seed = 511, th = 0.8) {
-  const a = Math.atan2(q.x, q.z) / (Math.PI * 2);
-  const slant = q.y / pitch + a + Math.sin(a * Math.PI * 4 + q.y * 0.1) * 0.24;
-  const i = Math.floor(slant);
-  const f = slant - i;
-  const r = hash3(i, Math.floor((a + 0.5) * 5), 0, seed);
-  if (r > 0.93) return q.d > -0.4 ? 0 : toneAt(FUR, 0.3 + q.ny * 0.2);
-  if (q.d > th * (0.3 + 0.7 * f)) return 0;
-  if (f < 0.17) return ramp[0];
-  // Written on, in small neat letters, from one end to the other.
-  if (f > 0.42 && f < 0.72 && hash3(Math.floor(a * 60), i, 1, seed) > 0.72) return ramp[1];
-  return toneAt(ramp, 0.42 + f * 0.28 + (r - 0.5) * 0.3 + q.ny * 0.1);
-}
 
 /** Feathers in rows down a wing: `u` across it and `v` down it, both in units, `t` 0 at the top to 1 at the tips. */
 export function featherTone(u, v, t, k = 1) {
@@ -122,50 +103,6 @@ export function scarabPaint(q, c, r) {
 
 /** A striped headcloth: two lappets down the front, a tail behind. Shapes. */
 const lappets = (long, r = 2.4) => both((k) => path('lappet', [[k * 5.6, 9, -0.6], [k * 6.6, 2, 0.6], [k * 6, -4, 4], [k * 5.2, -long, 6.4]], r, r * 0.86, { hard: true, flat: 1.15 }));
-
-/** The Embalmer's mask: gold, a king's calm face with kohl round the eyes, and a smile somebody painted on later. */
-const embalmerHead = (K) => carveForm({
-  K, box: [-11, 11, -10, 22, -13, 10], blend: 1, shell: 0.9, core: RESIN[0],
-  shapes: [
-    ell('wrap', [0, 9, -2], [6.4, 7, 7]),
-    ell('wrap', [0, 1.4, -2], [4.6, 5, 4.8]),
-    ell('mask', [0, 8.2, 1.2], [5.3, 6.4, 5.4], { hard: true }),
-    ell('mask', [0, 3.4, 2.6], [3.6, 3.6, 4], { hard: true }),
-    ell('nose', [0, 6.6, 6.6], [0.85, 2.2, 1.3], { hard: true }),
-    path('beard', [[0, -0.2, 5.6], [0, -4, 6.6], [0, -7, 7.6]], 0.95, 1.15, { hard: true }),
-    ...both((k) => ell('ear', [k * 5.6, 7.2, 0.4], [0.9, 2, 1.3], { hard: true })),
-    hoop('band', [0, 12.8, -0.8], 6, 0.9, 'y', { h: 1.3 }),
-    path('cobra', [[0, 12.6, 5.2], [0, 15.4, 6.6], [0, 17.4, 5.4], [0, 18.6, 6.6]], 1.05, 0.7, { hard: true, flat: 1.4 }),
-    ...both((k) => path('strip', [[k * 3, 3, -6], [k * 5, -2, -8], [k * 4.4, -8, -8.6]], 1, 0.7, { hard: true, flat: 1.6 })),
-  ],
-  paint: (q) => {
-    const { x, y, z, d, tag } = q;
-    const ax = Math.abs(x);
-    if (tag === 'wrap') return bandage(q, RESIN, 2, 512);
-    if (d > 0) return 0;
-    if (tag === 'strip') return toneAt(RESIN, 0.6 + Math.sin(y * 1.2) * 0.14);
-    if (tag === 'band') return Math.abs(y - 12.8) < 0.5 && mod(Math.atan2(x, z) * 5, 2) < 1 ? LAPIS[3] : gold(q, 0.06);
-    if (tag === 'cobra') return y > 15.6 && z > 5.8 && ax < 0.6 ? CARN[2] : gold(q, 0.1);
-    if (tag === 'beard') return mod(y, 1.6) < 0.6 ? GOLD[1] : LAPIS[2];
-    if (tag === 'mask' || tag === 'nose') {
-      if (z < 1) return gold(q, -0.1);
-      const u = ax - 2.4;
-      const v = y - 7.6 - u * 0.1;
-      const e = Math.abs(v) / (0.9 - Math.min(1, (u / 1.6) ** 2) * 0.7);
-      if (Math.abs(u) < 1.5 && e < 1) return Math.abs(u) < 0.55 ? KOHL : LAMP;
-      if ((Math.abs(u) < 1.8 && e < 1.9) || (u > 1.4 && u < 3 && Math.abs(v + 0.1) < 0.36)) return KOHL;
-      if (Math.abs(u - 0.2) < 1.7 && Math.abs(y - 9.7 + u * 0.16) < 0.36) return KOHL;
-      // The smile, in red, wider than the mouth it was painted over and not quite straight.
-      const lip = 3 + ax * ax * 0.16 + x * 0.05;
-      if (ax < 3.5 && Math.abs(y - lip) < 0.46) return CARN[1];
-      if (ax < 2.6 && Math.abs(y - lip + 0.7) < 0.3) return KOHL;
-      // A crack from the brow down.
-      if (Math.abs(x - 2.4 - Math.sin(y * 1.4) * 0.5) < 0.2 && y > 8.6) return GOLD[0];
-      return gold(q, 0.06);
-    }
-    return gold(q);
-  },
-});
 
 /** The Vizier's: a falcon, dark-moustached, under a nemes of gold and lapis with the sun standing on it. */
 const vizierHead = (K) => carveForm({
@@ -282,70 +219,6 @@ function bands(q, at, h = 1.3, stone = LAPIS, th = 1.1) {
   return 0;
 }
 const handTag = (q) => q.tag === 'finger' || q.tag === 'thumb' || q.tag === 'hand';
-
-export function embalmerExtras(parts, piece) {
-  const B = entomb(parts, piece, 'embalmer', {
-    head: embalmerHead,
-    hands: [undefined, graspForm(BUILD.embalmer.arm, 1, 2.4, 2.2)],
-    bare: (part, k, q) => bandage(q, RESIN, 2.1, part === 'torso' ? 513 : 514 + k),
-    worn: (part, k, q) => {
-      if (handTag(q)) return q.d > 0 ? -1 : q.shape.along && q.shape.along(q.x, q.y, q.z) > 0.84 ? GOLD[3] : bandage(q, RESIN, 1.5, 517, 0.4) || -1;
-      if (part === 'torso') {
-        const c = collar(q, 4.6, 9.8, 1);
-        if (c) return c;
-        // His own name, on a strip down the front.
-        if (q.nz > 0.35 && Math.abs(q.x) < 1.9 && q.y > 3 && q.y < 17) return q.d > 1.1 ? -1 : Math.abs(q.x) > 1.3 ? GOLD[3] : glyph(q.x * 1.3, q.y * 1.2, 7) ? LAPIS[1] : LINEN[4];
-        // Bands of red tied across the wrappings, crossing at the back.
-        for (const m of [-1, 1]) if (q.nz < 0.2 && Math.abs(q.y - 13 - m * q.x * 0.8) < 0.7) return q.d > 1 ? 0 : CARN[1];
-      }
-      const c = bandage(q, RESIN, 2.1, part === 'torso' ? 513 : 514 + k);
-      return c || (q.d > -0.4 ? -1 : 0);
-    },
-  });
-  // Bandage come loose at the hips, in strips, over an apron with his hooks rolled in it.
-  hangSkirt(parts, piece, 'strips', {
-    len: 30, flare: 3, open: 0, layers: [
-      { out: 1.1, thick: 0.9, hem: (a) => (Math.abs(a) < 0.62 ? 21 - Math.abs(a) * 6 : 0), paint: (p) => {
-        if (p.hem < 1 || Math.abs(p.a) > 0.54) return CARN[1];
-        const u = mod(p.a * 9 + 40, 1.9) - 0.95;
-        // Bronze hooks and knives in a row of loops.
-        if (p.h > 5 && p.h < 14 && Math.abs(u) < 0.3) return p.h < 7 ? CEDAR[2] : BRONZE[4];
-        return Math.abs(p.h - 7.6) < 0.5 ? LINEN[1] : toneAt(LINEN, 0.4 + (vnoise(p.a * 5, p.h * 0.4, 0, 543) - 0.5) * 0.5);
-      } },
-      { out: 0, thick: 1.1, hem: (a) => { const i = Math.floor(a * 7 + 40); return hash3(i, 0, 0, 544) > 0.24 ? 14 + hash3(i, 1, 0, 544) * 15 : 8; }, folds: 13, deep: 0.5, paint: (p) => {
-        const e = mod(p.a * 7, 1);
-        return e < 0.14 ? RESIN[0] : p.hem < 0.7 ? RESIN[5] : mod(p.h + Math.floor(p.a * 7) * 1.7, 2.3) < 0.4 ? RESIN[1] : toneAt(RESIN, 0.56 + p.fold * 0.2 - p.t * 0.14 + (hash3(Math.floor(p.a * 7 + 40), Math.floor(p.h / 5), 0, 545) - 0.5) * 0.3);
-      } },
-    ],
-  });
-  hang(parts.body, piece, 'scarab', () => carveForm({ K: B.K + 0.3, box: [-4, 4, -3.4, 4, -1.4, 2.4], blend: 0.5, core: LAPIS[0], shapes: scarabShapes([0, 0, 0], 2.7), paint: (q) => (q.z < -1 ? 0 : scarabPaint(q, [0, 0, 0], 2.7)) }), 0, 2.4, B.D + 1.2);
-  // A canopic jar at his hip, its lid somebody's head.
-  hang(parts.body, piece, 'jar', () => carveForm({
-    K: B.K, box: [-4, 4, -10, 7, -4, 4], blend: 0.7, core: LINEN[1],
-    shapes: [ell('jar', [0, -3.6, 0], [2.9, 4.4, 2.9]), ell('jar', [0, -7, 0], [2.2, 2, 2.2]), hoop('band', [0, 0.4, 0], 2.1, 0.6), ell('lid', [0, 2.6, 0], [1.9, 2.1, 2]), ell('lid', [0, 2, 1.8], [0.8, 0.8, 1.4]), ...both((k) => path('lid', [[k * 1, 4, -0.2], [k * 1.4, 6, -0.4]], 0.6, 0.2, { hard: true }))],
-    paint: (q) => (q.d > 0 ? 0 : q.tag === 'lid' ? toneAt(FUR, 0.4 + q.ny * 0.3) : q.tag === 'band' ? GOLD[4] : q.nz > 0.4 && Math.abs(q.x) < 1.2 && glyph(q.x * 1.3, q.y * 1.2, 9) ? LAPIS[2] : toneAt(LINEN, 0.6 + q.ny * 0.24)),
-  }), -(B.W * 0.96), 0.4, 1.4);
-  // The censer: a pierced ball of gold on three chains, the light in it leaking out as beetles would.
-  parts.gun = hang(parts.handL, piece, 'censer', () => carveForm({
-    K: B.K + 0.25, box: [-6, 6, -6, 13, -6, 6], blend: 0.5, shell: 0.3, core: LAMP & 0xffffff,
-    shapes: [
-      ell('ball', [0, 0, 0], [3.5, 3.3, 3.5]), hoop('band', [0, 0.2, 0], 3.5, 0.6), ell('foot', [0, -3.6, 0], [1.6, 0.9, 1.6], { hard: true }), ell('foot', [0, 3.6, 0], [1.3, 0.9, 1.3], { hard: true }),
-      ...[0, 1, 2].flatMap((i) => { const a = (i / 3) * Math.PI * 2; return links('link', [Math.sin(a) * 3.4, 0.8, Math.cos(a) * 3.4], [0, 10.8, 0], -0.4, 0.6); }),
-      ...both((k) => path('foot', [[k * 1, -4, 0], [k * 2, -5.2, 0]], 0.5, 0.3, { hard: true })),
-    ],
-    paint: (q) => {
-      if (q.d > 0) return 0;
-      if (q.tag !== 'ball') return gold(q, 0.1);
-      // Pierced in rows of eyes.
-      const a = mod(Math.atan2(q.x, q.z) * 2.2 + (q.y > 0 ? 0.5 : 0), 1) - 0.5;
-      const e = Math.hypot(a * 2.6, (Math.abs(q.y) - 1.7) * 0.9);
-      return e < 0.62 ? (e < 0.3 ? WHITE : LAMP) : gold(q);
-    },
-  }), 0.4, -10.4, 0);
-  parts.orb = parts.gun;
-  parts.gun.userData.muzzle = [0, 0, 0];
-  parts.sword.visible = false;
-}
 
 export function vizierExtras(parts, piece) {
   const B = entomb(parts, piece, 'vizier', {
