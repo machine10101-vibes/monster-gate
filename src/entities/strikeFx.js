@@ -123,7 +123,6 @@ function strikersOf(m) {
     if (l.paw && l.front && quad) add(l.paw, 'claw');
     else if (l.foot && ['sickleraptor', 'raptor', 'trex'].includes(m.type)) add(l.foot, 'claw');
     else if (l.p && l.front && m.type === 'greatsphinx') add(l.p, 'claw');
-    else if (l.fore && l.g && m.type === 'stormfledgling') add(l.g, 'claw');
   }
   for (const l of listOf(p.fore)) add(l.l, 'claw');
   for (const c of listOf(p.claws)) add(c.f || (c.isObject3D ? c : null), 'claw');

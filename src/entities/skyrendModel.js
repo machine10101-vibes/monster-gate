@@ -5,9 +5,9 @@ import { Rig, makeKind, instantiate } from './beastKit.js';
 import { SKY as C } from '../data/skyrend.js';
 
 /**
- * Skyrend, the Tempest Gryphon, and the Stormfledglings that roost in its aerie. Both are sculpted with the beast
+ * Skyrend, the Tempest Gryphon, sculpted with the beast
  * kit: one voxel body cut at its joints. +z is forward, +y is up, x > 0 is the creature's left. Design unit = one
- * voxel of S; the game scales the whole model up (SKYREND_SCALE, STORMFLEDGLING_SCALE).
+ * voxel of S; the game scales the whole model up (SKYREND_SCALE).
  *
  * Skyrend is a colossal storm gryphon: the forequarters of an eagle (a deep white breast barred in slate, scaly
  * gold legs with hooked talons, a white-faced eagle's head with a great hooked gold beak and storm-gold eyes) and
@@ -20,7 +20,6 @@ import { SKY as C } from '../data/skyrend.js';
 const S = 0.05;
 /** How much bigger than their models they are drawn. */
 export const SKYREND_SCALE = 2;
-export const STORMFLEDGLING_SCALE = 1.4;
 
 const h = (x, y, z, s = 0) => hash3(Math.floor(x), Math.floor(y), Math.floor(z), s);
 const pick = (arr, r) => arr[Math.min(arr.length - 1, Math.floor(r * arr.length))];
@@ -506,148 +505,4 @@ export function buildSkyrend() {
   const rim = (k) => (k.geos.w3t?.glow ? k.geos.w3t.glow.index.count / 3 : 0);
   const tris = skyrendKind.tris + wingKinds[0].tris + wingKinds[1].tris - rim(wingKinds[0]) - rim(wingKinds[1]);
   return { root, mat, parts, tris };
-}
-
-// ----------------------------------------------------------------------------------------- Stormfledgling
-
-const FLEGS = [
-  { id: 'FL', s: 1, fore: true },
-  { id: 'FR', s: -1, fore: true },
-  { id: 'HL', s: 1, fore: false },
-  { id: 'HR', s: -1, fore: false },
-];
-/** Scruffy pale down sticking out in tufts. */
-function down(x, y, z) {
-  const n = h(x / 1.5, y / 1.5, z / 1.5, 61);
-  return jitter(n > 0.7 ? C.white : n > 0.3 ? C.whiteLo : C.cloudHi, 0.05, h(x, y, z, 62));
-}
-/** The slate-blue down of its back and crown, where the grown feathers will come. */
-function downBack(x, y, z) {
-  const n = h(x / 1.5, y / 1.5, z / 1.5, 66);
-  return jitter(n > 0.72 ? C.slateHi : n > 0.3 ? C.slateMid : C.slate, 0.05, h(x, y, z, 67));
-}
-/** Its back from above: the same down, a dark line down the spine and one pale chevron behind the shoulders. */
-function downSaddle(x, y, z) {
-  const ax = Math.abs(x);
-  const d = z + ax * 0.8 - 1.5;
-  if (d > 0 && d < 1.7) return jitter(d > 0.9 ? C.whiteHi : C.white, 0.04, h(x, y, z, 67));
-  if (d <= 0 && d > -0.9) return jitter(X.ink, 0.04, h(x, y, z, 67));
-  if (ax < 0.9 && z < 1) return jitter(X.mark, 0.04, h(x, y, z, 67));
-  return downBack(x, y, z);
-}
-
-function sculptFledgling() {
-  const R = new Rig(-17, -1, -25, 17, 34, 27, 1);
-  R.own('body');
-  // A round body of down, slate along the back, a white bib faintly barred, lion haunches behind.
-  R.ell([0, 13, 0], [8, 7.5, 10], (x, y, z) => (y > 16.5 - Math.abs(x) * 0.25 ? (y > 18.5 ? downSaddle(x, y, z) : downBack(x, y, z)) : down(x, y, z)));
-  R.ell([0, 12, 6], [6.5, 7, 5], (x, y, z) => (frac((y + Math.abs(x) * 0.5) / 3.2) < 0.26 && y < 15 ? C.slateHi : h(x, y, z, 63) > 0.8 ? C.whiteHi : C.white));
-  // (The haunches are barred across the top, as the grown beast's back is.)
-  for (const s of [1, -1]) R.ell([s * 4.5, 11, -7], [4.4, 5.6, 5.2], (x, y, z) => (y > 14.5 && frac((z - Math.abs(x) * 0.5 + 100) / 3.4) < 0.34 ? jitter(X.mark, 0.04, h(x, y, z, 19)) : fur(x, y, z, y < 8)));
-  // Tufts of down sticking out round its flanks and rump.
-  for (let k = 0; k < 26; k++) {
-    const a = h(k, 1, 1, 64) * Math.PI * 2;
-    const e = (h(k, 2, 2, 65) - 0.45) * 1.3;
-    const p = [Math.cos(a) * Math.cos(e) * 7.5, 13 + Math.sin(e) * 7, Math.sin(a) * Math.cos(e) * 9.5];
-    if (p[2] > 4 && Math.abs(p[0]) < 5) continue;
-    R.cap(p, [p[0] * 1.25, p[1] + (p[1] - 13) * 0.2 - 0.4, p[2] * 1.2 - 1], 1.4, 0.4, p[1] > 16 ? downBack : down);
-  }
-  // Pin feathers coming through along the spine: copper sheaths, a slate vane, a spark of static at each tip.
-  for (let k = 0; k < 8; k++) {
-    const x = (k % 2 ? 1 : -1) * 2;
-    const z = 5 - k * 1.9;
-    const len = 4 + (k % 3) * 1.2;
-    const tip = [x * 1.6, 20 + len, z - len * 0.7];
-    R.cap([x, 19.5, z], tip, 0.7, 0.4, (xx, yy, zz, t) => (t < 0.3 ? C.copper : t < 0.4 ? C.copperHi : t > 0.85 ? C.slateHi : C.slateLo));
-    R.set(tip[0], tip[1] + 0.6, tip[2], k % 2 ? C.bolt : C.boltHi, true);
-  }
-  // A short lion's tail with a puff of storm cloud.
-  R.own('tail');
-  R.cap([0, 12, -9], [0, 10, -15], 1.6, 1.2, (x, y, z, t) => (frac(t * 2 + 0.3) < 0.34 ? jitter(X.mark, 0.04, h(x, y, z, 19)) : fur(x, y, z)));
-  R.cap([0, 10, -15], [0, 12.5, -20], 1.2, 0.9, (x, y, z, t) => (frac(t * 2 + 0.1) < 0.4 ? jitter(X.mark, 0.04, h(x, y, z, 19)) : fur(x, y, z)));
-  R.ell([0, 13, -21.5], [2.7, 2.7, 3], cloud);
-  R.set(0, 15.6, -21.5, C.boltHi, true);
-  R.set(1.6, 13, -24, C.bolt, true);
-
-  // The head: too big for it, white-faced and masked dark through the eyes, a slate crown, an oversized hooked beak.
-  R.own('head');
-  R.ell([0, 21, 11], [6, 5.6, 6.2], (x, y, z) => (y > 23.2 || z < 8 ? downBack(x, y, z) : h(x, y, z, 63) > 0.8 ? C.whiteHi : C.white));
-  for (const s of [1, -1]) {
-    // The mask, the eye lit from inside with a dark pupil, and a scowling little brow.
-    R.cap([s * 3.6, 21.6, 16], [s * 5.6, 21.2, 10], 1.25, 0.7, X.ink);
-    R.ell([s * 4, 21.8, 14.8], [1.4, 1.7, 1.6], (x, y, z, t, u) => (u < 0.5 ? C.eyeHi : C.eye), true);
-    R.set(s * 4.9 + (s < 0 ? -0.3 : 0), 21.6, 15.4, X.horn);
-    R.cap([s * 1.8, 24.6, 15], [s * 4.8, 24, 11], 1.2, 0.7, C.slateLo);
-    // Fluffy ear tufts.
-    R.cap([s * 3.4, 24.5, 9], [s * 6.8, 29, 5.5], 1.4, 0.4, (x, y, z, t) => (t > 0.65 ? X.ink : downBack(x, y, z)));
-  }
-  R.cap([0, 20.8, 16], [0, 19.4, 22], 2.9, 1.5, (x, y, z, t) => (t < 0.28 ? X.cere : y > 21 ? C.goldHi : C.gold), [0.85, 1, 1]);
-  R.cap([0, 19.6, 21.6], [0, 17, 22.2], 1.2, 0.35, (x, y, z, t) => (t < 0.35 ? C.goldLo : X.horn), [0.7, 1, 1]);
-  for (const s of [1, -1]) R.set(s * 2.4 + (s < 0 ? -0.4 : 0), 19.4, 16.6, X.cere);
-  // Three copper pin quills sprouting on the crown, each with a spark.
-  for (const [dx, len] of [[-1.6, 3.5], [0, 5], [1.6, 3.5]]) {
-    R.cap([dx, 26, 10], [dx * 1.5, 26 + len, 10 - len * 0.6], 0.8, 0.35, copper);
-    R.set(dx * 1.5, 26.6 + len, 10 - len * 0.6, C.boltHi, true);
-  }
-  R.own('jaw');
-  R.cap([0, 18.2, 15.6], [0, 17.4, 20], 1.7, 0.7, (x, y, z, t) => (t > 0.7 ? C.goldLo : C.gold), [0.8, 1, 1]);
-
-  // Stubby wings, half grown: down over the arm, a row of coverts, and the first banded flight feathers coming in.
-  for (const s of [1, -1]) {
-    R.own(s > 0 ? 'WL' : 'WR');
-    for (let k = 0; k < 6; k++) {
-      const z = 2.5 - k * 1.7;
-      R.cap([s * (7.5 + k * 0.5), 16, z], [s * (11.8 + k * 0.4), 10 - k * 0.3, z - 3.6 - k * 0.8], 1.5, 0.6, (x, y, zz, t) => (t > 0.86 ? X.ink : t > 0.62 ? C.white : t > 0.54 ? C.slateLo : k % 2 ? C.slate : C.slateMid), [1, 1, 0.6]);
-    }
-    for (let k = 0; k < 4; k++) {
-      const z = 2 - k * 2.4;
-      R.cap([s * (8 + k * 0.4), 17, z], [s * (10.6 + k * 0.4), 13.6, z - 2.6], 1.5, 0.8, (x, y, zz, t) => (t > 0.7 ? C.slateHi : C.slateLo), [1, 1, 0.7]);
-    }
-    R.cap([s * 7, 17.4, 3], [s * 9.6, 16, -4], 2.4, 1.8, downBack);
-    R.set(s * 12.4 + (s < 0 ? -0.4 : 0), 9.6, -6.4, C.bolt, true);
-    R.set(s * 13.2 + (s < 0 ? -0.4 : 0), 8.6, -9.4, C.boltHi, true);
-  }
-
-  // Legs: gold eagle's legs with black claws before, grey lion's legs behind.
-  for (const L of FLEGS) {
-    const { s } = L;
-    R.own(L.id);
-    if (L.fore) {
-      R.cap([s * 4, 9, 6], [s * 4.5, 1.5, 7], 1.5, 1.2, scales);
-      for (const [dx, dz] of [[s * 1.8, 3], [0, 3.6], [-s * 1.8, 3], [0, -2.2]]) {
-        R.cap([s * 4.5, 1, 7], [s * 4.5 + dx, 0.6, 7 + dz], 0.9, 0.7, scales);
-        R.cap([s * 4.5 + dx, 1.1, 7 + dz], [s * 4.5 + dx, 0.2, 7 + dz + Math.sign(dz) * 2.3], 0.6, 0.22, X.horn);
-      }
-    } else {
-      R.cap([s * 4.5, 9, -7], [s * 5, 1.5, -7.5], 2.2, 1.6, (x, y, z) => fur(x, y, z));
-      R.ell([s * 5, 1.2, -6.5], [1.9, 1.2, 2.4], (x, y, z) => (y < 0.6 ? C.pad : jitter(X.stripe, 0.05, h(x, y, z, 19))));
-    }
-  }
-  return R;
-}
-
-const FLEDGLING_SPEC = [
-  { id: 'body', parent: null, pivot: [0, 12, 0] },
-  { id: 'tail', parent: 'body', pivot: [0, 12, -9] },
-  { id: 'head', parent: 'body', pivot: [0, 17, 8] },
-  { id: 'jaw', parent: 'head', pivot: [0, 18.6, 15] },
-  { id: 'WL', parent: 'body', pivot: [7, 17, 3] },
-  { id: 'WR', parent: 'body', pivot: [-7, 17, 3] },
-  ...FLEGS.map((L) => ({ id: L.id, parent: 'body', pivot: L.fore ? [L.s * 4, 9, 6] : [L.s * 4.5, 9, -7] })),
-];
-
-let fledgeKind = null;
-export function buildStormfledgling() {
-  if (!fledgeKind) fledgeKind = makeKind(sculptFledgling(), FLEDGLING_SPEC, S, { cullGlow: true });
-  const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
-  const { root, groups: g } = instantiate(fledgeKind, mat);
-  const parts = {
-    body: g.body,
-    tail: g.tail,
-    head: g.head,
-    jaw: g.jaw,
-    wings: [{ g: g.WL, side: 1 }, { g: g.WR, side: -1 }],
-    legs: FLEGS.map((L) => ({ g: g[L.id], side: L.s, fore: L.fore })),
-  };
-  return { root, mat, parts, tris: fledgeKind.tris };
 }

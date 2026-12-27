@@ -138,6 +138,13 @@ export default {
     boss: { at: [45, 66], cam: [[50, 12, 62], [45, 7, 26]] },
     throne: { at: [45, 58], turn: 0 },
   },
+  skyrend: {
+    arrive: { turn: 0, hud: true },
+    roost: { at: [36, 146], cam: [[33.5, 5.6, 148.5], [27, 2.6, 140]] },
+    roostTwo: { at: [62, 97], cam: [[61, 6, 98.5], [61, 2.6, 107]] },
+    boss: { at: [45, 60], cam: [[52, 9, 58], [45, 6, 34]] },
+    throne: { at: [45, 56], turn: 0 },
+  },
   titanfold: warded(1),
   emberdeep: warded(-1),
   hellmaw: warded(-1),

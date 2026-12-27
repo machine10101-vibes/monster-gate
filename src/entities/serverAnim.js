@@ -65,6 +65,8 @@ const STROKES = {
   shellscuttler: [['pinchwind', 'pinch', 0.12], ['pinchwind', 'pinch', 0.12], ['pinchwind', 'pinch', 0.1]],
   // The Thornling snaps, reaps with both scythes, or lets fly out of its rose.
   thornling: [['bitewind', 'bite', 0], ['bitewind', 'bite', 0], ['bitewind', 'bite', 0]],
+  // The Stormfledgling pecks, rears and rakes, beats up a gust, or lets go of what is crackling in it.
+  stormfledgling: Array(4).fill(['peckwind', 'peck', 0]),
   tiger: [['swipewind', 'swipe1', 0.08], ['windup', 'leap', 0.32], ['swipewind', 'swipe3', 0.36]],
   raptor: [['bitewind', 'bite', 0.09], ['windup', 'leap', 0.26]], bogling: [['bitewind', 'bite', 0.1], ['slamwind', 'slam', 0.18]],
   gloamhound: [['pouncewind', 'pounce', 0.28], ['bitewind', 'bite', 0.1], ['lashwind', 'lash', 0.1]], sickleraptor: [['pouncewind', 'pounce', 0.2], ['pouncewind', 'pounce', 0.2], ['pouncewind', 'pounce', 0.2]], // both feet, one foot, its jaws

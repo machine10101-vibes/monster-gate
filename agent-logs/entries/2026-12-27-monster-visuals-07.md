@@ -48,6 +48,20 @@ after pictures sent to the owner. They go live once all ten are done.
 - `velthraAI.js` has her solo brain and what bursts out round her; how she is posed is no longer in it. `velthraModel.js` is gone.
 - Tests: `velthra-model` (12, new); she is in `monster-steps`, `monster-same-view` and `den-monsters`.
 
+## 64. The Stormfledgling (`src/entities/stormfledglingForm.js`, `stormfledgling.js`, `stormPaint.js`)
+
+- Body: 58118 triangles (the budget is 60000), 44 pieces. A gryphon chick as big as a calf: an eagle's head with a hooked beak, gold eyes with lids that shut and a crest of three copper pins, a white bib and
+  grey down, slate feathers coming in along its back with pins that spark, half-grown wings of three joints with barred flight feathers, scaled gold forelegs with talons, and a lion cub's dappled hind
+  legs, paws and tail with a tuft of storm cloud. The storm paints (`stormPaint.js`) are made to be shared with Skyrend.
+- Movement: it walks with its head held still in the air between steps, as a pigeon does, and at a run it hops, both hind feet and then both fore, with its wings going. World 1's one attack is shown four ways, the same
+  on every screen: it pecks twice; rears and rakes with both feet; beats up a gust; or puffs itself up and lets its static go. On the landing tour its own three attacks run the same poses. Alone it
+  preens, tries its wings, begs, shakes itself, or roosts on its belly with its eyes shut. Static jumps between its pins, on World 1's clock.
+- Death: it squawks, goes over on its side with its wings out, its upper wing comes down across it, and its sparks go out.
+- Damage, timing, reach and marked ground are as they were. Its codex entry already told of it as it now is.
+- `stormfledglingAI.js` keeps its solo brain. The old chick is out of `skyrendModel.js`.
+- Tests: `stormfledgling-model` (6, new); it is in `monster-steps`, `monster-same-view` and `den-monsters`; `aerie-art` keeps its check of every state and loses the old chick's budget.
+- `agent-logs/den-looks/` can photograph the Thunderhold Aerie.
+
 ## Failures and retries
 
 - 2026-12-27 01:11, 61, iteration 1, `shellscuttler-model` after its legs were moved to `crabLegs.js`. Exact error: "cos is not defined" (5 of 6). Root cause: a name still used was
@@ -86,6 +100,20 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-27 02:21, 63, iteration 2, the four test groups. Exact error: "Expected values to be strictly equal: 'scents' !== 'cleans'", in one run of two. Root cause: a new monster begins at a random moment of its first three
   seconds, so two in one test were compared at different times; the game itself goes by World 1's clock. Retry: the test starts both at 0, and so does Bellwarden's, which had the same fault. Outcome: 12/12
   three times over, 9/9.
+- 2026-12-27 02:36 to 02:37, 64, iteration 1, first pictures and films. Its lids hung over its eyes, dead it lay with one wing straight up, and its feathers did not spread. Retry: lids that turn back into its head, bigger eyes, the
+  wing brought down across it, a wider fan. Outcome: right.
+- 2026-12-27 02:39 to 02:40, 64, iteration 2, measured. A forefoot slid at up to 1.8 m/s at a run; roosting, its hind legs went 0.25 m into the ground; dead, its talons 0.1 m. Root causes: its forelegs were almost straight as it stood,
+  with no reach left; its hind feet stayed behind it as it sat, so its knees went down; a leg turned the wrong way. Retry: longer bones, more bent; the hind feet drawn under it. Outcome: 0.7 m/s at 4.4 m/s
+  (the limit is 0.88), nothing under the ground.
+- 2026-12-27 02:40 to 02:41, 64, iteration 2, measured. My script asked for its attack by the solo name and only ever saw the first of the four; with World 1's names, one hind leg went 0.11 m into the ground. Root cause: the game
+  steps a striker half a metre forward, and its poses lunged as far again. Retry: most of its own lunge taken out, its nose dipped instead. Outcome: clear but for one foot at 0.06 m in the rake, put right.
+- 2026-12-27 02:42 to 02:43, 64, iteration 3, its tests. Exact errors: "it lies 0.02 m off the ground with its lids at 0.96"; "it goes -0.16 m into the floor"; "its upper wing has come down across it". Root causes: the test took its
+  open eyes from when it was already roosting, and its limit for the wing was a guess; the claws were not counted among what holds it up as it falls. Retry: the test looks while it is awake; the claws
+  are counted. Outcome: 6/6.
+- 2026-12-27 02:43 to 02:46, 64, iteration 4, the four test groups. Exact errors: "stormfledgling stands -0.014 from the ground"; "chase: -0.156 m"; "it lies 1.49 m high". Root causes: the end of its shin was rounder than its ankle is
+  high; its toes tipped into the ground with its heel as a foot came up; and a new chick began by roosting, so the test took its height sitting for its height standing, and it got up too slowly. Retry: a
+  slimmer shin, toes that stay flat, it is up in a moment, and preening comes first. Outcome: 3/3, and no more than 0.02 m under the ground from any of its habits.
+- 2026-12-27 02:46, 64, the codex and portrait. Its eyes were half shut. Root cause: they show it as it was carved, unposed. Retry: it is built with its eyes open. Outcome: open.
 
 ## Checks
 
@@ -95,6 +123,8 @@ after pictures sent to the owner. They go live once all ten are done.
   in the codex and the portrait, and in the Briarheart Hollow with no console errors.
 - 63, 2026-12-27 02:21: four groups 239/240 (the test above; 12/12 once put right), 232/232, 66/66, 172/172 (every monster's walk); after the last colours and the codex text, her own, the den's, the codex's and the budgets' tests 51/51;
   `npm run build` passes; no foot slides at 1.2 to 4.2 m/s, straight or turning; seen beside an orc, in the codex and the portrait, enraged, and in the Briarheart Hollow with no console errors.
+- 64, 2026-12-27 02:52: four groups 247/247 (every monster's model test), 238/238, 67/67, 175/175 (every monster's walk); `npm run build` passes; seen beside an orc, in the codex and the portrait, and in
+  the Thunderhold Aerie with no console errors.
 
 ## Release
 

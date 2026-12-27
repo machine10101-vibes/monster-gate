@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildSkyrend, buildStormfledgling, SKYREND_SCALE, STORMFLEDGLING_SCALE, WING } from '../src/entities/skyrendModel.js';
+import { buildSkyrend, SKYREND_SCALE, WING } from '../src/entities/skyrendModel.js';
 import * as skyrend from '../src/entities/skyrendAI.js';
-import * as fledgling from '../src/entities/stormfledglingAI.js';
+import * as fledgling from '../src/entities/stormfledgling.js';
 import { SKYREND_SKILLS } from '../src/data/skyrend.js';
 import { SKYREND_DEN as V } from '../src/data/skyrendDen.js';
 import { planSkyrendDen } from '../src/world/skyrendDen.js';
@@ -74,27 +74,12 @@ test('Skyrend builds within its triangle budget with every part its animation re
   assert.equal(mesh(a), mesh(b));
 });
 
-test('the Stormfledgling builds within its triangle budget with every part its animation reads', () => {
-  const a = buildStormfledgling();
-  const p = a.parts;
-  for (const k of ['body', 'tail', 'head', 'jaw']) assert.ok(p[k].isObject3D, k);
-  assert.deepEqual(p.wings.map((w) => w.side), [1, -1]);
-  assert.equal(p.legs.length, 4);
-  assert.equal(p.legs.filter((L) => L.fore).length, 2);
-  for (const L of p.legs) assert.ok(L.g.isObject3D);
-  assert.equal(STORMFLEDGLING_SCALE, 1.4);
-  const c = cost(a);
-  // Before the art pass: 11,848 triangles in 15 meshes. After round 1: 12,744 in 15. After round 2: 12,784 in 15.
-  assert.ok(c.tris < 13400, `${c.tris} triangles`);
-  assert.ok(c.meshes <= 15, `${c.meshes} meshes`);
-});
-
 test('both stay whole through every state: idle, walk, each windup and strike, enraged, death', () => {
   const skills = Object.keys(SKYREND_SKILLS);
   const states = ['idle', 'chase', ...skills.flatMap((k) => [`${k}wind`, k])];
   exercise('skyrend', buildSkyrend(), skyrend, states, SKYREND_SCALE);
   exercise('skyrend', buildSkyrend(), skyrend, states, SKYREND_SCALE, 0.3);
-  exercise('stormfledgling', buildStormfledgling(), fledgling, ['idle', 'chase', 'peckwind', 'peck', 'gustwind', 'gust', 'sparkwind', 'spark'], STORMFLEDGLING_SCALE);
+  exercise('stormfledgling', fledgling.buildStormfledgling(), fledgling, ['idle', 'chase', 'peckwind', 'peck', 'gustwind', 'gust', 'sparkwind', 'spark'], fledgling.STORMFLEDGLING_SCALE);
 });
 
 test('the art pass leaves the ground a hunter walks on alone, and nothing in it is random', () => {
