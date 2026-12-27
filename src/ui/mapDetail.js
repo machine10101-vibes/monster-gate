@@ -2,7 +2,7 @@ import { captureMapPhoto, mapPhotoMaxPx } from '../world/mapPhoto.js';
 import { casTilesIn, paintCasGround } from '../world/mapGround.js';
 import { buildCasPreview, casPreview, clearCasPreviews } from '../world/mapCasPreview.js';
 import { W as TILE_W } from '../world/terrain.js';
-import { CAS_ORIGIN, CAS_TILE } from '../data/casindora.js';
+import { CAS_ORIGIN, CAS_REGION, CAS_TILE } from '../data/casindora.js';
 
 /**
  * The world map's close view. Past a little zoom the painted map gives way, square by square, to the world itself
@@ -30,6 +30,8 @@ const PAINT_BUDGET = 5;
 const PUMP_SLICE = 8;
 
 const cache = new Map();
+/** Falenstine's country: a square of whole tiles. */
+const FAL = { x: CAS_ORIGIN.x + CAS_REGION[0] * CAS_TILE, z: CAS_ORIGIN.z + CAS_REGION[1] * CAS_TILE, w: (CAS_REGION[2] - CAS_REGION[0]) * CAS_TILE };
 /** World units past a square's edge whose unbuilt tiles are made for its photo. */
 const EDGE = 4;
 
@@ -53,6 +55,8 @@ const onLand = (lands, x, z) => lands.some(([lx, lz]) => x >= lx && z >= lz && x
  */
 export function squarePlan(world, x0, z0, size) {
   const lands = landsIn(world, x0, z0, size);
+  // Falenstine's country, while it is not made: the painted map shows it (world.js showFar), and there is nothing closer.
+  if (world.raised && !world.raised.has('casindora') && overlaps(x0, z0, size, FAL.x, FAL.z, FAL.w)) return null;
   const cas = world.casindora;
   const tiles = [];
   let sea = false;

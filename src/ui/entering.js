@@ -27,3 +27,38 @@ export function afterPaint(then) {
   const timer = setTimeout(go, 250);
   requestAnimationFrame(() => requestAnimationFrame(go));
 }
+
+/**
+ * The same page while a continent is made, with how far it has come. `set` takes 0 to 1; `fail` says it could not be made
+ * and offers to load the page again.
+ */
+export function showCrossing(name) {
+  const page = document.createElement('div');
+  page.id = 'entering';
+  page.className = 'crossing';
+  page.setAttribute('role', 'status');
+  const sub = document.createElement('span');
+  sub.textContent = 'Travelling to';
+  const main = document.createElement('b');
+  main.textContent = name;
+  const bar = document.createElement('i');
+  const fill = document.createElement('u');
+  bar.append(fill);
+  page.append(sub, main, bar);
+  document.body.append(page);
+  return {
+    set(p) {
+      fill.style.width = `${Math.round(Math.max(0, Math.min(1, p)) * 100)}%`;
+    },
+    fail() {
+      sub.textContent = 'This land could not be loaded:';
+      const again = document.createElement('button');
+      again.type = 'button';
+      again.className = 'cat-btn';
+      again.textContent = 'Reload the game';
+      again.onclick = () => location.reload();
+      bar.replaceWith(again);
+    },
+    remove: () => page.remove(),
+  };
+}

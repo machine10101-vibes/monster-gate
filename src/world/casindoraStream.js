@@ -134,7 +134,8 @@ export class CasindoraStream {
     }
     for (const tile of this.tiles.values()) tile.falls?.userData.tick?.(t);
     if (this.world.realm !== 'over') return;
-    if (!this.near(P.x, P.z, WAKE_R)) {
+    // Its tiles shade into Falenstine's country at the border, so they wait until that is there.
+    if (!this.near(P.x, P.z, WAKE_R) || (this.world.raised && !this.world.raised.has('casindora'))) {
       if (this.awake) this.sleep();
       return;
     }

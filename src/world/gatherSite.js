@@ -258,6 +258,23 @@ function buildLake(world) {
   world.occupy(LAKE.x, LAKE.z, 11);
   world.occupy(DOCK.x1 - 3, DOCK.z, 7);
 
+  fishKit(world);
+  world.fishSpots = FISH_SPOTS.map((s, i) => {
+    const mesh = new THREE.Mesh(world.fishGeo, world.fishMats[s.kind]);
+    mesh.position.set(s.x, WATER_Y + 0.05, s.z);
+    mesh.renderOrder = 3;
+    world.group.add(mesh);
+    const sx = Math.min(DOCK.x1 - 0.6, Math.max(DOCK.x0 + 0.55, s.x));
+    const sz = Math.min(DOCK.z + DOCK.hw - 0.45, Math.max(DOCK.z - DOCK.hw + 0.45, s.z));
+    return { ...s, id: `${s.kind}${i}`, serverId: `fish_lake_${i}`, y: WATER_Y, standX: sx, standZ: sz, standY: DOCK.y, mesh, jump: null, run: 0.9, from: 0 };
+  });
+  world.addSeaFishSpot = (s) =>
+    addFishSpot(world, { kind: 'rod', site: 'sea', title: 'Deep-sea pole spot', catches: ['tuna', 'stingray', 'tigershark'], reach: 3, run: 1.2, from: 0.8, ...s }, WATER_Y);
+}
+
+/** What every fishing spot of both continents is drawn with: the ripples' materials and the fish that leap. Made once. */
+function fishKit(world) {
+  if (world.fishGeo) return;
   const mkMat = (a, b) =>
     new THREE.ShaderMaterial({
       transparent: true,
@@ -272,16 +289,6 @@ function buildLake(world) {
   const geo = new THREE.PlaneGeometry(2.3, 2.3);
   geo.rotateX(-Math.PI / 2);
   world.fishGeo = geo;
-  const spots = FISH_SPOTS.map((s, i) => {
-    const mesh = new THREE.Mesh(geo, mats[s.kind]);
-    mesh.position.set(s.x, WATER_Y + 0.05, s.z);
-    mesh.renderOrder = 3;
-    world.group.add(mesh);
-    const sx = Math.min(DOCK.x1 - 0.6, Math.max(DOCK.x0 + 0.55, s.x));
-    const sz = Math.min(DOCK.z + DOCK.hw - 0.45, Math.max(DOCK.z - DOCK.hw + 0.45, s.z));
-    return { ...s, id: `${s.kind}${i}`, serverId: `fish_lake_${i}`, y: WATER_Y, standX: sx, standZ: sz, standY: DOCK.y, mesh, jump: null, run: 0.9, from: 0 };
-  });
-  world.fishSpots = spots;
   world.fishMats = mats;
 
   const fishMats = {};
@@ -294,8 +301,6 @@ function buildLake(world) {
     fishMats[id] = g;
   }
   world.jumpers = fishMats;
-  world.addSeaFishSpot = (s) =>
-    addFishSpot(world, { kind: 'rod', site: 'sea', title: 'Deep-sea pole spot', catches: ['tuna', 'stingray', 'tigershark'], reach: 3, run: 1.2, from: 0.8, ...s }, WATER_Y);
 }
 
 function ripple(world, mat, def, y, group = world.group) {
@@ -314,7 +319,7 @@ function addFishSpot(world, def, y) {
   const mesh = def.site === 'charter' ? null : ripple(world, mat, def, y);
   const n = world.fishSpots.length;
   const offset = def.site === 'river' ? FISH_SPOTS.length : def.site === 'ice' ? FISH_SPOTS.length + RIVER_SPOTS.length : FISH_SPOTS.length + RIVER_SPOTS.length + ICE_HOLES.length;
-  const spot = { ...def, id: `${def.site}${n}`, serverId: def.serverId || `fish_${def.site}_${n - offset}`, y, standY: def.standY ?? world.heightAt(def.standX, def.standZ), mesh, jump: null };
+  const spot = { ...def, id: def.id || `${def.site}${n}`, serverId: def.serverId || `fish_${def.site}_${n - offset}`, y, standY: def.standY ?? world.heightAt(def.standX, def.standZ), mesh, jump: null };
   world.fishSpots.push(spot);
   return spot;
 }
@@ -386,7 +391,9 @@ function buildIceHoles(world) {
  * Casindora's fishing (src/data/casindoraFishing.js): lake, river, estuary and sea spots off their banks, and holes
  * cut in frozen Frostmere. The banks' heights come with the data, since the continent's ground streams in later.
  */
-function buildCasindoraFishing(world) {
+export function buildCasindoraFishing(world) {
+  fishKit(world);
+  world.fishSpots ||= [];
   const holes = world.models.arctic?.iceHoles;
   CAS_FISH_SPOTS.forEach((f, i) => {
     const ice = f.water === 'ice';
@@ -397,6 +404,7 @@ function buildCasindoraFishing(world) {
     addFishSpot(
       world,
       {
+        id: f.id,
         kind: f.kind,
         site: ice ? 'ice' : f.water === 'sea' ? 'sea' : `cas-${f.water}`,
         look: ice ? 'ice' : f.kind,
@@ -637,7 +645,6 @@ export function buildGatherSites(world) {
   buildLake(world);
   buildRiver(world);
   buildIceHoles(world);
-  buildCasindoraFishing(world);
   buildWoods(world);
   buildFlocks(world);
 }
@@ -810,7 +817,8 @@ export function applyResourcePoints(world, edits) {
     st.custom.delete(id);
   }
   for (const row of want.values()) {
-    if (st.custom.has(row.id)) continue;
+    // A point on a continent this hunter has not been to is drawn when its ground is there (World.raise).
+    if (st.custom.has(row.id) || (world.hasGround && !world.hasGround(row.x))) continue;
     const made = buildResourcePoint(world, row);
     if (made) st.custom.set(row.id, { ...made, key: JSON.stringify(row) });
   }

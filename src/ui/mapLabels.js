@@ -1,5 +1,6 @@
 import { CAS_MAP_MARKS, casToWorld } from '../data/casindora.js';
 import { FALENSTINE } from '../data/falenstine.js';
+import { withFarPlaces } from '../data/farPlaces.js';
 import { FALENSTINE_MAP_MARKS } from '../data/falenstineCountry.js';
 import { OASIS } from '../world/desert.js';
 import { chartedAnchor, chartedWeight } from '../world/playmap.js';
@@ -14,7 +15,8 @@ import { TILE_SIZE, TILES, originOf } from '../world/tiles.js';
 const CITY_NAMES = new Set(['Oakhollow', 'Southford', 'Dawnspire', 'Hellspire', 'Gilantre']);
 
 /** Area and city names for the map the player opens. */
-export function landMapLabels(world) {
+export function landMapLabels(made) {
+  const world = withFarPlaces(made);
   const labels = [];
   let gilantre = null;
   for (const land of world.lands || []) {
@@ -76,7 +78,7 @@ export function landMapLabels(world) {
     labels.push({ ...mark, x: pin.x, z: pin.z, charted: chartedWeight(pin.x, pin.z) > 0.45 });
   }
   for (const mark of world.farmMarks || []) labels.push(mark);
-  if (world.falenstine) {
+  if (world.falenstine || world.raised) {
     const V = FALENSTINE;
     labels.push({ name: 'Falenstine', x: V.ox + 140, z: V.oz + 150, city: true, charted: true });
     for (const [name, lx, lz] of FALENSTINE_MAP_MARKS) labels.push({ name, x: V.ox + lx, z: V.oz + lz, landmark: true, charted: true });

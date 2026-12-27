@@ -16,7 +16,7 @@ import './ui/groupFinder.css';
 import './ui/vale.css';
 import './ui/loginCard.css';
 import { SKILL_SLOTS, slotFallback } from './data/skillSlots.js';
-import { setPlacedPortals, tomeTownOfNpc } from './data/portals.js';
+import { placedPortals, setPlacedPortals, tomeTownOfNpc } from './data/portals.js';
 import { syncPlacedPortals } from './world/teleport.js';
 import * as THREE from 'three';
 import { World, DETAIL_RADIUS } from './world/world.js';
@@ -49,7 +49,10 @@ import { DEBUG_LOOT_ID, isUnsellableGood, markDebugGranted } from './debug/trans
 import { oasisAreaName } from './world/desert.js';
 import { exchangeAreaName } from './world/exchange.js';
 import { attachSocial } from './social/index.js';
-import { createAmbient, npcDetail } from './entities/ambient.js';
+import { createAmbient, fillAmbient, npcDetail } from './entities/ambient.js';
+import { Crossing, lastContinent } from './world/crossing.js';
+import { continentAt } from './world/continents.js';
+import { farFolk } from './data/farPlaces.js';
 import { HUD, ITEMS, POTION_SHOP } from './ui/hud.js';
 import { phoneHudScale } from './ui/hudLayout.js';
 import { FirstRun } from './ui/firstRun.js';
@@ -802,7 +805,9 @@ class Game {
     await new Promise((resolve) => requestAnimationFrame(resolve));
     this.world = new World(this.quality);
     // The world's own steps fill the bar to 90%; waking the villagers and the first frame finish it (never back down).
-    await this.world.build((p, t) => progress(Math.min(0.9, p), t));
+    // Only the continent the hunter was last on; the other is made when they go there (crossing.js). The tour is of Noreldin.
+    this.crossing = new Crossing(this);
+    await this.world.build((p, t) => progress(Math.min(0.9, p), t), { first: Showcase.embedded() ? 'noreldin' : lastContinent() });
     this.scene.add(this.world.group);
     for (const den of this.world.dens) this.scene.add(den.group);
     if (this.world.rift) this.scene.add(this.world.rift.group);
@@ -2607,13 +2612,18 @@ class Game {
       this.player.pos.set(o.x, y, o.z);
       this.player.syncObj();
     }
-    else if (this.world.playable(h.x, h.z)) {
-      const y = this.world.heightAt(h.x, h.z);
-      this.player.pos.set(h.x, y, h.z);
+    else if (!this.crossing || this.crossing.ready(continentAt(h.x))) this.standAt(h);
+    else {
+      // Their continent is not made yet. They are there all the same, so nothing saves or sends another place meanwhile.
+      const from = this.player.pos.clone();
+      this.player.pos.set(h.x, Number.isFinite(h.y) ? h.y : from.y, h.z);
       this.player.yaw = h.yaw;
       this.cam.yaw = h.yaw;
       this.cam.targetYaw = h.yaw;
-      this.player.syncObj();
+      this.crossing.onArrive = () => {
+        // World 1 may have put them somewhere else in the meantime, and its word stands.
+        if (this.player.pos.x === h.x && this.player.pos.z === h.z && !this.world.playable(h.x, h.z)) this.player.pos.copy(from);
+      };
     }
     this.syncVitals();
     const p = this.player;
@@ -2625,6 +2635,29 @@ class Game {
     this.snapCamera();
     if (this.safeBoot) this.world?.revealAround?.(this.player.pos.x, this.player.pos.z, 48);
     return true;
+  }
+
+  /** Stand the hunter on a saved spot, facing as they did. False when nobody can stand there. */
+  standAt(h) {
+    if (!this.world.playable(h.x, h.z)) return false;
+    const y = this.world.heightAt(h.x, h.z);
+    this.player.pos.set(h.x, y, h.z);
+    this.player.yaw = h.yaw;
+    this.cam.yaw = h.yaw;
+    this.cam.targetYaw = h.yaw;
+    this.player.syncObj();
+    this.snapCamera();
+    return true;
+  }
+
+  /** A continent has been made (crossing.js): its people, the guild master's edits and World 1's node states go onto it. */
+  continentRaised() {
+    if (this.ambient) fillAmbient(this, this.ambient);
+    syncPlacedPortals(this.world, placedPortals());
+    if (this.resourceEdits) applyResourcePoints(this.world, this.resourceEdits);
+    this.mmo?.syncAuthoritativeNodes?.();
+    this._flyStops = null;
+    this._streamX = null;
   }
 
   bindUI() {
@@ -5681,6 +5714,10 @@ class Game {
 
   travelTo(dest) {
     if (!this.started || !this.player || this.player.dead || !dest) return;
+    if (this.crossing && !this.crossing.ready(continentAt(dest.x))) {
+      this.crossing.go(dest.x, () => this.travelTo(dest));
+      return;
+    }
     if (this.world.realm === 'cave' || this.world.realm === 'rift') restoreOverworld(this);
     this.gather?.cancel?.();
     const y = this.world.heightAt(dest.x, dest.z);
@@ -7793,7 +7830,7 @@ class Game {
     if (w.volcanumLair) stops.push({ x: w.volcanumLair.x, z: w.volcanumLair.z, name: 'Cinderfall' });
     if (w.yetiPeak) stops.push({ x: w.yetiPeak.x, z: w.yetiPeak.z, name: 'Rimefang Mesa' });
     stops.push({ x: FALENSTINE.ox + 130, z: FALENSTINE.oz + 120, name: 'Falenstine' });
-    this._flyStops = stops.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.z));
+    this._flyStops = stops.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.z) && (!w.hasGround || w.hasGround(p.x)));
     return this._flyStops;
   }
 
@@ -7867,7 +7904,9 @@ class Game {
       }
       try {
         // Online-only: while World 1 is not connected the hunt is held and nothing accrues locally.
-        if (!this.worldHold.sync()) this.step(dt, rawMs / 1000);
+        const held = this.worldHold.sync();
+        // Nor does it step while the ground under the hunter is still being made.
+        if (!this.crossing?.sync() && !held) this.step(dt, rawMs / 1000);
       } catch (err) {
         // Still draw the frame: a fault in one system must not leave the world blank.
         this.reportFault(err);
@@ -8085,7 +8124,7 @@ class Game {
     this.hud.layoutInteractPlates();
     const step = this.journal?.focusStep?.();
     const spots = step?.kind === 'visit' ? questSpots(this.world) : null;
-    const mark = objectiveMark(step, { place: (id) => spots?.[id], npcs: this.ambient?.npcs });
+    const mark = objectiveMark(step, { place: (id) => spots?.[id], npcs: [...(this.ambient?.npcs || []), ...farFolk(this.world)] });
     this.hud.drawMinimap(this.world, P.pos.x, P.pos.z, P.yaw, this.monsters.filter((m) => !m.dead), this.ambient.npcs, t, this.remotes.values(), this.social, mark);
   }
 }

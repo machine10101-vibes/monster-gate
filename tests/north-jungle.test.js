@@ -157,7 +157,7 @@ test('the Northern Jungle keeps out of the jungle monster lands and has villager
     assert.match(north, new RegExp(`J\\.${key}`), key);
   }
   assert.match(north, /tribe\.smoke\.push/);
-  assert.match(src('src/entities/ambient.js'), /game\.world\.tribe\?\.folk/);
+  assert.match(src('src/entities/ambient.js'), /w\.tribe\?\.folk/);
   assert.match(src('src/main.js'), /emitVillageSmoke\(dt\)/);
   assert.ok(tileAt(4, 2).built && tileAt(5, 2).built && tileAt(4, 3).built && tileAt(5, 3).built);
 });

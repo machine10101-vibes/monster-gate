@@ -4,9 +4,11 @@
  * master's spawn map (src/admin/gameMap.js), so both show the same marks in the same places.
  */
 import { GATE, GUILD, LAKE, MINE } from '../world/terrain.js';
+import { withFarPlaces } from '../data/farPlaces.js';
 
 /** Paint the landmarks onto `ctx`, a canvas the size of `world.minimapCanvas`. */
-export function paintWorldMapMarks(ctx, world, ox, oz, mapScale = 1) {
+export function paintWorldMapMarks(ctx, made, ox, oz, mapScale = 1) {
+  const world = withFarPlaces(made);
   const at = (x, z) => [(x - ox) * mapScale, (z - oz) * mapScale];
   const square = (x, z, w, h, colour) => {
     const [px, pz] = at(x, z);

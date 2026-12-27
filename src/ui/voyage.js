@@ -128,6 +128,8 @@ export async function startVoyage(game, dest) {
       game.charterBooking = false;
     }
   }
+  const shore = { falenstine: 'casindora', noreldin: 'noreldin' }[dest];
+  const ashore = (shore && game.crossing?.prepare(shore).catch((err) => game.reportFault?.(err))) || Promise.resolve();
   const plan = planOf(dest);
   const seconds = voyageSeconds(dest);
   const el = overlay();
@@ -181,7 +183,8 @@ export async function startVoyage(game, dest) {
     voyage.landing = true;
     skip.hidden = true;
     el.classList.add('dark');
-    setTimeout(land, LANDFALL_FADE * 1000);
+    // The shore ahead is made while the ship is at sea (crossing.js); one that is not whole yet keeps her a moment longer.
+    ashore.finally(() => setTimeout(land, LANDFALL_FADE * 1000));
   };
   const tick = () => {
     const left = Math.max(0, end - Date.now());

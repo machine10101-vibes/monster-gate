@@ -9,6 +9,13 @@ import { REGION, REGION_TILES } from '../data/falenstineCountry.js';
  * outline with its basic environments; nothing on it is built yet.
  */
 
+/**
+ * Which continent a place in the open world belongs to, by its x: Noreldin's grid ends at 864 and Casindora's begins at
+ * 1152, with open sea between.
+ */
+export const SEAM_X = 1008;
+export const continentAt = (x) => (x >= SEAM_X ? 'casindora' : 'noreldin');
+
 /** Casindora, drawn in biome codes (see BIOMES in tiles.js). S is sea. North is up. */
 const CASINDORA_CODES = [
   'SSSSSSSSSSSSSSSSSSSS',
