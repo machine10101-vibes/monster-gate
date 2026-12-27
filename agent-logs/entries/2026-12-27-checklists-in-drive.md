@@ -7,6 +7,7 @@
   code, so the PDFs are there to look at in Drive itself.
 - `scripts/checklists/build.py` makes the HTML from a live page's files and progress; `pdf.mjs` tests each page and prints its PDF; `saved-page.html` is what
   stands in for the live database. The live pages' last step points here. Nothing the game or World 1 runs has changed.
+- `AGENTS.md`: a rule that every visual upgrade and new asset updates its checklist and the Drive copies. The owner approved it on 2026-12-27.
 - Live environment page: the small picture of the fishing supplies stall at the top was blank and now shows.
 
 ## Failures
