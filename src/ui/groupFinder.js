@@ -413,11 +413,13 @@ export function mountFinderOverlay(finder) {
     const g = finder.game;
     const at = finder.available && finder.state.status === 'idle' && !finder.run && !finder.call && !finder.follows && g?.started && !g.hud?.panelOpen && g.world?.realm === 'over' && !finder.mmo.coliseum?.match && !finder.mmo.coliseum?.queue ? gateNear(g.player?.pos) : null;
     near.classList.toggle('on', !!at);
-    if (!at || near.dataset.id === at.id) return;
-    near.dataset.id = at.id;
+    if (!at) return;
+    const as = finder.chosen().roles.map((r) => FINDER_ROLE_LABEL[r].toLowerCase()).join(' or ');
+    if (near.dataset.id === at.id && near.dataset.as === as) return;
+    Object.assign(near.dataset, { id: at.id, as });
     paintMonsterPortrait(near.querySelector('.gf-face'), at.boss);
     text(near.querySelector('[data-title]'), at.name);
-    text(near.querySelector('[data-line]'), `Level ${finderLevel(at.id)}+ · you go as ${finder.chosen().roles.map((r) => FINDER_ROLE_LABEL[r].toLowerCase()).join(' or ')}`);
+    text(near.querySelector('[data-line]'), `Level ${finderLevel(at.id)}+ · you go as ${as}`);
   }
   finder.subscribe(() => { paint(); group.paint(); });
   setInterval(() => {

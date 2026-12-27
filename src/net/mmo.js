@@ -1419,9 +1419,11 @@ export class MmoClient {
   }
 
   /** Cast a heal on another hunter: the world checks range and rate and tells them. */
-  healHunter(targetId, amount) {
+  healHunter(target, amount) {
+    // Their figure's id on this screen begins with wv:, which World 1 does not know.
+    const targetId = String(target || '').replace(/^wv:/, '');
     if (this.ws?.readyState !== 1 || this.you?.guest !== false || !targetId) return false;
-    this.ws.send(encode('heal_target', { target_id: String(targetId), amount: Math.round(amount) }));
+    this.ws.send(encode('heal_target', { target_id: targetId, amount: Math.round(amount) }));
     return true;
   }
 

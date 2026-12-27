@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { encode } from '../protocol.js';
+import { encode, playerPatch, quantizedPlayer } from '../protocol.js';
 import { provoke, targetFor } from '../threat.js';
 import { killXp } from '../../src/data/skillXp.js';
 import { boostedXp } from '../../src/data/statOverrides.js';
@@ -305,4 +305,14 @@ test('orders, the way back in, and what is refused', async () => {
     await until(() => ann.state.status === 'queued');
     assert.equal(ann.errors.length, 1);
   } finally { await srv.close(); }
+});
+
+test('every screen keeps how much health another hunter has at most, so a healer sees who is hurt', () => {
+  const ann = { id: 'ann', name: 'Ann', hp: 300, maxHp: 600 };
+  const seen = quantizedPlayer(ann);
+  assert.equal(seen.max_hp, 600);
+  ann.hp = 280;
+  assert.deepEqual(playerPatch(seen, quantizedPlayer(ann)), { id: 'ann', hp: 280 });
+  ann.maxHp = 640;
+  assert.deepEqual(playerPatch(seen, quantizedPlayer(ann)), { id: 'ann', hp: 280, max_hp: 640 });
 });

@@ -15,7 +15,8 @@ const PORT = Number(process.env.PORT || 4391);
 const WHO = (process.env.WHO || 'ann,bea').split(',').filter(Boolean);
 /** Hunters who play on a phone. */
 const PHONES = (process.env.PHONE || '').split(',').filter(Boolean);
-const CLS = { ann: 'warrior', bea: 'ranger', cal: 'mage' };
+/** CLS=ann:paladin gives them another class. */
+const CLS = { ann: 'warrior', bea: 'ranger', cal: 'mage', ...Object.fromEntries((process.env.CLS || '').split(',').filter(Boolean).map((x) => x.split(':'))) };
 const LOOK = { ann: { skin: 1, hair: 1, style: 2, tunic: 0, beard: false }, bea: { skin: 2, hair: 3, style: 1, tunic: 2, beard: false }, cal: { skin: 0, hair: 2, style: 0, tunic: 3, beard: true } };
 const { chromium, devices } = createRequire('/opt/node22/lib/node_modules/')('playwright');
 const { createServer } = await import(`${ROOT}/node_modules/vite/dist/node/index.js`);
@@ -133,6 +134,7 @@ const AsyncFunction = (async () => {}).constructor;
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   const P = pages[u.searchParams.get('who') || WHO[0]];
+  if (!P) { res.statusCode = 503; res.end('"not here yet"'); return; }
   try {
     let out;
     if (u.pathname === '/eval') out = await P.page.evaluate(`(async () => { const g = window.__game; ${await body(req)} })()`);
