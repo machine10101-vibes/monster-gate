@@ -22,3 +22,23 @@
 - The instances' code is still downloaded with the game (roughly a tenth of it), and so is the code of their monsters. Only that code's work waits for entry.
 - `server/` and `src/data` are unchanged.
 
+
+## Checks
+
+- `npm run build`: ok. `node server/scripts/smoke.mjs`: ok.
+- Whole test suite, in three parts, on the commit before the last fix: 4540 of 4541 passed. The one that failed, "the floors World 1 keeps are those of the instances as they are built", passed after the fix, and every check of the pull request passed on the merged commit `f9382ae2`.
+- The open world before and after, in a browser: the same colliders, trees, ore, fishing spots, lights, gates and people.
+- Each instance opened in a browser: ground, props, map and ore whole, the hunter on its floor. Two hunters on a local World 1 went into the same instance and saw each other there.
+- Not checked: a real phone, a real graphics card, the live site in a browser, a page reloaded while inside an instance.
+
+## Failures
+
+- 2026-12-27, iteration 1, `npm test`: 17 tests failed. Root cause: they read the source for the old way instances were built. Outcome: they now read the new one, and pass.
+- 2026-12-27, iteration 1, pull request run on `7664245b` and the local run: "the floors World 1 keeps are those of the instances as they are built". Root cause: `scripts/den-world.mjs` asked for floors of instances that were not open yet. Outcome: it opens them first; passed.
+
+## Release: #980
+
+- Merged as `2807e4d5` on 2026-12-27 at 06:06 UTC, every check of the pull request green.
+- Pages run 52066725949: success (06:07 UTC). World 1 production verification run 52066726044: success (06:21 UTC).
+- No Render deploy: `server/` and what it reads of `src/data` did not change.
+- Not checked live: the site itself in a browser.
