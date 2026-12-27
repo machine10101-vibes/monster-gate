@@ -86,6 +86,7 @@ import { placeRuneGate } from './runeGate.js';
 import { FISH_SPOTS, WOOD_GROVES, buildGatherSites, registerCharterSpots, registerWindwardSpots } from './gatherSite.js';
 import { seedHash, spotSeed } from './ambientClock.js';
 import { blendLandBorders, drawnCell, drawnData } from './landBlend.js';
+import { wearGround } from './wearGround.js';
 import { blendFalenstineRaster, falenstineArea, falOverlayAlpha } from './falMapBlend.js';
 
 /** Landscape detail chunk size, and how far from the hunter it draws per graphics quality. */
@@ -1751,6 +1752,7 @@ export class World {
       if (!mat || !b.matrices.length) continue;
       const mesh = new THREE.InstancedMesh(bodyOf(b.geo), mat, b.matrices.length);
       for (let i = 0; i < b.matrices.length; i++) mesh.setMatrixAt(i, b.matrices[i]);
+      wearGround(mesh, b.geo, this.lands);
       mesh.instanceMatrix.needsUpdate = true;
       mesh.castShadow = b.kind === 'solid';
       mesh.receiveShadow = b.kind === 'solid' || b.kind === 'cover';

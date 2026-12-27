@@ -5,7 +5,7 @@ import { BONES, longBone, ribCage, skull } from './boneKit.js';
 import { Sprout, fade, join } from './plantKit.js';
 import * as K from './treeKit.js';
 import { fieldRock } from './rockSculpt.js';
-import { buildDrift } from './driftModel.js';
+import { ASH_SHEET, ASH_TONES, buildDrift } from './driftModel.js';
 import { buildArmorPile, buildBallista, buildBattleBanner, buildBrazier, buildBrokenCatapult, buildBrokenShield, buildObelisk, buildPikeStake, buildPlantedSword } from './warGear.js';
 
 export { buildArmorPile, buildBallista, buildBattleBanner, buildBrazier, buildBrokenCatapult, buildBrokenShield, buildObelisk, buildPikeStake, buildPlantedSword };
@@ -150,7 +150,7 @@ export function buildBasaltRock(seed, big = false) {
 
 /** Ash the wind has heaped, in the grey of the ashfield, with an ember or two still alive at its hem. */
 const ASHES = [0x53555e, 0x585a63, 0x4f5159, 0x5d5f68];
-export const buildAshMound = (seed) => buildDrift(seed, ASHES, 0xe04a0a);
+export const buildAshMound = (seed) => buildDrift(seed, ASH_TONES, ASH_SHEET, 0xe04a0a);
 
 /** A magma vent: a cone of welded cinder with a broken lip, lava standing in its throat and running down its flanks in cooling threads. */
 export function buildMagmaVent(seed) {

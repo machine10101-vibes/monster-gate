@@ -1,6 +1,7 @@
 import { RNG, hash2, mix, shade } from '../engine/voxel.js';
 import { PX, Sprout, fade } from './plantKit.js';
 import { Cutter, outline, partsOf } from './cutKit.js';
+import { SNOW_SHEET, SNOW_TONES, swell, swellTone } from './driftModel.js';
 import { fieldRock } from './rockSculpt.js';
 import { buildCropRow, buildDryWall, buildEmberPost, buildHayRoll, buildIdolStone, buildMilestone, buildSandCairn, buildSnowPole, buildWoodLantern } from './roadsideKit.js';
 
@@ -221,29 +222,19 @@ export function buildGlassShards(seed, big = false) {
 
 /** Sastrugi: a long low blade of packed snow lying along x, scooped in steps up its windward side, its crest sharp and hung over a blue shadow. */
 export function buildSastrugi(seed) {
-  const S = new Cutter();
-  const NX = 12;
-  const rows = [[-1.02, -0.04], [-0.7, 0.1], [-0.36, 0.34], [-0.08, 0.72], [0.1, 1], [0.13, 0.62], [0.24, 0.2], [0.44, -0.04]];
+  const NX = 14;
+  const rows = [[-1.02, -0.05], [-0.7, 0.1], [-0.36, 0.34], [-0.08, 0.72], [0.1, 1], [0.15, 0.6], [0.26, 0.2], [0.46, -0.05]];
   const at = (i, j) => {
     const t = i / NX;
     const along = Math.sin(t * Math.PI) ** 0.7;
     const crest = 0.17 + Math.sin(t * 7.3 + seed) * 0.2;
     const [v, h] = rows[j];
-    const y = h < 0 ? h : along * 0.52 * h * (0.86 + hash2(i, seed, 71) * 0.28) - (along < 0.02 ? 0.04 : 0);
+    // The wind has scooped its back in long flutes.
+    const flute = 1 + Math.sin(t * 21 + seed * 2 + j * 0.5) * 0.09;
+    const y = h < 0 ? h : along * 0.52 * h * flute - (along < 0.02 ? 0.05 : 0);
     return [(t - 0.5) * 3.72, y, crest + v * (0.5 + along * 0.5)];
   };
-  S.sheet(NX, 7, at, (i, j) => (j < 4 ? [0xe6eef8, 0xeef4fb, 0xf4f8fd, 0xfbfdff][j] : j === 4 ? 0xb8cfec : j === 5 ? 0xc4d8f0 : 0xdae7f6), { out: (i, j) => (j === 4 ? [0, 0.1, 1] : [0, 1, 0]) });
-  // The scoops: short crescents cut across its back.
-  for (let k = 0; k < 6; k++) {
-    const i = 2 + Math.floor(hash2(k, seed, 72) * (NX - 4));
-    const a = at(i, 1 + (k % 2));
-    const b = at(i + 1, 1 + (k % 2));
-    const c = at(i, 2 + (k % 2));
-    const o = (p, q) => [p[0], p[1] + q, p[2]];
-    const m = [(a[0] + b[0]) / 2, (a[1] + c[1]) / 2 + 0.03, (a[2] + c[2]) / 2 + 0.05];
-    S.flat([o(a, 0.012), m, o(b, 0.012), [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.03, (a[2] + b[2]) / 2 + 0.03]], [0, 1, -0.4], 0xc8daf0);
-  }
-  return partsOf(S);
+  return [swell(NX, 7, at, swellTone(SNOW_TONES, [['crest', 0], ['crest', 0.15], ['crest', 0.5], ['crest', 0.85], ['crest', 1], ['lee', 1], ['lee', 0.6], ['lee', 0]], NX, seed), 4, SNOW_SHEET)];
 }
 
 /** A pressure ridge: slabs of lake ice shoved up over one another, white on their backs, blue through their broken edges, snow lodged between them. */

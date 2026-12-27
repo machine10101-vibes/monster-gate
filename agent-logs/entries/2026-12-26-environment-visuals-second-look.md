@@ -23,6 +23,9 @@ pieces: moss on the rocks, and every tree, bush, stump, log and lily pad still d
   layered rock on the cliff. Its grass is tapered blades in place of stacked boxes. The rune circle under a hunter has clean edges.
 - **Flowers** (`landModels.js`, `plantKit.js`): bluebells, foxgloves, heather, lupins, thrift, lantana and verbena had little boxes for heads. They now
   have flared bells with pointed lobes, buds, and round heads of small florets, within the same limit of 560 triangles a clump.
+- **Snow and ash drifts** (`driftModel.js`, new `wearGround.js`): they were patchworks of flat grey tiles lying on smooth snow. A drift is now one
+  smooth swell with a true edge along its crest, and its hem has the ground's own colour. Each copy also wears the tint of the ground under it,
+  on both continents, so it blends in every land. Used by the snow mounds, the wind ridges (sastrugi) and the ash mounds.
 
 ## Cost
 
@@ -47,6 +50,9 @@ Triangles of one shape, old and new: pine 1,892 and 1,793; bush 1,382 and 1,444;
 - 2026-12-26, flowers, iteration 1. Error: `tests/land-character.test.js`, `/flowers/foxglove/0: 730` (560 allowed), and the bells' lobes faced inward.
   Cause: five-sided bells, and one face wound the wrong way. Outcome: four-sided bells and one round head in place of four lumps; 495 to 558
   triangles, every face outward.
+- 2026-12-27, drifts, iteration 1. Error: none thrown; in the running game the new drifts lay on the snow as pale patches. Cause: the lands tint
+  their ground, and a drift kept the untinted snow colour. Retry: each copy takes the tint under it. Outcome: ground and drift within about 10 to 20
+  of 255 of each other at the edge at noon, where the lee is meant to be darker.
 
 ## Checks
 
@@ -57,6 +63,7 @@ Each commit's exact files were built, smoke-tested and tested apart from the wor
 | `fde88693` | passed | passed | 305 passed, 0 failed |
 | `ec12d002` (trees) | passed | passed | 405 passed, 0 failed |
 | `5399d935` (with the latest `main` merged in) | passed | passed | whole suite: 4,362 passed, 0 failed |
+| `6c080bab` (camp and flowers) | passed | passed | whole suite: 4,362 passed, 0 failed |
 
 - Looked at in the running game: an oak wood, a snowy land, the jungle, a beach, the ash road, the desert, a river wood and Silverleaf.
 - Persistence is not touched, so its tests were not run.

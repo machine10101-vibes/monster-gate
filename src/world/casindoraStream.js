@@ -7,6 +7,7 @@ import { dressCasTile } from './casindoraDress.js';
 import { CAS_ORIGIN, CAS_TILE as T, CAS_COLS, CAS_ROWS, CAS_REGION, casindoraPlace, worldToCas } from '../data/casindora.js';
 import { CONTINENTS } from './continents.js';
 import { blendIntoDrawn, drawnCell, drawnData } from './landBlend.js';
+import { wearGround } from './wearGround.js';
 import { relaxLedges } from './relax.js';
 import { bodyOf } from './leafRing.js';
 
@@ -385,6 +386,7 @@ export class CasindoraStream {
       if (!mat || !b.matrices.length) continue;
       const mesh = new THREE.InstancedMesh(bodyOf(b.geo), mat, b.matrices.length);
       for (let i = 0; i < b.matrices.length; i++) mesh.setMatrixAt(i, b.matrices[i]);
+      wearGround(mesh, b.geo, world.lands);
       mesh.instanceMatrix.needsUpdate = true;
       mesh.castShadow = b.kind === 'solid';
       mesh.receiveShadow = b.kind === 'solid' || b.kind === 'cover';

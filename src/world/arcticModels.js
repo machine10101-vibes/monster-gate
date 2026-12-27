@@ -8,7 +8,7 @@ import { grownAll } from './grownMesh.js';
 import { conifer, crown, sprays, stem } from './coniferKit.js';
 import { SKIN } from './joinery.js';
 import { fieldRock } from './rockSculpt.js';
-import { buildDrift } from './driftModel.js';
+import { SNOW_SHEET, SNOW_TONES, buildDrift } from './driftModel.js';
 
 /** Props for the four Arctic tiles: frosted pines, ice, drifts, igloos, bones and the yeti nest. */
 
@@ -289,7 +289,7 @@ export function buildSnowRock(seed, big = false) {
 }
 
 /** A snowdrift, in the snowfield's own white. */
-export const buildSnowMound = (seed) => buildDrift(seed, [0xd2e2f6, 0xd8e6f8, 0xcddef4, 0xdeebfa]);
+export const buildSnowMound = (seed) => buildDrift(seed, SNOW_TONES, SNOW_SHEET);
 
 /** A way-cairn: flat stones laid one on another, no two alike, each set across the joint below, a cap of snow on the last and small stones chocking the foot. */
 export function buildCairn(seed) {
