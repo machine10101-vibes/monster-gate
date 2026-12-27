@@ -385,7 +385,7 @@ test('the gate stands in the cave mouth of Blacktide Rock on the Shellbeach coas
   assert.match(src('../src/world/pirateCove.js'), /placeRuneGate\(world, \{ name: 'cove-gate', x: g\.x, z: g\.z, yaw: g\.yaw, clear: \{ lane: M\.inset \+ 16, half: M\.half \+ 2 \}, clearAlso: \[\{ x: R\.x, z: R\.z, r: R\.r \* 1\.05 \}\] \}\)/);
   const w = src('../src/world/world.js');
   assert.match(w, /if \(!this\.pirateCove \|\| !this\.lands\?\.some\(\(l\) => l\.kind === 'shellbeach'\)\) return;/, 'placed with the Shellbeach land');
-  assert.match(w, /this\.pirateCove = buildPirateCove\(this\);/);
+  assert.match(w, /this\.pirateCove = onEntry\(this, DEN_CARDS\.piratecove, buildPirateCove\);/);
   assert.match(w, /this\.placeCoveGate\(\);/);
   assert.match(w, /if \(this\.pirateCove\?\.contains\(x, z\)\) return this\.pirateCove\.heightAt\(x, z\);/);
   assert.match(w, /if \(this\.pirateCove\?\.contains\(x, z\)\) return this\.pirateCove\.walkable\(x, z\);/);
@@ -469,7 +469,7 @@ test('the cove has its own air and wall decor, kept off the wreck', () => {
   assert.ok(t && t.motes.size > 0 && t.motes.size < 0.3);
   assert.equal(t.hoard, false, 'his gold is the wreck\'s own');
   const den = src('../src/world/pirateCove.js');
-  assert.match(den, /kind: 'piratecove',/);
+  assert.match(den, /\.\.\.DEN_CARDS\.piratecove,/);
   assert.match(den, /noDecor\(x, z\) \{/);
   assert.match(src('../src/world/instanceLife.js'), /if \(den\.noDecor\?\.\(x, z\)\) return false;/);
 });

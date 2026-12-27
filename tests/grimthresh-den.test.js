@@ -218,7 +218,7 @@ test('the gate stands in the burned tithe barn in Hollin Fields and the jump is 
   assert.ok(DEN_LANDINGS.some((l) => l.id === 'sheaf-out' && l.x === V.outer.landing.x && l.z === V.outer.landing.z));
   assert.match(src('../src/world/grimthreshDen.js'), /placeRuneGate\(world, \{ name: 'sheaf-gate', x: g\.x, z: g\.z, yaw: g\.yaw \}\)/);
   const w = src('../src/world/world.js');
-  assert.match(w, /this\.grimthreshDen = buildGrimthreshDen\(this\);/);
+  assert.match(w, /this\.grimthreshDen = onEntry\(this, DEN_CARDS\.grimthresh, buildGrimthreshDen\);/);
   assert.match(w, /this\.placeSheafGate\(\);/);
   assert.match(src('../src/ui/hud.js'), /cave\.kind === 'grimthresh'/);
 });

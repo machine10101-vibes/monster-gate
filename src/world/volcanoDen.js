@@ -6,6 +6,7 @@ import { buildTerrainMeshes } from './terrain.js';
 import { placeRuneGate } from './runeGate.js';
 import { archLine, stepAside } from './denSight.js';
 import { VOLCANO_DEN as V } from '../data/volcanoDen.js';
+import { DEN_CARDS } from './denCards.js';
 import { noise, vnoise, segDist, planVolcanoDen } from '../data/denPlans.js';
 import {
   DEN_LAND, archAcross, fireField, fountainField, haloField, lampField, lightShafts, lin, moodBlend, moteField, paintMap, paintStone,
@@ -93,7 +94,7 @@ const SKULL = { x: 33.4, z: 45.6, yaw: 0.3, scale: 1.24, half: 4.8 };
  * The floor plan is World 1's (src/data/denPlans.js); this is what a hunter sees. Everything comes from fixed seeds and
  * what moves runs on World 1's clock, so it is the same on every screen.
  */
-export function buildVolcanoDen(world) {
+export function buildVolcanoDen(world, group = new THREE.Group()) {
   const { open, lava, shore } = planVolcanoDen();
   const cellOpen = (x, z) => x >= 0 && z >= 0 && x < W && z < D && open[z * W + x] === 1;
   const H = new Float32Array(W * D);
@@ -104,7 +105,6 @@ export function buildVolcanoDen(world) {
     else if (shore[i]) H[i] = FLOOR - 0.4;
     else H[i] = FLOOR + noise(x, z, 5) * 0.05 + vnoise(x * 0.17, z * 0.17, 6) * 0.08;
   }
-  const group = new THREE.Group();
   group.name = 'volcano-den';
   group.visible = false;
 
@@ -403,24 +403,13 @@ export function buildVolcanoDen(world) {
 
   let minimap = null;
   return {
-    kind: 'volcano',
-    name: V.name,
-    banner: V.banner,
+    ...DEN_CARDS.volcano,
     group,
-    origin: { x: OX, z: OZ },
-    w: W,
-    d: D,
     get minimap() {
       return (minimap ||= paintDenMap(open, lava));
     },
     lights,
     nest: { x: V.nest.x, z: V.nest.z },
-    spawn: { x: V.spawn.x, z: V.spawn.z },
-    exitZ: gateZ,
-    gateX,
-    outside: { x: V.outer.landing.x, y: 0, z: V.outer.landing.z },
-    outerGate: V.outer.gate,
-    enterNote: 'Lava Budge Dragons guard the long cave. Volcanum waits beyond the lava lake.',
     /** What stands where: the Lava Budge Dragons along the cave, then Volcanum on the far shore. */
     posts: [
       ...V.dragons.map(([x, z]) => ({ type: 'lavabudgedragon', x, z, delay: 45 })),
@@ -434,9 +423,6 @@ export function buildVolcanoDen(world) {
       build();
     },
     heightAt: sample,
-    contains(x, z) {
-      return x >= OX && z >= OZ && x < OX + W && z < OZ + D;
-    },
     walkable(x, z) {
       const lx = Math.floor(x - OX);
       const lz = Math.floor(z - OZ);

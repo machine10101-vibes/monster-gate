@@ -392,7 +392,7 @@ test('the gate stands on the sea bed at the foot of the Drowned Stair in Vinecre
   assert.ok(Math.hypot(V.outer.landing.x - S.well.x, V.outer.landing.z - S.z) < S.well.r - 1, 'and the landing is on it');
   const w = src('../src/world/world.js');
   assert.match(w, /if \(!this\.sunlessCourt \|\| !this\.lands\?\.some\(\(l\) => l\.kind === 'vinecrest'\)\) return;/, 'placed with the Vinecrest land');
-  assert.match(w, /this\.sunlessCourt = buildSunlessCourt\(this\);/);
+  assert.match(w, /this\.sunlessCourt = onEntry\(this, DEN_CARDS\.sunlesscourt, buildSunlessCourt\);/);
   assert.match(w, /this\.placeSunlessGate\(\);/);
   assert.match(w, /if \(this\.sunlessCourt\?\.contains\(x, z\)\) return this\.sunlessCourt\.heightAt\(x, z\);/);
   assert.match(w, /if \(this\.sunlessCourt\?\.contains\(x, z\)\) return this\.sunlessCourt\.walkable\(x, z\);/);
@@ -408,7 +408,7 @@ test('the court has its own air and wall decor', () => {
   const t = INSTANCE_THEMES.sunlesscourt;
   assert.ok(t && t.motes && t.wall.length && t.clutter.length);
   assert.equal(t.hoard, false, 'the throne is the hall\'s own; no heap of gold is laid against it');
-  assert.match(src('../src/world/sunlessCourt.js'), /kind: 'sunlesscourt',/);
+  assert.match(src('../src/world/sunlessCourt.js'), /\.\.\.DEN_CARDS\.sunlesscourt,/);
 });
 
 test('the quest line sends a hunter down the stair, past the guard, to the Dark Prince', () => {

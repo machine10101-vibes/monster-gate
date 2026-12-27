@@ -1,6 +1,7 @@
 import { darksycleGuardPosts } from '../data/darksycleDen.js';
 import { buildDarksycleDen } from './darksycleDen.js';
 import { instanceHint } from '../data/instances.js';
+import { afterPaint, showEntering } from '../ui/entering.js';
 
 /** The Darksycle den itself is built in src/world/darksycleDen.js; this file is how a hunter goes in and out of any den. */
 export { buildDarksycleDen as buildCave };
@@ -22,7 +23,7 @@ export function updateCaveTravel(game, dt) {
   const c = w.cave;
   if (!c || !game.player) return;
   for (const den of w.dens) den.cool = Math.max(0, den.cool - dt);
-  if (!game.started) return;
+  if (!game.started || w.entering) return;
   const P = game.player.pos;
   if (w.realm !== 'cave') {
     if (c.cool <= 0) {
@@ -31,7 +32,7 @@ export function updateCaveTravel(game, dt) {
       const dx = P.x - m.x;
       const dz = P.z - m.z;
       if (Math.abs(dz) < 2.3 && dx > -0.6 && dx < 2 && w.heightAt(P.x, P.z) < 6) {
-        enterCave(game, c);
+        goThrough(game, c);
         return;
       }
       if (!c.hinted && Math.hypot(dx, dz) < 12 && w.heightAt(P.x, P.z) < 6) {
@@ -44,7 +45,7 @@ export function updateCaveTravel(game, dt) {
     for (const v of w.dens) {
       if (!v.outerGate || v.cool > 0 || w.realm !== 'over') continue;
       if (throughGate(v.outerGate, P)) {
-        enterCave(game, v);
+        goThrough(game, v);
         return;
       }
       if (!v.hinted && Math.hypot(P.x - v.outerGate.x, P.z - v.outerGate.z) < 12) {
@@ -55,6 +56,29 @@ export function updateCaveTravel(game, dt) {
   } else if (w.den.cool <= 0 && P.z > w.den.exitZ && Math.abs(P.x - w.den.gateX) < 2.3) {
     leaveCave(game);
   }
+}
+
+/**
+ * Through a gate. An instance nobody here has been in is made now, behind a page with its name; one that is ready is
+ * walked straight into.
+ */
+export function goThrough(game, den, cover = showEntering, painted = afterPaint) {
+  const w = game.world;
+  if (den.opened !== false) {
+    enterCave(game, den);
+    return;
+  }
+  const uncover = cover(den.name);
+  w.entering = den;
+  painted(() => {
+    w.entering = null;
+    try {
+      // World 1 may have moved the hunter while the page went up.
+      if (w.realm === 'over') enterCave(game, den);
+    } finally {
+      painted(uncover);
+    }
+  });
 }
 
 /**

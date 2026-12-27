@@ -28,12 +28,15 @@ globalThis.document ??= { createElement: () => ({ width: 1, height: 1, getContex
 
 /** The world's own pines, which grow on the Budge Nest's mountain too. */
 const pines = [1, 2, 3, 4].map((k) => buildPine(k));
+/** Casindora's dens are given the builder they share; the others make their own group. */
+const make = (build, world) => ([buildTitanFold, buildEmberdeep].includes(build) ? build(world, buildCasDen) : build(world));
+
 /** Just enough world for a den to be built and gone into: it keeps every collider set out. */
 function enter(build) {
   const mat = new THREE.MeshBasicMaterial();
   const colliders = [];
   const world = { group: new THREE.Group(), mats: { terrain: mat, glow: mat, window: mat, solid: mat }, models: { pines }, circle(x, z, r) { colliders.push({ x, z, r }); } };
-  const den = build(world, buildCasDen);
+  const den = make(build, world);
   const before = den.group.children.length;
   den.prepare();
   return { den, colliders, before };
@@ -230,7 +233,7 @@ test('the barrow and the drowned church lie on the same ground as the land outsi
   mat.userData.ground = true;
   for (const build of [buildMorrowDen, buildBellwardenDen]) {
     const world = { group: new THREE.Group(), mats: { terrain: mat, glow: new THREE.MeshBasicMaterial(), window: new THREE.MeshBasicMaterial(), solid: new THREE.MeshBasicMaterial() }, models: {}, circle() {} };
-    const den = build(world, buildCasDen);
+    const den = make(build, world);
     den.prepare();
     let ground = 0;
     let skin = '';

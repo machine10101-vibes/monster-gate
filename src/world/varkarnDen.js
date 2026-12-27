@@ -6,6 +6,7 @@ import { placeRuneGate } from './runeGate.js';
 import { archLine, stepAside } from './denSight.js';
 import { noise, vnoise, segDist } from '../data/denPlans.js';
 import { VARKARN_DEN as V } from '../data/varkarnDen.js';
+import { DEN_CARDS } from './denCards.js';
 import { VARK } from '../data/varkarn.js';
 import {
   DEN_LAND, archAcross, haloField, lampField, lightShafts, lin, moodBlend, moteField, paintStone, pourSheet, propYard, reachOf,
@@ -97,7 +98,7 @@ const ARCHES = [[1, 0.1, 1], [4, 0.12, 1.02], [7, 0.5, 1.28]];
  * the living crystal vein in its walls and guarded by Tusk Beetles, winds north into a vault whose roof has
  * fallen in. Varkarn the Unbreakable stands there before the heart of the vein.
  */
-export function buildVarkarnDen(world) {
+export function buildVarkarnDen(world, group = new THREE.Group()) {
   const { open, vault } = planVarkarnDen();
   const cellOpen = (x, z) => x >= 0 && z >= 0 && x < W && z < D && open[z * W + x] === 1;
   const pillarAt = (x, z) => V.pillars.some(([px, pz, pr]) => Math.hypot(x + 0.5 - px, z + 0.5 - pz) < pr);
@@ -113,7 +114,6 @@ export function buildVarkarnDen(world) {
     const lit = vault[i] ? Math.max(0, 1 - Math.hypot(x + 0.5 - HALL.x, z + 0.5 - HALL.z) / 11) : 0;
     H[i] = FLOOR + noise(x, z, 72) * 0.05 + vnoise(x * 0.16, z * 0.16, 74) * 0.1 + lit * 0.25 * vnoise(x * 0.3, z * 0.3, 75);
   }
-  const group = new THREE.Group();
   group.name = 'varkarn-den';
   group.visible = false;
 
@@ -295,28 +295,13 @@ export function buildVarkarnDen(world) {
 
   let minimap = null;
   return {
-    kind: 'varkarn',
-    name: V.name,
-    banner: V.banner,
+    ...DEN_CARDS.varkarn,
     group,
-    origin: { x: OX, z: OZ },
-    w: W,
-    d: D,
     get minimap() {
       return (minimap ||= paintHollowMap(open, vault));
     },
     lights,
     nest: { x: V.nest.x, z: V.nest.z },
-    spawn: { x: V.spawn.x, z: V.spawn.z },
-    exitZ: gateZ,
-    gateX,
-    outside: { x: V.outer.landing.x, y: 0, z: V.outer.landing.z },
-    outerGate: V.outer.gate,
-    /** Where a hunter is when they come back out, for the area banner. */
-    area: 'The Oasis',
-    areaBanner: ['The Monster Gate', 'The Oasis'],
-    hint: `The Ironhide Hollow — the lair of Varkarn the Unbreakable. For hunters of level ${V.level} and up. Walk into the gate to enter.`,
-    enterNote: 'Tusk Beetles nest along the burrow. Varkarn the Unbreakable stands in the vault at its end, and its plates regrow if you let it rest.',
     /** What stands where: the Tusk Beetles along the burrow, then Varkarn in the vault. */
     posts: [
       ...V.guards.map(([x, z]) => ({ type: 'tuskbeetle', x, z, delay: 30 })),
@@ -330,9 +315,6 @@ export function buildVarkarnDen(world) {
       build();
     },
     heightAt: sample,
-    contains(x, z) {
-      return x >= OX && z >= OZ && x < OX + W && z < OZ + D;
-    },
     walkable(x, z) {
       const lx = Math.floor(x - OX);
       const lz = Math.floor(z - OZ);

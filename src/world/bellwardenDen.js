@@ -6,6 +6,7 @@ import { placeRuneGate } from './runeGate.js';
 import { archLine, stepAside } from './denSight.js';
 import { noise, vnoise, segDist } from '../data/denPlans.js';
 import { BELLWARDEN_DEN as V } from '../data/bellwardenDen.js';
+import { DEN_CARDS } from './denCards.js';
 import { BELL } from '../data/bellwarden.js';
 import {
   DEN_LAND, NOISE_GLSL, archAcross, haloField, lampField, lightShafts, lin, mistSheet, moodBlend, moteField, paintMap, paintStone, propYard,
@@ -122,7 +123,7 @@ const CHANDELIER = { x: 30.6, z: 14.8, yaw: 0.5, scale: 1.05 };
  * boards between black pools where the wrecks have drifted, winds north under keels and whalebone past Shellscuttlers, to
  * the door of a church that drowned long ago. Bellwarden waits in the nave, in the light of the great east window.
  */
-export function buildBellwardenDen(world) {
+export function buildBellwardenDen(world, group = new THREE.Group()) {
   const { open, church, wet } = planBellwardenDen();
   const cave = Uint8Array.from(open);
   /** 0 none, 1 a cove of the tunnel, 2 a bay of the church. */
@@ -166,7 +167,6 @@ export function buildBellwardenDen(world) {
       H[i] = LOW + SHELF * Math.round(up);
     }
   }
-  const group = new THREE.Group();
   group.name = 'bellwarden-den';
   group.visible = false;
   const sample = (x, z) => {
@@ -463,28 +463,13 @@ export function buildBellwardenDen(world) {
 
   let minimap = null;
   return {
-    kind: 'bellwarden',
-    name: V.name,
-    banner: V.banner,
+    ...DEN_CARDS.bellwarden,
     group,
-    origin: { x: OX, z: OZ },
-    w: W,
-    d: D,
     get minimap() {
       return (minimap ||= paintBelfryMap(open, church, wet));
     },
     lights,
     nest: { x: V.nest.x, z: V.nest.z },
-    spawn: { x: V.spawn.x, z: V.spawn.z },
-    exitZ: gateZ,
-    gateX,
-    outside: { x: V.outer.landing.x, y: 0, z: V.outer.landing.z },
-    outerGate: V.outer.gate,
-    /** Where a hunter is when they come back out, for the area banner. */
-    area: 'Greywatch Strand',
-    areaBanner: ['The Monster Gate', 'Greywatch Strand'],
-    hint: `The Sunken Belfry — the lair of Bellwarden, the Drowned Belfry. For hunters of level ${V.level} and up. Walk into the gate to enter.`,
-    enterNote: 'Shellscuttlers scuttle in the tide pools along the tunnel. Bellwarden waits in the drowned church at its end. When the bell rings, get clear.',
     /** What stands where: the Shellscuttlers along the tunnel, then Bellwarden in the nave. */
     posts: [
       ...V.guards.map(([x, z]) => ({ type: 'shellscuttler', x, z, delay: 30 })),
@@ -498,9 +483,6 @@ export function buildBellwardenDen(world) {
       build();
     },
     heightAt: sample,
-    contains(x, z) {
-      return x >= OX && z >= OZ && x < OX + W && z < OZ + D;
-    },
     walkable(x, z) {
       const lx = Math.floor(x - OX);
       const lz = Math.floor(z - OZ);

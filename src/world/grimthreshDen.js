@@ -9,6 +9,7 @@ import { archLine, stepAside } from './denSight.js';
 import { markGateDressing } from './gateClearing.js';
 import { noise, vnoise, segDist } from './volcanoDen.js';
 import { GRIMTHRESH_DEN as V } from '../data/grimthreshDen.js';
+import { DEN_CARDS } from './denCards.js';
 import { LOFT_REACH, SHAFTS, laySheafFloor, sheafDeck, sheafLoftDist } from './sheafFloor.js';
 import { buildGallery, buildLining, buildLoftFrame, buildOutriggers, buildStrings, lampGlow, lamplitMaterial, sheafWallLines, sheafYard } from './sheafWalls.js';
 import {
@@ -90,7 +91,7 @@ export function planGrimthreshDen() {
  * its roof held up on charred posts and pierced by shafts of dusk light where the barn floor burned through.
  * Grimthresh, the Wicker Harvester, stands there before the harvest altar and the pit where the wicker man burned.
  */
-export function buildGrimthreshDen(world) {
+export function buildGrimthreshDen(world, group = new THREE.Group()) {
   const { open, hall, floor } = planGrimthreshDen();
   const H = new Float32Array(W * D);
   /** The ground as it is drawn: H, but for the pit and the posts' feet (see below). */
@@ -165,7 +166,6 @@ export function buildGrimthreshDen(world) {
   for (let i = 0; i < W * D; i++) if (loft[i] && loft[i] < LOFT_REACH) Hdraw[i] = FLOOR - 0.5;
   const data = { H: Hdraw, zone, top, tint, pathMask, slope, forest };
   const land = buildTerrainMeshes(data, world.mats.terrain, { width: W, depth: D, ox: OX, oz: OZ });
-  const group = new THREE.Group();
   group.name = 'grimthresh-den';
   group.add(land);
   group.visible = false;
@@ -679,26 +679,11 @@ export function buildGrimthreshDen(world) {
   const minimap = paintSheafMap(open, hall, floor);
 
   return {
-    kind: 'grimthresh',
-    name: V.name,
-    banner: V.banner,
+    ...DEN_CARDS.grimthresh,
     group,
-    origin: { x: OX, z: OZ },
-    w: W,
-    d: D,
     minimap,
     lights,
     nest: { x: V.nest.x, z: V.nest.z },
-    spawn: { x: V.spawn.x, z: V.spawn.z },
-    exitZ: gateZ,
-    gateX,
-    outside: { x: V.outer.landing.x, y: 0, z: V.outer.landing.z },
-    outerGate: V.outer.gate,
-    /** Where a hunter is when they come back out, for the area banner. */
-    area: 'Hollin Fields',
-    areaBanner: ['Falenstine Marches', 'Hollin Fields'],
-    hint: `The Last Sheaf — the lair of Grimthresh, the Wicker Harvester, under the burned tithe barn. For hunters of level ${V.level} and up. Walk into the gate to enter.`,
-    enterNote: 'Strawlings stand on the threshing floors. Grimthresh, the Wicker Harvester, waits in the harvest hall. Mind his scythe: it reaps all the way round.',
     /** What stands where: the Strawlings down the way, then Grimthresh in the harvest hall. */
     posts: [
       ...V.guards.map(([x, z]) => ({ type: 'strawling', x, z, delay: 30 })),
@@ -709,9 +694,6 @@ export function buildGrimthreshDen(world) {
     respawn: 0,
     hinted: false,
     heightAt: sample,
-    contains(x, z) {
-      return x >= OX && z >= OZ && x < OX + W && z < OZ + D;
-    },
     walkable(x, z) {
       const lx = Math.floor(x - OX);
       const lz = Math.floor(z - OZ);

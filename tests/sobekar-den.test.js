@@ -248,7 +248,7 @@ test('the gate stands by the Tyrant Rex in the Southmead jungle and the jump is 
   assert.notEqual(zoneAt(g.x, g.z), 'cave');
   assert.match(src('../src/world/sobekarDen.js'), /placeRuneGate\(world, \{ name: 'basin-gate', x: g\.x, z: g\.z, yaw: g\.yaw \}\)/);
   const w = src('../src/world/world.js');
-  assert.match(w, /this\.sobekarDen = buildSobekarDen\(this\);/);
+  assert.match(w, /this\.sobekarDen = onEntry\(this, DEN_CARDS\.sobekar, buildSobekarDen\);/);
   assert.match(w, /this\.placeBasinGate\(\);/);
   assert.match(src('../src/ui/hud.js'), /cave\.kind === 'sobekar'/);
 });

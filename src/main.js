@@ -5396,6 +5396,7 @@ class Game {
     w.group.visible = realm === 'over';
     w.hideDens();
     if (realm === 'cave') w.showDen(w.denAt(Number(pose?.x), Number(pose?.z)) || w.den);
+    if (realm === 'rift') w.rift?.prepare?.();
     if (w.rift) w.rift.group.visible = realm === 'rift';
     if (pose) {
       this.player.pos.set(Number(pose.x) || 72, Number(pose.y) || 3, Number(pose.z) || 72.5);

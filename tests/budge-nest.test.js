@@ -69,7 +69,8 @@ test('the nest is a ring of branches open toward the path, with the Giant in the
   assert.equal(onNestRing(R.x, R.z + R.r), false, 'the opening faces the path');
   assert.ok(Math.hypot(R.x - V.summit.x, R.z - V.summit.z) + R.r < V.summit.r + 2, 'on the summit');
   const nest = src('../src/world/budgeNest.js');
-  for (const marker of ['cloud sea', 'the nest', 'Eggs at the back of the nest', 'Whole trees laid along the top of the wall', 'outdoor: true']) assert.ok(nest.includes(marker), marker);
+  assert.match(src('../src/world/denCards.js'), /budge: lair\('budge', BUDGE_NEST, \{[^}]*outdoor: true/);
+  for (const marker of ['cloud sea', 'the nest', 'Eggs at the back of the nest', 'Whole trees laid along the top of the wall']) assert.ok(nest.includes(marker), marker);
 });
 
 test('Green Budge Dragons guard the path on open ground, below the summit', () => {

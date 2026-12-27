@@ -7,6 +7,7 @@ import { archLine, nearSight, stepAside } from './denSight.js';
 import { markGateDressing } from './gateClearing.js';
 import { noise, vnoise, segDist } from '../data/denPlans.js';
 import { QUAGMAW_DEN as V } from '../data/quagmawDen.js';
+import { DEN_CARDS } from './denCards.js';
 import { QUAG } from '../data/quagmaw.js';
 import { buildFenLand } from './fenLand.js';
 import {
@@ -97,7 +98,7 @@ export function planQuagmawDen() {
  * between reed beds, drowned lantern posts and the roots of bog oaks, past flooded hollows where Boglings lie in the
  * reeds, into a vast flooded cavern round the mire where Quagmaw, the Mire Hydra, lies.
  */
-export function buildQuagmawDen(world) {
+export function buildQuagmawDen(world, group = new THREE.Group()) {
   const { open, hall, pool, mire, walk, dry } = planQuagmawDen();
   const H = new Float32Array(W * D);
   /** The cells the four great roots stand in, with the height the game takes them to be (H holds what is drawn). */
@@ -173,7 +174,6 @@ export function buildQuagmawDen(world) {
       H[i] = h;
     }
   }
-  const group = new THREE.Group();
   group.name = 'quagmaw-den';
   group.visible = false;
 
@@ -658,26 +658,11 @@ export function buildQuagmawDen(world) {
   const minimap = paintFenMap(open, hall, walk, mire);
 
   return {
-    kind: 'quagmaw',
-    name: V.name,
-    banner: V.banner,
+    ...DEN_CARDS.quagmaw,
     group,
-    origin: { x: OX, z: OZ },
-    w: W,
-    d: D,
     minimap,
     lights,
     nest: { x: V.nest.x, z: V.nest.z },
-    spawn: { x: V.spawn.x, z: V.spawn.z },
-    exitZ: gateZ,
-    gateX,
-    outside: { x: V.outer.landing.x, y: 0, z: V.outer.landing.z },
-    outerGate: V.outer.gate,
-    /** Where a hunter is when they come back out, for the area banner. */
-    area: 'Saltmarch Hollow',
-    areaBanner: ['Falenstine Marches', 'Saltmarch Hollow'],
-    hint: `The Drowned Fen — the lair of Quagmaw, the Mire Hydra. For hunters of level ${V.level} and up. Walk into the gate to enter.`,
-    enterNote: 'Boglings lie in the reeds along the boardwalk. Quagmaw, the Mire Hydra, waits in the mire. Watch all three heads, and stay out of her spit.',
     /** What stands where: the Boglings along the fen, then Quagmaw in the mire. */
     posts: [
       ...V.guards.map(([x, z]) => ({ type: 'bogling', x, z, delay: 30 })),
@@ -694,9 +679,6 @@ export function buildQuagmawDen(world) {
       const lz = Math.floor(z - OZ);
       if (lx < 0 || lz < 0 || lx >= W || lz >= D) return WALL;
       return coverH.get(lz * W + lx) ?? H[lz * W + lx];
-    },
-    contains(x, z) {
-      return x >= OX && z >= OZ && x < OX + W && z < OZ + D;
     },
     walkable(x, z) {
       const lx = Math.floor(x - OX);

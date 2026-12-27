@@ -10,6 +10,7 @@ import { makeCutaway } from './cutaway.js';
 import { worldSeconds } from './worldClock.js';
 import { coveWardDepth, coveWardSide, coveWardStep } from '../data/pirateCove.js';
 import { DAWN_THRONE, HELL_THRONE } from '../data/throneHalls.js';
+import { DEN_CARDS } from './denCards.js';
 
 /**
  * The two throne instances (src/data/throneHalls.js): the inside of Dawnspire, where the Holy Juggernaut sits, and the
@@ -23,26 +24,20 @@ const LOOK = {
     lamp: 0x7fc4ff, warm: 0xffe2a0, ward: 0xffd76a, wardOpen: 0xeaf4ff,
     stone: 0xd9d5cc,
     mood: { fog: 0x2a3654, bg: 0x141a2a, near: 30, far: 104, sky: 0xf4f6ff, ground: 0xb09c70, hemi: 1.5, sun: 0xffe9c0, sunI: 1.25 },
-    area: 'Dawnspire',
-    hint: (V) => `${V.name}: the seat of the Holy Juggernaut, lord of the Holy Knights. For hunters of level ${V.level} and up. Walk into the gate to enter.`,
-    enter: 'Three halls of the White Castle lie ahead. A ward of light shuts the way out of each until every Holy Knight in that hall is down. The Holy Juggernaut waits before his throne beyond them.',
     fell: 'The ward of light goes out', back2: 'its knights stand again, and the ward is back.', held: 'The ward of light holds.',
   },
   hellthrone: {
     lamp: 0xff6a1a, warm: 0xffa040, ward: 0xff3a1a, wardOpen: 0xb887ff,
     stone: 0x34343d,
     mood: { fog: 0x1c0b0c, bg: 0x0c0507, near: 26, far: 92, sky: 0xd8c0d0, ground: 0xa04a28, hemi: 1.6, sun: 0xffb48a, sunI: 1.15 },
-    area: 'Hellspire',
-    hint: (V) => `${V.name}: the seat of the Shadow King, lord of the Demon Knights. For hunters of level ${V.level} and up. Walk into the gate to enter.`,
-    enter: 'Three halls of the Black Fortress lie ahead. A ward of fire shuts the way out of each until every Demon Knight in that hall is down. The Shadow King waits before his throne beyond them.',
     fell: 'The ward of fire burns out', back2: 'its knights stand again, and the ward is back.', held: 'The ward of fire holds.',
   },
 };
 
-export const buildDawnThrone = (world) => buildThroneHall(world, DAWN_THRONE);
-export const buildHellThrone = (world) => buildThroneHall(world, HELL_THRONE);
+export const buildDawnThrone = (world, group) => buildThroneHall(world, DAWN_THRONE, group);
+export const buildHellThrone = (world, group) => buildThroneHall(world, HELL_THRONE, group);
 
-function buildThroneHall(world, V) {
+function buildThroneHall(world, V, group = new THREE.Group()) {
   const L = LOOK[V.kind];
   const holy = V.kind === 'dawnthrone';
   const { w: W, d: D, ox: OX, oz: OZ, floor: FLOOR } = V;
@@ -50,7 +45,6 @@ function buildThroneHall(world, V) {
   const throne = V.halls.find((h) => h.crew === 0);
   /** The walls of the throne hall stand higher than the rest. */
   const tallAt = (z) => (z < throne.z + 31 ? 12 : 9);
-  const group = new THREE.Group();
   group.name = V.kind;
   group.visible = false;
   const lights = [];
@@ -418,28 +412,13 @@ function buildThroneHall(world, V) {
 
   let map = null;
   return {
-    kind: V.kind,
-    name: V.name,
-    banner: V.banner,
+    ...DEN_CARDS[V.kind],
     group,
-    origin: { x: OX, z: OZ },
-    w: W,
-    d: D,
     get minimap() {
       return (map ||= paintMap(V, holy, open, hall, room));
     },
     lights,
     nest: { x: V.nest.x, z: V.nest.z },
-    spawn: { x: V.spawn.x, z: V.spawn.z },
-    exitZ: V.gate.z,
-    gateX: V.gate.x,
-    outside: { x: V.outer.landing.x, y: 0, z: V.outer.landing.z },
-    outerGate: V.outer.gate,
-    /** Where a hunter is when they come back out, for the area banner. */
-    area: L.area,
-    areaBanner: ['The Monster Gate', L.area],
-    hint: L.hint(V),
-    enterNote: L.enter,
     /** What stands where: the companies along the way, then their lord before his throne. */
     posts: [
       ...V.guards.map(([type, x, z]) => ({ type, x, z, delay: V.crewRespawn })),

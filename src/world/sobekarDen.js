@@ -11,6 +11,7 @@ import { buildAmber, buildBonePile, buildCycad, buildGreatRib, buildHornSkull, b
 import { buildSculptedRock } from './rockSculpt.js';
 import { noise, vnoise, segDist } from './volcanoDen.js';
 import { SOBEKAR_DEN as V } from '../data/sobekarDen.js';
+import { DEN_CARDS } from './denCards.js';
 
 const W = V.w;
 const D = V.d;
@@ -188,7 +189,7 @@ function fallRibbon(run) {
  * The Primeval Basin. A map of its own, far from the overworld: a fern-choked gorge winds north under fossil ribs,
  * past raptor nests, to a flooded basin under the open sky where a waterfall comes down the far wall.
  */
-export function buildSobekarDen(world) {
+export function buildSobekarDen(world, group = new THREE.Group()) {
   const { open, hall, floor, wet } = planSobekarDen();
   const H = new Float32Array(W * D);
   const hx = V.hall.x - OX;
@@ -219,7 +220,6 @@ export function buildSobekarDen(world) {
       H[i] = h;
     }
   }
-  const group = new THREE.Group();
   group.name = 'sobekar-den';
   group.visible = false;
 
@@ -623,26 +623,11 @@ export function buildSobekarDen(world) {
   let rage = 0;
 
   return {
-    kind: 'sobekar',
-    name: V.name,
-    banner: V.banner,
+    ...DEN_CARDS.sobekar,
     group,
-    origin: { x: OX, z: OZ },
-    w: W,
-    d: D,
     minimap,
     lights,
     nest: { x: V.nest.x, z: V.nest.z },
-    spawn: { x: V.spawn.x, z: V.spawn.z },
-    exitZ: gateZ,
-    gateX,
-    outside: { x: V.outer.landing.x, y: 0, z: V.outer.landing.z },
-    outerGate: V.outer.gate,
-    /** Where a hunter is when they come back out, for the area banner. */
-    area: 'Southmead',
-    areaBanner: ['Noreldin', 'Southmead Jungle'],
-    hint: `The Primeval Basin — the lair of Sobekar, the River King, at the bottom of a sinkhole in the jungle. For hunters of level ${V.level} and up. Walk into the gate to enter.`,
-    enterNote: 'Sickleclaw Raptors guard their nests along the gorge. Sobekar, the River King, lies in the flooded basin. Mind his tail: it sweeps all the way round.',
     /** What stands where: the raptors down the gorge, then Sobekar in the basin. */
     posts: [
       ...V.guards.map(([x, z]) => ({ type: 'sickleraptor', x, z, delay: 30 })),
@@ -653,9 +638,6 @@ export function buildSobekarDen(world) {
     respawn: 0,
     hinted: false,
     heightAt: sample,
-    contains(x, z) {
-      return x >= OX && z >= OZ && x < OX + W && z < OZ + D;
-    },
     walkable(x, z) {
       const lx = Math.floor(x - OX);
       const lz = Math.floor(z - OZ);

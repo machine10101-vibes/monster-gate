@@ -6,6 +6,7 @@ import { placeRuneGate } from './runeGate.js';
 import { archLine, stepAside } from './denSight.js';
 import { noise, vnoise, segDist } from '../data/denPlans.js';
 import { MORROW_DEN as V } from '../data/morrowgauntDen.js';
+import { DEN_CARDS } from './denCards.js';
 import { MORROW as C } from '../data/morrowgaunt.js';
 import {
   DEN_LAND, archAcross, fireField, haloField, lampField, lightShafts, lin, mistSheet, moodBlend, moteField, paintMap, paintStone, propYard,
@@ -100,7 +101,7 @@ const LAIRS = [[39.4, 151.4], [26.4, 130.4], [29.6, 134.6], [54.4, 105.6], [50.8
  * and the dead kings laid up in cells on both sides of it, where Gloamhounds lie up; and at its end a round burial
  * chamber with a broken ring of stones, open to the moon, where Morrowgaunt waits before the throne of its own antlers.
  */
-export function buildMorrowDen(world) {
+export function buildMorrowDen(world, group = new THREE.Group()) {
   const { open, vault } = planMorrowDen();
   const cave = Uint8Array.from(open);
   for (let z = 4; z < D - 3; z++) for (let x = 3; x < W - 3; x++) {
@@ -121,7 +122,6 @@ export function buildMorrowDen(world) {
     else if (cave[i]) H[i] = FLOOR + (vault[i - 1] || vault[i + 1] || vault[i - W] || vault[i + W] ? 0 : 0.34 + (offWall[i] > 2 ? 0.2 : 0)) + n * 0.03;
     else H[i] = LOW + SHELF * shelvesAt(inside, x, z, { seed: 96, climb: vaulted ? 1.7 : 1.15 });
   }
-  const group = new THREE.Group();
   group.name = 'morrowgaunt-den';
   group.visible = false;
   const sample = (x, z) => {
@@ -311,28 +311,13 @@ export function buildMorrowDen(world) {
 
   let minimap = null;
   return {
-    kind: 'morrowgaunt',
-    name: V.name,
-    banner: V.banner,
+    ...DEN_CARDS.morrowgaunt,
     group,
-    origin: { x: OX, z: OZ },
-    w: W,
-    d: D,
     get minimap() {
       return (minimap ||= paintBarrowMap(open, vault));
     },
     lights,
     nest: { x: V.nest.x, z: V.nest.z },
-    spawn: { x: V.spawn.x, z: V.spawn.z },
-    exitZ: gateZ,
-    gateX,
-    outside: { x: V.outer.landing.x, y: 0, z: V.outer.landing.z },
-    outerGate: V.outer.gate,
-    /** Where a hunter is when they come back out, for the area banner. */
-    area: 'Wyndmere Moor',
-    areaBanner: ['The Monster Gate', 'Wyndmere Moor'],
-    hint: `The Antlered Barrow — the lair of Morrowgaunt, the Barrow Stag. For hunters of level ${V.level} and up. Walk into the gate to enter.`,
-    enterNote: 'Gloamhounds lie up along the passage grave. Morrowgaunt, the Barrow Stag, waits in the burial chamber at its end. Watch the ground and the lanterns in its antlers.',
     /** What stands where: the Gloamhounds along the passage, then Morrowgaunt in the chamber. */
     posts: [
       ...V.guards.map(([x, z]) => ({ type: 'gloamhound', x, z, delay: 30 })),
@@ -346,9 +331,6 @@ export function buildMorrowDen(world) {
       build();
     },
     heightAt: sample,
-    contains(x, z) {
-      return x >= OX && z >= OZ && x < OX + W && z < OZ + D;
-    },
     walkable(x, z) {
       const lx = Math.floor(x - OX);
       const lz = Math.floor(z - OZ);

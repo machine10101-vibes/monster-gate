@@ -5,6 +5,7 @@ import { archLine, stepAside } from './denSight.js';
 import { meadowField } from './groundCover.js';
 import { noise, segDist, vnoise } from '../data/denPlans.js';
 import { BUDGE_NEST as V, budgeNestFloor } from '../data/budgeNest.js';
+import { DEN_CARDS } from './denCards.js';
 import { haloField, lin, moteField, pourSheet, poolSheet, propYard, reachOf, smokeField, spacing, wayDist } from './denCraft.js';
 import { buildNestLand } from './nestLand.js';
 import { cloudSea, daylight, flagLines, wheelingDragons } from './nestAir.js';
@@ -93,7 +94,7 @@ export function onNestRing(x, z) {
  * the one that built it, lies the nest: whole trees woven in a ring, where the Giant Budge Dragon sits with its eggs.
  * Outdoors, under the open sky: everything here takes the light of World 1's own hour.
  */
-export function buildBudgeNest(world) {
+export function buildBudgeNest(world, group = new THREE.Group()) {
   const { open, summit } = planBudgeNest();
   const cellOpen = (lx, lz) => lx >= 0 && lz >= 0 && lx < W && lz < D && open[lz * W + lx] === 1;
   // How far each cell lies from open ground, past the edges of the map too.
@@ -103,7 +104,6 @@ export function buildBudgeNest(world) {
   const depthAt = (x, z) => depth[(z + NORTH) * LW + x + SIDE] ?? 40;
   const H = new Float32Array(W * D);
   for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) H[z * W + x] = open[z * W + x] ? budgeNestFloor(OX, OZ + z) + noise(x, z, 6) * 0.06 : cliffHeight(cellOpen, x, z, depthAt(x, z));
-  const group = new THREE.Group();
   group.name = 'budge-nest';
   group.visible = false;
 
@@ -330,30 +330,13 @@ export function buildBudgeNest(world) {
 
   let minimap = null;
   return {
-    kind: 'budge',
-    name: V.name,
-    banner: V.banner,
-    /** Under the open sky: the daylight stays on. */
-    outdoor: true,
+    ...DEN_CARDS.budge,
     group,
-    origin: { x: OX, z: OZ },
-    w: W,
-    d: D,
     get minimap() {
       return (minimap ||= paintNestMap(open, Uint8Array.from({ length: W * D }, (_, i) => depthAt(i % W, Math.floor(i / W)))));
     },
     lights,
     nest: { x: V.nest.x, z: V.nest.z },
-    spawn: { x: V.spawn.x, z: V.spawn.z },
-    exitZ: gateZ,
-    gateX,
-    outside: { x: V.outer.landing.x, y: 0, z: V.outer.landing.z },
-    outerGate: V.outer.gate,
-    /** Where a hunter is when they come back out, for the area banner. */
-    area: 'Oakhollow',
-    areaBanner: ['The Monster Gate', 'Oakhollow'],
-    hint: `The Budge Nest — the Giant Budge Dragon's lair. For hunters of level ${V.level} and up. Walk into the gate to enter.`,
-    enterNote: 'Green Budge Dragons guard the mountain path. The Giant Budge Dragon waits in its nest on the summit.',
     /** What stands where: the Green Budge Dragons along the path, then the Giant Budge Dragon in its nest. */
     posts: [
       ...V.guards.map(([x, z]) => ({ type: 'budgedragon', x, z, delay: 30 })),
@@ -367,9 +350,6 @@ export function buildBudgeNest(world) {
       build();
     },
     heightAt: sample,
-    contains(x, z) {
-      return x >= OX && z >= OZ && x < OX + W && z < OZ + D;
-    },
     walkable(x, z) {
       const lx = Math.floor(x - OX);
       const lz = Math.floor(z - OZ);

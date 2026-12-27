@@ -8,6 +8,7 @@ import { buildVelthraLand } from './velthraLand.js';
 import { buildRootArch, buildRootColumn, buildRootFringe, buildSapPool, buildThrone, buildVaultRib, buildWallRoot } from './velthraProps.js';
 import { noise, vnoise, segDist } from '../data/denPlans.js';
 import { VELTHRA_DEN as V } from '../data/velthraDen.js';
+import { DEN_CARDS } from './denCards.js';
 import { VEL } from '../data/velthra.js';
 
 const W = V.w;
@@ -70,7 +71,7 @@ export function planVelthraDen() {
  * root bowl. Velthra, the Briar Queen, waits there before her throne of thorns. The land is in velthraLand.js,
  * what stands on it in velthraProps.js.
  */
-export function buildVelthraDen(world) {
+export function buildVelthraDen(world, group = new THREE.Group()) {
   const { open, hall, pool } = planVelthraDen();
   const H = new Float32Array(W * D);
   /** Cells drawn as floor though none can be walked: under the root columns, and in the alcove the throne stands back into. */
@@ -96,7 +97,6 @@ export function buildVelthraDen(world) {
       H[i] = h;
     }
   }
-  const group = new THREE.Group();
   group.name = 'velthra-den';
   group.visible = false;
 
@@ -387,28 +387,13 @@ export function buildVelthraDen(world) {
   let minimap = null;
 
   return {
-    kind: 'velthra',
-    name: V.name,
-    banner: V.banner,
+    ...DEN_CARDS.velthra,
     group,
-    origin: { x: OX, z: OZ },
-    w: W,
-    d: D,
     get minimap() {
       return (minimap ||= paintBriarMap(open, hall, pool));
     },
     lights,
     nest: { x: V.nest.x, z: V.nest.z },
-    spawn: { x: V.spawn.x, z: V.spawn.z },
-    exitZ: gateZ,
-    gateX,
-    outside: { x: V.outer.landing.x, y: 0, z: V.outer.landing.z },
-    outerGate: V.outer.gate,
-    /** Where a hunter is when they come back out, for the area banner. */
-    area: 'Elmstead Wood',
-    areaBanner: ['Falenstine Marches', 'Elmstead Wood'],
-    hint: `The Briarheart Hollow — the lair of Velthra, the Briar Queen. For hunters of level ${V.level} and up. Walk into the gate to enter.`,
-    enterNote: 'Thornlings nest among the roots. Velthra, the Briar Queen, waits in the hollow under the elm. Read the ground: her thorns come up out of it.',
     /** What stands where: the Thornlings along the root tunnel, then Velthra in the great hollow. */
     posts: [
       ...V.guards.map(([x, z]) => ({ type: 'thornling', x, z, delay: 30 })),
@@ -422,9 +407,6 @@ export function buildVelthraDen(world) {
       build();
     },
     heightAt: sample,
-    contains(x, z) {
-      return x >= OX && z >= OZ && x < OX + W && z < OZ + D;
-    },
     walkable(x, z) {
       const lx = Math.floor(x - OX);
       const lz = Math.floor(z - OZ);

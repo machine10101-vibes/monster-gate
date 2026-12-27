@@ -298,14 +298,20 @@ function buildLake(world) {
     addFishSpot(world, { kind: 'rod', site: 'sea', title: 'Deep-sea pole spot', catches: ['tuna', 'stingray', 'tigershark'], reach: 3, run: 1.2, from: 0.8, ...s }, WATER_Y);
 }
 
-function addFishSpot(world, def, y) {
-  const mat = world.fishMats[def.kind] || world.fishMats[def.look] || world.fishMats.rod;
-  if (!mat) return null;
+function ripple(world, mat, def, y, group = world.group) {
   const mesh = new THREE.Mesh(world.fishGeo, mat);
   mesh.position.set(def.x, y + 0.05, def.z);
   if (def.site === 'ice') mesh.scale.setScalar(0.78);
   mesh.renderOrder = 3;
-  (def.site === 'charter' ? world.fishingCharter.group : world.group).add(mesh);
+  group.add(mesh);
+  return mesh;
+}
+
+function addFishSpot(world, def, y) {
+  const mat = world.fishMats[def.kind] || world.fishMats[def.look] || world.fishMats.rod;
+  if (!mat) return null;
+  // The charter's ripples are drawn when a hunter sails out (drawCharterSpots); World 1 knows the spots before that.
+  const mesh = def.site === 'charter' ? null : ripple(world, mat, def, y);
   const n = world.fishSpots.length;
   const offset = def.site === 'river' ? FISH_SPOTS.length : def.site === 'ice' ? FISH_SPOTS.length + RIVER_SPOTS.length : FISH_SPOTS.length + RIVER_SPOTS.length + ICE_HOLES.length;
   const spot = { ...def, id: `${def.site}${n}`, serverId: def.serverId || `fish_${def.site}_${n - offset}`, y, standY: def.standY ?? world.heightAt(def.standX, def.standZ), mesh, jump: null };
@@ -313,7 +319,16 @@ function addFishSpot(world, def, y) {
   return spot;
 }
 
-/** Register the shared charter spots after its isolated den has been constructed. */
+/** The ripples on the charter's water, made with the rest of it. */
+export function drawCharterSpots(world, group) {
+  for (const spot of world.fishSpots || []) {
+    if (spot.site !== 'charter' || spot.mesh) continue;
+    spot.mesh = ripple(world, world.fishMats[spot.kind] || world.fishMats.rod, spot, spot.y, group);
+    spot.mesh.visible = !spot.hidden;
+  }
+}
+
+/** The charter's spots, which World 1 shares out like any other. */
 export function registerCharterSpots(world) {
   if (!world.fishingCharter || !world.fishSpots) return;
   for (const def of CHARTER_FISH_SPOTS) addFishSpot(world, { ...def, look: def.kind, run: 1.2, from: 0.8 }, FISHING_CHARTER.waterY);
@@ -806,6 +821,7 @@ const NODE_LISTS = ['rockNodes', 'treeNodes', 'fishSpots', 'sheepNodes'];
 function setShown(n, on) {
   if (n.root) n.root.visible = on;
   if (n.mesh) n.mesh.visible = on;
+  n.hidden = !on;
 }
 
 /** The collision circles standing on a node's spot, taken out of the world (returned to put back). */

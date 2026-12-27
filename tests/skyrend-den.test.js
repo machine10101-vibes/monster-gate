@@ -227,7 +227,7 @@ test('the gate stands on the open down of Highreach Downs and the jump is accept
   assert.ok(DEN_LANDINGS.some((l) => l.id === 'skyrend-out' && l.x === V.outer.landing.x && l.z === V.outer.landing.z));
   assert.match(src('../src/world/skyrendDen.js'), /placeRuneGate\(world, \{ name: 'aerie-gate', x: g\.x, z: g\.z, yaw: g\.yaw \}\)/);
   const w = src('../src/world/world.js');
-  assert.match(w, /this\.skyrendDen = buildSkyrendDen\(this\);/);
+  assert.match(w, /this\.skyrendDen = onEntry\(this, DEN_CARDS\.skyrend, buildSkyrendDen\);/);
   assert.match(w, /this\.placeAerieGate\(\);/);
   assert.match(src('../src/ui/hud.js'), /cave\.kind === 'skyrend'/);
   // Arches over the path fade as the hunter passes under them, so the follow camera never loses sight of them.

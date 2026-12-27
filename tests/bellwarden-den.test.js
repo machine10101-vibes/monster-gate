@@ -190,7 +190,7 @@ test('the gate stands on Greywatch Strand and the jump is accepted both ways', (
   assert.ok(DEN_LANDINGS.some((l) => l.id === 'belfry-out' && l.x === V.outer.landing.x && l.z === V.outer.landing.z));
   const w = src('../src/world/world.js');
   assert.match(w, /placeRuneGate\(this, \{ name: 'belfry-gate', x: g\.x, z: g\.z, yaw: g\.yaw \}\)/);
-  assert.match(w, /this\.bellwardenDen = buildBellwardenDen\(this\);/);
+  assert.match(w, /this\.bellwardenDen = onEntry\(this, DEN_CARDS\.bellwarden, buildBellwardenDen\);/);
   assert.match(src('../src/ui/hud.js'), /cave\.kind === 'bellwarden'/);
 });
 

@@ -12,6 +12,7 @@ import { buildCoveLand, buildCoveWater } from './coveLand.js';
 import { buildGibbet, buildHammock, buildMessTable, buildPowderKegs, buildWardFrame, wardEyes } from './coveProps.js';
 import { CASTLE_Y, DECK_Y, RAIL_LAMPS, SHIP, Z_CASTLE, Z_STERN, buildBrokenBow, buildFallenMast, buildGoldHeap, buildMizzen, buildRampSheet, buildRampWedge, buildSovereignTide } from './coveShip.js';
 import { PIRATE_COVE as V, planPirateCove, pirateCoveFloorAt, coveGrottoShape, coveCrew, coveGuardId, coveWardDepth, coveWardSide, coveWardStep } from '../data/pirateCove.js';
+import { DEN_CARDS } from './denCards.js';
 
 export { buildBrokenBow, buildFallenMast, buildGoldHeap, buildMizzen, buildSovereignTide };
 
@@ -36,7 +37,7 @@ function nearWreck(lx, lz) {
  * north past three smugglers' camps to a sand beach on a great flooded grotto, where the Sovereign Tide lies
  * wrecked in the shallows. The Pirate King holds her deck.
  */
-export function buildPirateCove(world) {
+export function buildPirateCove(world, group = new THREE.Group()) {
   const { open, grotto, wet, deck, ramp, hull } = planPirateCove();
   const H = new Float32Array(W * D);
   const postAt = (x, z) => {
@@ -64,7 +65,6 @@ export function buildPirateCove(world) {
       H[i] = h;
     }
   }
-  const group = new THREE.Group();
   group.name = 'pirate-cove';
   group.visible = false;
 
@@ -532,26 +532,11 @@ export function buildPirateCove(world) {
   const minimap = paintCoveMap(open, wet, hull, deck, ramp);
 
   return {
-    kind: 'piratecove',
-    name: V.name,
-    banner: V.banner,
+    ...DEN_CARDS.piratecove,
     group,
-    origin: { x: OX, z: OZ },
-    w: W,
-    d: D,
     minimap,
     lights,
     nest: { x: V.nest.x, z: V.nest.z },
-    spawn: { x: V.spawn.x, z: V.spawn.z },
-    exitZ: gateZ,
-    gateX,
-    outside: { x: V.outer.landing.x, y: 0, z: V.outer.landing.z },
-    outerGate: V.outer.gate,
-    /** Where a hunter is when they come back out, for the area banner. */
-    area: 'Shellbeach',
-    areaBanner: ['The Monster Gate', 'Shellbeach'],
-    hint: `Blacktide Cove — the lair of Captain Blacktide, the Pirate King. For hunters of level ${V.level} and up. Walk into the gate to enter.`,
-    enterNote: 'Three caves of the Pirate King\'s crew lie ahead. A ward of black tide shuts the way out of each until every pirate in that cave is down. The King waits on the deck of his wreck beyond them.',
     /** What stands where: the crew along the way, then the Pirate King on his deck. */
     posts: [
       ...V.guards.map(([type, x, z]) => ({ type, x, z, delay: V.crewRespawn })),
@@ -562,9 +547,6 @@ export function buildPirateCove(world) {
     respawn: 0,
     hinted: false,
     heightAt: sample,
-    contains(x, z) {
-      return x >= OX && z >= OZ && x < OX + W && z < OZ + D;
-    },
     walkable(x, z) {
       const i = cell(x, z);
       return i >= 0 && open[i] === 1;

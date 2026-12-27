@@ -186,7 +186,7 @@ test('the gate stands in a clearing on Wyndmere Moor at the end of the Barrow Tr
   assert.ok(DEN_LANDINGS.some((l) => l.id === 'morrowgaunt-out' && l.x === V.outer.landing.x && l.z === V.outer.landing.z));
   assert.match(src('../src/world/morrowgauntDen.js'), /placeRuneGate\(world, \{ name: 'barrow-gate', x: g\.x, z: g\.z, yaw: g\.yaw \}\)/);
   const w = src('../src/world/world.js');
-  assert.match(w, /this\.morrowDen = buildMorrowDen\(this\);/);
+  assert.match(w, /this\.morrowDen = onEntry\(this, DEN_CARDS\.morrowgaunt, buildMorrowDen\);/);
   assert.match(w, /this\.placeBarrowGate\(\);/);
   assert.match(src('../src/ui/hud.js'), /cave\.kind === 'morrowgaunt'/);
 });

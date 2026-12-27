@@ -8,6 +8,7 @@ import { placeRuneGate } from './runeGate.js';
 import { buildTorch } from './models.js';
 import { noise, vnoise, planIceDen } from '../data/denPlans.js';
 import { ICE_DEN as V } from '../data/iceDen.js';
+import { DEN_CARDS } from './denCards.js';
 
 // The floor plan lives in src/data/denPlans.js, so World 1 can read it too.
 export { planIceDen };
@@ -34,7 +35,7 @@ const MOOD_HALL = { ...MOOD, fog: 0x4a7eaa, bg: 0x1e4266, near: 30, far: 108, sk
  * down the far wall; and the Ravenous Snow Yeti King on a throne of ice. The land is in iceLand.js,
  * what stands on it in iceProps.js.
  */
-export function buildIceDen(world) {
+export function buildIceDen(world, group = new THREE.Group()) {
   const { open, lake, deep, dais } = planIceDen();
   const H = new Float32Array(W * D);
   const hx = V.hall.x - OX;
@@ -70,7 +71,6 @@ export function buildIceDen(world) {
       H[i] = h;
     }
   }
-  const group = new THREE.Group();
   group.name = 'ice-den';
   group.visible = false;
 
@@ -509,28 +509,13 @@ export function buildIceDen(world) {
   let minimap = null;
 
   return {
-    kind: 'ice',
-    name: V.name,
-    banner: V.banner,
+    ...DEN_CARDS.ice,
     group,
-    origin: { x: OX, z: OZ },
-    w: W,
-    d: D,
     get minimap() {
       return (minimap ||= paintIceMap(open, lake, deep));
     },
     lights,
     nest: { x: V.nest.x, z: V.nest.z },
-    spawn: { x: V.spawn.x, z: V.spawn.z },
-    exitZ: gateZ,
-    gateX,
-    outside: { x: V.outer.landing.x, y: 0, z: V.outer.landing.z },
-    outerGate: V.outer.gate,
-    /** Where a hunter is when they come back out, for the area banner. */
-    area: 'Rimefang Mesa',
-    areaBanner: ['Home of the Yetis', 'Rimefang Mesa'],
-    hint: 'The Frozen Throne — walk into the gate',
-    enterNote: 'Giant Snow Wolves guard the ice cave. The Yeti King waits on his frozen throne.',
     /** What stands where: the Giant Snow Wolves along the cave, then the Yeti King before his throne. */
     posts: [
       ...V.wolves.map(([x, z]) => ({ type: 'giantsnowwolf', x, z, delay: 45 })),
@@ -544,9 +529,6 @@ export function buildIceDen(world) {
       build();
     },
     heightAt: sample,
-    contains(x, z) {
-      return x >= OX && z >= OZ && x < OX + W && z < OZ + D;
-    },
     walkable(x, z) {
       const lx = Math.floor(x - OX);
       const lz = Math.floor(z - OZ);
