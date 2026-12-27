@@ -65,9 +65,10 @@ Each commit's exact files were built, smoke-tested and tested apart from the wor
 | `5399d935` (with the latest `main` merged in) | passed | passed | whole suite: 4,362 passed, 0 failed |
 | `6c080bab` (camp and flowers) | passed | passed | whole suite: 4,362 passed, 0 failed |
 | `64176020` (drifts) | passed | passed | whole suite: 4,364 passed, 0 failed |
+| `366fb072` (with #963 and #964 merged in) | passed | passed | whole suite: 4,462 passed, 0 failed |
 
 - Looked at in the running game: an oak wood, a snowy land, the jungle, a beach, the ash road, the desert, a river wood and Silverleaf.
-- Core loop played in a browser on `6c080bab` and `64176020`: moving, attacking, evading, a quest taken from its giver and moved on by reaching
+- Core loop played in a browser on `6c080bab`, `64176020` and `366fb072`: moving, attacking, evading, a quest taken from its giver and moved on by reaching
   its place, and walking into two dens; no page errors.
 - The checklist page holds an after-picture and a note for each of its 1,153 cards. They stay at "doing" until this is live.
 - Persistence is not touched, so its tests were not run.
