@@ -351,6 +351,11 @@ after pictures sent to the owner. They go live once all ten are done.
   1.07 m/s"; "idle: -0.101 m"; and all crabs without a name had the same shell. Root causes: the crusher and the feeding shears came too low, and the helmet's back edge rocked down; the hind legs
   could not reach in a turn; three times a whole number is always the same out of three. Retry, 19:08: claws higher, sooner steps (did nothing for the turn); 19:09: hind legs less far out, the shell
   rocks back less, a shallower crouch, another sum. Outcome: 668/668.
+- 2026-12-26 19:35, 54, found by the "verify" check of pull request #963 (1 of 4361; the other check and my own full run passed). Exact error: "hellmarshal chase: up 0.25, forward 0.97" in
+  `weapon-grips`. Root cause: Malgrath's Fang sank to 0.245 where more than 0.25 is asked, when a breath and a step fell together, in about 1 run of 40; the breath goes by World 1's clock and by a
+  random number each monster is made with, and the test set neither. Retry, 2026-12-27 00:57: the Fang tipped 7 degrees further up. Outcome: 0.35, but his own test failed, "its point is toward
+  them". Retry, 01:01: 3 degrees up and 8 toward the hunter (0.28 at worst over 80 moments); the test sets clock and number, at the moments where the old hold sank. Outcome: the old hold fails
+  every time, the new one passes. All other blades measured at 40 moments: the lowest is the First Mate's, 0.28.
 
 ## Checks
 
@@ -366,6 +371,8 @@ after pictures sent to the owner. They go live once all ten are done.
   `npm run build` passes; photographed in the barrow, no console errors.
 - 60, 2026-12-26 19:12: four groups 211/211 (every monster's model test), 231/231, 63/63, 163/163 (every monster's walk, as `footfall.js` changed); `npm run build` passes; photographed in the
   belfry and the grotto, no console errors.
+- The ten, merged with main (6c9f06b6), 2026-12-26 19:31: the full suite 4361/4361, `npm run build` and `node server/scripts/smoke.mjs` pass. After the change to the Fang, 2026-12-27 01:01:
+  `weapon-grips`, `hell-guards-model`, `throne-gear`, `throne-halls`, `throne-crew` 51/51, `monster-same-view` 63/63, his walk 3/3; the full suite runs in the pull request's checks.
 
 ## Release
 

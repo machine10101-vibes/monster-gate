@@ -28,20 +28,32 @@ function weapons({ parts, root, fighter }) {
   return parts.blades?.length ? parts.blades.map((b) => way(b, 0, -1, 0)) : [way(parts.handR, 0, 0, 1)];
 }
 
-/** Checks the hold as built (the codex and the landing page draw that), standing, and through a full stride. */
+/**
+ * Checks the hold as built (the codex and the landing page draw that), standing, and through a full stride. How far
+ * into a breath they are goes by World 1's clock and by the number each is made with, so the test sets both, and looks at three.
+ */
 function eachHold(type, check) {
   check(weapons(MONSTER_BUILDERS[type]()), `${type} as built`);
-  const m = new Monster(field(), type, 0, 0);
-  m.spawnT = 0;
-  m.yaw = m.prevYaw = 0;
-  for (const [state, speed] of [['idle', 0], ['chase', 2.6]]) {
-    m.state = state;
-    for (let i = 1; i <= 90; i++) {
-      m.t = i / 60;
-      m.z += speed / 60;
-      m.animate(1 / 60, 12);
-      if (i > 30) check(weapons(m.model), `${type} ${state}`);
+  const real = Date.now;
+  try {
+    for (const [start, phase] of [[0, 9.1], [16900, 9.1], [27300, 4.7]]) {
+      let now = 1798286000000 + start;
+      Date.now = () => now;
+      const m = new Monster(field(), type, 0, 0);
+      Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0, phase, orbitDir: 1 });
+      for (const [state, speed] of [['idle', 0], ['chase', 2.6]]) {
+        m.state = state;
+        for (let i = 1; i <= 90; i++) {
+          now += 1000 / 60;
+          m.t = i / 60;
+          m.z += speed / 60;
+          m.animate(1 / 60, 12);
+          if (i > 30) check(weapons(m.model), `${type} ${state}`);
+        }
+      }
     }
+  } finally {
+    Date.now = real;
   }
 }
 

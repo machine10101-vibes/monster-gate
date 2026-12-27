@@ -19,7 +19,7 @@ const { sin, abs, max, min, PI, exp } = Math;
 const U = KNIGHT_U;
 
 const CALM = stance({ lean: -0.02, twist: 0.1, turn: 0.05, crouch: 0.01, rx: 0.4, ry: -0.09, rz: 0.56, re: -1.39, rb: -0.54, ra: 0.43, rr: 0.28, lx: 0.83, ly: 0.28, lz: 0.57, le: -1.75, sp: 0.63, sy: -0.02, sr: -0.08, x0: -0.07, z0: 0.08, x1: 0.08, z1: -0.08, hx: 0.04 });
-const UP = stance({ lean: 0.18, twist: 0.3, turn: 0.18, crouch: 0.1, rx: -0.16, ry: -0.56, rz: 0.48, re: -1.63, rb: -0.58, ra: 0.26, lx: 0.34, ly: -0.19, lz: 1.43, le: -2.1, sp: -2.41, sy: -0.26, sr: 0.35, x0: -0.08, z0: 0.24, x1: 0.1, z1: -0.22, hx: 0.16, rr: 0.18 }, CALM);
+const UP = stance({ lean: 0.18, twist: 0.3, turn: 0.18, crouch: 0.1, rx: -0.16, ry: -0.56, rz: 0.48, re: -1.63, rb: -0.58, ra: 0.26, lx: 0.34, ly: -0.19, lz: 1.43, le: -2.1, sp: -2.46, sy: -0.4, sr: 0.35, x0: -0.08, z0: 0.24, x1: 0.1, z1: -0.22, hx: 0.16, rr: 0.18 }, CALM);
 /** His horns down before him, and both his blades back out of the way of them. */
 const RAM = stance({ lean: 0.62, tip: 0.14, twist: 0.1, turn: 0.06, crouch: 0.22, rx: 0.8, ry: 0.79, rz: -0.01, re: -1.03, rb: 2.87, ra: 0.5, lx: 0.9, ly: -1, lz: 0, le: -0.97, z0: 0.34, z1: -0.4, hx: 0.6, sp: 0.37, sy: -0.9, sr: -1.07 }, UP);
 const CHARGE = stance({ lean: 0.74, crouch: 0.18, rx: 0.8, ry: 0.82, rz: -0.01, re: -1.07, rb: 2.94, ra: 0.56, lx: 0.87, ly: -0.13, lz: 0.42, le: -0.67, sp: 0.94, sy: -0.46, sr: -0.78 }, RAM);
