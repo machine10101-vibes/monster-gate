@@ -61,13 +61,14 @@ const AIRBORNE = /leap|jump|pounce|^air|ascend|descend|fly|dive|vault|lunge/i;
  * down for a foot that is out of reach: 1, or less for one so low that it would be on the ground. `round` is how far
  * it may turn, in radians, while a foot stands: less for one so long that its hind feet swing wide, or with long feet.
  * `aside` is for one that goes with its side to where it is going (a crab): its feet are set by the way its body is turned.
+ * `swivel` on a leg is a joint its hip hangs from that turns to face the foot (an insect's), so that the leg bends in the one plane.
  *
  * A pose that has one of the legs in hand itself (a stamp, a buck) says so with `held` on it, 0 to 1.
  */
 export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, stay = [0.64, 0.36], beats = BEATS[legs.length] || inSets(legs.length), roll = 1, ball = 0.7, heels = true, hang = 1, tread = null, air = AIRBORNE, busy = BUSY, gallops = [2, 4], give = 1, round = 1.18, aside = false }) {
   model.root.updateMatrixWorld(true);
   const rootInv = new THREE.Matrix4().copy(model.root.matrixWorld).invert();
-  const all = legs.map(({ hip, knee, foot, toes = null, bend = 1, toe, heel, sole, wide = 0.8 }) => {
+  const all = legs.map(({ hip, knee, foot, toes = null, bend = 1, toe, heel, sole, wide = 0.8, swivel = null }) => {
     const box = new THREE.Box3();
     if (sole == null || toe == null) {
       _inv.copy(foot.matrixWorld).invert();
@@ -83,7 +84,7 @@ export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, sta
     // Turned out to the side first, then forward and back, so that a foot can be put exactly where it is wanted.
     hip.rotation.order = 'ZXY';
     return {
-      hip, knee, foot, bend, wide, chain, upper: hypot(knee.position.x, knee.position.y, knee.position.z), lower: hypot(foot.position.x, foot.position.y, foot.position.z),
+      hip, knee, foot, bend, wide, swivel, chain, upper: hypot(knee.position.x, knee.position.y, knee.position.z), lower: hypot(foot.position.x, foot.position.y, foot.position.z),
       // The bones as they were carved may lean: how far each is from straight down.
       upperLean: atan2(-knee.position.z, -knee.position.y), lowerLean: atan2(-foot.position.z, -foot.position.y),
       rest: at.clone(), sole: sole ?? -box.min.y, toe: toe ?? box.max.z * ball, heel: heel ?? -box.min.z * 0.7,
@@ -399,6 +400,15 @@ export function settleFeet(m, dt) {
   for (const L of legs) {
     const hold = (1 - W.free) * (1 - L.carried);
     if (!(hold > 0.003)) continue;
+    if (L.swivel) {
+      _inv.copy(_m);
+      for (const g of L.chain) if (g !== L.swivel) _inv.multiply(g.matrix);
+      target(L);
+      _v.copy(_w).applyMatrix4(_inv.invert()).sub(L.swivel.position);
+      const by = atan2(_v.x, _v.z) - L.swivel.rotation.y;
+      L.swivel.rotation.y += (by - Math.round(by / TAU) * TAU) * hold;
+      L.swivel.updateMatrix();
+    }
     _inv.copy(_m);
     for (const g of L.chain) _inv.multiply(g.matrix);
     // The way the foot is to lie, in the space of what the leg hangs from.

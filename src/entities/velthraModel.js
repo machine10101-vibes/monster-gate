@@ -5,9 +5,8 @@ import { Rig, makeKind, instantiate } from './beastKit.js';
 import { VEL as C } from '../data/velthra.js';
 
 /**
- * Velthra, the Briar Queen, and the Thornlings that guard her hollow. Both are sculpted with the beast kit: one
- * voxel body cut at its joints. +z is forward, +y is up, x > 0 is the creature's left. Design unit = one voxel of
- * S; the game scales the whole model up (VELTHRA_SCALE, THORNLING_SCALE).
+ * Velthra, the Briar Queen, sculpted with the beast kit: one voxel body cut at its joints. +z is forward, +y is up,
+ * x > 0 is the creature's left. Design unit = one voxel of S; the game scales the whole model up (VELTHRA_SCALE).
  *
  * Velthra is a mantis queen grown out of an ancient elm and its bramble: a long abdomen of lapped bark plates
  * wound with thorn vines and trailing roots, a tall prothorax rising to a narrow, triangular head with great
@@ -16,9 +15,8 @@ import { VEL as C } from '../data/velthra.js';
  * welling with glowing sap, rises from her head. Sap glows in the seams between her plates.
  */
 const S = 0.05;
-/** How much bigger than their models they are drawn. */
+/** How much bigger than her model she is drawn. */
 export const VELTHRA_SCALE = 2;
-export const THORNLING_SCALE = 1.3;
 
 const h = (x, y, z, s = 0) => hash3(Math.floor(x), Math.floor(y), Math.floor(z), s);
 const pick = (arr, r) => arr[Math.min(arr.length - 1, Math.floor(r * arr.length))];
@@ -392,94 +390,4 @@ export function buildVelthra() {
     crownMat,
   };
   return { root, mat, parts, tris: velthraKind.tris };
-}
-
-// --------------------------------------------------------------------------------------------- Thornling
-
-const TLEGS = [
-  { id: 'L1', s: 1, z: 4, dz: 3 },
-  { id: 'R1', s: -1, z: 4, dz: 3 },
-  { id: 'L2', s: 1, z: -1, dz: 0 },
-  { id: 'R2', s: -1, z: -1, dz: 0 },
-  { id: 'L3', s: 1, z: -6, dz: -3 },
-  { id: 'R3', s: -1, z: -6, dz: -3 },
-];
-
-function sculptThornling() {
-  const R = new Rig(-17, -1, -18, 17, 24, 22, 1);
-  R.own('body');
-  // The glowing seed at its heart, showing through the tangle.
-  R.ell([0, 7.5, 0], [3.4, 3, 3.8], (x, y, z, t, u) => (u < 0.55 ? C.sapHi : u < 0.8 ? C.sap : C.sapLo), true);
-  // A tangle of briar canes woven round it.
-  for (let k = 0; k < 16; k++) {
-    const a0 = h(k, 1, 2, 301) * Math.PI * 2;
-    const a1 = a0 + 1.6 + h(k, 2, 3, 302) * 1.6;
-    const e0 = (h(k, 3, 4, 303) - 0.3) * 1.2;
-    const e1 = (h(k, 4, 5, 304) - 0.3) * 1.2;
-    const pts = [];
-    for (let i = 0; i <= 8; i++) {
-      const t = i / 8;
-      const a = a0 + (a1 - a0) * t;
-      const e = e0 + (e1 - e0) * t;
-      pts.push([Math.cos(a) * Math.cos(e) * 6, 7.5 + Math.sin(e) * 4.6, Math.sin(a) * Math.cos(e) * 8]);
-    }
-    chain(R, pts, pts.map(() => 1.3), (x, y, z) => (h(x, y, z, 305 + k) > 0.8 ? C.barkMid : thorn(x, y, z)));
-  }
-  // Leaves caught in the tangle.
-  for (let k = 0; k < 8; k++) {
-    const a = k * 0.8;
-    R.cap([Math.cos(a) * 5.5, 10, Math.sin(a) * 6.5], [Math.cos(a) * 8, 8.5 + (k % 2) * 2, Math.sin(a) * 9], 1.4, 0.4, leaf, [1, 0.45, 1]);
-  }
-  // The thorn back: great hooked thorns along the spine, smaller ones down the flanks.
-  for (const [z, len, lean] of [[-6, 4.5, -2.5], [-2.5, 6.5, -2], [1, 7, -1.5], [4.5, 5, -1]]) {
-    chain(R, [[0, 11, z], [0, 11 + len * 0.6, z + lean * 0.4], [0, 11 + len, z + lean]], [1.8, 1.1, 0.3], spine);
-  }
-  for (const s of [1, -1]) {
-    for (const [z, len] of [[-5, 3.5], [-1, 4.5], [3, 3.8]]) chain(R, [[s * 4.5, 10, z], [s * (5.5 + len * 0.5), 10 + len * 0.6, z - 1], [s * (5.5 + len), 10.5 + len * 0.7, z - 2]], [1.2, 0.8, 0.25], spine);
-    R.cap([s * 5, 6, -6.5], [s * 7.5, 5.5, -10], 1, 0.3, spine);
-  }
-
-  // Head: a knot of bark with amber eyes and a pair of thorn mandibles.
-  R.own('head');
-  R.ell([0, 7.2, 8.6], [3.6, 3, 3.2], (x, y, z) => bark(x, y, z, 0.3, 1.5));
-  for (const s of [1, -1]) {
-    R.ell([s * 2.4, 8.2, 10.4], [1.2, 1.2, 1.1], facet);
-    R.set(s * 2.6, 8.6, 11.2, C.eyeHi, true);
-    chain(R, [[s * 1.8, 6, 10.6], [s * 2.6, 5.4, 13.5], [s * 1, 5.2, 15.5]], [1.1, 0.8, 0.25], spine);
-    R.cap([s * 1.4, 9.6, 9.6], [s * 3, 12.5, 7.5], 0.6, 0.25, spine);
-  }
-
-  // Six twig legs.
-  for (const L of TLEGS) {
-    const { s, z, dz } = L;
-    const knee = [s * 9.5, 9.5, z + dz];
-    R.own(`${L.id}u`);
-    R.cap([s * 4, 6.5, z], knee, 1.3, 1, (x, y, zz, t) => (frac(t * 2.5) < 0.2 ? C.barkMid : thorn(x, y, zz)));
-    R.cap(knee, [knee[0] + s * 0.5, knee[1] + 2.4, knee[2] - 0.6], 0.6, 0.2, spine);
-    R.own(`${L.id}l`);
-    R.cap(knee, [s * 12.5, 0.5, z + dz * 1.6], 1, 0.4, (x, y, zz, t) => (t > 0.8 ? C.thornHi : thorn(x, y, zz)));
-  }
-  return R;
-}
-
-const THORNLING_SPEC = [
-  { id: 'body', parent: null, pivot: [0, 7, 0] },
-  { id: 'head', parent: 'body', pivot: [0, 7, 6] },
-  ...TLEGS.flatMap((L) => [
-    { id: `${L.id}u`, parent: 'body', pivot: [L.s * 4, 6.5, L.z] },
-    { id: `${L.id}l`, parent: `${L.id}u`, pivot: [L.s * 9.5, 9.5, L.z + L.dz] },
-  ]),
-];
-
-let thornKind = null;
-export function buildThornling() {
-  if (!thornKind) thornKind = makeKind(sculptThornling(), THORNLING_SPEC, S, { cullGlow: true });
-  const mat = toonMaterial({ vertexColors: true, emissive: new THREE.Color(0x000000) });
-  const { root, groups: g } = instantiate(thornKind, mat);
-  const parts = {
-    body: g.body,
-    head: g.head,
-    legs: TLEGS.map((L, i) => ({ u: g[`${L.id}u`], l: g[`${L.id}l`], side: L.s, row: i >> 1 })),
-  };
-  return { root, mat, parts, tris: thornKind.tris };
 }

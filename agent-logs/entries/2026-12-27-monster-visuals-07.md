@@ -20,6 +20,19 @@ after pictures sent to the owner. They go live once all ten are done.
 - Tests: `bellwarden-model` (9, new); it is in `monster-steps` and `monster-same-view`; `den-monsters` looks at its new joints.
 - Pull request #761 (open, not mine) details the old models in `bellwardenModel.js`, which no longer exists.
 
+## 62. The Thornling (`src/entities/thornlingForm.js`, `thornling.js`, `briarPaint.js`)
+
+- Body: 36426 triangles (the budget is 38000). A cage of red-thorned canes with a glowing seed burning inside it, the mask of a mantis with amber eyes on a stalk, thorn mandibles, leafy feelers, two
+  serrated scythes for forelegs, a curled fern for a tail and a rose in bloom on its back: crimson, blush or dusk, by its number on World 1, so everyone sees the same one.
+- Movement: it goes on six canes, three and three, its face held still on the hunter. World 1 now shows three attacks where it showed one: the head shoots out and snaps; it rears with both scythes folded, opens them
+  and brings them down; or the rose clenches to a bud, the seed goes white, and it bursts open at the hunter. Struck, the rose snaps shut. Alone it folds up into a rose bush, draws a scythe through its
+  jaws, rocks as a mantis does, or shakes its leaves off.
+- Death: its forelegs go, then the rest, sliding out until it lies flat; the seed gutters out, it withers, and the petals come down round it.
+- Damage, timing and reach are as they were. Its codex entry (`src/data/catalog.js`) tells of the rose and the scythes: World 1 has to be deployed with the ten.
+- `footfall.js`: a leg may hang from a `swivel` that turns to face its foot. Only the Thornling's do.
+- `briarPaint.js` is for Velthra too. The old Thornling is out of `velthraModel.js`.
+- Tests: `thornling-model` (6, new); it is in `monster-steps`, `monster-same-view` and `den-monsters`. `agent-logs/den-looks` can photograph the Briarheart Hollow.
+
 ## Failures and retries
 
 - 2026-12-27 01:11, 61, iteration 1, `shellscuttler-model` after its legs were moved to `crabLegs.js`. Exact error: "cos is not defined" (5 of 6). Root cause: a name still used was
@@ -38,11 +51,24 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-27 01:22, 61, iteration 5, the four test groups. Exact errors: "it lies -0.15 m from the ground"; "it lies at -0.323 m". Root causes: an arm, the anchor and the weed went a little into the floor. Retry: each
   is kept off it. Outcome: once more "it lies 0.12 m from the ground", the arm held up a little too high; put right, 9/9 and 3/3.
 - 2026-12-27 01:27, 61, the last pictures. They showed it shut in its church. Root cause: they were taken while it was left alone. Retry: standing ready to fight. Outcome: taken.
+- 2026-12-27 01:38, 62, iteration 1, first pictures. The seed could not be seen for the canes, the thorns and the rose were pink, and a frond hung in the air. Retry: thinner canes, a bigger seed, darker reds, the fern
+  rolled the other way. Outcome: right.
+- 2026-12-27 01:43, 62, iteration 1, films. Two of its attacks looked the same, and it died standing on its own legs and jaws. Root causes: it had no entry in the table of World 1's attack looks
+  (`serverAnim.js`); its legs were counted among what held it up. Retry: three looks; its body is laid down first and the legs after. Outcome: right, once the legs slid out flat (01:45).
+- 2026-12-27 01:45, 62, iteration 2, film of its habits. As a rose bush it stood on its jaws. Retry: its chin is held off the ground. Outcome: its cage is 0.01 m from the ground.
+- 2026-12-27 01:47, 62, iteration 2, its tests. Exact errors: "thornling stands -0.016 from the ground"; "blow 1 goes -0.20 m into the floor"; "it is 1.51 m high"; "windup: -0.187 m". Root causes: the points of its feet
+  were longer than was written down; reared up, a hind foot is level with its hip, so the least error to the side swung the leg right round, and it lunged further than its hind legs reach; its feelers
+  stood up when it was dead. Retry: the foot's height; a hip that turns to face the foot (`swivel`); it rears higher and lunges less; the feelers wilt. Outcome: nothing more than 0.01 m under the floor.
+- 2026-12-27 01:49 to 01:53, 62, iteration 3, its tests. Exact errors: "a petal is 0.14 m up"; "it goes -0.14 m into the floor"; "it is 1.31 m high". Root causes: the test took the ground to be at 0, and a body
+  never lies lower than the water (0.1 m); falling petals turned with the body they fell from; one feeler still stood. Retry: measured from where it lies; the petals turn by the level of the
+  ground; the feelers droop further. Outcome: 6/6.
 
 ## Checks
 
 - 61, 2026-12-27 01:32: four groups 220/220 (every monster's model test), 231/231, 64/64, 166/166 (every monster's walk); `npm run build` passes; seen beside an orc, in the codex and the portrait,
   enraged, and its den photographed with no console errors. The full suite and the smoke check are due with the ten.
+- 62, 2026-12-27 01:59: four groups 218/218 (every monster's model test), 232/232, 65/65, 169/169 (every monster's walk); `npm run build` passes; no foot slides at 0.8 to 4.2 m/s, straight or turning; seen beside an orc,
+  in the codex and the portrait, and in the Briarheart Hollow with no console errors.
 
 ## Release
 

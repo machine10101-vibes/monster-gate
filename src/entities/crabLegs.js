@@ -4,7 +4,7 @@ import { lerp } from './beastMoves.js';
 
 /**
  * The legs of a crab, six of them on the points of their nails: a hip that turns to face the foot, a leg that bends in the one
- * plane beyond it, and a nail that stands upright whatever the leg over it does. For the Shellscuttler and for Bellwarden.
+ * plane beyond it, and a nail that stands upright whatever the leg over it does. For the Shellscuttler and for Bellwarden, and for the Thornling, which is no crab.
  */
 const { sin, cos, atan2, sqrt } = Math;
 const _v = new THREE.Vector3();
@@ -14,16 +14,18 @@ const ACROSS = new THREE.Vector3(1, 0, 0);
 
 /**
  * Hangs them from `chest`, left before right and front before back. `S.legs`: { hip, out (which way it points, from straight
- * ahead), stand (how far out its nail is), upper, lower }, in units of `u` metres, and `S.chest` where the chest is.
+ * ahead), stand (how far out its nail is), upper, lower }, in units of `u` metres, and `S.chest` where the chest is. Where they
+ * hang from more than one joint, `chest` holds those by name, and each leg names its own: `on`. `nail` is the piece it stands on.
  */
-export const crabLegs = (joint, chest, S) => S.legs.flatMap((l, i) => [1, -1].map((side) => {
+export const crabLegs = (joint, chest, S, nail = 'nail') => S.legs.flatMap((l, i) => [1, -1].map((side) => {
   const s = side > 0 ? 'L' : 'R';
-  const coxa = joint(chest, l.hip.map((v, k) => (v - S.chest[k]) * (k ? 1 : side)));
+  const on = l.on || 'chest';
+  const coxa = joint(chest.isObject3D ? chest : chest[on], l.hip.map((v, k) => (v - S[on][k]) * (k ? 1 : side)));
   coxa.rotation.y = side * l.out;
   const hip = joint(coxa, [0, 0, 0], `thigh${s}${i}`);
   const knee = joint(hip, [0, -l.upper, 0], `shin${s}${i}`);
   const foot = joint(knee, [0, -l.lower, 0]);
-  const toe = joint(foot, [0, 0, 0], 'nail');
+  const toe = joint(foot, [0, 0, 0], nail);
   return { coxa, hip, knee, foot, toe, set: l, side, rest: [side * (l.hip[0] + sin(l.out) * l.stand), l.hip[2] + cos(l.out) * l.stand] };
 }));
 

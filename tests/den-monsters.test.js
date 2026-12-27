@@ -14,9 +14,9 @@ const COST = {
   cyclopsbrute: 72, cyclopshurler: 58, herdmaster: 125, stoneseer: 75, cyclopsking: 175,
   cinderthrall: 65, embercaster: 60, furnacewarden: 105, flamecaller: 88, magmalord: 170,
   tuskbeetle: 82, varkarn: 178,
-  grandiose: 155, morrowgaunt: 130, gloamhound: 48, bellwarden: 165, shellscuttler: 34,
+  grandiose: 155, morrowgaunt: 130, gloamhound: 48, bellwarden: 165, shellscuttler: 34, thornling: 38,
 };
-const BEASTS = ['varkarn', 'tuskbeetle', 'grandiose', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler'];
+const BEASTS = ['varkarn', 'tuskbeetle', 'grandiose', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'thornling'];
 const GIANTS = Object.keys(COST).filter((t) => !BEASTS.includes(t));
 const built = new Map();
 const model = (type) => built.get(type) || built.set(type, MONSTER_BUILDERS[type]()).get(type);
@@ -76,6 +76,12 @@ test('Grandiose, Morrowgaunt, Bellwarden and their packs keep every joint the ga
     assert.equal(s.parts.shellKind, shell);
     assert.ok(tris(s.root) < COST.shellscuttler * 1000, shell);
   }
+});
+
+test('the Thornling keeps every joint the game moves it by', () => {
+  const { parts: p, walk } = model('thornling');
+  for (const o of [p.body, p.chest, p.head, p.jaws, p.feelers, p.rose, p.petals, p.tail, p.curl, walk.legs.flatMap((L) => [L.hip, L.knee])].flat()) assert.ok(o?.isObject3D && meshes(o).length, 'a joint has something on it');
+  assert.deepEqual([walk.legs.length, p.petals.length], [6, 9]);
 });
 
 test("Bellwarden's effects start where the bell, the spire and the claws are", () => {

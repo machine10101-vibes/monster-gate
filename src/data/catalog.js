@@ -789,7 +789,7 @@ export const MONSTERS = [
   },
   {
     id: 'thornling', name: 'Thornling', level: 180, temper: 'Swarming', style: 'Skirmisher', habitat: 'The root tunnel of the Briarheart Hollow, under the Oldroot Forest in western Casindora: take the monster gate at the foot of the great elm there',
-    desc: 'A knee-high crawler of living bramble: a tangle of red-thorned briar canes on six twig legs round a glowing seed. They nest in packs along the root tunnel down to the Briar Queen, and when one sees a hunter the whole pack wakes. Up close they snap with their thorn mandibles; a few lengths off they rear and spit a fan of thorns. They do not leave the hollow.',
+    desc: 'A crawler of living bramble with the face of a mantis: a cage of red-thorned briar canes on six legs, a glowing seed at its heart and a rose in bloom on its back, crimson, blush or dusk. They nest in packs along the root tunnel down to the Briar Queen, folded up so still that they pass for rose bushes, and when one sees a hunter the whole pack wakes. Up close they snap with their thorn mandibles, or rear up and bring both scythes down; a few lengths off the rose clenches shut and bursts open in a fan of thorns. They do not leave the hollow.',
   },
   {
     id: 'velthra', name: 'Velthra, the Briar Queen', level: 380, temper: 'Imperious', style: 'Duelist', habitat: 'The Briarheart Hollow, a vault of living roots under the Oldroot Forest in western Casindora, reached through the monster gate at the foot of the great elm',

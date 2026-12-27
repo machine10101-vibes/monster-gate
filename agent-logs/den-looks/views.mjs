@@ -131,6 +131,13 @@ export default {
     churchHigh: { at: [45, 66], cam: [[45, 38, 80], [45, 3, 36]] },
     top: { cam: [[45, 148, 90.01], [45, 0, 90]], open: true },
   },
+  velthra: {
+    arrive: { turn: 0, hud: true },
+    nest: { at: [52, 156], cam: [[53, 7.2, 147], [60, 2.6, 138]] },
+    nestTwo: { at: [44, 122], cam: [[41, 7, 114], [34, 2.6, 105]] },
+    boss: { at: [45, 66], cam: [[50, 12, 62], [45, 7, 26]] },
+    throne: { at: [45, 58], turn: 0 },
+  },
   titanfold: warded(1),
   emberdeep: warded(-1),
   hellmaw: warded(-1),
