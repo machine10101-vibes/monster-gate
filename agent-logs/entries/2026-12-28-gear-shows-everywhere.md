@@ -51,4 +51,8 @@
 
 ## Release status
 
-- Not released. Pull request open, waiting for the owner's yes. Only the site needs publishing: nothing under `server/`, `src/data` or `supabase/` changed.
+- Released. #1005 was merged as `033b8e49` on 28 December 2026 with all its checks passed.
+- Seven newer commits had reached main after those checks, one of them in `src/main.js`. The 233 test files that read the files changed here were run on the two together before the merge: 1,908 passed, 0 failed. Three of them (armor-fit, staff-casts, weapon-rig) first stopped at the 100 seconds my script allowed, with no verdict. Run again with more time, they passed.
+- "Build and publish GitHub Pages" and "World 1 production verification" passed on main. The site serves build `033b8e4`, and the game page's own files hold the ground armor, the sharp pictures and the Forge layout.
+- World 1 did not need a deploy: nothing under `server/` or `src/data` changed. No edge function changed.
+- Not looked at on the live site with a signed-in hunter, or on a real phone.
