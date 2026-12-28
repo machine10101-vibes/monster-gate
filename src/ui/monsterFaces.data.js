@@ -38,7 +38,7 @@ export const FACES = {
   "drownedpirate": "a756356e",
   "embalmer": "1f78489b",
   "embercaster": "e20b107e",
-  "evaine": "45fbe576",
+  "evaine": "95aae05f",
   "firstmate": "b9e9859f",
   "flamecaller": "6460417a",
   "furnacewarden": "f26ef7e2",

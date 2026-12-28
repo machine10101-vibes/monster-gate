@@ -94,6 +94,7 @@ const WALKERS = [
   ['doctorthorne', 1.1, 3.3, 0.2, ['wander', 'blackflask', 'miasma', 'bonesaw', 'leechlance', 'cruelmedicine'], null],
   // (Nor is Old Patchwork: he sits down, and three of them get up. tests/patchwork-model.test.js.)
   ['patchwork', 1.1, 3.3, 0.2, ['wander', 'hamfist', 'haymaker', 'galvanic', 'tableturn', 'heartquake'], null],
+  // (Lady Evaine takes no steps: tests/evaine-model.test.js.)
   ['blackrockking', 1, 3, 0.15, ['wander', 'hammerfall', 'sweep', 'rush', 'quake']],
   ['holythroneguard', 1, 3.3, 0.1, ['wander']],
   ['holylightbearer', 1, 3.0, 0.1, ['wander']],

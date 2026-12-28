@@ -1,5 +1,5 @@
 import { tongue } from './cinderModel.js';
-import { clawHand, band, both, cape, carveForm, cloth, ell, face, faceShapes, fire, haft, haftPaint, hang, hash3, hoop, horn, lames, lamp, lampAt, lit, man, path, shoulders, spaulder, steel, sword, throws, toneAt, vnoise, HIDE, IRON, sleeve } from './manKit.js';
+import { band, both, cape, carveForm, cloth, ell, face, faceShapes, fire, hang, hoop, horn, lames, lamp, lampAt, man, path, shoulders, spaulder, steel, sword, throws, toneAt, vnoise, HIDE, IRON } from './manKit.js';
 import { hangSkirt, ragged } from './giantBody.js';
 import { rigOf } from './giantRig.js';
 
@@ -11,20 +11,16 @@ import { rigOf } from './giantRig.js';
  */
 
 const GORE = [0x3a0410, 0x6a0616, 0x9c0c20, 0xd8142e, 0xff6a72, 0xffd8da];
-const TIDE = [0x123c5a, 0x1f6488, 0x4aa6d8, 0x8ad4f4, 0xe4f8ff];
 const GOLD = [0x3a2210, 0x64401a, 0x946428, 0xc08c3e, 0xe4b860, 0xf8e0a0];
-const SILVER = [0x2a2c36, 0x484c5a, 0x6e7486, 0x9aa2b4, 0xc6cedc, 0xf0f4fc];
 const PALE = [0x5c4a58, 0x86707e, 0xb09aa4, 0xd4c2c8, 0xeee0e2, 0xfff6f4];
-const DROWNED = [0x1e3a48, 0x345868, 0x507e8c, 0x74a4ae, 0x9ec8ce, 0xcceaec];
 
 /** `K` is how finely each is carved: the larger it stands, the finer, so a voxel is about as big on all of them. */
 const BUILD = {
-  evaine: { W: 8, D: 5.4, belly: 0, arm: 2.7, leg: 3.8, shoulderX: 11, legX: 4.6, neck: 2.3, K: 1.6 },
   sunlessduke: { W: 13.4, D: 8.2, belly: 0, arm: 5.3, leg: 5.7, shoulderX: 18.6, legX: 6.8, neck: 4, K: 1.6 },
 };
 /** Where each one's mouth, or the light of its eyes, is: metres ahead and up, before its scale. */
 export const COURT_FACES = {
-  evaine: { fwd: 0.18, up: 1.53 }, sunlessduke: { fwd: 0.2, up: 1.57 },
+  sunlessduke: { fwd: 0.2, up: 1.57 },
   brannoch: { fwd: 0.2, up: 1.54 }, quillmarrow: { fwd: 0.22, up: 1.48 }, oletha: { fwd: 0.18, up: 1.54 },
 };
 const limb = (q) => !['finger', 'thumb', 'hand', 'claw', 'spur'].includes(q.tag);
@@ -63,68 +59,6 @@ export function harness(ramp, trim, { mark = () => 0, spots = 0, waist = HIDE, k
 }
 
 const steelFlat = (ramp, u, v) => toneAt(ramp, 0.44 + (vnoise(u * 0.34, v * 0.34, 0, 502) - 0.5) * 0.4);
-
-/* ------------------------------------------------------------ Lady Evaine, the Drowned Bride ------------------------------------------------------------ */
-
-const BRIDE = [0x4a626c, 0x6c868e, 0x92aab0, 0xb6cacc, 0xd6e4e4, 0xf4fafa];
-const WEED = [0x122a22, 0x1e4234, 0x2e5e48, 0x46805e];
-function evaine(parts, piece) {
-  const B = man(parts, piece, BUILD.evaine, {
-    skin: DROWNED, nail: DROWNED, hands: [clawHand(2.7, -1, 1.1), undefined],
-    head: (K) => carveForm({
-      K, box: [-12, 12, -16, 23, -13, 11], blend: 0.9, core: DROWNED[0],
-      shapes: [
-        ...faceShapes({ w: 0.82, jaw: 0.82, nose: 0.8, brow: 0.6, ears: 0 }), ell('hair', [0, 10.6, -2.4], [5.8, 6, 6.6]), ...[-1, -0.6, -0.2, 0.2, 0.6, 1].map((u, i) => path('hair', [[u * 5, 11, -1 - (1 - Math.abs(u)) * 5], [u * 6.4, 1, -2 - (1 - Math.abs(u)) * 6], [u * 6.8 + (i % 2), -13 + (i % 3) * 2, (1 - Math.abs(u)) * -7]], 2.1, 0.8)),
-        path('hair', [[-2, 14.6, 2.6], [-4.6, 9, 4.4], [-4.8, -4, 3.6]], 1.2, 0.5), path('weed', [[4.4, 13, 1], [6, 4, 2.6], [5.6, -7, 3.4]], 0.9, 0.5), path('weed', [[-3.6, 14, -3], [-7, 5, -3], [-6.6, -9, -1.6]], 0.9, 0.5),
-        // Her crown was orange-blossom. It is coral now, and small white shells.
-        hoop('crown', [0, 13.4, -0.8], 5.8, 0.8, 'y', { sq: 1.08 }), ...Array.from({ length: 11 }, (_, i) => { const a = (i / 11) * Math.PI * 2; return horn('coral', [Math.sin(a) * 5.9, 13.6, Math.cos(a) * 6.2 - 0.8], [Math.sin(a) * 0.5, 1, Math.cos(a) * 0.4], 4.6 + (i % 3) * 1.6, 0.85); }), ...Array.from({ length: 6 }, (_, i) => { const a = (i / 6) * Math.PI * 2 + 0.26; return ell('shell', [Math.sin(a) * 6.4, 13, Math.cos(a) * 6.7 - 0.8], 1.3, { hard: true }); }),
-      ],
-      paint: (q) => {
-        const { x, y, z, d, tag } = q;
-        if (d > 0) return 0;
-        if (tag === 'hair') return toneAt([0x0e2028, 0x18323c, 0x264a56, 0x386672], 0.36 + q.ny * 0.2 + (Math.sin(Math.atan2(x, z) * 15 + y * 0.3) > 0.4 ? 0.26 : 0));
-        if (tag === 'weed') return toneAt(WEED, 0.5 + q.nz * 0.3);
-        if (tag === 'coral') return toneAt([0xa05a62, 0xc88088, 0xeab0b0, 0xffe0dc], 0.2 + q.shape.along(x, y, z) * 0.8);
-        if (tag === 'shell') return q.ny > 0 ? 0xffffff : BRIDE[3];
-        if (tag === 'crown') return WEED[2];
-        return face(q, DROWNED, { eye: [lamp(TIDE[3]), lamp(0xffffff)], mouth: 0x1e4a5c, rim: 0x16303c, hollow: 0.14, wide: 1.15, tilt: -0.1 });
-      },
-    }),
-    extra: (part) => (part === 'torso' ? both((s) => ell('bust', [s * 3, 16.4, 3.6], [2.8, 2.8, 2.6])) : part === 'foreArm' ? [sleeve(-3, 2.6, -10, 5.4, { lean: 1 })] : []),
-    worn: (part, k, q) => {
-      const { x, y, z, d, tag } = q;
-      if (part === 'torso') {
-        if (tag === 'neck' || y > 21.4 - (q.nz > 0 ? Math.max(0, 5.4 - Math.abs(x)) * 0.8 : 0)) return 0;
-        if (d > 0.7) return -1;
-        if (y > 3 && y < 4.8) return SILVER[4];
-        if (q.nz > 0.2 && Math.abs(Math.abs(x) - (y - 4) * 0.34) < 0.4) return SILVER[4];
-        if (((x * x + y * 7 + z * 3) % 11 + 11) % 11 < 0.8 && y < 17) return 0xffffff;
-        return vnoise(x * 0.4, y * 0.3, z * 0.4, 601) > 0.68 ? toneAt(WEED, 0.6) : cloth(BRIDE, q, 0.04, 8);
-      }
-      if (part === 'upperArm') return y < -1 ? (d > 0.4 ? -1 : Math.abs(((y + x + 60) % 2.4) - 1.2) < 0.24 || Math.abs(((y - x + 60) % 2.4) - 1.2) < 0.24 ? BRIDE[5] : cloth(BRIDE, q, -0.14, 5)) : 0;
-      if (part === 'foreArm') return tag === 'sleeve' ? (d > 0 || (y < -9.6 + Math.sin(Math.atan2(x, z) * 5) * 0.8) ? -1 : y < -8.8 ? BRIDE[5] : cloth(BRIDE, q, 0, 6)) : 0;
-      return d > 0 ? -1 : lit(DROWNED, q);
-    },
-  });
-  // The gown is whole at the waist and lace at the knee; below that it is the lake's.
-  hangSkirt(parts, piece, 'gown', { len: 44, flare: 11, open: 0.05, layers: [
-    { out: 0.9, thick: 0.9, hem: ragged(26, 9, 9, 602), folds: 7, deep: 1.2, paint: (p) => (p.hem < 0.9 ? 0xffffff : p.hem < 2.6 && Math.abs(((p.a * 8 + 40) % 1) - 0.5) < 0.2 ? 0 : toneAt(BRIDE, 0.62 + p.fold * 0.2 - p.t * 0.2)) },
-    { out: -0.6, thick: 1.1, hem: ragged(44, 15, 9, 603), folds: 10, deep: 1.4, paint: (p) => (p.hem < 1.2 ? lamp(TIDE[3]) : p.h > 27 + Math.sin(p.a * 9) * 4 ? (Math.abs(((p.a * 5 + p.h * 0.1 + 40) % 1) - 0.5) < 0.08 ? WEED[2] : toneAt(TIDE.slice(0, 4), 0.2 + p.fold * 0.16 + p.t * 0.16)) : toneAt(BRIDE, 0.4 + p.fold * 0.22 - p.t * 0.12)) },
-  ] });
-  // The veil and the train: one piece, and long.
-  parts.cape = hang(parts.body, piece, 'veil', () => cape(1.35, B.D, { w0: 8, w1: 19, len: 62, folds: 4.5, deep: 1.7, thick: 0.9, curve: 3.4, hem: (u) => 16 * hash3(Math.floor(u * 8 + 20), 0, 0, 604) * Math.abs(((u * 8 + 20) % 1) - 0.5) * 2, outer: (p) => (Math.abs(((p.x + p.h * 0.7 + 80) % 4) - 2) < 0.22 || Math.abs(((p.x - p.h * 0.7 + 160) % 4) - 2) < 0.22 ? BRIDE[4] : p.hem < 1.2 ? lamp(TIDE[3]) : (Math.floor(p.x * 1.3 + 60) + Math.floor(p.h * 1.3)) % 2 ? toneAt(BRIDE, 0.5 + p.fold * 0.2 - p.t * 0.2) : 0) }), 0, 26, 0);
-  hang(parts.head, piece, 'veiltop', () => carveForm({ K: B.K, box: [-9, 9, -2, 18, -12, 4], core: BRIDE[0], shapes: [ell('veil', [0, 8.4, -3.4], [7.4, 8.4, 7.6], { hard: true })], paint: (q) => (q.d > 0 || q.d < -1 || q.z > -1.6 ? 0 : (Math.floor(q.x * 1.4 + 60) + Math.floor(q.y * 1.4)) % 2 ? toneAt(BRIDE, 0.6 + q.ny * 0.2) : 0) }), 0, 0, 0);
-  // The candlestick from the altar where she was left, its candles still lit under the water.
-  parts.sword.add(piece('candelabrum', () => {
-    const L = 46;
-    const cup = (y, z) => [ell('cup', [0, y, z], [2, 1.1, 2], { hard: true }), path('wax', [[0, y, z], [0, y + 4, z]], 1, 0.9, { hard: true }), tongue(0, y + 4, z, 5.4, 1.2, 0, 0, Math.round(z + 20))];
-    return carveForm({
-      K: B.K, box: [-6, 6, -22, L + 17, -13, 13], shell: 0.4, blend: 0.6, core: SILVER[0],
-      shapes: [...haft(-18, L, 1.1, [L - 2, L - 14, 12, -12]), ell('knop', [0, L - 8, 0], [2.4, 3, 2.4], { hard: true }), ...both((k) => [path('arm', [[0, L - 4, 0], [0, L - 5, k * 5], [0, L - 1, k * 9.4], [0, L + 2, k * 9.4]], 0.9, 0.8, { hard: true }), path('arm', [[0, L - 1, 0], [0, L, k * 3], [0, L + 4, k * 4.8]], 0.8, 0.7, { hard: true }), ...cup(L + 2, k * 9.4), ...cup(L + 4.4, k * 4.8)]), ...cup(L + 6, 0), horn('foot', [0, -17, 0], [0, -1, 0], 5, 1.7), path('weed', [[0, 32, 1], [1.2, 26, 1.6], [0, 20, 1.8], [-1, 14, 1.4]], 0.8, 0.4)],
-      paint: (q) => (q.tag === 'flame' ? fire(TIDE, q) : q.d > (q.tag === 'haft' ? 0.4 : 0) ? 0 : q.tag === 'wax' ? BRIDE[4] : q.tag === 'weed' ? WEED[2] : q.tag === 'haft' ? haftPaint(q, SILVER, SILVER, BRIDE) : steel(SILVER, q, 0.08, 0x2e6a5a, 0.72)),
-    });
-  }));
-}
 
 /* ------------------------------------------------------------ Duke Valdric Corvane, the Sunless ------------------------------------------------------------ */
 
@@ -206,6 +140,6 @@ function sunlessduke(parts, piece) {
   throws(parts, piece, 'moon', () => carveForm({ K: 1.3, box: [-13, 13, -13, 15, -13, 13], blend: 1.2, core: GORE[3], shapes: [ell('moon', [0, 0, 0], 9.6), ...Array.from({ length: 6 }, (_, i) => tongue(Math.sin(i * 1.05) * 7, 3, Math.cos(i * 1.05) * 7, 10, 2.4, Math.sin(i) * 2, Math.cos(i) * 2, i + 30))], paint: (q) => (q.tag === 'flame' ? fire(GORE, q) : q.d > 0 ? 0 : vnoise(q.x * 0.3, q.y * 0.3, q.z * 0.3, 612) > 0.6 ? lamp(GORE[1]) : lampAt(GORE.slice(2), 0.3 + q.ny * 0.3)) }));
 }
 
-const COURT_BUILD = { evaine, sunlessduke };
+const COURT_BUILD = { sunlessduke };
 /** Each builds a model: `COURT_RIGS[type]()`. */
 export const COURT_RIGS = Object.fromEntries(Object.entries(COURT_BUILD).map(([k, fn], i) => [k, rigOf(`hw${i}`, fn)]));

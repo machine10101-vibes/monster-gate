@@ -9,6 +9,7 @@ import { COURT_FACES, COURT_RIGS } from './courtModel.js';
 import { buildCountess, countessTrack, DONE as ISAURA_DONE, undone } from './countess.js';
 import { buildDoctorThorne, DONE as THORNE_DONE, sleeps, thorneTrack } from './doctorThorne.js';
 import { FACES, buildCrawler, crawl, crawlerDead } from './crawlerAI.js';
+import { buildEvaine, DONE as EVAINE_DONE, evaineTrack, rises } from './evaine.js';
 import { buildGrimmaul, GRIM_DONE, grimTrack, settles } from './grimmaul.js';
 import { buildPatchwork, DONE as PATCH_DONE, letGo, patchTrack } from './patchwork.js';
 import { DONE as VANE_DONE, buildGravewright, graveTrack, taken } from './gravewright.js';
@@ -44,10 +45,7 @@ const OWN = {
   vorgrath: { pal: [C.water, C.waterHi, C.stone, C.stoneDeep] },
   doctorthorne: { pal: [C.gas, C.gasHi, 0x3a4a18, C.cloth] },
   patchwork: { pal: [C.spark, C.white, C.stoneDeep, C.fleshDeep] },
-  evaine: {
-    pal: [C.water, C.waterHi, C.soul, 0x9ac0d0], stand: { lean: -0.05, rx: -0.6, rz: 0.24, re: -1.5, rb: -1.8, lx: -0.6, lz: 0.24, le: -1.5, hx: 0.12 }, float: 0.16,
-    live(m, { g, bodyPoint }, k) { for (const { R } of monsterEvents(m, 'drown', 14)) mote(m, g, bodyPoint(m, (R() - 0.5) * k, 0.12 * k, (R() - 0.5) * k), 0.6, [C.waterHi, C.water, C.soulHi], R, { up: 0.9, size: 0.09, life: 1.1, g: -0.4 }); },
-  },
+  evaine: { pal: [C.water, C.waterHi, C.soul, 0x9ac0d0] },
   sunlessduke: {
     pal: [C.blood, C.bloodHi, C.plate, C.night], stand: { rx: -0.16, rz: 0.3, re: -0.55, rb: 1.15, lx: -0.2, lz: 0.6, le: -1.6, hx: -0.04 }, ends: { slam: { rb: 0.1 }, sweep: { rb: -0.05 } }, float: 0.05,
     extra(p, { t }) { if (p.halo) { p.halo.rotation.z = t * 0.16; const s = 1 + Math.sin(t * 1.3) * 0.02; p.halo.scale.set(s, s, 1); } },
@@ -100,6 +98,7 @@ const REMADE = {
   vorgrath: { build: buildVorgrath, head: { fwd: 0.6, up: 1.5 }, plate: 2.5, track: vorgTrack, leaps: 'stonefall', dies: comesApart, gone: VORG_DONE.gone },
   doctorthorne: { build: buildDoctorThorne, head: { fwd: 0.36, up: 1.6 }, plate: 2.6, track: thorneTrack, throws: 'blackflask', dies: sleeps, gone: THORNE_DONE.gone },
   patchwork: { build: buildPatchwork, head: { fwd: 0.4, up: 1.72 }, plate: 2.76, track: patchTrack, throws: 'tableturn', dies: letGo, gone: PATCH_DONE.gone },
+  evaine: { build: buildEvaine, head: { fwd: 0.2, up: 2 }, plate: 2.86, track: evaineTrack, dies: rises, gone: EVAINE_DONE.gone },
 };
 /**
  * Where a leap has carried its body, from where the monster itself is: { x, z in metres of the model; k: how far over it is, 0 to 1 }. It is off the
