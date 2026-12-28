@@ -9,6 +9,8 @@ const GUARDED = ['demonknight', 'demonthroneguard', 'hellmarshal', 'shadowking',
   'slagmaster', 'cyclopsbrute', 'cinderthrall', 'furnacewarden', 'hellbrute', 'tombjackal', 'embalmer'];
 const SHOULDERED = ['blackrockking', 'cyclopsking', 'magmalord'];
 const STAVES = ['herdmaster', 'stoneseer', 'flamecaller', 'holylightbearer', 'demonhellcaster', 'sunvizier'];
+/** On its butt beside him at his post, and up and forward in both hands for a hunter. */
+const GROUNDED = ['courtthrall'];
 
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
 const field = () => ({
@@ -124,6 +126,17 @@ test('staffs stand upright, held by the shaft with the butt clear of the floor',
     const fist = parts.handR.getWorldPosition(new THREE.Vector3()).y;
     assert.ok(box.min.y > 0, `${type}: butt at ${box.min.y.toFixed(2)}`);
     assert.ok(fist - box.min.y > 0.3 && box.max.y - fist > 0.3, `${type}: held by the middle of the shaft`);
+  }
+});
+
+test('a halberd stands on its butt at his post, and comes down in guard for a hunter', () => {
+  for (const type of GROUNDED) {
+    eachHold(type, ([w], at) => assert.ok(at.endsWith('chase') ? w.y > 0.25 && w.z > 0.4 : w.y > 0.95, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`));
+    const { parts, root } = MONSTER_BUILDERS[type]();
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(parts.sword, true);
+    const fist = parts.handR.getWorldPosition(new THREE.Vector3()).y;
+    assert.ok(Math.abs(box.min.y) < 0.03 && fist - box.min.y > 0.3 && box.max.y - fist > 0.3, `${type}: butt at ${box.min.y.toFixed(2)}`);
   }
 });
 

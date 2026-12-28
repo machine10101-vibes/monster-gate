@@ -21,7 +21,7 @@ export const FACES = {
   "cogmite": "76431ee3",
   "corsair": "1d92fde7",
   "countess": "86f8ef9e",
-  "courtthrall": "5d67e3d9",
+  "courtthrall": "9d511e24",
   "cyclopsbrute": "7d1a2c4e",
   "cyclopshurler": "b37b26a4",
   "cyclopsking": "3bd3186b",

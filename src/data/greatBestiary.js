@@ -10,7 +10,7 @@ const HM = 'Castle Hollowmere';
 const LD = 'the Loomdeep';
 const PAGES = {
   courtthrall: ['Obedient', 'Melee', `The halls and battlements of ${HM}, reached by the monster gate at the end of the Drowned Road on the south shore of Hollowmere, Casindora`,
-    'One of the Duke\'s household guard, twice a hunter\'s height: black plate gone green at the joints, a red sash that is still pressed, a face the colour of candle wax behind a barred visor, and a halberd held as it was taught to be held. A Thrall walks up, sets its feet, and brings the halberd round.',
+    'One of the Duke\'s household guard, twice a hunter\'s height: black plate gone green at the joints, a red sash that is still pressed, and a candle alight on the crown of the helm that has run down over it for longer than anyone has counted. The face behind the bars of the visor is of the same wax. A Thrall walks up, sets its feet, and brings its halberd round, or up over the flame and down.',
     'They took an oath to stand their post until the sun came up. It was a figure of speech at the time.'],
   bloodacolyte: ['Rapt', 'Ranged', `The back of each hall of ${HM}`,
     'A thin priest in a hood the colour of an old wound, a silver cup chained to one wrist and a bead of blood as big as a fist hanging over the other hand. Acolytes stand behind the Thralls and will not close: they mark a line on the floor, whisper, and send the blood down it. A step off the line and it goes past.',

@@ -36,7 +36,6 @@ const BUILD = {
   patchwork: { W: 16.6, D: 10.4, belly: 0.65, arm: 7, leg: 7.2, shoulderX: 22.2, legX: 8.2, neck: 6.6, K: 1.5 },
   evaine: { W: 8, D: 5.4, belly: 0, arm: 2.7, leg: 3.8, shoulderX: 11, legX: 4.6, neck: 2.3, K: 1.6 },
   sunlessduke: { W: 13.4, D: 8.2, belly: 0, arm: 5.3, leg: 5.7, shoulderX: 18.6, legX: 6.8, neck: 4, K: 1.6 },
-  thrall: { W: 11.6, D: 7.2, belly: 0, arm: 4.7, leg: 5, shoulderX: 16.4, legX: 6.2, neck: 3.8, K: 1.2 },
   acolyte: { W: 9.4, D: 6.2, belly: 0, arm: 3.6, leg: 4.2, shoulderX: 13.2, legX: 5.2, neck: 3, K: 1.25 },
   husk: { W: 9.8, D: 6.2, belly: 0, arm: 3.6, leg: 4.1, shoulderX: 14.4, legX: 5.6, neck: 2.8, K: 1.2 },
 };
@@ -789,31 +788,6 @@ function sunlessduke(parts, piece) {
 
 /* ------------------------------------------------------------ those who stand guard ------------------------------------------------------------ */
 
-const RUST = [0x181418, 0x2a2428, 0x3e363a, 0x564c4e, 0x746868, 0x988c88];
-/** A man-at-arms, rusted into his harness. */
-function courtthrall(parts, piece) {
-  const B = man(parts, piece, BUILD.thrall, {
-    skin: DEADSKIN,
-    head: (K) => carveForm({
-      K, box: [-10, 10, -4, 23, -11, 10], blend: 0.9, core: RUST[0], shapes: [...faceShapes({ ears: 0, cheeks: 0.7, w: 0.94 }), ell('kettle', [0, 13, -0.4], [6.8, 5.4, 7.2], { hard: true }), ell('brim', [0, 11.4, -0.4], [9.4, 1.1, 9.6], { hard: true }), horn('spike', [0, 17, -0.4], [0, 1, 0], 5, 1.2), ell('coif', [0, 3, -1.6], [6.2, 6.4, 6]), hoop('coif', [0, 0, 0.4], 5, 1.4, 'y', { h: 1.6 })],
-      paint: (q) => (q.d > 0 ? 0 : q.tag === 'coif' ? (q.tag === 'coif' && q.nz > 0.3 && q.y > 1.6 && Math.abs(q.x) < 4.4 ? 0 : (Math.floor(q.x * 1.2 + 40) + Math.floor(q.y * 1.2 + 40)) % 2 ? IRON[2] : IRON[4]) : q.tag === 'kettle' || q.tag === 'brim' || q.tag === 'spike' ? (q.tag === 'brim' && Math.hypot(q.x, q.z) > 8.6 ? RUST[5] : Math.abs(q.x) < 0.6 && q.tag === 'kettle' ? RUST[5] : steel(RUST, q, 0.06, 0x5c3018, 0.58)) : face(q, DEADSKIN, { eye: [lamp(GORE[3]), lamp(GORE[5])], teeth: BONE[3], hollow: 0.34, rim: HAIR[0] })),
-    }),
-    worn: (part, k, q, b) => {
-      // The Duke's colours over the plate, with his sun on the breast.
-      if (part === 'torso' && q.nz > 0 && Math.abs(q.x) < 6 && q.y > 3 && q.y < 22) return q.d > 1.2 ? -1 : blackSun(q.x, q.y - 14.4, 4.4) ? BONE[4] : Math.abs(q.x) > 5.2 ? GOLD[2] : cloth(ROYAL, q, -0.02, 4);
-      return harness(RUST, RUST[5], { spots: 0x5c3018 })(part, k, q, b);
-    },
-  });
-  hangSkirt(parts, piece, 'tabard', { K: 1.1, len: 29, flare: 3, open: 0, layers: [{ out: 0.9, thick: 1, hem: (a) => (Math.abs(a) < 0.6 || Math.abs(a) > 2.5 ? ragged(29, 17, 8, 621)(a) : 0), folds: 4, deep: 0.5, paint: (p) => (Math.abs(Math.abs(p.a) > 1.5 ? Math.PI - Math.abs(p.a) : p.a) > 0.52 ? GOLD[2] : toneAt(ROYAL, 0.42 + p.fold * 0.24 - p.t * 0.16)) }, { out: 0, thick: 1, hem: () => 14, paint: (p) => ((Math.floor(p.a * 11 + 40) + Math.floor(p.h * 1.1 + 40)) % 2 ? IRON[2] : IRON[4]) }] });
-  shoulders(parts, piece, B, (k) => spaulder(1.15, k, 5.8, RUST, { n: 2, spots: 0x5c3018 }));
-  parts.sword.add(piece('halberd', () => {
-    const L = 50;
-    return carveForm({
-      K: 1.2, box: [-4, 4, -20, L + 15, -10, 13], shell: 0.4, blend: 0.6, core: IRON[0], shapes: [...haft(-18, L + 2, 1.3, [L - 7, 14]), slab('head', [0, L, 4.4], [1.3, 8, 7.4], 0.2), path('hook', [[0, L + 1, 0], [0, L + 1, -5], [0, L - 3, -8.4]], 1.6, 0.3, { hard: true }), horn('spike', [0, L + 2, 0], [0, 1, 0], 12, 1.6)],
-      paint: (q) => { if (q.tag === 'haft' || q.tag === 'collar') return haftPaint(q); if (q.d > 0) return 0; if (q.tag === 'head' && Math.hypot(q.x, q.z) < 1.35) return haftPaint(q); if (q.tag !== 'head') return toneAt(RUST, 0.5 + q.shape.along(q.x, q.y, q.z) * 0.5); const v = q.y - L; const front = 11 - Math.abs(v) * 0.3; if (q.z > front || Math.abs(v) > 3 + q.z * 0.5) return 0; return front - q.z < 1.4 ? RUST[5] : Math.abs(q.x) > 0.5 && Math.hypot(v, q.z - 4) < 1.2 ? GORE[2] : steel(RUST, q, 0, 0x5c3018, 0.6); },
-    });
-  }));
-}
 /** A chaplain in red, with a bowl of what the rest are made to give. */
 function bloodacolyte(parts, piece) {
   const B = man(parts, piece, BUILD.acolyte, {
@@ -890,6 +864,6 @@ function gravehusk(parts, piece) {
   parts.strikers = [parts.elbowR, parts.elbowL].map((node) => ({ node, kind: 'claw' }));
 }
 
-const COURT_BUILD = { gravewright, grimmaul, hask, sercorvin, countess, vorgrath, doctorthorne, patchwork, evaine, sunlessduke, courtthrall, bloodacolyte, gravehusk };
+const COURT_BUILD = { gravewright, grimmaul, hask, sercorvin, countess, vorgrath, doctorthorne, patchwork, evaine, sunlessduke, bloodacolyte, gravehusk };
 /** Each builds a model: `COURT_RIGS[type]()`. */
 export const COURT_RIGS = Object.fromEntries(Object.entries(COURT_BUILD).map(([k, fn], i) => [k, rigOf(`hw${i}`, fn)]));

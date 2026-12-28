@@ -43,6 +43,7 @@ import { buildChainWarden } from './chainWarden.js';
 import { BROOD, COURT, COURT_BOLT, GREAT_CASTERS, GREAT_MOBS } from '../data/greatMobs.js';
 import { BROOD_RIGS } from './broodModel.js';
 import { COURT_RIGS } from './courtModel.js';
+import { buildCourtThrall } from './courtThrall.js';
 import { monsterDice, monsterEvents } from './monsterDice.js';
 import { blowTime, strokeOf, worldBlow } from './blow.js';
 import { castPose, swingPose } from './strokes.js';
@@ -91,6 +92,8 @@ const GREAT_GUARDS = Object.keys(GREAT_MOBS).filter((t) => GREAT_MOBS[t].kind !=
 
 /** The poses here keep the blow's own time (src/entities/strokes.js): Monster.animate need not show them ahead of it. */
 export const LEAD = 0;
+/** The guards of the two great instances who have a body and a way of moving of their own. */
+const REMADE = { courtthrall: buildCourtThrall };
 export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'hellbrute', 'hellcaller', 'chainwarden', 'tombjackal', 'embalmer', 'sunvizier', 'brasssentinel', 'starreader', 'springwinder', 'palefootman', 'redhandmaid', 'castlehalberd', ...GREAT_GUARDS]);
 /** Those who stand off and shoot down a marked line: the gunner's pistol, the hexer's bolt of shadow, the arbalest's crossbow, a giant's boulder, a cinderkin's fire, a demon's burning skull, the tomb's scarabs and its noon, a star, a drop of blood. */
 const SHOOTERS = new Set(['gunner', 'darkelfhexer', 'darkdwarfbolt', 'cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', 'starreader', 'redhandmaid', ...GREAT_CASTERS]);
@@ -152,7 +155,7 @@ export const DEFS = {
   tombjackal: { name: 'Tomb Jackal', hp: 840, radius: 1, speed: 3.9, dmg: 11, gold: [180, 250], aggro: 16, build: buildTombJackal },
   embalmer: { name: 'The Embalmer', hp: 650, radius: 0.95, speed: 3.0, dmg: 12, gold: [190, 260], aggro: 17, build: buildEmbalmer },
   sunvizier: { name: 'Horemkhu, the Sun-Vizier', hp: 3000, radius: 1.25, speed: 3.1, dmg: 15, gold: [780, 1040], aggro: 19, build: buildSunVizier },
-  ...Object.fromEntries(GREAT_GUARDS.map((t) => { const { name, hp, radius, speed, dmg, gold, aggro } = GREAT_MOBS[t]; return [t, { name, hp, radius, speed, dmg, gold, aggro, build: COURT_RIGS[t] || BROOD_RIGS[t] }]; })),
+  ...Object.fromEntries(GREAT_GUARDS.map((t) => { const { name, hp, radius, speed, dmg, gold, aggro } = GREAT_MOBS[t]; return [t, { name, hp, radius, speed, dmg, gold, aggro, build: REMADE[t] || COURT_RIGS[t] || BROOD_RIGS[t] }]; })),
   // The guards of the Starfall Orrery and Castle Sangrave (level 108 and up).
   brasssentinel: guard('brasssentinel', buildBrassSentinel),
   starreader: guard('starreader', buildStarReader),
