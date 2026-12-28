@@ -129,6 +129,31 @@ test('staffs stand upright, held by the shaft with the butt clear of the floor',
   }
 });
 
+test('Ser Corvin has his sword upright at his shoulder, whatever he does with his head, and before him for a hunter', () => {
+  const check = ([w], at) => (/chase/.test(at) ? assert.ok(w.y > 0.45 && w.z > 0.4, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`) : assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}`));
+  eachHold('sercorvin', check);
+  const real = Date.now;
+  try {
+    let now = 1798286000000;
+    Date.now = () => now;
+    const m = new Monster(field(), 'sercorvin', 0, 0);
+    Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0, serverId: 'm1', state: 'idle' });
+    const did = new Set();
+    m.t = 0;
+    for (let i = 1; i <= 60 * 120; i++) {
+      now += 1000 / 60;
+      m.t += 1 / 60;
+      m.animate(1 / 60, 12);
+      if (i < 30 || i % 5) continue;
+      did.add(m.fighting.one);
+      check(weapons(m.model), `at ${m.t.toFixed(1)} s`);
+    }
+    assert.ok(did.size >= 4, 'he has been about all he does');
+  } finally {
+    Date.now = real;
+  }
+});
+
 for (const [type, whose, n, work] of [['gravewright', 'the gravedigger has his spade', 2, 'digs with it'], ['hask', 'the headsman has his axe', 0, 'hones it']]) test(`${whose} over his shoulder but when he ${work}, and across him in both hands for a hunter`, () => {
   const back = ([w], at) => assert.ok(w.y > 0.5 && w.z < -0.3, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
   back(weapons(MONSTER_BUILDERS[type]()), 'as built');

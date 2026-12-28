@@ -1,5 +1,5 @@
 import { tongue } from './cinderModel.js';
-import { clawHand, band, both, cape, carveForm, charm, cloth, ell, face, faceShapes, fire, haft, haftPaint, hang, hangTail, hangWings, hash3, holds, hoop, horn, lames, lamp, lampAt, links, lit, man, path, shoulders, skull, skullPaint, slab, spaulder, steel, sword, throws, toneAt, vnoise, BONE, HAIR, HIDE, IRON, sleeve } from './manKit.js';
+import { clawHand, band, both, cape, carveForm, charm, cloth, ell, face, faceShapes, fire, haft, haftPaint, hang, hangTail, hangWings, hash3, hoop, horn, lames, lamp, lampAt, links, lit, man, path, shoulders, skull, slab, spaulder, steel, sword, throws, toneAt, vnoise, BONE, HAIR, HIDE, IRON, sleeve } from './manKit.js';
 import { hangSkirt, leather, pawForm, ragged } from './giantBody.js';
 import { plates } from './giantForm.js';
 import { rigOf } from './giantRig.js';
@@ -11,7 +11,6 @@ import { rigOf } from './giantRig.js';
  * way they face; every ramp runs dark to light.
  */
 
-const SOUL = [0x0c6a62, 0x1aa898, 0x3ae0c8, 0x8af4e4, 0xe0fff8];
 const GORE = [0x3a0410, 0x6a0616, 0x9c0c20, 0xd8142e, 0xff6a72, 0xffd8da];
 const SPARK = [0x1c3c80, 0x3a78d8, 0x6aa8f4, 0xa8d8ff, 0xf4fbff];
 const TIDE = [0x123c5a, 0x1f6488, 0x4aa6d8, 0x8ad4f4, 0xe4f8ff];
@@ -25,7 +24,6 @@ const LINEN = [0x4a4438, 0x6e6654, 0x948a74, 0xb8ae96, 0xd8d0ba, 0xf0eadc];
 
 /** `K` is how finely each is carved: the larger it stands, the finer, so a voxel is about as big on all of them. */
 const BUILD = {
-  sercorvin: { W: 12.4, D: 7.6, belly: 0, arm: 5, leg: 5.4, shoulderX: 17.4, legX: 6.6, neck: 4.4, K: 1.5 },
   countess: { W: 8.4, D: 5.6, belly: 0, arm: 2.8, leg: 3.9, shoulderX: 11.4, legX: 4.8, neck: 2.3, K: 1.6 },
   vorgrath: { W: 14.6, D: 9, belly: 0, arm: 6, leg: 6.4, shoulderX: 20, legX: 7.6, neck: 5.4, K: 1.5 },
   doctorthorne: { W: 10, D: 6.6, belly: 0, arm: 3.9, leg: 4.4, shoulderX: 14, legX: 5.4, neck: 3.2, K: 1.55 },
@@ -35,16 +33,14 @@ const BUILD = {
 };
 /** Where each one's mouth, or the light of its eyes, is: metres ahead and up, before its scale. */
 export const COURT_FACES = {
-  sercorvin: { fwd: 0.02, up: 1.56 }, countess: { fwd: 0.18, up: 1.53 },
+  countess: { fwd: 0.18, up: 1.53 },
   vorgrath: { fwd: 0.3, up: 1.54 }, doctorthorne: { fwd: 0.42, up: 1.46 }, patchwork: { fwd: 0.24, up: 1.54 }, evaine: { fwd: 0.18, up: 1.53 }, sunlessduke: { fwd: 0.2, up: 1.57 },
   brannoch: { fwd: 0.2, up: 1.54 }, quillmarrow: { fwd: 0.22, up: 1.48 }, oletha: { fwd: 0.18, up: 1.54 },
 };
 const limb = (q) => !['finger', 'thumb', 'hand', 'claw', 'spur'].includes(q.tag);
 
-/* ------------------------------------------------------------ Ser Corvin, the Headless ------------------------------------------------------------ */
+/* ------------------------------------------------------------ plate ------------------------------------------------------------ */
 
-const RAVEN = [0x0c0f16, 0x171c28, 0x252d3e, 0x3a4660, 0x5a6a8a, 0x8a9cbc, 0xc4d2e6];
-const feather = (ramp, u, v, seed) => { const row = Math.floor(v / 3.4); const f = v / 3.4 - row; const c = (u / 2.4 + (row % 2) * 0.5 + 40) % 1; return f > 0.84 ? ramp[0] : Math.abs(c - 0.5) < 0.09 ? toneAt(ramp, 0.62) : toneAt(ramp, 0.2 + f * 0.26 + hash3(Math.floor(u / 2.4 + (row % 2) * 0.5), row, 0, seed) * 0.2); };
 /** A knight's harness on every part of him: `trim` along its edges, `mark(q, part)` what is worked into it. */
 export function harness(ramp, trim, { mark = () => 0, spots = 0, waist = HIDE, knee = 1, gaunt = 5 } = {}) {
   return (part, k, q) => {
@@ -76,45 +72,6 @@ export function harness(ramp, trim, { mark = () => 0, spots = 0, waist = HIDE, k
   };
 }
 
-function sercorvin(parts, piece) {
-  const SKULL = [0, 6, 0];
-  const B = man(parts, piece, BUILD.sercorvin, {
-    skin: RAVEN,
-    // Where a head should be there is a cut, and a light coming up out of it.
-    head: (K) => carveForm({
-      K, box: [-12, 12, -8, 25, -12, 12], blend: 0.8, core: RAVEN[0],
-      shapes: [hoop('rim', [0, -1.4, 0], 5.6, 1.3, 'y', { h: 1.9 }), hoop('rim', [0, 1.6, -0.4], 6.6, 0.8, 'y', { h: 2.2 }), ell('stump', [0, -2, 0], [4.8, 2, 4.8]), ...both((k) => path('wingtip', [[k * 6, 1, -1], [k * 8.6, 5, -3.6], [k * 9, 9.6, -7]], 1.4, 0.3, { hard: true, flat: 0.7 })), tongue(0, -1, 0, 21, 3.6, 0.8, -3, 1), tongue(-2.4, -1, 1, 15, 2.4, -1.6, -1, 2), tongue(2.6, -1, 0.4, 16, 2.4, 2, -2, 3), tongue(0, -1, -2.6, 14, 2.4, -0.6, -4, 4), tongue(0.4, -1, 2.6, 11, 2, 0.4, 1, 5)],
-      paint: (q) => (q.tag === 'flame' ? fire(SOUL, q, -0.04) : q.d > 0 ? 0 : q.tag === 'stump' ? lamp(SOUL[4]) : q.tag === 'wingtip' ? toneAt(RAVEN, 0.2 + q.shape.along(q.x, q.y, q.z) * 0.6) : Math.abs(q.y - 3) < 0.6 ? SILVER[4] : steel(RAVEN, q, 0.04)),
-    }),
-    worn: harness(RAVEN, SILVER[4], { waist: RAVEN, mark: (q, part) => {
-      if (part !== 'torso' || q.nz < 0.2 || q.d > 0.9) return 0;
-      // A raven with its wings spread, in silver.
-      const x = Math.abs(q.x);
-      const y = q.y - 15.4;
-      if ((x < 1.2 && y > -4 && y < 3.6 - x) || (x < 7.4 && Math.abs(y - x * 0.46 - 0.4) < 1.3 - x * 0.12) || (x > 1 && x < 6 && Math.abs(((x * 1.2 + y * 0.4 + 40) % 1.7) - 0.85) < 0.32 && y < x * 0.44 && y > -3.2 + x * 0.36) || (Math.abs(q.x - 1.1) < 1.2 && Math.abs(y - 3.8) < 0.5)) return SILVER[4];
-      return 0;
-    } }),
-  });
-  hangSkirt(parts, piece, 'surcoat', { len: 31, flare: 4, open: 1, layers: [
-    { out: 1.3, thick: 1.2, hem: (a) => (Math.abs(((a * 3.2 + 40) % 1) - 0.5) < 0.42 ? 12 : 0), paint: (p) => (p.hem < 0.9 ? SILVER[4] : p.h < 1.4 ? SILVER[2] : steelFlat(RAVEN, p.a * 9, p.h)) },
-    { out: -0.2, thick: 1.1, hem: ragged(31, 13, 9, 551), folds: 9, deep: 0.8, paint: (p) => (p.hem < 0.9 ? lamp(SOUL[1]) : toneAt([0x101820, 0x1a2834, 0x263a48, 0x365060], 0.42 + p.fold * 0.26 - p.t * 0.16)) },
-  ] });
-  // Raven's wings on the shoulders of it.
-  shoulders(parts, piece, B, (k) => spaulder(B.K, k, 6.4, RAVEN, { n: 3, trim: SILVER[4], shapes: [0, 1, 2, 3].map((i) => path('plume', [[k * 2, 3 - i * 0.6, -2 - i * 0.6], [k * (8 + i), 7.4 - i * 2.4, -4 - i * 0.6], [k * (13.6 - i * 0.6), 9.6 - i * 4, -8 - i * 0.6]], 2, 0.5, { hard: true, flat: 0.8 })), more: (q) => (q.tag === 'plume' ? (q.d > 0 ? -1 : Math.abs(q.crease) > 0.7 ? RAVEN[0] : toneAt(RAVEN, 0.2 + q.shape.along(q.x, q.y, q.z) * 0.3 + q.ny * 0.2)) : 0) }));
-  parts.cape = hang(parts.body, piece, 'cape', () => cape(1.35, B.D, { w0: 11, w1: 19, len: 50, folds: 4, hem: (u) => 13 * hash3(Math.floor(u * 7 + 20), 0, 0, 552) * Math.abs(((u * 7 + 20) % 1) - 0.5) * 2, outer: (p) => (p.hem < 1 ? lamp(SOUL[1]) : p.t < 0.62 ? feather(RAVEN, p.x, p.h, 553) : toneAt(RAVEN, 0.16 + p.fold * 0.12)), inner: (p) => toneAt([0x0a2a2c, 0x0e3c3e, 0x145052], 0.5 + p.fold * 0.4) }), 0, 23, 0);
-  holds(parts, piece, 'skull', () => carveForm({
-    K: 1.7, box: [-8, 8, -2, 18, -9, 8], blend: 1, core: SOUL[2], shapes: [...skull(SKULL, 4.6), ...both((k) => path('horned', [[k * 3.6, 8, -1], [k * 6, 11, -3], [k * 6.4, 14, -6]], 1, 0.3, { hard: true })), tongue(0, 8, -1.4, 9, 2.4, 0.6, -2, 6), tongue(-2, 7, -1.6, 6, 1.7, -1, -1.6, 7), tongue(2, 7, -1.4, 6.6, 1.7, 1.4, -1.6, 8)],
-    paint: (q) => (q.tag === 'flame' ? fire(SOUL, q) : q.tag === 'horned' ? (q.d > 0 ? 0 : SILVER[3]) : skullPaint(q, SKULL, 4.6, { eye: lamp(SOUL[2]), heart: lamp(SOUL[4]) })),
-  }), 0, -22, 1);
-  parts.flame = parts.head;
-  throws(parts, piece, 'thrown', () => carveForm({ K: 1.4, box: [-10, 10, -9, 17, -10, 10], blend: 1, core: SOUL[2], shapes: [...skull([0, 0, 0], 6.4), ...[0, 1, 2, 3, 4].map((i) => tongue(Math.sin(i * 1.3) * 3.6, 2, Math.cos(i * 1.3) * 3.6 - 1, 13, 2.4, Math.sin(i * 1.3) * 2, -2, i + 9))], paint: (q) => (q.tag === 'flame' ? fire(SOUL, q) : skullPaint(q, [0, 0, 0], 6.4, { eye: lamp(SOUL[2]), heart: lamp(SOUL[4]) })) }));
-  parts.sword.add(piece('rider', () => sword(B.K, {
-    L: 60, thick: 1.2, zpad: 9, ramp: RAVEN, edge: SILVER[5], grip: RAVEN, wide: (t) => { const w = t > 0.9 ? (1 - t) * 34 : 3.4 - t * 0.9 + 0.7 * Math.sin(t * 3.1); return [-w, w]; },
-    flat: (t, z, x) => (Math.abs(z) < 0.62 && t < 0.86 ? (Math.abs(x) > 0.7 ? lamp(SOUL[t < 0.4 ? 3 : 2]) : lamp(SOUL[4])) : Math.abs(z) < 1.1 && t < 0.88 ? RAVEN[0] : 0),
-    guard: [...both((k) => path('quill', [[0, 9, 0], [0, 10.4, k * 4], [0, 14.6, k * 8]], 1.8, 0.4, { hard: true })), ell('boss', [0, 9.6, 0], [2.2, 2.4, 2.4], { hard: true })],
-    hilt: (q) => (q.d > 0 ? 0 : q.tag === 'boss' ? (Math.hypot(q.y - 9.6, q.z) < 1.2 ? lamp(SOUL[3]) : SILVER[3]) : steel(SILVER, q)),
-  })));
-}
 const steelFlat = (ramp, u, v) => toneAt(ramp, 0.44 + (vnoise(u * 0.34, v * 0.34, 0, 502) - 0.5) * 0.4);
 
 /* ------------------------------------------------------------ Countess Isaura, the Red Bath ------------------------------------------------------------ */
@@ -534,6 +491,6 @@ function sunlessduke(parts, piece) {
   throws(parts, piece, 'moon', () => carveForm({ K: 1.3, box: [-13, 13, -13, 15, -13, 13], blend: 1.2, core: GORE[3], shapes: [ell('moon', [0, 0, 0], 9.6), ...Array.from({ length: 6 }, (_, i) => tongue(Math.sin(i * 1.05) * 7, 3, Math.cos(i * 1.05) * 7, 10, 2.4, Math.sin(i) * 2, Math.cos(i) * 2, i + 30))], paint: (q) => (q.tag === 'flame' ? fire(GORE, q) : q.d > 0 ? 0 : vnoise(q.x * 0.3, q.y * 0.3, q.z * 0.3, 612) > 0.6 ? lamp(GORE[1]) : lampAt(GORE.slice(2), 0.3 + q.ny * 0.3)) }));
 }
 
-const COURT_BUILD = { sercorvin, countess, vorgrath, doctorthorne, patchwork, evaine, sunlessduke };
+const COURT_BUILD = { countess, vorgrath, doctorthorne, patchwork, evaine, sunlessduke };
 /** Each builds a model: `COURT_RIGS[type]()`. */
 export const COURT_RIGS = Object.fromEntries(Object.entries(COURT_BUILD).map(([k, fn], i) => [k, rigOf(`hw${i}`, fn)]));

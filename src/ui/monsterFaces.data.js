@@ -84,7 +84,7 @@ export const FACES = {
   "quillmarrow": "a79c4f20",
   "redhandmaid": "7175beef",
   "redhuntress": "a815cdec",
-  "sercorvin": "5af87f57",
+  "sercorvin": "b25775cb",
   "shadowguard": "d9ab8bf7",
   "shadowking": "082cd813",
   "shellscuttler": "c9b01a0b",
