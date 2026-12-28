@@ -32,4 +32,8 @@ Checklist: https://claude.ai/artifact/9WsJWrDxim74exbpTthn8Q (387 cards, all cla
 Proposed, for a person to decide: after scripted edits of drawing code, run `node --check` on the files before anything else.
 
 ## Release
-Not merged. The checklist shows the cards as "doing" with the new pictures; they are marked done, and the Drive copies refreshed, once this is live.
+- Merged as #1003 (427eaec26) after `verify` and `test-and-build` passed.
+- GitHub Pages published it; monstergate.online serves the new pointers, map signs and the 300 px minimap. The first look, seconds after the run ended, still got an old cached pointer; a minute later it was new.
+- World 1 production verification: passed.
+- No World 1 or edge function deploy: only a comment changed in `src/data`.
+- Checklist: all 387 cards done, with before and after pictures (five kept as they are). Its HTML and PDF copies in Google Drive were made anew and compared with what was uploaded; the old ones went to the trash.
