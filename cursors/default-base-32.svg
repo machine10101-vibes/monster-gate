@@ -1,15 +1,1 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" shape-rendering="crispEdges">
-<rect x="4" y="0" width="2" height="2" fill="#070d16"/>
-<rect x="6" y="0" width="2" height="2" fill="#e7c56a"/>
-<rect x="2" y="2" width="2" height="2" fill="#070d16"/>
-<rect x="4" y="2" width="2" height="2" fill="#f3e2b0"/>
-<rect x="6" y="2" width="2" height="2" fill="#e7c56a"/>
-<rect x="2" y="4" width="2" height="2" fill="#e7c56a"/>
-<rect x="4" y="4" width="2" height="2" fill="#f3e2b0"/>
-<rect x="6" y="4" width="2" height="2" fill="#e7c56a"/>
-<rect x="4" y="6" width="2" height="2" fill="#f3e2b0"/>
-<rect x="6" y="6" width="2" height="2" fill="#e7c56a"/>
-<rect x="6" y="8" width="2" height="2" fill="#e7c56a"/>
-<rect x="8" y="10" width="2" height="2" fill="#e7c56a"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><g transform="translate(2.4 2)"><path d="M0 0V22.5L5.6 17.4L9.2 25.8L13.3 24L9.7 15.8H17Z" fill="#070d16" stroke="#070d16" stroke-width="2.4" stroke-linejoin="round"/><path d="M0 0V22.5L5.6 17.4L9.2 25.8L13.3 24L9.7 15.8H17Z" fill="#c4cedb"/><path d="M0 0V22.5L5.6 17.4Z" fill="#ffffff"/><path d="M0 0L5.6 17.4L9.2 25.8L13.3 24L9.7 15.8H17Z" fill="#ffd873"/><path d="M5.6 17.4L9.2 25.8L13.3 24L9.7 15.8Z" fill="#b07a24"/></g></svg>
