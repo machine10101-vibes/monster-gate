@@ -6,7 +6,7 @@ import { onStage } from './stage.js';
 
 /**
  * The body language of what goes on eight legs: the Tide Engine, the Midnight Sting, the Chandelier Widow, and the
- * cogmites and candle crawlers that run about their halls.
+ * candle crawlers that run about their halls.
  *
  * Its feet are what it is posed by. Each has a place on the floor, and keeps it while the body rears, leans or drops
  * over it: the legs are bent to reach, whatever the body does. Walking, four are down while four swing, turn about, and

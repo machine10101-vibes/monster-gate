@@ -23,6 +23,8 @@ const WALKERS = [
   ['timberwolf', 1.5, 5, 0.12, ['howl', 'roar']],
   ['giantsnowwolf', 1.4, 4.6, 0.16, ['howl', 'roar', 'circle']],
   ['gloamhound', 1.5, 5, 0.12, ['wander', 'howl', 'recover']],
+  ['clockhound', 1.5, 5, 0.12, ['wander', 'recover']],
+  ['brasssentinel', 1.4, 3.4, 0.15, ['wander']],
   ['grizzly', 1.4, 4.2, 0.12, ['roar']],
   ['trex', 1.6, 5, 0.2, ['roam', 'roar']],
   ['scorpion', 1.4, 4.2, 0.1, ['wander']],
@@ -101,6 +103,7 @@ const WALKERS = [
   ['siccara', 1.4, 4, 0.6, ['wander', 'scythefall', 'crossreap', 'blinkcut', 'windblades', 'reapingdance'], null],
   // (His point goes into the floor. What crawls out of him in the end, and how he sits, is in tests/brannoch-model.test.js.)
   ['brannoch', 1.2, 3.3, 0.2, ['wander', 'broodcleave', 'hollowcharge', 'sporeburst', 'tendrils', 'larvaltoss'], null],
+  ['quillmarrow', 1.2, 3.2, 0.2, ['wander', 'smokecenser', 'swarmsend', 'honeymire', 'stingrain', 'hivequake'], null],
   ['silkling', 1.6, 5, 0.1, ['wander'], 1.25],
   // (Its spear goes a hand's breadth into the floor. How it ends is in tests/hiveguard-model.test.js: it tries to fly.)
   ['hiveguard', 1.2, 3.6, 0.15, ['wander'], null],

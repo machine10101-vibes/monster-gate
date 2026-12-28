@@ -1,7 +1,7 @@
 import { hash3 } from '../engine/voxel.js';
 import { path } from './giantForm.js';
 
-/** Fire and splinters for the bodies of src/entities/giantBody.js, in the skeleton's units; +z is the way they face. */
+/** Fire and splinters for the giants and the cinderkin, in the skeleton's units; +z is the way they face. */
 
 /** A tongue of fire standing at (x, y, z): `h` tall and `r` thick at the foot, leaning (`lx`, `lz`) by its tip. */
 export function tongue(x, y, z, h, r, lx = 0, lz = 0, s = 0) {

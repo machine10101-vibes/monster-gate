@@ -33,7 +33,8 @@ import { EMBER_BOLT, MAGMA } from '../data/magmaLord.js';
 import { HELL, HELL_BOLT } from '../data/pitTyrant.js';
 import { SUN, TOMB_BOLT } from '../data/greatSphinx.js';
 import { BLOOD, BLOOD_BOLT, BRASS, GRAND_MOBS, STAR_BOLT } from '../data/grandBosses.js';
-import { buildBrassSentinel, buildCastleHalberd, buildPaleFootman, buildRedHandmaid, buildSpringwinder, buildStarReader } from './giantModel.js';
+import { buildCastleHalberd, buildPaleFootman, buildRedHandmaid, buildSpringwinder, buildStarReader } from './giantModel.js';
+import { buildBrassSentinel } from './grand/mobs/brassSentinel.js';
 import { buildTombJackal } from './tombJackal.js';
 import { buildEmbalmer } from './embalmer.js';
 import { buildSunVizier } from './sunVizier.js';
@@ -41,7 +42,6 @@ import { buildHellcaller } from './hellcaller.js';
 import { buildRavager } from './ravager.js';
 import { buildChainWarden } from './chainWarden.js';
 import { BROOD, COURT, COURT_BOLT, GREAT_CASTERS, GREAT_MOBS } from '../data/greatMobs.js';
-import { BROOD_RIGS } from './broodModel.js';
 import { buildBloodAcolyte } from './bloodAcolyte.js';
 import { buildGraveHusk } from './graveHusk.js';
 import { buildCourtThrall } from './courtThrall.js';
@@ -158,7 +158,7 @@ export const DEFS = {
   tombjackal: { name: 'Tomb Jackal', hp: 840, radius: 1, speed: 3.9, dmg: 11, gold: [180, 250], aggro: 16, build: buildTombJackal },
   embalmer: { name: 'The Embalmer', hp: 650, radius: 0.95, speed: 3.0, dmg: 12, gold: [190, 260], aggro: 17, build: buildEmbalmer },
   sunvizier: { name: 'Horemkhu, the Sun-Vizier', hp: 3000, radius: 1.25, speed: 3.1, dmg: 15, gold: [780, 1040], aggro: 19, build: buildSunVizier },
-  ...Object.fromEntries(GREAT_GUARDS.map((t) => { const { name, hp, radius, speed, dmg, gold, aggro } = GREAT_MOBS[t]; return [t, { name, hp, radius, speed, dmg, gold, aggro, build: REMADE[t] || BROOD_RIGS[t] }]; })),
+  ...Object.fromEntries(GREAT_GUARDS.map((t) => { const { name, hp, radius, speed, dmg, gold, aggro } = GREAT_MOBS[t]; return [t, { name, hp, radius, speed, dmg, gold, aggro, build: REMADE[t] }]; })),
   // The guards of the Starfall Orrery and Castle Sangrave (level 108 and up).
   brasssentinel: guard('brasssentinel', buildBrassSentinel),
   starreader: guard('starreader', buildStarReader),
@@ -236,7 +236,7 @@ FX.gravehusk = { ...COURT_FX, burst: [COURT.fleshDeep, COURT.bone, COURT.earth],
 FX.hiveguard = { ...BROOD_FX, burst: [BROOD.chitin, BROOD.chitinHi, BROOD.amber], death: [BROOD.chitinDeep, BROOD.chitinHi, BROOD.amber, BROOD.venom], plateY: GREAT_MOBS.hiveguard.plateY };
 FX.mothcaller = { ...BROOD_FX, burst: [BROOD.silkDeep, BROOD.silk, BROOD.moon], death: [BROOD.silkDeep, BROOD.silk, BROOD.moon, 0xffffff], plateY: GREAT_MOBS.mothcaller.plateY };
 const STAR_FX = { spark: [BRASS.starHi, BRASS.star, 0xffffff], tele: BRASS.star };
-FX.brasssentinel = { ...FX.pirate, ...STAR_FX, burst: [BRASS.brass, BRASS.brassHi, BRASS.star], death: [BRASS.brass, BRASS.brassHi, BRASS.night, BRASS.star], plateY: 3.1 };
+FX.brasssentinel = { ...FX.pirate, ...STAR_FX, burst: [BRASS.brass, BRASS.brassHi, BRASS.star], death: [BRASS.brass, BRASS.brassHi, BRASS.night, BRASS.star], plateY: 4.9 };
 FX.starreader = { ...FX.pirate, ...STAR_FX, burst: [BRASS.night, BRASS.nightHi, BRASS.star], death: [BRASS.nightDeep, BRASS.night, BRASS.star, BRASS.starHi], plateY: 3.2 };
 FX.springwinder = { ...FX.pirate, ...STAR_FX, burst: [BRASS.brass, BRASS.steel, BRASS.gold], death: [BRASS.brassDeep, BRASS.brass, BRASS.night, BRASS.sun], plateY: 4.2, heavy: true };
 const BLOOD_FX = { spark: [BLOOD.white, BLOOD.bloodHi, 0xffffff], tele: BLOOD.blood };

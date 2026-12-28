@@ -1,14 +1,12 @@
 import * as THREE from 'three';
 import { S } from '../../../data/pirates.js';
-import { forge, met, tone, prof, steel, wraps } from '../../forgeKit.js';
-import { O, starlight, sunlight, heated, rivet, enamel, cog, dial, star, pipe, plate, constellation, noise, wrapT } from '../orreryKit.js';
+import { forge, met, tone, prof, wraps } from '../../forgeKit.js';
+import { O, starlight, sunlight, heated, rivet, enamel, cog, star, pipe, plate, constellation, noise, wrapT } from '../orreryKit.js';
 
 /**
  * The guards of the Starfall Orrery, on the swordsman's rig (src/entities/pirates.js), in its units: 43 to the hip, 22
  * more to the shoulder, +z ahead. Built by src/entities/giantModel.js and moved by src/entities/pirateAI.js.
  *
- * Brass Sentinel      an empty suit that goes by clockwork: one blue glass in a brass dome, an elven crest over it, a
- *                     cog for each shoulder, a key in its back and a broad curved blade.
  * Lost Star-Reader    a robe and a hood with a night sky where the face was, charts hung round the neck, a moon on a
  *                     staff and the astrolabe the stars are thrown from.
  * The Winder          a dwarf-built boiler on sprung legs, fire behind a barred door, the mainspring in a drum on its
@@ -71,236 +69,9 @@ export function bare(parts, { shoulder = 15, hips = 5.3 } = {}) {
 }
 export const SIDES = [[-1, 'L'], [1, 'R']];
 
-/* ------------------------------ the Brass Sentinel ------------------------------ */
-
-const K = 1.2;
-/** A leaf of metal and enamel in the plane across x: from (x, y, z) along `a` (0 ahead, a quarter turn up), `w` to each side at its broadest, bowed by `bend`. */
-export function leaf(f, [x, y, z], a, len, w, { thick = 0.8, bend = 0, col = O.night, rib = met(O.silverMid), rim = met(O.silverHi), shape = prof([0, 0.5], [0.42, 1], [0.78, 0.62], [1, 0.06]) } = {}) {
-  const [c, s] = [Math.cos(a), Math.sin(a)];
-  const m = len + w + Math.abs(bend);
-  f.fill(x - thick, y - m, z - m, x + thick, y + m, z + m, (px, py, pz) => {
-    const [dy, dz] = [py - y, pz - z];
-    const t = (dz * c + dy * s) / len;
-    if (t < 0 || t > 1) return null;
-    const v = dy * c - dz * s - bend * t * t;
-    const e = shape(t) * w - Math.abs(v);
-    if (e < 0 || Math.abs(px - x) > thick * (0.55 + Math.min(1, e) * 0.45)) return null;
-    return e < 0.85 ? rim : Math.abs(v) < 0.42 && t < 0.8 ? rib : col;
-  });
-}
-
-function sentinelBody() {
-  const f = forge({ K, x: 18, y: [-3, 31], z: [-15, 16] });
-  // The waist is nothing but a shaft and its wheels: there is nobody in there.
-  turned(f, -3, 11, 2.2, (y) => met(wrapT(y, 3) < 1 ? O.brassHi : O.brassDim));
-  cog(f, 0, 1, 0, 6.6, { to: [0, 1, 0], thick: 1, teeth: 12, spokes: 0 });
-  cog(f, 0, 4.8, 0, 4.4, { to: [0, 1, 0], thick: 1, teeth: 8, spokes: 0, col: [O.copperLo, O.copper, O.copperHi] });
-  for (const k of [-1, 1]) f.tube([[k * 6, -2.4, -1], [k * 7.4, 10, -1]], 1, (t) => met(t > 0.42 && t < 0.58 ? O.brassHi : O.steelMid));
-  // The cuirass: a deep bell, enamel in a frame of brass.
-  const R = prof([7.6, 8.8], [9.4, 10.6], [15, 13], [20, 13.2], [24, 10.6], [26, 7.6]);
-  turned(f, 7.6, 25.6, R, (y, a) => enamel(a * 12, y, 3, 0.2), { flat: 0.82 });
-  turned(f, 7.6, 25.8, (y) => R(y) + 0.95, (y, a) => {
-    const w = Math.abs(a);
-    const side = 1.24 - Math.max(0, y - 18) * 0.05;
-    if (y < 8.8 || y > 24.6) return met(O.brassHi);
-    if (y < 10.4) return met(O.brass);
-    if (y > 22.2) return met(y < 23.1 ? O.brassHi : O.brass);
-    if (w > 2.05) return null;
-    if (w > side) return w < side + 0.12 || w > 1.94 ? met(O.brassHi) : met(wrapT(y, 3.4) < 0.9 ? O.brassLo : O.brass);
-    return null;
-  }, { flat: 0.82 });
-  // The hour on its breast.
-  dial(f, 0, 16.2, 10.9, 5.8, { to: [0, 0, 1], thick: 1.5, h: 0.9, m: 0.2 });
-  // The collar the dome is seated in.
-  turned(f, 24.6, 28.6, (y) => (y > 27.6 ? 8.9 : y > 26 ? 7.8 : 8.8), (y) => met(y > 27.6 ? O.brassHi : y > 26 ? O.brassDim : O.brass), { flat: 0.94 });
-  for (const k of [-1, 1]) {
-    f.orb(k * 12.6, 21.6, 0, 4.4, 4.2, 4.8, (dx, dy, dz) => met(Math.abs(dz) < 0.16 ? O.brassHi : O.brass));
-    pipe(f, [[k * 4, 10, -9.6], [k * 6.2, 15, -12], [k * 6.6, 21, -10.6], [k * 5.6, 25, -7]], 1.3, { every: 7, col: [O.copperLo, O.copper, O.copperHi] });
-  }
-  // Where the key goes in.
-  f.fill(-4, 11.8, -13.6, 4, 19.8, -8, (x, y) => { const d = Math.hypot(x, y - 15.8); return d > 4 ? null : met(d > 3 ? O.brassHi : d > 1.6 ? O.brassDim : O.soot); });
-  return made(f);
-}
-function sentinelHips() {
-  const f = forge({ K, x: 14, y: [-13, 3], z: [-13, 13] });
-  turned(f, -9.6, -1.2, prof([-9.6, 11.4], [-4, 9.8], [-1.2, 7.8]), (y, a, q) => {
-    if (q < 0.76) return y > -3 ? met(O.brassLo) : 0;
-    const v = wrapT(y + 9.6, 4.2) / 4.2;
-    return met(v > 0.8 ? O.brassHi : v < 0.16 ? O.brassLo : O.brass);
-  }, { flat: 0.86 });
-  return made(f);
-}
-/** A petal of the skirt: a leaf of enamel in a brass rim, hung by its broad end. */
-function petal(f, x, y, z, w, len, { side = 0, seed = 1 } = {}) {
-  const wide = prof([0, w * 0.74], [0.36, w], [0.7, w * 0.72], [1, 0.3]);
-  const [half, out] = [w + 1, 1.5];
-  f.fill(side ? x - out : x - half, y - len, side ? z - half : z - out, side ? x + out : x + half, y, side ? z + half : z + out, (px, py, pz) => {
-    const t = (y - py) / len;
-    if (t < 0 || t > 1) return null;
-    const u = side ? pz - z : px - x, d = side ? (px - x) * side : (pz - z) * Math.sign(z);
-    const e = wide(t) - Math.abs(u);
-    // It curls out toward its point.
-    const lift = t * t * 1.1 - (u / w) ** 2 * 0.7;
-    if (e < 0 || Math.abs(d - lift) > 0.62) return null;
-    return e < 0.95 ? met(O.brassHi) : Math.abs(u) < 0.42 && t < 0.86 ? met(O.brass) : enamel(u + seed * 9, py, seed, 0.14);
-  });
-}
-const sentinelSkirt = (k) => {
-  const f = forge({ K, x: [Math.min(0, k * 17), Math.max(0, k * 17)], y: [-26, 0], z: [-15, 15] });
-  petal(f, k * 5.6, -5, 9.6, 4.4, 18, { seed: 1 });
-  petal(f, k * 5.6, -5, -9.6, 4.4, 17, { seed: 2 });
-  petal(f, k * 11.6, -5, 0, 4.6, 15, { side: k, seed: 3 });
-  return made(f);
-};
-
-function sentinelHead() {
-  const f = forge({ K, x: 13, y: [-2, 33], z: [-19, 13] });
-  const R = prof([-1.4, 6.6], [0.6, 8], [6, 8.5], [10, 7.2], [13, 4], [14.4, 1.2]);
-  turned(f, -1.4, 14.4, R, (y, a, q, x, z) => {
-    if (y < 0.4) return met(O.brassHi);
-    return met(wrapT(a / (Math.PI / 4) + 0.5, 1) < 0.16 ? O.brassHi : O.brass);
-  });
-  // The brow, a band of enamel, and the one round glass.
-  turned(f, 9.2, 11.2, (y) => R(y) + 0.75, (y) => (Math.abs(y - 10.2) > 0.6 ? met(O.brassHi) : O.night));
-  f.fill(-5.6, -0.4, 5, 5.6, 11, 11.6, (x, y, z) => {
-    const d = Math.hypot(x, y - 5.3);
-    if (d > 5.4) return null;
-    if (d > 3.9) return z > 10.6 - (d > 4.8 ? 1 : 0) ? null : met(d > 4.8 ? O.brassMid : O.brassHi);
-    return z > 9.6 + Math.sqrt(1 - (d / 4) ** 2) * 1.7 ? null : starlight(1 - d / 4.6);
-  });
-  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.52; rivet(f, Math.cos(a) * 4.6, 5.3 + Math.sin(a) * 4.6, 10.4, 0.75, O.brassWhite, O.brassHi); }
-  // Ears: a small wheel on each side, and an elven wing over it.
-  for (const k of [-1, 1]) {
-    cog(f, k * 8.6, 5, -0.4, 3.6, { to: [k, 0, 0], thick: 1, teeth: 9, spokes: 0 });
-    leaf(f, [k * 9.4, 4.6, -1.4], 2.5, 9, 2.2, { col: met(O.silver), bend: -1 });
-    leaf(f, [k * 9.4, 6, -0.6], 2.16, 12.5, 2.5, { col: met(O.silver), bend: -1.6 });
-  }
-  // The crest: leaves of enamel fanned from the nape to the brow.
-  for (const [z, y, a, len] of [[-7.4, 7.6, 2.72, 12.5], [-5.4, 10.4, 2.36, 16.5], [-2.8, 12.4, 2.02, 19], [0.4, 13, 1.7, 18.5], [3.6, 11.6, 1.4, 14]]) leaf(f, [0, y - 1.4, z], a, len, 3.7, { thick: 1, bend: -1.4 });
-  star(f, 0, 13.2, 8.2, 3.4, { to: [0, 0, 1], thick: 1.2, metal: true, cols: [O.silver, O.silverMid, O.silverHi] });
-  return made(f);
-}
-
-const rods = (f, len, r = 2) => {
-  turned(f, -len, 0, r, (y) => met(wrapT(y, 4.4) < 1 ? O.brassHi : O.brassDim));
-  for (const k of [-1, 1]) f.tube([[k * (r + 0.7), -1.5, -0.8], [k * (r + 0.7), -len + 1, -0.8]], 0.85, (t) => met(t < 0.55 ? O.steelHi : O.steelMid));
-};
-function sentinelUpperArm(k) {
-  const f = forge({ K, x: 7, y: [-15, 6], z: [-6, 6] });
-  rods(f, 13, 1.9);
-  f.orb(0, 0, 0, 4.3, 4.3, 4.3, (dx, dy) => met(Math.abs(dy) < 0.15 ? O.brassHi : O.brass));
-  // A half sleeve over the top of it.
-  turned(f, -7.6, -2.4, (y) => 4.4 + (y < -6.4 ? 0.6 : 0), (y, a) => (a * k > -0.5 && a * k < 2.9 ? (y < -6.4 || y > -3.2 ? met(O.brassHi) : O.night) : null));
-  return made(f);
-}
-/** The wheel that turns each shoulder. */
-function shoulderWheel() {
-  const f = forge({ K, x: 4, y: [-13, 13], z: [-13, 13] });
-  cog(f, 0, 0, 0, 11.4, { to: [1, 0, 0], thick: 1.5, teeth: 13, spokes: 6, hub: 0.34 });
-  f.orb(1.2, 0, 0, 2.2, 3.6, 3.6, (dx, dy, dz, x, y, z) => (Math.hypot(dy, dz) > 0.75 ? met(O.brassHi) : Math.hypot(dy, dz) < 0.36 ? met(O.silverHi) : O.night));
-  return made(f);
-}
-function sentinelForearm(k, fist) {
-  const f = forge({ K, x: 8, y: [-19, 5], z: [-7, 8] });
-  f.orb(0, 0, 0, 3.4, 3.4, 3.4, () => met(O.brassDim));
-  cog(f, k * 3.1, 0, 0, 4.2, { to: [k, 0, 0], thick: 0.9, teeth: 9, spokes: 0 });
-  turned(f, -11.4, -1.6, prof([-11.4, 5.4], [-9.8, 4.7], [-5, 4.1], [-1.6, 3.2]), (y, a) => {
-    if (y < -10.2 || y > -2.6) return met(O.brassHi);
-    return Math.abs(Math.abs(a) - 1.5) < 0.24 ? met(O.brass) : enamel(a * 4.4, y, 7 + k, 0.14);
-  });
-  if (fist) {
-    // Closed on a hilt that runs from back to front.
-    f.block(0, -14, 0.3, 3.5, 3.3, 4.1, (x, y, z, e) => {
-      const n = wrapT(z + 4.1, 2.05) / 2.05;
-      return n < 0.2 ? met(O.brassLo) : y > -12.2 || Math.abs(x) > 2.9 ? met(O.brassHi) : met(O.brassMid);
-    }, 1.2);
-    f.block(-k * 2, -11.6, 1.6, 1.5, 1.2, 2.8, () => met(O.brass), 0.8);
-  } else {
-    f.block(0, -13.4, 0, 3.1, 2.5, 2.1, () => met(O.brassMid), 1);
-    for (const [z, len] of [[-1.7, 4.4], [0, 5], [1.7, 4.6]]) f.tube([[0, -15, z], [-k * 0.4, -17, z + 0.4], [-k * 1.6, -15 - len * 0.7, z + 0.9]], [1.15, 0.8], (t) => met(wrapT(t * 3, 1) < 0.3 ? O.brassLo : O.brassMid));
-    f.tube([[-k * 2.4, -12.4, 1.6], [-k * 3, -14.6, 3], [-k * 2.6, -16.2, 3.4]], [1.2, 0.8], () => met(O.brass));
-  }
-  return made(f);
-}
-function sentinelThigh(k) {
-  const f = forge({ K, x: 7.5, y: [-24, 4], z: [-7, 8] });
-  rods(f, 21, 2.4);
-  f.orb(0, -0.6, 0, 4, 3.6, 4, () => met(O.brassDim));
-  turned(f, -18.4, -7.4, prof([-18.4, 4.5], [-12, 5.2], [-7.4, 5]), (y, a) => (Math.abs(a - k * 0.35) > 1.5 ? null : y < -17.2 || y > -8.6 || Math.abs(Math.abs(a - k * 0.35) - 1.4) < 0.14 ? met(O.brassHi) : enamel(a * 5, y, 8 + k, 0.12)), { cz: 0.4 });
-  return made(f);
-}
-function sentinelShin(k) {
-  const f = forge({ K, x: 8, y: [-22.6, 5.4], z: [-8, 13] });
-  f.orb(0, 0, 0.4, 3.9, 3.9, 4.2, () => met(O.brassDim));
-  // The knee, a little shield with a wheel at its side.
-  f.orb(0, 0.4, 3.8, 3.3, 4.6, 2.1, (dx, dy, dz) => met(Math.hypot(dx, dy) > 0.74 ? O.brassHi : O.brassMid));
-  cog(f, k * 4, 0, 0.2, 3.9, { to: [k, 0, 0], thick: 0.9, teeth: 9, spokes: 0 });
-  turned(f, -18.6, -3, prof([-18.6, 5.2], [-15, 4.3], [-8, 5.2], [-3, 3.9]), (y, a) => {
-    if (y < -17.4 || y > -4.2) return met(O.brassHi);
-    const w = Math.abs(a);
-    return w < 0.16 || Math.abs(w - 1.25) < 0.15 ? met(O.brassHi) : w > 1.25 ? met(wrapT(y, 3.4) < 0.9 ? O.brassLo : O.brass) : enamel(a * 5, y, 10 + k, 0.12);
-  }, { cz: -0.2 });
-  // The shoe, long in the toe.
-  const len = (z) => (z > 4 ? 3.9 * Math.sqrt(Math.max(0, 1 - ((z - 4) / 8.4) ** 1.7)) : 3.9);
-  f.fill(-4.4, -22, -5.4, 4.4, -15.6, 12.4, (x, y, z) => {
-    const h = z < 1 ? -16.4 : -17.2 - (z - 1) * 0.36;
-    const w = len(z) * (y < -21 ? 1.08 : 1 - Math.max(0, (y + 19.4) / 3.4) ** 2 * 0.45);
-    if (Math.abs(x) > w || y > h || z < -4.8 + Math.max(0, (Math.abs(x) - 2.4)) * 0.9) return null;
-    return y < -21 ? met(O.brassLo) : met(wrapT(z + 1, 2.9) < 0.8 && z > 0 ? O.brassHi : O.brass);
-  });
-  return made(f);
-}
-/** The key in its back, turning. */
-function windingKey(r = 6.6) {
-  const f = forge({ K, x: r * 2.3, y: [-r - 1.5, r + 1.5], z: [-14, 1] });
-  f.tube([[0, 0, 0.6], [0, 0, -10]], 1.5, (t) => met(wrapT(t * 5, 1) < 0.3 ? O.brassHi : O.brass));
-  for (const k of [-1, 1]) f.fill(k < 0 ? -r * 2.2 : 0, -r, -11.6, k < 0 ? 0 : r * 2.2, r, -8.8, (x, y, z) => {
-    const d = Math.hypot((x - k * r * 0.98) / 1.08, y);
-    if (d > r || d < r * 0.5) return null;
-    return met(d > r - 0.9 || d < r * 0.5 + 0.7 ? O.brassHi : Math.abs(z + 10.2) > 0.9 ? O.brass : O.brassMid);
-  });
-  f.orb(0, 0, -10.2, 2.4, 2.4, 2.2, (dx, dy, dz) => met(dz < -0.4 ? O.silverHi : O.brassHi));
-  return made(f);
-}
-/** Its blade: broad, curved, enamel down the back of it and a wheel for a guard. */
-function sentinelBlade() {
-  const f = forge({ K: 1.5, x: [-9, 11], y: 5, z: [-13, 54] });
-  f.lathe(-9, 3, 1.35, wraps.wind(O.hide, O.hideLo, 2.6));
-  cog(f, 0, 0, -10, 2.9, { to: [0, 0, 1], thick: 1.4, teeth: 7, spokes: 0 });
-  f.blade({ path: [[0, 4], [1, 18], [0.8, 34], [-4.6, 52]], l: prof([0, 2.6], [0.6, 3], [0.86, 2.6], [1, 0]), r: prof([0, 3], [0.3, 3.8], [0.72, 6.2], [0.9, 4], [1, 0]), h: prof([0, 1.5], [0.8, 1.2], [1, 0.6]), bevel: 2.4 },
-    steel({ lo: O.steel, base: O.steelMid, hi: O.steelHi, edge: 0xf4f8ff }, { bevel: 1.7, ridge: false, coat: (p) => {
-      if (p.t < 0.05 || p.t > 0.86 || p.s > 1) return null;
-      return p.s > 0.2 || p.d < 0.7 ? met(O.brassHi) : enamel(p.a, p.s + 40, 4, 0.5);
-    } }));
-  cog(f, 0, 0, 4, 5.2, { to: [0, 0, 1], thick: 1.1, teeth: 10, spokes: 0, hub: 0.4 });
-  star(f, 0.6, 0, 11.4, 2.6, { to: [0, 1, 0], thick: 2.2, metal: true });
-  return armed(f);
-}
-
-export function sentinelExtras(parts, piece) {
-  bare(parts, { shoulder: 16.4, hips: 5.8 });
-  // It carries the blade low and level, and brings it back to the same place every time.
-  parts.guard = { rx: 0.12, rz: 0.16, re: -0.62, rb: 0.02, lx: 0.02, lz: 0.14, le: -0.3 };
-  parts.reach = [[53, 0], [40, 6]];
-  parts.body.add(piece('body', sentinelBody));
-  hang(parts.hip, piece, 'hips', sentinelHips);
-  parts.head.add(piece('head', sentinelHead));
-  parts.key = hang(parts.body, piece, 'key', windingKey, [0, 15.8, -12.4]);
-  parts.wheels = [];
-  for (const [k, s] of SIDES) {
-    parts[`arm${s}`].add(piece(`upper${s}`, () => sentinelUpperArm(k)));
-    const w = hang(parts[`arm${s}`], piece, 'wheel', shoulderWheel, [k * 4.6, 1, 0], [0, k > 0 ? 0 : Math.PI, k * 0.26]);
-    parts.wheels.push(w);
-    parts[`elbow${s}`].add(piece(`fore${s}`, () => sentinelForearm(k, k > 0)));
-    parts[`leg${s}`].add(piece(`thigh${s}`, () => sentinelThigh(k)));
-    parts[`knee${s}`].add(piece(`shin${s}`, () => sentinelShin(k)));
-    parts[`cloth${s}`].add(piece(`skirt${s}`, () => sentinelSkirt(k)));
-  }
-  parts.sword.add(piece('blade', sentinelBlade));
-}
-
 /* ------------------------------ the Lost Star-Reader ------------------------------ */
 
+const K = 1.2;
 const VOID = 0x080b20;
 /** Midnight cloth: `u` across its folds (-1 in the hollow of one to 1 on its crest), `k` brighter or darker. */
 const night = (u, k = 1) => tone(u > 0.5 ? O.nightMid : u < -0.45 ? O.nightLo : O.night, k);
@@ -609,6 +380,20 @@ function winderDrum() {
   f.block(0, 0, -8, 2.2, 2.2, 2.8, (x, y, z) => met(z < -9.8 ? O.brassWhite : O.brassHi), 0.4);
   f.orb(0, 0, -7, 3.6, 3.6, 1.6, () => met(O.brass));
   return made(f);
+}
+/** A leaf of metal and enamel in the plane across x: from (x, y, z) along `a` (0 ahead, a quarter turn up), `w` to each side at its broadest, bowed by `bend`. */
+function leaf(f, [x, y, z], a, len, w, { thick = 0.8, bend = 0, col = O.night, rib = met(O.silverMid), rim = met(O.silverHi), shape = prof([0, 0.5], [0.42, 1], [0.78, 0.62], [1, 0.06]) } = {}) {
+  const [c, s] = [Math.cos(a), Math.sin(a)];
+  const m = len + w + Math.abs(bend);
+  f.fill(x - thick, y - m, z - m, x + thick, y + m, z + m, (px, py, pz) => {
+    const [dy, dz] = [py - y, pz - z];
+    const t = (dz * c + dy * s) / len;
+    if (t < 0 || t > 1) return null;
+    const v = dy * c - dz * s - bend * t * t;
+    const e = shape(t) * w - Math.abs(v);
+    if (e < 0 || Math.abs(px - x) > thick * (0.55 + Math.min(1, e) * 0.45)) return null;
+    return e < 0.85 ? rim : Math.abs(v) < 0.42 && t < 0.8 ? rib : col;
+  });
 }
 function winderHead() {
   const f = forge({ K: KW, x: 14, y: [-14, 24], z: [-12, 19] });

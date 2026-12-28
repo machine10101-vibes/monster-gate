@@ -15,7 +15,7 @@ import { BONES, MAN_U } from './manForm.js';
  * hangs on him, toes: where on his foot they are jointed, for one that goes on them (then `bones.sole` is how high his heel stands), burns: his glowing parts are lit on their own (`model.fire`), kind: how he goes about it (below) }.
  *
  * A kind: { calm, up, run: his stance about his business, hunting, and at a run; habits; blows: { name: [coil, end, how] };
- * stagger; beat; fall; after(stand, m, dt, s): what he does once a blow is over, laid on his stance; each(m, dt, C, s, wind, blow): anything of his own }.
+ * stagger; beat; fall; time(s, wind, blow): when in the blow he is, for one who does not go evenly through it; after(stand, m, dt, s): what he does once a blow is over, laid on his stance; each(m, dt, C, s, wind, blow): anything of his own }.
  */
 const { sin, max, min } = Math;
 
@@ -85,7 +85,7 @@ export function poseMan(m, dt, { t, hk = 0, look = 0, s = null, wind = 0.55, blo
   const hot = !!how && s < (how[2].hold ?? 0.24) + (how[2].back ?? 0.5);
   const reeling = st === 'stagger';
   const tracked = reeling ? null : track?.(stand);
-  const T = tracked || (reeling ? O.stagger : hot ? strokePose(stand, how, s, wind) : stand);
+  const T = tracked || (reeling ? O.stagger : hot ? strokePose(stand, how, O.time ? O.time(s, wind, blow) : s, wind) : stand);
   const C = poseFighter(m, dt, T, {
     t, hk, look, calm: hot || reeling || tracked ? 0 : 1, rate: reeling ? 16 : tracked ? 45 : hot ? 16 + 60 * min(1, max(0, (s + wind) / 0.14)) : 10, habits: O.habits, run: O.run, slouch: 0.08, ...O.beat,
   });

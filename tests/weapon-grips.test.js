@@ -252,10 +252,26 @@ test('Ser Brannoch has his sword up at his right shoulder, whoever is moving him
   minding('brannoch', ([w], at) => assert.ok(w.y > -0.25, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`), 200);
 });
 
+test('Quill Marrow leans on his dipper with its foot on the floor, and takes it up when there is a hunter', () => {
+  eachHold('quillmarrow', ([w], at) => assert.ok(w.y > (/idle/.test(at) ? 0.97 : 0.7), `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`));
+  minding('quillmarrow', ([w], at) => assert.ok(w.y > 0.97, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`), 200);
+});
+
+test('Mother Oletha holds her distaff upright at her side, whatever she is doing and whoever is moving her', () => {
+  eachHold('oletha', ([w], at) => assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`));
+  minding('oletha', ([w], at) => assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`), 200);
+});
+
 test('a Hive Guard has its spear on its butt at its post, whatever it smells or feels for, and levels it for a hunter', () => {
   const check = ([w], at) => (/chase/.test(at) ? assert.ok(w.y > 0 && w.z > 0.6, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`) : assert.ok(w.y > 0.95, `${at}: up ${w.y.toFixed(2)}`));
   eachHold('hiveguard', check);
   minding('hiveguard', check, 200);
+});
+
+test('a Brass Sentinel has its sword upright at its shoulder, on whatever errand its head is, and up before it for a hunter', () => {
+  const check = ([w], at) => (/chase/.test(at) ? assert.ok(w.y > 0.35 && w.z > 0.4, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`) : assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}`));
+  eachHold('brasssentinel', check);
+  minding('brasssentinel', check, 260);
 });
 
 test('a Moth-Caller has its staff on its foot beside it, and up before it for a hunter, whatever it does with the light', () => {

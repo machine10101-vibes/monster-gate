@@ -7,7 +7,7 @@
  * Their maps are in src/data/greatDens.js, and how each fights on its ground in src/data/greatKits.js. Shared by the
  * client (models, windups, the solo brain) and the World 1 server, which runs them. An attack is one of
  * the shapes of src/data/areaBoss.js and hits every hunter who stands in it. Beside the shape each names:
- *   part    the stroke the body makes (src/entities/areaBossAI.js, src/entities/crawlerAI.js)
+ *   part    the stroke the body makes (each one's own file, by src/entities/greatBossAI.js)
  *   fx      what breaks out of the floor where it lands (src/entities/greatFx.js)
  *   label   its name, for the bestiary
  */
@@ -27,8 +27,8 @@ export const GREAT_LORD_COOLDOWN = { calm: [1.25, 2.0], enraged: [0.55, 1.0] };
 export const GREAT_RAGE = 1.3;
 
 /**
- * `form`: 'man' stands on the swordsman's skeleton (src/entities/broodModel.js), 'crawler' goes on as
- * many legs as it has (src/entities/crawlerModel.js). `humanoid` bosses leave finished gear; the others leave the
+ * `form`: 'man' stands on two legs, or would (src/entities/man.js), 'crawler' goes on as
+ * many legs as it has, or none. `humanoid` bosses leave finished gear; the others leave the
  * parts of themselves it is made from (src/data/greatGear.js).
  */
 export const GREAT_BOSSES = {
