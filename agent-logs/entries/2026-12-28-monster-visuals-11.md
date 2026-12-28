@@ -191,4 +191,8 @@ All times UTC; the task is this one, the number the monster.
 
 ## Release
 
-Not released yet.
+- Pull request #1013, squash-merged at `7a51a90d`, 2026-12-28 11:08 UTC; all its checks passed. "Build and publish GitHub Pages" (11:09) and "World 1 production verification" (11:21) passed on that commit.
+- World 1 deployed by hand at 11:20 UTC (Render `dep-dcp4c4btqb8s739nhn50`), answering `/healthz` with build `7a51a90dbf05` by 11:22. `/healthz` had counted one player on the old build while the new one was being made. Of `server/` and `src/data/`, only `greatBestiary.js` (codex texts), a comment in `greatBosses.js` and the mended test had changed.
+- The ten are marked done on the owner's checklist, with their new pictures.
+- Not done: the checklist's copies in Google Drive. This session has no tools for the Drive connector, so they still show these ten as they were.
+- Not touched: #761 (the owner's, open) and #862.
