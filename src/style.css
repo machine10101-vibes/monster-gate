@@ -7796,8 +7796,10 @@ body.touch #first-run { top: calc(env(safe-area-inset-top, 0px) + 18% + 64px); }
   body.touch .panel-card .cf-forge .cf-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   body.touch .panel-card .cf-forge .cf-listcol { max-height: max(150px, calc(100dvh - 222px)); }
   body.touch .panel-card .cf-forge .cf-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
-  body.touch .panel-card .cf-forge .cf-detail { position: static; max-height: max(150px, calc(100dvh - 222px)); overflow-y: auto; overscroll-behavior: contain; }
-  body.touch .panel-card .cf-forge .cf-view { max-height: 32vh; }
+  /* The turning view stands beside the words, as at the Smithy, so the Forge button stays in sight under them. */
+  body.touch .panel-card .cf-forge .cf-detail { position: static; display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); align-items: start; max-height: max(150px, calc(100dvh - 222px)); overflow-y: auto; overscroll-behavior: contain; }
+  body.touch .panel-card .cf-forge .cf-detail > :is(:not(.cf-view, .cf-info), .cf-info:first-child) { grid-column: 1 / -1; }
+  body.touch .panel-card .cf-forge .cf-view { position: sticky; top: 0; max-height: 32vh; }
 }
 @media (max-aspect-ratio: 1/1) {
   body.touch .panel-card .cf-forge .cf-cat { flex: 1 1 30%; }

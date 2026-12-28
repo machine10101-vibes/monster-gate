@@ -71,4 +71,6 @@ test('an item picture has a pixel for each of the screen\'s, and no more than it
 test('the turning view of a piece keeps its height in the scrolling card of a phone', () => {
   // It hides what overflows it, so in a column that is too short it would shrink to nothing.
   assert.match(src('../src/style.css'), /\n\.cf-view \{[^}]*flex: none;[^}]*aspect-ratio: 4 \/ 3;/);
+  // And there it stands beside the words, so it does not push the Forge button out of the card.
+  assert.match(src('../src/style.css'), /\.cf-forge \.cf-detail \{ position: static; display: grid;/);
 });

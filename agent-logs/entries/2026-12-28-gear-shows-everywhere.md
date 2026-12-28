@@ -17,9 +17,38 @@
 
 - `groundArmorMesh` in `src/world/groundItemModel.js`, `dressDrops` in `src/main.js`: armor on the ground is the piece itself, sized by slot. The gem stands for it until it is built, one piece at a time. The last ten pieces are kept, so one that comes back into view is there at once.
 - `sharp` in `src/ui/catalog.js`: a picture has a pixel for each of the screen's, up to the 192 it is drawn with, and is made small with the good filter. `src/style.css` gives it its size on the page, so no layout moves. Used by every menu, the hotbar, loot window, loot feed, portraits and character screen.
-- `src/style.css`: the Exchange shows pictures smooth, and `.cf-view` keeps its height.
+- `src/style.css`: the Exchange shows pictures smooth, and `.cf-view` keeps its height. On a sideways phone the Forge's turning view stands beside the words, as at the Smithy, so the Forge button is in sight under them.
+- Cost: the first of a kind on the ground takes about 50 to 300 ms to build on the test machine. A copy after that is quick.
 
 ## Failures and retries
 
 - 2026-12-28 02:05, audit of all gear, iteration 1. "Cannot read properties of undefined (reading 'traverse')" for every piece. Cause: my script read the wrong field of `buildSubject`. Retry: read `spin`. 1,693 of 1,693 built.
 - 2026-12-28 02:15, in-game pictures, iteration 1. The Forge was not in its picture. Cause: the game closes the Forge when the hunter is far from the anvil. Retry: the panel is given another name after it opens. Shown.
+- 2026-12-28 02:43, in-game pictures, iteration 2. With its height back, the turning view filled the sideways phone's Forge card and pushed the words out of it. Cause: the card stacks the view over the words. Retry: the two stand side by side. Picture, words and button all show on the All, Arrowheads, Plates and Upgrade tabs.
+- 2026-12-28 02:43, in-game pictures, iteration 2. The hunter held a plain blade with the greatsword on the back. Cause: my script wrote the weapon into the save of a level 1 hunter, and the game rightly refused to draw a level 48 sword. Retry: levels set, and the game's own Equip used. One weapon, in the hand and on the hotbar. Not a game bug.
+- 2026-12-28 02:28, git. The first push went to `claude/gear-upgrades-everywhere-1798423676`, not the branch this session was given. Cause: I made a branch by an older habit. Retry: the same commit pushed to `ccr-d039e19a-ie5asf`, whose old commits had all been merged in #512. The extra branch is still on GitHub until the owner says to delete it.
+
+## Checks
+
+- All 596 test files, 4,998 tests: passed, 0 failed. This ran before the Forge card was laid side by side. After that the 40 test files that read the style sheet ran again: 374 passed, 0 failed.
+- New `tests/gear-everywhere.test.js`: 5 tests passed.
+- `npm run build`: passed, again after the last change.
+- `node server/scripts/smoke.mjs`: "smoke ok: two clients, move + chat in sync, /healthz ok".
+- Browser, the real game as a dev guest, computer (1280 x 720) and sideways phone (844 x 390): hunter, another hunter, six pieces on the ground, bag, Forge, Exchange, character screen and inspect. No page errors. Every gem became its piece. Upright phone (390 x 844): the four Forge tabs.
+- Fighting, quests and the village were not played by hand: nothing in them is changed. Saves are not touched, so `test:persistence` was not run.
+- Not tried on a real phone.
+
+- Known and left: armor on the ground shows the bit of body it is modelled on (a face in a helm, legs in boots), as its bag picture does. The body is part of the armor models.
+- Pictures: `agent-logs/gear-everywhere/`.
+
+## Checklists
+
+- No card applies: no weapon or armor model's own look changed, and no card stands for gear on the ground. Every weapon and armor card is already done. The Drive copies did not need a refresh.
+
+## Reflection
+
+- One improvement to propose, for the owner to decide: a new look for gear could be checked on the ground, in the Exchange and on a sideways phone before it is called done. All four gaps found here were in one of those places or on a phone.
+
+## Release status
+
+- Not released. Pull request open, waiting for the owner's yes. Only the site needs publishing: nothing under `server/`, `src/data` or `supabase/` changed.
