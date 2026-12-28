@@ -80,6 +80,8 @@ const WALKERS = [
   ['gravehusk', 1.2, 4.1, 0.15, ['wander']],
   // (His spade goes into the floor. How he ends is in tests/gravewright-model.test.js: he is taken off his feet, and not to the floor.)
   ['gravewright', 1, 3.1, 0.2, ['wander', 'gravecleave', 'sodscythe', 'coffintoss', 'restlesshands', 'corpsecandle'], null],
+  // (Landing from a leap with no windup before it, his toes are 0.29 m into the floor for a frame. How he ends is in tests/grimmaul-model.test.js: he lies down.)
+  ['grimmaul', 1.05, 4.2, 0.3, ['wander', 'rend', 'moonleap', 'kennelrush', 'packhowl', 'frenzy'], null],
   ['blackrockking', 1, 3, 0.15, ['wander', 'hammerfall', 'sweep', 'rush', 'quake']],
   ['holythroneguard', 1, 3.3, 0.1, ['wander']],
   ['holylightbearer', 1, 3.0, 0.1, ['wander']],

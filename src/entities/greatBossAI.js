@@ -7,6 +7,7 @@ import { rigPose } from './bossSpecials.js';
 import { BROOD_RIGS } from './broodModel.js';
 import { COURT_FACES, COURT_RIGS } from './courtModel.js';
 import { FACES, buildCrawler, crawl, crawlerDead } from './crawlerAI.js';
+import { buildGrimmaul, GRIM_DONE, grimTrack, settles } from './grimmaul.js';
 import { DONE as VANE_DONE, buildGravewright, graveTrack, taken } from './gravewright.js';
 import { KINDS, gatherGreat, strikeGreat } from './greatFx.js';
 import { poseMan } from './man.js';
@@ -38,10 +39,7 @@ function wingsTo(p, f, beat = 0) {
  */
 const OWN = {
   gravewright: { pal: [C.soul, C.soulHi, C.earth, C.bone] },
-  grimmaul: {
-    pal: [0xffb04a, 0xffe0a0, C.stone, C.earth], stand: { lean: 0.42, rx: -0.5, rz: 0.36, re: -0.9, rb: -0.7, lx: -0.5, lz: 0.4, le: -0.9, crouch: 0.26, hx: -0.3 }, tail: true,
-    live(m, { g, headPoint, enraged }) { for (const { R } of monsterEvents(m, 'breath', enraged ? 14 : 5)) { const h = headPoint(m); g.fx.emit(h.x, h.y - 0.3, h.z, Math.sin(m.yaw) * 1.6 + (R() - 0.5), 0.2, Math.cos(m.yaw) * 1.6 + (R() - 0.5), 0xd8d8e0, 0.09, 0.6, -0.4); } },
-  },
+  grimmaul: { pal: [0xffb04a, 0xffe0a0, C.stone, C.earth] },
   hask: {
     pal: [C.blood, C.bloodHi, C.plate, C.bloodDeep], ends: { slam: { rb: 0.42 } },
     live(m, { g, bodyPoint }, k) { for (const { R } of monsterEvents(m, 'drip', 5)) mote(m, g, bodyPoint(m, 0.2 * k, 1.1 * k, -0.4 * k), 0.8, [C.blood, C.bloodDeep], R, { up: -0.4, g: 6, life: 0.7 }); },
@@ -111,7 +109,7 @@ const OWN = {
 };
 
 /** Those who fight with their own hands: the ribbon behind a stroke comes off the claws, which are carved with the forearm (src/entities/strikeFx.js). */
-const BARE = new Set(['grimmaul', 'vorgrath', 'patchwork']);
+const BARE = new Set(['vorgrath', 'patchwork']);
 const bareHanded = (rig) => () => {
   const model = rig();
   const { elbowL, elbowR } = model.parts;
@@ -122,15 +120,35 @@ const bareHanded = (rig) => () => {
 /**
  * Those whose bodies are carved on the man's rig (src/entities/man.js) and who move by a kind of their own: { build, head, plate: how high his name
  * is, both by his scale; track: whatever of a blow is more than a coil and a stroke; throws: which of them is something thrown, that he must
- * know the reach of; dies: `(m, dt, u, side)`, his end; gone: when he goes to dust }.
+ * know the reach of; leaps: which of them is a leap, that carries him with it (`m.leap`); dies: `(m, dt, u, side)`, his end; gone: when he goes to dust }.
  */
 const REMADE = {
+  grimmaul: { build: buildGrimmaul, head: { fwd: 0.5, up: 1.7 }, plate: 2.3, track: grimTrack, leaps: 'moonleap', dies: settles, gone: GRIM_DONE.gone },
   gravewright: { build: buildGravewright, head: { fwd: 0.19, up: 1.56 }, plate: 2.48, track: graveTrack, throws: 'coffintoss', dies: taken, gone: VANE_DONE.gone },
 };
+/**
+ * Where a leap has carried its body, from where the monster itself is: { x, z in metres of the model; k: how far over it is, 0 to 1 }. It is off the
+ * floor from the middle of the windup and down as that ends; the strike then takes the monster the same way, and the body waits there for it.
+ */
+function leapOf(m, { stance, lungeTo, ringOf }, lunge, { wind, hit, wk, bt }) {
+  // (Whoever has only just come sees him land, and not where from.)
+  if (wind) m.sprung = true;
+  else if (!m.sprung) return null;
+  const at = stance(m);
+  const k = wind ? Math.min(1, Math.max(0, wk * 2 - 1)) : 1;
+  const to = lungeTo(at, lunge, ringOf(m));
+  const w = (wind || hit ? 1 : Math.max(0, 1 - bt * 5)) / (m.baseScale || 1);
+  const dx = (at.x + (to.x - at.x) * k - m.x) * w;
+  const dz = (at.z + (to.z - at.z) * k - m.z) * w;
+  return { x: dx * Math.cos(m.yaw) - dz * Math.sin(m.yaw), z: dx * Math.sin(m.yaw) + dz * Math.cos(m.yaw), k };
+}
 /** Such a one, for the shared brain. */
-const manBody = ({ track, throws, dies, gone }, { skills, scale }) => ({
+const manBody = ({ track, throws, leaps, dies, gone }, { skills, scale }, apiOf) => ({
   gone,
-  pose(p, { dt, t, ctx, atk, s, windS }, m) {
+  pose(p, info, m) {
+    const { dt, t, ctx, atk, s, windS } = info;
+    if (atk !== leaps) m.sprung = false;
+    m.leap = leaps && atk === leaps ? leapOf(m, apiOf(), skills[leaps].lunge, info) : null;
     if (throws) m.throwTo = skills[throws].off / (m.baseScale || scale);
     poseMan(m, dt, { t, hk: ctx.hk, look: ctx.lookSm, s: atk ? s : null, wind: windS, blow: atk, track: (stand) => rigPose(m, stand) || (atk && track?.(stand, s, windS, atk)) });
     return { rootY: 0, level: true };
@@ -178,11 +196,10 @@ function make(type) {
         p.open = (p.open ?? 0.2) + (want - (p.open ?? 0.2)) * Math.min(1, dt * (hitAs ? 12 : 5));
         wingsTo(p, p.open, dead ? -0.4 * k1 : hitAs ? -Math.sin(sk * Math.PI) * 0.6 : windAs === 'leap' && wk > 0.5 ? Math.sin(t * 18) * 0.34 : Math.sin(t * 1.4) * 0.05 + Math.sin(c * 2) * 0.05 * gait);
       }
-      if (own.tail) (p.tail || []).forEach((g, i) => g.rotation.set([0.4, 0.05, -0.1, -0.24][i] * (hitAs === 'rush' ? 0.4 : 1) - (dead && i === 0 ? 1.5 * k1 : 0), (dead ? i * 0.12 * k1 : Math.sin(t * 1.3 - i * 0.8) * (0.1 + i * 0.05) + Math.sin(c - i * 0.7) * 0.1 * gait) + (hitAs === 'sweep' || hitAs === 'rake' ? Math.sin(sk * Math.PI) * 0.4 : 0), 0));
       own.extra?.(p, info);
     },
   };
-  if (anew) cfg.body = manBody(anew, b);
+  if (anew) cfg.body = manBody(anew, b, () => boss.api);
   if (!man) {
     cfg.body = {
       // Its feet keep to the floor: a stride is as long as the ground it covers.

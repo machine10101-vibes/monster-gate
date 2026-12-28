@@ -12,7 +12,7 @@ import { BONES, MAN_U } from './manForm.js';
  * `buildMan(form, look)`: `form` has the pieces hips, chest, head, armL/R, foreL/R, handL/R, thighL/R, shinL/R, footL/R, and
  * maybe a jaw; `look`: { held: the piece in his fist, shield: the piece on his other arm, second: that is another weapon, skirts: the piece that bends with
  * his legs, bones: any that differ, unit: how many metres one of the form's units is, cloths: { part: how it drapes } for other cloth on him, extra(parts, joint): whatever else
- * hangs on him, burns: his glowing parts are lit on their own (`model.fire`), kind: how he goes about it (below) }.
+ * hangs on him, toes: where on his foot they are jointed, for one that goes on them (then `bones.sole` is how high his heel stands), burns: his glowing parts are lit on their own (`model.fire`), kind: how he goes about it (below) }.
  *
  * A kind: { calm, up, run: his stance about his business, hunting, and at a run; habits; blows: { name: [coil, end, how] };
  * stagger; beat; fall; after(stand, m, dt, s): what he does once a blow is over, laid on his stance; each(m, dt, C, s, wind, blow): anything of his own }.
@@ -40,6 +40,7 @@ export function buildMan(form, look) {
     const leg = hang(hip, at(B.leg, s), `thigh${k}`);
     const knee = hang(leg, [0, -B.thigh, 0], `shin${k}`);
     const foot = hang(knee, [0, -B.shin, 0], `foot${k}`);
+    if (look.toes) parts[`toes${k}`] = hang(foot, look.toes, `toes${k}`);
     Object.assign(parts, { [`arm${k}`]: arm, [`elbow${k}`]: elbow, [`hand${k}`]: hand, [`leg${k}`]: leg, [`knee${k}`]: knee, [`foot${k}`]: foot });
   }
   // What he holds goes through the middle of his fist, its point up along y.
@@ -56,7 +57,7 @@ export function buildMan(form, look) {
   for (const [k, o] of Object.entries(look.cloths || {})) parts[k].traverse((n) => { if (n.isMesh) cloth.push(drape(n, { legs: [-B.leg[0] * U, B.leg[0] * U], ...o, top: o.top * U })); });
   makeFighter(model, {
     weapon: look.held ? { node: parts.hand, off: Math.PI / 2, roll: 'y', way: 1, grip: 0.4, wrist: true, ...look.weapon } : null,
-    shield: parts.shield, second: !!look.second, jaw: parts.jaw, ears: [parts.earL, parts.earR].filter(Boolean), hip, drapes: cloth, wide: 0.03, lift: 0.17, stride: 1, ...look.gait,
+    shield: parts.shield, second: !!look.second, jaw: parts.jaw, ears: [parts.earL, parts.earR].filter(Boolean), hip, drapes: cloth, wide: 0.03, lift: 0.17, stride: 1, sole: look.toes ? B.sole * U : undefined, ...look.gait,
   });
   model.kind = look.kind;
   const still = { model, obj: root, t: 0, phase: 0, state: 'stand', baseScale: 1, avx: 0, avz: 0, yaw: 0 };
