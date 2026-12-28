@@ -1,6 +1,7 @@
 import { both, carveForm, ell, hoop, lathe, path, slab, vnoise } from '../giantForm.js';
 import { GLOW } from '../piratePaint.js';
 import { around, fire, forged, forgedKind, mod, riveted, wheel } from './bullForm.js';
+import { helix } from './clockPaint.js';
 import { legOf } from './fourLegs.js';
 import { O } from './orreryKit.js';
 
@@ -27,30 +28,6 @@ const plush = (q, ramp = PLUSH, k = 0, seed = 0) => {
   return ramp[Math.max(0, Math.min(4, Math.round(i)))];
 };
 const PIPING = (q) => (q.ny + q.nz * 0.4 > 0.1 ? O.brassHi : O.brassMid);
-/** A coil of wire `r` thick wound round the line from `a` to `b`, `R` from it. */
-export function helix(tag, a, b, R, r, turns) {
-  const v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-  const L = Math.hypot(...v);
-  const u = v.map((n) => n / L);
-  // Any two directions across it will do.
-  const s = Math.abs(u[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
-  let e = [u[1] * s[2] - u[2] * s[1], u[2] * s[0] - u[0] * s[2], u[0] * s[1] - u[1] * s[0]];
-  const m = Math.hypot(...e);
-  e = e.map((n) => n / m);
-  const f = [u[1] * e[2] - u[2] * e[1], u[2] * e[0] - u[0] * e[2], u[0] * e[1] - u[1] * e[0]];
-  const pitch = L / turns;
-  const lay = 1 / Math.hypot(1, pitch / (TAU * R));
-  return {
-    tag, hard: true, d(x, y, z) {
-      const [px, py, pz] = [x - a[0], y - a[1], z - a[2]];
-      const t = px * u[0] + py * u[1] + pz * u[2];
-      const p = px * e[0] + py * e[1] + pz * e[2];
-      const q = px * f[0] + py * f[1] + pz * f[2];
-      const off = mod(t - (Math.atan2(q, p) / TAU) * pitch + pitch / 2, pitch) - pitch / 2;
-      return Math.max(Math.hypot(Math.hypot(p, q) - R, off * lay) - r, -t - r, t - L - r);
-    },
-  };
-}
 const blued = (q) => (q.d > 0 ? 0 : q.ny + q.nz * 0.5 > 0.25 ? O.bluedHi : O.blued);
 
 /* ------------------------------------------------------------ the body, and the window through it ------------------------------------------------------------ */

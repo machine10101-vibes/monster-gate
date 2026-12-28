@@ -13,17 +13,17 @@ import { tone } from './looks.js';
  * `own`: { look (looks.js), build, height (of its nameplate, at its own size),
  *          pace     how many radians of its gait a metre takes (2.4)
  *          pose(p, i, m)   lays the body for this frame; may return { rootY, rootX, spin }.
- *            i: { dt, t, spd, gait (0 to 1), c the gait's own clock, look how far the head turns to the hunter, hk the jolt
- *                 of a hit, state, atk 'bite' | 'pounce' | 'leap' | null, at the seconds from the moment its teeth close (below 0 as
+ *            i: { dt, t, spd, dist (of the hunter), gait (0 to 1), c the gait's own clock, look how far the head turns to the hunter, hk the jolt
+ *                 of a hit, state, atk 'bite' | 'pounce' | 'leap' | 'snap' | null, at the seconds from the moment its teeth close (below 0 as
  *                 it winds up, null between blows), wind how long this windup is, point(ahead, up, right) a place on it }
  *          fall(p, k, i, m)  the same as it goes down, k from 0 to 1; may return { side (how far it rolls over), y }
  *          dead(m, dt, c)  in place of `fall`, for one whose end is all its own
  *          live(m, i)      what comes off it as it goes
- *          flips           true for one that has a `leap` as well as a bite and a pounce
- *          land { bite, pounce, leap }(m, b)   what its blow does beside the marks strikeFx.js leaves; b: { g, x, y, z, yaw, point }
- *          tones { wind, bite, pounce, leap, fall }: [hz, seconds, wave, volume, slide] }
+ *          third           'leap' or 'snap', for one that has that as well as a bite and a pounce
+ *          land { bite, pounce, leap, snap }(m, b)   what its blow does beside the marks strikeFx.js leaves; b: { g, x, y, z, yaw, point }
+ *          tones { wind, bite, pounce, leap, snap, fall }: [hz, seconds, wave, volume, slide] }
  */
-const WIND = { bitewind: 'bite', pouncewind: 'pounce', leapwind: 'leap' };
+const WIND = { bitewind: 'bite', pouncewind: 'pounce', leapwind: 'leap', snapwind: 'snap' };
 const HIT = new Set(Object.values(WIND));
 const { sin, cos, hypot } = Math;
 
@@ -57,7 +57,7 @@ export function makeCritter(type, own) {
         strike(m, P, { dmg: m.def.dmg, reach: m.state === 'bite' ? 2.6 : 3.2, arc: 0.8, knock: 3, col: L.chips });
       }
       if (m.t >= PLAIN.strike) { m.cd = 1.1; to('recover'); }
-      const v = m.state === 'bite' ? 2 : 9;
+      const v = { bite: 2, snap: 0 }[m.state] ?? 9;
       return [ahead * v, side * v];
     }
     if (m.state === 'recover') {
@@ -75,7 +75,7 @@ export function makeCritter(type, own) {
     turn(m, Math.atan2(P.pos.x - m.x, P.pos.z - m.z), 5, dt);
     if ((m.cd || 0) <= 0 && dist < 5) {
       m.sprung = (m.sprung || 0) + (dist < 2.7 ? 0 : 1);
-      to(dist < 2.7 ? 'bitewind' : own.flips && m.sprung % 2 ? 'leapwind' : 'pouncewind');
+      to(dist < 2.7 ? 'bitewind' : own.third && m.sprung % 2 ? `${own.third}wind` : 'pouncewind');
       m.warn('line', 2, dist < 2.7 ? 2.8 : 4.6, PLAIN.wind);
       return [0, 0];
     }
@@ -98,7 +98,7 @@ export function makeCritter(type, own) {
     const { spd, t, hk, lookSm } = ctx;
     const [atk, at, wind] = clock(m, bt);
     m.gaitC = (m.gaitC || 0) + dt * (0.6 + ((own.pace || 2.4) * spd) / B.scale);
-    const i = { dt, t, spd, gait: clamp(spd / (B.speed * 0.55), 0, 1), c: m.gaitC, look: lookSm || 0, hk, state: m.state, atk, at, wind, point: pointOf(m) };
+    const i = { dt, t, spd, dist: ctx.dist || 0, gait: clamp(spd / (B.speed * 0.55), 0, 1), c: m.gaitC, look: lookSm || 0, hk, state: m.state, atk, at, wind, point: pointOf(m) };
     const told = (f, ...a) => { try { return f?.(...a); } catch (e) { m.broke ||= `${type}: ${e.stack || e}`; return null; } };
     const r = own.pose(m.model.parts, i, m) || {};
     const em = m.model.mat?.emissive;

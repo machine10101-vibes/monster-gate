@@ -14,12 +14,13 @@ import { monsterEvents, ownPhase } from './monsterDice.js';
  *   ways          the blows World 1 may pick from, its commonest first, and `local` the ones the landing tour's snap and
  *                 lunge are; `fly` the one it leaves the ground for: { way, from, to, high }
  *   habits        what it does when there is nothing to hunt: [[how much of the time, pose, until when, how soon]], with
- *                 nothing but the first where it only stands; a number of the pose may be asked for as (how far in) => it
+ *                 nothing but the first where it only stands; a number of the pose may be asked for as (how far in) => it, and
+ *                 one that has a paw in hand and does not sit or lie says so with `foot`
  *   voice, warn   how deep it howls (1 for a wolf's own) and how it glows as it winds up
  *   hang          how its tail hangs as it strolls, joint by joint
  *   low, stalk    how many units it goes down when it is flat to the ground, and how far down it goes as it stalks
  *   shiver, worry how fast it shakes its coat, and what it has hold of
- *   act(m, now)   whatever else it does on the frame: its breath, what it throws up
+ *   act(m, now)   whatever else it does on the frame: its breath, what it throws up; `now.own` the habit it is in, and `now.into` how far
  *   names, late   what the landing tour calls those two (`snap` and `lunge`, and whichever wolf), and how long after it
  *                 sets off the second one lands
  *   fire          the material of what glows on it, where that is not always as bright
@@ -217,7 +218,7 @@ export function poseWolf(m, dt, { t, hk = 0, look = 0, spd = 0, dist = 0 }) {
   const fly = hit && hit.way === K.fly.way && B.whole ? clamp((hit.s - K.fly.from) / (K.fly.to - K.fly.from), 0, 1) : 0;
   const flying = fly > 0 && fly < 1;
   W.air = flying ? ALWAYS : NEVER;
-  W.busy = max(sit, lie) > 0.05 ? ALWAYS : AT_IT;
+  W.busy = max(sit, lie, own ? v('foot') : 0) > 0.05 ? ALWAYS : AT_IT;
   W.legs.forEach((L, i) => {
     if (i < 2) {
       const n = i ? 'R' : 'L';
@@ -271,7 +272,7 @@ export function poseWolf(m, dt, { t, hk = 0, look = 0, spd = 0, dist = 0 }) {
     ease(s, lerp(K.hang[i], level[i], clamp(lift, 0, 1.3)) - (i ? 0 : pitch * 0.7 * (1 - sit) - sit * 0.5) + wave, wag * (0.5 + 0.3 * i) + beatT * [0.2, 0.5, 0.9][i] + shiver(3.2 + i) * 0.3, 0, soon(dt, 20));
   });
 
-  K.act?.(m, { B, C, hit, P, t, dt, run, sing, shook, dist, calm });
+  K.act?.(m, { B, C, hit, P, t, dt, run, sing, shook, dist, calm, own, into: G.into });
   // What its feet throw up at a run, and what it scrapes loose as it gathers itself.
   const beat = floor((a / PI) * (gallop > 0.5 ? 1 : 2));
   if (beat !== B.beat) {

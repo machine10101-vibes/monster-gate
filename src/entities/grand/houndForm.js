@@ -1,20 +1,14 @@
-import { both, carveForm, ell, hoop, lathe, path, vnoise } from '../giantForm.js';
+import { both, carveForm, ell, hoop, path, vnoise } from '../giantForm.js';
 import { GLOW } from '../piratePaint.js';
-import { alloy, around, fire, forged, forgedKind, metal, mod, riveted, wheel } from './bullForm.js';
+import { alloy, around, forged, forgedKind, metal, mod, riveted } from './bullForm.js';
 import { C } from './castleKit.js';
 import { legOf } from './fourLegs.js';
-import { helix } from './lionForm.js';
-import { O } from './orreryKit.js';
 
 /**
- * The two hounds, carved with src/entities/giantForm.js on one set of bones: a coursing dog's, deep in the chest and
- * nothing at the waist, half as tall again as a real one. +z is forward, +y is up, x > 0 is its left. A design unit is S
- * metres at its own size.
- *
- * The Clockwork Hound is the Orrery's: a cage of brass ribs with a bellows going inside it, a blue spring for a waist,
- * blue enamel on its skull and its thighs, a wheel in every shoulder and hip, a lamp for each eye, and a key going round
- * between its shoulders. The Kennel Hound is Castle Sangrave's: wet black velvet over a rack of ribs, red eyes, an iron
+ * The Kennel Hound of Castle Sangrave, carved with src/entities/giantForm.js on a coursing dog's bones, deep in the chest
+ * and nothing at the waist, half as tall again as a real one: wet black velvet over a rack of ribs, red eyes, an iron
  * collar with a thorn on every link, the harness of the hunt gone to rags, and a yard of the chain it was kept on.
+ * +z is forward, +y is up, x > 0 is its left. A design unit is S metres at its own size.
  */
 const S = 0.052;
 const TAU = Math.PI * 2;
@@ -31,153 +25,8 @@ const TAIL = [[0, 22.2, -13], [0, 20, -17.4], [0, 16.6, -21], [0, 14, -25.2], [0
 /** Nothing of a foot goes under the floor. */
 const floored = (s) => ({ ...s, d: (x, y, z) => Math.max(s.d(x, y, z), -y) });
 
-/* ------------------------------------------------------------ brass and enamel ------------------------------------------------------------ */
-
-const BRASS = [O.brassLo, O.brassDim, O.brass, O.brassMid, O.brassHi];
-const ENAMEL = [O.nightLo, O.night, O.nightMid, O.nightHi];
-const brass = (q, k = 0, seed = 0) => metal(BRASS, q, k + (q.ny > 0.55 ? 1 : 0), 5, 40 + seed);
-const enamel = (q, k = 0) => ENAMEL[Math.max(0, Math.min(3, Math.round(1.3 + k + q.ny * 0.9 + (vnoise(q.x / 5, q.y / 5, q.z / 5, 771) - 0.5) * 0.6)))];
-const blued = (q) => (q.d > 0 ? 0 : q.ny + q.nz * 0.5 > 0.25 ? O.bluedHi : O.blued);
-
-const RIBS = [9.4, 7, 4.6, 2.2, -0.2];
-function clockBody() {
-  const rib = (z, k) => {
-    const [ry, w] = [6.3 - k * 0.42, 5 - k * 0.24];
-    const cy = 18.8 + k * 0.3;
-    return both((s) => path('rib', [[0, cy + ry, z - 1.6], [s * w * 0.7, cy + ry * 0.74, z - 1], [s * w, cy + 0.6, z], [s * w * 0.78, cy - ry * 0.68, z + 0.9], [0, cy - ry, z + 1.4]], 0.82, 0.7, { hard: true }));
-  };
-  return carveForm({
-    K: 2, pivot: BODY, box: [-8, 8, 10, 29, -16, 15], shell: 0, blend: 1.4, core: O.brassDim,
-    shapes: [
-      // His breastplate, the shoulders over it, and the rack.
-      { ...ell('breast', [0, 18.6, 10.2], [4.6, 6, 4]), d: (x, y, z) => Math.max(ell('', [0, 18.6, 10.2], [4.6, 6, 4]).d(x, y, z), 9.6 - z) },
-      path('spine', [[0, 25.4, 9.6], [0, 25.2, 3], [0, 23.6, -4], [0, 24, -9], [0, 22.4, -13]], 1.35, 1.1, { hard: true }),
-      path('keel', [[0, 12.6, 10], [0, 12.9, 4], [0, 14.4, -0.6]], 0.95, 0.8, { hard: true }),
-      ...RIBS.flatMap(rib),
-      // The waist is a spring, and behind it the hips.
-      helix('coil', [0, 20.2, -1.6], [0, 20.8, -7.4], 2.9, 0.78, 4),
-      path('rod', [[0, 20, 0], [0, 20.8, -8]], 1.1, 1.1, { hard: true }),
-      ell('rump', [0, 20.6, -10], [4.2, 4.5, 4.6]),
-      hoop('band', [0, 20.6, -7.4], 3.7, 0.7, 'z', { h: 1.2 }),
-      lathe('boss', [0, 26.6, 5], [[0, 1.5], [1.4, 2.1]], 'y'),
-    ],
-    paint(q) {
-      if (q.d > 0) return 0;
-      const { tag, x, y, z } = q;
-      if (tag === 'coil') return blued(q);
-      if (tag === 'rod') return O.steelLo;
-      if (tag === 'spine') return mod(z, 2.4) < 0.5 ? O.brassLo : q.ny > 0.5 ? O.brassHi : O.brassMid;
-      if (tag === 'keel' || tag === 'band' || tag === 'boss') return O.brassMid;
-      if (tag === 'rib') return Math.abs(q.nx) > 0.6 ? O.brassMid : q.ny > 0 ? O.brassHi : O.brass;
-      if (tag === 'breast') {
-        if (z < 10.4) return O.brassHi;
-        // The Orrery's sun on his chest.
-        const r = Math.hypot(x, y - 19);
-        const ray = Math.abs(mod((Math.atan2(x, y - 19) / TAU) * 8, 1) - 0.5) * 2;
-        return r < 1.4 ? O.brassWhite : r < 4 && ray > r * 0.24 ? O.brassHi : r < 4.6 ? enamel(q, -0.3) : brass(q);
-      }
-      return Math.abs(x) < 0.5 && y > 22 ? O.brassHi : z < -11.6 ? brass(q) : z < -11.2 ? O.brassHi : enamel(q, 0.2);
-    },
-  });
-}
-/** What breathes: a bellows with a fire in it. */
-const LUNG = [0, 19, 4.6];
-const lung = () => carveForm({
-  K: 1.9, pivot: LUNG, box: [-4, 4, 13, 25, -1, 10], shell: 0, blend: 0.5, core: O.copperLo,
-  shapes: [0, 1, 2, 3].map((k) => ell('fold', [0, 19, 7.8 - k * 2.2], [3.2 - k * 0.16, 4.7 - k * 0.3, 1.35])),
-  paint: (q) => (q.d > 0 ? 0 : q.crease > 0.3 ? fire(0.7) : q.ny > 0.2 ? O.copperHi : O.copper),
-});
-const KEY = [0, 27.4, 5];
-const key = () => carveForm({
-  K: 2.2, pivot: KEY, box: [-5, 5, 26, 36, 3, 7], shell: 0, blend: 0.6, core: O.brassDim,
-  shapes: [path('shaft', [[0, 26.6, 5], [0, 31, 5]], 0.75, 0.75, { hard: true }), ...both((s) => [hoop('bow', [s * 2.2, 32.6, 5], 1.9, 0.75, 'z', { h: 1.3 })]), ell('knot', [0, 32.2, 5], [0.9, 1.5, 0.9], { hard: true })],
-  paint: (q) => (q.d > 0 ? 0 : q.tag === 'shaft' ? O.steelMid : q.ny > 0.3 ? O.brassHi : O.brassMid),
-});
-
-const clockNeck = (i) => {
-  const [a, b] = [NECK[i], NECK[i + 1] || HEAD];
-  const r = 3.4 - i * 0.55;
-  return carveForm({
-    K: 2, pivot: a, box: around(a, b, [5, 5, 5]), shell: 0, blend: 0.8, core: O.brassDim,
-    shapes: [path('neck', [a, b], r, r - 0.4), ...[0.06, 0.52].map((t) => ell('lame', [0, a[1] + (b[1] - a[1]) * t + 0.3, a[2] + (b[2] - a[2]) * t], [r + 0.65, 0.95, r + 0.75], { hard: true, rot: [0.78, 0, 0] }))],
-    paint: (q) => (q.d > 0 ? 0 : q.tag === 'lame' ? brass(q, 0.6) : enamel(q, -0.4)),
-  });
-};
-
 /** A tooth from a gum at `a`, down (or up) to `b`. */
 const tooth = (a, b, r = 0.42) => path('fang', [a, b], r, 0.1, { hard: true });
-function clockHead() {
-  return carveForm({
-    K: 2.5, pivot: HEAD, box: [-6, 6, 25, 40, 9, 32], shell: 0, blend: 1.1, core: O.brassDim,
-    shapes: [
-      ell('skull', [0, 31, 17], [3.4, 3.1, 4.2]),
-      path('snout', [[0, 30.6, 19], [0, 29.9, 24], [0, 29.4, 28.8]], 2.35, 1.45),
-      ell('nose', [0, 30, 29.8], [1.15, 0.95, 0.9], { hard: true }),
-      path('ridge', [[0, 34, 14.4], [0, 33.6, 18], [0, 32.4, 21], [0, 31.4, 26.6]], 0.7, 0.5, { hard: true }),
-      ...both((s) => [
-        // Each lamp has a hood and a rim.
-        lathe('lamp', [s > 0 ? 1.7 : -3.9, 31.7, 20], [[0, 1.5], [2.2, 1.5]], 'x'),
-        path('hood', [[s * 3.5, 32.6, 17.8], [s * 3.4, 33.6, 20], [s * 2.6, 32.8, 21.8]], 0.7, 0.45, { hard: true }),
-        path('ear', [[s * 2.5, 33, 15.8], [s * 3.4, 35.6, 13.4], [s * 3.3, 37.4, 10]], 1.5, 0.2, { hard: true, flat: 0.55 }),
-        lathe('bolt', [s > 0 ? 2.4 : -4, 28.4, 17.6], [[0, 1.4], [1.6, 1.2]], 'x'),
-        tooth([s * 1.05, 28.9, 28], [s * 1.05, 26.6, 28.4], 0.5),
-        ...[0, 1, 2, 3].map((k) => tooth([s * (1.3 + k * 0.18), 28.8, 26.4 - k * 1.5], [s * (1.35 + k * 0.18), 27.5, 26.5 - k * 1.5])),
-      ]),
-    ],
-    paint(q) {
-      if (q.d > 0) return 0;
-      const { x, y, z, tag } = q;
-      const ax = Math.abs(x);
-      if (tag === 'fang') return O.steelHi;
-      if (tag === 'nose') return O.soot;
-      if (tag === 'ridge' || tag === 'hood') return O.brassHi;
-      if (tag === 'bolt') return Math.hypot(y - 28.4, z - 17.6) < 0.6 ? O.brassLo : O.brassHi;
-      if (tag === 'lamp') { const r = Math.hypot(y - 31.7, z - 20); return ax > 3.4 && r < 1.05 ? (r < 0.55 ? 0xffffff : 0xffe49a) | GLOW : O.brassLo; }
-      if (tag === 'ear') return q.shape.along(x, y, z) > 0.8 || q.nx * x < 0 ? O.brassHi : enamel(q, 0.4);
-      if (q.ny < -0.6 && z > 18) return O.brassLo;
-      if (tag === 'snout') return Math.abs(mod(z, 3.2)) < 0.42 || y < 29 ? O.brassHi : z > 27 ? brass(q) : enamel(q, 0.2);
-      return z < 14.4 ? O.brassMid : enamel(q, 0.3);
-    },
-  });
-}
-const clockJaw = () => carveForm({
-  K: 2.5, pivot: JAW, box: [-5, 5, 24.6, 31, 14, 31], shell: 0, blend: 0.8, core: O.brassDim,
-  shapes: [path('jaw', [[0, 27.8, 18.6], [0, 27, 23], [0, 27.2, 27.8]], 1.7, 0.95), ...both((s) => [
-    path('arm', [[s * 2.7, 28.4, 17.6], [s * 1.8, 27.4, 20.6]], 0.8, 0.6, { hard: true }), tooth([s * 0.8, 27.4, 27.6], [s * 0.85, 29.3, 28.1], 0.42), ...[0, 1, 2].map((k) => tooth([s * (1 + k * 0.2), 27.6, 25.8 - k * 1.6], [s * (1.05 + k * 0.2), 28.7, 25.9 - k * 1.6], 0.36)),
-  ])],
-  paint: (q) => (q.d > 0 ? 0 : q.tag === 'fang' ? O.steelHi : q.tag === 'arm' ? O.brassHi : q.ny > 0.5 ? fire(0.5) : brass(q)),
-});
-
-const clockUpper = ({ side: s, front, hip, knee }) => {
-  const [hx, hy, hz] = hip;
-  return carveForm({
-    K: 2, pivot: hip, box: around(hip, knee, [3.6, 3.4, 5, 5, 5, 5.6]), shell: 0, blend: 1.2, core: O.nightLo,
-    shapes: [
-      ell('limb', [hx + s * 0.1, hy - 1.4, hz + (front ? -0.4 : 0.8)], front ? [2, 4.4, 3.3] : [2.3, 5, 4.4]),
-      path('limb', [[hx, hy - 3, hz + (front ? -0.8 : 1.4)], knee], front ? 2.3 : 2.9, 1.7),
-      ell('joint', knee, [1.9, 1.7, 1.7], { hard: true }),
-      hoop('cuff', [knee[0], knee[1] + 2.1, knee[2] + (front ? 0.8 : -1.1)], 1.9, 0.6, 'y'),
-    ],
-    paint: (q) => (q.d > 0 ? 0 : q.tag === 'joint' ? brass(q) : q.tag === 'cuff' ? O.brassHi : Math.abs(q.nx) < 0.3 && Math.abs(q.nz) > 0.7 ? O.brassMid : enamel(q, 0.2)),
-  });
-};
-/** A shin of two rods with a collar at each end, and the spring that goes with it. */
-const clockLower = ({ front, knee, hock }) => {
-  const at = (t, z = 0) => [0, 1, 2].map((n) => knee[n] + (hock[n] - knee[n]) * t + (n === 2 ? z : 0));
-  return carveForm({
-    K: 2.1, pivot: knee, box: around(knee, hock, [2.8, 2.8, 3.4]), shell: 0, blend: 0.5, core: O.steelLo,
-    shapes: [
-      path('rod', [at(0, 0.7), at(1, 0.5)], 0.95, 0.8, { hard: true }), helix('coil', at(0.12, front ? -0.9 : -1), at(0.9, -0.8), 0.95, 0.42, 6),
-      ell('collar', at(0.02), [1.75, 1.2, 1.9], { hard: true }), ell('collar', at(0.98), [1.6, 1.4, 1.7], { hard: true }),
-    ],
-    paint: (q) => (q.d > 0 ? 0 : q.tag === 'rod' ? (q.nz > 0.3 ? O.steelHi : O.steelMid) : q.tag === 'coil' ? blued(q) : brass(q, 0.3)),
-  });
-};
-const clockCannon = ({ hock, paw }) => carveForm({
-  K: 2.1, pivot: hock, box: around(hock, paw, [2.6, 2, 2.6]), shell: 0, blend: 0.7, core: O.brassDim,
-  shapes: [path('bone', [hock, paw], 1.35, 1.2), hoop('cuff', [hock[0], hock[1] * 0.45 + paw[1] * 0.55, hock[2] * 0.45 + paw[2] * 0.55], 1.35, 0.45, 'y')],
-  paint: (q) => (q.d > 0 ? 0 : q.tag === 'cuff' ? O.brassHi : brass(q)),
-});
 const pawForm = (skin, claw, core) => ({ paw: [x, y, z] }) => carveForm({
   K: 2.3, pivot: [x, y, z], box: [x - 3.4, x + 3.4, 0, y + 2.4, z - 2.6, z + 6.4], shell: 0, blend: 0.45, core,
   shapes: [
@@ -189,19 +38,6 @@ const pawForm = (skin, claw, core) => ({ paw: [x, y, z] }) => carveForm({
   ].map(floored),
   paint: (q) => (q.d > 0 ? 0 : q.tag === 'claw' ? claw : skin(q)),
 });
-const clockPaw = pawForm((q) => brass(q, q.tag === 'toe' ? 0.6 : 0), O.steelHi, O.brassDim);
-const clockTail = (i) => {
-  const [a, b] = [TAIL[i], TAIL[i + 1]];
-  const r = 1.35 - i * 0.24;
-  return carveForm({
-    K: 2.1, pivot: a, box: around(a, b, [2.6, 2.6, 2.8]), shell: 0, blend: 0.4, core: O.brassDim,
-    shapes: [...[0.08, 0.36, 0.64, 0.92].map((t, k) => ell(k % 2 ? 'dark' : 'bead', [0, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], r - k * 0.05)), ...(i === 3 ? [ell('ball', b, 1.5, { hard: true })] : [])],
-    paint: (q) => (q.d > 0 ? 0 : q.tag === 'dark' ? blued(q) : q.tag === 'ball' ? O.brassHi : brass(q)),
-  });
-};
-
-/** The wheels in its shoulders and its hips. */
-const COGS = LEGS.map((L) => ({ id: `${L.id}g`, on: `${L.id}u`, side: L.side, r: L.front ? 2.5 : 2.9, at: [L.hip[0] + L.side * (L.front ? 2.2 : 2.5), L.hip[1] - 1, L.hip[2] + (L.front ? -0.4 : 0.6)] }));
 
 /* ------------------------------------------------------------ velvet, iron and bone ------------------------------------------------------------ */
 
@@ -364,7 +200,7 @@ const kennelTail = (i) => {
   });
 };
 
-/* ------------------------------------------------------------ putting them together ------------------------------------------------------------ */
+/* ------------------------------------------------------------ putting it together ------------------------------------------------------------ */
 
 const bones = (m) => [
   { id: 'body', parent: null, pivot: BODY, make: m.body },
@@ -379,33 +215,22 @@ const bones = (m) => [
     { id: `${L.id}p`, parent: `${L.id}c`, pivot: L.paw, make: () => m.paw(L) },
   ]),
 ];
-const SPEC = {
-  clock: [
-    ...bones({ body: clockBody, neck: clockNeck, head: clockHead, jaw: clockJaw, tail: clockTail, upper: clockUpper, lower: clockLower, cannon: clockCannon, paw: clockPaw }),
-    { id: 'lung', parent: 'body', pivot: LUNG, make: lung },
-    { id: 'key', parent: 'body', pivot: KEY, make: key },
-    ...COGS.map((w) => ({ id: w.id, parent: w.on, pivot: w.at, make: () => wheel({ r: w.r, thick: 0.45, K: 2.2, spokes: 4, deep: 0.6, teeth: 12 }) })),
-  ],
-  kennel: [
-    ...bones({ body: kennelBody, neck: kennelNeck, head: kennelHead, jaw: kennelJaw, tail: kennelTail, upper: kennelUpper, lower: kennelLower, cannon: kennelCannon, paw: kennelPaw }),
-    { id: 'collar', parent: 'neck0', pivot: COLLAR, make: collar },
-    ...CHAIN.map((at, i) => ({ id: `chain${i}`, parent: i ? `chain${i - 1}` : 'neck0', pivot: at, make: () => chain(i) })),
-  ],
-};
+const SPEC = [
+  ...bones({ body: kennelBody, neck: kennelNeck, head: kennelHead, jaw: kennelJaw, tail: kennelTail, upper: kennelUpper, lower: kennelLower, cannon: kennelCannon, paw: kennelPaw }),
+  { id: 'collar', parent: 'neck0', pivot: COLLAR, make: collar },
+  ...CHAIN.map((at, i) => ({ id: `chain${i}`, parent: i ? `chain${i - 1}` : 'neck0', pivot: at, make: () => chain(i) })),
+];
 
-const kinds = {};
-function build(name) {
-  const kind = (kinds[name] ||= forgedKind(SPEC[name], S));
+let kind;
+export function buildKennelHound() {
+  kind ||= forgedKind(SPEC, S);
   const { root, groups: g, mat } = forged(kind);
   const legs = LEGS.map((L) => legOf(L, { u: g[`${L.id}u`], l: g[`${L.id}l`], c: g[`${L.id}c`], p: g[`${L.id}p`] }, BODY));
   const parts = {
     unit: S, body: g.body, at: [BODY[1], BODY[2]], neck: NECK.map((_, i) => g[`neck${i}`]), head: g.head, jaw: g.jaw, tail: TAIL.slice(0, -1).map((_, i) => g[`tail${i}`]),
     haunch: [1.4, -9.4], withers: [1.6, 8], legs, eyes: g.head,
-    lung: g.lung, key: g.key, cogs: name === 'clock' ? COGS.map((w) => ({ g: g[w.id], turn: w.side })) : [],
-    chain: name === 'kennel' ? CHAIN.map((_, i) => g[`chain${i}`]) : [],
+    chain: CHAIN.map((_, i) => g[`chain${i}`]),
     strikers: [{ node: g.jaw, kind: 'claw' }, ...legs.filter((l) => l.front).map((l) => ({ node: l.p, kind: 'claw' }))],
   };
   return { root, mat, parts, tris: kind.tris };
 }
-export const buildClockHound = () => build('clock');
-export const buildKennelHound = () => build('kennel');

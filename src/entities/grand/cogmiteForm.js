@@ -1,6 +1,7 @@
-import { carveForm, clamp01, ell, hoop, horn, joinForms, lathe, less, pair, path, slab, toneAt } from '../giantForm.js';
-import { cut, lit, metal } from '../manForm.js';
+import { carveForm, clamp01, ell, hoop, horn, joinForms, lathe, less, pair, path, slab } from '../giantForm.js';
+import { cut } from '../manForm.js';
 import { GLOW } from '../piratePaint.js';
+import { BRASS, COPPER, ENAMEL, PIT, STAR, STEEL, blued, brass, copper, enamel, fract, jewel, pair3, plain, steel, stuff, wheel } from './clockPaint.js';
 
 /**
  * The Cogmite of the Starfall Orrery, carved in pieces: a watch that was taught to walk. Its shell is two cases of night-blue enamel with a
@@ -11,12 +12,11 @@ import { GLOW } from '../piratePaint.js';
  *
  * One unit is 0.05 m; +z is the way it faces, and x above 0 is its left. A leg is three bones, each carved out along +x with its back up.
  */
-const { abs, atan2, cos, floor, hypot, max, min, PI, sin, sqrt } = Math;
+const { abs, atan2, cos, hypot, max, min, PI, sin, sqrt } = Math;
 const TAU = PI * 2;
 export const COG_U = 0.05;
 const K = 2;
 const H = { hard: true };
-const fract = (v) => v - floor(v);
 
 /** Where the pieces hang, in units: over the ground for the body, and from what each hangs on for the rest. */
 export const COG = {
@@ -34,47 +34,8 @@ export const COG = {
 
 /* ------------------------------------------------------------ paint ------------------------------------------------------------ */
 
-const BRASS = [0x331a04, 0x60340a, 0x8f5510, 0xbd7c1a, 0xe0a230, 0xffd878];
-const STEEL = [0x1c222e, 0x323b4c, 0x55617a, 0x8492aa, 0xb8c6da, 0xeef5fc];
-const COPPER = [0x34120c, 0x642616, 0x964424, 0xc0693a, 0xe69a66];
-const ENAMEL = [0x060a26, 0x0c1444, 0x14246e, 0x20399a, 0x3a60cc];
-const RUBY = [0x6a0a24, 0xb01c40, 0xf0587c];
 const FACE = [0xa8a294, 0xd6d0c0, 0xf2eee2];
 const INK = 0x16245c;
-const PIT = 0x120d0a;
-const STAR = 0xdcecff | GLOW;
-const brass = (q, more = 0) => metal(BRASS, q, more);
-const steel = (q, more = 0) => metal(STEEL, q, more);
-const copper = (q, more = 0) => metal(COPPER, q, more);
-const enamel = (q, more = 0) => toneAt(ENAMEL, lit(q, more, { base: 0.44, top: 0.34, front: 0.1, fold: 0.3, mottle: 0.05, size: 5 }));
-/** A jewel for an axle to turn in, and a screw blued in the fire. */
-const jewel = (q) => RUBY[q.ny > 0.5 ? 2 : q.ny > -0.2 ? 1 : 0];
-const blued = (q) => ENAMEL[q.ny > 0.3 ? 4 : 3];
-const stuff = (q, more = 0) => {
-  switch (q.tag) {
-    case 'bright': return brass(q, 0.14 + more);
-    case 'steel': return steel(q, more);
-    case 'edge': return STEEL[5];
-    case 'copper': return copper(q, more);
-    case 'enamel': return enamel(q, more);
-    case 'jewel': return jewel(q);
-    case 'screw': return blued(q);
-    case 'pit': return PIT;
-    default: return brass(q, more);
-  }
-};
-const plain = (q) => (q.d > 0 ? 0 : stuff(q));
-
-/** A wheel lying across x: `R` to the tips of its `n` teeth, on `arms` arms. */
-const wheel = (tag, R, thick, n, arms, { deep = 1.5, rim = 0.74, hub = 0.26, arm = 0.8, saw = 0 } = {}) => ({ tag, hard: true, d(x, y, z) {
-  const [r, a] = [hypot(y, z), atan2(z, y)];
-  const u = fract((a / TAU) * n);
-  // Square teeth for a wheel that turns another; raked ones for a wheel that cuts.
-  const tooth = saw ? 1 - u : clamp01(1.6 - abs(u - 0.5) * 5);
-  let d = r - (R - deep) - deep * tooth;
-  if (r > R * hub && r < R * rim) d = max(d, min(abs(fract((a / TAU) * arms + 0.5) - 0.5) * (TAU / arms) * r - arm, r - R * hub, R * rim - r));
-  return max(abs(x) - thick, d);
-} });
 
 /* ------------------------------------------------------------ its body ------------------------------------------------------------ */
 
@@ -303,8 +264,6 @@ const claw = () => ({
   shapes: [path('steel', [[0, 0, 0], [C - 3, 0, 0], [C - 0.55, 0, 0]], 0.95, 0.3, { hard: true, pow: 1.6 }), hoop('bright', [2.4, 0, 0], 0.85, 0.45, 'x')],
   paint: (q) => (q.d > 0 ? 0 : q.tag === 'steel' && q.x > C - 2.6 ? STEEL[5] : stuff(q)),
 });
-/** The same on the near side of a leg and on the far one. */
-function pair3(s) { return { ...s, d: (x, y, z) => s.d(x, y, abs(z)) }; }
 
 /* ------------------------------------------------------------ all of it ------------------------------------------------------------ */
 

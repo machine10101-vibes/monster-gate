@@ -2,7 +2,7 @@ import { ease3 } from '../beastMove.js';
 import { gallop, lay, mix, on, posesOf, sample, walk } from './fourLegs.js';
 
 /**
- * How the two hounds go (src/entities/grand/houndForm.js): fourLegs.js's poses, laid by critter.js's clock. A hound
+ * How the Kennel Hound goes (src/entities/grand/houndForm.js): fourLegs.js's poses, laid by critter.js's clock. A hound
  * trots, and stretches into a gallop as it comes for somebody. `own`: { scale, stand, bite, pounce (rows of [seconds from the
  * blow, pose, ease] for a windup of 0.55), walk (its trot), run (its gallop), idle(T, t, g), extra(p, T, i, m) }
  */

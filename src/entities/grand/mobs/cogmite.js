@@ -2,6 +2,7 @@ import { Matrix4, MeshBasicMaterial, Vector3 } from 'three';
 import { clamp, ease, glance, lerp, poseAt, ramp, smooth, soon, spring } from '../../beastMoves.js';
 import { placeOf } from '../../fighterMoves.js';
 import { hangForm } from '../../formRig.js';
+import { lowest } from '../../onFloor.js';
 import { aFoot, legTo, many, strides } from '../../manyLegs.js';
 import { monsterEvents } from '../../monsterDice.js';
 import { COG, COG_U, cogmiteForm } from '../cogmiteForm.js';
@@ -310,32 +311,11 @@ function limb(m, i, foot, aside = 0) {
   on(body, _a, ...LEG[i].hip);
   legTo(_a, foot, BONES, U, LEG[i].s, (n, where, turned) => legs[n].setMatrixAt(i, _o.compose(where, turned, ONE)), aside > 0.01 ? { arch: lerp(2.5, 3, aside), most: 1.3, pole: _t.set(LEG[i].s * aside, 1 - 0.8 * aside, 0) } : BENT);
 }
-/** The corners of a piece: the furthest of it each way, and between. */
-const cornersOf = new WeakMap();
-function corners(geo) {
-  if (cornersOf.has(geo)) return cornersOf.get(geo);
-  const { array: a } = geo.attributes.position;
-  const out = new Map();
-  for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) {
-    let [best, far] = [0, -Infinity];
-    for (let i = 0; i < a.length; i += 3) { const d = a[i] * x + a[i + 1] * y + a[i + 2] * z; if (d > far) [best, far] = [i, d]; }
-    out.set(best, [a[best], a[best + 1], a[best + 2]]);
-  }
-  cornersOf.set(geo, [...out.values()]);
-  return cornersOf.get(geo);
-}
 /** How far the lowest of it, but for its legs, is under the floor; under 0, over it. */
 function sinks(model) {
   const { root, parts: { body, great, crown, cases, head, cutters, feelers } } = model;
-  let low = Infinity;
-  for (const g of [body, crown, ...cases, head, ...cutters, ...feelers]) {
-    const { elements: e } = placeOf(g, root, _o);
-    const { geometry } = g.children.find((o) => o.isMesh);
-    for (const [x, y, z] of corners(geometry)) low = min(low, e[1] * x + e[5] * y + e[9] * z + e[13]);
-  }
   // (The wheel goes round, and what it is on it cuts into: it stands by the middle of its teeth.)
-  low = min(low, placeOf(great, root, _o).elements[13] - (COG.teeth - 1.3) * U);
-  return -low;
+  return -min(lowest(root, [body, crown, ...cases, head, ...cutters, ...feelers]), placeOf(great, root, _o).elements[13] - (COG.teeth - 1.3) * U);
 }
 
 /* ------------------------------------------------------------ its end ------------------------------------------------------------ */
@@ -433,7 +413,7 @@ export default makeCritter('cogmite', {
   build: buildCogmite,
   height: 1.5,
   flare: [0.4, 0.28, 0.08],
-  flips: true,
+  third: 'leap',
   pose(p, i, m) {
     poseCogmite(m, i.dt, { t: i.t, hk: i.hk, look: i.look, act: i.atk, s: i.at, wind: i.wind });
   },
