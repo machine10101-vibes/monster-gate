@@ -15,6 +15,10 @@ export const CALL_SHOWN_MS = 15_000;
 /** The kinds of group there are to queue for, and what World 1 is asked for with each. */
 const KINDS = { champions: { full: false, fill: true }, quick: { full: false, fill: false }, full: { full: true, fill: false } };
 
+const suited = (level) => ladder(level).filter((i) => i.suits).map((i) => i.id);
+/** Whether these are just what a hunter of some level was offered: pages of before kept that as if it had been picked. */
+const offered = (ids) => Array.from({ length: 99 }, (_, i) => suited(i + 1)).some((all) => all.length === ids.length && all.every((id) => ids.includes(id)));
+
 /** A step to one side of the others, who all arrive by the same gate, where the den has room for it. */
 export function arrival(den, { x, z, group = [] }) {
   const n = group.findIndex((m) => m.you);
@@ -74,22 +78,32 @@ export class GroupFinder {
   }
   changed() { for (const fn of this.listeners) fn(); }
 
-  /** What the hunter chose last, on this device. Roles the class cannot fill, or instances since removed, are dropped. */
+  /** Where this hunter's choices are kept: each account on a device has its own. */
+  get keptAt() {
+    const who = this.game?.progress?.address;
+    return who ? `${KEPT}:${who}` : KEPT;
+  }
+  /**
+   * What the hunter chose last, on this device. Roles the class cannot fill, or instances since removed, are dropped. Whoever
+   * has picked no instances is offered those that suit their level, and more of them as they rise.
+   */
   chosen() {
-    if (!this.choices) {
+    if (!this.choices || this.choicesOf !== this.keptAt) {
       let kept = null;
-      try { kept = JSON.parse(localStorage.getItem(KEPT) || 'null'); } catch { /* nothing kept, or not readable */ }
-      this.choices = { roles: kept?.roles || [], kind: KINDS[kept?.kind] ? kept.kind : kept?.full === true ? 'full' : 'champions', instances: kept?.instances ? cleanInstances(kept.instances) : ladder(this.level).filter((i) => i.suits).map((i) => i.id) };
+      try { kept = JSON.parse(localStorage.getItem(this.keptAt) || localStorage.getItem(KEPT) || 'null'); } catch { /* nothing kept, or not readable */ }
+      const picked = Array.isArray(kept?.instances) ? cleanInstances(kept.instances) : null;
+      this.choicesOf = this.keptAt;
+      this.choices = { roles: kept?.roles || [], kind: KINDS[kept?.kind] ? kept.kind : kept?.full === true ? 'full' : 'champions', instances: picked && !(kept.v >= 2) && offered(picked) ? null : picked };
     }
     const roles = cleanRoles(this.choices.roles, this.cls);
-    const { instances } = this.choices;
+    const instances = this.choices.instances || suited(this.level);
     // A World 1 of before knows no champions: the group that comes nearest is a quick one.
     const kind = this.choices.kind === 'champions' && !this.champions ? 'quick' : this.choices.kind;
     return { roles: roles.length ? roles : [firstRole(this.cls)], kind, instances };
   }
   choose(change) {
-    this.choices = { ...this.chosen(), kind: this.choices.kind, ...change };
-    try { localStorage.setItem(KEPT, JSON.stringify(this.choices)); } catch { /* private mode: kept until the page closes */ }
+    this.choices = { ...this.chosen(), kind: this.choices.kind, instances: this.choices.instances, ...change };
+    try { localStorage.setItem(this.keptAt, JSON.stringify({ v: 2, ...this.choices })); } catch { /* private mode: kept until the page closes */ }
     this.changed();
   }
 
@@ -357,7 +371,7 @@ export class GroupFinder {
     const others = (msg.group || []).filter((m) => !m.you).map((m) => m.name);
     const say = () => {
       if (msg.again) g.hud?.toast?.('Back with your group.', 2400);
-      else g.hud?.toast?.(`${place.name}. You are ${{ tank: 'the tank', healer: 'the healer' }[msg.role] || `on ${FINDER_ROLE_LABEL.dps.toLowerCase()}`}. With you: ${others.join(', ')}.${this.skills ? ` ${this.skillHint(msg.role)}` : ''}`, 6400);
+      else g.hud?.toast?.(`${place.name}. You are ${{ tank: 'the tank', healer: 'the healer' }[msg.role] || `on ${FINDER_ROLE_LABEL.dps.toLowerCase()}`}. ${others.length ? `With you: ${others.join(', ')}.` : ''}${this.skills ? ` ${this.skillHint(msg.role)}` : ''}`, 6400);
     };
     if (msg.there) {
       say();
