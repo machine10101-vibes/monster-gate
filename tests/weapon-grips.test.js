@@ -129,14 +129,17 @@ test('staffs stand upright, held by the shaft with the butt clear of the floor',
   }
 });
 
-/** What `type` does by itself in `secs` seconds, by its own clock: `check(weapons, at)` every twelfth of a second. */
+/**
+ * What `type` does by itself in `secs` seconds: `check(weapons, at)` every twelfth of a second. When it does what goes by World 1's clock and by its
+ * own `phase`, so both are set here: it is the same `secs` every time.
+ */
 function minding(type, check, secs = 120) {
   const real = Date.now;
   try {
     let now = 1798286000000;
     Date.now = () => now;
     const m = new Monster(field(), type, 0, 0);
-    Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0, serverId: 'm1', state: 'idle' });
+    Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0, phase: 0, serverId: 'm1', state: 'idle' });
     const did = new Set();
     m.t = 0;
     for (let i = 1; i <= 60 * secs; i++) {
@@ -174,7 +177,7 @@ for (const [type, whose, n, work] of [['gravewright', 'the gravedigger has his s
     let now = 1798286000000;
     Date.now = () => now;
     const m = new Monster(field(), type, 0, 0);
-    Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0, serverId: 'm1', state: 'idle' });
+    Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0, phase: 0, serverId: 'm1', state: 'idle' });
     const works = m.model.kind.habits[n];
     const step = () => { now += 1000 / 60; m.t += 1 / 60; m.animate(1 / 60, 12); };
     let [seen, worked] = [0, 0];
@@ -213,7 +216,7 @@ test('a halberd stands on its butt at his post, and comes down in guard for a hu
 test('the arbalest carries his crossbow level before him, the bow of it flat', () => {
   eachHold('darkdwarfbolt', ([w], at) => assert.ok(Math.abs(w.y) < 0.25 && w.z > 0.7, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`));
   const m = new Monster(field(), 'darkdwarfbolt', 0, 0);
-  Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0, serverId: 'm1', state: 'idle' });
+  Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0, phase: 0, serverId: 'm1', state: 'idle' });
   for (let i = 1; i <= 60 * 45; i++) {
     m.t = i / 60;
     m.animate(1 / 60, 12);
