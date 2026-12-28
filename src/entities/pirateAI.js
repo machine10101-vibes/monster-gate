@@ -41,7 +41,6 @@ import { buildHellcaller } from './hellcaller.js';
 import { buildRavager } from './ravager.js';
 import { buildChainWarden } from './chainWarden.js';
 import { BROOD, COURT, COURT_BOLT, GREAT_CASTERS, GREAT_MOBS } from '../data/greatMobs.js';
-import { BROOD_RIGS } from './broodModel.js';
 import { buildBloodAcolyte } from './bloodAcolyte.js';
 import { buildGraveHusk } from './graveHusk.js';
 import { buildCourtThrall } from './courtThrall.js';
@@ -158,7 +157,7 @@ export const DEFS = {
   tombjackal: { name: 'Tomb Jackal', hp: 840, radius: 1, speed: 3.9, dmg: 11, gold: [180, 250], aggro: 16, build: buildTombJackal },
   embalmer: { name: 'The Embalmer', hp: 650, radius: 0.95, speed: 3.0, dmg: 12, gold: [190, 260], aggro: 17, build: buildEmbalmer },
   sunvizier: { name: 'Horemkhu, the Sun-Vizier', hp: 3000, radius: 1.25, speed: 3.1, dmg: 15, gold: [780, 1040], aggro: 19, build: buildSunVizier },
-  ...Object.fromEntries(GREAT_GUARDS.map((t) => { const { name, hp, radius, speed, dmg, gold, aggro } = GREAT_MOBS[t]; return [t, { name, hp, radius, speed, dmg, gold, aggro, build: REMADE[t] || BROOD_RIGS[t] }]; })),
+  ...Object.fromEntries(GREAT_GUARDS.map((t) => { const { name, hp, radius, speed, dmg, gold, aggro } = GREAT_MOBS[t]; return [t, { name, hp, radius, speed, dmg, gold, aggro, build: REMADE[t] }]; })),
   // The guards of the Starfall Orrery and Castle Sangrave (level 108 and up).
   brasssentinel: guard('brasssentinel', buildBrassSentinel),
   starreader: guard('starreader', buildStarReader),

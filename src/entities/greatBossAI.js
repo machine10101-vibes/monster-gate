@@ -2,9 +2,7 @@ import { GREAT_BOSSES, GREAT_COOLDOWN, GREAT_LORD_COOLDOWN, GREAT_RAGE, GREAT_TY
 import { BROOD, COURT } from '../data/greatMobs.js';
 import { GREAT_KITS, inHollowmere, inLoomdeep } from '../data/greatKits.js';
 import { makeAreaBoss } from './areaBossAI.js';
-import { ease3 } from './beastMove.js';
 import { rigPose } from './bossSpecials.js';
-import { BROOD_FACES, BROOD_RIGS } from './broodModel.js';
 import { brannochTrack, buildBrannoch, DONE as BRAN_DONE, rests } from './brannoch.js';
 import { buildQuillmarrow, DONE as QUILL_DONE, empties, quillTrack } from './quillmarrow.js';
 import { buildCountess, countessTrack, DONE as ISAURA_DONE, undone } from './countess.js';
@@ -18,6 +16,7 @@ import { KINDS, gatherGreat, strikeGreat } from './greatFx.js';
 import { beheaded, buildHask, DONE as HASK_DONE, haskTrack } from './hask.js';
 import { buildSiccara, dead as siccaraDead, DONE as SICC_DONE, pose as siccaraPose } from './siccara.js';
 import { buildKhezzik, dead as khezzikDead, DONE as KHEZ_DONE, pose as khezzikPose } from './khezzik.js';
+import { buildOletha, DONE as OLETHA_DONE, wound } from './oletha.js';
 import { poseMan } from './man.js';
 import { monsterEvents } from './monsterDice.js';
 import { buildSerCorvin, corvinTrack, DONE as CORVIN_DONE, vigil } from './serCorvin.js';
@@ -63,11 +62,7 @@ const OWN = {
   lumivane: { pal: [B.moon, B.moonHi, 0xb8b6d4, 0x7a6cb0], live(m, { g, bodyPoint }, k) { for (const { R } of monsterEvents(m, 'scales', 14)) mote(m, g, bodyPoint(m, (R() - 0.5) * k, 1.7 * k, (R() - 0.5) * 3.4 * k), 0.5, [B.moonHi, 0xb8b6d4], R, { up: -0.3, g: 0.8, life: 1.7 }); } },
   omm: { pal: [B.acid, 0xf0ff9a, 0xc4b48c, 0x8a3a40], live(m, { g, headPoint }) { for (const { R } of monsterEvents(m, 'drool', 8)) mote(m, g, headPoint(m), 0.7, [B.acid, 0x86aa14], R, { up: -0.2, g: 7, life: 0.7, size: 0.1 }); } },
   skolath: { pal: [B.venom, B.venomHi, 0x9a3c1a, B.chitin] },
-  oletha: {
-    pal: [B.silver, C.white, B.silk, B.violet], stand: { lean: -0.03, rx: -0.9, rz: 0.1, re: -1.5, rb: -2.0, lx: -0.9, lz: 0.1, le: -1.5, hx: 0.14 }, float: 0.06,
-    extra(p, { t, windAs, hitAs, wk = 0, dead }) { (p.spinners || []).forEach((s, i) => { const k = s.userData.side; const reach = dead ? 0.2 : windAs ? 0.6 * ease3(wk) : hitAs ? -0.5 : 0; s.rotation.set(Math.sin(t * 1.6 + i) * 0.08 + reach * 0.6, k * (0.1 + Math.sin(t * 1.1 + i * 2) * 0.1), k * (Math.sin(t * 1.3 + i * 1.4) * 0.08 + reach * 0.3)); }); },
-    live(m, { g, bodyPoint }, k) { for (const { R } of monsterEvents(m, 'lint', 9)) mote(m, g, bodyPoint(m, (R() - 0.5) * 0.8 * k, (0.4 + R()) * k, (R() - 0.5) * k), 0.4, [B.silver, C.white], R, { up: 0.3, life: 1.6, g: 0.05, size: 0.06 }); },
-  },
+  oletha: { pal: [B.silver, C.white, B.silk, B.violet] },
   ysmera: {
     pal: [B.violet, B.silver, B.silkDeep, B.chitin],
     poses: { raise: [{}, { y: 9, p: -0.44, fy: 58, fz: 10 }], slam: [{ y: 6, p: -0.4, fy: 46, fz: 8 }, { y: -9, z: 12, fz: 22 }], breath: [{ y: 6, p: -0.3, hp: -0.3, f: 0.8, fy: 40, fz: 4 }, { y: -4, z: 5, p: 0.1, hp: 0.1, f: 0, wo: 1 }] },
@@ -95,6 +90,7 @@ const REMADE = {
   sunlessduke: { build: buildValdric, head: { fwd: 0.22, up: 1.82 }, plate: 2.8, track: valdricTrack, throws: 'bloodmoon', dies: dawn, gone: VALDRIC_DONE.gone },
   brannoch: { build: buildBrannoch, head: { fwd: 0.3, up: 1.76 }, plate: 2.6, track: brannochTrack, throws: 'larvaltoss', dies: rests, gone: BRAN_DONE.gone },
   quillmarrow: { build: buildQuillmarrow, head: { fwd: 0.3, up: 1.6 }, plate: 2.5, track: quillTrack, throws: 'honeymire', dies: empties, gone: QUILL_DONE.gone },
+  oletha: { build: buildOletha, head: { fwd: 0.3, up: 1.96 }, plate: 3.1, dies: wound, gone: OLETHA_DONE.gone },
 };
 /** Those who go on more legs than two and have a body and a way of moving of their own: { build, head, plate, gone } as above; pose and dead, all of it; blinks: which of its
  *  attacks is a leap that nobody sees (`m.leap`). */
@@ -166,22 +162,21 @@ function make(type) {
   const own = OWN[type];
   const [light, heart, chip, chip2] = own.pal;
   const roles = Object.fromEntries(Object.entries(b.skills).map(([k, s]) => [k, s.part]));
-  const man = b.form === 'man';
   const kit = GREAT_KITS[type];
   const { scale } = b;
   const beast = BEASTS[type];
   const anew = REMADE[type] || beast;
   const pal = { tele: light, glow: [light, heart, light, 0xffffff], debris: [chip, chip2, chip, light], dust: chip, arc: { color: light, hot: heart }, scorch: 0, beam: light, flare: [((light >> 16) & 255) / 620, ((light >> 8) & 255) / 620, (light & 255) / 620] };
-  const plateY = (anew ? anew.plate : man ? 2.12 : FACES[type].up + (type === 'ysmera' ? 1.4 : 0.9)) * scale;
+  const plateY = (anew ? anew.plate : FACES[type].up + (type === 'ysmera' ? 1.4 : 0.9)) * scale;
   let boss = null;
   const cfg = {
     type,
-    def: { name: b.name, hp: b.hp, radius: b.radius, speed: b.speed, dmg: b.dmg, gold: b.gold, aggro: b.lord ? 31 : 21, build: anew ? anew.build : man ? BROOD_RIGS[type] : () => buildCrawler(type) },
+    def: { name: b.name, hp: b.hp, radius: b.radius, speed: b.speed, dmg: b.dmg, gold: b.gold, aggro: b.lord ? 31 : 21, build: anew ? anew.build : () => buildCrawler(type) },
     fx: { spark: [heart, light, 0xffffff], burst: [chip, light, heart], death: [chip, chip2, light, heart, 0xffffff], plateY, deathDur: b.lord ? 3.6 : 3.2, rageText: b.rage },
     scale, kit, ring: kit.ring, inside: b.den === 'hollowmere' ? inHollowmere : inLoomdeep,
     cooldown: b.lord ? GREAT_LORD_COOLDOWN : GREAT_COOLDOWN, rage: GREAT_RAGE, roles, pal,
     teleOf: (skill) => KINDS[b.skills[skill].fx].tele,
-    stand: own.stand, ends: own.ends, head: anew ? anew.head : man ? BROOD_FACES[type] : FACES[type],
+    stand: own.stand, ends: own.ends, head: anew ? anew.head : FACES[type],
     strikes: Object.fromEntries(Object.keys(b.skills).map((k) => [k, (m, api) => strikeGreat(m, k, api)])),
     tones: Object.fromEntries(Object.entries(b.skills).map(([k, s]) => { const [hz, , wave] = KINDS[s.fx].sound; return [k, [hz * 0.6, s.wind * 0.9, wave]]; })),
     live(m, info) {
@@ -196,7 +191,7 @@ function make(type) {
   };
   if (beast) cfg.body = beastBody(beast, b, pal, () => boss.api);
   else if (anew) cfg.body = manBody(anew, b, () => boss.api);
-  else if (!man) {
+  else {
     cfg.body = {
       // Its feet keep to the floor: a stride is as long as the ground it covers.
       cadence: (p, spd) => (p.legs.length && !p.hover ? 0.6 + ((spd / scale / p.unit) * 0.62 * TAU) / (2 * (p.stride || 7)) : 1.4 + (spd / scale) * 2.4),

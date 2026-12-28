@@ -257,6 +257,11 @@ test('Quill Marrow leans on his dipper with its foot on the floor, and takes it 
   minding('quillmarrow', ([w], at) => assert.ok(w.y > 0.97, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`), 200);
 });
 
+test('Mother Oletha holds her distaff upright at her side, whatever she is doing and whoever is moving her', () => {
+  eachHold('oletha', ([w], at) => assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`));
+  minding('oletha', ([w], at) => assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`), 200);
+});
+
 test('a Hive Guard has its spear on its butt at its post, whatever it smells or feels for, and levels it for a hunter', () => {
   const check = ([w], at) => (/chase/.test(at) ? assert.ok(w.y > 0 && w.z > 0.6, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`) : assert.ok(w.y > 0.95, `${at}: up ${w.y.toFixed(2)}`));
   eachHold('hiveguard', check);
