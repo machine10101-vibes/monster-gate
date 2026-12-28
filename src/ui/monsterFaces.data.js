@@ -9,7 +9,7 @@ export const FACES = {
   "bogling": "91ca42d7",
   "brannoch": "d7a6dbd7",
   "brassbull": "4dc69a83",
-  "brasssentinel": "84a84b2f",
+  "brasssentinel": "fba2dfa0",
   "budgedragon": "8983cb77",
   "candlecrawler": "9c79651a",
   "castlehalberd": "a1a38e49",

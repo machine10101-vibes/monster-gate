@@ -33,7 +33,8 @@ import { EMBER_BOLT, MAGMA } from '../data/magmaLord.js';
 import { HELL, HELL_BOLT } from '../data/pitTyrant.js';
 import { SUN, TOMB_BOLT } from '../data/greatSphinx.js';
 import { BLOOD, BLOOD_BOLT, BRASS, GRAND_MOBS, STAR_BOLT } from '../data/grandBosses.js';
-import { buildBrassSentinel, buildCastleHalberd, buildPaleFootman, buildRedHandmaid, buildSpringwinder, buildStarReader } from './giantModel.js';
+import { buildCastleHalberd, buildPaleFootman, buildRedHandmaid, buildSpringwinder, buildStarReader } from './giantModel.js';
+import { buildBrassSentinel } from './grand/mobs/brassSentinel.js';
 import { buildTombJackal } from './tombJackal.js';
 import { buildEmbalmer } from './embalmer.js';
 import { buildSunVizier } from './sunVizier.js';
@@ -235,7 +236,7 @@ FX.gravehusk = { ...COURT_FX, burst: [COURT.fleshDeep, COURT.bone, COURT.earth],
 FX.hiveguard = { ...BROOD_FX, burst: [BROOD.chitin, BROOD.chitinHi, BROOD.amber], death: [BROOD.chitinDeep, BROOD.chitinHi, BROOD.amber, BROOD.venom], plateY: GREAT_MOBS.hiveguard.plateY };
 FX.mothcaller = { ...BROOD_FX, burst: [BROOD.silkDeep, BROOD.silk, BROOD.moon], death: [BROOD.silkDeep, BROOD.silk, BROOD.moon, 0xffffff], plateY: GREAT_MOBS.mothcaller.plateY };
 const STAR_FX = { spark: [BRASS.starHi, BRASS.star, 0xffffff], tele: BRASS.star };
-FX.brasssentinel = { ...FX.pirate, ...STAR_FX, burst: [BRASS.brass, BRASS.brassHi, BRASS.star], death: [BRASS.brass, BRASS.brassHi, BRASS.night, BRASS.star], plateY: 3.1 };
+FX.brasssentinel = { ...FX.pirate, ...STAR_FX, burst: [BRASS.brass, BRASS.brassHi, BRASS.star], death: [BRASS.brass, BRASS.brassHi, BRASS.night, BRASS.star], plateY: 4.9 };
 FX.starreader = { ...FX.pirate, ...STAR_FX, burst: [BRASS.night, BRASS.nightHi, BRASS.star], death: [BRASS.nightDeep, BRASS.night, BRASS.star, BRASS.starHi], plateY: 3.2 };
 FX.springwinder = { ...FX.pirate, ...STAR_FX, burst: [BRASS.brass, BRASS.steel, BRASS.gold], death: [BRASS.brassDeep, BRASS.brass, BRASS.night, BRASS.sun], plateY: 4.2, heavy: true };
 const BLOOD_FX = { spark: [BLOOD.white, BLOOD.bloodHi, 0xffffff], tele: BLOOD.blood };

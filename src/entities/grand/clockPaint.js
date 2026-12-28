@@ -40,14 +40,14 @@ export const stuff = (q, more = 0) => {
 };
 export const plain = (q) => (q.d > 0 ? 0 : stuff(q));
 
-/** A wheel lying across x: `R` to the tips of its `n` teeth, on `arms` arms. */
+/** A wheel lying across x: `R` to the tips of its `n` teeth, on `arms` arms; one with none is whole. */
 export const wheel = (tag, R, thick, n, arms, { deep = 1.5, rim = 0.74, hub = 0.26, arm = 0.8, saw = 0 } = {}) => ({ tag, hard: true, d(x, y, z) {
   const [r, a] = [hypot(y, z), atan2(z, y)];
   const u = fract((a / TAU) * n);
   // Square teeth for a wheel that turns another; raked ones for a wheel that cuts.
   const tooth = saw ? 1 - u : clamp01(1.6 - abs(u - 0.5) * 5);
   let d = r - (R - deep) - deep * tooth;
-  if (r > R * hub && r < R * rim) d = max(d, min(abs(fract((a / TAU) * arms + 0.5) - 0.5) * (TAU / arms) * r - arm, r - R * hub, R * rim - r));
+  if (arms && r > R * hub && r < R * rim) d = max(d, min(abs(fract((a / TAU) * arms + 0.5) - 0.5) * (TAU / arms) * r - arm, r - R * hub, R * rim - r));
   return max(abs(x) - thick, d);
 } });
 /** The same on the near side of a leg and on the far one. */

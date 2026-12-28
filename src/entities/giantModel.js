@@ -7,7 +7,6 @@ import { rigOf } from './giantRig.js';
  * wind up and strike as fighting men do, but nothing of the swordsman is left on it: every piece is a body of its own.
  * (The dead of the Tomb of Riddles are in src/entities/tombJackal.js, embalmer.js and sunVizier.js.)
  */
-export const buildBrassSentinel = rigOf('bs', BRASS.sentinelExtras, true);
 export const buildStarReader = rigOf('sr', BRASS.readerExtras, true);
 export const buildSpringwinder = rigOf('sw', BRASS.winderExtras, true);
 export const buildPaleFootman = rigOf('pf', BLOOD.footmanExtras, true);
