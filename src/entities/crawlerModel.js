@@ -9,7 +9,6 @@ import { GLOW } from './piratePaint.js';
  * The brood of the Loomdeep that goes on more legs than two, carved with src/entities/giantForm.js. +z is forward, +y is
  * up, x > 0 is to its left; a design unit is S metres and the game scales the whole model up (src/data/greatBosses.js).
  *
- *   Lumivane, the Gloammoth      furred like a bear, the moon on each wing, a lantern for a tail
  *   Omm, the Unhatched           a grub the size of a boat, still half in its egg
  *   Skolath, the Hundredfold     a centipede in lapped plates, walking on knives
  *   Ysmera, the Loom-Mother      a spider in a white mask, her own loom strung between the spines of her back
@@ -51,9 +50,6 @@ const IVORY = [0x6e6456, 0x968a76, 0xbcb09a, 0xdcd2be, 0xf2ecde, 0xffffff];
 const STEEL = [0x2a2c38, 0x4a4e60, 0x747a90, 0xa2aac0, 0xd0d8ea, 0xf6faff];
 const GOLD = [0x3e2a08, 0x6e4c10, 0xa0761c, 0xd0a42e, 0xf0cc58, 0xfff0a8];
 const VENOM_LIT = glowRamp([0x1c5a0c, 0x3c9a18, 0x7ae03a, 0xb8ff70, 0xecffc8]);
-const MOTH = [0x4e4a6a, 0x706c92, 0x9490b6, 0xb8b6d4, 0xd8d8ec, 0xf4f6ff];
-const DUSK = [0x141226, 0x241f42, 0x3a3264, 0x564a8a, 0x7a6cb0, 0xa49ad0];
-const MOON_LIT = glowRamp([0x3a5ab8, 0x6a94f0, 0xa8ccff, 0xdceeff, 0xffffff]);
 const GRUB = [0x7a6a4a, 0xa2906a, 0xc4b48c, 0xdccfa8, 0xf0e8c8, 0xfffbe6];
 const PINK = [0x5a2028, 0x8a3a40, 0xb65c5c, 0xd68880, 0xecb4a6];
 const ACID_LIT = glowRamp([0x4a6a08, 0x86aa14, 0xc0e83a, 0xe8ff8a, 0xfbffd8]);
@@ -106,83 +102,6 @@ const legPaint = (ramp, { band = 0.24, tip = null, joint = null } = {}) => (q, l
   if (tip && low && t > 0.82) return lit(tip, q, 0.1);
   return lit(ramp, q, (mod(t * 5, 1) < band ? -0.26 : 0) - (low ? t * 0.16 : 0));
 };
-
-/* ------------------------------------------------------------ Vess-Kir, the Hornet Matriarch ------------------------------------------------------------ */
-
-function lumivane() {
-  const Y = 28;
-  const body = () => carveForm({
-    K: 1.6, pivot: [0, Y, 0], box: [-13, 13, Y - 13, Y + 14, -13, 14], core: MOTH[0], blend: 2, shell: 2.4,
-    shapes: [ell('fur', [0, Y, 1], [8.6, 8.6, 10]), ell('ruff', [0, Y + 1, 8], [9.4, 8.8, 4])],
-    paint: (q) => fur(q.tag === 'ruff' ? MOTH : Math.abs(q.x) < 2 && q.ny > 0 ? DUSK : MOTH, q, 2.3, q.tag === 'ruff' ? 0.16 : -0.04),
-  });
-  const head = () => carveForm({
-    K: 1.9, pivot: [0, Y + 2, 10], box: [-25, 25, Y - 7, Y + 27, 8, 24], core: MOTH[0], blend: 1.2, shell: 1.2,
-    shapes: [
-      ell('face', [0, Y + 2, 14], [5.6, 5.4, 4.8]), path('tongue', [[0, Y - 1, 18.6], [0, Y - 4.4, 19], [0, Y - 4.8, 16.6], [0, Y - 2.6, 16.6]], 0.8, 0.5, { hard: true }),
-      ...both((s) => [ell('eye', [s * 4.2, Y + 2.6, 16], [3.2, 3.6, 3], { hard: true }),
-        // Antennae like two feathers.
-        path('stem', [[s * 2, Y + 7, 14], [s * 9, Y + 17, 16], [s * 19, Y + 22, 13]], 0.7, 0.4, { hard: true }),
-        ...Array.from({ length: 11 }, (_, i) => { const t = (i + 1) / 12; const p = [s * (2 + t * 17), Y + 7 + Math.sin(t * 1.5) * 15, 14.6 + Math.sin(t * 3) * 1.4]; const l = 5.4 * Math.sin(Math.PI * (0.16 + t * 0.84)); return [horn('comb', p, [s * -0.6, 0.8, 0], l, 0.42), horn('comb', p, [s * 0.75, -0.66, 0], l, 0.42)]; }).flat()]),
-    ],
-    paint: (q) => {
-      if (q.tag === 'eye') return q.d > 0 ? 0 : q.ny > 0.35 ? MOON_LIT[4] : mod(q.x * 1.2 + q.y, 1.6) < 0.5 ? MOON_LIT[0] : MOON_LIT[2];
-      if (q.tag === 'stem' || q.tag === 'comb') return q.d > 0 ? 0 : q.tag === 'stem' ? DUSK[2] : toneAt(MOTH, 0.4 + q.shape.along(q.x, q.y, q.z) * 0.5);
-      if (q.tag === 'tongue') return q.d > 0 ? 0 : DUSK[3];
-      return fur(MOTH, q, 1.1, 0.16);
-    },
-  });
-  /** A wing: a sheet in the plane of its ribs, with a moon on it. `eye` is [x, z, r] from the hinge. */
-  const wing = (s, at, ribs, eye, tailLen = 0) => {
-    const pt = ([x, y, z]) => [at[0] + s * x, at[1] + y, at[2] + z];
-    const shapes = ribs.flatMap((r, i) => (i ? [web('sheet', at, pt(ribs[i - 1]), at, pt(r), 0.75, { dip: 0.05 })] : []));
-    shapes.push(path('rib', [at, pt(ribs[0].map((v) => v * 0.5)), pt(ribs[0])], 1.5, 0.6, { hard: true }), ell('root', at, 2.4));
-    if (tailLen) { const e = ribs[ribs.length - 2]; shapes.push(path('trail', [pt([e[0] * 0.8, e[1], e[2] * 0.86]), pt([e[0] * 0.9, e[1] - 2, e[2] - tailLen * 0.55]), pt([e[0] * 1.24, e[1] - 4, e[2] - tailLen])], 2.4, 1.6, { flat: 1.6, hard: true })); }
-    const all = [...ribs.map(pt), at, ...(tailLen ? [pt([ribs[ribs.length - 2][0] * 1.24, -6, ribs[ribs.length - 2][2] - tailLen])] : [])];
-    const box = [0, 1, 2].flatMap((i) => [Math.min(...all.map((p) => p[i])) - 4, Math.max(...all.map((p) => p[i])) + 4]);
-    const far = Math.max(...ribs.map((r) => Math.hypot(r[0], r[2])));
-    return carveForm({ K: 1.3, pivot: at, box, core: DUSK[1], shapes, paint: (q) => {
-      if (q.d > 0) return 0;
-      if (q.tag === 'rib' || q.tag === 'root') return lit(DUSK, q, 0.1);
-      const u = (q.x - at[0]) * s;
-      const w = q.z - at[2];
-      const r = Math.hypot(u, w);
-      const e = Math.hypot(u - eye[0], w - eye[1]) / eye[2];
-      // The moon on it: a white disc with a bite out of it, in rings of dusk.
-      if (e < 0.52) return Math.hypot(u - eye[0] + eye[2] * 0.24, w - eye[1]) < eye[2] * 0.36 ? DUSK[1] : e < 0.4 ? MOON_LIT[4] : MOON_LIT[2];
-      if (e < 0.7) return DUSK[0];
-      if (e < 0.86) return MOON_LIT[1];
-      if (e < 1) return DUSK[1];
-      if (q.tag === 'trail') return mod(q.z, 4) < 1.2 ? MOON_LIT[2] : MOTH[4];
-      const edge = q.tag === 'sheet' ? q.shape.at(q.x, q.y, q.z).edge : 9;
-      if (edge < 1.4) return DUSK[1];
-      if (edge < 2.4) return MOTH[5];
-      const wave = Math.sin(r * 0.34 + Math.sin(Math.atan2(w, u) * 6) * 1.1);
-      if (wave > 0.86) return DUSK[3];
-      if (Math.abs(mod(Math.atan2(w, u) * 5.4, 1) - 0.5) < 0.07 && r > 6) return MOTH[1];
-      return toneAt(MOTH, 0.34 + (r / far) * 0.4 + wave * 0.08 + (hash3(Math.floor(u), 0, Math.floor(w), 731) - 0.5) * 0.12);
-    } });
-  };
-  const T = [[0, Y - 1, -8], [0, Y - 4, -16], [0, Y - 9, -23]];
-  const tail = (i) => { const a = T[i]; const c = [0, a[1] - 2, a[2] - 4]; const r = [6.6, 5.6, 5.4][i]; return carveForm({
-    K: 1.6, pivot: a, box: [-10, 10, a[1] - 13, a[1] + 9, a[2] - 14, a[2] + 6], core: i === 2 ? MOON_LIT[3] : MOTH[0], blend: 1.2, shell: i === 2 ? 0 : 1.6,
-    shapes: [ell(i === 2 ? 'lamp' : 'fur', c, [r, r, i === 2 ? 7 : 6])],
-    paint: (q) => (i === 2 ? (q.d > 0 ? 0 : mod(q.z * 0.9 + q.y * 0.4, 2.6) < 0.6 ? DUSK[2] : toneAt(MOON_LIT, 0.5 + q.ny * 0.2 + vnoise(q.x * 0.3, q.y * 0.3, q.z * 0.3, 733) * 0.4)) : mod(q.z, 4) < 1.1 ? shell(DUSK, q) : fur(MOTH, q, 1.5)),
-  }); };
-  const legs = both((s) => [[6, 12, 13], [1, 15, 0], [-4, 12, -12]].map(([z, fx, fz], i) => legSpec(`leg${i}${s}`, 'body', [s * 4, Y - 6, z], [s * fx, Y - 22, fz], { rise: Y - 6, r: [1.9, 1.2, 0.5], spines: 0, paint: legPaint(MOTH, { joint: DUSK }) })));
-  return {
-    y: Y, hover: 6, face: { fwd: 0.9, up: 1.85 }, beat: 7,
-    joints: [
-      { id: 'body', parent: null, pivot: [0, Y, 0], make: body }, { id: 'head', parent: 'body', pivot: [0, Y + 2, 10], make: head },
-      ...both((s) => [
-        { id: `wing${s}`, parent: 'body', pivot: [s * 6, Y + 6, 4], make: () => wing(s, [s * 6, Y + 6, 4], [[36, 4, 20], [46, 5, 12], [46, 5, 2], [40, 4, -7], [22, 2, -10]], [27, 6, 7]) },
-        { id: `hind${s}`, parent: 'body', pivot: [s * 6, Y + 4, -3], make: () => wing(s, [s * 6, Y + 4, -3], [[30, 0, -6], [31, 0, -16], [25, 0, -25], [15, 0, -27], [5, 0, -20]], [18, -14, 5.6], 22) },
-      ]),
-      ...[0, 1, 2].map((i) => ({ id: `tail${i}`, parent: i ? `tail${i - 1}` : 'body', pivot: T[i], make: () => tail(i) })),
-    ],
-    legs,
-  };
-}
 
 /* ------------------------------------------------------------ Omm, the Unhatched ------------------------------------------------------------ */
 
@@ -391,7 +310,7 @@ function ysmera() {
 
 /* ------------------------------------------------------------ putting one together ------------------------------------------------------------ */
 
-const MAKE = { lumivane, omm, skolath, ysmera };
+const MAKE = { omm, skolath, ysmera };
 export const CRAWLERS = Object.keys(MAKE);
 /** What burns on them is drawn in its own colour: the screen's tone curve would bleach it. */
 const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
@@ -407,7 +326,7 @@ const kindOf = (type) => {
   return k;
 };
 /** Where its face is, in its own metres (src/entities/areaBossAI.js headPoint). */
-export const FACES = { lumivane: { fwd: 0.9, up: 1.85 }, omm: { fwd: 0.95, up: 0.6 }, skolath: { fwd: 1.2, up: 0.75 }, ysmera: { fwd: 1.25, up: 1.75 } };
+export const FACES = { omm: { fwd: 0.95, up: 0.6 }, skolath: { fwd: 1.2, up: 0.75 }, ysmera: { fwd: 1.25, up: 1.75 } };
 
 const UP = new THREE.Vector3(0, 1, 0);
 export function buildCrawler(type) {
@@ -443,7 +362,7 @@ export function buildCrawler(type) {
   const front = parts.legs.filter((l) => l.row === 0).map((l) => ({ node: l.l, kind: 'blade' }));
   const end = { node: tail[tail.length - 1], kind: 'tail' };
   parts.strikers = {
-    lumivane: parts.wings.map((w) => ({ node: w.g, kind: 'blade' })), omm: [{ node: parts.head, kind: 'claw' }], skolath: [...parts.jaws.map((j) => ({ node: j.g, kind: 'blade' })), ...front],
+    omm: [{ node: parts.head, kind: 'claw' }], skolath: [...parts.jaws.map((j) => ({ node: j.g, kind: 'blade' })), ...front],
   }[type] || front;
   return { root, mat, parts, tris: kind.tris };
 }
