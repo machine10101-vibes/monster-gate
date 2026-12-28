@@ -24,6 +24,16 @@ after pictures sent to the owner. They go live once all ten are done.
 - Damage, timing, reach and marked lines are as they were. New codex text (`src/data/greatBestiary.js`). New face for the Group Finder.
 - Tests: new `court-thrall-model` (8); he is in `monster-steps`, `monster-same-view`, the budgets and the no-dice list of `den-monsters`; `weapon-grips` has a rule for a weapon that stands on its butt at a post and comes down in guard.
 
+## 93. The Blood Acolyte (`src/entities/bloodAcolyteForm.js`, `bloodAcolyte.js`)
+
+- Body: about 42,000 triangles in 34 meshes (budget 46,000; the old one 40,895 in 19), in place of his part of `courtModel.js`, which is gone. A thin priest in a long wine-red robe with a panel of sewn suns, a black mantle, gold rope, a hood edged in gold over a pale face, a blindfold with a lit sun on it and a bloody mouth; red to the wrists. Behind his head a dial of silver and dark enamel with a twelve at every hour, and two hands. A silver cup in one hand, on a chain to his wrist; over the other palm a bead of blood.
+- Movement: the bead hangs over his palm by itself and comes after it; it never touches him. The cup stays level, the chain and the wide sleeves hang. The long hand tries to go on every second and cannot.
+- Throws: the long hand goes round once in the wind-up. Off his palm: the bead is drawn back beside his face, fed out of the cup, and thrust off a flat hand. Out of the cup: the bead goes back into it and he throws what is in it. Then more climbs over, a drop at a time.
+- Alone: the hand of the dial creeps on toward one and he lays a finger on his lips, and it goes back; he drinks; he sends the bead round his head like a moon; he shakes the cup out over the floor, three times.
+- Death: the hands go round seven times and stop at one. The bead falls and bursts, the cup rolls off, he kneels and looks at his hands, they go to dust, the robe goes down empty, and the dial rolls off on its thorns and rings round like a coin until it lies.
+- Damage, timing, reach and the marked line are as they were. New codex text. New face for the Group Finder.
+- Tests: new `blood-acolyte-model` (8); he is in `monster-steps`, `monster-same-view`, the budgets and the no-dice list of `den-monsters`.
+
 ## Failures and retries
 
 - 2026-12-27 22:53, 91, iteration 1, her own tests: 7 of 11. "a paw out before her face: -0.05, 5.09 and 5.62": her paws lay too close in. "8.647 m up": the raised paw too low. "shut": the test forgot that she winds up faster when hurt. "c.marks is not iterable": the test built the special by hand. Retry: paws further out, the paw higher, the test counts her rage and uses a simulated screen. Outcome: 10 of 11; the last looked at her wings a moment too late; 11 of 11 at 22:54.
@@ -40,11 +50,17 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-27 23:47 to 23:49, 92, iteration 4, his own tests: the sweep went by at 2.35 to 2.77 m, over a hunter's head, and the chop landed 0.05 s late, after its own sparks. Retry: both poses solved for the height of a waist (a first try dipped to 0.57 m on the way), the chop on time. Outcome: 0.97 to 1.45 m, and on time.
 - 2026-12-27 23:47 to 23:50, 92, iteration 5: `weapon-grips` had no rule for a halberd standing on its butt ("as built: up 1.00, forward -0.00", then "chase: up 0.68"), so it has one; and his own test showed that he still had the wrists and ankles that are added to the old rigs. Retry: off that list (`limbJoints.js`), and the old body removed. Outcome: 45 of 45.
 - 2026-12-27 23:52 to 23:54, 92, iteration 6, the final pictures: roused and standing, he squatted on his toes with both heels up. Root cause: so low a guard bends the shins further than a flat foot allows, and then the heel comes up (`footfall.js`). No test asked. Retry: a longer and shallower guard. Outcome: both feet flat, pinned in his tests; all pictures and films taken again.
+- 2026-12-28 00:14 to 00:16, 93, iteration 1, first pictures: an import from a file that is not there; then a face lost in the hood, too bright a red, numerals like a barcode, and black specks of lining all over the robe. Retry: the right file (`src/data/greatMobs.js`), a wider hood and a bigger face, deeper wine, a black mantle, a larger dial with an upright XII in pixels, lining only on what faces inward. Outcome: he reads at the size he has in the game.
+- 2026-12-28 00:16 to 00:17, 93, iteration 2, the throws: his shoulders turned the wrong way for each (a positive twist brings the left one forward). Retry: signs put right and the arms solved again. Outcome: the palm goes out 0.8 m and more, the cup 0.7 m and more.
+- 2026-12-28 00:20 to 00:21, 93, iteration 3, his end on film: the chain was drawn out like a rod to the cup on the floor, and drops hung at his face after the second throw. Retry: the chain parts and half of it goes with the cup; each drop sets out only if it will be over in time. Outcome: both gone.
+- 2026-12-28 00:24 to 00:25, 93, iteration 4, his own tests: 5 of 8. "Cannot read properties of undefined (reading 'plateY')": the test looked in the wrong table. "wander: it is 1.15 as long as it is": the chain's low point was put straight under its middle, though its ends are not level. "-0.58 m under the floor": counted parts that are not to be seen, but the robe did go 0.15 to 0.19 m in. Retry: `GREAT_MOBS`; the low point square to the line between the ends; only what is seen is counted, and the empty robe is crumpled more (raising it instead left it floating). Outcome: 8 of 8, nothing over 0.05 m.
+- 2026-12-28 00:26 to 00:37, 93, iteration 5, the wide checks: "bloodacolyte stands -0.027 from the ground". Root cause: his spare drops of blood, which are not to be seen until one runs, were kept at the floor. Retry: they are kept a metre up; his face for the Group Finder taken again, as its print covers them. Outcome: `den-monsters`, his own tests and the faces pass.
 
 ## Checks
 
 - 91, 2026-12-27, from 23:28 to 23:37: groups 440/440, 61/61, 122/123 (the paw above; put right, then 128/128), 687/687; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Tomb of Riddles (before her wings were folded anew), with no console errors but the two refused outside requests.
 - 92, 2026-12-27 23:59 to 2026-12-28 00:05: groups 487/487, 62/62, 124/124, 687/687; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in Castle Hollowmere, in the Blackrose Maze and the Great Hall, with no console errors but the two refused outside requests.
+- 93, 2026-12-28 00:26 to 00:38: groups 498/498, 62/62, 124/125 (the drops above; put right), 689/689; then `den-monsters`, `monster-same-view`, his own tests and the faces 125/125; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in Castle Hollowmere's Great Hall, standing and throwing, with no console errors but the two refused outside requests.
 
 ## Release
 

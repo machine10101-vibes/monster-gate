@@ -36,7 +36,6 @@ const BUILD = {
   patchwork: { W: 16.6, D: 10.4, belly: 0.65, arm: 7, leg: 7.2, shoulderX: 22.2, legX: 8.2, neck: 6.6, K: 1.5 },
   evaine: { W: 8, D: 5.4, belly: 0, arm: 2.7, leg: 3.8, shoulderX: 11, legX: 4.6, neck: 2.3, K: 1.6 },
   sunlessduke: { W: 13.4, D: 8.2, belly: 0, arm: 5.3, leg: 5.7, shoulderX: 18.6, legX: 6.8, neck: 4, K: 1.6 },
-  acolyte: { W: 9.4, D: 6.2, belly: 0, arm: 3.6, leg: 4.2, shoulderX: 13.2, legX: 5.2, neck: 3, K: 1.25 },
   husk: { W: 9.8, D: 6.2, belly: 0, arm: 3.6, leg: 4.1, shoulderX: 14.4, legX: 5.6, neck: 2.8, K: 1.2 },
 };
 /** Where each one's mouth, or the light of its eyes, is: metres ahead and up, before its scale. */
@@ -788,35 +787,6 @@ function sunlessduke(parts, piece) {
 
 /* ------------------------------------------------------------ those who stand guard ------------------------------------------------------------ */
 
-/** A chaplain in red, with a bowl of what the rest are made to give. */
-function bloodacolyte(parts, piece) {
-  const B = man(parts, piece, BUILD.acolyte, {
-    skin: PALE, hands: [clawHand(3.6, -1, 0.7), undefined],
-    head: (K) => carveForm({
-      K, box: [-11, 11, -9, 27, -13, 10], blend: 1.1, core: ROYAL[0], shapes: [...faceShapes({ ears: 0, w: 0.9 }), ell('hood', [0, 9.6, -2.4], [7, 7.8, 7]), path('peak', [[0, 14, -2], [0, 20, -4.4], [0, 24, -8]], 5.4, 1), path('edge', [[-5.4, -2, 3], [-6.4, 7, 4], [-4, 14.6, 4.4], [0, 17, 4.6], [4, 14.6, 4.4], [6.4, 7, 4], [5.4, -2, 3]], 1.3, 1.3), ell('drape', [0, -2.4, -0.6], [9.4, 5.4, 7.6])],
-      paint: (q) => {
-        const { x, y, z, d, tag } = q;
-        if (d > 0) return 0;
-        if (tag === 'edge') return Math.abs(((x + y * 1.3 + 60) % 3) - 1.5) < 0.6 ? GOLD[4] : GOLD[2];
-        if (tag === 'hood' || tag === 'peak' || tag === 'drape') return tag === 'hood' && z > 3.4 ? 0 : tag === 'drape' && y < -6.4 ? GOLD[2] : cloth(ROYAL, q, 0.04, 6);
-        // A blindfold, with the sun on it, and it sees through that.
-        if (Math.abs(y - 7.6) < 1.7) return Math.hypot(x, y - 7.6) < 1.2 && z > 3 ? lamp(GORE[4]) : 0x1c1014;
-        return face(q, PALE, { eye: [0x1c1014, 0x1c1014], mouth: GORE[2], hollow: 0.2 });
-      },
-    }),
-    extra: (part) => (part === 'foreArm' ? [sleeve(0.4, 3.6, -9.8, 6, { lean: 1 })] : []),
-    worn: (part, k, q) => {
-      const { x, y, z, d, tag } = q;
-      if (part === 'torso') { const s = Math.abs(Math.abs(x) - 3.6) < 1.5 && q.nz > 0; return band(q, 1, 3.2, GOLD, { th: 1.4 }) || (d > (s ? 1.4 : 0.8) ? -1 : s ? (blackSun((Math.abs(x) - 3.6) * 1.1, ((y + 40) % 6) - 3, 1.7) ? GORE[3] : BONE[3]) : cloth(ROYAL, q, 0, 7)); }
-      if (part === 'upperArm') return d > 0.7 ? -1 : cloth(ROYAL, q, 0, 5);
-      if (part === 'foreArm') return tag === 'sleeve' ? (d > 0 ? -1 : y < -8.8 ? GOLD[3] : cloth(ROYAL, q, 0.04, 6)) : limb(q) ? (d > 0 ? -1 : lit(PALE, q, -0.1)) : tag === 'claw' ? 0 : d > 0 ? -1 : y < -15 ? GORE[1] : lit(PALE, q);
-      return d > 0 ? -1 : lit(ROYAL, q, -0.2);
-    },
-  });
-  hangSkirt(parts, piece, 'robe', { K: 1.15, len: 42, flare: 7, open: 0.2, layers: [{ out: 1, thick: 1, hem: (a) => (Math.abs(a) < 0.34 ? 33 : 0), paint: (p) => (Math.abs(p.a) > 0.27 || p.hem < 1 ? GOLD[3] : blackSun(p.a * 15, ((p.h + 1) % 9) - 4.5, 2.4) ? GORE[3] : BONE[3]) }, { out: 0, thick: 1.1, hem: ragged(42, 11, 4, 631), folds: 8, deep: 1.1, paint: (p) => (p.hem < 1.2 ? GOLD[2] : p.h > 32 ? toneAt(GOWN, 0.1 + p.fold * 0.14) : toneAt(ROYAL, 0.44 + p.fold * 0.26 - p.t * 0.14)) }] });
-  holds(parts, piece, 'bowl', () => carveForm({ K: 1.5, box: [-7, 7, -4, 13, -7, 7], blend: 0.6, core: GORE[2], shapes: [ell('bowl', [0, 0, 0], [4.6, 3, 4.6], { hard: true }), hoop('rim', [0, 1.4, 0], 4.4, 0.6), ell('foot', [0, -3, 0], [2, 0.9, 2], { hard: true }), ell('orb', [0, 5.4, 0], 3.1), tongue(-2, 1, 1, 6, 1.1, 1.4, 0, 1), tongue(2, 1, -1, 7, 1.1, -1.2, 0, 2)], paint: (q) => (q.tag === 'flame' ? fire(GORE, q) : q.d > 0 || (q.tag === 'bowl' && q.y > 1.4) ? 0 : q.tag === 'orb' ? lampAt(GORE.slice(2), 0.3 + q.ny * 0.4) : toneAt(GOLD, 0.5 + q.ny * 0.3)) }), 0, -5, 4.4);
-  parts.sword.visible = false;
-}
 /** What Mortimer Vane digs up: long in the arm, and it never had time to close its mouth. */
 function gravehusk(parts, piece) {
   const HUSK = [0x201c18, 0x38322a, 0x544c3e, 0x726854, 0x92866e, 0xb0a48a];
@@ -864,6 +834,6 @@ function gravehusk(parts, piece) {
   parts.strikers = [parts.elbowR, parts.elbowL].map((node) => ({ node, kind: 'claw' }));
 }
 
-const COURT_BUILD = { gravewright, grimmaul, hask, sercorvin, countess, vorgrath, doctorthorne, patchwork, evaine, sunlessduke, bloodacolyte, gravehusk };
+const COURT_BUILD = { gravewright, grimmaul, hask, sercorvin, countess, vorgrath, doctorthorne, patchwork, evaine, sunlessduke, gravehusk };
 /** Each builds a model: `COURT_RIGS[type]()`. */
 export const COURT_RIGS = Object.fromEntries(Object.entries(COURT_BUILD).map(([k, fn], i) => [k, rigOf(`hw${i}`, fn)]));
