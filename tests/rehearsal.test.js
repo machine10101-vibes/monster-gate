@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
+import { ELEMENTALS } from '../src/data/elementals.js';
 import { SKILLS } from '../src/data/skills.js';
 import { Rehearsal } from '../src/engine/rehearsal.js';
+import { buildElementalModel, buildElementalProp, hasElemental } from '../src/world/elementalModels.js';
 import { PET_KINDS } from '../src/world/petModels.js';
 
 /** Just enough of a page for the effects to paint their textures. */
@@ -54,11 +56,11 @@ function hunt() {
   return { game, told, compiled };
 }
 
-test('every skill and pet is rehearsed without a fault, and the hunt itself never hears of it', () => withPage(() => {
+test('every skill, pet and elemental is rehearsed without a fault, and the hunt itself never hears of it', () => withPage(() => {
   const { game, told, compiled } = hunt();
   const r = new Rehearsal(game);
   const active = Object.keys(SKILLS).filter((id) => SKILLS[id].kind !== 'passive');
-  assert.equal(r.left.length, active.length + PET_KINDS.length);
+  assert.equal(r.left.length, active.length + PET_KINDS.length + Object.keys(ELEMENTALS).length);
   while (r.left.length) r.next();
   r.end();
   assert.deepEqual(r.failed, []);
@@ -86,4 +88,24 @@ test('one that fails is written down and the rest go on', () => withPage(() => {
   r.left = [['broken', () => { throw new Error('no'); }], r.left[0]];
   assert.equal(r.step(() => 0), true);
   assert.deepEqual(r.failed, ['broken: no']);
+}));
+
+test('an elemental is rehearsed in the very materials of the real one, without the carving', () => withPage(() => {
+  const { game, compiled } = hunt();
+  const r = new Rehearsal(game);
+  r.left = r.left.filter(([name]) => ELEMENTALS[name]);
+  while (r.left.length) r.next();
+  assert.deepEqual(r.failed, []);
+  for (const kind of Object.keys(ELEMENTALS)) assert.equal(hasElemental(kind), false, `${kind} is not carved for it`);
+  // What tells one program from another: the kind of material, its source and defines, and what its shape brings along.
+  const looks = (list) => new Set(list.filter((o) => o.material).map((o) => [
+    o.material.type, o.material.customProgramCacheKey?.(), o.material.vertexShader, o.material.fragmentShader, JSON.stringify(o.material.defines), o.material.transparent, o.material.side,
+  ].join('|')));
+  const made = looks(compiled);
+  const real = [];
+  for (const kind of Object.keys(ELEMENTALS)) buildElementalModel(kind).root.traverse((o) => real.push(o));
+  buildElementalProp('boulder').root.traverse((o) => real.push(o));
+  const want = looks(real);
+  assert.ok(want.size >= 7);
+  for (const look of want) assert.ok(made.has(look), `made ready: ${look.slice(0, 120)}`);
 }));

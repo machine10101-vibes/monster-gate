@@ -797,6 +797,11 @@ class Game {
     await prepare(this.renderer, [this.scene, ...(this.world.parked || []).map((row) => row.obj)], this.camera, this.scene, patience);
   }
 
+  /** Have these made ready before they are first seen (Player.shades). */
+  readyLook(objects) {
+    prepare(this.renderer, objects, this.camera, this.scene);
+  }
+
   unparkWorld() {
     const held = this.campParked;
     if (!held) return;
