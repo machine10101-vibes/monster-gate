@@ -188,4 +188,9 @@ after pictures sent to the owner. They go live once all ten are done.
 
 ## Release
 
-Not released yet.
+- Pull request #1008, squash-merged at `676ca876`, 2026-12-28 04:44 UTC; all its checks passed. "Build and publish GitHub Pages" (04:45) and "World 1 production verification" (04:56) passed on that commit.
+- World 1 deployed by hand at 06:17 UTC (Render `dep-dcovtr4ipgvc7391sfo0`), answering `/healthz` with build `2b03e4c66120` by 06:19. That is main one commit later, a release note only. `/healthz` counted one player on the old build while the new one was being made. Of `server/` and `src/data/`, only `catalog.js` and `greatBestiary.js` had changed (codex texts and palettes).
+- Between the merge and the deploy, an hour and a half, World 1 ran the build before, because the session's container was restarted in between.
+- The ten are marked done on the owner's checklist, with their new pictures.
+- Not done: the checklist's copies in Google Drive. This session has no tools for the Drive connector, so they still show these ten as they were.
+- Not touched: #761 (the owner's, open) and #862.
