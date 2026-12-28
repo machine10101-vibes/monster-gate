@@ -36,10 +36,12 @@ Two tests had a hunter who asked for no champions join a group that has them (`f
 - 2026-12-28, `finder-records` test 3, "waitUntil timeout": the changed expectation above.
 - 2026-12-28, browsers: "not here yet" from every call. Cause: the script read the word "ready" from the run before. Waited for the new one.
 - 2026-12-28, browsers: the friend who came in was told of their own coming. The notice now goes to the others only.
+- 2026-12-28, browser smoke, iteration 1: no verdict, stopped after 75 s. Cause: the time given was too short. Run again with more, it passed.
 
 ## Checks
 
-- The finder's own tests and the build: passed. The whole of `npm test`, the server smoke and the browser smoke: under way as this is written.
+- `npm test`: 5,001 of 5,001, before #1003 (the new icons) was merged in. After it: the finder's tests, the build, `node server/scripts/smoke.mjs` and the browser smoke of the core loop (move, evade, attack, fall and rise, village and quest) passed.
+- Not run: `npm run test:persistence`, as nothing World 1 saves has changed (it runs on the pull request), and a mix of old and new pages, as no message changed. Not looked at: a real phone, or a signed-in hunter on the live site.
 - Two real browsers on a local World 1 (Ann on a computer, Bea on a phone's screen): Ann goes in with champions, Bea is invited, walks in and is one of the group on both screens. No page errors. Pictures: `agent-logs/group-finder-five/`.
 
 ## Release
