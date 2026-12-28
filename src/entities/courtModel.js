@@ -1,6 +1,6 @@
 import { tongue } from './cinderModel.js';
-import { clawHand, band, both, cape, carveForm, charm, cloth, ell, face, faceShapes, fire, haft, haftPaint, hang, hangTail, hangWings, hash3, hoop, horn, lames, lamp, lampAt, links, lit, man, path, shoulders, skull, slab, spaulder, steel, sword, throws, toneAt, vnoise, BONE, HAIR, HIDE, IRON, sleeve } from './manKit.js';
-import { hangSkirt, leather, pawForm, ragged } from './giantBody.js';
+import { clawHand, band, both, cape, carveForm, charm, cloth, ell, face, faceShapes, fire, haft, haftPaint, hang, hash3, hoop, horn, lames, lamp, lampAt, links, lit, man, path, shoulders, skull, slab, spaulder, steel, sword, throws, toneAt, vnoise, BONE, HAIR, HIDE, IRON, sleeve } from './manKit.js';
+import { hangSkirt, leather, ragged } from './giantBody.js';
 import { plates } from './giantForm.js';
 import { rigOf } from './giantRig.js';
 
@@ -24,7 +24,6 @@ const LINEN = [0x4a4438, 0x6e6654, 0x948a74, 0xb8ae96, 0xd8d0ba, 0xf0eadc];
 
 /** `K` is how finely each is carved: the larger it stands, the finer, so a voxel is about as big on all of them. */
 const BUILD = {
-  vorgrath: { W: 14.6, D: 9, belly: 0, arm: 6, leg: 6.4, shoulderX: 20, legX: 7.6, neck: 5.4, K: 1.5 },
   doctorthorne: { W: 10, D: 6.6, belly: 0, arm: 3.9, leg: 4.4, shoulderX: 14, legX: 5.4, neck: 3.2, K: 1.55 },
   patchwork: { W: 16.6, D: 10.4, belly: 0.65, arm: 7, leg: 7.2, shoulderX: 22.2, legX: 8.2, neck: 6.6, K: 1.5 },
   evaine: { W: 8, D: 5.4, belly: 0, arm: 2.7, leg: 3.8, shoulderX: 11, legX: 4.6, neck: 2.3, K: 1.6 },
@@ -32,7 +31,7 @@ const BUILD = {
 };
 /** Where each one's mouth, or the light of its eyes, is: metres ahead and up, before its scale. */
 export const COURT_FACES = {
-  vorgrath: { fwd: 0.3, up: 1.54 }, doctorthorne: { fwd: 0.42, up: 1.46 }, patchwork: { fwd: 0.24, up: 1.54 }, evaine: { fwd: 0.18, up: 1.53 }, sunlessduke: { fwd: 0.2, up: 1.57 },
+  doctorthorne: { fwd: 0.42, up: 1.46 }, patchwork: { fwd: 0.24, up: 1.54 }, evaine: { fwd: 0.18, up: 1.53 }, sunlessduke: { fwd: 0.2, up: 1.57 },
   brannoch: { fwd: 0.2, up: 1.54 }, quillmarrow: { fwd: 0.22, up: 1.48 }, oletha: { fwd: 0.18, up: 1.54 },
 };
 const limb = (q) => !['finger', 'thumb', 'hand', 'claw', 'spur'].includes(q.tag);
@@ -71,67 +70,6 @@ export function harness(ramp, trim, { mark = () => 0, spots = 0, waist = HIDE, k
 }
 
 const steelFlat = (ramp, u, v) => toneAt(ramp, 0.44 + (vnoise(u * 0.34, v * 0.34, 0, 502) - 0.5) * 0.4);
-
-/* ------------------------------------------------------------ Vorgrath, the Weeping Gargoyle ------------------------------------------------------------ */
-
-const STONE = [0x23262e, 0x383c46, 0x525764, 0x6e7482, 0x8c92a0, 0xaeb4c0];
-const MOSS = [0x24321c, 0x3a4c2a, 0x546a3a];
-const crackAt = plates(6.4, 571);
-/** Carved stone: chiselled flats, cracks with the lake's light in them, moss where the rain sits. */
-const masonry = (q, more = 0) => {
-  if (q.d > 0) return 0;
-  const p = crackAt(q.x, q.y, q.z);
-  if (p.edge < 0.24) return p.id > 0.7 ? lamp(TIDE[2]) : STONE[0];
-  if (q.ny > 0.45 && vnoise(q.x * 0.3, q.y * 0.3, q.z * 0.3, 572) > 0.52) return toneAt(MOSS, 0.4 + q.ny * 0.4);
-  return toneAt(STONE, 0.42 + q.ny * 0.26 + q.nz * 0.12 + more + (p.id - 0.5) * 0.16 - q.crease * 0.4);
-};
-function vorgrath(parts, piece) {
-  const B = man(parts, piece, BUILD.vorgrath, {
-    skin: STONE, nail: STONE, shin: pawForm, hands: [clawHand(6, -1, 1.05), clawHand(6, 1, 1.05)],
-    head: (K) => carveForm({
-      K, box: [-19, 19, -8, 29, -13, 15], blend: 1, core: STONE[0],
-      shapes: [
-        ell('skull', [0, 9, -0.6], [6.4, 6.4, 6.8]), ell('snout', [0, 5.4, 5.4], [4.2, 3.2, 4]), path('jaw', [[-5.6, 3.4, 0], [-4.4, -0.8, 4.6], [0, -1.8, 8], [4.4, -0.8, 4.6], [5.6, 3.4, 0]], 2.1, 2.1), path('brow', [[-6.6, 11, 2.6], [-3.2, 11.4, 6.4], [0, 9.2, 8], [3.2, 11.4, 6.4], [6.6, 11, 2.6]], 1.6, 1.6),
-        ell('nose', [0, 7.4, 8.8], [1.9, 1.3, 1.2]), ...both((k) => [
-          path('horn', [[k * 4.8, 13, -0.4], [k * 9.4, 17, -2], [k * 12.6, 21, 0.4], [k * 13, 26, 4.4]], 2.5, 0.5, { hard: true }), path('horn', [[k * 5.6, 9.4, -2], [k * 10, 9.6, -4.6], [k * 14, 8, -4]], 1.7, 0.4, { hard: true }),
-          path('ear', [[k * 6, 7, -1], [k * 10, 7, -3.4], [k * 14, 9, -6]], 1.8, 0.4, { flat: 0.6 }), horn('fang', [k * 2.6, -0.4, 7.4], [k * 0.2, 1, 0.1], 5, 0.95), horn('fang', [k * 1.4, 3.4, 8.4], [0, -1, 0], 2.8, 0.7), ell('cheek', [k * 4.4, 5.6, 3.4], [1.9, 1.6, 2.2]),
-        ]),
-        ...[-1, 0, 1].map((i) => path('beard', [[i * 2.2, -2, 6.4], [i * 2.6, -6.6 + Math.abs(i), 6.8]], 1.2, 0.5, { hard: true })),
-      ],
-      paint: (q) => {
-        const { x, y, z, d, tag } = q;
-        if (d > 0) return 0;
-        const ax = Math.abs(x);
-        if (tag === 'fang') return toneAt(STONE, 0.8);
-        if (z > 3.4) {
-          const e = Math.hypot((ax - 3) * 0.74, y - 8.6 - (ax - 3) * 0.24);
-          if (e < 0.7) return lamp(TIDE[4]);
-          if (e < 1.2) return lamp(TIDE[2]);
-          if (e < 1.8) return STONE[0];
-          // It has wept so long there are channels worn down its face.
-          if (Math.abs(ax - 3.2 - (8 - y) * 0.06) < 0.62 && y < 8 && y > -1) return Math.abs(ax - 3.2 - (8 - y) * 0.06) < 0.3 ? lamp(TIDE[3]) : TIDE[1];
-          if (Math.abs(y - 2.2) < 0.9 && ax < 3.8) return STONE[0];
-        }
-        return masonry(q, tag === 'brow' ? 0.1 : tag === 'horn' ? -0.12 : 0);
-      },
-    }),
-    extra: (part, k) => (part === 'torso' ? [0, 1, 2, 3].map((i) => horn('spur', [0, 6 + i * 4.6, -8.2], [0, 0.4, -0.9], 4.6, 1.6)) : part === 'foreArm' ? [horn('spur', [0, -0.8, -3], [0, 0.4, -0.9], 5.4, 1.5)] : part === 'thigh' ? [ell('plate', [k * 2, -8, 2.4], [4.6, 7, 4.6], { hard: true })] : []),
-    worn: (part, k, q) => {
-      if (q.tag === 'claw') return q.d > 0 ? -1 : toneAt(STONE, 0.1 + q.shape.along(q.x, q.y, q.z) * 0.3);
-      // The mason's mark, a drop in a ring, over its heart.
-      if (part === 'torso' && q.nz > 0.3 && q.d <= 0) { const r = Math.hypot(q.x, q.y - 17.4); if (Math.abs(r - 3) < 0.4 || (Math.abs(q.x) < 1.1 - Math.max(0, q.y - 17) * 0.45 && q.y > 15.8 && q.y < 19.6)) return lamp(TIDE[2]); }
-      return masonry(q) || -1;
-    },
-  });
-  hangSkirt(parts, piece, 'frieze', { len: 20, flare: 2.6, open: 0, layers: [{ out: 0.6, thick: 1.6, hem: (a) => { const u = Math.abs((((a * 2.2 + 40) % 1) + 1) % 1 - 0.5); return u < 0.44 ? 17 - u * 12 : 0; }, paint: (p) => (p.h < 2.4 ? STONE[Math.floor(p.a * 7 + 40) % 2 ? 4 : 1] : p.hem < 1 ? STONE[5] : vnoise(p.a * 4, p.h * 0.3, 0, 573) > 0.62 ? MOSS[1] : steelFlat(STONE, p.a * 9, p.h)) }] });
-  hangWings(parts, piece, B, {
-    bone: (q) => masonry(q, -0.06), claw: (q) => toneAt(STONE, 0.7),
-    webOf: (q, w) => { const vein = Math.abs(Math.sin(w.s * Math.PI * 3)); return w.edge < 3.4 * hash3(Math.floor(w.s * 7), 0, 0, 574) && w.t > 0.5 ? 0 : w.edge < 1 ? STONE[4] : vein < 0.14 ? STONE[4] : vnoise(q.x * 0.2, q.y * 0.2, 0, 575) > 0.68 ? MOSS[1] : toneAt(STONE, 0.24 + w.t * 0.14 + (vnoise(q.x * 0.3, q.y * 0.3, 1, 576) - 0.5) * 0.4); },
-  });
-  hangTail(parts, piece, B, { paint: (q) => (q.tag === 'spur' ? (q.d > 0 ? 0 : toneAt(STONE, 0.7)) : masonry(q)), extra: (i, v, r) => (i === 3 ? [...both((k) => path('spur', [[0, v[1] * 0.8, v[2] * 0.8], [k * 4.6, v[1], v[2] - 1]], 1.6, 0.4, { hard: true })), horn('spur', [0, v[1], v[2] + 1], [0, 0, -1], 7, 1.7)] : [horn('spur', [0, v[1] * 0.5 + r * 0.6, v[2] * 0.5], [0, 0.9, -0.5], r * 1.3, r * 0.4)]) });
-  shoulders(parts, piece, B, (k) => spaulder(B.K, k, 6.4, STONE, { n: 2, horns: 2, spots: MOSS[1] }));
-  parts.head.scale.setScalar(1.12);
-}
 
 /* ------------------------------------------------------------ Doctor Malachai Thorne ------------------------------------------------------------ */
 
@@ -425,6 +363,6 @@ function sunlessduke(parts, piece) {
   throws(parts, piece, 'moon', () => carveForm({ K: 1.3, box: [-13, 13, -13, 15, -13, 13], blend: 1.2, core: GORE[3], shapes: [ell('moon', [0, 0, 0], 9.6), ...Array.from({ length: 6 }, (_, i) => tongue(Math.sin(i * 1.05) * 7, 3, Math.cos(i * 1.05) * 7, 10, 2.4, Math.sin(i) * 2, Math.cos(i) * 2, i + 30))], paint: (q) => (q.tag === 'flame' ? fire(GORE, q) : q.d > 0 ? 0 : vnoise(q.x * 0.3, q.y * 0.3, q.z * 0.3, 612) > 0.6 ? lamp(GORE[1]) : lampAt(GORE.slice(2), 0.3 + q.ny * 0.3)) }));
 }
 
-const COURT_BUILD = { vorgrath, doctorthorne, patchwork, evaine, sunlessduke };
+const COURT_BUILD = { doctorthorne, patchwork, evaine, sunlessduke };
 /** Each builds a model: `COURT_RIGS[type]()`. */
 export const COURT_RIGS = Object.fromEntries(Object.entries(COURT_BUILD).map(([k, fn], i) => [k, rigOf(`hw${i}`, fn)]));

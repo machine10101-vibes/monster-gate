@@ -16,6 +16,7 @@ import { poseMan } from './man.js';
 import { monsterEvents } from './monsterDice.js';
 import { buildSerCorvin, corvinTrack, DONE as CORVIN_DONE, vigil } from './serCorvin.js';
 import { silkling } from './silklingAI.js';
+import { buildVorgrath, comesApart, VORG_DONE, vorgTrack } from './vorgrath.js';
 
 /**
  * The twenty bosses of Castle Hollowmere and the Loomdeep: one family. Each runs on the shared boss brain
@@ -28,14 +29,6 @@ const C = COURT;
 const B = BROOD;
 const mote = (m, g, at, spread, colors, R, { up = 1, size = 0.08, life = 0.8, g: fall = -0.6 } = {}) => g.fx.emit(at.x + (R() - 0.5) * spread, at.y + (R() - 0.5) * spread * 0.6, at.z + (R() - 0.5) * spread, (R() - 0.5) * 0.6, up * (0.5 + R()), (R() - 0.5) * 0.6, colors[(R() * colors.length) | 0], size, life, fall);
 
-/** Bends `parts.wings` ({ side, arm, hand }) open by `f` 0..1 with a beat on top. */
-function wingsTo(p, f, beat = 0) {
-  for (const { side: k, arm, hand } of p.wings || []) {
-    arm.rotation.set(0.12 - f * 0.1, k * (1.06 - f * 0.86), k * (0.1 * f + beat));
-    hand?.rotation.set(0, k * (0.6 - f * 0.7), -k * (1.02 * (1 - f) - beat * 0.8));
-  }
-}
-
 /**
  * What each has of its own. pal: [light, light's heart, chips, chips' other]; `stand` and `ends` change the shared
  * poses; `extra(p, info)` moves what no other body has; `live(m, info, api)` what comes off it all the time.
@@ -46,10 +39,7 @@ const OWN = {
   hask: { pal: [C.blood, C.bloodHi, C.plate, C.bloodDeep] },
   sercorvin: { pal: [C.soul, C.soulHi, C.plate, C.stoneDeep] },
   countess: { pal: [C.blood, C.bloodHi, C.clothHi, C.bloodDeep] },
-  vorgrath: {
-    pal: [C.water, C.waterHi, C.stone, C.stoneDeep], stand: { lean: 0.3, rx: -0.35, rz: 0.36, re: -0.8, rb: -0.7, lx: -0.35, lz: 0.4, le: -0.8, crouch: 0.2, hx: -0.18 }, tail: true, wings: { rush: 1, leap: 1, sweep: 0.9, raise: 0.9, breath: 0.7, stomp: 0.8 },
-    live(m, { g, headPoint }) { for (const { R } of monsterEvents(m, 'tears', 12)) { const h = headPoint(m); g.fx.emit(h.x + (R() - 0.5) * 0.6, h.y, h.z + (R() - 0.5) * 0.6, 0, -0.2, 0, C.waterHi, 0.08, 0.7, 7); } },
-  },
+  vorgrath: { pal: [C.water, C.waterHi, C.stone, C.stoneDeep] },
   doctorthorne: {
     pal: [C.gas, C.gasHi, 0x3a4a18, C.cloth], stand: { lean: 0.12, rx: -0.6, rz: 0.2, re: -1.0, rb: -1.6, lx: -0.8, lz: 0.1, le: -1.2, hx: 0.1 },
     extra(p, { t, gait, c }) { p.censer?.rotation.set(Math.sin(t * 1.9) * 0.2 + Math.sin(c) * 0.2 * gait, 0, Math.sin(t * 1.3) * 0.16); },
@@ -102,7 +92,7 @@ const OWN = {
 };
 
 /** Those who fight with their own hands: the ribbon behind a stroke comes off the claws, which are carved with the forearm (src/entities/strikeFx.js). */
-const BARE = new Set(['vorgrath', 'patchwork']);
+const BARE = new Set(['patchwork']);
 const bareHanded = (rig) => () => {
   const model = rig();
   const { elbowL, elbowR } = model.parts;
@@ -121,6 +111,7 @@ const REMADE = {
   hask: { build: buildHask, head: { fwd: 0.27, up: 1.76 }, plate: 2.6, track: haskTrack, throws: 'blockthrow', dies: beheaded, gone: HASK_DONE.gone },
   sercorvin: { build: buildSerCorvin, head: { fwd: 0.4, up: 1.3 }, plate: 2.5, track: corvinTrack, throws: 'skullfire', dies: vigil, gone: CORVIN_DONE.gone },
   countess: { build: buildCountess, head: { fwd: 0.2, up: 1.66 }, plate: 2.56, track: countessTrack, dies: undone, gone: ISAURA_DONE.gone },
+  vorgrath: { build: buildVorgrath, head: { fwd: 0.6, up: 1.5 }, plate: 2.5, track: vorgTrack, leaps: 'stonefall', dies: comesApart, gone: VORG_DONE.gone },
 };
 /**
  * Where a leap has carried its body, from where the monster itself is: { x, z in metres of the model; k: how far over it is, 0 to 1 }. It is off the
@@ -185,13 +176,8 @@ function make(type) {
       own.live?.(m, info, scale);
     },
     extra(p, info) {
-      const { t, dt, gait, c, windAs, hitAs, wk = 0, sk = 0, enraged, dead, k0 = 0, k1 = 0 } = info;
+      const { t, dead } = info;
       if (own.float && !dead) p.hip.position.y += own.float * (1 + Math.sin(t * 1.6) * 0.3);
-      if (own.wings) {
-        const want = dead ? 0.3 * k0 : (own.wings[windAs] ?? own.wings[hitAs]) !== undefined ? (own.wings[windAs] ?? own.wings[hitAs]) * (windAs ? ease3(Math.min(1, wk * 1.8)) : 1) : enraged ? 0.4 : 0.2;
-        p.open = (p.open ?? 0.2) + (want - (p.open ?? 0.2)) * Math.min(1, dt * (hitAs ? 12 : 5));
-        wingsTo(p, p.open, dead ? -0.4 * k1 : hitAs ? -Math.sin(sk * Math.PI) * 0.6 : windAs === 'leap' && wk > 0.5 ? Math.sin(t * 18) * 0.34 : Math.sin(t * 1.4) * 0.05 + Math.sin(c * 2) * 0.05 * gait);
-      }
       own.extra?.(p, info);
     },
   };
