@@ -1,5 +1,5 @@
 import { tongue } from './cinderModel.js';
-import { clawHand, band, both, cape, carveForm, charm, cloth, ell, face, faceShapes, fire, haft, haftPaint, hang, hangTail, hangWings, hash3, holds, hoop, horn, lames, lamp, lampAt, links, lit, man, path, shoulders, skull, skullPaint, slab, spaulder, steel, sword, throws, toneAt, vnoise, BONE, HAIR, HIDE, IRON, WOOD, sleeve } from './manKit.js';
+import { clawHand, band, both, cape, carveForm, charm, cloth, ell, face, faceShapes, fire, haft, haftPaint, hang, hangTail, hangWings, hash3, holds, hoop, horn, lames, lamp, lampAt, links, lit, man, path, shoulders, skull, skullPaint, slab, spaulder, steel, sword, throws, toneAt, vnoise, BONE, HAIR, HIDE, IRON, sleeve } from './manKit.js';
 import { hangSkirt, leather, pawForm, ragged } from './giantBody.js';
 import { plates } from './giantForm.js';
 import { rigOf } from './giantRig.js';
@@ -18,7 +18,6 @@ const TIDE = [0x123c5a, 0x1f6488, 0x4aa6d8, 0x8ad4f4, 0xe4f8ff];
 const BILE = [0x2a4408, 0x4a7a10, 0x7ab824, 0xb4e84a, 0xf0ffb8];
 const GOLD = [0x3a2210, 0x64401a, 0x946428, 0xc08c3e, 0xe4b860, 0xf8e0a0];
 const SILVER = [0x2a2c36, 0x484c5a, 0x6e7486, 0x9aa2b4, 0xc6cedc, 0xf0f4fc];
-const DEADSKIN = [0x32352e, 0x4e5246, 0x6c7060, 0x8c907e, 0xaaae9a, 0xc8ccb8];
 const PALE = [0x5c4a58, 0x86707e, 0xb09aa4, 0xd4c2c8, 0xeee0e2, 0xfff6f4];
 const DROWNED = [0x1e3a48, 0x345868, 0x507e8c, 0x74a4ae, 0x9ec8ce, 0xcceaec];
 const EARTH = [0x1a130c, 0x2c2014, 0x40301e, 0x584430, 0x725c42, 0x8e7656];
@@ -26,7 +25,6 @@ const LINEN = [0x4a4438, 0x6e6654, 0x948a74, 0xb8ae96, 0xd8d0ba, 0xf0eadc];
 
 /** `K` is how finely each is carved: the larger it stands, the finer, so a voxel is about as big on all of them. */
 const BUILD = {
-  hask: { W: 15, D: 9.4, belly: 0.85, arm: 6.2, leg: 6.2, shoulderX: 20, legX: 7.4, neck: 5.6, K: 1.5 },
   sercorvin: { W: 12.4, D: 7.6, belly: 0, arm: 5, leg: 5.4, shoulderX: 17.4, legX: 6.6, neck: 4.4, K: 1.5 },
   countess: { W: 8.4, D: 5.6, belly: 0, arm: 2.8, leg: 3.9, shoulderX: 11.4, legX: 4.8, neck: 2.3, K: 1.6 },
   vorgrath: { W: 14.6, D: 9, belly: 0, arm: 6, leg: 6.4, shoulderX: 20, legX: 7.6, neck: 5.4, K: 1.5 },
@@ -37,101 +35,11 @@ const BUILD = {
 };
 /** Where each one's mouth, or the light of its eyes, is: metres ahead and up, before its scale. */
 export const COURT_FACES = {
-  hask: { fwd: 0.2, up: 1.54 }, sercorvin: { fwd: 0.02, up: 1.56 }, countess: { fwd: 0.18, up: 1.53 },
+  sercorvin: { fwd: 0.02, up: 1.56 }, countess: { fwd: 0.18, up: 1.53 },
   vorgrath: { fwd: 0.3, up: 1.54 }, doctorthorne: { fwd: 0.42, up: 1.46 }, patchwork: { fwd: 0.24, up: 1.54 }, evaine: { fwd: 0.18, up: 1.53 }, sunlessduke: { fwd: 0.2, up: 1.57 },
   brannoch: { fwd: 0.2, up: 1.54 }, quillmarrow: { fwd: 0.22, up: 1.48 }, oletha: { fwd: 0.18, up: 1.54 },
 };
 const limb = (q) => !['finger', 'thumb', 'hand', 'claw', 'spur'].includes(q.tag);
-
-/* ------------------------------------------------------------ Hask, the Red Headsman ------------------------------------------------------------ */
-
-const HOOD = [0x1c0408, 0x34080e, 0x520c14, 0x74121c, 0x9a1c26, 0xbe3238];
-const BRAWN = [0x4a3028, 0x6a463a, 0x8a604e, 0xaa7c66, 0xc49a82, 0xdcb8a0];
-function hask(parts, piece) {
-  const B = man(parts, piece, BUILD.hask, {
-    skin: BRAWN,
-    head: (K) => carveForm({
-      K, box: [-12, 12, -10, 27, -14, 12], blend: 1.4, shell: 0.6, core: HOOD[0],
-      shapes: [ell('hood', [0, 8.8, -0.4], [6.8, 7.4, 7.4]), ell('hood', [0, 3, 1.4], [5.6, 5, 5.8]), path('peak', [[0, 13, -2], [0, 19.6, -4], [1.6, 23.6, -7.4], [3.4, 24, -11]], 5, 0.8), path('brow', [[-5, 10.6, 4], [0, 9.4, 6.6], [5, 10.6, 4]], 1.2, 1.2), ell('drape', [0, -3.4, 0.4], [9, 4.6, 8.4]), hoop('noose', [0, -1.4, 0.8], 7, 0.95, 'y', { sq: 0.96, h: 1.1 }), path('noose', [[1.4, -2, 7.8], [2, -6, 9], [2.2, -9, 9]], 1.3, 1.1, { hard: true })],
-      paint: (q) => {
-        const { x, y, z, d, tag } = q;
-        if (d > 0) return 0;
-        const ax = Math.abs(x);
-        if (tag === 'noose') return Math.floor((Math.atan2(x, z) * 5 + y * 0.9 + 60) * 1.2) % 2 ? 0xb89a62 : 0x8a6e40;
-        if (tag === 'drape' && y < -5.4 + Math.sin(Math.atan2(x, z) * 9) * 1.1) return 0;
-        if (z > 3) {
-          const e = Math.hypot((ax - 2.7) * 0.78, y - 8.2 - (ax - 2.7) * 0.3);
-          if (e < 0.5) return lamp(GORE[5]);
-          if (e < 0.95) return lamp(GORE[3]);
-          if (e < 1.8) return 0x0c0406;
-          // Its mouth is a row of stitches.
-          if (Math.abs(y - 2.4) < 0.4 && ax < 3.4) return 0x0c0406;
-          if (Math.abs(y - 2.4) < 1.4 && ax < 3.4 && Math.abs(((x + 30.8) % 1.6) - 0.8) < 0.26) return LINEN[3];
-        }
-        if (ax < 0.32 && y > 9 && z > 0) return HOOD[0];
-        return cloth(HOOD, q, tag === 'peak' ? 0.04 : 0, 7);
-      },
-    }),
-    worn: (part, k, q) => {
-      const { x, y, z, d, tag } = q;
-      if (part === 'torso') {
-        const w = band(q, 0, 5, HIDE, { th: 1.9, stud: IRON[5], studs: 3.4 });
-        if (w) return w;
-        // The apron: thick hide to the breastbone, and what it has kept off him.
-        if (q.nz > 0.1 && y < 19.4 && Math.abs(x) < 9.4 - Math.max(0, y - 11) * 0.55) {
-          if (d > 1.2) return -1;
-          if (y > 18.4 || Math.abs(x) > 8.5 - Math.max(0, y - 11) * 0.55) return HIDE[4];
-          const s = vnoise(x * 0.32, y * 0.3, 0, 541) - Math.abs(y - 9) * 0.012;
-          return s > 0.6 ? toneAt(GORE, s > 0.72 ? 0.12 : 0.28) : leather(HIDE, x * 1.2, y, 2);
-        }
-        if (Math.abs(Math.abs(x) - 6.6 - (y - 19) * 0.36) < 1.1 && y > 18.6) return d > 1 ? -1 : HIDE[3];
-        // Tallies: five and five and five, cut in his own shoulder.
-        if (q.nz > 0.1 && y > 17 && y < 22 && x > 7.6 && Math.abs(((x + 40) % 1.5) - 0.75) < 0.24) return d > 0 ? -1 : 0x5a2420;
-        return 0;
-      }
-      if (part === 'upperArm') return band(q, -10.6, -7.6, HIDE, { stud: IRON[5] });
-      if (part === 'foreArm' && limb(q)) return y < -1.2 && y > -11.6 ? (d > 0.9 ? -1 : q.nz > 0.6 && Math.abs(((y + 40) % 2.2) - 1.1) < 0.36 ? BONE[3] : leather(HIDE, Math.atan2(x, z) * 6, y, Math.min(-1.2 - y, y + 11.6))) : 0;
-      if (part === 'foreArm' && (tag === 'hand' || tag === 'finger' || tag === 'thumb')) return d > 0.3 ? -1 : lit(HIDE, q, -0.16);
-      if (part === 'thigh') return d > 0.5 ? -1 : cloth([0x1a1418, 0x2a2026, 0x3c3036, 0x50424a], q, 0, 5);
-      if (part === 'shin') return y > -14 ? lames(q, -13.4, 0.6, 3, IRON, { spots: 0x4a2018, th: 1.1 }) : 0;
-      return 0;
-    },
-  });
-  hangSkirt(parts, piece, 'apron', { len: 33, flare: 3.4, open: 0, layers: [
-    { out: 1.2, thick: 1.2, hem: (a) => (Math.abs(a) < 0.95 ? 30 - Math.abs(a) * 3 : 0), folds: 5, deep: 0.7, paint: (p) => { if (Math.abs(p.a) > 0.87 || p.hem < 1) return HIDE[4]; const s = vnoise(p.x * 0.3, p.h * 0.2, p.a, 542) + p.t * 0.12; return s > 0.62 ? toneAt(GORE, s > 0.74 ? 0.1 : 0.28) : leather(HIDE, p.x * 1.2, p.h, 2); } },
-    { out: 0, thick: 1.1, hem: ragged(25, 11, 8, 543), folds: 8, deep: 0.6, paint: (p) => toneAt(HOOD, 0.4 + p.fold * 0.24 - p.t * 0.16) },
-  ] });
-  shoulders(parts, piece, B, (k) => (k > 0 ? spaulder(B.K, k, 7, IRON, { n: 3, horns: 3, hornRamp: IRON, spots: 0x5a1a1a }) : spaulder(B.K, k, 6, HIDE, { n: 2, trim: HIDE[5] })));
-  // The last three, by the hair.
-  hang(parts.body, piece, 'heads', charm(1.5, [-7, 7, -21, 2, -5, 6], [path('hair', [[0, 1, 0], [-2.4, -5, 1]], 0.8, 1.2), path('hair', [[0, 1, 0], [2.6, -8, 0.4]], 0.8, 1.2), ...skull([-2.4, -8, 1], 3.2), ...skull([2.8, -13, 0.6], 3.2)], (q) => (q.tag === 'hair' ? (q.d > 0 ? 0 : HAIR[q.nz > 0 ? 3 : 1]) : q.y > -10.4 && q.x < 0.8 ? skullPaint(q, [-2.4, -8, 1], 3.2, { ramp: DEADSKIN }) : skullPaint(q, [2.8, -13, 0.6], 3.2)), BONE[0]), -(B.W * 0.92), 1, 5);
-  parts.sword.add(piece('axe', () => {
-    const L = 46;
-    return carveForm({
-      K: B.K, box: [-6, 6, -20, L + 15, -14, 19], shell: 0.5, blend: 0.6, core: IRON[0], skin: 1.6,
-      shapes: [...haft(-18, L + 6, 1.7, [L - 8, 20, -15]), slab('head', [0, L, 6], [1.6, 14, 12], 0.2), slab('beak', [0, L, -6], [1.6, 5, 7], 0.2), horn('spike', [0, L + 6, 0], [0, 1, 0], 9, 1.9), ell('eye', [0, L, 0], [2.8, 4.6, 3.2], { hard: true })],
-      paint: (q) => {
-        const { x, y, z, d, tag } = q;
-        if (tag === 'haft' || tag === 'collar') return haftPaint(q, HIDE, IRON, HOOD);
-        if (tag !== 'eye' && tag !== 'spike' && Math.hypot(x, z) < 1.7) return haftPaint(q, HIDE, IRON, HOOD);
-        if (d > 0) return 0;
-        if (tag === 'eye') return steel(IRON, q, 0.1);
-        if (tag === 'spike') return toneAt(IRON, 0.5 + q.shape.along(x, y, z) * 0.5);
-        const v = y - L;
-        if (tag === 'beak') return z < -11 + Math.abs(v) * 1.5 ? 0 : z < -9.6 + Math.abs(v) * 1.5 ? IRON[5] : steel(IRON, q);
-        // The great crescent: its edge an arc, its back scooped to the eye.
-        const r = Math.hypot(v, z + 1);
-        if (r > 17 || (z < 8 && Math.abs(v) > 3.4 + Math.max(0, z) ** 1.5 * 0.42)) return 0;
-        const e = 17 - r;
-        if (Math.abs(x) > 0.36 + e * 0.34) return 0;
-        if (e < 1.7) return IRON[6];
-        if (e < 5 && vnoise(v * 0.4, z * 0.3, 1, 544) > 0.56) return GORE[e < 3 ? 2 : 1];
-        if (Math.abs(Math.hypot(v, z - 7) - 2.6) < 0.5 || (Math.abs(v) < 0.4 && z > 2 && z < 12)) return lamp(GORE[3]);
-        return steel(IRON, q, -0.04);
-      },
-    });
-  }));
-  throws(parts, piece, 'block', () => carveForm({ K: 1.3, box: [-11, 11, -10, 10, -9, 9], core: WOOD[0], shapes: [slab('block', [0, 0, 0], [9.4, 8, 7.4], 1), ...both((k) => hoop('band', [k * 6.6, 0, 0], 9, 0.8, 'x', { sq: 0.94 }))], paint: (q) => (q.d > 0 ? 0 : q.tag === 'band' ? steel(IRON, q) : q.ny > 0.5 && Math.hypot(q.x, q.z - 5) < 4 ? GORE[1] : q.ny > 0.5 && Math.abs(((q.x * 0.9 + q.z * 0.3 + 40) % 3) - 1.5) < 0.24 ? GORE[2] : toneAt(WOOD, 0.4 + (vnoise(q.x * 0.2, q.y * 1.2, q.z * 1.2, 545) - 0.5) * 0.7)) }));
-}
 
 /* ------------------------------------------------------------ Ser Corvin, the Headless ------------------------------------------------------------ */
 
@@ -626,6 +534,6 @@ function sunlessduke(parts, piece) {
   throws(parts, piece, 'moon', () => carveForm({ K: 1.3, box: [-13, 13, -13, 15, -13, 13], blend: 1.2, core: GORE[3], shapes: [ell('moon', [0, 0, 0], 9.6), ...Array.from({ length: 6 }, (_, i) => tongue(Math.sin(i * 1.05) * 7, 3, Math.cos(i * 1.05) * 7, 10, 2.4, Math.sin(i) * 2, Math.cos(i) * 2, i + 30))], paint: (q) => (q.tag === 'flame' ? fire(GORE, q) : q.d > 0 ? 0 : vnoise(q.x * 0.3, q.y * 0.3, q.z * 0.3, 612) > 0.6 ? lamp(GORE[1]) : lampAt(GORE.slice(2), 0.3 + q.ny * 0.3)) }));
 }
 
-const COURT_BUILD = { hask, sercorvin, countess, vorgrath, doctorthorne, patchwork, evaine, sunlessduke };
+const COURT_BUILD = { sercorvin, countess, vorgrath, doctorthorne, patchwork, evaine, sunlessduke };
 /** Each builds a model: `COURT_RIGS[type]()`. */
 export const COURT_RIGS = Object.fromEntries(Object.entries(COURT_BUILD).map(([k, fn], i) => [k, rigOf(`hw${i}`, fn)]));

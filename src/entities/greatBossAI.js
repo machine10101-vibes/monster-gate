@@ -10,6 +10,7 @@ import { FACES, buildCrawler, crawl, crawlerDead } from './crawlerAI.js';
 import { buildGrimmaul, GRIM_DONE, grimTrack, settles } from './grimmaul.js';
 import { DONE as VANE_DONE, buildGravewright, graveTrack, taken } from './gravewright.js';
 import { KINDS, gatherGreat, strikeGreat } from './greatFx.js';
+import { beheaded, buildHask, DONE as HASK_DONE, haskTrack } from './hask.js';
 import { poseMan } from './man.js';
 import { monsterEvents } from './monsterDice.js';
 import { silkling } from './silklingAI.js';
@@ -40,10 +41,7 @@ function wingsTo(p, f, beat = 0) {
 const OWN = {
   gravewright: { pal: [C.soul, C.soulHi, C.earth, C.bone] },
   grimmaul: { pal: [0xffb04a, 0xffe0a0, C.stone, C.earth] },
-  hask: {
-    pal: [C.blood, C.bloodHi, C.plate, C.bloodDeep], ends: { slam: { rb: 0.42 } },
-    live(m, { g, bodyPoint }, k) { for (const { R } of monsterEvents(m, 'drip', 5)) mote(m, g, bodyPoint(m, 0.2 * k, 1.1 * k, -0.4 * k), 0.8, [C.blood, C.bloodDeep], R, { up: -0.4, g: 6, life: 0.7 }); },
-  },
+  hask: { pal: [C.blood, C.bloodHi, C.plate, C.bloodDeep] },
   sercorvin: {
     pal: [C.soul, C.soulHi, C.plate, C.stoneDeep], stand: { rx: -0.2, rz: 0.24, re: -0.7, rb: -0.95, lx: -0.55, lz: 0.2, le: -1.35 }, ends: { slam: { rb: 0.1 } },
     extra(p, { t, windAs, wk = 0 }) { if (p.gun) p.gun.visible = !(windAs === 'hurl' && wk > 0.02); if (p.flame) p.flame.scale.set(1 + Math.sin(t * 9) * 0.06, 1 + Math.sin(t * 7.3) * 0.12, 1 + Math.cos(t * 8) * 0.06); },
@@ -125,6 +123,7 @@ const bareHanded = (rig) => () => {
 const REMADE = {
   grimmaul: { build: buildGrimmaul, head: { fwd: 0.5, up: 1.7 }, plate: 2.3, track: grimTrack, leaps: 'moonleap', dies: settles, gone: GRIM_DONE.gone },
   gravewright: { build: buildGravewright, head: { fwd: 0.19, up: 1.56 }, plate: 2.48, track: graveTrack, throws: 'coffintoss', dies: taken, gone: VANE_DONE.gone },
+  hask: { build: buildHask, head: { fwd: 0.27, up: 1.76 }, plate: 2.6, track: haskTrack, throws: 'blockthrow', dies: beheaded, gone: HASK_DONE.gone },
 };
 /**
  * Where a leap has carried its body, from where the monster itself is: { x, z in metres of the model; k: how far over it is, 0 to 1 }. It is off the

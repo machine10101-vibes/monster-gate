@@ -52,7 +52,7 @@ export const FACES = {
   "grimmaul": "bfbee3a0",
   "grimthresh": "18b995be",
   "gunner": "ac743536",
-  "hask": "3a38efdf",
+  "hask": "181627b9",
   "headsman": "384f3c69",
   "hellbrute": "279724f6",
   "hellcaller": "a959ebeb",
