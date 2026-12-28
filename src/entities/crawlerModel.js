@@ -9,14 +9,11 @@ import { GLOW } from './piratePaint.js';
  * The brood of the Loomdeep that goes on more legs than two, carved with src/entities/giantForm.js. +z is forward, +y is
  * up, x > 0 is to its left; a design unit is S metres and the game scales the whole model up (src/data/greatBosses.js).
  *
- *   Khezzik, the Amber Sting     a scorpion as long as a cart: amber grown through its back, a lamp of it in the tail
- *   Siccara, the Pale Reaper     an orchid mantis, all petals until the scythes come out
  *   Vess-Kir, the Hornet Matriarch  black and venom green, crowned in her own paper
  *   Lumivane, the Gloammoth      furred like a bear, the moon on each wing, a lantern for a tail
  *   Omm, the Unhatched           a grub the size of a boat, still half in its egg
  *   Skolath, the Hundredfold     a centipede in lapped plates, walking on knives
  *   Ysmera, the Loom-Mother      a spider in a white mask, her own loom strung between the spines of her back
- *   Silkling                     one of Ysmera's lesser daughters
  *
  * Every joint is named, so src/entities/crawlerAI.js can move them all alike: `body`, `head`, `jaw±`, `arm±` `fore±`
  * `hand±` `claw±` (what it fights with), `tail0`.. (or the rest of a long body), `wing±` `hind±`, and each leg in two
@@ -50,11 +47,7 @@ const fur = (ramp, q, thick = 1.6, more = 0, seed = 711) => {
 };
 const glowRamp = (list) => list.map((c) => c | GLOW);
 
-const AMBER = [0x4a2408, 0x7a3e0c, 0xa85c14, 0xd2841e, 0xeeae3a, 0xffd878];
-const AMBER_LIT = glowRamp([0x9a4a06, 0xd87810, 0xffa82a, 0xffd060, 0xfff0b8]);
 const CHITIN = [0x100c14, 0x1c1622, 0x2c2234, 0x403248, 0x5a4866, 0x806c90];
-const UMBER = [0x1c100a, 0x322012, 0x4c321c, 0x6a4828, 0x8a6238, 0xb28850];
-const PETAL = [0x8a4a66, 0xb8708c, 0xdc9cb2, 0xf2c4d0, 0xfae0e4, 0xffffff];
 const IVORY = [0x6e6456, 0x968a76, 0xbcb09a, 0xdcd2be, 0xf2ecde, 0xffffff];
 const STEEL = [0x2a2c38, 0x4a4e60, 0x747a90, 0xa2aac0, 0xd0d8ea, 0xf6faff];
 const GOLD = [0x3e2a08, 0x6e4c10, 0xa0761c, 0xd0a42e, 0xf0cc58, 0xfff0a8];
@@ -115,160 +108,6 @@ const legPaint = (ramp, { band = 0.24, tip = null, joint = null } = {}) => (q, l
   if (tip && low && t > 0.82) return lit(tip, q, 0.1);
   return lit(ramp, q, (mod(t * 5, 1) < band ? -0.26 : 0) - (low ? t * 0.16 : 0));
 };
-
-/* ------------------------------------------------------------ Khezzik, the Amber Sting ------------------------------------------------------------ */
-
-function khezzik() {
-  const crack = plates(4.6, 721);
-  const crystal = (q) => (q.d > 0 ? 0 : toneAt(q.crease > 0.5 || vnoise(q.x * 0.5, q.y * 0.5, q.z * 0.5, 722) > 0.56 ? AMBER_LIT : AMBER, 0.3 + q.shape.along(q.x, q.y, q.z) * 0.5 + q.ny * 0.2 + q.nx * 0.14));
-  const body = () => carveForm({
-    K: 1.6, pivot: [0, 14, 0], box: [-17, 17, 2, 38, -22, 21], core: UMBER[0], blend: 1.6, shell: 0.6,
-    shapes: [
-      ell('head', [0, 14, 10], [10.4, 6, 9.4]),
-      ell('shell', [0, 14.6, 1], [12, 6.8, 8]), ell('shell', [0, 14.8, -6], [11.6, 6.8, 6.6]), ell('shell', [0, 14.6, -12], [9.8, 6.2, 5.8]), ell('shell', [0, 14.6, -17], [7, 5.2, 4.6]),
-      ell('belly', [0, 9.6, -4], [8.4, 4, 13]),
-      ...both((s) => [ell('brow', [s * 3, 18.6, 13], [2.4, 1.6, 2.4]), horn('crystal', [s * 5, 18, -2], [s * 0.5, 1, -0.3], 13, 2.6), horn('crystal', [s * 8, 17, 4], [s * 0.9, 0.8, 0.1], 9, 2.1), horn('crystal', [s * 4, 18, -10], [s * 0.4, 1, -0.6], 10, 2.2), horn('spike', [s * 11, 14, -5], [s, 0.4, -0.5], 5, 1.3), horn('spike', [s * 10.4, 14, -12], [s, 0.4, -0.7], 4.6, 1.2)]),
-      horn('crystal', [0, 19.6, -5], [0.1, 1, -0.24], 17, 3.2), horn('crystal', [1.4, 19, 1.6], [0.3, 1, 0.2], 9, 2),
-    ],
-    paint: (q) => {
-      if (q.tag === 'crystal') return crystal(q);
-      if (q.tag === 'spike') return q.d > 0 ? 0 : toneAt(UMBER, 0.3 + q.shape.along(q.x, q.y, q.z) * 0.66);
-      if (q.tag === 'belly') return ringed(AMBER, q, q.z, 3, -0.16);
-      // Eyes along the front of the shell: two large, and three small on either side.
-      if (q.tag === 'brow' && q.z > 13.4) return q.d > 0 ? 0 : AMBER_LIT[4];
-      if (q.tag === 'head' && q.z > 15.6 && Math.abs(q.y - 15.8) < 0.7 && [6.4, 7.9, 9.2].some((x) => Math.abs(Math.abs(q.x) - x) < 0.5)) return AMBER_LIT[3];
-      const c = crack(q.x, q.y, q.z);
-      if (q.ny > 0.1 && q.y > 15 && c.edge < 0.36 && c.id > 0.35) return q.d > -0.2 ? 0 : AMBER_LIT[2];
-      if (q.tag === 'shell' && q.crease > 0.62) return UMBER[0];
-      return shell(UMBER, q, q.tag === 'shell' ? (q.z % 2) * 0.02 : 0.04);
-    },
-  });
-  const jaw = (s) => carveForm({ K: 2, pivot: [s * 2.6, 12, 18], box: [s > 0 ? 0 : -8, s > 0 ? 8 : 0, 6, 16, 15, 26], core: UMBER[0], shapes: [path('fang', [[s * 2.6, 12, 17], [s * 5, 11.4, 21], [s * 2.6, 10.6, 24.6]], 2, 0.5)], paint: (q) => (q.d > 0 ? 0 : q.shape.along(q.x, q.y, q.z) > 0.7 ? AMBER_LIT[2] : lit(UMBER, q, 0.1)) });
-  const A = (s) => ({ sh: [s * 8, 13, 13], el: [s * 20, 16, 20], wr: [s * 17, 14, 31] });
-  const arm = (s) => { const a = A(s); return carveForm({ K: 1.6, pivot: a.sh, box: [s > 0 ? 3 : -26, s > 0 ? 26 : -3, 7, 23, 8, 26], core: UMBER[0], shapes: [path('arm', [a.sh, [s * 15, 15.4, 14.6], a.el], 3.4, 3), ell('knob', a.el, 3.7), horn('spike', [s * 15, 17, 14], [s * 0.2, 1, -0.4], 5, 1.2)], paint: (q) => (q.tag === 'spike' ? (q.d > 0 ? 0 : AMBER[4]) : shell(UMBER, q)) }); };
-  const fore = (s) => { const a = A(s); return carveForm({ K: 1.6, pivot: a.el, box: [s > 0 ? 11 : -26, s > 0 ? 26 : -11, 8, 23, 15, 36], core: UMBER[0], shapes: [path('arm', [a.el, [s * 20.4, 15.6, 26], a.wr], 3, 3.4), horn('spike', [s * 21.4, 17, 25], [s * 0.6, 0.9, 0], 4.6, 1.1)], paint: (q) => (q.tag === 'spike' ? (q.d > 0 ? 0 : AMBER[4]) : shell(UMBER, q, 0.04)) }); };
-  // The claw: a great palm and a fixed finger; the other finger is a joint of its own.
-  const teeth = (q, c) => (q.nx * c > 0.55 && mod(q.z, 2.2) < 1 ? AMBER[5] : 0);
-  const hand = (s) => carveForm({
-    K: 1.7, pivot: A(s).wr, box: [s > 0 ? 7 : -27, s > 0 ? 27 : -7, 5, 23, 28, 56], core: UMBER[0],
-    shapes: [ell('palm', [s * 17, 14, 37], [6.6, 5.6, 7.6]), path('claw', [[s * 20, 14, 41], [s * 22.6, 14, 47], [s * 18, 14, 54]], 3.4, 0.8), horn('spike', [s * 18, 19, 36], [0, 1, 0.2], 5, 1.4), horn('spike', [s * 22.8, 16, 38], [s, 0.6, 0], 4.4, 1.2)],
-    paint: (q) => (q.tag === 'spike' ? (q.d > 0 ? 0 : AMBER[4]) : q.d > 0 ? 0 : (q.tag === 'claw' && (teeth(q, -s) || (q.shape.along(q.x, q.y, q.z) > 0.74 ? lit(AMBER, q, 0.14) : 0))) || (crack(q.x, q.y, q.z).edge < 0.3 && q.ny > 0.2 ? AMBER_LIT[1] : shell(UMBER, q))),
-  });
-  const claw = (s) => carveForm({
-    K: 1.7, pivot: [s * 12.6, 14, 41], box: [s > 0 ? 7 : -19, s > 0 ? 19 : -7, 9, 19, 37, 55], core: UMBER[0], shapes: [path('claw', [[s * 13, 14, 40.6], [s * 10.6, 14, 47], [s * 15, 14, 53]], 2.8, 0.7)],
-    paint: (q) => (q.d > 0 ? 0 : teeth(q, s) || (q.shape.along(q.x, q.y, q.z) > 0.72 ? lit(AMBER, q, 0.14) : shell(UMBER, q, 0.05))),
-  });
-  const T = [[0, 15, -19], [0, 20, -28], [0, 29, -34.6], [0, 40, -35], [0, 49, -29.6], [0, 54, -20.6]];
-  const tail = (i) => {
-    const [a, b] = [T[i], T[i + 1]];
-    const m = [0, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
-    const up = [0, b[2] - a[2], -(b[1] - a[1])].map((v) => -v / 10);
-    return carveForm({
-      K: 1.6, pivot: a, box: [-9, 9, Math.min(a[1], b[1]) - 8, Math.max(a[1], b[1]) + 9, Math.min(a[2], b[2]) - 9, Math.max(a[2], b[2]) + 8], core: UMBER[0], blend: 1,
-      shapes: [ell('shell', m, [5.8 - i * 0.44, 5.6 - i * 0.3, 5.8 - i * 0.3]), ell('joint', b, 3.6 - i * 0.2), ...both((s) => horn('crystal', [s * 3, m[1] + up[1] * 3, m[2] + up[2] * 3], [s * 0.6, up[1], up[2]], 5.4, 1.2))],
-      paint: (q) => (q.tag === 'crystal' ? crystal(q) : q.tag === 'joint' ? (q.d > 0 ? 0 : AMBER_LIT[1]) : crack(q.x, q.y, q.z).edge < 0.3 ? (q.d > -0.2 ? 0 : AMBER_LIT[1]) : shell(UMBER, q)),
-    });
-  };
-  const sting = () => carveForm({
-    K: 1.8, pivot: T[5], box: [-9, 9, 36, 63, -24, 3], core: AMBER_LIT[3], blend: 0.8,
-    shapes: [ell('bulb', [0, 54, -14], [6, 6, 7]), path('barb', [[0, 54.4, -8.6], [0, 52, -2.6], [0, 45.4, 0], [0, 39, -2]], 2.8, 0.3, { hard: true }), ...both((s) => horn('crystal', [s * 3, 58, -16], [s * 0.5, 1, -0.3], 6, 1.4))],
-    paint: (q) => {
-      if (q.tag === 'crystal') return crystal(q);
-      if (q.d > 0) return 0;
-      if (q.tag === 'barb') return q.shape.along(q.x, q.y, q.z) > 0.6 ? AMBER_LIT[4] : lit(UMBER, q, 0.1);
-      // A lamp of amber with something dark that was caught in it.
-      const r = Math.hypot(q.x - 0.6, (q.y - 53.6) * 0.8, (q.z + 14) * 0.6);
-      return Math.abs(q.nx) > 0.5 && r < 6 && Math.abs(q.y - 54) < 1.6 && mod(q.z, 1.4) < 0.7 ? 0x3a1c06 : toneAt(AMBER_LIT, 0.36 + q.ny * 0.34 + vnoise(q.x * 0.4, q.y * 0.4, q.z * 0.4, 723) * 0.4);
-    },
-  });
-  const legs = both((s) => [[8, 30, 21, 0], [3, 33, 8, 0.5], [-3, 33, -7, 0.25], [-9, 29, -22, 0.75]].map(([z, fx, fz, ph], i) => legSpec(`leg${i}${s}`, 'body', [s * 9, 12, z], [s * fx, 0, fz], { rise: 21, phase: mod(ph + (s > 0 ? 0 : 0.5), 1), paint: legPaint(UMBER, { tip: AMBER, joint: AMBER }) })));
-  return {
-    y: 14, face: { fwd: 1.1, up: 0.95 },
-    joints: [
-      { id: 'body', parent: null, pivot: [0, 14, 0], make: body },
-      ...both((s) => [
-        { id: `jaw${s}`, parent: 'body', pivot: [s * 2.6, 12, 18], make: () => jaw(s) },
-        { id: `arm${s}`, parent: 'body', pivot: A(s).sh, make: () => arm(s) }, { id: `fore${s}`, parent: `arm${s}`, pivot: A(s).el, make: () => fore(s) },
-        { id: `hand${s}`, parent: `fore${s}`, pivot: A(s).wr, make: () => hand(s) }, { id: `claw${s}`, parent: `hand${s}`, pivot: [s * 12.6, 14, 41], make: () => claw(s) },
-      ]),
-      ...[0, 1, 2, 3, 4].map((i) => ({ id: `tail${i}`, parent: i ? `tail${i - 1}` : 'body', pivot: T[i], make: () => tail(i) })),
-      { id: 'tail5', parent: 'tail4', pivot: T[5], make: sting },
-    ],
-    legs,
-  };
-}
-
-/* ------------------------------------------------------------ Siccara, the Pale Reaper ------------------------------------------------------------ */
-
-function siccara() {
-  const vein = (q, u, v) => Math.abs(mod(u * 0.8 + Math.sin(v * 0.3) * 0.4, 2.4) - 1.2) < 0.22;
-  const petal = (tag, a, b, w, up) => web(tag, a, b, [a[0] + w[0] * 0.3, a[1] + w[1] * 0.3 + up * 0.2, a[2] + w[2] * 0.3], [b[0] + w[0], b[1] + w[1] + up, b[2] + w[2]], 0.6, { dip: -0.22 });
-  const petalPaint = (q, more = 0) => { if (q.d > 0) return 0; const p = q.shape.at(q.x, q.y, q.z); return p.edge < 1 ? PETAL[0] : vein(q, p.s * 14, p.t * 20) ? PETAL[2] : toneAt(PETAL, 0.42 + p.t * 0.4 + q.ny * 0.16 + more); };
-  const body = () => carveForm({
-    K: 1.6, pivot: [0, 24, 0], box: [-12, 12, 12, 40, -12, 14], core: PETAL[0], blend: 2, shapes: [ell('hip', [0, 24, -1], [5.6, 5.4, 8]), path('neck', [[0, 25, 4], [0, 31, 8]], 4.4, 3.4), ...both((s) => [petal('petal', [s * 4, 26, 2], [s * 10, 34, -6], [s * -2, -2, -5], 1)])],
-    paint: (q) => (q.tag === 'petal' ? petalPaint(q) : ringed(IVORY, q, q.z, 4)),
-  });
-  // The long upright breast: she carries it like a dancer.
-  const chest = () => carveForm({
-    K: 1.7, pivot: [0, 30, 7], box: [-11, 11, 24, 58, 0, 20], core: PETAL[0], blend: 1.6, shell: 0.6,
-    shapes: [path('chest', [[0, 29, 7], [0, 40, 11], [0, 50, 11]], 3.6, 3.8), ell('breast', [0, 46, 11.6], [5, 5.4, 4]), ...both((s) => [petal('petal', [s * 2.6, 38, 8], [s * 9.6, 50, 4], [s * -3, 5, 0], 1), petal('petal', [s * 2, 32, 5], [s * 8, 40, 0], [s * -3, 4, 0], 0)])],
-    paint: (q) => (q.tag === 'petal' ? petalPaint(q, 0.06) : q.d > 0 ? 0 : Math.abs(q.x) < 0.5 && q.nz > 0 ? PETAL[1] : ringed(IVORY, q, q.y, 4.4, 0.06)),
-  });
-  const head = () => carveForm({
-    K: 2, pivot: [0, 52, 11], box: [-15, 15, 45, 76, 4, 22], core: PETAL[0], blend: 1, shell: 0.4,
-    shapes: [
-      ell('face', [0, 56, 13], [5.2, 4.4, 3.8]), path('chin', [[0, 54.6, 14], [0, 50, 15.6]], 2.8, 1), ell('crown', [0, 60, 12], [2.6, 3, 2.4]),
-      ...both((s) => [ell('eye', [s * 6.2, 58.4, 13.2], [3.3, 4.2, 3.3], { rot: [0, 0, s * -0.5], hard: true }), path('feeler', [[s * 1.6, 60, 14], [s * 4, 68, 17], [s * 8, 74, 15]], 0.6, 0.3, { hard: true }), petal('petal', [s * 1, 61, 11], [s * 4.6, 69, 8], [s * -3.4, 1, 0], 0)]),
-    ],
-    paint: (q) => {
-      if (q.tag === 'petal') return petalPaint(q, 0.1);
-      if (q.d > 0) return 0;
-      if (q.tag === 'feeler') return mod(q.y, 2.4) < 1.2 ? PETAL[1] : IVORY[4];
-      // Jade eyes with the false pupil that follows whoever looks.
-      if (q.tag === 'eye') return Math.hypot(Math.abs(q.x) - 7, q.y - 58) < 0.9 && q.nz > 0.3 ? BLACK : mod(q.y + q.x * 0.4, 1.6) < 0.5 ? 0x4aa878 | GLOW : q.ny > 0.3 ? 0xd8ffe8 | GLOW : 0x7ad8a4 | GLOW;
-      return Math.abs(q.x) < 0.4 && q.nz > 0.2 ? PETAL[1] : lit(IVORY, q, 0.12);
-    },
-  });
-  const jaw = (s) => carveForm({ K: 2.2, pivot: [s * 1, 50.6, 15.4], box: [s > 0 ? -1 : -5, s > 0 ? 5 : 1, 45, 53, 13, 19], core: PETAL[0], shapes: [path('fang', [[s * 1, 50.6, 15.4], [s * 2.6, 48.6, 16.4], [s * 0.8, 46.8, 16.6]], 0.9, 0.3)], paint: (q) => (q.d > 0 ? 0 : lit(RUST, q, 0.1)) });
-  const A = (s) => ({ sh: [s * 4.4, 48, 13], el: [s * 9, 40, 19], wr: [s * 10, 56, 26] });
-  const arm = (s) => { const a = A(s); return carveForm({ K: 1.7, pivot: a.sh, box: [s > 0 ? 0 : -14, s > 0 ? 14 : 0, 34, 54, 8, 25], core: PETAL[0], shapes: [path('arm', [a.sh, [s * 7, 43.6, 17.4], a.el], 2.4, 2)], paint: (q) => (q.d > 0 ? 0 : lit(IVORY, q, 0.06)) }); };
-  // The upper arm of the trap: broad, and toothed down its inside edge.
-  const fore = (s) => { const a = A(s); return carveForm({ K: 1.8, pivot: a.el, box: [s > 0 ? 3 : -17, s > 0 ? 17 : -3, 35, 62, 12, 34], core: PETAL[0], shapes: [path('arm', [a.el, [s * 10, 48, 24.6], a.wr], 3.2, 2, { flat: 0.62 }), ...Array.from({ length: 6 }, (_, i) => horn('tooth', [s * 9.6, 42 + i * 2.4, 22 + i * 0.8 + 1.4], [0, 0.1, 1], 3.6, 0.7))], paint: (q) => (q.d > 0 ? 0 : q.tag === 'tooth' ? toneAt(STEEL, 0.5 + q.shape.along(q.x, q.y, q.z) * 0.5) : Math.abs(q.nx) > 0.7 && Math.hypot(q.y - 45, q.z - 22) < 2 ? 0x7ad8a4 | GLOW : lit(q.nz < 0 ? PETAL : IVORY, q, 0.08)) }); };
-  // And the scythe: a man's height of it, white bone ground to a silver edge.
-  const hand = (s) => {
-    const a = A(s);
-    const pts = [a.wr, [s * 10.4, 51, 35], [s * 10, 42, 43], [s * 9, 29, 46]];
-    const blade = path('blade', pts, 3.6, 0.7, { flat: 0.4, hard: true, pow: 1.4 });
-    return carveForm({ K: 1.9, pivot: a.wr, box: [s > 0 ? 5 : -15, s > 0 ? 15 : -5, 26, 62, 20, 52], core: IVORY[1], shapes: [blade, ell('knob', a.wr, 2.4), ...Array.from({ length: 6 }, (_, i) => { const t = 0.12 + i * 0.12; const k = t * 3; const j = Math.min(2, Math.floor(k)); const at = pts[j].map((v, n) => lerp(v, pts[j + 1][n], k - j)); return horn('tooth', [at[0], at[1] - 0.3, at[2] - 0.3], [0, -0.7, -0.7], 4.6 - t * 2, 0.9); })],
-      paint: (q) => {
-        if (q.d > 0) return 0;
-        if (q.tag !== 'blade') return lit(IVORY, q, 0.1);
-        const t = blade.along(q.x, q.y, q.z);
-        // The outer curve is bone, the inner the edge.
-        const inner = q.ny < -0.3 || q.nz < -0.2;
-        return t > 0.94 || (inner && t > 0.08) ? toneAt(STEEL, 0.76 + q.ny * 0.2) : t < 0.2 ? lit(PETAL, q) : lit(IVORY, q, 0.1 - (Math.abs(mod(t * 9, 1) - 0.5) < 0.12 ? 0.2 : 0));
-      } });
-  };
-  const T = [[0, 24, -7], [0, 27, -16], [0, 31, -26]];
-  const tail = (i) => { const a = T[i]; const c = [0, a[1] + 2, a[2] - 5]; return carveForm({
-    K: 1.6, pivot: a, box: [-16, 16, a[1] - 9, a[1] + 19, a[2] - 18, a[2] + 5], core: PETAL[0], blend: 1.4, shell: 0.4,
-    shapes: [ell('shell', c, [6.6 - i * 1.2, 5.8 - i, 7.4 - i * 0.6]), ...both((s) => [petal('petal', [s * (4 - i), c[1] + 1, c[2] + 3], [s * (14 - i * 2.6), c[1] + 8 - i, c[2] - 5], [s * -5, 2, -5], 2), ...(i === 2 ? [horn('cerc', [s * 1.6, c[1], c[2] - 5], [s * 0.5, 0.2, -1], 7, 0.8)] : [])])],
-    paint: (q) => (q.tag === 'petal' ? petalPaint(q, i * -0.04) : q.tag === 'cerc' ? (q.d > 0 ? 0 : PETAL[1]) : ringed(PETAL, q, -q.z, 3.6, 0.06)),
-  }); };
-  const legs = both((s) => [[4, 26, 17, 0], [-4, 27, -17, 0.5]].map(([z, fx, fz, ph], i) => legSpec(`leg${i}${s}`, 'body', [s * 4, 22, z], [s * fx, 0, fz], {
-    rise: 34, r: [2, 1.4, 0.45], spines: 0, phase: mod(ph + (s > 0 ? 0 : 0.5), 1), paint: (q, low) => (q.tag === 'lobe' ? petalPaint(q) : legPaint(IVORY, { tip: PETAL, joint: PETAL })(q, low)),
-    extra: (a, b, which) => (which === 'upper' ? [petal('lobe', [lerp(a[0], b[0], 0.4), lerp(a[1], b[1], 0.4), lerp(a[2], b[2], 0.4)], [lerp(a[0], b[0], 0.6), lerp(a[1], b[1], 0.6) + 5, lerp(a[2], b[2], 0.6) - 4], [s * 4, 2, 0], 0)] : []),
-  })));
-  return {
-    y: 24, face: { fwd: 0.75, up: 2.75 },
-    joints: [
-      { id: 'body', parent: null, pivot: [0, 24, 0], make: body }, { id: 'chest', parent: 'body', pivot: [0, 30, 7], make: chest }, { id: 'head', parent: 'chest', pivot: [0, 52, 11], make: head },
-      ...both((s) => [{ id: `jaw${s}`, parent: 'head', pivot: [s * 1, 50.6, 15.4], make: () => jaw(s) }, { id: `arm${s}`, parent: 'chest', pivot: A(s).sh, make: () => arm(s) }, { id: `fore${s}`, parent: `arm${s}`, pivot: A(s).el, make: () => fore(s) }, { id: `hand${s}`, parent: `fore${s}`, pivot: A(s).wr, make: () => hand(s) }]),
-      ...[0, 1, 2].map((i) => ({ id: `tail${i}`, parent: i ? `tail${i - 1}` : 'body', pivot: T[i], make: () => tail(i) })),
-    ],
-    legs,
-  };
-}
 
 /* ------------------------------------------------------------ Vess-Kir, the Hornet Matriarch ------------------------------------------------------------ */
 
@@ -634,39 +473,9 @@ function ysmera() {
   };
 }
 
-function silkling() {
-  const Y = 13;
-  const HAIR = [0x2a2434, 0x443a52, 0x64587a, 0x8c80a4, 0xb8aece, 0xe4def2];
-  const body = () => carveForm({
-    K: 1.3, pivot: [0, Y, 0], box: [-12, 12, Y - 9, Y + 11, -10, 21], core: HAIR[0], blend: 1.6, shell: 1.2,
-    shapes: [ell('fur', [0, Y, 3], [8, 5.8, 9]), ell('fur', [0, Y + 2.4, 8], [5.6, 4.4, 5.4]), ...both((s) => [ell('eye', [s * 2, Y + 4.2, 12.6], 1.5, { hard: true }), ell('eye', [s * 4.6, Y + 5, 10.6], 1.1, { hard: true }), ell('eye', [s * 1.5, Y + 6.6, 10.8], 0.8, { hard: true }), path('palp', [[s * 3, Y - 1, 12], [s * 4.6, Y - 2.4, 17], [s * 3.6, Y - 6, 19]], 1.3, 0.8, { hard: true })])],
-    paint: (q) => (q.tag === 'eye' ? (q.d > 0 ? 0 : q.ny > 0.4 ? 0xffffff | GLOW : 0xc060ff | GLOW) : q.tag === 'palp' ? (q.d > 0 ? 0 : lit(HAIR, q, 0.1)) : fur(HAIR, q, 1.1, Math.abs(q.x) < 1 ? 0.34 : Math.abs(mod(q.z, 5) - 2.5) < 0.5 ? 0.2 : -0.06)),
-  });
-  const jaw = (s) => carveForm({ K: 2, pivot: [s * 1.7, Y - 2, 13], box: [s > 0 ? -1 : -6, s > 0 ? 6 : 1, Y - 11, Y, 9, 18], core: HAIR[0], shapes: [path('fang', [[s * 1.8, Y - 2, 13], [s * 2.8, Y - 5.6, 14.6], [s * 1.4, Y - 9.4, 13.6]], 1.6, 0.3)], paint: (q) => (q.d > 0 ? 0 : q.shape.along(q.x, q.y, q.z) > 0.5 ? VENOM_LIT[2] : lit(HAIR, q)) });
-  const A = [0, Y + 1, -5];
-  const abdomen = () => carveForm({
-    K: 1.2, pivot: A, box: [-13, 13, Y - 8, Y + 17, -33, -3], core: HAIR[0], blend: 2, shell: 1.2,
-    shapes: [ell('fur', [0, Y + 4, -16], [10.4, 9.6, 12]), path('nip', [[0, Y + 1, -26], [0, Y - 1, -31]], 2.4, 0.9), ell('sac', [3.4, Y + 11.6, -14], [4.4, 3.4, 4.6], { hard: true })],
-    paint: (q) => {
-      if (q.tag === 'sac') return q.d > 0 ? 0 : mod(q.x + q.y * 0.8 + q.z * 0.5, 1.8) < 0.4 ? HAIR[3] : toneAt(IVORY, 0.6 + q.ny * 0.3);
-      if (q.tag === 'nip') return q.d > 0 ? 0 : SILVER_LIT[2];
-      const ax = Math.abs(q.x);
-      const u = q.z + 16;
-      if (q.ny > 0.3 && Math.abs(ax - (3 + Math.sin(u * 0.55) * 2)) < 0.5) return q.d > 0.6 ? 0 : SILVER_LIT[2];
-      return fur(HAIR, q, 1.1, ax < 2.6 ? -0.14 : 0.02);
-    },
-  });
-  const legs = both((s) => [[8, 20, 24, 0], [4, 28, 11, 0.5], [0, 28, -7, 0.25], [-4, 22, -23, 0.75]].map(([z, fx, fz, ph], i) => legSpec(`leg${i}${s}`, 'body', [s * 6, Y - 0.6, z], [s * fx, 0, fz], { rise: Y + 13, at: 0.5, r: [2, 1.4, 0.4], spines: 1, bow: 3, K: 1.25, phase: mod(ph + (s > 0 ? 0 : 0.5), 1), paint: legPaint(HAIR, { band: 0.34, tip: STEEL, joint: IVORY }) })));
-  return {
-    y: Y, face: { fwd: 0.8, up: 0.8 },
-    joints: [{ id: 'body', parent: null, pivot: [0, Y, 0], make: body }, ...both((s) => [{ id: `jaw${s}`, parent: 'body', pivot: [s * 1.7, Y - 2, 13], make: () => jaw(s) }]), { id: 'tail0', parent: 'body', pivot: A, make: abdomen }],
-    legs,
-  };
-}
-
 /* ------------------------------------------------------------ putting one together ------------------------------------------------------------ */
 
-const MAKE = { khezzik, siccara, vesskir, lumivane, omm, skolath, ysmera, silkling };
+const MAKE = { vesskir, lumivane, omm, skolath, ysmera };
 export const CRAWLERS = Object.keys(MAKE);
 /** What burns on them is drawn in its own colour: the screen's tone curve would bleach it. */
 const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
@@ -682,7 +491,7 @@ const kindOf = (type) => {
   return k;
 };
 /** Where its face is, in its own metres (src/entities/areaBossAI.js headPoint). */
-export const FACES = { khezzik: { fwd: 1.1, up: 0.95 }, siccara: { fwd: 0.75, up: 2.75 }, vesskir: { fwd: 0.95, up: 1.85 }, lumivane: { fwd: 0.9, up: 1.85 }, omm: { fwd: 0.95, up: 0.6 }, skolath: { fwd: 1.2, up: 0.75 }, ysmera: { fwd: 1.25, up: 1.75 }, silkling: { fwd: 0.8, up: 0.8 } };
+export const FACES = { vesskir: { fwd: 0.95, up: 1.85 }, lumivane: { fwd: 0.9, up: 1.85 }, omm: { fwd: 0.95, up: 0.6 }, skolath: { fwd: 1.2, up: 0.75 }, ysmera: { fwd: 1.25, up: 1.75 } };
 
 const UP = new THREE.Vector3(0, 1, 0);
 export function buildCrawler(type) {
@@ -718,7 +527,7 @@ export function buildCrawler(type) {
   const front = parts.legs.filter((l) => l.row === 0).map((l) => ({ node: l.l, kind: 'blade' }));
   const end = { node: tail[tail.length - 1], kind: 'tail' };
   parts.strikers = {
-    khezzik: [...parts.hands.map((h) => ({ node: h.g, kind: 'claw' })), end], siccara: (parts.hands.length ? parts.hands : parts.fores).map((h) => ({ node: h.g, kind: 'blade' })), vesskir: [end, ...front],
+    vesskir: [end, ...front],
     lumivane: parts.wings.map((w) => ({ node: w.g, kind: 'blade' })), omm: [{ node: parts.head, kind: 'claw' }], skolath: [...parts.jaws.map((j) => ({ node: j.g, kind: 'blade' })), ...front],
   }[type] || front;
   return { root, mat, parts, tris: kind.tris };

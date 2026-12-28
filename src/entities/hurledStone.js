@@ -1,5 +1,6 @@
 import { Group, MeshBasicMaterial, Vector3 } from 'three';
 import { CYCLOPS_HURLER_SCALE, STONESEER_SCALE } from '../data/cyclopsKing.js';
+import { GREAT_MOBS } from '../data/greatMobs.js';
 import { EMBER_CASTER_SCALE, FLAMECALLER_SCALE } from '../data/magmaLord.js';
 import { HELL_CALLER_SCALE } from '../data/pitTyrant.js';
 import { EMBALMER_SCALE, SUN_VIZIER_SCALE } from '../data/greatSphinx.js';
@@ -10,6 +11,7 @@ import { emberCasterForm } from './emberCasterForm.js';
 import { flamecallerForm } from './flamecallerForm.js';
 import { hangForm } from './formRig.js';
 import { CALLER_AT, CHAIN, CROWN, PIT_U, hellcallerForm } from './hellcallerForm.js';
+import { MOTH_U, mothCallerForm } from './mothCallerForm.js';
 import { SEER_AT, stoneSeerForm } from './stoneSeerForm.js';
 import { vizierForm } from './sunVizierForm.js';
 import { TOMB_U } from './tombForm.js';
@@ -91,6 +93,25 @@ const STONES = {
     SWARM.forEach(([r, turn, z, size]) => rigs.scarabs.joint(swarm, [Math.sin(turn) * r * TOMB_U, Math.cos(turn) * r * TOMB_U, z * TOMB_U], 'flier').scale.setScalar(size));
     return null;
   },
+  // From a Moth-Caller: all nine of them, one after another and none of them straight (`turnBolt`).
+  moths(g, { vx = 0, vy = 0, vz = 1 }) {
+    if (!rigs.moths) rigs.moths = hangForm(mothCallerForm(), 1, undefined, new MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+    const all = new Group();
+    g.add(all);
+    all.scale.setScalar(GREAT_MOBS.mothcaller.scale);
+    all.rotation.set(-Math.atan2(vy, Math.hypot(vx, vz)), Math.atan2(vx, vz), 0, 'YXZ');
+    const flock = new Group();
+    flock.name = 'flock';
+    all.add(flock);
+    FLOCK.forEach(([r, turn, z, size]) => {
+      const one = new Group();
+      one.userData.way = [r * MOTH_U, turn, z * MOTH_U];
+      one.scale.setScalar(size);
+      flock.add(one);
+      for (const half of ['flitR', 'flitL']) rigs.moths.joint(one, [0, 0, 0], half);
+    });
+    return null;
+  },
   // From Horemkhu: noon, as long as a man is tall, with a ring of gold going round it (`turnBolt`).
   noon(g, { vx = 0, vy = 0, vz = 1 }) {
     if (!rigs.noon) rigs.noon = hangForm(vizierForm(), 1, undefined, new MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
@@ -109,6 +130,7 @@ const STONES = {
 };
 /** Each of them: how far out, how far round, how far ahead, and how big. */
 const SWARM = [[0, 0, 4.4, 0.74], [3, 0.4, 1.6, 0.6], [3.4, 2.5, 0.6, 0.66], [3.1, 4.5, 2.2, 0.56], [4, 1.4, -3, 0.6], [3.6, 3.5, -4, 0.52], [3.8, 5.6, -3.4, 0.6]];
+const FLOCK = [[1, 0, 9, 0.9], [4, 0.6, 5, 0.75], [4.6, 2.7, 3, 0.8], [4.2, 4.7, 4, 0.7], [5.4, 1.5, -2, 0.75], [5, 3.7, -3.4, 0.65], [5.6, 5.7, -2.6, 0.75], [3.4, 2.1, -8, 0.6], [3.8, 5, -9.4, 0.65]];
 const UP = new Vector3(0, 1, 0);
 const BACK = new Vector3();
 export function hurledStone(g, whose, o = {}) {

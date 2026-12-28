@@ -14,11 +14,11 @@ const COST = {
   cyclopsbrute: 72, cyclopshurler: 58, herdmaster: 125, stoneseer: 75, cyclopsking: 175,
   cinderthrall: 65, embercaster: 60, furnacewarden: 105, flamecaller: 88, magmalord: 170,
   hellbrute: 86, hellcaller: 60, chainwarden: 105, pittyrant: 170, tombjackal: 48, embalmer: 46, sunvizier: 84, greatsphinx: 175,
-  courtthrall: 76, bloodacolyte: 46, gravehusk: 40, gravewright: 76, grimmaul: 82, hask: 80, sercorvin: 84, countess: 76, vorgrath: 90,
+  courtthrall: 76, bloodacolyte: 46, gravehusk: 40, gravewright: 76, grimmaul: 82, hask: 80, sercorvin: 84, countess: 76, vorgrath: 90, doctorthorne: 94, patchwork: 76, evaine: 78, sunlessduke: 84, silkling: 52, hiveguard: 60, mothcaller: 55, khezzik: 98, siccara: 76, brannoch: 76,
   tuskbeetle: 82, varkarn: 178,
   grandiose: 155, morrowgaunt: 130, gloamhound: 48, bellwarden: 165, shellscuttler: 34, thornling: 38, velthra: 180, stormfledgling: 60, skyrend: 185, bogling: 50, quagmaw: 180, strawling: 48, grimthresh: 130,
 };
-const BEASTS = ['varkarn', 'tuskbeetle', 'grandiose', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'thornling', 'velthra', 'stormfledgling', 'skyrend', 'bogling', 'quagmaw', 'greatsphinx'];
+const BEASTS = ['varkarn', 'tuskbeetle', 'grandiose', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'thornling', 'velthra', 'stormfledgling', 'skyrend', 'bogling', 'quagmaw', 'greatsphinx', 'silkling', 'khezzik', 'siccara'];
 const GIANTS = Object.keys(COST).filter((t) => !BEASTS.includes(t));
 const built = new Map();
 const model = (type) => built.get(type) || built.set(type, MONSTER_BUILDERS[type]()).get(type);
@@ -56,6 +56,13 @@ test('Varkarn and the beetles keep the joints the game walks and strikes with', 
   // The one a hunter rides has a body of its own, with its tack on, and still costs less than a riding horse (about 127,000).
   const ridden = beetleMountKind();
   assert.ok(ridden.tris > 50000 && ridden.tris < 100000, `the battle beetle: ${ridden.tris} triangles`);
+});
+
+test('the Silkling keeps every joint the game moves her by', () => {
+  const { parts: p, walk, thread } = model('silkling');
+  for (const o of [p.body, p.belly, ...p.jaws.flatMap((j) => [j.g, j.fang]), ...p.palps.flatMap((q) => [q.a, q.b]), ...p.legs, ...p.shins, ...p.strikers.map((k) => k.node)]) assert.ok(o?.isObject3D && meshes(o).length, 'a joint has something on it');
+  assert.deepEqual([walk.legs.length, p.jaws.length, p.palps.length, p.strikers.length], [8, 2, 2, 2]);
+  assert.ok(thread.isInstancedMesh, 'and her thread');
 });
 
 test('Grandiose, Morrowgaunt, Bellwarden and their packs keep every joint the game moves them by', () => {
@@ -175,7 +182,7 @@ test('their feet reach the ground and nothing hangs below it', () => {
 });
 
 test('every player sees the same monster: nothing in them is thrown by dice', () => {
-  for (const f of ['giantForm', 'courtThrallForm', 'courtThrall', 'bloodAcolyteForm', 'bloodAcolyte', 'graveHuskForm', 'graveHusk', 'handTo', 'gravewrightForm', 'gravewright', 'grimmaulForm', 'grimmaul', 'haskForm', 'hask', 'serCorvinForm', 'serCorvin', 'countessForm', 'countess', 'vorgrathForm', 'vorgrath', 'giantBody', 'cyclopsKingForm', 'cyclopsKing', 'tornBlock', 'cyclopsForm', 'cyclopsRig', 'cyclopsBruteForm', 'cyclopsBrute', 'cyclopsHurlerForm', 'cyclopsHurler', 'hurledStone', 'herdmasterForm', 'herdmaster', 'plantedStaff', 'stoneSeerForm', 'stoneSeer', 'cinderForm', 'cinderThrallForm', 'cinderThrall', 'emberCasterForm', 'emberCaster', 'furnaceWardenForm', 'furnaceWarden', 'flamecallerForm', 'flamecaller', 'magmaLordForm', 'magmaLord', 'openPalm', 'cinderModel', 'varkarnForm', 'varkarn', 'giantModel', 'grandioseModel', 'grandioseForm', 'grandioseMoves', 'finSail', 'morrowgauntForm', 'morrowgaunt', 'bellwardenForm', 'bellwarden', 'crabLegs', 'velthraForm', 'velthra', 'briarPaint', 'stormfledglingForm', 'stormfledgling', 'stormPaint', 'skyrendForm', 'skyrend', 'fenPaint', 'boglingForm', 'bogling', 'quagmawForm', 'quagmaw', 'lowBody', 'tombForm', 'tombJackalForm', 'tombJackal', 'embalmerForm', 'embalmer', 'sunVizierForm', 'sunVizier', 'sphinxForm', 'sphinx', 'strawPaint', 'strawlingForm', 'strawling', 'grimthreshForm', 'grimthresh']) {
+  for (const f of ['giantForm', 'courtThrallForm', 'courtThrall', 'bloodAcolyteForm', 'bloodAcolyte', 'graveHuskForm', 'graveHusk', 'handTo', 'gravewrightForm', 'gravewright', 'grimmaulForm', 'grimmaul', 'haskForm', 'hask', 'serCorvinForm', 'serCorvin', 'countessForm', 'countess', 'vorgrathForm', 'vorgrath', 'doctorThorneForm', 'doctorThorne', 'patchworkForm', 'patchwork', 'evaineForm', 'evaine', 'valdricForm', 'valdric', 'silklingForm', 'silkling', 'hiveGuardForm', 'hiveGuard', 'grounded', 'mothCallerForm', 'mothCaller', 'khezzikForm', 'khezzik', 'siccaraForm', 'siccara', 'adrift', 'giantBody', 'cyclopsKingForm', 'cyclopsKing', 'tornBlock', 'cyclopsForm', 'cyclopsRig', 'cyclopsBruteForm', 'cyclopsBrute', 'cyclopsHurlerForm', 'cyclopsHurler', 'hurledStone', 'herdmasterForm', 'herdmaster', 'plantedStaff', 'stoneSeerForm', 'stoneSeer', 'cinderForm', 'cinderThrallForm', 'cinderThrall', 'emberCasterForm', 'emberCaster', 'furnaceWardenForm', 'furnaceWarden', 'flamecallerForm', 'flamecaller', 'magmaLordForm', 'magmaLord', 'openPalm', 'cinderModel', 'varkarnForm', 'varkarn', 'giantModel', 'grandioseModel', 'grandioseForm', 'grandioseMoves', 'finSail', 'morrowgauntForm', 'morrowgaunt', 'bellwardenForm', 'bellwarden', 'crabLegs', 'velthraForm', 'velthra', 'briarPaint', 'stormfledglingForm', 'stormfledgling', 'stormPaint', 'skyrendForm', 'skyrend', 'fenPaint', 'boglingForm', 'bogling', 'quagmawForm', 'quagmaw', 'lowBody', 'tombForm', 'tombJackalForm', 'tombJackal', 'embalmerForm', 'embalmer', 'sunVizierForm', 'sunVizier', 'sphinxForm', 'sphinx', 'strawPaint', 'strawlingForm', 'strawling', 'grimthreshForm', 'grimthresh', 'brannochForm', 'brannoch']) {
     assert.doesNotMatch(readFileSync(new URL(`../src/entities/${f}.js`, import.meta.url), 'utf8'), /Math\.random|Date\.now|performance\.now/, f);
   }
   const make = () => carveForm({ K: 1.5, box: [-6, 6, -6, 6, -6, 6], shapes: [ell('a', [0, 0, 0], [4, 5, 3]), ell('b', [2, 2, 0], [2, 2, 2])], paint: (q) => (q.d > 0 ? 0 : 0x804020 + Math.round(q.ny * 8)) });

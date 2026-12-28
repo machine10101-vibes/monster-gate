@@ -4,18 +4,24 @@ import { GREAT_KITS, inHollowmere, inLoomdeep } from '../data/greatKits.js';
 import { makeAreaBoss } from './areaBossAI.js';
 import { ease3 } from './beastMove.js';
 import { rigPose } from './bossSpecials.js';
-import { BROOD_RIGS } from './broodModel.js';
-import { COURT_FACES, COURT_RIGS } from './courtModel.js';
+import { BROOD_FACES, BROOD_RIGS } from './broodModel.js';
+import { brannochTrack, buildBrannoch, DONE as BRAN_DONE, rests } from './brannoch.js';
 import { buildCountess, countessTrack, DONE as ISAURA_DONE, undone } from './countess.js';
+import { buildDoctorThorne, DONE as THORNE_DONE, sleeps, thorneTrack } from './doctorThorne.js';
 import { FACES, buildCrawler, crawl, crawlerDead } from './crawlerAI.js';
+import { buildEvaine, DONE as EVAINE_DONE, evaineTrack, rises } from './evaine.js';
 import { buildGrimmaul, GRIM_DONE, grimTrack, settles } from './grimmaul.js';
+import { buildPatchwork, DONE as PATCH_DONE, letGo, patchTrack } from './patchwork.js';
 import { DONE as VANE_DONE, buildGravewright, graveTrack, taken } from './gravewright.js';
 import { KINDS, gatherGreat, strikeGreat } from './greatFx.js';
 import { beheaded, buildHask, DONE as HASK_DONE, haskTrack } from './hask.js';
+import { buildSiccara, dead as siccaraDead, DONE as SICC_DONE, pose as siccaraPose } from './siccara.js';
+import { buildKhezzik, dead as khezzikDead, DONE as KHEZ_DONE, pose as khezzikPose } from './khezzik.js';
 import { poseMan } from './man.js';
 import { monsterEvents } from './monsterDice.js';
 import { buildSerCorvin, corvinTrack, DONE as CORVIN_DONE, vigil } from './serCorvin.js';
 import { silkling } from './silklingAI.js';
+import { buildValdric, dawn, DONE as VALDRIC_DONE, valdricTrack } from './valdric.js';
 import { buildVorgrath, comesApart, VORG_DONE, vorgTrack } from './vorgrath.js';
 
 /**
@@ -40,34 +46,13 @@ const OWN = {
   sercorvin: { pal: [C.soul, C.soulHi, C.plate, C.stoneDeep] },
   countess: { pal: [C.blood, C.bloodHi, C.clothHi, C.bloodDeep] },
   vorgrath: { pal: [C.water, C.waterHi, C.stone, C.stoneDeep] },
-  doctorthorne: {
-    pal: [C.gas, C.gasHi, 0x3a4a18, C.cloth], stand: { lean: 0.12, rx: -0.6, rz: 0.2, re: -1.0, rb: -1.6, lx: -0.8, lz: 0.1, le: -1.2, hx: 0.1 },
-    extra(p, { t, gait, c }) { p.censer?.rotation.set(Math.sin(t * 1.9) * 0.2 + Math.sin(c) * 0.2 * gait, 0, Math.sin(t * 1.3) * 0.16); },
-    live(m, { g, bodyPoint }, k) { for (const { R } of monsterEvents(m, 'fume', 2.4)) { const at = bodyPoint(m, 0.3 * k, 0.55 * k, -0.4 * k); g.vfx.puff(at.x, at.y, at.z, (R() - 0.5) * 0.4, 0.6, (R() - 0.5) * 0.4, 0x6a9a20, 0.5, 1.6, { alpha: 0.35 }); } },
-  },
-  patchwork: {
-    pal: [C.spark, C.white, C.stoneDeep, C.fleshDeep], stand: { lean: 0.12, rx: 0.1, rz: 0.34, re: -0.6, rb: 0.4, lx: 0.1, lz: 0.4, le: -0.6, hx: 0.12 },
-    live(m, { g, bodyPoint, enraged }, k) { for (const { R } of monsterEvents(m, 'arc', enraged ? 5 : 2)) { const a = bodyPoint(m, -0.25 * k, 1.58 * k, -0.18 * k); const b = bodyPoint(m, -0.25 * k, 1.58 * k, 0.18 * k); g.vfx.bolt(a, b, { color: C.spark, width: 0.1, jag: 0.4, life: 0.14, seg: 6 }); } },
-  },
-  evaine: {
-    pal: [C.water, C.waterHi, C.soul, 0x9ac0d0], stand: { lean: -0.05, rx: -0.6, rz: 0.24, re: -1.5, rb: -1.8, lx: -0.6, lz: 0.24, le: -1.5, hx: 0.12 }, float: 0.16,
-    live(m, { g, bodyPoint }, k) { for (const { R } of monsterEvents(m, 'drown', 14)) mote(m, g, bodyPoint(m, (R() - 0.5) * k, 0.12 * k, (R() - 0.5) * k), 0.6, [C.waterHi, C.water, C.soulHi], R, { up: 0.9, size: 0.09, life: 1.1, g: -0.4 }); },
-  },
-  sunlessduke: {
-    pal: [C.blood, C.bloodHi, C.plate, C.night], stand: { rx: -0.16, rz: 0.3, re: -0.55, rb: 1.15, lx: -0.2, lz: 0.6, le: -1.6, hx: -0.04 }, ends: { slam: { rb: 0.1 }, sweep: { rb: -0.05 } }, float: 0.05,
-    extra(p, { t }) { if (p.halo) { p.halo.rotation.z = t * 0.16; const s = 1 + Math.sin(t * 1.3) * 0.02; p.halo.scale.set(s, s, 1); } },
-    live(m, { g, bodyPoint, enraged }, k) {
-      for (const { R } of monsterEvents(m, 'dusk', enraged ? 30 : 15)) mote(m, g, bodyPoint(m, -0.2 * k + (R() - 0.5) * 0.4 * k, (0.2 + R() * 0.4) * k, (R() - 0.5) * 0.7 * k), 0.8, [C.blood, C.bloodDeep, C.night], R, { up: 1.1, size: 0.13, life: 1 });
-      if (enraged) for (const { R } of monsterEvents(m, 'corona', 12)) { const a = R() * TAU; const at = bodyPoint(m, -0.24 * k, 1.48 * k + Math.cos(a) * 0.36 * k, Math.sin(a) * 0.36 * k); g.fx.emit(at.x, at.y, at.z, 0, 0.5, 0, 0xff7a3a, 0.12, 0.6, -0.6); }
-    },
-  },
+  doctorthorne: { pal: [C.gas, C.gasHi, 0x3a4a18, C.cloth] },
+  patchwork: { pal: [C.spark, C.white, C.stoneDeep, C.fleshDeep] },
+  evaine: { pal: [C.water, C.waterHi, C.soul, 0x9ac0d0] },
+  sunlessduke: { pal: [C.blood, C.bloodHi, C.plate, C.night] },
   khezzik: { pal: [B.amber, B.amberHi, B.earth, 0x6a4828] },
   siccara: { pal: [B.petal, 0xffd8e6, B.petalDeep, C.white] },
-  brannoch: {
-    pal: [B.spore, 0xf0b8ff, C.plate, B.earth], stand: { lean: 0.14, roll: 0.06, hx: 0.2 }, ends: { slam: { rb: 0.3 } },
-    extra(p, { t, windAs, wk = 0, dead }) { (p.feelers || []).forEach((f, i) => f.rotation.set(Math.sin(t * 2.1 + i * 1.7) * 0.24 + (windAs === 'lash' ? -0.7 * ease3(wk) : 0), Math.sin(t * 1.4 + i) * 0.3, dead ? 0 : Math.sin(t * 1.8 + i * 2.2) * 0.2)); },
-    live(m, { g, headPoint }) { for (const { R } of monsterEvents(m, 'spores', 11)) mote(m, g, headPoint(m), 1.2, [B.spore, 0xf0b8ff, 0x702c84], R, { up: 0.6, life: 1.3, g: 0.1 }); },
-  },
+  brannoch: { pal: [B.spore, 0xf0b8ff, C.plate, B.earth] },
   quillmarrow: {
     pal: [B.amber, B.amberHi, 0x6a5638, B.honey], stand: { lean: 0.1, rx: -0.4, rz: 0.2, re: -1.2, rb: -1.8, lx: -0.4, lz: 0.3, le: -1.0 },
     extra(p, { t, gait, c }) { p.censer?.rotation.set(Math.sin(t * 1.8) * 0.24 + Math.sin(c) * 0.24 * gait, 0, Math.sin(t * 1.2) * 0.2); },
@@ -91,15 +76,6 @@ const OWN = {
   },
 };
 
-/** Those who fight with their own hands: the ribbon behind a stroke comes off the claws, which are carved with the forearm (src/entities/strikeFx.js). */
-const BARE = new Set(['patchwork']);
-const bareHanded = (rig) => () => {
-  const model = rig();
-  const { elbowL, elbowR } = model.parts;
-  model.parts.strikers = [elbowR, elbowL].map((node) => ({ node, kind: 'claw' }));
-  return model;
-};
-
 /**
  * Those whose bodies are carved on the man's rig (src/entities/man.js) and who move by a kind of their own: { build, head, plate: how high his name
  * is, both by his scale; track: whatever of a blow is more than a coil and a stroke; throws: which of them is something thrown, that he must
@@ -112,17 +88,29 @@ const REMADE = {
   sercorvin: { build: buildSerCorvin, head: { fwd: 0.4, up: 1.3 }, plate: 2.5, track: corvinTrack, throws: 'skullfire', dies: vigil, gone: CORVIN_DONE.gone },
   countess: { build: buildCountess, head: { fwd: 0.2, up: 1.66 }, plate: 2.56, track: countessTrack, dies: undone, gone: ISAURA_DONE.gone },
   vorgrath: { build: buildVorgrath, head: { fwd: 0.6, up: 1.5 }, plate: 2.5, track: vorgTrack, leaps: 'stonefall', dies: comesApart, gone: VORG_DONE.gone },
+  doctorthorne: { build: buildDoctorThorne, head: { fwd: 0.36, up: 1.6 }, plate: 2.6, track: thorneTrack, throws: 'blackflask', dies: sleeps, gone: THORNE_DONE.gone },
+  patchwork: { build: buildPatchwork, head: { fwd: 0.4, up: 1.72 }, plate: 2.76, track: patchTrack, throws: 'tableturn', dies: letGo, gone: PATCH_DONE.gone },
+  evaine: { build: buildEvaine, head: { fwd: 0.2, up: 2 }, plate: 2.86, track: evaineTrack, dies: rises, gone: EVAINE_DONE.gone },
+  sunlessduke: { build: buildValdric, head: { fwd: 0.22, up: 1.82 }, plate: 2.8, track: valdricTrack, throws: 'bloodmoon', dies: dawn, gone: VALDRIC_DONE.gone },
+  brannoch: { build: buildBrannoch, head: { fwd: 0.3, up: 1.76 }, plate: 2.6, track: brannochTrack, throws: 'larvaltoss', dies: rests, gone: BRAN_DONE.gone },
+};
+/** Those who go on more legs than two and have a body and a way of moving of their own: { build, head, plate, gone } as above; pose and dead, all of it; blinks: which of its
+ *  attacks is a leap that nobody sees (`m.leap`). */
+const BEASTS = {
+  khezzik: { build: buildKhezzik, head: { fwd: 0.9, up: 0.62 }, plate: 2.5, pose: khezzikPose, dead: khezzikDead, gone: KHEZ_DONE.gone },
+  siccara: { build: buildSiccara, head: { fwd: 0.8, up: 2.86 }, plate: 3.7, pose: siccaraPose, dead: siccaraDead, gone: SICC_DONE.gone, blinks: 'blinkcut' },
 };
 /**
  * Where a leap has carried its body, from where the monster itself is: { x, z in metres of the model; k: how far over it is, 0 to 1 }. It is off the
  * floor from the middle of the windup and down as that ends; the strike then takes the monster the same way, and the body waits there for it.
+ * One that `blinks` is where it was until it lands.
  */
-function leapOf(m, { stance, lungeTo, ringOf }, lunge, { wind, hit, wk, bt }) {
+function leapOf(m, { stance, lungeTo, ringOf }, lunge, { wind, hit, wk, bt }, blinks = false) {
   // (Whoever has only just come sees him land, and not where from.)
   if (wind) m.sprung = true;
   else if (!m.sprung) return null;
   const at = stance(m);
-  const k = wind ? Math.min(1, Math.max(0, wk * 2 - 1)) : 1;
+  const k = !wind ? 1 : blinks ? 0 : Math.min(1, Math.max(0, wk * 2 - 1));
   const to = lungeTo(at, lunge, ringOf(m));
   const w = (wind || hit ? 1 : Math.max(0, 1 - bt * 5)) / (m.baseScale || 1);
   const dx = (at.x + (to.x - at.x) * k - m.x) * w;
@@ -144,9 +132,23 @@ const manBody = ({ track, throws, leaps, dies, gone }, { skills, scale }, apiOf)
     const o = m.obj;
     o.position.set(m.x, m.y, m.z);
     o.rotation.set(0, m.yaw, 0);
-    dies(m, dt, c.u, m.deadSide || 1);
+    // (What lit him alive does not; what comes to him now may.)
     m.model.mat.emissive.setRGB(0, 0, 0);
+    dies(m, dt, c.u, m.deadSide || 1);
   },
+});
+
+/** And one that is no man's shape. */
+const beastBody = ({ blinks, pose, dead, gone }, { skills, scale }, pal, apiOf) => ({
+  gone,
+  pose(p, info, m) {
+    if (blinks) {
+      if (info.atk !== blinks) m.sprung = false;
+      m.leap = info.atk === blinks ? leapOf(m, apiOf(), skills[blinks].lunge, info, true) : null;
+    }
+    return pose(p, info, m);
+  },
+  dead: (m, dt, c, tools) => dead(m, dt, c, tools, scale, pal),
 });
 
 function make(type) {
@@ -157,18 +159,19 @@ function make(type) {
   const man = b.form === 'man';
   const kit = GREAT_KITS[type];
   const { scale } = b;
-  const anew = REMADE[type];
+  const beast = BEASTS[type];
+  const anew = REMADE[type] || beast;
   const pal = { tele: light, glow: [light, heart, light, 0xffffff], debris: [chip, chip2, chip, light], dust: chip, arc: { color: light, hot: heart }, scorch: 0, beam: light, flare: [((light >> 16) & 255) / 620, ((light >> 8) & 255) / 620, (light & 255) / 620] };
-  const plateY = (anew ? anew.plate : man ? 2.12 : FACES[type].up + (type === 'ysmera' ? 1.4 : type === 'khezzik' ? 1.9 : 0.9)) * scale;
+  const plateY = (anew ? anew.plate : man ? 2.12 : FACES[type].up + (type === 'ysmera' ? 1.4 : 0.9)) * scale;
   let boss = null;
   const cfg = {
     type,
-    def: { name: b.name, hp: b.hp, radius: b.radius, speed: b.speed, dmg: b.dmg, gold: b.gold, aggro: b.lord ? 31 : 21, build: anew ? anew.build : man ? BARE.has(type) ? bareHanded(COURT_RIGS[type]) : COURT_RIGS[type] || BROOD_RIGS[type] : () => buildCrawler(type) },
+    def: { name: b.name, hp: b.hp, radius: b.radius, speed: b.speed, dmg: b.dmg, gold: b.gold, aggro: b.lord ? 31 : 21, build: anew ? anew.build : man ? BROOD_RIGS[type] : () => buildCrawler(type) },
     fx: { spark: [heart, light, 0xffffff], burst: [chip, light, heart], death: [chip, chip2, light, heart, 0xffffff], plateY, deathDur: b.lord ? 3.6 : 3.2, rageText: b.rage },
     scale, kit, ring: kit.ring, inside: b.den === 'hollowmere' ? inHollowmere : inLoomdeep,
     cooldown: b.lord ? GREAT_LORD_COOLDOWN : GREAT_COOLDOWN, rage: GREAT_RAGE, roles, pal,
     teleOf: (skill) => KINDS[b.skills[skill].fx].tele,
-    stand: own.stand, ends: own.ends, head: anew ? anew.head : man ? COURT_FACES[type] : FACES[type],
+    stand: own.stand, ends: own.ends, head: anew ? anew.head : man ? BROOD_FACES[type] : FACES[type],
     strikes: Object.fromEntries(Object.keys(b.skills).map((k) => [k, (m, api) => strikeGreat(m, k, api)])),
     tones: Object.fromEntries(Object.entries(b.skills).map(([k, s]) => { const [hz, , wave] = KINDS[s.fx].sound; return [k, [hz * 0.6, s.wind * 0.9, wave]]; })),
     live(m, info) {
@@ -181,8 +184,9 @@ function make(type) {
       own.extra?.(p, info);
     },
   };
-  if (anew) cfg.body = manBody(anew, b, () => boss.api);
-  if (!man) {
+  if (beast) cfg.body = beastBody(beast, b, pal, () => boss.api);
+  else if (anew) cfg.body = manBody(anew, b, () => boss.api);
+  else if (!man) {
     cfg.body = {
       // Its feet keep to the floor: a stride is as long as the ground it covers.
       cadence: (p, spd) => (p.legs.length && !p.hover ? 0.6 + ((spd / scale / p.unit) * 0.62 * TAU) / (2 * (p.stride || 7)) : 1.4 + (spd / scale) * 2.4),

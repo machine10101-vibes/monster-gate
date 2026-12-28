@@ -328,7 +328,7 @@ export function axeBolt(g) {
   g.add(spin);
 }
 
-/** Turn what turns on a shot of this age: the splinters round a lance, the hoops round a spark, a tumbling stone, a swarm. */
+/** Turn what turns on a shot of this age: the splinters round a lance, the hoops round a spark, a tumbling stone, a swarm, a flock. */
 export function turnBolt(m, age) {
   for (const c of m.children) {
     // A sculpted body (greatBolts.js) hangs on an arm of its own, so that several can go round together.
@@ -341,6 +341,17 @@ export function turnBolt(m, age) {
       c.rotation.z = age * 6;
       // Each keeps its feet under it as they go round, and shakes with the beat of its wings.
       c.children.forEach((o, i) => (o.rotation.z = 0.34 * Math.sin(age * 47 + i * 2.1) - age * 6));
+    } else if (c.name === 'flock') {
+      // Moths: each goes its own way round, up and down, and beats its two halves.
+      c.children.forEach((o, i) => {
+        const [r, turn, z] = o.userData.way;
+        const a = turn + age * 5;
+        o.position.set(Math.sin(a) * r, Math.cos(a) * r * 0.8 + r * 0.2 * Math.sin(age * 17 + i * 2.3), z + r * 0.3 * Math.sin(age * 11 + i));
+        o.rotation.set(0.3 * Math.sin(age * 13 + i), 0.3 * Math.cos(a), 0);
+        const beat = 0.46 + 0.98 * Math.sin(age * 31 + i * 2.1);
+        o.children[0].rotation.z = beat;
+        o.children[1].rotation.z = -beat;
+      });
     }
   }
 }

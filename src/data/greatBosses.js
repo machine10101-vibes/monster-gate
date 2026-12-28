@@ -27,7 +27,7 @@ export const GREAT_LORD_COOLDOWN = { calm: [1.25, 2.0], enraged: [0.55, 1.0] };
 export const GREAT_RAGE = 1.3;
 
 /**
- * `form`: 'man' stands on the swordsman's skeleton (src/entities/courtModel.js, broodModel.js), 'crawler' goes on as
+ * `form`: 'man' stands on the swordsman's skeleton (src/entities/broodModel.js), 'crawler' goes on as
  * many legs as it has (src/entities/crawlerModel.js). `humanoid` bosses leave finished gear; the others leave the
  * parts of themselves it is made from (src/data/greatGear.js).
  */

@@ -168,6 +168,18 @@ test('the Countess has her sickle up, out at her side, whatever she does with he
   minding('countess', check, 200);
 });
 
+test('Doctor Thorne has his saw up, out at his side, and its teeth away from him, whatever he reads', () => {
+  const check = ([w], at) => assert.ok(w.y > (/chase/.test(at) ? 0.35 : 0.6), `${at}: up ${w.y.toFixed(2)}`);
+  eachHold('doctorthorne', check);
+  minding('doctorthorne', check);
+});
+
+test('Lady Evaine holds her candles upright, whatever she does with her flowers, and for a hunter too', () => {
+  const check = ([w], at) => assert.ok(w.y > 0.9, `${at}: up ${w.y.toFixed(2)}`);
+  eachHold('evaine', check);
+  minding('evaine', check);
+});
+
 for (const [type, whose, n, work] of [['gravewright', 'the gravedigger has his spade', 2, 'digs with it'], ['hask', 'the headsman has his axe', 0, 'hones it']]) test(`${whose} over his shoulder but when he ${work}, and across him in both hands for a hunter`, () => {
   const back = ([w], at) => assert.ok(w.y > 0.5 && w.z < -0.3, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
   back(weapons(MONSTER_BUILDERS[type]()), 'as built');
@@ -226,4 +238,28 @@ test('the arbalest carries his crossbow level before him, the bow of it flat', (
     const [up, across] = [e[5] / Math.hypot(e[4], e[5], e[6]), e[1] / Math.hypot(e[0], e[1], e[2])];
     assert.ok(Math.abs(up) < 0.6 && Math.abs(across) < 0.35, `at ${m.t.toFixed(1)} s: up ${up.toFixed(2)}, across ${across.toFixed(2)}`);
   }
+});
+
+test('Duke Valdric has his sword up at his side, whoever comes to sit on his hand, and before him for a hunter', () => {
+  const check = ([w], at) => (/chase/.test(at) ? assert.ok(w.y > 0.5 && w.z > 0.2, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`) : assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}`));
+  eachHold('sunlessduke', check);
+  minding('sunlessduke', check, 200);
+});
+
+test('Ser Brannoch has his sword up at his right shoulder, whoever is moving him, and it is only ever level when he points with it', () => {
+  const check = ([w], at) => assert.ok(w.y > 0.6, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
+  eachHold('brannoch', check);
+  minding('brannoch', ([w], at) => assert.ok(w.y > -0.25, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`), 200);
+});
+
+test('a Hive Guard has its spear on its butt at its post, whatever it smells or feels for, and levels it for a hunter', () => {
+  const check = ([w], at) => (/chase/.test(at) ? assert.ok(w.y > 0 && w.z > 0.6, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`) : assert.ok(w.y > 0.95, `${at}: up ${w.y.toFixed(2)}`));
+  eachHold('hiveguard', check);
+  minding('hiveguard', check, 200);
+});
+
+test('a Moth-Caller has its staff on its foot beside it, and up before it for a hunter, whatever it does with the light', () => {
+  const check = ([w], at) => assert.ok(w.y > 0.88, `${at}: up ${w.y.toFixed(2)}`);
+  eachHold('mothcaller', check);
+  minding('mothcaller', check, 200);
 });
