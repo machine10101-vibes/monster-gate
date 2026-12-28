@@ -14,26 +14,26 @@ export const OLE_BONES = { hip: 26, waist: 1.5, neck: [0, 15.2, 1], shoulder: [5
 
 /* ------------------------------------------------------------ paint ------------------------------------------------------------ */
 
-const SILK = [0x5e5878, 0x7f7996, 0xa09ab4, 0xbeb8ce, 0xd8d2e4, 0xeeeaf6];
+export const SILK = [0x5e5878, 0x7f7996, 0xa09ab4, 0xbeb8ce, 0xd8d2e4, 0xeeeaf6];
 /** Her veil is a shade nearer to violet. */
 const GAUZE = [0x584a80, 0x786a9e, 0x988ab8, 0xb6a8d0, 0xd0c4e4];
 const INNER = [0x1c1630, 0x2e2648, 0x463a68, 0x62548a];
-const VIOLET = [0x180930, 0x2a1054, 0x431e7a, 0x6034a2, 0x8054c2];
-const SILVER = [0x3a3d50, 0x5c6078, 0x868aa2, 0xb0b4c8, 0xdadeec];
+export const VIOLET = [0x180930, 0x2a1054, 0x431e7a, 0x6034a2, 0x8054c2];
+export const SILVER = [0x3a3d50, 0x5c6078, 0x868aa2, 0xb0b4c8, 0xdadeec];
 const SKIN = [0x564a62, 0x7c6e88, 0xa496ac, 0xc6b8ca, 0xe0d6e2];
 const CHITIN = [0x0a0710, 0x171122, 0x282038, 0x403252, 0x5c4c78];
 const WOOD = [0x140c1a, 0x261a30, 0x3c2a48, 0x563e64];
 /** What is lit in her, and in what she spins. */
-const LIGHT = [0xffffff, 0xe0ccff, 0xaa66ff, 0x7434cc].map((c) => c | GLOW);
+export const LIGHT = [0xffffff, 0xe0ccff, 0xaa66ff, 0x7434cc].map((c) => c | GLOW);
 const DEW = 0xeaf6ff | GLOW;
 
 const H = { hard: true };
 const K = 1.75;
 const FINE = 2.3;
-const wave = (v, n = 1) => abs(((((v * n) % 1) + 1) % 1) - 0.5) * 2;
-const silkC = (q, more = 0) => toneAt(SILK, lit(q, more, { base: 0.56, top: 0.2, front: 0.06, fold: 0.26, mottle: 0.05, size: 4 }));
+export const wave = (v, n = 1) => abs(((((v * n) % 1) + 1) % 1) - 0.5) * 2;
+export const silkC = (q, more = 0) => toneAt(SILK, lit(q, more, { base: 0.56, top: 0.2, front: 0.06, fold: 0.26, mottle: 0.05, size: 4 }));
 const violetC = (q, more = 0) => cloth(VIOLET, q, more, { base: 0.52, top: 0.24, front: 0.08, fold: 0.3 });
-const silverC = (q, more = 0) => metal(SILVER, q, more);
+export const silverC = (q, more = 0) => metal(SILVER, q, more);
 const chitinC = (q, more = 0) => toneAt(CHITIN, lit(q, more, { base: 0.42, top: 0.36, front: 0.08, fold: 0.4, mottle: 0.1, size: 1.4 }));
 /** Silk wound round and round, one way and then the other: how far it is to the edge of the winding on top, and which that is. */
 function windings(x, y, z, wide = 2.9) {
@@ -46,7 +46,7 @@ function windings(x, y, z, wide = 2.9) {
 }
 const woundC = (q, more = 0, wide = 2.9) => { const w = windings(q.x, q.y, q.z, wide); return w.e < 0.2 ? SILK[1] : silkC(q, more + (w.id - 0.5) * 0.24); };
 /** An orb web about (0, 0): how far (u, v) is from the nearest thread of it. */
-function orb(u, v, spokes, step, r0 = 0) {
+export function orb(u, v, spokes, step, r0 = 0) {
   const r = hypot(u, v);
   const a = atan2(v, u);
   const w = abs((((a / (2 * PI)) * spokes + spokes + 0.5) % 1) - 0.5);

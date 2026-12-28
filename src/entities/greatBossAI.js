@@ -7,7 +7,6 @@ import { brannochTrack, buildBrannoch, DONE as BRAN_DONE, rests } from './branno
 import { buildQuillmarrow, DONE as QUILL_DONE, empties, quillTrack } from './quillmarrow.js';
 import { buildCountess, countessTrack, DONE as ISAURA_DONE, undone } from './countess.js';
 import { buildDoctorThorne, DONE as THORNE_DONE, sleeps, thorneTrack } from './doctorThorne.js';
-import { FACES, buildCrawler, crawl, crawlerDead } from './crawlerAI.js';
 import { buildEvaine, DONE as EVAINE_DONE, evaineTrack, rises } from './evaine.js';
 import { buildGrimmaul, GRIM_DONE, grimTrack, settles } from './grimmaul.js';
 import { buildPatchwork, DONE as PATCH_DONE, letGo, patchTrack } from './patchwork.js';
@@ -25,24 +24,20 @@ import { buildValdric, dawn, DONE as VALDRIC_DONE, valdricTrack } from './valdri
 import { buildVesskir, dead as vesskirDead, DONE as VESS_DONE, vesskirPose } from './vesskir.js';
 import { buildOmm, dead as ommDead, DONE as OMM_DONE, ommPose } from './omm.js';
 import { buildSkolath, dead as skolathDead, DONE as SKOLATH_DONE, skolathPose } from './skolath.js';
+import { buildYsmera, dead as ysmeraDead, DONE as YSMERA_DONE, ysmeraPose } from './ysmera.js';
 import { buildLumivane, dead as lumivaneDead, DONE as LUMI_DONE, lumivanePose } from './lumivane.js';
 import { buildVorgrath, comesApart, VORG_DONE, vorgTrack } from './vorgrath.js';
 
 /**
  * The twenty bosses of Castle Hollowmere and the Loomdeep: one family. Each runs on the shared boss brain
- * (src/entities/areaBossAI.js) over the attacks in src/data/greatBosses.js; those who stand on two legs are posed
- * there, or by a kind of their own (REMADE), the rest by src/entities/crawlerAI.js; what their attacks do to the floor is in src/entities/greatFx.js. What
- * is here is what is each one's own: the light they carry, how they stand, and what never quite stops moving on them.
+ * (src/entities/areaBossAI.js) over the attacks in src/data/greatBosses.js, with a body and a way of moving of its own: those on two legs are in REMADE,
+ * the rest in BEASTS. What their attacks do to the floor is in src/entities/greatFx.js. What is here is the light they carry, and what comes off them.
  */
-const TAU = Math.PI * 2;
 const C = COURT;
 const B = BROOD;
 const mote = (m, g, at, spread, colors, R, { up = 1, size = 0.08, life = 0.8, g: fall = -0.6 } = {}) => g.fx.emit(at.x + (R() - 0.5) * spread, at.y + (R() - 0.5) * spread * 0.6, at.z + (R() - 0.5) * spread, (R() - 0.5) * 0.6, up * (0.5 + R()), (R() - 0.5) * 0.6, colors[(R() * colors.length) | 0], size, life, fall);
 
-/**
- * What each has of its own. pal: [light, light's heart, chips, chips' other]; `stand` and `ends` change the shared
- * poses; `extra(p, info)` moves what no other body has; `live(m, info, api)` what comes off it all the time.
- */
+/** What each has of its own. pal: [light, light's heart, chips, chips' other]; `live(m, info, k)`: what comes off it all the time. */
 const OWN = {
   gravewright: { pal: [C.soul, C.soulHi, C.earth, C.bone] },
   grimmaul: { pal: [0xffb04a, 0xffe0a0, C.stone, C.earth] },
@@ -65,7 +60,6 @@ const OWN = {
   oletha: { pal: [B.silver, C.white, B.silk, B.violet] },
   ysmera: {
     pal: [B.violet, B.silver, B.silkDeep, B.chitin],
-    poses: { raise: [{}, { y: 9, p: -0.44, fy: 58, fz: 10 }], slam: [{ y: 6, p: -0.4, fy: 46, fz: 8 }, { y: -9, z: 12, fz: 22 }], breath: [{ y: 6, p: -0.3, hp: -0.3, f: 0.8, fy: 40, fz: 4 }, { y: -4, z: 5, p: 0.1, hp: 0.1, f: 0, wo: 1 }] },
     live(m, { g, bodyPoint, enraged }, k) {
       for (const { R } of monsterEvents(m, 'warp', enraged ? 26 : 12)) mote(m, g, bodyPoint(m, (-1 - R() * 1.6) * k, (2.7 + R() * 0.7) * k, (R() - 0.5) * 1.6 * k), 0.4, [B.silver, B.violet, C.white], R, { up: 0.5, life: 1.4, g: -0.1 });
     },
@@ -100,6 +94,7 @@ const BEASTS = {
   vesskir: { build: buildVesskir, head: { fwd: 0.8, up: 1.96 }, plate: 3.5, pose: vesskirPose(GREAT_BOSSES.vesskir.skills), dead: vesskirDead, gone: VESS_DONE.gone },
   lumivane: { build: buildLumivane, head: { fwd: 0.6, up: 1.96 }, plate: 3.6, pose: lumivanePose(GREAT_BOSSES.lumivane.skills), dead: lumivaneDead, gone: LUMI_DONE.gone },
   omm: { build: buildOmm, head: { fwd: 1.45, up: 0.8 }, plate: 2.3, pose: ommPose(GREAT_BOSSES.omm.skills), dead: ommDead, gone: OMM_DONE.gone },
+  ysmera: { build: buildYsmera, head: { fwd: 1.1, up: 1.55 }, plate: 2.9, pose: ysmeraPose(), dead: ysmeraDead, gone: YSMERA_DONE.gone },
   skolath: { build: buildSkolath, head: { fwd: 0.7, up: 1.55 }, plate: 2.6, pose: skolathPose(GREAT_BOSSES.skolath.skills), dead: skolathDead, gone: SKOLATH_DONE.gone },
 };
 /**
@@ -165,40 +160,26 @@ function make(type) {
   const kit = GREAT_KITS[type];
   const { scale } = b;
   const beast = BEASTS[type];
-  const anew = REMADE[type] || beast;
+  const its = beast || REMADE[type];
   const pal = { tele: light, glow: [light, heart, light, 0xffffff], debris: [chip, chip2, chip, light], dust: chip, arc: { color: light, hot: heart }, scorch: 0, beam: light, flare: [((light >> 16) & 255) / 620, ((light >> 8) & 255) / 620, (light & 255) / 620] };
-  const plateY = (anew ? anew.plate : FACES[type].up + (type === 'ysmera' ? 1.4 : 0.9)) * scale;
+  const plateY = its.plate * scale;
   let boss = null;
   const cfg = {
     type,
-    def: { name: b.name, hp: b.hp, radius: b.radius, speed: b.speed, dmg: b.dmg, gold: b.gold, aggro: b.lord ? 31 : 21, build: anew ? anew.build : () => buildCrawler(type) },
+    def: { name: b.name, hp: b.hp, radius: b.radius, speed: b.speed, dmg: b.dmg, gold: b.gold, aggro: b.lord ? 31 : 21, build: its.build },
     fx: { spark: [heart, light, 0xffffff], burst: [chip, light, heart], death: [chip, chip2, light, heart, 0xffffff], plateY, deathDur: b.lord ? 3.6 : 3.2, rageText: b.rage },
     scale, kit, ring: kit.ring, inside: b.den === 'hollowmere' ? inHollowmere : inLoomdeep,
     cooldown: b.lord ? GREAT_LORD_COOLDOWN : GREAT_COOLDOWN, rage: GREAT_RAGE, roles, pal,
     teleOf: (skill) => KINDS[b.skills[skill].fx].tele,
-    stand: own.stand, ends: own.ends, head: anew ? anew.head : FACES[type],
+    head: its.head,
     strikes: Object.fromEntries(Object.keys(b.skills).map((k) => [k, (m, api) => strikeGreat(m, k, api)])),
     tones: Object.fromEntries(Object.entries(b.skills).map(([k, s]) => { const [hz, , wave] = KINDS[s.fx].sound; return [k, [hz * 0.6, s.wind * 0.9, wave]]; })),
     live(m, info) {
       gatherGreat(m, info, boss.api);
       own.live?.(m, info, scale);
     },
-    extra(p, info) {
-      const { t, dead } = info;
-      if (own.float && !dead) p.hip.position.y += own.float * (1 + Math.sin(t * 1.6) * 0.3);
-      own.extra?.(p, info);
-    },
   };
-  if (beast) cfg.body = beastBody(beast, b, pal, () => boss.api);
-  else if (anew) cfg.body = manBody(anew, b, () => boss.api);
-  else {
-    cfg.body = {
-      // Its feet keep to the floor: a stride is as long as the ground it covers.
-      cadence: (p, spd) => (p.legs.length && !p.hover ? 0.6 + ((spd / scale / p.unit) * 0.62 * TAU) / (2 * (p.stride || 7)) : 1.4 + (spd / scale) * 2.4),
-      pose: (p, info, m) => crawl(m, p, { ...info, scale }, own.poses),
-      dead: (m, dt, c, tools) => crawlerDead(m, dt, c, tools, scale, pal),
-    };
-  }
+  cfg.body = beast ? beastBody(beast, b, pal, () => boss.api) : manBody(its, b, () => boss.api);
   boss = makeAreaBoss(cfg);
   return boss;
 }

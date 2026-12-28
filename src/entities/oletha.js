@@ -8,6 +8,7 @@ import { clock } from './elfRig.js';
 import { dropHeld, placeOf } from './fighterMoves.js';
 import { handTo } from './handTo.js';
 import { buildMan, drift, poseMan, stance, swing } from './man.js';
+import { aFoot, legTo, strides } from './manyLegs.js';
 import { monsterDice, monsterEvents } from './monsterDice.js';
 import { CROWN_AT, DISTAFF, JAW, OLE_BONES, OLE_U, olethaForm, RIDER, SPINDLE, WEB, WIND } from './olethaForm.js';
 import { mix } from './tornBlock.js';
@@ -19,7 +20,7 @@ import { mix } from './tornBlock.js';
  * says it; or is let go of for a moment, and there is nobody there. For the Binding Ring it holds her under it and turns her like the spindle. Under half
  * health it has climbed up behind her crown. In the end it sets her on her feet, and winds her up, as she did her sisters, so that she will not be cold.
  */
-const { sin, cos, max, min, abs, exp, floor, hypot, acos, atan2, PI } = Math;
+const { sin, cos, max, min, abs, exp, floor, hypot, atan2, PI } = Math;
 const TAU = PI * 2;
 const U = OLE_U;
 const { scale: BIG, skills: SK } = GREAT_BOSSES.oletha;
@@ -120,13 +121,12 @@ const LEG = Array.from({ length: LEGS }, (_, i) => { const s = i % 2 ? -1 : 1; c
  */
 const bodyOf = (m) => (m.abbess ||= {
   climb: 0, over: 0, fly: 0, near: 0, spun: 0, lift: HELD, hop: { x: 0, v: 0 }, sx: { x: 0, v: 0 }, sz: { x: 0, v: 0 }, px: { x: 0, v: 0 }, pz: { x: 0, v: 0 }, own: 1, turn: 0, glow: 0.9, whirl: 0,
-  at: new Vector3(), q: new Quaternion(), left: new Vector3(), low: new Vector3(), feet: LEG.map(() => ({ at: new Vector3(), from: new Vector3(), now: new Vector3(), u: 1, secs: 0.2, set: false, up: 0, to: new Vector3() })),
+  at: new Vector3(), q: new Quaternion(), left: new Vector3(), low: new Vector3(), feet: LEG.map(aFoot),
 });
 
 const _m = new Matrix4();
 const _n = new Matrix4();
 const _o = new Matrix4();
-const _inv = new Matrix4();
 const _q = new Quaternion();
 const _r = new Quaternion();
 const _e = new Euler();
@@ -284,60 +284,12 @@ function rides(m, dt, C, { s, blow, k }) {
 
 /* ------------------------------------------------------------ its feet ------------------------------------------------------------ */
 
-/** Seen from her, where a place in the world is; and the other way. */
-const groundAt = (m, x, z) => { const y = m.game?.world?.heightAt?.(x, z); const k = 0.6 * (m.baseScale || 1); return Number.isFinite(y) ? clamp(y, (m.y || 0) - k, (m.y || 0) + k) : m.y || 0; };
-/** How far a foot may be from where it belongs before it is lifted, in units: as she goes, and as she stands. */
-const REACH = 11;
-const REST = 1.4;
 /** Walks: once everything else about her is known, and where she is. */
-export function strides(m, dt) {
-  const { root } = m.model;
+export function walks(m, dt) {
   const B = bodyOf(m);
-  root.updateWorldMatrix(true, false);
-  _inv.copy(root.matrixWorld).invert();
-  const big = (m.baseScale || 1) * U;
-  const [vx, vz] = [m.avx || 0, m.avz || 0];
-  const going = hypot(vx, vz) > 0.12 * (m.baseScale || 1) || abs(m.yawRate || 0) > 0.3;
-  // (Turning where she is, it takes short steps: those behind her have not far to go before they are in each other's way.)
-  const reach = REACH * (hypot(vx, vz) > 0.12 * (m.baseScale || 1) ? 0.8 : 0.3);
-  const secs = clamp((0.62 * REACH * big) / max(0.01, hypot(vx, vz)), 0.09, 0.2);
-  const turns = clamp((m.yawRate || 0) * secs, -0.4, 0.4) * 0.5;
-  const home = (L, G, out, lead) => {
-    const [c, s] = [cos(turns * lead), sin(turns * lead)];
-    at(out, G.x * c + G.z * s, 0, -G.x * s + G.z * c).setY(-root.position.y).applyMatrix4(root.matrixWorld);
-    out.x += vx * secs * lead;
-    out.z += vz * secs * lead;
-    out.y = groundAt(m, out.x, out.z);
-    return out;
-  };
-  const up = [0, 0];
-  let far = [0, 0];
+  B.trod = (B.trod || 0) + strides(m, dt, B.feet, LEG, { unit: U, reach: 11, short: 3.3, loose: (L) => B.fly > 0.5 || L.up > 0.6 });
   B.feet.forEach((L, i) => {
     const G = LEG[i];
-    home(L, G, _t, 0);
-    const off = L.set ? hypot(L.at.x - _t.x, L.at.z - _t.z) / big : 99;
-    if (!L.set || off > 60 || B.fly > 0.5 || L.up > 0.6 || (m.spawnT || 0) > 0.02) { L.at.copy(_t); L.u = 1; L.set = true; L.off = 0; } else L.off = off;
-    if (L.u < 1) up[G.set]++;
-    far[G.set] = max(far[G.set], L.off);
-  });
-  // Three of them stand while the other three go.
-  const first = far[0] >= far[1] ? 0 : 1;
-  for (const set of [first, 1 - first]) {
-    if (up[0] + up[1] || far[set] < (going ? reach : REST)) continue;
-    B.feet.forEach((L, i) => { if (LEG[i].set === set && L.off > REST * 0.6) { L.u = 0; L.from.copy(L.at); L.secs = going ? min(secs, reach > 4 ? 0.2 : 0.14) : 0.22; up[set]++; } });
-  }
-  far = null;
-  B.feet.forEach((L, i) => {
-    const G = LEG[i];
-    if (L.u < 1) {
-      L.u = min(1, L.u + dt / L.secs);
-      // Out as far before where it belongs as it will be left behind.
-      home(L, G, _t, 1 - L.u + 2.2);
-      L.at.lerpVectors(L.from, _t, smooth(L.u));
-      L.at.y += sin(L.u * PI) * 7 * big;
-      if (L.u >= 1) { L.at.y = groundAt(m, L.at.x, L.at.z); B.trod = (B.trod || 0) + 1; }
-    }
-    L.now.copy(L.at).applyMatrix4(_inv);
     // Off the floor altogether, they are drawn in, and trail.
     if (B.fly > 0.002) { at(_v, G.x * 0.62, 30 + (B.leaps || 0) * 0.7 - 8 * G.n, G.z * 0.7 - 12); L.now.lerp(_v, B.fly); }
     if (L.up > 0.002) L.now.lerp(L.to, smooth(clamp(L.up, 0, 1)));
@@ -345,37 +297,13 @@ export function strides(m, dt) {
   });
   shares(m.model.legs);
 }
-const TOTAL = RIDER.femur + RIDER.tibia + RIDER.claw;
-/** One of its legs from its hip to `foot`: up, over, and down to it. */
+const BONES = [RIDER.femur, RIDER.tibia, RIDER.claw];
+/** One of its legs from its hip to `foot`. */
 function limb(m, i, foot) {
   const { rider } = m.model.parts;
   const G = LEG[i];
   at(_a, ...G.hip).applyQuaternion(rider.quaternion).multiplyScalar(rider.scale.x).add(rider.position);
-  _d.subVectors(foot, _a).divideScalar(U);
-  let r = hypot(_d.x, _d.z);
-  if (r > 0.5) _b.set(_d.x / r, 0, _d.z / r); else { _b.set(G.s, 0, 0); r = 0.5; }
-  const d = min(hypot(r, _d.y), TOTAL * 0.995);
-  const lean = atan2(_d.y, r) + clamp(3.4 * (1 - d / TOTAL), 0.06, 2.2);
-  const [kr, ky] = [cos(lean) * RIDER.femur, sin(lean) * RIDER.femur];
-  const [r2, y2] = [r - kr, _d.y - ky];
-  const [A, L] = [RIDER.tibia, RIDER.claw];
-  const d2 = clamp(hypot(r2, y2), abs(A - L) + 0.5, (A + L) * 0.9995);
-  const w = atan2(y2, r2) + acos(clamp((A * A + d2 * d2 - L * L) / (2 * A * d2), -1, 1));
-  const [jr, jy] = [kr + cos(w) * A, ky + sin(w) * A];
-  const last = atan2(_d.y - jy, r - jr);
-  bone(m, 0, i, 0, 0, lean);
-  bone(m, 1, i, kr, ky, w);
-  bone(m, 2, i, jr, jy, last);
-}
-/** A bone of it, from (r, y) out from its hip `_a` along `_b`, pointing up by `w`. */
-function bone(m, n, i, r, y, w) {
-  _x.copy(_b).multiplyScalar(cos(w)).setY(sin(w));
-  _y.copy(_b).multiplyScalar(-sin(w)).setY(cos(w));
-  _z.crossVectors(_x, _y);
-  _q.setFromRotationMatrix(_m.makeBasis(_x, _y, _z));
-  _v.copy(_a).addScaledVector(_b, r * U);
-  _v.y += y * U;
-  puts(m.model.bones[n], i, _o.compose(_v, _q, ONE));
+  legTo(_a, foot, BONES, U, G.s, (n, where, turned) => puts(m.model.bones[n], i, _o.compose(where, turned, ONE)));
 }
 
 /* ------------------------------------------------------------ thread ------------------------------------------------------------ */
@@ -781,7 +709,7 @@ export function buildOletha() {
   model.thread = sown(root, new InstancedMesh(threadShape(), new MeshBasicMaterial({ color: 0xd8c8ff, toneMapped: false }), STRANDS), false);
   for (const o of [...model.webs, ...model.bonds, ...model.needles, ...model.rings]) o.visible = false;
   // Nobody is walking on her feet.
-  model.settle = (m, dt) => { hangs(m, dt); strides(m, dt); };
+  model.settle = (m, dt) => { hangs(m, dt); walks(m, dt); };
   p.strikers = [{ node: p.hand, kind: 'blade' }];
   p.head.scale.setScalar(1.22);
   p.crown.scale.setScalar(0.86);

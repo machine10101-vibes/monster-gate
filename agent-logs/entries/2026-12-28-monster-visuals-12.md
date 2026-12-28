@@ -72,6 +72,18 @@ and after pictures sent to the owner. They go live once all ten are done.
 - All the great bosses on two legs have a body of their own now: `broodModel.js` and `manKit.js` are gone, and of `giantBody.js` only what the great wolf and the thing in the larder use is left.
 - Tests: new `oletha-model` (13); she is in `monster-same-view`, `weapon-grips` and in the budgets, joints and no-dice list of `den-monsters`, where her legs are looked for in what she is wound in. Not in `monster-steps`: its feet have two tests of their own.
 
+## 117. Ysmera, the Loom-Mother (`src/entities/ysmeraForm.js`, `ysmera.js`, `manyLegs.js`)
+
+- Body: 105,602 triangles as built in 48 meshes (budget 112,000). A black spider with silver round every joint and a woman's white face on the front of it, cracked from brow to chin: it is a mask in two halves, and it opens on what is behind it. A crown of seven spindles wound with gold; the loom on her own back in a frame of ribs, with the row she is at, the shuttle and a train of finished cloth; two forelegs that are scythes; six eggs under her; and two small silver hands under her chin with a thread between them that are never still.
+- She walks on eight points. Four stand while four go, and one that is put down stays where it is until it is lifted; how that is done is shared with Mother Oletha (`manyLegs.js`), whose own copy of it is gone.
+- Blows: up with her face open and down with both scythes and her fangs for the Fang Strike; both scythes out wider than the mark and across each other for the Leg Scythe; flat on the floor and over all of it for the Skitter; her belly under her, pointing at you, for the Web Cannon, and the web lies where the mark is and as wide; six threads seen in the floor, from her outward, before she pulls them up for the Thread Snare; down hard for the Broodburst, and fourteen of her brood come up out of the floor inside the ring; her hind legs on the loom for the Loom Song, and three strings to each of the five lines, to the end of them.
+- Alone: she is at her row, nearly to the end, and takes it out again; or measures a thread; or whets a scythe on her teeth; or has both scythes to the floor, and listens.
+- Under half health her face does not shut again.
+- Death: she cries out, her legs go from under her; and lying there she puts her hind legs to the loom and finishes the row. It lights. Her face shuts, her eyes go out one by one, and she is folded up.
+- Damage, timing, reach and marked ground are as they were. New codex text: World 1 has to be deployed with the ten. New face for the Group Finder.
+- She was the last who went by `crawlerModel.js` and `crawlerAI.js`: both are gone, and the part of `greatBossAI.js` that chose between them and a body of one's own.
+- Tests: new `ysmera-model` (15); she is in `monster-same-view` and in the budgets, beasts and no-dice list of `den-monsters`. Not in `monster-steps`: her feet have two tests of their own.
+
 ## Failures and retries
 
 - 2026-12-28 10:57 to 11:00, 111, iteration 1, first pictures: the dipper stood between his face and whoever looked at him, and in the blows it drooped. Root cause: arms set by eye. Retry: every pose of the arm solved for where the dipper has to be. Outcome: off his face, and up.
@@ -103,6 +115,10 @@ and after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-28 14:04 to 14:06, 116, iteration 4, her own tests: 8 of 13, then 11, 12 and 13. The spindle stopped 1.1 m from the floor; her swathing went 0.21 m into it as she crouched, webs and ring up to 0.44 m; a hind foot was put down on the other side of her when she turned. Root cause: a thread of a set length; a crouch as deep as that of someone with legs; webs that flutter even as they land, and pieces that are a unit deep under where they lie; and feet that were put as far before a turn as before a run. Retry: the thread is as long as it is to the floor, half the crouch, no flutter near the floor, pieces laid on it, shorter steps when she turns where she is. Outcome: 13 of 13.
 - 2026-12-28 14:07, 116, iteration 4, `den-monsters`: `oletha's legL is empty`. Root cause: she is wound up to the hips, and has nothing there that could be a leg. Retry: the test looks for what she is wound in. Outcome: passes.
 - 2026-12-28 14:08, 116, the last films were not made. Root cause: the list of them was given with spaces and not with commas. Retry: with commas. Outcome: all there at 14:09.
+- 2026-12-28 14:24 to 14:26, 117, iteration 1, measured against the floor and first pictures: a ball of web 0.23 m in it, her hands 0.19, her fangs 0.14; her crown was only seven lights in the air; cracks, tears and lips ran together into a beard. Root cause: the picture that is taken as she is built was taken in one of her habits; spindles as thin as the grain they are carved in; a crack of pale silver down the middle of a white face. Retry: no habits in that picture; thicker and longer spindles wound with gold; a dark crack that goes round nose and mouth. Outcome: she reads beside an orc.
+- 2026-12-28 14:27 to 14:29, 117, iteration 2, films: her hind legs went straight up over the loom and down on it like a pair of cranes. Root cause: a leg was always bent upward, however near the place it reaches for. Retry: which way it bends can be given, and there it is outward. Outcome: they lie round the loom. Mother Oletha's own tests still pass, 13 of 13.
+- 2026-12-28 14:30 to 14:32, 117, iteration 3, measured against the floor: 1.67 m in it at the Fang Strike (a forearm; her fangs 1.53 m), 0.97 at the Web Cannon, 0.86 at the Thread Snare, 0.84 at the Broodburst, 0.70 at the end. Root cause: poses set by eye for a body that carries more under it than the old one did; elbows that always bend down. Retry: shallower crouches, higher on her legs before she tucks her belly under, elbows out to the side and hands kept off the floor when her chin is near it. Outcome: nothing under it but the ends of her fangs, 0.34 m, as she bites, and her brood as it goes back in.
+- 2026-12-28 14:33, 117, iteration 3, her own tests: 14 of 15, no eye ever counted as out. Root cause: the test's own limit, in the wrong unit. Outcome: 15 of 15.
 
 ## Checks
 
@@ -112,6 +128,7 @@ and after pictures sent to the owner. They go live once all ten are done.
 - 114, 2026-12-28 13:06 to 13:14: groups 747/747, 73/73, 147/147, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Loomdeep, waiting, at the Acid Belch and to the end of its death, with no console errors but the two refused outside requests.
 - 115, 2026-12-28 13:42 to 13:50: groups 764/764, 73/73, 148/148, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Loomdeep, waiting, in a fight and to the end of his death, with no console errors but the two refused outside requests.
 - 116, 2026-12-28 14:12 to 14:20: groups 777/777, 74/74, 149/149, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Loomdeep, waiting, in a fight and to the end of her death, with no console errors but the two refused outside requests.
+- 117, 2026-12-28 14:39 to 14:47: groups 792/792, 74/74, 150/150, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Loomdeep, waiting, in a fight and to the end of her death, with no console errors but the two refused outside requests.
 
 ## Release
 

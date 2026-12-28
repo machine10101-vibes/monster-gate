@@ -121,5 +121,5 @@ export const FACES = {
   "weigher": "412f718e",
   "wraith": "2c4634a0",
   "yetiking": "f4c942ba",
-  "ysmera": "b523175b"
+  "ysmera": "ec4f7c57"
 };
