@@ -58,7 +58,7 @@ export const FACES = {
   "hellcaller": "a959ebeb",
   "hellmarshal": "55b0c9e4",
   "herdmaster": "10aa1412",
-  "hiveguard": "a7fcae32",
+  "hiveguard": "842174e6",
   "holyjuggernaut": "d028fa1e",
   "holylightbearer": "457b654f",
   "holythroneguard": "d15b1859",

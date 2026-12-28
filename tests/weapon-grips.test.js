@@ -245,3 +245,9 @@ test('Duke Valdric has his sword up at his side, whoever comes to sit on his han
   eachHold('sunlessduke', check);
   minding('sunlessduke', check, 200);
 });
+
+test('a Hive Guard has its spear on its butt at its post, whatever it smells or feels for, and levels it for a hunter', () => {
+  const check = ([w], at) => (/chase/.test(at) ? assert.ok(w.y > 0 && w.z > 0.6, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`) : assert.ok(w.y > 0.95, `${at}: up ${w.y.toFixed(2)}`));
+  eachHold('hiveguard', check);
+  minding('hiveguard', check, 200);
+});

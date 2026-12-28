@@ -58,7 +58,17 @@ after pictures sent to the owner. They go live once all ten are done.
 - Damage, timing and reach are as they were. New codex text. New face for the Group Finder, taken of her head (`parts.bust`): of all of her it was too small to read. Her old body is out of `crawlerModel.js`; seven of the brood still use that file.
 - Studio (`agent-logs/monster-visuals/studio.mjs`): `LOOT=0` films the end of one that has nothing on it.
 - Tests: new `silkling-model` (6); she is in `monster-steps`, `monster-same-view`, and the budgets, joints and no-dice list of `den-monsters`.
-- Checks, 08:15 to 08:23 UTC: 1,534 of 1,534 tests in the files that a monster's body, face, blows and data touch; `npm run build` passes. Seen beside an orc, in the codex, in the portrait, and in the Loomdeep, standing, coming on and at her end, with no errors in the console but the two outside requests refused there. The whole suite and the smoke script are run when the ten go out.
+
+## 106. The Hive Guard (`src/entities/hiveGuardForm.js`, `hiveGuard.js`)
+
+- Body: 55,000 triangles in 42 meshes (budget 60,000), in place of its part of `broodModel.js` (36,400 in 21). It was a man in purple armour with an insect's helmet; it is a hornet now that stands like a man: a gold face with a black dagger on it, eyes made of cells that catch the light, three small eyes over them, jaws that open sideways, feelers of three joints, black and gold shell, seven cells of a comb on its breast, a waist no thicker than its neck, a ringed tail in three, thorned shins, hooked feet, four amber wings folded down its back, and a second pair of arms it has no work for, folded over its belly.
+- Its spear is what the codex always said: a sting, straightened. There is still a venom bag at the butt and a green channel up the head. And there is a bandage round the end of its own tail.
+- Movement: its feelers are never still and never do the same thing; its tail goes in and out as a wasp breathes; at its post it stands to the spear, and for a hunter it levels it in both hands and lifts its wings. It runs with them open.
+- Blows, three where the old body had one way of holding a spear for all: level, across the whole hall; in behind the point with its wings roaring, 3 m and more in a straight line; and up off its heels and down over its own shoulder.
+- Alone: it hooks a feeler down and draws it clean through its fist, twice; fans the hall with its wings; smells one way and the other whether it is relieved, and knocks twice with the spear, and nobody answers; and brings its tail round its hip to look at the end of it, and feels of the bandage.
+- Death: it has been relieved. It lets go of the spear and starts for home; the wings on one side give out, and it goes once round and comes down on that side; its legs come in, its tail stabs three times, each less, and its eyes go out.
+- Damage, timing and reach are as they were. One line more of codex text. New face for the Group Finder.
+- Tests: new `hiveguard-model` (6); it is in `monster-steps`, `monster-same-view`, `weapon-grips` (the spear on its butt whatever it is about, and level for a hunter), and the budgets, joints and no-dice list of `den-monsters`.
 
 ## Failures and retries
 
@@ -89,6 +99,12 @@ All times UTC; the task is this one, the number the monster.
 - 2026-12-28 08:07 to 08:09, 105, iteration 3, her habits: the leg that goes back for the thread went through her own body to get there. Root cause: the straight way from that hip to the thread runs through it. Retry: she swings her body aside and takes the thread beside it, and it bends round her claw. An edit of mine did not save the first time and the same film was made twice. Outcome: it is seen from both sides.
 - 2026-12-28 08:10, 105, iteration 4, her own tests: "blow 0 drives her -0.29 m into the floor". Root cause: following through, she went down after her blades with her fangs hanging. Retry: her jaws open upward as she lands and she goes less deep. Outcome: 6 of 6.
 - 2026-12-28 08:13, 105, iteration 5, her face for the Group Finder: small, with the thread across a leg. Root cause: with no head of her own to go by, the picture took in all of her and her thread. Retry: it goes by her head and eyes. Outcome: her face fills it, with the mask over it.
+- 2026-12-28 08:20 to 08:25, 106, iteration 1, its poses: the point of the spear was 1.4 m off to its right in every one. Root cause: the arm's angles guessed by eye. Retry: solved from where the hand and the point are to be. Outcome: it levels at the hunter.
+- 2026-12-28 08:25 to 08:29, 106, iteration 2, first pictures: too pale, and with an ape's muzzle. Root cause: ramps that turn cream under the game's light, and black jaws in a ring round the mouth. Retry: darker gold and shell, a shield for a face with a black dagger on it, jaws of gold with red teeth. Outcome: a wasp.
+- 2026-12-28 08:28 to 08:29, 106, iteration 3, its end: it sank into the floor 1.8 s after. Root cause: the sum for how high it lies had its sign turned about. Retry: put right, and the wing it falls on folds as it comes down. Outcome: it lies on the floor, whichever side it falls on.
+- 2026-12-28 08:30 to 08:32, 106, iteration 4, a habit: its tail came up between its legs, which on a thing that stands like a man looks like something else; and then its fist went to its own head for the bandage. Root cause: how a wasp stings; and a place measured from the chest for a thing that hangs from the hips. Retry: round the left hip, and measured from both. Outcome: its fist is on the bandage, and a test keeps its tail to that side.
+- 2026-12-28 08:33 to 08:36, 106, iteration 5, its own tests: "it reaches 5.2 m, from 4.4". The measure was the test's own fault, but the trace showed the point going 1.4 m out to one side on its way in. Root cause: every stroke turns the body before the arm, and the arm had been solved for the two ends only. Retry: solved for the way between, with the strokes' own timing. Outcome: it goes in straight, and 6 of 6.
+- 2026-12-28 08:37 to 08:38, 106, iteration 6, `monster-steps`: "attack: -0.169 m". Root cause: in the deep thrust its apron, and in the stab the end of its tail, went through the floor. Retry: it goes less low, and the tail stabs less far. Outcome: passes.
 
 ## Checks
 
@@ -96,6 +112,8 @@ All times UTC; the task is this one, the number the monster.
 - 102, 2026-12-28 06:48 to 06:55, same base: groups 603/603, 67/67, 134/134, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, below half his health, and in Castle Hollowmere's Stitchery, standing and fighting, with no console errors but the two refused outside requests.
 - 103, 2026-12-28 07:17 to 07:23, same base: groups 615/615, 68/68, 135/135, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in Castle Hollowmere's Drowned Chapel, standing and at her Wail, with no console errors but the two refused outside requests.
 - 104, 2026-12-28 07:49 to 07:57, same base: groups 630/630, 69/69, 136/136, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, at 0.4 of his health, and in Castle Hollowmere's throne room, standing and at his Eclipse, with no console errors but the two refused outside requests.
+- 105, 2026-12-28 08:15 to 08:23, same base: groups 639/639, 69/69, 138/138, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Loomdeep, standing, coming on and at her end, with no console errors but the two refused outside requests.
+- 106, 2026-12-28 08:42 to 08:49, same base: groups 647/647, 70/70, 139/139, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Loomdeep, standing, at its thrust and at its end, with no console errors but the two refused outside requests.
 
 ## Release
 

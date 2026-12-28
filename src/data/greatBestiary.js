@@ -23,7 +23,7 @@ const PAGES = {
     'Every one of them trails a thread and every thread runs down. If you follow one long enough you arrive.'],
   hiveguard: ['Drilled', 'Melee', `The Warrens, the Span and the honey halls of ${LD}`,
     'A hornet that stands like a man, twice a hunter\'s height: plate of black and gold shell, a spear that was a sting before somebody straightened it, and wings folded tight down its back. A Hive Guard keeps its ground, levels the spear, and puts its weight behind it.',
-    'They change the watch every four hours, by the smell of it. There is nobody down there to tell them the time.'],
+    'They change the watch every four hours, by the smell of it. There is nobody down there to tell them the time. Look under the bandage at the end of one\'s tail and you will know whose sting it is holding.'],
   mothcaller: ['Dreaming', 'Ranged', `The back of each hall of ${LD}`,
     'A pale robed thing with a moth\'s face and a moth\'s wings, a paper lantern on a crooked staff, and small white moths going round the light. Callers keep to the back and will not close: they mark a line, raise the lantern, and the moths go down it all together. A step off the line and they go past.',
     'The lanterns were the temple\'s. The Callers have kept them lit since the priests stopped, and do not seem to know what they are for.'],

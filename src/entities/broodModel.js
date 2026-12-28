@@ -28,7 +28,6 @@ const BUILD = {
   brannoch: { W: 13, D: 8, belly: 0, arm: 5.2, leg: 5.6, shoulderX: 18, legX: 6.8, neck: 4.6, K: 1.5 },
   quillmarrow: { W: 13, D: 8.8, belly: 0.7, arm: 5, leg: 5.4, shoulderX: 17.4, legX: 6.8, neck: 4.4, K: 1.5 },
   oletha: { W: 8.4, D: 5.8, belly: 0, arm: 3, leg: 3.9, shoulderX: 11.8, legX: 4.8, neck: 2.5, K: 1.6 },
-  hiveguard: { W: 11.4, D: 7.2, belly: 0, arm: 4.6, leg: 4.8, shoulderX: 16.2, legX: 6.2, neck: 3.8, K: 1.2 },
   mothcaller: { W: 8.8, D: 5.8, belly: 0, arm: 3.2, leg: 4, shoulderX: 12.4, legX: 5, neck: 2.7, K: 1.25 },
 };
 /** Where each one's mouth, or the light of its eyes, is: metres ahead and up, before its scale. */
@@ -270,34 +269,6 @@ function oletha(parts, piece) {
 
 /* ------------------------------------------------------------ the guards ------------------------------------------------------------ */
 
-/** A man once, in chitin that grew on him. */
-function hiveguard(parts, piece) {
-  const B = man(parts, piece, BUILD.hiveguard, {
-    skin: CHITIN, nail: AMBER, hands: [clawHand(4.6, -1, 0.9), undefined],
-    head: (K) => carveForm({
-      K, box: [-13, 13, -4, 30, -10, 13], blend: 0.8, core: CHITIN[0], shapes: [ell('helm', [0, 9, -0.6], [5.8, 6.6, 6.8]), path('helm', [[0, 9, 4], [0, 4, 7], [0, 1, 6.4]], 3, 1.4), ...both((k) => [ell('eye', [k * 4, 9, 3.4], [2.2, 3.2, 2.8], { rot: [0, 0, k * -0.3] }), path('mandible', [[k * 2.6, 2.4, 5.6], [k * 4, -0.6, 8.4], [k * 1, -1.4, 10.4]], 1, 0.3, { hard: true }), path('feeler', [[k * 2, 14, 2], [k * 5, 20, 3], [k * 9.6, 24, 8]], 0.7, 0.4, { hard: true }), path('crest', [[k * 3, 13, -2], [k * 6, 18, -5], [k * 5.4, 23, -7]], 1.4, 0.3, { hard: true })])],
-      paint: (q) => (q.d > 0 ? 0 : q.tag === 'eye' ? ((Math.floor(q.x * 1.4 + 40) + Math.floor(q.y * 1.4 + 40)) % 2 ? lamp(AMBER[3]) : lamp(AMBER[1])) : q.tag === 'feeler' ? AMBER[1] : q.tag === 'mandible' ? toneAt(AMBER, 0.2 + q.shape.along(q.x, q.y, q.z) * 0.6) : Math.abs(q.x) < 0.5 ? CHITIN[0] : steel(CHITIN, q, q.tag === 'crest' ? 0.16 : 0.04)),
-    }),
-    extra: (part, k) => (part === 'foreArm' ? [horn('spur', [k * 2, -3, -2], [k * 0.5, 0.3, -1], 5, 1.2), horn('spur', [k * 2, -7, -2], [k * 0.5, 0.2, -1], 4, 1)] : part === 'shin' ? [horn('spur', [0, 0.6, 3.6], [0, 0.8, 0.7], 4.6, 1.3)] : part === 'torso' ? both((s) => [horn('spur', [s * 6, 20, -5], [s * 0.4, 0.7, -0.8], 6, 1.5)]) : []),
-    worn: (part, k, q) => {
-      const { x, y, d, tag } = q;
-      if (tag === 'spur' || tag === 'claw') return 0;
-      if (part === 'torso') return y < 13 ? lames(q, -4, 13, 5, CHITIN, { lip: AMBER[2], th: 1.3 }) : d > 1 ? -1 : q.nz > 0.2 && Math.abs(x) < 0.6 ? AMBER[2] : q.nz > 0.3 && comb(x, y, 3.4).e < 0.24 && Math.abs(x) < 7 ? AMBER[1] : steel(CHITIN, q, 0.08);
-      if (part === 'upperArm') return lames(q, -11, 1, 3, CHITIN, { lip: AMBER[2] }) || (d > 0 ? -1 : lit([0x5a3a2e, 0x7a5442, 0x98705a], q));
-      if (part === 'foreArm' && limb(q)) return d > 0.9 ? -1 : y < -10 ? AMBER[2] : steel(CHITIN, q, 0.06);
-      if (part === 'thigh') return y > -15 && q.nz > -0.2 ? (d > 0.9 ? -1 : y < -14 ? AMBER[2] : steel(CHITIN, q, 0.04)) : d > 0 ? -1 : lit([0x3a2a2e, 0x523c40, 0x6c5054], q);
-      if (part === 'shin') return d > 0.8 ? -1 : steel(CHITIN, q, 0.04);
-      return d > 0 ? -1 : steel(CHITIN, q);
-    },
-  });
-  hangSkirt(parts, piece, 'plates', { K: 1.1, len: 22, flare: 3.4, open: 0.6, layers: [{ out: 0.8, thick: 1.2, hem: (a) => { const u = Math.abs(((a * 2.6 + 40) % 1) - 0.5); return u < 0.46 ? 19 - u * 20 : 0; }, paint: (p) => (p.hem < 0.9 ? AMBER[2] : Math.abs((p.h % 4.6) - 2.3) < 0.24 ? CHITIN[0] : toneAt(CHITIN, 0.52 - p.t * 0.14)) }, { out: -0.4, thick: 1, hem: ragged(22, 13, 8, 731), folds: 7, deep: 0.5, paint: (p) => toneAt(SILK, 0.2 + p.fold * 0.2) }] });
-  shoulders(parts, piece, B, (k) => spaulder(1.15, k, 5.8, CHITIN, { n: 3, trim: AMBER[2], horns: 1, hornRamp: AMBER }));
-  parts.sword.add(piece('spear', () => {
-    const L = 48;
-    return carveForm({ K: 1.25, box: [-4, 4, -20, L + 21, -8, 8], shell: 0.4, blend: 0.6, core: CHITIN[0], shapes: [...haft(-18, L, 1.3, [L - 1, 14], 0.8), slab('head', [0, L + 9, 0], [1.2, 11, 5], 0.2), ...both((k) => horn('barb', [0, L - 2.4, k * 0.8], [0, -0.45, k], 7.4, 1.2))], paint: (q) => { if (q.tag === 'haft' || q.tag === 'collar') return haftPaint(q, CHITIN, AMBER, HIDE); if (q.d > 0) return 0; if (q.tag === 'barb') return toneAt(AMBER, 0.3 + q.shape.along(q.x, q.y, q.z) * 0.5); const t = (q.y - L + 2) / 22; const w = Math.sin(Math.min(1, t * 1.05) ** 0.7 * Math.PI) * 4.6 + 0.2; const e = w - Math.abs(q.z); return e < 0 ? 0 : e < 0.9 ? AMBER[4] : Math.abs(q.z) < 0.6 ? lamp(0x7ae03a) : steel(CHITIN, q, 0.1); } });
-  }));
-}
-
 /** A grey sister of the silk, and what the lamp made of her. */
 function mothcaller(parts, piece) {
   man(parts, piece, BUILD.mothcaller, {
@@ -341,4 +312,4 @@ function mothcaller(parts, piece) {
   parts.sword.visible = false;
 }
 
-export const BROOD_RIGS = Object.fromEntries(Object.entries({ brannoch, quillmarrow, oletha, hiveguard, mothcaller }).map(([k, fn], i) => [k, rigOf(`ld${i}`, fn)]));
+export const BROOD_RIGS = Object.fromEntries(Object.entries({ brannoch, quillmarrow, oletha, mothcaller }).map(([k, fn], i) => [k, rigOf(`ld${i}`, fn)]));
