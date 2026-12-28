@@ -5,7 +5,7 @@ import { carveAt, hang, rebody } from './giantBody.js';
 
 /**
  * A wardrobe for the bosses and guards who stand on two legs in Castle Hollowmere and the Loomdeep
- * (src/entities/courtModel.js, broodModel.js): faces, boots, plate, cloth, capes, and the hafts and blades they carry.
+ * (src/entities/broodModel.js): faces, boots, plate, cloth, capes, and the hafts and blades they carry.
  * Every piece takes its colours as ramps, dark to light, so that no two courts wear the same steel. Lengths are in the
  * skeleton's units; +z is the way they face.
  */

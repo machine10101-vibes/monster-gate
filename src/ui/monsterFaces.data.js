@@ -103,7 +103,7 @@ export const FACES = {
   "stoneseer": "680a78f6",
   "stormfledgling": "0e8f9369",
   "strawling": "e392f6ef",
-  "sunlessduke": "21bc9738",
+  "sunlessduke": "e34fcd07",
   "sunvizier": "19dbfb7a",
   "sunwyrm": "eef6d6e7",
   "thornling": "9e258635",

@@ -1,6 +1,5 @@
 import { tongue } from './cinderModel.js';
-import { harness } from './courtModel.js';
-import { clawHand, band, both, cape, carveForm, charm, cloth, ell, face, faceShapes, haft, haftPaint, hang, hash3, holds, hoop, horn, lames, lamp, lampAt, links, lit, man, path, shoulders, slab, spaulder, steel, sword, throws, toneAt, vnoise, wound, BONE, HIDE, WOOD, sleeve } from './manKit.js';
+import { clawHand, band, both, cape, carveForm, charm, cloth, ell, face, faceShapes, haft, haftPaint, hang, hash3, holds, hoop, horn, lames, lamp, lampAt, links, lit, man, path, shoulders, slab, spaulder, steel, sword, throws, toneAt, vnoise, wound, BONE, HIDE, IRON, WOOD, sleeve } from './manKit.js';
 import { hangSkirt, leather, ragged } from './giantBody.js';
 import { web } from './giantForm.js';
 import { rigOf } from './giantRig.js';
@@ -32,10 +31,45 @@ const BUILD = {
   hiveguard: { W: 11.4, D: 7.2, belly: 0, arm: 4.6, leg: 4.8, shoulderX: 16.2, legX: 6.2, neck: 3.8, K: 1.2 },
   mothcaller: { W: 8.8, D: 5.8, belly: 0, arm: 3.2, leg: 4, shoulderX: 12.4, legX: 5, neck: 2.7, K: 1.25 },
 };
+/** Where each one's mouth, or the light of its eyes, is: metres ahead and up, before its scale. */
+export const BROOD_FACES = { brannoch: { fwd: 0.2, up: 1.54 }, quillmarrow: { fwd: 0.22, up: 1.48 }, oletha: { fwd: 0.18, up: 1.54 } };
 const limb = (q) => !['finger', 'thumb', 'hand', 'claw', 'spur'].includes(q.tag);
 /** A toadstool: a stem and a cap, wherever one has taken. */
 const shroom = (p, d, len, r) => { const at = [0, 1, 2].map((i) => p[i] + d[i] * len); return [path('stem', [p, at], r * 0.42, r * 0.3), ell('cap', at, [r, r * 0.62, r], { hard: true })]; };
 const shroomPaint = (q) => (q.d > 0 ? 0 : q.tag === 'stem' ? toneAt(FUNGUS, 0.7 + q.ny * 0.2) : q.ny < -0.24 ? lamp(SPORE[2]) : hash3(Math.floor(q.x / 1.5), Math.floor(q.y / 1.5), Math.floor(q.z / 1.5), 701) > 0.8 ? lamp(SPORE[4]) : toneAt([0x4a1c58, 0x6a2a7c, 0x8c40a0, 0xb464c6], 0.4 + q.ny * 0.4));
+
+/* ------------------------------------------------------------ plate ------------------------------------------------------------ */
+
+/** A knight's harness on every part of him: `trim` along its edges, `mark(q, part)` what is worked into it. */
+function harness(ramp, trim, { mark = () => 0, spots = 0, waist = HIDE, knee = 1, gaunt = 5 } = {}) {
+  return (part, k, q) => {
+    const { x, y, z, d, tag } = q;
+    if (part === 'torso') {
+      const w = band(q, -0.4, 3.8, waist, { th: 1.7, stud: trim, studs: 3.6 });
+      if (w) return w;
+      const own = mark(q, part, k);
+      if (own) return own;
+      if (y < 9 && y > 3.6) return lames(q, 3.8, 9, 2, ramp, { lip: trim, spots });
+      if (d > 0.9) return -1;
+      // The breastplate comes to a keel down the middle of it.
+      if (q.nz > 0.3 && Math.abs(x) < 0.5 && y < 21) return toneAt(ramp, 0.95);
+      if (Math.abs(y - 21.4 + Math.abs(x) * 0.14) < 0.5 && q.nz > 0) return trim;
+      return y > 22 && tag !== 'trap' && tag !== 'front' ? steel(ramp, q, -0.16, spots) : steel(ramp, q, 0.02, spots);
+    }
+    const own = mark(q, part, k);
+    if (own) return own;
+    if (part === 'upperArm') return lames(q, -11, 2, 3, ramp, { lip: trim, spots }) || (d > 0.3 ? -1 : cloth(IRON, q, -0.1, 14));
+    if (part === 'foreArm') {
+      if (!limb(q)) return d > 0.5 ? -1 : (tag === 'finger' || tag === 'thumb') && ((q.shape.along(x, y, z) * gaunt) % 1) < 0.22 ? ramp[0] : steel(ramp, q, 0.06, spots);
+      if (y > -1.4) return d > 0.3 ? -1 : cloth(IRON, q, -0.1, 14);
+      return d > 1 ? -1 : y > -2.4 || y < -10.6 ? trim : steel(ramp, q, 0.04, spots);
+    }
+    if (part === 'thigh') return q.nz > -0.3 && y < -2 && y > -17 ? (d > 0.9 ? -1 : y > -2.8 || y < -16.2 ? trim : steel(ramp, q, 0, spots)) : d > 0.3 ? -1 : cloth(IRON, q, -0.12, 14);
+    if (tag === 'knee') return d > 1.1 ? -1 : Math.abs(y) < 0.4 ? trim : steel(ramp, q, 0.1 * knee, spots);
+    if (tag === 'boot' || tag === 'sole') return d > 0.4 ? -1 : Math.abs((((z + 40) % 2.6)) - 1.3) < 0.26 ? ramp[0] : steel(ramp, q, 0, spots);
+    return d > 0.9 ? -1 : y < -17 || (q.nz > 0.5 && Math.abs(x) < 0.45) ? toneAt(ramp, 0.95) : steel(ramp, q, 0, spots);
+  };
+}
 
 /* ------------------------------------------------------------ Ser Brannoch, the Hollowed Knight ------------------------------------------------------------ */
 

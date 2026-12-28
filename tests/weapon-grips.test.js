@@ -239,3 +239,9 @@ test('the arbalest carries his crossbow level before him, the bow of it flat', (
     assert.ok(Math.abs(up) < 0.6 && Math.abs(across) < 0.35, `at ${m.t.toFixed(1)} s: up ${up.toFixed(2)}, across ${across.toFixed(2)}`);
   }
 });
+
+test('Duke Valdric has his sword up at his side, whoever comes to sit on his hand, and before him for a hunter', () => {
+  const check = ([w], at) => (/chase/.test(at) ? assert.ok(w.y > 0.5 && w.z > 0.2, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`) : assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}`));
+  eachHold('sunlessduke', check);
+  minding('sunlessduke', check, 200);
+});

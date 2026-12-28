@@ -4,8 +4,7 @@ import { GREAT_KITS, inHollowmere, inLoomdeep } from '../data/greatKits.js';
 import { makeAreaBoss } from './areaBossAI.js';
 import { ease3 } from './beastMove.js';
 import { rigPose } from './bossSpecials.js';
-import { BROOD_RIGS } from './broodModel.js';
-import { COURT_FACES, COURT_RIGS } from './courtModel.js';
+import { BROOD_FACES, BROOD_RIGS } from './broodModel.js';
 import { buildCountess, countessTrack, DONE as ISAURA_DONE, undone } from './countess.js';
 import { buildDoctorThorne, DONE as THORNE_DONE, sleeps, thorneTrack } from './doctorThorne.js';
 import { FACES, buildCrawler, crawl, crawlerDead } from './crawlerAI.js';
@@ -19,6 +18,7 @@ import { poseMan } from './man.js';
 import { monsterEvents } from './monsterDice.js';
 import { buildSerCorvin, corvinTrack, DONE as CORVIN_DONE, vigil } from './serCorvin.js';
 import { silkling } from './silklingAI.js';
+import { buildValdric, dawn, DONE as VALDRIC_DONE, valdricTrack } from './valdric.js';
 import { buildVorgrath, comesApart, VORG_DONE, vorgTrack } from './vorgrath.js';
 
 /**
@@ -46,14 +46,7 @@ const OWN = {
   doctorthorne: { pal: [C.gas, C.gasHi, 0x3a4a18, C.cloth] },
   patchwork: { pal: [C.spark, C.white, C.stoneDeep, C.fleshDeep] },
   evaine: { pal: [C.water, C.waterHi, C.soul, 0x9ac0d0] },
-  sunlessduke: {
-    pal: [C.blood, C.bloodHi, C.plate, C.night], stand: { rx: -0.16, rz: 0.3, re: -0.55, rb: 1.15, lx: -0.2, lz: 0.6, le: -1.6, hx: -0.04 }, ends: { slam: { rb: 0.1 }, sweep: { rb: -0.05 } }, float: 0.05,
-    extra(p, { t }) { if (p.halo) { p.halo.rotation.z = t * 0.16; const s = 1 + Math.sin(t * 1.3) * 0.02; p.halo.scale.set(s, s, 1); } },
-    live(m, { g, bodyPoint, enraged }, k) {
-      for (const { R } of monsterEvents(m, 'dusk', enraged ? 30 : 15)) mote(m, g, bodyPoint(m, -0.2 * k + (R() - 0.5) * 0.4 * k, (0.2 + R() * 0.4) * k, (R() - 0.5) * 0.7 * k), 0.8, [C.blood, C.bloodDeep, C.night], R, { up: 1.1, size: 0.13, life: 1 });
-      if (enraged) for (const { R } of monsterEvents(m, 'corona', 12)) { const a = R() * TAU; const at = bodyPoint(m, -0.24 * k, 1.48 * k + Math.cos(a) * 0.36 * k, Math.sin(a) * 0.36 * k); g.fx.emit(at.x, at.y, at.z, 0, 0.5, 0, 0xff7a3a, 0.12, 0.6, -0.6); }
-    },
-  },
+  sunlessduke: { pal: [C.blood, C.bloodHi, C.plate, C.night] },
   khezzik: { pal: [B.amber, B.amberHi, B.earth, 0x6a4828] },
   siccara: { pal: [B.petal, 0xffd8e6, B.petalDeep, C.white] },
   brannoch: {
@@ -99,6 +92,7 @@ const REMADE = {
   doctorthorne: { build: buildDoctorThorne, head: { fwd: 0.36, up: 1.6 }, plate: 2.6, track: thorneTrack, throws: 'blackflask', dies: sleeps, gone: THORNE_DONE.gone },
   patchwork: { build: buildPatchwork, head: { fwd: 0.4, up: 1.72 }, plate: 2.76, track: patchTrack, throws: 'tableturn', dies: letGo, gone: PATCH_DONE.gone },
   evaine: { build: buildEvaine, head: { fwd: 0.2, up: 2 }, plate: 2.86, track: evaineTrack, dies: rises, gone: EVAINE_DONE.gone },
+  sunlessduke: { build: buildValdric, head: { fwd: 0.22, up: 1.82 }, plate: 2.8, track: valdricTrack, throws: 'bloodmoon', dies: dawn, gone: VALDRIC_DONE.gone },
 };
 /**
  * Where a leap has carried its body, from where the monster itself is: { x, z in metres of the model; k: how far over it is, 0 to 1 }. It is off the
@@ -131,8 +125,9 @@ const manBody = ({ track, throws, leaps, dies, gone }, { skills, scale }, apiOf)
     const o = m.obj;
     o.position.set(m.x, m.y, m.z);
     o.rotation.set(0, m.yaw, 0);
-    dies(m, dt, c.u, m.deadSide || 1);
+    // (What lit him alive does not; what comes to him now may.)
     m.model.mat.emissive.setRGB(0, 0, 0);
+    dies(m, dt, c.u, m.deadSide || 1);
   },
 });
 
@@ -150,12 +145,12 @@ function make(type) {
   let boss = null;
   const cfg = {
     type,
-    def: { name: b.name, hp: b.hp, radius: b.radius, speed: b.speed, dmg: b.dmg, gold: b.gold, aggro: b.lord ? 31 : 21, build: anew ? anew.build : man ? COURT_RIGS[type] || BROOD_RIGS[type] : () => buildCrawler(type) },
+    def: { name: b.name, hp: b.hp, radius: b.radius, speed: b.speed, dmg: b.dmg, gold: b.gold, aggro: b.lord ? 31 : 21, build: anew ? anew.build : man ? BROOD_RIGS[type] : () => buildCrawler(type) },
     fx: { spark: [heart, light, 0xffffff], burst: [chip, light, heart], death: [chip, chip2, light, heart, 0xffffff], plateY, deathDur: b.lord ? 3.6 : 3.2, rageText: b.rage },
     scale, kit, ring: kit.ring, inside: b.den === 'hollowmere' ? inHollowmere : inLoomdeep,
     cooldown: b.lord ? GREAT_LORD_COOLDOWN : GREAT_COOLDOWN, rage: GREAT_RAGE, roles, pal,
     teleOf: (skill) => KINDS[b.skills[skill].fx].tele,
-    stand: own.stand, ends: own.ends, head: anew ? anew.head : man ? COURT_FACES[type] : FACES[type],
+    stand: own.stand, ends: own.ends, head: anew ? anew.head : man ? BROOD_FACES[type] : FACES[type],
     strikes: Object.fromEntries(Object.keys(b.skills).map((k) => [k, (m, api) => strikeGreat(m, k, api)])),
     tones: Object.fromEntries(Object.entries(b.skills).map(([k, s]) => { const [hz, , wave] = KINDS[s.fx].sound; return [k, [hz * 0.6, s.wind * 0.9, wave]]; })),
     live(m, info) {
