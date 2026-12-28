@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { GEAR, gearById } from '../src/data/catalog.js';
-import { sharp } from '../src/ui/catalog.js';
+import { VoxelModel } from '../src/engine/voxel.js';
+import { hollow, pieces } from '../src/entities/armorFit.js';
+import { buildSubject, sharp } from '../src/ui/catalog.js';
 import { GROUND_ARMOR_SIZE, groundArmorMesh } from '../src/world/groundItemModel.js';
 
 const src = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -26,6 +28,75 @@ test('armour on the ground is the piece hunters wear, whatever it is worn on', (
   assert.equal(groundArmorMesh(GEAR.find((g) => g.slot === 'mount')), null, 'a mount keeps its gem');
   assert.equal(groundArmorMesh(gearById('ironsword')), null);
   assert.equal(groundArmorMesh(null), null);
+});
+
+/** How far down (0 its top, 1 its foot) a line dropped into a piece gets, at a place `x`, `z` of the way across it. */
+const drop = (mesh, x, z) => {
+  mesh.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(mesh);
+  const from = new THREE.Vector3(THREE.MathUtils.lerp(box.min.x, box.max.x, x), box.max.y + 1, THREE.MathUtils.lerp(box.min.z, box.max.z, z));
+  const [hit] = new THREE.Raycaster(from, new THREE.Vector3(0, -1, 0)).intersectObject(mesh, true);
+  return hit ? (box.max.y - hit.point.y) / (box.max.y - box.min.y) : 1;
+};
+const worn = (id) => buildSubject({ kind: 'armor', id }, false).spin;
+
+test('nobody is in the armour on the ground', () => {
+  // A boot and a legging are open at the top, and so is a cuirass at the neck.
+  const deepest = (mesh) => {
+    let most = 0;
+    for (let x = 0.1; x < 0.45; x += 0.05) for (let z = 0.15; z < 0.6; z += 0.05) most = Math.max(most, Math.min(drop(mesh, x, z), 0.99) % 0.99);
+    return most;
+  };
+  for (const id of ['steelboots', 'budgeboots']) assert.ok(deepest(groundArmorMesh(gearById(id))) > 0.6, `${id} is hollow`);
+  assert.ok(drop(groundArmorMesh(gearById('steelchest')), 0.5, 0.5) > drop(worn('steelchest'), 0.5, 0.5) + 0.2, 'the neck of the cuirass is open');
+  // Through the open face of a helm there is no face, but the back of the helm.
+  const face = (mesh) => {
+    mesh.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(mesh);
+    const [hit] = new THREE.Raycaster(new THREE.Vector3((box.min.x + box.max.x) / 2, THREE.MathUtils.lerp(box.min.y, box.max.y, 0.2), box.max.z + 1), new THREE.Vector3(0, 0, -1)).intersectObject(mesh, true);
+    return hit ? (box.max.z - hit.point.z) / (box.max.z - box.min.z) : 1;
+  };
+  assert.ok(face(groundArmorMesh(gearById('cowstriderhood'))) > face(worn('cowstriderhood')) + 0.3);
+});
+
+test('emptying a piece leaves the hunters and the pictures as they were', () => {
+  for (const id of ['steelhelm', 'steelchest', 'steelarms', 'steellegs', 'steelboots']) {
+    const shape = (o) => geometries(o).map((g) => Buffer.from(g.attributes.position.array.buffer).toString('base64')).join();
+    const before = shape(worn(id));
+    const empty = shape(buildSubject({ kind: 'armor', id, empty: true }, false).spin);
+    assert.notEqual(empty, before, `${id} is not the same without the body`);
+    assert.equal(shape(worn(id)), before, id);
+  }
+});
+
+test('what only the body held together stays together without it', () => {
+  // A limb (2) with a plate at each end (1): a dark sleeve is left between them, and nothing past them.
+  const limb = (at) => {
+    const R = new VoxelModel(12, 60, 12);
+    R.box(2, 0, 2, 10, 60, 10, 0x806040);
+    const plate = (i) => at(Math.floor(i / 12) % 60);
+    for (let i = 0; i < R.data.length; i++) if (R.data[i] && plate(i)) R.data[i] = 0xa0a0a0;
+    R.fit = { shows: (i) => (R.data[i] && plate(i) ? 1 : -1) };
+    return R;
+  };
+  const R = limb((y) => (y >= 10 && y < 20) || (y >= 40 && y < 50));
+  const was = R.data.slice();
+  const arm = hollow(R, 'arm');
+  assert.deepEqual(R.data, was, 'the worn part is left whole');
+  const [one, ...more] = pieces(arm);
+  assert.equal(more.length, 0);
+  assert.deepEqual([one.lo, one.hi], [10, 49]);
+  assert.equal(arm.get(5, 30, 2), 0x404040, 'the sleeve is dark');
+  assert.ok(![...arm.data].includes(0x806040), 'and no skin is left');
+  // A gap between two plates that lie close is padded on its own; a bare part gives nothing.
+  assert.equal(pieces(hollow(limb((y) => y >= 10 && y < 30 && y % 6 < 3), 'head')).length, 1);
+  assert.equal(pieces(hollow(limb(() => false), 'arm')).length, 0);
+  // A lower jaw hangs from the helm by a strap on each side, and the rest of the chin is gone.
+  const jaw = hollow(limb((y) => (y >= 10 && y < 12) || (y >= 25 && y < 50)), 'head');
+  assert.equal(pieces(jaw).length, 1);
+  let straps = 0;
+  for (let z = 0; z < 12; z++) for (let x = 0; x < 12; x++) if (jaw.get(x, 18, z)) straps++;
+  assert.ok(straps > 0 && straps <= 8, `${straps} voxels of strap across`);
 });
 
 test('two of one piece on the ground share nothing that goes when one is picked up', () => {

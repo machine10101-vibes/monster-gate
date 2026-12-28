@@ -411,6 +411,190 @@ function layOut(key, fit, B, E, toOld, { flip = false, rowShift = 0 } = {}) {
   return R;
 }
 
+/** How far apart, in fine voxels, two plates may lie and still be held together by the padding between them. */
+const PADDING = 3;
+/** How thick the wall of a boot or a legging is left round its opening, and the least that is left of its floor. */
+const WALL = 3;
+/** The openings of a cuirass, in fine voxels from its middle and its belt: for the neck, and for an arm on each side. */
+const NECK = { rx: 8, rz: 7.5, y0: 26 };
+const ARMHOLE = { y: 28, ry: 7, rz: 5.5, deep: 5 };
+
+/**
+ * A fitted part with nobody in it: the armour alone, as it lies on the ground. The skin, the hair and the clothes that
+ * the body showed past it are gone. Plates are often laid on with a gap between them, so where armour is close on both
+ * sides the padding under it stays, dark, and holds them in place. `R` is left whole.
+ *
+ * `part` is what it was worn on. A `head` leaves the helm open inside; an `arm` keeps a gauntlet's fingers, which were
+ * worked after it was painted; a `leg` leaves the boot or legging open at the top; a `torso` keeps its padding, and is
+ * open for the neck and the arms (`oy` is the row of the belt).
+ */
+export function hollow(R, part, oy = 0) {
+  const { sx, sy, sz, data, fit } = R;
+  const A = new VoxelModel(sx, sy, sz);
+  const n = data.length;
+  const lay = sx * sy;
+  const mine = new Uint8Array(n);
+  let solid = 0;
+  const sum = [0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    const from = data[i] ? fit.shows(i) : -1;
+    if (from < 0 && !(part === 'arm' && from === -2)) continue;
+    A.data[i] = data[i];
+    mine[i] = 1;
+    if (data[i] & GLOW) continue;
+    solid++;
+    for (let c = 0; c < 3; c++) sum[c] += (data[i] >> (16 - 8 * c)) & 255;
+  }
+  if (!solid) return A;
+  const [r, g, b] = sum.map((v) => Math.round((v / solid) * 0.4));
+  const padding = (r << 16) | (g << 8) | b;
+  // Grown by PADDING and drawn back by it: what that adds is the gaps between plates, and nothing past their ends.
+  const step = (from, grow) => {
+    const to = from.slice();
+    for (let z = 0, i = 0; z < sz; z++) for (let y = 0; y < sy; y++) for (let x = 0; x < sx; x++, i++) {
+      if (from[i] === grow) continue;
+      if ((x > 0 && from[i - 1] === grow) || (x < sx - 1 && from[i + 1] === grow) || (y > 0 && from[i - sx] === grow) || (y < sy - 1 && from[i + sx] === grow) || (z > 0 && from[i - lay] === grow) || (z < sz - 1 && from[i + lay] === grow)) to[i] = grow;
+    }
+    return to;
+  };
+  let near = mine;
+  for (let k = 0; k < PADDING; k++) near = step(near, 1);
+  for (let k = 0; k < PADDING; k++) near = step(near, 0);
+  for (let i = 0; i < n; i++) if (near[i] && data[i] && !A.data[i]) A.data[i] = padding;
+  if (part === 'torso') openCuirass(R, A, mine, padding, oy);
+  if (part === 'arm' || part === 'leg') joinPlates(R, A, padding);
+  if (part === 'head') hangJaw(A, padding);
+  if (part === 'leg') openTop(A);
+  return A;
+}
+
+/** The padding of a cuirass is whole where plates stand round it; then the holes for the neck and the arms are cut. */
+function openCuirass({ sx, sy, sz, data }, A, mine, padding, oy) {
+  const lay = sx * sy;
+  const y0 = oy * 2;
+  const reach = (i, d, k) => { for (let t = 1; t <= k; t++) if (mine[i + d * t]) return 1; return 0; };
+  const cx = sx / 2;
+  const cz = sz / 2;
+  for (let z = 0; z < sz; z++) for (let y = 0; y < sy; y++) {
+    // How wide the piece is here: an arm goes in at its edge.
+    let half = 0;
+    for (let x = 0; x < sx; x++) if (mine[x + sx * y + lay * z]) half = Math.max(half, Math.abs(x + 0.5 - cx));
+    for (let x = 0; x < sx; x++) {
+      const i = x + sx * y + lay * z;
+      const dx = x + 0.5 - cx;
+      const dz = z + 0.5 - cz;
+      const h = y + 0.5 - y0;
+      const neck = h > NECK.y0 && Math.hypot(dx / NECK.rx, dz / NECK.rz) < 1;
+      const arm = Math.abs(dx) > half - ARMHOLE.deep && Math.hypot((h - ARMHOLE.y) / ARMHOLE.ry, dz / ARMHOLE.rz) < 1;
+      if (neck || arm) A.data[i] = 0;
+      else if (data[i] && !A.data[i] && reach(i, -1, x) + reach(i, 1, sx - 1 - x) + reach(i, -lay, z) + reach(i, lay, sz - 1 - z) > 2) A.data[i] = padding;
+    }
+  }
+}
+
+/** The separate pieces of a model, the largest first: its voxels and the rows it spans. */
+export function pieces({ sx, sy, sz, data }) {
+  const lay = sx * sy;
+  const seen = new Uint8Array(data.length);
+  const out = [];
+  for (let from = 0; from < data.length; from++) {
+    if (!data[from] || seen[from]) continue;
+    const piece = { cells: [], lo: sy, hi: 0 };
+    const stack = [from];
+    seen[from] = 1;
+    while (stack.length) {
+      const i = stack.pop();
+      const x = i % sx;
+      const y = Math.floor(i / sx) % sy;
+      const z = Math.floor(i / lay);
+      piece.cells.push(i);
+      piece.lo = Math.min(piece.lo, y);
+      piece.hi = Math.max(piece.hi, y);
+      for (let c = Math.max(0, z - 1); c <= Math.min(sz - 1, z + 1); c++) for (let b = Math.max(0, y - 1); b <= Math.min(sy - 1, y + 1); b++) for (let a = Math.max(0, x - 1); a <= Math.min(sx - 1, x + 1); a++) {
+        const j = a + sx * b + lay * c;
+        if (data[j] && !seen[j]) { seen[j] = 1; stack.push(j); }
+      }
+    }
+    out.push(piece);
+  }
+  return out.sort((a, b) => b.cells.length - a.cells.length);
+}
+
+/** Plates that only the limb held together, a shoulder over a bracer or a cuff over a boot: a dark sleeve joins them. */
+function joinPlates({ sx, sy, sz, data }, A, padding) {
+  const [main, ...rest] = pieces(A);
+  for (const p of rest) {
+    if (p.cells.length < 40) continue;
+    const ends = [Math.min(main.hi, p.hi), Math.max(main.lo, p.lo)].sort((a, b) => a - b);
+    for (let z = 0; z < sz; z++) for (let y = Math.max(0, ends[0] - 1); y <= Math.min(sy - 1, ends[1] + 1); y++) for (let x = 0; x < sx; x++) {
+      const i = x + sx * y + sx * sy * z;
+      if (data[i] && !A.data[i]) A.data[i] = padding;
+    }
+  }
+}
+
+/** A piece of a helm that only the chin or the hair held, a lower jaw say, hangs from the rest by a strap on each side. */
+function hangJaw(A, padding) {
+  const { sx, sy, data } = A;
+  const lay = sx * sy;
+  const at = (i) => [i % sx, Math.floor(i / sx) % sy, Math.floor(i / lay)];
+  const [main, ...rest] = pieces(A);
+  for (const p of rest) {
+    if (p.cells.length < 40) continue;
+    for (const side of [0, 1]) {
+      const mine = (i) => (i % sx >= sx / 2 ? 1 : 0) === side;
+      const to = main.cells.filter(mine).map(at);
+      let best = Infinity;
+      let a = null;
+      let b = null;
+      for (const i of p.cells.filter(mine)) {
+        const q = at(i);
+        for (const t of to) {
+          const d = (t[0] - q[0]) ** 2 + (t[1] - q[1]) ** 2 + (t[2] - q[2]) ** 2;
+          if (d < best) { best = d; a = q; b = t; }
+        }
+      }
+      if (!a) continue;
+      const steps = Math.ceil(Math.sqrt(best)) * 2;
+      for (let k = 0; k <= steps; k++) {
+        const [x, y, z] = a.map((v, c) => Math.round(v + ((b[c] - v) * k) / steps));
+        for (let c = 0; c < 2; c++) for (let d = 0; d < 2; d++) if (!A.get(x, y + c, z - d)) A.set(x, y + c, z - d, padding);
+      }
+    }
+  }
+}
+
+/** Take the round end off the top of a boot or a legging, and what filled it, down to its floor. */
+function openTop(A) {
+  const { sx, sy, sz, data } = A;
+  const lay = sx * sy;
+  const area = new Int32Array(sy);
+  for (let i = 0; i < data.length; i++) if (data[i]) area[Math.floor(i / sx) % sy]++;
+  let top = sy - 1;
+  while (top > 0 && !area[top]) top--;
+  let floor = 0;
+  while (floor < top && !area[floor]) floor++;
+  while (top > floor + 8 && area[top] < 0.8 * Math.max(...area.subarray(top - 6, top))) top--;
+  // The well narrows as it goes down: a place is cut only where the row above was, and WALL in from the outside.
+  let well = null;
+  for (let y = sy - 1; y >= floor; y--) {
+    if (y > top) { for (let z = 0; z < sz; z++) data.fill(0, sx * y + lay * z, sx * y + lay * z + sx); continue; }
+    if (y < floor + WALL) break;
+    const row = new Uint8Array(sx * sz);
+    for (let z = 0; z < sz; z++) for (let x = 0; x < sx; x++) {
+      if (well && !well[x + sx * z]) continue;
+      let deep = 1;
+      for (let dz = -WALL; dz <= WALL && deep; dz++) for (let dx = -WALL; dx <= WALL && deep; dx++) {
+        if (dx * dx + dz * dz > WALL * WALL + 1) continue;
+        if (x + dx < 0 || z + dz < 0 || x + dx >= sx || z + dz >= sz || !data[x + dx + sx * y + lay * (z + dz)]) deep = 0;
+      }
+      row[x + sx * z] = deep;
+    }
+    for (let z = 0; z < sz; z++) for (let x = 0; x < sx; x++) if (row[x + sx * z]) data[x + sx * y + lay * z] = 0;
+    well = row;
+  }
+}
+
 /**
  * Tie loose work to the piece: a wing, a fin or a stud painted a voxel or two clear of the armour hangs in the air on a
  * close look. The shortest way from it to the armour is filled in its own colour, a little darker, as its fixing.
