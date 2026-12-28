@@ -1,9 +1,10 @@
-import { Matrix4, Quaternion, Vector3 } from 'three';
+import { DynamicDrawUsage, InstancedMesh, Matrix4, Quaternion, Sphere, Vector3 } from 'three';
 import { clamp, smooth } from './beastMoves.js';
 
 /**
- * How the big spiders of the Loomdeep go on their legs: a foot that is put down stays where it is, in the world, until it is lifted, and half of
- * them stand while the other half go. Each leg is three bones, up and over and down to its foot (src/entities/oletha.js, src/entities/ysmera.js).
+ * How what has eight legs goes on them: a foot that is put down stays where it is, in the world, until it is lifted, and half of them stand while
+ * the other half go. Each leg is three bones, up and over and down to its foot (src/entities/oletha.js, src/entities/ysmera.js,
+ * src/entities/grand/mobs/cogmite.js).
  */
 const { sin, cos, max, min, abs, hypot, acos, atan2, PI } = Math;
 const _t = new Vector3();
@@ -117,3 +118,19 @@ export function legTo(a, foot, bones, unit, s, draws, { arch = 3.4, most = 2.2, 
   bone(1, kr, ky, w);
   bone(2, jr, jy, atan2(-jy, d - jr));
 }
+
+/** Where a piece goes that is not to be seen. */
+export const nothing = new Matrix4().makeScale(1e-4, 1e-4, 1e-4);
+/** `o`, that is drawn many times over, hung on `root` with none of it shown yet; `shades` if it throws a shadow. */
+export function sown(root, o, shades) {
+  o.instanceMatrix.setUsage(DynamicDrawUsage);
+  o.frustumCulled = false;
+  o.boundingSphere = new Sphere(new Vector3(0, 1.4, 0), 4);
+  o.userData.sharedGeo = true;
+  o.castShadow = shades;
+  for (let i = 0; i < o.count; i++) o.setMatrixAt(i, nothing);
+  root.add(o);
+  return o;
+}
+/** `n` of one piece, drawn at once: what of it is painted, and what of it is alight. */
+export const many = (root, form, piece, mat, fire, n) => ['solid', 'glow'].filter((k) => form.geos[piece][k]).map((k) => sown(root, new InstancedMesh(form.geos[piece][k], k === 'glow' ? fire : mat, n), k === 'solid'));

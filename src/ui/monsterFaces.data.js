@@ -18,7 +18,7 @@ export const FACES = {
   "cinderthrall": "6cd26c65",
   "clockhound": "dc86ee38",
   "clockworklion": "dc85c287",
-  "cogmite": "76431ee3",
+  "cogmite": "8409c8fc",
   "corsair": "1d92fde7",
   "countess": "0def158b",
   "courtthrall": "9d511e24",

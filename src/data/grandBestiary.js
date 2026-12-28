@@ -11,8 +11,8 @@ const CASTLE = 'Castle Sangrave, under the Sable Gatehouse in the eastern woods 
 const PAGES = [
   // ------------------------------------------------------------------------------------------ the Starfall Orrery
   ['cogmite', 'Busy', 'Melee', `The galleries and works of ${ORRERY}`,
-    'A brass clockwork beetle as big as a hound: a domed shell with the wheels showing through it, eight thin jointed legs, and a pair of cutters in front for trimming teeth off gears. Cogmites run in low, gather themselves and snap.',
-    'The dwarves made forty of them to keep the wheels clean and taught them to make more out of scrap. Nobody told them how many more.'],
+    'A brass clockwork beetle as big as a hound, enamelled in midnight blue with the stars let into it. A steel wheel stands up out of the seam of its back, more wheels go round behind a window in either side, and it has a watch face on its belly. It rears before it snips, winds down flat before it springs, and when it goes right over in the air it is the wheel that comes down first.',
+    'The dwarves made forty of them to keep the wheels clean and taught them to make more out of scrap. Nobody told them how many more. Each can reach its own crown with a hind foot, and winds itself. Turn a dead one on its back and it will have stopped at twelve.'],
   ['clockhound', 'Loyal', 'Melee', `The galleries and Houses of ${ORRERY}`,
     'A hound of brass and blue enamel with a long narrow head, a lamp for each eye and a key going round between its shoulders. Its ribs are open and you can see it breathing, although it has no need to. It crouches, winds back and springs.',
     'Every Keeper had one. The key has to be turned once a week by somebody it knows, and it has not known anybody for nine hundred years. It turns its own now.'],

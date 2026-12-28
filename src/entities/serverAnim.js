@@ -27,8 +27,8 @@ const P = ['windP', 'strikeP'];
 const POUNCE = ['pouncewind', 'pounce', 0.26];
 const BITE = ['bitewind', 'bite', 0.1];
 /** How the lesser creatures of the Starfall Orrery and Castle Sangrave go about it (src/data/grandBosses.js GRAND_MOBS). */
-const HOW = { side: [S, L, O], overhead: [O, S], four: [POUNCE, BITE], many: [BITE, POUNCE] };
-const GRAND = Object.fromEntries(Object.entries(GRAND_MOBS).filter(([, g]) => !g.thrower).map(([type, g]) => [type, HOW[g.stroke] || HOW[g.rig]]));
+const HOW = { side: [S, L, O], overhead: [O, S], four: [POUNCE, BITE], many: [BITE, POUNCE], cogmite: [BITE, POUNCE, ['leapwind', 'leap', 0.24]] };
+const GRAND = Object.fromEntries(Object.entries(GRAND_MOBS).filter(([, g]) => !g.thrower).map(([type, g]) => [type, HOW[type] || HOW[g.stroke] || HOW[g.rig]]));
 /** One that keeps the blow's own time through every stroke of it (src/entities/fighterMoves.js). */
 const TIMED = ['windup', 'bite', 0];
 /** The same for one who throws. */

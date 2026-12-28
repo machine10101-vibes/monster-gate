@@ -84,6 +84,17 @@ and after pictures sent to the owner. They go live once all ten are done.
 - She was the last who went by `crawlerModel.js` and `crawlerAI.js`: both are gone, and the part of `greatBossAI.js` that chose between them and a body of one's own.
 - Tests: new `ysmera-model` (15); she is in `monster-same-view` and in the budgets, beasts and no-dice list of `den-monsters`. Not in `monster-steps`: her feet have two tests of their own.
 
+## 118. Cogmite (`src/entities/grand/cogmiteForm.js`, `grand/mobs/cogmite.js`)
+
+- Body: 39,074 triangles as built in 26 meshes (budget 44,000), in place of its part of `miteForm.js`. A beetle in cases of midnight blue enamel with the stars let into them, edged in gold; a steel wheel with eighteen teeth that stands up out of the seam of its back; steel wheels with ruby hubs going round behind a round window in either side; a ribbed crown at its tail to wind it by; brass lids over its lamps, a watchmaker's glass, feelers, two toothed cutters; and a watch face on its belly.
+- Movement: it scuttles low on eight feet, four while four stand, and one that is put down stays where it is until it is lifted. Standing still it ticks: the wheel goes round by a tooth, twice a second, and it is felt all through it. The wheels run as fast as it does.
+- Blows: up on its hind legs for the bite, till its face is seen, and two snips; wound down flat on the floor for the pounce, and off with its cases open; and a third that it did not have, the leap, right over in the air, and the wheel comes down first. World 1's dice give the leap as they give the other two; damage, timing and reach are as they were.
+- Alone: it winds its own crown with a hind foot; trims the teeth of a small wheel with its glass down; feels along the floor; or opens its cases and airs its works.
+- Death: thrown on its back on the wheel, and that drives it round, with its feet still walking, slower and slower; its hands stop at twelve, it strikes, and its lamps go out.
+- `grand/critter.js`, the brain of the four small ones, can now have a third blow and a death of its own for a monster that has them. What draws many pieces at once has moved from `ysmera.js` to `manyLegs.js`.
+- New codex text: World 1 has to be deployed with the ten. New face for the Group Finder.
+- Tests: new `cogmite-model` (11); it is in `monster-same-view` and in the budgets, beasts and no-dice list of `den-monsters`; `grand-bosses` had it already. Not in `monster-steps`: its feet have a test of their own.
+
 ## Failures and retries
 
 - 2026-12-28 10:57 to 11:00, 111, iteration 1, first pictures: the dipper stood between his face and whoever looked at him, and in the blows it drooped. Root cause: arms set by eye. Retry: every pose of the arm solved for where the dipper has to be. Outcome: off his face, and up.
@@ -119,6 +130,11 @@ and after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-28 14:27 to 14:29, 117, iteration 2, films: her hind legs went straight up over the loom and down on it like a pair of cranes. Root cause: a leg was always bent upward, however near the place it reaches for. Retry: which way it bends can be given, and there it is outward. Outcome: they lie round the loom. Mother Oletha's own tests still pass, 13 of 13.
 - 2026-12-28 14:30 to 14:32, 117, iteration 3, measured against the floor: 1.67 m in it at the Fang Strike (a forearm; her fangs 1.53 m), 0.97 at the Web Cannon, 0.86 at the Thread Snare, 0.84 at the Broodburst, 0.70 at the end. Root cause: poses set by eye for a body that carries more under it than the old one did; elbows that always bend down. Retry: shallower crouches, higher on her legs before she tucks her belly under, elbows out to the side and hands kept off the floor when her chin is near it. Outcome: nothing under it but the ends of her fangs, 0.34 m, as she bites, and her brood as it goes back in.
 - 2026-12-28 14:33, 117, iteration 3, her own tests: 14 of 15, no eye ever counted as out. Root cause: the test's own limit, in the wrong unit. Outcome: 15 of 15.
+- 2026-12-28 14:47 to 14:48, 118, iteration 1, first pictures: its shell was a muddle of tan. Root cause: brass wheels behind brass rims, and a gold too pale for the game's light. Retry: deeper gold, steel wheels in a dark works, rims on the round windows only. Outcome: it reads beside an orc.
+- 2026-12-28 14:49 to 14:50, 118, iteration 2, measured against the floor: feelers 0.26 m in it in the leap and the wheel 0.2 m short of it; at the end it lay on the tips of its cases with the wheel in the air. Root cause: a few balls for a body stood for what it might touch, and cases that stand open are longer than the wheel. Retry: the corners of every piece are asked; cases nearly shut as it comes down. Outcome: it goes by the wheel in both.
+- 2026-12-28 14:50 to 14:51, 118, iteration 3, films of its habits: its knees hid what it was at work on, and its winding was on the far side of the camera. Root cause: a leg is bent upward unless it is told not to; the second was the camera's. Retry: knees out to the side as it trims, films from behind. Outcome: all four seen.
+- 2026-12-28 14:52 to 14:54, 118, iteration 4, its own tests: 3 of 11, then 7, 8, 10 and 11. Its cutters did not shut at the first snip, and feeling along the floor they were 0.07 m in it. Root cause: joints too slow for a snip that lasts a tenth of a second; a crouch set by eye. The rest were the tests' own: states by names World 1 does not use, a floor that is 0.1 m up for whoever dies, limits. Retry: faster cutters, a shallower crouch. Outcome: 11 of 11.
+- 2026-12-28 14:57 to 15:02, 118, in the Orrery: `Node.js v22.24.0` and no picture, then its end seen from behind a clock. Root cause: the hall is called `starfallOrrery` in the world; the camera asked only for open floor, not for what stands beside it. Retry: the right name, and a camera that looks along its line first. Outcome: seen to its end.
 
 ## Checks
 
@@ -129,6 +145,7 @@ and after pictures sent to the owner. They go live once all ten are done.
 - 115, 2026-12-28 13:42 to 13:50: groups 764/764, 73/73, 148/148, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Loomdeep, waiting, in a fight and to the end of his death, with no console errors but the two refused outside requests.
 - 116, 2026-12-28 14:12 to 14:20: groups 777/777, 74/74, 149/149, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Loomdeep, waiting, in a fight and to the end of her death, with no console errors but the two refused outside requests.
 - 117, 2026-12-28 14:39 to 14:47: groups 792/792, 74/74, 150/150, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Loomdeep, waiting, in a fight and to the end of her death, with no console errors but the two refused outside requests.
+- 118, 2026-12-28 15:03 to 15:10: groups 803/803, 74/74, 151/151, 692/692; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Orrery, waiting, in a fight and to the end of its death, with no console errors but the two refused outside requests.
 
 ## Release
 

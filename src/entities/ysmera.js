@@ -1,10 +1,10 @@
-import { BoxGeometry, DynamicDrawUsage, Euler, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Sphere, Vector3 } from 'three';
+import { BoxGeometry, Euler, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3 } from 'three';
 import { GREAT_BOSSES } from '../data/greatBosses.js';
 import { GREAT_KITS } from '../data/greatKits.js';
 import { clamp, ease, glance, lerp, poseAt, ramp, smooth, soon, spring } from './beastMoves.js';
 import { placeOf } from './fighterMoves.js';
 import { hangForm } from './formRig.js';
-import { aFoot, groundAt, legTo, strides } from './manyLegs.js';
+import { aFoot, groundAt, legTo, many, nothing, sown, strides } from './manyLegs.js';
 import { monsterDice, monsterEvents } from './monsterDice.js';
 import { EYES, faceZ, SNARE, WEB, YS, YS_U, ysmeraForm } from './ysmeraForm.js';
 
@@ -41,7 +41,6 @@ const _e = new Euler();
 const [_v, _w, _t, _s, _d, _a, _b, _c, _p] = Array.from({ length: 9 }, () => new Vector3());
 const ONE = new Vector3(1, 1, 1);
 const UPRIGHT = new Vector3(0, 1, 0);
-const nothing = new Matrix4().makeScale(1e-4, 1e-4, 1e-4);
 const at = (o, x, y, z) => o.set(x * U, y * U, z * U);
 /** Where a place (x, y, z) on one of her pieces is, from the middle of her. */
 const on = (m, o, v, x, y, z) => at(v, x, y, z).applyMatrix4(placeOf(o, m.model.root, _n));
@@ -67,18 +66,6 @@ const SCYTHE = [YS.femur, YS.tibia, YS.blade];
 const PALM = [YS.palm.upper, YS.palm.fore, YS.palm.hand];
 const { y: UP, half: WIDE, front: FRONT, row: ROW, back: BACK } = YS.cloth;
 
-function sown(root, o, shades) {
-  o.instanceMatrix.setUsage(DynamicDrawUsage);
-  o.frustumCulled = false;
-  o.boundingSphere = new Sphere(new Vector3(0, 1.4, 0), 4);
-  o.userData.sharedGeo = true;
-  o.castShadow = shades;
-  for (let i = 0; i < o.count; i++) o.setMatrixAt(i, nothing);
-  root.add(o);
-  return o;
-}
-/** Many of one piece, drawn at once: what of it is painted, and what of it is alight. */
-const many = (root, form, piece, mat, fire, n) => ['solid', 'glow'].filter((k) => form.geos[piece][k]).map((k) => sown(root, new InstancedMesh(form.geos[piece][k], k === 'glow' ? fire : mat, n), k === 'solid'));
 const threadShape = (() => { let g = null; return () => { if (!g) { g = new BoxGeometry(1, 1, 1); g.translate(0, 0.5, 0); } return g; }; })();
 const alight = () => new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
 
