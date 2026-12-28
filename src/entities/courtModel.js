@@ -1,12 +1,12 @@
 import { tongue } from './cinderModel.js';
 import { clawHand, band, both, cape, carveForm, charm, cloth, ell, face, faceShapes, fire, haft, haftPaint, hang, hangTail, hangWings, hash3, holds, hoop, horn, lames, lamp, lampAt, links, lit, man, path, shoulders, skull, skullPaint, slab, spaulder, steel, stitch, sword, throws, toneAt, vnoise, BONE, HAIR, HIDE, IRON, WOOD, sleeve } from './manKit.js';
-import { hangSkirt, leather, pawForm, ragged, shag, shinForm } from './giantBody.js';
+import { hangSkirt, leather, pawForm, ragged, shag } from './giantBody.js';
 import { plates } from './giantForm.js';
 import { rigOf } from './giantRig.js';
 
 /**
  * The court of Castle Hollowmere, on the swordsman's skeleton: the Duke who sold the morning, the nine who serve him,
- * and the thralls, chaplains and husks who guard his halls. What they are wearing when they fall is what they leave
+ * (those who guard his halls have files of their own). What they are wearing when they fall is what they leave
  * (src/data/greatGear.js), so each has a cut and a colour of its own. Lengths are in the skeleton's units; +z is the
  * way they face; every ramp runs dark to light.
  */
@@ -36,7 +36,6 @@ const BUILD = {
   patchwork: { W: 16.6, D: 10.4, belly: 0.65, arm: 7, leg: 7.2, shoulderX: 22.2, legX: 8.2, neck: 6.6, K: 1.5 },
   evaine: { W: 8, D: 5.4, belly: 0, arm: 2.7, leg: 3.8, shoulderX: 11, legX: 4.6, neck: 2.3, K: 1.6 },
   sunlessduke: { W: 13.4, D: 8.2, belly: 0, arm: 5.3, leg: 5.7, shoulderX: 18.6, legX: 6.8, neck: 4, K: 1.6 },
-  husk: { W: 9.8, D: 6.2, belly: 0, arm: 3.6, leg: 4.1, shoulderX: 14.4, legX: 5.6, neck: 2.8, K: 1.2 },
 };
 /** Where each one's mouth, or the light of its eyes, is: metres ahead and up, before its scale. */
 export const COURT_FACES = {
@@ -785,55 +784,6 @@ function sunlessduke(parts, piece) {
   throws(parts, piece, 'moon', () => carveForm({ K: 1.3, box: [-13, 13, -13, 15, -13, 13], blend: 1.2, core: GORE[3], shapes: [ell('moon', [0, 0, 0], 9.6), ...Array.from({ length: 6 }, (_, i) => tongue(Math.sin(i * 1.05) * 7, 3, Math.cos(i * 1.05) * 7, 10, 2.4, Math.sin(i) * 2, Math.cos(i) * 2, i + 30))], paint: (q) => (q.tag === 'flame' ? fire(GORE, q) : q.d > 0 ? 0 : vnoise(q.x * 0.3, q.y * 0.3, q.z * 0.3, 612) > 0.6 ? lamp(GORE[1]) : lampAt(GORE.slice(2), 0.3 + q.ny * 0.3)) }));
 }
 
-/* ------------------------------------------------------------ those who stand guard ------------------------------------------------------------ */
-
-/** What Mortimer Vane digs up: long in the arm, and it never had time to close its mouth. */
-function gravehusk(parts, piece) {
-  const HUSK = [0x201c18, 0x38322a, 0x544c3e, 0x726854, 0x92866e, 0xb0a48a];
-  man(parts, piece, BUILD.husk, {
-    skin: HUSK, nail: BONE, shin: shinForm, hands: [clawHand(3.6, -1, 1.5), clawHand(3.6, 1, 1.5)], fingers: 0.4,
-    head: (K) => carveForm({
-      K, box: [-8, 8, -7, 18, -10, 11], blend: 0.9, core: HUSK[0], shapes: [ell('skull', [0, 9, -1], [5, 5.8, 6]), ell('face', [0, 5.4, 2.4], [3.6, 3.6, 3.6]), path('brow', [[-4, 9.8, 3], [0, 8.8, 5.4], [4, 9.8, 3]], 0.9, 0.9), path('jaw', [[-3.6, 3, 0], [-3, -3.6, 3], [0, -4.6, 5.4], [3, -3.6, 3], [3.6, 3, 0]], 1.1, 1.1), ...both((k) => ell('cheek', [k * 3, 5.6, 3.4], [1.2, 1, 1.4])), ...[-3, -1, 1, 3].map((x) => path('hair', [[x, 13, -3], [x * 1.6, 7, -6.4], [x * 1.5, -3 + Math.abs(x), -5]], 0.8, 0.4, { hard: true }))],
-      paint: (q) => {
-        const { x, y, z, d, tag } = q;
-        if (d > 0) return 0;
-        if (tag === 'hair') return HAIR[3];
-        const ax = Math.abs(x);
-        if (z > 2.6) {
-          const e = Math.hypot(ax - 2.1, y - 7.4);
-          if (e < 0.5) return lamp(SOUL[4]);
-          if (e < 0.9) return lamp(SOUL[2]);
-          if (e < 1.7) return HAIR[0];
-          if (ax < 0.7 && y > 4.6 && y < 6) return HAIR[0];
-          if (y > 2 && y < 3.6 && ax < 3 && tag !== 'jaw') return Math.floor((x + 30.4) / 0.85) % 2 ? BONE[4] : HAIR[0];
-        }
-        if (tag === 'jaw' && q.ny > 0.4 && z > 2) return Math.floor((x + 30.4) / 0.85) % 2 ? BONE[4] : HAIR[0];
-        return lit(HUSK, q, tag === 'brow' ? 0.1 : 0);
-      },
-    }),
-    extra: (part) => (part === 'torso' ? [0, 1, 2, 3, 4].map((i) => horn('spur', [0, 4 + i * 4.2, -5.6], [0, 0.2, -1], 2.6, 1.1)) : []),
-    worn: (part, k, q) => {
-      const { x, y, z, d, tag } = q;
-      if (tag === 'spur' || tag === 'claw') return 0;
-      if (part === 'torso') {
-        const ax = Math.abs(x);
-        if (y > 6 && y < 20 && tag !== 'trap') { const u = (((y + ax * 0.42) % 2.7) + 2.7) % 2.7; if (u < 1.3) return d > 0.6 * Math.sin((u / 1.3) * Math.PI) ? -1 : toneAt(HUSK, 0.62 + q.ny * 0.2); return d > -0.5 ? -1 : ax < 4 && q.nz > 0 ? SOUL[0] : HUSK[0]; }
-        // Half a shroud, still pinned.
-        if (y < 6.4 + Math.sin(Math.atan2(x, z) * 6) * 1.4) return d > 0.8 ? -1 : cloth(LINEN, q, -0.2, 6);
-        return 0;
-      }
-      if (part === 'upperArm' && k < 0) return y > -7 + Math.sin(Math.atan2(x, z) * 5) * 1.6 ? (d > 0.7 ? -1 : cloth(LINEN, q, -0.2, 5)) : 0;
-      if (part === 'foreArm' && limb(q)) return Math.abs(((y * 1 + x * 0.4 + 40) % 2.6) - 1.3) < 0.8 && y < -3 && y > -10 && k > 0 ? (d > 0.4 ? -1 : toneAt(LINEN, 0.4 + q.nz * 0.2)) : 0;
-      if (part === 'shin' && y < -17) return d > 0 ? -1 : lit(EARTH, q);
-      return 0;
-    },
-  });
-  hangSkirt(parts, piece, 'shroud', { K: 1.1, len: 27, flare: 2.4, open: 0.5, layers: [{ out: 0.3, thick: 1, hem: ragged(27, 13, 15, 641), folds: 8, deep: 0.7, paint: (p) => (p.h > 17 ? toneAt(EARTH, 0.5 + p.fold * 0.2) : toneAt(LINEN, 0.34 + p.fold * 0.24 - p.t * 0.14)) }] });
-  parts.sword.visible = false;
-  // It fights with its nails: the ribbon behind a stroke comes off them (src/entities/strikeFx.js).
-  parts.strikers = [parts.elbowR, parts.elbowL].map((node) => ({ node, kind: 'claw' }));
-}
-
-const COURT_BUILD = { gravewright, grimmaul, hask, sercorvin, countess, vorgrath, doctorthorne, patchwork, evaine, sunlessduke, gravehusk };
+const COURT_BUILD = { gravewright, grimmaul, hask, sercorvin, countess, vorgrath, doctorthorne, patchwork, evaine, sunlessduke };
 /** Each builds a model: `COURT_RIGS[type]()`. */
 export const COURT_RIGS = Object.fromEntries(Object.entries(COURT_BUILD).map(([k, fn], i) => [k, rigOf(`hw${i}`, fn)]));

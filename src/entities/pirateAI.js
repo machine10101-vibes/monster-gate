@@ -44,6 +44,7 @@ import { BROOD, COURT, COURT_BOLT, GREAT_CASTERS, GREAT_MOBS } from '../data/gre
 import { BROOD_RIGS } from './broodModel.js';
 import { COURT_RIGS } from './courtModel.js';
 import { buildBloodAcolyte } from './bloodAcolyte.js';
+import { buildGraveHusk } from './graveHusk.js';
 import { buildCourtThrall } from './courtThrall.js';
 import { monsterDice, monsterEvents } from './monsterDice.js';
 import { blowTime, strokeOf, worldBlow } from './blow.js';
@@ -94,7 +95,7 @@ const GREAT_GUARDS = Object.keys(GREAT_MOBS).filter((t) => GREAT_MOBS[t].kind !=
 /** The poses here keep the blow's own time (src/entities/strokes.js): Monster.animate need not show them ahead of it. */
 export const LEAD = 0;
 /** The guards of the two great instances who have a body and a way of moving of their own. */
-const REMADE = { courtthrall: buildCourtThrall, bloodacolyte: buildBloodAcolyte };
+const REMADE = { courtthrall: buildCourtThrall, bloodacolyte: buildBloodAcolyte, gravehusk: buildGraveHusk };
 export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'hellbrute', 'hellcaller', 'chainwarden', 'tombjackal', 'embalmer', 'sunvizier', 'brasssentinel', 'starreader', 'springwinder', 'palefootman', 'redhandmaid', 'castlehalberd', ...GREAT_GUARDS]);
 /** Those who stand off and shoot down a marked line: the gunner's pistol, the hexer's bolt of shadow, the arbalest's crossbow, a giant's boulder, a cinderkin's fire, a demon's burning skull, the tomb's scarabs and its noon, a star, a drop of blood. */
 const SHOOTERS = new Set(['gunner', 'darkelfhexer', 'darkdwarfbolt', 'cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', 'starreader', 'redhandmaid', ...GREAT_CASTERS]);

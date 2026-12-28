@@ -34,6 +34,16 @@ after pictures sent to the owner. They go live once all ten are done.
 - Damage, timing, reach and the marked line are as they were. New codex text. New face for the Group Finder.
 - Tests: new `blood-acolyte-model` (8); he is in `monster-steps`, `monster-same-view`, the budgets and the no-dice list of `den-monsters`.
 
+## 94. The Gravehusk (`src/entities/graveHuskForm.js`, `graveHusk.js`)
+
+- Body: about 35,800 triangles in 30 meshes (budget 40,000), in place of its part of `courtModel.js`, which is gone. Someone buried too soon: a gaunt body in a torn linen shirt, its ribs and a teal light showing through the rents, its jaw bound up with a strip of linen, a coin still on one eye and the other lit, fingers worn to the bone. On its back it carries its own coffin lid, with a red plague cross, moss, roots and a brass plate; from the lid an iron arm holds the burial bell over its shoulder, and the string of it is still tied to its wrist.
+- Movement: it walks slack on two legs and comes at you on its hands and feet, each hand planted and standing still on the floor as it goes over it. The bell always hangs straight and swings; the string hangs between it and the wrist; the lid rattles on its rope.
+- Blows: it rakes with the right hand from the shoulder across, and digs with both from over its head, and drags them back with the earth in them.
+- Alone: it pulls the bell three times and listens for an answer; it digs seven scoops and looks into the hole; it takes the coin off its eye, offers it to one side and the other, and puts it back; it pushes its jaw shut, and it falls open again.
+- Death: the bell rings by itself. It hears it, lies back on its own lid, folds its hands on its breast, its jaw shuts, and the light goes out of it and up.
+- Damage, timing and reach are as they were. New codex text. New face for the Group Finder.
+- Tests: new `grave-husk-model` (6); it is in `monster-steps`, `monster-same-view`, the budgets and the no-dice list of `den-monsters`.
+
 ## Failures and retries
 
 - 2026-12-27 22:53, 91, iteration 1, her own tests: 7 of 11. "a paw out before her face: -0.05, 5.09 and 5.62": her paws lay too close in. "8.647 m up": the raised paw too low. "shut": the test forgot that she winds up faster when hurt. "c.marks is not iterable": the test built the special by hand. Retry: paws further out, the paw higher, the test counts her rage and uses a simulated screen. Outcome: 10 of 11; the last looked at her wings a moment too late; 11 of 11 at 22:54.
@@ -55,12 +65,19 @@ after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-28 00:20 to 00:21, 93, iteration 3, his end on film: the chain was drawn out like a rod to the cup on the floor, and drops hung at his face after the second throw. Retry: the chain parts and half of it goes with the cup; each drop sets out only if it will be over in time. Outcome: both gone.
 - 2026-12-28 00:24 to 00:25, 93, iteration 4, his own tests: 5 of 8. "Cannot read properties of undefined (reading 'plateY')": the test looked in the wrong table. "wander: it is 1.15 as long as it is": the chain's low point was put straight under its middle, though its ends are not level. "-0.58 m under the floor": counted parts that are not to be seen, but the robe did go 0.15 to 0.19 m in. Retry: `GREAT_MOBS`; the low point square to the line between the ends; only what is seen is counted, and the empty robe is crumpled more (raising it instead left it floating). Outcome: 8 of 8, nothing over 0.05 m.
 - 2026-12-28 00:26 to 00:37, 93, iteration 5, the wide checks: "bloodacolyte stands -0.027 from the ground". Root cause: his spare drops of blood, which are not to be seen until one runs, were kept at the floor. Retry: they are kept a metre up; his face for the Group Finder taken again, as its print covers them. Outcome: `den-monsters`, his own tests and the faces pass.
+- 2026-12-28 00:39 to 00:41, 94, iteration 1, first pictures: the string thick and white, then so thin that it was not carved at all; the bell before its face; the shirt so white and whole that the ribs did not show. Retry: the bell to its left side, duller linen torn open at the breast and the side, a string between the two. Outcome: it reads as what it is.
+- 2026-12-28 00:41 to 00:42, 94, iteration 2, on film: it ran upright. Root cause: at the speed it really goes (4.1 m/s) the run is only 0.56 mixed in. Retry: a run pose with more in it, and its hands down from there on. Outcome: on all fours.
+- 2026-12-28 00:43 to 00:45, 94, iteration 3: its folded hands stood up off its breast, and neither the coin nor the push at its jaw reached its face. Root cause: only the wrist was placed, not the fingers. Retry: a way to put the fingertips at a place, with the way they point and the way the palm faces. Outcome: all of them touch.
+- 2026-12-28 00:45 to 00:47, 94, iteration 4, its own tests: 4 of 6. "L: it slides at 4.9 m/s": the hand was still going forward as it came down; "it rings 14 times in 5": each swing of the bell rang twice. Retry: the hand comes down already going back with the floor; a ring lasts longer. Outcome: 6 of 6.
+- 2026-12-28 00:47 to 00:48, 94, iteration 5: "gravehusk: its blows leave a ribbon in the air". Root cause: the ribbon was hung on empty groups at the fingertips, and one is only made from a part that is carved. Retry: the hands themselves. Outcome: 30 of 30.
+- 2026-12-28 00:52 to 00:54, 94, iteration 6, the wide checks: "gravehusk: on a slope its feet are on the ground, and nothing goes through the floor", "chase: -0.229 m". Root cause: in the first stride of a run its whole body gives a little as its feet reach out, and its hands were placed from the body and not from the floor. Retry: they are placed from the floor. Outcome: nothing under the floor, standing, walking, running or striking; its tests, the steps, the great bosses, the same view and the faces pass.
 
 ## Checks
 
 - 91, 2026-12-27, from 23:28 to 23:37: groups 440/440, 61/61, 122/123 (the paw above; put right, then 128/128), 687/687; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Tomb of Riddles (before her wings were folded anew), with no console errors but the two refused outside requests.
 - 92, 2026-12-27 23:59 to 2026-12-28 00:05: groups 487/487, 62/62, 124/124, 687/687; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in Castle Hollowmere, in the Blackrose Maze and the Great Hall, with no console errors but the two refused outside requests.
 - 93, 2026-12-28 00:26 to 00:38: groups 498/498, 62/62, 124/125 (the drops above; put right), 689/689; then `den-monsters`, `monster-same-view`, his own tests and the faces 125/125; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in Castle Hollowmere's Great Hall, standing and throwing, with no console errors but the two refused outside requests.
+- 94, 2026-12-28 00:49 to 00:59: groups 506/507 (the hands above; put right), 62/62, 126/126, 686/686; then its steps 3/3, and its own tests, the great bosses, the same view and the faces 131/131; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in Castle Hollowmere's Infirmary, down on its hands, with no console errors but the two refused outside requests.
 
 ## Release
 

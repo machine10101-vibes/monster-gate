@@ -77,6 +77,7 @@ const WALKERS = [
   ['greatsphinx', 1.3, 3.4, 0.4, ['wander', 'pawfall', 'clawrend', 'sunstamp', 'sungaze'], null],
   ['courtthrall', 1, 3.4, 0.15, ['wander']],
   ['bloodacolyte', 1, 3, 0.15, ['wander']],
+  ['gravehusk', 1.2, 4.1, 0.15, ['wander']],
   ['blackrockking', 1, 3, 0.15, ['wander', 'hammerfall', 'sweep', 'rush', 'quake']],
   ['holythroneguard', 1, 3.3, 0.1, ['wander']],
   ['holylightbearer', 1, 3.0, 0.1, ['wander']],
