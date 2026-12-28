@@ -10,7 +10,7 @@
  * choose another instance and go on there together.
  */
 import {
-  FINDER_ROLES, FINDER_SIZE, HELP_HP, HELP_MS, HELP_REACH, IDLE_OUT_MS, ONWARD, ONWARD_MS, ROLE_EFFECTS, ROLE_SKILLS, RUN_AWAY_MS, RUN_ORDERS, RUN_OUT_MS, RUN_OVER_MS, emptyPlaces, finderInstance, finderLevel, ladder, seatsAll, votesOut,
+  FINDER_ROLES, FINDER_SIZE, HELP_HP, HELP_MS, HELP_REACH, IDLE_OUT_MS, ONWARD, ONWARD_MS, ROLE_EFFECTS, ROLE_SKILLS, RUN_AWAY_MS, RUN_ORDERS, RUN_OUT_MS, RUN_OVER_MS, emptyPlaces, finderInstance, finderLevel, firstRole, ladder, rolesFor, seatsAll, votesOut,
 } from '../src/data/groupFinder.js';
 import { FAIR_ABOVE, OWN_SHARE } from '../src/data/finderRecord.js';
 import { ProtocolError } from './protocol.js';
@@ -77,7 +77,7 @@ export function createFinderRuns(hooks) {
    * `made`: the finder brought these hunters together, so they part when they leave. `fill`: champions take empty places.
    * `wanted`: the instances they queued for, which are the first they are asked about when they could go on.
    */
-  function begin({ instance, sessions, roles, champions: places = [], partyId = null, made = false, fill = places.length > 0, wanted = [] }) {
+  function begin({ instance, sessions, roles, champions: places = [], partyId = null, made = false, alone = [], fill = places.length > 0, wanted = [], barred = [] }) {
     for (const s of sessions) leave(s, true);
     const spot = finderInstance(instance);
     // They have the instance to themselves (server/denCopies.js).
@@ -88,7 +88,7 @@ export function createFinderRuns(hooks) {
       people: [], champions: [], roles: new Map(), stats: new Map(), orders: 'follow', toldAt: 0, told: new Map(),
       foes: [], hunters: [], standing: [], focus: new Map(), anchor: null, leader: null, next: null, nextAt: 0, entered: false,
       camp: { x: spot.x, z: spot.z }, target: null, marked: null, alone: false, stirredAt: 0, helping: new Map(), rests: new Map(), weak: null,
-      own: 0, outs: new Map(), barred: new Set(), top: Math.max(0, ...sessions.map(hooks.levelOf)), onward: null,
+      own: 0, outs: new Map(), barred: new Set(barred), strayed: new Set(), top: Math.max(0, ...sessions.map(hooks.levelOf)), onward: null,
     };
     if (den) den.run = run;
     const wards = DEN_WARDS[instance] || [];
@@ -98,7 +98,7 @@ export function createFinderRuns(hooks) {
     runs.set(run.id, run);
     for (const s of sessions) seatHunter(run, s, roles[s.id]);
     // Whoever is there from the first step has a time; who comes later has only cleared it.
-    for (const p of run.people) p.whole = true;
+    for (const p of run.people) { p.whole = true; p.alone = made && alone.includes(p.id); }
     for (const who of places) enlist(run, who, sessions);
     // A champion that holds the front knows the way; hunters who have a tank of their own go first themselves.
     if (run.champions.some((c) => c.role === 'tank')) run.orders = 'lead';
@@ -136,25 +136,48 @@ export function createFinderRuns(hooks) {
   }
   const sheetOf = (run, who) => run.stats.get(who.champion ? who.id : keyOf(who));
 
-  /** The champion who makes room for a hunter in this role. */
-  const placeFor = (all, role) => all.find((c) => c.role === role) || all.at(-1);
+  const rolesIn = (list) => list.map((p) => ({ id: p.id, roles: [p.role] }));
+  /** The champion who makes room for a hunter in this role, or null where there is room beside them all. */
+  const placeFor = (hunters, all, role) => (seatsAll([...rolesIn([...hunters, ...all]), { id: '', roles: [role] }]) ? null
+    : all.find((c) => c.role === role) || (hunters.length + all.length >= FINDER_SIZE ? all.at(-1) : null) || null);
   /** The champions a group keeps when hunters in these roles have joined it. */
   function staying(run, roles) {
     let left = [...run.champions];
-    for (const role of roles) { const c = placeFor(left, role); left = left.filter((x) => x !== c); }
+    const with_ = [...run.people];
+    for (const role of roles) { const c = placeFor(with_, left, role); left = left.filter((x) => x !== c); with_.push({ id: `+${with_.length}`, role }); }
     return left;
   }
   /** Hunters take the places of champions in a group under way. */
-  function join(run, sessions, roles) {
+  function join(run, sessions, roles, alone = []) {
     for (const s of sessions) {
       leave(s, true);
-      const c = placeFor(run.champions, roles[s.id]);
+      const c = placeFor(run.people, run.champions, roles[s.id]);
       if (c) dismiss(run, c);
       seatHunter(run, s, roles[s.id]);
+      // Brought by the finder, they part from the party with the group, like those who began one together.
+      run.people.at(-1).alone = alone.includes(s.id);
       run.top = Math.max(run.top, hooks.levelOf(s));
     }
     if (run.orders === 'lead' && !run.champions.length) run.orders = 'follow';
-    tell(run, true, `${sessions.map((s) => s.name).join(' and ')} joined your group.`);
+    tell(run, true, `${sessions.map((s) => s.name).join(' and ')} joined your group.`, sessions.map((s) => s.id));
+  }
+  /**
+   * A friend who has come into the instance, being of the party of somebody in the group: one of the group from then on, in
+   * a role their class can fill that is free, or in a champion's place.
+   */
+  function takeIn(run, within) {
+    if (run.endedAt) return;
+    for (const s of within) {
+      if (run.people.length >= FINDER_SIZE) return;
+      if (s.guest || s.hp <= 0 || runOf(s.id) || run.barred.has(keyOf(s)) || run.strayed.has(keyOf(s)) || hooks.busy(s) || hooks.queued?.(s)) continue;
+      if (!hooks.partyOf(s.id)?.members.some((m) => runOf(m.id) === run)) continue;
+      const can = rolesFor(s.classId);
+      const mine = [firstRole(s.classId), ...can];
+      const role = mine.find((r) => seatsAll([...rolesIn(run.people), { id: s.id, roles: [r] }])) || (can.includes('dps') ? 'dps' : mine[0]);
+      join(run, [s], { [s.id]: role });
+      const { id, name, x, z } = place(run);
+      send(s, 'finder_enter', { instance: id, name, role, x, z, there: true, group: [...run.people.map((p) => ({ name: p.name, role: p.role, cls: p.cls, you: p.id === s.id })), ...run.champions.map((c) => ({ name: c.name, role: c.role, cls: c.classId, champion: true }))] });
+    }
   }
   function dismiss(run, c) {
     run.champions = run.champions.filter((x) => x !== c);
@@ -178,6 +201,7 @@ export function createFinderRuns(hooks) {
     run.outs.delete(person.key);
     for (const votes of run.outs.values()) votes.delete(person.key);
     run.onward?.votes.delete(person.key);
+    run.voteAt = 0;
     if (!run.people.length) { end(run); return; }
     const came = run.fill && !run.endedAt ? fillPlaces(run) : [];
     tell(run, true, quiet || run.endedAt ? '' : `${person.name} left your group.${came.length ? ` ${came.join(' and ')} ${came.length > 1 ? 'take' : 'takes'} the place.` : ''}`);
@@ -194,7 +218,9 @@ export function createFinderRuns(hooks) {
 
   /** Groups under way with champions in them that hunters could take the places of: { run, instance, members, free }. */
   function openings() {
-    return [...runs.values()].filter((r) => !r.endedAt && r.champions.length && present(r).length)
+    // Somebody must be in there and at the keys, and a party that has others in it cannot be made into another.
+    const own = (run) => run.people.every((p) => (hooks.partyOf(p.id)?.members || []).every((m) => runOf(m.id) === run));
+    return [...runs.values()].filter((r) => !r.endedAt && r.champions.length && r.people.some((p) => !absent(r, p)) && own(r))
       .map((run) => ({ run, instance: run.place, members: run.people.map((p) => ({ id: p.id, roles: [p.role] })), free: run.champions.length }));
   }
   const fits = (opening, members) => members.length <= opening.free && !members.some((m) => opening.run.barred.has(keyOf(live(m.id) || m))) && seatsAll([...opening.members, ...members]);
@@ -390,6 +416,8 @@ export function createFinderRuns(hooks) {
   }
   /** Those who could be asked: not whoever is down, in the Colosseum, or in line for another group already. */
   const askable = (run) => present(run).filter((s) => s.hp > 0 && !hooks.busy(s) && !hooks.queued?.(s));
+  /** Whoever lies where they fell gets the time there is to stand up and say. */
+  const lying = (run) => fallen(run).some((who) => !who.champion);
   function choose(run, session, id) {
     const { onward } = run;
     if (!run.endedAt || !onward?.options.includes(id)) throw new ProtocolError('finder', 'Your group cannot go there now.');
@@ -397,7 +425,7 @@ export function createFinderRuns(hooks) {
     if (hooks.queued?.(session)) throw new ProtocolError('finder', 'You are in the queue for another group. Leave it to go on with this one.');
     onward.votes.set(keyOf(session), id);
     onward.at ||= now() + ONWARD_MS;
-    if (askable(run).every((s) => onward.votes.has(keyOf(s)))) moveOn(run);
+    if (!lying(run) && askable(run).every((s) => onward.votes.has(keyOf(s)))) moveOn(run);
     else tell(run, true);
   }
   /** Off to where most of them want to go, with the champions they had. Who has not said anything stays behind. */
@@ -420,7 +448,8 @@ export function createFinderRuns(hooks) {
     });
     const fresh = castChampions(places.filter((_, i) => !kept[i]), random, [...taken, ...kept.filter(Boolean).map((c) => c.id)]);
     const company = kept.map((c) => c || fresh.shift()).filter(Boolean);
-    const { made, fill, wanted, partyId } = run;
+    const { made, fill, wanted, partyId, barred } = run;
+    const alone = run.people.filter((p) => p.alone).map((p) => p.id);
     const spot = finderInstance(instance);
     const behind = run.people.map((p) => live(p.id)).filter((s) => s && !going.includes(s));
     // The old group is over first: whoever stays behind must hear nothing more of it.
@@ -428,9 +457,11 @@ export function createFinderRuns(hooks) {
     for (const s of behind) {
       send(s, 'finder_run', { over: true, run_id: run.id, notice: `Your group went on to ${spot.name}.` });
       // Out of the party the finder made for them, too: or they could not queue without the others.
-      if (made) hooks.leaveParty(s);
+      if (made || alone.includes(s.id)) hooks.leaveParty(s);
     }
-    const next = begin({ instance, sessions: going, roles, champions: company, partyId, made, fill, wanted });
+    const next = begin({ instance, sessions: going, roles, champions: company, partyId, made, alone, fill, wanted, barred });
+    // One who came along on the way still parts from the others, though those began as a party of their own.
+    for (const p of next.people) p.alone = alone.includes(p.id);
     const group = [...going.map((s) => ({ id: s.id, name: s.name, role: roles[s.id], cls: s.classId || null })), ...company.map((c) => ({ name: c.name, role: c.role, cls: c.cls, champion: true }))];
     for (const s of going) send(s, 'finder_enter', { instance, name: spot.name, role: roles[s.id], x: spot.x, z: spot.z, there: inside(next, s), group: group.map(({ id, ...o }) => ({ ...o, you: id === s.id })) });
   }
@@ -447,11 +478,22 @@ export function createFinderRuns(hooks) {
     const votes = run.outs.get(who.key) || new Set();
     run.outs.set(who.key, votes);
     votes.add(keyOf(session));
-    if (votes.size < need) { tell(run, true); return; }
+    if (votes.size < need) tell(run, true);
+    else sendOut(run, who);
+  }
+  function sendOut(run, who) {
     run.barred.add(who.key);
     const s = live(who.id);
     part(run, who, 'Your group sent you out.');
-    if (s && run.made) hooks.leaveParty(s);
+    if (s && (run.made || who.alone)) hooks.leaveParty(s);
+  }
+  /** Votes are counted again as the group changes: fewer may be enough once somebody has gone, or the hunter they are about is away. */
+  function countVotes(run) {
+    for (const [key, votes] of [...run.outs]) {
+      const who = run.people.find((p) => p.key === key);
+      const need = who && votes.size ? votesOut(run.people.length - 1, absent(run, who)) : null;
+      if (need && votes.size >= need) sendOut(run, who);
+    }
   }
   function look(run, t) {
     const ids = run.roles;
@@ -462,6 +504,7 @@ export function createFinderRuns(hooks) {
       const within = hooks.everyone().filter((s) => !s.gone && s.zone === 'cave' && inside(run, s) && (!run.den || (s.denCopy || null) === run.den.id));
       for (const s of within) if (runOf(s.id) === run) run.stirredAt = Math.max(run.stirredAt, s.lastInput ?? t);
       run.alone = t - run.stirredAt < HOLD_IDLE_MS && within.every((s) => runOf(s.id) === run);
+      takeIn(run, within);
     }
     const up = run.champions.filter((c) => c.hp > 0);
     run.standing = [...run.hunters, ...up];
@@ -546,8 +589,13 @@ export function createFinderRuns(hooks) {
         const here = !!s && inside(run, s);
         if (here) { p.outAt = 0; p.been = true; } else p.outAt ||= t;
         if (p.awayAt && t - p.awayAt > RUN_AWAY_MS) part(run, p);
-        else if (!p.awayAt && t - p.outAt > (run.endedAt && p.been ? 15_000 : RUN_OUT_MS) && p.outAt) part(run, p, run.endedAt ? '' : 'You were away from your group too long.');
+        else if (!p.awayAt && t - p.outAt > (run.endedAt && p.been ? 15_000 : RUN_OUT_MS) && p.outAt) {
+          part(run, p, run.endedAt ? '' : 'You were away from your group too long.');
+          // Strangers do not stay in a party with nobody they are with: they could not even queue without its leader.
+          if (p.alone && s) hooks.leaveParty(s);
+        }
       }
+      if (runs.has(run.id) && t >= (run.voteAt || 0)) { run.voteAt = t + 1000; countVotes(run); }
       if (!runs.has(run.id)) continue;
       if (run.endedAt && t - run.endedAt > RUN_OVER_MS) { end(run); continue; }
       if (run.onward?.at && t >= run.onward.at) { moveOn(run); continue; }
@@ -599,7 +647,7 @@ export function createFinderRuns(hooks) {
   }).sort((a, b) => FINDER_ROLES.indexOf(a.role) - FINDER_ROLES.indexOf(b.role) || b.dealt - a.dealt);
 
   /** The clock goes along, and does not count as something new. */
-  function tell(run, force = false, notice = '') {
+  function tell(run, force = false, notice = '', except = []) {
     run.toldAt = now();
     const t = now();
     for (const p of run.people) {
@@ -610,7 +658,7 @@ export function createFinderRuns(hooks) {
       if (!force && run.told.get(p.id) === key) continue;
       run.told.set(p.id, key);
       const boss = run.goal.need === 1 ? run.monsters.find((m) => m.type === run.goal.type) : null;
-      send(s, 'finder_run', { ...data, elapsed: (run.endedAt || t) - run.at, ...(boss && !alive(boss) && !run.endedAt ? { boss_in: Math.max(0, (boss.respawnAt || t) - t) } : {}), ...(t < (run.rests.get(p.key) || 0) ? { skill_in: run.rests.get(p.key) - t } : {}), ...(run.onward?.at ? { onward_in: Math.max(0, run.onward.at - t) } : {}), ...(notice ? { notice } : {}) });
+      send(s, 'finder_run', { ...data, elapsed: (run.endedAt || t) - run.at, ...(boss && !alive(boss) && !run.endedAt ? { boss_in: Math.max(0, (boss.respawnAt || t) - t) } : {}), ...(t < (run.rests.get(p.key) || 0) ? { skill_in: run.rests.get(p.key) - t } : {}), ...(run.onward?.at ? { onward_in: Math.max(0, run.onward.at - t) } : {}), ...(notice && !except.includes(p.id) ? { notice } : {}) });
     }
   }
 
@@ -650,7 +698,10 @@ export function createFinderRuns(hooks) {
     const run = runOf(session.id);
     if (!run) throw new ProtocolError('finder', 'You are not in a group.');
     if (msg.type === 'finder_leave') {
-      const strangers = run.made;
+      const me = run.people.find((p) => p.id === session.id);
+      const strangers = run.made || me.alone;
+      // A friend who does not want to be in it is not taken in again.
+      run.strayed.add(me.key);
       leave(session);
       if (strangers) hooks.leaveParty(session);
     } else if (msg.type === 'finder_orders') {
