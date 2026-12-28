@@ -96,6 +96,7 @@ const WALKERS = [
   ['patchwork', 1.1, 3.3, 0.2, ['wander', 'hamfist', 'haymaker', 'galvanic', 'tableturn', 'heartquake'], null],
   // (Lady Evaine takes no steps: tests/evaine-model.test.js.)
   // (His sword goes into the floor, and the moon does. For the Storm of Bats he is not on his feet, nor anywhere, and he ends on his knees: tests/valdric-model.test.js.)
+  ['silkling', 1.6, 5, 0.1, ['wander'], 1.25],
   ['sunlessduke', 1.2, 3.6, 0.85, ['wander', 'duskfall', 'crimsonreap', 'impaling', 'eclipse', 'lastsunset'], null],
   ['blackrockking', 1, 3, 0.15, ['wander', 'hammerfall', 'sweep', 'rush', 'quake']],
   ['holythroneguard', 1, 3.3, 0.1, ['wander']],

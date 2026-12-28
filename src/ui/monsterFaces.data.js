@@ -90,7 +90,7 @@ export const FACES = {
   "shellscuttler": "c9b01a0b",
   "siccara": "967f6180",
   "sickleraptor": "5eee5a7e",
-  "silkling": "85c203f6",
+  "silkling": "1f886b32",
   "skolath": "f0b05a9d",
   "skyrend": "ef414816",
   "slagmaster": "0e8bb1e5",

@@ -12,7 +12,7 @@
  * SIZE a still's width, CELL a film frame's, COLS and N the sheet's columns and frames, WIDE how much more than usual the
  * camera takes in, ANG and RISE the camera's place, STATE what a still finds it doing (idle), ROOT another checkout. SECS is how long a film lasts and AFTER how
  * long it has been at it when the film begins (for habits that come round only now and then). WATER=0.6 floods the floor to that height
- * and puts the stone three metres down, for what swims; an orc then stands on a block. HP=0.4 has it hurt that far, for a boss that rages, and DROP=0.4 brings it down to that a second into the film. ID=crab_2 is its name on World 1,
+ * and puts the stone three metres down, for what swims; an orc then stands on a block. HP=0.4 has it hurt that far, for a boss that rages, and DROP=0.4 brings it down to that a second into the film. LOOT=0 leaves nothing on the dead, so that what they do when nobody has to search them can be seen. ID=crab_2 is its name on World 1,
  * for one whose looks go by its name.
  */
 import { createRequire } from 'node:module';
@@ -24,7 +24,7 @@ const ROOT = (env.ROOT || fileURLToPath(new URL('../..', import.meta.url))).repl
 const OUT = process.argv[2] || `${ROOT}agent-logs/monster-visuals/shots`;
 const TYPES = (env.TYPES || 'chicken').split(',');
 const SHOTS = (env.SHOTS || 'hero,side,back,orc').split(',');
-const opts = { SIZE: +(env.SIZE || 700), CELL: +(env.CELL || 300), COLS: +(env.COLS || 6), N: +(env.N || 12), WIDE: +(env.WIDE || 1), FRAMES: +(env.FRAMES || 0), FPS: +(env.FPS || 14), SECS: +(env.SECS || 0), AFTER: +(env.AFTER || 0), STATE: env.STATE || 'idle', WATER: env.WATER ? +env.WATER : null, ANG: env.ANG ? +env.ANG : null, RISE: env.RISE ? +env.RISE : null, HP: env.HP ? +env.HP : 1, DROP: +(env.DROP || 0), ID: env.ID || 'studio'};
+const opts = { SIZE: +(env.SIZE || 700), CELL: +(env.CELL || 300), COLS: +(env.COLS || 6), N: +(env.N || 12), WIDE: +(env.WIDE || 1), FRAMES: +(env.FRAMES || 0), FPS: +(env.FPS || 14), SECS: +(env.SECS || 0), AFTER: +(env.AFTER || 0), LOOT: env.LOOT !== '0', STATE: env.STATE || 'idle', WATER: env.WATER ? +env.WATER : null, ANG: env.ANG ? +env.ANG : null, RISE: env.RISE ? +env.RISE : null, HP: env.HP ? +env.HP : 1, DROP: +(env.DROP || 0), ID: env.ID || 'studio'};
 mkdirSync(OUT, { recursive: true });
 const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
 const { createServer } = await import(`${ROOT}node_modules/vite/dist/node/index.js`);
@@ -39,7 +39,7 @@ try {
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) console.error('console:', m.text().slice(0, 400)); else if (m.text().startsWith('#')) console.log(m.text()); });
   await page.route((u) => /supabase\.co$|kleverscan|onrender/.test(u.hostname), (r) => r.fulfill({ status: 503, body: '' }));
   await page.goto(`http://127.0.0.1:${port}/src/data/varkarn.js`);
-  await page.evaluate(async ({ SIZE, CELL, COLS, N, WIDE, FPS, SECS, AFTER, STATE, ANG, RISE, WATER, HP, DROP, ID }) => {
+  await page.evaluate(async ({ SIZE, CELL, COLS, N, WIDE, FPS, SECS, AFTER, STATE, ANG, RISE, WATER, HP, DROP, ID, LOOT }) => {
     const three = (await (await fetch('/src/entities/pirates.js')).text()).match(/from "([^"]*three\.js[^"]*)"/)[1];
     const THREE = await import(three);
     const { Monster } = await import('/src/entities/monsters.js');
@@ -244,7 +244,7 @@ try {
       turn: [2.4, go('chase', 1, 1.6), 0.5, 0.4, 1.3],
       blow0: [2, blow(0), 1.1, 0.12, 1.5], blow1: [2, blow(1), 1.1, 0.12, 1.5], blow2: [2, blow(2), 1.1, 0.12, 1.5], blow3: [2, blow(3), 1.1, 0.12, 1.5],
       hurt: [0.9, (m, s) => { tell(m, 'chase'); if (s > 0.15 && !m.stung) { m.stung = true; Object.assign(m, { hitT: 0.34, hitWeight: 1, flashDir: { x: 0, z: -1 } }); } m.hitT = Math.max(0, m.hitT - 1 / 60); }, 0.9, 0.12, 1.3],
-      death: [2.4, (m, s) => { if (s < 0.2) tell(m, 'chase'); else if (!m.dead) Object.assign(m, { dead: true, deadT: 0, deadFlags: {}, deadSide: 1, hvy: 0, loot: [1], keepBody: true }); }, 0.9, 0.3, 1.45],
+      death: [2.4, (m, s) => { if (s < 0.2) tell(m, 'chase'); else if (!m.dead) Object.assign(m, { dead: true, deadT: 0, deadFlags: {}, deadSide: 1, hvy: 0, loot: LOOT ? [1] : null, keepBody: LOOT }); }, 0.9, 0.3, 1.45],
     };
     const film = (type, name) => {
       const sp = name === 'special' && BOSS_SPECIALS[type];

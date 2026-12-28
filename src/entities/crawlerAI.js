@@ -66,8 +66,7 @@ function swung(coil, end, name, s, wind, strike) {
 const strideOf = (p) => (p.stride ??= p.legs.length ? Math.min(9, 0.3 * Math.max(...p.legs.map((l) => Math.hypot(l.foot[0], l.foot[2] - l.hip[2])))) : 6);
 
 /**
- * Moves every joint for this frame. `at` is where it is in an attack, as src/entities/areaBossAI.js tells it (or as
- * src/entities/silklingAI.js does): `name` the part it plays and `s` seconds from the moment it lands; `own` a boss's own changes to a pose, `{ part: [wind, stroke] }`.
+ * Moves every joint for this frame. `at` is where it is in an attack, as src/entities/areaBossAI.js tells it: `name` the part it plays and `s` seconds from the moment it lands; `own` a boss's own changes to a pose, `{ part: [wind, stroke] }`.
  */
 export function crawl(m, p, at, own = {}) {
   const { dt, t, st, wind, hit, windAs, hitAs, sk, last, gait, c, enraged, atk, s, windS, strike } = at;

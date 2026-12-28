@@ -1,14 +1,11 @@
 import { GREAT_MOBS } from '../data/greatMobs.js';
-import { clamp } from '../engine/voxel.js';
-import { TAU, angDiff, stateClock } from './beastMove.js';
-import { blowTime, worldBlow } from './blow.js';
-import { buildCrawler, crawl, crawlerDead } from './crawlerAI.js';
-import { attackClock } from './strokes.js';
+import { angDiff } from './beastMove.js';
+import { DONE, animate, buildSilkling, dead as bodyDead } from './silkling.js';
 
 /**
  * A Silkling, one of Ysmera's lesser daughters: it comes fast, rears up over a hunter and brings its fangs down. On
- * World 1 the server runs it (`windup`, `attack`); solo, `think` does. It moves as the great ones of its kind do
- * (src/entities/crawlerAI.js).
+ * World 1 the server runs it (`windup`, `attack`); solo, `think` does. Its body is src/entities/silklingForm.js and how it moves
+ * src/entities/silkling.js.
  */
 const MOB = GREAT_MOBS.silkling;
 const WIND = 0.55;
@@ -16,8 +13,8 @@ const BITE = 0.32;
 const REACH = 2.9;
 const PAL = { tele: 0xa45aff, glow: [0xa45aff, 0xe0c0ff, 0xa45aff, 0xffffff], debris: [0x443a52, 0x8c80a4, 0x2a2434, 0xe4def2], dust: 0x9a90b0 };
 const TYPES = new Set(['silkling']);
-const DEFS = { silkling: { name: MOB.name, hp: MOB.hp, radius: MOB.radius, speed: MOB.speed, dmg: MOB.dmg, gold: MOB.gold, aggro: MOB.aggro, build: () => buildCrawler('silkling') } };
-const FX = { silkling: { spark: [0xe0c0ff, 0xa45aff, 0xffffff], burst: [0x443a52, 0x8c80a4, 0x7ae03a], death: [0x2a2434, 0x64587a, 0x7ae03a, 0xffffff], tele: PAL.tele, accel: 12, accelFn: () => 12, knock: 1.2, stun: 0.24, plateY: MOB.plateY, deathDur: 2.4, heavy: true, rage: false, lift: 0, noLift: true } };
+const DEFS = { silkling: { name: MOB.name, hp: MOB.hp, radius: MOB.radius, speed: MOB.speed, dmg: MOB.dmg, gold: MOB.gold, aggro: MOB.aggro, build: buildSilkling } };
+const FX = { silkling: { spark: [0xe0c0ff, 0xa45aff, 0xffffff], burst: [0x443a52, 0x8c80a4, 0x7ae03a], death: [0x2a2434, 0x64587a, 0x7ae03a, 0xffffff], tele: PAL.tele, accel: 12, accelFn: () => 12, knock: 1.2, stun: 0.24, plateY: MOB.plateY, deathDur: DONE.gone + DONE.dust, heavy: true, rage: false, lift: 0, noLift: true } };
 
 const busy = (m) => m.state === 'windup' || m.state === 'attack';
 const holdsWarn = (m) => m.state === 'windup';
@@ -63,25 +60,7 @@ function think(m, dt, { g, P, dist, sees, toP }) {
   return [mvx, mvz];
 }
 
-function animate(m, dt, ctx) {
-  const p = m.model.parts;
-  const st = m.state === 'dead' ? 'idle' : m.state;
-  const bt = stateClock(m, dt);
-  const spd = ctx.spd || 0;
-  const wind = st === 'windup' ? 'bite' : null;
-  const hit = st === 'attack' ? 'bite' : null;
-  m.gaitC = (m.gaitC || 0) + dt * (spd > 0.05 ? 1 + ((spd / MOB.scale / p.unit) * 0.62 * TAU) / (2 * (p.stride || 7)) : 0.4);
-  const atk = wind || hit || (st === 'recover' ? 'bite' : null);
-  const [s, windS] = atk ? attackClock(worldBlow(m), blowTime(m), { state: wind ? 'wind' : hit ? 'hit' : 'rest', bt, wind: WIND, strike: BITE }) : [0, 1];
-  if (m.flash <= 0) m.model.mat.emissive.setRGB(wind ? 0.05 : 0, 0, wind ? 0.1 : 0);
-  return crawl(m, p, { dt, t: ctx.t, st, spd, ctx, wind, hit, windAs: wind && 'slam', hitAs: hit && 'slam', sk: clamp(bt / BITE, 0, 1), last: 'slam', atk, s, windS, strike: BITE, gait: Math.min(1, spd / 1.4), c: m.gaitC, enraged: false, scale: MOB.scale });
-}
-
-function dead(m, dt, c) {
-  const safe = (fn) => { try { fn(); } catch { /* node tests stub fx */ } };
-  crawlerDead(m, dt, { ...c, u: c.u * 1.3 }, { safe, sfx, bodyPoint: (x, fwd, up) => ({ x: x.x + Math.sin(x.yaw) * fwd, y: x.y + up, z: x.z + Math.cos(x.yaw) * fwd }), fl: { ...(c.fl || m), bossKnees: true, bossFell: true } }, MOB.scale, PAL);
-  const k3 = c.dissolve(1.7, 0.7, FX.silkling.death, 5);
-  m.obj.scale.setScalar(c.bs * (1 - k3 * k3));
-}
+const PIECES = { tone: sfx, dust: PAL.dust, death: FX.silkling.death };
+const dead = (m, dt, c) => bodyDead(m, dt, c, PIECES);
 
 export const silkling = { TYPES, DEFS, FX, busy, holdsWarn, think, animate, dead };

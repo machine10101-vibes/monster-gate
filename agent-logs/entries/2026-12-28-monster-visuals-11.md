@@ -47,6 +47,19 @@ after pictures sent to the owner. They go live once all ten are done.
 - Damage, timing, reach and marked ground are as they were. New codex text. New face for the Group Finder. The great bosses' shared death (`greatBossAI.js`) puts out what lit the body before a boss's own end is posed and not after, so that an end may light it; none of the other nine does.
 - Tests: new `valdric-model` (13); he is in `monster-steps` (all but the storm and the moon, which goes into the floor), `monster-same-view`, `weapon-grips` (the sword up, whatever he does), and the budgets and the no-dice list of `den-monsters`.
 
+## 105. The Silkling (`src/entities/silklingForm.js`, `silkling.js`)
+
+- Body: 47,500 triangles in 30 meshes (budget 52,000), in place of her part of `crawlerModel.js` (23,000). A spider in plum-dark velvet, slung between her knees: eight violet eyes, grey feelers, jaws with fangs that unfold and are green at the tip, a silver band on every bone of her legs and silver blades on the first two, silver arrows down her back, an hourglass alight on her breast. New: on the front of what she carries behind her is the white mask of her mother Ysmera, so that over her own eyes another face looks down.
+- Her thread, which her codex text has always spoken of: it lies on the floor where she has been and goes round the corners she went round. It is drawn once, in 26 lengths.
+- Movement: two sets of four feet; her body swings between them and what is behind her comes after, wide on a turn and on past when she stops. Facing somebody she stands with her first legs up and weaving.
+- Blows, three where there was one: she rears with everything open and comes down with both blades, and the mask swings up behind her; she stabs with one leg and then, turning, the other; or she takes hold and bites, and her body pumps. Which one, and which leg first, is the same on every screen.
+- Alone: she goes back for her thread with a hind claw, draws it out to a corner, lets it go and listens while it sounds; she draws a leg through her jaws; she feels about in the air. In between she does not move at all.
+- Death: thrown up and over on her back; her legs come in, one after another; her eyes go out. Then the thread goes tight, and what has the other end of it takes her home in two pulls. While there is something on her to be found she stays where she is and is only tugged at.
+- Damage, timing and reach are as they were. New codex text. New face for the Group Finder, taken of her head (`parts.bust`): of all of her it was too small to read. Her old body is out of `crawlerModel.js`; seven of the brood still use that file.
+- Studio (`agent-logs/monster-visuals/studio.mjs`): `LOOT=0` films the end of one that has nothing on it.
+- Tests: new `silkling-model` (6); she is in `monster-steps`, `monster-same-view`, and the budgets, joints and no-dice list of `den-monsters`.
+- Checks, 08:15 to 08:23 UTC: 1,534 of 1,534 tests in the files that a monster's body, face, blows and data touch; `npm run build` passes. Seen beside an orc, in the codex, in the portrait, and in the Loomdeep, standing, coming on and at her end, with no errors in the console but the two outside requests refused there. The whole suite and the smoke script are run when the ten go out.
+
 ## Failures and retries
 
 All times UTC; the task is this one, the number the monster.
@@ -71,6 +84,11 @@ All times UTC; the task is this one, the number the monster.
 - 2026-12-28 07:42 to 07:44, 104, iteration 3, his own tests: 7 of 13. Four were the tests' own measures. Two were not: no bat ever woke for a run (he is so tall that his run counts as a walk to the shared stride; it goes by his speed now), and he knelt with his knee a metre off the floor (the front leg was too straight). Outcome: put right.
 - 2026-12-28 07:45, 104, iteration 4, `monster-steps` and `weapon-grips`: "bloodmoon: -1.881 m" and "sunlessduke chase: up 0.90, forward -0.00". Root cause: on a slope the moon goes into the hill, as it should; and the arm moved out from before his face had stood the sword straight up. Retry: the moon is tested on the flat in his own file; the wrist turned forward. Outcome: both pass.
 - 2026-12-28 07:47 to 07:48, 104, iteration 5, his end: "nothing through the floor: -0.194", then -0.159. Root cause: the claws of his shoe and the spike of his knee stand further out than the points that keep him up. Retry: those points moved out to them. Outcome: 13 of 13.
+- 2026-12-28 08:04, 105, iteration 1, first pictures: legs like striped socks, bristles like buttons, the mask lost in a pale body, and her feet 0.02 m under the floor. Root cause: too many small bright things of one weight. Retry: one band to a bone, no bristles, dark round the mask, the claws cut off at the floor. Outcome: she reads at the size the game shows her.
+- 2026-12-28 08:05, 105, iteration 2, films: in the film of her end nothing pulled her. Root cause: the studio leaves something on every body, and one with something on it stays. Retry: the studio can leave nothing (`LOOT=0`). Outcome: she goes, in two pulls.
+- 2026-12-28 08:07 to 08:09, 105, iteration 3, her habits: the leg that goes back for the thread went through her own body to get there. Root cause: the straight way from that hip to the thread runs through it. Retry: she swings her body aside and takes the thread beside it, and it bends round her claw. An edit of mine did not save the first time and the same film was made twice. Outcome: it is seen from both sides.
+- 2026-12-28 08:10, 105, iteration 4, her own tests: "blow 0 drives her -0.29 m into the floor". Root cause: following through, she went down after her blades with her fangs hanging. Retry: her jaws open upward as she lands and she goes less deep. Outcome: 6 of 6.
+- 2026-12-28 08:13, 105, iteration 5, her face for the Group Finder: small, with the thread across a leg. Root cause: with no head of her own to go by, the picture took in all of her and her thread. Retry: it goes by her head and eyes. Outcome: her face fills it, with the mask over it.
 
 ## Checks
 

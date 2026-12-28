@@ -16,7 +16,6 @@ import { GLOW } from './piratePaint.js';
  *   Omm, the Unhatched           a grub the size of a boat, still half in its egg
  *   Skolath, the Hundredfold     a centipede in lapped plates, walking on knives
  *   Ysmera, the Loom-Mother      a spider in a white mask, her own loom strung between the spines of her back
- *   Silkling                     one of Ysmera's lesser daughters
  *
  * Every joint is named, so src/entities/crawlerAI.js can move them all alike: `body`, `head`, `jaw±`, `arm±` `fore±`
  * `hand±` `claw±` (what it fights with), `tail0`.. (or the rest of a long body), `wing±` `hind±`, and each leg in two
@@ -634,39 +633,9 @@ function ysmera() {
   };
 }
 
-function silkling() {
-  const Y = 13;
-  const HAIR = [0x2a2434, 0x443a52, 0x64587a, 0x8c80a4, 0xb8aece, 0xe4def2];
-  const body = () => carveForm({
-    K: 1.3, pivot: [0, Y, 0], box: [-12, 12, Y - 9, Y + 11, -10, 21], core: HAIR[0], blend: 1.6, shell: 1.2,
-    shapes: [ell('fur', [0, Y, 3], [8, 5.8, 9]), ell('fur', [0, Y + 2.4, 8], [5.6, 4.4, 5.4]), ...both((s) => [ell('eye', [s * 2, Y + 4.2, 12.6], 1.5, { hard: true }), ell('eye', [s * 4.6, Y + 5, 10.6], 1.1, { hard: true }), ell('eye', [s * 1.5, Y + 6.6, 10.8], 0.8, { hard: true }), path('palp', [[s * 3, Y - 1, 12], [s * 4.6, Y - 2.4, 17], [s * 3.6, Y - 6, 19]], 1.3, 0.8, { hard: true })])],
-    paint: (q) => (q.tag === 'eye' ? (q.d > 0 ? 0 : q.ny > 0.4 ? 0xffffff | GLOW : 0xc060ff | GLOW) : q.tag === 'palp' ? (q.d > 0 ? 0 : lit(HAIR, q, 0.1)) : fur(HAIR, q, 1.1, Math.abs(q.x) < 1 ? 0.34 : Math.abs(mod(q.z, 5) - 2.5) < 0.5 ? 0.2 : -0.06)),
-  });
-  const jaw = (s) => carveForm({ K: 2, pivot: [s * 1.7, Y - 2, 13], box: [s > 0 ? -1 : -6, s > 0 ? 6 : 1, Y - 11, Y, 9, 18], core: HAIR[0], shapes: [path('fang', [[s * 1.8, Y - 2, 13], [s * 2.8, Y - 5.6, 14.6], [s * 1.4, Y - 9.4, 13.6]], 1.6, 0.3)], paint: (q) => (q.d > 0 ? 0 : q.shape.along(q.x, q.y, q.z) > 0.5 ? VENOM_LIT[2] : lit(HAIR, q)) });
-  const A = [0, Y + 1, -5];
-  const abdomen = () => carveForm({
-    K: 1.2, pivot: A, box: [-13, 13, Y - 8, Y + 17, -33, -3], core: HAIR[0], blend: 2, shell: 1.2,
-    shapes: [ell('fur', [0, Y + 4, -16], [10.4, 9.6, 12]), path('nip', [[0, Y + 1, -26], [0, Y - 1, -31]], 2.4, 0.9), ell('sac', [3.4, Y + 11.6, -14], [4.4, 3.4, 4.6], { hard: true })],
-    paint: (q) => {
-      if (q.tag === 'sac') return q.d > 0 ? 0 : mod(q.x + q.y * 0.8 + q.z * 0.5, 1.8) < 0.4 ? HAIR[3] : toneAt(IVORY, 0.6 + q.ny * 0.3);
-      if (q.tag === 'nip') return q.d > 0 ? 0 : SILVER_LIT[2];
-      const ax = Math.abs(q.x);
-      const u = q.z + 16;
-      if (q.ny > 0.3 && Math.abs(ax - (3 + Math.sin(u * 0.55) * 2)) < 0.5) return q.d > 0.6 ? 0 : SILVER_LIT[2];
-      return fur(HAIR, q, 1.1, ax < 2.6 ? -0.14 : 0.02);
-    },
-  });
-  const legs = both((s) => [[8, 20, 24, 0], [4, 28, 11, 0.5], [0, 28, -7, 0.25], [-4, 22, -23, 0.75]].map(([z, fx, fz, ph], i) => legSpec(`leg${i}${s}`, 'body', [s * 6, Y - 0.6, z], [s * fx, 0, fz], { rise: Y + 13, at: 0.5, r: [2, 1.4, 0.4], spines: 1, bow: 3, K: 1.25, phase: mod(ph + (s > 0 ? 0 : 0.5), 1), paint: legPaint(HAIR, { band: 0.34, tip: STEEL, joint: IVORY }) })));
-  return {
-    y: Y, face: { fwd: 0.8, up: 0.8 },
-    joints: [{ id: 'body', parent: null, pivot: [0, Y, 0], make: body }, ...both((s) => [{ id: `jaw${s}`, parent: 'body', pivot: [s * 1.7, Y - 2, 13], make: () => jaw(s) }]), { id: 'tail0', parent: 'body', pivot: A, make: abdomen }],
-    legs,
-  };
-}
-
 /* ------------------------------------------------------------ putting one together ------------------------------------------------------------ */
 
-const MAKE = { khezzik, siccara, vesskir, lumivane, omm, skolath, ysmera, silkling };
+const MAKE = { khezzik, siccara, vesskir, lumivane, omm, skolath, ysmera };
 export const CRAWLERS = Object.keys(MAKE);
 /** What burns on them is drawn in its own colour: the screen's tone curve would bleach it. */
 const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
@@ -682,7 +651,7 @@ const kindOf = (type) => {
   return k;
 };
 /** Where its face is, in its own metres (src/entities/areaBossAI.js headPoint). */
-export const FACES = { khezzik: { fwd: 1.1, up: 0.95 }, siccara: { fwd: 0.75, up: 2.75 }, vesskir: { fwd: 0.95, up: 1.85 }, lumivane: { fwd: 0.9, up: 1.85 }, omm: { fwd: 0.95, up: 0.6 }, skolath: { fwd: 1.2, up: 0.75 }, ysmera: { fwd: 1.25, up: 1.75 }, silkling: { fwd: 0.8, up: 0.8 } };
+export const FACES = { khezzik: { fwd: 1.1, up: 0.95 }, siccara: { fwd: 0.75, up: 2.75 }, vesskir: { fwd: 0.95, up: 1.85 }, lumivane: { fwd: 0.9, up: 1.85 }, omm: { fwd: 0.95, up: 0.6 }, skolath: { fwd: 1.2, up: 0.75 }, ysmera: { fwd: 1.25, up: 1.75 } };
 
 const UP = new THREE.Vector3(0, 1, 0);
 export function buildCrawler(type) {
