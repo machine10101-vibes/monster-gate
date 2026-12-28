@@ -73,6 +73,23 @@ const WALKERS = [
   ['tombjackal', 1.2, 3.9, 0.15, ['wander']],
   ['embalmer', 1.1, 3, 0.15, ['wander']],
   ['sunvizier', 1.3, 3.1, 0.15, ['wander']],
+  // (Up from where she lay and off at a run in the same breath, the toes of one hind foot scuff the floor. How she ends is in tests/great-sphinx.test.js.)
+  ['greatsphinx', 1.3, 3.4, 0.4, ['wander', 'pawfall', 'clawrend', 'sunstamp', 'sungaze'], null],
+  ['courtthrall', 1, 3.4, 0.15, ['wander']],
+  ['bloodacolyte', 1, 3, 0.15, ['wander']],
+  ['gravehusk', 1.2, 4.1, 0.15, ['wander']],
+  // (His spade goes into the floor. How he ends is in tests/gravewright-model.test.js: he is taken off his feet, and not to the floor.)
+  ['gravewright', 1, 3.1, 0.2, ['wander', 'gravecleave', 'sodscythe', 'coffintoss', 'restlesshands', 'corpsecandle'], null],
+  // (Landing from a leap with no windup before it, his toes are 0.29 m into the floor for a frame. How he ends is in tests/grimmaul-model.test.js: he lies down.)
+  ['grimmaul', 1.05, 4.2, 0.3, ['wander', 'rend', 'moonleap', 'kennelrush', 'packhowl', 'frenzy'], null],
+  // (His axe goes into the floor. How he ends is in tests/hask-model.test.js: he kneels to his own block.)
+  ['hask', 0.9, 3, 0.7, ['wander', 'execution', 'wideswing', 'blockthrow', 'gallowsdrop', 'redwheel'], null],
+  // (His sword goes into the floor. How he ends is in tests/ser-corvin-model.test.js: he kneels, and stays there.)
+  ['sercorvin', 1.1, 3.6, 0.85, ['wander', 'riderthrust', 'skullfire', 'hollowcut', 'soulbrand', 'pyrecircle'], null],
+  // (Her Mirror-Step does go through the floor, down into her bath, and there is only a gown of her left in the end: both are in tests/countess-model.test.js.)
+  ['countess', 1.1, 3.4, 0.85, ['wander', 'bloodlash', 'crimsonrain', 'bathwave', 'thirst'], null],
+  // (Of Vorgrath there is nothing left in the end but the stones, and his Stonefall is a leap: both are in tests/vorgrath-model.test.js.)
+  ['vorgrath', 1.2, 3.2, 0.85, ['wander', 'wingbuffet', 'rainspout', 'shatterstep', 'gravelhail'], null],
   ['blackrockking', 1, 3, 0.15, ['wander', 'hammerfall', 'sweep', 'rush', 'quake']],
   ['holythroneguard', 1, 3.3, 0.1, ['wander']],
   ['holylightbearer', 1, 3.0, 0.1, ['wander']],

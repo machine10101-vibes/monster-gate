@@ -56,6 +56,9 @@ const AIRBORNE = /leap|jump|pounce|^air|ascend|descend|fly|dive|vault|lunge/i;
  * stay flat until they leave it; `hang` is how far they hang down as they are carried through (1 for a paw, less for long
  * toes that would catch on the ground). `heels` is false for what never comes down on its heel.
  *
+ * Where the pose tips what a leg hangs from right over (a man-shaped beast down on all fours), it sets the leg's `tilt` to how far, about x: the
+ * leg is then bent as if that were upright, and its knee keeps pointing forward however far ahead the foot goes.
+ *
  * One whose toes the pose itself opens and shuts (an eagle's foot) has `talons`, a joint of the foot: they are kept flat
  * on the ground as the heel comes up off it.
  *
@@ -91,7 +94,7 @@ export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, sta
       // The bones as they were carved may lean: how far each is from straight down.
       upperLean: atan2(-knee.position.z, -knee.position.y), lowerLean: atan2(-foot.position.z, -foot.position.y),
       rest: at.clone(), sole: sole ?? -box.min.y, toe: toe ?? box.max.z * ball, heel: heel ?? -box.min.z * 0.7,
-      toes, talons, ball: toes ? (sole ?? -box.min.y) + toes.position.y : 0, lean: 0, curl: 0,
+      toes, talons, ball: toes ? (sole ?? -box.min.y) + toes.position.y : 0, lean: 0, tilt: 0, curl: 0,
       own: [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()],
       x: 0, y: 0, z: 0, yaw: 0, u: 1, secs: 0.3, fx: 0, fy: 0, fz: 0, fyaw: 0, turn: null, set: false, roll: 0, carried: 0, over: 0,
     };
@@ -146,6 +149,7 @@ export function liftFeet(m) {
 
 /** Bends a leg so that its ankle is at `v`, from its hip and in the space of what the hip hangs on: the two turns are left in `_hipQ` and `_kneeQ`. */
 function bendLeg(L, v) {
+  if (L.tilt) v.applyAxisAngle(ACROSS, L.tilt);
   // Reaching up past the joint it hangs from, it goes on round the way it was going.
   const over = v.y > abs(v.x) ? -1 : 1;
   const flat = max(1e-4, hypot(v.x, v.y)) * over;
@@ -155,6 +159,7 @@ function bendLeg(L, v) {
   const A = acos(clamp((L.upper ** 2 + len ** 2 - L.lower ** 2) / (2 * L.upper * len), -1, 1));
   const K = PI - acos(clamp((L.upper ** 2 + L.lower ** 2 - len ** 2) / (2 * L.upper * L.lower), -1, 1));
   _hipQ.setFromEuler(_e.set(line - A * L.bend - L.upperLean, 0, out, 'ZXY'));
+  if (L.tilt) _hipQ.premultiply(_tilted.setFromAxisAngle(ACROSS, -L.tilt));
   _kneeQ.setFromEuler(_e.set(K * L.bend + L.upperLean - L.lowerLean, 0, 0, 'ZXY'));
 }
 /** Where the ankle of a foot tipped by `r` is from the ground under it: its height and how far forward, left in `_off`. */
@@ -168,6 +173,8 @@ function ankleOf(L, r) {
   return _off;
 }
 const _off = { y: 0, z: 0 };
+const ACROSS = new THREE.Vector3(1, 0, 0);
+const _tilted = new THREE.Quaternion();
 const _hipQ = new THREE.Quaternion();
 const _kneeQ = new THREE.Quaternion();
 const _qx = new THREE.Quaternion();
@@ -198,11 +205,17 @@ export function poseFoot(model, i, x = 0, y = 0, z = 0, tip = 0) {
   bendLeg(L, _v);
   L.hip.quaternion.copy(_hipQ);
   L.knee.quaternion.copy(_kneeQ);
+  const { hang } = model.walk;
+  L.toes?.rotation.set(-r * (1 - hang * ramp(0.05, 0.3, abs(tip))) + tip * 0.35 * hang, 0, 0);
+  if (L.tilt) {
+    // Bent out to the side as far as it may be there, it is not enough to add up how each of them is turned.
+    L.foot.quaternion.setFromRotationMatrix(_inv.extractRotation(_m)).multiply(_hipQ).multiply(_kneeQ).invert().multiply(_qx.setFromAxisAngle(ACROSS, r));
+    return;
+  }
   // Lifted past the level, a joint's angles are given the other way about.
   const over = abs(L.hip.rotation.z) > PI / 2 ? Math.sign(L.hip.rotation.x) * PI : 0;
   const thigh = over ? over - L.hip.rotation.x : L.hip.rotation.x;
   L.foot.rotation.set(r - pitch - thigh - L.knee.rotation.x, 0, -L.hip.rotation.z + (over ? Math.sign(L.hip.rotation.z) * PI : 0));
-  L.toes?.rotation.set(-r * (1 - ramp(0.05, 0.3, abs(tip))) + tip * 0.35, 0, 0);
 }
 
 const groundAt = (m, x, z) => {

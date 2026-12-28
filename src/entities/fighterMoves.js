@@ -56,11 +56,14 @@ export function strokePose(stand, [coil, end, how = {}], s, wind) {
  * rb 0 is level), roll ('y' or 'z', the way it lies in the hand), grip (where along it the free hand takes hold, in metres) }.
  * `second`: what is in the shield's place is another weapon, held in a fist (sp 0: straight up, more: over to the front).
  */
-export function makeFighter(model, { weapon = null, shield = null, second = false, drapes = [], jaw = null, ears = [], hip = null, handL = null, wide = 0, lift = 0.16, soft = 0.02, stride = 1.02, round, swing = 1 } = {}) {
+export function makeFighter(model, { weapon = null, shield = null, second = false, drapes = [], jaw = null, ears = [], hip = null, handL = null, wide = 0, lift = 0.16, soft = 0.02, stride = 1.02, round, swing = 1, sole, hang = 0.35 } = {}) {
   const p = model.parts;
   const J = model.joints;
-  const legs = ['L', 'R'].map((s, i) => ({ hip: p[`leg${s}`], knee: p[`knee${s}`], foot: J.legs[i].foot, bend: 1 }));
-  giveFeet(model, { legs, lift, soft, stride, round, ball: 0.9, busy: /wind|bite|cast|attack|strike|recover|dash|shoot|stagger/ });
+  const legs = ['L', 'R'].map((s, i) => {
+    const toes = p[`toes${s}`];
+    return { hip: p[`leg${s}`], knee: p[`knee${s}`], foot: J.legs[i].foot, bend: 1, ...(toes && { toes, sole, toe: toes.position.z, heel: 0 }) };
+  });
+  giveFeet(model, { legs, lift, soft, stride, round, ball: 0.9, ...(legs[0].toes && { heels: false, hang }), busy: /wind|bite|cast|attack|strike|recover|dash|shoot|stagger/ });
   const base = hip || p.hip || p.body.parent;
   const { walk: W } = model;
   model.fighter = {

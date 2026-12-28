@@ -144,20 +144,11 @@ export const BODY = {
     root.side += ROLL_MID * sin(turn);
     root.y += ROLL_MID * (1 - cos(turn));
   },
-  // She sits up and opens her wings to the sun; each half of the wheel falls as they beat.
-  greatsphinx: ({ s, k, add, root, p }) => {
-    const up = k([-1.35, 0], [-0.5, 1], [-0.08, 1.08], [0.04, 0.25, 'in'], [0.5, 0.9], [0.76, 1], [0.88, 0.2, 'in'], [1.5, 0]);
-    root.x -= 0.2 * up;
-    root.y += 0.25 * up;
-    const open = k([-1.35, 0], [-0.6, 1], [1.1, 1], [1.9, 0]);
-    const beat = k([-1.35, 0], [-0.4, 0.6], [-0.06, 0.75], [0.07, -0.35, 'in'], [0.5, 0.6], [0.78, 0.75], [0.92, -0.35, 'in'], [1.5, 0]);
-    for (const w of p.wings) {
-      add(w.arm, 'y', -w.side * 1.2 * open);
-      add(w.arm, 'z', w.side * beat);
-      add(w.hand, 'z', w.side * (1.5 * open + beat * 0.7));
-    }
-    add(p.neck, 'x', -0.25 * up);
-    add(p.head, 'x', -0.12 * up);
+  // She sits up before the sun and beats her wings at it, twice: src/entities/sphinx.js has all of it but how what hangs on her swings at each.
+  greatsphinx: ({ s, k, add, p }) => {
+    const jar = k([-0.01, 0], [0.05, 1], [0.4, 0], [0.86, 0], [0.92, 1], [1.4, 0]);
+    p.lappets.forEach((g, i) => add(g, 'x', 0.16 * jar * sin(s * 26 + i)));
+    add(p.scarab, 'z', 0.14 * jar * sin(s * 24));
   },
   // He crouches, shakes his spines loose and bucks them off: src/entities/varkarn.js has all of it but how hard he shakes.
   varkarn: ({ s, k, add, p }) => {

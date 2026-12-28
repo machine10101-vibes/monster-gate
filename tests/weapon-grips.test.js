@@ -9,6 +9,8 @@ const GUARDED = ['demonknight', 'demonthroneguard', 'hellmarshal', 'shadowking',
   'slagmaster', 'cyclopsbrute', 'cinderthrall', 'furnacewarden', 'hellbrute', 'tombjackal', 'embalmer'];
 const SHOULDERED = ['blackrockking', 'cyclopsking', 'magmalord'];
 const STAVES = ['herdmaster', 'stoneseer', 'flamecaller', 'holylightbearer', 'demonhellcaster', 'sunvizier'];
+/** On its butt beside him at his post, and up and forward in both hands for a hunter. */
+const GROUNDED = ['courtthrall'];
 
 const quiet = () => new Proxy({}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : () => ({ mesh: new THREE.Object3D() })) });
 const field = () => ({
@@ -127,10 +129,94 @@ test('staffs stand upright, held by the shaft with the butt clear of the floor',
   }
 });
 
+/**
+ * What `type` does by itself in `secs` seconds: `check(weapons, at)` every twelfth of a second. When it does what goes by World 1's clock and by its
+ * own `phase`, so both are set here: it is the same `secs` every time.
+ */
+function minding(type, check, secs = 120) {
+  const real = Date.now;
+  try {
+    let now = 1798286000000;
+    Date.now = () => now;
+    const m = new Monster(field(), type, 0, 0);
+    Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0, phase: 0, serverId: 'm1', state: 'idle' });
+    const did = new Set();
+    m.t = 0;
+    for (let i = 1; i <= 60 * secs; i++) {
+      now += 1000 / 60;
+      m.t += 1 / 60;
+      m.animate(1 / 60, 12);
+      if (i < 30 || i % 5) continue;
+      did.add(m.fighting.one);
+      check(weapons(m.model), `${type} at ${m.t.toFixed(1)} s`);
+    }
+    assert.ok(did.size >= 4, 'it has been about all it does');
+  } finally {
+    Date.now = real;
+  }
+}
+
+test('Ser Corvin has his sword upright at his shoulder, whatever he does with his head, and before him for a hunter', () => {
+  const check = ([w], at) => (/chase/.test(at) ? assert.ok(w.y > 0.45 && w.z > 0.4, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`) : assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}`));
+  eachHold('sercorvin', check);
+  minding('sercorvin', check);
+});
+
+test('the Countess has her sickle up, out at her side, whatever she does with her fan, and before her for a hunter', () => {
+  const check = ([w], at) => (/chase/.test(at) ? assert.ok(w.y > 0.35 && w.z > 0.35, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`) : assert.ok(w.y > 0.6, `${at}: up ${w.y.toFixed(2)}`));
+  eachHold('countess', check);
+  minding('countess', check, 200);
+});
+
+for (const [type, whose, n, work] of [['gravewright', 'the gravedigger has his spade', 2, 'digs with it'], ['hask', 'the headsman has his axe', 0, 'hones it']]) test(`${whose} over his shoulder but when he ${work}, and across him in both hands for a hunter`, () => {
+  const back = ([w], at) => assert.ok(w.y > 0.5 && w.z < -0.3, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
+  back(weapons(MONSTER_BUILDERS[type]()), 'as built');
+  const real = Date.now;
+  try {
+    // What he does next goes by World 1's clock: it is set here, and he is watched until he has done it.
+    let now = 1798286000000;
+    Date.now = () => now;
+    const m = new Monster(field(), type, 0, 0);
+    Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0, phase: 0, serverId: 'm1', state: 'idle' });
+    const works = m.model.kind.habits[n];
+    const step = () => { now += 1000 / 60; m.t += 1 / 60; m.animate(1 / 60, 12); };
+    let [seen, worked] = [0, 0];
+    m.t = 0;
+    for (let i = 1; i <= 60 * 240 && !(seen > 300 && worked > 30); i++) {
+      step();
+      if (i < 30 || i % 5) continue;
+      if (m.fighting.one === works) { worked++; continue; }
+      seen++;
+      back(weapons(m.model), `at ${m.t.toFixed(1)} s`);
+    }
+    assert.ok(seen > 300 && worked > 30, `${seen} looks at it, and ${worked} as he ${work}`);
+    m.state = 'chase';
+    for (let i = 1; i <= 240; i++) {
+      m.z += 2.6 / 60;
+      step();
+      const [w] = weapons(m.model);
+      if (i > 60) assert.ok(w.y > 0.5 && w.z > 0.15, `hunting: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
+    }
+  } finally {
+    Date.now = real;
+  }
+});
+
+test('a halberd stands on its butt at his post, and comes down in guard for a hunter', () => {
+  for (const type of GROUNDED) {
+    eachHold(type, ([w], at) => assert.ok(at.endsWith('chase') ? w.y > 0.25 && w.z > 0.4 : w.y > 0.95, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`));
+    const { parts, root } = MONSTER_BUILDERS[type]();
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(parts.sword, true);
+    const fist = parts.handR.getWorldPosition(new THREE.Vector3()).y;
+    assert.ok(Math.abs(box.min.y) < 0.03 && fist - box.min.y > 0.3 && box.max.y - fist > 0.3, `${type}: butt at ${box.min.y.toFixed(2)}`);
+  }
+});
+
 test('the arbalest carries his crossbow level before him, the bow of it flat', () => {
   eachHold('darkdwarfbolt', ([w], at) => assert.ok(Math.abs(w.y) < 0.25 && w.z > 0.7, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`));
   const m = new Monster(field(), 'darkdwarfbolt', 0, 0);
-  Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0, serverId: 'm1', state: 'idle' });
+  Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0, phase: 0, serverId: 'm1', state: 'idle' });
   for (let i = 1; i <= 60 * 45; i++) {
     m.t = i / 60;
     m.animate(1 / 60, 12);

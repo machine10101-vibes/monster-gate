@@ -3,17 +3,25 @@ import { BROOD, COURT } from '../data/greatMobs.js';
 import { GREAT_KITS, inHollowmere, inLoomdeep } from '../data/greatKits.js';
 import { makeAreaBoss } from './areaBossAI.js';
 import { ease3 } from './beastMove.js';
+import { rigPose } from './bossSpecials.js';
 import { BROOD_RIGS } from './broodModel.js';
 import { COURT_FACES, COURT_RIGS } from './courtModel.js';
+import { buildCountess, countessTrack, DONE as ISAURA_DONE, undone } from './countess.js';
 import { FACES, buildCrawler, crawl, crawlerDead } from './crawlerAI.js';
+import { buildGrimmaul, GRIM_DONE, grimTrack, settles } from './grimmaul.js';
+import { DONE as VANE_DONE, buildGravewright, graveTrack, taken } from './gravewright.js';
 import { KINDS, gatherGreat, strikeGreat } from './greatFx.js';
+import { beheaded, buildHask, DONE as HASK_DONE, haskTrack } from './hask.js';
+import { poseMan } from './man.js';
 import { monsterEvents } from './monsterDice.js';
+import { buildSerCorvin, corvinTrack, DONE as CORVIN_DONE, vigil } from './serCorvin.js';
 import { silkling } from './silklingAI.js';
+import { buildVorgrath, comesApart, VORG_DONE, vorgTrack } from './vorgrath.js';
 
 /**
  * The twenty bosses of Castle Hollowmere and the Loomdeep: one family. Each runs on the shared boss brain
- * (src/entities/areaBossAI.js) over the attacks in src/data/greatBosses.js; the ten who stand on two legs are posed
- * there, the rest by src/entities/crawlerAI.js; what their attacks do to the floor is in src/entities/greatFx.js. What
+ * (src/entities/areaBossAI.js) over the attacks in src/data/greatBosses.js; those who stand on two legs are posed
+ * there, or by a kind of their own (REMADE), the rest by src/entities/crawlerAI.js; what their attacks do to the floor is in src/entities/greatFx.js. What
  * is here is what is each one's own: the light they carry, how they stand, and what never quite stops moving on them.
  */
 const TAU = Math.PI * 2;
@@ -21,45 +29,17 @@ const C = COURT;
 const B = BROOD;
 const mote = (m, g, at, spread, colors, R, { up = 1, size = 0.08, life = 0.8, g: fall = -0.6 } = {}) => g.fx.emit(at.x + (R() - 0.5) * spread, at.y + (R() - 0.5) * spread * 0.6, at.z + (R() - 0.5) * spread, (R() - 0.5) * 0.6, up * (0.5 + R()), (R() - 0.5) * 0.6, colors[(R() * colors.length) | 0], size, life, fall);
 
-/** Bends `parts.wings` ({ side, arm, hand }) open by `f` 0..1 with a beat on top. */
-function wingsTo(p, f, beat = 0) {
-  for (const { side: k, arm, hand } of p.wings || []) {
-    arm.rotation.set(0.12 - f * 0.1, k * (1.06 - f * 0.86), k * (0.1 * f + beat));
-    hand?.rotation.set(0, k * (0.6 - f * 0.7), -k * (1.02 * (1 - f) - beat * 0.8));
-  }
-}
-
 /**
  * What each has of its own. pal: [light, light's heart, chips, chips' other]; `stand` and `ends` change the shared
  * poses; `extra(p, info)` moves what no other body has; `live(m, info, api)` what comes off it all the time.
  */
 const OWN = {
-  gravewright: {
-    pal: [C.soul, C.soulHi, C.earth, C.bone], stand: { rx: -0.45, rz: 0.28, re: -1.35, rb: -2.0 }, ends: { slam: { rb: 0.5 } },
-    extra(p, { t, gait, c, dead, k1 = 0 }) { p.lantern?.rotation.set(Math.sin(t * 1.7) * 0.14 + gait * 0.2 * Math.sin(c), 0, Math.sin(t * 1.3) * 0.12 + (dead ? k1 : 0)); },
-    live(m, { g, bodyPoint }, k) { for (const { R } of monsterEvents(m, 'wisp', 7)) mote(m, g, bodyPoint(m, -0.12 * k, 0.86 * k, -0.3 * k), 0.5, [C.soul, C.soulHi], R, { size: 0.1 }); },
-  },
-  grimmaul: {
-    pal: [0xffb04a, 0xffe0a0, C.stone, C.earth], stand: { lean: 0.42, rx: -0.5, rz: 0.36, re: -0.9, rb: -0.7, lx: -0.5, lz: 0.4, le: -0.9, crouch: 0.26, hx: -0.3 }, tail: true,
-    live(m, { g, headPoint, enraged }) { for (const { R } of monsterEvents(m, 'breath', enraged ? 14 : 5)) { const h = headPoint(m); g.fx.emit(h.x, h.y - 0.3, h.z, Math.sin(m.yaw) * 1.6 + (R() - 0.5), 0.2, Math.cos(m.yaw) * 1.6 + (R() - 0.5), 0xd8d8e0, 0.09, 0.6, -0.4); } },
-  },
-  hask: {
-    pal: [C.blood, C.bloodHi, C.plate, C.bloodDeep], ends: { slam: { rb: 0.42 } },
-    live(m, { g, bodyPoint }, k) { for (const { R } of monsterEvents(m, 'drip', 5)) mote(m, g, bodyPoint(m, 0.2 * k, 1.1 * k, -0.4 * k), 0.8, [C.blood, C.bloodDeep], R, { up: -0.4, g: 6, life: 0.7 }); },
-  },
-  sercorvin: {
-    pal: [C.soul, C.soulHi, C.plate, C.stoneDeep], stand: { rx: -0.2, rz: 0.24, re: -0.7, rb: -0.95, lx: -0.55, lz: 0.2, le: -1.35 }, ends: { slam: { rb: 0.1 } },
-    extra(p, { t, windAs, wk = 0 }) { if (p.gun) p.gun.visible = !(windAs === 'hurl' && wk > 0.02); if (p.flame) p.flame.scale.set(1 + Math.sin(t * 9) * 0.06, 1 + Math.sin(t * 7.3) * 0.12, 1 + Math.cos(t * 8) * 0.06); },
-    live(m, { g, bodyPoint, enraged }, k) { for (const { R } of monsterEvents(m, 'neck', enraged ? 34 : 20)) mote(m, g, bodyPoint(m, 0, 1.42 * k, 0), 0.7, [C.soul, C.soulHi, C.white], R, { up: 1.8, size: 0.12, life: 0.7 }); },
-  },
-  countess: {
-    pal: [C.blood, C.bloodHi, C.clothHi, C.bloodDeep], stand: { lean: -0.04, rx: -0.4, rz: 0.4, re: -1.1, rb: -1.7, lx: -0.7, lz: 0.5, le: -1.4, hx: -0.06 }, float: 0.05,
-    live(m, { g, bodyPoint, t }, k) { for (const { R } of monsterEvents(m, 'ribbon', 16)) { const a = t * 1.5 + R() * 0.7 + (R() < 0.5 ? Math.PI : 0); const at = bodyPoint(m, Math.cos(a) * 0.55 * k, (0.5 + 0.35 * Math.sin(a * 0.7)) * k, Math.sin(a) * 0.55 * k); g.fx.emit(at.x, at.y, at.z, 0, 0.3, 0, R() < 0.3 ? C.bloodHi : C.blood, 0.13, 0.7, 0); } },
-  },
-  vorgrath: {
-    pal: [C.water, C.waterHi, C.stone, C.stoneDeep], stand: { lean: 0.3, rx: -0.35, rz: 0.36, re: -0.8, rb: -0.7, lx: -0.35, lz: 0.4, le: -0.8, crouch: 0.2, hx: -0.18 }, tail: true, wings: { rush: 1, leap: 1, sweep: 0.9, raise: 0.9, breath: 0.7, stomp: 0.8 },
-    live(m, { g, headPoint }) { for (const { R } of monsterEvents(m, 'tears', 12)) { const h = headPoint(m); g.fx.emit(h.x + (R() - 0.5) * 0.6, h.y, h.z + (R() - 0.5) * 0.6, 0, -0.2, 0, C.waterHi, 0.08, 0.7, 7); } },
-  },
+  gravewright: { pal: [C.soul, C.soulHi, C.earth, C.bone] },
+  grimmaul: { pal: [0xffb04a, 0xffe0a0, C.stone, C.earth] },
+  hask: { pal: [C.blood, C.bloodHi, C.plate, C.bloodDeep] },
+  sercorvin: { pal: [C.soul, C.soulHi, C.plate, C.stoneDeep] },
+  countess: { pal: [C.blood, C.bloodHi, C.clothHi, C.bloodDeep] },
+  vorgrath: { pal: [C.water, C.waterHi, C.stone, C.stoneDeep] },
   doctorthorne: {
     pal: [C.gas, C.gasHi, 0x3a4a18, C.cloth], stand: { lean: 0.12, rx: -0.6, rz: 0.2, re: -1.0, rb: -1.6, lx: -0.8, lz: 0.1, le: -1.2, hx: 0.1 },
     extra(p, { t, gait, c }) { p.censer?.rotation.set(Math.sin(t * 1.9) * 0.2 + Math.sin(c) * 0.2 * gait, 0, Math.sin(t * 1.3) * 0.16); },
@@ -112,13 +92,62 @@ const OWN = {
 };
 
 /** Those who fight with their own hands: the ribbon behind a stroke comes off the claws, which are carved with the forearm (src/entities/strikeFx.js). */
-const BARE = new Set(['grimmaul', 'vorgrath', 'patchwork']);
+const BARE = new Set(['patchwork']);
 const bareHanded = (rig) => () => {
   const model = rig();
   const { elbowL, elbowR } = model.parts;
   model.parts.strikers = [elbowR, elbowL].map((node) => ({ node, kind: 'claw' }));
   return model;
 };
+
+/**
+ * Those whose bodies are carved on the man's rig (src/entities/man.js) and who move by a kind of their own: { build, head, plate: how high his name
+ * is, both by his scale; track: whatever of a blow is more than a coil and a stroke; throws: which of them is something thrown, that he must
+ * know the reach of; leaps: which of them is a leap, that carries him with it (`m.leap`); dies: `(m, dt, u, side)`, his end; gone: when he goes to dust }.
+ */
+const REMADE = {
+  grimmaul: { build: buildGrimmaul, head: { fwd: 0.5, up: 1.7 }, plate: 2.3, track: grimTrack, leaps: 'moonleap', dies: settles, gone: GRIM_DONE.gone },
+  gravewright: { build: buildGravewright, head: { fwd: 0.19, up: 1.56 }, plate: 2.48, track: graveTrack, throws: 'coffintoss', dies: taken, gone: VANE_DONE.gone },
+  hask: { build: buildHask, head: { fwd: 0.27, up: 1.76 }, plate: 2.6, track: haskTrack, throws: 'blockthrow', dies: beheaded, gone: HASK_DONE.gone },
+  sercorvin: { build: buildSerCorvin, head: { fwd: 0.4, up: 1.3 }, plate: 2.5, track: corvinTrack, throws: 'skullfire', dies: vigil, gone: CORVIN_DONE.gone },
+  countess: { build: buildCountess, head: { fwd: 0.2, up: 1.66 }, plate: 2.56, track: countessTrack, dies: undone, gone: ISAURA_DONE.gone },
+  vorgrath: { build: buildVorgrath, head: { fwd: 0.6, up: 1.5 }, plate: 2.5, track: vorgTrack, leaps: 'stonefall', dies: comesApart, gone: VORG_DONE.gone },
+};
+/**
+ * Where a leap has carried its body, from where the monster itself is: { x, z in metres of the model; k: how far over it is, 0 to 1 }. It is off the
+ * floor from the middle of the windup and down as that ends; the strike then takes the monster the same way, and the body waits there for it.
+ */
+function leapOf(m, { stance, lungeTo, ringOf }, lunge, { wind, hit, wk, bt }) {
+  // (Whoever has only just come sees him land, and not where from.)
+  if (wind) m.sprung = true;
+  else if (!m.sprung) return null;
+  const at = stance(m);
+  const k = wind ? Math.min(1, Math.max(0, wk * 2 - 1)) : 1;
+  const to = lungeTo(at, lunge, ringOf(m));
+  const w = (wind || hit ? 1 : Math.max(0, 1 - bt * 5)) / (m.baseScale || 1);
+  const dx = (at.x + (to.x - at.x) * k - m.x) * w;
+  const dz = (at.z + (to.z - at.z) * k - m.z) * w;
+  return { x: dx * Math.cos(m.yaw) - dz * Math.sin(m.yaw), z: dx * Math.sin(m.yaw) + dz * Math.cos(m.yaw), k };
+}
+/** Such a one, for the shared brain. */
+const manBody = ({ track, throws, leaps, dies, gone }, { skills, scale }, apiOf) => ({
+  gone,
+  pose(p, info, m) {
+    const { dt, t, ctx, atk, s, windS } = info;
+    if (atk !== leaps) m.sprung = false;
+    m.leap = leaps && atk === leaps ? leapOf(m, apiOf(), skills[leaps].lunge, info) : null;
+    if (throws) m.throwTo = skills[throws].off / (m.baseScale || scale);
+    poseMan(m, dt, { t, hk: ctx.hk, look: ctx.lookSm, s: atk ? s : null, wind: windS, blow: atk, track: (stand) => rigPose(m, stand) || (atk && track?.(stand, s, windS, atk)) });
+    return { rootY: 0, level: true };
+  },
+  dead(m, dt, c) {
+    const o = m.obj;
+    o.position.set(m.x, m.y, m.z);
+    o.rotation.set(0, m.yaw, 0);
+    dies(m, dt, c.u, m.deadSide || 1);
+    m.model.mat.emissive.setRGB(0, 0, 0);
+  },
+});
 
 function make(type) {
   const b = GREAT_BOSSES[type];
@@ -128,17 +157,18 @@ function make(type) {
   const man = b.form === 'man';
   const kit = GREAT_KITS[type];
   const { scale } = b;
+  const anew = REMADE[type];
   const pal = { tele: light, glow: [light, heart, light, 0xffffff], debris: [chip, chip2, chip, light], dust: chip, arc: { color: light, hot: heart }, scorch: 0, beam: light, flare: [((light >> 16) & 255) / 620, ((light >> 8) & 255) / 620, (light & 255) / 620] };
-  const plateY = (man ? 2.12 : FACES[type].up + (type === 'ysmera' ? 1.4 : type === 'khezzik' ? 1.9 : 0.9)) * scale;
+  const plateY = (anew ? anew.plate : man ? 2.12 : FACES[type].up + (type === 'ysmera' ? 1.4 : type === 'khezzik' ? 1.9 : 0.9)) * scale;
   let boss = null;
   const cfg = {
     type,
-    def: { name: b.name, hp: b.hp, radius: b.radius, speed: b.speed, dmg: b.dmg, gold: b.gold, aggro: b.lord ? 31 : 21, build: man ? BARE.has(type) ? bareHanded(COURT_RIGS[type]) : COURT_RIGS[type] || BROOD_RIGS[type] : () => buildCrawler(type) },
+    def: { name: b.name, hp: b.hp, radius: b.radius, speed: b.speed, dmg: b.dmg, gold: b.gold, aggro: b.lord ? 31 : 21, build: anew ? anew.build : man ? BARE.has(type) ? bareHanded(COURT_RIGS[type]) : COURT_RIGS[type] || BROOD_RIGS[type] : () => buildCrawler(type) },
     fx: { spark: [heart, light, 0xffffff], burst: [chip, light, heart], death: [chip, chip2, light, heart, 0xffffff], plateY, deathDur: b.lord ? 3.6 : 3.2, rageText: b.rage },
     scale, kit, ring: kit.ring, inside: b.den === 'hollowmere' ? inHollowmere : inLoomdeep,
     cooldown: b.lord ? GREAT_LORD_COOLDOWN : GREAT_COOLDOWN, rage: GREAT_RAGE, roles, pal,
     teleOf: (skill) => KINDS[b.skills[skill].fx].tele,
-    stand: own.stand, ends: own.ends, head: man ? COURT_FACES[type] : FACES[type],
+    stand: own.stand, ends: own.ends, head: anew ? anew.head : man ? COURT_FACES[type] : FACES[type],
     strikes: Object.fromEntries(Object.keys(b.skills).map((k) => [k, (m, api) => strikeGreat(m, k, api)])),
     tones: Object.fromEntries(Object.entries(b.skills).map(([k, s]) => { const [hz, , wave] = KINDS[s.fx].sound; return [k, [hz * 0.6, s.wind * 0.9, wave]]; })),
     live(m, info) {
@@ -146,17 +176,12 @@ function make(type) {
       own.live?.(m, info, scale);
     },
     extra(p, info) {
-      const { t, dt, gait, c, windAs, hitAs, wk = 0, sk = 0, enraged, dead, k0 = 0, k1 = 0 } = info;
+      const { t, dead } = info;
       if (own.float && !dead) p.hip.position.y += own.float * (1 + Math.sin(t * 1.6) * 0.3);
-      if (own.wings) {
-        const want = dead ? 0.3 * k0 : (own.wings[windAs] ?? own.wings[hitAs]) !== undefined ? (own.wings[windAs] ?? own.wings[hitAs]) * (windAs ? ease3(Math.min(1, wk * 1.8)) : 1) : enraged ? 0.4 : 0.2;
-        p.open = (p.open ?? 0.2) + (want - (p.open ?? 0.2)) * Math.min(1, dt * (hitAs ? 12 : 5));
-        wingsTo(p, p.open, dead ? -0.4 * k1 : hitAs ? -Math.sin(sk * Math.PI) * 0.6 : windAs === 'leap' && wk > 0.5 ? Math.sin(t * 18) * 0.34 : Math.sin(t * 1.4) * 0.05 + Math.sin(c * 2) * 0.05 * gait);
-      }
-      if (own.tail) (p.tail || []).forEach((g, i) => g.rotation.set([0.4, 0.05, -0.1, -0.24][i] * (hitAs === 'rush' ? 0.4 : 1) - (dead && i === 0 ? 1.5 * k1 : 0), (dead ? i * 0.12 * k1 : Math.sin(t * 1.3 - i * 0.8) * (0.1 + i * 0.05) + Math.sin(c - i * 0.7) * 0.1 * gait) + (hitAs === 'sweep' || hitAs === 'rake' ? Math.sin(sk * Math.PI) * 0.4 : 0), 0));
       own.extra?.(p, info);
     },
   };
+  if (anew) cfg.body = manBody(anew, b, () => boss.api);
   if (!man) {
     cfg.body = {
       // Its feet keep to the floor: a stride is as long as the ground it covers.

@@ -13,11 +13,12 @@ import { carveForm, ell } from '../src/entities/giantForm.js';
 const COST = {
   cyclopsbrute: 72, cyclopshurler: 58, herdmaster: 125, stoneseer: 75, cyclopsking: 175,
   cinderthrall: 65, embercaster: 60, furnacewarden: 105, flamecaller: 88, magmalord: 170,
-  hellbrute: 86, hellcaller: 60, chainwarden: 105, pittyrant: 170, tombjackal: 48, embalmer: 46, sunvizier: 84,
+  hellbrute: 86, hellcaller: 60, chainwarden: 105, pittyrant: 170, tombjackal: 48, embalmer: 46, sunvizier: 84, greatsphinx: 175,
+  courtthrall: 76, bloodacolyte: 46, gravehusk: 40, gravewright: 76, grimmaul: 82, hask: 80, sercorvin: 84, countess: 76, vorgrath: 90,
   tuskbeetle: 82, varkarn: 178,
   grandiose: 155, morrowgaunt: 130, gloamhound: 48, bellwarden: 165, shellscuttler: 34, thornling: 38, velthra: 180, stormfledgling: 60, skyrend: 185, bogling: 50, quagmaw: 180, strawling: 48, grimthresh: 130,
 };
-const BEASTS = ['varkarn', 'tuskbeetle', 'grandiose', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'thornling', 'velthra', 'stormfledgling', 'skyrend', 'bogling', 'quagmaw'];
+const BEASTS = ['varkarn', 'tuskbeetle', 'grandiose', 'morrowgaunt', 'gloamhound', 'bellwarden', 'shellscuttler', 'thornling', 'velthra', 'stormfledgling', 'skyrend', 'bogling', 'quagmaw', 'greatsphinx'];
 const GIANTS = Object.keys(COST).filter((t) => !BEASTS.includes(t));
 const built = new Map();
 const model = (type) => built.get(type) || built.set(type, MONSTER_BUILDERS[type]()).get(type);
@@ -107,6 +108,14 @@ test('Skyrend keeps every joint the game moves it by', () => {
   for (const o of [p.crestTip, ...p.wings.flatMap((w) => [w.wrist, w.tip])]) assert.ok(o?.isObject3D, 'its lightning has somewhere to start');
 });
 
+test('Ankharet keeps every joint the game moves her by', () => {
+  const { parts: p, walk } = model('greatsphinx');
+  const wings = p.wings.flatMap((w) => [w.a, w.b, w.c, w.lots]);
+  for (const o of [p.body, p.rump, p.neck, p.head, p.jaw, p.lids, p.lappets, p.braid, p.cobra, p.snake, p.scarab, p.sun, p.rays, p.obelisk, p.tail, p.claws, wings, walk.legs.flatMap((L) => [L.hip, L.knee, L.foot])].flat(3)) assert.ok(o?.isObject3D && meshes(o).length, 'a joint has something on it');
+  assert.deepEqual([walk.legs.length, p.wings.length, p.wings[0].lots.length, p.lids.length, p.tail.length], [4, 2, 5, 2, 3]);
+  assert.ok(!p.sun.visible && !p.obelisk.visible, 'the sun and the stone are put away');
+});
+
 test('the Bogling keeps every joint the game moves it by', () => {
   const { parts: p, walk } = model('bogling');
   for (const o of [p.body, p.rump, p.reeds, p.head, p.jaw, p.pouch, p.tongue, p.tip, p.eyes.flatMap((e) => [e, e.lid]), p.gills, p.lures.flatMap((l) => [l.stalk, l.rod, l.lamp]), p.tail, walk.legs.flatMap((L) => [L.hip, L.knee, L.foot])].flat()) assert.ok(o?.isObject3D && meshes(o).length, 'a joint has something on it');
@@ -166,7 +175,7 @@ test('their feet reach the ground and nothing hangs below it', () => {
 });
 
 test('every player sees the same monster: nothing in them is thrown by dice', () => {
-  for (const f of ['giantForm', 'giantBody', 'cyclopsKingForm', 'cyclopsKing', 'tornBlock', 'cyclopsForm', 'cyclopsRig', 'cyclopsBruteForm', 'cyclopsBrute', 'cyclopsHurlerForm', 'cyclopsHurler', 'hurledStone', 'herdmasterForm', 'herdmaster', 'plantedStaff', 'stoneSeerForm', 'stoneSeer', 'cinderForm', 'cinderThrallForm', 'cinderThrall', 'emberCasterForm', 'emberCaster', 'furnaceWardenForm', 'furnaceWarden', 'flamecallerForm', 'flamecaller', 'magmaLordForm', 'magmaLord', 'openPalm', 'cinderModel', 'varkarnForm', 'varkarn', 'giantModel', 'grandioseModel', 'grandioseForm', 'grandioseMoves', 'finSail', 'morrowgauntForm', 'morrowgaunt', 'bellwardenForm', 'bellwarden', 'crabLegs', 'velthraForm', 'velthra', 'briarPaint', 'stormfledglingForm', 'stormfledgling', 'stormPaint', 'skyrendForm', 'skyrend', 'fenPaint', 'boglingForm', 'bogling', 'quagmawForm', 'quagmaw', 'lowBody', 'tombForm', 'tombJackalForm', 'tombJackal', 'embalmerForm', 'embalmer', 'sunVizierForm', 'sunVizier', 'strawPaint', 'strawlingForm', 'strawling', 'grimthreshForm', 'grimthresh']) {
+  for (const f of ['giantForm', 'courtThrallForm', 'courtThrall', 'bloodAcolyteForm', 'bloodAcolyte', 'graveHuskForm', 'graveHusk', 'handTo', 'gravewrightForm', 'gravewright', 'grimmaulForm', 'grimmaul', 'haskForm', 'hask', 'serCorvinForm', 'serCorvin', 'countessForm', 'countess', 'vorgrathForm', 'vorgrath', 'giantBody', 'cyclopsKingForm', 'cyclopsKing', 'tornBlock', 'cyclopsForm', 'cyclopsRig', 'cyclopsBruteForm', 'cyclopsBrute', 'cyclopsHurlerForm', 'cyclopsHurler', 'hurledStone', 'herdmasterForm', 'herdmaster', 'plantedStaff', 'stoneSeerForm', 'stoneSeer', 'cinderForm', 'cinderThrallForm', 'cinderThrall', 'emberCasterForm', 'emberCaster', 'furnaceWardenForm', 'furnaceWarden', 'flamecallerForm', 'flamecaller', 'magmaLordForm', 'magmaLord', 'openPalm', 'cinderModel', 'varkarnForm', 'varkarn', 'giantModel', 'grandioseModel', 'grandioseForm', 'grandioseMoves', 'finSail', 'morrowgauntForm', 'morrowgaunt', 'bellwardenForm', 'bellwarden', 'crabLegs', 'velthraForm', 'velthra', 'briarPaint', 'stormfledglingForm', 'stormfledgling', 'stormPaint', 'skyrendForm', 'skyrend', 'fenPaint', 'boglingForm', 'bogling', 'quagmawForm', 'quagmaw', 'lowBody', 'tombForm', 'tombJackalForm', 'tombJackal', 'embalmerForm', 'embalmer', 'sunVizierForm', 'sunVizier', 'sphinxForm', 'sphinx', 'strawPaint', 'strawlingForm', 'strawling', 'grimthreshForm', 'grimthresh']) {
     assert.doesNotMatch(readFileSync(new URL(`../src/entities/${f}.js`, import.meta.url), 'utf8'), /Math\.random|Date\.now|performance\.now/, f);
   }
   const make = () => carveForm({ K: 1.5, box: [-6, 6, -6, 6, -6, 6], shapes: [ell('a', [0, 0, 0], [4, 5, 3]), ell('b', [2, 2, 0], [2, 2, 2])], paint: (q) => (q.d > 0 ? 0 : 0x804020 + Math.round(q.ny * 8)) });
