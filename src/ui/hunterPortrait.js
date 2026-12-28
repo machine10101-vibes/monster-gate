@@ -1,4 +1,4 @@
-import { renderThumbNow } from './catalog.js';
+import { renderThumbNow, sharp } from './catalog.js';
 import { FACES } from './monsterFaces.data.js';
 
 /** How each portrait on the page was painted, to paint it again (repaintPortraits). */
@@ -15,7 +15,7 @@ export function paintHunterPortrait(element, name, look, armor, kit = look?.cls)
   element.replaceChildren(initials);
   if (!look) return;
   try {
-    const portrait = renderThumbNow({ kind: 'portrait', id: JSON.stringify([look, armor?.helm, armor?.chest, kit]), look, armor, kit }, 96);
+    const portrait = renderThumbNow({ kind: 'portrait', id: JSON.stringify([look, armor?.helm, armor?.chest, kit]), look, armor, kit }, sharp(96));
     element.replaceChildren(portrait);
   } catch {
     // Keep initials when the catalog's offscreen renderer is unavailable.
@@ -44,7 +44,7 @@ export function paintMonsterPortrait(element, type) {
 
 function drawMonsterPortrait(element, type) {
   try {
-    element.replaceChildren(renderThumbNow({ kind: 'monsterPortrait', id: type }, 64));
+    element.replaceChildren(renderThumbNow({ kind: 'monsterPortrait', id: type }, sharp(64)));
   } catch {
     element.hidden = true;
   }

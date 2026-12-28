@@ -23,7 +23,7 @@ import { HOTBAR_HOLD_MS, availableHotbarSkills, readHotbarLocked, writeHotbarLoc
 import { mountGear } from './gear.js';
 import { mountBag } from './bag.js';
 import { mountStorage } from './storage.js';
-import { flushThumbs, renderThumb, renderThumbNow } from './catalog.js';
+import { flushThumbs, renderThumb, renderThumbNow, sharp } from './catalog.js';
 import { mountSpellbook } from './spellbook.js';
 import { mountPvp } from './pvp.js';
 import { mountPet } from './pet.js';
@@ -360,7 +360,7 @@ export class HUD {
       let renderedGear = false;
       if (gear) {
         try {
-          b.appendChild(renderThumbNow({ kind: gear.type === 'weapon' ? 'weapon' : 'armor', id: gear.id }, 64));
+          b.appendChild(renderThumbNow({ kind: gear.type === 'weapon' ? 'weapon' : 'armor', id: gear.id }, sharp(64)));
           renderedGear = true;
         } catch {
           // A lost secondary WebGL context must not leave the whole hotbar blank.
@@ -370,7 +370,7 @@ export class HUD {
       const ref = it.bagRef;
       if (!renderedGear && (ref?.k === 'good' || ref?.k === 'part')) {
         try {
-          b.appendChild(renderThumbNow({ kind: ref.k === 'good' ? 'good' : 'material', id: ref.id }, 64));
+          b.appendChild(renderThumbNow({ kind: ref.k === 'good' ? 'good' : 'material', id: ref.id }, sharp(64)));
           renderedGear = true;
         } catch {
           // Fall back to the plain icon below.

@@ -380,6 +380,15 @@ function disposeSubject(s) {
   });
 }
 
+/** The side every item picture is drawn at. */
+const DRAWN = 192;
+
+/**
+ * How many pixels a picture `px` wide on the page needs to be sharp on this screen (a phone packs two or three into
+ * each), up to all the pixels it is drawn with. The page must give the picture its size (`data-px` in style.css).
+ */
+export const sharp = (px) => Math.min(Math.max(DRAWN, px), Math.round(px * Math.min(3, Math.max(1, globalThis.devicePixelRatio || 1))));
+
 class Stage {
   constructor() {
     this.makeRenderer();
@@ -489,12 +498,17 @@ class Stage {
   thumb(spec, silhouette, px = 192) {
     const key = `${spec.kind}:${spec.id || ''}:${silhouette ? 1 : 0}`;
     const cv = document.createElement('canvas');
-    cv.width = px;
-    cv.height = px;
+    const side = sharp(px);
+    cv.width = side;
+    cv.height = side;
+    // As wide on the page as it was asked for, wherever no rule there says otherwise.
+    cv.dataset.px = px;
+    cv.style.setProperty('--px', `${px}px`);
     const ctx = cv.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
     const done = this.cache.get(key);
-    if (done) ctx.drawImage(done, 0, 0, px, px);
-    else this.queue.push({ key, spec, silhouette, ctx, px });
+    if (done) ctx.drawImage(done, 0, 0, side, side);
+    else this.queue.push({ key, spec, silhouette, ctx, px: side });
     return cv;
   }
 
@@ -505,16 +519,18 @@ class Stage {
     if (!src) {
       const subject = buildSubject(spec, false);
       src = document.createElement('canvas');
-      src.width = 192;
-      src.height = 192;
-      this.draw(subject, subject.yaw, src.getContext('2d'), 192, 192);
+      src.width = DRAWN;
+      src.height = DRAWN;
+      this.draw(subject, subject.yaw, src.getContext('2d'), DRAWN, DRAWN);
       disposeSubject(subject);
       if (!this.lost()) this.cache.set(key, src);
     }
     const cv = document.createElement('canvas');
     cv.width = px;
     cv.height = px;
-    cv.getContext('2d').drawImage(src, 0, 0, px, px);
+    const ctx = cv.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(src, 0, 0, px, px);
     return cv;
   }
 
@@ -534,9 +550,9 @@ class Stage {
       if (!src) {
         const subject = buildSubject(job.spec, job.silhouette);
         const tmp = document.createElement('canvas');
-        tmp.width = 192;
-        tmp.height = 192;
-        this.draw(subject, subject.yaw, tmp.getContext('2d'), 192, 192);
+        tmp.width = DRAWN;
+        tmp.height = DRAWN;
+        this.draw(subject, subject.yaw, tmp.getContext('2d'), DRAWN, DRAWN);
         disposeSubject(subject);
         if (!this.lost()) this.cache.set(job.key, tmp);
         src = tmp;

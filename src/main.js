@@ -38,7 +38,7 @@ import { Input } from './engine/input.js';
 import { hideRadiusPx, hideUniforms } from './engine/materials.js';
 import { Player } from './entities/player.js';
 import { buildHeld } from './entities/humanoid.js';
-import { groundItemMesh } from './world/groundItemModel.js';
+import { groundArmorMesh, groundItemMesh } from './world/groundItemModel.js';
 import { Spawner } from './entities/monsters.js';
 import { startStatOverrides } from './net/statLoad.js';
 import { RemoteHunter } from './entities/remote.js';
@@ -4602,7 +4602,7 @@ class Game {
     return new THREE.Mesh(geo, mat);
   }
 
-  /** A piece of gear lying on the ground: the weapon itself, or a dark (or holy) gem for armour. */
+  /** A piece of gear lying on the ground: the weapon itself, or for armour a dark (or holy) gem until dressDrops. */
   gearMesh(gear) {
     const holy = gear.monster === 'holyknight';
     if (gear.type === 'weapon') {
@@ -4615,7 +4615,30 @@ class Game {
     const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.34), new THREE.MeshBasicMaterial({ color: holy ? 0xffffff : 0x2a2a30 }));
     const halo = new THREE.Mesh(new THREE.OctahedronGeometry(0.46), new THREE.MeshBasicMaterial({ color: col, wireframe: true }));
     mesh.add(core, halo);
+    mesh.userData.gem = true;
     return mesh;
+  }
+
+  /** Armour on the ground turns from its gem into the piece itself, one at a time: the first of a kind takes a moment to build. */
+  dressDrops() {
+    if (this.time < (this.dressAt || 0)) return;
+    const k = this.pickups.find((p) => p.mesh.userData.gem && !p.done);
+    if (!k) return;
+    this.dressAt = this.time + 0.15;
+    const gem = k.mesh;
+    gem.userData.gem = false;
+    let worn = null;
+    try {
+      worn = groundArmorMesh(gearById(k.gearId));
+    } catch (err) {
+      console.warn('no model for armour on the ground', k.gearId, err);
+    }
+    if (!worn) return;
+    worn.rotation.y = gem.rotation.y;
+    k.holder.remove(gem);
+    gem.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+    k.holder.add(worn);
+    k.mesh = worn;
   }
 
   dropStack(k, id, n, x, y, z, sit = null) {
@@ -4919,6 +4942,7 @@ class Game {
 
   updatePickups(dt) {
     const P = this.player.pos;
+    this.dressDrops();
     for (const k of this.pickups) {
       if (k.serverGround) {
         this.updateGroundPickup(k, P);
