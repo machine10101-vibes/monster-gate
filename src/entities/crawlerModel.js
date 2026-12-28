@@ -9,7 +9,6 @@ import { GLOW } from './piratePaint.js';
  * The brood of the Loomdeep that goes on more legs than two, carved with src/entities/giantForm.js. +z is forward, +y is
  * up, x > 0 is to its left; a design unit is S metres and the game scales the whole model up (src/data/greatBosses.js).
  *
- *   Siccara, the Pale Reaper     an orchid mantis, all petals until the scythes come out
  *   Vess-Kir, the Hornet Matriarch  black and venom green, crowned in her own paper
  *   Lumivane, the Gloammoth      furred like a bear, the moon on each wing, a lantern for a tail
  *   Omm, the Unhatched           a grub the size of a boat, still half in its egg
@@ -49,7 +48,6 @@ const fur = (ramp, q, thick = 1.6, more = 0, seed = 711) => {
 const glowRamp = (list) => list.map((c) => c | GLOW);
 
 const CHITIN = [0x100c14, 0x1c1622, 0x2c2234, 0x403248, 0x5a4866, 0x806c90];
-const PETAL = [0x8a4a66, 0xb8708c, 0xdc9cb2, 0xf2c4d0, 0xfae0e4, 0xffffff];
 const IVORY = [0x6e6456, 0x968a76, 0xbcb09a, 0xdcd2be, 0xf2ecde, 0xffffff];
 const STEEL = [0x2a2c38, 0x4a4e60, 0x747a90, 0xa2aac0, 0xd0d8ea, 0xf6faff];
 const GOLD = [0x3e2a08, 0x6e4c10, 0xa0761c, 0xd0a42e, 0xf0cc58, 0xfff0a8];
@@ -110,78 +108,6 @@ const legPaint = (ramp, { band = 0.24, tip = null, joint = null } = {}) => (q, l
   if (tip && low && t > 0.82) return lit(tip, q, 0.1);
   return lit(ramp, q, (mod(t * 5, 1) < band ? -0.26 : 0) - (low ? t * 0.16 : 0));
 };
-
-/* ------------------------------------------------------------ Siccara, the Pale Reaper ------------------------------------------------------------ */
-
-function siccara() {
-  const vein = (q, u, v) => Math.abs(mod(u * 0.8 + Math.sin(v * 0.3) * 0.4, 2.4) - 1.2) < 0.22;
-  const petal = (tag, a, b, w, up) => web(tag, a, b, [a[0] + w[0] * 0.3, a[1] + w[1] * 0.3 + up * 0.2, a[2] + w[2] * 0.3], [b[0] + w[0], b[1] + w[1] + up, b[2] + w[2]], 0.6, { dip: -0.22 });
-  const petalPaint = (q, more = 0) => { if (q.d > 0) return 0; const p = q.shape.at(q.x, q.y, q.z); return p.edge < 1 ? PETAL[0] : vein(q, p.s * 14, p.t * 20) ? PETAL[2] : toneAt(PETAL, 0.42 + p.t * 0.4 + q.ny * 0.16 + more); };
-  const body = () => carveForm({
-    K: 1.6, pivot: [0, 24, 0], box: [-12, 12, 12, 40, -12, 14], core: PETAL[0], blend: 2, shapes: [ell('hip', [0, 24, -1], [5.6, 5.4, 8]), path('neck', [[0, 25, 4], [0, 31, 8]], 4.4, 3.4), ...both((s) => [petal('petal', [s * 4, 26, 2], [s * 10, 34, -6], [s * -2, -2, -5], 1)])],
-    paint: (q) => (q.tag === 'petal' ? petalPaint(q) : ringed(IVORY, q, q.z, 4)),
-  });
-  // The long upright breast: she carries it like a dancer.
-  const chest = () => carveForm({
-    K: 1.7, pivot: [0, 30, 7], box: [-11, 11, 24, 58, 0, 20], core: PETAL[0], blend: 1.6, shell: 0.6,
-    shapes: [path('chest', [[0, 29, 7], [0, 40, 11], [0, 50, 11]], 3.6, 3.8), ell('breast', [0, 46, 11.6], [5, 5.4, 4]), ...both((s) => [petal('petal', [s * 2.6, 38, 8], [s * 9.6, 50, 4], [s * -3, 5, 0], 1), petal('petal', [s * 2, 32, 5], [s * 8, 40, 0], [s * -3, 4, 0], 0)])],
-    paint: (q) => (q.tag === 'petal' ? petalPaint(q, 0.06) : q.d > 0 ? 0 : Math.abs(q.x) < 0.5 && q.nz > 0 ? PETAL[1] : ringed(IVORY, q, q.y, 4.4, 0.06)),
-  });
-  const head = () => carveForm({
-    K: 2, pivot: [0, 52, 11], box: [-15, 15, 45, 76, 4, 22], core: PETAL[0], blend: 1, shell: 0.4,
-    shapes: [
-      ell('face', [0, 56, 13], [5.2, 4.4, 3.8]), path('chin', [[0, 54.6, 14], [0, 50, 15.6]], 2.8, 1), ell('crown', [0, 60, 12], [2.6, 3, 2.4]),
-      ...both((s) => [ell('eye', [s * 6.2, 58.4, 13.2], [3.3, 4.2, 3.3], { rot: [0, 0, s * -0.5], hard: true }), path('feeler', [[s * 1.6, 60, 14], [s * 4, 68, 17], [s * 8, 74, 15]], 0.6, 0.3, { hard: true }), petal('petal', [s * 1, 61, 11], [s * 4.6, 69, 8], [s * -3.4, 1, 0], 0)]),
-    ],
-    paint: (q) => {
-      if (q.tag === 'petal') return petalPaint(q, 0.1);
-      if (q.d > 0) return 0;
-      if (q.tag === 'feeler') return mod(q.y, 2.4) < 1.2 ? PETAL[1] : IVORY[4];
-      // Jade eyes with the false pupil that follows whoever looks.
-      if (q.tag === 'eye') return Math.hypot(Math.abs(q.x) - 7, q.y - 58) < 0.9 && q.nz > 0.3 ? BLACK : mod(q.y + q.x * 0.4, 1.6) < 0.5 ? 0x4aa878 | GLOW : q.ny > 0.3 ? 0xd8ffe8 | GLOW : 0x7ad8a4 | GLOW;
-      return Math.abs(q.x) < 0.4 && q.nz > 0.2 ? PETAL[1] : lit(IVORY, q, 0.12);
-    },
-  });
-  const jaw = (s) => carveForm({ K: 2.2, pivot: [s * 1, 50.6, 15.4], box: [s > 0 ? -1 : -5, s > 0 ? 5 : 1, 45, 53, 13, 19], core: PETAL[0], shapes: [path('fang', [[s * 1, 50.6, 15.4], [s * 2.6, 48.6, 16.4], [s * 0.8, 46.8, 16.6]], 0.9, 0.3)], paint: (q) => (q.d > 0 ? 0 : lit(RUST, q, 0.1)) });
-  const A = (s) => ({ sh: [s * 4.4, 48, 13], el: [s * 9, 40, 19], wr: [s * 10, 56, 26] });
-  const arm = (s) => { const a = A(s); return carveForm({ K: 1.7, pivot: a.sh, box: [s > 0 ? 0 : -14, s > 0 ? 14 : 0, 34, 54, 8, 25], core: PETAL[0], shapes: [path('arm', [a.sh, [s * 7, 43.6, 17.4], a.el], 2.4, 2)], paint: (q) => (q.d > 0 ? 0 : lit(IVORY, q, 0.06)) }); };
-  // The upper arm of the trap: broad, and toothed down its inside edge.
-  const fore = (s) => { const a = A(s); return carveForm({ K: 1.8, pivot: a.el, box: [s > 0 ? 3 : -17, s > 0 ? 17 : -3, 35, 62, 12, 34], core: PETAL[0], shapes: [path('arm', [a.el, [s * 10, 48, 24.6], a.wr], 3.2, 2, { flat: 0.62 }), ...Array.from({ length: 6 }, (_, i) => horn('tooth', [s * 9.6, 42 + i * 2.4, 22 + i * 0.8 + 1.4], [0, 0.1, 1], 3.6, 0.7))], paint: (q) => (q.d > 0 ? 0 : q.tag === 'tooth' ? toneAt(STEEL, 0.5 + q.shape.along(q.x, q.y, q.z) * 0.5) : Math.abs(q.nx) > 0.7 && Math.hypot(q.y - 45, q.z - 22) < 2 ? 0x7ad8a4 | GLOW : lit(q.nz < 0 ? PETAL : IVORY, q, 0.08)) }); };
-  // And the scythe: a man's height of it, white bone ground to a silver edge.
-  const hand = (s) => {
-    const a = A(s);
-    const pts = [a.wr, [s * 10.4, 51, 35], [s * 10, 42, 43], [s * 9, 29, 46]];
-    const blade = path('blade', pts, 3.6, 0.7, { flat: 0.4, hard: true, pow: 1.4 });
-    return carveForm({ K: 1.9, pivot: a.wr, box: [s > 0 ? 5 : -15, s > 0 ? 15 : -5, 26, 62, 20, 52], core: IVORY[1], shapes: [blade, ell('knob', a.wr, 2.4), ...Array.from({ length: 6 }, (_, i) => { const t = 0.12 + i * 0.12; const k = t * 3; const j = Math.min(2, Math.floor(k)); const at = pts[j].map((v, n) => lerp(v, pts[j + 1][n], k - j)); return horn('tooth', [at[0], at[1] - 0.3, at[2] - 0.3], [0, -0.7, -0.7], 4.6 - t * 2, 0.9); })],
-      paint: (q) => {
-        if (q.d > 0) return 0;
-        if (q.tag !== 'blade') return lit(IVORY, q, 0.1);
-        const t = blade.along(q.x, q.y, q.z);
-        // The outer curve is bone, the inner the edge.
-        const inner = q.ny < -0.3 || q.nz < -0.2;
-        return t > 0.94 || (inner && t > 0.08) ? toneAt(STEEL, 0.76 + q.ny * 0.2) : t < 0.2 ? lit(PETAL, q) : lit(IVORY, q, 0.1 - (Math.abs(mod(t * 9, 1) - 0.5) < 0.12 ? 0.2 : 0));
-      } });
-  };
-  const T = [[0, 24, -7], [0, 27, -16], [0, 31, -26]];
-  const tail = (i) => { const a = T[i]; const c = [0, a[1] + 2, a[2] - 5]; return carveForm({
-    K: 1.6, pivot: a, box: [-16, 16, a[1] - 9, a[1] + 19, a[2] - 18, a[2] + 5], core: PETAL[0], blend: 1.4, shell: 0.4,
-    shapes: [ell('shell', c, [6.6 - i * 1.2, 5.8 - i, 7.4 - i * 0.6]), ...both((s) => [petal('petal', [s * (4 - i), c[1] + 1, c[2] + 3], [s * (14 - i * 2.6), c[1] + 8 - i, c[2] - 5], [s * -5, 2, -5], 2), ...(i === 2 ? [horn('cerc', [s * 1.6, c[1], c[2] - 5], [s * 0.5, 0.2, -1], 7, 0.8)] : [])])],
-    paint: (q) => (q.tag === 'petal' ? petalPaint(q, i * -0.04) : q.tag === 'cerc' ? (q.d > 0 ? 0 : PETAL[1]) : ringed(PETAL, q, -q.z, 3.6, 0.06)),
-  }); };
-  const legs = both((s) => [[4, 26, 17, 0], [-4, 27, -17, 0.5]].map(([z, fx, fz, ph], i) => legSpec(`leg${i}${s}`, 'body', [s * 4, 22, z], [s * fx, 0, fz], {
-    rise: 34, r: [2, 1.4, 0.45], spines: 0, phase: mod(ph + (s > 0 ? 0 : 0.5), 1), paint: (q, low) => (q.tag === 'lobe' ? petalPaint(q) : legPaint(IVORY, { tip: PETAL, joint: PETAL })(q, low)),
-    extra: (a, b, which) => (which === 'upper' ? [petal('lobe', [lerp(a[0], b[0], 0.4), lerp(a[1], b[1], 0.4), lerp(a[2], b[2], 0.4)], [lerp(a[0], b[0], 0.6), lerp(a[1], b[1], 0.6) + 5, lerp(a[2], b[2], 0.6) - 4], [s * 4, 2, 0], 0)] : []),
-  })));
-  return {
-    y: 24, face: { fwd: 0.75, up: 2.75 },
-    joints: [
-      { id: 'body', parent: null, pivot: [0, 24, 0], make: body }, { id: 'chest', parent: 'body', pivot: [0, 30, 7], make: chest }, { id: 'head', parent: 'chest', pivot: [0, 52, 11], make: head },
-      ...both((s) => [{ id: `jaw${s}`, parent: 'head', pivot: [s * 1, 50.6, 15.4], make: () => jaw(s) }, { id: `arm${s}`, parent: 'chest', pivot: A(s).sh, make: () => arm(s) }, { id: `fore${s}`, parent: `arm${s}`, pivot: A(s).el, make: () => fore(s) }, { id: `hand${s}`, parent: `fore${s}`, pivot: A(s).wr, make: () => hand(s) }]),
-      ...[0, 1, 2].map((i) => ({ id: `tail${i}`, parent: i ? `tail${i - 1}` : 'body', pivot: T[i], make: () => tail(i) })),
-    ],
-    legs,
-  };
-}
 
 /* ------------------------------------------------------------ Vess-Kir, the Hornet Matriarch ------------------------------------------------------------ */
 
@@ -549,7 +475,7 @@ function ysmera() {
 
 /* ------------------------------------------------------------ putting one together ------------------------------------------------------------ */
 
-const MAKE = { siccara, vesskir, lumivane, omm, skolath, ysmera };
+const MAKE = { vesskir, lumivane, omm, skolath, ysmera };
 export const CRAWLERS = Object.keys(MAKE);
 /** What burns on them is drawn in its own colour: the screen's tone curve would bleach it. */
 const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
@@ -565,7 +491,7 @@ const kindOf = (type) => {
   return k;
 };
 /** Where its face is, in its own metres (src/entities/areaBossAI.js headPoint). */
-export const FACES = { siccara: { fwd: 0.75, up: 2.75 }, vesskir: { fwd: 0.95, up: 1.85 }, lumivane: { fwd: 0.9, up: 1.85 }, omm: { fwd: 0.95, up: 0.6 }, skolath: { fwd: 1.2, up: 0.75 }, ysmera: { fwd: 1.25, up: 1.75 } };
+export const FACES = { vesskir: { fwd: 0.95, up: 1.85 }, lumivane: { fwd: 0.9, up: 1.85 }, omm: { fwd: 0.95, up: 0.6 }, skolath: { fwd: 1.2, up: 0.75 }, ysmera: { fwd: 1.25, up: 1.75 } };
 
 const UP = new THREE.Vector3(0, 1, 0);
 export function buildCrawler(type) {
@@ -601,7 +527,7 @@ export function buildCrawler(type) {
   const front = parts.legs.filter((l) => l.row === 0).map((l) => ({ node: l.l, kind: 'blade' }));
   const end = { node: tail[tail.length - 1], kind: 'tail' };
   parts.strikers = {
-    siccara: (parts.hands.length ? parts.hands : parts.fores).map((h) => ({ node: h.g, kind: 'blade' })), vesskir: [end, ...front],
+    vesskir: [end, ...front],
     lumivane: parts.wings.map((w) => ({ node: w.g, kind: 'blade' })), omm: [{ node: parts.head, kind: 'claw' }], skolath: [...parts.jaws.map((j) => ({ node: j.g, kind: 'blade' })), ...front],
   }[type] || front;
   return { root, mat, parts, tris: kind.tris };

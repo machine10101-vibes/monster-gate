@@ -94,6 +94,18 @@ after pictures sent to the owner. They go live once all ten are done.
 - For the shared boss brain (`greatBossAI.js`) there is now a `BEASTS` list, for bosses that are no man's shape and have a body of their own; he is the first on it.
 - Tests: new `khezzik-model` (13); he is in `monster-steps`, `monster-same-view`, and the budgets, joints and no-dice list of `den-monsters`.
 
+## 109. Siccara, the Pale Reaper (`src/entities/siccaraForm.js`, `siccara.js`)
+
+- Body: 71,600 triangles in 47 meshes (budget 76,000), in place of her part of `crawlerModel.js` (53,900 in 25). She was a pink insect with small flaps on her; she is an orchid now with a mantis standing in the middle of it. Seven petals, white outside and rose within, are hung round her waist, each on its own joint; her breast is the stalk, green-collared, with a golden throat and the flower's lip hanging from it; two blades as long as she is tall, toothed forearms with an eye painted on the inside of each; long pointed jade eyes with a dark spot that moves in them; feelers in two halves; petal lobes on her thighs.
+- Movement: whatever the rest of her does, her head stays level and still, as a mantis's does. She rocks as if in a wind. The petals open and shut together but not at once, give as she steps and stream behind her as she runs.
+- Attacks, five: for the Scythe Fall she opens, blades over her head, and both go into the floor under the ring; for the Cross Reap her arms are as wide as the line, and go flat across each other at a hunter's height; for the Blink Cut she shuts, is nowhere for a few frames, and stands at the far end with her arms out, with 26 petals coming down all along the way between; for the Wind Blades all seven petals go back and then forward; for the Reaping Dance she goes once round with her petals out like a skirt.
+- Struck, she opens; enraged, she stays open.
+- Alone: she rocks; she draws an arm through her jaws to clean it; a moth comes to the flower, and she has it; or she shuts altogether, and there are seven orchids round her where there were none.
+- Death: she opens, her legs go out from under her, she lies down over her arms, and her petals leave her one after another and lie round her with their insides up, the flower they were. Then there is one orchid more.
+- Damage, timing and reach are as they were. A longer line of codex text. New face for the Group Finder.
+- `greatBossAI.js`: a boss of the `BEASTS` list can name a skill it blinks in; the body is then at the far end at once, and stays there while the monster itself comes after.
+- Tests: new `siccara-model` (13); she is in `monster-steps`, `monster-same-view`, and the budgets, joints and no-dice list of `den-monsters`.
+
 ## Failures and retries
 
 All times UTC; the task is this one, the number the monster.
@@ -141,6 +153,11 @@ All times UTC; the task is this one, the number the monster.
 - 2026-12-28 09:18 to 09:20, 108, iteration 4, his end: the amber was a loaf of bread, with his claws and tail out of the front of it. Root cause: a pale opaque ramp, a pool too short, and a loose fold. Retry: dark, more than half clear, and longer. Outcome: he can be seen in it.
 - 2026-12-28 09:20 to 09:23, 108, iteration 5, left alone: the drops fell past his back, his claw hid the bead, and the tally's strokes went all ways. Root cause: poses set by eye. Retry: poses solved for where the point has to be, and the arm bent to the stroke each frame. Outcome: all three right.
 - 2026-12-28 09:24 to 09:26, 108, iteration 6, his tests: four of thirteen failed, two on names in the tests themselves and one on a frame; the fourth showed the barb 2.3 m up in the Tail Wheel, over a hunter's head. Retry: the tail lower and the barb turned over to lead. In `monster-steps` a planted foot jumped as he turned while walking: his feet stand four metres out, and one was out of reach before its turn came. Retry: he steps oftener as he turns. Outcome: all pass.
+- 2026-12-28 09:42 to 09:44, 109, iteration 1, first pictures: legs like a table's and thigh lobes like slices of melon. Root cause: knees too low, and three rings of colour on a small lobe. Retry: knees up and feet further out, lobes rose to white with one edge, fewer freckles. Outcome: she reads as a flower with a mantis in it.
+- 2026-12-28 09:43 to 09:44, 109, iteration 2, her blows, measured: the blades went 3.1 m under the floor in the Scythe Fall, and in the Blink Cut she did not move at all. Root cause: arms set by eye; and the game puts the model's root back every frame. Retry: the arms solved for where the points have to be; the blink moves the body and the feet and not the root. Outcome: the points 0.3 m in at the landing; she stands 8 m on, and her feet hold while the monster catches up.
+- 2026-12-28 09:44 to 09:46, 109, iteration 3, left alone: shut, she was half open; and to clean a blade she only waved it. Root cause: the shut petals were laid too wide, and no pose of those joints brings a blade to her mouth. Retry: a tighter bud; and it is the arm she draws through her jaws. Outcome: both seen.
+- 2026-12-28 09:47 to 09:49, 109, iteration 4, her own tests: 8 of 13. Four were the tests' own (the clock her habits go by, and a measure taken before the blades were down). The fifth was not: dead, she lay a metre up on the points of her own blades. Root cause: her arms folded under her as they do when she stands. Retry: her breast goes right down, and the arms are solved to lie on the floor, one shut and one let go of. Outcome: 13 of 13.
+- 2026-12-28 09:53 to 09:57, 109, the picture in the hall: taken from between her legs, and nothing to be seen. Root cause: the distance for the smaller ones of the brood. Retry: from 19 m. Outcome: seen, standing, at the Cross Reap and at her end.
 
 ## Checks
 
@@ -152,6 +169,7 @@ All times UTC; the task is this one, the number the monster.
 - 106, 2026-12-28 08:42 to 08:49, same base: groups 647/647, 70/70, 139/139, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Loomdeep, standing, at its thrust and at its end, with no console errors but the two refused outside requests.
 - 107, 2026-12-28 09:05 to 09:13, same base: groups 655/655, 71/71, 140/140, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Loomdeep, standing and at its end, with no console errors but the two refused outside requests. Its cast there was hidden behind a Hive Guard and was looked at in the films instead.
 - 108, 2026-12-28 09:30 to 09:37, same base: groups 670/670, 71/71, 141/141, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Loomdeep, standing, fighting and at his end, with no console errors but the two refused outside requests. Filmed again from the checked commit at 09:40.
+- 109, 2026-12-28 09:57 to 10:04, same base: groups 685/685, 71/71, 142/142, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Loomdeep, standing, at the Cross Reap and at her end, with no console errors but the two refused outside requests. Filmed again from the checked commit at 10:05.
 
 ## Release
 

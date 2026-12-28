@@ -88,7 +88,7 @@ export const FACES = {
   "shadowguard": "d9ab8bf7",
   "shadowking": "082cd813",
   "shellscuttler": "c9b01a0b",
-  "siccara": "967f6180",
+  "siccara": "305b8159",
   "sickleraptor": "5eee5a7e",
   "silkling": "1f886b32",
   "skolath": "f0b05a9d",

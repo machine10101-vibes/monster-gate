@@ -14,6 +14,7 @@ import { buildPatchwork, DONE as PATCH_DONE, letGo, patchTrack } from './patchwo
 import { DONE as VANE_DONE, buildGravewright, graveTrack, taken } from './gravewright.js';
 import { KINDS, gatherGreat, strikeGreat } from './greatFx.js';
 import { beheaded, buildHask, DONE as HASK_DONE, haskTrack } from './hask.js';
+import { buildSiccara, dead as siccaraDead, DONE as SICC_DONE, pose as siccaraPose } from './siccara.js';
 import { buildKhezzik, dead as khezzikDead, DONE as KHEZ_DONE, pose as khezzikPose } from './khezzik.js';
 import { poseMan } from './man.js';
 import { monsterEvents } from './monsterDice.js';
@@ -95,20 +96,23 @@ const REMADE = {
   evaine: { build: buildEvaine, head: { fwd: 0.2, up: 2 }, plate: 2.86, track: evaineTrack, dies: rises, gone: EVAINE_DONE.gone },
   sunlessduke: { build: buildValdric, head: { fwd: 0.22, up: 1.82 }, plate: 2.8, track: valdricTrack, throws: 'bloodmoon', dies: dawn, gone: VALDRIC_DONE.gone },
 };
-/** Those who go on more legs than two and have a body and a way of moving of their own: { build, head, plate, gone } as above; pose and dead, all of it. */
+/** Those who go on more legs than two and have a body and a way of moving of their own: { build, head, plate, gone } as above; pose and dead, all of it; blinks: which of its
+ *  attacks is a leap that nobody sees (`m.leap`). */
 const BEASTS = {
   khezzik: { build: buildKhezzik, head: { fwd: 0.9, up: 0.62 }, plate: 2.5, pose: khezzikPose, dead: khezzikDead, gone: KHEZ_DONE.gone },
+  siccara: { build: buildSiccara, head: { fwd: 0.8, up: 2.86 }, plate: 3.7, pose: siccaraPose, dead: siccaraDead, gone: SICC_DONE.gone, blinks: 'blinkcut' },
 };
 /**
  * Where a leap has carried its body, from where the monster itself is: { x, z in metres of the model; k: how far over it is, 0 to 1 }. It is off the
  * floor from the middle of the windup and down as that ends; the strike then takes the monster the same way, and the body waits there for it.
+ * One that `blinks` is where it was until it lands.
  */
-function leapOf(m, { stance, lungeTo, ringOf }, lunge, { wind, hit, wk, bt }) {
+function leapOf(m, { stance, lungeTo, ringOf }, lunge, { wind, hit, wk, bt }, blinks = false) {
   // (Whoever has only just come sees him land, and not where from.)
   if (wind) m.sprung = true;
   else if (!m.sprung) return null;
   const at = stance(m);
-  const k = wind ? Math.min(1, Math.max(0, wk * 2 - 1)) : 1;
+  const k = !wind ? 1 : blinks ? 0 : Math.min(1, Math.max(0, wk * 2 - 1));
   const to = lungeTo(at, lunge, ringOf(m));
   const w = (wind || hit ? 1 : Math.max(0, 1 - bt * 5)) / (m.baseScale || 1);
   const dx = (at.x + (to.x - at.x) * k - m.x) * w;
@@ -134,6 +138,19 @@ const manBody = ({ track, throws, leaps, dies, gone }, { skills, scale }, apiOf)
     m.model.mat.emissive.setRGB(0, 0, 0);
     dies(m, dt, c.u, m.deadSide || 1);
   },
+});
+
+/** And one that is no man's shape. */
+const beastBody = ({ blinks, pose, dead, gone }, { skills, scale }, pal, apiOf) => ({
+  gone,
+  pose(p, info, m) {
+    if (blinks) {
+      if (info.atk !== blinks) m.sprung = false;
+      m.leap = info.atk === blinks ? leapOf(m, apiOf(), skills[blinks].lunge, info, true) : null;
+    }
+    return pose(p, info, m);
+  },
+  dead: (m, dt, c, tools) => dead(m, dt, c, tools, scale, pal),
 });
 
 function make(type) {
@@ -169,7 +186,7 @@ function make(type) {
       own.extra?.(p, info);
     },
   };
-  if (beast) cfg.body = { gone: beast.gone, pose: beast.pose, dead: (m, dt, c, tools) => beast.dead(m, dt, c, tools, scale, pal) };
+  if (beast) cfg.body = beastBody(beast, b, pal, () => boss.api);
   else if (anew) cfg.body = manBody(anew, b, () => boss.api);
   else if (!man) {
     cfg.body = {

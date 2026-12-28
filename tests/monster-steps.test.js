@@ -98,6 +98,7 @@ const WALKERS = [
   // (His sword goes into the floor, and the moon does. For the Storm of Bats he is not on his feet, nor anywhere, and he ends on his knees: tests/valdric-model.test.js.)
   // (His sting goes into the floor as deep as the barb is long. How he ends is in tests/khezzik-model.test.js: what he spits comes up round him.)
   ['khezzik', 1.2, 3.4, 0.7, ['wander', 'stinglance', 'clawclamp', 'tailwheel', 'amberspit', 'sandburst'], null],
+  ['siccara', 1.4, 4, 0.6, ['wander', 'scythefall', 'crossreap', 'blinkcut', 'windblades', 'reapingdance'], null],
   ['silkling', 1.6, 5, 0.1, ['wander'], 1.25],
   // (Its spear goes a hand's breadth into the floor. How it ends is in tests/hiveguard-model.test.js: it tries to fly.)
   ['hiveguard', 1.2, 3.6, 0.15, ['wander'], null],
