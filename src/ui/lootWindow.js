@@ -2,7 +2,7 @@
  * The loot window for a slain monster's body: every item on it with a Take button, plus Loot all.
  * In a party the buttons read "Roll", because what is taken goes to a roll among the members.
  */
-import { renderThumbNow } from './catalog.js';
+import { renderThumbNow, sharp } from './catalog.js';
 import { lootSpec } from './lootFeed.js';
 import { MATERIALS, gearById } from '../data/catalog.js';
 import { GOODS } from '../data/gathering.js';
@@ -31,7 +31,7 @@ function picture(it) {
   }
   try {
     const spec = lootSpec(it.kind, it.id);
-    const canvas = spec ? renderThumbNow(spec, 96) : null;
+    const canvas = spec ? renderThumbNow(spec, sharp(64)) : null;
     if (canvas) {
       canvas.className = 'lw-canvas';
       pic.appendChild(canvas);

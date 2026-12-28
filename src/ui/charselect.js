@@ -16,7 +16,7 @@ import {
 import { CampStage } from '../world/camp.js';
 import { CLASS_STARTER_ARMOR, CLASS_STARTER_WEAPON, GEAR, starterLook, starterHeld } from '../data/catalog.js';
 import { classCrest } from './classCrest.js';
-import { renderThumbNow } from './catalog.js';
+import { renderThumbNow, sharp } from './catalog.js';
 import { paintHunterPortrait } from './hunterPortrait.js';
 import { shortAddress } from '../wallet/klever.js';
 import { readAccount } from '../wallet/account.js';
@@ -745,7 +745,7 @@ export class CharacterSelect {
       slots.append(cell);
       this.drawSoon(cell, () => {
         try {
-          cell.replaceChildren(renderThumbNow({ kind: g.type === 'weapon' ? 'weapon' : 'armor', id: g.id }, 80));
+          cell.replaceChildren(renderThumbNow({ kind: g.type === 'weapon' ? 'weapon' : 'armor', id: g.id }, sharp(80)));
         } catch {
           cell.hidden = true;
         }
