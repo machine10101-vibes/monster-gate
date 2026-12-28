@@ -21,7 +21,7 @@ Checklist: https://claude.ai/artifact/9WsJWrDxim74exbpTthn8Q (387 cards, all cla
 - New test `tests/icon-art.test.js`: every skill, attribute and mastery has art of its own, every painter paints without stray numbers, each Colosseum state has its own shape, all signs and pointers are there.
 - Tests that pinned the old drawings now pin the new ones: potions, charselect-visuals, admin-spawn-precision, deepwell-camp, exchange, mg-hud, mg-paladin.
 - Core loop in a browser: move, attack, evade, talk to Hesta Coalbright and take the quest, reach the den and move the quest on, walk into two dens. All passed, no page errors.
-- `npm test`: running when this was committed; the result follows in the next commit.
+- `npm test`: 4,993 tests, all passed. One comment line in `src/ui/icons.js` was removed while they ran; build, icon tests and the core loop were run after it.
 
 ## Failures
 - 2026-12-28, icon repaint, iteration 1. Approach: strip leftover code with a regular expression. Error: a syntax error in `uiArt.js` (`'/g, '')`). Cause: the expression left the end of a call behind. Retry: removed by hand. Outcome: fixed.
