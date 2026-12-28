@@ -1,19 +1,16 @@
-import { clawHand, band, both, cape, carveForm, charm, cloth, ell, face, faceShapes, haft, haftPaint, hang, hash3, hoop, horn, lames, lamp, lampAt, links, lit, man, path, shoulders, slab, spaulder, steel, sword, throws, toneAt, vnoise, wound, BONE, HIDE, IRON, WOOD, sleeve } from './manKit.js';
+import { clawHand, band, both, cape, carveForm, charm, cloth, ell, face, faceShapes, haft, haftPaint, hang, hash3, hoop, horn, lames, lamp, lampAt, links, lit, man, path, shoulders, slab, spaulder, steel, throws, toneAt, vnoise, wound, HIDE, IRON, WOOD, sleeve } from './manKit.js';
 import { hangSkirt, leather, ragged } from './giantBody.js';
 import { rigOf } from './giantRig.js';
 
 /**
- * Those who walk on two legs in the Loomdeep: a knight with something else inside him, the keeper of the bees, the
- * abbess who answers in Ysmera's voice, and the guards and sisters of the silk. Lengths are in the skeleton's units;
+ * Those who walk on two legs in the Loomdeep and are not made anew: the keeper of the bees and the
+ * abbess who answers in Ysmera's voice; and the guards and sisters of the silk. Lengths are in the skeleton's units;
  * +z is the way they face; every ramp runs dark to light.
  */
 
-const SPORE = [0x3a1446, 0x6a2a7c, 0xa04cb4, 0xd488e4, 0xf8d4ff];
 const AMBER = [0x5a2c06, 0x9a5410, 0xd88418, 0xffb63a, 0xffe49a];
 const SILVER = [0x2c2c3c, 0x4c4c62, 0x74768e, 0xa0a4bc, 0xccd0e4, 0xf4f6ff];
 const SILK = [0x5c5872, 0x827e9a, 0xa8a4be, 0xcac6dc, 0xe6e2f2, 0xffffff];
-const VERDIGRIS = [0x14201c, 0x20342e, 0x324e44, 0x4a6c5e, 0x6a8e7e, 0x98b8a6];
-const FUNGUS = [0x4a3a2e, 0x74604a, 0xa08a6a, 0xcab48e, 0xeadcbc];
 const VIOLET = [0x3a1470, 0x6a2cb8, 0xa45aff, 0xcca0ff, 0xf4e8ff];
 const CHITIN = [0x120e18, 0x211a2a, 0x342a42, 0x4c3e60, 0x6c5a86, 0x9682b0];
 const CANVAS = [0x4a4030, 0x6a5c44, 0x8c7c5c, 0xae9c76, 0xccbc94, 0xe6dab6];
@@ -21,16 +18,12 @@ const STRAW = [0x5c4418, 0x84642a, 0xac863c, 0xd0aa58, 0xecca7c];
 const VEINED = [0x4a4250, 0x6c6074, 0x90829a, 0xb4a6bc, 0xd4c8da, 0xf0e8f4];
 
 const BUILD = {
-  brannoch: { W: 13, D: 8, belly: 0, arm: 5.2, leg: 5.6, shoulderX: 18, legX: 6.8, neck: 4.6, K: 1.5 },
   quillmarrow: { W: 13, D: 8.8, belly: 0.7, arm: 5, leg: 5.4, shoulderX: 17.4, legX: 6.8, neck: 4.4, K: 1.5 },
   oletha: { W: 8.4, D: 5.8, belly: 0, arm: 3, leg: 3.9, shoulderX: 11.8, legX: 4.8, neck: 2.5, K: 1.6 },
 };
 /** Where each one's mouth, or the light of its eyes, is: metres ahead and up, before its scale. */
-export const BROOD_FACES = { brannoch: { fwd: 0.2, up: 1.54 }, quillmarrow: { fwd: 0.22, up: 1.48 }, oletha: { fwd: 0.18, up: 1.54 } };
+export const BROOD_FACES = { quillmarrow: { fwd: 0.22, up: 1.48 }, oletha: { fwd: 0.18, up: 1.54 } };
 const limb = (q) => !['finger', 'thumb', 'hand', 'claw', 'spur'].includes(q.tag);
-/** A toadstool: a stem and a cap, wherever one has taken. */
-const shroom = (p, d, len, r) => { const at = [0, 1, 2].map((i) => p[i] + d[i] * len); return [path('stem', [p, at], r * 0.42, r * 0.3), ell('cap', at, [r, r * 0.62, r], { hard: true })]; };
-const shroomPaint = (q) => (q.d > 0 ? 0 : q.tag === 'stem' ? toneAt(FUNGUS, 0.7 + q.ny * 0.2) : q.ny < -0.24 ? lamp(SPORE[2]) : hash3(Math.floor(q.x / 1.5), Math.floor(q.y / 1.5), Math.floor(q.z / 1.5), 701) > 0.8 ? lamp(SPORE[4]) : toneAt([0x4a1c58, 0x6a2a7c, 0x8c40a0, 0xb464c6], 0.4 + q.ny * 0.4));
 
 /* ------------------------------------------------------------ plate ------------------------------------------------------------ */
 
@@ -63,67 +56,6 @@ function harness(ramp, trim, { mark = () => 0, spots = 0, waist = HIDE, knee = 1
     if (tag === 'boot' || tag === 'sole') return d > 0.4 ? -1 : Math.abs((((z + 40) % 2.6)) - 1.3) < 0.26 ? ramp[0] : steel(ramp, q, 0, spots);
     return d > 0.9 ? -1 : y < -17 || (q.nz > 0.5 && Math.abs(x) < 0.45) ? toneAt(ramp, 0.95) : steel(ramp, q, 0, spots);
   };
-}
-
-/* ------------------------------------------------------------ Ser Brannoch, the Hollowed Knight ------------------------------------------------------------ */
-
-/** One of the feelers that came out of him: it hangs from its own root, so that it can move. */
-const feeler = (k, i) => () => carveForm({
-  K: 1.35, box: [-10, 10, -4, 30, -14, 12], blend: 0.6, core: CHITIN[1], shapes: [path('limb', [[0, 0, 0], [k * 3, 9, -5], [k * 6, 17, -3], [k * 4, 23, 4], [k * 1, 24, 8]], 1.8, 0.5, { hard: true }), ...[0.3, 0.5, 0.7].map((t, j) => horn('barb', [k * (2 + t * 4), t * 24, -4 + t * 6 + j * 0.4], [k, 0.3, 0.2], 3, 0.7)), ell('joint', [k * 6, 17, -3], 1.5, { hard: true })],
-  paint: (q) => (q.d > 0 ? 0 : q.tag === 'barb' ? toneAt(BONE, 0.7) : q.tag === 'joint' ? lamp(SPORE[2]) : (q.shape.along(q.x, q.y, q.z) * 9 + i) % 1 < 0.22 ? CHITIN[0] : toneAt(CHITIN, 0.5 + q.ny * 0.24 + q.nz * 0.1)),
-});
-function brannoch(parts, piece) {
-  const B = man(parts, piece, BUILD.brannoch, {
-    skin: VERDIGRIS,
-    // A great helm, split down one side by what was growing in it.
-    head: (K) => carveForm({
-      K, box: [-15, 15, -5, 32, -13, 13], blend: 0.8, core: SPORE[1],
-      shapes: [ell('helm', [0, 9.4, -0.6], [6.6, 7.6, 7.2], { hard: true }), path('visor', [[0, 12, 6], [0, 6, 8.2], [0, 0.4, 5.4]], 2.4, 1.6), hoop('rim', [0, 1.4, 0], 5.8, 1, 'y'), horn('crest', [0, 15.4, 1], [0, 1, -0.4], 8, 1.4), ...shroom([4, 13, -1], [0.5, 0.84, 0], 9, 5.4), ...shroom([5, 10, 3], [0.8, 0.5, 0.3], 5, 3), ...shroom([2, 15, -4], [0.1, 0.9, -0.5], 6, 3.6), ...shroom([6, 7, -2], [0.95, 0.2, -0.1], 5, 2.6), path('root', [[4.4, 13, 2], [6.8, 8, 3.4], [6, 1, 4], [7, -3, 4.4]], 0.9, 0.4), path('root', [[3, 14, 4], [3.4, 9, 6.6], [2, 5, 7.6]], 0.7, 0.3)],
-      paint: (q) => {
-        const { x, y, z, d, tag } = q;
-        if (tag === 'stem' || tag === 'cap') return shroomPaint(q);
-        if (d > 0) return 0;
-        if (tag === 'root') return FUNGUS[3];
-        if (tag === 'helm' || tag === 'visor') {
-          if (z > 3 && Math.abs(y - 8.4) < 0.8 && Math.abs(x) < 4.6) return Math.abs(x) < 0.7 ? VERDIGRIS[4] : lampAt(SPORE, 0.9 - Math.abs(Math.abs(x) - 2.4) * 0.2);
-          if (z > 5 && y > 1.6 && y < 6 && Math.abs(((Math.abs(x) + y * 0.2) % 1.8) - 0.9) < 0.28) return VERDIGRIS[0];
-          // The split.
-          const s = x - 3.4 - Math.sin(y * 0.9) * 0.9;
-          if (Math.abs(s) < 0.8 && y > 6) return d > -0.4 ? 0 : lamp(SPORE[3]);
-          if (Math.abs(s) < 1.5 && y > 5) return VERDIGRIS[5];
-          if (Math.abs(x) < 0.5 && tag === 'helm') return SILVER[3];
-        }
-        return steel(VERDIGRIS, q, 0.06, 0x6a4a2a, 0.66);
-      },
-    }),
-    extra: (part, k) => (part === 'torso' ? [...shroom([-8, 22, -3], [-0.4, 0.8, -0.4], 5, 3.4), ...shroom([-5, 21, -6], [-0.1, 0.6, -0.8], 4, 2.4)] : part === 'foreArm' && k < 0 ? [...shroom([-3, -4, 2], [-0.8, 0.1, 0.5], 4, 2.4), ...shroom([-3, -8, -1], [-0.95, -0.1, -0.2], 3, 1.8)] : part === 'thigh' && k > 0 ? shroom([4, -7, 3], [0.8, 0.2, 0.6], 4, 2.6) : []),
-    worn: (part, k, q, b) => {
-      const { x, y, z, d, tag } = q;
-      if (tag === 'stem' || tag === 'cap') return shroomPaint(q) || -1;
-      if (part === 'torso' && q.nz > 0.1) {
-        // The breastplate has burst from the inside, and it is lit in there.
-        const r = Math.hypot((x - 2) * 0.9, y - 14.4) + Math.sin(Math.atan2(x - 2, y - 14.4) * 7) * 0.9;
-        if (r < 4.8) return d > -0.7 ? -1 : r > 4 ? FUNGUS[1] : lampAt(SPORE, 1 - r * 0.2 + (vnoise(x, y, z, 702) - 0.5) * 0.6);
-        if (r < 6) return d > 0.9 ? -1 : toneAt(VERDIGRIS, 0.95);
-      }
-      // Threads of it run out over the steel.
-      if (d <= 0.9 && vnoise(x * 0.5, y * 0.24, z * 0.5, 703) > 0.47 && vnoise(x * 0.5, y * 0.24, z * 0.5, 703) < 0.505 && part !== 'shin') return FUNGUS[3];
-      return harness(VERDIGRIS, SILVER[3], { spots: 0x6a4a2a, waist: HIDE })(part, k, q, b);
-    },
-  });
-  hangSkirt(parts, piece, 'surcoat', { len: 31, flare: 4, open: 0.4, layers: [
-    { out: 1.3, thick: 1.2, hem: (a) => (Math.abs(((a * 2.4 + 40) % 1) - 0.5) < 0.43 ? 13 : 0), paint: (p) => (p.hem < 0.9 ? SILVER[3] : vnoise(p.a * 4, p.h * 0.3, 0, 704) > 0.6 ? FUNGUS[2] : toneAt(VERDIGRIS, 0.46 + (vnoise(p.a * 5, p.h * 0.5, 0, 705) - 0.5) * 0.4)) },
-    { out: -0.2, thick: 1.1, hem: ragged(31, 13, 14, 706), folds: 9, deep: 0.8, paint: (p) => (Math.abs(p.a) < 0.4 && p.h < 22 && Math.hypot(p.a * 9, p.h - 12) < 3 ? BONE[3] : toneAt([0x1c1a34, 0x2c2a4c, 0x403e66, 0x565480], 0.44 + p.fold * 0.26 - p.t * 0.2)) },
-  ] });
-  shoulders(parts, piece, B, (k) => spaulder(B.K, k, 6.6, VERDIGRIS, { n: 3, trim: SILVER[3], spots: 0x6a4a2a, shapes: k < 0 ? [...shroom([-2, 3, 1], [-0.3, 0.94, 0.2], 3.4, 4.2), ...shroom([-5, 1, -3], [-0.7, 0.6, -0.3], 4, 2.8)] : [], more: (q) => (q.tag === 'stem' || q.tag === 'cap' ? shroomPaint(q) || -1 : 0) }));
-  parts.cape = hang(parts.body, piece, 'cape', () => cape(1.3, B.D, { w0: 11, w1: 16, len: 44, folds: 3.5, hem: (u) => 19 * hash3(Math.floor(u * 6 + 20), 0, 0, 707) * Math.abs(((u * 6 + 20) % 1) - 0.5) * 2, outer: (p) => (vnoise(p.x * 0.3, p.h * 0.2, 0, 708) > 0.62 ? toneAt(FUNGUS, 0.4) : toneAt([0x1c1a34, 0x2c2a4c, 0x403e66, 0x565480], 0.4 + p.fold * 0.24 - p.t * 0.2)) }), 0, 23, 0);
-  parts.feelers = [[-1, 0], [1, 1], [-1, 2], [1, 3]].map(([k, i]) => hang(parts.body, piece, `feeler${i}`, feeler(k, i), k * (i < 2 ? 5 : 2.6), i < 2 ? 18 : 11, -(B.D - 0.4)));
-  parts.sword.add(piece('broodblade', () => sword(B.K, {
-    L: 56, thick: 1.4, zpad: 12, pad: 7, ramp: VERDIGRIS, edge: VERDIGRIS[5], grip: HIDE, wide: (t) => { const y = t * 46.6; const n = Math.max(0, 1.4 - Math.abs(((y * 0.8 + 3) % 8.6) - 4.3)) * 1.2; const w = t > 0.9 ? (1 - t) * 52 : 5.2; return [-w + n * 0.6, w - n]; },
-    flat: (t, z) => { const r = Math.abs(z - Math.sin(t * 13) * 2.4); return r < 0.7 ? FUNGUS[3] : r < 1.3 ? lamp(SPORE[2]) : vnoise(t * 16, z * 0.4, 0, 709) > 0.68 ? 0x6a4a2a : 0; },
-    guard: [...both((k) => path('quill', [[0, 9, 0], [0, 9.6, k * 8]], 1.8, 1.4, { hard: true })), ...shroom([0, 10, 6], [0.3, 0.8, 0.4], 4, 2.6), ...shroom([0, 9, -6], [-0.4, 0.8, -0.3], 3, 2)], hilt: (q) => (q.tag === 'stem' || q.tag === 'cap' ? shroomPaint(q) : q.d > 0 ? 0 : steel(SILVER, q, 0, 0x6a4a2a, 0.62)),
-  })));
-  throws(parts, piece, 'larva', () => carveForm({ K: 1.4, box: [-9, 9, -8, 9, -12, 12], blend: 1.2, core: FUNGUS[2], shapes: [-7, -3.4, 0.4, 4.4, 7.6].map((z, i) => ell('ring', [0, Math.sin(i) * 0.8, z], [5.6 - Math.abs(i - 2) * 0.8, 5.4 - Math.abs(i - 2) * 0.8, 3])), paint: (q) => (q.d > 0 ? 0 : q.z > 8 && Math.hypot(Math.abs(q.x) - 1.6, q.y - 1) < 0.8 ? lamp(SPORE[3]) : q.crease > 0.5 ? 0x8aa030 : toneAt(FUNGUS, 0.6 + q.ny * 0.3)) }));
 }
 
 /* ------------------------------------------------------------ Quill Marrow, the Beekeeper ------------------------------------------------------------ */
@@ -262,4 +194,4 @@ function oletha(parts, piece) {
   })));
 }
 
-export const BROOD_RIGS = Object.fromEntries(Object.entries({ brannoch, quillmarrow, oletha }).map(([k, fn], i) => [k, rigOf(`ld${i}`, fn)]));
+export const BROOD_RIGS = Object.fromEntries(Object.entries({ quillmarrow, oletha }).map(([k, fn], i) => [k, rigOf(`ld${i}`, fn)]));

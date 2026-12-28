@@ -5,6 +5,7 @@ import { makeAreaBoss } from './areaBossAI.js';
 import { ease3 } from './beastMove.js';
 import { rigPose } from './bossSpecials.js';
 import { BROOD_FACES, BROOD_RIGS } from './broodModel.js';
+import { brannochTrack, buildBrannoch, DONE as BRAN_DONE, rests } from './brannoch.js';
 import { buildCountess, countessTrack, DONE as ISAURA_DONE, undone } from './countess.js';
 import { buildDoctorThorne, DONE as THORNE_DONE, sleeps, thorneTrack } from './doctorThorne.js';
 import { FACES, buildCrawler, crawl, crawlerDead } from './crawlerAI.js';
@@ -51,11 +52,7 @@ const OWN = {
   sunlessduke: { pal: [C.blood, C.bloodHi, C.plate, C.night] },
   khezzik: { pal: [B.amber, B.amberHi, B.earth, 0x6a4828] },
   siccara: { pal: [B.petal, 0xffd8e6, B.petalDeep, C.white] },
-  brannoch: {
-    pal: [B.spore, 0xf0b8ff, C.plate, B.earth], stand: { lean: 0.14, roll: 0.06, hx: 0.2 }, ends: { slam: { rb: 0.3 } },
-    extra(p, { t, windAs, wk = 0, dead }) { (p.feelers || []).forEach((f, i) => f.rotation.set(Math.sin(t * 2.1 + i * 1.7) * 0.24 + (windAs === 'lash' ? -0.7 * ease3(wk) : 0), Math.sin(t * 1.4 + i) * 0.3, dead ? 0 : Math.sin(t * 1.8 + i * 2.2) * 0.2)); },
-    live(m, { g, headPoint }) { for (const { R } of monsterEvents(m, 'spores', 11)) mote(m, g, headPoint(m), 1.2, [B.spore, 0xf0b8ff, 0x702c84], R, { up: 0.6, life: 1.3, g: 0.1 }); },
-  },
+  brannoch: { pal: [B.spore, 0xf0b8ff, C.plate, B.earth] },
   quillmarrow: {
     pal: [B.amber, B.amberHi, 0x6a5638, B.honey], stand: { lean: 0.1, rx: -0.4, rz: 0.2, re: -1.2, rb: -1.8, lx: -0.4, lz: 0.3, le: -1.0 },
     extra(p, { t, gait, c }) { p.censer?.rotation.set(Math.sin(t * 1.8) * 0.24 + Math.sin(c) * 0.24 * gait, 0, Math.sin(t * 1.2) * 0.2); },
@@ -95,6 +92,7 @@ const REMADE = {
   patchwork: { build: buildPatchwork, head: { fwd: 0.4, up: 1.72 }, plate: 2.76, track: patchTrack, throws: 'tableturn', dies: letGo, gone: PATCH_DONE.gone },
   evaine: { build: buildEvaine, head: { fwd: 0.2, up: 2 }, plate: 2.86, track: evaineTrack, dies: rises, gone: EVAINE_DONE.gone },
   sunlessduke: { build: buildValdric, head: { fwd: 0.22, up: 1.82 }, plate: 2.8, track: valdricTrack, throws: 'bloodmoon', dies: dawn, gone: VALDRIC_DONE.gone },
+  brannoch: { build: buildBrannoch, head: { fwd: 0.3, up: 1.76 }, plate: 2.6, track: brannochTrack, throws: 'larvaltoss', dies: rests, gone: BRAN_DONE.gone },
 };
 /** Those who go on more legs than two and have a body and a way of moving of their own: { build, head, plate, gone } as above; pose and dead, all of it; blinks: which of its
  *  attacks is a leap that nobody sees (`m.leap`). */

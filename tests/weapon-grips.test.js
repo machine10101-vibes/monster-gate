@@ -246,6 +246,12 @@ test('Duke Valdric has his sword up at his side, whoever comes to sit on his han
   minding('sunlessduke', check, 200);
 });
 
+test('Ser Brannoch has his sword up at his right shoulder, whoever is moving him, and it is only ever level when he points with it', () => {
+  const check = ([w], at) => assert.ok(w.y > 0.6, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
+  eachHold('brannoch', check);
+  minding('brannoch', ([w], at) => assert.ok(w.y > -0.25, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`), 200);
+});
+
 test('a Hive Guard has its spear on its butt at its post, whatever it smells or feels for, and levels it for a hunter', () => {
   const check = ([w], at) => (/chase/.test(at) ? assert.ok(w.y > 0 && w.z > 0.6, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`) : assert.ok(w.y > 0.95, `${at}: up ${w.y.toFixed(2)}`));
   eachHold('hiveguard', check);
