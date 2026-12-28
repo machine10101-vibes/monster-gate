@@ -114,7 +114,7 @@ export const FACES = {
   "undyinglord": "e2b8a53c",
   "varkarn": "a82edfe1",
   "velthra": "7b2ee128",
-  "vesskir": "d8bd4d63",
+  "vesskir": "f10c53c5",
   "voidslime": "bae66f33",
   "volcanum": "8bed7ad9",
   "vorgrath": "9ce26e03",

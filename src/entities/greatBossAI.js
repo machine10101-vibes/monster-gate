@@ -23,6 +23,7 @@ import { monsterEvents } from './monsterDice.js';
 import { buildSerCorvin, corvinTrack, DONE as CORVIN_DONE, vigil } from './serCorvin.js';
 import { silkling } from './silklingAI.js';
 import { buildValdric, dawn, DONE as VALDRIC_DONE, valdricTrack } from './valdric.js';
+import { buildVesskir, dead as vesskirDead, DONE as VESS_DONE, vesskirPose } from './vesskir.js';
 import { buildVorgrath, comesApart, VORG_DONE, vorgTrack } from './vorgrath.js';
 
 /**
@@ -97,6 +98,7 @@ const REMADE = {
 const BEASTS = {
   khezzik: { build: buildKhezzik, head: { fwd: 0.9, up: 0.62 }, plate: 2.5, pose: khezzikPose, dead: khezzikDead, gone: KHEZ_DONE.gone },
   siccara: { build: buildSiccara, head: { fwd: 0.8, up: 2.86 }, plate: 3.7, pose: siccaraPose, dead: siccaraDead, gone: SICC_DONE.gone, blinks: 'blinkcut' },
+  vesskir: { build: buildVesskir, head: { fwd: 0.8, up: 1.96 }, plate: 3.5, pose: vesskirPose(GREAT_BOSSES.vesskir.skills), dead: vesskirDead, gone: VESS_DONE.gone },
 };
 /**
  * Where a leap has carried its body, from where the monster itself is: { x, z in metres of the model; k: how far over it is, 0 to 1 }. It is off the
@@ -146,7 +148,11 @@ const beastBody = ({ blinks, pose, dead, gone }, { skills, scale }, pal, apiOf) 
     }
     return pose(p, info, m);
   },
-  dead: (m, dt, c, tools) => dead(m, dt, c, tools, scale, pal),
+  dead(m, dt, c, tools) {
+    // With nothing on it a body is cleared away as soon as the usual time is up: this one's last act is longer.
+    m.lasts = gone + 0.9;
+    dead(m, dt, c, tools, scale, pal);
+  },
 });
 
 function make(type) {

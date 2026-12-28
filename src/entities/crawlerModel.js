@@ -9,7 +9,6 @@ import { GLOW } from './piratePaint.js';
  * The brood of the Loomdeep that goes on more legs than two, carved with src/entities/giantForm.js. +z is forward, +y is
  * up, x > 0 is to its left; a design unit is S metres and the game scales the whole model up (src/data/greatBosses.js).
  *
- *   Vess-Kir, the Hornet Matriarch  black and venom green, crowned in her own paper
  *   Lumivane, the Gloammoth      furred like a bear, the moon on each wing, a lantern for a tail
  *   Omm, the Unhatched           a grub the size of a boat, still half in its egg
  *   Skolath, the Hundredfold     a centipede in lapped plates, walking on knives
@@ -52,7 +51,6 @@ const IVORY = [0x6e6456, 0x968a76, 0xbcb09a, 0xdcd2be, 0xf2ecde, 0xffffff];
 const STEEL = [0x2a2c38, 0x4a4e60, 0x747a90, 0xa2aac0, 0xd0d8ea, 0xf6faff];
 const GOLD = [0x3e2a08, 0x6e4c10, 0xa0761c, 0xd0a42e, 0xf0cc58, 0xfff0a8];
 const VENOM_LIT = glowRamp([0x1c5a0c, 0x3c9a18, 0x7ae03a, 0xb8ff70, 0xecffc8]);
-const PAPER = [0x5a4630, 0x80684a, 0xa68c68, 0xc6ae88, 0xe0cca8, 0xf2e6cc];
 const MOTH = [0x4e4a6a, 0x706c92, 0x9490b6, 0xb8b6d4, 0xd8d8ec, 0xf4f6ff];
 const DUSK = [0x141226, 0x241f42, 0x3a3264, 0x564a8a, 0x7a6cb0, 0xa49ad0];
 const MOON_LIT = glowRamp([0x3a5ab8, 0x6a94f0, 0xa8ccff, 0xdceeff, 0xffffff]);
@@ -110,88 +108,6 @@ const legPaint = (ramp, { band = 0.24, tip = null, joint = null } = {}) => (q, l
 };
 
 /* ------------------------------------------------------------ Vess-Kir, the Hornet Matriarch ------------------------------------------------------------ */
-
-/** A wing of clear skin on dark veins, hinged at `at`, reaching out to `s`: `list` of [root offset, tip] ribs. */
-function clearWing(s, at, ribs, { K = 1.4, veins = GOLD, skin = [0x5a6a58, 0x7a8c74, 0xa4b89a], holes = 0.5 } = {}) {
-  const pt = ([x, y, z]) => [at[0] + s * x, at[1] + y, at[2] + z];
-  const shapes = ribs.flatMap(([a, b], i) => [path('vein', [pt(a), pt(b)], 0.62, 0.32, { hard: true }), ...(i ? [web('skin', pt(ribs[i - 1][0]), pt(ribs[i - 1][1]), pt(a), pt(b), 0.36, { dip: 0.1 })] : [])]);
-  const all = ribs.flat().map(pt);
-  const box = [0, 1, 2].flatMap((i) => [Math.min(...all.map((p) => p[i]), at[i]) - 2, Math.max(...all.map((p) => p[i]), at[i]) + 2]);
-  return carveForm({ K, pivot: at, box, core: veins[2], shapes: [...shapes, ell('root', at, 1.4, { hard: true })], paint: (q) => {
-    if (q.d > 0) return 0;
-    if (q.tag !== 'skin') return lit(veins, q, 0.1);
-    const p = q.shape.at(q.x, q.y, q.z);
-    // Crossed with finer veins, and open between them: what is behind shows through.
-    if (p.edge < 0.8 || mod(p.t * 11 + p.s * 0.8, 1) < 0.2) return veins[2];
-    return (Math.floor(q.x * K) + Math.floor(q.z * K)) % 2 && holes > 0 ? 0 : toneAt(skin, 0.3 + p.t * 0.6);
-  } });
-}
-
-function vesskir() {
-  const Y = 30;
-  const body = () => carveForm({
-    K: 1.6, pivot: [0, Y, 0], box: [-12, 12, Y - 12, Y + 14, -12, 13], core: CHITIN[0], blend: 1.6, shell: 1.4,
-    shapes: [ell('fur', [0, Y, 0], [8, 7.6, 9]), ell('hump', [0, Y + 5, -3], [5, 3.6, 5]), ...both((s) => [ell('plate', [s * 5.6, Y + 3, 1], [3.4, 3, 4.4]), horn('spike', [s * 6, Y + 5, -3], [s * 0.8, 0.8, -0.6], 5, 1.2)])],
-    paint: (q) => (q.tag === 'spike' ? (q.d > 0 ? 0 : GOLD[3]) : q.tag === 'plate' ? shell(CHITIN, q) : q.nz < -0.4 || q.y < Y - 4 ? shell(CHITIN, q) : fur(q.z > 3 || Math.abs(q.z + 3) < 1 ? GOLD : CHITIN, q, 1.4)),
-  });
-  const head = () => carveForm({
-    K: 1.9, pivot: [0, Y, 8], box: [-14, 14, Y - 11, Y + 23, 6, 23], core: CHITIN[0], blend: 1, shell: 0.4,
-    shapes: [
-      ell('face', [0, Y - 0.6, 13], [6.6, 7, 5]), ell('clyp', [0, Y - 4, 16.4], [3.4, 3.4, 2.4]),
-      ...both((s) => [ell('eye', [s * 5.4, Y + 1, 14.6], [2.8, 5.4, 3.4], { rot: [0, 0, s * 0.24], hard: true }), path('feeler', [[s * 1.8, Y + 4, 17], [s * 5, Y + 9, 20], [s * 9, Y + 8, 21.6]], 1, 0.5, { hard: true })]),
-      // The crown: leaves of grey paper chewed into spires.
-      ...[-2, -1, 0, 1, 2].map((i) => horn('paper', [i * 2.7, Y + 4.6, 11 - Math.abs(i) * 0.6], [i * 0.24, 1, -0.24], 15 - Math.abs(i) * 3.4, 2)), hoop('band', [0, Y + 5, 11.4], 5.6, 1.1, 'y'),
-    ],
-    paint: (q) => {
-      if (q.d > 0) return 0;
-      if (q.tag === 'eye') return mod(q.y * 1.3 + q.z * 0.5, 1.5) < 0.5 ? VENOM_LIT[1] : q.ny > 0.4 ? VENOM_LIT[4] : VENOM_LIT[2];
-      if (q.tag === 'paper' || q.tag === 'band') return toneAt(PAPER, 0.5 + q.ny * 0.2 + q.nz * 0.16 + (mod(q.y + Math.sin(q.x) * 0.6, 1.8) < 0.7 ? -0.26 : 0.12));
-      if (q.tag === 'feeler') return mod(q.shape.along(q.x, q.y, q.z) * 7, 1) < 0.4 ? GOLD[4] : CHITIN[1];
-      if (q.tag === 'clyp') return lit(GOLD, q);
-      // A gold mask with a black blaze up the middle of it.
-      return Math.abs(q.x) < 1.1 + (q.y - Y) * 0.12 ? lit(CHITIN, q) : [0, 1, 2].some((i) => Math.hypot(q.x - (i - 1) * 1.7, q.y - Y - 4.4 - (i === 1 ? -1.2 : 0)) < 0.7) ? VENOM_LIT[3] : lit(GOLD, q, 0.02);
-    },
-  });
-  const jaw = (s) => carveForm({ K: 2, pivot: [s * 3.4, Y - 6, 16], box: [s > 0 ? -1 : -8, s > 0 ? 8 : 1, Y - 13, Y - 2, 12, 24], core: CHITIN[0], shapes: [path('fang', [[s * 3.4, Y - 6, 16], [s * 5.6, Y - 8, 19.4], [s * 2, Y - 10.6, 21]], 1.8, 0.5)], paint: (q) => (q.d > 0 ? 0 : q.shape.along(q.x, q.y, q.z) > 0.66 ? VENOM_LIT[2] : lit(CHITIN, q, 0.14)) });
-  const T = [[0, Y - 1, -8], [0, Y - 1, -13], [0, Y - 5, -23], [0, Y - 14, -29]];
-  const R = [2.2, 8.4, 7.4, 5.2];
-  const tail = (i) => {
-    const a = T[i];
-    const b = T[i + 1] || [0, Y - 25, -25];
-    const c = [0, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
-    const n = Math.hypot(b[1] - a[1], b[2] - a[2]);
-    const along = (q) => ((q.y - a[1]) * (b[1] - a[1]) + (q.z - a[2]) * (b[2] - a[2])) / n;
-    return carveForm({
-      K: 1.6, pivot: a, box: [-11, 11, c[1] - 14, c[1] + 12, c[2] - 13, c[2] + 13], core: CHITIN[0], blend: 1.4,
-      shapes: i === 0 ? [path('waist', [a, b], 2.4, 2.4)] : [ell('shell', c, [R[i], R[i] * 0.96, R[i]]), ell('shell', [0, lerp(a[1], b[1], 0.2), lerp(a[2], b[2], 0.2)], R[i] * 0.94), ...(i === 3 ? [path('barb', [b, [0, Y - 31, -20], [0, Y - 36, -13]], 1.9, 0.25, { hard: true })] : [])],
-      paint: (q) => {
-        if (q.d > 0) return 0;
-        if (q.tag === 'barb') return q.shape.along(q.x, q.y, q.z) > 0.3 ? toneAt(VENOM_LIT, 0.4 + q.shape.along(q.x, q.y, q.z) * 0.6) : CHITIN[4];
-        if (i === 0) return lit(CHITIN, q);
-        // Black and gold in saw-toothed bands, with a line of venom showing between them.
-        const v = along(q) + Math.abs(mod(Math.atan2(q.x, q.y - c[1]) * 2.4, 1) - 0.5) * 2;
-        const f = mod(v, 5.6);
-        return f < 0.5 ? VENOM_LIT[1] : f < 3 ? shell(CHITIN, q) : shell(GOLD, q, -0.04);
-      },
-    });
-  };
-  const legs = both((s) => [[5, 16, 12], [0, 20, -2], [-5, 17, -14]].map(([z, fx, fz], i) => legSpec(`leg${i}${s}`, 'body', [s * 5, Y - 5, z], [s * fx, Y - 24, fz], { rise: Y + 1, r: [1.8, 1.3, 0.4], spines: 2, paint: legPaint(CHITIN, { tip: GOLD, joint: GOLD }) })));
-  return {
-    y: Y, hover: 7, face: { fwd: 0.95, up: 1.85 }, beat: 52,
-    joints: [
-      { id: 'body', parent: null, pivot: [0, Y, 0], make: body }, { id: 'head', parent: 'body', pivot: [0, Y, 8], make: head },
-      ...both((s) => [
-        { id: `jaw${s}`, parent: 'head', pivot: [s * 3.4, Y - 6, 16], make: () => jaw(s) },
-        { id: `wing${s}`, parent: 'body', pivot: [s * 5, Y + 7, 0], make: () => clearWing(s, [s * 5, Y + 7, 0], [[[0, 0, 1], [35, 5, 7]], [[0, 0, 0], [40, 6, -4]], [[0, 0, -1], [34, 5, -13]], [[0, 0, -2], [18, 3, -14]]]) },
-        { id: `hind${s}`, parent: 'body', pivot: [s * 5, Y + 5, -5], make: () => clearWing(s, [s * 5, Y + 5, -5], [[[0, 0, 0], [22, 2, -9]], [[0, 0, -1], [24, 2, -17]], [[0, 0, -2], [15, 1, -20]]]) },
-      ]),
-      ...[0, 1, 2, 3].map((i) => ({ id: `tail${i}`, parent: i ? `tail${i - 1}` : 'body', pivot: T[i], make: () => tail(i) })),
-    ],
-    legs,
-  };
-}
-
-/* ------------------------------------------------------------ Lumivane, the Gloammoth ------------------------------------------------------------ */
 
 function lumivane() {
   const Y = 28;
@@ -475,7 +391,7 @@ function ysmera() {
 
 /* ------------------------------------------------------------ putting one together ------------------------------------------------------------ */
 
-const MAKE = { vesskir, lumivane, omm, skolath, ysmera };
+const MAKE = { lumivane, omm, skolath, ysmera };
 export const CRAWLERS = Object.keys(MAKE);
 /** What burns on them is drawn in its own colour: the screen's tone curve would bleach it. */
 const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
@@ -491,7 +407,7 @@ const kindOf = (type) => {
   return k;
 };
 /** Where its face is, in its own metres (src/entities/areaBossAI.js headPoint). */
-export const FACES = { vesskir: { fwd: 0.95, up: 1.85 }, lumivane: { fwd: 0.9, up: 1.85 }, omm: { fwd: 0.95, up: 0.6 }, skolath: { fwd: 1.2, up: 0.75 }, ysmera: { fwd: 1.25, up: 1.75 } };
+export const FACES = { lumivane: { fwd: 0.9, up: 1.85 }, omm: { fwd: 0.95, up: 0.6 }, skolath: { fwd: 1.2, up: 0.75 }, ysmera: { fwd: 1.25, up: 1.75 } };
 
 const UP = new THREE.Vector3(0, 1, 0);
 export function buildCrawler(type) {
@@ -527,7 +443,6 @@ export function buildCrawler(type) {
   const front = parts.legs.filter((l) => l.row === 0).map((l) => ({ node: l.l, kind: 'blade' }));
   const end = { node: tail[tail.length - 1], kind: 'tail' };
   parts.strikers = {
-    vesskir: [end, ...front],
     lumivane: parts.wings.map((w) => ({ node: w.g, kind: 'blade' })), omm: [{ node: parts.head, kind: 'claw' }], skolath: [...parts.jaws.map((j) => ({ node: j.g, kind: 'blade' })), ...front],
   }[type] || front;
   return { root, mat, parts, tris: kind.tris };
