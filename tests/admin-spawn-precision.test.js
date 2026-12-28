@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { GROUND_HIGH, groundAt, loadCasWater } from '../src/admin/resourcePlace.js';
 import { groundLine, typeHue } from '../src/admin/spawns.js';
 import { paintWorldMapMarks } from '../src/ui/mapMarks.js';
+import { mapSignCanvas } from '../src/ui/mapSigns.js';
 import { CAS_ORIGIN } from '../src/data/casindora.js';
 import { WATER_Y, ZONE } from '../src/world/terrain.js';
 
@@ -56,10 +57,19 @@ test('every monster kind gets a steady pin hue, and the ground line names the la
 });
 
 test('the guild map and the hunter map paint the same landmarks', () => {
-  const calls = [];
-  const ctx = { set fillStyle(v) { calls.push(v); }, fillRect() {} };
-  paintWorldMapMarks(ctx, {}, -576, -720, 1);
-  assert.ok(calls.includes('#c27bff') && calls.includes('#ffd23f'), 'the Gate and the Guild are marked');
+  const stamped = [];
+  const ctx = { save() {}, restore() {}, translate() {}, rotate() {}, drawImage: (sign) => stamped.push(sign) };
+  const made = globalThis.document;
+  // A brush that takes any stroke: only which signs are stamped matters here.
+  const brush = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => brush), set: (t, k, v) => { t[k] = v; return true; } });
+  globalThis.document = { createElement: () => ({ getContext: () => brush }) };
+  try {
+    paintWorldMapMarks(ctx, {}, -576, -720, 1);
+    assert.ok(stamped.includes(mapSignCanvas('gate')) && stamped.includes(mapSignCanvas('guild')), 'the Gate and the Guild are marked');
+  } finally {
+    if (made) globalThis.document = made;
+    else delete globalThis.document;
+  }
   const hud = src('../src/ui/hud.js');
   const map = src('../src/admin/gameMap.js');
   assert.match(hud, /paintWorldMapMarks\(ctx, game\.world, ox, oz, mapScale\)/);

@@ -182,7 +182,7 @@ test('a hunter who queues takes a champion\'s place in a group under way', async
     const run = await w.group(ann, ['dps']);
     const healer = run.champions.find((c) => c.role === 'healer');
     const pal = await w.join('eve');
-    w.queue(pal, ['healer'], { fill: false });
+    w.queue(pal, ['healer']);
     await until(() => pal.state.status === 'ready');
     assert.equal(pal.state.joining, true);
     assert.equal(ann.state.status, 'idle', 'nobody who is fighting is asked anything');

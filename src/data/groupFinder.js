@@ -21,7 +21,8 @@ import { VELTHRA_DEN } from './velthraDen.js';
  *
  * A party in the queue is one ticket, and is never split: { id, members: [{ id, roles }], instances, full, fill, queuedAt }.
  * `full` waits for four hunters in their places; `fill` lets champions (src/data/champions.js) take the places nobody
- * has come for, so that every sign-up comes to a group; with neither, two hunters are enough.
+ * has come for, so that every sign-up comes to a group; with neither, two hunters are enough. Short of four, those who
+ * want champions and those who want hunters only are not put together: one of them would not get what they asked for.
  */
 export const FINDER_ROLES = ['tank', 'healer', 'dps'];
 export const FINDER_ROLE_LABEL = { tank: 'Tank', healer: 'Healer', dps: 'Damage' };
@@ -172,6 +173,9 @@ export function emptyPlaces(members) {
   return open.slice(0, Math.max(0, FINDER_SIZE - members.length));
 }
 
+/** Whether two tickets, neither for a full group, want the same of the places nobody comes for. */
+export const alike = (a, b) => !!a.fill === !!b.fill;
+
 /** Tickets of one make are tried only this many deep: the ones after would give the same groups to later comers. */
 const DEEP = 3;
 const makeOf = (t) => t.members.map((m) => FINDER_ROLES.filter((r) => m.roles.includes(r)).join('')).sort().join('|') + (t.full ? '!' : '');
@@ -213,7 +217,7 @@ export function matchGroup(tickets, { now = 0, apart = () => false, order = (ids
           if (!quick && !canFill(line.filter((t) => t.instances.includes(instance)))) continue;
           const seen = new Map();
           const pool = line.filter((t) => {
-            if (t === anchor || !t.instances.includes(instance) || (quick && t.full)) return false;
+            if (t === anchor || !t.instances.includes(instance) || (quick && t.full) || (size < FINDER_SIZE && !alike(t, anchor))) return false;
             // A ticket that somebody here will not meet is no stand-in for another like it.
             if (line.some((o) => o !== t && apart(o, t))) return true;
             const make = makeOf(t);
@@ -237,10 +241,10 @@ export function matchGroup(tickets, { now = 0, apart = () => false, order = (ids
  * many of those who wait as can be seated beside them.
  */
 export function fillGroup(tickets, { now = 0, apart = () => false, order = (ids) => ids } = {}) {
-  const line = tickets.filter((t) => !t.full).sort((a, b) => a.queuedAt - b.queuedAt || String(a.id).localeCompare(String(b.id)));
+  const line = tickets.filter((t) => t.fill && !t.full).sort((a, b) => a.queuedAt - b.queuedAt || String(a.id).localeCompare(String(b.id)));
   const everyone = (picked) => picked.flatMap((t) => t.members);
   for (const anchor of line) {
-    if (!anchor.fill || (now !== null && now - anchor.queuedAt < championsWait(anchor))) continue;
+    if ((now !== null && now - anchor.queuedAt < championsWait(anchor))) continue;
     const places = order(anchor.instances);
     for (let size = FINDER_SIZE; size >= anchor.members.length; size--) {
       for (const instance of places) {

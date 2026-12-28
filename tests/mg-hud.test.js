@@ -41,7 +41,7 @@ test('MG-UI-8: north-up arrow follows character yaw, not the camera', () => {
 
 test('minimap remotes use snapshot yaw/heading as the arrow angle', () => {
   const hud = src('src/ui/hud.js');
-  assert.match(hud, /paintMinimapArrow\(ctx, toX\(r\.x\), toZ\(r\.z\), r\.yaw/);
+  assert.match(hud, /sign\(mate \? 'party' : 'hunter', r\.x, r\.z, [^;]*minimapArrowAngle\(r\.yaw\)\)/);
   const p = normalizePlayer({ id: 'b', name: 'Bea', heading: Math.PI / 2, x: 1, z: 1 });
   assert.equal(p.yaw, Math.PI / 2);
 });

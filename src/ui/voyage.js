@@ -38,7 +38,7 @@ const ROUTES = {
 export const routeOf = (dest) => ROUTES[dest] || null;
 
 /** The little ship that rides the progress bar. */
-const MARK_SVG = `<svg viewBox="0 0 22 16" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 10h20l-3 5H4z" fill="#1f3a5f"/><path d="M2 10h18v1H2z" fill="#e6b73c"/><rect x="10" y="1" width="1" height="9" fill="#5a3b22"/><path d="M11 2h7v6h-7z" fill="#f4efe4"/><path d="M4 4h5v4H4z" fill="#ece4d2"/></svg>`;
+const MARK_SVG = `<svg viewBox="0 0 66 48" aria-hidden="true" stroke="#0b1018" stroke-width="2" stroke-linejoin="round"><path d="M31 2h3v32h-3z" fill="#8a5a32"/><path d="M16 9h2.5v24H16z" fill="#8a5a32"/><path d="M50 26L63 18" fill="none" stroke="#8a5a32" stroke-width="2.6"/><path d="M34 5Q54 9 52 28Q43 31 34 28Q41 17 34 5Z" fill="#fff8e6"/><path d="M44 9.5Q53 15 52 28Q47 30 42 29.5Q50 21 44 9.5Z" fill="#d9c79c" stroke="none"/><path d="M18 11Q31 13 30 28Q24 30 18 28Q22 19 18 11Z" fill="#f4e8c8"/><path d="M34 2L44 4L34 7.5Z" fill="#e23b3b"/><path d="M4 28L14 31L52 31L62 27Q60 41 49 45L17 45Q7 42 4 28Z" fill="#2f5f96"/><path d="M8 38Q12 44 17 45L49 45Q56 42 59 36Q34 43 8 38Z" fill="#17335a" stroke="none"/><path d="M4 28L14 31L52 31L62 27L61.3 31.5L51 35L15 35L5.5 32Z" fill="#f0c04a"/><path d="M18 39h3v3h-3zM27 40h3v3h-3zM36 40h3v3h-3zM45 39h3v3h-3z" fill="#ffe9a0" stroke="none"/></svg>`;
 
 /** The captain's offer: a dialog with Sail now / Not yet. */
 export function offerVoyage(game, npc) {

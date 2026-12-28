@@ -36,7 +36,7 @@ test('the larger potions are saved, drunk and shown like the other bag goods', a
   assert.match(src('../src/entities/player.js'), /if \(good\.drink\) \{[\s\S]{0,200}this\.beginSip\(good\.id\);/);
   assert.match(src('../src/ui/bag.js'), /action = g\.drink \? 'Drink' : 'Eat';/);
   for (const id of TIERS) {
-    assert.match(src('../src/ui/icons.js'), new RegExp(`ART\\.${id} =`));
+    assert.match(src('../src/ui/uiArt.js'), new RegExp(`^  ${id}: `, 'm'));
     assert.match(src('../src/world/gatherModels.js'), new RegExp(`${id}: \\(\\) => potionBottle`));
   }
   assert.match(src('../src/main.js'), /if \(offer\?\.good\) return this\.buyPotionGood\(id, offer\);/);

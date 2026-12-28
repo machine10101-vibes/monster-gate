@@ -4,103 +4,11 @@ import { trainerHint } from '../data/classTrainers.js';
 import { nextPointLevel } from '../data/talents.js';
 import { HUNTER_LEVEL_MAX } from '../data/mounts.js';
 import { resourceCost } from '../systems/skillcast.js';
-import { paintSkillArt, repaintWith } from './skillIcons.js';
+import { paintSkillArt, paintTalentArt } from './skillIcons.js';
 
-const SHAPES = {
-  shield: [[5, 1, 6, 1], [3, 2, 10, 2], [3, 4, 10, 4], [4, 8, 8, 1], [5, 9, 6, 1], [6, 10, 4, 1], [7, 11, 2, 1]],
-  bash: [[2, 6, 7, 3], [8, 5, 3, 3], [10, 4, 2, 2], [3, 10, 4, 2]],
-  wall: [[2, 3, 3, 9], [7, 2, 3, 10], [12, 3, 2, 9], [2, 6, 12, 2]],
-  drop: [[7, 2, 2, 2], [6, 4, 4, 2], [5, 6, 6, 2], [6, 8, 4, 2], [7, 10, 2, 2]],
-  whirl: [[6, 2, 4, 2], [3, 4, 3, 2], [10, 5, 3, 2], [4, 8, 3, 2], [8, 9, 4, 2], [6, 6, 4, 3]],
-  execute: [[7, 1, 2, 6], [6, 7, 4, 2], [4, 9, 8, 2], [3, 11, 10, 2]],
-  axe: [[3, 3, 4, 5], [7, 4, 2, 8], [9, 3, 3, 2], [9, 6, 3, 2]],
-  leap: [[7, 1, 2, 3], [6, 4, 4, 2], [4, 7, 3, 2], [9, 7, 3, 2], [6, 10, 4, 3]],
-  cry: [[4, 3, 8, 3], [3, 6, 10, 2], [5, 8, 6, 2], [7, 10, 2, 3]],
-  heart: [[3, 3, 4, 3], [9, 3, 4, 3], [3, 6, 10, 2], [5, 8, 6, 2], [7, 10, 2, 2]],
-  wolf: [[3, 4, 8, 3], [10, 3, 3, 3], [4, 2, 2, 2], [7, 2, 2, 2], [2, 7, 2, 4], [8, 7, 2, 4]],
-  pack: [[2, 5, 5, 3], [9, 4, 5, 3], [6, 8, 4, 3]],
-  poison: [[7, 2, 2, 3], [6, 5, 4, 5], [7, 10, 2, 3], [5, 7, 2, 2], [9, 7, 2, 2]],
-  arrow: [[2, 7, 8, 2], [10, 5, 2, 2], [12, 6, 2, 2], [11, 8, 2, 2], [9, 9, 2, 2]],
-  cloud: [[3, 6, 4, 3], [6, 4, 5, 5], [10, 6, 3, 3], [4, 9, 8, 2]],
-  eye: [[2, 6, 12, 4], [6, 7, 4, 2], [7, 7, 2, 2]],
-  shot: [[1, 7, 9, 2], [10, 6, 2, 1], [12, 5, 2, 2], [12, 8, 2, 2], [10, 9, 2, 1]],
-  mark: [[7, 1, 2, 3], [4, 4, 8, 2], [7, 6, 2, 4], [3, 10, 10, 2], [7, 12, 2, 2]],
-  fire: [[7, 2, 2, 2], [6, 4, 4, 3], [5, 7, 6, 3], [7, 10, 2, 3], [4, 8, 2, 2], [10, 8, 2, 2]],
-  wave: [[2, 8, 3, 2], [5, 5, 3, 2], [8, 8, 3, 2], [11, 5, 3, 2]],
-  ice: [[7, 1, 2, 3], [5, 4, 6, 2], [4, 6, 8, 2], [6, 8, 4, 2], [7, 10, 2, 3]],
-  nova: [[7, 2, 2, 2], [7, 12, 2, 2], [2, 7, 2, 2], [12, 7, 2, 2], [5, 5, 6, 6], [7, 7, 2, 2]],
-  spark: [[8, 1, 2, 4], [5, 5, 4, 2], [9, 6, 3, 3], [6, 9, 3, 4], [4, 11, 2, 2]],
-  chain: [[2, 3, 2, 2], [4, 5, 3, 2], [7, 7, 3, 2], [10, 5, 3, 2], [12, 8, 2, 2], [8, 10, 3, 2]],
-  cross: [[7, 1, 2, 14], [2, 4, 12, 2]],
-  hammer: [[7, 1, 2, 11], [3, 2, 10, 3], [4, 5, 8, 1]],
-  ring: [[5, 2, 6, 2], [3, 4, 2, 8], [11, 4, 2, 8], [5, 12, 6, 2], [6, 6, 4, 4]],
-};
-
-const ACCENT = {
-  shield: [[6, 4, 4, 3]],
-  bash: [[9, 5, 2, 2]],
-  heart: [[6, 4, 4, 2]],
-  fire: [[7, 5, 2, 3]],
-  spark: [[9, 2, 1, 2]],
-  eye: [[7, 7, 2, 2]],
-  mark: [[7, 4, 2, 2]],
-  cross: [[7, 4, 2, 2]],
-  hammer: [[4, 2, 8, 2]],
-  ring: [[7, 7, 2, 2]],
-};
-
-export function paintSkillIcon(canvas, shape, tint, skill = null) {
-  // Class skills have their own painted art; attributes and masteries keep the glyph.
-  const art = skill && paintSkillArt(canvas, skill);
-  // The whole icon is painted again, emblem or glyph included, when the browser has wiped it (engine/graphicsLoss.js).
-  repaintWith(canvas, () => paintSkillIcon(canvas, shape, tint, skill));
-  if (art) {
-    // A skill that borrows another's art wears its own emblem in the corner, so the two never look alike.
-    if (skill.look) paintEmblem(canvas, skill.look[1], skill.color, !!skill.choice);
-    return;
-  }
-  canvas.style.imageRendering = '';
-  const ctx = canvas.getContext('2d');
-  canvas.width = 16;
-  canvas.height = 16;
-  ctx.imageSmoothingEnabled = false;
-  ctx.clearRect(0, 0, 16, 16);
-  ctx.fillStyle = tint || '#888';
-  ctx.globalAlpha = 0.35;
-  ctx.fillRect(1, 1, 14, 14);
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = '#f4efe2';
-  for (const [x, y, w, h] of SHAPES[shape] || SHAPES.spark) ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = tint || '#fff';
-  for (const [x, y, w, h] of ACCENT[shape] || []) ctx.fillRect(x, y, w, h);
-}
-
-/** A small badge in the icon's lower-right corner: a glyph from SHAPES on a dark disc ringed in the path colour. */
-function paintEmblem(canvas, shape, tint, choice) {
-  const ctx = canvas.getContext('2d');
-  const W = canvas.width;
-  const r = W * 0.22;
-  const cx = W - r - 1;
-  const cy = W - r - 1;
-  ctx.save();
-  ctx.beginPath();
-  if (choice) {
-    ctx.moveTo(cx, cy - r);
-    ctx.lineTo(cx + r, cy);
-    ctx.lineTo(cx, cy + r);
-    ctx.lineTo(cx - r, cy);
-    ctx.closePath();
-  } else ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(12,10,16,0.92)';
-  ctx.fill();
-  ctx.lineWidth = Math.max(1, W / 32);
-  ctx.strokeStyle = tint || '#ffd27a';
-  ctx.stroke();
-  const u = (r * 1.25) / 16;
-  ctx.translate(cx - 8 * u, cy - 8 * u);
-  ctx.fillStyle = '#fff6dc';
-  for (const [x, y, w, h] of SHAPES[shape] || SHAPES.spark) ctx.fillRect(x * u, y * u, w * u, h * u);
-  ctx.restore();
+/** Paint a skill's icon on a canvas. */
+export function paintSkillIcon(canvas, tint, skill) {
+  if (!paintSkillArt(canvas, skill)) paintTalentArt(canvas, '', tint);
 }
 
 const KIND_LABEL = { passive: 'Passive', active: 'Active', special: 'Special' };
@@ -116,18 +24,6 @@ function nodePos(path) {
   });
 }
 
-const ATTR_SHAPE = {
-  vitality: 'heart', might: 'axe', guard: 'shield', wrath: 'drop',
-  endurance: 'leap', precision: 'eye', agility: 'arrow', toxin: 'poison',
-  spiritwell: 'nova', arcana: 'spark', focus: 'mark', potency: 'fire',
-  faith: 'cross', grace: 'spark', valor: 'axe', resolve: 'shield',
-};
-const WEAPON_SHAPE = {
-  swordshield: 'bash', twohand: 'axe', dual: 'execute', smitearm: 'hammer',
-  shortbow: 'arrow', longbow: 'shot', crossbow: 'mark',
-  staff: 'wave', wand: 'spark', tome: 'eye',
-};
-
 function spentIn(pr, path) {
   return pr.pathPoints(path.id);
 }
@@ -141,7 +37,7 @@ function equippedBubbles(game) {
     const b = document.createElement('div');
     b.className = 'sk-bubble' + (skill ? ' on' : '');
     const cv = document.createElement('canvas');
-    if (skill) paintSkillIcon(cv, skill.shape, skill.color, skill);
+    if (skill) paintSkillIcon(cv, skill.color, skill);
     const num = document.createElement('b');
     num.textContent = String(i + 1);
     const name = document.createElement('span');
@@ -277,7 +173,7 @@ export function mountSkillTree(body, game) {
       top.className = 'tt-head';
       const hico = document.createElement('canvas');
       hico.className = 'tt-hico';
-      paintSkillIcon(hico, SKILLS[path.skills[0].id].shape, path.color, SKILLS[path.skills[0].id]);
+      paintSkillIcon(hico, path.color, SKILLS[path.skills[0].id]);
       const pip = document.createElement('i');
       pip.textContent = String(spent);
       const name = document.createElement('b');
@@ -329,7 +225,7 @@ export function mountSkillTree(body, game) {
         node.style.top = y + 'px';
         node.title = s.name;
         const cv = document.createElement('canvas');
-        paintSkillIcon(cv, s.shape, path.color, SKILLS[s.id]);
+        paintSkillIcon(cv, path.color, SKILLS[s.id]);
         node.appendChild(cv);
         const rank = document.createElement('em');
         rank.textContent = `${pr.talentRank(s.id)}/${s.max || 1}`;
@@ -353,13 +249,13 @@ export function mountSkillTree(body, game) {
 
     const extra = document.createElement('div');
     extra.className = 'tt-extra';
-    extra.appendChild(rankBand('Attributes', 'attr', cls.attributes || [], ATTR_SHAPE, (id) => pr.attrRank(id), cls.color));
-    extra.appendChild(rankBand('Weapon mastery', 'weapon', cls.weapons || [], WEAPON_SHAPE, (id) => pr.weaponRank(id), '#ffd23f', game.items[game.sel]?.style));
+    extra.appendChild(rankBand('Attributes', 'attr', cls.attributes || [], (id) => pr.attrRank(id), cls.color));
+    extra.appendChild(rankBand('Weapon mastery', 'weapon', cls.weapons || [], (id) => pr.weaponRank(id), '#ffd23f', game.items[game.sel]?.style));
     root.appendChild(extra);
 
     root.appendChild(detail());
 
-    function rankBand(title, type, list, shapes, rankOf, tint, heldStyle) {
+    function rankBand(title, type, list, rankOf, tint, heldStyle) {
       const sec = document.createElement('section');
       sec.className = 'tt-band';
       sec.style.setProperty('--pc', tint);
@@ -376,7 +272,7 @@ export function mountSkillTree(body, game) {
         node.className = `tt-node ${rank > 0 ? 'learned' : open ? 'ready' : 'afford'}${sel.type === type && sel.id === def.id ? ' sel' : ''}${heldStyle === def.id ? ' held' : ''}`;
         node.title = def.name;
         const cv = document.createElement('canvas');
-        paintSkillIcon(cv, shapes[def.id] || 'spark', tint);
+        paintTalentArt(cv, def.id, tint);
         node.appendChild(cv);
         const r = document.createElement('em');
         r.textContent = `${rank}/${def.max}`;
@@ -408,7 +304,7 @@ export function mountSkillTree(body, game) {
         const s = SKILLS[sel.id];
         const st = state(s);
         box.style.setProperty('--pc', s.color);
-        paintSkillIcon(cv, s.shape, s.color, SKILLS[s.id] || s);
+        paintSkillIcon(cv, s.color, SKILLS[s.id] || s);
         title.textContent = s.name;
         const rank = pr.talentRank(s.id);
         const bits = [s.capstone ? 'Capstone skill' : 'Talent', `Tier ${s.tier}`, `Rank ${rank}/${s.max || 1}`];
@@ -459,7 +355,7 @@ export function mountSkillTree(body, game) {
         const def = list.find((d) => d.id === sel.id);
         const rank = sel.type === 'attr' ? pr.attrRank(def.id) : pr.weaponRank(def.id);
         box.style.setProperty('--pc', sel.type === 'attr' ? cls.color : '#ffd23f');
-        paintSkillIcon(cv, (sel.type === 'attr' ? ATTR_SHAPE : WEAPON_SHAPE)[def.id] || 'spark', sel.type === 'attr' ? cls.color : '#ffd23f');
+        paintTalentArt(cv, def.id, sel.type === 'attr' ? cls.color : '#ffd23f');
         title.textContent = def.name;
         meta.textContent = `${sel.type === 'attr' ? 'Attribute' : 'Weapon mastery'} · rank ${rank}/${def.max}`;
         text.textContent = rank ? `${def.rankText(rank)}. ${def.blurb}` : def.blurb;

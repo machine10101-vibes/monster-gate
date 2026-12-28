@@ -149,7 +149,7 @@
   font: inherit;
   font-size: 14px;
   background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' shape-rendering='crispEdges'%3E%3Cpath d='M3 0h4v1h1v1h1v4H8v1H7v1H3V7H2V6H1V2h1V1h1zM3 2v1H2v2h1v1h4V5h1V3H7V2z' fill='%23a2968a'/%3E%3Cpath d='M8 7h1v1h1v1h1v1h1v2h-2v-1H9v-1H8V8H7V7z' fill='%23a2968a'/%3E%3C/svg%3E") 10px center / 12px 12px no-repeat;
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M20 20L28 28' fill='none' stroke='%230d0812' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M20 20L28 28' fill='none' stroke='%23b8ac9c' stroke-width='4.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='13' cy='13' r='8.6' fill='%23bfe6ff' fill-opacity='.18' stroke='%230d0812' stroke-width='6'/%3E%3Ccircle cx='13' cy='13' r='8.6' fill='none' stroke='%23b8ac9c' stroke-width='3.2'/%3E%3Cpath d='M8.5 11.5A5.5 5.5 0 0 1 12 8' fill='none' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 10px center / 15px 15px no-repeat;
   border: 6px solid transparent;
   border-image: var(--rs-socket) 6 fill / 6px stretch;
   border-radius: 0;
@@ -335,7 +335,7 @@ label.opt-name {
 }
 :root .opt-check:checked {
   border-image-source: var(--rs-socket-on);
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.3l2.7 2.7L10.2 3' fill='none' stroke='%23070406' stroke-width='3.6' stroke-linecap='square'/%3E%3Cpath d='M2 6.3l2.7 2.7L10.2 3' fill='none' stroke='%23fbe0a0' stroke-width='1.9' stroke-linecap='square'/%3E%3C/svg%3E") center / 18px 18px no-repeat;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 17L12.5 24.5L27.5 8' fill='none' stroke='%23070406' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M5 17L12.5 24.5L27.5 8' fill='none' stroke='%23e8b84a' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M5.5 16.5L12.5 23L27 7.5' fill='none' stroke='%23fff4cc' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 18px 18px no-repeat;
 }
 :root .opt-check:hover,
 :root .opt-check:focus-visible {

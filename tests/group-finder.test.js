@@ -386,3 +386,23 @@ test('the guide in words: the great attack, what falls there and nowhere else, r
   assert.match(recordsHtml({ rows, you: null }), /class="pts">4<small> of 29/);
   assert.match(fastestHtml({ rows: [], you: null }), /Nobody has a time/);
 });
+
+test('whoever picked no instances is offered more as they rise; what was picked stays, and is each account\'s own', () => {
+  const kept = new Map();
+  const was = globalThis.localStorage;
+  globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
+  const suits = (level) => ladder(level).filter((i) => i.suits).map((i) => i.id);
+  const on = (level, address) => { const { finder, mmo } = client(); Object.assign(mmo.game.progress, { hunterLevel: level, address }); return finder; };
+  try {
+    on(20, 'ann').choose({ roles: ['dps'] });
+    assert.deepEqual(on(60, 'ann').chosen(), { roles: ['dps'], kind: 'quick', instances: suits(60) });
+    on(60, 'ann').choose({ instances: ['tide'] });
+    assert.deepEqual(on(99, 'ann').chosen().instances, ['tide']);
+    assert.deepEqual(on(5, 'bea').chosen().instances, suits(5), 'another hunter on this device');
+    // A page of before kept what it had offered as if it had been picked.
+    kept.set('mg-group-finder', JSON.stringify({ roles: ['tank'], kind: 'full', instances: suits(20) }));
+    assert.deepEqual(on(60, 'cal').chosen(), { roles: ['tank'], kind: 'full', instances: suits(60) });
+    kept.set('mg-group-finder', JSON.stringify({ roles: ['tank'], kind: 'full', instances: ['tide'] }));
+    assert.deepEqual(on(60, 'cal').chosen().instances, ['tide']);
+  } finally { globalThis.localStorage = was; }
+});

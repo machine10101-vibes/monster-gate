@@ -87,5 +87,5 @@ test('the clearing is kept before the desert scatter, and every crate opens the 
   world.windwardVault = null;
   world.deepwellCamp = null;
   assert.deepEqual(world.storageCrates().map((c) => c.x), [1, 2, 3]);
-  assert.match(src('../src/ui/mapMarks.js'), /if \(world\.deepwellCamp\)/);
+  assert.match(src('../src/ui/mapMarks.js'), /sign\('smithy', world\.deepwellCamp, \d+\)/);
 });

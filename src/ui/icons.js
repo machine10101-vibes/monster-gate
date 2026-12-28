@@ -7,6 +7,7 @@ import { PIT_SPHINX_ICONS } from './iconsPitSphinx.js';
 import { GREAT_ICONS } from './iconsGreat.js';
 import { GRAND_ICONS } from './iconsGrand.js';
 import { THRONE_ICONS } from './iconsThrone.js';
+import { CLEAR_ART } from './uiArt.js';
 
 const PAL = {
   k: '#15120f', w: '#ffffff', l: '#e4e8ef', g: '#a4a9b4', G: '#646973', d: '#3a3e48',
@@ -157,42 +158,6 @@ const ART = {
     '................',
     '................',
   ],
-  potion: [
-    '................',
-    '.......BB.......',
-    '......BbbB......',
-    '......bbbb......',
-    '.....LlllLL.....',
-    '......atta......',
-    '......ufFI......',
-    '.....uffffI.....',
-    '....uwrrrrRI....',
-    '...iwrrrwrrRI...',
-    '...iwrrrrrrRI...',
-    '...irrrrrrRRI...',
-    '...IrrrrrRRKI...',
-    '....IRRRRKKI....',
-    '.....IIIIII.....',
-    '................',
-  ],
-  manapotion: [
-    '.......BB.......',
-    '......jBBj......',
-    '......jjjj......',
-    '.....LlllLL.....',
-    '......ufFI......',
-    '......ufFI......',
-    '.....iwccCI.....',
-    '.....iwccCI.....',
-    '....iwcccccI....',
-    '....iwccwcCI....',
-    '...iwcccccCCI...',
-    '...iwcccccCCI...',
-    '...IccccccCJI...',
-    '....ICCCCJJI....',
-    '.....IIIIII.....',
-    '................',
-  ],
   torch: [
     '................',
     '.......y........',
@@ -213,42 +178,6 @@ const ART = {
   ],
   empty: Array(16).fill('................'),
 
-  map: [
-    '................',
-    '..tttttttttttt..',
-    '.tGtGGtggtgeett.',
-    '.tGGtgggtgeeett.',
-    '.tgGggtgggeeett.',
-    '.ttgggggtgeeett.',
-    '.tgggcctggeeett.',
-    '.tggccccggeeett.',
-    '.tgggcctgggeett.',
-    '.ttgggggggggett.',
-    '.tggggtggggett..',
-    '..tttttttttttt..',
-    '................',
-    '................',
-    '................',
-    '................',
-  ],
-  rot: [
-    '................',
-    '....gggggg......',
-    '...gl....lg.....',
-    '..gl......lg....',
-    '..g........g..w.',
-    '..g.......wwww..',
-    '..gl.......ww...',
-    '...gl...........',
-    '....gl......lg..',
-    '.....gl....lg...',
-    '......ggllgg....',
-    '................',
-    '................',
-    '................',
-    '................',
-    '................',
-  ],
   dots: [
     '................',
     '................',
@@ -262,96 +191,6 @@ const ART = {
     '...ll.ll.ll.....',
     '...ll.ll.ll.....',
     '................',
-    '................',
-    '................',
-    '................',
-    '................',
-  ],
-  gear: [
-    '................',
-    '......ll........',
-    '....lllllll.....',
-    '...llgggggll....',
-    '..lggg..gggl....',
-    '..lggg..gggl....',
-    '..lggg..gggl....',
-    '..llgggggggl....',
-    '...lllgggll.....',
-    '....ll.GG.ll....',
-    '....l..GG..l....',
-    '................',
-    '................',
-    '................',
-    '................',
-    '................',
-  ],
-  bag: [
-    '................',
-    '......bbbb......',
-    '.....bB..Bb.....',
-    '....bbbbbbbb....',
-    '...bbbbbbbbbb...',
-    '..bbbbbyybbbbb..',
-    '..bbbbbyybbbbb..',
-    '..bbbbbbbbbbbb..',
-    '..bbbbbbbbbbbb..',
-    '..BBbbbbbbbbBB..',
-    '...BBBBBBBBBB...',
-    '................',
-    '................',
-    '................',
-    '................',
-    '................',
-  ],
-  quest: [
-    '................',
-    '..ttttttttt.....',
-    '.tt.......tt....',
-    '.t.bbbbbb..t....',
-    '.t.........t....',
-    '.t.bbbbbbb.t....',
-    '.t.........t....',
-    '.t.bbbbb...t....',
-    '.t.........t....',
-    '.tt.......tt....',
-    '..tttttttt......',
-    '................',
-    '................',
-    '................',
-    '................',
-    '................',
-  ],
-  friends: [
-    '................',
-    '....ll..........',
-    '...lttl.........',
-    '...lttl....ll...',
-    '...lbbl...lttl..',
-    '....bb....lttl..',
-    '...bbbb...lbbl..',
-    '..bbbbbb...bb...',
-    '..bbbbbb..bbbb..',
-    '..b....b.bbbbbb.',
-    '................',
-    '................',
-    '................',
-    '................',
-    '................',
-    '................',
-  ],
-  cog: [
-    '................',
-    '.......ll.......',
-    '...l..llll..l...',
-    '..lllllllllll...',
-    '...llggggggll...',
-    '..llgg....ggll..',
-    '.llggg....gggll.',
-    '..llgg....ggll..',
-    '...llggggggll...',
-    '..lllllllllll...',
-    '...l..llll..l...',
-    '.......ll.......',
     '................',
     '................',
     '................',
@@ -393,114 +232,6 @@ const ART = {
     '................',
     '................',
   ],
-  fs: [
-    '................',
-    '..ll.......ll...',
-    '..l.........l...',
-    '................',
-    '................',
-    '................',
-    '................',
-    '................',
-    '................',
-    '................',
-    '..l.........l...',
-    '..ll.......ll...',
-    '................',
-    '................',
-    '................',
-    '................',
-  ],
-  snd: [
-    '................',
-    '.....l..........',
-    '....ll....l.....',
-    '..llll.....l....',
-    '..llll..l..l....',
-    '..llll..l..l....',
-    '..llll..l..l....',
-    '..llll.....l....',
-    '....ll....l.....',
-    '.....l..........',
-    '................',
-    '................',
-    '................',
-    '................',
-    '................',
-    '................',
-  ],
-  shield: [
-    '................',
-    '...llllllllll...',
-    '...lggggggggl...',
-    '...lgggyygggl...',
-    '...lgggyygggl...',
-    '...lgyyyyyygl...',
-    '...lgggyygggl...',
-    '....lgggyggl....',
-    '.....lggggl.....',
-    '......lggl......',
-    '.......ll.......',
-    '................',
-    '................',
-    '................',
-    '................',
-    '................',
-  ],
-  dash: [
-    '................',
-    '................',
-    '.....ll...ll....',
-    '......ll...ll...',
-    '.......ll...ll..',
-    '..llllllll...ll.',
-    '..llllllll...ll.',
-    '.......ll...ll..',
-    '......ll...ll...',
-    '.....ll...ll....',
-    '................',
-    '................',
-    '................',
-    '................',
-    '................',
-    '................',
-  ],
-  bolt: [
-    '................',
-    '.....cc.........',
-    '...cccwcc.......',
-    '..ccwwwwcc......',
-    '.cccwwwwwcc.....',
-    '..ccwwwwcc......',
-    '...cccwcc.......',
-    '.....cc.........',
-    '................',
-    '................',
-    '................',
-    '................',
-    '................',
-    '................',
-    '................',
-    '................',
-  ],
-  fury: [
-    '................',
-    '......o.........',
-    '.....oo.........',
-    '....ooyo........',
-    '...ooyyoo.o.....',
-    '...ooyyyoo......',
-    '..ooyyhyyoo.....',
-    '..ooyhhhyoo.....',
-    '..ooyyhyyoo.....',
-    '...ooyyyoo......',
-    '....oooooo......',
-    '................',
-    '................',
-    '................',
-    '................',
-    '................',
-  ],
   tome: [
     '................',
     '................',
@@ -517,42 +248,6 @@ const ART = {
     '....bbbbbbb.....',
     '................',
     '................',
-    '................',
-  ],
-  talk: [
-    '................',
-    '..wwwwwwwwwwww..',
-    '.wwllllllllllww.',
-    '.wll.l.l.l.llww.',
-    '.wllllllllllllw.',
-    '.wwllllllllllww.',
-    '..wwwwwwlwwwww..',
-    '.......wl.......',
-    '........w.......',
-    '................',
-    '................',
-    '................',
-    '................',
-    '................',
-    '................',
-    '................',
-  ],
-  horseshoe: [
-    '................',
-    '.....SSSSSS.....',
-    '....SssssssS....',
-    '...SskssssksS...',
-    '..SsssllllsssS..',
-    '.Ssssl....lsssS.',
-    '.Sskl......lksS.',
-    '.Sssl......lssS.',
-    '.Sssl......lssS.',
-    '.Sssl......lssS.',
-    '.Sksl......lskS.',
-    '.Sssl......lssS.',
-    '.Sssl......lssS.',
-    '.Sksl......lskS.',
-    '.Sssl......lssS.',
     '................',
   ],
 };
@@ -688,24 +383,6 @@ ART.wand = [
   '....b...........',
   '...y............',
   '..y.............',
-  '................',
-  '................',
-  '................',
-];
-ART.warp = [
-  '................',
-  '..bbbbbbbbbb....',
-  '.bwwwwwwwwwwb...',
-  '.bwcccwwcccwb...',
-  '.bwccwwwwccwb...',
-  '.bwcwwwwwwcwb...',
-  '.bwwcccwwwcwb...',
-  '.bwwwwcccwcwb...',
-  '.bwwwwwwcccwb...',
-  '.bbbbbbbbbbbb...',
-  '..iiiiiiiiii....',
-  '................',
-  '................',
   '................',
   '................',
   '................',
@@ -1804,303 +1481,22 @@ ART.bonestaff = [
   '................',
 ];
 
-ART.stats = draw((p, line) => {
-  for (let y = 11; y <= 13; y++) for (let x = 2; x <= 4; x++) p(x, y, y === 11 ? 'h' : 'y');
-  for (let y = 7; y <= 13; y++) for (let x = 6; x <= 8; x++) p(x, y, y === 7 ? 'q' : 'p');
-  for (let y = 3; y <= 13; y++) for (let x = 10; x <= 12; x++) p(x, y, y === 3 ? 'h' : 'e');
-  line(1, 14, 14, 14, 'g');
-});
 
-ART.strength = draw((p, line) => {
-  line(3, 12, 12, 3, 'B');
-  line(4, 12, 12, 4, 'b');
-  for (const [x, y] of [[2, 10], [3, 10], [2, 11], [3, 11], [4, 13], [5, 13], [4, 14], [5, 14]]) p(x, y, 'r');
-  for (const [x, y] of [[10, 2], [11, 2], [10, 3], [11, 3], [12, 4], [13, 4], [12, 5], [13, 5]]) p(x, y, 'r');
-  p(2, 10, 'R');
-  p(12, 5, 'R');
-  p(10, 2, 'o');
-  p(4, 13, 'o');
-});
 
-ART.agility = draw((p, line) => {
-  for (let y = 4; y <= 10; y++) for (let x = 7; x <= 11; x++) p(x, y, x === 7 ? 'E' : 'e');
-  for (let y = 10; y <= 12; y++) for (let x = 7; x <= 14; x++) p(x, y, y === 12 ? 'B' : 'e');
-  line(7, 4, 11, 4, 'E');
-  line(7, 5, 11, 5, 'h');
-  line(7, 13, 14, 13, 'B');
-  line(13, 10, 14, 11, 'E');
-  line(1, 3, 6, 6, 'w');
-  line(2, 5, 6, 7, 'l');
-  line(3, 7, 6, 8, 'g');
-  line(0, 1, 5, 4, 'l');
-});
 
-ART.stamina = draw((p, line) => {
-  line(9, 1, 4, 8, 'y');
-  line(10, 1, 5, 8, 'h');
-  line(4, 8, 10, 8, 'y');
-  line(5, 9, 10, 9, 'Y');
-  line(10, 8, 6, 15, 'y');
-  line(11, 9, 7, 14, 'h');
-  line(9, 1, 11, 1, 'h');
-});
 
-ART.attack = draw((p, line) => {
-  // A target: two rings and a bullseye.
-  for (let a = 0; a < 32; a++) {
-    const t = (a / 32) * Math.PI * 2;
-    p(Math.round(7.5 + Math.cos(t) * 6), Math.round(7.5 + Math.sin(t) * 6), 'r');
-    p(Math.round(7.5 + Math.cos(t) * 3.5), Math.round(7.5 + Math.sin(t) * 3.5), 'w');
-  }
-  for (let y = 6; y <= 9; y++) for (let x = 6; x <= 9; x++) p(x, y, 'R');
-  line(7, 0, 7, 3, 'h');
-  line(7, 12, 7, 15, 'h');
-});
 
-ART.defense = draw((p, line) => {
-  // A heater shield.
-  for (let y = 2; y <= 13; y++) {
-    const half = y < 9 ? 5 : 5 - (y - 8);
-    for (let x = 8 - half; x <= 7 + half; x++) p(x, y, x === 8 - half || x === 7 + half ? 'B' : y === 2 ? 'h' : 'e');
-  }
-  line(7, 3, 7, 11, 'h');
-  line(4, 6, 11, 6, 'h');
-});
 
-ART.spirit = draw((p, line) => {
-  // A spirit wisp: a teardrop flame with a bright core.
-  const widths = [1, 2, 3, 4, 5, 6, 6, 6, 5, 4, 3, 2];
-  widths.forEach((w, i) => {
-    const y = 2 + i;
-    const half = w / 2;
-    for (let x = Math.round(8 - half); x < Math.round(8 + half); x++) p(x, y, i < 3 ? 'i' : i > 9 ? 'C' : 'c');
-  });
-  line(7, 6, 7, 10, 'w');
-  line(8, 7, 8, 9, 'w');
-  p(7, 3, 'w');
-});
 
-ART.smithing = draw((p, line) => {
-  for (let y = 10; y <= 14; y++) for (let x = 2; x <= 13; x++) p(x, y, y === 10 ? 's' : 'S');
-  line(6, 4, 6, 10, 's');
-  line(9, 4, 9, 10, 'S');
-  line(4, 3, 11, 3, 'l');
-  line(3, 4, 12, 4, 's');
-  p(5, 2, 'h');
-  p(10, 2, 'y');
-  p(7, 1, 'w');
-  p(8, 5, 'L');
-  p(7, 6, 'T');
-});
 
-ART.enchanting = draw((p, line) => {
-  // A rune-etched blade with a violet spark.
-  line(3, 13, 11, 5, 'l');
-  line(4, 13, 12, 5, 'g');
-  line(2, 11, 6, 15, 'Y');
-  p(2, 14, 'B');
-  p(1, 15, 'B');
-  p(7, 10, 'm');
-  p(9, 8, 'm');
-  p(12, 2, 'q');
-  line(11, 2, 13, 2, 'm');
-  line(12, 1, 12, 3, 'm');
-  p(14, 6, 'p');
-  p(5, 4, 'p');
-  p(13, 9, 'q');
-});
 
-ART.weaving = draw((p, line) => {
-  // A ball of rose wool, its loose end trailing, and a needle through it.
-  for (let y = 4; y <= 12; y++) {
-    const w = [2, 3, 4, 4, 4, 4, 4, 3, 2][y - 4];
-    line(7 - w, y, 7 + w, y, 'r');
-  }
-  line(4, 6, 9, 11, 'w');
-  line(6, 5, 10, 9, 'w');
-  line(3, 8, 6, 12, 'w');
-  line(4, 5, 7, 4, 'w');
-  line(9, 12, 13, 14, 'r');
-  p(14, 13, 'r');
-  line(9, 7, 14, 2, 'l');
-  p(14, 1, 'g');
-  p(15, 1, 'y');
-});
 
-ART.leatherworking = draw((p, line) => {
-  // A tanned hide, legs and all, with an awl laid across it.
-  line(3, 3, 12, 3, 'B');
-  for (let y = 4; y <= 12; y++) {
-    const w = [6, 5, 4, 4, 4, 4, 5, 6, 6][y - 4];
-    line(8 - w, y, 7 + w, y, 'b');
-  }
-  line(2, 13, 4, 13, 'B');
-  line(11, 13, 13, 13, 'B');
-  line(6, 4, 9, 4, 'y');
-  line(5, 12, 10, 12, 'B');
-  line(4, 6, 4, 10, 'B');
-  line(11, 6, 11, 10, 'B');
-  line(4, 14, 10, 8, 'l');
-  line(11, 7, 13, 5, 'r');
-  line(12, 7, 14, 5, 'r');
-  p(10, 8, 'y');
-});
 
-ART.fletching = draw((p, line) => {
-  line(3, 13, 11, 5, 'B');
-  line(4, 12, 12, 4, 'b');
-  p(12, 3, 'l');
-  p(13, 2, 'l');
-  line(12, 3, 14, 6, 'g');
-  line(11, 4, 15, 4, 'y');
-  line(11, 3, 9, 6, 'r');
-  p(2, 13, 'w');
-  p(2, 14, 'l');
-});
 
-ART.mining = draw((p, line) => {
-  line(3, 13, 11, 5, 'B');
-  line(4, 13, 12, 5, 'b');
-  line(2, 5, 6, 2, 's');
-  line(6, 2, 11, 2, 's');
-  line(11, 2, 14, 5, 's');
-  line(2, 6, 5, 3, 'l');
-  line(7, 3, 10, 3, 'l');
-  line(10, 3, 13, 5, 'g');
-  line(12, 4, 14, 6, 'S');
-  line(2, 5, 3, 7, 'S');
-  p(7, 4, 'S');
-  p(8, 4, 'S');
-  p(9, 4, 'S');
-});
 
-ART.fishing = draw((p, line) => {
-  for (let y = 5; y <= 11; y++) {
-    const half = 3 - Math.abs(y - 8) * 0.9;
-    for (let x = 3; x <= 11; x++) {
-      const u = (x - 7) / 5;
-      const r = 3.4 * Math.sqrt(Math.max(0, 1 - u * u));
-      if (Math.abs(y - 8) <= r) p(x, y, y >= 9 ? 'C' : 'c');
-    }
-    void half;
-  }
-  line(12, 8, 14, 5, 'c');
-  line(12, 8, 14, 11, 'C');
-  line(13, 6, 13, 10, 'c');
-  p(5, 7, 'k');
-  p(4, 7, 'w');
-  line(5, 9, 10, 9, 'w');
-  line(7, 5, 9, 4, 'C');
-});
 
-ART.woodcutting = draw((p, line) => {
-  line(2, 14, 8, 8, 'B');
-  line(3, 14, 9, 8, 'b');
-  line(8, 8, 13, 3, 'l');
-  line(9, 8, 14, 3, 'g');
-  p(12, 2, 'w');
-  p(13, 2, 'w');
-  p(14, 3, 's');
-  for (let y = 1; y <= 6; y++) for (let x = 1; x <= 6; x++) if ((x - 3) * (x - 3) + (y - 3) * (y - 3) < 8) p(x, y, y < 3 ? 'e' : 'E');
-  p(3, 2, 'y');
-  line(4, 6, 4, 14, 'B');
-  line(5, 7, 5, 14, 'b');
-});
 
-ART.cooking = draw((p, line) => {
-  line(1, 8, 5, 8, 'B');
-  line(1, 9, 5, 9, 'b');
-  line(5, 6, 14, 6, 's');
-  line(5, 11, 14, 11, 'S');
-  line(5, 6, 5, 11, 's');
-  line(14, 6, 14, 11, 'S');
-  for (let y = 7; y <= 10; y++) for (let x = 6; x <= 13; x++) p(x, y, 'G');
-  line(7, 8, 12, 8, 'o');
-  line(7, 9, 12, 9, 'O');
-  p(12, 8, 'y');
-  p(8, 2, 'h');
-  p(9, 2, 'w');
-  p(10, 2, 'h');
-  p(7, 3, 'y');
-  p(8, 3, 'o');
-  p(9, 3, 'h');
-  p(10, 3, 'y');
-  p(11, 3, 'o');
-  p(8, 4, 'O');
-  p(9, 4, 'y');
-  p(10, 4, 'O');
-});
 
-ART.firemaking = draw((p, line) => {
-  line(2, 13, 13, 10, 'B');
-  line(2, 14, 13, 11, 'b');
-  line(3, 11, 12, 14, 'b');
-  line(3, 12, 12, 15, 'B');
-  for (let y = 2; y <= 10; y++) {
-    const half = y < 6 ? 2 + (y - 2) : 5 - (y - 6);
-    for (let x = 8 - half; x <= 8 + half; x++) p(x, y, y < 5 ? 'h' : y < 8 ? 'y' : 'o');
-  }
-  p(8, 3, 'w');
-  p(8, 4, 'h');
-  p(7, 6, 'Y');
-  p(9, 7, 'O');
-});
-
-/** The larger health potions each have their own bottle, matching the 3D ones (src/world/potionModels.js). */
-ART.potion_medium = [
-  '................',
-  '.......BB.......',
-  '......BbbB......',
-  '.....LlllLL.....',
-  '......KKKK......',
-  '......ufFI......',
-  '....uuffffII....',
-  '...uwoooooOOI...',
-  '..iwooowoooOOI..',
-  '..iwooooooooOI..',
-  '..iwoooooooOOI..',
-  '..IoooooooOOWI..',
-  '...IOOOOOOWWI...',
-  '....IIIIIIII....',
-  '................',
-  '................',
-];
-ART.potion_large = [
-  '.......BB.......',
-  '......BbbB......',
-  '.....LlllLL.....',
-  '......atta......',
-  '......ufFI......',
-  '....iuffffFI....',
-  '...iuffffffFI...',
-  '...iwppppppPI...',
-  '...iwppwpppPI...',
-  '...iwttttttPI...',
-  '...iwtPPPPtPI...',
-  '...iwttttttPI...',
-  '...ipppppPPnI...',
-  '...IPPPPPPnnI...',
-  '...IIIIIIIIII...',
-  '................',
-];
-ART.potion_great = [
-  '..h....KK.......',
-  '......KbbK......',
-  '.....LlllLL.....',
-  '.....NhHhHN.....',
-  '......ufFI......',
-  '....uuffffIIw...',
-  '...uwyyyyyyYI...',
-  '..iwyyhyyyyyYI..',
-  '..iwyyNccNyyYI..',
-  '..iwyyNcuNyyYI..',
-  '..iwyyyNNyyyYI..',
-  '..IyyyyyyyYYNI..',
-  '...IYYYYYYNNI...',
-  '....IIIIIIII....',
-  '................',
-  '................',
-];
 
 /** Daggers: one short blade on a stub guard, in each line's colours. */
 ART.dagger = [
@@ -2247,7 +1643,18 @@ function sculptIcon({ pal, rows }) {
 
 const SCULPT_ICONS = { ...PIT_SPHINX_ICONS, ...GRAND_ICONS, ...GREAT_ICONS };
 
+/** A painted icon (uiArt.js), on clear ground. */
+function paintedIcon(art) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 96;
+  const ctx = c.getContext('2d');
+  ctx.scale(2, 2);
+  art(ctx);
+  return c;
+}
+
 export function iconCanvas(name) {
+  if (!cache[name] && Object.prototype.hasOwnProperty.call(CLEAR_ART, name)) cache[name] = paintedIcon(CLEAR_ART[name]);
   if (!cache[name] && relicById(name)) cache[name] = relicIcon(relicById(name));
   if (!cache[name] && Object.prototype.hasOwnProperty.call(SCULPT_ICONS, name)) cache[name] = sculptIcon(SCULPT_ICONS[name]);
   if (!cache[name]) cache[name] = make(ART[name] || ART.empty);
@@ -2257,235 +1664,16 @@ export function iconURL(name) {
   return iconCanvas(name).toDataURL();
 }
 
-/**
- * Menu and HUD control icons, drawn for the Runestone skin: bronze and gold
- * metal, bone parchment and rune red, matching the brand gate art.
- */
-const UI_ART = {
-  bag: [
-    '................',
-    '......YYYY......',
-    '.....Y....Y.....',
-    '.....YyyyyY.....',
-    '....BbbbbbbB....',
-    '...BbQQQQQQbB...',
-    '..BbQbbbbbbQbB..',
-    '..BbbbNHHNbbbB..',
-    '..BbbbHrRHbbbB..',
-    '..BbbbNHHNbbbB..',
-    '..BbbbbbbbbbbB..',
-    '..BQbbbbbbbbQB..',
-    '..BBQQQQQQQQBB..',
-    '...BBBBBBBBBB...',
-    '................',
-    '................',
-  ],
-  gear: [
-    '................',
-    '.....GgggG......',
-    '....GglllgG.....',
-    '...GgllllllgG...',
-    '...GgRrrrRggG...',
-    '...GgkRrRkggG...',
-    '...GGgggggGGG...',
-    '..YyGGgggGGyY...',
-    '.YyyyGgggGyyyY..',
-    '.YyhyGgrgGyhyY..',
-    '..YyyGgggGyyY...',
-    '....GGgggGG.....',
-    '....GgggggG.....',
-    '....GG...GG.....',
-    '................',
-    '................',
-  ],
-  stats: [
-    '................',
-    '................',
-    '............RR..',
-    '...........RrR..',
-    '........NN.RrR..',
-    '........NH.RrR..',
-    '....yy..NH.RrR..',
-    '....yh..NH.RrR..',
-    '.YY.yh..NH.RrR..',
-    '.Yh.yh..NH.RrR..',
-    '.Yh.yh..NH.RrR..',
-    '.Yh.yh..NH.RrR..',
-    'BBBBBBBBBBBBBBBB',
-    'bbbbbbbbbbbbbbbb',
-    '................',
-    '................',
-  ],
-  tome: [
-    '................',
-    '..MMMMMMMMMMM...',
-    '..MKKKKKKKKKMt..',
-    '..MKyyyyyyyKMt..',
-    '..MKyKKrKKyKMt..',
-    '..MKyKrrrKyKMt..',
-    '..MKyrrhrryKMt..',
-    '..MKyKrrrKyKMt..',
-    '..MKyKKrKKyKMt..',
-    '..MKyyyyyyyKMt..',
-    '..MKKKKKKKKKMt..',
-    '..MMMMMMMMMMMt..',
-    '...tttttttttt...',
-    '................',
-    '................',
-    '................',
-  ],
-  book: [
-    '................',
-    '.BBBBBBB.BBBBBB.',
-    '.BtttttB.BttttB.',
-    '.BtGGGtB.BtRRtB.',
-    '.BtGlGtB.BtRrtB.',
-    '.BtGGGtB.BtRRtB.',
-    '.BtttttB.BttttB.',
-    '.BtQQQtB.BtQQtB.',
-    '.BtttttB.BttttB.',
-    '.BtQQQtB.BtQQtB.',
-    '.BtttttBBBttttB.',
-    '.BBBBBBByBBBBBB.',
-    '........y.......',
-    '................',
-    '................',
-    '................',
-  ],
-  quest: [
-    '................',
-    '..QQQQQQQQQQ....',
-    '.QtttttttttQQ...',
-    '..QtQQQQQQtQ....',
-    '..QttttttttQ....',
-    '..QtQQQQQtQQ....',
-    '..QttttttttQ....',
-    '..QtQQQQttRRR...',
-    '..QttttttRrhrR..',
-    '..QtQQQttRrrrR..',
-    '..QttttttRRrRR..',
-    '.QQQQQQQQQRRR...',
-    'QtttttttttQ.....',
-    '.QQQQQQQQQ......',
-    '................',
-    '................',
-  ],
-  map: [
-    '................',
-    '..QQQ..QQQ..QQQ.',
-    '.QtttQQtttQQtttQ',
-    '.QtetQtttQtttQtQ',
-    '.QeetQtQtQRtRQtQ',
-    '.QtetQttQtQRQttQ',
-    '.QttQtttQtRtRttQ',
-    '.QtQtttQtttttQtQ',
-    '.QQttQQtttQQtttQ',
-    '.QtttQQtQQtQQttQ',
-    '.QQQQ..QQQ..QQQQ',
-    '................',
-    '................',
-    '................',
-    '................',
-    '................',
-  ],
-  friends: [
-    '................',
-    '...BBB....RRR...',
-    '..BbbbB..RrrrR..',
-    '..BtttB..RtttR..',
-    '..BtktB..RtktR..',
-    '..BtttB..RtttR..',
-    '...BB......RR...',
-    '..BbbbB..RrrrR..',
-    '.BbbbbbBRrrrrrR.',
-    '.BbNbbbBRrrNrrR.',
-    '.BbbbbbBRrrrrrR.',
-    '.BBBBBBBRRRRRRR.',
-    '................',
-    '................',
-    '................',
-    '................',
-  ],
-  rot: [
-    '................',
-    '.....yyyyy......',
-    '...yyhhhhhyy....',
-    '..yhy.....yhy...',
-    '..yy.......YY.Y.',
-    '.yy.........YYY.',
-    '.yy........YYYY.',
-    '.yy.............',
-    '.............RR.',
-    '.RRRR........RR.',
-    '.RRR.........RR.',
-    '.R.RR.......RR..',
-    '....RRr...rRR...',
-    '.....RRrrrRR....',
-    '.......RRR......',
-    '................',
-  ],
-  cog: [
-    '................',
-    '.......YY.......',
-    '...YY.YhhY.YY...',
-    '...YhYyyyyYhY...',
-    '....YyyyyyyY....',
-    '..YYyyYYYYyyYY..',
-    '.YhyyY....YyyhY.',
-    '..YyyY.Rr.YyyY..',
-    '..YyyY.RR.YyyY..',
-    '.YhyyY....YyyhY.',
-    '..YYyyYYYYyyYY..',
-    '....YyyyyyyY....',
-    '...YhYyyyyYhY...',
-    '...YY.YhhY.YY...',
-    '.......YY.......',
-    '................',
-  ],
-  fs: [
-    '................',
-    '.yyyy......yyyy.',
-    '.yhy........yhy.',
-    '.yy..........yy.',
-    '.y............y.',
-    '................',
-    '.....RRRRRR.....',
-    '.....R....R.....',
-    '.....R....R.....',
-    '.....RRRRRR.....',
-    '................',
-    '.y............y.',
-    '.yy..........yy.',
-    '.yhy........yhy.',
-    '.yyyy......yyyy.',
-    '................',
-  ],
-  snd: [
-    '................',
-    '................',
-    '..........R.....',
-    '.....YY....R....',
-    '....YhY..R..R...',
-    '..YYyyY...R.R...',
-    '.YhyyyY.R..R.R..',
-    '.YyyyyY..R.R.R..',
-    '.YyyyyY..R.R.R..',
-    '.YyyyyY.R..R.R..',
-    '..YYyyY...R.R...',
-    '....YyY..R..R...',
-    '.....YY....R....',
-    '..........R.....',
-    '................',
-    '................',
-  ],
-};
+/** A menu or HUD control icon, as a background. */
+export const uiIconURL = iconURL;
 
-const uiCache = {};
-/** A menu / HUD control icon from the Runestone set, falling back to the item art. */
-export function uiIconURL(name) {
-  if (!UI_ART[name]) return iconURL(name);
-  if (!uiCache[name]) uiCache[name] = make(UI_ART[name]).toDataURL();
-  return uiCache[name];
+/** Put an icon on a canvas of any size and let the page scale it: smooth when it is painted, in whole pixels when not. */
+export function placeIcon(canvas, name) {
+  const src = name ? iconCanvas(name) : null;
+  canvas.width = src?.width || 16;
+  canvas.height = src?.height || 16;
+  canvas.style.imageRendering = src && CLEAR_ART[name] ? 'auto' : '';
+  if (src) canvas.getContext('2d').drawImage(src, 0, 0);
 }
 
 export function heartCanvas(kind) {

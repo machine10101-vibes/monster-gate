@@ -73,7 +73,7 @@ test('no time for whoever comes late, or for a boss that others wore down', asyn
   try {
     const run = await w.group(ann, ['dps']);
     const pal = await w.join('eve');
-    w.queue(pal, ['healer'], { fill: false });
+    w.queue(pal, ['healer']);
     await until(() => pal.state.status === 'ready');
     w.accept(pal);
     await until(() => pal.run);
