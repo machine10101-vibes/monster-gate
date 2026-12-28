@@ -213,7 +213,12 @@ after pictures sent to the owner. They go live once all ten are done.
 - 88, 2026-12-27, from 21:32 to 21:41: groups 405/405, 60/61 (Hellfall, above), 119/119, 687/687; after the tests' screens were put right the nine files that use them or are nearest to him, 274/274 and 132/132; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Tomb of Riddles, idle and fighting, with no console errors but the two refused outside requests.
 - 89, 2026-12-27, from 21:59 to 22:06: groups 415/415, 61/61, 118/119 (the hidden scarabs above; put right, then with his own again 127/127), 686/686; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Tomb of Riddles, idle and throwing, with no console errors but the two refused outside requests.
 - 90, 2026-12-27, from 22:22 to 22:34: groups 424/425 (the cord above; put right, then 7/7), 61/61, 121/121, 686/686; `monster-steps`, the dens, the same view and the grips again after it, 364/364; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Hall of Scales, coming on and throwing, with no console errors but the two refused outside requests.
+- The ten together, on `4c0b9abe`: the full suite, 4,990/4,990, finished 2026-12-27 23:01. On `5fe51c71`, which only adds two commits of main that touch notes and the checklist script: `npm run build` and `node server/scripts/smoke.mjs` pass, 23:01.
 
 ## Release
 
-Not released yet.
+- Pull request #1001, squash-merged at `11b2cea9`, 2026-12-27 23:49 UTC; all its checks passed. "Build and publish GitHub Pages" (23:51) and "World 1 production verification" (2026-12-28 00:02) passed on that commit.
+- World 1 deployed by hand at 00:09 UTC on 2026-12-28 (Render `dep-dcoqh9jtqb8s738mr01g`), answering `/healthz` with build `11b2cea9fea0` by 00:11. Nobody was on it at 23:51. Of `server/` and `src/data/`, the codex texts and palettes had changed (`catalog.js`, `greatSphinx.js`, `magmaLord.js`, `pitTyrant.js`).
+- The ten are marked done on the owner's checklist, with their new pictures.
+- Not done: the checklist's copies in Google Drive. This session has no tools for the Drive connector, so they still show these ten as they were.
+- Not touched: #761 (the owner's, open) and #862.
