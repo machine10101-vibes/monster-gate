@@ -81,7 +81,7 @@ export const FACES = {
   "pirateking": "a406c2a1",
   "pittyrant": "1dce8962",
   "quagmaw": "347e2d38",
-  "quillmarrow": "a79c4f20",
+  "quillmarrow": "48ff9b27",
   "redhandmaid": "7175beef",
   "redhuntress": "a815cdec",
   "sercorvin": "b25775cb",

@@ -1,134 +1,24 @@
-import { clawHand, band, both, cape, carveForm, charm, cloth, ell, face, faceShapes, haft, haftPaint, hang, hash3, hoop, horn, lames, lamp, lampAt, links, lit, man, path, shoulders, slab, spaulder, steel, throws, toneAt, vnoise, wound, HIDE, IRON, WOOD, sleeve } from './manKit.js';
-import { hangSkirt, leather, ragged } from './giantBody.js';
+import { clawHand, band, both, cape, carveForm, cloth, ell, face, faceShapes, haft, hang, hoop, horn, lamp, lit, man, path, steel, toneAt, wound, sleeve } from './manKit.js';
+import { hangSkirt, ragged } from './giantBody.js';
 import { rigOf } from './giantRig.js';
 
 /**
- * Those who walk on two legs in the Loomdeep and are not made anew: the keeper of the bees and the
- * abbess who answers in Ysmera's voice; and the guards and sisters of the silk. Lengths are in the skeleton's units;
- * +z is the way they face; every ramp runs dark to light.
+ * The one who walks on two legs in the Loomdeep and is not made anew: the abbess who answers in Ysmera's voice.
+ * Lengths are in the skeleton's units; +z is the way she faces; every ramp runs dark to light.
  */
 
-const AMBER = [0x5a2c06, 0x9a5410, 0xd88418, 0xffb63a, 0xffe49a];
 const SILVER = [0x2c2c3c, 0x4c4c62, 0x74768e, 0xa0a4bc, 0xccd0e4, 0xf4f6ff];
 const SILK = [0x5c5872, 0x827e9a, 0xa8a4be, 0xcac6dc, 0xe6e2f2, 0xffffff];
 const VIOLET = [0x3a1470, 0x6a2cb8, 0xa45aff, 0xcca0ff, 0xf4e8ff];
 const CHITIN = [0x120e18, 0x211a2a, 0x342a42, 0x4c3e60, 0x6c5a86, 0x9682b0];
-const CANVAS = [0x4a4030, 0x6a5c44, 0x8c7c5c, 0xae9c76, 0xccbc94, 0xe6dab6];
-const STRAW = [0x5c4418, 0x84642a, 0xac863c, 0xd0aa58, 0xecca7c];
 const VEINED = [0x4a4250, 0x6c6074, 0x90829a, 0xb4a6bc, 0xd4c8da, 0xf0e8f4];
 
 const BUILD = {
-  quillmarrow: { W: 13, D: 8.8, belly: 0.7, arm: 5, leg: 5.4, shoulderX: 17.4, legX: 6.8, neck: 4.4, K: 1.5 },
   oletha: { W: 8.4, D: 5.8, belly: 0, arm: 3, leg: 3.9, shoulderX: 11.8, legX: 4.8, neck: 2.5, K: 1.6 },
 };
 /** Where each one's mouth, or the light of its eyes, is: metres ahead and up, before its scale. */
-export const BROOD_FACES = { quillmarrow: { fwd: 0.22, up: 1.48 }, oletha: { fwd: 0.18, up: 1.54 } };
+export const BROOD_FACES = { oletha: { fwd: 0.18, up: 1.54 } };
 const limb = (q) => !['finger', 'thumb', 'hand', 'claw', 'spur'].includes(q.tag);
-
-/* ------------------------------------------------------------ plate ------------------------------------------------------------ */
-
-/** A knight's harness on every part of him: `trim` along its edges, `mark(q, part)` what is worked into it. */
-function harness(ramp, trim, { mark = () => 0, spots = 0, waist = HIDE, knee = 1, gaunt = 5 } = {}) {
-  return (part, k, q) => {
-    const { x, y, z, d, tag } = q;
-    if (part === 'torso') {
-      const w = band(q, -0.4, 3.8, waist, { th: 1.7, stud: trim, studs: 3.6 });
-      if (w) return w;
-      const own = mark(q, part, k);
-      if (own) return own;
-      if (y < 9 && y > 3.6) return lames(q, 3.8, 9, 2, ramp, { lip: trim, spots });
-      if (d > 0.9) return -1;
-      // The breastplate comes to a keel down the middle of it.
-      if (q.nz > 0.3 && Math.abs(x) < 0.5 && y < 21) return toneAt(ramp, 0.95);
-      if (Math.abs(y - 21.4 + Math.abs(x) * 0.14) < 0.5 && q.nz > 0) return trim;
-      return y > 22 && tag !== 'trap' && tag !== 'front' ? steel(ramp, q, -0.16, spots) : steel(ramp, q, 0.02, spots);
-    }
-    const own = mark(q, part, k);
-    if (own) return own;
-    if (part === 'upperArm') return lames(q, -11, 2, 3, ramp, { lip: trim, spots }) || (d > 0.3 ? -1 : cloth(IRON, q, -0.1, 14));
-    if (part === 'foreArm') {
-      if (!limb(q)) return d > 0.5 ? -1 : (tag === 'finger' || tag === 'thumb') && ((q.shape.along(x, y, z) * gaunt) % 1) < 0.22 ? ramp[0] : steel(ramp, q, 0.06, spots);
-      if (y > -1.4) return d > 0.3 ? -1 : cloth(IRON, q, -0.1, 14);
-      return d > 1 ? -1 : y > -2.4 || y < -10.6 ? trim : steel(ramp, q, 0.04, spots);
-    }
-    if (part === 'thigh') return q.nz > -0.3 && y < -2 && y > -17 ? (d > 0.9 ? -1 : y > -2.8 || y < -16.2 ? trim : steel(ramp, q, 0, spots)) : d > 0.3 ? -1 : cloth(IRON, q, -0.12, 14);
-    if (tag === 'knee') return d > 1.1 ? -1 : Math.abs(y) < 0.4 ? trim : steel(ramp, q, 0.1 * knee, spots);
-    if (tag === 'boot' || tag === 'sole') return d > 0.4 ? -1 : Math.abs((((z + 40) % 2.6)) - 1.3) < 0.26 ? ramp[0] : steel(ramp, q, 0, spots);
-    return d > 0.9 ? -1 : y < -17 || (q.nz > 0.5 && Math.abs(x) < 0.45) ? toneAt(ramp, 0.95) : steel(ramp, q, 0, spots);
-  };
-}
-
-/* ------------------------------------------------------------ Quill Marrow, the Beekeeper ------------------------------------------------------------ */
-
-/** A cell of comb at (u, v): how far in from its wall a point is, and which cell it is. */
-function comb(u, v, size = 2.6) {
-  const row = Math.round(v / (size * 0.86));
-  const c = Math.round(u / size - (row % 2) * 0.5) + (row % 2) * 0.5;
-  const x = Math.abs(u - c * size);
-  const y = Math.abs(v - row * size * 0.86);
-  return { e: size * 0.5 - Math.max(x, x * 0.5 + y * 0.866), id: hash3(Math.round(c * 2), row, 0, 711) };
-}
-const combPaint = (u, v, size) => { const c = comb(u, v, size); return c.e < 0.34 ? 0xe0b058 : c.id > 0.3 ? lampAt(AMBER, 0.3 + c.id * 0.6) : 0x5a2c06; };
-function quillmarrow(parts, piece) {
-  const B = man(parts, piece, BUILD.quillmarrow, {
-    skin: CANVAS,
-    head: (K) => carveForm({
-      K, box: [-18, 18, -9, 25, -17, 17], blend: 1, core: CANVAS[0],
-      shapes: [ell('skull', [0, 8, -0.4], [5.2, 6.4, 5.8]), ell('brim', [0, 14, 0], [15.6, 1.2, 15.6], { hard: true }), ell('crown', [0, 17, 0], [6.6, 5.6, 6.6], { hard: true }), hoop('sash', [0, 15.4, 0], 6.5, 0.9, 'y', { h: 1.3 }), ...[[4, 20, 3], [-5, 17, 4], [2, 22, -2]].map(([x, y, z]) => ell('bee', [x, y, z], [0.9, 0.9, 1.5], { hard: true })), ell('veil', [0, 4.6, 0], [9.4, 11, 9.4], { hard: true })],
-      paint: (q) => {
-        const { x, y, z, d, tag } = q;
-        if (d > (tag === 'brim' ? 0.2 : 0)) return 0;
-        const a = Math.atan2(x, z);
-        if (tag === 'bee') return Math.abs(((z + 9) % 1.2) - 0.6) < 0.3 ? 0x201408 : lamp(AMBER[3]);
-        if (tag === 'brim' || tag === 'crown') { const r = Math.hypot(x, z); return Math.floor(r * 0.9 + a * 0.6) % 2 ? toneAt(STRAW, 0.6 + q.ny * 0.24) : toneAt(STRAW, 0.34 + q.ny * 0.2); }
-        if (tag === 'sash') return Math.abs(((a * 5 + 40) % 2) - 1) < 0.4 ? 0x201408 : AMBER[2];
-        if (tag === 'veil') {
-          if (y > 13 || d < -0.9) return y < 13 && d < -0.9 ? 0x140e08 : 0;
-          if (y < -5.2) return CANVAS[4];
-          // Two eyes through the mesh, far apart, and too many small ones round them.
-          if (z > 5) { const e = Math.hypot(Math.abs(x) - 3, y - 6.6); if (e < 0.9) return lamp(AMBER[4]); if (e < 1.6) return lamp(AMBER[2]); if (Math.hypot(Math.abs(x) - 1.4, y - 9) < 0.55 || Math.hypot(Math.abs(x) - 4.6, y - 9) < 0.55) return lamp(AMBER[3]); if (Math.abs(y - 1.4 - Math.abs(x) * 0.18) < 0.4 && Math.abs(x) < 3.4) return lamp(AMBER[1]); }
-          return (Math.floor(a * 9 + 90) + Math.floor(y * 1.1 + 40)) % 2 ? 0x2a2216 : 0x4a3e2a;
-        }
-        return 0x140e08;
-      },
-    }),
-    extra: (part) => (part === 'foreArm' ? [path('cuff', [[0, -2, 0], [0, -9, 0]], 4.6, 6)] : []),
-    worn: (part, k, q) => {
-      const { x, y, z, d, tag } = q;
-      const a = Math.atan2(x, z);
-      // Quilted all over, against stings, with comb grown through it where the quilting failed.
-      const quilt = (u, v) => (Math.abs((((u + v) % 4) + 4) % 4 - 2) < 0.26 || Math.abs((((u - v) % 4) + 4) % 4 - 2) < 0.26 ? CANVAS[1] : cloth(CANVAS, q, 0.04, 3));
-      if (part === 'torso') {
-        const w = band(q, 0, 3.6, HIDE, { th: 1.7, stud: STRAW[4] });
-        if (w) return w;
-        if (x < -1 && y > 7 + Math.sin(x) * 1.4 && y < 21 && q.nz > -0.2 && Math.hypot(x + 7, y - 14) < 6.4) return d > 1.4 ? -1 : combPaint(x + z * 0.4, y, 2.6);
-        return d > 1 ? -1 : q.nz > 0.5 && Math.abs(x) < 0.5 ? CANVAS[0] : quilt(a * 8, y);
-      }
-      if (part === 'upperArm') return d > 0.9 ? -1 : quilt(a * 6, y);
-      if (part === 'foreArm') return tag === 'cuff' ? (d > 0 ? -1 : y < -8.2 ? HIDE[5] : leather(HIDE, a * 6, y, 2)) : limb(q) ? (d > 0.7 ? -1 : quilt(a * 5, y)) : d > 0.4 ? -1 : lit(HIDE, q, 0.04);
-      if (part === 'thigh') return d > 0.7 ? -1 : quilt(a * 6, y);
-      return y > -14 && tag !== 'boot' ? (d > 0.8 ? -1 : y > -1.6 ? HIDE[5] : leather(HIDE, a * 6, y, 2)) : 0;
-    },
-  });
-  hangSkirt(parts, piece, 'smock', { len: 33, flare: 5, open: 0.5, layers: [{ out: 0.6, thick: 1.4, hem: ragged(33, 9, 4, 712), folds: 6, deep: 0.8, paint: (p) => { const drip = 27 - 9 * hash3(Math.floor(p.a * 5 + 40), 0, 0, 713); return p.h > drip && hash3(Math.floor(p.a * 5 + 40), 1, 0, 713) > 0.45 ? lampAt(AMBER, 0.4 + p.fold * 0.2) : p.hem < 1 ? CANVAS[1] : Math.abs(((p.a * 7 + p.h * 0.5 + 60) % 2) - 1) < 0.14 ? CANVAS[1] : toneAt(CANVAS, 0.46 + p.fold * 0.22 - p.t * 0.1); } }] });
-  // A skep on his left shoulder that has grown down his back, and it is lived in.
-  hang(parts.body, piece, 'skep', () => carveForm({
-    K: B.K, box: [-15, 13, -12, 24, -13, 12], blend: 0.8, core: STRAW[0],
-    shapes: [...[0, 1, 2, 3, 4, 5].map((i) => hoop('coil', [-2, 1 + i * 3.1, -1], [8.4, 8.6, 8, 6.8, 5, 2.6][i], 1.9)), ell('dome', [-2, 7, -1], [8.4, 11, 8.4]), slab('comb', [3, -4, -7], [5.4, 7, 1.7], 0.6, { rot: [0, 0.2, 0.2] }), slab('comb', [-4, -5, -8], [4.6, 6, 1.5], 0.6, { rot: [0, -0.1, -0.1] })],
-    paint: (q) => { if (q.d > 0) return 0; if (q.tag === 'comb') return combPaint(q.x + q.z * 0.2, q.y, 2.5); const h = Math.hypot(q.x + 2, q.y - 5.4); if (q.z > 4 && h < 2.3) return h < 1.6 ? lampAt(AMBER, 0.8 - h * 0.3) : STRAW[0]; return Math.abs(((Math.atan2(q.x + 2, q.z + 1) * 7 + q.y * 0.6 + 60) % 2) - 1) < 0.24 ? STRAW[0] : toneAt(STRAW, 0.5 + q.ny * 0.24 - q.crease * 0.3); },
-  }), -(B.shoulderX - 1), 24, -1);
-  shoulders(parts, piece, B, (k) => spaulder(B.K, k, 5.6, HIDE, { n: 2, trim: STRAW[3] }), { sides: [1] });
-  parts.censer = hang(parts.body, piece, 'smoker', charm(1.6, [-6, 6, -17, 2, -6, 6], [...links('link', [0, 1, 0], [0, -4, 0], 0, 0.7), ell('pot', [0, -9.4, 0], [4.2, 4.6, 4.2], { hard: true }), ell('lid', [0, -5.4, 0], [3, 1.6, 3], { hard: true }), path('spout', [[0, -6, 0], [0, -4, 4]], 1.4, 0.8, { hard: true }), hoop('band', [0, -9.4, 0], 4.2, 0.6)], (q) => (q.d > 0 ? 0 : q.tag === 'pot' && Math.abs(((Math.atan2(q.x, q.z) * 2 + 40) % 1) - 0.5) < 0.24 && Math.abs(q.y + 10.6) < 1.7 ? lamp(AMBER[3]) : steel([0x3a2210, 0x64401a, 0x946428, 0xc08c3e, 0xe4b860], q, 0.04)), 0x3a2210), -(B.W * 0.96), 0.6, 4);
-  parts.sword.add(piece('dipper', () => {
-    const L = 44;
-    return carveForm({
-      K: B.K, box: [-10, 10, -20, L + 14, -10, 10], shell: 0.4, blend: 0.6, core: WOOD[0],
-      shapes: [...haft(-17, L - 6, 1.5, [L - 8, 16], 0.6), ...[0, 1, 2, 3, 4, 5].map((i) => ell('disc', [0, L - 5 + i * 3, 0], [[5, 7, 7.8, 7.6, 6.4, 4][i], 1.1, [5, 7, 7.8, 7.6, 6.4, 4][i]], { hard: true })), ell('honey', [0, L + 2.4, 0], [5.4, 9, 5.4]), ...[[5, 2], [-4, -4], [1, 6]].map(([x, z], i) => path('honey', [[x, L, z], [x * 1.1, L - 8 - i * 2.4, z * 1.1]], 1.3, 0.8)), horn('tip', [0, L + 10, 0], [0, 1, 0], 4, 1.6)],
-      paint: (q) => (q.tag === 'haft' || q.tag === 'collar' ? haftPaint(q, WOOD, [0x3a2210, 0x64401a, 0x946428, 0xc08c3e, 0xe4b860]) : q.d > 0 ? 0 : q.tag === 'honey' ? lampAt(AMBER, 0.46 + q.ny * 0.26 + (vnoise(q.x * 0.6, q.y * 0.4, q.z * 0.6, 714) - 0.5) * 0.4) : toneAt(WOOD, 0.6 + q.ny * 0.24)),
-    });
-  }));
-  throws(parts, piece, 'pot', () => carveForm({ K: 1.4, box: [-9, 9, -9, 11, -9, 9], core: STRAW[0], shapes: [ell('pot', [0, 0, 0], [7.4, 7.4, 7.4]), hoop('lip', [0, 7, 0], 4, 1.2), ell('honey', [0, 7, 0], [3.8, 1.8, 3.8]), path('honey', [[3.4, 7, 3], [5.4, 1, 5], [5.4, -4, 5]], 1.5, 0.8)], paint: (q) => (q.d > 0 ? 0 : q.tag === 'honey' ? lampAt(AMBER, 0.6 + q.ny * 0.3) : Math.abs(q.y) < 0.6 ? 0x201408 : toneAt([0x5a3018, 0x8a5028, 0xb4703a, 0xd89858], 0.5 + q.ny * 0.3)) }));
-}
 
 /* ------------------------------------------------------------ Mother Oletha, the Silk Abbess ------------------------------------------------------------ */
 
@@ -194,4 +84,4 @@ function oletha(parts, piece) {
   })));
 }
 
-export const BROOD_RIGS = Object.fromEntries(Object.entries({ quillmarrow, oletha }).map(([k, fn], i) => [k, rigOf(`ld${i}`, fn)]));
+export const BROOD_RIGS = Object.fromEntries(Object.entries({ oletha }).map(([k, fn], i) => [k, rigOf(`ld${i}`, fn)]));

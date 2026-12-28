@@ -6,6 +6,7 @@ import { ease3 } from './beastMove.js';
 import { rigPose } from './bossSpecials.js';
 import { BROOD_FACES, BROOD_RIGS } from './broodModel.js';
 import { brannochTrack, buildBrannoch, DONE as BRAN_DONE, rests } from './brannoch.js';
+import { buildQuillmarrow, DONE as QUILL_DONE, empties, quillTrack } from './quillmarrow.js';
 import { buildCountess, countessTrack, DONE as ISAURA_DONE, undone } from './countess.js';
 import { buildDoctorThorne, DONE as THORNE_DONE, sleeps, thorneTrack } from './doctorThorne.js';
 import { FACES, buildCrawler, crawl, crawlerDead } from './crawlerAI.js';
@@ -53,11 +54,7 @@ const OWN = {
   khezzik: { pal: [B.amber, B.amberHi, B.earth, 0x6a4828] },
   siccara: { pal: [B.petal, 0xffd8e6, B.petalDeep, C.white] },
   brannoch: { pal: [B.spore, 0xf0b8ff, C.plate, B.earth] },
-  quillmarrow: {
-    pal: [B.amber, B.amberHi, 0x6a5638, B.honey], stand: { lean: 0.1, rx: -0.4, rz: 0.2, re: -1.2, rb: -1.8, lx: -0.4, lz: 0.3, le: -1.0 },
-    extra(p, { t, gait, c }) { p.censer?.rotation.set(Math.sin(t * 1.8) * 0.24 + Math.sin(c) * 0.24 * gait, 0, Math.sin(t * 1.2) * 0.2); },
-    live(m, { g, bodyPoint, t, enraged }, k) { for (const { R } of monsterEvents(m, 'swarm', enraged ? 46 : 26)) { const a = t * 3.1 + R() * TAU; const r = (0.5 + R() * 0.45) * k; const at = bodyPoint(m, Math.cos(a) * r, (0.5 + R() * 1.1) * k, Math.sin(a) * r); g.fx.emit(at.x, at.y, at.z, -Math.sin(a) * 3, (R() - 0.5) * 2, Math.cos(a) * 3, R() < 0.5 ? B.amber : 0x201408, 0.08, 0.4, 0); } },
-  },
+  quillmarrow: { pal: [B.amber, B.amberHi, 0x6a5638, B.honey] },
   vesskir: { pal: [B.venom, B.venomHi, B.chitin, 0xd0a42e] },
   lumivane: { pal: [B.moon, B.moonHi, 0xb8b6d4, 0x7a6cb0], live(m, { g, bodyPoint }, k) { for (const { R } of monsterEvents(m, 'scales', 14)) mote(m, g, bodyPoint(m, (R() - 0.5) * k, 1.7 * k, (R() - 0.5) * 3.4 * k), 0.5, [B.moonHi, 0xb8b6d4], R, { up: -0.3, g: 0.8, life: 1.7 }); } },
   omm: { pal: [B.acid, 0xf0ff9a, 0xc4b48c, 0x8a3a40], live(m, { g, headPoint }) { for (const { R } of monsterEvents(m, 'drool', 8)) mote(m, g, headPoint(m), 0.7, [B.acid, 0x86aa14], R, { up: -0.2, g: 7, life: 0.7, size: 0.1 }); } },
@@ -93,6 +90,7 @@ const REMADE = {
   evaine: { build: buildEvaine, head: { fwd: 0.2, up: 2 }, plate: 2.86, track: evaineTrack, dies: rises, gone: EVAINE_DONE.gone },
   sunlessduke: { build: buildValdric, head: { fwd: 0.22, up: 1.82 }, plate: 2.8, track: valdricTrack, throws: 'bloodmoon', dies: dawn, gone: VALDRIC_DONE.gone },
   brannoch: { build: buildBrannoch, head: { fwd: 0.3, up: 1.76 }, plate: 2.6, track: brannochTrack, throws: 'larvaltoss', dies: rests, gone: BRAN_DONE.gone },
+  quillmarrow: { build: buildQuillmarrow, head: { fwd: 0.3, up: 1.6 }, plate: 2.5, track: quillTrack, throws: 'honeymire', dies: empties, gone: QUILL_DONE.gone },
 };
 /** Those who go on more legs than two and have a body and a way of moving of their own: { build, head, plate, gone } as above; pose and dead, all of it; blinks: which of its
  *  attacks is a leap that nobody sees (`m.leap`). */

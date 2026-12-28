@@ -252,6 +252,11 @@ test('Ser Brannoch has his sword up at his right shoulder, whoever is moving him
   minding('brannoch', ([w], at) => assert.ok(w.y > -0.25, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`), 200);
 });
 
+test('Quill Marrow leans on his dipper with its foot on the floor, and takes it up when there is a hunter', () => {
+  eachHold('quillmarrow', ([w], at) => assert.ok(w.y > (/idle/.test(at) ? 0.97 : 0.7), `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`));
+  minding('quillmarrow', ([w], at) => assert.ok(w.y > 0.97, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`), 200);
+});
+
 test('a Hive Guard has its spear on its butt at its post, whatever it smells or feels for, and levels it for a hunter', () => {
   const check = ([w], at) => (/chase/.test(at) ? assert.ok(w.y > 0 && w.z > 0.6, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`) : assert.ok(w.y > 0.95, `${at}: up ${w.y.toFixed(2)}`));
   eachHold('hiveguard', check);
