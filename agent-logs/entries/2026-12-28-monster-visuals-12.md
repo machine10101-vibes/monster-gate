@@ -37,6 +37,18 @@ and after pictures sent to the owner. They go live once all ten are done.
 - Damage, timing, reach and marked ground are as they were. New codex text: World 1 has to be deployed with the ten. New face for the Group Finder.
 - Tests: new `lumivane-model` (13); she is in `monster-same-view` and in the budgets, joints and no-dice list of `den-monsters`. Not in `monster-steps`: she flies in a chase. Her walk has a test of its own.
 
+## 114. Omm, the Unhatched (`src/entities/ommForm.js`, `omm.js`)
+
+- Body: about 70,000 triangles in 42 meshes (budget 72,000), in place of its part of `crawlerModel.js`. A blind cream and rose grub in seven rolls, a mouth with milk teeth all the way round, and its hinder half still in the egg: a duck-egg green shell with brown speckles, a torn cream rim and cracks, tied with the silver ribbon its quest tells of. The broken end of the shell is its hat. It has the bucket of the old well and will not give it back.
+- Movement: it goes as grubs do. The egg stands where it is while the front of it reaches out, then the egg is hauled after, with a hump going through the rolls; it pushes the bucket before it. The ends of the ribbon give with all of it.
+- Blows: up on end with its bucket and down flat, the length of the mark, for the Bellyflop; for the Acid Belch a green light goes up it roll by roll and comes out down the three lines, as wide and as far as they are; for the Rollover it goes in, pulls the lid on, turns broadside and goes over the ground as a wheel does, once round, and comes out where it stops; the six Spit Pools are as big as the six marks; before the Quiver it draws itself together and holds its breath, and then the shake runs out along the floor.
+- Under half health it begins to hatch ("It Is Hatching!"): five pieces of the shell lift, there is light under them, and two wet wings feel about.
+- Alone: it chews its bucket; blows a bubble, that bursts; goes in, shuts the lid and rocks itself; hears something and looks for it, that cannot see.
+- Death: it cries, goes back in, the lid goes on; the light in the egg beats twice and goes out, and the bucket is left outside.
+- It sways by World 1's clock, not by a screen's own, so that it sways alike for whoever looks.
+- Damage, timing, reach and marked ground are as they were. New codex text: World 1 has to be deployed with the ten. New face for the Group Finder.
+- Tests: new `omm-model` (12); it is in `monster-same-view` and in the budgets, joints and no-dice list of `den-monsters`. Not in `monster-steps`: it has no feet. Its way of going has a test of its own.
+
 ## Failures and retries
 
 - 2026-12-28 10:57 to 11:00, 111, iteration 1, first pictures: the dipper stood between his face and whoever looked at him, and in the blows it drooped. Root cause: arms set by eye. Retry: every pose of the arm solved for where the dipper has to be. Outcome: off his face, and up.
@@ -52,12 +64,16 @@ and after pictures sent to the owner. They go live once all ten are done.
 - 2026-12-28 12:25 to 12:27, 113, iteration 3, films: her knock stopped short of the lamp, her tongue did not reach it, the small moths hung in the air from the moment she was struck. Root cause: head and tongue set by eye; their size began at a third. Retry: both measured to the glass; they grow as they come. Outcome: both touch it, and the moths come at the end.
 - 2026-12-28 12:29 to 12:31, 113, iteration 4, her own tests: 10 of 13, then 12. Root cause: the tests' own limits (when the dust shows, how high a wing is on a body that is tipped back, from where to the glass a head is measured), looked at one by one. Outcome: 13 of 13.
 - 2026-12-28 12:32, 113, den photograph: no picture after a minute. Root cause: started from a folder that is not the repository, so the page could not load its fonts. Retry: from the repository. Outcome: pictures.
+- 2026-12-28 12:46 to 12:49, 114, iteration 1, measured against the floor and first films: drool 0.61 m in it, drops 0.55, the head 0.19; the bucket stood in his mouth; the rolls stuck out of the back of the shut egg; no belch to be seen. Root cause: everything that hangs from the mouth was hung without asking how high the mouth is; rest and drawn-in places set by eye; the lines of a fan are counted by `arms` in the data and were asked for as `n`. Retry: drool and drops stop at the floor; the bucket stands before it; the rolls draw in to places inside the shell; `arms`. Outcome: all five seen.
+- 2026-12-28 12:51 to 12:55, 114, iteration 2, its own tests: 8 of 12. With the way that World 1 takes it in the Rollover the bow went 0.47 m into the floor and the egg stopped short of a whole turn; the drops of the Spit Pools did not show on their way up. Root cause: the films do not lunge, so the roll had been judged standing still; the drops were put away by the habit's bubble each frame after they were drawn. Retry: one whole turn over the lunge, with a bounce, and the bow pressed flat to the shell; the drops put away before anything draws them. Outcome: 12 of 12.
+- 2026-12-28 12:57 to 12:59, 114, iteration 3, `monster-same-view`: `omm: a part of it is 0.70 m from where the other screen has it (it is 15.1 m)`. Root cause: it swayed by a clock counted from when that screen first saw it. Retry: World 1's clock. Outcome: 129 of 129.
 
 ## Checks
 
 - 111, 2026-12-28 11:40 to 11:47, on top of main at `7a51a90d`: groups 709/709, 73/73, 144/144, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Loomdeep, standing, at the Hivequake and at his end, with no console errors but the two refused outside requests.
 - 112, 2026-12-28 12:14 to 12:22: groups 722/722, 73/73, 145/145, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Loomdeep, waiting, in the Venom Rain and to the end of her death, with no console errors but the two refused outside requests.
 - 113, 2026-12-28 12:37 to 12:45: groups 735/735, 73/73, 146/146, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Loomdeep, waiting, at the Lanternburst and to the end of her death, with no console errors but the two refused outside requests.
+- 114, 2026-12-28 13:06 to 13:14: groups 747/747, 73/73, 147/147, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Loomdeep, waiting, at the Acid Belch and to the end of its death, with no console errors but the two refused outside requests.
 
 ## Release
 

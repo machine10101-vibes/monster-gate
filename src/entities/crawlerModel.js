@@ -2,14 +2,13 @@ import * as THREE from 'three';
 import { toonMaterial } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
 import { instantiate } from './beastKit.js';
-import { both, carveForm, ell, formKind, hoop, horn, lerp, path, plates, shine, slab, toneAt, vnoise, web } from './giantForm.js';
+import { both, carveForm, ell, formKind, horn, lerp, path, plates, shine, slab, toneAt, vnoise, web } from './giantForm.js';
 import { GLOW } from './piratePaint.js';
 
 /**
  * The brood of the Loomdeep that goes on more legs than two, carved with src/entities/giantForm.js. +z is forward, +y is
  * up, x > 0 is to its left; a design unit is S metres and the game scales the whole model up (src/data/greatBosses.js).
  *
- *   Omm, the Unhatched           a grub the size of a boat, still half in its egg
  *   Skolath, the Hundredfold     a centipede in lapped plates, walking on knives
  *   Ysmera, the Loom-Mother      a spider in a white mask, her own loom strung between the spines of her back
  *
@@ -28,12 +27,6 @@ const shell = (ramp, q, more = 0) => {
   const gleam = q.ny > 0.8 && vnoise(q.x * 0.4, q.y, q.z * 0.3, 702) > 0.62 ? 0.2 : 0;
   return lit(ramp, q, more + gleam - (hash3(Math.floor(q.x * 0.8), Math.floor(q.y * 0.8), Math.floor(q.z * 0.8), 703) > 0.93 ? 0.2 : 0));
 };
-/** Shell in lapped rings along `v`, `n` units to a ring: each darker at its root with a pale lip. */
-const ringed = (ramp, q, v, n, more = 0) => {
-  if (q.d > 0) return 0;
-  const f = mod(v / n, 1);
-  return f < 0.1 ? ramp[0] : f > 0.86 ? toneAt(ramp, 0.86 + q.ny * 0.12) : lit(ramp, q, more - (0.3 - f) * 0.3);
-};
 /** Fur in tufts lying down and back; stands off the skin. */
 const fur = (ramp, q, thick = 1.6, more = 0, seed = 711) => {
   const u = Math.floor(q.x * 0.62 + 40) * 97 + Math.floor(q.y * 0.62);
@@ -50,9 +43,6 @@ const IVORY = [0x6e6456, 0x968a76, 0xbcb09a, 0xdcd2be, 0xf2ecde, 0xffffff];
 const STEEL = [0x2a2c38, 0x4a4e60, 0x747a90, 0xa2aac0, 0xd0d8ea, 0xf6faff];
 const GOLD = [0x3e2a08, 0x6e4c10, 0xa0761c, 0xd0a42e, 0xf0cc58, 0xfff0a8];
 const VENOM_LIT = glowRamp([0x1c5a0c, 0x3c9a18, 0x7ae03a, 0xb8ff70, 0xecffc8]);
-const GRUB = [0x7a6a4a, 0xa2906a, 0xc4b48c, 0xdccfa8, 0xf0e8c8, 0xfffbe6];
-const PINK = [0x5a2028, 0x8a3a40, 0xb65c5c, 0xd68880, 0xecb4a6];
-const ACID_LIT = glowRamp([0x4a6a08, 0x86aa14, 0xc0e83a, 0xe8ff8a, 0xfbffd8]);
 const RUST = [0x240c08, 0x44160c, 0x6e2612, 0x9a3c1a, 0xc45c2a, 0xec8e4a];
 const NIGHT = [0x0a080e, 0x141019, 0x211a28, 0x32283c, 0x4a3c58, 0x6e5c80];
 const SILVER_LIT = glowRamp([0x5a64a0, 0x96a4dc, 0xc8d4ff, 0xe8f0ff, 0xffffff]);
@@ -102,55 +92,6 @@ const legPaint = (ramp, { band = 0.24, tip = null, joint = null } = {}) => (q, l
   if (tip && low && t > 0.82) return lit(tip, q, 0.1);
   return lit(ramp, q, (mod(t * 5, 1) < band ? -0.26 : 0) - (low ? t * 0.16 : 0));
 };
-
-/* ------------------------------------------------------------ Omm, the Unhatched ------------------------------------------------------------ */
-
-function omm() {
-  const vein = plates(7, 741);
-  /** Fat pale skin in rolls; veins of acid under it. */
-  const skin = (q, c) => {
-    if (q.d > 0) return 0;
-    const v = vein(q.x, q.y, q.z);
-    if (v.edge < 0.34 && v.id > 0.4 && q.ny > -0.3) return q.d > -0.2 ? 0 : ACID_LIT[1];
-    return lit(q.y < c[1] - 5 ? PINK : GRUB, q, 0.06 - (mod(q.z * 0.5 + Math.sin(q.x * 0.2), 2.2) < 0.36 ? 0.2 : 0));
-  };
-  /** Shell of the egg it never got out of: cracked, and lying over its back in pieces. */
-  const egg = (q) => { if (q.d > 0) return 0; const v = vein(q.x * 1.2, q.y * 1.2, q.z * 1.2 + 40); return v.edge < 0.4 ? IVORY[0] : toneAt(IVORY, 0.52 + q.ny * 0.3 + (v.id - 0.5) * 0.2); };
-  const R = [14, 14.6, 13.6, 12, 9.6, 6.4];
-  const Z = [4, -11, -26, -40, -52, -62];
-  const Yc = (i) => R[i] * 0.86;
-  const segment = (i) => {
-    const c = [0, Yc(i), Z[i]];
-    const r = R[i];
-    return carveForm({
-      K: 1.35, pivot: [0, c[1], Z[i] + (i ? 7 : 0)], box: [-r - 7, r + 7, -1, r * 2 + 15, Z[i] - 14, Z[i] + 14], core: PINK[0], blend: 2.6, shell: 0,
-      shapes: [
-        ell('skin', c, [r, r * 0.88, 9.6]),
-        ...both((s) => [ell('roll', [s * r * 0.72, c[1] - r * 0.36, Z[i]], [r * 0.4, r * 0.44, 7]), ell('hole', [s * r * 0.92, c[1] + 1, Z[i]], [1.8, 2.4, 2.4], { hard: true }), ...(i < 3 ? [path('stub', [[s * r * 0.6, 4, Z[i]], [s * r * 0.9, 1.6, Z[i] + 2.6], [s * r * 0.86, 0.3, Z[i] + 5]], 2.4, 0.8, { hard: true })] : []), ...(i === 1 || i === 2 ? [web('bud', [s * r * 0.5, c[1] + r * 0.7, Z[i] + 4], [s * (r + 5), c[1] + r * 0.9, Z[i] - 7], [s * r * 0.5, c[1] + r * 0.7, Z[i] - 4], [s * r * 0.86, c[1] + r * 0.5, Z[i] - 11], 0.8)] : [])]),
-        ...(i < 5 ? [ell('egg', [i % 2 ? 2 : -2.6, c[1] + r * 0.36, Z[i] - 1], [r * 0.84, r * 0.68, 7.4], { hard: true })] : []),
-      ],
-      paint: (q) => (q.tag === 'egg' ? egg(q) : q.tag === 'hole' ? (q.d > 0 ? 0 : q.shape.d(q.x, q.y, q.z) < -0.7 || Math.abs(q.nx) > 0.8 ? ACID_LIT[2] : PINK[0]) : q.tag === 'stub' ? (q.d > 0 ? 0 : q.shape.along(q.x, q.y, q.z) > 0.6 ? CHITIN[3] : lit(PINK, q)) : q.tag === 'bud' ? (q.d > 0 ? 0 : mod(q.shape.at(q.x, q.y, q.z).s * 6, 1) < 0.24 ? PINK[1] : GRUB[3]) : skin(q, c)),
-    });
-  };
-  // The head: a round mouth ringed with teeth, eyes scattered over it as if spilled.
-  const EYES = [[-6, 20, 14.4, 1.7], [5.4, 21, 14, 2.1], [-2, 23, 12.6, 1.2], [9, 17, 13.6, 1.2], [-9.6, 16, 13, 1.4], [1.6, 20.4, 15.6, 1], [-4, 24.6, 10, 0.9], [7, 24, 10.6, 1.1]];
-  const MOUTH = [0, 11, 16];
-  const head = () => carveForm({
-    K: 1.6, pivot: [0, 13, 8], box: [-16, 16, 0, 30, 4, 28], core: PINK[0], blend: 2,
-    shapes: [ell('skin', [0, 14, 10], [11.6, 11.4, 9]), hoop('lip', MOUTH, 6.6, 2.4, 'z', { hard: false }), ell('throat', [0, 11, 15.4], [5.4, 5.4, 2.4], { hard: true }), ...EYES.map(([x, y, z, r]) => ell('eye', [x, y, z], r * 1.4, { hard: true })), ...Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2; return horn('tooth', [Math.cos(a) * 5.8, 11 + Math.sin(a) * 5.8, 17.4], [-Math.cos(a) * 0.7, -Math.sin(a) * 0.7, 0.5], 4.4, 1); })],
-    paint: (q) => (q.d > 0 ? 0 : q.tag === 'throat' ? (Math.hypot(q.x, q.y - 11) < 2.6 ? ACID_LIT[3] : ACID_LIT[1]) : q.tag === 'eye' ? (q.nz > 0.5 && q.crease < 0.4 ? BLACK : ACID_LIT[4]) : q.tag === 'tooth' ? toneAt(IVORY, 0.4 + q.shape.along(q.x, q.y, q.z) * 0.6) : q.tag === 'lip' ? lit(PINK, q, 0.04 - (mod(Math.atan2(q.y - 11, q.x) * 5, 1) < 0.24 ? 0.24 : 0)) : skin(q, [0, 14, 10])),
-  });
-  const jaw = (s) => carveForm({ K: 1.8, pivot: [s * 7, 8, 16], box: [s > 0 ? 0 : -14, s > 0 ? 14 : 0, 1, 14, 12, 31], core: CHITIN[0], shapes: [path('fang', [[s * 7, 8, 16], [s * 11, 7, 22], [s * 6, 6, 28.6]], 2.8, 0.6), horn('fang2', [s * 9, 7, 23], [s * -0.9, 0, 0.6], 4, 1)], paint: (q) => (q.d > 0 ? 0 : lit(RUST, q, q.shape.along(q.x, q.y, q.z) * 0.3)) });
-  return {
-    y: Yc(0), face: { fwd: 0.95, up: 0.6 }, worm: true,
-    joints: [
-      { id: 'body', parent: null, pivot: [0, Yc(0), Z[0]], make: () => segment(0) }, { id: 'head', parent: 'body', pivot: [0, 13, 8], make: head },
-      ...both((s) => [{ id: `jaw${s}`, parent: 'head', pivot: [s * 7, 8, 16], make: () => jaw(s) }]),
-      ...[1, 2, 3, 4, 5].map((i) => ({ id: `tail${i - 1}`, parent: i > 1 ? `tail${i - 2}` : 'body', pivot: [0, Yc(i), Z[i] + 7], make: () => segment(i) })),
-    ],
-    legs: [],
-  };
-}
 
 /* ------------------------------------------------------------ Skolath, the Hundredfold ------------------------------------------------------------ */
 
@@ -310,7 +251,7 @@ function ysmera() {
 
 /* ------------------------------------------------------------ putting one together ------------------------------------------------------------ */
 
-const MAKE = { omm, skolath, ysmera };
+const MAKE = { skolath, ysmera };
 export const CRAWLERS = Object.keys(MAKE);
 /** What burns on them is drawn in its own colour: the screen's tone curve would bleach it. */
 const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
@@ -326,7 +267,7 @@ const kindOf = (type) => {
   return k;
 };
 /** Where its face is, in its own metres (src/entities/areaBossAI.js headPoint). */
-export const FACES = { omm: { fwd: 0.95, up: 0.6 }, skolath: { fwd: 1.2, up: 0.75 }, ysmera: { fwd: 1.25, up: 1.75 } };
+export const FACES = { skolath: { fwd: 1.2, up: 0.75 }, ysmera: { fwd: 1.25, up: 1.75 } };
 
 const UP = new THREE.Vector3(0, 1, 0);
 export function buildCrawler(type) {
@@ -362,7 +303,7 @@ export function buildCrawler(type) {
   const front = parts.legs.filter((l) => l.row === 0).map((l) => ({ node: l.l, kind: 'blade' }));
   const end = { node: tail[tail.length - 1], kind: 'tail' };
   parts.strikers = {
-    omm: [{ node: parts.head, kind: 'claw' }], skolath: [...parts.jaws.map((j) => ({ node: j.g, kind: 'blade' })), ...front],
+    skolath: [...parts.jaws.map((j) => ({ node: j.g, kind: 'blade' })), ...front],
   }[type] || front;
   return { root, mat, parts, tris: kind.tris };
 }
