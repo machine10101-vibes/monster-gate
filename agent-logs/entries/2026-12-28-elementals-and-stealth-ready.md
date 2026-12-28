@@ -31,3 +31,11 @@
 - 2026-12-28, the first check of stealth still showed two programs. Root cause: the check's hunter was no rogue, and only rogues are made ready. Outcome: checked as a rogue, none.
 - 2026-12-28, one check made a program (MeshLambert) in the moment of a stealth with a bow. Root cause: it was run while the rehearsal still had 14 acts to go, whose programs were counted with it. Outcome: run again after the rehearsal, none.
 - 2026-12-28, whole suite, iteration 1: "shellscuttler_2 goes -0.06 m into the floor as it hides" (`tests/shellscuttler-model.test.js`). Root cause: not this change. The monster's pose has chance in it, and now and then it dips 2 mm past the test's limit: the same steps on `main` without this change (`316c8e46`) did so in 3 of 1,176 tries. Outcome: passes when run again; the test and the monster are left as they are.
+
+## Release: #1009
+
+- Merged as `23be1a43` on 2026-12-28 at 04:37 UTC, every check of the pull request green on `5b7517b0`, `verify-xp-persistence` included.
+- Pages run 52225480591: success (04:38 UTC). https://monstergate.online/version.json says `23be1a4`; the live game was opened in a browser and loads to its title without an error of its own. The worker's file is served, and the live one carved a magma elemental when asked.
+- World 1 production verification run 52225480599: still running when this was written.
+- No Render deploy: `server/` and `src/data` did not change.
+- Not checked live: signing in, calling an elemental and hiding on the live site; a real phone; a real graphics card.
