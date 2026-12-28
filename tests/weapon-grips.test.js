@@ -129,6 +129,40 @@ test('staffs stand upright, held by the shaft with the butt clear of the floor',
   }
 });
 
+test('the gravedigger has his spade over his shoulder but when he digs with it, and across him in both hands for a hunter', () => {
+  const back = ([w], at) => assert.ok(w.y > 0.5 && w.z < -0.3, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
+  back(weapons(MONSTER_BUILDERS.gravewright()), 'as built');
+  const real = Date.now;
+  try {
+    // What he does next goes by World 1's clock: it is set here, and he is watched until he has dug.
+    let now = 1798286000000;
+    Date.now = () => now;
+    const m = new Monster(field(), 'gravewright', 0, 0);
+    Object.assign(m, { spawnT: 0, yaw: 0, prevYaw: 0, serverId: 'm1', state: 'idle' });
+    const digs = m.model.kind.habits[2];
+    const step = () => { now += 1000 / 60; m.t += 1 / 60; m.animate(1 / 60, 12); };
+    let [seen, dug] = [0, 0];
+    m.t = 0;
+    for (let i = 1; i <= 60 * 240 && !(seen > 300 && dug > 30); i++) {
+      step();
+      if (i < 30 || i % 5) continue;
+      if (m.fighting.one === digs) { dug++; continue; }
+      seen++;
+      back(weapons(m.model), `at ${m.t.toFixed(1)} s`);
+    }
+    assert.ok(seen > 300 && dug > 30, `${seen} looks at it, and ${dug} as he dug`);
+    m.state = 'chase';
+    for (let i = 1; i <= 240; i++) {
+      m.z += 2.6 / 60;
+      step();
+      const [w] = weapons(m.model);
+      if (i > 60) assert.ok(w.y > 0.5 && w.z > 0.15, `hunting: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
+    }
+  } finally {
+    Date.now = real;
+  }
+});
+
 test('a halberd stands on its butt at his post, and comes down in guard for a hunter', () => {
   for (const type of GROUNDED) {
     eachHold(type, ([w], at) => assert.ok(at.endsWith('chase') ? w.y > 0.25 && w.z > 0.4 : w.y > 0.95, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`));

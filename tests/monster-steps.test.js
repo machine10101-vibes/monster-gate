@@ -78,6 +78,8 @@ const WALKERS = [
   ['courtthrall', 1, 3.4, 0.15, ['wander']],
   ['bloodacolyte', 1, 3, 0.15, ['wander']],
   ['gravehusk', 1.2, 4.1, 0.15, ['wander']],
+  // (His spade goes into the floor. How he ends is in tests/gravewright-model.test.js: he is taken off his feet, and not to the floor.)
+  ['gravewright', 1, 3.1, 0.2, ['wander', 'gravecleave', 'sodscythe', 'coffintoss', 'restlesshands', 'corpsecandle'], null],
   ['blackrockking', 1, 3, 0.15, ['wander', 'hammerfall', 'sweep', 'rush', 'quake']],
   ['holythroneguard', 1, 3.3, 0.1, ['wander']],
   ['holylightbearer', 1, 3.0, 0.1, ['wander']],

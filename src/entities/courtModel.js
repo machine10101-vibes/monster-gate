@@ -1,5 +1,5 @@
 import { tongue } from './cinderModel.js';
-import { clawHand, band, both, cape, carveForm, charm, cloth, ell, face, faceShapes, fire, haft, haftPaint, hang, hangTail, hangWings, hash3, holds, hoop, horn, lames, lamp, lampAt, links, lit, man, path, shoulders, skull, skullPaint, slab, spaulder, steel, stitch, sword, throws, toneAt, vnoise, BONE, HAIR, HIDE, IRON, WOOD, sleeve } from './manKit.js';
+import { clawHand, band, both, cape, carveForm, charm, cloth, ell, face, faceShapes, fire, haft, haftPaint, hang, hangTail, hangWings, hash3, holds, hoop, horn, lames, lamp, lampAt, links, lit, man, path, shoulders, skull, skullPaint, slab, spaulder, steel, sword, throws, toneAt, vnoise, BONE, HAIR, HIDE, IRON, WOOD, sleeve } from './manKit.js';
 import { hangSkirt, leather, pawForm, ragged, shag } from './giantBody.js';
 import { plates } from './giantForm.js';
 import { rigOf } from './giantRig.js';
@@ -26,7 +26,6 @@ const LINEN = [0x4a4438, 0x6e6654, 0x948a74, 0xb8ae96, 0xd8d0ba, 0xf0eadc];
 
 /** `K` is how finely each is carved: the larger it stands, the finer, so a voxel is about as big on all of them. */
 const BUILD = {
-  gravewright: { W: 11.4, D: 7, belly: 0.1, arm: 4.5, leg: 4.9, shoulderX: 16, legX: 6, neck: 3.6, K: 1.5 },
   grimmaul: { W: 14.6, D: 9.4, belly: 0, arm: 5.7, leg: 5.8, shoulderX: 19.4, legX: 7, neck: 6.2, K: 1.45 },
   hask: { W: 15, D: 9.4, belly: 0.85, arm: 6.2, leg: 6.2, shoulderX: 20, legX: 7.4, neck: 5.6, K: 1.5 },
   sercorvin: { W: 12.4, D: 7.6, belly: 0, arm: 5, leg: 5.4, shoulderX: 17.4, legX: 6.6, neck: 4.4, K: 1.5 },
@@ -39,99 +38,11 @@ const BUILD = {
 };
 /** Where each one's mouth, or the light of its eyes, is: metres ahead and up, before its scale. */
 export const COURT_FACES = {
-  gravewright: { fwd: 0.2, up: 1.54 }, grimmaul: { fwd: 0.4, up: 1.5 }, hask: { fwd: 0.2, up: 1.54 }, sercorvin: { fwd: 0.02, up: 1.56 }, countess: { fwd: 0.18, up: 1.53 },
+  grimmaul: { fwd: 0.4, up: 1.5 }, hask: { fwd: 0.2, up: 1.54 }, sercorvin: { fwd: 0.02, up: 1.56 }, countess: { fwd: 0.18, up: 1.53 },
   vorgrath: { fwd: 0.3, up: 1.54 }, doctorthorne: { fwd: 0.42, up: 1.46 }, patchwork: { fwd: 0.24, up: 1.54 }, evaine: { fwd: 0.18, up: 1.53 }, sunlessduke: { fwd: 0.2, up: 1.57 },
   brannoch: { fwd: 0.2, up: 1.54 }, quillmarrow: { fwd: 0.22, up: 1.48 }, oletha: { fwd: 0.18, up: 1.54 },
 };
 const limb = (q) => !['finger', 'thumb', 'hand', 'claw', 'spur'].includes(q.tag);
-
-/* ------------------------------------------------------------ Mortimer Vane, the Gravewright ------------------------------------------------------------ */
-
-const COAT = [0x17130f, 0x28211a, 0x3b3127, 0x504336, 0x695946, 0x85745e];
-function gravewright(parts, piece) {
-  const B = man(parts, piece, BUILD.gravewright, {
-    skin: DEADSKIN, fingers: 0.3,
-    head: (K) => carveForm({
-      K, box: [-15, 15, -10, 29, -15, 15], blend: 1, shell: 0.6, core: DEADSKIN[0],
-      shapes: [
-        ...faceShapes({ w: 0.94, jaw: 1.05, nose: 1.3, cheeks: 0.8, brow: 1.2 }),
-        ...[-3, -1.6, 0, 1.6, 3].map((x, i) => path('beard', [[x, 0.6, 4.4 - Math.abs(x) * 0.5], [x * 1.1, -4, 5.4 - Math.abs(x) * 0.4], [x * 0.9 + (i % 2) * 0.6, -8.6 + Math.abs(x), 5.4]], 1.2, 0.3, { hard: true })),
-        ...both((k) => path('beard', [[k * 4.6, 9, -1], [k * 5.6, 3, -0.6], [k * 6, -4, 1]], 1.4, 0.5)),
-        // A sexton's hat, its brim gone soft in the rain, and a corpse-candle stuck to the edge of it with its own wax.
-        ell('brim', [0, 12.6, -0.6], [12.6, 1.3, 12.6], { rot: [-0.06, 0, 0.08], hard: true }), ell('crown', [0, 16.4, -1], [6.4, 7, 6.6], { hard: true }), ell('crown', [0.8, 21.6, -2], [4.6, 3, 4.8], { hard: true }),
-        path('wax', [[8.4, 12.8, 5], [8.4, 18, 5]], 1.5, 1.2, { hard: true }), ell('wax', [8.4, 13.4, 5], [2.6, 0.9, 2.6], { hard: true }), tongue(8.4, 18, 5, 6, 1.3, 0.4, -0.6, 1),
-        path('wax', [[6.2, 12.8, 8], [6.2, 15.4, 8]], 1.2, 1, { hard: true }), tongue(6.2, 15.4, 8, 4.4, 1, 0, -0.5, 2),
-      ],
-      paint: (q) => {
-        const { x, y, z, d, tag } = q;
-        if (tag === 'flame') return fire(SOUL, q);
-        if (d > (tag === 'brim' ? 0.3 : 0)) return 0;
-        if (tag === 'wax') return toneAt(LINEN, 0.7 + q.ny * 0.2);
-        if (tag === 'beard') return toneAt(HAIR, 0.5 + hash3(Math.floor(x * 1.4), Math.floor(y / 3), 0, 521) * 0.45);
-        if (tag === 'brim') return Math.hypot(x, z) > 11.4 ? COAT[4] : cloth(COAT, q, -0.12, 5);
-        if (tag === 'crown') return Math.abs(y - 14.2) < 1.2 ? (Math.abs(x) < 1.7 && z > 0 ? SILVER[4] : COAT[0]) : cloth(COAT, q, 0.02, 4);
-        return face(q, DEADSKIN, { eye: [lamp(SOUL[2]), lamp(SOUL[4])], teeth: BONE[3], hollow: 0.3, rim: 0x23261f });
-      },
-    }),
-    extra: (part, k) => (part === 'foreArm' ? [path('cuff', [[0, -1, 0], [0, -4, 0]], 4.6, 5.4)] : part === 'torso' ? [path('scarf', [[-6, 23, 3], [0, 21, 6.6], [6, 23, 3], [5, 25, -4], [-5, 25, -4], [-6, 23, 3]], 2, 2)] : []),
-    worn: (part, k, q) => {
-      const { x, y, z, d, tag } = q;
-      if (part === 'torso') {
-        if (tag === 'scarf') return d > 0 ? -1 : Math.abs(((x + y + 40) % 3) - 1.5) < 0.4 ? 0x5a1a22 : cloth([0x2a0c10, 0x401318, 0x5a1a22, 0x74262e], q, 0, 6);
-        const w = band(q, 0, 3.6, HIDE, { stud: SILVER[4], th: 1.5 });
-        if (w) return w;
-        // Two straps over the coat: what he carries his coffins on.
-        if (q.nz > 0 && Math.abs(Math.abs(x) - 6 + (y - 10) * 0.12) < 1.1) return d > 1.3 ? -1 : Math.abs(y - 12) < 1.2 ? SILVER[3] : HIDE[2];
-        if (d > 1) return -1;
-        if (q.nz > 0.35 && Math.abs(x) < 2.6 - (y - 12) * 0.05) return Math.abs(x) < 0.5 && ((y % 3) + 3) % 3 < 1 ? BONE[4] : toneAt([0x1c2422, 0x2c3834, 0x3e4c48], 0.4 + q.ny * 0.3 + (Math.floor(x + 30) % 2) * 0.16);
-        if (q.nz > 0.3 && Math.abs(Math.abs(x) - 3.4 + (y - 12) * 0.03) < 0.7) return COAT[4];
-        return cloth(COAT, q);
-      }
-      if (part === 'upperArm') return d > 0.9 ? -1 : k > 0 && Math.abs(y + 7) < 1.6 && Math.abs(x - 2) < 2.4 && z > 0 ? (stitch(x, Math.abs(y + 7) - 1.3, 1.2) ? BONE[3] : COAT[1]) : cloth(COAT, q, 0, 6);
-      if (part === 'foreArm') {
-        if (tag === 'cuff') return d > 0 ? -1 : y < -4 || y > -1.4 ? COAT[4] : cloth(COAT, q, 0.08, 6);
-        if (y < -4 && y > -11 && limb(q)) return d > 0.5 ? -1 : Math.abs((((y + x * 0.4 + z * 0.2) % 2) + 2) % 2 - 1) < 0.24 ? LINEN[1] : toneAt(LINEN, 0.44 + q.nz * 0.2);
-        return tag === 'hand' ? (d > 0.4 ? -1 : lit(HIDE, q, -0.1)) : 0;
-      }
-      if (part === 'thigh') return d > 0.5 ? -1 : cloth(EARTH, q, -0.1, 5);
-      if (part === 'shin' && y > -14 && d < 0.8) return y > -1.4 || y < -13 ? HIDE[4] : leather(HIDE.slice(0, 5), Math.atan2(x, z) * 5, y, 2);
-      return 0;
-    },
-  });
-  hangSkirt(parts, piece, 'coat', { len: 35, flare: 5.4, open: 1.6, layers: [{ out: 0.4, thick: 1.2, hem: ragged(35, 11, 6, 522), folds: 8, deep: 1.1, paint: (p) => (p.hem < 5 + p.fold * 2 ? toneAt(EARTH, 0.4 + p.fold * 0.2) : stitch(p.h, Math.abs(p.a) - 2.4, 1.6, 0.04) ? COAT[5] : toneAt(COAT, 0.42 + p.fold * 0.22 - p.t * 0.1)) }] });
-  shoulders(parts, piece, B, (k) => spaulder(B.K, k, 5.4, HIDE, { n: 2, trim: HIDE[5], shapes: k < 0 ? skull([-1, 3.6, 2.4], 2.6) : [], more: (q) => (q.tag === 'cranium' || q.tag === 'muzzle' ? skullPaint(q, [-1, 3.6, 2.4], 2.6, { eye: lamp(SOUL[2]), heart: lamp(SOUL[4]) }) : 0) }));
-  // The coffin on his back is never empty for long.
-  hang(parts.body, piece, 'coffin', () => carveForm({
-    K: 1.3, box: [-15, 15, -21, 24, -8, 7], core: WOOD[0], shapes: [slab('box', [0, 0, 0], [7.4, 19, 3.6], 0.6, { rot: [0, 0, 0.32] }), path('hand', [[-6.4, 15, 2.6], [-8.6, 12.4, 3.4], [-8.2, 9.6, 4.2]], 1.2, 0.6, { hard: true }), path('hand', [[-4.6, 16, 2.6], [-6.4, 13.6, 3.8], [-6, 10.6, 4.6]], 1, 0.5, { hard: true })],
-    paint: (q) => {
-      if (q.d > 0) return 0;
-      if (q.tag === 'hand') return toneAt(BONE, 0.5 + q.ny * 0.3);
-      const u = q.x * 0.95 + q.y * 0.31;
-      const v = q.y * 0.95 - q.x * 0.31;
-      const wide = v > 9 ? 7.4 - (v - 9) * 0.36 : 5 + ((v + 19) / 28) * 2.4;
-      if (Math.abs(u) > wide) return 0;
-      if (Math.abs(u) > wide - 0.8 || Math.abs(Math.abs(v) - 18) < 0.8) return IRON[4];
-      if (q.nz < -0.4 && (Math.abs(u) < 0.8 || (Math.abs(v - 7) < 0.8 && Math.abs(u) < 3.6))) return SILVER[3];
-      return Math.abs(((u + 40) % 3) - 1.5) < 0.18 ? WOOD[0] : toneAt(WOOD, 0.36 + (vnoise(u * 0.9, v * 0.12, 0, 523) - 0.5) * 0.7);
-    },
-  }), 0, 12, -(B.D + 4));
-  parts.lantern = hang(parts.body, piece, 'lantern', charm(1.7, [-5, 5, -13, 2, -5, 5], [...links('link', [0, 1, 0], [0, -2.4, 0], 0, 0.7), ell('cap', [0, -3.4, 0], [2.8, 1.3, 2.8], { hard: true }), slab('cap', [0, -11.2, 0], [2.8, 0.8, 2.8], 0.4), ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => path('bar', [[a * 2.3, -4, b * 2.3], [a * 2.3, -11, b * 2.3]], 0.45, 0.45, { hard: true })), tongue(0, -10.6, 0, 6, 1.7, 0, 0, 3)], (q) => (q.tag === 'flame' ? fire(SOUL, q) : q.d > 0 ? 0 : steel(IRON, q, 0.14)), SOUL[2]), -(B.W * 0.92), 0.6, 4);
-  parts.sword.add(piece('spade', () => carveForm({
-    K: B.K, box: [-8, 8, -20, 62, -10, 10], shell: 0.4, blend: 0.7, core: IRON[0],
-    shapes: [...haft(-16, 40, 1.4, [38, 34], 0.5), path('grip', [[0, -17, -3.4], [0, -17, 3.4]], 1.3, 1.3, { hard: true }), ell('blade', [0, 48, 0.4], [1.6, 11, 7.6], { hard: true }), path('blade', [[0, 40, 0], [0, 52, 0]], 2, 0.8, { hard: true })],
-    paint: (q) => {
-      if (q.tag !== 'blade') return q.tag === 'grip' ? (q.d > 0 ? 0 : HIDE[3]) : haftPaint(q);
-      if (q.d > 0) return 0;
-      const e = 1 - Math.hypot((q.y - 48) / 11, (q.z - 0.4) / 7.6);
-      if (q.y < 41 && Math.abs(q.z) > 5) return 0;
-      if (e < 0.1) return IRON[6];
-      // Names, scratched in it to keep the count, and lit from the other side.
-      if (Math.abs(q.x) > 0.7 && Math.abs(q.z) < 3.6 && q.y > 44 && q.y < 55 && Math.floor(q.y / 1.6) % 2 && hash3(Math.floor(q.z * 1.2), Math.floor(q.y / 1.6), 0, 524) > 0.35) return lamp(SOUL[2]);
-      return steel(IRON, q, 0.04, 0x4a3420, 0.68);
-    },
-  })));
-  throws(parts, piece, 'thrown', () => carveForm({ K: 1.3, box: [-8, 8, -15, 15, -6, 6], core: WOOD[0], shapes: [slab('box', [0, 0, 0], [6.4, 13.4, 3.6], 0.6)], paint: (q) => { const wide = q.y > 6 ? 6.4 - (q.y - 6) * 0.4 : 4.4 + ((q.y + 13) / 19) * 2; return q.d > 0 || Math.abs(q.x) > wide ? 0 : Math.abs(q.x) > wide - 0.8 || Math.abs(q.x) < 0.7 || Math.abs(q.y - 5) < 0.7 ? IRON[4] : toneAt(WOOD, 0.4 + (vnoise(q.x * 0.9, q.y * 0.12, 0, 525) - 0.5) * 0.7); } }));
-}
 
 /* ------------------------------------------------------------ Grimmaul, the Kennel Beast ------------------------------------------------------------ */
 
@@ -784,6 +695,6 @@ function sunlessduke(parts, piece) {
   throws(parts, piece, 'moon', () => carveForm({ K: 1.3, box: [-13, 13, -13, 15, -13, 13], blend: 1.2, core: GORE[3], shapes: [ell('moon', [0, 0, 0], 9.6), ...Array.from({ length: 6 }, (_, i) => tongue(Math.sin(i * 1.05) * 7, 3, Math.cos(i * 1.05) * 7, 10, 2.4, Math.sin(i) * 2, Math.cos(i) * 2, i + 30))], paint: (q) => (q.tag === 'flame' ? fire(GORE, q) : q.d > 0 ? 0 : vnoise(q.x * 0.3, q.y * 0.3, q.z * 0.3, 612) > 0.6 ? lamp(GORE[1]) : lampAt(GORE.slice(2), 0.3 + q.ny * 0.3)) }));
 }
 
-const COURT_BUILD = { gravewright, grimmaul, hask, sercorvin, countess, vorgrath, doctorthorne, patchwork, evaine, sunlessduke };
+const COURT_BUILD = { grimmaul, hask, sercorvin, countess, vorgrath, doctorthorne, patchwork, evaine, sunlessduke };
 /** Each builds a model: `COURT_RIGS[type]()`. */
 export const COURT_RIGS = Object.fromEntries(Object.entries(COURT_BUILD).map(([k, fn], i) => [k, rigOf(`hw${i}`, fn)]));

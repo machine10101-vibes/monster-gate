@@ -3,17 +3,20 @@ import { BROOD, COURT } from '../data/greatMobs.js';
 import { GREAT_KITS, inHollowmere, inLoomdeep } from '../data/greatKits.js';
 import { makeAreaBoss } from './areaBossAI.js';
 import { ease3 } from './beastMove.js';
+import { rigPose } from './bossSpecials.js';
 import { BROOD_RIGS } from './broodModel.js';
 import { COURT_FACES, COURT_RIGS } from './courtModel.js';
 import { FACES, buildCrawler, crawl, crawlerDead } from './crawlerAI.js';
+import { DONE as VANE_DONE, buildGravewright, graveTrack, taken } from './gravewright.js';
 import { KINDS, gatherGreat, strikeGreat } from './greatFx.js';
+import { poseMan } from './man.js';
 import { monsterEvents } from './monsterDice.js';
 import { silkling } from './silklingAI.js';
 
 /**
  * The twenty bosses of Castle Hollowmere and the Loomdeep: one family. Each runs on the shared boss brain
- * (src/entities/areaBossAI.js) over the attacks in src/data/greatBosses.js; the ten who stand on two legs are posed
- * there, the rest by src/entities/crawlerAI.js; what their attacks do to the floor is in src/entities/greatFx.js. What
+ * (src/entities/areaBossAI.js) over the attacks in src/data/greatBosses.js; those who stand on two legs are posed
+ * there, or by a kind of their own (REMADE), the rest by src/entities/crawlerAI.js; what their attacks do to the floor is in src/entities/greatFx.js. What
  * is here is what is each one's own: the light they carry, how they stand, and what never quite stops moving on them.
  */
 const TAU = Math.PI * 2;
@@ -34,11 +37,7 @@ function wingsTo(p, f, beat = 0) {
  * poses; `extra(p, info)` moves what no other body has; `live(m, info, api)` what comes off it all the time.
  */
 const OWN = {
-  gravewright: {
-    pal: [C.soul, C.soulHi, C.earth, C.bone], stand: { rx: -0.45, rz: 0.28, re: -1.35, rb: -2.0 }, ends: { slam: { rb: 0.5 } },
-    extra(p, { t, gait, c, dead, k1 = 0 }) { p.lantern?.rotation.set(Math.sin(t * 1.7) * 0.14 + gait * 0.2 * Math.sin(c), 0, Math.sin(t * 1.3) * 0.12 + (dead ? k1 : 0)); },
-    live(m, { g, bodyPoint }, k) { for (const { R } of monsterEvents(m, 'wisp', 7)) mote(m, g, bodyPoint(m, -0.12 * k, 0.86 * k, -0.3 * k), 0.5, [C.soul, C.soulHi], R, { size: 0.1 }); },
-  },
+  gravewright: { pal: [C.soul, C.soulHi, C.earth, C.bone] },
   grimmaul: {
     pal: [0xffb04a, 0xffe0a0, C.stone, C.earth], stand: { lean: 0.42, rx: -0.5, rz: 0.36, re: -0.9, rb: -0.7, lx: -0.5, lz: 0.4, le: -0.9, crouch: 0.26, hx: -0.3 }, tail: true,
     live(m, { g, headPoint, enraged }) { for (const { R } of monsterEvents(m, 'breath', enraged ? 14 : 5)) { const h = headPoint(m); g.fx.emit(h.x, h.y - 0.3, h.z, Math.sin(m.yaw) * 1.6 + (R() - 0.5), 0.2, Math.cos(m.yaw) * 1.6 + (R() - 0.5), 0xd8d8e0, 0.09, 0.6, -0.4); } },
@@ -120,6 +119,31 @@ const bareHanded = (rig) => () => {
   return model;
 };
 
+/**
+ * Those whose bodies are carved on the man's rig (src/entities/man.js) and who move by a kind of their own: { build, head, plate: how high his name
+ * is, both by his scale; track: whatever of a blow is more than a coil and a stroke; throws: which of them is something thrown, that he must
+ * know the reach of; dies: `(m, dt, u, side)`, his end; gone: when he goes to dust }.
+ */
+const REMADE = {
+  gravewright: { build: buildGravewright, head: { fwd: 0.19, up: 1.56 }, plate: 2.48, track: graveTrack, throws: 'coffintoss', dies: taken, gone: VANE_DONE.gone },
+};
+/** Such a one, for the shared brain. */
+const manBody = ({ track, throws, dies, gone }, { skills, scale }) => ({
+  gone,
+  pose(p, { dt, t, ctx, atk, s, windS }, m) {
+    if (throws) m.throwTo = skills[throws].off / (m.baseScale || scale);
+    poseMan(m, dt, { t, hk: ctx.hk, look: ctx.lookSm, s: atk ? s : null, wind: windS, blow: atk, track: (stand) => rigPose(m, stand) || (atk && track?.(stand, s, windS, atk)) });
+    return { rootY: 0, level: true };
+  },
+  dead(m, dt, c) {
+    const o = m.obj;
+    o.position.set(m.x, m.y, m.z);
+    o.rotation.set(0, m.yaw, 0);
+    dies(m, dt, c.u, m.deadSide || 1);
+    m.model.mat.emissive.setRGB(0, 0, 0);
+  },
+});
+
 function make(type) {
   const b = GREAT_BOSSES[type];
   const own = OWN[type];
@@ -128,17 +152,18 @@ function make(type) {
   const man = b.form === 'man';
   const kit = GREAT_KITS[type];
   const { scale } = b;
+  const anew = REMADE[type];
   const pal = { tele: light, glow: [light, heart, light, 0xffffff], debris: [chip, chip2, chip, light], dust: chip, arc: { color: light, hot: heart }, scorch: 0, beam: light, flare: [((light >> 16) & 255) / 620, ((light >> 8) & 255) / 620, (light & 255) / 620] };
-  const plateY = (man ? 2.12 : FACES[type].up + (type === 'ysmera' ? 1.4 : type === 'khezzik' ? 1.9 : 0.9)) * scale;
+  const plateY = (anew ? anew.plate : man ? 2.12 : FACES[type].up + (type === 'ysmera' ? 1.4 : type === 'khezzik' ? 1.9 : 0.9)) * scale;
   let boss = null;
   const cfg = {
     type,
-    def: { name: b.name, hp: b.hp, radius: b.radius, speed: b.speed, dmg: b.dmg, gold: b.gold, aggro: b.lord ? 31 : 21, build: man ? BARE.has(type) ? bareHanded(COURT_RIGS[type]) : COURT_RIGS[type] || BROOD_RIGS[type] : () => buildCrawler(type) },
+    def: { name: b.name, hp: b.hp, radius: b.radius, speed: b.speed, dmg: b.dmg, gold: b.gold, aggro: b.lord ? 31 : 21, build: anew ? anew.build : man ? BARE.has(type) ? bareHanded(COURT_RIGS[type]) : COURT_RIGS[type] || BROOD_RIGS[type] : () => buildCrawler(type) },
     fx: { spark: [heart, light, 0xffffff], burst: [chip, light, heart], death: [chip, chip2, light, heart, 0xffffff], plateY, deathDur: b.lord ? 3.6 : 3.2, rageText: b.rage },
     scale, kit, ring: kit.ring, inside: b.den === 'hollowmere' ? inHollowmere : inLoomdeep,
     cooldown: b.lord ? GREAT_LORD_COOLDOWN : GREAT_COOLDOWN, rage: GREAT_RAGE, roles, pal,
     teleOf: (skill) => KINDS[b.skills[skill].fx].tele,
-    stand: own.stand, ends: own.ends, head: man ? COURT_FACES[type] : FACES[type],
+    stand: own.stand, ends: own.ends, head: anew ? anew.head : man ? COURT_FACES[type] : FACES[type],
     strikes: Object.fromEntries(Object.keys(b.skills).map((k) => [k, (m, api) => strikeGreat(m, k, api)])),
     tones: Object.fromEntries(Object.entries(b.skills).map(([k, s]) => { const [hz, , wave] = KINDS[s.fx].sound; return [k, [hz * 0.6, s.wind * 0.9, wave]]; })),
     live(m, info) {
@@ -157,6 +182,7 @@ function make(type) {
       own.extra?.(p, info);
     },
   };
+  if (anew) cfg.body = manBody(anew, b);
   if (!man) {
     cfg.body = {
       // Its feet keep to the floor: a stride is as long as the ground it covers.

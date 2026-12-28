@@ -4,8 +4,9 @@ import { clamp, lerp, ramp, smooth } from './beastMoves.js';
 import { layAlong } from './boneFall.js';
 import { stirDrape } from './drape.js';
 import { clock } from './elfRig.js';
-import { placeOf, reachTo } from './fighterMoves.js';
+import { placeOf } from './fighterMoves.js';
 import { BELL, BELL_AT, CLAW, EYE, graveHuskForm, HUSK_BONES, HUSK_U, JAW, LID, LID_AT } from './graveHuskForm.js';
+import { handTo, layHand, wayOf } from './handTo.js';
 import { buildMan, stance, swing } from './man.js';
 import { monsterDice, monsterEvents } from './monsterDice.js';
 
@@ -110,8 +111,6 @@ const _w = new Vector3();
 const _m = new Matrix4();
 const _n = new Matrix4();
 const _q = new Quaternion();
-const _r = new Quaternion();
-const [_x, _y, _z] = [new Vector3(), new Vector3(), new Vector3()];
 const DOWN = new Vector3(0, -1, 0);
 const at = (o, x, y, z) => o.set(x * U, y * U, z * U);
 const lights = (mat, k) => mat.color.setRGB(k, k, k);
@@ -120,29 +119,10 @@ const lights = (mat, k) => mat.color.setRGB(k, k, k);
 
 /** From the wrist to where its fingers touch. */
 const TIP = CLAW * 0.82 * U;
-/** Puts the ends of its fingers at a place in the model, `w` of the way. */
-function puts(m, k, place, w, out = 0.5) {
-  if (!(w > 0.002)) return;
-  place.applyMatrix4(placeOf(m.model.parts.body, m.model.root, _m).invert());
-  reachTo(m.model, place, w, out, TIP, k);
-}
-/** Puts a hand at a place in the model, `len` of its length along it, and turns it: `dir` is the way its fingers go, and `palm` what the palm of it faces. */
-function sets(m, k, place, dir, palm, w, len = TIP, out = 0.5) {
-  if (!(w > 0.002)) return;
-  const { root, parts: p } = m.model;
-  dir.normalize();
-  _y.copy(dir).negate();
-  _x.copy(palm).addScaledVector(dir, -palm.dot(dir)).normalize().multiplyScalar(k === 'R' ? -1 : 1);
-  _z.crossVectors(_x, _y);
-  _q.setFromRotationMatrix(_m.makeBasis(_x, _y, _z));
-  _x.copy(place).addScaledVector(dir, -len).applyMatrix4(placeOf(p.body, root, _m).invert());
-  reachTo(m.model, _x, w, out, 0, k);
-  _r.setFromRotationMatrix(_m.extractRotation(placeOf(p[`elbow${k}`], root, _n))).invert();
-  p[`hand${k}`].quaternion.slerp(_r.multiply(_q), w);
-}
-/** A place, or a way, on one of its parts, as it is in the model. */
+const puts = (m, k, place, w, out) => handTo(m, k, place, w, out, TIP);
+const sets = (m, k, place, dir, palm, w, len = TIP, out = 0.5) => layHand(m, k, place, dir, palm, w, len, out);
+/** A place on one of its parts, in units, as it is in the model. */
 const placed = (m, o, v, x, y, z) => at(v, x, y, z).applyMatrix4(placeOf(o, m.model.root, _n));
-const wayOf = (m, o, v, x, y, z) => v.set(x, y, z).transformDirection(placeOf(o, m.model.root, _n));
 /** How the hand is turned on its wrist: `palm` 0 inward, 1 down or back, -1 up; `bend` toward the palm. */
 const turns = (p, k, palm, bend) => (k === 'R' ? p.handR.rotation.set(0, -PI / 2 * palm, -bend, 'YXZ') : p.handL.rotation.set(0, PI / 2 * palm, bend, 'YXZ'));
 /** At a run its hands take their share of the way: how long one is down, of the whole stride, how far before it that begins, and how high it comes back. */
