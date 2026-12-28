@@ -7,6 +7,7 @@ import { rigPose } from './bossSpecials.js';
 import { BROOD_RIGS } from './broodModel.js';
 import { COURT_FACES, COURT_RIGS } from './courtModel.js';
 import { buildCountess, countessTrack, DONE as ISAURA_DONE, undone } from './countess.js';
+import { buildDoctorThorne, DONE as THORNE_DONE, sleeps, thorneTrack } from './doctorThorne.js';
 import { FACES, buildCrawler, crawl, crawlerDead } from './crawlerAI.js';
 import { buildGrimmaul, GRIM_DONE, grimTrack, settles } from './grimmaul.js';
 import { DONE as VANE_DONE, buildGravewright, graveTrack, taken } from './gravewright.js';
@@ -40,11 +41,7 @@ const OWN = {
   sercorvin: { pal: [C.soul, C.soulHi, C.plate, C.stoneDeep] },
   countess: { pal: [C.blood, C.bloodHi, C.clothHi, C.bloodDeep] },
   vorgrath: { pal: [C.water, C.waterHi, C.stone, C.stoneDeep] },
-  doctorthorne: {
-    pal: [C.gas, C.gasHi, 0x3a4a18, C.cloth], stand: { lean: 0.12, rx: -0.6, rz: 0.2, re: -1.0, rb: -1.6, lx: -0.8, lz: 0.1, le: -1.2, hx: 0.1 },
-    extra(p, { t, gait, c }) { p.censer?.rotation.set(Math.sin(t * 1.9) * 0.2 + Math.sin(c) * 0.2 * gait, 0, Math.sin(t * 1.3) * 0.16); },
-    live(m, { g, bodyPoint }, k) { for (const { R } of monsterEvents(m, 'fume', 2.4)) { const at = bodyPoint(m, 0.3 * k, 0.55 * k, -0.4 * k); g.vfx.puff(at.x, at.y, at.z, (R() - 0.5) * 0.4, 0.6, (R() - 0.5) * 0.4, 0x6a9a20, 0.5, 1.6, { alpha: 0.35 }); } },
-  },
+  doctorthorne: { pal: [C.gas, C.gasHi, 0x3a4a18, C.cloth] },
   patchwork: {
     pal: [C.spark, C.white, C.stoneDeep, C.fleshDeep], stand: { lean: 0.12, rx: 0.1, rz: 0.34, re: -0.6, rb: 0.4, lx: 0.1, lz: 0.4, le: -0.6, hx: 0.12 },
     live(m, { g, bodyPoint, enraged }, k) { for (const { R } of monsterEvents(m, 'arc', enraged ? 5 : 2)) { const a = bodyPoint(m, -0.25 * k, 1.58 * k, -0.18 * k); const b = bodyPoint(m, -0.25 * k, 1.58 * k, 0.18 * k); g.vfx.bolt(a, b, { color: C.spark, width: 0.1, jag: 0.4, life: 0.14, seg: 6 }); } },
@@ -112,6 +109,7 @@ const REMADE = {
   sercorvin: { build: buildSerCorvin, head: { fwd: 0.4, up: 1.3 }, plate: 2.5, track: corvinTrack, throws: 'skullfire', dies: vigil, gone: CORVIN_DONE.gone },
   countess: { build: buildCountess, head: { fwd: 0.2, up: 1.66 }, plate: 2.56, track: countessTrack, dies: undone, gone: ISAURA_DONE.gone },
   vorgrath: { build: buildVorgrath, head: { fwd: 0.6, up: 1.5 }, plate: 2.5, track: vorgTrack, leaps: 'stonefall', dies: comesApart, gone: VORG_DONE.gone },
+  doctorthorne: { build: buildDoctorThorne, head: { fwd: 0.36, up: 1.6 }, plate: 2.6, track: thorneTrack, throws: 'blackflask', dies: sleeps, gone: THORNE_DONE.gone },
 };
 /**
  * Where a leap has carried its body, from where the monster itself is: { x, z in metres of the model; k: how far over it is, 0 to 1 }. It is off the

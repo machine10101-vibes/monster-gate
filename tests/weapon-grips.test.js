@@ -168,6 +168,12 @@ test('the Countess has her sickle up, out at her side, whatever she does with he
   minding('countess', check, 200);
 });
 
+test('Doctor Thorne has his saw up, out at his side, and its teeth away from him, whatever he reads', () => {
+  const check = ([w], at) => assert.ok(w.y > (/chase/.test(at) ? 0.35 : 0.6), `${at}: up ${w.y.toFixed(2)}`);
+  eachHold('doctorthorne', check);
+  minding('doctorthorne', check);
+});
+
 for (const [type, whose, n, work] of [['gravewright', 'the gravedigger has his spade', 2, 'digs with it'], ['hask', 'the headsman has his axe', 0, 'hones it']]) test(`${whose} over his shoulder but when he ${work}, and across him in both hands for a hunter`, () => {
   const back = ([w], at) => assert.ok(w.y > 0.5 && w.z < -0.3, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
   back(weapons(MONSTER_BUILDERS[type]()), 'as built');

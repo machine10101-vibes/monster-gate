@@ -34,7 +34,7 @@ export const FACES = {
   "dawnmarshal": "39f8e9a9",
   "demonhellcaster": "b0dfe46b",
   "demonthroneguard": "c98bbb00",
-  "doctorthorne": "faa4180c",
+  "doctorthorne": "fd06138a",
   "drownedpirate": "a756356e",
   "embalmer": "1f78489b",
   "embercaster": "e20b107e",
