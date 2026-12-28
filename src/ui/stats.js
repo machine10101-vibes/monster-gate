@@ -1,15 +1,13 @@
 import { CLASSES } from '../data/skills.js';
 import { LEVEL_SKILLS, MAX_LEVEL, SKILL_ORDER, xpForLevel } from '../data/gathering.js';
-import { iconCanvas } from './icons.js';
+import { placeIcon } from './icons.js';
 import { TRAINABLE } from '../data/combatStats.js';
 
 const fmt = (n) => Math.floor(n).toLocaleString('en-US');
 
 function iconEl(name, px = 16) {
   const cv = document.createElement('canvas');
-  cv.width = 16;
-  cv.height = 16;
-  cv.getContext('2d').drawImage(iconCanvas(name), 0, 0);
+  placeIcon(cv, name);
   cv.className = 'st-ico';
   cv.style.width = px * 2 + 'px';
   cv.style.height = px * 2 + 'px';

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CLASS_LIST, CLASSES, SKILLS } from '../src/data/skills.js';
 import { buildProjectileMesh } from '../src/systems/skillfx.js';
+import { TALENT_ART } from '../src/ui/uiArt.js';
 import { castSkill, skillMods, skillOnHit } from '../src/systems/skillcast.js';
 
 const src = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
@@ -43,10 +44,7 @@ test('paladin actives have casts, holy projectiles, and body animations', () => 
   const shield = buildProjectileMesh({ skill: 'avengershield', kind: 'holyshield' });
   assert.ok(bolt.children.length >= 2);
   assert.ok(shield.children.length >= 4);
-  const tree = src('../src/ui/skilltree.js');
-  assert.match(tree, /cross:/);
-  assert.match(tree, /hammer:/);
-  assert.match(tree, /smitearm: 'hammer'/);
+  for (const { id } of [...CLASSES.paladin.attributes, ...CLASSES.paladin.weapons]) assert.equal(typeof TALENT_ART[id], 'function', `${id} has its own icon`);
   const css = src('../src/style.css');
   assert.match(css, /\.cs-classes \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(css, /\.sk-pick \{\s*display: grid;\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);

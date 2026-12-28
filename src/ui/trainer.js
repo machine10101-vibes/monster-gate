@@ -133,7 +133,7 @@ export function mountTrainer(body, game, opts = {}) {
       const icon = document.createElement('canvas');
       icon.className = 'trn-icon';
       try {
-        paintSkillIcon(icon, s.shape, cls.color, s);
+        paintSkillIcon(icon, cls.color, s);
       } catch {
         /* the icon is a nicety */
       }

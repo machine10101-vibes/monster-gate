@@ -13,9 +13,9 @@ test('every class has a crest of its own, and an unsworn hunter still gets a mar
   const seen = new Set();
   for (const def of CLASS_LIST) {
     const svg = classCrestSvg(def.id);
-    assert.match(svg, /^<svg viewBox="0 0 16 16"[^>]*aria-hidden="true"/, def.id);
-    assert.ok((svg.match(/M\d+ \d+h\d+/g) || []).length > 12, `${def.id} is drawn`);
-    for (const [, x, y, n] of svg.matchAll(/M(\d+) (\d+)h(\d+)/g)) assert.ok(+x + +n <= 16 && +y < 16, `${def.id} stays in its frame`);
+    assert.match(svg, /^<svg viewBox="0 0 32 32"[^>]*aria-hidden="true"/, def.id);
+    assert.ok((svg.match(/<path/g) || []).length >= 4, `${def.id} is drawn`);
+    if (!svg.includes('<g ')) for (const [, d] of svg.matchAll(/ d="([^"]+)"/g)) for (const n of d.match(/-?[\d.]+/g)) assert.ok(+n >= 0 && +n <= 32, `${def.id} stays in its frame`);
     seen.add(svg);
   }
   assert.equal(seen.size, CLASS_LIST.length);

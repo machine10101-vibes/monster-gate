@@ -1,16 +1,1 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" shape-rendering="crispEdges">
-<rect x="4" y="0" width="4" height="4" fill="#070d16"/>
-<rect x="8" y="0" width="4" height="4" fill="#f3e2b0"/>
-<rect x="0" y="4" width="4" height="4" fill="#070d16"/>
-<rect x="12" y="4" width="4" height="4" fill="#f3e2b0"/>
-<rect x="0" y="8" width="4" height="4" fill="#070d16"/>
-<rect x="16" y="8" width="4" height="4" fill="#e7c56a"/>
-<rect x="0" y="12" width="4" height="4" fill="#070d16"/>
-<rect x="20" y="12" width="4" height="4" fill="#e7c56a"/>
-<rect x="4" y="16" width="4" height="4" fill="#070d16"/>
-<rect x="20" y="16" width="4" height="4" fill="#e7c56a"/>
-<rect x="8" y="20" width="4" height="4" fill="#070d16"/>
-<rect x="12" y="20" width="4" height="4" fill="#070d16"/>
-<rect x="16" y="20" width="4" height="4" fill="#070d16"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32"><g transform="translate(2.4 2.4) rotate(-45)"><path d="M-15 21Q-11 8.5 0 8Q11 8.5 15 21L12.5 20.5Q8.5 12 0 11.5Q-8.5 12 -12.5 20.5Z" fill="#070d16" stroke="#070d16" stroke-width="2.4" stroke-linejoin="round"/><path d="M-14 20.5L0 28L14 20.5L14 19.5L0 26.5L-14 19.5Z" fill="#070d16" stroke="#070d16" stroke-width="2.4" stroke-linejoin="round"/><path d="M-1.1 4H1.1V32H-1.1Z" fill="#070d16" stroke="#070d16" stroke-width="2.4" stroke-linejoin="round"/><path d="M0 0L4 7.5L0 5.5L-4 7.5Z" fill="#070d16" stroke="#070d16" stroke-width="2.4" stroke-linejoin="round"/><path d="M0 29L3.5 31V37L0 34L-3.5 37V31Z" fill="#070d16" stroke="#070d16" stroke-width="2.4" stroke-linejoin="round"/><path d="M-15 21Q-11 8.5 0 8Q11 8.5 15 21L12.5 20.5Q8.5 12 0 11.5Q-8.5 12 -12.5 20.5Z" fill="#a8713c"/><path d="M-14 20.5L0 28L14 20.5L14 19.5L0 26.5L-14 19.5Z" fill="#f4ead0"/><path d="M-1.1 4H1.1V32H-1.1Z" fill="#ffd873"/><path d="M0 0L4 7.5L0 5.5L-4 7.5Z" fill="#c4cedb"/><path d="M0 29L3.5 31V37L0 34L-3.5 37V31Z" fill="#2a6fc0"/><path d="M0 0V5.5L-4 7.5Z" fill="#ffffff"/></g></svg>
