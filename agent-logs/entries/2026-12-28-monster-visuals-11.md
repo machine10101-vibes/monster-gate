@@ -70,6 +70,18 @@ after pictures sent to the owner. They go live once all ten are done.
 - Damage, timing and reach are as they were. One line more of codex text. New face for the Group Finder.
 - Tests: new `hiveguard-model` (6); it is in `monster-steps`, `monster-same-view`, `weapon-grips` (the spear on its butt whatever it is about, and level for a hunter), and the budgets, joints and no-dice list of `den-monsters`.
 
+## 107. The Moth-Caller (`src/entities/mothCallerForm.js`, `mothCaller.js`)
+
+- Body: 48,000 triangles in 38 meshes (budget 55,000), in place of its part of `broodModel.js` (42,400 in 23). It was a grey hooded sister with two stars for eyes; it is a silk moth now, in what the temple's priests left hanging: a robe the blue of the moon with holes eaten in it, a sash, and down the front the moon from new to full. A white ruff with a grey ring, two plumes, great dark eyes with the lantern in them, a tongue rolled up, four wings folded down its back with an eye on each, and four hands. With the lower two it prays, because that is what the priests did with theirs.
+- Its lantern is paper, with the temple's moon on it, and hangs from a mulberry branch that still has two leaves and a cocoon. It swings from the end of that, and nine small white moths go round it, each its own way.
+- Movement: at its post the staff stands on its foot; for a hunter it holds the light out to the side of its face, and when it runs its wings beat. One plume is always trying the air. The way a spear or a staff stands by itself is now its own small file (`grounded.js`), which the Hive Guard uses too.
+- Casts, two where there was one: the light goes up, all four eyes open behind it and the moths close round it, and then it swings the light at a hunter; or they come over on to its open palm, and it puts them out before it like a kiss. The wings beat once. They are gone after it, and come out of the paper again one after another, and the light with them.
+- The bolt is real moths, all nine, which is what the codex always said (`hurledStone.js`, `boltArt.js`); before, it was a ball of light.
+- Alone: it leans in to the light until it has a feeler in it, and starts back; it holds the priests' service, the light to one side and to the other and held up, and has forgotten what comes next; one of the small ones sits on its finger; and it opens all four wings and shivers.
+- Death: the lantern comes off its hook and rolls away. It goes after it on its knees and then on its face with a hand out, and does not get there; its wings come down over it; the light goes out, and then the four eyes, one after another; and the small ones settle on it and go dim.
+- Damage, timing and reach are as they were. One line more of codex text. New face for the Group Finder.
+- Tests: new `mothcaller-model` (6); it is in `monster-steps`, `monster-same-view`, `weapon-grips` (the staff upright whatever it does with the light), and the budgets, joints and no-dice list of `den-monsters`.
+
 ## Failures and retries
 
 All times UTC; the task is this one, the number the monster.
@@ -105,6 +117,12 @@ All times UTC; the task is this one, the number the monster.
 - 2026-12-28 08:30 to 08:32, 106, iteration 4, a habit: its tail came up between its legs, which on a thing that stands like a man looks like something else; and then its fist went to its own head for the bandage. Root cause: how a wasp stings; and a place measured from the chest for a thing that hangs from the hips. Retry: round the left hip, and measured from both. Outcome: its fist is on the bandage, and a test keeps its tail to that side.
 - 2026-12-28 08:33 to 08:36, 106, iteration 5, its own tests: "it reaches 5.2 m, from 4.4". The measure was the test's own fault, but the trace showed the point going 1.4 m out to one side on its way in. Root cause: every stroke turns the body before the arm, and the arm had been solved for the two ends only. Retry: solved for the way between, with the strokes' own timing. Outcome: it goes in straight, and 6 of 6.
 - 2026-12-28 08:37 to 08:38, 106, iteration 6, `monster-steps`: "attack: -0.169 m". Root cause: in the deep thrust its apron, and in the stab the end of its tail, went through the floor. Retry: it goes less low, and the tail stabs less far. Outcome: passes.
+- 2026-12-28 08:51 to 08:54, 107, iteration 1, first pictures: the robe speckled with black, the wings washed out from behind, the small moths big and white, and the lantern before its face. Root cause: folds shaded too deep and twelve small holes, pale ramps, and a branch that pointed at the hunter. Retry: six larger holes, wine and tan wings with larger eyes, smaller and dimmer moths, the branch turned out. Outcome: right, but for the branch.
+- 2026-12-28 08:54 to 08:55, 107, iteration 2: the branch turned inward, and the sleeves had gaps in the cloth. Root cause: the sign of the turn; cloth thinner than two voxels. Retry: the other way, and thicker inward. Outcome: both right.
+- 2026-12-28 08:55 to 08:56, 107, iteration 3, its end: its body went out of the picture, and only the lantern, the staff and the moths were left. Root cause: the height it lies at was divided by its scale, which the measure leaves out already. Retry: not divided. Outcome: it falls where it should.
+- 2026-12-28 08:57 to 09:00, 107, iteration 4, its own tests, three of six: two were the tests' own measures; the third showed that it did not kneel (1.65 m, from 1.73) and that the staff lay on the edge of its crook, 1.15 m high. Root cause: the hem of its robe was one of the places it could stand on; and nothing said which side the staff lies on. Retry: the hem gathers on the floor, and the crook lies flat. Outcome: 6 of 6.
+- 2026-12-28 09:00 to 09:01, 107, iteration 5, second pictures: facing a hunter, the staff stood between its face and the camera. Root cause: a hand held too far in. Retry: solved for a hand further out and back. Outcome: face, wings and light are all to be seen.
+- 2026-12-28 09:04, 107, iteration 6, the bolt: paper scraps, not moths. Root cause: one round pale patch for a wing and no body to be seen. Retry: a dark body, a pointed fore wing with a notch before the hind one, and a deeper beat. Outcome: moths.
 
 ## Checks
 
@@ -114,6 +132,7 @@ All times UTC; the task is this one, the number the monster.
 - 104, 2026-12-28 07:49 to 07:57, same base: groups 630/630, 69/69, 136/136, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, at 0.4 of his health, and in Castle Hollowmere's throne room, standing and at his Eclipse, with no console errors but the two refused outside requests.
 - 105, 2026-12-28 08:15 to 08:23, same base: groups 639/639, 69/69, 138/138, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Loomdeep, standing, coming on and at her end, with no console errors but the two refused outside requests.
 - 106, 2026-12-28 08:42 to 08:49, same base: groups 647/647, 70/70, 139/139, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Loomdeep, standing, at its thrust and at its end, with no console errors but the two refused outside requests.
+- 107, 2026-12-28 09:05 to 09:13, same base: groups 655/655, 71/71, 140/140, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Loomdeep, standing and at its end, with no console errors but the two refused outside requests. Its cast there was hidden behind a Hive Guard and was looked at in the films instead.
 
 ## Release
 

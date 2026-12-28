@@ -1,7 +1,5 @@
-import { tongue } from './cinderModel.js';
-import { clawHand, band, both, cape, carveForm, charm, cloth, ell, face, faceShapes, haft, haftPaint, hang, hash3, holds, hoop, horn, lames, lamp, lampAt, links, lit, man, path, shoulders, slab, spaulder, steel, sword, throws, toneAt, vnoise, wound, BONE, HIDE, IRON, WOOD, sleeve } from './manKit.js';
+import { clawHand, band, both, cape, carveForm, charm, cloth, ell, face, faceShapes, haft, haftPaint, hang, hash3, hoop, horn, lames, lamp, lampAt, links, lit, man, path, shoulders, slab, spaulder, steel, sword, throws, toneAt, vnoise, wound, BONE, HIDE, IRON, WOOD, sleeve } from './manKit.js';
 import { hangSkirt, leather, ragged } from './giantBody.js';
-import { web } from './giantForm.js';
 import { rigOf } from './giantRig.js';
 
 /**
@@ -21,14 +19,11 @@ const CHITIN = [0x120e18, 0x211a2a, 0x342a42, 0x4c3e60, 0x6c5a86, 0x9682b0];
 const CANVAS = [0x4a4030, 0x6a5c44, 0x8c7c5c, 0xae9c76, 0xccbc94, 0xe6dab6];
 const STRAW = [0x5c4418, 0x84642a, 0xac863c, 0xd0aa58, 0xecca7c];
 const VEINED = [0x4a4250, 0x6c6074, 0x90829a, 0xb4a6bc, 0xd4c8da, 0xf0e8f4];
-const MOTH = [0x4a4658, 0x6c6880, 0x928ea8, 0xb8b6d0, 0xdcdcf0];
-const MOON = [0x2c4a8a, 0x5a86d0, 0x9ac0f8, 0xd4e8ff, 0xffffff];
 
 const BUILD = {
   brannoch: { W: 13, D: 8, belly: 0, arm: 5.2, leg: 5.6, shoulderX: 18, legX: 6.8, neck: 4.6, K: 1.5 },
   quillmarrow: { W: 13, D: 8.8, belly: 0.7, arm: 5, leg: 5.4, shoulderX: 17.4, legX: 6.8, neck: 4.4, K: 1.5 },
   oletha: { W: 8.4, D: 5.8, belly: 0, arm: 3, leg: 3.9, shoulderX: 11.8, legX: 4.8, neck: 2.5, K: 1.6 },
-  mothcaller: { W: 8.8, D: 5.8, belly: 0, arm: 3.2, leg: 4, shoulderX: 12.4, legX: 5, neck: 2.7, K: 1.25 },
 };
 /** Where each one's mouth, or the light of its eyes, is: metres ahead and up, before its scale. */
 export const BROOD_FACES = { brannoch: { fwd: 0.2, up: 1.54 }, quillmarrow: { fwd: 0.22, up: 1.48 }, oletha: { fwd: 0.18, up: 1.54 } };
@@ -267,49 +262,4 @@ function oletha(parts, piece) {
   })));
 }
 
-/* ------------------------------------------------------------ the guards ------------------------------------------------------------ */
-
-/** A grey sister of the silk, and what the lamp made of her. */
-function mothcaller(parts, piece) {
-  man(parts, piece, BUILD.mothcaller, {
-    skin: VEINED, nail: MOTH, hands: [clawHand(3.2, -1, 0.8), undefined],
-    head: (K) => carveForm({
-      K, box: [-14, 14, -8, 30, -12, 12], blend: 1, core: MOTH[0], shell: 0.8, shapes: [...faceShapes({ w: 0.9, ears: 0, nose: 0.5 }), ell('hood', [0, 9, -2.6], [6.6, 7.4, 6.8]), ell('ruff', [0, -1.6, 0], [8, 4, 7]), ...both((k) => [path('plume', [[k * 2, 15, 1], [k * 6, 21, 3], [k * 11, 25, 8]], 0.7, 0.35, { hard: true }), ...[0.24, 0.4, 0.56, 0.72, 0.88].flatMap((t) => [path('comb', [[k * (2 + t * 9), 15 + t * 10.4, 1 + t * 6.6], [k * (4 + t * 9), 18 + t * 9, -2 + t * 7]], 0.42, 0.25, { hard: true }), path('comb', [[k * (2 + t * 9), 15 + t * 10.4, 1 + t * 6.6], [k * (3.4 + t * 10), 11.6 + t * 9, 3 + t * 8]], 0.42, 0.25, { hard: true })])])],
-      paint: (q) => {
-        const { x, y, z, d, tag } = q;
-        if (tag === 'plume' || tag === 'comb') return d > 0 ? 0 : MOTH[4];
-        if (tag === 'ruff') return d > 0.8 * hash3(Math.floor(x), Math.floor(y / 2), Math.floor(z), 741) ? 0 : toneAt(MOTH, 0.4 + hash3(Math.floor(x), Math.floor(y / 2), Math.floor(z), 742) * 0.5);
-        if (d > 0) return 0;
-        if (tag === 'hood') return z > 3 ? 0 : cloth(MOTH, q, -0.1, 6);
-        if (z > 3) { const e = Math.hypot((Math.abs(x) - 2.5) * 0.8, y - 7.6); if (e < 0.9) return lamp(MOON[4]); if (e < 1.6) return lamp(MOON[2]); if (e < 2.1) return 0x2c2838; }
-        return face(q, VEINED, { eye: [lamp(MOON[2]), lamp(MOON[4])], mouth: 0x5a5470 });
-      },
-    }),
-    extra: (part) => (part === 'foreArm' ? [sleeve(0.4, 3.2, -9.8, 5.6, { lean: 1.4 })] : part === 'torso' ? [ell('fur', [0, 21.4, 0], [13.4, 4.4, 8]), ell('fur', [0, 17.4, 2.6], [9.6, 4.6, 6.4])] : []),
-    worn: (part, k, q) => {
-      const { x, y, z, d, tag } = q;
-      if (tag === 'fur') { const r = hash3(Math.floor(x / 1.1), Math.floor((y + hash3(Math.floor(x / 1.1), 0, Math.floor(z / 1.1), 745) * 4) / 3.4), Math.floor(z / 1.1), 746); return d > 0.3 + r * 1.3 ? -1 : toneAt([0x928ea8, 0xb8b6d0, 0xdcdcf0, 0xf6f6ff], 0.2 + r * 0.6 + q.ny * 0.2); }
-      if (part === 'torso') return band(q, 1, 3, SILVER, { th: 1.2 }) || (d > 1.2 ? -1 : cloth(MOTH, q, Math.cos(Math.atan2(x, z) * 9) * 0.12, 8));
-      if (part === 'upperArm') return d > 0.6 ? -1 : cloth(MOTH, q, 0, 5);
-      if (part === 'foreArm') return tag === 'sleeve' ? (d > 0 ? -1 : y < -8.8 ? SILVER[4] : cloth(MOTH, q, 0, 6)) : 0;
-      return d > 0 ? -1 : lit(MOTH, q, -0.2);
-    },
-  });
-  // Her wings are folded down her back like a cloak, an eye on each of the four.
-  hang(parts.body, piece, 'wings', () => carveForm({
-    K: 1.15, box: [-24, 24, -44, 10, -15, -2], core: MOTH[0],
-    shapes: both((s) => [web('wing', [s * 1, 3, -6], [s * 20, -17, -11], [s * 1, -3, -6], [s * 9, -33, -9.4], 0.7, { dip: 0.1 }), web('wing', [s * 1, -3, -7], [s * 13, -30, -12], [s * 0.4, -6, -7], [s * 2, -40, -9], 0.7, { dip: 0.1 }), ell('root', [s * 2.4, 1, -6], [3, 4, 2.4])]),
-    paint: (q) => {
-      if (q.d > 0) return 0;
-      if (q.tag === 'root') return toneAt(MOTH, 0.7);
-      const w = q.shape.at(q.x, q.y, q.z);
-      const r = Math.hypot((w.s - 0.5) * 17, (w.t - 0.7) * 30);
-      return r < 1.4 ? lamp(MOON[3]) : r < 2.7 ? 0x4a3a5e : r < 3.6 ? MOTH[4] : w.edge < 1.4 ? 0x5a5068 : Math.abs(Math.sin(w.s * Math.PI * 4)) < 0.14 ? MOTH[1] : toneAt(MOTH, 0.4 + Math.sin(w.t * 15) * 0.16 + w.t * 0.24);
-    },
-  }), 0, 20, 0);
-  hangSkirt(parts, piece, 'robe', { K: 1.15, len: 42, flare: 7, open: 0.2, layers: [{ out: 0.4, thick: 1, hem: ragged(42, 11, 9, 743), folds: 9, deep: 1.1, paint: (p) => (p.hem < 1 ? SILVER[4] : Math.hypot((((p.a * 3 + 60) % 1) - 0.5) * 9, p.h - 30) < 1.8 ? lamp(MOON[2]) : toneAt(MOTH, 0.46 + p.fold * 0.26 - p.t * 0.2)) }] });
-  holds(parts, piece, 'lamp', () => carveForm({ K: 1.5, box: [-6, 6, -14, 8, -6, 6], blend: 0.5, core: MOON[2], shapes: [...links('link', [0, 7, 0], [0, 1, 0], 0, 0.7), ell('cap', [0, -0.6, 0], [3.2, 1.2, 3.2], { hard: true }), ell('light', [0, -6, 0], [3.2, 4, 3.2]), ell('cap', [0, -10.8, 0], [2.8, 1, 2.8], { hard: true }), ...Array.from({ length: 5 }, (_, i) => { const a = i * 1.2566; return path('rib', [[Math.sin(a) * 2.6, -1, Math.cos(a) * 2.6], [Math.sin(a) * 4, -6, Math.cos(a) * 4], [Math.sin(a) * 2.4, -10.6, Math.cos(a) * 2.4]], 0.45, 0.45, { hard: true }); }), tongue(0, -8, 0, 4, 1, 0, 0, 1)], paint: (q) => (q.d > 0 ? 0 : q.tag === 'light' || q.tag === 'flame' ? lampAt(MOON, 0.55 + q.ny * 0.3) : toneAt(SILVER, 0.5 + q.ny * 0.3)) }), 0, -9.4, 0.8);
-  parts.sword.visible = false;
-}
-
-export const BROOD_RIGS = Object.fromEntries(Object.entries({ brannoch, quillmarrow, oletha, mothcaller }).map(([k, fn], i) => [k, rigOf(`ld${i}`, fn)]));
+export const BROOD_RIGS = Object.fromEntries(Object.entries({ brannoch, quillmarrow, oletha }).map(([k, fn], i) => [k, rigOf(`ld${i}`, fn)]));

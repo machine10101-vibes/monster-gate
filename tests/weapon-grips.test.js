@@ -251,3 +251,9 @@ test('a Hive Guard has its spear on its butt at its post, whatever it smells or 
   eachHold('hiveguard', check);
   minding('hiveguard', check, 200);
 });
+
+test('a Moth-Caller has its staff on its foot beside it, and up before it for a hunter, whatever it does with the light', () => {
+  const check = ([w], at) => assert.ok(w.y > 0.88, `${at}: up ${w.y.toFixed(2)}`);
+  eachHold('mothcaller', check);
+  minding('mothcaller', check, 200);
+});

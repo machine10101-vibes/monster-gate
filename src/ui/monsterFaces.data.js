@@ -73,7 +73,7 @@ export const FACES = {
   "midnightsting": "dbb5d012",
   "moonbound": "0bd356bb",
   "morrowgaunt": "9b2d32ea",
-  "mothcaller": "30d06ee3",
+  "mothcaller": "89a69499",
   "oletha": "437143ea",
   "omm": "d6bef2dd",
   "palefootman": "65182830",

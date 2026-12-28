@@ -99,6 +99,8 @@ const WALKERS = [
   ['silkling', 1.6, 5, 0.1, ['wander'], 1.25],
   // (Its spear goes a hand's breadth into the floor. How it ends is in tests/hiveguard-model.test.js: it tries to fly.)
   ['hiveguard', 1.2, 3.6, 0.15, ['wander'], null],
+  // (It goes after its lantern: tests/mothcaller-model.test.js.)
+  ['mothcaller', 1.1, 3.1, 0.1, ['wander'], null],
   ['sunlessduke', 1.2, 3.6, 0.85, ['wander', 'duskfall', 'crimsonreap', 'impaling', 'eclipse', 'lastsunset'], null],
   ['blackrockking', 1, 3, 0.15, ['wander', 'hammerfall', 'sweep', 'rush', 'quake']],
   ['holythroneguard', 1, 3.3, 0.1, ['wander']],

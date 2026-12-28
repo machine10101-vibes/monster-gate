@@ -4,6 +4,7 @@ import { clamp, lerp, ramp, smooth, soon, spring, under } from './beastMoves.js'
 import { clock } from './elfRig.js';
 import { dropHeld, placeOf, reachTo } from './fighterMoves.js';
 import { APRON_AT, FEELER, FEELER_AT, HIVE_BONES, HIVE_U, JAW_AT, MID, SPEAR, TAIL, TAIL_AT, WING_AT, hiveGuardForm } from './hiveGuardForm.js';
+import { grounded } from './grounded.js';
 import { buildMan, stance, swing } from './man.js';
 import { monsterEvents } from './monsterDice.js';
 
@@ -97,29 +98,9 @@ const _v = new Vector3();
 const _m = new Matrix4();
 const _n = new Matrix4();
 const _q = new Quaternion();
-const _r = new Quaternion();
 const _e = new Euler();
 const at = (o, x, y, z) => o.set(x * U, y * U, z * U);
 const glows = (mat, k) => mat.color.setRGB(k, k, k);
-
-/** Stands the spear straight up on its butt under its fist, `k` of the way there, `high` off the floor. */
-function grounded(m, k, high = 0) {
-  const { hand } = m.model.parts;
-  const { weapon } = m.model.fighter;
-  placeOf(hand.parent, m.model.root, _m);
-  const e = _m.elements;
-  const [a, b, c, d] = [e[1], e[5], e[9], e[13]];
-  _q.setFromRotationMatrix(_m.extractRotation(_m)).invert().multiply(_r.setFromEuler(_e.set(0, 0.4, 0)));
-  hand.quaternion.slerp(_q, k);
-  // It slides through its fist until its butt is on the floor.
-  hand.position.copy(weapon.at);
-  hand.updateMatrix();
-  // Its own steps set the whole of it lower yet, after this.
-  const floor = (m.model.walk?.drop || 0) / (m.baseScale || 1);
-  let low = Infinity;
-  for (const v of weapon.tips) { _v.copy(v).applyMatrix4(hand.matrix); low = min(low, a * _v.x + b * _v.y + c * _v.z + d); }
-  hand.position.addScaledVector(_v.set(a, b, c), max((floor + 0.012 + high - low) * k, floor + 0.006 - low) / _v.lengthSq());
-}
 
 /* ------------------------------------------------------------ its feelers and its jaws ------------------------------------------------------------ */
 

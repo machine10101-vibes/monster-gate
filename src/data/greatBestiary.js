@@ -26,7 +26,7 @@ const PAGES = {
     'They change the watch every four hours, by the smell of it. There is nobody down there to tell them the time. Look under the bandage at the end of one\'s tail and you will know whose sting it is holding.'],
   mothcaller: ['Dreaming', 'Ranged', `The back of each hall of ${LD}`,
     'A pale robed thing with a moth\'s face and a moth\'s wings, a paper lantern on a crooked staff, and small white moths going round the light. Callers keep to the back and will not close: they mark a line, raise the lantern, and the moths go down it all together. A step off the line and they go past.',
-    'The lanterns were the temple\'s. The Callers have kept them lit since the priests stopped, and do not seem to know what they are for.'],
+    'The lanterns were the temple\'s. The Callers have kept them lit since the priests stopped, and do not seem to know what they are for. Now and then one leans in to look, and gets a feeler in the flame, and is as surprised as it was the last time.'],
 
   gravewright: ['Courteous', 'Melee', `The Lychyard, the first hall of ${HM}`,
     'The castle\'s gravedigger, three times a hunter\'s height in a frock coat with the earth still on it, coffin nails between his lips, a spade ground sharp on both edges over his shoulder, and a coffin on his back that is not empty. He is always polite. He measures you with his hand, he doffs his hat, and the candles burning round its brim come at you down three lines. The spade comes over and down, or round like a scythe; the coffin goes the length of the yard, and there is always another; and when he has knocked three times on the ground, hands come up out of it. Stand between them, not on them. Hard pressed, he gets help from inside the coffin.',
