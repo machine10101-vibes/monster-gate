@@ -124,6 +124,11 @@ function shadeOf(mat) {
   return shade;
 }
 
+/** The meshes whose see-through copy has been asked for (Player.shades), by material and shape. */
+const SHADED = new WeakMap();
+/** How often a rogue in plain sight is looked over for something new to wear, in seconds. */
+const SHADE_LOOK = 1;
+
 export class Player {
   constructor(game) {
     this.game = game;
@@ -774,6 +779,31 @@ export class Player {
     });
   }
 
+  /** What this figure wears, in the copies it would wear hidden: only what has not been given out before. */
+  shades() {
+    const list = [];
+    this.obj.traverse((o) => {
+      if (!o.isMesh || !o.material || Array.isArray(o.material) || o.userData.unveiled) return;
+      if (!SHADED.has(o.material)) SHADED.set(o.material, new WeakSet());
+      const given = SHADED.get(o.material);
+      if (given.has(o.geometry)) return;
+      given.add(o.geometry);
+      list.push(Object.create(o, { material: { value: shadeOf(o.material) }, children: { value: [] } }));
+    });
+    return list;
+  }
+
+  /** A rogue's shade is made ready while they are in plain sight, so that slipping away costs no pause on any screen. */
+  readyShades(dt) {
+    const cls = this.game.player === this ? this.game.progress?.classId : this.lookOpts?.cls;
+    if (this._veiled || cls !== 'rogue') return;
+    this._shadeT = (this._shadeT || 0) - dt;
+    if (this._shadeT > 0) return;
+    this._shadeT = SHADE_LOOK;
+    const list = this.shades();
+    if (list.length) this.game.readyLook?.(list);
+  }
+
   spend(n) {
     const used = Math.min(this.stamina, n);
     this.stamina = Math.max(0, this.stamina - n);
@@ -1353,6 +1383,7 @@ export class Player {
     // Whoever watches a match in the Colosseum is not on the sand (src/systems/coliseum.js).
     if (this.game.mmo?.coliseum?.spectating) this.obj.visible = false;
     this.veil(isHidden(this));
+    this.readyShades(dt);
 
     this.torchLight.intensity = this.torchOn ? 2.4 + Math.sin(this.game.time * 14) * 0.25 : 0;
   }

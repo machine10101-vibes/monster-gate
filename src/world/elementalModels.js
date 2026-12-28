@@ -842,7 +842,7 @@ function* making(name) {
  * Gets a kind ready a little at a time: call it each frame, and it works for about `ms` and says whether it is done.
  * Making one all at once would hold a frame for half a second, on every screen that sees the first of its kind.
  */
-export function prepareElemental(name, ms = 4) {
+export function sliceElemental(name, ms = 4) {
   if (kinds[name]) return true;
   const job = (jobs[name] ||= making(name));
   const until = performance.now() + ms;
@@ -852,8 +852,60 @@ export function prepareElemental(name, ms = 4) {
 }
 
 function kindOf(name) {
-  while (!kinds[name]) prepareElemental(name, 1e9);
+  while (!kinds[name]) sliceElemental(name, 1e9);
   return kinds[name];
+}
+
+export const hasElemental = (name) => !!kinds[name];
+
+/** A kind carved whole, as plain arrays that can cross from a worker (src/world/elementalWorker.js). */
+export function carveElemental(name) {
+  const { geos, tris } = kindOf(name);
+  const list = [];
+  for (const [part, geo] of Object.entries(geos)) {
+    for (const look of ['solid', 'glow']) {
+      const g = geo?.[look];
+      if (!g) continue;
+      g.computeBoundingSphere();
+      const { center, radius } = g.boundingSphere;
+      list.push({
+        part, look, index: g.index.array, sphere: [center.x, center.y, center.z, radius],
+        attributes: Object.entries(g.attributes).map(([id, a]) => ({ id, array: a.array, size: a.itemSize, normalized: a.normalized })),
+      });
+    }
+  }
+  return { tris, list };
+}
+
+/** What carveElemental gave, put together again. */
+export function takeElemental(name, { tris, list }) {
+  if (kinds[name]) return;
+  const { spec } = DEFS[name];
+  const geos = Object.fromEntries(spec.map((part) => [part.id, null]));
+  for (const { part, look, index, sphere, attributes } of list) {
+    const g = new THREE.BufferGeometry();
+    for (const a of attributes) g.setAttribute(a.id, new THREE.BufferAttribute(a.array, a.size, a.normalized));
+    g.setIndex(new THREE.BufferAttribute(index, 1));
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...sphere), sphere[3]);
+    (geos[part] ||= {})[look] = g;
+  }
+  delete jobs[name];
+  kinds[name] = { spec, geos, size: SIZE, tris };
+}
+
+let chip = null;
+/**
+ * The joints of a kind with one chip of rock and one of light on each, for the rehearsal (src/engine/rehearsal.js): it
+ * moves and is drawn just as the carved one, and is there at once.
+ */
+function roughKind(name) {
+  if (!chip) {
+    chip = new THREE.BufferGeometry();
+    for (const [at, list] of Object.entries({ position: [0, 0, 0, 0.1, 0, 0, 0, 0.1, 0], normal: [0, 0, 1, 0, 0, 1, 0, 0, 1], color: [1, 1, 1, 1, 1, 1, 1, 1, 1] })) chip.setAttribute(at, new THREE.Float32BufferAttribute(list, 3));
+    chip.setIndex([0, 1, 2]);
+  }
+  const { spec } = DEFS[name];
+  return { spec, geos: Object.fromEntries(spec.map((part) => [part.id, { solid: chip, glow: chip }])), size: SIZE, tris: 0 };
 }
 
 let cardGeo = null;
@@ -882,10 +934,11 @@ const funnelGeo = (r1, r0, h) => (funnelGeos[`${r1}:${r0}`] ||= new THREE.Cylind
 
 /**
  * Builds an elemental: { root, parts, kind, tris, rest, uniforms, dispose }. root stands on y = 0 facing +z. Its
- * geometry is shared by every elemental of the kind; its materials are its own (dispose them when it goes).
+ * geometry is shared by every elemental of the kind; its materials are its own (dispose them when it goes). `opts.rough`
+ * gives one of the same materials without the carving.
  */
 export function buildElementalModel(kind, opts = {}) {
-  const k = kindOf(kind);
+  const k = opts.rough ? roughKind(kind) : kindOf(kind);
   const uniforms = { uTime: { value: 0 }, uShow: { value: 1 }, uHeat: { value: 0 }, uRoot: { value: new THREE.Vector3() }, uEdge: { value: new THREE.Color(LOOKS[kind].edge) } };
   const mats = [solidMaterial(kind, uniforms), glowMaterial(kind, uniforms)];
   const { root, groups: parts } = instantiate(k, mats[0], mats[1]);

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { CLASSES } from '../data/skills.js';
 import { ELEMENTALS, elementalAttack, elementalOf } from '../data/elementals.js';
-import { FORM_S, LEAVE_S, buildElementalModel, buildElementalProp, elementalPoint, poseElemental, prepareElemental } from '../world/elementalModels.js';
+import { FORM_S, LEAVE_S, buildElementalModel, buildElementalProp, elementalPoint, poseElemental } from '../world/elementalModels.js';
+import { prepareElemental } from '../world/elementalShop.js';
 import { AMBIENT, ARRIVE, COLD, D, HOT, LEAVE, SHARDS, STONE, VOLT, callingCircle, eruption, fireBurst, groundMark, hurl, iceBurst, later, skyBolt, snowWall, spotKey, voltBurst } from '../world/elementalFx.js';
 import { sceneClock } from '../world/worldClock.js';
 import { actorDice, actorEvents, clockEvents } from '../engine/sparkDice.js';
@@ -37,7 +38,7 @@ const point = (e, part, x, y, z) => {
 function raise(game, kind, x, z, yaw, life) {
   const st = skillWorld(game);
   dropElemental(game);
-  const model = buildElementalModel(kind);
+  const model = buildElementalModel(kind, { rough: !!game.rehearsing });
   game.scene.add(model.root);
   st.elemental = {
     kind, model, x, z, y: game.world.heightAt(x, z), yaw, vx: 0, vz: 0, spd: 0, stride: 0,
@@ -705,7 +706,7 @@ function tickThings(game, st, dt) {
 /* On its mage's own screen                                             */
 /* ------------------------------------------------------------------ */
 
-/** A mage who knows the calling has the one that would answer carved ahead of time, a sliver of each frame, so the first one costs no pause. */
+/** A mage who knows the calling has the one that would answer carved ahead of time, so the first one costs no pause. */
 function makeReady(game, st) {
   const pr = game.progress;
   if (game.player.remote || pr?.classId !== 'mage' || !pr.hasSkill?.('summonelemental')) return;
@@ -839,8 +840,8 @@ export function keepElemental(game, told, dt) {
   }
   const [kind, x, y, z, yaw, spd, stride, act, t, count, ax, ay, az, age, left, heat] = told;
   if (e && e.kind !== kind) e = null;
-  // The first of its kind on this screen is carved while the calling circle still turns, more at a time where frames are long.
-  if (!e && !prepareElemental(kind, Math.max(6, dt * 400))) return;
+  // The first of its kind on this screen is carved while the calling circle still turns.
+  if (!e && !game.rehearsing && !prepareElemental(kind, Math.max(6, dt * 400))) return;
   const fresh = !e;
   if (fresh) {
     e = raise(game, kind, x, z, yaw, left);
