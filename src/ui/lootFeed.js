@@ -2,7 +2,7 @@
  * "Loot received" entries: a 3D picture, item name and explicit quantity, stacked on the left
  * above the chat window. Entries have no panel, box or background and fade after a few seconds.
  */
-import { renderThumbNow } from './catalog.js';
+import { renderThumbNow, sharp } from './catalog.js';
 import { MATERIALS, gearById } from '../data/catalog.js';
 import { GOODS } from '../data/gathering.js';
 
@@ -81,7 +81,7 @@ export function noteLoot(kind, id, amount = 1) {
   pic.className = 'loot-pic';
   try {
     const spec = lootSpec(kind, id);
-    const canvas = spec ? renderThumbNow(spec, 112) : null;
+    const canvas = spec ? renderThumbNow(spec, sharp(112)) : null;
     if (canvas) {
       canvas.className = 'loot-canvas';
       pic.appendChild(canvas);
