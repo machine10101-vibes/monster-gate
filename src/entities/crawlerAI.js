@@ -9,8 +9,7 @@ import { howOf, strokeAt, turning } from './strokes.js';
  * that rears, crouches, twists and springs; feet that stay where they are put while it does; and whatever else each
  * has to fight with. Their attacks play these parts (src/entities/areaBossAI.js, src/data/greatBosses.js):
  *
- *   slam    reared up on the back legs, then all of it down      sting   the tail drawn up, then over its head
- *   sweep   wound round to one side, then across                 clamp   the arms spread wide, then shut
+ *   slam    reared up on the back legs, then all of it down      sweep   wound round to one side, then across
  *   rush    low, then flat out                                   spin    round and round where it stands
  *   spit    the head thrown back, then forward and open          fan     drawn in on itself, then flung out
  *   breath  as `spit`, but held                                  scream  wings and jaws wide
@@ -37,8 +36,6 @@ const POSES = {
   breath: [K({ y: 1, z: -6, p: -0.3, hp: -0.45, j: 0.5, tb: 0.1, au: 0.35, as: 0.5, ac: 0.6, f: 0.3, fy: 10, fz: 0, wo: 0.9, wb: 0.4 }), K({ y: -3, z: 4, p: 0.08, hp: 0.12, j: 1, tb: -0.04, au: -0.15, as: 0.6, ac: 1, wo: 1, wb: 1 })],
   stomp: [K({ y: 8, z: -1, p: -0.2, hp: 0.1, j: 0.4, tb: 0.2, au: 0.7, as: 0.6, ac: 0.6, f: 1, fy: 26, fz: 4, wo: 1, wb: 0.8 }), K({ y: -7, z: 1, p: 0.06, hp: -0.1, j: 0.8, tb: -0.16, au: -0.6, as: 0.5, he: 0.3, wo: 0.7, wb: 1 })],
   spin: [K({ y: -4, p: 0.04, w: 0.9, r: 0.08, hp: 0.1, tb: -0.1, tc: -0.06, tw: -0.3, au: -0.1, as: 0.4, wo: 0.7, wb: 0.6 }), K({ y: -2, p: 0.04, w: 0, j: 0.8, tb: -0.26, tc: -0.24, tw: 0.24, au: -0.15, as: 1.0, fe: 0.7, he: 0.4, ac: 1, wo: 1, wb: 1.2 })],
-  sting: [K({ y: -3, z: -4, p: 0.16, hp: -0.2, j: 0.5, tb: -0.22, tc: 0.04, as: 0.55, ac: 1 }), K({ y: -2, z: 6, p: 0.3, hp: -0.1, j: 1, tb: 1.4, tc: -0.55, as: 0.8, ac: 1 })],
-  clamp: [K({ y: 1, z: -4, p: -0.12, j: 0.7, tb: 0.14, au: 0.2, as: 0.85, fe: 0.4, he: 0.1, ac: 1 }), K({ y: -3, z: 9, p: 0.1, j: 0.2, au: -0.12, as: -0.4, fe: 0.5, he: 0.1, ac: -0.15 })],
   fan: [K({ y: -2, z: -3, p: 0.12, hp: 0.26, tb: 0.1, tc: 0.12, au: 0.35, as: -0.45, fe: -0.3, he: -0.3, wo: 0.2, wb: 1 }), K({ y: 3, z: 3, p: -0.16, hp: -0.16, j: 1, tb: -0.1, tc: -0.1, au: 0.1, as: 0.95, fe: 0.8, he: 0.5, ac: 1, wo: 1, wb: 1.3 })],
   scream: [K({ y: -4, z: -3, p: 0.16, hp: 0.3, tb: 0.1, as: -0.2, fe: -0.3, wo: 0.1, wb: 0.1 }), K({ y: 4, z: 1, p: -0.3, hp: -0.36, j: 1, tb: -0.2, tc: 0.06, au: 0.4, as: 0.9, fe: 0.5, ac: 1, f: 0.6, fy: 24, fz: 6, wo: 1, wb: 1.6 })],
   raise: [K({ y: -5, z: 2, p: 0.24, hp: 0.2, tb: 0.1, au: -0.5, wo: 0.6 }), K({ y: 6, z: -2, p: -0.52, hp: -0.1, j: 0.9, tb: 0.05, au: 0.8, as: 0.5, ac: 1, f: 1, fy: 44, fz: 8, wo: 1, wb: 1 })],
@@ -47,7 +44,7 @@ const POSES = {
 const lerp = (a, b, k) => a + (b - a) * k;
 
 /** How each part is swung (src/entities/strokes.js), and what of the body leads, follows and comes round last in it. */
-const KIND = { slam: 'slam', sweep: 'sweep', rush: 'rush', spit: 'cast', breath: 'cast', stomp: 'stomp', spin: 'whirl', sting: 'lash', clamp: 'rake', fan: 'cast', scream: 'cast', raise: 'raise' };
+const KIND = { slam: 'slam', sweep: 'sweep', rush: 'rush', spit: 'cast', breath: 'cast', stomp: 'stomp', spin: 'whirl', fan: 'cast', scream: 'cast', raise: 'raise' };
 const PART = { hp: 'head', j: 'head', tb: 'arm', tc: 'blade', tw: 'arm', au: 'arm', as: 'arm', f: 'arm', fy: 'arm', fz: 'arm', fe: 'fore', he: 'fore', ac: 'blade' };
 function swung(coil, end, name, s, wind, strike) {
   const share = strokeAt(s, wind, howOf(KIND[name], strike));

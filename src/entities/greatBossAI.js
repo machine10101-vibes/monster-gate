@@ -14,6 +14,7 @@ import { buildPatchwork, DONE as PATCH_DONE, letGo, patchTrack } from './patchwo
 import { DONE as VANE_DONE, buildGravewright, graveTrack, taken } from './gravewright.js';
 import { KINDS, gatherGreat, strikeGreat } from './greatFx.js';
 import { beheaded, buildHask, DONE as HASK_DONE, haskTrack } from './hask.js';
+import { buildKhezzik, dead as khezzikDead, DONE as KHEZ_DONE, pose as khezzikPose } from './khezzik.js';
 import { poseMan } from './man.js';
 import { monsterEvents } from './monsterDice.js';
 import { buildSerCorvin, corvinTrack, DONE as CORVIN_DONE, vigil } from './serCorvin.js';
@@ -94,6 +95,10 @@ const REMADE = {
   evaine: { build: buildEvaine, head: { fwd: 0.2, up: 2 }, plate: 2.86, track: evaineTrack, dies: rises, gone: EVAINE_DONE.gone },
   sunlessduke: { build: buildValdric, head: { fwd: 0.22, up: 1.82 }, plate: 2.8, track: valdricTrack, throws: 'bloodmoon', dies: dawn, gone: VALDRIC_DONE.gone },
 };
+/** Those who go on more legs than two and have a body and a way of moving of their own: { build, head, plate, gone } as above; pose and dead, all of it. */
+const BEASTS = {
+  khezzik: { build: buildKhezzik, head: { fwd: 0.9, up: 0.62 }, plate: 2.5, pose: khezzikPose, dead: khezzikDead, gone: KHEZ_DONE.gone },
+};
 /**
  * Where a leap has carried its body, from where the monster itself is: { x, z in metres of the model; k: how far over it is, 0 to 1 }. It is off the
  * floor from the middle of the windup and down as that ends; the strike then takes the monster the same way, and the body waits there for it.
@@ -139,9 +144,10 @@ function make(type) {
   const man = b.form === 'man';
   const kit = GREAT_KITS[type];
   const { scale } = b;
-  const anew = REMADE[type];
+  const beast = BEASTS[type];
+  const anew = REMADE[type] || beast;
   const pal = { tele: light, glow: [light, heart, light, 0xffffff], debris: [chip, chip2, chip, light], dust: chip, arc: { color: light, hot: heart }, scorch: 0, beam: light, flare: [((light >> 16) & 255) / 620, ((light >> 8) & 255) / 620, (light & 255) / 620] };
-  const plateY = (anew ? anew.plate : man ? 2.12 : FACES[type].up + (type === 'ysmera' ? 1.4 : type === 'khezzik' ? 1.9 : 0.9)) * scale;
+  const plateY = (anew ? anew.plate : man ? 2.12 : FACES[type].up + (type === 'ysmera' ? 1.4 : 0.9)) * scale;
   let boss = null;
   const cfg = {
     type,
@@ -163,8 +169,9 @@ function make(type) {
       own.extra?.(p, info);
     },
   };
-  if (anew) cfg.body = manBody(anew, b, () => boss.api);
-  if (!man) {
+  if (beast) cfg.body = { gone: beast.gone, pose: beast.pose, dead: (m, dt, c, tools) => beast.dead(m, dt, c, tools, scale, pal) };
+  else if (anew) cfg.body = manBody(anew, b, () => boss.api);
+  else if (!man) {
     cfg.body = {
       // Its feet keep to the floor: a stride is as long as the ground it covers.
       cadence: (p, spd) => (p.legs.length && !p.hover ? 0.6 + ((spd / scale / p.unit) * 0.62 * TAU) / (2 * (p.stride || 7)) : 1.4 + (spd / scale) * 2.4),

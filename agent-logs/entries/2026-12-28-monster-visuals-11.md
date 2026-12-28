@@ -82,6 +82,18 @@ after pictures sent to the owner. They go live once all ten are done.
 - Damage, timing and reach are as they were. One line more of codex text. New face for the Group Finder.
 - Tests: new `mothcaller-model` (6); it is in `monster-steps`, `monster-same-view`, `weapon-grips` (the staff upright whatever it does with the light), and the budgets, joints and no-dice list of `den-monsters`.
 
+## 108. Khezzik, the Amber Sting (`src/entities/khezzikForm.js`, `khezzik.js`)
+
+- Body: 96,000 triangles in 57 meshes (budget 98,000), in place of his part of `crawlerModel.js` (74,400 in 44). He was a brown crab shape with yellow crystals on him; he is a scorpion now, so old that nothing of him is as it grew: near-black chestnut plates with an amber edge, and what has been broken he has mended with what he spits. One leg is amber from the knee, and so is the finger of one pincer. On his back is a great clear lump with a dragonfly in it, further back a smaller one with a temple lantern, and there is a third in the bulb of his sting. The clear pieces are drawn so that what is in them can be seen.
+- Movement: eight legs in two sets of four, every hip turned to face the foot it is over; the tail's joints follow one another, so a whip runs out to the end of it; the plates of his back go one after another. For a hunter he comes up off his belly, opens both pincers, and clicks them.
+- Attacks, five: the Sting Lance is drawn right back and comes down over his own head, into the floor between his claws, and stays there while the bulb pumps; the Claw Clamp rears with both open and shuts them on what is in the ring; the Tail Wheel goes once round with the tail out flat and the barb leading, his feet stepping round in their sets; the Amber Spit is five gobs that leave his mouth one after another, come down on the five rings as they land, spread and set; for the Sandburst he gets up on his toes and drops on his belly.
+- When the amber cracks (his rage) every seam of him opens and shines.
+- Alone: he turns a bead of amber in his claw and looks at it; he brings his sting over his own back and lets three drops fall where it is cracked; he cuts four strokes in the floor and one across; and he sets, and for some seconds might be a stone.
+- Death: his legs give, he folds up as he does of a night with his tail round him, and the amber comes up from the floor and closes over him, and sets. He can be seen in it. The end of the tail stays out.
+- Damage, timing and reach are as they were. A longer line of codex text. New face for the Group Finder.
+- For the shared boss brain (`greatBossAI.js`) there is now a `BEASTS` list, for bosses that are no man's shape and have a body of their own; he is the first on it.
+- Tests: new `khezzik-model` (13); he is in `monster-steps`, `monster-same-view`, and the budgets, joints and no-dice list of `den-monsters`.
+
 ## Failures and retries
 
 All times UTC; the task is this one, the number the monster.
@@ -123,6 +135,12 @@ All times UTC; the task is this one, the number the monster.
 - 2026-12-28 08:57 to 09:00, 107, iteration 4, its own tests, three of six: two were the tests' own measures; the third showed that it did not kneel (1.65 m, from 1.73) and that the staff lay on the edge of its crook, 1.15 m high. Root cause: the hem of its robe was one of the places it could stand on; and nothing said which side the staff lies on. Retry: the hem gathers on the floor, and the crook lies flat. Outcome: 6 of 6.
 - 2026-12-28 09:00 to 09:01, 107, iteration 5, second pictures: facing a hunter, the staff stood between its face and the camera. Root cause: a hand held too far in. Retry: solved for a hand further out and back. Outcome: face, wings and light are all to be seen.
 - 2026-12-28 09:04, 107, iteration 6, the bolt: paper scraps, not moths. Root cause: one round pale patch for a wing and no body to be seen. Retry: a dark body, a pointed fore wing with a notch before the hind one, and a deeper beat. Outcome: moths.
+- 2026-12-28 09:16, 108, iteration 1, first pictures: his amber was cream and his shell one brown all over. Root cause: pale ramps on lit material, and too little between shell and rim. Retry: near-black shell, deep amber drawn in its own colour. Outcome: reads as amber.
+- 2026-12-28 09:16 to 09:17, 108, iteration 2, the Sting Lance came down on his own face. Root cause: the tail was too short to pass over the lump. Retry: longer links that draw out at full stretch, poses solved for the point, and a stop at the floor (it had gone 2 m through). Outcome: into the floor 4.7 m ahead.
+- 2026-12-28 09:17 to 09:18, 108, iteration 3, the Tail Wheel did not turn. Root cause: the turn was handed back as `rootY`, which is a height. Retry: as `spin`. Outcome: once round.
+- 2026-12-28 09:18 to 09:20, 108, iteration 4, his end: the amber was a loaf of bread, with his claws and tail out of the front of it. Root cause: a pale opaque ramp, a pool too short, and a loose fold. Retry: dark, more than half clear, and longer. Outcome: he can be seen in it.
+- 2026-12-28 09:20 to 09:23, 108, iteration 5, left alone: the drops fell past his back, his claw hid the bead, and the tally's strokes went all ways. Root cause: poses set by eye. Retry: poses solved for where the point has to be, and the arm bent to the stroke each frame. Outcome: all three right.
+- 2026-12-28 09:24 to 09:26, 108, iteration 6, his tests: four of thirteen failed, two on names in the tests themselves and one on a frame; the fourth showed the barb 2.3 m up in the Tail Wheel, over a hunter's head. Retry: the tail lower and the barb turned over to lead. In `monster-steps` a planted foot jumped as he turned while walking: his feet stand four metres out, and one was out of reach before its turn came. Retry: he steps oftener as he turns. Outcome: all pass.
 
 ## Checks
 
@@ -133,6 +151,7 @@ All times UTC; the task is this one, the number the monster.
 - 105, 2026-12-28 08:15 to 08:23, same base: groups 639/639, 69/69, 138/138, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Loomdeep, standing, coming on and at her end, with no console errors but the two refused outside requests.
 - 106, 2026-12-28 08:42 to 08:49, same base: groups 647/647, 70/70, 139/139, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Loomdeep, standing, at its thrust and at its end, with no console errors but the two refused outside requests.
 - 107, 2026-12-28 09:05 to 09:13, same base: groups 655/655, 71/71, 140/140, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Loomdeep, standing and at its end, with no console errors but the two refused outside requests. Its cast there was hidden behind a Hive Guard and was looked at in the films instead.
+- 108, 2026-12-28 09:30 to 09:37, same base: groups 670/670, 71/71, 141/141, 688/688; `npm run build` passes; seen beside an orc, in the codex and the portrait, and in the Loomdeep, standing, fighting and at his end, with no console errors but the two refused outside requests. Filmed again from the checked commit at 09:40.
 
 ## Release
 
