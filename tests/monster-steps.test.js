@@ -86,6 +86,8 @@ const WALKERS = [
   ['hask', 0.9, 3, 0.7, ['wander', 'execution', 'wideswing', 'blockthrow', 'gallowsdrop', 'redwheel'], null],
   // (His sword goes into the floor. How he ends is in tests/ser-corvin-model.test.js: he kneels, and stays there.)
   ['sercorvin', 1.1, 3.6, 0.85, ['wander', 'riderthrust', 'skullfire', 'hollowcut', 'soulbrand', 'pyrecircle'], null],
+  // (Her Mirror-Step does go through the floor, down into her bath, and there is only a gown of her left in the end: both are in tests/countess-model.test.js.)
+  ['countess', 1.1, 3.4, 0.85, ['wander', 'bloodlash', 'crimsonrain', 'bathwave', 'thirst'], null],
   ['blackrockking', 1, 3, 0.15, ['wander', 'hammerfall', 'sweep', 'rush', 'quake']],
   ['holythroneguard', 1, 3.3, 0.1, ['wander']],
   ['holylightbearer', 1, 3.0, 0.1, ['wander']],

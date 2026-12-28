@@ -6,6 +6,7 @@ import { ease3 } from './beastMove.js';
 import { rigPose } from './bossSpecials.js';
 import { BROOD_RIGS } from './broodModel.js';
 import { COURT_FACES, COURT_RIGS } from './courtModel.js';
+import { buildCountess, countessTrack, DONE as ISAURA_DONE, undone } from './countess.js';
 import { FACES, buildCrawler, crawl, crawlerDead } from './crawlerAI.js';
 import { buildGrimmaul, GRIM_DONE, grimTrack, settles } from './grimmaul.js';
 import { DONE as VANE_DONE, buildGravewright, graveTrack, taken } from './gravewright.js';
@@ -44,10 +45,7 @@ const OWN = {
   grimmaul: { pal: [0xffb04a, 0xffe0a0, C.stone, C.earth] },
   hask: { pal: [C.blood, C.bloodHi, C.plate, C.bloodDeep] },
   sercorvin: { pal: [C.soul, C.soulHi, C.plate, C.stoneDeep] },
-  countess: {
-    pal: [C.blood, C.bloodHi, C.clothHi, C.bloodDeep], stand: { lean: -0.04, rx: -0.4, rz: 0.4, re: -1.1, rb: -1.7, lx: -0.7, lz: 0.5, le: -1.4, hx: -0.06 }, float: 0.05,
-    live(m, { g, bodyPoint, t }, k) { for (const { R } of monsterEvents(m, 'ribbon', 16)) { const a = t * 1.5 + R() * 0.7 + (R() < 0.5 ? Math.PI : 0); const at = bodyPoint(m, Math.cos(a) * 0.55 * k, (0.5 + 0.35 * Math.sin(a * 0.7)) * k, Math.sin(a) * 0.55 * k); g.fx.emit(at.x, at.y, at.z, 0, 0.3, 0, R() < 0.3 ? C.bloodHi : C.blood, 0.13, 0.7, 0); } },
-  },
+  countess: { pal: [C.blood, C.bloodHi, C.clothHi, C.bloodDeep] },
   vorgrath: {
     pal: [C.water, C.waterHi, C.stone, C.stoneDeep], stand: { lean: 0.3, rx: -0.35, rz: 0.36, re: -0.8, rb: -0.7, lx: -0.35, lz: 0.4, le: -0.8, crouch: 0.2, hx: -0.18 }, tail: true, wings: { rush: 1, leap: 1, sweep: 0.9, raise: 0.9, breath: 0.7, stomp: 0.8 },
     live(m, { g, headPoint }) { for (const { R } of monsterEvents(m, 'tears', 12)) { const h = headPoint(m); g.fx.emit(h.x + (R() - 0.5) * 0.6, h.y, h.z + (R() - 0.5) * 0.6, 0, -0.2, 0, C.waterHi, 0.08, 0.7, 7); } },
@@ -122,6 +120,7 @@ const REMADE = {
   gravewright: { build: buildGravewright, head: { fwd: 0.19, up: 1.56 }, plate: 2.48, track: graveTrack, throws: 'coffintoss', dies: taken, gone: VANE_DONE.gone },
   hask: { build: buildHask, head: { fwd: 0.27, up: 1.76 }, plate: 2.6, track: haskTrack, throws: 'blockthrow', dies: beheaded, gone: HASK_DONE.gone },
   sercorvin: { build: buildSerCorvin, head: { fwd: 0.4, up: 1.3 }, plate: 2.5, track: corvinTrack, throws: 'skullfire', dies: vigil, gone: CORVIN_DONE.gone },
+  countess: { build: buildCountess, head: { fwd: 0.2, up: 1.66 }, plate: 2.56, track: countessTrack, dies: undone, gone: ISAURA_DONE.gone },
 };
 /**
  * Where a leap has carried its body, from where the monster itself is: { x, z in metres of the model; k: how far over it is, 0 to 1 }. It is off the
