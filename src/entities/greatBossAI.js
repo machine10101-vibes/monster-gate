@@ -10,6 +10,7 @@ import { buildCountess, countessTrack, DONE as ISAURA_DONE, undone } from './cou
 import { buildDoctorThorne, DONE as THORNE_DONE, sleeps, thorneTrack } from './doctorThorne.js';
 import { FACES, buildCrawler, crawl, crawlerDead } from './crawlerAI.js';
 import { buildGrimmaul, GRIM_DONE, grimTrack, settles } from './grimmaul.js';
+import { buildPatchwork, DONE as PATCH_DONE, letGo, patchTrack } from './patchwork.js';
 import { DONE as VANE_DONE, buildGravewright, graveTrack, taken } from './gravewright.js';
 import { KINDS, gatherGreat, strikeGreat } from './greatFx.js';
 import { beheaded, buildHask, DONE as HASK_DONE, haskTrack } from './hask.js';
@@ -42,10 +43,7 @@ const OWN = {
   countess: { pal: [C.blood, C.bloodHi, C.clothHi, C.bloodDeep] },
   vorgrath: { pal: [C.water, C.waterHi, C.stone, C.stoneDeep] },
   doctorthorne: { pal: [C.gas, C.gasHi, 0x3a4a18, C.cloth] },
-  patchwork: {
-    pal: [C.spark, C.white, C.stoneDeep, C.fleshDeep], stand: { lean: 0.12, rx: 0.1, rz: 0.34, re: -0.6, rb: 0.4, lx: 0.1, lz: 0.4, le: -0.6, hx: 0.12 },
-    live(m, { g, bodyPoint, enraged }, k) { for (const { R } of monsterEvents(m, 'arc', enraged ? 5 : 2)) { const a = bodyPoint(m, -0.25 * k, 1.58 * k, -0.18 * k); const b = bodyPoint(m, -0.25 * k, 1.58 * k, 0.18 * k); g.vfx.bolt(a, b, { color: C.spark, width: 0.1, jag: 0.4, life: 0.14, seg: 6 }); } },
-  },
+  patchwork: { pal: [C.spark, C.white, C.stoneDeep, C.fleshDeep] },
   evaine: {
     pal: [C.water, C.waterHi, C.soul, 0x9ac0d0], stand: { lean: -0.05, rx: -0.6, rz: 0.24, re: -1.5, rb: -1.8, lx: -0.6, lz: 0.24, le: -1.5, hx: 0.12 }, float: 0.16,
     live(m, { g, bodyPoint }, k) { for (const { R } of monsterEvents(m, 'drown', 14)) mote(m, g, bodyPoint(m, (R() - 0.5) * k, 0.12 * k, (R() - 0.5) * k), 0.6, [C.waterHi, C.water, C.soulHi], R, { up: 0.9, size: 0.09, life: 1.1, g: -0.4 }); },
@@ -88,15 +86,6 @@ const OWN = {
   },
 };
 
-/** Those who fight with their own hands: the ribbon behind a stroke comes off the claws, which are carved with the forearm (src/entities/strikeFx.js). */
-const BARE = new Set(['patchwork']);
-const bareHanded = (rig) => () => {
-  const model = rig();
-  const { elbowL, elbowR } = model.parts;
-  model.parts.strikers = [elbowR, elbowL].map((node) => ({ node, kind: 'claw' }));
-  return model;
-};
-
 /**
  * Those whose bodies are carved on the man's rig (src/entities/man.js) and who move by a kind of their own: { build, head, plate: how high his name
  * is, both by his scale; track: whatever of a blow is more than a coil and a stroke; throws: which of them is something thrown, that he must
@@ -110,6 +99,7 @@ const REMADE = {
   countess: { build: buildCountess, head: { fwd: 0.2, up: 1.66 }, plate: 2.56, track: countessTrack, dies: undone, gone: ISAURA_DONE.gone },
   vorgrath: { build: buildVorgrath, head: { fwd: 0.6, up: 1.5 }, plate: 2.5, track: vorgTrack, leaps: 'stonefall', dies: comesApart, gone: VORG_DONE.gone },
   doctorthorne: { build: buildDoctorThorne, head: { fwd: 0.36, up: 1.6 }, plate: 2.6, track: thorneTrack, throws: 'blackflask', dies: sleeps, gone: THORNE_DONE.gone },
+  patchwork: { build: buildPatchwork, head: { fwd: 0.4, up: 1.72 }, plate: 2.76, track: patchTrack, throws: 'tableturn', dies: letGo, gone: PATCH_DONE.gone },
 };
 /**
  * Where a leap has carried its body, from where the monster itself is: { x, z in metres of the model; k: how far over it is, 0 to 1 }. It is off the
@@ -161,7 +151,7 @@ function make(type) {
   let boss = null;
   const cfg = {
     type,
-    def: { name: b.name, hp: b.hp, radius: b.radius, speed: b.speed, dmg: b.dmg, gold: b.gold, aggro: b.lord ? 31 : 21, build: anew ? anew.build : man ? BARE.has(type) ? bareHanded(COURT_RIGS[type]) : COURT_RIGS[type] || BROOD_RIGS[type] : () => buildCrawler(type) },
+    def: { name: b.name, hp: b.hp, radius: b.radius, speed: b.speed, dmg: b.dmg, gold: b.gold, aggro: b.lord ? 31 : 21, build: anew ? anew.build : man ? COURT_RIGS[type] || BROOD_RIGS[type] : () => buildCrawler(type) },
     fx: { spark: [heart, light, 0xffffff], burst: [chip, light, heart], death: [chip, chip2, light, heart, 0xffffff], plateY, deathDur: b.lord ? 3.6 : 3.2, rageText: b.rage },
     scale, kit, ring: kit.ring, inside: b.den === 'hollowmere' ? inHollowmere : inLoomdeep,
     cooldown: b.lord ? GREAT_LORD_COOLDOWN : GREAT_COOLDOWN, rage: GREAT_RAGE, roles, pal,
