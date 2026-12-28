@@ -1,9 +1,1 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" shape-rendering="crispEdges">
-<rect x="0" y="0" width="4" height="4" fill="#e6d0ff"/>
-<rect x="4" y="0" width="4" height="4" fill="#c27bff"/>
-<rect x="4" y="4" width="4" height="4" fill="#070d16"/>
-<rect x="4" y="8" width="4" height="4" fill="#070d16"/>
-<rect x="4" y="12" width="4" height="4" fill="#070d16"/>
-<rect x="4" y="16" width="4" height="4" fill="#070d16"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32"><g transform="translate(2.4 2.4) rotate(-45)"><path d="M-1.7 9H1.7V30H-1.7Z" fill="#070d16" stroke="#070d16" stroke-width="2.4" stroke-linejoin="round"/><path d="M-2.6 22H2.6V25H-2.6Z" fill="#070d16" stroke="#070d16" stroke-width="2.4" stroke-linejoin="round"/><path d="M0 0L2.4 4.2L7.5 6L2.4 7.8L0 13L-2.4 7.8L-7.5 6L-2.4 4.2Z" fill="#070d16" stroke="#070d16" stroke-width="2.4" stroke-linejoin="round"/><path d="M-1.7 9H1.7V30H-1.7Z" fill="#5a4a78"/><path d="M-2.6 22H2.6V25H-2.6Z" fill="#e6d0ff"/><path d="M0 0L2.4 4.2L7.5 6L2.4 7.8L0 13L-2.4 7.8L-7.5 6L-2.4 4.2Z" fill="#ff9af4"/><path d="M0 3L1.2 5L3.5 6L1.2 7L0 9.5L-1.2 7L-3.5 6L-1.2 5Z" fill="#fff"/></g></svg>

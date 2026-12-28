@@ -58,7 +58,7 @@ function thumbCanvas(spec, px) {
   c.width = px;
   c.height = px;
   const ctx = c.getContext('2d');
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(iconCanvas(spec.icon), px / 6, px / 6, (px * 2) / 3, (px * 2) / 3);
   return c;
 }

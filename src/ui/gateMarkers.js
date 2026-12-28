@@ -1,3 +1,5 @@
+import { stampMapSign } from './mapSigns.js';
+
 /**
  * Rune gates are persistent map landmarks. Keep their map realm even when
  * world streaming temporarily detaches their meshes from the scene graph.
@@ -13,7 +15,7 @@ export function visibleMonsterGates(world) {
   });
 }
 
-/** Draw a compact red beacon whose halo breathes in time with the game clock. */
+/** Draw a red beacon, the horned mark of a den in a halo that breathes in time with the game clock. */
 export function paintMonsterGateMarker(ctx, x, y, radius, time = 0) {
   const beat = 0.5 + 0.5 * Math.sin((Number(time) || 0) * 4.2);
   const outer = radius * (1.18 + beat * 0.42);
@@ -42,4 +44,5 @@ export function paintMonsterGateMarker(ctx, x, y, radius, time = 0) {
   ctx.arc(x, y, Math.max(0.25, radius * 0.18), 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+  stampMapSign(ctx, 'den', x, y, radius * 2.2);
 }

@@ -561,7 +561,7 @@ function collect(game) {
           c.width = 96;
           c.height = 96;
           const ctx = c.getContext('2d');
-          ctx.imageSmoothingEnabled = false;
+          ctx.imageSmoothingQuality = 'high';
           ctx.drawImage(iconCanvas(t.icon), 16, 16, 64, 64);
           return c;
         }

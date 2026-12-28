@@ -6,7 +6,7 @@ import { SKILL_SLOTS, slotFallback, slotLabel, usesFury } from '../data/skillSlo
 import { paintHunterPortrait, paintMonsterPortrait, repaintPortraits } from './hunterPortrait.js';
 import { keepCanvas } from '../engine/graphicsLoss.js';
 import { MATERIALS } from '../data/catalog.js';
-import { iconCanvas, iconURL, uiIconURL } from './icons.js';
+import { iconURL, placeIcon, uiIconURL } from './icons.js';
 import { gearById, GEAR, gearSalePrice } from '../data/catalog.js';
 import { GOODS } from '../data/gathering.js';
 import { THRONE_HALLS } from '../data/throneHalls.js';
@@ -51,6 +51,7 @@ import { SUPPORT_COPY } from '../content/support.js';
 import { keyLabel } from '../engine/keybinds.js';
 import { paintMonsterGateMarker, visibleMonsterGates } from './gateMarkers.js';
 import { paintWorldMapMarks } from './mapMarks.js';
+import { stampMapSign } from './mapSigns.js';
 
 import { ITEMS } from '../data/items.js';
 export { ITEMS };
@@ -218,30 +219,6 @@ export function minimapArrowAngle(yaw, opts = {}) {
   return a;
 }
 
-function paintMinimapArrow(ctx, x, y, yaw, { fill = '#e9fff1', stroke = '#000', scale = 1 } = {}) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(minimapArrowAngle(yaw));
-  ctx.scale(scale, scale);
-  ctx.fillStyle = stroke;
-  ctx.beginPath();
-  ctx.moveTo(0, -8);
-  ctx.lineTo(6, 6);
-  ctx.lineTo(0, 3);
-  ctx.lineTo(-6, 6);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = fill;
-  ctx.beginPath();
-  ctx.moveTo(0, -6);
-  ctx.lineTo(4, 4);
-  ctx.lineTo(0, 2);
-  ctx.lineTo(-4, 4);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-}
-
 /** The game frame's size when it is pinned (iPad, phone landscape), so the HUD fits what is drawn. */
 function appSize() {
   const app = typeof document !== 'undefined' && document.getElementById?.('app');
@@ -400,7 +377,7 @@ export class HUD {
         }
       }
       if (!renderedGear) {
-        cv.getContext('2d').drawImage(iconCanvas(gear ? (gear.type === 'weapon' ? 'blade' : 'shield') : it.icon), 0, 0);
+        placeIcon(cv, gear ? (gear.type === 'weapon' ? 'blade' : 'shield') : it.icon);
         b.appendChild(cv);
       }
       const key = document.createElement('span');
@@ -880,86 +857,37 @@ export class HUD {
       const Z = toZ(z);
       return X > 0 && Z > 0 && X < cv.width && Z < cv.height;
     };
-    ctx.fillStyle = '#ffd23f';
-    if (inView(GUILD.x, GUILD.z)) {
-      ctx.fillRect(toX(GUILD.x) - 3, toZ(GUILD.z) - 3, 6, 6);
-      ctx.fillStyle = '#6b3a14';
-      ctx.fillRect(toX(GUILD.x) - 1, toZ(GUILD.z) - 1, 2, 2);
-    }
-    if (inView(GATE.x, GATE.z)) {
-      const pulse = 1.5 + Math.sin(time * 4) * 0.3;
-      ctx.fillStyle = '#c27bff';
-      ctx.fillRect(toX(GATE.x) - pulse, toZ(GATE.z) - pulse, pulse * 2, pulse * 2);
-      ctx.fillStyle = '#1b0e3a';
-      ctx.fillRect(toX(GATE.x) - 0.5, toZ(GATE.z) - 0.5, 1, 1);
-    }
+    // One step of the old 150-wide map, so the marks keep their size however sharp the canvas is.
+    const u = cv.width / 150;
+    const sign = (kind, x, z, size, turn) => inView(x, z) && stampMapSign(ctx, kind, toX(x), toZ(z), size * u, turn);
+    sign('guild', GUILD.x, GUILD.z, 14);
+    sign('gate', GATE.x, GATE.z, 13 + Math.sin(time * 4) * 0.8);
     for (const gate of visibleMonsterGates(world)) {
       if (inView(gate.x, gate.z)) {
-        paintMonsterGateMarker(ctx, toX(gate.x), toZ(gate.z), Math.max(0.65, Math.min(1.0, sc * 0.25)), time);
+        paintMonsterGateMarker(ctx, toX(gate.x), toZ(gate.z), 5 * u, time);
       }
     }
-    if (world.waygate && inView(world.waygate.x, world.waygate.z)) {
-      const pulse = 1.3 + Math.sin(time * 5) * 0.3;
-      ctx.fillStyle = '#7ef6ff';
-      ctx.fillRect(toX(world.waygate.x) - pulse, toZ(world.waygate.z) - pulse, pulse * 2, pulse * 2);
-      ctx.fillStyle = '#14343a';
-      ctx.fillRect(toX(world.waygate.x) - 0.5, toZ(world.waygate.z) - 0.5, 1, 1);
-    }
-    ctx.fillStyle = '#5aa8d4';
-    for (const p of world.teleports || []) {
-      if (!inView(p.x, p.z)) continue;
-      ctx.fillRect(toX(p.x) - 1, toZ(p.z) - 1, 2, 2);
-      ctx.fillStyle = '#1d4a66';
-      ctx.fillRect(toX(p.x) - 0.5, toZ(p.z) - 0.5, 1, 1);
-      ctx.fillStyle = '#5aa8d4';
-    }
+    if (world.waygate) sign('waygate', world.waygate.x, world.waygate.z, 11 + Math.sin(time * 5) * 0.8);
+    for (const p of world.teleports || []) sign('portal', p.x, p.z, 9);
     // The Gilantre Exchange: a gold coin on the market square.
-    if (world.exchange && inView(world.exchange.x, world.exchange.z)) {
-      const ex = toX(world.exchange.x);
-      const ez = toZ(world.exchange.z);
-      ctx.fillStyle = '#6a4a10';
-      ctx.fillRect(ex - 4, ez - 4, 8, 8);
-      ctx.fillStyle = '#ffd23f';
-      ctx.fillRect(ex - 3, ez - 3, 6, 6);
-      ctx.fillStyle = '#fff2b0';
-      ctx.fillRect(ex - 1, ez - 2, 2, 2);
-    }
-    if (world.smithy && inView(world.smithy.x, world.smithy.z)) {
-      ctx.fillStyle = '#e07030';
-      ctx.fillRect(toX(world.smithy.x) - 3, toZ(world.smithy.z) - 2, 6, 5);
-    }
-    ctx.fillStyle = '#5ad0ff';
-    for (const n of npcs) if (inView(n.x, n.z)) ctx.fillRect(toX(n.x) - 2, toZ(n.z) - 2, 4, 4);
+    if (world.exchange) sign('exchange', world.exchange.x, world.exchange.z, 13);
+    if (world.smithy) sign('smithy', world.smithy.x, world.smithy.z, 12);
+    for (const n of npcs) sign('npc', n.x, n.z, 6.5);
     if (remotes) {
       for (const r of remotes) {
-        if (!r.ready || !inView(r.x, r.z)) continue;
+        if (!r.ready) continue;
         const mate = isPartyRemote(r, partyOf);
-        paintMinimapArrow(ctx, toX(r.x), toZ(r.z), r.yaw, {
-          fill: mate ? '#ffe27a' : '#9ad7ff',
-          stroke: mate ? '#6a4a10' : '#14343a',
-          scale: mate ? 0.78 : 0.62,
-        });
+        sign(mate ? 'party' : 'hunter', r.x, r.z, mate ? 12 : 9.5, minimapArrowAngle(r.yaw));
       }
     }
-    ctx.fillStyle = '#ff4d4d';
     for (const m of monsters) {
-      if (m.dead || (m.realm || 'over') !== (world.realm || 'over') || !inView(m.x, m.z)) continue;
-      ctx.fillRect(toX(m.x) - 2, toZ(m.z) - 2, 4, 4);
-      ctx.fillStyle = '#7a0f0f';
-      ctx.fillRect(toX(m.x) - 1, toZ(m.z) - 1, 2, 2);
-      ctx.fillStyle = '#ff4d4d';
+      if (m.dead || (m.realm || 'over') !== (world.realm || 'over')) continue;
+      sign('monster', m.x, m.z, 7.5);
     }
-    paintMinimapArrow(ctx, toX(px), toZ(pz), yaw);
+    sign('you', px, pz, 15, minimapArrowAngle(yaw));
     if (mark && Number.isFinite(mark.x) && Number.isFinite(mark.z)) {
       const bear = edgeBearing(px, pz, mark.x, mark.z, N);
-      if (bear && bear.dist > (mark.r || 8)) {
-        const mx = toX(bear.x);
-        const mz = toZ(bear.z);
-        ctx.fillStyle = '#6a4a10';
-        ctx.fillRect(mx - 3, mz - 3, 6, 6);
-        ctx.fillStyle = '#ffd23f';
-        ctx.fillRect(mx - 2, mz - 2, 4, 4);
-      }
+      if (bear && bear.dist > (mark.r || 8)) stampMapSign(ctx, 'goal', toX(bear.x), toZ(bear.z), 12 * u);
     }
     const g = ctx.createRadialGradient(cv.width / 2, cv.height / 2, cv.width * 0.35, cv.width / 2, cv.height / 2, cv.width * 0.72);
     g.addColorStop(0, 'rgba(0,0,0,0)');
@@ -1305,7 +1233,7 @@ export class HUD {
         ? '<p style="margin:10px 0 0;font-size:13px;color:#aab">The Darksycle Den, under the bluff in Southford. Walk back down the tunnel to return to the vale. Green pulse: you.</p>'
         : inRift
           ? '<p style="margin:10px 0 0;font-size:13px;color:#aab">A waygate tear. Clear the waves, open the chest in the middle, then walk south to leave. Green pulse: you.</p>'
-          : '<p class="playmap-hint" style="margin:10px 0 0;font-size:13px;color:#aab">Wheel or pinch to zoom; drag to move. Green pulse: you. Gold names are towns and cities. Gold square: Hunter Guild. Red pulse: Monster Gate. Blue square: a teleportation portal. Ember: the smithy. L hides names.</p>');
+          : '<p class="playmap-hint" style="margin:10px 0 0;font-size:13px;color:#aab">Wheel or pinch to zoom; drag to move. Green pulse: you. Gold names are towns and cities. Crossed swords: Hunter Guild. Violet arch: the great Monster Gate. Red pulse: a monster gate. Blue swirl: a teleportation portal. Anvil: a smithy. L hides names.</p>');
     } else if (name === 'quest') {
       title.textContent = '';
       this.cleanup = mountJournal(body, game);
@@ -1440,9 +1368,7 @@ export class HUD {
           const row = document.createElement('div');
           row.className = 'alc-row';
           const cv = document.createElement('canvas');
-          cv.width = 16;
-          cv.height = 16;
-          cv.getContext('2d').drawImage(iconCanvas(it.icon), 0, 0);
+          placeIcon(cv, it.icon);
           row.appendChild(cv);
           const info = document.createElement('div');
           info.className = 'alc-info';
@@ -1638,7 +1564,7 @@ export class HUD {
       const canvas = document.createElement('canvas');
       canvas.width = 32;
       canvas.height = 32;
-      paintSkillIcon(canvas, skill.shape, skill.color, skill);
+      paintSkillIcon(canvas, skill.color, skill);
       const copy = document.createElement('span');
       const name = document.createElement('b');
       name.textContent = skill.name;
@@ -1785,15 +1711,8 @@ export class HUD {
       const id = eq[i] || (fb ? `fallback:${fb}` : '');
       if (canvas.dataset.sid === id) return;
       canvas.dataset.sid = id;
-      if (skill) paintSkillIcon(canvas, skill.shape, skill.color, skill);
-      else {
-        canvas.width = 16;
-        canvas.height = 16;
-        canvas.style.imageRendering = '';
-        const ctx = canvas.getContext('2d');
-        ctx.clearRect(0, 0, 16, 16);
-        if (fb) ctx.drawImage(iconCanvas(fb), 0, 0);
-      }
+      if (skill) paintSkillIcon(canvas, skill.color, skill);
+      else placeIcon(canvas, fb);
     };
     for (let i = 0; i < SKILL_SLOTS.length; i++) {
       const skill = eq[i] && SKILLS[eq[i]];
