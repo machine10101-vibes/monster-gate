@@ -138,12 +138,13 @@ test('a stranger who joins on the way parts from the party with the group, as th
 
 test('a stranger who is gone too long is out of the party as well', async () => {
   const w = await group(['ann', 'bea']);
-  const [ann, bea] = w.all;
+  const [, bea] = w.all;
   try {
     Object.assign(bea.session(), { x: 72, z: 73, zone: 'Oakhollow' });
     await until(() => w.run.people.find((p) => p.name === 'Bea').outAt);
+    // Both are still there all that while: the server lets go of whoever is silent, and may look before a ping of theirs is in.
+    for (const h of w.all) h.session().last = w.srv.world.now() + RUN_OUT_MS + 1000;
     w.skip(RUN_OUT_MS + 1000);
-    ann.send('ping'); bea.send('ping');
     await until(() => bea.over);
     await until(() => !bea.party);
   } finally { await w.srv.close(); }
