@@ -25,6 +25,7 @@ import { silkling } from './silklingAI.js';
 import { buildValdric, dawn, DONE as VALDRIC_DONE, valdricTrack } from './valdric.js';
 import { buildVesskir, dead as vesskirDead, DONE as VESS_DONE, vesskirPose } from './vesskir.js';
 import { buildOmm, dead as ommDead, DONE as OMM_DONE, ommPose } from './omm.js';
+import { buildSkolath, dead as skolathDead, DONE as SKOLATH_DONE, skolathPose } from './skolath.js';
 import { buildLumivane, dead as lumivaneDead, DONE as LUMI_DONE, lumivanePose } from './lumivane.js';
 import { buildVorgrath, comesApart, VORG_DONE, vorgTrack } from './vorgrath.js';
 
@@ -103,6 +104,7 @@ const BEASTS = {
   vesskir: { build: buildVesskir, head: { fwd: 0.8, up: 1.96 }, plate: 3.5, pose: vesskirPose(GREAT_BOSSES.vesskir.skills), dead: vesskirDead, gone: VESS_DONE.gone },
   lumivane: { build: buildLumivane, head: { fwd: 0.6, up: 1.96 }, plate: 3.6, pose: lumivanePose(GREAT_BOSSES.lumivane.skills), dead: lumivaneDead, gone: LUMI_DONE.gone },
   omm: { build: buildOmm, head: { fwd: 1.45, up: 0.8 }, plate: 2.3, pose: ommPose(GREAT_BOSSES.omm.skills), dead: ommDead, gone: OMM_DONE.gone },
+  skolath: { build: buildSkolath, head: { fwd: 0.7, up: 1.55 }, plate: 2.6, pose: skolathPose(GREAT_BOSSES.skolath.skills), dead: skolathDead, gone: SKOLATH_DONE.gone },
 };
 /**
  * Where a leap has carried its body, from where the monster itself is: { x, z in metres of the model; k: how far over it is, 0 to 1 }. It is off the

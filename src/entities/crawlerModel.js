@@ -2,14 +2,13 @@ import * as THREE from 'three';
 import { toonMaterial } from '../engine/materials.js';
 import { hash3 } from '../engine/voxel.js';
 import { instantiate } from './beastKit.js';
-import { both, carveForm, ell, formKind, horn, lerp, path, plates, shine, slab, toneAt, vnoise, web } from './giantForm.js';
+import { both, carveForm, ell, formKind, horn, lerp, path, shine, toneAt, vnoise, web } from './giantForm.js';
 import { GLOW } from './piratePaint.js';
 
 /**
  * The brood of the Loomdeep that goes on more legs than two, carved with src/entities/giantForm.js. +z is forward, +y is
  * up, x > 0 is to its left; a design unit is S metres and the game scales the whole model up (src/data/greatBosses.js).
  *
- *   Skolath, the Hundredfold     a centipede in lapped plates, walking on knives
  *   Ysmera, the Loom-Mother      a spider in a white mask, her own loom strung between the spines of her back
  *
  * Every joint is named, so src/entities/crawlerAI.js can move them all alike: `body`, `head`, `jaw±`, `arm±` `fore±`
@@ -38,12 +37,9 @@ const fur = (ramp, q, thick = 1.6, more = 0, seed = 711) => {
 };
 const glowRamp = (list) => list.map((c) => c | GLOW);
 
-const CHITIN = [0x100c14, 0x1c1622, 0x2c2234, 0x403248, 0x5a4866, 0x806c90];
 const IVORY = [0x6e6456, 0x968a76, 0xbcb09a, 0xdcd2be, 0xf2ecde, 0xffffff];
 const STEEL = [0x2a2c38, 0x4a4e60, 0x747a90, 0xa2aac0, 0xd0d8ea, 0xf6faff];
-const GOLD = [0x3e2a08, 0x6e4c10, 0xa0761c, 0xd0a42e, 0xf0cc58, 0xfff0a8];
 const VENOM_LIT = glowRamp([0x1c5a0c, 0x3c9a18, 0x7ae03a, 0xb8ff70, 0xecffc8]);
-const RUST = [0x240c08, 0x44160c, 0x6e2612, 0x9a3c1a, 0xc45c2a, 0xec8e4a];
 const NIGHT = [0x0a080e, 0x141019, 0x211a28, 0x32283c, 0x4a3c58, 0x6e5c80];
 const SILVER_LIT = glowRamp([0x5a64a0, 0x96a4dc, 0xc8d4ff, 0xe8f0ff, 0xffffff]);
 const BLACK = 0x08060a;
@@ -83,78 +79,6 @@ function legSpec(id, parent, hip, foot, { rise, r = [2.6, 1.7, 0.5], spines = 3,
     leg: { id, parent, hip, knee, foot, phase, side: Math.sign(hip[0]) || 1 },
   };
 }
-/** The banded shell of a leg: pale at the joints, darker toward the toe. */
-const legPaint = (ramp, { band = 0.24, tip = null, joint = null } = {}) => (q, low) => {
-  if (q.d > 0) return 0;
-  if (q.tag === 'spine') return toneAt(ramp, 0.24 + q.shape.along(q.x, q.y, q.z) * 0.6);
-  if (q.tag === 'knee' || q.tag === 'joint') return joint ? lit(joint, q) : lit(ramp, q, 0.14);
-  const t = q.shape.along ? q.shape.along(q.x, q.y, q.z) : 0;
-  if (tip && low && t > 0.82) return lit(tip, q, 0.1);
-  return lit(ramp, q, (mod(t * 5, 1) < band ? -0.26 : 0) - (low ? t * 0.16 : 0));
-};
-
-/* ------------------------------------------------------------ Skolath, the Hundredfold ------------------------------------------------------------ */
-
-function skolath() {
-  const N = 11;
-  const Y = 12;
-  const L = 8.6;
-  const at = (i) => [0, Y, 2 - i * L];
-  const segment = (i) => {
-    const [, y, z] = at(i);
-    const w = i < 1 ? 9 : 10.6 - Math.max(0, i - 5) * 0.72;
-    return carveForm({
-      K: 1.6, pivot: [0, y, z + (i ? L * 0.5 : 0)], box: [-w - 7, w + 7, y - 8, y + 14, z - 9, z + 9], core: RUST[0], blend: 1, shell: 0.5,
-      shapes: [
-        ell('belly', [0, y - 2, z], [w * 0.72, 4.6, 5.4]), ell('plate', [0, y + 1.4, z], [w, 4.4, 5.6], { hard: true }), slab('rim', [0, y + 1, z - 3.4], [w * 0.92, 1.2, 1.7], 1.1),
-        ...both((s) => [horn('spike', [s * w * 0.86, y + 2, z - 2], [s, 0.36, -0.7], 5.4, 1.4), horn('spike', [s * w * 0.4, y + 5, z - 2], [s * 0.3, 0.9, -0.7], 4.2, 1.1)]),
-        ...(i % 3 === 1 ? [horn('spike', [0, y + 5.4, z - 1], [0, 1, -0.6], 6.4, 1.4)] : []),
-        ...(i === N - 1 ? both((s) => path('fork', [[s * 3, y, z - 4], [s * 6, y + 2, z - 9]], 1.6, 0.6, { hard: true })) : []),
-      ],
-      paint: (q) => {
-        if (q.d > 0) return 0;
-        if (q.tag === 'spike' || q.tag === 'fork') return toneAt(RUST, 0.3 + q.shape.along(q.x, q.y, q.z) * 0.7);
-        if (q.tag === 'belly') return q.ny < -0.5 && Math.abs(q.x) < 1.6 && mod(q.z, 3) < 1.6 ? VENOM_LIT[1] : lit(GOLD, q, -0.16);
-        if (q.tag === 'rim') return toneAt(RUST, 0.76 + q.ny * 0.24);
-        // Black down the middle of the back with a red bar on each side, and a glyph of legs worn into every plate.
-        const ax = Math.abs(q.x);
-        const f = mod(Math.atan2(q.z - z, ax - w * 0.5) * 3, 1);
-        if (q.ny > 0.4 && Math.abs(Math.hypot(ax - w * 0.5, q.z - z) - 2) < 0.4 && f < 0.6) return VENOM_LIT[1];
-        return shell(ax < w * 0.24 ? CHITIN : RUST, q, -ax * 0.012);
-      },
-    });
-  };
-  const H = [0, Y + 1, 7];
-  const head = () => carveForm({
-    K: 1.8, pivot: H, box: [-24, 24, Y - 7, Y + 27, 3, 24], core: RUST[0], blend: 1, shell: 0.4,
-    shapes: [
-      ell('head', [0, Y + 1, 12], [9.4, 5.2, 7]), slab('brow', [0, Y + 5, 11], [8.6, 1.2, 4], 1.1),
-      ...both((s) => [ell('eye', [s * 5.6, Y + 3, 17], [2, 1.6, 1.6], { hard: true }), ell('eye', [s * 7.8, Y + 2, 14.8], 1.3, { hard: true }), horn('spike', [s * 7, Y + 5, 9], [s * 0.6, 0.9, -0.7], 8, 1.7), horn('spike', [s * 3, Y + 6, 8], [s * 0.2, 1, -0.7], 6, 1.4), path('feeler', [[s * 4, Y + 5, 17], [s * 12, Y + 17, 20], [s * 21, Y + 23, 13]], 1, 0.4, { hard: true })]),
-    ],
-    paint: (q) => {
-      if (q.d > 0) return 0;
-      if (q.tag === 'eye') return VENOM_LIT[3];
-      if (q.tag === 'feeler') return mod(q.shape.along(q.x, q.y, q.z) * 12, 1) < 0.4 ? RUST[4] : RUST[1];
-      if (q.tag === 'spike') return toneAt(RUST, 0.3 + q.shape.along(q.x, q.y, q.z) * 0.7);
-      return q.tag === 'brow' ? lit(CHITIN, q, 0.1) : Math.abs(q.x) < 1 && q.ny > 0 ? RUST[4] : shell(RUST, q);
-    },
-  });
-  // Fangs that were a pair of legs once.
-  const jaw = (s) => carveForm({ K: 1.8, pivot: [s * 6.6, Y - 2, 13], box: [s > 0 ? -1 : -17, s > 0 ? 17 : 1, Y - 10, Y + 4, 9, 31], core: RUST[0], shapes: [path('fang', [[s * 6.6, Y - 2, 13], [s * 13, Y - 2.6, 19], [s * 9, Y - 4, 25.6], [s * 3, Y - 5, 27.4]], 3.1, 0.4), ell('knob', [s * 11, Y - 2.4, 16.6], 3)], paint: (q) => { if (q.d > 0) return 0; const t = q.tag === 'fang' ? q.shape.along(q.x, q.y, q.z) : 0; return t > 0.74 ? VENOM_LIT[2] : t > 0.56 ? lit(CHITIN, q, 0.3) : lit(RUST, q, 0.08); } });
-  const legs = Array.from({ length: N - 1 }, (_, i) => both((s) => legSpec(`leg${i}${s}`, i ? `tail${i - 1}` : 'body', [s * 7, Y - 1, at(i)[2]], [s * (23 - Math.max(0, i - 6) * 1.2), 0, at(i)[2] + (i < 2 ? 4 : -3)], {
-    rise: Y + 7, r: [1.9, 1.5, 0.35], spines: 1, bow: 2.6, K: 1.5, phase: mod(i * 0.19 + (s > 0 ? 0 : 0.5), 1), paint: legPaint(GOLD, { band: 0.3, tip: CHITIN, joint: RUST }),
-  }))).flat();
-  return {
-    y: Y, face: { fwd: 0.95, up: 0.85 }, chain: true,
-    joints: [
-      { id: 'body', parent: null, pivot: at(0), make: () => segment(0) }, { id: 'head', parent: 'body', pivot: H, make: head },
-      ...both((s) => [{ id: `jaw${s}`, parent: 'head', pivot: [s * 6.6, Y - 2, 13], make: () => jaw(s) }]),
-      ...Array.from({ length: N - 1 }, (_, i) => ({ id: `tail${i}`, parent: i ? `tail${i - 1}` : 'body', pivot: [0, Y, at(i + 1)[2] + L * 0.5], make: () => segment(i + 1) })),
-    ],
-    legs,
-  };
-}
-
 /* ------------------------------------------------------------ Ysmera, the Loom-Mother, and her daughters ------------------------------------------------------------ */
 
 function ysmera() {
@@ -251,7 +175,7 @@ function ysmera() {
 
 /* ------------------------------------------------------------ putting one together ------------------------------------------------------------ */
 
-const MAKE = { skolath, ysmera };
+const MAKE = { ysmera };
 export const CRAWLERS = Object.keys(MAKE);
 /** What burns on them is drawn in its own colour: the screen's tone curve would bleach it. */
 const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
@@ -267,7 +191,7 @@ const kindOf = (type) => {
   return k;
 };
 /** Where its face is, in its own metres (src/entities/areaBossAI.js headPoint). */
-export const FACES = { skolath: { fwd: 1.2, up: 0.75 }, ysmera: { fwd: 1.25, up: 1.75 } };
+export const FACES = { ysmera: { fwd: 1.25, up: 1.75 } };
 
 const UP = new THREE.Vector3(0, 1, 0);
 export function buildCrawler(type) {
@@ -301,10 +225,7 @@ export function buildCrawler(type) {
   };
   // What each strikes with, for the ribbon behind it (src/entities/strikeFx.js).
   const front = parts.legs.filter((l) => l.row === 0).map((l) => ({ node: l.l, kind: 'blade' }));
-  const end = { node: tail[tail.length - 1], kind: 'tail' };
-  parts.strikers = {
-    skolath: [...parts.jaws.map((j) => ({ node: j.g, kind: 'blade' })), ...front],
-  }[type] || front;
+  parts.strikers = front;
   return { root, mat, parts, tris: kind.tris };
 }
 

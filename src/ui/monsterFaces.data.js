@@ -91,7 +91,7 @@ export const FACES = {
   "siccara": "305b8159",
   "sickleraptor": "5eee5a7e",
   "silkling": "1f886b32",
-  "skolath": "f0b05a9d",
+  "skolath": "6b328dfb",
   "skyrend": "ef414816",
   "slagmaster": "0e8bb1e5",
   "slime": "2343662a",
