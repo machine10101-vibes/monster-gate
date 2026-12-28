@@ -41,9 +41,10 @@ Two tests had a hunter who asked for no champions join a group that has them (`f
 ## Checks
 
 - `npm test`: 5,001 of 5,001, before #1003 (the new icons) was merged in. After it: the finder's tests, the build, `node server/scripts/smoke.mjs` and the browser smoke of the core loop (move, evade, attack, fall and rise, village and quest) passed.
-- Not run: `npm run test:persistence`, as nothing World 1 saves has changed (it runs on the pull request), and a mix of old and new pages, as no message changed. Not looked at: a real phone, or a signed-in hunter on the live site.
+- `npm run test:persistence`: 62 of 62, run here before the merge. (This entry first said that it runs on the pull request; that check only runs when certain save files change.)
+- Not run: a mix of old and new pages, as no message changed. Not looked at: a real phone, or a signed-in hunter on the live site.
 - Two real browsers on a local World 1 (Ann on a computer, Bea on a phone's screen): Ann goes in with champions, Bea is invited, walks in and is one of the group on both screens. No page errors. Pictures: `agent-logs/group-finder-five/`.
 
 ## Release
 
-On the branch `claude/nice-gates-cvllk8`, not merged, published or deployed. Needs the site and World 1.
+Merged in #1004 as `3601ab0b` on 28 December 2026 with all its checks passed. "Build and publish GitHub Pages" and "World 1 production verification" passed on main, and the site serves that build. World 1 was deployed on Render at 03:17 UTC and answered with build `3601ab0b4946` by 03:19 UTC, with no errors in its log. Not looked at on the live site with a signed-in hunter.
