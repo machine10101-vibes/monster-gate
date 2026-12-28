@@ -5,7 +5,8 @@
  * once the hunter's overall level reaches the skill's level. The talent tree (paths) is passive: four tiers of
  * talents (some take several ranks) and, at the end, one capstone skill, the best a path has. A tier opens once
  * enough points are spent in that path. Attributes and weapon masteries spend the same talent points.
- * `look` borrows existing art: [the skill whose icon, pose and cast flourish it uses, an emblem shape].
+ * `look` borrows existing art: [the skill whose pose and cast flourish it uses, an unused icon badge].
+ * Every skill has its own icon (src/ui/skillIcons.js, src/ui/skillArt.js).
  */
 
 export const RESOURCE_NAME = { fury: 'Fury', stamina: 'Stamina', mana: 'Spirit' };

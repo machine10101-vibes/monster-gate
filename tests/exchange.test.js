@@ -142,7 +142,7 @@ test('the Exchange names itself in the HUD and marks the minimap', () => {
   assert.match(main, /oasisAreaName\(P\.x, P\.z\) \|\| exName/);
   assert.match(main, /exName \? 'Market Square' : 'The Living Water'/);
   const hud = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8');
-  assert.match(hud, /if \(world\.exchange && inView\(world\.exchange\.x, world\.exchange\.z\)\)/);
+  assert.match(hud, /if \(world\.exchange\) sign\('exchange', world\.exchange\.x, world\.exchange\.z/);
 });
 
 test('the Exchange distinguishes solo from a selected World 1 waiting on welcome', () => {
