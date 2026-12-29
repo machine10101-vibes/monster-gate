@@ -70,7 +70,7 @@ export const FACES = {
   "lumivane": "746640aa",
   "magmalord": "de62263d",
   "maskedcount": "b9109df8",
-  "midnightsting": "dbb5d012",
+  "midnightsting": "0b6bf4e8",
   "moonbound": "0bd356bb",
   "morrowgaunt": "9b2d32ea",
   "mothcaller": "89a69499",

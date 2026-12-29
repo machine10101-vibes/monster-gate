@@ -33,6 +33,8 @@ const WALKERS = [
   ['twainblade', 1.3, 3.6, 0.14, ['wander', 'crosscut', 'passing', 'twinwheel', 'bothhalves', 'bladetoss'], null],
   ['tidecrab', 1.2, 3, 0.18, ['wander', 'clamp', 'blowhole', 'bilgejet', 'recover'], null],
   ['weigher', 1.2, 3, 0.16, ['wander', 'verdict', 'scalestip', 'measure', 'balance', 'sentence'], null],
+  // (Its sting goes into the floor, and it goes under it itself: tests/midnightsting-model.test.js sees to it that nothing else does.)
+  ['midnightsting', 1.2, 3, 0.65, ['wander', 'pincers', 'venomfan', 'tailsweep', 'recover'], null],
   ['grizzly', 1.4, 4.2, 0.12, ['roar']],
   ['trex', 1.6, 5, 0.2, ['roam', 'roar']],
   ['scorpion', 1.4, 4.2, 0.1, ['wander']],
