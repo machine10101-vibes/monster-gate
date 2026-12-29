@@ -1983,6 +1983,7 @@ class Game {
     this.player.lookOpts = lookOptions(char.look);
     this.player.armorKey = null;
     this.rebindFromProgress();
+    this.syncAccountMounts();
     if (!this.progress.data.hunter) {
       // restoreHunter has no snapshot to apply to a brand new hunter.
       this.standAt({ x: 72, z: 72.5, yaw: 0 });
@@ -1991,7 +1992,6 @@ class Game {
       this.player.stamina = this.player.maxStamina;
       this.snapCamera();
     }
-    this.syncAccountMounts();
     this.net.name = char.name;
     try {
       localStorage.setItem('mg-name', char.name);
