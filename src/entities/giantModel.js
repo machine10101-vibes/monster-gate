@@ -6,5 +6,4 @@ import { rigOf } from './giantRig.js';
  * wind up and strike as fighting men do, but nothing of the swordsman is left on it: every piece is a body of its own.
  * (The dead of the Tomb of Riddles are in src/entities/tombJackal.js, embalmer.js and sunVizier.js.)
  */
-export const buildRedHandmaid = rigOf('rh', BLOOD.handmaidExtras, true);
 export const buildCastleHalberd = rigOf('hd', BLOOD.halberdExtras, true);

@@ -27,6 +27,7 @@ const WALKERS = [
   ['kennelhound', 1.5, 4.8, 0.14, ['wander', 'recover']],
   ['brasssentinel', 1.4, 3.4, 0.15, ['wander']],
   ['palefootman', 1.2, 3.5, 0.15, ['wander'], null],
+  ['redhandmaid', 1.2, 3.1, 0.15, ['wander'], null],
   ['starreader', 1.2, 3, 0.1, ['wander'], null],
   ['springwinder', 1.2, 2.9, 0.1, ['wander'], null],
   ['lanternmaiden', 1.1, 3.2, 0.14, ['wander', 'snuff', 'moths', 'lampfall', 'longwick'], null],

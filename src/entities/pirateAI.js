@@ -33,9 +33,10 @@ import { EMBER_BOLT, MAGMA } from '../data/magmaLord.js';
 import { HELL, HELL_BOLT } from '../data/pitTyrant.js';
 import { SUN, TOMB_BOLT } from '../data/greatSphinx.js';
 import { BLOOD, BLOOD_BOLT, BRASS, GRAND_MOBS, STAR_BOLT } from '../data/grandBosses.js';
-import { buildCastleHalberd, buildRedHandmaid } from './giantModel.js';
+import { buildCastleHalberd } from './giantModel.js';
 import { buildBrassSentinel } from './grand/mobs/brassSentinel.js';
 import { buildPaleFootman } from './grand/mobs/footman.js';
+import { buildRedHandmaid } from './grand/mobs/handmaid.js';
 import { buildSpringwinder } from './grand/mobs/springwinder.js';
 import { buildStarReader } from './grand/mobs/starReader.js';
 import { buildTombJackal } from './tombJackal.js';
@@ -244,7 +245,7 @@ FX.starreader = { ...FX.pirate, ...STAR_FX, burst: [BRASS.night, BRASS.nightHi, 
 FX.springwinder = { ...FX.pirate, ...STAR_FX, burst: [BRASS.brass, BRASS.steel, BRASS.gold], death: [BRASS.brassDeep, BRASS.brass, BRASS.night, BRASS.sun], plateY: 4.5, heavy: true };
 const BLOOD_FX = { spark: [BLOOD.white, BLOOD.bloodHi, 0xffffff], tele: BLOOD.blood };
 FX.palefootman = { ...FX.pirate, ...BLOOD_FX, burst: [BLOOD.wine, BLOOD.silverHi, BLOOD.blood], death: [BLOOD.wine, BLOOD.silver, BLOOD.pale, BLOOD.blood], plateY: 3.7 };
-FX.redhandmaid = { ...FX.pirate, ...BLOOD_FX, burst: [BLOOD.cloth, BLOOD.pale, BLOOD.blood], death: [BLOOD.black, BLOOD.pale, BLOOD.blood, BLOOD.bloodDeep], plateY: 2.9 };
+FX.redhandmaid = { ...FX.pirate, ...BLOOD_FX, burst: [BLOOD.cloth, BLOOD.pale, BLOOD.blood], death: [BLOOD.black, BLOOD.pale, BLOOD.blood, BLOOD.bloodDeep], plateY: 3.1 };
 FX.castlehalberd = { ...FX.pirate, ...BLOOD_FX, burst: [BLOOD.black, BLOOD.silver, BLOOD.blood], death: [BLOOD.black, BLOOD.silverDeep, BLOOD.wine, BLOOD.blood], plateY: 4.2, heavy: true };
 FX.drownedpirate = {
   ...FX.cursedpirate,

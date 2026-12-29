@@ -205,8 +205,8 @@ export function cutLimb(group, y, stops, carry = []) {
 
 /* ------------------------------- the rigs ------------------------------- */
 /** Those of the two great instances whose wrists and ankles are their own. */
-const JOINTED = new Set(['palefootman', 'courtthrall', 'bloodacolyte', 'gravehusk', 'gravewright', 'grimmaul', 'hask', 'sercorvin', 'countess', 'vorgrath', 'doctorthorne', 'patchwork', 'evaine', 'sunlessduke', 'hiveguard', 'mothcaller', 'brannoch', 'quillmarrow', 'vesskir', 'lumivane', 'omm', 'skolath', 'oletha', 'brasssentinel', 'starreader', 'springwinder']);
-const PIRATE_RIG = ['redhandmaid', ...GREAT_TYPES.filter((t) => GREAT_BOSSES[t].form === 'man' && !JOINTED.has(t)), ...Object.keys(GREAT_MOBS).filter((t) => GREAT_MOBS[t].kind !== 'crawler' && !JOINTED.has(t))];
+const JOINTED = new Set(['redhandmaid', 'palefootman', 'courtthrall', 'bloodacolyte', 'gravehusk', 'gravewright', 'grimmaul', 'hask', 'sercorvin', 'countess', 'vorgrath', 'doctorthorne', 'patchwork', 'evaine', 'sunlessduke', 'hiveguard', 'mothcaller', 'brannoch', 'quillmarrow', 'vesskir', 'lumivane', 'omm', 'skolath', 'oletha', 'brasssentinel', 'starreader', 'springwinder']);
+const PIRATE_RIG = [...GREAT_TYPES.filter((t) => GREAT_BOSSES[t].form === 'man' && !JOINTED.has(t)), ...Object.keys(GREAT_MOBS).filter((t) => GREAT_MOBS[t].kind !== 'crawler' && !JOINTED.has(t))];
 /** Two hands on one haft: the fists hang on the hands themselves and turn with it, so no wrist is cut. */
 const HAFTED = ['castlehalberd'];
 const ORC_RIG = ['orcscout', 'orcwarrior', 'orcwarlock'];
@@ -333,10 +333,9 @@ function pitchOf(o, root) {
 }
 const lowest = (L, root) => Math.min(at(L.foot, ...L.heel, root)[0], at(L.foot, ...L.toe, root)[0]);
 const AIRBORNE = /leap|jump|pounce|air|ascend|descend|fly|dive|vault/;
-const STRIKING = /^(attack|strike|bite|claw|rake|slam|rend|cleave|swipe|slash|cast|hurl)/;
 
 /**
- * Turns the wrists and the ankles for this frame, after the monster's own animation. `rootY` is how high that
+ * Turns the ankles for this frame, after the monster's own animation. `rootY` is how high that
  * animation holds the body; returns how high to hold it, with the lowest foot on the ground.
  */
 export function poseJoints(m, dt, rootY) {
@@ -370,24 +369,6 @@ export function poseJoints(m, dt, rootY) {
     want = clamp(want, -0.85, 0.85);
     L.foot.rotation.x += (want - L.foot.rotation.x) * kf;
   }
-  const kh = 1 - Math.exp(-dt * 16);
-  for (const H of J.hands) {
-    const a = pitchOf(H.fore, J.root);
-    const v = H.last === null ? 0 : clamp((a - H.last) / dt, -14, 14);
-    H.last = a;
-    H.v += (v - H.v) * Math.min(1, dt * 14);
-    let want;
-    if (H.grip) want = H.weapon ? clamp(H.weapon.rotation.x * 0.2, -0.3, 0.35) : /wind/.test(st) ? -0.3 : STRIKING.test(st) ? 0.3 : 0;
-    else {
-      // Hanging from the wrist: the further forward the forearm, the more the hand drops; held high it opens instead.
-      const hang = a > 0 ? -a * 0.4 : a > -1.2 ? -a * 0.5 : 0.6 - (-1.2 - a) * 0.75;
-      want = Math.max(-0.35, hang) - H.v * 0.055;
-      if (/wind/.test(st)) want -= 0.25;
-      else if (STRIKING.test(st)) want += 0.2;
-      want = clamp(want, -0.6, 0.85);
-    }
-    H.g.rotation.x += (want - H.g.rotation.x) * kh;
-  }
   if (!J.plant) return rootY;
   let to = rootY;
   if (!airborne) {
@@ -399,11 +380,10 @@ export function poseJoints(m, dt, rootY) {
   return J.off;
 }
 
-/** A fallen monster's hands and feet go limp. */
+/** A fallen monster's feet go limp. */
 export function relaxJoints(m, dt) {
   const J = m.model.joints;
   if (!J || m.model.walk) return;
   const k = Math.min(1, dt * 5);
   for (const L of J.legs) L.foot.rotation.x += (0.35 - L.foot.rotation.x) * k;
-  for (const H of J.hands) if (!H.grip) H.g.rotation.x += (0.3 - H.g.rotation.x) * k;
 }
