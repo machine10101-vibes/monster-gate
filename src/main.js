@@ -138,7 +138,7 @@ import { MOUNTS, mountGearId, rideLevelBlock } from './data/mounts.js';
 import { horseReady, warmHorse } from './world/horseModels.js';
 import { keyLabel } from './engine/keybinds.js';
 import { Catalog } from './ui/catalog.js';
-import { Gathering } from './systems/gather.js';
+import { Gathering, creditGather } from './systems/gather.js';
 import { tickBuryGraves } from './systems/buryFx.js';
 import { GOODS, LEVEL_SKILLS } from './data/gathering.js';
 import { squareBagWithRecord } from './systems/rewardSync.js';
@@ -5626,7 +5626,7 @@ class Game {
     else if (reward.kind === 'material') added = this.progress.addPart(String(reward.id), amount);
     if (added > 0) {
       this.itemsChanged();
-      if (reward.kind === 'good' && reward.source === 'gather') this.applyJournal(this.journal?.onGather(String(reward.id), added));
+      if (reward.kind === 'good' && reward.source === 'gather') creditGather(this, String(reward.id), added);
     }
     if (added > 0) noteLoot(reward.kind === 'material' ? 'material' : 'good', String(reward.id), added);
     if (added < amount) {
@@ -6574,7 +6574,7 @@ class Game {
     this.audio.coin();
     this.hud.toast(`Bought ${it.name}`, 1200);
     this.progress.act('buy', 1, id);
-    const a = this.world.alchemy;
+    const a = this.hud.panelId === 'market' ? this.world.market : this._alchemySpot || this.world.alchemy;
     if (a) this.fx.burst(a.x, a.y + 0.7, a.z, id === 'manapotion' ? [0x4ec8ff, 0xffffff] : [0xff6a8a, 0xffffff], 10, 2, 0.07, 0.6, -1, 1);
     return true;
   }
@@ -7040,7 +7040,8 @@ class Game {
     this.itemsChanged();
     this.audio.coin();
     this.hud.toast(`Bought ${g.name}`, 1200);
-    const a = this.world.alchemy;
+    this.progress.act('buy', 1, id);
+    const a = this.hud.panelId === 'market' ? this.world.market : this._alchemySpot || this.world.alchemy;
     if (a) this.fx.burst(a.x, a.y + 0.7, a.z, [0xff6a8a, 0xffd27a, 0xffffff], 10, 2, 0.07, 0.6, -1, 1);
     return true;
   }
@@ -7050,6 +7051,7 @@ class Game {
     if (!g || !g.heal || this.progress.good(id) < 1) return false;
     if (!this.player.tryEat(g)) return false;
     this.progress.takeGood(id, 1);
+    this.itemsChanged();
     return true;
   }
 

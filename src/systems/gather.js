@@ -71,6 +71,13 @@ const COOK_REACH = 1.7;
 const rand = (a, b) => a + Math.random() * (b - a);
 const fmtXp = (n) => (Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1));
 
+/** Count a fresh harvest once, whether kept in the bag or dropped at the hunter's feet. */
+export function creditGather(game, id, amount) {
+  if (!(amount > 0)) return;
+  game.applyJournal?.(game.journal?.onGather(id, amount));
+  if (game.bounties?.onGather(id, amount) && game.hud?.panelId === 'quest') game.hud.journalRefresh?.();
+}
+
 /** Levels, XP drops and the mining and fishing routines. */
 export class Gathering {
   constructor(game) {
@@ -634,20 +641,21 @@ export class Gathering {
     const nodeId = n.serverId || (g.mmo.entities?.nodes || []).find((entry) =>
       entry.type === n.type && Math.hypot(entry.x - n.x, entry.z - n.z) < 1.5)?.id;
     if (!nodeId || s.serverPending || (s.serverRetryAt || 0) > Date.now()) return;
+    const address = g.progress?.address;
     s.serverPending = true;
     if (!g.mmo.gatherNode(nodeId, (result) => {
       s.serverPending = false;
+      if (address !== g.progress?.address || result?.code === 'offline') return;
       if (result?.ok && Array.isArray(result.spilled) && result.spilled.length) this.onSpilled(result.spilled);
+      // A harvest can land after walking away. Only its own action may be stopped or retried.
+      if (this.session !== s) return;
       if (result?.ok) {
         // The flourish and the prize flying home come with World 1's 'gathered' word, on every screen at once (onGathered).
         // A rock or a tree is gone. A fishing spot comes back, so the hunter stays and casts again.
-        if (this.session === s) {
-          if (staysOnSpot(s.kind) && this.landCatch(s, result.reward_id || catchId, !!result.spilled?.length)) return;
-          if (staysOnSpot(s.kind)) this.settleSpot(s);
-          else this.cancel();
-        }
-      }
-      else if (result?.miss) {
+        if (staysOnSpot(s.kind) && this.landCatch(s, result.reward_id || catchId, !!result.spilled?.length)) return;
+        if (staysOnSpot(s.kind)) this.settleSpot(s);
+        else this.cancel();
+      } else if (result?.miss) {
         if (staysOnSpot(s.kind)) s.slip = 'Nothing takes it';
         else if (Math.random() < 0.35) g.hud.toast(s.kind === 'shear' ? 'The sheep wriggles. The fleece holds on.' : 'Your pickaxe did not uncover ore.', 700);
       } else if (/^Requires .* \(your saved level is \d+\)/.test(result?.message || '') && this.localLevelMeets(n, catchId) && (s.syncTries = (s.syncTries || 0) + 1) <= 2) {
@@ -690,7 +698,7 @@ export class Gathering {
     const names = spilled.map(({ id, qty }) => `${(qty | 0) > 1 ? `${qty | 0} ` : ''}${GOODS[id]?.name || id}`).join(', ');
     g.hud.toast(`${INVENTORY_FULL}: ${names} dropped at your feet. Only you can see it for 5 minutes.`, 3200);
     // It was gathered all the same: quests that count gathering count it.
-    for (const { id, qty } of spilled) if (GOODS[id] && (qty | 0) > 0) g.applyJournal?.(g.journal?.onGather(id, qty | 0));
+    for (const { id, qty } of spilled) if (GOODS[id] && (qty | 0) > 0) creditGather(g, id, qty | 0);
   }
 
   /** The server account save may be a little behind the local skill level. */
@@ -719,8 +727,8 @@ export class Gathering {
     const g = this.game;
     const P = g.player.pos;
     const added = this.bagGood(rock.ore, 1, n.x, n.y + 0.9, n.z);
+    creditGather(g, rock.ore, 1);
     if (added) {
-      if (g.bounties?.onGather(rock.ore, 1) && g.hud.panelId === 'quest' && g.hud.journalRefresh) g.hud.journalRefresh();
       noteLoot('good', rock.ore, added);
       g.hud.toast(`You manage to mine some ${n.type}.`, 1800);
       g.hud.floatText(...g.screenOf(P.x, P.y + 3.7, P.z), `+1 ${GOODS[rock.ore].name}`, 'gold');
@@ -781,8 +789,8 @@ export class Gathering {
     const g = this.game;
     const P = g.player.pos;
     const added = this.bagGood(tree.log, 1, n.x, n.y + 1.2, n.z);
+    creditGather(g, tree.log, 1);
     if (added) {
-      if (g.bounties?.onGather(tree.log, 1) && g.hud.panelId === 'quest' && g.hud.journalRefresh) g.hud.journalRefresh();
       noteLoot('good', tree.log, added);
       g.hud.toast(`You get some ${GOODS[tree.log].name.toLowerCase()}.`, 1800);
       g.hud.floatText(...g.screenOf(P.x, P.y + 3.7, P.z), `+1 ${GOODS[tree.log].name}`, 'gold');
@@ -850,8 +858,8 @@ export class Gathering {
     const P = g.player.pos;
     const id = fleeceId(sheep.id);
     const added = this.bagGood(id, 1, n.x, n.y + 1, n.z);
+    creditGather(g, id, 1);
     if (added) {
-      if (g.bounties?.onGather(id, 1) && g.hud.panelId === 'quest' && g.hud.journalRefresh) g.hud.journalRefresh();
       noteLoot('good', id, added);
       g.hud.toast(`You shear a ${GOODS[id].name.toLowerCase()}.`, 1800);
       g.hud.floatText(...g.screenOf(P.x, P.y + 3.7, P.z), `+1 ${GOODS[id].name}`, 'gold');
@@ -1567,10 +1575,9 @@ export class Gathering {
     const P = g.player.pos;
     const fish = s.fish;
     const added = this.bagGood(fish.id, 1, tx, sp.y + 0.3, tz);
+    creditGather(g, fish.id, 1);
     if (added) {
-      g.applyJournal?.(g.journal?.onGather(fish.id, added));
       noteLoot('good', fish.id, added);
-      if (g.bounties?.onGather(fish.id, added) && g.hud.panelId === 'quest' && g.hud.journalRefresh) g.hud.journalRefresh();
       g.hud.toast(fish.catchText, 1800);
       g.hud.floatText(...g.screenOf(P.x, P.y + 3.7, P.z), `+1 ${GOODS[fish.id].name}`, 'gold');
     }

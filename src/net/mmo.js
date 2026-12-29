@@ -409,6 +409,7 @@ export class MmoClient {
     clearTimeout(this.timer);
     this.timer = 0;
     if (this.ws) {
+      this.settleGathers();
       const ws = this.ws;
       this.ws = null;
       try { ws.close(); } catch { /* already closing */ }
@@ -543,6 +544,7 @@ export class MmoClient {
     this.maybeClearAuthRejection();
     if (this.closed || this.fatal || !this.url || !this.Socket) return;
     if (this.ws) {
+      this.settleGathers();
       const prev = this.ws;
       this.ws = null;
       try { prev.close(); } catch { /* already closing */ }
@@ -578,6 +580,7 @@ export class MmoClient {
     const onClose = (event) => {
       if (this.ws !== ws) return;
       this.stopPing();
+      this.settleGathers();
       this.settleMarket();
       this.pvpQueueMode = null;
       this.pvpProposalId = null;
@@ -961,8 +964,7 @@ export class MmoClient {
       return;
     }
     if (msg.type === 'gather_result') {
-      const pending = this.pendingGather.get(String(msg.request_id || ''));
-      if (pending) { this.pendingGather.delete(String(msg.request_id)); pending(msg); }
+      this.pendingGather.get(String(msg.request_id || ''))?.(msg);
       return;
     }
     if (msg.type === 'skill_cast') {
@@ -1563,12 +1565,28 @@ export class MmoClient {
     return true;
   }
 
+  settleGathers() {
+    if (!this.pendingGather?.size) return;
+    for (const finish of [...this.pendingGather.values()]) finish({ ok: false, code: 'offline' });
+  }
+
   gatherNode(nodeId, done, catchId = null, room = null) {
     if (!this.ws || this.ws.readyState !== 1 || !nodeId) return false;
     const request_id = `gather_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    this.pendingGather.set(request_id, done || (() => {}));
-    // `room`: how many of each yield the bag still takes; World 1 lays the rest on the ground under the hunter.
-    this.ws.send(encode('gather', { node_id: String(nodeId), catch_id: catchId, request_id, ...(room ? { room } : {}) }));
+    const finish = (result) => {
+      if (!this.pendingGather.delete(request_id)) return;
+      clearTimeout(timer);
+      done?.(result);
+    };
+    const timer = setTimeout(() => finish({ ok: false, code: 'timeout', message: 'No gathering reply from World 1.' }), 12000);
+    this.pendingGather.set(request_id, finish);
+    try {
+      this.ws.send(encode('gather', { node_id: String(nodeId), catch_id: catchId, request_id, ...(room ? { room } : {}) }));
+    } catch {
+      clearTimeout(timer);
+      this.pendingGather.delete(request_id);
+      return false;
+    }
     return true;
   }
 
@@ -1846,6 +1864,7 @@ export class MmoClient {
     this.clearWake();
     this.wakeGen += 1;
     clearTimeout(this.timer);
+    this.settleGathers();
     if (this.ws) {
       try { this.ws.close(); } catch { /* already closing */ }
       this.ws = null;
@@ -1870,6 +1889,7 @@ export class MmoClient {
     this.stopPing();
     this.stopTokenWatch();
     clearTimeout(this.timer);
+    this.settleGathers();
     this.settleMarket();
     for(const [id,pending] of this.pendingSocial){clearTimeout(pending.timer);pending.resolve({ok:false,code:'offline',message:'World connection closed before the action was confirmed.'});this.pendingSocial.delete(id);}
     if (this.ws) {

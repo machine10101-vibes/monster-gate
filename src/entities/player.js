@@ -732,9 +732,11 @@ export class Player {
     if (fx.eat) g.audio.tone(320, 0.06, 'square', 0.1, 120);
     else g.audio.potion();
     if (fx.heal) {
+      const before = this.hp;
       this.heal(fx.heal);
+      const got = g.mmoFigure ? fx.heal : Math.round(this.hp - before);
       g.fx.burst(this.pos.x, this.pos.y + 1.3, this.pos.z, [0xff6a8a, 0xffc0cc, 0xffffff], 14, 1.8, 0.08, 0.9, -1.5, 0.6);
-      g.hud.floatText(...g.screenOf(this.pos.x, this.pos.y + 2, this.pos.z), '+' + fx.heal, 'heal');
+      if (got > 0) g.hud.floatText(...g.screenOf(this.pos.x, this.pos.y + 2, this.pos.z), '+' + got, 'heal');
     }
     if (fx.mana || fx.manaOn) {
       const before = this.mana;
@@ -847,6 +849,10 @@ export class Player {
   /** Eat a gathered good from the bag. */
   tryEat(good) {
     if (this.dead || this.state === 'roll' || this.state === 'stagger' || this.state === 'attack' || this.state === 'use') return false;
+    if (this.game.mmo?.pvpMatchId) {
+      this.game.hud.toast('Consumables are disabled in the Colosseum', 1400);
+      return false;
+    }
     if (this.hp >= this.maxHp) {
       this.game.hud.toast('Already at full health', 1200);
       return false;
