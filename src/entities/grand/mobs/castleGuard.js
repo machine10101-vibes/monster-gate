@@ -1,14 +1,12 @@
 import * as THREE from 'three';
 import { S } from '../../../data/pirates.js';
-import { forge, met, tone, prof, steel, wraps, lit, poly, less, disc } from '../../forgeKit.js';
+import { forge, met, tone, prof, steel, poly, less, disc } from '../../forgeKit.js';
 import { C, wet, fluted, rivet, noise, wrapT } from '../castleKit.js';
 
 /**
  * The household of Castle Sangrave, on the swordsman's rig (src/entities/pirates.js) and in its units: 43 to the
- * hip, 22 more to the shoulder, +z ahead.
+ * hip, 22 more to the shoulder, +z ahead. (The Footman has a body of his own: src/entities/grand/footmanForm.js.)
  *
- * Sangrave Footman     long dead and still in service: wine velvet and silver braid, a powdered wig in rolls, a lit
- *                      candlestick held up in his left hand and a sabre in his right.
  * Crimson Handmaid     black gown, white apron, a red ribbon over her eyes and red gloves to the elbow; a basin on her
  *                      right hand and a silver jug in her left, and it is not wine she throws.
  * Castle Halberdier    fluted black plate under an oxblood tabard, a slit of red in a beaked helm, a halberd twice as
@@ -72,213 +70,14 @@ function bare(parts, { shoulder = 15, hips = 5.3 } = {}) {
 const SIDES = [[-1, 'L'], [1, 'R']];
 const K = 1.2;
 const foldAt = (n, wander = 0.5) => (y, a) => Math.cos(a * n + Math.sin(y * 0.11 + a) * wander);
-/** Wine velvet: `u` -1 in the hollow of a fold to 1 on its crest. */
-const wine = (u, k = 1) => tone(u > 0.55 ? C.velvetMid : u < -0.5 ? C.velvetLo : C.velvet, k);
+/** Black cloth: `u` -1 in the hollow of a fold to 1 on its crest. */
 const sable = (u, k = 1) => tone(u > 0.6 ? C.clothHi : u < -0.5 ? C.clothLo : C.cloth, k);
 const white = (u, k = 1) => tone(u > 0.4 ? C.linenHi : u < -0.55 ? C.linenLo : C.linen, k);
 const PALE = [0x9a93a2, 0xc9c2cc, 0xe9e4ea];
-const HAIR = [0xb4b0b8, 0xdcd8dc, 0xfaf8f8];
-const flame = (h) => lit(h > 0.6 ? 0xffffff : h > 0.25 ? C.candleHi : C.candle);
-/** A candle standing at (x, y, z): wax that has run, and its flame. */
-function candle(f, x, y, z, h, r = 1.25) {
-  f.tube([[x, y, z], [x, y + h, z]], r, (t, q, px) => (t > 0.9 ? C.linenHi : px < x - r * 0.4 ? C.waxLo : C.wax), { curve: false });
-  f.tube([[x + r * 0.9, y + h - 0.4, z], [x + r, y + h * 0.35, z]], [0.7, 0.45], () => C.wax, { curve: false });
-  f.tube([[x, y + h, z], [x, y + h + 2, z], [x + 0.2, y + h + 4.4, z]], (t) => 1.25 * Math.sin(Math.PI * Math.min(1, 0.25 + t * 0.75)) + 0.12, (t, q) => flame(1 - q * 0.6 - t * 0.5));
-}
 /** A fist in the frame of the hand itself, closed on what runs from back to front. */
 function fist(f, k, paint, y = 0) {
   f.block(0, y, 0.2, 2.7, 2.5, 3.7, (x, yy, z) => paint(wrapT(z + 3.7, 1.85) < 0.42 ? 0 : yy > y + 0.6 ? 2 : 1), 1);
   f.block(-k * 1.8, y + 2.1, 1.4, 1.1, 1.1, 2.4, () => paint(2), 0.6);
-}
-
-/* ------------------------------ the Sangrave Footman ------------------------------ */
-
-function footmanCoat() {
-  const f = forge({ K, x: 13, y: [-4, 30], z: [-11, 13] });
-  const R = prof([-3.6, 7.2], [1, 6.2], [9, 7.6], [18, 9.4], [22, 8], [24.4, 4.6]);
-  turned(f, -3.6, 24.4, R, (y, a) => {
-    const w = Math.abs(a);
-    const open = 0.34 + Math.max(0, y - 10) * 0.028 + Math.max(0, 4 - y) * 0.05;
-    if (w < open) return w < 0.06 ? tone(C.silverDim, 0.9) : noise(a * 9, y, 0, 2.3, 51) > 0.72 ? C.silverMid : C.linen;
-    if (w < open + 0.17) return met(C.silverHi);
-    // The seams at the sides, and braid across the breast.
-    if (w < 1.3 && y > 5 && y < 19 && wrapT(y - 5, 4.6) < 1.15) return met(C.silverMid);
-    if (Math.abs(w - 1.95) < 0.07) return C.velvetLo;
-    return wine(w > 2.2 ? -0.1 : 0.2 - Math.abs(y - 14) * 0.02, w < 1.3 ? 1.06 : 0.96);
-  }, { flat: 0.76 });
-  for (let i = 0; i < 4; i++) for (const k of [-1, 1]) rivet(f, k * 4.7, 7 + i * 4.6, 6.6 - (i ? 0 : 0.5), 0.95);
-  for (let i = 0; i < 4; i++) rivet(f, 0, 2 + i * 3.4, 5.6 + i * 0.42, 0.75, C.velvetHi, C.velvet);
-  // The collar stands up behind the head.
-  turned(f, 21.6, 28.4, (y) => 6.2 + (y - 21.6) * 0.16, (y, a, q) => (Math.abs(a) < 0.62 || q < 0.72 ? null : y > 27.2 || Math.abs(a) < 0.78 ? met(C.silverHi) : C.velvetLo), { flat: 0.9 });
-  turned(f, 21, 26.6, 4.5, (y) => (y < 25.4 ? C.linen : C.linenHi), { flat: 0.92 });
-  // Lace at the throat, fall upon fall.
-  for (const [y, z, w] of [[22.6, 5.8, 3.4], [20, 7.4, 3.9], [17.2, 8.2, 3.2], [15, 8.4, 2]]) f.orb(0, y, z, w, 2, 1.8, (dx, dy) => (dy < -0.35 ? C.linenHi : wrapT(dx * 3.2, 1) < 0.28 ? C.linenLo : C.linen), 2.4);
-  f.orb(0, 21.6, 9.2, 1.25, 1.5, 1, (dx, dy) => wet(0.7 - Math.hypot(dx, dy) * 0.6));
-  // Epaulettes.
-  for (const k of [-1, 1]) f.orb(k * 11, 22, 0, 3.6, 1.6, 4.2, (dx, dy, dz) => met(Math.hypot(dx, dz) > 0.76 ? C.silverHi : C.silver));
-  return made(f);
-}
-function footmanHips() {
-  const f = forge({ K, x: 10, y: [-10, 3], z: [-10, 10] });
-  turned(f, -8, 0, prof([-8, 6.4], [-3, 7], [0, 6.6]), (y, a) => sable(foldAt(6)(y, a) * 0.8), { flat: 0.8 });
-  // The points of the waistcoat.
-  for (const k of [-1, 1]) f.fill(-9, -8, 2, 9, 2, 8.4, (x, y, z) => {
-    const u = x * k;
-    if (u < 0.3 || u > 6 || y < -3.2 - (6 - Math.abs(u - 3)) * 0.7) return null;
-    const R = 6.4 * Math.sqrt(Math.max(0, 1 - (x / 8.4) ** 2));
-    if (Math.abs(z - R) > 0.75) return null;
-    return y < -2.2 - (6 - Math.abs(u - 3)) * 0.7 || u < 1.1 ? met(C.silverHi) : noise(x, y, 0, 2.3, 51) > 0.72 ? C.silverMid : C.linen;
-  });
-  return made(f);
-}
-/** One tail of the coat, from the small of the back to the calf. */
-const footmanTail = (k) => {
-  const f = forge({ K, x: 10, y: [-37, 3], z: [-7, 11] });
-  f.fill(-7, -36, -6, 7, 2, 10, (x, y, z) => {
-    const d = -y, t = Math.max(0, d / 35), u = x * k;
-    const inner = -3.6 - t * 0.4, outer = 5.4 + t * 1.3;
-    if (u < inner || u > outer) return null;
-    // It comes round the hip at the top and swings out at the hem.
-    const wrap = Math.max(0, (u - 1) / 5) ** 2 * (5.6 - t * 2);
-    const at = -1 - t * t * 2.6 + wrap + Math.sin(u * 1.1 + 0.4) * 0.45 * t;
-    const o = z - at;
-    if (Math.abs(o) > 0.72) return null;
-    const e = Math.min(u - inner, outer - u, 35 - d - Math.abs(u - 1) * 0.3);
-    if (e < 0) return null;
-    if (o > 0.1 && e > 1) return C.linenLo;
-    if (e < 1.1) return met(C.silverHi);
-    if (e > 2.1 && e < 2.8) return met(C.silverDim);
-    return wine(Math.sin(u * 1.1 + 0.4), 1.02 - t * 0.12);
-  });
-  for (let i = 0; i < 2; i++) rivet(f, k * 1.2, -2 - i * 4, -2, 1.1);
-  return made(f);
-};
-function footmanHead() {
-  const f = forge({ K: 1.35, x: 13, y: [-16, 24], z: [-15, 11] });
-  // A long face, a good while dead.
-  f.fill(-6, -2.4, -6, 6, 13, 8, (x, y, z) => {
-    const v = (y - 6) / 8.2;
-    const w = 5.1 * Math.sqrt(Math.max(0, 1 - Math.abs(v) ** 2.6)) * (y < 3 ? 0.7 + (y + 2.4) * 0.055 : 1);
-    const front = 5.4 - Math.max(0, -v) * 0.8 - (x / 5.2) ** 2 * 2.6;
-    if (Math.abs(x) > w || z > front || z < -5) return null;
-    const ax = Math.abs(x);
-    if (Math.abs(y - 6.5) < 1.5 - (ax - 2.3) ** 2 * 0.3 && Math.abs(ax - 2.4) < 1.6) {
-      // Sunk eyes with a coal in each.
-      if (z > front - 1.1) return 0;
-      return Math.abs(y - 6.3) < 0.4 && Math.abs(ax - 2.2) < 0.75 ? wet(0.5) : 0x2a1a24;
-    }
-    if (Math.abs(y - 1.6 + ax * 0.12) < 0.42 && ax < 2.6) return 0x5a1c28;
-    if (y > 2 && y < 5 && ax > 2.6 && z > 1) return PALE[0];
-    if (Math.abs(y - 8.6 - ax * 0.12) < 0.4 && ax > 0.9 && ax < 4) return PALE[0];
-    return z > front - 0.7 && y > 9 ? PALE[2] : PALE[1];
-  });
-  f.tube([[0, 7.4, 4.8], [0, 4.6, 6.8], [0, 3.6, 5.4]], [0.75, 0.95], (t) => PALE[t > 0.7 ? 0 : 2]);
-  for (const k of [-1, 1]) f.orb(k * 5.1, 5.4, -0.6, 0.9, 1.7, 1.3, () => PALE[0]);
-  // The wig: swept up off the brow, three rolls over each ear, and a queue in a black bow.
-  const comb = (x, y, z) => HAIR[wrapT(Math.atan2(x, 3) * 4 + y * 0.1 + z * 0.1, 1) < 0.24 ? 0 : z > 1 || y > 13 ? 2 : 1];
-  f.fill(-8, 2, -9, 8, 20, 6, (x, y, z) => {
-    const lift = Math.max(0, y - 8);
-    const w = 6.9 * Math.sqrt(Math.max(0, 1 - Math.abs((y - 8.6) / 9.6) ** 2.6));
-    const d0 = -7.6 * Math.sqrt(Math.max(0, 1 - ((y - 8) / 10.4) ** 2)), d1 = y < 10 ? -1 : 5.2 - (y - 12) ** 2 * 0.1;
-    if (Math.abs(x) > w || z < d0 + (x / 7) ** 2 * 3 || z > d1 - (x / 7) ** 2 * 2.4 || (y < 3.4 && z > -3)) return null;
-    return comb(x, y, z + lift * 0.2);
-  });
-  for (const k of [-1, 1]) for (const [y, r] of [[9.4, 2], [5.6, 2.1], [1.8, 1.9]]) {
-    f.tube([[k * 7, y, -5.4], [k * 7.3, y, 2.4]], r, (t, q, x, yy, z) => (t > 0.93 || t < 0.07 ? (q < 0.36 ? HAIR[0] : q > 0.66 ? HAIR[2] : HAIR[1]) : wrapT(t * 5, 1) < 0.16 ? HAIR[0] : yy > y ? HAIR[2] : HAIR[1]), { curve: false });
-  }
-  f.tube([[0, 3.4, -6.4], [0, -4, -8.8], [0, -13, -8.4]], [2, 1.1], (t) => HAIR[wrapT(t * 7, 1) < 0.22 ? 0 : 1]);
-  for (const k of [-1, 1]) {
-    f.orb(k * 3.1, 0.8, -8.8, 3, 1.9, 1.1, (dx) => (Math.abs(dx) > 0.8 ? C.clothHi : C.clothLo));
-    f.tube([[k * 0.8, 0.4, -9.2], [k * 2.2, -4.4, -9.8]], [0.9, 1.3], () => C.clothLo);
-  }
-  f.orb(0, 0.8, -9, 1.2, 1.3, 1.3, () => C.clothHi);
-  return f.done({ size: S / 1.35 });
-}
-function footmanSleeve(k) {
-  const f = forge({ K, x: 8, y: [-15, 6], z: [-7, 7] });
-  const fold = foldAt(4, 1);
-  turned(f, -14, 1, prof([-14, 3.7], [-6, 4], [1, 4.5]), (y, a) => wine(fold(y, a)));
-  f.orb(0, 0.4, 0, 5, 4.2, 5, (dx, dy) => (dy > 0.3 ? met(C.silver) : wine(0.2)));
-  // The fringe of the epaulette.
-  turned(f, -5.6, 0.6, 5.5, (y, a, q) => (q < 0.8 || a * k < -0.7 || a * k > 3 ? null : wrapT(a * 3.6, 1) < 0.34 ? null : met(y > -0.8 ? C.silverHi : wrapT(y, 2) < 0.6 ? C.silverDim : C.silverMid)));
-  return made(f);
-}
-const glove = (i) => [C.linenLo, C.linen, C.linenHi][i];
-function footmanForearm(k, grip) {
-  const f = forge({ K, x: 7, y: [-20, 4], z: [-7, 7] });
-  const fold = foldAt(4, 1);
-  f.orb(0, 0, 0, 3.7, 3.7, 3.7, () => C.velvetLo);
-  turned(f, -9, 0, prof([-9, 3.4], [0, 3.6]), (y, a) => wine(fold(y, a)));
-  // The cuff, turned back and buttoned, and lace out of it.
-  turned(f, -10.4, -4.6, (y) => 4.8 + (-4.6 - y) * -0.05 + (y > -5.8 ? 0.3 : 0), (y, a) => (y > -5.6 || y < -9.4 ? met(C.silverHi) : C.linenLo));
-  for (const z of [-2, 2]) rivet(f, k * 4.7, -7.4, z, 0.9);
-  turned(f, -12.2, -10, (y, a) => 3.5 + (-10 - y) * 0.5 + 0.35 * Math.cos(a * 9), (y, a) => (Math.cos(a * 9) < -0.4 ? C.linenLo : C.linenHi));
-  void grip;
-  fist(f, k, glove, -13.6);
-  return made(f);
-}
-function footmanThigh() {
-  const f = forge({ K, x: 7, y: [-23, 3], z: [-7, 7] });
-  const fold = foldAt(5, 1);
-  turned(f, -21.4, 1.4, prof([-21.4, 3.7], [-12, 4.7], [-2, 5], [1.4, 3.6]), (y, a) => (Math.abs(Math.abs(a) - 1.57) < 0.13 ? met(C.silverMid) : sable(fold(y, a), 1.05)));
-  return made(f);
-}
-function footmanShin(k) {
-  const f = forge({ K, x: 7, y: [-22.4, 4], z: [-7, 11] });
-  turned(f, -19, 1.4, prof([-19, 2.6], [-13, 3.1], [-6, 4.1], [-1, 3.6], [1.4, 3]), (y, a) => (Math.abs(a - k * 1.5) < 0.11 && y < -8 ? C.silverMid : tone(Math.abs(a) > 1.9 ? C.linenLo : C.linenHi, 0.98)), { cz: (y) => (y < -3 ? -0.5 : 0) });
-  turned(f, -2.8, 0, 4.4, (y) => (y < -2 || y > -0.7 ? met(C.silverHi) : C.velvet));
-  f.block(k * 4.2, -1.4, 0.6, 0.9, 1.5, 1.7, () => met(C.silverHi), 0.5);
-  // The shoe: a red heel, a high tongue and a buckle on it.
-  f.fill(-3.8, -22, -4.4, 3.8, -16.4, 9.8, (x, y, z) => {
-    const w = z > 3 ? 3.3 * Math.sqrt(Math.max(0, 1 - ((z - 3) / 6.6) ** 2)) : 3.2;
-    const h = z < 2 ? -17.2 : -18.2 - (z - 2) * 0.22;
-    if (Math.abs(x) > w || y > h) return null;
-    if (y < -20 && z < -0.6) return C.velvet;
-    if (y < -20 && z < 1.2) return null;
-    return y < -21.1 ? C.clothLo : z > 5 && y > -19.8 ? C.clothHi : C.cloth;
-  });
-  f.block(0, -17.4, 3.6, 2, 1.7, 0.8, (x, y) => (Math.abs(x) > 1.2 || Math.abs(y + 17.4) > 0.9 ? met(C.silverHi) : C.clothLo), 0.4);
-  return made(f);
-}
-function footmanSabre() {
-  const f = forge({ K: 1.5, x: [-9, 9], y: 5, z: [-9, 56] });
-  f.lathe(-6.4, 4, 1.25, wraps.wind(C.velvet, C.velvetLo, 2.2));
-  f.orb(0, 0, -7, 1.9, 1.9, 1.9, (dx, dy, dz) => met(dz < -0.2 ? C.silverMid : C.silverHi));
-  f.lathe(3.4, 5, (z) => 3.9 - (z - 3.4) * 0.7, (z, ang, q) => met(q > 0.8 ? C.silverHi : wrapT(ang * 2.6, 1) < 0.2 ? C.silverLo : C.silver));
-  f.tube([[3.4, 0, 4], [4.8, 0, -1], [3, 0, -6], [0, 0, -7]], 0.7, () => met(C.silverHi));
-  f.blade({ path: [[0, 4], [1, 20], [0.4, 36], [-4.4, 53]], l: prof([0, 1.7], [0.8, 1.6], [1, 0]), r: prof([0, 1.7], [0.7, 2.1], [0.9, 1.7], [1, 0]), h: prof([0, 1], [1, 0.5]), bevel: 1.5 },
-    steel({ lo: C.silverLo, base: C.silver, hi: C.silverHi, edge: 0xffffff }, { bevel: 1.1, ridge: false, coat: (p) => (p.t > 0.04 && p.t < 0.62 && Math.abs(p.s + 0.35) < 0.5 ? (wrapT(p.a, 5) < 1.4 ? met(C.silverHi) : met(C.silverLo)) : p.t > 0.86 && p.s > -0.2 ? wet(0.35) : null) }));
-  return armed(f);
-}
-/** Five branches of silver, every candle lit. */
-function footmanLights() {
-  const f = forge({ K: 1.35, x: 14, y: [-9, 34], z: [-14, 14] });
-  turned(f, -7.6, 12, prof([-7.6, 4.4], [-6.4, 3.6], [-4.6, 1.5], [3.4, 1.3], [5, 2.6], [6.6, 1.2], [10, 1.3], [11, 2.3], [12, 1.4]), (y, a) => met(y < -6.6 || Math.abs(y - 5) < 0.6 || y > 10.8 ? C.silverHi : wrapT(a * 1.6, 1) < 0.3 ? C.silverDim : C.silver));
-  const cup = (x, y, z, h) => { turned(f, y - 1.4, y + 0.8, prof([-1.4 + y, 0.9], [y, 2.4], [y + 0.8, 2.6]), () => met(C.silverHi), { cx: x, cz: z }); candle(f, x, y + 0.6, z, h); };
-  cup(0, 13, 0, 8.4);
-  for (const [i, [x, z]] of [[10, 0], [-10, 0], [0, 10], [0, -10]].entries()) {
-    f.tube([[0, 5, 0], [x * 0.55, 2.6, z * 0.55], [x, 5, z], [x, 9.4, z]], [1.05, 0.85], (t) => met(wrapT(t * 5, 1) < 0.22 ? C.silverHi : C.silverMid));
-    cup(x, 10.6, z, [6.4, 5, 5.6, 6.8][i]);
-  }
-  return f.done({ size: S / 1.35 });
-}
-
-export function footmanExtras(parts, piece) {
-  bare(parts, { shoulder: 12.4, hips: 4.2 });
-  parts.guard = { rx: 0.1, rz: 0.12, re: -0.7, rb: -0.35, lx: -0.74, lz: 0.3, le: -1.2 };
-  parts.reach = [[54, 0]];
-  parts.body.add(piece('coat', footmanCoat));
-  parts.head.add(piece('head', footmanHead));
-  hang(parts.hip, piece, 'hips', footmanHips);
-  parts.tails = SIDES.map(([k]) => hang(parts.body, piece, `tail${k}`, () => footmanTail(k), [k * 4.4, 1, -4.6]));
-  for (const [k, s] of SIDES) {
-    parts[`arm${s}`].add(piece(`upper${s}`, () => footmanSleeve(k)));
-    parts[`elbow${s}`].add(piece(`fore${s}`, () => footmanForearm(k, k > 0)));
-    parts[`leg${s}`].add(piece('thigh', footmanThigh));
-    parts[`knee${s}`].add(piece(`shin${s}`, () => footmanShin(k)));
-  }
-  parts.sword.add(piece('sabre', footmanSabre));
-  parts.upright = hang(parts.handL, piece, 'lights', footmanLights);
 }
 
 /* ------------------------------ the Crimson Handmaid ------------------------------ */

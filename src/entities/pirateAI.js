@@ -33,8 +33,9 @@ import { EMBER_BOLT, MAGMA } from '../data/magmaLord.js';
 import { HELL, HELL_BOLT } from '../data/pitTyrant.js';
 import { SUN, TOMB_BOLT } from '../data/greatSphinx.js';
 import { BLOOD, BLOOD_BOLT, BRASS, GRAND_MOBS, STAR_BOLT } from '../data/grandBosses.js';
-import { buildCastleHalberd, buildPaleFootman, buildRedHandmaid } from './giantModel.js';
+import { buildCastleHalberd, buildRedHandmaid } from './giantModel.js';
 import { buildBrassSentinel } from './grand/mobs/brassSentinel.js';
+import { buildPaleFootman } from './grand/mobs/footman.js';
 import { buildSpringwinder } from './grand/mobs/springwinder.js';
 import { buildStarReader } from './grand/mobs/starReader.js';
 import { buildTombJackal } from './tombJackal.js';
@@ -242,7 +243,7 @@ FX.brasssentinel = { ...FX.pirate, ...STAR_FX, burst: [BRASS.brass, BRASS.brassH
 FX.starreader = { ...FX.pirate, ...STAR_FX, burst: [BRASS.night, BRASS.nightHi, BRASS.star], death: [BRASS.nightDeep, BRASS.night, BRASS.star, BRASS.starHi], plateY: 3.5 };
 FX.springwinder = { ...FX.pirate, ...STAR_FX, burst: [BRASS.brass, BRASS.steel, BRASS.gold], death: [BRASS.brassDeep, BRASS.brass, BRASS.night, BRASS.sun], plateY: 4.5, heavy: true };
 const BLOOD_FX = { spark: [BLOOD.white, BLOOD.bloodHi, 0xffffff], tele: BLOOD.blood };
-FX.palefootman = { ...FX.pirate, ...BLOOD_FX, burst: [BLOOD.wine, BLOOD.silverHi, BLOOD.blood], death: [BLOOD.wine, BLOOD.silver, BLOOD.pale, BLOOD.blood], plateY: 3 };
+FX.palefootman = { ...FX.pirate, ...BLOOD_FX, burst: [BLOOD.wine, BLOOD.silverHi, BLOOD.blood], death: [BLOOD.wine, BLOOD.silver, BLOOD.pale, BLOOD.blood], plateY: 3.7 };
 FX.redhandmaid = { ...FX.pirate, ...BLOOD_FX, burst: [BLOOD.cloth, BLOOD.pale, BLOOD.blood], death: [BLOOD.black, BLOOD.pale, BLOOD.blood, BLOOD.bloodDeep], plateY: 2.9 };
 FX.castlehalberd = { ...FX.pirate, ...BLOOD_FX, burst: [BLOOD.black, BLOOD.silver, BLOOD.blood], death: [BLOOD.black, BLOOD.silverDeep, BLOOD.wine, BLOOD.blood], plateY: 4.2, heavy: true };
 FX.drownedpirate = {
@@ -1030,7 +1031,7 @@ function dressed(p, sp, t, c, gait) {
     const [l, r] = [sp.lean + sp.lx + sp.le, sp.lean + sp.rx + sp.re];
     [l, r].forEach((a, i) => { p.sleeves[i].rotation.x = clamp(-a * 0.82, -0.6, 2.1) + Math.sin(t * 2.2 + i * 1.7) * 0.03; });
   }
-  // What is carried upright (a branched candlestick, a jug) stays upright in the hand.
+  // What is carried upright (a jug) stays upright in the hand.
   if (p.upright) p.upright.rotation.set(-(sp.lean + sp.lx + sp.le) + sp.hy + Math.sin(c * 2) * 0.03 * gait, 0, sp.lz * 0.8 + (p.tip || 0));
   const tick = Math.floor(t) + ease(clamp((t % 1) / 0.16, 0, 1));
   if (p.key) p.key.rotation.z = tick * 0.42;

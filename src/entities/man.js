@@ -110,7 +110,9 @@ export function drift(m, C, t, by = 1) {
 export function fallMan(m, dt, u, side) {
   const { kind: O, parts: p, fighter: F } = m.model;
   const how = O.fall || {};
-  const D = fallFighter(m, dt, u, side, how);
+  // One who has something to see to first falls `first` seconds after he was struck: until then `sees` has him.
+  const { first = 0 } = how;
+  const D = u < first ? O.sees(m, dt, u, side) : fallFighter(m, dt, u - first, side, first ? { ...how, down: how.down - first } : how);
   if (F.weapon && how.drop !== null) dropHeld(m, p.hand, dt, u, how.drop);
   O.fallen?.(m, dt, u, D);
   return D;

@@ -268,6 +268,12 @@ test('a Hive Guard has its spear on its butt at its post, whatever it smells or 
   minding('hiveguard', check, 200);
 });
 
+test('a Sangrave Footman has his sabre upright at his shoulder, even when he bows, and before him for a hunter', () => {
+  const check = ([w], at) => (/chase/.test(at) ? assert.ok(w.y > 0.3 && w.z > 0.4, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`) : assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}`));
+  eachHold('palefootman', check);
+  minding('palefootman', check, 260);
+});
+
 test('a Brass Sentinel has its sword upright at its shoulder, on whatever errand its head is, and up before it for a hunter', () => {
   const check = ([w], at) => (/chase/.test(at) ? assert.ok(w.y > 0.35 && w.z > 0.4, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`) : assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}`));
   eachHold('brasssentinel', check);
