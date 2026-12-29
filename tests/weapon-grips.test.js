@@ -313,6 +313,11 @@ test('Ser Aldric has the Weeping Oath on his shoulder, and up across him for a h
   minding('bleedingknight', ([w], at) => assert.ok(w.y > -0.08, `${at}: up ${w.y.toFixed(2)}`), 260);
 });
 
+test('the Stitched Larder has its cleaver on its shoulder, and up beside its head for a hunter; and never lets that hang', () => {
+  eachHold('larderthing', ([w], at) => assert.ok(w.y > 0.3, `${at}: up ${w.y.toFixed(2)}`));
+  minding('larderthing', ([w], at) => assert.ok(w.y > 0.2, `${at}: up ${w.y.toFixed(2)}`), 260);
+});
+
 test('the Star Archer has her bow standing by her, level at her side when she goes, and its upper end is never the lower', () => {
   eachHold('stararcher', ([w], at) => (/idle/.test(at) ? assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}`) : assert.ok(w.y > 0.1, `${at}: up ${w.y.toFixed(2)}`)));
   minding('stararcher', ([w], at) => assert.ok(w.y > 0.7, `${at}: up ${w.y.toFixed(2)}`), 200);

@@ -120,7 +120,8 @@ export function strideOf(m, dt) {
   const high = max(0.05, W.hipHigh * k);
   // How long an animal's stride is for its legs and its speed (Alexander's rule).
   const fr = (v * v) / (9.8 * high);
-  W.going = !m.dead && v > 0.16 * sqrt(high) + 0.04;
+  // (One that is carried along on its belly, or through the air, takes no steps: `W.lies`.)
+  W.going = !m.dead && !W.lies && v > 0.16 * sqrt(high) + 0.04;
   W.run += (ramp(0.45, 1.5, fr) - W.run) * min(1, dt * 6);
   W.gallop = (W.gallop || 0) + (ramp(...W.gallops, fr) - (W.gallop || 0)) * min(1, dt * 5);
   W.pace += ((W.going ? min(1, v / (0.7 * sqrt(high))) : 0) - W.pace) * min(1, dt * 9);

@@ -65,7 +65,7 @@ export const FACES = {
   "kennelhound": "26f2bd0f",
   "khezzik": "2439bb4d",
   "lanternmaiden": "95d9bf35",
-  "larderthing": "68e5c6a9",
+  "larderthing": "1c316077",
   "lavabudgedragon": "9f9661a7",
   "lumivane": "746640aa",
   "magmalord": "de62263d",
