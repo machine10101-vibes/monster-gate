@@ -1360,7 +1360,7 @@ export class HUD {
         gold.textContent = `Your gold: ${game.gold}`;
         shop.appendChild(gold);
         // The hotbar potions first, then the larger health potions that live in the bag.
-        const hot = game.items.filter((it) => POTION_SHOP[it.id] && !POTION_SHOP[it.id].good);
+        const hot = game.baseItems.filter((it) => POTION_SHOP[it.id] && !POTION_SHOP[it.id].good);
         const wares = [
           ...hot.filter((it) => it.id === 'potion'),
           ...Object.keys(POTION_SHOP).filter((id) => POTION_SHOP[id].good).map((id) => ({ id, icon: id, name: GOODS[id].name, desc: GOODS[id].desc, count: game.progress.good(id) })),
@@ -1796,6 +1796,18 @@ function mountMarket(body, game) {
     const gold = document.createElement('p');
     gold.className = 'alc-gold';
     gold.textContent = 'Your gold: ' + game.gold;
+    // Dalla offers the same starter draught as Lira for A Hunter's Kit.
+    if (game.marketName === 'Dalla') {
+      const { price, max } = POTION_SHOP.potion;
+      const potion = game.baseItems.find((it) => it.id === 'potion');
+      const buy = document.createElement('button');
+      buy.type = 'button';
+      buy.className = 'alc-buy';
+      buy.textContent = `Buy potion · ${price}g`;
+      buy.disabled = !potion || potion.count >= max || game.gold < price;
+      buy.onclick = () => { if (game.buyPotion('potion')) paint(); };
+      gold.append(' ', buy);
+    }
     shop.appendChild(gold);
     const search = document.createElement('input');
     search.type = 'search';
