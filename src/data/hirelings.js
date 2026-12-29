@@ -40,7 +40,7 @@ export const HIRELINGS = [
     arms: ['hammer', 'twohammer', 'onesword', 'twosword'], shield: true,
     look: { skin: 3, hair: 0, style: 1, tunic: 5, beard: false },
     kit: ['smite', 'crusader', 'judgment', 'consecration', 'holynova', 'layhands', 'faithshield'], crown: 'lightbringer',
-    own: { weapon: forged('squirehammer', 'onehammer'), armor: plate('squiremail'), shield: plate('copper') },
+    own: { weapon: forged('squirehammer', 'onehammer'), armor: [...plate('squiremail').filter(([level]) => level < 22), [22, 'holyset']], shield: plate('copper') },
     line: 'I mend what I can and hit what I cannot. The lamp is for the way out.',
   },
   {

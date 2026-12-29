@@ -1,5 +1,5 @@
 import { normalizeGroups } from '../data/finderRecord.js';
-import { FINDER_ROLE_LABEL, ROLE_SKILLS, cleanInstances, cleanRoles, finderInstance, firstRole, ladder } from '../data/groupFinder.js';
+import { FINDER_ROLE_LABEL, FINDER_SIZE, ROLE_SKILLS, cleanInstances, cleanRoles, finderInstance, firstRole, ladder } from '../data/groupFinder.js';
 import { keyLabel } from '../engine/keybinds.js';
 import { playFinderSkill } from './finderFx.js';
 import { onceInside } from '../ui/entering.js';
@@ -93,13 +93,27 @@ export class GroupFinder {
       try { kept = JSON.parse(localStorage.getItem(this.keptAt) || localStorage.getItem(KEPT) || 'null'); } catch { /* nothing kept, or not readable */ }
       const picked = Array.isArray(kept?.instances) ? cleanInstances(kept.instances) : null;
       this.choicesOf = this.keptAt;
-      this.choices = { roles: kept?.roles || [], kind: KINDS[kept?.kind] ? kept.kind : kept?.full === true ? 'full' : 'champions', instances: picked && !(kept.v >= 2) && offered(picked) ? null : picked };
+      this.choices = { roles: kept?.roles || [], hires: Array.isArray(kept?.hires) ? kept.hires : [], kind: KINDS[kept?.kind] ? kept.kind : kept?.full === true ? 'full' : 'champions', instances: picked && !(kept.v >= 2) && offered(picked) ? null : picked };
     }
     const roles = cleanRoles(this.choices.roles, this.cls);
     const instances = this.choices.instances || suited(this.level);
     // A World 1 of before knows no champions: the group that comes nearest is a quick one.
     const kind = this.choices.kind === 'champions' && !this.champions ? 'quick' : this.choices.kind;
-    return { roles: roles.length ? roles : [firstRole(this.cls)], kind, instances };
+    return { roles: roles.length ? roles : [firstRole(this.cls)], kind, instances, hires: this.bringable(this.choices.hires) };
+  }
+  /** The places a party leaves for hunters its leader has hired. */
+  get spare() { return Math.max(0, FINDER_SIZE - Math.max(1, this.party?.members?.length || 1)); }
+  /** Of these, those this hunter has hired, as many as there is room for. */
+  bringable(ids) {
+    const book = this.mmo.hirelings;
+    return !book?.available || this.follows ? [] : book.hired.map((h) => h.id).filter((id) => ids?.includes(id)).slice(0, this.spare);
+  }
+  /** Bring one of the hired along the next time, or leave them at the tavern. Says so when there is no place left. */
+  bring(id) {
+    const { hires } = this.chosen();
+    if (hires.includes(id)) this.choose({ hires: hires.filter((h) => h !== id) });
+    else if (hires.length >= this.spare) this.say(this.spare ? `There is room for ${this.spare} of them.` : 'Your party is full.', 'out');
+    else this.choose({ hires: [...hires, id] });
   }
   choose(change) {
     this.choices = { ...this.chosen(), kind: this.choices.kind, instances: this.choices.instances, ...change };
@@ -115,11 +129,14 @@ export class GroupFinder {
     return this.mmo.sendPvp(type, data);
   }
   queue() {
-    const { roles, instances, kind } = this.chosen();
-    return this.send('finder_queue', { roles, instances, ...KINDS[kind] });
+    const { roles, instances, kind, hires } = this.chosen();
+    return this.send('finder_queue', { roles, instances, ...KINDS[kind], ...(hires.length ? { hires } : {}) });
   }
   /** For one instance alone, at its gate. What is chosen in the panel stays as it was. */
-  queueFor(id) { return !!finderInstance(id) && this.send('finder_queue', { roles: this.chosen().roles, instances: [id], ...KINDS[this.chosen().kind] }); }
+  queueFor(id) {
+    const { roles, kind, hires } = this.chosen();
+    return !!finderInstance(id) && this.send('finder_queue', { roles, instances: [id], ...KINDS[kind], ...(hires.length ? { hires } : {}) });
+  }
   cancel() { return this.send('finder_cancel'); }
   answerRoles(roles) { return this.send('finder_role', roles ? { check_id: this.state.check_id, roles } : { check_id: this.state.check_id, decline: true }); }
   answer(accept) { return this.send('finder_confirm', { proposal_id: this.state.proposal_id, accept }); }

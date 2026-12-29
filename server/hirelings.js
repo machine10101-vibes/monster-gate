@@ -107,6 +107,8 @@ export function createHirelings(hooks) {
     if (!session.hiresDirty || (!soon && (session.hireBusy || now() - session.hiresDirty < SAVE_MS))) return null;
     session.hiresDirty = 0;
     // Only the XP: their gear is written by the exchange that changed it.
+    // Their hunter's screen hears of it as often as it is written, and at once of a level (learn).
+    if (!soon) tell(session);
     const xp = Object.fromEntries(Object.entries(session.hires).map(([id, h]) => [id, h.xp]));
     const write = () => persist()?.amend?.(recordOf(session), (state) => {
       state.hires = normalizeHires(state.hires);

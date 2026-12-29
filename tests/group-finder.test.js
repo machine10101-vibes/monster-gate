@@ -395,13 +395,13 @@ test('whoever picked no instances is offered more as they rise; what was picked 
   const on = (level, address) => { const { finder, mmo } = client(); Object.assign(mmo.game.progress, { hunterLevel: level, address }); return finder; };
   try {
     on(20, 'ann').choose({ roles: ['dps'] });
-    assert.deepEqual(on(60, 'ann').chosen(), { roles: ['dps'], kind: 'quick', instances: suits(60) });
+    assert.deepEqual(on(60, 'ann').chosen(), { roles: ['dps'], kind: 'quick', instances: suits(60), hires: [] });
     on(60, 'ann').choose({ instances: ['tide'] });
     assert.deepEqual(on(99, 'ann').chosen().instances, ['tide']);
     assert.deepEqual(on(5, 'bea').chosen().instances, suits(5), 'another hunter on this device');
     // A page of before kept what it had offered as if it had been picked.
     kept.set('mg-group-finder', JSON.stringify({ roles: ['tank'], kind: 'full', instances: suits(20) }));
-    assert.deepEqual(on(60, 'cal').chosen(), { roles: ['tank'], kind: 'full', instances: suits(60) });
+    assert.deepEqual(on(60, 'cal').chosen(), { roles: ['tank'], kind: 'full', instances: suits(60), hires: [] });
     kept.set('mg-group-finder', JSON.stringify({ roles: ['tank'], kind: 'full', instances: ['tide'] }));
     assert.deepEqual(on(60, 'cal').chosen().instances, ['tide']);
   } finally { globalThis.localStorage = was; }

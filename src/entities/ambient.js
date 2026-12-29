@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { buildHumanoid, S } from './humanoid.js';
 import { buildButterfly } from './creatures.js';
 import { buildHen, poseHen } from './hen.js';
+import { HirelingNPC } from './hireling.js';
 import { liftFeet, settleFeet } from './footfall.js';
 import { clamp, RNG, shade } from '../engine/voxel.js';
 import { ZONE, WATER_Y } from '../world/terrain.js';
@@ -533,7 +534,7 @@ export function fillAmbient(game, ambient) {
   ];
   for (const def of folk) {
     if (here.has(def.id) || !w.npcSpots?.[def.spot]) continue;
-    ambient.npcs.push(new NPC(game, def));
+    ambient.npcs.push(def.hire ? new HirelingNPC(game, def) : new NPC(game, def));
   }
   // Every butterfly there is flies on Noreldin.
   if (!ambient.butterflies.length && (!w.raised || w.raised.has('noreldin'))) addButterflies(game, ambient.butterflies);

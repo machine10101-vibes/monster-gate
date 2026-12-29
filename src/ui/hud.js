@@ -1,6 +1,7 @@
 import { mountTrainer } from './trainer.js';
 import { mountRidingStable } from './ridingStable.js';
 import { mountTackleShop } from './tackleShop.js';
+import { mountTavern } from './tavern.js';
 import { mountMapDetail } from './mapDetail.js';
 import { SKILL_SLOTS, slotFallback, slotLabel, usesFury } from '../data/skillSlots.js';
 import { paintHunterPortrait, paintMonsterPortrait, repaintPortraits } from './hunterPortrait.js';
@@ -910,7 +911,7 @@ export class HUD {
     this.el.panel.classList.toggle('map-open', name === 'map');
     this.el.panel.classList.toggle('labels-off', name === 'map' && !this.mapLabels);
     const card = this.el.panel.querySelector('.panel-card');
-    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'pvp' || name === 'pet' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'cooking' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade' || name === 'trainer' || name === 'ridingStable' || name === 'tackleShop' || name === 'enchanting' || name === 'enchantTrainer' || name === 'weaving' || name === 'weaveTrainer' || name === 'leatherworking' || name === 'leatherTrainer' || name === 'options' || name === 'support';
+    const wide = name === 'catalog' || name === 'forge' || name === 'skills' || name === 'gear' || name === 'pvp' || name === 'pet' || name === 'bag' || name === 'spellbook' || name === 'stats' || name === 'market' || name === 'world' || name === 'map' || name === 'storage' || name === 'smithy' || name === 'carve' || name === 'fletching' || name === 'cooking' || name === 'quest' || name === 'exchange' || name === 'inspect' || name === 'trade' || name === 'trainer' || name === 'ridingStable' || name === 'tackleShop' || name === 'tavern' || name === 'enchanting' || name === 'enchantTrainer' || name === 'weaving' || name === 'weaveTrainer' || name === 'leatherworking' || name === 'leatherTrainer' || name === 'options' || name === 'support';
     card?.classList.toggle('wide', wide);
     card?.classList.toggle('adventures', name === 'quest');
     card?.classList.toggle('game-menu', name === 'settings');
@@ -1331,6 +1332,9 @@ export class HUD {
     } else if (name === 'tackleShop') {
       title.textContent = 'Fishing Supplies';
       this.cleanup = mountTackleShop(body, game, options);
+    } else if (name === 'tavern') {
+      title.textContent = 'Hunters for Hire';
+      this.cleanup = mountTavern(body, game, options);
     } else if (name === 'pvp') {
       title.textContent = 'PvP · Arena Standing';
       this.cleanup = mountPvp(body, game);

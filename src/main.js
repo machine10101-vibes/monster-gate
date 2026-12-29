@@ -14,6 +14,7 @@ import './ui/hunterHud.css';
 import './ui/options.css';
 import './ui/coliseum.css';
 import './ui/groupFinder.css';
+import './ui/tavern.css';
 import './ui/vale.css';
 import './ui/loginCard.css';
 import { SKILL_SLOTS, slotFallback } from './data/skillSlots.js';
@@ -6012,6 +6013,10 @@ class Game {
       this.openTackleShop(near);
       return;
     }
+    if (near.def.service === 'tavern' && !script) {
+      this.openTavern(near);
+      return;
+    }
     if (near.def.service === 'enchanter' && !script) {
       this.openEnchantTrainer(near);
       return;
@@ -6265,6 +6270,18 @@ class Game {
     this.refreshMountStock();
   }
 
+  /** The book of hunters for hire, at the keeper's counter or at whoever of them was spoken to. */
+  openTavern(npc) {
+    if (this.player?.dead) return;
+    if (!this.mmo?.hirelings?.available) {
+      this.hud.toast(npc.def.lines[0], 3200);
+      return;
+    }
+    this.tavernAt = { x: npc.x, z: npc.z };
+    this.hud.openPanel('tavern', this, { hire: npc.def.hire });
+    this.audio.select?.();
+  }
+
   /** The fishing supplies stall at Windward Haven: every tool a fish needs, for gold. */
   openTackleShop(npc) {
     if (this.player?.dead) return;
@@ -6490,6 +6507,10 @@ class Game {
     const sm = this.stableMaster;
     if (sm && this.hud.panelOpen && this.hud.panelId === 'ridingStable' && Number.isFinite(sm.x) && Math.hypot(P.pos.x - sm.x, P.pos.z - sm.z) > 5) this.hud.closePanel();
     const ts = this.tackleSeller;
+    const tv = this.tavernAt;
+    // Opened from the Group Finder it stays open wherever the hunter is.
+    if (tv && !(this.hud.panelOpen && this.hud.panelId === 'tavern')) this.tavernAt = null;
+    else if (tv && Math.hypot(P.pos.x - tv.x, P.pos.z - tv.z) > 6) this.hud.closePanel();
     if (ts && this.hud.panelOpen && this.hud.panelId === 'tackleShop' && Math.hypot(P.pos.x - ts.x, P.pos.z - ts.z) > 5) this.hud.closePanel();
     const kind = this.progress?.activeMount;
     if (kind && !horseReady(kind) && this.horseWarm !== kind) {

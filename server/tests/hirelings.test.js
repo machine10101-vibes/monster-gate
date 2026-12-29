@@ -153,7 +153,11 @@ test('they learn from what the group fells, grow stronger where they stand, and 
   assert.equal(c.weapon, best.id);
   assert.ok(blow(w, c) >= plain, `${best.id}: ${blow(w, c)} after ${plain}`);
   await until(async () => true);
+  // Their hunter's screen is told of XP that made no level too, as often as it is written.
+  let shown = 0;
+  ann.ws.on('message', (raw) => { const m = JSON.parse(String(raw)); if (m.type === 'hire_state' && !m.up) shown = m.hires.gunnhild.xp; });
   await waitUntil(() => !ann.session().hiresDirty);
+  await waitUntil(() => shown === ann.session().hires.gunnhild.xp);
   await w.srv.world.hirelings.settled(ANN);
   assert.equal(hireLevel((await stateOf(w)).hires.gunnhild), c.level);
   // Another hunter who joins takes a stand-in's place, never theirs.
