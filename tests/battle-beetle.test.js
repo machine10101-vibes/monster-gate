@@ -57,18 +57,23 @@ test('one whistle permanently unlocks a non-purchasable mount without replacing 
 
 test('the Battle Beetle uses alternating tripods and the seat follows the moving saddle', () => {
   const m = buildHorseModel(kind);
-  assert.equal(m.parts.legs.length, 6);
+  const { legs } = m.wild.walk;
+  assert.equal(legs.length, 6);
   const y = animateHorse(m, 0, 0, 0).y;
-  for (let i = 1; i <= 30; i++) {
-    const seat = animateHorse(m, i / 60, 1 / 60, 15);
+  let [both, set] = [0, 0];
+  for (let i = 1; i <= 120; i++) {
+    const seat = animateHorse(m, i / 60, 1 / 60, 1.6);
     layReins(m);
     assert.ok(Number.isFinite(seat.y) && Number.isFinite(seat.z));
+    // Left fore, right middle and left hind go together; the other three stand while they do.
+    const up = legs.map((L) => L.u < 1);
+    const [a, b] = [[0, 3, 4], [1, 2, 5]].map((s) => s.filter((n) => up[n]).length);
+    if (a === 3 || b === 3) set++;
+    if (a && b) both++;
   }
+  assert.ok(set > 40, `${set} frames with a whole set in the air`);
+  assert.ok(both < 40, `${both} frames with some of each`);
   assert.notEqual(m.seatOut.y, y);
-  const lifts = m.parts.legs.map(l => Math.abs(l.u.rotation.z));
-  assert.equal(lifts[0], lifts[3]);
-  assert.equal(lifts[0], lifts[4]);
-  assert.notEqual(lifts[0], lifts[1]);
   disposeHorseModel(m);
 });
 

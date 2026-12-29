@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import { MOUNTS } from '../src/data/mounts.js';
 import { SPEC } from '../src/world/horseForm.js';
-import { animateHorse, buildHorseModel, hoofFalls, horseStrideRate, whose } from '../src/world/horseModels.js';
+import { animateHorse, buildHorseModel, hoofFalls, horseKind, horseStrideRate, whose } from '../src/world/horseModels.js';
 import { habitAt } from '../src/world/horseMoves.js';
 
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -418,6 +418,148 @@ test('at the line it sinks back on its haunches with every hoof where it was, an
   assert.ok(jump < 0.35, `and nothing jumps (${jump.toFixed(2)})`);
   assert.equal(thuds, 1, 'it comes down with a knock');
   for (const i of [0, 1, 2, 3]) assert.ok(abs(r.sole(i).y) < 0.015, `hoof ${i} is on the ground again`);
+});
+
+test('the Solana horse: hair of light that hangs in the air, a crown of rays that does not, and stars in its coat', () => {
+  const lit = (geo) => (geo?.glow ? geo.glow.index.count / 3 : 0);
+  const { geos } = horseKind('solana');
+  for (const id of ['mane', 'lock', 'tail', 'tail3', 'tail5', 'footFL', 'footBL', 'head', 'body']) assert.ok(lit(geos[id]) > 0, `${id} has light in it`);
+  assert.equal(lit(horseKind('alpha').geos.mane), 0, 'the alpha has plain hair');
+  assert.ok(lit(geos.mane) > 3000, `most of its mane (${lit(geos.mane)})`);
+  // Over a minute at rest its mane is never as low as it would hang, and the hair on the bay lies still.
+  const rest = (kind) => {
+    const r = ride(kind).run(2, 0, 0, { habits: { stand: 1 } });
+    let [lo, hi] = [9, -9];
+    for (let i = 0; i < 900; i++) {
+      r.go(0, 0, DT, { habits: { stand: 1 } });
+      const v = r.m.bent.mane[0].morphTargetInfluences[6];
+      [lo, hi] = [min(lo, v), max(hi, v)];
+    }
+    return [lo, hi];
+  };
+  const [bay, sol] = ['horse', 'solana'].map(rest);
+  assert.ok(abs(bay[0]) < 0.05 && abs(bay[1]) < 0.05, `the bay's ${bay}`);
+  assert.ok(sol[0] > 0.1 && sol[1] - sol[0] > 0.1, `its own ${sol}`);
+  // The crown is part of the head: nothing bends it, and it stands clear of the ears.
+  const r = ride('solana').run(1, 0, 0, { still: true });
+  const head = reachOf(r, r.m.parts.head);
+  const ears = reachOf(r, r.m.parts.earL);
+  assert.ok(head.max.y > ears.max.y + 0.05, `over its ears (${head.max.y.toFixed(2)}, ${ears.max.y.toFixed(2)})`);
+  assert.ok(!r.m.parts.head.children.some((o) => o.isMesh && o.morphTargetInfluences), 'and of metal');
+  // The tail is clear of the ground however it stands.
+  assert.ok(lowest(r.m.parts.tails[0]) > 0.02, `${lowest(r.m.parts.tails[0]).toFixed(3)}`);
+});
+
+test('it shines: its head up, a hoof held, its hair rising, and nothing jumps', () => {
+  const r = doing('solana', 'shine');
+  const { legs } = r.m;
+  let [held, rise, jump, was] = [0, 0, 0, null];
+  const from = r.m.bent.mane[0].morphTargetInfluences[6];
+  for (let i = 0; i < 390; i++) {
+    r.on();
+    held = max(held, r.sole(0, TOE).y, r.sole(1, TOE).y);
+    rise = max(rise, r.m.bent.mane[0].morphTargetInfluences[6] - from);
+    assert.ok(legs.filter((L) => L.down).length >= 3, 'on three hooves');
+    const now = joints(r.m).filter((o) => o !== r.m.parts.earL && o !== r.m.parts.earR).map((o) => o.quaternion.clone());
+    if (was) now.forEach((q, n) => { jump = max(jump, q.angleTo(was[n])); });
+    was = now;
+  }
+  assert.ok(held > 0.12, `a hoof up (${held.toFixed(2)} m)`);
+  assert.ok(rise > 0.3, `its mane lifts (${rise.toFixed(2)})`);
+  assert.ok(jump < 0.3, `${jump.toFixed(2)}`);
+});
+
+test('the Klever horse: lit crystals down its neck, over its quarters and at its heels, which bristle and lie down', () => {
+  const { geos } = horseKind('klever');
+  for (const id of ['neck', 'wingL', 'wingR', 'footFL', 'footFR', 'footBL', 'footBR']) assert.ok(geos[id].glow.index.count > 300, id);
+  const r = ride('klever').run(1, 0, 0, { still: true });
+  const [left, right] = r.m.parts.wings.map((w) => reachOf(r, w));
+  assert.ok(abs(left.max.x + right.min.x) < 0.02 && left.max.y > 1.7, `a pair of them, over its back (${left.max.y.toFixed(2)})`);
+  assert.ok(left.max.z < -0.36, `behind the rider (${left.max.z.toFixed(2)})`);
+  const lie = r.m.parts.wings[0].rotation.x;
+  r.run(3, 15);
+  assert.ok(r.m.parts.wings[0].rotation.x < lie - 0.08, 'laid back at a gallop');
+});
+
+test('it kicks: one hind hoof, and then both behind it with its quarters up, on planted fore hooves', () => {
+  const r = doing('klever', 'kick');
+  const { legs } = r.m;
+  const fore = [0, 1].map((i) => r.sole(i, TOE).clone());
+  const z0 = [2, 3].map((i) => r.sole(i).z);
+  let [far, high, seat, low, jump, was, apart] = [0, 0, 0, 9, 0, null, 0];
+  for (let i = 0; i < 390; i++) {
+    r.on();
+    [0, 1].forEach((n) => assert.ok(legs[n].down && r.sole(n, TOE).distanceTo(fore[n]) < 0.03, `fore hoof ${n} stays where it is (${r.sole(n, TOE).distanceTo(fore[n]).toFixed(3)} at ${(i * DT).toFixed(2)})`));
+    const [a, b] = [2, 3].map((n) => r.sole(n));
+    if (i * DT < 2.2) apart = max(apart, abs(a.y - b.y));
+    else {
+      far = min(far, max(a.z - z0[0], b.z - z0[1]));
+      high = max(high, min(a.y, b.y));
+    }
+    seat = max(seat, r.seat.pitch);
+    if (i % 5 === 0) low = min(low, lowest(r.m.parts.body));
+    const now = joints(r.m).filter((o) => o !== r.m.parts.earL && o !== r.m.parts.earR).map((o) => o.quaternion.clone());
+    if (was) now.forEach((q, n) => { jump = max(jump, q.angleTo(was[n])); });
+    was = now;
+  }
+  assert.ok(apart > 0.4, `one first (${apart.toFixed(2)} m)`);
+  assert.ok(far < -0.5 && high > 0.5, `then both, ${(-far).toFixed(2)} m behind it and ${high.toFixed(2)} m up`);
+  assert.ok(seat > 0.25 && seat < 0.6, `its rider is tipped forward (${seat.toFixed(2)})`);
+  assert.ok(low > -0.03, `nothing of it is in the ground (${low.toFixed(3)})`);
+  assert.ok(jump < 0.35, `and nothing jumps (${jump.toFixed(2)})`);
+  for (const i of [0, 1, 2, 3]) assert.ok(abs(r.sole(i).y) < 0.015, `hoof ${i} is on the ground again`);
+});
+
+test('the Cronos horse: one crest from its brow to its withers, and shields over its quarters', () => {
+  const r = ride('cronos').run(1, 0, 0, { still: true });
+  const [left, right] = r.m.parts.wings.map((w) => reachOf(r, w));
+  assert.ok(abs(left.max.x + right.min.x) < 0.02 && left.max.z < -0.36 && left.max.x < 0.5, `a pair of them, behind the rider and close in (${left.max.x.toFixed(2)}, ${left.max.z.toFixed(2)})`);
+  const crest = reachOf(r, r.m.parts.lock);
+  assert.ok(crest.max.x < 0.07 && crest.min.x > -0.07, `narrow (${crest.min.x.toFixed(2)} to ${crest.max.x.toFixed(2)})`);
+  const ears = reachOf(r, r.m.parts.earL);
+  assert.ok(crest.max.y > ears.max.y && crest.max.z - crest.min.z > 0.3, 'an arch over its ears');
+});
+
+test('it bows, one leg put out and the other drawn back, and holds a levade with its fore hooves folded', () => {
+  const r = doing('cronos', 'bow');
+  const { legs } = r.m;
+  const z0 = [0, 1].map((i) => r.sole(i, TOE).z);
+  let [seat, low, jump, was, knee, out] = [0, 9, 0, null, 9, 0];
+  const chest = () => r.m.parts.body.localToWorld(V.set(0, -0.1, 0.5)).y;
+  const [c0, down] = [chest(), []];
+  for (let i = 0; i < 390; i++) {
+    r.on();
+    assert.ok(legs[2].down && legs[3].down, 'on its hind legs all along');
+    seat = max(seat, r.seat.pitch);
+    out = max(out, r.sole(0, TOE).z - z0[0], r.sole(1, TOE).z - z0[1]);
+    knee = min(knee, ...[0, 1].map((n) => legs[n].joints[1].getWorldPosition(V).y));
+    down.push(chest());
+    if (i % 5 === 0) low = min(low, lowest(r.m.parts.body));
+    const now = joints(r.m).filter((o) => o !== r.m.parts.earL && o !== r.m.parts.earR).map((o) => o.quaternion.clone());
+    if (was) now.forEach((q, n) => { jump = max(jump, q.angleTo(was[n])); });
+    was = now;
+  }
+  assert.ok(c0 - min(...down) > 0.3, `its chest goes down ${(c0 - min(...down)).toFixed(2)} m`);
+  assert.ok(out > 0.25, `one hoof put forward (${out.toFixed(2)} m)`);
+  assert.ok(knee > 0.04 && knee < 0.5, `its knees low (${knee.toFixed(2)})`);
+  assert.ok(seat > 0.2 && seat < 0.5, `${seat.toFixed(2)}`);
+  assert.ok(low > -0.03, `nothing of it is in the ground (${low.toFixed(3)})`);
+  assert.ok(jump < 0.3, `and nothing jumps (${jump.toFixed(2)})`);
+  for (const i of [0, 1, 2, 3]) assert.ok(abs(r.sole(i).y) < 0.015, `hoof ${i} is on the ground again`);
+
+  const l = doing('cronos', 'levade');
+  const high = [];
+  let apart = 0;
+  for (let i = 0; i < 390; i++) {
+    l.on();
+    const [a, b] = [l.sole(0).y, l.sole(1).y];
+    if (i * DT > 2.1 && i * DT < 4.1) {
+      high.push(min(a, b));
+      apart = max(apart, abs(a - b));
+    }
+  }
+  assert.ok(min(...high) > 0.45 && max(...high) - min(...high) < 0.08, `held at ${min(...high).toFixed(2)} to ${max(...high).toFixed(2)} m`);
+  assert.ok(apart < 0.2, `both alike (${apart.toFixed(2)})`);
 });
 
 test('the seat goes with the back, and the token warhorses and the alpha have the bay\'s joints', () => {

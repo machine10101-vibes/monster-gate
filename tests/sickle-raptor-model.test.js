@@ -167,9 +167,13 @@ test('struck down, it ends on its side on the ground with its feathers about it'
   assert.ok(m.deadFlags.quillFell, 'and its feathers fall');
 });
 
-test('the one a hunter rides keeps its own body and gait', () => {
+test('the one a hunter rides is the same beast, in harness and with its wings clipped', () => {
   const m = buildHorseModel('battleraptor');
-  assert.ok(m.parts.legs[0].claw && !m.quills);
-  const { rootY } = m.animateMount(m.motion, DT, { t: 1, spd: 6, mounted: true });
-  assert.ok(Number.isFinite(rootY));
+  const wild = buildSickleclaw();
+  assert.equal(m.quills.flight.count, wild.quills.flight.count);
+  assert.equal(m.quills.crest.count, wild.quills.crest.count);
+  const joints = (o) => { let n = 0; o.traverse((g) => { if (!g.isMesh) n++; }); return n; };
+  // Its own joints, the irons and the reins besides.
+  assert.ok(joints(m.hull) >= joints(wild.root));
+  assert.ok(m.tris > sickleRaptorForm().tris, `${m.tris} triangles in steel, ${sickleRaptorForm().tris} without`);
 });

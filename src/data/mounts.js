@@ -79,7 +79,7 @@ export const MOUNTS = {
     gold: null,
     usd: 10,
     speed: 15,
-    blurb: 'A jet-black stallion in obsidian plate whose edges burn from green at the chest to violet at the tail, the Solana mark alight on the boss of his chestplate. The alpha\'s size and pace; one of only a hundred.',
+    blurb: 'A jet-black stallion with stars in his coat and the northern lights for a mane and tail, under a crown of seven rays. His plate is black glass, lit from its edges, with the Solana mark alight on the boss at his chest. The alpha\'s size and pace; one of only a hundred.',
   },
   klever: {
     id: 'klever',
@@ -93,7 +93,7 @@ export const MOUNTS = {
     gold: null,
     usd: 10,
     speed: 15,
-    blurb: 'A plum-dark stallion in plate that runs from rose at the chest to violet over the quarters, edged in white, the Klever mark on the boss of his chestplate. The alpha\'s size and pace; one of only a hundred.',
+    blurb: 'A plum-dark stallion, and a hot one, in plate cut like gems from rose at the chest to violet over the quarters. Lit crystals grow down his neck, over his quarters and at his heels, and he kicks. The Klever mark is on the boss of his chestplate. The alpha\'s size and pace; one of only a hundred.',
   },
   cronos: {
     id: 'cronos',
@@ -107,17 +107,17 @@ export const MOUNTS = {
     gold: null,
     usd: 10,
     speed: 15,
-    blurb: 'A slate roan stallion in navy plate etched with honeycomb and edged in silver, the Cronos mark on the boss of his chestplate. The alpha\'s size and pace; one of only a hundred.',
+    blurb: 'A slate roan stallion under a standing crest of silver hair, in navy plate beaten into honeycomb with six-sided shields over his quarters. He was schooled for a court, and bows. The Cronos mark is on the boss of his chestplate. The alpha\'s size and pace; one of only a hundred.',
   },
   battleraptor: {
     id: 'battleraptor', name: 'Battle Raptor', level: RIDING_LEVEL, speed: 15,
     gold: null, usd: null, drop: 'Sobekar · 0.5%',
-    blurb: 'A Sickleclaw in gold-edged river steel. Blow the Battle Raptor Whistle from Sobekar in the Primeval Basin and it joins your gear.',
+    blurb: 'A Sickleclaw in river steel, cut in keeled plates like a crocodile\'s back and edged with gold. It runs with its head out before it, and throws its wings wide to stop. Blow the Battle Raptor Whistle from Sobekar in the Primeval Basin and it joins your gear.',
   },
   battlebeetle: {
     id: 'battlebeetle', name: 'Battle Beetle', level: RIDING_LEVEL, speed: 15,
     gold: null, usd: null, drop: 'Varkarn the Unbreakable · 0.5%',
-    blurb: 'A Tusk Beetle with a gold-banded shell and ruby harness. Blow the Battle Beetle Whistle from Varkarn in Ironhide Hollow and it joins your gear.',
+    blurb: 'A Tusk Beetle under a midnight cloth worked with suns, rubies round its shell and a lamp on each horn. You ride on its shield; at a run its wing cases open behind you and it half flies. Blow the Battle Beetle Whistle from Varkarn in Ironhide Hollow and it joins your gear.',
   },
 };
 

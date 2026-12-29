@@ -14,9 +14,12 @@ import { VoxelModel, clamp, mix, shade } from '../engine/voxel.js';
  *   T.horn(t)                    the brow spike's colour from base (0) to tip (1); with it the spike is a longer horn
  *   T.fin                        the edge of the blades down the crinet
  *   T.shoe                       the horseshoes
+ *   T.relief(x, y, z)            what is hammered or cut into its plates instead of grooves: how much lighter that place is
  *   T.swept                      the grooves in the plates over its quarters run front to back
  *   C.dapple                     how strongly the coat is dappled
  *   C.strandAt(x, y, z)          the colour of the bright strands in the mane, tail and feathering
+ *   C.hairAt(t, own, comb)       ... or of all its hair: t 0..1 down a lock, own 0..1 the lock's and comb 0..1 the strand's
+ *   C.stars, C.starAt(n)         the share of a night coat's cells with a star in them, and its colour
  *   C.streak                     how many strands are bright ones (the threshold of a 0..1 hash; 0.86 by default)
  *   C.forelock                   false: no forelock (the plume and the horn stand there instead)
  * A colour with GLOW set is drawn unlit, so it keeps its brightness at night.
@@ -98,9 +101,10 @@ const DASH_T = {
   },
 };
 
-/* ------------------------------ Solana: black on black, lit from violet to green ------------------------------ */
+/* ------------------------------ Solana: a night horse, lit from violet to green ------------------------------ */
 
 const SOL_STOPS = [0x8f5cf5, 0x7a6cec, 0x5c86dc, 0x3fa3c6, 0x27c2ae, 0x1ce0a0];
+const SOL_LIGHTS = [0x14f195, 0x1fd8b4, 0x3cb4d0, 0x5c86dc, 0x7f63ee, 0xa04cf6];
 const solAt = (z) => ramp(SOL_STOPS, band(along(z), 9));
 const SOL_C = {
   coat: 0x1d1c22, coatHi: 0x3b3d49, coatLo: 0x0e0d11, coatDeep: 0x070709,
@@ -111,7 +115,15 @@ const SOL_C = {
   eye: 0x03100c, iris: 0x1ce0a0 | GLOW, irisHi: 0xa8ffe0, lid: 0x09090b, glint: 0xeafff7,
   earIn: 0x33323c, chestnut: 0x161518, ergot: 0x18171a, mane: 0x0c0b0f, maneHi: 0x5c86dc,
   sheen: 0x7d86a0, inner: 0x08080a, streak: 0.6, forelock: false,
-  strandAt: (x, y, z) => solAt(z),
+  // The lights in its hair: green where they rise, through blue to violet at the ends, one curtain bright beside a darker one.
+  hairAt(t, own, comb) {
+    if (own < 0.24) return comb > 0.5 ? 0x1b1836 : 0x0f0d1e;
+    const c = ramp(SOL_LIGHTS, band(clamp(t * 1.06 + (own - 0.5) * 0.34, 0, 1), 14));
+    return own > 0.6 ? (comb > 0.34 ? c : shade(c, 0.72)) | GLOW : shade(c, comb > 0.6 ? 0.62 : comb > 0.36 ? 0.48 : 0.34) | GLOW;
+  },
+  // Stars in a black coat.
+  stars: 0.42,
+  starAt: (n) => (n > 0.8 ? 0xffffff : n > 0.4 ? 0xa9b8ff : 0x6d6fc4) | GLOW,
 };
 const SOL_T = {
   leather: 0x16141c, leatherHi: 0x292632, leatherLo: 0x0c0b10, leatherDeep: 0x060508,
@@ -125,8 +137,16 @@ const SOL_T = {
   steelAt(tone, x, y, z) {
     const c = solAt(z);
     const q = Math.round(clamp(tone, 0, 1) * 5) / 5;
-    return q < 0.5 ? mix(mix(0x07070b, c, 0.08), mix(0x16161f, c, 0.2), q * 2) : mix(mix(0x16161f, c, 0.2), mix(0x34364a, c, 0.42), (q - 0.5) * 2);
+    const plate = q < 0.5 ? mix(0x07070c, mix(0x14141d, c, 0.1), q * 2) : mix(mix(0x14141d, c, 0.1), mix(0x3a3c54, c, 0.3), (q - 0.5) * 2);
+    // Over the breast and the quarters a curtain of the lights shines up into it from the hem, in rays of uneven height.
+    if (Math.abs(x) < 9 || y > 150 || y < 90 || (z < 26 && z > -26)) return plate;
+    const n = Math.floor(z / 1.7);
+    const tall = 14 + 17 * (0.5 + 0.5 * Math.sin(z * 0.23)) + ((n * 7919) % 13) * 0.5;
+    const f = 1 - (y - (z > 0 ? 94 : 107)) / tall;
+    return f > 0 ? mix(plate, c, band(f, 5) * (n & 1 ? 0.85 : 0.5)) : plate;
   },
+  // The rays of its crown: black glass that lights toward the point.
+  ray: (t, odd) => (t < 0.3 ? 0x14141d : ramp([0x1ce0a0, 0x5c86dc, 0xa04cf6], band((t - 0.3) / 0.7, 6)) | (odd ? 0 : GLOW)),
   // The plume runs the whole gradient, green at the root to violet at the tip, and is lit.
   plume: (u, n) => (n < 0.22 ? 0x0c0b0f : ramp([0x1ce0a0, 0x27c2ae, 0x5c86dc, 0x8f5cf5], band(u, 6)) | (n > 0.5 ? GLOW : 0)),
   // Every border runs through the logo's gradient, tail to chest; the outer layer is lit.
@@ -147,6 +167,8 @@ const SOL_T = {
 
 const KLV_STOPS = [0x8f3cee, 0xa742e0, 0xc244c8, 0xdc45ac, 0xf0468c];
 const klvAt = (z) => ramp(KLV_STOPS, band(along(z), 8));
+// (The plate deeper than the mark, as the light of the world pales it.)
+const KLV_PLATE = [0x4b149c, 0x64189a, 0x82198c, 0x9c1674, 0xb01258];
 const KLV_C = {
   coat: 0x2c1d38, coatHi: 0x573a6d, coatLo: 0x190f20, coatDeep: 0x0c0710,
   point: 0x170e1d, pointHi: 0x3a2748, pointLo: 0x09050c,
@@ -156,13 +178,13 @@ const KLV_C = {
   eye: 0x12040c, iris: 0xf0468c | GLOW, irisHi: 0xffa6cf, lid: 0x0d070e, glint: 0xfff0f8,
   earIn: 0x4a3352, chestnut: 0x1b131c, ergot: 0x1d151e, mane: 0x8f3cee, maneHi: 0xf0468c,
   sheen: 0xa58cc0, inner: 0x0d0811, streak: 0.62, forelock: false,
-  strandAt: (x, y, z) => klvAt(z + 40),
+  strandAt: (x, y, z) => ramp(KLV_PLATE, band(along(z + 40), 8)),
 };
 const KLV_T = {
   leather: 0x231430, leatherHi: 0x3b2450, leatherLo: 0x140b1c, leatherDeep: 0x0a050e,
   stitch: 0xffffff, brass: 0xe9dff0, brassHi: 0xffffff, brassLo: 0xa795b8,
-  steel: 0xc244c8, steelHi: 0xf08ad8, steelLo: 0x8a2c96, steelDeep: 0x561a64,
-  cloth: 0x4c2084, clothHi: 0x6c38ac, clothLo: 0x2f1254, trim: 0xece2f2, trim2: 0xffffff,
+  steel: 0x82198c, steelHi: 0xc03cb4, steelLo: 0x551060, steelDeep: 0x2b0833,
+  cloth: 0x2f0d5c, clothHi: 0x4c1c86, clothLo: 0x190634, trim: 0xece2f2, trim2: 0xffffff,
   roll: 0x231430, rollHi: 0x3b2450, rope: 0xffffff, bag: 0x140b1c, bagHi: 0x231430,
   gem: 0xffffff | GLOW, band: 0xffffff | GLOW, fin: 0xffd9ee | GLOW, shoe: 0xf0468c | GLOW,
   horn: (t) => (t < 0.12 ? 0xffffff : ramp([0x8f3cee, 0xdc45ac, 0xf0468c, 0xffd9ee], band(t, 6)) | (t > 0.55 ? GLOW : 0)),
@@ -171,9 +193,25 @@ const KLV_T = {
   plume: (u, n) => (n > 0.86 ? 0xffffff : ramp([0xf0468c, 0xdc45ac, 0xa742e0, 0x8f3cee], band(u, 6)) | (n > 0.55 ? GLOW : 0)),
   // The plate itself carries the mark's gradient: violet over the quarters, rose at the chest and head.
   steelAt(tone, x, y, z) {
-    const c = klvAt(z);
+    const c = ramp(KLV_PLATE, band(along(z), 8));
     const q = Math.round(clamp(tone, 0, 1) * 5) / 5;
-    return q < 0.5 ? mix(shade(c, 0.42), c, q * 2) : mix(c, mix(c, 0xffffff, 0.45), (q - 0.5) * 2);
+    return q < 0.5 ? mix(shade(c, 0.24), shade(c, 0.7), q * 2) : mix(shade(c, 0.7), mix(c, 0xff9ae0, 0.34), (q - 0.5) * 2);
+  },
+  // Its plates are cut as gems are: flat tables, and four slopes round each.
+  relief(x, y, z) {
+    const v = y - Math.abs(x) * 0.62;
+    const [p, q] = [(z + v) / 23 + 0.2, (z - v) / 23 + 0.35];
+    const [a, b] = [p - Math.floor(p) - 0.5, q - Math.floor(q) - 0.5];
+    const m = Math.max(Math.abs(a), Math.abs(b));
+    if (m > 0.472) return 0.45;
+    if (m < 0.24) return 0.12;
+    return Math.abs(a) > Math.abs(b) ? (a > 0 ? 0.24 : -0.3) : b > 0 ? -0.16 : 0.04;
+  },
+  // Lit from inside: rose where it grows from, then violet, the faces of its point paler than those of its sides.
+  crystal(t, face, point, hue) {
+    const c = ramp([0xd01f80, 0xb82fc0, 0x8f3cee, 0xa866ff], band(clamp(t * 0.9 + (hue - 0.4) * 0.3, 0, 1), 5));
+    const v = [1, 0.5, 0.72, 0.34, 0.82, 0.44][face];
+    return (point ? mix(shade(c, Math.min(1, v + 0.12)), 0xffffff, v * 0.62) : shade(c, v)) | GLOW;
   },
   // The mark: a tall wedge with a small one folded up at its heel, white on the plate.
   motif(u, v) {
@@ -188,10 +226,10 @@ const KLV_T = {
   },
 };
 
-/* ------------------------------ Cronos: slate roan under navy and silver ------------------------------ */
+/* ------------------------------ Cronos: slate roan under navy honeycomb and a silver crest ------------------------------ */
 
 const CRO_C = {
-  coat: 0x4c5665, coatHi: 0x808c9d, coatLo: 0x2c333e, coatDeep: 0x161a21,
+  coat: 0x3a434f, coatHi: 0x66717f, coatLo: 0x20262e, coatDeep: 0x161a21,
   point: 0x14171c, pointHi: 0x333a45, pointLo: 0x08090c,
   white: 0xe6ebf0, whiteLo: 0xc3ccd6, pink: 0x5b5560, pinkLo: 0x3e3a44,
   muzzle: 0x1c1e24, muzzleHi: 0x353942, nostril: 0x060607, lip: 0x111216,
@@ -199,25 +237,34 @@ const CRO_C = {
   eye: 0x030a14, iris: 0x4aa8f0 | GLOW, irisHi: 0xb6dcff, lid: 0x0b0c10, glint: 0xf2f8ff,
   earIn: 0x545c6a, chestnut: 0x1a1c21, ergot: 0x1c1e23, mane: 0x0f131a, maneHi: 0x5a82b0,
   sheen: 0xa9b8cc, inner: 0x12151b, streak: 0.84, forelock: false,
+  // Its hair runs from black at the root to silver at the ends.
+  hairAt: (t, own, comb) => shade(ramp([0x10161f, 0x16263c, 0x2f5686, 0x9fb8cf, 0xf0f5fa], band(clamp(t * 1.05 + (own - 0.5) * 0.3, 0, 1), 10)), comb > 0.6 ? 1.05 : comb > 0.35 ? 0.9 : 0.72),
 };
 const CRO_T = {
   leather: 0x0d1b33, leatherHi: 0x1a3156, leatherLo: 0x081122, leatherDeep: 0x040914,
   stitch: 0xd2dbe3, brass: 0xb9c8d4, brassHi: 0xf4f7fb, brassLo: 0x7b8a99,
-  steel: 0x033470, steelHi: 0x1a6cae, steelLo: 0x022554, steelDeep: 0x011636,
-  cloth: 0xd9e0e8, clothHi: 0xf4f7fb, clothLo: 0xb4c1cd, trim: 0xcfd9e2, trim2: 0xf4f7fb,
+  steel: 0x01193c, steelHi: 0x0b3f78, steelLo: 0x010f26, steelDeep: 0x000713,
+  cloth: 0x7d8997, clothHi: 0xa9b4c0, clothLo: 0x56616e, trim: 0x8b98a6, trim2: 0xd5dee6,
   roll: 0x0d1b33, rollHi: 0x1a3156, rope: 0xd2dbe3, bag: 0x081122, bagHi: 0x0d1b33,
   gem: 0x9fd4ff | GLOW,
   fringe: 0x033470, fringe2: 0x1a6cae, fin: 0x9fd4ff | GLOW, shoe: 0x4aa8f0 | GLOW, band: 0x9fd4ff | GLOW,
-  horn: (t) => (t > 0.7 ? 0x9fd4ff | GLOW : t > 0.14 ? (t > 0.42 ? 0x1a6cae : 0x033470) : 0xf4f7fb),
+  horn: (t) => (t > 0.7 ? 0x9fd4ff | GLOW : t > 0.14 ? (t > 0.42 ? 0x0b3f78 : 0x01193c) : 0xd5dee6),
   // Borders in silver-white, lit on the outer layer so the harness keeps its lines at night.
   trimAt: (x, y, z, hi) => (hi ? 0xeaf3fb | GLOW : 0xc3ced8),
   // Silver-white horsehair tipped in navy, with a few bright blue locks.
   plume: (u, n) => (u > 0.7 ? (n > 0.6 ? 0x1a6cae : 0x033470) : n > 0.85 ? 0x4aa8f0 | GLOW : n > 0.4 ? 0xf4f7fb : 0xcfd9e2),
-  // Navy plate etched with the logo's honeycomb: a faint lighter line along each hexagon's edge.
-  steelAt(tone, x, y, z) {
-    const base = enamel(0x011636, 0x033470, 0x1a6cae)(tone);
-    return hexEdge(z * 0.5 + Math.abs(x) * 0.25, y * 0.5, 5.2) ? mix(base, 0x4f9bd6, 0.5) : base;
+  // Navy plate, beaten into the logo's honeycomb: each cell a shallow boss in a bright line, one here and there a brighter blue.
+  steelAt: enamel(0x000611, 0x01193c, 0x0d4684),
+  relief(x, y, z) {
+    // (The small plates of its neck and face are plain.)
+    if (y > 142 && z > 40) return 0;
+    const [h, id] = hexCell(z, y - Math.abs(x) * 0.5, 9.4);
+    if (h > 4.7 - 0.62) return 0.55;
+    if (h > 4.7 - 1.5) return -0.34;
+    return (id > 0.82 ? 0.34 : 0) + (h < 1.9 ? 0.2 : -0.04);
   },
+  // The hair of its crest: silver, a navy band across it, and lit at the ends.
+  brush: (t, n) => (t > 0.9 ? 0x9fd4ff | GLOW : t > 0.66 ? (n > 0.5 ? 0x0b3f78 : 0x042a58) : t > 0.6 ? 0x01142f : n > 0.66 ? 0xd5dee6 : n > 0.3 ? 0x9eabb8 : 0x74818f),
   // A hexagon ring round a smaller hexagon, as in the logo.
   motif(u, v) {
     const h = hexDist(u, v);
@@ -235,12 +282,16 @@ function hexDist(u, v) {
   const b = Math.abs(v);
   return Math.max(a, a * 0.5 + b * 0.8660254);
 }
-/** True on the edges of a honeycomb of cells `size` across. */
-function hexEdge(u, v, size) {
-  const row = Math.round(v / (size * 0.8660254));
-  const cu = (Math.round(u / size - (row & 1) * 0.5) + (row & 1) * 0.5) * size;
-  const cv = row * size * 0.8660254;
-  return hexDist(u - cu, v - cv) > size * 0.5 - 0.42;
+/** Where a point is in a honeycomb of cells `size` across: how far from the middle of its cell, and a 0..1 of that cell's own. */
+function hexCell(u, v, size) {
+  let best = [1e9, 0];
+  const at = Math.round(v / (size * 0.8660254));
+  for (let row = at - 1; row <= at + 1; row++) {
+    const cu = (Math.round(u / size - (row & 1) * 0.5) + (row & 1) * 0.5) * size;
+    const h = hexDist(u - cu, v - row * size * 0.8660254);
+    if (h < best[0]) best = [h, Math.abs(Math.sin(cu * 12.9898 + row * 78.233) * 43758.5453) % 1];
+  }
+  return best;
 }
 
 export const CREST_LOOKS = {

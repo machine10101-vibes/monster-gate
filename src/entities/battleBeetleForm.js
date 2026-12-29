@@ -1,365 +1,241 @@
-import { clamp } from '../engine/voxel.js';
+import { clamp01, ell, finish, hoop, pair, path, slab, toneAt } from './giantForm.js';
+import { AMBER, GOLD, frac, tri } from './ironhidePaint.js';
+import { BEETLE, beetleSteps } from './tuskBeetleForm.js';
 import { GLOW } from './piratePaint.js';
-import { carveForm, carveEven, ell, path, hoop, slab, horn, lock, sleeves, pair, joinForms, toneAt } from './giantForm.js';
-import { VARK as C } from '../data/varkarn.js';
 
 /**
- * The Battle Beetle: a Tusk Beetle broken to the saddle, on the joints of src/entities/beetleMount.js. Its shell is polished like
- * lacquer, broad deep reds with one bright glint, and gold is kept to thin edges and inlay so each plate reads; ivory horns
- * and tusks, ruby eyes, a fringe of fur below. It wears a midnight cloth worked with suns, a tufted saddle with its irons, and
- * a bridle set with a ruby.
+ * The Battle Beetle: a Tusk Beetle broken to the saddle. Under its harness it is the wild one, plate for plate
+ * (tuskBeetleForm.js): every piece of that is carved here again with what it wears built out from its shell.
  *
- * Design units are 5 cm; +z forward, +y up, x > 0 its left. Left limbs are carved, right ones mirrored.
+ * Its rider sits up on the shield of its neck, between the roots of its long horns, clear of the wing cases, so that
+ * those can open. The harness is what Varkarn's keepers made for their own processions: a cloth of midnight blue worked
+ * with suns, bands of the same blue in enamel round the wing cases with rubies along them, a sun on the back of the
+ * saddle, plates on its thighs, and a lamp hung from each horn. Its spikes are sawn off and its tusks tipped with gold, for the sake of whoever walks beside it.
+ *
+ * Units, joints and sides are the wild one's: 0.05 m, +z forward, +y up, x > 0 its left, the body where it stands over the ground.
  */
+const { abs, atan2, hypot, max, min, PI } = Math;
 
-const frac = (v) => v - Math.floor(v);
-const tri = (v) => 1 - Math.abs(frac(v) * 2 - 1);
-const h1 = (i, s) => frac(Math.sin(i * 127.1 + s * 311.7) * 43758.5453);
+const NIGHT = [0x070918, 0x0d1130, 0x151b48, 0x202962, 0x323e84];
+const LEATHER = [0x190708, 0x2c0d0e, 0x431616, 0x5d2320, 0x7d3a30];
+const WOOL = [0x6d5c40, 0x9c8a62, 0xc9b88c, 0xe8dbb6];
+const IRON = [0x23282b, 0x4d565a, 0x889297, 0xc6cfd2];
+const RUBY = 0xd01c34 | GLOW;
+const RUBY_HI = 0xff9a9c | GLOW;
 
-/* ------------------------------------------------------------ colours and finishes ------------------------------------------------------------ */
+const night = (up, o = 0) => toneAt(NIGHT, clamp01(0.42 + up * 0.32 + o));
+const hide = (up, o = 0) => toneAt(LEATHER, clamp01(0.5 + up * 0.34 + o));
+const gilt = (q, o = 0) => toneAt(GOLD, clamp01(0.5 + q.ny * 0.34 + q.nz * 0.08 + o));
+const gem = (q) => (q.d > 0 ? 0 : q.ny * 0.8 + q.nz * 0.4 > 0.8 ? RUBY_HI : RUBY);
 
-const LACQUER = [0x14060a, 0x280a0f, 0x431015, 0x64181c, 0x862326, 0xa93430, 0xc9503f];
-const GOLD = [0x452e0e, 0x6d4c16, 0x986f22, 0xbc8d30, 0xd9a942, 0xf0ca70];
-const IVORY = [0x8f7748, 0xb89f6c, 0xd8c493, 0xecdcb4, 0xf8efd4];
-const FUR = [0x54442a, 0x7a6640, 0xa08a5c, 0xc2ab7a, 0xdcc99c];
-const HIDE = [0x120c0a, 0x1f1512, 0x30221c, 0x453229];
-const RUBY = [0x3a040e, 0x6a0a18, 0xa01226, 0xd42a3c];
-const AMBER = [C.crystalLo, C.crystal, C.crystalHi].map((c) => c | GLOW);
-const CLOTH = [0x10122e, 0x191e48, 0x252d66, 0x344086, 0x4a5aa8];
-const LEATHER = [0x23110c, 0x3a1e15, 0x553020, 0x744530, 0x966043];
-const IRON = [0x6c747c, 0xa2abb2, 0xd6dcdf];
-const WOOL = [0x8c7a58, 0xb8a67e, 0xd9c9a2, 0xeee2c4];
-
-const t1 = (ramp, v) => toneAt(ramp, clamp(v, 0, 0.999));
-/** Lacquer: smooth deep tones rolling with the form, and one hard glint where it faces the sun. */
-function gloss(q, o = 0) {
-  const s = q.nx * 0.3 * Math.sign(q.x || 1) + q.ny * 0.84 + q.nz * 0.45;
-  return t1(LACQUER, 0.3 + Math.max(-0.25, q.ny) * 0.3 + q.nz * 0.05 - q.crease * 0.1 + (s > 0.955 ? 0.34 : s > 0.86 ? 0.14 : 0) + o);
-}
-const gold = (q, o = 0) => t1(GOLD, 0.5 + q.ny * 0.32 + o - q.crease * 0.1);
-const leather = (q, o = 0) => t1(LEATHER, 0.5 + q.ny * 0.32 + o);
-const hide = (q) => t1(HIDE, 0.45 + q.ny * 0.3 - (tri(q.y * 0.5 + Math.sin(q.x * 0.6) * 0.2) < 0.24 ? 0.22 : 0));
-const fur = (q) => t1(FUR, 0.22 + q.shape.along(q.x, q.y, q.z) * 0.44 + (h1(q.shape.k ?? 0, 403) - 0.5) * 0.4 + q.ny * 0.14 - q.crease * 0.2);
-/** Ivory: ringed near the root where it grew slowly, polished pale to the tip, set in a gold cuff. */
-function ivory(q, rings, cuff = 0.13) {
-  const t = q.shape.along(q.x, q.y, q.z);
-  if (t < cuff) return t > cuff * 0.68 ? GOLD[5] : t > cuff * 0.5 ? GOLD[1] : gold(q);
-  return t1(IVORY, 0.36 + t * 0.44 + q.ny * 0.22 - (t < 0.72 && tri(t * rings) < 0.26 ? 0.2 : 0));
-}
-/** A cut stone: dark at its girdle, a facet lit across the top. */
-const ruby = (q) => (q.ny * 0.8 + q.nz * 0.3 + q.nx * 0.2 > 0.86 ? 0xffa6a4 : t1(RUBY, 0.4 + q.ny * 0.5 + q.nz * 0.16));
-
-/* ------------------------------------------------------------ body ------------------------------------------------------------ */
-
-const CASE = { c: [0, 13.5, -6], r: [11.6, 9.6, 16.6] };
-const grown = (o) => ell('case', CASE.c, [CASE.r[0] + o, CASE.r[1] + o, CASE.r[2] + o * 0.8]);
-const chest = (o) => ell('thorax', [0, 13.4, 11], [10.4 + o, 8.7 + o, 7.4 + o]);
-
-/** The wing cases: two shells meeting on a raised seam, in lapped bands, each with three soft ridges. */
-const BAND = (z) => frac((z + 24.4) / 7);
-const round = (x, y) => Math.atan2(Math.abs(x) / CASE.r[0], (y - CASE.c[1]) / CASE.r[1]);
-function wingCases() {
-  const base = grown(0);
-  return {
-    tag: 'case', hard: true,
-    d(x, y, z) {
-      const lift = 0.95 * (1 - BAND(z)) ** 1.5 - 0.1 + 0.34 * Math.sin(round(x, y) * 8) ** 2 + 0.7 * Math.max(0, 1 - Math.abs(x)) + (y < 10.9 ? 0.5 : 0);
-      return Math.max(base.d(x, y, z) - lift, 9.2 - y);
-    },
-  };
-}
-function casePaint(q) {
-  const { x, y, z } = q;
-  const f = BAND(z);
-  if (Math.abs(x) < 0.7) return gold(q, 0.12);
-  if (y < 10.8) return y > 10.4 ? GOLD[1] : gold(q, 0.1);
-  if (f < 0.12) return f < 0.055 ? GOLD[5] : gold(q);
-  if (f < 0.16 || f > 0.95) return LACQUER[0];
-  if (f > 0.9) return AMBER[1];
-  // Inlaid on the last band, which shows behind the cloth: a drop of amber each side of the seam, set in gold.
-  if (z < -17.8) {
-    const drop = Math.hypot((Math.abs(x) - 4.6) / 1.9, (y - 14.2) / (y > 14.2 ? 3.2 : 2.3));
-    if (drop < 0.5) return AMBER[y > 14.8 ? 2 : 1];
-    if (drop < 0.7) return LACQUER[0];
-    if (drop < 1) return gold(q, 0.24);
-  }
-  return gloss(q, (0.5 - f) * 0.1);
+/** A sun, for a point (u, v) from the middle of one `r` across: a ruby in a disc, and eight rays. 0 off it. */
+function sun(u, v, r) {
+  const p = hypot(u, v) / r;
+  if (p > 1) return 0;
+  if (p < 0.2) return RUBY;
+  if (p < 0.3) return GOLD[0];
+  if (p < 0.52) return GOLD[4];
+  if (p < 0.6) return GOLD[1];
+  return tri((atan2(u, v) / PI) * 4 + 0.5) > (p - 0.6) * 2 + 0.16 ? GOLD[p > 0.84 ? 3 : 4] : 0;
 }
 
-/** The cloth: midnight velvet from behind the shoulders to well back on the wing cases, its hem in points. */
-const WRAP = { z: -2.8, half: 11.2 };
-const SUN = [18.4, -8.4];
-const wrapHem = (z) => 13 + tri((z - WRAP.z + WRAP.half) / 5.6 + 0.5) * 2.4;
-function cloth() {
-  const [a, b] = [grown(1.5), chest(0.9)];
-  return {
-    tag: 'cloth', hard: true,
-    d(x, y, z) {
-      const fall = clamp((18 - y) / 6, 0, 1);
-      return Math.max(Math.min(a.d(x, y, z), b.d(x, y, z)) - Math.sin(z * 1.12) * 0.34 * fall, Math.abs(z - WRAP.z) - WRAP.half, wrapHem(z) - y);
-    },
-  };
-}
-function clothPaint(q) {
-  const { x, y, z } = q;
-  const low = y - wrapHem(z);
-  const rim = Math.min(low, WRAP.half - Math.abs(z - WRAP.z));
-  if (low < 1) return frac(z * 1.05) < 0.5 ? GOLD[2] : GOLD[4];
-  if (rim < 1.5) return CLOTH[0];
-  if (rim < 2.3) return gold(q, 0.16);
-  // A sun worked in gold over each flank: a disc, a ring and twelve rays.
-  const [u, v] = [z - SUN[1], (y - SUN[0]) * 1.08];
-  const r = Math.hypot(u, v);
-  if (Math.abs(x) > 5) {
-    if (r < 1.1) return AMBER[1];
-    if (r < 1.7) return GOLD[5];
-    const ray = tri((Math.atan2(v, u) / Math.PI) * 6);
-    if (r > 2.2 && r < 2.4 + ray * 1.7) return ray > 0.6 ? GOLD[5] : GOLD[3];
-  }
-  return t1(CLOTH, 0.46 + q.ny * 0.28 + Math.cos(z * 1.12) * 0.16 * clamp((19 - y) / 6, 0, 1));
-}
+/** The wild one's piece with `paint` asked first, `more` shapes on it (and those it does without left out), and its box and shell let out to hold them. */
+const dressed = (piece, { shapes = [], without = () => false, shell = 0.6, box = piece.box, tags = null, paint = null }) => ({
+  ...piece, box, shell: max(shell, piece.shell || 0),
+  shapes: [...piece.shapes.filter((s) => !without(s)), ...shapes],
+  paint: (q) => (tags?.[q.tag] ? tags[q.tag](q) : (q.tag === 'lock' ? 0 : paint?.(q)) || piece.paint(q)),
+});
 
-function body() {
-  const shapes = [
-    ell('hide', [0, 10, -4], [9, 5.4, 15]), ell('hide', [0, 10, 10], [8, 5.4, 7]), wingCases(),
-    ell('thorax', [0, 13.4, 11], [10.4, 8.7, 7.4], { hard: true }),
-    hoop('rim', [0, 12.6, 16], 7.4, 0.75, 'z', { sq: 0.9 }),
-    path('keel', [[0, 21.8, 7.4], [0, 22.7, 11], [0, 18.8, 17.4]], 0.95, 0.6, { hard: true }),
-    cloth(),
-    horn('horn', [0, 21, -17.4], [0, 1, -0.35], 5.2, 1.7, [0, 0, -2.4]),
-    pair(horn('horn', [7.5, 18, 11.6], [0.8, 0.7, -0.05], 7.8, 1.85, [0, 1.2, -3.2])),
-    pair(horn('horn', [9.4, 14.4, 12.6], [1, 0.2, 0.2], 4.4, 1.35, [0, 1, -1])),
-    pair(hoop('rim', [5.2, 20.5, 13.2], 1.5, 0.5, 'y')), pair(ell('gem', [5.2, 20.8, 13.2], [1.3, 1.2, 1.3], { hard: true })),
-  ];
-  let n = 500;
-  for (let z = -18; z <= 14; z += 1.9) shapes.push(pair(lock([8.8 - Math.abs(z + 2) * 0.14, 10.6, z], 4.8 + h1(n, 441) * 2.6, 1.35, 0.8, -1.2, n++)));
-  // Tassels off the corners of the cloth.
-  for (const z of [-13.4, 7.6]) shapes.push(pair(path('tassel', [[10.6, 15.6, z], [11.7, 13.4, z], [11.9, 10.2, z]], 0.7, 1.05, { hard: true })));
-  return carveEven({
-    K: 2.3, pivot: [0, 10, 0], box: [-20, 20, 2, 32, -27, 22], shapes, blend: 1, core: LACQUER[0], skin: 0.9,
-    paint: (q) => {
-      if (q.d > 0) return 0;
-      const { x, y, z, tag } = q;
-      switch (tag) {
-        case 'case': return casePaint(q);
-        case 'cloth': return clothPaint(q);
-        case 'thorax': {
-          if (y < 9.8) return y < 8.6 ? hide(q) : gold(q, 0.08);
-          if (z < 9.4 && z > 8.9) return GOLD[3];
-          // A scroll of gold inlay on each shoulder, open toward the front.
-          const [u, v] = [z - 13, y - 14.6];
-          const r = Math.hypot(u, v);
-          if (Math.abs(x) > 5 && r > 2.5 && r < 3 && u - v * 0.4 > -2.2) return GOLD[4];
-          return gloss(q);
-        }
-        case 'rim': case 'keel': return y < 8 ? hide(q) : gold(q, 0.06);
-        case 'horn': return ivory(q, 6, 0.2);
-        case 'gem': return ruby(q);
-        case 'lock': return fur(q);
-        case 'tassel': {
-          const t = q.shape.along(Math.abs(x), y, z);
-          return t < 0.3 ? gold(q, 0.1) : t < 0.36 ? GOLD[0] : frac(Math.atan2(q.nx, q.nz) * 2.4) < 0.4 ? CLOTH[2] : CLOTH[4];
-        }
-        default: return hide(q);
-      }
-    },
-  });
-}
+/* ------------------------------------------------------------ the shield, and the saddle on it ------------------------------------------------------------ */
 
-/** The saddle: the rider sits at (0, 26, 0), each foot at (±12, 13, 4). */
-const halfSeat = (z) => 6.5 - Math.max(0, z - 1) * 0.24 - Math.max(0, -z - 3) * 0.14;
+/** The seat: how high its top is in the middle of it, and where. */
+export const BEETLE_SEAT = { y: 27.7, z: 8 };
+/** Where each iron hangs, and how far below it its tread is. */
+export const BEETLE_IRON = { at: [12.9, 19.2, 9.8], tread: -2.7 };
+/** Where each lamp hangs from its horn. */
+export const LAMP = [8.2, 27.2, 22.6];
+/** How far round the shield from the middle of its back, in units. */
+const about = (x, y) => atan2(abs(x), max(0.01, y - 13.2)) * 12.2;
+
+const half = (z) => 3.7 - max(0, z - 9) * 0.3;
 const seat = {
   tag: 'seat', hard: true,
   d(x, y, z) {
-    const a = Math.abs(x);
-    const top = 25.6 + (z / 7) ** 2 * 1.5 - Math.max(0, a - halfSeat(z) + 1.8) ** 2 * 0.42;
-    return Math.max((y - top) * 0.9, a - halfSeat(z), 21.4 - y, Math.abs(z) - 7.6);
+    const a = abs(x);
+    const u = z - BEETLE_SEAT.z;
+    const top = BEETLE_SEAT.y + (u / 3.6) ** 2 * 1.1 - max(0, a - half(z) + 1.2) ** 2 * 0.5;
+    return max((y - top) * 0.9, a - half(z), 24.2 - y, abs(u) - 4);
   },
 };
-/** The skirts: leather that lies on the cloth, square to the rider's leg. */
-const skirtEdge = (y, z) => Math.min(6.4 - Math.abs(z - 1), y - 16 - Math.max(0, Math.abs(z - 1) - 3.6) ** 2 * 0.3);
-function skirts() {
-  const [a, b] = [grown(2.3), chest(1.7)];
-  return { tag: 'skirt', hard: true, d: (x, y, z) => Math.max(Math.min(a.d(x, y, z), b.d(x, y, z)), -skirtEdge(y, z), 4 - Math.abs(x)) };
-}
-function saddle() {
-  const shapes = [
-    seat, skirts(),
-    ell('cantle', [0, 25.9, -7.6], [6.5, 3.6, 1.3], { hard: true }),
-    path('bind', [[-6.2, 25.4, -7.2], [-4.6, 28.6, -8.2], [0, 30, -8.8], [4.6, 28.6, -8.2], [6.2, 25.4, -7.2]], 0.68, 0.68, { hard: true }),
-    ell('pommel', [0, 25.4, 7.4], [5, 2.6, 1.6], { hard: true }),
-    path('bind', [[-4.9, 24.6, 7.4], [-2.8, 27.1, 7.8], [0, 28, 8], [2.8, 27.1, 7.8], [4.9, 24.6, 7.4]], 0.6, 0.6, { hard: true }),
-    ell('boss', [0, 25.8, 8.6], [1.6, 1.6, 0.8], { hard: true }), ell('gem', [0, 25.8, 9.3], [1.05, 1.05, 0.7], { hard: true }),
-    // The bedroll strapped behind the cantle.
-    { ...path('roll', [[-7.4, 25.2, -12], [7.4, 25.2, -12]], 2.3, 2.3, { hard: true }) },
-    ...[-4, 4].map((x) => hoop('tie', [x, 25.2, -12], 2.36, 0.42, 'x', { h: 1.5 })),
-    pair(slab('buckle', [4, 26.6, -14.1], [0.9, 0.7, 0.5], 0.2)),
-    pair(path('strap', [[8.8, 22.6, 2], [11.6, 19, 3], [12.6, 16.6, 3.8]], 0.95, 0.85, { hard: true, flat: 0.5 })),
-    pair(slab('buckle', [12.2, 18.2, 3.3], [0.6, 1, 1.15], 0.25)),
-    pair(hoop('iron', [12, 14.7, 4], 1.75, 0.38, 'z', { h: 2.1 })),
-    pair(slab('iron', [12, 12.9, 4], [1.9, 0.36, 1.4], 0.2)),
-  ];
-  return carveEven({
-    K: 2.7, pivot: [0, 10, 0], box: [-15, 15, 12, 31.5, -15.5, 11], shapes, blend: 0.3, core: LEATHER[0], skin: 0.8,
-    paint: (q) => {
+const CREST = [0, 30.6, 3.9];
+const chest = (piece) => dressed(piece, {
+  shell: 0.9, box: [-18, 18, 4, 36, 1.6, 34.4],
+  // The spikes at its sides are sawn off, and capped.
+  without: (s) => s.tag === 'spike',
+  shapes: [
+    seat,
+    ell('cantle', [0, 28.4, 4], [3.8, 3.4, 0.85], { hard: true, rot: [-0.16, 0, 0] }),
+    // The sun it was made under stands up behind the rider.
+    ell('sun', CREST, [3.1, 3.1, 0.7], { hard: true, rot: [-0.16, 0, 0] }),
+    path('bind', [[3.8, 27.2, 4], [3.4, 29.2, 3.8], [2.5, 30.4, 3.6]], 0.42, 0.42, { hard: true }), path('bind', [[-3.8, 27.2, 4], [-3.4, 29.2, 3.8], [-2.5, 30.4, 3.6]], 0.42, 0.42, { hard: true }),
+    ell('cantle', [0, 27.6, 12.1], [2.5, 2, 0.8], { hard: true, rot: [0.24, 0, 0] }),
+    path('bind', [[-2.5, 27, 12.2], [-1.6, 29, 12.5], [0, 29.9, 12.8], [1.6, 29, 12.5], [2.5, 27, 12.2]], 0.4, 0.4, { hard: true }),
+    ell('gem', [0, 28.3, 13], [0.72, 0.84, 0.5], { hard: true }),
+    path('roll', [[-4, 26.6, 2.4], [4, 26.6, 2.4]], 1.3, 1.3, { hard: true }),
+    pair(hoop('strap', [2.5, 26.6, 2.4], 1.34, 0.26, 'x')),
+    pair(path('strap', [[4, 26, 8.6], [8.6, 23.8, 9], [11.8, 20.8, 9.5], [12.9, 19, 9.8]], 0.55, 0.5, { hard: true })),
+    pair(ell('cap', [11.8, 13.6, 9.4], [1.7, 1.8, 1.8], { hard: true })), pair(ell('cap', [10.9, 17.9, 6.9], [1.3, 1.35, 1.35], { hard: true })),
+    // What each lamp hangs by.
+    pair(hoop('ring', [LAMP[0], LAMP[1] + 0.9, LAMP[2]], 1.35, 0.34, 'z')),
+  ],
+  tags: {
+    seat(q) {
       if (q.d > 0) return 0;
-      const { x, y, z, tag } = q;
-      const a = Math.abs(x);
-      switch (tag) {
-        case 'seat': {
-          if (q.ny < 0.4) return Math.abs(y - 23.6) < 0.3 ? GOLD[3] : leather(q, -0.12);
-          const e = halfSeat(z) - a;
-          if (Math.abs(e - 1.3) < 0.24) return GOLD[4];
-          if (e < 1.3) return leather(q, 0.06);
-          // Tufted: a button at each crossing of the seams.
-          const [m, n] = [tri((x + z) / 3.4), tri((x - z) / 3.4)];
-          if (Math.max(m, n) < 0.24) return GOLD[5];
-          return t1(CLOTH, 0.62 + Math.min(m, n) * 0.24 - (Math.min(m, n) < 0.16 ? 0.36 : 0));
-        }
-        case 'skirt': {
-          const e = skirtEdge(y, z);
-          if (e < 0.5) return LEATHER[0];
-          if (e > 0.9 && e < 1.4) return frac((e === 6.4 - Math.abs(z - 1) ? y : z) / 1.2) < 0.6 ? GOLD[4] : leather(q);
-          return leather(q, 0.12);
-        }
-        case 'cantle': {
-          const r = Math.hypot(x, y - 26.4);
-          return z > -8.4 ? leather(q, 0.02) : r < 1 ? AMBER[1] : r < 1.6 ? GOLD[5] : r < 2.4 && tri((Math.atan2(y - 26.4, x) / Math.PI) * 4) > 0.5 ? GOLD[3] : leather(q, 0.02);
-        }
-        case 'pommel': return leather(q, 0.02);
-        case 'bind': return gold(q, 0.04);
-        case 'boss': return gold(q, 0.1);
-        case 'gem': return ruby(q);
-        case 'roll': {
-          const r = Math.hypot(y - 25.2, z + 12);
-          if (a > 8.4) return frac(r * 0.72 - Math.atan2(y - 25.2, z + 12) / 6.2832) < 0.38 ? WOOL[0] : WOOL[3];
-          return frac(a / 2.7) < 0.24 ? CLOTH[3] : t1(WOOL, 0.45 + q.ny * 0.4);
-        }
-        case 'tie': return leather(q, -0.12);
-        case 'strap': return Math.abs(q.nz) > 0.8 ? LEATHER[0] : leather(q, -0.04);
-        case 'buckle': return a > 10 && Math.hypot(y - 18.2, z - 3.3) < 0.55 ? LEATHER[0] : GOLD[4];
-        default: return y < 13.4 && q.ny > 0.5 && frac(z / 0.8) < 0.4 ? IRON[0] : t1(IRON, 0.5 + q.ny * 0.4);
-      }
+      const a = abs(q.x);
+      if (q.ny < 0.35) return abs(q.y - 26.2) < 0.24 ? gilt(q, 0.1) : hide(q.ny, -0.1);
+      if (abs(half(q.z) - a - 0.7) < 0.2) return frac(q.z / 0.9) < 0.6 ? GOLD[4] : LEATHER[1];
+      // Tufted, with a gold stud wherever its seams cross.
+      const [u, v] = [tri((a + q.z) / 2.6), tri((a - q.z) / 2.6)];
+      return max(u, v) < 0.3 ? GOLD[4] : hide(q.ny, min(u, v) < 0.24 ? -0.3 : 0.16);
     },
-  });
-}
-
-/* ------------------------------------------------------------ head ------------------------------------------------------------ */
-
-const EYE = [6.1, 12.8, 21.6];
-
-function head() {
-  const shapes = [
-    ell('skull', [0, 11.2, 19.5], [6.7, 5.5, 5.8]), ell('skull', [0, 9.8, 23], [4.7, 3.8, 3.8]),
-    path('nose', [[0, 14.4, 20.6], [0, 19, 25], [0, 23.6, 26.6], [0, 28.6, 24.8]], 2.45, 0.32, { hard: true, pow: 1.1 }),
-    path('keel', [[0, 13.8, 24.9], [0, 11.6, 26.4], [0, 8.4, 26.9]], 0.75, 0.6, { hard: true }),
-    pair(ell('skull', [5, 12.6, 20.9], [2.7, 3.1, 3.1])),
-    pair(ell('eye', EYE, [2, 2.1, 2.35], { hard: true })),
-    pair(path('brow', [[4.6, 14.8, 24.2], [7, 15.6, 22], [7.7, 14.4, 18.8]], 0.72, 0.55, { hard: true })),
-    pair(path('brow', [[5.6, 10.8, 23.6], [7.5, 10.5, 21.4], [7.5, 11.6, 18.8]], 0.5, 0.45, { hard: true })),
-    pair(ell('socket', [3.9, 9, 23.2], [2.55, 2.55, 2.4], { hard: true })),
-    // The two forward tusks its kind is named for, mandibles between them, and feelers that end in a fan.
-    pair(path('tusk', [[3.8, 9, 23], [7.8, 6.8, 30.5], [6.8, 8.4, 37], [3.6, 13.2, 42]], 2.35, 0.3, { hard: true, pow: 1.2 })),
-    pair(path('jaw', [[2, 7.4, 24.4], [3.2, 6.2, 27.6], [0.9, 5.8, 29.6]], 1.1, 0.35, { hard: true })),
-    pair(path('horn', [[5.4, 14.6, 18.2], [8.4, 17, 16.8], [10, 20.4, 14.6]], 1.4, 0.3, { hard: true })),
-    pair(path('feeler', [[3.4, 14.6, 23.4], [6.6, 17.8, 27], [10.2, 18.8, 28.8]], 0.52, 0.45, { hard: true })),
-    ...[-1, 0, 1].map((i) => pair(ell('fan', [12, 19 + i * 1.25, 29.6 + i * 0.5], [2.3, 0.5, 1.15], { hard: true, rot: [0, -0.35, i * 0.34] }))),
-    // The bridle: a band over the crown and one across the nose, a cheekpiece to each bit ring, a ruby on the brow.
-    hoop('strap', [0, 11, 16.9], 6.7, 0.6, 'z', { sq: 0.86, h: 1.3 }),
-    path('strap', [[-6, 9.6, 22.4], [-3.4, 12.8, 25], [0, 13.6, 25.6], [3.4, 12.8, 25], [6, 9.6, 22.4]], 0.62, 0.62, { hard: true }),
-    pair(path('strap', [[6.8, 12.2, 17.2], [7.1, 9.8, 20], [6.3, 9.5, 22.4]], 0.58, 0.58, { hard: true })),
-    pair(hoop('ring', [6.5, 9.5, 22.8], 1.15, 0.4, 'x')),
-    ell('mount', [0, 16.4, 18.2], [2.4, 1.1, 2.3], { hard: true }), ell('gem', [0, 17.1, 18.2], [1.5, 1.1, 1.5], { hard: true }),
-  ];
-  for (let i = 0; i < 5; i++) shapes.push(lock([-3.6 + i * 1.8, 7.4, 20.6], 4.2 + h1(i, 443) * 1.8, 1.25, 0, 0.8, i + 600));
-  return carveEven({
-    K: 2.35, pivot: [0, 11.5, 15.5], box: [-15.5, 15.5, 1, 30, 12.6, 44], shapes, blend: 1.6, core: LACQUER[0], skin: 0.9,
-    paint: (q) => {
+    cantle: (q) => (q.d > 0 ? 0 : hide(q.ny, 0.02)),
+    sun(q) {
       if (q.d > 0) return 0;
-      const { x, y, z, tag } = q;
-      const a = Math.abs(x);
-      switch (tag) {
-        case 'nose': return ivory(q, 8, 0.15);
-        case 'horn': return ivory(q, 6, 0.2);
-        case 'tusk': {
-          // A band of gold with a dark line each side of it, half way along.
-          const m = Math.abs(q.shape.along(a, y, z) - 0.42);
-          return m < 0.028 ? gold(q, 0.12) : m < 0.04 ? GOLD[0] : ivory(q, 12, 0.13);
-        }
-        case 'strap': return frac((a + y + z) * 0.42) < 0.2 ? GOLD[4] : leather(q, 0.04);
-        case 'ring': return t1(IRON, 0.5 + q.ny * 0.4);
-        case 'mount': return gold(q, 0.14);
-        case 'gem': return ruby(q);
-        case 'jaw': return t1(HIDE, 0.6 + q.ny * 0.4);
-        case 'eye': {
-          // A ruby dome of facets with the sky in it.
-          const [u, v] = [z - EYE[2], y - EYE[1]];
-          if (Math.hypot(u - 0.7, v - 0.85) < 0.5) return 0xffe2dc | GLOW;
-          const seam = Math.min(tri(v / 2.2 + 0.25), tri((u + v * 0.5) / 2.2 + 0.25)) < 0.2;
-          return seam ? RUBY[1] : v > 0 ? RUBY[3] | GLOW : RUBY[2] | GLOW;
-        }
-        case 'brow': case 'keel': return gold(q, 0.06);
-        case 'socket': return q.crease > 0.5 ? GOLD[1] : gold(q, 0.02);
-        case 'feeler': return tri(q.shape.along(a, y, z) * 6) < 0.3 ? GOLD[4] : LACQUER[2];
-        case 'fan': return a > 13.4 ? GOLD[4] : t1(LACQUER, 0.62 + q.ny * 0.3);
-        case 'lock': return fur(q);
-        default: {
-          if (y < 7.6) return hide(q);
-          // The face plate: a gold line down each side of the brow.
-          const line = Math.abs(a - 2.6 - Math.max(0, 21 - z) * 0.16);
-          if (y > 12 && line < 0.24) return GOLD[3];
-          return gloss(q, 0.02);
-        }
-      }
+      return sun(q.x, q.y - CREST[1], 3.1) || NIGHT[1];
     },
-  });
-}
+    bind: (q) => (q.d > 0 ? 0 : gilt(q, 0.06)), ring: (q) => (q.d > 0 ? 0 : gilt(q, 0.1)), cap: (q) => (q.d > 0 ? 0 : q.crease > 0.6 ? GOLD[1] : gilt(q, 0.06)),
+    gem,
+    roll(q) {
+      if (q.d > 0) return 0;
+      const [y, z] = [q.y - 26.6, q.z - 2.4];
+      if (abs(q.x) > 4.6) return WOOL[frac(hypot(y, z) * 1.2 - atan2(y, z) / 6.283) < 0.4 ? 0 : 2];
+      return toneAt(WOOL, clamp01(0.5 + q.ny * 0.34 - (frac(q.x / 1.4 + 0.5) < 0.22 ? 0.4 : 0)));
+    },
+    strap: (q) => (q.d > 0 ? 0 : hide(q.ny, 0.1)),
+  },
+  paint(q) {
+    if (q.tag !== 'shield' && q.tag !== 'shoulder' && q.tag !== 'hide') return 0;
+    const { x, y, z } = q;
+    // The girth.
+    if (y < 11.4) return z > 8.4 && z < 10.8 && q.d < 0.4 ? (min(z - 8.4, 10.8 - z) < 0.4 ? LEATHER[0] : hide(q.ny, 0.06)) : 0;
+    const w = about(x, y);
+    // The skirts of the saddle, over the cloth.
+    const s = min(9.4 - w, 2.7 - abs(z - 8.8 - w * 0.1), w - 2);
+    if (s > 0) return q.d > (s < 0.3 ? 0.6 : 0.9) ? 0 : s < 0.34 ? LEATHER[0] : s < 0.72 ? (frac((w + z) / 0.9) < 0.6 ? GOLD[4] : hide(q.ny)) : hide(q.ny, 0.12);
+    // The cloth: to a hem that hangs in points, each with a tassel.
+    const hem = 15.4 + tri((z - 9.2) / 3) * 1.6;
+    const e = min(hem - w, z - 8.7, 17.6 - z);
+    if (e <= -1.3 || q.d > 0.5 || w < 1) return 0;
+    if (e <= 0) return w > hem && tri((z - 9.2) / 3) > 0.74 && z > 8.7 && z < 17.6 && y > 9.4 ? WOOL[frac(z * 1.3) < 0.5 ? 1 : 3] : 0;
+    if (e < 0.5) return gilt(q, 0.04);
+    if (e < 0.9) return NIGHT[0];
+    if (e < 1.36) return gilt(q, -0.14);
+    const c = sun(w - 11.6, z - 13.6, 2.7);
+    if (c) return c;
+    return tri((w + z) / 3.1) > 0.9 && tri((w - z) / 3.1) > 0.9 ? GOLD[3] : night(q.ny);
+  },
+});
 
-/* ------------------------------------------------------------ legs ------------------------------------------------------------ */
+/* ------------------------------------------------------------ the rest of it ------------------------------------------------------------ */
 
-function limbPaint(q) {
-  if (q.d > 0) return 0;
-  if (q.tag === 'horn') return ivory(q, 4, 0.2);
-  if (q.tag === 'claw') return ivory(q, 4, 0);
-  if (q.tag === 'cuff') return gold(q, 0.04);
-  if (q.tag === 'sleeve') {
-    // Each sleeve ends in a gold lip over the shadow of the next.
-    const f = frac(q.shape.along(q.x, q.y, q.z) * q.shape.n);
-    if (f > 0.86) return f > 0.95 ? GOLD[2] : gold(q, 0.16);
-    if (f < 0.09) return LACQUER[0];
-  }
-  return gloss(q, 0.04);
-}
-function thigh({ z, dz }) {
-  const knee = [16, 13.5, z + dz];
-  return carveForm({
-    K: 2.1, pivot: [7.5, 9, z], box: [4, 20, 5, 20, Math.min(z, z + dz) - 5, Math.max(z, z + dz) + 5], blend: 0.6, core: LACQUER[0], skin: 0.9,
-    shapes: [
-      sleeves('sleeve', [[7, 8.8, z], [11.6, 12.6, z + dz * 0.45], knee], 2.55, 1.95, 3, 0.7), hoop('cuff', [15.1, 13.4, z + dz * 0.9], 2, 0.5, 'x', { h: 1.2 }), ell('cap', knee, 2.4, { hard: true }),
-      horn('horn', [12.6, 14.2, z + dz * 0.55], [0.2, 1, 0], 3, 0.85), horn('horn', knee, [0.5, 1, 0], 5, 1.15),
-    ],
-    paint: limbPaint,
-  });
-}
-function shin({ z, dz }) {
-  const knee = [16, 13.5, z + dz];
-  const foot = [20, 2, z + dz * 1.9];
-  const at = (t) => knee.map((v, i) => v + (foot[i] - v) * t);
-  const shapes = [sleeves('sleeve', [at(0.02), at(1)], 1.95, 1.2, 3, 0.65), ell('cap', at(1), [1.7, 1.4, 1.7], { hard: true })];
-  for (const t of [0.42, 0.7]) shapes.push(horn('horn', at(t), [1, 0.1, 0], 3, 0.75));
-  for (const k of [-1, 0, 1]) shapes.push(path('claw', [[foot[0], 2, foot[2]], [foot[0] + (k ? 0.7 : 1.4), 1.7, foot[2] + k * 1.7 + 1.1], [foot[0] + (k ? 0.9 : 1.9), 0.4, foot[2] + k * 2.6 + 2.2]], 1.05, 0.28, { hard: true }));
-  return carveForm({ K: 2.1, pivot: knee, box: [12, 25, 0, 17, Math.min(knee[2], foot[2]) - 4, Math.max(knee[2], foot[2]) + 7], blend: 0.5, core: LACQUER[0], skin: 0.9, shapes, paint: limbPaint });
-}
+/** Bands about its wing cases: enamel between two edges of gold, with a ruby at every step. */
+const BANDS = [-4.9, -14.6];
+const caseL = (piece) => dressed(piece, {
+  shell: 0.5,
+  paint(q) {
+    const { x, y, z, tag } = q;
+    if (tag === 'horn') return q.shape.along(x, y, z) > 0.62 && q.d <= 0 ? gilt(q, 0.12) : 0;
+    if (tag !== 'case' || y < 12.4 || x < 0.75 || q.ny * (y - 11.6) + q.nx * x < 0) return 0;
+    for (const at of BANDS) {
+      const e = 1.75 - abs(z - at);
+      if (e <= 0 || q.d > 0.5) continue;
+      if (e < 0.56) return gilt(q, 0.06);
+      if (e < 0.8) return NIGHT[0];
+      const w = atan2(x, y - 11.6) * 12.6;
+      const p = hypot((frac(w / 3.4 + 0.1) - 0.5) * 3.4, z - at);
+      return p < 0.62 ? (p < 0.3 ? RUBY_HI : RUBY) : p < 0.95 ? GOLD[4] : night(q.ny, 0.06);
+    }
+    return 0;
+  },
+});
+/** Its bridle: a ruby on its brow, a strap down its cheek, and a ring each side for the rein. */
+export const BIT = [6.3, 9.3, 22.6];
+const head = (piece) => dressed(piece, {
+  shell: 0.5,
+  shapes: [
+    ell('stone', [0, 16, 23.6], [1.15, 1.3, 0.9], { hard: true, rot: [-0.7, 0, 0] }), ell('mount', [0, 15.8, 23.2], [1.8, 1.95, 0.9], { hard: true, rot: [-0.7, 0, 0] }),
+    pair(hoop('bit', BIT, 0.95, 0.32, 'x')),
+  ],
+  tags: { stone: gem, mount: (q) => (q.d > 0 ? 0 : gilt(q, 0.1)), bit: (q) => (q.d > 0 ? 0 : gilt(q, 0.14)) },
+  paint(q) {
+    const { x, y, z, tag } = q;
+    if (tag === 'nose') {
+      const t = q.shape.along(x, y, z);
+      return t > 0.3 && t < 0.46 && q.d < 0.4 ? (t < 0.33 || t > 0.43 ? gilt(q, 0.14) : tri(atan2(x, z - 30) * 1.3) > 0.6 ? RUBY : night(q.ny, 0.1)) : 0;
+    }
+    if (tag !== 'skull' || q.d > 0.4) return 0;
+    // Across its brow, and down behind its eyes.
+    const strap = abs(z - 19.4 - max(0, 13 - y) * 0.45);
+    return strap < 0.85 ? (strap > 0.5 ? LEATHER[0] : frac((y + abs(x)) / 1.7) < 0.34 ? GOLD[4] : hide(q.ny, 0.1)) : 0;
+  },
+});
+/** Its tusks are tipped, so that they turn aside what they meet and do not run it through. */
+const tuskL = (piece) => dressed(piece, {
+  shapes: [ell('tip', [5, 13.3, 42.6], [1.15, 1.15, 1.15], { hard: true })],
+  tags: { tip: (q) => (q.d > 0 ? 0 : gilt(q, 0.12)) },
+  paint(q) {
+    if (q.tag !== 'tusk' || q.d > 0.36) return 0;
+    const t = q.shape.along(q.x, q.y, q.z);
+    if (t > 0.8) return q.d > 0 ? 0 : gilt(q, 0.06);
+    return t > 0.14 && t < 0.26 ? (t < 0.16 || t > 0.24 ? gilt(q, 0.12) : night(q.ny, 0.1)) : 0;
+  },
+});
+/** A plate of enamel down the outside of each thigh. */
+const femur = (long) => (piece) => dressed(piece, {
+  shell: 0.5,
+  paint(q) {
+    if (q.tag !== 'leg' || q.z < 0.3 || q.d > 0.44) return 0;
+    const t = -q.y / long;
+    const e = min((t - 0.12) * long, (0.84 - t) * long, q.z - 0.2);
+    if (e <= 0) return 0;
+    if (e < 0.5) return gilt(q, 0.08);
+    return abs(q.x) < 0.6 && abs(t - 0.48) < 0.06 ? RUBY : abs(tri(t * 5) - 0.5) < 0.12 ? GOLD[3] : night(q.ny, 0.12);
+  },
+});
+const shin = (long) => (piece) => dressed(piece, {
+  shell: 0.4,
+  paint(q) {
+    if (q.tag !== 'leg' || q.d > 0.36) return 0;
+    const t = -q.y / long;
+    return t > 0.1 && t < 0.24 ? (t < 0.13 || t > 0.21 ? gilt(q, 0.1) : night(q.ny, 0.1)) : 0;
+  },
+});
 
-/* ------------------------------------------------------------ assembly ------------------------------------------------------------ */
+/** A stirrup iron, hung by its top from the end of its leather. */
+const iron = () => ({
+  K: 3, box: [-1.7, 1.7, -3.4, 0.5, -1.3, 1.3], core: IRON[1], shell: 0, blend: 0.2,
+  shapes: [path('iron', [[-1.1, -2.9, 0], [-1.05, -1.4, 0], [-0.5, -0.3, 0], [0, 0, 0], [0.5, -0.3, 0], [1.05, -1.4, 0], [1.1, -2.9, 0]], 0.27, 0.27, { hard: true }), slab('iron', [0, -2.95, 0], [1.25, 0.26, 0.95], 0.15)],
+  paint: (q) => (q.d > 0 ? 0 : q.y > -2.8 && q.y < -2.6 && frac(q.z / 0.6) < 0.4 ? IRON[0] : toneAt(IRON, clamp01(0.5 + q.ny * 0.4))),
+});
+/** A lamp: amber out of the seams of the Hollow, in a cage of gold. */
+const lamp = () => ({
+  K: 3, box: [-2.2, 2.2, -7.6, 0.9, -2.2, 2.2], core: GOLD[1], shell: 0, blend: 0.2,
+  shapes: [
+    hoop('chain', [0, 0, 0], 0.62, 0.24, 'x', { hard: true }), hoop('chain', [0, -1.1, 0], 0.62, 0.24, 'z', { hard: true }),
+    { tag: 'roof', hard: true, d: (x, y, z) => max(max(abs(x), abs(z)) - 0.5 - max(0, -1.6 - y) * 0.95, y + 1.6, -3.4 - y) * 0.8 },
+    { tag: 'light', hard: true, d: (x, y, z) => max(abs(x), abs(z), abs(y + 4.8) - 0.5) - 1.05 },
+    ...[-1, 1].flatMap((s) => [-1, 1].map((r) => slab('post', [s * 1.3, -4.9, r * 1.3], [0.28, 1.7, 0.28], 0.05))),
+    slab('foot', [0, -6.6, 0], [1.8, 0.36, 1.8], 0.15), ell('foot', [0, -7, 0], [0.6, 0.55, 0.6], { hard: true }),
+  ],
+  paint: (q) => (q.d > 0 ? 0 : q.tag === 'light' ? AMBER[abs(q.y + 4.9) < 0.7 && min(abs(q.x), abs(q.z)) < 0.45 ? 3 : 2] : q.tag === 'roof' && q.y < -3 ? GOLD[4] : gilt(q, q.tag === 'post' ? 0.1 : 0)),
+});
 
-/** Carves the ridden beetle: `spec` and `legs` as src/entities/beetleMount.js lists them. */
-export function battleBeetleForm(spec, size, legs) {
-  return joinForms(spec, size, [
-    ['body', body()], ['body', saddle()], ['head', head()],
-    ...legs.filter((L) => L.s > 0).flatMap((L) => {
-      const twin = L.id.replace('L', 'R');
-      return [[`${L.id}u`, thigh(L), { twin: `${twin}u` }], [`${L.id}l`, shin(L), { twin: `${twin}l` }]];
-    }),
-  ]);
+const WORN = { chest, head, caseL, tuskL, ...Object.assign({}, ...BEETLE.legs.map(({ upper, lower }, i) => ({ [`femurL${i}`]: femur(upper), [`shinL${i}`]: shin(lower) }))) };
+
+let form = null;
+/** Carves it, a piece at every `next()`. */
+export function* battleBeetleSteps() {
+  if (form) return form;
+  return (form = yield* beetleSteps((id, piece) => (WORN[id] ? WORN[id](piece) : piece), [['iron', iron], ['lamp', lamp]]));
 }
+export const battleBeetleForm = () => form ?? finish(battleBeetleSteps());

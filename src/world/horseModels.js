@@ -1,11 +1,13 @@
-import { animateBeetleMount, beetleMountKind, buildBeetleMount } from '../entities/beetleMount.js';
-import { animateRaptorMount, buildRaptorMount, raptorMountKind } from '../entities/raptorMount.js';
+import { buildBeetleMount } from '../entities/beetleMount.js';
+import { battleBeetleSteps } from '../entities/battleBeetleForm.js';
+import { buildRaptorMount } from '../entities/raptorMount.js';
+import { battleRaptorSteps } from '../entities/battleRaptorForm.js';
 import * as THREE from 'three';
 import { toonMaterial } from '../engine/materials.js';
 import { instantiate } from '../entities/beastKit.js';
 import { CREST, CREST_KINDS, CREST_LOOKS, crestGeometry } from './horseCrests.js';
 import { BIT, NOSE, CROUP, GIVE, RISE, SEAT, SPEC, STIRRUP, horseSteps } from './horseForm.js';
-import { BENDS, blades, gaitWeights, hoofFalls, horseStrideRate, moveHorse, rigHorse, whose } from './horseMoves.js';
+import { BENDS, blades, bristles, gaitWeights, shields, hoofFalls, horseStrideRate, moveHorse, rigHorse, whose } from './horseMoves.js';
 import { bend } from '../entities/adrift.js';
 
 export { gaitWeights, hoofFalls, horseStrideRate, whose };
@@ -86,6 +88,12 @@ const LOOKS = {
 const MANNERS = {
   // Made to run: never at rest at the line, long and low once it is off.
   dash: { proud: 0.6, stretch: 1, spring: 0.25, high: { walk: 0.2, trot: 0.35 }, wing: blades, habits: { ready: 2.4, look: 2, stand: 1.4, dance: 1.4, paw: 1.4, toss: 1.4, snort: 1.4, shake: 1, stamp: 0.8, round: 0.7, rest: 0.6, whinny: 0.7, graze: 0.4 } },
+  // Slow and grand, its hair never quite still.
+  solana: { proud: 1, drift: 1, hair: 1.9, spring: 0.55, high: { walk: 0.35, trot: 0.55 }, habits: { shine: 3, look: 2, stand: 1.4, toss: 1.8, round: 1.2, dance: 0.8, paw: 0.8, rest: 0.8, shake: 1, snort: 0.8, whinny: 0.8, graze: 0.4 } },
+  // Hot: it stamps, paws and lashes out.
+  klever: { proud: 0.8, spring: 0.65, high: { walk: 0.45, trot: 0.7, canter: 0.2 }, wing: bristles, habits: { kick: 2.2, stamp: 2, paw: 2, look: 1.8, stand: 1.4, snort: 1.6, toss: 1.4, dance: 1.2, shake: 0.8, rear: 0.5, whinny: 0.7, rest: 0.5, graze: 0.3 } },
+  // Schooled for a court: high, slow steps, a bow and a levade.
+  cronos: { proud: 1.1, spring: 0.75, high: { walk: 0.65, trot: 0.9, canter: 0.25 }, wing: shields, habits: { bow: 2, levade: 1.8, dance: 2.2, stand: 2, look: 1.8, snort: 0.8, shake: 0.7, toss: 0.6, paw: 0.6, rest: 0.5, whinny: 0.5, graze: 0.3 } },
 };
 for (const id of CREST_KINDS) LOOKS[id] = { id, alpha: true, crest: true, manner: MANNERS[id] ?? LOOKS.alpha.manner, ...CREST_LOOKS[id] };
 /** The look of a kind; anything unknown is the riding horse. */
@@ -120,24 +128,30 @@ function* carve(look) {
   }
   return k;
 }
-/** The horses being carved, by look: whoever needs one next goes on where the last left off. */
+/** The mounts that are wild beasts under a saddle: how each is carved, how it is built, and the leather of its reins. */
+const WILD = {
+  battleraptor: { steps: battleRaptorSteps, build: buildRaptorMount, leather: 0x32160d },
+  battlebeetle: { steps: battleBeetleSteps, build: buildBeetleMount, leather: 0x431616 },
+};
+/** Which geometry a kind wears: its own, or its look's. */
+const formOf = (kind) => (WILD[kind] ? kind : lookOf(kind).id);
+/** The mounts being carved, by look: whoever needs one next goes on where the last left off. */
 const work = {};
-/** Carves one more piece of a look; true when the horse is whole. */
-function carveOn(look) {
-  const step = (work[look.id] ??= carve(look)).next();
+/** Carves one more piece of a kind; true when it is whole. */
+function carveOn(kind) {
+  const id = formOf(kind);
+  const step = (work[id] ??= WILD[id] ? WILD[id].steps() : carve(lookOf(kind))).next();
   if (!step.done) return false;
-  kinds[look.id] = step.value;
-  delete work[look.id];
+  kinds[id] = step.value;
+  delete work[id];
   return true;
 }
 
 /** The horse's geometry, built once per kind and shared by every horse of that kind. */
 export function horseKind(kind) {
-  if (kind === 'battlebeetle') return kinds.battlebeetle ??= beetleMountKind();
-  if (kind === 'battleraptor') return kinds.battleraptor ??= raptorMountKind();
-  const look = lookOf(kind);
-  while (!kinds[look.id]) carveOn(look);
-  return kinds[look.id];
+  const id = formOf(kind);
+  while (!kinds[id]) carveOn(kind);
+  return kinds[id];
 }
 
 /**
@@ -148,17 +162,14 @@ export function horseKind(kind) {
 export function warmHorse(kind, done = () => {}, wait = 1500) {
   const idle = (fn, timeout) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout }) : setTimeout(fn, 50));
   const go = () => {
-    if (!horseReady(kind)) {
-      if (kind === 'battlebeetle' || kind === 'battleraptor') horseKind(kind);
-      else if (!carveOn(lookOf(kind))) return void idle(go, 60);
-    }
+    if (!horseReady(kind) && !carveOn(kind)) return void idle(go, 60);
     done();
   };
   idle(go, wait);
 }
 
 /** True once a kind's geometry has been built (so it can be shown without a hitch). */
-export const horseReady = (kind) => !!kinds[HORSE_KINDS.includes(kind) ? kind : lookOf(kind).id];
+export const horseReady = (kind) => !!kinds[formOf(kind)];
 
 const REIN_SEGS = 5;
 const reinGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -169,20 +180,10 @@ const reinGeo = new THREE.BoxGeometry(1, 1, 1);
  */
 export function buildHorseModel(kind = 'horse', opts = {}) {
   const k = horseKind(kind);
-  if (kind === 'battleraptor' || kind === 'battlebeetle') {
-    const beetle = kind === 'battlebeetle';
-    const m = beetle ? buildBeetleMount() : buildRaptorMount();
-    m.animateMount = beetle ? animateBeetleMount : animateRaptorMount;
-    m.kind = kind;
+  if (WILD[kind]) {
+    const m = Object.assign(WILD[kind].build(opts.scale), { kind });
     m.root.name = kind;
-    m.scale = (beetle ? 1 : 1.19) * (opts.scale || 1);
-    m.root.scale.setScalar(m.scale);
-    m.seat = beetle ? new THREE.Vector3(0, 1.3, 0) : new THREE.Vector3(0, 1.31, 0.12);
-    m.seatLocal = m.seat.clone().sub(m.parts.body.position);
-    m.stirrups = [-1, 1].map(s => beetle ? new THREE.Vector3(s * 0.60, 0.65, 0.2) : new THREE.Vector3(s * 0.24, 0.78, 0.24));
-    m.phase = 0;
-    m.motion = { model: { parts: m.parts }, state: 'idle' };
-    return Object.assign(m, makeReins(m.root, 0x502622, s => beetle ? new THREE.Vector3(s * 0.31, -0.1, 0.36) : new THREE.Vector3(s * 0.135, -0.03, 0.09)));
+    return Object.assign(m, makeReins(m.root, WILD[kind].leather, m.bit));
   }
   if (!sharedMat) sharedMat = toonMaterial({ vertexColors: true });
   const { root, groups: g } = instantiate(k, opts.material || sharedMat);
@@ -264,17 +265,7 @@ export function disposeHorseModel(model) {
  * before the root's scale.
  */
 export function animateHorse(model, t, dt, speed, opts = {}) {
-  if (model.animateMount) {
-    const body = model.parts.body;
-    const { rootY } = model.animateMount(model.motion, dt, { t, spd: speed, mounted: true });
-    body.position.y = model.seat.y - model.seatLocal.y + rootY;
-    model.phase = (model.motion.step / (2 * Math.PI)) % 1;
-    const seat = (model.seatOut ??= new THREE.Vector3());
-    seat.copy(model.seatLocal).applyQuaternion(body.quaternion).add(body.position);
-    seat.pitch = body.rotation.x;
-    seat.roll = body.rotation.z;
-    return seat;
-  }
+  if (model.hull) return model.animateMount(model, opts.clock ?? t, dt, speed, opts);
   return moveHorse(model, opts.clock ?? t, dt, speed, opts);
 }
 
@@ -297,7 +288,10 @@ export function layReins(model, hands = null) {
     root.worldToLocal(a);
     // A rein with no hand on it drapes over the withers to the pommel.
     const hand = hands?.[rein.side > 0 ? 0 : 1];
-    const b = root.worldToLocal(hand ? V2.copy(hand) : model.parts.body.localToWorld(model.kind === 'battlebeetle' ? V2.set(rein.side * 0.14, 0.81, 0.30) : model.kind === 'battleraptor' ? V2.set(rein.side * 0.08, 0.35, 0.30) : V2.set(rein.side * 0.05, (SEAT.y + 9 - 118) * S, (20 + 8) * S)));
+    if (hand) V2.copy(hand);
+    else if (model.reinRest) model.reinRest[0].localToWorld(V2.set(rein.side * model.reinRest[1], model.reinRest[2], model.reinRest[3]));
+    else model.parts.body.localToWorld(V2.set(rein.side * 0.05, (SEAT.y + 9 - 118) * S, (20 + 8) * S));
+    const b = root.worldToLocal(V2);
     const span = a.distanceTo(b);
     const sag = Math.max(0.02, 0.62 - span) * 0.35 + 0.03;
     const prev = V5.copy(a);

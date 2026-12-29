@@ -26,6 +26,19 @@ function el(tag, cls, html) {
 let stage = null;
 const portraits = new Map();
 
+/** How much further off the camera stands for one that is wider than a horse. */
+const AWAY = { battlebeetle: 1.16 };
+
+/** Stands it for its picture, and the camera before it. */
+export function setForPortrait(horse, kind, camera) {
+  animateHorse(horse, 2.2, 0, 0, { still: true });
+  layReins(horse, null);
+  horse.root.rotation.y = -0.95;
+  camera.position.set(0.35, 1.75, 7.6 * (AWAY[kind] || 1));
+  camera.lookAt(0.05, 1.08, 0);
+  camera.updateProjectionMatrix();
+}
+
 /**
  * A three-quarter render of a horse in its tack, made once per kind and kept as an image. Both are framed alike,
  * so the alpha stands a size larger than the bay, as it does in the stable.
@@ -64,13 +77,8 @@ export function horsePortrait(kind, w = 320, h = 230) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     horse = buildHorseModel(kind);
-    animateHorse(horse, 2.2, 0, 0, { still: true });
-    layReins(horse, null);
-    horse.root.rotation.y = -0.95;
+    setForPortrait(horse, kind, camera);
     scene.add(horse.root);
-    camera.position.set(0.35, 1.75, 7.6);
-    camera.lookAt(0.05, 1.08, 0);
-    camera.updateProjectionMatrix();
     renderer.render(scene, camera);
     url = renderer.domElement.toDataURL('image/png');
   } catch {

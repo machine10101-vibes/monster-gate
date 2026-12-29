@@ -266,7 +266,15 @@ function finishes(look) {
   // A dark coat shows its muscles by its shine, so its tones are spread wider.
   const [mid, lift] = lum < 90 && alpha ? [0.56, 0.4] : [0.5, 0.27];
   F.coatTone = (q, up, o = 0) => mid + up * lift + q.nz * 0.05 - q.crease * 0.08 + (vnoise(q.x / 15, q.y / 15, q.z / 15, 11) - 0.5) * 0.15 + o + (spots ? dappled(q) : 0);
-  F.coat = (q, up, o) => toneAt(COAT, clamp(F.coatTone(q, up, o), 0, 1));
+  // A night coat: here and there a star in it.
+  const night = C.stars ? (q) => {
+    const [i, j, k] = [q.x, q.y, q.z].map((v) => Math.floor(v / 6.5));
+    const n = i * 7 + j * 57 + k * 113;
+    if (h1(n, 81) > C.stars) return 0;
+    const r = Math.hypot(...[q.x - i * 6.5, q.y - j * 6.5, q.z - k * 6.5].map((v, a) => v - 2 - h1(n, 82 + a) * 2.5));
+    return r < 0.75 + h1(n, 86) * 0.55 ? C.starAt(h1(n, 87)) : 0;
+  } : null;
+  F.coat = (q, up, o) => lit((night && night(q)) || toneAt(COAT, clamp(F.coatTone(q, up, o), 0, 1)));
   F.point = (q, up, o = 0) => toneAt(POINT, clamp(0.4 + up * 0.3 - q.crease * 0.1 + (vnoise(q.x / 7, q.y / 9, q.z / 7, 14) - 0.5) * 0.35 + o, 0, 1));
   F.leather = (up, o = 0) => toneAt(LEATHER, clamp(0.5 + up * 0.32 + o, 0, 1));
   F.brass = (up, o = 0) => toneAt(BRASS, clamp(0.56 + up * 0.4 + o, 0, 1));
@@ -294,6 +302,7 @@ function finishes(look) {
     const t = s.along(q.x, q.y, q.z);
     const own = h1(s.k, 52);
     const comb = vnoise(q.x * 0.9 + s.k * 7, t * 1.6, q.z * 0.5, 53);
+    if (C.hairAt) return lit(C.hairAt(t, own, comb, up));
     if (own > streak) return shade((C.strandAt ? C.strandAt(q.x, q.y, z) : C.maneHi) & 0xffffff, comb > 0.62 ? 1.12 : comb > 0.36 ? 0.92 : 0.7);
     return toneAt(HAIR, clamp(0.34 + up * 0.24 + (own - 0.5) * 0.3 + (comb - 0.5) * 0.8 + t * 0.14, 0, 0.99));
   };
@@ -309,6 +318,7 @@ function finishes(look) {
 function plateAt(F, q, up, th, e, run, { tone = 0, lap = null, deep = 9, flute = null } = {}) {
   const { T } = F;
   const [x, y, z] = [q.gx ?? q.x, q.gy ?? q.y, q.gz ?? q.z];
+  if (T.relief) flute = null;
   const down = lap == null ? 0 : lap / deep;
   const t = (lap == null ? th : th + 1.3 * (1 - down)) - (flute != null && flute < 0.2 && e > 2.4 ? 0.9 : 0);
   if (e <= 0 || q.d > t - (e < 0.7 ? 0.8 : 0)) return 0;
@@ -320,7 +330,7 @@ function plateAt(F, q, up, th, e, run, { tone = 0, lap = null, deep = 9, flute =
   if (lap != null && lap < 1.1) return F.steel(x, y, z, 0.8 + up * 0.2);
   if (lap != null && deep - lap < 1.6) return T.steelDeep;
   const ridge = flute == null ? 0 : flute < 0.2 ? -0.26 : (flute - 0.6) * 0.34;
-  return F.steel(x, y, z, 0.42 + up * 0.36 + tone + ridge - down * 0.2);
+  return F.steel(x, y, z, 0.42 + up * 0.36 + tone + ridge - down * 0.2 + (T.relief ? T.relief(x, y, z) : 0));
 }
 
 /* ------------------------------------------------------------ trunk ------------------------------------------------------------ */
@@ -721,31 +731,32 @@ function mane(F, look) {
   const at = neckAt(alpha);
   const shapes = [];
   let k = 1;
-  const N = look.crest ? 24 : alpha ? 40 : 38;
-  // (A warhorse's falls to the right of its plates, a token's stands short between its blades.)
-  const left = look.crest ? 0.5 : alpha ? 0.06 : 0.92;
+  // (A warhorse's falls to the right of its plates; that of a token warhorse with a ridge of blades stands short between them.)
+  const cut = F.R.mane ?? (look.crest ? { n: 24, left: 0.5, long: 10 } : alpha ? { n: 40, left: 0.06, long: 31 } : { n: 38, left: 0.92, long: 25 });
+  const { n: N, left, fall = 0.73, back = 0.66, thick: wide = 2.7, over = 0 } = cut;
+  const fringe = !look.crest || !!F.R.mane;
   const off = left > 0.5 ? -1 : 1;
   for (let i = 0; i < N; i++) {
     const u = i / (N - 1);
     const z = 5 + u * 64;
     const { half, top } = at(z);
     const s = h1(i, 41) < left ? 1 : -1;
-    const long = (look.crest ? 10 : alpha ? 31 : 25) * (0.55 + 0.45 * Math.sin(PI * clamp(0.1 + u * 0.8, 0, 1))) * (0.74 + h1(i, 7) * 0.5);
+    const long = cut.long * (F.R.mane ? clamp(0.3 + u * 1.9, 0, 1) * (1 - 0.25 * u) : 0.55 + 0.45 * Math.sin(PI * clamp(0.1 + u * 0.8, 0, 1))) * (0.74 + h1(i, 7) * 0.5);
     const out = (y) => half * Math.sqrt(Math.max(0, 1 - (clamp(y, 0, top) / top) ** 2));
-    const pts = [[0, top - 1.6, z], [s * 1.8, top + 1.9, z - 1.4]];
+    const pts = [[0, top - 1.6, z], [s * (1.8 + over * 0.4), top + 1.9 + over * 0.5, z - 1.4]];
     for (const [t, thick] of [[0.24, 2.1], [0.5, 2.6], [0.76, 2.4], [1, 1.5]]) {
-      const y = top + 1.4 - long * 0.73 * t;
-      pts.push([s * (Math.max(3.4, out(y)) + thick + (h1(i, 11 + t * 7) - 0.5) * 1.6), y, z - 1.6 - long * 0.66 * t]);
+      const y = top + 1.4 - long * fall * t;
+      pts.push([s * (Math.max(3.4, out(y)) + thick + over * Math.min(1, t * 2.4) + (h1(i, 11 + t * 7) - 0.5) * 1.6), y, z - 1.6 - long * back * t]);
     }
-    shapes.push(lock(pts, 2.7, k++, 0.4, 2.6));
-    if (!look.crest) {
+    shapes.push(lock(pts, wide, k++, 0.4, 2.6));
+    if (fringe) {
       // The shorter hair on the off side, a fringe all along the crest.
       const low = top - 5 - h1(i, 23) * 6;
       shapes.push(lock([[0, top - 1.5, z + 1.4], [off * 0.8, top + 2.4, z - 1], [off * 3, top + 1.4, z - 4], [off * (out(top - 3) + 1.7), top - 3, z - 7.5], [off * (out(low) + 1.4), low, z - 11 - h1(i, 29) * 3]], 2.4, k++, 0.4, 2.4));
     }
   }
   return carveForm({
-    K: 1.02, pivot: NECK.to(pivotOf('neck')), box: [-24, 24, -14, 32, -24, 76], shapes, core: shade(C.mane, 0.6), skin: 1.6,
+    K: 1.02, pivot: NECK.to(pivotOf('neck')), box: F.R.mane ? [-27, 27, -32, 36, -52, 76] : [-24, 24, -14, 32, -24, 76], shapes, core: shade(C.mane, 0.6), skin: 1.6,
     paint: (q) => (q.d > 0 ? 0 : F.hair(q, NECK, q.z + 62)),
   });
 }
@@ -838,15 +849,17 @@ function head(F, look) {
     shapes.push(ell('socket', at(0.02), [3.4, 1.9, 3.4], { hard: true }), path('spike', [at(0), at(1)], 2.6, 0.55, { hard: true }));
   }
   if (look.crest) shapes.push(ell('socket', [0, 7, -0.6], [2.8, 2.6, 2.8], { hard: true }));
+  if (F.R.crown) shapes.push(...F.R.crown());
   const nostril = (x, y, z) => Math.hypot((Math.abs(x) - 6.4) / 1.8, (y - 1.4 - (z - 54) * 0.5) / 2.3, (z - 54.6) / 1.8);
   return carveEven({
-    K: 1.34, pivot: HEAD.to(pivotOf('head')), box: [-13, 13, -20, 36, -32, 62.5], shapes, blend: 3.4, shell: alpha ? 2.8 : 1.7, core: C.coatDeep, skin: 1.1,
+    K: 1.34, pivot: HEAD.to(pivotOf('head')), box: F.R.crown ? [-24, 24, -20, 38, -40, 62.5] : [-13, 13, -20, 36, -32, 62.5], shapes, blend: 3.4, shell: alpha ? 2.8 : 1.7, core: C.coatDeep, skin: 1.1,
     paint: (q) => {
       const { x, y, z, tag, d } = q;
       if (tag !== 'coat' && d > 0) return 0;
       const up = HEAD.up(q);
       const a = Math.abs(x);
       switch (tag) {
+        case 'own': return lit(q.shape.paint(F, q, up));
         case 'eye': return lit(eyePaint(C, q));
         case 'lid': return y > 2.6 ? C.lid : mix(C.lid, C.muzzleHi, 0.4);
         case 'iron': return F.iron(up, 0.1);
@@ -978,7 +991,7 @@ function topknot(F, look) {
     }
   }
   return carveForm({
-    K: 1.34, pivot: HEAD.to(pivotOf('lock')), box: F.R.plume ? [-14, 14, -34, 32, -50, 10] : look.crest ? [-13, 13, 0, 36, -34, 6] : alpha ? [-16, 16, -19, 14, -8, 18] : [-11, 11, 2, 16, -9, 36], shapes, core: shade(C.mane, 0.6), skin: 1.1,
+    K: 1.34, pivot: HEAD.to(pivotOf('lock')), box: F.R.plume ? [-16, 16, -34, 32, -50, 24] : look.crest ? [-13, 13, 0, 36, -34, 6] : alpha ? [-16, 16, -19, 14, -8, 18] : [-11, 11, 2, 16, -9, 36], shapes, core: shade(C.mane, 0.6), skin: 1.1,
     paint: (q) => {
       if (q.d > 0) return 0;
       if (q.tag === 'hair') return F.hair(q, HEAD, 90);
@@ -1199,7 +1212,7 @@ const CUTS = [[160, 126], [133.5, 103], [110.5, 80], [87.5, 56], [63.5, 0]];
 
 function tail(F, n) {
   const { alpha, C, T } = F;
-  const end = alpha ? 22 : 34;
+  const { end = alpha ? 22 : 34, wide = 1 } = F.R.tail ?? {};
   const [hi, lo] = CUTS[n];
   const cut = (s) => ({ ...s, d: (x, y, z) => Math.max(s.d(x, y, z), y - hi, lo - y) });
   const shapes = [];
@@ -1211,7 +1224,7 @@ function tail(F, n) {
     const [px, pz] = [Math.cos(a) * ring, Math.sin(a) * ring];
     const low = end + ring * 22 + h1(i, 61) * 9;
     shapes.push(cut(lock([
-      [px * 3, 143, -94 + pz * 2.6], [px * 5, 132, -106.5 + pz * 4], [px * 7.4, 108, -114 + pz * 6], [px * 7.6 + (h1(i, 64) - 0.5) * 2, 76, -116 + pz * 6], [px * 5.4 + (h1(i, 62) - 0.5) * 4, low, -112.5 + pz * 4.4 + (h1(i, 63) - 0.5) * 4],
+      [px * 3, 143, -94 + pz * 2.6], [px * 5 * wide, 132, -106.5 + pz * 4], [px * 7.4 * wide, 108, -114 + pz * 6 * wide], [px * 7.6 * wide + (h1(i, 64) - 0.5) * 2, 76, -116 + pz * 6 * wide], [px * 5.4 * wide + (h1(i, 62) - 0.5) * 4, low, -112.5 + pz * 4.4 + (h1(i, 63) - 0.5) * 4],
     ], 3.5, 300 + i, 0.45, 3.4)));
   }
   if (n === 0) {
@@ -1219,7 +1232,7 @@ function tail(F, n) {
     if (alpha) shapes.push(path('guard', [[0, 147, -89.6], [0, 140.6, -97.4]], 7, 6.2, { hard: true }));
   }
   return carveForm({
-    K: 0.92, pivot: [0, ...DOCK[n]], box: [-14, 14, Math.max(lo - 1, end - 8), Math.min(hi, 156) + 1, -128, -80], shapes, core: shade(C.mane, 0.6), skin: 1.8,
+    K: 0.92, pivot: [0, ...DOCK[n]], box: [-14 * wide, 14 * wide, Math.max(lo - 1, end - 8), Math.min(hi, 156) + 1, -122 - 6 * wide, -80], shapes, core: shade(C.mane, 0.6), skin: 1.8,
     paint: (q) => {
       if (q.d > 0) return 0;
       if (q.tag === 'dock') return F.point(q, q.ny, 0.1);

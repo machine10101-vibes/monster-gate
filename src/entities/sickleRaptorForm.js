@@ -1,5 +1,5 @@
 import { hash3 } from '../engine/voxel.js';
-import { both, carveForm, clamp01, ell, horn, joinForms, loft, path, ramp01, shine, toneAt, vnoise } from './giantForm.js';
+import { both, carveForm, clamp01, ell, finish, horn, joinSteps, loft, path, ramp01, shine, toneAt, vnoise } from './giantForm.js';
 import { greedyGeometry } from './greedyMesh.js';
 import { scaled } from './scales.js';
 import { GLOW } from './piratePaint.js';
@@ -121,15 +121,15 @@ const plume = (tag, a, d, len, r, bend, k = 0) => {
 
 /* ------------------------------------------------------------ the body ------------------------------------------------------------ */
 
-const hips = () => carveForm({
+const hips = {
   K, box: [-7, 7, -7.4, 6.6, -10, 8.4], shell: 0.6, blend: 1.8, core: RUST[1],
   shapes: [
     loft('hide', 'z', [[-9, 0, 1.1, 2.5, 2.4, 2.6], [-6, 0, 0.8, 3.7, 3.3, 3.9], [-2, 0, 0.3, 4.7, 4.2, 4.9], [2, 0, 0.2, 4.7, 4.3, 5], [6, 0, 0.4, 4.4, 4.2, 5], [7.6, 0, 0.6, 4, 3.8, 4.6]]),
     ...both((s) => [ell('hide', [s * 3, 1.2, 0.2], [2.2, 3, 4.4])]),
   ],
   paint: trunk(HIPS, F.hips[1], 4.4),
-});
-const chest = () => carveForm({
+};
+const chest = {
   K, box: [-7.4, 7.4, -8.4, 7.4, -7, 11.4], shell: 0.6, blend: 1.8, core: RUST[1],
   shapes: [
     loft('hide', 'z', [[-6, 0, -0.3, 4.1, 4, 4.4], [-2.4, 0, -0.2, 4.5, 4.4, 4.9], [1.6, 0, 0.1, 4.6, 4.4, 5.5], [5, 0, 0.9, 4.3, 4.1, 5.3], [8, 0, 2.1, 3.5, 3.3, 4.2], [10, 0, 3.1, 2.7, 2.6, 3]]),
@@ -142,10 +142,10 @@ const chest = () => carveForm({
     })),
   ],
   paint: trunk(CHEST, (z) => F.hips[1] + 0.6 + ramp01(10, 17, z) * 3.4, 4.8, { pale: 1.8 }),
-});
+};
 
 /** Its neck in two lengths, bent like the neck of a jar: barred behind, cream before. */
-const neckPiece = (at, pts, r0, r1, box, sp) => () => carveForm({
+const neckPiece = (at, pts, r0, r1, box, sp) => ({
   K, box, shell: 0.6, blend: 1.4, core: RUST[1],
   shapes: [path('hide', pts, r0, r1, { flat: 0.88 }), ...sp],
   paint(q) {
@@ -174,7 +174,7 @@ const teeth = (n, x, y, z0, z1, len, dir) => both((s) => Array.from({ length: n 
   return horn('tooth', [s * x(z), y(z), z], [s * 0.12, dir, 0.1 - 0.3 * t], len * (0.72 + 0.5 * hash3(i, s, dir > 0 ? 1 : 2, 77)), 0.2, [0, 0, -0.2]);
 }));
 /** Its skull: long and narrow, turned up a little at the nose, feathered to the eyes and bare before them. */
-const head = () => carveForm({
+const head = {
   K: 3.3, box: [-3.6, 3.6, -3.4, 4.6, -4.6, 12.4], shell: 0.3, blend: 0.8, core: MASK[1],
   shapes: [
     loft('hide', 'z', [[-3, 0, 0.3, 1.5, 1.7, 1.7], [-0.8, 0, 0.4, 2.1, 2.1, 1.9], [1.4, 0, 0.4, 2.15, 2.05, 1.6], [3.6, 0, 0.2, 1.6, 1.75, 1.4], [6.6, 0, 0.05, 1.15, 1.2, 1.22], [9.4, 0, 0.1, 1.02, 1.1, 1.1], [11, 0, 0.1, 0.72, 0.85, 0.85]]),
@@ -211,8 +211,8 @@ const head = () => carveForm({
     }
     return scaled(q, z + 20, round * 1.8, { ramp: z > 8.6 && y > 0.3 ? SHANK : MASK, size: 0.95, wide: 0.85, lip: 0.06, seed: 6, more: 0.08 + (z > 5 ? 0.06 : 0) });
   },
-});
-const jaw = () => carveForm({
+};
+const jaw = {
   K: 3.3, box: [-2.4, 2.4, -2.4, 1.8, -2.2, 11], shell: 0.2, blend: 0.6, core: CREAM[1],
   shapes: [
     loft('hide', 'z', [[-1.4, 0, -0.2, 1.5, 0.8, 1.1], [1, 0, -0.3, 1.55, 0.7, 1.1], [4, 0, -0.25, 1.15, 0.6, 0.85], [7.4, 0, -0.1, 0.92, 0.55, 0.7], [9.8, 0, 0.1, 0.66, 0.45, 0.55]]),
@@ -227,12 +227,12 @@ const jaw = () => carveForm({
     if (q.z < 3.4) return feathered(q, 30 - q.z, q.x + 30, CREAM, { size: 1.3, wide: 1.1, lip: 0.2, seed: 7 });
     return scaled(q, q.z + 20, q.x * 1.2 + 9, { ramp: MASK, size: 0.95, wide: 0.95, lip: 0.05, seed: 6, more: 0.1 });
   },
-});
+};
 
 /* ------------------------------------------------------------ limbs ------------------------------------------------------------ */
 
 /** Each hangs straight down from its joint. The left ones; the right are mirrored. `bare` is how far down the feathers end and scales begin. */
-const limb = (shapes, box, at, { K: k = K, bare = -99, floor: ground = -99, r = 2, size = 2, wide = 1.5, ramp = null } = {}) => () => carveForm({
+const limb = (shapes, box, at, { K: k = K, bare = -99, floor: ground = -99, r = 2, size = 2, wide = 1.5, ramp = null } = {}) => ({
   K: k, box, shell: 0.5, blend: 0.9, core: SHANK[1], shapes,
   paint(q) {
     if (q.tag === 'claw') return q.d > 0 ? 0 : toneAt(CLAW, clamp01(0.14 + q.shape.along(q.x, q.y, q.z) * 0.46 + q.ny * 0.26 + q.nx * 0.1));
@@ -296,7 +296,7 @@ const sickle = limb([
 
 /** Its tail, a length at a time, stiff as a rod toward the end. */
 const RAD = [2.9, 2.2, 1.65, 1.2, 0.5];
-const tail = (i) => () => carveForm({
+const tail = (i) => ({
   K, box: [-3.8, 3.8, -3.8, 3.8, -F.tails[i] - 1.4, 1.8], shell: 0.5, blend: 0.8, core: RUST[1],
   shapes: [path('hide', [[0, 0, 0.8], [0, 0, -F.tails[i]]], RAD[i] + 0.1, RAD[i + 1], { flat: 0.92 })],
   paint: trunk(TAIL[i], TAIL[i][1], RAD[i], { size: 2.4 - i * 0.2, wide: 1.6 - i * 0.12, lip: 0.36 }),
@@ -352,16 +352,23 @@ const crestPaint = (t, s, i) => {
   return toneAt(TEAL, clamp01(0.42 + t * 0.34 + (s > 0 ? 0.1 : 0) + (i - 0.5) * 0.24));
 };
 
+/** Every piece of it, to be carved (`carveForm`) by its joint: the left ones of each pair. One that is dressed adds to these (src/entities/battleRaptorForm.js). */
+export const SICKLE_PIECES = { hips, chest, neck, nape, head, jaw, armL: upper, foreL: fore, handL: hand, thighL: thigh, shankL: shank, metaL: meta, toesL: toes, sickleL: sickle, tailA: tail(0), tailB: tail(1), tailC: tail(2), tailD: tail(3) };
+/** Carves them a piece at a time; `dress(id, piece)` may add to each, and `more` are pieces besides ([joint, carve, options]). */
+export const sickleSteps = (dress = (id, piece) => piece, more = []) => joinSteps([], SICKLE_U, [
+  ...Object.entries(SICKLE_PIECES).map(([id, piece]) => [id, () => carveForm(dress(id, piece)), id.endsWith('L') ? { twin: `${id.slice(0, -1)}R` } : undefined]), ...more,
+]);
+
+let quills = null;
+/** The feather its wings and its tail are made of, and the plume of its crest. */
+export const sickleQuills = () => (quills ??= {
+  flight: quill({ len: 11, wide: 1.45, sag: 0.9, paint: flightPaint }),
+  crest: quill({ len: 7, wide: 0.95, sag: -0.8, K: 2.8, paint: crestPaint }),
+});
+
 let form = null;
 export function sickleRaptorForm() {
   if (form) return form;
-  form = joinForms([], SICKLE_U, [
-    ['hips', hips], ['chest', chest], ['neck', neck], ['nape', nape], ['head', head], ['jaw', jaw],
-    ['armL', upper, { twin: 'armR' }], ['foreL', fore, { twin: 'foreR' }], ['handL', hand, { twin: 'handR' }],
-    ['thighL', thigh, { twin: 'thighR' }], ['shankL', shank, { twin: 'shankR' }], ['metaL', meta, { twin: 'metaR' }], ['toesL', toes, { twin: 'toesR' }], ['sickleL', sickle, { twin: 'sickleR' }],
-    ['tailA', tail(0)], ['tailB', tail(1)], ['tailC', tail(2)], ['tailD', tail(3)],
-  ]);
-  form.flight = quill({ len: 11, wide: 1.45, sag: 0.9, paint: flightPaint });
-  form.crest = quill({ len: 7, wide: 0.95, sag: -0.8, K: 2.8, paint: crestPaint });
+  form = Object.assign(finish(sickleSteps()), sickleQuills());
   return form;
 }

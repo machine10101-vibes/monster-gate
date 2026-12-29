@@ -28,9 +28,10 @@ const GLASS = toonMaterial({ vertexColors: true, transparent: true, opacity: 0.5
 const NEVER = { test: () => false };
 const AT_IT = /wind|tusk|attack|recover/;
 
-export function buildTuskBeetle() {
+/** For one in harness: `form` is what it is carved as, `feet` what is its own about its steps (footfall.js), and with `swivels` its hips turn to where each foot is now, as one that goes so fast needs. */
+export function buildTuskBeetle(form = tuskBeetleForm(), { swivels = false, ...feet } = {}) {
   const fire = new THREE.MeshBasicMaterial({ vertexColors: true });
-  const { mat, joint } = hangForm(tuskBeetleForm(), U, undefined, fire);
+  const { mat, joint } = hangForm(form, U, undefined, fire);
   const root = new THREE.Group();
   const at = (id, from, side = 1) => BEETLE[id].map((v, i) => (v - (from ? BEETLE[from][i] : 0)) * (i ? 1 : side));
   const pairOf = (parent, id, from) => [1, -1].map((side) => Object.assign(joint(parent, at(id, from, side), `${id}${side > 0 ? 'L' : 'R'}`), { side }));
@@ -61,13 +62,13 @@ export function buildTuskBeetle() {
     return { coxa, hip, knee, foot, toe, bend: 1, wide: 1.5, sole, toe0: 0, rest: [side * (l.hip[0] + sin(l.out) * l.stand), l.hip[2] + cos(l.out) * l.stand] };
   }));
   const model = {
-    root, body, mat, tris: tuskBeetleForm().tris,
+    root, body, mat, joint, tris: form.tris,
     parts: {
       body, belly, chest, head, tusks, feelers, fans, cases, wings, fire, legs: legs.map((l) => l.hip), hips: legs.map((l) => l.coxa), toes: legs.map((l) => l.toe),
       strikers: tusks.map((node) => ({ node, kind: 'claw' })),
     },
   };
-  giveFeet(model, { legs: legs.map((l) => ({ ...l, toes: null, toe: 0.02, heel: 0.02 })), lift: 0.36, soft: 0.02, stride: 0.86, stay: [0.66, 0.56], heels: false, roll: 0, busy: AT_IT, air: NEVER });
+  giveFeet(model, { legs: legs.map((l) => ({ ...l, swivel: swivels ? l.coxa : null, toes: null, toe: 0.02, heel: 0.02 })), lift: 0.36, soft: 0.02, stride: 0.86, stay: [0.66, 0.56], heels: false, roll: 0, busy: AT_IT, air: NEVER, ...feet });
   model.walk.legs.forEach((L, i) => {
     L.rest.set(legs[i].rest[0] * U, BEETLE.sole * U, legs[i].rest[1] * U);
     plant(model, i);
@@ -83,7 +84,7 @@ function turned(g, out) {
   return out;
 }
 /** Puts a foot (x, y, z) metres from where it rests: the hip turned to face it, and the foot lying the way the leg goes. */
-function plant(model, i, x = 0, y = 0, z = 0, to = null) {
+export function plant(model, i, x = 0, y = 0, z = 0, to = null) {
   const L = model.walk.legs[i];
   const hip = model.parts.hips[i];
   _m.identity();
@@ -101,7 +102,7 @@ function plant(model, i, x = 0, y = 0, z = 0, to = null) {
 }
 
 /** Its wing cases and wings, `open` 0 to 1 and the wings `spread` 0 to 1 at `flap` of their beat; its tusks opened by `tusk`. */
-function carry(model, { open, spread, flap, tusk, buzz = 0 }) {
+export function carry(model, { open, spread, flap, tusk, buzz = 0 }) {
   const p = model.parts;
   for (const c of p.cases) {
     c.rotation.set(open * 0.78, -c.side * open * 0.82, -c.side * open * 0.34);

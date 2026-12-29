@@ -57,7 +57,7 @@ test('one whistle permanently unlocks a non-purchasable mount without replacing 
 
 test('the mounted Sickleclaw runs on two legs and the seat follows the moving saddle', () => {
   const m = buildHorseModel(kind);
-  assert.equal(m.parts.legs.length, 2);
+  assert.equal(m.wild.walk.legs.length, 2);
   const y = animateHorse(m, 0, 0, 0).y;
   for (let i = 1; i <= 30; i++) {
     const seat = animateHorse(m, i / 60, 1 / 60, 15);
@@ -65,6 +65,7 @@ test('the mounted Sickleclaw runs on two legs and the seat follows the moving sa
     assert.ok(Number.isFinite(seat.y) && Number.isFinite(seat.z));
   }
   assert.notEqual(m.seatOut.y, y);
-  assert.notEqual(m.parts.legs[0].up.rotation.x, m.parts.legs[1].up.rotation.x);
+  const [a, b] = m.wild.walk.legs;
+  assert.ok(a.hip.quaternion.angleTo(b.hip.quaternion) > 0.05);
   disposeHorseModel(m);
 });
