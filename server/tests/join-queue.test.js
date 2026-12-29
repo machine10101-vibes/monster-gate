@@ -363,6 +363,8 @@ test('queued floods close the socket but keep the account place', async () => {
     assert.equal(srv.world.joinQueue.size, 1);
     for (let i = 0; i < 20; i++) b.send(encode('chat', { channel: 'world', text: 'flood' }));
     await waitUntil(() => b.readyState !== 1);
+    // Her end reads closed as soon as the server says so; the server's own end is a moment behind.
+    await waitUntil(() => srv.world.joinQueue.entry(BEA)?.disconnectedAt);
     assert.equal(srv.world.joinQueue.size, 1);
     assert.ok(srv.world.joinQueue.entry(BEA)?.disconnectedAt);
     a.close();
