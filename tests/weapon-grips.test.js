@@ -290,3 +290,8 @@ test('the Winder has its key upright at its post but to wind itself with, and ov
   eachHold('springwinder', ([w], at) => (/chase/.test(at) ? assert.ok(w.y > 0.5, `${at}: up ${w.y.toFixed(2)}`) : assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}`)));
   minding('springwinder', ([w], at) => assert.ok(w.y > 0.85 || (w.y > -0.35 && w.z > 0.3), `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`), 420);
 });
+
+test('the Lantern Maiden has her crook on its foot beside her, and never points it at the ground', () => {
+  eachHold('lanternmaiden', ([w], at) => assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}`));
+  minding('lanternmaiden', ([w], at) => assert.ok(w.y > 0.7, `${at}: up ${w.y.toFixed(2)}`), 200);
+});

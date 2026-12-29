@@ -9,6 +9,7 @@ import { buildMan, drift, stance, swing } from '../../man.js';
 import { many, nothing } from '../../manyLegs.js';
 import { monsterEvents } from '../../monsterDice.js';
 import { openPalm } from '../../openPalm.js';
+import { lay, plumb } from '../../plumb.js';
 import { ASTRO, CHART, GLOBE, GLOBE_AT, READER_BONES, READER_U, STAFF, starReaderForm } from '../starReaderForm.js';
 
 /**
@@ -20,7 +21,7 @@ import { ASTRO, CHART, GLOBE, GLOBE_AT, READER_BONES, READER_U, STAFF, starReade
  * out of that; or it reaches one down with the end of its staff. Left alone it takes a reading, counts them with its staff and loses its
  * place, tells somebody's fortune, and drops one, and puts it back. Struck down it has nobody in it any more: the stars go home.
  */
-const { atan2, asin, cos, hypot, max, min, PI, sin } = Math;
+const { atan2, cos, hypot, max, min, PI, sin } = Math;
 const TAU = PI * 2;
 const U = READER_U;
 const within = (a, b, c, d) => (u) => ramp(a, b, u) * (1 - ramp(c, d, u));
@@ -123,11 +124,6 @@ const glows = (mat, k) => mat.color.setScalar(max(0.02, k));
 
 /* ------------------------------ what hangs from it ------------------------------ */
 
-/** Hangs `o` straight down however the thing it hangs from is turned, with `x` back and `z` aside added to that. */
-function plumb(m, key, o, dt, { x = 0, z = 0, low = -1.4, high = 1.4, stiff, damp }) {
-  _v.set(0, -1, 0).applyQuaternion(_q.setFromRotationMatrix(_m.extractRotation(placeOf(o.parent, m.model.root, _m))).invert());
-  swing(m, key, o, dt, { x: clamp(atan2(-_v.z, -_v.y) + x, low, high), z: clamp(asin(clamp(_v.x, -1, 1)) + z, -1.4, 1.4), stiff, damp });
-}
 /** Its left palm is turned up, under what falls into it. */
 const PALM = 2 * U;
 function hangs(m, dt, C, { own, u, s }) {
@@ -303,14 +299,6 @@ const ends = {
 /** How high the waist of an empty robe is. */
 const HEAP = 3;
 const down3 = new Vector3();
-/** Turns `o` so that its length goes along `dir`, in the model, and its front along `front`; `k` of the way. */
-function lay(m, o, dir, front, k) {
-  _q.setFromRotationMatrix(_m.extractRotation(placeOf(o.parent, m.model.root, _m))).invert();
-  _v.copy(dir).normalize().negate();
-  _w.copy(front).addScaledVector(_v, -front.dot(_v)).normalize();
-  _r.setFromRotationMatrix(_n.makeBasis(_a.copy(_v).cross(_w), _v, _w));
-  o.quaternion.slerp(_q.multiply(_r), k);
-}
 /** What hangs from it `long` down goes out along the floor, toward (`x`, `z`), as soon as there is not so much under it. */
 function pools(m, o, long, x, z, k = 1) {
   const y = _b.setFromMatrixPosition(placeOf(o, m.model.root, _m)).y / U;

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { carriage, clamp, lerp, ramp, smooth, soon, spring } from './beastMoves.js';
+import { keysAt } from './blow.js';
 import { gatherRobe, stirDrape } from './drape.js';
 import { giveFeet, poseFoot, settleFeet } from './footfall.js';
 import { strokeAt } from './strokes.js';
@@ -48,6 +49,22 @@ export function strokePose(stand, [coil, end, how = {}], s, wind) {
   }
   // The hold on the haft is taken as the weapon goes up and kept until it is down again.
   if (stand.two !== coil.two) out.two = clamp(out.two, 0, 1);
+  return out;
+}
+
+/** What goes first in a run of poses, and by how many seconds. */
+const LEAD = { root: 0.06, body: 0.05, head: 0.03, arm: 0.022, fore: 0.01, blade: 0 };
+/**
+ * A blow that is more than a coil and a stroke: `rows` of [when, pose, ease], in seconds from its landing, for a windup of `wrote` seconds (what comes before
+ * the landing is stretched to the one it has, `wind`). A pose left null is the way he stands.
+ */
+export function keyedPose(rows, stand, s, wind, wrote) {
+  const at = {};
+  const out = {};
+  for (const k of KEYS) {
+    const [a, b, f] = (at[PART[k]] ||= keysAt(rows, s + LEAD[PART[k]], wind, wrote));
+    out[k] = lerp((a || stand)[k], (b || stand)[k], f);
+  }
   return out;
 }
 
