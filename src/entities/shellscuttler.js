@@ -348,7 +348,7 @@ export function poseScuttler(m, dt, { t, hk = 0, look = 0 }) {
 function trails(m, dt) {
   const { parts: p } = m.model;
   const B = m.crab;
-  if (B.hung !== p.trail) Object.assign(B, { hung: p.trail, trail: looseChain(p.trail, SCUTTLER.homes[p.shellKind].long * U, { drag: 3.2, thick: p.shellKind === 'jar' ? 0.11 : 0.045 }) });
+  if (B.hung !== p.trail) Object.assign(B, { hung: p.trail, trail: looseChain(p.trail, SCUTTLER.homes[p.shellKind].long * U, { drag: 3.2, thick: p.shellKind === 'jar' ? 0.11 : 0.045, turns: 16 }) });
   const [, ty, tz] = [0, 5 * U, -7 * U];
   swingChain(B.trail, dt, { size: m.obj?.scale.x || 1, floor: m.y, body: [p.home, 0, ty * 0.4, tz, 6.4 * U] });
 }

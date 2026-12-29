@@ -350,3 +350,9 @@ test('the Red Huntress has her bow leaned out from her, the top of it up, and do
   eachHold('redhuntress', ([w], at) => assert.ok(w.y > (/idle/.test(at) ? 0.5 : 0.05), `${at}: up ${w.y.toFixed(2)}`));
   minding('redhuntress', ([w], at) => assert.ok(w.y > 0.45, `${at}: up ${w.y.toFixed(2)}`), 260);
 });
+
+test('Abbess Marrowen holds her crosier upright, with the crook of it over her head, and does not touch the floor with it', () => {
+  const check = ([w], at) => assert.ok(w.y > 0.8, `${at}: up ${w.y.toFixed(2)}`);
+  eachHold('bloodabbess', check);
+  minding('bloodabbess', check, 260);
+});

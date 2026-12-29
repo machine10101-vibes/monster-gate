@@ -122,7 +122,7 @@ const WALKERS = [
   ['doctorthorne', 1.1, 3.3, 0.2, ['wander', 'blackflask', 'miasma', 'bonesaw', 'leechlance', 'cruelmedicine'], null],
   // (Nor is Old Patchwork: he sits down, and three of them get up. tests/patchwork-model.test.js.)
   ['patchwork', 1.1, 3.3, 0.2, ['wander', 'hamfist', 'haymaker', 'galvanic', 'tableturn', 'heartquake'], null],
-  // (Lady Evaine takes no steps: tests/evaine-model.test.js.)
+  // (Lady Evaine takes no steps: tests/evaine-model.test.js. Nor does Abbess Marrowen: tests/bloodabbess-model.test.js.)
   // (His sword goes into the floor, and the moon does. For the Storm of Bats he is not on his feet, nor anywhere, and he ends on his knees: tests/valdric-model.test.js.)
   // (His sting goes into the floor as deep as the barb is long. How he ends is in tests/khezzik-model.test.js: what he spits comes up round him.)
   ['khezzik', 1.2, 3.4, 0.7, ['wander', 'stinglance', 'clawclamp', 'tailwheel', 'amberspit', 'sandburst'], null],
