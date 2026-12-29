@@ -9,6 +9,7 @@ import { buildMan, stance, swing } from '../../man.js';
 import { groundAt } from '../../manyLegs.js';
 import { monsterEvents } from '../../monsterDice.js';
 import { plumb } from '../../plumb.js';
+import { UPRIGHT, bothHands, pointed } from '../bothHands.js';
 import { BAT, HALBERD, HALB_AT, HALB_BONES, HALB_U, halberdForm } from '../halberdForm.js';
 
 /**
@@ -21,9 +22,8 @@ import { BAT, HALBERD, HALB_AT, HALB_BONES, HALB_U, halberdForm } from '../halbe
  * There is a bat asleep on the beak of his halberd, which comes off it when he fights, and goes back. Struck down, he sits, with his halberd before him to hold
  * on to; he nods, and catches himself; he nods; his visor falls shut, and he is asleep.
  *
- * (Where his right fist has hold of the halberd stands in what are his right arm's channels, rx, ry and rz: tens of units from between his feet. rb is how it points, 0
- * level before him and up below that; ra how far round to his right; rr how it is turned about its own length. re is how far up it from its middle he has hold of it, in
- * tens again. Both his arms go to it.)
+ * (Where his halberd is stands in what are his right arm's channels: src/entities/grand/bothHands.js. re is how far up it from its middle his right fist has hold of it, in tens of
+ * units.)
  */
 const { abs, cos, hypot, max, min, PI, sin } = Math;
 const U = HALB_U;
@@ -31,8 +31,6 @@ const within = (a, b, c, d) => (u) => ramp(a, b, u) * (1 - ramp(c, d, u));
 const pulse = (u, a, long) => (u > a && u < a + long ? sin(((u - a) / long) * PI) : 0);
 /** How far below his right fist his left one has hold of the haft, in units. */
 const GRIP = -11;
-/** (Straight up.) */
-const UPRIGHT = -PI / 2;
 
 const CALM = stance({ lean: -0.03, twist: 0, turn: 0, crouch: 0.004, rx: 1.86, ry: -HALBERD.butt / 10, rz: 0.9, re: 0, rb: UPRIGHT, ra: 0, rr: 1.2, lx: 0.02, ly: 0, lz: 0.2, le: -0.34, two: 0, x0: 0.02, z0: 0, x1: -0.02, z1: 0.02, hx: 0 });
 /** Across him, as one carries it who means to use it. */
@@ -138,12 +136,7 @@ const to = (o, x, y, z) => o.set(x * U, y * U, z * U);
 
 /* ------------------------------ his halberd, and his hands ------------------------------ */
 
-const REACH = (HALB_BONES.arm + HALB_BONES.grip) * 0.98 * U;
-const shoulder = (m, k, out) => out.setFromMatrixPosition(placeOf(m.model.parts[`arm${k}`], m.model.root, _m));
-/** A place on the haft, `y` units up from its middle. */
-const upHaft = (m, y, out) => { const { pole } = m.model.parts; return to(out, 0, y, 0).applyQuaternion(pole.quaternion).add(pole.position); };
-/** Turned as his channels have it. */
-const pointed = (sp, more, out) => out.setFromAxisAngle(Y, sp.ra).multiply(_r.setFromAxisAngle(X, sp.rb + more - UPRIGHT)).multiply(_r.setFromAxisAngle(Y, sp.rr));
+const { grips, nearer, sways } = bothHands(U, HALB_BONES);
 
 const STRAIGHT = [0, 0, 0, 0];
 function roundAbout(blow, s, wind) {
@@ -168,7 +161,7 @@ function wields(m, dt, C, { s, own, u, blow, wind }) {
   const [ox, oy, oz, op] = s == null ? STRAIGHT : roundAbout(blow, s, wind);
   to(pole.position, (sp.rx + ox) * 10, (sp.ry + oy) * 10, (sp.rz + oz) * 10);
   // His chest is not quite where his stance alone would have it, for he breathes and goes; and what he holds goes with that.
-  placed(m, p.body, _a, 0, 12 * U, 0).sub(_b.set(F.at.x + sp.side * F.H, F.at.y - sp.crouch * F.H + (HALB_BONES.waist + 12 * cos(sp.lean)) * U, F.at.z + sp.fwd * F.H + 12 * U * sin(sp.lean)));
+  sways(m, _a);
   const free = 1 - smooth(clamp(B.stands, 0, 1));
   pole.position.addScaledVector(_a, free);
   // (Between the one and the other it goes before his knees.)
@@ -184,10 +177,7 @@ function wields(m, dt, C, { s, own, u, blow, wind }) {
   const slip = 10 * sp.re + 11 * own[0];
   const two = smooth(clamp(sp.two, 0, 1));
   const left = lerp(10 * sp.re + GRIP, 7.2, own[0]);
-  for (let i = 0; i < 2; i++) for (const [k, y, w] of [['L', left, two], ['R', slip, 1]]) {
-    const over = upHaft(m, y, _a).sub(shoulder(m, k, _b)).length() - REACH;
-    if (over > 0 && w > 0.5) pole.position.addScaledVector(_a.normalize(), -over);
-  }
+  nearer(m, [['L', left, two], ['R', slip, 1]]);
   // Nor in the floor, but for once.
   const sunk = blow === 'overhead' && s != null ? 1.7 * U * ramp(-0.04, 0, s) * (1 - ramp(HOW.hold, HOW.hold + 0.12, s)) : 0;
   let low = Infinity;
@@ -195,16 +185,6 @@ function wields(m, dt, C, { s, own, u, blow, wind }) {
   pole.position.y = max(pole.position.y, floor + 0.01 - sunk - low);
   grips(m, 'R', slip, 1);
   grips(m, 'L', left, two);
-}
-/** His fist round the haft `y` units up from the middle of it, `w` of the way. */
-function grips(m, k, y, w, out = 0.5) {
-  if (w < 0.002) return;
-  _p.set(0, 1, 0).applyQuaternion(m.model.parts.pole.quaternion);
-  upHaft(m, y, _a);
-  _d.copy(_a).sub(shoulder(m, k, _b));
-  _d.addScaledVector(_p, -_d.dot(_p)).normalize();
-  _c.crossVectors(_d, _p).multiplyScalar(k === 'R' ? 1 : -1);
-  layHand(m, k, _a, _d, _c, w, 0, out);
 }
 /** By habits: at his visor; behind where his ear is; and with the keys in it. */
 function hands(m, { own, u }) {

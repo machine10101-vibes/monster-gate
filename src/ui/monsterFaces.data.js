@@ -3,7 +3,7 @@ export const FACES = {
   "belfryfiend": "6ad6e7a7",
   "bellwarden": "79c18f28",
   "blackrockking": "1bd65998",
-  "bleedingknight": "2b1b092c",
+  "bleedingknight": "62df6bf5",
   "bloodabbess": "84e6a925",
   "bloodacolyte": "6052909a",
   "bogling": "91ca42d7",
