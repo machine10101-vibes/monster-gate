@@ -157,6 +157,22 @@ test('struck, it flinches into its shell; left alone it hides, and nothing of it
   }
 });
 
+test('what trails from its shell lies on the floor and not in it, all through its hiding, whenever that begins', () => {
+  for (const id of ['shellscuttler_0', 'shellscuttler_1', 'shellscuttler_2']) {
+    const m = crab(id);
+    // (Where its clock starts is thrown by dice, and what it does with itself goes by that.)
+    m.t = 0;
+    let [low, seen] = [9, 0];
+    told(m, 'idle', 70, (i) => {
+      if (m.crab.habit !== 'hides' || m.crab.does < 0.03 || i % 3) return;
+      seen++;
+      low = Math.min(low, ...m.model.parts.trail.map((o) => box(o).min.y));
+    });
+    assert.ok(seen > 60, `${id} hides`);
+    assert.ok(low > -0.04, `${id}: ${low.toFixed(3)} m`);
+  }
+});
+
 test('struck down it goes over with its shell, its legs drawn in and its light out', () => {
   for (const id of ['shellscuttler_0', 'shellscuttler_1', 'shellscuttler_2']) for (const side of [1, -1]) {
     const m = crab(id);

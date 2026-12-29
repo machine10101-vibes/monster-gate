@@ -1,13 +1,11 @@
 import { blaze, later, scatter } from '../../impactFx.js';
 import { monsterEvents } from '../../monsterDice.js';
 import { LOOKS } from '../looks.js';
-import { P, but } from '../track.js';
-import { fly, swarm } from '../nightWings.js';
 
 /**
  * Lord Sangrave's signature attack, the Night Swallows (src/data/bossSpecials.js): `rig` as RIG in
- * src/entities/bossSpecialPoses.js (rows of track.js poses), `body` what his own joints add, `show` as SHOWS in
- * src/entities/bossSpecialFx.js.
+ * src/entities/bossSpecialPoses.js (his stances are src/entities/grand/sangrave.js's, and so is what becomes of him in between), `body` how far
+ * off the floor he is, `show` as SHOWS in src/entities/bossSpecialFx.js.
  *
  * He shuts the cloak on himself, and there is nothing in it. What was in it goes round the hunter in a ring and comes
  * in, and when it has come all the way in he is standing there with the sword in the floor.
@@ -17,57 +15,23 @@ const TAU = PI * 2;
 const L = LOOKS.bats;
 const clamp = (v, a = 0, b = 1) => max(a, min(b, v));
 const soft = (u) => u * u * (3 - 2 * u);
-/** When he is gone, and when he is back. */
-const GONE = 0.06;
-const BACK = 1.02;
-const LANDS = 1.25;
 
-export const rig = () => {
-  const shut = P({ lean: 0.2, twist: 0.1, rx: -0.85, rz: -0.42, re: -1.75, rb: -1.45, aim: 1, ay: 0.3, lx: -1.15, lz: -0.5, le: -1.7, ll: -0.1, lr: 0.14, kl: 0.2, kr: 0.24, crouch: 0.12, open: -1, hx: 0.3 });
-  const tight = but(shut, { lean: 0.42, crouch: 0.3, kl: 0.5, kr: 0.54, hx: 0.55 });
-  const over = P({ lean: -0.16, rx: -2.5, rz: 0.1, re: -0.7, rb: 1.5, aim: 1, lx: -2.45, le: -0.75, grip: 1, ll: -0.5, lr: 0.3, kl: 0.9, kr: 1.0, open: 1.2, hx: 0.2 });
-  const sunk = P({ lean: 0.4, rx: -1.15, rz: 0.1, re: -0.75, rb: 1.5, aim: 1, lx: -1.15, le: -0.75, grip: 1, ll: -1.2, lr: 0.34, kl: 1.3, kr: 1.45, crouch: 0.12, open: 1.1, hx: 0.3 });
-  return [[-1.2, null], [-0.6, shut], [-0.05, tight], [0.1, tight], [0.9, over], [1.06, over], [LANDS, sunk, 'in'], [1.6, but(sunk, { lean: 0.46, hx: 0.5, open: 0.9 })], [2.4, null]];
+/** Between these he is not in the hall; and when he is down. */
+export const NIGHT = [0.06, 1.02];
+export const LANDS = 1.25;
+/** What he does all the while, by the seconds of his strike: src/entities/grand/sangrave.js has the stances of it, and writes them in here. */
+export const SWALLOWS = { rows: [], more: [] };
+export const rig = () => SWALLOWS.rows;
+
+export const body = ({ s, root }) => {
+  const back = NIGHT[1];
+  if (s >= back && s < LANDS) root.y += 1.5 * (1 - ((s - back) / (LANDS - back)) ** 2);
 };
-
-export const body = ({ s, p, root }) => {
-  // Between the two he is not there.
-  if (s > GONE && s < BACK) p.hip.visible = false;
-  if (s >= BACK && s < LANDS) root.y += 1.5 * (1 - ((s - BACK) / (LANDS - BACK)) ** 2);
-};
-
-const N = 34;
-/** Where one of them is: round the hunter, in from the outer ring to the inner one, and shut on the middle. */
-function place(c, i, s, out) {
-  const { b } = c;
-  const u = clamp((s - GONE - (i % 5) * 0.012) / 0.24);
-  const a = i * 2.39996 + s * (3.4 + (i % 3) * 0.5) * (i % 2 ? 1 : 0.86);
-  const lane = i % 2 ? 1 : 0;
-  // The outer ring has gone by at .15, the next at .55, and they are on him at 1.25.
-  const r = s < 0.4 ? 11 - lane * 2.4 : 11 - lane * 2.4 - soft(clamp((s - 0.3) / 0.35)) * 4 - soft(clamp((s - 0.75) / 0.5)) * (6.4 - lane * 2.2);
-  const [x, z] = [b.ax + sin(a) * max(0.6, r), b.az + cos(a) * max(0.6, r)];
-  const y = c.y + 1.1 + (i % 7) * 0.62 + sin(s * 7 + i) * 0.35 + soft(clamp((s - 0.8) / 0.4)) * 2.2;
-  const k = soft(u);
-  const from = [b.x, c.y + 2.2 + (i % 6) * 0.6, b.z];
-  out.position.set(from[0] + (x - from[0]) * k, from[1] + (y - from[1]) * k, from[2] + (z - from[2]) * k);
-  out.rotation.set(sin(s * 9 + i) * 0.16, a + PI / 2, -0.4 - lane * 0.2);
-  return u > 0.02 && s < LANDS + 0.06 ? 1.25 + (i % 4) * 0.22 : 0;
-}
 
 export const show = {
   color: 0xc8142c, flare: [0.5, 0.04, 0.08], plate: 7.4,
-  start(c) {
-    const flock = swarm(N);
-    c.flock = flock;
-    c.g.scene.add(flock);
-    c.end = () => {
-      flock.removeFromParent();
-      c.flock = null;
-    };
-  },
   tick(c) {
     const { g, m, b } = c;
-    if (c.flock) fly(c.flock, c.s > GONE ? N : 0, (i, o) => place(c, i, c.s, o), c.s);
     if (c.phase === 'wind') {
       // What light there is goes into the cloak.
       for (const { R } of monsterEvents(m, 'nightin', 46)) {
@@ -78,7 +42,7 @@ export const show = {
       for (const { R } of monsterEvents(m, 'nightmist', 9)) g.vfx.plume(b.x + (R() - 0.5) * 3, c.y + 0.2, b.z + (R() - 0.5) * 3, { color: [L.deep, L.dust], count: 1, spread: 0.8, out: 0.8, up: 1.2, size: 1.3, life: 1.1, grow: 2, alpha: 0.5, lift: 0.7 });
       return;
     }
-    if (!c.burst && c.s >= GONE) {
+    if (!c.burst && c.s >= NIGHT[0]) {
       c.burst = true;
       if (c.s < 0.5) {
         g.vfx.plume(b.x, c.y + 1.6, b.z, { color: [L.deep, L.dust, 0x2a0810], count: 16, spread: 1.5, out: 3.2, up: 2.6, size: 1.7, life: 1, grow: 2.2, alpha: 0.7, lift: 1.2 });

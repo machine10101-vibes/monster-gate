@@ -11,24 +11,26 @@ import { spring } from './beastMoves.js';
  */
 const BENT = new WeakSet();
 export function bendy(mesh, unit, bends) {
-  const g = mesh.geometry;
-  if (!BENT.has(g)) {
-    BENT.add(g);
-    const p = g.getAttribute('position');
-    const out = [0, 0, 0];
-    g.morphAttributes.position = bends.map((bend) => {
-      const a = new Float32Array(p.count * 3);
-      for (let i = 0; i < p.count; i++) {
-        out[0] = out[1] = out[2] = 0;
-        bend(p.getX(i) / unit, p.getY(i) / unit, p.getZ(i) / unit, out);
-        for (let j = 0; j < 3; j++) a[i * 3 + j] = out[j] * unit;
-      }
-      return new Float32BufferAttribute(a, 3);
-    });
-    g.morphTargetsRelative = true;
-  }
+  bend(mesh.geometry, unit, bends);
   mesh.updateMorphTargets();
   return mesh;
+}
+/** The same for a geometry that no mesh wears yet, so that the working out can be done ahead of time. */
+export function bend(g, unit, bends) {
+  if (BENT.has(g)) return;
+  BENT.add(g);
+  const p = g.getAttribute('position');
+  const out = [0, 0, 0];
+  g.morphAttributes.position = bends.map((way) => {
+    const a = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      out[0] = out[1] = out[2] = 0;
+      way(p.getX(i) / unit, p.getY(i) / unit, p.getZ(i) / unit, out);
+      for (let j = 0; j < 3; j++) a[i * 3 + j] = out[j] * unit;
+    }
+    return new Float32BufferAttribute(a, 3);
+  });
+  g.morphTargetsRelative = true;
 }
 /** `way(x, y, z, out)` puts in `out` which way it goes there and how far, and gives how far round the wave that point is. */
 export const rippling = (way) => [

@@ -10,9 +10,10 @@ import { buildMan, drift, poseMan, stance } from '../man.js';
 import { many } from '../manyLegs.js';
 import { monsterEvents } from '../monsterDice.js';
 import { mix } from '../tornBlock.js';
-import { armTo, closeOn, faced, turnedAs, wayTo } from './bladeArms.js';
+import { armTo, closeOn, faced, turnedAs } from './bladeArms.js';
 import { along } from './fighterBody.js';
-import { ARROW, BOW, GLASS, NEXT, PLAIT, QUIVER, SERETHA_BONES, SERETHA_U, SEVEN, TAILS, flex, serethaForm } from './serethaForm.js';
+import { limbBend, longbow, place, shaftsAt } from './longbow.js';
+import { ARROW, BOW, GLASS, NEXT, PLAIT, QUIVER, SERETHA_BONES, SERETHA_U, SEVEN, TAILS, serethaForm } from './serethaForm.js';
 
 /**
  * How Seretha Farshot, the Star Archer, goes about it (her body is src/entities/grand/serethaForm.js; what her arrows do to the hall is
@@ -26,7 +27,7 @@ import { ARROW, BOW, GLASS, NEXT, PLAIT, QUIVER, SERETHA_BONES, SERETHA_U, SEVEN
  * Left alone she follows something across the sky that is not there any more, takes an arrow out and looks along it, plucks the string to hear it, and draws
  * on a far corner and lets it down. Struck down, she has one left.
  */
-const { abs, asin, atan2, cos, max, min, PI, round, sin, sqrt } = Math;
+const { abs, asin, atan2, cos, max, min, PI, round, sin } = Math;
 const TAU = PI * 2;
 const U = SERETHA_U;
 const B0 = SERETHA_BONES;
@@ -124,8 +125,6 @@ export const MOVES = {
   },
 };
 const overAt = ({ rows }) => rows[rows.length - 1][0];
-/** How many are on the string `s` seconds from the landing, and how many in her hand. */
-const shaftsAt = (list, s) => { let at = list[0]; for (const row of list) if (s >= row[0]) at = row; return at; };
 
 /* ------------------------------------------------------------ left to herself, by how far into it she is, 0 to 1 ------------------------------------------------------------ */
 
@@ -215,7 +214,6 @@ const _c = new Vector3();
 const _v = new Vector3();
 const _w = new Vector3();
 const _x = new Vector3();
-const _y = new Vector3();
 const _z = new Vector3();
 const _s = new Vector3();
 const _m = new Matrix4();
@@ -227,106 +225,18 @@ const ONE = new Vector3(1, 1, 1);
 const SIDES = [['L', -1], ['R', 1]];
 const units = (v, x, y, z) => v.set(x * U, y * U, z * U);
 const TOP = new Vector3(0, 1, 0);
-const LIMB = [B0.arm * U, B0.grip * U];
 
 /* ------------------------------------------------------------ her bow ------------------------------------------------------------ */
 
-/** As it is drawn `k` of the way: where the end of a limb is, and how far behind the grip the string is where the nock is. The string itself is never longer or shorter. */
-const tipAt = (k) => [BOW.tip[0] - BOW.down * k, BOW.tip[1] - BOW.back * k];
-const nockAt = (k) => { const [y, z] = tipAt(max(0, k)); return z - sqrt(max(0, BOW.tip[0] ** 2 - y * y)); };
-const ARM = (B0.arm + B0.grip) * U * 0.985;
-/** Where by her ear the string comes to, on her head. */
-const CHEEK = [-4.4, 2.3, 0.2];
-/** Standing by her, and carried level at her side: where her fist is, and how the bow is turned. */
-const STOOD = { at: [10.4, 0, 3.4], yaw: 0.9, cant: 0.05 };
-/** And before her, to be listened to. */
-const HEARD = { at: [6.4, 0, 19], yaw: 0.2 };
-const LEVEL = { at: [2.2, -19.4, 1.4], up: [0.05, 0.3, 1], front: [0.12, -1, 0.3] };
-const _P = new Vector3();
-const _Q = new Quaternion();
-const _d = new Vector3();
-const _up = new Vector3();
-
-/** Puts it where it belongs, and her arm to it. */
-function holds(m, dt, C, now) {
-  const { root, parts: p, walk: W } = m.model;
-  const B = bodyOf(m);
-  const floor = (W?.drop || 0) / (m.baseScale || 1) / U;
-  /* As she aims it. */
-  const d = wayTo(_d, now.yaw, now.pitch);
-  faced(_Q, d, TOP);
-  _Q.premultiply(_r.setFromAxisAngle(d, -now.cant));
-  const S = placed(m, p.body, _c, p.armR.position.x, p.armR.position.y, p.armR.position.z);
-  _P.copy(S).addScaledVector(wayTo(_v, now.ay, now.ap), ARM * now.reach);
-  if (now.anchor > 0.002) {
-    placed(m, p.head, _w, CHEEK[0] * U, CHEEK[1] * U, CHEEK[2] * U);
-    _w.addScaledVector(d, -nockAt(0.96) * U).addScaledVector(_up.set(0, 1, 0).applyQuaternion(_Q), -BOW.rest * U);
-    _w.sub(S);
-    const far = _w.length();
-    _w.multiplyScalar(min(1, ARM / far)).add(S);
-    _P.lerp(_w, now.anchor);
-  }
-  /* As she carries it, or leaves it standing. */
-  const low = 1 - smooth(B.up);
-  if (low > 0.002) {
-    const goes = smooth(clamp(C.pace * 1.7 + abs(m.yawRate || 0) * 0.2, 0, 1));
-    const near = now.calm ? now.own[2] * stands(now.u) : 0;
-    faced(_t, wayTo(_v, lerp(STOOD.yaw, HEARD.yaw, near), 0), TOP);
-    _t.premultiply(_r.setFromAxisAngle(_v, STOOD.cant));
-    units(_w, lerp(STOOD.at[0], HEARD.at[0], near), BOW.long + 0.35 + 1.6 * sin(near * PI) + floor, lerp(STOOD.at[2], HEARD.at[2], near));
-    if (goes > 0.002) {
-      _s.copy(S).add(units(_v, ...LEVEL.at));
-      _s.z += 0.09 * sin(C.a) * C.pace;
-      _w.lerp(_s, goes);
-      _w.y += 0.05 * sin(goes * PI);
-      faced(_q, _v.set(...LEVEL.front), _s.set(...LEVEL.up));
-      _t.slerp(_q, goes);
-    }
-    _P.lerp(_w, low);
-    _Q.slerp(_t, low);
-  }
-  /* And never into the floor: it is laid over until it clears it. */
-  for (let i = 0; i < 40; i++) {
-    let least = 99;
-    for (const s of [-1, 1]) for (const [y, z] of ENDS) least = min(least, _v.set(0, y * s, z).applyQuaternion(_Q).y);
-    const over = _P.y / U + least - floor - 0.25;
-    if (over > 0) break;
-    if (i > 34) { _P.y -= (over - 0.01) * U; break; }
-    _x.set(1, 0, 0).applyQuaternion(_Q);
-    _y.set(0, 1, 0).applyQuaternion(_Q);
-    // Round the way it looks, whichever way is the shorter to lying level.
-    _Q.premultiply(_r.setFromAxisAngle(_z.set(0, 0, 1).applyQuaternion(_Q), (_x.y * _y.y > 0 ? -1 : 1) * 0.05));
-  }
-  /* Her arm. */
-  _up.set(0, 1, 0).applyQuaternion(_Q);
-  armTo(m, 'R', LIMB, _P, _v.set(0.85, -0.7, -0.35), 1);
-  closeOn(m, 'R', _up, 1);
-  turnedAs(m, p.elbowR, _q);
-  p.hand.position.copy(m.model.fighter.weapon.at);
-  p.hand.quaternion.copy(_q.invert().multiply(_Q));
-}
-const ENDS = [[BOW.long, -5.4], [31, -9]];
-
-/** Bends it, and strings it: `k` of the way drawn. What it hums with goes on after that. */
-function strung(m, k) {
-  const { parts: p } = m.model;
-  const B = bodyOf(m);
-  const f = B.hums;
-  const hum = f != null && f >= 0 && f < 1.2 ? Math.exp(-f * 5.5) * sin(f * 74) : 0;
-  const bent = k - 0.06 * hum;
-  for (const o of p.limbs) o.morphTargetInfluences[0] = bent;
-  const [ty, tz] = tipAt(bent);
-  B.nock = nockAt(k) + 1.5 * hum;
-  p.strings.forEach((o, i) => {
-    const s = i ? -1 : 1;
-    units(o.position, 0, ty * s, tz);
-    units(_v, 0, BOW.rest, B.nock).sub(o.position);
-    const long = _v.length();
-    o.quaternion.setFromUnitVectors(_w.set(0, -1, 0), _v.divideScalar(long));
-    o.scale.set(1, long / U, 1);
-  });
-  return bent;
-}
+/** Where by her ear the string comes to; and the bow as it stands by her, before her, to be listened to, and as she carries it, level at her side. */
+const HERS = longbow({
+  unit: U, bones: B0, bow: BOW, ends: [[BOW.long, -5.4], [31, -9]], cheek: [-4.4, 2.3, 0.2], stood: { at: [10.4, null, 3.4], yaw: 0.9, cant: 0.05 }, heard: { at: [6.4, null, 19], yaw: 0.2 },
+  level: { at: [2.2, -19.4, 1.4], up: [0.05, 0.3, 1], front: [0.12, -1, 0.3] },
+});
+const flex = limbBend(BOW);
+const { limb: LIMB, way: _d, up: _up } = HERS;
+const holds = (m, C, now) => HERS.holds(m, C, { ...now, near: now.calm ? now.own[2] * stands(now.u) : 0 }, bodyOf(m));
+const strung = (m, k) => HERS.strung(m, k, bodyOf(m));
 /** How brightly star `i` of a limb is alight. */
 function starry(m, bent, by) {
   const { parts: p, lit } = m.model;
@@ -426,7 +336,6 @@ function nocks(m, now) {
 const SHEAF = 5;
 /** Where those are that she has not got out: at her hip, and no size at all. */
 const AWAY = new Matrix4().makeScale(0, 0, 0).setPosition(0, B0.hip * U, 0);
-const place = (meshes, i, at) => { for (const o of meshes) { o.setMatrixAt(i, at); o.instanceMatrix.needsUpdate = true; } };
 
 /* ------------------------------------------------------------ what hangs from her ------------------------------------------------------------ */
 
@@ -493,7 +402,7 @@ function hers(m, dt, C, now) {
   const plucked = now.calm ? now.own[2] * plucks(now.u) * (now.u < PLUCK ? 0.13 : 0) : 0;
   const B = bodyOf(m);
   const drawn = now.O && now.w < now.O.looses ? now.draw : now.O ? 0 : now.draw * ramp(SET, 1, B.load);
-  holds(m, dt, C, now);
+  holds(m, C, now);
   const bent = strung(m, max(drawn * smooth(B.up), plucked));
   starry(m, bent, now.stars + rage * 1.4);
   nocks(m, now);
@@ -564,7 +473,7 @@ export function looksUp(m, dt, u) {
   B.up = 1;
   B.load = u < DONE.looses ? 1 : 0;
   B.hums = u > DONE.looses ? u - DONE.looses : null;
-  if (u < DONE.lets) holds(m, dt, C, { ...now, pitch: lerp(now.pitch, 0.2, ramp(1.5, DONE.lets, u)), ap: lerp(now.ap, -0.3, ramp(1.5, DONE.lets, u)) });
+  if (u < DONE.lets) holds(m, C, { ...now, pitch: lerp(now.pitch, 0.2, ramp(1.5, DONE.lets, u)), ap: lerp(now.ap, -0.3, ramp(1.5, DONE.lets, u)) });
   const bent = strung(m, u < DONE.looses ? now.draw : 0);
   starry(m, bent, 1);
   nocks(m, now);

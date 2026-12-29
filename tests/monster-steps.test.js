@@ -44,8 +44,19 @@ const WALKERS = [
   ['starwright', 1.2, 3.2, 0.16, ['wander', 'gearorbit', 'loosegear', 'fallingsphere', 'sparkgap', 'unfinished'], null],
   // (His sword goes into the floor, and is meant to: tests/bleedingknight-model.test.js.)
   ['bleedingknight', 1.2, 3.2, 0.16, ['wander', 'redcleave', 'tilt', 'brokenoath', 'crescent'], null],
+  // (So does the Headsman's axe when he lets it drop, which is what 'windup' is, and it stands in it while he has his hands full: tests/headsman-model.test.js sees to it that nothing else of him does.)
+  ['headsman', 1.2, 3.2, 0.5, ['wander', 'fullround', 'gibbets', 'dragblock'], null],
+  // (He goes up on the toes of the one foot for a waltz, with the other at his knee, and round on it.)
+  ['maskedcount', 1.6, 4, 0.16, ['wander', 'compliment', 'everymask', 'lastbow', 'recover'], null],
+  // (Her needles go into the floor when she comes down on them: tests/chandelierwidow-model.test.js sees to it that nothing else does.)
+  ['chandelierwidow', 1.6, 4, 0.14, ['wander', 'castweb', 'chandelier', 'candlebrood', 'recover'], null],
+  ['belfryfiend', 1.5, 4, 0.16, ['wander', 'belldive', 'toll', 'stonegale', 'masonry', 'recover'], null],
+  ['undyinglord', 1.4, 3.5, 0.16, ['wander', 'courtesy', 'throughmist', 'longtable', 'letthemout', 'drink', 'recover'], null],
   ['moonbound', 1.4, 4.2, 0.16, ['wander', 'rake', 'moonleap', 'howl', 'frenzy', 'brokenchain', 'recover'], null],
   // (The cleaver goes into the floor when it chops, which is what 'windup' is, and has to be pulled out: tests/larderthing-model.test.js sees to it that nothing else does.)
+  // (What she shoots stands in the floor by its point, and her hedge has roots: she herself, her bow and her coat are held to less in
+  // tests/redhuntress-model.test.js, and so is how she ends: a bush of them has her.)
+  ['redhuntress', 1.3, 3.7, 0.32, ['wander', 'bouquet', 'briarshot', 'roserain', 'thicket', 'callthepack'], null],
   ['larderthing', 1.1, 2.9, 0.85, ['wander', 'slabchop', 'meathook', 'retch', 'pantry', 'recover'], null],
   ['sunwyrm', 1.3, 3.4, 0.26, ['wander', 'sunbreath', 'tailwheel', 'wingbeat', 'fallingworks', 'recover'], null],
   ['grizzly', 1.4, 4.2, 0.12, ['roar']],
@@ -119,7 +130,7 @@ const WALKERS = [
   ['doctorthorne', 1.1, 3.3, 0.2, ['wander', 'blackflask', 'miasma', 'bonesaw', 'leechlance', 'cruelmedicine'], null],
   // (Nor is Old Patchwork: he sits down, and three of them get up. tests/patchwork-model.test.js.)
   ['patchwork', 1.1, 3.3, 0.2, ['wander', 'hamfist', 'haymaker', 'galvanic', 'tableturn', 'heartquake'], null],
-  // (Lady Evaine takes no steps: tests/evaine-model.test.js.)
+  // (Lady Evaine takes no steps: tests/evaine-model.test.js. Nor does Abbess Marrowen: tests/bloodabbess-model.test.js.)
   // (His sword goes into the floor, and the moon does. For the Storm of Bats he is not on his feet, nor anywhere, and he ends on his knees: tests/valdric-model.test.js.)
   // (His sting goes into the floor as deep as the barb is long. How he ends is in tests/khezzik-model.test.js: what he spits comes up round him.)
   ['khezzik', 1.2, 3.4, 0.7, ['wander', 'stinglance', 'clawclamp', 'tailwheel', 'amberspit', 'sandburst'], null],

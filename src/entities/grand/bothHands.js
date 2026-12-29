@@ -1,4 +1,5 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
+import { ramp } from '../beastMoves.js';
 import { placeOf } from '../fighterMoves.js';
 import { layHand, placed } from '../handTo.js';
 
@@ -36,12 +37,13 @@ export function bothHands(U, bones) {
     const { sp } = m.fighting;
     return placed(m, p.body, out, 0, 12 * U, 0).sub(_b.set(F.at.x + sp.side * F.H, F.at.y - sp.crouch * F.H + (bones.waist + 12 * cos(sp.lean)) * U, F.at.z + sp.fwd * F.H + 12 * U * sin(sp.lean)));
   };
-  /** Brings it no further off than he can reach: `list` of [hand, how far up it he has hold, how much]. */
-  const nearer = (m, list) => {
+  /** Brings it no further off than he can reach: `list` of [hand, how far up it he has hold, how much]. `soft`: a hand that is on its way there has it on its way too. */
+  const nearer = (m, list, soft = false) => {
     const { pole } = m.model.parts;
     for (let i = 0; i < 2; i++) for (const [k, y, w] of list) {
       const over = upHaft(m, y, _a).sub(shoulder(m, k, _b)).length() - REACH;
-      if (over > 0 && w > 0.5) pole.position.addScaledVector(_a.normalize(), -over);
+      const by = soft ? ramp(0.1, 0.9, w) : +(w > 0.5);
+      if (over > 0 && by > 0) pole.position.addScaledVector(_a.normalize(), -over * by);
     }
   };
   /** His fist round it, `y` units up from the middle of it, `w` of the way. */

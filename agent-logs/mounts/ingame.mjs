@@ -2,7 +2,7 @@
  * The mounts where hunters meet them in the game: ridden (standing and at a gallop) beside another hunter on the same
  * mount, in the menus' pictures, on the riding stable's panel, and the two that live at the stable.
  *
- *   node agent-logs/mounts/ingame.mjs [out-dir]     ROOT another checkout, TAG, PORT, ONLY=horse,dash, SHOW=ride,menu,panel,stable
+ *   node agent-logs/mounts/ingame.mjs [out-dir]     ROOT another checkout, TAG, PORT, ONLY=horse,dash, SHOW=ride,menu,panel,stable DO=rear:2.4,graze:3 (a habit of theirs, so many seconds into it)
  */
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -73,7 +73,9 @@ try {
     const setHour = g.sky.setHour.bind(g.sky);
     g.sky.setHour = () => setHour(12);
     g.sky.setHour();
-    setInterval(() => { const [x, z] = window.__at; P.pos.x = x; P.pos.z = z; P.pos.y = g.world.heightAt(x, z); P.yaw = 0.4; }, 30);
+    let was = performance.now();
+    // At a pace the two cover the ground they go over: a hoof stays where it was set down.
+    setInterval(() => { const now = performance.now(); const go = (window.__pace || 0) * Math.min(0.1, (now - was) / 1000); was = now; window.__at = [window.__at[0] + Math.sin(0.4) * go, window.__at[1] + Math.cos(0.4) * go]; const [x, z] = window.__at; P.pos.x = x; P.pos.z = z; P.pos.y = g.world.heightAt(x, z); P.yaw = 0.4; }, 30);
     g.dismount = () => false;
     let pace = 0;
     Object.defineProperty(P, 'speed', { get: () => window.__pace ?? pace, set: (v) => { pace = v; } });
@@ -109,10 +111,19 @@ try {
     await page.waitForFunction((k) => window.__mate.body.mountKind === k, k, { timeout: 30000 });
     await shot(`ride-${k}`, { turn: 0.75, back: 6.6, up: 2.5, look: 1.3, side: 1.3 });
     // At a gallop: the same rider with the ground running under them.
-    await page.evaluate(() => { window.__pace = 11; });
-    await page.waitForTimeout(700);
+    await page.evaluate(() => { window.__from = window.__at; window.__at = [window.__at[0] - Math.sin(0.4) * 14, window.__at[1] - Math.cos(0.4) * 14]; window.__pace = 11; });
+    await page.waitForTimeout(900);
     await shot(`gallop-${k}`, { turn: -1.15, back: 5.4, up: 2, look: 1.25 });
-    await page.evaluate(() => { window.__pace = null; });
+    await page.evaluate(() => { window.__pace = null; window.__at = window.__from; });
+    for (const one of process.env.DO?.split(',') || []) {
+      const [name, at] = one.split(':');
+      await page.evaluate(async ({ name, at }) => {
+        const { HABITS } = await import('/src/world/horseMoves.js');
+        for (const b of [window.__game.player, window.__mate.body]) Object.assign(b.mountModel.manner, { habits: { [name]: 1 }, ways: { [name]: (h, s, side) => HABITS[name](h, at, side) } });
+      }, { name, at: +at });
+      await page.waitForTimeout(2600);
+      await shot(`${name}-${k}`, { turn: -0.95, back: 7.4, up: 1.7, look: 1.8, side: 1.3 });
+    }
     say(k, await page.evaluate(() => [window.__game.player.mountKind, window.__mate.body.mountKind].join(' / ')));
   }
   if (SHOW.includes('stable')) {

@@ -430,8 +430,6 @@ const quiver = () => ({
 const CURVE = [[0, 0], [4, 0.1], [9, 1.7], [16, 2.3], [23, -0.7], [28, -4.4], [31, -6.9], [33, -6.6], [34.4, -5.2]];
 export const BOW = { tip: [31.2, -7.2], rest: 2, long: 34.4, back: 5.2, down: 2.2 };
 const curveAt = (y) => { const v = abs(y); let i = 1; while (i < CURVE.length - 1 && CURVE[i][0] < v) i++; const [a, b] = [CURVE[i - 1], CURVE[i]]; const t = clamp01((v - a[0]) / (b[0] - a[0])); return a[1] + (b[1] - a[1]) * t * t * (3 - 2 * t); };
-/** How far a point of a limb, `y` from the grip, goes as it is drawn right back: { out: [x, y, z] in units }. */
-export const flex = (x, y, z, out) => { out[0] = 0; const t = min(1.1, abs(y) / BOW.tip[0]); out[1] = -Math.sign(y) * BOW.down * t ** 2.6; out[2] = -BOW.back * max(0, (t - 0.14) / 0.86) ** 2; };
 /** The seven stars along a limb: how high, how far before it, how big. */
 export const SEVEN = [[7, 2.6, 1.15], [11, 2.2, 0.9], [15, 2.8, 1.3], [19, 2.4, 0.95], [22.6, 3.1, 1.15], [26, 2.7, 0.9], [29.4, 3.2, 1.05]].map(([y, off, big]) => [y, curveAt(y) + off, big]);
 const bow = () => ({

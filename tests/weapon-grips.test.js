@@ -27,6 +27,9 @@ function weapons({ parts, root, fighter }) {
   // One whose fist turns only as far as a wrist goes: the weapon itself, not the fist round it.
   // (The Pirate King lays his other weapon, a blunderbuss, back on his shoulder: `muzzle` looks after that.)
   if (fighter?.weapon?.wrist) return [fighter.weapon, fighter.second].filter((w) => w && w.node.visible && !(parts.cape && w.node === parts.gun)).map((w) => way(w.node, 0, w.way ?? 1, 0));
+  // What hangs on the model itself, and has both his hands come to it, one or none.
+  if (parts.block && parts.pole) return [way(parts.pole, 0, 1, 0)];
+  if (parts.swords) return parts.swords.map((o) => way(o, 0, 1, 0));
   return parts.blades?.length ? parts.blades.map((b) => way(b, 0, -1, 0)) : [way(parts.handR, 0, 0, 1)];
 }
 
@@ -344,4 +347,31 @@ test('Orsolen goes with his staff as a man does with a stick, and has the jaw of
     assert.ok(spanner.y > (/idle/.test(at) ? -0.12 : 0.5), `${at}: the spanner is up ${spanner.y.toFixed(2)}`);
   });
   minding('starwright', ([staff, spanner], at) => { assert.ok(staff.y > 0.75, `${at}: the staff is up ${staff.y.toFixed(2)}`); assert.ok(spanner.y > -0.12, `${at}: the spanner is up ${spanner.y.toFixed(2)}`); }, 200);
+});
+
+test('the Red Huntress has her bow leaned out from her, the top of it up, and does not lay it on the ground', () => {
+  eachHold('redhuntress', ([w], at) => assert.ok(w.y > (/idle/.test(at) ? 0.5 : 0.05), `${at}: up ${w.y.toFixed(2)}`));
+  minding('redhuntress', ([w], at) => assert.ok(w.y > 0.45, `${at}: up ${w.y.toFixed(2)}`), 260);
+});
+
+test('Abbess Marrowen holds her crosier upright, with the crook of it over her head, and does not touch the floor with it', () => {
+  const check = ([w], at) => assert.ok(w.y > 0.8, `${at}: up ${w.y.toFixed(2)}`);
+  eachHold('bloodabbess', check);
+  minding('bloodabbess', check, 260);
+});
+
+test('Mordrake has his axe on its foot beside him, with the door of it over his head, and across him with that uppermost for a hunter', () => {
+  eachHold('headsman', ([w], at) => assert.ok(w.y > (/idle/.test(at) ? 0.9 : 0.4), `${at}: up ${w.y.toFixed(2)}`));
+  // (Left alone he has it over his knee to whet it, and level to measure with. It does not hang from his hand.)
+  minding('headsman', ([w], at) => assert.ok(w.y > -0.12, `${at}: up ${w.y.toFixed(2)}`), 260);
+});
+
+test('the Count has the Compliment up before him, and has the Reply up as well for a hunter', () => {
+  eachHold('maskedcount', ([w, r], at) => {
+    assert.ok(w.y > (/chase/.test(at) ? 0.25 : 0.5), `${at}: up ${w.y.toFixed(2)}`);
+    // (Until there is somebody to use it on, the other is in its sheath.)
+    if (/chase/.test(at)) assert.ok(r.y > 0.2, `${at}: the other up ${r.y.toFixed(2)}`);
+  });
+  // (Left alone he bends it, with his other hand on the point of it. It does not hang from his hand.)
+  minding('maskedcount', ([w], at) => assert.ok(w.y > -0.2, `${at}: up ${w.y.toFixed(2)}`), 260);
 });

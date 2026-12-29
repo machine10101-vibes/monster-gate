@@ -65,7 +65,7 @@ export const MOUNTS = {
     gold: null,
     usd: 10,
     speed: 15,
-    blurb: 'A white stallion barded in Dash-blue plate edged in silver, a blue-dipped plume at his brow and the Dash mark on the boss of his chestplate. The alpha\'s size and pace; one of only a hundred.',
+    blurb: 'A dappled grey in Dash-blue plate edged in white, all of it swept back: steel feathers down his neck, wings at his heels, and two more over his quarters that open against the air as he pulls up. The Dash mark is on the boss of his chestplate. The alpha\'s size and pace; one of only a hundred.',
   },
   solana: {
     id: 'solana',

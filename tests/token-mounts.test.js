@@ -4,6 +4,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { HUNTER_LEVEL_MAX, MOUNTS, MOUNT_ORDER, TOKEN_SUPPLY, isLimitedMount, isMountKind, mountBlock, mountProduct, normalizeMounts, productMount, rideLevelBlock } from '../src/data/mounts.js';
 import { CREST, CREST_KINDS, CREST_LOOKS, GLOW, crestGeometry } from '../src/world/horseCrests.js';
 import { HORSE_KINDS, horseKind, horseReady } from '../src/world/horseModels.js';
+import { GIVE } from '../src/world/horseForm.js';
+import { strikeLight } from '../src/world/horseLights.js';
 import { Progress } from '../src/systems/progress.js';
 import { captureAct, cleanAct } from '../src/net/hunterAct.js';
 import { SPEED_MAX } from '../server/protocol.js';
@@ -132,12 +134,14 @@ test('each token warhorse is sculpted with its logo at the centre of the chestpl
     const croup = k.crest.croup;
     assert.ok(croup, `${id} carries a logo on the croup`);
     assert.equal(Math.abs(croup.at[0]), 0);
-    assert.ok(croup.at[1] > 0.25 && croup.at[1] < 0.5, `${id}: on top of the quarters (${croup.at[1]})`);
-    assert.ok(croup.at[2] < -0.3 && croup.at[2] > -0.7, `${id}: behind the saddle, ahead of the tail (${croup.at[2]})`);
+    // It goes with the croup, whose joint is at the loins.
+    const [up, back] = [croup.at[1] + GIVE[1] / 100, croup.at[2] + GIVE[2] / 100];
+    assert.ok(up > 1.43 && up < 1.68, `${id}: on top of the quarters (${up})`);
+    assert.ok(back < -0.38 && back > -0.78, `${id}: behind the saddle, ahead of the tail (${back})`);
     assert.ok(croup.scale > 0.6 && croup.scale < 1);
     const tri = (g) => (g?.solid ? g.solid.index.count / 3 : 0) + (g?.glow ? g.glow.index.count / 3 : 0);
     assert.ok(tri(k.geos.neck) > tri(alpha.geos.neck) + 400, `${id}: blades down the crinet`);
-    assert.ok(k.geos.neck.glow && k.geos.head.glow && k.geos.footFL.glow, `${id}: lit blade edges, horn and shoes`);
+    assert.ok(k.geos.neck.glow && k.geos.head.glow && k.geos.hoofFL.glow, `${id}: lit blade edges, horn and shoes`);
     seen.add(k.tris);
   }
   assert.equal(seen.size, 4, 'four different horses');
@@ -203,7 +207,21 @@ test('the looks carry the horn, the blades, the shoes and the plume, and a gallo
   const player = src('../src/entities/player.js');
   assert.match(player, /const sparks = MOUNTS\[this\.mountKind\]\?\.sparks;/);
   assert.match(player, /if \(sparks && this\.speed > 5\) \{/);
-  assert.match(player, /g\.fx\.dust\([^;]*sparks\[this\.hoofN\]\);/, 'FX.dust draws the same motes on every screen');
+  assert.match(player, /strikeLight\(this\.mountKind, g\.fx, \{ x, y, z \}, this\.yaw, this\.hoofN, sparks\);/);
+  // What a hoof strikes is told by where it came down and which way the horse runs, so it is the same on every screen.
+  for (const id of TOKENS) {
+    const strike = () => {
+      const seen = [];
+      const fx = { emit: (...a) => seen.push(['emit', ...a]), dust: (...a) => seen.push(['dust', ...a]) };
+      strikeLight(id, fx, { x: 3, y: 1, z: -7 }, 0.6, 1, MOUNTS[id].sparks);
+      return seen;
+    };
+    const one = strike();
+    assert.ok(one.length && one.length < 14, `${id}: ${one.length} motes to a hoof`);
+    assert.deepEqual(strike(), one, id);
+    assert.ok(one.flat(2).includes(MOUNTS[id].sparks[1]), `${id}: in its own colours`);
+    for (const [how, x, y, z] of one) assert.ok(Math.hypot(x - 3, z + 7) < 1 && y >= 1 && y < 1.4, `${id} ${how} at ${x}, ${y}, ${z}: where the hoof came down`);
+  }
 });
 
 test('the medallion is a round logo, one voxel per cell, the right way round', () => {

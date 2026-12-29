@@ -14,7 +14,8 @@ const _v = new THREE.Vector3();
 const _a = new THREE.Vector3();
 const _c = new THREE.Vector3();
 
-export const looseChain = (joints, link, { drag = 2.4, thick = 0.03 } = {}) => ({ joints, link, drag, thick, at: null, was: null, from: new THREE.Vector3() });
+/** `turns`: how often a step is gone over until every link is as long as it is. One whose end is let down fast on to the floor wants more of them, or it is short there and its end goes in. */
+export const looseChain = (joints, link, { drag = 2.4, thick = 0.03, turns = 6 } = {}) => ({ joints, link, drag, thick, turns, at: null, was: null, from: new THREE.Vector3() });
 
 /**
  * This frame's swing. `size` is how much bigger than its model the monster is drawn, `floor` how high the ground is, and
@@ -53,7 +54,7 @@ export function swingChain(rope, dt, { size = 1, floor = -1e9, pull = null, body
       p.y -= FALL * h * h;
       if (pull) p.set(p.x + pull[0] * u * h * h, p.y + pull[1] * u * h * h, p.z + pull[2] * u * h * h);
     }
-    for (let k = 0; k < 6; k++) for (let i = 1; i <= n; i++) {
+    for (let k = 0; k < rope.turns; k++) for (let i = 1; i <= n; i++) {
       const [p, q] = [at[i - 1], at[i]];
       _v.subVectors(q, p);
       const off = _v.length() || 1e-6;
