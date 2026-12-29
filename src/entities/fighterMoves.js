@@ -542,9 +542,9 @@ const _p = new THREE.Vector3();
 const _pi = new THREE.Matrix4();
 /**
  * What it held falls out of its hand: from where it was as it died to lying flat beside it. `to`: [x, z] where, in the
- * model's metres; `turn`: which way it points; `over`: which of its sides it lies on.
+ * model's metres; `turn`: which way it points; `over`: which of its sides it lies on; `tilt`: how far its head is off the ground, if it is a thick one.
  */
-export function dropHeld(m, node, dt, u, { from = 0.2, to = [0.9, 0.4], turn = 0, over = 0, long = 0.42, weapon = m.model.fighter.weapon, as = 'dropped' } = {}) {
+export function dropHeld(m, node, dt, u, { from = 0.2, to = [0.9, 0.4], turn = 0, over = 0, tilt = 0, long = 0.42, weapon = m.model.fighter.weapon, as = 'dropped' } = {}) {
   const o = m.obj;
   const D = (m[as] ||= {});
   if (u < from) return;
@@ -558,7 +558,7 @@ export function dropHeld(m, node, dt, u, { from = 0.2, to = [0.9, 0.4], turn = 0
     _pi.decompose(D.at, D.q, _p);
     // A blade held along y is laid down first; then it is rolled about its own length, and turned.
     D.to = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, turn, 0));
-    if ((weapon.roll || 'y') === 'y') D.to.multiply(_q.setFromEuler(new THREE.Euler(PI / 2, 0, 0))).multiply(_q.setFromEuler(new THREE.Euler(0, over, 0)));
+    if ((weapon.roll || 'y') === 'y') D.to.multiply(_q.setFromEuler(new THREE.Euler(PI / 2 - tilt, 0, 0))).multiply(_q.setFromEuler(new THREE.Euler(0, over, 0)));
     else D.to.multiply(_q.setFromEuler(new THREE.Euler(0, 0, over)));
     D.high = 0.01 - Math.min(...weapon.tips.map((v) => _at.copy(v).applyQuaternion(D.to).y));
   }

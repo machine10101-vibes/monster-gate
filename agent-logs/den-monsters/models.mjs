@@ -32,7 +32,7 @@ try {
   await page.goto(`http://127.0.0.1:${port}/src/data/varkarn.js`);
   await page.evaluate(async (SIZE) => {
     // The same copy of three.js the game's own modules load, wherever the dev server keeps it.
-    const three = (await (await fetch('/src/entities/pirates.js')).text()).match(/from "([^"]*three\.js[^"]*)"/)[1];
+    const three = (await (await fetch('/src/entities/monsters.js')).text()).match(/from "([^"]*three\.js[^"]*)"/)[1];
     const THREE = await import(three);
     const { MONSTER_BUILDERS } = await import('/src/entities/monsters.js');
     const { FAMILY_BY_TYPE } = await import('/src/entities/mobFamilies.js');

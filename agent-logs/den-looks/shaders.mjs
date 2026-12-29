@@ -15,7 +15,7 @@ try {
   page.on('pageerror', (e) => seen.push('PAGE ' + e.message));
   await page.goto(`http://127.0.0.1:${port}/src/data/varkarn.js`);
   const names = await page.evaluate(async () => {
-    const three = (await (await fetch('/src/entities/pirates.js')).text()).match(/from "([^"]*three\.js[^"]*)"/)[1];
+    const three = (await (await fetch('/src/entities/monsters.js')).text()).match(/from "([^"]*three\.js[^"]*)"/)[1];
     const THREE = await import(three);
     const r = new THREE.WebGLRenderer(); r.setSize(16, 16);
     const mats = Object.fromEntries(['terrain', 'solid', 'glow', 'window'].map((k) => [k, new THREE.MeshBasicMaterial()]));

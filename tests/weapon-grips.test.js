@@ -268,6 +268,18 @@ test('a Hive Guard has its spear on its butt at its post, whatever it smells or 
   minding('hiveguard', check, 200);
 });
 
+test('a Sangrave Footman has his sabre upright at his shoulder, even when he bows, and before him for a hunter', () => {
+  const check = ([w], at) => (/chase/.test(at) ? assert.ok(w.y > 0.3 && w.z > 0.4, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`) : assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}`));
+  eachHold('palefootman', check);
+  minding('palefootman', check, 260);
+});
+
+test('a Castle Halberdier has his halberd upright beside him, knocking the hour or asleep on it, and up across him for a hunter', () => {
+  const check = ([w], at) => assert.ok(/chase/.test(at) ? w.y > 0.4 : w.y > 0.95, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
+  eachHold('castlehalberd', check);
+  minding('castlehalberd', check, 420);
+});
+
 test('a Brass Sentinel has its sword upright at its shoulder, on whatever errand its head is, and up before it for a hunter', () => {
   const check = ([w], at) => (/chase/.test(at) ? assert.ok(w.y > 0.35 && w.z > 0.4, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`) : assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}`));
   eachHold('brasssentinel', check);
@@ -296,6 +308,16 @@ test('the Lantern Maiden has her crook on its foot beside her, and never points 
   minding('lanternmaiden', ([w], at) => assert.ok(w.y > 0.7, `${at}: up ${w.y.toFixed(2)}`), 200);
 });
 
+test('Ser Aldric has the Weeping Oath on his shoulder, and up across him for a hunter; he holds it out level to his lord, and never lets the point of it hang', () => {
+  eachHold('bleedingknight', ([w], at) => assert.ok(w.y > 0.6, `${at}: up ${w.y.toFixed(2)}`));
+  minding('bleedingknight', ([w], at) => assert.ok(w.y > -0.08, `${at}: up ${w.y.toFixed(2)}`), 260);
+});
+
+test('the Stitched Larder has its cleaver on its shoulder, and up beside its head for a hunter; and never lets that hang', () => {
+  eachHold('larderthing', ([w], at) => assert.ok(w.y > 0.3, `${at}: up ${w.y.toFixed(2)}`));
+  minding('larderthing', ([w], at) => assert.ok(w.y > 0.2, `${at}: up ${w.y.toFixed(2)}`), 260);
+});
+
 test('the Star Archer has her bow standing by her, level at her side when she goes, and its upper end is never the lower', () => {
   eachHold('stararcher', ([w], at) => (/idle/.test(at) ? assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}`) : assert.ok(w.y > 0.1, `${at}: up ${w.y.toFixed(2)}`)));
   minding('stararcher', ([w], at) => assert.ok(w.y > 0.7, `${at}: up ${w.y.toFixed(2)}`), 200);
@@ -313,4 +335,13 @@ test('Vaelis Twainblade has the sun\'s sword up and the moon\'s level, whichever
 test('Oramund has the gavel over his shoulder as he stands and as he goes, upright before him for a hunter, and never lets the drum of it hang', () => {
   eachHold('weigher', ([w], at) => assert.ok(w.y > 0.5, `${at}: up ${w.y.toFixed(2)}`));
   minding('weigher', ([w], at) => assert.ok(w.y > 0.5, `${at}: up ${w.y.toFixed(2)}`), 200);
+});
+
+test('Orsolen goes with his staff as a man does with a stick, and has the jaw of the spanner up, whatever is in his head', () => {
+  eachHold('starwright', ([staff, spanner], at) => {
+    // (Left alone he has it level now and then: it is on the wheel of the staff.)
+    assert.ok(staff.y > 0.75, `${at}: the staff is up ${staff.y.toFixed(2)}`);
+    assert.ok(spanner.y > (/idle/.test(at) ? -0.12 : 0.5), `${at}: the spanner is up ${spanner.y.toFixed(2)}`);
+  });
+  minding('starwright', ([staff, spanner], at) => { assert.ok(staff.y > 0.75, `${at}: the staff is up ${staff.y.toFixed(2)}`); assert.ok(spanner.y > -0.12, `${at}: the spanner is up ${spanner.y.toFixed(2)}`); }, 200);
 });

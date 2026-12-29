@@ -24,7 +24,11 @@ const WALKERS = [
   ['giantsnowwolf', 1.4, 4.6, 0.16, ['howl', 'roar', 'circle']],
   ['gloamhound', 1.5, 5, 0.12, ['wander', 'howl', 'recover']],
   ['clockhound', 1.5, 5, 0.12, ['wander', 'recover']],
+  ['kennelhound', 1.5, 4.8, 0.14, ['wander', 'recover']],
   ['brasssentinel', 1.4, 3.4, 0.15, ['wander']],
+  ['palefootman', 1.2, 3.5, 0.15, ['wander'], null],
+  ['redhandmaid', 1.2, 3.1, 0.15, ['wander'], null],
+  ['castlehalberd', 1.2, 3, 0.15, ['wander'], null],
   ['starreader', 1.2, 3, 0.1, ['wander'], null],
   ['springwinder', 1.2, 2.9, 0.1, ['wander'], null],
   ['lanternmaiden', 1.1, 3.2, 0.14, ['wander', 'snuff', 'moths', 'lampfall', 'longwick'], null],
@@ -37,6 +41,13 @@ const WALKERS = [
   ['midnightsting', 1.2, 3, 0.65, ['wander', 'pincers', 'venomfan', 'tailsweep', 'recover'], null],
   // (Struck from a stand, with no windup, his paws are 0.24 m into the floor for a frame. How he ends is in tests/clockworklion-model.test.js: he lies with his chin up on his paws.)
   ['clockworklion', 1.6, 4, 0.26, ['wander', 'ninthroar', 'manequills', 'sunmouth', 'recover'], null],
+  ['starwright', 1.2, 3.2, 0.16, ['wander', 'gearorbit', 'loosegear', 'fallingsphere', 'sparkgap', 'unfinished'], null],
+  // (His sword goes into the floor, and is meant to: tests/bleedingknight-model.test.js.)
+  ['bleedingknight', 1.2, 3.2, 0.16, ['wander', 'redcleave', 'tilt', 'brokenoath', 'crescent'], null],
+  ['moonbound', 1.4, 4.2, 0.16, ['wander', 'rake', 'moonleap', 'howl', 'frenzy', 'brokenchain', 'recover'], null],
+  // (The cleaver goes into the floor when it chops, which is what 'windup' is, and has to be pulled out: tests/larderthing-model.test.js sees to it that nothing else does.)
+  ['larderthing', 1.1, 2.9, 0.85, ['wander', 'slabchop', 'meathook', 'retch', 'pantry', 'recover'], null],
+  ['sunwyrm', 1.3, 3.4, 0.26, ['wander', 'sunbreath', 'tailwheel', 'wingbeat', 'fallingworks', 'recover'], null],
   ['grizzly', 1.4, 4.2, 0.12, ['roar']],
   ['trex', 1.6, 5, 0.2, ['roam', 'roar']],
   ['scorpion', 1.4, 4.2, 0.1, ['wander']],

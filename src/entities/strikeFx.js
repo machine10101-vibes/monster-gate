@@ -150,7 +150,7 @@ function rigOf(m) {
 const REACH = { tiger: 0.5, timberwolf: 0.5, giantsnowwolf: 0.42, gloamhound: 0.4, stormfledgling: 0.4, bogling: 0.4, budgedragon: 0.42, lavabudgedragon: 0.36, grizzly: 0.34, trex: 0.55, raptor: 0.45, sickleraptor: 0.4, oasiscroc: 0.5, boar: 0.5, wraith: 0.6, scorpion: 0.3, tuskbeetle: 0.55, thornling: 0.4, shellscuttler: 0.3, slime: 0.9, voidslime: 0.9, sandworm: 0, grandiose: 0, volcanum: 0.34, darksycledragon: 0.42 };
 const NO_STEP = new Set(['lesserdemon']);
 /** Blows that are thrown with all the feet set. */
-const BRACED = { clockhound: 'snap' };
+const BRACED = { clockhound: 'snap', castlehalberd: 'strikeO' };
 
 /** Blows that come down on the ground, and those that are only teeth or pincers. */
 const SLAMS = /^(slam|stomp|maul|swipe3)$/;

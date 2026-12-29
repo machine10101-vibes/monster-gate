@@ -1,8 +1,7 @@
-import { kneeLift } from './limbJoints.js';
 import * as THREE from 'three';
 import { clamp } from '../engine/voxel.js';
 import { PIRATE_TIMES, CURSED_TIMES, S } from '../data/pirates.js';
-import { GUARD, HIP_Y, STAFF_PITCH } from './pirates.js';
+import { GUARD, HIP_Y } from './pirates.js';
 import { buildCursedPirate } from './cursedPirate.js';
 import { buildCorsair } from './corsair.js';
 import { buildGunner } from './gunner.js';
@@ -33,8 +32,10 @@ import { EMBER_BOLT, MAGMA } from '../data/magmaLord.js';
 import { HELL, HELL_BOLT } from '../data/pitTyrant.js';
 import { SUN, TOMB_BOLT } from '../data/greatSphinx.js';
 import { BLOOD, BLOOD_BOLT, BRASS, GRAND_MOBS, STAR_BOLT } from '../data/grandBosses.js';
-import { buildCastleHalberd, buildPaleFootman, buildRedHandmaid } from './giantModel.js';
+import { buildCastleHalberd } from './grand/mobs/halberdier.js';
 import { buildBrassSentinel } from './grand/mobs/brassSentinel.js';
+import { buildPaleFootman } from './grand/mobs/footman.js';
+import { buildRedHandmaid } from './grand/mobs/handmaid.js';
 import { buildSpringwinder } from './grand/mobs/springwinder.js';
 import { buildStarReader } from './grand/mobs/starReader.js';
 import { buildTombJackal } from './tombJackal.js';
@@ -49,9 +50,8 @@ import { buildGraveHusk } from './graveHusk.js';
 import { buildCourtThrall } from './courtThrall.js';
 import { buildHiveGuard } from './hiveGuard.js';
 import { buildMothCaller } from './mothCaller.js';
-import { monsterDice, monsterEvents } from './monsterDice.js';
+import { monsterEvents } from './monsterDice.js';
 import { blowTime, strokeOf, worldBlow } from './blow.js';
-import { castPose, swingPose } from './strokes.js';
 import { scatter, shock, spray } from './impactFx.js';
 
 /**
@@ -75,7 +75,7 @@ import { scatter, shock, spray } from './impactFx.js';
  * The dark elves of the Sunless Court fight on the same rig: the Sunless Blade as a corsair, the Shadowguard as
  * the First Mate, and the Sunless Hexer as a gunner whose shot is a bolt of shadow thrown from the left hand.
  *
- * The giants of the Titan's Fold and the cinderkin of the Emberdeep fight on it too (src/entities/giantModel.js):
+ * The giants of the Titan's Fold and the cinderkin of the Emberdeep fight as they do:
  * the One-Eyed Brute and the Cinder Thrall (a body of its own, src/entities/cinderThrall.js) as corsairs, Brakk the Herdmaster (src/entities/herdmaster.js) and Skorr the Furnace Warden as the
  * First Mate, and the One-Eyed Hurler (a body of his own, src/entities/cyclopsHurler.js), Mogra the Stone-Seer (hers, src/entities/stoneSeer.js), the Ember Caster and Ashara the Flamecaller as gunners
  * whose shot is a boulder or a bolt of fire thrown from the hand. So do the demons of Hellmaw and the dead guard of
@@ -242,9 +242,9 @@ FX.brasssentinel = { ...FX.pirate, ...STAR_FX, burst: [BRASS.brass, BRASS.brassH
 FX.starreader = { ...FX.pirate, ...STAR_FX, burst: [BRASS.night, BRASS.nightHi, BRASS.star], death: [BRASS.nightDeep, BRASS.night, BRASS.star, BRASS.starHi], plateY: 3.5 };
 FX.springwinder = { ...FX.pirate, ...STAR_FX, burst: [BRASS.brass, BRASS.steel, BRASS.gold], death: [BRASS.brassDeep, BRASS.brass, BRASS.night, BRASS.sun], plateY: 4.5, heavy: true };
 const BLOOD_FX = { spark: [BLOOD.white, BLOOD.bloodHi, 0xffffff], tele: BLOOD.blood };
-FX.palefootman = { ...FX.pirate, ...BLOOD_FX, burst: [BLOOD.wine, BLOOD.silverHi, BLOOD.blood], death: [BLOOD.wine, BLOOD.silver, BLOOD.pale, BLOOD.blood], plateY: 3 };
-FX.redhandmaid = { ...FX.pirate, ...BLOOD_FX, burst: [BLOOD.cloth, BLOOD.pale, BLOOD.blood], death: [BLOOD.black, BLOOD.pale, BLOOD.blood, BLOOD.bloodDeep], plateY: 2.9 };
-FX.castlehalberd = { ...FX.pirate, ...BLOOD_FX, burst: [BLOOD.black, BLOOD.silver, BLOOD.blood], death: [BLOOD.black, BLOOD.silverDeep, BLOOD.wine, BLOOD.blood], plateY: 4.2, heavy: true };
+FX.palefootman = { ...FX.pirate, ...BLOOD_FX, burst: [BLOOD.wine, BLOOD.silverHi, BLOOD.blood], death: [BLOOD.wine, BLOOD.silver, BLOOD.pale, BLOOD.blood], plateY: 3.7 };
+FX.redhandmaid = { ...FX.pirate, ...BLOOD_FX, burst: [BLOOD.cloth, BLOOD.pale, BLOOD.blood], death: [BLOOD.black, BLOOD.pale, BLOOD.blood, BLOOD.bloodDeep], plateY: 3.1 };
+FX.castlehalberd = { ...FX.pirate, ...BLOOD_FX, burst: [BLOOD.black, BLOOD.silver, BLOOD.blood], death: [BLOOD.black, BLOOD.silverDeep, BLOOD.wine, BLOOD.blood], plateY: 5.1, heavy: true };
 FX.drownedpirate = {
   ...FX.cursedpirate,
   spark: [0xd0f6ff, 0x6ae8ff, 0xffffff],
@@ -892,81 +892,14 @@ export const easeOut = (t) => 1 - (1 - t) * (1 - t);
 export const READY = { lean: 0.05, twist: 0, roll: 0, ...GUARD, rr: 0, lx: 0.05, lz: 0.08, le: -0.25, ll: 0, lr: 0, kl: 0, kr: 0, crouch: 0, hx: 0, hy: 0 };
 const KEYS = Object.keys(READY);
 export const K = (o) => ({ ...READY, ...o });
-/** How this body carries its weapon between blows, where it has a way of its own (`parts.guard`). */
-const standOf = (p) => (p.guard ? (p.standing ||= K(p.guard)) : READY);
 export const mixPose = (a, b, u) => {
   const out = {};
   for (const k of KEYS) out[k] = a[k] + (b[k] - a[k]) * u;
   return out;
 };
 
-const PIRATE_POSES = {
-  O0: K({ lean: -0.24, twist: -0.18, rx: -2.85, rz: 0.1, re: -0.55, rb: -2.55, lx: -0.7, lz: 0.55, le: -0.6, ll: 0.35, lr: -0.12, kl: 0.25, crouch: 0.1, hx: -0.15 }),
-  O1: K({ lean: 0.5, twist: 0.2, rx: -0.55, rz: 0.12, re: -0.2, rb: 0.6, lx: 0.5, lz: 0.5, le: -0.3, ll: 0.5, lr: -0.55, kr: 0.5, crouch: 0.22, hx: 0.2 }),
-  // Drawn back high over the right shoulder, then down across the body to the left hip.
-  S0: K({ lean: 0.02, twist: 1.05, rx: -1.55, rz: 1.0, re: -0.85, rb: -1.15, rr: -1.1, lx: -0.9, lz: 0.05, le: -0.8, ll: 0.3, lr: -0.25, kl: 0.2, crouch: 0.12 }),
-  S1: K({ lean: 0.34, twist: -1.05, rx: -0.95, rz: 0.35, re: -0.18, rb: 0.12, rr: -1.45, lx: 0.55, lz: 0.9, le: -0.2, ll: -0.3, lr: 0.35, kr: 0.3, crouch: 0.16 }),
-  L0: K({ lean: -0.08, twist: 0.45, rx: 0.25, rz: 0.04, re: -1.85, rb: 0.0, lx: -0.9, lz: 0.2, le: -0.9, ll: 0.55, lr: -0.9, kl: 0.5, kr: 1.1, crouch: 0.28, hx: -0.1 }),
-  // The pistol: the left arm straight out at the shoulder, the body turned side-on behind it; then the kick.
-  P0: K({ lean: 0.04, twist: -0.55, rx: 0.1, rz: 0.35, re: -0.9, rb: -0.6, lx: -1.5, lz: -0.5, le: -0.06, ll: 0.3, lr: -0.25, kl: 0.15, crouch: 0.06, hx: 0.05 }),
-  P1: K({ lean: -0.1, twist: -0.6, rx: 0.15, rz: 0.4, re: -0.9, rb: -0.6, lx: -1.95, lz: -0.5, le: -0.5, ll: 0.3, lr: -0.25, kl: 0.15, crouch: 0.05, hx: -0.05 }),
-  L1: K({ lean: 0.42, twist: -0.4, rx: -1.72, rz: 0.05, re: -0.06, rb: -0.36, lx: 0.55, lz: 0.9, le: -0.3, ll: 0.9, lr: -1.0, kl: 0.4, kr: 0.9, crouch: 0.22, hx: 0.05 }),
-};
-
-const CURSED_POSES = {
-  W: K({ lean: -0.2, twist: 0.7, rx: -2.7, rz: 0.4, re: -0.6, rb: -2.3, rr: 0.3, lx: -0.6, lz: 0.6, le: -0.5, ll: 0.3, lr: -0.1, crouch: 0.1, hx: -0.2 }),
-  A: K({ lean: 0.45, twist: -0.75, rx: -0.75, rz: -0.2, re: -0.3, rb: 0.5, rr: 0.1, lx: 0.5, lz: 0.5, le: -0.3, ll: 0.45, lr: -0.5, kr: 0.4, crouch: 0.22, hx: 0.15 }),
-  B: K({ lean: 0.25, twist: -0.8, rx: -1.1, rz: -0.1, re: -0.5, rb: 0.2, rr: 3.1, lx: 0.4, lz: 0.5, le: -0.4, ll: 0.3, lr: -0.4, kr: 0.3, crouch: 0.15 }),
-  C: K({ lean: 0.2, twist: 0.85, rx: -1.0, rz: 0.9, re: -0.4, rb: -0.3, rr: 3.1, lx: -0.5, lz: 0.4, le: -0.5, ll: -0.3, lr: 0.4, kl: 0.4, crouch: 0.15 }),
-  G0: K({ lean: -0.35, twist: 0, rx: -2.9, rz: 0.1, re: -0.45, rb: -2.7, lx: -2.8, lz: -0.05, le: -0.5, ll: 0.3, lr: -0.2, kl: 0.25, crouch: 0.12, hx: -0.3 }),
-  G1: K({ lean: 0.62, twist: 0.1, rx: -0.75, rz: 0.1, re: -0.2, rb: 0.65, lx: -0.9, lz: 0.2, le: -0.6, ll: 0.55, lr: -0.6, kr: 0.6, crouch: 0.28, hx: 0.25 }),
-};
-
-/** Each stroke: the top of its windup, where it ends, and how it is swung (src/entities/strokes.js). */
-const SWINGS = {
-  overhead: ['O0', 'O1', { past: 0.1, hold: 0.3 }],
-  side: ['S0', 'S1', { swing: 0.19, late: 0.08, past: 0.16, hold: 0.24 }],
-  lunge: ['L0', 'L1', { swing: 0.13, late: 0.01, past: 0.07, hold: 0.3 }],
-};
-/** A giant bends to what stands below him: his cut across comes in low, and his chop ends at the hunter's feet. */
-const LOW = { S1: K({ lean: 0.62, twist: -1.0, rx: -0.62, rz: 0.4, re: -0.15, rb: 0.42, rr: -1.45, lx: 0.5, lz: 0.9, le: -0.4, ll: 0.45, lr: -0.4, kl: 0.3, kr: 0.4, crouch: 0.32, hx: 0.25 }) };
-const STAGGER = K({ lean: -0.3, twist: -0.3, rx: -0.6, rz: 0.7, re: -0.6, rb: -0.5, lx: 0.2, lz: 1.0, le: -0.2, ll: 0.25, lr: -0.2, kl: 0.3, crouch: 0.1, hx: -0.4 });
 const IN_BLOW = new Set(['windO', 'strikeO', 'windS', 'strikeS', 'windL', 'dash', 'windP', 'strikeP', 'windC', 'strikeC1', 'windG', 'strikeG', 'recover']);
 
-/** The heavier the weapon, the further it is drawn back and the longer it takes to come round. */
-const HEAVY = new Set(['firstmate', 'shadowguard', 'slagmaster', 'cyclopsbrute', 'herdmaster', 'furnacewarden', 'hellbrute', 'chainwarden', 'springwinder', 'castlehalberd']);
-
-/** `s` seconds from the moment the blow lands, `wind` seconds of windup before it. */
-function pirateTarget(m, st, s, wind) {
-  if (st === 'stagger') return STAGGER;
-  if (!IN_BLOW.has(st)) return null;
-  const atk = m.atk || 'overhead';
-  const own = m.model.parts.poses;
-  const stand = standOf(m.model.parts);
-  if (atk === 'shot') return castPose(stand, own?.P0 || PIRATE_POSES.P0, own?.P1 || PIRATE_POSES.P1, s, wind);
-  const [from, to, how] = SWINGS[atk] || SWINGS.overhead;
-  const end = own?.[to] || ((m.baseScale || 1) > 1.5 && LOW[to]) || PIRATE_POSES[to];
-  return swingPose(stand, own?.[from] || PIRATE_POSES[from], end, s, wind, HEAVY.has(m.type) ? { ...how, swing: 0.2, past: how.past * 1.25, hold: how.hold + 0.08 } : how);
-}
-
-function cursedTarget(m, st, s, wind, u) {
-  const P = CURSED_POSES;
-  switch (st) {
-    // Solo it goes on from the first cut to a second and a third; World 1 lands one blow at a time.
-    case 'linkC1': return mixPose(P.A, P.B, ease(u));
-    case 'strikeC2': return mixPose(P.B, P.C, easeIn(clamp(u * 1.5, 0, 1)));
-    case 'linkC2': return mixPose(P.C, P.W, ease(u));
-    case 'strikeC3': return mixPose(P.W, P.A, easeIn(clamp(u * 1.5, 0, 1)));
-    case 'stagger': return K({ lean: -0.35, twist: 0.3, rx: -0.5, rz: 0.8, re: -0.6, rb: -0.5, lx: 0.3, lz: 1.0, le: -0.3, ll: 0.2, lr: -0.2, crouch: 0.08, hx: -0.5 });
-    default:
-      if (!IN_BLOW.has(st)) return null;
-      if (st === 'recover' && (m.lastStrike === 'strikeC3' || m.lastStrike === 'strikeC2')) return mixPose(P.C, READY, ease(clamp((u - 0.15) / 0.85, 0, 1)));
-      return m.atk === 'smash' ? swingPose(READY, P.G0, P.G1, s, wind, { swing: 0.2, past: 0.12, hold: 0.36 }) : swingPose(READY, P.W, P.A, s, wind, { past: 0.18, hold: 0.24 });
-  }
-}
-
-/** The blows struck with the weapon itself, as against a shot or a spell from the other hand. */
-const MELEE_STATES = new Set(['windO', 'strikeO', 'windS', 'strikeS', 'windL', 'dash']);
 const STRIKE_OF = { overhead: 'strikeO', side: 'strikeS', lunge: 'dash', shot: 'strikeP' };
 const STRIKE_STATES = new Set(['strikeO', 'strikeS', 'strikeP', 'dash', 'strikeC1', 'strikeC2', 'strikeC3', 'strikeG']);
 
@@ -1017,77 +950,6 @@ export function poseRig(m, T, dt, { hk, t, lookSm }, { undead = false, gait = 0,
 }
 
 
-/**
- * What hangs from the guards of the great halls and what turns in them, by World 1's clock (`t`) and the stride `c`:
- * a gown follows the knee that goes ahead, sleeves and strips of cloth hang down whichever way the body leans, and
- * clockwork goes a tooth at a time.
- */
-function dressed(p, sp, t, c, gait) {
-  const sway = Math.sin(t * 1.7) * 0.02;
-  if (p.gown) p.gown.rotation.set(Math.min(sp.ll, sp.lr) * 0.42 + gait * 0.07 + sway * 0.6 - sp.crouch * 0.12, 0, Math.sin(c) * 0.035 * gait);
-  if (p.tails) p.tails.forEach((g, i) => { g.rotation.x = -sp.lean * 0.9 + 0.03 + gait * 0.06 + Math.sin(t * 1.9 + i * 2) * 0.025 + Math.sin(c * 2 + i) * 0.05 * gait; });
-  if (p.sleeves) {
-    const [l, r] = [sp.lean + sp.lx + sp.le, sp.lean + sp.rx + sp.re];
-    [l, r].forEach((a, i) => { p.sleeves[i].rotation.x = clamp(-a * 0.82, -0.6, 2.1) + Math.sin(t * 2.2 + i * 1.7) * 0.03; });
-  }
-  // What is carried upright (a branched candlestick, a jug) stays upright in the hand.
-  if (p.upright) p.upright.rotation.set(-(sp.lean + sp.lx + sp.le) + sp.hy + Math.sin(c * 2) * 0.03 * gait, 0, sp.lz * 0.8 + (p.tip || 0));
-  const tick = Math.floor(t) + ease(clamp((t % 1) / 0.16, 0, 1));
-  if (p.key) p.key.rotation.z = tick * 0.42;
-  if (p.rings) {
-    p.rings[0].rotation.y = t * 0.9;
-    p.rings[1].rotation.set(0.5, t * -1.7, 0);
-  }
-}
-
-const _g = { a: new THREE.Vector3(), d: new THREE.Vector3(), v: new THREE.Vector3(), w: new THREE.Vector3(), m: new THREE.Matrix4(), q: new THREE.Quaternion(), r: new THREE.Quaternion(), z: new THREE.Vector3(0, 0, 1), one: new THREE.Quaternion() };
-/** Turns the wrist up until nothing of the weapon is in the floor. `p.reach`: [along it, out to its edge] of what goes lowest. */
-function offFloor(p, sp) {
-  const roll = Math.max(0, Math.cos(sp.rr));
-  for (let i = 0; i < 40; i++) {
-    _g.m.makeTranslation(0, p.hip.position.y, 0);
-    for (const o of [p.body, p.armR, p.elbowR, p.handR]) { o.updateMatrix(); _g.m.multiply(o.matrix); }
-    const e = _g.m.elements;
-    const along = p.sword.position.z;
-    let low = 1;
-    for (const [z, x] of p.reach) low = Math.min(low, e[13] + e[9] * (z * S + along) - Math.abs(e[5]) * x * S * roll);
-    if (low > 0.02) return;
-    p.handR.rotation.x -= 0.035;
-  }
-}
-/**
- * The left hand on the haft that the right one swings: `p.second.at` voxels along it from the right fist (below 0 toward
- * the butt), or as near to that as the arm reaches. `w` is how far it has taken hold, 0 to 1.
- */
-function grasp(p, w) {
-  const [upper, fore] = [-p.elbowL.position.y, -p.handL.position.y];
-  _g.m.identity();
-  for (const o of [p.armR, p.elbowR, p.handR]) { o.updateMatrix(); _g.m.multiply(o.matrix); }
-  _g.a.setFromMatrixPosition(_g.m).sub(p.armL.position);
-  _g.d.setFromMatrixColumn(_g.m, 2).normalize();
-  // Along the haft, the stretch of it within reach.
-  const far = (upper + fore) * 0.985;
-  const mid = -_g.a.dot(_g.d);
-  const off2 = _g.a.lengthSq() - mid * mid;
-  const half = Math.sqrt(Math.max(0, far * far - off2));
-  const at = clamp(p.second.at * S, mid - half, mid + half);
-  _g.v.copy(_g.a).addScaledVector(_g.d, at);
-  const reach = clamp(_g.v.length(), Math.abs(upper - fore) + 0.02, far);
-  const bend = -Math.acos(clamp((reach * reach - upper * upper - fore * fore) / (2 * upper * fore), -1, 1));
-  _g.v.normalize();
-  _g.w.set(0, -upper - fore * Math.cos(bend), -fore * Math.sin(bend)).normalize();
-  _g.q.setFromUnitVectors(_g.w, _g.v);
-  // The elbow stands a little out from the ribs.
-  _g.q.premultiply(_g.r.setFromAxisAngle(_g.v, p.second.out ?? 0.5));
-  p.armL.quaternion.slerp(_g.q, w);
-  p.elbowL.rotation.x += (bend - p.elbowL.rotation.x) * w;
-  // The fist turns to the haft, by the shorter way.
-  _g.q.copy(p.armL.quaternion).multiply(p.elbowL.quaternion).invert();
-  _g.d.applyQuaternion(_g.q);
-  if (_g.d.z < 0) _g.d.negate();
-  p.handL.quaternion.copy(_g.one).slerp(_g.r.setFromUnitVectors(_g.z, _g.d), w);
-}
-
 /* ------------------------------------------------------------------ */
 /* Animation                                                            */
 /* ------------------------------------------------------------------ */
@@ -1137,9 +999,8 @@ function cutOf(m, st) {
 }
 
 export function animate(m, dt, ctx) {
-  const p = m.model.parts;
   const undead = isCursed(m);
-  const { spd, t, hk, lookSm } = ctx;
+  const { t, hk, lookSm } = ctx;
   const st = m.state === 'dead' ? 'idle' : m.state;
   const rage = undead ? rageOf(m) : 1;
 
@@ -1150,139 +1011,30 @@ export function animate(m, dt, ctx) {
   }
   m._at = (m._at || 0) + dt;
   const dur = undead ? cursedDur(m, st) : pirateDur(st);
-  const recoverDur = st === 'recover' ? (undead ? (m.atk === 'smash' ? 0.9 : 0.75) / rage : m.atk === 'lunge' ? 0.75 : m.atk === 'side' ? 0.4 : 0.5) : 0;
-  const u = clamp(m._at / (st === 'recover' ? recoverDur : st === 'stagger' ? 0.4 : dur || 1), 0, 1);
-
-  const gait = Math.min(1, spd / (undead ? 2.4 : 2.7));
-  m.gaitC = (m.gaitC || 0) + dt * ((undead ? 2.4 : 3.1) + spd * (undead ? 1.5 : 1.9));
-  const c = m.gaitC;
-
   // Where the blow is: by World 1's word of it, or by this body's own state where nothing else drives it.
   const told = worldBlow(m);
   const strikeDur = undead ? cursedDur(m, m.atk === 'smash' ? 'strikeG' : 'strikeC1') : pirateDur(STRIKE_OF[m.atk] || 'strikeO');
   const windDur = told ? told.wind : dur && st.startsWith('wind') ? dur : 0.55;
   const s = told ? blowTime(m) : st.startsWith('wind') ? Math.min(-1e-4, m._at - windDur) : st === 'recover' ? strikeDur + m._at : m._at;
-  if (m.model.kind) {
-    // Those carved anew go on planted feet, by their own stances and strokes (src/entities/man.js).
-    const on = undead && !told && cutOf(m, st);
-    if (on) poseMan(m, dt, { t, hk, look: lookSm, s: on[1], wind: on[2], blow: on[0] });
-    else poseMan(m, dt, { t, hk, look: lookSm, s: IN_BLOW.has(st) ? s : null, wind: windDur, blow: m.model.kind.shots?.[strokeOf(m, m.model.kind.shots.length)] || m.atk || 'overhead' });
-    if (undead) cursedLight(m, st, t, rage);
-    else if (st.startsWith('wind') && m.flash <= 0) warmed(m, t);
-    return { rootY: 0, rootX: 0, rootZ: 0 };
-  }
-  let T = undead ? cursedTarget(m, st, s, windDur, u) : pirateTarget(m, st, s, windDur);
-  const attacking = !!T;
-  if (!T) {
-    const sa = Math.sin(c) * (undead ? 0.5 : 0.58) * gait;
-    const sb = Math.sin(c + Math.PI) * (undead ? 0.5 : 0.58) * gait;
-    T = K({
-      lean: 0.04 + gait * (undead ? 0.16 : 0.09) + Math.sin(t * 1.6) * 0.012,
-      twist: Math.sin(c) * (undead ? 0.05 : 0.09) * gait,
-      roll: Math.sin(c) * 0.035 * gait,
-      rx: READY.rx + sb * 0.2 + Math.sin(t * 1.7) * 0.012,
-      re: READY.re - Math.max(0, -sb) * 0.15,
-      rb: READY.rb + sb * 0.15,
-      lx: 0.05 - sa * 0.55 - (undead ? 0.06 : 0),
-      lz: 0.08 + gait * 0.06 + Math.sin(t * 1.3) * 0.015,
-      le: -0.25 - Math.max(0, sa) * 0.35,
-      ll: sa,
-      lr: sb,
-      kl: kneeLift(c) * (undead ? 0.5 : 0.58) * gait * 1.5,
-      kr: kneeLift(c + Math.PI) * (undead ? 0.5 : 0.58) * gait * 1.5,
-    });
-    if (undead) {
-      T.hx = 0.1 + gait * 0.12;
-      T.rz += Math.sin(t * 11) * 0.01 * (1 - gait);
-    }
-    if (st === 'chase' && spd < 0.9 && !undead) {
-      T.crouch = 0.05;
-      T.ll = 0.12;
-      T.lr = -0.12;
-      T.lean = 0.08;
-    }
-  }
-
-  if (p.guard && !attacking) {
-    const stand = standOf(p);
-    for (const k of ['rx', 'rz', 're', 'rb', 'rr', 'lx', 'lz', 'le']) T[k] += stand[k] - READY[k];
-  }
-  if (p.staff) {
-    // A staff stands upright by the middle of its shaft, and is taken by the end only to strike with it.
-    const melee = MELEE_STATES.has(st) || (st === 'recover' && m.atk !== 'shot');
-    if (!melee) T.rb = STAFF_PITCH + Math.sin(c) * 0.04 * gait;
-    p.sword.position.z += ((melee ? 0 : -p.staff * S) - p.sword.position.z) * Math.min(1, dt * 10);
-  }
-
-  if (p.hobble) for (const k of ['ll', 'lr', 'kl', 'kr']) T[k] *= p.hobble;
-
-  const sp = poseRig(m, T, dt, { hk, t, lookSm }, { undead, gait, c, idle: st === 'idle', rate: attacking ? 14 + 60 * clamp((s + windDur) / 0.12, 0, 1) : 11 });
-
-  if (p.guard) dressed(p, sp, t, c, gait);
-  if (p.reach) offFloor(p, sp);
-  if (p.second) {
-    const idle = p.second.idle ?? 1;
-    m.held2 ??= idle;
-    m.held2 += ((attacking || gait > 0.15 || st === 'chase' ? 1 : idle) - m.held2) * Math.min(1, dt * (attacking ? 20 : 9));
-    grasp(p, m.held2);
-  }
-
-  if (undead) {
-    const talk = st === 'idle' || st === 'chase' ? Math.max(0, Math.sin(t * 15)) * (Math.sin(t * 0.8) > 0.2 ? 0.14 : 0.02) : 0;
-    const open = st.startsWith('wind') ? 0.35 : STRIKE_STATES.has(st) ? 0.55 : st === 'stagger' ? 0.5 : 0.04;
-    p.jaw.rotation.x += (open + talk - p.jaw.rotation.x) * Math.min(1, dt * 18);
-    if (p.fingersL) p.fingersL.rotation.x = 0.35 + Math.sin(t * 9 + 1) * 0.22 * (0.6 + Math.sin(t * 1.3) * 0.4) + hk * 0.4;
-    const rattle = (Math.sin(t * 0.9) > 0.55 ? 1 : 0) * 0.012 + hk * 0.03;
-    p.body.rotation.z += Math.sin(t * 46) * rattle;
-    p.head.rotation.z = Math.sin(t * 52) * rattle * 2.2;
-    p.hip.position.x = Math.sin(t * 61) * rattle * 0.3;
-    cursedLight(m, st, t, rage);
-  } else if (st.startsWith('wind') && m.flash <= 0) warmed(m, t);
-
-  const bob = Math.abs(Math.sin(c)) * (undead ? 0.03 : 0.04) * gait;
-  const dash = st === 'dash' ? 0.12 : 0;
-  return { rootY: bob, rootX: dash + (undead ? 0 : 0) };
+  // They go on planted feet, by their own stances and strokes (src/entities/man.js).
+  const { shots } = m.model.kind;
+  const on = undead && !told && cutOf(m, st);
+  if (on) poseMan(m, dt, { t, hk, look: lookSm, s: on[1], wind: on[2], blow: on[0] });
+  else poseMan(m, dt, { t, hk, look: lookSm, s: IN_BLOW.has(st) ? s : null, wind: windDur, blow: shots?.[strokeOf(m, shots.length)] || m.atk || 'overhead' });
+  if (undead) cursedLight(m, st, t, rage);
+  else if (st.startsWith('wind') && m.flash <= 0) warmed(m, t);
+  return { rootY: 0, rootX: 0, rootZ: 0 };
 }
 
 /* ------------------------------------------------------------------ */
 /* Death                                                                */
 /* ------------------------------------------------------------------ */
-const PIECES = [
-  ['head', null], ['hat', null], ['jaw', null], ['knot', null],
-  ['armL', null], ['elbowL', null], ['armR', null], ['elbowR', null],
-  ['legL', null], ['kneeL', null], ['legR', null], ['kneeR', null],
-  ['clothL', null], ['clothR', null], ['body', null],
-];
-const REST_H = { head: 0.14, hat: 0.06, jaw: 0.04, knot: 0.03, armL: 0.07, elbowL: 0.07, armR: 0.07, elbowR: 0.07, legL: 0.09, kneeL: 0.09, legR: 0.09, kneeR: 0.09, clothL: 0.05, clothR: 0.05, body: 0.14 };
-
-function shatter(m, c) {
-  const R = monsterDice(m, 'shatter');
-  const o = m.obj;
-  const p = m.model.parts;
-  const bone = [];
-  o.updateMatrixWorld(true);
-  for (const [name] of PIECES) {
-    const g = p[name];
-    if (!g) continue;
-    o.attach(g);
-    const v = new THREE.Vector3(Math.sin(m.yaw) * -1 + (R() - 0.5) * 2.2, 2.2 + R() * 2.6, Math.cos(m.yaw) * -1 + (R() - 0.5) * 2.2);
-    if (name === 'head') v.y += 1.2;
-    bone.push({ g, v, w: new THREE.Vector3((R() - 0.5) * 10, (R() - 0.5) * 6, (R() - 0.5) * 10), rest: REST_H[name], grounded: false, tgt: new THREE.Euler((R() < 0.5 ? 1 : -1) * Math.PI * 0.5, R() * TAU, (R() - 0.5) * 0.6) });
-  }
-  m.deadFlags.bone = bone;
-  const g = m.game;
-  scatter(g, m.x, m.y + 1.0, m.z, BONES, 24, 4.4, 0.12, 0.9, 8, 3);
-  spray(g, m.x, m.y + 0.3, m.z, 0x3aff7a, 22, 4.4, 0.12, 0.6);
-  g.shake(0.3);
-}
-
 export function dead(m, dt, c) {
   const o = m.obj;
   const fl = c.fl;
   const g = m.game;
-  const p = m.model.parts;
 
-  if (m.model.kind?.apart) {
+  if (m.model.kind.apart) {
     // Dead already: the curse lets go of him, and his bones fall where they will. (One that was never bones says itself what comes out of it, and when.)
     const { souls = ghostOf(m), glow = glowOf(m), bits = BONES, dust = 0xd9cfb4, falls = [0.12, 0.6, 0.8], gone = 1.9 } = m.model.kind;
     m.lasts = gone + 0.65;
@@ -1304,105 +1056,17 @@ export function dead(m, dt, c) {
     for (const { R } of monsterEvents(m, 'rise', 22, k2 > 0.2 && k2 < 1)) g.fx.emit(m.x + (R() - 0.5) * 1.6, m.y + 0.3, m.z + (R() - 0.5) * 1.6, 0, 2.2 + R() * 2, 0, souls[(R() * 3) | 0], 0.14, 1.0, -0.8);
     return;
   }
-  if (m.model.kind) {
-    const { down = 0.78, gone = 1.35 } = m.model.kind.fall || {};
-    m.lasts = gone + 0.6;
-    fallMan(m, dt, c.u, m.deadSide || 1);
-    o.position.set(m.x, m.y, m.z);
-    o.rotation.set(0, m.yaw, 0);
-    if (!fl.land && c.u > down) {
-      fl.land = true;
-      shock(g, m.x, m.y, m.z, 0xd9c9a0, 1.6);
-      if (!isCursed(m)) scatter(g, m.x, m.y + 0.5, m.z, [0xd4b050, 0xffd23f, 0xffffff], 10, 3.2, 0.1, 0.8, 8, 2.5);
-      g.shake(0.2);
-    }
-    const k2 = c.dissolve(gone, 0.6, FX[m.type].death, 3);
-    o.scale.setScalar(c.bs * (1 - k2 * k2));
-    return;
-  }
-  if (!isCursed(m)) {
-    const k = c.ease(clamp(c.u / 0.7, 0, 1));
-    const step = clamp(c.u / 0.25, 0, 1);
-    o.position.set(m.x, m.y, m.z);
-    o.rotation.set(0, m.yaw, 0);
-    m.model.root.rotation.x = -1.5 * k * k;
-    m.model.root.position.y = 0.1 * k;
-    p.body.rotation.set(-0.3 * step, 0, 0);
-    p.head.rotation.x = -0.5 * step + 0.4 * k;
-    p.armR.rotation.set(-2.4 * (1 - k) - 0.2 * k, 0, 0.8 + k * 0.5);
-    p.armL.rotation.set(-1.8 * (1 - k), 0, -(0.9 + k * 0.6));
-    p.elbowR.rotation.x = -0.6;
-    p.elbowL.rotation.x = -0.5;
-    p.legL.rotation.x = 0.4 * step - 0.3 * k;
-    p.legR.rotation.x = -0.5 * step + 0.2 * k;
-    p.kneeL.rotation.x = 0.6 * k;
-    p.kneeR.rotation.x = 0.3 * k;
-    p.hat.rotation.x = -0.4 * k;
-    if (!fl.land && c.u > 0.62) {
-      fl.land = true;
-      shock(g, m.x, m.y, m.z, 0xd9c9a0, 1.6);
-      scatter(g, m.x, m.y + 0.5, m.z, [0xd4b050, 0xffd23f, 0xffffff], 10, 3.2, 0.1, 0.8, 8, 2.5);
-      g.shake(0.2);
-    }
-    const k2 = c.dissolve(1.0, 0.65, FX[m.type].death, 3);
-    o.scale.setScalar(c.bs * (1 - k2 * k2));
-    return;
-  }
-
+  const { down = 0.78, gone = 1.35 } = m.model.kind.fall || {};
+  m.lasts = gone + 0.6;
+  fallMan(m, dt, c.u, m.deadSide || 1);
   o.position.set(m.x, m.y, m.z);
   o.rotation.set(0, m.yaw, 0);
-  o.scale.setScalar(c.bs);
-  if (!fl.bone) {
-    if (c.u < 0.16) {
-      const s = c.u / 0.16;
-      m.model.root.rotation.x = -0.25 * s;
-      p.head.rotation.x = -0.6 * s;
-      p.jaw.rotation.x = 0.7 * s;
-      p.armR.rotation.x = -1.0 * s;
-      p.armL.rotation.z = -0.9 * s;
-      for (const { R } of monsterEvents(m, 'souls', 40)) g.fx.emit(m.x + (R() - 0.5) * 0.5, m.y + 0.5 + R() * 1.4, m.z + (R() - 0.5) * 0.5, 0, 1.4, 0, ghostOf(m)[(R() * 3) | 0], 0.09, 0.6, -0.4);
-    } else {
-      m.model.root.rotation.x = 0;
-      shatter(m, c);
-    }
-    return;
+  if (!fl.land && c.u > down) {
+    fl.land = true;
+    shock(g, m.x, m.y, m.z, 0xd9c9a0, 1.6);
+    if (!isCursed(m)) scatter(g, m.x, m.y + 0.5, m.z, [0xd4b050, 0xffd23f, 0xffffff], 10, 3.2, 0.1, 0.8, 8, 2.5);
+    g.shake(0.2);
   }
-  const floor = m.y;
-  const k2 = c.dissolve(1.7, 0.85, FX[m.type].death, 5);
-  for (const b of fl.bone) {
-    const gr = b.g;
-    b.v.y -= 15 * dt;
-    gr.position.x += b.v.x * dt;
-    gr.position.y += b.v.y * dt;
-    gr.position.z += b.v.z * dt;
-    const ground = b.rest + (floor - m.y);
-    if (gr.position.y < ground) {
-      gr.position.y = ground;
-      if (b.v.y < -1.2) {
-        b.v.y *= -0.32;
-        b.v.x *= 0.6;
-        b.v.z *= 0.6;
-        b.w.multiplyScalar(0.55);
-        if (monsterDice(m, `bone${fl.bone.indexOf(b)}`, (b.hops = (b.hops || 0) + 1))() < 0.5) g.fx.dust(m.x + gr.position.x, m.y, m.z + gr.position.z, 1, 0.5, 0xd9cfb4);
-      } else {
-        b.v.set(0, 0, 0);
-        b.grounded = true;
-      }
-    }
-    if (b.grounded) {
-      gr.rotation.x += (b.tgt.x - gr.rotation.x) * Math.min(1, dt * 7);
-      gr.rotation.y += (b.tgt.y - gr.rotation.y) * Math.min(1, dt * 7);
-      gr.rotation.z += (b.tgt.z - gr.rotation.z) * Math.min(1, dt * 7);
-    } else {
-      gr.rotation.x += b.w.x * dt;
-      gr.rotation.y += b.w.y * dt;
-      gr.rotation.z += b.w.z * dt;
-    }
-    gr.scale.setScalar(1 - k2 * k2);
-  }
-  if (k2 > 0 && !fl.wisp) {
-    fl.wisp = true;
-    g.vfx.glow?.(m.x, m.y + 0.5, m.z, glowOf(m), 3.2, 0.7, { grow: 0.6 });
-  }
-  for (const { R } of monsterEvents(m, 'rise', 22, k2 > 0.2 && k2 < 1)) g.fx.emit(m.x + (R() - 0.5) * 1.6, m.y + 0.3, m.z + (R() - 0.5) * 1.6, 0, 2.2 + R() * 2, 0, ghostOf(m)[(R() * 3) | 0], 0.14, 1.0, -0.8);
+  const k2 = c.dissolve(gone, 0.6, FX[m.type].death, 3);
+  o.scale.setScalar(c.bs * (1 - k2 * k2));
 }
