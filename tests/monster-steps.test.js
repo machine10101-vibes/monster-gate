@@ -25,6 +25,18 @@ const WALKERS = [
   ['gloamhound', 1.5, 5, 0.12, ['wander', 'howl', 'recover']],
   ['clockhound', 1.5, 5, 0.12, ['wander', 'recover']],
   ['brasssentinel', 1.4, 3.4, 0.15, ['wander']],
+  ['starreader', 1.2, 3, 0.1, ['wander'], null],
+  ['springwinder', 1.2, 2.9, 0.1, ['wander'], null],
+  ['lanternmaiden', 1.1, 3.2, 0.14, ['wander', 'snuff', 'moths', 'lampfall', 'longwick'], null],
+  ['brassbull', 1.4, 3.5, 0.14, ['wander', 'gore', 'stamp', 'boiler', 'recover'], null],
+  ['stararcher', 1.3, 3.6, 0.14, ['wander', 'threestars', 'farshot', 'starfall', 'pinning'], null],
+  ['twainblade', 1.3, 3.6, 0.14, ['wander', 'crosscut', 'passing', 'twinwheel', 'bothhalves', 'bladetoss'], null],
+  ['tidecrab', 1.2, 3, 0.18, ['wander', 'clamp', 'blowhole', 'bilgejet', 'recover'], null],
+  ['weigher', 1.2, 3, 0.16, ['wander', 'verdict', 'scalestip', 'measure', 'balance', 'sentence'], null],
+  // (Its sting goes into the floor, and it goes under it itself: tests/midnightsting-model.test.js sees to it that nothing else does.)
+  ['midnightsting', 1.2, 3, 0.65, ['wander', 'pincers', 'venomfan', 'tailsweep', 'recover'], null],
+  // (Struck from a stand, with no windup, his paws are 0.24 m into the floor for a frame. How he ends is in tests/clockworklion-model.test.js: he lies with his chin up on his paws.)
+  ['clockworklion', 1.6, 4, 0.26, ['wander', 'ninthroar', 'manequills', 'sunmouth', 'recover'], null],
   ['grizzly', 1.4, 4.2, 0.12, ['roar']],
   ['trex', 1.6, 5, 0.2, ['roam', 'roar']],
   ['scorpion', 1.4, 4.2, 0.1, ['wander']],

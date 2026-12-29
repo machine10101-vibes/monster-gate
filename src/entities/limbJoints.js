@@ -205,10 +205,10 @@ export function cutLimb(group, y, stops, carry = []) {
 
 /* ------------------------------- the rigs ------------------------------- */
 /** Those of the two great instances whose wrists and ankles are their own. */
-const JOINTED = new Set(['courtthrall', 'bloodacolyte', 'gravehusk', 'gravewright', 'grimmaul', 'hask', 'sercorvin', 'countess', 'vorgrath', 'doctorthorne', 'patchwork', 'evaine', 'sunlessduke', 'hiveguard', 'mothcaller', 'brannoch', 'quillmarrow', 'vesskir', 'lumivane', 'omm', 'skolath', 'oletha', 'brasssentinel']);
-const PIRATE_RIG = ['starreader', 'palefootman', 'redhandmaid', ...GREAT_TYPES.filter((t) => GREAT_BOSSES[t].form === 'man' && !JOINTED.has(t)), ...Object.keys(GREAT_MOBS).filter((t) => GREAT_MOBS[t].kind !== 'crawler' && !JOINTED.has(t))];
+const JOINTED = new Set(['courtthrall', 'bloodacolyte', 'gravehusk', 'gravewright', 'grimmaul', 'hask', 'sercorvin', 'countess', 'vorgrath', 'doctorthorne', 'patchwork', 'evaine', 'sunlessduke', 'hiveguard', 'mothcaller', 'brannoch', 'quillmarrow', 'vesskir', 'lumivane', 'omm', 'skolath', 'oletha', 'brasssentinel', 'starreader', 'springwinder']);
+const PIRATE_RIG = ['palefootman', 'redhandmaid', ...GREAT_TYPES.filter((t) => GREAT_BOSSES[t].form === 'man' && !JOINTED.has(t)), ...Object.keys(GREAT_MOBS).filter((t) => GREAT_MOBS[t].kind !== 'crawler' && !JOINTED.has(t))];
 /** Two hands on one haft: the fists hang on the hands themselves and turn with it, so no wrist is cut. */
-const HAFTED = ['springwinder', 'castlehalberd'];
+const HAFTED = ['castlehalberd'];
 const ORC_RIG = ['orcscout', 'orcwarrior', 'orcwarlock'];
 
 /**

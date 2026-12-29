@@ -54,21 +54,6 @@ export const rivet = (f, x, y, z, r = 1.1, hi = O.brassHi, lo = O.brassMid) => f
 
 /* ------------------------------ enamel, cloth and hide ------------------------------ */
 
-/**
- * Midnight enamel over (u, v), units along a surface: deep blue in broad cells, with stars pricked through it, one here
- * and there bright enough to cast light. `many` how thick they lie (0 to 1).
- */
-export const enamel = (u, v, seed = 0, many = 0.5, k = 1) => {
-  const cu = Math.floor(u / 3.2), cv = Math.floor(v / 3.2);
-  const h = hash3(cu, cv, seed, 25);
-  if (h < many * 0.34) {
-    const x = (cu + 0.2 + hash3(cu, cv, seed, 26) * 0.6) * 3.2, y = (cv + 0.2 + hash3(cu, cv, seed, 27) * 0.6) * 3.2;
-    const r = h < many * 0.07 ? 0.85 : 0.5;
-    if (Math.abs(u - x) < r && Math.abs(v - y) < r) return h < many * 0.12 ? starlight(0.8) : O.silverHi;
-  }
-  const n = noise(u, v, seed, 6.4, 28);
-  return tone(n > 0.7 ? O.nightMid : n < 0.18 ? O.nightLo : O.night, step(k));
-};
 /** Cloth the blue of an hour after sunset, in folds: `u` across it, `t` 0 at the top to 1 at the hem. */
 export const dusk = (u, t = 0.4, k = 1, folds = 0.95) => {
   const f = Math.sin(u * folds + Math.sin(t * 5) * 0.8);
@@ -142,19 +127,6 @@ export function dial(f, x, y, z, r, { to = [0, -1, 0], thick = 1, h = 0.83, m = 
 /** A pressure gauge: a cream dial with its needle well over. */
 export const gauge = (f, x, y, z, r, o = {}) => dial(f, x, y, z, r, { dark: false, glow: false, h: 0.36, m: 0.36, marks: 9, ...o });
 
-/** A pipe along points, with a collar at each end and every so often between. */
-export function pipe(f, pts, r, { every = 9, col = [O.brassLo, O.brass, O.brassHi], collars = true } = {}) {
-  f.tube(pts, r, (t, q, x, y, z, side) => met(tone(side > 0 ? col[2] : col[1], q > 0.9 ? 1 : 0.94)));
-  if (!collars) return;
-  const P = smooth(pts, 10);
-  let acc = every;
-  for (let i = 0; i < P.length; i++) {
-    if (i) acc += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1], P[i][2] - P[i - 1][2]);
-    if (acc < every && i < P.length - 1) continue;
-    acc = 0;
-    f.orb(...P[i], r * 1.42, r * 1.42, r * 1.42, (dx, dy, dz) => met(dz > 0.25 ? col[2] : dz < -0.45 ? col[0] : col[1]), 3);
-  }
-}
 /** A spring wound round a line of points: `r` across, `turns` in all, of wire `w` thick. */
 export function coil(f, pts, r, turns, w = 0.7, paint = (t, q, side) => heated(0.4 + 0.5 * Math.abs(wrapT(t * 3, 1) - 0.5) * 2, side > 0 ? 1.15 : 0.95)) {
   const P = smooth(pts, 10);

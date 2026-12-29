@@ -350,7 +350,7 @@ const STYLES = {
   sunlance: { core: 0xffffff, c1: 0xffd25a, size: 2.7, trail: [0xffc84a, 0.6, 0.34], sparks: [0xfffae0, 0xffc84a, 0x3664cc], rate: 66, light: 0xffd25a, coreSize: 0.38 },
   // The Starfall Orrery: the Star-Reader's falling star, then what hunters throw from its staves: a lit moth, a spark off
   // the Wright's coil, a jet of the brass sea, a drop of midnight, and a piece of the sun.
-  starbolt: { core: 0xffffff, c1: 0x8fc0ff, size: 2.4, trail: [0x4a86e8, 0.52, 0.36], sparks: [0xf2faff, 0x8fc0ff, 0xf0cc7a], rate: 60, light: 0x8fc0ff, coreSize: 0.32, shard: true },
+  starbolt: { core: 0xffffff, c1: 0x8fc0ff, size: 2.4, trail: [0x4a86e8, 0.52, 0.36], sparks: [0xf2faff, 0x8fc0ff, 0xf0cc7a], rate: 60, light: 0x8fc0ff, coreSize: 0.32, boulder: 'star' },
   mothlight: { core: 0xffffff, c1: 0xffd98a, size: 2.3, trail: [0x8fc0ff, 0.48, 0.42], sparks: [0xfff2c8, 0xffd98a, 0x8fc0ff], rate: 62, light: 0xffd98a, coreSize: 0.3 },
   starspark: { core: 0xffffff, c1: 0xa8ccff, size: 2.4, trail: [0xf0cc7a, 0.42, 0.26], sparks: [0xffffff, 0xa8ccff, 0xf0cc7a], rate: 74, light: 0xa8ccff, coreSize: 0.3, zap: true },
   tidejet: { core: 0xe8fff8, c1: 0x34b49a, size: 2.6, trail: [0x5ad0b4, 0.62, 0.34], sparks: [0xe8fff8, 0x5ad0b4, 0x1c6a5c], rate: 70, light: 0x4ac8ac, coreSize: 0.38 },
@@ -644,8 +644,9 @@ export function endProjectile(game, p, ground) {
       if (ground) vfx.scorch(x, z, 0.8, 0x14060a, 0.4, 3);
       break;
     case 'bloodbolt':
-    case 'mothbolt': {
-      const [hi, mid, low] = key === 'bloodbolt' ? [0xff6a72, 0xd8142e, 0x6a0616] : [0xf0f8ff, 0xb0d0ff, 0xa45aff];
+    case 'mothbolt':
+    case 'starbolt': {
+      const [hi, mid, low] = key === 'bloodbolt' ? [0xff6a72, 0xd8142e, 0x6a0616] : key === 'starbolt' ? [0xf2faff, 0x8fc0ff, 0xffe2a8] : [0xf0f8ff, 0xb0d0ff, 0xa45aff];
       vfx.glow(x, y, z, 0xffffff, 1.2, 0.14, { grow: 0.5 });
       vfx.glow(x, y, z, mid, 2.2, 0.32, { grow: 0.45, gain: 0.65 });
       vfx.sparks(x, y, z, [hi, mid, low], 15, 5, 0.09, 0.55, key === 'bloodbolt' ? 9 : 2);

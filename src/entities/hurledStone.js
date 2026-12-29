@@ -4,12 +4,14 @@ import { GREAT_MOBS } from '../data/greatMobs.js';
 import { EMBER_CASTER_SCALE, FLAMECALLER_SCALE } from '../data/magmaLord.js';
 import { HELL_CALLER_SCALE } from '../data/pitTyrant.js';
 import { EMBALMER_SCALE, SUN_VIZIER_SCALE } from '../data/greatSphinx.js';
+import { GRAND_MOBS } from '../data/grandBosses.js';
 import { CYC_U } from './cyclopsForm.js';
 import { cyclopsHurlerForm } from './cyclopsHurlerForm.js';
 import { embalmerForm } from './embalmerForm.js';
 import { emberCasterForm } from './emberCasterForm.js';
 import { flamecallerForm } from './flamecallerForm.js';
 import { hangForm } from './formRig.js';
+import { READER_U, starReaderForm } from './grand/starReaderForm.js';
 import { CALLER_AT, CHAIN, CROWN, PIT_U, hellcallerForm } from './hellcallerForm.js';
 import { MOTH_U, mothCallerForm } from './mothCallerForm.js';
 import { SEER_AT, stoneSeerForm } from './stoneSeerForm.js';
@@ -127,7 +129,23 @@ const STONES = {
     rigs.noon.joint(ring, [0, 0, 0], 'halo');
     return null;
   },
+  // From a Lost Star-Reader: the one it had read, and three small ones that would not be left, going round behind it (`turnBolt`).
+  star(g, { vx = 0, vy = 0, vz = 1 }) {
+    if (!rigs.star) rigs.star = hangForm(starReaderForm(), 1, undefined, new MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+    const all = new Group();
+    g.add(all);
+    all.scale.setScalar(GRAND_MOBS.starreader.scale);
+    all.rotation.set(-Math.atan2(vy, Math.hypot(vx, vz)), Math.atan2(vx, vz), 0, 'YXZ');
+    const ring = new Group();
+    ring.name = 'roll';
+    all.add(ring);
+    rigs.star.joint(ring, [0, 0, 0], 'pole').scale.setScalar(1.35);
+    for (const [a, r, z, size] of AFTER) rigs.star.joint(ring, [Math.sin(a) * r * READER_U, Math.cos(a) * r * READER_U, z * READER_U], 'mote').scale.setScalar(size);
+    return null;
+  },
 };
+/** Each of those: how far round, how far out, how far ahead, and how big. */
+const AFTER = [[0.4, 2.2, -4, 1], [2.6, 2.6, -6.4, 0.8], [4.6, 2, -9, 0.62]];
 /** Each of them: how far out, how far round, how far ahead, and how big. */
 const SWARM = [[0, 0, 4.4, 0.74], [3, 0.4, 1.6, 0.6], [3.4, 2.5, 0.6, 0.66], [3.1, 4.5, 2.2, 0.56], [4, 1.4, -3, 0.6], [3.6, 3.5, -4, 0.52], [3.8, 5.6, -3.4, 0.6]];
 const FLOCK = [[1, 0, 9, 0.9], [4, 0.6, 5, 0.75], [4.6, 2.7, 3, 0.8], [4.2, 4.7, 4, 0.7], [5.4, 1.5, -2, 0.75], [5, 3.7, -3.4, 0.65], [5.6, 5.7, -2.6, 0.75], [3.4, 2.1, -8, 0.6], [3.8, 5, -9.4, 0.65]];
