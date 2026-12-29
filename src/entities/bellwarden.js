@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { toonMaterial } from '../engine/materials.js';
 import { BELL, BELLWARDEN_RAGE, BELLWARDEN_SKILLS } from '../data/bellwarden.js';
 import { WARDEN, leant, wardenForm } from './bellwardenForm.js';
-import { crabLegs, ends, fold, plant, stoodAt } from './crabLegs.js';
+import { crabLegs, ends, fold, holdUp, plant, stoodAt } from './crabLegs.js';
 import { hangForm } from './formRig.js';
 import { giveFeet } from './footfall.js';
 import { blowTime, worldBlow } from './blow.js';
@@ -27,7 +27,7 @@ const U = 0.05;
 /** How much bigger than its model it is drawn. */
 export const BELLWARDEN_SCALE = 1.8;
 const S = WARDEN;
-const { sin, cos, max, min, PI, atan2, abs, exp, round, sign } = Math;
+const { sin, cos, max, PI, atan2, abs, exp, round, sign } = Math;
 const TAU = PI * 2;
 const NEVER = { test: () => false };
 const AT_IT = /wind|attack|crush|sweep|toll|surge|spray|recover|brinegeysers/;
@@ -109,15 +109,6 @@ export function buildBellwarden() {
 const DRAWN = [[0.42, 0.86, 1.34], [-2.02, 2.86, 0.4]];
 /** Those it lies on, dead: out before it at the door, all together. */
 const UNDER = [[-0.62, -0.5, -0.36], [-1.4, 1.7, 0.7]];
-
-/** Raises a limb from its own root until none of `balls` on it, `far` metres out, is under the floor. */
-function holdUp(root, limb, balls, floor, far) {
-  for (let i = 0; i < 3; i++) {
-    const d = under(root, balls, floor);
-    if (d < 0.002) return;
-    limb.rotateX(-min(0.5, d / far));
-  }
-}
 
 /** Water jumps from under a nail as it comes down. */
 function tread(m, L, W) {

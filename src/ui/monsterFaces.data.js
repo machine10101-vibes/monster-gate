@@ -107,7 +107,7 @@ export const FACES = {
   "sunvizier": "19dbfb7a",
   "sunwyrm": "eef6d6e7",
   "thornling": "9e258635",
-  "tidecrab": "c412c11f",
+  "tidecrab": "a7f94088",
   "tombjackal": "8811502f",
   "tuskbeetle": "e4e4ead6",
   "twainblade": "dffb407c",

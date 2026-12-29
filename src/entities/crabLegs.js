@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { poseFoot } from './footfall.js';
-import { lerp } from './beastMoves.js';
+import { lerp, under } from './beastMoves.js';
 
 /**
  * The legs of a crab, six of them on the points of their nails: a hip that turns to face the foot, a leg that bends in the one
  * plane beyond it, and a nail that stands upright whatever the leg over it does. For the Shellscuttler and for Bellwarden, and for the Thornling, which is no crab.
  */
-const { sin, cos, atan2, sqrt } = Math;
+const { sin, cos, atan2, min, sqrt } = Math;
 const _v = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -69,6 +69,15 @@ export function fold(model, i, k, outs, [thigh, shin, nail]) {
   r(L.hip, thigh);
   r(L.knee, shin);
   r(L.foot, nail);
+}
+
+/** Raises a limb from its own root until none of `balls` on it, `far` metres out, is under the floor. */
+export function holdUp(root, limb, balls, floor, far) {
+  for (let i = 0; i < 3; i++) {
+    const d = under(root, balls, floor);
+    if (d < 0.002) return;
+    limb.rotateX(-min(0.5, d / far));
+  }
 }
 
 /** The furthest points of a piece, looked at from all round, in metres of the joint it hangs from: what it can lie on.

@@ -31,6 +31,7 @@ const WALKERS = [
   ['brassbull', 1.4, 3.5, 0.14, ['wander', 'gore', 'stamp', 'boiler', 'recover'], null],
   ['stararcher', 1.3, 3.6, 0.14, ['wander', 'threestars', 'farshot', 'starfall', 'pinning'], null],
   ['twainblade', 1.3, 3.6, 0.14, ['wander', 'crosscut', 'passing', 'twinwheel', 'bothhalves', 'bladetoss'], null],
+  ['tidecrab', 1.2, 3, 0.18, ['wander', 'clamp', 'blowhole', 'bilgejet', 'recover'], null],
   ['grizzly', 1.4, 4.2, 0.12, ['roar']],
   ['trex', 1.6, 5, 0.2, ['roam', 'roar']],
   ['scorpion', 1.4, 4.2, 0.1, ['wander']],
