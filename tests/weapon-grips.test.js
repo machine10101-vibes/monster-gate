@@ -295,3 +295,8 @@ test('the Lantern Maiden has her crook on its foot beside her, and never points 
   eachHold('lanternmaiden', ([w], at) => assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}`));
   minding('lanternmaiden', ([w], at) => assert.ok(w.y > 0.7, `${at}: up ${w.y.toFixed(2)}`), 200);
 });
+
+test('the Star Archer has her bow standing by her, level at her side when she goes, and its upper end is never the lower', () => {
+  eachHold('stararcher', ([w], at) => (/idle/.test(at) ? assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}`) : assert.ok(w.y > 0.1, `${at}: up ${w.y.toFixed(2)}`)));
+  minding('stararcher', ([w], at) => assert.ok(w.y > 0.7, `${at}: up ${w.y.toFixed(2)}`), 200);
+});
