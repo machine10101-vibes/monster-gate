@@ -75,11 +75,17 @@ const TAILS = ['tail', 'tail2', 'tail3', 'tail4', 'tail5'];
 const LEVEL = { cos: 1, sin: 0 };
 /** Where a rein is buckled on, in horse space (x is the left one). */
 export const BIT = HEAD.from([7.4, -6.5, 53.5]);
+/** ... and where it breathes out. */
+export const NOSE = HEAD.from([0, 0, 58]);
 
 /** The joints, parent first; the saddle and the medallions' drums are part of the body's. A joint with no piece of its own only carries others. */
 export const SPEC = [
   { id: 'body', parent: null, pivot: [0, 118, -8] },
   { id: 'croup', parent: 'body', pivot: GIVE },
+  // The loose cloth of a warhorse, hung under the plates over the quarters and under the breastplate.
+  { id: 'capeL', parent: 'croup', pivot: [22, 108, -56] },
+  { id: 'capeR', parent: 'croup', pivot: [-22, 108, -56] },
+  { id: 'bib', parent: 'body', pivot: [0, 97, 46] },
   { id: 'neck', parent: 'body', pivot: [0, 136, 50] },
   { id: 'mane', parent: 'neck', pivot: [0, 136, 50] },
   { id: 'head', parent: 'neck', pivot: [0, 180, 99] },
@@ -289,22 +295,25 @@ function finishes(look) {
 
 /**
  * One plate of armour at a point: `e` is how far inside its edge that is and `run` how far along the edge (null leaves
- * out the rivets). Plates that lap are `deep` from lip to lip, and `lap` is how far above its lower lip the point is.
+ * out the rivets). Plates that lap are `deep` from lip to lip, `lap` is how far above its lower lip the point is, and each
+ * stands out from under the one above it. `flute` 0..1 is where the point is between one groove hammered into it and the next.
  * Returns its colour, or 0 outside the plate.
  */
-function plateAt(F, q, up, th, e, run, tone = 0, lap = null, deep = 9) {
+function plateAt(F, q, up, th, e, run, { tone = 0, lap = null, deep = 9, flute = null } = {}) {
   const { T } = F;
   const [x, y, z] = [q.gx ?? q.x, q.gy ?? q.y, q.gz ?? q.z];
-  const t = lap == null ? th : th + 0.9 * (1 - lap / deep);
+  const down = lap == null ? 0 : lap / deep;
+  const t = (lap == null ? th : th + 1.3 * (1 - down)) - (flute != null && flute < 0.2 && e > 2.4 ? 0.9 : 0);
   if (e <= 0 || q.d > t - (e < 0.7 ? 0.8 : 0)) return 0;
   const proud = q.d > t - 1.15;
   if (e < 2.1) return F.trim(x, y, z, proud && e > 0.7);
-  if (lap != null) {
-    if (lap < 1.5) return F.trim(x, y, z, false);
-    if (deep - lap < 1) return T.steelDeep;
-  }
-  if (run != null && e > 2.9 && e < 4.3 && frac(run / 5.2) < 0.24) return T.brassHi;
-  return F.steel(x, y, z, 0.42 + up * 0.36 + tone - (lap == null ? 0 : (lap / deep) * 0.16) - (e < 2.9 ? 0.2 : 0));
+  if (e < 3.1) return T.steelDeep;
+  if (run != null && e > 4 && e < 5.4 && frac(run / 7.6) < 0.17) return T.brassHi;
+  // The lip catches the light; under it the next plate is in its shadow.
+  if (lap != null && lap < 1.1) return F.steel(x, y, z, 0.8 + up * 0.2);
+  if (lap != null && deep - lap < 1.6) return T.steelDeep;
+  const ridge = flute == null ? 0 : flute < 0.2 ? -0.26 : (flute - 0.6) * 0.34;
+  return F.steel(x, y, z, 0.42 + up * 0.36 + tone + ridge - down * 0.2);
 }
 
 /* ------------------------------------------------------------ trunk ------------------------------------------------------------ */
@@ -327,20 +336,20 @@ function bardingAt(F, q, up) {
   const { x, y, z, d } = q;
   const a = Math.abs(x);
   const pe = inPeytral(x, y, z);
-  if (pe > 0 && d < 3.8) {
-    // A ridged plate at the centre, and lames that sweep up over each shoulder.
+  if (pe > 0 && d < 4.2) {
+    // A keeled plate at the centre, and lames that sweep up over each shoulder, grooved from the breast outward.
     if (a < 11.5) {
-      if (a < 1 && pe > 2.1) return d < 3.4 ? F.steel(x, y, z, 0.95) : 0;
-      return plateAt(F, q, up, 2.7, Math.min(pe, y > 121 ? 9 : 12.3 - a), y + a, 0.12 - a * 0.012);
+      if (a < 1 && pe > 2.1) return d < 3.8 ? F.steel(x, y, z, 1) : 0;
+      return plateAt(F, q, up, 3 - a * 0.05, Math.min(pe, y > 121 ? 9 : 12.3 - a), y + a, { tone: 0.12 - a * 0.012, flute: tri((a + (y - 92) * 0.14) / 5.6) });
     }
-    return plateAt(F, q, up, 2, pe, z, 0.1, frac((y + (z - 42) * 0.46) / 9.6) * 9.6, 9.6);
+    return plateAt(F, q, up, 1.9, pe, z, { tone: 0.08, lap: frac((y + (z - 42) * 0.46) / 9.6) * 9.6, deep: 9.6 });
   }
   const cr = inCrupper(x, y, z);
-  if (cr > 0 && d < 4) {
+  if (cr > 0 && d < 4.2) {
     const [u, v] = [(z - ROUNDEL.z) * SHORT, y - ROUNDEL.y];
     const r = Math.hypot(u, v);
     if (a > 14 && r < ROUNDEL.r + 2.6) {
-      if (d > 3.4 - (r > ROUNDEL.r + 1.8 ? 0.8 : 0)) return 0;
+      if (d > 3.8 - (r > ROUNDEL.r + 1.8 ? 0.8 : 0)) return 0;
       if (r > ROUNDEL.r) return F.trim(x, y, z, d > 2.2 && r < ROUNDEL.r + 1.8);
       if (T.motif) return T.motif(u * 0.88, v * 0.88) ?? F.steel(x, y, z, 0.16);
       const ray = tri((Math.atan2(v, u) / Math.PI) * 6);
@@ -348,50 +357,93 @@ function bardingAt(F, q, up) {
       if (r < 3.9) return T.brassLo;
       return r < 5 + ray * 5.6 ? (ray > 0.72 ? T.brassHi : T.brass) : T.steelDeep;
     }
-    if (a < 1.1 && cr > 2.1) return d < 3.6 ? F.steel(x, y, z, 0.96) : 0;
+    // Down the middle a keel, edged; from it the grooves run down over each side.
+    if (cr > 2.1 && a < 3.2) return d > (a < 1.1 ? 4 : 3) ? 0 : a < 1.1 ? F.steel(x, y, z, 1) : F.trim(x, y, z, false);
     const n = (-26 - z) / 19.5 + 0.02 - a * 0.004;
-    return plateAt(F, q, up, 2, cr, z < -84 ? null : y + a * 0.7, 0.12, n > 2.95 ? 9 : (1 - frac(n)) * 19.5, 19.5);
-  }
-  // Under the breastplate, a short skirt of cloth with a fringe.
-  if (y < peytralLow(a) && inPeytral(x, peytralLow(a) + 1, z) > 0) {
-    const hem = peytralLow(a) - 9 + tri(x / 6.4) * 2.4;
-    if (y < hem || d > 1.5) return 0;
-    if (y < hem + 1.7) return frac(x * 0.5) < 0.5 ? T.fringe ?? T.trim : T.fringe2 ?? T.trim2;
-    return F.cloth(q, up, Math.sin(x * 0.9) * 0.16);
+    const last = n > 2.95;
+    return plateAt(F, q, up, 1.9, cr, z < -84 ? null : y + a * 0.7, { tone: 0.1, lap: last ? 9 : (1 - frac(n)) * 19.5, deep: 19.5, flute: tri((z + (y - 126) * 0.18) / 6.5) });
   }
   return 0;
 }
 
-/** The caparison: cloth hung from the quarters' plates, clear of the thighs, falling in points with a fringed hem. */
-const capeHem = (z) => 86.5 + tri((z + 26) / 13.4 + 0.5) * 5.4;
+/* ------------------------------------------------------------ cloth ------------------------------------------------------------ */
+
+/** Cloth is dagged: cut into points at its hem, `wide` from one to the next, and how far down each is. */
+const dag = (u, wide, deep) => (1 - tri(u / wide)) ** 0.8 * deep;
+const DAG = 13.4;
+const capeHem = (z) => 74 + dag(z + 26, DAG, 9);
+/** How far out the skin is where it hangs from, along the quarters and round the breast. */
 const CAPE = table(Array.from({ length: 17 }, (_, i) => {
   const z = -94 + i * 4.25;
-  return [z, skinFrom([0, 107, z], [1, 0, 0]) + 1.1];
+  return [z, skinFrom([0, 107, z], [1, 0, 0]) + 1.6];
+}));
+const BIB = { z: 44, y: 98 };
+const breast = table(Array.from({ length: 21 }, (_, i) => {
+  const a = (i / 20) * 1.75;
+  return [a, skinFrom([0, BIB.y - 3, BIB.z], [Math.sin(a), 0, Math.cos(a)]) + 1.4];
 }));
 const cape = {
   tag: 'cape', hard: true,
   d(x, y, z) {
     const [a, b, f] = CAPE.at(z);
     const slope = (b[1] - a[1]) * 2;
-    const drop = clamp((108 - y) / 20, 0, 1);
-    const hang = a[1] + (b[1] - a[1]) * f + Math.sin(z * 0.62) * 0.9 * drop + drop * 0.6;
-    return Math.max(Math.abs(Math.abs(x) - hang) / Math.sqrt(1 + slope * slope) - 0.85, capeHem(z) - y, y - 108, -93 - z, z + 27.4);
+    const drop = clamp((109 - y) / 34, 0, 1);
+    // Folds that begin where it is hung and deepen on the way down.
+    const hang = a[1] + (b[1] - a[1]) * f + Math.sin(z * 0.94) * 1.5 * drop + drop * 2.6;
+    return Math.max(Math.abs(Math.abs(x) - hang) / Math.sqrt(1 + slope * slope) - 0.95, capeHem(z) - y, y - 109, -93 - z, z + 27.4);
   },
 };
-function capePaint(F, q) {
+const bib = {
+  tag: 'bib', hard: true,
+  d(x, y, z) {
+    const a = Math.abs(Math.atan2(x, z - BIB.z));
+    const [p, n, f] = breast.at(a);
+    const drop = clamp((BIB.y - y) / 24, 0, 1);
+    const hang = p[1] + (n[1] - p[1]) * f + Math.sin(a * 15) * 1.1 * drop + drop * 2.4;
+    return Math.max(Math.abs(Math.hypot(x, z - BIB.z) - hang) * 0.9 - 0.95, bibHem(a) - y, y - peytralLow(Math.min(26, Math.abs(x))) - 1.5, (a - 1.6) * 20);
+  },
+};
+const bibHem = (a) => 74 + a * 4.6 + dag(a, 0.524, 8);
+/** The cloth itself at a point `low` over the hem and `side` from the middle of a point of it, `fold` 0 in the depth of a fold. */
+function clothPaint(F, q, low, side, fold, braid = true) {
   const { T } = F;
-  const { x, y, z } = q;
-  const low = y - capeHem(z);
-  if (low < 1.7) return frac(z * 0.5) < 0.5 ? T.fringe ?? T.trim : T.fringe2 ?? T.trim2;
-  if (low < 2.6) return T.clothLo;
-  if (low < 3.7) return T.trim;
-  // A stone set above each point of the hem, in a diamond of braid.
-  const pt = Math.abs(frac((z + 26) / 13.4) - 0.5) * 13.4;
-  const dia = 6.7 - pt + Math.abs(y - 97.5);
-  if (dia < 1.4) return F.gem;
-  if (dia > 2.3 && dia < 3.4) return T.trim;
-  return F.cloth(q, 0, Math.cos(z * 0.62) * 0.26 + (Math.abs(x) > 1 ? 0.04 : 0));
+  const { x, z } = q;
+  if (low < 2) return frac((x + z) * 0.5) < 0.5 ? T.fringe ?? T.trim : T.fringe2 ?? T.trim2;
+  if (low < 3) return T.clothLo;
+  if (low < 4.6) return T.trim;
+  // A stone set in each point, in a diamond of braid.
+  const dia = Math.hypot(side * 1.25, (low - 12.5) * 0.8);
+  if (dia < 1.5) return F.gem;
+  const round = Math.abs(side) * 1.1 + Math.abs(low - 12.5) * 0.72;
+  if (braid && round > 3.3 && round < 4.6) return T.trim;
+  return F.cloth(q, 0, (fold - 0.5) * 0.62 - 0.02);
 }
+function capePiece(F) {
+  return carveForm({
+    K: 1, pivot: pivotOf('capeL'), box: [10, 34, 72, 111, -88, -26], shapes: [{ ...cape, d: (x, y, z) => cape.d(x, y, drawnOut(z)) }], core: F.T.clothLo, skin: 1.4,
+    paint: (q) => {
+      const z = drawnOut(q.z);
+      if (q.d > 0) return 0;
+      if (q.y > 106.6) return lit(F.trim(q.x, q.y, z, false));
+      q.z = z;
+      // The inside of it is in shadow.
+      return lit(q.nx < -0.3 ? F.T.clothLo : clothPaint(F, q, q.y - capeHem(z), (frac((z + 26) / DAG) - 0.5) * DAG, (Math.sin(z * 0.94) + 1) / 2));
+    },
+  });
+}
+function bibPiece(F) {
+  return carveForm({
+    K: 1, pivot: pivotOf('bib'), box: [-36, 36, 72, 108, 40, 88], shapes: [bib], core: F.T.clothLo, skin: 1.4,
+    paint: (q) => {
+      if (q.d > 0) return 0;
+      const a = Math.abs(Math.atan2(q.x, q.z - BIB.z));
+      const inside = q.nx * Math.sign(q.x) * Math.sin(a) + q.nz * Math.cos(a) < -0.3;
+      return lit(inside ? F.T.clothLo : clothPaint(F, q, q.y - bibHem(a), (frac(a / 0.524) - 0.5) * 0.524 * 30, (Math.sin(a * 15) + 1) / 2, false));
+    },
+  });
+}
+
+/* ------------------------------------------------------------ tack ------------------------------------------------------------ */
 
 /** The saddle blanket and the leather over it, both ways: the bay's green wool, the warhorses' cloth and studs. */
 function saddleryAt(F, q, up) {
@@ -454,12 +506,11 @@ function saddleryAt(F, q, up) {
 function trunk(F) {
   const { alpha, C } = F;
   const dapples = plates(8, 31);
-  const shapes = (alpha ? [...TRUNK, cape] : TRUNK).map((s) => ({ ...s, d: (x, y, z) => s.d(x, y, drawnOut(z)) }));
+  const shapes = TRUNK.map((s) => ({ ...s, d: (x, y, z) => s.d(x, y, drawnOut(z)) }));
   return carveEven({
     K: 0.92, pivot: SPEC[0].pivot, box: [-34, 34, 74, 160, -100, 82], shapes, blend: 8, shell: 4.2, core: C.coatDeep, skin: 1.5,
     paint: (q) => {
       q.z = drawnOut(q.z);
-      if (q.tag === 'cape') return q.d <= 0 ? lit(capePaint(F, q)) : 0;
       if (q.d > 4.2) return 0;
       const up = q.ny;
       const worn = (alpha && bardingAt(F, q, up)) || saddleryAt(F, q, up);
@@ -578,7 +629,7 @@ function saddle(F, look) {
           if (!alpha) return z < -18 && Math.hypot(x, y - 156.4) < 2.4 ? F.brass(0.5) : F.leather(up, 0.02);
           if (z < -18) {
             const r = Math.hypot(x, y - 158);
-            return lit(r < 2.2 ? F.gem : r < 3.4 ? T.brassHi : F.steel(x, y, z, 0.62));
+            return lit(r < 2.2 ? F.gem : r < 3.4 ? T.brassHi : tri((Math.atan2(y - 158, x) / Math.PI) * 7) < 0.24 ? T.steelDeep : F.steel(x, y, z, 0.4 + r * 0.02));
           }
           return lit(F.cloth(q, up, 0.02));
         case 'pommel': return alpha ? lit(F.steel(x, y, z, 0.5 + up * 0.3)) : F.leather(up, 0.02);
@@ -726,10 +777,10 @@ function neck(F, look) {
       if (alpha) {
         // Crinet: seven lames over the top of the neck, each lapping the one below.
         const a = Math.abs(x);
-        const e = Math.min(y - 3.4 - a * 0.42 + Math.min(0, z - 8) * 0.3, z - 2.5, 66 - z);
+        const e = Math.min(y - 0.8 - a * 0.42 + Math.min(0, z - 8) * 0.3 - tri((z - 2.5) / 9.1) * 3.4, z - 2.5, 66 - z);
         if (e > 0) {
           Object.assign(q, { gx: x, gy: y + 150, gz: 50 + z * 0.73 });
-          const c = plateAt(F, q, up, 1.9, e, z, 0.1, frac((z - 2.5) / 9.1 + a * 0.012) * 9.1, 9.1);
+          const c = plateAt(F, q, up, 1.7, e, null, { tone: 0.1, lap: frac((z - 2.5) / 9.1 + a * 0.012) * 9.1, deep: 9.1 });
           if (c) return lit(c);
         }
       }
@@ -772,10 +823,10 @@ function head(F, look) {
     path('iron', [[3, -6.3, 53.5], [7.4, -6.5, 53.5]], 0.75, 0.75, { hard: true }),
     ell('rose', [9.2, -0.2, 7.4], [1.3, 2.7, 2.7], { hard: true, rot: [0, 0, 0.12] }),
   ].map(pair));
-  const spike = T.horn ? 25 : 12;
+  const spike = T.horn ? 25 : 19;
   if (alpha) {
     const at = (t) => [0, 8.4 + t * spike * 0.94, 12 - t * spike * 0.34];
-    shapes.push(ell('socket', at(0.02), [3.4, 1.9, 3.4], { hard: true }), path('spike', [at(0), at(1)], T.horn ? 2.6 : 2.3, 0.55, { hard: true }));
+    shapes.push(ell('socket', at(0.02), [3.4, 1.9, 3.4], { hard: true }), path('spike', [at(0), at(1)], 2.6, 0.55, { hard: true }));
   }
   if (look.crest) shapes.push(ell('socket', [0, 7, -0.6], [2.8, 2.6, 2.8], { hard: true }));
   const nostril = (x, y, z) => Math.hypot((Math.abs(x) - 6.4) / 1.8, (y - 1.4 - (z - 54) * 0.5) / 2.3, (z - 54.6) / 1.8);
@@ -797,7 +848,10 @@ function head(F, look) {
         case 'socket': return lit(F.trim(x, y + 150, 100 + z * 0.67, up > 0.6));
         case 'spike': {
           const t = q.shape.along(x, y, z);
-          return lit(T.horn ? T.horn(t) : t > 0.55 ? T.steelHi : t > 0.2 ? T.steel : T.steelLo);
+          if (T.horn) return lit(T.horn(t));
+          // Twisted, with a thread of gold laid in the twist.
+          const turn = frac(t * 4.2 + Math.atan2(x, y - 8 - t * spike * 0.94) / (Math.PI * 2));
+          return t > 0.82 ? T.steelHi : lit(turn < 0.3 ? T.brass : turn < 0.45 ? T.steelDeep : F.steel(x, y, z, 0.62 + up * 0.3));
         }
         default:
       }
@@ -826,7 +880,7 @@ function head(F, look) {
           if (a < 0.75 && pe > 1.6 && d < 2.6) return lit(F.steel(x, y + 150, gz, 1));
           Object.assign(q, { gx: x, gy: y + 150, gz });
           const nose = z - a * 0.4 - 21.4;
-          const c = plateAt(F, q, up, nose > 0 ? 1.2 : 1.8, pe * 1.3, null, 0.12, nose > 0 ? 7 - (nose % 7) : null, 7);
+          const c = plateAt(F, q, up, nose > 0 ? 1.1 : 1.9, pe * 1.3, null, { tone: 0.12, lap: nose > 0 ? 7 - (nose % 7) : null, deep: 7, flute: nose > 0 ? null : tri((a * 1.4 - (z - 17) * 0.2) / 4.6) });
           if (c) return lit(c);
         }
       }
@@ -896,16 +950,25 @@ function topknot(F, look) {
       const s = lock([[px, 8, -0.6 + pz], [px * 3.4, 8 + tall * 0.7, -4.4 + pz * 3.4], [px * 7, 8 + tall, -11.6 + pz * 4], [px * 9.4, 6 + tall * 0.72, -19.6 + pz * 4], [px * 9.6, 1 + tall * 0.3, -26 - h1(i, 132) * 4]], 1.75, i, 0.5, 1.6);
       shapes.push(Object.assign(s, { tag: 'plume' }));
     }
+  } else if (alpha) {
+    // Parted by the horn: down over the straps on either side, behind the eyes.
+    for (const s of [1, -1]) {
+      for (let i = 0; i < 7; i++) {
+        const [a, b] = [h1(i + (s > 0 ? 0 : 20), 55), h1(i + (s > 0 ? 0 : 20), 56)];
+        const z = 0.4 + i * 1.3;
+        shapes.push(lock([[s * 0.8, 5.4, z * 0.4 - 3], [s * 4.6, 9.4 + b, z - 1.4], [s * 9.4, 6 - i * 0.2, z + 0.6], [s * (11.6 + a), -1.5, z + 1 + b * 2], [s * (11 + a), -9.5 - b * 6, z + 0.4 + a * 5]], 1.9, 100 + i + (s > 0 ? 0 : 10), 0.35));
+      }
+    }
   } else {
     for (let i = -5; i <= 5; i++) {
       const out = i * 0.9;
-      const long = (alpha ? 29 : 23) - Math.abs(i) * 1.7 + h1(i + 9, 55) * 4;
-      const lift = (alpha ? 2.6 : 1.5) + h1(i + 9, 56) * 0.8;
+      const long = 23 - Math.abs(i) * 1.7 + h1(i + 9, 55) * 4;
+      const lift = 1.5 + h1(i + 9, 56) * 0.8;
       shapes.push(lock([[out * 0.6, 4.6, -4], [out, 9.6 + lift * 0.4, 1], [out * 1.35, 9.2 + lift, long * 0.5], [out * 1.6 + (h1(i + 9, 57) - 0.5) * 2, 7.6 + lift * 0.8, long]], 1.8, 100 + i + 5, 0.3));
     }
   }
   return carveForm({
-    K: 1.34, pivot: HEAD.to(pivotOf('lock')), box: look.crest ? [-13, 13, 0, 36, -34, 6] : [-11, 11, 2, 16, -9, 36], shapes, core: shade(C.mane, 0.6), skin: 1.1,
+    K: 1.34, pivot: HEAD.to(pivotOf('lock')), box: look.crest ? [-13, 13, 0, 36, -34, 6] : alpha ? [-16, 16, -19, 14, -8, 18] : [-11, 11, 2, 16, -9, 36], shapes, core: shade(C.mane, 0.6), skin: 1.1,
     paint: (q) => {
       if (q.d > 0) return 0;
       if (q.tag === 'hair') return F.hair(q, HEAD, 90);
@@ -1029,7 +1092,9 @@ function legWear(F, q, hind) {
   if (Math.abs(out) < 0.7 && front > 2) return T.band ?? T.trim2;
   if (d > 1.7) return 0;
   if (Math.abs(y - 36) < 0.6) return T.steelDeep;
-  return F.steel(x, y, z, 0.5 + front * 0.045 + (y > 36 ? 0.12 : 0));
+  // Grooved down their length.
+  const groove = tri((Math.atan2(out, front) / Math.PI) * 4.5) < 0.22;
+  return F.steel(x, y, z, (groove ? 0.16 : 0.5) + front * 0.045 + (y > 36 ? 0.12 : 0));
 }
 
 function shin(F, hind) {
@@ -1166,6 +1231,7 @@ export function* horseSteps(look, size) {
   const k = yield* joinSteps(SPEC, size, [
     ['body', () => trunk(F)], ['body', () => (tack = saddle(F, look)).M],
     ['stirL', () => stirrupPiece(F), { twin: 'stirR' }],
+    ...(look.alpha ? [['capeL', () => capePiece(F), { twin: 'capeR' }], ['bib', () => bibPiece(F)]] : []),
     ['neck', () => neck(F, look), { angle: NECK.angle }], ['mane', () => mane(F, look), { angle: NECK.angle }],
     ['head', () => head(F, look), { angle: HEAD.angle }], ['jaw', () => jaw(F), { angle: HEAD.angle }], ['lidL', () => lid(F), { angle: HEAD.angle, twin: 'lidR' }],
     ['lock', () => topknot(F, look), { angle: HEAD.angle }], ['earL', () => ear(F), { twin: 'earR' }],

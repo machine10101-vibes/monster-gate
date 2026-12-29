@@ -2,7 +2,7 @@
  * The mounts where hunters meet them in the game: ridden (standing and at a gallop) beside another hunter on the same
  * mount, in the menus' pictures, on the riding stable's panel, and the two that live at the stable.
  *
- *   node agent-logs/mounts/ingame.mjs [out-dir]     ROOT another checkout, TAG, PORT, ONLY=horse,dash, SHOW=ride,menu,panel,stable
+ *   node agent-logs/mounts/ingame.mjs [out-dir]     ROOT another checkout, TAG, PORT, ONLY=horse,dash, SHOW=ride,menu,panel,stable DO=rear:2.4,graze:3 (a habit of theirs, so many seconds into it)
  */
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -115,6 +115,15 @@ try {
     await page.waitForTimeout(900);
     await shot(`gallop-${k}`, { turn: -1.15, back: 5.4, up: 2, look: 1.25 });
     await page.evaluate(() => { window.__pace = null; window.__at = window.__from; });
+    for (const one of process.env.DO?.split(',') || []) {
+      const [name, at] = one.split(':');
+      await page.evaluate(async ({ name, at }) => {
+        const { HABITS } = await import('/src/world/horseMoves.js');
+        for (const b of [window.__game.player, window.__mate.body]) Object.assign(b.mountModel.manner, { habits: { [name]: 1 }, ways: { [name]: (h, s, side) => HABITS[name](h, at, side) } });
+      }, { name, at: +at });
+      await page.waitForTimeout(2600);
+      await shot(`${name}-${k}`, { turn: -0.95, back: 7.4, up: 1.7, look: 1.8, side: 1.3 });
+    }
     say(k, await page.evaluate(() => [window.__game.player.mountKind, window.__mate.body.mountKind].join(' / ')));
   }
   if (SHOW.includes('stable')) {

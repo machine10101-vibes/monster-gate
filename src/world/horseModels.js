@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { toonMaterial } from '../engine/materials.js';
 import { instantiate } from '../entities/beastKit.js';
 import { CREST, CREST_KINDS, CREST_LOOKS, crestGeometry } from './horseCrests.js';
-import { BIT, CROUP, GIVE, RISE, SEAT, SPEC, STIRRUP, horseSteps } from './horseForm.js';
+import { BIT, NOSE, CROUP, GIVE, RISE, SEAT, SPEC, STIRRUP, horseSteps } from './horseForm.js';
 import { BENDS, gaitWeights, hoofFalls, horseStrideRate, moveHorse, rigHorse, whose } from './horseMoves.js';
 import { bend } from '../entities/adrift.js';
 
@@ -63,13 +63,14 @@ const TACK = {
   roll: 0x8b6a48, rollHi: 0xab8962, rope: 0xcbb07c, bag: 0x5e3520, bagHi: 0x7d4a2d,
 };
 
-/** War tack for the alpha: blued steel plate edged in gold over crimson cloth, black leather. */
+/** War tack for the alpha: blackened steel edged in old gold over deep crimson cloth, black leather. */
 const WAR = {
   leather: 0x2a1a13, leatherHi: 0x45291d, leatherLo: 0x180e0a, leatherDeep: 0x0e0806,
-  stitch: 0xcfa13a, brass: 0xd1a43c, brassHi: 0xf4d67e, brassLo: 0x8e6624,
-  steel: 0x8c919b, steelHi: 0xcbd0d8, steelLo: 0x545860, steelDeep: 0x33353b,
-  cloth: 0x7d1622, clothHi: 0xa22a35, clothLo: 0x4d0b14, trim: 0xd9b04a, trim2: 0xf0d27a,
-  roll: 0x3a2a2a, rollHi: 0x5a4444, rope: 0xcfa13a, bag: 0x2e1c14, bagHi: 0x4a2e20,
+  stitch: 0x9a6c1c, brass: 0x8e6018, brassHi: 0xcf9632, brassLo: 0x4c3210,
+  steel: 0x343e4e, steelHi: 0x8292aa, steelLo: 0x1f2530, steelDeep: 0x0d1016,
+  cloth: 0x4c0a13, clothHi: 0x74141f, clothLo: 0x29050a, trim: 0x8c5e18, trim2: 0xc48c2c,
+  roll: 0x3a2a2a, rollHi: 0x5a4444, rope: 0x9a6c1c, bag: 0x2e1c14, bagHi: 0x4a2e20,
+  gem: 0x9c0a18,
 };
 
 /**
@@ -78,7 +79,8 @@ const WAR = {
  */
 const LOOKS = {
   horse: { id: 'horse', alpha: false, C: BAY, T: TACK },
-  alpha: { id: 'alpha', alpha: true, C: BLACK, T: WAR },
+  // (He carries himself like what he is: neck arched, knees up, and never quite standing still.)
+  alpha: { id: 'alpha', alpha: true, C: BLACK, T: WAR, manner: { proud: 1, spring: 0.5, high: { walk: 0.5, trot: 0.55, canter: 0.15 }, habits: { stand: 2, look: 2.4, rest: 1, shake: 1.2, stamp: 1.2, toss: 1.8, snort: 1.6, round: 0.8, paw: 2, graze: 0.5, whinny: 0.8, dance: 1.2, rear: 0.9 } } },
 };
 for (const id of CREST_KINDS) LOOKS[id] = { id, alpha: true, crest: true, ...CREST_LOOKS[id] };
 /** The look of a kind; anything unknown is the riding horse. */
@@ -98,6 +100,7 @@ const CROUP_TURN = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix
 function* carve(look) {
   const k = yield* horseSteps(look, S);
   for (const id in BENDS) {
+    if (!k.geos[id]) continue;
     for (const g of [k.geos[id].solid, k.geos[id].glow]) if (g) bend(g, S, BENDS[id]);
     yield id;
   }
@@ -208,6 +211,7 @@ export function buildHorseModel(kind = 'horse', opts = {}) {
     return new THREE.Vector3(s * BIT[0] * S, (BIT[1] - py) * S, (BIT[2] - pz) * S);
   });
   const bodyPivot = k.spec[0].pivot;
+  const poll = k.spec.find((p) => p.id === 'head').pivot;
   g.body.position.y += RISE * S;
   for (const n of ['L', 'R']) g[`bladeF${n}`].userData.own = g[`bladeF${n}`].position.clone();
   return rigHorse({
@@ -221,6 +225,8 @@ export function buildHorseModel(kind = 'horse', opts = {}) {
     seatLocal: new THREE.Vector3(0, (SEAT.y - bodyPivot[1]) * S, (SEAT.z - bodyPivot[2]) * S),
     stirrups: [-1, 1].map((s) => new THREE.Vector3(s * STIRRUP.x * S, (STIRRUP.y + RISE) * S, STIRRUP.z * S)),
     rest: g.body.position.clone(),
+    // Where it breathes out, in the head's own space.
+    nose: new THREE.Vector3(...NOSE.map((v, i) => (v - poll[i]) * S)),
   }, g, look.manner);
 }
 

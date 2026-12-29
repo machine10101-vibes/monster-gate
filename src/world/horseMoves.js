@@ -18,6 +18,10 @@ import { GIVE, SPEC, SPINE } from './horseForm.js';
 const { sin, cos, max, min, abs, PI, atan2, sqrt, hypot, floor, acos, sign } = Math;
 const TAU = PI * 2;
 const S = 0.01;
+/** The hips from the middle of the trunk, (y, z) in metres: what it rears about. */
+const HIPS = [0.04, -0.5];
+/** ... and how far it goes up. */
+const UP = 0.7;
 const frac = (v) => v - floor(v);
 
 /* ------------------------------------------------------------------ */
@@ -67,7 +71,24 @@ const LOCK = [
   (x, y, z, out) => { const k = near((hypot(y, z) - 5) / 24); out[1] = 8 * k; out[2] = 3 * k; },
   (x, y, z, out) => { out[0] = 8 * near((hypot(y, z) - 5) / 24); },
 ];
-export const BENDS = { body: TRUNK, neck: NECK, mane: MANE, lock: LOCK };
+/** How freely a point of a warhorse's cloth hangs, from where it is sewn on to its hem. */
+const hung = (y) => near((-3 - y) / 30);
+/** The cloth over a haunch (`s` 1 on the left): forward, out from the leg, streaming behind, and a ripple along it. */
+const capeOf = (s) => [
+  (x, y, z, out) => { out[2] = 10 * hung(y); },
+  (x, y, z, out) => { const k = hung(y); out[0] = s * 10 * k; out[1] = 2.4 * k * k; },
+  (x, y, z, out) => { const k = hung(y); out[2] = -13 * k; out[1] = 8 * k * k; out[0] = s * 3 * k; },
+  ...rippling((x, y, z, out) => { out[0] = s * 2.2 * hung(y); return z * 0.2 - y * 0.12; }),
+];
+/** ... and under the breast: pushed forward by the left leg and by the right one, to a side, back, and its ripple. */
+const pushed = (s) => (x, y, z, out) => { const k = hung(y) * near(0.5 + (s * x) / 14) * near((z - 6) / 20); out[2] = 13 * k; out[1] = 7 * k * k; };
+const BIB = [
+  pushed(1), pushed(-1),
+  (x, y, z, out) => { out[0] = 8 * hung(y); },
+  (x, y, z, out) => { const k = hung(y); out[2] = -6 * k; out[1] = 2 * k; },
+  ...rippling((x, y, z, out) => { const k = 1.5 * hung(y); out[2] = k * near(z / 20); out[0] = k * near(abs(x) / 24) * sign(x) * 0.6; return x * 0.2 - y * 0.12; }),
+];
+export const BENDS = { body: TRUNK, neck: NECK, mane: MANE, lock: LOCK, capeL: capeOf(1), capeR: capeOf(-1), bib: BIB };
 
 /* ------------------------------------------------------------------ */
 /* Gaits                                                              */
@@ -157,9 +178,10 @@ const SPELL = 6.5;
 /**
  * What it does with itself as it stands, `s` seconds into it; `side` 1 or -1. `h` takes: neck (down), curl (the neck's own bend,
  * nose down), turn (looking to its left), nod, tilt, jaw, ears (0 pricked, 1 flat), flap (the mane), whisk (the tail), low and
- * lean (the croup sinking and going to a side), and hoof: [which, how far picked up, forward, out, how far it hangs].
+ * lean (the croup sinking and going to a side), and hoof: [which, how far picked up, forward, out, how far it hangs] (or hooves,
+ * one of those for each of several); rear (0..1, up on its hind legs) and strike (its fore hooves in the air), and bob (metres).
  */
-const HABITS = {
+export const HABITS = {
   stand() {},
   look(h, s, side) {
     const k = hold(s, 0.4, 5.4, 0.7);
@@ -236,6 +258,37 @@ const HABITS = {
     h.curl = 0.06 * k;
     h.nod = 0.1 * k + 0.14 * k * max(0, wave(s, 2, 3.6, 1.6));
     h.prick = k * 0.6;
+  },
+  /** Up on its haunches, striking out in front, and down again. */
+  rear(h, s) {
+    const k = ramp(1, 1.85, s) * (1 - ramp(2.95, 3.65, s));
+    const sink = hold(s, 0.5, 1.4, 0.4);
+    h.rear = k;
+    h.strike = s * TAU * 1.7;
+    h.bow = 0.05 * sink;
+    h.curl = 0.12 * sink + 0.3 * k;
+    h.neck = -0.12 * k + 0.1 * sink;
+    h.jaw = 0.13 * hold(s, 1.5, 3, 0.25);
+    h.ears = 0.5 * k;
+    h.flap = 0.6 * wave(s, 1.2, 3.8, 1.3);
+    h.whisk = 0.6 * k;
+    h.blow = hold(s, 3.6, 4.5, 0.15, 0.4);
+    h.nod = 0.1 * hold(s, 3.5, 4.6, 0.2, 0.5);
+  },
+  /** It will not stand: a trot that goes nowhere. */
+  dance(h, s) {
+    const k = hold(s, 0.6, 5.2, 0.8);
+    const u = s * TAU * 1.05;
+    const [a, b] = [max(0, sin(u)) ** 0.8 * k, max(0, -sin(u)) ** 0.8 * k];
+    const on = (i, n) => [i, n * (i < 2 ? 0.2 : 0.1), n * (i < 2 ? 0.1 : 0.05), 0, n * 0.75];
+    h.hooves = [on(0, a), on(3, a), on(1, b), on(2, b)];
+    h.bob = 0.03 * k * abs(sin(u));
+    h.neck = -0.12 * k;
+    h.curl = 0.2 * k + 0.03 * k * sin(u * 2);
+    h.nod = 0.1 * k;
+    h.flap = 0.35 * k * sin(u);
+    h.whisk = 0.25 * k;
+    h.jaw = 0.03 * k;
   },
   whinny(h, s) {
     const k = hold(s, 0.6, 2.8, 0.35, 0.5);
@@ -351,16 +404,45 @@ export function rigHorse(model, g, manner = {}) {
     tails: [g.tail, g.tail2, g.tail3, g.tail4, g.tail5], irons: [g.stirR, g.stirL], legs,
   };
   const meshes = (o) => o.children.filter((c) => c.isMesh);
-  model.bent = { body: meshes(g.body), neck: meshes(g.neck), mane: meshes(g.mane), lock: meshes(g.lock) };
+  model.bent = { body: meshes(g.body), neck: meshes(g.neck), mane: meshes(g.mane), lock: meshes(g.lock), capes: [meshes(g.capeL), meshes(g.capeR)], bib: meshes(g.bib) };
   model.legs = legs.map((l, i) => legOf(model, i, [l.up, ...(l.gas ? [l.gas] : []), l.low, l.foot, l.hoof]));
   model.manner = { habits: OFTEN, proud: 0, ...manner };
   model.gait = { walk: 0, trot: 0, canter: 0, gallop: 0 };
   model.phase = 0;
   model.sway = {};
-  model.gone = { fell: 0, at: new THREE.Vector3(), v: 0, acc: 0, right: false, drop: 0, slope: 0, high: 0, stood: 0, breath: 0, lid: 0 };
+  model.gone = { fell: 0, at: new THREE.Vector3(), v: 0, acc: 0, right: false, thud: 0, snort: false, drop: 0, slope: 0, high: 0, stood: 0, breath: 0, lid: 0 };
   model.head0 = g.head.position.clone();
   for (const lid of model.parts.lids) lid.visible = false;
   return model;
+}
+
+/** A warhorse's cloth: it hangs behind whatever the horse does, is pushed out by the legs under it, and flies at speed. */
+function drape(model, { dt, move, acc, fast, turn, still0, h, t, rear }) {
+  const { legs, sway: Y, bent, gone: G } = model;
+  const wind = still0 ? 0 : 0.12 + 0.5 * move + 0.5 * fast;
+  bent.capes.forEach((list, i) => {
+    const s = i ? -1 : 1;
+    const L = legs[i ? 3 : 2];
+    // (A thigh that comes forward takes the front edge with it.)
+    const thigh = -L.joints[0].rotation.x;
+    const swing = after(Y, `cape${i}`, clamp(thigh * 1.3 - acc * 0.5, -0.9, 0.9) * (1 - fast * 0.4) * (1 - rear) + h.whisk * 0.15 * sin(t * 6.4) - rear * 1.7, 90, 8, dt);
+    const out = after(Y, `out${i}`, 0.12 * move + clamp(turn * 0.12 * s, -0.1, 0.5) * move + abs(thigh) * 0.5 + fast * 0.2, 70, 7, dt);
+    const fly = after(Y, `fly${i}`, clamp(fast * 0.95 + max(0, acc) * 0.3 + (L.down ? 0 : 0.12 * move), 0, 1.1), 55, 7, dt);
+    set(list, 0, swing);
+    set(list, 1, max(-0.05, out));
+    set(list, 2, fly);
+    for (const o of list) ripple(o, 3, wind, -(G.wind || 0) * 0.8 + i * 2);
+  });
+  const lead = [0, 1].map((i) => {
+    // How far forward the knee is, and how high: that is what lifts the cloth.
+    const L = legs[i];
+    return after(Y, `knee${i}`, clamp(-L.joints[0].rotation.x * 1.9 - 0.3, 0, 1.7), 300, 24, dt);
+  });
+  set(bent.bib, 0, lead[0]);
+  set(bent.bib, 1, lead[1]);
+  set(bent.bib, 2, after(Y, 'bib', clamp(turn * -0.18, -0.6, 0.6) * move + (lead[0] - lead[1]) * 0.15, 60, 7, dt));
+  set(bent.bib, 3, after(Y, 'bibBack', clamp(fast * 0.6 + acc * 0.3, -0.4, 0.8) + rear * 1.6, 60, 8, dt) * (1 - min(1, max(lead[0], lead[1]))));
+  for (const o of bent.bib) ripple(o, 4, wind, -(G.wind || 0) * 0.7);
 }
 
 /** Sets every mesh of a piece to a bend. */
@@ -439,7 +521,7 @@ export function moveHorse(model, t, dt, speed, opts = {}) {
   };
 
   /* What it is doing as it stands. */
-  const h = { neck: 0, curl: 0, reach: 0, bow: 0, turn: 0, nod: 0, tilt: 0, jaw: 0, ears: 0, prick: 0, flap: 0, whisk: 0, lean: 0, eyes: 0, blow: 0, hoof: null };
+  const h = { neck: 0, curl: 0, reach: 0, bow: 0, turn: 0, nod: 0, tilt: 0, jaw: 0, ears: 0, prick: 0, flap: 0, whisk: 0, lean: 0, eyes: 0, blow: 0, rear: 0, strike: 0, bob: 0, hoof: null, hooves: null };
   G.stood = go || abs(turn) > 0.6 ? 0 : G.stood + dt;
   const settled = opts.still ? 0 : ramp(0.5, 1.4, G.stood);
   if (opts.graze) HABITS.graze(h, 3.4 + sin(t * 0.7) * 1.4, 1);
@@ -449,14 +531,14 @@ export function moveHorse(model, t, dt, speed, opts = {}) {
     (manner.ways?.[doing.name] || HABITS[doing.name])(h, doing.s, doing.side, model);
   }
   const k0 = opts.graze ? clamp(opts.graze, 0, 1) : settled;
-  for (const n in h) if (n !== 'hoof') h[n] *= k0;
-  if (h.hoof && k0 < 1) h.hoof = [h.hoof[0], ...h.hoof.slice(1).map((n) => n * k0)];
+  for (const n in h) if (n !== 'hoof' && n !== 'hooves' && n !== 'strike') h[n] *= k0;
+  const inHand = h.hooves || (h.hoof ? [h.hoof] : []);
   model.doing = doing?.name || null;
 
   /* The body: thrown up from one hoof to the next, rocking, gathered and stretched. */
   const beat = (n, to) => cos(TAU * (n * ph - to));
   const swing = (n, to) => sin(TAU * (n * ph - to));
-  let lift = gw.walk * GAITS.walk.rise * beat(2, 0.45) + gw.trot * GAITS.trot.rise * beat(2, 0.46) + gw.canter * GAITS.canter.rise * beat(1, 0.86) + gallop * GAITS.gallop.rise * beat(1, 0.84);
+  let lift = gw.walk * GAITS.walk.rise * beat(2, 0.45) + gw.trot * GAITS.trot.rise * (1 + (manner.spring || 0)) * beat(2, 0.46) + gw.canter * GAITS.canter.rise * beat(1, 0.86) + gallop * GAITS.gallop.rise * beat(1, 0.84);
   const pitch0 = gw.walk * GAITS.walk.pitch * beat(2, 0.2) + gw.trot * GAITS.trot.pitch * beat(2, 0.3) + gw.canter * GAITS.canter.pitch * beat(1, 0.6) + gallop * GAITS.gallop.pitch * beat(1, 0.55);
   const gather = gw.walk * GAITS.walk.gather * beat(2, 0.1) + gw.trot * GAITS.trot.gather * beat(2, 0.4) + gw.canter * GAITS.canter.gather * beat(1, 0.88) + gallop * GAITS.gallop.gather * beat(1, 0.84);
   G.breath += dt * (1.5 + 5 * (G.puff || 0));
@@ -476,11 +558,18 @@ export function moveHorse(model, t, dt, speed, opts = {}) {
   const sit = max(0, -acc) * clamp(v / 3, 0, 1);
   const push = max(0, acc) * (1 - fast * 0.5);
   const lean = clamp(turn * -0.05 * clamp(v / 6, 0, 1.4), -0.22, 0.22);
-  const pitch = pitch0 - sit * 0.1 - push * 0.03 + h.bow;
+  const rear = G.rear = smooth(clamp(h.rear, 0, 1));
+  const pitch = pitch0 - sit * 0.1 - push * 0.03 + h.bow - rear * UP;
   p.body.rotation.set(pitch + G.slope * 0.9, swing(1, gw.walk > gw.trot ? 0.1 : 0) * 0.016 * (gw.walk + gw.trot), after(Y, 'roll', lean, 60, 12, dt) + swing(1, 0.05) * (gw.walk * 0.03 + gw.trot * 0.012) + shift * 0.012 + h.lean * 0.012);
   const low = move * 0.012 + gallop * 0.035 + gw.canter * 0.018 + sit * 0.05;
-  p.body.position.set(model.rest.x + shift * 0.012, model.rest.y + lift - low + G.high / scale + breath * 0.002 * still, model.rest.z);
-  const arch = after(Y, 'arch', gather + sit * 0.12 - push * 0.06, 260, 26, dt);
+  p.body.position.set(model.rest.x + shift * 0.012, model.rest.y + lift - low + G.high / scale + breath * 0.002 * still + h.bob, model.rest.z);
+  if (rear > 0) {
+    // It goes up about its hips, which sink and come back over the hocks.
+    const [dy, dz, a] = [HIPS[0], HIPS[1], -rear * UP];
+    p.body.position.y += dy - (dy * cos(a) - dz * sin(a)) - 0.17 * rear;
+    p.body.position.z += dz - (dy * sin(a) + dz * cos(a)) - 0.13 * rear;
+  }
+  const arch = after(Y, 'arch', gather + sit * 0.12 - push * 0.06 + rear * 0.24, 260, 26, dt);
   const side = after(Y, 'side', clamp(turn * -0.05, -0.16, 0.16) * (0.4 + 0.6 * move) - swing(1, 0.3) * gw.walk * 0.03, 90, 16, dt);
   p.croup.rotation.set(arch, side, h.lean * 0.05);
   set(model.bent.body, 0, arch);
@@ -558,10 +647,21 @@ export function moveHorse(model, t, dt, speed, opts = {}) {
 
   /* A hoof it has in hand: pawing, stamping, at rest on its toe. */
   legs.forEach((L, i) => {
-    const mine = h.hoof && h.hoof[0] === i ? h.hoof : null;
-    for (const [n, j] of [['liftY', 1], ['liftZ', 2], ['liftX', 3], ['tips', 4]]) L[n] = after(L, `_${n}`, mine ? mine[j] : 0, 420, 34, dt);
+    const mine = inHand.find((o) => o[0] === i);
+    for (const [n, j] of [['liftY', 1], ['liftZ', 2], ['liftX', 3], ['tips', 4]]) L[n] = after(L, `_${n}`, mine ? mine[j] * k0 : 0, 420, 34, dt);
+    // One that has been up comes down with a knock (`thud`, how hard; `at`, where), for whoever makes the sounds.
+    const high = L.front && rear > 0.3 ? 1 : L.liftY;
+    if (high > 0.05) L.aloft = max(L.aloft || 0, high);
+    else if (high < 0.012 && L.aloft) {
+      G.thud = max(G.thud, L.aloft > 0.5 ? 1 : 0.3);
+      G.at.set(L.x, L.y, L.z);
+      L.aloft = 0;
+    }
   });
-  const now = { h, t, dt, v, move, still, turn, acc, fast, leap, gallop, ph, pitch, breath, stance, duty, go, place, toRoot, at, sit, push, swing, beat, still0: !!opts.still, ridden: !!opts.ridden };
+  // It blows out through its nose once for each time it does.
+  if (h.blow > 0.5 && !G.blew) G.snort = true;
+  G.blew = h.blow > 0.5;
+  const now = { h, t, dt, v, move, still, turn, acc, fast, leap, gallop, ph, pitch, breath, stance, duty, go, place, toRoot, at, sit, push, swing, beat, still0: !!opts.still, ridden: !!opts.ridden, rear };
   standOn(model, now);
   carry(model, now);
 
@@ -577,7 +677,7 @@ export function moveHorse(model, t, dt, speed, opts = {}) {
 }
 
 /** Puts the legs under it. */
-function standOn(model, { dt, v, turn, duty, stance, go, place, toRoot, at, ph }) {
+function standOn(model, { dt, v, turn, duty, stance, go, place, toRoot, at, ph, h, rear }) {
   const { parts: p, legs, gone: G, gait: gw, manner } = model;
   p.body.updateMatrix();
   p.croup.updateMatrix();
@@ -595,12 +695,24 @@ function standOn(model, { dt, v, turn, duty, stance, go, place, toRoot, at, ph }
     L.base.set(_c.x + L.liftX * L.side, _c.y + max(0, L.liftY), _c.z + L.liftZ);
     L.turned = clamp(L.yaw - at.yaw - Math.round((L.yaw - at.yaw) / TAU) * TAU, -0.7, 0.7);
     L.tipped = L.tip + L.tips * L.lifted;
+    if (rear > 0 && L.front) {
+      // Off the ground: folded under its breast, and struck out from there, one and then the other.
+      const k = smooth(clamp(rear / 0.85, 0, 1));
+      const hit = max(0, sin(h.strike + L.side * 1.6)) ** 1.5 * rear * rear;
+      const [a, b] = [1.15 + hit * 0.3, -0.75 + hit * 1.15];
+      _f.copy(L.own).add(L.hang.userData.own);
+      _f.y -= L.up[0] * cos(a) + (L.low[0] + L.pastern[0] * 0.8) * cos(b);
+      _f.z += L.up[0] * sin(a) + (L.low[0] + L.pastern[0] * 0.8) * sin(b);
+      L.base.lerp(_f.setX(_f.x + L.out).applyMatrix4(p.body.matrix), k);
+      L.lifted = max(L.lifted, smooth(min(1, rear / 0.16)));
+      L.tipped = lerp(L.tipped, 1.1 - hit * 0.8, k);
+    }
   }
 
   /* How far the body has to come down for all of them to be reached. */
   let need = 0;
   for (const L of legs) {
-    if (!L.down) continue;
+    if (!L.down || (L.front && rear > 0)) continue;
     coffin(L, L.base.x, L.base.y, L.base.z, L.turned, L.tipped, _c);
     _hip.copy(L.own);
     if (L.front) _hip.add(L.hang.userData.own).setZ(_hip.z + clamp((_c.z - L.home.z) * 0.26, -0.13, 0.13));
@@ -733,7 +845,7 @@ const blink = (t, who) => {
 };
 
 /** Its head and neck, its ears and eyes, and its hair, after whatever the rest of it does. */
-function carry(model, { h, t, dt, move, still, turn, acc, fast, leap, gallop, ph, pitch, breath, sit, push, swing, beat, still0, ridden }) {
+function carry(model, { h, t, dt, move, still, turn, acc, fast, leap, gallop, ph, pitch, breath, sit, push, swing, beat, still0, ridden, rear }) {
   const { parts: p, gone: G, gait: gw, sway: Y, bent, manner } = model;
   const who = model.who || 0;
   const proudly = manner.proud * (1 - gallop);
@@ -805,10 +917,12 @@ function carry(model, { h, t, dt, move, still, turn, acc, fast, leap, gallop, ph
     o.rotation.set(x, 0, z);
   });
 
+  if (bent.bib.length) drape(model, { dt, move, acc, fast, turn, still0, h, t, rear });
+
   /* The stirrups swing when nobody has a foot in them. */
   p.irons.forEach((o, i) => {
     const k = ridden ? 0 : 1;
-    o.rotation.x = k * after(Y, 'iron', clamp(acc * 0.4 - pitch, -0.4, 0.4), 40, 3, i ? 0 : dt);
+    o.rotation.x = k * after(Y, 'iron', clamp(acc * 0.4 - pitch, -0.4, 0.8), 40, 3, i ? 0 : dt);
     o.rotation.z = k * (i ? 1 : -1) * 0.02 * (still0 ? 0 : sin(t * 1.3));
   });
 }

@@ -1362,7 +1362,9 @@ export class Player {
     const ph = h.phase;
     const from = this.lastHoofPh ?? ph;
     this.lastHoofPh = ph;
-    if (this.speed < 0.6 || this.state === 'dead' || !hoofFalls(h, from, ph)) return;
+    if (this.state === 'dead') return;
+    if (this.speed < 0.6) this.horseWaits(h);
+    if (this.speed < 0.6 || !hoofFalls(h, from, ph)) return;
     const g = this.game;
     if (this.wading) {
       g.audio.splash?.();
@@ -1378,6 +1380,27 @@ export class Player {
       this.hoofN = ((this.hoofN || 0) + 1) % sparks.length;
       g.fx.dust(x, y + 0.05, z, 3, 1.5, sparks[this.hoofN]);
     }
+  }
+
+  /** A horse that stands about: a knock when it stamps, more when it comes down from rearing, and its breath as it snorts. */
+  horseWaits({ gone, parts, nose }) {
+    if (!gone) return;
+    const g = this.game;
+    if (gone.thud) {
+      if (this.wading) g.audio.splash?.();
+      else {
+        g.audio.hoof?.();
+        const hard = gone.thud > 0.5;
+        g.fx.dust(gone.at.x, gone.at.y, gone.at.z, hard ? 7 : 2, hard ? 1.8 : 0.7);
+      }
+      gone.thud = 0;
+    }
+    if (gone.snort) {
+      const at = parts.head.localToWorld(RIG_V1.copy(nose));
+      g.fx.dust(at.x, at.y - 0.05, at.z, 5, 0.6, 0xc9d2dc);
+      gone.snort = false;
+    }
+    gone.fell = 0;
   }
 
   /** Draw and sheath, the body pose, the weapon trail, the hurt flush, the blink of a hunter just hit, the torch. */

@@ -244,6 +244,115 @@ test('each habit keeps it on its feet, and grazing takes its mouth to the grass 
   }
 });
 
+/** A horse a second before it begins a habit, and then `s` seconds into it. */
+function doing(kind, name, who = 11) {
+  const r = ride(kind);
+  const opts = { who, habits: { [name]: 1 } };
+  r.t = 5000 - habitAt(5000, who, opts.habits).s + 6.5 - 1;
+  r.run(1, 0, 0, opts);
+  r.on = () => r.go(0, 0, DT, opts);
+  return r;
+}
+/** The lowest point of what a mesh is made of, as it is bent just now. */
+function lowest(o) {
+  let low = 9;
+  o.traverse((m) => {
+    if (!m.isMesh) return;
+    const n = m.geometry.attributes.position.count;
+    for (let i = 0; i < n; i += 3) low = min(low, m.getVertexPosition(i, V).applyMatrix4(m.matrixWorld).y);
+  });
+  return low;
+}
+
+test('the alpha rears: up on two planted hooves, striking, his rider back in the saddle, and down with one knock', () => {
+  const r = doing('alpha', 'rear');
+  const { legs, gone } = r.m;
+  const behind = [2, 3].map((i) => r.sole(i).clone());
+  let [high, back, struck, thuds, puffs, low, jump] = [0, 0, 0, 0, 0, 9, 0];
+  let was = null;
+  for (let i = 0; i < 390; i++) {
+    r.on();
+    const fore = [0, 1].map((n) => r.sole(n).y);
+    high = max(high, min(...fore));
+    back = min(back, r.seat.pitch);
+    struck = max(struck, abs(fore[0] - fore[1]));
+    if (gone.thud) { thuds += gone.thud; gone.thud = 0; }
+    if (gone.snort) { puffs++; gone.snort = false; }
+    [2, 3].forEach((n, j) => {
+      assert.ok(legs[n].down && r.sole(n).distanceTo(behind[j]) < 0.02, `hind hoof ${n} stays where it is (${r.sole(n).distanceTo(behind[j]).toFixed(3)} at ${(i * DT).toFixed(2)})`);
+    });
+    if (i % 5 === 0) low = min(low, lowest(r.m.parts.body));
+    // (But for his ears, which flick.)
+    const now = joints(r.m).filter((o) => o !== r.m.parts.earL && o !== r.m.parts.earR).map((o) => o.quaternion.clone());
+    if (was) now.forEach((q, n) => { jump = max(jump, q.angleTo(was[n])); });
+    was = now;
+  }
+  assert.ok(high > 0.75, `both fore hooves are up (${high.toFixed(2)} m)`);
+  assert.ok(back < -0.6, `the saddle goes back with him (${back.toFixed(2)})`);
+  assert.ok(struck > 0.2, `he strikes with one and then the other (${struck.toFixed(2)})`);
+  assert.ok(low > -0.03, `nothing of him is in the ground (${low.toFixed(3)})`);
+  assert.ok(jump < 0.35, `and nothing jumps (${jump.toFixed(2)})`);
+  assert.equal(thuds, 1, 'he comes down once, hard');
+  assert.equal(puffs, 1, 'and snorts');
+  for (const i of [0, 1, 2, 3]) assert.ok(abs(r.sole(i).y) < 0.015, `hoof ${i} is on the ground again`);
+});
+
+test('he trots on the spot, two hooves and two, and arches his neck higher than the bay', () => {
+  const r = doing('alpha', 'dance');
+  const seen = new Set();
+  for (let i = 0; i < 330; i++) {
+    r.on();
+    const up = [0, 1, 2, 3].filter((n) => r.sole(n, TOE).y > 0.05);
+    if (up.length) seen.add(up.join(''));
+  }
+  assert.ok(seen.has('03') && seen.has('12'), `across: ${[...seen]}`);
+  assert.ok(![...seen].some((s) => s.length > 2), `never more than two of them (${[...seen]})`);
+  const arch = ['horse', 'alpha'].map((k) => {
+    const m = ride(k).run(3, 3.6).m;
+    return m.bent.neck[0].morphTargetInfluences[0];
+  });
+  assert.ok(arch[1] > arch[0] + 0.1, `${arch.map((v) => v.toFixed(2))}`);
+});
+
+test('a warhorse\'s cloth hangs, is lifted by the knee under it, streams at a gallop, and is clear of the ground', () => {
+  assert.equal(buildHorseModel('horse').bent.bib.length, 0, 'the bay has none');
+  for (const kind of ['alpha', 'dash', 'solana', 'klever', 'cronos']) {
+    const { bent } = buildHorseModel(kind);
+    assert.ok(bent.capes.every((c) => c.length) && bent.bib.length, kind);
+  }
+  const hem = (r, list) => {
+    let [y, z] = [9, 0];
+    for (const m of list) {
+      const n = m.geometry.attributes.position.count;
+      for (let i = 0; i < n; i += 5) {
+        m.getVertexPosition(i, V).applyMatrix4(m.matrixWorld);
+        r.m.root.worldToLocal(V);
+        if (V.y < y) [y, z] = [V.y, V.z];
+      }
+    }
+    return [y, z];
+  };
+  const r = ride('alpha').run(1, 0, 0, { still: true });
+  const [y0, z0] = hem(r, r.m.bent.capes[0]);
+  assert.ok(y0 > 0.6 && y0 < 0.9, `the cloth over his haunches ends at ${y0.toFixed(2)}`);
+  r.run(3, 15);
+  let [y, z] = [0, 0];
+  for (let i = 0; i < 24; i++) {
+    r.go(15);
+    const h = hem(r, r.m.bent.capes[0]);
+    y += h[0] / 24;
+    z += h[1] / 24;
+  }
+  assert.ok(y > y0 + 0.02 && z < z0 + 0.05, `it flies (${y0.toFixed(2)}, ${z0.toFixed(2)} to ${y.toFixed(2)}, ${z.toFixed(2)})`);
+  const t = ride('alpha').run(3, 3.9);
+  let lift = 0;
+  for (let i = 0; i < 90; i++) {
+    t.go(3.9);
+    lift = max(lift, t.m.bent.bib[0].morphTargetInfluences[0]);
+  }
+  assert.ok(lift > 0.5, `his knee takes the cloth before it with it (${lift.toFixed(2)})`);
+});
+
 test('the seat goes with the back, and the token warhorses and the alpha have the bay\'s joints', () => {
   const r = ride('horse').run(2, 3.9);
   let [lo, hi] = [9, -9];
