@@ -345,3 +345,8 @@ test('Orsolen goes with his staff as a man does with a stick, and has the jaw of
   });
   minding('starwright', ([staff, spanner], at) => { assert.ok(staff.y > 0.75, `${at}: the staff is up ${staff.y.toFixed(2)}`); assert.ok(spanner.y > -0.12, `${at}: the spanner is up ${spanner.y.toFixed(2)}`); }, 200);
 });
+
+test('the Red Huntress has her bow leaned out from her, the top of it up, and does not lay it on the ground', () => {
+  eachHold('redhuntress', ([w], at) => assert.ok(w.y > (/idle/.test(at) ? 0.5 : 0.05), `${at}: up ${w.y.toFixed(2)}`));
+  minding('redhuntress', ([w], at) => assert.ok(w.y > 0.45, `${at}: up ${w.y.toFixed(2)}`), 260);
+});

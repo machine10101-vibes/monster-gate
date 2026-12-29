@@ -46,6 +46,9 @@ const WALKERS = [
   ['bleedingknight', 1.2, 3.2, 0.16, ['wander', 'redcleave', 'tilt', 'brokenoath', 'crescent'], null],
   ['moonbound', 1.4, 4.2, 0.16, ['wander', 'rake', 'moonleap', 'howl', 'frenzy', 'brokenchain', 'recover'], null],
   // (The cleaver goes into the floor when it chops, which is what 'windup' is, and has to be pulled out: tests/larderthing-model.test.js sees to it that nothing else does.)
+  // (What she shoots stands in the floor by its point, and her hedge has roots: she herself, her bow and her coat are held to less in
+  // tests/redhuntress-model.test.js, and so is how she ends: a bush of them has her.)
+  ['redhuntress', 1.3, 3.7, 0.32, ['wander', 'bouquet', 'briarshot', 'roserain', 'thicket', 'callthepack'], null],
   ['larderthing', 1.1, 2.9, 0.85, ['wander', 'slabchop', 'meathook', 'retch', 'pantry', 'recover'], null],
   ['sunwyrm', 1.3, 3.4, 0.26, ['wander', 'sunbreath', 'tailwheel', 'wingbeat', 'fallingworks', 'recover'], null],
   ['grizzly', 1.4, 4.2, 0.12, ['roar']],
