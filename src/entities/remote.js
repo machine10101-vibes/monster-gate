@@ -341,6 +341,7 @@ export class RemoteHunter {
       }
       return;
     }
+    b.riderName = this.name;
     b.setMount(kind, this.clock < 0.5);
   }
 

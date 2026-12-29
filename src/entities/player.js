@@ -36,8 +36,9 @@ import { minePose } from './minePose.js';
 import { bagOut, catchPose, reachCatch, tickCatch } from '../systems/catchHaul.js';
 import { cookPose, reachSpit, servePose, tickSpit } from '../systems/cookSpit.js';
 import { chopPose } from './chopPose.js';
-import { animateHorse, buildHorseModel, disposeHorseModel, hoofFalls, layReins } from '../world/horseModels.js';
+import { animateHorse, buildHorseModel, disposeHorseModel, hoofFalls, layReins, whose } from '../world/horseModels.js';
 import { MOUNTS, isMountKind } from '../data/mounts.js';
+import { worldSeconds } from '../world/worldClock.js';
 import { ROGUE_TIMERS, SMOKE_REVEAL, STEALTH_PACE, isHidden } from '../systems/rogue.js';
 
 const R = 0.32;
@@ -477,6 +478,7 @@ export class Player {
     }
     this.mountKind = kind;
     this.lastHoofPh = null;
+    this.riderNo = null;
     // The horse is called up and sent off in a cloud of dust.
     if (!quiet) this.game.fx?.burst?.(this.pos.x, this.pos.y + 0.5, this.pos.z, [0xc9b68e, 0xa8916a, 0xd9c9a0], 16, 2.2, 0.11, 0.6, 1.2, 0.5);
     if (kind) {
@@ -1367,12 +1369,14 @@ export class Player {
       return;
     }
     g.audio.hoof?.();
-    if (this.speed > 5) g.fx.dust(this.pos.x - Math.sin(this.yaw) * 0.8, this.pos.y, this.pos.z - Math.cos(this.yaw) * 0.8, 2, 0.9);
+    // The dust goes up from the hoof that came down, or from behind a mount that does not say which.
+    const [x, y, z] = h.gone ? h.gone.at.toArray() : [this.pos.x - Math.sin(this.yaw) * 0.8, this.pos.y, this.pos.z - Math.cos(this.yaw) * 0.8];
+    if (this.speed > 5) g.fx.dust(x, y, z, 2, 0.9);
     // A token warhorse at a run (the same pace that raises the dust, so every screen agrees) strikes motes of its token's colours from the ground, one colour to a hoof.
     const sparks = MOUNTS[this.mountKind]?.sparks;
     if (sparks && this.speed > 5) {
       this.hoofN = ((this.hoofN || 0) + 1) % sparks.length;
-      g.fx.dust(this.pos.x - Math.sin(this.yaw) * 1.1, this.pos.y + 0.05, this.pos.z - Math.cos(this.yaw) * 1.1, 3, 1.5, sparks[this.hoofN]);
+      g.fx.dust(x, y + 0.05, z, 3, 1.5, sparks[this.hoofN]);
     }
   }
 
@@ -3447,7 +3451,16 @@ export class Player {
     const m = this.model;
     const horse = this.mountModel;
     const sc = horse.scale;
-    const seat = animateHorse(horse, this.game.time, dt, this.speed, { turn: this.yawRate });
+    // Its hooves stand on the ground where they came down, and what it does as it waits is the same on every screen.
+    const seat = animateHorse(horse, this.game.time, dt, this.speed, {
+      turn: this.yawRate, clock: worldSeconds(), ridden: true,
+      who: (this.riderNo ??= whose(this.riderName ?? this.game.character?.name)),
+      at: Object.assign((this.rideAt ??= {}), { x: this.pos.x, y: this.pos.y, z: this.pos.z, yaw: this.yaw }),
+      ground: (this.rideGround ??= (x, z) => {
+        const w = this.game.world;
+        return (w?.footAt || w?.heightAt)?.call(w, x, z);
+      }),
+    });
     const p = seat.pitch;
     const r = seat.roll;
     // The hip joint SEAT_LIFT above the seat, with the body tilted as the saddle is.

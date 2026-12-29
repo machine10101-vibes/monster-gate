@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { HUNTER_LEVEL_MAX, MOUNTS, MOUNT_ORDER, TOKEN_SUPPLY, isLimitedMount, isMountKind, mountBlock, mountProduct, normalizeMounts, productMount, rideLevelBlock } from '../src/data/mounts.js';
 import { CREST, CREST_KINDS, CREST_LOOKS, GLOW, crestGeometry } from '../src/world/horseCrests.js';
 import { HORSE_KINDS, horseKind, horseReady } from '../src/world/horseModels.js';
+import { GIVE } from '../src/world/horseForm.js';
 import { Progress } from '../src/systems/progress.js';
 import { captureAct, cleanAct } from '../src/net/hunterAct.js';
 import { SPEED_MAX } from '../server/protocol.js';
@@ -132,12 +133,14 @@ test('each token warhorse is sculpted with its logo at the centre of the chestpl
     const croup = k.crest.croup;
     assert.ok(croup, `${id} carries a logo on the croup`);
     assert.equal(Math.abs(croup.at[0]), 0);
-    assert.ok(croup.at[1] > 0.25 && croup.at[1] < 0.5, `${id}: on top of the quarters (${croup.at[1]})`);
-    assert.ok(croup.at[2] < -0.3 && croup.at[2] > -0.7, `${id}: behind the saddle, ahead of the tail (${croup.at[2]})`);
+    // It goes with the croup, whose joint is at the loins.
+    const [up, back] = [croup.at[1] + GIVE[1] / 100, croup.at[2] + GIVE[2] / 100];
+    assert.ok(up > 1.43 && up < 1.68, `${id}: on top of the quarters (${up})`);
+    assert.ok(back < -0.38 && back > -0.78, `${id}: behind the saddle, ahead of the tail (${back})`);
     assert.ok(croup.scale > 0.6 && croup.scale < 1);
     const tri = (g) => (g?.solid ? g.solid.index.count / 3 : 0) + (g?.glow ? g.glow.index.count / 3 : 0);
     assert.ok(tri(k.geos.neck) > tri(alpha.geos.neck) + 400, `${id}: blades down the crinet`);
-    assert.ok(k.geos.neck.glow && k.geos.head.glow && k.geos.footFL.glow, `${id}: lit blade edges, horn and shoes`);
+    assert.ok(k.geos.neck.glow && k.geos.head.glow && k.geos.hoofFL.glow, `${id}: lit blade edges, horn and shoes`);
     seen.add(k.tris);
   }
   assert.equal(seen.size, 4, 'four different horses');

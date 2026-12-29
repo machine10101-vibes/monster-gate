@@ -3,6 +3,7 @@ import { toonMaterial } from '../engine/materials.js';
 import { withSkins } from '../engine/skins.js';
 import { FLOOR_Y } from './stable.js';
 import { buildHorseModel, animateHorse, layReins, horseReady, warmHorse } from './horseModels.js';
+import { worldSeconds } from './worldClock.js';
 import { CUPOLA, PADDOCK, RIDING, buildRidingRoof } from './ridingHall.js';
 import { buildRidingInterior } from './ridingInterior.js';
 import { buildCompass, buildPaddock, buildRidingBody, buildRidingSign, buildVane } from './ridingYard.js';
@@ -34,7 +35,9 @@ export const RIDING_SPOTS = {
   horse: { x: PADDOCK.x + 2.0, z: PADDOCK.z - 2.0, yaw: 2.55 },
 };
 
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+/** What the two do with their day, and how often each: the bay is out at grass, the alpha has its door to look over. */
+const PADDOCK_DAY = { graze: 9, look: 2, stand: 1, rest: 2, shake: 1, stamp: 1, round: 1, snort: 1, toss: 0.5, whinny: 0.4 };
+const STALL_DAY = { look: 5, stand: 2, toss: 1.5, snort: 1.5, shake: 1, whinny: 1, stamp: 1, rest: 1 };
 
 let cache = null;
 function geometry(seed) {
@@ -320,14 +323,15 @@ export function placeRidingStable(world, opts) {
   const tick = (t, dt) => {
     stable.vane.spin.rotation.y = windYaw(t) - site.yaw;
     if (!shown) return;
+    const clock = worldSeconds();
     const bay = horses.horse;
     if (bay) {
-      animateHorse(bay, t, dt, 0, { graze: clamp(0.6 + Math.sin(t * 0.09 + 1.7) * 1.4, 0, 1) });
+      animateHorse(bay, t, dt, 0, { clock, who: 3, habits: PADDOCK_DAY });
       layReins(bay, null);
     }
     const alpha = horses.alpha;
     if (alpha) {
-      animateHorse(alpha, t, dt, 0, { still: false });
+      animateHorse(alpha, t, dt, 0, { clock, who: 8, habits: STALL_DAY });
       layReins(alpha, null);
     }
   };
