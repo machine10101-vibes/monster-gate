@@ -21,6 +21,7 @@ import { createCombatLoot } from './combat-loot.js';
 import { GEAR_REQ_STATS, meetsGear, usableArmor } from './gearGate.js';
 import { createPvpRuntime } from './pvp.js';
 import { createGroupFinder } from './groupFinder.js';
+import { createHirelings } from './hirelings.js';
 import { createFinderRuns } from './finderRuns.js';
 import { createFinderBoard } from './finderBoard.js';
 import { groupsAfter, normalizeGroups } from '../src/data/finderRecord.js';
@@ -460,7 +461,10 @@ export class World {
       damageFor: (player, combo) => this.blowOf(player, combo),
       heldDown: (monster) => !!this.runs?.holdsDown(monster),
       patronOf: (champion, monster) => this.runs.patron(champion, monster),
-      sharersOf: (hunter, monster) => this.runs.sharers(hunter, monster),
+      sharersOf: (hunter, monster) => this.runs.sharers(hunter, monster).length,
+      taught: (hunter, monster, shares) => this.runs.sharers(hunter, monster).forEach((c, i) => {
+        if (c.hire) this.hirelings.learn(this.ownerOf(c), c, shares[i]);
+      }),
       weightOf: (by, monster) => this.runs?.weightOf(by.id, monster) || 1,
       onHit: (by, monster, dealt, felled) => {
         if (monster.zone === 'cave') provoke(monster, by.id, Math.max(1, dealt), this.runs.roleOf(by.id), this.now());
@@ -529,7 +533,18 @@ export class World {
     this.pvp = opts.pvp || createPvpRuntime(this, { random: opts.combatRandom, arenaRandom: opts.arenaRandom, shrineRandom: opts.shrineRandom, countdownMs: opts.pvpCountdownMs, levelOf: opts.pvpLevelOf, cup: opts.pvpCup });
     // Groups of the Group Finder on their way through an instance, and the champions with them.
     const finderBusy = (s) => !!(s.pvpMatchId || s.pvpProposalId || s.riftRunId || s.charterActive || s.charterBusy);
+    // The hunters for hire at Gilantre's tavern.
+    this.hirelings = createHirelings({
+      now: () => this.now(),
+      send: (session, type, data) => send(session.ws, type, data),
+      persist: () => this.persist,
+      serial: (fn) => this.market.serial(fn),
+      levelOf: (s) => hunterLevel((stat) => levelForXp(s[`${stat}Xp`] || 0, stat)),
+      out: (session, id) => this.runs.hiredBy(session).some((c) => c.hire === id),
+      refit: (c, record) => this.runs.refit(c, record),
+    });
     this.runs = createFinderRuns({
+      hireOf: (session, id) => this.hirelings.of(session, id),
       now: () => this.now(),
       send: (session, type, data) => send(session.ws, type, data),
       live: (id) => this.players.get(id),
@@ -652,6 +667,7 @@ export class World {
   }
 
   async idle() {
+    await this.hirelings.saveAll([...this.players.values()]);
     const pending = [...this.pendingSaves];
     if (pending.length) await Promise.all(pending);
     await this.persist?.flushAll?.();
@@ -887,6 +903,19 @@ export class World {
           send(session.ws, 'social_result', { request_id: String(msg.request_id || ''), ok: false, message: err.message });
         }
       }
+      else if (msg.type === 'hire_take' || msg.type === 'hire_gear') {
+        const request_id = String(msg.request_id || '');
+        try {
+          if (!session.limiter.allowFinder()) throw new ProtocolError('rate', 'Slow down.');
+          const done = await (msg.type === 'hire_take' ? this.hirelings.take(session, msg) : this.hirelings.gear(session, msg));
+          send(session.ws, 'social_result', { request_id, ok: true, ...done });
+        } catch (err) {
+          if (!(err instanceof ProtocolError)) console.warn('hired hunters', err?.message || err);
+          send(session.ws, 'social_result', { request_id, ok: false, message: err instanceof ProtocolError ? err.message : 'World 1 could not do that. Try again.' });
+          // Whatever went wrong, the screen learns how things stand.
+          if (!session.guest) this.hirelings.tell(session);
+        }
+      }
       else if (msg.type === 'tackle_buy') {
         try {
           const paid = await this.tackleBuy(session, msg);
@@ -1100,6 +1129,7 @@ export class World {
         // the previous socket's disconnect write was still in flight.
         // MG-SEC-11: list then create with the account UUID (never a hashed record id).
         await this.persist.flush?.(ident.userId);
+        await this.hirelings.settled(ident.userId);
         const listed = await this.persist.listCharacters(ident.userId);
         const storedName = slot?.pose?.name;
         const match = listed.find((c) => {
@@ -1186,6 +1216,7 @@ export class World {
       riftClearAt: Number(row?.state?.riftClearAt) || 0,
       movedAt: 0,
     });
+    this.hirelings.load(session, row);
     await this.refreshAppearance(session);
     if (session.gone || session.ws.readyState !== WebSocket.OPEN) return;
     this.players.set(session.id, session);
@@ -1216,7 +1247,7 @@ export class World {
       resumeToken: token,
       resumed: !!slot,
       you: { id: session.id, name: session.name, guest: false, user_id: ident.userId,
-        pvp_rating: session.pvpRating, pvp_wins: session.pvpWins, pvp_losses: session.pvpLosses, pvp_log: session.pvpLog, pvp_field: session.pvpField, pvp_gauntlet: session.pvpGauntlet, pvp_cup: session.pvpCup, pvp_lessons: session.pvpLessons, finder_groups: session.finderGroups },
+        hires: session.hires, pvp_rating: session.pvpRating, pvp_wins: session.pvpWins, pvp_losses: session.pvpLosses, pvp_log: session.pvpLog, pvp_field: session.pvpField, pvp_gauntlet: session.pvpGauntlet, pvp_cup: session.pvpCup, pvp_lessons: session.pvpLessons, finder_groups: session.finderGroups },
       pose: { x: home.x, y: home.y, z: home.z, yaw: home.yaw, zone: home.zone },
       // The match they are still in: told of at once, after the snapshot (pvp_match_start).
       pvp_seat: seated ? session.pvpMatchId : null,
@@ -1242,6 +1273,8 @@ export class World {
       finder_marks: true,
       /** ... and has a skill for each role, and hunters who help each other up. */
       finder_roles: true,
+      /** ... and hunters bring those they have hired at the tavern (server/hirelings.js). */
+      hirelings: true,
       pvp_seat_ms: this.pvp.seatMs,
       world_ms: this.now(),
       resources: this.resourceEdits,
@@ -1658,6 +1691,13 @@ export class World {
   }
 
   /** The fishing supplies stall at Windward Haven sells a tool: World 1 takes the gold and records the tool in one save. */
+  /** The hunter who hired one, wherever they are now; null when they are not in the world. */
+  ownerOf(c) {
+    const run = this.runs.runOf(c.id);
+    const p = run?.people.find((x) => x.key === c.owner);
+    return p ? this.players.get(p.id) || null : null;
+  }
+
   async tackleBuy(session, msg) {
     if (session.guest || !session.userId || !this.persist?.buyTool) throw new ProtocolError('auth', 'Sign in to buy fishing tools in World 1.');
     const tool = String(msg.tool || '');
@@ -2446,6 +2486,7 @@ export class World {
 
   async saveAll() {
     for (const p of this.players.values()) this.persistPose(p);
+    await this.hirelings.saveAll([...this.players.values()]);
     // Active movement continually resets the debounce. Commit positions on
     // this cadence so an instance restart cannot rewind a long-running hunt.
     await this.persist?.flushAll?.();
@@ -2499,6 +2540,7 @@ export class World {
         }
       }
       const saved = this.persistPose(session, true);
+      void this.hirelings.save(session, true);
       if (closeSocket && session.ws.readyState === WebSocket.OPEN) session.ws.close();
       if (occupiedSlot) {
         this.joinQueue.recordSlotOpen();
@@ -3290,6 +3332,7 @@ export class World {
     this.finder.tick();
     this.joinQueue.expire(t);
     for (const p of [...this.players.values()]) {
+      if (p.hiresDirty) void this.hirelings.save(p);
       if (t - p.last > IDLE_MS) {
         // A connection that went silent (a phone asleep, a lost network), not a hunter who chose to go.
         this.drop(p, true, true);

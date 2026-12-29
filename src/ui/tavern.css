@@ -1,0 +1,76 @@
+/* The tavern's book of hunters for hire (src/ui/tavern.js): the five down one side, the one looked at on the other. */
+.hire { --gf-tank: #6fa8ff; --gf-healer: #6fdc8c; --gf-dps: #ff8268; --hire-line: rgba(237, 200, 116, 0.28); display: grid; grid-template-columns: 212px minmax(0, 1fr); gap: 14px; align-items: start; font-family: var(--font-body); color: #ece6da; }
+.hire :is(p, small, h3, h4) { margin: 0; }
+.hire-list { position: sticky; top: 0; display: grid; gap: 6px; }
+.hire-card, .hire-slot { display: flex; align-items: center; gap: 9px; min-width: 0; font-family: inherit; text-align: left; color: #ece6da; background: rgba(8, 7, 12, 0.5); border: 1px solid var(--hire-line); border-radius: 6px; cursor: pointer; }
+.hire-card { min-height: 60px; padding: 6px 9px 6px 7px; }
+:is(.hire-card, .hire-slot):hover { border-color: var(--mg-gold); }
+:is(.hire-card, .hire-slot):focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+:is(.hire-card, .hire-slot).on { background: linear-gradient(180deg, rgba(237, 200, 116, 0.2), rgba(237, 200, 116, 0.07)); border-color: var(--mg-gold-hi); box-shadow: inset 0 0 0 1px rgba(231, 197, 106, 0.55); }
+.hire-card .hunter-portrait { flex: none; width: 46px; height: 46px; border-width: 2px; font-size: 11px; }
+.hire-card:not(.hired) .hunter-portrait { filter: saturate(0.55) brightness(0.85); }
+.hire-card .gf-icon { width: 20px; height: 20px; }
+.hire-who { flex: 1; min-width: 0; }
+.hire-who b { display: block; font-size: 15px; }
+.hire-who small, .hire-words small { display: block; font-size: 12.5px; color: #b3a995; }
+.hire-who em { font-style: normal; }
+.hire-who small::first-letter { text-transform: uppercase; }
+.hire-page { display: grid; gap: 11px; min-width: 0; }
+.hire-head h3 { font: 600 21px var(--font-body); color: #ffe9a6; }
+.hire-head h3 small { font-size: 15px; font-weight: 400; color: #b3a995; }
+.panel-card .hire-head p { margin-top: 3px; font-size: 14.5px; font-style: italic; color: #d8cfbd; }
+.hire-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; overflow: hidden; background: var(--hire-line); border: 1px solid var(--hire-line); border-radius: 6px; }
+.hire-facts span { padding: 7px 11px; background: #15121b; }
+.hire-facts small { display: block; font-size: 12.5px; color: #b3a995; }
+.hire-facts b { font-size: 17px; }
+.hire-xp { position: relative; height: 20px; overflow: hidden; background: #0c0a11; border: 1px solid var(--hire-line); border-radius: 10px; }
+.hire-xp i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#7a5fc4, #4c3690); }
+.hire-xp span { position: relative; display: block; font-size: 12.5px; line-height: 18px; text-align: center; color: #fff; text-shadow: 0 1px 2px #000; }
+.hire-gear { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.hire-slots { display: grid; gap: 5px; }
+.hire-slot { min-height: 46px; padding: 3px 9px 3px 4px; }
+.hire-slot.given { border-left: 3px solid var(--mg-gold-hi); padding-left: 2px; }
+.hire-slot:not(.given) .hire-words b { font-weight: 400; color: #b3a995; }
+.hire-pic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; overflow: hidden; background: radial-gradient(circle at 50% 35%, #3b3345, #100d16); border: 1px solid rgba(237, 200, 116, 0.3); border-radius: 5px; }
+.hire-pic :is(canvas, img) { width: 100%; height: 100%; }
+.hire-words { flex: 1; min-width: 0; }
+.hire-words b { display: block; font-size: 14px; font-weight: 600; line-height: 1.25; }
+.hire-choices { position: sticky; top: 0; display: grid; gap: 5px; }
+.hire-choices h4 { font: 400 14px var(--font-body); color: #b3a995; }
+.hire-choices h4 b { color: #ffe9a6; }
+.hire-choice { display: flex; align-items: center; gap: 9px; min-height: 50px; padding: 4px 6px 4px 5px; background: rgba(8, 7, 12, 0.5); border: 1px solid var(--hire-line); border-radius: 6px; }
+.hire-choice.cannot { opacity: 0.6; }
+.hire-choice .mg-btn { flex: none; min-height: 36px; padding: 6px 13px; }
+.panel-card .hire-none, .panel-card .hire-pitch p, .panel-card .hire-foot p { font-size: 14px; line-height: 1.4; color: #cfc6b4; }
+.hire-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 10px; border-top: 1px solid var(--hire-line); }
+.hire-foot .mg-btn { flex: none; min-height: 42px; padding: 8px 18px; }
+.hire .mg-btn:disabled { opacity: 0.5; cursor: default; }
+
+@media (max-width: 700px) {
+  .hire { grid-template-columns: minmax(0, 1fr); }
+  .hire-list { position: static; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .hire-card { flex-direction: column; justify-content: center; gap: 3px; padding: 6px 2px; text-align: center; }
+  .hire-card .gf-icon { display: none; }
+  .hire-who { width: 100%; }
+  .hire-who b { overflow: hidden; font-size: 12.5px; text-overflow: ellipsis; }
+  .hire-who small { font-size: 11px; }
+  .hire-who em { display: none; }
+  .hire-gear { grid-template-columns: minmax(0, 1fr); }
+  .hire-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* What fits comes first: it answers the slot that was just pressed. */
+  .hire-gear.picking .hire-choices { order: -1; position: static; }
+  .hire-foot { flex-wrap: wrap; }
+}
+/* A phone on its side. */
+@media (max-height: 480px) {
+  .hire { grid-template-columns: 158px minmax(0, 1fr); gap: 10px; }
+  .hire-card { min-height: 44px; padding: 2px 6px 2px 4px; }
+  .hire-card .hunter-portrait { width: 34px; height: 34px; }
+  .hire-who em { display: none; }
+  .hire-page { gap: 8px; }
+  .hire-head h3 { font-size: 17px; }
+  .panel-card .hire-head p { font-size: 13px; }
+  .hire-facts span { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 3px 8px; }
+  .hire-facts b { font-size: 14px; }
+  .hire-facts small { font-size: 11.5px; }
+}

@@ -1,8 +1,9 @@
 import { CHAMPIONS } from '../src/data/champions.js';
 import { FINDER_SIZE, ROLE_EFFECTS } from '../src/data/groupFinder.js';
+import { hireLevel, hireWorn, hirelingById } from '../src/data/hirelings.js';
 import { SHOT_RANGE } from '../src/data/arenaSkills.js';
 import { WEAPON_WAYS, gapOf, weaponWay } from '../src/data/arenaBlows.js';
-import { agilitySpeed, strengthMultiplier } from '../src/data/combatStats.js';
+import { agilitySpeed, staminaHp, strengthMultiplier } from '../src/data/combatStats.js';
 import { TIDE_DEN } from '../src/data/tideDen.js';
 import { levelForXp } from '../src/data/gathering.js';
 import { bodyOf } from './monsterMotion.js';
@@ -38,6 +39,8 @@ export function mightOf(role, item, arm, strength, measure) {
   const sword = (9 * measure.weapon * strengthMultiplier(measure.stats.strength) * 1.17) / mean(WEAPON_WAYS.onesword.gaps);
   return clamp((MIGHT[role] * sword) / paceOf(item, arm, strength), 0.15, 4);
 }
+/** Those a hunter has hired fight by their own level and gear (src/data/hirelings.js), and a good deal better than a stand-in would. */
+const HIRED = 1.35;
 const HEARTY = { tank: 1.6, healer: 1.15, dps: 1 };
 /** How they stand up again: after this long, or a while longer where there is still fighting. */
 const DOWN_MS = 14_000;
@@ -68,19 +71,44 @@ export function createDenChampions(hooks) {
   /** Looking for a way is the one thing here that costs: one search a turn, whoever asks. */
   let searchedAt = -1;
 
-  /** A champion made up to the hunters' own measure, standing by the gate. */
-  function make(run, { id, role }, hunters) {
-    const measure = measureOf(hunters);
-    const c = makeChampion(CHAMPIONS.find((x) => x.id === id), measure, 'even', HEARTY[role]);
+  /** A hunter for hire as they are now: their level, and what they have been given. */
+  function hired(spec, record, role) {
+    const level = hireLevel(record);
+    const { weapon, armor, upgrades } = hireWorn(spec, record);
+    const stats = Object.fromEntries(['strength', 'agility', 'stamina', 'attack', 'defense', 'spirit'].map((id) => [id, level]));
+    const c = makeChampion(spec, { stats, hp: 20 + staminaHp(level), weapon: 1, defense: 0 }, 'even', HEARTY[role], null, { level, weapon, armor });
+    c.combatUpgrades = upgrades;
+    return c;
+  }
+  /** What they may cast in here: the skills that are a blow and leave them standing where they are. */
+  const castable = (kit) => kit.filter((a) => a.hit > 0 && !a.move && ['front', 'around', 'shot', 'near', 'spot', 'foe'].includes(a.on));
+  /** What a hired hunter's blows come to: they are measured against themselves, so a better weapon and every level tell. */
+  const mightOfHired = (c, item, arm) => HIRED * mightOf(c.role, item, arm, statOf(c, 'strength'), measureOf([c]));
+  /** They have gained a level, in the middle of it all: stronger at once, and back on their feet no sooner for it. */
+  function refit(c, record) {
+    const next = hired(hirelingById(c.hire), record, c.role);
+    const item = hooks.itemOf(next);
+    for (const k of ['strengthXp', 'agilityXp', 'staminaXp', 'attackXp', 'defenseXp', 'spiritXp', 'level', 'weapon', 'combatWeapon', 'held', 'combatArmor', 'armor', 'combatUpgrades', 'skillsLearned']) c[k] = next[k];
+    if (c.hp > 0) c.hp = Math.min(next.maxHp, c.hp + next.maxHp - c.maxHp);
+    c.maxHp = next.maxHp;
+    c.kit = castable(next.kit);
+    const arm = weaponWay(item);
+    Object.assign(c.mind, { item, arm, ranged: item.kind === 'ranged', might: mightOfHired(c, item, arm), pace: RUN * agilitySpeed(statOf(c, 'agility')) });
+  }
+
+  /** A champion made up to the hunters' own measure, or somebody's hired hunter ({ hire, record, owner }), standing by the gate. */
+  function make(run, { id, role, hire = null, record = null, owner = null }, hunters) {
+    const measure = hire ? null : measureOf(hunters);
+    const c = hire ? hired(hirelingById(hire), record, role) : makeChampion(CHAMPIONS.find((x) => x.id === id), measure, 'even', HEARTY[role]);
+    if (hire) Object.assign(c, { hire, owner });
     const item = hooks.itemOf(c);
     const arm = weaponWay(item);
     Object.assign(c, { role, zone: 'cave', runId: run.id, denCopy: run.den?.id || null });
     c.mind = {
-      item, arm, might: mightOf(role, item, arm, statOf(c, 'strength'), measure), ranged: item.kind === 'ranged', pace: RUN * agilitySpeed(statOf(c, 'agility')), state: 'idle', since: now(), span: 0, combo: 0, swings: 0, casts: 0, vx: 0, vz: 0,
+      item, arm, might: hire ? mightOfHired({ ...c, role }, item, arm) : mightOf(role, item, arm, statOf(c, 'strength'), measure), ranged: item.kind === 'ranged', pace: RUN * agilitySpeed(statOf(c, 'agility')), state: 'idle', since: now(), span: 0, combo: 0, swings: 0, casts: 0, vx: 0, vz: 0,
       foe: null, blow: null, strikeAt: 0, castAt: now() + 2500, healAt: 0, way: null, wayAt: -Infinity, wayTo: null, lostAt: 0, flee: null, fleeAt: 0, rolledAt: -Infinity, flight: null, hurtAt: -Infinity, side: random() < 0.5 ? 1 : -1, upAt: 0,
     };
-    // What they may cast in here: the skills that are a blow and leave them standing where they are.
-    c.kit = c.kit.filter((a) => a.hit > 0 && !a.move && ['front', 'around', 'shot', 'near', 'spot', 'foe'].includes(a.on));
+    c.kit = castable(c.kit);
     place(run, c, run.gate.x, run.gate.z);
     return c;
   }
@@ -415,7 +443,7 @@ export function createDenChampions(hooks) {
   }
 
   return {
-    make, place, turn, pose, raise,
+    make, place, turn, pose, raise, refit,
     /** A blow has landed on one of them. */
     hurt(c, t) {
       c.mind.hurtAt = t;

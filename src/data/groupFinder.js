@@ -23,6 +23,9 @@ import { VELTHRA_DEN } from './velthraDen.js';
  * `full` waits for four hunters in their places; `fill` lets champions (src/data/champions.js) take the places nobody
  * has come for, so that every sign-up comes to a group; with neither, two hunters are enough. Short of four, those who
  * want champions and those who want hunters only are not put together: one of them would not get what they asked for.
+ *
+ * `hires` are the hunters for hire somebody on the ticket brings along (src/data/hirelings.js): [{ id, roles, hire, owner,
+ * name, cls }]. They hold places of their own as a member of the party would, and answer no ready check.
  */
 export const FINDER_ROLES = ['tank', 'healer', 'dps'];
 export const FINDER_ROLE_LABEL = { tank: 'Tank', healer: 'Healer', dps: 'Damage' };
@@ -173,27 +176,33 @@ export function emptyPlaces(members) {
   return open.slice(0, Math.max(0, FINDER_SIZE - members.length));
 }
 
+/** Everybody a ticket brings: its hunters, and those they have hired. */
+export const companyOf = (t) => (t.hires?.length ? [...t.members, ...t.hires] : t.members);
+const hiring = (t) => !!t.hires?.length;
+/** Whoever asked for hunters only is not given somebody else's hired ones, unless they chose to join that very hunter. */
+export const mingles = (a, b) => a.answers === b.id || b.answers === a.id || ((!hiring(a) || b.fill || hiring(b)) && (!hiring(b) || a.fill || hiring(a)));
+
 /** Whether two tickets, neither for a full group, want the same of the places nobody comes for. */
 export const alike = (a, b) => !!a.fill === !!b.fill;
 
 /** Tickets of one make are tried only this many deep: the ones after would give the same groups to later comers. */
 const DEEP = 3;
-const makeOf = (t) => t.members.map((m) => FINDER_ROLES.filter((r) => m.roles.includes(r)).join('')).sort().join('|') + (t.full ? '!' : '');
+const makeOf = (t) => companyOf(t).map((m) => FINDER_ROLES.filter((r) => m.roles.includes(r)).join('')).sort().join('|') + (t.full ? '!' : '') + (hiring(t) ? '$' : '');
 
 /** Whether there are hunters enough for each role of a full group, whoever goes with whom. */
 const canFill = (tickets) => FINDER_ROLES.every((role) => {
   let need = FINDER_SLOTS[role];
-  return tickets.some((t) => t.members.some((m) => m.roles.includes(role) && --need <= 0));
+  return tickets.some((t) => companyOf(t).some((m) => m.roles.includes(role) && --need <= 0));
 });
 
 /** The first set of tickets, longest waiting first, that holds `anchor`, comes to `size` hunters and passes `fits`. */
 function gather(anchor, pool, size, fits, apart) {
-  const sizeOf = (t) => t.members.length;
+  const sizeOf = (t) => companyOf(t).length;
   const walk = (picked, count, from) => {
     if (count === size) return fits(picked) ? picked : null;
     for (let i = from; i < pool.length; i++) {
       const t = pool[i];
-      if (count + sizeOf(t) > size || picked.some((p) => apart(p, t))) continue;
+      if (count + sizeOf(t) > size || picked.some((p) => apart(p, t) || !mingles(p, t))) continue;
       const hit = walk([...picked, t], count + sizeOf(t), i + 1);
       if (hit) return hit;
     }
@@ -224,9 +233,9 @@ export function matchGroup(tickets, { now = 0, apart = () => false, order = (ids
             seen.set(make, (seen.get(make) || 0) + 1);
             return seen.get(make) <= DEEP;
           });
-          const everyone = (picked) => picked.flatMap((t) => t.members);
+          const everyone = (picked) => picked.flatMap(companyOf);
           const group = gather(anchor, pool, size, quick
-            ? (picked) => size === FINDER_SIZE || (picked.length > 1 && (now === null || picked.some((t) => now - t.queuedAt >= QUICK_WAIT_MS)))
+            ? (picked) => size === FINDER_SIZE || ((picked.length > 1 || hiring(anchor)) && (now === null || picked.some((t) => now - t.queuedAt >= QUICK_WAIT_MS)))
             : (picked) => seatsAll(everyone(picked)), apart);
           if (group) return { instance, tickets: group, quick, champions: group.some((t) => t.fill) ? emptyPlaces(everyone(group)) : [] };
         }
@@ -242,15 +251,15 @@ export function matchGroup(tickets, { now = 0, apart = () => false, order = (ids
  */
 export function fillGroup(tickets, { now = 0, apart = () => false, order = (ids) => ids } = {}) {
   const line = tickets.filter((t) => t.fill && !t.full).sort((a, b) => a.queuedAt - b.queuedAt || String(a.id).localeCompare(String(b.id)));
-  const everyone = (picked) => picked.flatMap((t) => t.members);
+  const everyone = (picked) => picked.flatMap(companyOf);
   for (const anchor of line) {
     if ((now !== null && now - anchor.queuedAt < championsWait(anchor))) continue;
     const places = order(anchor.instances);
-    for (let size = FINDER_SIZE; size >= anchor.members.length; size--) {
+    for (let size = FINDER_SIZE; size >= companyOf(anchor).length; size--) {
       for (const instance of places) {
         const pool = line.filter((t) => t !== anchor && t.instances.includes(instance)).slice(0, 12);
         // A party that chose its roles badly goes as it is.
-        const group = size === anchor.members.length ? [anchor] : gather(anchor, pool, size, (picked) => seatsAll(everyone(picked)), apart);
+        const group = size === companyOf(anchor).length ? [anchor] : gather(anchor, pool, size, (picked) => seatsAll(everyone(picked)), apart);
         if (group) return { instance, tickets: group, quick: true, champions: emptyPlaces(everyone(group)) };
       }
     }

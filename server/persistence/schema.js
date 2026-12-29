@@ -1,4 +1,5 @@
 import { inFishingCharter } from '../../src/data/fishingCharter.js';
+import { normalizeHires } from '../../src/data/hirelings.js';
 import { normalizePvpLog } from '../../src/data/pvpLog.js';
 import { normalizeGauntlet } from '../../src/data/gauntlet.js';
 import { normalizeGroups } from '../../src/data/finderRecord.js';
@@ -94,6 +95,7 @@ export function blankState(name = 'Hunter', look = DEFAULT_LOOK) {
     crafted: { knife: true },
     pvp: { rating: 1000, wins: 0, losses: 0, log: normalizePvpLog(null), field: normalizeFieldRecord(null), gauntlet: normalizeGauntlet(null), cup: normalizeCup(null), lessons: normalizeLessons(null), groups: normalizeGroups(null) },
     portals: [],
+    hires: {},
     journal: { quests: {}, activity: [], challengeNew: 0 },
     hunter: {
       x: pos.x,
@@ -203,6 +205,8 @@ export function sanitizeState(raw, { importMode = false } = {}) {
     groups: normalizeGroups(hunt.pvp?.groups),
   },
   portals: normalizePortals(hunt.portals),
+  // The hunters this one has hired at Gilantre's tavern, with their XP and gear (src/data/hirelings.js). A browser's own save never brings any.
+  hires: importMode ? {} : normalizeHires(hunt.hires),
     journal,
     hunter,
     last_seen: normalizeTime(hunt.last_seen),

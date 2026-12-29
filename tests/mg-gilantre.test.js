@@ -262,3 +262,22 @@ test('Gilantre\'s guild master stands on open plaza ground, with the tome landin
   assert.ok(Math.hypot(spot.x - 432, spot.z - 144) < 26);
   assert.ok(press(w, GILANTRE_SPOTS.westgate.x + 4, GILANTRE_SPOTS.westgate.z, land.x, land.z), 'walkable from the west gate');
 });
+
+test('the tavern stands inside the west gate with nothing of the town in it, and its door is reached on foot', () => {
+  const w = world();
+  w.makeModels();
+  w.mats = { solid: {}, glow: {}, window: {}, cover: {} };
+  dressGilantre(w);
+  const hall = w.gilantreTavern;
+  assert.ok(hall && w.walkIns.includes(hall));
+  const here = w.townsfolk.filter((f) => f.service === 'tavern');
+  assert.equal(here.length, 6, 'the keeper and five hunters for hire');
+  assert.equal(new Set(here.map((f) => f.hire).filter(Boolean)).size, 5);
+  // The town's props that made room for it stand elsewhere, and the rest are where they were.
+  const circles = [...w.buckets.values()].flat().filter((c) => c.type === 'c');
+  for (const [name, x, z] of [['fountain', 422.6, 134], ['birdbath', 426.8, 132.6], ['garden arch', 424.2, 129.8], ['bell', 413.6, 129.4], ['notice board', 406.4, 138.6]]) assert.ok(circles.some((c) => c.x === x && c.z === z), `the ${name} is placed`);
+  for (const [id, s] of Object.entries(w.npcSpots)) assert.equal(hall.inside(s.x, s.z), here.some((f) => f.spot === id), id);
+  assert.equal(blocked(w, hall.door.x, hall.door.z), false);
+  assert.ok(press(w, GILANTRE_SPOTS.westgate.x + 4, GILANTRE_SPOTS.westgate.z, hall.door.x, hall.door.z), 'walkable from the west gate');
+  for (const f of here.filter((n) => n.hire)) assert.ok(Math.abs(w.heightAt(w.npcSpots[f.spot].x, w.npcSpots[f.spot].z) - (hall.y + 0.31)) < 0.2, 'on the step');
+});

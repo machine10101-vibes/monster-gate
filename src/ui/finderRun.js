@@ -27,7 +27,7 @@ export function memberLine(m) {
   if (!m.here) return 'Not in the instance';
   if (m.idle) return 'Standing idle';
   if (m.on && m.role !== 'tank') return `${plural(m.on, 'foe')} on them`;
-  return `${FINDER_ROLE_LABEL[m.role]} · ${m.champion ? 'champion' : `level ${m.level}`}`;
+  return `${FINDER_ROLE_LABEL[m.role]} · ${m.champion && !m.hired ? 'champion' : `level ${m.level}`}`;
 }
 /** How far the group has come. */
 export function goalLine(run, t = clock()) {
@@ -45,7 +45,7 @@ export function sheetRows(sheet) {
   const top = Math.max(1, ...sheet.map((s) => s.dealt));
   const best = { dealt: most(sheet, 'dealt'), mended: most(sheet, 'mended'), taken: most(sheet, 'taken') };
   const cell = (s, of) => `<td class="${best[of] === s ? 'best' : ''}">${num(s[of])}</td>`;
-  return `<thead><tr><th></th><th>Damage</th><th>Healing</th><th>Taken</th><th>Falls</th></tr></thead><tbody>${sheet.map((s) => `<tr class="${s.you ? 'you' : ''}"><th scope="row">${icon(s.role)}<span><b>${s.you ? 'You' : esc(s.name)}</b><small>${s.champion ? 'Champion' : className(s.cls)}</small></span><i class="gf-dealt" style="--w:${(share(s.dealt, top) * 100).toFixed(1)}%"></i></th>${cell(s, 'dealt')}${cell(s, 'mended')}${cell(s, 'taken')}<td>${s.falls || '–'}</td></tr>`).join('')}</tbody>`;
+  return `<thead><tr><th></th><th>Damage</th><th>Healing</th><th>Taken</th><th>Falls</th></tr></thead><tbody>${sheet.map((s) => `<tr class="${s.you ? 'you' : ''}"><th scope="row">${icon(s.role)}<span><b>${s.you ? 'You' : esc(s.name)}</b><small>${s.hired ? 'Hired' : s.champion ? 'Champion' : className(s.cls)}</small></span><i class="gf-dealt" style="--w:${(share(s.dealt, top) * 100).toFixed(1)}%"></i></th>${cell(s, 'dealt')}${cell(s, 'mended')}${cell(s, 'taken')}<td>${s.falls || '–'}</td></tr>`).join('')}</tbody>`;
 }
 
 /** What the hunter is told of their own record, or of why there is none this time. */
