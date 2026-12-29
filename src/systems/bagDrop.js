@@ -1,3 +1,5 @@
+import { gearById } from '../data/catalog.js';
+
 /** Click-and-hold on a bag cell before Use / Drop appears. */
 export const BAG_HOLD_MS = 450;
 /** Steps in front of the hunter so a dropped stack is not picked up underfoot. */
@@ -10,6 +12,34 @@ export function tossFrom(pos, yaw, dist = BAG_TOSS_DIST) {
   return {
     x: pos.x + Math.sin(a) * dist,
     z: pos.z + Math.cos(a) * dist,
+  };
+}
+
+/**
+ * A refused World 1 drop must return the original piece, including its upgrades.
+ * Only call the undo on a definite refusal, never a timeout or a successful drop.
+ */
+export function takeGearForDrop(progress, id) {
+  const { address, data } = progress;
+  const enchant = data.enchants[id];
+  const upgrade = data.upgrades[id];
+  const worn = progress.worn(id);
+  if (!progress.releaseCrafted(id)) return null;
+  let returned = false;
+  return () => {
+    if (returned || progress.address !== address) return false;
+    returned = true;
+    const bag = progress.data;
+    bag.crafted[id] = true;
+    if (enchant) bag.enchants[id] = enchant;
+    if (upgrade) bag.upgrades[id] = upgrade;
+    // Do not displace something the hunter equipped while the reply was on its way.
+    if (worn && !progress.worn(id)) {
+      const slot = gearById(id)?.slot;
+      if (!(slot ? bag.armor[slot] : bag.weapon)) progress.toggleWear(id);
+    }
+    progress.save();
+    return true;
   };
 }
 

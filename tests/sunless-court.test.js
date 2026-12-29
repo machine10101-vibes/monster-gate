@@ -425,3 +425,19 @@ test('the quest line sends a hunter down the stair, past the guard, to the Dark 
   const door = QUEST_PLACES['court-door'];
   assert.ok(Math.hypot(door.x - V.outer.landing.x, door.z - V.outer.landing.z) < 0.2);
 });
+
+test('the World 1 lance draws both streaks from the rendered black sun', () => {
+  const model = MONSTER_BUILDERS.darkprince();
+  const orb = model.parts.orb;
+  const from = orb.getWorldPosition(orb.position.clone());
+  const streaks = [];
+  const game = { vfx: { streak: (a, b) => streaks.push([a, b]), flash() {}, puff() {} }, fx: { emit() {} } };
+  const m = { model, game, x: 0, y: 0, z: 0, yaw: 0, clearWarn() {}, warn() {} };
+  darkPrinceState(m, 'lancewind');
+  darkPrinceState(m, 'lance');
+  assert.equal(streaks.length, 2);
+  for (const [a, b] of streaks) {
+    assert.ok(from.distanceTo(a) < 1e-5);
+    assert.equal(b.z, DARK_PRINCE_SKILLS.lance.l);
+  }
+});

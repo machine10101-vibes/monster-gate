@@ -17,6 +17,18 @@ export function cancelSmithingQueues() {
   for (const cancel of [...liveQueues]) cancel();
 }
 
+/**
+ * Action bars run on wall time, independent of the world step. Nothing queued for a hunter
+ * may finish behind a connection card or after another hunter takes over the same player.
+ */
+export function interruptHuntWork(game) {
+  cancelSmithingQueues();
+  game?.cancelPoseJob?.();
+  game?.cancelDisenchant?.();
+  game?.stopWork?.();
+  game?.gather?.cancel?.();
+}
+
 export function startSmithingQueue({
   container,
   label,

@@ -391,14 +391,16 @@ export class Progress {
   craft(id) {
     const g = gearById(id);
     if (!g || !this.canCraft(g)) return false;
-    this._filling = true;
+    // Send each cost to World 1, but save only the completed recipe, never a partially spent bag.
     for (const [m, n] of Object.entries(g.recipe)) {
-      if (GOODS[m]) this.data.goods[m] = this.good(m) - n;
-      else this.data.materials[m] = this.count(m) - n;
+      const bag = GOODS[m] ? this.data.goods : this.data.materials;
+      this.onSpend?.(GOODS[m] ? 'good' : 'material', m, n);
+      bag[m] -= n;
+      if (!bag[m]) delete bag[m];
     }
-    this._filling = false;
     this.data.crafted[id] = true;
-    if (this.meetsReq(g)) {
+    // A two-handed weapon can fit in the bag even when the old weapon and shield together cannot.
+    if (this.meetsReq(g) && this.wearFits(id)) {
       if (g.type === 'armor') {
         if (!(g.slot === 'shield' && this.weaponBlocksShield())) this.data.armor[g.slot] = id;
       } else if (g.type === 'weapon') this.data.weapon = id;
@@ -468,7 +470,7 @@ export class Progress {
    */
   toggleWear(id, { force = false } = {}) {
     const g = gearById(id);
-    if (!g || !this.crafted(id)) return false;
+    if (!g || !this.crafted(id) || this.storedGear(id)) return false;
     const off = this.worn(id);
     if (!off && !this.meetsReq(g)) return false;
     // Taking a piece off (or swapping one out) puts it back in the bag, which needs a free slot.
@@ -501,6 +503,7 @@ export class Progress {
     // A mount is never sold, dropped or broken down. It leaves only in a trade or an Exchange listing World 1
     // allowed (`transfer`: World 1 checked that it is tradeable, src/data/market.js).
     if (!g || (isMountGear(g) && !transfer)) return false;
+    if (!transfer && !this.canUnloadGear(id)) return false;
     if (this.worn(id)) this.toggleWear(id, { force: true });
     this.onSpend?.('gear', id, 1);
     delete this.data.crafted[id];
@@ -1234,7 +1237,8 @@ export class Progress {
     if (g.type === 'armor') armor[g.slot] = off ? null : id;
     else weapon = off ? null : id;
     if (!off && g.type === 'weapon' && armor.shield && blocksShield(g.item)) armor.shield = null;
-    return this.fitsBag(this.bagSlotsUsed(this.wornIds(weapon, armor)));
+    const next = this.bagSlotsUsed(this.wornIds(weapon, armor));
+    return this.fitsBag(next + (off && g.slot === 'quiver' ? this.unloadSlots() : 0));
   }
 
   fitsBag(nextUsed) {
@@ -1293,7 +1297,8 @@ export class Progress {
   roomForBody(items = []) {
     let free = Math.max(0, BAG_SLOTS - this.bagSlotsUsed());
     const totals = new Map();
-    let quivered = false;
+    let quiverId = null;
+    let quivered = 0;
     const room = {};
     for (const it of items) {
       const i = Number(it?.i);
@@ -1316,8 +1321,11 @@ export class Progress {
       const max = good ? stackMaxOf(id) : undefined;
       const current = totals.has(key) ? totals.get(key) : (good ? this.good(id) : this.count(id));
       // Arrows the quiver takes use no bag room. It holds one kind, so only the first kind here can go in it.
-      const loaded = good && !quivered ? Math.min(amount, this.quiverRoom(id)) : 0;
-      if (loaded) quivered = true;
+      const loaded = good && (!quiverId || quiverId === id) ? Math.min(amount, this.quiverRoom(id) - quivered) : 0;
+      if (loaded) {
+        quiverId = id;
+        quivered += loaded;
+      }
       const fit = Math.min(amount - loaded, roomForCount(current, free, max));
       free -= stackSlots(current + fit, max) - stackSlots(current, max);
       totals.set(key, current + fit);
@@ -1587,18 +1595,38 @@ export class Progress {
     this.save();
   }
 
+  /** The quiver itself goes elsewhere, but the arrows stay with the hunter. */
+  canUnloadGear(id, returning = 0) {
+    return this.data.armor?.quiver !== id || !id || this.fitsBag(this.bagSlotsUsed() + this.unloadSlots() + returning);
+  }
+
+  /** Extra bag slots needed when the arrows in the quiver return to their stack. */
+  unloadSlots() {
+    const load = this.data.quiverLoad;
+    if (!load?.id || !load.n) return 0;
+    const have = this.good(load.id);
+    const max = stackMaxOf(load.id);
+    return stackSlots(have + load.n, max) - stackSlots(have, max);
+  }
+
   /** Choose which arrow the quiver draws. The same choice again clears it. */
   setAmmo(id) {
-    if (!ARROW_TYPES.includes(id)) return;
-    if (this.data.ammo === id) {
-      this.dumpQuiver();
-      this.data.ammo = null;
-      this.save();
-      return;
+    if (!ARROW_TYPES.includes(id)) return false;
+    const clear = this.data.ammo === id;
+    const load = this.data.quiverLoad;
+    if (load?.n && (clear || load.id !== id)) {
+      // Switching may free a slot at the same time as returning the old arrows.
+      const goods = { [load.id]: load.n };
+      if (!clear && this.data.armor.quiver) goods[id] = -Math.min(QUIVER_MAX, this.good(id));
+      if (!this.wouldFit({ goods })) return false;
     }
-    this.data.ammo = id;
-    this.refillQuiver();
-    this.save();
+    this.data.ammo = clear ? null : id;
+    if (clear) this.dumpQuiver();
+    else {
+      this.refillQuiver();
+      this.save();
+    }
+    return true;
   }
 
   hasArrow() {
@@ -1712,6 +1740,14 @@ export class Progress {
   putStorage(k, id, n, page = null) {
     n = n | 0;
     if (n < 1 || !this.canFitStorage(k, id, n, page)) return false;
+    this.fillStorage(k, id, n, page);
+    this.save();
+    this.act('store', 1, k);
+    return true;
+  }
+
+  /** Fill pre-checked slots. A transfer between tabs is one save and is not a new deposit. */
+  fillStorage(k, id, n, page) {
     const [start, end] = this.storageRange(page);
     const slots = this.data.storage.slice(start, end);
     if (k === 'gear') {
@@ -1734,9 +1770,6 @@ export class Progress {
         remaining -= add;
       }
     }
-    this.save();
-    this.act('store', 1, k);
-    return true;
   }
 
   /** Drag a stack onto another slot of the open tabs: an empty slot takes it, the same item merges, anything else swaps. */
@@ -1770,17 +1803,21 @@ export class Progress {
     const s = this.data.storage[index];
     if (!s) return 0;
     const from = Math.floor(index / STORAGE_PAGE_SLOTS);
-    if (from === (toTab | 0)) return 0;
+    if (!Number.isInteger(toTab) || toTab < 0 || toTab >= this.storageTabCount() || from === toTab) return 0;
     const want = n == null ? s.n : Math.min(s.n, n | 0);
-    if (want < 1 || !this.canFitStorage(s.k, s.id, want, toTab)) return 0;
-    const taken = this.pullStorage(index, want);
-    if (!taken) return 0;
-    if (!this.putStorage(taken.k, taken.id, taken.n, toTab)) {
-      // Cannot happen after canFitStorage; put it back rather than lose it.
-      this.putStorage(taken.k, taken.id, taken.n, from);
-      return 0;
+    if (want < 1) return 0;
+    // This gear already belongs to the crate. Move its slot instead of testing for another copy.
+    if (s.k === 'gear') {
+      const [start, end] = this.storageRange(toTab);
+      const free = this.data.storage.slice(start, end).findIndex((item) => !item);
+      return free >= 0 && this.arrangeStorage(index, start + free) ? 1 : 0;
     }
-    return taken.n;
+    if (!this.canFitStorage(s.k, s.id, want, toTab)) return 0;
+    this.fillStorage(s.k, s.id, want, toTab);
+    s.n -= want;
+    if (!s.n) this.data.storage[index] = null;
+    this.save();
+    return want;
   }
 
   pullStorage(index, n) {

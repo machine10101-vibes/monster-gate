@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { smithingDurationMs, startSmithingQueue } from '../src/ui/smithingQueue.js';
+import { WorldHold } from '../src/net/worldHold.js';
 
 function fakeElement() {
   return {
@@ -102,4 +103,49 @@ test('arrow shafts carve one log at a time with visible timed progress', () => {
   assert.doesNotMatch(smithy, /carveShafts\(id, true\)/);
   assert.match(smithy, /XP split between Woodcutting and Fletching/);
   assert.match(bag, /game\.openCarve\(\)/);
+});
+
+test('a World 1 hold stops an unfinished bar, clears the pose and keeps finished items', () => {
+  const container = fakeContainer();
+  const oldNow = Date.now;
+  const oldSetInterval = globalThis.setInterval;
+  const oldClearInterval = globalThis.clearInterval;
+  let now = 100;
+  let made = 0;
+  let tick;
+  let stopped = false;
+  Date.now = () => now;
+  globalThis.setInterval = (fn) => { tick = fn; return 9; };
+  globalThis.clearInterval = (id) => { assert.equal(id, 9); stopped = true; };
+  try {
+    const game = {
+      started: true, wallet: { kind: 'email' }, worldView: { status: 'online' },
+      stationJob: true, cancelPoseJob() { this.stationJob = null; },
+    };
+    const hold = new WorldHold(game);
+    assert.equal(hold.sync(), false);
+    const cancel = startSmithingQueue({
+      container, count: 2, label: 'Smelting', durationMs: 1000,
+      processOne: () => ++made,
+    });
+    now += 1000;
+    tick();
+    assert.equal(made, 1);
+    game.worldView.status = 'reconnecting';
+    assert.ok(hold.sync());
+    now += 4000;
+    tick();
+    game.worldView.status = 'online';
+    assert.equal(hold.sync(), false);
+    tick();
+    cancel();
+    assert.equal(made, 1);
+    assert.equal(game.stationJob, null);
+    assert.ok(stopped);
+    assert.ok(container.children[0].removed);
+  } finally {
+    Date.now = oldNow;
+    globalThis.setInterval = oldSetInterval;
+    globalThis.clearInterval = oldClearInterval;
+  }
 });

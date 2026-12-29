@@ -115,6 +115,9 @@ export class Hirelings {
       // A piece in the bag makes way for the one that comes back; a worn one does not.
       if ((!give || p.worn(give)) && !p.fitsBag(p.bagSlotsUsed() + 1)) return this.say('No room in your bag for what they give back.', 3000), false;
     }
+    if (piece?.slot === 'quiver' && !p.canUnloadGear(give, had ? 1 : 0)) {
+      return this.say('Make room in your bag for the arrows first.', 3000), false;
+    }
     const lent = give ? lentWith({ up: p.data.upgrades?.[give], en: p.data.enchants?.[give] }) : {};
     p.data.hirePending = { hire: id, slot, give: give ? { id: give, ...lent } : null, back: had ? { id: had.id, ...lentWith(had) } : null };
     if (give) this.leave(give); else p.save();

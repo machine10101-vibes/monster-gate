@@ -676,6 +676,24 @@ export class Player {
     this.game.fx.burst(p.x, p.y + 1.2, p.z, [0xd6f3ff, 0xffffff, 0x6fd6ff], 18, 2.6, 0.1, 0.5);
   }
 
+  /** The character camp reuses the player object. Stop any action belonging to the old hunter. */
+  leaveHunt() {
+    this.setState('idle');
+    this.dead = this.deadFx = this.shielding = false;
+    this.pivot.rotation.set(0, 0, 0);
+    this.vel.set(0, 0, 0);
+    this.knock.set(0, 0, 0);
+    this.vy = this.invuln = this.hurtT = this.chillT = this.stamDelay = 0;
+    this.fury = 100;
+    this.combo = this.comboT = this.castT = this.leapT = 0;
+    this.leapLand = this.leapArm = this.stealthBreak = this.openerUsed = this.sureCrit = false;
+    this.attackedBy = this.deathMark = this.attackItem = this.attackStep = null;
+    this.bulwarkT = this.warcryT = this.packT = this.retribT = this.ironHits = this.ironT = 0;
+    this.enchBarrierT = this.faithT = this.faithDr = this.faithHeal = 0;
+    this.titanT = this.avatarT = this.guardianT = this.ascendT = this.mightT = 0;
+    for (const key of ROGUE_TIMERS) this[key] = 0;
+  }
+
   respawn(x, z) {
     this.dead = false;
     this.hp = this.maxHp;
