@@ -87,6 +87,35 @@ test('a piece handed over leaves the record, and comes back to it when it is tak
   assert.equal(!!(await stateOf(w)).crafted[spec.own.weapon[0][1]], false);
 });
 
+test('two hunters of one account each have hired hunters of their own', async (t) => {
+  const w = await world(['ann'], { crafted: { ironsword: true } });
+  t.after(() => w.srv.close());
+  const leave = async (h) => { h.ws.close(); await until(() => !w.srv.world.players.get(h.id) || h.session()?.gone); };
+  const ann = w.all[0];
+  atTavern(ann);
+  assert.equal((await ask(ann, 'hire_take', { hire: 'gunnhild' })).ok, true);
+  assert.equal((await ask(ann, 'hire_gear', { hire: 'gunnhild', slot: 'weapon', give: 'ironsword' })).ok, true);
+  const { userId, charId } = ann.session();
+  await leave(ann);
+
+  // The same account, on its other hunter: nobody is hired, and who they hire comes with nothing.
+  const other = await w.join('ann', { name: 'Annika', resume: null });
+  assert.equal(other.session().userId, userId);
+  assert.notEqual(other.session().charId, charId);
+  assert.deepEqual(other.welcome.you.hires, {});
+  await w.srv.persist.saveCharacter(other.session().charId, { gold: 900 }, { immediate: true });
+  atTavern(other);
+  assert.equal((await ask(other, 'hire_take', { hire: 'thornby' })).ok, true);
+  await leave(other);
+
+  const back = await w.join('ann');
+  assert.equal(back.session().charId, charId);
+  assert.deepEqual(Object.keys(back.welcome.you.hires), ['gunnhild']);
+  assert.equal(back.welcome.you.hires.gunnhild.gear.weapon.id, 'ironsword');
+  await leave(back);
+  assert.deepEqual(Object.keys((await w.join('ann', { name: 'Annika' })).welcome.you.hires), ['thornby']);
+});
+
 test('they take only what is theirs to wear', async (t) => {
   const w = await world();
   t.after(() => w.srv.close());
@@ -156,6 +185,8 @@ test('they learn from what the group fells, grow stronger where they stand, and 
   // Their hunter's screen is told of XP that made no level too, as often as it is written.
   let shown = 0;
   ann.ws.on('message', (raw) => { const m = JSON.parse(String(raw)); if (m.type === 'hire_state' && !m.up) shown = m.hires.gunnhild.xp; });
+  w.srv.world.hirelings.learn(ann.session(), c, 1);
+  ann.session().hiresDirty = 1; // long enough ago to be written now
   await waitUntil(() => !ann.session().hiresDirty);
   await waitUntil(() => shown === ann.session().hires.gunnhild.xp);
   await w.srv.world.hirelings.settled(ANN);
