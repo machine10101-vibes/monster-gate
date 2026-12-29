@@ -30,6 +30,7 @@ export class Hirelings {
   onWelcome(msg) {
     this.available = msg.hirelings === true;
     this.hires = normalizeHires(msg.you?.hires);
+    this.request = null;
     this.asking = false;
     if (this.available) this.settle();
     this.changed();
@@ -59,11 +60,22 @@ export class Hirelings {
     return true;
   }
   async ask(type, body) {
+    const request = { address: this.game.progress.address };
+    this.request = request;
     this.asking = true;
     this.changed();
     // World 1 goes by its own purse and bag: tell it what this game has done since.
     this.mmo.flushSpend?.();
-    try { return await this.mmo.send(type, body); } finally { this.asking = false; }
+    try {
+      const result = await this.mmo.send(type, body);
+      // A welcome settles interrupted loans. An older reply cannot settle the new loan or unlock its buttons.
+      return this.request === request && this.game.progress.address === request.address ? result : null;
+    } finally {
+      if (this.request === request) {
+        this.request = null;
+        this.asking = false;
+      }
+    }
   }
 
   async hire(id) {
@@ -71,6 +83,7 @@ export class Hirelings {
     if (!spec || this.hires[id] || !this.ready()) return false;
     if (this.game.gold < HIRE_PRICE) return this.say(`${spec.name} asks ${HIRE_PRICE} gold`), false;
     const result = await this.ask('hire_take', { hire: id });
+    if (!result) return false;
     if (result.ok && result.paid) this.game.worldGold(-result.paid);
     if (result.ok) {
       this.game.audio?.coin?.();
@@ -119,9 +132,12 @@ export class Hirelings {
       return this.say('Make room in your bag for the arrows first.', 3000), false;
     }
     const lent = give ? lentWith({ up: p.data.upgrades?.[give], en: p.data.enchants?.[give] }) : {};
-    p.data.hirePending = { hire: id, slot, give: give ? { id: give, ...lent } : null, back: had ? { id: had.id, ...lentWith(had) } : null };
+    const pending = { hire: id, slot, give: give ? { id: give, ...lent } : null, back: had ? { id: had.id, ...lentWith(had) } : null };
+    if (give && p.worn(give)) pending.worn = true;
+    p.data.hirePending = pending;
     if (give) this.leave(give); else p.save();
     const result = await this.ask('hire_gear', { hire: id, slot, give, ...lent });
+    if (!result || this.data?.hirePending !== pending) return false;
     if (result.ok) this.finish(true);
     // Refused for certain. After a silence nobody knows, until World 1 next tells how things stand.
     else if (!['timeout', 'offline'].includes(result.code)) this.finish(false);
@@ -143,6 +159,7 @@ export class Hirelings {
     if (!w) return;
     delete this.data.hirePending;
     this.come(done ? w.back : w.give);
+    if (!done && w.worn && w.give) this.game.progress.restoreWorn(w.give.id);
     this.game.progress.save();
     this.game.applyGear?.();
     this.game.itemsChanged?.();

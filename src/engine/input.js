@@ -143,7 +143,7 @@ export class Input {
     window.addEventListener('keydown', (e) => {
       if (!this.enabled) return;
       const tag = e.target?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
       if (e.code === 'Tab') {
         if (!this.tabCamera || this.touch || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.target?.closest?.('button, select, a, [contenteditable], #panel, #dialog, #title, #char-select') || !this.canTabCamera?.()) return;
         e.preventDefault();
@@ -290,7 +290,8 @@ export class Input {
         const dy = e.clientY - this.look.y;
         this.look.x = e.clientX;
         this.look.y = e.clientY;
-        this.look.moved += Math.abs(dx) + (this.freeCam ? Math.abs(dy) : 0);
+        // A vertical swipe in follow mode does not tilt the camera, but is still not a tap.
+        this.look.moved += Math.abs(dx) + Math.abs(dy);
         if (this.pinch) this.pinchMoved();
         else {
           this.rotateDelta += dx * lookRadiansPerPixel(window.innerWidth, { touch: true });
@@ -324,6 +325,8 @@ export class Input {
     const releaseButton = (e) => {
       for (const [act, id] of Object.entries(this.btnTouch)) {
         if (id !== e.pointerId) continue;
+        // At capture time leave the owning button to handle its own release. Clean up stray releases here.
+        if (e.target?.closest?.('.tbtn')?.dataset.act === act) continue;
         delete this.btnTouch[act];
         if (act === 'shield') this.shieldBtn = false;
         if (act === 'attack') this.attackHeld = false;
@@ -339,6 +342,7 @@ export class Input {
         if (!this.enabled) return;
         e.preventDefault();
         e.stopPropagation();
+        if (this.btnTouch[act] != null) return;
         this.btnTouch[act] = e.pointerId;
         try { b.setPointerCapture?.(e.pointerId); } catch { /* synthetic / DevTools pointers */ }
         b.classList.add('active');
@@ -349,14 +353,16 @@ export class Input {
         } else if (!SKILL_ACTIONS.has(act) && act !== 'talk') this.press(act);
       };
       const up = (e) => {
+        if (this.btnTouch[act] !== e.pointerId) return;
+        delete this.btnTouch[act];
         b.classList.remove('active');
         if (act === 'shield') this.shieldBtn = false;
         if (act === 'attack') this.attackHeld = false;
-        else if (e.type === 'pointerup' && act === 'talk') {
+        else if (this.enabled && e.type === 'pointerup' && act === 'talk') {
           e.preventDefault();
           e.stopPropagation();
           this.press('talk');
-        } else if (e.type === 'pointerup' && SKILL_ACTIONS.has(act) && b.dataset.skillPickerConsumed !== '1') this.press(act);
+        } else if (this.enabled && e.type === 'pointerup' && SKILL_ACTIONS.has(act) && b.dataset.skillPickerConsumed !== '1') this.press(act);
       };
       b.addEventListener('pointerdown', down);
       b.addEventListener('pointerup', up);
