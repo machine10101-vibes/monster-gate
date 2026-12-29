@@ -309,3 +309,8 @@ test('Vaelis Twainblade has the sun\'s sword up and the moon\'s level, whichever
   });
   minding('twainblade', (ways, at) => { for (const w of ways) assert.ok(w.y > -0.12, `${at}: up ${w.y.toFixed(2)}`); }, 200);
 });
+
+test('Oramund has the gavel over his shoulder as he stands and as he goes, upright before him for a hunter, and never lets the drum of it hang', () => {
+  eachHold('weigher', ([w], at) => assert.ok(w.y > 0.5, `${at}: up ${w.y.toFixed(2)}`));
+  minding('weigher', ([w], at) => assert.ok(w.y > 0.5, `${at}: up ${w.y.toFixed(2)}`), 200);
+});

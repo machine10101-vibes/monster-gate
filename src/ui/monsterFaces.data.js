@@ -118,7 +118,7 @@ export const FACES = {
   "voidslime": "bae66f33",
   "volcanum": "8bed7ad9",
   "vorgrath": "9ce26e03",
-  "weigher": "412f718e",
+  "weigher": "4429a4d2",
   "wraith": "2c4634a0",
   "yetiking": "f4c942ba",
   "ysmera": "ec4f7c57"
