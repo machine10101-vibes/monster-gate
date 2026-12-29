@@ -46,6 +46,8 @@ const WALKERS = [
   ['bleedingknight', 1.2, 3.2, 0.16, ['wander', 'redcleave', 'tilt', 'brokenoath', 'crescent'], null],
   // (So does the Headsman's axe when he lets it drop, which is what 'windup' is, and it stands in it while he has his hands full: tests/headsman-model.test.js sees to it that nothing else of him does.)
   ['headsman', 1.2, 3.2, 0.5, ['wander', 'fullround', 'gibbets', 'dragblock'], null],
+  // (He goes up on the toes of the one foot for a waltz, with the other at his knee, and round on it.)
+  ['maskedcount', 1.6, 4, 0.16, ['wander', 'compliment', 'everymask', 'lastbow', 'recover'], null],
   ['moonbound', 1.4, 4.2, 0.16, ['wander', 'rake', 'moonleap', 'howl', 'frenzy', 'brokenchain', 'recover'], null],
   // (The cleaver goes into the floor when it chops, which is what 'windup' is, and has to be pulled out: tests/larderthing-model.test.js sees to it that nothing else does.)
   // (What she shoots stands in the floor by its point, and her hedge has roots: she herself, her bow and her coat are held to less in

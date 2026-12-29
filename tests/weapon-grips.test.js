@@ -29,6 +29,7 @@ function weapons({ parts, root, fighter }) {
   if (fighter?.weapon?.wrist) return [fighter.weapon, fighter.second].filter((w) => w && w.node.visible && !(parts.cape && w.node === parts.gun)).map((w) => way(w.node, 0, w.way ?? 1, 0));
   // What hangs on the model itself, and has both his hands come to it, one or none.
   if (parts.block && parts.pole) return [way(parts.pole, 0, 1, 0)];
+  if (parts.swords) return parts.swords.map((o) => way(o, 0, 1, 0));
   return parts.blades?.length ? parts.blades.map((b) => way(b, 0, -1, 0)) : [way(parts.handR, 0, 0, 1)];
 }
 
@@ -363,4 +364,14 @@ test('Mordrake has his axe on its foot beside him, with the door of it over his 
   eachHold('headsman', ([w], at) => assert.ok(w.y > (/idle/.test(at) ? 0.9 : 0.4), `${at}: up ${w.y.toFixed(2)}`));
   // (Left alone he has it over his knee to whet it, and level to measure with. It does not hang from his hand.)
   minding('headsman', ([w], at) => assert.ok(w.y > -0.12, `${at}: up ${w.y.toFixed(2)}`), 260);
+});
+
+test('the Count has the Compliment up before him, and has the Reply up as well for a hunter', () => {
+  eachHold('maskedcount', ([w, r], at) => {
+    assert.ok(w.y > (/chase/.test(at) ? 0.25 : 0.5), `${at}: up ${w.y.toFixed(2)}`);
+    // (Until there is somebody to use it on, the other is in its sheath.)
+    if (/chase/.test(at)) assert.ok(r.y > 0.2, `${at}: the other up ${r.y.toFixed(2)}`);
+  });
+  // (Left alone he bends it, with his other hand on the point of it. It does not hang from his hand.)
+  minding('maskedcount', ([w], at) => assert.ok(w.y > -0.2, `${at}: up ${w.y.toFixed(2)}`), 260);
 });

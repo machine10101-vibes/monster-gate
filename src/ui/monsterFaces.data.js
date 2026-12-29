@@ -69,7 +69,7 @@ export const FACES = {
   "lavabudgedragon": "9f9661a7",
   "lumivane": "746640aa",
   "magmalord": "de62263d",
-  "maskedcount": "b9109df8",
+  "maskedcount": "01c8e52b",
   "midnightsting": "0b6bf4e8",
   "moonbound": "7dfc9840",
   "morrowgaunt": "9b2d32ea",
