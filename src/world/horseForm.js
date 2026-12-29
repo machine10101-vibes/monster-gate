@@ -2,6 +2,7 @@ import { mix, shade, clamp } from '../engine/voxel.js';
 import { GLOW as LIT } from '../entities/piratePaint.js';
 import { carveForm, carveEven, ell, path, hoop, slab, loft, table, pair, joinSteps, plates, toneAt, vnoise } from '../entities/giantForm.js';
 import { CREST, GLOW } from './horseCrests.js';
+import { REGALIA } from './horseRegalia.js';
 
 /**
  * The riding horses' sculpt: a bay in riding tack, and the big stallion in barding that the alpha and the token
@@ -86,6 +87,9 @@ export const SPEC = [
   { id: 'capeL', parent: 'croup', pivot: [22, 108, -56] },
   { id: 'capeR', parent: 'croup', pivot: [-22, 108, -56] },
   { id: 'bib', parent: 'body', pivot: [0, 97, 46] },
+  // What a token warhorse has over its quarters (horseRegalia.js).
+  { id: 'wingL', parent: 'croup', pivot: [18, 141, -56] },
+  { id: 'wingR', parent: 'croup', pivot: [-18, 141, -56] },
   { id: 'neck', parent: 'body', pivot: [0, 136, 50] },
   { id: 'mane', parent: 'neck', pivot: [0, 136, 50] },
   { id: 'head', parent: 'neck', pivot: [0, 180, 99] },
@@ -253,12 +257,15 @@ function finishes(look) {
   const IRON = [T.steelLo, T.steel, mix(T.steel, T.steelHi, 0.5), T.steelHi];
   // How rare a bright lock is: a token coat has more of them than the bay's or the alpha's.
   const streak = C.streak == null ? 0.9 : C.streak - 0.04;
-  const F = { alpha, C, T, POINT, LEATHER };
+  const F = { alpha, C, T, POINT, LEATHER, R: REGALIA[look.id] ?? {} };
+  // A dappled coat: paler rounds in a darker net, over the barrel, the quarters and the neck.
+  const spots = C.dapple ? plates(7.4, 31) : null;
+  const dappled = (q) => { const p = spots(q.x, q.y, q.z); return p.edge > 1.5 ? C.dapple * Math.min(1, (p.edge - 1.5) / 1.4) : -C.dapple * 0.8; };
   /** The coat's tone at a point: lit from above, softly dark where two muscles meet, in broad soft patches. */
   const lum = (C.coat >> 16) * 0.3 + ((C.coat >> 8) & 255) * 0.59 + (C.coat & 255) * 0.11;
   // A dark coat shows its muscles by its shine, so its tones are spread wider.
   const [mid, lift] = lum < 90 && alpha ? [0.56, 0.4] : [0.5, 0.27];
-  F.coatTone = (q, up, o = 0) => mid + up * lift + q.nz * 0.05 - q.crease * 0.08 + (vnoise(q.x / 15, q.y / 15, q.z / 15, 11) - 0.5) * 0.15 + o;
+  F.coatTone = (q, up, o = 0) => mid + up * lift + q.nz * 0.05 - q.crease * 0.08 + (vnoise(q.x / 15, q.y / 15, q.z / 15, 11) - 0.5) * 0.15 + o + (spots ? dappled(q) : 0);
   F.coat = (q, up, o) => toneAt(COAT, clamp(F.coatTone(q, up, o), 0, 1));
   F.point = (q, up, o = 0) => toneAt(POINT, clamp(0.4 + up * 0.3 - q.crease * 0.1 + (vnoise(q.x / 7, q.y / 9, q.z / 7, 14) - 0.5) * 0.35 + o, 0, 1));
   F.leather = (up, o = 0) => toneAt(LEATHER, clamp(0.5 + up * 0.32 + o, 0, 1));
@@ -361,7 +368,7 @@ function bardingAt(F, q, up) {
     if (cr > 2.1 && a < 3.2) return d > (a < 1.1 ? 4 : 3) ? 0 : a < 1.1 ? F.steel(x, y, z, 1) : F.trim(x, y, z, false);
     const n = (-26 - z) / 19.5 + 0.02 - a * 0.004;
     const last = n > 2.95;
-    return plateAt(F, q, up, 1.9, cr, z < -84 ? null : y + a * 0.7, { tone: 0.1, lap: last ? 9 : (1 - frac(n)) * 19.5, deep: 19.5, flute: tri((z + (y - 126) * 0.18) / 6.5) });
+    return plateAt(F, q, up, 1.9, cr, z < -84 ? null : y + a * 0.7, { tone: 0.1, lap: last ? 9 : (1 - frac(n)) * 19.5, deep: 19.5, flute: tri((T.swept ? y + (z + 60) * 0.1 : z + (y - 126) * 0.18) / 6.5) });
   }
   return 0;
 }
@@ -755,7 +762,8 @@ function neck(F, look) {
     pair(path('coat', [[7.6, -14, -6], [4.8, -9.6, 28], [3.2, -5.8, 62]], 7, 3.6)),
     pair(path('coat', [[6.4, 14, -6], [3.6, 13.2, 24], [2, 10, 56]], 6, 3.2)),
   ];
-  if (look.crest) {
+  if (F.R.ridge) shapes.push(...F.R.ridge(top));
+  else if (look.crest) {
     // A token warhorse's crinet carries a ridge of blades, one to a lame, swept back off the crest.
     for (let i = 0; i < 6; i++) {
       const z = 13 + i * 9;
@@ -769,6 +777,7 @@ function neck(F, look) {
     paint: (q) => {
       const { x, y, z, tag, d } = q;
       const up = NECK.up(q);
+      if (tag === 'own') return d > 0 ? 0 : lit(q.shape.paint(F, q, up));
       if (tag === 'fin') {
         if (d > 0) return 0;
         const t = q.shape.along(x, y, z);
@@ -939,7 +948,8 @@ function lid(F) {
 function topknot(F, look) {
   const { alpha, C, T } = F;
   const shapes = [];
-  if (look.crest) {
+  if (F.R.plume) shapes.push(...F.R.plume());
+  else if (look.crest) {
     // Horsehair that rises from its socket on the poll and falls back over the neck.
     for (let i = 0; i < 19; i++) {
       // A fountain of it: the middle locks stand highest, the outer ones spread and fall sooner.
@@ -968,10 +978,11 @@ function topknot(F, look) {
     }
   }
   return carveForm({
-    K: 1.34, pivot: HEAD.to(pivotOf('lock')), box: look.crest ? [-13, 13, 0, 36, -34, 6] : alpha ? [-16, 16, -19, 14, -8, 18] : [-11, 11, 2, 16, -9, 36], shapes, core: shade(C.mane, 0.6), skin: 1.1,
+    K: 1.34, pivot: HEAD.to(pivotOf('lock')), box: F.R.plume ? [-14, 14, -34, 32, -50, 10] : look.crest ? [-13, 13, 0, 36, -34, 6] : alpha ? [-16, 16, -19, 14, -8, 18] : [-11, 11, 2, 16, -9, 36], shapes, core: shade(C.mane, 0.6), skin: 1.1,
     paint: (q) => {
       if (q.d > 0) return 0;
       if (q.tag === 'hair') return F.hair(q, HEAD, 90);
+      if (q.tag === 'own') return lit(q.shape.paint(F, q, HEAD.up(q)));
       const t = q.shape.along(q.x, q.y, q.z);
       return lit((T.plume ?? (() => T.trim2))(t, h1(q.shape.k * 5 + Math.floor(vnoise(q.x, t * 2, q.z * 0.5, 133) * 3), 134)));
     },
@@ -1135,17 +1146,20 @@ function foot(F, hind) {
   ];
   if (alpha) {
     // Feathering: long hair from the back and sides of the fetlock, falling over the hoof.
-    for (let i = 0; i < 13; i++) {
-      const a = ((i - 6) / 6) * 1.95;
+    const { n, y: high } = F.R.hair ?? { n: 13, y: 23.5 };
+    for (let i = 0; i < n; i++) {
+      const a = (i / (n - 1) - 0.5) * 3.9;
       const [sx, sz] = [Math.sin(a), -Math.cos(a)];
-      const y0 = 23.5 - Math.abs(a) * 2 - h1(i, 72) * 2;
+      const y0 = high - Math.abs(a) * 2 - h1(i, 72) * 2;
       const low = 4 + Math.abs(a) * 1.5 + h1(i, 73) * 2;
       shapes.push(lock([[cx + sx * 3.4, y0, zf + sz * 3.6], [cx + sx * 6.4, y0 * 0.62, zf + sz * 6 + 1.6], [cx + sx * 8, low, zf + 5.4 + sz * 9]], 2.1, 200 + i + (hind ? 40 : 0), 0.35, 1.4));
     }
   }
+  const own = F.R.foot?.(cx, zf, hind);
+  if (own) shapes.push(...own);
   return carveForm({
-    K: 1.06, pivot: hind ? CARVED.footB : CARVED.footF, box: [cx - 11, cx + 11, 1, 27, zf - 12, zf + 15], blend: 2.4, core: C.coatDeep, skin: 1.8, shapes,
-    paint: (q) => (q.d > 0 ? 0 : q.tag === 'hair' ? F.hair(q) : q.tag === 'ergot' ? C.ergot : legPaint(F, q, hind)),
+    K: 1.06, pivot: hind ? CARVED.footB : CARVED.footF, box: own ? [cx - 11, cx + 14, 1, 37, zf - 20, zf + 15] : [cx - 11, cx + 11, 1, 27, zf - 12, zf + 15], blend: 2.4, core: C.coatDeep, skin: 1.8, shapes,
+    paint: (q) => (q.d > 0 ? 0 : q.tag === 'hair' ? F.hair(q) : q.tag === 'own' ? lit(q.shape.paint(F, q, q.ny)) : q.tag === 'ergot' ? C.ergot : legPaint(F, q, hind)),
   });
 }
 
@@ -1218,6 +1232,12 @@ function tail(F, n) {
   });
 }
 
+/** What a token warhorse has over its quarters, the left one of the two. */
+function wing(F) {
+  const { box, shapes } = F.R.wing;
+  return carveForm({ K: 1.06, pivot: pivotOf('wingL'), box, shapes, core: F.T.steelDeep, skin: 1.4, paint: (q) => (q.d > 0 ? 0 : lit(q.shape.paint(F, q, q.ny))) });
+}
+
 /* ------------------------------------------------------------ assembly ------------------------------------------------------------ */
 
 /**
@@ -1232,6 +1252,7 @@ export function* horseSteps(look, size) {
     ['body', () => trunk(F)], ['body', () => (tack = saddle(F, look)).M],
     ['stirL', () => stirrupPiece(F), { twin: 'stirR' }],
     ...(look.alpha ? [['capeL', () => capePiece(F), { twin: 'capeR' }], ['bib', () => bibPiece(F)]] : []),
+    ...(F.R.wing ? [['wingL', () => wing(F), { twin: 'wingR' }]] : []),
     ['neck', () => neck(F, look), { angle: NECK.angle }], ['mane', () => mane(F, look), { angle: NECK.angle }],
     ['head', () => head(F, look), { angle: HEAD.angle }], ['jaw', () => jaw(F), { angle: HEAD.angle }], ['lidL', () => lid(F), { angle: HEAD.angle, twin: 'lidR' }],
     ['lock', () => topknot(F, look), { angle: HEAD.angle }], ['earL', () => ear(F), { twin: 'earR' }],

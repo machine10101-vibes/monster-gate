@@ -14,6 +14,8 @@ import { VoxelModel, clamp, mix, shade } from '../engine/voxel.js';
  *   T.horn(t)                    the brow spike's colour from base (0) to tip (1); with it the spike is a longer horn
  *   T.fin                        the edge of the blades down the crinet
  *   T.shoe                       the horseshoes
+ *   T.swept                      the grooves in the plates over its quarters run front to back
+ *   C.dapple                     how strongly the coat is dappled
  *   C.strandAt(x, y, z)          the colour of the bright strands in the mane, tail and feathering
  *   C.streak                     how many strands are bright ones (the threshold of a 0..1 hash; 0.86 by default)
  *   C.forelock                   false: no forelock (the plume and the horn stand there instead)
@@ -47,30 +49,43 @@ const enamel = (deep, mid, hi) => (tone) => {
   return q < 0.5 ? mix(deep, mid, q * 2) : mix(mid, hi, (q - 0.5) * 2);
 };
 
-/* ------------------------------ Dash: a white stallion in Dash blue ------------------------------ */
+/* ------------------------------ Dash: a dappled grey in Dash blue ------------------------------ */
 
+// (Deeper than the token's own blue: the light of the world lifts it to that.)
+const DASH_PLATE = enamel(0x010f22, 0x004487, 0x0f77cc);
 const DASH_C = {
-  coat: 0xdde2e8, coatHi: 0xffffff, coatLo: 0xa9b2be, coatDeep: 0x6c7480,
-  point: 0x98a2ae, pointHi: 0xc6cdd6, pointLo: 0x6a727d,
+  coat: 0x7f8996, coatHi: 0xb9c2cc, coatLo: 0x525c69, coatDeep: 0x2f3743,
+  point: 0x2c343f, pointHi: 0x4a5564, pointLo: 0x181d24,
   white: 0xf6f7f9, whiteLo: 0xd3d8de, pink: 0xb9a3a4, pinkLo: 0x8e7d80,
-  muzzle: 0x62626b, muzzleHi: 0x8b8b95, nostril: 0x17171b, lip: 0x44444b,
-  hoof: 0x33373e, hoofHi: 0x565b64, hoofPale: 0x565b64, hoofPaleLo: 0x3f434a, sole: 0x3a3d44,
-  eye: 0x04121d, iris: 0x008de4 | GLOW, irisHi: 0x7fd0ff, lid: 0x2a2e35, glint: 0xffffff,
-  earIn: 0xc4aaa6, chestnut: 0x868c95, ergot: 0x7d838c, mane: 0xf1f4f7, maneHi: 0x6cc4ff,
-  sheen: 0xffffff, inner: 0x565c66, streak: 0.84, forelock: false,
+  muzzle: 0x2f3038, muzzleHi: 0x4c4d57, nostril: 0x0a0a0d, lip: 0x1f2025,
+  hoof: 0x2a2e35, hoofHi: 0x4b515b, hoofPale: 0x4b515b, hoofPaleLo: 0x363b43, sole: 0x33363d,
+  eye: 0x04121d, iris: 0x008de4 | GLOW, irisHi: 0x7fd0ff, lid: 0x1f242b, glint: 0xffffff,
+  earIn: 0xa8939a, chestnut: 0x5c636e, ergot: 0x535a65, mane: 0xb4bec9, maneHi: 0x0f6fc0,
+  sheen: 0xe2e7ed, inner: 0x3a404a, streak: 0.8, forelock: false,
+  // A grey, dappled.
+  dapple: 0.19,
 };
 const DASH_T = {
-  leather: 0x123456, leatherHi: 0x1d4f7d, leatherLo: 0x0b2239, leatherDeep: 0x061423,
-  stitch: 0xeaf6ff, brass: 0xd5e3ee, brassHi: 0xffffff, brassLo: 0x8ea3b4,
-  steel: 0x008de4, steelHi: 0x5cc2ff, steelLo: 0x0669b2, steelDeep: 0x04477d,
-  cloth: 0x0b6fc2, clothHi: 0x2c9bee, clothLo: 0x084c86, trim: 0xe3edf4, trim2: 0xffffff,
-  roll: 0x0b3a63, rollHi: 0x12548d, rope: 0xffffff, bag: 0x0b2239, bagHi: 0x123456,
-  gem: 0xffffff | GLOW, band: 0xffffff | GLOW, fin: 0xe6f6ff | GLOW, shoe: 0x5cc2ff | GLOW,
-  horn: (t) => (t > 0.72 ? 0xe6f6ff | GLOW : t > 0.4 ? 0x5cc2ff : t > 0.12 ? 0x008de4 : 0xffffff),
+  leather: 0x0a2036, leatherHi: 0x123454, leatherLo: 0x061423, leatherDeep: 0x030a13,
+  stitch: 0xeaf6ff, brass: 0xb9cede, brassHi: 0xffffff, brassLo: 0x6c8398,
+  steel: 0x004487, steelHi: 0x0f77cc, steelLo: 0x03305c, steelDeep: 0x010f22,
+  cloth: 0x04386c, clothHi: 0x0b569b, clothLo: 0x021e3c, trim: 0xd6e4ef, trim2: 0xffffff,
+  roll: 0x05233f, rollHi: 0x0a355c, rope: 0xffffff, bag: 0x0b2239, bagHi: 0x123456,
+  gem: 0xffffff | GLOW, band: 0xffffff | GLOW, fin: 0xcdeaff | GLOW, shoe: 0x5cc2ff | GLOW,
+  horn: (t) => (t > 0.72 ? 0xe6f6ff | GLOW : t > 0.4 ? 0x1c8fe6 | GLOW : t > 0.12 ? 0x005eb0 : 0xffffff),
   // Borders in white, lit on the outer layer so the harness keeps its lines at night.
-  trimAt: (x, y, z, hi) => (hi ? 0xffffff | GLOW : 0xdbe8f2),
+  trimAt: (x, y, z, hi) => (hi ? 0xffffff | GLOW : 0xc4d6e4),
   // White horsehair dipped in Dash blue.
-  plume: (u, n) => (u > 0.62 ? (n > 0.7 ? 0x5cc2ff | GLOW : 0x008de4) : n > 0.82 ? 0xcfe9fb : 0xffffff),
+  plume: (u, n) => (u > 0.5 + n * 0.16 ? (n > 0.62 ? 0x3aa9f5 | GLOW : n > 0.3 ? 0x005eb0 : 0x003f7a) : n > 0.8 ? 0x8fc4ea : n > 0.4 ? 0xe6ecf1 : 0xb7c2cc),
+  // The grooves in its plates run from front to back.
+  swept: true,
+  // Behind the mark on each quarter, four white dashes, as of something going by.
+  steelAt(tone, x, y, z) {
+    const row = Math.floor((y - 109.6) / 5.6);
+    const from = z + 62 + (y - 120) * 0.3;
+    if (Math.abs(x) > 14 && row >= 0 && row < 4 && y - 109.6 - row * 5.6 < 2.1 && from < 0 && from > -[13, 19, 24, 16][row]) return 0xffffff | GLOW;
+    return DASH_PLATE(tone);
+  },
   // The mark of the logo: two slanted strokes, the lower one set back, inside a white ring.
   motif(u, v) {
     const r = Math.hypot(u, v);
@@ -79,10 +94,9 @@ const DASH_T = {
     const s = u + v * 0.35; // lean of the strokes
     if (v > 0.9 && v < 4.3 && s > -4.6 && s < 5.6) return 0xffffff | GLOW;
     if (v < -0.9 && v > -4.3 && s > -5.6 && s < 3.4) return 0xffffff | GLOW;
-    return 0x008de4;
+    return 0x0064b4;
   },
 };
-DASH_T.steelAt = enamel(DASH_T.steelDeep, DASH_T.steel, DASH_T.steelHi);
 
 /* ------------------------------ Solana: black on black, lit from violet to green ------------------------------ */
 

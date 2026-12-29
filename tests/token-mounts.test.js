@@ -5,6 +5,7 @@ import { HUNTER_LEVEL_MAX, MOUNTS, MOUNT_ORDER, TOKEN_SUPPLY, isLimitedMount, is
 import { CREST, CREST_KINDS, CREST_LOOKS, GLOW, crestGeometry } from '../src/world/horseCrests.js';
 import { HORSE_KINDS, horseKind, horseReady } from '../src/world/horseModels.js';
 import { GIVE } from '../src/world/horseForm.js';
+import { strikeLight } from '../src/world/horseLights.js';
 import { Progress } from '../src/systems/progress.js';
 import { captureAct, cleanAct } from '../src/net/hunterAct.js';
 import { SPEED_MAX } from '../server/protocol.js';
@@ -206,7 +207,21 @@ test('the looks carry the horn, the blades, the shoes and the plume, and a gallo
   const player = src('../src/entities/player.js');
   assert.match(player, /const sparks = MOUNTS\[this\.mountKind\]\?\.sparks;/);
   assert.match(player, /if \(sparks && this\.speed > 5\) \{/);
-  assert.match(player, /g\.fx\.dust\([^;]*sparks\[this\.hoofN\]\);/, 'FX.dust draws the same motes on every screen');
+  assert.match(player, /strikeLight\(this\.mountKind, g\.fx, \{ x, y, z \}, this\.yaw, this\.hoofN, sparks\);/);
+  // What a hoof strikes is told by where it came down and which way the horse runs, so it is the same on every screen.
+  for (const id of TOKENS) {
+    const strike = () => {
+      const seen = [];
+      const fx = { emit: (...a) => seen.push(['emit', ...a]), dust: (...a) => seen.push(['dust', ...a]) };
+      strikeLight(id, fx, { x: 3, y: 1, z: -7 }, 0.6, 1, MOUNTS[id].sparks);
+      return seen;
+    };
+    const one = strike();
+    assert.ok(one.length && one.length < 14, `${id}: ${one.length} motes to a hoof`);
+    assert.deepEqual(strike(), one, id);
+    assert.ok(one.flat(2).includes(MOUNTS[id].sparks[1]), `${id}: in its own colours`);
+    for (const [how, x, y, z] of one) assert.ok(Math.hypot(x - 3, z + 7) < 1 && y >= 1 && y < 1.4, `${id} ${how} at ${x}, ${y}, ${z}: where the hoof came down`);
+  }
 });
 
 test('the medallion is a round logo, one voxel per cell, the right way round', () => {

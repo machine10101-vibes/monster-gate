@@ -353,6 +353,73 @@ test('a warhorse\'s cloth hangs, is lifted by the knee under it, streams at a ga
   assert.ok(lift > 0.5, `his knee takes the cloth before it with it (${lift.toFixed(2)})`);
 });
 
+/** How high and how far out and back the ends of a piece's meshes are, in the horse's own space. */
+const reachOf = (r, o) => {
+  const box = new THREE.Box3();
+  o.traverse((m) => {
+    if (!m.isMesh) return;
+    for (let i = 0; i < m.geometry.attributes.position.count; i += 3) box.expandByPoint(r.m.root.worldToLocal(m.getVertexPosition(i, V).applyMatrix4(m.matrixWorld)));
+  });
+  return box;
+};
+
+test('the Dash horse: blades that fold for a run and open against the air, wings at its heels, and never at rest at the line', () => {
+  const others = ['horse', 'alpha'].map((k) => buildHorseModel(k).bent.wings.flat().length);
+  assert.deepEqual(others, [0, 0], 'the bay and the alpha have none');
+  const r = ride('dash').run(1, 0, 0, { still: true });
+  const [left, right] = r.m.parts.wings.map((w) => reachOf(r, w));
+  assert.ok(abs(left.max.x + right.min.x) < 0.02 && abs(left.max.y - right.max.y) < 0.02, 'one is the mirror of the other');
+  assert.ok(left.max.z < -0.38, `clear of the rider's back and legs (${left.max.z.toFixed(2)})`);
+  assert.ok(left.min.x > 0.1, 'and of the mark on the croup');
+  const tip = () => reachOf(r, r.m.parts.wings[0]);
+  const folded = tip();
+  r.run(3, 15);
+  const run = tip();
+  assert.ok(run.max.y < folded.max.y + 0.12, `laid back at a gallop (${folded.max.y.toFixed(2)} to ${run.max.y.toFixed(2)})`);
+  let [wide, high] = [0, 0];
+  for (let v = 15; v > 0; v -= 0.4) {
+    r.go(v);
+    wide = max(wide, tip().max.x);
+    high = max(high, r.m.parts.wings[0].rotation.x);
+  }
+  assert.ok(wide > run.max.x + 0.08 && high > 0.1, `out against the air as it pulls up (${run.max.x.toFixed(2)} to ${wide.toFixed(2)})`);
+  // The wings are on the outside of the fetlock, clear of the other leg.
+  const [foot, bay] = ['dash', 'alpha'].map((k) => {
+    const b = ride(k).run(1, 0, 0, { still: true });
+    return reachOf(b, b.m.parts.legs[0].foot);
+  });
+  const mid = r.m.legs[0].home.x;
+  assert.ok(foot.max.x > bay.max.x + 0.015 && foot.min.x > bay.min.x - 0.02 && foot.max.x - mid < 0.18, `${foot.min.x.toFixed(2)} to ${foot.max.x.toFixed(2)}`);
+});
+
+test('at the line it sinks back on its haunches with every hoof where it was, and springs up', () => {
+  const r = doing('dash', 'ready');
+  const { legs, gone } = r.m;
+  const z0 = r.m.parts.body.position.z;
+  const stood = [0, 1, 2, 3].map((i) => r.sole(i, TOE).clone());
+  let [back, high, thuds, jump, low, was] = [0, 0, 0, 0, 9, null];
+  for (let i = 0; i < 390; i++) {
+    r.on();
+    const s = i * DT;
+    if (s < 4) {
+      back = min(back, r.m.parts.body.position.z - z0);
+      for (const n of [0, 1, 2, 3]) assert.ok(legs[n].down && r.sole(n, TOE).distanceTo(stood[n]) < 0.03, `hoof ${n} has not moved (${r.sole(n, TOE).distanceTo(stood[n]).toFixed(3)} at ${s.toFixed(2)})`);
+    }
+    high = max(high, min(r.sole(0).y, r.sole(1).y));
+    if (gone.thud) { thuds++; gone.thud = 0; }
+    if (i % 5 === 0) low = min(low, lowest(r.m.parts.body));
+    const now = joints(r.m).filter((o) => o !== r.m.parts.earL && o !== r.m.parts.earR).map((o) => o.quaternion.clone());
+    if (was) now.forEach((q, n) => { jump = max(jump, q.angleTo(was[n])); });
+    was = now;
+  }
+  assert.ok(back < -0.18, `it leans back (${back.toFixed(2)} m)`);
+  assert.ok(high > 0.12 && high < 0.6, `both fore hooves leave the ground (${high.toFixed(2)} m)`);
+  assert.ok(low > -0.03, `nothing of it is in the ground (${low.toFixed(3)})`);
+  assert.ok(jump < 0.35, `and nothing jumps (${jump.toFixed(2)})`);
+  assert.equal(thuds, 1, 'it comes down with a knock');
+  for (const i of [0, 1, 2, 3]) assert.ok(abs(r.sole(i).y) < 0.015, `hoof ${i} is on the ground again`);
+});
+
 test('the seat goes with the back, and the token warhorses and the alpha have the bay\'s joints', () => {
   const r = ride('horse').run(2, 3.9);
   let [lo, hi] = [9, -9];

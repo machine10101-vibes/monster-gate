@@ -5,7 +5,7 @@ import { toonMaterial } from '../engine/materials.js';
 import { instantiate } from '../entities/beastKit.js';
 import { CREST, CREST_KINDS, CREST_LOOKS, crestGeometry } from './horseCrests.js';
 import { BIT, NOSE, CROUP, GIVE, RISE, SEAT, SPEC, STIRRUP, horseSteps } from './horseForm.js';
-import { BENDS, gaitWeights, hoofFalls, horseStrideRate, moveHorse, rigHorse, whose } from './horseMoves.js';
+import { BENDS, blades, gaitWeights, hoofFalls, horseStrideRate, moveHorse, rigHorse, whose } from './horseMoves.js';
 import { bend } from '../entities/adrift.js';
 
 export { gaitWeights, hoofFalls, horseStrideRate, whose };
@@ -82,7 +82,12 @@ const LOOKS = {
   // (He carries himself like what he is: neck arched, knees up, and never quite standing still.)
   alpha: { id: 'alpha', alpha: true, C: BLACK, T: WAR, manner: { proud: 1, spring: 0.5, high: { walk: 0.5, trot: 0.55, canter: 0.15 }, habits: { stand: 2, look: 2.4, rest: 1, shake: 1.2, stamp: 1.2, toss: 1.8, snort: 1.6, round: 0.8, paw: 2, graze: 0.5, whinny: 0.8, dance: 1.2, rear: 0.9 } } },
 };
-for (const id of CREST_KINDS) LOOKS[id] = { id, alpha: true, crest: true, ...CREST_LOOKS[id] };
+/** ... and how each of the token warhorses does. */
+const MANNERS = {
+  // Made to run: never at rest at the line, long and low once it is off.
+  dash: { proud: 0.6, stretch: 1, spring: 0.25, high: { walk: 0.2, trot: 0.35 }, wing: blades, habits: { ready: 2.4, look: 2, stand: 1.4, dance: 1.4, paw: 1.4, toss: 1.4, snort: 1.4, shake: 1, stamp: 0.8, round: 0.7, rest: 0.6, whinny: 0.7, graze: 0.4 } },
+};
+for (const id of CREST_KINDS) LOOKS[id] = { id, alpha: true, crest: true, manner: MANNERS[id] ?? LOOKS.alpha.manner, ...CREST_LOOKS[id] };
 /** The look of a kind; anything unknown is the riding horse. */
 const lookOf = (kind) => (Object.prototype.hasOwnProperty.call(LOOKS, kind) ? LOOKS[kind] : LOOKS.horse);
 

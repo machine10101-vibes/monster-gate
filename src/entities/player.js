@@ -37,6 +37,7 @@ import { bagOut, catchPose, reachCatch, tickCatch } from '../systems/catchHaul.j
 import { cookPose, reachSpit, servePose, tickSpit } from '../systems/cookSpit.js';
 import { chopPose } from './chopPose.js';
 import { animateHorse, buildHorseModel, disposeHorseModel, hoofFalls, layReins, whose } from '../world/horseModels.js';
+import { strikeLight } from '../world/horseLights.js';
 import { MOUNTS, isMountKind } from '../data/mounts.js';
 import { worldSeconds } from '../world/worldClock.js';
 import { ROGUE_TIMERS, SMOKE_REVEAL, STEALTH_PACE, isHidden } from '../systems/rogue.js';
@@ -1378,7 +1379,7 @@ export class Player {
     const sparks = MOUNTS[this.mountKind]?.sparks;
     if (sparks && this.speed > 5) {
       this.hoofN = ((this.hoofN || 0) + 1) % sparks.length;
-      g.fx.dust(x, y + 0.05, z, 3, 1.5, sparks[this.hoofN]);
+      strikeLight(this.mountKind, g.fx, { x, y, z }, this.yaw, this.hoofN, sparks);
     }
   }
 
