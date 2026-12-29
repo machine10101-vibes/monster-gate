@@ -468,7 +468,7 @@ export class Progress {
    * Wear a piece or take it off. Returns false when nothing changed. `force` skips the bag-room check, for a
    * piece that leaves the bag anyway (tossed, or put in the storage crate).
    */
-  toggleWear(id, { force = false } = {}) {
+  toggleWear(id, { force = false, restoring = false } = {}) {
     const g = gearById(id);
     if (!g || !this.crafted(id) || this.storedGear(id)) return false;
     const off = this.worn(id);
@@ -482,7 +482,7 @@ export class Progress {
     if (!off && g.type === 'weapon') this.enforceShieldRule();
     if (g.slot === 'mount') this.noteMounts();
     this.save();
-    if (!off) this.act('equip', 1, g.type);
+    if (!off && !restoring) this.act('equip', 1, g.type);
     if (g.slot === 'quiver') {
       if (off) this.dumpQuiver();
       else {
@@ -491,6 +491,14 @@ export class Progress {
       }
     }
     return true;
+  }
+
+  /** Undo a refused transfer without replacing a newer loadout or advancing an equip objective. */
+  restoreWorn(id) {
+    const g = gearById(id);
+    if (!g || (g.type === 'armor' ? this.data.armor[g.slot] : this.data.weapon)) return false;
+    if (g.type === 'weapon' && this.data.armor.shield && blocksShield(g.item)) return false;
+    return this.toggleWear(id, { restoring: true });
   }
 
   /**
@@ -1385,7 +1393,7 @@ export class Progress {
   }
 
   takeGood(id, n = 1) {
-    if (!GOODS[id] || this.good(id) < n) return false;
+    if (!GOODS[id] || !Number.isSafeInteger(n) || n < 1 || this.good(id) < n) return false;
     this.onSpend?.('good', id, n);
     this.data.goods[id] = this.good(id) - n;
     if (!this.data.goods[id]) delete this.data.goods[id];
@@ -1394,7 +1402,7 @@ export class Progress {
   }
 
   takePart(id, n = 1) {
-    if (!MATERIALS[id] || this.count(id) < n) return false;
+    if (!MATERIALS[id] || !Number.isSafeInteger(n) || n < 1 || this.count(id) < n) return false;
     this.onSpend?.('material', id, n);
     this.data.materials[id] = this.count(id) - n;
     if (!this.data.materials[id]) delete this.data.materials[id];

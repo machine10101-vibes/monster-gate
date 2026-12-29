@@ -175,4 +175,8 @@ and after pictures sent to the owner. They go live once all ten are done.
 
 ## Release
 
-Not released yet.
+- Pull request #1027, squash-merged to main as `593c580b` at 14:24 UTC on 2026-12-29; its checks had all passed. Both runs that followed passed: "Build and publish GitHub Pages" and "World 1 production verification".
+- World 1 was deployed by hand at 14:27 UTC (Render `dep-dcps6h6c6qcc73ca0k9g`), because there is new codex text in shared data and the Kennel Hound's blows are told apart in `serverAnim.js`. `/healthz` answered with build `593c580b8001` by 14:30 UTC.
+- The Monster visuals checklist: the ten are marked done, with their new pictures (14:27 and 14:29 UTC). 143 of 158 are done.
+- Not done: the checklist's copies in Google Drive. This session has no tools for the Drive connector, so they still show these ten as they were.
+- Not touched: #761 (the owner's, open) and #862.

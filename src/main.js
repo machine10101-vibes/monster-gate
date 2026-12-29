@@ -110,7 +110,7 @@ import {
 } from './ui/glFail.js';
 import { applyWeaponCursor } from './ui/weaponCursor.js';
 import { BAG_SLOTS, Progress, goldAmount } from './systems/progress.js';
-import { BAG_TOSS_SIT, takeGearForDrop, tossFrom } from './systems/bagDrop.js';
+import { BAG_TOSS_SIT, takeGearForDrop, takeStackForDrop, tossFrom } from './systems/bagDrop.js';
 import { GROUND, groundPhase, groundToss } from './data/groundItems.js';
 import { Journal } from './systems/journal.js';
 import { uuid } from './engine/uuid.js';
@@ -4771,18 +4771,13 @@ class Game {
     let label = spec.name || 'Item';
     let kind = null;
     let back = null;
-    if (spec.k === 'good') {
-      if (this.progress.good(spec.id) < n) return false;
-      this.applyMarket(() => this.progress.takeGood(spec.id, n));
-      label = GOODS[spec.id]?.name || spec.id;
-      kind = 'good';
-      back = () => this.marketGive('good', spec.id, n);
-    } else if (spec.k === 'part') {
-      if (this.progress.count(spec.id) < n) return false;
-      this.applyMarket(() => this.progress.takePart(spec.id, n));
-      label = MATERIALS[spec.id]?.name || spec.id;
-      kind = 'material';
-      back = () => this.marketGive('material', spec.id, n);
+    const address = this.progress.address;
+    if (spec.k === 'good' || spec.k === 'part') {
+      const undo = this.applyMarket(() => takeStackForDrop(this.progress, spec.k, spec.id, n));
+      if (!undo) return false;
+      kind = spec.k === 'good' ? 'good' : 'material';
+      label = (kind === 'good' ? GOODS : MATERIALS)[spec.id]?.name || spec.id;
+      back = () => this.applyMarket(undo);
     } else if (spec.k === 'gear') {
       const g = gearById(spec.id);
       if (!g || !this.progress.crafted(spec.id)) return false;
@@ -4811,7 +4806,7 @@ class Game {
     this.mmo.dropToGround(kind, spec.id, n).then((r) => {
       // Only a plain "no" from World 1 brings it back: a lost answer may still have dropped it (the record then no
       // longer holds it, and the next reward snapshot keeps the two honest).
-      if (r?.ok || !String(r?.code || '').startsWith('ground_')) return;
+      if (this.progress.address !== address || r?.ok || !String(r?.code || '').startsWith('ground_')) return;
       back();
       this.hud.toast(r.message || 'That could not be dropped here.', 2000);
     });

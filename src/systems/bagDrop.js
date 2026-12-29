@@ -1,5 +1,3 @@
-import { gearById } from '../data/catalog.js';
-
 /** Click-and-hold on a bag cell before Use / Drop appears. */
 export const BAG_HOLD_MS = 450;
 /** Steps in front of the hunter so a dropped stack is not picked up underfoot. */
@@ -33,11 +31,7 @@ export function takeGearForDrop(progress, id) {
     bag.crafted[id] = true;
     if (enchant) bag.enchants[id] = enchant;
     if (upgrade) bag.upgrades[id] = upgrade;
-    // Do not displace something the hunter equipped while the reply was on its way.
-    if (worn && !progress.worn(id)) {
-      const slot = gearById(id)?.slot;
-      if (!(slot ? bag.armor[slot] : bag.weapon)) progress.toggleWear(id);
-    }
+    if (worn) progress.restoreWorn(id);
     progress.save();
     return true;
   };
@@ -50,4 +44,22 @@ export function bagHoldChoices(item) {
   // A cell marked `keep` (a bound piece, such as a mount) has no Drop.
   const drop = item?.drop && item.drop.k && !item.keep ? item.drop : null;
   return { use, drop };
+}
+
+/** Set aside a stack while World 1 considers a drop. A refusal returns the original bag contents
+ * even if another pickup filled the free slot. It is neither a new reward nor a quiver refill. */
+export function takeStackForDrop(progress, kind, id, n) {
+  const good = kind === 'good';
+  if (!good && kind !== 'part') return null;
+  const address = progress.address;
+  if (!(good ? progress.takeGood(id, n) : progress.takePart(id, n))) return null;
+  let returned = false;
+  return () => {
+    if (returned || progress.address !== address) return false;
+    returned = true;
+    if (good) progress.data.goods[id] = progress.good(id) + n;
+    else progress.data.materials[id] = progress.count(id) + n;
+    progress.save();
+    return true;
+  };
 }
