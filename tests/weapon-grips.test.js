@@ -274,6 +274,12 @@ test('a Sangrave Footman has his sabre upright at his shoulder, even when he bow
   minding('palefootman', check, 260);
 });
 
+test('a Castle Halberdier has his halberd upright beside him, knocking the hour or asleep on it, and up across him for a hunter', () => {
+  const check = ([w], at) => assert.ok(/chase/.test(at) ? w.y > 0.4 : w.y > 0.95, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
+  eachHold('castlehalberd', check);
+  minding('castlehalberd', check, 420);
+});
+
 test('a Brass Sentinel has its sword upright at its shoulder, on whatever errand its head is, and up before it for a hunter', () => {
   const check = ([w], at) => (/chase/.test(at) ? assert.ok(w.y > 0.35 && w.z > 0.4, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`) : assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}`));
   eachHold('brasssentinel', check);

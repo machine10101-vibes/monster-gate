@@ -40,7 +40,7 @@ try {
   await page.route((u) => /supabase\.co$|kleverscan|onrender/.test(u.hostname), (r) => r.fulfill({ status: 503, body: '' }));
   await page.goto(`http://127.0.0.1:${port}/src/data/varkarn.js`);
   await page.evaluate(async ({ SIZE, CELL, COLS, N, WIDE, FPS, SECS, AFTER, STATE, ANG, RISE, WATER, HP, DROP, ID, LOOT }) => {
-    const three = (await (await fetch('/src/entities/pirates.js')).text()).match(/from "([^"]*three\.js[^"]*)"/)[1];
+    const three = (await (await fetch('/src/entities/monsters.js')).text()).match(/from "([^"]*three\.js[^"]*)"/)[1];
     const THREE = await import(three);
     const { Monster } = await import('/src/entities/monsters.js');
     const { blowIn, strokeOf } = await import('/src/entities/blow.js');

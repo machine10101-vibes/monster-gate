@@ -9,7 +9,7 @@ import { bossKit, denKit } from './areaBoss.js';
 
 export const TITAN_FOLD = CAS_DENS.titanfold;
 
-/** A giant is sculpted on the swordsman's skeleton (src/entities/giantModel.js); each stands this large. */
+/** How large each giant stands. */
 export const CYCLOPS_BRUTE_SCALE = 2.3;
 export const CYCLOPS_HURLER_SCALE = 2.15;
 export const HERDMASTER_SCALE = 3.0;

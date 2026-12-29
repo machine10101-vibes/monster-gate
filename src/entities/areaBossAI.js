@@ -37,7 +37,7 @@ import { lay, lift, showMark } from './bossMarks.js';
  *   raise  he draws both hands up, and something comes with them  cast    he pushes it away from him, open-handed
  *   volley his arms cross on his chest, and are flung wide
  *
- * They are giants on the swordsman's rig (src/entities/giantModel.js), posed here with their own strokes; one with
+ * They stand on the swordsman's skeleton (src/entities/grand/manBody.js), posed here with their own strokes; one with
  * another body (the Sphinx goes on four legs) brings its own poses as `body`. Solo,
  * `think` runs one and hurts the hunter. On World 1 the server runs him and hurts every hunter in the area; the
  * client only shows the windups and the strikes (`serverState`).

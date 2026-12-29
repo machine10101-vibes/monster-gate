@@ -1,4 +1,4 @@
-import { JOINT_TYPES, addJoints, kneeLift, poseJoints, relaxJoints } from './limbJoints.js';
+import { JOINT_TYPES, addJoints, kneeLift } from './limbJoints.js';
 import { DARK_FOLK, fallDark, isDarkFolk, poseDark } from './darkFolk.js';
 import { TIDE_DEN, inGrandiosePool } from '../data/tideDen.js';
 import { worldClockSynced, worldMs } from '../world/worldClock.js';
@@ -288,10 +288,10 @@ for (const [type, fx] of Object.entries(Object.fromEntries([...FAMILY_BY_TYPE].m
   if (fx.tele) TELE_COL[type] = fx.tele;
 }
 
-// Every monster is built with its wrists, ankles and feet jointed (src/entities/limbJoints.js), wherever it is shown.
+// The orcs are built with their wrists and ankles jointed (src/entities/limbJoints.js), wherever they are shown.
 for (const [type, d] of Object.entries(DEFS)) {
   const build = d.build;
-  if (JOINT_TYPES.includes(type)) d.build = () => addJoints(type, build());
+  if (JOINT_TYPES.includes(type)) d.build = () => addJoints(build());
   // The fighters who go on planted feet are stood on them here, for the codex as much as for the world.
   const jointed = d.build;
   if (ORCS.includes(type)) d.build = () => fightingOrc(type, jointed());
@@ -2092,7 +2092,7 @@ export class Monster {
       }
     }
     const act = addSpecialPose(this);
-    rootY = poseJoints(this, dt, rootY + act.y);
+    rootY += act.y;
     m.root.rotation.x = rootX + act.x;
     m.root.rotation.y = (hitPose ? hitPose.twist * hk : 0) + spin + act.spin;
     m.root.rotation.z = rootZ + act.z;
@@ -2116,7 +2116,6 @@ export class Monster {
     const m = this.model;
     const fx = g.fx;
     this.deadT += dt;
-    relaxJoints(this, dt);
     // It falls out of whatever step or turn its last blow had it in.
     m.root.position.z *= Math.max(0, 1 - dt * 12);
     m.root.rotation.y = angDiff(0, m.root.rotation.y) * Math.max(0, 1 - dt * 12);
