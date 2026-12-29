@@ -33,11 +33,24 @@
 
 ## Checks
 
-CHECKS
+- Full test suite, one file at a time: 641 files, 5,594 tests, 0 failed. `grand-bosses`, `monster-blows`, `monster-steps` and `skill-matter-fx` went over the 100 seconds each file was given beside the others. Each passed on its own with more time (541 tests, counted above).
+- New tests: `server/tests/hirelings.test.js` (8: price, gear out and back, what they may wear, a group of four, gear locked while they are out, XP, two hunters of one account), `tests/tavern.test.js` (7), and one more in `tests/mg-gilantre.test.js`.
+- `npm run build`: passed.
+- `npm run test:persistence`: 63 passed, 0 failed.
+- `node server/scripts/smoke.mjs`: "smoke ok: two clients, move + chat in sync, /healthz ok".
+- Browser, two hunters on a local World 1, a computer (1280 x 720) and an iPhone 13 held sideways:
+  - Ann walked in with the W key. The roof lifted off, and all five hunters and Peg stood there. Bea was seen at the bar.
+  - Hiring took 500 gold each. A Tyrant helm and a Tyrant Cuirass +2 went from Ann's bag to Gunnhild and were seen on Gunnhild. They were refused while Gunnhild's level was too low.
+  - Each hunter saw their own hires in the menu.
+  - Ann and three hired ones: the ready check came at once, and all four went into the Budge Nest. The hired ones fought and each earned XP.
+  - Ann and Bea in a party with two hired ones: both saw them in the instance. The one left at home earned nothing. When Ann left the group they left too, and champions took the places for Bea.
+  - Moving, attacking and evading worked in the instance.
+- Not checked: a real phone, a signed-in account on the live site, and quests by hand (nothing in them is changed).
+- Pictures: `agent-logs/gilantre-tavern/`.
 
 ## Checklists
 
-- Environment: card `gilantre-tavern` is claimed. It is marked done, and the Drive copies are made again, once this is live.
+- Environment: card `gilantre-tavern` is added with its picture, and claimed. It is marked done, and the Drive copies are made again, once this is live.
 
 ## Reflection
 
