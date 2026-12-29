@@ -110,7 +110,7 @@ export const FACES = {
   "tidecrab": "c412c11f",
   "tombjackal": "8811502f",
   "tuskbeetle": "e4e4ead6",
-  "twainblade": "0e89f1c6",
+  "twainblade": "dffb407c",
   "undyinglord": "e2b8a53c",
   "varkarn": "a82edfe1",
   "velthra": "7b2ee128",

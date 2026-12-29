@@ -10,6 +10,7 @@ import { buildMan, drift, poseMan, stance } from '../man.js';
 import { many } from '../manyLegs.js';
 import { monsterEvents } from '../monsterDice.js';
 import { mix } from '../tornBlock.js';
+import { armTo, closeOn, faced, turnedAs, wayTo } from './bladeArms.js';
 import { along } from './fighterBody.js';
 import { ARROW, BOW, GLASS, NEXT, PLAIT, QUIVER, SERETHA_BONES, SERETHA_U, SEVEN, TAILS, flex, serethaForm } from './serethaForm.js';
 
@@ -25,7 +26,7 @@ import { ARROW, BOW, GLASS, NEXT, PLAIT, QUIVER, SERETHA_BONES, SERETHA_U, SEVEN
  * Left alone she follows something across the sky that is not there any more, takes an arrow out and looks along it, plucks the string to hear it, and draws
  * on a far corner and lets it down. Struck down, she has one left.
  */
-const { abs, acos, asin, atan2, cos, max, min, PI, round, sin, sqrt } = Math;
+const { abs, asin, atan2, cos, max, min, PI, round, sin, sqrt } = Math;
 const TAU = PI * 2;
 const U = SERETHA_U;
 const B0 = SERETHA_BONES;
@@ -210,8 +211,6 @@ const bodyOf = (m) => (m.seretha ||= { on: {}, load: 0, up: 0, kinks: 0 });
 
 /* ------------------------------------------------------------ places and ways ------------------------------------------------------------ */
 
-const _a = new Vector3();
-const _b = new Vector3();
 const _c = new Vector3();
 const _v = new Vector3();
 const _w = new Vector3();
@@ -227,49 +226,8 @@ const _t = new Quaternion();
 const ONE = new Vector3(1, 1, 1);
 const SIDES = [['L', -1], ['R', 1]];
 const units = (v, x, y, z) => v.set(x * U, y * U, z * U);
-/** The way that is `yaw` to her left and `pitch` up. */
-const wayTo = (v, yaw, pitch) => v.set(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch));
-/** How a thing is turned whose front is `z` and whose top is as nearly `up` as it can be. */
-const faced = (q, z, up) => {
-  _z.copy(z).normalize();
-  _y.copy(up).addScaledVector(_z, -up.dot(_z)).normalize();
-  _x.crossVectors(_y, _z);
-  return q.setFromRotationMatrix(_m.makeBasis(_x, _y, _z));
-};
 const TOP = new Vector3(0, 1, 0);
-const turnedAs = (m, o, q) => q.setFromRotationMatrix(_n.extractRotation(placeOf(o, m.model.root, _n)));
-
-/** Bends arm `k` so that its hand is at `place` and its elbow on the side of `pole`, both in the model; `w` of the way there. */
-function armTo(m, k, place, pole, w) {
-  const { parts: p, root } = m.model;
-  const [arm, elbow] = [p[`arm${k}`], p[`elbow${k}`]];
-  const [a, b] = [B0.arm * U, B0.grip * U];
-  _m.copy(placeOf(p.body, root, _n)).invert();
-  const d = _a.copy(place).applyMatrix4(_m).sub(arm.position);
-  const e = _b.copy(pole).transformDirection(_m);
-  const far = clamp(d.length(), abs(a - b) + 0.03, (a + b) * 0.996);
-  d.normalize();
-  e.addScaledVector(d, -e.dot(d)).normalize();
-  const bent = acos(clamp((far * far - a * a - b * b) / (2 * a * b), -1, 1));
-  _q.setFromRotationMatrix(_m.makeBasis(d, e, _x.crossVectors(d, e)));
-  // As it hangs: along its hand, and to its elbow, which is behind.
-  const [hy, hz] = [(-a - b * cos(bent)) / far, (b * sin(bent)) / far];
-  _r.setFromRotationMatrix(_m.makeBasis(_y.set(0, hy, hz).normalize(), _z.set(0, -hz, hy).normalize(), _x.set(1, 0, 0)));
-  arm.quaternion.slerp(_q.multiply(_r.invert()), w);
-  elbow.rotation.set(lerp(elbow.rotation.x, -bent, w), 0, 0);
-}
-/** Turns its hand to close round something that lies along `bar`, its thumb to the end of that. */
-function closeOn(m, k, bar, w) {
-  const { parts: p } = m.model;
-  turnedAs(m, p[`elbow${k}`], _q);
-  _y.set(0, 1, 0).applyQuaternion(_q);
-  _z.copy(bar);
-  _y.addScaledVector(_z, -_y.dot(_z));
-  if (_y.lengthSq() < 1e-3) return;
-  _y.normalize();
-  _r.setFromRotationMatrix(_m.makeBasis(_x.crossVectors(_y, _z), _y, _z));
-  p[`hand${k}`].quaternion.slerp(_q.invert().multiply(_r), w);
-}
+const LIMB = [B0.arm * U, B0.grip * U];
 
 /* ------------------------------------------------------------ her bow ------------------------------------------------------------ */
 
@@ -341,7 +299,7 @@ function holds(m, dt, C, now) {
   }
   /* Her arm. */
   _up.set(0, 1, 0).applyQuaternion(_Q);
-  armTo(m, 'R', _P, _v.set(0.85, -0.7, -0.35), 1);
+  armTo(m, 'R', LIMB, _P, _v.set(0.85, -0.7, -0.35), 1);
   closeOn(m, 'R', _up, 1);
   turnedAs(m, p.elbowR, _q);
   p.hand.position.copy(m.model.fighter.weapon.at);
@@ -431,7 +389,7 @@ function nocks(m, now) {
     if (now.calm && own[2] > 0.002) _v.set(-1, -0.45, 0.5); else _v.copy(_d).multiplyScalar(-1.2).add(_w.set(-0.55, 0.12, 0));
     _v.multiplyScalar(by.string);
     _v.add(_w.set(-0.7, 0.05, -0.9).multiplyScalar(by.quiver)).add(_w.set(-1, 0.1, -0.3).multiplyScalar(by.plant)).add(_w.set(-0.9, -0.5, -0.4).multiplyScalar(by.look));
-    armTo(m, 'L', _H, _v, k);
+    armTo(m, 'L', LIMB, _H, _v, k);
     if (by.string > 0.002) closeOn(m, 'L', _w.copy(_up), (k * by.string) / all);
   }
   /* The arrows. */

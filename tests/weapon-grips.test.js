@@ -300,3 +300,12 @@ test('the Star Archer has her bow standing by her, level at her side when she go
   eachHold('stararcher', ([w], at) => (/idle/.test(at) ? assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}`) : assert.ok(w.y > 0.1, `${at}: up ${w.y.toFixed(2)}`)));
   minding('stararcher', ([w], at) => assert.ok(w.y > 0.7, `${at}: up ${w.y.toFixed(2)}`), 200);
 });
+
+test('Vaelis Twainblade has the sun\'s sword up and the moon\'s level, whichever of him is at it', () => {
+  eachHold('twainblade', ([sun, moon], at) => {
+    // (Left alone it is pressed down now and then, and then it is level too.)
+    assert.ok(sun.y > (/idle/.test(at) ? -0.12 : 0.8), `${at}: the sun's is up ${sun.y.toFixed(2)}`);
+    assert.ok(moon.y > -0.12, `${at}: the moon's is up ${moon.y.toFixed(2)}`);
+  });
+  minding('twainblade', (ways, at) => { for (const w of ways) assert.ok(w.y > -0.12, `${at}: up ${w.y.toFixed(2)}`); }, 200);
+});

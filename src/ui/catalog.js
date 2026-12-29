@@ -106,6 +106,7 @@ export function buildSubject(spec, silhouette) {
   let pitch = 0.26;
 
   let bustHead = null;
+  let room = 1;
   let slanted = false;
   // Horses and pets share their geometry with every other copy in the game: a view of one frees only its own parts.
   let release = null;
@@ -120,6 +121,7 @@ export function buildSubject(spec, silhouette) {
       bustHead = built.parts?.bust || built.head || built.headG || built.parts?.head || null;
       // A long-jawed beast is taken from the side of its face, near enough that the face fills the picture.
       yaw = built.parts?.bustYaw ?? 0.15;
+      room = built.parts?.bustRoom ?? 1;
       pitch = 0.06;
     } else yaw = spec.id === 'wraith' ? 0.35 : 0.65;
   } else if (spec.kind === 'material') {
@@ -355,7 +357,7 @@ export function buildSubject(spec, silhouette) {
   spin.updateMatrixWorld(true);
   const sphere = new THREE.Box3().setFromObject(spin).getBoundingSphere(new THREE.Sphere());
   const across = yaw > 0.5 ? size.z * Math.sin(yaw) + size.x * Math.cos(yaw) : size.z;
-  if (isPortrait) sphere.radius = Math.max(size.x, size.y, across) * (bust === box ? 0.61 : yaw > 0.5 ? 0.54 : 0.76);
+  if (isPortrait) sphere.radius = Math.max(size.x, size.y, across) * (bust === box ? 0.61 : yaw > 0.5 ? 0.54 : 0.76) * room;
 
   if (silhouette) {
     const mat = silhouetteMat();
