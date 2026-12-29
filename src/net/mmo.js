@@ -1668,7 +1668,10 @@ export class MmoClient {
         this.pendingMarket.delete(request_id);
         resolve({ ok: false, code: 'market_unknown' });
       }, 12000);
-      this.pendingMarket.set(request_id, { resolve, timer });
+      // Closing the panel is fine, but a different hunter must never apply this receipt to their bag or purse.
+      const address = this.game?.progress?.address;
+      const receipt = (result) => resolve(this.game?.progress?.address === address ? result : { ok: false, code: 'market_unknown' });
+      this.pendingMarket.set(request_id, { resolve: receipt, timer });
       try {
         this.ws.send(encode(type, { ...body, request_id }));
       } catch {
