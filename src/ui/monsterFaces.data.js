@@ -71,7 +71,7 @@ export const FACES = {
   "magmalord": "de62263d",
   "maskedcount": "b9109df8",
   "midnightsting": "0b6bf4e8",
-  "moonbound": "0bd356bb",
+  "moonbound": "7dfc9840",
   "morrowgaunt": "9b2d32ea",
   "mothcaller": "89a69499",
   "oletha": "17e2b3ad",
