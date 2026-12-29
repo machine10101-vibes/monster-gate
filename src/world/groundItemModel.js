@@ -37,15 +37,16 @@ const laidOut = new Map();
 const LAID_OUT = 10;
 
 /**
- * A piece of armour lying on the ground: the piece itself, as the menus picture it and hunters wear it. The first of its
- * kind takes a tenth of a second or two to build. Its geometry is its own and goes with it. Returns null for what is not
- * worn (a mount's deed); the caller keeps its gem then.
+ * A piece of armour lying on the ground: the piece hunters wear, with nobody in it. (The menus picture it with the part
+ * of the body it goes on; `hollow` in armorFit.js takes that away.) The first of its kind takes a tenth of a second or
+ * two to build. Its geometry is its own and goes with it. Returns null for what is not worn (a mount's deed); the caller
+ * keeps its gem then.
  */
 export function groundArmorMesh(gear) {
   const size = GROUND_ARMOR_SIZE[gear?.slot];
   if (gear?.type !== 'armor' || !size) return null;
   const { id } = gear;
-  const made = laidOut.get(id) || laid(buildSubject({ kind: 'armor', id }, false).spin, size, `ground-armor-${id}`);
+  const made = laidOut.get(id) || laid(buildSubject({ kind: 'armor', id, empty: true }, false).spin, size, `ground-armor-${id}`);
   if (!made) return null;
   laidOut.delete(id);
   laidOut.set(id, made);

@@ -11,7 +11,7 @@ import { gearDetail, markGear, GEAR_BIT } from './gearDetail.js';
 import { greedyMesh } from './greedyMesh.js';
 import { fineMesh, gearMaterial } from './gearMesh.js';
 import { remaster } from './weaponRemaster.js';
-import { density, finishArmor, fitArm, fitCasque, fitHelm, fitLeg, fitTorso, limbPiece, partingRow, sculptGauntlet, laySmooth, smoothField, softenNormals, underTone } from './armorFit.js';
+import { density, finishArmor, fitArm, fitCasque, fitHelm, fitLeg, fitTorso, hollow, limbPiece, partingRow, sculptGauntlet, laySmooth, smoothField, softenNormals, underTone } from './armorFit.js';
 import { PaintStack, armorMaterial, armorMeshes, meshSculpt, wornGeometry } from './armorSurface.js';
 import { cropped, recut } from './armorRecut.js';
 import { dressFinish, madeOf, sculptFinish } from './armorFinish.js';
@@ -337,6 +337,9 @@ export function buildHumanoid(o = {}) {
   const need = (part) => !c.parts || c.parts.includes(part);
   // The realistic body (hunterReal.js): same joints and sockets, human proportions.
   const real = c.style === 'real';
+  // `empty`: the armour with nobody in it, as it lies on the ground (groundItemModel.js). Such a part is one stiff piece.
+  const empty = hd && real && !!c.empty;
+  const shell = (R, part, oy) => { R.fit.under = () => 0; return hollow(R, part, oy); };
   const armTop = real ? REAL.arm.top : 22;
   const elbowY = real ? REAL.arm.elbow : ELBOW_Y;
   const legTop = real ? REAL.leg.top : 24;
@@ -441,10 +444,11 @@ export function buildHumanoid(o = {}) {
           return { M: O, f: 2, row0: OY, k: 1 };
         },
       };
-      trimTorso(R, OY, c, cowl, seed, !!c.armor?.chest);
+      if (!empty) trimTorso(R, OY, c, cowl, seed, !!c.armor?.chest);
       if (strap) quiverStrap(R, (y) => y + OY * 2, strap, seed, 2);
       const field = smoothField(R, soft);
-      torso = meshFitted(R, finishFit(R), 13, OY, 9, mat, field);
+      const D = finishFit(R);
+      torso = meshFitted(empty ? shell(R, 'torso', OY) : R, D, 13, OY, 9, mat, field, R);
     } else if (real) {
       relief(T, tSnap);
       const N = new VoxelModel(26, 56, 18);
@@ -733,8 +737,9 @@ export function buildHumanoid(o = {}) {
       const R = fitHelm(H, hSnap, K, rowY(0), (v) => far(v, c.hair) < far(v, c.skin));
       seats.head = { now: { M: R, f: 2, row0: rowY(0) }, was: { M: H, f: 1, row0: rowY(0), k: 1 } };
       const field = skinField(R, c.skin, fineFeatures(rowY(0)));
-      head = meshFitted(R, finishFit(R), HC, rowY(0), HC, mat, field);
-    } else head = meshPart(H, HC, rowY(0), HC, mat, hd, sculpt ? sculpted : c.armor?.helm ? null : face, !!sculpt, c.skin, fineFeatures(rowY(0)));
+      const D = finishFit(R);
+      head = meshFitted(empty ? shell(R, 'head') : R, D, HC, rowY(0), HC, mat, field, R);
+    } else if (!empty) head = meshPart(H, HC, rowY(0), HC, mat, hd, sculpt ? sculpted : c.armor?.helm ? null : face, !!sculpt, c.skin, fineFeatures(rowY(0)));
     if (c.armor?.helm?.startsWith('relic')) {
       const crown = buildRelicModel(c.armor.helm);
       if (crown) {
@@ -814,6 +819,11 @@ export function buildHumanoid(o = {}) {
           },
         };
         if (!bare) sculptGauntlet(R, side);
+        if (empty) {
+          const field = smoothField(R, soft);
+          const D = finishFit(R);
+          return { upper: meshFitted(shell(R, 'arm'), D, armOx(side), armTop, 7, mat, field, R), lower: new THREE.Group(), tip: new THREE.Group() };
+        }
         const fist = bare ? (P) => sculptFist(P, side, c.skin) : null;
         // The fingers of a fist are fine, and give less than the arm.
         const whole = fist && withTip(R, WRIST_Y * 2, fist);
@@ -916,6 +926,10 @@ export function buildHumanoid(o = {}) {
             },
           };
           const field = smoothField(R, soft);
+          if (empty) {
+            const D = finishFit(R);
+            return { upper: meshFitted(shell(R, 'leg'), D, legOx(side), legTop, 6.5, mat, field, R), lower: new THREE.Group(), tip: new THREE.Group() };
+          }
           return splitFitted(R, finishFit(R), legOx(side), legTop, 6.5, mat, kneeY, ANKLE_Y, null, field);
         }
         relief(L, lSnap);
