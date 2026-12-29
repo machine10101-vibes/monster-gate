@@ -204,7 +204,12 @@ and after pictures sent to the owner. They go live once all ten are done.
 - 148, 2026-12-29 18:33 to 18:57 UTC, on the tree that is committed (but for this entry): the same four groups, 1,193 + 90 + 180 + 1,253, and every other test that touches horses, mounts, riders or what bends (72 files, 622 tests), 3,338 passed in all, 0 failed, 0 skipped, the horse's own 11 among them; `npm run build` exit 0. All 122 baked faces are as their bodies are built. It takes 0.033 ms a picture to move. Seen in the game itself: ridden beside another hunter, at a gallop, grazing in the paddock and in the stable, and beside an orc.
 - 149, 2026-12-29 19:04 to 19:29 UTC, on the tree that is committed (but for this entry): the same five groups as for 148, 1,193 + 90 + 180 + 1,253 + 625 = 3,341 passed, 0 failed, 0 skipped, the mounts' own among them; `npm run build` exit 0. All 122 baked faces are as their bodies are built. Seen in the game itself: ridden beside another hunter, at a gallop, rearing under his rider, in the stable and in the stable's window, and beside an orc.
 - 150, 2026-12-29 19:34 to 19:58 UTC, on the tree that is committed (but for this entry): the same five groups, 1,193 + 90 + 180 + 1,253 + 627 = 3,343 passed, 0 failed, 0 skipped, the mounts' own among them; `npm run build` exit 0. All 122 baked faces are as their bodies are built. Seen in the game itself: ridden beside another hunter, at a gallop, on the stable's panel and in the menu's picture, and beside an orc.
+- The whole suite before the release, 2026-12-29 20:08 to 20:33 UTC, with main merged in: 5,894 passed, 0 failed; `npm run build` and `node server/scripts/smoke.mjs` exit 0.
 
 ## Release
 
-Not released yet.
+- Pull request #1030, squash-merged to main as `c0cfbca6` at 20:33 UTC on 2026-12-29; its checks had all passed. Both runs that followed passed: "Build and publish GitHub Pages" and "World 1 production verification".
+- World 1 was deployed by hand at 23:52 UTC (Render `dep-dcq4fk3rjlhs73f3hq3g`), because there is new text in shared data. `/healthz` answered with build `c0cfbca67363` by 23:54 UTC. That was three hours after the merge: the machine this session runs on was restarted just as the deploy was to be started, and nothing went on until it was back. Until then the site was new and World 1 was on the build before; nothing in `server/` had changed, and what it uses of the shared data differs only in words.
+- The Monster visuals checklist: the ten are marked done, with their new pictures (23:54 UTC). 153 of 158 are done.
+- Not done: the checklist's copies in Google Drive. This session has no tools for the Drive connector, so they still show these ten as they were.
+- Not touched: #761 (the owner's, open) and #862.
