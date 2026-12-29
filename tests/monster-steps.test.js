@@ -35,6 +35,8 @@ const WALKERS = [
   ['weigher', 1.2, 3, 0.16, ['wander', 'verdict', 'scalestip', 'measure', 'balance', 'sentence'], null],
   // (Its sting goes into the floor, and it goes under it itself: tests/midnightsting-model.test.js sees to it that nothing else does.)
   ['midnightsting', 1.2, 3, 0.65, ['wander', 'pincers', 'venomfan', 'tailsweep', 'recover'], null],
+  // (Struck from a stand, with no windup, his paws are 0.24 m into the floor for a frame. How he ends is in tests/clockworklion-model.test.js: he lies with his chin up on his paws.)
+  ['clockworklion', 1.6, 4, 0.26, ['wander', 'ninthroar', 'manequills', 'sunmouth', 'recover'], null],
   ['grizzly', 1.4, 4.2, 0.12, ['roar']],
   ['trex', 1.6, 5, 0.2, ['roam', 'roar']],
   ['scorpion', 1.4, 4.2, 0.1, ['wander']],

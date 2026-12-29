@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GRAND_BOSSES, GRAND_KITS, GRAND_KITS_BY_DEN } from '../../data/grandBosses.js';
+import { GRAND_BOSSES, GRAND_KITS } from '../../data/grandBosses.js';
 import { carriage, clamp, ease, glance, lerp, ramp, soon, spring, under } from '../beastMoves.js';
 import { crabLegs, ends, holdUp, plant, stoodAt } from '../crabLegs.js';
 import { clock } from '../elfRig.js';
@@ -8,6 +8,7 @@ import { giveFeet } from '../footfall.js';
 import { hangForm } from '../formRig.js';
 import { monsterJitter, ownPhase } from '../monsterDice.js';
 import { along } from './fighterBody.js';
+import { carriedOn, landsAt } from './leap.js';
 import { SKATHRIX, SKATHRIX_U as U, drawing, drawn, penAt, skathrixForm } from './skathrixForm.js';
 
 /**
@@ -303,26 +304,13 @@ export function stingIn(m, out = new THREE.Vector3()) {
 
 /* ------------------------------------------------------------ under the floor ------------------------------------------------------------ */
 
-const B9 = GRAND_BOSSES.midnightsting;
-const { underfloor: DIVE } = B9.skills;
-const { ring } = GRAND_KITS.midnightsting;
-/** How far out it comes up again, in metres: where World 1 will let its lunge end, never out of its own ring. */
-export function surfacing(m) {
-  const w = m.windAt || m;
-  const home = m.home || w;
-  const R = GRAND_KITS_BY_DEN[B9.den].inside(home.x, home.z) ? ring : { x: home.x, z: home.z, r: 10 };
-  for (let d = DIVE.lunge; d > 0; d -= 0.5) if (hypot(w.x + sin(w.yaw) * d - R.x, w.z + cos(w.yaw) * d - R.z) <= R.r - 2) return d;
-  return 0;
-}
+const DIVES = { boss: GRAND_BOSSES.midnightsting, kit: GRAND_KITS.midnightsting, skill: GRAND_BOSSES.midnightsting.skills.underfloor };
+/** How far out it comes up again, in metres. */
+export const surfacing = (m) => landsAt(m, DIVES);
 /** How much of the way there the star has gone, `s` seconds from the blow. */
 export const gone = (s) => ramp(GONE, THERE, s);
 /** How far ahead of where World 1 has it, it is by then, in units. */
-function ahead(m, s) {
-  if (s < GONE) return 0;
-  const w = m.windAt || m;
-  const left = max(0, surfacing(m) - ((m.x - w.x) * sin(w.yaw) + (m.z - w.z) * cos(w.yaw)));
-  return ((left * gone(s)) / (B9.scale * U)) * (1 - ramp(DIVE.strike, DIVE.strike + 0.3, s));
-}
+const ahead = (m, s) => (s < GONE ? 0 : carriedOn(m, DIVES, gone(s), s) / (DIVES.boss.scale * U));
 
 /* ------------------------------------------------------------ this frame ------------------------------------------------------------ */
 

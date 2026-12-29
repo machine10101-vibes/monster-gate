@@ -49,15 +49,19 @@ export function bossBody(type, skills, unit, kind, DT = 1 / 60) {
     }
     return m;
   }
-  /** One of its attacks from its first moment until it is itself again: `seen(m, s)`, s seconds from the landing. */
-  function attack(name, seen, { rest = 1.2, ...how } = {}) {
+  /** One of its attacks from its first moment until it is itself again: `seen(m, s)`, s seconds from the landing. World 1 takes it `lunge` metres on in the first of the strike. */
+  function attack(name, seen, { rest = 1.2, lunge = 0, ...how } = {}) {
     const m = boss('chase', how);
     run(m, 0.9);
     let s = -skills[name].wind;
     for (const [state, secs] of [[`${name}wind`, skills[name].wind], [name, skills[name].strike], ['recover', 0.55], ['chase', rest]]) {
       m.stateN++;
       m.applyServerAnimState(state);
-      run(m, secs, { seen: () => seen(m, (s += DT)) });
+      const z0 = m.z;
+      run(m, secs, { seen: (_, t) => {
+        if (state === name && lunge) m.z = z0 + lunge * Math.min(1, t / (secs * 0.8));
+        seen(m, (s += DT));
+      } });
     }
     return m;
   }
