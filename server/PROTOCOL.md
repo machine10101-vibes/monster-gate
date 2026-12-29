@@ -503,13 +503,28 @@ Shared XP and loot (`loot_roll` / `loot_result`, 8% bonus per extra member in-zo
 | `whisper` | whisper failed (offline, blocked, or feature off) |
 | `busy` | target has a pending invite from another leader |
 
+## Hunters for hire (server/hirelings.js)
+
+`welcome` carries `hirelings: true`, and `you.hires`: `{ [id]: { xp, at, gear: { [slot]: { id, up, en, rec } } } }`. The hunters, their levels and what each may wear are in `src/data/hirelings.js`. They are kept in the character's own record (`state.hires`), so another character of the same account has their own. Signed-in hunters only, alive, and not in a match or a Rift. Both requests carry `request_id` and are answered with `social_result`.
+
+| Client → server | Fields | |
+| --- | --- | --- |
+| `hire_take` | `hire` | Hire one, standing in the tavern (`TAVERN`), for `HIRE_PRICE` gold out of the record. Answer: `paid`, 0 when they had been hired before. |
+| `hire_gear` | `hire`, `slot`, `give`, `up`, `en` | Hand them a piece (`give`: a gear id with its upgrade and enchantment) in place of what they had there, or take that back (`give: null`). The piece leaves the record's `crafted`; one that came from it returns there. Answer: `back`, `{ id, up, en }` or null. Refused while they are out in an instance. |
+
+| Server → client | |
+| --- | --- |
+| `hire_state` | `hires`, after every change and every refusal; `up: { hire, level }` when one has gained a level. |
+
+In a group they are the group's champions with `hired: true`: they hold a place of their own, go in and out with whoever hired them, and earn that hunter's share of XP for themselves.
+
 ## Group Finder (server/groupFinder.js)
 
 `welcome` carries `group_finder: true`. Signed-in hunters only. Roles are `tank`, `healer`, `dps`; instance ids and the matching are in `src/data/groupFinder.js`. A party queues as one and is never split. Nothing is saved.
 
 | Client → server | Fields | |
 | --- | --- | --- |
-| `finder_queue` | `roles[]`, `instances[]`, `full` | Alone, or as the leader of a party; the others are then asked for their roles. `full`: one tank, one healer, two damage. Otherwise two to four hunters in any roles. |
+| `finder_queue` | `roles[]`, `instances[]`, `full`, `fill`, `hires[]` | Alone, or as the leader of a party; the others are then asked for their roles. `full`: one tank, one healer, two damage. Otherwise two to four hunters in any roles. `hires`: ids of hunters this one has hired (below), in as many places as the party leaves. |
 | `finder_role` | `check_id`, `roles[]` or `decline: true` | A party member's answer, within 45 s. |
 | `finder_confirm` | `proposal_id`, `accept` | The ready check, 40 s. Yes is not taken back. No, or no answer, keeps that hunter out of the queue for 60 s; the others keep their place. |
 | `finder_cancel` | | Leaves the queue, with the whole party. |

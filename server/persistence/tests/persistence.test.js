@@ -273,3 +273,25 @@ test('noop adapter never stores a row', async () => {
   assert.equal(await db.loadCharacter(USER), null);
   await db.close();
 });
+
+test('amend changes several parts of a record in one write, or none, and hired hunters outlive an import', async () => {
+  const { db } = persist();
+  await db.createCharacter(USER, 'Hirer');
+  await db.saveCharacter(USER, { gold: 90, crafted: { ironsword: true } });
+  const saved = await db.amend(USER, (state) => {
+    state.gold -= 40;
+    delete state.crafted.ironsword;
+    state.hires = { gunnhild: { xp: 10, at: 5, gear: { weapon: { id: 'ironsword', rec: true } } }, nobody: { xp: 1 } };
+  });
+  assert.equal(saved.gold, 50);
+  assert.deepEqual(Object.keys(saved.hires), ['gunnhild']);
+  assert.equal(await db.amend(USER, () => false), null);
+  await assert.rejects(() => db.amend(USER, (state) => { state.gold = 0; throw new Error('no'); }), /no/);
+  // Two at once: neither undoes the other.
+  await Promise.all([db.amend(USER, (s) => { s.gold += 5; }), db.amend(USER, (s) => { s.gold += 7; })]);
+  const row = await db.loadCharacter(USER);
+  assert.equal(row.state.gold, 62);
+  assert.equal(!!row.state.crafted.ironsword, false);
+  await db.importLocalSave(USER, { name: 'Hirer', gold: 3, hires: { thornby: { xp: 99 } } });
+  assert.deepEqual(Object.keys((await db.loadCharacter(USER)).state.hires), ['gunnhild'], 'a browser save neither brings nor removes them');
+});

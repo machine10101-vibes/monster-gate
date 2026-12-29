@@ -6,6 +6,7 @@ import { button, icon, plural } from './finderBits.js';
 import { guidePage, recordLine, recordsPage } from './finderGuide.js';
 import { mountRun, runPanel } from './finderRun.js';
 import { paintMonsterPortrait } from './hunterPortrait.js';
+import { hiredRow } from './finderHires.js';
 
 const DOES = { tank: 'Stands in front and holds the boss', healer: 'Keeps the others on their feet', dps: 'Brings the boss down' };
 /** The kinds of group: what they are called, and what they mean for whoever waits. */
@@ -51,6 +52,7 @@ function roleCards(finder, picked, toggle) {
   };
 }
 
+const listed = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 /** What a waiting hunter is told: how near the group is, and what it still lacks. */
 export function waitLine(state, t = clock()) {
   if (state.paused) return 'Your place is kept, but nobody can call you away right now.';
@@ -138,6 +140,7 @@ export function mountFinder(game) {
   // A phone on its side has room for the names alone: there the chosen one is explained in a line below them.
   const kindLine = el('gf-kind-line', '', 'p');
 
+  const hired = hiredRow(finder);
   const tools = el('gf-tools');
   const find = el('wg-input mg-input', '', 'input');
   Object.assign(find, { type: 'search', placeholder: 'Find an instance or boss' });
@@ -199,7 +202,7 @@ export function mountFinder(game) {
   foot.append(count, go);
   const hears = el('gf-hears', '<input type="checkbox"> Tell me when hunters are looking for a group', 'label');
   hears.querySelector('input').addEventListener('change', (e) => finder.hear(e.target.checked));
-  form.append(party, el('mg-social-h', 'Your role'), roles.row, hint, el('mg-social-h', 'Your group'), kinds, kindLine, el('mg-social-h', 'Instances'), tools, el('gf-bar'), list, none, hears, foot);
+  form.append(party, el('mg-social-h', 'Your role'), roles.row, hint, el('mg-social-h', 'Your group'), kinds, kindLine, hired.root, el('mg-social-h', 'Instances'), tools, el('gf-bar'), list, none, hears, foot);
   const tally = el('gf-tally', '', 'span');
   const board = button('gf-link', 'Most cleared', () => open(pages.records));
   form.querySelector('.gf-bar').append(tally, board, every);
@@ -251,7 +254,7 @@ export function mountFinder(game) {
       text(now.querySelector('[data-time]'), state.status === 'queued' ? mmss(t - state.since) : mmss(state.until - t));
       const best = state.status === 'queued' ? state.best : null;
       const seen = {};
-      const mine = state.status === 'queued' && state.roles?.length ? `You go as ${state.roles.map((r) => FINDER_ROLE_LABEL[r].toLowerCase()).join(' or ')}.` : '';
+      const mine = state.status === 'queued' && state.roles?.length ? `You go as ${state.roles.map((r) => FINDER_ROLE_LABEL[r].toLowerCase()).join(' or ')}${state.hires?.length ? `, with ${listed(state.hires.map((h) => h.name))}` : ''}.` : '';
       text(now.querySelector('[data-mine]'), mine);
       places.forEach((p, i) => {
         const role = PLACES[i];
@@ -274,6 +277,7 @@ export function mountFinder(game) {
     party.hidden = !mates;
     if (mates) text(party, finder.follows ? 'Your party leader queues for the whole party. You will be asked for your roles.' : `Your party of ${mates.length} queues together. The others will be asked for their roles.`);
     roles.paint();
+    hired.paint();
     hint.hidden = rolesFor(finder.cls).length < 2;
     hears.querySelector('input').checked = finder.hears;
     for (const [id, b] of kind) {
@@ -317,7 +321,7 @@ export function mountFinder(game) {
     text(tally, live ? (live.hunters ? `${plural(live.hunters, 'hunter')} in the queue` : 'Nobody in the queue yet') : '');
     const lock = Math.ceil((state.lockUntil - t) / 1000);
     const n = pick.instances.length;
-    text(count, lock > 0 ? `You can queue again in ${lock} s` : finder.follows ? 'Only the party leader can queue' : n ? `${pick.roles.map((r) => FINDER_ROLE_LABEL[r]).join(' or ')} · ${plural(n, 'instance')}` : 'Choose at least one instance');
+    text(count, lock > 0 ? `You can queue again in ${lock} s` : finder.follows ? 'Only the party leader can queue' : n ? `${pick.roles.map((r) => FINDER_ROLE_LABEL[r]).join(' or ')} · ${plural(n, 'instance')}${pick.hires.length ? ` · ${pick.hires.length} hired` : ''}` : 'Choose at least one instance');
     go.disabled = lock > 0 || finder.follows || !n;
     text(go, mates && !finder.follows ? 'Queue the party' : 'Join the queue');
   }
@@ -404,7 +408,7 @@ export function mountFinderOverlay(finder) {
       text(ready.querySelector('[data-head]'), state.joining ? 'A group on its way has a place for you' : 'Your group is ready');
       text(ready.querySelector('h2'), place.name);
       text(ready.querySelector('[data-role]'), `Level ${finderLevel(place.id)}+ · you go as ${me.role === 'dps' ? 'damage' : me.role}`);
-      put(ready.querySelector('.gf-slots'), state.slots.map((s) => `<div class="gf-slot${s.ready ? ' ready' : ''}${s.you ? ' you' : ''}">${icon(s.role)}<b>${s.you ? 'You' : esc(s.name || className(s.cls))}</b><small>${s.champion ? 'Champion' : s.level ? `Level ${s.level | 0}` : '&nbsp;'}</small><span>${s.going ? 'Inside' : s.ready ? 'Ready' : 'Waiting'}</span></div>`).join(''));
+      put(ready.querySelector('.gf-slots'), state.slots.map((s) => `<div class="gf-slot${s.ready ? ' ready' : ''}${s.you ? ' you' : ''}">${icon(s.role)}<b>${s.you ? 'You' : esc(s.name || className(s.cls))}</b><small>${s.hired ? 'Hired' : s.champion ? 'Champion' : s.level ? `Level ${s.level | 0}` : '&nbsp;'}</small><span>${s.going ? 'Inside' : s.ready ? 'Ready' : 'Waiting'}</span></div>`).join(''));
       const left = Math.max(0, Math.ceil((state.until - t) / 1000));
       text(ready.querySelector('[data-wait]'), me.ready ? `Waiting for ${plural(state.slots.filter((s) => !s.ready).length, 'other')} · ${left} s` : `${left} s to answer`);
       ready.querySelector('.gf-acts').hidden = me.ready;

@@ -12,6 +12,7 @@
  * frame from Game.loop.
  */
 
+import { interruptHuntWork } from '../ui/smithingQueue.js';
 import { WORLD_FULL } from '../content/worldFull.js';
 
 export const HOLD_JOIN_TITLE = 'Joining World 1…';
@@ -215,6 +216,7 @@ export class WorldHold {
     this.held = true;
     this.heldAt = this.now();
     const g = this.game;
+    interruptHuntWork(g);
     // Nothing may be bought, crafted, looted or equipped on a held hunt.
     try { g?.hud?.closePanel?.(); } catch { /* panel already closed */ }
     if (typeof document === 'undefined') return;

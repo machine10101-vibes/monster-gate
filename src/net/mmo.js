@@ -22,6 +22,7 @@ import { appliedStatVersion } from '../data/statOverrides.js';
 import { Coliseum } from '../systems/coliseum.js';
 import { mountColiseum } from '../ui/coliseum.js';
 import { GroupFinder } from '../systems/groupFinder.js';
+import { Hirelings } from '../systems/hirelings.js';
 import { gateUp, onceInside } from '../ui/entering.js';
 import { mountFinderOverlay } from '../ui/groupFinder.js';
 import { readPvpPrefs } from '../systems/pvpPrefs.js';
@@ -215,6 +216,8 @@ export class MmoClient {
     this.pvpProposalId = null;
     this.coliseum = new Coliseum(this);
     this.finder = new GroupFinder(this);
+    /** The hunters this one has hired at the tavern (src/systems/hirelings.js). */
+    this.hirelings = new Hirelings(this);
     this.party = null;
     this.pendingPartyInvite = null;
     this.pvpBoard = null;
@@ -581,6 +584,7 @@ export class MmoClient {
       const back = !this.closed && !this.fatal && !this.authHold && !this.replacedHold;
       this.coliseum.onDrop(back);
       this.finder.onDrop();
+      this.hirelings.onDrop();
       this.you = null;
       this.forgetWorldMonsters();
       console.info('World socket closed', event?.code, event?.reason || '');
@@ -770,7 +774,7 @@ export class MmoClient {
       this.pendingPartyInvite = msg;
       return;
     }
-    if (this.finder.onFrame(msg)) return;
+    if (this.finder.onFrame(msg) || this.hirelings.onFrame(msg)) return;
     if (msg.type === 'rift_entered') {
       this.riftEnterPending = false;
       if (this.game?.world?.realm !== 'rift') this.game?.enterRiftFromServer?.(msg);
@@ -1046,6 +1050,7 @@ export class MmoClient {
       const seated = this.coliseum.onWelcome(msg.pvp_seat || null, msg);
       if (this.pvpDuels) this.sendPvpPrefs();
       this.finder.onWelcome(msg);
+      this.hirelings.onWelcome(msg);
       this.features = Array.isArray(msg.features) ? msg.features.slice() : [];
       this.canSaveLogoutPosition = msg.logout_position === true;
       this.canSplitMarket = msg.market_dual_prices === true;
@@ -1704,7 +1709,7 @@ export class MmoClient {
   /** Goods and materials used, sold or dropped in this game and not yet sent to World 1. */
   unsentSpend() {
     const b = this.spendBatch;
-    return { goods: { ...(b?.goods || {}) }, materials: { ...(b?.materials || {}) } };
+    return { goods: { ...(b?.goods || {}) }, materials: { ...(b?.materials || {}) }, ...(b?.gear?.length ? { gear: [...b.gear] } : {}) };
   }
 
   queueFlush(ms = 1200) {
@@ -1722,13 +1727,18 @@ export class MmoClient {
     }
     const b = this.spendBatch;
     const earn = this.earnBatch;
-    this.spendBatch = null;
-    this.earnBatch = 0;
+    // A socket may close between the two sends. Retry only the part that never left.
     try {
-      if (b) this.ws.send(encode('inv_spend', b));
-      if (earn > 0) this.ws.send(encode('inv_earn', { gold: earn }));
+      if (b) {
+        this.ws.send(encode('inv_spend', b));
+        this.spendBatch = null;
+      }
+      if (earn > 0) {
+        this.ws.send(encode('inv_earn', { gold: earn }));
+        this.earnBatch = 0;
+      }
     } catch {
-      /* the next join's reward snapshot squares the purse with World 1 */
+      this.queueFlush(3000);
     }
   }
 

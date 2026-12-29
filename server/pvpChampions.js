@@ -108,9 +108,10 @@ function outfit(champion, spec, measure) {
 /**
  * A champion ready for a match: everything World 1 reads off a hunter's session in a fight, and nothing it would save.
  * There is no connection behind it (`ws` null) and it is never put among World 1's players. `health` is their share of
- * the hunters' own, where a bout names one, and `cap` the level their skills are taken up to on even footing.
+ * the hunters' own, where a bout names one, and `cap` the level their skills are taken up to on even footing. `own`
+ * { level, weapon, armor }: a hunter for hire (src/data/hirelings.js), who has a level and gear and is not measured by anybody.
  */
-export function makeChampion(spec, measure, difficulty, health = null, cap = null) {
+export function makeChampion(spec, measure, difficulty, health = null, cap = null, own = null) {
   const skill = championSkill(difficulty);
   const c = {
     id: `c_${spec.id}_${randomBytes(4).toString('hex')}`, champion: spec.id, title: spec.title, skill, ws: null, authed: true, gone: false, guest: false, userId: null, charId: null,
@@ -119,17 +120,17 @@ export function makeChampion(spec, measure, difficulty, health = null, cap = nul
     pvpRating: 0, pvpWins: 0, pvpLosses: 0, pvpLog: null, skillsLearned: {}, last: 0,
   };
   for (const id of FIGHT_STATS) {
-    const level = Math.max(1, Math.min(99, Math.round(measure.stats[id] * (spec.stats[id] || 1))));
+    const level = Math.max(1, Math.min(99, Math.round(measure.stats[id] * (spec.stats?.[id] || 1))));
     c[id + 'Xp'] = xpForLevel(level, id);
   }
   c.maxHp = c.hp = Math.max(8, Math.round(measure.hp * (health ?? skill.health)));
-  const { weapon, armor } = outfit(c, spec, measure);
+  const { weapon, armor } = own ? { weapon: gearById(own.weapon), armor: own.armor } : outfit(c, spec, measure);
   c.weapon = c.combatWeapon = weapon?.id || null;
   c.held = weapon?.item?.held || 'blade';
   // What it stops goes by the pieces; what every screen draws, by the set each is of, as a hunter's own report has it.
   c.combatArmor = armor;
-  c.armor = Object.fromEntries(Object.entries(armor).map(([slot, id]) => [slot, slot === 'cape' || slot === 'quiver' ? id : gearById(id).set]));
-  c.level = hunterLevel((stat) => levelForXp(c[stat + 'Xp'] || 0, stat));
+  c.armor = Object.fromEntries(Object.entries(armor).map(([slot, id]) => [slot, slot === 'cape' || slot === 'quiver' || slot === 'neck' ? id : gearById(id)?.set]).filter(([slot, look]) => look && slot !== 'ring'));
+  c.level = own?.level || hunterLevel((stat) => levelForXp(c[stat + 'Xp'] || 0, stat));
   const learned = (ids) => ids.map(arenaSkill).filter((a) => a && !a.capstone && a.level <= c.level && maySkill(a, cap));
   c.kit = learned(spec.kit).slice(0, skill.skills);
   // Too young for any of their own yet: whatever their class learns first.

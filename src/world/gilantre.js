@@ -6,6 +6,8 @@ import { W, ZONE } from './terrain.js';
 import { buildHouse, buildStall } from './models.js';
 import { gilantrePieces } from './gilantreKit.js';
 import { placeSmithy } from './smithy.js';
+import { hireSpot, keeperSpot, placeTavern } from './tavern.js';
+import { HIRELINGS, TAVERN } from '../data/hirelings.js';
 import { GILANTRE_VAULT, VAULT_SIZE, placeVault, vaultKeeperSpot } from './gilantreVault.js';
 import { exchangeShape, exchangeLevel, exchangeEdge, dressExchange, EXCHANGE } from './exchange.js';
 import { placeRidingStable, ridingFromWorld, ridingToWorld, RIDING, RIDING_SPOTS } from './ridingStable.js';
@@ -806,7 +808,6 @@ function dressTown(world, parts) {
   house(world, { x: 422, z: 120, w: 8, d: 5, seed: 57, wall: 0x8d4038, roof: roofs.rust, shutters: 0xd4c07a, sign: 'GILANTRE', pitch: 1.02 });
   house(world, { x: 408, z: 158, w: 5, d: 4, seed: 58, wall: 0x6e4634, roof: roofs.slate, shutters: 0x8d4038, rot: 0 });
   house(world, { x: 436, z: 156, w: 4, d: 5, seed: 59, wall: 0xc4b49a, roof: roofs.gold, shutters: 0x3f6f86, rot: Math.PI });
-  house(world, { x: 418, z: 136, w: 4, d: 4, seed: 60, wall: 0x9a6a3c, roof: roofs.moss, shutters: 0xa8452f });
   house(world, { x: 454, z: 146, w: 4, d: 4, seed: 61, wall: 0x8a5a34, roof: roofs.rust, shutters: 0x4a8c86, rot: -Math.PI / 2 });
 
   // Ironhaven: a walk-in smithy with the forge (ore into bars) and two anvils (bars into gear) inside.
@@ -821,6 +822,9 @@ function dressTown(world, parts) {
   const vd = VAULT_SIZE.d / 2 + 0.3;
   const [mw, md] = vault.q % 2 ? [vd, vw] : [vw, vd];
   world.mapRoofs?.push({ x0: vault.x - mw, x1: vault.x + mw, z0: vault.z - md, z1: vault.z + md, color: '#4a5160' });
+
+  // The Fourth Chair, just inside the west gate: the hunters for hire stand along its back wall.
+  world.gilantreTavern = placeTavern(world);
 
   const stalls = [
     { spot: GILANTRE_SPOTS.mine, seed: 4, awning: [0x6e7680, 0xd7c4a4], goods: 'pick', rot: 0 },
@@ -840,11 +844,11 @@ function dressTown(world, parts) {
   world.lightSpots.push({ x: px, y: py + 0.7, z: pz, color: 0x5dffb0 });
   world.gilantreAlchemy = { x: px, y: py, z: pz, name: "Lyra's Stall" };
 
-  drop(world, parts.fountain, 418, 132, 0.3, 1, 1.15);
+  drop(world, parts.fountain, 422.6, 134, 0.3, 1, 1.15);
   drop(world, parts.gardenArch, 424.2, 129.8, 0.2, 1, 0.7);
   drop(world, parts.larder, 436, 128, 0.4, 1, 0.85);
   drop(world, parts.laundry, 428, 158, 0.15, 1, 0.45);
-  drop(world, parts.birdbath, 412, 132, 0.4, 1, 0.4);
+  drop(world, parts.birdbath, 426.8, 132.6, 0.4, 1, 0.4);
   drop(world, parts.bell, 413.6, 129.4, 0.2, 1, 0.35);
   const statueA = 2.3;
   drop(world, parts.statue, CX + Math.cos(statueA) * 31, CZ + Math.sin(statueA) * 31, statueA, 1, 0.45, 33);
@@ -854,7 +858,7 @@ function dressTown(world, parts) {
   }
   drop(world, parts.canopy, 430, 130, 0.15, 1, 1.3);
   drop(world, parts.cart, 456, 156, -0.6, 1, 1.15);
-  drop(world, parts.board, 412, 138, -0.5, 1, 0.35);
+  drop(world, parts.board, 406.4, 138.6, -0.5, 1, 0.35);
   drop(world, parts.board, 452, 150, 0.8, 1, 0.35);
   drop(world, parts.ore, GILANTRE_SPOTS.mine.x + 2.2, GILANTRE_SPOTS.mine.z + 1.4, 0.4, 1, 0.55, 34);
   drop(world, parts.timber, GILANTRE_SPOTS.wood.x + 2.4, GILANTRE_SPOTS.wood.z - 1.2, 0.2, 1, 0.6, 32);
@@ -1124,7 +1128,7 @@ const PEOPLE = [
     name: 'Osta',
     title: 'Gate guard',
     spot: 'osta',
-    x: 412, z: 138.2, yaw: -0.8,
+    x: 409.4, z: 140.2, yaw: -0.8,
     look: { skin: 0xd8b090, hair: 0x3a2a20, hairStyle: 'short', tunic: 0x8a9098, sleeve: 0x6a5438, pants: 0x3a342c, boots: 0x2a221c, hat: 'cap', hatColor: 0x4a4038, bracer: true, seed: 65 },
     lines: ['West bridge is down. Do not try the moat. The reeds hide the drop.', 'Name and business, if you have either. Gilantre counts who comes in.'],
   },
@@ -1189,6 +1193,22 @@ const PEOPLE = [
       'Get down before you fight. A horse is for the road, not the arena.',
     ],
   },
+  // The Fourth Chair, inside the west gate: Peg keeps the bar and the book of hunters for hire, who wait along the back wall.
+  {
+    id: 'gtr_tavern',
+    name: TAVERN.keeper,
+    title: 'Tavern Keeper',
+    spot: 'gtr_tavern',
+    service: 'tavern',
+    prompt: 'Hire',
+    ...keeperSpot(),
+    look: { skin: 0xc98f6c, hair: 0x8a3f24, hairStyle: 'long', tunic: 0x4f6b46, sleeve: 0xe8dcc0, apron: 0xd9cba8, pants: 0x4a3a30, boots: 0x2a1d14, belt: true, seed: 947 },
+    lines: [
+      'Three at your table and an empty chair? One of mine will sit in it.',
+      'They fight for whoever pays them, and they keep what you give them. Bring them home and they come back better.',
+    ],
+  },
+  ...HIRELINGS.map((h) => ({ id: `hire_${h.id}`, name: h.name, title: `${h.cls[0].toUpperCase()}${h.cls.slice(1)} for hire`, spot: `hire_${h.id}`, service: 'tavern', hire: h.id, ...hireSpot(h.id), look: {}, lines: [h.line] })),
 ];
 
 function placePeople(world) {
@@ -1205,6 +1225,8 @@ function placePeople(world) {
       service: p.service,
       trainerClass: p.trainerClass,
       roam: p.roam,
+      hire: p.hire,
+      prompt: p.prompt,
       look: p.look,
       lines: p.lines,
     });

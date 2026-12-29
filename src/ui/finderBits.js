@@ -1,4 +1,6 @@
+import { lookFrom } from '../entities/remote.js';
 import { el } from './coliseumBits.js';
+import { paintHunterPortrait } from './hunterPortrait.js';
 
 /** The marks of the three roles, and a few small things every part of the Group Finder's screen uses. */
 /** Drawn in the role's own colour, with a dark edge, a lit side (white) and a shaded one (black). */
@@ -21,4 +23,6 @@ export const button = (cls, html, on) => {
   b.addEventListener('click', on);
   return b;
 };
+/** The face of a hunter for hire (src/data/hirelings.js). */
+export const hireFace = (element, h) => paintHunterPortrait(element, h.name, lookFrom(h.id, { ...h.look, cls: h.cls }));
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

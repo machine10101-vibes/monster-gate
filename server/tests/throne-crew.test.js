@@ -15,6 +15,8 @@ const KEEPS = [
   { V: HELL_THRONE, caster: 'demonhellcaster', marshal: 'hellmarshal', rage: 'nightfall' },
 ];
 
+const seeded = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
 for (const { V, caster, marshal, rage } of KEEPS) {
   const crewOf = (n) => {
     const ids = new Set(V.crew(n).map(V.guardId));
@@ -71,6 +73,8 @@ for (const { V, caster, marshal, rage } of KEEPS) {
   }
 
   test(`${V.kind}: its lord meets a hunter with his own attacks, and every screen is sent each one`, async (t) => {
+    // He picks each attack by a roll. The same rolls every time, or once in a few thousand runs the one waited for never comes up.
+    t.mock.method(Math, 'random', seeded(7));
     let clock = 10_000;
     const lord = createMonsters().find((m) => m.id === V.bossId);
     const kit = THRONE_KITS[V.boss];
