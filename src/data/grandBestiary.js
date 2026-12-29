@@ -57,7 +57,7 @@ const PAGES = [
     'He was not built. He came to the light the way anything does, wound himself round it, and slept, and the machine took him for a part. When the mainspring cracked it was his back that broke it. He has been trying to unwind ever since, and every time he turns over a star comes down.'],
   // ------------------------------------------------------------------------------------------------ Castle Sangrave
   ['candlecrawler', 'Skittish', 'Melee', `The cellars and side rooms of ${CASTLE}`,
-    'A silver candlestick that has grown legs: eight of them, thin and black, under a pool of old wax with three candles burning on top and a pair of red eyes in the drips. Candle Crawlers go along the wall until they are close, dip all three flames and jump.',
+    'A silver candlestick that has grown legs: eight of them, thin and black, under a pool of old wax with three candles burning on top and a pair of red eyes in the drips. The front two end in carving knives, and there is a red wax seal on its belly, because it is house property. Candle Crawlers go along the wall until they are close, dip all three flames and jump; or rear up and put in one knife and then the other; or lay the candlestick back and bring it down on you. One that is sitting still with its eyes shut is only hoping you will not count the candlesticks.',
     'The household ran out of servants before it ran out of candles. Somebody had to carry them.'],
   ['kennelhound', 'Starved', 'Melee', `The Kennels, the wards and the Red Garden of ${CASTLE}`,
     'A long black hound, all ribs, with a coat like wet velvet, red eyes and an iron collar with a thorn on the inside of every link. It does not bark. It flattens itself, waits for you to look somewhere else, and comes in low.',
