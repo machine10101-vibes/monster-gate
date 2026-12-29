@@ -186,10 +186,12 @@ try {
       if (name === 'orc') {
         mate = spawn('orcwarrior');
         const off = 0.9 + size[0] / 2;
-        Object.assign(mate, { x: -off, z: -0.3, px: -off, pz: -0.3, yaw: 0.25, vyaw: 0.25, prevYaw: 0.25, state: 'idle', ...(WATER != null && { y: WATER + 1 }) });
+        // (Beside a very long one it stands up by the head, or it would be behind the body.)
+        const by = size[2] > 12 ? size[2] * 0.4 : -0.3;
+        Object.assign(mate, { x: -off, z: by, px: -off, pz: by, yaw: 0.25, vyaw: 0.25, prevYaw: 0.25, state: 'idle', ...(WATER != null && { y: WATER + 1 }) });
         if (WATER != null) {
           const block = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 1, 24), new THREE.MeshLambertMaterial({ color: 0x6f6d68 }));
-          block.position.set(-off, WATER + 0.5, -0.3);
+          block.position.set(-off, WATER + 0.5, by);
           block.receiveShadow = true;
           scene.add(block);
           mate.block = block;

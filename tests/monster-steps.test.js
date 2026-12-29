@@ -37,6 +37,8 @@ const WALKERS = [
   ['midnightsting', 1.2, 3, 0.65, ['wander', 'pincers', 'venomfan', 'tailsweep', 'recover'], null],
   // (Struck from a stand, with no windup, his paws are 0.24 m into the floor for a frame. How he ends is in tests/clockworklion-model.test.js: he lies with his chin up on his paws.)
   ['clockworklion', 1.6, 4, 0.26, ['wander', 'ninthroar', 'manequills', 'sunmouth', 'recover'], null],
+  ['starwright', 1.2, 3.2, 0.16, ['wander', 'gearorbit', 'loosegear', 'fallingsphere', 'sparkgap', 'unfinished'], null],
+  ['sunwyrm', 1.3, 3.4, 0.26, ['wander', 'sunbreath', 'tailwheel', 'wingbeat', 'fallingworks', 'recover'], null],
   ['grizzly', 1.4, 4.2, 0.12, ['roar']],
   ['trex', 1.6, 5, 0.2, ['roam', 'roar']],
   ['scorpion', 1.4, 4.2, 0.1, ['wander']],

@@ -314,3 +314,12 @@ test('Oramund has the gavel over his shoulder as he stands and as he goes, uprig
   eachHold('weigher', ([w], at) => assert.ok(w.y > 0.5, `${at}: up ${w.y.toFixed(2)}`));
   minding('weigher', ([w], at) => assert.ok(w.y > 0.5, `${at}: up ${w.y.toFixed(2)}`), 200);
 });
+
+test('Orsolen goes with his staff as a man does with a stick, and has the jaw of the spanner up, whatever is in his head', () => {
+  eachHold('starwright', ([staff, spanner], at) => {
+    // (Left alone he has it level now and then: it is on the wheel of the staff.)
+    assert.ok(staff.y > 0.75, `${at}: the staff is up ${staff.y.toFixed(2)}`);
+    assert.ok(spanner.y > (/idle/.test(at) ? -0.12 : 0.5), `${at}: the spanner is up ${spanner.y.toFixed(2)}`);
+  });
+  minding('starwright', ([staff, spanner], at) => { assert.ok(staff.y > 0.75, `${at}: the staff is up ${staff.y.toFixed(2)}`); assert.ok(spanner.y > -0.12, `${at}: the spanner is up ${spanner.y.toFixed(2)}`); }, 200);
+});
