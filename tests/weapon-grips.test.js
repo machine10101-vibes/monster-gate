@@ -274,6 +274,12 @@ test('a Brass Sentinel has its sword upright at its shoulder, on whatever errand
   minding('brasssentinel', check, 260);
 });
 
+test('a Star-Reader has its sextant upright on its foot, whatever it looks up at, and before it for a hunter', () => {
+  const check = ([w], at) => assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}`);
+  eachHold('starreader', check);
+  minding('starreader', check, 320);
+});
+
 test('a Moth-Caller has its staff on its foot beside it, and up before it for a hunter, whatever it does with the light', () => {
   const check = ([w], at) => assert.ok(w.y > 0.88, `${at}: up ${w.y.toFixed(2)}`);
   eachHold('mothcaller', check);

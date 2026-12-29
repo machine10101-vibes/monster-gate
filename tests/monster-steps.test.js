@@ -25,6 +25,7 @@ const WALKERS = [
   ['gloamhound', 1.5, 5, 0.12, ['wander', 'howl', 'recover']],
   ['clockhound', 1.5, 5, 0.12, ['wander', 'recover']],
   ['brasssentinel', 1.4, 3.4, 0.15, ['wander']],
+  ['starreader', 1.2, 3, 0.1, ['wander'], null],
   ['grizzly', 1.4, 4.2, 0.12, ['roar']],
   ['trex', 1.6, 5, 0.2, ['roam', 'roar']],
   ['scorpion', 1.4, 4.2, 0.1, ['wander']],
