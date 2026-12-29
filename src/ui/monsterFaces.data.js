@@ -96,7 +96,7 @@ export const FACES = {
   "slagmaster": "0e8bb1e5",
   "slime": "2343662a",
   "sobekar": "36aaaf19",
-  "springwinder": "5bda780b",
+  "springwinder": "5c0e2dc3",
   "stararcher": "a6a2c940",
   "starreader": "fd778a5d",
   "starwright": "d56f449f",

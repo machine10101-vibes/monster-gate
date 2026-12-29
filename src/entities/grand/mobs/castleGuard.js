@@ -2,11 +2,10 @@ import * as THREE from 'three';
 import { S } from '../../../data/pirates.js';
 import { forge, met, tone, prof, steel, wraps, lit, poly, less, disc } from '../../forgeKit.js';
 import { C, wet, fluted, rivet, noise, wrapT } from '../castleKit.js';
-import { SIDES, armed, bare, hang, made, turned } from './orreryGuard.js';
 
 /**
- * The household of Castle Sangrave, on the swordsman's rig and in its units (src/entities/grand/mobs/orreryGuard.js has
- * the frame and the few tools both halls' guards are put together with).
+ * The household of Castle Sangrave, on the swordsman's rig (src/entities/pirates.js) and in its units: 43 to the
+ * hip, 22 more to the shoulder, +z ahead.
  *
  * Sangrave Footman     long dead and still in service: wine velvet and silver braid, a powdered wig in rolls, a lit
  *                      candlestick held up in his left hand and a sabre in his right.
@@ -15,6 +14,62 @@ import { SIDES, armed, bare, hang, made, turned } from './orreryGuard.js';
  * Castle Halberdier    fluted black plate under an oxblood tabard, a slit of red in a beaked helm, a halberd twice as
  *                      long as his arm in both hands.
  */
+
+/* ------------------------------ what they are put together with ------------------------------ */
+
+/** Forged in the rig's own units: x across, y up, z ahead, from the joint it hangs on. */
+const made = (f) => f.done({ size: S / f.K });
+/** A weapon is forged lying down, its point along z and its edge to x: in the fist it points ahead, edge down. */
+const armed = (f) => f.done({ turn: true, size: S / f.K });
+/**
+ * Turned round an upright line, `flat` as deep as it is wide: r(y, a) across, and the line may lean (`cz` of y).
+ * paint(y, a, q, x, z): `a` is 0 ahead, and to either side of it up to ±π behind; `q` 0 at the line to 1 at the skin.
+ */
+function turned(f, y0, y1, r, paint, { cx = 0, cz = 0, flat = 1, wide = null } = {}) {
+  const R = typeof r === 'function' ? r : () => r;
+  const Z = typeof cz === 'function' ? cz : () => cz;
+  const col = typeof paint === 'function' ? paint : () => paint;
+  let [m, z0, z1] = [wide || 0, 1e9, -1e9];
+  for (let i = 0; i <= 24; i++) {
+    const y = y0 + ((y1 - y0) * i) / 24;
+    if (!wide) for (let a = 0; a < 8; a++) m = Math.max(m, R(y, (a * Math.PI) / 4));
+    z0 = Math.min(z0, Z(y));
+    z1 = Math.max(z1, Z(y));
+  }
+  m += 0.5;
+  f.fill(cx - m, y0, z0 - m * flat, cx + m, y1, z1 + m * flat, (x, y, z) => {
+    if (y < y0 || y > y1) return null;
+    const [u, w] = [x - cx, (z - Z(y)) / flat];
+    const a = Math.atan2(u, w), d = Math.sqrt(u * u + w * w), rr = R(y, a);
+    return d <= rr ? col(y, a, d / rr, x, z) : null;
+  });
+}
+/** Hangs a piece on a joint, in a group of its own, turned if `rot` says so. */
+function hang(parent, piece, key, make, at = [0, 0, 0], rot = null) {
+  const g = new THREE.Group();
+  g.position.set(at[0] * S, at[1] * S, at[2] * S);
+  if (rot) g.rotation.set(...rot);
+  g.add(piece(key, make));
+  parent.add(g);
+  return g;
+}
+/** Takes the sailor off the rig and sets its shoulders and hips where this body has them. */
+function bare(parts, { shoulder = 15, hips = 5.3 } = {}) {
+  const strip = (group, ...keep) => {
+    for (const c of [...group.children]) if (!keep.includes(c)) group.remove(c);
+  };
+  strip(parts.body, parts.head, parts.armL, parts.armR);
+  strip(parts.head, parts.hat, parts.knot);
+  for (const g of [parts.hat, parts.knot, parts.clothL, parts.clothR, parts.sword, parts.kneeL, parts.kneeR]) g.clear();
+  for (const [k, s] of [[-1, 'L'], [1, 'R']]) {
+    strip(parts[`arm${s}`], parts[`elbow${s}`]);
+    strip(parts[`elbow${s}`], parts[`hand${s}`]);
+    strip(parts[`leg${s}`], parts[`knee${s}`]);
+    parts[`arm${s}`].position.x = k * shoulder * S;
+    parts[`leg${s}`].position.x = k * hips * S;
+  }
+}
+const SIDES = [[-1, 'L'], [1, 'R']];
 const K = 1.2;
 const foldAt = (n, wander = 0.5) => (y, a) => Math.cos(a * n + Math.sin(y * 0.11 + a) * wander);
 /** Wine velvet: `u` -1 in the hollow of a fold to 1 on its crest. */

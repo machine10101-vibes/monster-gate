@@ -285,3 +285,8 @@ test('a Moth-Caller has its staff on its foot beside it, and up before it for a 
   eachHold('mothcaller', check);
   minding('mothcaller', check, 200);
 });
+
+test('the Winder has its key upright at its post but to wind itself with, and over its shoulder for a hunter', () => {
+  eachHold('springwinder', ([w], at) => (/chase/.test(at) ? assert.ok(w.y > 0.5, `${at}: up ${w.y.toFixed(2)}`) : assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}`)));
+  minding('springwinder', ([w], at) => assert.ok(w.y > 0.85 || (w.y > -0.35 && w.z > 0.3), `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`), 420);
+});
