@@ -230,7 +230,7 @@ export function buildSubject(spec, silhouette) {
       legs: ['legL', 'legR'],
       boots: ['legL', 'legR'],
     }[g.slot];
-    const h = buildHumanoid({ armor: { [g.slot]: g.set }, parts: keep, ...(g.slot === 'helm' ? {} : { hero: false }), hd: true, style: 'real', kit: kitOfSet(g.set) });
+    const h = buildHumanoid({ armor: { [g.slot]: g.set }, parts: keep, ...(g.slot === 'helm' ? {} : { hero: false }), hd: true, style: 'real', kit: kitOfSet(g.set), empty: spec.empty });
     for (const part of ['head', 'torso', 'armL', 'armR', 'legL', 'legR']) if (!keep.includes(part)) removePart(h[part]);
     h.shieldG?.parent?.remove(h.shieldG);
     tilt.add(h.root);

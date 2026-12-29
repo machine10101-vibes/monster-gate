@@ -184,4 +184,8 @@ and after pictures sent to the owner. They go live once all ten are done.
 
 ## Release
 
-Not released yet.
+- Pull request #1016, squash-merged at `a2c2b66a`, 2026-12-28 16:54 UTC; all its checks passed. "Build and publish GitHub Pages" (16:55) and "World 1 production verification" (17:09) passed on that commit.
+- World 1 was deployed by hand at 03:10 UTC on 2026-12-29 (Render `dep-dcpi9egae00c738pfkj0`), ten hours after the merge: the session's machine stopped in between. Until then it ran the build of the eleventh ten. It answered `/healthz` with build `a2c2b66ab21c` by 03:12.
+- The ten are marked done on the owner's checklist, with their new pictures (2026-12-29 03:11 UTC).
+- Not done: the checklist's copies in Google Drive. This session has no tools for the Drive connector, so they still show these ten as they were.
+- Not touched: #761 (the owner's, open) and #862.

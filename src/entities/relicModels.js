@@ -434,6 +434,8 @@ export function buildRelicModel(id, worn = false, grain = undefined) {
         for(let d=0;d<3;d++) dot((r-d)*u,y,(r-d)*v,y===-17||y===5||y===6?metal:shade(body,k));
       }
     }
+    // The last ring of the dome is still open in the middle.
+    for(let x=-6;x<=6;x++) for(let z=-6;z<=6;z++) if(Math.hypot(x,z)<6.2) for(let y=22;y<25;y++) dot(x,y,z,shade(body,1+.17*Math.cos(10*Math.atan2(x,z))));
     for(const h of sides) {
       line(metal,[0,5,25,1],[17*h,8,18,2],[19*h,-14,17,2]);
       for(let i=0;i<3;i++) line(i===1?metal:ridge,[h*20,5-i*6,9,4],[h*(30-i*2),17-i*9,-5,.6]);
