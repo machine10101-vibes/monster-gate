@@ -42,4 +42,8 @@
 
 ## Release status
 
-- Not released. Waiting for the owner to say merge and publish. Only the website needs publishing: nothing under `server/`, `src/data` or `supabase/` changed.
+- Released. #1015 was merged as `29beaef8` on 29 December 2026 (UTC) with all its checks passed.
+- One newer commit had reached main after those checks: #1016, monster models. It shares no files with this change. The build and the 50 test files that name the files changed here were run on the two together before the merge: 422 passed, 0 failed.
+- "Build and publish GitHub Pages" and "World 1 production verification" passed on main. The site serves build `29beaef`, and the game page's own files ask for the empty armor on the ground.
+- World 1 did not need a deploy: nothing under `server/` or `src/data` changed here, and it already ran build `a2c2b66a`, the commit just before. No edge function changed.
+- Not looked at on the live site with a signed-in hunter, or on a real phone.
