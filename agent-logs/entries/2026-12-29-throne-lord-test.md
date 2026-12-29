@@ -19,8 +19,10 @@
 - With the enraged attack broken on purpose, it fails for both lords. It still finds the fault it is there for.
 - The whole file: 8 passed, 0 failed.
 - `npm run build`: passed. `node server/scripts/smoke.mjs`: "smoke ok".
-- The full suite was not run here, as no other file changes. The pull request's checks run it.
+- The full suite was not run here, as no other file changes. The pull request's checks ran it, and all passed.
 
 ## Release status
 
-- Not merged yet. No deploy is needed: only a test changes.
+- Released. #1023 was merged as `5ecea147` on 29 December 2026 (UTC) with all its checks passed.
+- "Build and publish GitHub Pages" and "World 1 production verification" passed on main. The site serves build `9cc33f7`, a later commit that has this one in it.
+- World 1 did not need a deploy: only a test and this log changed. It still runs `ae717a16`, which has the tavern.
