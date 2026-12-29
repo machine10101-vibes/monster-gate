@@ -1,6 +1,6 @@
 /** Written by scripts/monster-faces.mjs. Do not edit by hand. The print of the model each picture was made of. */
 export const FACES = {
-  "belfryfiend": "6ad6e7a7",
+  "belfryfiend": "1b132d94",
   "bellwarden": "79c18f28",
   "blackrockking": "1bd65998",
   "bleedingknight": "62df6bf5",

@@ -63,7 +63,7 @@ function measure(node) {
   node.updateWorldMatrix(true, true);
   _inv.copy(node.matrixWorld).invert();
   const tip = new THREE.Vector3();
-  let best = -1;
+  let best = 0;
   const pts = [];
   node.traverse((o) => {
     const pos = o.isMesh && o.visible && o.geometry?.attributes?.position;
@@ -74,7 +74,8 @@ function measure(node) {
       _v.fromBufferAttribute(pos, i).applyMatrix4(_m);
       const d = _v.lengthSq();
       pts.push(_v.x, _v.y, _v.z);
-      if (d > best) {
+      // Of two as far as each other it is the first, on every screen: not whichever the rounding favours.
+      if (d > best * 1.00001) {
         best = d;
         tip.copy(_v);
       }
