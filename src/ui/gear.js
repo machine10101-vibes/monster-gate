@@ -1,3 +1,4 @@
+import { INVENTORY_FULL } from '../systems/stacks.js';
 import { blocksShield } from '../entities/weaponCombat.js';
 import { GEAR, SLOT_LABEL, TIER_LABEL, gearById, setById } from '../data/catalog.js';
 import { STYLE_LABEL } from '../data/skills.js';
@@ -316,7 +317,7 @@ export function mountGear(body, game) {
       tag.textContent = on ? 'Clear' : 'Select';
       item.append(info, tag);
       item.onclick = () => {
-        pr.setAmmo(id);
+        if (!pr.setAmmo(id)) return game.hud.toast(INVENTORY_FULL, 1400);
         openSlot = null;
         paint();
       };

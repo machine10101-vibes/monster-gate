@@ -96,7 +96,7 @@ import {
 } from './net/worldPlay.js';
 import { BUILD_ID } from './ui/buildId.js';
 import { keptStats, onGraphicsRestored, watchPage } from './engine/graphicsLoss.js';
-import { cancelSmithingQueues, smithingDurationMs, startSmithingQueue } from './ui/smithingQueue.js';
+import { cancelSmithingQueues, interruptHuntWork, smithingDurationMs, startSmithingQueue } from './ui/smithingQueue.js';
 import { mountLoading } from './ui/boot.js';
 import {
   GL_RESTORE_MS,
@@ -110,7 +110,7 @@ import {
 } from './ui/glFail.js';
 import { applyWeaponCursor } from './ui/weaponCursor.js';
 import { BAG_SLOTS, Progress, goldAmount } from './systems/progress.js';
-import { BAG_TOSS_SIT, tossFrom } from './systems/bagDrop.js';
+import { BAG_TOSS_SIT, takeGearForDrop, tossFrom } from './systems/bagDrop.js';
 import { GROUND, groundPhase, groundToss } from './data/groundItems.js';
 import { Journal } from './systems/journal.js';
 import { uuid } from './engine/uuid.js';
@@ -1919,6 +1919,15 @@ class Game {
    * Rain of Arrows and other ground zones, arrows still in flight and casts waiting on their release beat.
    */
   clearHuntWorld() {
+    interruptHuntWork(this);
+    this.input.releaseControls();
+    this.clearFaint();
+    this.huntCooldowns ??= new Map();
+    this.huntCooldowns.set(this.character.id, this.player.cds);
+    this.player.leaveHunt();
+    this.huntStep = 0;
+    this.quest = { text: 'Slay 5 Gate monsters', n: 0, total: 5 };
+    if (this.world.realm === 'cave' || this.world.realm === 'rift') restoreOverworld(this);
     // A cast queued on its release beat belongs to this hunt: bump the epoch so it never fires on the next hunter.
     this.huntEpoch = (this.huntEpoch || 0) + 1;
     clearSkillWorld(this);
@@ -1960,6 +1969,8 @@ class Game {
       screenOrientation(window.innerWidth, window.innerHeight),
     );
     this.character = char;
+    // Re-selecting the same hunter keeps their cooldowns. Another hunter has their own.
+    this.player.cds = this.huntCooldowns?.get(char.id) ?? {};
     this.roster.played(char.id);
     this.progress.useCharacter(this.roster.charKey(char.id));
     const warn = this.progress.saveWarning || this.roster.saveWarning;
@@ -1973,6 +1984,14 @@ class Game {
     this.player.armorKey = null;
     this.rebindFromProgress();
     this.syncAccountMounts();
+    if (!this.progress.data.hunter) {
+      // restoreHunter has no snapshot to apply to a brand new hunter.
+      this.standAt({ x: 72, z: 72.5, yaw: 0 });
+      this.player.hp = this.player.maxHp;
+      this.player.mana = Math.min(32, this.player.maxMana);
+      this.player.stamina = this.player.maxStamina;
+      this.snapCamera();
+    }
     this.net.name = char.name;
     try {
       localStorage.setItem('mg-name', char.name);
@@ -2200,6 +2219,7 @@ class Game {
     const session = this.wallet;
     if (leaveWorld && session && this.roster) {
       this.logoutSaving = true;
+      interruptHuntWork(this);
       const button = document.getElementById('set-out');
       if (button) { button.disabled = true; button.textContent = 'Saving progress…'; }
       const onCloud = this.progress.onCloud;
@@ -4698,6 +4718,10 @@ class Game {
       this.hud.toast(`${gearById(spec.id).name} is a mount: it cannot be dropped.`, 2000);
       return false;
     }
+    if (spec.k === 'gear' && !this.progress.canUnloadGear(spec.id)) {
+      this.hud.toast('Make room in your bag for the arrows first.', 1800);
+      return false;
+    }
     if (this.mmo?.groundReady) return this.dropToWorld(spec);
     const n = Math.max(1, spec.n | 0);
     const P = this.player.pos;
@@ -4762,11 +4786,12 @@ class Game {
     } else if (spec.k === 'gear') {
       const g = gearById(spec.id);
       if (!g || !this.progress.crafted(spec.id)) return false;
-      this.applyMarket(() => this.progress.releaseCrafted(spec.id));
+      const undo = this.applyMarket(() => takeGearForDrop(this.progress, spec.id));
+      if (!undo) return false;
       if (g.type === 'weapon') this.selectSlot(0, true);
       label = g.name;
       kind = 'gear';
-      back = () => this.marketGive('gear', spec.id, 1);
+      back = () => this.applyMarket(undo);
     } else if (spec.k === 'held') {
       const it = this.baseItems.find((i) => i.id === spec.id);
       if (!it || it.count == null || it.count < n) return false;
@@ -5566,8 +5591,6 @@ class Game {
     this.progress.data.xp = mergeCounts(this.progress.data.xp, snapshot.xp);
     squareBagWithRecord(this.progress, snapshot, (kind, id, n) => this.mmo?.reportSpend?.(kind, id, n));
     this.progress.data.riftClearAt = Math.max(Number(this.progress.data.riftClearAt) || 0, Number(snapshot.riftClearAt) || 0);
-    this.progress.data.crafted = { ...(this.progress.data.crafted || {}) };
-    for (const [id, owned] of Object.entries(snapshot.crafted || {})) if (owned) this.progress.data.crafted[id] = true;
     this.progress.save(false);
     this.gold = this.progress.gold;
     if (this.player) {
@@ -7047,14 +7070,16 @@ class Game {
   /** Applies an Exchange result to this hunter's own save without echoing it back as spending. */
   applyMarket(fn) {
     this.marketApplying = true;
+    let result;
     try {
-      fn();
+      result = fn();
     } finally {
       this.marketApplying = false;
     }
     this.applyGear?.();
     this.itemsChanged?.();
     this.hud.setGold(this.gold);
+    return result;
   }
 
   /** Items the server took into escrow for a new listing leave the local bag too. */
@@ -7309,6 +7334,10 @@ class Game {
       if (!pr.crafted(id)) return false;
       const g = gearById(id);
       if (pr.worn(id)) {
+        if (!pr.canUnloadGear(id)) {
+          this.hud.toast('Make room in your bag for the arrows first.', 1800);
+          return false;
+        }
         pr.toggleWear(id, { force: true });
         this.applyGear();
         if (g?.type === 'weapon') this.selectSlot(0, true);

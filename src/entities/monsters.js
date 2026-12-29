@@ -2059,7 +2059,7 @@ export class Monster {
       rootY = Math.abs(Math.sin(c)) * 0.04 * gait;
       // The windup shows in the body as well: the warrior reddens with the effort, the warlock glows fel green.
       if (this.state === 'windup' && warrior) this.model.mat.emissive.setRGB(0.18 * wk + Math.sin(t * 24) * 0.04 * wk, 0.02, 0);
-      else if (this.state === 'windup' && mage) this.model.mat.emissive.setRGB(0.09 * wk, 0.01, 0.2 * wk);
+      else if (this.state === 'windup' && this.type === 'darkelfmage') this.model.mat.emissive.setRGB(0.09 * wk, 0.01, 0.2 * wk);
       else if (this.state === 'windup' && warlock) this.model.mat.emissive.setRGB(0.02, 0.16 * wk + Math.sin(t * 20) * 0.04 * wk, 0.02);
       o.scale.setScalar(spawnS * this.baseScale);
     } else if (onDragonBones(this)) {

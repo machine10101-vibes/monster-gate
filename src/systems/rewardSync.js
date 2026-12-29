@@ -13,7 +13,7 @@ import { MATERIALS } from '../data/catalog.js';
  * (the spend was still waiting to be sent) and put them in the bag past its room.
  *
  * @param {import('./progress.js').Progress} progress
- * @param {{ join?: boolean, goods?: object, materials?: object, pendingSpend?: { goods?: object, materials?: object } }} snapshot
+ * @param {{ join?: boolean, goods?: object, materials?: object, crafted?: object, pendingSpend?: { goods?: object, materials?: object, gear?: string[] } }} snapshot
  * @param {(kind: 'good'|'material', id: string, n: number) => void} reportSpend
  */
 export function squareBagWithRecord(progress, snapshot, reportSpend) {
@@ -36,6 +36,12 @@ export function squareBagWithRecord(progress, snapshot, reportSpend) {
       if (extra > 0 && snapshot.join) reportSpend?.(kind, id, extra);
     }
   };
+  // Sales, drops and disenchanting can be in the same outgoing batch as spent materials.
+  const outgoing = new Set(pending.gear || []);
+  progress.data.crafted ||= {};
+  for (const [id, owned] of Object.entries(snapshot.crafted || {})) {
+    if (owned && !outgoing.has(id)) progress.data.crafted[id] = true;
+  }
   progress.data.goods ||= {};
   progress.data.materials ||= {};
   square('goods', 'good', snapshot.goods, GOODS, (id, n) => progress.addGood(id, n, false));

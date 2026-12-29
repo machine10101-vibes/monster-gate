@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 import { clamp } from '../engine/voxel.js';
 import { NOCT, DARK_PRINCE_COOLDOWN, DARK_PRINCE_RAGE, DARK_PRINCE_SKILLS, DARK_PRINCE_STATES, pickDarkPrinceSkill, darkPrinceSkillHits } from '../data/darkPrince.js';
 import { SUNLESS_COURT, inSunlessCourt } from '../data/sunlessCourt.js';
@@ -128,7 +129,7 @@ function crescentFx(m) {
 }
 
 /** Where the black sun is; a brain without a body has it where his left hand would be. */
-const sunPoint = (m) => m.model?.parts?.orb?.getWorldPosition(new THREE.Vector3()) || bodyPoint(m, 2.4, 2.5, 0.6);
+const sunPoint = (m) => m.model?.parts?.orb?.getWorldPosition(new Vector3()) || bodyPoint(m, 2.4, 2.5, 0.6);
 
 /** The lance: the black sun itself, a streak of shadow with a violet heart down the lane, and dark smoke where it left his hand. */
 function lanceFx(m) {

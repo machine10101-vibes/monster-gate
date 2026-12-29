@@ -1709,7 +1709,7 @@ export class MmoClient {
   /** Goods and materials used, sold or dropped in this game and not yet sent to World 1. */
   unsentSpend() {
     const b = this.spendBatch;
-    return { goods: { ...(b?.goods || {}) }, materials: { ...(b?.materials || {}) } };
+    return { goods: { ...(b?.goods || {}) }, materials: { ...(b?.materials || {}) }, ...(b?.gear?.length ? { gear: [...b.gear] } : {}) };
   }
 
   queueFlush(ms = 1200) {
@@ -1727,13 +1727,18 @@ export class MmoClient {
     }
     const b = this.spendBatch;
     const earn = this.earnBatch;
-    this.spendBatch = null;
-    this.earnBatch = 0;
+    // A socket may close between the two sends. Retry only the part that never left.
     try {
-      if (b) this.ws.send(encode('inv_spend', b));
-      if (earn > 0) this.ws.send(encode('inv_earn', { gold: earn }));
+      if (b) {
+        this.ws.send(encode('inv_spend', b));
+        this.spendBatch = null;
+      }
+      if (earn > 0) {
+        this.ws.send(encode('inv_earn', { gold: earn }));
+        this.earnBatch = 0;
+      }
     } catch {
-      /* the next join's reward snapshot squares the purse with World 1 */
+      this.queueFlush(3000);
     }
   }
 
