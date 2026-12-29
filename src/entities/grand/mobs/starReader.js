@@ -154,6 +154,8 @@ function puts(m, w, u) {
 
 /** How far round the sky is, by World 1's day. */
 export const dayNow = (ms = worldMs()) => worldHour(ms) / 24;
+/** World 1's time, for the sky it has on; one only just built, or standing for its picture, has the sky of midnight, so that it is always the same. */
+const msOf = (m) => m.at ?? worldMs();
 /** The chart behind its hood goes round with the day; what it is about to throw sends it spinning, and it goes on to where it should be. */
 function turns(m, dt, C, { s, wind, blow, own, u, coil }) {
   const B = skyOf(m);
@@ -164,7 +166,7 @@ function turns(m, dt, C, { s, wind, blow, own, u, coil }) {
   B.was = hurt;
   if (s != null && s < 0) B.whirl.v += dt * 34 * ramp(-wind, -wind * 0.5, s);
   spring(B.whirl, Math.round(B.whirl.x / TAU) * TAU, 5, 2, dt);
-  p.chart.rotation.z = -TAU * dayNow() + B.whirl.x;
+  p.chart.rotation.z = -TAU * dayNow(msOf(m)) + B.whirl.x;
   // The net of the astrolabe goes round, faster and faster, and stops at you; or it is turned until a star is under it.
   const aims = blow === 'reads' && s != null;
   if (aims && s < 0) B.net.v += dt * 70 * ramp(-wind, -wind * 0.6, s) * (1 - ramp(-0.16, -0.04, s));
@@ -195,7 +197,7 @@ const flush = (o) => { for (const n of o) n.instanceMatrix.needsUpdate = true; }
 const ROUND = 150;
 function heaven(m, out) {
   placeOf(m.model.parts.head, m.model.root, _m);
-  return out.setFromRotationMatrix(_n.extractRotation(_m)).invert().multiply(_r.setFromEuler(_e.set(0, -(m.vyaw ?? m.yaw ?? 0), 0))).multiply(_r.setFromEuler(_e.set(0.4, TAU * ((worldMs() / 1000 / ROUND) % 1), 0)));
+  return out.setFromRotationMatrix(_n.extractRotation(_m)).invert().multiply(_r.setFromEuler(_e.set(0, -(m.vyaw ?? m.yaw ?? 0), 0))).multiply(_r.setFromEuler(_e.set(0.4, TAU * ((msOf(m) / 1000 / ROUND) % 1), 0)));
 }
 function stars(m, dt, C, { s, wind, blow, own, u, coil }) {
   const { root, parts: p } = m.model;
@@ -480,7 +482,7 @@ export function buildStarReader() {
   model.threads = many(root, form, 'thread', mat, model.moteFire, LINES.length);
   for (const o of model.threads) o.visible = false;
   model.fighter.offers = 0.3;
-  const still = { model, obj: root, t: 0, phase: 0, state: 'stand', baseScale: 1, avx: 0, avz: 0, yaw: 0, fighting: { sp: { ...CALM }, sag: { x: 0, v: 0 } } };
+  const still = { model, obj: root, t: 0, at: 0, phase: 0, state: 'stand', baseScale: 1, avx: 0, avz: 0, yaw: 0, fighting: { sp: { ...CALM }, sag: { x: 0, v: 0 } } };
   const does = { s: null, wind: 1, blow: null, own: [0, 0, 0, 0], u: 0, coil: 0 };
   grounded(still, 1, 0, 0);
   for (let i = 0; i < 60; i++) { const C = { a: 0, pace: 0, run: 0, into: 0 }; hangs(still, 1 / 30, C, does); turns(still, 1 / 30, C, does); stars(still, 1 / 30, C, does); }
