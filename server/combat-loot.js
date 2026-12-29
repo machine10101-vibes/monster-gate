@@ -69,6 +69,7 @@ export function createCombatLoot({
   // many have a share beside a hunter, and word of every blow that lands.
   patronOf = () => null,
   sharersOf = () => 0,
+  taught = () => {},
   onHit = () => {},
   /** How many times over a blow of theirs counts with that monster. */
   weightOf = () => 1,
@@ -271,6 +272,8 @@ export function createCombatLoot({
     const heads = living.length + sharersOf(killer, monster);
     const xpShares = splitXp(xpFor(monster), heads, { killerIndex }).shares;
     const goldShares = splitGold(goldFor(monster), heads, { killerIndex }).shares;
+    // Except those a hunter has hired, who learn from theirs.
+    if (heads > living.length) taught(killer, monster, xpShares.slice(living.length));
     for (let i = 0; i < living.length; i++) {
       const member = living[i];
       const prefix = 'kill:' + monster.id + ':' + deathId;

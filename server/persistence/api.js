@@ -125,6 +125,28 @@ export function createPersistence(options = {}) {
     },
 
     /**
+     * Change several parts of a character's record in one versioned write, each going by the others: `change(state)`
+     * alters a copy of what is saved, and returns false to leave all of it alone. Resolves to the state saved, or null.
+     */
+    async amend(userId, change) {
+      const id = requireUserId(userId);
+      await queue.flush(id);
+      for (let attempt = 0; ; attempt++) {
+        const current = await adapter.load(id);
+        if (!current) throw new PersistenceError('not_found', 'Character not found.');
+        const state = structuredClone(current.state || {});
+        if (change(state) === false) return null;
+        try {
+          const saved = await adapter.save(id, sanitizeState(withSeen(state)), { expectedVersion: current.version });
+          versions.set(id, Math.max(versions.get(id) || 0, saved.version));
+          return saved.state;
+        } catch (err) {
+          if (err?.code !== 'conflict' || attempt === 3) throw err;
+        }
+      }
+    },
+
+    /**
      * Free the slots of World 1 rows whose hunters are no longer on the account's roster: rows whose names are not
      * in `keep` are retired (kept whole, not counted, not listed). Resolves to the names retired; [] when the
      * adapter cannot retire.
@@ -194,7 +216,9 @@ export function createPersistence(options = {}) {
           state,
         });
       } else {
-        row = await adapter.save(id, state, {
+        // A browser's save knows nothing of the hunters hired in World 1: those stay.
+        const { hires: _none, ...hunted } = state;
+        row = await adapter.save(id, hunted, {
           expectedVersion: row.version,
           importedAt: new Date(state.importedAt).toISOString(),
         });
