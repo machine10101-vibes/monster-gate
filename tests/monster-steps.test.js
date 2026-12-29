@@ -48,6 +48,8 @@ const WALKERS = [
   ['headsman', 1.2, 3.2, 0.5, ['wander', 'fullround', 'gibbets', 'dragblock'], null],
   // (He goes up on the toes of the one foot for a waltz, with the other at his knee, and round on it.)
   ['maskedcount', 1.6, 4, 0.16, ['wander', 'compliment', 'everymask', 'lastbow', 'recover'], null],
+  // (Her needles go into the floor when she comes down on them: tests/chandelierwidow-model.test.js sees to it that nothing else does.)
+  ['chandelierwidow', 1.6, 4, 0.14, ['wander', 'castweb', 'chandelier', 'candlebrood', 'recover'], null],
   ['moonbound', 1.4, 4.2, 0.16, ['wander', 'rake', 'moonleap', 'howl', 'frenzy', 'brokenchain', 'recover'], null],
   // (The cleaver goes into the floor when it chops, which is what 'windup' is, and has to be pulled out: tests/larderthing-model.test.js sees to it that nothing else does.)
   // (What she shoots stands in the floor by its point, and her hedge has roots: she herself, her bow and her coat are held to less in
