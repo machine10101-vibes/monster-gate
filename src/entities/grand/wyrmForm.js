@@ -1,5 +1,5 @@
 import { both, carveForm, ell, hoop, lathe, path, vnoise } from '../giantForm.js';
-import { IRON, alloy, around, fire, forged, forgedKind, mod, wheel } from './bullForm.js';
+import { IRON, alloy, around, fire, forged, forgedKind, mod, wheel } from './forged.js';
 import { legOf } from './fourLegs.js';
 import { helix } from './clockPaint.js';
 import { O } from './orreryKit.js';

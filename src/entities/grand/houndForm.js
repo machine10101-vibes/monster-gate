@@ -1,6 +1,6 @@
 import { both, carveForm, ell, hoop, path, vnoise } from '../giantForm.js';
 import { GLOW } from '../piratePaint.js';
-import { alloy, around, forged, forgedKind, metal, mod, riveted } from './bullForm.js';
+import { alloy, around, forged, forgedKind, metal, mod, riveted } from './forged.js';
 import { C } from './castleKit.js';
 import { legOf } from './fourLegs.js';
 

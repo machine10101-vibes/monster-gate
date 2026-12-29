@@ -1,6 +1,6 @@
 import { both, carveForm, ell, hoop, lathe, path, slab, vnoise } from '../giantForm.js';
 import { GLOW } from '../piratePaint.js';
-import { around, fire, forged, forgedKind, mod, riveted, wheel } from './bullForm.js';
+import { around, fire, forged, forgedKind, mod, riveted, wheel } from './forged.js';
 import { helix } from './clockPaint.js';
 import { legOf } from './fourLegs.js';
 import { O } from './orreryKit.js';
