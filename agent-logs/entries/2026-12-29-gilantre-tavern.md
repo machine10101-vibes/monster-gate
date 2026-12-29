@@ -64,5 +64,5 @@
 - "Build and publish GitHub Pages" passed. The site serves build `ae717a1`, and the game page's own files hold the hire menu.
 - World 1 was deployed to `ae717a16` on Render (`dep-dcpp3rjtqb8s73bhvth0`, live at 10:58 UTC). `/healthz` answers with that build.
 - No migration and no edge function changed.
-- "World 1 production verification" on main failed once, on the chance failure above. The failed job is being run again.
+- "World 1 production verification" on main failed once, on the chance failure above. The failed job was run again and passed.
 - Not looked at on the live site with a signed-in hunter, or on a real phone.
