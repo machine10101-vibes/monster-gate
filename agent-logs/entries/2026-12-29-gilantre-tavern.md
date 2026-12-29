@@ -30,6 +30,7 @@
 - 2026-12-29, look at the tavern, iteration 1: Gunnhild and Merewen wore the same plate. Retry: Merewen wears holy plate from level 22.
 - 2026-12-29, XP on the screen, iteration 1: XP rose in World 1 but not in the menu until a level was made. Cause: only a level was told. Retry: it is told whenever it is written, every four seconds at most. The first test of that said "waitUntil timeout", because the level before it had already been written at once. Corrected and passed.
 - 2026-12-29, making room, iteration 1: a birdbath had been taken away that has a card on the environment checklist. Retry: it stands by the garden arch, and a test holds it and the other moved pieces to their places.
+- 2026-12-29 10:53, checks on main after the merge, iteration 1, `server/tests/throne-crew.test.js`: "nightfall once he is badly hurt" (1 failed, 1,631 passed). Cause: the Shadow King picks his attacks by chance, and the test waits 90 seconds of his fight for one of them. It was repeated on the commit before the tavern and failed there in the same way, once in 4,400 tries. With the tavern it failed once in 800. Not caused by this change, and no fault in the game. Retry: only the failed job was run again. The test is left as it is.
 
 ## Checks
 
@@ -50,12 +51,18 @@
 
 ## Checklists
 
-- Environment: card `gilantre-tavern` is added with its picture, and claimed. It is marked done, and the Drive copies are made again, once this is live.
+- Environment: card `gilantre-tavern` is added with its picture and marked done. The Drive copies were made again with `scripts/checklists`: three pages and three PDFs, 1,155 cards, every picture there. Each was downloaded and is the same file. The copies from 27 December are in the Drive trash.
 
 ## Reflection
 
-- One improvement to propose, for the owner to decide: say in `AGENTS.md` that a prop with a checklist card is moved, never removed, when something new takes its place.
+- To propose, for the owner to decide: say in `AGENTS.md` that a prop with a checklist card is moved, never removed, when something new takes its place.
+- Another: give the boss tests of `throne-crew.test.js` a fixed run of dice, so that chance cannot fail them.
 
 ## Release status
 
-- Not released. World 1 needs a deploy with it (`server/` and `src/data` changed).
+- Released. #1021 was merged as `ae717a16` on 29 December 2026 (UTC) with all its checks passed. Nothing else had reached main in between.
+- "Build and publish GitHub Pages" passed. The site serves build `ae717a1`, and the game page's own files hold the hire menu.
+- World 1 was deployed to `ae717a16` on Render (`dep-dcpp3rjtqb8s73bhvth0`, live at 10:58 UTC). `/healthz` answers with that build.
+- No migration and no edge function changed.
+- "World 1 production verification" on main failed once, on the chance failure above. The failed job was run again and passed.
+- Not looked at on the live site with a signed-in hunter, or on a real phone.
