@@ -62,7 +62,7 @@ export const FACES = {
   "holyjuggernaut": "d028fa1e",
   "holylightbearer": "457b654f",
   "holythroneguard": "d15b1859",
-  "kennelhound": "5ca15cf4",
+  "kennelhound": "26f2bd0f",
   "khezzik": "2439bb4d",
   "lanternmaiden": "95d9bf35",
   "larderthing": "68e5c6a9",

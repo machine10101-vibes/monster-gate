@@ -18,7 +18,7 @@ import { monsterEvents, ownPhase } from './monsterDice.js';
  *                 one that has a paw in hand and does not sit or lie says so with `foot`
  *   voice, warn   how deep it howls (1 for a wolf's own) and how it glows as it winds up
  *   hang          how its tail hangs as it strolls, joint by joint
- *   low, stalk    how many units it goes down when it is flat to the ground, and how far down it goes as it stalks
+ *   low, stalk    how many units it goes down when it is flat to the ground, and how far down it goes as it stalks (`haste`: and as it runs)
  *   shiver, worry how fast it shakes its coat, and what it has hold of
  *   act(m, now)   whatever else it does on the frame: its breath, what it throws up; `now.own` the habit it is in, and `now.into` how far
  *   names, late   what the landing tour calls those two (`snap` and `lunge`, and whichever wolf), and how long after it
@@ -176,7 +176,7 @@ export function poseWolf(m, dt, { t, hk = 0, look = 0, spd = 0, dist = 0 }) {
   const sing = max(call, howl);
 
   /* How low it goes: down in a stalk as it closes, less as it runs. */
-  const stalk = calm ? 0 : lerp(K.stalk, 0.04, ramp(2.2, 4, spd));
+  const stalk = calm ? 0 : lerp(K.stalk, K.haste ?? 0.04, ramp(2.2, 4, spd));
   B.low += ((hit ? 0 : stalk * (1 - sing)) - B.low) * soon(dt, 6);
   const low = max(B.low, v('low'));
   const wiggle = hit && hit.way === K.fly.way ? ramp(-0.48, -0.4, hit.s) * (1 - ramp(-0.3, -0.26, hit.s)) * sin(t * 36) : 0;
