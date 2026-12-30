@@ -155,6 +155,7 @@ function roleButton(finder) {
   const all = [make('gf-role-skill', 'cast-buttons'), make('gf-role-skill touch', 'touch-btns')];
   let shown = '';
   return {
+    dispose() { for (const b of all) b.remove(); },
     paint(run, t) {
       const { role } = finder;
       const me = role && run.members.find((m) => m.you);
@@ -268,12 +269,13 @@ export function mountRun(finder, over) {
   });
   const mates = memberRows(finder, frame.querySelector('.gf-mates'));
   const orders = runActions(finder);
+  let leaveTimer;
   const leave = button('gf-link', 'Leave the group', () => {
     // Asked twice, and never by a window over a fight.
     if (leave.dataset.sure) { finder.leaveRun(); return; }
     leave.dataset.sure = '1';
     leave.textContent = 'Tap again to leave';
-    setTimeout(() => { delete leave.dataset.sure; leave.textContent = 'Leave the group'; }, 3000);
+    leaveTimer = setTimeout(() => { delete leave.dataset.sure; leave.textContent = 'Leave the group'; }, 3000);
   });
   // One press, and the foe this hunter has targeted is the one everybody goes for.
   const mark = button('gf-mark-it', `${icon('mark')}<span></span>`, () => finder.markTarget());
@@ -310,16 +312,16 @@ export function mountRun(finder, over) {
   const skill = roleButton(finder);
   over.append(pin, fallen, tip, mark);
   const foeOf = (id) => finder.game?.monsters?.find((m) => !m.dead && String(m.serverId) === String(id)) || null;
-  let following = false;
+  let following = null;
   /** With the screen's own beat, for as long as there is a mark. */
   function follow() {
     const foe = finder.run?.target ? foeOf(finder.run.target) : null;
     const down = lying(finder.run);
-    following = !!finder.run?.target || !!down;
+    following = null;
     point(pin, foe, 'Attack this');
     point(fallen, down?.at, down && (down.m.help?.done > 0 ? `${down.m.name} is getting up` : down.near ? 'Stay beside them' : `Help ${down.m.name} up`));
     if (down) fallen.style.setProperty('--done', String(down.m.help?.done || 0));
-    if (following) requestAnimationFrame(follow);
+    if (finder.run?.target || down) following = requestAnimationFrame(follow);
   }
   /** Whoever of the others lies nearest, or null. */
   function lying(run) {
@@ -391,6 +393,13 @@ export function mountRun(finder, over) {
   let outSince = 0;
   let shown = '';
   return {
+    dispose() {
+      clearTimeout(leaveTimer);
+      if (following !== null) cancelAnimationFrame(following);
+      skill.dispose();
+      frame.remove();
+      document.body.classList.remove('in-run');
+    },
     paint(t = clock()) {
       const { run } = finder;
       const g = finder.game;
@@ -413,7 +422,7 @@ export function mountRun(finder, over) {
       }
       paintMark(run);
       skill.paint(run, t);
-      if ((run?.target || lying(run)) && !following) follow();
+      if ((run?.target || lying(run)) && following === null) follow();
       paintTip(run, t);
 
       const me = run?.members.find((m) => m.you);

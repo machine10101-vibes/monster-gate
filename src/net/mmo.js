@@ -34,6 +34,13 @@ export { PROTOCOL, TYPES, HELLO_CAPS, encode, parseFrame, parseWorldFlags, resol
 /** Min gap between move frames. 84 ms keeps a combat burst at or under MOVE_PER_SEC (12). */
 export const COMBAT_MOVE_GAP_MS = 84;
 
+// These events can only affect the match that owns them. A result for a match left early
+// may still update the hunter's record while another match is in progress.
+const MATCH_EVENTS = new Set([
+  'pvp_hit', 'pvp_mend', 'pvp_pose', 'pvp_cast', 'pvp_cast_no', 'pvp_state', 'pvp_lesson',
+  'pvp_guard', 'pvp_wind', 'pvp_push', 'pvp_shrine', 'pvp_out', 'pvp_away', 'pvp_back',
+]);
+
 const SESSION_KEY = 'monster-gate-account-session';
 const ACCOUNT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -256,7 +263,7 @@ export class MmoClient {
   mountPvpBoard() {
     if (typeof document === 'undefined' || this.pvpBoard) return;
     this.coliseum.ui = mountColiseum(this.coliseum);
-    mountFinderOverlay(this.finder);
+    this.finderOverlay = mountFinderOverlay(this.finder);
     this.pvpBoard = this.coliseum.ui.board;
     this.updatePvpBoard();
   }
@@ -290,10 +297,16 @@ export class MmoClient {
     this.coliseum?.changed();
   }
 
-  sendPvp(type, extra={}) {
-    if (!this.ws || this.ws.readyState !== 1) { this.updatePvpBoard('World connection is not ready.'); return false; }
-    this.ws.send(encode(type, extra));
-    return true;
+  sendPvp(type, extra = {}) {
+    if (this.ws?.readyState === 1) {
+      const frame = encode(type, extra);
+      try {
+        this.ws.send(frame);
+        return true;
+      } catch { /* The socket closed between the readiness check and the send. */ }
+    }
+    if (!type.startsWith('finder_')) this.updatePvpBoard('World connection is not ready.');
+    return false;
   }
 
   /** Whether this hunter may ask another to a duel at all. */
@@ -647,6 +660,7 @@ export class MmoClient {
       this.emit(TYPES.idle_kick, msg);
       return;
     }
+    if (msg.match_id && msg.match_id !== this.pvpMatchId && MATCH_EVENTS.has(msg.type)) return;
     if (msg.type === 'pvp_queue') {
       this.pvpQueueMode = msg.status === 'queued' ? msg.mode : null;
       this.pvpProposalId = null;
@@ -750,14 +764,16 @@ export class MmoClient {
       return;
     }
     if (msg.type === 'pvp_match_end') {
-      const wasIn = !!this.pvpMatchId;
+      const wasIn = !!this.pvpMatchId && (!msg.match_id || msg.match_id === this.pvpMatchId);
       const unseen = !this.coliseum.match?.result;
-      if (wasIn) this.game?.leavePvpArenaFromServer?.(msg);
-      this.pvpMatchId = null;
-      this.pvpTeam = null;
-      this.pvpMode = null;
-      this.pvpQueueMode = this.coliseum.queue?.mode || null;
-      if (wasIn) this.coliseum.onEnd();
+      if (wasIn) {
+        this.game?.leavePvpArenaFromServer?.(msg);
+        this.pvpMatchId = null;
+        this.pvpTeam = null;
+        this.pvpMode = null;
+        this.pvpQueueMode = this.coliseum.queue?.mode || null;
+        this.coliseum.onEnd();
+      }
       if (this.you) { this.you.pvp_rating = msg.rating ?? this.you.pvp_rating; this.you.pvp_wins = msg.wins ?? this.you.pvp_wins; this.you.pvp_losses = msg.losses ?? this.you.pvp_losses; if (msg.log) this.you.pvp_log = msg.log; }
       this.game?.syncPvpRank?.();
       // Home before the end: how it came out reaches the hunter here, since they never see the results.
@@ -1493,7 +1509,7 @@ export class MmoClient {
   /** Tell nearby hunters a weapon swing or shot has started, so they play all of it. Looks only. */
   sendSwing(swing) {
     if (this.ws?.readyState !== 1 || this.you?.guest !== false || !swing) return false;
-    this.ws.send(encode('swing', { combo: swing.combo || 0, dur: swing.dur, ...(Number.isInteger(swing.n) ? { n: swing.n & 0xffff } : {}), ...(swing.pierce ? { pierce: true } : {}) }));
+    this.ws.send(encode('swing', { yaw: this.game?.player?.yaw, combo: swing.combo || 0, dur: swing.dur, ...(Number.isInteger(swing.n) ? { n: swing.n & 0xffff } : {}), ...(swing.pierce ? { pierce: true } : {}) }));
     return true;
   }
 
@@ -1535,7 +1551,7 @@ export class MmoClient {
   sendSkillCast(skill, n = null) {
     if (this.ws?.readyState !== 1 || this.you?.guest !== false || typeof skill !== 'string') return false;
     // n: the cast's number, so other screens roll the same dice for its effects (src/engine/sparkDice.js actorDice).
-    this.ws.send(encode('skill_cast', { skill, ...(Number.isInteger(n) ? { n: n & 0xffff } : {}) }));
+    this.ws.send(encode('skill_cast', { skill, yaw: this.game?.player?.yaw, ...(Number.isInteger(n) ? { n: n & 0xffff } : {}) }));
     return true;
   }
 
@@ -1873,6 +1889,9 @@ export class MmoClient {
   }
 
   dispose(status = 'offline', detail) {
+    this.finderOverlay?.dispose();
+    this.finderOverlay = null;
+    this.finder.onDrop();
     this.coliseum.onDrop();
     this.coliseum.ui?.dispose(); this.coliseum.ui = null; this.pvpBoard = null;
     // Send what was spent and earned while the socket is still open; never carry it over to another hunter.

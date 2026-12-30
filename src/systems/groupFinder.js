@@ -46,7 +46,7 @@ export class GroupFinder {
     this.skillAt = 0;
     /** What this hunter has cleared with groups (src/data/finderRecord.js); the instance last asked about, and the board, as World 1 told them. */
     this.groups = normalizeGroups(null);
-    this.about = this.records = null;
+    this.requestedInstance = this.about = this.records = null;
     /** The group this hunter is in an instance with, as World 1 last told it (server/finderRuns.js), or null. */
     this.run = null;
     /** What everybody did, once the work is done, until the hunter has read it. */
@@ -122,11 +122,9 @@ export class GroupFinder {
   }
 
   send(type, data = {}) {
-    if (this.mmo.ws?.readyState !== 1) {
-      this.say('You are not connected to World 1.', 'out');
-      return false;
-    }
-    return this.mmo.sendPvp(type, data);
+    if (this.mmo.ws?.readyState === 1 && this.mmo.sendPvp(type, data)) return true;
+    this.say('You are not connected to World 1.', 'out');
+    return false;
   }
   queue() {
     const { roles, instances, kind, hires } = this.chosen();
@@ -199,6 +197,7 @@ export class GroupFinder {
   }
   callChampions() { return this.send('finder_champions'); }
   askAbout(id) {
+    this.requestedInstance = id;
     if (this.about?.instance !== id) this.about = null;
     return this.keeps && this.send('finder_about', { instance: id });
   }
@@ -283,12 +282,13 @@ export class GroupFinder {
     this.skills = this.available && msg.finder_roles === true;
     this.skillAt = 0;
     this.groups = normalizeGroups(msg.you?.finder_groups);
-    this.about = this.records = null;
+    this.report = this.notice = this.board = null;
+    this.requestedInstance = this.about = this.records = null;
     this.run = null;
     this.state = { status: 'idle' };
     this.call = null;
     if (this.available) this.send('finder_calls', { on: this.hears });
-    if (this.watching) this.watch(false), this.watch(true);
+    if (this.available && this.watching) this.send('finder_watch', { on: true });
     this.changed();
   }
   /** World 1 keeps the place in the queue for a while; the state comes again with the next welcome. */
@@ -314,6 +314,7 @@ export class GroupFinder {
     else if (msg.type === 'finder_up') this.onUp(msg);
     else if (msg.type === 'finder_skill') playFinderSkill(this.game, msg, (id) => this.figure(id));
     else if (msg.type === 'finder_about' || msg.type === 'finder_records') {
+      if (msg.type === 'finder_about' && this.requestedInstance && msg.instance !== this.requestedInstance) return true;
       this[msg.type.slice(7)] = msg;
       this.changed();
     }
@@ -364,7 +365,9 @@ export class GroupFinder {
   /** What World 1 has just put on this hunter's record. */
   credit({ instance, mark }) {
     if (!mark) return;
-    const [, best = 0, fair = 0] = this.groups.dens[instance] || [];
+    const [count = 0, best = 0, fair = 0] = this.groups.dens[instance] || [];
+    // Welcome already includes this clear if the group reconnects at the results screen.
+    if (!(mark.n > count)) return;
     this.groups = normalizeGroups({ n: this.groups.n + 1, dens: { ...this.groups.dens, [instance]: [mark.n, best && mark.ms ? Math.min(best, mark.ms) : best || mark.ms, fair] } });
   }
   /** Somebody wants to do without one of the group: the others are asked, and the one it is about is not told. */

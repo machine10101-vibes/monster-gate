@@ -245,6 +245,11 @@ function send(ws, type, extra) {
   ws.send(typeof type === 'string' && extra !== undefined ? encode(type, extra) : type);
 }
 
+// Aim between two movement packets is cosmetic. Never change the server's combat pose here.
+function actionYaw(session, msg) {
+  return Number.isFinite(msg.yaw) ? Math.atan2(Math.sin(msg.yaw), Math.cos(msg.yaw)) : session.yaw;
+}
+
 function frameBytes(data) {
   if (data == null) return 0;
   if (typeof data === 'string') return Buffer.byteLength(data);
@@ -1533,6 +1538,21 @@ export class World {
     }
   }
 
+  /** An action may reach a new observer before the next pose tick. Introduce its actor first,
+   * using the same visibility rules and patch baseline as the movement stream. */
+  shareAction(session, type, data) {
+    for (const observer of this.players.values()) {
+      if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
+      observer.interest ||= new Map();
+      if (!observer.interest.has(session.id)) {
+        const first = quantizedPlayer(session);
+        this._send(observer.ws, TYPES.delta, { upsert: [first], remove: [] });
+        observer.interest.set(session.id, first);
+      }
+      this._send(observer.ws, type, data);
+    }
+  }
+
   /**
    * One weapon swing or shot, told to everyone nearby the moment it starts. Looks only: the blow itself is
    * settled by the attack messages. Poses arrive a few times a second, so a quick swing read from them alone
@@ -1548,10 +1568,7 @@ export class World {
     const held = visualOf(session).held || 'blade';
     // The swing's number: its sparks roll the dice of this hunter and this number on every screen. Looks only.
     const n = fxSeqOf(msg.n);
-    for (const observer of this.players.values()) {
-      if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
-      this._send(observer.ws, 'swing', { caster_id: session.id, combo, dur, held, yaw: session.yaw, ...(n != null ? { n } : {}), ...(msg.pierce === true ? { pierce: true } : {}) });
-    }
+    this.shareAction(session, 'swing', { caster_id: session.id, combo, dur, held, yaw: actionYaw(session, msg), ...(n != null ? { n } : {}), ...(msg.pierce === true ? { pierce: true } : {}) });
   }
 
   /**
@@ -1569,10 +1586,7 @@ export class World {
     session.gatherFxAt[k] = now;
     const out = { caster_id: session.id, k, id };
     if (k === 'cook') out.b = msg.b ? 1 : 0;
-    for (const observer of this.players.values()) {
-      if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
-      this._send(observer.ws, 'gather_fx', out);
-    }
+    this.shareAction(session, 'gather_fx', out);
   }
 
   /**
@@ -1878,12 +1892,9 @@ export class World {
     const tal = session.liveTalents || [];
     // The cast's number: its effects roll the dice of this hunter and this number on every screen. Looks only.
     const n = fxSeqOf(msg.n);
-    for (const observer of this.players.values()) {
-      if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
-      this._send(observer.ws, 'skill_cast', {
-        caster_id: session.id, skill: id, x: session.x, y: session.y, z: session.z, yaw: session.yaw, tal, ...(n != null ? { n } : {}),
-      });
-    }
+    this.shareAction(session, 'skill_cast', {
+      caster_id: session.id, skill: id, x: session.x, y: session.y, z: session.z, yaw: actionYaw(session, msg), tal, ...(n != null ? { n } : {}),
+    });
   }
 
   /**
@@ -1900,10 +1911,7 @@ export class World {
     if (!session.fxBucket) session.fxBucket = createBucket(16, 32, this.now);
     if (!session.fxBucket.take()) return;
     if (fx.k === 'guard') this.claimGuard(session, fx);
-    for (const observer of this.players.values()) {
-      if (observer.id === session.id || observer.gone || !inAoi(observer, session, this.aoi)) continue;
-      this._send(observer.ws, 'hunter_fx', { caster_id: session.id, ...fx });
-    }
+    this.shareAction(session, 'hunter_fx', { caster_id: session.id, ...fx });
   }
 
   /** A hunter's arrow was shot at a shared monster: counted, so some can be found again on its body. */
@@ -2343,10 +2351,8 @@ export class World {
       caster_id: session.id, node_id: node.id, kind: node.kind, node_type: node.type,
       x: node.x, y: node.y, z: node.z, id: reward.id, bonus: bonus || null,
     };
-    for (const observer of this.players.values()) {
-      if (observer.gone || (observer !== session && !inAoi(observer, session, this.aoi))) continue;
-      this._send(observer.ws, 'gathered', got);
-    }
+    if (!session.gone) this._send(session.ws, 'gathered', got);
+    this.shareAction(session, 'gathered', got);
   }
 
   /**
