@@ -135,8 +135,8 @@ const REST = {
 const SHUT = both({ o: 0.6, u: 0.02, i: 0.2, t: 1.36 });
 const CLAMP = [
   [-0.8, {}],
-  [-0.44, { low: 2, fwd: -5, pitch: -0.05, eyes: 0.4, lids: 0.2, heat: 0.5, ...both({ o: 1.3, u: 0.16, i: 0.14, t: 0.1, G: 0.9 }) }, 'out'],
-  [-0.12, { low: 3, fwd: -8, pitch: -0.07, eyes: 0.8, lids: 0.3, heat: 0.7, quiver: 1, ...both({ o: 1.5, u: 0.2, i: 0, t: 0, G: 1.1 }) }],
+  [-0.44, { low: 2, fwd: -5, pitch: -0.05, eyes: 0.4, lids: 0.2, heat: 0.5, ...both({ o: 1.3, u: 0.24, i: 0.2, t: 0.1, G: 0.9 }) }, 'out'],
+  [-0.12, { low: 3, fwd: -8, pitch: -0.07, eyes: 0.8, lids: 0.3, heat: 0.7, quiver: 1, ...both({ o: 1.4, u: 0.4, i: 0.2, t: 0.1, G: 1.1 }) }],
   [0, { ...SHUT, low: 2, fwd: 7, pitch: 0.04, eyes: 1, lids: 0.5, heat: 0.8, clap: 0.5, LG: 0, RG: 0 }, 'in'],
   [0.16, { ...SHUT, low: 1, fwd: 7, pitch: 0.02, eyes: 0.6, lids: 0.3, heat: 0.6, LG: 0, RG: 0.62 }, 'out'],
   [0.26, { ...SHUT, low: 2.4, fwd: 7, pitch: 0.05, eyes: 0.8, lids: 0.5, heat: 0.6, clap: 0.4, LG: 0, RG: 0 }, 'in'],

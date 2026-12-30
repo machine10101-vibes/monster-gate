@@ -151,12 +151,13 @@ const STING = [
   [0.66, { fwd: 4, pitch: 0.02, ...tail(1.3, 0.4, 0.5, 0.6, 0.6, 0.5) }, 'io'],
   [1, {}],
 ];
-const APART = both({ o: 1.62, u: 0.2, i: 0.16, t: -0.1, h: -0.1, G: 1.3 });
+/** Held high as well as wide: they come down on the ring from over the heads of whoever stands beside it. */
+const APART = both({ o: 1.55, u: 0.75, i: 0.25, t: 0, h: -0.1, G: 1.3 });
 const ACROSS = { Lo: 0.5, Lu: 0.02, Li: 0.62, Lt: 0.62, Lh: 0, Ro: 0.5, Ru: 0.18, Ri: 0.62, Rt: 0.62, Rh: -0.06 };
 const AGAIN = { Lo: 0.6, Lu: 0.06, Li: 0.5, Lt: 0.4, Lh: 0, Ro: 0.6, Ru: 0.2, Ri: 0.5, Rt: 0.4, Rh: -0.06 };
 const PINCERS = [
   [-0.75, {}],
-  [-0.4, { low: 1.6, fwd: -4, pitch: -0.05, fill: 0.4, ...both({ o: 1.4, u: 0.26, i: 0.5, t: 0, G: 0.9 }), ...tail(0.7, 0.36, 0.42, 0.46, 0.5, 0.4) }, 'out'],
+  [-0.4, { low: 1.6, fwd: -4, pitch: -0.05, fill: 0.4, ...both({ o: 1.4, u: 0.5, i: 0.5, t: 0, G: 0.9 }), ...tail(0.7, 0.36, 0.42, 0.46, 0.5, 0.4) }, 'out'],
   [-0.12, { low: 2.6, fwd: -8, pitch: -0.09, fill: 0.6, quiver: 0.6, ...APART, ...tail(0.56, 0.32, 0.4, 0.44, 0.46, 0.4) }],
   [0, { ...ACROSS, LG: 0, RG: 0, low: 1.4, fwd: 8, pitch: 0.07, ...tail(1.1, 0.56, 0.56, 0.56, 0.56, 0.4) }, 'in'],
   [0.1, { ...ACROSS, LG: 0, RG: 0, low: 1.8, fwd: 9, pitch: 0.08, ...tail(1.16, 0.6, 0.56, 0.56, 0.56, 0.4) }],

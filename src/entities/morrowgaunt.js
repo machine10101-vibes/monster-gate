@@ -120,11 +120,11 @@ function hang(m, dt, B, { pull = null } = {}) {
    0 laid back), paw (a forehoof), shake (the crown), box (his forelegs drawn up and striking), reach (his forehooves out ahead of him). */
 const SWEEP = [
   [-0.55, {}],
-  [-0.3, { low: 0.22, fwd: -0.18, pitch: 0.1, neck: 1.0, nod: 0.36, turn: -0.62, yaw: -0.1, tilt: -0.3, ears: -0.7 }, 'out'],
-  [-0.09, { low: 0.36, fwd: -0.26, pitch: 0.14, neck: 1.2, nod: 0.4, turn: -0.95, yaw: -0.16, roll: -0.05, tilt: -0.42, ears: -1 }],
-  [0, { low: 0.4, fwd: 0.1, pitch: 0.16, neck: 1.26, nod: 0.36, turn: -0.3, yaw: -0.04, tilt: -0.12, ears: -1, reach: 0.4 }, 'in'],
-  [0.16, { low: 0.36, fwd: 0.24, pitch: 0.12, neck: 1.18, nod: 0.3, turn: 0.72, yaw: 0.12, roll: 0.05, tilt: 0.34, ears: -1, reach: 0.4, jaw: 0.3 }, 'out'],
-  [0.42, { low: 0.22, fwd: 0.16, pitch: 0.02, neck: 0.5, nod: -0.06, turn: 0.86, yaw: 0.12, tilt: 0.3, ears: -0.5, jaw: 0.4, reach: 0.3 }],
+  [-0.3, { low: 0.22, fwd: -0.24, pitch: 0.1, neck: 1.1, nod: 0.37, turn: -0.6, yaw: -0.1, tilt: -0.26, ears: -0.7 }, 'out'],
+  [-0.09, { low: 0.35, fwd: -0.88, pitch: 0.12, neck: 1.34, nod: 0.46, turn: -0.84, yaw: -0.19, roll: -0.05, tilt: -0.44, ears: -1 }],
+  [0, { low: 0.36, fwd: -0.87, pitch: 0.08, neck: 1.16, nod: 0.35, turn: -0.22, yaw: -0.05, tilt: -0.2, ears: -1, reach: 0.4 }, 'in'],
+  [0.16, { low: 0.28, fwd: -0.3, pitch: 0.07, neck: 0.76, nod: 0.24, turn: 0.6, yaw: 0.08, roll: 0.05, tilt: 0.24, ears: -1, reach: 0.4, jaw: 0.3 }, 'out'],
+  [0.42, { low: 0.21, fwd: -0.26, pitch: 0.06, neck: 0.36, nod: 0.12, turn: 0.68, yaw: 0.11, tilt: 0.3, ears: -0.5, jaw: 0.4, reach: 0.3 }],
   [0.8, { low: 0.06, neck: 0.06, nod: -0.06, turn: 0.2 }],
   [1.2, {}],
 ];
