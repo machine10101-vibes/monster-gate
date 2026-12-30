@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SceneryGrid } from './sceneryGrid.js';
 
 /**
  * The finest leaves of the woods, drawn only round the hunter.
@@ -44,6 +45,8 @@ export class LeafRing {
   constructor(made = null) {
     this.made = made;
     this.rows = new Set();
+    this.grid = new SceneryGrid([]);
+    this.local = new Set();
     /** Where the ring was last filled: { x, z, r }. */
     this.at = null;
   }
@@ -51,7 +54,12 @@ export class LeafRing {
   /** `mesh` draws the bodies of `geo`; its leaves will follow the hunter. */
   add(mesh, geo) {
     if (!parted(geo)) return;
-    this.rows.add({ mesh, geo, leaves: null, version: -1 });
+    // The standing footprint includes trees temporarily felled or later regrown.
+    if (!mesh.boundingSphere) mesh.computeBoundingSphere();
+    const s = mesh.boundingSphere;
+    const row = { mesh, geo, leaves: null, version: -1, sphere: { x: s.center.x, z: s.center.z, r: s.radius } };
+    this.rows.add(row);
+    this.grid.add(row);
     this.at = null;
   }
 
@@ -60,6 +68,8 @@ export class LeafRing {
     for (const row of this.rows) {
       if (!gone(row.mesh)) continue;
       row.leaves?.dispose();
+      this.grid.remove(row);
+      this.local.delete(row);
       this.rows.delete(row);
     }
   }
@@ -68,19 +78,21 @@ export class LeafRing {
   follow(x, z, radius) {
     const at = this.at;
     const fresh = !at || at.r !== radius || (x - at.x) ** 2 + (z - at.z) ** 2 > STEP * STEP;
-    if (fresh) this.at = { x, z, r: radius };
-    const from = this.at;
-    for (const row of this.rows) {
+    if (fresh) {
+      this.at = { x, z, r: radius };
+      const next = new Set();
+      for (const row of this.grid.nearby(x, z, radius).candidates) {
+        const s = row.sphere;
+        if (Math.hypot(s.x - x, s.z - z) < radius + s.r) next.add(row);
+      }
+      for (const row of this.local) if (!next.has(row) && row.leaves) row.leaves.visible = false;
+      this.local = next;
+    }
+    for (const row of this.local) {
       const version = row.mesh.instanceMatrix.version;
       if (!fresh && version === row.version) continue;
       row.version = version;
-      const s = row.mesh.boundingSphere;
-      const near = Math.hypot(s.center.x - from.x, s.center.z - from.z) < radius + s.radius;
-      if (!near) {
-        if (row.leaves) row.leaves.visible = false;
-        continue;
-      }
-      this.fill(row, from, radius);
+      this.fill(row, this.at, radius);
     }
   }
 

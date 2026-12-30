@@ -475,7 +475,7 @@ if (gearHeld > 0.0) {
 }
 
 /** What glows on a weapon: its own light, but round. Deeper toward its edge, hot where it faces the eye, with one glint. */
-function glowMaterial() {
+export function glowMaterial() {
   const m = new THREE.MeshBasicMaterial({ vertexColors: true });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader

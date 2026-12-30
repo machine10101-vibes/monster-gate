@@ -62,6 +62,13 @@ export class CopyCull {
     const reach = Math.max(300, camera.far * 1.8);
     for (const row of this.rows.values()) {
       const src = row.mesh;
+      // Most of the continent is parked. No world bounds, per-instance tests or
+      // shadow calculations are needed until this mesh is attached and visible.
+      if (!src.parent || !src.visible || !src.parent.visible) {
+        if (row.view) row.view.mesh.visible = false;
+        if (row.shade) row.shade.mesh.visible = false;
+        continue;
+      }
       const whole = this.whole(row);
       const away = reach + whole.radius;
       if ((whole.center.x - cx) ** 2 + (whole.center.z - cz) ** 2 > away * away) {

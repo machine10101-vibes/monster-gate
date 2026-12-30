@@ -1386,6 +1386,13 @@ function coatReach(r, side, lo, hi) {
 
 const heldCache = {};
 
+/** Same buildHeld mesh as the local builder, prepared with a tavern hunter in the worker. */
+export function primeTownWeapon(kind, weapon) {
+  if (!kind || !weapon) return;
+  weapon.removeFromParent();
+  heldCache[kind] ||= weapon;
+}
+
 function cloneHeld(src) {
   const g = src.clone(true);
   g.traverse((o) => {

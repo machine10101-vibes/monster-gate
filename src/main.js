@@ -8045,8 +8045,10 @@ class Game {
         const px = this.player.pos.x;
         const pz = this.player.pos.z;
         const moved = (px - (this._streamX ?? px)) ** 2 + (pz - (this._streamZ ?? pz)) ** 2;
+        const streamStart = performance.now();
         if (this._streamX == null || moved > 20 * 20) {
-          this.world.parkBeyond(px, pz, this.viewDistance());
+          if (this._streamX == null || moved > 64 * 64) this.world.parkBeyond(px, pz, this.viewDistance());
+          else this.world.beginCleanup();
           this._streamX = px;
           this._streamZ = pz;
         }
@@ -8054,7 +8056,17 @@ class Game {
           const budget = this.quality?.id === 'low' ? 10 : this.safeBoot ? 20 : 18;
           this.world.revealAround(px, pz, budget);
         }
-        this.world.updateDetail?.(px, pz, DETAIL_RADIUS[this.quality?.id] || DETAIL_RADIUS.high);
+        const revealedAt = performance.now();
+        this.world.updateDetail?.(px, pz, DETAIL_RADIUS[this.quality?.id] || DETAIL_RADIUS.high, false, this.player.vel);
+        const detailAt = performance.now();
+        this.world.cleanAround(px, pz, Math.min(streamStart + 1.6, detailAt + 0.65));
+        if (moved > 0 && moved < 64 * 64 && performance.now() - streamStart > 8) {
+          sendClientNote('scenery-spike', {
+            build: document.querySelector('meta[name=mg-build]')?.content,
+            revealMs: Math.round(revealedAt - streamStart), detailMs: Math.round(detailAt - revealedAt),
+            cleanupMs: Math.round(performance.now() - detailAt), quality: this.quality.id,
+          });
+        }
       } else if (this.world && !this.started && this.flyFocus) {
         // The login flyover streams the world in around wherever the camera is looking.
         const { x, z } = this.flyFocus;
@@ -8183,9 +8195,18 @@ class Game {
     if (!this.campParked) {
       // Village life runs on the world clock, so every hunter sees the same folk and butterflies.
       const wt = worldSeconds();
+      const townStart = performance.now();
       for (const n of this.ambient.npcs) n.update(dt, t, wt);
+      const posedAt = performance.now();
       // Folk near the hunter wear the hunters' hd body; one is rebuilt per frame, far ones go back to the plain body.
       if (this.player?.pos) npcDetail(this.ambient.npcs, this.player.pos.x, this.player.pos.z, this.quality?.id);
+      const townEnd = performance.now();
+      if (this.started && townEnd - townStart > 16 && this.player?.vel?.lengthSq() > 0) {
+        sendClientNote('town-spike', {
+          build: BUILD_ID, quality: this.quality?.id, poseMs: Math.round(posedAt - townStart),
+          detailMs: Math.round(townEnd - posedAt), count: this.ambient.npcs.length,
+        });
+      }
       for (const f of this.ambient.fowl) f.update(dt, t);
       for (const b of this.ambient.butterflies) b.update(dt, wt);
       this.emitVillageSmoke(dt);

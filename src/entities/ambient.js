@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { buildHumanoid, S } from './humanoid.js';
 import { buildButterfly } from './creatures.js';
 import { buildHen, poseHen } from './hen.js';
+import { RigGroup } from '../engine/rigPass.js';
+import { townQueue } from './townQueue.js';
 import { HirelingNPC } from './hireling.js';
 import { liftFeet, settleFeet } from './footfall.js';
 import { clamp, RNG, shade } from '../engine/voxel.js';
@@ -192,7 +194,7 @@ export class NPC {
     // Built plain at load; npcDetail() puts nearby folk on the hunters' hd body (sculpted head, fists, rounded limbs).
     this.model = this.buildBody(false);
     this.hd = false;
-    this.obj = new THREE.Group();
+    this.obj = new RigGroup();
     this.obj.add(this.model.root);
     if (def.scale) this.obj.scale.setScalar(def.scale);
     this.obj.position.set(this.x, this.y, this.z);
@@ -248,6 +250,12 @@ export class NPC {
     if (this.id === 'npc-guild' && nd < 6) m.armR.rotation.z = -0.5 + Math.sin(t * 5) * 0.25;
     else m.armR.rotation.z *= 0.9;
     this.near = d < NPC_TALK_RANGE;
+    if (d >= 16) {
+      if (this.labelShown) this.game.hud.placePlate(this.id, 0, 0, false, { dist: d });
+      this.labelShown = false;
+      return;
+    }
+    this.labelShown = true;
     const [sx, sy, vis] = this.game.screenOf(this.x, this.y + this.height + 0.4, this.z, true);
     const mark = this.game.journal?.markFor?.(this.def.id) || '';
     const bang = mark ? `<i class="q-bang ${mark}" aria-hidden="true">!</i>` : '';
@@ -257,21 +265,25 @@ export class NPC {
     this.game.hud.placePlate(this.id, sx, sy, vis && d < 16, { dist: d });
   }
 
-  buildBody(hd) {
+  bodyOptions(hd) {
     const def = this.def;
-    return buildHumanoid({ ...def.look, hero: false, style: 'real', kit: def.trainerClass || 'folk', hd });
+    return { ...def.look, hero: false, style: 'real', kit: def.trainerClass || 'folk', hd };
+  }
+
+  buildBody(hd) {
+    return buildHumanoid(this.bodyOptions(hd));
   }
 
   /** Swap to the hd body (up close) or back to the plain one (far away), keeping the pose the update loop drives. */
-  setDetail(hd) {
+  setDetail(hd, prepared) {
     if (!!hd === this.hd) return;
     const old = this.model;
-    const next = hd ? this.buildBody(true) : this.plain || this.buildBody(false);
+    const next = hd ? prepared || this.buildBody(true) : this.plain || this.buildBody(false);
     if (hd) this.plain = old;
     else this.plain = null;
     next.head.rotation.copy(old.head.rotation);
     for (const k of ['legL', 'legR', 'armL', 'armR']) next[k].rotation.copy(old[k].rotation);
-    next.hip.position.y = next.hipY;
+    next.hip.position.y = next.hipY + (old.hip.position.y - old.hipY);
     this.obj.remove(old.root);
     this.obj.add(next.root);
     if (!hd) disposeBody(old);
@@ -396,11 +408,22 @@ export function npcDetail(npcs, px, pz, qualityId = 'high') {
   let farD = -1;
   let near = null;
   let nearD = Infinity;
+  let ahead = null, aheadD = cfg.near + 40;
+  let waiting = 0;
+  const queue = townQueue(npcs?.[0]?.game);
   let worn = 0;
   let dropped = 0;
   for (const n of npcs || []) {
     if (!n?.obj || !n.setDetail) continue;
     const d = Math.hypot(n.x - px, n.z - pz);
+    if (queue && !n.hd && n.bodyOptions) {
+      if (d > cfg.near + 40 || !n.obj.visible) queue.forget(n);
+      else if (queue.ready.has(n)) waiting++;
+      else if (d < aheadD && queue.canBuild(n, 'folk')) {
+        ahead = n;
+        aheadD = d;
+      }
+    }
     if (n.hd) {
       if (d > drop) { n.setDetail(false); dropped++; continue; }
       worn++;
@@ -410,13 +433,28 @@ export function npcDetail(npcs, px, pz, qualityId = 'high') {
       nearD = d;
     }
   }
+  // Keep the original detail radius and budget. Prepare at most two spare townspeople.
+  // With a full room, only a nearer replacement is worth preparing.
+  if (queue && !queue.job && ahead && waiting < 2 && (worn < cfg.max || aheadD < farD)) {
+    queue.warm(ahead, 'folk', ahead.bodyOptions(true));
+  }
   if (dropped) return 'down';
+  if (near?.bodyOptions && queue?.canBuild(near, 'folk') && !queue.ready.has(near)) {
+    if (worn >= cfg.max && nearD >= farD) return null;
+    if (waiting >= 2) {
+      for (const n of queue.ready.keys()) {
+        if (n.bodyOptions) { queue.forget(n); break; }
+      }
+    }
+    if (!queue.job) queue.warm(near, 'folk', near.bodyOptions(true));
+    return null;
+  }
   if (far && worn >= cfg.max && near && nearD < farD) {
     far.setDetail(false);
     return 'down';
   }
   if (near && worn < cfg.max) {
-    near.setDetail(true);
+    near.setDetail(true, queue?.take(near, 'folk'));
     return 'up';
   }
   return null;

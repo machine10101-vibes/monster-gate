@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import { hireLevel, hireLooks, hirelingById, newHire } from '../data/hirelings.js';
 import { NPC_TALK_RANGE, nearestHunter } from './ambient.js';
-import { RemoteHunter } from './remote.js';
+import { lookFrom, RemoteHunter } from './remote.js';
+import { buildHumanoid, primeTownWeapon } from './humanoid.js';
+import { townQueue } from './townQueue.js';
 
 /** How near somebody must be for the body to be made, and how far they go before it is let go again. */
 const MADE = 34;
 const GONE = 46;
+const APPROACH = 110;
 const TAU = Math.PI * 2;
 const angDiff = (a, b) => { const d = (((b - a) % TAU) + TAU) % TAU; return d > Math.PI ? d - TAU : d; };
 
@@ -39,9 +42,40 @@ export class HirelingNPC {
     return game.mmo?.hirelings?.of?.(this.spec.id) || newHire(game.progress?.hunterLevel);
   }
 
+  // Pick the same wardrobe as dress(). A pending result can never overwrite a later gear change.
+  prepare(d) {
+    const queue = townQueue(this.game);
+    if (d > APPROACH) {
+      queue?.forget(this);
+      return;
+    }
+    if (d > MADE && (!queue?.create || queue.job || queue.ready.has(this))) return;
+    const { record, spec } = this;
+    const key = this.outfitKey(record);
+    const { held, armor } = hireLooks(spec, record);
+    const look = lookFrom(this.id, { ...spec.look, cls: spec.cls });
+    const options = { ...look, armor, hd: true, style: 'real', kit: spec.cls };
+    if (d > 9 && queue?.canBuild(this, key)) queue.warm(this, key, { ...options, townWeapon: held });
+    if (d > MADE) return;
+    const prepared = queue?.take(this, key);
+    if (!prepared && queue?.canBuild(this, key) && d > 9) return;
+    // An arrival beside the bar or a blocked worker must never leave an invisible talk target.
+    queue?.forget(this);
+    if (prepared) primeTownWeapon(held, prepared.heldSlot.children[0]);
+    const model = prepared || buildHumanoid(options);
+    this.hunter = new RemoteHunter(this.game, this.id, this.name, { model, held, armor, look });
+    this.hunter.driven = true;
+    this.obj = this.hunter.obj;
+    this.dressed = key;
+  }
+
+  outfitKey(record) {
+    return `${hireLevel(record)}:${Object.entries(record.gear).map(([slot, g]) => slot + g.id).join()}`;
+  }
+
   dress() {
     const { record, spec } = this;
-    const key = `${hireLevel(record)}:${Object.entries(record.gear).map(([slot, g]) => slot + g.id).join()}`;
+    const key = this.outfitKey(record);
     if (key === this.dressed) return;
     this.dressed = key;
     const { held, armor } = hireLooks(spec, record);
@@ -52,16 +86,11 @@ export class HirelingNPC {
     const P = this.game.player.pos;
     const d = Math.hypot(P.x - this.x, P.z - this.z);
     this.near = d < NPC_TALK_RANGE;
-    if (d > (this.hunter ? GONE : MADE)) {
-      if (this.hunter) this.drop();
+    if (this.hunter && d > GONE) this.drop();
+    if (!this.hunter) this.prepare(d);
+    if (!this.hunter) {
       this.game.hud.placePlate(this.id, 0, 0, false, { dist: d });
       return;
-    }
-    if (!this.hunter) {
-      this.hunter = new RemoteHunter(this.game, this.id, this.name);
-      // Placed by this, and with a plate of its own.
-      this.hunter.driven = true;
-      this.obj = this.hunter.obj;
     }
     this.dress();
     // They turn to whoever is nearest, on every screen alike, as the rest of the town does.

@@ -4,6 +4,8 @@ import { TILE, injectCloudShadows, toonMaterial } from '../engine/materials.js';
 import { LAYER, SHEET_MEAN, topLayer } from '../engine/groundSheet.js';
 import { W, WATER_Y, ZONE } from './terrain.js';
 import { drawnData } from './landBlend.js';
+import { CoverSlots } from './coverSlots.js';
+import { CoverQueue } from './coverQueue.js';
 import { shiftAt } from './relax.js';
 
 /**
@@ -90,7 +92,7 @@ function cornerOf(d, x, z, vx, vz, smooth) {
 }
 
 /** The pieces of one chunk of ground, as flat arrays per kind. Exported for tests. */
-export function coverChunk(land, cx, cz, { blocked = null, density = 1 } = {}) {
+export function coverChunk(land, cx, cz, { blocked = null, density = 1, precision = Float32Array } = {}) {
   const out = { blade: [], leaf: [], stone: [] };
   const d = drawnData(land);
   const { H, zone, top, tint, forest, dry } = d;
@@ -168,7 +170,7 @@ export function coverChunk(land, cx, cz, { blocked = null, density = 1 } = {}) {
       }
     }
   }
-  for (const kind of KINDS) out[kind] = Float32Array.from(out[kind]);
+  for (const kind of KINDS) out[kind] = precision.from(out[kind]);
   return out;
 }
 
@@ -324,11 +326,15 @@ export function meadowField(tufts, name) {
 }
 
 export class GroundCover {
-  constructor(world) {
+  constructor(world, createWorker = null) {
+    this.ahead = new CoverQueue(createWorker);
     this.world = world;
     this.group = new THREE.Group();
     this.group.name = 'ground-cover';
     this.chunks = new Map();
+    // Keep speculative work separate. Only the normal near-first pass may promote pieces
+    // into the visible ring or refresh the 260-chunk backtracking cache.
+    this.prepared = new Map();
     this.key = '';
     this.meshes = {};
     const make = { blade: bladeGeometry, leaf: leafGeometry, stone: stoneGeometry };
@@ -350,7 +356,7 @@ export class GroundCover {
       mesh.matrixAutoUpdate = false;
       mesh.visible = false;
       this.group.add(mesh);
-      this.meshes[kind] = { mesh, buffer: at };
+      this.meshes[kind] = { mesh, slots: new CoverSlots(at) };
     }
   }
 
@@ -365,8 +371,28 @@ export class GroundCover {
     return this.world.casindora?.floorAt(x, z) != null || !this.world.free(x, z, 0.05);
   }
 
+  cachePieces(key, pieces, land, density) {
+    const chunk = {};
+    for (const kind of KINDS) {
+      const a = pieces[kind];
+      let n = 0;
+      for (let i = 0; i < a.length; i += STRIDE) {
+        if (this.blocked(a[i], a[i + 2])) continue;
+        if (i !== n) a.copyWithin(n, i, i + STRIDE);
+        n += STRIDE;
+      }
+      chunk[kind] = Float32Array.from(a.subarray(0, n));
+    }
+    this.prepared.set(key, { land, density, chunk });
+    if (this.prepared.size > 128) this.prepared.delete(this.prepared.keys().next().value);
+  }
+
+  trim() {
+    while (this.chunks.size > KEEP) this.chunks.delete(this.chunks.keys().next().value);
+  }
+
   /** Draw the cover round (x, z). Called every frame; it does work only when a new chunk comes into reach. */
-  follow(x, z) {
+  follow(x, z, motion) {
     const q = this.world.quality || {};
     const reach = COVER_REACH[q.id] ?? COVER_REACH.high;
     uniforms.uCoverAt.value.set(x, z, Math.max(1, reach), 0);
@@ -379,7 +405,10 @@ export class GroundCover {
     const cx = Math.floor(x / CHUNK);
     const cz = Math.floor(z / CHUNK);
     const near = `${cx},${cz},${reach}`;
-    if (this.key === near && this.whole) return;
+    if (this.key === near) {
+      this.ahead.advance(this, x, z, reach, motion, CHUNK, q.scatter ?? 1);
+      if (this.whole) return;
+    }
     const want = [];
     for (let dz = -r; dz <= r; dz++) {
       for (let dx = -r; dx <= r; dx++) {
@@ -408,7 +437,12 @@ export class GroundCover {
           whole = false;
           continue;
         }
-        c = coverChunk(land, ax, az, { blocked: (px, pz) => this.blocked(px, pz), density: q.scatter ?? 1 });
+        const waiting = this.prepared.get(k);
+        this.prepared.delete(k);
+        const density = q.scatter ?? 1;
+        c = waiting?.land === land && waiting.density === density
+          ? waiting.chunk
+          : coverChunk(land, ax, az, { blocked: (px, pz) => this.blocked(px, pz), density });
         built++;
       } else this.chunks.delete(k);
       this.chunks.set(k, c);
@@ -417,24 +451,11 @@ export class GroundCover {
     if (this.key === near && !built) return;
     this.key = near;
     this.whole = whole;
-    for (const k of this.chunks.keys()) {
-      if (this.chunks.size <= KEEP) break;
-      this.chunks.delete(k);
-    }
+    this.trim();
     for (const kind of KINDS) {
-      const { mesh, buffer } = this.meshes[kind];
-      let n = 0;
-      for (const c of show) {
-        const a = c[kind];
-        if (n + a.length > buffer.array.length) break;
-        buffer.array.set(a, n);
-        n += a.length;
-      }
-      buffer.clearUpdateRanges();
-      buffer.addUpdateRange(0, n);
-      buffer.needsUpdate = true;
-      mesh.geometry.instanceCount = n / STRIDE;
-      mesh.visible = n > 0;
+      const { mesh, slots } = this.meshes[kind];
+      mesh.geometry.instanceCount = slots.update(show, kind);
+      mesh.visible = mesh.geometry.instanceCount > 0;
     }
   }
 
@@ -443,6 +464,9 @@ export class GroundCover {
   }
 
   dispose() {
+    this.ahead.stop();
+    this.prepared.clear();
+    this.chunks.clear();
     for (const kind of KINDS) {
       this.meshes[kind].mesh.geometry.dispose();
       this.meshes[kind].mesh.material.dispose();

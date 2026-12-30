@@ -106,8 +106,15 @@ function figureGame(game, remote) {
   return g;
 }
 
+function appearanceKey(look) {
+  return JSON.stringify({
+    skin: look.skin, hair: look.hair, hairStyle: look.hairStyle, hairLen: look.hairLen ?? null,
+    tunic: look.tunic, beard: !!look.beard, cls: look.cls,
+  });
+}
+
 export class RemoteHunter {
-  constructor(game, id, name) {
+  constructor(game, id, name, initial = null) {
     this.game = game;
     this.id = id;
     this.name = name;
@@ -133,13 +140,21 @@ export class RemoteHunter {
     this.swing = null;
     this.swingsTold = false;
     this.swingDone = false;
-    this.look = lookFrom(id, null);
-    this.body = new Player(figureGame(game, this));
+    this.look = initial?.look || lookFrom(id, null);
+    this.body = new Player(figureGame(game, this), initial);
     // Its World 1 id, for the shared dice of its effects (src/engine/sparkDice.js actorId).
     this.body.netId = id;
     this.body.lookOpts = this.look;
-    this.body.armorKey = null;
-    this.body.setArmor({});
+    if (initial) {
+      // Town hunters arrive with their actual class and gear. Skip both default outfits.
+      this.appearKey = appearanceKey(this.look);
+      this.portraitArmor = this.body.armorWorn = initial.armor;
+      this.body.armorKey = JSON.stringify(initial.armor) + this.look.cls;
+      this.setSheath(initial.held);
+    } else {
+      this.body.armorKey = null;
+      this.body.setArmor({});
+    }
     this.obj = this.body.obj;
     this.obj.visible = false;
     this.last = null;
@@ -164,10 +179,7 @@ export class RemoteHunter {
     if (name) this.name = name;
     const b = this.body;
     const nextLook = lookFrom(this.id, look);
-    const lookKey = JSON.stringify({
-      skin: nextLook.skin, hair: nextLook.hair, hairStyle: nextLook.hairStyle, hairLen: nextLook.hairLen ?? null,
-      tunic: nextLook.tunic, beard: !!nextLook.beard, cls: nextLook.cls,
-    });
+    const lookKey = appearanceKey(nextLook);
     if (lookKey !== this.appearKey) {
       this.appearKey = lookKey;
       this.look = nextLook;
