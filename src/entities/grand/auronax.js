@@ -339,8 +339,9 @@ const SAT = { cx: 0, cy: -16, cz: -8, cp: 0.05, hy: -13, hz: 8, hp: -0.03, n0: 0
   lfy: 13, rfy: 13, lhy: 11, rhy: 11, lfz: -7, rfz: -7, lhz: 6, rhz: 6, lft: 0.5, rft: 0.5, t0: -0.3, t1: 0, t2: 0.04 };
 const TAILWHEEL = [
   [-1.2, null], [-0.78, { ...SAT, held: 0, lfy: 0, rfy: 0, lhy: 0, rhy: 0, lft: 0, rft: 0, cy: -13, hy: -10, w0: 0.4, w1: 1, w2: 1.5, spin: -0.3 }], [-0.5, { ...SAT, w0: 0.6, w1: 1.4, w2: 2.1, spin: -0.8 }], [-0.2, { ...SAT, w0: 0.65, w1: 1.5, w2: 2.3, spin: -1.15 }],
-  [0, { ...SAT, w0: 0.25, w1: -0.5, w2: -1.2, spin: 0.9 }, 'in'], [0.3, { ...SAT, w0: 0.1, w1: -0.7, w2: -1.6, spin: TAU - 0.8 }, 'lin'], [0.55, { ...SAT, w0: 0, w1: 0.2, w2: 0.5, spin: TAU }, 'out'],
-  [0.72, { ...SAT, held: 0, cy: -11, hy: -9, lfy: 0, rfy: 0, lhy: 0, rhy: 0, lft: 0, rft: 0, spin: TAU, li: 0.3 }], [1.25, { spin: TAU }],
+  // His tail goes over behind him on its way to the other side, and is never let out straight: the wheel is no wider than what it strikes.
+  [-0.07, { ...SAT, w0: 0.45, w1: 0.5, w2: 0.2, t0: 0.3, t1: 0.5, t2: 0.4, spin: 0 }, 'in'], [0, { ...SAT, w0: 0.25, w1: -0.8, w2: -1.7, spin: 0.9 }, 'lin'], [0.3, { ...SAT, w0: 0.2, w1: -0.9, w2: -1.9, spin: TAU - 0.8 }, 'lin'], [0.55, { ...SAT, w0: 0.2, w1: -0.9, w2: -1.9, spin: TAU }, 'out'],
+  [0.72, { ...SAT, held: 0, cy: -11, hy: -9, lfy: 0, rfy: 0, lhy: 0, rhy: 0, lft: 0, rft: 0, w0: 0.2, w1: -0.9, w2: -1.8, spin: TAU, li: 0.3 }], [1.25, { spin: TAU }],
 ];
 const REARED = { cy: 30, cz: -19, cp: 0.86, hy: -9, hz: 3, hp: 0.4, n0: 1.75, n1: 1.35, n2: 0.35, kp: -0.12, jw: 0.45, ray: 1, op: 1, up: 0.55, sw: 0.35, al: 0.1, glow: 0.3, lfy: 33, rfy: 28, lfz: -9, rfz: -5, lft: 0.9, rft: 0.9, t0: -0.4, t1: 0, t2: 0.1 };
 const CLAPPED = { cy: -9, cz: 7, cp: -0.12, hy: 1, hz: 2, n0: 0.35, n1: 0.7, n2: 0.1, kp: -0.12, jw: 0.8, ray: 0.8, op: 1, up: 0.28, sw: 2.3, al: -1.25, glow: 0.2, lfz: 5, rfz: 4, t0: -0.7, t1: -0.05 };

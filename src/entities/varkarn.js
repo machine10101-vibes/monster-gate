@@ -136,10 +136,10 @@ const GORE = [
 const TRUNK = [
   [-0.55, {}],
   [-0.26, { low: 0.14, fwd: -0.1, yaw: -0.16, turn: -0.42, lift: 1, curl: -0.2, swing: -1.2, ears: 0.5, up: 0.4 }, 'out'],
-  [-0.08, { low: 0.2, fwd: -0.1, yaw: -0.22, turn: -0.56, lift: 1.1, curl: -0.4, swing: -1.7, ears: 0.6, up: 0.7 }],
-  [0.02, { low: 0.16, turn: 0.1, lift: 1.2, curl: -1, swing: -0.9, ears: 0.8, up: 0.4 }, 'in'],
-  [0.3, { low: 0.14, turn: 0.4, lift: 1.1, curl: -1.15, swing: 0.5, ears: 0.8, up: 0.5, roll: 0.05 }],
-  [0.62, { low: 0.16, turn: 0.42, lift: 1.05, curl: -0.9, swing: 1.6, ears: 0.6, up: 0.3 }, 'out'],
+  [-0.08, { low: 0.2, fwd: -0.33, yaw: -0.22, neck: 0.07, nod: 0.13, turn: -0.56, lift: 1.1, curl: -0.4, swing: -1.7, ears: 0.6, up: 0.7 }],
+  [0.02, { low: 0.16, fwd: -0.33, neck: 0.08, nod: 0.12, turn: 0.1, lift: 1.14, curl: -1.1, swing: -0.9, ears: 0.8, up: 0.4 }, 'in'],
+  [0.3, { low: 0.14, fwd: -0.35, neck: 0.12, nod: 0.08, turn: 0.4, lift: 1.04, curl: -1.34, swing: 0.5, ears: 0.8, up: 0.5, roll: 0.05 }],
+  [0.62, { low: 0.16, fwd: -0.33, neck: 0.04, nod: 0.12, turn: 0.42, lift: 1.02, curl: -0.76, swing: 1.6, ears: 0.6, up: 0.3 }, 'out'],
   [0.86, { low: 0.08, turn: 0.1, lift: 0.4, swing: 0.6 }],
   [1.2, {}],
 ];

@@ -11,29 +11,20 @@ import { areaBlows, areaKits, reachOf, signature } from './support/blowReach.js'
 
 /** How many metres past the edge of an attack a blow may be seen to go. */
 const LIMIT = 1.25;
-/**
- * Those that went further when this was written, and how far (2026-12-30). None may go further than it did. Draw one in,
- * or have World 1 strike as far as it is seen to, and take it off the list; add none.
- */
-const TOO_FAR = {
-  ysmera: { skitter: 4.8 },
-  sunwyrm: { tailwheel: 3.9 },
-  pittyrant: { reaping: 3.7 },
-  morrowgaunt: { sweep: 3.1 },
-  varkarn: { trunk: 1.8 },
-  midnightsting: { pincers: 1.7 },
-  tidecrab: { clamp: 1.6 },
-  magmalord: { lavasweep: 1.4 },
-};
+/** Once 1.4 to 4.8 m past what they strike, and drawn in (2026-12-30): these are held to it all through the swing, from the wind-up's end to the strike's. */
+const DRAWN_IN = [
+  ['ysmera', 'skitter'], ['sunwyrm', 'tailwheel'], ['pittyrant', 'reaping'], ['morrowgaunt', 'sweep'],
+  ['varkarn', 'trunk'], ['midnightsting', 'pincers'], ['tidecrab', 'clamp'], ['magmalord', 'lavasweep'],
+];
 
 const kits = areaKits();
 const types = [...new Set([...Object.keys(kits), ...Object.keys(BOSS_SPECIALS)])];
 const m = (v) => `${v.toFixed(1)} m`;
+const where = (part, at) => `its ${part} at ${at.map((v) => v.toFixed(1))} from where it stands`;
 
 test('every boss of an instance is measured', () => {
   assert.ok(Object.keys(kits).length >= 58, `${Object.keys(kits).length} with attacks that strike an area`);
   for (const type of ['giantbudgedragon', 'varkarn', 'undyinglord', 'ysmera', 'volcanum', 'yetiking']) assert.ok(types.includes(type), type);
-  for (const [type, list] of Object.entries(TOO_FAR)) for (const name of Object.keys(list)) assert.ok(kits[type]?.skills[name], `${type}'s ${name} is no attack of its own any more: take it off the list`);
 });
 
 for (const type of types) {
@@ -43,14 +34,25 @@ for (const type of types) {
     const wrong = [];
     for (const [name, how] of blows) {
       const { over, part, at } = body.blow(name, how);
-      const known = TOO_FAR[type]?.[name];
-      const where = at && `its ${part} at ${at.map((v) => v.toFixed(1))} from where it stands`;
-      if (known && over < LIMIT - 0.3) wrong.push(`${name} goes ${m(over)} past what it strikes, where it was ${m(known)}: take it off the list`);
-      else if (over > (known ? known + 0.2 : LIMIT)) wrong.push(`${name} goes ${m(over)} past what it strikes: ${where}`);
+      if (over > LIMIT) wrong.push(`${name} goes ${m(over)} past what it strikes: ${where(part, at)}`);
     }
     assert.deepEqual(wrong, []);
   });
 }
+
+test('those that were drawn in stay in from the start of the swing to the end of it', () => {
+  const wrong = [];
+  for (const [type, name] of DRAWN_IN) {
+    const how = kits[type]?.skills[name] && Object.fromEntries(areaBlows(kits[type]))[name];
+    assert.ok(how, `${type}'s ${name} is no attack of its own any more: take it off the list`);
+    // Each moment looked at takes in what is a little before and after it, so that these leave nothing out.
+    const lands = [];
+    for (let t = -0.12; t <= how.strike; t += 0.12) lands.push(t);
+    const { over, part, at } = reachOf(type).blow(name, { ...how, lands });
+    if (over > LIMIT) wrong.push(`${type}'s ${name} goes ${m(over)} past what it strikes: ${where(part, at)}`);
+  }
+  assert.deepEqual(wrong, []);
+});
 
 test('a blow that goes further than it strikes is found, and one that does not is let be', () => {
   // Her tail sweeps 5.5 m. Had World 1 struck only half as far, it would go well past.

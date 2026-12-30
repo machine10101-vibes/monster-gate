@@ -63,8 +63,8 @@ export const LORD_KIND = {
       stance({ lean: 0.72, tip: -0.12, twist: 0.12, turn: -0.06, crouch: 0.20, fwd: 0.06, two: 1, z0: 0.44, z1: -0.3, hx: -0.2, jaw: 0.7, rx: -1.77, ry: -0.66, rz: -0.07, re: -1.38, rb: 1.15, ra: -0.97, rr: 2.86, ly: 1.16, lx: 0.38, lz: 1.42, le: -1.37 }, UP), { swing: 0.2, late: 0.02, past: 0.03, hold: 0.4, back: 0.7 },
     ],
     lavasweep: [
-      stance({ lean: -0.08, twist: 0.66, turn: 0.5, crouch: 0.06, fwd: -0.04, z0: 0.36, z1: -0.28, hy: -0.85, hx: 0.04, jaw: 0.2, rx: 0.90, ry: -0.36, rz: 1.08, re: -0.08, rb: -1.96, ra: 1.50, rr: 3.05, lx: -1.25, ly: 0.07, lz: 0.28, le: -0.34 }, UP),
-      stance({ lean: 0.67, twist: -0.27, turn: -0.4, crouch: 0.20, fwd: 0.08, z0: 0.12, z1: 0.3, hy: 0.4, hx: -0.1, jaw: 0.6, rx: -1.09, ry: -0.86, rz: -0.12, re: -0.41, rb: -0.38, ra: 0.19, rr: 2.32, lx: 0.45, ly: -0.27, lz: 1.42, le: -0.53 }, UP), { swing: 0.24, late: 0.04, past: 0.18, hold: 0.32, back: 0.7 },
+      stance({ lean: -0.06, twist: 0.70, turn: 0.5, crouch: 0.06, fwd: -0.04, z0: 0.36, z1: -0.28, hy: -0.85, hx: 0.04, jaw: 0.2, rx: 0.86, ry: -0.50, rz: 1.30, re: -0.08, rb: -2.09, ra: 1.47, rr: 3.05, lx: -1.25, ly: 0.07, lz: 0.28, le: -0.34 }, UP),
+      stance({ lean: 0.67, twist: -0.30, turn: -0.45, crouch: 0.20, fwd: 0.09, z0: 0.12, z1: 0.3, hy: 0.4, hx: -0.1, jaw: 0.6, rx: -0.96, ry: -0.95, rz: 0.03, re: -0.35, rb: -0.40, ra: 0.23, rr: 2.32, lx: 0.45, ly: -0.27, lz: 1.42, le: -0.53 }, UP), { swing: 0.24, late: 0.04, past: 0.18, hold: 0.32, back: 0.7 },
     ],
     // Down behind the cliff of his left arm, the maul dragging after him over the floor.
     surge: [

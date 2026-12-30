@@ -61,8 +61,8 @@ export const TYRANT_KIND = {
       stance({ lean: 0.66, tip: 0.16, twist: -0.16, turn: -0.06, crouch: 0.22, fwd: 0.08, z0: 0.46, z1: -0.34, hx: -0.3, jaw: 0.8, rx: -0.76, ry: -0.40, rz: -0.41, re: -0.83, rb: 0.56, lx: 0.48, ly: -0.53, lz: 0.76, le: -1.21, ra: 0.35, rr: -0.07 }, UP), { swing: 0.18, late: 0.02, past: 0.03, hold: 0.36, back: 0.7 },
     ],
     reaping: [
-      stance({ lean: 0.1, twist: 0.7, turn: 0.44, crouch: 0.1, fwd: -0.04, z0: 0.34, z1: -0.28, hy: -0.7, hx: -0.04, jaw: 0.3, rx: -0.24, ry: 0.70, rz: 0.26, re: -0.99, rb: 0.23, lx: -0.74, ly: -0.22, lz: 0.02, le: -1.19, ra: 0.60, rr: -0.84 }, UP),
-      stance({ lean: 0.4, twist: -0.5, turn: -0.44, crouch: 0.18, fwd: 0.08, z0: 0.1, z1: 0.3, hy: 0.3, hx: -0.1, jaw: 0.7, rx: -0.86, ry: -0.62, rz: -0.12, re: -0.63, rb: 0.06, lx: 0.81, ly: -0.33, lz: 1.02, le: -1.09, ra: -0.47, rr: -1.55 }, UP), { swing: 0.24, late: 0.04, past: 0.16, hold: 0.32, back: 0.7 },
+      stance({ lean: 0.25, tip: -0.03, twist: 0.75, turn: 0.45, crouch: 0.14, fwd: -0.11, z0: 0.34, z1: -0.28, hy: -0.7, hx: -0.04, jaw: 0.3, rx: 0.52, ry: 0.52, rz: 0.09, re: -0.70, rb: 0.17, lx: -0.74, ly: -0.22, lz: 0.02, le: -1.19, ra: 0.30, rr: -0.84 }, UP),
+      stance({ lean: 0.59, tip: 0.02, twist: -0.38, turn: -0.45, crouch: 0.18, fwd: -0.09, z0: 0.1, z1: 0.3, hy: 0.3, hx: -0.1, jaw: 0.7, rx: -0.86, ry: -0.56, rz: 0.14, re: -0.66, rb: 0.17, lx: 0.81, ly: -0.33, lz: 1.02, le: -1.09, ra: -0.61, rr: -1.55 }, UP), { swing: 0.24, late: 0.04, past: 0.16, hold: 0.32, back: 0.7 },
     ],
     // Down behind his horns, and the sword out behind him.
     wingrush: [
