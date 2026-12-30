@@ -45,7 +45,7 @@ test('every instance is listed once, with its strongest monster as the boss and 
 });
 
 test('an instance at a new level moves every monster inside, and nothing outside', () => {
-  apply({});
+  apply(doc({ volcano: 300 }));
   const before = createMonsters();
   apply(doc({ volcano: 150 }));
   const after = createMonsters();
@@ -62,7 +62,7 @@ test('an instance at a new level moves every monster inside, and nothing outside
   assert.equal(moved, 16);
   assert.ok(before.some((m) => m.type === 'lavabudgedragon' && instanceAt(m.x, m.z)?.id === 'deeps'), 'the Durnhal Deeps have the same dragons, and kept them');
   assert.equal(instanceLevel(instanceById('volcano')), 150);
-  apply({});
+  apply(doc({ volcano: 300 }));
   assert.deepEqual(createMonsters().map(numbers), before.map(numbers), 'and back to the default levels');
 });
 
@@ -93,7 +93,7 @@ test('a monster already standing there changes in place: same share of its healt
 });
 
 test('World 1 takes a saved level, shows it to hunters standing there, and its blows follow', async () => {
-  let row = { version: 1, data: {} };
+  let row = { version: 1, data: doc({ sunlesscourt: 160 }) };
   const persist = createMemoryPersistence();
   persist.loadStatOverrides = async () => row;
   const world = new World({ persist });
@@ -130,7 +130,7 @@ test('the document keeps whole levels from 1 to 999, counts them and says what c
   assert.deepEqual(describeStatChanges(b, a), ['instances.volcano.level: 200 -> default']);
   // An instance this build does not know is left alone.
   apply(doc({ atlantis: 50 }));
-  assert.equal(bestiaryTuning('volcanum').level, STATS.volcanum.level);
+  assert.equal(bestiaryTuning('volcanum'), null);
 });
 
 test('the bestiary and the sign at the gate follow the instance', () => {
@@ -168,7 +168,7 @@ const everyPiece = () => structuredClone(Object.fromEntries(GEAR.map((g) => [g.i
 test('the weapons, armor and trinkets of an instance follow its level, everything else stays, and all of it comes back', () => {
   const original = everyPiece();
   const originalSets = structuredClone(SETS);
-  apply({});
+  apply(doc({ volcano: 300 }));
   const before = everyPiece();
   const sets = structuredClone(SETS);
   apply(doc({ volcano: 150 }));
@@ -190,10 +190,10 @@ test('the weapons, armor and trinkets of an instance follow its level, everythin
   const plate = setById('volcanumset');
   assert.ok(plate.hp < sets.find((s) => s.id === 'volcanumset').hp);
   assert.match(plate.bonus, new RegExp(`\\+${plate.hp} max health`), 'the line under the set tells the new number');
-  apply({});
+  apply(doc({ volcano: 300 }));
   assert.deepEqual(everyPiece(), before);
   assert.deepEqual(SETS, sets);
-  clearStatOverrides();
+  apply({});
   assert.deepEqual(everyPiece(), original);
   assert.deepEqual(SETS, originalSets);
 });

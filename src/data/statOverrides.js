@@ -10,7 +10,7 @@ import { craftSkillLabel } from './bowyer.js';
 import { reqText } from './gearReq.js';
 import { ITEMS } from './items.js';
 import { STOCK_IDS } from './market.js';
-import { instanceOfMonster, instanceLevel, setInstanceLevels } from './instances.js';
+import { hasInstanceLevels, instanceOfMonster, instanceLevel, setInstanceLevels } from './instances.js';
 import { gearInstance, scaleGear, scaleSet } from './instanceGear.js';
 
 /**
@@ -234,7 +234,7 @@ export function applyStatOverrides(raw, { defs = null, stats = null, version: v 
   refreshMonsterLevels();
   const { instances, monsters } = sanitizeStatOverrides(raw);
   setInstanceLevels(instances, monsters);
-  moveInstanceGear();
+  if (hasInstanceLevels(instances)) moveInstanceGear();
   for (const [id, row] of Object.entries(doc.gear)) {
     const g = GEAR.find((entry) => entry.id === id);
     if (!g) continue;

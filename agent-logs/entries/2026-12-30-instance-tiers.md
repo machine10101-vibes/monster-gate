@@ -28,3 +28,7 @@ Branch fix/instance-tier-progression. Implementation 1d431bbb4fc0678fa98b853468d
 | 23:30 | PR check 2 | admin-current-content.test.js, Cannot read properties of undefined (reading 'level') | An older XP test passed the old type and numeric boss-level arguments to previewRow. Switched it to Blacktide Cove and its actual boss, adding a direct check of drafted level. | Isolated XP/gold test passed for both drafts and four rates. Rerun full CI for the updated test. |
 
 Additional local sweep with v157 settings checked 2,375,622 numeric values from 1 through 999 across encounter, gear and set stats. No decreases or nonfinite values. This checks progression, not encounter play difficulty.
+
+## Iteration 3
+
+2026-12-30 23:42 UTC, World 1 integration. Loading a Balance-only document tiered every instance, producing `7 !== 20` on the manual damage field in server/tests/stat-overrides.test.js. Reproduced locally. Activate the shared ladder only with a recognized instance level and restore Balance-only mode on a complete reset. The first edit now previews that transition and explains its scope. Version 157 already has 21 instance levels and uses the shared ladder. Rechecked the previously failing integration test, existing and first-save browser flows with mock responses, and two-client smoke. Added a regression covering activation, preview and full removal. Full verification reruns on the PR.

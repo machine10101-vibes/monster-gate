@@ -3,7 +3,7 @@
  * has the level that instance gives it, and gear from an instance starts from the stats it has at that level.
  */
 import { GEAR, MONSTERS } from '../data/catalog.js';
-import { INSTANCES, bestiaryTuning, instanceOfMonster, instanceLevel } from '../data/instances.js';
+import { INSTANCES, bestiaryTuning, hasInstanceLevels, instanceOfMonster, instanceLevel } from '../data/instances.js';
 import { gearInstance, scaleGear } from '../data/instanceGear.js';
 import { monsterHitDamage, monsterHp, monsterLevel } from '../data/combatStats.js';
 import { applyStatOverrides, clearStatOverrides } from '../data/statOverrides.js';
@@ -23,7 +23,7 @@ export function instanceView(doc) {
   let sheet;
   try {
     applyStatOverrides(doc);
-    for (const inst of INSTANCES) {
+    for (const inst of hasInstanceLevels(doc?.instances) ? INSTANCES : []) {
       moved.set(inst.id, { name: inst.name, level: instanceLevel(inst) });
     }
     const at = (type) => {
@@ -32,7 +32,7 @@ export function instanceView(doc) {
     };
     for (const m of MONSTERS) {
       const inst = instanceOfMonster(m.id);
-      if (!inst) continue;
+      if (!inst || !moved.has(inst.id)) continue;
       const { level, hp, dmg } = at(m.id);
       encounters.set(m.id, { name: inst.name, hp: monsterHp(hp), blow: monsterHitDamage(dmg, level) });
       if (doc?.instances?.[inst.id]) monsters.set(m.id, { name: inst.name, level });

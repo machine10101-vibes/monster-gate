@@ -99,10 +99,13 @@ export function scaleToInstance(inst, type, level, top, to, edit = {}) {
 let set = {};
 let edits = null;
 
-/** A loaded balance tiers every instance, including ones still using the boss's level. */
+// With no instance settings, preserve the original Balance-only world (including a
+// complete reset). Once configured, the whole ladder uses the same reference.
+export const hasInstanceLevels = (levels) => INSTANCES.some((i) => levels?.[i.id]?.level);
+
 export function setInstanceLevels(levels, monsters = null) {
   set = {};
-  edits = monsters;
+  edits = hasInstanceLevels(levels) ? monsters : null;
   for (const [id, row] of Object.entries(levels || {})) if (BY_ID.has(id) && row?.level) set[id] = row.level;
 }
 

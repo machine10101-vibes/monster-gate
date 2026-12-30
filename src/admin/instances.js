@@ -12,7 +12,7 @@ import { watchPreviews } from './previews.js';
 import { loadStats, reportEditorVersion, saveStats } from './api.js';
 import { esc } from './view.js';
 import { GEAR, MONSTERS, SETS, SLOT_LABEL, WEAPON_LABEL } from '../data/catalog.js';
-import { INSTANCES, instanceAt, scaleToInstance } from '../data/instances.js';
+import { INSTANCES, hasInstanceLevels, instanceAt, scaleToInstance } from '../data/instances.js';
 import { gearInstance, scaleGear, scaleSet } from '../data/instanceGear.js';
 import { monsterHitDamage, monsterHp } from '../data/combatStats.js';
 import { harmlessPay, killXp } from '../data/skillXp.js';
@@ -47,7 +47,8 @@ export function typeNumbers(type, layer) {
 
 /** The same role and level calculation used for World 1 spawns and live retunes. */
 export function previewRow(inst, type, to, layer, rate = 1, edits = {}) {
-  const t = scaleToInstance(inst, type, typeNumbers(type, layer).level, typeNumbers(inst.boss, layer).level, to, edits[type]);
+  const base = typeNumbers(type, layer);
+  const t = edits === null ? base : scaleToInstance(inst, type, base.level, typeNumbers(inst.boss, layer).level, to, edits[type]);
   return {
     level: t.level,
     hp: monsterHp(t.hp),
@@ -63,7 +64,7 @@ const bonusText = (b) => Object.entries(BONUS).filter(([k]) => b?.[k]).map(([k, 
 /** The weapons, armor and trinkets of an instance, and the bonus of its full sets, at the selected level. */
 export function instanceGearRows(inst, level, layer) {
   const pieces = GEAR.filter((g) => gearInstance(g) === inst).map((g) => {
-    const { dmg, def, bonus = {} } = scaleGear(g, level);
+    const { dmg, def, bonus = {} } = level == null ? { dmg: g.item?.dmg, def: g.def, bonus: g.bonus } : scaleGear(g, level);
     // A number the Balance tab has for the piece is the one hunters get.
     const row = layer?.gear?.[g.id] || {};
     const all = { ...bonus };
@@ -72,7 +73,7 @@ export function instanceGearRows(inst, level, layer) {
     const manual = row.dmg != null || row.def != null || GEAR_BONUS_FIELDS.some(({ field }) => row[field] != null);
     return { id: g.id, name: g.name, manual, kind: g.type === 'weapon' ? WEAPON_LABEL[g.wtype] || g.wtype : SLOT_LABEL[g.slot] || g.slot, power: power == null ? '' : `${power} ${g.type === 'weapon' ? 'damage' : 'defense'}`, bonus: bonusText(all) };
   });
-  const sets = SETS.filter((s) => inst.own.includes(s.monster)).map((s) => ({ id: `set:${s.id}`, name: s.name, kind: 'Full set', power: '', bonus: bonusText(scaleSet(s, level)) }));
+  const sets = SETS.filter((s) => inst.own.includes(s.monster)).map((s) => ({ id: `set:${s.id}`, name: s.name, kind: 'Full set', power: '', bonus: bonusText(level == null ? s : scaleSet(s, level)) }));
   return [...pieces, ...sets];
 }
 
@@ -120,10 +121,14 @@ export async function mountInstances(stage, session, stamp) {
     return `<b>${esc(inst.name)}</b><small>${esc(inst.land)} · Level ${savedLevel(inst)}</small>${changed().includes(inst.id) ? `<small class="sk-pending">Unsaved${bad(inst.id) ? '' : `: level ${levelOf(inst)}`}</small>` : ''}`;
   }
 
+  const configured = () => hasInstanceLevels(savedDoc.instances);
+  const previewTiers = () => configured() || hasInstanceLevels(section());
+
   function previewHtml(inst) {
     const [from, to] = [savedLevel(inst), levelOf(inst)];
-    const at = (type, level) => previewRow(inst, type, level, layer, savedDoc.xpRate, savedDoc.monsters);
-    const rows = [...rosters.get(inst.id)].map(([type, n]) => ({ type, n, was: at(type, from), now: at(type, to) })).sort((a, b) => b.was.level - a.was.level || a.n - b.n);
+    const at = (type, level, tiered) => previewRow(inst, type, level, layer, savedDoc.xpRate, tiered ? savedDoc.monsters : null);
+    const before = configured(), after = previewTiers();
+    const rows = [...rosters.get(inst.id)].map(([type, n]) => ({ type, n, was: at(type, from, before), now: at(type, to, after) })).sort((a, b) => b.was.level - a.was.level || a.n - b.n);
     const cell = (r, k) => r.now[k] === null ? '1–2' : (r.now[k] === r.was[k] ? fmt(r.was[k]) : `<s>${fmt(r.was[k])}</s> <b>${fmt(r.now[k])}</b>`);
     const columns = { level: 'Level', hp: 'Health', blow: 'Blow', xp: `XP ×${savedDoc.xpRate || 1}`, gold: 'Gold' };
     return `<table class="sk-table in-table"><thead><tr><th>Monster</th>${Object.values(columns).map(label => `<th>${label}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr class="bal-rec-row${to === from ? '' : ' changed'}">
@@ -132,8 +137,8 @@ export async function mountInstances(stage, session, stamp) {
 
   /** Its gear at the saved level, and at the one typed until that is saved. */
   function gearHtml(inst) {
-    const was = instanceGearRows(inst, savedLevel(inst), layer);
-    const now = instanceGearRows(inst, levelOf(inst), layer);
+    const was = instanceGearRows(inst, configured() ? savedLevel(inst) : null, layer);
+    const now = instanceGearRows(inst, previewTiers() ? levelOf(inst) : null, layer);
     const cell = (a, b) => (a === b ? esc(a) : `<s>${esc(a)}</s> <b>${esc(b)}</b>`);
     return `<h4>Gear from here <small>${now.length} weapons, armor pieces, trinkets and full sets</small></h4>
       <div class="sk-xp-wrap in-gear-wrap"><table class="sk-table in-gear"><tbody>${now.map((r, i) => `<tr class="${r.power === was[i].power && r.bonus === was[i].bonus ? '' : 'changed'}"><td><b>${esc(r.name)}</b><small class="sk-muted">${esc(r.kind)}${r.manual ? ' · Balance edit' : ''}</small></td><td>${[[was[i].power, r.power], [was[i].bonus, r.bonus]].filter(([a, b]) => a || b).map(([a, b]) => `<span>${cell(a, b)}</span>`).join('')}</td></tr>`).join('')}</tbody></table></div>`;
@@ -151,6 +156,7 @@ export async function mountInstances(stage, session, stamp) {
           <button type="button" class="act quiet" data-in="reset"${changed().includes(inst.id) ? '' : ' disabled'}>Undo</button>
         </div>
         <p class="sk-note warn" data-in="bad"${bad(inst.id) ? '' : ' hidden'}>A level is a whole number from ${INSTANCE_LEVEL.min} to ${INSTANCE_LEVEL.max}.</p>
+        ${configured() ? '' : '<p class="sk-note warn">The first instance level enables tiered stats for all instances. Those without a saved level use their boss’s level.</p>'}
         <p class="sk-note">Bosses, guards and lieutenants scale by level. Gear scales by weapon type, armor material and slot. Instance levels replace default health and damage. Explicit Balance edits scale with the encounter. Gear edits stay fixed. Drop chances, equip requirements and monsters outside this instance stay unchanged.</p>
         <div data-in="preview">${previewHtml(inst)}</div>
         <p class="sk-note">Blow is one ordinary hit before the hunter's armor and Defense.</p>
@@ -239,7 +245,7 @@ export async function mountInstances(stage, session, stamp) {
         const i = INSTANCES.find((entry) => entry.id === id);
         return `${i?.name || id}: level ${i ? savedLevel(i) : levelsOf(savedDoc)[id]} → ${draft[id]}`;
       });
-      if (!confirm(`Save instance levels to World 1? The monsters inside and the gear from there change within a minute, for every hunter.\n\n${lines.slice(0, 12).join('\n')}${lines.length > 12 ? `\nand ${lines.length - 12} more` : ''}`)) return;
+      if (!confirm(`Save instance levels to World 1? ${configured() ? '' : 'This enables tiered stats for all instances. '}The monsters inside and the gear from there change within a minute, for every hunter.\n\n${lines.slice(0, 12).join('\n')}${lines.length > 12 ? `\nand ${lines.length - 12} more` : ''}`)) return;
       const nextDoc = sanitizeStatOverrides({ ...savedDoc, instances: section() });
       ui.saving = true;
       ui.error = '';

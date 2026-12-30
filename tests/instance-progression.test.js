@@ -82,3 +82,24 @@ test('all instances agree on boss strength and comparable equipment, from minimu
     assert.deepEqual(requirements(), original);
   }
 });
+
+test('first level enables the ladder, clearing the last level restores a Balance-only document', () => {
+  const base = { monsters: { lavabudgedragon: { hp: 1000, dmg: 20, level: 160 } } };
+  const inst = instanceById('volcano');
+  const layer = effectiveStatLayer(base);
+  const check = (tiered) => {
+    const preview = previewRow(inst, 'lavabudgedragon', 300, layer, 1, tiered ? base.monsters : null);
+    const gear = instanceGearRows(inst, tiered ? 300 : null, layer);
+    apply(tiered ? { ...base, instances: { sewers: { level: 40 } } } : base);
+    const dragon = createMonsters().find(m => m.type === 'lavabudgedragon' && instanceAt(m.homeX, m.homeZ) === inst);
+    assert.deepEqual([dragon.level, dragon.maxHp, hit(dragon)], [preview.level, preview.hp, preview.blow]);
+    assert.equal(gear.find(r => r.id === 'volcsword').power, gearById('volcsword').item.dmg + ' damage');
+    if (!tiered) assert.equal(dragon.dmg, 20);
+    const damage = gearById('volcsword').item.dmg;
+    clearStatOverrides();
+    return damage;
+  };
+  const before = check(false);
+  assert.ok(check(true) > before);
+  assert.equal(check(false), before);
+});
