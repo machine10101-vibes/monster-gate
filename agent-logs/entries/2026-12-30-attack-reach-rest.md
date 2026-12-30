@@ -55,7 +55,7 @@ Times are UTC, 2026-12-30.
 
 ## Checks
 
-- `tests/blow-reach.test.js`: 65 of 65. On the poses from before both tasks it fails for 23 bosses, and names all 24 here.
+- `tests/blow-reach.test.js`: 65 of 65. On the poses from before both tasks it fails for 23 bosses, and names 23 of the 24 here: `surge` of the bellwarden measured 1.2 m on that run, just under the line.
 - `npm run build` and `node server/scripts/smoke.mjs`: passed. The whole suite: 6,027 of 6,027 (14:20 to 14:44 UTC), on main at `08bc3638`.
 - All 29 were filmed before and after and looked at.
 - The core loop was not played by hand: no movement, attack, quest or village code changed.
