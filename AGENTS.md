@@ -14,6 +14,7 @@
 ## Enemy art direction
 - Use the Orc Scout, Warrior and Warlock in `src/entities/orc.js` as the visual reference for every new enemy. Match their sculpted silhouettes, voxel density, material shading, layered equipment and articulated poses while preserving each species' anatomy.
 - Reuse the warband rig and painters for compatible humanoids. Review the game models beside an orc under the same lighting at gameplay scale and check weapon placement in motion.
+- Judge colours only under the game's own light: in the game itself, or in the studio (`agent-logs/darksycle-dragon/studio.mjs`), which has the same. It bleaches bright colours, so paint cloth and plate at a little over half the brightness you want, and coats a third darker
 
 ## Constraints
 - Prefer small, reviewable changes
