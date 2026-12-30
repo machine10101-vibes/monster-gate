@@ -1,6 +1,6 @@
 import { CHAMPIONS, CHAMPION_SKILLS, championById, championSkill } from '../data/champions.js';
 import { PVP_LEVEL } from '../data/pvpTiers.js';
-import { className, esc, put, text } from './coliseumBits.js';
+import { teamUnavailable, className, esc, put, text } from './coliseumBits.js';
 import { paintHunterPortrait } from './hunterPortrait.js';
 import { lookOptions } from '../systems/roster.js';
 
@@ -33,6 +33,8 @@ export function practiceState({ mode, who }, { me, party, queue, offer, match, c
   const kept = queue ? ` You keep your place on the ${queue.mode} list.` : '';
   if (size === 1 || n < 2) return { ok: true, label, note: `${size === 1 ? '' : size === 2 ? 'A champion fights beside you.' : 'Two champions fight beside you.'}${kept}`.trim() };
   if (n > size) return no(`Your party has ${n}. A team here holds ${size}.`);
+  const note = teamUnavailable(party.members);
+  if (note) return no(note);
   if (party.leader !== me) return no('Your party leader takes the team in.');
   if (queue) return no('Leave the list first: your party goes in together.');
   return { ok: true, label: 'Take your party in', note: n === size ? 'Your party is a full team.' : 'A champion fills the last place.' };

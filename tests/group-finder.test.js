@@ -48,6 +48,18 @@ test('a hundred waiting hunters are gone through in no time, even when no group 
   assert.ok(took < 100, `${Math.round(took)} ms`);
 });
 
+test('audit: role availability is separate for each instance and each pass through the queue', () => {
+  const both = ['budge', 'tide'];
+  const line = [solo('tank', ['tank'], both, 1), solo('a', ['dps'], both, 2), solo('b', ['dps'], both, 3)];
+  assert.equal(matchGroup(line), null);
+  line.push(solo('healer', ['healer'], ['tide'], 4));
+  assert.equal(matchGroup(line).instance, 'tide');
+  line[3].instances = ['budge'];
+  assert.equal(matchGroup(line).instance, 'budge');
+  line.pop();
+  assert.equal(matchGroup(line), null);
+});
+
 test('the list runs from easy to hard, and marks what is within reach', () => {
   const at = ladder(60);
   assert.ok(at.every((i, n) => !n || at[n - 1].level <= i.level));

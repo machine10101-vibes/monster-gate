@@ -321,8 +321,9 @@ export function mountFinder(game) {
     text(tally, live ? (live.hunters ? `${plural(live.hunters, 'hunter')} in the queue` : 'Nobody in the queue yet') : '');
     const lock = Math.ceil((state.lockUntil - t) / 1000);
     const n = pick.instances.length;
-    text(count, lock > 0 ? `You can queue again in ${lock} s` : finder.follows ? 'Only the party leader can queue' : n ? `${pick.roles.map((r) => FINDER_ROLE_LABEL[r]).join(' or ')} · ${plural(n, 'instance')}${pick.hires.length ? ` · ${pick.hires.length} hired` : ''}` : 'Choose at least one instance');
-    go.disabled = lock > 0 || finder.follows || !n;
+    const offline = mates?.some(m => m.online === false);
+    text(count, offline ? 'Wait for your party to come online' : lock > 0 ? `You can queue again in ${lock} s` : finder.follows ? 'Only the party leader can queue' : n ? `${pick.roles.map((r) => FINDER_ROLE_LABEL[r]).join(' or ')} · ${plural(n, 'instance')}${pick.hires.length ? ` · ${pick.hires.length} hired` : ''}` : 'Choose at least one instance');
+    go.disabled = lock > 0 || finder.follows || !!offline || !n;
     text(go, mates && !finder.follows ? 'Queue the party' : 'Join the queue');
   }
 
@@ -393,10 +394,10 @@ export function mountFinderOverlay(finder) {
     pill.classList.toggle('low', !!finder.mmo.coliseum?.queue);
     if (pill.classList.contains('on')) {
       const have = Math.min(FINDER_SIZE, state.best?.waiting || state.party.length);
-      text(pill.querySelector('[data-text]'), queued ? (state.fillAt != null ? (state.fillAt > t ? `${plural(state.best?.waiting || 1, 'hunter')} · leaves in ${Math.ceil((state.fillAt - t) / 1000)} s` : 'Your group is about to leave') : state.quickAt != null && state.quickAt > t ? `Group leaves in ${Math.ceil((state.quickAt - t) / 1000)} s` : `Finding a group · ${have} of ${FINDER_SIZE} · ${mmss(t - state.since)}`) : 'Your party is choosing roles');
+      text(pill.querySelector('[data-text]'), queued ? (state.paused ? 'Group search paused · place held' : state.fillAt != null ? (state.fillAt > t ? `${plural(state.best?.waiting || 1, 'hunter')} · leaves in ${Math.ceil((state.fillAt - t) / 1000)} s` : 'Your group is about to leave') : state.quickAt != null && state.quickAt > t ? `Group leaves in ${Math.ceil((state.quickAt - t) / 1000)} s` : `Finding a group · ${have} of ${FINDER_SIZE} · ${mmss(t - state.since)}`) : 'Your party is choosing roles');
     }
 
-    const offered = state.status === 'ready' && state.until > t - 3000;
+    const offered = state.status === 'ready' && state.until > t;
     ready.classList.toggle('on', offered);
     if (offered) {
       const place = finderInstance(state.instance);
@@ -417,7 +418,7 @@ export function mountFinderOverlay(finder) {
       fuse(ready, state, t);
     }
 
-    const choosing = state.status === 'roles' && !state.roles.length;
+    const choosing = state.status === 'roles' && state.until > t && !state.roles.length;
     check.classList.toggle('on', choosing);
     if (choosing) {
       mine ||= finder.chosen().roles;

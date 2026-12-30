@@ -786,7 +786,12 @@ export class MmoClient {
     }
     if (msg.type === 'party_state') {
       this.party = msg.party || null;
+      if (this.party) this.pendingPartyInvite = null;
       this.updatePvpBoard();
+      return;
+    }
+    if (msg.type === 'party_invite_cancelled') {
+      if (this.pendingPartyInvite?.invite_id === msg.invite_id) this.pendingPartyInvite = null;
       return;
     }
     if (msg.type === 'party_invite') {
@@ -1802,6 +1807,7 @@ export class MmoClient {
 
   partyAccept(inviteId) { return this.send('party_accept', { invite_id: inviteId }); }
   partyDecline(inviteId) { return this.send('party_decline', { invite_id: inviteId }); }
+  partyLoot(loot) { return this.send('party_loot', { loot }); }
   partyLeave() { return this.send('party_leave'); }
   partyKick(id) { return this.send('party_kick', { id }); }
   partyPromote(id) { return this.send('party_promote', { id }); }
