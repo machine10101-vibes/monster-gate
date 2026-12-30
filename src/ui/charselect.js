@@ -207,6 +207,7 @@ export class CharacterSelect {
     $('cs-panel').querySelector('.cs-foot')?.classList.remove('hidden');
     this.mode = 'list';
     this.stage.frame = null;
+    this.listAt = 0;
     this.root.classList.remove('list-off');
     $('cs-list-toggle').setAttribute('aria-pressed', 'true');
     if (selectId != null) this.togglePanelMinimized(false);
@@ -220,8 +221,8 @@ export class CharacterSelect {
     this.selectedId = roster.get(want) ? want : roster.chars[0].id;
     this.stage.setLineup(roster.chars.map((char) => ({ char, info: this.info.get(char.id) })), this.selectedId);
     this.buildPlates();
-    this.renderList();
     this.syncChrome();
+    this.renderList(true);
   }
 
   select(id, scroll = true) {
@@ -417,17 +418,39 @@ export class CharacterSelect {
     if (!this.active || !this.stage) return;
     this.drawPictures();
     this.stage.update(dt, t);
-    this.stage.placeCamera(dt);
+    // In portrait CSS gives the stage its own row. Read it before positioning the camera,
+    // including the first frame after rotation or a change to the browser toolbar.
+    const resized = this.listWidth !== window.innerWidth || this.listHeight !== window.innerHeight;
     if (this.mode === 'list') {
-      // Landscape keeps the list at the right: the camera frames the lineup in the space left of it.
       this.listAt = (this.listAt || 0) - dt;
-      if (this.listAt <= 0) {
+      if (resized || this.listAt <= 0) {
+        this.listWidth = window.innerWidth;
+        this.listHeight = window.innerHeight;
         this.listAt = 0.25;
         this.stage.listLeft = this.measureListLeft();
+        const stage = $('cs-stage').getBoundingClientRect();
+        this.stage.lineupFrame = stage.top > 0 ? stage : null;
       }
-      // The chosen hunter stands nearer and larger: lift its plate clear of its neighbours' names.
-      for (const [id, p] of this.plates) this.place(p, this.stage.screenAt(id, id === this.selectedId ? 2.5 : 2.3));
-      this.place($('cs-rotate'), this.stage.screenAt(this.selectedId, 0.05));
+    }
+    this.stage.placeCamera(dt);
+    if (this.mode === 'list') {
+      // In a short portrait opening even the adjacent hunters may stand less than one label apart.
+      const chosen = this.stage.screenAt(this.selectedId, 2.5);
+      const portrait = this.stage.lineupFrame;
+      for (const [id, p] of this.plates) {
+        const selected = id === this.selectedId;
+        const pos = selected ? chosen : this.stage.screenAt(id, 2.3);
+        const clipped = !selected && portrait && pos && (pos[0] < 54 || pos[0] > this.listWidth - 54
+          || (chosen && Math.abs(pos[0] - chosen[0]) < Math.min(110, this.listWidth * 0.28)));
+        this.place(p, clipped ? null : pos);
+      }
+      const turn = this.stage.screenAt(this.selectedId, 0.05);
+      if (turn && this.stage.listLeft) {
+        // In a side-by-side layout the end hunter may stand closer than half the controls' width to the edge.
+        const side = this.listWidth <= 900 ? 66 : 74;
+        turn[0] = Math.max(side, Math.min(this.stage.listLeft - side, turn[0]));
+      }
+      this.place($('cs-rotate'), turn);
     } else if (this.stage.preview) {
       this.frameAt = (this.frameAt || 0) - dt;
       if (this.frameAt <= 0) {
@@ -626,6 +649,7 @@ export class CharacterSelect {
     if (!panel || this.mode !== 'list') return;
     const minimized = typeof force === 'boolean' ? force : !panel.classList.contains('minimized');
     panel.classList.toggle('minimized', minimized);
+    this.listAt = 0;
     const button = $('cs-panel-minimize');
     if (button) {
       button.setAttribute('aria-expanded', String(!minimized));
@@ -1029,7 +1053,7 @@ export class CharacterSelect {
     for (const b of this.root.querySelectorAll('#cs-form .cs-tab')) b.addEventListener('click', () => this.setTab(b.dataset.tab));
     $('cs-search').addEventListener('input', (e) => {
       this.filter = e.target.value;
-      this.renderList();
+      this.renderList(!this.filter.trim());
     });
     $('cs-list-toggle').addEventListener('click', () => {
       const off = this.root.classList.toggle('list-off');

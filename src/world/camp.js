@@ -1008,19 +1008,31 @@ export class CampStage {
     } else {
       const n = Math.max(1, this.order.length);
       const span = (n - 1) * SPACING * 0.92 + 3.6;
-      const narrow = asp < 0.8;
+      const frame = this.lineupFrame;
+      const narrow = !!frame || asp < 0.8;
       // Wide screens keep the right quarter for the list. A phone's list is wider than that: frame the
       // hunters in what it leaves, so neither the open list nor its folded tab covers a hunter or a name.
       const W = Math.max(1, window.innerWidth);
       const listFrac = this.listLeft > 0 ? Math.max(0.5, Math.min(1, this.listLeft / W - 0.03)) : 1;
       const usable = asp > 1.15 ? Math.min(0.74, listFrac) : 1;
-      const want = narrow ? Math.min(span, 5.8) : span;
-      const dist = Math.max(7.4, Math.min(want / (2 * tanH * usable), 30));
+      const H = Math.max(1, window.innerHeight);
+      // On landscape phones the end nameplates need extra clearance at the screen and panel edges.
+      const want = narrow ? Math.min(span, 5.8) : span + (this.listLeft && H < 600 ? 2.6 : 0);
+      // Leave room above the tallest hunter for their plate and below the boots for the turn buttons.
+      // At the near end of the arc the selection stands up to 1.65 units closer.
+      const fit = frame ? 1.65 + (2.75 * H) / (2 * tanV * Math.max(56, frame.height - 100)) : 0;
+      const dist = Math.max(7.4, fit, Math.min(want / (2 * tanH * usable), 30));
       const sel = this.figures.get(this.selectedId);
       const visible = 2 * tanH * dist;
       const free = Math.max(0, span - visible * usable) / 2;
-      const focus = sel ? Math.max(-free, Math.min(free, sel.tx)) : 0;
-      const drop = (narrow ? 0.24 : window.innerHeight < 470 ? 0.14 : 0.06) * 2 * tanV * dist;
+      let focus = sel ? Math.max(-free, Math.min(free, sel.tx)) : 0;
+      if (frame && sel) {
+        // Keep the end hunters far enough from the edge for both turn buttons.
+        const reach = Math.max(0, 0.5 - 92 / W) * visible;
+        focus = Math.max(sel.tx - reach, Math.min(sel.tx + reach, focus));
+      }
+      const lift = frame ? 0.5 - (frame.top + frame.height * 0.44) / H : narrow ? 0.24 : H < 470 ? 0.14 : 0.06;
+      const drop = lift * 2 * tanV * dist;
       lx = focus + (asp > 1.15 ? (0.51 - usable / 2) * visible : 0);
       ly = 1.45 - drop;
       lz = -5.2;
@@ -1030,7 +1042,12 @@ export class CampStage {
     }
     this.sway += dt;
     tx += Math.sin(this.sway * 0.25) * 0.35;
-    const k = ease(4, dt || 1);
+    // A newly opened roster must not cover the previous framing while the camera catches up.
+    const frame = this.mode === 'lineup' ? this.lineupFrame : null;
+    const resized = frame && (frame.height !== this.lineupHeight || frame.top !== this.lineupTop);
+    this.lineupHeight = frame?.height;
+    this.lineupTop = frame?.top;
+    const k = resized ? 1 : ease(4, dt || 1);
     c.x += (tx - c.x) * k;
     c.y += (ty - c.y) * k;
     c.z += (tz - c.z) * k;
