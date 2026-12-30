@@ -8,6 +8,7 @@ import { GeometryBatch, RNG, hash2, fbm, smoothstep, clamp } from '../engine/vox
 import { groundMaterial } from '../engine/ground.js';
 import { skinSheets, withSkins } from '../engine/skins.js';
 import { relaxLedges, shiftAt } from './relax.js';
+import { DetailGrid, SceneryGrid } from './sceneryGrid.js';
 import { GroundCover } from './groundCover.js';
 import { LEAF_SHARE, LeafRing, bodyOf } from './leafRing.js';
 import { CopyCull } from './copyCull.js';
@@ -998,7 +999,9 @@ export class World {
     this.falenstineKeep = buildFalenstineKeep(this);
     // Every den's decor and moving air, in its own theme (built the first time the den is shown).
     this.instanceLife = attachInstanceLife(this);
-    this.groundCover = new GroundCover(this);
+    this.groundCover = new GroundCover(this, typeof Worker === 'function'
+      ? () => new Worker(new URL('./coverWorker.js', import.meta.url), { type: 'module' })
+      : null);
     this.group.add(this.groundCover.group);
     // Both dens are the 'cave' realm; `den` is the one the hunter is in.
     this.den = this.cave;
@@ -1948,8 +1951,7 @@ export class World {
       this.leafRing.add(mesh, b.geo);
       if (b.detail) {
         mesh.userData.detail = b.detail;
-        mesh.visible = false;
-        (this.detailMeshes ||= []).push(mesh);
+        (this.detailGrid ||= new DetailGrid(DETAIL_CHUNK)).add(mesh, b.detail);
       }
     }
     this.instances.clear();
@@ -1960,19 +1962,15 @@ export class World {
    * Show landscape detail only near (x, z). Far ground keeps its terrain and landmark props; the
    * dense groves, meadows and outcrops of the detail pass appear as the hunter approaches.
    */
-  updateDetail(x, z, radius = this.detailRadius || DETAIL_RADIUS.high, force = false) {
-    if (!force) this.groundCover?.follow(x, z);
+  updateDetail(x, z, radius = this.detailRadius || DETAIL_RADIUS.high, force = false, motion) {
+    if (!force) this.groundCover?.follow(x, z, motion);
     this.leafRing.follow(x, z, radius * LEAF_SHARE);
-    const list = this.detailMeshes;
-    if (!list?.length) return;
+    if (!this.detailGrid) return;
     const at = this.detailAt;
     if (!force && at && (x - at.x) ** 2 + (z - at.z) ** 2 < 36 && at.r === radius) return;
     this.detailAt = { x, z, r: radius };
     const reach = radius + DETAIL_CHUNK * 0.71;
-    for (const m of list) {
-      const d = m.userData.detail;
-      m.visible = (d.x - x) ** 2 + (d.z - z) ** 2 < reach * reach;
-    }
+    this.detailGrid.follow(x, z, reach);
   }
 
   /** Park land that is now out of range, then reveal what is around the hunter. */
@@ -1986,8 +1984,31 @@ export class World {
    * iPadOS kills the tab when the first frame uploads every tile at once.
    */
   parkBeyond(x, z, radius) {
-    this.parked = this.parked || [];
+    this.cleanup = null;
+    this.parked ||= [];
     this.streamRadius = radius;
+    World.prototype.parkRoots.call(this, x, z, radius, [this.group]);
+    if (!this.sceneryGrid || this.sceneryGrid.rows !== this.parked) this.sceneryGrid = new SceneryGrid(this.parked);
+  }
+
+  /** Boot, teleports and map captures stay synchronous. Walking retires a snapshot in small slices. */
+  beginCleanup() {
+    this.cleanup = { roots: this.group.children.slice(), at: 0 };
+  }
+
+  cleanAround(x, z, deadline) {
+    const job = this.cleanup;
+    if (!job) return;
+    // Use the current position even on a reversal. Newly revealed objects wait for the next sweep.
+    while (job.at < job.roots.length && performance.now() < deadline) {
+      const end = Math.min(job.at + 32, job.roots.length);
+      this.parkRoots(x, z, this.streamRadius, job.roots, job.at, end);
+      job.at = end;
+    }
+    if (job.at === job.roots.length) this.cleanup = null;
+  }
+
+  parkRoots(x, z, radius, roots, start = 0, end = roots.length) {
     const pull = (obj) => {
       if (!obj) return;
       if (obj === this.group || obj === this.cave?.group || obj === this.volcano?.group || obj === this.iceDen?.group || obj === this.budgeNest?.group || obj === this.varkarnDen?.group || obj === this.morrowDen?.group || obj === this.bellwardenDen?.group || obj === this.velthraDen?.group || obj === this.skyrendDen?.group || obj === this.quagmawDen?.group || obj === this.grimthreshDen?.group || obj === this.sobekarDen?.group || obj === this.pirateCove?.group || obj === this.sunlessCourt?.group || obj === this.tideDen?.group || this.casDens?.some((d) => d.group === obj) || this.throneDens?.some((d) => d.group === obj) || obj === this.fishingCharter?.group || obj === this.falenstineKeep?.group || obj === this.rift?.group) {
@@ -2006,31 +2027,28 @@ export class World {
       if (flat - sphere.r > radius) {
         const parent = obj.parent;
         obj.removeFromParent();
-        this.parked.push({ obj, parent, sphere });
+        const row = { obj, parent, sphere };
+        this.parked.push(row);
+        if (this.sceneryGrid?.rows === this.parked) this.sceneryGrid.add(row);
       } else if (obj.children?.length) {
         for (const child of [...obj.children]) pull(child);
       }
     };
-    pull(this.group);
+    for (let i = start; i < end; i++) {
+      const obj = roots[i];
+      if (obj === this.group || obj.parent === this.group) pull(obj);
+    }
   }
 
   /** Bring back the land around the hunter, a few pieces at a time so the upload stays small. */
   revealAround(x, z, budget = 24) {
     if (!this.parked?.length) return 0;
     const radius = this.streamRadius || 200;
-    // Keep a padded region around the last search. Only a move beyond its edge, a larger
-    // view distance or a change in parked land can bring a new row into this region.
-    const pad = 32;
-    let region = this.streamRegion;
-    if (!region || region.rows !== this.parked || region.count !== this.parked.length ||
-        Math.hypot(x - region.x, z - region.z) + Math.max(6, radius) > region.reach) {
-      const reach = Math.max(6, radius) + pad;
-      const candidates = this.parked.filter((row) => {
-        const s = row.sphere || meshSphere(row.obj);
-        return !s || Math.hypot(s.x - x, s.z - z) <= reach + s.r;
-      });
-      region = this.streamRegion = { x, z, reach, candidates, rows: this.parked, count: this.parked.length };
+    let grid = this.sceneryGrid;
+    if (!grid || grid.rows !== this.parked || grid.order.size !== this.parked.length) {
+      grid = this.sceneryGrid = new SceneryGrid(this.parked);
     }
+    const region = grid.nearby(x, z, Math.max(6, radius));
     if (region.doneX === x && region.doneZ === z && region.doneRadius === radius) return 0;
     const near = [];
     for (const row of region.candidates) {
@@ -2039,10 +2057,11 @@ export class World {
       const under = s && distance <= s.r + 6;
       if (!s || under || distance - s.r <= radius) near.push({ row, distance, under });
     }
-    near.sort((a, b) => a.distance - b.distance);
+    near.sort((a, b) => a.distance - b.distance || grid.order.get(a.row) - grid.order.get(b.row));
     let added = 0;
     const pending = [];
     for (const { row, under } of near) {
+      grid.remove(row);
       if (!under && added >= budget) {
         pending.push(row);
         continue;
@@ -2056,19 +2075,16 @@ export class World {
       if (near.length <= 16) {
         for (const { row } of near) {
           this.parked.splice(this.parked.indexOf(row), 1);
-          region.candidates.splice(region.candidates.indexOf(row), 1);
         }
       } else {
         const moved = new Set(near.map(({ row }) => row));
         const keep = (row) => !moved.has(row);
-        this.parked = region.rows = this.parked.filter(keep);
-        region.candidates = region.candidates.filter(keep);
+        this.parked = grid.rows = this.parked.filter(keep);
       }
       for (const row of pending) {
         this.parked.push(row);
-        region.candidates.push(row);
+        grid.add(row);
       }
-      region.count = this.parked.length;
     }
     // A stationary player must keep draining any backlog, including after a teleport.
     if (!pending.length) {
