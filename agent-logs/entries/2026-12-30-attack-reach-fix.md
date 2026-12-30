@@ -47,4 +47,7 @@ The other 300 area attacks of these 58 bosses were measured through their whole 
 
 ## Release
 
-Not released yet: pushed on `claude/attack-reach-fix-179862408020767`, waiting for a yes to merge. It needs the game's pages only; World 1 and the database are not touched.
+- The owner said "Merge and publish". Main had moved to `1a246953` (#1039, party and arena), so it was merged in and everything run again: build and smoke passed, whole suite 6,027 of 6,027 (12:27 to 12:53 UTC, 2026-12-30).
+- Merged as #1040, `1a084a4f`, with all pull request checks passed.
+- Live: "Build and publish GitHub Pages" (52754200356) and "World 1 production verification" (52754200392) both passed.
+- World 1 was not deployed for this: only animations and a test changed. No migration, no edge function.
