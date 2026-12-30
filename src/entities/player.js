@@ -133,9 +133,10 @@ const SHADED = new WeakMap();
 const SHADE_LOOK = 1;
 
 export class Player {
-  constructor(game) {
+  constructor(game, initial = null) {
     this.game = game;
-    this.model = buildHumanoid({ hd: true });
+    this.tavern = !!initial;
+    this.model = initial?.model || buildHumanoid({ hd: true });
     this.obj = new THREE.Group();
     this.pivot = game.mmoFigure ? new RigGroup() : new THREE.Group();
     this.pivot.position.y = 0.55;
@@ -243,7 +244,7 @@ export class Player {
     this.mountModel = null;
     this.mountLift = 0;
     this.rideV = 0;
-    this.setHeld('blade');
+    this.setHeld(initial?.held || 'blade');
     this.syncObj();
   }
 
@@ -449,7 +450,7 @@ export class Player {
     }
     this.bowStr = kind ? slot.getObjectByName('bowString') || null : null;
     this.nockArrow = null;
-    if (this.bowStr) {
+    if (this.bowStr && !this.tavern) {
       this.nockArrow = buildArrow();
       this.nockArrow.visible = false;
       slot.add(this.nockArrow);
@@ -2264,10 +2265,14 @@ export class Player {
       nock.z += TWANG * Math.exp(-this.twangT * 13) * Math.cos(this.twangT * 95);
     }
     bendBowString(s, nock);
+    // An idle tavern archer never draws. Avoid sculpting an invisible arrow on city entry.
+    const show = !!k && (k.arw || 0) > 0.5 && drawW > 0.4;
+    if (show && !this.nockArrow && this.tavern) {
+      this.nockArrow = buildArrow();
+      this.model.heldSlot.add(this.nockArrow);
+    }
     const arrow = this.nockArrow;
     if (!arrow) return;
-    // It comes with the fingers that nock it, not before them.
-    const show = !!k && (k.arw || 0) > 0.5 && drawW > 0.4;
     arrow.visible = show;
     if (!show) return;
     const tail = (nock || mid).multiply(limbs.scale);

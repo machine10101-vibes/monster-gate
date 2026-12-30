@@ -65,6 +65,13 @@ export class PaintStack {
     this.users = 0;
   }
 
+  /** Reuse the worker's finished volume without re-painting every cell on the render thread. */
+  static fromImage({ data, width, height, depth }) {
+    const stack = new PaintStack();
+    stack.texture = volume(data, width, height, depth, true);
+    return stack;
+  }
+
   /** `g` is drawn from here: once the last such geometry is let go, so is the texture. */
   hold(g) {
     this.users++;

@@ -8195,9 +8195,18 @@ class Game {
     if (!this.campParked) {
       // Village life runs on the world clock, so every hunter sees the same folk and butterflies.
       const wt = worldSeconds();
+      const townStart = performance.now();
       for (const n of this.ambient.npcs) n.update(dt, t, wt);
+      const posedAt = performance.now();
       // Folk near the hunter wear the hunters' hd body; one is rebuilt per frame, far ones go back to the plain body.
       if (this.player?.pos) npcDetail(this.ambient.npcs, this.player.pos.x, this.player.pos.z, this.quality?.id);
+      const townEnd = performance.now();
+      if (this.started && townEnd - townStart > 16 && this.player?.vel?.lengthSq() > 0) {
+        sendClientNote('town-spike', {
+          build: BUILD_ID, quality: this.quality?.id, poseMs: Math.round(posedAt - townStart),
+          detailMs: Math.round(townEnd - posedAt), count: this.ambient.npcs.length,
+        });
+      }
       for (const f of this.ambient.fowl) f.update(dt, t);
       for (const b of this.ambient.butterflies) b.update(dt, wt);
       this.emitVillageSmoke(dt);

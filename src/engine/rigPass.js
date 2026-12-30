@@ -34,7 +34,7 @@ export class RigPass {
     const { camera, scene, renderer, sky, remotes, monsters } = game;
     const sun = sky.sun;
     try {
-      if (!game.showcase?.active && (remotes.size || monsters.length)) {
+      if (!game.showcase?.active && (remotes.size || monsters.length || game.ambient?.npcs?.length)) {
         // Use this picture's light and camera, before the renderer walks the scene.
         camera.updateWorldMatrix(true, false);
         sun.updateWorldMatrix(true, false);
@@ -44,6 +44,11 @@ export class RigPass {
         for (const r of remotes.values()) {
           // Keep lights, mounts and their attachments independent of the body.
           if (r.obj?.parent === scene && !r.body?.mountModel) this.consider(r.pivot, r.obj.position, shadows);
+        }
+        // Townspeople still walk, pose and talk normally. Skip only the final joint
+        // traversal when neither the body nor its shadow can reach this camera.
+        for (const n of game.ambient?.npcs || []) {
+          if (n.obj?.parent === scene && n.obj.scale.y <= 2) this.consider(n.obj, n.obj.position, shadows);
         }
         for (const m of monsters) {
           if (m.obj?.parent === scene && compact.has(m.type)) this.consider(m.obj, m.obj.position, shadows);
