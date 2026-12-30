@@ -81,6 +81,10 @@ test('small steps, fog distance, additions, a replaced list and a teleport canno
   assert.deepEqual(shown, [51, 210, 8, 10, -500]);
 });
 
+function draw(pass, game) {
+  pass.draw(game, () => game.renderer.render(game.scene, game.camera));
+}
+
 function worldWithRigs() {
   const camera = new T.PerspectiveCamera(50, 1, 0.1, 150);
   const scene = new T.Scene();
@@ -108,12 +112,12 @@ test('off-screen animated joints skip only the render pass and immediately follo
     child.updateMatrixWorld = () => visits.push(rig);
     rig.add(child);
   }
-  pass.draw(game);
+  draw(pass, game);
   assert.deepEqual(visits, [boss]);
   assert.ok(pivot.visible && boar.visible);
   visits.length = 0;
   game.camera.lookAt(0, 0, 40);
-  pass.draw(game);
+  draw(pass, game);
   assert.deepEqual(visits, [pivot, boar, boss]);
 });
 
@@ -122,18 +126,18 @@ test('shadow casters, mounts and hidden effects remain safe even on a render exc
   const pass = new RigPass();
   sun.position.set(0, 1, 60);
   game.renderer.render = () => assert.ok(pivot.visible && boar.visible);
-  pass.draw(game);
+  draw(pass, game);
   remote.body.mountModel = {};
   sun.position.set(0, 60, 0);
   game.renderer.render = () => {
     assert.ok(pivot.visible && !boar.visible);
     throw new Error('render interrupted');
   };
-  assert.throws(() => pass.draw(game), /render interrupted/);
+  assert.throws(() => draw(pass, game), /render interrupted/);
   assert.ok(boar.visible && !boar.outOfFrame);
   boar.visible = false;
   game.renderer.render = () => {};
-  pass.draw(game);
+  draw(pass, game);
   assert.equal(boar.visible, false);
 });
 
@@ -164,4 +168,16 @@ test('large and small scenery batches preserve order even when distances tie aft
     assert.deepEqual(shown.splice(0), next);
     assert.deepEqual(w.parked, expected);
   }
+});
+
+test('the landing tour keeps its own camera and glow pass', () => {
+  const { game, pivot, boar } = worldWithRigs();
+  const pass = new RigPass();
+  game.showcase = { active: true };
+  let frames = 0;
+  pass.draw(game, () => {
+    assert.ok(pivot.visible && boar.visible);
+    frames++;
+  });
+  assert.equal(frames, 1);
 });

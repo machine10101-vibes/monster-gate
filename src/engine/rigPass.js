@@ -30,11 +30,11 @@ export class RigPass {
     this.hidden.push(rig);
   }
 
-  draw(game) {
+  draw(game, render) {
     const { camera, scene, renderer, sky, remotes, monsters } = game;
     const sun = sky.sun;
     try {
-      if (remotes.size || monsters.length) {
+      if (!game.showcase?.active && (remotes.size || monsters.length)) {
         // Use this picture's light and camera, before the renderer walks the scene.
         camera.updateWorldMatrix(true, false);
         sun.updateWorldMatrix(true, false);
@@ -49,7 +49,7 @@ export class RigPass {
           if (m.obj?.parent === scene && compact.has(m.type)) this.consider(m.obj, m.obj.position, shadows);
         }
       }
-      renderer.render(scene, camera);
+      render();
     } finally {
       for (const rig of this.hidden) {
         rig.outOfFrame = false;
