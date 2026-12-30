@@ -84,7 +84,7 @@ const DRAWS_IN = stance({ lean: -0.3, twist: 0.1, crouch: 0.24, fwd: -0.14, x0: 
 const SHOULDERED = -12;
 const REST = { left: AXE.left, hold: SHOULDERED, right: 1, sunk: 0, spin: 0, arm: 0, gx: -9, gy: 40, gz: 14, arms: 0, ax: 4, ay: 31, az: 17, off: 0, ba: PI, br: 1.6, bh: 1.4, hauls: 0, out: 0, lamp: 1 };
 /** Where the block goes: from behind him on his left, out to the end of its chain, across three ways, and home along the floor. */
-const SWEEPS = { from: -0.56, to: 0.6, far: 12.2 };
+const SWEEPS = { from: -0.53, to: 0.52, far: 11.2 };
 export const MOVES = {
   thedrop: {
     wind: 1.05,
@@ -105,8 +105,8 @@ export const MOVES = {
     wind: 1,
     rows: [[-1, null], [-0.62, SLINGS], [-0.16, SLINGS], [0, DRAGS, 'in'], [0.24, ACROSS, 'lin'], [0.5, ACROSS], [1.24, null]],
     more: [
-      [-1, null], [-0.8, { hold: -6 }], [-0.6, { hold: -6, off: 1, ba: -2.5, br: 3.4, bh: 0.5 }], [-0.4, { hold: -6, off: 1, ba: -2.3, br: 4.6, bh: 0 }], [-0.14, { hold: -6, off: 1, ba: -2, br: 5.4, bh: 0 }], [0, { hold: -6, off: 1, ba: SWEEPS.from, br: 11.6, bh: 0.3, lamp: 1.7 }, 'in'],
-      [0.12, { hold: -6, off: 1, ba: 0, br: SWEEPS.far, bh: 0.3, lamp: 1.7 }, 'lin'], [0.24, { hold: -6, off: 1, ba: SWEEPS.to, br: 11.8, bh: 0.2, lamp: 1.7 }, 'lin'], [0.42, { hold: -6, off: 1, ba: 0.8, br: 10, bh: 0 }, 'out'], [0.86, { hold: -6, off: 1, ba: 0.4, br: 3, bh: 0.2 }], [1.16, { hold: -8 }], [1.24, null],
+      [-1, null], [-0.8, { hold: -6 }], [-0.6, { hold: -6, off: 1, ba: -2.5, br: 3.4, bh: 0.5 }], [-0.4, { hold: -6, off: 1, ba: -2.3, br: 4.6, bh: 0 }], [-0.14, { hold: -6, off: 1, ba: -2, br: 5.4, bh: 0 }], [0, { hold: -6, off: 1, ba: SWEEPS.from, br: 11.15, bh: 0.3, lamp: 1.7 }, 'in'],
+      [0.12, { hold: -6, off: 1, ba: 0, br: SWEEPS.far, bh: 0.3, lamp: 1.7 }, 'lin'], [0.24, { hold: -6, off: 1, ba: SWEEPS.to, br: 11.15, bh: 0.2, lamp: 1.7 }, 'lin'], [0.42, { hold: -6, off: 1, ba: 0.5, br: 9, bh: 0 }, 'out'], [0.86, { hold: -6, off: 1, ba: 0.4, br: 3, bh: 0.2 }], [1.16, { hold: -8 }], [1.24, null],
     ],
   },
   rackchains: {

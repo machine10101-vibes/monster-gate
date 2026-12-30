@@ -61,7 +61,7 @@ const BOWED = stance({ lean: 0.92, twist: -0.66, crouch: 0.32, rx: -1, ry: 0.4, 
 const DRAPES = stance({ lean: 0.12, twist: 0.4, turn: 0.2, roll: 0.05, crouch: 0.1, rx: 1.1, ry: 0.6, rz: 0.7, rb: -1.36, ra: 1.1, lx: 0.24, ly: 1.62, lz: 0.96, sp: -0.2, sy: 1.5, sr: 1.4, z0: 0.12, z1: -0.16, hx: 0.12, hy: -0.4 }, UP);
 const SINKS = stance({ lean: 0.4, twist: 0.5, crouch: 0.34, fwd: -0.04, rx: 1.4, ry: 1.02, rz: 0.72, hx: 0.5 }, DRAPES);
 const NOCKS = stance({ lean: 0.1, twist: 0.8, turn: 0.46, crouch: 0.24, rx: 1.2, ry: 1.1, rz: -0.6, rb: -0.05, ra: 0, rr: PI / 2, lx: -1.1, ly: 1.5, lz: 1.3, sp: -0.2, sy: -0.3, sr: 0.3, z0: 0.3, z1: -0.34, hx: 0 }, UP);
-const THRUSTS = stance({ lean: 0.5, twist: -0.62, turn: -0.4, crouch: 0.33, fwd: 0.1, rx: 0.5, ry: 1, rz: 2.8, rb: 0, ra: 0, rr: PI / 2, lx: -2.1, ly: 1.7, lz: -0.3, sp: -0.4, sy: -1.6, sr: 0, z0: -0.52, z1: 0.52, x1: 0, hx: -0.2 }, UP);
+const THRUSTS = stance({ lean: 0.5, twist: -0.62, turn: -0.4, crouch: 0.26, fwd: -0.12, rx: 0.5, ry: 1, rz: 2.8, rb: 0, ra: 0, rr: PI / 2, lx: -2.1, ly: 1.7, lz: -0.3, sp: -0.4, sy: -1.6, sr: 0, z0: -0.52, z1: 0.52, x1: 0, hx: -0.2 }, UP);
 /** The table, if you please; and all of him goes up on his toes behind the sword; and comes down with it. */
 const BIDS = stance({ lean: -0.08, twist: 0.3, turn: 0.1, crouch: 0.02, rx: 1.6, ry: 0.4, rz: 0.4, rb: -0.95, ra: 1.1, lx: -0.5, ly: 0.3, lz: 1.9, sp: -0.3, sy: 0, sr: PI, z0: 0.16, z1: -0.16, hx: 0.12 }, UP);
 const LIFTS = stance({ ly: 1.5, sp: -0.7, lean: -0.14, hx: -0.02 }, BIDS);
@@ -103,7 +103,7 @@ export const MOVES = {
   throughmist: {
     wind: 0.95,
     rows: [[-0.95, null], [-0.52, DRAPES], [-0.12, DRAPES], [0, SINKS, 'in'], [0.05, SINKS], [0.24, NOCKS], [0.4, NOCKS], [0.5, THRUSTS, 'in'], [0.86, THRUSTS], [1.35, null]],
-    more: [[-0.95, null], [-0.5, { open: -1, housed: 1 }], [0.05, { open: -1.05, housed: 1 }], [0.24, { open: 0.2, housed: 1 }], [0.4, { open: 0.3, housed: 1 }], [0.52, { open: 1, housed: 1 }, 'in'], [0.86, { open: 0.8, housed: 1 }], [1.35, null]],
+    more: [[-0.95, null], [-0.5, { open: -1, housed: 1 }], [0.05, { open: -1.05, housed: 1 }], [0.24, { open: 0.2, housed: 1 }], [0.4, { open: 0.3, housed: 1 }], [0.52, { open: 0.45, housed: 1 }, 'in'], [0.86, { open: 0.45, housed: 1 }], [1.35, null]],
   },
   longtable: {
     wind: 1.2,
@@ -596,12 +596,12 @@ function pourOut(m, i, s) {
   const { l } = KIT.skills.letthemout;
   const a = KIT.lines('letthemout', at.yaw)[i % 5];
   const d = (s + 0.02 - floor(i / 5) * 0.045) * 30;
-  if (d < 0 || d > l + 1) return 0;
+  if (d < 0 || d > l - 0.6) return 0;
   const off = sin(i * 1.9 + s * 10) * min(1, d / 5) * 0.75;
   const y = 2.9 - 1.7 * clamp(d / 6, 0, 1) + sin(i * 2.7 + s * 12) * 0.45;
   inHall(m, at.x + sin(a) * (d + 0.8) + cos(a) * off, m.y + y, at.z + cos(a) * (d + 0.8) - sin(a) * off, a + cos(i * 1.9 + s * 10) * 0.18, 0.05, sin(i + s * 11) * 0.45);
   bat.flap = flapAt(i, s, 34);
-  return (0.92 + (i % 4) * 0.13) * clamp(d / 2 + 0.3, 0, 1) * clamp((l + 1 - d) / 2, 0, 1);
+  return (0.92 + (i % 4) * 0.13) * clamp(d / 2 + 0.3, 0, 1) * clamp((l - 0.6 - d) / 2, 0, 1);
 }
 export const RING = 34;
 /** The night: round whoever it was he looked at, in from the outer ring to the inner one, and shut on the middle. `b` is where it was cast from and at (m.special). */
