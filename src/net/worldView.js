@@ -702,9 +702,18 @@ export class WorldView {
     this.paintHud();
   }
 
+  /** Show the direction at the instant of the action until the delayed movement stream catches up. */
+  faceAction(row, yaw) {
+    if (!row?.remote || !Number.isFinite(yaw)) return;
+    row.actionYaw = yaw;
+    row.faceUntil = (this.game?.time ?? 0) + (row.buffer?.delay ?? 0);
+    row.remote.yaw = yaw;
+  }
+
   /** Another hunter started a swing or a shot: their figure plays all of it, at the speed they see it. */
   playRemoteSwing(msg) {
     const row = this.actors.get(String(msg?.caster_id || ''));
+    this.faceAction(row, msg?.yaw);
     if (row?.remote) row.remote.pierce = msg.pierce === true;
     // The swing's number, for the shared dice of its sparks (src/net/remoteFx.js playRemoteSwingFx).
     if (row?.remote && Number.isInteger(msg?.n)) row.remote.swingN = msg.n;
@@ -724,6 +733,7 @@ export class WorldView {
     if (![x, y, z].every(Number.isFinite)) return;
     const yaw = Number.isFinite(Number(msg.yaw)) ? Number(msg.yaw) : (Number.isFinite(p?.yaw) ? p.yaw : 0);
     if (Array.isArray(msg.tal)) p.talents = new Set(cleanTalents(msg.tal));
+    this.faceAction(row, msg.yaw);
     p.playSkill?.(msg.skill, yaw);
     // The skill's own effects, played for looks only; a plain flare covers anything that has none to show.
     if (playRemoteSkillFx(this.game, p, msg.skill, msg.n)) return;
@@ -1357,6 +1367,7 @@ export class WorldView {
       const pose = row.buffer.sample(t);
       if (!pose) continue;
       row.remote.driven = true;
+      if (t < row.faceUntil) pose.yaw = row.actionYaw;
       row.remote.present?.(pose);
     }
   }

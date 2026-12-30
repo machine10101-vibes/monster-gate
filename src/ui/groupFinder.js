@@ -344,10 +344,11 @@ export function mountFinderOverlay(finder) {
   const ready = el('gf-shade', `<div class="gf-card" role="alertdialog" aria-modal="true" aria-labelledby="gf-ready-name">
     <small data-head></small><i class="gf-face big"></i><h2 id="gf-ready-name"></h2><p data-role></p><div class="gf-slots"></div><i class="gf-fuse"><em></em></i><p data-wait></p><div class="gf-acts"></div></div>`);
   /** Answered once: the buttons wait for World 1's word, and are free again if it has none (a refusal, a lost frame). */
+  let answerTimer;
   const answer = (accept) => {
     if (!finder.answer(accept)) return;
     yes.disabled = no.disabled = true;
-    setTimeout(() => { yes.disabled = no.disabled = false; }, 1500);
+    answerTimer = setTimeout(() => { yes.disabled = no.disabled = false; }, 1500);
   };
   const yes = button('mg-btn', 'Enter', () => answer(true));
   const no = button('mg-btn quiet', 'Not now', () => answer(false));
@@ -401,6 +402,7 @@ export function mountFinderOverlay(finder) {
       const place = finderInstance(state.instance);
       const me = state.slots.find((s) => s.you);
       if (asked !== state.proposal_id) {
+        clearTimeout(answerTimer);
         asked = state.proposal_id;
         yes.disabled = no.disabled = false;
         paintMonsterPortrait(ready.querySelector('.gf-face'), place.boss);
@@ -460,13 +462,22 @@ export function mountFinderOverlay(finder) {
     text(near.querySelector('[data-title]'), at.name);
     text(near.querySelector('[data-line]'), `Level ${finderLevel(at.id)}+ · you go as ${as}`);
   }
-  finder.subscribe(() => { paint(); group.paint(); });
-  setInterval(() => {
+  const off = finder.subscribe(() => { paint(); group.paint(); });
+  const timer = setInterval(() => {
     if (finder.state.status !== 'idle' || finder.call) paint();
     if (finder.run || finder.report) group.paint();
     paintNear();
   }, 250);
-  return { root, paint };
+  return {
+    root, paint,
+    dispose() {
+      off();
+      clearTimeout(answerTimer);
+      clearInterval(timer);
+      group.dispose();
+      root.remove();
+    },
+  };
 }
 
 /** The instance whose gate a hunter stands before, or null. */
