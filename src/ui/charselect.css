@@ -833,3 +833,69 @@ body.touch #charselect .cs-fs { width: 44px; height: 44px; }
   :root #charselect #cs-form-minimize { display: none; }
   :root #charselect .cs-form-title { justify-content: center; }
 }
+
+/* Portrait camp. Reserve the space between the account and roster for the 3D lineup.
+   The footer sizes itself to the selected hunter and keeps both actions on one row. */
+@media (orientation: portrait) {
+  :root #charselect:not(.creating) {
+    --camp-margin: max(10px, var(--safe-l), var(--safe-r), (100vw - 540px) / 2);
+    --back-width: clamp(86px, 26vw, 128px);
+    display: grid;
+    grid-template-columns: var(--back-width) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    padding: max(10px, var(--safe-t)) var(--camp-margin) max(10px, var(--safe-b));
+  }
+  :root #charselect:not(.creating) .cs-top,
+  :root #charselect:not(.creating) .cs-stage,
+  :root #charselect:not(.creating) .cs-panel,
+  :root #charselect:not(.creating) .cs-enter {
+    position: relative;
+    inset: auto;
+    grid-column: 1 / -1;
+    width: auto;
+    min-width: 0;
+  }
+  :root #charselect:not(.creating) .cs-top { grid-row: 1; gap: 5px; z-index: 1; }
+  :root #charselect:not(.creating) .cs-brand { font-size: clamp(10px, 3.2vw, 16px); letter-spacing: 0.28em; }
+  :root #charselect:not(.creating) .cs-account { font-size: 11px; max-width: 70vw; }
+  :root #charselect:not(.creating) .cs-stage { grid-row: 2; }
+  :root #charselect:not(.creating) .cs-plate { padding-inline: 2px; }
+  :root #charselect:not(.creating) .cs-plate b {
+    max-width: min(26vw, 104px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: clamp(9px, 2.6vw, 12px);
+    letter-spacing: 0;
+  }
+  :root #charselect:not(.creating) .cs-panel {
+    grid-row: 3;
+    max-width: none;
+    height: clamp(210px, 35dvh, 348px);
+    max-height: none;
+  }
+  :root #charselect.single-character:not(.creating) .cs-panel { height: auto; }
+  :root #charselect .cs-sync-error { overflow-y: auto; touch-action: pan-y; }
+  :root #charselect.single-character .cs-list { flex: none; }
+  :root #charselect:not(.creating) .cs-panel-head { padding: 1px 5px 1px 10px; flex: none; font-size: 9px; letter-spacing: 1px; }
+  :root #charselect:not(.creating) .cs-panel-head b { gap: 8px; }
+  :root #charselect:not(.creating) #cs-panel-minimize { width: 44px; }
+  :root #charselect:not(.creating) .cs-search { position: absolute; inset: 5px 56px auto 45%; padding: 0; }
+  :root #charselect:not(.creating) #cs-search { box-sizing: border-box; height: 36px; min-width: 0; font-size: 16px; }
+  :root #charselect:not(.creating) .cs-group { padding: 4px 2px; margin: 2px 0; }
+  :root #charselect:not(.creating) .cs-slots { padding: 3px 6px 0; }
+  :root #charselect:not(.creating) .cs-foot { flex: none; padding: 5px 8px 7px; }
+  :root #charselect:not(.creating) .cs-foot .cs-icon { width: 44px; min-height: 44px; }
+  :root #charselect:not(.creating) .cs-enter { grid-row: 4; transform: none; gap: 4px; padding-top: 10px; }
+  :root #charselect:not(.creating) .cs-name { font-size: clamp(11px, 3.4vw, 16px); }
+  :root #charselect:not(.creating) .cs-enter-actions { align-self: stretch; margin-left: calc(var(--back-width) + 12px); }
+  :root #charselect:not(.creating) #cs-back {
+    position: relative;
+    inset: auto;
+    grid-area: 4 / 1;
+    align-self: end;
+    gap: 5px;
+  }
+  :root #charselect:not(.creating) #cs-choose-world,
+  :root #charselect:not(.creating) #cs-back { width: 100%; min-width: 0; min-height: 44px; padding: 8px 4px; font-size: clamp(10px, 3vw, 13px); }
+  :root #charselect:not(.creating) .cs-toggle { display: none; }
+}
