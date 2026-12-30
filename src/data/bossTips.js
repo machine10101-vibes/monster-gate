@@ -4,6 +4,7 @@
  * Group Finder shows it. Each follows from where the marks land and when; tests/finder-guide.test.js walks them.
  */
 export const BOSS_TIPS = {
+  giantrat: [null, 'Step out of the bubbling circle. As the first jet dies, step back in before the outer ring erupts.'],
   wraith: ['Spirit Orbs', 'It keeps its distance and throws. Close in, and step aside as an orb leaves its hand.'],
   tuskbeetle: ['The Ram', 'Its wing cases open before it runs. Step aside: it goes in a straight line.'],
   giantbudgedragon: [null, 'She lands where you stand. Run well clear: the ground jumps further out a moment later.'],

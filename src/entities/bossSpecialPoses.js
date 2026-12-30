@@ -52,6 +52,11 @@ const rear = (add, shift, body, lean, hz, y) => {
 const flex = (add, joints, side, by) => joints.forEach((g, j) => add(g, 'z', side * by * (j ? 1 : 0.7)));
 
 export const BODY = {
+  giantrat: ({ k, add, p }) => {
+    const rear = k([-1.3, 0], [-0.26, 1], [0.1, 0], [0.92, 0.8], [1.15, 0], [1.5, 0]);
+    add(p.chest, 'x', -0.36 * rear);
+    add(p.jaw, 'x', 0.55 * rear);
+  },
   ...(WYRM.body && { sunwyrm: WYRM.body }),
   ...(LORD.body && { undyinglord: LORD.body }),
   darkprince: ({ s, k, root }) => {

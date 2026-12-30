@@ -1,3 +1,4 @@
+import { RAT_KIT } from '../src/data/giantRat.js';
 import http from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
@@ -167,7 +168,7 @@ const GREAT_SPHINX_KIT = { skills: GREAT_SPHINX_SKILLS, cooldown: GREAT_SPHINX_C
  * Juggernaut and the Shadow King, the twenty of the Starfall Orrery and Castle Sangrave, and the twenty of Castle
  * Hollowmere and the Loomdeep.
  */
-const AREA_BOSS_KITS = { cyclopsking: CYCLOPS_KING_KIT, magmalord: MAGMA_LORD_KIT, pittyrant: PIT_TYRANT_KIT, greatsphinx: GREAT_SPHINX_KIT, ...THRONE_KITS, ...GRAND_KITS, ...GREAT_KITS };
+const AREA_BOSS_KITS = { giantrat: RAT_KIT, cyclopsking: CYCLOPS_KING_KIT, magmalord: MAGMA_LORD_KIT, pittyrant: PIT_TYRANT_KIT, greatsphinx: GREAT_SPHINX_KIT, ...THRONE_KITS, ...GRAND_KITS, ...GREAT_KITS };
 /** The ground each boss keeps its signature attack to (src/data/bossSpecials.js): its ring, or this far round where it lives. */
 const SPECIAL_RINGS = Object.fromEntries(Object.entries({
   giantbudgedragon: GIANT_BUDGE_KIT, varkarn: VARKARN_KIT, morrowgaunt: MORROW_KIT, bellwarden: BELLWARDEN_KIT, velthra: VELTHRA_KIT, skyrend: SKYREND_KIT,
@@ -2629,7 +2630,7 @@ export class World {
       const distance = Math.hypot(dx, dz);
       if (t < (monster.stunUntil || 0)) {
         // Stunned or flinching: no step, no strike (solo monsters do the same).
-        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || BELLWARDEN_STATES.has(monster.state) || MORROW_STATES.has(monster.state) || VELTHRA_STATES.has(monster.state) || SKYREND_STATES.has(monster.state) || QUAGMAW_STATES.has(monster.state) || GRIMTHRESH_STATES.has(monster.state) || SOBEKAR_STATES.has(monster.state) || PIRATE_KING_STATES.has(monster.state) || DARK_PRINCE_STATES.has(monster.state) || BLACK_ROCK_STATES.has(monster.state) || CYCLOPS_KING_STATES.has(monster.state) || MAGMA_LORD_STATES.has(monster.state) || PIT_TYRANT_STATES.has(monster.state) || GREAT_SPHINX_STATES.has(monster.state) || GRAND_STATES.has(monster.state) || THRONE_STATES.has(monster.state) || specialIn(monster.type, monster.state)) monster.state = 'recover';
+        if (['windup', 'attack'].includes(monster.state) || GIANT_BUDGE_STATES.has(monster.state) || BELLWARDEN_STATES.has(monster.state) || MORROW_STATES.has(monster.state) || VELTHRA_STATES.has(monster.state) || SKYREND_STATES.has(monster.state) || QUAGMAW_STATES.has(monster.state) || GRIMTHRESH_STATES.has(monster.state) || SOBEKAR_STATES.has(monster.state) || PIRATE_KING_STATES.has(monster.state) || DARK_PRINCE_STATES.has(monster.state) || BLACK_ROCK_STATES.has(monster.state) || CYCLOPS_KING_STATES.has(monster.state) || MAGMA_LORD_STATES.has(monster.state) || RAT_KIT.states.has(monster.state) || PIT_TYRANT_STATES.has(monster.state) || GREAT_SPHINX_STATES.has(monster.state) || GRAND_STATES.has(monster.state) || THRONE_STATES.has(monster.state) || specialIn(monster.type, monster.state)) monster.state = 'recover';
         monster.recoverAt = Math.max(monster.recoverAt || 0, monster.stunUntil);
         monster.mv = 0;
         if (monster.state !== previous.state) this.dirtyMonsters.add(monster.id);

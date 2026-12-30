@@ -9,6 +9,7 @@ import { FINDER_INSTANCES } from '../src/data/groupFinder.js';
 const at = (deg, r, z = 0) => [Math.sin((deg * Math.PI) / 180) * r, z + Math.cos((deg * Math.PI) / 180) * r];
 const AIM = 8;
 const WALKS = {
+  giantrat: (t) => (t < 0.4 ? [3.4, AIM] : [0, AIM]),
   giantbudgedragon: () => at(90, 9.6, AIM),
   darksycledragon: (t) => (t < 0.4 ? [0, AIM] : at(90, 4.5, AIM)),
   volcanum: (t) => (t < 0.2 ? at(30, 3.3, AIM) : [0, AIM]),

@@ -19,7 +19,7 @@ const sets = [
   ['skyrend', 'skyrend', 5, 'NHCWW', 'A storm gryphon’s hooked beak and electric crest', ['Thunderclap', 'Gale Feather', 'Stormglass', 'Aerie Watch', 'Bolt Strike']],
   ['quagmaw', 'quagmaw', 5, 'HRWCH', 'Three hydra heads with venom-green eyes', ['Bog Fury', 'Marsh Hawk', 'Fenlight', 'Mireward', 'Venom Bite']],
   ['grimthresh', 'grimthresh', 5, 'WNHWH', 'A stitched harvest lantern under a crooked hat', ['Sheaf Splitter', 'Field Crow', 'Wick Flame', 'Harvest Guard', 'Straw Knife']],
-  ['sewers', 'wraith', 1, 'WWHWR', 'A violet gaze beneath an empty hood', ['Spectral Grip', 'Drain Runner', 'Gate Whisper', 'Spirit Ward', 'Veilwalker'], 'warrens'],
+  ['sewers', 'giantrat', 1, 'WWHWR', 'A violet gaze beneath an empty hood', ['Spectral Grip', 'Drain Runner', 'Gate Whisper', 'Spirit Ward', 'Veilwalker'], 'sump'],
   ['mine', 'tuskbeetle', 2, 'WHWRR', 'A copper scarab with a pair of ivory tusks', ['Orebreaker', 'Copperwing', 'Vein Spark', 'Pit Guardian', 'Tunnel Fang'], 'motherlode'],
   ['deeps', 'tuskbeetle', 2, 'RCWRH', 'A scarab studded with cave amethysts', ['Vaultbreaker', 'Echo Scout', 'Grotto Star', 'Deepwatch', 'Crystal Barb'], 'echo'],
   ['blackrock', 'blackrockking', 5, 'CRWNN', 'A black iron crown and braided russet beard', ['King’s Anvil', 'Boltmaster', 'Slag Rune', 'Delvekeeper', 'Forge Shadow']],
