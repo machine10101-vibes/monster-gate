@@ -1,3 +1,4 @@
+import { RAT_KIT } from '../data/giantRat.js';
 import { FEL_BOLT } from '../data/orcWarband.js';
 import { GIANT_BUDGE_RAGE, GIANT_BUDGE_SKILLS } from '../data/giantBudge.js';
 import { VARKARN_RAGE, VARKARN_SKILLS } from '../data/varkarn.js';
@@ -34,6 +35,7 @@ const KITS = {
   bellwarden: [BELLWARDEN_SKILLS, BELLWARDEN_RAGE], velthra: [VELTHRA_SKILLS, VELTHRA_RAGE], skyrend: [SKYREND_SKILLS, SKYREND_RAGE],
   quagmaw: [QUAGMAW_SKILLS, QUAGMAW_RAGE], grimthresh: [GRIMTHRESH_SKILLS, GRIMTHRESH_RAGE], sobekar: [SOBEKAR_SKILLS, SOBEKAR_RAGE],
   pirateking: [PIRATE_KING_SKILLS, PIRATE_KING_RAGE], darkprince: [DARK_PRINCE_SKILLS, DARK_PRINCE_RAGE], blackrockking: [BLACK_ROCK_SKILLS, BLACK_ROCK_RAGE],
+  giantrat: [RAT_KIT.skills, RAT_KIT.rage],
   cyclopsking: [CYCLOPS_KING_SKILLS, CYCLOPS_KING_RAGE], magmalord: [MAGMA_LORD_SKILLS, MAGMA_LORD_RAGE], pittyrant: [PIT_TYRANT_SKILLS, PIT_TYRANT_RAGE],
   greatsphinx: [GREAT_SPHINX_SKILLS, GREAT_SPHINX_RAGE], holyjuggernaut: [HOLY_JUGGERNAUT_SKILLS, THRONE_RAGE], shadowking: [SHADOW_KING_SKILLS, THRONE_RAGE],
   ...Object.fromEntries(Object.entries(GREAT_BOSSES).map(([type, b]) => [type, [b.skills, GREAT_RAGE]])),

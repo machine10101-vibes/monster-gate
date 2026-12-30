@@ -135,8 +135,8 @@ export const CAS_DENS = {
     banner: ['Beneath the Royal City', 'The Falenstine Sewers'],
     area: 'Falenstine',
     areaBanner: ['The Royal City', 'Falenstine'],
-    hint: 'The Falenstine Sewers — a stair down into the city drains. Slimes and wraiths: a hunt for any level. Walk down the stair to go in.',
-    enterNote: 'Drains, cisterns and overflow vaults under the whole city. Mind the slime.',
+    hint: 'The Falenstine Sewers — a stair down into the city drains. Slimes, wraiths and a giant rat. A hunt for any level. Walk down the stair to go in.',
+    enterNote: 'Follow the green lanterns past the Great Cistern. The giant rat nests between the Slime Warrens and the Outfall.',
     theme: 'sewer',
     ox: 1100,
     oz: 1300,
@@ -154,8 +154,10 @@ export const CAS_DENS = {
       { id: 'outfall', name: 'The Outfall', x: 38, z: 26, r: 10, h: 2.0, square: true },
       { id: 'warrens', name: 'The Slime Warrens', x: 100, z: 26, r: 12, h: 2.0, square: true },
       { id: 'kingsdrain', name: 'The Kingsdrain', x: 162, z: 26, r: 10, h: 2.0, square: true },
+      { id: 'sump', name: 'The Brood Sump', x: 69, z: 54, r: 13, h: 2.0, square: true },
     ],
     tunnels: [
+      ['warrens', 'sump', 3.6], ['outfall', 'sump', 3.6],
       ['stair', 'hub', 3.4], ['hub', 'cistern', 3.6], ['hub', 'westjunction', 3.4], ['hub', 'eastjunction', 3.4],
       ['westjunction', 'westvault', 3.4], ['eastjunction', 'eastvault', 3.4], ['westvault', 'cistern', 3.4], ['eastvault', 'cistern', 3.4],
       ['westvault', 'outfall', 3.4], ['eastvault', 'kingsdrain', 3.4], ['cistern', 'warrens', 3.6], ['outfall', 'warrens', 3.4], ['kingsdrain', 'warrens', 3.4],
@@ -171,8 +173,10 @@ export const CAS_DENS = {
       ['voidslime', 'cistern', 2.5, 0.8], ['wraith', 'cistern', 4.6, 0.8],
       ['voidslime', 'outfall', 0.8, 0.5], ['wraith', 'kingsdrain', 3.9, 0.5],
       ['slime', 'warrens', 0.3, 0.6], ['voidslime', 'warrens', 1.9, 0.6], ['slime', 'warrens', 3.5, 0.6], ['wraith', 'warrens', 5.0, 0.5],
+      ['giantrat', 'sump', 0, 0],
     ],
     delay: 20,
+    delays: { giantrat: 60 },
     level: 1,
   },
   mine: {
@@ -896,7 +900,7 @@ export function roomSpot(den, roomId, turn, out) {
 
 /** The den's monster posts in world coordinates: { type, x, z, delay }, and `crew` where the den groups them. */
 export function denPosts(den) {
-  return den.posts.map(([type, roomId, turn, out, crew]) => ({ type, ...roomSpot(den, roomId, turn, out), delay: den.delay, ...(crew ? { crew } : {}) }));
+  return den.posts.map(([type, roomId, turn, out, crew]) => ({ type, ...roomSpot(den, roomId, turn, out), delay: den.delays?.[type] ?? den.delay, ...(crew ? { crew } : {}) }));
 }
 
 /**

@@ -30,6 +30,10 @@ export const SPECIAL_RAGE = 1.25;
 export const SPECIAL_COOLDOWN = { calm: [15, 20], enraged: [11, 15], first: [7, 10] };
 
 export const BOSS_SPECIALS = {
+  giantrat: {
+    name: 'drainburst', title: 'Drain Burst', wind: 1.3, strike: 1.6, rest: 1.6, dmg: 4, knock: 0.7, range: [0, 12], aimed: true,
+    marks: (b) => [circle(b.ax, b.az, 2.6, 0.1), ring(b.ax, b.az, 2.6, 5.2, 1.15)],
+  },
   // She bounds into the air and comes down flat on whoever she was looking at; the ground jumps all round her.
   giantbudgedragon: {
     name: 'bellyflop', title: 'Belly Flop', wind: 1.1, strike: 1.7, rest: 1.8, dmg: 8, knock: 1.5, range: [3, 13], aimed: true, keep: 3,

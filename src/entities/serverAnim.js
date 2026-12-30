@@ -173,6 +173,7 @@ export function serverAnimState(type, state, stroke = 0) {
   if (type === 'hellbrute' || type === 'tombjackal') return s === 'windup' ? 'windS' : s === 'attack' ? 'strikeS' : s;
   if (type === 'hellcaller' || type === 'embalmer' || type === 'sunvizier') return s === 'windup' ? 'windP' : s === 'attack' ? 'strikeP' : s;
   if (type === 'chainwarden') return s === 'windup' ? 'windO' : s === 'attack' ? 'strikeO' : s;
+  if (type === 'giantrat') return s === 'windup' ? 'gnashwind' : s === 'attack' ? 'gnash' : s;
   if (type === 'pittyrant') return s === 'windup' ? 'hellcleavewind' : s === 'attack' ? 'hellcleave' : s;
   if (type === 'greatsphinx') return s === 'windup' ? 'pawfallwind' : s === 'attack' ? 'pawfall' : s;
   // Castle Hollowmere and the Loomdeep: those who strike hew across, those who cast throw down a marked line, and a

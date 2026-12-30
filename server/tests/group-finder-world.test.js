@@ -135,7 +135,7 @@ test('the board follows the hunters who wait, and the boss of a den as it falls 
     await until(() => ann.board);
     const row = (id) => ann.board.rows.find((r) => r[0] === id);
     assert.deepEqual(row('budge'), ['budge', 0, 0, 1, 0]);
-    assert.equal(row('sewers')[3], -1, 'no single monster rules the sewers');
+    assert.equal(row('sewers')[3], 1, 'the giant rat is up');
     const { x, z } = finderInstance('budge');
     ann.send('move', { x, y: 0, z, yaw: 0, move: 0, zone: 'cave' });
     await until(() => srv.world.dens.of(ann.id));

@@ -1,3 +1,4 @@
+import { ratFamily } from './giantRat.js';
 import * as beasts from './beastAI.js';
 import * as pirates from './pirateAI.js';
 import * as desert from './desertAI.js';
@@ -36,7 +37,7 @@ import { GRAND_FAMILIES } from './grand/index.js';
  *   animate(m, dt, ctx) -> { rootY, rootX }
  *   dead(m, dt, ctx)
  */
-export const FAMILIES = [beasts, pirates, desert, forest, farm, grandiose, hollow, barrow, belfry, briar, aerie, fen, sheaf, demons, basin, cove, court, delve, fold, emberdeep, thrones, lords, hellmaw, tomb, great, ...GRAND_FAMILIES];
+export const FAMILIES = [ratFamily, beasts, pirates, desert, forest, farm, grandiose, hollow, barrow, belfry, briar, aerie, fen, sheaf, demons, basin, cove, court, delve, fold, emberdeep, thrones, lords, hellmaw, tomb, great, ...GRAND_FAMILIES];
 
 export const FAMILY_BY_TYPE = new Map();
 export const FAMILY_DEFS = {};

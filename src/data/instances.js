@@ -54,7 +54,7 @@ export const INSTANCES = [
   den('skyrend', 'The Thunderhold Aerie', 'skyrend', ['stormfledgling', 'skyrend'], inSkyrendDen),
   den('quagmaw', 'The Drowned Fen', 'quagmaw', ['bogling', 'quagmaw'], inQuagmawDen),
   den('grimthresh', 'The Last Sheaf', 'grimthresh', ['strawling', 'grimthresh'], inGrimthreshDen),
-  cas('sewers', 'wraith'),
+  cas('sewers', 'giantrat', ['giantrat']),
   cas('mine', 'tuskbeetle'),
   cas('deeps', 'tuskbeetle'),
   cas('blackrock', 'blackrockking', ['darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'blackrockking']),
