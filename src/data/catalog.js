@@ -2448,11 +2448,11 @@ GEAR.push(
   mountPiece('horse', 'Bay Riding Horse', 'A sound, even-tempered bay in a tooled saddle with a green wool blanket, saddlebags and a bedroll.'),
   mountPiece('alpha', 'Alpha Warhorse', 'A black stallion a head taller than any horse in the stable, barded in gold-edged steel over crimson.'),
   mountPiece('dash', 'Dash Alpha Warhorse', 'A dappled grey in Dash-blue plate, steel feathers swept back down his neck and wings at his heels, the Dash mark on the boss of his chestplate. One of only a hundred.'),
-  mountPiece('solana', 'Solana Alpha Warhorse', 'A jet-black stallion in obsidian plate whose edges burn from green to violet, the Solana mark alight on his chestplate. One of only a hundred.'),
-  mountPiece('klever', 'Klever Alpha Warhorse', 'A plum-dark stallion in plate that runs from rose to violet, edged in white, the Klever mark on his chestplate. One of only a hundred.'),
-  mountPiece('cronos', 'Cronos Alpha Warhorse', 'A slate roan stallion in navy plate etched with honeycomb and edged in silver, the Cronos mark on his chestplate. One of only a hundred.'),
+  mountPiece('solana', 'Solana Alpha Warhorse', 'A jet-black stallion with stars in his coat and the northern lights for a mane and tail, crowned with seven rays, the Solana mark alight on his chestplate. One of only a hundred.'),
+  mountPiece('klever', 'Klever Alpha Warhorse', 'A plum-dark stallion in plate cut like gems, rose to violet, with lit crystals down his neck and over his quarters, the Klever mark on his chestplate. One of only a hundred.'),
+  mountPiece('cronos', 'Cronos Alpha Warhorse', 'A slate roan stallion under a standing crest of silver hair, in navy honeycomb plate with six-sided shields over his quarters, the Cronos mark on his chestplate. One of only a hundred.'),
   mountPiece('battleraptor', 'Battle Raptor', 'A Sickleclaw in gold-edged river steel, called by the Battle Raptor Whistle from Sobekar.'),
-  mountPiece('battlebeetle', 'Battle Beetle', 'A Tusk Beetle with a gold-banded shell and a ruby harness, called by the Battle Beetle Whistle from Varkarn the Unbreakable.'),
+  mountPiece('battlebeetle', 'Battle Beetle', 'A Tusk Beetle under a cloth of suns, with rubies round its shell and a lamp on each horn, called by the Battle Beetle Whistle from Varkarn the Unbreakable.'),
 );
 
 export const gearById = (id) => GEAR.find((g) => g.id === id);

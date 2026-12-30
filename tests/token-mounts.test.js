@@ -140,7 +140,9 @@ test('each token warhorse is sculpted with its logo at the centre of the chestpl
     assert.ok(back < -0.38 && back > -0.78, `${id}: behind the saddle, ahead of the tail (${back})`);
     assert.ok(croup.scale > 0.6 && croup.scale < 1);
     const tri = (g) => (g?.solid ? g.solid.index.count / 3 : 0) + (g?.glow ? g.glow.index.count / 3 : 0);
-    assert.ok(tri(k.geos.neck) > tri(alpha.geos.neck) + 400, `${id}: blades down the crinet`);
+    // A ridge down the crinet, or, on the Solana horse, whose mane is loose over it, a crown on the poll.
+    const [part, more] = id === 'solana' ? ['head', 'rays'] : ['neck', 'blades'];
+    assert.ok(tri(k.geos[part]) > tri(alpha.geos[part]) + 400, `${id}: ${more}`);
     assert.ok(k.geos.neck.glow && k.geos.head.glow && k.geos.hoofFL.glow, `${id}: lit blade edges, horn and shoes`);
     seen.add(k.tris);
   }

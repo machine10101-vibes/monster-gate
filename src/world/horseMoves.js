@@ -151,7 +151,6 @@ const mostly = (gw) => {
  * itself says how many of them there were.
  */
 export function hoofFalls(model, from, to) {
-  if (model.animateMount) return Number(to < from || (from < 0.5 && to >= 0.5));
   if (model.gone) {
     const n = model.gone.fell;
     model.gone.fell = 0;
@@ -184,7 +183,8 @@ const SPELL = 6.5;
  * nose down), turn (looking to its left), nod, tilt, jaw, ears (0 pricked, 1 flat), flap (the mane), whisk (the tail), low and
  * lean (the croup sinking and going to a side), and hoof: [which, how far picked up, forward, out, how far it hangs] (or hooves,
  * one of those for each of several); rear (0..1, up on its hind legs) and strike (its fore hooves in the air), bob and back (the
- * trunk higher and further forward over its hooves, metres) and wing (what it has over its quarters opened, 0..1).
+ * trunk higher and further forward over its hooves, metres), wing (what it has over its quarters opened, 0..1) and float (its hair
+ * lifted as by a wind of its own, 0..1).
  */
 export const HABITS = {
   stand() {},
@@ -313,6 +313,66 @@ export const HABITS = {
     h.blow = off;
     h.wing = max(0.55 * k + 0.12 * rock, off);
   },
+  /** Its head up and a hoof held, its hair rising round it. */
+  shine(h, s, side) {
+    const k = hold(s, 0.5, 6, 1, 0.9);
+    const up = hold(s, 1.1, 4.3, 0.6, 0.45);
+    h.neck = -0.22 * k;
+    h.curl = 0.12 * k + 0.03 * wave(s, 1.4, 5.4, 0.4);
+    h.turn = side * k * 0.42 * sin((s - 0.5) * 1.15);
+    h.hoof = [side > 0 ? 0 : 1, 0.2 * up, 0.12 * up, 0, 0.8 * up];
+    h.prick = k;
+    h.float = k;
+  },
+  /** Hot: a hind hoof lashed out behind, and then its quarters thrown up and both of them. */
+  kick(h, s, side) {
+    const k = hold(s, 0.4, 4.6, 0.5, 0.8);
+    // Gathered under it, thrown back, and set down again.
+    const lash = (a, long) => [hold(s, a, a + long, 0.3, 0.34), ramp(a + 0.3, a + 0.52, s) * (1 - ramp(a + long - 0.62, a + long - 0.2, s))];
+    const [up1, out1] = lash(0.8, 1.3);
+    const [up2, out2] = lash(2.35, 1.5);
+    const hind = (i, up, out) => [i, 0.16 * up + (0.42 + 0.22 * out2) * out, 0.12 * up - 0.95 * out, 0, 0.7 * up + 0.9 * out];
+    const near = side > 0 ? 2 : 3;
+    h.hooves = [hind(near, max(up1, up2), max(out1, out2)), hind(5 - near, up2, out2)];
+    h.bow = 0.05 * k + 0.05 * out1 + 0.06 * up2 + 0.3 * out2;
+    h.bob = -0.03 * up2 + 0.13 * out2;
+    h.lean = side * out1;
+    h.neck = 0.3 * k - 0.1 * out2;
+    h.turn = side * 0.42 * k * (1 - out2);
+    h.ears = k;
+    h.jaw = 0.09 * out2;
+    h.whisk = 0.8 * k * (1 - out2);
+    h.wing = 0.4 * k + 0.6 * max(out1, out2);
+    h.blow = hold(s, 4.1, 5, 0.15, 0.4);
+  },
+  /** A courtier's bow: one foreleg put out before it, the other drawn back under it, its nose to its chest. */
+  bow(h, s, side) {
+    const k = hold(s, 0.4, 5.8, 1.4, 1.3);
+    const near = side > 0 ? 0 : 1;
+    h.hooves = [[near, 0.05 * hold(s, 0.5, 1.6, 0.4), 0.42 * k, 0.02 * k, 0], [1 - near, 0.05 * k, -0.42 * k, 0, 1.5 * k]];
+    h.bow = 0.46 * k;
+    h.bob = -0.3 * k;
+    h.back = -0.2 * k;
+    h.neck = 0.1 * k;
+    h.curl = 0.42 * k + 0.06 * wave(s, 1.9, 4.2, 0.5);
+    h.nod = 0.3 * k;
+    h.prick = k * 0.5;
+    h.eyes = 0.5 * hold(s, 1.6, 4.4, 0.4);
+    h.wing = 0.8 * k;
+  },
+  /** The levade: up on its haunches, no higher than that, its fore hooves folded, and held. */
+  levade(h, s) {
+    const k = ramp(0.9, 2, s) * (1 - ramp(4.2, 5, s));
+    const sink = hold(s, 0.4, 1.4, 0.45);
+    h.rear = 0.68 * k;
+    h.strike = 4.2;
+    h.bow = 0.05 * sink;
+    h.curl = 0.12 * sink + 0.36 * k;
+    h.nod = 0.12 * k;
+    h.prick = k;
+    h.wing = k;
+    h.blow = hold(s, 4.9, 5.7, 0.15, 0.4);
+  },
   whinny(h, s) {
     const k = hold(s, 0.6, 2.8, 0.35, 0.5);
     h.neck = -0.28 * k;
@@ -430,7 +490,7 @@ export function rigHorse(model, g, manner = {}) {
   const meshes = (o) => o.children.filter((c) => c.isMesh);
   model.bent = { body: meshes(g.body), neck: meshes(g.neck), mane: meshes(g.mane), lock: meshes(g.lock), capes: [meshes(g.capeL), meshes(g.capeR)], bib: meshes(g.bib), wings: [meshes(g.wingL), meshes(g.wingR)] };
   model.legs = legs.map((l, i) => legOf(model, i, [l.up, ...(l.gas ? [l.gas] : []), l.low, l.foot, l.hoof]));
-  model.manner = { habits: OFTEN, proud: 0, stretch: 0, ...manner };
+  model.manner = { habits: OFTEN, proud: 0, stretch: 0, drift: 0, hair: 1, ...manner };
   model.gait = { walk: 0, trot: 0, canter: 0, gallop: 0 };
   model.phase = 0;
   model.sway = {};
@@ -483,6 +543,24 @@ export function blades(model, { dt, t, move, still, acc, fast, turn, h, beat, st
     const shiver = still0 ? 0 : fast * 0.028 * sin(G.wind * 5 + i * 2) + move * 0.02 * beat(2, 0.3 + i * 0.1);
     o.rotation.set(-0.16 + open * 0.42 + idle + shiver, -s * (0.02 + open * 0.42 + fast * 0.03), -s * open * 0.12);
     set(bent.wings[i], 0, -0.12 - fast * 0.18 + open * 0.75 + idle);
+  });
+}
+
+/** The crystals over the quarters of the Klever horse: they lie down as it runs, and bristle when it is roused. */
+export function bristles(model, { dt, t, fast, acc, h, still, still0 }) {
+  model.parts.wings.forEach((o, i) => {
+    const s = i ? -1 : 1;
+    const up = after(model.sway, `wing${i}`, clamp(h.wing + max(0, -acc) * 0.6 - fast * 0.7, -0.8, 1.1), 210, 13, dt);
+    o.rotation.set(up * 0.24 + (still0 ? 0 : 0.012 * still * sin(t * 1.7 + i)), 0, -s * up * 0.1);
+  });
+}
+
+/** The shields over the quarters of the Cronos horse: they ride up and settle with its stride. */
+export function shields(model, { dt, t, move, still, still0, h, beat, acc }) {
+  model.parts.wings.forEach((o, i) => {
+    const s = i ? -1 : 1;
+    const up = after(model.sway, `wing${i}`, clamp(h.wing + move * 0.35 * max(0, beat(2, 0.4 + i * 0.12)) + max(0, -acc) * 0.4, 0, 1.1), 160, 12, dt);
+    o.rotation.set(0, -s * up * 0.05, s * (up * 0.2 + (still0 ? 0 : 0.008 * still * sin(t * 1.2 + i))));
   });
 }
 
@@ -562,7 +640,7 @@ export function moveHorse(model, t, dt, speed, opts = {}) {
   };
 
   /* What it is doing as it stands. */
-  const h = { neck: 0, curl: 0, reach: 0, bow: 0, turn: 0, nod: 0, tilt: 0, jaw: 0, ears: 0, prick: 0, flap: 0, whisk: 0, lean: 0, eyes: 0, blow: 0, rear: 0, strike: 0, bob: 0, back: 0, wing: 0, hoof: null, hooves: null };
+  const h = { neck: 0, curl: 0, reach: 0, bow: 0, turn: 0, nod: 0, tilt: 0, jaw: 0, ears: 0, prick: 0, flap: 0, whisk: 0, lean: 0, eyes: 0, blow: 0, rear: 0, strike: 0, bob: 0, back: 0, wing: 0, float: 0, hoof: null, hooves: null };
   G.stood = go || abs(turn) > 0.6 ? 0 : G.stood + dt;
   const settled = opts.still ? 0 : ramp(0.5, 1.4, G.stood);
   if (opts.graze) HABITS.graze(h, 3.4 + sin(t * 0.7) * 1.4, 1);
@@ -936,23 +1014,25 @@ function carry(model, { h, t, dt, move, still, turn, acc, fast, leap, gallop, ph
   p.jaw.rotation.x = clamp(h.jaw + champ + gallop * 0.03 + (G.puff || 0) * 0.03 * (0.5 + 0.5 * breath), 0, 0.22);
 
   /* The hair. */
-  G.wind = (G.wind || 0) + dt * (1.3 + 12 * fast + 3 * gw.trot);
+  // (Hair that is not quite hair hangs in the air a little as it is, and more when it likes.)
+  const drift = manner.drift * (0.45 + 0.55 * h.float) * (1 - fast);
+  G.wind = (G.wind || 0) + dt * (1.3 + 12 * fast + 3 * gw.trot + 1.4 * drift);
   const jolt = gw.trot * 0.16 * max(0, beat(2, 0.62)) + gw.canter * 0.22 * beat(1, 0.02) + gallop * 0.2 * beat(1, 0);
-  const lift = after(Y, 'lift', gw.canter * 0.4 + gallop * 0.82 + gw.trot * 0.1 + jolt + push * 0.1, 85, 9, dt);
+  const lift = after(Y, 'lift', gw.canter * 0.4 + gallop * 0.82 + gw.trot * 0.1 + jolt + push * 0.1 + drift * (0.42 + (still0 ? 0 : 0.16 * sin(t * 0.8))), 85, 9, dt);
   const blown = after(Y, 'blown', clamp(turn * -0.22, -0.8, 0.8) * (0.3 + 0.7 * move) + h.flap - shake * 0.5 + (still0 ? 0 : sin(t * 0.9) * 0.05 + sin(t * 0.37 + 2) * 0.05), 75, 8, dt);
-  set(bent.mane, 5, blown);
-  set(bent.mane, 6, lift);
-  for (const o of bent.mane) ripple(o, 7, still0 ? 0 : 0.1 + 0.95 * fast + 0.3 * gw.trot + abs(h.flap) * 0.5, -G.wind);
+  set(bent.mane, 5, blown * manner.hair);
+  set(bent.mane, 6, lift * manner.hair);
+  for (const o of bent.mane) ripple(o, 7, still0 ? 0 : 0.1 + 0.95 * fast + 0.3 * gw.trot + abs(h.flap) * 0.5 + drift * 0.9, -G.wind);
   set(bent.lock, 0, max(-0.1, lift * 0.9 + max(0, -neck) * 0.1 + abs(shake) * 0.6) + (still0 ? 0 : fast * 0.25 * sin(G.wind * 1.4)));
   set(bent.lock, 1, blown * 0.8 + (still0 ? 0 : fast * 0.3 * sin(G.wind * 0.9 + 1)));
 
   /* The tail: hanging, swished at flies, and carried and streaming at speed. */
   const flies = still0 ? 0 : sin(t * 2.6) * max(0, sin(t * 0.29 + who)) ** 5 * still;
   const whisk = after(Y, 'whisk', (flies * 0.7 + h.whisk * sin(t * 6.4)) * 0.8 + clamp(turn * -0.12, -0.45, 0.45), 60, 7, dt);
-  const held = after(Y, 'held', gw.walk * 0.1 + gw.trot * 0.34 + gw.canter * 0.7 + gallop * 1.08 + proudly * 0.24 + abs(h.whisk) * 0.1 - p.croup.rotation.x * 0.5 - sit * 0.3, 50, 9, dt);
+  const held = after(Y, 'held', gw.walk * 0.1 + gw.trot * 0.34 + gw.canter * 0.7 + gallop * 1.08 + proudly * 0.24 + abs(h.whisk) * 0.1 - p.croup.rotation.x * 0.5 - sit * 0.3 + drift * 0.45, 50, 9, dt);
   const SHARE = [0.42, 0.28, 0.14, 0.08, 0.04];
   p.tails.forEach((o, i) => {
-    const roll = still0 ? 0 : (0.02 * still + 0.035 * gw.walk + 0.05 * gw.trot + 0.075 * gw.canter + 0.1 * gallop) * (0.4 + i * 0.3);
+    const roll = still0 ? 0 : (0.02 * still + 0.035 * gw.walk + 0.05 * gw.trot + 0.075 * gw.canter + 0.1 * gallop + 0.07 * drift) * (0.4 + i * 0.3);
     const beatOf = leap > 0.5 ? TAU * ph : 2 * TAU * ph;
     const x = held * SHARE[i] + roll * (move > 0.1 ? sin(beatOf - i * 0.95) : sin(t * 1.1 - i * 0.7)) - (i > 1 ? held * 0.05 * (i - 1) : 0);
     // Each joint a little later than the one above it.

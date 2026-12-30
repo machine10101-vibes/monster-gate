@@ -540,7 +540,10 @@ function joined(a, b) {
  * several parts, each with its own grain; they become one mesh. A part may be a function that carves it.
  */
 export function joinForms(spec, size, list) {
-  const work = joinSteps(spec, size, list);
+  return finish(joinSteps(spec, size, list));
+}
+/** Carves what is left of a creature that is being carved a part at a time. */
+export function finish(work) {
   let step = work.next();
   while (!step.done) step = work.next();
   return step.value;

@@ -20,7 +20,7 @@ const NEVER = { test: () => false };
 const AT_IT = /wind|pounce|recover|call/;
 
 /** A wing: folded along its side (0), or thrown `open` from it (1). `lift` raises it over its back, or below 0 brings it down before it. Each may be told its own, `to`. */
-function holdWing({ up, fore, hand, side, to }, both, high, swing, k) {
+export function holdWing({ up, fore, hand, side, to }, both, high, swing, k) {
   const [open, lift] = to || [both, high];
   const o = clamp(open, 0, 1);
   ease(up, lerp(1.2, -0.15, o) + swing * (1 - o), side * lerp(0.12, -0.3, o), side * (0.32 + 0.9 * o + 0.6 * lift), k);
@@ -39,13 +39,20 @@ const CREST = 9;
 export function buildSickleclaw() {
   const form = sickleRaptorForm();
   const model = buildTheropod(form, SICKLE_FORM, U, { stand: 1.7, wide: 1, arm: holdWing, feet: { lift: 0.26, hang: 0.3, soft: 0.03, stride: 1.04, roll: 0.9, busy: AT_IT, air: NEVER } });
+  hangSickle(model, form);
+  // It strikes with its feet; its jaw is found by itself.
+  setQuills(model, REST_WING, 0, 0);
+  return model;
+}
+/** Hangs its quills on it: those of its wings (`wing` as long as they grew: one that is ridden has them clipped), its tail and its crest. */
+export function hangSickle(model, form, { wing = 1 } = {}) {
   const { root, mat, parts: p } = model;
   const list = [];
   /* The wings: quills along the back of the forearm, and longer ones on the hand. */
   p.arms.forEach(({ fore, hand, side }, w) => {
     const lie = about(Z, 0);
-    for (let i = 0; i < SECOND; i++) list.push({ joint: fore, at: [side * (0.5 - i * 0.05) * U, (-0.2 - i * 0.98) * U, -0.5 * U], size: 0.66 + i * 0.045, lie, wing: w, side, i, far: false });
-    for (let i = 0; i < FIRST; i++) list.push({ joint: hand, at: [side * (0.2 - i * 0.05) * U, (-0.1 - i * 0.34) * U, -0.4 * U], size: [0.94, 1, 1.05, 1.03, 0.97, 0.86][i], lie, wing: w, side, i, far: true });
+    for (let i = 0; i < SECOND; i++) list.push({ joint: fore, at: [side * (0.5 - i * 0.05) * U, (-0.2 - i * 0.98) * U, -0.5 * U], size: (0.66 + i * 0.045) * wing, lie, wing: w, side, i, far: false });
+    for (let i = 0; i < FIRST; i++) list.push({ joint: hand, at: [side * (0.2 - i * 0.05) * U, (-0.1 - i * 0.34) * U, -0.4 * U], size: [0.94, 1, 1.05, 1.03, 0.97, 0.86][i] * wing, lie, wing: w, side, i, far: true });
   });
   /* The fan at the end of its tail: one straight behind, the rest in pairs up both sides of it. */
   const tail = p.tail[3];
@@ -61,14 +68,11 @@ export function buildSickleclaw() {
     joint: p.head, at: [(i % 2 ? 0.34 : -0.34) * U * (i ? 1 : 0), (2.2 - (i > 5 ? (i - 5) * 0.4 : 0)) * U, (1.7 - i * 0.5) * U], size: [0.6, 0.74, 0.84, 0.94, 1, 0.96, 0.88, 0.76, 0.62][i], lie: about(X, 0), i,
   })));
   model.quills = { flight, crest };
-  // It strikes with its feet; its jaw is found by itself.
-  setQuills(model, REST_WING, 0, 0);
-  return model;
 }
 const REST_WING = { open: [0, 0], drag: [0, 0], fan: 0, crest: 0.2, ruffle: 0 };
 
 /** Lays every quill: how far open each wing is, how its feathers trail as it beats (`drag`), its `fan`, its `crest`, and how its plumage stands on end. `ground` is the floor under one that lies on it. */
-function setQuills({ quills: { flight, crest } }, w, t, lean, ground) {
+export function setQuills({ quills: { flight, crest } }, w, t, lean, ground) {
   for (const f of flight.quills) {
     const r = f.turn;
     if (f.fan) {

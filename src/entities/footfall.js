@@ -66,12 +66,16 @@ const AIRBORNE = /leap|jump|pounce|^air|ascend|descend|fly|dive|vault|lunge/i;
  * into a gallop (speed squared over the length of the leg and the pull of the ground). `give` is how readily the body comes
  * down for a foot that is out of reach: 1, or less for one so low that it would be on the ground. `round` is how far
  * it may turn, in radians, while a foot stands: less for one so long that its hind feet swing wide, or with long feet.
+ * `sinks` is how quickly it does come down, a second: less for one that carries a rider.
  * `aside` is for one that goes with its side to where it is going (a crab): its feet are set by the way its body is turned.
  * `swivel` on a leg is a joint its hip hangs from that turns to face the foot (an insect's), so that the leg bends in the one plane.
  *
+ * With more than four legs, one set waits for the other to be down before it goes, unless the pose says that more of them may be off the ground at once:
+ * `walk.aloft`, for one whose wings bear it up as it runs.
+ *
  * A pose that has one of the legs in hand itself (a stamp, a buck) says so with `held` on it, 0 to 1.
  */
-export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, stay = [0.64, 0.36], beats = BEATS[legs.length] || inSets(legs.length), roll = 1, ball = 0.7, heels = true, hang = 1, tread = null, air = AIRBORNE, busy = BUSY, gallops = [2, 4], give = 1, round = 1.18, aside = false }) {
+export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, stay = [0.64, 0.36], beats = BEATS[legs.length] || inSets(legs.length), roll = 1, ball = 0.7, heels = true, hang = 1, tread = null, air = AIRBORNE, busy = BUSY, gallops = [2, 4], give = 1, round = 1.18, aside = false, sinks = 30 }) {
   model.root.updateMatrixWorld(true);
   const rootInv = new THREE.Matrix4().copy(model.root.matrixWorld).invert();
   const all = legs.map(({ hip, knee, foot, toes = null, talons = null, bend = 1, toe, heel, sole, wide = 0.8, swivel = null }) => {
@@ -101,7 +105,7 @@ export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, sta
   });
   const hipHigh = all.reduce((s, L) => s + L.hip.getWorldPosition(_v).applyMatrix4(rootInv).y, 0) / all.length;
   model.feet = all.map((L) => L.foot);
-  model.walk = { legs: all, hipHigh, lift, soft, stride, stay, beats, roll, heels, hang, tread, air, busy, gallops, give, round, aside, phase: 0, rate: 0, run: 0, pace: 0, speed: 0, going: false, drop: 0, free: 0, laid: false };
+  model.walk = { legs: all, hipHigh, lift, soft, stride, stay, beats, roll, heels, hang, tread, air, busy, gallops, give, round, aside, sinks, phase: 0, rate: 0, run: 0, pace: 0, speed: 0, going: false, drop: 0, free: 0, laid: false };
   model.settle = settleFeet;
   return model;
 }
@@ -310,7 +314,7 @@ export function settleFeet(m, dt) {
       if ((turn || L.due) && !L.gone) {
         // One set waits for the other to be down, and goes as soon as it is.
         if (legs.length > 4) {
-          L.due = up > legs.length / 2;
+          L.due = up > (W.aloft ?? legs.length / 2);
           if (L.due) return;
           up++;
         }
@@ -326,7 +330,7 @@ export function settleFeet(m, dt) {
       // One near the middle of a long body is not left far behind as it turns, but is twisted as far as it will go.
       if (legs.length > 4 && cos(L.yaw - yaw) < 0.72) late = max(late, 0.1);
       // With more than four legs, half of them are always enough to run on.
-      if ((late > 0.09 && up < (W.run > 0.5 && legs.length < 5 ? legs.length - 1 : legs.length / 2)) || (late > 0.16 && W.run > 0.25 && legs.length < 5)) {
+      if ((late > 0.09 && up < (W.run > 0.5 && legs.length < 5 ? legs.length - 1 : W.aloft ?? legs.length / 2)) || (late > 0.16 && W.run > 0.25 && legs.length < 5)) {
         up++;
         pick(L, clamp(0.5 / rate, 0.12, 0.3));
         L.hold = stay;
@@ -408,7 +412,7 @@ export function settleFeet(m, dt) {
   }
   // A crouch or a lunge may bring it right down; on its way it would sooner let a foot trail.
   drop = min(drop, (busy ? 0.45 : 0.2) * reach * W.give) * (1 - W.free);
-  W.drop += (drop - W.drop) * min(1, dt * (drop > W.drop ? 30 : 14));
+  W.drop += (drop - W.drop) * min(1, dt * (drop > W.drop ? W.sinks : 14));
   root.position.y -= W.drop / k;
   root.updateMatrix();
   _m.multiplyMatrices(o.matrix, root.matrix);

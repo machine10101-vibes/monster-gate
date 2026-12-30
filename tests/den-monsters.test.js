@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { MONSTER_BUILDERS } from '../src/entities/monsters.js';
-import { beetleMountKind } from '../src/entities/beetleMount.js';
+import { battleBeetleForm } from '../src/entities/battleBeetleForm.js';
 import { BELLWARDEN_POINTS, buildBellwarden } from '../src/entities/bellwarden.js';
 import { buildShellscuttler } from '../src/entities/shellscuttler.js';
 import { SCUTTLER_SHELLS } from '../src/entities/shellscuttlerForm.js';
@@ -54,8 +54,8 @@ test('Varkarn and the beetles keep the joints the game walks and strikes with', 
   assert.equal(b.legs.length, 6);
   for (const o of [v.head, v.neck, v.jaw, v.tail, ...v.legs, ...v.trunk, ...v.plates, ...v.spines, ...v.tusks, ...v.ears]) assert.ok(meshes(o).length);
   for (const o of [b.head, b.chest, b.belly, ...b.legs, ...b.tusks, ...b.cases, ...b.wings, ...b.feelers]) assert.ok(meshes(o).length);
-  // The one a hunter rides has a body of its own, with its tack on, and still costs less than a riding horse (about 127,000).
-  const ridden = beetleMountKind();
+  // The one a hunter rides is the same with its harness on, and still costs less than a riding horse.
+  const ridden = battleBeetleForm();
   assert.ok(ridden.tris > 50000 && ridden.tris < 100000, `the battle beetle: ${ridden.tris} triangles`);
 });
 

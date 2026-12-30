@@ -1,4 +1,4 @@
-import { carveEven, carveForm, clamp01, ell, horn, joinForms, less, loft, path, pair, toneAt, vnoise } from './giantForm.js';
+import { carveEven, carveForm, clamp01, ell, finish, horn, joinSteps, less, loft, path, pair, toneAt, vnoise } from './giantForm.js';
 import { AMBER, GOLD, HIDE, LACQUER, facets, frac, fur, gold, hide, ivory, lacquer, shellHorn, tri } from './ironhidePaint.js';
 
 /**
@@ -56,7 +56,7 @@ function onDome(a, z, more = 0) {
   return [sin(a) * (r + more), 11.6 + Math.cos(a) * (r + more), z];
 }
 /** The left wing case. */
-const wingCase = () => carveForm({
+const wingCase = () => ({
   K, pivot: BEETLE.case, box: [0, 16.4, 9, 32, -27, 9.4], blend: 0.4, core: HIDE[0], skin: 0.7,
   shapes: [
     less(shell, under, { d: (x) => x - 0.16 }),
@@ -87,7 +87,7 @@ const ramp = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t *
 
 /** A wing, folded straight back under its case: a clear honey-coloured leaf on a dark rib, with veins that fan out from its root. The left one. */
 const WING = 24;
-const wing = () => carveForm({
+const wing = () => ({
   K, pivot: [0, 0, 0], box: [-2, 10.4, -1.2, 1.4, -WING - 1, 1.6], blend: 0.2, core: 0x3a1a0a,
   shapes: [{
     tag: 'wing', hard: true,
@@ -114,7 +114,7 @@ const wing = () => carveForm({
 
 const tuft = (p, d, len, r, k, bend = [0, 0, 0]) => Object.assign(horn('lock', p, d, len, r, bend), { k });
 /** What the legs and the wing cases are hung on, and the gold wedge between the cases. */
-const trunk = () => carveEven({
+const trunk = () => ({ even: true,
   K: 1.5, pivot: BEETLE.body, box: [-12, 12, 4, 25.6, -11.5, 10], blend: 1, core: HIDE[0],
   shapes: [
     ell('hide', [0, 11.6, -1.4], [9.6, 5.8, 9.4]), ell('back', [0, 15.6, -1], [8.6, 5.4, 9]),
@@ -136,7 +136,7 @@ const BELLY = [[-24, 0, 12.6, 3, 3, 2.6], [-21, 0, 12.6, 6.8, 4.6, 4.4], [-15, 0
 const BAND = (z) => frac((z + 25.6) / 3.8);
 const belly = () => {
   const base = loft('band', 'z', BELLY, { hard: true });
-  return carveEven({
+  return { even: true,
     K: 1.6, pivot: BEETLE.belly, box: [-12, 12, 5, 21, -26, 0], blend: 0.4, core: HIDE[0],
     shapes: [{ ...base, d: (x, y, z) => base.d(x, y, z) - 0.75 * BAND(z) ** 1.6 + (BAND(z) < 0.12 ? 0.3 : 0) }],
     paint(q) {
@@ -147,7 +147,7 @@ const belly = () => {
       if (f > 0.86) return gold(q);
       return lacquer(q, f < 0.3 ? -0.2 : q.ny < -0.4 ? 0.2 : 0.06);
     },
-  });
+  };
 };
 
 /* ------------------------------------------------------------ its shield ------------------------------------------------------------ */
@@ -162,7 +162,7 @@ const chest = () => {
     const long = 2.6 + frac(i * 0.618) * 2.2;
     return pair(tuft([sin(a) * 6.4, 12.2 + Math.cos(a) * 6.2, 18], [sin(a) * 0.32, Math.cos(a) * 0.32 - 0.1, 1], long, 1.35, i + 40, [sin(a) * 0.3, -0.8, 0]));
   });
-  return carveEven({
+  return { even: true,
     K, pivot: BEETLE.chest, box: [-18, 18, 4, 31, 4.6, 34.4], blend: 0.8, core: HIDE[0], skin: 0.8,
     shapes: [
       {
@@ -201,7 +201,7 @@ const chest = () => {
       const flame = [[1.7, 0.7, 0.8], [5, 1.2, 0.95], [8.6, 1.3, 0.7]].some(([at, wide, long]) => abs(w - at) < wide * (1 - (t / long) ** 1.6));
       return lacquer(q, flame ? -0.3 : 0.05);
     },
-  });
+  };
 };
 
 /* ------------------------------------------------------------ its head ------------------------------------------------------------ */
@@ -209,7 +209,7 @@ const chest = () => {
 const EYE = [5.7, 12.5, 24];
 /** The horn on its nose, and the two prongs it ends in. */
 const NOSE = [[0, 13.4, 25.6], [0, 17.4, 29.8], [0, 22, 31.6], [0, 26, 30.6]];
-const head = () => carveEven({
+const head = () => ({ even: true,
   K: 2.1, pivot: BEETLE.head, box: [-9.4, 9.4, 4, 31.6, 14.6, 34], blend: 1, core: LACQUER[0], skin: 0.8,
   shapes: [
     ell('skull', [0, 11.6, 20.6], [6, 5.2, 5.6]), ell('skull', [0, 10.8, 25], [4.8, 3.9, 3.6]),
@@ -242,7 +242,7 @@ const head = () => carveEven({
 });
 /** The left tusk: out, down and forward, then in and up, with a spur on the inside to grip by. */
 const TUSK = [[3.6, 8.8, 24], [7.6, 6.6, 29], [9.6, 6.4, 34.4], [8.4, 9, 39.4], [4.8, 13.6, 42.8]];
-const tusk = () => carveForm({
+const tusk = () => ({
   K: 2.1, pivot: BEETLE.tusk, box: [0, 13, 2.6, 16, 20.6, 45], blend: 0.4, core: 0x4e3a20,
   shapes: [path('tusk', TUSK, 2.7, 0.34, { hard: true, pow: 1.25 }), horn('spur', [8.6, 6.8, 33.4], [-1, 0.5, 0.5], 3.6, 1.2, [0, 0.6, 0])],
   paint(q) {
@@ -254,13 +254,13 @@ const tusk = () => carveForm({
     return cut ? (q.d > 0 ? 0 : 0x8f7748) : ivory(q, 13, 0.12);
   },
 });
-const feeler = () => carveForm({
+const feeler = () => ({
   K, pivot: BEETLE.feeler, box: [2.6, 12.4, 13.6, 20, 20.8, 30.2], blend: 0.3, core: LACQUER[0],
   shapes: [path('feeler', [BEETLE.feeler, [6.6, 17.4, 24.4], [8.8, 18.2, 26.4], BEETLE.fan], 0.72, 0.52, { hard: true }), ell('knob', BEETLE.feeler, 1.05, { hard: true })],
   paint: (q) => (q.d > 0 ? 0 : q.tag === 'knob' ? gold(q) : tri(q.shape.along(q.x, q.y, q.z) * 6) < 0.34 ? gold(q) : lacquer(q, 0.1)),
 });
 /** Three leaves that it spreads to smell with. */
-const fan = () => carveForm({
+const fan = () => ({
   K: 2.4, pivot: BEETLE.fan, box: [9.6, 17.6, 14, 22, 27, 33.8], blend: 0.2, core: LACQUER[2],
   shapes: [-1, 0, 1].map((i) => ell('leaf', [12.6, 18 + i * 1.7, 30.4 - abs(i) * 0.3], [2.9, 0.46, 1.15], { hard: true, rot: [0, -0.7, i * 0.5] })),
   paint: (q) => (q.d > 0 ? 0 : hypot(q.x - 10.6, q.z - 28.6) > 4.3 ? gold(q, 0.06) : LACQUER[q.ny > 0 ? 3 : 2]),
@@ -269,7 +269,7 @@ const fan = () => carveForm({
 /* ------------------------------------------------------------ its legs ------------------------------------------------------------ */
 
 /** A thigh, `long`: flat and broad in the middle, with a gold rim along the top, a round gold cap at the knee with a spur on it, and a fringe under. */
-const femur = (long, n) => () => carveForm({
+const femur = (long, n) => () => ({
   K, box: [-2.8, 2.8, -long - 2.6, 2.2, -5.6, 5.4], blend: 0.6, core: LACQUER[0],
   shapes: [
     loft('leg', 'y', [[-long - 0.2, 0, 0, 1, 1.1, 1.1], [-long + 2, 0, 0, 1.35, 1.6, 1.5], [-long * 0.52, 0, 0, 1.9, 2.8, 2.4], [-long * 0.2, 0, 0, 1.7, 2.2, 2], [1.2, 0, 0, 0.9, 1.1, 1.1]]),
@@ -293,7 +293,7 @@ const shin = (long, n) => () => {
   const wide = digs ? 2.8 : 1.75;
   const bow = (t) => sin(t * Math.PI) * 1.3;
   const row = (t, w, d) => [-long * t, 0, bow(t), w, d, d * 0.8];
-  return carveForm({
+  return {
     K, box: [-2.6, 2.6, -long - 1.4, 2, -4.4, 7.4], blend: 0.5, core: LACQUER[0],
     shapes: [
       loft('leg', 'y', [row(0.98, 0.95, 1.1), row(0.84, 1.15, wide), row(0.6, 1.2, wide * 0.82), row(0.3, 1.05, 1.25), row(0, 0.8, 0.9)]),
@@ -311,10 +311,10 @@ const shin = (long, n) => () => {
       if (q.tag === 'ankle') return gold(q, 0.02);
       return lacquer(q, abs(q.x) < 0.5 && q.z > 0 ? 0.24 : 0.08);
     },
-  });
+  };
 };
 /** A foot: four beads and a pair of hooks, flat on the ground and pointing out. */
-const tarsus = () => carveForm({
+const tarsus = () => ({
   K, box: [-2.4, 2.4, -1.2, 1.6, -1.4, 8], blend: 0.3, core: LACQUER[0],
   shapes: [
     ...[[0.2, 1.1], [1.8, 1], [3.2, 0.92], [4.5, 0.86]].map(([z, r], i) => ell('bead', [0, -1.05 + r, z], [r, r, r * 0.95], { hard: true })),
@@ -323,14 +323,17 @@ const tarsus = () => carveForm({
   paint: (q) => (q.tag === 'claw' ? ivory(q, 3) : q.crease > 0.7 ? GOLD[1] : lacquer(q, 0.1)),
 });
 
+/** Every piece of it, to be carved by its joint: the left ones of each pair. One that is dressed adds to these (src/entities/battleBeetleForm.js). */
+const PIECES = {
+  body: trunk, belly, chest, head, caseL: wingCase, wingL: wing, tuskL: tusk, feelerL: feeler, fanL: fan,
+  ...Object.assign({}, ...BEETLE.legs.map(({ upper, lower }, i) => ({ [`femurL${i}`]: femur(upper, i), [`shinL${i}`]: shin(lower, i), [`footL${i}`]: tarsus }))),
+};
+const cut = (piece) => (piece.even ? carveEven : carveForm)(piece);
+/** Carves them a piece at a time; `dress(id, piece)` may add to each, and `more` are pieces besides ([joint, piece, options]). */
+export const beetleSteps = (dress = (id, piece) => piece, more = []) => joinSteps([], 0.05, [
+  ...Object.entries(PIECES).map(([id, piece]) => [id, () => cut(dress(id, piece())), /L\d?$/.test(id) ? { twin: id.replace(/L(\d?)$/, 'R$1') } : undefined]),
+  ...more.map(([id, piece, o]) => [id, () => cut(piece()), o]),
+]);
+
 let form = null;
-export function tuskBeetleForm() {
-  if (form) return form;
-  form = joinForms([], 0.05, [
-    ['body', trunk], ['belly', belly], ['chest', chest], ['head', head],
-    ['caseL', wingCase, { twin: 'caseR' }], ['wingL', wing, { twin: 'wingR' }], ['tuskL', tusk, { twin: 'tuskR' }],
-    ['feelerL', feeler, { twin: 'feelerR' }], ['fanL', fan, { twin: 'fanR' }],
-    ...BEETLE.legs.flatMap(({ upper, lower }, i) => [[`femurL${i}`, femur(upper, i), { twin: `femurR${i}` }], [`shinL${i}`, shin(lower, i), { twin: `shinR${i}` }], [`footL${i}`, tarsus, { twin: `footR${i}` }]]),
-  ]);
-  return form;
-}
+export const tuskBeetleForm = () => (form ??= finish(beetleSteps()));
