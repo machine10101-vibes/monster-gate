@@ -218,12 +218,17 @@ function gather(anchor, pool, size, fits, apart) {
  */
 export function matchGroup(tickets, { now = 0, apart = () => false, order = (ids) => ids } = {}) {
   const line = [...tickets].sort((a, b) => a.queuedAt - b.queuedAt || String(a.id).localeCompare(String(b.id)));
+  // Role counts depend only on this queue snapshot, not which hunter is first.
+  // Recompute on the next call so a newly arrived healer is seen immediately.
+  const fillable = new Map();
   for (const anchor of line) {
     for (const quick of anchor.full ? [false] : [false, true]) {
       for (const size of quick ? [4, 3, 2] : [4]) {
         for (const instance of order(anchor.instances)) {
-          // Nobody to heal, say: no use trying every set of hunters to find that out.
-          if (!quick && !canFill(line.filter((t) => t.instances.includes(instance)))) continue;
+          if (!quick) {
+            if (!fillable.has(instance)) fillable.set(instance, canFill(line.filter(t => t.instances.includes(instance))));
+            if (!fillable.get(instance)) continue;
+          }
           const seen = new Map();
           const pool = line.filter((t) => {
             if (t === anchor || !t.instances.includes(instance) || (quick && t.full) || (size < FINDER_SIZE && !alike(t, anchor))) return false;

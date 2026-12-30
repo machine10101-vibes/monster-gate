@@ -2,7 +2,8 @@ import { lookFrom } from '../entities/remote.js';
 import { paintHunterPortrait } from '../ui/hunterPortrait.js';
 import { decorateFrame } from '../ui/theme.js';
 import { mountFinder } from '../ui/groupFinder.js';
-import { PRESENCE, errorMessage, cleanHunterName, socialOfflinePrompt } from './constants.js';
+import { teamUnavailable } from '../ui/coliseumBits.js';
+import { MAX_PARTY, PRESENCE, errorMessage, cleanHunterName, socialOfflinePrompt } from './constants.js';
 
 const CORNERS = ['nw', 'ne', 'sw', 'se'];
 
@@ -201,7 +202,15 @@ export function mountFriends(body, game) {
   };
 
   paint();
-  const off = social?.subscribe?.(() => paint());
+  // Position updates must not replace the input while a name is being typed.
+  const roster = party => JSON.stringify([party?.leader, party?.members?.map(m => [m.id, m.name, m.online, m.hp === 0])]);
+  let last = roster(social?.snapshot?.()?.party);
+  const off = social?.subscribe?.((snap, event) => {
+    const next = roster(snap?.party);
+    if (event?.type === 'party_state' && last === next) return;
+    last = next;
+    paint();
+  });
   const offFinder = client?.subscribe(() => {
     const label = root.querySelector('[data-tab="finder"]');
     if (label && label.textContent !== finderLabel()) label.textContent = finderLabel();
@@ -222,7 +231,7 @@ function presenceLabel(p) {
 
 function personRow(p, extra) {
   const row = el('div', 'mg-social-row');
-  const on = p.presence === PRESENCE.online;
+  const on = p.online ?? (p.presence === PRESENCE.online);
   row.innerHTML = `
     <i class="mg-dot ${on ? 'on' : ''}" aria-hidden="true"></i>
     <div class="mg-social-who">
@@ -252,11 +261,14 @@ function requestRow(game, social, p, paint) {
 
 function friendRow(game, social, p, snap, paint) {
   const row = personRow(p);
-    const invite = el('button', 'mg-btn', 'Team invite');
-    invite.type = 'button';
-    const leader = !snap.party || snap.party.leader === snap.self?.id;
-    invite.disabled = p.presence !== PRESENCE.online || !leader || (snap.party?.members?.length || 1) >= 3;
-    invite.title = !leader ? 'Only the team leader can invite' : p.presence === PRESENCE.online ? 'Invite to your PvP team / party' : 'They are offline';
+  const members = snap.party?.members || [];
+  const invite = el('button', 'mg-btn', members.length === 3 ? 'Invite for hunts' : 'Team invite');
+  invite.type = 'button';
+  const leader = !snap.party || snap.party.leader === snap.self?.id;
+  const why = !leader ? 'Only the leader can invite' : members.length >= MAX_PARTY ? 'Party full'
+    : members.some(m => m.id === p.id) ? 'Already in your party' : p.presence !== PRESENCE.online ? 'They are offline' : '';
+  invite.disabled = !!why;
+  invite.title = why || 'Invite to your party';
   invite.onclick = async () => {
     const res = await report(game, await social.inviteToParty(p.id || p.name));
     paint();
@@ -280,25 +292,29 @@ function paintTeam(root, game, social, snap, paint) {
   const members = party?.members || [];
   const leader = !party || party.leader === snap.self?.id;
   root.appendChild(el('p', 'mg-social-note', 'Your party is your arena team. Invite one friend for 2v2 or two for 3v3. Everyone must be online and accept the match.'));
-  root.appendChild(el('div', 'mg-social-h', `Team · ${members.length || 1}/3`));
+  root.appendChild(el('div', 'mg-social-h', `Party · ${members.length || 1}/${MAX_PARTY}`));
   if (!party) root.appendChild(el('p', 'mg-social-empty', 'You are the team leader. Invite a hunter to create a team.'));
   for (const member of members) {
-    const row = personRow(member, member.id === party.leader ? 'Leader' : member.online === false ? 'Offline' : 'Ready to invite');
+    const row = personRow(member, member.online === false ? 'Offline' : member.hp === 0 ? 'Fallen' : member.id === party.leader ? 'Leader' : 'Member');
     if (leader && member.id !== snap.self?.id) {
       const kick = el('button', 'mg-btn quiet', 'Remove');
       kick.type = 'button';
       kick.onclick = async () => { await report(game, await social.kick(member.id)); paint(); };
-      row.appendChild(kick);
+      const promote = el('button', 'mg-btn quiet', 'Make leader');
+      promote.type = 'button';
+      promote.disabled = member.online === false;
+      promote.onclick = async () => { await report(game, await social.promote(member.id)); paint(); };
+      row.append(promote, kick);
     }
     root.appendChild(row);
   }
   if (party) {
-    const leave = el('button', 'mg-btn quiet', leader ? 'Disband / leave team' : 'Leave team');
+    const leave = el('button', 'mg-btn quiet', 'Leave party');
     leave.type = 'button';
     leave.onclick = async () => { await report(game, await social.leaveParty()); paint(); };
     root.appendChild(leave);
   }
-  if (leader && members.length < 3) {
+  if (leader && members.length < MAX_PARTY) {
     const form = el('form', 'mg-social-add');
     form.innerHTML = '<label class="wg-label" for="mg-team-name">Invite a hunter by name</label><div class="wg-row"><input id="mg-team-name" class="wg-input mg-input" maxlength="16" autocomplete="off" placeholder="Hunter name"><button type="submit" class="mg-btn">Invite</button></div>';
     form.onsubmit = async (e) => {
@@ -321,7 +337,9 @@ function paintTeam(root, game, social, snap, paint) {
       root.appendChild(row);
     }
   }
-  const hint = !party ? '1v1 is ready. Build a team for 2v2 or 3v3.' : leader ? `${members.length}v${members.length} is ready when all teammates are online.` : 'Your leader signs the team up at the coliseum board.';
+  const hint = members.length > 3 ? 'Four hunters can hunt together. Team arenas take two or three. You can still enter 1v1 alone.'
+    : teamUnavailable(members) || (!party ? 'Enter 1v1 alone or invite friends for team play.'
+      : leader ? 'Sign up at the Colosseum board.' : 'Your leader signs the team up at the Colosseum board.');
   root.appendChild(el('p', 'mg-social-note', hint));
 }
 

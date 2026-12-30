@@ -88,10 +88,10 @@ export function createField(rules) {
     const mode = fieldMode(String(msg.mode || 'battle'));
     if (!mode) throw new ProtocolError('pvp_mode', 'Choose a Pitched Battle or a Skirmish.');
     if (!session.userId || session.guest) throw new ProtocolError('auth', 'Sign in to fight in Glassfall Vale.');
-    if (rules.busy(session) || session.pvpQueued || session.pvpMatchId) throw new ProtocolError('pvp_state', 'You are already signed up or in an activity.');
+    if (rules.busy(session) || session.pvpQueued || session.pvpProposalId || session.pvpMatchId) throw new ProtocolError('pvp_state', 'You are already signed up or in an activity.');
     if (!rules.fit(session)) throw new ProtocolError('pvp_state', 'Recover before you sign up.');
     const members = groupFor(mode, session);
-    if (members.some((p) => p.pvpQueued || p.pvpMatchId)) throw new ProtocolError('pvp_team', 'One of your party is already signed up or in an activity.');
+    if (members.some((p) => p.pvpQueued || p.pvpProposalId || p.pvpMatchId)) throw new ProtocolError('pvp_team', 'One of your party is already signed up or in an activity.');
     rules.notInCup?.(members, session);
     const tier = tierFor(members, session);
     const group = { ids: members.map((p) => p.id), at: now(), side: sideOf(msg.side), tier };
@@ -125,7 +125,7 @@ export function createField(rules) {
   function prune(id) {
     const queue = queues.get(id);
     for (let i = queue.length - 1; i >= 0; i--) {
-      const ok = queue[i].ids.every((pid) => {
+      const ok = rules.together(queue[i].ids, id) && queue[i].ids.every((pid) => {
         const p = live(pid);
         return p && p.pvpQueued === QUEUE(id) && !rules.busy(p) && rules.fit(p);
       });

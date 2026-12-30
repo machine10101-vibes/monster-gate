@@ -29,7 +29,9 @@ export function createSocialRuntime(world, opts = {}) {
   if (!persist?.listFriends || !persist?.requestFriend) {
     throw new Error('World persist must expose listFriends / requestFriend / acceptFriend / declineFriend / removeFriend (merge PR #60 friendships).');
   }
-  const parties = opts.parties || createPartyStore({ now, max: opts.partyMax ?? MAX_PARTY, ttl: opts.inviteTtl ?? INVITE_TTL_MS });
+  const parties = opts.parties || createPartyStore({ now, max: opts.partyMax ?? MAX_PARTY, ttl: opts.inviteTtl ?? INVITE_TTL_MS,
+    onWithdraw: (inv) => sender(sessionById(inv.to), 'party_invite_cancelled', { invite_id: inv.invite_id }),
+  });
   /** Account-keyed relations loaded from persistence. */
   const blocked = new Map();
   const ignored = new Map();
@@ -386,6 +388,7 @@ export function createSocialRuntime(world, opts = {}) {
    * party keeps their seat and shows them offline (server/party.js). Otherwise they left, and leave the party too.
    */
   function onLeave(session, { keepSeat = false } = {}) {
+    parties.cancelInvites?.(session.id);
     broadcastPresence(session, 'offline');
     if (keepSeat) {
       const party = parties.markAway(session);
@@ -561,7 +564,7 @@ export function createSocialRuntime(world, opts = {}) {
     sender(target, 'party_invite', {
       invite_id: rec.invite_id,
       from: { id: session.id, name: session.name },
-      expires_at: rec.expires_at,
+      expires_at: rec.expires_at, expires_in: Math.max(0, rec.expires_at - now()),
     });
   }
 
@@ -570,6 +573,10 @@ export function createSocialRuntime(world, opts = {}) {
     const inviteId = msg.invite_id || msg.id;
     const pending = parties.invites.get(String(inviteId || ''));
     const host = pending ? sessionById(pending.from) : null;
+    if (pending?.to === session.id && (!host || host.gone || unwelcome(session.userId, host.userId))) {
+      parties.decline(session, inviteId);
+      throw new SocialError('expired', 'That invite is no longer available.');
+    }
     if (host?.hp <= 0) throw new SocialError('defeated', 'That hunter is defeated.');
     const party = parties.accept(session, inviteId);
     broadcastParty(party);

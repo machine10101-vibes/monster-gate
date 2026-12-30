@@ -5,6 +5,7 @@ import { ARENAS, ARENA_CENTRE, TEAM_NAMES, arenaBlocked } from '../src/data/aren
 import { Coliseum, REVEAL_LEAVES_MS } from '../src/systems/coliseum.js';
 import { Targeting } from '../src/systems/targeting.js';
 import { EVENTS, endLine, mmss, put, resultTeams, signUpState } from '../src/ui/coliseum.js';
+import { practiceState } from '../src/ui/coliseumPractice.js';
 import { bracketTeam } from '../src/ui/pvp.js';
 import { buildColosseum } from '../src/world/colosseum.js';
 
@@ -218,4 +219,16 @@ test('a new match starts with an empty kill feed', () => {
   assert.equal(node.innerHTML, '');
   const screens = ['coliseum', 'coliseumBits', 'coliseumBattle', 'coliseumNotices', 'coliseumRecord'].map((f) => src(`ui/${f}.js`)).join('\n');
   assert.equal((screens.match(/dataset\.h = /g) || []).length, 1, 'only put() writes the mark');
+});
+
+test('audit: an offline or fallen teammate prevents team signup without blocking solo play', () => {
+  for (const unavailable of [{ online: false }, { hp: 0 }]) {
+    const party = { leader: 'a', you: 'a', members: [{ id:'a', name:'Ann' }, { id:'b', name:'Bea', ...unavailable }] };
+    const at = { connected: true, level: 30, me: 'a', party };
+    assert.equal(signUpState(EVENTS.find(e => e.size === 1), at).ok, true);
+    assert.equal(signUpState(EVENTS.find(e => e.size === 2), at).ok, false);
+    assert.equal(bracketTeam('3v3', 'Ann', party).ready, false);
+    assert.equal(practiceState({ mode: '2v2' }, at).ok, false);
+    assert.equal(practiceState({ mode: '1v1' }, at).ok, true);
+  }
 });

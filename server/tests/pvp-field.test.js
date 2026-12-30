@@ -373,3 +373,15 @@ test('the vale opens at the Colosseum\'s level, and each tier of levels musters 
   assert.equal(both.length, 2);
   assert.ok(both.some((m) => m.fighters.has('bea') && !m.fighters.has('ann')));
 });
+
+test('audit: Glassfall Vale drops the whole party ticket when a teammate leaves before muster', () => {
+  const party = ['ann','bob'];
+  const w = vale({names: [...party], party});
+  w.pvp.field.enqueue(w.p('ann'), {mode:'skirmish'});
+  party.pop();
+  w.wait(6000);
+  for (const id of ['ann','bob']) {
+    assert.ok(!w.p(id).pvpQueued && !w.p(id).pvpMatchId);
+    assert.equal(w.got('bf_queue', id).at(-1).status, 'cancelled');
+  }
+});

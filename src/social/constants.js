@@ -67,6 +67,7 @@ export const SOCIAL_INBOUND = new Set([
   'friend_presence',
   'friend_request',
   'party_invite',
+  'party_invite_cancelled',
   'party_state',
   'loot_result',
   'whisper',

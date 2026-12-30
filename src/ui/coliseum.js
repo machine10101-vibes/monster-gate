@@ -4,7 +4,7 @@ import { normalizePvpLog } from '../data/pvpLog.js';
 import { REVEAL_LEAVES_MS } from '../systems/coliseum.js';
 import { PVP_LEVEL, PVP_TIERS, pvpTier, pvpTierById, tierRange } from '../data/pvpTiers.js';
 import { readPvpPrefs, writePvpPref } from '../systems/pvpPrefs.js';
-import { className, clock, el, esc, mmss, num, picture, put, text } from './coliseumBits.js';
+import { teamUnavailable, className, clock, el, esc, mmss, num, picture, put, text } from './coliseumBits.js';
 import { mountBattle } from './coliseumBattle.js';
 import { mountNotices } from './coliseumNotices.js';
 import { championLook, mountPractice, practiceName } from './coliseumPractice.js';
@@ -50,6 +50,8 @@ export function signUpState(event, { me, party, queue, connected, dead, level } 
   if (event.size === 1) return { ok: true, label: 'Sign up', note: n > 1 ? 'You fight alone, without your party.' : 'You fight alone.' };
   if (n < 2) return { ok: true, label: 'Sign up alone', note: event.size === 2 ? 'You will be given a partner.' : 'You will be given a team.' };
   if (n > event.size) return { ok: false, label: 'Sign up', note: `Your party has ${n}. A team here holds ${event.size}.` };
+  const note = teamUnavailable(party.members);
+  if (note) return { ok: false, label: 'Sign up', note };
   if (party.leader !== me) return { ok: false, label: 'Sign up', note: 'Your party leader signs the team up.' };
   return { ok: true, label: 'Sign up your party', note: n === event.size ? 'Your party is a full team.' : `Your party of ${n} will be given one more.` };
 }
