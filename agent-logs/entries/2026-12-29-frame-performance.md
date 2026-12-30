@@ -33,3 +33,9 @@ Chromium with software WebGL, High, 960 × 600, 3072 shadow map, 150 world-unit 
 ## Review
 
 Reviewed recent failure records for the preceding monster and mount passes. Proposed improvement for approval only: alternate old and new code on identical geometry, clock steps and input traces before reporting a performance change. Check repeated runs and frame pixel differences. The two separate boots above show why scene matching matters.
+
+## Iteration 3
+
+- At 05:29:42 and 05:32:00 UTC, desktop and touch-layout Chromium at High passed cooldown and lock transitions, movement, dodge, combat, respawn, Mira, village purchases and switching hunters. Touch emulation at 896 × 414 also showed a median game step plus stationary streaming cost of 18.0 to 14.1 ms with the same 586 rows in order. The paired runs were faster in 12/15 desktop and 13/15 touch batches.
+- At 05:37:09 UTC, PR tests part 3 failed "a working login screen clears the boot failure marker before gameplay" at tests/quality.test.js:68. The required source pattern is this.renderer.render(this.scene, this.camera) before clearBoot(). The renderer call had moved into the rig helper. Tests for the tour glow pass and WorldHold also expect the main loop to call the renderer. Kept all three tests intact, moved the render call back to the main loop inside a guarded callback, bypassed culling on the tour and added a test for it.
+- At 05:37:54 UTC all 60 targeted tests, the build and server smoke passed including the three renderer contracts. At 05:38:10 the repeated 12-character WebGL test still matched both views exactly and measured 0.0733 to 0.0133 ms for matrix propagation. Code 8af83652a45c1b210627763741ca59c9943b9246. Final workflow status in PR #1035.
