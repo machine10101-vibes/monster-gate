@@ -1,3 +1,4 @@
+import { RigGroup } from '../engine/rigPass.js';
 import { JOINT_TYPES, addJoints, kneeLift } from './limbJoints.js';
 import { DARK_FOLK, fallDark, isDarkFolk, poseDark } from './darkFolk.js';
 import { TIDE_DEN, inGrandiosePool } from '../data/tideDen.js';
@@ -397,7 +398,7 @@ export class Monster {
 
     const built = d.build();
     this.model = built;
-    this.obj = new THREE.Group();
+    this.obj = new RigGroup();
     this.obj.add(built.root);
     game.scene.add(this.obj);
     this.obj.position.set(x, this.y, z);

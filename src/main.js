@@ -1,3 +1,4 @@
+import { RigPass } from './engine/rigPass.js';
 import { DEFAULT_PVP_RATING, rankIndex, rankLetter } from './data/pvpRank.js';
 import { arrowMark, recoverArrows, tallyArrow } from './data/arrowRecovery.js';
 import { buryXp } from './data/skillXp.js';
@@ -846,6 +847,7 @@ class Game {
     if (this.world.colosseum) this.scene.add(this.world.colosseum.group);
     this.sky = new Sky(this.scene, this.quality);
     this.drawWhatShows();
+    this.rigPass = new RigPass();
     this.sky.cloudShadowStrong = parseCloudShadowFlag(location.search, this);
     this.snowfall = new Snowfall(this.scene);
     this.ashfall = new Ashfall(this.scene);
@@ -8066,9 +8068,11 @@ class Game {
       // The world map's close view photographs one square of the world per frame, into a corner of this canvas the
       // render below then covers. A photo borrows the noon sky; put this frame's own back before rendering it.
       if (this.mapDetailStep?.()) this.sky.update(0, cloudClock(), this.camera.position.clone().lerp(this.cam.look, 0.5), this.camera);
-      // The landing tour may draw through its own glow pass.
-      if (this.showcase?.active && this.showcase.post) this.showcase.post.render();
-      else this.renderer.render(this.scene, this.camera);
+      this.rigPass.draw(this, () => {
+        // The landing tour may draw through its own glow pass.
+        if (this.showcase?.active && this.showcase.post) this.showcase.post.render();
+        else this.renderer.render(this.scene, this.camera);
+      });
       // A successfully rendered title or character screen proves the boot worked.
       // Do not treat a normal logout or refresh there as a crash next launch.
       if (this.bootFrames >= 0) {

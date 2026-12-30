@@ -436,10 +436,16 @@ export class HUD {
   updateSlots(items, sel) {
     items.forEach((it, i) => {
       const s = this.slots[i];
-      s.b.classList.toggle('sel', i === sel);
+      const selected = i === sel;
+      if (s.selected === selected && s.kind === it.kind && s.count === it.count) return;
+      s.selected = selected;
+      s.kind = it.kind;
+      s.count = it.count;
+      s.b.classList.toggle('sel', selected);
       // What the Colosseum does not allow is dimmed there (coliseum.css).
       s.b.classList.toggle('no-arena', it.kind !== 'melee' && it.kind !== 'ranged');
-      s.cnt.textContent = it.count !== undefined ? it.count : '';
+      const count = it.count !== undefined ? String(it.count) : '';
+      if (s.cnt.textContent !== count) s.cnt.textContent = count;
     });
   }
 
@@ -450,6 +456,7 @@ export class HUD {
    */
   repaintPictures() {
     // The skill bar paints a slot only when its skill changes: forget what each shows, so the next frame paints it.
+    this.skillPaint = null;
     for (const canvas of document.querySelectorAll('canvas[data-sid]')) delete canvas.dataset.sid;
     return repaintPortraits() + repaintSkillArt();
   }
@@ -478,7 +485,10 @@ export class HUD {
       const meter = frame.querySelector('.' + kind);
       const current = Math.max(0, Math.round(value));
       const label = current + ' / ' + max;
-      if (kind === 'health') meter.classList.toggle('low', lowHealth(value, max));
+      if (kind === 'health') {
+        const low = lowHealth(value, max);
+        if (meter.classList.contains('low') !== low) meter.classList.toggle('low', low);
+      }
       if (meter.dataset.value === label) continue;
       meter.dataset.value = label;
       meter.style.setProperty('--meter-fill', clamp(value / (max || 1), 0, 1) * 100 + '%');
@@ -566,6 +576,10 @@ export class HUD {
   }
 
   setStamina(v, max) {
+    if (this.staminaValue === v && this.staminaMax === max && this.staminaNode === this.el.stamina) return;
+    this.staminaValue = v;
+    this.staminaMax = max;
+    this.staminaNode = this.el.stamina;
     this.el.stamina.style.width = (clamp(v / max, 0, 1) * 100).toFixed(1) + '%';
     this.el.stamina.parentElement.setAttribute('aria-valuenow', String(Math.round(v)));
     this.el.stamina.parentElement.setAttribute('aria-valuemax', String(max));
@@ -1621,11 +1635,11 @@ export class HUD {
     const rightIds = SKILL_SLOTS.map(({ action }) => 'tb-' + action);
     const casts = [...document.querySelectorAll('#cast-buttons .cast')];
     // Keep handlers bound once, but refresh their references when the game/HUD is recreated.
-    casts.forEach((el, i) => { el._skillPickerContext = { hud: this, game }; });
-    rightIds.forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el._skillPickerContext = { hud: this, game };
-    });
+    if (this.pickerContext?.game !== game) this.pickerContext = { hud: this, game };
+    const context = this.pickerContext;
+    for (const el of casts) el._skillPickerContext = context;
+    const touches = rightIds.map((id) => document.getElementById(id));
+    for (const el of touches) if (el) el._skillPickerContext = context;
     if (!document.body.dataset.skillsWired) {
       document.body.dataset.skillsWired = '1';
       const armLongPress = (el, i) => {
@@ -1727,39 +1741,49 @@ export class HUD {
       // On even footing a skill above the match's level stays out of it (coliseum.css).
       const over = !!skill && !!game.mmo?.coliseum?.overCap(skill.id);
       const cast = casts[i];
-      if (cast) {
-        cast.classList.toggle('skill-locked', locked);
-        paintCanvas(cast.querySelector('canvas'), skill, i);
-        cast.classList.toggle('on', !!skill);
-        cast.classList.toggle('over-cap', over);
-        cast.classList.toggle('cd', frac > 0);
-        cast.style.setProperty('--cd', String(frac));
-        // Counted down in the Colosseum (src/ui/coliseum.css).
-        cast.dataset.left = cd > 0 ? Math.ceil(cd) : '';
-        cast.style.borderColor = skill ? skill.color : '';
-        cast.title = title;
-        const small = cast.querySelector('small');
-        if (small) small.textContent = keys[i];
-      }
-      const touch = document.getElementById(rightIds[i]);
-      if (touch) {
-        touch.classList.toggle('skill-locked', locked);
-        let cv = touch.querySelector('canvas');
-        if (!cv) {
-          cv = document.createElement('canvas');
-          cv.className = 'skico';
-          touch.appendChild(cv);
+      const touch = touches[i];
+      // A cooldown ring still moves every frame. Labels and icons belong to the slot, not its clock.
+      const old = (this.skillPaint ||= [])[i];
+      const changed = !old || old.cast !== cast || old.touch !== touch || old.id !== eq[i] ||
+        old.classId !== classId || old.locked !== locked || old.over !== over;
+      if (changed) {
+        this.skillPaint[i] = { cast, touch, id: eq[i], classId, locked, over };
+        if (cast) {
+          cast.classList.toggle('skill-locked', locked);
+          paintCanvas(cast.querySelector('canvas'), skill, i);
+          cast.classList.toggle('on', !!skill);
+          cast.classList.toggle('over-cap', over);
+          cast.style.borderColor = skill ? skill.color : '';
+          cast.title = title;
+          const small = cast.querySelector('small');
+          if (small) small.textContent = keys[i];
         }
-        paintCanvas(cv, skill, i);
-        touch.classList.toggle('has-skill', !!skill);
-        touch.classList.toggle('over-cap', over);
-        touch.classList.toggle('cd', frac > 0);
-        touch.style.setProperty('--cd', String(frac));
-        touch.dataset.left = cd > 0 ? Math.ceil(cd) : '';
-        touch.style.borderColor = skill ? skill.color : '';
-        touch.title = title;
-        touch.setAttribute('aria-label', skill ? skill.name : 'Skill ' + (i + 1) + ': ' + fallback[i]);
+        if (touch) {
+          touch.classList.toggle('skill-locked', locked);
+          let cv = touch.querySelector('canvas');
+          if (!cv) {
+            cv = document.createElement('canvas');
+            cv.className = 'skico';
+            touch.appendChild(cv);
+          }
+          paintCanvas(cv, skill, i);
+          touch.classList.toggle('has-skill', !!skill);
+          touch.classList.toggle('over-cap', over);
+          touch.style.borderColor = skill ? skill.color : '';
+          touch.title = title;
+          touch.setAttribute('aria-label', skill ? skill.name : 'Skill ' + (i + 1) + ': ' + fallback[i]);
+        }
       }
+      const left = cd > 0 ? Math.ceil(cd) : '';
+      if (!changed && old.frac === frac && old.left === left) continue;
+      for (const el of [cast, touch]) {
+        if (!el) continue;
+        if (changed || (old.frac > 0) !== (frac > 0)) el.classList.toggle('cd', frac > 0);
+        if (changed || old.frac !== frac) el.style.setProperty('--cd', String(frac));
+        if (changed || old.left !== left) el.dataset.left = left;
+      }
+      this.skillPaint[i].frac = frac;
+      this.skillPaint[i].left = left;
     }
   }
 }
