@@ -31,3 +31,8 @@ An old arena can update a record without affecting a new fight. One hunter owns 
 ## Review
 
 Reviewed the recent failure history. The focused checks missed ordering and cleanup across two consecutive sessions. Proposed improvement for approval only: run the same two-character browser trial on future queue changes and verify one confirmation per character and zero surviving controls. Verify by running once against a6320eb and once against this change.
+
+## Iteration 4 and browser verification
+
+- 04:34:48 and 04:36:24 UTC. Desktop and touch Chromium passed movement, evade, attack, death and respawn, Mira quest progression, village interactions and character change with no page exceptions. At 04:36:56 two separate WebGL pages on the local test server showed each other moving, swinging and casting Spark and Warcry. The rendered figures moved in opposite directions and their attack and cast frames changed.
+- 04:44:46 UTC. Both PR and World 1 test part 2 failed "Attack nearest uses bow range, and a later result does not move a hunter who already left" at tests/mechanics-pass-7.test.js:57. Exact failure was "The input did not match the regular expression /if \(wasIn\) this\.game\?\.leavePvpArenaFromServer\?\.\(msg\)/". The source check expected a single line while the new guard protects the entire block. The bow and sword reach assertions passed. Replaced the two source matches with simulated leave and final score frames, checking one exit, cleared match and both notifications. At 04:45:14 all 12 cases in the two affected files passed. No change to gameplay in this retry. Rerun both complete workflows on PR #1034.
