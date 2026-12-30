@@ -105,7 +105,9 @@ export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, sta
   });
   const hipHigh = all.reduce((s, L) => s + L.hip.getWorldPosition(_v).applyMatrix4(rootInv).y, 0) / all.length;
   model.feet = all.map((L) => L.foot);
-  model.walk = { legs: all, hipHigh, lift, soft, stride, stay, beats, roll, heels, hang, tread, air, busy, gallops, give, round, aside, sinks, phase: 0, rate: 0, run: 0, pace: 0, speed: 0, going: false, drop: 0, free: 0, laid: false };
+  // What stands upright on two legs with its knees before it walks and runs as a man does (`manGait`, below).
+  const upright = all.length === 2 && all.every((L) => L.bend > 0 && !L.toes);
+  model.walk = { upright, legs: all, hipHigh, lift, soft, stride, stay, beats, roll, heels, hang, tread, air, busy, gallops, give, round, aside, sinks, phase: 0, rate: 0, run: 0, pace: 0, speed: 0, going: false, drop: 0, free: 0, laid: false };
   model.settle = settleFeet;
   return model;
 }
@@ -127,6 +129,9 @@ export function strideOf(m, dt) {
   // (One that is carried along on its belly, or through the air, takes no steps: `W.lies`.)
   W.going = !m.dead && !W.lies && v > 0.16 * sqrt(high) + 0.04;
   W.run += (ramp(0.45, 1.5, fr) - W.run) * min(1, dt * 6);
+  // A man's feet break into a run sooner than that: he cannot stride further than his legs will part. (`jog` is for his
+  // feet and the rise and fall of his hips; how he carries himself above them still goes by `run`.)
+  if (W.upright) W.jog = (W.jog || 0) + (ramp(0.3, 0.8, fr) - (W.jog || 0)) * min(1, dt * 6);
   W.gallop = (W.gallop || 0) + (ramp(...W.gallops, fr) - (W.gallop || 0)) * min(1, dt * 5);
   W.pace += ((W.going ? min(1, v / (0.7 * sqrt(high))) : 0) - W.pace) * min(1, dt * 9);
   // Going round, its steps are shorter and there are more of them.
@@ -137,6 +142,73 @@ export function strideOf(m, dt) {
   W.off = W.going ? min(1, (W.off || 0) + W.rate * dt * 0.8) : 0;
   if (W.going) W.phase = (W.phase + W.rate * dt * (1.9 - 0.9 * W.off)) % 1;
   return W;
+}
+
+/**
+ * How a man's feet go, walking and running. His legs part only so far, so a foot stays on the ground for less of the
+ * stride the faster he goes (`stay`), and at a run he is off it altogether between one foot and the next. Walking, a foot
+ * is set down as far before him as it is left behind; running, it comes down nearly under him and pushes off well behind
+ * (`fore`). A walking foot only just clears the ground; a running one is picked up behind him, heel first, and brought
+ * through under the knee (`high`, and `early`: how soon in its swing it is highest).
+ */
+function manGait(W, reach, rate) {
+  const run = W.jog || 0;
+  const most = lerp(0.84, 0.88, run) * reach;
+  const stay = clamp((most * rate) / max(W.speed, 1e-3), 0.22, lerp(W.stay[0], W.stay[1], run));
+  return { stay, fore: lerp(0.5, 0.4, run), high: lerp(1, 1.75, run), early: lerp(0.8, 0.52, run) };
+}
+
+/** How far a man's hips are above where his legs could still reach the floor, by the length of his leg: above 0, he is off it. */
+function offFloor(m, W, k) {
+  m.model.root.updateMatrix();
+  _m.multiplyMatrices(m.obj.matrix, m.model.root.matrix);
+  let gap = Infinity;
+  for (const L of W.legs) {
+    _inv.copy(_m);
+    for (const g of L.chain) {
+      g.updateMatrix();
+      _inv.multiply(g.matrix);
+    }
+    _v.copy(L.hip.position).applyMatrix4(_inv);
+    gap = min(gap, _v.y - groundAt(m, _v.x, _v.z) - (L.upper + L.lower + L.sole) * k);
+  }
+  return gap / (W.hipHigh * k);
+}
+
+/** How a man's hips are going up or down: `up` from -1 (falling) to 1 (rising), and `live`, which stays up a moment after he last did either. */
+function leaping(W, high, dt) {
+  const A = (W.leap ||= { high, vy: 0, up: 0, k: 0, live: 0 });
+  // (One whose feet are never on the floor is not jumping either.)
+  W.floats ??= W.air.test('idle');
+  if (W.floats) return A;
+  A.vy += ((high - A.high) / dt - A.vy) * min(1, dt * 14);
+  A.high = high;
+  // (By the length of the leg a second: nine tenths of one and he is well on his way.)
+  A.up += (clamp(A.vy / 0.9, -1, 1) - A.up) * min(1, dt * 10);
+  A.live = max(abs(A.up), A.live - dt * 1.4);
+  return A;
+}
+
+/**
+ * A man's legs while he is off the floor, where his own pose leaves them hanging straight: going up, one knee is drawn
+ * up before him and the other heel behind; coming down, both reach for the floor, a little bent and toes first.
+ */
+function inAir(W, A, high, dt) {
+  A.k += ((W.free > 0 ? ramp(0.02, 0.22, high) * ramp(0.1, 0.4, A.live) : 0) - A.k) * min(1, dt * 16);
+  if (!(A.k * W.free > 0.004)) return;
+  const rise = smooth(clamp(0.5 + 0.5 * A.up, 0, 1));
+  W.legs.forEach((L, i) => {
+    // (A pose that has bent the knee itself is left as it is.)
+    const bent = 2 * acos(min(1, abs(L.knee.quaternion.w)));
+    const by = A.k * W.free * (1 - ramp(0.85, 1.3, bent));
+    if (!(by > 0.004)) return;
+    const lead = i === 0;
+    const thigh = lerp(-0.22, lead ? -0.85 : 0.25, rise);
+    const knee = lerp(0.5, lead ? 1.5 : 1.05, rise);
+    L.hip.quaternion.slerp(_q.setFromEuler(_e.set(thigh - L.upperLean, 0, 0, 'ZXY')), by);
+    L.knee.quaternion.slerp(_q.setFromEuler(_e.set(knee + L.upperLean - L.lowerLean, 0, 0, 'ZXY')), by);
+    L.foot.quaternion.slerp(_q.setFromEuler(_e.set(lerp(0.5, 0.75, rise), 0, 0, 'ZXY')), by);
+  });
 }
 
 /** The legs as the monster's own animation left them last frame. */
@@ -237,15 +309,20 @@ export function settleFeet(m, dt) {
   if (!W || !(k > 1e-4) || !(dt > 0)) return;
   const st = String(m.state || 'idle');
   const { legs } = W;
-  const airborne = m.dead || m.air || W.air.test(st) || (m.hover || 0) > 0.3;
+  o.updateMatrix();
+  // A man whose hips are further off the floor than his legs are long has left it, whatever he is doing.
+  // (One that hangs in the air at one height is not jumping: its feet are left as they were.)
+  const high = W.upright && !m.dead ? offFloor(m, W, k) : 0;
+  const A = W.upright ? leaping(W, high, dt) : null;
+  const airborne = m.dead || m.air || W.air.test(st) || (m.hover || 0) > 0.3 || (high > 0.04 && A.live > 0.15);
   W.free += ((airborne ? 1 : 0) - W.free) * (m.dead ? 1 : min(1, dt * (airborne ? 22 : 12)));
   if (W.free < 0.004) W.free = 0;
   if (W.free > 0.996) W.free = 1;
-  o.updateMatrix();
   for (const L of legs) {
     [L.hip, L.knee, L.foot, L.toes].forEach((g, i) => g && L.own[i].copy(g.quaternion));
   }
   W.laid = true;
+  if (A && !m.dead) inAir(W, A, high, dt);
   if (W.free === 1) {
     for (const L of legs) L.set = false;
     return;
@@ -256,8 +333,12 @@ export function settleFeet(m, dt) {
   const busy = W.busy.test(st) && !(W.going && st === 'recover');
   const going = W.going && !(busy && W.speed < 0.6 * sqrt(W.hipHigh * k));
   const reach = W.hipHigh * k;
-  const stay = lerp(W.stay[0], W.stay[1], W.run);
   const rate = max(W.rate, 0.25);
+  const G = W.upright ? manGait(W, reach, rate) : null;
+  const stay = G ? G.stay : lerp(W.stay[0], W.stay[1], W.run);
+  // How much of the ground a foot covers is before the hip as it comes down, and how much behind as it leaves.
+  const fore = G ? G.fore : 0.5;
+  const fast = G ? W.jog : W.run;
   const slack = 0.14 * reach;
 
   /* Where each foot belongs: under it, or where the pose has it. */
@@ -326,11 +407,11 @@ export function settleFeet(m, dt) {
       }
       if (w >= swing) L.gone = false;
       // Left too far behind to wait for its turn; at a run it goes even if that leaves nothing on the ground.
-      let late = (L.off - (0.5 * stay * W.speed) / rate) / reach;
+      let late = (L.off - ((1 - fore) * stay * W.speed) / rate) / reach;
       // One near the middle of a long body is not left far behind as it turns, but is twisted as far as it will go.
       if (legs.length > 4 && cos(L.yaw - yaw) < 0.72) late = max(late, 0.1);
       // With more than four legs, half of them are always enough to run on.
-      if ((late > 0.09 && up < (W.run > 0.5 && legs.length < 5 ? legs.length - 1 : W.aloft ?? legs.length / 2)) || (late > 0.16 && W.run > 0.25 && legs.length < 5)) {
+      if ((late > 0.09 && up < (fast > 0.5 && legs.length < 5 ? legs.length - 1 : W.aloft ?? legs.length / 2)) || (late > 0.16 && fast > 0.25 && legs.length < 5)) {
         up++;
         pick(L, clamp(0.5 / rate, 0.12, 0.3));
         L.hold = stay;
@@ -361,7 +442,7 @@ export function settleFeet(m, dt) {
     if (L.u < 1) {
       L.u = min(1, L.u + dt / L.secs);
       const left = (1 - L.u) * L.secs;
-      const lead = going ? left + ((L.hold ?? stay) / rate) * 0.5 : left;
+      const lead = going ? left + ((L.hold ?? stay) / rate) * fore : left;
       const [tx, tz] = home(L, lead);
       const e = smooth(L.u);
       L.x = lerp(L.fx, tx, e);
@@ -372,7 +453,7 @@ export function settleFeet(m, dt) {
       L.yaw = L.fyaw + turn * e;
       const g = groundAt(m, L.x, L.z);
       const far = min(1, 0.45 + hypot(tx - L.fx, tz - L.fz) / (0.7 * reach));
-      L.y = lerp(L.fy, g, e) + sin(L.u ** 0.8 * PI) * W.lift * reach * far * (1 + 0.5 * W.run);
+      L.y = lerp(L.fy, g, e) + sin(L.u ** (G && going ? G.early : 0.8) * PI) * W.lift * reach * far * (G && going ? G.high : 1 + 0.5 * W.run);
       // Off the toes, and heel first coming down.
       tip = (L.u < 0.45 ? 0.95 * cos((L.u / 0.45) * PI * 0.5) : W.heels ? -0.34 * sin(((L.u - 0.45) / 0.55) * PI) : 0) * far;
       L.curl = sin(min(1, L.u * 1.25) * PI) ** 2 * 0.8 * far * W.hang;
@@ -396,8 +477,12 @@ export function settleFeet(m, dt) {
   };
   _m.multiplyMatrices(o.matrix, root.matrix);
   let drop = W.soft * reach;
+  // A crouch or a lunge may bring it right down; on its way it would sooner let a foot trail. (A man on his way keeps his
+  // hips up, and reaches the foot behind him with his toes.)
+  const most = (busy ? 0.45 : 0.2) * reach * W.give;
+  const far = G && going && !busy ? 0.085 * reach * W.give : most;
   // On its way it goes a little lower all the while, for the ends of its stride, so that it does not dip at each of them.
-  const half = going ? min(0.42 * reach, ((0.5 * stay * W.speed) / rate) * 0.94) : 0;
+  const half = going ? min((G ? 0.3 : 0.42) * reach, ((0.5 * stay * W.speed) / rate) * 0.94) : 0;
   for (const L of legs) {
     if (L.carried > 0.6) continue;
     _inv.copy(_m);
@@ -407,11 +492,18 @@ export function settleFeet(m, dt) {
     const len = (L.upper + L.lower) * k * 0.988;
     const flat = hypot(_v.x - _w.x, _v.z - _w.z);
     const need = _v.y - _w.y - sqrt(max(0, len * len - flat * flat));
+    // A man's foot that his leg can no longer reach has pushed off: it leaves the floor now, and is in the air until its turn is over.
+    if (G && going && L.u >= 1 && need > far && -((L.x - o.position.x) * s + (L.z - o.position.z) * c - L.hz) > 0.25 * reach) {
+      const at = W.phase + W.beats[0][legs.indexOf(L)];
+      const w = at - floor(at);
+      pick(L, clamp(((w < 1 - stay ? 0 : 1 - w) + (1 - stay) - (w < 1 - stay ? w : 0)) / rate, 0.1, 0.7));
+      Object.assign(L, { hold: stay, gone: true });
+      continue;
+    }
     if (need > drop) drop = need;
     if (half) drop = max(drop, _v.y - (L.y + (L.toes ? ankleOf(L, L.lean).y : L.sole) * k) - sqrt(len * len - half * half));
   }
-  // A crouch or a lunge may bring it right down; on its way it would sooner let a foot trail.
-  drop = min(drop, (busy ? 0.45 : 0.2) * reach * W.give) * (1 - W.free);
+  drop = min(drop, most) * (1 - W.free);
   W.drop += (drop - W.drop) * min(1, dt * (drop > W.drop ? W.sinks : 14));
   root.position.y -= W.drop / k;
   root.updateMatrix();

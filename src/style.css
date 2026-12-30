@@ -6572,13 +6572,6 @@ html:has(#panel:not(.hidden)) #debug-badge {
   #charselect .cs-enter-actions .cs-btn.big { min-width: 0; padding: 9px; }
   #charselect .cs-toggle { display: none; }
 }
-@media (max-aspect-ratio: 5/6), (max-width: 640px) and (orientation: portrait) {
-  #charselect .cs-panel, #charselect.single-character .cs-panel { top: auto; bottom: max(220px, calc(var(--safe-b) + 220px)); height: auto; max-height: min(34dvh, 260px); }
-  #charselect .cs-enter { width: min(70vw, 320px); bottom: max(8px, var(--safe-b)); }
-  #charselect .cs-enter-actions .cs-btn.big { min-width: 0; width: 100%; }
-  #charselect .cs-back { bottom: max(8px, var(--safe-b)); }
-}
-
 /* Keep camp controls above the interactive preview and honor explicit visibility. */
 #charselect .cs-panel { z-index: 5; }
 #charselect form.cs-form { z-index: 6; pointer-events: auto; }

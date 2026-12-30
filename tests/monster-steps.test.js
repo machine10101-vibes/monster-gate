@@ -137,7 +137,8 @@ const WALKERS = [
   ['siccara', 1.4, 4, 0.6, ['wander', 'scythefall', 'crossreap', 'blinkcut', 'windblades', 'reapingdance'], null],
   // (His point goes into the floor. What crawls out of him in the end, and how he sits, is in tests/brannoch-model.test.js.)
   ['brannoch', 1.2, 3.3, 0.2, ['wander', 'broodcleave', 'hollowcharge', 'sporeburst', 'tendrils', 'larvaltoss'], null],
-  ['quillmarrow', 1.2, 3.2, 0.2, ['wander', 'smokecenser', 'swarmsend', 'honeymire', 'stingrain', 'hivequake'], null],
+  // (The last link of his smoker's chain hangs into the floor as he strides: 0.19 m before he walked as a man does, 0.22 m since.)
+  ['quillmarrow', 1.2, 3.2, 0.23, ['wander', 'smokecenser', 'swarmsend', 'honeymire', 'stingrain', 'hivequake'], null],
   ['silkling', 1.6, 5, 0.1, ['wander'], 1.25],
   // (Its spear goes a hand's breadth into the floor. How it ends is in tests/hiveguard-model.test.js: it tries to fly.)
   ['hiveguard', 1.2, 3.6, 0.15, ['wander'], null],
