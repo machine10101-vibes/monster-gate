@@ -51,6 +51,6 @@ PR #1044. Monsters checklist: 88 humanoid cards got one more sentence in their n
 
 Drive copies of the monsters checklist: not refreshed in this task. No picture or status changed, only that sentence, and a refresh means pulling every file of the page again; the copies will carry it at their next refresh.
 
-Not merged or deployed at the time of writing; client only, so no World 1 or Supabase deploy is needed.
+Released 2026-12-30. PR #1044 passed all checks on head 58524349 and was squash-merged at about 16:35 UTC as fcdf552b. "Build and publish GitHub Pages" passed for that commit; at 16:47 UTC https://monstergate.online/version.json gave build 04d9ed5, the next commit on main (#1043, merged by another session), which contains fcdf552b. Client only: no World 1 deploy was triggered for this change and nothing under `supabase/` changed. World 1 /healthz answered ok on build 04d9ed5df8f2 (deployed for #1043, not by this task). "World 1 production verification" for fcdf552b was still running when this was written.
 
 Proposal for review only: tests that pin an exact margin on a shared rig (chain on the floor 60 % of frames, hem 0.20 m) could state the base value in a comment, so the next rig change can tell an intended shift from a break.
