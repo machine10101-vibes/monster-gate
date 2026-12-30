@@ -43,3 +43,14 @@ test('an invite never outlives its minute, whatever the server clock says', () =
   mmo.onFrame(JSON.stringify({ v: 1, type: 'party_invite', invite_id: 'pinv_4', from: { id: 'p_alm', name: 'Alm' }, expires_at: Date.now() + 86_400_000 }));
   assert.ok(mmo.snapshot().invites[0].expires_at <= Date.now() + 60_000);
 });
+
+test('audit: invite uses the remaining server duration and only a matching cancellation dismisses it', () => {
+  const { mmo } = online();
+  const start = Date.now();
+  mmo.onFrame({type:'party_invite',from:{id:'a',name:'Ann'}, invite_id:'new',expires_at:90000,expires_in:55000});
+  assert.ok(mmo.snapshot().invites[0].expires_at >= start + 55000);
+  mmo.onFrame({type:'party_invite_cancelled',invite_id:'old'});
+  assert.equal(mmo.snapshot().invites.length,1);
+  mmo.onFrame({type:'party_invite_cancelled',invite_id:'new'});
+  assert.equal(mmo.snapshot().invites.length,0);
+});

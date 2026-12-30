@@ -23,7 +23,7 @@ function newId(prefix, seq) {
   return `${prefix}${seq.toString(36)}`;
 }
 
-export function createPartyStore({ now = () => Date.now(), max = MAX_PARTY, ttl = INVITE_TTL_MS, awayTtl = AWAY_TTL_MS } = {}) {
+export function createPartyStore({ now = () => Date.now(), max = MAX_PARTY, ttl = INVITE_TTL_MS, awayTtl = AWAY_TTL_MS, onWithdraw } = {}) {
   /** @type {Map<string, { id: string, leader: string, loot: string, loot_turn: number, members: Array<{ id: string, joinedAt: number }> }>} */
   const parties = new Map();
   const byMember = new Map();
@@ -66,6 +66,15 @@ export function createPartyStore({ now = () => Date.now(), max = MAX_PARTY, ttl 
     if (incoming.get(inv.to) === inv.invite_id) incoming.delete(inv.to);
   }
 
+  function withdraw(inv) {
+    dropInvite(inv);
+    onWithdraw?.(inv);
+  }
+
+  function cancelInvites(id) {
+    for (const inv of invites.values()) if (inv.from === id || inv.to === id) withdraw(inv);
+  }
+
   function disband(party) {
     for (const m of party.members) {
       byMember.delete(m.id);
@@ -73,11 +82,12 @@ export function createPartyStore({ now = () => Date.now(), max = MAX_PARTY, ttl 
     }
     parties.delete(party.id);
     for (const [id, inv] of [...invites.entries()]) {
-      if (inv.partyId === party.id) dropInvite(inv);
+      if (inv.partyId === party.id) withdraw(inv);
     }
   }
 
   function removeMember(party, sessionId) {
+    cancelInvites(sessionId);
     const leftover = party.members.map((m) => m.id);
     party.members = party.members.filter((m) => m.id !== sessionId);
     byMember.delete(sessionId);
@@ -98,6 +108,7 @@ export function createPartyStore({ now = () => Date.now(), max = MAX_PARTY, ttl 
     ttl,
     parties,
     invites,
+    cancelInvites,
 
     expire,
 
@@ -148,6 +159,10 @@ export function createPartyStore({ now = () => Date.now(), max = MAX_PARTY, ttl 
       if (partyOf(session.id)) throw new SocialError('in_party', 'They are already in a party.');
 
       let party = inv.partyId ? parties.get(inv.partyId) : null;
+      if (inv.partyId && party?.leader !== inv.from) {
+        withdraw(inv);
+        throw new SocialError('expired', 'That invite expired.');
+      }
       if (party && party.members.length >= max) {
         dropInvite(inv);
         throw new SocialError('full', `Party is full (${max}).`);
@@ -164,10 +179,19 @@ export function createPartyStore({ now = () => Date.now(), max = MAX_PARTY, ttl 
         };
         parties.set(party.id, party);
         byMember.set(leaderId, party.id);
+        // Invitations sent together while solo now belong to this one party.
+        for (const other of invites.values()) {
+          if (other.from === leaderId && !other.partyId) other.partyId = party.id;
+          if (other.to === leaderId) withdraw(other);
+        }
       }
       party.members.push({ id: session.id, joinedAt: now() });
       byMember.set(session.id, party.id);
       dropInvite(inv);
+      cancelInvites(session.id);
+      if (party.members.length >= max) {
+        for (const other of invites.values()) if (other.partyId === party.id) withdraw(other);
+      }
       return party;
     },
 
@@ -206,7 +230,10 @@ export function createPartyStore({ now = () => Date.now(), max = MAX_PARTY, ttl 
       }
       parties.set(party.id, party);
       // An invitation from before would now be to a hunter who has a party, or from one who leads none.
-      for (const inv of [...invites.values()]) if (all.includes(inv.to) || (all.includes(inv.from) && inv.partyId !== party.id)) dropInvite(inv);
+      for (const inv of [...invites.values()]) {
+        const hostChanged = inv.partyId !== party.id || inv.from !== leaderId || party.members.length >= max;
+        if (all.includes(inv.to) || (all.includes(inv.from) && hostChanged)) withdraw(inv);
+      }
       return party;
     },
 
@@ -274,6 +301,7 @@ export function createPartyStore({ now = () => Date.now(), max = MAX_PARTY, ttl 
       if (party.leader !== leader.id) throw new SocialError('not_leader', 'Only the leader can do that.');
       if (targetId === leader.id) throw new SocialError('already', 'Already done.');
       if (!party.members.some((m) => m.id === targetId)) throw new SocialError('not_found', 'No hunter by that name.');
+      cancelInvites(leader.id);
       party.leader = targetId;
       return party;
     },

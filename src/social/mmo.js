@@ -1,4 +1,4 @@
-import { ERRORS, SOCIAL_INBOUND, SOCIAL_PROTOCOL, SOCIAL_GUEST_NOTE, SOCIAL_SOLO_NOTE, cleanHunterName, errorMessage } from './constants.js';
+import { INVITE_TTL_MS, ERRORS, SOCIAL_INBOUND, SOCIAL_PROTOCOL, SOCIAL_GUEST_NOTE, SOCIAL_SOLO_NOTE, cleanHunterName, errorMessage } from './constants.js';
 import { emptySnapshot } from './offline.js';
 
 const METHOD = {
@@ -136,6 +136,7 @@ export class MmoSocial {
     else if (type === 'friend_presence') this.applyPresence(msg);
     else if (type === 'friend_request') this.applyIncomingFriend(msg);
     else if (type === 'party_invite') this.applyIncomingParty(msg);
+    else if (type === 'party_invite_cancelled') this.dropInvite(msg.invite_id);
     else if (type === 'party_state') this.applyParty(msg.party);
     else if (type === 'chat' && msg.channel === 'whisper') this.emit('whisper', msg);
     else if (type === 'whisper') this.emit('whisper', msg);
@@ -193,7 +194,9 @@ export class MmoSocial {
         name: cleanHunterName(msg.from?.name) || 'Hunter',
       },
       // The server's clock may differ from this device's: never trust it past the minute an invite lasts.
-      expires_at: Math.min(Number(msg.expires_at) || Infinity, Date.now() + 60_000),
+      expires_at: Number.isFinite(msg.expires_in)
+        ? Date.now() + Math.min(INVITE_TTL_MS, Math.max(0, msg.expires_in))
+        : Math.min(Number(msg.expires_at) || Infinity, Date.now() + INVITE_TTL_MS),
       kind: 'party',
     };
     this.state.invites = [...this.state.invites.filter((i) => i.from.id !== invite.from.id), invite];

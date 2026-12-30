@@ -260,10 +260,17 @@ export function createGroupFinder(hooks) {
     refresh();
   }
 
+  // The last reply can arrive after the deadline but before the next finder tick.
+  function expireRoles(ticket) {
+    end(ticket, `${names(ticket.members.filter((m) => !m.roles).map((m) => m.name))} did not choose a role in time.`);
+  }
+
   /** A party member answers the role check: the roles they will take, or none, which calls the whole thing off. */
   function role(session, msg = {}) {
     const ticket = ticketOf(session.id);
     if (ticket?.state !== 'roles' || ticket.id !== String(msg.check_id || '')) refuse('That role check is over.');
+    if (ticket.until <= now()) return expireRoles(ticket);
+    if (!reconcile(ticket) || ticket.state !== 'roles' || !memberOf(ticket, session.id)) return;
     if (msg.decline === true) {
       end(ticket, `${session.name} does not want to queue.`, [session.id]);
       tell([session.id]);
@@ -303,7 +310,13 @@ export function createGroupFinder(hooks) {
     const here = members.filter((m) => partyOf(m.id)?.id === partyId);
     const party = here.length ? partyOf(here[0].id) : null;
     if (party?.members.some((p) => !memberOf(ticket, p.id))) return end(ticket, 'Your party has a new member, so you left the queue. Queue again to take everyone.'), false;
-    if (here.length === members.length) return true;
+    if (here.length === members.length) {
+      if (party.leader !== ticket.leader) {
+        ticket.leader = party.leader;
+        tell(idsOf([ticket]));
+      }
+      return true;
+    }
     // Somebody went. The rest keep the place; and of a party of two, whoever is still in the world does.
     const rest = here.length ? here : members.filter((m) => live(m.id));
     const gone = members.filter((m) => !rest.includes(m));
@@ -312,7 +325,7 @@ export function createGroupFinder(hooks) {
     ticket.members = rest;
     ticket.hires = ticket.hires.filter((h) => rest.some((m) => m.id === h.owner));
     ticket.partyId = party?.id || null;
-    if (!rest.includes(memberOf(ticket, ticket.leader))) ticket.leader = party?.leader || rest[0].id;
+    ticket.leader = party?.leader || rest[0].id;
     tell(gone.map((m) => m.id), 'You left your party, so you left the queue.', 'out');
     tell(idsOf([ticket]), `${names(gone.map((m) => m.name))} left your party. ${ticket.state === 'roles' ? '' : 'You keep your place in the queue.'}`.trim());
     if (ticket.state === 'roles' && rest.every((m) => m.roles)) line(ticket);
@@ -378,9 +391,15 @@ export function createGroupFinder(hooks) {
     tell(idsOf(kept), notice);
   }
 
+  function expireOffer(offer) {
+    release(offer, idsOf(offer.tickets).filter((id) => !offer.ready.has(id)), 'Not everybody was ready in time. You keep your place at the front.');
+  }
+
   function confirm(session, proposalId, accept) {
     const offer = proposals.get(String(proposalId || ''));
     if (!offer || ticketOf(session.id)?.proposal !== offer.id) refuse('That group is no longer waiting.');
+    if (offer.until <= now()) return expireOffer(offer);
+    if (!standing(offer)) return;
     // Being ready is not taken back: the others are counting on it.
     if (offer.ready.has(session.id)) return;
     if (!accept) {
@@ -397,7 +416,6 @@ export function createGroupFinder(hooks) {
   /** Those who came to a group by themselves, and part from the others when they go. */
   const aloneOn = (offer) => offer.tickets.filter((t) => t.members.length === 1).map((t) => t.members[0].id);
   function depart(offer) {
-    if (!standing(offer)) return;
     const ids = idsOf(offer.tickets);
     const sessions = ids.map(live);
     // The longest standing party's leader goes on leading; else the tank does.
@@ -431,8 +449,12 @@ export function createGroupFinder(hooks) {
 
   /** Whether an offer can still go ahead; when it cannot, everybody is put back in line and told. */
   function standing(offer) {
-    const open = !offer.join || (runs.runs.has(offer.join.id) && !offer.join.endedAt && offer.join.champions.length >= idsOf(offer.tickets).length);
-    if (open && offer.tickets.every((t) => (!t.partyId ? !partyOf(t.members[0].id) : samePartyAs(t)) && able(t))) return true;
+    // Membership, vacancies and social preferences can change during the ready check.
+    const opening = offer.join && runs.openings().find((o) => o.run === offer.join && o.instance === offer.instance);
+    const open = !offer.join || (opening && runs.fits(opening, offer.tickets.flatMap(t => t.members)));
+    if (open && offer.tickets.every((t, i) =>
+      (!t.partyId ? !partyOf(t.members[0].id) : samePartyAs(t)) && able(t)
+      && (!opening || !apart(t, opening)) && !offer.tickets.slice(0, i).some(other => apart(t, other)))) return true;
     release(offer, [], 'Somebody could not come after all. You keep your place at the front.');
     for (const t of offer.tickets) if (tickets.has(t.id)) reconcile(t);
     return false;
@@ -552,12 +574,12 @@ export function createGroupFinder(hooks) {
     steppedAt = t;
     for (const [key, until] of locks) if (until <= t) locks.delete(key);
     for (const offer of [...proposals.values()]) {
-      if (offer.until <= t) release(offer, idsOf(offer.tickets).filter((id) => !offer.ready.has(id)), 'Not everybody was ready in time. You keep your place at the front.');
+      if (offer.until <= t) expireOffer(offer);
       else standing(offer);
     }
     for (const ticket of [...tickets.values()]) {
       if (ticket.state === 'ready' || !tickets.has(ticket.id) || !reconcile(ticket)) continue;
-      if (ticket.state === 'roles' && ticket.until <= t) end(ticket, `${names(ticket.members.filter((m) => !m.roles).map((m) => m.name))} did not choose a role in time.`);
+      if (ticket.state === 'roles' && ticket.until <= t) expireRoles(ticket);
     }
     if (tickets.size) fill();
     callOut();

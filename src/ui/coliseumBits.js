@@ -25,3 +25,10 @@ export function put(node, html) {
   return true;
 }
 export const text = (node, value) => { if (node.textContent !== String(value)) node.textContent = value; };
+
+/** Whether a party member needs to return before a team signup. Solo entries ignore this. */
+export function teamUnavailable(members) {
+  if (members.some(m => m?.online === false)) return 'Wait for your teammates to come online.';
+  if (members.some(m => m?.hp === 0)) return 'Wait for your teammates to recover.';
+  return '';
+}

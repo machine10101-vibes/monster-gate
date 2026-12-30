@@ -654,3 +654,48 @@ test('two who wait for the same full group are one call', () => {
   w.pass(70_000);
   assert.equal(calls(c).length, 2);
 });
+
+test('audit: a promotion during role selection updates the leader without restarting the check', () => {
+  const w = world(), a = w.add('ann'), b = w.add('bea');
+  w.party(a, b);
+  w.queue(a);
+  const check = b.state.check_id;
+  w.parties.promote(a, b.id);
+  w.pass(1000);
+  assert.equal(b.state.party.find(m => m.leader).name, b.name);
+  assert.equal(b.state.check_id, check);
+});
+
+test('audit: the final role answer cannot revive an expired role check between ticks', () => {
+  const w = world(), a = w.add('ann'), b = w.add('bea');
+  w.party(a, b); w.queue(a);
+  w.finder.ticketOf(a.id).until = w.now();
+  w.finder.role(b, { check_id: b.state.check_id, roles: ['dps'] });
+  assert.deepEqual(statuses(a, b), ['idle', 'idle']);
+});
+
+function readyParty(w) {
+  const all = ['ann', 'bea', 'cal', 'dee'].map(id => w.add(id));
+  all.forEach((s, i) => w.queue(s, [['tank', 'healer', 'dps', 'dps'][i]], ['budge'], true));
+  assert.ok(all.every(s => s.state.status === 'ready'));
+  w.ready(...all.slice(0, 3));
+  return all;
+}
+
+test('audit: a late confirmation cannot start a run or penalize the three who answered in time', () => {
+  const w = world(), all = readyParty(w);
+  w.finder.proposals.get(all[3].state.proposal_id).until = w.now();
+  w.ready(all[3]);
+  assert.deepEqual(statuses(...all), ['queued','queued','queued','idle']);
+  assert.equal(all[3].state.lock_ms, LOCK_MS);
+  assert.equal(w.parties.partyOf('ann'), null);
+});
+
+test('audit: a block between ready answers prevents the finder merging incompatible parties', () => {
+  const w = world(), all = readyParty(w);
+  w.blocked.add('bea>ann');
+  w.ready(all[3]);
+  assert.ok(all.every(s => !w.parties.partyOf(s.id)));
+  assert.deepEqual(statuses(...all), Array(4).fill('queued'));
+  assert.equal(w.finder.locks.size, 0);
+});

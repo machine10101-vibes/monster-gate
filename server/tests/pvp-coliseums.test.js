@@ -262,3 +262,50 @@ test('the sign-up panel can ask how busy the Colosseum is', () => {
   assert.deepEqual(w.last('cal', 'pvp_status').waiting, { '1v1': 0, '2v2': 0, '3v3': 1 });
   assert.equal(w.pvp.status(w.p('cal')), false, 'not more than a couple of times a second');
 });
+
+test('audit: defeated teammates cannot sign up or hold other teams in a ready check', () => {
+  const w = hall({ parties: [['ann','bea']] });
+  w.p('bea').hp = 0;
+  assert.throws(() => w.pvp.enqueue(w.p('ann'), '2v2'), /recover|feet/i);
+  assert.ok(!w.p('ann').pvpQueued);
+  w.p('bea').hp = 50;
+  w.pvp.enqueue(w.p('ann'), '2v2');
+  w.p('bea').hp = 0;
+  w.pvp.tick();
+  assert.ok(!w.p('ann').pvpQueued && !w.p('bea').pvpQueued);
+});
+
+test('audit: an open party practice proposal cannot be overwritten by ranked signup', () => {
+  const w = hall({ parties: [['ann','bea']] });
+  w.t = 100000;
+  w.pvp.practice(w.p('ann'), {mode:'2v2'});
+  const offer = w.p('bea').pvpProposalId;
+  assert.ok(offer);
+  assert.throws(() => w.pvp.enqueue(w.p('bea'), '1v1'), /offer|queued|activity/i);
+  assert.equal(w.p('bea').pvpProposalId, offer);
+  w.accept('bea');
+  assert.ok(w.match().practice);
+});
+
+test('audit: solo 2v2 entries are invalid once the two hunters form a party, while 1v1 stays solo', () => {
+  const w = hall();
+  for (const id of ['ann','bea']) w.pvp.enqueue(w.p(id), '2v2');
+  w.parties.push({leader:'ann', members:[{id:'ann'},{id:'bea'}]});
+  w.pvp.tick();
+  assert.ok(!w.p('ann').pvpQueued && !w.p('bea').pvpQueued);
+  w.pvp.enqueue(w.p('bea'), '1v1');
+  w.pvp.tick();
+  assert.equal(w.p('bea').pvpQueued, '1v1');
+});
+
+test('audit: a party breaking up during confirmation releases the other team immediately without losing its place', () => {
+  const w = hall({ names: ['ann', 'bea', 'cal', 'dan'], parties: [['ann', 'bea'], ['cal', 'dan']] });
+  for (const id of ['ann', 'cal']) w.pvp.enqueue(w.p(id), '2v2');
+  w.accept('ann');
+  w.parties.shift();
+  w.accept('cal');
+  for (const id of ['ann', 'bea', 'cal', 'dan']) assert.ok(!w.p(id).pvpProposalId);
+  for (const id of ['cal', 'dan']) assert.equal(w.p(id).pvpQueued, '2v2');
+  for (const id of ['ann', 'bea']) assert.ok(!w.p(id).pvpQueued);
+  assert.equal(w.pvp.matches.size, 0);
+});

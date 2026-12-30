@@ -602,3 +602,42 @@ test('a defeated leader cannot kick, promote, or change the loot', async (t) => 
   assert.equal(party.members.length, 2);
   assert.equal(party.loot, 'round_robin');
 });
+
+test('audit: three outstanding invites sent before any acceptance build one four-person party', async (t) => {
+  const srv = await start(t);
+  const a = await join(srv,'ann','Ann');
+  const others = [];
+  for (const token of ['bea','cal','dee']) others.push(await join(srv,token,USERS[token].name));
+  for (const b of others) a.ws.send(encode('party_invite',{id:b.welcome.you.id}));
+  await waitUntil(() => others.every(b => latest(b.msgs,'party_invite')));
+  for (const b of others) b.ws.send(encode('party_accept',{invite_id:latest(b.msgs,'party_invite').invite_id, request_id:'yes'}));
+  await waitUntil(() => others.every(b => b.msgs.some(m => m.type === 'social_result' && m.request_id === 'yes')));
+  await waitUntil(() => [a, ...others].every(p => latest(p.msgs, 'party_state')?.party?.members?.length === 4));
+  for (const b of others) assert.equal(latest(b.msgs,'party_state').party.leader,a.welcome.you.id);
+});
+
+test('audit: a former leader cannot add a member after promoting someone else', async (t) => {
+  const srv = await start(t);
+  const a = await join(srv,'ann','Ann'), b = await join(srv,'bea','Bea'), c = await join(srv,'cal','Cal');
+  const store = srv.world.social.parties;
+  const party = store.accept(b.welcome.you,store.invite(a.welcome.you,b.welcome.you).invite_id);
+  const inv = store.invite(a.welcome.you,c.welcome.you);
+  store.promote(a.welcome.you,b.welcome.you.id);
+  assert.throws(() => store.accept(c.welcome.you,inv.invite_id), /expired/);
+  assert.equal(party.members.length,2);
+  assert.ok(store.invite(b.welcome.you,c.welcome.you));
+});
+
+test('audit: disconnecting a solo inviter clears the target and cannot create a ghost party', async (t) => {
+  const srv = await start(t);
+  const a = await join(srv,'ann','Ann'), b = await join(srv,'bea','Bea');
+  a.ws.send(encode('party_invite',{name:'Bea'}));
+  await waitUntil(() => latest(b.msgs,'party_invite'));
+  const id = latest(b.msgs,'party_invite').invite_id;
+  a.ws.close();
+  await waitUntil(() => !srv.world.players.has(a.welcome.you.id));
+  b.ws.send(encode('party_accept',{invite_id:id,request_id:'ghost'}));
+  await waitUntil(() => b.msgs.some(m=>m.type==='social_result' && m.request_id==='ghost'));
+  assert.equal(srv.world.social.parties.partyOf(b.welcome.you.id),null);
+  assert.equal(latest(b.msgs,'party_invite_cancelled')?.invite_id,id);
+});

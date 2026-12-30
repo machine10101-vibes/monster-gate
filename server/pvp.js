@@ -211,16 +211,17 @@ export function createPvpRuntime(world, opts = {}) {
     if (members.some((p) => !p || busy(p))) throw new ProtocolError('pvp_team', 'Every teammate must be online and free to fight.');
     return members;
   };
-  /** A party that signed up together must still be the same party; a hunter who came alone answers for nobody else. */
-  const together = (ids) => {
-    if (ids.length === 1) return true;
+  /** Solo duels ignore parties. All other lists must still represent the whole current party. */
+  const together = (ids, mode) => {
+    if (mode === '1v1') return true;
     const party = world.social.parties.partyOf(ids[0]);
+    if (ids.length === 1) return !party;
     return !!party && party.members.length === ids.length && party.members.every((m) => ids.includes(m.id));
   };
   const ready = (mode, group) => group.ids.every((id) => {
     const p = live(world, id);
-    return p && p.pvpQueued === mode && !p.pvpProposalId && !busy(p);
-  }) && together(group.ids);
+    return p && p.pvpQueued === mode && !p.pvpProposalId && !busy(p) && fit(p);
+  }) && together(group.ids, mode);
   /** How many wait on a list, in one tier of it or in all. */
   const waitingIn = (mode, tier = null) => queues.get(mode).reduce((n, g) => n + (tier === null || g.tier === tier ? g.ids.length : 0), 0);
   const spot = (mode, tier) => `${mode}:${tier}`;
@@ -278,7 +279,7 @@ export function createPvpRuntime(world, opts = {}) {
       const keep = group.ids.every((id) => {
         const p = live(world, id);
         return p && p.pvpProposalId === proposal.id && (group === held || ((proposal.accepted.has(id) || bystanders(group)) && id !== out && fit(p))) && !busy(p);
-      }) && together(group.ids);
+      }) && together(group.ids, proposal.mode);
       if (keep) {
         back.push(group);
         for (const id of group.ids) {
@@ -306,6 +307,15 @@ export function createPvpRuntime(world, opts = {}) {
     }
   };
   /** `wait`: not with champions, but still on the list for hunters. */
+  // Any response can arrive before the next world tick, even after a party has split.
+  function releaseChangedTeam(proposal) {
+    const changed = proposal.groups.find(group => !together(group.ids, proposal.mode) || group.ids.some(id => {
+      const p = live(world, id);
+      return !p || !fit(p) || busy(p) || p.pvpProposalId !== proposal.id || (!proposal.practice && p.pvpQueued !== proposal.mode);
+    }));
+    return changed && releaseProposal(proposal, 'Your team or activity changed before confirming.', changed.ids[0]);
+  }
+
   function confirm(session, proposalId, accept, wait = false) {
     const proposal = proposals.get(String(proposalId || ''));
     if (!proposal || !proposal.players.includes(session.id) || session.pvpProposalId !== proposal.id) {
@@ -315,13 +325,13 @@ export function createPvpRuntime(world, opts = {}) {
       releaseProposal(proposal);
       throw new ProtocolError('pvp_confirm', 'That match offer expired. Queue again.');
     }
+    if (releaseChangedTeam(proposal)) return false;
     if (!accept) {
       const held = wait && proposal.fill ? proposal.groups.find((g) => g.ids.includes(session.id)) : null;
       if (held) held.hold = true;
       releaseProposal(proposal, 'A fighter declined the match. Queue again when ready.', session.id, held);
       return false;
     }
-    if (!fit(session)) throw new ProtocolError('pvp_confirm', 'Recover before you accept the match.');
     proposal.accepted.add(session.id);
     const accepted = proposal.accepted.size;
     for (const id of proposal.players) {
@@ -329,14 +339,6 @@ export function createPvpRuntime(world, opts = {}) {
       if (p) send(p, 'pvp_match_confirmation', { proposal_id: proposal.id, accepted, required: proposal.players.length });
     }
     if (accepted !== proposal.players.length) return true;
-    const valid = proposal.groups.every((group) => group.ids.every((id) => {
-      const p = live(world, id);
-      return p && fit(p) && (proposal.practice || p.pvpQueued === proposal.mode) && p.pvpProposalId === proposal.id && !busy(p);
-    }) && together(group.ids));
-    if (!valid) {
-      releaseProposal(proposal, 'A team changed before confirming. Queue again.');
-      return false;
-    }
     proposals.delete(proposal.id);
     if (proposal.practice) {
       for (const id of proposal.players) live(world, id).pvpProposalId = null;
@@ -401,10 +403,11 @@ export function createPvpRuntime(world, opts = {}) {
   function enqueue(session, mode = '1v1', { soon = false } = {}) {
     if (!PVP_BRACKETS.includes(mode)) throw new ProtocolError('pvp_mode', 'Choose 1v1, 2v2, or 3v3.');
     if (!session.userId || session.guest) throw new ProtocolError('auth', 'Sign in to enter the Colosseum.');
-    if (busy(session) || session.pvpQueued) throw new ProtocolError('pvp_state', 'You are already queued or in an activity.');
+    if (busy(session) || session.pvpQueued || session.pvpProposalId) throw new ProtocolError('pvp_state', 'You are already queued or in an activity.');
     if (!fit(session)) throw new ProtocolError('pvp_state', 'Recover before you sign up.');
     const members = groupFor(mode, session);
-    if (members.some((p) => p.pvpQueued)) throw new ProtocolError('pvp_team', 'A teammate is already queued or in an activity.');
+    if (members.some((p) => !fit(p))) throw new ProtocolError('pvp_team', 'Every teammate must be on their feet before signing up.');
+    if (members.some((p) => p.pvpQueued || p.pvpProposalId)) throw new ProtocolError('pvp_team', 'A teammate is already queued or in an activity.');
     notInCup(members, session);
     const tier = tierFor(members, session);
     const ids = members.map((p) => p.id);
@@ -856,7 +859,7 @@ export function createPvpRuntime(world, opts = {}) {
     give: (match, session, power) => { skills.give(match, session, session, power); if (match.lesson) lessons.took(match, session); },
   });
   const field = createField({
-    world, now, random, champions, matches, send, tell, standing, over, skills, busy, fit, inMatch,
+    world, now, random, champions, matches, send, tell, standing, over, skills, busy, fit, together, inMatch,
     live: (id) => live(world, id),
     matchOf: (session) => matches.get(session.pvpMatchId),
     begin: (...args) => begin(...args),
@@ -1227,7 +1230,10 @@ export function createPvpRuntime(world, opts = {}) {
   }
   function tick() {
     const t = now();
-    for (const proposal of [...proposals.values()]) if (proposal.expiresAt <= t) releaseProposal(proposal);
+    for (const proposal of [...proposals.values()]) {
+      if (proposal.expiresAt <= t) { releaseProposal(proposal); continue; }
+      releaseChangedTeam(proposal);
+    }
     for (const stand of [...absent.values()]) if (t >= stand.awayUntil) {
       const match = matches.get(stand.pvpMatchId);
       if (match) stepOut(stand, match, 'disconnect');

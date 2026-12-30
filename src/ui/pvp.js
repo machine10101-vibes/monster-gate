@@ -1,3 +1,4 @@
+import { teamUnavailable } from './coliseumBits.js';
 import { PVP_BRACKETS, pvpView } from '../data/pvpLog.js';
 import { rankProgress } from '../data/combatPoints.js';
 import { RANK_LETTERS, rankIndex } from '../data/pvpRank.js';
@@ -33,6 +34,8 @@ export function bracketTeam(mode, me, party) {
   if (members.length > size) return { ready: false, names: [], note: `Your party has ${members.length}. A team here holds ${size}.` };
   if (members.length < 2) return { ready: true, names: [me], note: size === 2 ? 'Sign up alone and be given a partner.' : 'Sign up alone and be given a team.' };
   const names = members.map((m) => m.name || 'Hunter');
+  const note = teamUnavailable(members);
+  if (note) return { ready: false, names, note };
   if (party.leader !== party.you) return { ready: true, names, note: 'Your party leader signs the team up.' };
   return { ready: true, names, note: members.length === size ? 'You lead this team.' : 'The last place will be filled for you.' };
 }
@@ -46,7 +49,7 @@ export function mountPvp(body, game) {
     const rec = game.pvpRecord || { rating: game.pvpRating ?? 1000, wins: 0, losses: 0, log: null };
     const level = game.progress?.hunterLevel || 1;
     const levels = pvpTier(level);
-    const key = JSON.stringify([rec, level, game.mmo?.party?.members?.map((m) => m.name), new Date().toISOString().slice(0, 10)]);
+    const key = JSON.stringify([rec, level, game.mmo?.you?.id, game.mmo?.party?.leader, game.mmo?.party?.members?.map(m => [m.id, m.name, m.online, m.hp === 0]), new Date().toISOString().slice(0, 10)]);
     if (key === shown) return;
     shown = key;
     body.innerHTML = '';
