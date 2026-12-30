@@ -1,3 +1,4 @@
+import { sewerBay, sewerRoom } from './sewerWorks.js';
 import { hash3 } from '../engine/voxel.js';
 import { CAVERNS, buildCavernLand } from './cavernLand.js';
 import { buildCisternPier, buildCrystalCluster, buildDrain, buildGlowcap, buildPitCap, buildPitLamp, buildPitPost } from './cavernProps.js';
@@ -27,7 +28,12 @@ const MOODS = {
     magma: light({ fog: 0x32120a, bg: 0x1a0804, sky: 0xffccaa, ground: 0x74301c, sun: 0xffc090 }),
     bones: light({ fog: 0x1e2616, bg: 0x10140b, sky: 0xe0ecb8, ground: 0x4e4e30, sun: 0xecffc8 }),
   },
-  sewers: { all: light({ fog: 0x1a2212, bg: 0x0d1209, sky: 0xeaeed0, ground: 0x545236, sun: 0xfff0cc, hemi: 1.4 }) },
+  sewers: {
+    all: light({ fog: 0x172321, bg: 0x0b1115, sky: 0xc8dfdf, ground: 0x534436, sun: 0xffe4c7, hemi: 1.36, near: 14, far: 56 }),
+    cistern: light({ fog: 0x0c2937, bg: 0x09171c, sky: 0xb2eafa, ground: 0x344443, sun: 0xadffed }),
+    eastvault: light({ fog: 0x36251b, bg: 0x170f0b, sky: 0xffe0bd, ground: 0x70402b, sun: 0xffbe76 }),
+    sump: light({ fog: 0x26311a, bg: 0x101208, sky: 0xfaf2cb, ground: 0x664333, sun: 0xffd989, near: 12, far: 45 }),
+  },
   deepmine: {
     all: light({ fog: 0x2c2118, bg: 0x17110c, sky: 0xffe8c8, ground: 0x644c38, sun: 0xffe2b4, hemi: 1.35 }),
     coal: light({ fog: 0x1c1a1c, bg: 0x0e0d0f, sky: 0xf0e0d0, ground: 0x4c4440, sun: 0xffdcb0 }),
@@ -217,12 +223,16 @@ export function dressCavern({ world, def, group, lights, P, H, near, sample, tak
       const tone = { magma: 'dark', bones: 'earth' }[room.dressed] ?? 'pale';
       if (!extra?.hewn) ring(10, 0.6, (lx, lz, a, q) => dripstone(lx, lz, 0.7 + (q % 4) * 0.3, tone), 0.2);
     } else if (def.theme === 'sewer') {
-      torchRing(room.r > 12 ? 8 : 4, torches.warm, 0xffb060, 1.2);
+      sewerRoom(room, kit);
+      // Leave the fighting floor free of randomized props, including the two entrances.
+      const nest = room.id === 'sump';
+      if (nest) taken.push({ x: room.x, z: room.z, r: room.r - 2.5 });
+      torchRing(room.r > 12 ? 8 : 4, nest ? torches.green : room.pool ? torches.blue : torches.warm, nest ? 0xc7ff52 : room.pool ? 0x67dbff : 0xffb060, 1.2);
       // Drain pipes out of the walls, slime pooled under them, crates and barrels in the dry corners.
       ring(room.r > 12 ? 8 : 4, 0.4, (lx, lz, a, q) => {
         if (prop(model(`drain${q % 3}`, () => buildDrain((q % 3) + 1)), lx, lz, Math.atan2(-Math.cos(a), -Math.sin(a)), 1, 0.8, 0)) halo(lx, lz, 0.5, 1.5, 0x7ad83a, 0.1);
       }, 0.9);
-      if (M.barrel && M.crate) scatter(room.r > 12 ? 8 : 3, (lx, lz, a, q) => prop([M.barrel[0], M.crate[0], M.barrel[1], M.crate[1]][q % 4], lx, lz, a, 1, 0.7));
+      if (!nest && M.barrel && M.crate) scatter(room.id === 'eastvault' ? 12 : room.r > 12 ? 8 : 3, (lx, lz, a, q) => prop([M.barrel[0], M.crate[0], M.barrel[1], M.crate[1]][q % 4], lx, lz, a, 1, 0.7));
       if (room.pool) {
         // Square piers round the cistern's pool, holding up the city.
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const t of [0.45, 0.85]) {
@@ -264,7 +274,7 @@ export function dressCavern({ world, def, group, lights, P, H, near, sample, tak
     const ux = dx / L;
     const uz = dz / L;
     const rot = Math.atan2(ux, uz);
-    for (let s = A.r + 4; s < L - B.r - 3; s += def.theme === 'mine' ? 9 : 14) {
+    for (let s = A.r + 4; s < L - B.r - 3; s += def.theme === 'mine' ? 9 : def.theme === 'sewer' ? 7 : 14) {
       const cx = A.x + ux * s;
       const cz = A.z + uz * s;
       if (def.theme === 'mine') {
@@ -286,7 +296,7 @@ export function dressCavern({ world, def, group, lights, P, H, near, sample, tak
           halo(cx, cz, 2.95, 1.7, 0xffb060, 0.3, 0.2);
           yard.put(model('lamp', () => buildPitLamp(1)), cx, y, cz, rot);
         }
-      } else if (def.theme === 'sewer') torch(torches.warm, cx - uz * (hw - 0.4), cz + ux * (hw - 0.4), rot, 1, 0.4, 2, 0xffb060);
+      } else if (def.theme === 'sewer') sewerBay({ a, b, cx, cz, ux, uz, hw, rot, y: A.h }, kit);
       else if (extra?.tunnel) extra.tunnel({ cx, cz, ux, uz, hw, s, rot }, kit);
       else {
         const side = Math.floor(s) % 2 ? 1 : -1;

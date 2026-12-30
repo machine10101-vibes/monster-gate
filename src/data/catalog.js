@@ -1,3 +1,4 @@
+import { RAT } from './giantRat.js';
 /** Everything the Hunter Catalog knows about: monsters, their parts, and what the parts make. */
 import { GREAT_MONSTERS } from './greatBestiary.js';
 import { KNIGHT_LORE, GEAR_DROPS } from './knights.js';
@@ -184,6 +185,10 @@ export const MATERIAL_ORDER = ['cowhide', 'boarhide', 'budgescale', 'budgefang',
 
 /** chance is 0..1 per kill, qty is [min, max]. */
 export const DROPS = {
+  giantrat: [
+    { id: 'essence_faint', chance: 1, qty: [1, 2], rate: 'Common' },
+    { id: 'iron_ore', chance: 0.35, qty: [1, 2], rate: 'Uncommon' },
+  ],
   darkelfscout: [
     { id: 'essence_faint', chance: 0.5, qty: [1, 2], rate: 'Common' },
     { id: 'essence_lesser', chance: 0.08, qty: [1, 1], rate: 'Rare' },
@@ -689,6 +694,10 @@ export const MONSTERS = [
   {
     id: 'boar', name: 'Thorn Boar', level: 3, temper: 'Stubborn', style: 'Charger', habitat: 'Fields and forest edge',
     desc: 'It will paw the dirt, stare you down, and then charge in a straight line. Sidestep it.',
+  },
+  {
+    id: 'giantrat', name: RAT.name, level: RAT.level, temper: 'Territorial', style: 'Charger', habitat: 'The Brood Sump beneath Falenstine',
+    desc: 'A broken sluice crown has grown into its mane. Green lanterns lead from the Slime Warrens and the Outfall to its nest. Sidestep the rush, slip inside the tail sweep and watch for a pounce below half health.',
   },
   {
     id: 'wraith', name: 'Gate Wraith', level: 3, temper: 'Spiteful', style: 'Ranged', habitat: 'Near the Monster Gate, after dark',

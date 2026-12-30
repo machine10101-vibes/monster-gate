@@ -253,6 +253,7 @@ export function buildCasDen(world, def, extra = null) {
       else if (wet === 2) rgb = ON_MAP[def.fluid] ?? [230, 100, 30];
       else if (wet === 5) rgb = [8, 6, 12];
       else if (wet === 3) rgb = [90, 110, 60];
+      else if (def.theme === 'sewer' && def.rooms[P.room[i] - 1]?.id === 'sump') rgb = [151, 111, 64];
       else if (P.block?.[i]) rgb = [74, 72, 82];
       else if (P.deck?.[i]) rgb = [158, 146, 124];
       else if (P.open[i]) rgb = def.theme === 'mine' ? [150, 126, 100] : def.theme === 'sewer' ? [140, 136, 128] : [120, 124, 136];

@@ -236,6 +236,20 @@ function fireLine(c, k, [core, flame, smoke], { n = 6, tall = 1, secs = 0.14 } =
 }
 
 export const SHOWS = {
+  giantrat: {
+    color: 0xb3ef48, flare: [0.14, 0.23, 0.02], plate: 3.5,
+    land(c, mark, i) {
+      const { g, y } = c;
+      const { x, z, r } = mark;
+      const n = i ? 14 : 1;
+      for (let j = 0; j < n; j++) {
+        const a = j * 2 * PI / n;
+        column(c, x + Math.cos(a) * (i ? 3.9 : 0), z + Math.sin(a) * (i ? 3.9 : 0), i ? 0.78 : r, i ? 2 : 3, 0x98dc3d);
+      }
+      g.vfx.ring(x, y + 0.12, z, { color: 0xd5ff88, r0: i ? mark.r0 : 0.1, r1: r, life: 0.4, thick: 0.14 });
+      tone(c, i ? 86 : 140, 0.45, 'sawtooth', 0.1, -65);
+    },
+  },
   ...(WYRM.show && { sunwyrm: WYRM.show }),
   ...(LORD.show && { undyinglord: LORD.show }),
   giantbudgedragon: {

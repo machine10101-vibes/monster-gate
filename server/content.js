@@ -1,3 +1,4 @@
+import { RAT } from '../src/data/giantRat.js';
 /**
  * Server-owned World 1 content: shared field/boss/Rift monster spawns,
  * stats, tile names, and gathering nodes. Coordinates follow the live client
@@ -80,6 +81,7 @@ export const STATS = {
   slime: { name: 'Gate Slime', level: 1, hp: 18, dmg: 2, speed: 2.6, aggro: 9, respawn: 12 },
   voidslime: { name: 'Void Slime', level: 2, hp: 26, dmg: 3, speed: 3, aggro: 11, respawn: 14 },
   boar: { name: 'Thorn Boar', level: 3, hp: 38, dmg: 3, speed: 2.5, aggro: 10, respawn: 18 },
+  giantrat: RAT,
   wraith: { name: 'Gate Wraith', level: 3, hp: 24, dmg: 2, speed: 2.2, aggro: 13, respawn: 18 },
   budgedragon: { name: 'Green Budge Dragon', level: 4, hp: 64, dmg: 4, speed: 3.1, aggro: 12, respawn: 25 },
   darksycledragon: { name: 'Darksycle Dragon', level: 7, hp: 155, dmg: 5, respawn: 45 },

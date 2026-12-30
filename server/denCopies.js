@@ -222,7 +222,7 @@ export function createDenCopies(hooks) {
       copy.run = null;
       if (!copy.inside.size) copy.emptyAt = now();
     },
-    /** The boss as these hunters would find him: { up, backAt }, or null where no single monster rules (the sewers, the mine). */
+    /** The boss as these hunters would find him: { up, backAt }, or null where no single monster rules (the mine, the Deeps). */
     outlook(inst, sessions) {
       const real = inst.instance || inst;
       if (!ruled.has(real)) ruled.set(real, own(hooks.monsters(), real).filter((m) => m.type === real.boss).length === 1);
