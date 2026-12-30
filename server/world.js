@@ -3289,6 +3289,7 @@ export class World {
   hurtByMonster(monster, target, damage, t, from = null) {
     // Phantom: faded from the world, as invulnerable as on the hunter's own screen.
     if (t < (target.phaseUntil || 0)) return;
+    if (monster?.blowMul === 0) return; // An explicit zero-damage encounter.
     // Mid-roll: the blow passes through, as everyone saw it do.
     if (t < (target.rollUntil || 0)) return;
     if (t < target.arrivingUntil) return;

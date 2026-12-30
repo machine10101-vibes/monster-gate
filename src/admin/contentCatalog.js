@@ -267,8 +267,8 @@ function build(doc) {
     const stats = STATS[id] || d;
     const tuning = bestiaryTuning(id);
     const level = levelOf(id);
-    const hp = stats.hp == null ? null : monsterHp(stats.hp * (tuning?.hpMul ?? 1));
-    const hit = stats.dmg == null ? null : monsterHitDamage(stats.dmg * (tuning?.blowMul ?? 1), level);
+    const hp = stats.hp == null ? null : monsterHp(tuning?.hp ?? stats.hp);
+    const hit = stats.dmg == null ? null : monsterHitDamage(tuning?.dmg ?? stats.dmg, level);
     const inside = instanceOf.get(id) || [];
     const insideSpawns = inside.reduce((n, key) => n + (roster.get(key.slice('instances:'.length))?.get(id) || 0), 0);
     const total = spawnCount.get(id) || 0;
@@ -278,7 +278,7 @@ function build(doc) {
       cat: 'monsters', id, name: m.name, group, thumb: { kind: 'monster', id }, level,
       sub: [level != null ? `Lv ${level}` : '', m.style, m.temper].filter(Boolean).join(' · '),
       desc: [m.desc, m.lore].filter(Boolean).join('\n\n'),
-      facts: [['Level', level], ['Health', hp], ['Hit before defense', hit], ['Base damage', stats.dmg],
+      facts: [['Level', level], ['Health', hp], ['Hit before defense', hit], ['Base damage', tuning ? Math.round(tuning.dmg * 10) / 10 : stats.dmg],
         ['Speed', stats.speed || 2.8], ['Respawn timer', `${Math.max(5, stats.respawn || 30)} s`],
         ['World 1 gold', stats.passive ? harmlessPay(id).gold.join('–') : Math.max(2, level * 5)],
         ['World 1 kill XP', Math.round(boostedXp(stats.passive ? harmlessPay(id).xp : killXp(level)))],

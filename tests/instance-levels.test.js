@@ -45,6 +45,7 @@ test('every instance is listed once, with its strongest monster as the boss and 
 });
 
 test('an instance at a new level moves every monster inside, and nothing outside', () => {
+  apply({});
   const before = createMonsters();
   apply(doc({ volcano: 150 }));
   const after = createMonsters();
@@ -56,13 +57,13 @@ test('an instance at a new level moves every monster inside, and nothing outside
     assert.equal(now.level, was.level / 2, `${was.id}: half the level`);
     assert.ok(now.maxHp < was.maxHp && now.maxHp > was.maxHp / 2, `${was.id}: ${was.maxHp} to ${now.maxHp}`);
     assert.equal(now.hp, now.maxHp);
-    assert.ok(now.blowMul < 1 && now.blowMul > 0.5);
+    assert.ok(now.blowMul < was.blowMul && now.blowMul > was.blowMul / 2);
   });
   assert.equal(moved, 16);
   assert.ok(before.some((m) => m.type === 'lavabudgedragon' && instanceAt(m.x, m.z)?.id === 'deeps'), 'the Durnhal Deeps have the same dragons, and kept them');
   assert.equal(instanceLevel(instanceById('volcano')), 150);
   apply({});
-  assert.deepEqual(createMonsters().map(numbers), before.map(numbers), 'and back to the built-in numbers');
+  assert.deepEqual(createMonsters().map(numbers), before.map(numbers), 'and back to the default levels');
 });
 
 test('the Balance tab\'s numbers come first, and the instance level sets where its boss ends up', () => {
@@ -102,7 +103,7 @@ test('World 1 takes a saved level, shows it to hunters standing there, and its b
   const hit = (m) => {
     const p = { id: 'p', ws: { readyState: 3 }, hp: 1e6, maxHp: 1e6, x: m.x, y: m.y, z: m.z, zone: 'cave', armor: {}, equipped: null };
     const hp = p.hp;
-    world.hurtByMonster(m, p, 10, 1e9);
+    world.hurtByMonster(m, p, m.dmg, 1e9);
     return hp - p.hp;
   };
   const was = { blow: hit(boss), other: hit(other), hp: boss.maxHp };
@@ -111,8 +112,10 @@ test('World 1 takes a saved level, shows it to hunters standing there, and its b
   assert.equal(await world.syncStatOverrides(), true);
   assert.equal(boss.level, 320);
   assert.ok(world.dirtyMonsters.has(boss.id) && !world.dirtyMonsters.has(other.id), 'only the monsters that changed are sent');
-  assert.ok(Math.abs(boss.maxHp / was.hp - 2 ** 0.75) < 0.01);
-  assert.ok(Math.abs(hit(boss) / was.blow - 2 ** 0.3) < 0.02, `${was.blow} to ${hit(boss)}`);
+  assert.equal(boss.maxHp, 9750);
+  assert.ok(boss.maxHp > was.hp);
+  assert.ok(hit(boss) > was.blow);
+  assert.equal(hit(boss), previewRow(instanceById('sunlesscourt'), boss.type, 320, {}).blow);
   assert.equal(hit(other), was.other);
   assert.equal(monsterView(boss).level, 320, 'and the level hunters are sent, which their hit chance reads');
 });
@@ -127,7 +130,7 @@ test('the document keeps whole levels from 1 to 999, counts them and says what c
   assert.deepEqual(describeStatChanges(b, a), ['instances.volcano.level: 200 -> default']);
   // An instance this build does not know is left alone.
   apply(doc({ atlantis: 50 }));
-  assert.equal(bestiaryTuning('volcanum'), null);
+  assert.equal(bestiaryTuning('volcanum').level, STATS.volcanum.level);
 });
 
 test('the bestiary and the sign at the gate follow the instance', () => {
@@ -153,7 +156,7 @@ test('the dashboard preview shows what World 1 will make of it', () => {
   assert.equal([...roster.values()].reduce((a, b) => a + b, 0), here.length);
   clearStatOverrides();
   for (const m of here) {
-    const now = previewRow(m.type, 220, 110, layer);
+    const now = previewRow(instanceById('emberdeep'), m.type, 110, layer, 1, d.monsters);
     assert.equal(now.level, m.level, m.type);
     assert.equal(now.hp, m.maxHp, m.type);
   }
@@ -163,6 +166,9 @@ const stats = (g) => ({ dmg: g.item?.dmg, def: g.def, bonus: g.bonus, stats: g.s
 const everyPiece = () => structuredClone(Object.fromEntries(GEAR.map((g) => [g.id, stats(g)])));
 
 test('the weapons, armor and trinkets of an instance follow its level, everything else stays, and all of it comes back', () => {
+  const original = everyPiece();
+  const originalSets = structuredClone(SETS);
+  apply({});
   const before = everyPiece();
   const sets = structuredClone(SETS);
   apply(doc({ volcano: 150 }));
@@ -171,7 +177,8 @@ test('the weapons, armor and trinkets of an instance follow its level, everythin
     const was = before[g.id];
     if (gearInstance(g)?.id !== 'volcano') { assert.deepEqual(stats(g), was, g.id); continue; }
     if (g.type === 'weapon') {
-      assert.equal(g.item.dmg, Math.round(was.dmg * 0.5 ** 0.45), g.id);
+      assert.equal(g.item.dmg, scaleGear(g, 150).dmg, g.id);
+      assert.ok(g.item.dmg < was.dmg);
       assert.equal(g.stats.find(([label]) => label === 'Damage')[1], g.item.dmg, `${g.id}: the menus show the same number`);
       assert.equal(g.stats.length, was.stats.length, `${g.id}: no line is added`);
       moved++;
@@ -183,9 +190,12 @@ test('the weapons, armor and trinkets of an instance follow its level, everythin
   const plate = setById('volcanumset');
   assert.ok(plate.hp < sets.find((s) => s.id === 'volcanumset').hp);
   assert.match(plate.bonus, new RegExp(`\\+${plate.hp} max health`), 'the line under the set tells the new number');
-  clearStatOverrides();
+  apply({});
   assert.deepEqual(everyPiece(), before);
   assert.deepEqual(SETS, sets);
+  clearStatOverrides();
+  assert.deepEqual(everyPiece(), original);
+  assert.deepEqual(SETS, originalSets);
 });
 
 test('every relic and every whole drop only an instance has belongs to that instance; two bosses\' weapons to none', () => {
@@ -222,15 +232,13 @@ test('at any level a piece keeps every stat it had, and no share passes the best
   }
 });
 
-test('a number the Balance tab has for a piece wins over the instance, and a level equal to the boss\'s changes nothing', () => {
+test('a number the Balance tab has for a piece wins over the instance, and the same target gives the same result from any base', () => {
   const sword = GEAR.find((g) => g.monster === 'volcanum' && g.type === 'weapon');
-  const was = sword.item.dmg;
   apply(doc({ volcano: 150 }, { gear: { [sword.id]: { dmg: 77 } } }));
   assert.equal(sword.item.dmg, 77);
   apply(doc({ volcano: 300 }));
-  assert.equal(sword.item.dmg, was);
-  // Moved from the level the guild gave the boss, as the monsters are.
-  apply(doc({ volcano: 250 }, { defaults: { monsters: { volcanum: { level: 250 } } } }));
+  const was = sword.item.dmg;
+  apply(doc({ volcano: 300 }, { defaults: { monsters: { volcanum: { level: 250 } } } }));
   assert.equal(sword.item.dmg, was);
 });
 
@@ -238,14 +246,14 @@ test('World 1 counts a hunter\'s hits with the moved weapon', async () => {
   const persist = createMemoryPersistence();
   persist.loadStatOverrides = async () => ({ version: 3, data: doc({ volcano: 150 }) });
   const sword = GEAR.find((g) => g.monster === 'volcanum' && g.type === 'weapon');
-  const want = scaleGear(sword, 0.5).dmg;
+  const want = scaleGear(sword, 150).dmg;
   await new World({ persist }).syncStatOverrides();
   assert.equal(sword.item.dmg, want);
 });
 
 test('the dashboard\'s gear preview is what the game will have', () => {
   const inst = instanceById('sunlesscourt');
-  const rows = instanceGearRows(inst, 90 / 160, {});
+  const rows = instanceGearRows(inst, 90, {});
   apply(doc({ sunlesscourt: 90 }));
   for (const r of rows.filter((x) => !x.id.startsWith('set:'))) {
     const g = gearById(r.id);
@@ -263,7 +271,7 @@ test('the saved level is the one level: Balance, Content and the Group Finder al
   assert.ok(!view.sheet.monsters.darksycledragon.lines.some((l) => /from level [1-9] to/.test(l)), 'compared with creatures near its saved level');
   assert.equal(gearInstance(gearById('vaelsaber')).id, 'sunlesscourt');
   assert.equal(gearById('vaelsaber').item.dmg, 47, 'the built-in numbers are back');
-  assert.equal(view.gear.get('vaelsaber').base.dmg, scaleGear(gearById('vaelsaber'), 90 / 160).dmg);
+  assert.equal(view.gear.get('vaelsaber').base.dmg, scaleGear(gearById('vaelsaber'), 90).dmg);
   const entry = savedCatalog(d).items.find((e) => e.cat === 'instances' && e.id === 'sunlesscourt');
   assert.equal(entry.level, 90);
   assert.ok(!JSON.stringify([entry.facts, entry.note, entry.desc]).includes('160'));

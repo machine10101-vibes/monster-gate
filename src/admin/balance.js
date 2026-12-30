@@ -209,7 +209,10 @@ export async function mountBalance(stage, session) {
   /** The levels saved on the Instances page, laid over the sheet: each card's `at` names the instance it follows. */
   function followInstances() {
     const view = cat.instanceView(saved);
-    for (const c of cat.monsters) c.at = view.monsters.get(c.id) || null;
+    for (const c of cat.monsters) {
+      c.at = view.monsters.get(c.id) || null;
+      c.encounter = view.encounters.get(c.id);
+    }
     for (const c of cat.gear) {
       c.built = c.built || c.base;
       c.at = view.gear.get(c.id) || null;
@@ -338,6 +341,7 @@ export async function mountBalance(stage, session) {
     }
     if (ui.section === 'monsters') {
       if (c.base.hp == null) return c.dossier?.scan || '';
+      if (c.encounter) return `${fmt(c.encounter.hp)} HP · ${fmt(c.encounter.blow)} per hit · saved encounter`;
       const lo = monsterNow(c, 'goldMin');
       const hi = monsterNow(c, 'goldMax');
       const parts = c.dossier?.parts?.length || 0;
@@ -647,7 +651,11 @@ export async function mountBalance(stage, session) {
     const goldWarn = Number.isFinite(goldMin) && Number.isFinite(goldMax) && goldMin > goldMax
       ? '<p class="bal-warn">Gold min is above gold max. A save raises the max to the min.</p>'
       : '';
-    if (ui.section !== 'gear') return `${head}${dossierHtml(card)}<div class="bal-fields">${inputs}</div>${goldWarn}`;
+    if (ui.section !== 'gear') {
+      const fight = card.encounter;
+      const note = fight ? `<p class="bal-reqline">${esc(fight.name)} currently gives ${fmt(fight.hp)} HP and ${fmt(fight.blow)} damage before defense. Instance levels replace default health and damage. Explicit edits below scale with the instance.</p>` : '';
+      return `${head}${note}${dossierHtml(card)}<div class="bal-fields">${inputs}</div>${goldWarn}`;
+    }
     const reqs = Object.entries(fields).filter(([, spec]) => spec.req).map(([f, spec]) => fieldHtml(ui.section, card.id, f, spec, card.base[f])).join('');
     const bonuses = Object.entries(fields).filter(([, spec]) => spec.bonus).map(([f, spec]) => fieldHtml(ui.section, card.id, f, spec, card.base[f])).join('');
     const smith = card.base.reqSmith != null

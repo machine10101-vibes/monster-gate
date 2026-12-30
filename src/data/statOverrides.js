@@ -10,7 +10,7 @@ import { craftSkillLabel } from './bowyer.js';
 import { reqText } from './gearReq.js';
 import { ITEMS } from './items.js';
 import { STOCK_IDS } from './market.js';
-import { instanceOfMonster, instanceRatio, setInstanceLevels } from './instances.js';
+import { instanceOfMonster, instanceLevel, setInstanceLevels } from './instances.js';
 import { gearInstance, scaleGear, scaleSet } from './instanceGear.js';
 
 /**
@@ -186,13 +186,12 @@ function applyBound(bound) {
   }
 }
 
-/** The gear of every instance the guild master moved, and its full sets, at that instance's level (src/data/instanceGear.js). */
+/** The gear of every instance, and its full sets, at that instance's level (src/data/instanceGear.js). */
 function moveInstanceGear() {
   // Worked out for all of them before anything changes, from the built-in numbers.
   const moved = (list, instanceOf, scale) => list.flatMap((thing) => {
     const inst = instanceOf(thing);
-    const ratio = inst ? instanceRatio(inst) : 1;
-    return ratio === 1 ? [] : [[thing, scale(thing, ratio)]];
+    return inst ? [[thing, scale(thing, instanceLevel(inst))]] : [];
   });
   const gear = moved(GEAR, gearInstance, scaleGear);
   const sets = moved(SETS, (s) => instanceOfMonster(s.monster), scaleSet);
@@ -233,7 +232,8 @@ export function applyStatOverrides(raw, { defs = null, stats = null, version: v 
   }
   // Then each instance's level, from its boss's level just set. A piece's own numbers in the Balance tab win over it.
   refreshMonsterLevels();
-  setInstanceLevels(sanitizeStatOverrides(raw).instances);
+  const { instances, monsters } = sanitizeStatOverrides(raw);
+  setInstanceLevels(instances, monsters);
   moveInstanceGear();
   for (const [id, row] of Object.entries(doc.gear)) {
     const g = GEAR.find((entry) => entry.id === id);

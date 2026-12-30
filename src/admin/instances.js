@@ -45,34 +45,34 @@ export function typeNumbers(type, layer) {
   return { level: row.level ?? s.level, hp: row.hp ?? s.hp, dmg: row.dmg ?? s.dmg };
 }
 
-/** One line of the preview: what a monster is with its instance at level `to`. `top` is its boss's level in the Balance tab. */
-export function previewRow(type, top, to, layer, rate = 1) {
-  const s = typeNumbers(type, layer);
-  const t = to === top ? { level: s.level, hpMul: 1, blowMul: 1 } : scaleToInstance(s.level, top, to);
+/** The same role and level calculation used for World 1 spawns and live retunes. */
+export function previewRow(inst, type, to, layer, rate = 1, edits = {}) {
+  const t = scaleToInstance(inst, type, typeNumbers(type, layer).level, typeNumbers(inst.boss, layer).level, to, edits[type]);
   return {
     level: t.level,
-    hp: monsterHp(s.hp * t.hpMul),
-    blow: monsterHitDamage(s.dmg * t.blowMul, t.level),
+    hp: monsterHp(t.hp),
+    blow: STATS[type].passive ? 0 : monsterHitDamage(t.dmg, t.level),
     xp: Math.round(boostXp(STATS[type].passive ? harmlessPay(type).xp : killXp(t.level), rate)),
     gold: STATS[type].passive ? null : Math.max(2, 5 * t.level),
   };
 }
 
 const BONUS = { hp: 'health', mana: 'mana', stamina: 'stamina', spell: 'spell damage', ranged: 'ranged damage', melee: 'melee damage', crit: 'critical' };
-const bonusText = (b) => Object.entries(BONUS).filter(([k]) => b?.[k]).map(([k, word]) => `+${b[k] < 1 ? `${Math.round(b[k] * 100)}%` : b[k]} ${word}`).join(', ');
+const bonusText = (b) => Object.entries(BONUS).filter(([k]) => b?.[k]).map(([k, word]) => `+${b[k] < 1 ? `${Math.round(b[k] * 1000) / 10}%` : b[k]} ${word}`).join(', ');
 
-/** The weapons, armor and trinkets of an instance, and the bonus of its full sets, with the instance at `ratio` times its boss's level. */
-export function instanceGearRows(inst, ratio, layer) {
+/** The weapons, armor and trinkets of an instance, and the bonus of its full sets, at the selected level. */
+export function instanceGearRows(inst, level, layer) {
   const pieces = GEAR.filter((g) => gearInstance(g) === inst).map((g) => {
-    const { dmg, def, bonus = {} } = scaleGear(g, ratio);
+    const { dmg, def, bonus = {} } = scaleGear(g, level);
     // A number the Balance tab has for the piece is the one hunters get.
     const row = layer?.gear?.[g.id] || {};
     const all = { ...bonus };
     for (const { field, key } of GEAR_BONUS_FIELDS) if (row[field] != null) all[key] = row[field];
     const power = g.type === 'weapon' ? row.dmg ?? dmg : row.def ?? def;
-    return { id: g.id, name: g.name, kind: g.type === 'weapon' ? WEAPON_LABEL[g.wtype] || g.wtype : SLOT_LABEL[g.slot] || g.slot, power: power == null ? '' : `${power} ${g.type === 'weapon' ? 'damage' : 'defense'}`, bonus: bonusText(all) };
+    const manual = row.dmg != null || row.def != null || GEAR_BONUS_FIELDS.some(({ field }) => row[field] != null);
+    return { id: g.id, name: g.name, manual, kind: g.type === 'weapon' ? WEAPON_LABEL[g.wtype] || g.wtype : SLOT_LABEL[g.slot] || g.slot, power: power == null ? '' : `${power} ${g.type === 'weapon' ? 'damage' : 'defense'}`, bonus: bonusText(all) };
   });
-  const sets = SETS.filter((s) => inst.own.includes(s.monster)).map((s) => ({ id: `set:${s.id}`, name: s.name, kind: 'Full set', power: '', bonus: bonusText(scaleSet(s, ratio)) }));
+  const sets = SETS.filter((s) => inst.own.includes(s.monster)).map((s) => ({ id: `set:${s.id}`, name: s.name, kind: 'Full set', power: '', bonus: bonusText(scaleSet(s, level)) }));
   return [...pieces, ...sets];
 }
 
@@ -121,24 +121,22 @@ export async function mountInstances(stage, session, stamp) {
   }
 
   function previewHtml(inst) {
-    const top = topOf(inst);
     const [from, to] = [savedLevel(inst), levelOf(inst)];
-    const at = (type, level) => previewRow(type, top, level, layer, savedDoc.xpRate);
+    const at = (type, level) => previewRow(inst, type, level, layer, savedDoc.xpRate, savedDoc.monsters);
     const rows = [...rosters.get(inst.id)].map(([type, n]) => ({ type, n, was: at(type, from), now: at(type, to) })).sort((a, b) => b.was.level - a.was.level || a.n - b.n);
     const cell = (r, k) => r.now[k] === null ? '1–2' : (r.now[k] === r.was[k] ? fmt(r.was[k]) : `<s>${fmt(r.was[k])}</s> <b>${fmt(r.now[k])}</b>`);
     const columns = { level: 'Level', hp: 'Health', blow: 'Blow', xp: `XP ×${savedDoc.xpRate || 1}`, gold: 'Gold' };
     return `<table class="sk-table in-table"><thead><tr><th>Monster</th>${Object.values(columns).map(label => `<th>${label}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr class="bal-rec-row${to === from ? '' : ' changed'}">
-      <td>${esc(nameOf(r.type))}${r.n > 1 ? ` <small class="sk-muted">×${r.n}</small>` : ''}</td>${Object.entries(columns).map(([k, label]) => `<td data-stat="${label}">${cell(r, k)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      <td>${esc(nameOf(r.type))}${savedDoc.monsters[r.type]?.hp != null || savedDoc.monsters[r.type]?.dmg != null ? ' <small>· Balance edit</small>' : ''}${r.n > 1 ? ` <small class="sk-muted">×${r.n}</small>` : ''}</td>${Object.entries(columns).map(([k, label]) => `<td data-stat="${label}">${cell(r, k)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   }
 
   /** Its gear at the saved level, and at the one typed until that is saved. */
   function gearHtml(inst) {
-    const top = topOf(inst);
-    const was = instanceGearRows(inst, savedLevel(inst) / top, layer);
-    const now = instanceGearRows(inst, levelOf(inst) / top, layer);
+    const was = instanceGearRows(inst, savedLevel(inst), layer);
+    const now = instanceGearRows(inst, levelOf(inst), layer);
     const cell = (a, b) => (a === b ? esc(a) : `<s>${esc(a)}</s> <b>${esc(b)}</b>`);
     return `<h4>Gear from here <small>${now.length} weapons, armor pieces, trinkets and full sets</small></h4>
-      <div class="sk-xp-wrap in-gear-wrap"><table class="sk-table in-gear"><tbody>${now.map((r, i) => `<tr class="${r.power === was[i].power && r.bonus === was[i].bonus ? '' : 'changed'}"><td><b>${esc(r.name)}</b><small class="sk-muted">${esc(r.kind)}</small></td><td>${[[was[i].power, r.power], [was[i].bonus, r.bonus]].filter(([a, b]) => a || b).map(([a, b]) => `<span>${cell(a, b)}</span>`).join('')}</td></tr>`).join('')}</tbody></table></div>`;
+      <div class="sk-xp-wrap in-gear-wrap"><table class="sk-table in-gear"><tbody>${now.map((r, i) => `<tr class="${r.power === was[i].power && r.bonus === was[i].bonus ? '' : 'changed'}"><td><b>${esc(r.name)}</b><small class="sk-muted">${esc(r.kind)}${r.manual ? ' · Balance edit' : ''}</small></td><td>${[[was[i].power, r.power], [was[i].bonus, r.bonus]].filter(([a, b]) => a || b).map(([a, b]) => `<span>${cell(a, b)}</span>`).join('')}</td></tr>`).join('')}</tbody></table></div>`;
   }
 
   function detailHtml(inst) {
@@ -153,7 +151,7 @@ export async function mountInstances(stage, session, stamp) {
           <button type="button" class="act quiet" data-in="reset"${changed().includes(inst.id) ? '' : ' disabled'}>Undo</button>
         </div>
         <p class="sk-note warn" data-in="bad"${bad(inst.id) ? '' : ' hidden'}>A level is a whole number from ${INSTANCE_LEVEL.min} to ${INSTANCE_LEVEL.max}.</p>
-        <p class="sk-note">World 1 rewards include the saved XP multiplier. Health, blows, armor, kill XP and gold follow the level, and so do the damage, defense and bonuses of the gear from here. Drop chances, speed, quests and what a hunter needs to wear a piece stay as they are. The same monsters elsewhere in the world do not change.</p>
+        <p class="sk-note">Bosses, guards and lieutenants scale by level. Gear scales by weapon type, armor material and slot. Instance levels replace default health and damage. Explicit Balance edits scale with the encounter. Gear edits stay fixed. Drop chances, equip requirements and monsters outside this instance stay unchanged.</p>
         <div data-in="preview">${previewHtml(inst)}</div>
         <p class="sk-note">Blow is one ordinary hit before the hunter's armor and Defense.</p>
         <div data-in="gear">${gearHtml(inst)}</div>
