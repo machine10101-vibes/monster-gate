@@ -294,6 +294,8 @@ function liftClear(root, o, pts, floor, most = 1.6, from = -Infinity, to = Infin
 /** The walk, laid under whatever else it is doing: how far each part goes with the stride, `k` of it. */
 function gaitOf(C, F) {
   const { pace, run, a } = C;
+  // (A man's hips go up and down by how his feet go, which run sooner than the rest of him: src/entities/footfall.js.)
+  const jog = C.W.jog ?? run;
   const f = lerp(0.44, -0.44, run);
   const over = sin(a + f);
   const step = -cos(a + f);
@@ -302,7 +304,7 @@ function gaitOf(C, F) {
     // The weight over the standing foot, that hip up and the other one dropping as its leg goes through.
     sway: -s0 * over * pace * lerp(0.05, 0.02, run), roll: -s0 * over * pace * lerp(0.055, 0.04, run),
     turn: -s0 * step * pace * lerp(0.12, 0.2, run), twist: s0 * -cos(a + f - 0.25) * pace * lerp(0.1, 0.2, run),
-    rise: pace * lerp(-0.014, 0.034, run) * cos(2 * (a + f)), step, over, late: -cos(a + f - 0.4),
+    rise: pace * lerp(-0.014, C.W.upright ? 0.036 : 0.034, jog) * cos(2 * (a + f)), step, over, late: -cos(a + f - 0.4),
     lean: pace * lerp(0.05, 0.26, run), fwd: pace * lerp(0.015, 0.1, run), nod: pace * 0.03 * cos(2 * (a + f) + 0.8),
   };
 }
@@ -359,7 +361,8 @@ export function poseFighter(m, dt, T, { t, hk = 0, look = 0, rate = 11, calm = 1
 
   /* Hips. */
   const b = F.base;
-  const sink = sp.crouch + 0.022 * run * pace + 0.09 * jolt + 0.016 * abs(w);
+  // On its way it stands up out of its crouch: no one walks far on bent knees.
+  const sink = sp.crouch * (1 - (m.model.walk.upright ? 0.2 : 0) * pace * go) + 0.022 * run * pace + 0.09 * jolt + 0.016 * abs(w);
   b.position.set(F.at.x + (sp.side + G.sway + 0.07 * w) * H, F.at.y + (G.rise + 0.004 * breath - sink) * H, F.at.z + (sp.fwd + G.fwd + 0.05 * jolt * hf) * H);
   const hipRoll = G.roll + 0.07 * w + sp.roll * 0.3;
   const hipTurn = sp.turn + G.turn + 0.07 * w;
