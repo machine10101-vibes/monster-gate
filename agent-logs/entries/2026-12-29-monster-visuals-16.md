@@ -61,6 +61,19 @@ to the owner. They finish the list.
 
 ## Checks
 
+- The whole suite, 2026-12-29 23:54 to 2026-12-30 00:18 UTC, on the tree of the pull request: 5,911 passed, 0 failed; `npm run build` and `node server/scripts/smoke.mjs` exit 0. That tree did not have #1029 (gathering and potion quests) in it, which another session merged while the tests ran. The two change no file in common, and the suite passed again on main after the merge, with both (00:18 to 00:29 UTC).
+- All 122 baked faces are as their bodies are built. The wild Sickleclaw and Tusk Beetle are voxel for voxel as they were.
+- Seen in the studio beside an orc, before and after, standing and at every pace; and in the game itself: ridden beside another hunter, at a gallop, on the stable's cards and in the menus.
+
 ## Release
 
-Not released yet.
+- Pull request #1032, squash-merged to main as `a6320eb0` at 00:18 UTC on 2026-12-30; its checks had all passed. Both runs that followed passed: "Build and publish GitHub Pages" and "World 1 production verification".
+- World 1 was deployed by hand at 04:19 UTC (Render `dep-dcq8cknlot8c73fg8a2g`), because there is new text in shared data. `/healthz` answered with build `a6320eb00129` by 04:21 UTC. That was four hours after the merge: the machine this session runs on was restarted again just as the deploy was to be started. Nothing in `server/` had changed, and what it uses of the shared data differs only in words.
+- The Monster visuals checklist: the five are marked done, with their new pictures (04:19 to 04:22 UTC; the beetle's was taken again, as the first had a hind foot cut off). All 158 are done.
+- Not done: the checklist's copies in Google Drive. This session has no tools for the Drive connector, so they do not show the work of these last lists. They can be refreshed with `scripts/checklists/build.py` and `pdf.mjs` from a session that has them.
+- Not touched: #761 (the owner's, open) and #862.
+
+## Reflection
+
+The latest failures looked over (149 to 155). One came back five times: colours that were right without a browser were bleached by the game's own light (149, 150, 152, 153, and the leg plates of 151).
+Proposed for the art direction in `AGENTS.md`, for the owner to accept or not; it is not applied: "Judge colours only under the game's light (the studio or the game itself). Paint cloth and plate at a little over half the brightness you want, and coats a third darker."
