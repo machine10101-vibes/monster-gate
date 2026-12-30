@@ -325,7 +325,10 @@ export function createPvpRuntime(world, opts = {}) {
       releaseProposal(proposal);
       throw new ProtocolError('pvp_confirm', 'That match offer expired. Queue again.');
     }
-    if (releaseChangedTeam(proposal)) return false;
+    if (releaseChangedTeam(proposal)) {
+      if (accept && !fit(session)) throw new ProtocolError('pvp_confirm', 'Recover before you accept the match.');
+      return false;
+    }
     if (!accept) {
       const held = wait && proposal.fill ? proposal.groups.find((g) => g.ids.includes(session.id)) : null;
       if (held) held.hold = true;
