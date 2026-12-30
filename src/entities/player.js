@@ -1,3 +1,4 @@
+import { RigGroup } from '../engine/rigPass.js';
 import { onEnchantHurt, phoenixRebirth } from '../systems/enchanting.js';
 import { ROLL_STAMINA, rollXp, runXp, staminaXp } from '../data/skillXp.js';
 import * as THREE from 'three';
@@ -136,7 +137,7 @@ export class Player {
     this.game = game;
     this.model = buildHumanoid({ hd: true });
     this.obj = new THREE.Group();
-    this.pivot = new THREE.Group();
+    this.pivot = game.mmoFigure ? new RigGroup() : new THREE.Group();
     this.pivot.position.y = 0.55;
     this.model.root.position.y = -0.55;
     this.pivot.add(this.model.root);

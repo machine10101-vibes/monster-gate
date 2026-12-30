@@ -2018,39 +2018,64 @@ export class World {
   revealAround(x, z, budget = 24) {
     if (!this.parked?.length) return 0;
     const radius = this.streamRadius || 200;
-    const near = [];
-    const far = [];
-    for (const row of this.parked) {
-      const sphere = row.sphere || meshSphere(row.obj);
-      if (!sphere) {
-        near.push(row);
-        continue;
-      }
-      const flat = Math.hypot(sphere.x - x, sphere.z - z);
-      const under = flat <= sphere.r + 6;
-      if (under || flat - sphere.r <= radius) near.push(row);
-      else far.push(row);
+    // Keep a padded region around the last search. Only a move beyond its edge, a larger
+    // view distance or a change in parked land can bring a new row into this region.
+    const pad = 32;
+    let region = this.streamRegion;
+    if (!region || region.rows !== this.parked || region.count !== this.parked.length ||
+        Math.hypot(x - region.x, z - region.z) + Math.max(6, radius) > region.reach) {
+      const reach = Math.max(6, radius) + pad;
+      const candidates = this.parked.filter((row) => {
+        const s = row.sphere || meshSphere(row.obj);
+        return !s || Math.hypot(s.x - x, s.z - z) <= reach + s.r;
+      });
+      region = this.streamRegion = { x, z, reach, candidates, rows: this.parked, count: this.parked.length };
     }
-    near.sort((a, b) => {
-      const as = a.sphere || meshSphere(a.obj);
-      const bs = b.sphere || meshSphere(b.obj);
-      const ad = as ? Math.hypot(as.x - x, as.z - z) : 0;
-      const bd = bs ? Math.hypot(bs.x - x, bs.z - z) : 0;
-      return ad - bd;
-    });
+    if (region.doneX === x && region.doneZ === z && region.doneRadius === radius) return 0;
+    const near = [];
+    for (const row of region.candidates) {
+      const s = row.sphere || meshSphere(row.obj);
+      const distance = s ? Math.hypot(s.x - x, s.z - z) : 0;
+      const under = s && distance <= s.r + 6;
+      if (!s || under || distance - s.r <= radius) near.push({ row, distance, under });
+    }
+    near.sort((a, b) => a.distance - b.distance);
     let added = 0;
-    const keep = far;
-    for (const row of near) {
-      const sphere = row.sphere || meshSphere(row.obj);
-      const under = sphere && Math.hypot(sphere.x - x, sphere.z - z) <= sphere.r + 6;
+    const pending = [];
+    for (const { row, under } of near) {
       if (!under && added >= budget) {
-        keep.push(row);
+        pending.push(row);
         continue;
       }
       (row.parent || this.group).add(row.obj);
       if (!under) added++;
     }
-    this.parked = keep;
+    if (near.length) {
+      // Keep the original stable tie order: distant rows first, then the sorted backlog.
+      // A few new props on the edge should not allocate a copy of the whole continent.
+      if (near.length <= 16) {
+        for (const { row } of near) {
+          this.parked.splice(this.parked.indexOf(row), 1);
+          region.candidates.splice(region.candidates.indexOf(row), 1);
+        }
+      } else {
+        const moved = new Set(near.map(({ row }) => row));
+        const keep = (row) => !moved.has(row);
+        this.parked = region.rows = this.parked.filter(keep);
+        region.candidates = region.candidates.filter(keep);
+      }
+      for (const row of pending) {
+        this.parked.push(row);
+        region.candidates.push(row);
+      }
+      region.count = this.parked.length;
+    }
+    // A stationary player must keep draining any backlog, including after a teleport.
+    if (!pending.length) {
+      region.doneX = x;
+      region.doneZ = z;
+      region.doneRadius = radius;
+    }
     return added;
   }
 
