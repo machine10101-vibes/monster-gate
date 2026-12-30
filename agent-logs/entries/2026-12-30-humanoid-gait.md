@@ -47,6 +47,10 @@ Two pinned numbers moved, both for the intended change, each with a comment in t
 
 ## Checklist and release
 
-Monsters checklist and its Drive copies: see the PR. Not merged or deployed at the time of writing; client only, so no World 1 or Supabase deploy is needed.
+PR #1044. Monsters checklist: 88 humanoid cards got one more sentence in their note, "Legs: new walk, run and jump (#1044)."; status, pictures and dates untouched. Evaine and the Blood Abbess are on the same rig but float, so they move as before and their cards were left alone. Humanoid-looking monsters that are not on the shared fighter rig (lesser demon, snow yeti, wraith, bell warden and others) were not changed.
+
+Drive copies of the monsters checklist: not refreshed in this task. No picture or status changed, only that sentence, and a refresh means pulling every file of the page again; the copies will carry it at their next refresh.
+
+Not merged or deployed at the time of writing; client only, so no World 1 or Supabase deploy is needed.
 
 Proposal for review only: tests that pin an exact margin on a shared rig (chain on the floor 60 % of frames, hem 0.20 m) could state the base value in a comment, so the next rig change can tell an intended shift from a break.
