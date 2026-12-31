@@ -401,15 +401,19 @@ export function persistStateFromSession(session) {
  * A monster's numbers where its home is: its type's, moved by the overall level the guild master gave the instance
  * around it (src/data/instances.js). `blowMul` multiplies every blow it lands (server/world.js hurtByMonster).
  */
+// Specials have authored damage of their own. Scale them from the original ordinary
+// attack, even when an overworld default has subsequently changed STATS.
+const attackBase = Object.fromEntries(Object.entries(STATS).map(([id, s]) => [id, s.dmg]));
 function tunedStats(type, zone, x, z) {
   const stats = STATS[type];
   const t = zone === 'cave' ? instanceTuning(type, x, z) : null;
-  return { maxHp: monsterHp(stats.hp * (t?.hpMul ?? 1)), level: t?.level ?? stats.level, blowMul: t?.blowMul ?? 1 };
+  const dmg = t ? attackBase[type] : stats.dmg;
+  return { maxHp: monsterHp(t?.hp ?? stats.hp), level: t?.level ?? stats.level, dmg, blowMul: t && dmg ? t.dmg / dmg : 1 };
 }
 
 function monster(id, type, x, z, y, zone, extras = {}) {
   const stats = STATS[type];
-  const { maxHp, level, blowMul } = tunedStats(type, zone, x, z);
+  const { maxHp, level, blowMul, dmg } = tunedStats(type, zone, x, z);
   return {
     id,
     type,
@@ -423,7 +427,7 @@ function monster(id, type, x, z, y, zone, extras = {}) {
     maxHp,
     level,
     blowMul,
-    dmg: stats.dmg,
+    dmg,
     speed: stats.speed || 2.8,
     aggro: stats.aggro || 12,
     ...(stats.passive ? { passive: true } : {}),
@@ -468,13 +472,13 @@ export function applySpawnEdits(list, edits) {
 export function retuneMonster(entry) {
   const stats = STATS[entry?.type];
   if (!stats) return;
-  const { maxHp, level, blowMul } = tunedStats(entry.type, entry.zone, entry.homeX, entry.homeZ);
+  const { maxHp, level, blowMul, dmg } = tunedStats(entry.type, entry.zone, entry.homeX, entry.homeZ);
   if (entry.maxHp > 0 && entry.hp > 0) entry.hp = Math.max(1, Math.min(maxHp, Math.round(entry.hp * (maxHp / entry.maxHp))));
   entry.maxHp = maxHp;
   if (entry.hp > maxHp) entry.hp = maxHp;
   entry.level = level;
   entry.blowMul = blowMul;
-  entry.dmg = stats.dmg;
+  entry.dmg = dmg;
   entry.speed = stats.speed || 2.8;
   entry.aggro = stats.aggro || 12;
   entry.respawn = stats.respawn;

@@ -5,8 +5,8 @@ import { LEATHER_SETS, TANNER, isLeatherGear, isLeatherwork } from '../data/leat
 import { STALKERS, stalkerBlurb } from '../data/rogueSets.js';
 import { relicSource } from '../data/instanceRelicLoot.js';
 import { ALL_GEAR_DROPS as GEAR_DROPS, CORE_SLOTS, dropsOf, GEAR, MATERIALS, MATERIAL_ORDER, MONSTERS, SETS, SLOT_LABEL, TIER_LABEL, WEAPON_LABEL, armorPieces, gearById, monsterById, setById, weapons } from '../data/catalog.js';
-import { MONSTER_BUILDERS, MONSTER_STATS } from '../entities/monsters.js';
-import { monsterHitDamage, monsterLevel } from '../data/combatStats.js';
+import { MONSTER_BUILDERS, DEFS } from '../entities/monsters.js';
+import { monsterHitDamage, monsterHp, monsterLevel } from '../data/combatStats.js';
 import { bestiaryTuning } from '../data/instances.js';
 import { buildHeld, buildHumanoid, meshArmor } from '../entities/humanoid.js';
 import { madeOf } from '../entities/armorFinish.js';
@@ -1022,13 +1022,13 @@ export class Catalog {
       info.innerHTML = `<h3>???</h3><p class="cat-muted">You have not encountered this creature yet. Keep hunting around Goldenmeadow and the forest edge.</p>`;
       return;
     }
-    const st = MONSTER_STATS[m.id];
+    const st = DEFS[m.id];
     // A monster of one instance alone follows the overall level the guild master gave that instance.
     const t = bestiaryTuning(m.id);
     info.innerHTML = `<h3>${esc(m.name)}</h3>
       <div class="cat-tags"><span>Lv ${t?.level ?? m.level}</span><span>${esc(m.temper)}</span><span>${esc(m.style)}</span><span>${pr.kills(m.id)} slain</span></div>
       <p>${esc(m.desc)}</p>
-      <div class="cat-stats"><div><small>Health</small><b>${Math.round(st.hp * (t?.hpMul ?? 1))}</b></div><div><small>Attack</small><b>${monsterHitDamage(st.dmg * (t?.blowMul ?? 1), t?.level ?? monsterLevel(m.id))}</b></div><div><small>Speed</small><b>${st.speed}</b></div></div>
+      <div class="cat-stats"><div><small>Health</small><b>${monsterHp(t?.hp ?? st.hp)}</b></div><div><small>Attack</small><b>${monsterHitDamage(t?.dmg ?? st.dmg, t?.level ?? monsterLevel(m.id))}</b></div><div><small>Speed</small><b>${st.speed}</b></div></div>
       <p class="cat-muted">Habitat: ${esc(m.habitat)}</p>`;
     if (m.lore) info.appendChild(el('p', 'cat-muted', esc(m.lore)));
     const gearDrops = GEAR_DROPS[m.id];
