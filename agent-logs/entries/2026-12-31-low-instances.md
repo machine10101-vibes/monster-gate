@@ -61,10 +61,21 @@ Proposed (needs a person's yes): name in AGENTS.md the tests to run first when a
 
 ## Checklists
 - 91 cards added and claimed ("doing"): monsters 10, armor 18, weapons 14, materials 6, environment and terrain 43. Icons: nothing new.
-- After release: mark them done, then make the Google Drive copies again. The Drive copies do not have these cards yet.
+- After release all 91 were marked done. The Google Drive copies of those five lists (seven pages and their PDFs) were made
+  again, uploaded, downloaded and compared byte for byte, and the older copies put in Drive's trash.
 
 ## Release status
 - The owner said "Merge and publish" to the merge, the deploy and the rewards.
 - Rewards: applied 07:27 UTC as `20261231072706_world_reward_low_instances`. The live function before it was byte for byte the
   one this extends, and after it is byte for byte this file. File and six tests renamed to that version.
 - Main merged in: #1048 (a log) and #1047 (instance tiers).
+- #1051: every check green on `d0cf27607` (the whole suite in three parts, World 1's in three parts, `verify`, `test-and-build`).
+  Squash-merged 08:32 UTC as `6c1caf8c9`. Its Pages run 52932004838 and World 1 production verification run 52932004845 passed.
+- #1049 (instance balance, by another session) was built on top of this and merged as `17696f649` before World 1 was deployed.
+  52 instance tests, `low-dens` among them, pass on that commit.
+- World 1: `17696f649` live 10:08 UTC (`dep-dcr2ifn40ujc73e2peqg`, that session's). This session started
+  `dep-dcr2jme8bjmc73amvf2g` at 10:09 on the same commit without looking at the list again first, so World 1 restarted once
+  more than it needed to; live 10:11, `/healthz` ok, no players on just before it.
+- The live game at `/play/` has build `17696f6`, with both dens' names, bosses, gear and materials in its files.
+- #1049's own World 1 production verification run 52944703831 passed too.
+- No edge function uses a changed file, so none was deployed.
