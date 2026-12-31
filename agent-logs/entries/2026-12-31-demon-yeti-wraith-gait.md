@@ -31,4 +31,4 @@ Looked at with `agent-logs/humanoid-gait/gait.mjs` (new `GAITS=leap`: the state 
 
 PR #1050. Monsters checklist: the lesser demon's and the snow yeti's cards got one more sentence in their note; status, pictures and dates untouched. The wraith's card is untouched. Drive copies not refreshed: no picture or status changed.
 
-Not merged or deployed at the time of writing; client only, so no World 1 or Supabase deploy is needed.
+Released 2026-12-31. PR #1050 passed all checks on head 74757588 and was squash-merged as b9a7c12f. "Build and publish GitHub Pages" passed for that commit and https://monstergate.online/version.json gave build b9a7c12 at 10:31 UTC. Client only: no World 1 deploy was triggered and nothing under `supabase/` changed. "World 1 production verification" for b9a7c12f was still running when this was written.
