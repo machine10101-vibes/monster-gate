@@ -13,9 +13,12 @@ test('two party drops can be answered independently and in reverse order', () =>
   try {
     const clicks = [];
     for (const roll_id of ['a', 'b', 'a']) {
-      tray.show({ roll_id, members: ['u','v'], ttl_ms: 20000, expires_at: 1 }, (...a) => clicks.push(a));
+      tray.show({ roll_id, auto_roll: roll_id === 'a', members: ['u','v'], ttl_ms: 20000, expires_at: 1 }, (...a) => clicks.push(a));
     }
     assert.equal(tray.rows.size, 2);
+    assert.match(tray.rows.get('a').info.textContent, /Auto-roll at zero/);
+    assert.match(tray.rows.get('b').info.textContent, /Vote before zero/);
+    assert.doesNotMatch(tray.rows.get('b').info.textContent, /Auto-roll/);
     const button = (id, n) => tray.rows.get(id).row.children[2].children[n];
     button('b', 1).onclick();
     button('b', 0).onclick();

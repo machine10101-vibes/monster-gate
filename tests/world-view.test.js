@@ -544,9 +544,26 @@ test('worldView does not open sockets; mmo.js stays inert without ?mmo=1', () =>
 
 test('confirmed account writes restore the cloud-saved status', () => {
   const main = src('../src/main.js');
-  assert.match(main, /onPushed\(result, session = this\.wallet\)/);
-  assert.match(main, /this\.cloudState = 'on';\s*this\.cloudReachable = true;/);
-  assert.match(main, /onPushed\(result, session\)/);
+  // Exercise the real methods without starting the WebGL game.
+  const methods = ['onPushed', 'cloudStatusText'].map(name =>
+    main.match(new RegExp('  ' + name + '\\([^\\n]*\\) \\{[\\s\\S]*?\\n  \\}'))[0]);
+  const fn = Function('return ({' + methods.join(',') + '})')();
+  const wallet = { kind: 'email' };
+  const previous = {}, latest = {};
+  const game = { ...fn, wallet, cloudState: 'on', cloudReachable: true, pendingPush: latest,
+    roster: {}, paintCloudStatus() {}, noteCloudFailure() {} };
+  game.onPushed({ revision: 1, savedAt: 1000, pushTicket: previous }, wallet);
+  assert.equal(game.pendingPush, latest, 'older response does not confirm a newer save');
+  assert.match(game.cloudStatusText(), /^Account save pending/);
+  game.onPushed({ error: true, pushTicket: latest }, wallet);
+  assert.match(game.cloudStatusText(), /awaiting database sync/);
+  game.onPushed({ revision: 2, pushTicket: latest }, {});
+  assert.equal(game.pendingPush, latest, 'ignore responses after a session switch');
+  game.onPushed({ revision: 2, savedAt: 2000, pushTicket: latest }, wallet);
+  assert.equal(game.pendingPush, null);
+  assert.equal(game.roster.revision, 2);
+  assert.equal(game.cloudSavedAt, 2000);
+  assert.match(game.cloudStatusText(), /^Saved to your account/);
 });
 
 test('Character Select World 1 entry sets the MMO URL flag before starting the hunt', () => {

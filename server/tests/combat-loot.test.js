@@ -164,6 +164,7 @@ test('party loot always opens a roll box and awards the winning roller once', as
   await takeAll(f);
   const roll = f.messages.find((m) => m.type === 'loot_roll');
   assert.ok(roll);
+  assert.equal(roll.auto_roll, true);
   await f.engine.choose(f.a, roll.roll_id, 'greed');
   await f.engine.choose(f.b, roll.roll_id, 'pass');
   const drop = f.grants.find((g) => g.kind === 'good');
@@ -476,6 +477,7 @@ test('each of four members can win with one tap, even when other members stay si
     assert.equal(rolls.length, 2);
     for (const r of rolls) {
       assert.equal(r.ttl_ms, 20000);
+      assert.equal(r.auto_roll, true);
       await engine.choose(players.get('a'), r.roll_id, 'need');
     }
     time += 20001;

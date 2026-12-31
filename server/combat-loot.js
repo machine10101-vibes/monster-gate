@@ -204,7 +204,7 @@ export function createCombatLoot({
       members, choices: new Map(), expiresAt: now() + ROLL_TTL_MS,
     };
     rolls.set(roll.id, roll);
-    broadcast({ type: 'loot_roll', roll_id: roll.id, reward_id: rewardId, item: roll.item, ttl_ms: ROLL_TTL_MS, expires_at: roll.expiresAt, members: members.map((m) => m.id) }, members);
+    broadcast({ type: 'loot_roll', roll_id: roll.id, reward_id: rewardId, item: roll.item, auto_roll: true, ttl_ms: ROLL_TTL_MS, expires_at: roll.expiresAt, members: members.map((m) => m.id) }, members);
     return true;
   }
 
@@ -600,7 +600,7 @@ export function createCombatLoot({
           rolls.set(roll.id, roll);
           broadcast({
             type: 'loot_roll', roll_id: roll.id, reward_id: rewardId, item,
-            ttl_ms: ROLL_TTL_MS, expires_at: roll.expiresAt, members: eligible.map((member) => member.id),
+            auto_roll: true, ttl_ms: ROLL_TTL_MS, expires_at: roll.expiresAt, members: eligible.map((member) => member.id),
           }, eligible);
         } else {
           await roundRobin(item, eligible, party?.id, rewardId);

@@ -16,7 +16,7 @@ export class PartyDraws {
         boxShadow: '0 12px 40px #000a', font: '14px system-ui', pointerEvents: 'auto',
       });
       const header = document.createElement('b');
-      header.textContent = 'Party loot · Auto-roll at zero';
+      header.textContent = 'Party loot';
       tray.append(header);
       for (const type of ['pointerdown', 'touchstart', 'click', 'wheel']) {
         tray.addEventListener(type, e => e.stopPropagation());
@@ -35,7 +35,7 @@ export class PartyDraws {
     controls.style.cssText = 'display:flex;gap:8px';
     // A relative timer also works on phones with a skewed clock. World 1 owns the deadline.
     const ttl = msg.ttl_ms ?? (msg.expires_at - Date.now());
-    const entry = { row, info, total: msg.members?.length || 0, submitted: 0, end: performance.now() + ttl };
+    const entry = { row, info, autoRoll: msg.auto_roll === true, total: msg.members?.length || 0, submitted: 0, end: performance.now() + ttl };
     for (const label of ['Roll', 'Pass']) {
       const b = document.createElement('button');
       b.type = 'button';
@@ -62,7 +62,7 @@ export class PartyDraws {
     for (const [id, r] of this.rows) {
       const left = Math.ceil((r.end - now) / 1000);
       if (!(left > 0)) { this.close(id); continue; }
-      const line = [r.choice, left + 's', r.submitted + '/' + r.total + ' answered'].filter(Boolean).join(' · ');
+      const line = [r.choice, left + 's', r.submitted + '/' + r.total + ' answered', !r.choice && (r.autoRoll ? 'Auto-roll at zero' : 'Vote before zero')].filter(Boolean).join(' · ');
       if (r.info.textContent !== line) r.info.textContent = line;
     }
   }

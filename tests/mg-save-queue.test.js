@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 
 /**
  * The account save queue (src/wallet/cloud.js), driven end to end through the real account code
@@ -23,6 +24,7 @@ globalThis.fetch = async (url, init = {}) => {
     const body = JSON.parse(init.body);
     calls.push(body);
     const next = script.shift() || { status: 200, json: { revision: calls.length, savedAt: body.progress?.savedAt || 1 } };
+    if (next.wait) await next.wait;
     if (next.throw) throw new Error(next.throw);
     return { status: next.status, json: async () => next.json };
   }
@@ -31,7 +33,7 @@ globalThis.fetch = async (url, init = {}) => {
 
 const {
   ACCOUNT_PROGRESS_REGRESSED, huntGuardPrint, isAccountProgressRegressed, logoutCloudFinished, readRefusedCopy,
-  resetRefusedSave, saveStillRefused, schedulePush, flushCloud,
+  resetRefusedSave, saveStillRefused, schedulePush, flushCloud, syncHunt, markSaveRefused, SAVE_REFUSED_MSG, SAVE_REGRESSED_MSG,
 } = await import('../src/wallet/cloud.js');
 
 const session = { kind: 'email', userId: '00000000-0000-4000-8000-000000000001', accessToken: 'test-access', expiresAt: new Date(Date.now() + 3600e3).toISOString() };
@@ -270,4 +272,76 @@ test('the refused-save print follows gold, inventory and gear, but not position'
   assert.notEqual(edit((h) => { h.storage = { slots: ['x'] }; }), print, 'storage');
   assert.equal(edit((h) => { h.hunter.x = 50; h.hunter.z = 60; }), print, 'pose ticks do not count');
   assert.equal(edit((h) => { h.goods = { copper_ore: 3, empty: 0 }; }), print, 'an empty stack is not a change');
+});
+
+
+test('real save queue keeps newer status pending, merges a conflict and restores both hunters on a clean sign-in', async () => {
+  const { Roster } = await import('../src/systems/roster.js');
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  const methods = ['onPushed', 'cloudStatusText', 'scheduleAccountSave', 'mergeStoredHunt'].map(name =>
+    main.match(new RegExp('  ' + name + '\\([^\\n]*\\) \\{[\\s\\S]*?\\n  \\}'))[0]);
+  const fn = Function('schedulePush', 'flushCloud', 'isAccountProgressRegressed', 'markSaveRefused',
+    'SAVE_REFUSED_MSG', 'SAVE_REGRESSED_MSG', 'CLOUD_CONFLICT_RETRIES', 'CLOUD_PUSH_MIN_MS',
+    'return ({' + methods.join(',') + '})')(schedulePush, flushCloud, isAccountProgressRegressed,
+    markSaveRefused, SAVE_REFUSED_MSG, SAVE_REGRESSED_MSG, 2, 30000);
+  const owner = 'acct:' + session.userId;
+  const roster = new Roster(owner, 'QA');
+  const hunter = roster.create({ name: 'Queue Tester', look: {}, classId: 'mage' });
+  const snapshot = (gold, stamp) => {
+    const data = roster.data;
+    data.savedAt = stamp;
+    data.roster.chars[0].hunt.gold = gold;
+    data.roster.chars[0].hunt.savedAt = stamp;
+    return data;
+  };
+  const now = Date.now();
+  roster.loadRaw(snapshot(10, now));
+  const remote = new Roster('fixture-remote', 'QA');
+  const other = remote.create({ name: 'Remote Tester', look: {}, classId: 'ranger' });
+  const stored = remote.data;
+  let releaseFirst, releaseConflict, releaseRetry;
+  const firstGate = new Promise(r => { releaseFirst = r; });
+  const conflictGate = new Promise(r => { releaseConflict = r; });
+  const retryGate = new Promise(r => { releaseRetry = r; });
+  calls.length = 0;
+  script = [
+    { wait: firstGate, status: 200, json: { revision: 1, savedAt: now } },
+    { wait: conflictGate, status: 409, json: { error: 'A newer hunt is already saved to this account.', revision: 2, progress: stored } },
+    { wait: retryGate, status: 200, json: { revision: 3, savedAt: now + 10 } },
+  ];
+  const game = { ...fn, wallet: session, roster, cloudState: 'on', cloudReachable: true,
+    paintCloudStatus() {}, noteCloudFailure() {} };
+  try {
+    game.scheduleAccountSave({ force: true });
+    await until(() => calls.length === 1);
+    roster.loadRaw(snapshot(20, now + 5));
+    game.scheduleAccountSave({ force: true });
+    releaseFirst();
+    await until(() => calls.length === 2);
+    assert.match(game.cloudStatusText(), /^Account save pending/);
+    assert.equal(calls[1].progress.roster.chars[0].hunt.gold, 20);
+    assert.ok(localStorage.getItem(OUTBOX));
+    releaseConflict();
+    await until(() => calls.length === 3);
+    const merged = calls[2].progress;
+    assert.equal(merged.roster.chars.find(c => c.id === hunter.id).hunt.gold, 20);
+    assert.ok(merged.roster.chars.some(c => c.id === other.id));
+    assert.match(game.cloudStatusText(), /^Account save pending/);
+    releaseRetry();
+    await until(() => game.cloudRevision === 3);
+    assert.match(game.cloudStatusText(), /^Saved to your account/);
+    assert.equal(localStorage.getItem(OUTBOX), null);
+    // A fresh device loads the exact acknowledged payload through the real account-load path.
+    store.clear();
+    script = [{ status: 200, json: { revision: 3, savedAt: now + 10, progress: merged } }];
+    const fresh = new Roster(owner, 'QA');
+    assert.equal((await syncHunt(session, fresh)).state, 'on');
+    assert.equal(fresh.revision, 3);
+    assert.equal(fresh.hunt(hunter.id).gold, 20);
+    assert.ok(fresh.hunt(other.id));
+    assert.equal(calls.at(-1).op, 'account-load');
+  } finally {
+    releaseFirst(); releaseConflict(); releaseRetry();
+    await flushCloud();
+  }
 });
