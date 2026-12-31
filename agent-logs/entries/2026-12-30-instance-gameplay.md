@@ -18,10 +18,9 @@ Awaiting owner review of the tested PR commit. No merge or deployment.
 
 ## Tester
 
-- 2026-12-31 07:52 UTC, iteration 1. Ran `node --test tests/tmp-subset.mjs tests/instance-progression.test.js server/tests/{instance-levels,instance-gameplay,stat-overrides}.test.js` independently on cc19f79. All 24 passed. The temporary subset excludes browser-dependent catalog code. The two-client `node server/scripts/smoke.mjs` passed movement, chat and health checks.
-- `node scripts/audit-instance-gameplay.mjs` reproduced byte-identical JSON with 29 instances, 31 relic posts, 1,179 equipment checks, zero locked items and 808 individual wins. Prepared parties won 290 of 290 boss fights. Entry gear parties won 257. Focusing the smaller enemies first brought pack wins from 289 to 290. This measures simulated fights with fresh resources per encounter.
 - 2026-12-31 07:51 UTC, iteration 1, class fixture review. Loading `{classId: cls}` returned `null` from `Progress.classId` in all five cases because the getter reads the skills record. Retried with `{skills: {classId: cls}}` and got all five expected IDs. Reported to implementer. The combat model separately assigned the class to each fighter and used class weapon families without talents.
-- The existing Durnhal Deeps group objective counts 12 beetles by species. Relic checks apply only to the chamber posts. Reviewed this distinction with the implementer. Full CI and browser gameplay excluded from the partial local checkout.
+- 2026-12-31 07:54 UTC, iteration 2. Independently reran `node --test tests/tmp-subset.mjs tests/instance-progression.test.js server/tests/{instance-levels,instance-gameplay,stat-overrides}.test.js` on c384f06. All 24 passed. The two-client `node server/scripts/smoke.mjs` passed movement, chat and health checks. All 2,871 combinations of 99 hunter levels and 29 instances obeyed the queue reach rule. The partial local checkout excludes browser-dependent catalog tests and the full CI build.
+- `node scripts/audit-instance-gameplay.mjs` verified the normalized class IDs and talent budgets and reproduced byte-identical JSON. Verified 31 relic posts, 1,179 equipment checks with zero locked items, 808 individual wins, 290 of 290 prepared group boss wins and 257 of 290 entry gear group wins. Smaller enemies first improved pack wins from 289 to 290. Supplied solo wins totaled 1,276 of 1,450. These simulated fights start with fresh resources.
 
 ## Iteration 2
 
