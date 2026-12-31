@@ -47,6 +47,7 @@ Times are UTC. Task: low instances.
 | 12-31 | 1 | `npm test`, `casindora-settlements` | `rimewake: 156 open cells cannot be reached` | Brineback's breach lay 23.1 m from his floe, their radii are 23 | The breach moved 4 m nearer, floors generated again; passes |
 | 12-31 | 1 | A look at the breach | mossy green stones on the ice | `instanceLife.js`'s shared rock always carries moss | Left out of both halls |
 | 12-31 | 1-2 | Checklist pictures of the hall pieces | black shapes | `withSkins` samples sheets a worker has yet to paint | Wait for them; good |
+| 12-31 | 2 | Main merged in (#1047, instance tiers) | Guards tiered to the first two bosses' level, health and damage | #1047 calls a monster a lieutenant from 60% of its boss's level; the guards were at 85-93% | Guards now at half their boss's level (10, 11 and 15, 16), as in the other instances; a test holds it |
 
 Three failures here have one shape: a test that lists or measures every den, gear or boss found the new rows only in the full run.
 Proposed (needs a person's yes): name in AGENTS.md the tests to run first when a den or gear is added: `admin-content`,
@@ -63,7 +64,7 @@ Proposed (needs a person's yes): name in AGENTS.md the tests to run first when a
 - After release: mark them done, then make the Google Drive copies again. The Drive copies do not have these cards yet.
 
 ## Release status
-- On the branch only. Not merged, not deployed.
-- `supabase/migrations/20261230235900_world_reward_low_instances.sql` (38 rewards) is written and NOT applied. Until it is, World 1 cannot
-  pay out the new gear. When applied: rename it to the version it is given, and update the tests that read it by name
-  (`ice-den`, `throne-gear`, `giant-gear`, `instance-relics`, `orc-drops`, `court-delve-drops`).
+- The owner said "Merge and publish" to the merge, the deploy and the rewards.
+- Rewards: applied 07:27 UTC as `20261231072706_world_reward_low_instances`. The live function before it was byte for byte the
+  one this extends, and after it is byte for byte this file. File and six tests renamed to that version.
+- Main merged in: #1048 (a log) and #1047 (instance tiers).

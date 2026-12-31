@@ -83,10 +83,10 @@ export const LOW_BOSSES = {
 };
 
 export const LOW_MOBS = {
-  rimeraider: { den: 'rimewake', name: 'Rimewake Raider', level: 17, hp: 270, dmg: 5, speed: 3.2, aggro: 13, scale: 1.34, radius: 0.75, rig: 'man', stroke: 'side' },
-  rimesinger: { den: 'rimewake', name: 'Rimewake Skald', level: 18, hp: 210, dmg: 5, speed: 2.9, aggro: 15, scale: 1.32, radius: 0.7, rig: 'man', stroke: 'shot', thrower: true },
-  dustviper: { den: 'drycistern', name: 'Dustviper Cutthroat', level: 27, hp: 360, dmg: 6, speed: 3.8, aggro: 13, scale: 1.34, radius: 0.75, rig: 'man', stroke: 'side' },
-  fangcaster: { den: 'drycistern', name: 'Dustviper Charmer', level: 28, hp: 290, dmg: 6, speed: 3.0, aggro: 15, scale: 1.34, radius: 0.7, rig: 'man', stroke: 'shot', thrower: true },
+  rimeraider: { den: 'rimewake', name: 'Rimewake Raider', level: 10, hp: 270, dmg: 5, speed: 3.2, aggro: 13, scale: 1.34, radius: 0.75, rig: 'man', stroke: 'side' },
+  rimesinger: { den: 'rimewake', name: 'Rimewake Skald', level: 11, hp: 210, dmg: 5, speed: 2.9, aggro: 15, scale: 1.32, radius: 0.7, rig: 'man', stroke: 'shot', thrower: true },
+  dustviper: { den: 'drycistern', name: 'Dustviper Cutthroat', level: 15, hp: 360, dmg: 6, speed: 3.8, aggro: 13, scale: 1.34, radius: 0.75, rig: 'man', stroke: 'side' },
+  fangcaster: { den: 'drycistern', name: 'Dustviper Charmer', level: 16, hp: 290, dmg: 6, speed: 3.0, aggro: 15, scale: 1.34, radius: 0.7, rig: 'man', stroke: 'shot', thrower: true },
 };
 /** The line the Skald's shard of ice is marked down. */
 export const RIME_BOLT = { markWidth: 1.4, markLength: 10 };

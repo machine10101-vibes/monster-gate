@@ -9,7 +9,7 @@ import { gearById, GEAR_DROPS, MATERIALS, MONSTERS } from '../src/data/catalog.j
 import { GOODS } from '../src/data/gathering.js';
 import { CISTERN, GRAND_BOSSES, GRAND_MOBS, RIMEWAKE } from '../src/data/grandBosses.js';
 import { LOW_PIECE_CHANCE } from '../src/data/grandGear.js';
-import { instanceById } from '../src/data/instances.js';
+import { instanceById, scaleToInstance } from '../src/data/instances.js';
 import { LOW_BOSSES, LOW_MOBS } from '../src/data/lowBosses.js';
 import { LOW_DENS } from '../src/data/lowDens.js';
 import { LOW_DROPS } from '../src/data/lowGear.js';
@@ -50,9 +50,13 @@ for (const den of LOW_DENS) {
     assert.equal(den.level, LEVEL[den.kind]);
     assert.equal(bosses.length, 3);
     assert.deepEqual(bosses.filter((t) => LOW_BOSSES[t].main), [MASTER[den.kind]]);
-    const levels = [...bosses.map((t) => GRAND_BOSSES[t].level), ...Object.values(LOW_MOBS).filter((m) => m.den === den.kind).map((m) => m.level)];
-    assert.equal(Math.max(...levels), LEVEL[den.kind]);
-    assert.ok(Math.min(...levels) >= LEVEL[den.kind] - 3);
+    const top = LEVEL[den.kind];
+    const guards = Object.keys(LOW_MOBS).filter((t) => LOW_MOBS[t].den === den.kind);
+    for (const t of bosses) assert.ok(LOW_BOSSES[t].level <= top && LOW_BOSSES[t].level >= top - 1, `${t} is of the instance's level`);
+    // Once the guild master sets any instance's level, all are tiered: the guards must count as guards, not as named bosses.
+    const at = (t) => scaleToInstance(instanceById(den.kind), t, (LOW_BOSSES[t] || LOW_MOBS[t]).level, top, top);
+    const least = Math.min(...bosses.map((t) => at(t).hp));
+    for (const t of guards) assert.ok(at(t).hp < least / 2 && at(t).level >= top * 0.4 && at(t).level < top * 0.6, `${t} is tiered as a guard`);
     for (const t of bosses) assert.equal(posts.filter((p) => p.type === t).length, 1, `one ${t}`);
     for (const p of posts) assert.equal((GRAND_MOBS[p.type] || GRAND_BOSSES[p.type]).den, den.kind);
     assert.equal(instanceById(den.kind).boss, MASTER[den.kind]);
