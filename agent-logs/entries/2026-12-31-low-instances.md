@@ -26,7 +26,8 @@ area above Gilantre and one in the desert area by the Oasis."
 - `npm test`: 6,208 of 6,211 pass; the three that failed are below. They were mended while it ran, so the 135 test files that read
   what was changed were run again on the final tree: 1,260/1,260. The whole suite has not been run again in one go.
 - Browser core loop (move, attack, evade, take a quest and move it on, in at a gate and walk about): all pass, at both new gates and at the Orrery and Sangrave, no page errors.
-- Looked at in the game: both gates by day, every hall, both wards, all ten monsters in their halls, all the gear.
+- Looked at in the game: both gates by day, every hall, both wards, nine of the ten monsters in their halls, all the gear. A wall stood
+  before the camera for Harrat the Wellbreaker, who was seen only in the studio, under the same light.
 - Not done: a party of two real clients through a new hall. World 1's own tests cover its spawns, wards, drops and party copies.
 
 ## Failures
