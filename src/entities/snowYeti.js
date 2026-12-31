@@ -55,7 +55,7 @@ export function buildSnowYetiRig() {
     },
   };
   // On its feet or on its feet and its knuckles: its arms are legs as far as `held` lets them be (poseSnowYeti).
-  giveFeet(model, { legs: [...fore, ...hind], lift: 0.13, soft: 0.02, stride: 0.82, roll: 0.75, busy: BUSY, air: /leap/, tread });
+  giveFeet(model, { legs: [...fore, ...hind], lift: 0.13, soft: 0.02, stride: 0.82, roll: 0.75, busy: BUSY, air: /leap/, tread, tuck: [2, 3] });
   const W = model.walk;
   W.hipHigh = 1.62;
   W.legs.forEach((L, i) => {

@@ -65,7 +65,7 @@ export function buildLesserDemon() {
     root, body, mat, fire, tris: form.tris,
     parts: { hips, body, chest: body, neck, head, jaw, cloth: flaps, hem, tail, arms, legs: legs.map((l) => l.hip), strikers: arms.map((a) => ({ node: a.finger, kind: 'claw' })) },
   };
-  giveFeet(model, { legs, lift: 0.16, soft: 0.02, stride: 0.95, heels: false, roll: 0.9, hang: 0.7, busy: BUSY, air: NEVER });
+  giveFeet(model, { legs, lift: 0.16, soft: 0.02, stride: 0.95, heels: false, roll: 0.9, hang: 0.7, busy: BUSY, air: NEVER, man: true });
   model.walk.legs.forEach((L) => {
     L.rest.set(L.rest.x * 1.15, (LESSER.pad - LESSER.toes[1]) * U, -2.6 * U);
     L.lean = 0.28;
@@ -281,7 +281,8 @@ export function poseLesserDemon(m, dt, { t, hk = 0, look = 0 }) {
   T.roll += cos(a - 1.15) * 0.06 * go;
   T.turn += step * lerp(0.14, 0.2, C.run) * go;
   T.twist -= step * lerp(0.2, 0.3, C.run) * go;
-  T.crouch -= go * (lerp(0.35, 1.5, C.run) * sin(2 * a - 0.8));
+  // (On its way it stands a little out of its crouch, as the others on two legs do.)
+  T.crouch -= go * (0.28 * C.run * T.crouch + lerp(0.35, 1.5, C.run) * sin(2 * a - 0.8));
   T.lean += go * (0.04 + lerp(0.02, 0.07, C.run) * sin(2 * a + 0.5));
 
   /* A blow. */
