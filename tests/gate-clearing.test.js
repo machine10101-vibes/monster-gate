@@ -56,7 +56,7 @@ test('a big prop reaching into the clear ground is taken out, a small one at the
 
 test('every overworld gate is cleared, after everything else is placed', () => {
   const world = src('../src/world/world.js');
-  const fin = world.slice(world.indexOf('  finalize() {'));
+  const fin = world.slice(world.indexOf('  *finalize() {'));
   assert.match(fin.slice(0, 300), /clearGateGrounds\(this\)/);
   const zones = gateZones({ waygate: { x: 1, z: 2, y: 0 }, teleports: PORTALS.map((p) => ({ ...p, y: 0 })), runeGates: [], heightAt: () => 0 });
   assert.equal(zones.length, PORTALS.length + 1);

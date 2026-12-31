@@ -658,9 +658,10 @@ export class World {
 
     // The rest of Casindora: built around the hunter once they travel there (see casindoraStream.js).
     this.casindora = new CasindoraStream(this);
-    await this.raise(first, { progress, slice: 250 });
-    if (both) await this.raise(first === 'casindora' ? 'noreldin' : 'casindora', { progress, slice: 250 });
+    await this.raise(first, { progress, slice: 40 });
+    if (both) await this.raise(first === 'casindora' ? 'noreldin' : 'casindora', { progress, slice: 40 });
     // The ground, the clouds and the water's detail have been painting beside all this.
+    progress(0.9, 'Finishing textures');
     await painted();
     progress(1, 'Ready');
   }
@@ -697,7 +698,7 @@ export class World {
       const step = this.within(part, () => steps.next());
       if (step.done) break;
       if (step.value) progress(...step.value);
-      this.raisedPart = Math.min(1, Math.max(step.value?.[0] || 0, this.raisedPart + 0.002));
+      this.raisedPart = Math.min(0.99, Math.max(step.value?.[0] || 0, this.raisedPart + 0.002));
       if (!step.value && performance.now() - since < (typeof slice === 'function' ? slice() : slice)) continue;
       await nextFrame();
       since = performance.now();
@@ -708,6 +709,7 @@ export class World {
     this.raised.add(id);
     this.raisedPart = 0;
     this.detailAt = null;
+    progress(0.89, 'Building the world map');
     if (this.minimapCanvas) this.addToMap(part.lands);
     else this.buildMinimap();
   }
@@ -851,7 +853,7 @@ export class World {
     this.placeThroneGates();
     this.colosseumBoard = buildColosseumSignUpBoard(this);
 
-    yield [0.85, 'Painting the final touches'];
+    yield [0.85, 'Blending forest edges'];
     // Last of all, with everything built: the woods cross the lines between the lands.
     try {
       this.woodEdges = blendWoodEdges(this);
@@ -859,22 +861,22 @@ export class World {
       console.warn('MG wood edges skipped', e);
     }
     this.treeLog = null;
-    yield;
+    yield [0.86, 'Dressing the shores'];
     // And the water's edge: reeds, lilies and stones on fresh water, the tide's leavings on the beaches.
     try {
       this.shoreLife = dressShores(this);
     } catch (e) {
       console.warn('MG shore life skipped', e);
     }
-    yield;
+    yield [0.87, 'Planting the meadows'];
     // The meadows' flowers go into whatever ground is still open.
     try {
       this.landDress.flowers = sowMeadows(this);
     } catch (e) {
       console.warn('MG meadows skipped', e);
     }
-    yield;
-    this.finalize();
+    yield [0.88, 'Clearing gate approaches'];
+    yield* this.finalize();
   }
 
   /**
@@ -937,21 +939,21 @@ export class World {
     yield;
     this.falenstineWays = layFalenstineWays(this);
 
-    yield [0.85, 'Painting the final touches'];
+    yield [0.85, 'Dressing the shores'];
     try {
       dressShores(this);
     } catch (e) {
       console.warn('MG shore life skipped', e);
     }
-    yield;
+    yield [0.87, 'Planting the meadows'];
     try {
       sowMeadows(this);
     } catch (e) {
       console.warn('MG meadows skipped', e);
     }
     this.treeLog = null;
-    yield;
-    this.finalize();
+    yield [0.88, 'Clearing gate approaches'];
+    yield* this.finalize();
   }
 
   /** The instances, the coliseum and the ground cover: the world's own, whichever continent is made first. */
@@ -1937,7 +1939,8 @@ export class World {
     this.circle(x, z, 0.5 * s);
   }
 
-  flushInstances() {
+  *flushInstances() {
+    let since = performance.now();
     for (const b of this.instances.values()) {
       const mat = b.kind === 'solid' ? this.mats.solid : b.kind === 'cover' ? this.mats.cover : this.mats[b.kind];
       if (!mat || !b.matrices.length) continue;
@@ -1957,6 +1960,10 @@ export class World {
       if (b.detail) {
         mesh.userData.detail = b.detail;
         (this.detailGrid ||= new DetailGrid(DETAIL_CHUNK)).add(mesh, b.detail);
+      }
+      if (performance.now() - since >= 12) {
+        yield;
+        since = performance.now();
       }
     }
     this.instances.clear();
@@ -2101,10 +2108,12 @@ export class World {
   }
 
   /* -------------------------------- finalize ------------------------------- */
-  finalize() {
+  *finalize() {
     // Nothing stands in a gate's arch or its way in: trees, rocks or a stray camp from an earlier pass.
     this.gateCleared = clearGateGrounds(this);
+    yield [0.881, 'Preparing scenery meshes'];
     this.chunkMeshes ||= [];
+    let since = performance.now();
     for (const [, b] of this.batches) {
       for (const kind of ['solid', 'cover', 'glow', 'window']) {
         if (b[kind].empty) continue;
@@ -2113,6 +2122,9 @@ export class World {
         b[kind].n = null;
         b[kind].c = null;
         b[kind].i = null;
+        // These large skin/rim scratch arrays are copied into the geometry as well.
+        b[kind].s = null;
+        b[kind].r = null;
         const mat = kind === 'solid' ? this.mats.solid : kind === 'cover' ? this.mats.cover : this.mats[kind];
         if (!mat) continue;
         const mesh = new THREE.Mesh(geo, mat);
@@ -2121,10 +2133,16 @@ export class World {
         mesh.matrixAutoUpdate = false;
         this.group.add(mesh);
         this.chunkMeshes.push(mesh);
+        // Let the continent build's frame budget run between heavy mesh conversions.
+        if (performance.now() - since >= 12) {
+          yield;
+          since = performance.now();
+        }
       }
     }
     this.batches.clear();
-    this.flushInstances();
+    yield [0.885, 'Instancing landscape details'];
+    yield* this.flushInstances();
 
     const spots = this.lightSpots;
     const pos = new Float32Array(spots.length * 3);

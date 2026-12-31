@@ -820,7 +820,10 @@ class Game {
     const fill = document.getElementById('load-fill');
     const text = document.getElementById('load-text');
     const embedTour = Showcase.embedded();
+    const loadStarted = performance.now();
     const progress = (p, t) => {
+      // Keep the precise last startup step for the existing restart report. No additional request.
+      this.markRun('boot', { loadStep: t, loadPct: Math.round(p * 100), loadElapsedMs: Math.round(performance.now() - loadStarted) });
       // On the landing page's frame the parent draws the loader.
       if (embedTour) {
         try { window.parent.postMessage({ type: 'mg-tour-progress', p, t }, location.origin); } catch { /* standalone */ }
@@ -2579,7 +2582,7 @@ class Game {
   }
 
   /** Note in sessionStorage what the page is doing, with the renderer's size and counts (see systems/playRun.js). */
-  markRun(stage) {
+  markRun(stage, detail = {}) {
     if (inTourFrame) return;
     this.runMarkAt = performance.now();
     const r = this.renderer;
@@ -2593,6 +2596,7 @@ class Game {
       calls: info?.render?.calls || 0,
       hidden: document.hidden,
       pid: PAGE_ID,
+      ...detail,
     });
   }
 
