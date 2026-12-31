@@ -75,7 +75,7 @@ const AIRBORNE = /leap|jump|pounce|^air|ascend|descend|fly|dive|vault|lunge/i;
  *
  * A pose that has one of the legs in hand itself (a stamp, a buck) says so with `held` on it, 0 to 1.
  */
-export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, stay = [0.64, 0.36], beats = BEATS[legs.length] || inSets(legs.length), roll = 1, ball = 0.7, heels = true, hang = 1, tread = null, air = AIRBORNE, busy = BUSY, gallops = [2, 4], give = 1, round = 1.18, aside = false, sinks = 30 }) {
+export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, stay = [0.64, 0.36], beats = BEATS[legs.length] || inSets(legs.length), roll = 1, ball = 0.7, heels = true, hang = 1, tread = null, air = AIRBORNE, busy = BUSY, gallops = [2, 4], give = 1, round = 1.18, aside = false, sinks = 30, man = null, tuck = null }) {
   model.root.updateMatrixWorld(true);
   const rootInv = new THREE.Matrix4().copy(model.root.matrixWorld).invert();
   const all = legs.map(({ hip, knee, foot, toes = null, talons = null, bend = 1, toe, heel, sole, wide = 0.8, swivel = null }) => {
@@ -106,8 +106,11 @@ export function giveFeet(model, { legs, lift = 0.2, soft = 0.03, stride = 1, sta
   const hipHigh = all.reduce((s, L) => s + L.hip.getWorldPosition(_v).applyMatrix4(rootInv).y, 0) / all.length;
   model.feet = all.map((L) => L.foot);
   // What stands upright on two legs with its knees before it walks and runs as a man does (`manGait`, below).
-  const upright = all.length === 2 && all.every((L) => L.bend > 0 && !L.toes);
-  model.walk = { upright, legs: all, hipHigh, lift, soft, stride, stay, beats, roll, heels, hang, tread, air, busy, gallops, give, round, aside, sinks, phase: 0, rate: 0, run: 0, pace: 0, speed: 0, going: false, drop: 0, free: 0, laid: false };
+  // (`man` says so for one that is not plainly either: a demon on a hoof's hock.)
+  const upright = man ?? (all.length === 2 && all.every((L) => L.bend > 0 && !L.toes));
+  // Whose legs are drawn up when it is off the floor (`inAir`): a man's, or the ones `tuck` names.
+  const tucks = tuck ? tuck.map((i) => all[i]) : upright ? all : [];
+  model.walk = { upright, tucks, legs: all, hipHigh, lift, soft, stride, stay, beats, roll, heels, hang, tread, air, busy, gallops, give, round, aside, sinks, phase: 0, rate: 0, run: 0, pace: 0, speed: 0, going: false, drop: 0, free: 0, laid: false };
   model.settle = settleFeet;
   return model;
 }
@@ -163,7 +166,7 @@ function offFloor(m, W, k) {
   m.model.root.updateMatrix();
   _m.multiplyMatrices(m.obj.matrix, m.model.root.matrix);
   let gap = Infinity;
-  for (const L of W.legs) {
+  for (const L of W.tucks) {
     _inv.copy(_m);
     for (const g of L.chain) {
       g.updateMatrix();
@@ -197,17 +200,18 @@ function inAir(W, A, high, dt) {
   A.k += ((W.free > 0 ? ramp(0.02, 0.22, high) * ramp(0.1, 0.4, A.live) : 0) - A.k) * min(1, dt * 16);
   if (!(A.k * W.free > 0.004)) return;
   const rise = smooth(clamp(0.5 + 0.5 * A.up, 0, 1));
-  W.legs.forEach((L, i) => {
+  W.tucks.forEach((L, i) => {
     // (A pose that has bent the knee itself is left as it is.)
     const bent = 2 * acos(min(1, abs(L.knee.quaternion.w)));
-    const by = A.k * W.free * (1 - ramp(0.85, 1.3, bent));
+    // (One on a hock stands with its knee bent as far as that already: it is drawn up further, and its hock is left to it.)
+    const by = A.k * W.free * (L.toes ? 1 : 1 - ramp(0.85, 1.3, bent));
     if (!(by > 0.004)) return;
     const lead = i === 0;
-    const thigh = lerp(-0.22, lead ? -0.85 : 0.25, rise);
-    const knee = lerp(0.5, lead ? 1.5 : 1.05, rise);
+    const thigh = L.toes ? lerp(-0.55, lead ? -1.35 : -0.3, rise) : lerp(-0.22, lead ? -0.85 : 0.25, rise);
+    const knee = L.toes ? lerp(1.15, lead ? 2.3 : 1.8, rise) : lerp(0.5, lead ? 1.5 : 1.05, rise);
     L.hip.quaternion.slerp(_q.setFromEuler(_e.set(thigh - L.upperLean, 0, 0, 'ZXY')), by);
     L.knee.quaternion.slerp(_q.setFromEuler(_e.set(knee + L.upperLean - L.lowerLean, 0, 0, 'ZXY')), by);
-    L.foot.quaternion.slerp(_q.setFromEuler(_e.set(lerp(0.5, 0.75, rise), 0, 0, 'ZXY')), by);
+    if (!L.toes) L.foot.quaternion.slerp(_q.setFromEuler(_e.set(lerp(0.5, 0.75, rise), 0, 0, 'ZXY')), by);
   });
 }
 
@@ -312,9 +316,9 @@ export function settleFeet(m, dt) {
   o.updateMatrix();
   // A man whose hips are further off the floor than his legs are long has left it, whatever he is doing.
   // (One that hangs in the air at one height is not jumping: its feet are left as they were.)
-  const high = W.upright && !m.dead ? offFloor(m, W, k) : 0;
-  const A = W.upright ? leaping(W, high, dt) : null;
-  const airborne = m.dead || m.air || W.air.test(st) || (m.hover || 0) > 0.3 || (high > 0.04 && A.live > 0.15);
+  const high = W.tucks.length && !m.dead ? offFloor(m, W, k) : 0;
+  const A = W.tucks.length ? leaping(W, high, dt) : null;
+  const airborne = m.dead || m.air || W.air.test(st) || (m.hover || 0) > 0.3 || (W.upright && high > 0.04 && A.live > 0.15);
   W.free += ((airborne ? 1 : 0) - W.free) * (m.dead ? 1 : min(1, dt * (airborne ? 22 : 12)));
   if (W.free < 0.004) W.free = 0;
   if (W.free > 0.996) W.free = 1;

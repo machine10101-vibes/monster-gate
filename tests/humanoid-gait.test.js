@@ -129,3 +129,38 @@ test('one that hangs in the air and takes no steps is left as it was: her legs a
   assert.equal(m.model.walk.upright, true);
   assert.equal(m.model.walk.leap.k, 0);
 });
+
+test('a lesser demon, on its hocks, goes as a man does too: up out of its crouch at a run, and its legs drawn up in the air', () => {
+  const m = stand('lesserdemon');
+  const W = m.model.walk;
+  const H = W.hipHigh * m.baseScale;
+  assert.equal(W.upright, true);
+  const stood = hipOf(m);
+  run(m, 1.2, { speed: 3.6, state: 'chase' });
+  let [low, aloft, n] = [9, 0, 0];
+  run(m, 3, { speed: 3.6, state: 'chase', each: () => { n++; low = Math.min(low, hipOf(m)); if (W.legs.every((L) => L.u < 1)) aloft++; } });
+  assert.ok(aloft / n > 0.12, `both feet off the ground for ${aloft} of ${n}`);
+  assert.ok(low > stood - 0.11 * H, `its hips are ${((stood - low) / H).toFixed(3)} of its leg under where it stands`);
+  const still = stand('lesserdemon');
+  const before = still.model.walk.legs.map(kneeOf);
+  let up = 0;
+  run(still, 0.7, { state: 'idle', each: (s) => { const u = s / 0.7; still.hover = 4 * u * (1 - u) * 0.9 * H; if (u > 0.2 && u < 0.45) up = Math.max(up, kneeOf(still.model.walk.legs[0])); } });
+  assert.ok(up > before[0] + 0.35, `going up, its knee is bent ${up.toFixed(2)}, from ${before[0].toFixed(2)}`);
+});
+
+test('a snow yeti leaps with its knees drawn up, not with its legs hanging; walking, it goes as it did', () => {
+  const m = stand('snowyeti');
+  const W = m.model.walk;
+  const H = W.hipHigh * m.baseScale;
+  assert.equal(W.upright, false);
+  assert.equal(W.tucks.length, 2);
+  Object.assign(m, { leapT: 0.8 });
+  let [up, most] = [0, 0];
+  m.told = 'leap';
+  m.stateN++;
+  m.state = 'leap';
+  m.t = 0;
+  run(m, 0.8, { each: (s) => { const u = s / 0.8; m.hover = 4 * u * (1 - u) * 0.9 * H; most = Math.max(most, W.leap.k); if (u > 0.15 && u < 0.5) up = Math.max(up, ...W.tucks.map(kneeOf)); } });
+  assert.ok(most > 0.5 && up > 1, `in the air its knee is bent ${up.toFixed(2)} (${most.toFixed(2)})`);
+});
+

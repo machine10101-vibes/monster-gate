@@ -212,7 +212,7 @@ try {
       const k = m.obj.scale.y;
       const H = W.hipHigh * k;
       const own = MONSTER_TYPES[type].speed || 2.5;
-      const speed = { stroll: 0.9 * Math.sqrt(H), walk: own, run: Math.max(own * 1.6, 4.2 * Math.sqrt(H)), turn: own, front: own, knock: 0, jump: own, hop: 0 }[gait];
+      const speed = { stroll: 0.9 * Math.sqrt(H), walk: own, run: Math.max(own * 1.6, 4.2 * Math.sqrt(H)), turn: own, front: own, knock: 0, jump: own, hop: 0, leap: 0 }[gait];
       const turn = gait === 'turn' ? 1.4 : 0;
       const dt = 1 / 120;
       for (let s = 0; s < 2.4; s += dt) go(m, dt, speed * Math.min(1, s / 0.5), turn, gait === 'stroll' ? 'wander' : 'chase');
@@ -226,9 +226,13 @@ try {
       if (gait === 'hop') { m.state = 'idle'; for (let s = 0; s < 0.8; s += dt) tick(m, dt); }
       let aloft = 0;
       if (gait === 'knock') { m.state = 'idle'; for (let s = 0; s < 0.6; s += dt) tick(m, dt); }
+      // Its own leap, where it has one: the state its brain puts it in, as high as its legs are long.
+      if (gait === 'leap') { m.state = 'idle'; for (let s = 0; s < 0.6; s += dt) tick(m, dt); Object.assign(m, { state: 'leap', t: 0, leapT: 0.8 }); }
       for (let i = 0; i < cols; i++) {
+        if (gait === 'leap') { for (let s = 0; s < 1 / cols - 1e-6; s += dt) { const u = m.t / 0.8; m.hover = u < 1 ? 4 * u * (1 - u) * H * 0.9 : 0; if (u >= 1 && m.state === 'leap') Object.assign(m, { state: 'land', t: 0 }); tick(m, dt); } }
         if (gait === 'knock' && i === 1) m.takeHit?.(1, 0, -1, 1);
         for (let s = 0; s < span / cols - 1e-6; s += dt) {
+          if (gait === 'leap') break;
           if (leaps) {
             // Off the floor for 0.7 s, as high as its legs are long, and down again: the game's own `hover`.
             aloft += dt;
