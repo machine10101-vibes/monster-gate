@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { contentCatalog, savedCatalog } from '../src/admin/contentCatalog.js';
 import { chipsHtml, stageHtml } from '../src/admin/view.js';
 import { monsterHp, monsterHitDamage } from '../src/data/combatStats.js';
+import { instanceById } from '../src/data/instances.js';
 import { previewRow } from '../src/admin/instances.js';
 import { watchPreviews } from '../src/admin/previews.js';
 import { killXp } from '../src/data/skillXp.js';
@@ -128,8 +129,11 @@ test('a daily count opens the exact records behind it across UTC midnight, with 
 });
 
 test('instance reward previews use World 1 XP rounding and gold at the drafted level', () => {
+  const inst = instanceById('piratecove');
   for (const rate of [1, 1.3, 2, 5]) {
-    for (const row of [100, 130].map((to) => previewRow('tiger', 100, to, {}, rate))) {
+    for (const to of [100, 130]) {
+      const row = previewRow(inst, inst.boss, to, {}, rate);
+      assert.equal(row.level, to);
       assert.equal(row.xp, Math.round(Math.round(killXp(row.level) * rate * 10) / 10));
       assert.equal(row.gold, row.level * 5);
     }

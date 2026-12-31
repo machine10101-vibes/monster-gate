@@ -23,9 +23,8 @@ import { GRAND_BOSSES, GRAND_MOBS } from './grandBosses.js';
 /**
  * Every instance, and the overall level the guild master may set for each (the balance document's `instances`).
  *
- * An instance's overall level is the level of its `boss` (its strongest monster). Set another one and every monster
- * inside moves by the same ratio, so the guards stay as far below the boss as they were. Their health and blows
- * follow the curves the built-in instances already lie on, so an instance moved to a level feels like one made for it.
+ * An instance's overall level is the level of its `boss` (its strongest monster). Each role follows a shared level curve.
+ * A guard's overworld level cannot push it past the boss or leave it at starter strength in a high-level den.
  * World 1 applies it to each monster by where its home is (server/content.js), not to its type: the same beasts
  * elsewhere in the world, or in another instance, keep their own level. The gear that comes from the instance moves
  * with it too (src/data/instanceGear.js).
@@ -79,46 +78,48 @@ export const instanceOfMonster = (type) => OWNER.get(type) || null;
 export const instanceAt = (x, z) => INSTANCES.find((i) => i.contains(x, z)) || null;
 
 /**
- * How health and a blow's base damage grow with level across the built-in instances (a fit over all their monsters,
- * bosses and guards alike). A blow's own level scale (combatStats.js monsterDamageScale) comes on top.
+ * Ordinary packs sit around 40–50% of the boss's level. Named lieutenants in the longer
+ * instances reach 60–85%. Shared types (e.g. the sewers' wraith) are always ordinary packs.
+ * Preserve the designer's relative ranks inside those bounds. At level 1 only stats separate ranks.
+ * HP is before monsterHp and damage is before monsterHitDamage. Explicit Balance edits retain
+ * their old relative scaling, but inherited world defaults do not override an instance's curve.
  */
-export const INSTANCE_HP_POWER = 0.75;
-export const INSTANCE_BLOW_POWER = 0.3;
-const MAX_LEVEL = 999;
-
-/** What an instance whose boss is level `top` does to a monster of `level` when its overall level is `to`. */
-export function scaleToInstance(level, top, to) {
-  const next = Math.min(MAX_LEVEL, Math.max(1, Math.round((level * to) / top)));
-  const ratio = to / top;
-  return { level: next, hpMul: ratio ** INSTANCE_HP_POWER, blowMul: ratio ** INSTANCE_BLOW_POWER };
+export function scaleToInstance(inst, type, level, top, to, edit = {}) {
+  const boss = type === inst.boss;
+  const rank = Math.max(0.35, Math.min(inst.own.includes(type) ? 0.85 : 0.55, level / top));
+  const next = boss ? to : Math.max(1, Math.min(to - 1, Math.round(rank * to + 1e-9)));
+  const elite = rank >= 0.6;
+  const health = boss ? 1 : elite ? 0.85 : 0.45;
+  const attack = boss ? 1 : elite ? 0.9 : 0.75;
+  return {
+    level: next,
+    hp: edit.hp == null ? Math.round((100 + 20 * next) * health) : edit.hp * (to / top) ** 0.75,
+    dmg: edit.dmg == null ? (2 + 1.1 * Math.sqrt(next)) * attack : edit.dmg * (to / top) ** 0.3,
+  };
 }
 
 let set = {};
+let edits = null;
 
-/** The guild master's overall levels now in force, by instance id (src/data/statOverrides.js sets them). */
-export function setInstanceLevels(levels) {
+// With no instance settings, preserve the original Balance-only world (including a
+// complete reset). Once configured, the whole ladder uses the same reference.
+export const hasInstanceLevels = (levels) => INSTANCES.some((i) => levels?.[i.id]?.level);
+
+export function setInstanceLevels(levels, monsters = null) {
   set = {};
+  edits = hasInstanceLevels(levels) ? monsters : null;
   for (const [id, row] of Object.entries(levels || {})) if (BY_ID.has(id) && row?.level) set[id] = row.level;
 }
 
-/** The overall level the guild master saved for an instance, or null. */
 export const savedInstanceLevel = (inst) => set[inst.id] || null;
-/** An instance's overall level: the guild master's, else its boss's own. */
 export const instanceLevel = (inst) => set[inst.id] || monsterLevel(inst.boss);
 
-/** How far the guild master moved an instance: its level over its boss's own. 1 when it was not moved. */
-export const instanceRatio = (inst) => instanceLevel(inst) / monsterLevel(inst.boss);
-
 function tuning(inst, type) {
-  const to = inst && set[inst.id];
-  const top = to ? monsterLevel(inst.boss) : 0;
-  return to && to !== top ? scaleToInstance(monsterLevel(type), top, to) : null;
+  if (!inst || !edits) return null;
+  return scaleToInstance(inst, type, monsterLevel(type), monsterLevel(inst.boss), instanceLevel(inst), edits[type]);
 }
 
-/** { level, hpMul, blowMul } for a monster whose home is at (x, z), or null when nothing changes there. */
-export const instanceTuning = (type, x, z) => (Object.keys(set).length ? tuning(instanceAt(x, z), type) : null);
-
-/** The same for a monster's bestiary page: only one that lives in a single instance follows that instance's level. */
+export const instanceTuning = (type, x, z) => tuning(instanceAt(x, z), type);
 export const bestiaryTuning = (type) => tuning(OWNER.get(type), type);
 
 /** A gate's hint with its "level N" saying the level the guild master set for the instance behind it (a hunter's highest is 99). */
