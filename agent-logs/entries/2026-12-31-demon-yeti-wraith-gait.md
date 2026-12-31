@@ -29,4 +29,6 @@ Looked at with `agent-logs/humanoid-gait/gait.mjs` (new `GAITS=leap`: the state 
 
 ## Checklist and release
 
-See the PR.
+PR #1050. Monsters checklist: the lesser demon's and the snow yeti's cards got one more sentence in their note; status, pictures and dates untouched. The wraith's card is untouched. Drive copies not refreshed: no picture or status changed.
+
+Not merged or deployed at the time of writing; client only, so no World 1 or Supabase deploy is needed.
