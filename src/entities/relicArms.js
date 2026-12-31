@@ -183,6 +183,22 @@ const BLADES = {
       return p.d < 0.45 ? 0xf0dcc0 : e < 0.36 ? (p.t < 0.8 ? lit(C.eye) : met(GOLD)) : tone(C.body, 0.82 + hash3(Math.floor(p.a / 1.3), Math.floor(p.s / 1.3), row, 3) * 0.34);
     },
   }),
+  // A snake with an edge on it, going side to side the way they do, water down the middle.
+  drycistern: (C) => ({
+    path: [[0, 0], [0.07, 0.16], [-0.06, 0.38], [0.06, 0.6], [-0.03, 0.8], [0.02, 1]],
+    l: line([0, 0.86], [0.1, 0.72], [0.8, 0.66], [1, 0]), r: line([0, 0.86], [0.1, 0.72], [0.8, 0.66], [1, 0]),
+    h: 1.9, bevel: 2.2, grind: 0.9,
+    coat: (p) => {
+      if (Math.abs(p.s) < 0.5 && p.t > 0.05 && p.t < 0.86) return p.a % 9 < 7.4 ? lit(p.a % 9 < 1.4 ? 0xe4faff : C.eye) : met(C.ridge);
+      if (Math.abs(p.s) < 1.05 && p.t < 0.9) return met(shade(C.body, 0.5));
+      if (p.d < 0.45) return met(0xffe9b0);
+      if (p.d < 1.4) return met(C.ridge);
+      const v = (p.a + Math.abs(p.s) * 0.9) % 2.6;
+      return v < 0.5 ? met(shade(C.body, 0.55)) : hash3(Math.floor(p.a / 2.6), p.s > 0 ? 1 : 0, 0, 8) > 0.84 ? C.horn : met(tone(C.body, 1.25 - v * 0.14));
+    },
+    // Two small heads look out over the guard.
+    extra: (f, z) => { for (const k of [-1, 1]) { f.tube([[k * 2, 0, z - 1], [k * 6.4, 0, z + 5], [k * 5, 0, z + 9.6], [k * 7.4, 0, z + 12]], [1.5, 1], (t) => met((t * 9) % 1 < 0.2 ? shade(C.body, 0.55) : C.ridge)); f.orb(k * 8.6, 0, z + 12.2, 2.4, 1.6, 1.5, met(C.ridge)); for (const y of [-1, 1]) f.orb(k * 8.8, y * 1.2, z + 12.8, 0.6, 0.6, 0.6, lit(C.eye)); } },
+  }),
   // Straight out of the fire, and not going to cool.
   emberdeep: (C) => ({
     path: [[0, 0], [-0.04, 0.45], [0.1, 1]],
@@ -202,7 +218,7 @@ const BLADES = {
 function hilt(f, C, key, z0, z1, r) {
   const wrap = {
     dawnthrone: wraps.wire(GOLD, 0xffffff, 5, 4), hellthrone: wraps.cross(C.ridge, C.dark, lit(C.eye), 4.6), sangrave: wraps.wire(C.ridge, 0xffffff, 4, 5),
-    varkarn: wraps.scale(C.body, C.dark, C.horn, 2.6), sobekar: wraps.scale(C.body, C.dark, C.ridge, 2.2), hollowmere: wraps.cross(C.ridge, C.dark, met(C.horn), 4.8),
+    varkarn: wraps.scale(C.body, C.dark, C.horn, 2.6), sobekar: wraps.scale(C.body, C.dark, C.ridge, 2.2), drycistern: wraps.scale(C.horn, C.dark, C.ridge, 2.3), hollowmere: wraps.cross(C.ridge, C.dark, met(C.horn), 4.8),
     ice: wraps.rag(0xe8f0f8, 0xa8bccc, 3), grimthresh: wraps.rag(0xc8a060, 0x7a5a30, 5), sewers: wraps.rag(0x4a4460, 0x1a1626, 7), morrow: wraps.rag(0x9a8a70, 0x4c4030, 2),
   }[key] ?? wraps.wind(LEATHER, shade(LEATHER, 0.5), 2.4);
   f.lathe(z0, z1, (z) => r + Math.sin(((z - z0) / (z1 - z0)) * Math.PI) * 0.25, wrap);
@@ -376,12 +392,25 @@ const STAFFS = {
     }
     f.orb(0, 0, z - 14, 2.8, 2.6, 4, (x, y, q) => (Math.floor(q * 7 + x * 2) & 1 ? 0xffffff : C.horn));
   },
+  // The ship herself, from the front: her mast for a rod, her hull for a cradle, her shields still along the rail.
+  rimewake(f, C, z) {
+    f.lathe(-32, z - 8, prof([-32, 1.7], [z - 8, 2.2]), (q, a) => { const g = Math.sin(a * 3 + Math.sin(q * 0.16) * 1.4); return mod(q, 14) < 3 ? (mod(q + a * 0.5, 1.1) < 0.4 ? 0x5a4a30 : 0xa08a5c) : tone(C.body, g > 0.6 ? 1.35 : g < -0.7 ? 0.7 : 1.08); });
+    const hull = [[-15.6, 0, z + 21], [-20, 0, z + 9], [-14.6, 0, z - 8], [0, 0, z - 15], [14.6, 0, z - 8], [20, 0, z + 9], [15.6, 0, z + 21]];
+    f.tube(hull, (t) => 1.5 + Math.sin(t * Math.PI) * 2.7, (t, q, x, y, w, side) => { const k = mod(q * 3 * Math.sign(side || 1) + 6, 1); return k < 0.2 ? shade(C.body, 0.5) : Math.abs(t * 34 % 1 - 0.5) < 0.09 ? met(C.metal) : tone(C.body, 0.86 + side * 0.16); });
+    for (const s of [-1, 1]) {
+      // The posts end in a curl, as they were carved.
+      f.tube([[s * 15.6, 0, z + 21], [s * 13.4, 0, z + 26], [s * 8.8, 0, z + 26.4], [s * 7.6, 0, z + 22.6], [s * 10.4, 0, z + 21.6]], [1.6, 0.9], (t) => (mod(t * 9, 1) < 0.2 ? shade(C.body, 0.6) : t > 0.86 ? met(C.metal) : tone(C.body, 1.2)));
+      for (const [x, up, c] of [[17.6, -2.4, C.eye], [11.4, -10.6, C.horn], [19.8, 7, C.ridge]]) for (const y of [-1, 1]) f.orb(s * x, y * 2.6, z + up, 2.9, 1.3, 2.9, (dx, dy, dz) => { const r = Math.hypot(dx, dz); return r < 0.34 ? met(0xd8e4ea) : r > 0.84 ? met(C.metal) : dx * dz > 0 ? shade(c, 0.72) : 0x2c3a44; });
+      for (const [x, up, l, r] of [[4, -18, 6, 1.4], [8.6, -16, 9, 1.7], [13, -12, 6, 1.4], [16.8, -7, 10, 1.7], [20.6, 3, 6, 1.3]]) f.tube([[s * x, 0, z + up + 3], [s * x, 0, z + up - l]], [r, 0.25], (t, q, a, b, c, side) => (side > 0.5 || t > 0.8 ? 0xffffff : t > 0.35 ? C.horn : C.ridge));
+      shard(f, [s * 18, 0, z + 12], [s * 24, 0, z + 21], 1.7, [C.ridge, 0xffffff, shade(C.ridge, 0.7)], { glow: false });
+    }
+  },
 };
 
 function staff(f, C, key, bust) {
   const z = 56;
   STAFFS[key](f, C, z);
-  f.lathe(-8, 14, 2.4, { bellwarden: wraps.rag(0x5a4638, 0x2c2018, 4), orrery: wraps.wire(C.metal, 0xffffff, 4.6, 4), riddletomb: wraps.wind(C.ridge, 0xe2ab36, 2.6), velthra: wraps.rag(0x4a6a3a, 0x2a3c20, 2) }[key] ?? wraps.wind(LEATHER, shade(LEATHER, 0.5), 2.6));
+  f.lathe(-8, 14, 2.4, { bellwarden: wraps.rag(0x5a4638, 0x2c2018, 4), orrery: wraps.wire(C.metal, 0xffffff, 4.6, 4), rimewake: wraps.rag(0xa08a5c, 0x4a3c26, 9), riddletomb: wraps.wind(C.ridge, 0xe2ab36, 2.6), velthra: wraps.rag(0x4a6a3a, 0x2a3c20, 2) }[key] ?? wraps.wind(LEATHER, shade(LEATHER, 0.5), 2.6));
   for (const q of [-8.4, 14.4, z - 18]) ring(f, q, 2.2, C.metal, { w: 1.1 });
   f.lathe(-37, -31, prof([-37, 0.3], [-34, 2.4], [-31, 1.9]), (q) => met(q > -32.4 ? shade(C.metal, 0.75) : C.metal), { sides: 6 });
   gem(f, 0, -32, 1.3, [C.eye, 0xffffff, shade(C.eye, 0.6)], { rim: C.metal, h: 1.9 });

@@ -4,11 +4,15 @@
  * twenty bosses and one of the ten others; everything else about their fights is worked out from them, for the client
  * (models, windups, the marks on the floor) and for the World 1 server, which runs them.
  *
+ * The bosses of Noreldin's two instances for younger hunters stand in the same tables (src/data/lowBosses.js).
+ *
  * Each boss has five attacks of its own (the shapes are in src/data/areaBoss.js), and every one of them hurts everyone
  * who stands in it.
  */
 import { CAS_DENS } from './casindoraDens.js';
 import { bossKit, denKit } from './areaBoss.js';
+import { blast, fan, line, ring, spots, star } from './bossShapes.js';
+import { LOW_BOSSES, LOW_MOBS } from './lowBosses.js';
 
 /** The Orrery's colours: old brass, midnight enamel and starlight. */
 export const BRASS = {
@@ -20,13 +24,6 @@ export const BLOOD = {
   white: 0xffe8e0, blood: 0xd01428, bloodHi: 0xff6a5a, bloodDeep: 0x5c0614, wine: 0x7a1430, black: 0x18141a, cloth: 0x2c222e, silver: 0xb8bccc, silverHi: 0xeef0fa, silverDeep: 0x565a6c,
   bone: 0xd8ccb0, pale: 0xcfc4c8, candle: 0xffc46a, candleHi: 0xfff0c0, thorn: 0x3a5a2c, rose: 0xe0304a, moon: 0xb8c8ff, stone: 0x6a6670, dust: 0x8a8088, smoke: 0x2a2228,
 };
-
-const blast = (off, r, dmg, knock, wind, strike, range, more) => ({ shape: 'blast', off, r, dmg, knock, wind, strike, range, ...more });
-const line = (w, l, dmg, knock, wind, strike, range, more) => ({ shape: 'line', w, l, dmg, knock, wind, strike, range, ...more });
-const fan = (w, l, spread, dmg, knock, wind, strike, range, more) => ({ shape: 'fan', w, l, spread, dmg, knock, wind, strike, range, ...more });
-const star = (arms, w, l, dmg, knock, wind, strike, range, more) => ({ shape: 'star', arms, w, l, dmg, knock, wind, strike, range, ...more });
-const ring = (r0, r, dmg, knock, wind, strike, range, more) => ({ shape: 'ring', r0, r, dmg, knock, wind, strike, range, ...more });
-const spots = (at, dmg, knock, wind, strike, range, more) => ({ shape: 'spots', at, dmg, knock, wind, strike, range, ...more });
 
 /**
  * `scale` is how large each stands (a hunter is 1 on the suit rig, a man of the ship's crew on the others), `radius` how
@@ -239,6 +236,7 @@ export const GRAND_BOSSES = {
       drink: ring(4.6, 14, 19, -15, 1.3, 0.85, 13.6, { min: 4 }),
     },
   },
+  ...LOW_BOSSES,
 };
 
 /**
@@ -256,6 +254,7 @@ export const GRAND_MOBS = {
   castlehalberd: { den: 'sangrave', name: 'Castle Halberdier', level: 126, hp: 1750, dmg: 15, speed: 3.0, aggro: 15, scale: 1.9, radius: 1.15, rig: 'man', stroke: 'overhead', heavy: true },
   kennelhound: { den: 'sangrave', name: 'Kennel Hound', level: 108, hp: 640, dmg: 12, speed: 4.8, aggro: 18, scale: 1.25, radius: 0.85, rig: 'four' },
   candlecrawler: { den: 'sangrave', name: 'Candle Crawler', level: 104, hp: 420, dmg: 10, speed: 4.2, aggro: 13, scale: 0.8, radius: 0.75, rig: 'many' },
+  ...LOW_MOBS,
 };
 
 /** Seconds between attacks and how much shorter a windup is below half health, for the nine and for the master. */
@@ -280,7 +279,11 @@ export const SANGRAVE = denKit(CAS_DENS.sangrave, 'undyinglord', [
   [[7, 8], 'hall', 'belfry', 3.8],
   [9, 'belfry', 'throne', 4],
 ], ringOf('undyinglord'));
-export const GRAND_KITS_BY_DEN = { orrery: ORRERY, sangrave: SANGRAVE };
+/** Those that say in their own row who holds which way (`wards`, src/data/lowDens.js). */
+const lowKit = (id, boss) => denKit(CAS_DENS[id], boss, CAS_DENS[id].wards, ringOf(boss));
+export const RIMEWAKE = lowKit('rimewake', 'rimejarl');
+export const CISTERN = lowKit('drycistern', 'viperqueen');
+export const GRAND_KITS_BY_DEN = { orrery: ORRERY, sangrave: SANGRAVE, rimewake: RIMEWAKE, drycistern: CISTERN };
 
 function ringOf(type) {
   const [room, dx, dz, r] = CAS_DENS[GRAND_BOSSES[type].den].rings[type];
@@ -319,7 +322,7 @@ export const GRAND_STATES = new Set(GRAND_TYPES.flatMap((t) => [...GRAND_KITS[t]
 export const GRAND_STATS = Object.fromEntries([
   ...GRAND_TYPES.map((t) => {
     const { name, level, hp, dmg, speed, main } = GRAND_BOSSES[t];
-    return [t, { name, level, hp, dmg, speed, aggro: main ? 32 : 19, respawn: main ? GRAND_RESPAWN.main : GRAND_RESPAWN.nine }];
+    return [t, { name, level, hp, dmg, speed, aggro: main ? 32 : 19, respawn: main ? GRAND_RESPAWN.main : LOW_BOSSES[t] ? GRAND_RESPAWN.mob : GRAND_RESPAWN.nine }];
   }),
   ...GRAND_MOB_TYPES.map((t) => {
     const { name, level, hp, dmg, speed, aggro } = GRAND_MOBS[t];

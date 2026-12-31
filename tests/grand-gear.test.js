@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { CORE_SLOTS, DROPS, GEAR, GEAR_DROPS, MATERIALS, gearById, setById } from '../src/data/catalog.js';
 import { GOODS } from '../src/data/gathering.js';
 import { GRAND_BOSSES, GRAND_MOBS } from '../src/data/grandBosses.js';
+import { LOW_BOSSES } from '../src/data/lowBosses.js';
 import {
   GRAND_FLASKS, GRAND_FORGED_SUITS, GRAND_FORGED_WEAPONS, GRAND_FOUND_SUITS, GRAND_GEAR_IDS, GRAND_PARTS, GRAND_SUITS, GRAND_TRINKETS,
   MASTER_PIECE_CHANCE, NINE_PIECE_CHANCE,
@@ -48,8 +49,10 @@ const PEOPLE = new Set(GRAND_FOUND_SUITS.map((s) => s.monster));
 /* ------------------------------ who leaves what ------------------------------ */
 
 test('the loot: each of the twenty leaves something for the pack, a weapon, armour and a trinket', () => {
-  assert.equal(Object.keys(GRAND_BOSSES).length, 20);
-  for (const [type, B] of Object.entries(GRAND_BOSSES)) {
+  // The six of the two low halls have shorter lists of their own: tests/low-dens.test.js.
+  const twenty = Object.entries(GRAND_BOSSES).filter(([type]) => !LOW_BOSSES[type]);
+  assert.equal(twenty.length, 20);
+  for (const [type, B] of twenty) {
     const whole = GEAR_DROPS[type].map((d) => gearById(d.id));
     const chance = B.main ? MASTER_PIECE_CHANCE : NINE_PIECE_CHANCE;
     for (const d of GEAR_DROPS[type]) {

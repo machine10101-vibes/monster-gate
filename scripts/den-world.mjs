@@ -32,6 +32,7 @@ const BUILD = {
   blackrock: shared('blackrockDelve', 'buildBlackrockDelve'), titanfold: shared('titanFold', 'buildTitanFold'), emberdeep: shared('emberdeep', 'buildEmberdeep'),
   hellmaw: shared('hellmaw', 'buildHellmaw'), riddletomb: shared('riddleTomb', 'buildRiddleTomb'), orrery: shared('starfallOrrery', 'buildStarfallOrrery'),
   sangrave: shared('castleSangrave', 'buildCastleSangrave'), hollowmere: shared('hollowmere', 'buildHollowmere'), loomdeep: shared('loomdeep', 'buildLoomdeep'),
+  rimewake: shared('rimewake', 'buildRimewake'), drycistern: shared('dryCistern', 'buildDryCistern'),
 };
 
 /** The floor of one instance, gone over square by square. `dressed`: with everything in it that is only set out when a hunter goes in. */

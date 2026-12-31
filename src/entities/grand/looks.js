@@ -32,6 +32,10 @@ export const LOOKS = {
   silk: look('threads', 0xffffff, 0xf0e8dc, 0xb8a890, [0xf0e8dc, BLOOD.candle, 0xd8ccb8], 0xc8bca8, 0),
   bats: look('wings', BLOOD.bloodHi, 0xa01028, BLOOD.black, [BLOOD.black, 0x3a2a36, BLOOD.bloodDeep], BLOOD.smoke, 0x140408),
   waltz: look('petals', 0xffffff, 0xf0d8dc, BLOOD.blood, [BLOOD.silverHi, BLOOD.blood, 0xffffff], BLOOD.dust, 0),
+  // The Dry Cistern: its brick, what it was dug for, and what lives in it now.
+  brick: look('rock', 0xffd8b0, 0xc8784c, 0x5e3828, [0xa86a4a, 0x8a5038, 0xb0a68e], 0xc8a878, 0x1a100a),
+  cistern: look('water', 0xe4fffa, 0x4ac4c0, 0x1a6a70, [0xe4fffa, 0x4ac4c0, 0x8cb45c], 0xa8c0b0, 0x10302c),
+  adder: look('drip', 0xf0ffb8, 0x9ae03a, 0x3c7a18, [0x9ae03a, 0xe0b040, 0x4a7a4a], 0x8a8a5a, 0x18280a),
 };
 
 const soil = (L) => ({ chips: L.chips, dust: L.dust, hot: L.mark && (L.stuff === 'fire' || L.stuff === 'shock' || L.stuff === 'splash') ? L.hue : 0 });

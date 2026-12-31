@@ -2,6 +2,7 @@ import { CAS_MAP_MARKS, casToWorld } from '../data/casindora.js';
 import { FALENSTINE } from '../data/falenstine.js';
 import { withFarPlaces } from '../data/farPlaces.js';
 import { FALENSTINE_MAP_MARKS } from '../data/falenstineCountry.js';
+import { LOW_DENS } from '../data/lowDens.js';
 import { OASIS } from '../world/desert.js';
 import { chartedAnchor, chartedWeight } from '../world/playmap.js';
 import { CAVE_MOUTH } from '../world/southford.js';
@@ -72,6 +73,7 @@ export function landMapLabels(made) {
     { name: "Tobin's Farm", x: (FARM.x0 + FARM.x1) / 2, z: (FARM.z0 + FARM.z1) / 2, landmark: true },
     { name: 'Mirrormere', x: LAKE.x, z: LAKE.z, landmark: true },
     { name: 'Darksycle Cave', x: CAVE_MOUTH.x, z: CAVE_MOUTH.z, landmark: true },
+    ...LOW_DENS.map((den) => ({ name: den.area, x: den.outer.gate.x, z: den.outer.gate.z, landmark: true })),
   ];
   for (const mark of marks) {
     const pin = chartedAnchor(mark.x, mark.z) || { x: mark.x, z: mark.z };

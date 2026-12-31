@@ -11,6 +11,7 @@ import { embalmerForm } from './embalmerForm.js';
 import { emberCasterForm } from './emberCasterForm.js';
 import { flamecallerForm } from './flamecallerForm.js';
 import { hangForm } from './formRig.js';
+import { skaldForm } from './grand/skaldForm.js';
 import { READER_U, starReaderForm } from './grand/starReaderForm.js';
 import { CALLER_AT, CHAIN, CROWN, PIT_U, hellcallerForm } from './hellcallerForm.js';
 import { MOTH_U, mothCallerForm } from './mothCallerForm.js';
@@ -141,6 +142,19 @@ const STONES = {
     all.add(ring);
     rigs.star.joint(ring, [0, 0, 0], 'pole').scale.setScalar(1.35);
     for (const [a, r, z, size] of AFTER) rigs.star.joint(ring, [Math.sin(a) * r * READER_U, Math.cos(a) * r * READER_U, z * READER_U], 'mote').scale.setScalar(size);
+    return null;
+  },
+  // Off a Rimewake Skald's harp: his shard of ice, point first, and it spins (`turnBolt`).
+  rime(g, { vx = 0, vy = 0, vz = 1 }) {
+    if (!rigs.rime) rigs.rime = hangForm(skaldForm(), 1, undefined, new MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+    const all = new Group();
+    g.add(all);
+    all.scale.setScalar(GRAND_MOBS.rimesinger.scale);
+    all.rotation.set(-Math.atan2(vy, Math.hypot(vx, vz)), Math.atan2(vx, vz), 0, 'YXZ');
+    const ring = new Group();
+    ring.name = 'roll';
+    all.add(ring);
+    rigs.rime.joint(ring, [0, 0, 0], 'shard').rotation.x = Math.PI / 2;
     return null;
   },
 };

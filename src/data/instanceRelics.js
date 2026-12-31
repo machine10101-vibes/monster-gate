@@ -33,6 +33,8 @@ const sets = [
   ['hellthrone', 'shadowking', 4, 'HWNRW', 'A faceless helm of black iron, violet eyes in it, a crown of nine spikes above', ['Black Regent', 'Umbral Reach', 'Lightless Star', 'Broken Vow', 'Shadow Step']],
   ['hollowmere', 'sunlessduke', 5, 'WRNCH', 'A crowned helm of black iron before a black sun', ['Long Night', 'Batwing', 'Last Hour', 'Sunset', 'Bloodless']],
   ['loomdeep', 'ysmera', 5, 'HCWNR', 'A pale mask of many eyes with eight silver-ringed legs behind it', ['Eightfold', 'Silkstride', 'First Knot', 'Loomward', 'Spindle']],
+  ['rimewake', 'rimejarl', 3, 'HCWRN', 'A dragon prow sheathed in ice with a teal light behind its teeth', ['Long Row', 'Sea Raven', 'Drowned Verse', 'Shield Wall', 'Thin Ice']],
+  ['drycistern', 'viperqueen', 4, 'WHNCR', 'A gilded cobra with its hood spread round a drop of water', ['Sandcutter', 'Dune Watcher', 'Last Drop', 'Wellkeeper', 'Slow Venom']],
 ];
 
 function attributes(cls, t) {

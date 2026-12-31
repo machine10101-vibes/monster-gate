@@ -283,6 +283,27 @@ test('a Castle Halberdier has his halberd upright beside him, knocking the hour 
   minding('castlehalberd', check, 420);
 });
 
+test('a Dustviper has his sword up before him, whether he sways, knocks on his buckler or looks along it', () => {
+  const check = ([w], at) => assert.ok(w.y > 0.3 && w.y + w.z > 0.8, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
+  eachHold('dustviper', check);
+  minding('dustviper', check, 260);
+});
+
+test('a Rimewake Raider lets his axe hang before him, and has it up at his shoulder for a hunter; and it never drags', () => {
+  eachHold('rimeraider', ([w], at) => assert.ok(/chase/.test(at) ? w.y > 0.5 : w.y > -0.75 && w.z > 0.6, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`));
+  minding('rimeraider', ([w], at) => assert.ok(w.y > -0.85, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`), 200);
+});
+
+test('Sigrunn has her spear on its foot beside her but to look along it, and out past her shield for a hunter', () => {
+  eachHold('sigrunn', ([w], at) => assert.ok(/chase/.test(at) ? w.y > -0.1 && w.z > 0.6 : w.y > 0.9 || (w.y > -0.1 && w.z > 0), `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`));
+  minding('sigrunn', ([w], at) => assert.ok(w.y > -0.1, `${at}: up ${w.y.toFixed(2)}`), 260);
+});
+
+test('Jarl Hrodvar has his axe on its foot beside him but to row with it, and across him, head up, for a hunter', () => {
+  eachHold('rimejarl', ([w], at) => assert.ok(/chase/.test(at) ? w.y > 0.5 : w.y > 0.9 || w.x > -0.2, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`));
+  minding('rimejarl', ([w], at) => assert.ok(w.y > -0.4, `${at}: up ${w.y.toFixed(2)}`), 260);
+});
+
 test('a Brass Sentinel has its sword upright at its shoulder, on whatever errand its head is, and up before it for a hunter', () => {
   const check = ([w], at) => (/chase/.test(at) ? assert.ok(w.y > 0.35 && w.z > 0.4, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`) : assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}`));
   eachHold('brasssentinel', check);

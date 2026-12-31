@@ -57,7 +57,8 @@ export const DESERT_SPECS = {
     banner: ['The South Road', 'Glassroad'], desert: true, shade: 0.1, forest: 0.04, amp: 1.45, base: 3.4, seed: 75,
     rim: {},
     knolls: [[100, 46, 20, 3.2], [40, 70, 16, 2.2], [110, 100, 18, 2.8], [80, 30, 12, -1.0], [58, 108, 14, 2.4]],
-    roads: [[[60, 0], [62, 36], [52, 86], [28, 118]]],
+    // The second turns off to the Broken Wellhead, over the Dry Cistern (src/world/lowGates.js).
+    roads: [[[60, 0], [62, 36], [52, 86], [28, 118]], [[53, 82], [58, 96], [68, 104], [80, 104]]],
     dress: { cactus: 28, scrub: 40, rocks: 26, buttes: 6, palms: 0, reeds: 0, flowers: 12 },
   },
   deepwell: {
