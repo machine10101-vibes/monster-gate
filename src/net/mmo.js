@@ -9,6 +9,8 @@
  * default GitHub Pages build. Waygate / trystero is untouched.
  */
 
+import { recordBlow } from '../systems/huntPrep.js';
+import { PartyDraws } from '../ui/partyDraws.js';
 import * as worldView from './worldView.js';
 import { onEnchantHurt, phoenixRebirth } from '../systems/enchanting.js';
 import { showServerRiftChest } from '../world/rift.js';
@@ -210,8 +212,7 @@ export class MmoClient {
     this.marketSeq = 0;
     this.spendBatch = null;
     this.spendTimer = null;
-    this.lootOverlay = null;
-    this.lootQueue = [];
+    this.partyDraws = new PartyDraws();
     this.rewardSnapshot = null;
     this.monsterMoveAt = new Map();
     this.monsterMovePos = new Map();
@@ -868,6 +869,7 @@ export class MmoClient {
         // A blow that comes from a point of its own (a ceiling spike) bursts and knocks back from there.
         const from = knockFrom(msg);
         if (Number(msg.damage) > 0 && player.pos) {
+          recordBlow(player, by?.def?.name || by?.name || by?.type || (from ? 'Hazard' : 'Monster'), Number(msg.damage), performance.now());
           // The cry of a blow taken, as Player.hurt plays it; every screen nearby hears it from this hunter's
           // 'hurt' flourish (hurtFx tells them; src/net/remoteFx.js).
           this.game?.audio?.hurt?.();
@@ -929,17 +931,16 @@ export class MmoClient {
       return;
     }
     if (msg.type === 'loot_roll') {
-      this.showLootRoll(msg);
+      this.partyDraws.show(msg, (id, choice) => this.chooseLoot(id, choice));
       return;
     }
     if (msg.type === 'loot_roll_progress') {
-      const status = this.lootOverlay?.dataset.rollId === msg.roll_id
-        ? this.lootOverlay.querySelector('[data-role="status"]') : null;
-      if (status) status.textContent = `Choices submitted: ${msg.submitted}/${msg.total}`;
+      const row = this.partyDraws.rows.get(msg.roll_id);
+      if (row) row.submitted = msg.submitted;
       return;
     }
     if (msg.type === 'loot_roll_result') {
-      this.closeLootRoll(msg.roll_id);
+      this.partyDraws.close(msg.roll_id);
       if (msg.winner === this.you?.id) toast(this.game, 'You won the loot roll!');
       else if (msg.winner) toast(this.game, 'The party loot roll is complete.');
       return;
@@ -1377,65 +1378,6 @@ export class MmoClient {
     }
   }
 
-  showLootRoll(msg) {
-    if (typeof document === 'undefined' || !msg?.roll_id) return;
-    if (this.lootOverlay) {
-      this.lootQueue.push(msg);
-      return;
-    }
-    const overlay = document.createElement('section');
-    overlay.className = 'mmo-loot-roll';
-    overlay.setAttribute('role', 'dialog');
-    overlay.setAttribute('aria-modal', 'true');
-    overlay.setAttribute('aria-label', 'Party loot roll');
-    overlay.dataset.rollId = msg.roll_id;
-    Object.assign(overlay.style, {
-      position: 'fixed', zIndex: '10020', left: '50%', top: '18%', transform: 'translateX(-50%)',
-      width: 'min(360px, calc(100vw - 32px))', padding: '16px', borderRadius: '12px',
-      background: '#171522', color: '#fff', border: '1px solid #b99a52',
-      boxShadow: '0 12px 40px #000a', font: '14px system-ui',
-    });
-    const title = document.createElement('strong');
-    title.textContent = `Need / Greed: ${msg.item?.id || 'party drop'} ×${msg.item?.amount || 1}`;
-    const status = document.createElement('p');
-    status.dataset.role = 'status';
-    status.textContent = 'Choose before the roll expires.';
-    Object.assign(status.style, { margin: '10px 0', color: '#ddd' });
-    const actions = document.createElement('div');
-    Object.assign(actions.style, { display: 'flex', gap: '8px' });
-    for (const choice of ['need', 'greed', 'pass']) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = choice[0].toUpperCase() + choice.slice(1);
-      Object.assign(button.style, {
-        flex: '1', padding: '9px 5px', borderRadius: '7px', border: '1px solid #8f7b52',
-        background: choice === 'need' ? '#80612a' : '#302c3b', color: '#fff', cursor: 'pointer',
-      });
-      button.addEventListener('click', () => {
-        if (!this.chooseLoot(msg.roll_id, choice)) return;
-        for (const item of actions.querySelectorAll('button')) item.disabled = true;
-        status.textContent = 'Choice submitted. Waiting for party…';
-      }, { once: true });
-      actions.append(button);
-    }
-    overlay.append(title, status, actions);
-    document.body.append(overlay);
-    this.lootOverlay = overlay;
-    const ttl = Math.max(0, Number(msg.expires_at) - Date.now());
-    this.lootTimer = setTimeout(() => this.closeLootRoll(), ttl);
-  }
-
-  closeLootRoll(rollId = null, advance = true) {
-    if (rollId && this.lootOverlay?.dataset.rollId !== rollId) {
-      this.lootQueue = this.lootQueue.filter((roll) => roll.roll_id !== rollId);
-      return;
-    }
-    if (this.lootTimer) clearTimeout(this.lootTimer);
-    this.lootTimer = 0;
-    this.lootOverlay?.remove();
-    this.lootOverlay = null;
-    if (advance && this.lootQueue.length) this.showLootRoll(this.lootQueue.shift());
-  }
 
   updateMonster(monster) {
     if (!this.ws || this.ws.readyState !== 1 || this.you?.guest !== false || !monster?.serverId || monster.dead
@@ -1907,8 +1849,7 @@ export class MmoClient {
     this.spendBatch = null;
     this.earnBatch = 0;
     this.closed = true;
-    this.lootQueue = [];
-    this.closeLootRoll(null, false);
+    this.partyDraws.close();
     this.wakeGen += 1;
     this.clearWake();
     this.stopPing();

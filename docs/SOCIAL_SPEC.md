@@ -272,18 +272,9 @@ Client helper: `splitXp(soloXp, n)` / `splitGold(amount, n)` in `src/social/rewa
 
 ## Shared loot
 
-Default: **round-robin** over party members who were in the zone for the kill, in join order. `loot_turn` on `party_state` is the next index.
+World 1 opens a separate 20-second draw per shared item, including Rift chest items. Each eligible member has an equal chance. Roll or let the clock roll automatically. Pass removes a member from the draw. If everyone passes, draw from the whole group to prevent losing the item. Gold splits separately. Recovered arrows stay personal.
 
-- One item drop → member `members[loot_turn]`, then `loot_turn = (loot_turn + 1) % n`.
-- Gold is split (above), not round-robin.
-- Need/greed (`loot: "need_greed"`): each member sends `{ "v": 1, "type": "loot_roll", "drop_id": "d_…", "choice": "need" | "greed" | "pass" }`. Highest **need** roll (1–100) wins; else highest greed; all pass → fall back to round-robin. Ties: lower join index.
-
-Rare/unique drops never duplicate to the whole party. Rift chest goods already scale with party size in `src/data/rift.js`; once a real party exists, apply round-robin (or need/greed) **per item** in that chest instead of giving every hunter every stack.
-
-```json
-{ "v": 1, "type": "loot_roll", "drop_id": "d_1", "choice": "need" }
-{ "v": 1, "type": "loot_result", "drop_id": "d_1", "item": "budge_scale", "winner": "u_…", "pool": "need" }
-```
+The client sends `loot_roll_choice` with `roll_id` and `choice`. Both legacy values `need` and `greed` mean Roll. The server sends `loot_roll_progress` and `loot_roll_result` and grants each reward ID once.
 
 ---
 

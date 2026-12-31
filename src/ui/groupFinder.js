@@ -1,4 +1,5 @@
 import { FINDER_INSTANCES, FINDER_ROLES, FINDER_ROLE_LABEL, FINDER_SIZE, FINDER_SLOTS, ROLE_LINE, finderInstance, finderLevel, ladder, rolesFor } from '../data/groupFinder.js';
+import { preparation, rangedPrep } from '../systems/huntPrep.js';
 import { questById } from '../data/quests.js';
 import { CALL_SHOWN_MS } from '../systems/groupFinder.js';
 import { className, clock, el, esc, mmss, put, text } from './coliseumBits.js';
@@ -185,7 +186,7 @@ export function mountFinder(game) {
     rows.sort((a, b) => place.get(a.id) - place.get(b.id));
     rows.forEach((r, n) => {
       const { level, suits, bossLevel } = now[n];
-      Object.assign(r, { level, suits });
+      Object.assign(r, { level, suits, bossLevel });
       const em = r.row.querySelector('em');
       em.textContent = bossLevel > level ? `Lv ${level}+ · Boss ${bossLevel}` : `Level ${level}+`;
       em.classList.toggle('hard', !suits);
@@ -196,13 +197,38 @@ export function mountFinder(game) {
   const none = el('mg-social-empty', 'No instance matches that.', 'p');
   const shown = () => rows.filter((r) => (only === 'all' || (only === 'suits' ? r.suits : only === 'quest' ? r.quest : r.land === only)) && r.words.includes(search));
 
+  const relic = game.catalog?.pinned?.('relic');
+  const source = relic && finderInstance(relic.instance);
+  const huntRelic = button('gf-link', '', () => {
+    if (source && !finder.follows) {
+      search = find.value = '';
+      only = 'all';
+      finder.choose({ instances: [source.id] });
+    }
+  });
+  huntRelic.hidden = !source || finder.follows;
+  if (source) text(huntRelic, 'Select only ' + source.name + ' for ' + relic.name);
+  const escapeSkill = () => finder.cls === 'ranger' ? 'disengage' : finder.cls === 'mage' ? 'blink' : null;
+  function openSlot() {
+    const id = escapeSkill();
+    const slots = game.progress?.equipped?.() || [];
+    if (!id || !game.progress?.hasSkill?.(id) || slots.includes(id) || game.hud?.hotbarLocked || game.mmo?.pvpMatchId) return -1;
+    // Leave a Mage's implicit Spirit Bolt in place.
+    return slots.findIndex((skill, i) => !skill && (i !== 0 || id !== 'blink'));
+  }
+  const equip = button('gf-link', '', () => {
+    const slot = openSlot();
+    if (slot >= 0 && game.equipSkill(slot, escapeSkill())) paint();
+  });
+  const kit = el('gf-hint', '', 'p');
+  const ranged = el('gf-hint', '', 'p');
   const foot = el('gf-foot');
   const count = el('gf-count');
   const go = button('mg-btn gf-go', 'Join the queue', () => finder.queue());
   foot.append(count, go);
   const hears = el('gf-hears', '<input type="checkbox"> Tell me when hunters are looking for a group', 'label');
   hears.querySelector('input').addEventListener('change', (e) => finder.hear(e.target.checked));
-  form.append(party, el('mg-social-h', 'Your role'), roles.row, hint, el('mg-social-h', 'Your group'), kinds, kindLine, hired.root, el('mg-social-h', 'Instances'), tools, el('gf-bar'), list, none, hears, foot);
+  form.append(party, el('mg-social-h', 'Your role'), roles.row, hint, el('mg-social-h', 'Your group'), kinds, kindLine, hired.root, el('mg-social-h', 'Instances'), tools, huntRelic, el('gf-bar'), list, none, kit, ranged, equip, hears, foot);
   const tally = el('gf-tally', '', 'span');
   const board = button('gf-link', 'Most cleared', () => open(pages.records));
   form.querySelector('.gf-bar').append(tally, board, every);
@@ -321,6 +347,15 @@ export function mountFinder(game) {
     text(tally, live ? (live.hunters ? `${plural(live.hunters, 'hunter')} in the queue` : 'Nobody in the queue yet') : '');
     const lock = Math.ceil((state.lockUntil - t) / 1000);
     const n = pick.instances.length;
+    kit.hidden = !n;
+    text(kit, preparation(game, rows.filter(r => pick.instances.includes(r.id))));
+    const tip = rangedPrep(game);
+    ranged.hidden = !tip || !n;
+    text(ranged, tip);
+    const slot = openSlot();
+    equip.hidden = !n || slot < 0;
+    if (slot >= 0) text(equip, 'Equip ' + (escapeSkill() === 'blink' ? 'Blink' : 'Disengage') + ' in slot ' + (slot + 1));
+    huntRelic.hidden = !source || finder.follows;
     const offline = mates?.some(m => m.online === false);
     text(count, offline ? 'Wait for your party to come online' : lock > 0 ? `You can queue again in ${lock} s` : finder.follows ? 'Only the party leader can queue' : n ? `${pick.roles.map((r) => FINDER_ROLE_LABEL[r]).join(' or ')} · ${plural(n, 'instance')}${pick.hires.length ? ` · ${pick.hires.length} hired` : ''}` : 'Choose at least one instance');
     go.disabled = lock > 0 || finder.follows || !!offline || !n;

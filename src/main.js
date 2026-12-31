@@ -133,6 +133,7 @@ import { ESSENCE_BY_ID, essenceGrade } from './data/enchanting.js';
 import { disenchantAnim, disenchantBurst, disenchantGradeOf } from './systems/disenchantFx.js';
 import { isWorkAnim, workAnim } from './systems/craftWork.js';
 import { wornEnchantIds } from './net/hunterFx.js';
+import { defeatLine, itemRefs, preference, queueTap, revealBudget, takeTap, validLayout } from './systems/huntPrep.js';
 import { castSkill, clearSkillWorld, noteProjectileEnd, petSkill, petStatus, rogueStrike, scaleDmg, setPetMode, skillMods, swapActivePet, skillOnHit, updateSkillWorld } from './systems/skillcast.js';
 import { PETS } from './data/pets.js';
 import { MOUNTS, mountGearId, rideLevelBlock } from './data/mounts.js';
@@ -1070,7 +1071,8 @@ class Game {
         // Another save landed first (another tab, device or World 1). Fold it in and send again.
         const tries = (Number(result.conflictRetry) || 0) + 1;
         this.mergeStoredHunt(result.progress);
-        schedulePush(session, this.roster.data, (next) => this.onPushed({ ...next, conflictRetry: tries }, session));
+        const pushTicket = this.pendingPush;
+        schedulePush(session, this.roster.data, (next) => this.onPushed({ ...next, conflictRetry: tries, pushTicket }, session));
         flushCloud();
         return;
       } else {
@@ -1094,6 +1096,8 @@ class Game {
     this.cloudState = 'on';
     this.cloudReachable = true;
     this.cloudSavedAt = Number(result.savedAt) || Date.now();
+    this.lastConfirmedPush = Date.now();
+    if (result.pushTicket === this.pendingPush) this.pendingPush = null;
     this.cloudRevision = Number(result.revision) || this.cloudRevision || 0;
     if (result.progress && this.roster?.mergeFrom) {
       const outcome = this.roster.mergeFrom(result.progress);
@@ -1102,7 +1106,8 @@ class Game {
       else if (this.charSelect?.active) this.charSelect.refresh();
       if (outcome.push && !result.retried && this.wallet && this.cloudState === 'on' && !activeReplaced) {
         const session = this.wallet;
-        schedulePush(session, this.roster.data, (next) => this.onPushed({ ...next, retried: true }, session));
+        const pushTicket = this.pendingPush = {};
+        schedulePush(session, this.roster.data, (next) => this.onPushed({ ...next, retried: true, pushTicket }, session));
         flushCloud();
       }
     }
@@ -1165,7 +1170,11 @@ class Game {
     if (!this.wallet) return '';
     if (this.wallet.kind === 'guest') return 'Developer local hunt. Saved on this device only.';
     if (this.cloudSyncing) return 'Opening the hunt saved to your account…';
-    if (this.cloudState === 'on' && this.cloudReachable) return 'Saved to your account';
+    if (this.cloudConflict) return 'Save conflict · device copy pending';
+    if (this.cloudState === 'on' && this.cloudReachable) {
+      const stamp = this.lastConfirmedPush ? ' · ' + new Date(this.lastConfirmedPush).toLocaleTimeString() : '';
+      return this.pendingPush ? 'Account save pending' + (stamp ? ' · last confirmed' + stamp : '') : 'Saved to your account' + stamp;
+    }
     return 'Saved on this device — awaiting database sync';
   }
 
@@ -1219,6 +1228,8 @@ class Game {
     if (this.cloudSyncing || this.cloudConflict || this.cloudState !== 'on') return;
     const session = this.wallet;
     const now = Date.now();
+    this.pendingPush = {};
+    if (typeof document !== 'undefined') this.paintCloudStatus?.();
     const wait = force ? 0 : Math.max(0, CLOUD_PUSH_MIN_MS - (now - (this.lastCloudPushAt || 0)));
     if (!force && wait > 0) {
       if (!this.cloudPushTimer) {
@@ -1234,7 +1245,8 @@ class Game {
       this.cloudPushTimer = 0;
     }
     this.lastCloudPushAt = now;
-    schedulePush(session, this.roster.data, (result) => this.onPushed(result, session));
+    const pushTicket = this.pendingPush;
+    schedulePush(session, this.roster.data, (result) => this.onPushed(result && { ...result, pushTicket }, session));
     flushCloud({ keepalive: keepalive === true });
   }
 
@@ -1364,6 +1376,7 @@ class Game {
   }
 
   async applyWallet(session) {
+    if (session !== this.wallet) { this.pendingPush = null; this.lastConfirmedPush = 0; }
     if (isAdminAccount(session)) {
       markLedgerHandoff();
       location.replace(adminHref());
@@ -1925,6 +1938,8 @@ class Game {
     this.input.releaseControls();
     this.clearFaint();
     this.huntCooldowns ??= new Map();
+    this.player.recentBlows = [];
+    this.waitingTap = null;
     this.huntCooldowns.set(this.character.id, this.player.cds);
     this.player.leaveHunt();
     this.huntStep = 0;
@@ -2346,6 +2361,8 @@ class Game {
     this.cloudReachable = false;
     this.staffRole = '';
     this.cloudSavedAt = 0;
+    this.pendingPush = null;
+    this.lastConfirmedPush = 0;
     if (leaveWorld) {
       location.reload();
       return;
@@ -3175,6 +3192,7 @@ class Game {
   }
 
   itemsChanged() {
+    this.catalog?.checkPin?.();
     this.syncHotbarCounts();
     this.hud.updateSlots(this.items, this.sel);
   }
@@ -3450,6 +3468,44 @@ class Game {
       this.sel = Math.max(0, this.items.findIndex(it => !it.bagRef && (it.kind === 'melee' || it.kind === 'ranged')));
       this.player.setHeld(this.progress.weaponItem?.held || 'blade');
     }
+  }
+
+  itemPreset(slot, save) {
+    const pr = this.progress;
+    const key = 'bar-' + slot;
+    if (save) {
+      const ok = preference(pr, key, itemRefs(this.items));
+      this.hud.toast(ok ? 'Saved layout ' + slot + ' on this device.' : 'Device storage unavailable.');
+      return;
+    }
+    if (this.player?.dead || this.mmo?.pvpMatchId || this.hud.itemHotbarLocked) {
+      this.hud.toast('Unlock the item bar while alive and outside PvP.');
+      return;
+    }
+    const saved = preference(pr, key);
+    if (!validLayout(saved, this.items.length)) { this.hud.toast('Save a layout here first.'); return; }
+    // Restore from the real belt, never from counts or gear recorded in the preset.
+    const original = this.items;
+    const previous = pr.data.itemHotbar;
+    try {
+      this.items = this.baseItems.slice();
+      const weapon = pr.weaponItem;
+      this.items[0] = { ...(weapon || ITEMS[0]), _equippedWeapon: true };
+      pr.data.itemHotbar = saved;
+      this.restoreItemHotbar();
+      if (!validLayout(itemRefs(this.items), this.items.length)) throw new Error('stale');
+    } catch {
+      this.items = original;
+      this.hud.toast('Layout unavailable. Save the layout again.');
+      return;
+    } finally {
+      pr.data.itemHotbar = previous;
+    }
+    this.hud.buildHotbar(this.items, i => this.onHotbar(i), i => this.hud.openPanel('bag', this, { assignSlot: i }));
+    this.selectInitialHotbarSlot();
+    this.saveItemHotbar();
+    this.refreshHud();
+    this.hud.toast('Applied layout ' + slot + '.');
   }
 
   saveItemHotbar() {
@@ -3739,6 +3795,7 @@ class Game {
   }
 
   castSlot(i) {
+    this.waitingTap = null;
     const p = this.player;
     if (!p || p.dead) return false;
     const id = this.progress.equipped()[i];
@@ -3762,6 +3819,7 @@ class Game {
       this.hud.toast('No skill equipped. Press K.');
       return false;
     }
+    if (queueTap(this, i, id, performance.now())) return true;
     this.faceForAction();
     return castSkill(this, id);
   }
@@ -3934,6 +3992,7 @@ class Game {
   }
 
   syncTracker() {
+    this.catalog?.checkPin?.();
     const t = this.journal.tracker(this.quest);
     this.hud.setQuest(t.text, t.n, t.total);
   }
@@ -5125,6 +5184,7 @@ class Game {
   }
 
   onPlayerDeath() {
+    this.waitingTap = null;
     cancelSmithingQueues();
     this.hud.hurtFlash();
     this.audio.hurt();
@@ -5157,6 +5217,16 @@ class Game {
     const fill = el.querySelector('.faint-bar i');
     const skip = el.querySelector('.faint-skip');
     const help = el.querySelector('.faint-help');
+    el.querySelector('.faint-recap')?.remove();
+    const recent = defeatLine(this.player, performance.now());
+    if (recent && help) {
+      const recap = document.createElement('div');
+      recap.className = 'faint-recap';
+      recap.style.cssText = 'font:13px/1.35 system-ui;color:#ffe3ba;max-width:32ch;margin:5px auto;overflow-wrap:anywhere';
+      recap.textContent = recent;
+      help.after(recap);
+    }
+    this.player.recentBlows = [];
     el.classList.remove('hidden');
     document.body.classList.add('fainted');
     // The others of a group may get them up where they lie, so there is longer to wait for it.
@@ -8046,6 +8116,7 @@ class Game {
         const pz = this.player.pos.z;
         const moved = (px - (this._streamX ?? px)) ** 2 + (pz - (this._streamZ ?? pz)) ** 2;
         const streamStart = performance.now();
+        const jump = this._streamX == null || moved > 64 * 64;
         if (this._streamX == null || moved > 20 * 20) {
           if (this._streamX == null || moved > 64 * 64) this.world.parkBeyond(px, pz, this.viewDistance());
           else this.world.beginCleanup();
@@ -8054,7 +8125,7 @@ class Game {
         }
         if (this.world.parked?.length) {
           const budget = this.quality?.id === 'low' ? 10 : this.safeBoot ? 20 : 18;
-          this.world.revealAround(px, pz, budget);
+          this.world.revealAround(px, pz, revealBudget(budget, rawMs, streamStart - now, jump));
         }
         const revealedAt = performance.now();
         this.world.updateDetail?.(px, pz, DETAIL_RADIUS[this.quality?.id] || DETAIL_RADIUS.high, false, this.player.vel);
@@ -8126,6 +8197,7 @@ class Game {
     if (this.started && !(this.debug && this.sky?.cloudShadowStrong)) this.sky.setHour(worldHour());
 
     if (!this.campParked) this.player.update(dt);
+    if (this.waitingTap) takeTap(this, performance.now(), this.campParked || this.uiBlocking || gateUp() || document.hidden);
     if (!this.campParked) tickEnchants(this, dt);
     updateCaveTravel(this, dt);
     updateFalenstine(this, dt);
