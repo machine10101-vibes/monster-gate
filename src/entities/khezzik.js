@@ -195,8 +195,8 @@ const ACTS = {
   tailwheel: [
     [-0.55, {}],
     [-0.3, { low: 3, twist: -0.24, flat: 0.96, pitch: 0.04, jaw: 0.3, ...both({ o: 0.06, b: 0.5, w: 0.3, u: 0.12, g: -0.3 }) }, 'out'],
-    [-0.2, { low: 4.4, twist: -0.44, flat: 1, pitch: 0.02, jaw: 0.4, hot: 0.6, quiver: 0.4, ...both({ o: 0.06, b: 0.6, w: 0.36, u: 0.16, g: -0.3 }) }],
-    [0, { low: 4, flat: 1, pitch: 0, roll: -0.08, jaw: 1, hot: 1.2, ...both({ o: 0.06, b: 0.6, w: 0.36, u: 0.12, g: -0.3 }) }, 'in'],
+    [-0.2, { low: 4.4, fwd: 10, twist: -0.44, flat: 1, pitch: 0.02, jaw: 0.4, hot: 0.6, quiver: 0.4, ...both({ o: 0.06, b: 0.6, w: 0.36, u: 0.16, g: -0.3 }) }],
+    [0, { low: 4, fwd: 6, flat: 1, pitch: 0, roll: -0.08, jaw: 1, hot: 1.2, ...both({ o: 0.06, b: 0.6, w: 0.36, u: 0.12, g: -0.3 }) }, 'in'],
     [0.5, { low: 4, flat: 1, pitch: 0, roll: -0.08, jaw: 0.8, hot: 1, ...both({ o: 0.06, b: 0.6, w: 0.36, u: 0.12, g: -0.3 }) }],
     [0.84, { low: 4.6, flat: 0.9, twist: 0.12, jaw: 0.3, hot: 0.3, ...both({ o: 0.1, b: 0.3, w: 0.1, u: 0.1 }) }, 'out'],
     [1.5, {}],

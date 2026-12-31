@@ -70,13 +70,13 @@ export const URGOTH_KIND = {
     ],
     // One-handed, flat, from far out behind his right shoulder: his belly goes round after it.
     clubsweep: [
-      stance({ lean: -0.09, twist: 0.77, turn: 0.5, crouch: 0.07, fwd: -0.04, z0: 0.36, z1: -0.28, hy: -0.85, hx: 0.04, jaw: 0.2, rx: 0.90, ry: -0.49, rz: 1.37, re: -0.08, rb: -1.25, ra: 1.16, rr: 2.83, lx: -0.7, ly: -0.2, lz: 0.6, le: -0.9 }, UP),
+      stance({ lean: -0.09, twist: 0.77, turn: 0.5, crouch: 0.07, fwd: -0.04, z0: 0.36, z1: -0.28, hy: -0.85, hx: 0.04, jaw: 0.2, rx: 0.86, ry: -0.50, rz: 1.10, re: -0.08, rb: -1.60, ra: 1.16, rr: 2.83, lx: -0.7, ly: -0.2, lz: 0.6, le: -0.9 }, UP),
       stance({ lean: 0.66, twist: -0.35, turn: -0.4, crouch: 0.19, fwd: 0.08, z0: 0.12, z1: 0.3, hy: 0.4, hx: -0.1, jaw: 0.6, rx: -1.18, ry: -1.09, rz: -0.17, re: -0.32, rb: -1.15, ra: 0.30, rr: 1.97, lx: 0.5, ly: 0, lz: 1.2, le: -0.8 }, UP), { swing: 0.24, late: 0.04, past: 0.18, hold: 0.32, back: 0.7 },
     ],
     // His head goes down until the points of his crown are level, and he runs at what is in front of them.
     charge: [
       stance({ lean: 0.5, tip: 0.16, twist: 0.3, turn: 0.2, crouch: 0.16, fwd: -0.12, z0: 0.34, z1: -0.44, hx: 0.1, hy: -0.2, jaw: 0.2, rx: -1.15, ry: 1.26, rz: 1.09, re: -1.7, rb: -2.91, ra: 1.39, rr: -0.15, lx: -0.48, ly: 0, lz: 0.87, le: -1.13 }, UP),
-      stance({ lean: 0.72, tip: 0.14, twist: 0.2, turn: 0.1, crouch: 0.1, fwd: 0.14, z0: 0.4, z1: -0.4, hx: 0.8, hy: 0, jaw: 0.6, rx: 0.51, ry: 0.64, rz: 1.03, re: -1.56, rb: -3.65, ra: 0.81, rr: 1.58, lx: -0.1, ly: -0.39, lz: 1.26, le: -1.69 }, UP), { swing: 0.12, late: 0, past: 0.04, hold: 0.56, back: 0.6 },
+      stance({ lean: 0.72, tip: 0.14, twist: 0.2, turn: 0.1, crouch: 0.1, fwd: 0.14, z0: 0.4, z1: -0.4, hx: 0.8, hy: 0, jaw: 0.6, rx: 0.51, ry: 0.64, rz: 0.8, re: -1.8, rb: -3.65, ra: 0.81, rr: 1.58, lx: 0.3, ly: -0.1, lz: 0.7, le: -1.75 }, UP), { swing: 0.12, late: 0, past: 0.04, hold: 0.56, back: 0.6 },
     ],
     rockthrow: [high, cast, { swing: 0.16, late: 0, past: 0.05, hold: 0.34, back: 0.7 }],
     // His knee comes up to his belly, and all of that weight comes down after it.

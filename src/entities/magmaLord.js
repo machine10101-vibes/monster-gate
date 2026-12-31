@@ -63,13 +63,13 @@ export const LORD_KIND = {
       stance({ lean: 0.72, tip: -0.12, twist: 0.12, turn: -0.06, crouch: 0.20, fwd: 0.06, two: 1, z0: 0.44, z1: -0.3, hx: -0.2, jaw: 0.7, rx: -1.77, ry: -0.66, rz: -0.07, re: -1.38, rb: 1.15, ra: -0.97, rr: 2.86, ly: 1.16, lx: 0.38, lz: 1.42, le: -1.37 }, UP), { swing: 0.2, late: 0.02, past: 0.03, hold: 0.4, back: 0.7 },
     ],
     lavasweep: [
-      stance({ lean: -0.06, twist: 0.70, turn: 0.5, crouch: 0.06, fwd: -0.04, z0: 0.36, z1: -0.28, hy: -0.85, hx: 0.04, jaw: 0.2, rx: 0.86, ry: -0.50, rz: 1.30, re: -0.08, rb: -2.09, ra: 1.47, rr: 3.05, lx: -1.25, ly: 0.07, lz: 0.28, le: -0.34 }, UP),
-      stance({ lean: 0.67, twist: -0.30, turn: -0.45, crouch: 0.20, fwd: 0.09, z0: 0.12, z1: 0.3, hy: 0.4, hx: -0.1, jaw: 0.6, rx: -0.96, ry: -0.95, rz: 0.03, re: -0.35, rb: -0.40, ra: 0.23, rr: 2.32, lx: 0.45, ly: -0.27, lz: 1.42, le: -0.53 }, UP), { swing: 0.24, late: 0.04, past: 0.18, hold: 0.32, back: 0.7 },
+      stance({ lean: -0.06, twist: 0.70, turn: 0.5, crouch: 0.06, fwd: -0.04, z0: 0.36, z1: -0.28, hy: -0.85, hx: 0.04, jaw: 0.2, rx: 0.86, ry: -0.50, rz: 1.30, re: -0.45, rb: -2.09, ra: 1.47, rr: 3.05, lx: -1.25, ly: 0.07, lz: 0.28, le: -0.34 }, UP),
+      stance({ lean: 0.67, twist: -0.30, turn: -0.45, crouch: 0.20, fwd: 0.09, z0: 0.12, z1: 0.3, hy: 0.4, hx: -0.1, jaw: 0.6, rx: -0.96, ry: -0.95, rz: 0.03, re: -0.35, rb: -0.40, ra: 0.23, rr: 2.32, lx: 0.45, ly: -0.27, lz: 1.1, le: -0.53 }, UP), { swing: 0.24, late: 0.04, past: 0.18, hold: 0.32, back: 0.7 },
     ],
     // Down behind the cliff of his left arm, the maul dragging after him over the floor.
     surge: [
       stance({ lean: 0.42, tip: 0.14, twist: 0.6, turn: 0.3, crouch: 0.18, fwd: -0.12, z0: 0.32, z1: -0.28, hx: 0.1, hy: -0.3, jaw: 0.2, rx: 0.88, ry: -0.19, rz: 1.5, re: -1.75, rb: -3.31, ra: 0.18, rr: 0.86, lx: -0.46, ly: 0.35, lz: 0.31, le: -1.87 }, UP),
-      stance({ lean: 0.74, tip: 0.2, twist: 0.8, turn: 0.3, crouch: 0.12, fwd: 0.14, z0: 0.4, z1: -0.4, hx: 0.1, hy: -0.5, jaw: 0.6, rx: 0.29, ry: -1.09, rz: 0.92, re: -0.49, rb: -3.22, ra: 0.46, rr: -1.36, lx: -0.55, ly: 0.29, lz: 1.52, le: -2.08 }, UP), { swing: 0.12, late: 0, past: 0.04, hold: 0.56, back: 0.7 },
+      stance({ lean: 0.74, tip: 0.2, twist: 0.8, turn: 0.3, crouch: 0.06, fwd: -0.1, z0: 0.4, z1: -0.4, hx: 0.1, hy: -0.5, jaw: 0.6, rx: 0.29, ry: -1.09, rz: 0.92, re: -0.49, rb: -3.22, ra: 0.46, rr: -1.36, lx: -0.2, ly: 0.29, lz: 0.9, le: -2.08 }, UP), { swing: 0.12, late: 0, past: 0.04, hold: 0.56, back: 0.7 },
     ],
     meteor: [high, cast, { swing: 0.16, late: 0, past: 0.05, hold: 0.34, back: 0.7 }],
     // The butt of it, straight down before his feet, and the mountain goes off over his head.

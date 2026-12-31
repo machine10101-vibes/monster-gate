@@ -444,7 +444,7 @@ function flock(m, dt, C, { s, blow, k }) {
     if (storm) {
       // All that there is of him: high as he is, and strung out behind.
       const j = i * 2.399;
-      const r = 6 + 15 * ((i % 7) / 6);
+      const r = 6 + 11 * ((i % 7) / 6);
       const flies = s < 0 ? 0 : 1 - ramp(STORM.comes - 0.1, STORM.there, s);
       const w = j + T * 5 * (i % 2 ? 1 : -1);
       _c.set(sin(w) * r, 10 + 50 * ((i * 0.755) % 1) + 4 * sin(T * 7 + i), cos(w) * r * 0.7 - 34 * flies * ((i * 0.57) % 1) + 10 * flies);

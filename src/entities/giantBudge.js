@@ -26,7 +26,7 @@ const NEST_WAYS = {
     // ten metres long, and World 1 has the sweep strike no further than five and a half.
     lash: [
       { y: -2.8, lean: 0.05, chY: -0.26, coil: 0.5, nY: -0.5, up: -0.05, jaw: 0.4, fold: 0.3, high: 0.62, lift: 0.12, tail: 0.08, curl: -1.8 },
-      { y: -2.4, lean: 0.08, coil: 0, reach: 0.3, jaw: 0.62, fold: 0.16, high: 0.1, lift: 0.1, tail: 0.05, curl: -2.7 },
+      { y: -2.4, lean: 0.08, coil: 0.2, reach: 0.1, jaw: 0.62, fold: 0.16, high: 0.1, lift: 0.1, tail: 0.05, curl: -4.2 },
     ],
     // Up on her haunches with her wings drawn back; then beat after beat of them thrown out ahead of her.
     gust: [

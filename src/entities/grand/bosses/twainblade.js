@@ -153,7 +153,7 @@ const moves = {
         // Out along its own side, and home up the middle by way of the far end.
         const out = s < 0.32, t = out ? s / 0.32 : (s - 0.32) / (home - 0.32);
         const far = out ? 1.6 + (k.l - 2) * (1 - (1 - t) ** 1.6) : k.l - 0.4 + (1.5 - k.l) * t ** 1.4;
-        const a = at.yaw + h * k.spread * (out ? 1 : (1 - t) ** 2.2);
+        const a = at.yaw + h * k.spread * (out ? 1 : 1 - t ** 1.5);
         // Round and round, flat, and into his hand grip first.
         const aside = out ? 0 : h * 0.9 * t ** 3;
         put(`thrown${h}`, h > 0 ? dawn : dusk, at.x + sin(a) * far + cos(at.yaw) * aside, m.y + 1.7 + sin(t * PI) * 0.25 + (out ? 0 : t * 0.6), at.z + cos(a) * far - sin(at.yaw) * aside, { rx: PI / 2 - 0.2, ry: -h * s * 34, s: m.baseScale || 1.75 });

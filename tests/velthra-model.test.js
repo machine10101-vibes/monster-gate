@@ -118,7 +118,8 @@ test('she draws back, and drives one scythe home at the full stretch of her body
     if (when === 'lands' && s < 0.2) [out, other] = [Math.max(out, R.z), Math.max(other, L.z)];
   });
   assert.ok(back < -0.8, `she draws back ${back.toFixed(1)} m`);
-  assert.ok(out > 7 && out > other + 2, `it is ${out.toFixed(1)} m out, the other ${other.toFixed(1)}`);
+  // (She has lunged 7 m by now, and what she strikes ends 5 m from where that leaves her: tests/blow-reach.test.js.)
+  assert.ok(out > 5.5 && out > other + 2, `it is ${out.toFixed(1)} m out, the other ${other.toFixed(1)}`);
 });
 
 test('she plunges both scythes into the ground for the briars, and holds them there while they run', () => {
