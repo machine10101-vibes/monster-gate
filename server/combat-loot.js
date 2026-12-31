@@ -21,7 +21,6 @@ export const CORPSE_LOOT_RANGE = 8;
 const ARROW_BURST = 5;
 const ARROWS_PER_SEC = 4;
 const ARROW_RANGE = 34;
-const LOOT_MODES = new Set(['round_robin', 'need_greed']);
 /** A den, the Rift, or an arena match does not share its monsters with the ground outside. */
 export function areaIsolated(zone) {
   const name = String(zone || '').toLowerCase();
@@ -52,7 +51,7 @@ function orderedMembers(party, players, zone, runId = null, by = null) {
  */
 export function createCombatLoot({
   monsters, players, parties, persist, now = () => Date.now(),
-  random = () => randomInt(1, 101), damageFor = (player) => player.serverDamage ?? 8,
+  drawIndex = (count) => randomInt(count), damageFor = (player) => player.serverDamage ?? 8,
   cooldownFor = () => ATTACK_COOLDOWN_MS,
   // { weaponDmg, learned } for the client-damage check (server/damageCheck.js).
   hitProfile = () => ({ weaponDmg: 8, learned: null }),
@@ -140,15 +139,15 @@ export function createCombatLoot({
     if (roll.resolving) return;
     roll.resolving = true;
     try {
-      const entries = [...roll.choices.entries()];
-      // Need beats Greed; within the same choice the higher roll wins, then the earlier party member.
-      const rank = (c) => (c.choice === 'need' ? 1 : 0);
-      const rollers = entries.filter(([, c]) => c.choice !== 'pass')
-        .sort((a, b) => rank(b[1]) - rank(a[1]) || b[1].value - a[1].value || a[1].order - b[1].order);
-      const winnerId = (rollers[0] || entries[0])?.[0];
-      let winner = players.get(winnerId);
-      if (winner) await deliver(roll.item, winner, roll.rewardId);
-      else winner = await roundRobin(roll.item, roll.members, roll.partyId, roll.rewardId);
+      // Silence is an automatic roll. A pass opts out unless everybody passes.
+      // Draw once from the frozen membership, including on a retry after a failed grant.
+      if (!roll.winner) {
+        const pool = roll.members.filter(m => roll.choices.get(m.id) !== 'pass');
+        const candidates = pool.length ? pool : roll.members;
+        roll.winner = candidates[drawIndex(candidates.length)];
+      }
+      const winner = roll.winner;
+      await deliver(roll.item, winner, roll.rewardId);
       rolls.delete(roll.id);
       broadcast({ type: 'loot_roll_result', roll_id: roll.id, reward_id: roll.rewardId, winner: winner?.id || null, item: roll.item }, roll.members);
     } catch (err) {
@@ -205,7 +204,7 @@ export function createCombatLoot({
       members, choices: new Map(), expiresAt: now() + ROLL_TTL_MS,
     };
     rolls.set(roll.id, roll);
-    broadcast({ type: 'loot_roll', roll_id: roll.id, reward_id: rewardId, item: roll.item, expires_at: roll.expiresAt, members: members.map((m) => m.id) }, members);
+    broadcast({ type: 'loot_roll', roll_id: roll.id, reward_id: rewardId, item: roll.item, ttl_ms: ROLL_TTL_MS, expires_at: roll.expiresAt, members: members.map((m) => m.id) }, members);
     return true;
   }
 
@@ -473,7 +472,7 @@ export function createCombatLoot({
       if (!['need', 'greed', 'pass'].includes(choice)) throw new Error('Invalid loot choice.');
       if (!roll.members.some((m) => m.id === player.id)) throw new Error('Not eligible for this roll.');
       if (roll.choices.has(player.id)) throw new Error('Choice already submitted.');
-      roll.choices.set(player.id, { choice, value: choice === 'pass' ? 0 : random(), order: roll.members.findIndex((m) => m.id === player.id) });
+      roll.choices.set(player.id, choice === 'pass' ? 'pass' : 'roll');
       broadcast({ type: 'loot_roll_progress', roll_id: roll.id, submitted: roll.choices.size, total: roll.members.length }, roll.members);
       if (roll.choices.size === roll.members.length) await resolveRoll(roll);
       return { ok: true };
@@ -481,7 +480,7 @@ export function createCombatLoot({
 
     /**
      * Takes one item (by index) or everything ('all') from a body. Alone, the item goes to the looter.
-     * In a party, every item taken goes to a need/greed/pass roll among the members near the body.
+     * In a party, every item taken goes to an equal roll among the members near the body.
      * Arrows the looter shot and gets back are theirs alone and never go to a roll.
      * room ({ [index]: amount }) is how much the looter's bag can take: the rest stays on the body.
      */
@@ -546,7 +545,7 @@ export function createCombatLoot({
       for (const corpse of [...corpses.values()]) if (now() >= corpse.expiresAt && !corpse.items.some((it) => it.taking)) closeCorpse(corpse);
       for (const roll of [...rolls.values()]) {
         if (now() >= roll.expiresAt) {
-          for (const member of roll.members) if (!roll.choices.has(member.id)) roll.choices.set(member.id, { choice: 'pass', value: 0, order: roll.members.indexOf(member) });
+          for (const member of roll.members) if (!roll.choices.has(member.id)) roll.choices.set(member.id, 'roll');
         }
         if (roll.choices.size === roll.members.length) await resolveRoll(roll);
       }
@@ -575,7 +574,6 @@ export function createCombatLoot({
       const eligible = (members || []).filter((member) => member?.userId && !member.gone && !(member.hp <= 0) && players.get(member.id) === member);
       if (!eligible.length) throw new Error('No eligible hunters for this reward.');
       const party = partyId ? parties?.get?.(partyId) : null;
-      const mode = LOOT_MODES.has(party?.loot) ? party.loot : 'round_robin';
       for (const [index, raw] of (items || []).entries()) {
         const item = {
           kind: raw.kind,
@@ -602,7 +600,7 @@ export function createCombatLoot({
           rolls.set(roll.id, roll);
           broadcast({
             type: 'loot_roll', roll_id: roll.id, reward_id: rewardId, item,
-            expires_at: roll.expiresAt, members: eligible.map((member) => member.id),
+            ttl_ms: ROLL_TTL_MS, expires_at: roll.expiresAt, members: eligible.map((member) => member.id),
           }, eligible);
         } else {
           await roundRobin(item, eligible, party?.id, rewardId);

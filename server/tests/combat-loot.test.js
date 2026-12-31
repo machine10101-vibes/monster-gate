@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createCombatLoot } from '../combat-loot.js';
 import { splitGold, splitXp } from '../../src/social/rewards.js';
 
-function fixture(mode = 'round_robin') {
+function fixture(mode = 'round_robin', drawIndex = () => 0) {
   let time = 10_000;
   const messages = [];
   const a = { id: 'a', userId: 'ua', zone: 'Oakhollow', x: 0, z: 0, serverDamage: 20 };
@@ -19,7 +19,7 @@ function fixture(mode = 'round_robin') {
   const grantIds = new Set();
   const engine = createCombatLoot({
     monsters: [monster], players, parties, now: () => time,
-    random: () => 50,
+    drawIndex,
     persist: { grantOnce: async (g) => {
       if (grantIds.has(g.rewardId)) return { granted: false };
       grantIds.add(g.rewardId);
@@ -171,7 +171,7 @@ test('party loot always opens a roll box and awards the winning roller once', as
   assert.equal(f.grants.filter((g) => g.kind === 'good').length, 1);
 });
 
-test('need beats greed; ties resolve by party join order', async () => {
+test('legacy Need and Greed are equal entries independent of submission order', async () => {
   const f = fixture('need_greed');
   await f.engine.attack(f.a, 'm1');
   await takeAll(f);
@@ -182,7 +182,7 @@ test('need beats greed; ties resolve by party join order', async () => {
   assert.equal(f.grants.find((g) => g.kind === 'good').userId, 'ua');
 });
 
-test('all-pass need/greed falls back to round robin; duplicate and forged choices fail', async () => {
+test('all-pass still awards the item once; duplicate and forged choices fail', async () => {
   const f = fixture('need_greed');
   await f.engine.attack(f.a, 'm1');
   await takeAll(f);
@@ -194,8 +194,8 @@ test('all-pass need/greed falls back to round robin; duplicate and forged choice
   assert.equal(f.grants.find((g) => g.kind === 'good').userId, 'ua');
 });
 
-test('expired rolls auto-pass missing members and resolve', async () => {
-  const f = fixture('need_greed');
+test('a silent member rolls automatically and can win', async () => {
+  const f = fixture('need_greed', n => n - 1);
   await f.engine.attack(f.a, 'm1');
   await takeAll(f);
   const roll = f.messages.find((m) => m.type === 'loot_roll');
@@ -203,10 +203,11 @@ test('expired rolls auto-pass missing members and resolve', async () => {
   f.advance(20_001);
   await f.engine.tick();
   assert.equal(f.grants.filter((g) => g.kind === 'good').length, 1);
+  assert.equal(f.grants.find(g => g.kind === 'good').userId, 'ub');
   assert.equal(f.engine.pendingRolls(), 0);
 });
 
-test('equal Need rolls break ties by original party join order', async () => {
+test('the first draw position can win even if it submits last', async () => {
   const f = fixture('need_greed');
   await f.engine.attack(f.a, 'm1');
   await takeAll(f);
@@ -225,7 +226,7 @@ test('forged session objects cannot attack or submit loot choices', async () => 
   await assert.rejects(() => f.engine.choose({ ...f.b }, roll.roll_id, 'need'), /Authenticated hunter/);
 });
 
-test('Rift chest items use the same per-item round robin and durable replay protection', async () => {
+test('Rift chest items use the same per-item draw and durable replay protection', async () => {
   const f = fixture();
   const chest = [
     { kind: 'gold', id: 'gold', amount: 38 },
@@ -249,7 +250,7 @@ test('Rift chest items use the same per-item round robin and durable replay prot
   assert.equal(f.grants.length, before);
 });
 
-test('Rift chest items honour Need/Greed when party loot mode is enabled', async () => {
+test('Rift chest uses the same draw for legacy party modes', async () => {
   const f = fixture('need_greed');
   await f.engine.distribute([{ kind: 'good', id: 'copper_ore', amount: 2 }], [f.a, f.b], 'p', 'rift:run-2:chest');
   const roll = f.messages.find((m) => m.type === 'loot_roll');
@@ -259,14 +260,14 @@ test('Rift chest items honour Need/Greed when party loot mode is enabled', async
   assert.equal(f.grants.find((g) => g.kind === 'good').userId, 'ua');
 });
 
-test('equal Need rolls break ties by original party insertion order', async () => {
-  const f = fixture('need_greed');
+test('the second draw position can win regardless of legacy Need', async () => {
+  const f = fixture('need_greed', n => n - 1);
   await f.engine.attack(f.a, 'm1');
   await takeAll(f);
   const roll = f.messages.find((m) => m.type === 'loot_roll');
-  await f.engine.choose(f.b, roll.roll_id, 'need');
+  await f.engine.choose(f.b, roll.roll_id, 'greed');
   await f.engine.choose(f.a, roll.roll_id, 'need');
-  assert.equal(f.grants.find((g) => g.kind === 'good').userId, 'ua');
+  assert.equal(f.grants.find((g) => g.kind === 'good').userId, 'ub');
 });
 
 test('weapon contact timing allows a cleave once per target and rejects duplicate, stale and rapid swings', async () => {
@@ -360,7 +361,7 @@ test('a body can only be looted up close, by an owner, and expires', async () =>
 
 test('in a party every member can loot the body but each item goes to a roll', async () => {
   for (const mode of ['round_robin', 'need_greed']) {
-    const f = fixture(mode);
+    const f = fixture(mode, n => n - 1);
     await f.engine.attack(f.a, 'm1');
     const corpse = f.messages.find((m) => m.type === 'corpse');
     assert.equal(f.messages.some((m) => m.type === 'loot_roll'), false, 'no roll until someone loots');
@@ -458,4 +459,28 @@ test('an older client that sends no bag room still takes everything', async () =
   const r = await takeAll(f);
   assert.equal(r.ok, true);
   assert.equal(f.grants.filter((g) => g.kind === 'good').length, 1);
+});
+
+test('each of four members can win with one tap, even when other members stay silent', async () => {
+  for (let i = 0; i < 4; i++) {
+    const players = new Map(Array.from('abcd', id => [id, { id, userId: 'u' + id }]));
+    const grants = [], rolls = [];
+    let time = 1;
+    const engine = createCombatLoot({
+      players, monsters: [], parties: { get: () => ({ id: 'party' }) }, now: () => time,
+      drawIndex: n => { assert.equal(n, 4); return i; },
+      persist: { grantOnce: async g => { grants.push(g); return { granted: true }; } },
+      broadcast: m => { if (m.type === 'loot_roll') rolls.push(m); },
+    });
+    await engine.distribute(['ore', 'logs'].map(id => ({ id, amount: 1, kind: 'good' })), [...players.values()], 'party', 'test');
+    assert.equal(rolls.length, 2);
+    for (const r of rolls) {
+      assert.equal(r.ttl_ms, 20000);
+      await engine.choose(players.get('a'), r.roll_id, 'need');
+    }
+    time += 20001;
+    await Promise.all([engine.tick(), engine.tick()]);
+    assert.deepEqual(grants.map(g => g.userId), Array(2).fill('u' + 'abcd'[i]));
+    assert.equal(engine.pendingRolls(), 0);
+  }
 });
