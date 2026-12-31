@@ -69,6 +69,13 @@ export function killXp(monsterLevel) {
   return Math.max(5, Math.round((Number(monsterLevel) || 1) * KILL_XP_PER_LEVEL));
 }
 
+// Apply role bonuses before the world's XP rate and party split. An ordinary
+// monster or a world without tiering keeps the original per-level amounts.
+export function killPay(level, tuning) {
+  const factor = tuning?.rewardScale ?? 1;
+  return { xp: killXp(level) * factor, gold: Math.round(Math.max(2, level * 5) * factor) };
+}
+
 /**
  * What a harmless beast's kill pays on World 1: { xp, gold: [min, max] }. A hen is worth a coin or two; a cow is a
  * level 5 beast but never fights, so it pays half a monster's experience.

@@ -134,8 +134,8 @@ test('instance reward previews use World 1 XP rounding and gold at the drafted l
     for (const to of [100, 130]) {
       const row = previewRow(inst, inst.boss, to, {}, rate);
       assert.equal(row.level, to);
-      assert.equal(row.xp, Math.round(Math.round(killXp(row.level) * rate * 10) / 10));
-      assert.equal(row.gold, row.level * 5);
+      assert.equal(row.xp, Math.round(Math.round(killXp(row.level) * 2 * rate * 10) / 10));
+      assert.equal(row.gold, row.level * 10);
     }
   }
 });
