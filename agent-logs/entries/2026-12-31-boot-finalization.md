@@ -1,0 +1,10 @@
+# Startup mesh finalization: cooperative work and checkpoint names
+
+## Task handoff (iteration 1 of 6)
+- Designer: keep the same geometry, placement, transforms, shadows, materials, graphics preference and sign-in behavior. Split bulk mesh finalization into cooperative work units and refine the existing restart marker so subsequent diagnosis can distinguish individual startup stages.
+- Implementer: lower the initial continent-build scheduling budget to 40 ms; yield between costly geometry and instance conversions; release the copied position, normal, color, index, skin and rim scratch arrays as each mesh is built. Report separate checkpoints for forest edges, shores, meadows, gates, scenery meshes, instances, world map and textures. Refresh the existing boot marker with the checkpoint, percentage and elapsed time without a new network request.
+- Tester: independently ran `node --check src/world/world.js`, `node --check src/main.js` and `node --test tests/boot-finalize.test.js`: all passed (3 tests). The local source-only regression uses mesh doubles and a deterministic clock. It verifies scheduling, scratch release, geometry order, transforms, shadow flags, both continent call sites and restart-marker fields.
+- Failure/retry: the partial local checkout could not run `tests/gate-clearing.test.js` (`ERR_MODULE_NOT_FOUND` for three). Request the repository's full PR verification with the real dependencies installed. Full build, browser startup and gameplay smoke have not been verified. No claim of a fully resolved loading failure.
+- Critic: add a browser cold-start performance regression with milestone timings and a long-task/peak-memory budget once the real browser baseline is available; do not reduce graphics automatically.
+- Risk: moderate, because both continent builds use the finalizer. Synchronous operations outside the converted loops can still take a long time, and smaller scheduling slices may increase total load time on throttled browsers.
+- Human gate/deployment: draft candidate for CI and review, not merged or deployed.
