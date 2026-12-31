@@ -60,6 +60,13 @@ export const RARE_PROCS = {
   // The Tomb of Riddles and the Hellmaw: every weapon a boss drops carries its owner's proc.
   greatsphinx: { name: 'Eye of the Sun', bonus: 0.8, text: 'the sun opens its eye over the foe and looks down: bonus damage and a stun, the light burns everything close, and it mends you' },
   pittyrant: { name: 'Hellgate', bonus: 0.85, text: 'the floor opens like a mouth and hellfire comes up through its teeth: bonus damage, a long burn and a slow on everything close' },
+  // Noreldin's two instances for younger hunters: the Rimewake and the Dry Cistern (their effects are in src/systems/lowProcs.js).
+  brineback: { name: 'Thin Ice', bonus: 0.35, text: 'the floor cracks under the foe and the sea comes up: bonus damage and a slow, and everything close is caught in it' },
+  sigrunn: { name: 'Ravenfall', bonus: 0.4, text: 'a pale spear falls out of the air: bonus damage and a brief stun' },
+  rimejarl: { name: 'The Wake', bonus: 0.45, text: 'a row of ice breaks out of the floor through the foe: bonus damage and a deep slow on everything close' },
+  wellbreaker: { name: 'Cave-In', bonus: 0.45, text: 'a piece of the roof comes down on the foe: bonus damage and a brief stun, and a slow on everything close' },
+  urnback: { name: 'Broken Jar', bonus: 0.4, text: 'a jar bursts on the foe: bonus damage and a poison on everything close' },
+  viperqueen: { name: 'Two Crescents', bonus: 0.5, text: 'two crescents of venom cross in the foe: bonus damage and a poison, and a snake of it goes on to the next' },
   // The Starfall Orrery: the nine Keepers and the Wyrm (their effects are in src/systems/grandProcs.js).
   lanternmaiden: { name: 'Lights Out', bonus: 0.55, text: 'a lamp comes down out of the dark on the foe and goes out: bonus damage and a slow, and its moths carry on to the next foe' },
   brassbull: { name: 'Full Steam', bonus: 0.6, text: 'the boiler lets go: bonus damage, and scalding steam burns the foe and everything close' },

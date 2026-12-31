@@ -34,6 +34,8 @@ const colors = {
   loomdeep: [0x261c38, 0x6e5c9c, 0xb8a8ff, 0xd4dcf4],
   orrery: [0x1c2c6c, 0x4f78dc, 0xffe49a, 0xf6cf6a],
   sangrave: [0x5e0c1a, 0x9aa0b6, 0xff2c40, 0xe6eaf6],
+  rimewake: [0x543a2a, 0x8cc4dc, 0x2cf0d0, 0xdcf0f8],
+  drycistern: [0x8a5a1c, 0xe0ac44, 0x54cffc, 0x2c8068],
 };
 const metals = { warrior: 0xd99148, ranger: 0xb9c38f, mage: 0xbfc9fe, paladin: 0xffcb63, rogue: 0x9691a2 };
 const dark = 0x171327, bone = 0xffebbe, gold = 0xf1af48;
@@ -124,7 +126,7 @@ export function buildRelicModel(id, worn = false, grain = undefined) {
     const skull=is('morrow','piratecove');
     const long=is('darksycle','budge','volcano','tide','sobekar','quagmaw','morrow','skyrend');
     const shell=is('mine','deeps','varkarn');
-    const mask=is('bellwarden','sewers','dawnthrone','hellthrone','hollowmere','loomdeep','orrery','sangrave');
+    const mask=is('bellwarden','sewers','dawnthrone','hellthrone','hollowmere','loomdeep','orrery','sangrave','rimewake','drycistern');
     oval(0,0,0,14,14,6,dark);
     oval(0,1,2,13,13,6,body);
     for(const h of sides) {
@@ -251,6 +253,23 @@ export function buildRelicModel(id, worn = false, grain = undefined) {
         for(const [x,y] of tips) L(horn,[13,20,7.6,1],[x,y,6,.6]);
         L(horn,[2,12,10,2.2],[13,20,8,1.6],[29,22,4,.6]);L(horn,[13,20,8,1.2],[15,26,8,.4]);
       }
+      // The prow-dragon's mane, cut in curls, and the ice that has grown off every end of it.
+      if(is('rimewake')) {
+        L(body,[7,8,7,3],[15,15,5,2.8],[22,10,3,2.2],[19,4,4,1.4],[16,7,5,.7]);
+        L(shade(body,1.5),[7,1,7,2.6],[16,1,5,2.2],[20,-6,4,1.6],[16,-9,5,.8]);
+        L(ridge,[4,12,8,2.8],[10,22,3,2],[7,31,0,.5]);L(horn,[4.6,14,10,1.3],[10,23,5,1],[7.4,30,1.6,.4]);
+        L(ridge,[1.4,7,13,1.6],[8,10.4,11,2.2],[14,8,8,.6]);
+        O(5.4,5.4,12.4,2.6,1.7,1.2,eye,true);
+        L(horn,[9,-7,8,1.6],[10,-20,8,.4]);L(ridge,[14,-2,5,1.6],[15,-16,5,.4]);L(horn,[21,8,4,1.4],[23,-3,4,.4]);
+      }
+      // The hood: one sheet from the neck down, drawn forward at the hem, a bright rib to every other fold.
+      if(is('drycistern')) for(let i=0;i<=24;i++) {
+        const y=21-i*1.75, w=25*Math.max(.12,Math.sin(Math.PI*Math.min(1,.16+i/26)))**.75;
+        L(i%4===0?ridge:i%4===2?shade(body,.72):body,[0,y-1,2.6,1.5],[w*.6,y-.4,3.4,1.4],[w,y+.6,6.4,1.2]);
+        L(i%4===2?horn:ridge,[w,y+.6,6.8,1.5],[w+.8,y+.9,7,1.3]);
+        // Its two painted eyes, half hidden by the drop.
+        if(i===8) {O(16,y,7,4,4.6,1.4,horn);O(16,y,8,2.4,3,1.2,dark);O(15.6,y+.6,9,1,1.4,.8,ridge);}
+      }
       if(is('sewers')) L(ridge,[0,14,5,2],[11,6,6,2],[17,-15,5,.5]);
       if(!mask && !is('titanfold')) {
         O(5,0,8,4,3,2,dark);
@@ -337,6 +356,34 @@ export function buildRelicModel(id, worn = false, grain = undefined) {
       oval(0,10,10,4,6,4,ridge);oval(0,6,12,2.4,3,2.4,horn);
       oval(0,16,12,3.4,3.2,3,horn);
       for(const h of sides) { line(horn,[2*h,18,12,1.6],[3.6*h,24,11,.4]);oval(1.4*h,16.6,14.6,.9,.8,.8,eye,true);line(bone,[1*h,13.8,14,.8],[1.1*h,11.6,14.4,.4]);line(horn,[2*h,2.6,12,1],[2.6*h,.4,13,.5]); }
+    } else if(is('rimewake')) {
+      // The light first, then the teeth across it, then the jaws.
+      oval(0,-9,8.6,7.4,5.6,3,eye,true);oval(0,-9.4,10.4,3.4,2.6,1.6,0xe0fff8,true);
+      line(body,[-8,-7,8,2.2],[-5,-16,11,2.4],[0,-18,12.6,2.6],[5,-16,11,2.4],[8,-7,8,2.2]);
+      oval(0,1.6,10,6,7.6,4.6,body);oval(0,-2.6,12.6,5.4,2.8,2.8,shade(body,1.4));
+      for(const h of sides) {oval(2.6*h,-1.6,15,1.9,1.6,1.4,ridge);oval(2.6*h,-1.8,16.2,.9,.8,.8,dark);}
+      for(let i=-2;i<=2;i++) line(bone,[i*2.8,-4.6,13,1],[i*2.7,-8-(i%2?0:1.6),13.4,.4]);
+      for(const i of [-1.5,-.5,.5,1.5]) line(bone,[i*2.8,-14.6,12.6,1],[i*2.7,-12,13,.4]);
+      line(horn,[0,4,15,1.3],[0,12,12,2.4],[0,20,7,1.8],[0,27,3,.5]);
+      for(const h of sides) line(horn,[3*h,-18,12.6,1.2],[3.4*h,-25,12.6,.4]);line(ridge,[0,-19,13,1.3],[0,-28,13,.4]);
+    } else if(is('drycistern')) {
+      // The drop, in its own hollow, and the head bent over it with its mouth just open.
+      for(let i=0;i<=15;i++) {
+        const t=i/15, w=t<.42?Math.sin((t/.42)*Math.PI*.5)*7.4:7.4*(1-(t-.42)/.58)**.8;
+        oval(0,-14.4+i*1.36,5.4,w+1.9,1.4,2.6,dark);
+        if(i<15) oval(0,-14+i*1.3,8,Math.max(.8,w),1.3,2.4+w*.24,i>11?0xbcecff:eye,true);
+      }
+      line(0xf4ffff,[-3,-9,12.4,1.2],[-3.6,-5.4,12,.9]);
+      line(ridge,[0,3,5,2.6],[0,11,8,3]);
+      for(let i=0;i<3;i++) line(i%2?body:ridge,[-11+i*2,-20-i*2.6,5+i,2],[0,-23-i*2.6,8+i*.6,2.3],[11-i*2,-20-i*2.6,5+i,2]);
+      oval(0,14,10,6.6,4.4,5,ridge);oval(0,12.4,15,4.4,2.8,4,ridge);oval(0,18,8,4,2.4,3.4,body);
+      for(const h of sides) {
+        oval(4.4*h,15.6,14,1.7,1.4,1.4,dark);oval(4.5*h,15.8,15,1,.9,.9,0x9cff50,true);
+        line(horn,[2.4*h,18.4,13,1.1],[6.6*h,17.6,12.6,.7]);
+        oval(1.4*h,13.6,18.6,.7,.6,.6,dark);
+        line(bone,[2.3*h,10.4,17,1],[2.1*h,6.4,16.4,.35]);
+      }
+      line(0xc03048,[0,10.6,18,.8],[0,7.6,19,.7]);for(const h of sides) line(0xc03048,[0,7.6,19,.6],[1.8*h,5.2,18.6,.4]);
     } else if(is('sewers')) {
       oval(0,0,7,10,12,3,0x100b1c);
       for(const h of sides) oval(4*h,1,10,2,1,1,eye,true);

@@ -1,6 +1,6 @@
 /**
  * Everything the two grand instances give up, joined: the Starfall Orrery's (src/data/orreryGear.js) and Castle
- * Sangrave's (src/data/sangraveGear.js).
+ * Sangrave's (src/data/sangraveGear.js); and with them what Noreldin's two for younger hunters do (src/data/lowGear.js).
  *
  * The rule for the twenty bosses (tests/grand-gear.test.js holds it): every one of them can leave something to use, a
  * weapon, armour and a trinket. One who is a person leaves whole pieces, a suit of five and two weapons made in their own
@@ -16,21 +16,24 @@ import {
 import {
   SANGRAVE_PARTS, SANGRAVE_FLASKS, SANGRAVE_WEAPONS, SANGRAVE_SUITS, SANGRAVE_SHIELDS, SANGRAVE_TRINKETS, SANGRAVE_FORGED_SUITS, SANGRAVE_FORGED_WEAPONS, SANGRAVE_DROPS,
 } from './sangraveGear.js';
+import { RIMEWAKE_DEN, CISTERN_DEN } from './lowDens.js';
+import { LOW_BOSSES } from './lowBosses.js';
+import { LOW_PARTS, LOW_FLASKS, LOW_WEAPONS, LOW_SUITS, LOW_SHIELDS, LOW_TRINKETS, LOW_FORGED_WEAPONS, LOW_DROPS } from './lowGear.js';
 
 /** Parts for the forge, for MATERIALS. */
-export const GRAND_PARTS = { ...ORRERY_PARTS, ...SANGRAVE_PARTS };
+export const GRAND_PARTS = { ...ORRERY_PARTS, ...SANGRAVE_PARTS, ...LOW_PARTS };
 /** What the bosses who are people had on them to drink, for GOODS. */
-export const GRAND_FLASKS = { ...ORRERY_FLASKS, ...SANGRAVE_FLASKS };
+export const GRAND_FLASKS = { ...ORRERY_FLASKS, ...SANGRAVE_FLASKS, ...LOW_FLASKS };
 /** What every kill may leave for the pack, for DROPS. */
-export const GRAND_DROPS = { ...ORRERY_DROPS, ...SANGRAVE_DROPS };
+export const GRAND_DROPS = { ...ORRERY_DROPS, ...SANGRAVE_DROPS, ...LOW_DROPS };
 
 /** Whole weapons, whole suits, whole shields and trinkets: found, never forged. */
-export const GRAND_WEAPONS = [...ORRERY_WEAPONS, ...SANGRAVE_WEAPONS];
-export const GRAND_FOUND_SUITS = [...ORRERY_SUITS, ...SANGRAVE_SUITS];
-export const GRAND_SHIELDS = [...ORRERY_SHIELDS, ...SANGRAVE_SHIELDS];
-export const GRAND_TRINKETS = [...ORRERY_TRINKETS, ...SANGRAVE_TRINKETS];
+export const GRAND_WEAPONS = [...ORRERY_WEAPONS, ...SANGRAVE_WEAPONS, ...LOW_WEAPONS];
+export const GRAND_FOUND_SUITS = [...ORRERY_SUITS, ...SANGRAVE_SUITS, ...LOW_SUITS];
+export const GRAND_SHIELDS = [...ORRERY_SHIELDS, ...SANGRAVE_SHIELDS, ...LOW_SHIELDS];
+export const GRAND_TRINKETS = [...ORRERY_TRINKETS, ...SANGRAVE_TRINKETS, ...LOW_TRINKETS];
 /** What the forge makes of the beasts' parts. */
-export const GRAND_FORGED_WEAPONS = [...ORRERY_FORGED_WEAPONS, ...SANGRAVE_FORGED_WEAPONS];
+export const GRAND_FORGED_WEAPONS = [...ORRERY_FORGED_WEAPONS, ...SANGRAVE_FORGED_WEAPONS, ...LOW_FORGED_WEAPONS];
 export const GRAND_FORGED_SUITS = [...ORRERY_FORGED_SUITS, ...SANGRAVE_FORGED_SUITS];
 export const GRAND_SUITS = [...GRAND_FOUND_SUITS, ...GRAND_FORGED_SUITS];
 
@@ -53,10 +56,12 @@ export const GRAND_FOUND_ARMOR = [
 export const NINE_PIECE_CHANCE = 0.04;
 export const MASTER_PIECE_CHANCE = 0.02;
 const MASTERS = new Set(['sunwyrm', 'undyinglord']);
+/** Noreldin's two for younger hunters: a hunter of twenty has not long to wear a thing before the next. */
+export const LOW_PIECE_CHANCE = 0.06;
 
 export const GRAND_GEAR_DROPS = {};
 for (const g of [...GRAND_FOUND_ARMOR, ...GRAND_WEAPONS]) {
-  const base = MASTERS.has(g.monster) ? MASTER_PIECE_CHANCE : NINE_PIECE_CHANCE;
+  const base = LOW_BOSSES[g.monster] ? LOW_PIECE_CHANCE : MASTERS.has(g.monster) ? MASTER_PIECE_CHANCE : NINE_PIECE_CHANCE;
   const trinket = ['neck', 'ring', 'cape'].includes(g.slot);
   (GRAND_GEAR_DROPS[g.monster] ||= []).push({ id: g.id, chance: trinket ? base / 2 : base });
 }
@@ -71,4 +76,5 @@ export const grandHeld = (...types) => [...GRAND_WEAPONS, ...GRAND_FORGED_WEAPON
 export const GRAND_SMITH = {
   brassbull: 94, tidecrab: 94, midnightsting: 95, clockworklion: 94, sunwyrm: 96,
   moonbound: 95, larderthing: 95, chandelierwidow: 94, belfryfiend: 95,
+  brineback: RIMEWAKE_DEN.level, urnback: CISTERN_DEN.level,
 };

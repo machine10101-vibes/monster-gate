@@ -12,7 +12,8 @@
  * Great Sphinx, src/data/greatSphinx.js), and the four great ones, larger than any other and with nine lesser bosses each
  * before the master of the place: the Starfall Orrery under the Fallen Sphere in the meadows, and Castle Sangrave under
  * the sunken gatehouse in the dark wood east of Sylvaranth (src/data/grandDens.js); Castle Hollowmere under its lake, and
- * the Loomdeep under the Temple of the Vine (src/data/greatDens.js).
+ * the Loomdeep under the Temple of the Vine (src/data/greatDens.js); and two on Noreldin built the same way, the Rimewake and
+ * the Dry Cistern (src/data/lowDens.js).
  *
  * Pure data and plain functions, shared by the client's den builder (src/world/casindoraDens.js), the World 1 server
  * (which spawns the dens' monsters and the mine's ore nodes, and cannot import the world builder) and the tests.
@@ -25,6 +26,7 @@ import { PADS, CAS_ORIGIN, CAS_TILE } from './casindora.js';
 import { FALENSTINE } from './falenstine.js';
 import { ORRERY_DEN, SANGRAVE_DEN } from './grandDens.js';
 import { HOLLOWMERE_DEN, LOOMDEEP_DEN } from './greatDens.js';
+import { CISTERN_DEN, RIMEWAKE_DEN } from './lowDens.js';
 
 const T = CAS_TILE;
 const padOf = (id) => PADS.find((p) => p.id === id);
@@ -481,6 +483,9 @@ export const CAS_DENS = {
   // Two more as large, under the lake and under the Temple of the Vine (src/data/greatDens.js).
   hollowmere: HOLLOWMERE_DEN,
   loomdeep: LOOMDEEP_DEN,
+  // Noreldin's two for younger hunters, built the same way (src/data/lowDens.js).
+  rimewake: RIMEWAKE_DEN,
+  drycistern: CISTERN_DEN,
 };
 
 CAS_DENS.orrery.outer = lonelyDoor('fallen-sphere', 5);

@@ -1,3 +1,5 @@
+import { LOW_DENS } from './lowDens.js';
+
 // One row per encounter. The five item names follow the class order below.
 // Fixed random draw per row: W weapon, H helm, C cape, N necklace, R ring.
 // Gear is skill-gated like other trophies, so the finder can trade it.
@@ -33,10 +35,13 @@ const sets = [
   ['hellthrone', 'shadowking', 4, 'HWNRW', 'A faceless helm of black iron, violet eyes in it, a crown of nine spikes above', ['Black Regent', 'Umbral Reach', 'Lightless Star', 'Broken Vow', 'Shadow Step']],
   ['hollowmere', 'sunlessduke', 5, 'WRNCH', 'A crowned helm of black iron before a black sun', ['Long Night', 'Batwing', 'Last Hour', 'Sunset', 'Bloodless']],
   ['loomdeep', 'ysmera', 5, 'HCWNR', 'A pale mask of many eyes with eight silver-ringed legs behind it', ['Eightfold', 'Silkstride', 'First Knot', 'Loomward', 'Spindle']],
+  ['rimewake', 'rimejarl', 3, 'HCWRN', 'A dragon prow sheathed in ice with a teal light behind its teeth', ['Long Row', 'Sea Raven', 'Drowned Verse', 'Shield Wall', 'Thin Ice']],
+  ['drycistern', 'viperqueen', 4, 'WHNCR', 'A gilded cobra with its hood spread round a drop of water', ['Sandcutter', 'Dune Watcher', 'Last Drop', 'Wellkeeper', 'Slow Venom']],
 ];
 
-function attributes(cls, t) {
-  const level = t * 8;
+function attributes(cls, t, instance) {
+  // Low den trophies keep their stat tier, but are wearable on the first clear.
+  const level = Math.min(t * 8, LOW_DENS.find(d => d.kind === instance)?.level ?? Infinity);
   const power = (3 + t) / 100;
   switch (cls) {
     case 'warrior': return { reqLevel: level, bonus: { melee: power, stamina: 10 + 5 * t, hp: 10 * t } };
@@ -47,12 +52,13 @@ function attributes(cls, t) {
   }
 }
 
+// Like the relic longbow, each weapon saves a point of stamina over the standard pattern.
 const weapons = {
-  warrior: ['onesword', 'Sabre', 13, { kind: 'melee', style: 'swordshield', reach: 2.7, arc: 2.1, dur: 0.36, hit: 0.15, stam: 9, knock: 6 }],
+  warrior: ['onesword', 'Sabre', 13, { kind: 'melee', style: 'swordshield', reach: 2.7, arc: 2.1, dur: 0.36, hit: 0.15, stam: 8, knock: 6 }],
   ranger: ['longbow', 'Longbow', 10, { kind: 'ranged', style: 'longbow', dur: 0.5, stam: 7 }],
-  mage: ['staff', 'Staff', 8, { kind: 'ranged', style: 'staff', dur: 0.6, stam: 6, spell: true, proj: 'gloom', shotLabel: 'Gloom Bolt' }],
-  paladin: ['hammer', 'Hammer', 16, { kind: 'melee', style: 'swordshield', reach: 2.5, arc: 2, dur: 0.53, hit: 0.24, stam: 12, knock: 8 }],
-  rogue: ['dagger', 'Dagger', 9, { kind: 'melee', style: 'swordshield', reach: 2, arc: 1.6, dur: 0.3, hit: 0.11, stam: 5, knock: 2 }],
+  mage: ['staff', 'Staff', 8, { kind: 'ranged', style: 'staff', dur: 0.6, stam: 5, spell: true, proj: 'gloom', shotLabel: 'Gloom Bolt' }],
+  paladin: ['hammer', 'Hammer', 16, { kind: 'melee', style: 'swordshield', reach: 2.5, arc: 2, dur: 0.53, hit: 0.24, stam: 11, knock: 8 }],
+  rogue: ['dagger', 'Dagger', 9, { kind: 'melee', style: 'swordshield', reach: 2, arc: 1.6, dur: 0.3, hit: 0.11, stam: 4, knock: 2 }],
 };
 const slots = { C: ['cape', 'Mantle'], N: ['neck', 'Pendant'], R: ['ring', 'Ring'], H: ['helm', 'Helm'] };
 
@@ -60,7 +66,7 @@ export const RELIC_GEAR = sets.flatMap(([instance, monster, tier, draw, motif, n
   RELIC_CLASSES.map((cls, i) => {
     const kind = draw[i];
     const id = 'relic' + instance + (kind === 'W' ? weapons[cls][0] : cls);
-    const { bonus, def, ...req } = attributes(cls, tier);
+    const { bonus, def, ...req } = attributes(cls, tier, instance);
     const base = { id, cls, monster, instance, room, found: true, recipe: {}, reqDefense: tier * 5, ...req };
     const desc = motif + '. Made for the ' + cls + '.';
     if (kind !== 'W') {

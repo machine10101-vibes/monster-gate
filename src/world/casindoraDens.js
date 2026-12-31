@@ -5,6 +5,8 @@ import { buildEmberdeep } from './emberdeep.js';
 import { buildHellmaw } from './hellmaw.js';
 import { buildHollowmere } from './hollowmere.js';
 import { buildLoomdeep } from './loomdeep.js';
+import { buildRimewake } from './rimewake.js';
+import { buildDryCistern } from './dryCistern.js';
 import { buildRiddleTomb } from './riddleTomb.js';
 import { buildStarfallOrrery } from './starfallOrrery.js';
 import { buildTitanFold } from './titanFold.js';
@@ -349,5 +351,7 @@ export function buildCasindoraDens(world) {
     sangrave: buildCastleSangrave(world, buildCasDen),
     hollowmere: buildHollowmere(world, buildCasDen),
     loomdeep: buildLoomdeep(world, buildCasDen),
+    rimewake: buildRimewake(world, buildCasDen),
+    drycistern: buildDryCistern(world, buildCasDen),
   };
 }

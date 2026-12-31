@@ -74,7 +74,11 @@ export function armorDefense(armor, weapon) {
 }
 
 export function armorReduction(armor, weapon) {
-  return Math.min(0.5, armorDefense(armor, weapon) * DEF_PER_POINT);
+  const points = armorDefense(armor, weapon);
+  // Keep early armor intact. Above 13 defense, ten more points absorb another 0.8% of a monster hit.
+  const base = Math.min(0.5, points * DEF_PER_POINT);
+  const extra = Math.max(0, points - Math.ceil(0.5 / DEF_PER_POINT));
+  return Math.min(0.58, base + extra * 0.0008);
 }
 
 /** Apply equipment and any mode-specific buffs first, then the Defense level. */

@@ -363,7 +363,7 @@ export function mountGear(body, game) {
     big.className = 'cg-big';
     big.textContent = String(pr.defense);
     const sub = document.createElement('small');
-    sub.textContent = `${Math.round(pr.reduction * 100)}% less damage taken`;
+    sub.textContent = `${Math.round(pr.reduction * 10000) / 100}% less damage taken`;
     def.append(h, big, sub);
     side.appendChild(def);
 

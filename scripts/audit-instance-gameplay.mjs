@@ -33,9 +33,9 @@ world.runs.roleOf = id => world.players.get(id)?.role;
 world.runs.guardOf = id => ROLE_EFFECTS[world.runs.roleOf(id)]?.guard || 0;
 
 const metals = ['dragonite', 'platinum', 'titanium', 'rune', 'adamite', 'mithril', 'steel', 'iron', 'copper'];
-function hunter(cls, level, tier = 0, trained = false) {
+function hunter(cls, level, tier = 0, trained = false, trophies = false) {
   const xp = {}, stats = {};
-  for (const stat of ['attack', 'strength', 'defense', 'stamina', 'agility', 'spirit', 'smithing']) {
+  for (const stat of ['attack', 'strength', 'defense', 'stamina', 'agility', 'spirit', 'smithing', 'fletching']) {
     stats[stat + 'Xp'] = xp[stat] = xpForLevel(level, stat);
   }
   const earlier = g => gearInstance(g) && instanceLevel(gearInstance(g)) < tier && finderLevel(gearInstance(g).id) <= level;
@@ -47,14 +47,27 @@ function hunter(cls, level, tier = 0, trained = false) {
   const armor = Object.fromEntries(corePieces(metal).map(g => [g.slot, g.id]));
   const family = { warrior: 'sword', paladin: 'onehammer', rogue: 'dagger' }[cls];
   const choices = family ? metals.map(id => id + family) : cls === 'mage'
-    ? ['rexstaff', 'cinderstaff', 'apprenticewand'] : ['rexbow', 'cinderbow', 'tigershortbow', 'hunterbow'];
+    ? ['rexstaff', 'cinderstaff', 'bonestaff', 'apprenticewand'] : ['rexbow', 'cinderbow', 'tigershortbow', 'hunterbow'];
   const kind = { warrior: 'onesword', paladin: 'hammer', rogue: 'dagger', mage: 'staff', ranger: 'longbow' }[cls];
-  const upgrades = GEAR.filter(g => g.wtype === kind && earlier(g) && !g.found && !g.cls);
-  const weapon = [...choices.map(gearById), ...upgrades].filter(legal).sort((a, b) => b.item.dmg - a.item.dmg)[0];
+  const upgrades = GEAR.filter(g => g.wtype === kind && earlier(g) && (trophies ? !g.cls || g.cls === cls : !g.found && !g.cls));
+  const weapon = [...choices.map(gearById), ...upgrades].filter(legal).sort((a, b) => b.item.dmg - a.item.dmg || a.item.stam - b.item.stam)[0];
   assert.ok(weapon, cls);
   const item = weapon.item;
   if (!blocksShield(item) && legal(gearById(metal + 'shield'))) armor.shield = metal + 'shield';
+  if (cls === 'ranger') armor.quiver = 'quiver';
+  // A separate upper-bound run with earlier drops. Keep rare pieces out of the baseline.
+  if (trophies) {
+    const power = cls === 'mage' ? 'spell' : cls === 'ranger' ? 'ranged' : 'melee';
+    const score = g => (g.bonus?.[power] || 0) + 0.8 * (g.bonus?.crit || 0) + (g.bonus?.hp || 0) / 2000;
+    const extras = cls === 'mage' ? ['book'] : cls === 'ranger' ? ['quiver'] : [];
+    for (const slot of ['neck', 'ring', 'cape', ...extras]) {
+      const choices = GEAR.filter(g => g.slot === slot && (!g.cls || g.cls === cls) && earlier(g) && legal(g));
+      const best = choices.sort((a, b) => score(b) - score(a) || b.def - a.def)[0];
+      if (best) armor[slot] = best.id;
+    }
+  }
   const progress = new Progress();
+  progress.sessionOnly = true;
   const crafted = Object.fromEntries([...Object.values(armor), weapon.id].map(id => [id, true]));
   const skills = blankSkills(cls);
   if (trained) {
@@ -62,7 +75,10 @@ function hunter(cls, level, tier = 0, trained = false) {
     skills.attrs = { might: 3, valor: 3, precision: 3, arcana: 3, vitality: 3, agility: 3, endurance: 3 };
     skills.weapons = { [cls === 'rogue' ? 'daggers' : item.style]: 3 };
   }
-  progress.loadRaw({ xp, armor, crafted, weapon: weapon.id, skills });
+  progress.loadRaw({ xp, armor, crafted, weapon: weapon.id, skills,
+    ...(cls === 'ranger' ? { ammo: 'iron_arrow', goods: { iron_arrow: 99 } } : {}) });
+  if (cls === 'ranger') assert.equal(progress.drawArrow(), 'iron_arrow');
+  for (const [slot, id] of Object.entries(armor)) assert.equal(progress.data.armor[slot], id);
   assert.equal(progress.classId, cls);
   const { earned, spent } = progress.skillPoints();
   assert.ok(spent <= earned && (!trained || spent > 0));
@@ -77,7 +93,8 @@ function hunter(cls, level, tier = 0, trained = false) {
   bonus.melee = (1 + bonus.melee) * (1 + (attr('might') + attr('valor')) * 0.06) * (1 + (rank('swordshield') + rank('daggers')) * 0.08) - 1;
   bonus.ranged = (1 + bonus.ranged) * (1 + attr('precision') * 0.06) * (1 + rank('longbow') * 0.1) * (1 + rank('shortbow') * 0.06) - 1;
   bonus.spell = (1 + bonus.spell) * (1 + attr('arcana') * 0.06) * (1 + rank('staff') * 0.08) * (1 + rank('wand') * 0.05) - 1;
-  return { ...stats, id: cls, classId: cls, level, armor, weapon: weapon.id, item, bonus, metal,
+  const speed = Math.max(0.7, 1 - rank('shortbow') * 0.07) * Math.max(0.75, 1 - rank('wand') * 0.06);
+  return { ...stats, speed, id: cls, classId: cls, level, armor, weapon: weapon.id, item, bonus, metal,
     maxHp: 20 + progress.bonusHp + attr('vitality') * 40, pool: 100 + staminaPool(level) + bonus.stamina,
     zone: 'cave', champion: true }; // Same damage path without socket and save notifications.
 }
@@ -88,7 +105,7 @@ async function attack(p, m) {
   const { item, bonus, combo } = p;
   const melee = item.kind === 'melee';
   const next = melee ? (combo + 1) % 3 : 0;
-  p.ready = clock + attackContactInterval(item, combo, next) + 35 + (melee ? 70 : 0);
+  p.ready = clock + attackContactInterval(item, combo, next, p.speed) + 35 + (melee ? 70 : 0);
   p.combo = next;
   p.stam = Math.max(0, p.stam - item.stam);
   p.regen = clock + 700;
@@ -197,6 +214,9 @@ try {
     const trials = (team, potions = 0) => series(Array(10), (_, i) => fight(bosses[i % bosses.length], team, 1234 + i * 997, [], potions));
     const solo = await series(chars, async p => (await trials([p])).filter(r => r.won).length);
     const supplied = await series(RELIC_CLASSES, async cls => (await trials([hunter(cls, level, instanceLevel(inst), true)], 5)).filter(r => r.won).length);
+    const collectors = RELIC_CLASSES.map(cls => hunter(cls, level, instanceLevel(inst), true, true));
+    const equipped = await series(collectors, async p => (await trials([p], 5)).filter(r => r.won).length);
+    const kits = collectors.map(p => ({ weapon: p.weapon, ...p.armor }));
     const party = await trials(group);
     const entry = (await trials(basic)).filter(r => r.won).length;
     const full = await series(stage, (m, i) => fight(m, group, 54321 + i));
@@ -213,7 +233,7 @@ try {
     const bossXp = Math.round(boostedXp(pay(bosses[0]).xp));
     const row = { bossXp, bossGold: pay(bosses[0]).gold, pack: adds.length + 1, survived: pack, weakFirst,
       standing: mean(party.map(r => r.standing || 0)), id: inst.id, name: inst.name, level, boss: bosses[0].level, count: stage.length,
-      armor: chars[0].metal, entry, weapons: chars.map(p => p.weapon), solo, supplied, wins: party.filter(r => r.won).length,
+      armor: chars[0].metal, entry, weapons: chars.map(p => p.weapon), solo, supplied, equipped, kits, wins: party.filter(r => r.won).length,
       seconds: mean(party.map(r => r.seconds)), taken: mean(party.map(r => r.damage)),
       pullsLost: full.filter(r => !r.won).length, total: Math.round(sum(full.map(r => r.seconds))),
       xp: sum(stage.map(m => Math.round(boostedXp(pay(m).xp)))), gold: sum(stage.map(m => pay(m).gold)),

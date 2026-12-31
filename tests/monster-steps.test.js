@@ -29,6 +29,19 @@ const WALKERS = [
   ['palefootman', 1.2, 3.5, 0.15, ['wander'], null],
   ['redhandmaid', 1.2, 3.1, 0.15, ['wander'], null],
   ['castlehalberd', 1.2, 3, 0.15, ['wander'], null],
+  ['rimeraider', 1.2, 3.2, 0.15, ['wander'], null],
+  ['rimesinger', 1.2, 2.9, 0.15, ['wander'], null],
+  ['sigrunn', 1.3, 3.5, 0.16, ['wander', 'palesweep'], null],
+  ['rimejarl', 1.2, 3.2, 0.2, ['wander', 'oarsweep', 'frostwake'], null],
+  // (His breast goes a hand's breadth into the floor as his tusks go up.)
+  ['brineback', 1.2, 2.9, 0.23, ['wander', 'icecrack', 'recover'], null],
+  // The Dry Cistern's.
+  ['dustviper', 1.2, 3.8, 0.15, ['wander'], null],
+  ['fangcaster', 1.2, 3, 0.15, ['wander'], null],
+  // (The stone goes into the floor when he drives it in, which is what 'windup' is: tests/wellbreaker-model.test.js.)
+  ['wellbreaker', 1.2, 3, 0.7, ['wander', 'wellswing', 'cavein', 'brickrush', 'recover'], null],
+  // (Weed hangs from the rim of his shell, and is under him when he lies on it.)
+  ['urnback', 0.9, 2.2, 0.3, ['wander', 'snapjaw', 'shellspin', 'sluicejet', 'urnburst', 'aftershock', 'recover'], null],
   ['starreader', 1.2, 3, 0.1, ['wander'], null],
   ['springwinder', 1.2, 2.9, 0.1, ['wander'], null],
   ['lanternmaiden', 1.1, 3.2, 0.14, ['wander', 'snuff', 'moths', 'lampfall', 'longwick'], null],

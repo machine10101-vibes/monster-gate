@@ -114,6 +114,8 @@ add('orrery-gate', CAS_DENS.orrery.outer.landing.x, CAS_DENS.orrery.outer.landin
 add('sangrave-gate', CAS_DENS.sangrave.outer.landing.x, CAS_DENS.sangrave.outer.landing.z, 12, 'The Sable Gatehouse');
 add('hollowmere-gate', CAS_DENS.hollowmere.outer.landing.x, CAS_DENS.hollowmere.outer.landing.z, 12, 'The Drowned Road');
 add('loomdeep-gate', CAS_DENS.loomdeep.outer.landing.x, CAS_DENS.loomdeep.outer.landing.z, 12, 'The Silent Well');
+add('rimewake-gate', CAS_DENS.rimewake.outer.landing.x, CAS_DENS.rimewake.outer.landing.z, 12, 'The Frozen Prow');
+add('drycistern-gate', CAS_DENS.drycistern.outer.landing.x, CAS_DENS.drycistern.outer.landing.z, 12, 'The Broken Wellhead');
 
 /* Casindora's instances: every chamber of the Deeps, the Sewers and the Deep Mine. */
 for (const den of Object.values(CAS_DENS)) {

@@ -32,8 +32,8 @@ import { GRAND_BOSSES, GRAND_MOBS } from './grandBosses.js';
  *
  * `own`: the monsters found nowhere else, whose bestiary page therefore shows the instance's level.
  */
-const cas = (id, boss, own = []) => ({ id, name: CAS_DENS[id].name, land: 'Casindora', boss, own, contains: (x, z) => inCasDen(CAS_DENS[id], x, z) });
-/** Everything that lives in one of the two grand instances, and nowhere else. */
+const cas = (id, boss, own = []) => ({ id, name: CAS_DENS[id].name, land: CAS_DENS[id].land || 'Casindora', boss, own, contains: (x, z) => inCasDen(CAS_DENS[id], x, z) });
+/** Everything that lives in one of the grand instances or Noreldin's two for younger hunters, and nowhere else. */
 const typesOf = (den) => Object.entries({ ...GRAND_MOBS, ...GRAND_BOSSES }).filter(([, m]) => m.den === den).map(([type]) => type);
 const den = (id, name, boss, own, contains) => ({ id, name, land: 'Noreldin', boss, own, contains });
 export const INSTANCES = [
@@ -54,6 +54,8 @@ export const INSTANCES = [
   den('skyrend', 'The Thunderhold Aerie', 'skyrend', ['stormfledgling', 'skyrend'], inSkyrendDen),
   den('quagmaw', 'The Drowned Fen', 'quagmaw', ['bogling', 'quagmaw'], inQuagmawDen),
   den('grimthresh', 'The Last Sheaf', 'grimthresh', ['strawling', 'grimthresh'], inGrimthreshDen),
+  cas('rimewake', 'rimejarl', typesOf('rimewake')),
+  cas('drycistern', 'viperqueen', typesOf('drycistern')),
   cas('sewers', 'giantrat', ['giantrat']),
   cas('mine', 'tuskbeetle'),
   cas('deeps', 'tuskbeetle'),
