@@ -25,3 +25,11 @@ Awaiting owner review of the tested PR commit. No merge or deployment.
 ## Iteration 2
 
 2026-12-31 07:53 UTC. The simulation now loads the class through blankSkills and asserts the normalized class and talent budget. The supplied solo trial spends class-specific attribute and weapon ranks and can use up to five large health potions. The group comparison uses the same basic rotation as iteration 1. Apply queue reach before capping at 99 so level 89 hunters no longer get the level 330 encounters by default. See [the 29-instance table](../instance-gameplay/README.md) for the outcome.
+
+## Iteration 3
+
+2026-12-31 08:03 UTC. The first full checkout on PR #1049 failed two catalog checks with “Cannot read properties of undefined (reading 'get')” in rosterRows. Rift waves use per-species counts with no fixed spawn map. Restored the catalog level fallback for these entries, preserving individual ranks at permanent posts. Both affected tests and the new mixed-roster regression passed locally using the server stats in place of browser-only render definitions. Full verification on the updated PR uses the actual client definitions.
+
+### Tester
+
+2026-12-31 08:04 UTC, iteration 3. Reviewed 0c3c358. Rift has no permanent post map, so using wave counts and the catalog level preserves the per-level rows in fixed encounters. Independently ran `node --test tests/tmp-catalog.mjs server/tests/instance-gameplay.test.js` and `node server/scripts/smoke.mjs`. All seven tests and two-client movement, chat and health checks passed. The temporary catalog module differs only in its DEFS import, replaced by copied server stats. Also verified all five species against the exact Rift wave totals and catalog levels with both default settings and version 157. No combat simulation changes.

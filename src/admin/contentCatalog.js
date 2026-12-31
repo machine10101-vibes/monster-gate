@@ -160,9 +160,13 @@ function build(doc) {
   };
   const monsterRow = (id, note) => ({ key: `monsters:${id}`, name: nameOf(id), note, thumb: { kind: 'monster', id } });
   const rosterRows = (r, place) => {
-    return [...r.keys()].flatMap(id => [...posts.get(place).get(id)].map(([level, n]) => ({ id, level, n })))
-      .sort((a, b) => b.level - a.level)
-      .map(({ id, level, n }) => monsterRow(id, `×${n} · Lv ${level}`));
+    return [...r].flatMap(([id, count]) => {
+      // Rift waves have counts but no permanent posts. Use their catalog level.
+      const levels = posts.get(place)?.get(id);
+      if (!levels) return [{ id, level: levelOf(id), n: count }];
+      return [...levels].map(([level, n]) => ({ id, level, n }));
+    }).sort((a, b) => b.level - a.level)
+      .map(({ id, level, n }) => monsterRow(id, `×${n}${level != null ? ` · Lv ${level}` : ''}`));
   };
   const rosterText = (r) => [...r.entries()].map(([id, n]) => `${n} ${nameOf(id)}`).join(', ');
 
