@@ -62,4 +62,10 @@ Times are UTC, 2026-12-30.
 
 ## Release
 
-- On its branch, not merged. Pages only when it is: World 1 needs no deploy, no migration and no edge function.
+- The owner said "Merge and publish". Main moved three times meanwhile, and was merged in each time:
+  - #1042 and #1044 (humanoid gait): build and smoke passed, whole suite 6,043 of 6,043 (23:04 to 23:24 UTC, 2026-12-30).
+  - #1043 (the sewers, and a new boss, Gnawmaw, whose attacks pass the reach test too): build and smoke passed, whole suite 6,050 of 6,050 (23:27 to 23:48 UTC).
+  - #1046, one line of a log: the build and the log tests were run again here, and the whole suite by the pull request's checks.
+- Merged as #1045, `5699c269`, with all pull request checks passed.
+- Live: "Build and publish GitHub Pages" (52867285929) and "World 1 production verification" (52867285951) both passed.
+- World 1 was not deployed for this: only animations and tests changed. No migration, no edge function.
