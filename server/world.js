@@ -41,7 +41,7 @@ import { ITEMS } from '../src/data/items.js';
 import { gatherRoomFor } from '../src/data/groundItems.js';
 import { METALS } from '../src/data/metals.js';
 import { healCap } from '../src/data/healing.js';
-import { harmlessPay, killXp } from '../src/data/skillXp.js';
+import { harmlessPay, killPay } from '../src/data/skillXp.js';
 import { evadeFromUpgrades, normalizeUpgrades, rollDepositType } from '../src/data/preciousMetals.js';
 import { isPortalLanding, setPlacedPortals, TOWN_RETURN } from '../src/data/portals.js';
 import { TACKLE_SHOP, tacklePrice } from '../src/data/fishingTackle.js';
@@ -100,6 +100,11 @@ import { FEL_BOLT, felBoltMs, felBoltStrikes } from '../src/data/orcWarband.js';
 
 /** An armor guard is claimed this soon after the blow that fired it (claimGuard), and no more are banked than this. */
 const GUARD_CLAIM_MS = 1500;
+// Follow the original post in every copy, including live changes to an encounter.
+function monsterPay(m) {
+  return killPay(m.level, m.zone === 'cave' ? instanceTuning(m.type, m.homeX, m.homeZ) : null);
+}
+
 /** Whoever comes into an instance is left alone this long, or until they strike: the Gate is still before their eyes. */
 const ARRIVE_MS = 4000;
 const ARRIVE_AGAIN_MS = 15_000;
@@ -178,7 +183,7 @@ const SPECIAL_LEASH = 30;
 /** The giants, cinderkin, demons, tomb guards and throne knights who stand off and throw down a marked line, as the Orc Warlock does. */
 const GIANT_SHOOTERS = new Set(['cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', ...THRONE_CASTERS, ...GREAT_CASTERS, ...GRAND_THROWERS]);
 import { BOSS_SPECIALS, SPECIAL_COOLDOWN, inMark, markFrom, specialIn, specialPath, specialWind } from '../src/data/bossSpecials.js';
-import { instanceAt } from '../src/data/instances.js';
+import { instanceAt, instanceTuning } from '../src/data/instances.js';
 import { FISHING_CHARTER as CHARTER, inFishingCharter } from '../src/data/fishingCharter.js';
 import { TIDE_DEN, inGrandiosePool, inTideDen, onTideGround } from '../src/data/tideDen.js';
 import { darksycleFloorAt, inDarksycleDen } from '../src/data/darksycleDen.js';
@@ -502,9 +507,9 @@ export class World {
       arrowRandom: opts.arrowRandom,
       // A hen or a cow is worth what it is worth in solo play (src/data/skillXp.js HARMLESS_PAY), and its drops.
       // Times the guild master's XP multiplier (double XP), whole numbers as kill shares are.
-      xpFor: (monster) => Math.round(boostedXp(monster.passive ? harmlessPay(monster.type).xp : killXp(monster.level))),
+      xpFor: (monster) => Math.round(boostedXp(monster.passive ? harmlessPay(monster.type).xp : monsterPay(monster).xp)),
       goldFor: (monster) => {
-        if (!monster.passive) return Math.max(2, monster.level * 5);
+        if (!monster.passive) return monsterPay(monster).gold;
         const [lo, hi] = harmlessPay(monster.type).gold;
         return lo + Math.floor(Math.random() * (hi - lo + 1));
       },

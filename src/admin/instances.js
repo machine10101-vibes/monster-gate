@@ -12,10 +12,10 @@ import { watchPreviews } from './previews.js';
 import { loadStats, reportEditorVersion, saveStats } from './api.js';
 import { esc } from './view.js';
 import { GEAR, MONSTERS, SETS, SLOT_LABEL, WEAPON_LABEL } from '../data/catalog.js';
-import { INSTANCES, hasInstanceLevels, instanceAt, scaleToInstance } from '../data/instances.js';
+import { INSTANCES, hasInstanceLevels, instanceAt, isBossPost, scaleToInstance } from '../data/instances.js';
 import { gearInstance, scaleGear, scaleSet } from '../data/instanceGear.js';
 import { monsterHitDamage, monsterHp } from '../data/combatStats.js';
-import { harmlessPay, killXp } from '../data/skillXp.js';
+import { harmlessPay, killPay } from '../data/skillXp.js';
 import { STATS, createMonsters } from '../../server/content.js';
 import {
   GEAR_BONUS_FIELDS, INSTANCE_LEVEL, boostXp, cleanInstances, describeStatChanges, effectiveStatLayer, sanitizeStatOverrides,
@@ -27,13 +27,17 @@ const nameOf = (type) => NAMES.get(type) || STATS[type]?.name || type;
 const okLevel = (v) => Number.isInteger(v) && v >= INSTANCE_LEVEL.min && v <= INSTANCE_LEVEL.max;
 
 /** What stands in each instance: Map(instance id -> Map(monster type -> how many)), with the guild's own posts. */
-export function instanceRosters(doc) {
+export function instanceRosters(doc, separateGuards = false) {
   const out = new Map(INSTANCES.map((i) => [i.id, new Map()]));
   const gone = new Set(doc?.spawns?.remove || []);
   const posts = [...createMonsters().filter((m) => m.zone === 'cave' && !gone.has(m.id)), ...(doc?.spawns?.add || [])];
   for (const m of posts) {
-    const types = STATS[m.type] && out.get(instanceAt(m.x, m.z)?.id);
-    if (types) types.set(m.type, (types.get(m.type) || 0) + 1);
+    const inst = instanceAt(m.x, m.z);
+    if (!inst || !STATS[m.type]) continue;
+    const types = out.get(inst.id);
+    const guard = separateGuards && m.type === inst.boss && !isBossPost(inst, m.type, m.x, m.z);
+    const key = guard ? m.type + ':guard' : m.type;
+    types.set(key, (types.get(key) || 0) + 1);
   }
   return out;
 }
@@ -46,15 +50,16 @@ export function typeNumbers(type, layer) {
 }
 
 /** The same role and level calculation used for World 1 spawns and live retunes. */
-export function previewRow(inst, type, to, layer, rate = 1, edits = {}) {
+export function previewRow(inst, type, to, layer, rate = 1, edits = {}, boss = type === inst.boss) {
   const base = typeNumbers(type, layer);
-  const t = edits === null ? base : scaleToInstance(inst, type, base.level, typeNumbers(inst.boss, layer).level, to, edits[type]);
+  const t = edits === null ? base : scaleToInstance(inst, type, base.level, typeNumbers(inst.boss, layer).level, to, edits[type], boss);
+  const pay = killPay(t.level, t);
   return {
     level: t.level,
     hp: monsterHp(t.hp),
     blow: STATS[type].passive ? 0 : monsterHitDamage(t.dmg, t.level),
-    xp: Math.round(boostXp(STATS[type].passive ? harmlessPay(type).xp : killXp(t.level), rate)),
-    gold: STATS[type].passive ? null : Math.max(2, 5 * t.level),
+    xp: Math.round(boostXp(STATS[type].passive ? harmlessPay(type).xp : pay.xp, rate)),
+    gold: STATS[type].passive ? null : pay.gold,
   };
 }
 
@@ -97,7 +102,7 @@ export async function mountInstances(stage, session, stamp) {
   // What is typed for each instance (a number, or text that is no level yet); nothing for one that was never set.
   let draft = levelsOf(savedDoc);
   let layer = effectiveStatLayer(savedDoc);
-  let rosters = instanceRosters(savedDoc);
+  let rosters = instanceRosters(savedDoc, true);
   const ui = { sel: '', saving: false, message: '', error: '', thumbs: null };
 
   // Only a measure for the numbers below, and the level of an instance that was never set.
@@ -126,13 +131,16 @@ export async function mountInstances(stage, session, stamp) {
 
   function previewHtml(inst) {
     const [from, to] = [savedLevel(inst), levelOf(inst)];
-    const at = (type, level, tiered) => previewRow(inst, type, level, layer, savedDoc.xpRate, tiered ? savedDoc.monsters : null);
     const before = configured(), after = previewTiers();
-    const rows = [...rosters.get(inst.id)].map(([type, n]) => ({ type, n, was: at(type, from, before), now: at(type, to, after) })).sort((a, b) => b.was.level - a.was.level || a.n - b.n);
+    const rows = [...rosters.get(inst.id)].map(([key, n]) => {
+      const [type, guard] = key.split(':');
+      const at = (level, tiered) => previewRow(inst, type, level, layer, savedDoc.xpRate, tiered ? savedDoc.monsters : null, key === inst.boss);
+      return { type, guard, n, was: at(from, before), now: at(to, after) };
+    }).sort((a, b) => b.was.level - a.was.level || a.n - b.n);
     const cell = (r, k) => r.now[k] === null ? '1–2' : (r.now[k] === r.was[k] ? fmt(r.was[k]) : `<s>${fmt(r.was[k])}</s> <b>${fmt(r.now[k])}</b>`);
     const columns = { level: 'Level', hp: 'Health', blow: 'Blow', xp: `XP ×${savedDoc.xpRate || 1}`, gold: 'Gold' };
     return `<table class="sk-table in-table"><thead><tr><th>Monster</th>${Object.values(columns).map(label => `<th>${label}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr class="bal-rec-row${to === from ? '' : ' changed'}">
-      <td>${esc(nameOf(r.type))}${savedDoc.monsters[r.type]?.hp != null || savedDoc.monsters[r.type]?.dmg != null ? ' <small>· Balance edit</small>' : ''}${r.n > 1 ? ` <small class="sk-muted">×${r.n}</small>` : ''}</td>${Object.entries(columns).map(([k, label]) => `<td data-stat="${label}">${cell(r, k)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      <td>${esc(nameOf(r.type))}${r.guard ? ' · guard' : r.type === inst.boss ? ' · boss' : ''}${savedDoc.monsters[r.type]?.hp != null || savedDoc.monsters[r.type]?.dmg != null ? ' <small>· Balance edit</small>' : ''}${r.n > 1 ? ` <small class="sk-muted">×${r.n}</small>` : ''}</td>${Object.entries(columns).map(([k, label]) => `<td data-stat="${label}">${cell(r, k)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   }
 
   /** Its gear at the saved level, and at the one typed until that is saved. */
@@ -257,7 +265,7 @@ export async function mountInstances(stage, session, stamp) {
         version = Number(result.version) || version;
         reportEditorVersion(root, version);
         layer = effectiveStatLayer(savedDoc);
-        rosters = instanceRosters(savedDoc);
+        rosters = instanceRosters(savedDoc, true);
         if (describeStatChanges(nextDoc, savedDoc).some((l) => l.startsWith('instances.'))) {
           // An admin service older than this page drops the section: say so rather than lose the edits quietly.
           ui.error = 'Saved, but the admin service did not keep the instance levels: it needs updating first. Your changes are still here, unsaved.';

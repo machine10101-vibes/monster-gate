@@ -5,7 +5,7 @@ import { instanceGearRows, previewRow } from '../src/admin/instances.js';
 import { GEAR, SETS, gearById, setById } from '../src/data/catalog.js';
 import { monsterHitDamage } from '../src/data/combatStats.js';
 import { gearInstance } from '../src/data/instanceGear.js';
-import { INSTANCES, instanceAt, instanceById } from '../src/data/instances.js';
+import { INSTANCES, instanceAt, instanceById, isBossPost } from '../src/data/instances.js';
 import { applyStatOverrides, clearStatOverrides } from '../src/data/statOverrides.js';
 import { effectiveStatLayer } from '../supabase/functions/_shared/statBounds.js';
 
@@ -56,14 +56,15 @@ test('all instances agree on boss strength and comparable equipment, from minimu
     const byHome = Map.groupBy(ms, (m) => instanceAt(m.homeX, m.homeZ));
     for (const inst of INSTANCES) {
       const here = byHome.get(inst);
-      const boss = here.find((m) => m.type === inst.boss);
+      const final = m => isBossPost(inst, m.type, m.homeX, m.homeZ);
+      const boss = here.find(final);
       assert.equal(boss.level, level, inst.id);
       check(inst.id + ' HP', boss.maxHp, 'boss HP');
       check(inst.id + ' blow', hit(boss), 'boss blow');
       for (const m of here) {
-        const row = previewRow(inst, m.type, level, {});
+        const row = previewRow(inst, m.type, level, {}, 1, {}, final(m));
         assert.deepEqual([m.level, m.maxHp, hit(m)], [row.level, row.hp, row.blow], m.type);
-        if (m.type === inst.boss) continue;
+        if (final(m)) continue;
         assert.ok(m.level <= Math.max(1, level - 1) && m.maxHp < boss.maxHp && hit(m) <= hit(boss), m.type);
         check(m.id + ' HP', m.maxHp);
         check(m.id + ' blow', hit(m));

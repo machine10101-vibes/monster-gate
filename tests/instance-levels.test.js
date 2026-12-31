@@ -144,7 +144,7 @@ test('the bestiary and the sign at the gate follow the instance', () => {
   assert.equal(instanceHint(sign, cove), 'Blacktide Cove. For hunters of level 70 and up.');
   apply(doc({ piratecove: 900 }));
   assert.match(instanceHint(sign, cove), /level 99 and up/);
-  assert.equal(instanceHint(sign, inside('ice')[0]), sign);
+  assert.match(instanceHint(sign, inside('ice')[0]), /level 99 and up/);
 });
 
 test('the dashboard preview shows what World 1 will make of it', () => {
@@ -279,8 +279,8 @@ test('the saved level is the one level: Balance, Content and the Group Finder al
   const list = ladder(99);
   assert.deepEqual(list.map((i) => i.level), [...list.map((i) => i.level)].sort((a, b) => a - b));
   assert.equal(list.find((i) => i.id === 'sunlesscourt').level, 90);
-  // As each gate's sign says: the saved level up to a hunter's highest, else the gate's own.
-  assert.deepEqual([finderLevel('hellthrone'), finderLevel('darksycle'), finderLevel('sobekar')], [99, 99, 40]);
+  // Tiering covers unsaved instances too, using their boss's effective level.
+  assert.deepEqual([finderLevel('hellthrone'), finderLevel('darksycle'), finderLevel('sobekar')], [99, 99, 99]);
 });
 
 test('the Instances page has no second level to show', async () => {

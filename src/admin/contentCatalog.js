@@ -15,7 +15,7 @@ import { sanitizeStatOverrides } from '../../supabase/functions/_shared/statBoun
 import { instanceById, instanceLevel, hintOf, bestiaryTuning } from '../data/instances.js';
 import { monsterHitDamage, monsterHp } from '../data/combatStats.js';
 import { itemBound, tradeInfo } from '../data/market.js';
-import { harmlessPay, killXp } from '../data/skillXp.js';
+import { harmlessPay, killPay } from '../data/skillXp.js';
 import { relicSource } from '../data/instanceRelicLoot.js';
 import { craftSkillLabel } from '../data/bowyer.js';
 import { activityPlace, applySpawnEdits, createMonsters, STATS } from '../../server/content.js';
@@ -138,7 +138,9 @@ function build(doc) {
       roster.set(p, new Map());
       posts.set(p, new Map());
     }
-    posts.get(p).set(m.type, m.level);
+    const levels = posts.get(p).get(m.type) || new Map();
+    levels.set(m.level, (levels.get(m.level) || 0) + 1);
+    posts.get(p).set(m.type, levels);
     const r = roster.get(p);
     r.set(m.type, (r.get(m.type) || 0) + 1);
     spawnCount.set(m.type, (spawnCount.get(m.type) || 0) + 1);
@@ -158,10 +160,13 @@ function build(doc) {
   };
   const monsterRow = (id, note) => ({ key: `monsters:${id}`, name: nameOf(id), note, thumb: { kind: 'monster', id } });
   const rosterRows = (r, place) => {
-    const level = id => posts.get(place)?.get(id) ?? levelOf(id);
-    return [...r.entries()]
-      .sort((a, b) => (level(b[0]) || 0) - (level(a[0]) || 0))
-      .map(([id, n]) => monsterRow(id, `×${n}${level(id) != null ? ` · Lv ${level(id)}` : ''}`));
+    return [...r].flatMap(([id, count]) => {
+      // Rift waves have counts but no permanent posts. Use their catalog level.
+      const levels = posts.get(place)?.get(id);
+      if (!levels) return [{ id, level: levelOf(id), n: count }];
+      return [...levels].map(([level, n]) => ({ id, level, n }));
+    }).sort((a, b) => b.level - a.level)
+      .map(({ id, level, n }) => monsterRow(id, `×${n}${level != null ? ` · Lv ${level}` : ''}`));
   };
   const rosterText = (r) => [...r.entries()].map(([id, n]) => `${n} ${nameOf(id)}`).join(', ');
 
@@ -267,6 +272,7 @@ function build(doc) {
     const stats = STATS[id] || d;
     const tuning = bestiaryTuning(id);
     const level = levelOf(id);
+    const pay = killPay(level, tuning);
     const hp = stats.hp == null ? null : monsterHp(tuning?.hp ?? stats.hp);
     const hit = stats.dmg == null ? null : monsterHitDamage(tuning?.dmg ?? stats.dmg, level);
     const inside = instanceOf.get(id) || [];
@@ -280,8 +286,8 @@ function build(doc) {
       desc: [m.desc, m.lore].filter(Boolean).join('\n\n'),
       facts: [['Level', level], ['Health', hp], ['Hit before defense', hit], ['Base damage', tuning ? Math.round(tuning.dmg * 10) / 10 : stats.dmg],
         ['Speed', stats.speed || 2.8], ['Respawn timer', `${Math.max(5, stats.respawn || 30)} s`],
-        ['World 1 gold', stats.passive ? harmlessPay(id).gold.join('–') : Math.max(2, level * 5)],
-        ['World 1 kill XP', Math.round(boostedXp(stats.passive ? harmlessPay(id).xp : killXp(level)))],
+        ['World 1 gold', stats.passive ? harmlessPay(id).gold.join('–') : pay.gold],
+        ['World 1 kill XP', Math.round(boostedXp(stats.passive ? harmlessPay(id).xp : pay.xp))],
         ['Solo gold', id === 'orcscout' ? gold + ' (72%)' : gold], ['Temper', m.temper], ['Style', m.style], ['Habitat', m.habitat], ['Spawn points', total]],
       links: [
         { title: 'Drops', rows: dropsOf(id).map((x) => partRow(x.id, [pct(x.chance), qtyText(x.qty)].filter(Boolean).join(' '))) },

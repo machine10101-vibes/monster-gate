@@ -1212,7 +1212,7 @@ export class Catalog {
     const set = g.set ? setById(g.set) : null;
     const stats =
       g.type === 'weapon'
-        ? g.stats.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')
+        ? [...g.stats, ...(g.item?.stam ? [['Stamina per attack', g.item.stam]] : [])].map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')
         : `<div><small>Slot</small><b>${SLOT_LABEL[g.slot]}</b></div><div><small>Defense</small><b>+${g.def}</b></div>${g.bonus ? `<div><small>Bonus</small><b>${bonusText(g.bonus)}</b></div>` : ''}`;
     const kindTag = g.type === 'weapon' ? WEAPON_LABEL[g.wtype] : `${set ? TIER_LABEL[set.tier] + ' ' : ''}${SLOT_LABEL[g.slot]}`;
     const reqTag = [

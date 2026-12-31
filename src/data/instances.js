@@ -1,3 +1,4 @@
+import { RELIC_DROPS } from './instanceRelics.js';
 import { monsterLevel } from './combatStats.js';
 import { inDarksycleDen } from './darksycleDen.js';
 import { inVolcanoDen } from './volcanoDen.js';
@@ -77,6 +78,17 @@ export const instanceOfMonster = (type) => OWNER.get(type) || null;
 /** The instance a world position is inside, or null. */
 export const instanceAt = (x, z) => INSTANCES.find((i) => i.contains(x, z)) || null;
 
+// Some encounters share a species with the guards outside their final room.
+// The home post decides both stats and loot, even after a pull across the threshold.
+export function isBossPost(inst, type, x, z) {
+  if (!inst || inst.boss !== type) return false;
+  const room = RELIC_DROPS[type]?.find(d => d.instance === inst.id)?.room;
+  if (!room) return true;
+  const den = CAS_DENS[inst.id];
+  const r = den.rooms.find(r => r.id === room);
+  return !!r && Math.hypot(x - den.ox - r.x, z - den.oz - r.z) <= r.r;
+}
+
 /**
  * Ordinary packs sit around 40–50% of the boss's level. Named lieutenants in the longer
  * instances reach 60–85%. Shared types (e.g. the sewers' wraith) are always ordinary packs.
@@ -84,8 +96,7 @@ export const instanceAt = (x, z) => INSTANCES.find((i) => i.contains(x, z)) || n
  * HP is before monsterHp and damage is before monsterHitDamage. Explicit Balance edits retain
  * their old relative scaling, but inherited world defaults do not override an instance's curve.
  */
-export function scaleToInstance(inst, type, level, top, to, edit = {}) {
-  const boss = type === inst.boss;
+export function scaleToInstance(inst, type, level, top, to, edit = {}, boss = type === inst.boss) {
   const rank = Math.max(0.35, Math.min(inst.own.includes(type) ? 0.85 : 0.55, level / top));
   const next = boss ? to : Math.max(1, Math.min(to - 1, Math.round(rank * to + 1e-9)));
   const elite = rank >= 0.6;
@@ -93,6 +104,9 @@ export function scaleToInstance(inst, type, level, top, to, edit = {}) {
   const attack = boss ? 1 : elite ? 0.9 : 0.75;
   return {
     level: next,
+    // Bosses have 2.22 times a pack monster's health at equal level, lieutenants 1.89.
+    // Leave some of that premium to their gear drops.
+    rewardScale: boss ? 2 : elite ? 1.5 : 1,
     hp: edit.hp == null ? Math.round((100 + 20 * next) * health) : edit.hp * (to / top) ** 0.75,
     dmg: edit.dmg == null ? (2 + 1.1 * Math.sqrt(next)) * attack : edit.dmg * (to / top) ** 0.3,
   };
@@ -114,17 +128,22 @@ export function setInstanceLevels(levels, monsters = null) {
 export const savedInstanceLevel = (inst) => set[inst.id] || null;
 export const instanceLevel = (inst) => set[inst.id] || monsterLevel(inst.boss);
 
-function tuning(inst, type) {
+function tuning(inst, type, boss) {
   if (!inst || !edits) return null;
-  return scaleToInstance(inst, type, monsterLevel(type), monsterLevel(inst.boss), instanceLevel(inst), edits[type]);
+  return scaleToInstance(inst, type, monsterLevel(type), monsterLevel(inst.boss), instanceLevel(inst), edits[type], boss);
 }
 
-export const instanceTuning = (type, x, z) => tuning(instanceAt(x, z), type);
+export function instanceTuning(type, x, z) {
+  const inst = instanceAt(x, z);
+  return tuning(inst, type, isBossPost(inst, type, x, z));
+}
 export const bestiaryTuning = (type) => tuning(OWNER.get(type), type);
 
-/** A gate's hint with its "level N" saying the level the guild master set for the instance behind it (a hunter's highest is 99). */
-export const instanceHint = (hint, spawn) => (hint && spawn && Object.keys(set).length ? hintOf(instanceAt(spawn.x, spawn.z), hint) : hint);
+// Once tiering is enabled even an unsaved instance uses its boss's effective level.
+export const tieredInstances = () => Object.keys(set).length > 0;
+export const hunterRecommendation = inst => inst && tieredInstances() ? Math.min(99, instanceLevel(inst)) : null;
+export const instanceHint = (hint, spawn) => (hint && spawn && tieredInstances() ? hintOf(instanceAt(spawn.x, spawn.z), hint) : hint);
 export function hintOf(inst, hint) {
-  const to = inst && set[inst.id];
-  return to && hint ? hint.replace(/\blevel \d+/, `level ${Math.min(99, to)}`) : hint;
+  const to = hunterRecommendation(inst);
+  return to && hint ? hint.replace(/\blevel \d+/, `level ${to}`) : hint;
 }

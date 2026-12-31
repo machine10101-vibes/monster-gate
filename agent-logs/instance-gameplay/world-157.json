@@ -1,0 +1,278 @@
+{
+  "instances": {
+    "ice": {
+      "level": 160
+    },
+    "tide": {
+      "level": 180
+    },
+    "morrow": {
+      "level": 300
+    },
+    "orrery": {
+      "level": 330
+    },
+    "sewers": {
+      "level": 40
+    },
+    "quagmaw": {
+      "level": 230
+    },
+    "skyrend": {
+      "level": 300
+    },
+    "varkarn": {
+      "level": 240
+    },
+    "velthra": {
+      "level": 250
+    },
+    "volcano": {
+      "level": 300
+    },
+    "loomdeep": {
+      "level": 300
+    },
+    "sangrave": {
+      "level": 280
+    },
+    "darksycle": {
+      "level": 250
+    },
+    "bellwarden": {
+      "level": 260
+    },
+    "dawnthrone": {
+      "level": 100
+    },
+    "grimthresh": {
+      "level": 250
+    },
+    "hellthrone": {
+      "level": 100
+    },
+    "hollowmere": {
+      "level": 290
+    },
+    "piratecove": {
+      "level": 70
+    },
+    "riddletomb": {
+      "level": 330
+    },
+    "sunlesscourt": {
+      "level": 90
+    }
+  },
+  "monsters": {
+    "boar": {
+      "level": 8
+    },
+    "tiger": {
+      "hp": 250,
+      "dmg": 9,
+      "level": 25
+    },
+    "pirate": {
+      "hp": 280,
+      "dmg": 5,
+      "level": 20
+    },
+    "oasiscroc": {
+      "level": 40
+    }
+  },
+  "defaults": {
+    "monsters": {
+      "trex": {
+        "hp": 3000,
+        "dmg": 30,
+        "level": 90
+      },
+      "slime": {
+        "hp": 25,
+        "level": 2
+      },
+      "raptor": {
+        "hp": 220,
+        "dmg": 6,
+        "level": 20
+      },
+      "wraith": {
+        "hp": 180,
+        "dmg": 4,
+        "level": 10
+      },
+      "grizzly": {
+        "hp": 320,
+        "dmg": 7,
+        "level": 25
+      },
+      "varkarn": {
+        "hp": 6100,
+        "dmg": 40,
+        "level": 300,
+        "respawn": 500
+      },
+      "orcscout": {
+        "hp": 150,
+        "dmg": 5,
+        "level": 10
+      },
+      "sandworm": {
+        "hp": 1800,
+        "dmg": 15,
+        "level": 80
+      },
+      "scorpion": {
+        "hp": 120,
+        "level": 20
+      },
+      "snowyeti": {
+        "hp": 2000,
+        "level": 80
+      },
+      "volcanum": {
+        "hp": 5000,
+        "dmg": 35,
+        "level": 250
+      },
+      "yetiking": {
+        "dmg": 19,
+        "level": 200
+      },
+      "grandiose": {
+        "hp": 3000,
+        "level": 220
+      },
+      "oasiscroc": {
+        "hp": 600,
+        "dmg": 10,
+        "level": 50
+      },
+      "voidslime": {
+        "hp": 45,
+        "level": 4
+      },
+      "holyknight": {
+        "hp": 1000,
+        "dmg": 22,
+        "level": 80
+      },
+      "orcwarlock": {
+        "hp": 260,
+        "dmg": 8,
+        "level": 13
+      },
+      "orcwarrior": {
+        "hp": 380,
+        "level": 12
+      },
+      "timberwolf": {
+        "hp": 280,
+        "dmg": 5,
+        "level": 15
+      },
+      "tuskbeetle": {
+        "hp": 2000,
+        "dmg": 17,
+        "level": 90
+      },
+      "budgedragon": {
+        "hp": 250,
+        "level": 15,
+        "respawn": 300
+      },
+      "darkelfmage": {
+        "hp": 360,
+        "dmg": 12,
+        "level": 20
+      },
+      "demonknight": {
+        "hp": 1000,
+        "dmg": 22,
+        "level": 80
+      },
+      "lesserdemon": {
+        "hp": 900,
+        "dmg": 10,
+        "level": 90
+      },
+      "cursedpirate": {
+        "hp": 200,
+        "level": 22
+      },
+      "darkelfrogue": {
+        "hp": 410,
+        "dmg": 12,
+        "level": 20
+      },
+      "darkelfscout": {
+        "hp": 400,
+        "dmg": 8,
+        "level": 18
+      },
+      "giantsnowwolf": {
+        "hp": 1200,
+        "dmg": 10,
+        "level": 70
+      },
+      "darkdwarfhunter": {
+        "hp": 420,
+        "dmg": 13,
+        "level": 29
+      },
+      "darksycledragon": {
+        "hp": 3800,
+        "dmg": 22,
+        "level": 230,
+        "respawn": 345
+      },
+      "lavabudgedragon": {
+        "hp": 1800,
+        "dmg": 14,
+        "level": 90,
+        "respawn": 100
+      },
+      "darkdwarfwarrior": {
+        "hp": 600,
+        "dmg": 13,
+        "level": 34
+      },
+      "giantbudgedragon": {
+        "hp": 1500,
+        "dmg": 12,
+        "level": 50,
+        "respawn": 240
+      },
+      "darkdwarfcannoneer": {
+        "hp": 520,
+        "dmg": 14,
+        "level": 30
+      }
+    }
+  },
+  "skills": {
+    "smithing": {
+      "unlocks": {
+        "gold": 35,
+        "rune": 60,
+        "adamite": 50,
+        "mithril": 40,
+        "platinum": 85,
+        "titanium": 70,
+        "dragonite": 95
+      }
+    }
+  },
+  "xpRate": 2,
+  "gearDrops": {
+    "holyknight": {
+      "holyhammer": 0.005
+    },
+    "demonknight": {
+      "demonsword": 0.005,
+      "demonshield": 0.005
+    }
+  }
+}

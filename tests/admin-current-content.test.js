@@ -56,6 +56,14 @@ test('instance previews, drop links and token-only mount prices reflect their so
   assert.ok(saved.items.every(e => e.thumb && !/undefined|NaN/.test(e.sub)));
 });
 
+test('the catalog retains Rift waves and separates guard and boss levels of one species', () => {
+  const saved = savedCatalog({ instances: { deeps: { level: 90 } } });
+  const waves = links(saved, 'instances:rift', 'Monsters in the waves');
+  assert.ok(waves.length && waves.every(r => /^×\d+ · Lv \d+$/.test(r.note)));
+  const beetles = links(saved, 'instances:cas:deeps', 'Monsters inside').filter(r => r.key === 'monsters:tuskbeetle');
+  assert.deepEqual(beetles.map(r => r.note), ['×2 · Lv 90', '×16 · Lv 50']);
+});
+
 test('daily bars count only the visible records and a time-only filter can be cleared', () => {
   const now = Date.UTC(2026, 11, 23, 12);
   const ledger = buildLedger({ wallets: [0, 1, 3, 10, 20].map(i => ({
@@ -134,8 +142,8 @@ test('instance reward previews use World 1 XP rounding and gold at the drafted l
     for (const to of [100, 130]) {
       const row = previewRow(inst, inst.boss, to, {}, rate);
       assert.equal(row.level, to);
-      assert.equal(row.xp, Math.round(Math.round(killXp(row.level) * rate * 10) / 10));
-      assert.equal(row.gold, row.level * 5);
+      assert.equal(row.xp, Math.round(Math.round(killXp(row.level) * 2 * rate * 10) / 10));
+      assert.equal(row.gold, row.level * 10);
     }
   }
 });

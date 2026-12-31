@@ -7,6 +7,7 @@ import { splitGold, splitXp } from '../src/social/rewards.js';
 import { THRONE_GUARDS, THRONE_LORDS } from '../src/data/throneLords.js';
 import { GREAT_TYPES } from '../src/data/greatBosses.js';
 import { GREAT_MOB_TYPES } from '../src/data/greatMobs.js';
+import { BOSS_SPECIALS, specialIn } from '../src/data/bossSpecials.js';
 import { GRAND_HEAVY } from '../src/data/grandBosses.js';
 
 const MAX_DAMAGE = 250;
@@ -325,7 +326,12 @@ export function createCombatLoot({
   function flinch(monster) {
     if (monster.hp <= 0) return;
     const t = now();
-    if (!HEAVY.has(monster.type)) {
+    // Normal hits must not cancel a telegraphed attack every time a party swings.
+    // Explicit stuns still go through the world's stunUntil handling.
+    const { type, state, areaKit } = monster;
+    const skill = state?.endsWith('wind') ? state.slice(0, -4) : state;
+    if (monster.zone === 'cave' && (areaKit?.skills?.[skill] || specialIn(type, state))) return;
+    if (!HEAVY.has(type) && !(monster.zone === 'cave' && BOSS_SPECIALS[type])) {
       monster.stunUntil = Math.max(monster.stunUntil || 0, t + 280);
       if (monster.state === 'windup') monster.state = 'chase';
     } else if (!['windup', 'attack'].includes(monster.state)) {

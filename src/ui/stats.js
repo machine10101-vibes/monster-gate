@@ -201,7 +201,7 @@ export function mountStats(body, game, initial = null) {
       ['Health', `${Math.ceil(p.hp)} / ${p.maxHp}`],
       ['Spirit', `${Math.floor(p.mana)} / ${p.maxMana}`],
       ['Stamina', `${Math.floor(p.stamina)} / ${p.maxStamina}`],
-      ['Armor', `${Math.round(pr.reduction * 100)}% damage reduction`],
+      ['Armor', `${Math.round(pr.reduction * 10000) / 100}% damage reduction`],
       ['Gold', fmt(game.gold)],
       ['Skill points', `${pr.skillPoints().left} unspent`],
     ];

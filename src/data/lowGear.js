@@ -7,6 +7,7 @@
  * so that every class goes home with something from either place. What the walrus and the tortoise leave is for the
  * forge. src/data/grandGear.js joins these tables to the grand instances' and says how often a piece falls.
  */
+import { RIMEWAKE_DEN, CISTERN_DEN } from './lowDens.js';
 import { leaves, melee, shot, spell } from './grandGearKit.js';
 
 /** Parts for the forge. */
@@ -133,10 +134,10 @@ export const LOW_TRINKETS = [
 
 /** What the forge makes of the two beasts. */
 export const LOW_FORGED_WEAPONS = [
-  { id: 'brinemaul', wtype: 'twohammer', name: 'Ice-Breaker', monster: 'brineback', reqLevel: 21, recipe: { brinetusk: 2, rimeiron: 6 },
+  { id: 'brinemaul', wtype: 'twohammer', name: 'Ice-Breaker', monster: 'brineback', reqLevel: RIMEWAKE_DEN.level, recipe: { brinetusk: 2, rimeiron: 6 },
     desc: "The butt of a walrus tusk as thick as a leg, banded twice in rimebound iron, on a haft of ship's oak with rope for a grip. One end is flat and the other end is for the ice.",
     it: melee('twohand', 48, 2.8, 2.3, 0.7, 0.34, 15, 10, 'Two-handed. It makes its own door.') },
-  { id: 'cisternkey', wtype: 'twosword', name: 'The Sluice Key', monster: 'urnback', reqLevel: 31, recipe: { urnshell: 3, viperscale: 6 },
+  { id: 'cisternkey', wtype: 'twosword', name: 'The Sluice Key', monster: 'urnback', reqLevel: CISTERN_DEN.level, recipe: { urnshell: 3, viperscale: 6 },
     desc: "The key that opened the great sluice, as long as a hunter: a flat green bronze blade with two square teeth near the point, a ring for a pommel with a scute of shell set in it, and copper scale round the grip.",
     it: melee('twohand', 60, 3.0, 2.5, 0.6, 0.27, 14, 10, 'Two-handed. It opens things. It is not particular what.') },
 ];

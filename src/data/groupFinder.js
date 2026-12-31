@@ -2,7 +2,7 @@ import { BELLWARDEN_DEN } from './bellwardenDen.js';
 import { BUDGE_NEST } from './budgeNest.js';
 import { CAS_DENS } from './casindoraDens.js';
 import { GRIMTHRESH_DEN } from './grimthreshDen.js';
-import { INSTANCES, instanceLevel, savedInstanceLevel } from './instances.js';
+import { INSTANCES, instanceLevel, hunterRecommendation, tieredInstances } from './instances.js';
 import { MORROW_DEN } from './morrowgauntDen.js';
 import { PIRATE_COVE } from './pirateCove.js';
 import { DEN_LANDINGS } from './portals.js';
@@ -115,20 +115,25 @@ const UNSAID = { sewers: 3, darksycle: 7, volcano: 55, ice: 55, mine: CAS_DENS.d
 const levelAtGate = (id) => UNSAID[id] || (GATES[id] || CAS_DENS[id]).level;
 /** The highest level a hunter reaches (src/data/gathering.js MAX_LEVEL). */
 const TOP = 99;
-/** The hunter level an instance is for: the level the guild master saved for it, else its gate's own, as the gate's sign says (instanceHint). */
+// With tiering off the original gates keep their authored recommendations.
 export function finderLevel(id) {
-  return Math.min(TOP, savedInstanceLevel(finderInstance(id).instance) || levelAtGate(id));
+  return hunterRecommendation(finderInstance(id).instance) ?? Math.min(TOP, levelAtGate(id));
 }
 
 /** An instance is within reach up to this many levels above the hunter; a group makes up for some. */
 const REACH = 10;
-/** However low the hunter, the gentlest few are always worth trying. */
+/** Only the original ladder guarantees starter encounters. */
 const GENTLEST = 3;
 /** Every instance, the easiest first, and whether it is within reach of a hunter of this level. */
 export function ladder(level) {
-  return FINDER_INSTANCES.map((i) => ({ ...i, level: finderLevel(i.id) }))
-    .sort((a, b) => a.level - b.level || instanceLevel(a.instance) - instanceLevel(b.instance) || a.name.localeCompare(b.name))
-    .map((i, n) => ({ ...i, suits: n < GENTLEST || i.level <= (level || 1) + REACH }));
+  const active = tieredInstances();
+  return FINDER_INSTANCES.map((i) => ({ ...i, level: finderLevel(i.id), bossLevel: instanceLevel(i.instance) }))
+    .sort((a, b) => a.level - b.level || a.bossLevel - b.bossLevel || a.name.localeCompare(b.name))
+    .map((i, n) => {
+      // Apply reach before capping. A level 89 hunter is not ten levels below a 330 boss.
+      const minimum = active ? Math.min(TOP, i.bossLevel - REACH) : i.level - REACH;
+      return { ...i, suits: (!active && n < GENTLEST) || minimum <= (level || 1) };
+    });
 }
 
 /** Only real roles this class can fill, each once. A class World 1 does not know may be anything. */

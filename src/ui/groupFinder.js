@@ -178,16 +178,16 @@ export function mountFinder(game) {
   let told = '';
   function sortRows() {
     const now = ladder(finder.level);
-    const say = now.map((i) => `${i.id}${i.level}${i.suits}`).join();
+    const say = now.map((i) => `${i.id}:${i.level}:${i.bossLevel}:${i.suits}`).join();
     if (say === told) return;
     told = say;
     const place = new Map(now.map((i, n) => [i.id, n]));
     rows.sort((a, b) => place.get(a.id) - place.get(b.id));
     rows.forEach((r, n) => {
-      const { level, suits } = now[n];
+      const { level, suits, bossLevel } = now[n];
       Object.assign(r, { level, suits });
       const em = r.row.querySelector('em');
-      em.textContent = `Level ${level}+`;
+      em.textContent = bossLevel > level ? `Lv ${level}+ · Boss ${bossLevel}` : `Level ${level}+`;
       em.classList.toggle('hard', !suits);
       em.title = `For hunters of level ${level} and up${suits ? '' : ', well above yours'}`;
       list.append(r.cell);

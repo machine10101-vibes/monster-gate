@@ -28,7 +28,7 @@ import { matchPoints } from '../src/data/combatPoints.js';
 import { STAND_IN_AGAIN_MS, STAND_IN_ALONE_MS, STAND_IN_MS, STAND_IN_POINTS, standInMove, standInSkill } from '../src/data/standIns.js';
 import { PVP_LEVEL, PVP_TIERS, pvpTier, tierRange } from '../src/data/pvpTiers.js';
 import { BACKSTAB_MULT, backstabWeapon, isBehind } from '../src/systems/rogue.js';
-import { armorReduction, hitChance, hunterLevel, mitigatedDamage, strengthMultiplier } from '../src/data/combatStats.js';
+import { armorDefense, hitChance, hunterLevel, mitigatedDamage, strengthMultiplier } from '../src/data/combatStats.js';
 
 const DEFAULT_RATING = 1000;
 const PROPOSAL_MS = 20_000;
@@ -45,8 +45,8 @@ const BLOW_PLAIN = 18;
 const BLOW_SHARE = 0.045;
 const BLOW_BEAR = 0.3;
 /**
- * Everybody is sent out in the Colosseum's own padding, which takes this share of a blow; armour adds to it up to what
- * the best of it takes anywhere (armorReduction), so every piece still counts and nobody comes out in next to nothing.
+ * Everybody is sent out in the Colosseum's own padding, which takes this share of a blow.
+ * Keep the arena's 50% ceiling independent of extra protection against monsters.
  */
 const PADDING = 0.25;
 const ARMOR_BEST = 0.5;
@@ -108,7 +108,8 @@ function heftOf(session, target, even = null) {
 }
 /** What is left of a blow by the time it is through their guard: exact, for it is rounded once, when it lands. */
 function softened(target, raw, even = null) {
-  const worn = (even ? Math.min(ARMOR_BEST, even.defense * DEF_PER_POINT) : armorReduction(usableArmor(target), arenaWeapon(target))) / ARMOR_BEST;
+  const defense = even ? even.defense : armorDefense(usableArmor(target), arenaWeapon(target));
+  const worn = Math.min(ARMOR_BEST, defense * DEF_PER_POINT) / ARMOR_BEST;
   return mitigatedDamage(raw * 1000, even ? EVEN_LEVEL : statLevel(target, 'defense'), PADDING + worn * (ARMOR_BEST - PADDING)) / 1000;
 }
 
