@@ -31,7 +31,7 @@ const at = (o) => stance(o, UP);
 
 /* ------------------------------------------------------------ his attacks ------------------------------------------------------------ */
 
-const REAP_COIL = at({ lean: 0.3, twist: 0.95, turn: 0.42, crouch: 0.16, rx: 0.54, ry: -0.28, rz: 0.85, re: -1.31, rb: -3.99, ra: 1.27, rr: -2.4, lx: 0.07, ly: -1, lz: 0.65, le: -2.0, z0: 0.24, z1: -0.2, hy: -0.35, jaw: 0.25 });
+const REAP_COIL = at({ lean: 0.3, twist: 0.95, turn: 0.42, crouch: 0.16, rx: 0.54, ry: -0.28, rz: 0.50, re: -1.31, rb: -3.99, ra: 1.27, rr: -2.4, lx: 0.07, ly: -1, lz: 0.65, le: -2.0, z0: 0.24, z1: -0.2, hy: -0.35, jaw: 0.25 });
 // On one leg, the other drawn up behind it: he turns on that foot as a gate does on its post.
 const REAPING = at({ lean: 0.24, twist: 0.1, turn: 0.05, crouch: 0.1, rx: 0.58, ry: -0.91, rz: 1.07, re: -0.18, rb: -3.98, ra: 1.17, rr: -2.08, lx: 0.19, ly: -0.96, lz: 1.3, le: -1.05, x1: -0.14, z1: 0, x0: -0.02, z0: -0.16, u0: 0.17, hz: -0.22, hx: -0.06, jaw: 0.4 });
 const REAPED = at({ lean: 0.36, twist: -0.7, turn: -0.32, crouch: 0.18, rx: 0.57, ry: -0.27, rz: 1.42, re: -1.94, rb: 1.33, ra: 1.19, rr: -3.14, lx: -0.6, ly: -0.7, lz: 1.02, le: -1.31, z0: -0.1, z1: 0.24, hy: 0.35, hz: 0.24, jaw: 0.3 });

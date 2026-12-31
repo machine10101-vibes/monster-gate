@@ -111,8 +111,8 @@ export const MOVES = {
     rows: [[-0.8, null], [-0.36, COILS], [-0.02, COILS], [0.07, SPRINGS, 'out'], [0.2, TUCKS], [0.33, TUCKS], [0.46, OPENS], [0.58, LANDS, 'out'], [0.7, LANDS], [1.15, null]],
     more: [
       [-0.8, null], [-0.36, { yaw: 0, pitch: -0.7, cant: 1.4, ay: 0.1, ap: -0.5, reach: 0.92, draw: 0.6 }], [-0.1, { yaw: 0, pitch: -0.86, cant: 1.52, ay: 0, ap: -0.62, reach: 1, draw: 0.88, stars: 1.8 }], [0, { yaw: 0, pitch: -0.9, cant: 1.54, ay: 0, ap: -0.62, reach: 1, draw: 0.94, stars: 2.2 }],
-      [0.012, { ...FREE, yaw: 0, pitch: -0.9, cant: 1.54, ay: 0, ap: -0.6, reach: 1, stars: 2.4 }], [0.16, { ...FREE, yaw: 0, pitch: -0.2, cant: 1.56, ay: 0.3, ap: -0.1, reach: 0.9, stars: 1.6 }], [0.34, { ...FREE, yaw: 0, pitch: -0.1, cant: 1.56, ay: 0.4, ap: -0.3, reach: 0.8, stars: 1.4 }],
-      [0.56, { ...FREE, yaw: 0.2, pitch: -0.1, cant: 1.44, ay: 0.7, ap: -0.1, reach: 1 }], [0.7, { ...FREE, yaw: 0.2, pitch: -0.14, cant: 1.4, ay: 0.7, ap: -0.14, reach: 0.98 }], [1.15, null],
+      [0.012, { ...FREE, yaw: 0, pitch: -0.9, cant: 1.54, ay: 0, ap: -0.6, reach: 1, stars: 2.4 }], [0.16, { ...FREE, yaw: 0, pitch: -0.2, cant: 0.5, ay: -0.15, ap: -1.7, reach: 0.5, stars: 1.6 }], [0.34, { ...FREE, yaw: 0, pitch: -0.2, cant: 0.5, ay: -0.15, ap: -1.7, reach: 0.5, stars: 1.4 }],
+      [0.56, { ...FREE, yaw: 0.2, pitch: -0.1, cant: 1.44, ay: 0.3, ap: -0.1, reach: 1 }], [0.7, { ...FREE, yaw: 0.2, pitch: -0.14, cant: 1.4, ay: 0.7, ap: -0.14, reach: 0.98 }], [1.15, null],
     ],
   },
   pinning: {
@@ -438,7 +438,7 @@ function flies(m) {
   const a = -TAU * lerp(u, smooth(u), 0.6);
   const mid = (B0.hip + 3) * U * 0.94;
   root.rotation.set(a, 0, 0);
-  root.position.set(0, HIGH * 4 * u * (1 - u) + mid - mid * cos(a), -mid * sin(a));
+  root.position.set(0, HIGH * 4 * u * (1 - u) + mid - mid * cos(a), 0.5 * 4 * u * (1 - u) - mid * sin(a));
 }
 
 /* ------------------------------------------------------------ the end of her ------------------------------------------------------------ */

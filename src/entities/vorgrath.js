@@ -249,7 +249,7 @@ export const WINGS = {
   rises: { open: 1, back: 0.3, up: 0.56, over: 0 },
   beats: { open: 1, back: 0.1, up: -0.62, over: 0.3 },
   wraps: { open: 0.3, back: -1.24, up: -0.3, over: 0.1 },
-  lands: { open: 1, back: 0.34, up: 0.34, over: 0 },
+  lands: { open: 1, back: 0.62, up: 0.4, over: 0 },
   coils: { open: 1, back: 1.24, up: 0.2, over: -0.1 },
   sweeps: { open: 1, back: -1.1, up: 0.06, over: 0 },
   fills: { open: 0.62, back: 0.5, up: 0.3, over: 0 },

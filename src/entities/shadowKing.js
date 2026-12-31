@@ -58,8 +58,8 @@ export const KING_KIND = {
     ],
     // Down on his fingertips with the sword drawn back; and he is where its point is.
     shadowstep: [
-      stance({ lean: 0.56, tip: 0.16, twist: 0.66, turn: 0.3, crouch: 0.34, fwd: -0.08, rx: 0.8, ry: 0.12, rz: 0.39, re: -2.03, rb: -0.27, ra: -0.52, rr: 0.36, lx: -0.7, ly: 0, lz: 0.1, le: -0.12, z0: 0.44, z1: -0.5, hx: -0.24, hy: -0.4 }, UP),
-      stance({ lean: 0.5, tip: 0.16, twist: -0.5, turn: -0.24, crouch: 0.26, fwd: 0.2, rx: -1.03, ry: 0.2, rz: -0.66, re: -2.1, rb: -0.37, ra: 0.32, rr: -0.98, lx: 0.85, ly: 0, lz: 0.7, le: -0.2, z0: -0.56, z1: 0.62, hx: -0.16, hy: 0.3 }, UP), { swing: 0.13, late: 0, past: 0.04, hold: 0.5, back: 0.55 },
+      stance({ lean: 0.56, tip: 0.16, twist: 0.66, turn: 0.3, crouch: 0.34, fwd: -0.42, rx: 0.8, ry: 0.12, rz: 0.39, re: -2.03, rb: -0.27, ra: -0.52, rr: 0.36, lx: -0.7, ly: 0, lz: 0.1, le: -0.12, z0: 0.44, z1: -0.5, hx: -0.24, hy: -0.4 }, UP),
+      stance({ lean: 0.5, tip: 0.16, twist: -0.5, turn: -0.24, crouch: 0.26, fwd: -0.36, rx: -1.10, ry: 0.2, rz: -0.66, re: -2.1, rb: -0.37, ra: 0.30, rr: -0.98, lx: 0.85, ly: 0, lz: 0.7, le: -0.2, z0: -0.56, z1: 0.62, hx: -0.16, hy: 0.3 }, UP), { swing: 0.13, late: 0, past: 0.04, hold: 0.5, back: 0.55 },
     ],
     // His hand goes down to the floor, open; then up, closed, and what lies under the floor comes up with it.
     grasp: [

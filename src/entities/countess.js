@@ -329,7 +329,7 @@ function runs(m, { s, blow, k }) {
     for (let i = 0; i < DROPS; i++) {
       const a = (i / DROPS) * PI * 2;
       const q = (i % 4) / 3;
-      const l = 0.62 + 0.9 * f * (0.6 + 0.4 * q);
+      const l = 0.62 + 0.55 * f * (0.6 + 0.4 * q);
       put(i, _v.set(sin(a) * l, 0.05 + 4 * f * (1 - f) * (0.35 + 0.75 * q) * (0.7 + 0.3 * cos(a * 8)), cos(a) * l), (1.7 - 0.7 * q) * (1 - f * 0.8));
     }
   }
