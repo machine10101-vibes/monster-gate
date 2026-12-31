@@ -9,6 +9,7 @@
  * default GitHub Pages build. Waygate / trystero is untouched.
  */
 
+import { recordBlow } from '../systems/huntPrep.js';
 import { PartyDraws } from '../ui/partyDraws.js';
 import * as worldView from './worldView.js';
 import { onEnchantHurt, phoenixRebirth } from '../systems/enchanting.js';
@@ -868,6 +869,7 @@ export class MmoClient {
         // A blow that comes from a point of its own (a ceiling spike) bursts and knocks back from there.
         const from = knockFrom(msg);
         if (Number(msg.damage) > 0 && player.pos) {
+          recordBlow(player, by?.def?.name || by?.name || by?.type || (from ? 'Hazard' : 'Monster'), Number(msg.damage), performance.now());
           // The cry of a blow taken, as Player.hurt plays it; every screen nearby hears it from this hunter's
           // 'hurt' flourish (hurtFx tells them; src/net/remoteFx.js).
           this.game?.audio?.hurt?.();

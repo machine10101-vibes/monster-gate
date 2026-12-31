@@ -203,6 +203,13 @@ const PAGES = [
     rows: ({ game, hud }) => [
       { label: 'Lock skill hot buttons', note: 'Stops a long press from changing a skill bubble.', className: 'set-hotbar-controls', control: checkbox('set-skill-lock', hud.hotbarLocked, (on) => hud.setSkillHotbarLocked(game, on)) },
       { label: 'Lock item hotbar', note: 'Stops a long press from changing an item slot.', control: checkbox('set-item-hotbar-lock', hud.itemHotbarLocked, (on) => hud.setItemHotbarLocked(on)) },
+      ...['A', 'B'].map(slot => {
+        const control = el('span');
+        control.style.cssText = 'display:flex;gap:5px;flex-wrap:wrap';
+        control.append(button('Save', { onClick: () => game.itemPreset(slot, true) }),
+          button('Use', { onClick: () => game.itemPreset(slot, false) }));
+        return { label: 'Item layout ' + slot, note: 'This hunter on this device', control };
+      }),
       { label: 'Weapon cursor', note: 'The mouse pointer shows your weapon.', control: checkbox('set-wcur', weaponCursorEnabled(), (on) => { setWeaponCursorEnabled(on); applyWeaponCursor(game); }) },
     ],
     defaults: ({ game, hud }) => {

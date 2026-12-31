@@ -3,6 +3,8 @@ import { graphicsRestored, onGraphicsRestored, watchCanvas } from '../engine/gra
 import { PATTERNS, WEAVER, WOVEN_SETS, isLoomwork, isWovenGear, wovenOf } from '../data/weaving.js';
 import { LEATHER_SETS, TANNER, isLeatherGear, isLeatherwork } from '../data/leather.js';
 import { STALKERS, stalkerBlurb } from '../data/rogueSets.js';
+import { missingParts, preference } from '../systems/huntPrep.js';
+import { relicById } from '../data/instanceRelics.js';
 import { relicSource } from '../data/instanceRelicLoot.js';
 import { ALL_GEAR_DROPS as GEAR_DROPS, CORE_SLOTS, dropsOf, GEAR, MATERIALS, MATERIAL_ORDER, MONSTERS, SETS, SLOT_LABEL, TIER_LABEL, WEAPON_LABEL, armorPieces, gearById, monsterById, setById, weapons } from '../data/catalog.js';
 import { MONSTER_BUILDERS, DEFS } from '../entities/monsters.js';
@@ -843,6 +845,46 @@ export class Catalog {
 
   /* ----------------------------- grid ------------------------------ */
 
+  pinned(kind) {
+    const key = this.progress?.address;
+    if (!key) return null;
+    if (this.pinOwner !== key) {
+      this.pinOwner = key;
+      this.pins = { recipe: gearById(preference(this.progress, 'recipe')), relic: relicById(preference(this.progress, 'relic')) };
+      this.pinLine = '';
+    }
+    return this.pins[kind];
+  }
+
+  recipeLine(g) {
+    const need = missingParts(this.progress, g, id => MATERIALS[id]?.name || GOODS[id]?.name || id);
+    return g.name + ' · ' + (need.length ? need.join(', ') + ' left' : 'All materials collected');
+  }
+
+  checkPin() {
+    const g = this.pinned('recipe');
+    if (!g?.recipe || g.found) return;
+    const line = this.recipeLine(g);
+    if (this.pinLine && this.pinLine !== line && !this.game.hud.panelOpen) this.game.hud.toast(line, 2500);
+    this.pinLine = line;
+  }
+
+  pinButton(g, kind) {
+    const button = el('button', 'cat-btn');
+    button.type = 'button';
+    const paint = () => { button.textContent = (this.pinned(kind)?.id === g.id ? 'Unpin ' : 'Pin ') + kind; };
+    paint();
+    button.onclick = () => {
+      const item = this.pinned(kind)?.id === g.id ? null : g;
+      if (!preference(this.progress, kind, item?.id || null)) return this.game.hud.toast('Device storage unavailable.');
+      this.pins[kind] = item;
+      if (kind === 'recipe') this.pinLine = item ? this.recipeLine(item) : '';
+      paint();
+      if (item) this.game.hud.toast(kind === 'recipe' ? this.pinLine : 'Pinned to your catalog and Group Finder.');
+    };
+    return button;
+  }
+
   renderGrid() {
     const pr = this.progress;
     const root = el('div', 'cat');
@@ -863,6 +905,17 @@ export class Catalog {
       tabs.appendChild(b);
     }
     root.appendChild(tabs);
+    for (const kind of ['recipe', 'relic']) {
+      const g = this.pinned(kind);
+      if (!g || !pr.smithKnown(g) || !pr.gearSeen(g)) continue;
+      const shortcut = el('button', 'cat-btn');
+      shortcut.type = 'button';
+      shortcut.style.cssText = 'white-space:normal;height:auto;text-align:left';
+      shortcut.textContent = kind === 'recipe' ? this.recipeLine(g)
+        : g.name + ' · ' + (pr.crafted(g.id) ? 'Collected' : relicSource(g));
+      shortcut.onclick = () => this.goto({ type: 'gear', id: g.id });
+      root.appendChild(shortcut);
+    }
     if (this.forge) {
       root.appendChild(el('div', 'cat-forge', `<b>Bram the Blacksmith</b> Bars from the smithy become armor and weapons of that metal, plus arrowheads of every metal. Each piece wants a Smithing level. Fletch the arrows at the Fletching menu, then wear a quiver. The carving knife is already in your bag.`));
       root.appendChild(this.forgeBench());
@@ -1228,6 +1281,8 @@ export class Catalog {
       info.appendChild(el('h4', null, g.monster === 'smith' ? 'Bars needed' : woven ? 'Cloth and fur needed' : sewn ? 'Parts and cloth needed' : tanned ? `${isLeatherGear(g) ? 'Leather' : 'Parts, leather'} and plates needed` : 'Parts and bars needed'));
       info.appendChild(this.recipeChips(g));
     }
+    if (!g.found && Object.keys(g.recipe || {}).length) info.appendChild(this.pinButton(g, 'recipe'));
+    if (relicById(g.id)) info.appendChild(this.pinButton(g, 'relic'));
     const actions = el('div', 'cat-actions');
     if (!pr.crafted(g.id)) {
       if (g.found) {
