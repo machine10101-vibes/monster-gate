@@ -198,12 +198,12 @@ function build(doc) {
     const lead = instance?.boss;
     const top = instance ? instanceLevel(instance) : den.level;
     const e = add({
-      cat: 'instances', id: place, name: den.name, group: 'Casindora instances', thumb: lead ? { kind: 'monster', id: lead } : null,
+      cat: 'instances', id: place, name: den.name, group: `${den.land || 'Casindora'} instances`, thumb: lead ? { kind: 'monster', id: lead } : null,
       level: top ?? null,
       note: top != null ? `Lv ${top}` : '',
-      sub: `Casindora · ${den.banner?.[0] || ''}`,
+      sub: `${den.land || 'Casindora'} · ${den.banner?.[0] || ''}`,
       desc: [den.enterNote, hintOf(instance, den.hint)].filter(Boolean).join(' '),
-      facts: [['Continent', 'Casindora'], ['Area', den.banner?.[0]], ['Level', top], ['Boss', lead ? nameOf(lead) : ''], ['Monsters', rosterText(r)]],
+      facts: [['Continent', den.land || 'Casindora'], ['Area', den.banner?.[0]], ['Level', top], ['Boss', lead ? nameOf(lead) : ''], ['Monsters', rosterText(r)]],
       links: [{ title: 'Monsters inside', rows: rosterRows(r, place) }],
     });
     noteInstance(r, e.key);
@@ -449,7 +449,7 @@ function sortGroups(cat, names) {
     : cat === 'armor' ? ARMOR_SLOT_ORDER.map((s) => SLOT_LABEL[s])
       : cat === 'tools' ? ['Starter tools', 'Pickaxes', 'Hatchets', 'Fishing & kit tools']
         : cat === 'resources' ? GOODS_GROUPS.map(([, label]) => label)
-          : cat === 'instances' ? ['Boss dens', 'Casindora instances', 'Gate Rift', 'Activities']
+          : cat === 'instances' ? ['Boss dens', 'Noreldin instances', 'Casindora instances', 'Gate Rift', 'Activities']
             : cat === 'monsters' ? ['Den bosses', 'Den & instance monsters', 'Overworld']
               : cat === 'mounts' ? ['Mounts', 'Ranger pets', 'Mage elementals'] : [];
   const rank = (n) => {

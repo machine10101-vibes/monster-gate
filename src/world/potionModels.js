@@ -16,7 +16,7 @@ const J = (c, x, y, z, s = 0, a = 0.07) => jitter(c, a, hash3(x, y, z, s));
  * sides; `fill` is the liquid level (height); `deep` the colour at the bottom of the liquid.
  *
  * A few are not plain glass: `metal` is a vessel you cannot see into but for a small window (and `dents` where it has
- * been knocked), `split` holds a second brew on the right, `mark` is a line cut round it at the level, `tint` coloured
+ * been knocked, `hoops` round it at those heights, `staves` if it is a cask, and `bloom` the frost or the green on it, thickest above a height), `split` holds a second brew on the right, `mark` is a line cut round it at the level, `tint` coloured
  * glass, and `stars` lights that hang in the drink.
  */
 export const POTION_STYLES = {
@@ -118,6 +118,19 @@ export const POTION_STYLES = {
     profile: [[0, 2.7], [0.4, 3.1], [7.2, 3.1], [8.4, 2.5], [9, 1.3], [12.8, 1.2], [13.2, 1.6], [14, 1.6]],
     cork: 0x2a1a14, wax: 0x141016, collar: 0xb8bccc, label: 0x1c1620, ink: 0xe0e4f0,
   },
+  /* What the Rimewake and the Dry Cistern still had to drink (LOW_FLASKS in src/data/lowGear.js). */
+  // The last of the longship's mead, in a cask no bigger than a fist, white with cold about the shoulders.
+  jarlsmead: {
+    brew: 0xd8861e, deep: 0x2c1206, fill: 7.4, metal: 0x5a3a20, sheen: 0x707c88, staves: true, hoops: [0.75, 2.25, 6.25, 7.75], bloom: [0xc4dbe6, 5],
+    profile: [[0, 3.1], [0.3, 3.3], [4.1, 4.2], [7.9, 3.3], [8.2, 3.1], [8.7, 1.5], [10, 1.4], [10.3, 1.8], [11, 1.8]],
+    cork: 0x8a6034, cord: 0x7a5aa0,
+  },
+  // A round copper flask, gone green about the seams, stoppered in the same.
+  lastwater: {
+    brew: 0x58c8f0, deep: 0x14507c, fill: 6.2, metal: 0x8a4a22, sheen: 0xd89a58, hoops: [4.25], bloom: [0x3c8070, 99, 0.7],
+    profile: [[0, 2], [0.5, 2.8], [2, 3.8], [4.2, 4.2], [6.4, 3.7], [7.8, 2.4], [8.6, 1.4], [10.6, 1.2], [11, 1.8], [11.8, 1.8]],
+    cork: 0xa8622e, wax: 0xd89a58, cord: 0x6a2450,
+  },
 };
 
 /** Bottles that only appear as goods (a brew bottle for a forage sap). */
@@ -187,7 +200,17 @@ export function paintPotion(put, kind, { res = 2, glass = 'shell', seed = 7 } = 
             const [kx, ky, kr] = st.dents ? (a > 0 ? [1.5, 5.2, 1.3] : [-1.5, 6, 1]) : [0, 0, 0];
             const knock = kr && b < 0 ? Math.hypot(a - kx, h - ky) / kr : 9;
             const side = (a * 0.8 + b * 0.35) / R;
-            const seam = pane < 1.6 || (!st.dents && Math.abs(h - 1.3) < 0.3);
+            const seam = pane < 1.6 || (st.hoops ? st.hoops.some((at) => Math.abs(h - at) < 0.3) : !st.dents && Math.abs(h - 1.3) < 0.3);
+            if (st.bloom && pane > 1.6) {
+              // Frost lies on what faces up, thinning downward; verdigris grows wherever it likes.
+              const patch = hash3(Math.floor(av / 2), Math.floor(bv / 2), Math.floor(hv / 2), seed + 14) * 0.7 + hash3(av, bv, hv, seed + 15) * 0.3;
+              if (patch > (h - st.bloom[1] > 0 ? 0.86 - (h - st.bloom[1]) * 0.13 : st.bloom[2] ?? 0.9)) { put(av, bv, hv, J(st.bloom[0], av, bv, hv, seed + 2, 0.05)); continue; }
+            }
+            if (st.staves && !seam && knock >= 1) {
+              const stave = ((Math.atan2(b, a) / Math.PI) * 7 + 14.5) % 1;
+              put(av, bv, hv, J(shade(st.metal, (stave < 0.16 ? 0.5 : 1 + (hash3(Math.floor((Math.atan2(b, a) / Math.PI) * 7 + 14.5), Math.floor(h * 0.5), 0, seed) - 0.5) * 0.3) * (side > 0.45 ? 0.75 : 1)), av, bv, hv, seed + 2, 0.05));
+              continue;
+            }
             put(av, bv, hv, J(seam ? st.sheen : knock < 1 ? (h > ky - 0.2 ? shade(st.metal, 0.6) : st.sheen) : side < -0.5 && side > -0.8 ? st.sheen : shade(st.metal, side > 0.45 ? 0.72 : side > 0 ? 0.9 : 1.06), av, bv, hv, seed + 2, 0.03));
             continue;
           }

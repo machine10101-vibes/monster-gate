@@ -18,6 +18,12 @@ import maskedcount from './bosses/maskedcount.js';
 import chandelierwidow from './bosses/chandelierwidow.js';
 import belfryfiend from './bosses/belfryfiend.js';
 import undyinglord from './bosses/undyinglord.js';
+import sigrunn from './bosses/sigrunn.js';
+import brineback from './bosses/brineback.js';
+import rimejarl from './bosses/rimejarl.js';
+import wellbreaker from './bosses/wellbreaker.js';
+import urnback from './bosses/urnback.js';
+import viperqueen from './bosses/viperqueen.js';
 import clockhound from './mobs/clockhound.js';
 import cogmite from './mobs/cogmite.js';
 import kennelhound from './mobs/kennelhound.js';
@@ -29,6 +35,7 @@ import candlecrawler from './mobs/candlecrawler.js';
  */
 export const GRAND_FAMILIES = [
   lanternmaiden, brassbull, stararcher, twainblade, tidecrab, weigher, midnightsting, clockworklion, starwright, sunwyrm,
-  bleedingknight, moonbound, larderthing, redhuntress, bloodabbess, headsman, maskedcount, chandelierwidow, belfryfiend, undyinglord,
+  bleedingknight, moonbound, larderthing, redhuntress, bloodabbess, headsman, maskedcount, chandelierwidow, belfryfiend, undyinglord, wellbreaker, urnback, viperqueen,
+  sigrunn, brineback, rimejarl,
   clockhound, cogmite, kennelhound, candlecrawler,
 ].filter(Boolean);

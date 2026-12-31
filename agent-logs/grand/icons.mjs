@@ -1,6 +1,6 @@
 /**
- * Icons of what the Starfall Orrery and Castle Sangrave give up, for the hotbar: every weapon and every flask, taken
- * from the sculpts themselves:
+ * Icons of what the Starfall Orrery, Castle Sangrave, the Rimewake and the Dry Cistern give up, for the hotbar: every
+ * weapon and every flask, taken from the sculpts themselves:
  *
  *   node agent-logs/grand/icons.mjs [sheet.html]    writes src/ui/iconsGrand.js, and a page to look at them on
  *
@@ -84,9 +84,9 @@ for (const [ids, view, turn] of [[weapons, weaponView, Math.PI / 4], [Object.key
 if (missing.length) console.log('no sculpt yet:', missing.join(', '));
 if (!missing.length || process.argv.includes('--partial')) {
   writeFileSync(`${ROOT}src/ui/iconsGrand.js`, `/**
- * Icons of the Starfall Orrery's and Castle Sangrave's weapons and flasks, ${SIDE} dots a side. Written by
- * agent-logs/grand/icons.mjs from the sculpts in src/entities/grand/wear/ and src/world/potionModels.js; do not edit by
- * hand.
+ * Icons of the weapons and flasks of the Starfall Orrery, Castle Sangrave, the Rimewake and the Dry Cistern, ${SIDE} dots a
+ * side. Written by agent-logs/grand/icons.mjs from the sculpts in src/entities/grand/wear/ and
+ * src/world/potionModels.js; do not edit by hand.
  *
  * pal is six hex digits to a colour, rows are parted by a stroke: A is the first colour, a full stop is empty.
  */

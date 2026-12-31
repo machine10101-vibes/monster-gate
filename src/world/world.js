@@ -85,6 +85,7 @@ import { buildWeaverCorner } from './weaverCorner.js';
 import { buildLeatherShop } from './leatherShop.js';
 import { buildTrainerCamps } from './trainerCamps.js';
 import { clearGateGrounds, markGateDressing } from './gateClearing.js';
+import { placeProwGate, placeWellheadGate } from './lowGates.js';
 import { buildKeepModels } from './keeps.js';
 import { placeTeleportPortals } from './teleport.js';
 import { placeRuneGate } from './runeGate.js';
@@ -842,6 +843,8 @@ export class World {
     registerCharterSpots(this);
     this.placeGrottoGate();
     this.placeIronhideGate();
+    placeProwGate(this);
+    placeWellheadGate(this);
     this.placeBasinGate();
     this.placeCoveGate();
     this.placeSunlessGate();
@@ -990,7 +993,9 @@ export class World {
     this.castleSangrave = cas.sangrave;
     this.hollowmere = cas.hollowmere;
     this.loomdeep = cas.loomdeep;
-    this.casDens = [cas.deeps, cas.sewers, cas.mine, cas.blackrock, cas.titanfold, cas.emberdeep, cas.hellmaw, cas.riddletomb, cas.orrery, cas.sangrave, cas.hollowmere, cas.loomdeep];
+    this.rimewake = cas.rimewake;
+    this.dryCistern = cas.drycistern;
+    this.casDens = [cas.deeps, cas.sewers, cas.mine, cas.blackrock, cas.titanfold, cas.emberdeep, cas.hellmaw, cas.riddletomb, cas.orrery, cas.sangrave, cas.hollowmere, cas.loomdeep, cas.rimewake, cas.drycistern];
     // Theirs too are made on entry, so the gate covers the wait (cave.js, goThrough).
     for (const den of this.casDens) den.opened = false;
     // The mine's ore are World 1 nodes: registered now so node states reach them before anyone goes down.

@@ -18,6 +18,9 @@ import { HEX_BOLT, NOCT } from '../data/darkPrince.js';
 import { EMBER, IRON_BOLT } from '../data/blackRock.js';
 import { buildArbalest } from './arbalest.js';
 import { buildSlagmaster } from './slagmaster.js';
+import { RIME, RIME_BOLT } from '../data/lowBosses.js';
+import { buildRimeSinger } from './grand/mobs/rimesinger.js';
+import { buildRimeRaider } from './grand/mobs/rimeraider.js';
 import { buildCinderThrall } from './cinderThrall.js';
 import { buildEmberCaster } from './emberCaster.js';
 import { buildFlamecaller } from './flamecaller.js';
@@ -38,6 +41,9 @@ import { buildPaleFootman } from './grand/mobs/footman.js';
 import { buildRedHandmaid } from './grand/mobs/handmaid.js';
 import { buildSpringwinder } from './grand/mobs/springwinder.js';
 import { buildStarReader } from './grand/mobs/starReader.js';
+import { buildDustviper } from './grand/mobs/dustviper.js';
+import { buildFangcaster } from './grand/mobs/fangcaster.js';
+import { VENOM_BOLT, VIPER } from '../data/lowBosses.js';
 import { buildTombJackal } from './tombJackal.js';
 import { buildEmbalmer } from './embalmer.js';
 import { buildSunVizier } from './sunVizier.js';
@@ -99,9 +105,9 @@ const GREAT_GUARDS = Object.keys(GREAT_MOBS).filter((t) => GREAT_MOBS[t].kind !=
 export const LEAD = 0;
 /** The guards of the two great instances who have a body and a way of moving of their own. */
 const REMADE = { courtthrall: buildCourtThrall, bloodacolyte: buildBloodAcolyte, gravehusk: buildGraveHusk, hiveguard: buildHiveGuard, mothcaller: buildMothCaller };
-export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'hellbrute', 'hellcaller', 'chainwarden', 'tombjackal', 'embalmer', 'sunvizier', 'brasssentinel', 'starreader', 'springwinder', 'palefootman', 'redhandmaid', 'castlehalberd', ...GREAT_GUARDS]);
+export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'hellbrute', 'hellcaller', 'chainwarden', 'tombjackal', 'embalmer', 'sunvizier', 'brasssentinel', 'starreader', 'springwinder', 'palefootman', 'redhandmaid', 'castlehalberd', 'rimeraider', 'rimesinger', 'dustviper', 'fangcaster', ...GREAT_GUARDS]);
 /** Those who stand off and shoot down a marked line: the gunner's pistol, the hexer's bolt of shadow, the arbalest's crossbow, a giant's boulder, a cinderkin's fire, a demon's burning skull, the tomb's scarabs and its noon, a star, a drop of blood. */
-const SHOOTERS = new Set(['gunner', 'darkelfhexer', 'darkdwarfbolt', 'cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', 'starreader', 'redhandmaid', ...GREAT_CASTERS]);
+const SHOOTERS = new Set(['gunner', 'darkelfhexer', 'darkdwarfbolt', 'cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', 'starreader', 'redhandmaid', 'rimesinger', 'fangcaster', ...GREAT_CASTERS]);
 /** The dark elves: their steel leaves violet light, not gold. */
 const ELVES = new Set(['darkelfblade', 'darkelfhexer', 'shadowguard']);
 /** The dark dwarfs: their iron leaves the light of the forge. */
@@ -116,6 +122,10 @@ const ENTOMBED = new Set(['tombjackal', 'embalmer', 'sunvizier']);
 /** The guards of the Starfall Orrery and of Castle Sangrave: starlight off brass, and blood off silver. */
 const ORRERY = new Set(['brasssentinel', 'starreader', 'springwinder']);
 const CASTLE = new Set(['palefootman', 'redhandmaid', 'castlehalberd']);
+/** The Dustvipers of the Dry Cistern: venom. */
+const VIPERS = new Set(['dustviper', 'fangcaster']);
+/** The crew of the Rimewake: ice, and the light under it. */
+const WAKE = new Set(['rimeraider', 'rimesinger']);
 /** What each shooter throws, and the line it marks first. */
 const SHOT = {
   darkelfhexer: ['hexbolt', HEX_BOLT], darkdwarfbolt: ['ironbolt', IRON_BOLT],
@@ -123,7 +133,7 @@ const SHOT = {
   embercaster: ['emberbolt', EMBER_BOLT], flamecaller: ['sunbolt', EMBER_BOLT],
   hellcaller: ['skullbolt', HELL_BOLT], embalmer: ['scarabbolt', TOMB_BOLT], sunvizier: ['noonlance', TOMB_BOLT],
   bloodacolyte: ['bloodbolt', COURT_BOLT], mothcaller: ['mothbolt', COURT_BOLT],
-  starreader: ['starbolt', STAR_BOLT], redhandmaid: ['blooddrop', BLOOD_BOLT],
+  starreader: ['starbolt', STAR_BOLT], redhandmaid: ['blooddrop', BLOOD_BOLT], rimesinger: ['rimeshard', RIME_BOLT], fangcaster: ['venomdart', VENOM_BOLT],
 };
 /** What src/data/grandBosses.js says of one of the guards of the two great halls. */
 const guard = (type, build) => {
@@ -168,6 +178,10 @@ export const DEFS = {
   palefootman: guard('palefootman', buildPaleFootman),
   redhandmaid: guard('redhandmaid', buildRedHandmaid),
   castlehalberd: guard('castlehalberd', buildCastleHalberd),
+  rimeraider: guard('rimeraider', buildRimeRaider),
+  rimesinger: guard('rimesinger', buildRimeSinger),
+  dustviper: guard('dustviper', buildDustviper),
+  fangcaster: guard('fangcaster', buildFangcaster),
 };
 
 export const FX = {
@@ -245,6 +259,12 @@ const BLOOD_FX = { spark: [BLOOD.white, BLOOD.bloodHi, 0xffffff], tele: BLOOD.bl
 FX.palefootman = { ...FX.pirate, ...BLOOD_FX, burst: [BLOOD.wine, BLOOD.silverHi, BLOOD.blood], death: [BLOOD.wine, BLOOD.silver, BLOOD.pale, BLOOD.blood], plateY: 3.7 };
 FX.redhandmaid = { ...FX.pirate, ...BLOOD_FX, burst: [BLOOD.cloth, BLOOD.pale, BLOOD.blood], death: [BLOOD.black, BLOOD.pale, BLOOD.blood, BLOOD.bloodDeep], plateY: 3.1 };
 FX.castlehalberd = { ...FX.pirate, ...BLOOD_FX, burst: [BLOOD.black, BLOOD.silver, BLOOD.blood], death: [BLOOD.black, BLOOD.silverDeep, BLOOD.wine, BLOOD.blood], plateY: 5.1, heavy: true };
+const RIME_FX = { spark: [RIME.white, RIME.ice, RIME.light], tele: RIME.light };
+FX.rimeraider = { ...FX.pirate, ...RIME_FX, burst: [RIME.ice, RIME.white, RIME.iron], death: [RIME.iron, RIME.iceHi, RIME.fur, RIME.light], plateY: 2.9 };
+FX.rimesinger = { ...FX.pirate, ...RIME_FX, burst: [RIME.ice, RIME.white, RIME.lightHi], death: [RIME.iceDeep, RIME.iceHi, RIME.ironDeep, RIME.light], plateY: 3.4 };
+const VIPER_FX = { spark: [VIPER.venomHi, VIPER.venom, 0xffffff], tele: VIPER.venom };
+FX.dustviper = { ...FX.pirate, ...VIPER_FX, burst: [VIPER.scale, VIPER.copper, VIPER.venom], death: [VIPER.scaleDeep, VIPER.scale, VIPER.copper, VIPER.sand], plateY: 3.0 };
+FX.fangcaster = { ...FX.pirate, ...VIPER_FX, burst: [VIPER.sand, VIPER.silk, VIPER.venom], death: [VIPER.silk, VIPER.sand, VIPER.gold, VIPER.venomDeep], plateY: 3.5 };
 FX.drownedpirate = {
   ...FX.cursedpirate,
   spark: [0xd0f6ff, 0x6ae8ff, 0xffffff],
@@ -568,8 +588,9 @@ function firePistol(m, ax, ay, az, looksOnly) {
   const tint = DEMONS.has(m.type) ? HELL : ENTOMBED.has(m.type) ? SUN : null;
   const star = ORRERY.has(m.type);
   const blood = CASTLE.has(m.type);
+  const venom = VIPERS.has(m.type);
   // The hexer's bolt leaves the knot of shadow in its hand; a giant's boulder, a cinderkin's fire and the rest leave theirs.
-  if (gun && (hex || rock || fire || tint || star || blood)) gun.getWorldPosition(at);
+  if (gun && (hex || rock || fire || tint || star || blood || venom)) gun.getWorldPosition(at);
   const dist = Math.hypot(ax - m.x, az - m.z);
   m.shotAt = [ax, ay, az];
   const T = looksOnly ? Math.max(0.12, felBoltMs(dist) / 1000 - (m.t || 0)) : Math.max(0.12, dist / FEL_BOLT.speed);
@@ -620,6 +641,22 @@ function firePistol(m, ax, ay, az, looksOnly) {
     scatter(g, at.x, at.y, at.z, [BLOOD.bloodHi, BLOOD.blood, BLOOD.bloodDeep], 14, 3.6, 0.1, 0.45, 9, 1.2);
     g.audio.tone(190, 0.22, 'sine', 0.12, -90);
     g.audio.tone(420, 0.1, 'triangle', 0.06, -240);
+    return;
+  }
+  if (WAKE.has(m.type)) {
+    // Off the strings: a cold note, and the crack of ice after it.
+    g.vfx?.flash?.(at.x, at.y, at.z, RIME.light, 2, 0.14);
+    scatter(g, at.x, at.y, at.z, [RIME.white, RIME.ice, RIME.light], 12, 4, 0.08, 0.4, 5, 0.7);
+    g.audio.tone(587, 0.5, 'triangle', 0.09, -40);
+    g.audio.tone(1760, 0.09, 'square', 0.03, -900);
+    return;
+  }
+  if (venom) {
+    // Spat: a hiss, and wet after it.
+    g.vfx?.flash?.(at.x, at.y, at.z, VIPER.venom, 1.7, 0.14);
+    scatter(g, at.x, at.y, at.z, [VIPER.venomHi, VIPER.venom, VIPER.venomDeep], 14, 3.8, 0.09, 0.4, 7, 1);
+    g.audio.tone(2400, 0.16, 'sawtooth', 0.03, -900);
+    g.audio.tone(520, 0.14, 'triangle', 0.08, -300);
     return;
   }
   if (quarrel) {
@@ -961,6 +998,8 @@ function warmed(m, t) {
   else if (ENTOMBED.has(m.type)) m.model.mat.emissive.setRGB(k * 0.56, k * 0.4, k * 0.09);
   else if (ORRERY.has(m.type)) m.model.mat.emissive.setRGB(k * 0.2, k * 0.36, k * 0.66);
   else if (CASTLE.has(m.type)) m.model.mat.emissive.setRGB(k * 0.72, k * 0.05, k * 0.09);
+  else if (WAKE.has(m.type)) m.model.mat.emissive.setRGB(k * 0.14, k * 0.5, k * 0.6);
+  else if (VIPERS.has(m.type)) m.model.mat.emissive.setRGB(k * 0.4, k * 0.62, k * 0.06);
   else if (DWARFS.has(m.type) || CINDERKIN.has(m.type)) m.model.mat.emissive.setRGB(k * 1.1, k * 0.42, 0.0);
   else if (m.type === 'stoneseer') m.model.mat.emissive.setRGB(k, k * 0.7, 0.05);
   else m.model.mat.emissive.setRGB(k, 0.1, 0.0);

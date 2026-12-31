@@ -43,6 +43,10 @@ const OF = {
   brasssentinel: 'gold', starreader: 'star', springwinder: 'gold', clockhound: 'gold', cogmite: 'gold',
   bleedingknight: 'blood', moonbound: 'moon', larderthing: 'stone', redhuntress: 'blood', bloodabbess: 'blood', headsman: 'steel', maskedcount: 'silver', chandelierwidow: 'fire', belfryfiend: 'stone', undyinglord: 'blood',
   palefootman: 'steel', redhandmaid: 'blood', castlehalberd: 'steel', kennelhound: 'blood', candlecrawler: 'fire',
+  // The Rimewake's.
+  rimeraider: 'ice', rimesinger: 'ice', sigrunn: 'steel', brineback: 'water', rimejarl: 'ice',
+  // The Dry Cistern's.
+  dustviper: 'venom', fangcaster: 'venom', wellbreaker: 'stone', urnback: 'water', viperqueen: 'venom',
 };
 const THRONE = /^(throne|dusk|umbra|void|gloom|night|shade|shadow)/;
 export const edgeOf = (type) => EDGE[OF[type] || (THRONE.test(type) ? 'shadow' : 'claw')];

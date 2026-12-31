@@ -31,6 +31,8 @@ export const BOSS_TIPS = {
   grimthresh: [null, 'The scythe goes round him twice, the second time wider. Stand right up against him: it passes overhead.'],
   sunwyrm: [null, 'Twelve lines, one after another. Stand between two of them and away from him: the last stroke goes up right under him.'],
   sunlessduke: ['Eclipse', 'Darkness breaks out in a wide ring round him: stand right up against him. Once he is hurt, five long lines run out ahead of him: get behind him.'],
+  rimejarl: ['Downdrag', 'He puts his ice fist through the floor and hauls, and everything in a wide ring is dragged in and struck: stand right up against him. The long marks are his wake: step out to the side.'],
+  viperqueen: ['Tail Scythe', 'She winds herself tight and the tail goes round in a wide ring: get right in against her coil. When the mark is a full circle close about her, get away.'],
   ysmera: ['Broodburst', 'Her brood breaks out of the floor in a wide ring: stand right up against her. Once she is hurt, five long lines run out ahead of her: get behind her.'],
   undyinglord: [null, 'The storm closes in from outside. Wait in the middle, then step out through a ring that has already shut.'],
 };

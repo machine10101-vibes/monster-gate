@@ -51,7 +51,8 @@ export const ARCTIC_SPECS = {
     knolls: [[34, 44, 11, 4.6], [100, 40, 10, 4.2], [64, 100, 9, 3.4], [124, 80, 8, 3.8], [30, 110, 7, 2.5]],
     ice: [[100, 104, 15, 10], [40, 112, 8, 6]],
     pads: [[62, 62, 10, 3.8]],
-    roads: [[[0, 70], [60, 72], [100, 50], [70, 0]]],
+    // The second runs down to the mere: the Frozen Prow, over the Rimewake (src/world/lowGates.js).
+    roads: [[[0, 70], [60, 72], [100, 50], [70, 0]], [[100, 50], [114, 62], [116, 78], [110, 90], [100, 92]]],
     dress: { pines: 70, dead: 26, bushes: 24, flowers: 24, clusters: 18, spires: 8, rocks: 40, boulders: 16, mounds: 70, snowmen: 1 },
     bones: [[62, 62]],
   },

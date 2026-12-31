@@ -13,12 +13,12 @@ const ONE_HANDED_HAMMERS = new Set([
   'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer',
   'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer',
   'gorrimhammer', 'blackrockhammer', 'hellhammer', 'sphinxhammer',
-  'oramundhammer', 'orsolenhammer', 'vanehammer', 'tidehammer', 'stinghammer', 'wyrmhammer', 'larderhammer',
+  'oramundhammer', 'orsolenhammer', 'vanehammer', 'tidehammer', 'stinghammer', 'wyrmhammer', 'larderhammer', 'sigrunnhammer',
   ...METALS.map((metal) => `${metal.id}onehammer`),
 ]);
 
 /** Greatswords named for themselves or for their boss, so their kind cannot be read from the name. */
-const NAMED_GREATSWORDS = new Set([...LEGEND_SWORD_IDS, ...GREAT_GREATSWORDS]);
+const NAMED_GREATSWORDS = new Set([...LEGEND_SWORD_IDS, ...GREAT_GREATSWORDS, 'cisternkey']);
 
 export function weaponFamily(item = {}, heldKind = item.held || '') {
   const held = String(heldKind || item.held || item.id || '').toLowerCase();
