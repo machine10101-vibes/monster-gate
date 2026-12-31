@@ -34,7 +34,7 @@ export const RIMEWAKE_DEN = {
     { id: 'strand', name: 'The Frozen Strand', x: 80, z: 180, r: 15, h: 2.0, dressed: 'strand' },
     { id: 'floe', name: "Brineback's Floe", x: 122, z: 171, r: 14, h: 1.8, dressed: 'floe' },
     // The hole the walrus comes up by.
-    { id: 'breach', name: 'The Breach', x: 144, z: 164, r: 9, h: 1.8, lake: 6, dressed: 'floe' },
+    { id: 'breach', name: 'The Breach', x: 140, z: 165, r: 9, h: 1.8, lake: 6, dressed: 'floe' },
     { id: 'hall', name: 'The Longship Hall', x: 80, z: 126, r: 18, h: 2.6, dressed: 'hall' },
     { id: 'runes', name: 'The Rune Hollow', x: 36, z: 134, r: 10, h: 2.6, dressed: 'runes' },
     { id: 'howe', name: "The Jarl's Howe", x: 80, z: 62, r: 24, h: 3.4, dressed: 'howe' },

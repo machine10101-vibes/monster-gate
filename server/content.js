@@ -367,7 +367,7 @@ export function activityPlace(entity) {
     if (inFishingCharter(x, z)) return 'charter';
     const inst = instanceAt(x, z);
     if (!inst || inst.id === 'darksycle') return 'cave';
-    return inst.land === 'Casindora' ? `cas:${inst.id}` : inst.id;
+    return CAS_DENS[inst.id] ? `cas:${inst.id}` : inst.id;
   }
   return zone;
 }

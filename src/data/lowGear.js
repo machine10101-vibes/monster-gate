@@ -109,9 +109,9 @@ export const LOW_SUITS = [
 
 /** Whole shields that are nobody's suit, each drawn under its own name. */
 export const LOW_SHIELDS = [
-  { id: 'sigrunnshield', name: 'The Raven Board', monster: 'sigrunn', def: 4, req: { reqDefense: 18 }, bonus: { hp: 15 },
+  { id: 'sigrunnshield', name: 'The Raven Board', monster: 'sigrunn', def: 4, req: { reqDefense: 18 }, bonus: { hp: 20 },
     desc: "A round shield of limewood planks painted deep blue with a white raven across it, wings out, rimmed in rawhide and iron, with a domed boss that has been hit a great many times by people who should have hit something else." },
-  { id: 'urnbackshield', name: "Old Urnback's Scute", monster: 'urnback', def: 6, req: { reqDefense: 28 }, bonus: { hp: 25 },
+  { id: 'urnbackshield', name: "Old Urnback's Scute", monster: 'urnback', def: 6, req: { reqDefense: 28 }, bonus: { hp: 30 },
     desc: "One plate of the Cistern Tortoise's shell, six-sided and ringed like a tree, set in a frame of green copper with a band of blue tile round it and a little moss that is doing very well." },
 ];
 

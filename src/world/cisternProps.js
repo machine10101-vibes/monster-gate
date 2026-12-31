@@ -279,7 +279,7 @@ export function buildClutch(seed) {
   }
   return pieces(K, G);
 }
-/** A shed skin, ten metres of it, thrown over the ground in loops. */
+/** A shed skin, three metres of it, thrown over the ground in loops. */
 export function buildShedSkin(seed) {
   const [K] = trio(seed + 820);
   const pts = along((t) => [Math.sin(t * 6.2 + seed) * 0.9 * (1 - t * 0.3), 0.13 + Math.abs(Math.sin(t * 9)) * 0.1, (t - 0.5) * 3.4], 26);

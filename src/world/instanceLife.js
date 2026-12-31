@@ -267,9 +267,9 @@ export const INSTANCE_THEMES = {
   },
   rimewake: {
     life: [['bat', 6]], sigil: { r: 3.4, color: 0x62e8e0 },
-    // The ice, the ship and the stones are the Rimewake's own: only the foot of its walls is dressed here.
+    // The ice, the ship and the stones are the Rimewake's own: the shared rocks carry moss, and none grows down here.
     rock: [0x4a6e80, 0xc8e4ec],
-    wall: ['rock', 'pebbles'],
+    wall: ['pebbles'],
     clutter: ['pebbles', 'bones'],
     wallRate: 0.03, clutterRate: 0.004, hoard: false,
     motes: { style: DRIFT, color: 0xe8fbff, density: 0.3, size: 0.07, span: 6, speed: 0.24, additive: true },
@@ -278,7 +278,7 @@ export const INSTANCE_THEMES = {
     life: [['bat', 10]], sigil: { r: 3.4, color: 0x9ad43a },
     // The brick, the serpents and the pools are the cistern's own: only the foot of its walls is dressed here.
     rock: [0x6a4630, 0xb08a60],
-    wall: ['pebbles', 'rock', 'bones'],
+    wall: ['pebbles', 'bones'],
     clutter: ['pebbles', 'urn'],
     wallRate: 0.04, clutterRate: 0.005, hoard: false,
     motes: { style: DRIFT, color: 0xffdca8, density: 0.24, size: 0.07, span: 5, speed: 0.16, additive: true },

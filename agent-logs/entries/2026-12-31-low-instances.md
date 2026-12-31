@@ -20,3 +20,48 @@ area above Gilantre and one in the desert area by the Oasis."
   cutting they share), `lowGates.js` (both gates' ground) and a trail to each.
 - Four quests: The Long Row (Sela Thornwick, Gilantre) and The Dry Season (Sabine Farrow, Gilantre).
 - Six on-hit effects: `src/systems/lowProcs.js`.
+
+## Checks
+- `npm run build`: passes. `node server/scripts/smoke.mjs`: ok (two clients). `npm run test:persistence`: 63/63.
+- `npm test`: running when this was committed; see the next commit.
+- Browser core loop (move, attack, evade, take a quest and move it on, in at a gate and walk about): all pass, at both new gates and at the Orrery and Sangrave, no page errors.
+- Looked at in the game: both gates by day, every hall, both wards, all ten monsters in their halls, all the gear.
+- Not done: a party of two real clients through a new hall. World 1's own tests cover its spawns, wards, drops and party copies.
+
+## Failures
+Times are UTC. Task: low instances.
+
+| When | Iteration | What was tried | Error | Root cause | Retry and outcome |
+|---|---|---|---|---|---|
+| 12-30 | 1 | Pictures of the halls | only fog; then `reading 'name'` | The hunter was moved, not entered; the new monsters had no codex page or model yet | `enterCave`, pages and models added; good |
+| 12-30 | 1-3 | `scripts/gen-roam-spots.mjs` | `page.evaluate: Execution context was destroyed, most likely because of a navigation` (three times) | Its dev server watches the tree, and files were being edited | Ran a scratch copy with the watcher off; 379 posts |
+| 12-30 | 1 | `quest-integrity` | `some quest hunts rimesinger` | No quest hunted the Skalds | An objective added; passes |
+| 12-30 | 1 | `grand-gear`, "each of the twenty" | 26, not 20 | The test counts the great masters; the six new bosses share their rows | The test leaves out `LOW_BOSSES`; passes |
+| 12-30 | 1 | Urnback's well-house | parts of it missing | A NaN in a carved shape deletes its voxels without a word | Clamped |
+| 12-30 | 1 | Nazreth | her tail differed between two screens, and she drifted sideways | A random facing leaked into the tail; the slither moved the body, not the track | Facing used only while travelling, track fixed to the floor |
+| 12-30 | 1 | Two mauls, a key blade, the Skald's boots | haft and pommel through the fist, soles 0.2 mm over the limit | Grip lengths copied from a taller weapon | Shortened; pass |
+| 12-31 | 1 | `npm test`, `admin-content` | `den rimewake missing` | `activityPlace` in `server/content.js` told dens by land, and these are the first of their kind on Noreldin | It asks `CAS_DENS` now; passes |
+| 12-31 | 1 | `npm test`, `balance-rescale` | `sigrunnshield health bonus is in the new scale` (5 !== 0) | Health goes in tens; two shields gave 15 and 25 | 20 and 30; passes |
+| 12-31 | 1 | `npm test`, `casindora-settlements` | `rimewake: 156 open cells cannot be reached` | Brineback's breach lay 23.1 m from his floe, their radii are 23 | The breach moved 4 m nearer, floors generated again; passes |
+| 12-31 | 1 | A look at the breach | mossy green stones on the ice | `instanceLife.js`'s shared rock always carries moss | Left out of both halls |
+| 12-31 | 1-2 | Checklist pictures of the hall pieces | black shapes | `withSkins` samples sheets a worker has yet to paint | Wait for them; good |
+
+Three failures here have one shape: a test that lists or measures every den, gear or boss found the new rows only in the full run.
+Proposed (needs a person's yes): name in AGENTS.md the tests to run first when a den or gear is added: `admin-content`,
+`balance-rescale`, `casindora-settlements`, `grand-gear`, `quest-integrity`, `den-floors`.
+
+## Known and left
+- Brineback sinks up to 0.3 m into the floor in his belly slide. Hrodvar's rising bergs hide what is behind them for about a second.
+- Nazreth's tail is 12 m long and can pass through a wall when she turns beside one.
+- The two boss suits draw 350,000 to 368,000 triangles each, a little over the heaviest suit before them (334,000).
+- The low bosses have five attacks each and no grand finisher.
+
+## Checklists
+- 91 cards added and claimed ("doing"): monsters 10, armor 18, weapons 14, materials 6, environment and terrain 43. Icons: nothing new.
+- After release: mark them done, then make the Google Drive copies again. The Drive copies do not have these cards yet.
+
+## Release status
+- On the branch only. Not merged, not deployed.
+- `supabase/migrations/20261230235900_world_reward_low_instances.sql` (38 rewards) is written and NOT applied. Until it is, World 1 cannot
+  pay out the new gear. When applied: rename it to the version it is given, and update the tests that read it by name
+  (`ice-den`, `throne-gear`, `giant-gear`, `instance-relics`, `orc-drops`, `court-delve-drops`).
