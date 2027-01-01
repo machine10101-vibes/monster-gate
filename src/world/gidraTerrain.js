@@ -827,14 +827,16 @@ function surface(g, c, slope, X, Z) {
   }
   if (g.pool !== undefined && g.pool > h) zone = ZONE.LAKE;
   // River banks: shingle and sand in a strip that breaks up into the grass.
+  // High on the mountain there is no sand: bare wet stone instead.
+  const bank = g.code === 'A' && h + (d - 0.5) * 6 > 13 ? [TILE.STONE, 0.94, 0.97, 1.05] : BEACH[g.code];
   if (c.riverWater !== null) {
-    [tile, r, gr, b] = past(f, 0.5, 0.08) || c.ford > 0.3 ? [TILE.GRAVEL, 1.1, 1.14, 1.2] : BEACH[g.code];
+    [tile, r, gr, b] = past(f, 0.5, 0.08) || c.ford > 0.3 ? [TILE.GRAVEL, 1.1, 1.14, 1.2] : bank;
     zone = ZONE.LAKE;
     forest = 0;
   } else if (c.nearRiver < 3.8 && !g.lake && h >= WATER_SURFACE && g.style !== 'column' && g.style !== 'stair') {
     if (!past(c.nearRiver, 1.7, 1.5) && h < (c.riverLevel ?? 99) + 1.5 + d * 0.7) {
       if (d > 0.66) [tile, r, gr, b] = [TILE.GRAVEL, 1.06, 1.08, 1.12];
-      else [tile, r, gr, b] = BEACH[g.code];
+      else [tile, r, gr, b] = bank;
       forest = 0;
     }
   }
