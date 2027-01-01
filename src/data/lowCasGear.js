@@ -93,7 +93,7 @@ export const LOW_CAS_SUITS = [
   },
   {
     id: 'bangbottleset', name: 'The Walking Kettle', monster: 'bangbottle', tier: 'metal', role: 'Warrior, Paladin', req: { reqDefense: 35 },
-    stats: { hp: 120, stamina: 18, melee: 0.03 }, bonus: 'Full set: +120 max health, +18 max stamina and +3% melee damage.',
+    stats: { hp: 120, stamina: 18, crit: 0.03 }, bonus: 'Full set: +120 max health, +18 max stamina and +3% critical chance.',
     blurb: "The Fusemaster's own boiler suit, taken in for somebody taller: copper plate riveted over iron, brass pipes along the arms, a gauge over the heart with its needle well into the red, and steam at the collar. It is very well made. It had to be. Dropped piece by piece by Grand Fusemaster Bangbottle.",
     pieces: [
       ['helm', 'bangbottlehelm', 'Kettle Helm', 4, 'A round copper helm with a spout at the back, a little lid that lifts on a hinge at the top, and two thick green lenses in brass rims.'],

@@ -132,11 +132,11 @@ const moves = {
       m.sent = i.at < 0 ? n : 0;
       if (i.at > -1 && i.at < -0.36) trails(m, 'sends', q, { x: 0, y: 1, z: 0 }, 44);
     },
-    strike(m, { g, marks, sfx, shake }) {
-      marks.forEach((q, i) => later(g, 0.02 * i, () => {
+    strike(m, { g, s, x, y, z, yaw, sfx, shake }) {
+      KIT.spots('skyrockets', x, z, yaw).forEach((q, i) => later(g, 0.02 * i, () => {
         const C = [L, ...COLOURS][i % 5];
-        boom(g, C, q.x, q.y, q.z, q.r, { k: 0.6, light: i < 2 ? 4 : 0 });
-        g.vfx.sparks(q.x, q.y + 0.8, q.z, [C.hi, C.hue], 16, 7, 0.11, 0.9, 7, 5, 0.7);
+        boom(g, C, q.x, y, q.z, s.r, { k: 0.6, light: i < 2 ? 4 : 0 });
+        g.vfx.sparks(q.x, y + 0.8, q.z, [C.hi, C.hue], 16, 7, 0.11, 0.9, 7, 5, 0.7);
         sfx(80 + 22 * i, 0.4, 'square', 0.12, -40);
       }));
       tone(g, 1400, 0.5, 'triangle', 0.06, -1000);

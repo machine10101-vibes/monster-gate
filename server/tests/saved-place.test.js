@@ -31,6 +31,6 @@ test('a hunter saved off the map, as inside a Casindora instance was before, com
     const p = spawnPoseFromRow({ name: 'Mira', state: { hunter: { x, y: 3, z: 900, realm: 'cave' } } }, { zone: 'cave' });
     assert.deepEqual([p.x, p.z, p.zone], [den.ox + den.spawn.x, den.oz + den.spawn.z, 'cave'], key);
   }
-  const lost = spawnPoseFromRow({ name: 'Mira', state: { hunter: { x: 2450, y: 3, z: 900, realm: 'cave' } } }, { zone: 'cave' });
+  const lost = spawnPoseFromRow({ name: 'Mira', state: { hunter: { x: 2280, y: 3, z: 900, realm: 'cave' } } }, { zone: 'cave' });
   assert.deepEqual([lost.x, lost.z, lost.zone], [72, 72.5, 'Oakhollow'], 'with no instance in line, in Oakhollow');
 });
