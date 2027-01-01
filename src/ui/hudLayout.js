@@ -14,6 +14,12 @@ export const CLOCK_W = 78;
 export const CLOCK_H = 34;
 export const QUEST_MAX_W = 240;
 export const TOUCH_ATTACK_W = 84;
+export const MENU_SHORT_COLS = 4;
+export const MAP_SHORT = 105;
+/** The smallest a scaled menu button gets. */
+export const MENU_TAP_MIN = 30;
+/** The fight bubbles' box: the attack button in its bottom right corner and two rings of bubbles around it. */
+export const TOUCH_FAN = { w: 220, h: 200, reach: 193, edge: 6, short: 0.8 };
 
 export const HUD_VIEWPORTS = [
   { name: 'phone-landscape', w: 844, h: 390, touch: true },
@@ -24,10 +30,11 @@ export const HUD_VIEWPORTS = [
 
 export function fitMenuButtons(h, { touch = false, count = MENU_COUNT, pad = 12 } = {}) {
   const short = touch && h <= 500;
-  const cols = short ? 2 : 1;
-  const rows = Math.ceil(count / cols);
+  // A phone on its side: two rows of four under the minimap, so the bottom corner is the attack button's.
+  const cols = short ? MENU_SHORT_COLS : 1;
+  const rows = short ? Math.ceil((count - 1) / cols) : count; // the desktop horseshoe is hidden on touch
   const minSize = touch ? (short ? 28 : 32) : 28;
-  const maxSize = touch ? 40 : 44;
+  const maxSize = touch ? (short ? 36 : 40) : 44;
   const gaps = Math.max(0, rows - 1);
   const inner = Math.max(minSize, h - pad * 2 - (short ? 24 : 0));
   let size = maxSize;
@@ -44,7 +51,7 @@ export function fitMenuButtons(h, { touch = false, count = MENU_COUNT, pad = 12 
     size = Math.max(minSize, Math.floor((inner - Math.max(0, gap) * gaps) / rows));
   }
   const height = size * rows + Math.max(0, gap) * gaps;
-  const colW = size * cols + (cols > 1 ? Math.max(0, gap) : 0);
+  const colW = size * cols + Math.max(0, gap) * (cols - 1);
   return { size, gap: Math.max(0, gap), colW, height, cols, rows };
 }
 
@@ -65,14 +72,14 @@ export function phoneHudScale({ w, h, touch }) {
 /** Menu button sizes at a HUD scale below 1. */
 export function scaleMenu(menu, ui = 1) {
   if (!(ui < 1)) return menu;
-  const size = Math.round(menu.size * ui);
+  const size = Math.max(MENU_TAP_MIN, Math.round(menu.size * ui));
   const gap = Math.max(0, Math.round(menu.gap * ui));
   const gaps = Math.max(0, menu.rows - 1);
   return {
     ...menu,
     size,
     gap,
-    colW: size * menu.cols + (menu.cols > 1 ? gap : 0),
+    colW: size * menu.cols + gap * (menu.cols - 1),
     height: size * menu.rows + gap * gaps,
   };
 }
@@ -338,7 +345,9 @@ export function hudRects(vp, { questOpen = false } = {}) {
 
   const mmScale = touch ? 0.78 : 1;
   const mm = 142 * mmScale;
-  const minimap = rect('minimap', colX - mm - 8, 50, mm, mm);
+  // A phone on its side stacks the right edge: sound and full screen, the minimap, then the menu buttons.
+  const stacked = touch && short;
+  const minimap = stacked ? rect('minimap', w - 6 - MAP_SHORT * s, 8, MAP_SHORT * s, MAP_SHORT * s) : rect('minimap', colX - mm - 8, 50, mm, mm);
 
   const questCap = Math.min(QUEST_MAX_W, Math.floor(w * 0.36), w - menu.colW - (mm + 28));
   const questMax = Math.max(72, questCap);
@@ -350,13 +359,13 @@ export function hudRects(vp, { questOpen = false } = {}) {
   const hotScale = (touch ? (short ? 0.78 : 0.86) : 1) * s;
   const clusterW = (short && touch ? 460 : 520) * hotScale;
   const clusterH = touch ? 86 * hotScale : 190;
-  const hotShift = short && touch ? 36 : 0;
+  const hotShift = short && touch ? (w <= 600 ? 58 : 36) : 0;
   const hotbar = rect('hotbar', w / 2 - clusterW / 2 - hotShift, h - 4 - clusterH, clusterW, clusterH);
   const stamina = rect('stamina', hotbar.x, hotbar.y, hotbar.w, 7);
 
-  let menuY = h - 6 - menu.height;
+  let menuY = stacked ? minimap.y + minimap.h + 3 : h - 6 - menu.height;
   const menuCol = rect('menu', colX, menuY, menu.colW, menu.height);
-  if (overlap(menuCol, hotbar) || overlap(menuCol, stamina)) {
+  if (!stacked && (overlap(menuCol, hotbar) || overlap(menuCol, stamina))) {
     menuY = Math.max(4, hotbar.y - 4 - menu.height);
     menuCol.y = menuY;
   }
@@ -366,9 +375,12 @@ export function hudRects(vp, { questOpen = false } = {}) {
   const bubbleW = short ? 180 : 220;
   const bubbleH = (short ? 160 : 190) * ui;
   const bubbleBottom = touch && w <= 1100 ? 90 : 18;
-  const bubbles = touch
-    ? rect('bubbles', w - MENU_INSET - menu.colW - actGap - bubbleW, h - bubbleBottom - bubbleH, bubbleW, bubbleH)
-    : null;
+  const fan = TOUCH_FAN.reach * TOUCH_FAN.short * s;
+  const bubbles = !touch
+    ? null
+    : stacked
+      ? rect('bubbles', w - TOUCH_FAN.edge - fan, h - TOUCH_FAN.edge - fan, fan, fan)
+      : rect('bubbles', w - MENU_INSET - menu.colW - actGap - bubbleW, h - bubbleBottom - bubbleH, bubbleW, bubbleH);
 
   const chatW = short && touch ? Math.min(240, w * 0.36) : 80;
   const chatH = 36;
@@ -428,6 +440,8 @@ export function applyHudLayout(el, vp) {
   el.style.setProperty('--menu-cols', String(menu.cols || 1));
   el.style.setProperty('--hud-clear-bottom', `${clear}px`);
   el.style.setProperty('--hud-menu-bottom', `${menuBottom}px`);
+  // Used on a phone on its side, where the menu hangs under the minimap; Hud.layoutHud then measures the real one.
+  el.style.setProperty('--hud-menu-top', `${Math.round(rects.menu.y)}px`);
   el.style.setProperty('--hud-action-gap', `${vp.h <= 500 ? 14 : ACTION_GAP}px`);
   if (el.dataset) el.dataset.menuCols = String(menu.cols || 1);
   el.style.setProperty('--hud-menu-inset', `${MENU_INSET}px`);
@@ -445,29 +459,32 @@ export function touchActionRects(vp) {
   const menu = fitMenuButtons(h, { touch: true });
   const short = h <= 500;
   const ui = Math.max(1, Math.min(1.5, h / 820));
-  const scale = short ? ui * 0.82 : ui;
-  const boxW = 220;
-  const boxH = short ? 200 : 190;
-  const bottom = w <= 1100 ? 90 : 18;
-  const right = MENU_INSET + menu.colW + (short ? 14 : ACTION_GAP);
+  const scale = short ? ui * TOUCH_FAN.short : ui;
+  const boxW = TOUCH_FAN.w;
+  const boxH = short ? TOUCH_FAN.h : 190;
+  // On a phone on its side the box is in the corner and the menu is above it; elsewhere it is left of the menu column.
+  const bottom = short ? TOUCH_FAN.edge : w <= 1100 ? 90 : 18;
+  const right = short ? TOUCH_FAN.edge : MENU_INSET + menu.colW + ACTION_GAP;
   const visualW = boxW * scale;
   const visualH = boxH * scale;
   const cluster = rect('cluster', w - right - visualW, h - bottom - visualH, visualW, visualH);
   const attackW = TOUCH_ATTACK_W * scale;
   const attackH = TOUCH_ATTACK_W * scale;
   const attack = rect('attack', cluster.x + cluster.w - attackW, cluster.y + cluster.h - attackH, attackW, attackH);
-  const menuRect = rect('menu', w - MENU_INSET - menu.colW, h - 6 - menu.height, menu.colW, menu.height);
-  const gap = menuRect.x - (attack.x + attack.w);
-  const talkW = 58 * scale;
-  const talkH = 58 * scale;
+  const menuRect = hudRects({ w, h, touch: true }).menu;
+  // The bubbles reach TOUCH_FAN.reach up and left of the corner, less than the box that holds them.
+  const fan = rect('fan', w - right - TOUCH_FAN.reach * scale, h - bottom - TOUCH_FAN.reach * scale, TOUCH_FAN.reach * scale, TOUCH_FAN.reach * scale);
+  const gap = short ? fan.y - (menuRect.y + menuRect.h) : menuRect.x - (attack.x + attack.w);
+  const talkW = 50 * scale;
+  const talkH = 50 * scale;
   const talk = rect(
     'talk',
-    cluster.x + (boxW - 150 - 58) * scale,
-    cluster.y + (boxH - 130 - 58) * scale,
+    cluster.x + (boxW - 143 - 50) * scale,
+    cluster.y + (boxH - 143 - 50) * scale,
     talkW,
     talkH,
   );
-  return { menu: menuRect, cluster, attack, talk, gap, scale, right, boxW, boxH };
+  return { menu: menuRect, cluster, attack, talk, fan, gap, scale, right, boxW, boxH };
 }
 
 export function readQuestOpen(store) {

@@ -1289,7 +1289,7 @@ body.mmo-view #top-left {
     height: 200px;
     right: var(--hud-action-right);
     transform-origin: bottom right;
-    transform: scale(calc(var(--ui) * 0.82));
+    transform: scale(calc(var(--ui) * 0.8));
   }
   body.touch #world-chat {
     left: calc(8px + 142px * 0.78 + 8px + var(--safe-l));

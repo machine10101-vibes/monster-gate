@@ -139,13 +139,22 @@ body.touch #minimap-wrap #area-label { left: auto; right: 0; min-width: 100%; ma
 #tb-skill5:not(.has-skill)::before,
 #tb-skill:not(.has-skill)::before { content: '+'; font-size: 21px; color: #f1d39e; }
 body.touch #center-bottom #cast-buttons { display: none; }
+/* The fight bubbles fan around the attack button in two rings, so every one is a short reach for the
+   thumb that rests on it. Inner ring (74px from its middle): evade to the left, shield above, and the
+   horse between them. Outer ring (126px): skills 1 to 5 in order, from the left round to the top.
+   Talk, when there is someone to talk to, sits on the diagonal just outside them. */
+#touch-btns #tb-evade, #touch-btns #tb-shield { width: 50px; height: 50px; }
+#touch-btns #tb-evade { right: 91px; bottom: 17px; }
+#touch-btns #tb-shield { right: 17px; bottom: 91px; }
+#touch-btns #tb-mount { right: 73px; bottom: 73px; width: 42px; height: 42px; }
 #touch-btns #tb-bolt, #touch-btns #tb-skill, #touch-btns #tb-fury,
 #touch-btns #tb-skill4, #touch-btns #tb-skill5 { width: 44px; height: 44px; }
-#touch-btns #tb-bolt { right: 90px; bottom: 83px; }
-#touch-btns #tb-skill { right: 135px; bottom: 78px; }
-#touch-btns #tb-fury { right: 158px; bottom: 22px; }
-#touch-btns #tb-skill4 { right: 89px; bottom: 137px; }
-#touch-btns #tb-skill5 { right: 25px; bottom: 156px; }
+#touch-btns #tb-bolt { right: 146px; bottom: 20px; }
+#touch-btns #tb-skill { right: 136px; bottom: 68px; }
+#touch-btns #tb-fury { right: 109px; bottom: 109px; }
+#touch-btns #tb-skill4 { right: 68px; bottom: 136px; }
+#touch-btns #tb-skill5 { right: 20px; bottom: 146px; }
+#touch-btns #tb-talk { right: 143px; bottom: 143px; width: 50px; height: 50px; }
 .book-bar { flex-wrap: wrap; }
 
 @media (max-width: 820px) {
@@ -223,9 +232,35 @@ body.touch #hud #world-chat .wc-stack { min-height: 0; }
 #nameplates .monster-portrait { width: 29px; flex: 0 0 29px; border-width: 2px; }
 #nameplates .monster-portrait[hidden], #nameplates .mon-details:empty { display: none; }
 
-/* Leave room for skill 5 next to the far-right map on short phones. */
+/* A phone on its side. The attack button sits in the bottom right corner with the fan around it, so the
+   right edge is stacked above it: the minimap at the very top, then the menu buttons in two rows under
+   it (Hud.layoutHud measures where the map ends). Sound and full screen move beside the map to make the
+   room: on a 360px-high phone the map, the menu and the fan only just fit. */
 @media (max-height: 500px) {
-  body.touch #touch-btns #tb-skill5 { right: 44px; }
+  body.touch #touch-btns,
+  body.touch #hud #touch-btns {
+    right: calc(6px + var(--safe-r));
+    bottom: calc(6px + var(--safe-b));
+  }
+  body.touch #menu-col {
+    top: var(--hud-menu-top, 116px);
+    bottom: auto;
+    max-height: none;
+  }
+  body.touch #hud-corner-right {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 6px;
+    max-width: none;
+  }
+}
+/* A narrow one stacks those two buttons, so they stay clear of the target's frame. */
+@media (max-height: 500px) and (max-width: 700px) {
+  body.touch #top-right .hud-minis { flex-direction: column; }
+}
+/* The narrowest (an iPhone SE) slides the hotbar left as well, clear of skill 1. */
+@media (max-height: 500px) and (max-width: 600px) {
+  body.touch #hud #center-bottom { transform: translateX(calc(-50% - 50px)) scale(calc(var(--ui) * 0.78)); }
 }
 
 /* The target frame sits just right of the hunter's own frame and looks the same. */
