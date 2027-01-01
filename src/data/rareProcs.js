@@ -67,6 +67,13 @@ export const RARE_PROCS = {
   wellbreaker: { name: 'Cave-In', bonus: 0.45, text: 'a piece of the roof comes down on the foe: bonus damage and a brief stun, and a slow on everything close' },
   urnback: { name: 'Broken Jar', bonus: 0.4, text: 'a jar bursts on the foe: bonus damage and a poison on everything close' },
   viperqueen: { name: 'Two Crescents', bonus: 0.5, text: 'two crescents of venom cross in the foe: bonus damage and a poison, and a snake of it goes on to the next' },
+  // Casindora's two of the same kind: the Undercap and the Squibworks.
+  puffgut: { name: 'Puffball', bonus: 0.4, text: 'a puffball bursts on the foe: bonus damage and a poison on everything close' },
+  amanita: { name: 'Fairy Ring', bonus: 0.4, text: 'red caps come up in a ring round the foe: bonus damage and a slow, and everything in the ring is caught in it' },
+  bolete: { name: 'Taking Root', bonus: 0.45, text: 'roots come up through the floor and hold the foe: bonus damage and a brief stun, and a slow on everything close' },
+  kegtusk: { name: 'Loose Keg', bonus: 0.45, text: 'a powder keg goes off under the foe: bonus damage, and everything close is caught in the blast' },
+  madamsquib: { name: 'Catherine Wheel', bonus: 0.45, text: 'a wheel of sparks spins on the foe and throws them off: bonus damage and a burn' },
+  bangbottle: { name: 'Grand Finale', bonus: 0.5, text: 'a rocket comes down on the foe and opens in three colours: bonus damage and a burn, and a star goes on to each of the next two' },
   // The Starfall Orrery: the nine Keepers and the Wyrm (their effects are in src/systems/grandProcs.js).
   lanternmaiden: { name: 'Lights Out', bonus: 0.55, text: 'a lamp comes down out of the dark on the foe and goes out: bonus damage and a slow, and its moths carry on to the next foe' },
   brassbull: { name: 'Full Steam', bonus: 0.6, text: 'the boiler lets go: bonus damage, and scalding steam burns the foe and everything close' },

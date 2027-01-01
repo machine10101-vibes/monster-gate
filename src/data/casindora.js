@@ -141,6 +141,10 @@ export const PADS = [
   // Well in the jungle behind the Temple of the Vine, over the Loomdeep (src/data/greatDens.js).
   { id: 'drowned-road', name: 'The Drowned Road', u: 13.42, v: 3.74, hu: 0.14, hv: 0.12, level: 4.9, edge: 10, kind: 'grass' },
   { id: 'silent-well', name: 'The Silent Well', u: 3.62, v: 3.32, hu: 0.13, hv: 0.13, level: 5.4, edge: 10, kind: 'ruin' },
+  // The Hollow Stump in the old wood east of Thalindel, over the Undercap, and the Powder Door in the meadow south of
+  // Copperhold, into the Squibworks (src/data/lowCasDens.js).
+  { id: 'hollow-stump', name: 'The Hollow Stump', u: 5.2, v: 6.4, hu: 0.13, hv: 0.13, level: 6.0, edge: 12, kind: 'grass' },
+  { id: 'powder-door', name: 'The Powder Door', u: 11.8, v: 6.35, hu: 0.13, hv: 0.13, level: 3.0, edge: 12, kind: 'grass' },
 
   // The settlements of Casindora (see SETTLEMENTS below for who lives in each). `town` names how a pad is dressed.
   // Dwarven outskirt towns round the foot of Mount Durnhal.
@@ -257,6 +261,9 @@ export const ROADS = [
   { id: 'sable-walk', name: 'The Sable Walk', half: 1.5, trail: true, pts: [[16.63, 3.686], [16.585, 3.58], [16.63, 3.5], [16.7, 3.452], [16.746, 3.4], [16.75, 3.3]] },
   { id: 'drowned-road-spur', name: 'The Drowned Road', half: 1.8, trail: true, pts: [[13.6, 4.12], [13.5, 4.02], [13.43, 3.92], [13.42, 3.82]] },
   { id: 'weavers-path', name: "The Weavers' Path", half: 1.5, trail: true, pts: [[3.56, 3.72], [3.68, 3.6], [3.67, 3.48], [3.62, 3.38]] },
+  // The footpath to the Hollow Stump, and the cart track from Copperhold's crossroads round to the Powder Door.
+  { id: 'mossbury-lane', name: 'Mossbury Lane', half: 1.5, trail: true, pts: [[4.665, 6.44], [4.79, 6.5], [4.93, 6.46], [5.05, 6.52], [5.16, 6.5], [5.2, 6.41]] },
+  { id: 'powder-track', name: 'The Powder Track', half: 1.8, trail: true, pts: [[11.557, 6.074], [11.58, 6.2], [11.56, 6.32], [11.62, 6.43], [11.73, 6.45], [11.8, 6.36]] },
   { id: 'sunwell-path', name: 'Sunwell Path', half: 1.5, trail: true, pts: [[14.29, 6.94], [14.2, 7.03]] },
   { id: 'quarry-track', name: 'The Quarry Track', half: 1.8, trail: true, pts: [[8.14, 3.78], [8.36, 3.8], [8.6, 3.76], [8.79, 3.73]] },
   { id: 'briarheart-path', name: 'Briarheart Path', half: 1.5, trail: true, pts: [[5.7, 4.6], [5.66, 4.48], [5.62, 4.37]] },
@@ -279,6 +286,8 @@ export const PLACES = [
   ['The Sable Gatehouse', 16.75, 3.25, 0.2],
   ['The Drowned Road', 13.42, 3.74, 0.14],
   ['The Silent Well', 3.62, 3.32, 0.16],
+  ['The Hollow Stump', 5.2, 6.4, 0.16],
+  ['The Powder Door', 11.8, 6.35, 0.16],
   ['Durnhal Gate', 8.2, 3.3, 0.18],
   ['Durnhal Hold', 8.2, 3.53, 0.3],
   ['Mount Durnhal', 8.6, 2.2, 0.9],
@@ -377,6 +386,8 @@ export const CAS_MAP_MARKS = [
   ['The Sable Gatehouse', 16.75, 3.25, 'minor'],
   ['The Drowned Road', 13.42, 3.74, 'minor'],
   ['The Silent Well', 3.62, 3.32, 'minor'],
+  ['The Hollow Stump', 5.2, 6.4, 'minor'],
+  ['The Powder Door', 11.8, 6.35, 'minor'],
   ['Mount Durnhal', 8.6, 2.2, 'minor'],
   ['Skymere Tarn', 9.16, 2.12, 'minor'],
   ['Aldwater Falls', 9.6, 2.7, 'minor'],

@@ -5,9 +5,12 @@
  *
  * Each master leaves a whole suit, weapons and a cloak, and the two before him a weapon or a shield and a trinket each,
  * so that every class goes home with something from either place. What the walrus and the tortoise leave is for the
- * forge. src/data/grandGear.js joins these tables to the grand instances' and says how often a piece falls.
+ * forge. Casindora's two of the same kind are written in src/data/lowCasGear.js and joined on here. src/data/grandGear.js joins these tables to the grand instances' and says how often a piece falls.
  */
 import { RIMEWAKE_DEN, CISTERN_DEN } from './lowDens.js';
+import {
+  LOW_CAS_PARTS, LOW_CAS_FLASKS, LOW_CAS_WEAPONS, LOW_CAS_SUITS, LOW_CAS_SHIELDS, LOW_CAS_TRINKETS, LOW_CAS_FORGED_WEAPONS, LOW_CAS_DROPS,
+} from './lowCasGear.js';
 import { leaves, melee, shot, spell } from './grandGearKit.js';
 
 /** Parts for the forge. */
@@ -16,12 +19,14 @@ export const LOW_PARTS = {
   brinetusk: { name: 'Banded Tusk', desc: "The broken end of Brineback's tusk, yellow as old butter, with the iron band the crew put round it still on. It was meant to hold him. It held the tusk." },
   viperscale: { name: 'Copper Viperscale', desc: "A strip of small overlapping scales off a Dustviper's coat. Half of them were beaten out of copper and half of them grew there, and it is not easy to say which is which." },
   urnshell: { name: 'Mortared Shell', desc: "A plate of Old Urnback's shell with half a brick and some very good mortar on it. The bricklayer signed his name. The tortoise let him." },
+  ...LOW_CAS_PARTS,
 };
 
 /** What the masters had by them to drink. */
 export const LOW_FLASKS = {
   jarlsmead: { id: 'jarlsmead', name: "Jarl's Mead", desc: "The last cask of the longship's mead, black with cold and sweet with heather. It was poured for a homecoming. Drink to restore 40% of your health (at least 40).", price: 14, heal: 40, kind: 'potion', drink: true },
   lastwater: { id: 'lastwater', name: 'Water of the Last Spring', desc: "Clean cold water out of the bottom of the cistern, in a stoppered copper flask. The whole Oasis was asking for it. Drink to restore 55% of your health (at least 55).", price: 28, heal: 55, kind: 'potion', drink: true },
+  ...LOW_CAS_FLASKS,
 };
 
 /** Whole weapons. `cls` is who each is made for; nothing stops another from carrying it. */
@@ -78,6 +83,7 @@ export const LOW_WEAPONS = [
     desc: "A long curved sword, bright along the edge and brown behind it, with a snake's head for a pommel, brass quillons and a red sash round the grip. Harrat took it off somebody and it is too small for him.",
     it: melee('swordshield', 46, 2.6, 2.1, 0.37, 0.15, 9, 6, "Sword and shield. A Warrior's sword; it goes the way the wind goes."),
   },
+  ...LOW_CAS_WEAPONS,
 ];
 
 /** The two whole suits: five pieces each, the jarl's in mail and the queen's in scale over leather. */
@@ -106,6 +112,7 @@ export const LOW_SUITS = [
       ['boots', 'viperqueenboots', 'Dune Steps', 3, 'Soft green boots that turn up at the toe, scaled over the shin, with soles that leave no mark in sand.'],
     ],
   },
+  ...LOW_CAS_SUITS,
 ];
 
 /** Whole shields that are nobody's suit, each drawn under its own name. */
@@ -114,6 +121,7 @@ export const LOW_SHIELDS = [
     desc: "A round shield of limewood planks painted deep blue with a white raven across it, wings out, rimmed in rawhide and iron, with a domed boss that has been hit a great many times by people who should have hit something else." },
   { id: 'urnbackshield', name: "Old Urnback's Scute", monster: 'urnback', def: 6, req: { reqDefense: 28 }, bonus: { hp: 30 },
     desc: "One plate of the Cistern Tortoise's shell, six-sided and ringed like a tree, set in a frame of green copper with a band of blue tile round it and a little moss that is doing very well." },
+  ...LOW_CAS_SHIELDS,
 ];
 
 /** Trinkets: a cape, a pendant or a ring, one from each boss. */
@@ -130,6 +138,7 @@ export const LOW_TRINKETS = [
     desc: "A small copper bucket on a loop of well-rope, big enough for a thimbleful. It is never quite empty. He had stopped looking in it." },
   { id: 'urnbackring', slot: 'ring', name: 'Ring of the Slow Drip', monster: 'urnback', def: 1, req: { reqSpirit: 28 }, bonus: { mana: 30, spell: 0.05 },
     desc: "A ring of green copper pipe with a drop of water hanging from the join. The drop has been about to fall for a very long time and is in no hurry." },
+  ...LOW_CAS_TRINKETS,
 ];
 
 /** What the forge makes of the two beasts. */
@@ -140,6 +149,7 @@ export const LOW_FORGED_WEAPONS = [
   { id: 'cisternkey', wtype: 'twosword', name: 'The Sluice Key', monster: 'urnback', reqLevel: CISTERN_DEN.level, recipe: { urnshell: 3, viperscale: 6 },
     desc: "The key that opened the great sluice, as long as a hunter: a flat green bronze blade with two square teeth near the point, a ring for a pommel with a scute of shell set in it, and copper scale round the grip.",
     it: melee('twohand', 60, 3.0, 2.5, 0.6, 0.27, 14, 10, 'Two-handed. It opens things. It is not particular what.') },
+  ...LOW_CAS_FORGED_WEAPONS,
 ];
 
 /** What every kill may leave for the pack. */
@@ -154,4 +164,5 @@ export const LOW_DROPS = {
   wellbreaker: leaves(['viperscale', 1, 2, 4], ['lastwater', 0.5, 1, 1]),
   urnback: leaves(['urnshell', 1, 1, 3], ['viperscale', 1, 1, 3]),
   viperqueen: leaves(['lastwater', 1, 1, 2], ['viperscale', 1, 3, 5]),
+  ...LOW_CAS_DROPS,
 };

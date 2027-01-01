@@ -6,6 +6,7 @@
  *   the Barrow Gates (six late Monster Gates with their bosses, src/data/gateQuests.js),
  *   the Sunless Duke and the Loom-Mother (the two great instances, five quests each, src/data/greatQuests.js),
  *   the Long Row and the Dry Season (Noreldin's two instances for younger hunters, two each, src/data/lowQuests.js),
+ *   Market Day and Short Fuses (Casindora's two of the same kind, src/data/lowCasQuests.js),
  *   and first of all the Hunter's Kit (the starting tools from folk in Oakhollow, src/data/kitQuests.js).
  * Steps run in order. The journal keeps the pages. What a quest pays comes from its level and size
  * (src/data/questRewards.js).
