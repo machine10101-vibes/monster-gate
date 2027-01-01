@@ -51,4 +51,4 @@ bubble gap (now vertical on a phone on its side), MG-UI-17 (attack in the corner
 stack from 863x360 down to an iPhone SE.
 
 ## Release
-Client only: no World 1 or Supabase deploy needed. Not merged or deployed at the time of writing.
+Released 2027-01-01. PR #1060 passed all checks on head 3e8dc948 and was squash-merged as 960a6b7e. "Build and publish GitHub Pages" passed for that commit and https://monstergate.online/version.json gave build 960a6b7 at 15:57 UTC. Client only: no World 1 deploy was triggered and nothing under `supabase/` changed. "World 1 production verification" for 960a6b7e was still running when this was written.
