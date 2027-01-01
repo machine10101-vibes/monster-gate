@@ -1,3 +1,4 @@
+import { normalizePatterns } from '../../src/data/patterns.js';
 import { inFishingCharter } from '../../src/data/fishingCharter.js';
 import { normalizeHires } from '../../src/data/hirelings.js';
 import { normalizePvpLog } from '../../src/data/pvpLog.js';
@@ -80,6 +81,7 @@ export function blankState(name = 'Hunter', look = DEFAULT_LOOK) {
     gold: 0,
     xp: {},
     goods: {},
+    patternsKnown: {},
     materials: {},
     stock: {},
     storage: emptyStorage(),
@@ -120,7 +122,7 @@ export function mergeState(base, patch) {
   const next = { ...src, ...patch };
   // armor is not merged: World 1 always writes the whole set worn, so a slot taken off must clear.
   // pvp is merged a level down: the Colosseum writes its points, the vale, the Gauntlet, the Cup, the lessons and the Group Finder their records, none the others'.
-  for (const key of ['hunter', 'xp', 'goods', 'materials', 'stock', 'kills', 'seen', 'crafted', 'look', 'pvp']) {
+  for (const key of ['hunter', 'xp', 'goods', 'materials', 'stock', 'kills', 'seen', 'crafted', 'patternsKnown', 'look', 'pvp']) {
     if (patch?.[key] && typeof patch[key] === 'object' && !Array.isArray(patch[key]) && src[key] && typeof src[key] === 'object') {
       next[key] = { ...src[key], ...patch[key] };
     }
@@ -172,6 +174,7 @@ export function sanitizeState(raw, { importMode = false } = {}) {
     gold: clampInt(hunt.gold, 0, MAX_GOLD, 0),
     xp,
     goods: inv.goods,
+    patternsKnown: normalizePatterns(hunt.patternsKnown),
     materials: inv.materials,
     stock: inv.stock,
     storage: normalizeStorage(hunt.bank || hunt.storage),

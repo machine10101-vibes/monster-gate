@@ -664,3 +664,12 @@ hunter who walks up later sees what still lies there.
   `ench`), follow a monster's blow within 1.5 s, and is limited by a credit that grows only by the worn chance on each
   blow (at most 2 banked). Mana Shield then lowers the next 3 s of monster damage (up to 30%), Phase makes the
   hunter untouchable by monsters for its time (at most 1.5 s).
+
+### Timed PvE protection
+
+After a successful local cast, a signed-in hunter may send `pve_guard` with a single
+`skill` id from `GUARD_CASTS`. The separate `skill_cast` peer animation never
+grants protection. World 1 checks the saved class, trainer ownership, level, talent
+budget and cooldown. It calculates duration, effect and hit charges itself.
+The existing `monster_hit` returns the final damage and HP. The Colosseum keeps
+its own skill resolution. Resource payment stays in the client cast path.
