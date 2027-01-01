@@ -216,6 +216,8 @@ test('Paladin weapon ranks preserve Aegis and Reckoning, and only successful war
   const game = paladinGame(new Set(['aegis', 'reckoning', 'faithshield']), {
     items: [{ style: 'swordshield' }], weapons: { swordshield: 2 },
   });
+  assert.equal(skillMods(game).blockDr, 0.05, 'Aegis without a selected weapon');
+  game.sel = 0;
   const mods = skillMods(game);
   assert.equal(mods.blockDr, 0.05 + 2 * 0.04);
   assert.equal(mods.knock, 1.18);
