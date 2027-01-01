@@ -24,7 +24,7 @@ Task: "build two entire new low level monster Gates both on the cassendora conti
 ## Checks
 Run on this branch, at d3b8e02b3.
 - `npm run build`: passes. `node server/scripts/smoke.mjs`: two clients, passes.
-- Whole suite: first full run 6400 of 6404 (the four are below, all mended); the run after the mending is still going as this is written.
+- Whole suite: first full run 6400 of 6404 (the four are below, all mended); after the mending 6404 of 6404, none skipped.
 - Play-through in a browser on a frozen copy (HMR off): move, attack, evade, each quest given and moved on, and walking in, about and out at
   both gates. No page errors.
 - Looked at in the game: both gates, every court of both dens with their crews, the boss attacks' marks. Creatures, suits and weapons
