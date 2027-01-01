@@ -596,7 +596,7 @@ Storage: apply `supabase/migrations/20261127124717_gilantre_exchange.sql` then `
 | Heartbeat | ping/pong; idle 30 s |
 | Resume | 60 s after disconnect |
 | Save | debounced during play; immediate on disconnect; `flushAll` on SIGTERM |
-| World | `x,z` clamped to about `-800…1490` |
+| World | `x` clamped to `-800…5800`, `z` to `-2500…1700` |
 
 ## Health
 

@@ -110,10 +110,11 @@ test('a map square is photographed, made from previews, or left to the painted s
 test('the zoomed map shows unbuilt Casindora as the world would, without touching the world', () => {
   const prev = src('../src/world/mapCasPreview.js');
   // Same ground (blended into Falenstine at its border, as a built tile is), water, rivers and dressing as a built tile.
-  assert.match(prev, /blendIntoDrawn\(drawn, \(x, z\) => falenstineLandAt\(world, x, z\)\)/);
+  assert.match(prev, /spec\.blend\?\.\(world, drawn\);/);
+  assert.match(src('../src/world/casindoraStream.js'), /blend: \(world, land\) => blendIntoDrawn\(land, \(x, z\) => falenstineLandAt\(world, x, z\)\)/);
   assert.match(prev, /buildTerrainMeshes\(drawnData\(drawn\), world\.mats\.terrain/);
-  assert.match(prev, /buildTileWater\(data, cx, cz, world\.waterMat, shift\)/);
-  assert.match(prev, /dressCasTile\(world, \{ info, group \}, data, ctx, plan\)/);
+  assert.match(prev, /buildTileWater\(data, cx, cz, world\.waterMat, shift, spec\)/);
+  assert.match(prev, /spec\.dress\(world, \{ info, group \}, data, ctx, plan\)/);
   // ...but nothing that changes the world: no colliders, no lands, no choppable trees, no folk.
   assert.match(prev, /circle\(\) \{\},\s*box\(\) \{\},/);
   assert.doesNotMatch(prev, /world\.lands\.push|addCollider|worldTrees|\.after/);

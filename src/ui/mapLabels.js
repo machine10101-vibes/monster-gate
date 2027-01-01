@@ -1,5 +1,6 @@
 import { CAS_MAP_MARKS, casToWorld } from '../data/casindora.js';
 import { FALENSTINE } from '../data/falenstine.js';
+import { GID_MAP_MARKS, gidToWorld } from '../data/gidra.js';
 import { withFarPlaces } from '../data/farPlaces.js';
 import { FALENSTINE_MAP_MARKS } from '../data/falenstineCountry.js';
 import { LOW_DENS } from '../data/lowDens.js';
@@ -21,7 +22,7 @@ export function landMapLabels(made) {
   const labels = [];
   let gilantre = null;
   for (const land of world.lands || []) {
-    if (land.role === 'oak' || land.kind === 'falenstine') continue;
+    if (land.role === 'oak' || land.kind === 'falenstine' || land.kind === 'gidra') continue;
     const tile = TILES.find((t) => t.id === land.tileId || t.kind === land.kind);
     const name = tile?.kind === 'pirateshore' || land.kind === 'pirateshore'
       ? 'Pirate Shore'
@@ -94,6 +95,8 @@ export function landMapLabels(made) {
     const city = CAS_CITIES.has(name);
     labels.push({ name, x: at.x, z: at.z, city, landmark: !city && kind !== 'minor', charted: true });
   }
+  // Gidra, north of both: its countries first, then what stands in them, which shows as the map is brought nearer.
+  for (const [name, u, v, kind] of GID_MAP_MARKS) labels.push({ name, ...gidToWorld(u, v), continent: kind === 'sea', landmark: kind === 'country', area: kind === 'country', charted: true });
   const named = new Set(labels.map((l) => l.name));
   for (const tile of TILES) {
     if (tile.built || tile.biome === 'sea') continue;

@@ -149,7 +149,7 @@ export function placeTeleportPortals(world) {
 
 /** A portal's arch, or, on a continent that is not made yet, only where it stands: enough for the travel list and the maps. */
 function siteOf(world, spec) {
-  if (!world.hasGround || world.hasGround(spec.x)) return buildPortalSite(world, spec);
+  if (!world.hasGround || world.hasGround(spec.x, spec.z)) return buildPortalSite(world, spec);
   return { ...spec, y: 0, group: null, light: null, colliders: [] };
 }
 

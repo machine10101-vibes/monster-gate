@@ -364,18 +364,56 @@ function compass(data, w, h, cx, cy, r) {
   }
 }
 
-/** Frame a finished map canvas from column `fromX` east: for parts painted after the raster (Casindora). */
-export function framePlaymapCanvas(ctx, fromX = 0) {
+/** Frame a finished map canvas from column `fromX` east and row `fromY` down: for parts painted after the raster (Casindora). */
+export function framePlaymapCanvas(ctx, fromX = 0, fromY = 0) {
   const w = ctx.canvas.width;
   const h = ctx.canvas.height;
   const img = ctx.getImageData(0, 0, w, h);
-  applyFrame(img.data, w, h, Math.max(0, Math.floor(fromX)));
+  applyFrame(img.data, w, h, Math.max(0, Math.floor(fromX)), fromY);
   ctx.putImageData(img, 0, 0);
 }
 
-function applyFrame(data, w, h, fromX = 0) {
-  for (let y = 0; y < h; y++) {
+/**
+ * The open sea above `rows` on a map canvas, north of what the raster works out: the sea as it is along that row, carried
+ * up, with the same slow drift in it. `rows` is in canvas pixels.
+ */
+export function paintNorthSea(ctx, rows) {
+  const w = ctx.canvas.width;
+  if (rows <= 0) return;
+  // A little inside the painted part, in wide steps: a line of pixels drawn up the sea would streak.
+  const step = 48;
+  const cols = Math.ceil(w / step) + 1;
+  const lines = Math.ceil(rows / step) + 1;
+  const row = ctx.getImageData(0, rows + 6, w, 1).data;
+  const small = document.createElement('canvas');
+  small.width = cols;
+  small.height = lines;
+  const sctx = small.getContext('2d');
+  const img = sctx.createImageData(cols, lines);
+  for (let x = 0; x < cols; x++) {
+    const rgb = [0, 0, 0];
+    let n = 0;
+    for (let k = Math.max(0, x * step - step * 2); k < Math.min(w, x * step + step * 2); k += 3, n++) for (let j = 0; j < 3; j++) rgb[j] += row[k * 4 + j];
+    for (let z = 0; z < lines; z++) {
+      const shade = 1 + (fbm(x * 0.23, z * 0.23, 71, 3) - 0.5) * 0.14 * smoothstep(0, 5, lines - z);
+      img.data.set([(rgb[0] / n) * shade, (rgb[1] / n) * shade, (rgb[2] / n) * shade, 255], (z * cols + x) * 4);
+    }
+  }
+  sctx.putImageData(img, 0, 0);
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(small, 0, 0, cols - 1, lines - 1, 0, 0, (cols - 1) * step, rows);
+  ctx.restore();
+}
+
+/** How far in from an edge the frame can reach. */
+const FRAME_IN = FRAME + 22 + 16;
+
+function applyFrame(data, w, h, fromX = 0, fromY = 0) {
+  for (let y = fromY; y < h; y++) {
+    const edgeRow = y <= FRAME_IN || y >= h - 1 - FRAME_IN;
     for (let x = fromX; x < w; x++) {
+      if (!edgeRow && x > FRAME_IN && x < w - 1 - FRAME_IN) x = w - 1 - FRAME_IN;
       const raw = Math.min(x, y, w - 1 - x, h - 1 - y);
       const warp = (Math.sin(x * 0.09 + y * 0.061) + Math.sin(x * 0.033 - y * 0.047)) * 7.5;
       const d = raw < 14 ? raw : raw + warp;
@@ -413,7 +451,7 @@ function drawN(data, w, h, cx, cy) {
 }
 
 /** Full hunter-map raster: built terrain follows the same world coordinates as gameplay. */
-export function rasterPlaymap({ width, height, minX, minZ, scale = 1, tileCanvas = null } = {}) {
+export function rasterPlaymap({ width, height, minX, minZ, scale = 1, tileCanvas = null, frame = true } = {}) {
   const w = width;
   const h = height;
   const data = new Uint8ClampedArray(w * h * 4);
@@ -449,7 +487,7 @@ export function rasterPlaymap({ width, height, minX, minZ, scale = 1, tileCanvas
       put(data, w, (y * w + x) * 4, rgb);
     }
   }
-  applyFrame(data, w, h);
+  if (frame) applyFrame(data, w, h);
   return data;
 }
 

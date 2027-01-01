@@ -7,6 +7,8 @@
 export const VOYAGE_PLANS = {
   falenstine: { from: 'pirateShore', to: 'falenstine', fromName: 'Pirate Shore', toName: 'Falenstine', vessel: 'galleon', seconds: 28, length: 560 },
   noreldin: { from: 'falenstine', to: 'pirateShore', fromName: 'Falenstine', toName: 'Pirate Shore', vessel: 'galleon', seconds: 28, length: 560 },
+  gidra: { from: 'windward', to: 'hydra', fromName: 'Windward Haven', toName: 'Gidra', vessel: 'cutter', seconds: 26, length: 520 },
+  gidra_return: { from: 'hydra', to: 'windward', fromName: 'Gidra', toName: 'Windward Haven', vessel: 'cutter', seconds: 26, length: 520 },
   fishing_charter: { from: 'windward', to: 'grounds', fromName: 'Windward Haven', toName: 'Fishing Grounds', vessel: 'cutter', seconds: 10, length: 230 },
   fishing_return: { from: 'grounds', to: 'windward', fromName: 'Fishing Grounds', toName: 'Windward Haven', vessel: 'cutter', seconds: 10, length: 230 },
 };

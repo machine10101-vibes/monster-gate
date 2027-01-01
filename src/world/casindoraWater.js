@@ -144,15 +144,14 @@ export function tickCasindoraWater(t, light = 1) {
 /** How many points of its course a river runs on into the lake or sea it reaches. */
 const MOUTH = 8;
 
-/** World x, z of a continent cell. */
-const wx = (X) => X + CAS_ORIGIN.x;
-const wz = (Z) => Z + CAS_ORIGIN.z;
+/** The grid of tiles the water lies on: Casindora's, unless a caller says another continent's (gidraLand.js). */
+const CAS_GRID = { origin: CAS_ORIGIN, cols: CAS_COLS, rows: CAS_ROWS };
 
 /**
  * Sea and lake water for one tile, on the world's water material: a quad per wet cell at its own level, with the
  * depth and distance-to-shore the shader foams by. River cells are left to the ribbons.
  */
-export function buildTileWater(data, cx, cz, waterMat, shift = null) {
+export function buildTileWater(data, cx, cz, waterMat, shift = null, { origin } = CAS_GRID) {
   const { H, water, kind } = data;
   const N = T;
   const isWet = (i) => kind[i] === 1 || kind[i] === 2;
@@ -171,8 +170,8 @@ export function buildTileWater(data, cx, cz, waterMat, shift = null) {
   const atRiver = (vx, vz) => kind[cellOf(vx, vz)] === 3 || kind[cellOf(vx - 1, vz)] === 3 || kind[cellOf(vx, vz - 1)] === 3 || kind[cellOf(vx - 1, vz - 1)] === 3;
   const sheet = waterSheet();
   const moved = [0, 0];
-  const X0 = wx(cx * T);
-  const Z0 = wz(cz * T);
+  const X0 = origin.x + cx * T;
+  const Z0 = origin.z + cz * T;
   for (let z = 0; z < N; z++) {
     for (let x = 0; x < N; x++) {
       const i = z * N + x;
@@ -212,7 +211,9 @@ export function buildTileWater(data, cx, cz, waterMat, shift = null) {
  * The stretch of every river whose points fall in this tile, as a ribbon at the river's own level. Each tile draws
  * the segments that start inside it, so neighbouring tiles meet without overlap.
  */
-export function buildTileRivers(plan, cx, cz) {
+export function buildTileRivers(plan, cx, cz, { origin } = CAS_GRID) {
+  const wx = (X) => X + origin.x;
+  const wz = (Z) => Z + origin.z;
   const X0 = cx * T;
   const Z0 = cz * T;
   const pos = [];
@@ -289,7 +290,9 @@ export function buildTileRivers(plan, cx, cz) {
 }
 
 /** The waterfalls in this tile: a curved falling sheet, foam at the foot and mist rising off it. */
-export function buildTileFalls(plan, cx, cz) {
+export function buildTileFalls(plan, cx, cz, { origin } = CAS_GRID) {
+  const wx = (X) => X + origin.x;
+  const wz = (Z) => Z + origin.z;
   const X0 = cx * T;
   const Z0 = cz * T;
   const group = new THREE.Group();
@@ -375,16 +378,16 @@ const SUNK_SEA = -3.6;
  * water of its own: `userData.under(cx, cz, true)` drops the far sea out of its way there, or it showed as blue
  * scraps wherever a river's bank dips below the sea's level beside the water.
  */
-export function buildFarSea(waterMat) {
+export function buildFarSea(waterMat, { origin, cols: gridCols, rows: gridRows } = CAS_GRID) {
   const M = 4;
-  const cols = CAS_COLS + M * 2;
-  const rows = CAS_ROWS + M * 2;
+  const cols = gridCols + M * 2;
+  const rows = gridRows + M * 2;
   const pos = [];
   const idx = [];
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      const x = CAS_ORIGIN.x + (c - M) * T;
-      const z = CAS_ORIGIN.z + (r - M) * T;
+      const x = origin.x + (c - M) * T;
+      const z = origin.z + (r - M) * T;
       const base = pos.length / 3;
       pos.push(x, FAR_SEA, z, x, FAR_SEA, z + T, x + T, FAR_SEA, z + T, x + T, FAR_SEA, z);
       idx.push(base, base + 1, base + 2, base, base + 2, base + 3);

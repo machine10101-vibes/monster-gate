@@ -818,7 +818,7 @@ export function applyResourcePoints(world, edits) {
   }
   for (const row of want.values()) {
     // A point on a continent this hunter has not been to is drawn when its ground is there (World.raise).
-    if (st.custom.has(row.id) || (world.hasGround && !world.hasGround(row.x))) continue;
+    if (st.custom.has(row.id) || (world.hasGround && !world.hasGround(row.x, row.z))) continue;
     const made = buildResourcePoint(world, row);
     if (made) st.custom.set(row.id, { ...made, key: JSON.stringify(row) });
   }

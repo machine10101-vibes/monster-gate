@@ -1,16 +1,13 @@
 import * as THREE from 'three';
 import { W, buildTerrainMeshes } from './terrain.js';
 import { buildTileWater, buildTileRivers } from './casindoraWater.js';
-import { dressCasTile } from './casindoraDress.js';
-import { casPlan, underDeck } from './casindoraTerrain.js';
 import { casTileData } from './mapGround.js';
-import { CAS_ORIGIN, CAS_TILE as T } from '../data/casindora.js';
-import { blendIntoDrawn, drawnCell, drawnData } from './landBlend.js';
+import { CAS_TILE as T } from '../data/casindora.js';
+import { drawnCell, drawnData } from './landBlend.js';
 import { relaxLedges } from './relax.js';
-import { falenstineLandAt } from './casindoraStream.js';
 
 /**
- * A Casindora tile the hunter has not been near yet, made only to be seen on the world map: the same ground mesh,
+ * A tile of Casindora or Gidra the hunter has not been near yet, made only to be seen on the world map: the same ground mesh,
  * water, rivers, trees, rocks and buildings the tile has when it is built around a hunter, from the same data and the
  * same dressing, but nothing else. No colliders, no folk, no choppable trees, nothing added to the world's lands: it is
  * put in the scene only for the moment its photo is taken (mapPhoto.js) and is kept, out of the scene, for the next.
@@ -19,8 +16,6 @@ import { falenstineLandAt } from './casindoraStream.js';
 /** Previews kept between photos. A tile is a ground mesh and a few hundred instanced props. */
 const KEEP = 12;
 const previews = new Map();
-
-export const casPreviewKey = (cx, cz) => cx + ',' + cz;
 
 /** The preview of a tile when it has been made, else null. */
 export function casPreview(key) {
@@ -79,19 +74,21 @@ function recordingPlacer(group) {
  * Make the preview of tile (cx, cz). A generator: it yields between steps so the work can be spread out, and returns
  * the preview ({ key, group }) or null when it cannot be made here.
  */
-export function* buildCasPreview(world, cx, cz) {
-  const key = casPreviewKey(cx, cz);
+export function* buildCasPreview(world, cx, cz, land = 'casindora') {
+  const stream = world?.[land];
+  const spec = stream?.spec;
+  const key = (spec?.prefix || '') + cx + ',' + cz;
   const have = casPreview(key);
   if (have) return have;
-  if (!world?.casindora || !world.models || !world.mats?.terrain) return null;
+  if (!spec || !world.models || !world.mats?.terrain) return null;
   // The continent's plan (roads, rivers, towns): made once, already in hand once the painted map was drawn.
-  const plan = world.casindora.plan || casPlan();
-  const data = yield* casTileData(world, cx, cz);
+  const plan = stream.plan || spec.plan();
+  const data = yield* casTileData(world, cx, cz, land);
   if (!data) return null;
-  const info = { cx, cz, key, x0: CAS_ORIGIN.x + cx * T, z0: CAS_ORIGIN.z + cz * T };
+  const info = { cx, cz, key, x0: spec.origin.x + cx * T, z0: spec.origin.z + cz * T };
   // Shaded into Falenstine's country at the border, as the streamed tile is.
   const drawn = { x0: info.x0, z0: info.z0, data };
-  blendIntoDrawn(drawn, (x, z) => falenstineLandAt(world, x, z));
+  spec.blend?.(world, drawn);
   const shift = relaxLedges(data, { ox: info.x0, oz: info.z0, smooth: data.smooth });
   const group = new THREE.Group();
   group.name = `map-preview-${key}`;
@@ -102,7 +99,7 @@ export function* buildCasPreview(world, cx, cz) {
       smooth: data.smooth,
       shift,
       beyond: (x, z) => drawnCell(world.lands || [], info.x0 + x, info.z0 + z) || data.beyond(x, z),
-      under: (x, z) => underDeck(cx * T + x, cz * T + z),
+      under: (x, z) => spec.under(cx * T + x, cz * T + z),
       outside: (x, z) => {
         const k = x + ',' + z;
         if (data.ring?.has(k)) return data.ring.get(k);
@@ -113,13 +110,13 @@ export function* buildCasPreview(world, cx, cz) {
     })
   );
   yield;
-  const water = buildTileWater(data, cx, cz, world.waterMat, shift);
+  const water = buildTileWater(data, cx, cz, world.waterMat, shift, spec);
   if (water) group.add(water);
-  const rivers = buildTileRivers(plan, cx, cz);
+  const rivers = buildTileRivers(plan, cx, cz, spec);
   if (rivers) group.add(rivers);
   yield;
   const { ctx, buckets } = recordingPlacer(group);
-  const dress = dressCasTile(world, { info, group }, data, ctx, plan);
+  const dress = spec.dress(world, { info, group }, data, ctx, plan);
   if (dress && typeof dress.next === 'function') {
     let d = dress.next();
     while (!d.done) {

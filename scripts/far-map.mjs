@@ -42,6 +42,8 @@ const got = await page.evaluate(async () => {
   while (!world.casMapDone) await new Promise((ok) => setTimeout(ok, 100));
   const pictures = {};
   for (const [id, far] of Object.entries(FAR_MAPS)) {
+    // Gidra's picture is drawn from its ground alone (scripts/gidra-map.mjs).
+    if (id === 'gidra') continue;
     const c = document.createElement('canvas');
     c.width = far.w;
     c.height = far.h;

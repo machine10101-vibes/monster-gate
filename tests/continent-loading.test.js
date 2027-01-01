@@ -74,7 +74,7 @@ test('a hunter found on the other continent is held until its ground is there, t
 test('a portal across waits where it is, and steps through once', async () => {
   const { game, world, page } = gameOn('casindora', CAS);
   let steps = 0;
-  assert.equal(game.crossing.go(NOR.x, () => { steps += 1; }), false);
+  assert.equal(game.crossing.go(NOR, () => { steps += 1; }), false);
   assert.equal(game.crossing.sync(), true);
   assert.equal(steps, 0);
   world.finish();
@@ -82,7 +82,7 @@ test('a portal across waits where it is, and steps through once', async () => {
   assert.equal(game.crossing.sync(), false);
   game.crossing.sync();
   assert.deepEqual([steps, page.open], [1, 0]);
-  game.crossing.go(NOR.x, () => { steps += 1; });
+  game.crossing.go(NOR, () => { steps += 1; });
   assert.equal(steps, 2, 'with the ground there it is immediate');
 });
 
@@ -113,6 +113,7 @@ test('a continent that cannot be made says so and keeps the hunter held', async 
 
 test('the page makes first the continent this device was last on', () => {
   assert.equal(lastContinent({ getItem: () => 'casindora' }), 'casindora');
+  assert.equal(lastContinent({ getItem: () => 'gidra' }), 'gidra');
   assert.equal(lastContinent({ getItem: () => null }), 'noreldin');
   assert.equal(lastContinent({ getItem: () => 'elsewhere' }), 'noreldin');
   assert.equal(lastContinent({ getItem() { throw new Error('blocked'); } }), 'noreldin');
@@ -122,7 +123,7 @@ test('the map has a picture of each continent, and every one of its lands is on 
   for (const [id, far] of Object.entries(FAR_MAPS)) {
     assert.ok(existsSync(fileURLToPath(far.url)), far.url);
     const tiles = farTiles(id);
-    assert.equal(tiles.length, id === 'noreldin' ? TILES.filter((t) => t.built).length : 16);
+    assert.equal(tiles.length, { noreldin: TILES.filter((t) => t.built).length, casindora: 16, gidra: 160 }[id]);
     for (const [tile, x, z] of tiles) {
       assert.ok(x >= far.x && z >= far.z && x + TILE_SIZE <= far.x + far.w && z + TILE_SIZE <= far.z + far.h, `${tile} is cut off`);
     }
@@ -139,7 +140,7 @@ test('quests still point at people and places on the continent that is not made 
     assert.ok(isQuestPlace(id));
   }
   assert.ok(farFolk(world).some((p) => p.id === 'smith'));
-  assert.equal(farFolk({ raised: new Set(['noreldin', 'casindora']) }).length, 0);
+  assert.equal(farFolk({ raised: new Set(['noreldin', 'casindora', 'gidra']) }).length, 0);
   assert.ok(farFolk({ raised: new Set(['noreldin']) }).every((p) => continentAt(p.x) === 'casindora'));
 });
 

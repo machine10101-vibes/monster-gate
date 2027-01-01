@@ -54,11 +54,11 @@ export function captureMapPhoto(game, x0, z0, size, out, extras = []) {
   }
   const detailAt = W.detailAt ? { ...W.detailAt } : null;
   W.updateDetail?.(cx, cz, reach, true);
-  // Casindora tiles not built yet stand in as their map previews (mapCasPreview.js), over their coarse far ground.
+  // Casindora and Gidra tiles not built yet stand in as their map previews (mapCasPreview.js), over their coarse far ground.
   const farHidden = [];
   for (const p of extras) {
     W.group.add(p.group);
-    const far = W.casindora?.farMeshes?.get(p.key);
+    const far = W.casindora?.farMeshes?.get(p.key) || W.gidra?.farMeshes?.get(p.key);
     if (far?.visible) {
       far.visible = false;
       farHidden.push(far);

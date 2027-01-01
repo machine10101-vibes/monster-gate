@@ -158,8 +158,8 @@ export function leaveCave(game) {
   const den = w.den;
   const P = game.player.pos;
   // Out onto a continent that is not made yet: it is made first, with the hunter still inside (crossing.js).
-  if (game.crossing && !game.crossing.ready(continentAt(den.outside.x))) {
-    game.crossing.go(den.outside.x, () => leaveCave(game));
+  if (game.crossing && !game.crossing.ready(continentAt(den.outside.x, den.outside.z))) {
+    game.crossing.go(den.outside, () => leaveCave(game));
     return;
   }
   restoreOverworld(game);

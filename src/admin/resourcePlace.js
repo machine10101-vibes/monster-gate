@@ -1,12 +1,13 @@
 /**
  * Placing gathering points from the guild master's map: what can be added, and where a fishing spot's water and bank
  * are. Rocks and trees need only a spot on the ground; a fishing spot needs the water's surface and a dry bank a
- * hunter can stand on to fish it, found here from the world (Noreldin, Falenstine) or from Casindora's ground.
+ * hunter can stand on to fish it, found here from the world (Noreldin, Falenstine) or from the ground of Casindora or Gidra.
  */
 import { SHEEP } from '../data/weaving.js';
 import { ROCKS, TREES } from '../data/gathering.js';
 import { CAS_WATER_FISH } from '../data/casindoraFishing.js';
 import { CAS_COLS, CAS_ORIGIN, CAS_ROWS, CAS_TILE } from '../data/casindora.js';
+import { GID_COLS, GID_ORIGIN, GID_ROWS, GID_TILE } from '../data/gidra.js';
 import { WATER_Y, ZONE } from '../world/terrain.js';
 
 export const RESOURCE_KIND_NAMES = { ore: 'Ore rock', tree: 'Tree', fish: 'Fishing spot', sheep: 'Sheep' };
@@ -39,13 +40,23 @@ export function fishPreset(key) {
   return FISH_PRESETS.find((p) => p.key === key) || null;
 }
 
-const inCasindora = (x, z) => x >= CAS_ORIGIN.x && z >= CAS_ORIGIN.z && x < CAS_ORIGIN.x + CAS_COLS * CAS_TILE && z < CAS_ORIGIN.z + CAS_ROWS * CAS_TILE;
+const inGrid = (x, z, o, cols, rows, tile) => x >= o.x && z >= o.z && x < o.x + cols * tile && z < o.z + rows * tile;
+const inCasindora = (x, z) => inGrid(x, z, CAS_ORIGIN, CAS_COLS, CAS_ROWS, CAS_TILE);
+const inGidra = (x, z) => inGrid(x, z, GID_ORIGIN, GID_COLS, GID_ROWS, GID_TILE);
 
 let casTerrain = null;
-/** Casindora's ground functions, loaded the first time a spot is looked up there. */
+let gidTerrain = null;
+/** The ground functions of Casindora and Gidra, loaded the first time a spot is looked up there. Returns Casindora's. */
 export async function loadCasWater() {
-  casTerrain ||= await import('../world/casindoraTerrain.js');
+  [casTerrain, gidTerrain] = await Promise.all([casTerrain || import('../world/casindoraTerrain.js'), gidTerrain || import('../world/gidraTerrain.js')]);
   return casTerrain;
+}
+
+/** The land at a point read from its makers, for ground that is not built: { land, within, water(x, z), height(x, z) }, or null. */
+function madeGround(x, z, cas) {
+  if (cas && inCasindora(x, z)) return { land: 'casindora', within: inCasindora, water: (px, pz) => cas.casWaterAt(px - CAS_ORIGIN.x, pz - CAS_ORIGIN.z), height: (px, pz) => cas.casHeightAt(px - CAS_ORIGIN.x, pz - CAS_ORIGIN.z) };
+  if (gidTerrain && inGidra(x, z)) return { land: 'gidra', within: inGidra, water: (px, pz) => gidTerrain.gidWaterAt(px - GID_ORIGIN.x, pz - GID_ORIGIN.z), height: (px, pz) => gidTerrain.gidHeightAt(px - GID_ORIGIN.x, pz - GID_ORIGIN.z) };
+  return null;
 }
 
 /** The world's dens, halls and arenas: each has its own floor (src/world/world.js heightAt). */
@@ -57,7 +68,7 @@ export const GROUND_HIGH = 8.5;
 
 /**
  * The ground under a point, for placing a spawn point exactly: { land, y, water, walkable, town, note }.
- * `land` is 'noreldin', 'casindora', 'area' (a den, hall or arena: `area` is its name) or '' (off the land: the sea, or ground this page has not loaded).
+ * `land` is 'noreldin', 'casindora', 'gidra', 'area' (a den, hall or arena: `area` is its name) or '' (off the land: the sea, or ground this page has not loaded).
  * `y` is the ground's height (the water's surface on water), rounded to 0.1, or NaN off the land. A monster
  * post needs it: World 1 only moves a monster that stays within 3 of its post's height.
  * `world` is the built world (src/admin/gameMap.js); `cas` is loadCasWater()'s module, for Casindora.
@@ -77,16 +88,15 @@ export function groundAt(world, x, z, cas = casTerrain) {
     const zone = world.zoneAt?.(x, z);
     const town = zone === ZONE.TOWN;
     const y = water ? WATER_Y : world.heightAt(x, z);
-    return { land: inCasindora(x, z) ? 'casindora' : 'noreldin', y: r1(y), water, walkable: walkable && !water, town, note: groundNote({ water, walkable, town, y }) };
+    return { land: inCasindora(x, z) ? 'casindora' : inGidra(x, z) ? 'gidra' : 'noreldin', y: r1(y), water, walkable: walkable && !water, town, note: groundNote({ water, walkable, town, y }) };
   }
-  if (cas && inCasindora(x, z)) {
-    const lx = x - CAS_ORIGIN.x;
-    const lz = z - CAS_ORIGIN.z;
-    const w = cas.casWaterAt(lx, lz);
+  const made = madeGround(x, z, cas);
+  if (made) {
+    const w = made.water(x, z);
     const ice = w?.kind === 'ice';
     const water = !!w && !ice;
-    const y = w ? w.y : cas.casHeightAt(lx, lz);
-    return { land: 'casindora', y: r1(y), water, walkable: !water, town: false, note: groundNote({ water, walkable: true, town: false, y, ice }) };
+    const y = w ? w.y : made.height(x, z);
+    return { land: made.land, y: r1(y), water, walkable: !water, town: false, note: groundNote({ water, walkable: true, town: false, y, ice }) };
   }
   return { land: '', y: NaN, water: false, walkable: false, town: false, note: 'Off the land: the sea, or ground this map has not loaded.' };
 }
@@ -113,18 +123,18 @@ export function fishSiteAt(world, x, z, cas = casTerrain) {
       if (world.isWater(px, pz)) return { wet: true, y: WATER_Y, kind: 'water' };
       return { dry: world.playable ? world.playable(px, pz) : true, h: world.heightAt(px, pz) };
     };
-  } else if (cas && inCasindora(x, z)) {
+  } else {
+    const made = madeGround(x, z, cas);
+    if (!made) return null;
     probe = (px, pz) => {
-      if (!inCasindora(px, pz)) return { dry: false };
-      const lx = px - CAS_ORIGIN.x;
-      const lz = pz - CAS_ORIGIN.z;
-      const w = cas.casWaterAt(lx, lz);
+      if (!made.within(px, pz)) return { dry: false };
+      const w = made.water(px, pz);
       if (w && w.kind !== 'ice') return { wet: true, y: w.y, kind: w.kind };
       // Frozen water is fished through a hole and stood on.
       if (w?.kind === 'ice') return { wet: true, ice: true, dry: true, y: w.y, kind: 'ice', h: w.y };
-      return { dry: true, h: cas.casHeightAt(lx, lz) };
+      return { dry: true, h: made.height(px, pz) };
     };
-  } else return null;
+  }
   const at = probe(x, z);
   if (!at.wet) return null;
   for (let r = 1.5; r <= 5.5; r += 0.5) {

@@ -8,7 +8,7 @@ import { CAS_ORIGIN, CAS_REGION, CAS_TILE } from '../data/casindora.js';
  * The world map's close view. Past a little zoom the painted map gives way, square by square, to the world itself
  * seen from straight above: a photo of the real ground, buildings, trees and water where the world is built (all of
  * Noreldin and Falenstine, and the Casindora tiles built around the hunter), and the exact ground textures, roads,
- * rivers and lakes elsewhere on Casindora until a hunter has been there. Two levels of squares: wide ones while
+ * rivers and lakes elsewhere on Casindora and Gidra until a hunter has been there. Two levels of squares: wide ones while
  * moderately zoomed in, fine ones when close.
  *
  * Squares are made one at a time from the game loop (`game.mapDetailStep`), nearest the middle of the view first,
@@ -49,7 +49,7 @@ const onLand = (lands, x, z) => lands.some(([lx, lz]) => x >= lx && z >= lz && x
 
 /**
  * How a square can be shown, or null for open sea (which the painted map already shows):
- * - kind 'photo': the built world covers it; 'preview': some of it is Casindora not built yet, photographed from its
+ * - kind 'photo': the built world covers it; 'preview': some of it is Casindora or Gidra not built yet, photographed from its
  *   map previews (mapCasPreview.js), listed in `tiles`;
  * - `sea`: part of it lies in Casindora's grid with no land at all, painted as open water after the photo.
  */
@@ -57,13 +57,14 @@ export function squarePlan(world, x0, z0, size) {
   const lands = landsIn(world, x0, z0, size);
   // Falenstine's country, while it is not made: the painted map shows it (world.js showFar), and there is nothing closer.
   if (world.raised && !world.raised.has('casindora') && overlaps(x0, z0, size, FAL.x, FAL.z, FAL.w)) return null;
-  const cas = world.casindora;
   const tiles = [];
   let sea = false;
   const inside = new Set(casTilesIn(x0, z0, size).map((t) => t.key));
-  if (cas) {
+  if (world.casindora) {
     // A little past the square, so trees on the next tile that lean over its edge are in the picture too.
     for (const t of casTilesIn(x0 - EDGE, z0 - EDGE, size + EDGE * 2)) {
+      const cas = world[t.land];
+      if (!cas) continue;
       const candidate = !cas.byKey || cas.byKey.has(t.key);
       if (candidate && !cas.tiles?.has(t.key)) {
         tiles.push(t);
@@ -72,10 +73,10 @@ export function squarePlan(world, x0, z0, size) {
       if (!inside.has(t.key)) continue;
       if (sea) continue;
       // The part of this tile inside the square: open wherever no land lies over it.
-      const tx0 = Math.max(x0, CAS_ORIGIN.x + t.cx * CAS_TILE);
-      const tz0 = Math.max(z0, CAS_ORIGIN.z + t.cz * CAS_TILE);
-      const tx1 = Math.min(x0 + size, CAS_ORIGIN.x + (t.cx + 1) * CAS_TILE);
-      const tz1 = Math.min(z0 + size, CAS_ORIGIN.z + (t.cz + 1) * CAS_TILE);
+      const tx0 = Math.max(x0, t.x0);
+      const tz0 = Math.max(z0, t.z0);
+      const tx1 = Math.min(x0 + size, t.x0 + CAS_TILE);
+      const tz1 = Math.min(z0 + size, t.z0 + CAS_TILE);
       for (let j = 0; j < 4 && !sea; j++)
         for (let i = 0; i < 4 && !sea; i++)
           if (!onLand(lands, tx0 + ((i + 0.5) / 4) * (tx1 - tx0), tz0 + ((j + 0.5) / 4) * (tz1 - tz0))) sea = true;
@@ -244,7 +245,7 @@ export function mountMapDetail({ game, fit, frame, mapW, mapH, ox, oz, onFrame }
       it: (function* previews() {
         for (const t of item.tiles) {
           if (casPreview(t.key)) continue;
-          const made = yield* buildCasPreview(world, t.cx, t.cz);
+          const made = yield* buildCasPreview(world, t.cx, t.cz, t.land);
           if (!made) {
             item.failed = true;
             return false;
@@ -317,7 +318,7 @@ export function mountMapDetail({ game, fit, frame, mapW, mapH, ox, oz, onFrame }
       const extras = item.tiles.map((t) => casPreview(t.key)).filter(Boolean);
       ok = captureMapPhoto(game, item.x0, item.z0, item.size, canvas, extras);
       if (ok && item.sea) {
-        const covered = lands.concat(item.tiles.map((t) => [CAS_ORIGIN.x + t.cx * CAS_TILE, CAS_ORIGIN.z + t.cz * CAS_TILE]));
+        const covered = lands.concat(item.tiles.map((t) => [t.x0, t.z0]));
         paintOver(item, canvas, (x, z) => onLand(covered, x, z));
       }
     } catch (e) {

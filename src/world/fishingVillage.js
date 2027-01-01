@@ -4,6 +4,7 @@ import { TACKLE_SHOP } from '../data/fishingTackle.js';
 import { markGateDressing } from './gateClearing.js';
 import { VAULT_SIZE, placeVault, vaultKeeperSpot } from './gilantreVault.js';
 import { buildBarrel, buildHouse } from './models.js';
+import { addGidraCaptain } from './gidraLanding.js';
 import { WATER_Y } from './terrain.js';
 import { TACKLE_STALL, buildFishCrates, buildMooringLine, buildNetRack, buildPierPiece, buildPotStack, buildRopeCoil, buildSkiff, buildTackleStall, fishingCutter, pierLamps } from './windwardModels.js';
 
@@ -202,6 +203,7 @@ export function buildFishingVillage(world) {
       'No coin for the fare? Fish the piers. Shrimp and bait fish by the shore, crab and lobster further out, and the big ones off the ends.',
     ],
   });
+  addGidraCaptain(world);
   const vault = placeWindwardVault(world);
   placeTackleStall(world);
   world.group.add(group);

@@ -35,7 +35,10 @@ export const DEFAULT_ZONE_CAP = 150;
 
 export const SPEED_MAX = 16;
 export const TELEPORT_MAX = 40;
+/** Near edge for x (west): Noreldin and the sea round it. */
 export const WORLD_MIN = -800;
+/** Near edge for z (north): Gidra lies north of both, from z = -2304 to -864 (src/data/gidra.js), with the sea beyond it. */
+export const WORLD_MIN_Z = -2500;
 /** Far edge for z (south): Noreldin and the den maps below it. */
 export const WORLD_MAX = 1700;
 /**
@@ -259,7 +262,7 @@ export function readMove(msg) {
   return {
     x: clampNum(msg.x, WORLD_MIN, WORLD_MAX_X, 72),
     y: clampNum(msg.y, -20, 80, 3.2),
-    z: clampNum(msg.z, WORLD_MIN, WORLD_MAX, 72.5),
+    z: clampNum(msg.z, WORLD_MIN_Z, WORLD_MAX, 72.5),
     yaw: clampNum(msg.yaw, -Math.PI * 8, Math.PI * 8, 0),
     move: clampNum(msg.move, 0, 1, 0),
     anim: animOf(msg.anim ?? msg.state),

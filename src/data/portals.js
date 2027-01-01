@@ -16,6 +16,7 @@ import { DAWN_THRONE, HELL_THRONE } from './throneHalls.js';
 import { TIDE_DEN } from './tideDen.js';
 import { FALENSTINE_LANDINGS, SHORE_LANDING } from './falenstine.js';
 import { CAS_DENS } from './casindoraDens.js';
+import { GID_FERRY } from './gidraFerry.js';
 
 /** Destinations the Teleportation Tome can open. The town is always known. */
 
@@ -113,6 +114,13 @@ export const PORTALS = [
     yaw: 0,
     banner: ['The Cold Headland', 'Windward Haven'],
   },
+  {
+    id: 'gidra',
+    name: 'Gidra Portal',
+    place: 'Gidra, above Hydra\'s Landing',
+    ...GID_FERRY.portal,
+    banner: ['The Hydra in the Sea', 'Gidra'],
+  },
 ];
 
 export const PORTAL_IDS = new Set(PORTALS.map((p) => p.id));
@@ -203,6 +211,9 @@ export const DEN_LANDINGS = [
   // The royal galleon: the Pirate Shore pier, Falenstine's quay, and the castle doors and stairs.
   { id: 'ship-out', x: SHORE_LANDING.x, z: SHORE_LANDING.z },
   ...FALENSTINE_LANDINGS,
+  // The Ninth Wave: the pier on Gidra, and the south pier of Windward Haven.
+  { id: 'gidra-in', ...GID_FERRY.landing },
+  { id: 'gidra-out', ...GID_FERRY.haven },
   // Casindora's instances: the Durnhal Deeps, the Falenstine Sewers and the Deep Mine.
   ...Object.values(CAS_DENS).flatMap((d) => [
     { id: `${d.kind}-in`, x: d.ox + d.spawn.x, z: d.oz + d.spawn.z },

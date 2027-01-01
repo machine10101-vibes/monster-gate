@@ -4,8 +4,8 @@ import { W, buildTerrainMeshes } from './terrain.js';
 import { casPlan, genCasTile, farGrid, codeAt, underDeck } from './casindoraTerrain.js';
 import { buildTileWater, buildTileRivers, buildTileFalls, buildFarSea, tickCasindoraWater } from './casindoraWater.js';
 import { dressCasTile } from './casindoraDress.js';
-import { CAS_ORIGIN, CAS_TILE as T, CAS_COLS, CAS_ROWS, CAS_REGION, casindoraPlace, worldToCas } from '../data/casindora.js';
-import { CONTINENTS } from './continents.js';
+import { CAS_ORIGIN, CAS_TILE as T, CAS_COLS, CAS_ROWS, CAS_REGION, casindoraPlace } from '../data/casindora.js';
+import { CONTINENTS, continentAt } from './continents.js';
 import { blendIntoDrawn, drawnCell, drawnData } from './landBlend.js';
 import { wearGround } from './wearGround.js';
 import { relaxLedges } from './relax.js';
@@ -17,6 +17,9 @@ import { bodyOf } from './leafRing.js';
  * lands so walking, heights and colliders work as anywhere else, and dropped again once far behind. Every other
  * tile shows as a low, plain far terrain so the mountains stand on the skyline. Nothing of it is made until the
  * hunter comes near the continent, so the rest of the game loads and runs exactly as before.
+ *
+ * Gidra is made the same way from its own plan (gidraLand.js): what differs between the two is in the `spec` a stream is
+ * given.
  */
 
 /** A tile is built when the hunter is this close to it, and kept until this far. */
@@ -27,18 +30,17 @@ const WAKE_R = 700;
 /** Time to spend building per frame, in milliseconds. */
 const BUDGET = 7;
 
-const casindora = () => CONTINENTS.find((c) => c.id === 'casindora');
 const inRegion = (cx, cz) => cx >= CAS_REGION[0] && cz >= CAS_REGION[1] && cx < CAS_REGION[2] && cz < CAS_REGION[3];
 
 /** Tiles that hold any land, or touch a tile that does: their coasts can reach out into them. */
-function candidateTiles() {
+function candidateTiles({ cols, rows, origin, codeAt: code, loaded, prefix = '' }) {
   const out = [];
-  for (let cz = 0; cz < CAS_ROWS; cz++) {
-    for (let cx = 0; cx < CAS_COLS; cx++) {
-      if (inRegion(cx, cz)) continue;
+  for (let cz = 0; cz < rows; cz++) {
+    for (let cx = 0; cx < cols; cx++) {
+      if (loaded(cx, cz)) continue;
       let near = false;
-      for (let a = -1; a <= 1 && !near; a++) for (let b = -1; b <= 1; b++) if (codeAt(cx + a, cz + b) !== 'S' || inRegion(cx + a, cz + b)) near = true;
-      if (near) out.push({ cx, cz, key: cx + ',' + cz, x0: CAS_ORIGIN.x + cx * T, z0: CAS_ORIGIN.z + cz * T });
+      for (let a = -1; a <= 1 && !near; a++) for (let b = -1; b <= 1; b++) if (code(cx + a, cz + b) !== 'S' || loaded(cx + a, cz + b)) near = true;
+      if (near) out.push({ cx, cz, key: prefix + cx + ',' + cz, x0: origin.x + cx * T, z0: origin.z + cz * T });
     }
   }
   return out;
@@ -65,13 +67,40 @@ const FAR_COLORS = {
   k: [0.5, 0.46, 0.44],
 };
 
+/** Casindora, as its stream takes it. */
+const CASINDORA = {
+  id: 'casindora',
+  name: 'Casindora',
+  /** Names its meshes and its tiles' groups. */
+  tag: 'cas',
+  origin: CAS_ORIGIN,
+  cols: CAS_COLS,
+  rows: CAS_ROWS,
+  wake: WAKE_R,
+  codeAt,
+  /** Tiles the world makes at load. */
+  loaded: inRegion,
+  plan: casPlan,
+  tile: genCasTile,
+  far: farGrid,
+  farColor: (c, h) => (h > 26 && c === 'P' ? FAR_COLORS.P.map((v) => v * 1.55) : FAR_COLORS[c] || FAR_COLORS.M),
+  under: underDeck,
+  place: casindoraPlace,
+  dress: dressCasTile,
+  /** What the rest of the game asks of a land. */
+  land: (code) => ({ arctic: code === 'I', volcanic: code === 'V', jungle: code === 'J', desert: code === 'E', emberAt: () => 0, chillAt: () => (code === 'I' ? 1 : 0) }),
+  // Beside Falenstine's country (drawn at load), a tile's ground shades into the country's at the border.
+  blend: (world, land) => blendIntoDrawn(land, (x, z) => falenstineLandAt(world, x, z)),
+};
+
 export class CasindoraStream {
-  constructor(world) {
+  constructor(world, spec = CASINDORA) {
     this.world = world;
+    this.spec = spec;
     this.group = new THREE.Group();
-    this.group.name = 'casindora';
+    this.group.name = spec.id;
     world.group.add(this.group);
-    this.candidates = candidateTiles();
+    this.candidates = candidateTiles(spec);
     this.byKey = new Map(this.candidates.map((t) => [t.key, t]));
     this.tiles = new Map();
     this.job = null;
@@ -88,7 +117,8 @@ export class CasindoraStream {
 
   /** Continent bounds in world units. */
   get bounds() {
-    return { x0: CAS_ORIGIN.x, z0: CAS_ORIGIN.z, x1: CAS_ORIGIN.x + CAS_COLS * T, z1: CAS_ORIGIN.z + CAS_ROWS * T };
+    const { origin, cols, rows } = this.spec;
+    return { x0: origin.x, z0: origin.z, x1: origin.x + cols * T, z1: origin.z + rows * T };
   }
 
   near(x, z, r) {
@@ -103,8 +133,8 @@ export class CasindoraStream {
       const planks = jettyFloor(this.jetties, x, z);
       if (planks != null) return planks;
     }
-    const X = x - CAS_ORIGIN.x;
-    const Z = z - CAS_ORIGIN.z;
+    const X = x - this.spec.origin.x;
+    const Z = z - this.spec.origin.z;
     for (const b of this.bridgeList) {
       const ox = X - b.x;
       const oz = Z - b.z;
@@ -134,8 +164,12 @@ export class CasindoraStream {
     }
     for (const tile of this.tiles.values()) tile.falls?.userData.tick?.(t);
     if (this.world.realm !== 'over') return;
-    // Its tiles shade into Falenstine's country at the border, so they wait until that is there.
-    if (!this.near(P.x, P.z, WAKE_R) || (this.world.raised && !this.world.raised.has('casindora'))) {
+    // Gidra and the two southern continents are out of sight of each other: each side's far country is hidden from the other.
+    const home = continentAt(P.x, P.z);
+    const sight = (home === 'gidra') === (this.spec.id === 'gidra');
+    this.group.visible = sight;
+    // Its tiles shade into the country made at load at the border, so they wait until that is there.
+    if (!sight || !this.near(P.x, P.z, this.spec.wake) || (this.world.raised && !this.world.raised.has(this.spec.id))) {
       if (this.awake) this.sleep();
       return;
     }
@@ -146,8 +180,11 @@ export class CasindoraStream {
     const start = performance.now();
     // Drop what is far behind.
     for (const [key, tile] of this.tiles) if (rectDist(tile.info, P.x, P.z) > KEEP_R) this.unload(key);
-    // Build: the tile underfoot first, then the nearest wanted.
-    while (performance.now() - start < BUDGET) {
+    // Build: the tile underfoot first, then the nearest wanted. A hunter who has just arrived stands on nothing until it is
+    // there, so it is given most of a frame.
+    const here = this.spec.hurry ? this.spec.prefix + Math.floor((P.x - this.spec.origin.x) / T) + ',' + Math.floor((P.z - this.spec.origin.z) / T) : null;
+    const budget = here && this.byKey.has(here) && !this.tiles.has(here) && !this.failed.has(here) ? 60 : BUDGET;
+    while (performance.now() - start < budget) {
       if (!this.job) {
         let best = null;
         let bestD = LOAD_R;
@@ -167,7 +204,7 @@ export class CasindoraStream {
         r = this.job.it.next();
       } catch (e) {
         // A tile that fails to build is skipped, never retried in a loop.
-        console.error('casindora tile', this.job.info.key, e);
+        console.error(this.spec.id + ' tile', this.job.info.key, e);
         this.failed.add(this.job.info.key);
         r = { done: true };
       }
@@ -183,23 +220,23 @@ export class CasindoraStream {
     if (this.placeT <= 0) {
       this.placeT = 0.5;
       const land = this.world.landAt(P.x, P.z);
-      const name = land?.kind === 'casindora' ? casindoraPlace(P.x, P.z, land.banner?.[1]) : null;
+      const name = land?.kind === this.spec.id ? this.spec.place(P.x, P.z, land.banner?.[1]) : null;
       if (name && name !== this.lastPlace) {
         const was = this.lastPlace;
         this.lastPlace = name;
         game.hud?.setArea?.(name);
-        if (was && name !== land.banner?.[1]) game.hud?.banner?.('Casindora', name, 2200);
+        if (was && name !== land.banner?.[1]) game.hud?.banner?.(this.spec.name, name, 2200);
       } else if (!name) this.lastPlace = null;
     }
   }
 
   wake() {
     this.awake = true;
-    const plan = casPlan();
+    const plan = this.spec.plan();
     this.plan = plan;
     this.bridgeList = plan.bridges.map((b) => ({ ...b, reach: b.span / 2 + b.width + 1 }));
     if (this.world.waterMat && !this.farSea) {
-      this.farSea = buildFarSea(this.world.waterMat);
+      this.farSea = buildFarSea(this.world.waterMat, this.spec);
       this.group.add(this.farSea);
     }
     this.farQueue = this.candidates.filter((c) => !this.farMeshes.has(c.key));
@@ -213,7 +250,7 @@ export class CasindoraStream {
   }
 
   buildFar(info) {
-    const g = farGrid(info.cx, info.cz, 8);
+    const g = this.spec.far(info.cx, info.cz, 8);
     const n = g.n;
     const pos = [];
     const col = [];
@@ -222,10 +259,9 @@ export class CasindoraStream {
       for (let x = 0; x < n; x++) {
         const h = g.H[z * n + x];
         pos.push(info.x0 + x * g.step, Math.max(h, -1.5) - 0.15, info.z0 + z * g.step);
-        const c = FAR_COLORS[g.code[z * n + x]] || FAR_COLORS.M;
-        const lift = h > 26 && g.code[z * n + x] === 'P' ? 1.55 : 1;
+        const c = this.spec.farColor(g.code[z * n + x], h);
         const shade = Math.min(1.25, 0.82 + h * 0.012);
-        col.push(Math.min(1, c[0] * shade * lift), Math.min(1, c[1] * shade * lift), Math.min(1, c[2] * shade * lift));
+        col.push(Math.min(1, c[0] * shade), Math.min(1, c[1] * shade), Math.min(1, c[2] * shade));
       }
     }
     for (let z = 0; z < n - 1; z++)
@@ -240,7 +276,7 @@ export class CasindoraStream {
     geo.computeVertexNormals();
     geo.computeBoundingSphere();
     const mesh = new THREE.Mesh(geo, (this.farMat ||= new THREE.MeshLambertMaterial({ vertexColors: true })));
-    mesh.name = 'cas-far';
+    mesh.name = `${this.spec.tag}-far`;
     mesh.visible = !this.tiles.has(info.key);
     this.farMeshes.set(info.key, mesh);
     this.group.add(mesh);
@@ -248,9 +284,10 @@ export class CasindoraStream {
 
   *startJob(info) {
     const world = this.world;
-    const tileDef = casindora().at(info.cx, info.cz);
+    const { spec } = this;
+    const tileDef = CONTINENTS.find((c) => c.id === spec.id).at(info.cx, info.cz);
     // 1. The ground, a few rows a frame.
-    const gen = genCasTile(info.cx, info.cz, 16);
+    const gen = spec.tile(info.cx, info.cz, 16);
     let r = gen.next();
     while (!r.done) {
       yield;
@@ -258,32 +295,26 @@ export class CasindoraStream {
     }
     const data = r.value;
     yield;
-    const code = codeAt(info.cx, info.cz);
+    const code = spec.codeAt(info.cx, info.cz);
     const land = {
       role: 'ring',
-      kind: 'casindora',
+      kind: spec.id,
       x0: info.x0,
       z0: info.z0,
       data,
       tileId: tileDef.id,
-      banner: ['Casindora', tileDef.name],
+      banner: [spec.name, tileDef.name],
       shade: 0,
       rim: {},
-      arctic: code === 'I',
-      volcanic: code === 'V',
-      jungle: code === 'J',
-      desert: code === 'E',
       silverrun: false,
-      emberAt: () => 0,
-      chillAt: () => (code === 'I' ? 1 : 0),
+      ...spec.land(code, info),
       detailBiome: null,
       cas: info,
     };
-    // Beside Falenstine's country (drawn at load), this tile's ground shades into the country's at the border.
-    blendIntoDrawn(land, (x, z) => falenstineLandAt(world, x, z));
+    spec.blend?.(world, land);
     // 2. The terrain mesh, reading the next tile's ground at the edges where it is built.
     const group = new THREE.Group();
-    group.name = `cas-${info.key}`;
+    group.name = `${spec.tag}-${info.key}`;
     land.shift = relaxLedges(data, { ox: info.x0, oz: info.z0, smooth: data.smooth });
     yield;
     const terrain = buildTerrainMeshes(drawnData(land), world.mats.terrain, {
@@ -292,7 +323,7 @@ export class CasindoraStream {
       smooth: data.smooth,
       shift: land.shift,
       beyond: (x, z) => drawnCell(world.lands, info.x0 + x, info.z0 + z) || data.beyond(x, z),
-      under: (x, z) => underDeck(info.cx * T + x, info.cz * T + z),
+      under: (x, z) => spec.under(info.cx * T + x, info.cz * T + z),
       outside: (x, z) => {
         const k = x + ',' + z;
         if (data.ring.has(k)) return data.ring.get(k);
@@ -305,17 +336,17 @@ export class CasindoraStream {
     group.add(terrain);
     yield;
     // 3. Water: the sea and lakes, the rivers and the falls.
-    const water = buildTileWater(data, info.cx, info.cz, world.waterMat, land.shift);
+    const water = buildTileWater(data, info.cx, info.cz, world.waterMat, land.shift, spec);
     if (water) group.add(water);
-    const rivers = buildTileRivers(this.plan, info.cx, info.cz);
+    const rivers = buildTileRivers(this.plan, info.cx, info.cz, spec);
     if (rivers) group.add(rivers);
-    const falls = buildTileFalls(this.plan, info.cx, info.cz);
+    const falls = buildTileFalls(this.plan, info.cx, info.cz, spec);
     if (falls) group.add(falls);
     yield;
     // 4. Dressing: trees, rocks, plants, buildings. Props go through the world's own placer into this tile's buckets.
     const tile = { info, land, group, falls, colliders: [], trees: [], buckets: new Map(), def: tileDef, code };
     const ctx = this.dressContext(tile);
-    const dress = dressCasTile(world, tile, data, ctx, this.plan);
+    const dress = spec.dress(world, tile, data, ctx, this.plan);
     if (dress && typeof dress.next === 'function') {
       let d = dress.next();
       while (!d.done) {
@@ -338,7 +369,7 @@ export class CasindoraStream {
       try {
         fn(this.game);
       } catch (e) {
-        console.error('casindora tile after', info.key, e);
+        console.error(spec.id + ' tile after', info.key, e);
       }
     }
   }
@@ -476,7 +507,7 @@ export class CasindoraStream {
 
   /** Where on the continent (tile units), for debugging and tests. */
   where(x, z) {
-    return worldToCas(x, z);
+    return { u: (x - this.spec.origin.x) / T, v: (z - this.spec.origin.z) / T };
   }
 }
 

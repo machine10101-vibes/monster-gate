@@ -642,7 +642,8 @@ export function layoutPlaymapLabels(labels, opts = {}) {
       continue;
     }
     const pin = PLAYMAP_PIN_NUDGES[it.name];
-    const hugPin = it.kind === 'city' || it.kind === 'landmark';
+    // A name for a whole stretch of land lies on the middle of it; a place's own name stands beside its spot.
+    const hugPin = !it.area && (it.kind === 'city' || it.kind === 'landmark');
     const offCenter = PLAYMAP_SIDES.filter(([dx, dy]) => dx || dy);
     const slots = pin ? [pin, ...offCenter] : hugPin ? offCenter : PLAYMAP_SIDES;
     const tryReach = (maxPx) => {

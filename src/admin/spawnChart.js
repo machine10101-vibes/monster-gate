@@ -1,14 +1,21 @@
 /**
- * Overhead land for the spawn map: Noreldin, Casindora, and the three dens south of the sea.
+ * Overhead land for the spawn map: Noreldin, Casindora, Gidra, and the three dens south of the sea.
  * North is low world z, matching the game map. One pixel is TILE_SIZE / CHART_TILE_PX world units.
  */
 import { STARTER, TILES, originOf, TILE_SIZE, sampleBlended } from '../world/tiles.js';
 import { continentById } from '../world/continents.js';
 import { CAS_ORIGIN } from '../data/casindora.js';
+import { GID_ORIGIN } from '../data/gidra.js';
 import { CAS_DENS, planDen } from '../data/casindoraDens.js';
 
 export const CHART_TILE_PX = 32;
 const SEA = [29, 78, 134];
+
+/** The continents laid out as a grid of their own: where each grid starts, how its tiles are keyed, and what makes their ground. */
+const GRIDS = [
+  { id: 'casindora', prefix: '', origin: CAS_ORIGIN, make: async () => (await import('../world/casindoraTerrain.js')).generateCasTile },
+  { id: 'gidra', prefix: 'g', origin: GID_ORIGIN, make: async () => (await import('../world/gidraTerrain.js')).generateGidTile },
+].map((g) => ({ ...g, land: continentById(g.id) }));
 
 export function chartWorldBounds() {
   let minX = Infinity;
@@ -25,8 +32,7 @@ export function chartWorldBounds() {
     const o = originOf(tile);
     add(o.x, o.z, TILE_SIZE, TILE_SIZE);
   }
-  const cas = continentById('casindora');
-  add(CAS_ORIGIN.x, CAS_ORIGIN.z, cas.cols * TILE_SIZE, cas.rows * TILE_SIZE);
+  for (const { origin, land } of GRIDS) add(origin.x, origin.z, land.cols * TILE_SIZE, land.rows * TILE_SIZE);
   for (const den of Object.values(CAS_DENS)) add(den.ox, den.oz, den.w, den.d);
   return { minX, minZ, maxX, maxZ };
 }
@@ -126,6 +132,7 @@ export function chartLabels() {
   const labels = [
     { name: 'Noreldin', x: ((0 - 4) * TILE_SIZE + (10 - 4) * TILE_SIZE) / 2, z: 0 },
     { name: 'Casindora', x: CAS_ORIGIN.x + 10 * TILE_SIZE, z: CAS_ORIGIN.z + 5 * TILE_SIZE },
+    { name: 'Gidra', x: GID_ORIGIN.x + 8.5 * TILE_SIZE, z: GID_ORIGIN.z + 5 * TILE_SIZE },
   ];
   for (const den of Object.values(CAS_DENS)) {
     labels.push({ name: den.name, x: den.ox + den.w / 2, z: den.oz + den.d / 2 });
@@ -139,16 +146,8 @@ export function chartTiles() {
     const o = originOf(tile);
     tiles.push({ tile, x: o.x, z: o.z, name: tile.name, continent: 'noreldin' });
   }
-  const cas = continentById('casindora');
-  for (const tile of cas.tiles) {
-    tiles.push({
-      tile,
-      x: CAS_ORIGIN.x + tile.tx * TILE_SIZE,
-      z: CAS_ORIGIN.z + tile.tz * TILE_SIZE,
-      name: tile.name,
-      continent: 'casindora',
-    });
-  }
+  for (const { id, origin, land } of GRIDS)
+    for (const tile of land.tiles) tiles.push({ tile, x: origin.x + tile.tx * TILE_SIZE, z: origin.z + tile.tz * TILE_SIZE, name: tile.name, continent: id });
   return tiles;
 }
 
@@ -231,38 +230,37 @@ export function chartTileAt(x, z) {
       return { tile, u: (x - o.x) / TILE_SIZE, v: (z - o.z) / TILE_SIZE };
     }
   }
-  const cx = Math.floor((x - CAS_ORIGIN.x) / TILE_SIZE);
-  const cz = Math.floor((z - CAS_ORIGIN.z) / TILE_SIZE);
-  const tile = continentById('casindora').at(cx, cz);
-  if (!tile) return null;
-  const ox = CAS_ORIGIN.x + cx * TILE_SIZE;
-  const oz = CAS_ORIGIN.z + cz * TILE_SIZE;
-  return { tile, u: (x - ox) / TILE_SIZE, v: (z - oz) / TILE_SIZE, casKey: `${cx},${cz}`, ox, oz };
+  for (const { origin, land, prefix } of GRIDS) {
+    const cx = Math.floor((x - origin.x) / TILE_SIZE);
+    const cz = Math.floor((z - origin.z) / TILE_SIZE);
+    const tile = land.at(cx, cz);
+    if (!tile) continue;
+    const ox = origin.x + cx * TILE_SIZE;
+    const oz = origin.z + cz * TILE_SIZE;
+    return { tile, u: (x - ox) / TILE_SIZE, v: (z - oz) / TILE_SIZE, casKey: `${prefix}${cx},${cz}`, ox, oz };
+  }
+  return null;
 }
 
-/** Real Casindora cells are worth building only once the view is this many world units across, or tighter. */
+/** Real cells of Casindora and Gidra are worth building only once the view is this many world units across, or tighter. */
 export const CAS_DETAIL_MAX = 420;
 
 export function casTilesCovering(minX, minZ, worldW, worldH) {
   const tiles = [];
   const x1 = minX + worldW;
   const z1 = minZ + worldH;
-  const cx0 = Math.floor((minX - CAS_ORIGIN.x) / TILE_SIZE);
-  const cx1 = Math.floor((x1 - 1e-6 - CAS_ORIGIN.x) / TILE_SIZE);
-  const cz0 = Math.floor((minZ - CAS_ORIGIN.z) / TILE_SIZE);
-  const cz1 = Math.floor((z1 - 1e-6 - CAS_ORIGIN.z) / TILE_SIZE);
-  const cas = continentById('casindora');
   const midX = minX + worldW / 2;
   const midZ = minZ + worldH / 2;
-  for (let cz = cz0; cz <= cz1; cz++) {
-    for (let cx = cx0; cx <= cx1; cx++) {
-      if (!cas.at(cx, cz)) continue;
-      const x = CAS_ORIGIN.x + cx * TILE_SIZE;
-      const z = CAS_ORIGIN.z + cz * TILE_SIZE;
-      tiles.push({
-        cx, cz, x, z, key: `${cx},${cz}`,
-        d: Math.hypot(x + TILE_SIZE / 2 - midX, z + TILE_SIZE / 2 - midZ),
-      });
+  for (const { id, origin, land, prefix } of GRIDS) {
+    const cx1 = Math.floor((x1 - 1e-6 - origin.x) / TILE_SIZE);
+    const cz1 = Math.floor((z1 - 1e-6 - origin.z) / TILE_SIZE);
+    for (let cz = Math.floor((minZ - origin.z) / TILE_SIZE); cz <= cz1; cz++) {
+      for (let cx = Math.floor((minX - origin.x) / TILE_SIZE); cx <= cx1; cx++) {
+        if (!land.at(cx, cz)) continue;
+        const x = origin.x + cx * TILE_SIZE;
+        const z = origin.z + cz * TILE_SIZE;
+        tiles.push({ cx, cz, x, z, land: id, key: `${prefix}${cx},${cz}`, d: Math.hypot(x + TILE_SIZE / 2 - midX, z + TILE_SIZE / 2 - midZ) });
+      }
     }
   }
   tiles.sort((a, b) => a.d - b.d);
@@ -271,17 +269,16 @@ export function casTilesCovering(minX, minZ, worldW, worldH) {
 
 const casCache = new Map();
 
-/** Ground data for the Casindora tiles in view. Cached. A wide view skips this and keeps the continent picture. */
+/** Ground data for the tiles of Casindora and Gidra in view. Cached. A wide view skips this and keeps the continent picture. */
 export async function loadCasGround(minX, minZ, worldW, worldH) {
   if (worldW > CAS_DETAIL_MAX) return new Map();
   const need = casTilesCovering(minX, minZ, worldW, worldH);
   if (!need.length) return new Map();
-  const { generateCasTile } = await import('../world/casindoraTerrain.js');
   const out = new Map();
   for (const t of need) {
     let pending = casCache.get(t.key);
     if (!pending) {
-      pending = Promise.resolve().then(() => generateCasTile(t.cx, t.cz));
+      pending = GRIDS.find((g) => g.id === t.land).make().then((make) => make(t.cx, t.cz));
       casCache.set(t.key, pending);
     }
     out.set(t.key, { x: t.x, z: t.z, data: await pending });
@@ -319,7 +316,7 @@ function casRgb(pack, x, z) {
 }
 
 /**
- * A closer picture of one view. Casindora uses the real ground cells (roads, rivers, lava). Dens use their floor
+ * A closer picture of one view. Casindora and Gidra use the real ground cells (roads, rivers, lava). Dens use their floor
  * plan. Everywhere else is the same land colour, sampled per pixel instead of the coarse continent chart.
  */
 export function paintSpawnDetail({ width, height, minX, minZ, worldW, worldH, casTiles }) {
