@@ -157,7 +157,7 @@ function dress(h) {
 
   /* the Moot */
   buildSeat(h);
-  for (const a of [0.1, 3.04, 0.5, 2.64, 0.86, 2.28, -0.3, -2.84]) h.stand(R.moot, a, 2.6, 2.5, plain(m.roots, 1.15), { solid: 1.5, gap: 1.2 });
+  for (const a of [0.1, 3.04, 0.5, 2.64, 0.86, 2.28, -0.3, -2.84]) h.stand(R.moot, a, 2.6, 2.5, (lx, y, lz, yaw) => h.put(next(m.roots), lx - Math.sin(yaw) * 1.5, y, lz - Math.cos(yaw) * 1.5, yaw, 1.15), { solid: 1.5, gap: 1.2 });
   for (const a of [0.3, 2.84, 0.68, 2.46, 1.14, 2.0, -0.1, -3.04]) h.stand(R.moot, a, 4.6, 0.8, lamp(1.25), { solid: 0.45, gap: 1.2 });
   for (const a of [0.3, 2.84, 0.68, 2.46, 1.06, 2.08]) h.stand(R.moot, a, 2, 1.3, plain(m.benches, 1.05), { solid: 0.9, gap: 1.2 });
   for (const a of [0.4, 2.74, -0.5, -2.64]) h.stand(R.moot, a, 2.2, 1.8, plain(m.tall, 1.15), { solid: 0.9, gap: 1 });

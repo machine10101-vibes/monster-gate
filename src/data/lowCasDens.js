@@ -24,7 +24,7 @@ export const UNDERCAP_DEN = {
   hint: 'The Hollow Stump — a village went to sleep under this wood, and something has been keeping its market day. For hunters of level 25 and up. Walk into the gate to go down.',
   enterNote: 'Two halls of the Undercap lie ahead, each shut by a hedge of toadstools that draws back only when its folk are down. Grandfather Bolete sits in the Moot beyond them.',
   theme: 'cave',
-  ox: 2110,
+  ox: 2640,
   oz: OZ,
   w: 160,
   d: 220,
