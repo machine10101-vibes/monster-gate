@@ -47,6 +47,10 @@ const OF = {
   rimeraider: 'ice', rimesinger: 'ice', sigrunn: 'steel', brineback: 'water', rimejarl: 'ice',
   // The Dry Cistern's.
   dustviper: 'venom', fangcaster: 'venom', wellbreaker: 'stone', urnback: 'water', viperqueen: 'venom',
+  // The Squibworks'.
+  squibsapper: 'steel', squibgunner: 'fire', kegtusk: 'fire', madamsquib: 'fire', bangbottle: 'fire',
+  // The Undercap's.
+  capling: 'steel', glowgill: 'star', bolete: 'stone', amanita: 'silver', puffgut: 'stone',
 };
 const THRONE = /^(throne|dusk|umbra|void|gloom|night|shade|shadow)/;
 export const edgeOf = (type) => EDGE[OF[type] || (THRONE.test(type) ? 'shadow' : 'claw')];

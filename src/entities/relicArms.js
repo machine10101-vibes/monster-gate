@@ -405,12 +405,27 @@ const STAFFS = {
       shard(f, [s * 18, 0, z + 12], [s * 24, 0, z + 21], 1.7, [C.ridge, 0xffffff, shade(C.ridge, 0.7)], { glow: false });
     }
   },
+  // A kettle wants a fire: a length of pipe, a burner at the head of it, and a flue up either side with the heat coming off.
+  squibworks(f, C, z) {
+    f.lathe(-32, z - 12, prof([-32, 1.7], [z - 12, 2.1]), (q, a) => { const v = mod(q + 1, 15); return met(v < 2.2 ? (v < 0.5 || v > 1.7 ? C.ridge : shade(C.body, 0.6)) : tone(C.body, hash3(Math.floor(q / 4), Math.floor(a * 1.4), 0, 7) > 0.7 ? 1.24 : 0.96)); });
+    f.tube(Array.from({ length: 23 }, (_, i) => { const a = i * 0.72; return [Math.cos(a) * 2.9, Math.sin(a) * 2.9, 16 + i * 1.26]; }), 0.72, (t) => (mod(t * 34, 1) < 0.36 ? 0x3c3022 : 0xa08c60));
+    f.lathe(z - 13, z - 5, prof([z - 13, 2.6], [z - 10, 4.6], [z - 6.6, 9], [z - 5, 9.4]), (q, a, v) => (q > z - 6 ? (v > 0.84 ? met(C.ridge) : mod(a * 2.55, 1) < 0.4 ? lit(C.eye) : 0x1c1512) : met(mod(a * 1.91, 1) < 0.14 ? shade(C.body, 0.5) : C.body)));
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, h = i & 1 ? 7.4 : 5; f.tube([[Math.cos(a) * 7, Math.sin(a) * 6, z - 6], [Math.cos(a) * 8.6, Math.sin(a) * 7.4, z - 4 + h * 0.5], [Math.cos(a) * 7.6, Math.sin(a) * 6.6, z - 4 + h]], [1.9, 0.3], (t) => lit(t < 0.3 ? 0xfff0b0 : t < 0.66 ? 0xffb838 : 0xe8641a)); }
+    for (const s of [-1, 1]) {
+      const flue = [[s * 5, 0, z - 9], [s * 13, 0, z - 8], [s * 19, 0, z - 1], [s * 20, 0, z + 11], [s * 18.6, 0, z + 20]];
+      f.tube(flue, (t) => 1.9 + (Math.abs(t - 0.34) < 0.03 || Math.abs(t - 0.7) < 0.03 || t > 0.95 ? 0.7 : 0), (t, q, x, y, w, side) => (t > 0.97 && q < 0.6 ? 0x1c1512 : met(Math.abs(t - 0.34) < 0.03 || Math.abs(t - 0.7) < 0.03 || t > 0.95 ? C.ridge : t > 0.84 ? 0x2c1c14 : tone(C.body, side > 0 ? 1.2 : 0.92))));
+      // A brass tap to each, and a star or two up the chimney.
+      f.tube([[s * 19.6, -3.6, z + 4], [s * 19.6, 3.6, z + 4]], 0.9, met(C.horn), { curve: false });
+      for (const y of [-3.6, 3.6]) f.orb(s * 19.6, y, z + 4, 1.5, 1.1, 1.5, met(C.metal));
+      f.tube([[s * 18.4, 0, z + 20], [s * 17.6, 0, z + 23], [s * 19, 0, z + 27]], [1.3, 0.3], (t) => lit(t < 0.4 ? 0xfff0b0 : C.eye));
+    }
+  },
 };
 
 function staff(f, C, key, bust) {
   const z = 56;
   STAFFS[key](f, C, z);
-  f.lathe(-8, 14, 2.4, { bellwarden: wraps.rag(0x5a4638, 0x2c2018, 4), orrery: wraps.wire(C.metal, 0xffffff, 4.6, 4), rimewake: wraps.rag(0xa08a5c, 0x4a3c26, 9), riddletomb: wraps.wind(C.ridge, 0xe2ab36, 2.6), velthra: wraps.rag(0x4a6a3a, 0x2a3c20, 2) }[key] ?? wraps.wind(LEATHER, shade(LEATHER, 0.5), 2.6));
+  f.lathe(-8, 14, 2.4, { bellwarden: wraps.rag(0x5a4638, 0x2c2018, 4), orrery: wraps.wire(C.metal, 0xffffff, 4.6, 4), rimewake: wraps.rag(0xa08a5c, 0x4a3c26, 9), squibworks: wraps.wind(0x9a2a1c, 0x2c0a08, 2.4), riddletomb: wraps.wind(C.ridge, 0xe2ab36, 2.6), velthra: wraps.rag(0x4a6a3a, 0x2a3c20, 2) }[key] ?? wraps.wind(LEATHER, shade(LEATHER, 0.5), 2.6));
   for (const q of [-8.4, 14.4, z - 18]) ring(f, q, 2.2, C.metal, { w: 1.1 });
   f.lathe(-37, -31, prof([-37, 0.3], [-34, 2.4], [-31, 1.9]), (q) => met(q > -32.4 ? shade(C.metal, 0.75) : C.metal), { sides: 6 });
   gem(f, 0, -32, 1.3, [C.eye, 0xffffff, shade(C.eye, 0.6)], { rim: C.metal, h: 1.9 });
@@ -457,6 +472,22 @@ const BOWS = {
     for (const [x, z, r] of [[4.6, 19, 2.3], [2, 32, 2], [-6, 43, 1.7]]) { bell(f, x + 4.4, 0, k * z - 3.4, r, C.ridge, { clap: C.eye }); f.tube([[x, 0, k * z], [x + 4.4, 0, k * z], [x + 4.4, 0, k * z - 2.4]], 0.5, met(C.metal), { curve: false }); }
     for (const [x, z, lean] of [[2.6, 13, -0.3], [4.2, 22, 0], [2.7, 29, 0.3], [-1.2, 36, 0.7]]) for (const o of [-0.9, 0.9]) cuff(f, k, x - lean * o, z + o, lean, 2.5, 0.7, met(o > 0 ? C.ridge : shade(C.ridge, 0.75)));
   },
+  // A hedge root with the village still on it: thatched caps one above another, a light under each.
+  undercap(f, C, L, k) {
+    for (const [x, z, dx, dz, r] of [[3.4, 15, 6.4, 3, 4.6], [3, 27, 6.6, 4.4, 4], [-1, 37, 6, 5.4, 3.3], [-9, 44, 2.6, 7.4, 2.7]]) {
+      const cx = x + dx, cz = k * z + dz * (k > 0 ? 1 : 0.2);
+      f.tube([[x, 0, k * z], [x + dx * 0.8, 0, k * z], [cx, 0, cz]], [1.5, 1.2], 0xa89468);
+      f.fill(cx - r - 1, -r - 1, cz - 2, cx + r + 1, r + 1, cz + r + 1, (X, Y, Z) => {
+        const q = Math.hypot(X - cx, Y) / r, h = Z - cz, a = Math.atan2(Y, X - cx);
+        if (q > 1 || h > r * 0.95 * Math.sqrt(1 - q * q) + 0.5 || h < -0.9) return null;
+        if (h < 0.3) return q > 0.86 ? C.ridge : mod(a * 2.2, 1) < 0.4 ? lit(shade(C.eye, 0.55)) : lit(C.eye);
+        return q > 0.9 ? C.ridge : mod(a * 2.9 + Math.floor(q * 3) * 0.5, 1) < 0.3 ? shade(C.body, 0.6) : tone(C.body, 1.5 - q * 0.5);
+      });
+    }
+    // Moss along the back of it, and ends of root.
+    for (const [x, z, r] of [[1.6, 12, 2.2], [4.6, 21, 2.4], [1.4, 33, 2.1], [-6.6, 42, 1.8]]) f.orb(x - 1.4, 0, k * z, r, r * 1.15, r * 1.3, (dx, dy, dz, X, Y, Z) => { const n = hash3(Math.floor(X), Math.floor(Y), Math.floor(Z), 5); return Math.hypot(dx, dy, dz) > 0.76 && n < 0.34 ? null : n > 0.8 ? 0x8ea84e : n > 0.4 ? C.horn : shade(C.horn, 0.64); });
+    for (const [x, z, a, b] of [[3, 24, -2.6, 28], [-3, 39, -6.6, 36]]) L(k, [[x, z], [(x + a) / 2, (z + b) / 2 + 1], [a, b]], [1.1, 0.3], shade(C.body, 1.5));
+  },
   titanfold(f, C, L, k) {
     for (let i = 0; i < 5; i++) f.block(2.8 - i * i * 0.62, 0, k * (15.6 + i * 6.8), 3.3 - i * 0.3, 2.9 - i * 0.24, 3 - i * 0.14, (x, y, z, e) => (e < 0.5 ? 0xf0dcc0 : Math.abs(z * k - 15.6 - i * 6.8) < 0.45 ? lit(C.eye) : tone(C.body, 0.84 + hash3(Math.floor(x), Math.floor(z), Math.floor(y), 4) * 0.3)), 1);
   },
@@ -472,6 +503,7 @@ function bow(f, C, key, sweep, bust) {
     morrow: (t, q, x, y, z) => (Math.abs(z) % 5 < 0.5 ? shade(C.horn, 0.9) : blend(C.horn, C.ridge, 0.25 + t)),
     velthra: (t, q, x, y, z) => tone(0x5a3e2a, 0.8 + hash3(Math.floor(z / 4), Math.floor(y * 1.4), 0, 6) * 0.4),
     bellwarden: (t, q, x, y, z) => met(hash3(Math.floor(z / 1.6), Math.floor(y), 0, 2) > 0.8 ? 0x4c9a86 : tone(C.body, 0.9 + t * 0.2)),
+    undercap: (t, q, x, y, z) => { const g = Math.sin(y * 2.2 + Math.sin(z * 0.3) * 1.8); return g > 0.6 ? 0x8a6c48 : g < -0.66 ? 0x2a1c10 : 0x583f28; },
     titanfold: (t, q, x, y, z) => tone(shade(C.body, 0.8), 0.86 + hash3(Math.floor(z / 2), Math.floor(x), 0, 4) * 0.3),
   }[key];
   for (const k of [-1, 1]) {

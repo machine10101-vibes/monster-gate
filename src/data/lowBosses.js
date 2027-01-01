@@ -2,9 +2,11 @@
  * Who holds Noreldin's two instances for younger hunters (src/data/lowDens.js): the drowned crew of the Rimewake and the
  * Dustvipers of the Dry Cistern. Rows of the same two tables as the grand instances' (src/data/grandBosses.js, which
  * says what each entry means and works out the rest of their fights). Their windups are longer and their marks smaller
- * than those of the grand bosses: a hunter of twenty is still learning to read the floor.
+ * than those of the grand bosses: a hunter of twenty is still learning to read the floor. Casindora's two of the same kind
+ * are written in src/data/lowCasBosses.js and joined on here.
  */
 import { blast, fan, line, rain, ring, spots, star } from './bossShapes.js';
+import { LOW_CAS_BOSSES, LOW_CAS_MOBS } from './lowCasBosses.js';
 
 /** The Rimewake's colours: sea ice, drowned iron and corpse-light. */
 export const RIME = {
@@ -80,6 +82,7 @@ export const LOW_BOSSES = {
       serpentdart: line(3, 15, 10, 12, 1.15, 0.6, 14.5, { min: 6, lunge: 9.5 }),
     },
   },
+  ...LOW_CAS_BOSSES,
 };
 
 export const LOW_MOBS = {
@@ -87,6 +90,7 @@ export const LOW_MOBS = {
   rimesinger: { den: 'rimewake', name: 'Rimewake Skald', level: 11, hp: 210, dmg: 5, speed: 2.9, aggro: 15, scale: 1.32, radius: 0.7, rig: 'man', stroke: 'shot', thrower: true },
   dustviper: { den: 'drycistern', name: 'Dustviper Cutthroat', level: 15, hp: 360, dmg: 6, speed: 3.8, aggro: 13, scale: 1.34, radius: 0.75, rig: 'man', stroke: 'side' },
   fangcaster: { den: 'drycistern', name: 'Dustviper Charmer', level: 16, hp: 290, dmg: 6, speed: 3.0, aggro: 15, scale: 1.34, radius: 0.7, rig: 'man', stroke: 'shot', thrower: true },
+  ...LOW_CAS_MOBS,
 };
 /** The line the Skald's shard of ice is marked down. */
 export const RIME_BOLT = { markWidth: 1.4, markLength: 10 };

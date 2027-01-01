@@ -21,6 +21,9 @@ import { buildSlagmaster } from './slagmaster.js';
 import { RIME, RIME_BOLT } from '../data/lowBosses.js';
 import { buildRimeSinger } from './grand/mobs/rimesinger.js';
 import { buildRimeRaider } from './grand/mobs/rimeraider.js';
+import { SPORE, SPORE_BOLT } from '../data/lowCasBosses.js';
+import { buildCapling } from './grand/mobs/capling.js';
+import { buildGlowgill } from './grand/mobs/glowgill.js';
 import { buildCinderThrall } from './cinderThrall.js';
 import { buildEmberCaster } from './emberCaster.js';
 import { buildFlamecaller } from './flamecaller.js';
@@ -44,6 +47,9 @@ import { buildStarReader } from './grand/mobs/starReader.js';
 import { buildDustviper } from './grand/mobs/dustviper.js';
 import { buildFangcaster } from './grand/mobs/fangcaster.js';
 import { VENOM_BOLT, VIPER } from '../data/lowBosses.js';
+import { SQUIB, SQUIB_BOLT } from '../data/lowCasBosses.js';
+import { buildSquibsapper } from './grand/mobs/squibsapper.js';
+import { buildSquibgunner } from './grand/mobs/squibgunner.js';
 import { buildTombJackal } from './tombJackal.js';
 import { buildEmbalmer } from './embalmer.js';
 import { buildSunVizier } from './sunVizier.js';
@@ -105,9 +111,9 @@ const GREAT_GUARDS = Object.keys(GREAT_MOBS).filter((t) => GREAT_MOBS[t].kind !=
 export const LEAD = 0;
 /** The guards of the two great instances who have a body and a way of moving of their own. */
 const REMADE = { courtthrall: buildCourtThrall, bloodacolyte: buildBloodAcolyte, gravehusk: buildGraveHusk, hiveguard: buildHiveGuard, mothcaller: buildMothCaller };
-export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'hellbrute', 'hellcaller', 'chainwarden', 'tombjackal', 'embalmer', 'sunvizier', 'brasssentinel', 'starreader', 'springwinder', 'palefootman', 'redhandmaid', 'castlehalberd', 'rimeraider', 'rimesinger', 'dustviper', 'fangcaster', ...GREAT_GUARDS]);
+export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'hellbrute', 'hellcaller', 'chainwarden', 'tombjackal', 'embalmer', 'sunvizier', 'brasssentinel', 'starreader', 'springwinder', 'palefootman', 'redhandmaid', 'castlehalberd', 'rimeraider', 'rimesinger', 'dustviper', 'fangcaster', 'squibsapper', 'squibgunner', 'capling', 'glowgill', ...GREAT_GUARDS]);
 /** Those who stand off and shoot down a marked line: the gunner's pistol, the hexer's bolt of shadow, the arbalest's crossbow, a giant's boulder, a cinderkin's fire, a demon's burning skull, the tomb's scarabs and its noon, a star, a drop of blood. */
-const SHOOTERS = new Set(['gunner', 'darkelfhexer', 'darkdwarfbolt', 'cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', 'starreader', 'redhandmaid', 'rimesinger', 'fangcaster', ...GREAT_CASTERS]);
+const SHOOTERS = new Set(['gunner', 'darkelfhexer', 'darkdwarfbolt', 'cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', 'starreader', 'redhandmaid', 'rimesinger', 'fangcaster', 'squibgunner', 'glowgill', ...GREAT_CASTERS]);
 /** The dark elves: their steel leaves violet light, not gold. */
 const ELVES = new Set(['darkelfblade', 'darkelfhexer', 'shadowguard']);
 /** The dark dwarfs: their iron leaves the light of the forge. */
@@ -124,8 +130,12 @@ const ORRERY = new Set(['brasssentinel', 'starreader', 'springwinder']);
 const CASTLE = new Set(['palefootman', 'redhandmaid', 'castlehalberd']);
 /** The Dustvipers of the Dry Cistern: venom. */
 const VIPERS = new Set(['dustviper', 'fangcaster']);
+/** The goblins of the Squibworks: whatever it is, it goes off. */
+const SQUIBS = new Set(['squibsapper', 'squibgunner']);
 /** The crew of the Rimewake: ice, and the light under it. */
 const WAKE = new Set(['rimeraider', 'rimesinger']);
+/** The mushroom-folk of the Undercap: spores, and the blue light of them. */
+const CAPFOLK = new Set(['capling', 'glowgill']);
 /** What each shooter throws, and the line it marks first. */
 const SHOT = {
   darkelfhexer: ['hexbolt', HEX_BOLT], darkdwarfbolt: ['ironbolt', IRON_BOLT],
@@ -133,7 +143,7 @@ const SHOT = {
   embercaster: ['emberbolt', EMBER_BOLT], flamecaller: ['sunbolt', EMBER_BOLT],
   hellcaller: ['skullbolt', HELL_BOLT], embalmer: ['scarabbolt', TOMB_BOLT], sunvizier: ['noonlance', TOMB_BOLT],
   bloodacolyte: ['bloodbolt', COURT_BOLT], mothcaller: ['mothbolt', COURT_BOLT],
-  starreader: ['starbolt', STAR_BOLT], redhandmaid: ['blooddrop', BLOOD_BOLT], rimesinger: ['rimeshard', RIME_BOLT], fangcaster: ['venomdart', VENOM_BOLT],
+  starreader: ['starbolt', STAR_BOLT], redhandmaid: ['blooddrop', BLOOD_BOLT], rimesinger: ['rimeshard', RIME_BOLT], fangcaster: ['venomdart', VENOM_BOLT], squibgunner: ['squibrocket', SQUIB_BOLT], glowgill: ['sporeball', SPORE_BOLT],
 };
 /** What src/data/grandBosses.js says of one of the guards of the two great halls. */
 const guard = (type, build) => {
@@ -182,6 +192,10 @@ export const DEFS = {
   rimesinger: guard('rimesinger', buildRimeSinger),
   dustviper: guard('dustviper', buildDustviper),
   fangcaster: guard('fangcaster', buildFangcaster),
+  squibsapper: guard('squibsapper', buildSquibsapper),
+  squibgunner: guard('squibgunner', buildSquibgunner),
+  capling: guard('capling', buildCapling),
+  glowgill: guard('glowgill', buildGlowgill),
 };
 
 export const FX = {
@@ -262,9 +276,15 @@ FX.castlehalberd = { ...FX.pirate, ...BLOOD_FX, burst: [BLOOD.black, BLOOD.silve
 const RIME_FX = { spark: [RIME.white, RIME.ice, RIME.light], tele: RIME.light };
 FX.rimeraider = { ...FX.pirate, ...RIME_FX, burst: [RIME.ice, RIME.white, RIME.iron], death: [RIME.iron, RIME.iceHi, RIME.fur, RIME.light], plateY: 2.9 };
 FX.rimesinger = { ...FX.pirate, ...RIME_FX, burst: [RIME.ice, RIME.white, RIME.lightHi], death: [RIME.iceDeep, RIME.iceHi, RIME.ironDeep, RIME.light], plateY: 3.4 };
+const SQUIB_FX = { spark: [SQUIB.white, SQUIB.spark, SQUIB.fire], tele: SQUIB.fire };
+FX.squibsapper = { ...FX.pirate, ...SQUIB_FX, burst: [SQUIB.goblin, SQUIB.copper, SQUIB.spark], death: [SQUIB.goblinDeep, SQUIB.goblin, SQUIB.copper, SQUIB.red], plateY: 2.2 };
+FX.squibgunner = { ...FX.pirate, ...SQUIB_FX, burst: [SQUIB.red, SQUIB.brass, SQUIB.spark], death: [SQUIB.redDeep, SQUIB.red, SQUIB.goblin, SQUIB.blue], plateY: 2.7 };
 const VIPER_FX = { spark: [VIPER.venomHi, VIPER.venom, 0xffffff], tele: VIPER.venom };
 FX.dustviper = { ...FX.pirate, ...VIPER_FX, burst: [VIPER.scale, VIPER.copper, VIPER.venom], death: [VIPER.scaleDeep, VIPER.scale, VIPER.copper, VIPER.sand], plateY: 3.0 };
 FX.fangcaster = { ...FX.pirate, ...VIPER_FX, burst: [VIPER.sand, VIPER.silk, VIPER.venom], death: [VIPER.silk, VIPER.sand, VIPER.gold, VIPER.venomDeep], plateY: 3.5 };
+const SPORE_FX = { spark: [SPORE.white, SPORE.glowHi, SPORE.glow], tele: SPORE.glow };
+FX.capling = { ...FX.pirate, ...SPORE_FX, burst: [SPORE.cap, SPORE.white, SPORE.gill], death: [SPORE.cap, SPORE.gill, SPORE.moss, SPORE.puff], plateY: 1.9 };
+FX.glowgill = { ...FX.pirate, ...SPORE_FX, burst: [SPORE.violet, SPORE.glow, SPORE.gill], death: [SPORE.violetDeep, SPORE.bark, SPORE.glow, SPORE.violetHi], plateY: 3 };
 FX.drownedpirate = {
   ...FX.cursedpirate,
   spark: [0xd0f6ff, 0x6ae8ff, 0xffffff],
@@ -589,8 +609,9 @@ function firePistol(m, ax, ay, az, looksOnly) {
   const star = ORRERY.has(m.type);
   const blood = CASTLE.has(m.type);
   const venom = VIPERS.has(m.type);
+  const squib = SQUIBS.has(m.type);
   // The hexer's bolt leaves the knot of shadow in its hand; a giant's boulder, a cinderkin's fire and the rest leave theirs.
-  if (gun && (hex || rock || fire || tint || star || blood || venom)) gun.getWorldPosition(at);
+  if (gun && (hex || rock || fire || tint || star || blood || venom || squib)) gun.getWorldPosition(at);
   const dist = Math.hypot(ax - m.x, az - m.z);
   m.shotAt = [ax, ay, az];
   const T = looksOnly ? Math.max(0.12, felBoltMs(dist) / 1000 - (m.t || 0)) : Math.max(0.12, dist / FEL_BOLT.speed);
@@ -649,6 +670,22 @@ function firePistol(m, ax, ay, az, looksOnly) {
     scatter(g, at.x, at.y, at.z, [RIME.white, RIME.ice, RIME.light], 12, 4, 0.08, 0.4, 5, 0.7);
     g.audio.tone(587, 0.5, 'triangle', 0.09, -40);
     g.audio.tone(1760, 0.09, 'square', 0.03, -900);
+    return;
+  }
+  if (m.type === 'glowgill') {
+    // Shaken out of a lamp: soft, and a little out of tune.
+    g.vfx?.flash?.(at.x, at.y, at.z, SPORE.glow, 2, 0.16);
+    scatter(g, at.x, at.y, at.z, [SPORE.glowHi, SPORE.glow, SPORE.violet], 12, 3.4, 0.08, 0.5, -0.5, 0.7);
+    g.audio.tone(392, 0.4, 'sine', 0.1, 60);
+    g.audio.tone(588, 0.3, 'triangle', 0.05, -30);
+    return;
+  }
+  if (squib) {
+    // Out of the end of the tube: a thump, and it whistles.
+    g.vfx?.flash?.(at.x, at.y, at.z, SQUIB.fire, 2.8, 0.16);
+    scatter(g, at.x, at.y, at.z, [SQUIB.white, SQUIB.fireHi, SQUIB.fire, SQUIB.blue], 14, 5, 0.09, 0.35, 2, 0.6);
+    g.audio.tone(120, 0.2, 'square', 0.1, -60);
+    g.audio.tone(900, 0.4, 'triangle', 0.05, 1100);
     return;
   }
   if (venom) {
@@ -999,7 +1036,9 @@ function warmed(m, t) {
   else if (ORRERY.has(m.type)) m.model.mat.emissive.setRGB(k * 0.2, k * 0.36, k * 0.66);
   else if (CASTLE.has(m.type)) m.model.mat.emissive.setRGB(k * 0.72, k * 0.05, k * 0.09);
   else if (WAKE.has(m.type)) m.model.mat.emissive.setRGB(k * 0.14, k * 0.5, k * 0.6);
+  else if (CAPFOLK.has(m.type)) m.model.mat.emissive.setRGB(k * 0.3, k * 0.5, k * 0.8);
   else if (VIPERS.has(m.type)) m.model.mat.emissive.setRGB(k * 0.4, k * 0.62, k * 0.06);
+  else if (SQUIBS.has(m.type)) m.model.mat.emissive.setRGB(k * 1.1, k * 0.5, k * 0.06);
   else if (DWARFS.has(m.type) || CINDERKIN.has(m.type)) m.model.mat.emissive.setRGB(k * 1.1, k * 0.42, 0.0);
   else if (m.type === 'stoneseer') m.model.mat.emissive.setRGB(k, k * 0.7, 0.05);
   else m.model.mat.emissive.setRGB(k, 0.1, 0.0);
@@ -1062,7 +1101,7 @@ export function animate(m, dt, ctx) {
   else poseMan(m, dt, { t, hk, look: lookSm, s: IN_BLOW.has(st) ? s : null, wind: windDur, blow: shots?.[strokeOf(m, shots.length)] || m.atk || 'overhead' });
   if (undead) cursedLight(m, st, t, rage);
   else if (st.startsWith('wind') && m.flash <= 0) warmed(m, t);
-  return { rootY: 0, rootX: 0, rootZ: 0 };
+  return { rootY: 0, rootX: 0, rootZ: 0, spin: m.spun || 0 };
 }
 
 /* ------------------------------------------------------------------ */

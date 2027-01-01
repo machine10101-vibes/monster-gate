@@ -109,10 +109,12 @@ export function createDenCopies(hooks) {
   const bossOf = (copy) => { const all = copy.monsters.filter((m) => m.type === copy.inst.boss); return all.length === 1 ? all[0] : null; };
   const up = (copy) => !bossOf(copy)?.dead;
   const free = (copy, ids) => !(copy.run && !copy.run.people.some((p) => ids.has(p.id))) && [...copy.inside].every((id) => ids.has(id));
+  const heldOf = (inst, sessions) => sessions.map((s) => held.get(heldKey(inst, s)));
+  const downOf = (list) => list.filter((c) => c && copies.has(c) && !up(c)).sort((a, b) => (bossOf(a)?.respawnAt || 0) - (bossOf(b)?.respawnAt || 0))[0] || null;
 
   /** The copy for hunters about to go in, from those they have been in; or null, for a new one. */
   function known(inst, sessions, ids) {
-    const mine = sessions.map((s) => held.get(heldKey(inst, s)));
+    const mine = heldOf(inst, sessions);
     const mates = [...ids].map(live).filter((s) => s && !sessions.includes(s)).map((s) => held.get(heldKey(inst, s)));
     const usable = [...new Set([...mine, ...mates])].filter((c) => c && copies.has(c) && free(c, ids)).sort((a, b) => b.usedAt - a.usedAt);
     const ready = usable.find(up);
@@ -212,7 +214,7 @@ export function createDenCopies(hooks) {
       const inst = INSTANCES.find((i) => i.id === instance);
       const ids = new Set(sessions.flatMap((s) => [...company(s.id, inst)]));
       // Whoever is in there with somebody who is not coming along goes on in another.
-      const mine = sessions.map((s) => held.get(heldKey(inst, s)));
+      const mine = heldOf(inst, sessions);
       const copy = known(inst, sessions, ids) || make(inst, mine.every((c) => c && copies.has(c)) ? mine[0] : null);
       sortAt = 0;
       return copy;
@@ -230,7 +232,12 @@ export function createDenCopies(hooks) {
       const here = sessions.length === 1 ? at(sessions[0].id) : null;
       const ids = new Set(sessions.map((s) => s.id));
       const copy = here?.inst === real ? here : sessions.length ? known(real, sessions, ids) : null;
-      const boss = copy && bossOf(copy);
+      let boss = copy && bossOf(copy);
+      // Occupied copies are not walked into, but a new one from what they held still has those kills done.
+      if (!copy && sessions.length && sessions.every((s) => held.get(heldKey(real, s)))) {
+        const down = downOf(heldOf(real, sessions));
+        if (down) boss = bossOf(down);
+      }
       return boss?.dead ? { up: false, backAt: boss.respawnAt } : { up: true, backAt: 0 };
     },
     /** The marks of the copies nobody is in: nothing stirs there. */

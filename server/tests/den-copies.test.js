@@ -116,6 +116,43 @@ test('a party made inside comes together, and whoever leaves it goes on alone fr
   } finally { await w.srv.close(); }
 });
 
+test('whoever leaves a party that is still in a cleared den does not get a live boss on the way back', async () => {
+  const w = await start(['Ann', 'Bea', 'Cal', 'Dan']);
+  const [ann, bea, cal, dan] = w.all;
+  try {
+    w.party(ann, bea, cal, dan);
+    for (const h of w.all) await h.go('budge');
+    assert.equal(ann.copy(), bea.copy());
+    assert.equal(ann.copy(), cal.copy());
+    assert.equal(ann.copy(), dan.copy());
+    const shared = ann.copy();
+    const backAt = w.now() + KEEP_MS + 60_000;
+    Object.assign(boss(ann), { dead: true, hp: 0, respawnAt: backAt });
+    // Still inside with the others, then out and back in before KEEP_MS: the boss they felled stays down.
+    await w.leaves(dan);
+    await dan.out();
+    assert.equal(ann.copy(), shared);
+    assert.ok(shared.inside.has(ann.id) && shared.inside.has(bea.id) && shared.inside.has(cal.id));
+    const outside = w.srv.world.dens.outlook(shared.inst, [dan.session()]);
+    await dan.go('budge');
+    const foe = boss(dan);
+    Object.assign(dan.session(), { x: foe.x, z: foe.z, y: foe.y, zone: 'cave' });
+    w.srv.world.sendSnapshot(dan.session());
+    await until(() => [...dan.monsters.values()].some((m) => m.type === shared.inst.boss));
+    const seen = [...dan.monsters.values()].find((m) => m.type === shared.inst.boss);
+    assert.equal(outside.up, false, 'board must not offer a free re-kill while former mates hold the cleared copy');
+    assert.equal(outside.backAt, backAt);
+    assert.notEqual(dan.copy(), shared, 'former mates still inside keep their copy');
+    assert.equal(boss(dan).dead, true, 'no free re-kill while the respawn timer is running');
+    assert.equal(seen.alive, false);
+    assert.equal(seen.hp, 0);
+    assert.equal(boss(dan).hp, 0);
+    assert.equal(boss(dan).respawnAt, backAt);
+    assert.equal(boss(ann).dead, true);
+    assert.equal(boss(ann).respawnAt, backAt);
+  } finally { await w.srv.close(); }
+});
+
 test('going out and in again gives nobody a fresh boss, and a copy nobody needs is gone', async () => {
   const w = await start(['Ann', 'Bea']);
   const [ann, bea] = w.all;

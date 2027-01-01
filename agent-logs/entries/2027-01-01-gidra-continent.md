@@ -21,10 +21,11 @@
 - 14:12, iteration 3, World Creator: Gidra's tiles were plain green. Root cause: unbuilt tiles are painted from their biome colour, which does not know Gidra's. Retry: they are cut from its map picture. Passed.
 - 14:48, iteration 4, whole suite: 6,265 of 6,266 passed. tests/dens.test.js pins every landing World 1 accepts and lacked `gidra-in` and `gidra-out`. Root cause: I did not search the tests for landing lists when adding the two. Retry: added them. Passed.
 - 14:48, iteration 4, `npm run test:persistence`: two files failed with ERR_MODULE_NOT_FOUND for `@supabase/supabase-js`. Root cause: its packages were not installed in this checkout. Retry: `npm ci --prefix server/persistence`, then 63 of 63 passed.
+- 14:50, iteration 5, merging main (two new gates in Casindora): conflicts in both far map pictures and the landing list in tests/dens.test.js. Retry: kept main's landing list with Gidra's two added, and took the pictures again with `node scripts/far-map.mjs`.
 
 ## Checks
 
-- `npm run build` and `node server/scripts/smoke.mjs` passed. Whole suite as above, then tests/dens.test.js alone after its fix. Persistence tests 63 of 63.
+- `npm run build` and `node server/scripts/smoke.mjs` passed. After merging main: whole suite 6,415 of 6,415, persistence 63 of 63, build and smoke passed (15:21).
 - `tests/gidra.test.js` is new: the tile grid against the ground, sea on every edge, the same tile from two makers, a walk from the landing that reaches every landmark and lake and over 92% of the land, the map picture against the ground, labels, both admin maps, the landings and the pier.
 - Casindora's ground was fingerprinted before and after its code was made general: identical.
 - In the browser, as a guest: every country and landmark by day, four places at night, the pier, the captain, the crossing from Windward Haven to the landing, minimap, world map whole and zoomed to photographs, World Creator. No page errors.

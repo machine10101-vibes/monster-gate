@@ -7,6 +7,8 @@ import { buildHollowmere } from './hollowmere.js';
 import { buildLoomdeep } from './loomdeep.js';
 import { buildRimewake } from './rimewake.js';
 import { buildDryCistern } from './dryCistern.js';
+import { buildSquibworks } from './squibworks.js';
+import { buildUndercap } from './undercap.js';
 import { buildRiddleTomb } from './riddleTomb.js';
 import { buildStarfallOrrery } from './starfallOrrery.js';
 import { buildTitanFold } from './titanFold.js';
@@ -353,5 +355,7 @@ export function buildCasindoraDens(world) {
     loomdeep: buildLoomdeep(world, buildCasDen),
     rimewake: buildRimewake(world, buildCasDen),
     drycistern: buildDryCistern(world, buildCasDen),
+    undercap: buildUndercap(world, buildCasDen),
+    squibworks: buildSquibworks(world, buildCasDen),
   };
 }

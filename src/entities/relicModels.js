@@ -36,6 +36,8 @@ const colors = {
   sangrave: [0x5e0c1a, 0x9aa0b6, 0xff2c40, 0xe6eaf6],
   rimewake: [0x543a2a, 0x8cc4dc, 0x2cf0d0, 0xdcf0f8],
   drycistern: [0x8a5a1c, 0xe0ac44, 0x54cffc, 0x2c8068],
+  undercap: [0x5a361c, 0xc4a06a, 0x6cc4ff, 0x5c7a30],
+  squibworks: [0x7c3e1e, 0xc47c48, 0xffa838, 0xd8a848],
 };
 const metals = { warrior: 0xd99148, ranger: 0xb9c38f, mage: 0xbfc9fe, paladin: 0xffcb63, rogue: 0x9691a2 };
 const dark = 0x171327, bone = 0xffebbe, gold = 0xf1af48;
@@ -126,7 +128,7 @@ export function buildRelicModel(id, worn = false, grain = undefined) {
     const skull=is('morrow','piratecove');
     const long=is('darksycle','budge','volcano','tide','sobekar','quagmaw','morrow','skyrend');
     const shell=is('mine','deeps','varkarn');
-    const mask=is('bellwarden','sewers','dawnthrone','hellthrone','hollowmere','loomdeep','orrery','sangrave','rimewake','drycistern');
+    const mask=is('bellwarden','sewers','dawnthrone','hellthrone','hollowmere','loomdeep','orrery','sangrave','rimewake','drycistern','undercap','squibworks');
     oval(0,0,0,14,14,6,dark);
     oval(0,1,2,13,13,6,body);
     for(const h of sides) {
@@ -270,6 +272,16 @@ export function buildRelicModel(id, worn = false, grain = undefined) {
         // Its two painted eyes, half hidden by the drop.
         if(i===8) {O(16,y,7,4,4.6,1.4,horn);O(16,y,8,2.4,3,1.2,dark);O(15.6,y+.6,9,1,1.4,.8,ridge);}
       }
+      // Thatch, laid from the crown out and cut level over the gills; moss in the ends of it.
+      if(is('undercap')) {
+        for(let i=0;i<9;i++) {
+          const a=i*.19, r=21.6-i%2;
+          L(shade(body,i%3===0?1.55:i%3===1?1.1:.8),[1.5*Math.sin(a),20,8.6,1.3],[r*.62*Math.sin(a),16.4-3*Math.sin(a),11.6-a*2,1.8],[r*Math.sin(a),8.4-5.4*Math.sin(a),12-a*5,1.7]);
+        }
+        for(let i=0;i<10;i++) L(i%2?ridge:shade(ridge,.5),[i*.4+.3,-1,6,.7],[i*2.1+.6,1.8,10-i*.55,.9]);
+        O(18,5.4,8,3,1.8,2.4,horn);O(10.4,15.4,9.4,2.6,1.7,2,horn);
+        O(14,-9,6,3.4,2.6,2.6,ridge);O(14,-12,5,1.5,3,1.5,bone);O(14,-7.6,7.6,2,1.2,1.2,eye,true);
+      }
       if(is('sewers')) L(ridge,[0,14,5,2],[11,6,6,2],[17,-15,5,.5]);
       if(!mask && !is('titanfold')) {
         O(5,0,8,4,3,2,dark);
@@ -384,6 +396,28 @@ export function buildRelicModel(id, worn = false, grain = undefined) {
         line(bone,[2.3*h,10.4,17,1],[2.1*h,6.4,16.4,.35]);
       }
       line(0xc03048,[0,10.6,18,.8],[0,7.6,19,.7]);for(const h of sides) line(0xc03048,[0,7.6,19,.6],[1.8*h,5.2,18.6,.4]);
+    } else if(is('undercap')) {
+      // The dusk under it, the cap, and the lamp: three panes, a hat, and what is alight in there.
+      oval(0,-3,4,13,13,4.4,0x1c2430);
+      for(let i=0;i<=15;i++) { const w=21*Math.sqrt(1-(i/16.5)**2); oval(0,2.4+i,3,w,1.3,3+w*.28,i<1?ridge:body); }
+      oval(0,20.4,9,2.2,1.8,2.2,horn);
+      line(gold,[0,1,12,.9],[1.6,-1.2,12.6,.9],[0,-3,13,1]);
+      oval(0,-4.6,12,4.6,1.7,4.2,gold);oval(0,-3.4,12,2.4,1.5,2.4,gold);
+      oval(0,-10,12,4.4,5,3.6,0x28507c);oval(0,-9.2,13.2,3.3,2.5,3,eye,true);oval(0,-11.6,13.4,1.1,2.2,1.8,0xe6f6ff,true);
+      for(const x of [-4.4,0,4.4]) line(gold,[x,-4.8,x?12.6:16.4,.7],[x,-15,x?12.6:16.4,.7]);
+      oval(0,-15.6,12,5,1.5,4.2,gold);oval(0,-17.6,12,1.1,1.1,1.1,metal);
+    } else if(is('squibworks')) {
+      // A kettle on the boil: belly, hoop and lid; a bail over it; and where it ought to pour, a fuse, lit.
+      oval(0,.6,1.6,14.8,14.8,6.4,shade(body,.66));oval(0,-4,8,14.6,11.6,8,body);oval(0,-13.6,7,11,2.4,7,0x1e1614);
+      for(let i=-6;i<=6;i++) { const a=i*.22; oval(14.9*Math.sin(a),-3.6,8+8.3*Math.cos(a),1.7,1.5,1.3,ridge); }
+      for(let i=-2;i<=2;i++) { const a=i*.44; oval(15*Math.sin(a),-3.6,9.4+8.6*Math.cos(a),.9,.9,.8,bone); }
+      oval(0,7.4,8,8.6,2.2,6.4,ridge);oval(0,9.4,8,6.6,2.6,5,body);oval(0,13,8,1.3,2,1.3,metal);oval(0,15.4,8,2.3,2,2.3,gold);
+      for(const x of [-3.4,0,3.4]) { line(dark,[x,-12,15.2,1.1],[x,-7,16.4,1.1]);line(eye,[x,-11.4,16.6,.8],[x,-7.8,17.8,.6]); }
+      line(body,[11,-7,8,4],[17,-4,9,3.2],[19.6,3,9,2.4]);line(ridge,[19,2.4,9,2.9],[20,4.6,9,2.9]);
+      line(0xb09a68,[20,5,9,1],[21.4,9,9,1],[19.8,12.6,9.4,1],[22,16,9.6,1]);
+      oval(22.4,17.6,9.8,2,2,2,0xfff0c0,true);
+      for(let i=0;i<8;i++) { const a=i*Math.PI/4+.2, r=i%2?4.4:6.6; line(i%2?0xffdc80:eye,[22.4+1.6*Math.cos(a),17.6+1.6*Math.sin(a),9.8,1],[22.4+r*Math.cos(a),17.6+r*Math.sin(a),9.8,.35]); }
+      line(metal,[-12,4,8,1.7],[-20,6,8,1.9],[-22.6,-3,8,2.1],[-19.4,-10,8,1.9],[-12,-9.6,8,1.6]);line(horn,[-21.6,1.4,8,2.9],[-21.8,-5,8,2.9]);
     } else if(is('sewers')) {
       oval(0,0,7,10,12,3,0x100b1c);
       for(const h of sides) oval(4*h,1,10,2,1,1,eye,true);

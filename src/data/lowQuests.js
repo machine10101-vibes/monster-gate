@@ -5,8 +5,11 @@
  *   The Dry Season   the Dry Cistern, given by Sabine Farrow, who has it from a caravan
  *
  * Between them they go to every hall and every boss of src/data/lowDens.js. They are part of the gate line
- * (src/data/gateQuests.js); rewards come from level and size (src/data/questRewards.js).
+ * (src/data/gateQuests.js); rewards come from level and size (src/data/questRewards.js). Casindora's two
+ * lines of the same kind are in src/data/lowCasQuests.js and joined on here.
  */
+import { LOW_CAS_QUESTS } from './lowCasQuests.js';
+
 const talk = (id, npc, objective, lines, journal) => ({ id, kind: 'talk', npc, objective, lines, journal });
 const visit = (id, spot, objective, journal, radius) => ({ id, kind: 'visit', spot, objective, journal, ...(radius ? { radius } : {}) });
 const kill = (id, types, count, objective, journal) => ({ id, kind: 'kill', types: [].concat(types), count, objective, journal });
@@ -114,4 +117,4 @@ const CISTERN_QUESTS = [
     ]),
 ];
 
-export const LOW_QUESTS = [...RIMEWAKE_QUESTS, ...CISTERN_QUESTS].map((q) => ({ ...q, steps: q.steps.map((s) => ({ ...s, id: `${q.id}-${s.id}` })) }));
+export const LOW_QUESTS = [...RIMEWAKE_QUESTS, ...CISTERN_QUESTS, ...LOW_CAS_QUESTS].map((q) => ({ ...q, steps: q.steps.map((s) => ({ ...s, id: `${q.id}-${s.id}` })) }));

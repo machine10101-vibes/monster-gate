@@ -289,6 +289,28 @@ test('a Dustviper has his sword up before him, whether he sways, knocks on his b
   minding('dustviper', check, 260);
 });
 
+test('a Glowgill Lampbearer has his crook on its foot beside him, and his lantern off the floor, whatever he is looking for', () => {
+  const check = ([w], at) => assert.ok(w.y > 0.7, `${at}: up ${w.y.toFixed(2)}`);
+  eachHold('glowgill', check);
+  minding('glowgill', check, 260);
+});
+
+test('Amanita has both her knives folded before her, points down and not out at anybody, and one of them up for a hunter', () => {
+  eachHold('amanita', (ways, at) => assert.ok(ways.length === 2 && (/chase/.test(at) ? Math.max(...ways.map((w) => w.y)) > 0.2 : ways.every((w) => w.y > -0.95 && w.z > 0)), `${at}: ${ways.map((w) => `up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`)}`));
+  minding('amanita', (ways, at) => assert.ok(ways.every((w) => w.y > -0.95), `${at}: ${ways.map((w) => w.y.toFixed(2))}`), 260);
+});
+
+test('a Squibworks Sapper has his pick up at his shoulder and his charge up and away from him, and knocks on nothing but his own bowl', () => {
+  const check = ([w, c], at) => assert.ok(w.y > (/chase/.test(at) ? 0.25 : -0.1) && c.y > 0.6, `${at}: the pick ${w.y.toFixed(2)} up, the charge ${c.y.toFixed(2)}`);
+  eachHold('squibsapper', check);
+  minding('squibsapper', check, 260);
+});
+
+test('Madam Squib has her lance on its bell beside her, whatever she does to it, and level before her for a hunter', () => {
+  eachHold('madamsquib', ([w], at) => assert.ok(/chase/.test(at) ? Math.abs(w.y) < 0.4 && w.z > 0.8 : w.y > 0.85, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`));
+  minding('madamsquib', ([w], at) => assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}`), 260);
+});
+
 test('a Rimewake Raider lets his axe hang before him, and has it up at his shoulder for a hunter; and it never drags', () => {
   eachHold('rimeraider', ([w], at) => assert.ok(/chase/.test(at) ? w.y > 0.5 : w.y > -0.75 && w.z > 0.6, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`));
   minding('rimeraider', ([w], at) => assert.ok(w.y > -0.85, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`), 200);
