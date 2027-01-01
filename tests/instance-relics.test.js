@@ -52,7 +52,7 @@ test('real spawns in World 1 and solo award the same five exclusive 1% drops, ne
 });
 
 test('the drop tables, World 1 reward check and SQL allowlist agree', () => {
-  const sql = readFileSync(new URL('../supabase/migrations/20270101113000_world_reward_low_casindora.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../supabase/migrations/20270101131059_world_reward_low_casindora.sql', import.meta.url), 'utf8');
   // Everything a monster drops whole, and what the quartermasters of Glassfall Vale sell (tests/vale-gear.test.js).
   assert.deepEqual(REWARD_GEAR, new Set([...Object.values(ALL_GEAR_DROPS).flat().map(d => d.id), ...VALE_GEAR_IDS]));
   for (const id of REWARD_GEAR) assert.ok(sql.includes("'" + id + "'"), id);

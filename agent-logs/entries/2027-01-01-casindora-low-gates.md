@@ -30,8 +30,8 @@ Run on this branch, at d3b8e02b3.
 - Looked at in the game: both gates, every court of both dens with their crews, the boss attacks' marks. Creatures, suits and weapons
   were looked at beside an orc in the studio. Not looked at in the game: the six on-hit effects (a studio stub only), and the suits in motion.
 - `npm run test:persistence`: 63 of 63.
-- `supabase/migrations/20270101113000_world_reward_low_casindora.sql` adds the 38 new rewards. It is NOT applied: until it is, World 1 cannot
-  save what these gates drop. When it is, rename the file to the version `list_migrations` shows, and the six tests that read it by name.
+- `supabase/migrations/20270101131059_world_reward_low_casindora.sql` adds the 38 new rewards. Applied live 2027-01-01 13:10 UTC on the owner's
+  "Merge and publish": put on to the end of the live list only after its hash matched the last migration's, and the result's hash is this file's.
 
 ## Known and left
 - Both suits have 385-395k triangles worn (the last two gates' 350-368k). Madam Squib has just over the 60k of the model rule.
@@ -72,4 +72,4 @@ Times are UTC, 2027-01-01. Task: Casindora's low gates.
   owner's yes.
 
 ## Release status
-- Not merged, not deployed, no live database change.
+- Rewards applied to the live database. Merge and deploy follow.
