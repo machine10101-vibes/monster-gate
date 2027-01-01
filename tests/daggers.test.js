@@ -19,7 +19,7 @@ const LINES = {
 };
 
 /** Daggers a boss drops whole: outside the forged lines, with stats and a model of their own. */
-const RARE_DAGGERS = ['sobekarfang', 'vaeldagger', 'gorrimdagger', 'malgrathdagger', 'malzagothdagger', 'ankharetdagger', 'ilvanedagger', 'serethadagger', 'thornedagger', 'marrowdagger', 'lupharrdagger', 'brinebackdagger'];
+const RARE_DAGGERS = ['sobekarfang', 'vaeldagger', 'gorrimdagger', 'malgrathdagger', 'malzagothdagger', 'ankharetdagger', 'ilvanedagger', 'serethadagger', 'thornedagger', 'marrowdagger', 'lupharrdagger', 'brinebackdagger', 'squibdagger'];
 /** The twenty of Castle Hollowmere and the Loomdeep, forged or dropped whole. Those bosses have no weapon for one hand but this. */
 const GREAT_DAGGERS = GREAT_WEAPONS.filter((w) => w.wtype === 'dagger').map((w) => w.id);
 const DAGGERS = GEAR.filter((g) => g.wtype === 'dagger' && !g.instance);

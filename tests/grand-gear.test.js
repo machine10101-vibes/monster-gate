@@ -235,8 +235,8 @@ test('every weapon and flask has an icon made from its own sculpt, and every sui
   for (const s of GRAND_SUITS) assert.ok(s.blurb.length > 80 && /GRAND_SUITS/.test(catalog), `${s.id} has its own words in the catalog`);
 });
 
-test('the two pairs that are not two of the same show each blade in its own hand, and both on the back', () => {
-  for (const [kind, other] of Object.entries({ vaelisdual: 'vaelisdusk', veydual: 'veyreply' })) {
+test('the three pairs that are not two of the same show each blade in its own hand, and both on the back', () => {
+  for (const [kind, other] of Object.entries({ vaelisdual: 'vaelisdusk', veydual: 'veyreply', amanitadual: 'amanitabride' })) {
     const one = (k) => { let n = 0; buildHeld(k).traverse((o) => { if (o.isMesh) n += o.geometry.attributes.position.count; }); return n; };
     const seen = (g) => { let n = 0; g.traverse((o) => { if (o.isMesh) n += o.geometry.attributes.position.count; }); return n; };
     assert.notEqual(one(kind), one(other), `${kind}'s blades differ`);

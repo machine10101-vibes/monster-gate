@@ -367,6 +367,10 @@ const STYLES = {
   gristlebolt: { core: 0xffd8c8, c1: 0xb03a4a, size: 2.4, trail: [0x7a2434, 0.56, 0.3], sparks: [0xffd8c8, 0xc04a5a, 0x5a1a2a], rate: 48, smoke: true, smokeCol: 0x3a2026, light: 0xc04a4a, coreSize: 0.4 },
   // The Rimewake: a shard of ice off the Skald's harp.
   rimeshard: { core: 0xf4fbff, c1: 0x62e8e0, size: 2.1, trail: [0x9fdcf4, 0.5, 0.36], sparks: [0xf4fbff, 0x9fdcf4, 0x62e8e0], rate: 56, light: 0x62e8e0, coreSize: 0.2, boulder: 'rime' },
+  // The Undercap: the light out of a Lampbearer's lamp.
+  sporeball: { core: 0xe6f7ff, c1: 0x6ab8ff, size: 2.5, trail: [0x6a7ae0, 0.5, 0.4], sparks: [0xd0ecff, 0x6ab8ff, 0xd8b8ff], rate: 54, light: 0x6ab8ff, coreSize: 0.24, boulder: 'spore' },
+  // The Squibworks: a Fireworker's rocket.
+  squibrocket: { core: 0xfffbe8, c1: 0xff9a30, size: 1.9, trail: [0xffd84a, 0.55, 0.3], sparks: [0xfffbe8, 0xffd84a, 0x4ac0ff], rate: 64, smoke: true, smokeCol: 0xa8a098, light: 0xff9a30, coreSize: 0.16, boulder: 'rocket' },
   hexbolt: { core: 0xf0e4ff, c1: 0xb06aff, size: 2.2, trail: [0x7e34cc, 0.5, 0.34], sparks: [0xe2c4ff, 0xb06aff, 0x6a2ad8], rate: 56, smoke: true, smokeCol: 0x1a0e2a, light: 0xb06aff, coreSize: 0.3 },
   // The throne casters: a Lightbearer's bolt of white-gold light in a blue shell, a Hellcaster's burning coal.
   lightbolt: { core: 0xfffef2, c1: 0xffd66a, size: 2.6, trail: [0x6fb8ff, 0.52, 0.34], sparks: [0xfffef2, 0xffd66a, 0x6fb8ff], rate: 58, light: 0xffd66a, coreSize: 0.32 },
@@ -657,6 +661,21 @@ export function endProjectile(game, p, ground) {
       vfx.ring(x, y, z, { axis: 'cam', color: hi, r0: 0.1, r1: 1.2, life: 0.26, thick: 0.12 });
       break;
     }
+    case 'sporeball':
+      // It comes open, and what is in it hangs about.
+      vfx.glow(x, y, z, 0xe6f7ff, 1.4, 0.16, { grow: 0.6 });
+      vfx.glow(x, y, z, 0x6ab8ff, 2.6, 0.42, { grow: 0.5, gain: 0.65 });
+      vfx.sparks(x, y, z, [0xd0ecff, 0x6ab8ff, 0xd8b8ff], 18, 3.2, 0.09, 0.9, -0.6);
+      vfx.ring(x, y, z, { axis: 'cam', color: 0xa4daff, r0: 0.1, r1: 1.4, life: 0.32, thick: 0.12 });
+      break;
+    case 'squibrocket':
+      // It opens like a flower: blue, with a gold middle.
+      vfx.glow(x, y, z, 0xfffbe8, 1.5, 0.14, { grow: 0.5 });
+      vfx.glow(x, y, z, 0x4ac0ff, 2.5, 0.34, { grow: 0.5, gain: 0.65 });
+      vfx.sparks(x, y, z, [0xe6f8ff, 0x4ac0ff, 0x4ac0ff, 0x1a62b0], 24, 6.4, 0.09, 0.6, 4);
+      vfx.sparks(x, y, z, [0xfffbe8, 0xffd84a], 10, 2.6, 0.09, 0.5, 3);
+      vfx.ring(x, y, z, { axis: 'cam', color: 0x4ac0ff, r0: 0.1, r1: 1.5, life: 0.3, thick: 0.12 });
+      break;
     case 'rimeshard':
       vfx.glow(x, y, z, 0xf4fbff, 1.1, 0.14, { grow: 0.5 });
       vfx.glow(x, y, z, 0x62e8e0, 1.9, 0.3, { grow: 0.45, gain: 0.6 });

@@ -3,6 +3,7 @@ import { fireExplosion, holyBurst, iceBurst, lightningArc, voidBurst, zapBurst }
 import { greatProcs } from './greatProcs.js';
 import { grandProcs } from './grandProcs.js';
 import { lowProcs } from './lowProcs.js';
+import { lowCasProcs } from './lowCasProcs.js';
 
 const TAU = Math.PI * 2;
 const near = (game, m, r) => (game.monsters || []).filter((o) => o !== m && !o.dead && Math.hypot(o.x - m.x, o.z - m.z) <= r);
@@ -814,6 +815,9 @@ Object.assign(FIRE, grandProcs({ near, nearest, chest, bonusHit, mend }));
 
 // The Rimewake's and the Dry Cistern's six (src/systems/lowProcs.js).
 Object.assign(FIRE, lowProcs({ near, nearest, chest, bonusHit }));
+
+// The Undercap's and the Squibworks' six (src/systems/lowCasProcs.js).
+Object.assign(FIRE, lowCasProcs({ near, nearest, chest, bonusHit }));
 
 /** Fires one monster's proc on m. Returns false if there is no such proc. */
 export function fireRareProc(game, monster, m, dmg) {

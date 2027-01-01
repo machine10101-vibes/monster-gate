@@ -682,7 +682,7 @@ export function rangedStyle(item = {}, heldKind = item.held || '') {
 }
 
 /** Which combo set a melee weapon uses. */
-const NAMED_GREATSWORDS = new Set([...LEGEND_SWORD_IDS, ...GREAT_GREATSWORDS, 'cisternkey']);
+const NAMED_GREATSWORDS = new Set([...LEGEND_SWORD_IDS, ...GREAT_GREATSWORDS, 'cisternkey', 'sextonspade']);
 
 export function comboStyle(item = {}, heldKind = item.held || '') {
   const held = String(heldKind || item.held || item.id || '').toLowerCase();
