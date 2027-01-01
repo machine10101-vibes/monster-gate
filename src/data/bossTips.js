@@ -33,6 +33,8 @@ export const BOSS_TIPS = {
   sunlessduke: ['Eclipse', 'Darkness breaks out in a wide ring round him: stand right up against him. Once he is hurt, five long lines run out ahead of him: get behind him.'],
   rimejarl: ['Downdrag', 'He puts his ice fist through the floor and hauls, and everything in a wide ring is dragged in and struck: stand right up against him. The long marks are his wake: step out to the side.'],
   viperqueen: ['Tail Scythe', 'She winds herself tight and the tail goes round in a wide ring: get right in against her coil. When the mark is a full circle close about her, get away.'],
+  bolete: ['Last Orders', 'He rings the bell and everything is swept out in a wide ring: stand right in under his elbow. When he puts a hand to the floor the roots come up in six lines, with room to stand between.'],
+  bangbottle: ['Steam Vent', 'When the gauge goes past the red and the suit begins to whistle, get right in against its legs: the steam goes out over your head. When he pulls the red handle, stand between the eight lines.'],
   ysmera: ['Broodburst', 'Her brood breaks out of the floor in a wide ring: stand right up against her. Once she is hurt, five long lines run out ahead of her: get behind her.'],
   undyinglord: [null, 'The storm closes in from outside. Wait in the middle, then step out through a ring that has already shut.'],
 };

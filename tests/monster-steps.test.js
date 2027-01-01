@@ -38,6 +38,18 @@ const WALKERS = [
   // The Dry Cistern's.
   ['dustviper', 1.2, 3.8, 0.15, ['wander'], null],
   ['fangcaster', 1.2, 3, 0.15, ['wander'], null],
+  // The Undercap's.
+  ['capling', 1.2, 3.4, 0.15, ['wander'], null],
+  ['glowgill', 1.2, 3, 0.15, ['wander'], null],
+  ['puffgut', 1.1, 2.8, 0.24, ['wander', 'recover'], null],
+  ['amanita', 1.3, 3.5, 0.16, ['wander', 'bridalwaltz'], null],
+  ['bolete', 1.2, 3, 0.2, ['wander', 'hedgelayer'], null],
+  // The Squibworks'.
+  ['squibsapper', 1.2, 3.7, 0.15, ['wander'], null],
+  ['squibgunner', 1.2, 3.1, 0.15, ['wander'], null],
+  ['kegtusk', 1.2, 3.4, 0.2, ['wander', 'powderrush', 'fusespin', 'stampfire', 'recover'], null],
+  ['madamsquib', 1.3, 3.6, 0.16, ['wander', 'catherinewheel', 'rocketride'], null],
+  ['bangbottle', 1.2, 3.1, 0.2, ['wander', 'drillrush'], null],
   // (The stone goes into the floor when he drives it in, which is what 'windup' is: tests/wellbreaker-model.test.js.)
   ['wellbreaker', 1.2, 3, 0.7, ['wander', 'wellswing', 'cavein', 'brickrush', 'recover'], null],
   // (Weed hangs from the rim of his shell, and is under him when he lies on it.)

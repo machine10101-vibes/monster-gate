@@ -32,9 +32,10 @@ test('a landed hit rolls the procs once, and a proc\'s own bonus hit cannot proc
   const main = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(main, /if \(kind !== 'dot'\) rollRareProcs\(this, m, Number\(dmg\) \|\| 1\);/);
   // The two grand instances keep theirs in a file of their own, which rareProcs.js adds to the rest.
-  const sys = ['rareProcs', 'grandProcs', 'lowProcs'].map((f) => fs.readFileSync(new URL(`../src/systems/${f}.js`, import.meta.url), 'utf8')).join('\n');
+  const sys = ['rareProcs', 'grandProcs', 'lowProcs', 'lowCasProcs'].map((f) => fs.readFileSync(new URL(`../src/systems/${f}.js`, import.meta.url), 'utf8')).join('\n');
   assert.match(sys, /Object\.assign\(FIRE, grandProcs\(/);
   assert.match(sys, /Object\.assign\(FIRE, lowProcs\(/);
+  assert.match(sys, /Object\.assign\(FIRE, lowCasProcs\(/);
   assert.match(sys, /if \(game\._rareProc\) return null;/);
   // The twenty of the two great instances are kept in a file of their own, which the list takes in whole.
   assert.match(sys, /Object\.assign\(FIRE, greatProcs\(\{/);

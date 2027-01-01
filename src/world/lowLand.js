@@ -45,11 +45,13 @@ function wallLine(V, lines, x, z) {
   let best = 1e9;
   let along = null;
   for (const r of V.rooms) {
-    const off = r.square ? Math.abs(Math.max(Math.abs(x - r.x), Math.abs(z - r.z)) - r.r) : Math.abs(Math.hypot(x - r.x, z - r.z) - r.r);
+    const [hw, hd] = r.box || [r.r, r.r];
+    const [dx, dz] = [Math.abs(x - r.x) - hw, Math.abs(z - r.z) - hd];
+    const off = r.square || r.box ? Math.abs(Math.max(dx, dz)) : Math.abs(Math.hypot(x - r.x, z - r.z) - r.r);
     if (off >= best) continue;
     best = off;
-    if (r.square) {
-      const across = Math.abs(z - r.z) > Math.abs(x - r.x);
+    if (r.square || r.box) {
+      const across = dz > dx;
       along = (px, pz) => (across ? px - r.x : pz - r.z);
       continue;
     }

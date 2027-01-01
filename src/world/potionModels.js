@@ -131,6 +131,18 @@ export const POTION_STYLES = {
     profile: [[0, 2], [0.5, 2.8], [2, 3.8], [4.2, 4.2], [6.4, 3.7], [7.8, 2.4], [8.6, 1.4], [10.6, 1.2], [11, 1.8], [11.8, 1.8]],
     cork: 0xa8622e, wax: 0xd89a58, cord: 0x6a2450,
   },
+  // A brown stone bottle, square in the shoulder, that has stood in a cellar until the moss found it.
+  mossburyale: {
+    brew: 0x8a4a1c, deep: 0x2a1408, fill: 6.8, metal: 0x6a4526, sheen: 0xa8824e, hoops: [0.5, 7.7], bloom: [0x56702a, 99, 0.74],
+    profile: [[0, 3.3], [0.3, 3.7], [6.2, 3.8], [7.4, 3.3], [8.2, 1.7], [9.9, 1.3], [10.2, 1.9], [10.9, 1.9]],
+    cork: 0x9a7444, collar: 0x6a4a2a, cord: 0x4a6c30,
+  },
+  // A copper flask, pot-bellied, riveted about the middle, with a tall cork and brass wire over it. It is pressing on the wire.
+  fizzlewater: {
+    brew: 0xffb43c, deep: 0x7a3408, fill: 7, metal: 0x8c4a24, sheen: 0xe0a468, hoops: [1.1, 4.3, 6.9], dents: true,
+    profile: [[0, 2.4], [0.5, 3.4], [2.4, 4.1], [4.3, 4.3], [6.1, 3.7], [7.3, 2.2], [8.2, 1.3], [9.8, 1.2], [10.2, 1.8], [10.8, 1.7]],
+    cork: 0xc09a62, wax: 0xd8b050, collar: 0xb07c28, cord: 0xd8b050,
+  },
 };
 
 /** Bottles that only appear as goods (a brew bottle for a forage sap). */

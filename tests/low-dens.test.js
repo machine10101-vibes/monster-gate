@@ -4,13 +4,16 @@ import { readFileSync } from 'node:fs';
 import { DEN_LANDINGS } from '../src/data/portals.js';
 import { createMonsters } from '../server/content.js';
 import { REWARD_GEAR } from '../server/persistence/rewardGear.js';
+import { continentAt } from '../src/world/continents.js';
+import { CAS_MAP_MARKS } from '../src/data/casindora.js';
 import { CAS_DENS, casDenCell, planDen } from '../src/data/casindoraDens.js';
 import { gearById, GEAR_DROPS, MATERIALS, MONSTERS } from '../src/data/catalog.js';
 import { GOODS } from '../src/data/gathering.js';
-import { CISTERN, GRAND_BOSSES, GRAND_MOBS, RIMEWAKE } from '../src/data/grandBosses.js';
+import { CISTERN, GRAND_BOSSES, GRAND_MOBS, RIMEWAKE, SQUIBWORKS, UNDERCAP } from '../src/data/grandBosses.js';
 import { LOW_PIECE_CHANCE } from '../src/data/grandGear.js';
 import { instanceById, scaleToInstance } from '../src/data/instances.js';
 import { LOW_BOSSES, LOW_MOBS } from '../src/data/lowBosses.js';
+import { LOW_CAS_DENS } from '../src/data/lowCasDens.js';
 import { LOW_DENS } from '../src/data/lowDens.js';
 import { LOW_DROPS } from '../src/data/lowGear.js';
 import { LOW_QUESTS } from '../src/data/lowQuests.js';
@@ -19,12 +22,14 @@ import { QUEST_BY_ID } from '../src/data/quests.js';
 
 /**
  * Noreldin's two instances for younger hunters (src/data/lowDens.js): the Rimewake under Icewind Reach for a hunter of
- * twenty, and the Dry Cistern by the Oasis for one of thirty.
+ * twenty, and the Dry Cistern by the Oasis for one of thirty. And Casindora's two (src/data/lowCasDens.js): the Undercap
+ * under the woods by Thalindel for one of twenty-five, and the Squibworks south of Copperhold's road for one of thirty-five.
  */
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
-const KITS = { rimewake: RIMEWAKE, drycistern: CISTERN };
-const LEVEL = { rimewake: 20, drycistern: 30 };
-const MASTER = { rimewake: 'rimejarl', drycistern: 'viperqueen' };
+const KITS = { rimewake: RIMEWAKE, drycistern: CISTERN, undercap: UNDERCAP, squibworks: SQUIBWORKS };
+const DENS = [...LOW_DENS, ...LOW_CAS_DENS];
+const LEVEL = { rimewake: 20, drycistern: 30, undercap: 25, squibworks: 35 };
+const MASTER = { rimewake: 'rimejarl', drycistern: 'viperqueen', undercap: 'bolete', squibworks: 'bangbottle' };
 
 /** The cells a hunter can walk to from the gate, wards in `gates` standing. */
 function reach(den, gates = []) {
@@ -40,12 +45,13 @@ function reach(den, gates = []) {
   return (x, z) => seen.has(key(Math.floor(x - den.ox), Math.floor(z - den.oz)));
 }
 
-for (const den of LOW_DENS) {
+for (const den of DENS) {
+  const land = LOW_DENS.includes(den) ? 'Noreldin' : 'Casindora';
   const kit = KITS[den.kind], posts = kit.posts();
   const bosses = Object.keys(LOW_BOSSES).filter((t) => LOW_BOSSES[t].den === den.kind);
 
-  test(`${den.name}: level ${LEVEL[den.kind]}, on Noreldin, three bosses, nobody above its level`, () => {
-    assert.equal(den.land, 'Noreldin');
+  test(`${den.name}: level ${LEVEL[den.kind]}, on ${land}, three bosses, nobody above its level`, () => {
+    assert.equal(den.land ?? 'Casindora', land);
     assert.equal(CAS_DENS[den.kind], den);
     assert.equal(den.level, LEVEL[den.kind]);
     assert.equal(bosses.length, 3);
@@ -75,9 +81,10 @@ for (const den of LOW_DENS) {
     for (const p of posts) assert.equal(shut(p.x, p.z), p.crew === 1, `${p.type} is on its own side of the wards`);
   });
 
-  test(`${den.name}: World 1 posts it, lets a hunter in and out, and its gate stands on Noreldin`, () => {
+  test(`${den.name}: World 1 posts it, lets a hunter in and out, and its gate stands on ${land}`, () => {
     const g = den.outer.gate;
-    assert.ok(g.x > -720 && g.x < 720 && g.z > -720 && g.z < 720, 'on Noreldin');
+    if (land === 'Noreldin') assert.ok(g.x > -720 && g.x < 720 && g.z > -720 && g.z < 720, 'on Noreldin');
+    else assert.equal(continentAt(g.x), 'casindora');
     for (const way of ['in', 'out']) assert.ok(DEN_LANDINGS.some((l) => l.id === `${den.kind}-${way}`));
     const here = createMonsters().filter((m) => m.x > den.ox && m.x < den.ox + den.w && m.z > den.oz && m.z < den.oz + den.d);
     assert.equal(here.length, posts.length);
@@ -105,8 +112,8 @@ for (const den of LOW_DENS) {
   });
 }
 
-test('the two are no bigger than a short evening, clear of every other den, and named on the map', () => {
-  for (const den of LOW_DENS) {
+test('the four are no bigger than a short evening, clear of every other den, and named on the map', () => {
+  for (const den of DENS) {
     assert.ok(den.w * den.d <= 160 * 220);
     for (const [name, o] of Object.entries(CAS_DENS)) {
       if (o === den) continue;
@@ -116,11 +123,16 @@ test('the two are no bigger than a short evening, clear of every other den, and 
     assert.ok(QUEST_PLACES[`${den.kind}-gate`], 'a quest can send a hunter to its gate');
   }
   assert.match(src('../src/ui/mapLabels.js'), /LOW_DENS\.map/);
+  for (const [den, pad] of [['undercap', 'hollow-stump'], ['squibworks', 'powder-door']]) {
+    assert.ok(CAS_MAP_MARKS.some((m) => JSON.stringify(m).includes(CAS_DENS[den].area)), `${den} is marked on Casindora's map`);
+    assert.match(src('../src/world/casindoraDress.js'), new RegExp(`case '${pad}':\\s*dress`));
+    assert.match(src('../src/world/world.js'), new RegExp(`CAS_DENS\\.${den}, '${den}-gate'`));
+  }
   assert.match(src('../src/world/world.js'), /placeProwGate\(this\);\s*placeWellheadGate\(this\);/);
 });
 
 test('two quests each, one opening the next, go to every boss', () => {
-  for (const [series, den] of [['The Long Row', 'rimewake'], ['The Dry Season', 'drycistern']]) {
+  for (const [series, den] of [['The Long Row', 'rimewake'], ['The Dry Season', 'drycistern'], ['Market Day', 'undercap'], ['Short Fuses', 'squibworks']]) {
     const line = LOW_QUESTS.filter((q) => q.series === series);
     assert.equal(line.length, 2);
     assert.deepEqual(line[0].requires, []);

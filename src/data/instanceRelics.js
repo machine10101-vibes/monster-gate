@@ -1,4 +1,5 @@
 import { LOW_DENS } from './lowDens.js';
+import { LOW_CAS_DENS } from './lowCasDens.js';
 
 // One row per encounter. The five item names follow the class order below.
 // Fixed random draw per row: W weapon, H helm, C cape, N necklace, R ring.
@@ -37,11 +38,13 @@ const sets = [
   ['loomdeep', 'ysmera', 5, 'HCWNR', 'A pale mask of many eyes with eight silver-ringed legs behind it', ['Eightfold', 'Silkstride', 'First Knot', 'Loomward', 'Spindle']],
   ['rimewake', 'rimejarl', 3, 'HCWRN', 'A dragon prow sheathed in ice with a teal light behind its teeth', ['Long Row', 'Sea Raven', 'Drowned Verse', 'Shield Wall', 'Thin Ice']],
   ['drycistern', 'viperqueen', 4, 'WHNCR', 'A gilded cobra with its hood spread round a drop of water', ['Sandcutter', 'Dune Watcher', 'Last Drop', 'Wellkeeper', 'Slow Venom']],
+  ['undercap', 'bolete', 3, 'NWHRC', 'A thatched brown mushroom cap with a lit lantern hung under it', ['Long Supper', 'Hedgerow', 'Blue Rot', 'Roll Call', 'Chalk Egg']],
+  ['squibworks', 'bangbottle', 4, 'RHWCN', 'A copper kettle with a lit fuse for a spout', ['Hundredth Keg', 'Star Gazer', 'Green Fire', 'Blast Door', 'Short Fuse']],
 ];
 
 function attributes(cls, t, instance) {
   // Low den trophies keep their stat tier, but are wearable on the first clear.
-  const level = Math.min(t * 8, LOW_DENS.find(d => d.kind === instance)?.level ?? Infinity);
+  const level = Math.min(t * 8, [...LOW_DENS, ...LOW_CAS_DENS].find(d => d.kind === instance)?.level ?? Infinity);
   const power = (3 + t) / 100;
   switch (cls) {
     case 'warrior': return { reqLevel: level, bonus: { melee: power, stamina: 10 + 5 * t, hp: 10 * t } };

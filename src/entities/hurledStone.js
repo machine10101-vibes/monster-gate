@@ -12,6 +12,8 @@ import { emberCasterForm } from './emberCasterForm.js';
 import { flamecallerForm } from './flamecallerForm.js';
 import { hangForm } from './formRig.js';
 import { skaldForm } from './grand/skaldForm.js';
+import { WORK_U, fireworkerForm } from './grand/fireworkerForm.js';
+import { GLOW_U, glowgillForm } from './grand/glowgillForm.js';
 import { READER_U, starReaderForm } from './grand/starReaderForm.js';
 import { CALLER_AT, CHAIN, CROWN, PIT_U, hellcallerForm } from './hellcallerForm.js';
 import { MOTH_U, mothCallerForm } from './mothCallerForm.js';
@@ -155,6 +157,35 @@ const STONES = {
     ring.name = 'roll';
     all.add(ring);
     rigs.rime.joint(ring, [0, 0, 0], 'shard').rotation.x = Math.PI / 2;
+    return null;
+  },
+  // Out of a Fireworker's tube: his rocket, stick and all, with the fire behind it, and it turns as it goes (`turnBolt`).
+  rocket(g, { vx = 0, vy = 0, vz = 1 }) {
+    if (!rigs.rocket) rigs.rocket = hangForm(fireworkerForm(), 1, undefined, new MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+    const all = new Group();
+    g.add(all);
+    all.scale.setScalar(GRAND_MOBS.squibgunner.scale * 1.3);
+    all.rotation.set(-Math.atan2(vy, Math.hypot(vx, vz)), Math.atan2(vx, vz), 0, 'YXZ');
+    const ring = new Group();
+    ring.name = 'roll';
+    all.add(ring);
+    const rocket = rigs.rocket.joint(ring, [0, 0, 0], 'rocket');
+    rocket.rotation.x = Math.PI / 2;
+    rigs.rocket.joint(rocket, [0, -3.2 * WORK_U, 0], 'jet');
+    return null;
+  },
+  // Out of a Glowgill Lampbearer's lamp: a ball of the light, and two small ones that came with it, going round (`turnBolt`).
+  spore(g, { vx = 0, vy = 0, vz = 1 }) {
+    if (!rigs.spore) rigs.spore = hangForm(glowgillForm(), 1, undefined, new MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+    const all = new Group();
+    g.add(all);
+    all.scale.setScalar(GRAND_MOBS.glowgill.scale);
+    all.rotation.set(-Math.atan2(vy, Math.hypot(vx, vz)), Math.atan2(vx, vz), 0, 'YXZ');
+    const ring = new Group();
+    ring.name = 'roll';
+    all.add(ring);
+    rigs.spore.joint(ring, [0, 0, 0], 'ball');
+    for (const [a, r, z, size] of AFTER) rigs.spore.joint(ring, [Math.sin(a) * r * 1.5 * GLOW_U, Math.cos(a) * r * 1.5 * GLOW_U, z * GLOW_U], 'ball').scale.setScalar(size * 0.3);
     return null;
   },
 };

@@ -1,7 +1,7 @@
 import { CAS_DENS } from '../src/data/casindoraDens.js';
 import { DELVE_GATES } from '../src/data/blackRock.js';
 import { FOLD } from '../src/data/cyclopsKing.js';
-import { CISTERN, ORRERY, RIMEWAKE, SANGRAVE } from '../src/data/grandBosses.js';
+import { CISTERN, ORRERY, RIMEWAKE, SANGRAVE, SQUIBWORKS, UNDERCAP } from '../src/data/grandBosses.js';
 import { HOLLOWMERE_KIT, LOOMDEEP_KIT } from '../src/data/greatKits.js';
 import { TOMB } from '../src/data/greatSphinx.js';
 import { DEEP } from '../src/data/magmaLord.js';
@@ -21,7 +21,7 @@ export const DEN_WARDS = {
   sunlesscourt: named('court', SUNLESS_COURT.wards),
   ...Object.fromEntries(THRONE_HALLS.map((h) => [h.kind, named(h.kind, h.wards)])),
   blackrock: named(CAS_DENS.blackrock.kind, DELVE_GATES),
-  ...Object.fromEntries([FOLD, DEEP, PIT, TOMB, ORRERY, SANGRAVE, HOLLOWMERE_KIT, LOOMDEEP_KIT, RIMEWAKE, CISTERN].map((k) => [k.den.kind, named(k.den.kind, k.gates)])),
+  ...Object.fromEntries([FOLD, DEEP, PIT, TOMB, ORRERY, SANGRAVE, HOLLOWMERE_KIT, LOOMDEEP_KIT, RIMEWAKE, CISTERN, UNDERCAP, SQUIBWORKS].map((k) => [k.den.kind, named(k.den.kind, k.gates)])),
 };
 
 /** Whether a step goes in through a ward. Out again, and along it, anybody may walk. */

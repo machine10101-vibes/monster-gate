@@ -17,6 +17,7 @@ import {
   SANGRAVE_PARTS, SANGRAVE_FLASKS, SANGRAVE_WEAPONS, SANGRAVE_SUITS, SANGRAVE_SHIELDS, SANGRAVE_TRINKETS, SANGRAVE_FORGED_SUITS, SANGRAVE_FORGED_WEAPONS, SANGRAVE_DROPS,
 } from './sangraveGear.js';
 import { RIMEWAKE_DEN, CISTERN_DEN } from './lowDens.js';
+import { UNDERCAP_DEN, SQUIBWORKS_DEN } from './lowCasDens.js';
 import { LOW_BOSSES } from './lowBosses.js';
 import { LOW_PARTS, LOW_FLASKS, LOW_WEAPONS, LOW_SUITS, LOW_SHIELDS, LOW_TRINKETS, LOW_FORGED_WEAPONS, LOW_DROPS } from './lowGear.js';
 
@@ -76,5 +77,5 @@ export const grandHeld = (...types) => [...GRAND_WEAPONS, ...GRAND_FORGED_WEAPON
 export const GRAND_SMITH = {
   brassbull: 94, tidecrab: 94, midnightsting: 95, clockworklion: 94, sunwyrm: 96,
   moonbound: 95, larderthing: 95, chandelierwidow: 94, belfryfiend: 95,
-  brineback: RIMEWAKE_DEN.level, urnback: CISTERN_DEN.level,
+  brineback: RIMEWAKE_DEN.level, urnback: CISTERN_DEN.level, puffgut: UNDERCAP_DEN.level, kegtusk: SQUIBWORKS_DEN.level,
 };

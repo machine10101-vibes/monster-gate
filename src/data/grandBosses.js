@@ -283,7 +283,9 @@ export const SANGRAVE = denKit(CAS_DENS.sangrave, 'undyinglord', [
 const lowKit = (id, boss) => denKit(CAS_DENS[id], boss, CAS_DENS[id].wards, ringOf(boss));
 export const RIMEWAKE = lowKit('rimewake', 'rimejarl');
 export const CISTERN = lowKit('drycistern', 'viperqueen');
-export const GRAND_KITS_BY_DEN = { orrery: ORRERY, sangrave: SANGRAVE, rimewake: RIMEWAKE, drycistern: CISTERN };
+export const UNDERCAP = lowKit('undercap', 'bolete');
+export const SQUIBWORKS = lowKit('squibworks', 'bangbottle');
+export const GRAND_KITS_BY_DEN = { orrery: ORRERY, sangrave: SANGRAVE, rimewake: RIMEWAKE, drycistern: CISTERN, undercap: UNDERCAP, squibworks: SQUIBWORKS };
 
 function ringOf(type) {
   const [room, dx, dz, r] = CAS_DENS[GRAND_BOSSES[type].den].rings[type];

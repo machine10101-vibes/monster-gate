@@ -24,6 +24,12 @@ import rimejarl from './bosses/rimejarl.js';
 import wellbreaker from './bosses/wellbreaker.js';
 import urnback from './bosses/urnback.js';
 import viperqueen from './bosses/viperqueen.js';
+import puffgut from './bosses/puffgut.js';
+import bangbottle from './bosses/bangbottle.js';
+import kegtusk from './bosses/kegtusk.js';
+import madamsquib from './bosses/madamsquib.js';
+import amanita from './bosses/amanita.js';
+import bolete from './bosses/bolete.js';
 import clockhound from './mobs/clockhound.js';
 import cogmite from './mobs/cogmite.js';
 import kennelhound from './mobs/kennelhound.js';
@@ -37,5 +43,7 @@ export const GRAND_FAMILIES = [
   lanternmaiden, brassbull, stararcher, twainblade, tidecrab, weigher, midnightsting, clockworklion, starwright, sunwyrm,
   bleedingknight, moonbound, larderthing, redhuntress, bloodabbess, headsman, maskedcount, chandelierwidow, belfryfiend, undyinglord, wellbreaker, urnback, viperqueen,
   sigrunn, brineback, rimejarl,
+  puffgut, amanita, bolete,
+  kegtusk, madamsquib, bangbottle,
   clockhound, cogmite, kennelhound, candlecrawler,
 ].filter(Boolean);

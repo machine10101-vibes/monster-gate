@@ -56,6 +56,8 @@ export const INSTANCES = [
   den('grimthresh', 'The Last Sheaf', 'grimthresh', ['strawling', 'grimthresh'], inGrimthreshDen),
   cas('rimewake', 'rimejarl', typesOf('rimewake')),
   cas('drycistern', 'viperqueen', typesOf('drycistern')),
+  cas('undercap', 'bolete', typesOf('undercap')),
+  cas('squibworks', 'bangbottle', typesOf('squibworks')),
   cas('sewers', 'giantrat', ['giantrat']),
   cas('mine', 'tuskbeetle'),
   cas('deeps', 'tuskbeetle'),

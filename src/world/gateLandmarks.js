@@ -1,12 +1,15 @@
 import { buildBridgePier, buildCoach, buildGateTower, buildHeadstone, buildLampPost, buildReeds, buildRubble, buildStatue, buildWreck } from './hollowmereProps.js';
 import { buildFangs, buildGiantRib, buildHellBowl, buildRift, buildSealShard, buildSkullHeap } from './hellProps.js';
 import { buildCocoon, buildIdol, buildPrayerPost, buildSilkLamp, buildTempleBlocks, buildWeb, buildWellHead, buildWoundPillar } from './loomProps.js';
+import { buildHandcart, buildKegHeap, buildKegs, buildPowderDoor, buildPowderNotice, buildSafetyLamp, buildSpentRocket, buildSquibLitter } from './squibworksProps.js';
+import { buildCrookLamp, buildDaysBoard, buildHollowStump, buildMarketGoods, buildToadstool } from './undercapProps.js';
 import { buildAmphorae, buildBuriedSphinx, buildDrift, buildObelisk, buildPaintedPillar, buildSunBowl } from './tombProps.js';
 
 /**
- * What stands on the ground over four of Casindora's instances, round the rune gate down to each: the Broken Seal in the
+ * What stands on the ground over six of Casindora's instances, round the rune gate down to each: the Broken Seal in the
  * ash country over the Hellmaw, the Buried Sphinx in the southern dunes over the Tomb of Riddles, the Drowned Road on
- * Hollowmere's shore and the Silent Well in the Vine jungle over the Loomdeep (pads in src/data/casindora.js; the gates
+ * Hollowmere's shore the Silent Well in the Vine jungle over the Loomdeep, the
+ * Hollow Stump in the woods by Thalindel over the Undercap and the Powder Door south of Copperhold's road (pads in src/data/casindora.js; the gates
  * themselves are placed by World.placeCampGate). `o` is what src/world/casindoraDress.js hands its pads: tile-local places.
  */
 const once = (make) => {
@@ -138,4 +141,76 @@ export function dressSilentWell({ lx, lz, solid, put, yAt }) {
   }
   solid(m.cocoons[2], lx + 3.6, wz - 5, 0.4, 1.15, 0.7);
   put(m.blocks[2], lx - 13.6, lz + 13, 2, 1.2, { y: yAt(lx - 13.6, lz + 13) - 0.2 });
+}
+
+const stump = once(() => ({
+  tree: buildHollowStump(),
+  board: buildDaysBoard(),
+  lamps: [buildCrookLamp(1), buildCrookLamp(2, 3.2)],
+  caps: [buildToadstool(1, 3, 'red'), buildToadstool(2, 2.4, 'brown'), buildToadstool(4, 2.6, 'ochre')],
+  small: [buildToadstool(5, 1.2, 'red'), buildToadstool(6, 0.9, 'brown'), buildToadstool(7, 1.1, 'red')],
+  goods: [buildMarketGoods(1), buildMarketGoods(2)],
+}));
+
+/** What is left of the biggest tree in the wood, a door cut in it. Somebody has lit the lamps, swept the path and set a ring of toadstools by the way. */
+export function dressHollowStump({ lx, lz, solid, put, yAt, ctx, WX, WZ, claim }) {
+  const m = stump();
+  const big = 1.7;
+  const cz = lz - 13;
+  put(m.tree, lx, cz, 0, big, { y: yAt(lx, cz) - 0.2 });
+  // Nobody walks through its bark: a ring of it, left open where the door is.
+  for (let k = 0; k <= 34; k++) {
+    const a = Math.PI / 2 + 0.66 + (k / 34) * (Math.PI * 2 - 1.32);
+    ctx.circle(WX + lx + Math.cos(a) * 7.1 * big, WZ + cz + Math.sin(a) * 7.1 * big, 1.35);
+  }
+  claim(lx, cz, 16);
+  // Inside it, behind the gate, they have come up through the leaves.
+  [[-5.4, -4, 0], [4.8, -5.6, 2], [0.6, -7.4, 1], [6.8, 0.6, 1], [-7.2, 2, 2]].forEach(([dx, dz, k]) => put(m.caps[k], lx + dx, cz + dz, dx, 0.9, { y: yAt(lx + dx, cz + dz) - 0.05 }));
+  for (let k = 0; k < 12; k++) put(m.small[k % 3], lx + Math.sin(k * 2.4) * (2 + (k % 4) * 1.9), cz - 1 + Math.cos(k * 2.4) * (2 + (k % 4) * 1.9), k, 0.7 + (k % 3) * 0.2);
+  solid(m.board, lx + 9.4, lz + 3.6, -0.5, 1.25, 1.1);
+  for (const s of [-1, 1]) for (const [dz, k] of [[1.6, 0], [8, 1], [14.4, 0]]) solid(m.lamps[k], lx + s * (dz < 2 ? 7 : 4.2), lz + dz, s > 0 ? Math.PI : 0, 1.15, 0.35);
+  solid(m.goods[0], lx - 9.6, lz + 3.2, 0.5, 1.2, 1);
+  solid(m.goods[1], lx - 11.4, lz + 6.6, 1.3, 1.1, 1);
+  [[-14.6, -2.4, 0], [14.6, -3.4, 1], [-16.4, -9, 2], [17, -11, 0], [12.6, 6.4, 2], [-8.4, -27, 1], [10, -26.4, 0]].forEach(([dx, dz, k]) => solid(m.caps[k], lx + dx, lz + dz, dx, 1.05 + (Math.abs(dx) % 1) * 0.3, 0.8));
+  // The ring, out on the grass where a fair would go.
+  for (let k = 0; k < 17; k++) {
+    const a = (k / 17) * Math.PI * 2;
+    const [x, z] = [lx + 13.4 + Math.cos(a) * 3.8, lz + 14 + Math.sin(a) * 3.8];
+    put(m.small[k % 3], x, z, k, 0.66 + (k % 4) * 0.14, { y: yAt(x, z) - 0.03 });
+  }
+}
+
+const powder = once(() => ({
+  door: buildPowderDoor(),
+  notice: buildPowderNotice(),
+  lamp: buildSafetyLamp(1),
+  cart: [buildHandcart(1), buildHandcart(2)],
+  kegs: [buildKegs(1), buildKegs(2)],
+  heap: buildKegHeap(1),
+  spent: [1, 2, 3, 4].map((k) => buildSpentRocket(k)),
+  litter: [1, 2, 3].map((k) => buildSquibLitter(k)),
+}));
+
+/** A powder mill's door in a bank of turf, its maker's mark crossed out. A notice, handcarts, a heap of empty kegs as high as a cottage, and sticks in the grass all round. */
+export function dressPowderDoor({ lx, lz, solid, put, yAt, ctx, WX, WZ, claim }) {
+  const m = powder();
+  const big = 1.6;
+  const cz = lz - 8.4;
+  put(m.door, lx, cz, 0, big, { y: yAt(lx, cz) - 0.2 });
+  // The bank keeps people out all the way round it but at the door.
+  for (let k = 0; k <= 26; k++) {
+    const a = -0.1 + (k / 26) * (Math.PI + 0.2);
+    for (const o of [0.6, 0.76, 0.92]) ctx.circle(WX + lx + Math.cos(a) * 11.4 * o * big, WZ + cz + (1.4 - Math.sin(a) * 9.6 * o) * big, 1.6);
+  }
+  for (const s of [-1, 1]) ctx.circle(WX + lx + s * 4.9 * big, WZ + cz + 2 * big, 0.9);
+  claim(lx, cz - 4, 17);
+  solid(m.notice, lx + 10.4, lz + 3.4, -0.42, 1.25, 1.1);
+  for (const [dx, dz] of [[6.6, 2.6], [4.4, 10]]) for (const s of [-1, 1]) solid(m.lamp, lx + s * dx, lz + dz, 0, 1.15, 0.35);
+  solid(m.cart[0], lx - 9.6, lz + 6.4, 0.7, 1.1, 1.3);
+  solid(m.cart[1], lx + 11.6, lz + 9.4, 2.5, 1.1, 1.3);
+  solid(m.kegs[0], lx - 12.6, lz + 9.6, 0.4, 1.1, 1.1);
+  solid(m.kegs[1], lx + 14.6, lz + 4.6, 1.2, 1.1, 1.1);
+  solid(m.heap, lx - 19.6, lz + 3, 0, 1.4, 4.2);
+  [[-3.6, 15], [7, 14.2], [14.8, 14], [-14.6, 14.4], [17, 0.6], [-7, 12.2], [3, -27], [-19, -12]].forEach(([dx, dz], k) => put(m.spent[k % 4], lx + dx, lz + dz, k * 2.1, 1.2, { y: yAt(lx + dx, lz + dz) - 0.05 }));
+  [[-5.8, 8.6], [5.8, 6.4], [9.4, 12.6], [-10.4, 14.4], [0.6, 16]].forEach(([dx, dz], k) => put(m.litter[k % 3], lx + dx, lz + dz, k, 1.4, { y: yAt(lx + dx, lz + dz) + 0.02 }));
 }

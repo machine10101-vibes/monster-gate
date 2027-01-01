@@ -2,6 +2,8 @@
  * The bestiary pages of Noreldin's two instances for younger hunters: the Rimewake and the Dry Cistern (src/data/lowDens.js).
  * src/data/grandBestiary.js joins them to its own; names and levels are the ones in src/data/lowBosses.js.
  */
+import { LOW_CAS_PAGES } from './lowCasBestiary.js';
+
 const SHIP = 'the Rimewake, under the Frozen Prow at Icewind Reach, north of Gilantre';
 const WELL = 'the Dry Cistern, under the Broken Wellhead by the Oasis';
 
@@ -39,4 +41,5 @@ export const LOW_PAGES = [
   ['viperqueen', 'Just', 'Breaker', `The Serpent Court, at the far end of ${WELL}`,
     'A queen to the waist, armoured to the chin in copper scale and gold, and below that forty feet of green snake heaped under her for a throne. A hood stands open behind her with two great eyes painted on it. She has four arms, and in the upper two a blade like a new moon. She crosses the moons and cuts with them three times in a fan, spits a rain that burns where the floor is marked, and goes down the hall like an arrow. When she rears up and throws her coils open, get away from her. When she sinks down and lays her tail out along the floor, get right in against her, and it goes round behind you.',
     'She kept the keys when the cistern was full. In a drought they asked her to share the water out fairly. She did that, and it was less than some of them were used to, and they put her down the well. She knows to a cup what she is owed.'],
+  ...LOW_CAS_PAGES,
 ];
