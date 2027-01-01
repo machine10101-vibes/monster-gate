@@ -9,6 +9,8 @@ import {
   MENU_COUNT,
   QUEST_KEY,
   QUEST_MAX_W,
+  TOUCH_FAN,
+  phoneHudScale,
   applyHudLayout,
   dialogClearance,
   fitMenuButtons,
@@ -57,18 +59,23 @@ test('menu buttons shrink to fit the viewport and stay at least 32px on touch', 
   }
 });
 
-test('MG-UI-52 phone landscape packs the menu into two columns that fit 390px', () => {
+test('MG-UI-52 phone landscape hangs the menu in two rows of four under the minimap', () => {
   const vp = { name: 'phone-landscape', w: 844, h: 390, touch: true };
   const fit = fitMenuButtons(vp.h, { touch: true, count: MENU_COUNT });
-  assert.equal(fit.cols, 2);
-  assert.ok(fit.height <= 390 - 36, `menu height ${fit.height} must clear safe-area`);
+  assert.equal(fit.cols, 4);
+  assert.equal(fit.rows, 2); // eight buttons: the desktop horseshoe is hidden on touch
+  assert.equal(fit.colW, fit.size * 4 + fit.gap * 3);
   assert.ok(fit.size >= 28);
   const rects = hudRects(vp);
-  assert.ok(rects.menu.y >= 0);
-  assert.ok(rects.menu.y + rects.menu.h <= vp.h);
+  assert.ok(Math.abs(rects.menu.y - (rects.minimap.y + rects.minimap.h)) <= 4, 'right under the minimap');
+  assert.ok(rects.menu.x + rects.menu.w <= vp.w);
+  // The bottom right corner belongs to the fight bubbles, and the menu ends above them.
+  assert.ok(rects.menu.y + rects.menu.h < rects.bubbles.y);
   const theme = src('../src/ui/theme.css');
   assert.match(theme, /flex-wrap:\s*wrap-reverse/);
-  assert.match(theme, /--menu-cols:\s*2/);
+  const hunter = src('../src/ui/hunterHud.css');
+  assert.match(hunter, /body\.touch #menu-col \{\s*top: var\(--hud-menu-top, 116px\);\s*bottom: auto;/);
+  assert.match(src('../src/ui/hud.js'), /hangMenuUnderMinimap\(\) \{[\s\S]*?--hud-menu-top/);
 });
 
 test('HUD rects do not collide at 844x390, 390x844, 1280x800, 1920x1080', () => {
@@ -81,8 +88,9 @@ test('HUD rects do not collide at 844x390, 390x844, 1280x800, 1920x1080', () => 
     assert.ok(rects.minimap.y < 64 && rects.minimap.x > vp.w / 2, `${vp.name} minimap top`);
     if (vp.touch) {
       assert.ok(rects.bubbles, vp.name);
-      const gap = rects.menu.x - (rects.bubbles.x + rects.bubbles.w);
-      assert.ok(gap >= ACTION_GAP - 0.01, `${vp.name} action gap ${gap}`);
+      // A phone on its side has the bubbles in the corner under the menu; elsewhere they are left of its column.
+      const gap = vp.h <= 500 ? rects.bubbles.y - (rects.menu.y + rects.menu.h) : rects.menu.x - (rects.bubbles.x + rects.bubbles.w);
+      assert.ok(gap >= (vp.h <= 500 ? 6 : ACTION_GAP) - 0.01, `${vp.name} action gap ${gap}`);
     }
     assert.equal(overlap(rects.quest, rects.minimap), false, `${vp.name} quest vs minimap`);
     const clockGap = rects.menu.x - (rects.clock.x + rects.clock.w);
@@ -103,16 +111,52 @@ test('MG-UI-23 clock chip has 8px clearance from the menu at 844x390', () => {
   assert.equal(overlap(rects.debug, rects.menu), false);
 });
 
-test('MG-UI-17 844x390 action-button bounding rects leave at least 8px from #menu-col', () => {
+test('MG-UI-17 844x390: the attack button is in the bottom right corner and the fan clears the menu above it', () => {
   const vp = { name: 'phone-landscape', w: 844, h: 390, touch: true };
   const measured = touchActionRects(vp);
-  assert.ok(measured.gap >= ACTION_GAP - 0.01, `attack vs menu gap ${measured.gap}`);
-  assert.ok(measured.menu.x - (measured.attack.x + measured.attack.w) >= 8, 'attack button vs menu');
-  assert.ok(measured.menu.x - (measured.cluster.x + measured.cluster.w) >= 8, 'cluster vs menu');
+  assert.ok(Math.abs(vp.w - (measured.attack.x + measured.attack.w) - TOUCH_FAN.edge) < 0.01, 'attack against the right edge');
+  assert.ok(Math.abs(vp.h - (measured.attack.y + measured.attack.h) - TOUCH_FAN.edge) < 0.01, 'attack against the bottom edge');
+  assert.ok(measured.gap >= 6, `fan vs menu gap ${measured.gap}`);
+  assert.equal(overlap(measured.fan, measured.menu), false);
   assert.equal(overlap(measured.attack, measured.menu), false);
-  const theme = src('../src/ui/theme.css');
-  assert.match(theme, /--hud-action-right:\s*calc\(var\(--hud-menu-inset\) \+ var\(--menu-col-w\) \+ var\(--hud-action-gap\)/);
-  assert.match(theme, /@media \(max-height: 500px\) \{[\s\S]*#touch-btns \{[\s\S]*right:\s*var\(--hud-action-right\)/);
+  const hunter = src('../src/ui/hunterHud.css');
+  assert.match(hunter, /@media \(max-height: 500px\) \{\s*body\.touch #touch-btns,\s*body\.touch #hud #touch-btns \{\s*right: calc\(6px \+ var\(--safe-r\)\);\s*bottom: calc\(6px \+ var\(--safe-b\)\);/);
+  // Away from a phone on its side the bubbles still sit left of the menu column.
+  const tablet = touchActionRects({ w: 1180, h: 820 });
+  assert.ok(tablet.gap >= ACTION_GAP - 0.01, `tablet attack vs menu gap ${tablet.gap}`);
+  assert.match(src('../src/ui/theme.css'), /--hud-action-right:\s*calc\(var\(--hud-menu-inset\) \+ var\(--menu-col-w\) \+ var\(--hud-action-gap\)/);
+});
+
+test('the fight bubbles fan round the attack button in two rings without touching', () => {
+  const css = src('../src/ui/hunterHud.css');
+  const at = (id) => {
+    const m = css.match(new RegExp(`#touch-btns #${id} \\{ right: (\\d+)px; bottom: (\\d+)px;(?: width: (\\d+)px;)?`));
+    assert.ok(m, id);
+    const size = Number(m[3]) || (/evade|shield/.test(id) ? 50 : 44);
+    return { id, x: Number(m[1]) + size / 2, y: Number(m[2]) + size / 2, r: size / 2 };
+  };
+  const attack = { id: 'tb-attack', x: 42, y: 42, r: 42 };
+  const inner = ['tb-evade', 'tb-mount', 'tb-shield'].map(at);
+  const outer = ['tb-bolt', 'tb-skill', 'tb-fury', 'tb-skill4', 'tb-skill5'].map(at);
+  const talk = at('tb-talk');
+  const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  for (const b of inner) assert.ok(Math.abs(far(b, attack) - 74) < 2.5, `${b.id} on the inner ring`);
+  for (const b of outer) assert.ok(Math.abs(far(b, attack) - 126) < 1.5, `${b.id} on the outer ring`);
+  // Skills run in order from the left of the attack button round to the top.
+  for (let i = 1; i < outer.length; i++) assert.ok(outer[i].x < outer[i - 1].x && outer[i].y > outer[i - 1].y, outer[i].id);
+  const all = [attack, ...inner, ...outer, talk];
+  for (const a of all) for (const b of all) if (a !== b) assert.ok(far(a, b) >= a.r + b.r + 3, `${a.id} vs ${b.id}`);
+  for (const b of all) assert.ok(b.x + b.r <= TOUCH_FAN.reach + 0.5 && b.y + b.r <= TOUCH_FAN.reach + 0.5, `${b.id} inside the fan`);
+});
+
+test('from the 360px Android phone down to an iPhone SE the map, the menu and the fan stack without touching', () => {
+  for (const [w, h] of [[863, 360], [915, 412], [900, 340], [814, 380], [734, 343], [667, 375], [568, 320]]) {
+    const ui = phoneHudScale({ w, h, touch: true });
+    const r = hudRects({ w, h, touch: true, ui });
+    assert.ok(r.menu.y >= r.minimap.y + r.minimap.h, `${w}x${h} menu under the map`);
+    assert.ok(r.bubbles.y - (r.menu.y + r.menu.h) >= 6, `${w}x${h} fan ${r.bubbles.y - (r.menu.y + r.menu.h)}px under the menu`);
+    assert.ok(r.bubbles.x >= r.hotbar.x + r.hotbar.w, `${w}x${h} fan right of the hotbar`);
+  }
 });
 
 test('talk button stays inside the 844x390 landscape action cluster', () => {

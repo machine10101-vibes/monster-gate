@@ -292,13 +292,23 @@ export class HUD {
     // hotbar resized (a landscape iPhone SE flickered between two places and taps missed the buttons).
     // The frame after checks again once fonts and slots have settled.
     this.clearMenuOfHotbar();
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => this.clearMenuOfHotbar());
+    this.hangMenuUnderMinimap();
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { this.clearMenuOfHotbar(); this.hangMenuUnderMinimap(); });
     // The hotbar grows when its slots fill in after the hunt starts: check again whenever it changes size.
     const bar = typeof document !== 'undefined' && document.getElementById('center-bottom');
     if (bar && !this.hotbarWatch && typeof ResizeObserver === 'function') {
       this.hotbarWatch = new ResizeObserver(() => this.layoutHud());
       this.hotbarWatch.observe(bar);
     }
+  }
+
+  /** A phone on its side has its menu buttons in two rows right under the minimap: say where that ends. */
+  hangMenuUnderMinimap() {
+    const corner = document.getElementById('hud-corner-right');
+    if (!corner || corner.offsetParent === null) return;
+    const bottom = corner.getBoundingClientRect().bottom;
+    const app = document.getElementById('app')?.getBoundingClientRect();
+    if (bottom > 0) document.documentElement.style.setProperty('--hud-menu-top', `${Math.ceil(bottom - (app?.top || 0) + 3)}px`);
   }
 
   clearMenuOfHotbar() {
