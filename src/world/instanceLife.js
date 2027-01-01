@@ -283,6 +283,24 @@ export const INSTANCE_THEMES = {
     wallRate: 0.04, clutterRate: 0.005, hoard: false,
     motes: { style: DRIFT, color: 0xffdca8, density: 0.24, size: 0.07, span: 5, speed: 0.16, additive: true },
   },
+  undercap: {
+    life: [['bat', 5]], sigil: { r: 3.4, color: 0x6ab8ff },
+    // The village and its toadstools are the Undercap's own: only the foot of its walls is dressed here.
+    rock: [0x3a2e22, 0x7a6650],
+    wall: ['mush:brown', 'pebbles'],
+    clutter: ['pebbles'],
+    wallRate: 0.05, clutterRate: 0.004, hoard: false,
+    motes: { style: DRIFT, color: 0xbfe0ff, density: 0.3, size: 0.07, span: 6, speed: 0.12, additive: true },
+  },
+  squibworks: {
+    life: [['bat', 5]], sigil: { r: 3.4, color: 0xff8a3a },
+    // Everything in the mill is the goblins' own: only the foot of its walls is dressed here.
+    rock: [0x6a543a, 0xa88a60],
+    wall: ['pebbles'],
+    clutter: ['pebbles'],
+    wallRate: 0.03, clutterRate: 0.004, hoard: false,
+    motes: { style: DRIFT, color: 0xffc890, density: 0.24, size: 0.07, span: 5, speed: 0.18, additive: true },
+  },
   deeps: {
     life: [['bat', 16]],
     rock: [0x2a2a30, 0x6c6c78],
