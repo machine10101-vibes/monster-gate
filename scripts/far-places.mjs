@@ -6,10 +6,10 @@ export function listFarPlaces(world, folkDefs) {
   const at = (p) => p && { x: r(p.x), z: r(p.z), ...(Number.isFinite(p.r) && { r: r(p.r) }) };
   const { smithy, gilantre } = world;
   const everyone = [...folkDefs, ...(world.farms || []).map((f) => ({ id: f.id, spot: f.id })), ...(world.townsfolk || []), ...(world.tribe?.folk || []), ...(world.exchange?.folk || []), ...(world.extraFolk || [])];
-  const folk = { noreldin: [], casindora: [] };
+  const folk = { noreldin: [], casindora: [], gidra: [] };
   for (const { id, spot } of everyone) {
     const p = world.npcSpots[spot];
-    if (p && id) folk[continentAt(p.x)].push({ id, x: r(p.x), z: r(p.z) });
+    if (p && id) folk[continentAt(p.x, p.z)].push({ id, x: r(p.x), z: r(p.z) });
   }
   return {
     noreldin: {
@@ -27,5 +27,6 @@ export function listFarPlaces(world, folkDefs) {
       },
     },
     casindora: { folk: folk.casindora },
+    gidra: { folk: folk.gidra },
   };
 }

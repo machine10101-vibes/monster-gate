@@ -22,9 +22,13 @@ import {
   rolledHeight,
 } from './terrain.js';
 import { STARTER, TILES, originOf, tileAt } from './tiles.js';
-import { CASINDORA_TX0, continentAt, continentById } from './continents.js';
+import { CASINDORA_TX0, CONTINENTS, SEAM_Z, continentAt, continentById } from './continents.js';
 import { FAR_MAPS, farPicture, farTiles } from './farMap.js';
-import { framePlaymapCanvas, paintMapDecks, rasterPlaymap } from './playmap.js';
+import { GidraStream } from './gidraLand.js';
+import { inkLand } from './landInk.js';
+import { buildGidraLanding } from './gidraLanding.js';
+import { warmGidra } from './gidraModels.js';
+import { framePlaymapCanvas, paintMapDecks, paintNorthSea, rasterPlaymap } from './playmap.js';
 import { openSouthPass, generateSouthford, dressSouthford, SOUTH_Z, CAVE_MOUTH } from './southford.js';
 import { openSouthfordDesert } from './desert.js';
 import { buildDesertModels } from './desertProps.js';
@@ -115,6 +119,8 @@ const nextFrame = () => new Promise((r) => {
   });
 });
 /** What belongs to the continent being made and is put away between its steps (World.within). */
+/** Lands built round the hunter (casindoraStream.js): kept last in the world's list. */
+const STREAMED = new Set(['casindora', 'gidra']);
 const PART_KEYS = ['making', 'lands', 'instances', 'batches', 'rng', 'treeLog', 'treeKeep', 'buildGroundY'];
 /** Lists each continent fills for itself, joined to the world's when it is whole. */
 const PART_LISTS = ['lightSpots', 'treeDots', 'rockNodes', 'treeNodes', 'fishSpots', 'sheepNodes', 'extraFolk', 'townsfolk', 'farms', 'farmMarks', 'docks', 'mapRoofs'];
@@ -215,6 +221,11 @@ export class World {
     if (d && x > d.x0 && x < d.x1 && z > d.z - d.hw && z < d.z + d.hw) return d.y;
     if (this.docks) for (const p of this.docks) if (x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1) return p.y;
     const land = this.landAt(x, z);
+    // Gidra is the same ground whether it has been built round the hunter yet or not.
+    if (!land && z < SEAM_Z) {
+      const wild = this.gidra?.groundAt(x, z);
+      if (wild != null) return wild;
+    }
     // While a wilds gate is being dressed its Casindora tile is not loaded: its pad's level stands in for the ground.
     if (!land && this.buildGroundY != null) return this.buildGroundY;
     return land ? this.landHeight(land, x, z) : 12;
@@ -629,7 +640,7 @@ export class World {
   /* ------------------------------- build ------------------------------- */
   /**
    * Make the world with one continent in it: `first`, the one the hunter is on. The other waits until somebody goes
-   * there (raise). `both` makes the two at once, for the guild master's map.
+   * there (raise). `both` makes them all at once, for the guild master's map.
    */
   async build(progress = () => {}, { first = 'noreldin', both = false } = {}) {
     groundSheets();
@@ -658,16 +669,19 @@ export class World {
 
     // The rest of Casindora: built around the hunter once they travel there (see casindoraStream.js).
     this.casindora = new CasindoraStream(this);
+    // And all of Gidra, north of both (gidraLand.js).
+    this.gidra = new GidraStream(this);
+    this.whole = both;
     await this.raise(first, { progress, slice: 250 });
-    if (both) await this.raise(first === 'casindora' ? 'noreldin' : 'casindora', { progress, slice: 250 });
+    if (both) for (const { id } of CONTINENTS) await this.raise(id, { progress, slice: 250 });
     // The ground, the clouds and the water's detail have been painting beside all this.
     await painted();
     progress(1, 'Ready');
   }
 
   /** True when the ground at (x, z) of the open world has been made, or is being made this moment. */
-  hasGround(x) {
-    const id = continentAt(x);
+  hasGround(x, z) {
+    const id = continentAt(x, z);
     return !this.raised || this.raised.has(id) || this.making === id;
   }
 
@@ -689,7 +703,7 @@ export class World {
     const part = Object.fromEntries(PART_KEYS.map((key) => [key, undefined]));
     Object.assign(part, { making: id, lands: [], instances: new Map(), batches: new Map(), rng: new RNG(20260711) });
     for (const key of PART_LISTS) if (Array.isArray(this[key])) part[key] = [];
-    const steps = id === 'casindora' ? this.casindoraSteps() : this.noreldinSteps();
+    const steps = id === 'casindora' ? this.casindoraSteps() : id === 'gidra' ? this.gidraSteps() : this.noreldinSteps();
     /** How far the making has come, 0 to 1, for the page that waits on it. */
     this.raisedPart = 0;
     let since = performance.now();
@@ -703,12 +717,12 @@ export class World {
       since = performance.now();
     }
     // Noreldin's lands stay first in the list, whichever was made first.
-    this.lands = id === 'noreldin' ? [...part.lands, ...this.lands] : [...this.lands.filter((l) => l.kind !== 'casindora'), ...part.lands, ...this.lands.filter((l) => l.kind === 'casindora')];
+    this.lands = id === 'noreldin' ? [...part.lands, ...this.lands] : [...this.lands.filter((l) => !STREAMED.has(l.kind)), ...part.lands, ...this.lands.filter((l) => STREAMED.has(l.kind))];
     for (const key of PART_LISTS) if (part[key]) this[key] = [...(this[key] || []), ...part[key]];
     this.raised.add(id);
     this.raisedPart = 0;
     this.detailAt = null;
-    if (this.minimapCanvas) this.addToMap(part.lands);
+    if (this.minimapCanvas) this.addToMap(part.lands, id);
     else this.buildMinimap();
   }
 
@@ -951,6 +965,28 @@ export class World {
     }
     this.treeLog = null;
     yield;
+    this.finalize();
+  }
+
+  /**
+   * Gidra: nothing of it is made at load but what the world needs whichever continent comes first. The ground is made
+   * round the hunter from the moment they set foot on it (gidraLand.js).
+   */
+  *gidraSteps() {
+    yield [0.12, 'Raising the mountains'];
+    this.makeWaterMat();
+    this.buildLavaGlow();
+    yield [0.3, 'Growing the fairy forest'];
+    if (!this.models) this.makeModels();
+    yield;
+    // All it is dressed with, so that the ground made round the hunter does not wait on a model (a world made whole, for a
+    // test or a picture of the map, makes each as it is wanted).
+    if (!this.whole) for (const done of warmGidra()) yield [0.3 + done * 0.5, 'Waking the hydra'];
+    placeTeleportPortals(this);
+    buildGidraLanding(this);
+    yield;
+    this.layInstances();
+    yield [0.85, 'Painting the final touches'];
     this.finalize();
   }
 
@@ -2022,7 +2058,7 @@ export class World {
       }
       if (obj.name === 'gilantre-colosseum-signup-board' || obj.name === 'mg-water' || obj.name === 'mirrormere-falls' || obj.name === 'ground-cover') return;
       // Casindora streams its own tiles in and out.
-      if (obj === this.casindora?.group) return;
+      if (obj === this.casindora?.group || obj === this.gidra?.group) return;
       const sphere = meshSphere(obj);
       if (!sphere) {
         if (obj.children?.length) for (const child of [...obj.children]) pull(child);
@@ -2177,6 +2213,11 @@ export class World {
     c.height = W;
     const ctx = c.getContext('2d');
     const img = ctx.createImageData(W, W);
+    if (data.inked) {
+      img.data.set(inkLand(data));
+      ctx.putImageData(img, 0, 0);
+      return c;
+    }
     for (let i = 0; i < W * W; i++) {
       const [r, g, b] = landMapRgb(data.top[i], data.dry?.[i] ? 1 : data.H[i], data.forest[i]);
       const sh = 1;
@@ -2251,9 +2292,10 @@ export class World {
   }
 
   /** A continent has joined the world: its lands' own pictures, and the map itself if it does not show it yet. */
-  addToMap(lands) {
+  addToMap(lands, id) {
     this.paintLands(lands);
-    if (this.farShown?.has(lands[0]?.kind === 'falenstine' ? 'casindora' : 'noreldin')) return;
+    // Gidra is on the map from the start, by its picture (showFar).
+    if (id === 'gidra' || this.farShown?.has(id)) return;
     clearTimeout(this.casMapJob);
     this.casMapJob = null;
     this.buildMinimap();
@@ -2290,14 +2332,18 @@ export class World {
       maxX = Math.max(maxX, casX0 + cas.cols * W);
       maxZ = Math.max(maxZ, casZ0 + cas.rows * W);
     }
+    // Gidra lies in the sea north of both, and is drawn from its picture (showFar): only open sea is painted there.
+    const southZ = minZ;
+    minZ = Math.min(minZ, FAR_MAPS.gidra.z);
     const px = MAP_PX;
     const mw = (maxX - minX) * px;
     const mh = (maxZ - minZ) * px;
+    const north = (southZ - minZ) * px;
     // Working out the ground of the whole world and the far continent's coast takes seconds, so the finished picture
     // is kept (mapBase): painting the map again then costs a fraction of a second, where a hunter in a fight would
     // otherwise stand frozen.
     const kept = again && this.minimapCanvas?.width === mw && this.minimapCanvas.height === mh
-      && this.mapBase?.width === mw && this.mapBase.height === mh;
+      && this.mapBase?.width === mw && this.mapBase.height === mh - north;
     const map = kept ? this.minimapCanvas : document.createElement('canvas');
     if (!kept) {
       map.width = mw;
@@ -2305,8 +2351,14 @@ export class World {
     }
     const mctx = map.getContext('2d');
     mctx.imageSmoothingEnabled = false;
-    const outline = { x0: casX0, z0: casZ0, seaX0: norMaxX - 14, minX, minZ, maxZ, px, tile: W };
-    if (kept) mctx.putImageData(this.mapBase, 0, 0);
+    const outline = { x0: casX0, z0: casZ0, seaX0: norMaxX - 14, minX, minZ: southZ, maxZ, px, tile: W, top: north };
+    if (kept) {
+      mctx.putImageData(this.mapBase, 0, north);
+      paintNorthSea(mctx, north);
+      framePlaymapCanvas(mctx);
+      // (Framed already.)
+      mctx.putImageData(this.mapBase, 0, north);
+    }
     else {
       // Only Noreldin and the sea beside it are worked out here: east of that the far continent's outline covers it all.
       const rw = Math.min(mw, Math.round((outline.seaX0 - minX + 400) * px));
@@ -2317,21 +2369,23 @@ export class World {
       }
       const rgba = made && rasterPlaymap({
         width: rw,
-        height: mh,
+        height: mh - north,
         minX,
-        minZ,
+        minZ: southZ,
         scale: px,
         tileCanvas: this.tileCanvas,
+        frame: false,
       });
       if (rgba) {
-        const img = mctx.createImageData(rw, mh);
+        const img = mctx.createImageData(rw, mh - north);
         img.data.set(rgba);
-        mctx.putImageData(img, 0, 0);
+        mctx.putImageData(img, 0, north);
       }
       if (cas) {
         paintContinentOutline(mctx, cas, outline);
-        framePlaymapCanvas(mctx, (outline.seaX0 - minX) * px);
       }
+      paintNorthSea(mctx, north);
+      framePlaymapCanvas(mctx);
       // Casindora's built tiles are not on Noreldin's grid, so the raster above leaves them blank: lay the sea and each
       // painted land canvas straight onto the map at its own corner.
       // Until the continent is painted (paintCasindoraMap), Falenstine shows faded at its edges, never as a square.
@@ -2348,6 +2402,7 @@ export class World {
     this.minimapCanvas = map;
     this.minimapOrigin = { x: minX, z: minZ };
     this.minimapScale = px;
+    this.mapNorth = north;
     // The continent's own ground is painted after, over idle moments; the kept picture has it once that is done.
     if (cas && !(kept && this.mapBaseWhole)) {
       this.casMapDone = false;
@@ -2363,7 +2418,8 @@ export class World {
   async showFar() {
     const map = this.minimapCanvas;
     for (const [id, far] of Object.entries(FAR_MAPS)) {
-      if (this.raised.has(id)) continue;
+      const always = id === 'gidra';
+      if (!always && this.raised.has(id)) continue;
       let pic;
       try {
         pic = await farPicture(id);
@@ -2371,7 +2427,7 @@ export class World {
         continue;
       }
       // The map was painted afresh, or the hunter got there, while the picture came.
-      if (map !== this.minimapCanvas || this.raised.has(id)) continue;
+      if (map !== this.minimapCanvas || (!always && this.raised.has(id))) continue;
       const o = this.minimapOrigin;
       const px = this.minimapScale;
       const ctx = map.getContext('2d');
@@ -2385,18 +2441,19 @@ export class World {
         this.tileCanvas[tileId] = c;
       }
       this.farShown.add(id);
-      this.keepMapBase(map, this.casMapDone !== false);
+      if (!always) this.keepMapBase(map, this.casMapDone !== false);
     }
   }
 
   /**
-   * Keep the map's pixels as they are now, to put back when the browser wipes it (repaintMaps). `whole`: the far
+   * Keep the map's pixels as they are now, to put back when the browser wipes it (repaintMaps): all but the northern sea,
+   * which is quick to paint again. `whole`: the far
    * continent's ground is on it too. A picture with holes in it is not kept: the map was wiped while it was painted.
    */
   keepMapBase(map, whole) {
     let image = null;
     try {
-      image = map.getContext('2d').getImageData(0, 0, map.width, map.height);
+      image = map.getContext('2d').getImageData(0, this.mapNorth || 0, map.width, map.height - (this.mapNorth || 0));
     } catch {
       return false;
     }
@@ -2421,7 +2478,7 @@ export class World {
     this.casMapJob = null;
     this.buildMinimap(true);
     // The tiles of Casindora built round the hunter were painted on as they arrived (casindoraStream.js).
-    for (const tile of this.casindora?.tiles?.values?.() || []) this.casindora.paintMap(tile);
+    for (const land of [this.casindora, this.gidra]) for (const tile of land?.tiles?.values?.() || []) land.paintMap(tile);
     return true;
   }
 
@@ -2518,7 +2575,7 @@ export class World {
         ctx.imageSmoothingEnabled = false;
       }
       for (const [id, at] of this.casMapTiles || []) if (this.tileCanvas[id]) ctx.drawImage(this.tileCanvas[id], (at.x0 - o.x) * px, (at.z0 - o.z) * px, W * px, W * px);
-      framePlaymapCanvas(ctx, (outline.seaX0 - o.x) * px);
+      framePlaymapCanvas(ctx, (outline.seaX0 - o.x) * px, outline.top);
       this.casMapDone = true;
       this.keepMapBase(map, true);
       void this.showFar();
@@ -2866,14 +2923,14 @@ function mapNoise(x, z) {
  * land tile in its biome colour, with a coastline smoothed between tiles and roughened by noise so it reads as land,
  * not a grid of squares. Built tiles are drawn over this afterwards from their real terrain.
  */
-export function paintContinentOutline(ctx, cont, { x0, z0, seaX0, minX, minZ, maxZ, px, tile, seaOnly = false }) {
+export function paintContinentOutline(ctx, cont, { x0, z0, seaX0, minX, minZ, maxZ, px, tile, seaOnly = false, top = 0 }) {
   const sea = [21, 69, 112];
   const deep = [16, 54, 92];
   const sx0 = Math.max(0, Math.round((seaX0 - minX) * px));
   const w = ctx.canvas.width - sx0;
   const h = Math.round((maxZ - minZ) * px);
   if (w <= 0 || h <= 0) return;
-  const img = ctx.getImageData(sx0, 0, w, h);
+  const img = ctx.getImageData(sx0, top, w, h);
   const d = img.data;
   const land = (tx, tz) => {
     if (seaOnly || tx < 0 || tz < 0 || tx >= cont.cols || tz >= cont.rows) return 0;
@@ -2932,7 +2989,7 @@ export function paintContinentOutline(ctx, cont, { x0, z0, seaX0, minX, minZ, ma
       d[i + 3] = 255;
     }
   }
-  ctx.putImageData(img, sx0, 0);
+  ctx.putImageData(img, sx0, top);
 }
 
 function tagArctic(m) {

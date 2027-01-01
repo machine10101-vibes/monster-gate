@@ -8,13 +8,13 @@ const luck = (seed, salt) => (a, b = 0) => hash3(a, b, seed, salt);
 
 const STALK = [0xb8a680, 0xe6dabc, 0xfaf4e4];
 /** The young of a cap: its line from the lip under the rim up to the crown, as [out, up] shares of its breadth and height. */
-const DOME = [[0.88, -0.05], [0.99, -0.02], [1, 0.1], [0.93, 0.36], [0.76, 0.64], [0.5, 0.86], [0.24, 0.97], [0, 1]];
-const BELL = [[0.88, -0.06], [1, -0.03], [0.98, 0.07], [0.82, 0.24], [0.6, 0.44], [0.38, 0.68], [0.19, 0.93], [0, 1]];
-const PLATE = [[0.88, -0.02], [0.99, 0.06], [1, 0.2], [0.9, 0.5], [0.7, 0.78], [0.45, 0.95], [0.2, 1], [0, 0.97]];
-const BUN = [[0.84, -0.08], [0.98, -0.03], [1, 0.16], [0.92, 0.48], [0.73, 0.76], [0.47, 0.93], [0.22, 0.99], [0, 1]];
+export const DOME = [[0.88, -0.05], [0.99, -0.02], [1, 0.1], [0.93, 0.36], [0.76, 0.64], [0.5, 0.86], [0.24, 0.97], [0, 1]];
+export const BELL = [[0.88, -0.06], [1, -0.03], [0.98, 0.07], [0.82, 0.24], [0.6, 0.44], [0.38, 0.68], [0.19, 0.93], [0, 1]];
+export const PLATE = [[0.88, -0.02], [0.99, 0.06], [1, 0.2], [0.9, 0.5], [0.7, 0.78], [0.45, 0.95], [0.2, 1], [0, 0.97]];
+export const BUN = [[0.84, -0.08], [0.98, -0.03], [1, 0.16], [0.92, 0.48], [0.73, 0.76], [0.47, 0.93], [0.22, 0.99], [0, 1]];
 
 /** One mushroom standing at (x, z): `h` to where its cap sits, the cap `r` out and `tall` up. `P` its colours from the rim to the crown. */
-function mushroom(K, G, [x, z], { h, r, tall, stalk, line = DOME, P, gill, seed, sides = 14, warts = 0, band = 0, lean = 0, wave = 0.02, lit = false, ring = true, freckles = false }) {
+export function mushroom(K, G, [x, z], { h, r, tall, stalk, line = DOME, P, gill, seed, sides = 14, warts = 0, band = 0, lean = 0, wave = 0.02, lit = false, ring = true, freckles = false }) {
   const s = luck(seed, 931);
   const a0 = s(1) * TAU;
   const [lx, lz] = [Math.cos(a0) * lean, Math.sin(a0) * lean];

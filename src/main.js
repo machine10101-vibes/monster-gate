@@ -2688,7 +2688,7 @@ class Game {
       this.player.pos.set(o.x, y, o.z);
       this.player.syncObj();
     }
-    else if (!this.crossing || this.crossing.ready(continentAt(h.x))) this.standAt(h);
+    else if (!this.crossing || this.crossing.ready(continentAt(h.x, h.z))) this.standAt(h);
     else {
       // Their continent is not made yet. They are there all the same, so nothing saves or sends another place meanwhile.
       const from = this.player.pos.clone();
@@ -5885,8 +5885,8 @@ class Game {
 
   travelTo(dest) {
     if (!this.started || !this.player || this.player.dead || !dest) return;
-    if (this.crossing && !this.crossing.ready(continentAt(dest.x))) {
-      this.crossing.go(dest.x, () => this.travelTo(dest));
+    if (this.crossing && !this.crossing.ready(continentAt(dest.x, dest.z))) {
+      this.crossing.go(dest, () => this.travelTo(dest));
       return;
     }
     if (this.world.realm === 'cave' || this.world.realm === 'rift') restoreOverworld(this);
@@ -8030,7 +8030,7 @@ class Game {
     if (w.volcanumLair) stops.push({ x: w.volcanumLair.x, z: w.volcanumLair.z, name: 'Cinderfall' });
     if (w.yetiPeak) stops.push({ x: w.yetiPeak.x, z: w.yetiPeak.z, name: 'Rimefang Mesa' });
     stops.push({ x: FALENSTINE.ox + 130, z: FALENSTINE.oz + 120, name: 'Falenstine' });
-    this._flyStops = stops.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.z) && (!w.hasGround || w.hasGround(p.x)));
+    this._flyStops = stops.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.z) && (!w.hasGround || w.hasGround(p.x, p.z)));
     return this._flyStops;
   }
 
@@ -8202,6 +8202,7 @@ class Game {
     updateCaveTravel(this, dt);
     updateFalenstine(this, dt);
     this.world.casindora?.update(this, dt, this.time);
+    this.world.gidra?.update(this, dt, this.time);
     tendCaveDragon(this, dt);
     if (this.world.realm === 'cave') this.world.den.update?.(dt, this.player?.pos, this);
     if (this.world.realm === 'cave') tendExitGate(this.world, this.camera.position);

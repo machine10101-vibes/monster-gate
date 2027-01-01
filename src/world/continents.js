@@ -1,5 +1,6 @@
-import { BIOMES, GRID, TILES } from './tiles.js';
+import { BIOMES, GRID, STARTER, TILES } from './tiles.js';
 import { REGION, REGION_TILES } from '../data/falenstineCountry.js';
+import { GID_BIOMES, GID_GRID, GID_ORIGIN, GID_TILE } from '../data/gidra.js';
 
 /**
  * The world is a set of continents, each a grid of tiles in open ocean.
@@ -7,14 +8,17 @@ import { REGION, REGION_TILES } from '../data/falenstineCountry.js';
  * Noreldin is the land the game is built on: the original 10 by 10 map (src/world/tiles.js).
  * Casindora is a second continent with twice as many tiles (20 by 10), surrounded by ocean. For now it is an
  * outline with its basic environments; nothing on it is built yet.
+ * Gidra, the third (16 by 10), lies in the sea north of both: its shape and its countries are in src/data/gidra.js, and
+ * its tiles are read off the ground made from them (gidraTerrain.js).
  */
 
 /**
- * Which continent a place in the open world belongs to, by its x: Noreldin's grid ends at 864 and Casindora's begins at
- * 1152, with open sea between.
+ * Which continent a place in the open world belongs to: Noreldin's grid ends at x 864 and Casindora's begins at 1152, with
+ * open sea between; both end at z -720 in the north, and Gidra's ends at -864 in the south.
  */
 export const SEAM_X = 1008;
-export const continentAt = (x) => (x >= SEAM_X ? 'casindora' : 'noreldin');
+export const SEAM_Z = -792;
+export const continentAt = (x, z = 0) => (z < SEAM_Z ? 'gidra' : x >= SEAM_X ? 'casindora' : 'noreldin');
 
 /** Casindora, drawn in biome codes (see BIOMES in tiles.js). S is sea. North is up. */
 const CASINDORA_CODES = [
@@ -47,7 +51,7 @@ const WORDS = {
   coast: ['Pearl Strand', 'Driftwood Bay', 'Saltharbor', 'Seashell Reach', 'Gulltide', 'Tidemark'],
 };
 
-function buildContinent({ id, name, codes, blurb, tileId, seedBase }) {
+function buildContinent({ id, name, codes, blurb, tileId, seedBase, biomes = BIOMES, words = WORDS, note = 'Mapped, not built yet.' }) {
   const rows = codes.length;
   const cols = codes[0].length;
   const tiles = [];
@@ -57,9 +61,9 @@ function buildContinent({ id, name, codes, blurb, tileId, seedBase }) {
     if (codes[tz].length !== cols) throw new Error(`${name} row ${tz} is not ${cols} tiles`);
     for (let tx = 0; tx < cols; tx++) {
       const code = codes[tz][tx];
-      const biome = BIOMES[code];
+      const biome = biomes[code];
       if (!biome) throw new Error(`Unknown biome ${code} in ${name}`);
-      const list = WORDS[biome.id] || WORDS.sea;
+      const list = words[biome.id] || WORDS.sea;
       let label = '';
       for (let k = 0; k < list.length; k++) {
         const cand = list[(tx * 5 + tz * 3 + k) % list.length];
@@ -81,7 +85,7 @@ function buildContinent({ id, name, codes, blurb, tileId, seedBase }) {
         biomeName: biome.name,
         color: biome.color,
         name: label,
-        blurb: `${biome.blurb} Mapped, not built yet.`,
+        blurb: `${biome.blurb} ${note}`,
         built: false,
         painted: true,
         kind: 'planned',
@@ -150,7 +154,40 @@ for (const t of casindora.tiles) {
   t.gz = t.tz;
 }
 
-export const CONTINENTS = [noreldin, casindora];
+/** What the parts of Gidra's countries are called, tile by tile. */
+const GIDRA_WORDS = {
+  heartspire: ['Heartfoot', 'The Red Stair', 'Veinhead', 'Coldshoulder', 'The Breathing Slopes', 'Spurgate', 'Highpulse', 'Rimwatch', 'Stillbeat', 'The Long Spurs', 'Snowcollar', 'Ribfall'],
+  blossom: ['Petalfall', 'Blushwood', 'The Drifts', 'Maybank', 'Silkmeadow', 'Rosewater', 'Pinkmere', 'Softfall'],
+  autumn: ['Emberleaf', 'Russet Hollow', 'Kindlewood', 'Copperbough', 'The Long October', 'Gildfall', 'Ambermoor', 'Rustwater'],
+  crystal: ['Prism Reach', 'Shardfield', 'The Lilac Plates', 'Glintmarch', 'Vael\'s Brow', 'Singing Flats', 'Facet Point', 'Coldlight'],
+  karst: ['The Jade Pillars', 'Mistcolumn', 'Bamboo Stair', 'Greenspire', 'Hanging Gardens', 'Pillarwell'],
+  springs: ['The Opaline Terraces', 'Warmstair', 'Milkstone', 'Steamgate', 'Oru\'s Brow', 'Pearl Shelf', 'Kettle Point'],
+  fungal: ['Glimmercap Hollows', 'Sporelight', 'The Undershade', 'Velvet Dark', 'Lanternwood', 'Gillmarch'],
+  columns: ['The Anvil Causeway', 'Blackstep', 'Hammerfall', 'Sixside', 'Nhyx\'s Brow', 'Surfstair', 'Organ Point'],
+  savanna: ['Sunmane', 'Goldgrass', 'Lionrest', 'The Dry Sea', 'Honeyplain', 'Balanced Rocks', 'Amberveld', 'Longshade', 'Dustmane'],
+  bones: ['The Bonewhite Strand', 'Ribshore', 'Old Teeth', 'Karth\'s Brow', 'The Pale', 'Marrow Dunes', 'Jawpoint'],
+  moor: ['Heatherclaw', 'Torwatch', 'Purple Reach', 'Blackwater Moss', 'Windward Claw', 'Grouseback', 'The Talon'],
+  coral: ['The Coral Coil', 'Rosestrand', 'Pearlback', 'Lagoonside', 'Tailwater', 'Shellmarch', 'Pinkspit', 'Reefhome', 'The Last Turn', 'Blushbar', 'Combhollow'],
+  sea: ['Hydra Sea', 'Scalewater', 'The Gullets', 'Hissing Deep', 'Northern Water', 'Gorgon Sound', 'Serpent Reach', 'Coldcoil'],
+};
+
+const gidra = buildContinent({
+  id: 'gidra',
+  name: 'Gidra',
+  codes: GID_GRID,
+  biomes: GID_BIOMES,
+  words: GIDRA_WORDS,
+  note: 'Wild land: nothing has been built on it yet.',
+  seedBase: 15000,
+  tileId: (tx, tz) => `g${tx}-${tz}`,
+  blurb: 'The third continent, in the northern sea: a hydra of land asleep in the water. Four necks rise from its body to four heads, each a country of its own (crystal, hot springs, black columns, bones), a clawed foreleg reaches south-east, and the tail coils round a lagoon in the south-west. In the middle stands the Hydra\'s Heart, a mountain with a lake in its crown.',
+});
+for (const t of gidra.tiles) {
+  t.gx = GID_ORIGIN.x / GID_TILE + STARTER.tx + t.tx;
+  t.gz = GID_ORIGIN.z / GID_TILE + STARTER.tz + t.tz;
+}
+
+export const CONTINENTS = [noreldin, casindora, gidra];
 export const DEFAULT_CONTINENT = noreldin.id;
 
 export function continentById(id) {

@@ -1,6 +1,8 @@
 import { paintTileMap } from '../world/tiles.js';
 import { CONTINENTS, DEFAULT_CONTINENT, continentById, landTiles } from '../world/continents.js';
 import { captureTileView } from '../world/tileview.js';
+import { farPicture } from '../world/farMap.js';
+import { GID_BIOMES, GID_TILE } from '../data/gidra.js';
 
 const thumbs = new Map();
 const CELL = 72;
@@ -86,6 +88,18 @@ function blendThumbs(cont) {
 
 const blended = new Set();
 
+/** Gidra's own picture (one pixel a unit), once it is in: its lands are shown from it rather than from their biome's colour. */
+let gidraPicture = null;
+
+/** One land of Gidra from above, filling `canvas`. */
+function drawGidraTile(canvas, tile) {
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = GID_BIOMES.S.color;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(gidraPicture, tile.tx * GID_TILE, tile.tz * GID_TILE, GID_TILE, GID_TILE, 0, 0, canvas.width, canvas.height);
+}
+
 function ensureThumbs(game, cont) {
   if (blended.has(cont.id)) return;
   for (const tile of cont.tiles) thumb(tile, game);
@@ -93,14 +107,25 @@ function ensureThumbs(game, cont) {
   blended.add(cont.id);
 }
 
+/** Draw Gidra's lands from its picture, then call `done`. A picture that cannot be fetched leaves the plain colours. */
+function pictureGidra(cont, done) {
+  farPicture('gidra').then((pic) => {
+    gidraPicture = pic;
+    for (const tile of cont.tiles) drawGidraTile(thumbs.get(tile.id), tile);
+    done();
+  }).catch(() => {});
+}
+
 export function resetWorldMapThumbs() {
+  gidraPicture = null;
   thumbs.clear();
   blended.clear();
 }
 
 /**
  * The World Creator: every continent's tile map. The tabs switch between continents, and selecting a tile shows
- * that plot from above. Noreldin is the built land; Casindora is an outline with its basic environments.
+ * that plot from above. Noreldin is the built land; Casindora is an outline with its basic environments; Gidra is wild land,
+ * shown from its own picture.
  */
 export function mountWorldMap(body, game) {
   let cont = continentById(DEFAULT_CONTINENT);
@@ -149,6 +174,7 @@ export function mountWorldMap(body, game) {
     grid.className = 'wm-grid' + (cont.cols > 12 ? ' dense' : '');
     grid.style.gridTemplateColumns = `repeat(${cont.cols}, minmax(0, 1fr))`;
     ensureThumbs(game, cont);
+    if (cont.id === 'gidra' && !gidraPicture) pictureGidra(cont, paint);
     for (const tile of cont.tiles) {
       const b = document.createElement('button');
       b.type = 'button';
@@ -188,7 +214,7 @@ export function mountWorldMap(body, game) {
     right.appendChild(head);
     const meta = document.createElement('p');
     meta.className = 'wm-meta';
-    meta.textContent = `Column ${sel.tx + 1}, row ${sel.tz + 1} · ${sel.biomeName} · ${sel.built ? 'Built' : sel.painted ? 'Outline only' : 'Planned'}`;
+    meta.textContent = `Column ${sel.tx + 1}, row ${sel.tz + 1} · ${sel.biomeName} · ${sel.built ? 'Built' : cont.id === 'gidra' ? 'Wild' : sel.painted ? 'Outline only' : 'Planned'}`;
     right.appendChild(meta);
     const blurb = document.createElement('p');
     blurb.className = 'wm-blurb';
@@ -204,7 +230,8 @@ export function mountWorldMap(body, game) {
       sctx.imageSmoothingEnabled = true;
       sctx.imageSmoothingQuality = 'high';
       sctx.drawImage(land, 0, 0, 384, 384);
-    } else if (sel.built || sel.painted || sel.biome === 'sea') paintTileMap(shot, sel);
+    } else if (cont.id === 'gidra' && gidraPicture) drawGidraTile(shot, sel);
+    else if (sel.built || sel.painted || sel.biome === 'sea') paintTileMap(shot, sel);
     else {
       sctx.fillStyle = '#6d5a44';
       sctx.fillRect(0, 0, 384, 384);

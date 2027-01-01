@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { persistStateFromSession, spawnPoseFromRow, zoneAt } from '../content.js';
-import { WORLD_MAX, WORLD_MAX_X, WORLD_MIN } from '../protocol.js';
+import { WORLD_MAX, WORLD_MAX_X, WORLD_MIN, WORLD_MIN_Z } from '../protocol.js';
 import { WORLD_BOUNDS, blankState, sanitizeState } from '../persistence/schema.js';
 import { CAS_DENS } from '../../src/data/casindoraDens.js';
 
@@ -12,7 +12,7 @@ const comeBack = (x, z, zone) => {
 };
 
 test('a saved place reaches as far as World 1 lets a hunter walk', () => {
-  assert.deepEqual([WORLD_BOUNDS.minX, WORLD_BOUNDS.minZ, WORLD_BOUNDS.maxX, WORLD_BOUNDS.maxZ], [WORLD_MIN, WORLD_MIN, WORLD_MAX_X, WORLD_MAX]);
+  assert.deepEqual([WORLD_BOUNDS.minX, WORLD_BOUNDS.minZ, WORLD_BOUNDS.maxX, WORLD_BOUNDS.maxZ], [WORLD_MIN, WORLD_MIN_Z, WORLD_MAX_X, WORLD_MAX]);
   for (const [key, den] of Object.entries(CAS_DENS)) assert.ok(den.ox + den.w <= WORLD_MAX_X && den.oz + den.d <= WORLD_MAX, `${key} lies inside it`);
 });
 

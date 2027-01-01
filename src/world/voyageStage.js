@@ -1,3 +1,4 @@
+import { GIDRA_MODELS } from './gidraModels.js';
 import { SURFACE_GLSL } from './waterDetail.js';
 import * as THREE from 'three';
 import { toonMaterial } from '../engine/materials.js';
@@ -576,6 +577,37 @@ export class VoyageStage {
         else g.add(this.boxes(new Boxes().add(px, h + 2.6, pz, 0.5, 5, 0.5, 0x5a3b22).add(px, h + 5, pz, 3, 4, 3, 0x2f6a44)));
       }
       g.add(this.model(cached('cutterRed', () => fishingCutter('red')), A(26), 0, -9, Math.PI));
+      return g;
+    }
+
+    if (kind === 'hydra') {
+      // Gidra from the sea: its one pier, blossom woods over pale sand, and the white mountain standing behind them.
+      const height = (x, z) => {
+        const along = 1 - Math.pow(Math.min(1, Math.abs(x) / 190), 4);
+        const inland = -22 - z + (roll2(x, z, 24) - 0.5) * 16;
+        if (inland < 0 || along <= 0) return null;
+        const d = Math.hypot((x - A(-26)) * 0.8, z + 168) / 92;
+        const peak = d < 1 ? (1 - d) ** 1.5 * 74 * (0.84 + roll2(x, z, 13) * 0.3) : 0;
+        const h = (Math.min(4, inland * 0.15) + Math.max(0, inland - 30) * 0.1 * roll2(x + 50, z, 32)) * along + peak;
+        return h < 0.1 ? null : h;
+      };
+      land({ x0: -190, x1: 190, z0: -236, z1: -12, height,
+        color: (x, z, y) => {
+          const r = rnd(x | 0, 1, z | 0);
+          if (y < 1.5) return r < 0.14 ? 0xe6d2b4 : 0xf0dfc4;
+          if (y < 15 + r * 4) return roll2(x, z, 18) > 0.52 ? 0xe2a2b8 : 0x7cb45c;
+          return y < 31 + r * 7 ? 0x8d8c92 : 0xf2f6fb;
+        } });
+      pier('gidraPier', [{ shore: true }, {}, { seed: 2 }, { head: true }], 6, 1.1, -4.5);
+      const woods = [...GIDRA_MODELS.blossoms, ...(models.pines || [])];
+      let k = 0;
+      for (let x = -170; x < 170; x += 9) for (let z = -120; z < -34; z += 9) {
+        const px = x + rnd(x, 2, z) * 7, pz = z + rnd(x, 4, z) * 7;
+        const h = height(px, pz);
+        if (h == null || h < 2.2 || h > 16 || rnd(x, 6, z) < 0.36 || Math.abs(px) < 7) continue;
+        const parts = nth(woods, k++);
+        if (parts) g.add(this.model(parts, px, h, pz, rnd(x, 8, z) * 6.28, 1.1 + rnd(x, 9, z) * 0.6));
+      }
       return g;
     }
 

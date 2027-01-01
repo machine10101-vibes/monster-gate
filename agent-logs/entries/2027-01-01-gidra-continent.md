@@ -1,0 +1,37 @@
+# Gidra, the third continent
+
+- Task and branch: 2027-01-01, `claude/gidra-continent-17988094039540`, from 2575e358e. Owner's request: a third continent called Gidra above the other two, near the middle and a little to the right, with a very unusual shape and a detailed, well blended environment, on every map. No cities, towns or monsters yet.
+- Shape: a hydra asleep in the sea. Four necks end in four heads (each with a lake for an eye), a clawed foreleg reaches south-east, the tail coils round a lagoon in the south-west, and a mountain with a lake in its crown stands in the middle. Sixteen by ten tiles at x 864 to 3168, z -2304 to -864 (`src/data/gidra.js`).
+- Ground: `gidraTerrain.js` makes each tile from its position alone, so every player sees the same land. Twelve countries blend half way between their lines: Hydra's Heart, Petalfall Vale, Emberleaf Wood, Prism Reach, Jade Pillars, Opaline Terraces, Glimmercap Hollows, Anvil Causeway, Sunmane, Bonewhite Strand, Heatherclaw Moor and Coral Coil. Nine rivers, thirteen lakes, offshore islands.
+- Environment: about 50 new model sets and thirteen landmarks (`gidraTrees.js`, `gidraGrowth.js`, `gidraLandmarks.js`, `gidraModels.js`), placed by `gidraDress.js`. Drifting petals, leaves, lights and steam (`gidraAir.js`).
+- Streaming: Casindora's stream, water and map code now take a continent as a setting (`gidraLand.js`). Gidra is built round the hunter and never at load.
+- Maps: the world map, minimap, zoomed photographs, World Creator tab, place names, and the guild master's spawn and resource maps. The picture comes from `node scripts/gidra-map.mjs`.
+- The way there, added so the land can be reached: Captain Isolde Vane at Windward Haven, a crossing scene, Hydra's Landing with its pier and mate, and a portal above the beach.
+- World 1: the allowed z now reaches -2500 in `server/protocol.js`, `server/persistence/schema.js` and `supabase/functions/_shared/statBounds.js`. World 1 and the functions that import statBounds must be deployed with this.
+
+## Failures and retries (UTC, 2027-01-01)
+
+- 13:17, iteration 1, first import of the generator: `ReferenceError: Cannot access 'codeGrid' before initialization`. Root cause: `continents.js` asked the generator for the tile grid while the generator was importing it. Retry: the grid is a literal in `gidra.js`, and a test holds it against the ground. Passed.
+- 13:29, iteration 1, generator timing: 298 ms a tile. Root cause: every country's rules ran for every cell. Retry: only the countries near a cell are asked. Passed.
+- 13:51, iteration 2, `pkill -f gidra/shot.mjs`: exit code 143. Root cause: the pattern matched its own shell. Retry: stop my own processes by id.
+- 14:04, iteration 2, photographs of the Opaline Terraces: blue gaps and loose blocks at the stairs. Root cause: cells marked as sheer wall beside smooth pools leave no wall between them. Retry: smooth stairs with lower steps. Passed.
+- 14:04, iteration 3, triangle counts: 1.57 million in Emberleaf Wood from the game camera against 1.16 million in Casindora's forest. Retry: fewer, larger leaf sprays, lighter bamboo, thinner woods.
+- 14:05, iteration 3, tests/gidra.test.js: ENOENT, scripts/gidra-map.thumb. Root cause: the map picture had not been drawn again since the script began to write that file. Retry: ran the script. Passed.
+- 14:08, iteration 3, tests/world-map-zoom.test.js: expected text `blendIntoDrawn(drawn, ...)` was not in `mapCasPreview.js`. Root cause: the call moved into the continent's settings. Retry: the test reads both files. Passed.
+- 14:12, iteration 3, World Creator: Gidra's tiles were plain green. Root cause: unbuilt tiles are painted from their biome colour, which does not know Gidra's. Retry: they are cut from its map picture. Passed.
+- 14:48, iteration 4, whole suite: 6,265 of 6,266 passed. tests/dens.test.js pins every landing World 1 accepts and lacked `gidra-in` and `gidra-out`. Root cause: I did not search the tests for landing lists when adding the two. Retry: added them. Passed.
+- 14:48, iteration 4, `npm run test:persistence`: two files failed with ERR_MODULE_NOT_FOUND for `@supabase/supabase-js`. Root cause: its packages were not installed in this checkout. Retry: `npm ci --prefix server/persistence`, then 63 of 63 passed.
+
+## Checks
+
+- `npm run build` and `node server/scripts/smoke.mjs` passed. Whole suite as above, then tests/dens.test.js alone after its fix. Persistence tests 63 of 63.
+- `tests/gidra.test.js` is new: the tile grid against the ground, sea on every edge, the same tile from two makers, a walk from the landing that reaches every landmark and lake and over 92% of the land, the map picture against the ground, labels, both admin maps, the landings and the pier.
+- Casindora's ground was fingerprinted before and after its code was made general: identical.
+- In the browser, as a guest: every country and landmark by day, four places at night, the pier, the captain, the crossing from Windward Haven to the landing, minimap, world map whole and zoomed to photographs, World Creator. No page errors.
+- Cost from the game camera: Emberleaf Wood 1.03 million triangles and Jade Pillars 0.81 million, against 1.16 million in Casindora's forest.
+- Columns of the Anvil Causeway stand as obstacles, so about three quarters of it can be walked.
+- Not checked: a real phone, and two players on World 1 together.
+
+## Release
+
+- Not merged. Waiting for the owner.

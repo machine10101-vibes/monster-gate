@@ -15,7 +15,7 @@ test('Noreldin is the current map, unchanged: 10 by 10 tiles', () => {
   assert.equal(noreldin.rows, GRID);
   assert.equal(noreldin.tiles.length, TILE_COUNT);
   assert.equal(DEFAULT_CONTINENT, 'noreldin');
-  assert.deepEqual(CONTINENTS.map((c) => c.id), ['noreldin', 'casindora']);
+  assert.deepEqual(CONTINENTS.map((c) => c.id), ['noreldin', 'casindora', 'gidra']);
 });
 
 test('Casindora has twice the tiles of Noreldin', () => {

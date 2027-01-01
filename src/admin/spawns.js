@@ -52,7 +52,7 @@ export function typeHue(type) {
 export function groundLine(g) {
   if (!g) return '';
   if (!g.land) return g.note;
-  const where = g.land === 'casindora' ? 'Casindora' : g.land === 'area' ? (g.area || 'Den or hall') : 'Noreldin';
+  const where = g.land === 'casindora' ? 'Casindora' : g.land === 'gidra' ? 'Gidra' : g.land === 'area' ? (g.area || 'Den or hall') : 'Noreldin';
   return `${where} · ground height ${g.y}${g.note ? ` · ${g.note}` : ''}`;
 }
 
@@ -534,7 +534,7 @@ export async function mountSpawns(stage, session, stamp) {
     const typeOpts = book.types.map((t) => `<option value="${esc(t.id)}"${ui.addType === t.id ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
     const form = `<form class="sp-form" data-sp="form">
       <h3>${place ? `New point at ${place.x}, ${place.z}` : 'New spawn point'}</h3>
-      <details class="sp-help"><summary>How to place</summary><p class="empty">This is the land: Noreldin to the west, Casindora to the east, and the dens south of the sea. North is up. Scroll or pinch to zoom in until you see the ground itself, drag to move, then click to place. Drag the cross to fine-tune it, or focus the map and use the arrow keys (0.1 a step, Shift for 1). The height follows the ground under the point: World 1 only moves a monster that stays within 3 of its post's height. World 1 places it within a minute. Solo hunts still fill regions as you walk.</p></details>
+      <details class="sp-help"><summary>How to place</summary><p class="empty">This is the land: Noreldin to the west, Casindora to the east, Gidra to the north, and the dens south of the sea. North is up. Scroll or pinch to zoom in until you see the ground itself, drag to move, then click to place. Drag the cross to fine-tune it, or focus the map and use the arrow keys (0.1 a step, Shift for 1). The height follows the ground under the point: World 1 only moves a monster that stays within 3 of its post's height. World 1 places it within a minute. Solo hunts still fill regions as you walk.</p></details>
       <label>Monster <select id="sp-type">${typeOpts}</select></label>
       <label>X <input id="sp-x" type="number" step="0.1" value="${place ? place.x : ''}" /></label>
       <label>Z <input id="sp-z" type="number" step="0.1" value="${place ? place.z : ''}" /></label>

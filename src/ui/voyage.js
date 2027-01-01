@@ -1,4 +1,5 @@
 import { SHORE_LANDING } from '../data/falenstine.js';
+import { GID_FERRY } from '../data/gidraFerry.js';
 import { FISHING_CHARTER } from '../data/fishingCharter.js';
 import { isWorldOnline } from '../net/worldPlay.js';
 import { enterCave, leaveCave } from '../world/cave.js';
@@ -26,6 +27,18 @@ const ROUTES = {
     place: FISHING_CHARTER.village,
     sub: 'The cutter heads home past Coldridge, back to the Windward Haven docks.',
     ask: 'Ready to sail back to Windward Haven? The return crossing is free.',
+  },
+  gidra: {
+    title: 'Sailing to Gidra',
+    place: 'Gidra',
+    sub: `The ${GID_FERRY.ship} leaves Windward Haven and holds north, past the edge of the charts.`,
+    ask: 'Gidra lies due north. Nobody lives there, and nobody has walked most of it. Shall we go and look?',
+  },
+  gidra_return: {
+    title: 'Sailing to Windward Haven',
+    place: 'Windward Haven',
+    sub: `The ${GID_FERRY.ship} leaves Gidra astern and runs south for home.`,
+    ask: 'Had enough of the hydra for now? We can be in Windward Haven before supper.',
   },
   noreldin: {
     title: 'Sailing to the Pirate Shore',
@@ -128,7 +141,7 @@ export async function startVoyage(game, dest) {
       game.charterBooking = false;
     }
   }
-  const shore = { falenstine: 'casindora', noreldin: 'noreldin' }[dest];
+  const shore = { falenstine: 'casindora', noreldin: 'noreldin', gidra: 'gidra', gidra_return: 'noreldin' }[dest];
   const ashore = (shore && game.crossing?.prepare(shore).catch((err) => game.reportFault?.(err))) || Promise.resolve();
   const plan = planOf(dest);
   const seconds = voyageSeconds(dest);
@@ -204,7 +217,7 @@ export async function startVoyage(game, dest) {
   return true;
 }
 
-/** Step ashore: onto Falenstine's east quay, or back onto the Pirate Shore pier. Both are in the open world. */
+/** Step ashore: onto Falenstine's east quay, Gidra's pier, or back onto one of Noreldin's. All are in the open world. */
 function arrive(game, dest) {
   const w = game.world;
   game.progress?.act?.('sail', 1, dest);
@@ -234,6 +247,17 @@ function arrive(game, dest) {
     city.lastArea = null;
     city.warpCool = 1.5;
     game.hud.toast('The royal galleon has docked. Captain Merrow will sail you back whenever you wish.', 3200);
+  } else if (dest === 'gidra') {
+    game.travelTo({ ...GID_FERRY.landing, banner: ['The Hydra in the Sea', 'Gidra'] });
+    game.player.yaw = Math.PI;
+    game.cam.targetYaw = Math.PI * 2;
+    game.snapCamera();
+    game.hud.toast('Attune the portal above the beach and you can come back to Gidra without the ship.', 4200);
+  } else if (dest === 'gidra_return') {
+    game.travelTo({ ...GID_FERRY.haven, banner: ['Where the Fleet Ties Up', 'Windward Haven'] });
+    game.player.yaw = -Math.PI / 2;
+    game.cam.targetYaw = Math.PI / 2;
+    game.snapCamera();
   } else {
     game.travelTo({ x: SHORE_LANDING.x, z: SHORE_LANDING.z, banner: ['Where the Jungle Meets the Sea', 'Pirate Shore'] });
     game.player.yaw = Math.PI / 2;

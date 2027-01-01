@@ -174,7 +174,7 @@ export function cleanSpawns(raw) {
     const type = typeof row.type === 'string' ? row.type : '';
     if (!CUSTOM_SPAWN.test(id) || !ID_RE.test(type) || seenA.has(id)) continue;
     const x = spawnCoord(row.x, -800, 4500);
-    const z = spawnCoord(row.z, -800, 4500);
+    const z = spawnCoord(row.z, -2500, 4500);
     const y = spawnCoord(row.y ?? 3, 0, 40);
     if (x == null || z == null || y == null) continue;
     seenA.add(id);
@@ -217,7 +217,7 @@ export function cleanResources(raw) {
     const type = typeof row.type === 'string' ? row.type : '';
     if (!CUSTOM_RESOURCE.test(id) || !kind || !ID_RE.test(type) || seenA.has(id)) continue;
     const x = spawnCoord(row.x, -800, 4500);
-    const z = spawnCoord(row.z, -800, 4500);
+    const z = spawnCoord(row.z, -2500, 4500);
     const y = row.y == null ? null : spawnCoord(row.y, -20, 60);
     if (x == null || z == null) continue;
     const out = { id, kind, type, x, z };
@@ -226,7 +226,7 @@ export function cleanResources(raw) {
       const tool = FISH_TOOLS.includes(row.tool) ? row.tool : '';
       const catches = [...new Set((Array.isArray(row.catches) ? row.catches : [type]).filter((c) => typeof c === 'string' && ID_RE.test(c)))].slice(0, 4);
       const standX = spawnCoord(row.standX, -800, 4500);
-      const standZ = spawnCoord(row.standZ, -800, 4500);
+      const standZ = spawnCoord(row.standZ, -2500, 4500);
       const standY = spawnCoord(row.standY, -20, 60);
       if (!tool || !catches.length || standX == null || standZ == null || standY == null || y == null) continue;
       if (Math.hypot(standX - x, standZ - z) > 6) continue;
@@ -267,7 +267,7 @@ export function cleanPortals(raw) {
     const name = portalText(row.name, 32);
     const place = row.place == null ? '' : portalText(row.place, 48);
     const x = spawnCoord(row.x, -800, 4500);
-    const z = spawnCoord(row.z, -800, 4500);
+    const z = spawnCoord(row.z, -2500, 4500);
     const yawN = row.yaw == null ? 0 : Number(row.yaw);
     if (!name || place == null || x == null || z == null || !Number.isFinite(yawN) || Math.abs(yawN) > Math.PI + 1e-9) continue;
     seen.add(id);

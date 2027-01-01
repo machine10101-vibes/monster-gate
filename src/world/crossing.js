@@ -1,8 +1,8 @@
-import { continentAt, continentById } from './continents.js';
+import { CONTINENTS, continentAt, continentById } from './continents.js';
 import { showCrossing } from '../ui/entering.js';
 
 /**
- * A hunter's game holds the continent they are on. This makes the other one when they go there: during the voyage, or,
+ * A hunter's game holds the continent they are on. This makes another when they go there: during the voyage, or,
  * for any other way across (a portal, a tome, the way out of an instance, waking up), behind a page with its name. While
  * that page is up the hunt does not step, so nobody walks on ground that is not there yet.
  */
@@ -12,7 +12,8 @@ const LAST = 'mg-continent';
 
 export function lastContinent(store = globalThis.localStorage) {
   try {
-    return store?.getItem(LAST) === 'casindora' ? 'casindora' : 'noreldin';
+    const last = store?.getItem(LAST);
+    return CONTINENTS.some((c) => c.id === last) ? last : 'noreldin';
   } catch {
     return 'noreldin';
   }
@@ -48,9 +49,9 @@ export class Crossing {
     return this.jobs.get(id);
   }
 
-  /** Do `then` now if the ground at `x` is there; otherwise as soon as it is, with the hunt held until that moment. */
-  go(x, then) {
-    const id = continentAt(x);
+  /** Do `then` now if the ground at `at` ({ x, z }) is there; otherwise as soon as it is, with the hunt held until that moment. */
+  go(at, then) {
+    const id = continentAt(at.x, at.z);
     if (this.ready(id)) {
       then();
       return true;
@@ -65,7 +66,7 @@ export class Crossing {
     const g = this.game;
     const w = g.world;
     if (!g.started || !w || !g.player) return null;
-    if (w.realm === 'over') return continentAt(g.player.pos.x);
+    if (w.realm === 'over') return continentAt(g.player.pos.x, g.player.pos.z);
     // Two of the "instances" are part of a shore: the castle's floors belong to Falenstine, the charter to Windward Haven.
     if (w.realm === 'cave' && w.den === w.falenstineKeep) return 'casindora';
     if (w.realm === 'cave' && w.den === w.fishingCharter) return 'noreldin';

@@ -1,10 +1,13 @@
 import { hash2 } from '../engine/voxel.js';
 import { TILE } from '../engine/materials.js';
 import { CAS_ORIGIN, CAS_TILE as T, CAS_COLS, CAS_ROWS } from '../data/casindora.js';
+import { GID_COLS, GID_ORIGIN, GID_ROWS } from '../data/gidra.js';
 import { genCasTile } from './casindoraTerrain.js';
+import { SEAM_Z } from './continents.js';
+import { genGidTile } from './gidraTerrain.js';
 
 /**
- * The world map's close view of Casindora ground that has not been built around a hunter yet. Each cell is the
+ * The world map's close view of Casindora or Gidra ground that has not been built around a hunter yet. Each cell is the
  * same 16 x 16 ground texture the 3D world lays on it, tinted by the same colour, with the same water over it, so
  * the roads, rivers, lakes, lava, plazas and fields read exactly as they will underfoot. (Built ground is
  * photographed instead, buildings and trees included: see mapPhoto.js.)
@@ -19,24 +22,33 @@ const GAIN = 0.96;
 const tileData = new Map();
 const TILE_KEEP = 24;
 
-const keyOf = (cx, cz) => cx + ',' + cz;
+/** The two continents built round the hunter: each one's grid in the world, how its tiles are keyed and how they are made. */
+const GRIDS = {
+  casindora: { land: 'casindora', prefix: '', origin: CAS_ORIGIN, cols: CAS_COLS, rows: CAS_ROWS, make: genCasTile },
+  gidra: { land: 'gidra', prefix: 'g', origin: GID_ORIGIN, cols: GID_COLS, rows: GID_ROWS, make: genGidTile },
+};
+/** The grid a place on the map belongs to. */
+const gridAt = (wz) => (wz < SEAM_Z ? GRIDS.gidra : GRIDS.casindora);
 
-/** The Casindora tiles a world square touches, as { cx, cz, key }. */
+/** The Casindora and Gidra tiles a world square touches, as { cx, cz, key, land, x0, z0 }. */
 export function casTilesIn(x0, z0, size) {
   const out = [];
-  const a = Math.floor((x0 - CAS_ORIGIN.x) / T);
-  const b = Math.floor((x0 + size - 1e-6 - CAS_ORIGIN.x) / T);
-  const c = Math.floor((z0 - CAS_ORIGIN.z) / T);
-  const d = Math.floor((z0 + size - 1e-6 - CAS_ORIGIN.z) / T);
-  for (let cz = c; cz <= d; cz++)
-    for (let cx = a; cx <= b; cx++) if (cx >= 0 && cz >= 0 && cx < CAS_COLS && cz < CAS_ROWS) out.push({ cx, cz, key: keyOf(cx, cz) });
+  for (const { land, prefix, origin, cols, rows } of Object.values(GRIDS)) {
+    const a = Math.floor((x0 - origin.x) / T);
+    const b = Math.floor((x0 + size - 1e-6 - origin.x) / T);
+    const c = Math.floor((z0 - origin.z) / T);
+    const d = Math.floor((z0 + size - 1e-6 - origin.z) / T);
+    for (let cz = Math.max(0, c); cz <= Math.min(rows - 1, d); cz++)
+      for (let cx = Math.max(0, a); cx <= Math.min(cols - 1, b); cx++) out.push({ cx, cz, key: prefix + cx + ',' + cz, land, x0: origin.x + cx * T, z0: origin.z + cz * T });
+  }
   return out;
 }
 
 /** Ground data for a tile: the built tile's own when it is in the world, else made here a few rows at a time. */
-export function* casTileData(world, cx, cz) {
-  const key = keyOf(cx, cz);
-  const built = world.casindora?.tiles?.get(key)?.land?.data;
+export function* casTileData(world, cx, cz, land = 'casindora') {
+  const grid = GRIDS[land];
+  const key = grid.prefix + cx + ',' + cz;
+  const built = world[land]?.tiles?.get(key)?.land?.data;
   if (built) return built;
   const have = tileData.get(key);
   if (have) {
@@ -44,7 +56,7 @@ export function* casTileData(world, cx, cz) {
     tileData.set(key, have);
     return have;
   }
-  const gen = genCasTile(cx, cz, 6);
+  const gen = grid.make(cx, cz, 6);
   let r = gen.next();
   while (!r.done) {
     yield;
@@ -69,7 +81,7 @@ const WATER_DEEP = [21, 69, 112];
 const LAVA_GLOW = [255, 120, 40];
 
 /**
- * Paint the square [x0, x0 + size) x [z0, z0 + size) of Casindora into `out`. A generator: it yields while tile data
+ * Paint the square [x0, x0 + size) x [z0, z0 + size) of Casindora or Gidra into `out`. A generator: it yields while tile data
  * is being made so the caller can spread the work over frames, and returns true when the picture is done.
  * With `keep(wx, wz)`, the picture already in `out` (a photo) stays wherever keep says so, and outside Casindora's
  * tiles; only the rest is painted.
@@ -79,8 +91,8 @@ export function* paintCasGround(world, x0, z0, size, out, keep = null) {
   const datas = new Map();
   for (const t of tiles) {
     // Open sea far off the coast has no tile: it is painted as deep water below.
-    if (world.casindora?.byKey && !world.casindora.byKey.has(t.key)) continue;
-    const it = casTileData(world, t.cx, t.cz);
+    if (world[t.land]?.byKey && !world[t.land].byKey.has(t.key)) continue;
+    const it = casTileData(world, t.cx, t.cz, t.land);
     let r = it.next();
     while (!r.done) {
       yield;
@@ -98,17 +110,18 @@ export function* paintCasGround(world, x0, z0, size, out, keep = null) {
   const AW = TEX * ATLAS_TILES;
   for (let y = 0; y < S; y++) {
     const wz = z0 + (y + 0.5) / ppu;
-    const vz = wz - CAS_ORIGIN.z;
+    const { prefix, origin, cols, rows } = gridAt(wz);
+    const vz = wz - origin.z;
     const tz = Math.floor(vz / T);
     const lz = Math.floor(vz - tz * T);
     const fz = vz - Math.floor(vz);
     for (let x = 0; x < S; x++) {
       const o = (y * S + x) * 4;
       const wx = x0 + (x + 0.5) / ppu;
-      const vx = wx - CAS_ORIGIN.x;
+      const vx = wx - origin.x;
       const tx = Math.floor(vx / T);
-      if (keep && (tx < 0 || tz < 0 || tx >= CAS_COLS || tz >= CAS_ROWS || keep(wx, wz))) continue;
-      const data = datas.get(keyOf(tx, tz));
+      if (keep && (tx < 0 || tz < 0 || tx >= cols || tz >= rows || keep(wx, wz))) continue;
+      const data = datas.get(prefix + tx + ',' + tz);
       if (!data) {
         // Open sea beyond the continent's tiles.
         px[o] = WATER_DEEP[0];

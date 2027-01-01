@@ -10,7 +10,7 @@ const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 test('every crossing a captain offers has a plan: two ports, a ship, a length of sea and a time', () => {
   const ui = src('../src/ui/voyage.js');
-  for (const dest of ['falenstine', 'noreldin', 'fishing_charter', 'fishing_return']) {
+  for (const dest of ['falenstine', 'noreldin', 'fishing_charter', 'fishing_return', 'gidra', 'gidra_return']) {
     assert.match(ui, new RegExp(`\\b${dest}: \\{`), `${dest} is offered`);
     const p = planOf(dest);
     assert.ok(p, dest);
@@ -21,6 +21,8 @@ test('every crossing a captain offers has a plan: two ports, a ship, a length of
   // There and back again are the same sea.
   assert.equal(VOYAGE_PLANS.falenstine.from, VOYAGE_PLANS.noreldin.to);
   assert.equal(VOYAGE_PLANS.falenstine.length, VOYAGE_PLANS.noreldin.length);
+  assert.equal(VOYAGE_PLANS.gidra.from, VOYAGE_PLANS.gidra_return.to);
+  assert.equal(VOYAGE_PLANS.gidra.length, VOYAGE_PLANS.gidra_return.length);
   // World 1 holds a charter passenger for its own crossing time; the scene lasts as long.
   assert.equal(VOYAGE_PLANS.fishing_charter.seconds, FISHING_CHARTER.crossingSeconds);
   assert.equal(VOYAGE_PLANS.fishing_return.seconds, FISHING_CHARTER.crossingSeconds);
