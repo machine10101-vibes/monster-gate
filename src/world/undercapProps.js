@@ -129,11 +129,14 @@ export function buildShelves(seed) {
 export function buildRoot(seed, H = 4) {
   const [K, G] = trio(seed + 180);
   const s = seed % 2 ? 1 : -1;
-  root(K, along((t) => [s * (-1.2 + t * 2.6 + Math.sin(t * 5) * 0.2), H * (1 - t ** 2.1) - 0.2, -1 + Math.sin(t * 2.6) * 2.1 + t * 0.6], 16), 0.66, 0.24, seed, { sides: 9 });
-  root(K, along((t) => [s * (-0.6 - t * 1.5), H * 0.62 * (1 - t ** 1.8) - 0.2, -0.9 + Math.sin(t * 2.8) * 1.2], 12), 0.36, 0.12, seed + 3);
+  // Out of the earth a good way behind the face of the wall, over, and down into the floor.
+  const main = (t) => [s * (-0.5 + t * 0.9 + Math.sin(t * 5) * 0.22), H * (1 - t ** 2.3) - 0.2 + Math.sin(t * 9) * 0.07, -2.8 + Math.sin(t * 1.5) * 3.7];
+  root(K, along(main, 16), 0.72, 0.26, seed, { sides: 9 });
+  root(K, along((t) => [s * (-0.9 - t * 0.9), H * 0.66 * (1 - t ** 1.9) - 0.2, -2.6 + Math.sin(t * 1.5) * 2.9], 12), 0.42, 0.14, seed + 3);
+  root(K, along((t) => [s * (0.5 + t * 1.2), H * 0.5 * (1 - t ** 1.8) - 0.2, -2.6 + Math.sin(t * 1.5) * 2.6], 12), 0.36, 0.12, seed + 5);
   for (let k = 0; k < 5; k++) {
-    const x = s * (-0.2 + k * 0.24);
-    limb(K, along((t) => [x + Math.sin(t * 6 + k) * 0.12, H * (0.9 - k * 0.07) - t * (1.3 + r1(seed, k, 4) * 1.2), -0.2 + k * 0.2 + Math.sin(t * 4 + k) * 0.1], 7), (t) => 0.05 * (1 - t * 0.8), BARK[2], { sides: 5, stuff: SKIN.ROUGH });
+    const [x, y, z] = main(0.3 + k * 0.09);
+    limb(K, along((t) => [x + Math.sin(t * 6 + k) * 0.12, y - 0.2 - t * Math.min(y - 0.3, 0.9 + r1(seed, k, 4) * 1.2), z + Math.sin(t * 4 + k) * 0.1], 7), (t) => 0.05 * (1 - t * 0.8), BARK[2], { sides: 5, stuff: SKIN.ROUGH });
   }
   for (let k = 0; k < 4; k++) cap(K, G, [s * (0.9 + k * 0.28), 0, 0.5 + r1(seed, k, 5)], k % 2 ? 'glow' : 'brown', 0.3 + r1(seed, k, 6) * 0.24, 0.13 + r1(seed, k, 7) * 0.07, seed * 3 + k);
   bank(K, 1, seed, { h: 0.4, at: [s * 1.4, 0, 0.4] });
