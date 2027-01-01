@@ -1,3 +1,4 @@
+import { passiveDefense, GUARD_CASTS } from '../data/hunterDefense.js';
 import { enchantMods } from '../data/enchanting.js';
 import { staminaPool, strengthMultiplier } from '../data/combatStats.js';
 import { healCap, scaleHeal } from '../data/healing.js';
@@ -205,7 +206,6 @@ export function skillMods(game) {
   mods.melee *= strengthMultiplier(pr.level('strength'));
   mods.stamina += staminaPool(pr.level('stamina'));
   if (has('fortify')) {
-    mods.dr += p.shielding ? 0.22 : 0.1;
     mods.hp += 100;
   }
   if (has('bloodlust')) {
@@ -268,7 +268,6 @@ export function skillMods(game) {
     mods.knock *= 1.18;
   }
   if (has('aegis')) {
-    mods.dr += p.shielding ? 0.16 : 0.07;
     mods.hp += 80;
     mods.blockDr += 0.05;
   }
@@ -277,7 +276,6 @@ export function skillMods(game) {
   const low = p.maxHp > 0 ? p.hp / p.maxHp : 1;
   if (has('unbreakable')) {
     mods.hp += 150;
-    if (low < 0.35) mods.dr += 0.25;
   }
   if (has('berserker') && low < 0.5) {
     mods.melee *= 1.2;
@@ -285,7 +283,6 @@ export function skillMods(game) {
   }
   if (has('colossus')) {
     mods.hp += 220;
-    mods.dr += 0.06;
   }
   if (has('virulence')) {
     mods.poisonBonus += 2;
@@ -307,7 +304,6 @@ export function skillMods(game) {
   }
   if (has('icebarrier')) {
     mods.hp += 120;
-    mods.dr += 0.1;
   }
   if (has('conductor')) mods.chain = Math.max(mods.chain, 0.5);
   if (has('radiance')) mods.healMul = 1.2;
@@ -318,12 +314,11 @@ export function skillMods(game) {
   }
   if (has('bastion')) {
     mods.hp += 120;
-    mods.dr += 0.05;
   }
   const rank = (id) => pr.attrRank(id);
+  mods.dr += passiveDefense(has, rank, p.hp, p.maxHp, p.shielding);
   mods.hp += rank('vitality') * 40;
   mods.melee *= 1 + rank('might') * 0.06;
-  mods.dr += rank('guard') * 0.03;
   mods.furyGain *= 1 + rank('wrath') * 0.1;
   mods.furyRegen += rank('wrath') * 0.45;
   mods.stamina += rank('endurance') * 8;
@@ -341,7 +336,6 @@ export function skillMods(game) {
   mods.mana += rank('faith') * 6;
   mods.spell *= 1 + rank('grace') * 0.06;
   mods.melee *= 1 + rank('valor') * 0.06;
-  mods.dr += rank('resolve') * 0.03;
   const gear = pr.gearBonus;
   mods.stamina += gear.stamina;
   mods.spell *= 1 + gear.spell;
@@ -373,8 +367,8 @@ export function skillMods(game) {
   mods.melee *= (1 + sword * 0.08) * (1 + two * 0.1) * (1 + dual * 0.06);
   mods.ranged *= (1 + shortbow * 0.06) * (1 + longbow * 0.1) * (1 + crossbow * 0.08);
   mods.spell *= (1 + staff * 0.08) * (1 + wand * 0.05) * (1 + tome * 0.07);
-  mods.knock = 1 + two * 0.12;
-  mods.blockDr = sword * 0.04;
+  mods.knock *= 1 + two * 0.12;
+  mods.blockDr += sword * 0.04;
   mods.flatRanged = crossbow * 2;
   mods.pierce = crossbow > 0;
   mods.crit += dual * 0.03 + longbow * 0.04 + tome * 0.03;
@@ -409,11 +403,9 @@ export function skillMods(game) {
       mods.staminaRegen *= 1.3;
       mods.rollCost *= 2 / 3;
     }
-    if (has('acrobat')) mods.dr += 0.05;
     if (has('murderousintent')) mods.hp += 60;
     if (has('cheatdeath')) {
       mods.hp += 100;
-      if (p.hp < p.maxHp * 0.3) mods.dr += 0.2;
     }
     if (p.flurryT > 0) mods.speed *= 0.8;
   }
@@ -575,6 +567,7 @@ export function castSkill(game, id) {
   if (!ok) return false;
   // Broadcast successful casts once; the world server validates the learned skill.
   game?.mmo?.sendSkillCast?.(id, p.fxSeq);
+  if (GUARD_CASTS.has(id)) game.mmo?.sendPveGuard?.(id);
   SKILLFX.castFlourish?.(game, p, id);
   pay(game, skill);
   const haste = skillMods(game).haste || 0;

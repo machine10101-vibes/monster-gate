@@ -1,3 +1,4 @@
+import { refreshDefense, startGuard, monsterDefense } from './monsterDefense.js';
 import { RAT_KIT } from '../src/data/giantRat.js';
 import http from 'node:http';
 import { randomBytes } from 'node:crypto';
@@ -953,6 +954,11 @@ export class World {
       else if (msg.type === 'monster_move') this.moveMonster(session, msg);
       else if (msg.type === 'arrow_shot') this.arrowShot(session, msg);
       else if (msg.type === 'monster_status') this.monsterStatus(session, msg);
+      else if (msg.type === 'pve_guard') {
+        if (session.authed && !session.guest && !session.gone && this.players.get(session.id) === session) {
+          startGuard(session, msg.skill, this.now());
+        }
+      }
       else if (msg.type === 'skill_cast') this.relaySkillCast(session, msg);
       else if (msg.type === 'swing') this.relaySwing(session, msg);
       else if (msg.type === 'hunter_fx') this.relayHunterFx(session, msg);
@@ -1509,6 +1515,7 @@ export class World {
           const key = stat + 'Xp';
           if (Number.isFinite(xp) && xp > (session[key] || 0)) session[key] = xp;
         }
+        refreshDefense(session, hunt);
       }
     } catch (err) {
       console.warn('roster appearance', err?.message || err);
@@ -3311,7 +3318,7 @@ export class World {
     const weapon = worldCombatItem(target);
     // Mana Shield: 30% less, inside the usual ceiling on damage reduction (Player.hurt).
     const barrier = t < (target.barrierUntil || 0) ? target.barrierDr || 0 : 0;
-    const reduction = Math.min(0.72, armorReduction(armor, weapon) + barrier);
+    const reduction = monsterDefense(target, t, armorReduction(armor, weapon) + barrier);
     // Every blow (ordinary, special, falling spike) grows with the monster's level (monsterHitDamage).
     const blow = monsterHitDamage(Math.max(1, damage || 2) * (monster?.blowMul || 1), monster?.level);
     // Whoever holds the front of a group takes less (ROLE_EFFECTS in src/data/groupFinder.js).

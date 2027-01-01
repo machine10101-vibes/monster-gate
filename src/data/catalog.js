@@ -4,7 +4,7 @@ import { GREAT_MONSTERS } from './greatBestiary.js';
 import { KNIGHT_LORE, GEAR_DROPS } from './knights.js';
 import { procLine, PROC_MONSTER } from './rareProcs.js';
 import { CAPE_GEAR } from './capes.js';
-import { METALS, metalArmorPieces, metalSetDef, metalWeapons } from './metals.js';
+import { METALS, forgeXpFor, metalArmorPieces, metalSetDef, metalWeapons } from './metals.js';
 import { isFletchedBow } from './bowyer.js';
 import { WEAVER, WOVEN_GEAR, WOVEN_SETS, robeRecipe, robeXp } from './weaving.js';
 import { LEATHER_GEAR, LEATHER_SETS, TANNER, lightRecipe, lightXp } from './leather.js';
@@ -2752,4 +2752,8 @@ export function monsterBars(g) {
 for (const g of GEAR) {
   const bars = monsterBars(g);
   if (bars && !Object.keys(g.recipe).some((id) => /_bar$/.test(id))) g.recipe = { ...g.recipe, ...bars };
+  // Match ordinary smithing XP using the actual bars spent, including bespoke recipes.
+  if (bars && !isFletchedBow(g) && g.forgeXp == null) {
+    g.forgeXp = METALS.reduce((sum, metal) => sum + forgeXpFor(g.recipe[metal.barId] || 0, metal), 0);
+  }
 }

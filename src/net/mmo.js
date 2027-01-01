@@ -1494,6 +1494,13 @@ export class MmoClient {
     return true;
   }
 
+  /** Request a timed monster defense separately from the animation broadcast. */
+  sendPveGuard(skill) {
+    if (this.ws?.readyState !== 1 || this.you?.guest !== false || this.pvpMatchId) return false;
+    this.ws.send(encode('pve_guard', { skill }));
+    return true;
+  }
+
   /** Send cosmetic active-skill event to nearby World 1 observers. */
   sendSkillCast(skill, n = null) {
     if (this.ws?.readyState !== 1 || this.you?.guest !== false || typeof skill !== 'string') return false;

@@ -211,3 +211,20 @@ test('smite mends the paladin and the holy passives raise spell, melee, and guar
   });
   assert.ok(stun > 1.2);
 });
+
+test('Paladin weapon ranks preserve Aegis and Reckoning, and only successful wards request PvE protection', () => {
+  const game = paladinGame(new Set(['aegis', 'reckoning', 'faithshield']), {
+    items: [{ style: 'swordshield' }], weapons: { swordshield: 2 },
+  });
+  assert.equal(skillMods(game).blockDr, 0.05, 'Aegis without a selected weapon');
+  game.sel = 0;
+  const mods = skillMods(game);
+  assert.equal(mods.blockDr, 0.05 + 2 * 0.04);
+  assert.equal(mods.knock, 1.18);
+  const guards = [];
+  game.mmo = { sendPveGuard: id => guards.push(id) };
+  assert.equal(castSkill(game, 'faithshield'), true);
+  assert.equal(castSkill(game, 'faithshield'), false);
+  assert.equal(castSkill(game, 'divineprotection'), false);
+  assert.deepEqual(guards, ['faithshield']);
+});

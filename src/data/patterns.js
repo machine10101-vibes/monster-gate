@@ -12,3 +12,9 @@ export const learnSkill = (p) => p?.skill || 'weaving';
 export const learnCost = (p) => (learnSkill(p) === 'leatherworking' ? blueprintGold(p) : patternGold(p));
 /** Gear that takes a learned pattern or blueprint to make. */
 export const isPatternGear = (g) => isWovenGear(g) || isLeatherGear(g);
+
+export function normalizePatterns(raw) {
+  const out = {};
+  if (raw && typeof raw === 'object') for (const id of Object.keys(raw)) if (raw[id] && learnable(id)) out[id] = true;
+  return out;
+}

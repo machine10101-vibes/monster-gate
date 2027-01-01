@@ -9,7 +9,7 @@ import { bowXp, craftSkillOf, isFletchedBow } from '../data/bowyer.js';
 import { SPINS, WEAVER, WEAVES, isLoomwork } from '../data/weaving.js';
 import { TANNER, TANS, isLeatherwork } from '../data/leather.js';
 import { PLATES_PER_BAR, plateIdFor } from '../data/plates.js';
-import { isPatternGear, learnCost, learnSkill, learnable } from '../data/patterns.js';
+import { isPatternGear, learnCost, learnSkill, learnable, normalizePatterns } from '../data/patterns.js';
 import { arrowIdFor, arrowLevel, arrowXp, headIdFor } from '../data/fletching.js';
 import { ARROW_TYPES, GOODS, HEADS_PER_BAR, LEVEL_SKILLS, MAX_LEVEL, QUIVER_MAX, SHAFTS_PER_LOG, SHAFT_FROM_LOG, SHAFT_IDS, SKILL_ORDER, SMELTS, levelForXp, xpForLevel } from '../data/gathering.js';
 import { XP_CEILING } from '../../supabase/functions/_shared/statBounds.js';
@@ -1022,12 +1022,12 @@ export class Progress {
       else for (n = Math.min(have, want); n > 0 && !fits(n);) n--;
     }
     if (n < 1) return 0;
-    for (const [id, need] of Object.entries(rec.goods)) this.takeGood(id, need * n);
-    for (const [id, need] of Object.entries(rec.parts)) this.takePart(id, need * n);
+    for (const [id, need] of Object.entries(rec.goods)) this.takeGood(id, need * n, false);
+    for (const [id, need] of Object.entries(rec.parts)) this.takePart(id, need * n, false);
     // Room was checked above for the whole go: it is added straight, as smelt() does its bars.
     this.data.goods[rec.out] = this.good(rec.out) + rec.n * n;
-    this.save();
-    this.addXp(learnSkill(rec), rec.xp * n);
+    if (rec.xp > 0) this.addXp(learnSkill(rec), rec.xp * n);
+    else this.save();
     this.act(act, rec.n * n, rec.id);
     return n * rec.n;
   }
@@ -1392,21 +1392,22 @@ export class Progress {
     return add;
   }
 
-  takeGood(id, n = 1) {
+  // Preflighted crafts defer the save until the output is in the bag. Still report every spend.
+  takeGood(id, n = 1, save = true) {
     if (!GOODS[id] || !Number.isSafeInteger(n) || n < 1 || this.good(id) < n) return false;
     this.onSpend?.('good', id, n);
     this.data.goods[id] = this.good(id) - n;
     if (!this.data.goods[id]) delete this.data.goods[id];
-    this.save();
+    if (save) this.save();
     return true;
   }
 
-  takePart(id, n = 1) {
+  takePart(id, n = 1, save = true) {
     if (!MATERIALS[id] || !Number.isSafeInteger(n) || n < 1 || this.count(id) < n) return false;
     this.onSpend?.('material', id, n);
     this.data.materials[id] = this.count(id) - n;
     if (!this.data.materials[id]) delete this.data.materials[id];
-    this.save();
+    if (save) this.save();
     return true;
   }
 
@@ -1463,12 +1464,12 @@ export class Progress {
     else if (batch > 1) n = this.smeltHave(id) >= batch && this.smeltFits(id, batch) ? 1 : 0;
     else n = this.smeltHave(id) >= 1 && this.smeltFits(id, 1) ? 1 : 0;
     if (n < 1) return 0;
-    for (const [good, need] of rec.ins) this.takeGood(good, need * n);
+    for (const [good, need] of rec.ins) this.takeGood(good, need * n, false);
     // Room was checked above for the whole batch: the bars go in even while the ore still holds its slot
     // (addGood would cap them to free room and lose the ore already used).
     this.data.goods[rec.out] = this.good(rec.out) + rec.n * n;
-    this.save();
     if (rec.xp > 0) this.addXp('smithing', rec.xp * n);
+    else this.save();
     this.act('smelt', n * rec.n, id);
     return n * rec.n;
   }
@@ -1487,7 +1488,7 @@ export class Progress {
     const cap = all ? this.good(bar) : Math.min(1, this.good(bar));
     const n = this.mostThatFit(cap, (k) => ({ [bar]: -k, [head]: HEADS_PER_BAR * k }));
     if (n < 1) return 0;
-    this.takeGood(bar, n);
+    this.takeGood(bar, n, false);
     this.bagMade(head, n * HEADS_PER_BAR);
     this.act('arrowheads', n * HEADS_PER_BAR, metalId);
     return n * HEADS_PER_BAR;
@@ -1502,7 +1503,7 @@ export class Progress {
     const cap = all ? this.good(bar) : Math.min(1, this.good(bar));
     const n = this.mostThatFit(cap, (k) => ({ [bar]: -k, [plate]: PLATES_PER_BAR * k }));
     if (n < 1) return 0;
-    this.takeGood(bar, n);
+    this.takeGood(bar, n, false);
     this.bagMade(plate, n * PLATES_PER_BAR);
     this.act('plates', n * PLATES_PER_BAR, metalId);
     return n * PLATES_PER_BAR;
@@ -1516,7 +1517,7 @@ export class Progress {
   craftKnife() {
     if (this.crafted('knife') || this.good('iron_bar') < 1) return false;
     if (!this.wouldFit({ goods: { iron_bar: -1 } })) return false;
-    this.takeGood('iron_bar', 1);
+    this.takeGood('iron_bar', 1, false);
     this.data.crafted.knife = true;
     this.save();
     return true;
@@ -1529,7 +1530,7 @@ export class Progress {
     const cap = all ? this.good(logId) : Math.min(1, this.good(logId));
     const n = this.mostThatFit(cap, (k) => ({ [logId]: -k, [shaftId]: SHAFTS_PER_LOG * k }));
     if (n < 1) return 0;
-    this.takeGood(logId, n);
+    this.takeGood(logId, n, false);
     this.bagMade(shaftId, n * SHAFTS_PER_LOG);
     // Carving trains both parts of the work evenly: preparing timber and shaping ammunition. It is a small
     // award: the shafts are worth their XP when they are fletched into arrows.
@@ -1554,9 +1555,9 @@ export class Progress {
     const loaded = this.quiverRoom(arrow);
     const n = this.mostThatFit(want, (k) => ({ [head]: -k, [shaftId]: -k, feather: -k, [arrow]: Math.max(0, k - loaded) }));
     if (n < 1) return 0;
-    this.takeGood(head, n);
-    this.takeGood(shaftId, n);
-    this.takeGood('feather', n);
+    this.takeGood(head, n, false);
+    this.takeGood(shaftId, n, false);
+    this.takeGood('feather', n, false);
     this.bagMade(arrow, n);
     this.addXp('fletching', n * arrowXp(metal));
     this.act('fletch', n, metalId);
@@ -1882,12 +1883,6 @@ function normalizeXp(raw) {
       if (n > 0 && isFinite(n)) out[id] = Math.min(XP_CEILING, n);
     }
   }
-  return out;
-}
-
-function normalizePatterns(raw) {
-  const out = {};
-  if (raw && typeof raw === 'object') for (const id of Object.keys(raw)) if (raw[id] && learnable(id)) out[id] = true;
   return out;
 }
 
