@@ -64,7 +64,9 @@ Times are UTC, 2027-01-01. Task: Casindora's low gates.
 
 ## Checklists
 - 104 cards added and claimed ("doing"): 10 monsters, 18 armor, 14 weapons, 6 materials, 56 environment. Icons: nothing new
-  on that list, which has no item icons drawn from models. To be marked done, and the Google Drive copies refreshed, once it is live.
+  on that list, which has no item icons drawn from models. All marked done once live. Google Drive: nine saved pages and their PDFs (18 files)
+  uploaded, downloaded again and compared by hash, the 14 older copies put in the trash. The armor list no longer fits one file of the size
+  Drive takes, so `scripts/checklists/build.py` splits any list by its sections now: armor in 2, environment in 4, with better pictures.
 
 ## Proposed, not done
 - A line in AGENTS.md naming the tests to run first when an instance or gear is added: `admin-content`, `balance-rescale`,
@@ -72,4 +74,9 @@ Times are UTC, 2027-01-01. Task: Casindora's low gates.
   owner's yes.
 
 ## Release status
-- Rewards applied to the live database. Merge and deploy follow.
+- PR #1058 merged 2027-01-01 13:31 UTC, merge commit d0a662c91. `verify` and `test-and-build` passed.
+- "Build and publish GitHub Pages" (run 53145379759) and "World 1 production verification" (run 53145379748) passed.
+- Rewards applied to the live database as `20270101131059`.
+- World 1 deployed on Render at 3d27a1bec, which is this and #1059 (another session's den fix, its own verification passed first);
+  `/healthz` shows build 3d27a1beca7e. Nobody was playing when it changed over.
+- No Supabase edge function changed.

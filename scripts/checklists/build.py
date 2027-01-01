@@ -14,11 +14,11 @@ from PIL import Image
 LIMIT=6_600_000  # the Drive connector refuses files over about 7 MB
 LISTS={
  'monsters':('Monster visuals checklist','https://claude.ai/artifact/MQQ1y52h2bHY4SBLhNAoG8',['monsters'],1),
- 'armor':('Armor visuals checklist','https://claude.ai/artifact/M5q6LPzoASvxM42GwAkmq2',['armor'],1),
+ 'armor':('Armor visuals checklist','https://claude.ai/artifact/M5q6LPzoASvxM42GwAkmq2',['armor'],2),
  'weapons':('Weapon and tool visuals checklist','https://claude.ai/artifact/TAzX1QNBXjJ6bERSdAgZdW',['weapons'],1),
  'materials':('Material visuals checklist','https://claude.ai/artifact/B7ovMbwhUXG4BZfspjfRHT',['materials'],1),
  'icons':('Icon visuals checklist','https://claude.ai/artifact/9WsJWrDxim74exbpTthn8Q',['icons'],1),
- 'environment':('Environment and terrain visuals checklist','https://claude.ai/artifact/XbpHtefptQbUKfCj71ijib',['environment','dens'],3),
+ 'environment':('Environment and terrain visuals checklist','https://claude.ai/artifact/XbpHtefptQbUKfCj71ijib',['environment','dens'],4),
 }
 SHIM=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'saved-page.html'),encoding='utf8').read()
 js=lambda o:json.dumps(o,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')
@@ -54,6 +54,24 @@ def write(pool,out,name,page,data,imgs,db,lead,url,date):
             print(f'{name}: {len(s)/1e6:.2f} MB, {len(src)} pictures, quality {q or "original"}');return
     raise SystemExit(name+' is too big: give its list more parts in LISTS')
 
+def split(pool,out,title,page,data,imgs,db,url,date,cards,parts):
+    """One page for each part: whole sections of the list, about as many bytes of pictures in each."""
+    size={};places={};card=lambda p:p.rsplit('/',1)[-1][:-5]
+    for p,o in data.items():
+        if p.startswith(('before','after')):
+            for r in o: size[r['id']]=size.get(r['id'],0)+len(r['raw'])
+    for p,b in imgs.items(): size[card(p)]=size.get(card(p),0)+len(b)
+    for m in data[cards]: places.setdefault(m['place'],[]).append(m['id'])
+    cut=[[] for _ in range(parts)];done=0;total=sum(size.values())
+    for g,ids in places.items():
+        z=sum(size.get(i,0) for i in ids);cut[min(parts-1,int((done+z/2)/total*parts))].append(g);done+=z
+    for t,gs in enumerate(cut,1):
+        ids={i for g in gs for i in places[g]};name=f'{title}, part {t} of {parts}'
+        d={p:[r for r in o if r['id'] in ids] for p,o in data.items() if p!='batches.json'};d={p:o for p,o in d.items() if o}
+        if 'batches.json' in data: d['batches.json']=[{**b,'cards':{i:c for i,c in b['cards'].items() if i in ids}} for b in data['batches.json']]
+        pg=one(one(page,f'<h1>{title}</h1>',f'<h1>{name}</h1>'),f'<title>{title}',f'<title>{name}')
+        write(pool,out,name,pg,d,{p:b for p,b in imgs.items() if card(p) in ids},db,f'{html.escape(gs[0])} to {html.escape(gs[-1])}. ',url,date)
+
 def main(pages,out,date,*only):
     os.makedirs(out,exist_ok=True)
     with Pool() as pool:
@@ -74,25 +92,16 @@ def main(pages,out,date,*only):
             page=one(page,'shot.get(id)||`img/${encodeURIComponent(id)}.webp`','shot.get(id)||PIC(`img/${id}.webp`)')
             page=one(page,"'You can look but not change this list. Ask its owner for Contributor access.'","'This is a saved copy, so nothing was changed. Change the progress on the live checklist.'")
             page=one(page,'`img/after/${encodeURIComponent(id)}.webp`','PIC(`img/after/${id}.webp`)')
-            if k!='environment': write(pool,out,title,page,data,imgs,db,'',url,date);continue
+            if k!='environment':
+                if parts==1: write(pool,out,title,page,data,imgs,db,'',url,date)
+                else: split(pool,out,title,page,data,imgs,db,url,date,k+'.json',parts)
+                continue
             # The small pictures at the top come from the cards themselves, not from the sheet wall.webp.
             page=one(page,'background:url(wall.webp) 0 0/3500% auto;','');page=one(page,'min-height:420px','min-height:0')
             page=one(page,'make(m.id,i)','make(m.id,m.at)');page=one(page,'for(const m of list)paint(m.id);','for(const m of list){paint(m.id);fetchAfter(m.ap)}')
             a=page.index('){w.ti.style.cssText');b=page.rindex('if(',0,a);page=page[:b]+'if(src'+page[a:]
-            size={};places={}
-            for p,o in data.items():
-                if p.startswith(('before','after')):
-                    for r in o: size[r['id']]=size.get(r['id'],0)+len(r['raw'])
-            for i,m in enumerate(data['environment.json']): m['at']=i;places.setdefault(m['place'],[]).append(m['id'])
-            cut=[[] for _ in range(parts)];done=0;total=sum(size.values())
-            for g,ids in places.items():
-                z=sum(size.get(i,0) for i in ids);cut[min(parts-1,int((done+z/2)/total*parts))].append(g);done+=z
-            for t,gs in enumerate(cut,1):
-                ids={i for g in gs for i in places[g]};name=f'{title}, part {t} of {parts}'
-                d={p:[r for r in o if r['id'] in ids] for p,o in data.items() if p!='batches.json'};d={p:o for p,o in d.items() if o}
-                d['batches.json']=[{**b,'cards':{i:c for i,c in b['cards'].items() if i in ids}} for b in data['batches.json']]
-                pg=one(one(page,f'<h1>{title}</h1>',f'<h1>{name}</h1>'),f'<title>{title}',f'<title>{name}')
-                write(pool,out,name,pg,d,{p:b for p,b in imgs.items() if p.rsplit('/',1)[-1][:-5] in ids},db,f'{html.escape(gs[0])} to {html.escape(gs[-1])}. ',url,date)
+            for i,m in enumerate(data['environment.json']): m['at']=i
+            split(pool,out,title,page,data,imgs,db,url,date,'environment.json',parts)
 if __name__=='__main__':
     if len(sys.argv)<4: raise SystemExit(__doc__)
     main(*sys.argv[1:])
