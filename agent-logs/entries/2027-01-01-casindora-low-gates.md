@@ -22,6 +22,20 @@ Task: "build two entire new low level monster Gates both on the cassendora conti
 - Six on-hit effects: `src/systems/lowCasProcs.js`.
 
 ## Checks
+Run on this branch, at d3b8e02b3.
+- `npm run build`: passes. `node server/scripts/smoke.mjs`: two clients, passes.
+- Whole suite: first full run 6400 of 6404 (the four are below, all mended); the run after the mending is still going as this is written.
+- Play-through in a browser on a frozen copy (HMR off): move, attack, evade, each quest given and moved on, and walking in, about and out at
+  both gates. No page errors.
+- Looked at in the game: both gates, every court of both dens with their crews, the boss attacks' marks. Creatures, suits and weapons
+  were looked at beside an orc in the studio. Not looked at in the game: the six on-hit effects (a studio stub only), and the suits in motion.
+- `npm run test:persistence`: 63 of 63.
+- `supabase/migrations/20270101113000_world_reward_low_casindora.sql` adds the 38 new rewards. It is NOT applied: until it is, World 1 cannot
+  save what these gates drop. When it is, rename the file to the version `list_migrations` shows, and the six tests that read it by name.
+
+## Known and left
+- Both suits have 385-395k triangles worn (the last two gates' 350-368k). Madam Squib has just over the 60k of the model rule.
+- Bolete's shins dip up to 0.09 m into the floor (0.18 m in his plain attack). The Kegmaul's support grip has 2 mm to spare of its 60.
 
 ## Failures
 Times are UTC, 2027-01-01. Task: Casindora's low gates.
@@ -34,8 +48,28 @@ Times are UTC, 2027-01-01. Task: Casindora's low gates.
 | 01-01 | 1 | The two gate landmarks | lost behind the gate | The rune gate is 12 m wide and 10.5 m high | Stump 1.7 times, powder door 1.6 times the size; good |
 | 11:33 | 1 | `scripts/gen-roam-spots.mjs`, on a frozen copy | `page.evaluate: Execution context was destroyed, most likely because of a navigation` | Vite found a new package part-way and reloaded the page | Own cache and a wait before the work |
 | 11:37 | 1 | `casindora-settlements` | `undercap overlaps 1990,800,2290,1100` | The den at x 2110 lay over the last 20 m of Castle Falenstine's interior (1990-2130), whose place is in `falenstine.js`, not among the dens | Den moved to x 2640; passes |
+| 01-01 | 1 | Two test batches with a limit of 100-110 s | no output at all | Four cores under several test runs at once | Run again without a limit; pass |
+| 01-01 | 1 | The moot's roots | hooks standing free of the wall | Carved from the wall's face, not behind it | Start inside the wall; good |
+| 01-01 | 1 | Kegtusk, Bangbottle, Puffgut, Bolete | feet slid 1.77 m/s; a knee 0.23 m into the floor; floated 0.17-0.5 m; belly in the floor and a heel that differed between screens | Strides and crouches borrowed from other bodies | Stride, crouch and leg reach of their own; pass |
+| 01-01 | 1 | Bangbottle's mortars | crash | Two caches of pieces shared a key | Keyed by form as well |
+| 01-01 | 1 | Squib Sapper | called effects that do not exist | Names guessed | Real ones used |
+| 01-01 | 1 | `greatswords` | `70 is not 72` | Two new two-handers missing from its list | Added; passes |
+| 01-01 | 1 | `weapon-rig` | `kegmaul step 3 support gap 0.077` | Haft too long for the off hand | Shortened; 0.058 of 0.060 |
+| 01-01 | 1 | `staff-casts` | `boletestaff flamewave: the staff stays above the ground (-0.01)`; `bangbottlestaff` -0.0165 | Wide feet on a tilted staff | Narrower; pass |
+| 01-01 | 1 | `armor-fit` | timed out at 115 s | Loaded machine | Alone it passes |
+| 12:07 | 2 | Whole suite, `monster-blows` | `madamsquib.skyrockets: something shows as it lands` | Her strike walked `marks`, which a boss's `rain` does not get, and nothing says so | Asks the kit for the spots, as the other rains do; passes. A real fault: her rockets never burst |
+| 12:07 | 2 | Whole suite, `honest-hits` | `budgespear (melee, weapon 15) at 2 points, Strength 1: 260 (Hit is too strong.)`, and a Rogue's the same | The Bangbottle suit was the first with melee damage for its whole set, which World 1's limits leave out: honest hits would have been refused | +3% critical chance instead; passes |
+| 12:07 | 2 | Whole suite, `saved-place` | `with no instance in line, in Oakhollow` gave (2450, 900, cave) | The test's empty spot is inside the Squibworks now | Another empty spot, x 2280; passes |
+| 12:20 | 1 | Picture of the Hollow Stump | a gate on open sea | At twice the size without a graphics card the game ran under a second of its time in 25 s, so the land was not built yet | Waited for the land; good |
 
 ## Checklists
+- 104 cards added and claimed ("doing"): 10 monsters, 18 armor, 14 weapons, 6 materials, 56 environment. Icons: nothing new
+  on that list, which has no item icons drawn from models. To be marked done, and the Google Drive copies refreshed, once it is live.
+
+## Proposed, not done
+- A line in AGENTS.md naming the tests to run first when an instance or gear is added: `admin-content`, `balance-rescale`,
+  `casindora-settlements`, `grand-gear`, `quest-integrity`, `den-floors`, and, after today, `monster-blows` and `honest-hits`. It needs the
+  owner's yes.
 
 ## Release status
 - Not merged, not deployed, no live database change.
