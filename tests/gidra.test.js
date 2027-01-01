@@ -9,6 +9,7 @@ import { GID_BIOMES, GID_CODES, GID_COLS, GID_GRID, GID_LAKES, GID_LANDING, GID_
 import { PORTALS, isPortalLanding } from '../src/data/portals.js';
 import { groundAt, loadCasWater } from '../src/admin/resourcePlace.js';
 import { chartLabels, chartTileAt, chartWorldBounds, casTilesCovering } from '../src/admin/spawnChart.js';
+import { layoutPlaymapLabels } from '../src/ui/hudLayout.js';
 import { landMapLabels } from '../src/ui/mapLabels.js';
 import { CONTINENTS, SEAM_Z, continentAt, continentById, landTiles } from '../src/world/continents.js';
 import { FAR_MAPS } from '../src/world/farMap.js';
@@ -163,4 +164,20 @@ test('a ship goes there from Windward Haven and back, and a portal stands above 
   assert.ok(Math.abs(h(x, z0 - 0.5) - y) < 0.9, `${h(x, z0 - 0.5)}`);
   assert.ok(h(x, z0 + piece * lengths) < GID_SEA_LEVEL);
   assert.ok(h(portal.x, portal.z) > 2);
+});
+
+test('on the whole map every country of Gidra shows its name on its own land', () => {
+  // The map runs from Noreldin's west to Casindora's east and from Gidra's north down, with sea round it.
+  const [x0, z0, w, h] = [-724, -2442, 4570, 3040];
+  const labels = landMapLabels({ lands: [], raised: new Set(['casindora']) })
+    .filter((l) => l.z < SEAM_Z)
+    .map((l) => ({ ...l, nx: ((l.x - x0) / w) * 100, ny: ((l.z - z0) / h) * 100 }));
+  for (const mapW of [740, 765, 820, 1000]) {
+    const placed = layoutPlaymapLabels(labels, { mapW, mapH: (mapW * h) / w });
+    for (const [name] of GID_MAP_MARKS.filter((m) => m[3] === 'country')) {
+      const l = placed.find((p) => p.name === name);
+      assert.ok(l.visible, `${name} is missing on a map ${mapW} wide`);
+      assert.equal(l.side, '', `${name} was pushed off its land on a map ${mapW} wide`);
+    }
+  }
 });

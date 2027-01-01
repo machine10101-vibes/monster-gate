@@ -22,6 +22,8 @@
 - 14:48, iteration 4, whole suite: 6,265 of 6,266 passed. tests/dens.test.js pins every landing World 1 accepts and lacked `gidra-in` and `gidra-out`. Root cause: I did not search the tests for landing lists when adding the two. Retry: added them. Passed.
 - 14:48, iteration 4, `npm run test:persistence`: two files failed with ERR_MODULE_NOT_FOUND for `@supabase/supabase-js`. Root cause: its packages were not installed in this checkout. Retry: `npm ci --prefix server/persistence`, then 63 of 63 passed.
 - 14:50, iteration 5, merging main (two new gates in Casindora): conflicts in both far map pictures and the landing list in tests/dens.test.js. Retry: kept main's landing list with Gidra's two added, and took the pictures again with `node scripts/far-map.mjs`.
+- 15:27, iteration 6, looking at the pictures: a yellow sand edge beside the waterfalls in the snow. Root cause: river banks took the country's beach everywhere. Retry: wet stone high on the mountain; map picture made again.
+- 15:35 to 16:07, iteration 6, the world map: "The Jade Pillars" stood on Glimmercap's land and hid its name. Root cause: the map sets a landmark's name beside its point, which is wrong for a whole country. Moving the two names only swapped the fault. Retry: names of countries may lie on the middle of their land (`area` in `layoutPlaymapLabels`), and their spots were searched for over map widths of 720 to 1,000. tests/gidra.test.js now holds this. On a narrow phone map some names still wait until the map is zoomed.
 
 ## Checks
 
@@ -35,4 +37,8 @@
 
 ## Release
 
-- Not merged. Waiting for the owner.
+- Not merged. The owner asked to merge and publish on 2027-01-01. The release itself is recorded below once it is done.
+
+## Checklists
+
+- 54 cards added to the end of the environment checklist under "Gidra" and claimed. They are marked done, and the Google Drive copies renewed, once it is live.
