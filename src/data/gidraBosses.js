@@ -2,7 +2,8 @@
  * Who holds Gidra's three raids (src/data/gidraDens.js), each of them the dream of one of the continent's sleeping heads:
  * eight bosses to a raid and the guards of its halls. Rows of the same two tables as every other grand instance's
  * (src/data/grandBosses.js, which says what each entry means), with the health and the weight of something made for ten
- * hunters at a time (src/data/raids.js says what more than ten add to it).
+ * hunters at a time (src/data/raids.js says what more than ten add to it). Ten hunters of level 99 in good gear take about 6,000
+ * off a boss in a second, running about included: seven of a raid's bosses stand about two minutes of that, and its master four or five.
  */
 import { blast, fan, line, rain, ring, spots, star } from './bossShapes.js';
 
@@ -22,10 +23,10 @@ export const REEF = {
   sea: 0x1e6a8a, seaHi: 0x6ac4dc, seaDeep: 0x0c2a40, pearl: 0xf0e4ee, shell: 0xc89a78, shellDeep: 0x5e4032, ink: 0x10141e, rust: 0x8a5234, brass: 0xa88a4a, foam: 0xe0f4f4, violet: 0x8a6ac8,
 };
 
-export const GIDRA_BOSSES = {
+const BOSSES = {
   // ------------------------------------------------------------------------------------------ the Prism Vault
   splithound: {
-    den: 'prismvault', name: 'Glint, the Split Hound', level: 343, hp: 15500, dmg: 20, speed: 4.6, scale: 1.9, radius: 1.9, beast: true,
+    den: 'prismvault', name: 'Glint, the Split Hound', level: 343, hp: 418000, dmg: 20, speed: 4.6, scale: 1.9, radius: 1.9, beast: true,
     skills: {
       snapglass: blast(4.4, 3.8, 21, 12, 0.85, 0.5, 7.4),
       splitrun: fan(3.2, 18, 0.5, 20, 15, 1.15, 0.7, 17, { min: 6, lunge: 11 }),
@@ -35,7 +36,7 @@ export const GIDRA_BOSSES = {
     },
   },
   geodeback: {
-    den: 'prismvault', name: 'Old Geodeback', level: 344, hp: 18500, dmg: 21, speed: 2.9, scale: 2.1, radius: 2.5, beast: true,
+    den: 'prismvault', name: 'Old Geodeback', level: 344, hp: 500000, dmg: 21, speed: 2.9, scale: 2.1, radius: 2.5, beast: true,
     skills: {
       clawpress: blast(5.4, 4.4, 24, 14, 1.05, 0.55, 9),
       sidescuttle: line(6, 18, 22, 17, 1.25, 0.7, 17, { min: 6, lunge: 11 }),
@@ -45,7 +46,7 @@ export const GIDRA_BOSSES = {
     },
   },
   lensbearer: {
-    den: 'prismvault', name: 'The Lensbearer', level: 345, hp: 17000, dmg: 21, speed: 3.0, scale: 2.3, radius: 1.6,
+    den: 'prismvault', name: 'The Lensbearer', level: 345, hp: 459000, dmg: 21, speed: 3.0, scale: 2.3, radius: 1.6,
     skills: {
       burningglass: line(3.2, 26, 24, 10, 1.3, 1.0, 25, { min: 5 }),
       lensdrop: blast(5.2, 4.8, 24, 15, 1.1, 0.6, 9),
@@ -55,7 +56,7 @@ export const GIDRA_BOSSES = {
     },
   },
   glasswing: {
-    den: 'prismvault', name: 'Ysolune Glasswing', level: 346, hp: 15800, dmg: 20, speed: 4.0, scale: 2.0, radius: 1.5, beast: true,
+    den: 'prismvault', name: 'Ysolune Glasswing', level: 346, hp: 427000, dmg: 20, speed: 4.0, scale: 2.0, radius: 1.5, beast: true,
     skills: {
       wingbuffet: fan(3.6, 15, 0.55, 20, 18, 1.0, 0.65, 14),
       scaledust: rain(10, 2.1, 10, 18, 6, 1.35, 0.8, 15),
@@ -65,7 +66,7 @@ export const GIDRA_BOSSES = {
     },
   },
   hollowecho: {
-    den: 'prismvault', name: 'The Hollow Echo', level: 347, hp: 17500, dmg: 22, speed: 3.9, scale: 2.1, radius: 1.2,
+    den: 'prismvault', name: 'The Hollow Echo', level: 347, hp: 472000, dmg: 22, speed: 3.9, scale: 2.1, radius: 1.2,
     skills: {
       firstcut: blast(4.4, 4.4, 23, 12, 0.85, 0.5, 8),
       echocut: fan(3, 16, 0.62, 21, 12, 1.05, 0.65, 15),
@@ -75,7 +76,7 @@ export const GIDRA_BOSSES = {
     },
   },
   veinworm: {
-    den: 'prismvault', name: 'Veinmaw, the Seam Worm', level: 348, hp: 19500, dmg: 22, speed: 3.3, scale: 2.2, radius: 2.3, beast: true,
+    den: 'prismvault', name: 'Veinmaw, the Seam Worm', level: 348, hp: 526000, dmg: 22, speed: 3.3, scale: 2.2, radius: 2.3, beast: true,
     skills: {
       swallow: blast(6, 4.6, 26, -12, 1.15, 0.6, 10),
       seamburst: line(5, 23, 23, 16, 1.25, 0.75, 22, { min: 6, lunge: 9 }),
@@ -85,7 +86,7 @@ export const GIDRA_BOSSES = {
     },
   },
   candelabrum: {
-    den: 'prismvault', name: 'The Thousand-Light', level: 349, hp: 18000, dmg: 22, speed: 3.1, scale: 2.2, radius: 2.0, beast: true,
+    den: 'prismvault', name: 'The Thousand-Light', level: 349, hp: 486000, dmg: 22, speed: 3.1, scale: 2.2, radius: 2.0, beast: true,
     skills: {
       armsweep: blast(0, 8, 22, 15, 1.1, 0.7, 7.8),
       hotwax: spots([[5, 0, 2.8], [8.5, -5, 2.8], [8.5, 5, 2.8], [0, -9, 2.8], [0, 9, 2.8], [-8, 0, 2.8], [13, 0, 2.8]], 21, 7, 1.35, 0.8, 15),
@@ -95,7 +96,7 @@ export const GIDRA_BOSSES = {
     },
   },
   vaelith: {
-    den: 'prismvault', name: 'Vaelith, the Dream of the First Head', level: 350, hp: 31000, dmg: 24, speed: 3.7, scale: 2.7, radius: 3.4, main: true, beast: true,
+    den: 'prismvault', name: 'Vaelith, the Dream of the First Head', level: 350, hp: 992000, dmg: 24, speed: 3.7, scale: 2.7, radius: 3.4, main: true, beast: true,
     skills: {
       prismbreath: fan(4.4, 27, 0.3, 25, 14, 1.35, 1.1, 26, { n: 5, min: 4 }),
       facetclaw: blast(7, 5.6, 27, 15, 0.95, 0.55, 12),
@@ -107,17 +108,17 @@ export const GIDRA_BOSSES = {
   },
   // ------------------------------------------------------------------------------------------ the Jade Court
   thresholdlion: {
-    den: 'jadecourt', name: 'Old Threshold, the Gate Lion', level: 343, hp: 16500, dmg: 20, speed: 4.0, scale: 2.0, radius: 2.1, beast: true,
+    den: 'jadecourt', name: 'Old Threshold, the Gate Lion', level: 343, hp: 446000, dmg: 20, speed: 4.0, scale: 2.0, radius: 2.1, beast: true,
     skills: {
       pawstamp: blast(4.8, 4.2, 22, 14, 0.95, 0.5, 8.4),
-      pearlroll: line(4.4, 22, 22, 17, 1.15, 0.8, 21, { min: 6 }),
+      pearlroll: line(4.4, 22.4, 22, 17, 1.15, 0.8, 21, { min: 6 }),
       gateroar: fan(4, 15, 0.5, 19, 19, 1.2, 0.75, 14),
       manewhirl: blast(0, 6.8, 20, 14, 1.0, 0.65, 6.6),
       threebounds: spots([[5, 0, 3.4], [11, 0, 3.8], [17, 0, 4.2]], 22, 13, 1.25, 0.8, 19, { min: 5, lunge: 13 }),
     },
   },
   brotherkettle: {
-    den: 'jadecourt', name: 'Brother Kettle', level: 344, hp: 18500, dmg: 20, speed: 2.9, scale: 2.1, radius: 2.0,
+    den: 'jadecourt', name: 'Brother Kettle', level: 344, hp: 500000, dmg: 20, speed: 2.9, scale: 2.1, radius: 2.0,
     skills: {
       bellybump: blast(3.4, 4.6, 22, 20, 0.9, 0.5, 7.4, { lunge: 3 }),
       scaldingpour: fan(3, 15, 0.45, 20, 9, 1.2, 0.85, 14, { n: 5 }),
@@ -127,7 +128,7 @@ export const GIDRA_BOSSES = {
     },
   },
   whitefeather: {
-    den: 'jadecourt', name: 'Lady Whitefeather, the Crane Dancer', level: 345, hp: 15600, dmg: 21, speed: 4.3, scale: 2.0, radius: 1.2,
+    den: 'jadecourt', name: 'Lady Whitefeather, the Crane Dancer', level: 345, hp: 421000, dmg: 21, speed: 4.3, scale: 2.0, radius: 1.2,
     skills: {
       beakthrust: line(2.6, 19, 24, 12, 0.85, 0.5, 18, { min: 5, lunge: 12 }),
       fanstorm: fan(3.4, 16, 0.5, 20, 15, 1.05, 0.7, 15),
@@ -137,7 +138,7 @@ export const GIDRA_BOSSES = {
     },
   },
   greatbell: {
-    den: 'jadecourt', name: 'Abbot Greatbell', level: 346, hp: 20000, dmg: 22, speed: 2.7, scale: 2.2, radius: 2.2,
+    den: 'jadecourt', name: 'Abbot Greatbell', level: 346, hp: 540000, dmg: 22, speed: 2.7, scale: 2.2, radius: 2.2,
     skills: {
       firsttoll: ring(3.6, 11, 21, 15, 1.15, 0.6, 10.5, { min: 0 }),
       longtoll: ring(8, 20, 21, 13, 1.4, 0.8, 19, { min: 6 }),
@@ -147,7 +148,7 @@ export const GIDRA_BOSSES = {
     },
   },
   koiempress: {
-    den: 'jadecourt', name: 'The Koi Empress', level: 347, hp: 17200, dmg: 21, speed: 3.9, scale: 2.2, radius: 2.2, beast: true,
+    den: 'jadecourt', name: 'The Koi Empress', level: 347, hp: 464000, dmg: 21, speed: 3.9, scale: 2.2, radius: 2.2, beast: true,
     skills: {
       tailslap: blast(-5.4, 5.2, 24, 19, 0.85, 0.5, 9),
       leapthegate: blast(12, 6, 25, 17, 1.35, 0.7, 17, { min: 6, lunge: 12 }),
@@ -157,7 +158,7 @@ export const GIDRA_BOSSES = {
     },
   },
   ninefold: {
-    den: 'jadecourt', name: 'General Ninefold', level: 348, hp: 19500, dmg: 23, speed: 3.6, scale: 2.2, radius: 1.5,
+    den: 'jadecourt', name: 'General Ninefold', level: 348, hp: 526000, dmg: 23, speed: 3.6, scale: 2.2, radius: 1.5,
     skills: {
       glaivecrescent: blast(3.8, 6, 24, 14, 0.9, 0.5, 9),
       fourarms: star(4, 3.4, 14, 23, 12, 1.05, 0.65, 13),
@@ -167,7 +168,7 @@ export const GIDRA_BOSSES = {
     },
   },
   peachstone: {
-    den: 'jadecourt', name: 'Grandfather Peachstone', level: 349, hp: 18600, dmg: 22, speed: 4.2, scale: 2.2, radius: 1.7, beast: true,
+    den: 'jadecourt', name: 'Grandfather Peachstone', level: 349, hp: 502000, dmg: 22, speed: 4.2, scale: 2.2, radius: 1.7, beast: true,
     skills: {
       staffdrop: line(3.4, 17, 26, 13, 0.95, 0.5, 16),
       staffwheel: blast(0, 7.6, 22, 17, 1.0, 0.7, 7.4),
@@ -177,9 +178,9 @@ export const GIDRA_BOSSES = {
     },
   },
   oruyen: {
-    den: 'jadecourt', name: 'Oruyen, the Dream of the Second Head', level: 350, hp: 31000, dmg: 24, speed: 4.0, scale: 2.6, radius: 3.0, main: true, beast: true,
+    den: 'jadecourt', name: 'Oruyen, the Dream of the Second Head', level: 350, hp: 992000, dmg: 24, speed: 4.0, scale: 2.6, radius: 3.0, main: true, beast: true,
     skills: {
-      riverbreath: line(7, 28, 26, 19, 1.3, 1.1, 27, { min: 4 }),
+      riverbreath: line(7, 29.4, 26, 19, 1.3, 1.1, 27, { min: 4 }),
       pearlstrike: blast(7, 5.4, 27, 14, 0.9, 0.5, 11.5),
       coilofclouds: ring(6, 18, 23, 15, 1.25, 0.8, 17, { min: 4 }),
       stormwhiskers: fan(2.8, 25, 0.26, 23, 11, 1.25, 0.85, 24, { n: 7, min: 4 }),
@@ -189,17 +190,17 @@ export const GIDRA_BOSSES = {
   },
   // ------------------------------------------------------------------------------------------ the Bone Choir
   tollkeeper: {
-    den: 'bonechoir', name: 'Barnabas Toll, the Drowned Sexton', level: 343, hp: 16500, dmg: 21, speed: 3.3, scale: 2.1, radius: 1.5,
+    den: 'bonechoir', name: 'Barnabas Toll, the Drowned Sexton', level: 343, hp: 446000, dmg: 21, speed: 3.3, scale: 2.1, radius: 1.5,
     skills: {
       anchorfall: blast(5.2, 4.4, 24, 14, 1.0, 0.5, 9),
-      chainsweep: blast(0, 7.6, 21, 15, 1.1, 0.7, 7.4),
+      chainsweep: blast(0, 9, 21, 15, 1.1, 0.7, 7.4),
       anchorcast: line(3.4, 21, 23, -12, 1.15, 0.7, 20, { min: 6 }),
       bilgeflood: fan(4, 16, 0.5, 19, 16, 1.2, 0.8, 15),
       graveknell: ring(4.4, 14, 20, 11, 1.2, 0.65, 13, { min: 3 }),
     },
   },
   lanternjaw: {
-    den: 'bonechoir', name: 'Lanternjaw', level: 344, hp: 17800, dmg: 21, speed: 3.6, scale: 2.1, radius: 2.3, beast: true,
+    den: 'bonechoir', name: 'Lanternjaw', level: 344, hp: 481000, dmg: 21, speed: 3.6, scale: 2.1, radius: 2.3, beast: true,
     skills: {
       gulp: blast(5.4, 4.6, 26, -13, 1.05, 0.5, 9.4),
       luresway: fan(2.6, 18, 0.36, 19, 8, 1.2, 0.8, 17, { n: 5 }),
@@ -209,7 +210,7 @@ export const GIDRA_BOSSES = {
     },
   },
   sisterveil: {
-    den: 'bonechoir', name: 'Sister Veil', level: 345, hp: 16000, dmg: 20, speed: 3.2, scale: 2.2, radius: 1.8, beast: true,
+    den: 'bonechoir', name: 'Sister Veil', level: 345, hp: 432000, dmg: 20, speed: 3.2, scale: 2.2, radius: 1.8, beast: true,
     skills: {
       stingingtrain: blast(0, 7.4, 21, 9, 1.05, 0.75, 7.2),
       thinthreads: star(10, 1.5, 17, 18, 7, 1.25, 0.85, 16),
@@ -219,7 +220,7 @@ export const GIDRA_BOSSES = {
     },
   },
   bonecantor: {
-    den: 'bonechoir', name: 'The Bone Cantor', level: 346, hp: 17200, dmg: 21, speed: 3.1, scale: 2.2, radius: 1.5,
+    den: 'bonechoir', name: 'The Bone Cantor', level: 346, hp: 464000, dmg: 21, speed: 3.1, scale: 2.2, radius: 1.5,
     skills: {
       lownote: ring(3.8, 12, 20, 14, 1.15, 0.65, 11.5, { min: 2.6 }),
       highnote: line(2.8, 25, 24, 10, 1.1, 0.8, 24, { min: 5 }),
@@ -229,7 +230,7 @@ export const GIDRA_BOSSES = {
     },
   },
   reefboxer: {
-    den: 'bonechoir', name: 'Knuckles, the Reef Boxer', level: 347, hp: 18800, dmg: 23, speed: 4.1, scale: 2.0, radius: 2.0, beast: true,
+    den: 'bonechoir', name: 'Knuckles, the Reef Boxer', level: 347, hp: 508000, dmg: 23, speed: 4.1, scale: 2.0, radius: 2.0, beast: true,
     skills: {
       onetwo: blast(5, 3.8, 25, 15, 0.7, 0.45, 8),
       cavitation: line(3.6, 18, 24, 17, 0.9, 0.5, 17),
@@ -239,7 +240,7 @@ export const GIDRA_BOSSES = {
     },
   },
   nautilarch: {
-    den: 'bonechoir', name: 'The Old Nautilarch', level: 348, hp: 20500, dmg: 22, speed: 3.0, scale: 2.3, radius: 2.5, beast: true,
+    den: 'bonechoir', name: 'The Old Nautilarch', level: 348, hp: 554000, dmg: 22, speed: 3.0, scale: 2.3, radius: 2.5, beast: true,
     skills: {
       tentaclelash: fan(3.2, 16, 0.42, 22, 11, 1.05, 0.7, 15, { n: 5 }),
       shellbarge: line(6.4, 22, 24, 19, 1.25, 0.7, 21, { min: 7, lunge: 14 }),
@@ -249,7 +250,7 @@ export const GIDRA_BOSSES = {
     },
   },
   longmarrow: {
-    den: 'bonechoir', name: 'Long Marrow', level: 349, hp: 19200, dmg: 23, speed: 4.1, scale: 2.2, radius: 2.1, beast: true,
+    den: 'bonechoir', name: 'Long Marrow', level: 349, hp: 518000, dmg: 23, speed: 4.1, scale: 2.2, radius: 2.1, beast: true,
     skills: {
       ribsnap: blast(5.6, 4.4, 26, 12, 0.85, 0.5, 9.6),
       spinelash: blast(0, 8.2, 22, 17, 1.1, 0.7, 8),
@@ -259,7 +260,7 @@ export const GIDRA_BOSSES = {
     },
   },
   karthoum: {
-    den: 'bonechoir', name: 'Karthoum, the Dream of the Fourth Head', level: 350, hp: 32000, dmg: 24, speed: 3.3, scale: 2.7, radius: 3.6, main: true, beast: true,
+    den: 'bonechoir', name: 'Karthoum, the Dream of the Fourth Head', level: 350, hp: 1024000, dmg: 24, speed: 3.3, scale: 2.7, radius: 3.6, main: true, beast: true,
     skills: {
       fivebites: fan(4.2, 16, 0.5, 26, 13, 1.1, 0.7, 15, { n: 5 }),
       tidebreath: line(7.6, 28, 26, 20, 1.35, 1.1, 27, { min: 5 }),
@@ -271,18 +272,26 @@ export const GIDRA_BOSSES = {
   },
 };
 
+/**
+ * How much heavier a raid boss's blows are than what is written beside them, which is on the scale of every other instance's: there are two hunters
+ * here who do nothing but mend. At level 350 a blow takes about an eighth of somebody in full plate, and a quarter of a mage who stood where they stood.
+ */
+const WEIGHT = 2;
+const heavier = ({ skills, dmg, ...b }) => ({ ...b, dmg: dmg * WEIGHT, skills: Object.fromEntries(Object.entries(skills).map(([id, s]) => [id, { ...s, dmg: s.dmg * WEIGHT }])) });
+export const GIDRA_BOSSES = Object.fromEntries(Object.entries(BOSSES).map(([type, b]) => [type, heavier(b)]));
+
 /** The guards. Every raid has four kinds: who stands in line, who throws from behind it, who runs at the heels, and who breaks doors. */
 export const GIDRA_MOBS = {
-  prismguard: { den: 'prismvault', name: 'Prism Sentry', level: 336, hp: 3600, dmg: 15, speed: 3.6, aggro: 15, scale: 1.55, radius: 0.9, rig: 'puppet' },
-  lightcaller: { den: 'prismvault', name: 'Caller of Colours', level: 337, hp: 2700, dmg: 16, speed: 3.1, aggro: 17, scale: 1.5, radius: 0.8, rig: 'puppet', thrower: true },
-  shardling: { den: 'prismvault', name: 'Shardling', level: 334, hp: 1900, dmg: 13, speed: 4.6, aggro: 15, scale: 1.1, radius: 0.9, rig: 'puppet' },
-  geodon: { den: 'prismvault', name: 'Geode Breaker', level: 340, hp: 6200, dmg: 18, speed: 2.9, aggro: 15, scale: 2.0, radius: 1.5, rig: 'puppet', heavy: true },
-  jadehalberd: { den: 'jadecourt', name: 'Jade Halberdier', level: 336, hp: 3700, dmg: 15, speed: 3.6, aggro: 15, scale: 1.6, radius: 0.9, rig: 'puppet' },
-  incensenovice: { den: 'jadecourt', name: 'Incense Novice', level: 337, hp: 2700, dmg: 16, speed: 3.2, aggro: 17, scale: 1.5, radius: 0.8, rig: 'puppet', thrower: true },
-  liondog: { den: 'jadecourt', name: 'Lion-Dog', level: 335, hp: 2300, dmg: 14, speed: 4.9, aggro: 18, scale: 1.3, radius: 1.0, rig: 'puppet' },
-  doorguardian: { den: 'jadecourt', name: 'Door Guardian', level: 340, hp: 6400, dmg: 18, speed: 2.9, aggro: 15, scale: 2.1, radius: 1.5, rig: 'puppet', heavy: true },
-  coralwarden: { den: 'bonechoir', name: 'Coral Warden', level: 336, hp: 3700, dmg: 15, speed: 3.5, aggro: 15, scale: 1.6, radius: 0.9, rig: 'puppet' },
-  drownedsinger: { den: 'bonechoir', name: 'Drowned Singer', level: 337, hp: 2700, dmg: 16, speed: 3.1, aggro: 17, scale: 1.5, radius: 0.8, rig: 'puppet', thrower: true },
-  reefcrawler: { den: 'bonechoir', name: 'Reef Crawler', level: 334, hp: 2100, dmg: 14, speed: 4.4, aggro: 15, scale: 1.3, radius: 1.1, rig: 'puppet' },
-  sharkhulk: { den: 'bonechoir', name: 'Undertow Hulk', level: 340, hp: 6300, dmg: 18, speed: 3.1, aggro: 15, scale: 2.1, radius: 1.5, rig: 'puppet', heavy: true },
+  prismguard: { den: 'prismvault', name: 'Prism Sentry', level: 336, hp: 36000, dmg: 15, speed: 3.6, aggro: 15, scale: 1.55, radius: 0.9, rig: 'puppet' },
+  lightcaller: { den: 'prismvault', name: 'Caller of Colours', level: 337, hp: 27000, dmg: 16, speed: 3.1, aggro: 17, scale: 1.5, radius: 0.8, rig: 'puppet', thrower: true },
+  shardling: { den: 'prismvault', name: 'Shardling', level: 334, hp: 19000, dmg: 13, speed: 4.6, aggro: 15, scale: 1.1, radius: 0.9, rig: 'puppet' },
+  geodon: { den: 'prismvault', name: 'Geode Breaker', level: 340, hp: 74000, dmg: 18, speed: 2.9, aggro: 15, scale: 2.0, radius: 1.5, rig: 'puppet', heavy: true },
+  jadehalberd: { den: 'jadecourt', name: 'Jade Halberdier', level: 336, hp: 37000, dmg: 15, speed: 3.6, aggro: 15, scale: 1.6, radius: 0.9, rig: 'puppet' },
+  incensenovice: { den: 'jadecourt', name: 'Incense Novice', level: 337, hp: 27000, dmg: 16, speed: 3.2, aggro: 17, scale: 1.5, radius: 0.8, rig: 'puppet', thrower: true },
+  liondog: { den: 'jadecourt', name: 'Lion-Dog', level: 335, hp: 23000, dmg: 14, speed: 4.9, aggro: 18, scale: 1.3, radius: 1.0, rig: 'puppet' },
+  doorguardian: { den: 'jadecourt', name: 'Door Guardian', level: 340, hp: 77000, dmg: 18, speed: 2.9, aggro: 15, scale: 2.1, radius: 1.5, rig: 'puppet', heavy: true },
+  coralwarden: { den: 'bonechoir', name: 'Coral Warden', level: 336, hp: 37000, dmg: 15, speed: 3.5, aggro: 15, scale: 1.6, radius: 0.9, rig: 'puppet' },
+  drownedsinger: { den: 'bonechoir', name: 'Drowned Singer', level: 337, hp: 27000, dmg: 16, speed: 3.1, aggro: 17, scale: 1.5, radius: 0.8, rig: 'puppet', thrower: true },
+  reefcrawler: { den: 'bonechoir', name: 'Reef Crawler', level: 334, hp: 21000, dmg: 14, speed: 4.4, aggro: 15, scale: 1.3, radius: 1.1, rig: 'puppet' },
+  sharkhulk: { den: 'bonechoir', name: 'Undertow Hulk', level: 340, hp: 76000, dmg: 18, speed: 3.1, aggro: 15, scale: 2.1, radius: 1.5, rig: 'puppet', heavy: true },
 };

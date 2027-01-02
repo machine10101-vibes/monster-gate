@@ -4,6 +4,8 @@ import { hireLevel, hireWorn, hirelingById } from '../src/data/hirelings.js';
 import { SHOT_RANGE } from '../src/data/arenaSkills.js';
 import { WEAPON_WAYS, gapOf, weaponWay } from '../src/data/arenaBlows.js';
 import { agilitySpeed, staminaHp, strengthMultiplier } from '../src/data/combatStats.js';
+import { instanceAt } from '../src/data/instances.js';
+import { RAID_STAND_IN, isRaid } from '../src/data/raids.js';
 import { TIDE_DEN } from '../src/data/tideDen.js';
 import { levelForXp } from '../src/data/gathering.js';
 import { bodyOf } from './monsterMotion.js';
@@ -303,9 +305,10 @@ export function createDenChampions(hooks) {
     if (!b || t < b.at) return;
     c.mind.blow = null;
     let share = 1;
+    const eager = isRaid(instanceAt(c.x, c.z)?.id) ? RAID_STAND_IN : 1;
     for (const f of b.hit) {
       if (f.dead || f.hp <= 0 || (!b.shot && !b.fall && far(f, c) > reach + girth(f) + 1.6)) continue;
-      hooks.fight(c, f, b.times * share * c.mind.might);
+      hooks.fight(c, f, b.times * share * c.mind.might * eager);
       share = b.fall || 1;
     }
   }

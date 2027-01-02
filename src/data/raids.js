@@ -17,3 +17,5 @@ export const RAID_SLOTS = { tank: 2, healer: 2, dps: 6 };
 /** How much health a raid's monsters have with so many hunters in there, against what their rows say. Fewer than ten are let off nothing. */
 export const RAID_MORE = 0.085;
 export const raidHealth = (hunters) => 1 + RAID_MORE * Math.max(0, Math.min(RAID_MAX, Math.floor(hunters) || 0) - RAID_SIZE);
+/** A raid's bosses are measured on what ten hunters do with all they have learned, which a champion of the Group Finder does not have: in there each blow of theirs counts for so many. */
+export const RAID_STAND_IN = 6;

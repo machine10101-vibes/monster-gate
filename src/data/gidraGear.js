@@ -50,7 +50,7 @@ export const GIDRA_WEAPONS = [
   {
     id: 'candledagger', wtype: 'dagger', name: 'The Last Wick', monster: 'candelabrum', cls: 'rogue', reqLevel: 99, reqAttack: 98,
     desc: "A dagger poured and not forged: a long drip of white wax gone as hard as horn, silver at the guard where the dish was, and out at the very point of it a small gold flame that leans the way that you are about to go. Nine hundred and ninety-nine others were put out first.",
-    it: melee('swordshield', 114, 2.05, 1.65, 0.3, 0.11, 5, 3, "One-handed. A Rogue's dagger; the dark comes after."),
+    it: melee('swordshield', 114, 2.0, 1.6, 0.3, 0.11, 5, 2, "One-handed. A Rogue's dagger; the dark comes after."),
   },
   {
     id: 'vaelithgreatsword', wtype: 'twosword', name: 'Where the Light Comes Apart', monster: 'vaelith', cls: 'warrior', reqLevel: 99, reqAttack: 99,
@@ -96,7 +96,7 @@ export const GIDRA_WEAPONS = [
   {
     id: 'peachdagger', wtype: 'dagger', name: 'The Stone in the Peach', monster: 'peachstone', cls: 'rogue', reqLevel: 99, reqAttack: 98,
     desc: "A short broad knife carved from one peach stone as long as your forearm, wrinkled red-brown all down the back and ground to a bright edge on the other side, a green jade leaf for a guard and a twist of straw round the grip. Grandfather Peachstone ate the fruit off it. It took him nine hundred years and he is sorry that it is gone.",
-    it: melee('swordshield', 116, 2.05, 1.65, 0.3, 0.11, 5, 3, "One-handed. A Rogue's dagger; something will grow where it goes in."),
+    it: melee('swordshield', 116, 2.0, 1.6, 0.3, 0.11, 5, 2, "One-handed. A Rogue's dagger; something will grow where it goes in."),
   },
   {
     id: 'oruyengreatsword', wtype: 'twosword', name: 'The Ninth River', monster: 'oruyen', cls: 'warrior', reqLevel: 99, reqAttack: 99,
@@ -122,7 +122,7 @@ export const GIDRA_WEAPONS = [
   {
     id: 'veildagger', wtype: 'dagger', name: 'Thin Mercy', monster: 'sisterveil', cls: 'rogue', reqLevel: 99, reqAttack: 97,
     desc: "A needle of clear jelly gone to glass, as long as your hand and hollow all the way down, with a violet thread of something in the hollow. Four short tentacles curl round your knuckles for a guard. They are quite gentle. She never wanted it to hurt, she wanted it to stop.",
-    it: melee('swordshield', 114, 2.05, 1.65, 0.3, 0.11, 5, 3, "One-handed. A Rogue's dagger; you will hardly feel it, and then you will not."),
+    it: melee('swordshield', 114, 2.0, 1.6, 0.3, 0.11, 5, 2, "One-handed. A Rogue's dagger; you will hardly feel it, and then you will not."),
   },
   {
     id: 'cantorhammer', wtype: 'hammer', name: 'The Low Note', monster: 'bonecantor', cls: 'paladin', reqLevel: 99, reqAttack: 97,

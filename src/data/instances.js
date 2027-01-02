@@ -124,13 +124,16 @@ export function scaleToInstance(inst, type, level, top, to, edit = {}, boss = ty
 
 /** What lives in the grand instances, with the numbers it was made with. */
 const AUTHORED = { ...GRAND_MOBS, ...GRAND_BOSSES };
-/** A raid's monsters keep their ranks and the numbers they were made with, and all of them move with its level as explicit edits do. */
+/**
+ * A raid's monsters keep their ranks and the numbers they were made with, and all of them move with its level as explicit edits do. They take ten
+ * hunters as long as so many lesser ones would take each of them alone, and pay for it.
+ */
 function raidMonster(inst, type, to, edit) {
   const [own, top] = [AUTHORED[type], AUTHORED[inst.boss].level];
   const boss = type === inst.boss;
   return {
     level: boss ? to : Math.max(1, Math.min(to - 1, Math.round(own.level / top * to))),
-    rewardScale: boss ? 2 : GRAND_BOSSES[type] ? 1.5 : 1,
+    rewardScale: boss ? 20 : GRAND_BOSSES[type] ? 12 : 4,
     hp: (edit.hp ?? own.hp) * (to / top) ** 0.75,
     dmg: (edit.dmg ?? own.dmg) * (to / top) ** 0.3,
   };

@@ -168,18 +168,18 @@ export const BOSS_SPECIALS = {
   },
   // She lets the light through her, and it comes out of the other side as what it is made of: a colour at a time, and then all of it together.
   vaelith: {
-    name: 'lightapart', title: 'The Light Comes Apart', wind: 1.3, strike: 2.1, rest: 2, dmg: 24, knock: 1.6, range: [0, 20],
+    name: 'lightapart', title: 'The Light Comes Apart', wind: 1.3, strike: 2.1, rest: 2, dmg: 48, knock: 1.6, range: [0, 20],
     marks: (b) => [...times(7, (i) => line(b.x, b.z, b.yaw + (i - 3) * 0.42, 3, 4, 24, 0.1 + i * 0.17)), ring(b.x, b.z, 5, 11, 1.65)],
   },
   // He goes round whoever he has chosen, and where he has been the river is; and when it has closed he comes down through the eye of it.
   oruyen: {
-    name: 'riverturns', title: 'The River Turns Over', wind: 1.25, strike: 2.2, rest: 2, dmg: 24, knock: 1.7, range: [2, 20], aimed: true, keep: 7,
+    name: 'riverturns', title: 'The River Turns Over', wind: 1.25, strike: 2.2, rest: 2, dmg: 48, knock: 1.7, range: [2, 20], aimed: true, keep: 7,
     move: { from: 0.2, to: 1.7 },
     marks: (b) => [...times(9, (i) => circle(...off(b.ax, b.az, b.yaw + (i / 9) * TAU, 7), 2.7, 0.1 + i * 0.14)), circle(b.ax, b.az, 4.6, 1.7)],
   },
   // Each of its heads has a verse of its own, and they come in one after another, all round it; and then they have all breathed out.
   karthoum: {
-    name: 'fivetides', title: 'The Five Tides', wind: 1.35, strike: 2.1, rest: 2.1, dmg: 24, knock: 1.9, range: [0, 20],
+    name: 'fivetides', title: 'The Five Tides', wind: 1.35, strike: 2.1, rest: 2.1, dmg: 48, knock: 1.9, range: [0, 20],
     marks: (b) => [...[0, 2, 4, 1, 3].map((n, i) => cone(b.x, b.z, b.yaw + (n / 5) * TAU, 0.44, 5, 21, 0.1 + i * 0.28)), circle(b.x, b.z, 6.5, 1.7)],
   },
   // ---------------------------------------------------------------------------------- the Midnight Carnival
