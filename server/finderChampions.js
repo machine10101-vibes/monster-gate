@@ -1,5 +1,5 @@
 import { CHAMPIONS } from '../src/data/champions.js';
-import { FINDER_SIZE, ROLE_EFFECTS } from '../src/data/groupFinder.js';
+import { ROLE_EFFECTS } from '../src/data/groupFinder.js';
 import { hireLevel, hireWorn, hirelingById } from '../src/data/hirelings.js';
 import { SHOT_RANGE } from '../src/data/arenaSkills.js';
 import { WEAPON_WAYS, gapOf, weaponWay } from '../src/data/arenaBlows.js';
@@ -433,8 +433,10 @@ export function createDenChampions(hooks) {
     }
     if (!anchor || anchor === c) { go(null, 0); pose(c, t); return; }
     const k = run.champions.indexOf(c);
-    const back = (anchor.yaw || 0) + Math.PI + [0.75, -0.75, 0][k % (FINDER_SIZE - 1)];
-    let spot = { x: anchor.x + Math.sin(back) * 2.6, z: anchor.z + Math.cos(back) * 2.6 };
+    // Three abreast behind them, and in a raid three more behind those.
+    const back = (anchor.yaw || 0) + Math.PI + [0.75, -0.75, 0][k % 3];
+    const off = 2.6 + 2 * Math.floor(k / 3);
+    let spot = { x: anchor.x + Math.sin(back) * off, z: anchor.z + Math.cos(back) * off };
     if (!canStand(f, spot.x, spot.z) || !clearWalk(f, anchor.x, anchor.z, spot.x, spot.z)) spot = nearestSquare(f, anchor.x, anchor.z, 3) >= 0 ? anchor : c;
     const d = far(spot, c);
     m.trailing = d > (m.trailing ? 0.7 : 2.4);

@@ -1,7 +1,7 @@
 /**
  * In-memory parties for World 1. Not persisted (see docs/SOCIAL_SPEC.md).
  *
- * Rules: max 4 including the leader, invites expire after 60 seconds,
+ * Rules: max 4 including the leader (20 once the leader has made a raid group of it, src/data/raids.js), invites expire after 60 seconds,
  * only the leader kicks or promotes, the oldest remaining member is
  * promoted when the leader leaves or disconnects, and a party is
  * cleaned up when fewer than two members remain.
@@ -13,6 +13,7 @@
 
 import { ProtocolError, cleanName } from './protocol.js';
 import { SocialError } from './friends.js';
+import { RAID_MAX } from '../src/data/raids.js';
 
 export const MAX_PARTY = 4;
 export const INVITE_TTL_MS = 60_000;
@@ -33,6 +34,8 @@ export function createPartyStore({ now = () => Date.now(), max = MAX_PARTY, ttl 
   /** Member id -> { until, seen }: when the seat kept for them lapses (their connection dropped), and how they looked. */
   const away = new Map();
   let seq = 0;
+  /** How many a party holds, or would if it were one. */
+  const room = (party) => (party?.raid ? RAID_MAX : max);
 
   function expire() {
     const t = now();
@@ -122,8 +125,8 @@ export function createPartyStore({ now = () => Date.now(), max = MAX_PARTY, ttl 
       if (existing && existing.leader !== from.id) {
         throw new SocialError('not_leader', 'Only the leader can do that.');
       }
-      if (existing && existing.members.length >= max) {
-        throw new SocialError('full', `Party is full (${max}).`);
+      if (existing && existing.members.length >= room(existing)) {
+        throw new SocialError('full', existing.raid ? `The raid group is full (${RAID_MAX}).` : `Party is full (${max}). Make it a raid group to take more.`);
       }
       const theirs = partyOf(to.id);
       if (theirs && theirs.id === existing?.id) throw new SocialError('already', 'Already done.');
@@ -163,9 +166,9 @@ export function createPartyStore({ now = () => Date.now(), max = MAX_PARTY, ttl 
         withdraw(inv);
         throw new SocialError('expired', 'That invite expired.');
       }
-      if (party && party.members.length >= max) {
+      if (party && party.members.length >= room(party)) {
         dropInvite(inv);
-        throw new SocialError('full', `Party is full (${max}).`);
+        throw new SocialError('full', `Party is full (${room(party)}).`);
       }
       if (!party) {
         const leaderId = inv.from;
@@ -189,7 +192,7 @@ export function createPartyStore({ now = () => Date.now(), max = MAX_PARTY, ttl 
       byMember.set(session.id, party.id);
       dropInvite(inv);
       cancelInvites(session.id);
-      if (party.members.length >= max) {
+      if (party.members.length >= room(party)) {
         for (const other of invites.values()) if (other.partyId === party.id) withdraw(other);
       }
       return party;
@@ -213,16 +216,19 @@ export function createPartyStore({ now = () => Date.now(), max = MAX_PARTY, ttl 
      * Make one party of the hunters the Group Finder brought together. Whole parties among them are taken in: the
      * leader's own goes on (with its loot rule), and any other is folded into it.
      */
-    bring(ids, leaderId) {
+    bring(ids, leaderId, raid = false) {
       expire();
       const all = [...new Set(ids)];
-      if (all.length < 2 || all.length > max) throw new SocialError('full', `Party is full (${max}).`);
+      const most = raid ? RAID_MAX : max;
+      if (all.length < 2 || all.length > most) throw new SocialError('full', `Party is full (${most}).`);
       const old = new Set(all.map(partyOf).filter(Boolean));
       for (const p of old) if (p.members.some((m) => !all.includes(m.id))) throw new SocialError('in_party', 'They are already in a party.');
       const own = partyOf(leaderId);
       for (const p of old) if (p !== own) disband(p);
       const party = own || { id: newId('pty_', ++seq), leader: leaderId, loot: 'round_robin', loot_turn: 0, members: [] };
       party.leader = leaderId;
+      if (raid) party.raid = true;
+      else if (party.raid && all.length <= max) party.raid = false;
       for (const id of [leaderId, ...all]) {
         if (byMember.get(id) === party.id) continue;
         party.members.push({ id, joinedAt: now() });
@@ -231,7 +237,7 @@ export function createPartyStore({ now = () => Date.now(), max = MAX_PARTY, ttl 
       parties.set(party.id, party);
       // An invitation from before would now be to a hunter who has a party, or from one who leads none.
       for (const inv of [...invites.values()]) {
-        const hostChanged = inv.partyId !== party.id || inv.from !== leaderId || party.members.length >= max;
+        const hostChanged = inv.partyId !== party.id || inv.from !== leaderId || party.members.length >= room(party);
         if (all.includes(inv.to) || (all.includes(inv.from) && hostChanged)) withdraw(inv);
       }
       return party;
@@ -295,6 +301,16 @@ export function createPartyStore({ now = () => Date.now(), max = MAX_PARTY, ttl 
       return removeMember(party, targetId);
     },
 
+    /** The leader makes a raid group of their party, or a party of it again. */
+    setRaid(leader, on) {
+      const party = partyOf(leader.id);
+      if (!party) throw new SocialError('not_in_party', 'You are not in a party.');
+      if (party.leader !== leader.id) throw new SocialError('not_leader', 'Only the leader can do that.');
+      if (!on && party.members.length > max) throw new SocialError('full', `A party holds ${max}. The others have to leave first.`);
+      party.raid = !!on;
+      return party;
+    },
+
     promote(leader, targetId) {
       const party = partyOf(leader.id);
       if (!party) throw new SocialError('not_in_party', 'You are not in a party.');
@@ -312,6 +328,7 @@ export function createPartyStore({ now = () => Date.now(), max = MAX_PARTY, ttl 
         id: party.id,
         leader: party.leader,
         loot: party.loot || 'round_robin',
+        ...(party.raid ? { raid: true } : {}),
         loot_turn: party.loot_turn || 0,
         members: party.members.map((m) => {
           const live = resolveMember(m.id);

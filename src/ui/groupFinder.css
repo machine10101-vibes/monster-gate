@@ -146,6 +146,12 @@
 .gf-now p { font-size: 14.5px; color: #d8cdb6; }
 .gf-places { display: flex; gap: 12px; }
 .gf-place { display: grid; place-items: center; width: 54px; height: 54px; background: #0c0a11; border: 2px solid #3f394b; border-radius: 9px; }
+/* A raid's ten. */
+.gf-places.many { flex-wrap: wrap; justify-content: center; gap: 7px; max-width: 280px; }
+.gf-places.many .gf-place { width: 42px; height: 42px; }
+.gf-slots.many { grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 5px; }
+.gf-slots.many .gf-slot { padding: 5px 3px 4px; }
+.gf-slots.many .gf-slot small { display: none; }
 .gf-place .gf-icon { opacity: 0.28; }
 .gf-place.on { border-color: var(--mg-gold-hi); background: radial-gradient(circle, rgba(237, 200, 116, 0.3), #0c0a11 75%); }
 .gf-place.on .gf-icon { opacity: 1; }
@@ -189,6 +195,12 @@
 .gf-mate.low .mg-hp i { background: linear-gradient(#ffb04d, #b04a12); }
 .gf-mate.down { opacity: 0.72; }
 .gf-mate.down small { color: #ff9a7c; }
+/* A raid: two side by side, a name and a bar each. */
+.gf-mates.many { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; }
+.gf-mates.many .gf-mate { grid-template-columns: 14px minmax(0, 1fr); gap: 4px; padding: 2px 3px; }
+.gf-mates.many .hunter-portrait, .gf-mates.many .gf-mate-what small { display: none; }
+.gf-mates.many .gf-mate > .gf-icon { position: static; width: 14px; height: 14px; padding: 1px; }
+.gf-mates.many .gf-mate-what b { font-size: 11.5px; }
 .gf-run-foot { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 6px; }
 .gf-run-foot .gf-link { font-size: 12.5px; color: #c9bda6; }
 .gf-orders { display: flex; width: 100%; }
@@ -377,6 +389,10 @@ body.touch .gf-order { min-height: 34px; }
   .gf-boss span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gf-boss .mg-hp { height: 6px; margin-top: 1px; }
   .gf-mates { flex-direction: row; gap: 4px; }
+  .gf-mates.many { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; }
+  body.touch .gf-mates.many .gf-mate { padding: 1px 2px; gap: 0; align-items: stretch; }
+  .gf-mates.many .gf-mate > .gf-icon { display: none; }
+  .gf-mates.many .gf-mate-what b { display: block; font-size: 9px; }
   body.touch .gf-mate { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; padding: 3px 4px; }
   body.touch .gf-mate > .gf-icon { left: calc(50% + 4px); top: 14px; }
   .gf-mate-what { width: 100%; }

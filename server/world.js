@@ -569,7 +569,7 @@ export class World {
       busy: finderBusy,
       levelOf: (s) => hunterLevel((stat) => levelForXp(s[`${stat}Xp`] || 0, stat)),
       partyOf: (id) => this.social.parties.partyOf(id),
-      formParty: (ids, leader) => this.social.bringTogether(ids, leader),
+      formParty: (ids, leader, raid) => this.social.bringTogether(ids, leader, raid),
       queued: (s) => !!this.finder.ticketOf(s.id),
       /** An instance cleared goes on a hunter's record at once. */
       record: (s, instance, time) => {
@@ -637,7 +637,7 @@ export class World {
       live: (id) => this.players.get(id),
       everyone: () => [...this.players.values()],
       partyOf: (id) => this.social.parties.partyOf(id),
-      formParty: (ids, leader) => this.social.bringTogether(ids, leader),
+      formParty: (ids, leader, raid) => this.social.bringTogether(ids, leader, raid),
       apart: (a, b) => this.social.unwelcome(a.userId, b.userId) || this.social.unwelcome(b.userId, a.userId),
       // In a match, the Rift or out at sea a hunter cannot be called away. They keep their place in the queue meanwhile.
       busy: finderBusy,

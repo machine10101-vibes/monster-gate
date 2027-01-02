@@ -107,6 +107,10 @@ body.mmo-view #hud #top-left {
   gap: 6px;
   align-items: center;
 }
+/* A raid group: two side by side, a name and a bar each. */
+#party-frame.many .mg-party-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 6px; max-height: 230px; }
+#party-frame.many .mg-party-list li { display: block; }
+#party-frame.many :is(.party-portrait, .party-spirit, .party-vitals > small) { display: none; }
 #party-frame .party-portrait { border-width: 2px; font-size: 8px; }
 .party-vitals { min-width: 0; }
 .party-vitals > small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

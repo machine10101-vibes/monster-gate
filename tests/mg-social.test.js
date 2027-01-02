@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { RAID_MAX } from '../src/data/raids.js';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
@@ -48,7 +49,10 @@ test('XP split: small group bonus, per-hunter share falls', () => {
   assert.equal(four.shares[0], 31);
   assert.ok(four.shares[0] < three.shares[1]);
   assert.ok(three.shares[1] < two.shares[0]);
-  assert.equal(splitXp(100, 99).n, MAX_PARTY);
+  assert.equal(splitXp(100, 99).n, RAID_MAX);
+  // A raid group has no more of a bonus than a full party.
+  assert.equal(splitXp(1000, 10).bonus, splitXp(1000, MAX_PARTY).bonus);
+  assert.equal(splitXp(1000, 10).shares.reduce((a, b) => a + b, 0), 1240);
   assert.equal(clampPartySize(0), 1);
   const gold = splitGold(17, 2, { killerIndex: 0 });
   assert.deepEqual(gold.shares, [9, 8]);

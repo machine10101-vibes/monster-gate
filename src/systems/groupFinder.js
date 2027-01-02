@@ -1,5 +1,5 @@
 import { normalizeGroups } from '../data/finderRecord.js';
-import { FINDER_ROLE_LABEL, FINDER_SIZE, ROLE_SKILLS, cleanInstances, cleanRoles, finderInstance, firstRole, ladder } from '../data/groupFinder.js';
+import { FINDER_ROLE_LABEL, FINDER_SIZE, ROLE_SKILLS, leastOf, cleanInstances, cleanRoles, finderInstance, firstRole, ladder } from '../data/groupFinder.js';
 import { keyLabel } from '../engine/keybinds.js';
 import { playFinderSkill } from './finderFx.js';
 import { onceInside } from '../ui/entering.js';
@@ -102,7 +102,10 @@ export class GroupFinder {
     return { roles: roles.length ? roles : [firstRole(this.cls)], kind, instances, hires: this.bringable(this.choices.hires) };
   }
   /** The places a party leaves for hunters its leader has hired. */
-  get spare() { return Math.max(0, FINDER_SIZE - Math.max(1, this.party?.members?.length || 1)); }
+  get spare() {
+    const { instances } = this.choices;
+    return Math.max(0, (instances?.length ? leastOf(instances) : FINDER_SIZE) - Math.max(1, this.party?.members?.length || 1));
+  }
   /** Of these, those this hunter has hired, as many as there is room for. */
   bringable(ids) {
     const book = this.mmo.hirelings;

@@ -3,6 +3,7 @@ import { paintHunterPortrait } from '../ui/hunterPortrait.js';
 import { decorateFrame } from '../ui/theme.js';
 import { mountFinder } from '../ui/groupFinder.js';
 import { teamUnavailable } from '../ui/coliseumBits.js';
+import { RAID_MAX, RAID_SIZE } from '../data/raids.js';
 import { MAX_PARTY, PRESENCE, errorMessage, cleanHunterName, socialOfflinePrompt } from './constants.js';
 
 const CORNERS = ['nw', 'ne', 'sw', 'se'];
@@ -265,7 +266,7 @@ function friendRow(game, social, p, snap, paint) {
   const invite = el('button', 'mg-btn', members.length === 3 ? 'Invite for hunts' : 'Team invite');
   invite.type = 'button';
   const leader = !snap.party || snap.party.leader === snap.self?.id;
-  const why = !leader ? 'Only the leader can invite' : members.length >= MAX_PARTY ? 'Party full'
+  const why = !leader ? 'Only the leader can invite' : members.length >= roomOf(snap.party) ? (snap.party?.raid ? 'Raid group full' : 'Party full')
     : members.some(m => m.id === p.id) ? 'Already in your party' : p.presence !== PRESENCE.online ? 'They are offline' : '';
   invite.disabled = !!why;
   invite.title = why || 'Invite to your party';
@@ -287,12 +288,15 @@ function friendRow(game, social, p, snap, paint) {
   return row;
 }
 
+/** How many a party holds: a raid group (src/data/raids.js) more than any other. */
+const roomOf = (party) => (party?.raid ? RAID_MAX : MAX_PARTY);
+
 function paintTeam(root, game, social, snap, paint) {
   const party = snap.party;
   const members = party?.members || [];
   const leader = !party || party.leader === snap.self?.id;
   root.appendChild(el('p', 'mg-social-note', 'Your party is your arena team. Invite one friend for 2v2 or two for 3v3. Everyone must be online and accept the match.'));
-  root.appendChild(el('div', 'mg-social-h', `Party · ${members.length || 1}/${MAX_PARTY}`));
+  root.appendChild(el('div', 'mg-social-h', `${party?.raid ? 'Raid group' : 'Party'} · ${members.length || 1}/${roomOf(party)}`));
   if (!party) root.appendChild(el('p', 'mg-social-empty', 'You are the team leader. Invite a hunter to create a team.'));
   for (const member of members) {
     const row = personRow(member, member.online === false ? 'Offline' : member.hp === 0 ? 'Fallen' : member.id === party.leader ? 'Leader' : 'Member');
@@ -313,8 +317,15 @@ function paintTeam(root, game, social, snap, paint) {
     leave.type = 'button';
     leave.onclick = async () => { await report(game, await social.leaveParty()); paint(); };
     root.appendChild(leave);
+    if (leader && (!party.raid || members.length <= MAX_PARTY)) {
+      const raid = el('button', 'mg-btn', party.raid ? 'Make it a party again' : 'Make it a raid group');
+      raid.type = 'button';
+      raid.title = `A raid group holds up to ${RAID_MAX} hunters, for Gidra's raids`;
+      raid.onclick = async () => { await report(game, await social.setRaid(!party.raid)); paint(); };
+      root.appendChild(raid);
+    }
   }
-  if (leader && members.length < MAX_PARTY) {
+  if (leader && members.length < roomOf(party)) {
     const form = el('form', 'mg-social-add');
     form.innerHTML = '<label class="wg-label" for="mg-team-name">Invite a hunter by name</label><div class="wg-row"><input id="mg-team-name" class="wg-input mg-input" maxlength="16" autocomplete="off" placeholder="Hunter name"><button type="submit" class="mg-btn">Invite</button></div>';
     form.onsubmit = async (e) => {
@@ -337,7 +348,8 @@ function paintTeam(root, game, social, snap, paint) {
       root.appendChild(row);
     }
   }
-  const hint = members.length > 3 ? 'Four hunters can hunt together. Team arenas take two or three. You can still enter 1v1 alone.'
+  const hint = party?.raid ? `Gidra's raids are for ${RAID_SIZE} hunters or more. The Group Finder fills the places you leave.`
+    : members.length > 3 ? 'Four hunters can hunt together, and up to twenty in a raid group. Team arenas take two or three. You can still enter 1v1 alone.'
     : teamUnavailable(members) || (!party ? 'Enter 1v1 alone or invite friends for team play.'
       : leader ? 'Sign up at the Colosseum board.' : 'Your leader signs the team up at the Colosseum board.');
   root.appendChild(el('p', 'mg-social-note', hint));
@@ -396,6 +408,8 @@ export function mountSocialHud(game) {
       return;
     }
     frame.hidden = false;
+    frame.classList.toggle('many', party.members.length > MAX_PARTY + 1);
+    frame.querySelector('summary').textContent = party.raid ? `Raid group · ${party.members.length}` : 'Party controls';
     const you = snap.self?.id;
     const leader = party.leader;
     list.innerHTML = party.members.filter((m) => m.id !== you && !going.some((o) => o.id === m.id)).map((m) => {

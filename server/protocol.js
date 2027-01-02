@@ -1,4 +1,5 @@
 import { cleanAct } from '../src/net/hunterAct.js';
+import { RAID_MAX } from '../src/data/raids.js';
 import { specialIn } from '../src/data/bossSpecials.js';
 /** Protocol v1 helpers. See server/PROTOCOL.md. */
 
@@ -85,6 +86,7 @@ export const TYPES = {
   party_kick: 'party_kick',
   party_promote: 'party_promote',
   party_loot: 'party_loot',
+  party_raid: 'party_raid',
   party_state: 'party_state',
   whisper: 'whisper',
   queue_status: 'queue_status',
@@ -231,7 +233,7 @@ export function readPartyClaim(raw) {
   const members = Array.isArray(raw.members)
     ? [...new Set(raw.members.filter((m) => typeof m === 'string' && m).map((m) => m.slice(0, 64)))]
     : [];
-  if (!id || members.length < 2 || members.length > 8) return null;
+  if (!id || members.length < 2 || members.length > RAID_MAX) return null;
   return {
     id,
     members,

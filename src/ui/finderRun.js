@@ -3,7 +3,7 @@
  * the frame under their own health with the instance, the boss and everybody in the group; the way back in when they are
  * outside; and what everybody did once the boss has fallen.
  */
-import { FINDER_ROLES, FINDER_ROLE_LABEL, FINDER_SIZE, HELP_REACH, ROLE_SKILLS, finderInstance, finderLevel, votesOut } from '../data/groupFinder.js';
+import { FINDER_ROLES, FINDER_ROLE_LABEL, HELP_REACH, ROLE_SKILLS, finderInstance, finderLevel, groupOf, votesOut } from '../data/groupFinder.js';
 import { monsterById } from '../data/catalog.js';
 import { keyLabel } from '../engine/keybinds.js';
 import { button, icon, plural } from './finderBits.js';
@@ -106,6 +106,7 @@ function memberRows(finder, list) {
   };
   return (members) => {
     const others = members.filter((m) => !m.you);
+    list.classList.toggle('many', others.length > 4);
     for (const [id, row] of rows) if (!others.some((m) => m.id === id && row.dataset.role === m.role)) { row.remove(); rows.delete(id); }
     others.forEach((m, n) => {
       let row = rows.get(m.id);
@@ -248,7 +249,7 @@ export function runPanel(finder) {
       orders.paint(run);
       onward.paint(run, t);
       back.hidden = !!me?.here || run.done;
-      call.hidden = !finder.keeps || run.done || run.members.length >= FINDER_SIZE;
+      call.hidden = !finder.keeps || run.done || run.members.length >= groupOf(run.instance).size;
     },
   };
 }

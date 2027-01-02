@@ -1757,6 +1757,7 @@ export class MmoClient {
   partyAccept(inviteId) { return this.send('party_accept', { invite_id: inviteId }); }
   partyDecline(inviteId) { return this.send('party_decline', { invite_id: inviteId }); }
   partyLoot(loot) { return this.send('party_loot', { loot }); }
+  partyRaid(on) { return this.send('party_raid', { on }); }
   partyLeave() { return this.send('party_leave'); }
   partyKick(id) { return this.send('party_kick', { id }); }
   partyPromote(id) { return this.send('party_promote', { id }); }

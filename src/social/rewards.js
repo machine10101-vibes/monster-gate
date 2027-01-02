@@ -1,19 +1,20 @@
 import { MAX_PARTY, XP_BONUS_PER_MEMBER } from './constants.js';
+import { RAID_MAX } from '../data/raids.js';
 
 export function clampPartySize(n) {
   const v = Number(n);
   if (!Number.isFinite(v)) return 1;
-  return Math.max(1, Math.min(MAX_PARTY, v | 0));
+  return Math.max(1, Math.min(RAID_MAX, v | 0));
 }
 
 /**
- * Split combat XP across a party with an 8% bonus per extra member.
+ * Split combat XP across a party with an 8% bonus per extra member, up to what a full party of four has: a raid group has no more.
  * Remainder goes to `killerIndex` (join-order index of the killer).
  */
 export function splitXp(soloXp, partySize, opts = {}) {
   const n = clampPartySize(partySize);
   const baseXp = Math.max(0, Math.floor(Number(soloXp) || 0));
-  const bonus = XP_BONUS_PER_MEMBER * (n - 1);
+  const bonus = XP_BONUS_PER_MEMBER * (Math.min(n, MAX_PARTY) - 1);
   const total = Math.floor(baseXp * (1 + bonus) + 1e-9);
   const share = n ? Math.floor(total / n) : 0;
   const rem = total - share * n;

@@ -2,6 +2,7 @@ import {
   BLOCK_CAP, ERRORS, FRIENDS_CAP, INVITE_TTL_MS, LOOT_MODE, MAX_PARTY,
   PRESENCE, cleanHunterName, errorMessage,
 } from './constants.js';
+import { RAID_MAX } from '../data/raids.js';
 import { emptySnapshot } from './offline.js';
 
 const SEED = [
@@ -150,6 +151,7 @@ export class MockSocial {
       case 'party_kick': return this.partyKick(a);
       case 'party_promote': return this.partyPromote(a);
       case 'party_loot': return this.partyLoot(a);
+      case 'party_raid': return this.partyRaid(a !== false);
       case 'whisper': return this.whisper(a, b);
       case 'friend_list':
         this.emit('friend_list');
@@ -252,10 +254,10 @@ export class MockSocial {
     if (p.presence !== PRESENCE.online) return this.fail(ERRORS.offline);
     if (this.party && !this.isLeader()) return this.fail(ERRORS.not_leader);
     const size = this.memberCount() || 1;
-    if (size >= MAX_PARTY) return this.fail(ERRORS.full, 'Party is full (4).');
+    if (size >= this.room()) return this.fail(ERRORS.full, `Party is full (${this.room()}).`);
     if (this.inParty(p.id)) return this.fail(ERRORS.already);
     if (!this.party) this.ensureParty();
-    if (this.party.members.length >= MAX_PARTY) return this.fail(ERRORS.full, 'Party is full (4).');
+    if (this.party.members.length >= this.room()) return this.fail(ERRORS.full, `Party is full (${this.room()}).`);
     const invite = { invite_id: `pout_${inviteSeq++}`, to: { id: p.id, name: p.name }, expires_at: this.now() + this.ttl };
     this.outgoingInvites = this.outgoingInvites.filter(i => i.to.id !== p.id);
     this.outgoingInvites.push(invite);
@@ -341,7 +343,7 @@ export class MockSocial {
     this.outgoingInvites = this.outgoingInvites.filter(i => i !== inv);
     if (accepted) {
       const p = this.resolve(inv.to.id);
-      if (p && this.party?.members.length < MAX_PARTY) this.addMember(p);
+      if (p && this.party?.members.length < this.room()) this.addMember(p);
       this.emit('party_state');
     } else {
       if (this.party?.members.length === 1) this.party = null;
@@ -358,6 +360,15 @@ export class MockSocial {
     this.party.leader = p.id;
     this.emit('party_state');
     return { ok: true };
+  }
+
+  room() { return this.party?.raid ? RAID_MAX : MAX_PARTY; }
+
+  partyRaid(on) {
+    if (!this.party) return this.fail(ERRORS.not_in_party);
+    if (!this.isLeader()) return this.fail(ERRORS.not_leader);
+    if (!on && this.party.members.length > MAX_PARTY) return this.fail(ERRORS.full, `A party holds ${MAX_PARTY}. The others have to leave first.`);
+    this.party.raid = on; this.emit('party_state'); return { ok: true };
   }
 
   partyLoot(mode) {
@@ -395,7 +406,7 @@ export class MockSocial {
   addMember(p) {
     this.ensureParty();
     if (this.inParty(p.id)) return;
-    if (this.party.members.length >= MAX_PARTY) return;
+    if (this.party.members.length >= this.room()) return;
     this.party.members.push(asMember(p));
   }
 
@@ -403,7 +414,7 @@ export class MockSocial {
   fillParty(n) {
     this.ensureParty();
     for (const p of this.people.values()) {
-      if (this.party.members.length >= Math.min(MAX_PARTY, n)) break;
+      if (this.party.members.length >= Math.min(this.room(), n)) break;
       if (p.presence !== PRESENCE.online) continue;
       this.addMember(p);
     }
@@ -516,6 +527,7 @@ function cloneParty(party) {
     leader: party.leader,
     loot: party.loot,
     loot_turn: party.loot_turn | 0,
+    ...(party.raid ? { raid: true } : {}),
     members: party.members.map((m) => ({ ...m, aliases: [...(m.aliases || [])] })),
   };
 }

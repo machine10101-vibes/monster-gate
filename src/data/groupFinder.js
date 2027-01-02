@@ -13,6 +13,7 @@ import { SUNLESS_COURT } from './sunlessCourt.js';
 import { DAWN_THRONE, HELL_THRONE } from './throneHalls.js';
 import { TIDE_DEN } from './tideDen.js';
 import { VARKARN_DEN } from './varkarnDen.js';
+import { RAID_SIZE, RAID_SLOTS, isRaid } from './raids.js';
 import { VELTHRA_DEN } from './velthraDen.js';
 
 /**
@@ -32,6 +33,13 @@ export const FINDER_ROLE_LABEL = { tank: 'Tank', healer: 'Healer', dps: 'Damage'
 /** A full group: one tank, one healer, two damage dealers. */
 export const FINDER_SLOTS = { tank: 1, healer: 1, dps: 2 };
 export const FINDER_SIZE = 4;
+/** What a full group is made of in this instance: a raid (src/data/raids.js) takes ten. */
+const PARTY_GROUP = { size: FINDER_SIZE, slots: FINDER_SLOTS };
+const RAID_GROUP = { size: RAID_SIZE, slots: RAID_SLOTS };
+export const groupOf = (instance) => (isRaid(instance) ? RAID_GROUP : PARTY_GROUP);
+/** The largest group any of these instances takes, and the smallest. */
+export const mostOf = (instances) => Math.max(0, ...instances.map((id) => groupOf(id).size));
+export const leastOf = (instances) => Math.min(...instances.map((id) => groupOf(id).size));
 /** A quick group goes at once with four, and with two or three once somebody in it has waited this long. */
 export const QUICK_WAIT_MS = 30_000;
 /** How long everyone has to say they are ready, and how long a party has to choose its roles. */
@@ -151,8 +159,8 @@ export function cleanInstances(ids) {
  * Give each hunter a place in a full group, from the roles they said they can take. Returns { id: role } for as many
  * as can be seated at once (everyone, whenever that is possible at all).
  */
-export function seat(members) {
-  const places = FINDER_ROLES.flatMap((role) => Array(FINDER_SLOTS[role]).fill(role));
+export function seat(members, { slots } = PARTY_GROUP) {
+  const places = FINDER_ROLES.flatMap((role) => Array(slots[role]).fill(role));
   const taken = Array(places.length).fill(null);
   const put = (m, seen) => places.some((role, i) => {
     if (seen.has(i) || !m.roles.includes(role)) return false;
@@ -166,19 +174,19 @@ export function seat(members) {
 }
 
 /** Whether these hunters make a group, or part of one, with nobody in a role they did not choose. */
-export const seatsAll = (members) => members.length <= FINDER_SIZE && Object.keys(seat(members)).length === members.length;
+export const seatsAll = (members, group = PARTY_GROUP) => members.length <= group.size && Object.keys(seat(members, group)).length === members.length;
 
 /** Everyone's role: their seat in a full group, and for whoever has none (a quick group only) the first they chose. */
-export function castRoles(members) {
-  const seats = seat(members);
+export function castRoles(members, group = PARTY_GROUP) {
+  const seats = seat(members, group);
   return Object.fromEntries(members.map((m) => [m.id, seats[m.id] || m.roles[0] || 'dps']));
 }
 
 /** The places champions take beside these hunters, up to a full group: the tank's first, then the healer's. */
-export function emptyPlaces(members) {
-  const held = Object.values(seat(members));
-  const open = FINDER_ROLES.flatMap((role) => Array(FINDER_SLOTS[role] - held.filter((r) => r === role).length).fill(role));
-  return open.slice(0, Math.max(0, FINDER_SIZE - members.length));
+export function emptyPlaces(members, group = PARTY_GROUP) {
+  const held = Object.values(seat(members, group));
+  const open = FINDER_ROLES.flatMap((role) => Array(group.slots[role] - held.filter((r) => r === role).length).fill(role));
+  return open.slice(0, Math.max(0, group.size - members.length));
 }
 
 /** Everybody a ticket brings: its hunters, and those they have hired. */
@@ -195,8 +203,8 @@ const DEEP = 3;
 const makeOf = (t) => companyOf(t).map((m) => FINDER_ROLES.filter((r) => m.roles.includes(r)).join('')).sort().join('|') + (t.full ? '!' : '') + (hiring(t) ? '$' : '');
 
 /** Whether there are hunters enough for each role of a full group, whoever goes with whom. */
-const canFill = (tickets) => FINDER_ROLES.every((role) => {
-  let need = FINDER_SLOTS[role];
+const canFill = (tickets, { slots }) => FINDER_ROLES.every((role) => {
+  let need = slots[role];
   return tickets.some((t) => companyOf(t).some((m) => m.roles.includes(role) && --need <= 0));
 });
 
@@ -217,6 +225,23 @@ function gather(anchor, pool, size, fits, apart) {
 }
 
 /**
+ * As many of the tickets as go into a raid together with `anchor`, longest waiting first. Ten are too many to try every set of: each is taken if there
+ * is still a place for everybody with it (`seated`), or, where nobody minds who does what, if there is room.
+ */
+function muster(anchor, pool, group, seated, apart) {
+  const picked = [anchor];
+  let all = [...companyOf(anchor)];
+  if (all.length > group.size) return null;
+  for (const t of pool) {
+    const more = [...all, ...companyOf(t)];
+    if (more.length > group.size || picked.some((p) => apart(p, t) || !mingles(p, t)) || (seated && !seatsAll(more, group))) continue;
+    picked.push(t);
+    all = more;
+  }
+  return picked;
+}
+
+/**
  * The next group to be made of the tickets in the queue, or null. Whoever has waited longest is served first, and
  * a full group comes before a quick one. `apart(a, b)`: two tickets that must not meet (somebody blocked somebody).
  * `order(ids)`: the order to try a ticket's instances in. `now` null tells what could be made if nobody had to wait.
@@ -230,8 +255,17 @@ export function matchGroup(tickets, { now = 0, apart = () => false, order = (ids
     for (const quick of anchor.full ? [false] : [false, true]) {
       for (const size of quick ? [4, 3, 2] : [4]) {
         for (const instance of order(anchor.instances)) {
+          const raid = groupOf(instance);
+          if (raid !== PARTY_GROUP) {
+            // A raid goes with ten or not at all.
+            if (size !== FINDER_SIZE) continue;
+            const picked = muster(anchor, line.filter((t) => t !== anchor && t.instances.includes(instance) && !(quick && t.full)), raid, !quick, apart);
+            const everyone = picked?.flatMap(companyOf) || [];
+            if (everyone.length === raid.size) return { instance, tickets: picked, quick, champions: [] };
+            continue;
+          }
           if (!quick) {
-            if (!fillable.has(instance)) fillable.set(instance, canFill(line.filter(t => t.instances.includes(instance))));
+            if (!fillable.has(instance)) fillable.set(instance, canFill(line.filter(t => t.instances.includes(instance)), PARTY_GROUP));
             if (!fillable.get(instance)) continue;
           }
           const seen = new Map();
@@ -265,8 +299,16 @@ export function fillGroup(tickets, { now = 0, apart = () => false, order = (ids)
   for (const anchor of line) {
     if ((now !== null && now - anchor.queuedAt < championsWait(anchor))) continue;
     const places = order(anchor.instances);
+    const raids = places.filter((id) => groupOf(id) !== PARTY_GROUP);
+    for (const instance of raids.length === places.length || companyOf(anchor).length > FINDER_SIZE ? raids : []) {
+      const raid = groupOf(instance);
+      const pool = line.filter((t) => t !== anchor && t.instances.includes(instance));
+      const group = seatsAll(companyOf(anchor), raid) ? muster(anchor, pool, raid, true, apart) : companyOf(anchor).length <= raid.size ? [anchor] : null;
+      if (group) return { instance, tickets: group, quick: true, champions: emptyPlaces(everyone(group), raid) };
+    }
     for (let size = FINDER_SIZE; size >= companyOf(anchor).length; size--) {
       for (const instance of places) {
+        if (groupOf(instance) !== PARTY_GROUP) continue;
         const pool = line.filter((t) => t !== anchor && t.instances.includes(instance)).slice(0, 12);
         // A party that chose its roles badly goes as it is.
         const group = size === companyOf(anchor).length ? [anchor] : gather(anchor, pool, size, (picked) => seatsAll(everyone(picked)), apart);

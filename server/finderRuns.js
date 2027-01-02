@@ -10,9 +10,10 @@
  * choose another instance and go on there together.
  */
 import {
-  FINDER_ROLES, FINDER_SIZE, HELP_HP, HELP_MS, HELP_REACH, IDLE_OUT_MS, ONWARD, ONWARD_MS, ROLE_EFFECTS, ROLE_SKILLS, RUN_AWAY_MS, RUN_ORDERS, RUN_OUT_MS, RUN_OVER_MS, emptyPlaces, finderInstance, finderLevel, firstRole, ladder, rolesFor, seatsAll, votesOut,
+  FINDER_ROLES, FINDER_SIZE, HELP_HP, HELP_MS, HELP_REACH, IDLE_OUT_MS, ONWARD, ONWARD_MS, ROLE_EFFECTS, ROLE_SKILLS, RUN_AWAY_MS, RUN_ORDERS, RUN_OUT_MS, RUN_OVER_MS, emptyPlaces, finderInstance, finderLevel, firstRole, groupOf, ladder, rolesFor, seatsAll, votesOut,
 } from '../src/data/groupFinder.js';
 import { FAIR_ABOVE, OWN_SHARE } from '../src/data/finderRecord.js';
+import { RAID_MAX } from '../src/data/raids.js';
 import { ProtocolError } from './protocol.js';
 import { castChampions, createDenChampions } from './finderChampions.js';
 import { canStand, denFloor, nearestByWay, nearestSquare } from './denPaths.js';
@@ -132,35 +133,37 @@ export function createFinderRuns(hooks) {
   const cast = (places, instance) => castChampions(places, random, [...runs.values()].filter((r) => r.place === instance).flatMap((r) => r.champions.map((c) => c.champion)));
   /** Champions for the places nobody holds, beside a hunter who is in there. Returns their names. */
   function fillPlaces(run) {
-    const open = emptyPlaces(rolesIn([...run.people, ...hiredIn(run)])).slice(0);
+    const open = emptyPlaces(rolesIn([...run.people, ...hiredIn(run)]), groupOf(run.place)).slice(0);
     for (const c of standIns(run)) { const i = open.indexOf(c.role); open.splice(i < 0 ? 0 : i, 1); }
     const hunters = present(run);
     if (!open.length || !hunters.length) return [];
     const by = hunters.find((s) => s.hp > 0 && inside(run, s));
-    return cast(open.slice(0, FINDER_SIZE - run.people.length - run.champions.length), run.place).map((who) => {
+    return cast(open.slice(0, groupOf(run.place).size - run.people.length - run.champions.length), run.place).map((who) => {
       const c = enlist(run, who, hunters);
       if (by) champions.place(run, c, by.x, by.z);
       return c.name;
     });
   }
+  /** How many hunters may be in a group under way: a raid takes in everybody of the raid group who comes. */
+  const mostIn = (run) => (groupOf(run.place).size > FINDER_SIZE ? RAID_MAX : FINDER_SIZE);
   const sheetOf = (run, who) => run.stats.get(who.champion ? who.id : keyOf(who));
 
   const rolesIn = (list) => list.map((p) => ({ id: p.id, roles: [p.role] }));
   /** The champion who makes room for a hunter in this role, or null where there is room beside them all. */
-  const placeFor = (hunters, all, role) => (seatsAll([...rolesIn([...hunters, ...all]), { id: '', roles: [role] }]) ? null
-    : all.find((c) => c.role === role && !c.hire) || (hunters.length + all.length >= FINDER_SIZE ? all.filter((c) => !c.hire).at(-1) : null) || null);
+  const placeFor = (hunters, all, role, group) => (seatsAll([...rolesIn([...hunters, ...all]), { id: '', roles: [role] }], group) ? null
+    : all.find((c) => c.role === role && !c.hire) || (hunters.length + all.length >= group.size ? all.filter((c) => !c.hire).at(-1) : null) || null);
   /** The champions a group keeps when hunters in these roles have joined it. */
   function staying(run, roles) {
     let left = [...run.champions];
     const with_ = [...run.people];
-    for (const role of roles) { const c = placeFor(with_, left, role); left = left.filter((x) => x !== c); with_.push({ id: `+${with_.length}`, role }); }
+    for (const role of roles) { const c = placeFor(with_, left, role, groupOf(run.place)); left = left.filter((x) => x !== c); with_.push({ id: `+${with_.length}`, role }); }
     return left;
   }
   /** Hunters take the places of champions in a group under way. */
   function join(run, sessions, roles, alone = []) {
     for (const s of sessions) {
       leave(s, true);
-      const c = placeFor(run.people, run.champions, roles[s.id]);
+      const c = placeFor(run.people, run.champions, roles[s.id], groupOf(run.place));
       if (c) dismiss(run, c);
       seatHunter(run, s, roles[s.id]);
       // Brought by the finder, they part from the party with the group, like those who began one together.
@@ -177,12 +180,12 @@ export function createFinderRuns(hooks) {
   function takeIn(run, within) {
     if (run.endedAt) return;
     for (const s of within) {
-      if (run.people.length + hiredIn(run).length >= FINDER_SIZE) return;
+      if (run.people.length + hiredIn(run).length >= mostIn(run)) return;
       if (s.guest || s.hp <= 0 || runOf(s.id) || run.barred.has(keyOf(s)) || run.strayed.has(keyOf(s)) || hooks.busy(s) || hooks.queued?.(s)) continue;
       if (!hooks.partyOf(s.id)?.members.some((m) => runOf(m.id) === run)) continue;
       const can = rolesFor(s.classId);
       const mine = [firstRole(s.classId), ...can];
-      const role = mine.find((r) => seatsAll([...rolesIn([...run.people, ...hiredIn(run)]), { id: s.id, roles: [r] }])) || (can.includes('dps') ? 'dps' : mine[0]);
+      const role = mine.find((r) => seatsAll([...rolesIn([...run.people, ...hiredIn(run)]), { id: s.id, roles: [r] }], groupOf(run.place))) || (can.includes('dps') ? 'dps' : mine[0]);
       join(run, [s], { [s.id]: role });
       const { id, name, x, z } = place(run);
       send(s, 'finder_enter', { instance: id, name, role, x, z, there: true, group: [...run.people.map((p) => ({ name: p.name, role: p.role, cls: p.cls, you: p.id === s.id })), ...run.champions.map((c) => ({ name: c.name, role: c.role, cls: c.classId, champion: true, ...(c.hire ? { hired: true } : {}) }))] });
@@ -234,7 +237,7 @@ export function createFinderRuns(hooks) {
     return [...runs.values()].filter((r) => !r.endedAt && standIns(r).length && r.people.some((p) => !absent(r, p)) && own(r))
       .map((run) => ({ run, instance: run.place, members: rolesIn([...run.people, ...hiredIn(run)]), free: standIns(run).length }));
   }
-  const fits = (opening, members) => members.length <= opening.free && !members.some((m) => opening.run.barred.has(keyOf(live(m.id) || m))) && seatsAll([...opening.members, ...members]);
+  const fits = (opening, members) => members.length <= opening.free && !members.some((m) => opening.run.barred.has(keyOf(live(m.id) || m))) && seatsAll([...opening.members, ...members], groupOf(opening.instance));
 
   /* ---------- what happens in one ---------- */
 
@@ -452,7 +455,7 @@ export function createFinderRuns(hooks) {
     const had = standIns(run);
     // Whoever goes on takes along those they have hired.
     const hires = hiredIn(run).map((c) => ({ hire: c.hire, role: c.role, name: c.name, cls: c.classId, owner: going.find((s) => keyOf(s) === c.owner) })).filter((h) => h.owner);
-    const places = run.fill ? emptyPlaces([...going.map((s) => ({ id: s.id, roles: [roles[s.id]] })), ...hires.map((h, i) => ({ id: `h${i}`, roles: [h.role] }))]) : [];
+    const places = run.fill ? emptyPlaces([...going.map((s) => ({ id: s.id, roles: [roles[s.id]] })), ...hires.map((h, i) => ({ id: `h${i}`, roles: [h.role] }))], groupOf(instance)) : [];
     const taken = new Set([...runs.values()].filter((r) => r !== run && r.place === instance).flatMap((r) => r.champions.map((c) => c.champion)));
     const kept = places.map((role) => {
       const i = had.findIndex((c) => c.role === role && !taken.has(c.champion));
@@ -704,7 +707,7 @@ export function createFinderRuns(hooks) {
     if (parties.every((p) => p && p === parties[0])) return;
     // Somebody has found a party of their own meanwhile: theirs to keep.
     if (parties.some((p) => p && p.members.some((m) => runOf(m.id) !== run))) return;
-    try { run.partyId = hooks.formParty(here.map((s) => s.id), parties.find(Boolean)?.leader || here[0].id)?.id || run.partyId; } catch { /* They go on as they are. */ }
+    try { run.partyId = hooks.formParty(here.map((s) => s.id), parties.find(Boolean)?.leader || here[0].id, groupOf(run.place).size > FINDER_SIZE)?.id || run.partyId; } catch { /* They go on as they are. */ }
   }
 
   function handle(session, msg) {
@@ -735,7 +738,7 @@ export function createFinderRuns(hooks) {
     else if (msg.type === 'finder_next') choose(run, session, String(msg.instance || ''));
     else if (msg.type === 'finder_out') voteOut(run, session, String(msg.id || ''));
     else if (msg.type === 'finder_champions') {
-      if (run.endedAt || run.people.length + run.champions.length >= FINDER_SIZE) return;
+      if (run.endedAt || run.people.length + run.champions.length >= groupOf(run.place).size) return;
       run.fill = true;
       const came = fillPlaces(run);
       if (came.length) tell(run, true, `${session.name} called for champions: ${came.join(' and ')}.`);
@@ -760,6 +763,6 @@ export function createFinderRuns(hooks) {
     /** Less from every blow for whoever holds the front. */
     guardOf: (id) => ROLE_EFFECTS[roleOf(id)]?.guard || 0,
     mendOf: (id) => ROLE_EFFECTS[roleOf(id)]?.mend || 0,
-    size: FINDER_SIZE, emptyPlaces,
+    size: (id) => groupOf(id).size, emptyPlaces: (members, id) => emptyPlaces(members, groupOf(id)),
   };
 }

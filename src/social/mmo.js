@@ -19,6 +19,7 @@ const METHOD = {
   party_kick: 'partyKick',
   party_promote: 'partyPromote',
   party_loot: 'partyLoot',
+  party_raid: 'partyRaid',
   whisper: 'sendWhisper',
 };
 
@@ -351,6 +352,7 @@ function payloadOf(type, a, b) {
   if (type === 'party_invite') return typeof a === 'string' && a.length <= 16 && !a.includes('_') ? { name: a } : { id: a };
   if (type === 'party_accept' || type === 'party_decline') return { invite_id: a };
   if (type === 'party_loot') return { loot: a };
+  if (type === 'party_raid') return { on: a !== false };
   if (type === 'party_leave' || type === 'friend_list') return {};
   return { id: a, user_id: a };
 }

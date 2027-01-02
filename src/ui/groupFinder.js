@@ -1,4 +1,4 @@
-import { FINDER_INSTANCES, FINDER_ROLES, FINDER_ROLE_LABEL, FINDER_SIZE, FINDER_SLOTS, ROLE_LINE, finderInstance, finderLevel, ladder, rolesFor } from '../data/groupFinder.js';
+import { FINDER_INSTANCES, FINDER_ROLES, FINDER_ROLE_LABEL, ROLE_LINE, finderInstance, finderLevel, groupOf, ladder, mostOf, rolesFor } from '../data/groupFinder.js';
 import { preparation, rangedPrep } from '../systems/huntPrep.js';
 import { questById } from '../data/quests.js';
 import { CALL_SHOWN_MS } from '../systems/groupFinder.js';
@@ -13,12 +13,14 @@ const DOES = { tank: 'Stands in front and holds the boss', healer: 'Keeps the ot
 /** The kinds of group: what they are called, and what they mean for whoever waits. */
 const KINDS = [
   ['champions', 'Always a group', 'Champions take the places no hunter comes for. You leave within half a minute.'],
-  ['quick', 'Hunters only', 'Two to four hunters, any roles. Leaves half a minute after a second hunter joins.'],
-  ['full', 'Full group of hunters', 'One tank, one healer, two damage. Waits until every place is filled.'],
+  ['quick', 'Hunters only', 'Two to four hunters, any roles. Leaves half a minute after a second hunter joins. A raid waits for ten.'],
+  ['full', 'Full group of hunters', 'One tank, one healer, two damage. In a raid two, two and six. Waits until every place is filled.'],
 ];
 const KIND_NAME = Object.fromEntries(KINDS);
-/** The places of a full group, in order: tank, healer, damage, damage. */
-const PLACES = FINDER_ROLES.flatMap((r) => Array(FINDER_SLOTS[r]).fill(r));
+/** The places of a full group, in order: tank, healer, damage, damage. In a raid ten of them. */
+const placesOf = (instance) => FINDER_ROLES.flatMap((r) => Array(groupOf(instance).slots[r]).fill(r));
+/** The most places there are: a raid's. */
+const MOST = Math.max(...FINDER_INSTANCES.map((i) => groupOf(i.id).size));
 
 /** What hunters the chosen instances are for: "Level 50.", "Level 50 to 80." */
 export function levels(ids) {
@@ -65,13 +67,13 @@ export function waitLine(state, t = clock()) {
   }
   if (state.quickAt != null) {
     const left = Math.ceil((state.quickAt - t) / 1000);
-    return left > 0 ? `${plural(best?.waiting || 2, 'hunter')} so far. Leaves in ${left} s, or at once with ${FINDER_SIZE}.` : 'Your group is about to leave.';
+    return left > 0 ? `${plural(best?.waiting || 2, 'hunter')} so far. Leaves in ${left} s, or at once with ${groupOf(best?.instance).size}.` : 'Your group is about to leave.';
   }
   if (!best || best.waiting <= (state.party?.length || 1)) return `${state.party?.length > 1 ? 'No other hunters for these instances yet.' : 'You are the first in line for these instances.'}${state.told ? ` ${plural(state.told, 'other hunter has', 'other hunters have')} been told.` : ''}`;
   if (!state.full) return `${plural(best.waiting, 'hunter')} waiting for ${finderInstance(best.instance)?.name || 'the same instance'}.`;
   const lacks = FINDER_ROLES.flatMap((r) => {
-    const n = FINDER_SLOTS[r] - (best[r] || 0);
-    return n > 0 ? [r === 'dps' ? `${n} damage` : `a ${FINDER_ROLE_LABEL[r].toLowerCase()}`] : [];
+    const n = groupOf(best.instance).slots[r] - (best[r] || 0);
+    return n > 0 ? [r === 'dps' ? `${n} damage` : n > 1 ? `${n} ${FINDER_ROLE_LABEL[r].toLowerCase()}s` : `a ${FINDER_ROLE_LABEL[r].toLowerCase()}`] : [];
   });
   return lacks.length ? `${finderInstance(best.instance)?.name}: still looking for ${lacks.join(' and ')}.` : 'Your group is about to leave.';
 }
@@ -112,8 +114,8 @@ export function mountFinder(game) {
   const now = el('gf-now', '<div class="gf-now-head"><i class="gf-spin"></i><b data-title></b><span data-time></span></div><div class="gf-places"></div><p data-line></p><p class="gf-mine" data-mine></p>');
   const leave = button('mg-btn quiet', 'Leave the queue', () => finder.cancel());
   now.append(leave);
-  const places = PLACES.map((role) => {
-    const p = el('gf-place', icon(role));
+  const places = Array.from({ length: MOST }, () => {
+    const p = el('gf-place');
     now.querySelector('.gf-places').append(p);
     return p;
   });
@@ -188,7 +190,8 @@ export function mountFinder(game) {
       const { level, suits, bossLevel } = now[n];
       Object.assign(r, { level, suits, bossLevel });
       const em = r.row.querySelector('em');
-      em.textContent = bossLevel > level ? `Lv ${level}+ · Boss ${bossLevel}` : `Level ${level}+`;
+      const raid = groupOf(r.id).size;
+      em.textContent = raid > 4 ? `Raid of ${raid} · Boss ${bossLevel}` : bossLevel > level ? `Lv ${level}+ · Boss ${bossLevel}` : `Level ${level}+`;
       em.classList.toggle('hard', !suits);
       em.title = `For hunters of level ${level} and up${suits ? '' : ', well above yours'}`;
       list.append(r.cell);
@@ -282,13 +285,15 @@ export function mountFinder(game) {
       const seen = {};
       const mine = state.status === 'queued' && state.roles?.length ? `You go as ${state.roles.map((r) => FINDER_ROLE_LABEL[r].toLowerCase()).join(' or ')}${state.hires?.length ? `, with ${listed(state.hires.map((h) => h.name))}` : ''}.` : '';
       text(now.querySelector('[data-mine]'), mine);
+      const wanted = placesOf(state.status === 'ready' ? state.instance : best?.instance || state.instances?.[0]);
+      now.querySelector('.gf-places').classList.toggle('many', (state.status === 'ready' ? state.slots.length : wanted.length) > 4);
       places.forEach((p, i) => {
-        const role = PLACES[i];
+        const role = wanted[i];
         seen[role] = (seen[role] || 0) + 1;
         const slot = state.slots?.[i];
         p.classList.toggle('on', state.full ? !!best && best[role] >= seen[role] : !!best && best.waiting > i);
         if (state.status === 'ready') p.classList.toggle('on', !!slot?.ready);
-        p.hidden = state.status === 'ready' ? i >= state.slots.length : false;
+        p.hidden = i >= (state.status === 'ready' ? state.slots : wanted).length;
         put(p, icon(state.status === 'ready' ? slot?.role || role : state.full ? role : 'any'));
       });
       now.querySelector('.gf-places').hidden = state.status === 'roles';
@@ -428,8 +433,9 @@ export function mountFinderOverlay(finder) {
     // The Colosseum's own list stands in the same place (src/ui/coliseumNotices.js).
     pill.classList.toggle('low', !!finder.mmo.coliseum?.queue);
     if (pill.classList.contains('on')) {
-      const have = Math.min(FINDER_SIZE, state.best?.waiting || state.party.length);
-      text(pill.querySelector('[data-text]'), queued ? (state.paused ? 'Group search paused · place held' : state.fillAt != null ? (state.fillAt > t ? `${plural(state.best?.waiting || 1, 'hunter')} · leaves in ${Math.ceil((state.fillAt - t) / 1000)} s` : 'Your group is about to leave') : state.quickAt != null && state.quickAt > t ? `Group leaves in ${Math.ceil((state.quickAt - t) / 1000)} s` : `Finding a group · ${have} of ${FINDER_SIZE} · ${mmss(t - state.since)}`) : 'Your party is choosing roles');
+      const size = state.best ? groupOf(state.best.instance).size : mostOf(state.instances || []);
+      const have = Math.min(size, state.best?.waiting || state.party.length);
+      text(pill.querySelector('[data-text]'), queued ? (state.paused ? 'Group search paused · place held' : state.fillAt != null ? (state.fillAt > t ? `${plural(state.best?.waiting || 1, 'hunter')} · leaves in ${Math.ceil((state.fillAt - t) / 1000)} s` : 'Your group is about to leave') : state.quickAt != null && state.quickAt > t ? `Group leaves in ${Math.ceil((state.quickAt - t) / 1000)} s` : `Finding a group · ${have} of ${size} · ${mmss(t - state.since)}`) : 'Your party is choosing roles');
     }
 
     const offered = state.status === 'ready' && state.until > t;
@@ -446,6 +452,7 @@ export function mountFinderOverlay(finder) {
       text(ready.querySelector('[data-head]'), state.joining ? 'A group on its way has a place for you' : 'Your group is ready');
       text(ready.querySelector('h2'), place.name);
       text(ready.querySelector('[data-role]'), `Level ${finderLevel(place.id)}+ · you go as ${me.role === 'dps' ? 'damage' : me.role}`);
+      ready.querySelector('.gf-slots').classList.toggle('many', state.slots.length > 4);
       put(ready.querySelector('.gf-slots'), state.slots.map((s) => `<div class="gf-slot${s.ready ? ' ready' : ''}${s.you ? ' you' : ''}">${icon(s.role)}<b>${s.you ? 'You' : esc(s.name || className(s.cls))}</b><small>${s.hired ? 'Hired' : s.champion ? 'Champion' : s.level ? `Level ${s.level | 0}` : '&nbsp;'}</small><span>${s.going ? 'Inside' : s.ready ? 'Ready' : 'Waiting'}</span></div>`).join(''));
       const left = Math.max(0, Math.ceil((state.until - t) / 1000));
       text(ready.querySelector('[data-wait]'), me.ready ? `Waiting for ${plural(state.slots.filter((s) => !s.ready).length, 'other')} · ${left} s` : `${left} s to answer`);

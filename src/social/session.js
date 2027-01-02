@@ -106,6 +106,7 @@ export class SocialSession {
   kick(id) { return this.run('party_kick', id); }
   promote(id) { return this.run('party_promote', id); }
   setLootMode(mode) { return this.run('party_loot', mode); }
+  setRaid(on = true) { return this.run('party_raid', on); }
   whisper(id, text) { return this.run('whisper', id, text); }
   refresh() { return this.run('friend_list'); }
 

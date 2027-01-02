@@ -16,8 +16,8 @@
  */
 import { ProtocolError } from './protocol.js';
 import {
-  FINDER_INSTANCES, FINDER_ROLES, FINDER_SIZE, FINDER_SLOTS, LOCK_MS, QUICK_WAIT_MS, READY_MS, ROLES_MS,
-  alike, castRoles, championsWait, cleanInstances, cleanRoles, companyOf, fillGroup, finderInstance, ladder, matchGroup, mingles, rolesFor, seat, seatsAll,
+  FINDER_INSTANCES, FINDER_ROLES, FINDER_SIZE, LOCK_MS, QUICK_WAIT_MS, READY_MS, ROLES_MS,
+  alike, castRoles, championsWait, cleanInstances, cleanRoles, companyOf, fillGroup, finderInstance, groupOf, ladder, leastOf, matchGroup, mingles, mostOf, rolesFor, seat, seatsAll,
 } from '../src/data/groupFinder.js';
 import { hireLevel, hirelingById } from '../src/data/hirelings.js';
 
@@ -91,7 +91,7 @@ export function createGroupFinder(hooks) {
     for (const id of ticket.instances) {
       // Who would only go with it as four is no part of a group that leaves with fewer.
       const pool = [ticket, ...line.filter((t) => t !== ticket && t.instances.includes(id) && !apart(t, ticket) && mingles(t, ticket) && (ticket.full || (!t.full && alike(t, ticket))))];
-      const seats = Object.values(seat(pool.flatMap(companyOf)));
+      const seats = Object.values(seat(pool.flatMap(companyOf), groupOf(id)));
       const row = { instance: id, waiting: idsOf(pool).length, ...Object.fromEntries(FINDER_ROLES.map((r) => [r, seats.filter((x) => x === r).length])) };
       if (!best || seats.length > best.seated || (seats.length === best.seated && row.waiting > best.waiting)) best = { ...row, seated: seats.length };
     }
@@ -212,7 +212,9 @@ export function createGroupFinder(hooks) {
     const party = partyOf(session.id);
     if (party && party.leader !== session.id) refuse('Only your party leader can queue the party.');
     const ids = party ? party.members.map((m) => m.id) : [session.id];
-    if (ids.length > FINDER_SIZE) refuse(`A group holds ${FINDER_SIZE}.`);
+    // A raid group goes only where there is room for it.
+    if (ids.length > mostOf(instances)) refuse(`A group there holds ${mostOf(instances)}.`);
+    if (ids.length > leastOf(instances)) refuse(`You are ${ids.length}, and an instance you chose takes ${leastOf(instances)}. Choose raids only.`);
     for (const id of ids) {
       const mate = live(id);
       if (!mate) refuse('Somebody in your party is not in the world.');
@@ -221,7 +223,7 @@ export function createGroupFinder(hooks) {
       const left = lockLeft(mate);
       if (left) refuse(`${id === session.id ? 'You' : mate.name} turned a group down. ${Math.ceil(left / 1000)} seconds until ${id === session.id ? 'you' : 'they'} can queue again.`, 'finder_lock');
     }
-    const hires = hiresOf(session, msg.hires, FINDER_SIZE - ids.length);
+    const hires = hiresOf(session, msg.hires, leastOf(instances) - ids.length);
     // Whoever answers a call wants to go with the hunter who called, whatever kind of group that one waits for.
     const caller = tickets.get(session.finderCall);
     const answers = caller?.state === 'queued' && caller.full === (msg.full === true) && instances.length === session.finderCallFor?.length && instances.every((id) => session.finderCallFor.includes(id));
@@ -250,8 +252,9 @@ export function createGroupFinder(hooks) {
 
   /** Everybody on the ticket has a role: into the queue with it. */
   function line(ticket) {
-    if (ticket.full && !seatsAll(companyOf(ticket))) {
-      end(ticket, 'Your party cannot fill one tank, one healer and two damage dealers between you. Choose other roles, or a quick group.');
+    if (ticket.full && !ticket.instances.some((id) => seatsAll(companyOf(ticket), groupOf(id)))) {
+      const { slots } = groupOf(ticket.instances[0]);
+      end(ticket, `Your party cannot fill ${slots.tank > 1 ? 'two tanks, two healers and six damage dealers' : 'one tank, one healer and two damage dealers'} between you. Choose other roles, or a quick group.`);
       return;
     }
     Object.assign(ticket, { state: 'queued', queuedAt: now() });
@@ -351,7 +354,7 @@ export function createGroupFinder(hooks) {
       const match = matchGroup(line, { now: now(), apart, order }) || underway(line) || fillGroup(line, { now: now(), apart, order });
       if (!match) return;
       const offer = {
-        id: `fp_${(++seq).toString(36)}`, instance: match.instance, quick: match.quick, tickets: match.tickets, roles: castRoles([...(match.join?.members || []), ...match.tickets.flatMap(companyOf)]),
+        id: `fp_${(++seq).toString(36)}`, instance: match.instance, quick: match.quick, tickets: match.tickets, roles: castRoles([...(match.join?.members || []), ...match.tickets.flatMap(companyOf)], groupOf(match.instance)),
         champions: match.champions?.length && runs ? runs.cast(match.champions, match.instance) : [], join: match.join?.run || null, ready: new Set(), until: now() + READY_MS,
       };
       proposals.set(offer.id, offer);
@@ -423,7 +426,7 @@ export function createGroupFinder(hooks) {
     const going = offer.join ? offer.join.people.map((p) => live(p.id)).filter(Boolean) : [];
     const leader = going.length ? partyOf(going[0].id)?.leader || going[0].id : led.partyId ? partyOf(led.members[0].id).leader : ids.find((id) => offer.roles[id] === 'tank') || ids[0];
     try {
-      if (ids.length + going.length > 1) formParty([...going.map((s) => s.id), ...ids], leader);
+      if (ids.length + going.length > 1) formParty([...going.map((s) => s.id), ...ids], leader, groupOf(offer.instance).size > FINDER_SIZE);
     } catch (err) {
       // Not back in line: the same group would only be offered, and fail, again.
       proposals.delete(offer.id);
@@ -486,7 +489,7 @@ export function createGroupFinder(hooks) {
       at: new Map(ticket.instances.map((id) => {
         const members = [...companyOf(ticket)];
         if (ticket.full) {
-          for (const t of free) if (t !== ticket && t.instances.includes(id) && !apart(t, ticket) && mingles(t, ticket) && seatsAll([...members, ...companyOf(t)])) members.push(...companyOf(t));
+          for (const t of free) if (t !== ticket && t.instances.includes(id) && !apart(t, ticket) && mingles(t, ticket) && seatsAll([...members, ...companyOf(t)], groupOf(id))) members.push(...companyOf(t));
         }
         return [id, members];
       })),
@@ -498,14 +501,14 @@ export function createGroupFinder(hooks) {
     const own = { members: [session, ...mates].map((s) => ({ id: s.id, roles: rolesFor(s.classId) })) };
     const rest = own.members.slice(1);
     const rank = (id) => (bossOf(finderInstance(id), session)?.up === false ? 0 : 1000) + within.get(id);
-    const open = [...at].filter(([id, members]) => within.has(id) && members.length + own.members.length <= FINDER_SIZE && !apart(own, { members }))
-      .map(([id, members]) => ({ id, members, roles: own.members[0].roles.filter((r) => !full || seatsAll([...members, { id: session.id, roles: [r] }, ...rest])) }))
+    const open = [...at].filter(([id, members]) => within.has(id) && members.length + own.members.length <= groupOf(id).size && !apart(own, { members }))
+      .map(([id, members]) => ({ id, members, roles: own.members[0].roles.filter((r) => !full || seatsAll([...members, { id: session.id, roles: [r] }, ...rest], groupOf(id))) }))
       .filter((o) => o.roles.length)
       .sort((a, b) => b.members.length - a.members.length || rank(b.id) - rank(a.id));
     if (!open.length) return null;
     const [{ members, roles }] = open;
     // A full group is made for one instance, so that is the one to join them for.
-    return { members, call: { call_id: ticket.id, instances: full ? [open[0].id] : open.map((o) => o.id), full, waiting: members.filter((m) => !m.hire).length, needed: FINDER_SIZE - members.length, roles, party: mates.length > 0 } };
+    return { members, call: { call_id: ticket.id, instances: full ? [open[0].id] : open.map((o) => o.id), full, waiting: members.filter((m) => !m.hire).length, needed: groupOf(open[0].id).size - members.length, roles, party: mates.length > 0 } };
   }
   /**
    * Tell hunters who are free, and have not the finder open before them, of a group they could join. Nobody is named:

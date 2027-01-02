@@ -15,7 +15,7 @@ export { INVITE_TTL_MS, MAX_PARTY } from './party.js';
 export const SOCIAL_TYPES = new Set([
   'friend_request', 'friend_accept', 'friend_decline', 'friend_cancel', 'friend_remove', 'friend_list',
   'block', 'unblock', 'ignore', 'unignore',
-  'party_invite', 'party_accept', 'party_decline', 'party_leave', 'party_kick', 'party_promote', 'party_loot', 'whisper',
+  'party_invite', 'party_accept', 'party_decline', 'party_leave', 'party_kick', 'party_promote', 'party_loot', 'party_raid', 'whisper',
 ]);
 
 const BLOCK_CAP = 100;
@@ -326,7 +326,7 @@ export function createSocialRuntime(world, opts = {}) {
     const leader = ids.includes(claim.leader) ? claim.leader : going?.leader || mates[0];
     let party = null;
     try {
-      party = parties.bring(ids, leader);
+      party = parties.bring(ids, leader, !!going?.raid || claim.raid || ids.length > MAX_PARTY);
     } catch {
       return null;
     }
@@ -379,8 +379,8 @@ export function createSocialRuntime(world, opts = {}) {
   }
 
   /** One party of the hunters the Group Finder brought together (server/groupFinder.js). */
-  function bringTogether(ids, leaderId) {
-    broadcastParty(parties.bring(ids, leaderId));
+  function bringTogether(ids, leaderId, raid = false) {
+    broadcastParty(parties.bring(ids, leaderId, raid));
   }
 
   /**
@@ -436,6 +436,7 @@ export function createSocialRuntime(world, opts = {}) {
         case 'party_kick': partyKick(session,msg); break;
         case 'party_promote': partyPromote(session,msg); break;
         case 'party_loot': partyLoot(session,msg); break;
+        case 'party_raid': partyRaid(session,msg); break;
         case 'whisper': whisper(session,msg); break;
         default: return null;
       }
@@ -604,6 +605,12 @@ export function createSocialRuntime(world, opts = {}) {
     const targetId = typeof msg.id === 'string' && msg.id ? msg.id : resolvePartyTarget(msg).id;
     const party = parties.promote(session, targetId);
     broadcastParty(party);
+  }
+
+  /** Make a raid group of the party, or a party of it again (src/data/raids.js). */
+  function partyRaid(session, msg) {
+    if (session.hp <= 0) throw new SocialError('defeated', 'You cannot change the party while defeated.');
+    broadcastParty(parties.setRaid(session, msg.on !== false));
   }
 
   function partyLoot(session,msg) {
