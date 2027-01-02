@@ -33,6 +33,9 @@ const rooms = (kind) => {
 export default {
   orrery: rooms('orrery'),
   sangrave: rooms('sangrave'),
+  prismvault: rooms('prismvault'),
+  jadecourt: rooms('jadecourt'),
+  bonechoir: rooms('bonechoir'),
   piratecove: {
     arrive: { turn: 0, hud: true },
     crew1: { at: [38, 203], turn: 0 },

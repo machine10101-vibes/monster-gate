@@ -37,9 +37,9 @@ import { worldSeconds } from './worldClock.js';
 
 const WATER = { 1: 'lake', 2: 'lava', 3: 'channel', 4: 'pool' };
 /** How far under the floor what fills a hole in it lies, its bed and its face, where that is not lava. */
-const DEPTHS = { stars: [3.4, 2.4], blood: [1.8, 0.6] };
+const DEPTHS = { stars: [3.4, 2.4], prism: [3.4, 2.4], clouds: [3.4, 2.2], blood: [1.8, 0.6] };
 /** ... and its colour on the map. */
-const ON_MAP = { stars: [24, 30, 84], blood: [132, 14, 30], tide: [44, 150, 156], gore: [170, 24, 36], ichor: [226, 158, 40], ink: [34, 40, 96], midnight: [92, 30, 78] };
+const ON_MAP = { stars: [24, 30, 84], prism: [40, 28, 84], clouds: [170, 186, 196], blood: [132, 14, 30], tide: [44, 150, 156], gore: [170, 24, 36], ichor: [226, 158, 40], ink: [34, 40, 96], midnight: [92, 30, 78] };
 /** How far down the rock goes where a floor has none: past the light, so that its bottom is never seen. */
 const DROP = 20;
 

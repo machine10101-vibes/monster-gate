@@ -48,6 +48,9 @@ export const PRISM_DEN = {
   hint: 'The Cracked Brow — light goes down into this hill and does not come out the way it went in. A raid for ten hunters or more, of level 99. Walk into the gate to go down.',
   enterNote: 'Seven halls of the Prism Vault wind about its heart, each shut by a pane of light that goes out only when its keepers are down. Vaelith dreams in the middle of them.',
   theme: 'cave',
+  // Under it there is no floor, only more of it.
+  fluid: 'prism',
+  hub: { x: CX, z: CZ },
   hewn: true,
   ox: 5840,
   oz: OZ,
@@ -110,6 +113,9 @@ export const JADE_DEN = {
   theme: 'cave',
   // Built by people with a rule: straight walls and straight ways.
   hewn: true,
+  // Its high ways are bridges over the tops of the clouds, and there is clear water in its gardens.
+  fluid: 'clouds',
+  pool: 'tide',
   ox: 6250,
   oz: OZ,
   w: 300,
@@ -138,7 +144,7 @@ export const JADE_DEN = {
     ...[[-12, -12], [12, -12], [-12, 12], [12, 12]].map(([x, z]) => ({ k: 'pillar', x: 68 + x, z: 285 + z, r: 1.4 })),
     ...[[-13, -13], [13, -13], [-13, 13], [13, 13]].map(([x, z]) => ({ k: 'pillar', x: 232 + x, z: 176 + z, r: 1.4 })),
     ...[[-10, -9], [10, 9]].map(([x, z]) => ({ k: 'rock', x: 150 + x, z: 285 + z, r: 2.2 })),
-    ...[[-14, 0], [14, 0], [0, -14.6], [-10, 10.5], [10, 10.5]].map(([x, z]) => ({ k: 'tree', x: 150 + x, z: 126 + z, r: 1.3 })).filter((b) => b.z > 112 || b.x !== 150),
+    ...[[-14, 0], [14, 0], [0, -14.6], [-10, 10.5], [10, 10.5]].map(([x, z]) => ({ k: 'tree', x: 150 + x, z: 126 + z, r: 1.3 })).filter((b) => b.x !== 150),
   ],
   // The koi's water in the corners of her court, and the garden's two ponds.
   pits: [
