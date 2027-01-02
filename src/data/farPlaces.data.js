@@ -11,7 +11,7 @@ export const FAR = {
   ]
  },
  "gidra": {
-  "folk": [ { "id": "gidraMate", "x": 2157.9, "z": -1152 }
+  "folk": [ { "id": "gidraMate", "x": 2157.9, "z": -1152 }, { "id": "gidra_odalys", "x": 2154.9, "z": -1210.15 }, { "id": "gidra_lanying", "x": 2165.3, "z": -1210.75 }, { "id": "gidra_hob", "x": 2161.7, "z": -1210.55 }
   ]
  }
 };
