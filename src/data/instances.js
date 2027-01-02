@@ -20,6 +20,7 @@ import { DAWN_THRONE, HELL_THRONE } from './throneHalls.js';
 import { DAWN_GUARDS, HELL_GUARDS } from './throneLords.js';
 import { CAS_DENS, inCasDen } from './casindoraDens.js';
 import { GRAND_BOSSES, GRAND_MOBS } from './grandBosses.js';
+import { isRaid } from './raids.js';
 
 /**
  * Every instance, and the overall level the guild master may set for each (the balance document's `instances`).
@@ -102,8 +103,10 @@ export function isBossPost(inst, type, x, z) {
  * Preserve the designer's relative ranks inside those bounds. At level 1 only stats separate ranks.
  * HP is before monsterHp and damage is before monsterHitDamage. Explicit Balance edits retain
  * their old relative scaling, but inherited world defaults do not override an instance's curve.
+ * A raid (src/data/raids.js) has eight bosses and is made for ten: see raidMonster.
  */
 export function scaleToInstance(inst, type, level, top, to, edit = {}, boss = type === inst.boss) {
+  if (isRaid(inst.id) && AUTHORED[type]) return raidMonster(inst, type, to, edit);
   const rank = Math.max(0.35, Math.min(inst.own.includes(type) ? 0.85 : 0.55, level / top));
   const next = boss ? to : Math.max(1, Math.min(to - 1, Math.round(rank * to + 1e-9)));
   const elite = rank >= 0.6;
@@ -116,6 +119,20 @@ export function scaleToInstance(inst, type, level, top, to, edit = {}, boss = ty
     rewardScale: boss ? 2 : elite ? 1.5 : 1,
     hp: edit.hp == null ? Math.round((100 + 20 * next) * health) : edit.hp * (to / top) ** 0.75,
     dmg: edit.dmg == null ? (2 + 1.1 * Math.sqrt(next)) * attack : edit.dmg * (to / top) ** 0.3,
+  };
+}
+
+/** What lives in the grand instances, with the numbers it was made with. */
+const AUTHORED = { ...GRAND_MOBS, ...GRAND_BOSSES };
+/** A raid's monsters keep their ranks and the numbers they were made with, and all of them move with its level as explicit edits do. */
+function raidMonster(inst, type, to, edit) {
+  const [own, top] = [AUTHORED[type], AUTHORED[inst.boss].level];
+  const boss = type === inst.boss;
+  return {
+    level: boss ? to : Math.max(1, Math.min(to - 1, Math.round(own.level / top * to))),
+    rewardScale: boss ? 2 : GRAND_BOSSES[type] ? 1.5 : 1,
+    hp: (edit.hp ?? own.hp) * (to / top) ** 0.75,
+    dmg: (edit.dmg ?? own.dmg) * (to / top) ** 0.3,
   };
 }
 

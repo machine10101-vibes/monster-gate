@@ -52,7 +52,7 @@ const PEOPLE = new Set(GRAND_FOUND_SUITS.map((s) => s.monster));
 
 test('the loot: each of the twenty leaves something for the pack, a weapon, armour and a trinket', () => {
   // Those of the low halls and of the two in between have lists of their own: tests/low-dens.test.js, tests/mid-dens.test.js. So have
-  // Gidra's raids: tests/gidra-gear.test.js.
+  // Gidra's raids: tests/gidra-raids.test.js.
   const twenty = Object.entries(GRAND_BOSSES).filter(([type]) => !LOW_BOSSES[type] && !MID_BOSSES[type] && !GIDRA_BOSSES[type]);
   assert.equal(twenty.length, 20);
   for (const [type, B] of twenty) {

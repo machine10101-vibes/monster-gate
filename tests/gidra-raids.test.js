@@ -10,6 +10,7 @@ import { RAID_PIECE_CHANCE } from '../src/data/grandGear.js';
 import { GOODS } from '../src/data/gathering.js';
 import { GID_LANDMARKS } from '../src/data/gidra.js';
 import { finderInstance } from '../src/data/groupFinder.js';
+import { instanceById, scaleToInstance } from '../src/data/instances.js';
 import { QUEST_PLACES } from '../src/data/questPlaces.js';
 import { QUEST_BY_ID } from '../src/data/quests.js';
 import { RAID_IDS, RAID_MAX, RAID_SIZE, raidHealth } from '../src/data/raids.js';
@@ -127,5 +128,20 @@ test('what is worn from them adds no more to a hit than the best there was, so W
   const most = (kind, slot, who) => Math.max(0, ...GEAR.filter((g) => g.type !== 'weapon' && g.slot === slot && who(g)).map((g) => g.bonus?.[kind] || 0));
   for (const kind of ['melee', 'ranged', 'spell']) for (const slot of ['helm', 'neck', 'ring', 'cape', 'shield', 'book', 'quiver']) {
     assert.ok(most(kind, slot, theirs) <= most(kind, slot, (g) => !theirs(g)), `${kind} from the ${slot}: ${most(kind, slot, theirs)}`);
+  }
+});
+
+test('with the instance levels on, a raid keeps its eight bosses and its guards as they were made, and all of them move with its level', () => {
+  for (const id of RAID_IDS) {
+    const inst = instanceById(id);
+    const at = (type, to) => scaleToInstance(inst, type, 0, 0, to);
+    for (const type of inst.own) {
+      const own = GIDRA_BOSSES[type] || GIDRA_MOBS[type];
+      const { level, hp, dmg } = at(type, 350);
+      assert.deepEqual([level, hp, dmg], [own.level, own.hp, own.dmg], type);
+      assert.ok(at(type, 60).hp < hp && at(type, 60).level < 61 && at(type, 500).hp > hp, type);
+    }
+    const bosses = inst.own.filter((t) => GIDRA_BOSSES[t]);
+    for (const to of [20, 99, 350]) assert.ok(Math.min(...bosses.map((t) => at(t, to).hp)) > 2 * Math.max(...inst.own.filter((t) => GIDRA_MOBS[t]).map((t) => at(t, to).hp)), 'no boss is as soon over as a guard');
   }
 });
