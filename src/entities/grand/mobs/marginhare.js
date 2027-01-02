@@ -49,7 +49,7 @@ export const HARE_KIND = {
     // From behind its own haunch, and round at the height of your shins.
     side: [
       stance({ lean: 0.5, twist: 1.0, turn: 0.5, crouch: 0.32, rx: 0.1, ry: 0, rz: 1.0, re: -0.7, rb: 0.1, ra: 1.5, rr: PI / 2, lx: -1.2, ly: 0.3, lz: 0.3, le: -0.7, sy: 0.3, z0: 0.3, z1: -0.24, hx: -0.3, hy: -0.2 }, UP),
-      stance({ lean: 0.62, tip: 0.1, twist: -0.9, turn: -0.44, crouch: 0.34, fwd: 0.08, rx: -0.95, ry: -0.2, rz: -0.1, re: -0.16, rb: 0.24, ra: -0.7, rr: PI / 2, lx: 0.4, lz: 1.1, le: -0.5, sy: -0.9, z0: 0.1, z1: 0.3, hx: -0.36, hy: 0.3 }, UP), { swing: 0.18, late: 0.05, past: 0.14, hold: 0.26, back: 0.46 },
+      stance({ lean: 0.5, tip: 0.06, twist: -0.9, turn: -0.44, crouch: 0.24, fwd: 0.08, rx: -1.22, ry: -0.2, rz: -0.1, re: -0.16, rb: 0.16, ra: -0.7, rr: PI / 2, lx: 0.4, lz: 1.1, le: -0.5, sy: -0.9, z0: 0.1, z1: 0.3, hx: -0.36, hy: 0.3 }, UP), { swing: 0.18, late: 0.05, past: 0.14, hold: 0.26, back: 0.46 },
     ],
     // With the snail's house, and all of its back legs.
     lunge: [

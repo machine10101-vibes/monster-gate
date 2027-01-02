@@ -230,9 +230,9 @@ const shin = () => () => ({
 });
 const STAR = (x, y, z) => { const a = atan2(z + 3.9, y - 0.2); const w = (PI * 2) / 5; const t = abs(a - w * Math.round(a / w)); const r = hypot(z + 3.9, y - 0.2); return max((r - 1.45 * (0.52 / (0.5 + 1.1 * t)) ) * 0.7, abs(x) - 0.26); };
 const foot = (s) => () => ({
-  K: 2.1, box: [-2.9, 2.9, -3, 2.4, -5.8, 5.8], blend: 0.5, core: SILK[0],
+  K: 2.1, box: [-2.9, 2.9, -2.8, 2.4, -5.8, 5.8], blend: 0.5, core: SILK[0],
   shapes: [...boot(s, { toe: 5, wide: 1.02 }), hoop('strap', [0, 0.3, -0.2], 1.95, 0.3, 'y', H), path('spur', [[0, 0.3, -2], [0, 0.25, -3.3]], 0.34, 0.3, H), { tag: 'spur', hard: true, d: STAR }],
-  paint: (q) => (q.d > 0 || q.y < -2.84 ? 0 : q.tag === 'spur' ? gilt(q, 0.06) : q.tag === 'sole' ? TEAK[1] : q.tag === 'strap' ? leather(q, -0.1) : silk(q, q.z > 4 && q.ny > 0.4 && q.ny < 0.9 ? 0.24 : -0.08)),
+  paint: (q) => (q.d > 0 || q.y < -2.8 ? 0 : q.tag === 'spur' ? gilt(q, 0.06) : q.tag === 'sole' ? TEAK[1] : q.tag === 'strap' ? leather(q, -0.1) : silk(q, q.z > 4 && q.ny > 0.4 && q.ny < 0.9 ? 0.24 : -0.08)),
 });
 
 /* ------------------------------ what he has in his hands ------------------------------ */

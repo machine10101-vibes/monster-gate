@@ -66,7 +66,7 @@ export function buildDapplegrin() {
     ...thighs.map((hip, i) => ({ hip, knee: shanks[i], foot: hocks[i], toes: toes[i], bend: 1, sole: V.hock[1] * U, toe: (V.toes[2] - V.hock[2]) * U, heel: 0, wide: 0.5 })),
   ];
   const model = { root, body, mat, tris: form.tris, parts: { body, rump, neck, head, jaw, ears, eyeballs: eyes, tail, pole, tube, roof, lights, fire, hooves, toes, eyes: head, legs: legs.map((l) => l.hip), strikers: [{ node: head, kind: 'blade' }, ...[...hooves, ...toes].map((node) => ({ node, kind: 'claw' }))] } };
-  giveFeet(model, { legs, lift: 0.24, soft: 0.03, stride: 0.9, stay: [0.6, 0.36], heels: false, roll: 0.8, busy: AT_IT, air: NEVER, give: 0.6, round: 0.8 });
+  giveFeet(model, { legs, lift: 0.24, soft: 0.03, stride: 0.9, stay: [0.6, 0.36], heels: false, roll: 0.8, busy: AT_IT, air: NEVER, give: 1.3, round: 0.8 });
   model.walk.legs.forEach((L, i) => poseFoot(model, i));
   model.settle = (m, dt) => { settleFeet(m, dt); hangs(model); };
   ears.forEach((e) => { e.rotation.x = -0.5; });
@@ -237,7 +237,7 @@ export function goes(m, dt, info, move) {
   const [ry, rz] = about(V.thigh, -rear);
   const [by, bz] = about(V.arm, buck);
   const bob = 0.05 * pace * (1 - run) * (busy ? 0 : 1);
-  const low = v('low') + 0.02 + pace * 0.03 + hk * 0.07;
+  const low = v('low') + 0.02 + pace * 0.03 + 0.1 * run * (busy ? 0 : 1) + hk * 0.07;
   const up = v('up');
   const ahead = atk === 'polevault' && s > -0.5 ? carriedOn(m, VAULT, v('gone'), s) / (m.baseScale || SCALE) : 0;
   B.ahead = ahead;

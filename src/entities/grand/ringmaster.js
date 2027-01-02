@@ -186,6 +186,19 @@ function strung(m, joints, at) {
     j.updateWorldMatrix(false, false);
   });
 }
+const TRAIL = Array.from({ length: LINKS + 1 }, () => new Vector3());
+/** Where it lies when he has let it be: behind him, in a curve. */
+function trails(tip, floor, yaw, len) {
+  TRAIL[0].copy(tip);
+  for (let i = 1; i <= LINKS; i++) {
+    const a = yaw + PI * 0.72 + i * 0.22;
+    const q = TRAIL[i - 1];
+    const y = max(floor + 0.02, q.y - len);
+    const out = Math.sqrt(max(0, len * len - (q.y - y) ** 2));
+    TRAIL[i].set(q.x + sin(a) * out, y, q.z + cos(a) * out);
+  }
+  return TRAIL;
+}
 function lashes(m, dt, N) {
   const { lash } = m.model.parts;
   if (!(dt > 0)) return;
@@ -197,10 +210,7 @@ function lashes(m, dt, N) {
   const tip = _a.copy(lash[0].position).applyMatrix4(lash[0].parent.matrixWorld);
   const [fx, fz] = [sin(m.yaw), cos(m.yaw)];
   if (first || rope.from.distanceToSquared(tip) > 4) {
-    // It has been lying behind him, in a curve.
-    const len = LINK * U * size;
-    rope.at = [tip.clone()];
-    for (let i = 1; i <= LINKS; i++) { const a = m.yaw + PI * 0.72 + i * 0.22; const q = rope.at[i - 1]; const y = max(floor + 0.02, q.y - len); const out = Math.sqrt(max(0, len * len - (q.y - y) ** 2)); rope.at.push(new Vector3(q.x + sin(a) * out, y, q.z + cos(a) * out)); }
+    rope.at = trails(tip, floor, m.yaw, LINK * U * size).map((q) => q.clone());
     rope.was = rope.at.map((p) => p.clone());
     rope.from.copy(tip);
   }
@@ -241,6 +251,8 @@ function lashes(m, dt, N) {
   /* Or it hangs, and comes after his hand; and what he means it to do pulls at the end of it. */
   const t = clock(m);
   const pull = N.whirl > 0.02 ? [cos(t * 13) * 150 * N.whirl, 30 * N.whirl, sin(t * 13) * 150 * N.whirl] : N.back > 0.02 ? [-fx * 70 * N.back, 34 * N.back, -fz * 70 * N.back] : null;
+  // Let be, it comes round to where it lies, so that it lies there for everybody.
+  if (!pull) { const k = soon(dt, 1.5); trails(tip, floor, m.yaw, LINK * U * size).forEach((q, i) => { if (i) for (const list of [rope.at, rope.was]) list[i].lerp(q, k); }); }
   // (What lies on him he is not in: it goes round his coat.)
   swingChain(rope, dt, { size, floor, pull, body: [m.model.parts.hip, 0, -4 * U, -0.6 * U, 9 * U] });
 }
@@ -349,7 +361,7 @@ export function takesItOff(m, dt, u) {
 
 const LOOK = {
   unit: U, bones: B, burns: true, fists: true, kind: RING_KIND, held: 'cane', shield: 'stock', second: true, skirts: 'skirts', skirtTop: -1,
-  hem: { stiff: 50, damp: 6, wide: 0.1, long: { shin: 2.4 * U, room: 0.05 } }, gait: { stride: 1.06, lift: 0.13, wide: 0, swing: 0.8 }, weapon: { slide: 2.4 * U },
+  hem: { stiff: 50, damp: 6, wide: 0.1, long: { shin: 2.4 * U, room: 0.05 } }, gait: { stride: 1.06, lift: 0.13, wide: 0, swing: 0.8, round: 0.6 }, weapon: { slide: 2.4 * U },
   extra(p, hang) {
     p.hat = hang(p.head, HAT.at, 'hat');
     p.mask = hang(p.head, MASK.at, 'mask');

@@ -317,11 +317,16 @@ test('a Knife-Thrower has both fans out and no point of them at their own face, 
   minding('knifethrower', check, 260);
 });
 
-test('ZZ', () => { const seen = {}; const check = (ways, at) => { const k = at.replace(/ at .*/, ''); for (const [i, w] of ways.entries()) { const e = (seen[k + i] ||= [9, -9, 9, -9]); e[0] = Math.min(e[0], w.y); e[1] = Math.max(e[1], w.y); e[2] = Math.min(e[2], w.z); e[3] = Math.max(e[3], w.z); } }; eachHold('ringmaster', check); minding('ringmaster', check, 260); console.log('ZZ', JSON.stringify(seen)); });
+test('Mister Midnight has his cane upright, for a hunter nearly so, and the stock of the whip forward of him or hanging at his side', () => {
+  const check = ([cane, whip], at) => assert.ok(cane.y > (/chase/.test(at) ? 0.7 : 0.9) && (whip.z > 0 || Math.abs(whip.y) < 0.7), `${at}: the cane ${cane.y.toFixed(2)} up, the whip ${whip.y.toFixed(2)} up and ${whip.z.toFixed(2)} forward`);
+  eachHold('ringmaster', check);
+  minding('ringmaster', check, 260);
+});
 
 test('Sir Crease has his sword at the carry, but to salute with it or see to the edge, and across him for a hunter', () => {
-  eachHold('foldedknight', ([w], at) => assert.ok(/chase/.test(at) ? w.y > 0.3 : w.y > 0.8, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`));
-  minding('foldedknight', ([w], at) => assert.ok(w.y > -0.6, `${at}: up ${w.y.toFixed(2)}`), 260);
+  const check = ([w], at) => assert.ok(/built/.test(at) ? w.y > 0.95 : /chase/.test(at) ? w.y > 0.3 : w.y > -0.6, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
+  eachHold('foldedknight', check);
+  minding('foldedknight', check, 260);
 });
 
 test('Vellora has her sceptre upright, for anybody', () => {

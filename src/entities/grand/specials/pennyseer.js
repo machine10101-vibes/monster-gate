@@ -10,7 +10,7 @@ import { LONG, SEER_U as U, pennyseerForm } from '../pennyseerForm.js';
  * The Penny Seer's signature attack, Past, Present and Future (src/data/bossSpecials.js). Three cards, each as long as the hall is wide, come down across the floor
  * with their backs up, one beyond the other; and she turns them up from the near one to the far one. They turn over hard.
  *
- * What she does with her hands is with the rest of her (src/entities/grand/pennyseer.js); here are the cards, `stage`, and `show` as SHOWS in src/entities/bossSpecialFx.js.
+ * What she does with her hands is with the rest of her (src/entities/grand/pennyseer.js); here are the cards, `stage`, what they do to her, `body`, and `show` as SHOWS in src/entities/bossSpecialFx.js.
  */
 const { PI, sin, cos } = Math;
 const CARDS = [['past', L], ['present', MAGENTA_LOOK], ['future', LIME_LOOK]];
@@ -36,6 +36,9 @@ export function stage(put, s, c) {
     put(CARDS[i][0], card(CARDS[i][0]), x, c.y + 0.07 + 5 * (1 - down) ** 2 + high - 0.3 * gone, z, { ry: c.b.yaw + 0.5 * (1 - down), rx: PI + PI * over, sx: size * (1 - gone), sy: size * 0.6, sz: size * (1 - gone) });
   });
 }
+
+/** As each of them comes down the whole cabinet jumps. For BODY in src/entities/bossSpecialPoses.js. */
+export const body = ({ k, root }) => { for (const at of [0.15, 0.75, 1.35]) root.y += k([at - 0.02, 0], [at + 0.07, 0.14, 'out'], [at + 0.16, 0, 'in']); };
 
 export const show = {
   color: 0xb8d8ff, flare: [0.2, 0.3, 0.5], plate: 7,

@@ -48,16 +48,19 @@ const moves = {
   cutthedeck: {
     stage(put, s, { m }) {
       if (s < 0 || s > 0.9) return;
-      const w = from(m); const { l } = KIT.skills.cutthedeck;
-      const half = max(...KIT.lines('cutthedeck', w.yaw).map((a) => Math.abs(a - w.yaw)));
+      const w = from(m); const { l, w: wide } = KIT.skills.cutthedeck;
+      const ways = KIT.lines('cutthedeck', w.yaw);
       for (let i = 0; i < DEAL; i++) {
         const u = clamp01((s - 0.012 * ((i * 4) % DEAL)) / 0.28);
         if (!u) continue;
-        const a = w.yaw + ((i / (DEAL - 1)) * 2 - 1) * half;
-        const d = 1.6 + (l - 2.4 - (i % 3) * 2.2) * u;
+        // Some down each of the lanes, one behind another.
+        const a = ways[i % ways.length];
+        const n = floor(i / ways.length);
+        const e = (((n * 2) % 5) / 4 - 0.5) * (wide - 1.1);
+        const d = 1.6 + (l - 2.6 - n * 1.8) * u;
         // They spin, flat, and go in by a corner.
         const k = 3.6 * (1 - clamp01((s - 0.66) / 0.24));
-        put(`card${i}`, card, w.x + sin(a) * d, m.y + 2.3 * (1 - u) + 0.5 + 0.4 * sin(u * PI), w.z + cos(a) * d, { ry: u < 1 ? a + s * 30 + i : a, rx: u < 1 ? PI / 2 : 0.5, rz: u < 1 ? 0 : 0.6 - (i % 3) * 0.5, sx: k, sy: k, sz: k * 0.3 });
+        put(`card${i}`, card, w.x + sin(a) * d + cos(a) * e, m.y + 2.3 * (1 - u) + 0.5 + 0.4 * sin(u * PI), w.z + cos(a) * d - sin(a) * e, { ry: u < 1 ? a + s * 30 + i : a, rx: u < 1 ? PI / 2 : 0.5, rz: u < 1 ? 0 : 0.6 - (i % 3) * 0.5, sx: k, sy: k, sz: k * 0.3 });
       }
     },
     strike(m, { g, s, x, y, z, lines, sfx, shake }) {

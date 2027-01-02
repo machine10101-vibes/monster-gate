@@ -76,6 +76,8 @@ export const BODY = {
   ...(WYRM.body && { sunwyrm: WYRM.body }),
   ...(LORD.body && { undyinglord: LORD.body }),
   inkblot: BLOT.body,
+  dapplegrin: CAROUSEL.body,
+  pennyseer: SEER.body,
   cranewyrm: CRANES.body,
   darkprince: ({ s, k, root }) => {
     // Twice round in the time the five cuts take.

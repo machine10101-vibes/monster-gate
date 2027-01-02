@@ -10,7 +10,7 @@ import { boom, chime, gather, lane, scatter } from '../looks.js';
  * Dapplegrin's signature attack, the Roundabout (src/data/bossSpecials.js). The music changes, and he goes up off the floor and round, an eighth at a time; and as he
  * goes by it each eighth of the floor goes up, and there is a horse on it, going up and down. At the last of them they all go under again.
  *
- * How he goes round is with the rest of him (src/entities/grand/dapplegrin.js); here are the horses, `stage`, and `show` as SHOWS in src/entities/bossSpecialFx.js.
+ * How he goes round is with the rest of him (src/entities/grand/dapplegrin.js); here are the horses, `stage`, the jolt at the end of it, `body`, and `show` as SHOWS in src/entities/bossSpecialFx.js.
  */
 const { PI, sin, cos } = Math;
 const TAU = PI * 2;
@@ -34,6 +34,9 @@ export function stage(put, s, c) {
     put(`pony${i}`, pony, c.b.x + sin(a) * RIDERS.out, c.y + 0.3 - (tall + 0.6) * (1 - up) + bob * up, c.b.z + cos(a) * RIDERS.out, { ry: a + PI / 2, rx: -0.1 * cos((s - k.at) * 9), s: RIDERS.size });
   });
 }
+
+/** He comes down off it with a jolt, pole and all. For BODY in src/entities/bossSpecialPoses.js. */
+export const body = ({ k, root }) => { root.y += k([1.74, 0], [1.84, 0.16, 'out'], [1.95, 0, 'in']); };
 
 export const show = {
   color: 0xffc860, flare: [0.46, 0.3, 0.1], plate: 9,

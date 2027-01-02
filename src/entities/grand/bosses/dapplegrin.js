@@ -87,7 +87,7 @@ const moves = {
         if (!u) return;
         const a = w.yaw + e * half;
         const d = 2.4 + (l - 3 - (i % 4) * 1.6) * u;
-        const y = m.y + 2.2 * (1 - u) + h * sin(u * PI) + 0.25;
+        const y = m.y + 2.2 * (1 - u) + h * sin(u * PI) + 0.42;
         // (And there it sticks.)
         put(`chip${i}`, splinter, w.x + sin(a) * d, y, w.z + cos(a) * d, { ry: a, rx: 0.2 + 0.7 * u, rz: i, s: 2 * (1 - clamp01((s - 0.7) / 0.25)) });
       });

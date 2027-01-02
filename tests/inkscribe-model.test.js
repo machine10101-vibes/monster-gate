@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { Group } from 'three';
 import { DROP, SCRIBE_KIND } from '../src/entities/grand/mobs/inkscribe.js';
 import { BOARD, QUILL, SCRIBE_U as U, SPECS } from '../src/entities/grand/scribeForm.js';
+import { hurledStone } from '../src/entities/hurledStone.js';
 import { MONSTER_BUILDERS } from '../src/entities/monsters.js';
 import { box, bright, meshes } from './support/bossBody.js';
 import { mobBody } from './support/mobBody.js';
@@ -56,6 +58,14 @@ test('he dips first; it leaves the nib, or the sleeve, before him; and then he m
     assert.ok(saw.page < 0.6, `${name}: and ${saw.page.toFixed(1)} from the page after`);
     assert.ok(saw.ahead > 0.7 && saw.ball > 0.6, `${name}: ${saw.ahead.toFixed(2)} m before him`);
   }
+});
+
+test('what he flings is a gout of it, with its tail behind it', () => {
+  const g = new Group();
+  hurledStone(g, 'ink', { vx: 12, vy: 0, vz: 0 });
+  g.updateMatrixWorld(true);
+  const all = box(g);
+  assert.ok(meshes(g).length && all.max.x < 0.3 && all.min.x < -0.5 && all.max.y - all.min.y > 0.25, `${all.min.x.toFixed(2)} to ${all.max.x.toFixed(2)}`);
 });
 
 test('left alone he writes on the page; dips, and holds it up; and puts his spectacles back where they were', () => {

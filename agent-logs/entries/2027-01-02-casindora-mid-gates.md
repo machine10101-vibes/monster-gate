@@ -40,3 +40,17 @@ Times are UTC, 2027-01-02. Task: Casindora's mid gates.
 | 06:49 | 1 | `saved-place` | `carnival lies inside it`; a hunter saved in either den came back elsewhere | The dens stood at z 1810-2122, and World 1 lets nobody past 1700. A real fault: nobody could have walked in them | Moved to z 1000, south of Noreldin; passes |
 | 06:49 | 1 | `instance-items` | `carnival/gallopspear craft` | A suit's later pieces ask for up to 8 smithing levels more than the boss's | The suits start 8 below the den's level; passes |
 | 06:54 | 1 | `scripts/gen-roam-spots.mjs`, on a frozen copy | not done after ten minutes | The admin page plays the whole game in a frame behind its door, and started it again and again | That frame kept from loading |
+| 07:00 | 1 | Two blades with writing | the letters stood mirrored on one face | One drawing for both faces | Turned on the far face; both read right |
+| 07:05 | 1 | My play-through | Naeris never appeared in Sylvaranth | My check took a land tile for 128 m; it is 144, so it stood a street short of the town | The right size; passes. No fault in the game |
+| 07:16 | 1 | Adding cards to the environment list | the live list had 54 cards my copy lacked, and its page asks for new cards at the end only | Another session had added Gidra since | Built on the live list, new cards at the end |
+| 01-02 | 1 | Crane suit's collar | no mesh | A `NaN` in its curve | Mended; passes |
+| 01-02 | 1 | Blot's scythe | point dragged in the floor; the dagger's butt 0.30 m from the hand | Held like a sword | Grips of their own; pass |
+| 01-02 | 1 | The Folded Shield | four loose voxels | Gilding wider than the board | Trimmed; passes |
+| 01-02 | 1 | `relicstorybookdagger` | treated as a magic book | Its id has "book" in it | Named apart; passes |
+| 01-02 | 1 | `specials/unfinished.js` | `Cannot access 'show' before initialization` | A file in `specials/` imported its boss's own file, which imports it back | The special holds an empty place that the boss fills |
+| 01-02 | 1 | Bolo, Tick, the clown | toes in the floor; feet left behind in a somersault; a mallet in the floor | Strides and swings borrowed from other bodies | Their own; pass |
+| 07:07 | 1 | `den-monsters` | `dancingbear stands -0.012 from the ground` | The soles reach past the limit of 0.01 | Mended by the crew that made the bear |
+
+## Checklists
+- 161 cards added and claimed ("doing"): 16 monsters, 26 armor, 18 weapons, 8 materials, 93 environment. Icons: nothing new on that list,
+  which has no item icons drawn from models. To be marked done, and the Google Drive copies made again, once this is live.
