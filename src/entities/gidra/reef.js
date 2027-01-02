@@ -2,6 +2,7 @@ import { Group, MeshBasicMaterial, Vector3 } from 'three';
 import { hangForm } from '../formRig.js';
 import { ell, path } from '../giantForm.js';
 import { toneAt, vnoise } from './paint.js';
+import { reachFor } from './puppet.js';
 
 /**
  * What grows on everything that has lain long enough in the Bone Choir (src/entities/gidra/bone.js): branches of coral, barnacles, kelp, rotten cloth, and the
@@ -134,4 +135,39 @@ export function clears(m, U, list) {
     if (long) o.rotation.x += Math.sign(long) * min(1.2, deep / (abs(long) * U)); else o.position.y += deep;
     o.updateMatrixWorld(true);
   }
+}
+
+const W = new Vector3();
+const POLE = new Vector3();
+/**
+ * Many little legs with their knees in the air, as a crab's are: each foot stays where it was put until the body has gone too far from it, and then it is put down
+ * again a little ahead, one set of them waiting for the other. Called from `tick`. `legs`: [[hip, knee, toe, [x, y, z] of the toe as it is carved], ...], left and right
+ * by turns, front to back; `step` how far the body may go from a foot (units), `high` how high it is picked up. Off the floor or dead, they are left as the pose has them.
+ */
+export function scuttle(m, dt, k, legs, U, { step = 4, high = 2.4, secs = 0.13 } = {}) {
+  const { p } = k;
+  const size = m.obj.scale.y || 1;
+  const body = m.model.body;
+  m.model.root.updateMatrixWorld(true);
+  if (k.dead) { m.pup.feet = null; return; }
+  const home = m.model.where[body.name];
+  const F = (m.pup.feet ||= legs.map(() => ({ x: 0, z: 0, fx: 0, fz: 0, u: 1, set: false })));
+  const reach = step * U * size;
+  const [vx, vz] = [m.avx || 0, m.avz || 0];
+  const moving = [0, 1].map((n) => F.some((f, i) => f.u < 1 && (((i >> 1) + i) & 1) === n));
+  legs.forEach(([hip, knee, toe, [x, y, z]], i) => {
+    const f = F[i];
+    const set = ((i >> 1) + i) & 1;
+    body.localToWorld(W.set((x - home[0]) * U, (y - home[1]) * U, (z - home[2]) * U));
+    const [wx, wz] = [W.x + vx * secs, W.z + vz * secs];
+    const far = hypot(wx - f.x, wz - f.z);
+    if (!f.set || far > reach * 6) Object.assign(f, { x: wx, z: wz, u: 1, set: true });
+    else if (f.u === 1 && far > reach && (!moving[1 - set] || far > reach * 2)) { Object.assign(f, { fx: f.x, fz: f.z, u: 0 }); moving[set] = true; }
+    if (f.u < 1) { f.u = min(1, f.u + dt / secs); const e = f.u * f.u * (3 - 2 * f.u); f.x = f.fx + (wx - f.fx) * e; f.z = f.fz + (wz - f.fz) * e; }
+    const g = m.game?.world?.heightAt?.(f.x, f.z);
+    const floor_ = Number.isFinite(g) ? min(m.y + 0.6 * size, max(m.y - 0.6 * size, g)) : m.y;
+    W.set(f.x, floor_ + y * U * size + sin(f.u * PI) * high * U * size, f.z);
+    POLE.set(x * 0.5, 9, 0).normalize().transformDirection(body.matrixWorld);
+    reachFor(p[hip], p[knee], p[toe], W.clone(), POLE, 1);
+  });
 }
