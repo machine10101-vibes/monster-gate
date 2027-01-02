@@ -4,7 +4,7 @@ import { monsterEvents } from '../../monsterDice.js';
 import { beam, boom, chime, gather, hoop as ringOf, lane, later, rise, scatter, thud } from '../../grand/looks.js';
 import { shard } from '../carve.js';
 import { GIDRA_LOOKS } from '../looks.js';
-import { AMBER_L, AQUA_L, GEODE, GLASS, NIGHT, ROSE_L, SILVER, VIOLET_L, cloth, crystal, glowing, lights, metal, plain, toneAt, worn } from '../paint.js';
+import { AMBER_L, AQUA_L, GEODE, GLASS, NIGHT, ROSE_L, SILVER, VIOLET_L, cloth, crystal, glowing, lights, metal, toneAt, worn } from '../paint.js';
 import { TAU, puppetBoss } from '../puppet.js';
 import { SEVEN, last } from '../vault.js';
 

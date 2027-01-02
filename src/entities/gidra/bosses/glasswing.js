@@ -1,7 +1,7 @@
 import { GRAND_KITS } from '../../../data/grandBosses.js';
 import { ell, loft, path } from '../../giantForm.js';
 import { monsterEvents } from '../../monsterDice.js';
-import { beam, boom, chime, edge, gather, hoop as ringOf, lane, later, rise, scatter, thud } from '../../grand/looks.js';
+import { beam, boom, chime, edge, gather, hoop as ringOf, lane, later, scatter, thud } from '../../grand/looks.js';
 import { shard } from '../carve.js';
 import { GIDRA_LOOKS } from '../looks.js';
 import { AMBER_L, AQUA_L, GLASS, NIGHT, VIOLET_L, crystal, fur, glowing, lights, over, plain, vnoise } from '../paint.js';
@@ -13,7 +13,7 @@ import { PAIR, SEVEN, last } from '../vault.js';
  * four panes of it spread, and wherever it has been the floor is covered in colours.
  */
 const KIT = GRAND_KITS.glasswing.kit;
-const { abs, atan2, cos, floor, hypot, max, min, PI, sin } = Math;
+const { abs, atan2, cos, floor, hypot, max, min, sin } = Math;
 const [L, DUST, GLASSY, WARM] = [GIDRA_LOOKS.prism, GIDRA_LOOKS.dust, GIDRA_LOOKS.glass, GIDRA_LOOKS.burn];
 
 /* ------------------------------------------------------------ the body ------------------------------------------------------------ */

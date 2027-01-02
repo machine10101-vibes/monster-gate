@@ -1,5 +1,5 @@
 import { GRAND_KITS } from '../../../data/grandBosses.js';
-import { ell, hoop, less, loft, path } from '../../giantForm.js';
+import { ell, hoop, loft, path } from '../../giantForm.js';
 import { monsterEvents } from '../../monsterDice.js';
 import { beam, boom, chime, gather, hoop as ringOf, lane, later, scatter, thud } from '../../grand/looks.js';
 import { shard } from '../carve.js';
