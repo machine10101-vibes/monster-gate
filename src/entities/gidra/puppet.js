@@ -24,7 +24,9 @@ import { tone } from '../grand/looks.js';
  *                nothing. `name*` is a pair, `nameL` at x and `nameR` at -x, each on its own side's parent where that is a pair too. It wears the piece of
  *                its name, or the one named here (null: none); `{ hide: true }` after it: not seen until a pose shows it (`name~`)
  *   legs         [{ hip, knee, foot, toes, bend, sole, toe, heel, wide }], front before back, each by a pair's name: bend 1 a man's knee, -1 a dog's hock;
- *                sole, toe and heel in units (giveFeet, src/entities/footfall.js). Left out: it has none, and drifts
+ *                sole, toe and heel in units (giveFeet, src/entities/footfall.js). Left out: it has none, and drifts. For one that stands splayed, as a crab or a
+ *                spider does: `swivel` the joint its hip hangs from, which turns to face the foot, and `splay` how far round that is as it stands (0 ahead, PI / 2 straight
+ *                out); the leg itself is carved going out straight ahead (+z) of that joint
  *   feet         what else giveFeet should know (lift, stride, stay...)
  *   ropes        [{ joints, from: [joint, [x, y, z]], len, high, bend, wave, rate, lie }]: a long body that goes where what it follows has gone: see `rope` below
  *   chains       [{ joints, sway, lift, stiff, damp, lag, curl }]: a tail, an ear, a train: each joint comes a little after the one before it
@@ -55,6 +57,7 @@ import { tone } from '../grand/looks.js';
  *   'foot0': [x, y, z, tip], 'feet*'               the legs' own feet, in metres of the model, off the floor as soon as y is (feet*: the front pair, hind*: the back)
  *   up, fwd, side        metres of the model       pitch (nose down), turn (to its left), roll, spin (all the way round: whole turns are not unwound)
  *   sq                   squashed (1: a third flatter)      shake    a shiver, metres      glow   brighter by so much
+ *   whole                its feet turn and tip with its body (1), and do not keep to the way it faces: for a run side-on, a spin, a roll, a fall on its back
  *   gone                 how much of a leap is behind it     free   its feet are not on the floor      let  the other hand lets go
  *   coil                 how far a rope has drawn itself into a ring       flow   how much it waves       rear   how much of its front is up
  */
@@ -65,7 +68,7 @@ const NEVER = { test: () => false };
 const EVERY = 11;
 /** What a pose says outright, and does not add to how it stands. */
 const SAID = /[>@]\.[xyztw]$/;
-const WHOLE = new Set(['up', 'fwd', 'side', 'pitch', 'turn', 'roll', 'spin', 'sq', 'shake', 'glow', 'gone', 'free', 'let', 'coil', 'flow', 'rear']);
+const WHOLE = new Set(['up', 'fwd', 'side', 'pitch', 'turn', 'roll', 'spin', 'sq', 'shake', 'glow', 'gone', 'free', 'whole', 'let', 'coil', 'flow', 'rear']);
 
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
@@ -76,6 +79,8 @@ const _t = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _r = new THREE.Quaternion();
 const _p = new THREE.Quaternion();
+const _m = new THREE.Matrix4();
+const _f = new THREE.Vector3();
 
 /* ------------------------------------------------------------ poses ------------------------------------------------------------ */
 
@@ -159,8 +164,9 @@ function build(spec) {
   }
   const legs = (spec.legs || []).flatMap((l) => [['L', 1], ['R', -1]].map(([k]) => {
     const at = (n) => (n ? p[n.replace('*', k)] : null);
-    return { hip: at(l.hip), knee: at(l.knee), foot: at(l.foot), toes: at(l.toes), bend: l.bend ?? 1, sole: l.sole * U, toe: l.toe * U, heel: l.heel * U, wide: l.wide ?? 1 };
+    return { hip: at(l.hip), knee: at(l.knee), foot: at(l.foot), toes: at(l.toes), bend: l.bend ?? 1, sole: l.sole * U, toe: l.toe * U, heel: l.heel * U, wide: l.wide ?? 1, swivel: at(l.swivel) };
   }));
+  (spec.legs || []).forEach((l, i) => { for (const n of [0, 1]) if (legs[i * 2 + n].swivel) legs[i * 2 + n].swivel.rotation.y = (n ? -1 : 1) * (l.splay ?? PI / 2); });
   const model = { root, body: p[first], mat, tris: form.tris, rest, where, fire, parts: { ...p, body: p[first], head: p[spec.head || 'head'] || p[first], fire, legs: legs.map((l) => l.hip) } };
   model.parts.strikers = (spec.strikers || []).flatMap(([n, kind]) => sides(n).map(([id]) => ({ node: p[id], kind })));
   if (legs.length) {
@@ -216,6 +222,14 @@ function grip(m, spec, g) {
     p[g.hand].parent.getWorldQuaternion(_r).invert();
     p[g.hand].quaternion.slerp(_r.multiply(_q), k);
   }
+}
+
+/** The joint a splayed leg hangs from turned to where its foot is going to be, `at` in the model's space. */
+function face(leg, at) {
+  _m.identity();
+  for (const g of leg.chain) { if (g === leg.swivel) break; g.updateMatrix(); _m.multiply(g.matrix); }
+  _v.copy(at).applyMatrix4(_m.invert()).sub(leg.swivel.position);
+  leg.swivel.rotation.y = atan2(_v.x, _v.z);
 }
 
 const AHEAD = new THREE.Vector3(0, 0, 1);
@@ -489,10 +503,18 @@ export function perform(m, dt, spec, k) {
   /* Its feet. */
   if (W) {
     W.lies = v('free') > 0.02;
+    const whole = clamp(v('whole'), 0, 1);
+    first.updateMatrix();
     W.legs.forEach((leg, i) => {
-      const [x, y, z, tip] = [v(`foot${i}.x`), v(`foot${i}.y`), v(`foot${i}.z`), v(`foot${i}.t`)];
+      let [x, y, z, tip] = [v(`foot${i}.x`), v(`foot${i}.y`), v(`foot${i}.z`) + ahead, v(`foot${i}.t`)];
       leg.held = W.lies || ahead > 0.02 ? 1 : ramp(0.03, 0.12, y);
-      poseFoot(model, i, x, y, z + ahead, tip);
+      if (whole > 0.001) {
+        // Where it would be if it were all one piece with the body: never lower than it stands.
+        _f.copy(leg.rest).sub(home).add(_v.set(x, y, z - ahead)).applyMatrix4(first.matrix).sub(leg.rest);
+        [x, y, z] = [lerp(x, _f.x, whole), lerp(y, max(0, _f.y), whole), lerp(z, _f.z, whole)];
+      }
+      if (leg.swivel) face(leg, _f.set(leg.rest.x + x, leg.rest.y + y, leg.rest.z + z));
+      poseFoot(model, i, x, y, z, tip);
     });
     const handy = m.habit && W.legs.some((_, i) => v(`foot${i}.y`) > 0.02 || abs(v(`foot${i}.z`)) > 0.02);
     W.busy = handy ? { test: () => true } : AT_IT;
