@@ -7,6 +7,7 @@ import { GOODS } from '../src/data/gathering.js';
 import { GRAND_BOSSES, GRAND_MOBS } from '../src/data/grandBosses.js';
 import { LOW_BOSSES } from '../src/data/lowBosses.js';
 import { MID_BOSSES } from '../src/data/midCasBosses.js';
+import { GIDRA_BOSSES } from '../src/data/gidraBosses.js';
 import {
   GRAND_FLASKS, GRAND_FORGED_SUITS, GRAND_FORGED_WEAPONS, GRAND_FOUND_SUITS, GRAND_GEAR_IDS, GRAND_PARTS, GRAND_SUITS, GRAND_TRINKETS,
   MASTER_PIECE_CHANCE, NINE_PIECE_CHANCE,
@@ -50,8 +51,9 @@ const PEOPLE = new Set(GRAND_FOUND_SUITS.map((s) => s.monster));
 /* ------------------------------ who leaves what ------------------------------ */
 
 test('the loot: each of the twenty leaves something for the pack, a weapon, armour and a trinket', () => {
-  // Those of the low halls and of the two in between have lists of their own: tests/low-dens.test.js, tests/mid-dens.test.js.
-  const twenty = Object.entries(GRAND_BOSSES).filter(([type]) => !LOW_BOSSES[type] && !MID_BOSSES[type]);
+  // Those of the low halls and of the two in between have lists of their own: tests/low-dens.test.js, tests/mid-dens.test.js. So have
+  // Gidra's raids: tests/gidra-gear.test.js.
+  const twenty = Object.entries(GRAND_BOSSES).filter(([type]) => !LOW_BOSSES[type] && !MID_BOSSES[type] && !GIDRA_BOSSES[type]);
   assert.equal(twenty.length, 20);
   for (const [type, B] of twenty) {
     const whole = GEAR_DROPS[type].map((d) => gearById(d.id));

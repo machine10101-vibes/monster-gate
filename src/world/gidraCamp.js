@@ -24,7 +24,7 @@ export function buildChartEasel(seed = 1) {
   K.rod([-0.03, 2.28, -0.16], [0.03, 2.28, -0.16], 0.05, 0xb98a35, { stuff: SKIN.BRASS });
   const at = (u, v, out = 0) => { const y = 0.78 + v * 1.16; return [u * 0.86, y, lean(y, 0.07) + out + 0.03 * Math.abs(u) ** 6 * (1 - v)]; };
   K.boards([-0.93, 0.74, lean(0.74, 0.045)], [1.86, 0, 0], [0, 1.24, -0.174], 4, 0.03, (k) => shade(0x7a4d2b, 0.94 + (k % 2) * 0.1));
-  K.cloth(10, 8, (i, j) => at(i / 5 - 1, 1 - j / 8, 0.012), (i, j) => shade(0xd8c79c, 0.93 + hash3(i, j, seed, 71) * 0.1), { stuff: SKIN.PLASTER });
+  K.cloth(10, 8, (i, j) => at(i / 5 - 1, 1 - j / 8, 0.012), (i, j) => shade(0xe6d8b0, 0.93 + hash3(i, j, seed, 71) * 0.1), { stuff: SKIN.PLASTER });
   // The island: a body, four necks with a head on each, a coiled tail; the sea lines round it and a rose.
   K.of(SKIN.DARK);
   const ink = (pts, r, c) => K.line(pts.map(([u, v]) => at(u, v, 0.026)), r, c, { sides: 4, stuff: SKIN.DARK });

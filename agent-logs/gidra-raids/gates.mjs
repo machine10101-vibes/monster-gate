@@ -39,6 +39,7 @@ try {
       return orig(scene, cam);
     };
     await g.world.raise('gidra', { slice: 30 });
+    g.continentRaised();
   });
   for (const [id, den] of Object.entries(CAS_DENS)) {
     if (!den.raid || (ONLY && !ONLY.includes(id))) continue;

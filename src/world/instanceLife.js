@@ -317,6 +317,25 @@ export const INSTANCE_THEMES = {
     hoard: false,
     motes: { style: DRIFT, color: 0xfff2d0, density: 0.26, size: 0.07, span: 6, speed: 0.1, additive: true },
   },
+  // Gidra's three raids are dressed by their own builders; here they get only the floor of their last boss and their air.
+  prismvault: {
+    sigil: { r: 5.2, color: 0xd8c4ff },
+    rock: [0x5a5078, 0xb8acd8],
+    hoard: false,
+    motes: { style: DRIFT, color: 0xf0e6ff, density: 0.34, size: 0.07, span: 7, speed: 0.12, additive: true },
+  },
+  jadecourt: {
+    sigil: { r: 5.2, color: 0x8ae8b0 },
+    rock: [0x5c6a60, 0xb0bca8],
+    hoard: false,
+    motes: { style: FALL, color: 0xffc8d8, density: 0.26, size: 0.1, span: 7, speed: 0.2, additive: false },
+  },
+  bonechoir: {
+    life: [['jelly', 7]], sigil: { r: 5.2, color: 0x4adcc8 },
+    rock: [0x3a4a4c, 0xa8a48c],
+    hoard: false,
+    motes: { style: RISE, color: 0x9ff0e0, density: 0.3, size: 0.08, span: 6, speed: 0.22, additive: true },
+  },
   deeps: {
     life: [['bat', 16]],
     rock: [0x2a2a30, 0x6c6c78],

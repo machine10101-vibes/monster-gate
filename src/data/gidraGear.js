@@ -196,7 +196,7 @@ export const GIDRA_SUITS = [
   },
   {
     id: 'ninefoldset', name: "The General's Harness", monster: 'ninefold', tier: 'metal', role: 'Warrior, Paladin', req: { reqDefense: 98 },
-    stats: { hp: 292, stamina: 54, melee: 0.04 }, bonus: 'Full set: +292 max health, +54 max stamina and +4% melee damage.',
+    stats: { hp: 308, stamina: 62 }, bonus: 'Full set: +308 max health and +62 max stamina.',
     blurb: "Armour made for a man of fired clay and worn by him for two thousand years without once being taken off: small plates of jade and red lacquer laced with gold cord, hundreds upon hundreds, lion masks at the shoulders, and the order of battle written very small on the inside. Dropped piece by piece by General Ninefold.",
     pieces: [
       ['helm', 'ninefoldhelm', 'Helm of Three Commands', 18, 'A tall helm of laced jade plates with a red horsehair plume, gold wings at the temples and a mask of fired clay with a long moustache. It is a stern face. It fits very well.'],

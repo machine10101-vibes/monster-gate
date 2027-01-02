@@ -163,7 +163,7 @@ function caveMapLabels(cave) {
       ...(cave.rooms || []).filter((r) => r.r > 8).map((r) => ({ name: r.name, x: r.x, z: r.z })),
     ];
   }
-  const keeper = { titanfold: 'Urgoth, the Cyclops King', emberdeep: 'Kharzul, the Magma Lord', hellmaw: 'Malzagoth, the Pit Tyrant', riddletomb: 'Ankharet, the Great Sphinx', orrery: 'Auronax, the Sunwound Wyrm', sangrave: 'Lord Vorkhail Sangrave, the Undying', hollowmere: 'Duke Valdric Corvane, the Sunless', loomdeep: 'Ysmera, the Loom-Mother', rimewake: 'Jarl Hrodvar, the Icebound', drycistern: 'Nazreth, the Viper Queen', undercap: 'Grandfather Bolete, the Reeve of Mossbury', squibworks: 'Grand Fusemaster Bangbottle', carnival: 'Mister Midnight, the Ringmaster', storybook: 'The Unfinished Author' }[cave.kind];
+  const keeper = { titanfold: 'Urgoth, the Cyclops King', emberdeep: 'Kharzul, the Magma Lord', hellmaw: 'Malzagoth, the Pit Tyrant', riddletomb: 'Ankharet, the Great Sphinx', orrery: 'Auronax, the Sunwound Wyrm', sangrave: 'Lord Vorkhail Sangrave, the Undying', hollowmere: 'Duke Valdric Corvane, the Sunless', loomdeep: 'Ysmera, the Loom-Mother', rimewake: 'Jarl Hrodvar, the Icebound', drycistern: 'Nazreth, the Viper Queen', undercap: 'Grandfather Bolete, the Reeve of Mossbury', squibworks: 'Grand Fusemaster Bangbottle', carnival: 'Mister Midnight, the Ringmaster', storybook: 'The Unfinished Author', prismvault: 'Vaelith, the Dream of the First Head', jadecourt: 'Oruyen, the Dream of the Second Head', bonechoir: 'Karthoum, the Dream of the Fourth Head' }[cave.kind];
   if (keeper) {
     return [
       { name: keeper, x: cave.nest.x, z: cave.nest.z - 3 },
