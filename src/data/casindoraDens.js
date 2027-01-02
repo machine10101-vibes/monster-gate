@@ -29,6 +29,8 @@ import { ORRERY_DEN, SANGRAVE_DEN } from './grandDens.js';
 import { HOLLOWMERE_DEN, LOOMDEEP_DEN } from './greatDens.js';
 import { CISTERN_DEN, RIMEWAKE_DEN } from './lowDens.js';
 import { SQUIBWORKS_DEN, UNDERCAP_DEN } from './lowCasDens.js';
+import { BONE_DEN, JADE_DEN, PRISM_DEN } from './gidraDens.js';
+import { GID_LANDMARKS, gidToWorld } from './gidra.js';
 
 const T = CAS_TILE;
 const padOf = (id) => PADS.find((p) => p.id === id);
@@ -80,6 +82,13 @@ function lonelyDoor(id, dz) {
   const x = CAS_ORIGIN.x + p.u * T;
   const z = CAS_ORIGIN.z + p.v * T + dz;
   return { gate: { x, z, yaw: 0 }, landing: { x, z: z + 4.8 }, y: p.level };
+}
+
+/** The same on Gidra, at one of its landmarks (src/data/gidra.js). */
+function gidraDoor(id) {
+  const m = GID_LANDMARKS.find((l) => l.id === id);
+  const { x, z } = gidToWorld(m.u, m.v);
+  return { gate: { x, z: z - 5, yaw: 0 }, landing: { x, z: z - 0.2 }, y: m.level };
 }
 
 export const CAS_DENS = {
@@ -491,6 +500,10 @@ export const CAS_DENS = {
   // And Casindora's own two (src/data/lowCasDens.js).
   undercap: UNDERCAP_DEN,
   squibworks: SQUIBWORKS_DEN,
+  // Gidra's three raids (src/data/gidraDens.js).
+  prismvault: PRISM_DEN,
+  jadecourt: JADE_DEN,
+  bonechoir: BONE_DEN,
 };
 
 CAS_DENS.orrery.outer = lonelyDoor('fallen-sphere', 5);
@@ -503,6 +516,9 @@ CAS_DENS.hollowmere.outer = lonelyDoor('drowned-road', -7);
 CAS_DENS.loomdeep.outer = lonelyDoor('silent-well', -5);
 CAS_DENS.undercap.outer = lonelyDoor('hollow-stump', -4);
 CAS_DENS.squibworks.outer = lonelyDoor('powder-door', -5);
+CAS_DENS.prismvault.outer = gidraDoor('cracked-brow');
+CAS_DENS.jadecourt.outer = gidraDoor('cloud-stair');
+CAS_DENS.bonechoir.outer = gidraDoor('open-throat');
 CAS_DENS.blackrock.outer = blackrockDoor();
 CAS_DENS.deeps.outer = durnhalDoor();
 CAS_DENS.mine.outer = copperholdDoor();

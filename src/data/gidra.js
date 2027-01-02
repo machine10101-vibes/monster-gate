@@ -4,7 +4,8 @@
  * clawed foreleg reaches south-east and the tail coils round a lagoon in the south-west.
  *
  * Everything here is drawn in tiles (u east, v south, from the continent's north-west corner), 144 cells to a tile. The
- * ground is made from it by src/world/gidraTerrain.js. There are no towns, roads or monsters on it yet.
+ * ground is made from it by src/world/gidraTerrain.js. There are no towns or roads on it yet; what lives under
+ * it is in src/data/gidraDens.js.
  */
 export const GID_TILE = 144;
 export const GID_COLS = 16;
@@ -144,6 +145,10 @@ export const GID_LANDMARKS = [
   { id: 'twelve-tors', name: 'The Leaning Tors', u: 13.55, v: 7.48, r: 14 },
   { id: 'coral-throne', name: 'The Coral Throne', u: 2.55, v: 8.38, r: 14 },
   { id: 'bride-tree', name: 'The Bride Tree', u: 6.72, v: 7.55, r: 15 },
+  // The ways down into the three raids (src/data/gidraDens.js), on ground laid level at `level` for them.
+  { id: 'cracked-brow', name: 'The Cracked Brow', u: 2.58, v: 1.38, r: 17, level: 6.2 },
+  { id: 'cloud-stair', name: 'The Cloud Stair', u: 7.6, v: 3.05, r: 17, level: 4.5 },
+  { id: 'open-throat', name: 'The Open Throat', u: 13.62, v: 3.15, r: 17, level: 3.9 },
 ];
 
 /** Where the ferry lies and a hunter first sets foot: a sheltered beach on the south of the body. */

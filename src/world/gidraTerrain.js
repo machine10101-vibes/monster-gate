@@ -410,6 +410,9 @@ function towerAt(X, Z) {
   return best;
 }
 
+/** The landmarks with ground laid level under them. */
+const LEVELLED = GID_LANDMARKS.filter((m) => m.level !== undefined);
+
 /* ------------------------------------------------ the plan: lakes and rivers ------------------------------------------------ */
 
 let plan = null;
@@ -526,6 +529,13 @@ export function groundAt(X, Z, lakes = true) {
       g.style = 'tower';
       g.edge = t.edge;
     }
+  }
+  for (const m of LEVELLED) {
+    const k = smoothstep(m.r + 9, m.r - 4, Math.hypot(X - m.u * T, Z - m.v * T));
+    if (!k) continue;
+    g.h = lerp(g.h, m.level, k);
+    g.style = null;
+    g.pool = undefined;
   }
   if (!lakes || !plan) return g;
   for (const l of plan.lakes) {

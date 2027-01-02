@@ -68,6 +68,9 @@ export const INSTANCES = [
   cas('riddletomb', 'greatsphinx', ['tombjackal', 'embalmer', 'sunvizier', 'greatsphinx']),
   cas('orrery', 'sunwyrm', typesOf('orrery')),
   cas('sangrave', 'undyinglord', typesOf('sangrave')),
+  cas('prismvault', 'vaelith', typesOf('prismvault')),
+  cas('jadecourt', 'oruyen', typesOf('jadecourt')),
+  cas('bonechoir', 'karthoum', typesOf('bonechoir')),
   cas('hollowmere', 'sunlessduke', ['courtthrall', 'bloodacolyte', 'gravehusk', ...greatBossesOf('hollowmere')]),
   cas('loomdeep', 'ysmera', ['silkling', 'hiveguard', 'mothcaller', ...greatBossesOf('loomdeep')]),
 ];

@@ -472,7 +472,10 @@ export function applySpawnEdits(list, edits) {
 export function retuneMonster(entry) {
   const stats = STATS[entry?.type];
   if (!stats) return;
-  const { maxHp, level, blowMul, dmg } = tunedStats(entry.type, entry.zone, entry.homeX, entry.homeZ);
+  const { maxHp: rowHp, level, blowMul, dmg } = tunedStats(entry.type, entry.zone, entry.homeX, entry.homeZ);
+  // A raid's monsters stand against more than ten as they did before (server/denCopies.js).
+  const maxHp = Math.round(rowHp * (entry.many || 1));
+  if (entry.rowHp) entry.rowHp = rowHp;
   if (entry.maxHp > 0 && entry.hp > 0) entry.hp = Math.max(1, Math.min(maxHp, Math.round(entry.hp * (maxHp / entry.maxHp))));
   entry.maxHp = maxHp;
   if (entry.hp > maxHp) entry.hp = maxHp;

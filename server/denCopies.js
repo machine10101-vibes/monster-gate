@@ -1,5 +1,6 @@
 import { inFishingCharter } from '../src/data/fishingCharter.js';
 import { INSTANCES, instanceAt } from '../src/data/instances.js';
+import { isRaid, raidHealth } from '../src/data/raids.js';
 
 /**
  * Every instance is its own for each hunter, or for each party: whoever walks into one alone has it to themselves, and only
@@ -17,7 +18,7 @@ export const KEEP_MS = 180_000;
 const SORT_MS = 400;
 const SWEEP_MS = 1000;
 
-const LASTING = ['id', 'type', 'name', 'maxHp', 'level', 'blowMul', 'dmg', 'speed', 'aggro', 'passive', 'zone', 'respawn', 'homeX', 'homeY', 'homeZ', 'pen', 'crew', 'roam', 'roamR', 'customSpawn', 'drops'];
+const LASTING = ['id', 'type', 'name', 'maxHp', 'rowHp', 'many', 'level', 'blowMul', 'dmg', 'speed', 'aggro', 'passive', 'zone', 'respawn', 'homeX', 'homeY', 'homeZ', 'pen', 'crew', 'roam', 'roamR', 'customSpawn', 'drops'];
 const baseId = (id) => String(id).split('@')[0];
 const homeOf = (m) => [m.homeX ?? m.x, m.homeZ ?? m.z];
 
@@ -31,7 +32,8 @@ const freshNode = (n, copy) => ({ ...n, id: `${baseId(n.id)}@${copy}`, denCopy: 
 /**
  * hooks: now(); monsters() and nodes(), the world's lists; add({ monsters, nodes }) and remove(set of both) to change them;
  * partyOf(id); live(id); runOf(id), the group of the finder a hunter is in; lying(copy id, instance), whether something of
- * somebody's lies on the floor there; moved(session, why), when a hunter who is inside has been put into another copy.
+ * somebody's lies on the floor there; moved(session, why), when a hunter who is inside has been put into another copy;
+ * changed(monster), when one has more health or less than it had.
  */
 export function createDenCopies(hooks) {
   const { now } = hooks;
@@ -90,6 +92,7 @@ export function createDenCopies(hooks) {
     for (const m of copy.monsters) {
       const o = was.get(baseId(m.id));
       if (!o) continue;
+      if (o.rowHp) Object.assign(m, { rowHp: o.rowHp, many: o.many, maxHp: o.maxHp });
       Object.assign(m, { hp: o.hp, dead: !!o.dead, respawnAt: o.respawnAt || 0, x: o.x, y: o.y, z: o.z, yaw: o.yaw || 0, state: 'idle' });
       if (o.deathId) m.deathId = o.deathId;
       if (o.damageByPlayer instanceof Map) m.damageByPlayer = new Map(o.damageByPlayer);
@@ -103,6 +106,7 @@ export function createDenCopies(hooks) {
   function restore(copy) {
     for (const m of copy.monsters) {
       const [x, z] = homeOf(m);
+      if (m.rowHp) Object.assign(m, { maxHp: m.rowHp, many: 1 });
       Object.assign(m, { hp: m.maxHp, dead: false, respawnAt: 0, x, y: m.homeY ?? m.y, z, yaw: 0, state: 'idle', controllerId: null, threat: null, targetId: null, challenged: null, special: null, felBolt: null, spikes: null, stunUntil: 0, slowUntil: 0, damageByPlayer: new Map(), arrowsByPlayer: null });
     }
   }
@@ -188,6 +192,19 @@ export function createDenCopies(hooks) {
     }
   }
 
+  /** A raid's monsters are met as the number of hunters in there calls for (src/data/raids.js): those nobody has laid a hand on yet. */
+  function match(copy) {
+    if (!isRaid(copy.inst.id)) return;
+    const k = raidHealth(copy.inside.size);
+    for (const m of copy.monsters) {
+      if ((m.many || 1) === k || m.dead || m.hp !== m.maxHp || m.damageByPlayer?.size) continue;
+      m.rowHp ??= m.maxHp;
+      m.many = k;
+      m.hp = m.maxHp = Math.round(m.rowHp * k);
+      hooks.changed?.(m);
+    }
+  }
+
   function drop(copy) {
     copies.delete(copy);
     for (const [key, c] of held) if (c === copy) held.delete(key);
@@ -205,7 +222,7 @@ export function createDenCopies(hooks) {
   return {
     settle, leave, sort, sweep, company,
     tick(t = now()) {
-      if (t >= sortAt) { sortAt = t + SORT_MS; sort(); }
+      if (t >= sortAt) { sortAt = t + SORT_MS; sort(); for (const copy of copies) if (copy.inside.size) match(copy); }
       if (t >= sweepAt) { sweepAt = t + SWEEP_MS; sweep(t); }
     },
     of: (id) => at(id),

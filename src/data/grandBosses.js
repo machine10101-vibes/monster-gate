@@ -12,6 +12,7 @@
 import { CAS_DENS } from './casindoraDens.js';
 import { bossKit, denKit } from './areaBoss.js';
 import { blast, fan, line, ring, spots, star } from './bossShapes.js';
+import { GIDRA_BOSSES, GIDRA_MOBS } from './gidraBosses.js';
 import { LOW_BOSSES, LOW_MOBS } from './lowBosses.js';
 
 /** The Orrery's colours: old brass, midnight enamel and starlight. */
@@ -237,6 +238,7 @@ export const GRAND_BOSSES = {
     },
   },
   ...LOW_BOSSES,
+  ...GIDRA_BOSSES,
 };
 
 /**
@@ -255,6 +257,7 @@ export const GRAND_MOBS = {
   kennelhound: { den: 'sangrave', name: 'Kennel Hound', level: 108, hp: 640, dmg: 12, speed: 4.8, aggro: 18, scale: 1.25, radius: 0.85, rig: 'four' },
   candlecrawler: { den: 'sangrave', name: 'Candle Crawler', level: 104, hp: 420, dmg: 10, speed: 4.2, aggro: 13, scale: 0.8, radius: 0.75, rig: 'many' },
   ...LOW_MOBS,
+  ...GIDRA_MOBS,
 };
 
 /** Seconds between attacks and how much shorter a windup is below half health, for the nine and for the master. */
@@ -265,6 +268,8 @@ export const MASTER_RAGE = 1.3;
 
 /** Seconds until each stands again: a master, one of the nine (with its household), and the rest. */
 export const GRAND_RESPAWN = { main: 300, nine: 900, mob: 240 };
+/** And in a raid, which takes the better part of an hour: nobody is back while the group is still on its way to the end. */
+export const RAID_RESPAWN = 2700;
 
 /** The way on out of each hall and who holds it shut: [crew or crews, from, to, half the way's width]. */
 const HOUSE_IDS = CAS_DENS.orrery.rooms.slice(2, 11).map((r) => r.id);
@@ -285,7 +290,12 @@ export const RIMEWAKE = lowKit('rimewake', 'rimejarl');
 export const CISTERN = lowKit('drycistern', 'viperqueen');
 export const UNDERCAP = lowKit('undercap', 'bolete');
 export const SQUIBWORKS = lowKit('squibworks', 'bangbottle');
-export const GRAND_KITS_BY_DEN = { orrery: ORRERY, sangrave: SANGRAVE, rimewake: RIMEWAKE, drycistern: CISTERN, undercap: UNDERCAP, squibworks: SQUIBWORKS };
+export const PRISMVAULT = lowKit('prismvault', 'vaelith');
+export const JADECOURT = lowKit('jadecourt', 'oruyen');
+export const BONECHOIR = lowKit('bonechoir', 'karthoum');
+export const GRAND_KITS_BY_DEN = {
+  orrery: ORRERY, sangrave: SANGRAVE, rimewake: RIMEWAKE, drycistern: CISTERN, undercap: UNDERCAP, squibworks: SQUIBWORKS, prismvault: PRISMVAULT, jadecourt: JADECOURT, bonechoir: BONECHOIR,
+};
 
 function ringOf(type) {
   const [room, dx, dz, r] = CAS_DENS[GRAND_BOSSES[type].den].rings[type];
@@ -324,11 +334,11 @@ export const GRAND_STATES = new Set(GRAND_TYPES.flatMap((t) => [...GRAND_KITS[t]
 export const GRAND_STATS = Object.fromEntries([
   ...GRAND_TYPES.map((t) => {
     const { name, level, hp, dmg, speed, main } = GRAND_BOSSES[t];
-    return [t, { name, level, hp, dmg, speed, aggro: main ? 32 : 19, respawn: main ? GRAND_RESPAWN.main : LOW_BOSSES[t] ? GRAND_RESPAWN.mob : GRAND_RESPAWN.nine }];
+    return [t, { name, level, hp, dmg, speed, aggro: main ? 32 : 19, respawn: GIDRA_BOSSES[t] ? RAID_RESPAWN : main ? GRAND_RESPAWN.main : LOW_BOSSES[t] ? GRAND_RESPAWN.mob : GRAND_RESPAWN.nine }];
   }),
   ...GRAND_MOB_TYPES.map((t) => {
     const { name, level, hp, dmg, speed, aggro } = GRAND_MOBS[t];
-    return [t, { name, level, hp, dmg, speed, aggro, respawn: GRAND_RESPAWN.mob }];
+    return [t, { name, level, hp, dmg, speed, aggro, respawn: GIDRA_MOBS[t] ? RAID_RESPAWN : GRAND_RESPAWN.mob }];
   }),
 ]);
 

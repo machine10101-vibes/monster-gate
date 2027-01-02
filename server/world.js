@@ -601,6 +601,7 @@ export class World {
       partyOf: (id) => this.social.parties?.partyOf?.(id) || null,
       runOf: (id) => this.runs.runOf(id),
       lying: (copy, inst) => this.ground.liesIn(copy, inst),
+      changed: (m) => this.dirtyMonsters.add(m.id),
       add: ({ monsters, nodes }) => {
         this.monsters.push(...monsters);
         this.nodes.push(...nodes);

@@ -2,14 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { finderInstance } from '../../src/data/groupFinder.js';
 import { INSTANCES } from '../../src/data/instances.js';
+import { raidHealth } from '../../src/data/raids.js';
 import { KEEP_MS } from '../denCopies.js';
 import { encode, inAoi } from '../protocol.js';
 import { hello, open, startWorld, waitUntil } from './lib/helpers.js';
 
 /** Hunters on real sockets. `see(h)`: the monsters and hunters on their screen, as World 1 has told it. */
-async function start(names) {
+async function start(names, more = {}) {
   let ahead = 0;
-  const srv = await startWorld({ tickMs: 20, now: () => Date.now() + ahead, finderRandom: () => 0 });
+  const srv = await startWorld({ tickMs: 20, now: () => Date.now() + ahead, finderRandom: () => 0, ...more });
   const join = async (name) => {
     const ws = await open(srv.url);
     const h = { ws, name, monsters: new Map(), players: new Map(), copies: [], errors: [], frames: [], send: (type, data = {}) => ws.send(encode(type, data)) };
@@ -272,4 +273,31 @@ test('whoever has just come in is left alone while the Gate is before their eyes
     await ann.go('volcano');
     assert.ok(!(s.arrivingUntil > w.now()), 'not again right after');
   } finally { await w.srv.close?.(); }
+});
+
+test('a raid is made for ten: with more in there, what nobody has touched yet has more to it', async () => {
+  const names = ['Ada', 'Bram', 'Cole', 'Dara', 'Edda', 'Finn', 'Gwen', 'Hale', 'Iona', 'Jory', 'Kit', 'Lark'];
+  const verifyToken = async (token) => {
+    const k = names.findIndex((n) => n.toLowerCase() === token);
+    return k < 0 ? null : { userId: `77777777-7777-4777-8777-${String(k).padStart(12, '0')}`, name: names[k] };
+  };
+  const w = await start(names, { verifyToken });
+  const [lead, ...rest] = w.all;
+  try {
+    w.srv.world.social.bringTogether(w.all.map((h) => h.id), lead.id, true);
+    await lead.go('prismvault');
+    const copy = lead.copy();
+    const row = boss(lead).maxHp;
+    const hurt = copy.monsters.find((m) => m.type !== copy.inst.boss);
+    const was = hurt.maxHp;
+    hurt.hp -= 10;
+    for (const h of rest) await h.go('prismvault');
+    await until(() => copy.inside.size === 12 && boss(lead).maxHp > row);
+    await until(() => boss(lead).maxHp === Math.round(row * raidHealth(12)));
+    assert.equal(boss(lead).hp, boss(lead).maxHp);
+    assert.deepEqual([hurt.hp, hurt.maxHp], [was - 10, was], 'a fight that has begun stays as it was');
+    for (const h of rest.slice(5)) await h.out();
+    await until(() => boss(lead).maxHp === row);
+    assert.equal(boss(lead).hp, row);
+  } finally { await w.srv.close(); }
 });

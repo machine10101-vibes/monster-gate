@@ -122,7 +122,7 @@ test('what a game may say of its party is read with care', () => {
   assert.deepEqual(readPartyClaim({ id: 'pty_1', leader: 'u_a', loot: 'need_greed', members: ['u_a', 'u_b', 'u_a'] }), { id: 'pty_1', leader: 'u_a', loot: 'need_greed', members: ['u_a', 'u_b'] });
   assert.equal(readPartyClaim({ id: 'pty_1', members: ['u_a'] }), null, 'a party of one is none');
   assert.equal(readPartyClaim({ id: '', members: ['u_a', 'u_b'] }), null);
-  assert.equal(readPartyClaim({ id: 'pty_1', members: Array.from({ length: 9 }, (_, i) => `u_${i}`) }), null);
+  assert.equal(readPartyClaim({ id: 'pty_1', members: Array.from({ length: 21 }, (_, i) => `u_${i}`) }), null);
   assert.equal(readPartyClaim({ id: 'pty_1', members: 'u_a,u_b' }), null);
   assert.equal(readPartyClaim(['pty_1']), null);
   assert.equal(readPartyClaim(null), null);
