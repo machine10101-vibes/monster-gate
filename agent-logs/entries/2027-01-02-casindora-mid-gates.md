@@ -49,7 +49,9 @@ Times are UTC, 2027-01-02. Task: Casindora's mid gates.
 | 01-02 | 1 | `relicstorybookdagger` | treated as a magic book | Its id has "book" in it | Named apart; passes |
 | 01-02 | 1 | `specials/unfinished.js` | `Cannot access 'show' before initialization` | A file in `specials/` imported its boss's own file, which imports it back | The special holds an empty place that the boss fills |
 | 01-02 | 1 | Bolo, Tick, the clown | toes in the floor; feet left behind in a somersault; a mallet in the floor | Strides and swings borrowed from other bodies | Their own; pass |
-| 07:07 | 1 | `den-monsters` | `dancingbear stands -0.012 from the ground` | The soles reach past the limit of 0.01 | Mended by the crew that made the bear |
+| 07:07 | 1 | `den-monsters` | `dancingbear stands -0.012 from the ground`, and behind it `malletclown` -0.011 | The soles reach past the limit of 0.01 | Trimmed; pass |
+| 07:25 | 1 | Whole suite, `casindora-character` | `0 lengths of wheat at 1375, 664` | The Torn Tent stood on one of Highmead Crossing's wheat fields. A real fault: ploughed soil showed under the canvas | The field moved 47 m east, to level ground clear of roads and posts; passes |
+| 07:22 | 1 | Looking at the bear | no eyes to be seen | They lay under the brow's fur | Brought forward, larger, with a catch-light |
 
 ## Checklists
 - 161 cards added and claimed ("doing"): 16 monsters, 26 armor, 18 weapons, 8 materials, 93 environment. Icons: nothing new on that list,

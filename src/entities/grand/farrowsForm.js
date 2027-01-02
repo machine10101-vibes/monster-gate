@@ -101,7 +101,7 @@ const thighT = (s) => () => ({ K: 2.1, box: [-4.4, 4.4, -12, 2.4, -4.4, 4.4], bl
 const shinT = (s) => () => ({ K: 2.1, box: [-3.4, 3.4, -10.4, 2.2, -3.6, 3.6], blend: 0.6, core: RED[0], shapes: [...shin('suit', 1.08).map((o) => ({ ...o, d: (x, y, z) => o.d(x, y * 1.08, z) })), hoop('hem', [0, -7.6, 0], 1.95, 0.4, 'y', H)], paint: (q) => (q.tag === 'hem' && q.d <= 0 ? gilt(q, 0.02) : tights(s, 40)(q)) });
 /** Soft boots, with a good deal of floor under them. */
 const foot = (s) => () => ({
-  K: 2.2, box: [-3.2, 3.2, -3, 2.4, -3.2, 6.4], blend: 0.7, core: BROWN[0],
+  K: 2.2, box: [-3.2, 3.2, -2.8, 2.4, -3.2, 6.4], blend: 0.7, core: BROWN[0],
   shapes: [path('boot', [[0, 1.6, 0], [0, -0.5, 0]], 1.9, 2), loft('boot', 'z', [[-2.3, 0, -1, 1.4, 1.4, 1.3], [0, 0, -0.9, 2, 1.8, 1.5], [2.8, s * 0.3, -1.2, 2.5, 1.3, 1.2], [5, s * 0.3, -1.4, 1.9, 0.9, 1.1]]), slab('sole', [s * 0.2, -2.5, 1.3], [2.2, 0.3, 3.5], 0.3)],
   paint: (q) => (q.d > 0 ? 0 : q.tag === 'sole' ? MILK[1] : leather(q, q.z > 3.6 ? 0.06 : -0.06)),
 });

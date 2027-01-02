@@ -58,7 +58,7 @@ export function buildCranewyrm() {
   const legs = thighs.map((hip, i) => ({ hip, knee: shanks[i], foot: feet[i], bend: -1, sole: V.sole * U, toe: 5.4 * U, heel: 3 * U, wide: 0.6 }));
   const model = {
     root, body, mat, tris: form.tris,
-    parts: { body, neck, head, jaw, eyes, tip, wings, fans, pleats, tail, tuft, small, fire, feet, legs: thighs, bust: head, strikers: [{ node: head, kind: 'jaw' }, ...fans.map((node) => ({ node, kind: 'blade' })), { node: tuft, kind: 'blade' }] },
+    parts: { body, neck, head, jaw, eyes, tip, wings, fans, pleats, tail, tuft, small, fire, feet, legs: thighs, bust: head, bustYaw: 0.6, bustRoom: 0.85, strikers: [{ node: head, kind: 'jaw' }, ...fans.map((node) => ({ node, kind: 'blade' })), { node: tuft, kind: 'blade' }] },
   };
   giveFeet(model, { legs, lift: 0.24, soft: 0.02, stride: 0.66, stay: [0.62, 0.4], heels: false, roll: 0.3, busy: AT_IT, air: { test: () => false }, give: 0.9, round: 0.6 });
   model.walk.legs.forEach((L, i) => poseFoot(model, i));

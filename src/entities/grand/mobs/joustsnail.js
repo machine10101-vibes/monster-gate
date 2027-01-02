@@ -70,7 +70,7 @@ export function buildJoustsnail() {
   const leaf = joint(root, [0, 1, 0], 'leaf');
   const flag = joint(root, [0, 1, 0], 'flag');
   leaf.visible = flag.visible = false;
-  const parts = { body: frame, hip: frame, hind, tail, fore, neck, head, plate, plume, horns, lance, hand: lance, sword: lance, shell, leaf, flag, bust: fore, strikers: [{ node: lance, kind: 'blade' }] };
+  const parts = { body: frame, hip: frame, hind, tail, fore, neck, head, plate, plume, horns, lance, hand: lance, sword: lance, shell, leaf, flag, bust: plate, bustYaw: 0.55, bustRoom: 1.15, strikers: [{ node: lance, kind: 'blade' }] };
   const model = { root, body: frame, mat, parts, tris: form.tris, kind: JOUSTSNAIL_KIND, edge: [7 * U, V.point * U] };
   model.runs = CREEP.map((k) => ripples(parts[k], { hind: V.hind, tail: V.tail, fore: V.fore }[k]));
   lay(model, REST, {});
