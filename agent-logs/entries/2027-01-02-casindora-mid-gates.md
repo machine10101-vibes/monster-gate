@@ -87,5 +87,5 @@ Times are UTC, 2027-01-02. Task: Casindora's mid gates.
 
 ## Release status
 - On `claude/gifted-ptolemy-eb2tua`; not merged. Waiting for the owner's word.
-- When it goes live: apply `supabase/migrations/20270102100000_world_reward_mid_casindora.sql` and rename it to the version recorded (six tests name it),
+- The migration was applied on 2027-01-02 as `20270102085728` (the live function's text has the same md5 as the repo file's). Left to do once merged:
   deploy World 1, mark the cards done, make the Google Drive copies again.
