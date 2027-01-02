@@ -563,7 +563,7 @@ export function mirrorGlass(time) {
         float near_ = 0.84 + 0.16 * sin(uTime * 0.21 + seed * 31.0); float sway = 0.07 * sin(uTime * 0.6 + seed * 11.0); vec2 s = vec2(b.x - sway + (seed - 0.5) * 0.5, b.y + 0.1) / near_; float d = body(s); float who = smoothstep(0.05, -0.05, d) * step(0.24, seed);
         col = mix(col, vec3(0.012, 0.008, 0.022), who * 0.9); vec2 e = vec2(abs(s.x) - 0.06, s.y - 1.66); float wink = step(0.06, fract(uTime * 0.13 + seed * 5.0)); col += vec3(1.0, 0.84, 0.5) * who * smoothstep(0.035, 0.012, length(e)) * wink * 1.4; col += vec3(0.7, 0.25, 0.16) * smoothstep(0.05, 0.0, abs(d)) * step(0.24, seed) * 0.22;
         // The silver going at the edges, and the sheen across it.
-        col += vec3(0.3, 0.34, 0.44) * pow(1.0 - abs(dot(eye, vN)), 3.0) * 0.6; col += vec3(0.5, 0.55, 0.7) * smoothstep(0.04, 0.0, abs(fract((q.x + q.y * 0.5) * 0.28 + seed) - 0.5) - 0.03) * 0.07;
+        col += vec3(0.3, 0.34, 0.44) * pow(max(1.0 - abs(dot(eye, vN)), 0.0), 3.0) * 0.6; col += vec3(0.5, 0.55, 0.7) * smoothstep(0.04, 0.0, abs(fract((q.x + q.y * 0.5) * 0.28 + seed) - 0.5) - 0.03) * 0.07;
         float spot = vn(q * 5.0 + seed * 40.0) * 0.6 + vn(q * 14.0) * 0.4; col = mix(col, vec3(0.05, 0.035, 0.03), smoothstep(0.66, 0.82, spot) * 0.6);
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
