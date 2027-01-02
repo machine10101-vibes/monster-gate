@@ -395,7 +395,7 @@ test('the guide in words: the great attack, what falls there and nowhere else, r
   const rows = [{ place: 1, name: '<i>', cls: 'mage', online: true, ms: 72_000, dens: 4, n: 9 }];
   const you = { place: 9, name: 'Ann', cls: 'warrior', me: true, ms: 99_000, dens: 1, n: 1 };
   assert.match(fastestHtml({ rows, you }), /&lt;i&gt;.*1:12.*class="me apart".*1:39/s);
-  assert.match(recordsHtml({ rows, you: null }), /class="pts">4<small> of 33/);
+  assert.match(recordsHtml({ rows, you: null }), /class="pts">4<small> of 35/);
   assert.match(fastestHtml({ rows: [], you: null }), /Nobody has a time/);
 });
 

@@ -274,3 +274,132 @@ export function buildCoralThrone() {
 
 /** What stands round the throne: placed beside it, so each is its own small model. */
 export const throneCorals = () => [buildCoral(31, 'branch', 'flame', 3.2), buildCoral(32, 'pipes', 'violet', 2.6), buildCoral(33, 'brain', 'sea', 2.2), buildCoral(34, 'branch', 'white', 3.4), buildCoral(35, 'fan', 'violet', 3)];
+
+/* ------------------------------------------------------------ the ways into the raids ------------------------------------------------------------ */
+// Each has a rune gate standing in it, twelve metres wide and ten high, with its middle five metres behind the landmark's own.
+
+/** The Cracked Brow: a brow of pale rock as big as a hill, split from the top to the ground, and all seven colours in the split. */
+export function buildCrackedBrow() {
+  const B = new Joiner(951);
+  const S = new Cutter();
+  const G = new Cutter();
+  const C = [0x6c6288, 0x9a90b8, 0xcac2de];
+  const field = (x, y, z) => {
+    const n = (noise3(x * 0.3, y * 0.34, z * 0.3, 952) - 0.5) * 2.2 + (noise3(x * 0.9, y * 0.9, z * 0.9, 953) - 0.5) * 0.7;
+    const dome = (Math.hypot(x / 14.4, Math.max(0, y) / 12.6, (z + 10) / 6.4) - 1) * 6.4;
+    // The ridge over each eye, and the eye, shut.
+    const ridge = Math.hypot((Math.abs(x) - 9.8) * 0.4, (y - 7.4 + (Math.abs(x) - 9) ** 2 * 0.07) * 0.8, z + 5.2) - 1.5;
+    const join = Math.max(0, 2.2 - Math.abs(dome - ridge)) ** 2 / 8.8;
+    const split = 6.7 - y * 0.16 + Math.sin(y * 1.1) * 0.5 - Math.abs(x + Math.sin(y * 0.6) * 0.5);
+    const back = z + 11.4 - Math.max(0, y - 6) * 0.3;
+    return Math.max(Math.min(dome, ridge) - join + n * 0.5, Math.min(split, back + 2));
+  };
+  carve(B, field, [-16, -1.2, -17, 16, 14.6, -2.4], {
+    step: 0.78, smooth: 0.3, seed: 954, stuff: SKIN.STONE,
+    color: (p, n) => {
+      const c = mix(C[0], C[2], clamp(0.26 + p[1] * 0.04 + n[1] * 0.26 + (noise3(p[0] * 0.7, p[1] * 2, p[2] * 0.7, 955) - 0.5) * 0.8, 0, 1));
+      return Math.abs(p[0]) < 7.6 && p[2] > -12 ? mix(c, 0x54407c, 0.4) : c;
+    },
+  });
+  const HUE = [[0x8c2230, 0xe85a5a, 0xffc0b0], [0x9a4a18, 0xf0964a, 0xffdca8], [0x94741c, 0xe8c04c, 0xfff0b4], [0x2a6c3c, 0x62c478, 0xcaf4c8], [0x28608c, 0x60b4e4, 0xd0f0ff], [0x343c94, 0x7480e8, 0xd4d8ff], [0x5e2c90, 0xa86ae4, 0xecd0ff]];
+  for (let k = 0; k < 42; k++) {
+    const s = k % 2 ? 1 : -1;
+    const y = (k / 42) * 7.6;
+    const P = HUE[k % 7];
+    const x = s * (7 - y * 0.16 + hash3(k, 1, 5, 956) * 0.7);
+    const len = 1.1 + hash3(k, 2, 5, 956) * 1.5;
+    (k % 3 === 0 ? G : S).crystal([x, y - 0.1, -6.2 - hash3(k, 3, 5, 956) * 5], [-s * 0.42, 0.72, 0.42], len, len * 0.17 + 0.06, (t) => mix(mix(P[0], P[1], t * 1.4), P[2], clamp(t * 1.5 - 0.7, 0, 1)), { seed: 200 + k, bands: 3, tip: P[2] });
+  }
+  for (let k = 0; k < 9; k++) {
+    const P = HUE[(k * 2) % 7];
+    G.crystal([(k - 4) * 1.5, -0.4, -12.6 + Math.abs(k - 4) * 0.3], [(k - 4) * 0.08, 1, 0.1], 4 + (4 - Math.abs(k - 4)) * 1.5, 0.62, (t) => mix(mix(P[0], P[1], t * 1.4), P[2], clamp(t * 1.5 - 0.7, 0, 1)), { seed: 260 + k, bands: 5, tip: P[2] });
+  }
+  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) S.crystal([s * (9.4 + k * 1.9), 8.6 - k * 1.2, -8.6], [s * (0.3 + k * 0.2), 1, -0.2], 4.6 - k * 1, 0.8 - k * 0.14, (t) => mix(C[0], 0xe8e0ff, t), { seed: 280 + k, bands: 5, tip: 0xf4f0ff });
+  stonesRound(B, 13, 15, 0.7, C, 957, { squash: 0.5 });
+  return [...pieces(B), ...partsOf(S, G)];
+}
+
+/** The Cloud Stair: a gate house of lacquer and tile, and behind it a stair that goes up, and goes on going up after the stone has stopped. */
+export function buildCloudStair() {
+  const B = new Joiner(961);
+  const G = new Joiner(962);
+  const RED = [0x8c2c26, 0x9c342c];
+  const JADE = [0x2f6a58, 0x3c7c66, 0x54967c];
+  const STONE = [0xa09e90, 0xb4b2a2, 0xc6c4b2];
+  for (const s of [-1, 1]) for (const z of [-5, -9.4]) {
+    B.turn([s * 8.2, -0.6, z], 'y', [[1.24, 0], [1.24, 1.1, STONE[1], SKIN.STONE], [0.96, 1.3, STONE[2], SKIN.STONE], [0.8, 1.4, 0xb8903e, SKIN.BRASS], [0.72, 12.2, RED[0], SKIN.WOOD], [0.9, 12.4, 0xb8903e, SKIN.BRASS], [0.9, 12.8, JADE[0], SKIN.CLAY]], { sides: 12 });
+    limb(B, along((t) => [s * 8.2 + Math.cos(t * 11 + s) * 0.9, 1.4 + t * 9.6, z + Math.sin(t * 11 + s) * 0.9], 40), (t) => 0.24 * Math.sin(Math.min(1, t * 3 + 0.14) * 1.57) * (1 - t * 0.3), (t, q, n, k, j) => (j === 0 ? 0xb8903e : JADE[(k + j) % 3]), { sides: 7, stuff: SKIN.MARBLE, up: [1, 0, 0] });
+  }
+  // Two roofs, one over the other, corners up.
+  const roof = (w, d, y, h, ridge) => {
+    for (let side = 0; side < 4; side++) {
+      const long = side % 2 === 0;
+      const [L, D] = long ? [w, d] : [d, w];
+      const at = (i, j) => {
+        const [u, t] = [i / 16 - 0.5, j / 6];
+        const k = 1 - t * (1 - (long ? ridge : 0.02));
+        const Y = y + h * (1 - (1 - t) ** 1.7) + Math.abs(u * 2) ** 4 * (1 - t) * 1.1;
+        const [x, z] = [u * L * k, (D / 2) * (1 - t)];
+        return side === 0 ? [x, Y, z - 7.2] : side === 1 ? [z, Y, -x - 7.2] : side === 2 ? [-x, Y, -z - 7.2] : [-z, Y, x - 7.2];
+      };
+      shell(B, 16, 6, at, (i, j) => (j === 0 ? 0xb8903e : JADE[(i * 2 + j) % 3]), { side: -1, smooth: 0.2, stuff: SKIN.CLAY });
+      shell(B, 16, 6, (i, j) => { const p = at(i, j); return [p[0], p[1] - 0.16, p[2]]; }, () => 0x5a201c, { smooth: 0, stuff: SKIN.WOOD });
+      for (let i = 0; i <= 16; i += 2) limb(B, along((t) => go(at(i, t * 6), [0, 1, 0], 0.04), 6), 0.09, JADE[2], { sides: 4, stuff: SKIN.CLAY });
+    }
+    B.bar([(-w * ridge) / 2, y + h + 0.1, -7.2], [(w * ridge) / 2, y + h + 0.1, -7.2], 0.5, 0.5, JADE[0], { stuff: SKIN.CLAY });
+    for (const s of [-1, 1]) limb(B, [[(s * w * ridge) / 2, y + h, -7.2], [s * (w * ridge * 0.5 + 0.6), y + h + 0.5, -7.2], [s * (w * ridge * 0.5 + 0.5), y + h + 1.3, -7.2]], (t) => 0.3 * (1.1 - t), 0xb8903e, { sides: 6, stuff: SKIN.BRASS });
+  };
+  for (const y of [11.6, 12.5]) for (const z of [-5, -9.4]) B.bar([-9.8, y, z], [9.8, y, z], 0.5, 0.5, y < 12 ? RED[1] : JADE[0], { stuff: SKIN.WOOD });
+  roof(22, 9.4, 12.8, 2.3, 0.62);
+  for (const s of [-1, 1]) for (const z of [-6, -8.4]) B.bar([s * 5, 14.4, z], [s * 5, 16.4, z], 0.5, 0.5, RED[0], { stuff: SKIN.WOOD });
+  roof(14.6, 6.6, 16.2, 2.1, 0.55);
+  // The stair: whole to begin with, then a step here and a step there.
+  for (let k = 0; k < 26; k++) {
+    const gone = Math.max(0, k - 11);
+    const [x, y, z] = [Math.sin(k * 0.24) * gone * 0.34, 0.2 + k * 0.62, -9.6 - Math.min(k, 9) * 0.5 - gone * 0.14];
+    const w = 3.6 - gone * 0.14;
+    B.in([x, y, z], { yaw: gone * 0.12, roll: gone ? (hash3(k, 1, 1, 963) - 0.5) * 0.14 : 0 }, () => {
+      B.box(-w, -0.5, -0.9, w, 0, 0.9, STONE[k % 3], { stuff: SKIN.MARBLE });
+      for (const s of [-1, 1]) if (!gone || k % 3 === 0) B.box(s * w - 0.2, 0, -0.24, s * w + 0.2, 0.9, 0.24, STONE[2], { stuff: SKIN.MARBLE });
+    });
+    if (gone && k % 3 === 0) G.orb([x + w, y + 1.2, z], 0.2, 0xffd890, { rows: 5, sides: 8 });
+  }
+  for (let k = 0; k < 7; k++) B.box(-5.4, -0.5, -2.6 + k * 2, 5.4, 0.05 - (k % 2) * 0.02, -0.7 + k * 2, STONE[k % 3], { stuff: SKIN.STONE });
+  return pieces(B, G);
+}
+
+/** The Open Throat: the jaws of the thing whose bones the whole strand is, propped open, and the ribs of its throat going back behind them. */
+export function buildOpenThroat() {
+  const B = new Joiner(971).of(SKIN.BONE);
+  const G = new Joiner(972);
+  const TEAL = [0x3adcc4, 0xb0fff0];
+  for (let r = 0; r < 4; r++) {
+    const [w, h, z] = [8.4 - r * 0.8, 14.4 - r * 2, -4.6 - r * 3];
+    for (const s of [-1, 1]) {
+      const pts = along((t) => [s * (w - t ** 2.5 * (w - 0.3)), -1 + Math.sin(t * 1.57) * h, z + Math.sin(t * 3.1) * (r ? -0.3 : 1.6)], 22);
+      limb(B, pts, (t, q) => (r ? 0.8 : 1.36) * (1.08 - t * 0.5) * (1 + Math.cos(q * 2) * 0.16), null, { sides: 11, up: [0, 0, 1], stuff: SKIN.BONE, paint: bone(973 + r) });
+      if (r) continue;
+      // The teeth: every one as long as a hunter, and all pointing in.
+      for (let k = 3; k < 19; k++) {
+        const t = k / 22;
+        const p = pts[k];
+        const d = [-s * (0.92 - t * 0.66), -t * 0.96, 0.24];
+        const L = Math.hypot(...d);
+        const u = d.map((v) => v / L);
+        const len = 1.5 + (k % 3) * 0.5;
+        limb(B, [go(p, u, 0.7), go(p, u, 0.7 + len * 0.55), go(p, [u[0], u[1] - 0.16, u[2] + 0.1], 0.8 + len)], (q) => 0.36 * (1.06 - q), null, { sides: 7, stuff: SKIN.BONE, paint: (q) => mix(0xb8a880, 0xf4ecd6, q) });
+      }
+    }
+  }
+  // The chin it rests on, sunk in the sand, and the roof of the mouth between the jaws.
+  for (const s of [-1, 1]) {
+    blobby(B, [s * 8.8, 0, -4.4], [2.6, 1.7, 2.6], (n, i, j) => mix(OLD.lo, OLD.hi, hash3(i, j, 975, 1) * 0.5 + n[1] * 0.3 + 0.2), { sides: 12, rows: 6, stuff: SKIN.BONE });
+    blobby(B, [s * 2.6, 14, -6.6], [2.7, 1.5, 4.4], (n, i, j) => mix(OLD.lo, OLD.hi, hash3(i, j, 976, 1) * 0.5 + n[1] * 0.3 + 0.2), { sides: 12, rows: 6, stuff: SKIN.BONE });
+    blobby(B, [s * 4.1, 14.5, -4.6], [0.9, 0.9, 0.7], 0x2a2620, { sides: 9, rows: 5, stuff: SKIN.DARK });
+    G.orb([s * 4.15, 14.5, -3.94], 0.32, TEAL[0], { rows: 5, sides: 9 });
+    for (let k = 0; k < 4; k++) limb(B, [[s * (2.2 + k * 0.7), 14.3 - k * 0.24, -5.6 - k * 1.1], [s * (4.4 + k * 1.1), 16.4 - k * 0.6, -7.6 - k * 0.9], [s * (6 + k * 1.3), 18.6 - k * 1.2, -10 - k * 0.6]], (t) => 0.56 * (1.1 - t), null, { sides: 7, stuff: SKIN.BONE, paint: bone(980 + k) });
+  }
+  for (let k = 0; k < 16; k++) { const s = k % 2 ? 1 : -1; G.orb([s * (6.9 - (k % 4) * 0.5), 0.4 + k * 0.42, -7 - (k % 5) * 1.5], 0.1, TEAL[k % 2], { rows: 3, sides: 6 }); }
+  stonesRound(B, 11.5, 13, 0.7, [OLD.lo, OLD.mid, OLD.hi], 977, { squash: 0.5 });
+  return pieces(B, G);
+}

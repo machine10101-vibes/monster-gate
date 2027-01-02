@@ -63,6 +63,8 @@ const ROWS = [
   ['moonbound', 'moonbound', 'Moonbound', 'moonboundset', 'black leather trimmed in short grey fur', 'A broken silver chain crosses the chest, bound so it cannot ring.'],
   ['belfryfiend', 'belfry', 'Belfry', 'belfryset', 'grey hide the colour of belfry stone', 'A cracked bronze bell hangs at the middle, its clapper bound.', { stamina: 138, crit: 0.23 }],
   ['sunwyrm', 'sunwound', 'Sunwound', 'sunwyrmset', 'thin gold scales over blued leather', 'A small brass sun turns at the breast.', { stamina: 140, crit: 0.23 }],
+  ['dapplegrin', 'gallop', 'Gallop', 'gallopset', 'dapple-grey hide painted and varnished over', 'One carved rose is kept, at the collar.', { stamina: 86, crit: 0.15 }],
+  ['cranewyrm', 'cranefold', 'Cranefold', 'craneset', 'waxed white paper folded flat against the ribs', 'A red cord closes it, and there is one small crane on the end.'],
   ['ysmera', 'eightlimb', 'Eightlimb', 'ysmeraset2', 'black hide laced in silver', 'A white hourglass is kept at the breast.'],
 ];
 

@@ -375,6 +375,10 @@ const STYLES = {
   sporeball: { core: 0xe6f7ff, c1: 0x6ab8ff, size: 2.5, trail: [0x6a7ae0, 0.5, 0.4], sparks: [0xd0ecff, 0x6ab8ff, 0xd8b8ff], rate: 54, light: 0x6ab8ff, coreSize: 0.24, boulder: 'spore' },
   // The Squibworks: a Fireworker's rocket.
   squibrocket: { core: 0xfffbe8, c1: 0xff9a30, size: 1.9, trail: [0xffd84a, 0.55, 0.3], sparks: [0xfffbe8, 0xffd84a, 0x4ac0ff], rate: 64, smoke: true, smokeCol: 0xa8a098, light: 0xff9a30, coreSize: 0.16, boulder: 'rocket' },
+  // The Midnight Carnival: a knife, turning over.
+  thrownknife: { core: 0xf4f8ff, c1: 0xb8d8ff, size: 1.1, trail: [0xc8d4e8, 0.3, 0.2], sparks: [0xffffff, 0xb8d8ff, 0xffc860], rate: 16, light: 0xb8d8ff, coreSize: 0.05, boulder: 'knife' },
+  // The Unwritten Tale: a gout of ink, dark, with a wet light on it.
+  inkgout: { core: 0x8ab0ff, c1: 0x3a5ab8, size: 0.9, trail: [0x1a1c2c, 0.5, 0.4], sparks: [0x1a1c2c, 0x0c0c16, 0x3e4468], rate: 46, smoke: true, smokeCol: 0x0c0c16, light: 0x7a90b8, coreSize: 0.05, boulder: 'ink' },
   hexbolt: { core: 0xf0e4ff, c1: 0xb06aff, size: 2.2, trail: [0x7e34cc, 0.5, 0.34], sparks: [0xe2c4ff, 0xb06aff, 0x6a2ad8], rate: 56, smoke: true, smokeCol: 0x1a0e2a, light: 0xb06aff, coreSize: 0.3 },
   // The throne casters: a Lightbearer's bolt of white-gold light in a blue shell, a Hellcaster's burning coal.
   lightbolt: { core: 0xfffef2, c1: 0xffd66a, size: 2.6, trail: [0x6fb8ff, 0.52, 0.34], sparks: [0xfffef2, 0xffd66a, 0x6fb8ff], rate: 58, light: 0xffd66a, coreSize: 0.32 },
@@ -689,6 +693,18 @@ export function endProjectile(game, p, ground) {
       vfx.sparks(x, y, z, [0xe6f8ff, 0x4ac0ff, 0x4ac0ff, 0x1a62b0], 24, 6.4, 0.09, 0.6, 4);
       vfx.sparks(x, y, z, [0xfffbe8, 0xffd84a], 10, 2.6, 0.09, 0.5, 3);
       vfx.ring(x, y, z, { axis: 'cam', color: 0x4ac0ff, r0: 0.1, r1: 1.5, life: 0.3, thick: 0.12 });
+      break;
+    case 'thrownknife':
+      vfx.glow(x, y, z, 0xf4f8ff, 0.9, 0.1, { grow: 0.4 });
+      vfx.sparks(x, y, z, [0xffffff, 0xb8d8ff, 0xffc860], 12, 5, 0.07, 0.34, 8);
+      vfx.ring(x, y, z, { axis: 'cam', color: 0xd8e6ff, r0: 0.08, r1: 0.8, life: 0.2, thick: 0.1 });
+      break;
+    case 'inkgout':
+      // It bursts, and it does not wash out.
+      vfx.glow(x, y, z, 0x7a90b8, 1.1, 0.12, { grow: 0.5 });
+      vfx.debris(x, y, z, { color: [0x1a1c2c, 0x0c0c16, 0x3e4468], count: 16, speed: 4.6, up: 3.2, size: [0.06, 0.18], life: 0.9 });
+      vfx.sparks(x, y, z, [0x8ab0ff, 0x3e4468, 0x1a1c2c], 12, 4, 0.08, 0.4, 9);
+      vfx.ring(x, y, z, { axis: 'cam', color: 0x3e4468, r0: 0.1, r1: 1.3, life: 0.28, thick: 0.16 });
       break;
     case 'rimeshard':
       vfx.glow(x, y, z, 0xf4fbff, 1.1, 0.14, { grow: 0.5 });

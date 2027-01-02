@@ -54,6 +54,7 @@ test('first-clear weapons consume locally obtainable parts and level-appropriate
     ['cisternkey', 30, 'steel_bar', { urnshell: 3, viperscale: 6 }],
     ['sextonspade', 25, 'iron_bar', { bellowskin: 2, capleather: 6 }],
     ['kegmaul', 35, 'steel_bar', { powdertusk: 2, kettlecopper: 6 }],
+    ['inkblotscythe', 70, 'adamite_bar', { livingink: 5, looseleaf: 6 }],
   ]) {
     const g = gearById(id);
     const p = new Progress();

@@ -1,6 +1,6 @@
 // Screenshots of a den in a local (guest) hunt: from the game's own camera as a hunter sees it, and from fixed cameras.
 // Run: DEN=varkarn|titanfold|emberdeep|tide|sobekar|morrowgaunt|bellwarden|velthra|skyrend|quagmaw|grimthresh node agent-logs/den-looks/look.mjs <tag>
-// ROOT=checkout to photograph; HUD=1 keeps the health bars; ONLY=arrive,boss; OUT=dir; WAIT=ms per view; W/H=size; PORT; HOUR=0..24 holds the hour, for a den under the open sky. The views are in views.mjs beside this file.
+// ROOT=checkout to photograph; HUD=1 keeps the health bars; BARE=1 leaves its monsters out; ONLY=arrive,boss; OUT=dir; WAIT=ms per view; W/H=size; PORT; HOUR=0..24 holds the hour, for a den under the open sky. The views are in views.mjs beside this file.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 const HERE = new URL('.', import.meta.url).pathname;
@@ -36,7 +36,7 @@ try {
     const c = g.roster.chars[0]; g.charSelect.selectedId = c.id; g.enterWorld(c);
   });
   await page.waitForFunction(() => window.__game?.started, null, { timeout: 120000 });
-  const info = await page.evaluate(async ([DEN, HOUR]) => {
+  const info = await page.evaluate(async ([DEN, HOUR, BARE]) => {
     const g = window.__game;
     if (HOUR !== null) {
       const set = g.sky.setHour.bind(g.sky);
@@ -64,6 +64,7 @@ try {
     };
     const { enterCave } = await import('/src/world/cave.js');
     const t0 = performance.now();
+    if (BARE) { den.prepare?.(); den.posts.length = 0; }
     enterCave(g, den);
     const built = Math.round(performance.now() - t0);
     await new Promise((r) => setTimeout(r, 1200));
@@ -82,7 +83,7 @@ try {
     }, 30);
     return { w: den.w, d: den.d, spawn: den.spawn, nest: den.nest, origin: den.origin, name: den.name, lights: den.lights.length, builtMs: built,
       mobs: g.monsters.filter((m) => den.contains(m.x, m.z)).length };
-  }, [DEN, HOUR]);
+  }, [DEN, HOUR, !!process.env.BARE]);
   console.log(JSON.stringify(info));
   const { x: ox, z: oz } = info.origin;
   for (const [name, v] of Object.entries(views)) {

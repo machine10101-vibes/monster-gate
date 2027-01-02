@@ -26,6 +26,7 @@ import { CASINDORA_TX0, CONTINENTS, SEAM_Z, continentAt, continentById } from '.
 import { FAR_MAPS, farPicture, farTiles } from './farMap.js';
 import { GidraStream } from './gidraLand.js';
 import { inkLand } from './landInk.js';
+import { buildGidraCamp } from './gidraCamp.js';
 import { buildGidraLanding } from './gidraLanding.js';
 import { warmGidra } from './gidraModels.js';
 import { framePlaymapCanvas, paintMapDecks, paintNorthSea, rasterPlaymap } from './playmap.js';
@@ -950,6 +951,8 @@ export class World {
     this.placeCampGate(this.loomdeep, CAS_DENS.loomdeep, 'loomdeep-gate', 0xc8a8ff);
     this.placeCampGate(this.undercap, CAS_DENS.undercap, 'undercap-gate', 0x6ab8ff);
     this.placeCampGate(this.squibworks, CAS_DENS.squibworks, 'squibworks-gate', 0xff8a3a);
+    this.placeCampGate(this.carnival, CAS_DENS.carnival, 'carnival-gate', 0xff5aa0);
+    this.placeCampGate(this.storybook, CAS_DENS.storybook, 'storybook-gate', 0x8ab0ff);
     yield;
     this.falenstineWays = layFalenstineWays(this);
 
@@ -986,8 +989,13 @@ export class World {
     if (!this.whole) for (const done of warmGidra()) yield [0.3 + done * 0.5, 'Waking the hydra'];
     placeTeleportPortals(this);
     buildGidraLanding(this);
+    buildGidraCamp(this);
     yield;
     this.layInstances();
+    // The ways into the three raids, each at a landmark of its own (gidraDress.js).
+    this.placeGateOf(this.prismVault, CAS_DENS.prismvault, 'prismvault-gate', 0xb79cff);
+    this.placeGateOf(this.jadeCourt, CAS_DENS.jadecourt, 'jadecourt-gate', 0xffb45a);
+    this.placeGateOf(this.boneChoir, CAS_DENS.bonechoir, 'bonechoir-gate', 0x5cecd4);
     yield [0.85, 'Painting the final touches'];
     this.finalize();
   }
@@ -1035,7 +1043,12 @@ export class World {
     this.dryCistern = cas.drycistern;
     this.undercap = cas.undercap;
     this.squibworks = cas.squibworks;
-    this.casDens = [cas.deeps, cas.sewers, cas.mine, cas.blackrock, cas.titanfold, cas.emberdeep, cas.hellmaw, cas.riddletomb, cas.orrery, cas.sangrave, cas.hollowmere, cas.loomdeep, cas.rimewake, cas.drycistern, cas.undercap, cas.squibworks];
+    this.carnival = cas.carnival;
+    this.storybook = cas.storybook;
+    this.prismVault = cas.prismvault;
+    this.jadeCourt = cas.jadecourt;
+    this.boneChoir = cas.bonechoir;
+    this.casDens = [cas.deeps, cas.sewers, cas.mine, cas.blackrock, cas.titanfold, cas.emberdeep, cas.hellmaw, cas.riddletomb, cas.orrery, cas.sangrave, cas.hollowmere, cas.loomdeep, cas.rimewake, cas.drycistern, cas.undercap, cas.squibworks, cas.carnival, cas.storybook, cas.prismvault, cas.jadecourt, cas.bonechoir];
     // Theirs too are made on entry, so the gate covers the wait (cave.js, goThrough).
     for (const den of this.casDens) den.opened = false;
     // The mine's ore are World 1 nodes: registered now so node states reach them before anyone goes down.
@@ -2838,7 +2851,11 @@ export class World {
    * Castle Hollowmere (the Drowned Road, src/world/hollowmere.js) or the Loomdeep (the Silent Well, src/world/loomdeep.js).
    */
   placeCampGate(den, def, name, color) {
-    if (!den || !this.lands?.some((l) => l.kind === 'falenstine')) return;
+    if (den && this.lands?.some((l) => l.kind === 'falenstine')) this.placeGateOf(den, def, name, color);
+  }
+
+  /** The rune gate of a den, at the door its plan gives it, with a light before it. */
+  placeGateOf(den, def, name, color) {
     const g = den.outerGate;
     const y = def.outer.y;
     this.buildGroundY = y;

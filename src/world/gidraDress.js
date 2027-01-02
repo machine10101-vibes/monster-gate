@@ -30,11 +30,22 @@ const WALLS = {
   'twelve-tors': [[0, 0, 2.9], [6, 2.6, 2.4], [-5.4, 3.4, 2.3], [0.8, -6.2, 2.4]],
   'coral-throne': [[0, -1.2, 2.6], [3, -1.6, 1.6], [-3, -1.6, 1.6]],
   'bride-tree': [[0, 0, 1.8]],
+  // The ways into the raids: what stands beside each gate and behind it. The gates are world.js's.
+  'cracked-brow': [-1, 1].flatMap((s) => [[s * 8.6, -6.2, 2.4], [s * 11.4, -7.4, 2.6], [s * 7.4, -10, 2.6], [s * 10.6, -11, 3], [s * 4.4, -12.4, 3]]).concat([[0, -13, 3.2]]),
+  'cloud-stair': [-1, 1].flatMap((s) => [[s * 8.2, -5, 1.3], [s * 8.2, -9.4, 1.3], [s * 4, -9.6, 1.6]]).concat([[0, -9.8, 2.4]]),
+  'open-throat': [-1, 1].flatMap((s) => [[s * 8.4, -4.6, 1.7], [s * 7.7, -7.8, 1.5], [s * 6.9, -10.6, 1.4], [s * 5.8, -13.2, 1.3]]).concat([[0, -9.4, 2.6], [-3, -9, 2], [3, -9, 2]]),
+};
+/** What is set about one: [model, which of its list, x, z, turn, how wide it stands], about its middle before it is turned. */
+const ABOUT = {
+  'cracked-brow': [...[[-9.4, 1.6, 0], [10, 2.4, 1], [-12.6, -2, 3], [13, -1.4, 2], [-6.6, 9, 4], [7.4, 9.6, 5]].map(([x, z, k]) => ['raidPrisms', k, x, z, k * 1.3, 0.8]), ['raidStones', 0, -8.6, 5.6, 0.7, 1.1], ['raidStones', 1, 9.6, 6.6, -0.8, 1.1]],
+  'cloud-stair': [...[-1, 1].flatMap((s) => [['raidLions', s > 0 ? 1 : 0, s * 5.4, 2.4, -s * 0.25, 1], ['raidLanterns', 0, s * 7.6, 6, s > 0 ? Math.PI : 0, 0.4], ['raidLanterns', 1, s * 7.6, 11, s > 0 ? Math.PI : 0, 0.4], ['raidBanners', s > 0 ? 1 : 0, s * 9.4, 1, 0, 0.45], ['raidBlossom', s > 0 ? 1 : 0, s * 12.4, 4.6, s, 1]])],
+  'open-throat': [['raidWhale', 0, -11, 3.4, 0.9, 1.9], ['raidBells', 0, 10.4, 4, -0.7, 1.5], ['raidCoral', 0, 7.2, 1.4, 0, 0.7], ['raidCoral', 1, -6.8, -0.4, 1, 0.7], ['raidCoral', 3, 12.6, -1.4, 2, 0.7], ['raidCoral', 4, -13, -3.4, 0.4, 0.8], ['raidGraves', 0, -6.6, 9, 0.5, 0.6], ['raidGraves', 1, 6.8, 9.6, -0.4, 0.6], ['raidGraves', 2, 9.4, 8.6, -0.7, 0.6]],
 };
 /** Each landmark's model and how it is turned. */
 const GREAT = {
   heartstone: ['heartstone', 0], 'first-prism': ['firstPrism', 0], 'ember-king': ['emberKing', 0], 'jade-gate': ['jadeGate', 0.3], 'old-breath': ['oldBreath', 0], 'mother-cap': ['motherCap', 0], anvil: ['anvil', -0.3],
   'lone-baobab': ['greatBaobab', 0], 'hydra-skull': ['hydraSkull', -0.7], 'long-ribs': ['longRibs', -0.45], 'twelve-tors': ['leaningTors', 0], 'coral-throne': ['coralThrone', 0.5], 'bride-tree': ['brideTree', 0],
+  'cracked-brow': ['crackedBrow', 0], 'cloud-stair': ['cloudStair', 0], 'open-throat': ['openThroat', 0],
 };
 
 /**
@@ -159,6 +170,10 @@ export function* dressGidTile(world, tile, data, ctx) {
     const c = Math.cos(turn);
     const s = Math.sin(turn);
     for (const [x, z, r] of WALLS[m.id]) ctx.circle(WX + lx + x * c + z * s, WZ + lz - x * s + z * c, r);
+    for (const [list, k, x, z, yaw, r] of ABOUT[m.id] || []) {
+      const at = [lx + x * c + z * s, lz - x * s + z * c];
+      if (at[0] > 1 && at[1] > 1 && at[0] < T - 1 && at[1] < T - 1) put(G[list][k], at[0], at[1], turn + yaw, 1, r);
+    }
     if (m.id === 'coral-throne') G.throneCorals.forEach((parts, k) => {
       const a = 0.5 - Math.PI / 2 + (k - 2) * 0.72;
       const at = [lx + Math.cos(a) * 7.6, lz + Math.sin(a) * 7.6];

@@ -33,7 +33,7 @@ export const MONSTER_MIN_LEVEL = {
 export function npcIds() {
   const ids = new Set();
   const grab = (text, re = /\bid: '([A-Za-z0-9_-]+)'/g, prefix = '') => { for (const m of text.matchAll(re)) ids.add(prefix + m[1]); };
-  for (const file of ['src/entities/ambient.js', 'src/world/gilantre.js', 'src/data/falenstineFolk.js', 'src/world/elven.js', 'src/world/northJungle.js', 'src/world/fishingVillage.js', 'src/world/fishingCharterDen.js', 'src/world/ring.js']) grab(src(file));
+  for (const file of ['src/entities/ambient.js', 'src/world/gilantre.js', 'src/data/falenstineFolk.js', 'src/world/elven.js', 'src/world/northJungle.js', 'src/world/fishingVillage.js', 'src/world/gidraCamp.js', 'src/world/fishingCharterDen.js', 'src/world/ring.js']) grab(src(file));
   // Falenstine folk are person('<id>', ...) and spawn as falenstine_<id>.
   grab(src('src/data/falenstineFolk.js'), /\bperson\('([a-z_-]+)'/g, 'falenstine_');
   // Class trainers there keep a plain id of their own.

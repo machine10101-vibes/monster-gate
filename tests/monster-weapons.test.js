@@ -71,7 +71,7 @@ test('monster bows carry a drawable string', () => {
 
 
 /** One-handed hammers a boss drops whole. */
-const RARE_HAMMERS = ['varkarnhammer', 'gorrimhammer', 'blackrockhammer', 'oramundhammer', 'orsolenhammer', 'vanehammer', 'sigrunnhammer', 'bangbottlehammer'];
+const RARE_HAMMERS = ['varkarnhammer', 'gorrimhammer', 'blackrockhammer', 'oramundhammer', 'orsolenhammer', 'vanehammer', 'sigrunnhammer', 'bangbottlehammer', 'paperqueenhammer'];
 
 test('all single-handed hammer catalog entries build valid voxel models', async () => {
   const { GEAR } = await import('../src/data/catalog.js');

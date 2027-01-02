@@ -11,6 +11,16 @@ import { HEAVEN } from './juggernaut.js';
 import { BLADE_STORM } from './shadowKing.js';
 import * as WYRM from './grand/specials/sunwyrm.js';
 import * as LORD from './grand/specials/undyinglord.js';
+import * as FARROWS from './grand/specials/farrows.js';
+import * as BOLO from './grand/specials/strongman.js';
+import * as BLOT from './grand/specials/inkblot.js';
+import * as CREASE from './grand/specials/foldedknight.js';
+import * as MATE from './grand/specials/paperqueen.js';
+import * as CRANES from './grand/specials/cranewyrm.js';
+import * as END from './grand/specials/unfinished.js';
+import * as MIDNIGHT from './grand/specials/ringmaster.js';
+import * as CAROUSEL from './grand/specials/dapplegrin.js';
+import * as SEER from './grand/specials/pennyseer.js';
 
 /**
  * How each boss moves through its signature attack (src/data/bossSpecials.js). All of it is keyed on seconds from the
@@ -28,6 +38,12 @@ const { sin, cos, PI } = Math;
 /** [when, pose or null for the way he stands, ease]. */
 export const RIG = {
   ...(LORD.rig && { undyinglord: LORD.rig }),
+  farrows: FARROWS.rig,
+  ringmaster: MIDNIGHT.rig,
+  strongman: BOLO.rig,
+  foldedknight: CREASE.rig,
+  paperqueen: MATE.rig,
+  unfinished: END.rig,
   pirateking: BROADSIDE,
   darkprince: WALTZ,
   holyjuggernaut: HEAVEN,
@@ -59,6 +75,10 @@ export const BODY = {
   },
   ...(WYRM.body && { sunwyrm: WYRM.body }),
   ...(LORD.body && { undyinglord: LORD.body }),
+  inkblot: BLOT.body,
+  dapplegrin: CAROUSEL.body,
+  pennyseer: SEER.body,
+  cranewyrm: CRANES.body,
   // (Gidra's three go through theirs by rows of their own: `special` in src/entities/gidra/puppet.js.)
   vaelith: () => {}, oruyen: () => {}, karthoum: () => {},
   darkprince: ({ s, k, root }) => {

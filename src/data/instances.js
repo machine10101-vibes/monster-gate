@@ -58,6 +58,8 @@ export const INSTANCES = [
   cas('drycistern', 'viperqueen', typesOf('drycistern')),
   cas('undercap', 'bolete', typesOf('undercap')),
   cas('squibworks', 'bangbottle', typesOf('squibworks')),
+  cas('carnival', 'ringmaster', typesOf('carnival')),
+  cas('storybook', 'unfinished', typesOf('storybook')),
   cas('sewers', 'giantrat', ['giantrat']),
   cas('mine', 'tuskbeetle'),
   cas('deeps', 'tuskbeetle'),

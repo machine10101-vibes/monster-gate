@@ -4,6 +4,11 @@ import { greatProcs } from './greatProcs.js';
 import { grandProcs } from './grandProcs.js';
 import { lowProcs } from './lowProcs.js';
 import { lowCasProcs } from './lowCasProcs.js';
+import { carnivalProcs } from './carnivalProcs.js';
+import { storybookProcs } from './storybookProcs.js';
+import { prismProcs } from './prismProcs.js';
+import { jadeProcs } from './jadeProcs.js';
+import { boneProcs } from './boneProcs.js';
 
 const TAU = Math.PI * 2;
 const near = (game, m, r) => (game.monsters || []).filter((o) => o !== m && !o.dead && Math.hypot(o.x - m.x, o.z - m.z) <= r);
@@ -818,6 +823,15 @@ Object.assign(FIRE, lowProcs({ near, nearest, chest, bonusHit }));
 
 // The Undercap's and the Squibworks' six (src/systems/lowCasProcs.js).
 Object.assign(FIRE, lowCasProcs({ near, nearest, chest, bonusHit }));
+
+// The Midnight Carnival's five (src/systems/carnivalProcs.js).
+Object.assign(FIRE, carnivalProcs({ near, nearest, chest, bonusHit }));
+
+// The Unwritten Tale's five (src/systems/storybookProcs.js).
+Object.assign(FIRE, storybookProcs({ near, nearest, chest, bonusHit }));
+
+// Gidra's three raids, eight each.
+for (const procs of [prismProcs, jadeProcs, boneProcs]) Object.assign(FIRE, procs({ near, nearest, chest, bonusHit }));
 
 /** Fires one monster's proc on m. Returns false if there is no such proc. */
 export function fireRareProc(game, monster, m, dmg) {

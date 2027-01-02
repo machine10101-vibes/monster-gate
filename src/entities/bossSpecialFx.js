@@ -4,6 +4,16 @@ import { monsterEvents } from './monsterDice.js';
 import { soilOf } from './strikeFx.js';
 import * as WYRM from './grand/specials/sunwyrm.js';
 import * as LORD from './grand/specials/undyinglord.js';
+import * as FARROWS from './grand/specials/farrows.js';
+import * as BOLO from './grand/specials/strongman.js';
+import * as BLOT from './grand/specials/inkblot.js';
+import * as CREASE from './grand/specials/foldedknight.js';
+import * as MATE from './grand/specials/paperqueen.js';
+import * as CRANES from './grand/specials/cranewyrm.js';
+import * as END from './grand/specials/unfinished.js';
+import * as MIDNIGHT from './grand/specials/ringmaster.js';
+import * as CAROUSEL from './grand/specials/dapplegrin.js';
+import * as SEER from './grand/specials/pennyseer.js';
 import { show as vaelith } from './gidra/specials/vaelith.js';
 import { show as oruyen } from './gidra/specials/oruyen.js';
 import { show as karthoum } from './gidra/specials/karthoum.js';
@@ -255,6 +265,16 @@ export const SHOWS = {
   },
   ...(WYRM.show && { sunwyrm: WYRM.show }),
   ...(LORD.show && { undyinglord: LORD.show }),
+  pennyseer: SEER.show,
+  dapplegrin: CAROUSEL.show,
+  farrows: FARROWS.show,
+  ringmaster: MIDNIGHT.show,
+  strongman: BOLO.show,
+  inkblot: BLOT.show,
+  foldedknight: CREASE.show,
+  paperqueen: MATE.show,
+  cranewyrm: CRANES.show,
+  unfinished: END.show,
   vaelith, oruyen, karthoum,
   giantbudgedragon: {
     color: 0xff9a3a, flare: [0.32, 0.14, 0.02], plate: 7,

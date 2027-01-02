@@ -5,6 +5,8 @@
  */
 import { GRAND_BOSSES, GRAND_MOBS } from './grandBosses.js';
 import { LOW_PAGES } from './lowBestiary.js';
+import { MID_PAGES } from './midCasBestiary.js';
+import { GIDRA_PAGES } from './gidraBestiary.js';
 
 const ORRERY = 'the Starfall Orrery, under the Fallen Sphere in the high meadows of Casindora';
 const CASTLE = 'Castle Sangrave, under the Sable Gatehouse in the eastern woods of Casindora';
@@ -105,7 +107,7 @@ const PAGES = [
     'It was the hardest winter there had ever been and he had two hundred people under his roof. Something in the font said that not one of them need die, and he was a good lord, and he drank. He has had three hundred years to see what was wrong with the wording.'],
 ];
 
-export const GRAND_PAGES = [...PAGES, ...LOW_PAGES].map(([id, temper, style, habitat, desc, lore]) => {
+export const GRAND_PAGES = [...PAGES, ...LOW_PAGES, ...MID_PAGES, ...GIDRA_PAGES].map(([id, temper, style, habitat, desc, lore]) => {
   const m = GRAND_BOSSES[id] || GRAND_MOBS[id];
   return { id, name: m.name, level: m.level, temper, style, habitat, desc, lore };
 });

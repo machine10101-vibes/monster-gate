@@ -31,6 +31,16 @@ import kegtusk from './bosses/kegtusk.js';
 import madamsquib from './bosses/madamsquib.js';
 import amanita from './bosses/amanita.js';
 import bolete from './bosses/bolete.js';
+import inkblot from './bosses/inkblot.js';
+import farrows from './bosses/farrows.js';
+import cranewyrm from './bosses/cranewyrm.js';
+import unfinished from './bosses/unfinished.js';
+import strongman from './bosses/strongman.js';
+import foldedknight from './bosses/foldedknight.js';
+import paperqueen from './bosses/paperqueen.js';
+import ringmaster from './bosses/ringmaster.js';
+import dapplegrin from './bosses/dapplegrin.js';
+import pennyseer from './bosses/pennyseer.js';
 import clockhound from './mobs/clockhound.js';
 import cogmite from './mobs/cogmite.js';
 import kennelhound from './mobs/kennelhound.js';
@@ -46,6 +56,11 @@ export const GRAND_FAMILIES = [
   sigrunn, brineback, rimejarl,
   puffgut, amanita, bolete,
   kegtusk, madamsquib, bangbottle,
+  strongman,
+  farrows,
+  inkblot, cranewyrm, unfinished,
+  foldedknight, paperqueen,
+  ringmaster, dapplegrin, pennyseer,
   clockhound, cogmite, kennelhound, candlecrawler,
   ...GIDRA_FAMILIES,
 ].filter(Boolean);

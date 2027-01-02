@@ -13,7 +13,7 @@ const ONE_HANDED_HAMMERS = new Set([
   'tigerhammer', 'raptorhammer', 'piratehammer', 'cursedhammer',
   'sandwormhammer', 'scorpionhammer', 'orcwarhammer', 'demonhammer', 'wardenhammer',
   'gorrimhammer', 'blackrockhammer', 'hellhammer', 'sphinxhammer',
-  'oramundhammer', 'orsolenhammer', 'vanehammer', 'tidehammer', 'stinghammer', 'wyrmhammer', 'larderhammer', 'sigrunnhammer', 'bangbottlehammer',
+  'oramundhammer', 'orsolenhammer', 'vanehammer', 'tidehammer', 'stinghammer', 'wyrmhammer', 'larderhammer', 'sigrunnhammer', 'bangbottlehammer', 'paperqueenhammer', 'geodehammer', 'thresholdhammer', 'cantorhammer',
   ...METALS.map((metal) => `${metal.id}onehammer`),
 ]);
 
@@ -27,7 +27,8 @@ export function weaponFamily(item = {}, heldKind = item.held || '') {
   if (has(held, /crossbow|gun/) || style === 'crossbow') return 'crossbow';
   if (has(held, /bow/) || style.includes('bow')) return 'bow';
   if (style === 'staff' || has(held, /staff/)) return 'staff';
-  if (has(held, /wand|tome|book/)) return 'magic';
+  // A book, but not the trophies of the storybook.
+  if (has(held, /wand|tome|(^|[^y])book/)) return 'magic';
   if (has(held, /scythe/)) return 'scythe';
   if (has(held, /spear|pike|lance|glaive/)) return 'spear';
   if (/dual|claws/.test(held) || style === 'dual') return 'dual';

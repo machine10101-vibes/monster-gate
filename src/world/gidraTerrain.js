@@ -4,7 +4,7 @@ import { ZONE } from './terrain.js';
 import { makeLine, nearestOn, profileAt, rasterLines, runRiver, wander } from './lineKit.js';
 import { settle } from './casindoraTerrain.js';
 import {
-  GID_BIOMES, GID_CODES, GID_COLS, GID_GRID, GID_LAKES, GID_LANDING, GID_LANDMARKS, GID_RIVERS, GID_ROWS, GID_SEA_LEVEL, GID_TILE, HEART, LIMBS,
+  GID_BIOMES, GID_CAMP, GID_CODES, GID_COLS, GID_GRID, GID_LAKES, GID_LANDING, GID_LANDMARKS, GID_RIVERS, GID_ROWS, GID_SEA_LEVEL, GID_TILE, HEART, LIMBS,
 } from '../data/gidra.js';
 
 /**
@@ -574,7 +574,7 @@ export function groundAt(X, Z, lakes = true) {
 /** Is (X, Z) inside ground a landmark or the landing keeps clear? */
 export function cleared(X, Z, pad = 0) {
   for (const m of GID_LANDMARKS) if (Math.hypot(X - m.u * T, Z - m.v * T) < m.r + pad) return true;
-  return Math.hypot(X - GID_LANDING.u * T, Z - GID_LANDING.v * T) < GID_LANDING.r + pad;
+  return [GID_LANDING, GID_CAMP].some((m) => Math.hypot(X - m.u * T, Z - m.v * T) < m.r + pad);
 }
 
 /** Everything about one cell: height, water, how near a river. `fx.river` is the nearest river there, if one is near. */

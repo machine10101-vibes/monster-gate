@@ -61,7 +61,7 @@ export function casFlowerAt(X, Z, code) {
  */
 export const CAS_FIELDS = [
   // Highmead Crossing and the dwarves of Kragmor, Ironhearth and Grimhollow.
-  [1375, 664, 15, 10, 'wheat'],
+  [1422, 668, 10, 15, 'wheat'],
   [1310, 684, 10, 15, 'barley'],
   [1280, 659, 15, 10, 'cabbage'],
   [1243, 664, 15, 10, 'beans'],
