@@ -113,6 +113,10 @@ export function buildGidraAir(info, spots, landmarks, quality) {
       const r = Math.sqrt(k / 120) * 10;
       add(m.lx + Math.cos(k * 2.4) * r, m.y + 0.1, m.lz + Math.sin(k * 2.4) * r, { ...K, high: 10 }, K.tones[k % 3], hash2(k, 5, 715), K.size * 1.2);
     }
+    // Before the gates of the raids: the seven colours going up out of the crack, cloud about the stair, and bubbles that nobody can account for.
+    if (m.id === 'cracked-brow') for (let k = 0; k < 90; k++) add(m.lx + (hash2(k, 1, 716) - 0.5) * 15, m.y + 0.5, m.lz - 8 + (hash2(k, 2, 716) - 0.5) * 9, { fall: -0.5, sway: 0.9, high: 13, light: 1 }, [0xff8a80, 0xffb870, 0xffe080, 0x8af0a0, 0x80d8ff, 0x9a9cff, 0xd69aff][k % 7], hash2(k, 3, 716), 0.13);
+    if (m.id === 'cloud-stair') for (let k = 0; k < 46; k++) add(m.lx + (hash2(k, 1, 717) - 0.5) * 17, m.y + 1 + (k % 8) * 1.3, m.lz - 11 + (hash2(k, 2, 717) - 0.5) * 9, { fall: -0.06, sway: 3, high: 2, light: 2 }, 0xfff4e4, hash2(k, 3, 717), 4);
+    if (m.id === 'open-throat') for (let k = 0; k < 70; k++) add(m.lx + (hash2(k, 1, 718) - 0.5) * 11, m.y + 0.2, m.lz - 7 + (hash2(k, 2, 718) - 0.5) * 9, { fall: -1, sway: 0.5, high: 10, light: 1 }, k % 3 ? 0x8af8e0 : 0xe0fff8, hash2(k, 3, 718), 0.12);
     if (m.id === 'mother-cap') for (let k = 0; k < 90; k++) add(m.lx + Math.cos(k * 2.4) * Math.sqrt(k) * 1.1, m.y + 0.3, m.lz + Math.sin(k * 2.4) * Math.sqrt(k) * 1.1, { ...KINDS.U, high: 11 }, KINDS.U.tones[k % 3], hash2(k, 6, 715), 0.14);
   }
   if (!pos.length) return null;

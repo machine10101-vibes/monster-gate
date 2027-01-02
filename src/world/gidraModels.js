@@ -2,6 +2,9 @@ import { buildBigMushroom } from './mushrooms.js';
 import * as T from './gidraTrees.js';
 import * as P from './gidraGrowth.js';
 import * as L from './gidraLandmarks.js';
+import * as Prism from './prismProps.js';
+import * as Jade from './jadeProps.js';
+import * as Bone from './boneProps.js';
 
 /**
  * Every model Gidra is dressed with, each list made the first time it is asked for. `warmGidra` makes them all, one list
@@ -70,6 +73,20 @@ const MAKE = {
   coralThrone: () => [L.buildCoralThrone()],
   throneCorals: () => L.throneCorals(),
   brideTree: () => [T.buildBrideTree()],
+  // The ways into the three raids, and what is set about them: some of what stands inside each has got out.
+  crackedBrow: () => [L.buildCrackedBrow()],
+  cloudStair: () => [L.buildCloudStair()],
+  openThroat: () => [L.buildOpenThroat()],
+  raidPrisms: () => [0, 1, 2, 3, 5, 6].map((hue, k) => Prism.buildCluster(k + 1, hue, 1.5)),
+  raidStones: () => [Prism.buildSplitStone(1, 0), Prism.buildSplitStone(2, 0)],
+  raidLions: () => [1, 2].map((s) => Jade.buildStoneLion(s)),
+  raidLanterns: () => [1, 2].map((s) => Jade.buildLanternPost(s)),
+  raidBanners: () => [Jade.buildCourtBanner(1), Jade.buildCourtBanner(3)],
+  raidBlossom: () => [Jade.buildPeachTree(1), Jade.buildPeachTree(3)],
+  raidWhale: () => [Bone.buildWhaleSkull(2)],
+  raidBells: () => [Bone.buildBoneBell(1)],
+  raidCoral: () => [0, 1, 2, 3, 4].map((kind) => Bone.buildCoral(kind + 2, kind, 1.1)),
+  raidGraves: () => [1, 2, 3].map((s) => Bone.buildHeadstone(s)),
 };
 
 const made = {};

@@ -43,6 +43,9 @@ const sets = [
   ['squibworks', 'bangbottle', 4, 'RHWCN', 'A copper kettle with a lit fuse for a spout', ['Hundredth Keg', 'Star Gazer', 'Green Fire', 'Blast Door', 'Short Fuse']],
   ['carnival', 'ringmaster', 5, 'CRWNH', 'A tall silk hat with a crescent moon for its band and a smile under the brim', ['Centre Ring', 'Long Shot', 'Sleight', 'Good Order', 'Vanishing Act']],
   ['storybook', 'unfinished', 5, 'NHCRW', 'A black quill standing in a drop of ink with a line of writing running off it', ['Last Word', 'Long Sentence', 'Fair Copy', 'Hard Cover', 'Small Print']],
+  ['prismvault', 'vaelith', 8, 'NWRCW', 'A dragon’s head cut from clear crystal with seven colours fanned out behind it', ['Broken White', 'Far Spectrum', 'Inner Facet', 'Unlit Hall', 'Hairline']],
+  ['jadecourt', 'oruyen', 8, 'WCNRH', 'A gold dragon coiled round a pearl with cloud under its chin', ['Cloud Breaker', 'Hundredth Step', 'Morning Mist', 'Kept Oath', 'Paper Door']],
+  ['bonechoir', 'karthoum', 8, 'HNWWR', 'Five drowned skulls in a ring with their mouths open round a teal light', ['Low Tide', 'Long Current', 'Sea Hymn', 'Bass Line', 'Cold Water']],
 ];
 
 function attributes(cls, t, instance) {

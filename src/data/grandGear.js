@@ -1,7 +1,8 @@
 /**
  * Everything the two grand instances give up, joined: the Starfall Orrery's (src/data/orreryGear.js) and Castle
  * Sangrave's (src/data/sangraveGear.js); and with them what Noreldin's two for younger hunters do (src/data/lowGear.js) and the two
- * between, the Midnight Carnival and the Unwritten Tale (src/data/midCasGear.js).
+ * between, the Midnight Carnival and the Unwritten Tale (src/data/midCasGear.js); and Gidra's three raids (src/data/gidraGear.js),
+ * which keep a rule of their own.
  *
  * The rule for the twenty bosses (tests/grand-gear.test.js holds it): every one of them can leave something to use, a
  * weapon, armour and a trinket. One who is a person leaves whole pieces, a suit of five and two weapons made in their own
@@ -26,19 +27,21 @@ import { LOW_PARTS, LOW_FLASKS, LOW_WEAPONS, LOW_SUITS, LOW_SHIELDS, LOW_TRINKET
 import {
   MID_PARTS, MID_FLASKS, MID_WEAPONS, MID_SUITS, MID_SHIELDS, MID_TRINKETS, MID_FORGED_SUITS, MID_FORGED_WEAPONS, MID_DROPS,
 } from './midCasGear.js';
+import { GIDRA_FLASKS, GIDRA_WEAPONS, GIDRA_SUITS, GIDRA_SHIELDS, GIDRA_TRINKETS, GIDRA_DROPS } from './gidraGear.js';
+import { GIDRA_BOSSES } from './gidraBosses.js';
 
 /** Parts for the forge, for MATERIALS. */
 export const GRAND_PARTS = { ...ORRERY_PARTS, ...SANGRAVE_PARTS, ...LOW_PARTS, ...MID_PARTS };
 /** What the bosses who are people had on them to drink, for GOODS. */
-export const GRAND_FLASKS = { ...ORRERY_FLASKS, ...SANGRAVE_FLASKS, ...LOW_FLASKS, ...MID_FLASKS };
+export const GRAND_FLASKS = { ...ORRERY_FLASKS, ...SANGRAVE_FLASKS, ...LOW_FLASKS, ...MID_FLASKS, ...GIDRA_FLASKS };
 /** What every kill may leave for the pack, for DROPS. */
-export const GRAND_DROPS = { ...ORRERY_DROPS, ...SANGRAVE_DROPS, ...LOW_DROPS, ...MID_DROPS };
+export const GRAND_DROPS = { ...ORRERY_DROPS, ...SANGRAVE_DROPS, ...LOW_DROPS, ...MID_DROPS, ...GIDRA_DROPS };
 
 /** Whole weapons, whole suits, whole shields and trinkets: found, never forged. */
-export const GRAND_WEAPONS = [...ORRERY_WEAPONS, ...SANGRAVE_WEAPONS, ...LOW_WEAPONS, ...MID_WEAPONS];
-export const GRAND_FOUND_SUITS = [...ORRERY_SUITS, ...SANGRAVE_SUITS, ...LOW_SUITS, ...MID_SUITS];
-export const GRAND_SHIELDS = [...ORRERY_SHIELDS, ...SANGRAVE_SHIELDS, ...LOW_SHIELDS, ...MID_SHIELDS];
-export const GRAND_TRINKETS = [...ORRERY_TRINKETS, ...SANGRAVE_TRINKETS, ...LOW_TRINKETS, ...MID_TRINKETS];
+export const GRAND_WEAPONS = [...ORRERY_WEAPONS, ...SANGRAVE_WEAPONS, ...LOW_WEAPONS, ...MID_WEAPONS, ...GIDRA_WEAPONS];
+export const GRAND_FOUND_SUITS = [...ORRERY_SUITS, ...SANGRAVE_SUITS, ...LOW_SUITS, ...MID_SUITS, ...GIDRA_SUITS];
+export const GRAND_SHIELDS = [...ORRERY_SHIELDS, ...SANGRAVE_SHIELDS, ...LOW_SHIELDS, ...MID_SHIELDS, ...GIDRA_SHIELDS];
+export const GRAND_TRINKETS = [...ORRERY_TRINKETS, ...SANGRAVE_TRINKETS, ...LOW_TRINKETS, ...MID_TRINKETS, ...GIDRA_TRINKETS];
 /** What the forge makes of the beasts' parts. */
 export const GRAND_FORGED_WEAPONS = [...ORRERY_FORGED_WEAPONS, ...SANGRAVE_FORGED_WEAPONS, ...LOW_FORGED_WEAPONS, ...MID_FORGED_WEAPONS];
 export const GRAND_FORGED_SUITS = [...ORRERY_FORGED_SUITS, ...SANGRAVE_FORGED_SUITS, ...MID_FORGED_SUITS];
@@ -68,9 +71,15 @@ export const LOW_PIECE_CHANCE = 0.06;
 /** The Midnight Carnival's and the Unwritten Tale's, between the two. */
 export const MID_PIECE_CHANCE = 0.05;
 
+/**
+ * Gidra's raids: ten hunters have to be got together for each kill, so what they came for is likelier than anywhere else, and
+ * one with the master's name on it twice as rare as the rest.
+ */
+export const RAID_PIECE_CHANCE = 0.08;
+
 export const GRAND_GEAR_DROPS = {};
 for (const g of [...GRAND_FOUND_ARMOR, ...GRAND_WEAPONS]) {
-  const base = LOW_BOSSES[g.monster] ? LOW_PIECE_CHANCE : MID_BOSSES[g.monster] ? MID_PIECE_CHANCE : MASTERS.has(g.monster) ? MASTER_PIECE_CHANCE : NINE_PIECE_CHANCE;
+  const base = GIDRA_BOSSES[g.monster] ? (GIDRA_BOSSES[g.monster].main ? RAID_PIECE_CHANCE / 2 : RAID_PIECE_CHANCE) : LOW_BOSSES[g.monster] ? LOW_PIECE_CHANCE : MID_BOSSES[g.monster] ? MID_PIECE_CHANCE : MASTERS.has(g.monster) ? MASTER_PIECE_CHANCE : NINE_PIECE_CHANCE;
   const trinket = ['neck', 'ring', 'cape'].includes(g.slot);
   (GRAND_GEAR_DROPS[g.monster] ||= []).push({ id: g.id, chance: trinket ? base / 2 : base });
 }

@@ -10,6 +10,7 @@ import { TILES, TILE_SIZE, STARTER } from '../world/tiles.js';
 import { GATE, GUILD, MINE } from '../world/terrain.js';
 import { PLACES as CAS_PLACES, CAS_TILE, casToWorld } from './casindora.js';
 import { CAS_DENS } from './casindoraDens.js';
+import { GID_LANDING, GID_LANDMARKS, gidToWorld } from './gidra.js';
 import { FALENSTINE, FALENSTINE_BUILDINGS, worldOf } from './falenstine.js';
 import { BUDGE_NEST } from './budgeNest.js';
 import { VARKARN_DEN } from './varkarnDen.js';
@@ -120,6 +121,17 @@ add('undercap-gate', CAS_DENS.undercap.outer.landing.x, CAS_DENS.undercap.outer.
 add('squibworks-gate', CAS_DENS.squibworks.outer.landing.x, CAS_DENS.squibworks.outer.landing.z, 12, 'The Powder Door');
 add('carnival-gate', CAS_DENS.carnival.outer.landing.x, CAS_DENS.carnival.outer.landing.z, 12, 'The Torn Tent');
 add('storybook-gate', CAS_DENS.storybook.outer.landing.x, CAS_DENS.storybook.outer.landing.z, 12, 'The Open Book');
+/* Gidra: the landing, its landmarks, and the gates of the three raids. */
+{
+  const w = gidToWorld(GID_LANDING.u, GID_LANDING.v);
+  add('hydras-landing', w.x, w.z, 30, "Hydra's Landing");
+  for (const m of GID_LANDMARKS) {
+    const at = gidToWorld(m.u, m.v);
+    add(m.id, at.x, at.z, Math.max(20, m.r + 8), m.name);
+  }
+}
+for (const [id, name] of [['prismvault', 'The Cracked Brow'], ['jadecourt', 'The Cloud Stair'], ['bonechoir', 'The Open Throat']])
+  add(`${id}-gate`, CAS_DENS[id].outer.landing.x, CAS_DENS[id].outer.landing.z, 12, name);
 
 /* Casindora's instances: every chamber of the Deeps, the Sewers and the Deep Mine. */
 for (const den of Object.values(CAS_DENS)) {

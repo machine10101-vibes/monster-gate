@@ -990,6 +990,10 @@ export class World {
     buildGidraLanding(this);
     yield;
     this.layInstances();
+    // The ways into the three raids, each at a landmark of its own (gidraDress.js).
+    this.placeGateOf(this.prismVault, CAS_DENS.prismvault, 'prismvault-gate', 0xb79cff);
+    this.placeGateOf(this.jadeCourt, CAS_DENS.jadecourt, 'jadecourt-gate', 0xffb45a);
+    this.placeGateOf(this.boneChoir, CAS_DENS.bonechoir, 'bonechoir-gate', 0x5cecd4);
     yield [0.85, 'Painting the final touches'];
     this.finalize();
   }
@@ -2845,7 +2849,11 @@ export class World {
    * Castle Hollowmere (the Drowned Road, src/world/hollowmere.js) or the Loomdeep (the Silent Well, src/world/loomdeep.js).
    */
   placeCampGate(den, def, name, color) {
-    if (!den || !this.lands?.some((l) => l.kind === 'falenstine')) return;
+    if (den && this.lands?.some((l) => l.kind === 'falenstine')) this.placeGateOf(den, def, name, color);
+  }
+
+  /** The rune gate of a den, at the door its plan gives it, with a light before it. */
+  placeGateOf(den, def, name, color) {
     const g = den.outerGate;
     const y = def.outer.y;
     this.buildGroundY = y;

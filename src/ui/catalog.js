@@ -720,6 +720,7 @@ const SET_HELD = {
   rimejarlset: 'hrodvargreatsword', viperqueenset: 'nazrethbow',
   boleteset: 'boletestaff', bangbottleset: 'bangbottlegreatsword',
   pennyseerset: 'pennyseerstaff', ringmasterset: 'farrowsbow', gallopset: 'gallopspear', foldedset: 'foldedsword', unfinishedset: 'unfinishedstaff', craneset: 'cranewyrmbow',
+  vaelithset: 'vaelithstaff', glasswingset: 'glasswingbow', oruyenset: 'koibow', ninefoldset: 'ninefoldspear', sisterveilset: 'lurestaff', karthoumset: 'karthoumgreatsword',
   ...Object.fromEntries(METALS.map((m) => [m.setId, `${m.id}sword`])),
   ...Object.fromEntries(GREAT_SETS.map((s) => [s.id, s.id.replace(/set2?$/, { metal: 'sword', leather: 'bow', cloth: 'staff' }[s.tier])])),
 };
