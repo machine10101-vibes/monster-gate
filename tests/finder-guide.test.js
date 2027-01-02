@@ -42,6 +42,9 @@ const WALKS = {
   inkblot: (t) => (t < 1 ? [0, AIM] : at(90, 4.6, AIM)),
   paperqueen: () => [4, AIM],
   cranewyrm: () => [4.6, AIM],
+  vaelith: () => [0, -4.4],
+  oruyen: (t) => (t < 0.2 ? [0, AIM + 3.8] : [0, AIM + 5.4]),
+  karthoum: () => at(36, 8),
   unfinished: (t) => (t < 1.4 ? [0, AIM] : [0, AIM + 7]),
 };
 

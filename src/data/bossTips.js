@@ -47,4 +47,7 @@ export const BOSS_TIPS = {
   cranewyrm: [null, 'Three lines of cranes one way, then three across them. Find a gap between the lines, and stay in it.'],
   unfinished: [null, 'Each line of writing is struck out but for one word. Stand between two lines, and when the last is gone get off the spot: the full stop comes down on it.'],
   undyinglord: [null, 'The storm closes in from outside. Wait in the middle, then step out through a ring that has already shut.'],
+  vaelith: [null, 'Seven colours fall in front of her, one after another, and then the light breaks round her in a ring. Get behind her and stay close in.'],
+  oruyen: [null, 'The river closes round you, beginning on the far side from him, and then he comes down in the middle. Step out over the place where it began as soon as it has gone by.'],
+  karthoum: [null, 'Each head breathes down its own part of the hall, never two neighbours together. Stand in a gap between two heads, and well back: the last breath goes off right under it.'],
 };

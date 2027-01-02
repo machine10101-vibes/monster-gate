@@ -8,6 +8,7 @@
  *   the Long Row and the Dry Season (Noreldin's two instances for younger hunters, two each, src/data/lowQuests.js),
  *   Market Day and Short Fuses (Casindora's two of the same kind, src/data/lowCasQuests.js),
  *   One Night Only and To Be Continued (the Midnight Carnival and the Unwritten Tale, three each, src/data/midCasQuests.js),
+ *   the Colour of Nothing, A Visitor and Fifth Voice (Gidra's three raids, three each, src/data/gidraQuests.js),
  *   and first of all the Hunter's Kit (the starting tools from folk in Oakhollow, src/data/kitQuests.js).
  * Steps run in order. The journal keeps the pages. What a quest pays comes from its level and size
  * (src/data/questRewards.js).
@@ -19,6 +20,7 @@ import { GATE_QUESTS } from './gateQuests.js';
 import { GREAT_QUESTS } from './greatQuests.js';
 import { LOW_QUESTS } from './lowQuests.js';
 import { MID_QUESTS } from './midCasQuests.js';
+import { GIDRA_QUESTS } from './gidraQuests.js';
 import { KIT_QUESTS } from './kitQuests.js';
 import { ROAD_QUESTS } from './roadQuests.js';
 import { rewardFor } from './questRewards.js';
@@ -57,6 +59,7 @@ export const QUESTS = [
   ...GREAT_QUESTS,
   ...LOW_QUESTS,
   ...MID_QUESTS,
+  ...GIDRA_QUESTS,
 ].map(finish);
 
 export const STORY_QUESTS = QUESTS.filter((q) => q.line === 'story');

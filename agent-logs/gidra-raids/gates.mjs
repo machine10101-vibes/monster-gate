@@ -42,7 +42,7 @@ try {
   });
   for (const [id, den] of Object.entries(CAS_DENS)) {
     if (!den.raid || (ONLY && !ONLY.includes(id))) continue;
-    const { gate, y } = den.outer;
+    const { gate, y } = process.env.AT ? { gate: { x: Number(process.env.AT.split(',')[0]), z: Number(process.env.AT.split(',')[1]) }, y: Number(process.env.AT.split(',')[2]) } : den.outer;
     const views = { front: [[2, 4.4, 27], [0, 5.4, 0]], side: [[17, 9, 22], [0, 4.6, 0]] };
     for (const [name, [at, to]] of Object.entries(views)) {
       await page.evaluate(({ gate, y, at, to }) => {

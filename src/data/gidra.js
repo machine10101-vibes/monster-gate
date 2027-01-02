@@ -153,6 +153,8 @@ export const GID_LANDMARKS = [
 
 /** Where the ferry lies and a hunter first sets foot: a sheltered beach on the south of the body. */
 export const GID_LANDING = { u: 9.02, v: 7.72, r: 11 };
+/** The camp on the grass behind it, for those who go to the raids (src/world/gidraCamp.js). */
+export const GID_CAMP = { u: 9.0, v: 7.583, r: 12 };
 
 /** The names on the map, over what the ground itself is called: [name, u, v, kind]. 'sea' is the continent's own name. */
 export const GID_MAP_MARKS = [

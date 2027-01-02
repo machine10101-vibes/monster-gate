@@ -26,6 +26,7 @@ import { CASINDORA_TX0, CONTINENTS, SEAM_Z, continentAt, continentById } from '.
 import { FAR_MAPS, farPicture, farTiles } from './farMap.js';
 import { GidraStream } from './gidraLand.js';
 import { inkLand } from './landInk.js';
+import { buildGidraCamp } from './gidraCamp.js';
 import { buildGidraLanding } from './gidraLanding.js';
 import { warmGidra } from './gidraModels.js';
 import { framePlaymapCanvas, paintMapDecks, paintNorthSea, rasterPlaymap } from './playmap.js';
@@ -988,6 +989,7 @@ export class World {
     if (!this.whole) for (const done of warmGidra()) yield [0.3 + done * 0.5, 'Waking the hydra'];
     placeTeleportPortals(this);
     buildGidraLanding(this);
+    buildGidraCamp(this);
     yield;
     this.layInstances();
     // The ways into the three raids, each at a landmark of its own (gidraDress.js).
