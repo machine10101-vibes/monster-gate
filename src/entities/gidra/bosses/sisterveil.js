@@ -1,9 +1,9 @@
 import { Vector3 } from 'three';
 import { GRAND_KITS } from '../../../data/grandBosses.js';
-import { ell, hoop, loft, path, slab } from '../../giantForm.js';
+import { ell, hoop, loft, path } from '../../giantForm.js';
 import { beam, boom, chime, gather, hoop as ringOf, lane, later, rise, scatter, thud, tone } from '../../grand/looks.js';
 import { GIDRA_LOOKS } from '../looks.js';
-import { DEEP, PALE, PEARL, clamp01, cloth, glowing, lights, lit, only, over, plain, toneAt, vnoise } from '../paint.js';
+import { PALE, PEARL, clamp01, cloth, glowing, lights, lit, only, over, plain, toneAt, vnoise } from '../paint.js';
 import { TAU, puppetBoss, ramp } from '../puppet.js';
 import { MURK, clears, skirt, strand } from '../reef.js';
 
@@ -16,6 +16,8 @@ const KIT = GRAND_KITS.sisterveil.kit;
 const { abs, atan2, cos, floor, hypot, max, min, PI, sin } = Math;
 const [L, LIT, SEA] = [GIDRA_LOOKS.sting, GIDRA_LOOKS.coldlight, GIDRA_LOOKS.tide];
 const JELLY = [0x1e1230, 0x3a2454, 0x60407e, 0x8c68a8, 0xb898cc, 0xe2d0ea];
+/** Black, and something under the black. */
+const HABIT = [0x060509, 0x0d0a13, 0x17121f, 0x251d30, 0x3a3046, 0x5a4e64];
 const JELLY_L = lights(0x6a2a90, 0xa65cd4, 0xdca0f4, 0xf4d4ff, 0xffffff);
 
 /* ------------------------------------------------------------ the body ------------------------------------------------------------ */
@@ -37,26 +39,26 @@ const joints = {
   'sleeve*': ['fore*', [6.4, 28.8, 4]],
   beads: ['body', [0, 30, 4.8]],
   robe1: ['body', [0, 26, 0]],
-  robe2: ['robe1', [0, 16, -0.6]],
-  ...Object.fromEntries(THREADS.flatMap((t, i) => [[`t${i}a`, ['robe2', spot(t, 15)]], [`t${i}b`, [`t${i}a`, spot(t, 10, 0.6)]], [`t${i}c`, [`t${i}b`, spot(t, 5.4, 0.9)]]])),
+  robe2: ['robe1', [0, 20, -0.6]],
+  ...Object.fromEntries(THREADS.flatMap((t, i) => [[`t${i}a`, ['robe2', spot(t, 19)]], [`t${i}b`, [`t${i}a`, spot(t, 13, 0.6)]], [`t${i}c`, [`t${i}b`, spot(t, 7, 0.9)]]])),
 };
-/** The bell: a soft dome, its hem let down in scallops, ribbed from the crown; `along` runs from crown to hem. */
-const umbrel = (tag, cy, R, H, thick, { lobes = 12, dip = 1.7, flare = 1 } = {}) => {
+/** The bell: a soft dome set back on her head, its hem let down in scallops and cut up in front for her face; `along` runs from crown to hem. */
+const BACK = -3;
+const umbrel = (tag, cy, R, H, thick, { lobes = 12, dip = 1.9, up = 3.2 } = {}) => {
   const k = (y) => (cy - y) / H;
-  const at = (t) => R * (t < 0.62 ? Math.sqrt(max(0, 1 - (1 - t / 0.62) ** 2)) : 1 + 0.1 * flare * ((t - 0.62) / 0.38) - 0.16 * (1 - flare) * ((t - 0.62) / 0.38));
+  const at = (t) => R * (t < 0.66 ? Math.sqrt(max(0, 1 - (1 - t / 0.66) ** 2)) : 1 + 0.09 * ((t - 0.66) / 0.34));
+  const hem = (a) => 1 + (dip * (0.5 + 0.5 * cos(a * lobes)) - up * max(0, cos(a)) ** 1.5) / H;
   return {
-    tag, hard: true, along: (x, y) => clamp01(k(y)),
+    tag, hard: true, along: (x, y, z) => clamp01(k(y) / hem(atan2(x, z - BACK))),
     d(x, y, z) {
       const t = k(y);
-      const a = atan2(x, z + 0.4);
-      const r = hypot(x, z + 0.4);
-      const c = min(1, max(0, t));
-      const wide = at(c) * (1 + 0.028 * cos(a * lobes) * c);
-      const hem = 1 + (dip / H) * (0.5 + 0.5 * cos(a * lobes)) - 0.1;
-      // A dome near its crown is flat: how far off it is there is how far below it.
+      const a = atan2(x, z - BACK);
+      const c = clamp01(t);
+      const wide = at(c) * (1 + 0.03 * cos(a * lobes) * c);
       const inside = at(min(1, c + 0.06)) - at(max(0, c - 0.06));
       const lean = 1 / Math.sqrt(1 + (inside / (H * 0.12)) ** 2);
-      return max((abs(r - wide + thick * 0.5 / max(lean, 0.3)) - (thick * 0.5) / max(lean, 0.3)) * lean, -t * H, (t - hem) * H);
+      const half = (thick * 0.5) / max(lean, 0.3);
+      return max((abs(hypot(x, z - BACK) - wide + half) - half) * lean, -t * H, (t - hem(a)) * H);
     },
   };
 };
@@ -65,7 +67,7 @@ const pieces = {
   body: { K: 1.8, shapes: [
     loft('habit', 'y', [[25, 0, 0, 3.7, 3, 3], [28, 0, 0.3, 3.9, 3.2, 3.2], [32, 0, 0.5, 4.9, 3.8, 3.6], [34.8, 0, 0.2, 5.2, 3, 3.2], [36.6, 0, 0, 2.6, 2.2, 2.4], [38.4, 0, 0, 1.7, 1.7, 1.8]]),
     // The white over the dark: a guimpe, and a scapular down the front of her.
-    skirt('linen', { y0: 37.4, y1: 31.4, a0: [2.8, 2.5], a1: [7.2, 5.4], folds: 10, deep: 0.35, torn: 0.6, thick: 0.5, pow: 0.7 }),
+    skirt('linen', { y0: 37.4, y1: 31.4, a0: [2.8, 2.5], a1: [6.6, 4.9], folds: 10, deep: 0.3, torn: 0.6, thick: 0.5, pow: 0.55 }),
     hoop('rope', [0, 26.6, 0], 3.9, 0.7, 'y', { sq: 0.84 }), path('rope', [[2.4, 26.6, 3], [2.9, 21, 4.8], [2.4, 16.4, 5.6]], 0.55, 0.5, { hard: true }), ...[22.4, 19.4, 16.6].map((y) => ell('rope', [2.75 - (22 - y) * 0.04, y, 4.5 + (22.4 - y) * 0.2], 0.85, { hard: true })),
   ] },
   head: { K: 2.4, shapes: [
@@ -76,55 +78,60 @@ const pieces = {
     { tag: 'linen', hard: true, d: (x, y, z) => { const r = Math.sqrt((x / 3.1) ** 2 + ((y - 40.9) / 4) ** 2); return max(abs(r - 1.12) * 3.2 - 0.62, abs(z - 0.6) - 2.3); } },
     ell('linen', [0, 41, -1.2], [3.5, 4.4, 2.8]), ell('linen', [0, 37.2, -0.2], [2.7, 1.8, 2.4]),
     // Under the bell, what it beats with.
-    ...[0, 1, 2, 3].map((i) => ell('heart', [sin(i * PI / 2 + 0.78) * 2.7, 48, -0.4 + cos(i * PI / 2 + 0.78) * 2.7], [2.2, 1.3, 2.2], { hard: true })),
+    ...[0, 1, 2, 3].map((i) => ell('heart', [sin(i * PI / 2 + 0.78) * 2.7, 47.6, BACK + cos(i * PI / 2 + 0.78) * 2.7], [2.2, 1.3, 2.2], { hard: true })),
   ] },
   dome: { K: 1.6, shapes: [
-    umbrel('bell', 54.6, 12.4, 11.6, 1.1),
-    ...Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * TAU; return path('rib', [[sin(a) * 2, 54.5, cos(a) * 2 - 0.4], [sin(a) * 7.4, 53, cos(a) * 7.4 - 0.4], [sin(a) * 11.4, 49.6, cos(a) * 11.4 - 0.4], [sin(a) * 12.9, 45.4, cos(a) * 12.9 - 0.4], [sin(a) * 13.9, 41.7, cos(a) * 13.9 - 0.4]], 0.34, 0.62, { hard: true }); }),
-    ...[0, 1, 2, 3].map((i) => hoop('mark', [sin(i * PI / 2 + 0.78) * 4.1, 54.3, -0.4 + cos(i * PI / 2 + 0.78) * 4.1], 2, 0.6, 'y', { h: 2.4 })),
-    ...Array.from({ length: 24 }, (_, i) => { const a = ((i + 0.5) / 24) * TAU; const l = 2 + (i % 3) * 0.9; return path('fringe', [[sin(a) * 13.3, 43.2, cos(a) * 13.3 - 0.4], [sin(a + 0.04) * 13.9, 43.2 - l, cos(a + 0.04) * 13.9 - 0.4]], 0.36, 0.24, { hard: true }); }),
+    umbrel('bell', 56, 11.4, 12.4, 1.1),
+    ...Array.from({ length: 24 }, (_, i) => { const a = ((i + 0.5) / 24) * TAU; const l = 1.8 + (i % 3) * 1.2; const y = 44.2 + 3.2 * max(0, cos(a)) ** 1.5; return path('fringe', [[sin(a) * 12.1, y, cos(a) * 12.1 + BACK], [sin(a + 0.04) * 12.7, y - l, cos(a + 0.04) * 12.7 + BACK]], 0.36, 0.24, { hard: true }); }),
   ] },
   // Frilled, either side of her face, as the ends of a wimple hang.
-  'lappet*': [strand('frill', [6.6, 44, 5], [7.4, 27, 7.6], 1.7, { face: [0.6, 0, 1], wave: 0.95, n: 2.4, thick: 0.45 }), strand('frill', [4.6, 44, 6.4], [5, 31.4, 9], 1.2, { face: [0.3, 0, 1], wave: 0.8, n: 2, thick: 0.42, seed: 2 })],
-  veil1: { K: 1.6, shapes: [{ tag: 'veil', hard: true, along: (x, y) => (44 - y) / 14, d: (x, y, z) => { const k = (44 - y) / 14; const w = 6.4 + 2.2 * k; return max(abs(z + 6.6 + 4.6 * k + 0.5 * sin(x * 1.2) * k - 0.03 * x * x) - 0.45, abs(x) - w, -k * 14, (k - 1) * 14); } }] },
-  veil2: { K: 1.6, shapes: [{ tag: 'veil', hard: true, along: (x, y) => 0.4 + (31 - y) / 36, d: (x, y, z) => { const k = (31.4 - y) / 13; const w = 8.5 + 1.4 * k; return max(abs(z + 11.1 + 2.8 * k + 0.55 * sin(x * 1.2) - 0.03 * x * x) - 0.45, abs(x) - w, -k * 13, (k - 1) * 13); } }] },
-  veil3: { K: 1.6, shapes: [{ tag: 'veil', hard: true, along: (x, y) => 0.7 + (19 - y) / 36, d: (x, y, z) => { const k = (19.4 - y) / 12; const w = 9.7 + 0.6 * k; const hem = 4.4 * (0.5 + 0.5 * sin(x * 0.9 + 1)) * (0.5 + 0.5 * sin(x * 2.3)); return max(abs(z + 13.8 + 3.2 * k + 0.6 * sin(x * 1.2) - 0.03 * x * x) - 0.45, abs(x) - w, -k * 12, (k - 1) * 12 + hem); } }] },
+  'lappet*': [strand('frill', [7.4, 46, 4], [9.6, 26, 5.6], 1.7, { face: [0.6, 0, 1], wave: 0.95, n: 2.4, thick: 0.45 }), strand('frill', [5.6, 46.6, 5.6], [6.8, 32, 7], 1.2, { face: [0.3, 0, 1], wave: 0.8, n: 2, thick: 0.42, seed: 2 })],
+  veil1: { K: 1.6, shapes: [{ tag: 'veil', hard: true, along: (x, y) => (44 - y) / 37, d: (x, y, z) => { const k = (44 - y) / 14; const w = 6.4 + 2.2 * k; return max(abs(z + 6.6 + 4.6 * k + 0.5 * sin(x * 1.2) * k - 0.03 * x * x) - 0.45, abs(x) - w, -k * 14, (k - 1) * 14); } }] },
+  veil2: { K: 1.6, shapes: [{ tag: 'veil', hard: true, along: (x, y) => (44 - y) / 37, d: (x, y, z) => { const k = (31.4 - y) / 13; const w = 8.5 + 1.4 * k; return max(abs(z + 11.1 + 2.8 * k + 0.55 * sin(x * 1.2) - 0.03 * x * x) - 0.45, abs(x) - w, -k * 13, (k - 1) * 13); } }] },
+  veil3: { K: 1.6, shapes: [{ tag: 'veil', hard: true, along: (x, y) => (44 - y) / 37 + (y < 9 ? 0.02 : 0), d: (x, y, z) => { const k = (19.4 - y) / 12; const w = 9.7 + 0.6 * k; const hem = 4.4 * (0.5 + 0.5 * sin(x * 0.9 + 1)) * (0.5 + 0.5 * sin(x * 2.3)); return max(abs(z + 13.8 + 3.2 * k + 0.6 * sin(x * 1.2) - 0.03 * x * x) - 0.45, abs(x) - w, -k * 12, (k - 1) * 12 + hem); } }] },
   'arm*': [path('habit', [[5, 34, 0], [8.6, 28.2, 2]], 2.3, 2.5), ell('habit', [5.2, 34.2, 0], [2.7, 2.2, 2.7])],
   'fore*': [path('habit', [[8.6, 28.2, 2], [4.4, 30.2, 6]], 2.4, 2.1), path('skin', [[5, 30, 5.6], [1.6, 31.6, 8.7]], 0.95, 0.75), hoop('linen', [4.1, 30.3, 6.3], 2, 0.5, 'x')],
-  'hand*': { K: 2.6, shapes: [loft('skin', 'y', [[30.8, 1.2, 8.8, 0.75, 1, 0.9], [32.6, 0.95, 9.1, 0.62, 1.25, 1.1], [34.4, 0.8, 9.3, 0.5, 1.1, 1]]), ...[-0.78, -0.26, 0.26, 0.78].map((z, i) => path('skin', [[0.75, 34, 9.3 + z], [0.62, [36.6, 37.2, 37, 36.2][i], 9.5 + z * 0.8]], 0.36, 0.28, { hard: true })), path('skin', [[1.3, 32.4, 8.2], [1, 34.4, 7.8]], 0.38, 0.3, { hard: true })] },
-  'sleeve*': [skirt('habit', { cx: 6.8, cz: 3.8, cz1: 2.6, y0: 29.4, y1: 16.4, a0: [2, 2.4], a1: [2.5, 4.6], folds: 5, deep: 0.45, torn: 3, thick: 0.5, seed: 2 })],
+  // Palm to palm, and something alight between them.
+  'hand*': { K: 2.4, shapes: [loft('skin', 'y', [[30.4, 1.4, 8.8, 0.9, 1.2, 1.1], [32.6, 1.2, 9.1, 0.72, 1.6, 1.4], [34.8, 1, 9.3, 0.6, 1.4, 1.3]]), ...[-1, -0.34, 0.34, 1].map((z, i) => path('skin', [[0.95, 34.4, 9.3 + z], [0.7, [37.4, 38.4, 38.1, 37][i], 9.5 + z * 0.8]], 0.46, 0.34, { hard: true })), path('skin', [[1.5, 32.4, 8], [1.1, 35, 7.3]], 0.48, 0.36, { hard: true }), ell('flame', [0.3, 35, 10.4], [0.7, 1.7, 0.9], { hard: true })] },
+  'sleeve*': [skirt('habit', { cx: 6.8, cz: 3.8, cz1: 2.6, y0: 29.4, y1: 18, a0: [2, 2.3], a1: [2.3, 4.2], folds: 5, deep: 0.45, torn: 3, thick: 0.5, seed: 2 })],
   beads: { K: 2.4, shapes: [
     ...Array.from({ length: 15 }, (_, i) => { const a = -2.5 + (i / 14) * 5; return ell('pearl', [sin(a) * 3.2, 31.4 - cos(a) * 3.8 + (abs(a) > 1.8 ? 1 : 0), 5 + 0.5 * cos(a) - abs(a) * 0.5], 0.68, { hard: true }); }),
     // What hangs from it is an anchor, of a kind, or a fish's backbone.
     path('bone', [[0, 27.4, 5.7], [0, 21.4, 6.2]], 0.5, 0.4, { hard: true }), path('bone', [[-1.9, 25.6, 5.9], [1.9, 25.6, 5.9]], 0.42, 0.42, { hard: true }), path('bone', [[-1.6, 23.2, 6], [0, 21.6, 6.3], [1.6, 23.2, 6]], 0.4, 0.4, { hard: true }),
   ] },
   robe1: { K: 1.6, shapes: [
-    skirt('habit', { y0: 27.4, y1: 12.6, a0: [3.6, 3], a1: [7.6, 7], folds: 11, deep: 0.7, torn: 3.4, thick: 0.62, seed: 1 }), loft('under', 'y', [[14.6, 0, 0, 4.6, 4.4, 4.4], [18, 0, 0, 4.6, 4.2, 4.2], [27, 0, 0, 3.2, 2.8, 2.8]]),
-    strand('scapular', [0, 28, 3.6], [0, 11.4, 8.6], 2.6, { wave: 0.34, n: 1, thick: 0.5, tip: 0.9 }),
+    skirt('habit', { y0: 27.4, y1: 16.6, a0: [3.6, 3], a1: [7.4, 6.8], folds: 11, deep: 0.7, torn: 3.4, thick: 0.62, seed: 1 }), loft('under', 'y', [[17, 0, 0, 4.6, 4.4, 4.4], [19, 0, 0, 4.6, 4.2, 4.2], [27, 0, 0, 3.2, 2.8, 2.8]]),
+    strand('scapular', [0, 28, 3.6], [0, 15, 8.2], 2.6, { wave: 0.34, n: 1, thick: 0.5, tip: 0.9 }),
   ] },
-  robe2: { K: 1.6, shapes: [skirt('frill', { y0: 17.6, y1: 8.6, a0: [4.4, 4], a1: [6.4, 6], folds: 9, deep: 0.9, torn: 3, thick: 0.55, seed: 3 }), ell('heart', [0, 15, 0], [4, 2.2, 3.8], { hard: true })] },
+  robe2: { K: 1.6, shapes: [skirt('frill', { y0: 20.6, y1: 13, a0: [4.6, 4.2], a1: [6.8, 6.4], folds: 9, deep: 0.9, torn: 3, thick: 0.55, seed: 3 }), ell('heart', [0, 18, 0], [4, 2.2, 3.8], { hard: true }), ...[0, 1, 2].map((i) => { const a = i * 2.09 + 0.5; return strand('frill', [sin(a) * 2, 18, cos(a) * 2], [sin(a) * 3, 4.6 + i, cos(a) * 3], 1.5, { face: [cos(a), 0, sin(a)], wave: 1.1, n: 2.5, thick: 0.45, seed: i, tip: 0.5 }); })] },
   ...Object.fromEntries(THREADS.flatMap((t, i) => {
     const w = (y, o, s) => { const p = spot(t, y, o); return [p[0] + sin(i * 2) * s, p[1], p[2] + cos(i * 3) * s]; };
     return [
-      [`t${i}a`, { K: 2.2, shapes: [path('thread', [spot(t, 15.4), w(12.6, 0.3, 0.4), spot(t, 9.8, 0.6)], 0.72, 0.56, { hard: true }), ...beading(t, 14, 10, 0.1, 0.6, 2, 0.95)] }],
-      [`t${i}b`, { K: 2.2, shapes: [path('thread', [spot(t, 10.2, 0.6), w(7.8, 0.8, 0.4), spot(t, 5.2, 0.9)], 0.58, 0.46, { hard: true }), ...beading(t, 9, 5.8, 0.6, 0.9, 2, 0.86)] }],
-      [`t${i}c`, { K: 2.2, shapes: [path('thread', [spot(t, 5.6, 0.9), w(3.2, 1.1, 0.4), spot(t, 0.8, 1.2)], 0.48, 0.34, { hard: true }), ...beading(t, 4.4, 1.8, 0.9, 1.1, 2, 0.74)] }],
+      [`t${i}a`, { K: 2.2, shapes: [path('thread', [spot(t, 19.4), w(16, 0.3, 0.5), spot(t, 12.8, 0.6)], 0.66, 0.52, { hard: true }), ...beading(t, 15, 13, 0.4, 0.6, 1, 0.8)] }],
+      [`t${i}b`, { K: 2.2, shapes: [path('thread', [spot(t, 13.2, 0.6), w(10, 0.8, 0.5), spot(t, 6.8, 0.9)], 0.52, 0.42, { hard: true }), ...beading(t, 12, 7.4, 0.6, 0.9, 2, 0.74)] }],
+      [`t${i}c`, { K: 2.2, shapes: [path('thread', [spot(t, 7.2, 0.9), w(4, 1.1, 0.5), spot(t, 0.6 + (i % 3), 1.2)], 0.42, 0.3, { hard: true }), ...beading(t, 5.6, 1.6, 0.9, 1.1, 2, 0.66)] }],
     ];
   })),
 };
 const jelly = (q) => {
   const k = q.shape.along(q.x, q.y, q.z);
-  const inner = q.nx * q.x + q.nz * (q.z + 0.4) < -0.2 * hypot(q.x, q.z) && q.ny < 0.5;
+  const inner = q.nx * q.x + q.nz * (q.z - BACK) < -0.2 * hypot(q.x, q.z - BACK) && q.ny < 0.5;
+  const a = atan2(q.x, q.z - BACK);
+  const r = hypot(q.x, q.z - BACK);
+  // Four bright horseshoes in the crown of it, and a rib to every scallop.
+  const shoe = min(...[0.78, 2.35, -0.78, -2.35].map((t) => hypot(q.x - sin(t) * 4.9, q.z - BACK - cos(t) * 4.9)));
   if (k > 0.9) return JELLY_L[2];
   if (inner) return toneAt(JELLY, 0.2 + k * 0.2);
   const n = vnoise(q.x / 2.4, q.y / 2.4, q.z / 2.4, 31);
-  return n > 0.74 && k > 0.24 ? JELLY_L[1] : toneAt(JELLY, 0.84 - k * 0.5 + q.ny * 0.1 + (n - 0.5) * 0.14);
+  if (r < 9 && shoe > 1.5 && shoe < 2.5) return JELLY_L[shoe > 2 ? 1 : 2];
+  if (r > 7.4 && abs(((a / TAU) * 12 + 12.5) % 1 - 0.5) * r < 0.5) return toneAt(JELLY_L, 0.1 + k * 0.5);
+  return toneAt(JELLY, 0.56 - k * 0.3 + q.ny * 0.1 + (n - 0.5) * 0.24);
 };
 const sheer = (q) => { const k = q.shape.along(q.x, q.y, q.z); const fold = vnoise(q.x * 0.7, q.y * 0.1, q.z * 0.3, 21) - 0.5; return k > 0.955 ? JELLY_L[2] : toneAt(JELLY, 0.6 - k * 0.42 + fold * 0.34 + (q.nz > 0.4 ? -0.18 : 0)); };
 const paint = {
-  habit: over((q) => abs(sin(q.x * 0.9 + q.z * 0.7)) < 0.14, cloth(DEEP, -0.3, 0.6), cloth(DEEP, -0.2, 0.6)), under: only(0x08080e), linen: cloth(PALE, -0.16, 0.7), scapular: cloth(PALE, -0.24, 0.6), rope: plain(PEARL, -0.1),
-  face: (q) => toneAt(PALE, lit(q, 0.06, { base: 0.56, top: 0.14, front: 0.16, fold: 0.44, mottle: 0.05 })), lid: plain(JELLY, 0.1), lash: only(0x14101c), tear: () => JELLY_L[3], lips: only(0x7a4a72), skin: plain(PALE, 0),
-  heart: glowing(JELLY_L, 0.05), bell: jelly, rib: (q) => (q.shape.along(q.x, q.y, q.z) > 0.8 ? JELLY_L[3] : JELLY_L[1]), mark: glowing(JELLY_L, 0), fringe: (q) => JELLY_L[1 + floor(q.shape.along(q.x, q.y, q.z) * 2.6)],
+  habit: over((q) => abs(sin(q.x * 0.9 + q.z * 0.7)) < 0.14, cloth(HABIT, 0, 0.6), cloth(HABIT, 0.14, 0.6)), under: only(0x08080e), linen: cloth(PALE, -0.26, 0.7), scapular: over((q) => abs(q.x) > 1.9 || q.y < 17, plain(JELLY_L, -0.3), cloth(HABIT, 0.34, 0.6)), rope: plain(PEARL, -0.1),
+  face: (q) => toneAt(PALE, lit(q, 0.06, { base: 0.56, top: 0.14, front: 0.16, fold: 0.44, mottle: 0.05 })), lid: plain(JELLY, 0.1), lash: only(0x14101c), tear: () => JELLY_L[3], lips: only(0x7a4a72), skin: plain(PALE, 0.14), flame: glowing(JELLY_L, 0.25),
+  heart: glowing(JELLY_L, 0.05), bell: jelly, fringe: (q) => JELLY_L[1 + floor(q.shape.along(q.x, q.y, q.z) * 2.6)],
   frill: (q) => { const e = abs(vnoise(q.x * 0.6, q.y * 0.5, q.z * 0.6, 11) - 0.5); return e < 0.06 ? JELLY_L[2] : toneAt(JELLY, 0.5 + q.nz * 0.14 + q.ny * 0.1 + (e - 0.2) * 0.8 - q.crease * 0.2); }, veil: sheer, pearl: plain(PEARL, 0.24), bone: plain(MURK, 0.5),
   thread: (q) => toneAt(JELLY, 0.5 + q.shape.along(q.x, q.y, q.z) * 0.3), bead: glowing(JELLY_L, 0.2),
 };
@@ -198,13 +205,13 @@ export const SPEC = {
   hands: [{ arm: 'arm*', fore: 'fore*', hand: 'hand*', pole: [1, -0.7, -0.3] }],
   neck: [['head', 0.6]],
   gait: { hover: 0.26, drift: 0.07, lean: 1.6, pace: 0.4 },
-  stand: { head: [0.1, 0, 0] }, hunt: { pitch: 0.06, head: [-0.06, 0, 0], 'hand*>': [7, 30.6, 10], ...flare(0.14, 0.06) },
+  stand: { head: [0.02, 0, 0], 'hand*>': [1.5, 30, 11.4] }, hunt: { pitch: 0.06, head: [-0.1, 0, 0], 'hand*>': [7, 30.6, 10], ...flare(0.14, 0.06) },
   moves, habits,
   /** The bell swells and shuts, all the time, and she goes along by it. */
   tick(m, dt, k) {
     const beat = k.dead ? 0 : sin(k.t * (1.7 + 1.4 * k.pace));
     k.p.dome.scale.set(1 + 0.05 * beat, (1 - 0.07 * beat) * (k.dead ? 1 - 0.62 * ramp(0.7, 1.9, k.u) : 1), 1 + 0.05 * beat);
-    for (let i = 0; i < 8; i++) clears(m, 0.05, [[`t${i}c`, [0, -4.6, 0], 0]]);
+    for (let i = 0; i < 8; i++) clears(m, 0.05, [[`t${i}c`, [0, -6.4, 0], 0]]);
     clears(m, 0.05, [['veil3', [0, -12, -3], 12], ['veil3', [9, -12, -1], 12], ['veil3', [-9, -12, -1], 12], ['sleeveL', [0, -12, 0], 0], ['sleeveR', [0, -12, 0], 0]]);
   },
   light: { dead: 0.9 },
@@ -212,8 +219,8 @@ export const SPEC = {
     gone: 2.9, falls: 1,
     rows: [
       [0, null], [0.4, { up: 0.5, head: [-0.6, 0, 0], ...OPEN(13, 42, 2), 'bell~': 0.3, ...flare(0.6, 0.2), veil1: [0.4, 0, 0], glow: 1.2 }, 'out'], [0.8, { up: 0.44, head: [-0.5, 0.2, 0], ...OPEN(14, 40, 2), 'bell~': -0.1, ...flare(0.2, 0), glow: 0.5 }, 'io'],
-      [1.5, { up: -1.1, pitch: 0.34, head: [0.6, 0.3, 0.2], ...OPEN(8, 25, 9), 'bell~': 0.1, ...flare(1.4, 0), veil1: [0.9, 0, 0], veil2: [0.4, 0, 0], glow: 0.1 }, 'in'],
-      [2, { up: -1.16, pitch: 0.7, roll: 0.3, head: [0.6, 0.3, 0.3], ...OPEN(4, 25, 11), 'bell~': 0.16, ...flare(1.5, 0), veil1: [1, 0, 0], veil2: [0.4, 0, 0], glow: -0.3 }, 'io'], [2.9, { up: -1.16, pitch: 0.74, roll: 0.34, head: [0.64, 0.3, 0.3], ...OPEN(4, 25, 11), 'bell~': 0.2, ...flare(1.5, 0), veil1: [1, 0, 0], veil2: [0.4, 0, 0], glow: -0.7 }, 'io'],
+      [1.5, { up: -1.1, pitch: 0.34, head: [0.6, 0.3, 0.2], ...OPEN(8, 25, 9), 'bell~': 0.1, ...flare(1.4, 0), veil1: [-0.5, 0, 0], veil2: [-0.2, 0, 0], glow: 0.1 }, 'in'],
+      [2, { up: -1.16, pitch: 0.7, roll: 0.3, head: [0.6, 0.3, 0.3], ...OPEN(4, 25, 11), 'bell~': 0.16, ...flare(1.5, 0), veil1: [-0.7, 0, 0], veil2: [-0.24, 0, 0], glow: -0.3 }, 'io'], [2.9, { up: -1.16, pitch: 0.74, roll: 0.34, head: [0.64, 0.3, 0.3], ...OPEN(4, 25, 11), 'bell~': 0.2, ...flare(1.5, 0), veil1: [-0.7, 0, 0], veil2: [-0.24, 0, 0], glow: -0.7 }, 'io'],
     ],
     balls: [['body', 0, 2, 0, 4], ['robe1', 0, -2, 0, 4.6], ['head', 0, 3, 1, 3.4], ['handL', 0, 0, 0, 1], ['handR', 0, 0, 0, 1], ['robe2', 0, -3, 0, 3]],
     then(m, u, { fl }) { if (u > 0.3 && !fl.rings) { fl.rings = true; for (const [n, hz] of [523, 466, 392, 311].entries()) later(m.game, n * 0.3, () => tone(m.game, hz, 1, 'sine', 0.08, -10)); } },
