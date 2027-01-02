@@ -74,6 +74,17 @@ export const RARE_PROCS = {
   kegtusk: { name: 'Loose Keg', bonus: 0.45, text: 'a powder keg goes off under the foe: bonus damage, and everything close is caught in the blast' },
   madamsquib: { name: 'Catherine Wheel', bonus: 0.45, text: 'a wheel of sparks spins on the foe and throws them off: bonus damage and a burn' },
   bangbottle: { name: 'Grand Finale', bonus: 0.5, text: 'a rocket comes down on the foe and opens in three colours: bonus damage and a burn, and a star goes on to each of the next two' },
+  // The Midnight Carnival and the Unwritten Tale.
+  strongman: { name: 'Ring the Bell', bonus: 0.55, text: 'the puck flies up, the bell rings and the foe with it: bonus damage and a stun, and the ring of it strikes everything close' },
+  dapplegrin: { name: 'Roundabout', bonus: 0.5, text: 'four painted horses gallop round the foe: bonus damage and a slow, and everything they run over is struck' },
+  pennyseer: { name: 'The Third Card', bonus: 0.55, text: 'three cards turn over above the foe, and the third is a bad one: bonus damage, a deep slow, and it gives you back a little mana' },
+  farrows: { name: 'Flaming Clubs', bonus: 0.5, text: 'three burning clubs are tossed through the foe: bonus damage and a burn, and one goes on to each of the next two' },
+  ringmaster: { name: 'Show Stopper', bonus: 0.65, text: 'six spotlights close on the foe and a hoop of fire drops over it: bonus damage, a brief stun, and a burn on everything close' },
+  foldedknight: { name: 'Fold Flat', bonus: 0.55, text: 'the page under the foe folds shut on it: bonus damage and a brief stun' },
+  inkblot: { name: 'Spilt Ink', bonus: 0.5, text: 'ink bursts out of the foe on both sides alike: bonus damage, a poison, and a slow on everything close' },
+  paperqueen: { name: 'Discovered Check', bonus: 0.55, text: 'a white rook drops out of the air on to the foe: bonus damage and a brief stun, and everything in line with it is struck' },
+  cranewyrm: { name: 'Paper Cranes', bonus: 0.55, text: 'a flight of paper cranes goes through the foe: bonus damage, and they fly on to the next two' },
+  unfinished: { name: 'Struck Out', bonus: 0.7, text: 'a red line goes through the foe, and then a full stop: heavy bonus damage, and a slow on everything close' },
   // The Starfall Orrery: the nine Keepers and the Wyrm (their effects are in src/systems/grandProcs.js).
   lanternmaiden: { name: 'Lights Out', bonus: 0.55, text: 'a lamp comes down out of the dark on the foe and goes out: bonus damage and a slow, and its moths carry on to the next foe' },
   brassbull: { name: 'Full Steam', bonus: 0.6, text: 'the boiler lets go: bonus damage, and scalding steam burns the foe and everything close' },

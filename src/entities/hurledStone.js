@@ -14,6 +14,8 @@ import { hangForm } from './formRig.js';
 import { skaldForm } from './grand/skaldForm.js';
 import { WORK_U, fireworkerForm } from './grand/fireworkerForm.js';
 import { GLOW_U, glowgillForm } from './grand/glowgillForm.js';
+import { KNIFE, THROW_U, knifethrowerForm } from './grand/knifethrowerForm.js';
+import { scribeForm } from './grand/scribeForm.js';
 import { READER_U, starReaderForm } from './grand/starReaderForm.js';
 import { CALLER_AT, CHAIN, CROWN, PIT_U, hellcallerForm } from './hellcallerForm.js';
 import { MOTH_U, mothCallerForm } from './mothCallerForm.js';
@@ -172,6 +174,32 @@ const STONES = {
     const rocket = rigs.rocket.joint(ring, [0, 0, 0], 'rocket');
     rocket.rotation.x = Math.PI / 2;
     rigs.rocket.joint(rocket, [0, -3.2 * WORK_U, 0], 'jet');
+    return null;
+  },
+  // Out of a Blindfold Knife-Thrower's hand: the knife, end over end, about the middle of it (`turnBolt`).
+  knife(g, { vx = 0, vz = 1 }) {
+    if (!rigs.knife) rigs.knife = hangForm(knifethrowerForm(), 1, undefined, new MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+    const all = new Group();
+    g.add(all);
+    all.scale.setScalar(GRAND_MOBS.knifethrower.scale * 1.25);
+    all.rotation.y = Math.atan2(vx, vz);
+    const over = new Group();
+    over.name = 'flip';
+    all.add(over);
+    rigs.knife.joint(over, [0, (-(KNIFE.point + KNIFE.butt) / 2) * THROW_U, 0], 'knife');
+    return null;
+  },
+  // Off the end of a Blotted Scribe's quill: a gout of ink, and what it is shedding.
+  ink(g, { vx = 0, vy = 0, vz = 1 }) {
+    if (!rigs.ink) rigs.ink = hangForm(scribeForm(), 1, undefined, new MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+    const all = new Group();
+    g.add(all);
+    all.scale.setScalar(GRAND_MOBS.inkscribe.scale);
+    all.rotation.set(-Math.atan2(vy, Math.hypot(vx, vz)), Math.atan2(vx, vz), 0, 'YXZ');
+    const roll = new Group();
+    roll.name = 'roll';
+    all.add(roll);
+    rigs.ink.joint(roll, [0, 0, 0], 'gout');
     return null;
   },
   // Out of a Glowgill Lampbearer's lamp: a ball of the light, and two small ones that came with it, going round (`turnBolt`).

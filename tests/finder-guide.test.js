@@ -33,6 +33,16 @@ const WALKS = {
   grimthresh: () => [0, 2.8],
   sunwyrm: () => at(15, 9),
   undyinglord: (t) => (t < 0.9 ? [0, AIM] : at(90, 7, AIM)),
+  strongman: () => at(90, 4),
+  dapplegrin: (t) => (t < 0.2 ? at(45, 8) : at(0, 8)),
+  pennyseer: (t) => (t < 0.4 ? [0, AIM] : [0, 3.6]),
+  farrows: () => at(0, 5.6, AIM),
+  ringmaster: (t) => (t < 0.5 ? at(30, 4) : at(30, 8)),
+  foldedknight: (t) => (t < 0.6 ? [0, -3] : [0, 3]),
+  inkblot: (t) => (t < 1 ? [0, AIM] : at(90, 4.6, AIM)),
+  paperqueen: () => [4, AIM],
+  cranewyrm: () => [4.6, AIM],
+  unfinished: (t) => (t < 1.4 ? [0, AIM] : [0, AIM + 7]),
 };
 
 test('every boss of an instance has something said about it', () => {
