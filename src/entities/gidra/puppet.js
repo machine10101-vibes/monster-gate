@@ -43,6 +43,7 @@ import { tone } from '../grand/looks.js';
  *   special      the rows of its signature attack (src/data/bossSpecials.js), for one that has one: seconds from the start of the strike, in which its marks land one by one
  *   dies         { rows, gone, balls, then(m, u, tools) }: its end, seconds from its death; `balls` [[joint, x, y, z, r]] in units keep it out of the floor
  *   light        { calm, hunt, rage }: how bright what glows on it is
+ *   steer(m, now, k)  the last word on its pose before its body is put where it goes: `now` is the numbers of it (`now.fwd`, `now.spin`), for what rows cannot know
  *   tick(m, dt, k)  whatever else it has: k { p the joints, t, s, atk, move, wind, pace, a, calm, rage, hk, v(channel), C }
  *   strikers     [[joint, kind], ...]: what of it strikes, 'claw' or 'blade'
  *
@@ -389,6 +390,8 @@ export function perform(m, dt, spec, k) {
   const g = spec.gait || {};
   const hover = (dead ? 0 : 1) * (g.hover || 0);
   const info = { p, t, s, atk, move, wind, pace, a, calm, rage: !!k.rage, hk, v, C, now, dt, hover: 0, dead, u: k.u };
+
+  spec.steer?.(m, now, info);
 
   /* Its weight. */
   const first = model.body;
