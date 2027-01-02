@@ -28,6 +28,7 @@ import { GidraStream } from './gidraLand.js';
 import { inkLand } from './landInk.js';
 import { buildGidraLanding } from './gidraLanding.js';
 import { warmGidra } from './gidraModels.js';
+import { warmTowns } from './gidraTowns.js';
 import { framePlaymapCanvas, paintMapDecks, paintNorthSea, rasterPlaymap } from './playmap.js';
 import { openSouthPass, generateSouthford, dressSouthford, SOUTH_Z, CAVE_MOUTH } from './southford.js';
 import { openSouthfordDesert } from './desert.js';
@@ -983,7 +984,10 @@ export class World {
     yield;
     // All it is dressed with, so that the ground made round the hunter does not wait on a model (a world made whole, for a
     // test or a picture of the map, makes each as it is wanted).
-    if (!this.whole) for (const done of warmGidra()) yield [0.3 + done * 0.5, 'Waking the hydra'];
+    if (!this.whole) {
+      for (const done of warmGidra()) yield [0.3 + done * 0.35, 'Waking the hydra'];
+      for (const done of warmTowns(this.models)) yield [0.65 + done * 0.15, 'Lighting the lamps'];
+    }
     placeTeleportPortals(this);
     buildGidraLanding(this);
     yield;

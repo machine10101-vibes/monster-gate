@@ -4,8 +4,11 @@
  * clawed foreleg reaches south-east and the tail coils round a lagoon in the south-west.
  *
  * Everything here is drawn in tiles (u east, v south, from the continent's north-west corner), 144 cells to a tile. The
- * ground is made from it by src/world/gidraTerrain.js. There are no towns, roads or monsters on it yet.
+ * ground is made from it by src/world/gidraTerrain.js. Its cities, towns, villages, camps and roads are in
+ * gidraSettlements.js and its people in gidraFolk.js; what hunts there stands in server/overworld-posts.js (`gid-`).
  */
+import { GID_SETTLEMENTS } from './gidraSettlements.js';
+
 export const GID_TILE = 144;
 export const GID_COLS = 16;
 export const GID_ROWS = 10;
@@ -152,20 +155,20 @@ export const GID_LANDING = { u: 9.02, v: 7.72, r: 11 };
 /** The names on the map, over what the ground itself is called: [name, u, v, kind]. 'sea' is the continent's own name. */
 export const GID_MAP_MARKS = [
   ['Gidra', 9.0, 9.35, 'sea'],
-  ['The Hydra\'s Heart', 8.3, 6.1, 'country'],
+  ['The Hydra\'s Heart', 8.5, 6.0, 'country'],
   ['Prism Reach', 2.7, 1.55, 'country'],
   ['The Opaline Terraces', 6.35, 1.1, 'country'],
-  ['The Anvil Causeway', 11.4, 1.25, 'country'],
-  ['The Bonewhite Strand', 13.8, 3.2, 'country'],
-  ['Emberleaf Wood', 4.9, 3.2, 'country'],
+  ['The Anvil Causeway', 11.0, 0.75, 'country'],
+  ['The Bonewhite Strand', 13.7, 2.9, 'country'],
+  ['Emberleaf Wood', 3.9, 3.3, 'country'],
   ['Glimmercap Hollows', 9.8, 3.05, 'country'],
-  ['The Jade Pillars', 7.4, 4.55, 'country'],
-  ['Sunmane', 11.7, 5.9, 'country'],
+  ['The Jade Pillars', 6.7, 4.55, 'country'],
+  ['Sunmane', 11.6, 5.1, 'country'],
   ['Petalfall Vale', 6.9, 7.45, 'country'],
-  ['Heatherclaw Moor', 12.85, 7.55, 'country'],
+  ['Heatherclaw Moor', 12.75, 7.35, 'country'],
   ['The Coral Coil', 4.35, 9.1, 'country'],
   ...GID_LANDMARKS.filter((m) => m.id !== 'heartstone').map((m) => [m.name, m.u, m.v, 'landmark']),
-  ['Hydra\'s Landing', GID_LANDING.u, GID_LANDING.v, 'landmark'],
+  ...GID_SETTLEMENTS.map((t) => [t.name, t.u, t.v, t.kind === 'city' ? 'city' : t.kind === 'town' ? 'town' : 'minor']),
   ['Petalmere', 6.5, 6.95, 'minor'],
   ['Lionwater', 10.85, 6.55, 'minor'],
   ['The Eye of Vael', 2.88, 1.7, 'minor'],
@@ -196,6 +199,7 @@ export const GID_PLACES = [
 /** The country a place lies in, or the name of the spot itself: what the HUD says as a hunter arrives. */
 export function gidraPlace(x, z, country) {
   const { u, v } = worldToGid(x, z);
+  for (const t of GID_SETTLEMENTS) if (Math.hypot(u - t.u, v - t.v) * GID_TILE < t.r + 4) return t.name;
   let best = null;
   let bd = Infinity;
   for (const [name, pu, pv, r] of GID_PLACES) {

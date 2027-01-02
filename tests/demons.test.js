@@ -55,7 +55,7 @@ test('World 1 and the game agree on the demons, and World 1 moves the Greater as
   assert.ok(bodyOf('greaterdemon') > bodyOf('lesserdemon'));
 });
 
-test('demons stand in the volcanic tiles, last in each list so no other monster changes its id, with roam spots', () => {
+test('demons stand in the volcanic tiles and in Gidra\'s burnt places, last in each list so no other monster changes its id, with roam spots', () => {
   const where = {};
   for (const [region, posts] of Object.entries(OVERWORLD_POSTS)) {
     const firstDemon = posts.findIndex(([type]) => BOTH.includes(type));
@@ -66,12 +66,12 @@ test('demons stand in the volcanic tiles, last in each list so no other monster 
       for (const [other, ox, oz] of posts) if (ox !== x || oz !== z) assert.ok(Math.hypot(ox - x, oz - z) >= 16, `${region}: the ${type} stands clear of the ${other}`);
     }
   }
-  assert.deepEqual(Object.keys(where).sort(), ['cas-caldera', 'cas-cinderdeep', 'cinderfall']);
+  assert.deepEqual(Object.keys(where).sort(), ['cas-caldera', 'cas-cinderdeep', 'cinderfall', 'gid-ashcourt', 'gid-nhyxnorth']);
   // Cinderfall is where a level 11 story step sends hunters: no Greater Demon waits for them there.
   assert.ok(where.cinderfall.every((type) => type === 'lesserdemon'));
   const spawned = createMonsters().filter((m) => BOTH.includes(m.type));
-  assert.equal(spawned.filter((m) => m.type === 'lesserdemon').length, 5);
-  assert.equal(spawned.filter((m) => m.type === 'greaterdemon').length, 3);
+  assert.equal(spawned.filter((m) => m.type === 'lesserdemon').length, 9);
+  assert.equal(spawned.filter((m) => m.type === 'greaterdemon').length, 4);
   for (const m of spawned) {
     assert.match(m.id, /^wild_[a-z-]+_(lesser|greater)demon_\d+$/);
     assert.ok(m.roam?.length >= 4, `${m.id} has somewhere to walk`);

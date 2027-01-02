@@ -5,9 +5,10 @@ import { rolledCorners, rolledHeight } from './terrain.js';
 import { GIDRA_MODELS as G } from './gidraModels.js';
 import { cleared } from './gidraTerrain.js';
 import { buildGidraAir } from './gidraAir.js';
+import { dressGidTowns, roomToGrow } from './gidraTowns.js';
 
 /**
- * Dressing for one tile of Gidra: its landmark if it has one, then what grows and lies in each country, cell by cell, so
+ * Dressing for one tile of Gidra: its landmark if it has one, its share of the towns and roads (gidraTowns.js), then what grows and lies in each country, cell by cell, so
  * two countries mingle where their ground does. Settled by position alone: every player sees the same wood. A generator:
  * it yields between rows, so a tile is dressed over a few frames.
  */
@@ -117,7 +118,7 @@ const COUNTRY = (M, kits) => {
 /** What the tide leaves on a beach, by the country behind it: everything else on its open ground stops short of the sand. */
 const STRAND = (M) => ({ any: [[0.01, M.driftwood, 1, 0.4, 0], [0.012, M.pebblesSand, 1, 0.3, 0], [0.008, M.beachFinds, 1, 0.3, 0], [0.02, M.land?.marram, 0.9, 0.4, 0]] });
 
-export function* dressGidTile(world, tile, data, ctx) {
+export function* dressGidTile(world, tile, data, ctx, plan) {
   const M = world.models;
   if (!M) return;
   const kits = (world.__casKits ||= {});
@@ -167,6 +168,8 @@ export function* dressGidTile(world, tile, data, ctx) {
     yield;
   }
 
+  yield* dressGidTowns(world, tile, plan, ctx);
+
   /* ------------------------------------------------ the country ------------------------------------------------ */
 
   const seed = 9300;
@@ -180,8 +183,11 @@ export function* dressGidTile(world, tile, data, ctx) {
       const lz = gz - Z0 + (hash2(gx, gz * 2.7, seed + 1) - 0.5) * step;
       if (lx < 0.5 || lz < 0.5 || lx >= T - 0.5 || lz >= T - 0.5 || taken(lx, lz)) continue;
       const i = idx(lx, lz);
+      if (data.pathMask[i]) continue;
       const X = X0 + lx;
       const Z = Z0 + lz;
+      const grow = roomToGrow(plan, X, Z);
+      if (!grow) continue;
       const code = GID_CODES[data.biome[i]];
       const k = hash2(X * 0.7, Z * 0.9, seed + 3);
       const spin = hash2(X, Z, seed + 6) * 6.283;
@@ -201,7 +207,7 @@ export function* dressGidTile(world, tile, data, ctx) {
         continue;
       }
       const beach = data.coast[i] < 9 && data.H[i] < 2.1 && code !== 'K';
-      const clear = cleared(X, Z, 1.5);
+      const clear = cleared(X, Z, 1.5) || grow < 2 || data.nearRoad[i] < 2.2;
       const cut = data.cut[i];
       // Along the lip of a stair, a tower or a column nothing stands.
       if (cut && slope > 0.9 && cut !== 1) continue;

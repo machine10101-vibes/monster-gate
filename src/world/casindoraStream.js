@@ -110,6 +110,7 @@ export class CasindoraStream {
     this.farQueue = null;
     this.placeT = 0;
     this.lastPlace = null;
+    this.lastZone = null;
     this.bridgeList = [];
     /** The jetties of the tiles that are in (casindoraJetty.js): walkable planks over the water. */
     this.jetties = [];
@@ -227,6 +228,9 @@ export class CasindoraStream {
         game.hud?.setArea?.(name);
         if (was && name !== land.banner?.[1]) game.hud?.banner?.(this.spec.name, name, 2200);
       } else if (!name) this.lastPlace = null;
+      // Crossing onto another tile puts that tile's own name up (main.js updateZone); inside a place, its name comes back.
+      else if (game.zone !== this.lastZone) game.hud?.setArea?.(name);
+      this.lastZone = game.zone;
     }
   }
 

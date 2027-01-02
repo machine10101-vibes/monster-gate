@@ -95,8 +95,9 @@ export function landMapLabels(made) {
     const city = CAS_CITIES.has(name);
     labels.push({ name, x: at.x, z: at.z, city, landmark: !city && kind !== 'minor', charted: true });
   }
-  // Gidra, north of both: its countries first, then what stands in them, which shows as the map is brought nearer.
-  for (const [name, u, v, kind] of GID_MAP_MARKS) labels.push({ name, ...gidToWorld(u, v), continent: kind === 'sea', landmark: kind === 'country', area: kind === 'country', charted: true });
+  // Gidra, north of both: its countries first, then what stands in them, which shows as the map is brought nearer. Its
+  // cities stand close together, so one without room gives way instead of lying over its neighbour's name.
+  for (const [name, u, v, kind] of GID_MAP_MARKS) labels.push({ name, ...gidToWorld(u, v), continent: kind === 'sea', city: kind === 'city', yields: kind === 'city', landmark: kind === 'country' || kind === 'town', area: kind === 'country', charted: true });
   const named = new Set(labels.map((l) => l.name));
   for (const tile of TILES) {
     if (tile.built || tile.biome === 'sea') continue;

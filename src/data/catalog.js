@@ -680,19 +680,19 @@ export const MONSTERS = [
     desc: 'A barnyard hen. It pecks the grass and runs when you come close. It will not fight back. Feathers from a chicken fletch arrow shafts, and another hen takes its place soon after. A flock lives in the pen at Mara\'s Acre on Longacre.',
   },
   {
-    id: 'cow', name: 'Cow', level: 5, temper: 'Placid', style: 'Passive', habitat: 'Longacre and Eastleas by Oakhollow, Hayfield, and the farms outside Falenstine',
+    id: 'cow', name: 'Cow', level: 5, temper: 'Placid', style: 'Passive', habitat: 'Longacre and Eastleas by Oakhollow, Hayfield, and the farms outside Falenstine, and the pastures of Gidra',
     desc: 'A farm cow with a brass bell on her collar: black and white, russet or fawn. She grazes, chews and watches you with mild interest. She will not fight, but strike one and she bolts, and the cows beside her bolt too. Cows are the first hides a leatherworker tans. The herds keep to the farm country: Wend Farm and the open pasture on Longacre, the Eastleas pasture, the Hayfield meadow, and the farms of Hollin Fields and Marrow Downs.',
   },
   {
-    id: 'slime', name: 'Gate Slime', level: 1, temper: 'Bouncy', style: 'Melee', habitat: 'Around the Monster Gate',
+    id: 'slime', name: 'Gate Slime', level: 1, temper: 'Bouncy', style: 'Melee', habitat: 'Around the Monster Gate, and the vales of Gidra',
     desc: 'A wobbling green blob that the gate spits out by the dozen. Harmless until it lands on you.',
   },
   {
-    id: 'voidslime', name: 'Void Slime', level: 2, temper: 'Jumpy', style: 'Melee', habitat: 'Beside the Monster Gate',
+    id: 'voidslime', name: 'Void Slime', level: 2, temper: 'Jumpy', style: 'Melee', habitat: 'Beside the Monster Gate, and the cap woods and crystal country of Gidra',
     desc: 'Slimes that soaked up too much gate-glow. They hop faster and hit harder.',
   },
   {
-    id: 'boar', name: 'Thorn Boar', level: 3, temper: 'Stubborn', style: 'Charger', habitat: 'Fields and forest edge',
+    id: 'boar', name: 'Thorn Boar', level: 3, temper: 'Stubborn', style: 'Charger', habitat: 'Fields and forest edge, and the vales of Gidra',
     desc: 'It will paw the dirt, stare you down, and then charge in a straight line. Sidestep it.',
   },
   {
@@ -700,11 +700,11 @@ export const MONSTERS = [
     desc: 'A broken sluice crown has grown into its mane. Green lanterns lead from the Slime Warrens and the Outfall to its nest. Sidestep the rush, slip inside the tail sweep and watch for a pounce below half health.',
   },
   {
-    id: 'wraith', name: 'Gate Wraith', level: 3, temper: 'Spiteful', style: 'Ranged', habitat: 'Near the Monster Gate, after dark',
+    id: 'wraith', name: 'Gate Wraith', level: 3, temper: 'Spiteful', style: 'Ranged', habitat: 'Near the Monster Gate, after dark, and the cap woods and crystal country of Gidra',
     desc: 'A hooded shade that keeps its distance and hurls spirit orbs.',
   },
   {
-    id: 'budgedragon', name: 'Green Budge Dragon', level: 4, temper: 'Mean', style: 'Brawler', habitat: 'Open fields and forest edge',
+    id: 'budgedragon', name: 'Green Budge Dragon', level: 4, temper: 'Mean', style: 'Brawler', habitat: 'Open fields and forest edge, and the vales of Gidra',
     desc: 'A stocky, short-fused young dragon with more attitude than altitude. It snaps at anything that moves, spits embers when you back off, and flies into a rage when hurt.',
   },
   {
@@ -716,39 +716,39 @@ export const MONSTERS = [
     desc: 'One of the Budge brood, hatched in the wrong mountain. The lava it sleeps in has set on its back in black slabs, cracked through with fire; three chimneys of rock smoke between its burnt wings, its leaves are ash with a burning hem, and its belly smoulders like a grate. It goes in low behind the horns of a bull, whips round with the torch at the end of its tail, comes down with all its weight, and coughs up a gout of flame. They crowd the pockets of the long cave that leads to Volcanum, and they do not leave it.',
   },
   {
-    id: 'darkelfscout', name: 'Dark Elf Scout', level: 6, temper: 'Cunning', style: 'Melee', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora',
+    id: 'darkelfscout', name: 'Dark Elf Scout', level: 6, temper: 'Cunning', style: 'Melee', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora, and Duskveil on Gidra',
     desc: 'A silver-haired tracker in a violet cloak, a wolf pelt on one shoulder and gilded steel on the other. The jade edge of the crescent blade blazes as a cut gathers: dodge sideways when it rises overhead, step back when the scout sinks low, for that one is a thrust at full stretch.',
   },
   {
-    id: 'darkelfmage', name: 'Dark Elf Mage', level: 8, temper: 'Cunning', style: 'Ranged', habitat: 'Emberjaw Camp in Casindora',
+    id: 'darkelfmage', name: 'Dark Elf Mage', level: 8, temper: 'Cunning', style: 'Ranged', habitat: 'Emberjaw Camp in Casindora, and Duskveil on Gidra',
     desc: 'A crowned spellcaster in a robe of lit runes, three splinters of violet crystal circling slowly. When they rush inward a bolt is coming, from the raised palm or from the head of the staff: step sideways as they burst apart.',
   },
   {
-    id: 'darkdwarfwarrior', name: 'Dark Dwarf Warrior', level: 8, temper: 'Mean', style: 'Melee', habitat: 'Ashfang and Sandtusk camps in Casindora',
+    id: 'darkdwarfwarrior', name: 'Dark Dwarf Warrior', level: 8, temper: 'Mean', style: 'Melee', habitat: 'Ashfang and Sandtusk camps in Casindora, and the Slagpit on Gidra',
     desc: 'A red-crested veteran in black iron and red enamel, his silver beard plaited over his breastplate. The runes on his great hammer blaze as he lifts it, sweeps it across him or swings it up off the ground: step back, and strike while he recovers.',
   },
   {
-    id: 'darkelfrogue', name: 'Dark Elf Rogue', level: 7, temper: 'Cunning', style: 'Melee', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora',
+    id: 'darkelfrogue', name: 'Dark Elf Rogue', level: 7, temper: 'Cunning', style: 'Melee', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora, and Duskveil on Gidra',
     desc: 'A hooded ambusher behind a crimson mask, a hooked dagger in each hand and long scarf ends streaming. Blades spread wide mean a crossing slash: back away. A leap with both overhead comes straight down: dodge aside. A spin in the air ends in a wide cut, so stay clear until the feet touch ground.',
   },
   {
-    id: 'darkdwarfcannoneer', name: 'Dark Dwarf Cannoneer', level: 7, temper: 'Mean', style: 'Ranged', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora',
+    id: 'darkdwarfcannoneer', name: 'Dark Dwarf Cannoneer', level: 7, temper: 'Mean', style: 'Ranged', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora, and the Slagpit on Gidra',
     desc: 'A powder runner carrying a brass-banded hand cannon. When the muzzle glows, step across the line of fire and close in during recoil.',
   },
   {
-    id: 'darkdwarfhunter', name: 'Dark Dwarf Hunter', level: 8, temper: 'Mean', style: 'Ranged', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora',
+    id: 'darkdwarfhunter', name: 'Dark Dwarf Hunter', level: 8, temper: 'Mean', style: 'Ranged', habitat: 'Ashfang, Emberjaw and Sandtusk camps in Casindora, and the Slagpit on Gidra',
     desc: 'A fur-clad tracker with a heavy crossbow. Sidestep when the bolt glows green, then rush in while the hunter reloads.',
   },
   {
-    id: 'orcscout', name: 'Orc Scout', level: 4, temper: 'Mean', style: 'Melee', habitat: 'The spiked camp in northwest Brookside, west of Oakhollow',
+    id: 'orcscout', name: 'Orc Scout', level: 4, temper: 'Mean', style: 'Melee', habitat: 'The spiked camp in northwest Brookside, west of Oakhollow, and the war camps of Redmaw and Skarn on Gidra',
     desc: 'A tusked scout in hide and fur. They keep to their camp and the ground around it, and they swing a notched blade.',
   },
   {
-    id: 'orcwarrior', name: 'Orc Warrior', level: 6, temper: 'Brutal', style: 'Melee', habitat: 'The orc camps: northwest Brookside, and Ashfang, Emberjaw and Sandtusk in Casindora',
+    id: 'orcwarrior', name: 'Orc Warrior', level: 6, temper: 'Brutal', style: 'Melee', habitat: 'The orc camps: northwest Brookside, and Ashfang, Emberjaw and Sandtusk in Casindora, and Redmaw and Skarn on Gidra',
     desc: 'The biggest orc in the camp, in a horned iron helm, spiked pauldrons and a breastplate scored with red claw marks. He hefts a great axe in both hands, brings it right up over his head and down in one heavy chop that knocks hunters back. He is slow to swing, so step out of the marked line.',
   },
   {
-    id: 'orcwarlock', name: 'Orc Warlock', level: 6, temper: 'Cunning', style: 'Ranged', habitat: 'The orc camps: northwest Brookside, and Ashfang, Emberjaw and Sandtusk in Casindora',
+    id: 'orcwarlock', name: 'Orc Warlock', level: 6, temper: 'Cunning', style: 'Ranged', habitat: 'The orc camps: northwest Brookside, and Ashfang, Emberjaw and Sandtusk in Casindora, and Redmaw and Skarn on Gidra',
     desc: 'A hooded orc in a violet robe, beast skulls on his shoulders and a ram-skull staff burning with fel fire. He keeps behind the scouts, gathers green fire in his free hand and throws it. The bolt flies where you stood when he let it go, so a step to the side or a roll dodges it.',
   },
   {
@@ -772,7 +772,7 @@ export const MONSTERS = [
     desc: 'The largest of the Snow Yetis and the one they serve. He wears a crown of ice and swings a giant frozen axe. He rakes, breathes frost, leaps and slams the ground, and hurls ice; when he roars the roof of his cave shakes loose and icicles fall on everyone below. Below half health he is hungrier still. Very rarely, he drops his axe.',
   },
   {
-    id: 'tuskbeetle', name: 'Tusk Beetle', level: 160, temper: 'Stubborn', style: 'Charger', habitat: 'The burrow of the Ironhide Hollow, under the dunes south of the Oasis: take the monster gate on the sand there',
+    id: 'tuskbeetle', name: 'Tusk Beetle', level: 160, temper: 'Stubborn', style: 'Charger', habitat: 'The burrow of the Ironhide Hollow, under the dunes south of the Oasis: take the monster gate on the sand there; others root about in Glimmercap Hollows on Gidra',
     desc: 'A beetle the size of an ox in wine-dark lacquer rimmed with gold: two long horns that arch over a forked one, two ivory tusks under its jaw, and ruby compound eyes. They nest in the wide hollows of the burrow that leads to Varkarn. They gore from under with the tusks, hook sideways with one of them, or throw their wing cases open and ram with their wings roaring. They do not leave the burrow.',
   },
   {
@@ -780,7 +780,7 @@ export const MONSTERS = [
     desc: 'The Living Fortress, the Chitin Colossus: a Primordial on six legs, part mammoth and part beetle-lord, fused in a living crystal vein. Five maroon chitin plates edged in old gold, horn spikes down its back, amber growing between them, ivory tusks, ruby compound eyes and shaggy fur under the armour. It gores with its tusks, whips its armoured trunk all the way round, lowers its head and charges the length of the vault, and rears up to bring the whole hollow down in a quake. Leave it alone for a few breaths and its plates regrow. Below half health it is enraged and barely pauses between attacks. It drops no whole gear, only the parts its gear is forged from.',
   },
   {
-    id: 'gloamhound', name: 'Gloamhound', level: 170, temper: 'Ravenous', style: 'Pack Hunter', habitat: 'The passage grave of the Antlered Barrow, under Wyndmere Moor in the north-east of the Falenstine Marches: take the monster gate on the moor there',
+    id: 'gloamhound', name: 'Gloamhound', level: 170, temper: 'Ravenous', style: 'Pack Hunter', habitat: 'The passage grave of the Antlered Barrow, under Wyndmere Moor in the north-east of the Falenstine Marches: take the monster gate on the moor there; others run on Heatherclaw Moor on Gidra',
     desc: 'A great running hound, buried with its master and still up: black hide drawn tight over bare bone, a skull for a face, and green fire burning in its ribs, its eyes and the end of its tail. It wears what it was buried in, a bronze collar with a grave lantern under the throat and the chain it has since broken, and a rag of its master\'s pall. They lie up in packs in the wide hollows of the barrow. The first to see a hunter throws its head back and howls, and the whole pack comes. They crouch and pounce, bite and wrench, and crack the broken chain like a whip. They do not leave the barrow.',
   },
   {
@@ -832,7 +832,7 @@ export const MONSTERS = [
     lore: 'Every harvest in the eastern meadows used to end the same way. The last sheaf of the last field was never threshed: the reapers wove it into a figure, dressed it in an old coat and hat, and carried it to the tithe barn, where it stood watch over the grain through the winter. Each year a new one was woven on the old one\'s bones. Nobody remembers who first set a coal inside the cage of its chest to keep the cold off the barn, or who first left it a scythe. One autumn the rains never stopped, the harvest rotted in the fields, and the reapers did not come to weave the sheaf. The figure in the barn waited a season, and then it went out to bring the harvest in itself. The tithe barn burned that night. The farmers say it is still reaping under the ashes, and that the Strawlings are every year\'s sheaf it ever wore, still standing guard.',
   },
   {
-    id: 'snowyeti', name: 'Ravenous Snow Yeti', level: 9, temper: 'Ravenous', style: 'Brawler', habitat: 'The flat-topped mountain of Rimecrown, high in the Arctic north',
+    id: 'snowyeti', name: 'Ravenous Snow Yeti', level: 9, temper: 'Ravenous', style: 'Brawler', habitat: 'The flat-topped mountain of Rimecrown, high in the Arctic north, and Prism Reach on Gidra',
     desc: 'A hulking beast of ice-crystal fur with glowing blue eyes and a mouth full of fangs. It rakes in a fast double swipe, exhales a cone of frost that slows you, leaps and slams the ground so ice spikes burst up around you, and hurls boulders of ice from range. Below half health it bellows and goes into a feeding frenzy, chaining attacks with barely a breath between them. Roll out of the marked ground and strike during its recovery.',
   },
   {
@@ -841,11 +841,11 @@ export const MONSTERS = [
     lore: KNIGHT_LORE.demonknight,
   },
   {
-    id: 'lesserdemon', name: 'Lesser Demon', level: 12, temper: 'Vicious', style: 'Raker', habitat: 'The ash slopes of Cinderfall, west of Hellspire, and Cinderdeep in Casindora',
+    id: 'lesserdemon', name: 'Lesser Demon', level: 12, temper: 'Vicious', style: 'Raker', habitat: 'The ash slopes of Cinderfall, west of Hellspire, and Cinderdeep in Casindora, and Ashcourt and the Anvil Causeway on Gidra',
     desc: 'A starved, long-armed demon with red skin stretched over its ribs and burnt to soot at the hands and shins, ridged horns swept back over its skull, one of them broken, burning yellow eyes and two long fangs that hang past its chin. It goes bent over on hocked legs, a barbed tail carried behind it, and its arms end in black claws at its knees. An iron shackle is locked on each wrist, and a length of broken chain drags behind each one, so you hear it before you see it. When it sees you it throws its arms wide and shrieks, then comes on at a run, bent right down. In reach it rakes one hand down across you, tears across with both, one behind the other, or swings its chain round its head and brings that down. Step out of the marked ground as the hand goes up and hit it while it recovers.',
   },
   {
-    id: 'greaterdemon', name: 'Greater Demon', level: 160, temper: 'Wrathful', style: 'Smiter', habitat: 'The Ashen Caldera and Cinderdeep, in the volcanic north of Casindora',
+    id: 'greaterdemon', name: 'Greater Demon', level: 160, temper: 'Wrathful', style: 'Smiter', habitat: 'The Ashen Caldera and Cinderdeep, in the volcanic north of Casindora, and Ashcourt on Gidra',
     desc: 'Half as tall again as a Lesser Demon and many times as heavy: a hunched hulk with deep blood-red skin, half of it grown over with black rock that glows in the cracks, and a split down its breast with the fire showing through. Great ringed horns curve up over a brow so heavy you see little but the burning eyes under it, long fangs hang past its chin, and there is a brass ring in its nose. The stumps of its wings are still on its back. It stands on cloven hooves and swings a tail with a knot of rock on the end. Hot runes burn on the shackles at its wrists, and a thick chain drags from each. When it sees you it throws its arms wide and bellows, then walks you down, claws open. In reach it swings both arms up over its head, chains and all, and brings them down together so the ground cracks; it sweeps the chain on either wrist round at the length of its arm; or it lifts a hoof and stamps. It is slow to straighten up afterwards, and that is when to strike.',
   },
   {
@@ -897,15 +897,15 @@ export const MONSTERS = [
     lore: KNIGHT_LORE.keepwarden,
   },
   {
-    id: 'tiger', name: 'Bengal Tiger', level: 6, temper: 'Stalking', style: 'Pouncer', habitat: 'The jungle oasis, west of Brookside',
+    id: 'tiger', name: 'Bengal Tiger', level: 6, temper: 'Stalking', style: 'Pouncer', habitat: 'The jungle oasis, west of Brookside, and the Jade Pillars and Sunmane on Gidra',
     desc: 'An orange and black striped cat with white paws and yellow eyes. It creeps low through the undergrowth, then pounces from a distance and rakes with both paws. If you roll away it lunges again. Hit it during its crouch to knock it off the pounce.',
   },
   {
-    id: 'raptor', name: 'Battle Raptor', level: 6, temper: 'Savage', style: 'Pack Hunter', habitat: 'The jungle oasis, west of Brookside',
+    id: 'raptor', name: 'Battle Raptor', level: 6, temper: 'Savage', style: 'Pack Hunter', habitat: 'The jungle oasis, west of Brookside, and the Jade Pillars, Sunmane and the Coral Coil on Gidra',
     desc: 'A scarred, olive-scaled raptor with a ridge of grey spikes and an orange eye. It hunts in packs, snaps with a mouthful of teeth and leaps with its sickle claws. One alone is a fight and three is a problem.',
   },
   {
-    id: 'trex', name: 'Tyrant Rex', level: 200, temper: 'Insatiable', style: 'Apex Predator', habitat: 'Roams from the Lagoon through the Sunken jungle to Pirate Shore',
+    id: 'trex', name: 'Tyrant Rex', level: 200, temper: 'Insatiable', style: 'Apex Predator', habitat: 'Roams from the Lagoon through the Sunken jungle to Pirate Shore, and the south of Sunmane on Gidra',
     desc: 'A colossal olive-green rex striped in dark red, with one blazing amber eye and a jaw full of cream fangs. It walks the jungle from the Lagoon down to Pirate Shore and eats anything in its way: raptors, tigers, pirates and hunters alike. It roars, bites, stomps, sweeps with its tail and charges. Watch the ground for its tells.',
   },
   {
@@ -919,31 +919,31 @@ export const MONSTERS = [
     lore: 'There was a river here before there was a jungle, and Sobekar was already old in it. When the ground fell in and the river went under the earth he went down with it, and the basin at the bottom of the sinkhole is all that is left of that water: warm, amber-lit, and his. The raptors came later and learned to live on what he leaves. The Tyrant Rex walks the jungle above and has never once come down the gorge. The guild found the gate beside the Rex\'s ground and thought it led to another of his haunts. It does not. It leads to the only thing in Noreldin that the Rex walks around.',
   },
   {
-    id: 'pirate', name: 'Pirate', level: 5, temper: 'Greedy', style: 'Melee', habitat: 'The shipyard docks and the jungle gate on the western coast',
+    id: 'pirate', name: 'Pirate', level: 5, temper: 'Greedy', style: 'Melee', habitat: 'The shipyard docks and the jungle gate on the western coast, and Blackwake and the Coral Coil on Gidra',
     desc: 'A cutthroat in a navy coat, tricorn hat and red bandana. It swings a curved cutlass and lunges when you are out of reach.',
   },
   {
-    id: 'sandworm', name: 'Sand Spine Worm', level: 125, temper: 'Ravenous', style: 'Burrowing Ambusher', habitat: 'The desert oasis south of Southford, tiles 74, 75, 84 and 85',
+    id: 'sandworm', name: 'Sand Spine Worm', level: 125, temper: 'Ravenous', style: 'Burrowing Ambusher', habitat: 'The desert oasis south of Southford, tiles 74, 75, 84 and 85, and the Bonewhite Strand on Gidra',
     desc: 'A colossal ringed worm of mottled tan hide banded in dark brown, its whole head a maw: five hooked jaws that flare open on a red ribbed throat, rings of inward-raking fangs and a fat tongue. Curved horn-tusks sprout from iron-grey sockets along its body. It hunts under the sand with only its horn tips showing, then bursts up beneath you. Reared, it slams its maw down in a line, spins its horns in a wide circle and blasts scouring sand; from below it drives a chain of sand geysers at you. Watch the ground tremble.',
   },
   {
-    id: 'oasiscroc', name: 'Oasis Crocodile', level: 80, temper: 'Vicious', style: 'Ambush Predator', habitat: 'The waterline of the Oasis pool south of Southford',
+    id: 'oasiscroc', name: 'Oasis Crocodile', level: 80, temper: 'Vicious', style: 'Ambush Predator', habitat: 'The waterline of the Oasis pool south of Southford, and the warm pools of Gidra',
     desc: 'A long olive crocodile tiled in square scales and blotched brown, with a double crest of plates down its back and a jaw full of pale teeth. Ten of them haunt the Oasis: they bask on the bank, glide through the shallows and patrol the waterline for prey, and never stray far from the water. Up close it bites; from a few lengths away it bursts forward in a lunge; step beside or behind it and the tail lashes round. Watch for the amber glow before each strike.',
   },
   {
-    id: 'timberwolf', name: 'Timberfang Wolf', level: 8, temper: 'Cunning', style: 'Pack Hunter', habitat: 'The Northern Forest: Darkbough, Mossmere, Rimewood, Pinestrand, Elmshade and Coldridge',
+    id: 'timberwolf', name: 'Timberfang Wolf', level: 8, temper: 'Cunning', style: 'Pack Hunter', habitat: 'The Northern Forest: Darkbough, Mossmere, Rimewood, Pinestrand, Elmshade and Coldridge, and Emberleaf Wood and the moors of Gidra',
     desc: 'A grey timber wolf with a charcoal saddle, a shaggy ruff and amber eyes. Packs of three or four den in the Northern Forest, led by a larger alpha. The first to see you howls and the rest come running. They ring you and work round behind you, then take turns darting in to bite and falling back. A bite from behind or beside lands harder, so keep turning to face them, and hit one during its crouch to knock it off the lunge.',
   },
   {
-    id: 'grizzly', name: 'Grizzly Bear', level: 10, temper: 'Furious', style: 'Man-eater', habitat: 'The deep woods: Darkbough, Mossmere, Rimewood, Pinestrand, Elmshade and Elderwood, and the forests of Casindora',
+    id: 'grizzly', name: 'Grizzly Bear', level: 10, temper: 'Furious', style: 'Man-eater', habitat: 'The deep woods: Darkbough, Mossmere, Rimewood, Pinestrand, Elmshade and Elderwood, and the forests of Casindora and Gidra',
     desc: 'A huge brown bear with a hump of muscle over its shoulders, silver-tipped fur down its back, a tan muzzle and claws as long as a man\'s fingers. It hunts alone and it has eaten hunters before. The moment it sees you it roars and comes on at a gallop, faster than it looks. In reach it rears up on its hind legs, taller than you are, and brings its whole weight down behind one paw: the paw it raises is the one that falls. Step out from under it while it is up, and strike while it gets its breath back.',
   },
   {
-    id: 'scorpion', name: 'Desert Scorpion', level: 6, temper: 'Wary', style: 'Skirmisher', habitat: 'The dunes around the oasis south of Southford',
+    id: 'scorpion', name: 'Desert Scorpion', level: 6, temper: 'Wary', style: 'Skirmisher', habitat: 'The dunes around the oasis south of Southford, and the Bonewhite Strand on Gidra',
     desc: 'A gold-brown scorpion with eight legs, two heavy claws and a tail curled over its back. It scuttles sideways, snaps with the claws up close, and brings the sting down when you step back.',
   },
   {
-    id: 'cursedpirate', name: 'Cursed Pirate', level: 7, temper: 'Vengeful', style: 'Melee', habitat: 'Deep in the jungle oasis, west of Brookside',
+    id: 'cursedpirate', name: 'Cursed Pirate', level: 7, temper: 'Vengeful', style: 'Melee', habitat: 'Deep in the jungle oasis, west of Brookside, and the Drowned Mast on Gidra',
     desc: 'A skeleton in a rotted tricorn, red bandana and navy coat, still gripping a bloody cutlass. It hits harder than a living pirate and does not stay down for long.',
   },
   {
@@ -1005,11 +1005,11 @@ export const MONSTERS = [
     lore: 'The dark dwarfs were Durnhal\'s own, once. They dug south under the mountain after a vein the old kings had forbidden, found fire at the bottom of it, and did not come back up. The Hold walled the way behind them and called it the Sundered Door. Black Rock is the name the Hold gives their King: it is what the miners said they had struck, the day the wall came down from the other side.',
   },
   {
-    id: 'cyclopsbrute', name: 'One-Eyed Brute', level: 82, temper: 'Brutish', style: 'Melee', habitat: "The Titan's Fold, the caves under Oneye Mesa on the dunes of Casindora, reached by the monster gate on the west side of the cyclops camp there",
+    id: 'cyclopsbrute', name: 'One-Eyed Brute', level: 82, temper: 'Brutish', style: 'Melee', habitat: "The Titan's Fold, the caves under Oneye Mesa on the dunes of Casindora, reached by the monster gate on the west side of the cyclops camp there, and Stonefist on the moors of Gidra",
     desc: 'A cyclops of the King\'s herd, twice a hunter\'s height and four times the weight: a sun-browned mountain of shoulders and belly on short bowed legs, a bear\'s skin over one shoulder with the head still on it, a kilt of nine stitched skins, a hunter\'s helmet swinging at his hip, and one amber eye under a brow like a lintel. It finds you before his head turns, and it narrows when he means it. His club was a tree last year and still puts out a leaf. He draws it right round behind him and brings it across, or takes it in both hands, leans back and drops it on whatever is there. Hurt him and he claps his fist over the eye: it is the only one he has. They hold the three caves on the way to the King.',
   },
   {
-    id: 'cyclopshurler', name: 'One-Eyed Hurler', level: 84, temper: 'Patient', style: 'Ranged', habitat: "The back of each cave of the Titan's Fold",
+    id: 'cyclopshurler', name: 'One-Eyed Hurler', level: 84, temper: 'Patient', style: 'Ranged', habitat: "The back of each cave of the Titan's Fold, and Stonefist on the moors of Gidra",
     desc: 'A leaner cyclops, pale as the dunes, bent under a creel of boulders with the next one already in his right hand. That arm is half as thick again as the other, bound to the elbow and painted with a red whorl; the red hand on his chest is his own. He stands behind the Brutes and will not close: one eye judges a throw very well, so he marks a line down the floor, winds himself up, and puts the stone along it over his head or flat from behind his knee. A step off the line and it goes past, and he has to feel over his shoulder for another. Left alone he tosses it and catches it, or turns it about before his eye to see how it will fly.',
   },
   {

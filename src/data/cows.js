@@ -41,6 +41,10 @@ export const HERDS = [
   { id: 'hayfield', place: 'the Hayfield meadow', pen: pasture(213, 220, 7.5, 5), head: 5, cols: 3 },
   { id: 'hollin', place: 'Hollin Farm by Falenstine', pen: falPen('hollin'), head: 5, cols: 5, fenced: true },
   { id: 'marrow', place: 'Marrow Farm by Falenstine', pen: falPen('marrow'), head: 3, cols: 3, fenced: true },
+  { id: 'silkreed', place: 'the meadow by Silkreed on Gidra', pen: pasture(1774, -1102, 9, 5), head: 6, cols: 3 },
+  { id: 'maplehearth', place: 'the clearing east of Maplehearth on Gidra', pen: pasture(1677, -1625, 8, 5), head: 5, cols: 3 },
+  { id: 'windtents', place: 'the grass by the Windtents on Gidra', pen: pasture(2574, -1534, 9, 5), head: 7, cols: 4 },
+  { id: 'torwick', place: 'the heather below Torwick on Gidra', pen: pasture(2680, -1300, 9, 5), head: 6, cols: 3 },
 ];
 
 /** Every cow's post: { id, herd, x, z, pen }. The id is its World 1 monster id. */

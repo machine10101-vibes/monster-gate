@@ -3,9 +3,12 @@ import { clamp, fbm, hash2, lerp, smoothstep, valueNoise } from '../engine/voxel
 import { ZONE } from './terrain.js';
 import { makeLine, nearestOn, profileAt, rasterLines, runRiver, wander } from './lineKit.js';
 import { settle } from './casindoraTerrain.js';
+import { PAD_EDGE, gidRoadLines, paveAt, townPlan } from './gidraTownPlan.js';
+import { layRoads } from './roadKit.js';
 import {
   GID_BIOMES, GID_CODES, GID_COLS, GID_GRID, GID_LAKES, GID_LANDING, GID_LANDMARKS, GID_RIVERS, GID_ROWS, GID_SEA_LEVEL, GID_TILE, HEART, LIMBS,
 } from '../data/gidra.js';
+import { GID_SETTLEMENTS } from '../data/gidraSettlements.js';
 
 /**
  * Gidra's ground, as a pure function of position, in the shape the streamer takes a continent in (casindoraStream.js).
@@ -18,6 +21,7 @@ import {
  *  4. What only some countries have, cut into the ground by how much of the place is theirs: the Opaline Terraces' stairs of
  *     pools, the Anvil's columns, the Jade Pillars' towers.
  *  5. Lakes and rivers, with a ford wherever a river is too deep to wade.
+ *  6. The level ground of the settlements, their streets, and the roads between them with their bridges.
  */
 
 const T = GID_TILE;
@@ -25,7 +29,7 @@ const W_TOTAL = GID_COLS * T;
 const H_TOTAL = GID_ROWS * T;
 const SEA_FLOOR = -2.6;
 const WATER_SURFACE = GID_SEA_LEVEL;
-const NONE = { river: null };
+const NONE = { river: null, road: null };
 /** Who owns open water. */
 const OPEN = [['S', 1]];
 
@@ -422,7 +426,12 @@ function shoreLobes(l, X, Z, ex, ez) {
   return clamp((0.13 * Math.sin(a * 2 + seed) + 0.1 * Math.sin(a * 3 + seed * 2.3) + 0.06 * Math.sin(a * 5 + seed * 4.1)) * k + (fbm(X * 0.075, Z * 0.075, 591, 2) - 0.5) * 0.34 * k, -0.3, 0.3);
 }
 
-/** Lakes and rivers in cells, made once. */
+/** How far past its plan a settlement's ground stays level, in cells. */
+const PAD_HOLD = 3;
+/** Is (X, Z) inside a settlement, or within `pad` cells of one? */
+const settled = (X, Z, pad = 0) => GID_SETTLEMENTS.some((s) => Math.hypot(X - s.u * T, Z - s.v * T) < s.r + PAD_HOLD + pad);
+
+/** Lakes, rivers, settlements and roads in cells, made once. */
 export function gidPlan() {
   if (plan) return plan;
   plan = { lakes: [], rivers: [], falls: [], lava: [], roads: [], bridges: [], pads: [], canyons: [], fords: [] };
@@ -447,8 +456,30 @@ export function gidPlan() {
     plan.rivers.push(river);
     plan.falls.push(...river.falls);
   });
+  // Each settlement lies as high as the middle of the ground it takes up.
+  const pads = GID_SETTLEMENTS.map((town) => {
+    const x = town.u * T;
+    const z = town.v * T;
+    const hs = [];
+    for (let k = 0; k < 24; k++) for (const f of [0.25, 0.55, 0.85]) {
+      const a = (k / 24) * Math.PI * 2;
+      const g = groundAt(x + Math.cos(a) * town.r * f, z + Math.sin(a) * town.r * f);
+      if (!g.lake) hs.push(g.h);
+    }
+    hs.sort((a, b) => a - b);
+    return { town, id: town.id, name: town.name, x, z, r: town.r + PAD_HOLD, level: Math.max(1.6, hs[hs.length >> 1]) };
+  });
+  plan.pads = pads;
+  plan.roads = gidRoadLines().map((r) => ({ ...r }));
+  layRoads(plan, {
+    ground: (x, z) => groundAt(x, z).h,
+    held: (x, z) => padAt(x, z)?.level ?? null,
+  });
   return plan;
 }
+
+/** The settlement whose level ground (X, Z) is on. */
+const padAt = (X, Z) => plan.pads.find((p) => Math.hypot(X - p.x, Z - p.z) < p.r) || null;
 
 /** Where a hunter can wade a river: a shoal every hundred cells or so, where it runs level, clear of its falls. */
 function fordsOf(river) {
@@ -520,7 +551,7 @@ export function groundAt(X, Z, lakes = true) {
   const J = share.Z || 0;
   if (J > 0.45 && coast > 5) {
     const t = towerAt(X, Z);
-    if (t && !cleared(t.cx, t.cz, 10)) {
+    if (t && !cleared(t.cx, t.cz, 10) && !settled(t.cx, t.cz, 13)) {
       const up = smoothstep(0.45, 0.75, J) * t.high;
       g.h += up * smoothstep(0, 2.6, t.edge) + Math.sin(Math.min(1, t.in) * 1.57) * 2.4;
       g.style = 'tower';
@@ -558,16 +589,30 @@ export function groundAt(X, Z, lakes = true) {
       g.shore = l;
     }
   }
+  // The settlements, eased out into the land round them.
+  for (const p of plan.pads) {
+    const d = Math.hypot(X - p.x, Z - p.z);
+    if (d >= p.r + PAD_EDGE || g.lake) continue;
+    const t = smoothstep(p.r, p.r + PAD_EDGE, d);
+    g.h = lerp(p.level, g.h, t);
+    if (t < 0.9) {
+      g.style = null;
+      g.pool = undefined;
+    }
+    g.pad = p;
+    g.padD = d - p.r;
+    if (d < p.r) g.shore = null;
+  }
   return g;
 }
 
-/** Is (X, Z) inside ground a landmark or the landing keeps clear? */
+/** Is (X, Z) inside ground a landmark or the landing keeps clear? (`settled` asks the same of the towns.) */
 export function cleared(X, Z, pad = 0) {
   for (const m of GID_LANDMARKS) if (Math.hypot(X - m.u * T, Z - m.v * T) < m.r + pad) return true;
   return Math.hypot(X - GID_LANDING.u * T, Z - GID_LANDING.v * T) < GID_LANDING.r + pad;
 }
 
-/** Everything about one cell: height, water, how near a river. `fx.river` is the nearest river there, if one is near. */
+/** Everything about one cell: height, water, how near a river and a road. `fx` holds the nearest river and road there, if one is near. */
 function composeCell(g, fx, out) {
   let h = g.h;
   out.wet = 0;
@@ -576,6 +621,22 @@ function composeCell(g, fx, out) {
   out.nearRiver = 99;
   out.nearRoad = 99;
   out.road = 0;
+  let bridge = false;
+  if (fx.road) {
+    const { r, d, s } = fx.road;
+    const p = profileAt(r.line, r.prof, s);
+    out.nearRoad = d - r.half;
+    if (d < r.half) {
+      h = p;
+      out.road = 1;
+    } else if (d < r.half + 9) {
+      h = lerp(p, h, smoothstep(r.half, r.half + 9, d));
+      out.road = d < r.half + 1.2 ? 0.5 : 0;
+    }
+    out.stone = r.stone;
+    if (d < r.half + 1) for (const b of plan.bridges) if (b.road === r.id && Math.abs(s - b.s) < b.span / 2 + 0.5) bridge = true;
+  }
+  out.bridge = bridge;
   if (fx.river) {
     const { r, d, s } = fx.river;
     const L = profileAt(r.line, r.level, s);
@@ -595,7 +656,9 @@ function composeCell(g, fx, out) {
     } else if (d < w + bank && !g.lake) {
       const t = smoothstep(w, w + bank, d);
       const edge = L + 0.28;
-      if (h > edge) h = lerp(edge, h, t);
+      // A road comes to its bridge at its own height, on a ramp; under the deck the bank is cut as it is elsewhere.
+      if (out.road && !bridge) h = Math.max(h, edge);
+      else if (h > edge) h = lerp(edge, h, t);
       else if (d < w + 2.5 && g.coast > 6 && L > GID_SEA_LEVEL + 0.05) h = edge;
     }
   }
@@ -604,26 +667,32 @@ function composeCell(g, fx, out) {
   return out;
 }
 
-function riverAt(X, Z) {
+/** The nearest river and the nearest road to a point. */
+function featuresAt(X, Z) {
   let best = null;
   for (const r of plan.rivers) {
     const n = nearestOn(r.line, X, Z, 30);
     if (n && (!best || n.d < best.d)) best = { r, d: n.d, s: n.s };
   }
-  return { river: best };
+  let road = null;
+  for (const r of plan.roads) {
+    const n = nearestOn(r.line, X, Z, r.half + 10);
+    if (n && (!road || n.d < road.d)) road = { r, d: n.d, s: n.s };
+  }
+  return { river: best, road };
 }
 
-/** The ground's final height at one point, rivers included. */
+/** The ground's final height at one point, rivers and roads included. */
 export function gidHeightAt(X, Z) {
   gidPlan();
-  return composeCell(groundAt(X, Z), riverAt(X, Z), {}).h;
+  return composeCell(groundAt(X, Z), featuresAt(X, Z), {}).h;
 }
 
 /** The water at one point, for placing a fishing spot later: as casWaterAt (casindoraTerrain.js). Null on dry land. */
 export function gidWaterAt(X, Z) {
   gidPlan();
   const g = groundAt(X, Z);
-  const c = composeCell(g, riverAt(X, Z), {});
+  const c = composeCell(g, featuresAt(X, Z), {});
   if (g.lake && c.h < g.lake.level - 0.1) return { y: g.lake.level, ground: c.h, kind: 'lake' };
   if (c.riverWater != null && c.h < c.riverWater - 0.1) return { y: c.riverWater, ground: c.h, kind: 'river' };
   if (c.h < GID_SEA_LEVEL - 0.1) return { y: GID_SEA_LEVEL, ground: c.h, kind: 'sea' };
@@ -756,6 +825,22 @@ const BEACH = {
 const SHELLY = new Set(['B', 'X', 'T', 'Y', 'D', 'C']);
 const LOOSE = new Set([TILE.GRASS, TILE.FLOWER_GRASS]);
 
+/** A road takes the colour of the country it crosses: [tile, r, g, b]. */
+const ROAD = {
+  A: [TILE.GRAVEL, 1.12, 1.15, 1.24], B: [TILE.PATH, 1.1, 0.96, 0.94], N: [TILE.PATH, 1.0, 0.8, 0.62], X: [TILE.GRAVEL, 1.5, 1.3, 1.8], Z: [TILE.PATH, 0.86, 0.9, 0.78], T: [TILE.GRAVEL, 1.66, 1.5, 1.24],
+  U: [TILE.PATH, 0.7, 0.6, 0.92], K: [TILE.GRAVEL, 0.84, 0.88, 0.92], Y: [TILE.PATH, 1.26, 1.0, 0.72], D: [TILE.PATH, 1.34, 1.2, 1.02], H: [TILE.GRAVEL, 0.94, 0.9, 0.92], C: [TILE.PATH, 1.3, 1.14, 1.0],
+};
+/** What a settlement's streets are laid with, by its `pave`: two kinds of stone, and how many cells of the second. */
+const PAVE = {
+  flag: [TILE.FLAGSTONE, TILE.COBBLE, 0.16], cobble: [TILE.COBBLE, TILE.FLAGSTONE, 0.12], sand: [TILE.PATH, TILE.COBBLE, 0.06],
+  path: [TILE.PATH, TILE.GRAVEL, 0.05], dirt: [TILE.DIRT, TILE.GRAVEL, 0.08], ash: [TILE.ASH, TILE.GRAVEL, 0.1],
+};
+/** And the colour of that stone, by the settlement's style. */
+const PAVE_TINT = {
+  rose: [1.16, 1.02, 1.0], port: [1.04, 1.02, 1.0], sun: [1.3, 1.02, 0.72], heart: [0.98, 1.03, 1.12], maple: [1.0, 0.82, 0.64], jade: [0.92, 1.06, 0.96], opal: [1.26, 1.2, 1.1],
+  cap: [0.74, 0.66, 1.0], forge: [0.78, 0.76, 0.8], coral: [1.34, 1.16, 1.02], moor: [0.96, 0.94, 0.98], prism: [1.06, 0.96, 1.3], bone: [1.3, 1.18, 1.0],
+};
+
 /** What the ground at a cell is drawn as: { tile, r, g, b (tint), forest, zone }. */
 function surface(g, c, slope, X, Z) {
   const h = c.h;
@@ -846,12 +931,51 @@ function surface(g, c, slope, X, Z) {
     r *= 1 - 0.16 * k;
     gr *= 1 + 0.06 * k;
   }
+  // Roads: worn into the ground, their edges frayed, the odd tuft holding on inside. The great ones are laid in stone.
+  const nearRoad = c.nearRoad;
+  const dry = c.riverWater === null && !g.lake && h >= WATER_SURFACE;
+  const lay = () => {
+    [tile, r, gr, b] = c.stone ? [d > 0.62 ? TILE.FLAGSTONE : TILE.COBBLE, 1.08, 1.02, 0.96] : ROAD[g.code];
+    const v = 0.95 + g.n3 * 0.1;
+    r *= v;
+    gr *= v;
+    b *= v;
+  };
+  const inTown = g.pad && g.padD < -PAD_HOLD + 1;
+  let paved = false;
+  if (!inTown && dry) {
+    if (c.road === 1) {
+      if (c.stone || nearRoad < -0.9 || d < 0.72) lay();
+      paved = true;
+    } else if (nearRoad < 2.4 && !past(0.1 + nearRoad * 0.26, 0.55, 0.9)) lay();
+  }
+  if (nearRoad < 7) forest *= smoothstep(2.5, 7, nearRoad);
+  if (g.pad && g.padD < PAD_EDGE && dry) {
+    forest *= smoothstep(1, PAD_EDGE, g.padD);
+    const { town } = g.pad;
+    const street = paveAt(townPlan(town.id), X + 0.5, Z + 0.5);
+    const kind = PAVE[town.pave];
+    const firm = town.pave === 'flag' || town.pave === 'cobble';
+    const tint = PAVE_TINT[town.style];
+    if (street < 0 && (firm || street < -0.8 || d < 0.74)) {
+      tile = d > 1 - kind[2] * 1.6 ? kind[1] : kind[0];
+      const v = 0.95 + g.n3 * 0.1;
+      [r, gr, b] = tint.map((t) => t * v);
+      paved = true;
+    } else if (street < 3.2 && !past(0.14 + street * 0.2, 0.55, firm ? 0.5 : 0.9)) {
+      // Trodden ground beside the paving.
+      const [t2, r2, g2, b2] = ROAD[g.code];
+      [tile, r, gr, b] = firm ? [TILE.PATH, tint[0] * 0.94, tint[1] * 0.92, tint[2] * 0.86] : [t2, r2, g2, b2];
+      paved = street < 0;
+    }
+    if (g.padD < 0) zone = town.kind === 'hostile' ? ZONE.FIELD : ZONE.TOWN;
+  }
   // A grain from cell to cell, patches a few strides across, and the wind's ripples on open sand.
   const mot = fbm(X * 0.19, Z * 0.19, 629, 2) - 0.5;
   const grain = hash2(X, Z, 631) - 0.5;
   const ripple = tile === TILE.SAND && h > 1.1 && (g.code === 'D' || g.code === 'C') ? Math.sin(X * 0.83 + Z * 0.47 + fbm(X * 0.05, Z * 0.05, 633, 2) * 9) * 0.024 : 0;
   const k = 1 + mot * (tile === TILE.SAND || tile === TILE.SNOW ? 0.07 : 0.16) + grain * 0.03 + ripple;
-  return { tile, r: r * (1 + (k - 1) * 1.15), g: gr * k, b: b * (1 + (k - 1) * 0.8), forest: clamp(forest, 0, 1), zone };
+  return { tile, r: r * (1 + (k - 1) * 1.15), g: gr * k, b: b * (1 + (k - 1) * 0.8), forest: clamp(forest, 0, 1), zone, paved };
 }
 
 /* ------------------------------------------------ tiles ------------------------------------------------ */
@@ -872,13 +996,18 @@ export function* genGidTile(cx, cz, rowsPerSlice = 24) {
   const w = T + M * 2;
   const n = w * w;
   const near = rasterLines(plan.rivers, (r) => Math.max(r.width[0], r.width[r.width.length - 1]) * 3.9 + 8, X0 - M, Z0 - M, w, w);
+  const nearR = rasterLines(plan.roads, (r) => r.half + 10, X0 - M, Z0 - M, w, w);
   const Hm = new Float32Array(n);
   const cells = new Array(n);
   for (let z = 0; z < w; z++) {
     for (let x = 0; x < w; x++) {
       const j = z * w + x;
       const g = groundAt(X0 - M + x + 0.5, Z0 - M + z + 0.5);
-      const c = composeCell(g, near.k[j] >= 0 ? { river: { r: plan.rivers[near.k[j]], d: near.d[j], s: near.s[j] } } : NONE, {});
+      const fx = near.k[j] < 0 && nearR.k[j] < 0 ? NONE : {
+        river: near.k[j] >= 0 ? { r: plan.rivers[near.k[j]], d: near.d[j], s: near.s[j] } : null,
+        road: nearR.k[j] >= 0 ? { r: plan.roads[nearR.k[j]], d: nearR.d[j], s: nearR.s[j] } : null,
+      };
+      const c = composeCell(g, fx, {});
       Hm[j] = c.h;
       cells[j] = { g, c };
     }
@@ -955,6 +1084,8 @@ export function* genGidTile(cx, cz, rowsPerSlice = 24) {
       data.wet[i] = c.wet;
       data.biome[i] = GID_CODES.indexOf(g.code);
       data.nearRiver[i] = c.nearRiver;
+      data.nearRoad[i] = g.pad && g.padD < 0 ? Math.min(c.nearRoad, paveAt(townPlan(g.pad.id), X0 + x + 0.5, Z0 + z + 0.5)) : c.nearRoad;
+      data.pathMask[i] = s.paved ? 1 : 0;
       data.cut[i] = CUTS[g.style] || 0;
       data.coast[i] = g.coast;
       data.climb[i] = s.slope <= 1.0 && !c.wet ? 1 : 0;

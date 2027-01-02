@@ -46,8 +46,8 @@ test('World 1 and the game agree on the bear, and World 1 moves it as a heavy be
 
 test('one bear stands in each forest tile, last in its list so no other monster changes its id, with roam spots', () => {
   const tiles = Object.entries(OVERWORLD_POSTS).filter(([, posts]) => posts.some(([type]) => type === 'grizzly'));
-  assert.equal(tiles.length, 9);
-  for (const tile of ['pinestrand', 'elmshade', 'darkbough', 'mossmere', 'rimewood', 'elderwood']) assert.ok(tiles.some(([name]) => name === tile), tile);
+  assert.equal(tiles.length, 11);
+  for (const tile of ['pinestrand', 'elmshade', 'darkbough', 'mossmere', 'rimewood', 'elderwood', 'gid-emberleaf', 'gid-ambertarn']) assert.ok(tiles.some(([name]) => name === tile), tile);
   for (const [name, posts] of tiles) {
     const bears = posts.filter(([type]) => type === 'grizzly');
     assert.equal(bears.length, 1, `${name}: one bear, it hunts alone`);
@@ -56,7 +56,7 @@ test('one bear stands in each forest tile, last in its list so no other monster 
     for (const [type, ox, oz] of posts) if (type !== 'grizzly') assert.ok(Math.hypot(ox - x, oz - z) >= 25, `${name}: clear of the ${type} post`);
   }
   const bears = createMonsters().filter((m) => m.type === 'grizzly');
-  assert.equal(bears.length, 9);
+  assert.equal(bears.length, 11);
   for (const m of bears) {
     assert.match(m.id, /^wild_[a-z-]+_grizzly_\d+$/);
     assert.ok(m.roam?.length >= 4, `${m.id} has somewhere to amble`);

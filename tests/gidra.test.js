@@ -6,6 +6,8 @@ import { thumb } from '../scripts/gidra-thumb.mjs';
 import { CAS_ORIGIN } from '../src/data/casindora.js';
 import { GID_FERRY } from '../src/data/gidraFerry.js';
 import { GID_BIOMES, GID_CODES, GID_COLS, GID_GRID, GID_LAKES, GID_LANDING, GID_LANDMARKS, GID_MAP_MARKS, GID_ORIGIN, GID_ROWS, GID_SEA_LEVEL, GID_TILE as T, gidToWorld, gidraPlace } from '../src/data/gidra.js';
+import { GID_FOLK } from '../src/data/gidraFolk.js';
+import { GID_SETTLEMENTS } from '../src/data/gidraSettlements.js';
 import { PORTALS, isPortalLanding } from '../src/data/portals.js';
 import { groundAt, loadCasWater } from '../src/admin/resourcePlace.js';
 import { chartLabels, chartTileAt, chartWorldBounds, casTilesCovering } from '../src/admin/spawnChart.js';
@@ -14,9 +16,12 @@ import { landMapLabels } from '../src/ui/mapLabels.js';
 import { CONTINENTS, SEAM_Z, continentAt, continentById, landTiles } from '../src/world/continents.js';
 import { FAR_MAPS } from '../src/world/farMap.js';
 import { generateGidTile, gidHeightAt, gidraCodes } from '../src/world/gidraTerrain.js';
+import { townPlan, wallsOf } from '../src/world/gidraTownPlan.js';
+import { folkDefs } from '../src/world/gidraTowns.js';
 import { inkLand } from '../src/world/landInk.js';
 import { casTilesIn } from '../src/world/mapGround.js';
 import { MAX_WADE_DEPTH } from '../src/world/terrain.js';
+import { OVERWORLD_POSTS } from '../server/overworld-posts.js';
 import { WORLD_MIN_Z } from '../server/protocol.js';
 
 const gidra = continentById('gidra');
@@ -84,13 +89,26 @@ test('a hunter who steps ashore can walk to every landmark, every lake and nearl
   const cell = (u, v) => Math.round(v * T) * W + Math.round(u * T);
   const stands = (i) => g.water[i] - g.H[i] <= MAX_WADE_DEPTH && (g.H[i] <= 8.6 || g.climb[i]);
   const seen = new Uint8Array(W * H);
+  // The walls of the towns stop a hunter, half a cell of their own width out.
+  const walled = new Uint8Array(W * H);
+  for (const t of GID_SETTLEMENTS) {
+    const plan = townPlan(t.id);
+    for (const p of plan.pieces) {
+      const { c, b } = wallsOf(p);
+      const shut = (x, z) => c.some(([cx, cz, r]) => Math.hypot(cx - x, cz - z) < r + 0.45) || b.some(([cx, cz, hw, hd]) => Math.abs(cx - x) < hw + 0.45 && Math.abs(cz - z) < hd + 0.45);
+      for (let z = Math.floor(p.z) - 14; z <= p.z + 14; z++) for (let x = Math.floor(p.x) - 14; x <= p.x + 14; x++) {
+        const [X, Z] = [Math.floor(plan.x + x), Math.floor(plan.z + z)];
+        if (shut(X + 0.5 - plan.x, Z + 0.5 - plan.z)) walled[Z * W + X] = 1;
+      }
+    }
+  }
   const walk = [cell(GID_LANDING.u, GID_LANDING.v)];
   assert.ok(g.H[walk[0]] > 1 && g.water[walk[0]] < 0, 'the landing is dry');
   seen[walk[0]] = 1;
   for (let k = 0; k < walk.length; k++) {
     const i = walk[k];
     for (const n of [i - 1, i + 1, i - W, i + W]) {
-      if (n < 0 || n >= seen.length || seen[n] || !stands(n) || g.H[n] - g.H[i] > 1.01) continue;
+      if (n < 0 || n >= seen.length || seen[n] || walled[n] || !stands(n) || g.H[n] - g.H[i] > 1.01) continue;
       seen[n] = 1;
       walk.push(n);
     }
@@ -100,6 +118,10 @@ test('a hunter who steps ashore can walk to every landmark, every lake and nearl
     return false;
   };
   for (const m of GID_LANDMARKS) assert.ok(near(m.u, m.v, 4), m.name);
+  // Into every settlement, up to each of its people, and to everything that prowls outside.
+  for (const t of GID_SETTLEMENTS) assert.ok(near(t.u, t.v, 7), t.name);
+  for (const id of Object.keys(GID_FOLK)) for (const d of folkDefs(id)) assert.ok(near((d.x - GID_ORIGIN.x) / T, (d.z - GID_ORIGIN.z) / T, 2), `${d.name} of ${id} cannot be reached`);
+  for (const [region, posts] of Object.entries(OVERWORLD_POSTS)) if (region.startsWith('gid-')) for (const [type, x, z] of posts) assert.ok(near((x - GID_ORIGIN.x) / T, (z - GID_ORIGIN.z) / T, 1), `the ${type} of ${region} cannot be reached`);
   for (const l of GID_LAKES) assert.ok(near(l.u, l.v, Math.ceil(Math.max(l.ru, l.rv) * T * 1.5)), l.id);
   const land = {};
   const got = {};

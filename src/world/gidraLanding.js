@@ -3,7 +3,7 @@ import { WATER_Y } from './terrain.js';
 import { buildFishCrates, buildMooringLine, buildPierPiece, buildRopeCoil, fishingCutter, pierLamps } from './windwardModels.js';
 import { buildBarrel } from './models.js';
 
-/** Hydra's Landing: the one thing people have built on Gidra so far, a pier with the Ninth Wave tied up at it. */
+/** Hydra's Landing: the pier on Gidra's south shore with the Ninth Wave tied up at it. The port it serves stands above the beach (gidraSettlements.js). */
 export function buildGidraLanding(world) {
   const { x, z0, piece, lengths, half, y } = F.pier;
   const z1 = z0 + piece * lengths;
@@ -40,8 +40,8 @@ export function buildGidraLanding(world) {
     look: { skin: 0xb97f58, hair: 0xa8452a, hairStyle: 'long', tunic: 0x7a2f3e, sleeve: 0xe4d8bf, pants: 0x2f3540, boots: 0x231d1a, belt: true, seed: 611 },
     lines: [
       'From the crow\'s nest you can see it whole: four necks, four heads and a tail. We drew it twice, because nobody at home believed the first one.',
-      'We built the pier and no more. What is up there has not been walked, so walk it kindly.',
-      'Follow any river up and you come to the Heart. All of them start there.',
+      'We thought we had found it empty. Then the lights came on along the shore: whole cities, older than ours, and very polite about it.',
+      'Keep to the roads and the signposts see you from town to town. Off them, mind what has teeth, and give a wide berth to any camp with a fence of stakes.',
     ],
   });
 }
@@ -56,6 +56,7 @@ export function addGidraCaptain(world) {
     lines: [
       'There is land north of the charts. We call it Gidra, for the shape of it: a hydra lying in the sea, with four heads up.',
       'The Ninth Wave goes over when someone wants to see it. No fare. I would rather be believed than paid.',
+      'Ask for Rosamere when you land, or Asharra if you like the sun. There are more towns behind those than I have yet walked to.',
     ],
   });
 }

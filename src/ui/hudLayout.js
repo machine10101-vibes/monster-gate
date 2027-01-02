@@ -597,7 +597,8 @@ export function layoutPlaymapLabels(labels, opts = {}) {
       y: Number(label.ny),
       visible: true,
       lead: false,
-      rank: kind === 'continent' ? -1 : kind === 'city' ? 0 : kind === 'landmark' ? 1 : kind === 'uncharted' ? 3 : 2,
+      // The name of a stretch of land can only lie on it, so it is placed before the cities, whose names can stand to any side.
+      rank: kind === 'continent' ? -1 : label.area ? -0.5 : kind === 'city' ? 0 : kind === 'landmark' ? 1 : kind === 'uncharted' ? 3 : 2,
     };
   });
   list.sort((a, b) => a.rank - b.rank || a.i - b.i);
@@ -672,7 +673,7 @@ export function layoutPlaymapLabels(labels, opts = {}) {
     if (!placed && (it.kind === 'city' || it.kind === 'landmark')) placed = tryReach(PLAYMAP_HARD_PIN_PX);
     if (!placed) {
       const c = clampBox(it, it.ax, it.ay);
-      it.visible = it.kind === 'city';
+      it.visible = it.kind === 'city' && !it.yields;
       it.lead = false;
       it.x = c.x;
       it.y = c.y;
