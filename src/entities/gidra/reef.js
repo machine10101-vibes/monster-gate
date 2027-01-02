@@ -1,4 +1,4 @@
-import { Group, MeshBasicMaterial, Vector3 } from 'three';
+import { Group, MeshBasicMaterial, Quaternion, Vector3 } from 'three';
 import { hangForm } from '../formRig.js';
 import { ell, path } from '../giantForm.js';
 import { toneAt, vnoise } from './paint.js';
@@ -139,22 +139,25 @@ export function clears(m, U, list) {
 
 const W = new Vector3();
 const POLE = new Vector3();
+const Q = new Quaternion();
 /**
  * Many little legs with their knees in the air, as a crab's are: each foot stays where it was put until the body has gone too far from it, and then it is put down
  * again a little ahead, one set of them waiting for the other. Called from `tick`. `legs`: [[hip, knee, toe, [x, y, z] of the toe as it is carved], ...], left and right
- * by turns, front to back; `step` how far the body may go from a foot (units), `high` how high it is picked up. Off the floor or dead, they are left as the pose has them.
+ * by turns, front to back; `step` how far the body may go from a foot (units), `high` how high it is picked up. Off the floor (`free`) or dead, they are left as the pose has them.
  */
 export function scuttle(m, dt, k, legs, U, { step = 4, high = 2.4, secs = 0.13 } = {}) {
   const { p } = k;
   const size = m.obj.scale.y || 1;
   const body = m.model.body;
   m.model.root.updateMatrixWorld(true);
-  if (k.dead) { m.pup.feet = null; return; }
+  if (k.dead || k.v('free') > 0.5) { m.pup.feet = null; return; }
   const home = m.model.where[body.name];
   const F = (m.pup.feet ||= legs.map(() => ({ x: 0, z: 0, fx: 0, fz: 0, u: 1, set: false })));
   const reach = step * U * size;
   const [vx, vz] = [m.avx || 0, m.avz || 0];
   const moving = [0, 1].map((n) => F.some((f, i) => f.u < 1 && (((i >> 1) + i) & 1) === n));
+  body.getWorldQuaternion(Q);
+  const level = new Quaternion(0, Q.y, 0, Q.w).normalize();
   legs.forEach(([hip, knee, toe, [x, y, z]], i) => {
     const f = F[i];
     const set = ((i >> 1) + i) & 1;
@@ -169,5 +172,7 @@ export function scuttle(m, dt, k, legs, U, { step = 4, high = 2.4, secs = 0.13 }
     W.set(f.x, floor_ + y * U * size + sin(f.u * PI) * high * U * size, f.z);
     POLE.set(x * 0.5, 9, 0).normalize().transformDirection(body.matrixWorld);
     reachFor(p[hip], p[knee], p[toe], W.clone(), POLE, 1);
+    // Flat on the floor, and pointing the way the body does.
+    p[toe].quaternion.copy(p[toe].parent.getWorldQuaternion(Q).invert()).multiply(level);
   });
 }

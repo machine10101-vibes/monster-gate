@@ -3,8 +3,9 @@ import lanternjaw from './bosses/lanternjaw.js';
 import sisterveil from './bosses/sisterveil.js';
 import bonecantor from './bosses/bonecantor.js';
 import reefboxer from './bosses/reefboxer.js';
+import nautilarch from './bosses/nautilarch.js';
 
 /** Who holds the Bone Choir (src/data/gidraBosses.js): its bosses in the order they are met, then its guards. */
 export const BONE = [
-  tollkeeper, lanternjaw, sisterveil, bonecantor, reefboxer,
+  tollkeeper, lanternjaw, sisterveil, bonecantor, reefboxer, nautilarch,
 ];
