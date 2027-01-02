@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { GRAND_KITS } from '../../../data/grandBosses.js';
 import { ell, hoop, lathe, links, path, slab } from '../../giantForm.js';
 import { monsterEvents } from '../../monsterDice.js';
@@ -7,7 +6,7 @@ import { shard } from '../carve.js';
 import { GIDRA_LOOKS } from '../looks.js';
 import { AMBER, AMBER_L, AQUA, AQUA_L, GLASS, ROSE, ROSE_L, VIOLET_L, crystal, glowing, metal, over, plain, vnoise } from '../paint.js';
 import { TAU, puppetBoss } from '../puppet.js';
-import { SEVEN, last } from '../vault.js';
+import { SEVEN, carved, last } from '../vault.js';
 
 /**
  * The Thousand-Light: it hung in the middle of the vault for nine hundred years and was lit every evening, and nobody ever once looked at it and not at what it shone on.
@@ -213,12 +212,15 @@ export const SPEC = {
 
 /* ------------------------------------------------------------ what it throws ------------------------------------------------------------ */
 const from = (m) => ({ x: m.x, z: m.z, yaw: m.yaw });
-const boxes = (...list) => { const g = new THREE.Group(); for (const [c, [w, h, d], [x, y, z], r = 0, lamp] of list) { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lamp ? new THREE.MeshBasicMaterial({ color: c }) : new THREE.MeshLambertMaterial({ color: c })); q.position.set(x, y, z); q.rotation.set(r, r, 0); g.add(q); } return g; };
 /** A gob of wax, still alight. */
-const glob = () => boxes([0xe0c8b0, [0.6, 0.6, 0.6], [0, 0, 0]], [0xffc45a, [0.44, 0.8, 0.44], [0, 0.1, 0], 0.4, true], [0xe0c8b0, [0.3, 0.3, 0.9], [0.1, 0, -0.3], 0.3], [0xff8a3a, [0.24, 0.24, 0.5], [0, 0.3, -0.5], 0.6, true]);
-const link = () => boxes([0x3c3c4c, [0.16, 0.16, 0.72], [0.2, 0, 0]], [0x50505e, [0.16, 0.16, 0.72], [-0.2, 0, 0]], [0x787886, [0.5, 0.16, 0.16], [0, 0, 0.32]], [0x32323f, [0.5, 0.16, 0.16], [0, 0, -0.32]]);
-/** The rose out of the ceiling, and as much of the ceiling as came with it. */
-const rosette = () => boxes([0x4c4468, [2.1, 1.5, 1.9], [0, 0, 0]], [0x6e6490, [1.5, 1.9, 1.4], [0.3, 0.1, 0.2], 0.5], [0x302a46, [1.3, 1.3, 2.3], [-0.5, -0.2, 0], 0.9], [0x8c642c, [2.5, 0.3, 2.5], [0, -0.9, 0], 0.1], [0xb89050, [1.5, 0.4, 1.5], [0, -1.1, 0], 0.7], [0xa884ff, [0.5, 1.5, 0.5], [0.9, 0.9, 0.3], 0.5, true], [0x7a4ae0, [0.4, 1.1, 0.4], [-0.8, 0.9, 0.5], 0.8, true]);
+const glob = carved([ell('wax', [0, 0, 0], [3, 3, 3]), path('wax', [[0, 0, 0], [0.6, 0.4, -6]], 2, 0.8), ell('wax', [2, -1.4, 1], [1.8, 1.6, 1.8]), shard('flame', [0, 1, -1], [0, 0.8, -1], 8, 2.2, { n: 5, tip: 0.7, r0: 0.6 })], paint);
+const link = carved([path('iron', [[1.6, 0, -2.6], [1.6, 0, 2.6]], 0.8, 0.8, { hard: true }), path('iron', [[-1.6, 0, -2.6], [-1.6, 0, 2.6]], 0.8, 0.8, { hard: true }), ...[-3, 3].map((z) => path('iron', [[-1.6, 0, z], [1.6, 0, z]], 0.8, 0.8, { hard: true }))], paint, { K: 0.8 });
+/** The rose out of the ceiling, and as much of the ceiling as came with it. Its broken side is up (+y). */
+const rosette = carved([
+  slab('stone', [0, 1, 0], [6.4, 4.6, 6], 1, { rot: [0.1, 0.3, 0.1] }), slab('stone', [3.6, 2.6, 2.4], [4, 4.4, 3.6], 0.8, { rot: [0.4, 0.5, 0.3] }), slab('stone', [-4, 1.6, -2], [3.8, 3.4, 4.6], 0.8, { rot: [-0.3, 0.9, 0.2] }),
+  hoop('brass', [0, -3.6, 0], 7.4, 1.1, 'y', { h: 1.4 }), hoop('bright', [0, -4.4, 0], 4.6, 0.9, 'y', { h: 1.2 }), ell('bright', [0, -4.6, 0], [2.4, 1.8, 2.4], { hard: true }), ...Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * TAU; return path('brass', [[sin(a) * 2, -4.6, cos(a) * 2], [sin(a) * 7.4, -3.6, cos(a) * 7.4]], 0.7, 0.7, { hard: true }); }),
+  shard('spike', [3, 5, -1], [0.5, 1, -0.2], 7, 1.8, { n: 5, back: 2 }), shard('spike', [-3, 4, 2], [-0.6, 1, 0.4], 5.4, 1.5, { n: 5, back: 2 }), shard('spike', [0, 5, 3], [0.1, 1, 0.6], 4.6, 1.3, { n: 5, back: 2 }),
+], paint, { U: 0.14 });
 /** Its chain, in the world and not on it: back over its crown, and over, and down. */
 function lash(put, s, m) {
   const e = m.model.parts.crown.matrixWorld.elements;
@@ -239,7 +241,7 @@ function lash(put, s, m) {
   for (let i = 0; i < n; i++) {
     const [p, q] = [at(i / n), at((i + 1) / n)];
     const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
-    put(`link${i}`, link, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, { ry: atan2(d[0], d[2]), rx: -atan2(d[1], hypot(d[0], d[2])), rz: i % 2 ? PI / 2 : 0, s: 1, sz: max(0.5, hypot(...d) / 0.72) });
+    put(`link${i}`, link, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, { ry: atan2(d[0], d[2]), rx: -atan2(d[1], hypot(d[0], d[2])), rz: i % 2 ? PI / 2 : 0, s: 1, sz: max(0.5, hypot(...d) / 0.68) });
   }
   const w = at(1);
   put('rose', rosette, w[0], w[1], w[2], { ry: m.yaw, rx: turned - PI, s: 0.6 + 0.65 * u(-0.8, -0.1) * (1 - u(0.4, 0.84)) });

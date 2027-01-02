@@ -1,3 +1,6 @@
+import { Group } from 'three';
+import { hangForm } from '../formRig.js';
+import { bodyOf } from './carve.js';
 import { GIDRA_LOOKS } from './looks.js';
 
 /** What the folk of the Prism Vault have in common: crystals that come up out of its floor, colours in the order light comes apart into, and a last act told in moments. */
@@ -27,3 +30,11 @@ export const last = (...acts) => (m, u, { safe, fl, bodyPoint }) => acts.forEach
   fl[`act${i}`] = true;
   safe(() => f(m.game, m, (ahead = 0, up = 0, right = 0) => bodyPoint(m, ahead * m.baseScale, up * m.baseScale, right * m.baseScale)));
 });
+
+/** A thing that is thrown, dropped or stood in the hall, carved as they are: what makes one, for `put` in the `stage` of a move. `shapes` lie round [0, 0, 0], `U` metres to a unit. */
+export const carved = (shapes, paint, { U = 0.1, K = 1, bounds = [-16, 16, -16, 16, -16, 16] } = {}) => () => {
+  const form = bodyOf({ U, K, joints: { it: [null, [0, 0, 0]] }, pieces: { it: shapes }, paint, bounds });
+  const o = new Group();
+  hangForm(form, U).joint(o, [0, 0, 0], 'it');
+  return o;
+};
