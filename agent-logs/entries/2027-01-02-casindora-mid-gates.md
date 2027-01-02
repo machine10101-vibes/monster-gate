@@ -86,6 +86,11 @@ Times are UTC, 2027-01-02. Task: Casindora's mid gates.
   `honest-hits`, `saved-place` and `instance-items`.
 
 ## Release status
-- On `claude/gifted-ptolemy-eb2tua`; not merged. Waiting for the owner's word.
-- The migration was applied on 2027-01-02 as `20270102085728` (the live function's text has the same md5 as the repo file's). Left to do once merged:
-  deploy World 1, mark the cards done, make the Google Drive copies again.
+- The owner asked to merge and publish. PR #1065 merged to main on 2027-01-02 as `d2247433` after all six test jobs passed.
+- The migration had been applied first, as `20270102085728` (the live function's text has the same md5 as the repo file's).
+- Pages run 53277537021 passed. monstergate.online/play/ serves build `d224743`, and its scripts hold both gates and their bosses.
+- World 1 production verification run 53277537054 passed. World 1 was deployed on Render (`dep-dcsc7mgm7kps73bq9720`); `/healthz` answers with build `d22474337129`.
+- No edge function changed.
+- Checklists: the 161 new cards (16 monsters, 26 armor, 18 weapons, 8 materials, 93 environment) are marked done. The icon list had nothing new.
+- Google Drive: new copies of the monster, armor, weapon, material and environment lists, web page and PDF, 18 files. Each was downloaded again and matched its sha256 before the old copies went to the trash.
+- Still not tried: a full party's boss fight in live World 1.
