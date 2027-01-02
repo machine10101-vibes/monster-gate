@@ -1,4 +1,4 @@
-import { Group, Vector3 } from 'three';
+import { Group, MeshBasicMaterial, Vector3 } from 'three';
 import { hangForm } from '../formRig.js';
 import { ell, path } from '../giantForm.js';
 import { toneAt, vnoise } from './paint.js';
@@ -11,6 +11,9 @@ import { toneAt, vnoise } from './paint.js';
 export const MURK = [0x060708, 0x0e1112, 0x181c1c, 0x272d2b, 0x3c4440, 0x5a645c];
 export const OIL = [0x100f08, 0x211d0e, 0x383015, 0x54481f, 0x766630, 0x9c8a4c];
 export const DROWNED = [0x1e2822, 0x38463a, 0x566656, 0x788872, 0x9caa8e, 0xc2ccae];
+export const ABYSS = [0x0a0709, 0x181014, 0x291b20, 0x3e2b30, 0x5a4244, 0x7e625e];
+/** A tooth, a claw, a spine: dark at its root and pale to its point. */
+export const pointed = (ramp, more = 0) => (q) => toneAt(ramp, 0.2 + 0.62 * (q.shape.along ? q.shape.along(q.x, q.y, q.z) : 0.6) + q.ny * 0.08 + q.nx * 0.08 + more);
 const { abs, atan2, cos, floor, hypot, max, min, PI, sin, sqrt } = Math;
 const TAU = PI * 2;
 const norm = (v) => { const l = hypot(...v) || 1; return v.map((a) => a / l); };
@@ -114,10 +117,12 @@ export const coralled = (ramp, more = 0) => (q) => { const k = q.shape.along ? q
 /** A barnacle: chalk, ridged, and dark down its mouth. */
 export const barnacled = (ramp) => (q) => (q.shape.mouth(q.x, q.y, q.z) ? ramp[0] : toneAt(ramp, 0.3 + q.shape.along(q.x, q.y, q.z) * 0.42 + q.ny * 0.14 + (floor((q.x + q.z) * 2.2) % 2 ? 0.1 : -0.06)));
 
-/** One carved piece of a body by itself, for src/entities/grand/stage.js to put into the hall: made when it is first wanted. */
-export const thing = (spec, id) => () => { const o = new Group(); hangForm(spec().carved, spec().U).joint(o, [0, 0, 0], id); return o; };
-
 const V = new Vector3();
+const FIRE = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+/** One carved piece of a body by itself, for src/entities/grand/stage.js to put into the hall: made when it is first wanted. */
+export const thing = (spec, id) => () => { const o = new Group(); hangForm(spec().carved, spec().U, undefined, FIRE).joint(o, [0, 0, 0], id); return o; };
+
+
 /** What hangs about it is kept out of the floor: `list` of [joint, where its end is from the joint (units), how long it is (units), to swing it up about x, or 0 to draw it up]. */
 export function clears(m, U, list) {
   const size = m.obj.scale.y || 1;
