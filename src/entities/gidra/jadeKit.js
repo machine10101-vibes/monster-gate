@@ -54,6 +54,7 @@ export function curl(tag, c, r, n, { turns = 1.7, hand = 1, deep = 0.16 } = {}) 
 }
 /** How one is painted: its groove in `inlay` (or dark), what stands up between in `ramp`. */
 export const curled = (ramp, { inlay = null, more = 0 } = {}) => (q) => {
+  if (!q.shape.coil) return plain(ramp, more, { mottle: 0.2 })(q);
   const [k] = q.shape.coil(q.x, q.y, q.z);
   if (k < 0.34) return inlay ? toneAt(inlay, lit(q, 0.02, { mottle: 0.04 })) : toneAt(ramp, lit(q, more - 0.34, { mottle: 0.04 }));
   return toneAt(ramp, lit(q, more + 0.05, { base: 0.48, top: 0.3, mottle: 0 }));
