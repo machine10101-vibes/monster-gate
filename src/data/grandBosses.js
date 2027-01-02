@@ -4,7 +4,8 @@
  * twenty bosses and one of the ten others; everything else about their fights is worked out from them, for the client
  * (models, windups, the marks on the floor) and for the World 1 server, which runs them.
  *
- * The bosses of Noreldin's two instances for younger hunters stand in the same tables (src/data/lowBosses.js).
+ * The bosses of Noreldin's two instances for younger hunters stand in the same tables (src/data/lowBosses.js), and those of
+ * the Midnight Carnival and the Unwritten Tale (src/data/midCasBosses.js).
  *
  * Each boss has five attacks of its own (the shapes are in src/data/areaBoss.js), and every one of them hurts everyone
  * who stands in it.
@@ -14,6 +15,7 @@ import { bossKit, denKit } from './areaBoss.js';
 import { blast, fan, line, ring, spots, star } from './bossShapes.js';
 import { GIDRA_BOSSES, GIDRA_MOBS } from './gidraBosses.js';
 import { LOW_BOSSES, LOW_MOBS } from './lowBosses.js';
+import { MID_BOSSES, MID_MOBS } from './midCasBosses.js';
 
 /** The Orrery's colours: old brass, midnight enamel and starlight. */
 export const BRASS = {
@@ -238,6 +240,7 @@ export const GRAND_BOSSES = {
     },
   },
   ...LOW_BOSSES,
+  ...MID_BOSSES,
   ...GIDRA_BOSSES,
 };
 
@@ -257,6 +260,7 @@ export const GRAND_MOBS = {
   kennelhound: { den: 'sangrave', name: 'Kennel Hound', level: 108, hp: 640, dmg: 12, speed: 4.8, aggro: 18, scale: 1.25, radius: 0.85, rig: 'four' },
   candlecrawler: { den: 'sangrave', name: 'Candle Crawler', level: 104, hp: 420, dmg: 10, speed: 4.2, aggro: 13, scale: 0.8, radius: 0.75, rig: 'many' },
   ...LOW_MOBS,
+  ...MID_MOBS,
   ...GIDRA_MOBS,
 };
 
@@ -290,11 +294,14 @@ export const RIMEWAKE = lowKit('rimewake', 'rimejarl');
 export const CISTERN = lowKit('drycistern', 'viperqueen');
 export const UNDERCAP = lowKit('undercap', 'bolete');
 export const SQUIBWORKS = lowKit('squibworks', 'bangbottle');
+export const CARNIVAL_KIT = lowKit('carnival', 'ringmaster');
+export const STORYBOOK_KIT = lowKit('storybook', 'unfinished');
 export const PRISMVAULT = lowKit('prismvault', 'vaelith');
 export const JADECOURT = lowKit('jadecourt', 'oruyen');
 export const BONECHOIR = lowKit('bonechoir', 'karthoum');
 export const GRAND_KITS_BY_DEN = {
-  orrery: ORRERY, sangrave: SANGRAVE, rimewake: RIMEWAKE, drycistern: CISTERN, undercap: UNDERCAP, squibworks: SQUIBWORKS, prismvault: PRISMVAULT, jadecourt: JADECOURT, bonechoir: BONECHOIR,
+  orrery: ORRERY, sangrave: SANGRAVE, rimewake: RIMEWAKE, drycistern: CISTERN, undercap: UNDERCAP, squibworks: SQUIBWORKS,
+  carnival: CARNIVAL_KIT, storybook: STORYBOOK_KIT, prismvault: PRISMVAULT, jadecourt: JADECOURT, bonechoir: BONECHOIR,
 };
 
 function ringOf(type) {
@@ -334,7 +341,7 @@ export const GRAND_STATES = new Set(GRAND_TYPES.flatMap((t) => [...GRAND_KITS[t]
 export const GRAND_STATS = Object.fromEntries([
   ...GRAND_TYPES.map((t) => {
     const { name, level, hp, dmg, speed, main } = GRAND_BOSSES[t];
-    return [t, { name, level, hp, dmg, speed, aggro: main ? 32 : 19, respawn: GIDRA_BOSSES[t] ? RAID_RESPAWN : main ? GRAND_RESPAWN.main : LOW_BOSSES[t] ? GRAND_RESPAWN.mob : GRAND_RESPAWN.nine }];
+    return [t, { name, level, hp, dmg, speed, aggro: main ? 32 : 19, respawn: GIDRA_BOSSES[t] ? RAID_RESPAWN : main ? GRAND_RESPAWN.main : LOW_BOSSES[t] || MID_BOSSES[t] ? GRAND_RESPAWN.mob : GRAND_RESPAWN.nine }];
   }),
   ...GRAND_MOB_TYPES.map((t) => {
     const { name, level, hp, dmg, speed, aggro } = GRAND_MOBS[t];

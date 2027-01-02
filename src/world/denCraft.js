@@ -281,10 +281,11 @@ export function propYard(world, group, { ox, oz, name }) {
   };
   return {
     model,
+    /** `scale` is one number, or one for each way ([x, y, z]). */
     put(parts, lx, y, lz, yaw = 0, scale = 1, pitch = 0, roll = 0) {
       if (!batches.has(parts)) batches.set(parts, []);
       q.setFromEuler(e.set(pitch, yaw, roll));
-      batches.get(parts).push(new THREE.Matrix4().compose(new THREE.Vector3(ox + lx, y, oz + lz), q, new THREE.Vector3(scale, scale, scale)));
+      batches.get(parts).push(new THREE.Matrix4().compose(new THREE.Vector3(ox + lx, y, oz + lz), q, Array.isArray(scale) ? new THREE.Vector3(...scale) : new THREE.Vector3(scale, scale, scale)));
     },
     one(label, parts, lx, y, lz, yaw = 0, scale = 1) {
       const g = model(parts);
@@ -687,6 +688,9 @@ const LIQUID = {
   water: { deep: '0.004, 0.012, 0.018', high: '0.012, 0.045, 0.06', gleam: '0.16, 0.3, 0.32', ring: '0.4, 0.5, 0.45', rim: '0.11, 0.16, 0.13', clear: ['0.94', '0.7'], fall: ['0.05, 0.22, 0.28', '0.72, 0.95, 1.0'], pace: 1 },
   gore: { deep: '0.07, 0.002, 0.006', high: '0.3, 0.008, 0.02', gleam: '0.95, 0.2, 0.2', ring: '0.7, 0.08, 0.1', rim: '0.5, 0.02, 0.035', clear: ['1.0', '0.97'], fall: ['0.2, 0.004, 0.012', '0.92, 0.09, 0.1'], pace: 0.5 },
   ichor: { deep: '0.4, 0.15, 0.008', high: '0.95, 0.46, 0.03', gleam: '1.0, 0.86, 0.42', ring: '1.0, 0.7, 0.2', rim: '1.0, 0.62, 0.1', clear: ['1.0', '0.97'], fall: ['0.6, 0.24, 0.01', '1.0, 0.78, 0.26'], pace: 0.26 },
+  // What a tale is written in; and the black lagoon of a fair, with its lamps on it.
+  ink: { deep: '0.002, 0.003, 0.012', high: '0.01, 0.014, 0.05', gleam: '0.3, 0.4, 0.85', ring: '0.24, 0.3, 0.6', rim: '0.008, 0.01, 0.03', clear: ['1.0', '0.94'], fall: ['0.006, 0.008, 0.03', '0.16, 0.2, 0.46'], pace: 0.6 },
+  midnight: { deep: '0.006, 0.002, 0.014', high: '0.05, 0.012, 0.05', gleam: '1.0, 0.42, 0.62', ring: '0.7, 0.34, 0.44', rim: '0.16, 0.05, 0.09', clear: ['0.98', '0.9'], fall: ['0.06, 0.016, 0.06', '0.9, 0.5, 0.7'], pace: 0.7 },
 };
 
 /**
@@ -767,7 +771,7 @@ const POOL_LOOK = {
 
 /**
  * Still pools: `cells` is a list of { x, y, z } (world, one square metre each, x and z its low corner; `under` for one the bank hides). `kind` is
- * 'lava', 'hellfire' (crimson), 'water', 'tide' (clear and sea green), 'blood', 'gore', 'ichor' (honey, and what spiders keep), 'sludge' (a drain's) or 'stars' (no floor, and the sky far
+ * 'lava', 'hellfire' (crimson), 'water', 'tide' (clear and sea green), 'blood', 'gore', 'ichor' (honey, and what spiders keep), 'ink', 'midnight' (black, with lamps on it), 'sludge' (a drain's) or 'stars' (no floor, and the sky far
  * under it, turning round `hub`). The distance of every corner from the shore lights its edge.
  */
 export function poolSheet(cells, kind, time, name, hub = [0, 0]) {

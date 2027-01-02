@@ -950,6 +950,8 @@ export class World {
     this.placeCampGate(this.loomdeep, CAS_DENS.loomdeep, 'loomdeep-gate', 0xc8a8ff);
     this.placeCampGate(this.undercap, CAS_DENS.undercap, 'undercap-gate', 0x6ab8ff);
     this.placeCampGate(this.squibworks, CAS_DENS.squibworks, 'squibworks-gate', 0xff8a3a);
+    this.placeCampGate(this.carnival, CAS_DENS.carnival, 'carnival-gate', 0xff5aa0);
+    this.placeCampGate(this.storybook, CAS_DENS.storybook, 'storybook-gate', 0x8ab0ff);
     yield;
     this.falenstineWays = layFalenstineWays(this);
 
@@ -1035,7 +1037,9 @@ export class World {
     this.dryCistern = cas.drycistern;
     this.undercap = cas.undercap;
     this.squibworks = cas.squibworks;
-    this.casDens = [cas.deeps, cas.sewers, cas.mine, cas.blackrock, cas.titanfold, cas.emberdeep, cas.hellmaw, cas.riddletomb, cas.orrery, cas.sangrave, cas.hollowmere, cas.loomdeep, cas.rimewake, cas.drycistern, cas.undercap, cas.squibworks];
+    this.carnival = cas.carnival;
+    this.storybook = cas.storybook;
+    this.casDens = [cas.deeps, cas.sewers, cas.mine, cas.blackrock, cas.titanfold, cas.emberdeep, cas.hellmaw, cas.riddletomb, cas.orrery, cas.sangrave, cas.hollowmere, cas.loomdeep, cas.rimewake, cas.drycistern, cas.undercap, cas.squibworks, cas.carnival, cas.storybook];
     // Theirs too are made on entry, so the gate covers the wait (cave.js, goThrough).
     for (const den of this.casDens) den.opened = false;
     // The mine's ore are World 1 nodes: registered now so node states reach them before anyone goes down.

@@ -38,6 +38,8 @@ const colors = {
   drycistern: [0x8a5a1c, 0xe0ac44, 0x54cffc, 0x2c8068],
   undercap: [0x5a361c, 0xc4a06a, 0x6cc4ff, 0x5c7a30],
   squibworks: [0x7c3e1e, 0xc47c48, 0xffa838, 0xd8a848],
+  carnival: [0x2e2436, 0x94202c, 0xffbe4a, 0xe2d8c0],
+  storybook: [0x2a2c3c, 0xb2a88e, 0x4a7cf0, 0x9c2420],
 };
 const metals = { warrior: 0xd99148, ranger: 0xb9c38f, mage: 0xbfc9fe, paladin: 0xffcb63, rogue: 0x9691a2 };
 const dark = 0x171327, bone = 0xffebbe, gold = 0xf1af48;
@@ -128,7 +130,7 @@ export function buildRelicModel(id, worn = false, grain = undefined) {
     const skull=is('morrow','piratecove');
     const long=is('darksycle','budge','volcano','tide','sobekar','quagmaw','morrow','skyrend');
     const shell=is('mine','deeps','varkarn');
-    const mask=is('bellwarden','sewers','dawnthrone','hellthrone','hollowmere','loomdeep','orrery','sangrave','rimewake','drycistern','undercap','squibworks');
+    const mask=is('bellwarden','sewers','dawnthrone','hellthrone','hollowmere','loomdeep','orrery','sangrave','rimewake','drycistern','undercap','squibworks','carnival','storybook');
     oval(0,0,0,14,14,6,dark);
     oval(0,1,2,13,13,6,body);
     for(const h of sides) {
@@ -282,6 +284,12 @@ export function buildRelicModel(id, worn = false, grain = undefined) {
         O(18,5.4,8,3,1.8,2.4,horn);O(10.4,15.4,9.4,2.6,1.7,2,horn);
         O(14,-9,6,3.4,2.6,2.6,ridge);O(14,-12,5,1.5,3,1.5,bone);O(14,-7.6,7.6,2,1.2,1.2,eye,true);
       }
+      // The brim, curled up at the ends of it, and a curl of white moustache or of smoke: it has never been settled which.
+      if(is('carnival')) {
+        L(shade(body,1.5),[0,3.4,11,2],[12,3.2,8.4,2],[20,5.6,3.4,1.8],[23.4,10,1,.9]);
+        L(gold,[0,4.6,13,.8],[12,4.4,10.4,.8],[20.4,7,4.6,.8],[23.8,11,1.4,.5]);
+        for(const [y,z] of [[-2,3],[-8,3],[-14,2.4]]) O(15.4-Math.abs(y+6)*.34,y,z,1.9,1.9,1.9,eye,true);
+      }
       if(is('sewers')) L(ridge,[0,14,5,2],[11,6,6,2],[17,-15,5,.5]);
       if(!mask && !is('titanfold')) {
         O(5,0,8,4,3,2,dark);
@@ -418,6 +426,32 @@ export function buildRelicModel(id, worn = false, grain = undefined) {
       oval(22.4,17.6,9.8,2,2,2,0xfff0c0,true);
       for(let i=0;i<8;i++) { const a=i*Math.PI/4+.2, r=i%2?4.4:6.6; line(i%2?0xffdc80:eye,[22.4+1.6*Math.cos(a),17.6+1.6*Math.sin(a),9.8,1],[22.4+r*Math.cos(a),17.6+r*Math.sin(a),9.8,.35]); }
       line(metal,[-12,4,8,1.7],[-20,6,8,1.9],[-22.6,-3,8,2.1],[-19.4,-10,8,1.9],[-12,-9.6,8,1.6]);line(horn,[-21.6,1.4,8,2.9],[-21.8,-5,8,2.9]);
+    } else if(is('carnival')) {
+      // The hat, tall and a little crushed; the moon in the band of it; and under the brim, nobody, smiling.
+      for(let i=0;i<=22;i++) oval((i>12?(i-12)**2*.018:0),4.6+i,3,10.4+Math.max(0,i-9)*.17,1.2,7.4,i>=1&&i<=7?(i===1||i===7?gold:ridge):i===22?shade(body,2):i===16?shade(body,.5):body);
+      for(let i=0;i<=16;i++) { const a=.62+i*.315, r=2.5*Math.sin(Math.PI*(i+.6)/17.2); oval(1.2+6.2*Math.cos(a),12.6+6.2*Math.sin(a),11.4,.5+r*.72,.5+r*.72,1.5,0xf4eede); }
+      oval(0,-5,5,11.4,10.4,4.4,0x0c0910);
+      for(const h of sides) for(let i=-3;i<=3;i++) oval(h*5+i*.9,-2.6+(9-i*i)*.2,9.4,.8,.8,.8,eye,true);
+      // The smile: lips, and a row of teeth between them.
+      for(let i=-9;i<=9;i++) { const x=i*.98, y=-11.4+x*x*.072; oval(x,y-1.5,9.4,.9,.8,.9,ridge);oval(x,y+1.4,9.4,.9,.8,.9,ridge);oval(x,y,9.4,.62,1.3,1,i%2?0xfff4e0:0xd8ccb4); }
+    } else if(is('storybook')) {
+      // A page with the corner turned down; a quill, black, standing by itself in a drop; and the line that is running off it.
+      oval(0,-1,1.6,15,15,3,shade(body,.5));
+      for(let i=0;i<=17;i++) { const y=-15+i*1.8, w=Math.sin(i*1.7)*.3; line(i===0?shade(ridge,.6):i%5===0?shade(ridge,1.06):ridge,[-11.8+w,y,5.4,1.35],[i>14?11-(i-14)*2.4:11.8+w,y,5.4,1.35]); }
+      line(shade(ridge,1.25),[11.2,10.6,6.8,.9],[4.6,16,6.8,.9]);line(shade(ridge,.7),[4.8,15.4,7,1.6],[5.2,10.8,7.2,1.3],[10.4,10.6,7,.9]);
+      for(let i=0;i<4;i++) for(const [a,b] of [[-10.6+i*.3,-6.6],[-5.6,-1.4-i%2*1.6]]) line(0x3a3640,[a+(i===0?3:0),10.6-i*3.6,7.4-Math.abs(a)*.1,.72],[b,10.4-i*3.6,8,.72]);
+      line(horn,[-9.4,6.9,8,.66],[-2.4,7.4,8.6,.66]);
+      for(const [a,r,k] of [[3.5,8.8,1.5],[2.9,9.4,1.2],[4.3,7.6,1.3],[5.5,8,1.4],[.5,8.6,1.1]]) { line(0x10121c,[5*Math.cos(a),-8+3.6*Math.sin(a),8.4,1.3],[r*Math.cos(a),-8+r*.72*Math.sin(a),8,.7]);oval(r*Math.cos(a),-8+r*.72*Math.sin(a),8,k,k,1.2,0x10121c); }
+      oval(0,-8,8.4,7.4,5.6,4.4,0x10121c);
+      line(eye,[4.6,-10,11,.5],[6,-8,10.4,.8],[5.4,-6,10.6,.4]);oval(-3.4,-6,11.9,1.7,1,.8,0xe4ecff,true);
+      // The quill: a shaft, and barbs off it both ways.
+      const at=t=>[.4+t*t*9.6,-7+t*29,13.4-t*2.4];
+      for(let i=0;i<=15;i++) { const t=.34+i*.044, [x,y,z]=at(t), w=Math.sin(Math.PI*Math.min(1,(i+1.4)/17))**.6;
+        line(i%4===1?shade(body,2.1):body,[x,y,z-.4,1.05],[x-6.4*w,y+2.6,z-1,.62]);line(i%5===2?shade(body,1.8):shade(body,.74),[x,y,z-.4,1.05],[x+4*w,y+4.2,z-1,.6]); }
+      line(0x8c93ac,[...at(0),.7],[...at(.3),1.05],[...at(.66),.9],[...at(1),.4]);
+      // And away it goes, off the edge of the page.
+      const run=Array.from({length:30},(_,i)=>{const t=i/29;return [5+t*20-Math.sin(t*34)*.9,-10.6+Math.cos(t*34)*1.5+t*t*9,10.4-t*7,.78-t*.2];});
+      line(0x10121c,...run);oval(25.6,-.6,3.2,1.2,1.2,1.1,0x10121c);
     } else if(is('sewers')) {
       oval(0,0,7,10,12,3,0x100b1c);
       for(const h of sides) oval(4*h,1,10,2,1,1,eye,true);

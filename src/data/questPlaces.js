@@ -118,6 +118,8 @@ add('rimewake-gate', CAS_DENS.rimewake.outer.landing.x, CAS_DENS.rimewake.outer.
 add('drycistern-gate', CAS_DENS.drycistern.outer.landing.x, CAS_DENS.drycistern.outer.landing.z, 12, 'The Broken Wellhead');
 add('undercap-gate', CAS_DENS.undercap.outer.landing.x, CAS_DENS.undercap.outer.landing.z, 12, 'The Hollow Stump');
 add('squibworks-gate', CAS_DENS.squibworks.outer.landing.x, CAS_DENS.squibworks.outer.landing.z, 12, 'The Powder Door');
+add('carnival-gate', CAS_DENS.carnival.outer.landing.x, CAS_DENS.carnival.outer.landing.z, 12, 'The Torn Tent');
+add('storybook-gate', CAS_DENS.storybook.outer.landing.x, CAS_DENS.storybook.outer.landing.z, 12, 'The Open Book');
 
 /* Casindora's instances: every chamber of the Deeps, the Sewers and the Deep Mine. */
 for (const den of Object.values(CAS_DENS)) {

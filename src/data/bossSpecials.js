@@ -182,6 +182,65 @@ export const BOSS_SPECIALS = {
     name: 'fivetides', title: 'The Five Tides', wind: 1.35, strike: 2.1, rest: 2.1, dmg: 24, knock: 1.9, range: [0, 20],
     marks: (b) => [...[0, 2, 4, 1, 3].map((n, i) => cone(b.x, b.z, b.yaw + (n / 5) * TAU, 0.44, 5, 21, 0.1 + i * 0.28)), circle(b.x, b.z, 6.5, 1.7)],
   },
+  // ---------------------------------------------------------------------------------- the Midnight Carnival
+  // He swings for the bell: the shock runs up the lane to the end of it, and the bell rings there.
+  strongman: {
+    name: 'ringthebell', title: 'Ring the Bell', wind: 1.2, strike: 1.5, rest: 1.9, dmg: 18, knock: 1.8, range: [0, 17],
+    marks: (b) => [...times(4, (i) => line(b.x, b.z, b.yaw, 4.4, 1 + i * 3.6, 4.6 + i * 3.6, 0.1 + i * 0.15)), circle(...off(b.x, b.z, b.yaw, 16), 5.2, 0.9)],
+  },
+  // The music starts, and he goes round: the floor goes round after him, an eighth at a time.
+  dapplegrin: {
+    name: 'roundabout', title: 'The Roundabout', wind: 1.2, strike: 1.8, rest: 1.8, dmg: 17, knock: 1.6, range: [0, 13],
+    marks: (b) => times(8, (i) => cone(b.x, b.z, b.yaw + (i / 8) * TAU, TAU / 16, 0, 13.5, 0.1 + i * 0.18)),
+  },
+  // Three cards face down across the floor: what was nearest turns over first, and what is furthest off comes last.
+  pennyseer: {
+    name: 'threecards', title: 'Past, Present and Future', wind: 1.25, strike: 1.8, rest: 1.8, dmg: 17, knock: 1, range: [0, 15],
+    marks: (b) => [3.6, 8, 12.4].map((d, i) => line(...off(b.x, b.z, b.yaw, d, -9), b.yaw + Math.PI / 2, 4.2, 0, 18, 0.15 + i * 0.6)),
+  },
+  // Tumble goes up, and comes down on whoever was looking; six clubs that went up with her come down all round.
+  farrows: {
+    name: 'flyingfinish', title: 'The Flying Finish', wind: 1.15, strike: 1.8, rest: 1.8, dmg: 17, knock: 1.4, range: [2, 15], aimed: true, keep: 3,
+    move: { from: 0.15, to: 0.85 },
+    marks: (b) => [circle(b.ax, b.az, 4.4, 0.85), ...times(6, (i) => circle(...off(b.ax, b.az, b.yaw + ((i + 0.5) / 6) * TAU, 7.4), 2.3, 1.3))],
+  },
+  // Hoops of fire, every other one and then the ones between, and then the tigers come through them.
+  ringmaster: {
+    name: 'greatestshow', title: 'The Greatest Show There Is', wind: 1.35, strike: 2.3, rest: 2.1, dmg: 20, knock: 1.5, range: [0, 16],
+    marks: (b) => [ring(b.x, b.z, 6, 9.5, 0.1), ring(b.x, b.z, 13, 16.5, 0.1), ring(b.x, b.z, 2.5, 6, 0.85), ring(b.x, b.z, 9.5, 13, 0.85), ...times(6, (i) => line(b.x, b.z, b.yaw + (i / 6) * TAU, 2.6, 0, 16, 1.65))],
+  },
+  // ---------------------------------------------------------------------------------- the Unwritten Tale
+  // He takes hold of the edge of the floor and turns it: the half in front of him, and then the half behind.
+  foldedknight: {
+    name: 'turnthepage', title: 'Turn the Page', wind: 1.3, strike: 1.7, rest: 1.8, dmg: 18, knock: 1.7, range: [0, 13],
+    marks: (b) => [cone(b.x, b.z, b.yaw, Math.PI / 2, 0, 14, 0.2), cone(b.x, b.z, b.yaw + Math.PI, Math.PI / 2, 0, 14, 1.15)],
+  },
+  // A blot shut in a folded page: whatever lands on one side of the fold lands on the other. Then the fold itself.
+  inkblot: {
+    name: 'mirrorblot', title: 'The Mirror Blot', wind: 1.2, strike: 1.6, rest: 1.8, dmg: 18, knock: 1, range: [0, 15], aimed: true,
+    marks: (b) => [...[[-4.4, 4.6, 2.9], [0, 5.2, 3.2], [4.6, 4.4, 2.8], [8, 7.2, 2.4]].flatMap(([d, side, r], i) => [-1, 1].map((s) => circle(...off(b.ax, b.az, b.yaw, d, side * s), r, 0.1 + i * 0.2))), line(...off(b.ax, b.az, b.yaw, -9), b.yaw, 4.4, 0, 18, 1.25)],
+  },
+  // A board of five by five is ruled about the hunter, and every black square on it is hers.
+  paperqueen: {
+    name: 'checkmate', title: 'Checkmate', wind: 1.35, strike: 1.3, rest: 1.8, dmg: 18, knock: 1, range: [0, 17], aimed: true, keep: 2,
+    marks: (b) => times(25, (i) => i).filter((i) => i % 2 === 0).map((i) => line(...off(b.ax, b.az, b.yaw, ((i / 5) | 0) * 4 - 10, ((i % 5) - 2) * 4), b.yaw, 3.4, 0.3, 3.7, 0.15 + ((i / 5) | 0) * 0.13)),
+  },
+  // Cranes in their hundreds, along three lines one way and three the other.
+  cranewyrm: {
+    name: 'thousandcranes', title: 'A Thousand Cranes', wind: 1.2, strike: 1.7, rest: 1.8, dmg: 18, knock: 1.2, range: [0, 17], aimed: true,
+    marks: (b) => [1, -1].flatMap((way, k) => [-1, 0, 1].map((n, i) => line(...off(b.ax, b.az, b.yaw + way * 0.8, 0, n * 6.4), b.yaw + way * 0.8, 2.6, -12, 12, 0.1 + k * 0.6 + i * 0.13))),
+  },
+  // Four lines of writing are struck out, each with a word left standing in it, and then the full stop.
+  unfinished: {
+    name: 'theend', title: 'The End', wind: 1.4, strike: 2.3, rest: 2.2, dmg: 21, knock: 1.7, range: [0, 18], aimed: true, keep: 2,
+    marks: (b) => [
+      ...[3.5, -4, 1.5, -2].flatMap((gap, i) => {
+        const [x, z] = off(b.ax, b.az, b.yaw, 7.5 - i * 5, 0);
+        return [line(x, z, b.yaw + Math.PI / 2, 2.8, -13, gap - 1.9, 0.1 + i * 0.3), line(x, z, b.yaw + Math.PI / 2, 2.8, gap + 1.9, 13, 0.1 + i * 0.3)];
+      }),
+      circle(b.ax, b.az, 5.2, 1.75),
+    ],
+  },
 };
 
 /** The special a boss is in: `{ sp, phase }` with phase 'wind' or 'strike', or null. */

@@ -74,6 +74,8 @@ export function buildMan(form, look) {
  */
 export function poseMan(m, dt, { t, hk = 0, look = 0, s = null, wind = 0.55, blow = null, track = null }) {
   const O = m.model.kind;
+  // One that has no feet to go on goes its own way.
+  if (O.goes) return O.goes(m, dt, { t, hk, look, s, wind, blow });
   const st = m.state || 'idle';
   const B = (m.man ||= { up: 0 });
   const calmly = /^(idle|wander)$/.test(st);

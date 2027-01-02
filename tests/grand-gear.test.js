@@ -6,6 +6,7 @@ import { CORE_SLOTS, DROPS, GEAR, GEAR_DROPS, MATERIALS, gearById, setById } fro
 import { GOODS } from '../src/data/gathering.js';
 import { GRAND_BOSSES, GRAND_MOBS } from '../src/data/grandBosses.js';
 import { LOW_BOSSES } from '../src/data/lowBosses.js';
+import { MID_BOSSES } from '../src/data/midCasBosses.js';
 import {
   GRAND_FLASKS, GRAND_FORGED_SUITS, GRAND_FORGED_WEAPONS, GRAND_FOUND_SUITS, GRAND_GEAR_IDS, GRAND_PARTS, GRAND_SUITS, GRAND_TRINKETS,
   MASTER_PIECE_CHANCE, NINE_PIECE_CHANCE,
@@ -49,8 +50,8 @@ const PEOPLE = new Set(GRAND_FOUND_SUITS.map((s) => s.monster));
 /* ------------------------------ who leaves what ------------------------------ */
 
 test('the loot: each of the twenty leaves something for the pack, a weapon, armour and a trinket', () => {
-  // The six of the two low halls have shorter lists of their own: tests/low-dens.test.js.
-  const twenty = Object.entries(GRAND_BOSSES).filter(([type]) => !LOW_BOSSES[type]);
+  // Those of the low halls and of the two in between have lists of their own: tests/low-dens.test.js, tests/mid-dens.test.js.
+  const twenty = Object.entries(GRAND_BOSSES).filter(([type]) => !LOW_BOSSES[type] && !MID_BOSSES[type]);
   assert.equal(twenty.length, 20);
   for (const [type, B] of twenty) {
     const whole = GEAR_DROPS[type].map((d) => gearById(d.id));
@@ -171,12 +172,20 @@ for (const g of WEAPONS) {
       assert.equal(joined(v, grip), n, `${id} has loose voxels`);
     }
     if (g.item.kind === 'melee') {
-      assert.equal(gripRoll(id), -Math.PI / 2, `${id} is stood on edge in the hand`);
+      // A spear or a scythe is held as it was drawn, like every other in the game; the rest turn a quarter.
+      assert.equal(gripRoll(id) + 0, ['spear', 'scythe'].includes(g.wtype) ? 0 : -Math.PI / 2, `${id} is stood on edge in the hand`);
       const trail = GRAND_TRAILS[id];
       assert.ok(trail, `${id} has a swing trail`);
       const top = (v.M.sz - v.oz) * v.size;
-      assert.ok(trail.t[2] > top * 0.55 && trail.t[2] <= top + 0.05, `${id} trail ends at ${trail.t[2]}m, the weapon at ${top.toFixed(2)}m`);
-      assert.ok(trail.b[2] > 0 && trail.b[2] < trail.t[2] - 0.1, `${id} trail starts at ${trail.b[2]}m`);
+      if (g.wtype === 'scythe') {
+        // Its blade runs out to the side from the head of the haft: the trail goes from there to the point.
+        const side = v.ox * v.size;
+        assert.ok(-trail.t[0] > side * 0.55 && -trail.t[0] <= side + 0.05, `${id} trail ends at ${-trail.t[0]}m, the blade at ${side.toFixed(2)}m`);
+        assert.ok(trail.b[2] > top * 0.55 && trail.b[2] <= top + 0.05 && -trail.b[0] < -trail.t[0] - 0.1, `${id} trail starts at the haft`);
+      } else {
+        assert.ok(trail.t[2] > top * 0.55 && trail.t[2] <= top + 0.05, `${id} trail ends at ${trail.t[2]}m, the weapon at ${top.toFixed(2)}m`);
+        assert.ok(trail.b[2] > 0 && trail.b[2] < trail.t[2] - 0.1, `${id} trail starts at ${trail.b[2]}m`);
+      }
       assert.ok(Number.isInteger(trail.col) && Number.isInteger(trail.hot));
       assert.deepEqual(GRAND_SLASHES[id], { c: trail.col, h: trail.hot });
     } else if (g.wtype === 'staff') assert.ok(g.item.spell && g.item.proj, `${id} throws a spell`);
@@ -235,8 +244,8 @@ test('every weapon and flask has an icon made from its own sculpt, and every sui
   for (const s of GRAND_SUITS) assert.ok(s.blurb.length > 80 && /GRAND_SUITS/.test(catalog), `${s.id} has its own words in the catalog`);
 });
 
-test('the three pairs that are not two of the same show each blade in its own hand, and both on the back', () => {
-  for (const [kind, other] of Object.entries({ vaelisdual: 'vaelisdusk', veydual: 'veyreply', amanitadual: 'amanitabride' })) {
+test('the five pairs that are not two of the same show each blade in its own hand, and both on the back', () => {
+  for (const [kind, other] of Object.entries({ vaelisdual: 'vaelisdusk', veydual: 'veyreply', amanitadual: 'amanitabride', farrowsdual: 'farrowscream', unfinisheddual: 'unfinishedshear' })) {
     const one = (k) => { let n = 0; buildHeld(k).traverse((o) => { if (o.isMesh) n += o.geometry.attributes.position.count; }); return n; };
     const seen = (g) => { let n = 0; g.traverse((o) => { if (o.isMesh) n += o.geometry.attributes.position.count; }); return n; };
     assert.notEqual(one(kind), one(other), `${kind}'s blades differ`);

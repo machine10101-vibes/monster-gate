@@ -53,7 +53,7 @@ export function makeGrand(type, own) {
     const g = m.game;
     const s = B.skills[k];
     const from = api.stance(m);
-    const spots = s.shape === 'blast' ? [G.kit.blastAt(k, from.x, from.z, from.yaw)] : s.shape === 'spots' ? G.kit.spots(k, from.x, from.z, from.yaw) : [];
+    const spots = s.shape === 'blast' ? [G.kit.blastAt(k, from.x, from.z, from.yaw)] : /^(spots|rain)$/.test(s.shape) ? G.kit.spots(k, from.x, from.z, from.yaw) : [];
     return {
       g, s, x: from.x, y: m.y, z: from.z, yaw: from.yaw,
       marks: spots.map((q) => ({ r: s.r, ...q, y: m.y })),

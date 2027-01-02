@@ -97,13 +97,13 @@ function measure(V, lines, cliff) {
 }
 
 /** The heights as they are drawn: behind the first of it the rock climbs in broad shelves with nothing on them a single stride across, and none higher than the camera is told. */
-function shelves(V, H, near, reach, wet) {
+function shelves(V, H, near, reach, { wet, block }) {
   const { w: W, d: D } = V;
   const L = H.slice();
   const nine = [];
   for (let z = 1; z < D - 1; z++) for (let x = 1; x < W - 1; x++) {
     const i = z * W + x;
-    if (reach[i] < 2 || wet[i]) continue;
+    if (reach[i] < 2 || wet[i] || block?.[i]) continue;
     nine.length = 0;
     for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) nine.push(H[i + j * W + k] - near[i + j * W + k]);
     nine.sort((a, b) => a - b);
@@ -143,7 +143,7 @@ export function buildLowLand(V, { rock, dip = () => 0, brow, lip = 0.34, swell =
   const { w: W, d: D, ox, oz, kind: key } = V;
   const { FLOOR, RISE } = measures(V);
   const { nearest, sheetOf } = gridSheets(W, D);
-  const { open, wet } = P;
+  const { open, wet, block } = P;
   const lines = V.tunnels.map(([a, b, hw]) => {
     const [A, B] = [a, b].map((id) => V.rooms.find((r) => r.id === id));
     const L = Math.hypot(B.x - A.x, B.z - A.z);
@@ -151,8 +151,9 @@ export function buildLowLand(V, { rock, dip = () => 0, brow, lip = 0.34, swell =
   });
   const cell = (x, z) => (x >= 0 && z >= 0 && x < W && z < D ? z * W + x : -1);
   const reach = reachOf(open, W, D);
-  const seen = Uint8Array.from(reach, (r, i) => (open[i] ? 2 : r < 6 || wet[i] ? 1 : 0));
-  const L = shelves(V, H, near, reach, wet);
+  // What is built on the floor (`def.blocks`) stands on floor like the rest.
+  const seen = Uint8Array.from(reach, (r, i) => (open[i] || block?.[i] ? 2 : r < 6 || wet[i] ? 1 : 0));
+  const L = shelves(V, H, near, reach, P);
   const skin = easedLand({ H: L, W, D, ox, oz, floor: FLOOR, seen, bedAt: rock.bedAt, inTurn: rock.inTurn, dip, parts: 6, lip, brow, swell });
   measure(V, lines, skin.cliff);
   skin.ground.forEach(runTogether);
