@@ -1,8 +1,9 @@
 import brotherkettle from './bosses/brotherkettle.js';
+import greatbell from './bosses/greatbell.js';
 import thresholdlion from './bosses/thresholdlion.js';
 import whitefeather from './bosses/whitefeather.js';
 
 /** Who holds the Jade Court (src/data/gidraBosses.js): its bosses in the order they are met, then its guards. */
 export const JADE = [
-  thresholdlion, brotherkettle, whitefeather,
+  thresholdlion, brotherkettle, whitefeather, greatbell,
 ];
