@@ -246,8 +246,10 @@ function limbs(m, spec, mixed, k) {
     const base = model.where[arm.parent.name];
     const home = model.where[id];
     const q = mixed(`${id}>`);
-    const S = ((P.reach ||= {})[id] ||= home.slice());
-    for (const i of [0, 1, 2]) S[i] += (q[i] + home[i] * (1 - q[4]) - S[i]) * k.fast;
+    const to = home.map((at, i) => q[i] + at * (1 - q[4]));
+    // (It begins where its stance has it, as what it holds begins pointed: a sword that was carved level is not stood in the floor for a frame.)
+    const S = ((P.reach ||= {})[id] ||= to.slice());
+    for (const i of [0, 1, 2]) S[i] += (to[i] - S[i]) * k.fast;
     const sway = (h.swing ?? 0) * k.walk * sin(k.a) * (side || 1);
     _h.set((S[0] - base[0]) * U, (S[1] - base[1] + abs(sway) * 0.2) * U, (S[2] - base[2] - sway) * U).applyMatrix4(arm.parent.matrixWorld);
     const o = h.pole || [0.6, -1, -0.5];
