@@ -15,15 +15,15 @@ const H = { hard: true };
 const FUR = [0x241509, 0x422a16, 0x664626, 0x86623a, 0xa37f52, 0xc2a478];
 const PALE = [0x4a3c2a, 0x746048, 0x988264, 0xb5a080, 0xcdbb9a, 0xe0d2b4];
 const RED = [0x2c0a0c, 0x521416, 0x7c2020, 0x9c2e2a, 0xba4a40, 0xd47868];
-const BLUE = [0x0c1430, 0x182450, 0x283874, 0x3c5094, 0x5870b0, 0x86a0cc];
+const BLUE = [0x0a1026, 0x141c3c, 0x202c56, 0x30406e, 0x465886, 0x6c80a8];
 const LINE = 0x2c1a0c;
 const both = (make) => [...make(-1), ...make(1)];
 const wrap = (v) => v - floor(v);
 /** The strokes that it was drawn with, the way the fur lies. */
-const stroke = (q, lean = 0.5) => wrap(q.x * 0.9 + q.z * 0.75 + q.y * lean) < 0.2 && vnoise(q.x * 0.8, q.y * 0.45, q.z * 0.8, 741) > 0.56;
-const fur = (q, { pale = 0, more = 0, lean } = {}) => {
-  if (q.crease > 0.82) return LINE;
-  if (stroke(q, lean)) return pale > 0.5 ? FUR[2] : FUR[1];
+const stroke = (q, lean = 0.3) => { const n = floor((q.x + q.z * 0.82 + q.y * lean) * 2.3); const by = wrap(sin(n * 12.9) * 43.7); return by > 0.42 && wrap(q.y * 0.2 + by * 7) < 0.3; };
+const fur = (q, { pale = 0, more = 0, lean, line = 0.82 } = {}) => {
+  if (q.crease > line) return LINE;
+  if (stroke(q, lean)) return pale > 0.5 ? PALE[2] : FUR[2];
   return toneAt(pale > 0.5 ? PALE : FUR, lit(q, more, { base: 0.52, top: 0.22, front: 0.08, fold: 0.3, mottle: 0.14, size: 2.2, seed: 743 }));
 };
 /** Over the line: some of the colour of a thing on the fur beside it. `d`: how far that is from the edge. */
@@ -77,15 +77,15 @@ const skirts = () => ({
 
 /** Where each ear comes out through the hood. */
 export const EAR = [1.5, 8.1, -0.9];
-const EYE = [2.62, 5.5, 1.6];
-const SKULL = [ell('fur', [0, 4.7, 0.2], [3, 3.5, 3.6]), path('fur', [[0, 4.4, 1.8], [0, 3.1, 5.2]], 2.75, 1.75), ...both((s) => [ell('pad', [s * 0.85, 2.5, 6.1], [1.1, 1, 1.15]), ell('cheek', [s * 1.9, 3.2, 2.6], [1.5, 1.7, 2.2])])];
+const EYE = [2.6, 5.4, 2.3];
+const SKULL = [ell('fur', [0, 4.7, 0.2], [3, 3.5, 3.6]), path('fur', [[0, 4.4, 1.8], [0, 3.1, 5.2]], 2.75, 1.75), ...both((s) => [ell('pad', [s * 0.85, 2.5, 6.1], [1.1, 1, 1.15]), ell('fur', [s * 1.7, 3.1, 2.6], [1.4, 1.6, 2.2])])];
 const hoodAt = (x, y, z) => hypot(x / 4, (y - 4.6) / 4.5, (z + 0.8) / 4.3) - 1;
-const face = (y) => 1.3 - 0.36 * max(0, y - 5) + 0.14 * max(0, 4 - y);
+const face = (y) => 0.5 - 0.36 * max(0, y - 5) + 0.14 * max(0, 4 - y);
 const head = () => ({
   K: 3, box: [-5.8, 5.8, -3.6, 10, -6.4, 8.4], blend: 0.6, core: FUR[1],
   shapes: [
     ...SKULL, ell('nose', [0, 3.5, 7], [0.62, 0.5, 0.5], H), ell('chin', [0, 1.3, 4.3], [1.1, 0.8, 1.7]), slab('teeth', [0, 1.35, 6.35], [0.62, 0.95, 0.35], 0.2, H),
-    ...both((s) => [ell('eye', [s * EYE[0], EYE[1], EYE[2]], [0.75, 1, 1.05], H), path('lid', [[s * 2.3, 6.3, 0.4], [s * 2.75, 6.9, 1.6], [s * 2.2, 6.2, 2.9]], 0.34, 0.34, H)]), path('fur', [[0, -2.6, -0.4], [0, 2, 0]], 2, 2.4),
+    ...both((s) => [ell('eye', [s * EYE[0], EYE[1], EYE[2]], [0.72, 1.15, 1.2], H), path('lid', [[s * 2.5, 6.3, 1.1], [s * 2.7, 6.75, 2.2], [s * 2.2, 6.1, 3.4]], 0.27, 0.27, H)]), path('fur', [[0, -2.6, -0.4], [0, 2, 0]], 2, 2.4),
     // The hood: open in front, a cape to it that lies on the shoulders, and the end of it hanging behind.
     { tag: 'hood', hard: true, d: (x, y, z) => max(abs(hoodAt(x, y, z) * 4.2) - 0.45, z - face(y)) }, { tag: 'cape', hard: true, d: (x, y, z) => { const t = clamp01((1.6 - y) / 4); return max(abs(hypot(x / (3.3 + 2.1 * t), (z + 0.2) / (3.2 + 2 * t)) - 1) * 4 - 0.45, y - 1.8, -2.3 - 0.9 * abs(wrap(atan2(x, z) / (2 * PI) * 11) - 0.5) * 2 - y); } },
     path('tail', [[0, 7.2, -4.6], [0, 5, -5.6], [0.5, 1.6, -5.4]], 1.1, 0.5, H),
@@ -93,7 +93,7 @@ const head = () => ({
   paint(q) {
     if (q.d > 0) return 0;
     const { x, y, z, tag } = q;
-    if (tag === 'eye') { const s = x > 0 ? 1 : -1; const r = hypot(y - EYE[1], z - EYE[2] - 0.1); if (hypot(y - EYE[1] - 0.4, z - EYE[2] - 0.5) < 0.3 && x * s > 2.9) return 0xf4ead2; return r < 0.55 ? 0x0c0806 : r < 0.9 ? 0xb06a1c : LINE; }
+    if (tag === 'eye') { const s = x > 0 ? 1 : -1; const r = hypot(y - EYE[1], z - EYE[2] - 0.1); if (hypot(y - EYE[1] - 0.42, z - EYE[2] - 0.45) < 0.34 && x * s > 2.9) return 0xf4ead2; return r < 0.66 ? 0x0c0806 : r < 1.02 ? 0xc07a20 : LINE; }
     if (tag === 'lid') return LINE;
     if (tag === 'nose') return 0x7a3c34;
     if (tag === 'teeth') return abs(x) < 0.1 ? LINE : 0xd8cca8;
@@ -110,7 +110,7 @@ const head = () => ({
       if (tag === 'cape' && y < -2.3 + 0.55) return gilt(q);
       return q.crease > 0.86 ? LINE : cloth(BLUE, q, 0.02);
     }
-    return over(q, BLUE, max(0, (face(y) - z) * -1 + 0.1), fur(q, { pale: z > 3.4 && y < 3.6 || hypot(y - EYE[1], z - EYE[2]) < 1.6 && hypot(y - EYE[1], z - EYE[2]) > 1.25 ? 1 : 0, lean: 0.2 }));
+    return over(q, BLUE, max(0, (face(y) - z) * -1 + 0.1), fur(q, { pale: z > 3.4 && y < 3.6 || hypot(y - EYE[1], z - EYE[2]) < 1.6 && hypot(y - EYE[1], z - EYE[2]) > 1.25 ? 1 : 0, lean: 0.2, line: 0.95 }));
   },
 });
 /** An ear as long as its head, cupped, and black at the tip. */
@@ -169,22 +169,31 @@ const axe = () => ({
   },
 });
 /** A snail's house, by the strap inside it. It was empty. It says that it was empty. */
-export const SHELL = { z: 2.6, r: 6.2 };
-const WHORL = Array.from({ length: 45 }, (_, i) => { const t = i / 44; const a = -0.6 + t * PI * 2 * 2.5; const r = 4.1 * (1 - t) ** 1.25; return [r * cos(a), r * sin(a), SHELL.z + 2.9 * t ** 0.8]; });
+export const SHELL = { z: 2.6, top: 6.5 };
+const TURNS = 2.4;
+/** Where the tube of it is when it has gone `t` of the way in: its middle, how far out that is, and how thick it is. */
+const whorl = (t) => { const a = -0.6 + t * PI * 2 * TURNS; const r = 4.2 * (1 - t) ** 1.2; return [r * cos(a), r * sin(a), SHELL.z + 3.4 * t ** 0.8, 2.15 * (1 - t) ** 0.85 + 0.55]; };
+const WHORL = Array.from({ length: 73 }, (_, i) => whorl(i / 72));
+/** The nearest of it, how far in that is, and the next whorl to that: the line between two is where they are as near. */
+function spiral(x, y, z) {
+  let [d, at, next] = [99, 0, 99];
+  WHORL.forEach(([a, b, c, w], i) => { const e = hypot(x - a, y - b, z - c) - w; if (e < d) [d, at] = [e, i]; });
+  WHORL.forEach(([a, b, c, w], i) => { if (abs(i - at) > 14) next = min(next, hypot(x - a, y - b, z - c) - w); });
+  return [d, at / 72, next - d];
+}
 const shell = () => ({
   K: 2.3, box: [-7.4, 7.4, -7.4, 7.4, -1.4, 7.6], blend: 0.2, core: FUR[0],
-  shapes: [...WHORL.slice(0, -1).map((a, i) => { const t = i / 44; const w = 2.5 * (1 - t) ** 0.8 + 0.5; return path('shell', [a, WHORL[i + 1]], w, w, H); }).map((o, i) => ({ ...o, turn: i / 44 })), ell('back', [0, 0, SHELL.z - 0.7], [5.2, 5.2, 1.1], H), path('strap', [[0, 2.6, 1.4], [0, 1, 0.2], [0, -1, 0.2], [0, -2.6, 1.4]], 0.5, 0.5, H)],
+  shapes: [{ tag: 'shell', hard: true, d: (x, y, z) => spiral(x, y, z)[0] }, ell('back', [0, 0, SHELL.z - 1], [5.2, 5.2, 1], H), path('strap', [[0, 2.6, 1.4], [0, 1, 0.2], [0, -1, 0.2], [0, -2.6, 1.4]], 0.5, 0.5, H)],
   paint(q) {
     if (q.d > 0) return 0;
     if (q.tag === 'strap') return leather(q, 0.1);
     if (q.tag === 'back' || q.nz < -0.4) return leather(q, -0.1);
-    if (q.crease > 0.6) return LINE;
-    const t = q.shape.turn;
+    const [, t, seam] = spiral(q.x, q.y, q.z);
+    if (seam < 0.4) return LINE;
     const SNAIL = [0x2e1a10, 0x56341e, 0x80522e, 0xa47446, 0xc29a68, 0xdcc096];
     // Growth lines across it, and one dark band all the way in.
-    if (wrap(t * 30) < 0.3) return toneAt(SNAIL, lit(q, -0.2));
-    const r = hypot(q.x, q.y); const mid = 4.1 * (1 - t) ** 1.25;
-    return toneAt(SNAIL, lit(q, r - mid > 0.5 && r - mid < 1.3 ? -0.26 : 0.1 + 0.1 * t, { base: 0.5, top: 0.2, front: 0.2, fold: 0.3, mottle: 0.1 }));
+    const out = hypot(q.x, q.y) - 4.2 * (1 - t) ** 1.2;
+    return toneAt(SNAIL, lit(q, (wrap(t * 26) < 0.22 ? -0.16 : 0.02) + (out > 0.5 - 0.5 * t && out < 1.2 - t ? -0.2 : 0.06), { base: 0.5, top: 0.2, front: 0.16, fold: 0.1, mottle: 0.1 }));
   },
 });
 /** Its horn, by the end that one blows. */

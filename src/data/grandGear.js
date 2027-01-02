@@ -86,5 +86,6 @@ export const GRAND_SMITH = {
   brassbull: 94, tidecrab: 94, midnightsting: 95, clockworklion: 94, sunwyrm: 96,
   moonbound: 95, larderthing: 95, chandelierwidow: 94, belfryfiend: 95,
   brineback: RIMEWAKE_DEN.level, urnback: CISTERN_DEN.level, puffgut: UNDERCAP_DEN.level, kegtusk: SQUIBWORKS_DEN.level,
-  dapplegrin: CARNIVAL_DEN.level, inkblot: STORYBOOK_DEN.level, cranewyrm: STORYBOOK_DEN.level,
+  // A suit's later pieces ask for up to eight levels more than its first, and the last may not ask for more than the den does.
+  dapplegrin: CARNIVAL_DEN.level - 8, inkblot: STORYBOOK_DEN.level, cranewyrm: STORYBOOK_DEN.level - 8,
 };

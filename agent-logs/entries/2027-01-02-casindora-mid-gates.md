@@ -1,0 +1,42 @@
+# Two gates on Casindora for hunters of 60 and 70: the Midnight Carnival and the Unwritten Tale
+
+Task: "make two more instances for the continent of cassendora one level 60 and one level 70 make these extremely unique and exciting
+make sure they include all the same features of all the instances."
+
+## What was decided
+- **The Midnight Carnival (60)**: gate "The Torn Tent", in the meadow south of Highmead Crossing. A fair that was given one more night sixty
+  years ago and has been on it ever since. Ten halls and the Ringmaster's wagon. The Great Bolo, Dapplegrin the Runaway, Madame Ninepence,
+  Tick and Tumble, and Mister Midnight the Ringmaster. Guards: Midnight Clown, Blindfold Knife-Thrower, Dancing Bear.
+- **The Unwritten Tale (70)**: gate "The Open Book", in the wood south of Sylvaranth. A book whose writer went in to finish it, a chapter to
+  a hall, each drawn in another hand. Nine pages and the inkwell. Sir Crease, the Blot, Vellora, Thousandfold and the Unfinished Author.
+  Guards: Marginal Hare, Blotted Scribe, Jousting Snail.
+- Five bosses, four warded halls and three kinds of guard each: between the two gates for young hunters (three bosses) and the two
+  largest (ten). The owner named no places or themes; these are ours.
+- The dens lie at (60, 1000) and (400, 1000), in the empty sea south of Noreldin.
+- Both ride on the grand instances' shared systems: bosses with a great attack each, wards, private party copies, the finder and its
+  tips, teleport landings, trophies, quests, catalog pages, on-hit effects, drops and forged gear.
+
+## What was made
+- Data: `midCasBosses.js`, `midCasDens.js`, `midCasGear.js`, `midCasQuests.js`, `midCasBestiary.js`; rows in instances, finder tips, quest places,
+  trophies, procs, specials and wards.
+- World: `carnival.js`, `carnivalLand.js`, `carnivalProps.js`, `storybook.js`, `storybookLand.js`, `storybookProps.js`; both gates' grounds in `midGates.js`. New
+  liquids for dens: ink and a midnight sky.
+- Sixteen creatures, 14 finished weapons and 2 forged, 6 suits (4 found, 2 forged), 2 shields, 10 trinkets, 6 parts, 2 drinks, 10 class trophies.
+- Six quests: One Night Only and To Be Continued, three each.
+
+## Failures
+Times are UTC, 2027-01-02. Task: Casindora's mid gates.
+
+| When | Iteration | What was tried | Error | Root cause | Retry and outcome |
+|---|---|---|---|---|---|
+| 01-02 | 1 | `quest-integrity` | a boss no quest asks for | Kill steps left out of the last quest | Added; passes |
+| 01-02 | 1 | `grand-gear` | `bonus.hp` not a multiple of ten | Rule forgotten | Rounded; passes |
+| 01-02 | 1 | The Ink River's plan | the east door could not be reached | The river ran across it | Narrowed and moved; every hall reached |
+| 01-02 | 1 | Painted stars in both floors | blobs, not stars | The distance to a star was worked out wrongly | A distance function of its own, `star()` |
+| 01-02 | 1 | Hall of Mirrors, arcade | holes in the floor under the blocks | `lowLand.js` took the blocks a den stands up for wall | Blocks count as floor there now |
+| 06:38 | 1 | `mid-dens` | `dancingbear is tiered as a guard`, `joustsnail` the same | Levels 42 and 49 are over 0.6 of their den's, which counts as a named boss once the guild master sets levels | 35 and 41; passes |
+| 06:38 | 1 | `mid-dens` | `ringmasterstaff can be worn at 60` | Asked for Spirit 61 | 60, and 70 for the other; passes |
+| 06:35 | 1 | Picture of the Torn Tent | a gate on open sea | The land was not built yet, as on 2027-01-01 | Waited 25 s; good |
+| 06:49 | 1 | `saved-place` | `carnival lies inside it`; a hunter saved in either den came back elsewhere | The dens stood at z 1810-2122, and World 1 lets nobody past 1700. A real fault: nobody could have walked in them | Moved to z 1000, south of Noreldin; passes |
+| 06:49 | 1 | `instance-items` | `carnival/gallopspear craft` | A suit's later pieces ask for up to 8 smithing levels more than the boss's | The suits start 8 below the den's level; passes |
+| 06:54 | 1 | `scripts/gen-roam-spots.mjs`, on a frozen copy | not done after ten minutes | The admin page plays the whole game in a frame behind its door, and started it again and again | That frame kept from loading |

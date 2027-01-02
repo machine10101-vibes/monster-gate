@@ -50,6 +50,9 @@ const WALKERS = [
   ['knifethrower', 1.2, 3, 0.15, ['wander'], null],
   ['strongman', 1.2, 3, 0.16, ['wander', 'giantswing', 'bullcharge', 'deadlift', 'recover'], null],
   ['farrows', 1.3, 3.4, 0.16, ['wander', 'pinwheel', 'somersault', 'tightrope', 'recover'], null],
+  ['ringmaster', 1.2, 3.3, 0.16, ['wander', 'caneflourish', 'whipcrack', 'recover'], null],
+  ['dapplegrin', 1.2, 3.9, 0.2, ['wander', 'fullgallop', 'splinterspray', 'calliope', 'recover'], null],
+  ['pennyseer', 1.1, 2.8, 0.2, ['wander', 'cutthedeck', 'crystalgaze', 'recover'], null],
   // The Squibworks'.
   ['squibsapper', 1.2, 3.7, 0.15, ['wander'], null],
   ['squibgunner', 1.2, 3.1, 0.15, ['wander'], null],
@@ -57,6 +60,10 @@ const WALKERS = [
   ['madamsquib', 1.3, 3.6, 0.16, ['wander', 'catherinewheel', 'rocketride'], null],
   ['bangbottle', 1.2, 3.1, 0.2, ['wander', 'drillrush'], null],
   // The Unwritten Tale's.
+  ['foldedknight', 1.3, 3.5, 0.2, ['wander', 'paperblade', 'papercuts', 'dogear', 'recover'], null],
+  ['paperqueen', 1.2, 3, 0.2, ['wander', 'sceptre', 'pawnstorm', 'recover'], null],
+  ['marginhare', 1.3, 4.1, 0.15, ['wander'], null],
+  ['inkscribe', 1.2, 3.1, 0.15, ['wander'], null],
   ['inkblot', 1.2, 3, 0.2, ['wander', 'runoff', 'slurp', 'tendrils', 'recover'], null],
   ['cranewyrm', 1.4, 3.7, 0.25, ['wander', 'wingfold', 'whitebreath', 'confetti', 'recover'], null],
   ['unfinished', 1.2, 3.1, 0.2, ['wander', 'underline', 'strikeout', 'crumple', 'recover'], null],

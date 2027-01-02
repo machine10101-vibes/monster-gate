@@ -250,7 +250,7 @@ export const nibOf = (m, out) => m.model.parts.hand.localToWorld(out.set(0, QUIL
 /** When: the quill is let go of, and stands; the drawing goes, a piece at a time; what is left goes down; the candle is out; and the full stop. */
 export const DONE = { lets: 0.3, stands: 1.1, rubs: [0.8, 0.96, 1.12, 1.3, 1.5, 1.72], sinks: [1.9, 3], out: 2.9, dots: 3.5, falls: 3.9, gone: 5.2 };
 const LOOKS = stance({ lean: 0.34, twist: -0.3, turn: -0.1, crouch: 0.1, z0: 0.16, z1: -0.2, hx: 0.3, hy: -0.5, hz: 0.1 }, UP);
-const DOWN = stance({ lean: 0.9, twist: 0, turn: 0, crouch: 0.3, z0: 0.1, z1: -0.1, hx: 0.24, hz: 0.14 }, UP);
+const DOWN = stance({ lean: 0.7, twist: 0, turn: 0, crouch: 0.3, z0: 0.1, z1: -0.1, hx: 0.24, hz: 0.14 }, UP);
 const QUILL_AT = [0.5, 1.5];
 const LEAVES = Array.from({ length: 9 }, (_, i) => [(i * 2.4) % TAU, 0.3 + 0.1 * (i % 4), 2.5 + 0.16 * i]);
 export function goesDown(m, dt, u, { sfx, safe }) {
@@ -295,7 +295,7 @@ export function goesDown(m, dt, u, { sfx, safe }) {
   p.hip.position.y *= hip;
   p.skirts.scale.set(1 + 0.24 * down, max(0.13, hip), 1 + 0.24 * down);
   const flat = ramp(DONE.sinks[1] - 0.5, DONE.sinks[1] + 0.3, u);
-  p.body.position.y = B0.waist * U + 0.16 * down;
+  p.body.position.y = B0.waist * U + 0.2 * down;
   p.body.scale.set(1 + 0.1 * flat, 1 - 0.66 * flat, 1 + 0.1 * flat);
   p.hips0.visible = down < 0.3;
   const lit = 1 - ramp(DONE.out - 0.3, DONE.out, u);

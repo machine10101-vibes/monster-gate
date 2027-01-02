@@ -279,7 +279,17 @@ const strip = (i) => () => {
 /** The corner that he turns down, and a slip that comes off the edge of his sword. */
 export const TURN = 13;
 const dog = () => ({ K: 1.6, box: [-TURN, TURN, -0.6, 1, -0.2, TURN + 0.2], blend: 0.1, core: BLANK[2], shapes: [{ tag: 'dog', hard: true, d: (x, y, z) => max(abs(y - 0.2) - 0.45, (abs(x) + z - TURN) * 0.7, -z) }], paint: (q) => (q.d > 0 ? 0 : (abs(q.x) + q.z - TURN) * 0.7 > -0.8 || q.z < 0.6 ? GILT[3] : q.y > 0.2 ? toneAt(WAX, 0.56) : printed(q.x, q.z, 71, 2, 9) ? INK[2] : toneAt(PAPER, 0.6)) });
-const slip = () => ({ K: 1.8, box: [-2.6, 2.6, -0.9, 1.1, -7.6, 7.6], blend: 0.1, core: PAPER[2], shapes: [folded('slip', [[0, 0.7, 7], [0, -0.1, 7], [2.1, 0, -2], [-2.1, 0, -2], [0, 0.9, -7], [0, -0.1, -7], [0, 1, -2]])], paint: (q) => (q.d > 0 ? 0 : sheetC(q, { print: 0, gold: 0.5, more: 0.1 })) });
+const slip = () => ({
+  K: 2.2, box: [-4.2, 4.2, -1.2, 2.6, -7.6, 7.6], blend: 0.1, core: PAPER[2],
+  // Creased once down the middle, and pointed.
+  shapes: [{ tag: 'slip', hard: true, d: (x, y, z) => max(abs(y + 0.4 - 0.55 * abs(x)) - 0.36, abs(x) - min(3.6, (7.2 - z) * 0.5), abs(z) - 7.2) }],
+  paint(q) {
+    if (q.d > 0) return 0;
+    if (abs(q.x) < 0.34) return GILT[3];
+    if (abs(q.x) < 3 && q.z < 3 && printed(q.z, abs(q.x) * 1.2, q.x > 0 ? 5 : 11, 1.2, 9)) return INK[2];
+    return toneAt(PAPER, q.ny > 0 ? 0.74 : 0.5);
+  },
+});
 
 let form = null;
 export function foldedForm() {

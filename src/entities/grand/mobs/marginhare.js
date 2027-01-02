@@ -19,18 +19,18 @@ const within = (a, b, c, d) => (u) => ramp(a, b, u) * (1 - ramp(c, d, u));
 const blend = (k, a, b) => { const o = {}; for (const q in b) o[q] = lerp(a[q] ?? 0, b[q], k); return o; };
 
 /** On its haunches: knees well bent, its back round, and the axe over its shoulder. */
-const CALM = stance({ lean: 0.2, twist: -0.05, turn: -0.03, crouch: 0.13, rx: -0.5, ry: 0, rz: 0.3, re: -1.7, rb: -2.0, ra: 0.3, rr: 0, lx: -0.5, ly: 0.1, lz: 0.5, le: -1.15, sy: -0.3, sp: 0, sr: 0, x0: -0.02, z0: 0.05, x1: 0.02, z1: -0.04, hx: -0.06 });
-const UP = stance({ lean: 0.36, twist: 0.36, turn: 0.18, crouch: 0.2, rx: -0.5, ry: 0, rz: 0.7, re: -1.5, rb: -1.2, ra: 0.3, rr: 0, lx: -1.05, ly: 0.2, lz: 0.4, le: -0.95, sy: -0.1, sp: 0, sr: 0, x0: -0.05, z0: 0.2, x1: 0.06, z1: -0.18, hx: -0.1 }, CALM);
+const CALM = stance({ lean: 0.2, twist: -0.05, turn: -0.03, crouch: 0.07, rx: -0.4, ry: 0, rz: 0.55, re: -1.6, rb: -1.9, ra: 0.5, rr: 0, lx: -0.5, ly: 0.1, lz: 0.5, le: -1.15, sy: -0.3, sp: 0, sr: 0, x0: -0.02, z0: 0.05, x1: 0.02, z1: -0.04, hx: -0.06 });
+const UP = stance({ lean: 0.36, twist: 0.36, turn: 0.18, crouch: 0.09, rx: -0.5, ry: 0, rz: 0.7, re: -1.5, rb: -1.2, ra: 0.3, rr: 0, lx: -1.05, ly: 0.2, lz: 0.4, le: -0.95, sy: -0.1, sp: 0, sr: 0, x0: -0.05, z0: 0.12, x1: 0.06, z1: -0.12, hx: -0.1 }, CALM);
 
 /* ------------------------------ what it gets up to, by how far into it it is, 0 to 1 ------------------------------ */
 
 const blows = within(0.12, 0.3, 0.8, 0.94);
 const puffs = (u) => ramp(0.38, 0.44, u) * (1 - ramp(0.72, 0.76, u));
-/** One, two, on the shell with the poll of the axe; and an ear to it. */
+/** One, two, on the shell with the butt of the axe; and an ear to it. */
 export const RAPS = [0.28, 0.38];
-const raps = within(0.08, 0.2, 0.46, 0.56);
+const raps = within(0.08, 0.2, 0.42, 0.54);
 const rap = (u) => RAPS.reduce((k, a) => max(k, ramp(a - 0.05, a, u) * (1 - ramp(a, a + 0.04, u))), 0);
-const listens = within(0.5, 0.6, 0.84, 0.95);
+const listens = within(0.46, 0.6, 0.84, 0.95);
 const sits = within(0.1, 0.24, 0.84, 0.96);
 const dances = within(0.06, 0.14, 0.86, 0.94);
 const STEPS = 7;
@@ -40,10 +40,10 @@ export const HARE_KIND = {
   calm: CALM, up: UP, plain: ['side', 'lunge', 'overhead'],
   run: { lean: 0.66, crouch: 0.1, rx: 0.1, rz: 0.6, re: -1.3, rb: -1.5, ra: 0.5, lx: -0.5, lz: 0.6, le: -1.2, sy: -0.5, hx: -0.4 },
   habits: [
-    ({ into: u }) => { const [k, b] = [blows(u), puffs(u)]; return blend(k, CALM, { lean: 0.2 - 0.34 * b, hx: 0.06 - 0.26 * b, crouch: 0.13 - 0.05 * b, lx: -1.2, lz: 0.2, le: -1.4, sy: -1.5, sp: 0, twist: -0.1 }); },
-    ({ into: u }) => { const [k, b, h] = [raps(u), rap(u), listens(u)]; const o = blend(k, CALM, { lx: -1.0, ly: 0.5, lz: 0.1, le: -1.2, sy: 0.4, sp: -0.5, rx: -0.95 - 0.25 * (1 - b), ry: -0.6, rz: 0.1, re: -1.5 - 0.3 * (1 - b), rb: -1.5 - 0.5 * (1 - b), ra: -0.6, rr: PI, hx: 0.16 }); return h > 0 ? { ...o, ...blend(h, { ...CALM, ...o }, { lx: -1.5, ly: 0.5, lz: 0, le: -1.5, sy: 0.9, hz: -0.4, hy: -0.3, hx: 0.1 }) } : o; },
-    ({ into: u }) => { const k = sits(u); return blend(k, CALM, { lean: -0.04, crouch: 0.0, lx: -0.9, lz: 0.1, le: -1.7, sy: 0, hx: -0.14 + 0.05 * sin(u * 90) * k, hy: 0.3 * sin(u * 9) }); },
-    ({ into: u }) => { const k = dances(u); const e = sin(u * PI * STEPS) > 0 ? 1 : -1; const h = hopAt(u); return blend(k, CALM, { lean: 0.06, roll: 0.14 * e * h, crouch: 0.08 + 0.08 * (1 - h), side: 0.03 * e * h, rx: -2.3, rz: 0.7, re: -0.7, rb: -1.7, ra: 0.5 * e, lx: -1.0 - 0.6 * h, lz: 1.1, le: -0.9, sy: -0.9, hz: -0.2 * e * h, hx: -0.1, x0: -0.08, x1: 0.08, z0: 0.06 * e, z1: -0.06 * e }); },
+    ({ into: u }) => { const [k, b] = [blows(u), puffs(u)]; return blend(k, CALM, { lean: 0.2 - 0.34 * b, hx: 0.06 - 0.26 * b, crouch: 0.07 - 0.04 * b, lx: -1.2, lz: 0.2, le: -1.4, sy: -2.8, sp: 0, twist: -0.1 }); },
+    ({ into: u }) => { const [k, h] = [raps(u), listens(u)]; const o = blend(k, CALM, { lx: -0.8, ly: 0.3, lz: 0.1, le: -1.2, sy: 0, hx: 0.3, hy: -0.2, rb: -1.5, ra: 0.3 }); return h > 0 ? { ...o, ...blend(h, { ...CALM, ...o }, { lx: -1.5, ly: 0.5, lz: 0, le: -1.5, sy: 0.9, hz: -0.4, hy: -0.3, hx: 0.1 }) } : o; },
+    ({ into: u }) => { const k = sits(u); return blend(k, CALM, { lean: -0.04, crouch: 0.0, lx: 0, lz: 0.3, le: -1.2, sy: -0.3, hx: -0.14 + 0.05 * sin(u * 90) * k, hy: 0.3 * sin(u * 9) }); },
+    ({ into: u }) => { const k = dances(u); const e = sin(u * PI * STEPS) > 0 ? 1 : -1; const h = hopAt(u); return blend(k, CALM, { lean: 0.06, roll: 0.14 * e * h, crouch: 0.03 + 0.06 * (1 - h), side: 0.03 * e * h, rx: -2.3, rz: 0.7, re: -0.7, rb: -1.7, ra: 0.5 * e, lx: -1.0 - 0.6 * h, lz: 1.1, le: -0.9, sy: -0.9, hz: -0.2 * e * h, hx: -0.1, x0: -0.08, x1: 0.08, z0: 0.06 * e, z1: -0.06 * e }); },
   ],
   blows: {
     // From behind its own haunch, and round at the height of your shins.
@@ -54,7 +54,7 @@ export const HARE_KIND = {
     // With the snail's house, and all of its back legs.
     lunge: [
       stance({ lean: 0.02, twist: -0.6, turn: -0.3, crouch: 0.34, fwd: -0.14, rx: 0.1, rz: 0.9, re: -1.4, rb: -1.4, ra: 0.4, lx: -0.5, ly: 0.2, lz: 0.2, le: -2.1, sy: 0.1, z0: -0.1, z1: 0.18, hx: 0 }, UP),
-      stance({ lean: 0.5, tip: 0.1, twist: 0.7, turn: 0.4, crouch: 0.14, fwd: 0.24, rx: 0.6, rz: 1.1, re: -1.1, rb: -1.1, ra: 0.8, lx: -1.5, ly: 0, lz: 0, le: -0.14, sy: -0.1, sp: 0.1, z0: 0.6, z1: -0.62, hx: -0.4 }, UP), { swing: 0.13, late: 0.01, past: 0.05, hold: 0.28, back: 0.48 },
+      stance({ lean: 0.5, tip: 0.1, twist: 0.7, turn: 0.4, crouch: 0.14, fwd: 0.24, rx: 0.6, rz: 1.1, re: -1.1, rb: -1.1, ra: 0.8, lx: -2.05, ly: 0, lz: 0, le: -0.14, sy: -0.1, sp: 0.1, z0: 0.6, z1: -0.62, hx: -0.4 }, UP), { swing: 0.13, late: 0.01, past: 0.05, hold: 0.28, back: 0.48 },
     ],
     // Right up; and there is no stopping it now.
     overhead: [
@@ -72,8 +72,9 @@ export const HARE_KIND = {
     if (blow === 'overhead' && s != null) leap(m, 0.95 * ramp(-0.36, -0.15, s) * (1 - ramp(-0.13, 0.01, s) ** 2), { tuck: 0.3 });
     else if (blow === 'lunge' && s != null) leap(m, 0.16 * ramp(-0.16, -0.04, s) * (1 - ramp(-0.03, 0.07, s)), { tuck: 0.1 });
     else if (own[3] > 0.3) leap(m, 0.2 * hopAt(u) * own[3] * dances(u), { tuck: 0.1 });
-    else if (s == null) leap(m, 0.26 * max(0, sin(C.a * 2)) * C.pace * (C.run || 0), { tuck: 0.12 });
+    else if (s == null) bounds(m, C);
     ears(m, dt, t, C, own, u, s, blow);
+    knocks(m, own[1] * raps(u), rap(u));
     horns(m, own[0] * blows(u), own[0] > 0.5 ? u : 0);
     // Its nose is never still, nor is its tail.
     p.head.rotation.x += 0.012 * sin(t * 17) * (sin(t * 1.3) > 0 ? 1 : 0);
@@ -83,6 +84,13 @@ export const HARE_KIND = {
   fallen: (m, dt, u) => ends(m, dt, u),
 };
 
+/** Off both feet, nearly together, and up for as long as neither of them is down. */
+function bounds(m, C) {
+  const { walk: W, fighter: F } = m.model;
+  m.spun = 0;
+  const up = W.legs.reduce((k, L) => min(k, L.u < 1 ? sin(PI * L.u) : 0), 1);
+  F.base.position.y += 0.16 * up * C.pace * (0.3 + 0.7 * (C.run || 0)) * F.H;
+}
 /** Each of them goes its own way: to where the noise was; flat along its back as it runs or strikes; and up, when it is pleased. */
 function ears(m, dt, t, C, own, u, s, blow) {
   const p = m.model.parts;
@@ -106,6 +114,24 @@ const [_v, _w] = [new Vector3(), new Vector3()];
 const _m = new Matrix4();
 const [_q, _r] = [new Quaternion(), new Quaternion()];
 const quatOf = (m, o, out) => out.setFromRotationMatrix(_m.extractRotation(placeOf(o, m.model.root, _m)));
+const _flat = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -0.95);
+const _up = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -0.4);
+const _fist = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -PI / 2);
+/** The shell held flat before it, and the butt of the axe brought down on the middle of that: `b`, how far. */
+function knocks(m, k, b) {
+  if (!(k > 0.002)) return;
+  const p = m.model.parts;
+  const w = smooth(k);
+  const own = (o, arm, q) => o.quaternion.slerp(quatOf(m, arm, _r).invert().multiply(q), w);
+  placed(m, p.body, _v, 1.6 * U, -0.6 * U, 12 * U);
+  _w.set(0, 0, 1).applyQuaternion(_flat).multiplyScalar(SHELL.top * U).add(_v);
+  handTo(m, 'L', _v, w, 0.6, 0);
+  own(p.shield, p.elbowL, _flat);
+  _v.set(0, 1, 0).applyQuaternion(_up).multiplyScalar((-AXE.butt + 0.6 + 4.5 * (1 - b)) * U).add(_w);
+  handTo(m, 'R', _v, w, 0.6, 0);
+  own(p.hand, p.elbowR, _up);
+  own(p.handR, p.elbowR, _q.copy(_up).multiply(_fist));
+}
 /** At its hip, or at its lips, in the hand that has the shell on it. */
 const AT = [-4.6, 1.6, 0.4];
 const _hangs = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 1.15);
@@ -172,6 +198,7 @@ export function buildMarginhare() {
     },
   });
   model.edge = [8 * U, AXE.top * U];
+  model.walk.beats = [[0, 0.1]];
   const still = { model, obj: model.root, t: 0, phase: 0, avx: 0, avz: 0, yaw: 0, fighting: { sp: CALM, sag: { x: 0 } } };
   HARE_KIND.each(still, 0.1, { into: 0, hk: 0, pace: 0, run: 0, a: 0 }, null, 0.55, null);
   return model;

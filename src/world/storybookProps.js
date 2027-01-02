@@ -530,7 +530,7 @@ export function buildHungStars(seed = 1, n = 5) {
   for (let k = 0; k < n; k++) { const [x, z, y] = [(r1(seed, k) - 0.5) * 4.6, (r1(seed, k, 2) - 0.5) * 3, -r1(seed, k, 3) * 3.4]; const s = 0.3 + r1(seed, k, 4) * 0.34; string(K, x, y + s, z, 5); both(K, G, [x, y, z], { yaw: (r1(seed, k, 5) - 0.5) * 1.2, roll: r1(seed, k, 6) }, () => { card(K, starPts(5, s, 0.46), GOLD_HI, { t: 0.06, line: null, edge: GOLD }); G.in([0, 0, 0.034], 0, () => card(G, starPts(5, s * 0.8, 0.46), 0xffe09a, { t: 0.004, line: null })); }); }
   return pieces(K, G);
 }
-/** A bird of one square of paper, looking +z; its wings are `buildCraneWing(side)`, each hinged at the origin. */
+/** A bird of one square of paper, looking +z; its wings are `buildBirdWing(side)`, each hinged at the origin. */
 export function buildPaperBird(seed = 1) {
   const [K] = trio(seed * 107 + 3);
   const c = [WHITE, BLUE[2], ROSE[2], OCHRE[2]][seed % 4];

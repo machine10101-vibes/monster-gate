@@ -306,6 +306,42 @@ test('a Squibworks Sapper has his pick up at his shoulder and his charge up and 
   minding('squibsapper', check, 260);
 });
 
+test('a Midnight Clown has his mallet over his shoulder, for a hunter too, or stood on its head to lean on', () => {
+  const check = ([w], at) => assert.ok(w.y > 0.2 || (/idle/.test(at) && w.y < -0.85), `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
+  eachHold('malletclown', check);
+});
+
+test('a Knife-Thrower has both fans out and no point of them at their own face, whatever they are listening for', () => {
+  const check = (ways, at) => assert.ok(ways.length === 2 && ways.every((w) => w.z > -0.7), `${at}: ${ways.map((w) => `up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`)}`);
+  eachHold('knifethrower', check);
+  minding('knifethrower', check, 260);
+});
+
+test('ZZ', () => { const seen = {}; const check = (ways, at) => { const k = at.replace(/ at .*/, ''); for (const [i, w] of ways.entries()) { const e = (seen[k + i] ||= [9, -9, 9, -9]); e[0] = Math.min(e[0], w.y); e[1] = Math.max(e[1], w.y); e[2] = Math.min(e[2], w.z); e[3] = Math.max(e[3], w.z); } }; eachHold('ringmaster', check); minding('ringmaster', check, 260); console.log('ZZ', JSON.stringify(seen)); });
+
+test('Sir Crease has his sword at the carry, but to salute with it or see to the edge, and across him for a hunter', () => {
+  eachHold('foldedknight', ([w], at) => assert.ok(/chase/.test(at) ? w.y > 0.3 : w.y > 0.8, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`));
+  minding('foldedknight', ([w], at) => assert.ok(w.y > -0.6, `${at}: up ${w.y.toFixed(2)}`), 260);
+});
+
+test('Vellora has her sceptre upright, for anybody', () => {
+  const check = ([w], at) => assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
+  eachHold('paperqueen', check);
+  minding('paperqueen', check, 260);
+});
+
+test('a Marginal Hare has its axe up, whatever it has thought of, and its snail-shell out before it', () => {
+  const check = ([w], at) => assert.ok(w.y > 0.2, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
+  eachHold('marginhare', check);
+  minding('marginhare', check, 260);
+});
+
+test('a Blotted Scribe has the nib of his quill down and before him, as one who is about to write, and up for a hunter', () => {
+  const check = ([w], at) => assert.ok(/chase/.test(at) ? w.y > 0 && w.z > 0.4 : w.y < -0.2, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`);
+  eachHold('inkscribe', check);
+  minding('inkscribe', check, 260);
+});
+
 test('Madam Squib has her lance on its bell beside her, whatever she does to it, and level before her for a hunter', () => {
   eachHold('madamsquib', ([w], at) => assert.ok(/chase/.test(at) ? Math.abs(w.y) < 0.4 && w.z > 0.8 : w.y > 0.85, `${at}: up ${w.y.toFixed(2)}, forward ${w.z.toFixed(2)}`));
   minding('madamsquib', ([w], at) => assert.ok(w.y > 0.85, `${at}: up ${w.y.toFixed(2)}`), 260);

@@ -13,6 +13,7 @@ import * as CRANES from './grand/specials/cranewyrm.js';
 import * as END from './grand/specials/unfinished.js';
 import * as MIDNIGHT from './grand/specials/ringmaster.js';
 import * as CAROUSEL from './grand/specials/dapplegrin.js';
+import * as SEER from './grand/specials/pennyseer.js';
 
 /**
  * What is seen and heard of each boss's signature attack (src/data/bossSpecials.js): the light it draws in as it winds
@@ -261,6 +262,7 @@ export const SHOWS = {
   },
   ...(WYRM.show && { sunwyrm: WYRM.show }),
   ...(LORD.show && { undyinglord: LORD.show }),
+  pennyseer: SEER.show,
   dapplegrin: CAROUSEL.show,
   farrows: FARROWS.show,
   ringmaster: MIDNIGHT.show,

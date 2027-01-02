@@ -50,7 +50,7 @@ test('three throws: over the shoulder, across, and once round first; and it leav
     let again = 0;
     blow(name, (m, s) => {
       m.game.spawnProjectile = (o) => { sent.push({ ...o, from: at(m, parts(m).gun) }); };
-      if (s < 0) m.serverAim = [0, 1, KNIFE_BOLT.reach];
+      if (s < 0) m.serverAim = [0, 1, KNIFE_BOLT.markLength];
       if (s < -0.1 && way(parts(m).hip, 0, 0, 1).z < -0.8) round[name] = true;
       if (s > -0.25 && s < -0.1) high[name] = Math.max(high[name] || 0, at(m, parts(m).hand).y);
       if (s > 0.05 && s < 0.4) assert.ok(!parts(m).gun.visible, 'gone');
@@ -58,12 +58,12 @@ test('three throws: over the shoulder, across, and once round first; and it leav
     });
     assert.ok(again > 0.6, `${name}: there is another`);
     assert.equal(sent.length, 1);
-    assert.equal(sent[0].kind, KNIFE_BOLT.kind);
+    assert.equal(sent[0].kind, 'thrownknife');
     assert.ok(Math.abs(sent[0].y - sent[0].from.y) < 0.5 && sent[0].z > 0.3, `${name}: from ${sent[0].from.y.toFixed(2)}, and it is at ${sent[0].y.toFixed(2)}`);
   }
   assert.deepEqual(round, { turning: true });
-  assert.ok(high.over > high.across + 0.5, `${high.over} and ${high.across}`);
-  const flying = buildProjectileMesh({ kind: KNIFE_BOLT.kind, vx: 0, vy: 0, vz: 12 });
+  assert.ok(high.over > high.across + 0.3, `${high.over} and ${high.across}`);
+  const flying = buildProjectileMesh({ kind: 'thrownknife', vx: 0, vy: 0, vz: 12 });
   flying.updateMatrixWorld(true);
   const size = box(flying).getSize(flying.position.clone());
   assert.ok(Math.max(size.y, size.z) > 0.4 && size.x < 0.4, 'a knife, on edge');

@@ -25,6 +25,8 @@ const EDGE = {
   soul: [0x3ae0c8, 0xb8fff0, 0.24], amber: [0xffa82a, 0xffe08a, 0.22], petal: [0xf4b0c8, 0xffffff, 0.22], spore: [0xc06ad0, 0xf0b8ff, 0.22], silk: [0xc8d4ff, 0xffffff, 0.22],
   venom: [0xa8e04a, 0xf6ffd0, 0.2], bog: [0x9ac05a, 0xf0ffd0, 0.2], stone: [0xd9c9a8, 0xffffff, 0.18], water: [0x7ad0ee, 0xffffff, 0.2], hide: [0xd8cbb4, 0xffffff, 0.15],
   star: [0x9fd0ff, 0xffffff, 0.22], moon: [0xb8c8ff, 0xffffff, 0.22], silver: [0xdce4f4, 0xffffff, 0.18],
+  // Wet, and with hardly any light in it.
+  ink: [0x24305c, 0x54689c, 0.24],
 };
 const OF = {
   orcscout: 'steel', orcwarrior: 'steel', orcwarlock: 'fel', darkelfscout: 'shadow', darkelfrogue: 'shadow', darkelfmage: 'shadow', darkdwarfwarrior: 'steel', darkdwarfcannoneer: 'steel', darkdwarfhunter: 'steel',
@@ -53,10 +55,10 @@ const OF = {
   capling: 'steel', glowgill: 'star', bolete: 'stone', amanita: 'silver', puffgut: 'stone',
   // The Midnight Carnival's.
   malletclown: 'gold', knifethrower: 'silver', strongman: 'steel', farrows: 'fire',
-  dancingbear: 'claw', dapplegrin: 'gold', ringmaster: 'moon',
+  dancingbear: 'claw', pennyseer: 'moon', dapplegrin: 'gold', ringmaster: 'moon',
   // The Unwritten Tale's.
   unfinished: 'silver', inkblot: 'shadow', cranewyrm: 'silver', joustsnail: 'steel',
-  foldedknight: 'silver', paperqueen: 'gold', marginhare: 'steel', inkscribe: 'shadow',
+  foldedknight: 'silver', paperqueen: 'gold', marginhare: 'steel', inkscribe: 'ink',
 };
 const THRONE = /^(throne|dusk|umbra|void|gloom|night|shade|shadow)/;
 export const edgeOf = (type) => EDGE[OF[type] || (THRONE.test(type) ? 'shadow' : 'claw')];

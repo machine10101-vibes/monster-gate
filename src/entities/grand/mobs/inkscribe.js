@@ -19,15 +19,15 @@ const within = (a, b, c, d) => (u) => ramp(a, b, u) * (1 - ramp(c, d, u));
 const blend = (k, a, b) => { const o = {}; for (const q in b) o[q] = lerp(a[q] ?? 0, b[q], k); return o; };
 
 /** Bent over the board, the quill at rest along his arm with its feather up behind him. */
-const CALM = stance({ lean: 0.18, twist: 0.06, turn: 0, crouch: 0.01, rx: -0.5, ry: 0, rz: 0.42, re: -1.3, rb: 0.5, ra: 0.1, rr: 0, lx: -0.5, ly: 0.3, lz: 0.3, le: -1.2, sy: -0.3, x0: 0, z0: 0.03, x1: 0, z1: -0.03, hx: 0.2, hy: 0 });
+const CALM = stance({ lean: 0.18, twist: 0.06, turn: 0, crouch: 0.01, rx: -0.5, ry: 0, rz: 0.5, re: -1.35, rb: 0.72, ra: -0.15, rr: 0, lx: -0.5, ly: 0.3, lz: 0.3, le: -1.2, sy: -0.3, x0: 0, z0: 0.03, x1: 0, z1: -0.03, hx: 0.2, hy: 0 });
 const UP = stance({ lean: 0.1, twist: 0.3, turn: 0.16, crouch: 0.02, rx: -0.75, ry: 0, rz: 0.6, re: -1.3, rb: -0.5, ra: 0.2, rr: 0, lx: -0.6, ly: 0.3, lz: 0.3, le: -1.2, sy: -0.3, x0: -0.01, z0: 0.06, x1: 0.01, z1: -0.06, hx: 0 }, CALM);
 const FLUNG = { swing: 0.13, late: 0.01, past: 0.14, hold: 0.34, back: 0.76 };
 
 /* ------------------------------ what he gets up to, by how far into it he is, 0 to 1 ------------------------------ */
 
-const notes = within(0.06, 0.16, 0.86, 0.95);
-const dips = within(0.1, 0.2, 0.3, 0.36);
-const looks = within(0.34, 0.46, 0.72, 0.84);
+const notes = within(0.1, 0.2, 0.86, 0.95);
+const dips = within(0.1, 0.2, 0.36, 0.43);
+const looks = within(0.4, 0.5, 0.74, 0.86);
 /** When it lets go of the quill. */
 export const DROP = 0.64;
 const slides = (u) => ramp(0.06, 0.42, u) * (1 - ramp(0.56, 0.66, u));
@@ -174,7 +174,7 @@ function runsOut(m, dt, u) {
   const end = (m.inkEnd ||= {});
   const once = (key, when) => u >= when && !end[key] && (end[key] = true);
   p.ball.visible = false;
-  letFall(m, 'quill', p.hand, u, { from: 0.1, long: 0.62, to: [0.8, 0.05, 0.3], turn: [PI / 2, 0.5, 0], over: 0.25, rock: 0.05 });
+  letFall(m, 'quill', p.hand, u, { from: 0.1, long: 0.62, to: [0.7, 0.06, 0.1], turn: [0, 1.1, PI / 2], over: 0.25, rock: 0.05 });
   letFall(m, 'board', p.board, u, { from: 0.22, long: 0.5, to: [-0.25, 0.04, 0.55], turn: [0, 0.34, 0], over: 0.12, rock: 0.2 });
   if (letFall(m, 'specs', p.specs, u, { from: 0.3, long: 1, to: [0.06, 0.14, 0.34], turn: [-1.3, -0.2, 0], over: 0.26, rock: 0.24 }) && once('specs', 0)) g?.audio?.tone?.(1480, 0.14, 'triangle', 0.05, -200);
   const go = (o, x, y, z) => { o.rotation.x += (x - o.rotation.x) * k; o.rotation.y += (y - o.rotation.y) * k; o.rotation.z += (z - o.rotation.z) * k; };
@@ -190,13 +190,13 @@ function runsOut(m, dt, u) {
   const tall = lerp(1, 0.07, w);
   const b = F.base;
   b.rotation.set(0, 0, 0);
-  b.scale.set(1 + 0.35 * w, tall, 1 + 0.35 * w);
+  b.scale.set(1 - 0.2 * w, tall, 1 - 0.2 * w);
   b.position.x += (F.at.x - b.position.x) * k;
   b.position.z += (F.at.z - b.position.z) * k;
   b.position.y += ((B.hip * U + 0.02) * tall - b.position.y) * (w > 0 ? 1 : k);
   p.pool.visible = u > 0.12;
   const wide = ramp(0.12, 1.3, u);
-  p.pool.scale.set(0.2 + 0.95 * smooth(wide), 1, 0.2 + 0.95 * smooth(wide));
+  p.pool.scale.set(0.2 + 1.5 * smooth(wide), 1, 0.2 + 1.5 * smooth(wide));
   m.model.fire.color.setScalar(max(0.1, (1 - ramp(1.9, 2.7, u)) * (ramp(1.55, 1.6, u) * (1 - ramp(1.66, 1.7, u)) > 0.4 ? 0.2 : 0.95)));
   for (const { R } of monsterEvents(m, 'runs', 46, u > 0.15 && u < 1.1)) { const a = R() * PI * 2; const r = 0.2 + 0.4 * R(); g?.fx?.emit?.(m.x + r * sin(a), m.y + 1.5 * tall * R() + 0.1, m.z + r * Math.cos(a), 1.2 * sin(a), 0.4, 1.2 * Math.cos(a), DROPS[(R() * 3) | 0], 0.09, 0.6, 7); }
   for (const { R } of monsterEvents(m, 'bubbles', 9, u > 1.1 && u < 2.3)) { const a = R() * PI * 2; g?.fx?.emit?.(m.x + 0.3 * sin(a), m.y + 0.06, m.z + 0.3 * Math.cos(a), 0, 0.5, 0, 0x3e4468, 0.06, 0.3, 2); }

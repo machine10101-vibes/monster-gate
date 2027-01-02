@@ -1,5 +1,5 @@
 import { both, carveForm, ell, hoop, joinForms, lathe, loft, path, slab, toneAt, vnoise } from '../giantForm.js';
-import { lit, palm, sheet, skinC, skull, trunk, upperArm } from '../manForm.js';
+import { lit, sheet, skinC, skull, trunk, upperArm } from '../manForm.js';
 import { GLOW } from '../piratePaint.js';
 import { BULB, CANVAS, CREAM, ENAMEL, GILT, NIGHT, PLUM, ROSE, SCARLET, SILK, TEAK, TEAL, WAX, brass, bulb, bulbC, coin, gilt, lives, moonC, moonShape, striped, tassel, velvet, wool } from './gildPaint.js';
 
@@ -13,18 +13,17 @@ import { BULB, CANVAS, CREAM, ENAMEL, GILT, NIGHT, PLUM, ROSE, SCARLET, SILK, TE
  */
 const { abs, atan2, cos, floor, hypot, max, min, PI, round, sin } = Math;
 const TAU = PI * 2;
-export const SEER_U = 0.032;
+export const SEER_U = 0.0305;
 const U = SEER_U;
 const H = { hard: true };
 export const SEER = {
   box: [0, 22, 0], splay: 0.72, hip: [9.4, 21, 6.6], knee: [0, -0.4, 6.4], ankle: [0, -15.2, -1.2], sole: 5.4,
-  sign: [0, 75, 11], glass: { x: 12.3, z: 9.9, lo: 36, hi: 61 },
+  sign: [0, 80, 11], glass: { x: 12.3, z: 9.9, lo: 36, hi: 66 },
   bust: [0, 36, -3.4], head: [0, 50.6, -3], shoulder: [5.9, 48, -3.6], arm: 8.4, fore: 7.8, ball: [0, 43.8, 4.6], slot: [-6.4, 29.4, 11.4],
   /** The crack in the lid of it that the pennies come out of. */
-  lid: [0, 72, 0],
+  lid: [0, 77, 0],
 };
 const V = SEER;
-const roseC = (q) => toneAt(ROSE, lit(q, 0.02, { base: 0.5, top: 0.26, fold: 0.5 }));
 
 /* ------------------------------ what is written on it ------------------------------ */
 
@@ -43,7 +42,7 @@ const pleat = (x, z) => 0.34 * sin((abs(x) > abs(z) * 1.24 ? z : x) * 2.1);
 const WIDE = [12.6, 10.2];
 const MOON = (u) => { const i = floor(u / 3.4); return [u - (i + 0.5) * 3.4, i]; };
 const box = () => ({
-  K: 1.5, box: [-14.6, 14.6, 20.4, 64.6, -12.4, 13], pivot: V.box, blend: 0.1, core: TEAK[1],
+  K: 1.7, box: [-14.6, 14.6, 20.4, 69.6, -12.4, 13], pivot: V.box, blend: 0.1, core: TEAK[1],
   shapes: [
     { tag: 'curtain', hard: true, d: (x, y, z) => max(abs(x) - 11.7 - pleat(x, z), abs(z) - 9.3 - pleat(x, z), 23 - y, y - 33) },
     slab('wood', [0, 22.6, 0], [12.6, 1, 10.2], 0.5, H), slab('gilt', [0, 23.9, 0], [12.9, 0.4, 10.5], 0.3, H), slab('moons', [0, 33.2, 0], [12.5, 1.5, 10.1], 0.2, H), slab('gilt', [0, 35.2, 0], [13.4, 0.6, 11], 0.3, H), slab('wood', [0, 34.9, 0], [12.9, 0.5, 10.5], 0.3, H),
@@ -53,10 +52,10 @@ const box = () => ({
     // Where the card comes out, and where the penny goes in.
     slab('brass', [V.slot[0], V.slot[1] - 1, 10.3], [3.2, 2.4, 0.7], 0.3, H), slab('brass', [6.4, 27.6, 10.3], [1.9, 2.9, 0.8], 0.4, H), hoop('brass', [6.4, 28.4, 11], 1.3, 0.3, 'z', H),
     // Four posts, turned like the pole of a roundabout; and the wall behind her.
-    ...both((s) => both((e) => ({ tag: 'post', hard: true, d: (x, y, z) => max((hypot(x - s * 12, z - e * 9.6) - 0.95 - 0.28 * sin(atan2(x - s * 12, z - e * 9.6) * 2 + y * 0.9)) * 0.8, 35 - y, y - 61.5) }))), ...both((s) => both((e) => ell('gilt', [s * 12, 48, e * 9.6], [1.5, 0.9, 1.5], H))),
-    slab('sky', [0, 48.5, -9.8], [11.4, 13.5, 0.6], 0.1, H), slab('floor', [0, 35.8, 0], [12, 0.6, 9.8], 0.1, H),
-    slab('wood', [0, 62.2, 0], [13.4, 1.3, 11], 0.3, H), slab('gilt', [0, 61, 0], [13.9, 0.5, 11.5], 0.3, H), slab('gilt', [0, 63.6, 0], [14, 0.5, 11.6], 0.3, H),
-    path('gilt', [[-11.4, 60.6, 10.2], [-9.6, 58.2, 10.3], [-5.8, 58.4, 10.3], [-3.8, 60.4, 10.3], [0, 58.6, 10.4], [3.8, 60.4, 10.3], [5.8, 58.4, 10.3], [9.6, 58.2, 10.3], [11.4, 60.6, 10.2]], 0.5, 0.5, H),
+    ...both((s) => both((e) => ({ tag: 'post', hard: true, d: (x, y, z) => max((hypot(x - s * 12, z - e * 9.6) - 0.95 - 0.28 * sin(atan2(x - s * 12, z - e * 9.6) * 2 + y * 0.9)) * 0.8, 35 - y, y - 66.5) }))), ...both((s) => both((e) => ell('gilt', [s * 12, 50, e * 9.6], [1.5, 0.9, 1.5], H))),
+    slab('sky', [0, 51, -9.8], [11.4, 16, 0.6], 0.1, H), slab('floor', [0, 35.8, 0], [12, 0.6, 9.8], 0.1, H),
+    slab('wood', [0, 67.2, 0], [13.4, 1.3, 11], 0.3, H), slab('gilt', [0, 66, 0], [13.9, 0.5, 11.5], 0.3, H), slab('gilt', [0, 68.6, 0], [14, 0.5, 11.6], 0.3, H),
+    path('gilt', [[-11.4, 65.6, 10.2], [-9.6, 63.2, 10.3], [-5.8, 63.4, 10.3], [-3.8, 65.4, 10.3], [0, 63.6, 10.4], [3.8, 65.4, 10.3], [5.8, 63.4, 10.3], [9.6, 63.2, 10.3], [11.4, 65.6, 10.2]], 0.5, 0.5, H),
   ],
   paint(q) {
     if (q.d > 0) return 0;
@@ -83,7 +82,7 @@ const box = () => ({
       if (q.nz < 0.3) return gilt(q);
       const star = vnoise(round(x / 2.2) * 3.1, round(y / 2.2) * 3.7, 1, 941) > 0.72 && hypot(x - round(x / 2.2) * 2.2, y - round(y / 2.2) * 2.2) < 0.5;
       if (star) return BULB.hi | GLOW;
-      return NIGHT[y > 54 ? 1 : vnoise(x * 0.5, y * 0.7, 1, 943) > 0.56 ? 3 : 2];
+      return NIGHT[y > 60 ? 1 : vnoise(x * 0.5, y * 0.7, 1, 943) > 0.56 ? 3 : 2];
     }
     if (tag === 'floor') return velvet(PLUM, q, 0.1);
     return abs(x) > 13 || vnoise(x * 0.5, y * 3, z * 0.5, 945) > 0.7 ? TEAK[1] : toneAt(PLUM, lit(q, -0.02, { base: 0.5, top: 0.2 }));
@@ -92,11 +91,11 @@ const box = () => ({
 /** The back of it, which was never meant to be seen from there: boards, and a hand with an eye in it that somebody has painted on them. */
 function backC(q) {
   const { x, y } = q;
-  const [u, v] = [x, y - 46];
+  const [u, v] = [x, y - 50];
   const fingers = [-3.9, -1.3, 1.3, 3.9].some((c, i) => abs(u - c) < 1.1 && v > 0 && v < [6.4, 8.2, 7.8, 5.8][i]);
   const hand = (hypot(u / 5.2, (v + 1.6) / 5) < 1) || fingers || (abs(u + 6 + v * 0.3) < 1.2 && v > -3.4 && v < 2.6);
   if (hand) { const e = hypot(u / 3, (v + 1.4) / 1.7); return e < 1 ? (hypot(u, v + 1.4) < 0.9 ? SILK[1] : hypot(u, v + 1.4) < 1.5 ? TEAL[3] : ENAMEL[3]) : e < 1.35 ? PLUM[1] : gilt(q, -0.08); }
-  if (abs(abs(x) - 10.4) < 0.5 || abs(abs(y - 48.5) - 12.2) < 0.5) return gilt(q, -0.1);
+  if (abs(abs(x) - 10.4) < 0.5 || abs(abs(y - 51) - 14.7) < 0.5) return gilt(q, -0.1);
   return abs(((x + 40) % 4) - 2) < 0.2 ? TEAK[0] : toneAt(PLUM, 0.34 + 0.1 * vnoise(x * 0.4, y * 2, 1, 947));
 }
 
@@ -114,27 +113,27 @@ const outAt = (x, z) => max(abs(x) / EAVE[0], abs(z) / EAVE[1]);
 /** Along the edge, in stripes of it. */
 const along = (x, z) => (abs(x) / EAVE[0] > abs(z) / EAVE[1] ? z : x) / 2.9;
 const awning = () => ({
-  K: 1.5, box: [-18, 18, 57.6, 88, -15, 15], pivot: V.box, blend: 0.1, core: TEAK[1],
+  K: 1.7, box: [-18, 18, 62.6, 93, -15, 15], pivot: V.box, blend: 0.1, core: TEAK[1],
   shapes: [
-    { tag: 'cloth', hard: true, d: (x, y, z) => { const o = outAt(x, z); const top = 74 - 10.4 * o ** 0.8; return max(y - top, top - 1.2 - y, (o - 1) * 14) * 0.72; } },
-    { tag: 'vale', hard: true, d: (x, y, z) => max(abs((outAt(x, z) - 0.985) * 14) - 0.5, y - 64.4, 60.6 - 1.5 * abs(cos(along(x, z) * PI * 0.5)) - y) },
+    { tag: 'cloth', hard: true, d: (x, y, z) => { const o = outAt(x, z); const top = 79 - 10.4 * o ** 0.8; return max(y - top, top - 1.2 - y, (o - 1) * 14) * 0.72; } },
+    { tag: 'vale', hard: true, d: (x, y, z) => max(abs((outAt(x, z) - 0.985) * 14) - 0.5, y - 69.4, 65.6 - 1.5 * abs(cos(along(x, z) * PI * 0.5)) - y) },
     // The moon on the top of it, with its eye shut; and what the sign turns on.
-    lathe('gilt', [0, 80, 0], [[0, 0.8], [2, 1], [3, 2.1], [4.6, 1], [6.4, 2.6], [7.4, 3.4]]), moonShape('moon', [0, 83.4, 0], 4, 0.9, 1), ...both((s) => path('gilt', [[s * 16.4, 64, 11.4], [s * 16.6, 70, 11.2], [s * 16.3, 76, 11]], 0.7, 0.6, H)), ...both((s) => ell('gilt', [s * 16.4, 76.6, 11], [1.1, 1.3, 1.1], H)),
-    ...both((s) => both((e) => ell('gilt', [s * 16.4, 64.4, e * 13.4], [1.1, 1.1, 1.1], H))),
+    lathe('gilt', [0, 85, 0], [[0, 0.8], [2, 1], [3, 2.1], [4.6, 1], [6.4, 2.6], [7.4, 3.4]]), moonShape('moon', [0, 88.4, 0], 4, 0.9, 1), ...both((s) => path('gilt', [[s * 16.4, 69, 11.4], [s * 16.6, 75, 11.2], [s * 16.3, 81, 11]], 0.7, 0.6, H)), ...both((s) => ell('gilt', [s * 16.4, 81.6, 11], [1.1, 1.3, 1.1], H)),
+    ...both((s) => both((e) => ell('gilt', [s * 16.4, 69.4, e * 13.4], [1.1, 1.1, 1.1], H))),
   ],
   paint(q) {
     if (q.d > 0) return 0;
     const { x, y, z, tag } = q;
     if (tag === 'gilt') return gilt(q, 0.02);
-    if (tag === 'moon') return moonC(q, [0, 83.4], 4, 1, -0.06);
+    if (tag === 'moon') return moonC(q, [0, 88.4], 4, 1, -0.06);
     const s = floor(along(x, z) + 0.5);
-    if (tag === 'vale') return y < 61.4 - 1.5 * abs(cos(along(x, z) * PI * 0.5)) || y > 63.8 ? gilt(q) : wool(s & 1 ? CANVAS : PLUM, q, s & 1 ? -0.04 : 0.02);
+    if (tag === 'vale') return y < 66.4 - 1.5 * abs(cos(along(x, z) * PI * 0.5)) || y > 68.8 ? gilt(q) : wool(s & 1 ? CANVAS : PLUM, q, s & 1 ? -0.04 : 0.02);
     return q.ny < -0.3 ? PLUM[0] : striped(q, along(x, z) + 0.5, 1, PLUM, CANVAS, -0.06);
   },
 });
 const lights = (n) => () => ({
-  K: 2, box: [-18.6, 18.6, 56.6, 60.4, -15.6, 15.6], pivot: V.box, blend: 0.1, core: BULB.mid | GLOW,
-  shapes: Array.from({ length: LIGHTS }, (_, i) => i).filter((i) => i % 3 === n).map((i) => { const [x, z] = eaveAt(i / LIGHTS + 0.5 / LIGHTS, [EAVE[0] - 0.2, EAVE[1] - 0.2]); return bulb([x, 58.6, z], 1.2, lives(i, 4) || z > 10); }), paint: (q) => (q.d > 0 ? 0 : bulbC(q)),
+  K: 2, box: [-18.6, 18.6, 61.6, 65.4, -15.6, 15.6], pivot: V.box, blend: 0.1, core: BULB.mid | GLOW,
+  shapes: Array.from({ length: LIGHTS }, (_, i) => i).filter((i) => i % 3 === n).map((i) => { const [x, z] = eaveAt(i / LIGHTS + 0.5 / LIGHTS, [EAVE[0] - 0.2, EAVE[1] - 0.2]); return bulb([x, 63.6, z], 1.2, lives(i, 4) || z > 10); }), paint: (q) => (q.d > 0 ? 0 : bulbC(q)),
 });
 /** The sign, about what it turns on: what it says, and on the other side what it says at the end. */
 const sign = () => ({
@@ -235,7 +234,7 @@ const TURBAN = [
 const head = () => ({
   K: 2.5, box: [-5.4, 5.4, -1.6, 15, -6, 6], blend: 0.5, core: TEAK[1],
   shapes: [
-    ...skull({ nose: 0.86, brow: 0.5, ears: false }).map((s) => ({ ...s })), ell('skin', [0, 1.5, 2.6], [1.25, 1.05, 1.1]), ...TURBAN,
+    ...skull({ nose: 0.56, brow: 0.4, ears: false }), ell('skin', [0, 1.3, 2.5], [1.2, 1, 1]), ...both((s) => ell('skin', [s * 1.7, 2.9, 2.3], [1.15, 1.1, 1.05])), ...TURBAN,
     // The eye on the front of it.
     lump([0, 9.4, 3.6], [1.9, 1.25, 0.7], 'gilt'), lump([0, 9.4, 4.1], [1.4, 0.8, 0.5], 'white'), lump([0, 9.4, 4.5], [0.62, 0.66, 0.4], 'stone'), path('gilt', [[-2, 10, 3.5], [0, 10.9, 4], [2, 10, 3.5]], 0.3, 0.3, H),
     ...Array.from({ length: 9 }, (_, i) => { const a = (i - 4) * 0.27; return [coin('coin', [sin(a) * 4, 6.6, cos(a) * 4 - 0.5], 0.46, 0.2), ...(i & 1 ? [coin('coin', [sin(a) * 4.05, 5.9, cos(a) * 4.05 - 0.45], 0.4, 0.2)] : [])]; }).flat(),
@@ -256,27 +255,28 @@ const head = () => ({
     if (z > 1.2) {
       const u = abs(x);
       // Her own eyes are in there (`eyes`); round them it is painted, and painted again.
-      const e = hypot((u - 1.45) / 1.15, (y - 4.35) / 0.8);
-      if (e < 0.72) return SILK[0];
-      if (e < 1.05 || (abs(y - 4.5 - 0.3 * (u - 2)) < 0.24 && u > 2.3 && u < 3)) return TEAL[1];
-      if (abs(y - 5.7 + 0.3 * (u - 1.5) ** 2) < 0.24 && u > 0.5 && u < 2.7) return SILK[1];
-      if (hypot(u / 1.05, (y - 1.72 - 0.1 * u * u) / 0.36) < 1) return abs(y - 1.72 - 0.12 * u * u) < 0.12 ? SCARLET[0] : SCARLET[3];
-      if (hypot(u - 2.15, y - 2.9) < 0.72) return roseC(q);
-      if (hypot(x - 1.15, y - 1.2) < 0.2) return SILK[1];
+      const e = hypot((u - 1.5) / 1.3, (y - 4.4) / 0.95);
+      if (e < 0.6) return SILK[2];
+      if (abs(y - 4.95 - 0.3 * (u - 1.5)) < 0.22 && u > 0.6 && u < 3.1) return SILK[1];
+      if (e < 1.05 && y > 4.3) return TEAL[4];
+      if (abs(y - 6 + 0.3 * (u - 1.6) ** 2) < 0.24 && u > 0.6 && u < 2.9) return SILK[2];
+      if (u < 0.95 && abs(y - 1.75 - 0.16 * u * u) < 0.5 - 0.3 * u) return abs(y - 1.8 - 0.16 * u * u) < 0.1 ? SCARLET[2] : SCARLET[4];
+      if (hypot(u - 2.2, y - 2.9) < 0.66) return ROSE[4];
+      if (hypot(x - 1.25, y - 1.3) < 0.2) return SILK[1];
     }
     // And there is a crack in the wax of it.
-    return abs(x + 1.8 - 0.5 * sin(y * 1.9)) < 0.13 && y > 2.6 && y < 6.2 && z > 0 ? WAX[0] : skinC(WAX, q, -0.06);
+    return abs(x + 2.5 - 0.4 * sin(y * 1.9)) < 0.13 && y > 2 && y < 4 && z > 0 ? WAX[1] : skinC(WAX, q, 0.06);
   },
 });
 /** Her two eyes, which are glass, and go from side to side. */
 const eyes = () => ({
   K: 3, box: [-2.5, 2.5, -0.8, 0.8, -0.9, 0.9], blend: 0.1, core: ENAMEL[2],
-  shapes: both((s) => ell('eye', [s * 1.45, 0, 0], [0.74, 0.6, 0.74], H)),
-  paint: (q) => { const u = abs(q.x) - 1.45; return q.d > 0 ? 0 : hypot(u, q.y) < 0.2 ? SILK[0] : hypot(u, q.y) < 0.46 ? 0x6af0e0 | GLOW : ENAMEL[5]; },
+  shapes: both((s) => ell('eye', [s * 1.5, 0, 0], [0.84, 0.64, 0.84], H)),
+  paint: (q) => { const u = abs(q.x) - 1.5; return q.d > 0 ? 0 : hypot(u, q.y) < 0.2 ? SILK[0] : hypot(u, q.y) < 0.46 ? 0x6af0e0 | GLOW : ENAMEL[5]; },
 });
 const lids = () => ({
   K: 3, box: [-2.6, 2.6, -0.9, 0.9, -1, 1.1], blend: 0.1, core: WAX[1],
-  shapes: both((s) => ell('lid', [s * 1.45, 0.06, 0.1], [0.9, 0.74, 0.86], H)), paint: (q) => (q.d > 0 ? 0 : q.y < -0.3 ? SILK[0] : toneAt(TEAL, 0.4 + 0.2 * q.y)),
+  shapes: both((s) => ell('lid', [s * 1.5, 0.06, 0.1], [0.9, 0.74, 0.86], H)), paint: (q) => (q.d > 0 ? 0 : q.y < -0.3 ? SILK[0] : toneAt(TEAL, 0.4 + 0.2 * q.y)),
 });
 const arm = (s) => () => ({
   K: 1.9, box: [-4, 4, -11.6, 3, -4, 4], blend: 0.3, core: PLUM[0],
@@ -290,10 +290,14 @@ const fore = () => ({
   paint: (q) => (q.d > 0 ? 0 : q.tag === 'bangle' ? brass(q, 0.16) : toneAt(SILK, lit(q, abs(((atan2(q.x, q.z) * 2.4 + q.y * 1.1) % 1.6) - 0.8) < 0.22 ? 0.3 : 0.06))),
 });
 const hand = (s) => () => ({
-  K: 2.7, box: [-2.2, 2.2, -4.8, 2, -2.2, 2.2], blend: 0.3, core: TEAK[1],
-  shapes: palm(s, 0.84),
+  K: 2.8, box: [-2.2, 2.2, -4.8, 2, -2.7, 2.8], blend: 0.3, core: TEAK[1],
+  shapes: [
+    path('hand', [[0, 1.6, 0], [0, 0.2, 0]], 0.9, 0.95), slab('hand', [0, -0.5, 0], [0.56, 1.2, 1.25], 0.5),
+    // Long ones, and spread; and the thumb.
+    ...[-1.15, -0.4, 0.4, 1.15].map((z, i) => path('finger', [[0, -1.5, z], [-s * 0.1, -2.9 + abs(i - 1.5) * 0.2, z * 1.5], [-s * 0.6, -4.3 + abs(i - 1.5) * 0.36, z * 1.8]], 0.42, 0.3, H)), path('finger', [[0, -0.2, 1.2], [-s * 0.3, -1, 2], [-s * 0.5, -1.9, 2.3]], 0.44, 0.32, H),
+  ],
   // (Her knuckles were painted on.)
-  paint: (q) => (q.d > 0 ? 0 : q.tag === 'hand' && q.y > -1.1 ? toneAt(SILK, lit(q, 0.1)) : q.y < -3.3 ? SCARLET[3] : abs(q.y + 2.3) < 0.15 ? WAX[1] : skinC(WAX, q, -0.04)),
+  paint: (q) => (q.d > 0 ? 0 : q.tag === 'hand' && q.y > -1.1 ? toneAt(SILK, lit(q, 0.1)) : q.y < -3.7 ? SCARLET[3] : abs(q.y + 2.3) < 0.15 ? WAX[1] : skinC(WAX, q, 0.06)),
 });
 
 /* ------------------------------ cards, and pennies ------------------------------ */
@@ -301,14 +305,14 @@ const hand = (s) => () => ({
 const backOf = (q, w, h) => (max(abs(q.x) - w, abs(q.y) - h) > -0.7 ? gilt(q, -0.04) : max(abs(q.x) - w, abs(q.y) - h) > -1.1 || abs(((q.x + q.y + 90) % 2.4) - 1.2) < 0.2 || abs(((q.x - q.y + 90) % 2.4) - 1.2) < 0.2 ? PLUM[1] : PLUM[3]);
 /** A small one, standing, `way` it looks. */
 export const CARD = [2.2, 3.4];
-const cardShape = (dx, dy, r, tag) => slab(tag, [dx, dy, 0], [CARD[0], CARD[1], 0.24], 0.1, { hard: true, rot: [0, 0, r] });
+const cardShape = (dx, dy, r, tag) => slab(tag, [dx, dy, 0], [CARD[0], CARD[1], 0.4], 0.1, { hard: true, rot: [0, 0, r] });
 const faceOf = (x, y, n) => { const r = hypot(x, y); return max(abs(x) - CARD[0], abs(y) - CARD[1]) > -0.36 ? GILT[3] : r < 0.9 ? [GILT[4], SCARLET[3], NIGHT[3], TEAL[3], PLUM[3]][n] : r < 1.2 ? SILK[2] : abs(x) < 0.3 && abs(abs(y) - 2.2) < 0.4 ? SCARLET[2] : toneAt(CREAM, 0.64); };
-const card = () => ({ K: 2, box: [-2.6, 2.6, -3.8, 3.8, -0.6, 0.6], blend: 0.1, core: TEAK[2], shapes: [cardShape(0, 0, 0, 'card')], paint: (q) => (q.d > 0 ? 0 : q.nz > 0.4 ? faceOf(q.x, q.y, 0) : q.nz < -0.4 ? backOf(q, ...CARD) : TEAK[3]) });
-/** Five of them, held at the foot, their faces to her. */
+const card = () => ({ K: 2, box: [-2.5, 2.5, -4, 4, -0.5, 0.5], blend: 0.1, core: TEAK[2], shapes: [cardShape(0, 0, 0, 'card')], paint: (q) => (q.d > 0 ? 0 : q.z > 0 ? faceOf(q.x, q.y, 0) : backOf(q, ...CARD)) });
+/** Five of them, held at the foot. You can see the backs of them. */
 const fan = () => ({
-  K: 2, box: [-6.8, 6.8, -1.6, 8.8, -1.2, 1.2], blend: 0.1, core: TEAK[2],
-  shapes: [-2, -1, 0, 1, 2].map((i) => { const a = i * 0.34; return { tag: `card${i + 2}`, hard: true, d: (x, y, z) => { const [u, v] = [x * cos(a) - y * sin(a), x * sin(a) + y * cos(a)]; return max(abs(u) - CARD[0], abs(v - 4) - CARD[1], abs(z - 0.16 * i) - 0.2); } }; }),
-  paint(q) { if (q.d > 0) return 0; const n = +q.tag[4]; const a = (n - 2) * 0.34; const p = { ...q, x: q.x * cos(a) - q.y * sin(a), y: q.x * sin(a) + q.y * cos(a) - 4 }; return q.nz > 0.4 ? backOf(p, ...CARD) : q.nz < -0.4 ? faceOf(p.x, p.y, n) : TEAK[3]; },
+  K: 2, box: [-6.8, 6.8, -1.6, 8.8, -1.25, 1.25], blend: 0.1, core: TEAK[2],
+  shapes: [-2, -1, 0, 1, 2].map((i) => { const a = i * 0.34; return { tag: `card${i + 2}`, hard: true, d: (x, y, z) => { const [u, v] = [x * cos(a) - y * sin(a), x * sin(a) + y * cos(a)]; return max(abs(u) - CARD[0], abs(v - 4) - CARD[1], abs(z - 0.5 * i) - 0.2); } }; }),
+  paint(q) { if (q.d > 0) return 0; const n = +q.tag[4]; const a = (n - 2) * 0.34; const p = { ...q, x: q.x * cos(a) - q.y * sin(a), y: q.x * sin(a) + q.y * cos(a) - 4 }; return backOf(p, ...CARD); },
 });
 /** One that lies across the floor: face up, its picture about the middle. From here `LONG.size` is how long it is. */
 export const LONG = { long: 36, wide: 8.2 };
@@ -321,14 +325,13 @@ const PICTURE = {
 };
 const GROUND = { past: NIGHT[2], present: SCARLET[1], future: PLUM[2] };
 const long = (name) => () => ({
-  K: 1.6, box: [-37, 37, -0.9, 0.9, -9, 9], blend: 0.1, core: TEAK[2],
-  shapes: [slab('card', [0, 0, 0], [LONG.long, 0.5, LONG.wide], 0.4, H)],
+  K: 1.6, box: [-36.875, 36.875, -1.25, 1.25, -8.75, 8.75], blend: 0.1, core: TEAK[2],
+  shapes: [slab('card', [0, 0, 0], [LONG.long, 0.7, LONG.wide], 0.1, H)],
   paint(q) {
     if (q.d > 0) return 0;
     const [u, v] = [q.x, -q.z];
     const rim = max(abs(u) - LONG.long, abs(v) - LONG.wide);
-    if (q.ny < -0.4) return rim > -0.9 ? GILT[3] : rim > -1.6 || abs(((u + v + 90) % 5) - 2.5) < 0.4 || abs(((u - v + 90) % 5) - 2.5) < 0.4 ? PLUM[1] : PLUM[3];
-    if (q.ny < 0.4) return GILT[2];
+    if (q.y < 0) return rim > -0.9 ? GILT[3] : rim > -1.6 || abs(((u + v + 90) % 5) - 2.5) < 0.4 || abs(((u - v + 90) % 5) - 2.5) < 0.4 ? PLUM[1] : PLUM[3];
     if (rim > -0.9) return toneAt(CREAM, 0.66);
     if (rim > -1.5) return GILT[3];
     const on = PICTURE[name](u, v);

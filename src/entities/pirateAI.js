@@ -24,6 +24,7 @@ import { buildRimeRaider } from './grand/mobs/rimeraider.js';
 import { SPORE, SPORE_BOLT } from '../data/lowCasBosses.js';
 import { buildCapling } from './grand/mobs/capling.js';
 import { buildDancingbear } from './grand/mobs/dancingbear.js';
+import { buildJoustsnail } from './grand/mobs/joustsnail.js';
 import { buildGlowgill } from './grand/mobs/glowgill.js';
 import { buildCinderThrall } from './cinderThrall.js';
 import { buildEmberCaster } from './emberCaster.js';
@@ -117,7 +118,7 @@ const GREAT_GUARDS = Object.keys(GREAT_MOBS).filter((t) => GREAT_MOBS[t].kind !=
 export const LEAD = 0;
 /** The guards of the two great instances who have a body and a way of moving of their own. */
 const REMADE = { courtthrall: buildCourtThrall, bloodacolyte: buildBloodAcolyte, gravehusk: buildGraveHusk, hiveguard: buildHiveGuard, mothcaller: buildMothCaller };
-export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'hellbrute', 'hellcaller', 'chainwarden', 'tombjackal', 'embalmer', 'sunvizier', 'brasssentinel', 'starreader', 'springwinder', 'palefootman', 'redhandmaid', 'castlehalberd', 'rimeraider', 'rimesinger', 'dustviper', 'fangcaster', 'squibsapper', 'squibgunner', 'capling', 'glowgill', 'malletclown', 'knifethrower', 'marginhare', 'inkscribe', ...GREAT_GUARDS, 'dancingbear']);
+export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'hellbrute', 'hellcaller', 'chainwarden', 'tombjackal', 'embalmer', 'sunvizier', 'brasssentinel', 'starreader', 'springwinder', 'palefootman', 'redhandmaid', 'castlehalberd', 'rimeraider', 'rimesinger', 'dustviper', 'fangcaster', 'squibsapper', 'squibgunner', 'capling', 'glowgill', 'malletclown', 'knifethrower', 'marginhare', 'inkscribe', ...GREAT_GUARDS, 'dancingbear', 'joustsnail']);
 /** Those who stand off and shoot down a marked line: the gunner's pistol, the hexer's bolt of shadow, the arbalest's crossbow, a giant's boulder, a cinderkin's fire, a demon's burning skull, the tomb's scarabs and its noon, a star, a drop of blood. */
 const SHOOTERS = new Set(['gunner', 'darkelfhexer', 'darkdwarfbolt', 'cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', 'starreader', 'redhandmaid', 'rimesinger', 'fangcaster', 'squibgunner', 'glowgill', 'knifethrower', 'inkscribe', ...GREAT_CASTERS]);
 /** The dark elves: their steel leaves violet light, not gold. */
@@ -144,7 +145,7 @@ const WAKE = new Set(['rimeraider', 'rimesinger']);
 const CAPFOLK = new Set(['capling', 'glowgill']);
 /** The company of the Midnight Carnival: light bulbs, and somebody is laughing. */
 const FAIRFOLK = new Set(['malletclown', 'knifethrower']);
-const TALEFOLK = new Set(['marginhare', 'inkscribe']);
+const TALEFOLK = new Set(['marginhare', 'inkscribe', 'joustsnail']);
 /** What each shooter throws, and the line it marks first. */
 const SHOT = {
   darkelfhexer: ['hexbolt', HEX_BOLT], darkdwarfbolt: ['ironbolt', IRON_BOLT],
@@ -210,6 +211,7 @@ export const DEFS = {
   marginhare: guard('marginhare', buildMarginhare),
   inkscribe: guard('inkscribe', buildInkscribe),
   dancingbear: guard('dancingbear', buildDancingbear),
+  joustsnail: guard('joustsnail', buildJoustsnail),
 };
 
 export const FX = {
@@ -305,6 +307,7 @@ FX.knifethrower = { ...FX.pirate, ...FAIR_FX, burst: [CARNIVAL.teal, CARNIVAL.cr
 FX.marginhare = { ...FX.pirate, spark: [TALE.white, TALE.goldHi, TALE.gold], tele: TALE.goldHi, burst: [TALE.hare, TALE.hareHi, TALE.ink], death: [TALE.hare, TALE.hareHi, TALE.wax, TALE.paper], plateY: 3.1 };
 FX.inkscribe = { ...FX.pirate, spark: [TALE.white, TALE.blueHi, TALE.inkHi], tele: TALE.blueHi, burst: [TALE.ink, TALE.inkHi, TALE.wash], death: [TALE.ink, TALE.inkHi, TALE.inkDeep, TALE.paperDeep], plateY: 3.1 };
 FX.dancingbear = { ...FX.pirate, spark: [0xfff0b8, 0xffc860, 0xffffff], tele: 0xffc860, burst: [0x6a4630, 0xa82830, 0xc89438], death: [0x38241a, 0x6a4630, 0xa82830, 0xffd880], plateY: 3.9, heavy: true };
+FX.joustsnail = { ...FX.pirate, spark: [TALE.white, TALE.goldHi, TALE.gold], tele: TALE.goldHi, burst: [0xa6743c, 0xa23020, 0x707688], death: [0xa6743c, 0xb4a47c, 0xa23020, TALE.paper], plateY: 3.6, heavy: true };
 FX.drownedpirate = {
   ...FX.cursedpirate,
   spark: [0xd0f6ff, 0x6ae8ff, 0xffffff],

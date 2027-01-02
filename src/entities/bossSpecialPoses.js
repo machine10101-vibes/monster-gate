@@ -20,6 +20,7 @@ import * as CRANES from './grand/specials/cranewyrm.js';
 import * as END from './grand/specials/unfinished.js';
 import * as MIDNIGHT from './grand/specials/ringmaster.js';
 import * as CAROUSEL from './grand/specials/dapplegrin.js';
+import * as SEER from './grand/specials/pennyseer.js';
 
 /**
  * How each boss moves through its signature attack (src/data/bossSpecials.js). All of it is keyed on seconds from the

@@ -21,8 +21,8 @@ const around = (r, k, n, out, size, turn, doors, wide = 0.42) => times(n, (i) =>
 /** The angle from one hall to another. */
 const way = (from, to) => Math.atan2(to.z - from.z, to.x - from.x);
 
-/** South of every other den, more than a screen's reach (96) from the nearest. */
-const OZ = 1810;
+/** In the empty sea south of Noreldin, more than a screen's reach (96) from any land or den, and inside what World 1 lets a hunter walk (WORLD_MAX in server/protocol.js). */
+const OZ = 1000;
 
 /* ---------------------------------------------------- the Midnight Carnival ---------------------------------------------------- */
 
@@ -40,7 +40,7 @@ export const CARNIVAL_DEN = {
   theme: 'cave',
   // Canvas and boards: straight walls and straight ways.
   hewn: true,
-  ox: 1200,
+  ox: 60,
   oz: OZ,
   w: 200,
   d: 312,
@@ -132,7 +132,7 @@ export const STORYBOOK_DEN = {
   // Cut with a knife and a rule.
   hewn: true,
   // East of the Carnival, and as far south.
-  ox: 1500,
+  ox: 400,
   oz: OZ,
   w: 206,
   d: 312,

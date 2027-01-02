@@ -54,7 +54,7 @@ export const CLOWN_KIND = {
   blows: {
     side: [
       side,
-      stance({ lean: 0.3, tip: 0.06, twist: -1.0, turn: -0.5, crouch: 0.18, side: -0.05, rx: -1.2, rz: 0.1, re: -0.25, rb: 0.04, ra: -0.75, rr: 1.5, two: 1, lx: -0.6, lz: 0.2, le: -0.7, x0: -0.14, z0: 0.02, x1: 0.1, z1: 0.3, hx: -0.04, hz: -0.2 }, UP), { swing: 0.2, late: 0.04, past: 0.16, hold: 0.28, back: 0.5 },
+      stance({ lean: 0.3, tip: 0.06, twist: -1.0, turn: -0.5, crouch: 0.18, side: -0.05, rx: -1.2, rz: -0.5, re: -1.1, rb: 0.04, ra: -0.75, rr: 1.5, two: 1, lx: -0.6, lz: 0.2, le: -0.7, x0: -0.14, z0: 0.02, x1: 0.1, z1: 0.3, hx: -0.04, hz: -0.2 }, UP), { swing: 0.2, late: 0.04, past: 0.16, hold: 0.28, back: 0.5 },
     ],
     // Along the haft of it, with one eye shut; and the end of it is in your stomach.
     lunge: [
@@ -63,7 +63,7 @@ export const CLOWN_KIND = {
     ],
     overhead: [
       stance({ lean: -0.24, twist: 0.1, turn: 0.06, crouch: 0.03, rx: -2.5, rz: 0.1, re: -0.95, rb: -2.55, ra: 0, rr: 0, two: 1, lx: -2.2, lz: 0.1, le: -0.9, x0: -0.14, z0: 0.1, x1: 0.14, z1: -0.1, hx: 0.16, hz: 0 }, UP),
-      stance({ lean: 0.74, tip: 0.2, twist: -0.06, crouch: 0.3, fwd: -0.04, rx: -1.0, rz: 0.06, re: -0.22, rb: 0.56, ra: 0, rr: 0, two: 1, lx: -1, lz: 0.1, le: -0.3, x0: -0.2, z0: 0.16, x1: 0.2, z1: -0.1, hx: -0.16, hz: 0 }, UP), { swing: 0.19, late: 0, past: 0.04, hold: 0.34, back: 0.5 },
+      stance({ lean: 0.74, tip: 0.2, twist: -0.06, crouch: 0.3, fwd: -0.04, rx: -1.0, rz: -0.35, re: -0.5, rb: 0.56, ra: 0, rr: 0, two: 1, lx: -1, lz: 0.1, le: -0.3, x0: -0.2, z0: 0.16, x1: 0.2, z1: -0.1, hx: -0.16, hz: 0 }, UP), { swing: 0.19, late: 0, past: 0.04, hold: 0.34, back: 0.5 },
     ],
   },
   stagger: stance({ lean: -0.26, twist: 0.4, turn: 0.16, crouch: 0.12, rx: -0.9, rz: 1.1, re: -0.7, rb: -1.3, ra: 0.7, lx: -1.3, lz: 1.3, le: -0.4, z0: 0.16, z1: -0.3, hx: -0.16, hz: 0.34 }, CALM),
@@ -78,7 +78,7 @@ export const CLOWN_KIND = {
     p.head.rotation.z -= 0.09 * sways;
     lands(m, s, blow);
   },
-  fall: { way: -1, flat: 0.36, knees: 0.3, down: 0.84, gone: 2.2, drop: { from: 0.14, to: [1.15, 0.7], turn: 1.2, over: PI / 2 } },
+  fall: { way: -1, flat: 0.36, knees: 0.3, down: 0.84, gone: 2.2, drop: { from: 0.14, to: [1.15, 0.7], turn: 1.2, over: PI / 2, tilt: 0.2 } },
   fallen: (m, dt, u) => ends(m, u),
 };
 

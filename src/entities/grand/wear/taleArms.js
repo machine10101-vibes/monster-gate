@@ -196,7 +196,7 @@ export const weapons = {
       // Where one fold is lapped over the next.
       if (abs(p.a - over) < 0.55) return gold(0.4);
       if (p.a > over && p.a < over + 1.3) return P.lo;
-      if (abs(p.s) < core) return CUT(p.a - 4.6, p.s + 1.93, 0.77) ? INK.line : page(0.1);
+      if (abs(p.s) < core) return CUT(p.a - 4.6, (p.y > 0 ? p.s : -p.s) + 1.93, 0.77) ? INK.line : page(0.1);
       const q = abs(wrapT(p.a + (p.side > 0 ? 0 : 6.5), 13) / 6.5 - 1), v = (abs(p.s) - core) / max(0.4, p.w - core);
       if (abs(p.s) - core < 0.4) return P.lo;
       return page(q > v ? 0.9 : p.side > 0 ? -0.75 : -1);
@@ -335,7 +335,7 @@ export const weapons = {
         return z < cut(x, y) + 1 ? 0xb07a48 : wrapT(z + abs(x) * 2.2, 11) < 0.6 ? 0x6a4322 : g > 0.8 ? 0x8a5c34 : g < 0.14 ? 0x7a4e2a : face ? 0x9a6a3e : 0x845632;
       }
       if (z > 24 && bite(x, y, z)) return noise(x, y, z, 1.2, 8) > 0.5 ? 0x7a4e2a : 0x5e3a1e;
-      if (face && MARK(z - 31, (y > 0 ? -x : x) + 2.5, 1)) return gold(0.8);
+      if (face && MARK(z - 31, (y > 0 ? x : -x) + 2.5, 1)) return gold(0.8);
       if (abs(abs(y) / 0.56 * 0.577 - abs(x)) * 0.8 < 0.5 || abs(y) < 0.3) return RED.edge;
       if (face && (abs(z - 27.4) < 0.5 || abs(z - 28.9) < 0.3)) return gold(0.3);
       return face ? RED.mid : up ? RED.hi : RED.lo;

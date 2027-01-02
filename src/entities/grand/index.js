@@ -39,6 +39,7 @@ import foldedknight from './bosses/foldedknight.js';
 import paperqueen from './bosses/paperqueen.js';
 import ringmaster from './bosses/ringmaster.js';
 import dapplegrin from './bosses/dapplegrin.js';
+import pennyseer from './bosses/pennyseer.js';
 import clockhound from './mobs/clockhound.js';
 import cogmite from './mobs/cogmite.js';
 import kennelhound from './mobs/kennelhound.js';
@@ -58,6 +59,6 @@ export const GRAND_FAMILIES = [
   farrows,
   inkblot, cranewyrm, unfinished,
   foldedknight, paperqueen,
-  ringmaster, dapplegrin,
+  ringmaster, dapplegrin, pennyseer,
   clockhound, cogmite, kennelhound, candlecrawler,
 ].filter(Boolean);
