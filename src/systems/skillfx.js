@@ -350,6 +350,10 @@ const STYLES = {
   sunlance: { core: 0xffffff, c1: 0xffd25a, size: 2.7, trail: [0xffc84a, 0.6, 0.34], sparks: [0xfffae0, 0xffc84a, 0x3664cc], rate: 66, light: 0xffd25a, coreSize: 0.38 },
   // The Starfall Orrery: the Star-Reader's falling star, then what hunters throw from its staves: a lit moth, a spark off
   // the Wright's coil, a jet of the brass sea, a drop of midnight, and a piece of the sun.
+  // Gidra's raids: a splinter of every colour at once, a coal out of a censer, and a note that has been under water.
+  prismbolt: { core: 0xffffff, c1: 0xb79cff, size: 2.4, trail: [0xff7ac8, 0.5, 0.36], sparks: [0xff7ac8, 0xffc45a, 0x5ae8f0], rate: 66, light: 0xb79cff, coreSize: 0.3 },
+  censerbolt: { core: 0xfff6d8, c1: 0xffa848, size: 2.3, trail: [0xe0d8c8, 0.5, 0.4], sparks: [0xffd88a, 0xffa848, 0x7affc0], rate: 54, smoke: true, smokeCol: 0xb8b0a0, light: 0xffa848, coreSize: 0.3 },
+  dirgebolt: { core: 0xf0fffc, c1: 0x4af0d8, size: 2.4, trail: [0x1e6a8a, 0.54, 0.4], sparks: [0xd0fff6, 0x4af0d8, 0x6ac4dc], rate: 60, light: 0x4af0d8, coreSize: 0.32 },
   starbolt: { core: 0xffffff, c1: 0x8fc0ff, size: 2.4, trail: [0x4a86e8, 0.52, 0.36], sparks: [0xf2faff, 0x8fc0ff, 0xf0cc7a], rate: 60, light: 0x8fc0ff, coreSize: 0.32, boulder: 'star' },
   mothlight: { core: 0xffffff, c1: 0xffd98a, size: 2.3, trail: [0x8fc0ff, 0.48, 0.42], sparks: [0xfff2c8, 0xffd98a, 0x8fc0ff], rate: 62, light: 0xffd98a, coreSize: 0.3 },
   starspark: { core: 0xffffff, c1: 0xa8ccff, size: 2.4, trail: [0xf0cc7a, 0.42, 0.26], sparks: [0xffffff, 0xa8ccff, 0xf0cc7a], rate: 74, light: 0xa8ccff, coreSize: 0.3, zap: true },
@@ -659,6 +663,16 @@ export function endProjectile(game, p, ground) {
       vfx.glow(x, y, z, mid, 2.2, 0.32, { grow: 0.45, gain: 0.65 });
       vfx.sparks(x, y, z, [hi, mid, low], 15, 5, 0.09, 0.55, key === 'bloodbolt' ? 9 : 2);
       vfx.ring(x, y, z, { axis: 'cam', color: hi, r0: 0.1, r1: 1.2, life: 0.26, thick: 0.12 });
+      break;
+    }
+    case 'prismbolt':
+    case 'censerbolt':
+    case 'dirgebolt': {
+      const [hi, mid, low] = { prismbolt: [0x5ae8f0, 0xb79cff, 0xff7ac8], censerbolt: [0xffe09a, 0xffa848, 0x7affc0], dirgebolt: [0xd0fff6, 0x4af0d8, 0x1e6a8a] }[key];
+      vfx.glow(x, y, z, 0xffffff, 1.2, 0.14, { grow: 0.5 });
+      vfx.glow(x, y, z, mid, 2.2, 0.34, { grow: 0.45, gain: 0.65 });
+      vfx.sparks(x, y, z, [hi, mid, low], 16, 5, 0.09, 0.6, key === 'dirgebolt' ? 7 : 2);
+      vfx.ring(x, y, z, { axis: 'cam', color: hi, r0: 0.1, r1: 1.3, life: 0.28, thick: 0.12 });
       break;
     }
     case 'sporeball':

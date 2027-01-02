@@ -23,7 +23,8 @@ import { tone } from './looks.js';
  *          land { bite, pounce, leap, snap }(m, b)   what its blow does beside the marks strikeFx.js leaves; b: { g, x, y, z, yaw, point }
  *          tones { wind, bite, pounce, leap, snap, fall }: [hz, seconds, wave, volume, slide] }
  */
-const WIND = { bitewind: 'bite', pouncewind: 'pounce', leapwind: 'leap', snapwind: 'snap' };
+// (`windP` and `strikeP` are those of one that throws: src/entities/gidra/puppet.js.)
+const WIND = { bitewind: 'bite', pouncewind: 'pounce', leapwind: 'leap', snapwind: 'snap', windP: 'strikeP' };
 const HIT = new Set(Object.values(WIND));
 const { sin, cos, hypot } = Math;
 

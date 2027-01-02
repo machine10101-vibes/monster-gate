@@ -1,3 +1,4 @@
+import { GIDRA_FAMILIES } from '../gidra/index.js';
 import lanternmaiden from './bosses/lanternmaiden.js';
 import brassbull from './bosses/brassbull.js';
 import stararcher from './bosses/stararcher.js';
@@ -46,4 +47,5 @@ export const GRAND_FAMILIES = [
   puffgut, amanita, bolete,
   kegtusk, madamsquib, bangbottle,
   clockhound, cogmite, kennelhound, candlecrawler,
+  ...GIDRA_FAMILIES,
 ].filter(Boolean);
