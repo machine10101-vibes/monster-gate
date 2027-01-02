@@ -4,6 +4,9 @@ import { monsterEvents } from './monsterDice.js';
 import { soilOf } from './strikeFx.js';
 import * as WYRM from './grand/specials/sunwyrm.js';
 import * as LORD from './grand/specials/undyinglord.js';
+import { show as vaelith } from './gidra/specials/vaelith.js';
+import { show as oruyen } from './gidra/specials/oruyen.js';
+import { show as karthoum } from './gidra/specials/karthoum.js';
 
 /**
  * What is seen and heard of each boss's signature attack (src/data/bossSpecials.js): the light it draws in as it winds
@@ -252,6 +255,7 @@ export const SHOWS = {
   },
   ...(WYRM.show && { sunwyrm: WYRM.show }),
   ...(LORD.show && { undyinglord: LORD.show }),
+  vaelith, oruyen, karthoum,
   giantbudgedragon: {
     color: 0xff9a3a, flare: [0.32, 0.14, 0.02], plate: 7,
     tick(c) {

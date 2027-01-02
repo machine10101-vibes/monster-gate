@@ -89,7 +89,7 @@ const moves = {
     wind: 1.15,
     rows: [
       [-1.15, null], [-0.5, { ...REAR, ...gape(0.5), fwd: -0.5 }, 'io'], [-0.2, { ...REAR, neck1: [-0.4, 0, 0], ...gape(1), fwd: -0.56, glow: 0.6, shake: 0.02 }, 'out'],
-      [0, { ...DOWN, ...gape(1.1), fwd: 1.2, glow: 0.6 }, 'in'], [0.1, { ...DOWN, neck2: [0.56, 0, 0], ...gape(0.1), fwd: 1.3, shake: 0.03 }, 'snap'], [0.45, { ...DOWN, neck1: [0.3, 0, 0], ...gape(0), fwd: 1.1 }], [1, null, 'io'],
+      [0, { ...DOWN, ...gape(0.8), up: 0.26, fwd: 1.2, glow: 0.6 }, 'in'], [0.1, { ...DOWN, neck2: [0.3, 0, 0], ...gape(0.1), up: 0.3, fwd: 1.3, shake: 0.03 }, 'snap'], [0.45, { ...DOWN, neck1: [0.2, 0, 0], ...gape(0), up: 0.2, fwd: 1.1 }], [1, null, 'io'],
     ],
   },
   // Into the floor, and along under it, and out of it all the way down the hall.

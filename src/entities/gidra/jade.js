@@ -1,0 +1,3 @@
+/** Who holds the Jade Court (src/data/gidraBosses.js): its bosses in the order they are met, then its guards. */
+export const JADE = [
+];

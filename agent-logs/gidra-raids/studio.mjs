@@ -4,7 +4,7 @@
  *
  *   node agent-logs/gidra-raids/studio.mjs <type>[,<type>...] [out-dir]
  *
- * SHOTS=looks,moves,gait,end picks some. ONLY=attack,attack picks attacks. TIMES=-0.5,0,0.3 the moments (seconds from the blow). SIZE is the width of one
+ * SHOTS=looks,moves,gait,end picks some (and `special`, a finale's signature attack). ONLY=attack,attack picks attacks. TIMES=-0.5,0,0.3 the moments (seconds from the blow). SIZE is the width of one
  * picture, WIDE how much more than usual the camera takes in, ANG how far round it stands for the moves (radians).
  */
 import { createRequire } from 'node:module';
@@ -35,6 +35,7 @@ try {
     const THREE = await import(three);
     const { Monster } = await import('/src/entities/monsters.js');
     const { GRAND_KITS, GRAND_MOBS } = await import('/src/data/grandBosses.js');
+    const { BOSS_SPECIALS } = await import('/src/data/bossSpecials.js');
     const { FX } = await import('/src/engine/fx.js');
     const { VFX } = await import('/src/engine/vfx.js');
     const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -177,6 +178,32 @@ try {
         clear(m);
         for (let j = 0; j < 400; j++) { clock += DT * 1000; game.time += DT; game.fx.update?.(DT, game.time, cam.position, 400, 0, 0); game.vfx.update?.(DT, cam); }
       });
+      return o.toDataURL('image/jpeg', 0.88);
+    };
+    /** Its signature attack, twenty-four moments of it. */
+    window.special = (type) => {
+      const sp = BOSS_SPECIALS[type];
+      const [w, h] = [SIZE, Math.round(SIZE * 0.85)];
+      const at = TIMES || [...[0.9, 0.6, 0.3, 0.08].map((k) => -sp.wind * k), ...Array.from({ length: 20 }, (_, i) => 0.03 + (i * (sp.strike + 0.5)) / 19)];
+      const [o, ctx] = sheet(6, Math.ceil(at.length / 6), w, h);
+      const m = spawn(type);
+      m.applyServerAnimState('chase');
+      run(m, 0.9);
+      const { h: H, r } = measure(m);
+      let s = -sp.wind;
+      let i = 0;
+      const aim = [0, 0, 0, 0, sp.range[1] * 0.55, 1];
+      for (const [state, secs] of [[`${sp.name}wind`, sp.wind], [sp.name, sp.strike], ['recover', sp.rest]]) {
+        m.stateN++;
+        m.serverSp = aim;
+        m.applyServerAnimState(state);
+        for (let t = 0; t < secs; t += DT) {
+          step(m);
+          s += DT;
+          while (i < at.length && s >= at[i] - 1e-6) { const [x, y] = [(i % 6) * w, Math.floor(i / 6) * h]; paint(ctx, x, y, w, h, [0, H * 0.3, sp.aimed ? aim[4] * 0.6 : 0], r * 2.1, ANG, 0.5); label(ctx, `${sp.name} ${at[i].toFixed(2)}`, x, y); i++; }
+        }
+      }
+      clear(m);
       return o.toDataURL('image/jpeg', 0.88);
     };
     window.gait = (type) => {

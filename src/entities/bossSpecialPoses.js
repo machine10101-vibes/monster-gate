@@ -59,6 +59,8 @@ export const BODY = {
   },
   ...(WYRM.body && { sunwyrm: WYRM.body }),
   ...(LORD.body && { undyinglord: LORD.body }),
+  // (Gidra's three go through theirs by rows of their own: `special` in src/entities/gidra/puppet.js.)
+  vaelith: () => {}, oruyen: () => {}, karthoum: () => {},
   darkprince: ({ s, k, root }) => {
     // Twice round in the time the five cuts take.
     root.spin -= TAU * 2 * k([-0.06, 0], [0.8, 1, 'lin'], [3, 1]);

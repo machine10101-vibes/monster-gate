@@ -58,8 +58,8 @@ const moves = {
     wind: 0.6,
     rows: [
       [-0.6, null], [-0.2, { chest: [-0.24, -0.4, 0], 'handR>': [-6.6, 38, -2], 'handR@': [0.1, 0.8, -0.7], foot1: [0, 0, -0.16, 0], fwd: -0.1 }, 'io'],
-      [0, { chest: [0.36, 0.3, 0], 'handR>': [-5.6, 22, 8.6], 'handR@': [0.1, -0.5, 1], foot0: [0, 0, 0.34, 0], fwd: 0.2, up: -0.12, turn: 0.1 }, 'in'],
-      [0.2, { chest: [0.4, 0.34, 0], 'handR>': [-5.6, 21, 8.4], 'handR@': [0.1, -0.56, 1], foot0: [0, 0, 0.34, 0], fwd: 0.2, up: -0.13, turn: 0.1 }], [0.62, null, 'io'],
+      [0, { chest: [0.36, 0.3, 0], 'handR>': [-5.6, 23, 8.6], 'handR@': [0.1, -0.36, 1], foot0: [0, 0, 0.34, 0], fwd: 0.2, up: -0.12, turn: 0.1 }, 'in'],
+      [0.2, { chest: [0.4, 0.34, 0], 'handR>': [-5.6, 22.4, 8.4], 'handR@': [0.1, -0.38, 1], foot0: [0, 0, 0.34, 0], fwd: 0.2, up: -0.13, turn: 0.1 }], [0.62, null, 'io'],
     ],
   },
   // And straight out from the hip, with a step behind it.
@@ -79,7 +79,8 @@ export const SPEC = {
   hands: [{ arm: 'arm*', fore: 'fore*', hand: 'hand*', swing: 3 }],
   grips: [{ arm: 'armL', fore: 'foreL', hand: 'handL', on: 'glaive', at: [0, 0, 9], pole: [1, -0.8, -0.3] }],
   neck: [['chest', 0.3], ['head', 0.8]],
-  stand: { 'handR>': [-8.4, 21, 4], 'handR@': [0, 1, 0.02], 'handL>': [8, 18.6, 1.4], let: 1 },
+  stand: { 'handR>': [-8.6, 28.4, 5], 'handR@': [0, 1, 0.02], 'handL>': [8, 18.6, 1.4], let: 1 },
+  going: { 'handR>': [-8.4, 31, 5.6], 'handR@': [0.1, 1, 0.2] },
   hunt: { chest: [0.06, -0.3, 0], head: [0, 0.3, 0], 'handR>': [-6, 21, 3.6], 'handR@': [0.34, 0.3, 1], foot0: [0.06, 0, 0.16, 0], foot1: [-0.06, 0, -0.14, 0], up: -0.04, let: -1 },
   moves,
   habits: [['shifts', [[0.3, null], [1, { roll: 0.05, side: 0.05, head: [0, 0.6, 0], foot1: [0, 0, 0.1, 0] }, 'io'], [2.6, { roll: 0.05, side: 0.05, head: [0, -0.5, 0], foot1: [0, 0, 0.1, 0] }, 'io'], [3.2, null, 'io']]]],

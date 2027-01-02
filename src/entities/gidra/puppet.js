@@ -37,6 +37,7 @@ import { tone } from '../grand/looks.js';
  *   arms         [[joint, swing], ...]: what swings as it walks, against the leg of its side
  *   gait         { sway, bob, lean, roll } times the ordinary; `hover` metres off the floor, `drift` how far up and down it goes there, `pace` strides a metre (without legs)
  *   stand        the pose it stands in (added to how it is carved); `hunt` the same with a hunter before it
+ *   going        and the same again for as long as it goes along at its ease: a staff taken up off the floor
  *   moves        { attack: { wind, rows, stage(put, s, info), free } }, rows as in src/entities/blow.js: [seconds from the blow, pose, ease], null for how it stands
  *   habits       [[name, rows], ...] what it does left alone, one every `every` seconds (11)
  *   special      the rows of its signature attack (src/data/bossSpecials.js), for one that has one: seconds from the start of the strike, in which its marks land one by one
@@ -378,6 +379,7 @@ export function perform(m, dt, spec, k) {
   if (calm) { if (T < 0.3) P.habit = habits[floor(G.what * 0.999 * (habits.length + 1))] || null; } else P.habit = null;
   const held = move?.holds ? 1 - clamp(move.holds(s), 0, 1) : 1;
   add(spec.stand, dead ? 0 : held);
+  add(spec.going, dead ? 0 : pace * P.calm * held);
   add(spec.hunt, dead ? 0 : (1 - P.calm) * held);
   if (k.rows) read(k.rows, s, 1, 1, now);
   else if (move) read(move.rows, s, wind, move.wind, now);
@@ -466,14 +468,14 @@ export function perform(m, dt, spec, k) {
 
   /* Its hands, and what they hold. */
   if (!P.aims) {
-    const all = [spec.stand, spec.hunt, ...Object.values(spec.moves || {}).flatMap((q) => q.rows.map((w) => w[1])), ...habits.flatMap((q) => q[1].map((w) => w[1])), ...(spec.dies.rows.map((w) => w[1]))];
+    const all = [spec.stand, spec.going, spec.hunt, ...Object.values(spec.moves || {}).flatMap((q) => q.rows.map((w) => w[1])), ...habits.flatMap((q) => q[1].map((w) => w[1])), ...(spec.dies.rows.map((w) => w[1]))];
     P.aims = new Set(all.flatMap((q) => Object.keys(flat(q)).filter((n) => n.endsWith('@.w')).map((n) => n.slice(0, -3))));
   }
   if (P.aims.size || spec.hands || spec.grips) {
     // What the pose says, and for as much as it leaves out, what the stance does: the hunting one over the other.
-    const [A, B] = [flat(spec.stand), flat(spec.hunt)];
-    const stance = (n, c) => { const [a, b] = [A[`${n}.w`] || 0, (B[`${n}.w`] || 0) * (1 - P.calm)]; return (A[`${n}.${c}`] || 0) * a * (1 - b) + (B[`${n}.${c}`] || 0) * b; };
-    const whole = (n) => { const [a, b] = [A[`${n}.w`] || 0, (B[`${n}.w`] || 0) * (1 - P.calm)]; return a * (1 - b) + b; };
+    const layers = [[spec.stand, 1], [spec.going, pace * P.calm], [spec.hunt, 1 - P.calm]].map(([q, by]) => [flat(q), by]);
+    const stance = (n, c) => layers.reduce((o, [F, by]) => lerp(o, F[`${n}.${c}`] || 0, (F[`${n}.w`] || 0) * by), 0);
+    const whole = (n) => layers.reduce((o, [F, by]) => lerp(o, 1, (F[`${n}.w`] || 0) * by), 0);
     const mixed = (n) => { const w = now[`${n}.w`] || 0; const left = dead ? 0 : 1 - w; return [...'xyzt'].map((c) => (now[`${n}.${c}`] || 0) + stance(n, c) * left).concat(w + whole(n) * left); };
     limbs(m, spec, mixed, { fast, walk, a, yaw: turned.y + v('spin') });
   }
@@ -527,7 +529,7 @@ export function puppetBoss(type, spec, own) {
   const kit = GRAND_KITS[type].kit;
   const leaps = Object.fromEntries(Object.entries(B.skills).filter(([, s]) => s.lunge > 0).map(([k, skill]) => [k, { boss: B, kit, skill }]));
   const { dies: end } = spec;
-  return makeGrand(type, {
+  return { spec, ...makeGrand(type, {
     ...own,
     build: () => build(spec),
     body: carvedBody({
@@ -546,7 +548,7 @@ export function puppetBoss(type, spec, own) {
       dies: (m, dt, u, tools) => { bind(m, spec); dies(spec, m, dt, u, tools); },
       gone: end.gone,
     }),
-  });
+  }) };
 }
 
 /**
@@ -558,7 +560,7 @@ export function puppetMob(type, spec, own) {
   const lands = (f) => f && ((m, b) => f(m, { ...b, at: b.point((own.reach ?? 1.9), 0, 0), sfx: (...a) => tone(b.g, ...a) }));
   const land = Object.fromEntries(Object.entries(own.land || {}).map(([k, f]) => [k === 'cast' ? 'strikeP' : k, lands(f)]));
   const tones = { ...own.tones, strikeP: own.tones?.cast };
-  return { ...(own.throws && { serverState: (m, next) => hurls(m, next, spec, own.throws) }), ...makeCritter(type, {
+  return { spec, ...(own.throws && { serverState: (m, next) => hurls(m, next, spec, own.throws) }), ...makeCritter(type, {
     ...own, land, tones,
     build: () => build(spec),
     pose(_, i, m) {

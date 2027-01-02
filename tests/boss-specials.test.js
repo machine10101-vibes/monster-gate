@@ -17,6 +17,7 @@ const TYPES = Object.keys(BOSS_SPECIALS);
 const INSTANCE_BOSSES = [
   'giantbudgedragon', 'darksycledragon', 'volcanum', 'yetiking', 'grandiose', 'sobekar', 'pirateking', 'darkprince', 'blackrockking', 'cyclopsking', 'magmalord',
   'giantrat', 'pittyrant', 'greatsphinx', 'holyjuggernaut', 'shadowking', 'varkarn', 'morrowgaunt', 'bellwarden', 'velthra', 'skyrend', 'quagmaw', 'grimthresh', 'sunwyrm', 'undyinglord',
+  'vaelith', 'oruyen', 'karthoum',
 ];
 const spOf = (sp, n = 1) => [0, 0, 0, 0, sp.move?.d || 8, n];
 
