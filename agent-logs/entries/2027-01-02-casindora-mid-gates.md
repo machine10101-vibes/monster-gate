@@ -52,7 +52,32 @@ Times are UTC, 2027-01-02. Task: Casindora's mid gates.
 | 07:07 | 1 | `den-monsters` | `dancingbear stands -0.012 from the ground`, and behind it `malletclown` -0.011 | The soles reach past the limit of 0.01 | Trimmed; pass |
 | 07:25 | 1 | Whole suite, `casindora-character` | `0 lengths of wheat at 1375, 664` | The Torn Tent stood on one of Highmead Crossing's wheat fields. A real fault: ploughed soil showed under the canvas | The field moved 47 m east, to level ground clear of roads and posts; passes |
 | 07:22 | 1 | Looking at the bear | no eyes to be seen | They lay under the brow's fur | Brought forward, larger, with a catch-light |
+| 01-02 | 1 | The Ringmaster's whip | two players' screens could show its tip 2 m apart | It swung on from wherever it had been | Worked out from the time alone; the same on every screen |
+| 01-02 | 1 | `monster-steps`, the bear, Dapplegrin and the Penny Seer | feet slid, or went into the floor; cards flew past their reach | Steps and throws first drawn by eye | Worked out from the ground and the reach; pass |
+| 07:27 | 1 | `den-monsters` again | `strongman stands -0.016 from the ground`, the Farrows -0.011 | The same; the test stops at its first failure, so each hid the next | All sixteen measured at once and trimmed; 18 of 18 pass |
+| 07:29 | 1 | Whole suite, `monster-faces` | 16 faces missing | They wait for the last model to be finished | Made with `scripts/monster-faces.mjs`; pass |
+| 07:31 | 1 | Looking at the faces | the snail and Thousandfold tiny in theirs | Long noses, taken from the front | Taken from the side, near to |
 
 ## Checklists
 - 161 cards added and claimed ("doing"): 16 monsters, 26 armor, 18 weapons, 8 materials, 93 environment. Icons: nothing new on that list,
   which has no item icons drawn from models. To be marked done, and the Google Drive copies made again, once this is live.
+
+## Checks
+CHECKS
+
+## Known, and left
+- The Carousel-horse suit draws about 411,000 triangles, the most of any suit; Dapplegrin 104,000, the Blot 112,000 and Thousandfold 102,000, each
+  one of a kind in its hall.
+- The dark quilting shows at the back of the Foldplate's legs in a deep step.
+- The foot of the Penny Seer's staff dips 4 mm into the ground as a hunter walks.
+- The Jousting Snail's plume is pressed flat as it draws into its shell.
+
+## Proposed (needs the owner's yes)
+- Three tasks running, the same lists caught new dens late. A line in `AGENTS.md` naming the tests to run first when an instance or its gear is added:
+  `admin-content`, `balance-rescale`, `casindora-settlements`, `grand-gear`, `quest-integrity`, `den-floors`, `monster-blows`, and in `server/tests`
+  `honest-hits`, `saved-place` and `instance-items`.
+
+## Release status
+- On `claude/gifted-ptolemy-eb2tua`; not merged. Waiting for the owner's word.
+- When it goes live: apply `supabase/migrations/20270102100000_world_reward_mid_casindora.sql` and rename it to the version recorded (six tests name it),
+  deploy World 1, mark the cards done, make the Google Drive copies again.
