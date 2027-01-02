@@ -1,5 +1,8 @@
+import * as THREE from 'three';
+import { hangForm } from '../formRig.js';
 import { clamp01, ell, loft, toneAt, vnoise } from '../giantForm.js';
 import { lit } from '../manForm.js';
+import { bodyOf } from './carve.js';
 
 /**
  * What only the Jade Court has (src/entities/gidra/jade.js): curls cut as a temple carver cuts them, plates laced in rows, paper with writing on it, beads on a string,
@@ -109,3 +112,16 @@ export const weathered = (clean, grey, where, size = 4) => (q) => (vnoise(q.x / 
 
 /** The spot `out` metres along `yaw` from (x, z), and `side` to its left. */
 export const spot = (x, z, yaw, out, side = 0) => [x + sin(yaw) * out + cos(yaw) * side, z + cos(yaw) * out - sin(yaw) * side];
+/** Where (x, y, z), in units from the joint `id`, is in the hall just now. */
+export function placeOf(m, spec, id, at = [0, 0, 0]) {
+  const o = m.model.parts[id];
+  o.updateWorldMatrix(true, false);
+  return o.localToWorld(new THREE.Vector3(...at).multiplyScalar(spec.U));
+}
+/** A thing to put on the stage (src/entities/grand/stage.js), carved about the origin: `size` metres a unit. */
+export const prop = (size, K, bounds, shapes, paint) => () => {
+  const form = bodyOf({ U: size, K, joints: { it: [null, [0, 0, 0]] }, pieces: { it: shapes() }, paint, bounds });
+  const g = new THREE.Group();
+  hangForm(form, size).joint(g, [0, 0, 0], 'it');
+  return g;
+};
