@@ -185,6 +185,8 @@ export const BONE_DEN = {
   hint: 'The Open Throat — at low tide one can hear them singing. At high tide as well, if one is not careful. A raid for ten hunters or more, of level 99. Walk into the gate to go down.',
   enterNote: 'Seven chapels of the Bone Choir wind down to its altar, each shut by a curtain of water that falls only when its keepers are down. Karthoum dreams at the end of the throat.',
   theme: 'cave',
+  // What stands in its font.
+  lake: 'tide',
   ox: 6660,
   oz: OZ,
   w: 300,
