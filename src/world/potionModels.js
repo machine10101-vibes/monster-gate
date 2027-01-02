@@ -17,7 +17,8 @@ const J = (c, x, y, z, s = 0, a = 0.07) => jitter(c, a, hash3(x, y, z, s));
  *
  * A few are not plain glass: `metal` is a vessel you cannot see into but for a small window (and `dents` where it has
  * been knocked, `hoops` round it at those heights, `staves` if it is a cask, and `bloom` the frost or the green on it, thickest above a height), `split` holds a second brew on the right, `mark` is a line cut round it at the level, `tint` coloured
- * glass, and `stars` lights that hang in the drink.
+ * glass, `stars` lights that hang in the drink, and `marble` [height, radius, colour] one that is caught in the neck. `cup` is the
+ * blue on the one that is no bottle at all.
  */
 export const POTION_STYLES = {
   // Small health: a round-bellied flask.
@@ -143,6 +144,18 @@ export const POTION_STYLES = {
     profile: [[0, 2.4], [0.5, 3.4], [2.4, 4.1], [4.3, 4.3], [6.1, 3.7], [7.3, 2.2], [8.2, 1.3], [9.8, 1.2], [10.2, 1.8], [10.8, 1.7]],
     cork: 0xc09a62, wax: 0xd8b050, collar: 0xb07c28, cord: 0xd8b050,
   },
+  // A penny bottle: straight sides, a pinched shoulder, and a glass marble rolling about in the neck of it. Always cold.
+  midnightlemonade: {
+    brew: 0xff7aa6, deep: 0xb02860, fill: 7.2, tint: 0xd6f0f6, marble: [9.6, 1.95, 0x2a7ac8],
+    profile: [[0, 2.7], [0.4, 3.2], [1.2, 2.9], [6.6, 3], [7.4, 2.5], [8.1, 1.4], [8.6, 1.5], [9.6, 2.05], [10.6, 1.5], [11.1, 1.2], [12.6, 1.2], [13, 1.7], [13.7, 1.7]],
+    cork: 0xa02a30, wax: 0xe0d0a8, cord: 0xc89438, label: 0xe4d6ae, ink: 0x8a1c26,
+  },
+  // Not a bottle: a china cup, its saucer turned over on top for a lid, and string round the pair of them, tied in a bow.
+  coldtea: {
+    brew: 0xd88a3a, deep: 0x4a200c, fill: 5.4, metal: 0xb4bac0, sheen: 0xd8dcde, cup: 0x22366e,
+    profile: [[0, 1.9], [0.5, 2.1], [0.9, 1.6], [1.6, 2.5], [3, 3.3], [5, 3.8], [6.2, 4], [6.4, 4.9], [6.9, 4.9], [7.7, 2.5], [8.4, 2.3]],
+    cork: 0x8a6a3c, cord: 0x8a6a3c,
+  },
 };
 
 /** Bottles that only appear as goods (a brew bottle for a forage sap). */
@@ -173,6 +186,43 @@ export function bottleHeight(style) {
   return style.profile[style.profile.length - 1][0] + 2.2;
 }
 
+/** The cup that is not a bottle: blue willow on the china, a lamp seen through it as far up as the tea comes, a handle and a bow. */
+function paintCup(put, st, res, seed) {
+  const lipTop = st.profile[st.profile.length - 1][0], top = Math.ceil(bottleHeight(st) * res), span = Math.ceil(5 * res);
+  for (let hv = 0; hv < top; hv++) for (let bv = -span; bv <= span; bv++) for (let av = -span; av <= span; av++) {
+    const [a, b, h] = [(av + 0.5) / res, (bv + 0.5) / res, (hv + 0.5) / res], d = Math.hypot(a, b), R = radiusAt(st, h), tie = Math.min(Math.abs(a + 0.1), Math.abs(b)) < 0.34;
+    const china = (c, k = 0.03) => put(av, bv, hv, J(c, av, bv, hv, seed, k));
+    if (h > lipTop) {
+      // The bow: two loops, two ends and the knot.
+      const up = h - lipTop, loop = Math.abs(Math.hypot((Math.abs(a) - 1.3) / 1.2, (up - 1) / 0.85) - 0.8);
+      if (up < 2 && ((Math.abs(b) < 0.55 && loop < 0.34) || Math.hypot(a, b, up - 0.5) < 0.75)) china(st.cord, 0.12);
+      continue;
+    }
+    if (d > R) {
+      // The handle, an ear of it, on the right.
+      const ear = Math.hypot((a - 3.5) / 1.35, (h - 3.9) / 1.7);
+      if (h < 6.2 && a > 2 && Math.abs(b) < 0.55 && ear < 1 && ear > 0.52) china(shade(st.sheen, h < 3.6 ? 0.8 : 0.98));
+      continue;
+    }
+    if (d < R - 0.8 && h > 0.6 && h < lipTop - 0.7) continue;
+    if (tie && h > 0.5 && d > R - 0.9) { china(st.cord, 0.12); continue; }
+    const shadow = a * 0.8 + b * 0.35 > 0.55 * R ? 0.78 : 1;
+    if (h > 6.3) {
+      // The saucer, upside down: a blue line round the rim and another round the foot.
+      const rim = d > 4.4;
+      china(shade(rim ? st.cup : h > 7.8 ? st.sheen : st.metal, h < 6.6 ? 0.8 : shadow));
+      continue;
+    }
+    const u = (Math.atan2(a, -b) * R) / 1.05;
+    if (b < 0 && Math.hypot(u - 1.9, h - 4.3) < 0.85) { put(av, bv, hv, mix(st.brew, 0xffffff, 0.16), true); continue; }
+    // Two hills, a bridge between them, a willow hanging over, and the lines at lip and foot.
+    const w = ((u % 7.4) + 7.4) % 7.4 - 3.7, hill = h < 2.9 - Math.abs(Math.abs(w) - 2.7) * 0.8 && h > 1.4, bridge = Math.abs(h - 2.7 + w * w * 0.24) < 0.28 && Math.abs(w) < 2, tree = h > 3.1 && h < 5.3 && Math.abs(w + 2.3) < 1.1 && Math.abs(Math.sin(w * 4.2)) > 0.5;
+    const line = h > 5.5 && h < 6 || (h > 0.9 && h < 1.4);
+    china(shade(line || hill || bridge || tree ? (tree && h < 4 ? 0x4a68ac : st.cup) : st.metal, shadow));
+  }
+  return st;
+}
+
 /**
  * Paints a bottle through `put(a, b, h, color, glow)`: `a` and `b` are the two sideways voxel offsets from the
  * bottle's axis (b < 0 faces the viewer), `h` the voxel height from the foot. `res` voxels per bottle unit.
@@ -186,6 +236,7 @@ export function paintPotion(put, kind, { res = 2, glass = 'shell', seed = 7 } = 
   const top = Math.ceil(bottleHeight(st) * res);
   const span = Math.ceil(5 * res);
   const wall = 0.55;
+  if (st.cup) return paintCup(put, st, res, seed);
   const dist = (a, b) => (st.square ? Math.max(Math.abs(a), Math.abs(b)) : Math.hypot(a, b));
   const surface = st.fill;
   for (let hv = 0; hv < top; hv++) {
@@ -200,6 +251,11 @@ export function paintPotion(put, kind, { res = 2, glass = 'shell', seed = 7 } = 
           if (R <= 0 || d > R) continue;
           const inner = R - wall;
           const inGlass = d > inner;
+          if (st.marble && Math.hypot(d, h - st.marble[0]) < st.marble[1]) {
+            const twist = Math.sin(h * 2.4 + Math.atan2(b, a) * 2), shine = b < 0 && Math.hypot(a + 0.6, h - st.marble[0] - 0.6) < 0.5;
+            put(av, bv, hv, shine ? 0xffffff : twist > 0.5 ? 0xf4e8d0 : J(st.marble[2], av, bv, hv, seed + 16, 0.06), true);
+            continue;
+          }
           if (st.metal && h <= lipTop - 0.7) {
             // Beaten metal: a bright side, a dark side, knocks in it, and one round window on what is inside.
             if (!inGlass || (st.cord && h > lipTop - 2.2 && h < lipTop - 1.4)) {

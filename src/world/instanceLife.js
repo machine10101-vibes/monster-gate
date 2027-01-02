@@ -301,6 +301,22 @@ export const INSTANCE_THEMES = {
     wallRate: 0.03, clutterRate: 0.004, hoard: false,
     motes: { style: DRIFT, color: 0xffc890, density: 0.24, size: 0.07, span: 5, speed: 0.18, additive: true },
   },
+  carnival: {
+    life: [['bat', 4]], sigil: { r: 3.4, color: 0xff5aa0 },
+    // Everything in the fair is the fair's own: only the foot of its walls is dressed here.
+    rock: [0x3a2c34, 0x8a7460],
+    wall: ['pebbles'],
+    clutter: ['pebbles'],
+    wallRate: 0.015, clutterRate: 0.002, hoard: false,
+    motes: { style: DRIFT, color: 0xffd08a, density: 0.3, size: 0.07, span: 6, speed: 0.14, additive: true },
+  },
+  storybook: {
+    sigil: { r: 3.4, color: 0x8ab0ff },
+    // Nothing grows on paper: the tale has written in all it wants.
+    rock: [0x8a7c64, 0xc8b898],
+    hoard: false,
+    motes: { style: DRIFT, color: 0xfff2d0, density: 0.26, size: 0.07, span: 6, speed: 0.1, additive: true },
+  },
   deeps: {
     life: [['bat', 16]],
     rock: [0x2a2a30, 0x6c6c78],

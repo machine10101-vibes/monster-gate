@@ -23,6 +23,7 @@ import { buildRimeSinger } from './grand/mobs/rimesinger.js';
 import { buildRimeRaider } from './grand/mobs/rimeraider.js';
 import { SPORE, SPORE_BOLT } from '../data/lowCasBosses.js';
 import { buildCapling } from './grand/mobs/capling.js';
+import { buildDancingbear } from './grand/mobs/dancingbear.js';
 import { buildGlowgill } from './grand/mobs/glowgill.js';
 import { buildCinderThrall } from './cinderThrall.js';
 import { buildEmberCaster } from './emberCaster.js';
@@ -50,6 +51,11 @@ import { VENOM_BOLT, VIPER } from '../data/lowBosses.js';
 import { SQUIB, SQUIB_BOLT } from '../data/lowCasBosses.js';
 import { buildSquibsapper } from './grand/mobs/squibsapper.js';
 import { buildSquibgunner } from './grand/mobs/squibgunner.js';
+import { CARNIVAL, INK_BOLT, KNIFE_BOLT, TALE } from '../data/midCasBosses.js';
+import { buildInkscribe } from './grand/mobs/inkscribe.js';
+import { buildKnifethrower } from './grand/mobs/knifethrower.js';
+import { buildMalletclown } from './grand/mobs/malletclown.js';
+import { buildMarginhare } from './grand/mobs/marginhare.js';
 import { buildTombJackal } from './tombJackal.js';
 import { buildEmbalmer } from './embalmer.js';
 import { buildSunVizier } from './sunVizier.js';
@@ -111,9 +117,9 @@ const GREAT_GUARDS = Object.keys(GREAT_MOBS).filter((t) => GREAT_MOBS[t].kind !=
 export const LEAD = 0;
 /** The guards of the two great instances who have a body and a way of moving of their own. */
 const REMADE = { courtthrall: buildCourtThrall, bloodacolyte: buildBloodAcolyte, gravehusk: buildGraveHusk, hiveguard: buildHiveGuard, mothcaller: buildMothCaller };
-export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'hellbrute', 'hellcaller', 'chainwarden', 'tombjackal', 'embalmer', 'sunvizier', 'brasssentinel', 'starreader', 'springwinder', 'palefootman', 'redhandmaid', 'castlehalberd', 'rimeraider', 'rimesinger', 'dustviper', 'fangcaster', 'squibsapper', 'squibgunner', 'capling', 'glowgill', ...GREAT_GUARDS]);
+export const TYPES = new Set(['pirate', 'cursedpirate', 'corsair', 'drownedpirate', 'gunner', 'firstmate', 'darkelfblade', 'darkelfhexer', 'shadowguard', 'darkdwarfaxe', 'darkdwarfbolt', 'slagmaster', 'cyclopsbrute', 'cyclopshurler', 'herdmaster', 'stoneseer', 'cinderthrall', 'embercaster', 'furnacewarden', 'flamecaller', 'hellbrute', 'hellcaller', 'chainwarden', 'tombjackal', 'embalmer', 'sunvizier', 'brasssentinel', 'starreader', 'springwinder', 'palefootman', 'redhandmaid', 'castlehalberd', 'rimeraider', 'rimesinger', 'dustviper', 'fangcaster', 'squibsapper', 'squibgunner', 'capling', 'glowgill', 'malletclown', 'knifethrower', 'marginhare', 'inkscribe', ...GREAT_GUARDS, 'dancingbear']);
 /** Those who stand off and shoot down a marked line: the gunner's pistol, the hexer's bolt of shadow, the arbalest's crossbow, a giant's boulder, a cinderkin's fire, a demon's burning skull, the tomb's scarabs and its noon, a star, a drop of blood. */
-const SHOOTERS = new Set(['gunner', 'darkelfhexer', 'darkdwarfbolt', 'cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', 'starreader', 'redhandmaid', 'rimesinger', 'fangcaster', 'squibgunner', 'glowgill', ...GREAT_CASTERS]);
+const SHOOTERS = new Set(['gunner', 'darkelfhexer', 'darkdwarfbolt', 'cyclopshurler', 'stoneseer', 'embercaster', 'flamecaller', 'hellcaller', 'embalmer', 'sunvizier', 'starreader', 'redhandmaid', 'rimesinger', 'fangcaster', 'squibgunner', 'glowgill', 'knifethrower', 'inkscribe', ...GREAT_CASTERS]);
 /** The dark elves: their steel leaves violet light, not gold. */
 const ELVES = new Set(['darkelfblade', 'darkelfhexer', 'shadowguard']);
 /** The dark dwarfs: their iron leaves the light of the forge. */
@@ -136,6 +142,9 @@ const SQUIBS = new Set(['squibsapper', 'squibgunner']);
 const WAKE = new Set(['rimeraider', 'rimesinger']);
 /** The mushroom-folk of the Undercap: spores, and the blue light of them. */
 const CAPFOLK = new Set(['capling', 'glowgill']);
+/** The company of the Midnight Carnival: light bulbs, and somebody is laughing. */
+const FAIRFOLK = new Set(['malletclown', 'knifethrower']);
+const TALEFOLK = new Set(['marginhare', 'inkscribe']);
 /** What each shooter throws, and the line it marks first. */
 const SHOT = {
   darkelfhexer: ['hexbolt', HEX_BOLT], darkdwarfbolt: ['ironbolt', IRON_BOLT],
@@ -143,7 +152,7 @@ const SHOT = {
   embercaster: ['emberbolt', EMBER_BOLT], flamecaller: ['sunbolt', EMBER_BOLT],
   hellcaller: ['skullbolt', HELL_BOLT], embalmer: ['scarabbolt', TOMB_BOLT], sunvizier: ['noonlance', TOMB_BOLT],
   bloodacolyte: ['bloodbolt', COURT_BOLT], mothcaller: ['mothbolt', COURT_BOLT],
-  starreader: ['starbolt', STAR_BOLT], redhandmaid: ['blooddrop', BLOOD_BOLT], rimesinger: ['rimeshard', RIME_BOLT], fangcaster: ['venomdart', VENOM_BOLT], squibgunner: ['squibrocket', SQUIB_BOLT], glowgill: ['sporeball', SPORE_BOLT],
+  starreader: ['starbolt', STAR_BOLT], redhandmaid: ['blooddrop', BLOOD_BOLT], rimesinger: ['rimeshard', RIME_BOLT], fangcaster: ['venomdart', VENOM_BOLT], squibgunner: ['squibrocket', SQUIB_BOLT], glowgill: ['sporeball', SPORE_BOLT], knifethrower: ['thrownknife', KNIFE_BOLT], inkscribe: ['inkgout', INK_BOLT],
 };
 /** What src/data/grandBosses.js says of one of the guards of the two great halls. */
 const guard = (type, build) => {
@@ -196,6 +205,11 @@ export const DEFS = {
   squibgunner: guard('squibgunner', buildSquibgunner),
   capling: guard('capling', buildCapling),
   glowgill: guard('glowgill', buildGlowgill),
+  malletclown: guard('malletclown', buildMalletclown),
+  knifethrower: guard('knifethrower', buildKnifethrower),
+  marginhare: guard('marginhare', buildMarginhare),
+  inkscribe: guard('inkscribe', buildInkscribe),
+  dancingbear: guard('dancingbear', buildDancingbear),
 };
 
 export const FX = {
@@ -285,6 +299,12 @@ FX.fangcaster = { ...FX.pirate, ...VIPER_FX, burst: [VIPER.sand, VIPER.silk, VIP
 const SPORE_FX = { spark: [SPORE.white, SPORE.glowHi, SPORE.glow], tele: SPORE.glow };
 FX.capling = { ...FX.pirate, ...SPORE_FX, burst: [SPORE.cap, SPORE.white, SPORE.gill], death: [SPORE.cap, SPORE.gill, SPORE.moss, SPORE.puff], plateY: 1.9 };
 FX.glowgill = { ...FX.pirate, ...SPORE_FX, burst: [SPORE.violet, SPORE.glow, SPORE.gill], death: [SPORE.violetDeep, SPORE.bark, SPORE.glow, SPORE.violetHi], plateY: 3 };
+const FAIR_FX = { spark: [CARNIVAL.white, CARNIVAL.bulbHi, CARNIVAL.bulb], tele: CARNIVAL.bulb };
+FX.malletclown = { ...FX.pirate, ...FAIR_FX, burst: [CARNIVAL.cream, CARNIVAL.red, CARNIVAL.bulb], death: [CARNIVAL.red, CARNIVAL.cream, CARNIVAL.plum, CARNIVAL.teal], plateY: 3.1 };
+FX.knifethrower = { ...FX.pirate, ...FAIR_FX, burst: [CARNIVAL.teal, CARNIVAL.cream, CARNIVAL.white], death: [CARNIVAL.red, CARNIVAL.cream, CARNIVAL.night, CARNIVAL.teal], plateY: 3.2 };
+FX.marginhare = { ...FX.pirate, spark: [TALE.white, TALE.goldHi, TALE.gold], tele: TALE.goldHi, burst: [TALE.hare, TALE.hareHi, TALE.ink], death: [TALE.hare, TALE.hareHi, TALE.wax, TALE.paper], plateY: 3.1 };
+FX.inkscribe = { ...FX.pirate, spark: [TALE.white, TALE.blueHi, TALE.inkHi], tele: TALE.blueHi, burst: [TALE.ink, TALE.inkHi, TALE.wash], death: [TALE.ink, TALE.inkHi, TALE.inkDeep, TALE.paperDeep], plateY: 3.1 };
+FX.dancingbear = { ...FX.pirate, spark: [0xfff0b8, 0xffc860, 0xffffff], tele: 0xffc860, burst: [0x6a4630, 0xa82830, 0xc89438], death: [0x38241a, 0x6a4630, 0xa82830, 0xffd880], plateY: 3.9, heavy: true };
 FX.drownedpirate = {
   ...FX.cursedpirate,
   spark: [0xd0f6ff, 0x6ae8ff, 0xffffff],
@@ -610,8 +630,10 @@ function firePistol(m, ax, ay, az, looksOnly) {
   const blood = CASTLE.has(m.type);
   const venom = VIPERS.has(m.type);
   const squib = SQUIBS.has(m.type);
+  const knife = m.type === 'knifethrower';
+  const ink = m.type === 'inkscribe';
   // The hexer's bolt leaves the knot of shadow in its hand; a giant's boulder, a cinderkin's fire and the rest leave theirs.
-  if (gun && (hex || rock || fire || tint || star || blood || venom || squib)) gun.getWorldPosition(at);
+  if (gun && (hex || rock || fire || tint || star || blood || venom || squib || knife || ink)) gun.getWorldPosition(at);
   const dist = Math.hypot(ax - m.x, az - m.z);
   m.shotAt = [ax, ay, az];
   const T = looksOnly ? Math.max(0.12, felBoltMs(dist) / 1000 - (m.t || 0)) : Math.max(0.12, dist / FEL_BOLT.speed);
@@ -678,6 +700,22 @@ function firePistol(m, ax, ay, az, looksOnly) {
     scatter(g, at.x, at.y, at.z, [SPORE.glowHi, SPORE.glow, SPORE.violet], 12, 3.4, 0.08, 0.5, -0.5, 0.7);
     g.audio.tone(392, 0.4, 'sine', 0.1, 60);
     g.audio.tone(588, 0.3, 'triangle', 0.05, -30);
+    return;
+  }
+  if (knife) {
+    // Nothing burns: a wink of the steel, and the air it turns over in.
+    g.vfx?.flash?.(at.x, at.y, at.z, 0xdce8ff, 1.3, 0.1);
+    scatter(g, at.x, at.y, at.z, [CARNIVAL.white, CARNIVAL.moon, CARNIVAL.ironHi], 7, 3, 0.06, 0.22, 1, 0.4);
+    g.audio.tone(1900, 0.1, 'triangle', 0.06, -1100);
+    g.audio.tone(330, 0.3, 'sine', 0.06, 120);
+    return;
+  }
+  if (ink) {
+    // Nothing burns here either: it is wet, and there is a lot of it.
+    g.vfx?.flash?.(at.x, at.y, at.z, TALE.wash, 1.2, 0.1);
+    scatter(g, at.x, at.y, at.z, [TALE.ink, TALE.inkDeep, TALE.inkHi], 14, 3.8, 0.1, 0.4, 9, 1.1);
+    g.audio.tone(240, 0.16, 'sine', 0.12, -130);
+    g.audio.tone(900, 0.06, 'triangle', 0.04, -600);
     return;
   }
   if (squib) {
@@ -1038,6 +1076,8 @@ function warmed(m, t) {
   else if (WAKE.has(m.type)) m.model.mat.emissive.setRGB(k * 0.14, k * 0.5, k * 0.6);
   else if (CAPFOLK.has(m.type)) m.model.mat.emissive.setRGB(k * 0.3, k * 0.5, k * 0.8);
   else if (VIPERS.has(m.type)) m.model.mat.emissive.setRGB(k * 0.4, k * 0.62, k * 0.06);
+  else if (FAIRFOLK.has(m.type)) m.model.mat.emissive.setRGB(k * 0.9, k * 0.5, k * 0.2);
+  else if (TALEFOLK.has(m.type)) m.model.mat.emissive.setRGB(k * 0.5, k * 0.56, k * 0.7);
   else if (SQUIBS.has(m.type)) m.model.mat.emissive.setRGB(k * 1.1, k * 0.5, k * 0.06);
   else if (DWARFS.has(m.type) || CINDERKIN.has(m.type)) m.model.mat.emissive.setRGB(k * 1.1, k * 0.42, 0.0);
   else if (m.type === 'stoneseer') m.model.mat.emissive.setRGB(k, k * 0.7, 0.05);

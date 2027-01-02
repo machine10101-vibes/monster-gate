@@ -13,10 +13,11 @@ import { joints, near, screen } from './support/monsterScreen.js';
  */
 
 const TYPES = Object.keys(BOSS_SPECIALS);
-/** The boss of every instance in the game. */
+/** The boss of every instance in the game, and the lesser ones of the two that give theirs one too. */
 const INSTANCE_BOSSES = [
   'giantbudgedragon', 'darksycledragon', 'volcanum', 'yetiking', 'grandiose', 'sobekar', 'pirateking', 'darkprince', 'blackrockking', 'cyclopsking', 'magmalord',
   'giantrat', 'pittyrant', 'greatsphinx', 'holyjuggernaut', 'shadowking', 'varkarn', 'morrowgaunt', 'bellwarden', 'velthra', 'skyrend', 'quagmaw', 'grimthresh', 'sunwyrm', 'undyinglord',
+  'strongman', 'dapplegrin', 'pennyseer', 'farrows', 'ringmaster', 'foldedknight', 'inkblot', 'paperqueen', 'cranewyrm', 'unfinished',
 ];
 const spOf = (sp, n = 1) => [0, 0, 0, 0, sp.move?.d || 8, n];
 

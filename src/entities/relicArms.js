@@ -212,6 +212,28 @@ const BLADES = {
       return vein(p.a, p.s, 8, 7, 0.36) ? lit(C.eye) : p.d < 0.45 ? met(C.ridge) : met(tone(C.body, cut(p.a, p.s, 31, 4)));
     },
   }),
+  // A pen: the nib of one, cut for a large hand, with the small print up either side of the slit. It is not dry.
+  storybook: (C) => ({
+    path: [[0, 0], [0, 1]], curve: false,
+    l: line([0, 0.62], [0.1, 0.5], [0.24, 0.98], [0.42, 1.04], [0.62, 0.66], [0.84, 0.24], [1, 0]), r: line([0, 0.62], [0.1, 0.5], [0.24, 0.98], [0.42, 1.04], [0.62, 0.66], [0.84, 0.24], [1, 0]),
+    h: 1.7, bevel: 1.7, grind: 0.8,
+    coat: (p) => {
+      const s = Math.abs(p.s), hole = Math.hypot(p.s, p.a - 8.6);
+      if (hole < 1.25) return null;
+      if (hole < 2) return met(GOLD);
+      if (p.a > 9 && s < 0.34) return p.t > 0.6 ? lit(C.eye) : 0x07080c;
+      if (p.t > 0.72 + Math.sin(p.s * 2) * 0.03) return p.s < -0.4 && p.t < 0.84 ? 0xa8b8f0 : C.dark;
+      if (p.d < 0.45) return met(0xfff0c8);
+      if (p.d < 1.1) return met(GOLD);
+      const row = mod(p.a, 1.5) < 0.62;
+      return row && p.t > 0.06 && s > 0.9 && hash3(Math.floor(p.a / 1.5), Math.floor(p.s * 1.3), 0, 5) > 0.24 ? met(C.ridge) : met(tone(C.body, p.s < 0 ? 1.15 : 0.9));
+    },
+    // The drop it has been carrying about, and what it has run down and written on the way.
+    extra: (f, z, len) => {
+      f.orb(0, 0, z + len - 2.2, 1.5, 1.5, 2.4, (x, y, q) => (x < -0.2 && q > 0 && q < 0.6 ? 0xd8e4ff : q < -0.5 ? lit(C.eye) : C.dark));
+      for (const s of [-1, 1]) f.tube([[s * 2.4, 0, z + 0.6], [s * 6.6, 0, z + 3.4], [s * 9, 0, z + 1.2], [s * 7.4, 0, z - 1.4], [s * 5.8, 0, z + 0.8]], [1.1, 0.7], (t, q, x, y, w, side) => (side > 0.5 ? 0xe0d8c4 : mod(t * 13, 1) < 0.4 ? 0x3c3840 : C.ridge));
+    },
+  }),
 };
 
 /** Hilt of a relic: bound grip, two collars and a pommel in the dungeon's stuff. */
@@ -219,7 +241,7 @@ function hilt(f, C, key, z0, z1, r) {
   const wrap = {
     dawnthrone: wraps.wire(GOLD, 0xffffff, 5, 4), hellthrone: wraps.cross(C.ridge, C.dark, lit(C.eye), 4.6), sangrave: wraps.wire(C.ridge, 0xffffff, 4, 5),
     varkarn: wraps.scale(C.body, C.dark, C.horn, 2.6), sobekar: wraps.scale(C.body, C.dark, C.ridge, 2.2), drycistern: wraps.scale(C.horn, C.dark, C.ridge, 2.3), hollowmere: wraps.cross(C.ridge, C.dark, met(C.horn), 4.8),
-    ice: wraps.rag(0xe8f0f8, 0xa8bccc, 3), grimthresh: wraps.rag(0xc8a060, 0x7a5a30, 5), sewers: wraps.rag(0x4a4460, 0x1a1626, 7), morrow: wraps.rag(0x9a8a70, 0x4c4030, 2),
+    ice: wraps.rag(0xe8f0f8, 0xa8bccc, 3), grimthresh: wraps.rag(0xc8a060, 0x7a5a30, 5), sewers: wraps.rag(0x4a4460, 0x1a1626, 7), morrow: wraps.rag(0x9a8a70, 0x4c4030, 2), storybook: wraps.rag(0xa89e88, 0x38353c, 4),
   }[key] ?? wraps.wind(LEATHER, shade(LEATHER, 0.5), 2.4);
   f.lathe(z0, z1, (z) => r + Math.sin(((z - z0) / (z1 - z0)) * Math.PI) * 0.25, wrap);
   ring(f, z0 + 0.3, r, C.metal, { w: 0.9 });
@@ -403,6 +425,26 @@ const STAFFS = {
       for (const [x, up, c] of [[17.6, -2.4, C.eye], [11.4, -10.6, C.horn], [19.8, 7, C.ridge]]) for (const y of [-1, 1]) f.orb(s * x, y * 2.6, z + up, 2.9, 1.3, 2.9, (dx, dy, dz) => { const r = Math.hypot(dx, dz); return r < 0.34 ? met(0xd8e4ea) : r > 0.84 ? met(C.metal) : dx * dz > 0 ? shade(c, 0.72) : 0x2c3a44; });
       for (const [x, up, l, r] of [[4, -18, 6, 1.4], [8.6, -16, 9, 1.7], [13, -12, 6, 1.4], [16.8, -7, 10, 1.7], [20.6, 3, 6, 1.3]]) f.tube([[s * x, 0, z + up + 3], [s * x, 0, z + up - l]], [r, 0.25], (t, q, a, b, c, side) => (side > 0.5 || t > 0.8 ? 0xffffff : t > 0.35 ? C.horn : C.ridge));
       shard(f, [s * 18, 0, z + 12], [s * 24, 0, z + 21], 1.7, [C.ridge, 0xffffff, shade(C.ridge, 0.7)], { glow: false });
+    }
+  },
+  // Sleight: a barber's pole, and five cards fanned out of the back of the hat. Pick one.
+  carnival(f, C, z) {
+    f.lathe(-32, z - 15, prof([-32, 1.8], [z - 15, 2.3]), (q, a) => { const v = mod(q / 11 + a / (Math.PI * 2), 1); return v < 0.06 || Math.abs(v - 0.5) < 0.03 ? met(GOLD) : v < 0.5 ? C.ridge : tone(C.horn, 0.8); });
+    // His collar, with a bulb for a stud.
+    f.lathe(z - 18, z - 8, prof([z - 18, 4], [z - 9, 6.4], [z - 8, 6]), (q, a) => (q < z - 17 || q > z - 9 ? met(GOLD) : tone(C.body, Math.sin(a * 9) > 0.3 ? 1.5 : 1.1)));
+    for (const s of [-1, 1]) f.orb(0, s * 5.6, z - 13, 1.6, 1.6, 1.6, lit(C.eye));
+    // The cards: a moon, a penny, a star, a rose and a joker, or so they say; their backs are all the same.
+    for (let i = 0; i < 5; i++) {
+      const a = (i - 2) * 0.3, c = Math.cos(a), s = Math.sin(a), y0 = (i - 2) * 1.05;
+      f.fill(-25, y0 - 0.5, z - 6, 25, y0 + 0.5, z + 30, (x, y, q) => {
+        const u = x * c - (q - z + 5) * s, v = x * s + (q - z + 5) * c - 25.6, e = Math.min(5.4 - Math.abs(u), 8.6 - Math.abs(v));
+        if (e < 0) return null;
+        if (e < 0.7) return met(GOLD);
+        if (y > y0) return Math.abs(mod(u + v, 4) - 2) < 0.4 || Math.abs(mod(u - v, 4) - 2) < 0.4 ? met(GOLD) : C.ridge;
+        const r = Math.hypot(u, v);
+        const on = [r < 4.2 && Math.hypot(u - 2, v - 0.6) > 3.6, r < 3.8 && r > 1.2, r < 4.6 && Math.cos(Math.atan2(u, v) * 5) * 1.3 + 2.8 > r, r < 3.9 && mod(r * 1.1 - Math.atan2(v, u) * 0.5, 1.6) > 0.6, Math.abs(u) + Math.abs(v) * 0.6 < 3.4][i];
+        return on ? [0x2c4a88, 0x9a5a34, met(GOLD), C.ridge, C.body][i] : e < 1.5 ? C.ridge : 0xd8ceb6;
+      });
     }
   },
   // A kettle wants a fire: a length of pipe, a burner at the head of it, and a flue up either side with the heat coming off.

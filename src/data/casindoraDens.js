@@ -14,7 +14,8 @@
  * the sunken gatehouse in the dark wood east of Sylvaranth (src/data/grandDens.js); Castle Hollowmere under its lake, and
  * the Loomdeep under the Temple of the Vine (src/data/greatDens.js); and two on Noreldin built the same way, the Rimewake and
  * the Dry Cistern (src/data/lowDens.js), with two of the same kind here, the Undercap and the Squibworks
- * (src/data/lowCasDens.js).
+ * (src/data/lowCasDens.js), and two between those and the great ones, five bosses long: the Midnight Carnival behind the Torn
+ * Tent and the Unwritten Tale inside the Open Book (src/data/midCasDens.js).
  *
  * Pure data and plain functions, shared by the client's den builder (src/world/casindoraDens.js), the World 1 server
  * (which spawns the dens' monsters and the mine's ore nodes, and cannot import the world builder) and the tests.
@@ -29,6 +30,7 @@ import { ORRERY_DEN, SANGRAVE_DEN } from './grandDens.js';
 import { HOLLOWMERE_DEN, LOOMDEEP_DEN } from './greatDens.js';
 import { CISTERN_DEN, RIMEWAKE_DEN } from './lowDens.js';
 import { SQUIBWORKS_DEN, UNDERCAP_DEN } from './lowCasDens.js';
+import { CARNIVAL_DEN, STORYBOOK_DEN } from './midCasDens.js';
 
 const T = CAS_TILE;
 const padOf = (id) => PADS.find((p) => p.id === id);
@@ -491,6 +493,9 @@ export const CAS_DENS = {
   // And Casindora's own two (src/data/lowCasDens.js).
   undercap: UNDERCAP_DEN,
   squibworks: SQUIBWORKS_DEN,
+  // And the two between (src/data/midCasDens.js).
+  carnival: CARNIVAL_DEN,
+  storybook: STORYBOOK_DEN,
 };
 
 CAS_DENS.orrery.outer = lonelyDoor('fallen-sphere', 5);
@@ -503,6 +508,8 @@ CAS_DENS.hollowmere.outer = lonelyDoor('drowned-road', -7);
 CAS_DENS.loomdeep.outer = lonelyDoor('silent-well', -5);
 CAS_DENS.undercap.outer = lonelyDoor('hollow-stump', -4);
 CAS_DENS.squibworks.outer = lonelyDoor('powder-door', -5);
+CAS_DENS.carnival.outer = lonelyDoor('torn-tent', -5);
+CAS_DENS.storybook.outer = lonelyDoor('open-book', -4);
 CAS_DENS.blackrock.outer = blackrockDoor();
 CAS_DENS.deeps.outer = durnhalDoor();
 CAS_DENS.mine.outer = copperholdDoor();

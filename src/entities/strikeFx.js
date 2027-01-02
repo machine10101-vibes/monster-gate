@@ -51,6 +51,12 @@ const OF = {
   squibsapper: 'steel', squibgunner: 'fire', kegtusk: 'fire', madamsquib: 'fire', bangbottle: 'fire',
   // The Undercap's.
   capling: 'steel', glowgill: 'star', bolete: 'stone', amanita: 'silver', puffgut: 'stone',
+  // The Midnight Carnival's.
+  malletclown: 'gold', knifethrower: 'silver', strongman: 'steel', farrows: 'fire',
+  dancingbear: 'claw', dapplegrin: 'gold', ringmaster: 'moon',
+  // The Unwritten Tale's.
+  unfinished: 'silver', inkblot: 'shadow', cranewyrm: 'silver', joustsnail: 'steel',
+  foldedknight: 'silver', paperqueen: 'gold', marginhare: 'steel', inkscribe: 'shadow',
 };
 const THRONE = /^(throne|dusk|umbra|void|gloom|night|shade|shadow)/;
 export const edgeOf = (type) => EDGE[OF[type] || (THRONE.test(type) ? 'shadow' : 'claw')];

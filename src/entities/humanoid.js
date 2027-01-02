@@ -1152,6 +1152,8 @@ export function buildHumanoid(o = {}) {
     thigh: [[legR, 'legR'], [legL, 'legL']],
     knee: [[kneeR, 'legR'], [kneeL, 'legL']],
     foot: [[ankleR, 'legR'], [ankleL, 'legL']],
+    // One arm alone, for a suit whose two sleeves are not alike. The left one is sculpted as it is worn, outward toward -x.
+    shoulderR: [[armR, 'armR']], shoulderL: [[armL, 'armL']], forearmR: [[elbowR, 'armR']], forearmL: [[elbowL, 'armL']], handR: [[wristR, 'armR']], handL: [[wristL, 'armL']],
   };
   const outfit = ['helm', 'chest', 'arms', 'legs', 'boots'].map((slot) => c.armor?.[slot] || '').join();
   const coat = [];

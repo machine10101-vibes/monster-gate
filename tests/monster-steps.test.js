@@ -44,12 +44,22 @@ const WALKERS = [
   ['puffgut', 1.1, 2.8, 0.24, ['wander', 'recover'], null],
   ['amanita', 1.3, 3.5, 0.16, ['wander', 'bridalwaltz'], null],
   ['bolete', 1.2, 3, 0.2, ['wander', 'hedgelayer'], null],
+  // The Midnight Carnival's.
+  ['dancingbear', 1.2, 2.9, 0.15, ['wander'], null],
+  ['malletclown', 1.2, 3, 0.15, ['wander'], null],
+  ['knifethrower', 1.2, 3, 0.15, ['wander'], null],
+  ['strongman', 1.2, 3, 0.16, ['wander', 'giantswing', 'bullcharge', 'deadlift', 'recover'], null],
+  ['farrows', 1.3, 3.4, 0.16, ['wander', 'pinwheel', 'somersault', 'tightrope', 'recover'], null],
   // The Squibworks'.
   ['squibsapper', 1.2, 3.7, 0.15, ['wander'], null],
   ['squibgunner', 1.2, 3.1, 0.15, ['wander'], null],
   ['kegtusk', 1.2, 3.4, 0.2, ['wander', 'powderrush', 'fusespin', 'stampfire', 'recover'], null],
   ['madamsquib', 1.3, 3.6, 0.16, ['wander', 'catherinewheel', 'rocketride'], null],
   ['bangbottle', 1.2, 3.1, 0.2, ['wander', 'drillrush'], null],
+  // The Unwritten Tale's.
+  ['inkblot', 1.2, 3, 0.2, ['wander', 'runoff', 'slurp', 'tendrils', 'recover'], null],
+  ['cranewyrm', 1.4, 3.7, 0.25, ['wander', 'wingfold', 'whitebreath', 'confetti', 'recover'], null],
+  ['unfinished', 1.2, 3.1, 0.2, ['wander', 'underline', 'strikeout', 'crumple', 'recover'], null],
   // (The stone goes into the floor when he drives it in, which is what 'windup' is: tests/wellbreaker-model.test.js.)
   ['wellbreaker', 1.2, 3, 0.7, ['wander', 'wellswing', 'cavein', 'brickrush', 'recover'], null],
   // (Weed hangs from the rim of his shell, and is under him when he lies on it.)
