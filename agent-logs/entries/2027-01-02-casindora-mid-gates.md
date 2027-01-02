@@ -57,13 +57,21 @@ Times are UTC, 2027-01-02. Task: Casindora's mid gates.
 | 07:27 | 1 | `den-monsters` again | `strongman stands -0.016 from the ground`, the Farrows -0.011 | The same; the test stops at its first failure, so each hid the next | All sixteen measured at once and trimmed; 18 of 18 pass |
 | 07:29 | 1 | Whole suite, `monster-faces` | 16 faces missing | They wait for the last model to be finished | Made with `scripts/monster-faces.mjs`; pass |
 | 07:31 | 1 | Looking at the faces | the snail and Thousandfold tiny in theirs | Long noses, taken from the front | Taken from the side, near to |
+| 07:37 | 1 | Whole suite, `glow-nan-guard` | `wrap the base in max(..., 0.0)`: three in `carnivalProps.js` and `storybookLand.js` | A power of a number that may be negative draws broken pixels on some cards | Wrapped; passes, and both halls draw with no shader errors |
 
 ## Checklists
 - 161 cards added and claimed ("doing"): 16 monsters, 26 armor, 18 weapons, 8 materials, 93 environment. Icons: nothing new on that list,
   which has no item icons drawn from models. To be marked done, and the Google Drive copies made again, once this is live.
 
 ## Checks
-CHECKS
+- Whole suite, in parts: game tests 5,926 pass and 4 failed (Highmead's field, two about faces not yet made, the shaders' `pow()`); all four were put right
+  and their files pass (10, 1, 3 and 4). Server tests 750 of 750. Persistence 63 of 63. The tests nearest the last edits were run again after them:
+  `den-monsters` 18, `grand-bosses` 150, `boss-specials` 42, `monster-steps` 417, `monster-blows` 186, `monster-same-view` 186, `mid-dens` 10.
+- `npm run build`: passes. `node server/scripts/smoke.mjs`: two clients, move and chat in sync, healthy.
+- In the game, for both gates: move, attack, evade, the quest giver found in the village and the quest taken, the visit to the gate counted, in, about, and out again; no
+  errors on the page.
+- Looked at: every hall of both with its monsters, both gates' grounds, all sixteen monsters' sheets, portraits and specials, the scribe's ink in flight, every piece of gear.
+- Not seen: a whole fight to the death by a party in World 1. The tests cover its parts.
 
 ## Known, and left
 - The Carousel-horse suit draws about 411,000 triangles, the most of any suit; Dapplegrin 104,000, the Blot 112,000 and Thousandfold 102,000, each
