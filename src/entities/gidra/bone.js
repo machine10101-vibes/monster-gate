@@ -8,9 +8,11 @@ import longmarrow from './bosses/longmarrow.js';
 import karthoum from './bosses/karthoum.js';
 import coralwarden from './mobs/coralwarden.js';
 import drownedsinger from './mobs/drownedsinger.js';
+import reefcrawler from './mobs/reefcrawler.js';
+import sharkhulk from './mobs/sharkhulk.js';
 
 /** Who holds the Bone Choir (src/data/gidraBosses.js): its bosses in the order they are met, then its guards. */
 export const BONE = [
   tollkeeper, lanternjaw, sisterveil, bonecantor, reefboxer, nautilarch, longmarrow, karthoum,
-  coralwarden, drownedsinger,
+  coralwarden, drownedsinger, reefcrawler, sharkhulk,
 ];
