@@ -6,8 +6,11 @@ import oruyen from './bosses/oruyen.js';
 import peachstone from './bosses/peachstone.js';
 import thresholdlion from './bosses/thresholdlion.js';
 import whitefeather from './bosses/whitefeather.js';
+import doorguardian from './mobs/doorguardian.js';
+import jadehalberd from './mobs/jadehalberd.js';
 
 /** Who holds the Jade Court (src/data/gidraBosses.js): its bosses in the order they are met, then its guards. */
 export const JADE = [
   thresholdlion, brotherkettle, whitefeather, greatbell, koiempress, ninefold, peachstone, oruyen,
+  jadehalberd, doorguardian,
 ];
