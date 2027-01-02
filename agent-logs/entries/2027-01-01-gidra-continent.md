@@ -37,8 +37,13 @@
 
 ## Release
 
-- Not merged. The owner asked to merge and publish on 2027-01-01. The release itself is recorded below once it is done.
+- The owner asked to merge and publish on 2027-01-01. Before merging, on 40ce75381 with main merged in: build and smoke passed, whole suite 6,418 of 6,418, persistence 63 of 63 (16:38), and every check on #1063 passed.
+- Merged as 620e11598 (#1063) at 16:39. "Build and publish GitHub Pages" (53167309231) and "World 1 production verification" (53167309192) passed. monstergate.online serves Gidra's map picture, data and terrain files.
+- World 1: a Render deploy of 620e11598 that this task has no record of starting (dep-dcrtvatckfvc73e4iv5g) went live at 17:19. This task's own deploy of the same commit (dep-dcs3vn2jnfac73ahlp20) went live on 2027-01-02 at 00:09. `/healthz` reports build 620e11598487.
+- Supabase: the `admin` function updated itself to version 51 at 16:40. Its ten source files match main, with the new northern limit, and a call without sign-in answers 401. No other function needed it, and there was no database migration.
+- Not checked after the release: playing on Gidra on the live site, a real phone, and two players on World 1 together.
 
 ## Checklists
 
-- 54 cards added to the end of the environment checklist under "Gidra" and claimed. They are marked done, and the Google Drive copies renewed, once it is live.
+- 54 cards added to the end of the environment checklist under "Gidra", with pictures, and marked done on 2027-01-02.
+- The environment list's Google Drive copies were renewed on 2027-01-02: four pages and four PDFs, 1,308 of 1,308 done. `pdf.mjs` passed all four. The eight copies they replace are in the trash.
