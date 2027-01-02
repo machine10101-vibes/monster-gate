@@ -109,7 +109,7 @@ export const SPEC = {
 export default puppetMob('liondog', SPEC, {
   look: L, height: 1.7, reach: 1.5, tones: { bite: [520, 0.2, 'square', 0.06, 160], pounce: [620, 0.26, 'triangle', 0.1, 380] },
   land: {
-    bite(m, { g, at, sfx }) { edge(g, L, m.x, m.y + 0.8, m.z, m.yaw, 1.9, { sweep: 1.2, thick: 0.8, life: 0.16 }); scatter(g, L, at.x, at.y + 0.5, at.z, 6, { size: 0.1, spread: 2, up: 2, life: 0.4 }); sfx?.(300, 0.1, 'square', 0.09, 260); sfx?.(1567, 0.3, 'sine', 0.05, -20); },
+    bite(m, { g, at, sfx }) { edge(g, L, m.x, m.y + 0.8, m.z, m.yaw, 1.9, { sweep: 1.2, thick: 0.8, life: 0.16 }); scatter(g, at.x, at.y + 0.5, at.z, [L.hi, L.hue, L.deep], 6, 2, 0.1, 0.4, 9, 2); sfx?.(300, 0.1, 'square', 0.09, 260); sfx?.(1567, 0.3, 'sine', 0.05, -20); },
     pounce(m, { g, at, sfx }) { boom(g, L, at.x, at.y, at.z, 1.4, { k: 0.4, light: 1 }); hoop(g, GILT, at.x, at.y, at.z, 0.3, 1.5, { secs: 0.1, n: 6, k: 0.4, heave: false }); thud(g, 90, 340, 0.1); for (const f of [1567, 2093]) sfx?.(f, 0.4, 'sine', 0.06, -20); },
   },
 });

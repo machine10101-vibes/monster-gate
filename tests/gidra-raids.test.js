@@ -121,3 +121,11 @@ test('the three who send hunters there stand at their camp behind the Landing', 
   const camp = src('../src/world/gidraCamp.js');
   for (const giver of new Set(GIDRA_QUESTS.map((q) => q.giverNpc))) assert.ok(camp.includes(`id: '${giver}'`), giver);
 });
+
+test('what is worn from them adds no more to a hit than the best there was, so World 1\'s limits on one still hold', () => {
+  const theirs = (g) => !!GIDRA_BOSSES[g.monster];
+  const most = (kind, slot, who) => Math.max(0, ...GEAR.filter((g) => g.type !== 'weapon' && g.slot === slot && who(g)).map((g) => g.bonus?.[kind] || 0));
+  for (const kind of ['melee', 'ranged', 'spell']) for (const slot of ['helm', 'neck', 'ring', 'cape', 'shield', 'book', 'quiver']) {
+    assert.ok(most(kind, slot, theirs) <= most(kind, slot, (g) => !theirs(g)), `${kind} from the ${slot}: ${most(kind, slot, theirs)}`);
+  }
+});

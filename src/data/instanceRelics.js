@@ -51,13 +51,15 @@ const sets = [
 function attributes(cls, t, instance) {
   // Low den trophies keep their stat tier, but are wearable on the first clear.
   const level = Math.min(t * 8, [...LOW_DENS, ...LOW_CAS_DENS, ...MID_CAS_DENS].find(d => d.kind === instance)?.level ?? Infinity);
-  const power = (3 + t) / 100;
+  // What is a share of a hunter's own (damage, criticals) stops growing at the fifth tier: World 1's limit on a hit is measured with it.
+  const share = Math.min(t, 5);
+  const power = (3 + share) / 100;
   switch (cls) {
     case 'warrior': return { reqLevel: level, bonus: { melee: power, stamina: 10 + 5 * t, hp: 10 * t } };
-    case 'ranger': return { reqAgility: level, bonus: { ranged: power, stamina: 10 + 5 * t, crit: 0.01 * t } };
+    case 'ranger': return { reqAgility: level, bonus: { ranged: power, stamina: 10 + 5 * t, crit: 0.01 * share } };
     case 'mage': return { reqSpirit: level, bonus: { spell: power + 0.02, mana: 10 * t, hp: 10 * t } };
     case 'paladin': return { reqDefense: level, def: 2 + t, bonus: { hp: 20 * t, melee: power / 2 } };
-    case 'rogue': return { reqAttack: level, reqAgility: level, bonus: { crit: 0.02 * t, melee: power / 2, stamina: 5 * t } };
+    case 'rogue': return { reqAttack: level, reqAgility: level, bonus: { crit: 0.02 * share, melee: power / 2, stamina: 5 * t } };
   }
 }
 
