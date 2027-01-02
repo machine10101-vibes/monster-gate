@@ -129,7 +129,8 @@ function dress(h) {
 
   // Down the ways: a lantern every few paces, and strings of them from wall to wall.
   S.ways(5.4, 0.75, 0.6, (lx, y, lz, yaw) => (S.count() % 3 ? post : stone)(lx, y, lz, yaw), { solid: 0.42, gap: 0.6 });
-  V.tunnels.forEach(([a, b, hw], t) => {
+  V.tunnels.forEach(([a, b, hw, more], t) => {
+    if (more?.over) return;
     const [A, B] = [H(a), H(b)];
     const L = Math.hypot(B.x - A.x, B.z - A.z);
     const [ux, uz] = [(B.x - A.x) / L, (B.z - A.z) / L];
@@ -137,7 +138,7 @@ function dress(h) {
   });
 
   // A rail along everything there is to fall off.
-  const rail = (lx, lz, yaw) => { h.put(m.rail, lx, h.sample(lx, lz) - 0.02, lz, yaw, 1); };
+  const rail = (lx, lz, yaw) => { h.put(m.rail[0], lx, h.sample(lx, lz) - 0.02, lz, yaw, 1); };
   for (const [a, b, hw, more] of V.tunnels) {
     if (!more?.over) continue;
     const [A, B] = [H(a), H(b)];

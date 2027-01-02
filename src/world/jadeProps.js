@@ -369,7 +369,7 @@ export function buildCourtGate(w = 4.6) {
 /** One leaf of it, hung at x 0 and reaching to +x, `w` wide: nine rows of gilt studs and a beast with a ring in its mouth. */
 export function buildGateLeaf(w = 4.6, h = 4.8) {
   const [K, G] = trio(5303);
-  K.boards([0, 0.05, 0.1], [0, h, 0], [w, 0, 0], 7, 0.2, LACQUER[0], { stuff: SKIN.WOOD });
+  K.boards([0, 0.05, -0.1], [0, h, 0], [w, 0, 0], 7, 0.2, LACQUER[0], { stuff: SKIN.WOOD });
   for (const y of [0.22, h * 0.5, h - 0.18]) K.box(0, y - 0.13, -0.15, w, y + 0.13, 0.15, GOLD_LO, { stuff: SKIN.BRASS });
   for (let r = 0; r < 7; r++) for (let k = 0; k < 6; k++) { const [x, y] = [0.44 + k * ((w - 0.88) / 5), 0.72 + r * ((h - 1.2) / 6.4)]; if (Math.abs(y - h * 0.5) < 0.24) continue; for (const s of [-1, 1]) K.orb([x, y, s * 0.11], [0.1, 0.1, 0.09], GOLD, { rows: 4, sides: 7, stuff: SKIN.BRASS }); }
   for (const s of [-1, 1]) both(K, G, [w - 0.62, h * 0.5, s * 0.16], s < 0 ? Math.PI : 0, () => { blobby(K, [0, 0.06, 0.06], [0.3, 0.3, 0.16], GOLD_HI, { sides: 9, rows: 5, stuff: SKIN.BRASS }); for (const e of [-1, 1]) G.orb([e * 0.12, 0.14, 0.2], 0.04, JADE_HI, { rows: 3, sides: 5 }); limb(K, Array.from({ length: 13 }, (_, k) => [Math.cos((k / 12) * TAU) * 0.24, -0.24 + Math.sin((k / 12) * TAU) * 0.24, 0.16]), 0.035, GOLD, { sides: 5, stuff: SKIN.BRASS }); });

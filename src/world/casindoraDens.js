@@ -38,6 +38,8 @@ import { worldSeconds } from './worldClock.js';
 const WATER = { 1: 'lake', 2: 'lava', 3: 'channel', 4: 'pool' };
 /** How far under the floor what fills a hole in it lies, its bed and its face, where that is not lava. */
 const DEPTHS = { stars: [3.4, 2.4], prism: [3.4, 2.4], clouds: [3.4, 2.2], blood: [1.8, 0.6] };
+/** What lies under a den at one height, whatever the floor over it does. */
+const LEVEL = { prism: true, clouds: true };
 /** ... and its colour on the map. */
 const ON_MAP = { stars: [24, 30, 84], prism: [40, 28, 84], clouds: [170, 186, 196], blood: [132, 14, 30], tide: [44, 150, 156], gore: [170, 24, 36], ichor: [226, 158, 40], ink: [34, 40, 96], midnight: [92, 30, 78] };
 /** How far down the rock goes where a floor has none: past the light, so that its bottom is never seen. */
@@ -69,6 +71,9 @@ export function buildCasDen(world, def, extra = null) {
   let P = null;
   let near = null;
   let minimap = null;
+  /** The floor that the depth of a hole at cell i is measured from. */
+  let lowest = null;
+  const over = (i) => (LEVEL[def.fluid] ? (lowest ??= P.floor.reduce((m, f, k) => (P.wet[k] === 2 ? Math.min(m, f) : m), Infinity)) : P.floor[i]);
 
   /** Heights of every cell: floors, sunk water and lava beds, and the cave walls rising round them. */
   function ensureGround() {
@@ -116,7 +121,7 @@ export function buildCasDen(world, def, extra = null) {
         const wet = P.wet[i];
         if (f >= 0 && P.open[i]) H[i] = wet === 3 ? f - 0.4 : f + (sewer ? 0 : (n - 0.5) * 0.08);
         else if (f >= 0 && wet === 1) H[i] = f - 1.4 - n * 0.6;
-        else if (f >= 0 && wet === 2) H[i] = f - (DEPTHS[def.fluid]?.[0] ?? 0.9);
+        else if (f >= 0 && wet === 2) H[i] = over(i) - (DEPTHS[def.fluid]?.[0] ?? 0.9);
         else if (f >= 0 && wet === 4) H[i] = f - 1.6;
         else if (f >= 0 && wet === 5) H[i] = f - DROP;
         // Something built stands here, on the floor.
@@ -178,7 +183,7 @@ export function buildCasDen(world, def, extra = null) {
         const wet = P.wet[i] || (eased ? shoreOf(i) : 0);
         if (!wet || wet === 5) continue;
         const f = P.floor[i];
-        (cells[WATER[wet]] ||= []).push({ under: !P.wet[i], x: OX + x, y: wet === 2 ? f - (DEPTHS[def.fluid]?.[1] ?? 0.45) : wet === 3 ? f - 0.12 : f - 0.35, z: OZ + z });
+        (cells[WATER[wet]] ||= []).push({ under: !P.wet[i], x: OX + x, y: wet === 2 ? over(i) - (DEPTHS[def.fluid]?.[1] ?? 0.45) : wet === 3 ? f - 0.12 : f - 0.35, z: OZ + z });
       }
     }
     for (const [k, list] of Object.entries(cells)) {

@@ -30,11 +30,13 @@ const rooms = (kind) => {
   const x = plan.rooms.reduce((a, r) => a + r.x, 0) / plan.rooms.length, z = plan.rooms.reduce((a, r) => a + r.z, 0) / plan.rooms.length;
   return { ...views, top: { cam: [[x, 420, z + 0.01], [x, 0, z]], open: true } };
 };
+/** The middle of a den's first way over a drop. */
+const cellBridge = (kind) => { const d = CAS_DENS[kind], [a, b] = d.tunnels.find((t) => t[3]?.over), [A, B] = [a, b].map((id) => d.rooms.find((r) => r.id === id)); return [(A.x + B.x) / 2, (A.z + B.z) / 2]; };
 export default {
   orrery: rooms('orrery'),
   sangrave: rooms('sangrave'),
-  prismvault: rooms('prismvault'),
-  jadecourt: rooms('jadecourt'),
+  prismvault: { ...rooms('prismvault'), bridge: { at: [cellBridge('prismvault')[0], cellBridge('prismvault')[1]], turn: 0 } },
+  jadecourt: { ...rooms('jadecourt'), bridge: { at: [110, 177], turn: 0 }, highBridge: { at: [150, 96], turn: 0 } },
   bonechoir: rooms('bonechoir'),
   piratecove: {
     arrive: { turn: 0, hud: true },
