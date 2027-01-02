@@ -4,7 +4,7 @@ import { ell, hoop as band, loft, path, vnoise, web } from '../../giantForm.js';
 import { boom, hoop, lane, later, scatter, thud } from '../../grand/looks.js';
 import { monsterEvents } from '../../monsterDice.js';
 import { blade } from '../carve.js';
-import { curl, curled, flip, placeOf, spot } from '../jadeKit.js';
+import { MILK, SEA, curl, flip, placeOf, spot } from '../jadeKit.js';
 import { GIDRA_LOOKS } from '../looks.js';
 import { GOLD, JADE_R, LACQUER, LAMP_L, clamp01, glowing, lit, metal, plain, scaled, toneAt } from '../paint.js';
 import { TAU, puppetBoss } from '../puppet.js';
@@ -16,9 +16,7 @@ import { TAU, puppetBoss } from '../puppet.js';
 const KIT = GRAND_KITS.koiempress.kit;
 const { atan2, cos, max, min, PI, sin } = Math;
 const [L, GILT, MIST] = [GIDRA_LOOKS.river, GIDRA_LOOKS.gold, GIDRA_LOOKS.cloud];
-const MILK = [0x5c5a5e, 0x88847e, 0xb0a89c, 0xcec6b6, 0xe2dccc, 0xf4f0e4];
 const EMBER = [0x300404, 0x5c0c08, 0x8a1a0e, 0xb02c14, 0xce4a20, 0xe67c40];
-const WATER = [0x061826, 0x0c3048, 0x14506e, 0x287694, 0x5ca6bc, 0xb4dce4];
 
 /* ------------------------------------------------------------ the body ------------------------------------------------------------ */
 const sides = (f) => [1, -1].flatMap(f);
@@ -93,9 +91,8 @@ const paint = {
   koi: (q) => { const k = isle(q); return (k > 0.66 ? red : k > 0.62 ? gilt : white)(q); },
   face: (q) => (Math.hypot(q.x, (q.z - 17) * 0.7) < 5.2 && q.y > 26 ? plain(EMBER, -0.04, { mottle: 0.1 }) : plain(MILK, -0.1, { mottle: 0.08 }))(q), gill: plain(EMBER, 0.1, { mottle: 0.04 }), lip: plain(EMBER, 0.1), throat: plain(LACQUER, -0.3), rouge: plain(LACQUER, 0.06), nostril: () => 0x2a1612,
   socket: metal(GOLD, -0.06), eye: glowing(LAMP_L, 0.06), pupil: () => 0x0a0608, trim: metal(GOLD, 0.1), jade: metal(JADE_R, 0.16), pearl: metal(MILK, 0.14), lacquer: metal(LACQUER, 0.06),
-  veil: silk, ray: (q) => toneAt(GOLD, lit(q, -0.02)), beard: plain(EMBER, 0.1), wave: curledWater(), foam: plain(MILK, 0.12, { mottle: 0.05 }),
+  veil: silk, ray: (q) => toneAt(GOLD, lit(q, -0.02)), beard: plain(EMBER, 0.1), ...SEA,
 };
-function curledWater() { const c = curled(WATER, { inlay: MILK, more: 0.02 }); return (q) => (q.shape.coil ? c(q) : toneAt(WATER, lit(q, 0.04 + 0.16 * sin(q.z * 0.9 + q.y * 1.6)))); }
 
 /* ------------------------------------------------------------ what it does ------------------------------------------------------------ */
 /** How far the tail of her is bent: up or down (`x`), and round to one side (`y`). */
