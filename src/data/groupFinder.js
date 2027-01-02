@@ -259,6 +259,10 @@ export function matchGroup(tickets, { now = 0, apart = () => false, order = (ids
           if (raid !== PARTY_GROUP) {
             // A raid goes with ten or not at all.
             if (size !== FINDER_SIZE) continue;
+            if (!quick) {
+              if (!fillable.has(instance)) fillable.set(instance, canFill(line.filter((t) => t.instances.includes(instance)), raid));
+              if (!fillable.get(instance)) continue;
+            }
             const picked = muster(anchor, line.filter((t) => t !== anchor && t.instances.includes(instance) && !(quick && t.full)), raid, !quick, apart);
             const everyone = picked?.flatMap(companyOf) || [];
             if (everyone.length === raid.size) return { instance, tickets: picked, quick, champions: [] };

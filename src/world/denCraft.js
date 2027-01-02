@@ -738,7 +738,7 @@ const POOL_LOOK = {
   // No floor: crystal below crystal, each course deeper and dimmer, in the colour of whichever side of the hub it is on, and light coming up between.
   prism: `
     vec3 eye = normalize(vW - cameraPosition); vec2 fall = eye.xz / max(0.25, -eye.y); col = vec3(0.004, 0.002, 0.012);
-    float turn_ = fract((atan(p.y - uHub.y, p.x - uHub.x) - 1.5708) / 6.2832 + 0.03); vec3 hue = pow(0.5 + 0.5 * cos(6.2832 * (turn_ * 0.82 + vec3(0.0, 0.67, 0.34))), vec3(1.6)) + 0.03;
+    float turn_ = fract((atan(p.y - uHub.y, p.x - uHub.x) - 1.5708) / 6.2832 + 0.03); vec3 hue = pow(max(0.5 + 0.5 * cos(6.2832 * (turn_ * 0.82 + vec3(0.0, 0.67, 0.34))), 0.0), vec3(1.6)) + 0.03;
     for (int i = 3; i >= 0; i--) { float k = float(i); vec2 q = p + fall * (1.2 + k * 3.4); vec2 s = plates(q * (0.42 + k * 0.05) + k * 17.0); float dim = 1.0 / (1.0 + k * 0.9); float top_ = step(0.34 + k * 0.06, s.y); float edge_ = smoothstep(0.09, 0.01, s.x); vec3 face = hue * (0.05 + 0.22 * fract(s.y * 9.0)) * mix(0.5, 1.1, smoothstep(0.0, 0.5, s.x)) * dim; col = mix(col, face, top_); col += hue * (edge_ * 0.5 * top_ + (1.0 - top_) * 0.05) * dim * (0.7 + 0.3 * sin(uTime * 0.7 + s.y * 30.0)); }
     col = col * 0.62 + hue * smoothstep(0.5, 0.0, lip) * 0.2; col += vec3(1.0) * step(0.965, h21(floor((p + fall * 2.0) * 3.0))) * smoothstep(0.3, 0.05, length(fract((p + fall * 2.0) * 3.0) - 0.5)) * 0.4 * (0.5 + 0.5 * sin(uTime * 1.3 + h21(floor((p + fall * 2.0) * 3.0)) * 90.0));`,
   // The tops of clouds a long way down, going slowly by, the sun on one side of them.

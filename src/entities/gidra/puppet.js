@@ -532,6 +532,8 @@ export function perform(m, dt, spec, k) {
 /** Its end: rows of poses by the seconds since it was struck down, kept out of the floor, and then whatever it goes to. */
 function dies(spec, m, dt, u, tools) {
   const D = spec.dies;
+  // Gone to nothing: there is no placing a hand in a body of no size.
+  if (!(m.obj.scale.x > 1e-4)) return;
   perform(m, dt, spec, { rows: D.rows, s: u, dead: true, u });
   if (D.balls) {
     const U = spec.U;

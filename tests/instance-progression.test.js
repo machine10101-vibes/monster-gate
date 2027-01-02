@@ -6,6 +6,7 @@ import { GEAR, SETS, gearById, setById } from '../src/data/catalog.js';
 import { monsterHitDamage } from '../src/data/combatStats.js';
 import { gearInstance } from '../src/data/instanceGear.js';
 import { INSTANCES, instanceAt, instanceById, isBossPost } from '../src/data/instances.js';
+import { isRaid } from '../src/data/raids.js';
 import { applyStatOverrides, clearStatOverrides } from '../src/data/statOverrides.js';
 import { effectiveStatLayer } from '../supabase/functions/_shared/statBounds.js';
 
@@ -59,8 +60,10 @@ test('all instances agree on boss strength and comparable equipment, from minimu
       const final = m => isBossPost(inst, m.type, m.homeX, m.homeZ);
       const boss = here.find(final);
       assert.equal(boss.level, level, inst.id);
-      check(inst.id + ' HP', boss.maxHp, 'boss HP');
-      check(inst.id + ' blow', hit(boss), 'boss blow');
+      // A raid's master is made for ten hunters (src/data/raids.js): it grows with the level, and is not one of these.
+      const one = (name) => (isRaid(inst.id) ? null : name);
+      check(inst.id + ' HP', boss.maxHp, one('boss HP'));
+      check(inst.id + ' blow', hit(boss), one('boss blow'));
       for (const m of here) {
         const row = previewRow(inst, m.type, level, {}, 1, {}, final(m));
         assert.deepEqual([m.level, m.maxHp, hit(m)], [row.level, row.hp, row.blow], m.type);

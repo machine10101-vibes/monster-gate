@@ -9,9 +9,9 @@ import { leaves, melee, shot, spell } from './grandGearKit.js';
 
 /** What the raids had by them to drink. */
 export const GIDRA_FLASKS = {
-  bottledlight: { id: 'bottledlight', name: 'Bottled Light', desc: 'A faceted flask with seven colours in it, one on top of another, that will not mix however it is shaken. It tastes of each of them in turn and leaves your teeth bright. Drink to restore 90% of your health (at least 120).', price: 130, heal: 120, kind: 'potion', drink: true },
-  ninthpouring: { id: 'ninthpouring', name: 'The Ninth Pouring', desc: 'A lidded jade cup of tea from the ninth time the same leaves were used. The first was for the throat and the second for the thirst. This one is for getting up again. Drink to restore 90% of your health (at least 120).', price: 130, heal: 120, kind: 'potion', drink: true },
-  stilltide: { id: 'stilltide', name: 'Still Tide', desc: 'A conch stopped with coral, full of sea from a place with no waves in it. Hold it to your ear and there is nothing at all, which is a great rest. Drink to restore 90% of your health (at least 120).', price: 130, heal: 120, kind: 'potion', drink: true },
+  bottledlight: { id: 'bottledlight', name: 'Bottled Light', desc: 'A faceted flask with seven colours in it, one on top of another, that will not mix however it is shaken. It tastes of each of them in turn and leaves your teeth bright. Drink to restore 90% of your health (at least 90).', price: 130, heal: 90, kind: 'potion', drink: true },
+  ninthpouring: { id: 'ninthpouring', name: 'The Ninth Pouring', desc: 'A lidded jade cup of tea from the ninth time the same leaves were used. The first was for the throat and the second for the thirst. This one is for getting up again. Drink to restore 90% of your health (at least 90).', price: 130, heal: 90, kind: 'potion', drink: true },
+  stilltide: { id: 'stilltide', name: 'Still Tide', desc: 'A conch stopped with coral, full of sea from a place with no waves in it. Hold it to your ear and there is nothing at all, which is a great rest. Drink to restore 90% of your health (at least 90).', price: 130, heal: 90, kind: 'potion', drink: true },
 };
 
 /** Whole weapons. `cls` is who each is made for; nothing stops another from carrying it. */

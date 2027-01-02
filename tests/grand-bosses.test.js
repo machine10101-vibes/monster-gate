@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import { GRAND_BOSSES, GRAND_KITS, GRAND_MOBS } from '../src/data/grandBosses.js';
+import { isRaid } from '../src/data/raids.js';
 import { DEFS } from '../src/entities/monsters.js';
 import { FAMILY_BY_TYPE } from '../src/entities/mobFamilies.js';
 import { strokesOf } from '../src/entities/serverAnim.js';
@@ -14,6 +15,13 @@ import { joints, near, screen } from './support/monsterScreen.js';
  * One at a time: node --test --test-name-pattern="^bleedingknight" tests/grand-bosses.test.js
  */
 const DT = 1 / 60;
+/**
+ * A raid's are of fewer pieces, for there are ten hunters and more about them, and its master has a sixth attack
+ * (what else is asked of their bodies is in tests/gidra-bodies.test.js). Those who float are off the floor.
+ */
+const few = (B, n) => (isRaid(B.den) ? n * 0.45 : n);
+const MASTERS = ['vaelith', 'oruyen', 'karthoum'];
+const FLOATS = { glasswing: 1, longmarrow: 0.3, oruyen: 0.5, sisterveil: 0.5, drownedsinger: 0.4 };
 const triangles = (root) => {
   let n = 0;
   root.traverse((o) => { if (o.isMesh) n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
@@ -58,9 +66,9 @@ for (const [type, B] of Object.entries(GRAND_BOSSES)) {
     const s = screen(type, 7);
     for (let i = 1; i <= 60; i++) s.frame(5000 + i * DT, DT);
     const n = triangles(s.m.model.root);
-    assert.ok(n > 60000 && n < 470000, `${n} triangles`);
+    assert.ok(n > few(B, 60000) && n < 470000, `${n} triangles`);
     const { low, tall } = stands(s.m);
-    assert.ok(low > -0.14 * B.scale && low < 0.12 * B.scale, `its feet are ${low.toFixed(2)} from the floor`);
+    assert.ok(low > -0.14 * B.scale && low < (FLOATS[type] || 0.12) * B.scale, `its feet are ${low.toFixed(2)} from the floor`);
     assert.ok(tall > 1.1 * B.scale, `it stands ${tall.toFixed(1)}`);
     assert.ok(tall < DEFS[type].fx?.plateY || true);
   });
@@ -68,7 +76,7 @@ for (const [type, B] of Object.entries(GRAND_BOSSES)) {
   test(`${type}: five attacks, each with a windup and a blow of its own, the same on two screens`, () => {
     const SK = GRAND_KITS[type].kit.skills;
     const poses = [];
-    assert.equal(Object.keys(SK).length, 5);
+    assert.equal(Object.keys(SK).length, MASTERS.includes(type) ? 6 : 5);
     for (const [name, k] of Object.entries(SK)) {
       const watch = (seed) => {
         const s = screen(type, seed);
@@ -130,7 +138,7 @@ for (const [type, G] of Object.entries(GRAND_MOBS)) {
     const n = triangles(s.m.model.root);
     assert.ok(n > 12000 && n < 95000, `${n} triangles`);
     const { low } = stands(s.m);
-    assert.ok(low > -0.14 * G.scale && low < 0.12 * G.scale, `its feet are ${low.toFixed(2)} from the floor`);
+    assert.ok(low > -0.14 * G.scale && low < (FLOATS[type] || 0.12) * G.scale, `its feet are ${low.toFixed(2)} from the floor`);
     let most = 0;
     for (let k = 0; k < 6; k++) {
       let still = null;
