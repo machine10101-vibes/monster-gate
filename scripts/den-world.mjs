@@ -35,6 +35,7 @@ const BUILD = {
   rimewake: shared('rimewake', 'buildRimewake'), drycistern: shared('dryCistern', 'buildDryCistern'),
   undercap: shared('undercap', 'buildUndercap'), squibworks: shared('squibworks', 'buildSquibworks'),
   carnival: shared('carnival', 'buildCarnival'), storybook: shared('storybook', 'buildStorybook'),
+  prismvault: shared('prismVault', 'buildPrismVault'), jadecourt: shared('jadeCourt', 'buildJadeCourt'), bonechoir: shared('boneChoir', 'buildBoneChoir'),
 };
 
 /** The floor of one instance, gone over square by square. `dressed`: with everything in it that is only set out when a hunter goes in. */

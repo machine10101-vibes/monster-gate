@@ -8,6 +8,9 @@ import { buildLoomdeep } from './loomdeep.js';
 import { buildRimewake } from './rimewake.js';
 import { buildDryCistern } from './dryCistern.js';
 import { buildCarnival } from './carnival.js';
+import { buildBoneChoir } from './boneChoir.js';
+import { buildJadeCourt } from './jadeCourt.js';
+import { buildPrismVault } from './prismVault.js';
 import { buildSquibworks } from './squibworks.js';
 import { buildStorybook } from './storybook.js';
 import { buildUndercap } from './undercap.js';
@@ -361,5 +364,9 @@ export function buildCasindoraDens(world) {
     squibworks: buildSquibworks(world, buildCasDen),
     carnival: buildCarnival(world, buildCasDen),
     storybook: buildStorybook(world, buildCasDen),
+    // And Gidra's three raids (src/data/gidraDens.js).
+    prismvault: buildPrismVault(world, buildCasDen),
+    jadecourt: buildJadeCourt(world, buildCasDen),
+    bonechoir: buildBoneChoir(world, buildCasDen),
   };
 }

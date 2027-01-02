@@ -1039,7 +1039,10 @@ export class World {
     this.squibworks = cas.squibworks;
     this.carnival = cas.carnival;
     this.storybook = cas.storybook;
-    this.casDens = [cas.deeps, cas.sewers, cas.mine, cas.blackrock, cas.titanfold, cas.emberdeep, cas.hellmaw, cas.riddletomb, cas.orrery, cas.sangrave, cas.hollowmere, cas.loomdeep, cas.rimewake, cas.drycistern, cas.undercap, cas.squibworks, cas.carnival, cas.storybook];
+    this.prismVault = cas.prismvault;
+    this.jadeCourt = cas.jadecourt;
+    this.boneChoir = cas.bonechoir;
+    this.casDens = [cas.deeps, cas.sewers, cas.mine, cas.blackrock, cas.titanfold, cas.emberdeep, cas.hellmaw, cas.riddletomb, cas.orrery, cas.sangrave, cas.hollowmere, cas.loomdeep, cas.rimewake, cas.drycistern, cas.undercap, cas.squibworks, cas.carnival, cas.storybook, cas.prismvault, cas.jadecourt, cas.bonechoir];
     // Theirs too are made on entry, so the gate covers the wait (cave.js, goThrough).
     for (const den of this.casDens) den.opened = false;
     // The mine's ore are World 1 nodes: registered now so node states reach them before anyone goes down.
